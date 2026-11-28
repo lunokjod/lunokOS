@@ -132,6 +132,7 @@ local page = 'list'    -- 'list', 'detail' o 'gallery'
 local query = ''       -- el que hi ha a la caixa de cerca
 local chosen = ''      -- l'app de la fitxa
 local shot_ = 1        -- quina captura de la galeria es veu (1 a n)
+local wanted_shot = nil -- la foto del dipòsit que el bucle ha de baixar
 local first_ = 1       -- la primera fila de la llista que es veu (0.200.2: era la pàgina)
 local focus_ = ''      -- el nom del control on era el cercle
 local asked = nil      -- el que ha demanat un ganxo i fa el bucle
@@ -1108,14 +1109,21 @@ end
 
 -- ---------------------------------------------------------------- la pàgina: la galeria
 
--- **Les captures es demanen una vegada per app i arrencada** (0.200.5): a list of the files of `res/shots/` does not change
--- under a page, i una galeria que les tornés a llistar a cada volta seria un `fs.list` per cada dit (docs/30, docs/70).
+-- **Les captures d'una app: les de la placa i, si no n'hi ha, les del dipòsit** (0.200.5): `res/shots/` no viatja ni a la imatge
+-- ni amb una instal·lació, o sigui que la galeria demana la llista al dipòsit i es baixa la foto que es mira al racó d'aquesta
+-- app. Es demana una vegada per app i arrencada, i la foto una vegada i prou (`store.fetch_shot` mira si ja hi és) (docs/70).
 local gallery = {}
 local function shots_of(id)
   local list = gallery[id]
   if list == nil then
-    list = store.shots(id)
-    gallery[id] = list
+    local here = store.shots(id)
+    if #here > 0 then
+      for _, path in ipairs(here) do list = list or {}; list[#list + 1] = { name = path:match('([^/]+)$'), path = path } end
+    else
+      list = store.repo_shots(id)
+    end
+    gallery[id] = list or {}
+    list = gallery[id]
   end
   return list
 end
@@ -1152,6 +1160,11 @@ local function build_gallery()
   if shot_ > #list then shot_ = #list end
   if shot_ < 1 then shot_ = 1 end
   local shot = list[shot_]
+  if shot ~= nil and shot.path == nil and shot.url ~= nil and not busy then
+    -- **Una foto del dipòsit es baixa al bucle i no aquí**: una descàrrega és una espera i un ganxo no pot esperar (docs/30).
+    wanted_shot = shot
+    asked = 'fetch_shot'
+  end
   if shot == nil then
     -- **Una galeria buida ho diu**: una pàgina en blanc és una pàgina que sembla espatllada (docs/30).
     local why = (have[id] ~= nil) and 'this app does not bring any picture' or 'this app is not on this board'
@@ -1159,14 +1172,19 @@ local function build_gallery()
     if says ~= nil then says:place(Margin, (top + foot - ui.line_height(kSmall)) // 2) end
   else
     local box_w, box_h = wid - 2 * Margin, foot - top
-    local info = ui.image_info(shot)
+    local info = (shot.path ~= nil) and ui.image_info(shot.path) or nil
     local w, h = box_w, box_h
     if info ~= nil and info.width > 0 and info.height > 0 then
       local scale = math.min(box_w / info.width, box_h / info.height)
       w = math.max(1, math.floor(info.width * scale))
       h = math.max(1, math.floor(info.height * scale))
     end
-    ui.image(Margin + (box_w - w) // 2, top + (box_h - h) // 2, shot, w, h, nil, false)
+    if shot.path == nil then
+      local wait = a_label('fetching it from the repository...', wid - 2 * Margin, kSmall)
+      if wait ~= nil then wait:place(Margin, (top + foot - ui.line_height(kSmall)) // 2) end
+    else
+      ui.image(Margin + (box_w - w) // 2, top + (box_h - h) // 2, shot.path, w, h, nil, false)
+    end
   end
 
   local counter = a_label(string.format('%d / %d', (#list > 0) and shot_ or 0, #list), wid - 2 * Margin, kSmall)
@@ -1422,6 +1440,19 @@ while true do
   elseif asked == 'gallery' then
     asked = nil
     page = 'gallery'
+    paint()
+  elseif asked == 'fetch_shot' then
+    asked = nil
+    if wanted_shot ~= nil then
+      local got, why = store.fetch_shot(chosen, wanted_shot.name, wanted_shot.url)
+      if got ~= nil then
+        wanted_shot.path = got
+        the_status('')
+      else
+        the_status('the picture did not come: ' .. tostring(why))
+      end
+      wanted_shot = nil
+    end
     paint()
   elseif asked == 'back' then
     asked = nil

@@ -137,6 +137,17 @@ el que una botiga de quaranta-tres apps vol és caminar les files. Per això les
   de seguida: *«Clarament es el text que te fons blanc i tapa, perqué es tant llarg?»*. Ara cada etiqueta es mesura amb
   `ui.text_width` i es torna a mesurar amb `cv:resize` quan el text canvia, i el paper d'una no arriba mai al de l'altra.
 
+### Les captures viuen al dipòsit i no a la placa (0.200.5)
+
+`res/shots/` és el retrat d'una app per a qui la mira al dipòsit —**nou megabytes en vint apps**, mig LittleFS— i no una part
+del programa: no viatja a la imatge de la placa (`make_disk` copia sense ella les apps que en porten), no la baixa
+`repo install`, no la baixa una instal·lació de la botiga i **no compta al `size` d'una app**. Sense això el disc de la placa
+deixava dinou fitxers fora i `mklittlefs` deia SUCCESS igualment.
+
+La galeria, doncs, demana la llista al dipòsit (`res/shots` de l'API) i **es baixa només la foto que es mira**, al racó d'aquesta
+app (`fs.data('shots/<id>/…')`), una vegada: el bucle és qui espera la descàrrega i la pàgina diu `fetching it from the
+repository...` mentre passa. Una app que porta les seves fotos al disc —una que s'ha copiat a mà— es llegeix d'allà primer.
+
 ### La barra de la feina, i les claus mortes mentre dura (0.200.2)
 
 L'amo: *«Tens una barra de progrés per la instalació/desinstalar/actualitzar oi que si??? I mentre esperem: botons deshabilitats

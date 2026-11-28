@@ -280,7 +280,21 @@ def rebuild():
         source = os.path.join(APPS_DIR, app)
         target = os.path.join(apps_dir, app)
         if COPY_APPS:
-            shutil.copytree(source, target)
+            # **Les captures de pantalla no viatgen a la placa** (0.200.5, l'amo: *«L'upload d'apps ha de ser ignorant la carpeta
+            # res/shoots»*): `res/shots/` és una carpeta de retrats per a qui mira la botiga —nou megabytes en vint apps, mig
+            # LittleFS— i el que la placa ha de tenir és el codi i les seves icones. El que no hi és no es pot veure a la galeria
+            # de la botiga des de la placa, que és exactament el que la botiga demana al dipòsit quan algú obre una galeria
+            # (docs/30, docs/41, docs/70).
+            shutil.copytree(source, target,
+                            ignore=shutil.ignore_patterns("shots", "shoots"))
+        elif os.path.isdir(os.path.join(source, "res", "shots")) or os.path.isdir(
+                os.path.join(source, "res", "shoots")):
+            # **Una app que porta captures es copia, i sense elles** (0.200.5): the disk links the apps to the repository so
+            # there is one source and no stale copy, and **a link is followed by the image tool**—the pictures would be packed
+            # anyway—. Una app amb `res/shots/` és l'única que es copia, i el que es copia no les té: la resta segueix
+            # enllaçada (docs/30, docs/41, docs/70).
+            shutil.copytree(source, target,
+                            ignore=shutil.ignore_patterns("shots", "shoots"))
         else:
             # Absolute on purpose: the disk is generated and never moved, and a relative target would point
             # nowhere if the disk ever gained a level —and a link that points nowhere leaves the app out of

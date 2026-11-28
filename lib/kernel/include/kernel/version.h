@@ -16544,7 +16544,25 @@ namespace kernel {
 //   - **I les captures queden per a més endavant**: cap app del repositori no porta `res/shots/`, i el retall amb `ui.canvas` no
 //     s'arribava ni a fer en una fila que ja té la icona; el lloc hi és i el dibuix serà un `cv:image` centrat (l'amo: *«en farem
 //     mes tard de captures»*) (docs/30, docs/41).
-static const char kVersion[] = "0.200.4";
+// **0.200.5 — la porta d'automatització: mirar la pàgina i prémer-la des de fora** (l'amo: *«la comanda lua del shell ha
+// d'acceptar un paràmetre --attach que faci que l'intérpret lua s'executi dins la vm de l'app actual (cal app arrencada)»*, *«Fer
+// algun mètode per poder enviar events a la pantalla»*, *«Fer algun mètode per llistar controls, tipus i posició en pantalla»*,
+// *«Fer algun mètode per enviar senyals als controls»*).
+//   - **`lua --attach <codi | fitxer>`** corre el chunk **dins la VM de l'app que és al vidre**, que és l'única que té la seva
+//     pàgina; sense app arrencada (o amb una que s'ha enviat al fons amb `&`) ho diu i no fa res. Un camí que comença per `/` o
+//     s'acaba en `.lua` és un fitxer, i el que s'executa és el fitxer sencer (docs/30, docs/97).
+//   - **`ui.tree()`** torna tots els controls de la pàgina amb `n`, `kind`, `slot`, `x`, `y`, `w`, `h`, `text`, `title`,
+//     `focused`, `focusable`, `parent` i el control mateix, del pare als fills. **`ui.tap(x, y)`** tria el control més fondo
+//     d'aquell punt que té `on_click` i el prem —és el que fa el dit del sistema— i torna la seva entrada de l'arbre.
+//     **`ui.poke(control, what)`** envia el senyal que el control entén d'una persona: `'click'`, `'press'`, `'release'` o
+//     `'focus'` (docs/30, docs/90, docs/97).
+//   - **I les captures de pantalla surten de la placa**: `res/shots/` (renombrat de `res/shoots`, l'error era meu) no viatja ni a
+//     la imatge (`make_disk` copia sense ella les apps que en porten), ni amb `repo install`, ni amb una instal·lació de la botiga,
+//     ni compta al `size` d'una app (l'amo: *«L'upload d'apps ha de ser ignorant la carpeta res/shoots»*, *«Les descarregues de
+//     Moonlight han d'ignorar el directoi res/shoots de les apps (no es descarreguen ni computen per el tamany de l'app)»*). Amb
+//     nou megabytes de fotos el disc de la placa deixava dinou fitxers fora i deia SUCCESS; ara hi caben tots. La galeria de la
+//     botiga les demana al dipòsit quan algú obre la seva pàgina i es baixa només la que es mira, al racó de l'app (docs/41, docs/70).
+static const char kVersion[] = "0.200.5";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

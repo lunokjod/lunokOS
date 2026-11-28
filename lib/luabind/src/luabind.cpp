@@ -5209,6 +5209,9 @@ int l_ui_invert(lua_State* L) {
 // draw before composing (docs/90).
 int l_ui_root(lua_State* L);
 int l_ui_focus(lua_State* L);
+int l_ui_tree(lua_State* L);
+int l_ui_tap(lua_State* L);
+int l_ui_poke(lua_State* L);
 
 // **A present of the app is a present of the block** (0.92.0): a focus or a key sets the caret and marks this counter;
 // when the app presents before the kernel gets its turn, the box is already on the glass with the block on and the
@@ -11292,6 +11295,253 @@ int l_ui_root(lua_State* L) {
 
 
 // ---------------------------------------------------------------------------
+// **La pàgina, mirada de fora** (0.200.5): `ui.tree`, `ui.tap` i `ui.poke` (docs/30, docs/97)
+// ---------------------------------------------------------------------------
+//
+// **Per què existeixen**: the page of an app is a tree of controls, and until now only the app itself could see it —a person
+// with the console in hand could send a `screenshot` and nothing more—. Un vídeo d'una app, una prova que prem la tercera fila
+// d'una llista, o algú que ensenya una pàgina pel sèrie sense tocar el vidre, tot demana el mateix: **saber què hi ha al
+// vidre i poder-ho prémer**. Tres funcions i prou, i totes tres diuen el que fan (docs/30).
+
+// El nom d'un control, preguntat pels senyals que el seu constructor va deixar al seu camp. L'ordre és el de més concret
+// (una fila d'una llista és una `entry` i no una `label`) a més general, i el que no respon cap és un `canvas` si pinta sol.
+const char* control_kind(lua_State* L, int object) {
+  static const struct {
+    const char* flag;
+    const char* name;
+  } kKinds[] = {
+      {"__list", "list"},           {"__entry", "entry"},        {"__menu_bar", "menu_bar"},
+      {"__menu", "menu"},           {"__picker", "picker"},      {"__selector", "selector"},
+      {"__dialog", "dialog"},       {"__tabs", "tabs"},          {"__icon_grid", "icon_grid"},
+      {"__textbox_multiline", "textbox_multiline"},
+      {"__textbox", "textbox"},     {"__checkbox", "checkbox"},  {"__button", "button"},
+      {"__slider", "slider"},       {"__progress", "progress"},  {"__dots", "dots"},
+      {"__spark", "sparkline"},     {"__chart", "chart"},        {"__pie", "pie"},
+      {"__month", "month"},         {"__row", "row"},            {"__panel", "panel"},
+      {"__notifications", "notification_bar"},                     {"__label", "label"},
+  };
+  for (const auto& one : kKinds) {
+    if (ui_field_bool(L, object, one.flag, false)) return one.name;
+  }
+  if (ui_field_bool(L, object, "on_draw", false)) return "canvas";
+  return "control";
+}
+
+// L'índex de la taula de camps d'un control, empès a la pila: `text`, `title`, `children` i la resta viuen aquí.
+void push_fields(lua_State* L, int object) {
+  object = lua_absindex(L, object);
+  lua_getiuservalue(L, object, 1);
+  if (!lua_istable(L, -1)) {
+    lua_pop(L, 1);
+    lua_newtable(L);
+  }
+}
+
+// Una entrada de `ui.tree` a `result[n]`, i els seus fills després: **l'ordre és el de l'arbre** i el pare hi és abans que el
+// fill, que és el que deixa dir «aquesta fila és d'aquesta llista» amb un número (docs/30).
+int walk_the_page(lua_State* L, int result, int node, int parent_index, int depth);
+
+int push_one_control(lua_State* L, int result, int node, int parent_index) {
+  node = lua_absindex(L, node);
+  const int index = static_cast<int>(lua_rawlen(L, result)) + 1;
+  lua_newtable(L);  // the entry
+  lua_pushinteger(L, index);
+  lua_setfield(L, -2, "n");
+  if (parent_index > 0) {
+    lua_pushinteger(L, parent_index);
+    lua_setfield(L, -2, "parent");
+  }
+  lua_pushstring(L, control_kind(L, node));
+  lua_setfield(L, -2, "kind");
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_testudata(L, node, kCanvasMeta));
+  if (canvas != nullptr) {
+    lua_pushinteger(L, canvas->slot);
+    lua_setfield(L, -2, "slot");
+    uint16_t width = 0, height = 0, x = 0, y = 0;
+    if (g_ui_ops.canvas_caps != nullptr && g_ui_ops.canvas_caps(canvas->slot, width, height, x, y)) {
+      lua_pushinteger(L, x);
+      lua_setfield(L, -2, "x");
+      lua_pushinteger(L, y);
+      lua_setfield(L, -2, "y");
+      lua_pushinteger(L, width);
+      lua_setfield(L, -2, "w");
+      lua_pushinteger(L, height);
+      lua_setfield(L, -2, "h");
+    }
+  }
+  push_fields(L, node);
+  static const char* const kWords[] = {"text", "title", "tag"};
+  for (const char* name : kWords) {
+    lua_getfield(L, -1, name);
+    if (lua_isstring(L, -1)) {
+      lua_setfield(L, -3, name);
+    } else {
+      lua_pop(L, 1);
+    }
+  }
+  lua_getfield(L, -1, "focused");
+  if (lua_isboolean(L, -1)) {
+    lua_setfield(L, -3, "focused");
+  } else {
+    lua_pop(L, 1);
+  }
+  lua_getfield(L, -1, "focusable");
+  if (lua_isboolean(L, -1)) {
+    lua_setfield(L, -3, "focusable");
+  } else {
+    lua_pop(L, 1);
+  }
+  lua_pop(L, 1);  // the fields
+  // **El control mateix**, perquè una app pugui fer-lo servir després: `ui.poke(ui.tree()[3].control, 'click')` (docs/30).
+  lua_pushvalue(L, node);
+  lua_setfield(L, -2, "control");
+  lua_rawseti(L, result, index);
+  return index;
+}
+
+int walk_the_page(lua_State* L, int result, int node, int parent_index, int depth) {
+  if (depth > 12) return 0;
+  node = lua_absindex(L, node);
+  const int me = push_one_control(L, result, node, parent_index);
+  push_fields(L, node);
+  lua_getfield(L, -1, "children");
+  if (lua_istable(L, -1)) {
+    const int children = lua_gettop(L);
+    const auto count = static_cast<int>(lua_rawlen(L, children));
+    for (int i = 1; i <= count; ++i) {
+      lua_rawgeti(L, children, i);
+      if (lua_type(L, -1) == LUA_TUSERDATA) walk_the_page(L, result, lua_gettop(L), me, depth + 1);
+      lua_pop(L, 1);
+    }
+  }
+  lua_pop(L, 2);  // the children and the fields
+  return me;
+}
+
+// **`ui.tree()`**: every control of the page, `{n, kind, slot, x, y, w, h, text, title, focused, focusable, parent, control}`,
+// del pare als fills. És el que un vídeo o una prova volen llegir abans de prémer res (docs/30, docs/97).
+int l_ui_tree(lua_State* L) {
+  if (l_ui_root(L) != 1) return 0;
+  lua_newtable(L);
+  const int result = lua_gettop(L);
+  walk_the_page(L, result, 1, 0, 0);
+  lua_pushvalue(L, result);
+  return 1;
+}
+
+// **El control sota un punt, i el més fondo**: el mateix que fa el dit del sistema quan tria on ha caigut. Un control sense
+// `on_click` no és una resposta —un label és paper— i el que mana és el fill, que és qui dibuixa a sobre (docs/90).
+int the_control_under(lua_State* L, int result, int x, int y, int& best_area, int best) {
+  const auto count = static_cast<int>(lua_rawlen(L, result));
+  for (int i = 1; i <= count; ++i) {
+    lua_rawgeti(L, result, i);
+    const int entry = lua_gettop(L);
+    lua_getfield(L, entry, "x");
+    lua_getfield(L, entry, "y");
+    lua_getfield(L, entry, "w");
+    lua_getfield(L, entry, "h");
+    const bool boxed = lua_isinteger(L, entry + 1) && lua_isinteger(L, entry + 2) && lua_isinteger(L, entry + 3) &&
+                       lua_isinteger(L, entry + 4);
+    if (boxed) {
+      const auto bx = static_cast<int>(lua_tointeger(L, entry + 1));
+      const auto by = static_cast<int>(lua_tointeger(L, entry + 2));
+      const auto bw = static_cast<int>(lua_tointeger(L, entry + 3));
+      const auto bh = static_cast<int>(lua_tointeger(L, entry + 4));
+      if (x >= bx && y >= by && x < bx + bw && y < by + bh && bw * bh >= best_area) {
+        lua_getfield(L, entry, "control");
+        push_fields(L, -1);
+        lua_getfield(L, -1, "on_click");
+        const bool clickable = lua_isfunction(L, -1);
+        lua_pop(L, 2);
+        if (clickable) {
+          best = entry;
+          best_area = bw * bh;
+        }
+        lua_pop(L, 1);  // the control
+      }
+    }
+    lua_pop(L, 5);  // the four numbers and the entry
+  }
+  return best;
+}
+
+// **`ui.tap(x, y)`**: un dit que cau en un punt del vidre, fet de dalt estant. Tria el control més fondo d'aquell punt i en crida
+// el `on_click`, i torna el control premut o `nil` si allà no hi ha res que es premi (docs/30, docs/97).
+int l_ui_tap(lua_State* L) {
+  const lua_Integer x = luaL_checkinteger(L, 1);
+  const lua_Integer y = luaL_checkinteger(L, 2);
+  if (l_ui_root(L) != 1) return 0;
+  lua_newtable(L);
+  const int result = lua_gettop(L);
+  walk_the_page(L, result, 1, 0, 0);
+  int area = -1;
+  int best = 0;
+  best = the_control_under(L, result, static_cast<int>(x), static_cast<int>(y), area, best);
+  if (best == 0) return push_nil_error(L, "E_INVAL", "no control of this page is under that point");
+  lua_rawgeti(L, result, best);
+  const int entry = lua_gettop(L);
+  lua_getfield(L, entry, "control");
+  const int control = lua_gettop(L);
+  push_fields(L, control);
+  lua_getfield(L, -1, "on_click");
+  lua_pushvalue(L, control);
+  const bool said = lua_pcall(L, 1, 0, 0) == LUA_OK;
+  lua_pop(L, 1);  // the fields
+  if (!said) {
+    lua_pushvalue(L, control);
+    return lua_error(L);
+  }
+  lua_pushvalue(L, entry);
+  return 1;
+}
+
+// **`ui.poke(control, what)`**: els senyals que un control entén d'una persona i que algú de fora li pot tornar a dir —
+// `'click'` (el clic), `'press'` i `'release'` (el dit a sobre i el dit que marxa) i `'focus'` (el dial hi cau)—. **El que
+// canvia el camp el pinta el sistema**: un `pressed` o un `focused` escrits aquí són els mateixos que escriu un dit, i el
+// control es torna a pintar sol quan el system en té el torn (docs/30, docs/90).
+int l_ui_poke(lua_State* L) {
+  const char* what = luaL_checkstring(L, 2);
+  if (lua_type(L, 1) != LUA_TUSERDATA) return push_nil_error(L, "E_INVAL", "a control is what a signal goes to");
+  const int control = 1;
+  lua_settop(L, 2);
+  const bool click = (strcmp(what, "click") == 0);
+  if (click) {
+    push_fields(L, control);
+    lua_getfield(L, -1, "on_click");
+    if (!lua_isfunction(L, -1)) return push_nil_error(L, "E_INVAL", "this control does not answer a click");
+    lua_pushvalue(L, control);
+    if (lua_pcall(L, 1, 0, 0) != LUA_OK) return lua_error(L);
+    lua_pushboolean(L, 1);
+    return 1;
+  }
+  if (strcmp(what, "focus") == 0) {
+    lua_pushvalue(L, control);
+    if (l_ui_focus(L) != 1) return 0;
+    lua_pop(L, 1);
+    lua_pushboolean(L, 1);
+    return 1;
+  }
+  const bool press = (strcmp(what, "press") == 0);
+  if (!press && strcmp(what, "release") != 0) {
+    return push_nil_error(L, "E_INVAL", "a signal is 'click', 'press', 'release' or 'focus'");
+  }
+  push_fields(L, control);
+  lua_pushboolean(L, press);
+  lua_setfield(L, -2, "pressed");
+  lua_pop(L, 1);
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_testudata(L, control, kCanvasMeta));
+  if (canvas != nullptr) {
+    if (press) {
+      lua_pushboolean(L, 1);
+      lua_setfield(L, -2, "pressed");
+    }
+    ui_invalidate(L, control);
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// ---------------------------------------------------------------------------
 // The controls and the person: focus, the dial, the finger (docs/30, docs/90)
 // ---------------------------------------------------------------------------
 
@@ -15112,6 +15362,10 @@ void seal_globals(lua_State* L) {
   set_function(L, "pixel", l_ui_pixel);
   set_function(L, "invert", l_ui_invert);
   set_function(L, "focus", l_ui_focus);
+  // **La pàgina mirada de fora** (0.200.5): el que hi ha al vidre, i els senyals per prémer-ho (docs/30, docs/97).
+  set_function(L, "tree", l_ui_tree);
+  set_function(L, "tap", l_ui_tap);
+  set_function(L, "poke", l_ui_poke);
   set_function(L, "present", l_ui_present);
   // **I el present d'un arrencament, sobre la imatge que el manifest demana** (0.189.38, docs/30).
   set_function(L, "present_over", l_ui_present_over);

@@ -884,6 +884,7 @@ void print_help(const char* only) {
   help_line("  rm [-r] <path>    take a file away, or a folder and everything inside it with -r", only);
   help_line("  rmdir <path>      take an empty folder away; one with something inside is `rm -r`", only);
   help_line("  lua               the prompt becomes the interpreter (`exit` or Ctrl+D leaves)", only);
+  help_line("  lua --attach <c>  run <c> in the app in front (`run <id> &` first): ui.tree, ui.tap, ui.poke", only);
   help_line("  log               last lines of the log ring", only);
   help_line("  log follow        the log as it is written; a line stops it (Control+C or Escape on a wire", only);
   help_line("                    without a terminal)", only);
@@ -4828,6 +4829,11 @@ bool install_step() {
       return install_fetch(g_install_url, g_install_list, true, true);
     }
     if (kind == repository::Kind::kDir) {
+      // **La carpeta de les captures no es baixa** (0.200.5, l'amo: *«Les descarregues de Moonlight han d'ignorar el directoi
+      // res/shoots de les apps (no es descarreguen ni computen per el tamany de l'app)»*): `res/shots` són retrats per a qui mira
+      // la botiga i no codi de l'app —nou megabytes en vint apps—, i una instal·lació que se'ls endú omple mitja LittleFS amb
+      // fotos que la placa no llegeix per a res. La galeria les demana al dipòsit quan algú les vol (docs/30, docs/41, docs/70).
+      if (strcmp(name, "shots") == 0 || strcmp(name, "shoots") == 0) continue;
       if (!install_queue_dir(name)) {
         drop_radio();
         install_report(false, "a folder of this app has a path this system does not carry");
@@ -7683,7 +7689,59 @@ bool command_cfg(const char* argument) {
 // whole API of docs/30, the same ceiling, the same ground—, one line at a time and
 // with the kernel still turning between lines, so the button, the light and the
 // alarms keep working while somebody programs (docs/30).
-bool command_lua() {
+// **`lua --attach <code | file>`** (0.200.5): the chunk runs **inside the VM of the app that is in front**, which is the state
+// the prompt would only get by starting one of its own —and the page of an app is only in that one—. Un app arrencada i el
+// que s'hi escriu és el que li faria un dit: `ui.tree()` per veure què hi ha, `ui.tap(x, y)` i `ui.poke(c, 'click')` per
+// prémer-ho (docs/30, docs/97).
+//
+// **El codi és un camí si comença per `/` o s'acaba en `.lua`**, i si no és codi. Un camí es llegeix i el que s'executa és el
+// fitxer sencer, que és el que fa falta per a un guió de deu línies (docs/30, docs/70).
+bool attach_and_run(const char* rest) {
+  while (*rest == ' ') ++rest;
+  if (*rest == '\0') {
+    error_out("usage: lua --attach <code | file>\r\n");
+    return false;
+  }
+  if (!app_running() || app_detached()) {
+    error_out("lua --attach needs an app in front: `run <id> &` (docs/30)\r\n");
+    return false;
+  }
+  const size_t len = strlen(rest);
+  const bool a_file = (*rest == '/') || (len > 4 && strcmp(rest + len - 4, ".lua") == 0);
+  if (!a_file) {
+    return luabind::eval(rest, len);
+  }
+  // **El bloc de sempre del shell** (`kSourceCap`, el mateix que llegeix un `run`): un guió de la porta d'automatització cap en
+  // noranta-sis kilobytes, i el que no hi cap ho diu (docs/30, docs/70).
+  char* text = static_cast<char*>(malloc(kSourceCap));
+  if (text == nullptr) {
+    error_out("lua: no memory for the file\r\n");
+    return false;
+  }
+  size_t size = 0;
+  const bool read = vfs::read_file(rest, text, kSourceCap - 1, size);
+  if (!read || size == 0 || size >= kSourceCap - 1) {
+    free(text);
+    error_out("lua: cannot read ");
+    error_out(rest);
+    error_out("\r\n");
+    return false;
+  }
+  const bool ok = luabind::eval(text, size);
+  free(text);
+  return ok;
+}
+
+bool command_lua(const char* rest = nullptr) {
+  // **La porta de l'app** (0.200.5): `--attach` no arrenca cap intèrpret, entra al que ja hi és.
+  if (rest != nullptr) {
+    while (*rest == ' ') ++rest;
+    if (strncmp(rest, "--attach", 8) == 0) return attach_and_run(rest + 8);
+    if (*rest != '\0') {
+      error_out("usage: lua [--attach <code | file>]\r\n");
+      return false;
+    }
+  }
   if (g_lua) return true;
   luabind::Boot boot;
   boot.board = platform().id();
@@ -8696,7 +8754,9 @@ bool execute(char* line) {
     }
     return apps_remove(words[1]);
   }
-  if (strcmp(line, "lua") == 0) {
+  // **`lua` i `lua --attach <codi>`** (0.200.5): the first makes the prompt the interpreter; the second runs a chunk inside the
+  // VM of the app that is in front, which is the door a person with a console needs to look at a page and press it (docs/30).
+  if (strncmp(line, "lua", 3) == 0 && (line[3] == '\0' || line[3] == ' ')) {
     // **The interpreter is the console's and a session cannot take it** (0.159.0): `lua` makes the prompt of the
     // console the interpreter and paints a view of its own, which is not a thing an app's pipe can hold. Said and
     // not swallowed, because a session that asks for it has to know (docs/30).
@@ -8704,7 +8764,7 @@ bool execute(char* line) {
       error_out("a session cannot take the interpreter of the console\r\n");
       return false;
     }
-    return command_lua();
+    return command_lua(line + 3);
   }
   if (strcmp(line, "mounts") == 0) {
     print_mounts();

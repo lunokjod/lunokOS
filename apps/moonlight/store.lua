@@ -349,7 +349,15 @@ function M.install(id, say)
     local listing, why_here = a_folder(id, inside)
     if listing == nil then return false, tostring(why_here) end
     for _, one in ipairs(listing) do
-      if one.dir then
+      -- **Les captures de pantalla no es baixen** (0.200.5, l'amo: *«Les descarregues de Moonlight han d'ignorar el directoi
+      -- res/shoots de les apps (no es descarreguen ni computen per el tamany de l'app)»*): `res/shots/` és el retrat d'una app
+      -- per a qui la mira al dipòsit i no una part del programa; una instal·lació se l'enduu sencera o no arriba, i nou
+      -- megabytes de fotos dins d'una app de seixanta kilobytes no són una app. La galeria les demana al dipòsit quan algú obre
+      -- la seva pàgina (docs/30, docs/41, docs/70).
+      local is_shots = (one.rel == 'res/shots') or (one.rel == 'res/shoots')
+      if is_shots then
+        -- i no es fa res amb aquesta entrada
+      elseif one.dir then
         fs.mkdir(work .. '/' .. one.rel)
         folders = folders + 1
         local deeper, why_deeper = bring(one.rel)
@@ -473,15 +481,19 @@ end
 function M.shots(id)
   local found = {}
   if id == nil or id == '' then return found end
-  local folder = the_folder_of(id) .. '/res/shots'
-  local entries = fs.list(folder)
-  if type(entries) ~= 'table' then return found end
+  -- **Les dues carpetes**: `res/shots` és el nom del manifest i `res/shoots` és on van anar a parar les captures de debò, i una
+  -- galeria que només en mira una és una galeria buida amb les fotos a la vora (docs/30, docs/70).
   local names = {}
-  for _, one in ipairs(entries) do
-    if one.type ~= 'dir' and one.name:match('%.png$') then names[#names + 1] = one.name end
+  for _, name in ipairs({ 'shots', 'shoots' }) do
+    local entries = fs.list(the_folder_of(id) .. '/res/' .. name)
+    if type(entries) == 'table' then
+      for _, one in ipairs(entries) do
+        if one.type ~= 'dir' and one.name:match('%.png$') then names[#names + 1] = name .. '/' .. one.name end
+      end
+    end
   end
   table.sort(names)
-  for _, name in ipairs(names) do found[#found + 1] = folder .. '/' .. name end
+  for _, name in ipairs(names) do found[#found + 1] = the_folder_of(id) .. '/res/' .. name end
   return found
 end
 
@@ -489,24 +501,68 @@ function M.footprint(id)
   if id == nil or id == '' then return nil end
   local root = the_folder_of(id)
   local bytes, files = 0, 0
-  local function walk(path)
+  -- **Les captures tampoc no compten** (0.200.5, l'amo: *«no es descarreguen ni computen per el tamany de l'app»*): `size` és el
+  -- que la placa gasta en l'app, i una carpeta de retrats que la instal·lació no baixa no n'és part (docs/41).
+  local function walk(path, name)
     local entries = fs.list(path)
     if type(entries) ~= 'table' then return end
     for _, one in ipairs(entries) do
       if one.type == 'dir' then
-        walk(path .. '/' .. one.name)
+        if one.name ~= 'shots' and one.name ~= 'shoots' then walk(path .. '/' .. one.name, one.name) end
       else
         bytes = bytes + (tonumber(one.size) or 0)
         files = files + 1
       end
     end
   end
-  walk(root)
+  walk(root, id)
   if files == 0 then return nil end
   local info = fs.stat(root .. '/manifest.json')
   local when = (info ~= nil and tonumber(info.mtime)) or 0
   if when < 0 then when = 0 end
   return { bytes = bytes, files = files, mtime = when }
+end
+
+-- **Les captures que el dipòsit té d'una app** (0.200.5): `res/shots/` viu al repositori i no viatja a la placa —ni a la imatge
+-- ni amb una instal·lació—, o sigui que la galeria les ha de demanar quan algú les vol: la llista és una carpeta de l'API i cada
+-- foto es baixa al racó d'aquesta app el primer cop que es mira (docs/30, docs/41, docs/70).
+function M.repo_shots(id)
+  local found = {}
+  if id == nil or id == '' then return found end
+  for _, name in ipairs({ 'res/shots', 'res/shoots' }) do
+    local listing, _ = a_folder(id, name)
+    if type(listing) == 'table' then
+      for _, one in ipairs(listing) do
+        if not one.dir and one.name:match('%.png$') and one.url ~= '' then
+          found[#found + 1] = { name = (name .. '/' .. one.name):gsub('^res/', ''), url = one.url }
+        end
+      end
+    end
+  end
+  return found
+end
+
+function M.shot_path(id, name)
+  return fs.data('shots/' .. id .. '/' .. tostring(name):gsub('/', '_'))
+end
+
+-- **Una foto del dipòsit al disc d'aquesta placa**, una vegada: el que torna és el camí o `nil` i el perquè (docs/70).
+function M.fetch_shot(id, name, url)
+  if url == nil or url == '' then return nil, 'that picture has no address' end
+  fs.mkdir(fs.data('shots'))
+  fs.mkdir(fs.data('shots/' .. id))
+  local into = M.shot_path(id, name)
+  if fs.stat(into) ~= nil then return into end
+  fs.remove(into)
+  local ok, answer = pcall(function() return http.download(url, into, M.timeout):await() end)
+  if not ok then
+    if type(answer) == 'table' then return nil, tostring(answer.code or answer.message or 'refused') end
+    return nil, tostring(answer)
+  end
+  local status = (type(answer) == 'table') and (answer.status or 0) or 0
+  if status ~= 200 then return nil, string.format('HTTP %d', status) end
+  if fs.stat(into) == nil then return nil, 'the picture did not stay' end
+  return into
 end
 
 -- ---------------------------------------------------------------- qui hi ha i qui no
