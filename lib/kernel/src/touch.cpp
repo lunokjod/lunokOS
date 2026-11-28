@@ -562,7 +562,8 @@ bool boot(hal::IPlatform& platform) {
   g_adaptive_scan = cfg::touch_adaptive();
   g_glass->set_adaptive_scan(g_adaptive_scan);
   luabind::set_touch_ops(luabind::TouchOps{caps_for_lua, points_for_lua, gesture_for_lua, capture_for_lua,
-                                           uncapture_for_lua, capturing_for_lua, take_captured_for_lua});
+                                           uncapture_for_lua, capturing_for_lua, take_captured_for_lua,
+                                           inject});
   return true;
 }
 
@@ -1073,6 +1074,37 @@ uint8_t points(hal::TouchPoint* out, uint8_t capacity) {
 }
 
 const LastContact& last_contact() { return g_last_contact; }
+
+void inject(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int32_t held_ms) {
+  if (kind == nullptr || kind[0] == '\0') return;
+  // El nom s'ha de quedar: la cua guarda punters i un text d'una pila que ja no hi és seria una lectura de memòria morta.
+  static const char* const kNames[] = {"tap", "double", "triple", "long", "drag", "two", "pinch"};
+  const char* kept = nullptr;
+  for (const char* one : kNames) {
+    if (strcmp(one, kind) == 0) {
+      kept = one;
+      break;
+    }
+  }
+  if (kept == nullptr) return;
+  if (g_queue_count == kQueueLength) {
+    for (uint8_t i = 1; i < kQueueLength; ++i) g_queue[i - 1] = g_queue[i];
+    --g_queue_count;
+  }
+  Gesture& slot = g_queue[g_queue_count++];
+  slot.kind = kept;
+  slot.x = x;
+  slot.y = y;
+  slot.dx = dx;
+  slot.dy = dy;
+  slot.spread = 0;
+  slot.held_ms = held_ms;
+  slot.fingers = 1;
+  slot.on_the_bar = false;
+  slot.on_the_strip = false;
+  slot.glass_x = x;
+  slot.glass_y = y;
+}
 
 bool take_gesture(Gesture& out) {
   if (g_queue_count == 0) return false;

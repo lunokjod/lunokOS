@@ -142,6 +142,12 @@ struct Gesture {
 
 // **Taken once**: a second call answers false, so a gesture is a report and not something that
 // repeats for ever in a loop that reads it twice (docs/30).
+// **Un gest que no ve del vidre** (0.200.5): the queue is where a gesture becomes what a page reads, i el que un dit fa
+// arribar-hi també ho pot fer un guió del cable: `inject` posa un gest a la mateixa cua, amb el mateix ordre i la mateixa
+// lectura per `touch.gesture()`, i no toca ni el xip ni els comptadors del vidre. El `kind` és un dels noms de sempre
+// («tap», «drag»…) i el gest és d'un dit i no cau a la barra ni a la franja (docs/30, docs/50).
+void inject(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int32_t held_ms);
+
 bool take_gesture(Gesture& out);
 
 // **One gesture of a kind, and the others stay in their place** (0.136.0): the system hears the three taps that take an

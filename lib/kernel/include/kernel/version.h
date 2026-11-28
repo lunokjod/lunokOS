@@ -16558,6 +16558,11 @@ namespace kernel {
 //     l'app, que és on el crida el dit. Fer-les des d'una funció de C++ era tornar a entrar a la pila d'una app suspesa a mig
 //     ganxo, i el que passava era una placa morta (vist a l'emulador); unes línies de Lua no demanen res a la pila. Provat: un
 //     `ui.tap` sobre la primera fila de la botiga obre la seva fitxa (docs/30, docs/90).
+//   - **I el dit que camina i el dial** (0.200.5): `ui.swipe(dx, dy)` posa un `drag` a **la cua del vidre** (`touch.feed`), que
+//     és on acaben els dits del xip, o sigui que una pàgina que només llegeix `touch.gesture()` —la llista de la botiga que camina
+//     amunt i avall, el calendari que canvia de mes— es mou del cable; i `ui.key('centre' | 'up' | 'down')` prem una tecla de la
+//     placa per `button.press`, que passa pel mateix camí que la vora —el dial, la promesa i `on_button`—. Provat a l'emulador: un
+//     `swipe(0, -340)` mou la botiga de `1-4` a `3-8`, i les dues tecles del Paper responen (docs/30, docs/50).
 //   - **I les captures de pantalla surten de la placa**: `res/shots/` (renombrat de `res/shoots`, l'error era meu) no viatja ni a
 //     la imatge (`make_disk` copia sense ella les apps que en porten), ni amb `repo install`, ni amb una instal·lació de la botiga,
 //     ni compta al `size` d'una app (l'amo: *«L'upload d'apps ha de ser ignorant la carpeta res/shoots»*, *«Les descarregues de

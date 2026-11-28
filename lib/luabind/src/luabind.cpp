@@ -4682,6 +4682,17 @@ int l_button_software(lua_State* L) {
   return 1;
 }
 
+// **`button.press(key)`** (0.200.5): a press through the road the board's edge takes —the dial, the promise and `on_button`—,
+// so a page that listens to keys can be driven from a wire. It answers `true`, or `nil` and why (docs/30, docs/50).
+int l_button_press(lua_State* L) {
+  const lua_Integer key = luaL_checkinteger(L, 1);
+  if (key < 0 || key > 0xFFFF) return push_nil_error(L, "E_INVAL", "that is not a key of this board");
+  if (g_button_ops.emit == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no keys");
+  g_button_ops.emit("press", static_cast<uint32_t>(key), 40);
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
 int l_button_count(lua_State* L) {
   if (g_button_ops.count == nullptr) {
     lua_pushinteger(L, 0);
@@ -4932,6 +4943,23 @@ int l_touch_read(lua_State* L) {
 
 // touch.gesture(): the last thing the kernel made out of the stream, or nil. It is **taken once**:
 // asking twice about one tap would make a loop act on it twice (docs/30).
+// **`touch.feed(kind, x, y, dx, dy)`** (0.200.5): a gesture put into the queue of the glass, which is where the fingers of the
+// chip end. It is what a script uses to move a page that only reads `touch.gesture()` —the shop's list that walks up and down,
+// the calendar that changes month—, i no toca el vidre ni els comptadors: la pàgina el llegeix com qualsevol altre (docs/30).
+int l_touch_feed(lua_State* L) {
+  const char* kind = luaL_checkstring(L, 1);
+  const lua_Integer x = luaL_optinteger(L, 2, 270);
+  const lua_Integer y = luaL_optinteger(L, 3, 400);
+  const lua_Integer dx = luaL_optinteger(L, 4, 0);
+  const lua_Integer dy = luaL_optinteger(L, 5, 0);
+  const lua_Integer held = luaL_optinteger(L, 6, 120);
+  if (g_touch_ops.inject == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no glass");
+  g_touch_ops.inject(kind, static_cast<uint16_t>(x), static_cast<uint16_t>(y), static_cast<int16_t>(dx),
+                     static_cast<int16_t>(dy), static_cast<int32_t>(held));
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
 int l_touch_gesture(lua_State* L) {
   const char* kind = nullptr;
   uint16_t x = 0;
@@ -15215,6 +15243,8 @@ void seal_globals(lua_State* L) {
   set_function(L, "held", l_button_held);
   set_function(L, "info", l_button_info);
   set_function(L, "list", l_button_list);
+  // **Una tecla que no ha premut ningú** (0.200.5): pel mateix camí que la vora de la placa (docs/30).
+  set_function(L, "press", l_button_press);
   // **La cua** (0.180.0): an app can be one of the listeners of the keys, or it can take them for itself (docs/30).
   set_function(L, "subscribe", l_button_subscribe);
   set_function(L, "unsubscribe", l_button_unsubscribe);
@@ -15229,6 +15259,8 @@ void seal_globals(lua_State* L) {
   set_function(L, "capture", l_touch_capture);
   set_function(L, "captured", l_touch_captured);
   set_function(L, "gesture", l_touch_gesture);
+  // **Un dit que no hi és** (0.200.5): el gest entra a la mateixa cua que els de debò (docs/30).
+  set_function(L, "feed", l_touch_feed);
   // **I de qui és el gest dels tres tocs** (0.190.254): un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del
   // sistema que li tanca la partida. `touch.triple_tap_close(false)` els deixa a la cua de la pàgina i torna l'estat nou
   // (docs/30, docs/46).
@@ -15337,6 +15369,21 @@ void seal_globals(lua_State* L) {
       "    return true\n"
       "  end\n"
       "  return nil, \"a signal is 'click', 'press', 'release' or 'focus'\"\n"
+      "end\n"
+      // **El dit que camina i el dial** (0.200.5): `ui.swipe` posa un `drag` a la cua del vidre i `ui.key` prem una tecla de la
+      // placa, que és el que una pàgina que només llegeix `touch.gesture()` o `on_button` necessita per moure's del cable. El
+      // punt on cau el dit és el mig de la pàgina, que és el que totes dues llegeixen només per saber si va ser un gest (docs/30).
+      "function ui.swipe(dx, dy)\n"
+      "  if (dx or 0) == 0 and (dy or 0) == 0 then return nil, 'a swipe walks somewhere' end\n"
+      "  local caps = ui.caps()\n"
+      "  return touch.feed('drag', math.floor((caps.width or 540) / 2), math.floor((caps.height or 892) / 2), dx, dy)\n"
+      "end\n"
+      "function ui.key(what)\n"
+      "  local wanted = tostring(what or 'centre')\n"
+      "  for _, k in ipairs(button.list() or {}) do\n"
+      "    if k.spot == wanted or k.face == wanted then return button.press(k.key) end\n"
+      "  end\n"
+      "  return nil, 'this board has no key called ' .. wanted\n"
       "end\n";
   if (luaL_dostring(L, kSignals) != LUA_OK) {
     con_text("the signals of the page did not open: ");

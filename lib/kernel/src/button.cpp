@@ -294,6 +294,9 @@ bool boot(hal::IPlatform& platform) {
     // the handle and the interpreter is the one that remembers it (docs/30).
     ops.subscribe = &subscribe_for_lua;
     ops.unsubscribe = &unsubscribe;
+    // **I una tecla que no ha premut ningú** (0.200.5): `button.press` de Lua passa pel mateix camí que la vora de la placa,
+    // o sigui que el dial, la promesa i `on_button` la veuen com qualsevol altra (docs/30, docs/50).
+    ops.emit = &emit;
   }
   luabind::set_button_ops(ops);
   return g_input != nullptr;

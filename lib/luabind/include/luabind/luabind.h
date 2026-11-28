@@ -802,6 +802,10 @@ struct ButtonOps {
   uint16_t (*subscribe)(void (*listener)(const char* kind, uint32_t key, int64_t held_ms, void* owner), void* owner,
                         uint8_t mode);
   void (*unsubscribe)(uint16_t handle);
+  // **Una tecla que no ha premut ningú** (0.200.5): `button.press(key)` puts a press through the same road the board's edge
+  // takes —the dial, the promise and `on_button`—, o sigui que una pàgina que només escolta tecles es pot moure del cable
+  // (docs/30, docs/50).
+  void (*emit)(const char* kind, uint32_t key, int64_t held_ms);
 };
 
 void set_button_ops(const ButtonOps& ops);
@@ -849,6 +853,9 @@ struct TouchOps {
   bool (*capturing)();
   uint16_t (*take_captured)(CapturedPointInfo* out, uint16_t capacity, uint16_t& lines_ended, bool& finger,
                             uint32_t& lost);
+  // **Un gest que entra a la cua del vidre** (0.200.5): `touch.feed(kind, x, y, dx, dy)` —the same queue the chip's fingers
+  // end in— so a page that only reads `touch.gesture()` can be moved from a wire (docs/30, docs/50).
+  void (*inject)(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int32_t held_ms);
 };
 
 void set_touch_ops(const TouchOps& ops);
