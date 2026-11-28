@@ -15303,6 +15303,48 @@ void seal_globals(lua_State* L) {
   set_function(L, "load_font", l_ui_load_font);
   set_function(L, "font", l_ui_font);
   lua_setglobal(L, "ui");
+  // **Els senyals cap als controls, en Lua i no en C++** (0.200.5): `ui.tap` i `ui.poke` are written on top of `ui.tree()`, que
+  // ja sap el que hi ha al vidre, i el que fan és cridar el `on_click` del control **des de dins de la VM de l'app**, que és
+  // exactament on el crida el dit. Fer-ho des d'una funció de C++ era tornar a entrar a la pila d'una app que estava suspesa
+  // a mig ganxo, i el que passava era una placa morta; unes línies de Lua no demanen res a la pila (docs/30).
+  //
+  // **El de més a sobre mana**: a point can be inside a row and inside the cell of it, i el que una persona prem és el que
+  // dibuixa a sobre, que és el darrer de l'arbre (docs/90).
+  static const char kSignals[] =
+      "function ui.tap(x, y)\n"
+      "  local best, area = nil, -1\n"
+      "  for _, c in ipairs(ui.tree()) do\n"
+      "    if c.control ~= nil and c.control.on_click ~= nil and c.x ~= nil and c.w ~= nil then\n"
+      "      if x >= c.x and x < c.x + c.w and y >= c.y and y < c.y + c.h and c.w * c.h >= area then\n"
+      "        best, area = c, c.w * c.h\n"
+      "      end\n"
+      "    end\n"
+      "  end\n"
+      "  if best == nil then return nil, 'no control of this page is under that point' end\n"
+      "  best.control.on_click(best.control)\n"
+      "  return best\n"
+      "end\n"
+      "function ui.poke(control, what)\n"
+      "  if control == nil then return nil, 'a control is what a signal goes to' end\n"
+      "  if what == 'click' then\n"
+      "    if control.on_click == nil then return nil, 'this control does not answer a click' end\n"
+      "    control.on_click(control)\n"
+      "    return true\n"
+      "  end\n"
+      "  if what == 'focus' then return ui.focus(control) end\n"
+      "  if what == 'press' or what == 'release' then\n"
+      "    control.pressed = (what == 'press')\n"
+      "    return true\n"
+      "  end\n"
+      "  return nil, \"a signal is 'click', 'press', 'release' or 'focus'\"\n"
+      "end\n";
+  if (luaL_dostring(L, kSignals) != LUA_OK) {
+    con_text("the signals of the page did not open: ");
+    const char* message = lua_tostring(L, -1);
+    con_text((message != nullptr) ? message : "(no message)");
+    con_text("\r\n");
+    lua_pop(L, 1);
+  }
   open_canvas_library(L);
   open_keyboard_library(L);
   open_font_library(L);

@@ -16553,9 +16553,11 @@ namespace kernel {
 //     s'acaba en `.lua` és un fitxer, i el que s'executa és el fitxer sencer (docs/30).
 //   - **`ui.tree()`** torna tots els controls de la pàgina amb `n`, `kind`, `slot`, `x`, `y`, `w`, `h`, `text`, `title`,
 //     `focused`, `focusable`, `parent` i el control mateix, del pare als fills (docs/30).
-//   - **Els senyals cap als controls queden per a la propera**: `ui.tap(x, y)` i `ui.poke(control, 'click')` petaven l'emulador
-//     en tornar a passar un control que `ui.tree()` havia tornat, i una porta que tomba la placa és pitjor que una porta que
-//     encara no hi és. El camí està trobat —`ui_call_hook`, el mateix que fa el dit— i falta el perquè del xoc.
+//   - **`ui.tap(x, y)` i `ui.poke(control, 'click')` hi són, i no són del nucli** (0.200.5): are three functions written **in Lua**
+//     on top of `ui.tree()` —the tree is the one that knows what is on the glass—, perquè el `on_click` ha de córrer dins la VM de
+//     l'app, que és on el crida el dit. Fer-les des d'una funció de C++ era tornar a entrar a la pila d'una app suspesa a mig
+//     ganxo, i el que passava era una placa morta (vist a l'emulador); unes línies de Lua no demanen res a la pila. Provat: un
+//     `ui.tap` sobre la primera fila de la botiga obre la seva fitxa (docs/30, docs/90).
 //   - **I les captures de pantalla surten de la placa**: `res/shots/` (renombrat de `res/shoots`, l'error era meu) no viatja ni a
 //     la imatge (`make_disk` copia sense ella les apps que en porten), ni amb `repo install`, ni amb una instal·lació de la botiga,
 //     ni compta al `size` d'una app (l'amo: *«L'upload d'apps ha de ser ignorant la carpeta res/shoots»*, *«Les descarregues de
