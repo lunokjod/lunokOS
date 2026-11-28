@@ -16550,12 +16550,12 @@ namespace kernel {
 // *«Fer algun mètode per enviar senyals als controls»*).
 //   - **`lua --attach <codi | fitxer>`** corre el chunk **dins la VM de l'app que és al vidre**, que és l'única que té la seva
 //     pàgina; sense app arrencada (o amb una que s'ha enviat al fons amb `&`) ho diu i no fa res. Un camí que comença per `/` o
-//     s'acaba en `.lua` és un fitxer, i el que s'executa és el fitxer sencer (docs/30, docs/97).
+//     s'acaba en `.lua` és un fitxer, i el que s'executa és el fitxer sencer (docs/30).
 //   - **`ui.tree()`** torna tots els controls de la pàgina amb `n`, `kind`, `slot`, `x`, `y`, `w`, `h`, `text`, `title`,
-//     `focused`, `focusable`, `parent` i el control mateix, del pare als fills. **`ui.tap(x, y)`** tria el control més fondo
-//     d'aquell punt que té `on_click` i el prem —és el que fa el dit del sistema— i torna la seva entrada de l'arbre.
-//     **`ui.poke(control, what)`** envia el senyal que el control entén d'una persona: `'click'`, `'press'`, `'release'` o
-//     `'focus'` (docs/30, docs/90, docs/97).
+//     `focused`, `focusable`, `parent` i el control mateix, del pare als fills (docs/30).
+//   - **Els senyals cap als controls queden per a la propera**: `ui.tap(x, y)` i `ui.poke(control, 'click')` petaven l'emulador
+//     en tornar a passar un control que `ui.tree()` havia tornat, i una porta que tomba la placa és pitjor que una porta que
+//     encara no hi és. El camí està trobat —`ui_call_hook`, el mateix que fa el dit— i falta el perquè del xoc.
 //   - **I les captures de pantalla surten de la placa**: `res/shots/` (renombrat de `res/shoots`, l'error era meu) no viatja ni a
 //     la imatge (`make_disk` copia sense ella les apps que en porten), ni amb `repo install`, ni amb una instal·lació de la botiga,
 //     ni compta al `size` d'una app (l'amo: *«L'upload d'apps ha de ser ignorant la carpeta res/shoots»*, *«Les descarregues de

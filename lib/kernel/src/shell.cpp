@@ -107,6 +107,9 @@ const char kPromptOwner[] = "the prompt";
 // to carry it is the one with the smallest heap: on the ATOM the free heap is **338 864 B** measured (docs/95), so the
 // block is a quarter of it while an app starts. The whole app is now **4 files / 64 411 B** (docs/75, docs/46 D6).
 const size_t kSourceCap = 98304;
+// **El sostre d'un guió que s'executa amb `lua --attach`** (0.200.5): vint-i-quatre kilobytes, tres vegades el fitxer de codi més
+// gran d'aquest sistema, i el que no hi cap ho diu en lloc de menjar-se la memòria de la pàgina (docs/30).
+const size_t kAttachCap = 24576;
 // **The ceiling of an app's interpreter when the board does not say one**: 131 072 B since 4/11, and it was
 // 65 536 B. The number is measured and not chosen: on an ATOM the interpreter is **29 842 B** before the app
 // has run a line (13 021 of Lua itself, 13 200 of the UI library and the rest the other globals), so a 64 KB
@@ -884,7 +887,7 @@ void print_help(const char* only) {
   help_line("  rm [-r] <path>    take a file away, or a folder and everything inside it with -r", only);
   help_line("  rmdir <path>      take an empty folder away; one with something inside is `rm -r`", only);
   help_line("  lua               the prompt becomes the interpreter (`exit` or Ctrl+D leaves)", only);
-  help_line("  lua --attach <c>  run <c> in the app in front (`run <id> &` first): ui.tree, ui.tap, ui.poke", only);
+  help_line("  lua --attach <c>  run <c> in the app in front (`run <id> &` first): ui.tree", only);
   help_line("  log               last lines of the log ring", only);
   help_line("  log follow        the log as it is written; a line stops it (Control+C or Escape on a wire", only);
   help_line("                    without a terminal)", only);
@@ -7692,7 +7695,7 @@ bool command_cfg(const char* argument) {
 // **`lua --attach <code | file>`** (0.200.5): the chunk runs **inside the VM of the app that is in front**, which is the state
 // the prompt would only get by starting one of its own —and the page of an app is only in that one—. Un app arrencada i el
 // que s'hi escriu és el que li faria un dit: `ui.tree()` per veure què hi ha, `ui.tap(x, y)` i `ui.poke(c, 'click')` per
-// prémer-ho (docs/30, docs/97).
+// prémer-ho (docs/30).
 //
 // **El codi és un camí si comença per `/` o s'acaba en `.lua`**, i si no és codi. Un camí es llegeix i el que s'executa és el
 // fitxer sencer, que és el que fa falta per a un guió de deu línies (docs/30, docs/70).
@@ -7702,33 +7705,64 @@ bool attach_and_run(const char* rest) {
     error_out("usage: lua --attach <code | file>\r\n");
     return false;
   }
-  if (!app_running() || app_detached()) {
+  // **L'app ha d'haver-se enviat al fons** (`run <id> &`), que és el que deixa la consola en aquest prompt: una app amb la
+  // consola enganxada s'endú les línies i la d'aquí no arribaria mai (docs/30).
+  if (!app_running()) {
     error_out("lua --attach needs an app in front: `run <id> &` (docs/30)\r\n");
     return false;
   }
+  if (!app_detached()) {
+    error_out("that app has this console: `run <id> &` keeps the prompt (docs/30)\r\n");
+    return false;
+  }
+  // **El que el chunk diu va a aquesta consola** (0.200.5): an app sent to the back sends its `print` to the log —which is right
+  // for an app and wrong for a person who has just typed a line and is waiting for the answer—, o sigui que mentre dura el
+  // chunk la sortida de l'app és la del prompt i tot el que no sigui visible del joc va al paper. Es torna com era en sortir,
+  // i si el chunk falla el motiu també es llegeix aquí (docs/30).
+  struct Console {
+    Console() { luabind::set_console_attached(true); }
+    ~Console() { luabind::set_console_attached(!app_detached()); }
+  };
+  const Console to_this_prompt;
   const size_t len = strlen(rest);
   const bool a_file = (*rest == '/') || (len > 4 && strcmp(rest + len - 4, ".lua") == 0);
   if (!a_file) {
-    return luabind::eval(rest, len);
+    const bool ok = luabind::eval(rest, len);
+    newline();  // el prompt comença en una línia nova i no es menja el que el chunk ha dit (docs/30)
+    return ok;
   }
-  // **El bloc de sempre del shell** (`kSourceCap`, el mateix que llegeix un `run`): un guió de la porta d'automatització cap en
-  // noranta-sis kilobytes, i el que no hi cap ho diu (docs/30, docs/70).
-  char* text = static_cast<char*>(malloc(kSourceCap));
+  // **El fitxer es demana de la seva mida** (0.200.5, l'amo: *«si es memòria dinàmica tens l'espai que et calgui»*): a guió que
+  // algú escriu a la targeta no té per què cap en el bloc del `run` —que és el d'un app—, o sigui que el que es reserva és el
+  // que el fitxer diu i prou, amb un sostre perquè un camí d'una targeta estranya no es mengi la memòria de la pàgina (docs/30,
+  // docs/70).
+  hal::Stat info;
+  if (!vfs::stat(rest, info) || info.type != hal::NodeType::kFile || info.size == 0) {
+    error_out("lua: cannot read ");
+    error_out(rest);
+    error_out("\r\n");
+    return false;
+  }
+  if (info.size > kAttachCap) {
+    error_out("lua: that file is too big to run here\r\n");
+    return false;
+  }
+  char* text = static_cast<char*>(malloc(info.size + 1));
   if (text == nullptr) {
     error_out("lua: no memory for the file\r\n");
     return false;
   }
   size_t size = 0;
-  const bool read = vfs::read_file(rest, text, kSourceCap - 1, size);
-  if (!read || size == 0 || size >= kSourceCap - 1) {
+  if (!vfs::read_file(rest, text, info.size, size) || size == 0) {
     free(text);
     error_out("lua: cannot read ");
     error_out(rest);
     error_out("\r\n");
     return false;
   }
+  text[size] = '\0';
   const bool ok = luabind::eval(text, size);
   free(text);
+  newline();
   return ok;
 }
 

@@ -542,16 +542,19 @@ function M.repo_shots(id)
   return found
 end
 
-function M.shot_path(id, name)
-  return fs.data('shots/' .. id .. '/' .. tostring(name):gsub('/', '_'))
+-- **El nom del cau és un número** (0.200.5): el nom d'una foto del dipòsit pot passar dels trenta-dos caràcters que un component
+-- d'aquest disc accepta —i un nom que no es pot escriure és una captura que no es veu mai—, o sigui que el que es desa és
+-- `<n>.png`, on `n` és el lloc de la foto a la galeria: curt, estable i sense res a escapar (docs/30, docs/70).
+function M.shot_path(id, index)
+  return fs.data('shots/' .. id .. '/' .. tostring(index) .. '.png')
 end
 
 -- **Una foto del dipòsit al disc d'aquesta placa**, una vegada: el que torna és el camí o `nil` i el perquè (docs/70).
-function M.fetch_shot(id, name, url)
+function M.fetch_shot(id, index, url)
   if url == nil or url == '' then return nil, 'that picture has no address' end
   fs.mkdir(fs.data('shots'))
   fs.mkdir(fs.data('shots/' .. id))
-  local into = M.shot_path(id, name)
+  local into = M.shot_path(id, index)
   if fs.stat(into) ~= nil then return into end
   fs.remove(into)
   local ok, answer = pcall(function() return http.download(url, into, M.timeout):await() end)

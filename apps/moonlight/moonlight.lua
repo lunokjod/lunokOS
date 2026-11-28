@@ -1118,9 +1118,13 @@ local function shots_of(id)
   if list == nil then
     local here = store.shots(id)
     if #here > 0 then
-      for _, path in ipairs(here) do list = list or {}; list[#list + 1] = { name = path:match('([^/]+)$'), path = path } end
+      for at, path in ipairs(here) do
+        list = list or {}
+        list[#list + 1] = { at = at, name = path:match('([^/]+)$'), path = path }
+      end
     else
       list = store.repo_shots(id)
+      for at, one in ipairs(list or {}) do one.at = at end
     end
     gallery[id] = list or {}
     list = gallery[id]
@@ -1444,7 +1448,7 @@ while true do
   elseif asked == 'fetch_shot' then
     asked = nil
     if wanted_shot ~= nil then
-      local got, why = store.fetch_shot(chosen, wanted_shot.name, wanted_shot.url)
+      local got, why = store.fetch_shot(chosen, wanted_shot.at or 1, wanted_shot.url)
       if got ~= nil then
         wanted_shot.path = got
         the_status('')
