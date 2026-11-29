@@ -502,6 +502,19 @@ costa en un torn és un rellotge i una comparació (docs/30, docs/50).
 **I els dos necessiten que la placa es pugui aparellar**: si el costat dispositiu és apagat, `bt dev battery on` i `bt dev console on`
 l'encenen i ho diuen, perquè un servei que ningú no pot veure és un commutador que no fa res (docs/30).
 
+**El que un commutador canvia de debò és l'anunci, i l'anunci s'ha de tornar a posar a l'aire** (0.200.7): l'UUID de la consola només hi
+és mentre és oberta, i un anunci posat amb la taula de d'abans és un telèfon que no ensenya la placa a la seva llista. `battery_on`,
+`battery_off`, `console_on` i `console_off` refan l'anunci —**només si no hi ha ningú connectat**, perquè connectats no s'anuncia i
+demanar-ho deixa una línia que diu que el teclat no s'ofereix quan sí que hi és; en marxar l'altre, l'esdeveniment de desconnectar ja el
+torna a posar.
+
+**I el canvi de serveis s'hi diu** (0.200.7, l'amo: *«quan s'activen o desactiven devs bluetooth s'envia l'update de changed d'avis per
+bluetooth?»* — la resposta era que no, i no perquè no calgués sinó perquè no hi era). La taula de GATT no canvia mai, o sigui que cap
+client no ha de tornar a descobrir res; el que passa és que un telèfon que ja havia descobert no torna a mirar, i
+`ble_svc_gatt_changed(0x0001, 0xFFFF)` —la **indication de Service Changed (`0x2A05`)** del servei d'atributs genèrics (`0x1801`)— és
+l'única cosa que el Bluetooth té per dir-l'hi. Només la rep qui n'ha escrit el CCCD; a qui no l'ha escrita no li arriba res i tampoc no
+li cal.
+
 ### L'iBeacon (0.194.0)
 
 **El mateix anunci, amb un altre contingut** (l'amo: *«pots integrar això (iBeacon) al ble dev? `ble dev beacon on`»*, amb el tutorial de

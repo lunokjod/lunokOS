@@ -16585,7 +16585,21 @@ namespace kernel {
 //     placa no sortia mai a la seva llista. Ara l'anunci porta el `6E400001-…` quan la consola és a l'aire (divuit bytes dels
 //     trenta-un que hi caben), es torna a fer en encendre-la, i una escriptura refusada deixa una línia al registre que diu que el
 //     que falta és `bt dev console on` (docs/50).
-static const char kVersion[] = "0.200.6";
+// **0.200.8 — el commutador canvia l'anunci i ho diu a l'altre costat** (l'amo: *«quan s'activen o desactiven devs bluetooth (ex: bt
+// dev console on) s'envia l'update de changed d'avis per bluetooth?»*): la resposta era que no, i no perquè no calgués sinó perquè no hi
+// era.
+//   - **L'anunci es refà en els quatre commutadors**, no només en encendre la consola: tancar-la deixava a l'aire un anunci amb un
+//     UUID que ja no contesta. **Només quan no hi ha ningú connectat** —connectats no s'anuncia, i demanar-ho deixava una línia que deia
+//     que el teclat no s'ofereix quan sí que hi és—, i en marxar l'altre el posa `gap_event` (docs/50).
+//   - **I la indication de Service Changed (`0x2A05`) s'envia** (`ble_svc_gatt_changed(0x0001, 0xFFFF)`): la taula de GATT no canvia
+//     mai, però un telèfon que ja havia descobert no torna a mirar i aquesta indication és l'única manera de dir-li-ho. La rep qui ha
+//     escrit el CCCD del servei d'atributs genèrics; als altres no els arriba i no els cal (docs/50).
+// **I la resposta del teclat de la pàgina a les bandes sense vidre** (trobat compilant l'ATOM per comprovar el canvi de
+// l'anunci): `shell.cpp` pregunta `ui::keyboard_is_the_wire()` a cada volta i la definició era només a `ui.cpp`, o sigui que les quatre
+// bandes que compilen `no_glass.cpp` no enllaçaven —una porta nova al nucli sense la seva resposta al *stub*, que és l'enllaç trencat
+// que l'IDF no ensenya fins que li demanes aquella placa. Aquí contesta que no: no hi ha cap banda de tecles on escriure, i el port
+// sèrie es queda amb el seu editor de línia de sempre (docs/30, docs/50).
+static const char kVersion[] = "0.200.8";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

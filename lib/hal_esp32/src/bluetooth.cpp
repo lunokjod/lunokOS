@@ -745,6 +745,27 @@ void advertise() {
   }
 }
 
+// **L'anunci, quan es pot tornar a fer** (0.200.8): a service that is switched on or off changes what the advertisement carries —the
+// console's UUID is only in it while the console is on—, i un anunci que es va posar a l'aire amb la taula de d'abans és el que fa que un
+// telèfon no ensenyi la placa. **Però connectats no s'anuncia**, i demanar-ho mentre ho està deixa una línia que diu que el teclat no
+// s'ofereix quan sí que hi és: en marxar el telèfon, `gap_event` ja el torna a posar (docs/50).
+void refresh_the_advertisement() {
+  if (g_connection != BLE_HS_CONN_HANDLE_NONE) return;
+  advertise();
+}
+
+// **El canvi de serveis, dit a l'altre costat** (0.200.7, l'amo: *«quan s'activen o desactiven devs bluetooth s'envia l'update de changed
+// d'avis per bluetooth?»*, 0.200.8): la resposta era que no, i no perquè no calgués sinó perquè no hi era. La taula de GATT d'aquesta placa
+// **no canvia mai** —tots els serveis es declaren quan arrenca l'amfitrió i el commutador només tria què contesten—, o sigui que cap
+// client no ha de tornar a descobrir res; el que sí que passa és que un telèfon que ja havia descobert no torna a mirar, i la indication
+// de Service Changed (0x2A05) és l'única cosa que el Bluetooth té per dir-li. NimBLE la reserva a qui ha escrit el CCCD d'aquesta
+// característica; a qui no l'ha escrita no li arriba res i tampoc no li cal (docs/50).
+void services_changed() {
+  if (g_connection == BLE_HS_CONN_HANDLE_NONE) return;
+  ble_svc_gatt_changed(0x0001, 0xFFFF);
+  hal::logf(pal::kLogInfo, "BT", "the change of services is told to the other side (Service Changed)");
+}
+
 void on_sync() {
   if (ble_hs_util_ensure_addr(0) != 0) return;
   if (ble_hs_id_infer_auto(0, &g_own_addr_type) != 0) return;
@@ -1338,6 +1359,8 @@ bool Esp32Bluetooth::beacon_on() const { return g_beacon_on; }
 bool Esp32Bluetooth::battery_on() {
   if (!bring_up_the_radio("the battery service")) return false;
   g_battery_on = true;
+  refresh_the_advertisement();
+  services_changed();
   hal::logf(pal::kLogInfo, "BT", "the battery service is on: level %u%%", static_cast<unsigned>(g_battery_level));
   return true;
 }
@@ -1345,6 +1368,8 @@ bool Esp32Bluetooth::battery_on() {
 void Esp32Bluetooth::battery_off() {
   if (!g_battery_on) return;
   g_battery_on = false;
+  refresh_the_advertisement();
+  services_changed();
   hal::logf(pal::kLogInfo, "BT", "the battery service is off: the level reads zero");
 }
 
@@ -1371,7 +1396,8 @@ bool Esp32Bluetooth::console_on() {
   g_console_on = true;
   // **L'anunci es torna a fer amb la consola a dins** (0.200.6): the advertisement is made once when the radio comes up, o sigui que
   // un servei que s'encén després no hi seria fins que algú el tornés a posar a l'aire (docs/50).
-  advertise();
+  refresh_the_advertisement();
+  services_changed();
   hal::logf(pal::kLogInfo, "BT", "the console is on the air: write into it and its answers come back here");
   return true;
 }
@@ -1379,6 +1405,9 @@ bool Esp32Bluetooth::console_on() {
 void Esp32Bluetooth::console_off() {
   if (!g_console_on) return;
   g_console_on = false;
+  // **I en tancar-la, l'anunci torna a ser el de sense**, o sigui que un telèfon que escaneja deixa de veure un servei que ja no contesta.
+  refresh_the_advertisement();
+  services_changed();
   hal::logf(pal::kLogInfo, "BT", "the console is off the air");
 }
 

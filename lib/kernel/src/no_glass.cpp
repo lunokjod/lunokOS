@@ -163,6 +163,11 @@ bool keyboard_hide() { return false; }
 
 bool keyboard_visible() { return false; }
 
+// **The wire keyboard is the one drawn on a band of the glass** (0.200.7): `shell.cpp` asks this on every board before it hands the
+// port over, and there is no such band here, so the answer is no — the serial port keeps its own line editor, which is what this
+// board has always done (docs/30, docs/50).
+bool keyboard_is_the_wire() { return false; }
+
 bool keyboard_type_the_wire(const char*, size_t) { return false; }
 
 // **Els tres tocs són de la pàgina** (0.189.101): the gesture that closes the app in front belongs to the glass, so a board
