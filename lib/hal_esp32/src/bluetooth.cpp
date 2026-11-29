@@ -500,7 +500,12 @@ int console_rx_access(uint16_t conn_handle, uint16_t attr_handle, struct ble_gat
   (void)attr_handle;
   (void)arg;
   if (ctxt->op != BLE_GATT_ACCESS_OP_WRITE_CHR) return BLE_ATT_ERR_UNLIKELY;
-  if (!g_console_on || g_console_sink == nullptr) return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+  if (!g_console_on || g_console_sink == nullptr) {
+    // **Una escriptura refusada es diu** (0.200.6): the terminal shows a write that failed and nobody knows whether the bytes
+    // arrived at all; aquesta línia és la que diu que el fil hi és i que el que falta és `bt dev console on` (docs/50).
+    hal::logf(pal::kLogWarn, "BT", "a write came for the console and it is off: `bt dev console on`");
+    return BLE_ATT_ERR_WRITE_NOT_PERMITTED;
+  }
   // **Una escriptura cap a la consola és curta i s'ha de poder dir sencera**: the ATT MTU of a paired phone is a couple of hundred bytes,
   // i el que no hi cabria es refusa en lloc de tallar-se a mitges (docs/50).
   uint8_t bytes[256];
@@ -711,6 +716,15 @@ void advertise() {
   fields.uuids16 = &g_hid_service_uuid;
   fields.num_uuids16 = 1;
   fields.uuids16_is_complete = 1;
+  // **I EL SERVEI DE LA CONSOLA, QUE ÉS EL QUE BUSQUEN ELS TERMINALS** (0.200.6, l'amo: *«no aconsegueixo connectar cap
+  // terminal»*): a phone terminal of BLE —Serial Bluetooth Terminal, nRF Connect, els de la família del Nordic UART— **filtra per
+  // aquest UUID abans de connectar**, i un anunci que només porta el HID és un aparell que la seva llista no ensenya mai. Els
+  // divuit bytes hi caben amb els quatre del HID i l'aparença (vint-i-nou de trenta-un) (docs/50).
+  if (g_console_on) {
+    fields.uuids128 = &g_console_service_uuid;
+    fields.num_uuids128 = 1;
+    fields.uuids128_is_complete = 1;
+  }
   int rc = ble_gap_adv_set_fields(&fields);
   if (rc != 0) {
     hal::logf(pal::kLogWarn, "BT", "the advertisement was not taken (%d)", rc);
@@ -1355,6 +1369,9 @@ void Esp32Bluetooth::console_sink(ConsoleSink sink) { g_console_sink = sink; }
 bool Esp32Bluetooth::console_on() {
   if (!bring_up_the_radio("the console")) return false;
   g_console_on = true;
+  // **L'anunci es torna a fer amb la consola a dins** (0.200.6): the advertisement is made once when the radio comes up, o sigui que
+  // un servei que s'encén després no hi seria fins que algú el tornés a posar a l'aire (docs/50).
+  advertise();
   hal::logf(pal::kLogInfo, "BT", "the console is on the air: write into it and its answers come back here");
   return true;
 }

@@ -16576,7 +16576,16 @@ namespace kernel {
 //     Moonlight han d'ignorar el directoi res/shoots de les apps (no es descarreguen ni computen per el tamany de l'app)»*). Amb
 //     nou megabytes de fotos el disc de la placa deixava dinou fitxers fora i deia SUCCESS; ara hi caben tots. La galeria de la
 //     botiga les demana al dipòsit quan algú obre la seva pàgina i es baixa només la que es mira, al racó de l'app (docs/41, docs/70).
-static const char kVersion[] = "0.200.5";
+// **0.200.6 — la consola per BLE entra a l'anunci** (l'amo: *«Revisar el UART compartit per BLE, no aconsegueixo connectar cap
+// terminal (no sembla rebre ni enviar, estàn els callbacks connectats on toca i fan el que toca?)»*).
+//   - **Els callbacks hi eren i feien el que tocava**: `console_rx_access` dona els bytes a `shell::feed` —la mateixa porta que el
+//     cable i el teclat de l'amfitrió— i el mirall del `IConsole` de la PAL envia el que la consola escriu cap a la notificació de
+//     TX, amb el guard que impedeix que una línia torni a entrar mentre s'envia. El que faltava era **l'anunci**: només hi portava
+//     el servei HID (0x1812), i les apps de terminal de BLE filtren pel **Nordic UART Service** abans de connectar, o sigui que la
+//     placa no sortia mai a la seva llista. Ara l'anunci porta el `6E400001-…` quan la consola és a l'aire (divuit bytes dels
+//     trenta-un que hi caben), es torna a fer en encendre-la, i una escriptura refusada deixa una línia al registre que diu que el
+//     que falta és `bt dev console on` (docs/50).
+static const char kVersion[] = "0.200.6";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H
