@@ -547,8 +547,12 @@ const struct ble_gatt_chr_def kConsoleCharacteristics[] = {
         .access_cb = console_rx_access,
         .arg = &g_console_rx_uuid.u,
         .descriptors = nullptr,
-        .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP,
-        .min_key_size = 0,
+        // **I només per a qui s'hi ha aparellat** (0.200.10): this characteristic is the shell of the system, o sigui que escriure-hi és
+        // escriure ordres. Fins avui s'obria amb `bt dev console on` i quedava a l'abast de qualsevol que connectés; ara que la consola
+        // viu encesa de sèrie, això seria una porta oberta a la vorera. `WRITE_ENC` vol dir enllaç xifrat, que és el que hi ha quan
+        // l'altre costat s'ha aparellat, i `min_key_size` 16 el demana amb la clau més llarga que el Bluetooth té (docs/50).
+        .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP | BLE_GATT_CHR_F_WRITE_ENC,
+        .min_key_size = 16,
         .val_handle = nullptr,
     },
     {

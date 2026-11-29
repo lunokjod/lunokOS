@@ -1165,8 +1165,24 @@ void boot(hal::IPlatform& platform) {
 // **I la lliçó és per a qualsevol cosa gran**: el que demana un bloc contigu es fa abans del que deixa un munt de blocs petits, i el que és
 // gran i contigu en aquesta casa és la taula del panell.
 void start_the_radio() {
-  if (g_bt_on && !bt::is_on()) {
-    if (!bt::start(nullptr)) g_bt_on = false;
+  bool up = bt::is_on();
+  if (g_bt_on && !up) up = bt::start(nullptr);
+  if (g_bt_on && !up) g_bt_on = false;
+  // **I el que aquesta placa pot oferir, obert de sèrie** (0.200.10, l'amo: *«vull que totes les funcions bt dev estiguin disponibles
+  // per defecte»*): the keyboard and the mouse are `bt::start` —one radio and one advertisement—; the level of the battery and the
+  // console are two services of that same device that until today a person had to open with `bt dev battery on` and `bt dev console
+  // on`, i una funció que s'ha de descobrir no existeix. S'obren aquí, després del vidre, i `bt dev ... off` les tanca per a la resta
+  // de la sessió (docs/30, docs/50).
+  //
+  // **La consola és la shell del sistema i no va oberta a qui passi**: the characteristic asks for an encrypted link (`WRITE_ENC`), o
+  // sigui que només hi entra un aparell que s'ha aparellat amb aquesta placa; el registre ho diu quan no es pot obrir (docs/50).
+  if (g_bt_on && up) {
+    if (!bt::battery_on_now() && !bt::battery_on()) {
+      log_printf(pal::kLogWarn, "BT", "the battery service did not open at boot");
+    }
+    if (!bt::console_on_now() && !bt::console_on()) {
+      log_printf(pal::kLogWarn, "BT", "the console did not open at boot");
+    }
   }
   // **I el teclat al qual aquesta placa es va lligar, de tornada** (0.190.191, l'amo: *«Em sembla bé reconnectar»*): the bonds are in
   // the radio's store, o sigui que el que calia era preguntar-li-ho a l'arrencada en lloc d'esperar que una persona ho tornés a fer.

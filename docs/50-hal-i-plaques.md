@@ -515,6 +515,25 @@ client no ha de tornar a descobrir res; el que passa és que un telèfon que ja 
 l'única cosa que el Bluetooth té per dir-l'hi. Només la rep qui n'ha escrit el CCCD; a qui no l'ha escrita no li arriba res i tampoc no
 li cal.
 
+### Tot obert de sèrie, i la consola només per a qui s'ha aparellat (0.200.10)
+
+L'amo: *«vull que totes les funcions bt dev estiguin disponibles per defecte»*. El teclat i el ratolí ja hi eren (`bt::start`, que és
+una ràdio i un anunci); el que s'ha obert a l'arrencada —a `cfg::start_the_radio`, després del vidre i no abans— és el **nivell de la
+bateria** i **la consola**: dues funcions que fins avui s'havien de descobrir amb `bt dev battery on` i `bt dev console on`. `bt dev
+... off` les tanca per a la resta de la sessió i `cfg bt off` no n'obre cap.
+
+**I la consola no va oberta a qui passi**: la característica on s'escriu és la shell del sistema, o sigui que escriure-hi és escriure
+ordres. Porta `WRITE_ENC` i `min_key_size` 16, que volen dir **enllaç xifrat** —el que hi ha quan l'altre costat s'ha aparellat amb
+aquesta placa—, i un telèfon que només connecti sense aparellar-se rep la negativa i el registre ho diu. Fins avui la consola s'obria
+a mà i quedava a l'abast de qualsevol que connectés, que és el que no pot ser quan viu encesa.
+
+**El beacon no hi és, i no és un oblit**: un anunci de llegat és **un sol contingut** de trenta-un bytes i un iBeacon ha de ser **no
+connectable** (un beacon que accepta un enllaç no és un beacon), mentre que el teclat ha de ser connectable i portar l'aparença i
+l'UUID del HID perquè un telèfon el llisti com a teclat. Són dos modes contradictoris del mateix paquet: `advertise()` fa
+`if (g_beacon_on) { advertise_the_beacon(); return; }` i el beacon posa `conn_mode = NON`. Tenir-los alhora vol **extended
+advertising** (BLE 5, que l'ESP32-S3 té) amb dos conjunts d'anunci simultanis, i això canvia la API de tot l'anunci —la de llegat no
+existeix amb `CONFIG_BT_NIMBLE_EXT_ADV`— (docs/50).
+
 ### L'iBeacon (0.194.0)
 
 **El mateix anunci, amb un altre contingut** (l'amo: *«pots integrar això (iBeacon) al ble dev? `ble dev beacon on`»*, amb el tutorial de

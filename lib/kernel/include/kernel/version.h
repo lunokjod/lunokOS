@@ -16594,6 +16594,16 @@ namespace kernel {
 //   - **I la indication de Service Changed (`0x2A05`) s'envia** (`ble_svc_gatt_changed(0x0001, 0xFFFF)`): la taula de GATT no canvia
 //     mai, però un telèfon que ja havia descobert no torna a mirar i aquesta indication és l'única manera de dir-li-ho. La rep qui ha
 //     escrit el CCCD del servei d'atributs genèrics; als altres no els arriba i no els cal (docs/50).
+// **0.200.10 — tot el que la ràdio sap fer, obert de sèrie** (l'amo: *«vull que totes les funcions bt dev estiguin disponibles per
+// defecte»*).
+//   - **La bateria i la consola s'obren a l'arrencada** (`cfg::start_the_radio`, després del vidre), que fins avui s'havien de
+//     descobrir amb `bt dev battery on` i `bt dev console on`; `bt dev ... off` les tanca i `cfg bt off` no n'obre cap (docs/30, docs/50).
+//   - **I la consola només per a qui s'ha aparellat**: the characteristic where the shell is written carries `WRITE_ENC` and
+//     `min_key_size` 16. Fins avui s'obria a mà i quedava a l'abast de qualsevol que connectés; una consola encesa de sèrie no pot ser
+//     una porta oberta a la vorera (docs/50).
+//   - **El beacon no s'hi pot posar, i ara està escrit per què**: un anunci de llegat és un sol contingut i un iBeacon ha de ser no
+//     connectable, mentres que el teclat ha de ser connectable i portar l'aparença i el HID. Viure tots dos vol extended advertising
+//     (docs/50).
 // **0.200.9 — una sola cadena per instal·lar una app** (l'amo: *«La comanda repo està actualitzada i funciona com l'app Moonlight?
 // (el pas de la descarrega i instalació son comunes?)»* i *«Preferiblement amb codi comú aprofitant que la comanda repo es del
 // nucli. Així no hi ha codi duplicat»*).
@@ -16612,7 +16622,7 @@ namespace kernel {
 // bandes que compilen `no_glass.cpp` no enllaçaven —una porta nova al nucli sense la seva resposta al *stub*, que és l'enllaç trencat
 // que l'IDF no ensenya fins que li demanes aquella placa. Aquí contesta que no: no hi ha cap banda de tecles on escriure, i el port
 // sèrie es queda amb el seu editor de línia de sempre (docs/30, docs/50).
-static const char kVersion[] = "0.200.9";
+static const char kVersion[] = "0.200.10";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H
