@@ -16594,6 +16594,15 @@ namespace kernel {
 //   - **I la indication de Service Changed (`0x2A05`) s'envia** (`ble_svc_gatt_changed(0x0001, 0xFFFF)`): la taula de GATT no canvia
 //     mai, però un telèfon que ja havia descobert no torna a mirar i aquesta indication és l'única manera de dir-li-ho. La rep qui ha
 //     escrit el CCCD del servei d'atributs genèrics; als altres no els arriba i no els cal (docs/50).
+// **0.200.11 — el beacon i el teclat, alhora** (l'amo: *«Perqué bt dev beacon no pot conviure amb el keyboard? vull que totes les funcions
+// bt dev estiguin disponibles per defecte»*).
+//   - **Per què no podien**: un anunci de llegat és un sol contingut de trenta-un bytes i un iBeacon ha de ser **no connectable** mentre el
+//     teclat ha de ser connectable i portar l'aparença i l'HID. El que decidia era `advertise()`: `if (g_beacon_on) { … return; }`.
+//   - **A l'ESP32-S3 sí que poden**: `CONFIG_BT_NIMBLE_EXT_ADV` i els conjunts d'anunci múltiples del BLE 5, amb la instància 0 per al
+//     teclat (PDU de llegat) i la 1 per al beacon (PDU estesa). El camí de llegat queda sencer per a l'ESP32 de l'ATOM i el Paper, que no
+//     tenen BLE 5, i allà el nucli no encén el beacon de sèrie (`beacon_can_live_with_the_keyboard()`), perquè seria la placa sense teclat.
+//   - **I el beacon és d'aquesta placa**: `hal::IBluetooth::address` dona l'adreça de l'eFuse i l'UUID és la meitat de la casa i la meitat
+//     la seva adreça, o sigui que dues plaques no s'anuncien igual (docs/50).
 // **0.200.10 — tot el que la ràdio sap fer, obert de sèrie** (l'amo: *«vull que totes les funcions bt dev estiguin disponibles per
 // defecte»*).
 //   - **La bateria i la consola s'obren a l'arrencada** (`cfg::start_the_radio`, després del vidre), que fins avui s'havien de
@@ -16622,7 +16631,7 @@ namespace kernel {
 // bandes que compilen `no_glass.cpp` no enllaçaven —una porta nova al nucli sense la seva resposta al *stub*, que és l'enllaç trencat
 // que l'IDF no ensenya fins que li demanes aquella placa. Aquí contesta que no: no hi ha cap banda de tecles on escriure, i el port
 // sèrie es queda amb el seu editor de línia de sempre (docs/30, docs/50).
-static const char kVersion[] = "0.200.10";
+static const char kVersion[] = "0.200.11";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

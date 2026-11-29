@@ -57,3 +57,15 @@ CONFIG_BT_CTRL_BLE_MAX_ACT=3
 # hi són mai. **No afecta el costat amfitrió**: el teclat d'algú altre i el teclat que aquesta placa ofereix no viuen alhora per disseny
 # (docs/50).
 CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+
+# **I DOS ANUNCIS ALHORA, QUE ÉS EL QUE AQUESTA PLACA POT I L'ESP32 NO** (0.200.11, l'amo: *«Perqué bt dev beacon no pot conviure amb el
+# keyboard?»*). Amb l'anunci de llegat hi ha un sol contingut de trenta-un bytes: el teclat ha de ser connectable i portar l'aparença i
+# l'UUID del HID, i un iBeacon ha de ser **no connectable** i portar els vint-i-cinc bytes de `4C 00 02 15 …`, o sigui que un dels dos hi
+# és i l'altre no. El controlador de l'ESP32-S3 (BLE 5) té **conjunts d'anunci múltiples**: la instància 0 és el teclat (PDU de llegat, que
+# és la que entenen els telèfons de sempre) i la instància 1 el beacon (PDU estesa), i l'un no demana res a l'altre (docs/50).
+#
+# **Una sola pot ser de llegat**, i per això la del teclat és la que ho és: les PDUs de llegat són les úniques que un amfitrió vell mira
+# abans de connectar. Els vint-i-cinc bytes del beacon cap als trenta-un de sempre: no cal ampliar-los.
+CONFIG_BT_NIMBLE_EXT_ADV=y
+CONFIG_BT_NIMBLE_MAX_EXT_ADV_INSTANCES=2
+CONFIG_BT_NIMBLE_EXT_ADV_MAX_SIZE=31

@@ -468,6 +468,18 @@ class IBluetooth {
   virtual void keyboard_stop() {}
   // Si algú hi és connectat: un teclat que no ho diu envia caràcters al buit.
   virtual bool keyboard_connected() const { return false; }
+  // **L'adreça d'aquesta placa, la de la ràdio** (0.200.11): the six bytes that the eFuse carries and the name is made of, i el que fa
+  // que el beacon de sèrie sigui d'aquesta placa i no d'una de genèrica. Es pot preguntar abans que la pila no s'hagi sincronitzat. False
+  // en una placa que no en té (docs/50).
+  virtual bool address(uint8_t out[6]) const {
+    (void)out;
+    return false;
+  }
+  // **Si aquesta ràdio pot anar amb el teclat i un beacon alhora** (0.200.11, l'amo: *«Perqué bt dev beacon no pot conviure amb el
+  // keyboard?»*): amb un anunci de llegat no pot —un sol contingut, i un iBeacon ha de ser no connectable— i amb els conjunts d'anunci
+  // múltiples del BLE 5 sí. El nucli ho pregunta abans d'encendre el beacon de sèrie, perquè en una placa que no pot el beacon de sèrie
+  // seria la placa sense teclat (docs/50).
+  virtual bool beacon_can_live_with_the_keyboard() const { return false; }
   // **El nom amb què aquesta placa s'anuncia**: el seu, amb els dos últims bytes de l'adreça del ràdio (`lunokOS-A1B2`), perquè dues
   // plaques a prop no siguin dues vegades el mateix nom (0.190.197).
   virtual const char* device_name() const { return "lunokOS"; }

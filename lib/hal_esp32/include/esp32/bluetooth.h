@@ -24,6 +24,11 @@ class Esp32Bluetooth : public IBluetooth {
   bool keyboard_start(const char* name) override;
   void keyboard_stop() override;
   // **I l'anunci que no vol enllaç** (0.194.0): the beacon is the other payload this radio can put in the air (docs/50).
+  // **L'adreça de la ràdio i el que aquest controlador pot fer amb dos anuncis** (0.200.11): the address is the one the name is made
+  // of, and the answer of `beacon_can_live_with_the_keyboard` is the build's: the S3 keeps two advertising sets and the ESP32 does not
+  // (docs/50).
+  bool address(uint8_t out[6]) const override;
+  bool beacon_can_live_with_the_keyboard() const override;
   bool beacon_start(const Beacon& beacon) override;
   void beacon_stop() override;
   bool beacon_on() const override;

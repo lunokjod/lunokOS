@@ -683,31 +683,10 @@ int gap_event(struct ble_gap_event* event, void* arg) {
   }
 }
 
-// **L'anunci del beacon** (0.194.0): the payload is the stack's, not ours —`ble_ibeacon_set_adv_data` is the helper the Mynewt tutorial
-// uses, and it is what puts `4C 00 02 15` in front of the UUID—; el que sí que és nostre és que **no sigui connectable** i que no porti
-// cap resposta d'exploració: un iBeacon que accepta un enllaç no és un iBeacon, i un que respon al `SCAN_REQ` és un aparell que una
-// persona pot confondre amb el teclat (docs/50).
-void advertise_the_beacon() {
-  const int set = ble_ibeacon_set_adv_data(g_beacon_uuid, g_beacon_major, g_beacon_minor, g_beacon_power);
-  if (set != 0) {
-    hal::logf(pal::kLogWarn, "BT", "the beacon was not put in the advertisement (%d)", set);
-    return;
-  }
-  struct ble_gap_adv_params params = {};
-  params.conn_mode = BLE_GAP_CONN_MODE_NON;  // a beacon is heard and never answered
-  params.disc_mode = BLE_GAP_DISC_MODE_GEN;
-  const int rc = ble_gap_adv_start(g_own_addr_type, nullptr, BLE_HS_FOREVER, &params, gap_event, nullptr);
-  if (rc != 0 && rc != BLE_HS_EALREADY) {
-    hal::logf(pal::kLogWarn, "BT", "the beacon is not in the air (%d)", rc);
-  }
-}
-
-void advertise() {
-  if (g_beacon_on) {
-    advertise_the_beacon();
-    return;
-  }
-  if (!g_started) return;
+// **El paquet del teclat, muntat una vegada** (0.200.11): the payload of the advertisement and the one of its scan response, in two
+// buffers that both radios below take —the one of the fifth with `ble_gap_ext_adv_set_data` and the one of the fourth with
+// `ble_gap_adv_set_data`—, o sigui que el contingut de l'anunci no depèn de com s'hi puja (docs/50).
+bool the_keyboard_payload(uint8_t* body, uint8_t* body_len, uint8_t* rsp, uint8_t* rsp_len) {
   struct ble_hs_adv_fields fields = {};
   fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
   // **L'aparença és el que fa que un mòbil ensenyi un teclat i no un «dispositiu desconegut»** (0x03C1): és el que diu, abans de
@@ -729,17 +708,178 @@ void advertise() {
     fields.num_uuids128 = 1;
     fields.uuids128_is_complete = 1;
   }
-  int rc = ble_gap_adv_set_fields(&fields);
-  if (rc != 0) {
-    hal::logf(pal::kLogWarn, "BT", "the advertisement was not taken (%d)", rc);
-    return;
-  }
+  *body_len = 0;
+  if (ble_hs_adv_set_fields(&fields, body, body_len, BLE_HS_ADV_MAX_SZ) != 0) return false;
   struct ble_hs_adv_fields response = {};
   response.name = reinterpret_cast<const uint8_t*>(g_name);
   response.name_len = static_cast<uint8_t>(strlen(g_name));
   response.name_is_complete = 1;
-  ble_gap_adv_rsp_set_fields(&response);
+  *rsp_len = 0;
+  if (ble_hs_adv_set_fields(&response, rsp, rsp_len, BLE_HS_ADV_MAX_SZ) != 0) return false;
+  return true;
+}
 
+// **Els vint-i-cinc bytes d'un iBeacon, fets a mà** (0.200.11): `ble_ibeacon_set_adv_data` del stack escriu a l'anunci de llegat i aquí
+// cal el paquet en un buffer, o sigui que el que fa aquell helper (`4C 00 02 15`, l'UUID, major, minor i la potència, amb els flags de
+// sempre) es fa aquí i val per a les dues ràdios (docs/50).
+uint8_t the_beacon_payload(uint8_t* out) {
+  uint8_t mfg[25] = {0x4C, 0x00, 0x02, 0x15};
+  memcpy(mfg + 4, g_beacon_uuid, sizeof g_beacon_uuid);
+  mfg[20] = static_cast<uint8_t>(g_beacon_major >> 8);
+  mfg[21] = static_cast<uint8_t>(g_beacon_major & 0xFF);
+  mfg[22] = static_cast<uint8_t>(g_beacon_minor >> 8);
+  mfg[23] = static_cast<uint8_t>(g_beacon_minor & 0xFF);
+  mfg[24] = static_cast<uint8_t>(g_beacon_power);
+  struct ble_hs_adv_fields fields = {};
+  fields.flags = BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP;
+  fields.mfg_data = mfg;
+  fields.mfg_data_len = sizeof mfg;
+  uint8_t len = 0;
+  if (ble_hs_adv_set_fields(&fields, out, &len, BLE_HS_ADV_MAX_SZ) != 0) return 0;
+  return len;
+}
+
+#if MYNEWT_VAL(BLE_EXT_ADV)
+// ------------------------------------------------------------------------------------------------------------
+// **LA RÀDIO DEL CINQUÈ: DOS ANUNCIS ALHORA** (0.200.11, l'amo: *«Perqué bt dev beacon no pot conviure amb el keyboard?»* i *«vull
+// que totes les funcions bt dev estiguin disponibles per defecte»*)
+//
+// A legacy advertising (the ESP32, the fourth) there is one advertisement and the beacon takes the keyboard's turn. On a radio of the
+// fifth —the ESP32-S3 of this board— the controller keeps **several advertising sets at once**, o sigui que la instància 0 és el teclat
+// connectable i la instància 1 el beacon no connectable, i l'un no demana res a l'altre. **Una sola instància pot ser legacy** (les
+// PDUs de llegat són les que un telèfon vell entén), i la del teclat és la que ho ha de ser: el beacon va amb PDU estesa, que és el
+// que la majoria d'apps d'exploració ensenyen i el que un detector d'iBeacon de debò no mira (docs/50).
+constexpr uint8_t kDeviceInstance = 0;
+constexpr uint8_t kBeaconInstance = 1;
+
+// **Un contingut a l'aire, en una instància**: the payload is set first and the interval after, and a start that answers `EALREADY` is
+// not an error —the same instance was already on the air with the payload that has just been replaced— (docs/50).
+int put_the_payload(uint8_t instance, const uint8_t* body, uint8_t body_len, const uint8_t* rsp, uint8_t rsp_len,
+                    bool connectable, bool scannable, bool legacy, uint16_t interval_ms) {
+  // **L'ordre no és lliure**: `ble_gap_ext_adv_set_data` refusa una instància que encara no és configurada (`configured` és el primer
+  // que mira), o sigui que primer és el mode, després l'adreça, després els dos continguts i al final l'aire (docs/50).
+  ble_gap_ext_adv_stop(instance);
+  struct ble_gap_ext_adv_params params = {};
+  params.connectable = connectable ? 1 : 0;
+  params.scannable = scannable ? 1 : 0;
+  params.legacy_pdu = legacy ? 1 : 0;
+  // **Cada anunci al seu ritme**: a keyboard wants to be found in a moment —thirty milliseconds is the interval Apple asks of a HID— and
+  // an iBeacon wants a hundred, que és el que la seva especificació diu i el que fa que un detector el vegi (docs/50).
+  params.itvl_min = BLE_GAP_ADV_ITVL_MS(interval_ms);
+  params.itvl_max = BLE_GAP_ADV_ITVL_MS(interval_ms + 10);
+  params.own_addr_type = g_own_addr_type;
+  params.primary_phy = BLE_HCI_LE_PHY_1M;
+  params.secondary_phy = BLE_HCI_LE_PHY_1M;
+  params.tx_power = 127;  // the controller's own, which is what this board has always had
+  const int configured = ble_gap_ext_adv_configure(instance, &params, nullptr, gap_event, nullptr);
+  if (configured != 0) return configured;
+  // **L'adreça que la placa ja fa servir**: a random own address the controller asks for it once per instance, i una instància sense
+  // adreça no anuncia res i ho diu amb un codi que no és el del payload (docs/50).
+  ble_addr_t addr = {};
+  if (g_own_addr_type != BLE_OWN_ADDR_PUBLIC && ble_hs_id_copy_addr(g_own_addr_type, addr.val, nullptr) == 0) {
+    const int set = ble_gap_ext_adv_set_addr(instance, &addr);
+    if (set != 0) return set;
+  }
+  if (body != nullptr && body_len > 0) {
+    struct os_mbuf* om = ble_hs_mbuf_from_flat(body, body_len);
+    if (om == nullptr) return BLE_HS_ENOMEM;
+    const int rc = ble_gap_ext_adv_set_data(instance, om);
+    if (rc != 0) return rc;
+  }
+  if (rsp != nullptr && rsp_len > 0) {
+    struct os_mbuf* om = ble_hs_mbuf_from_flat(rsp, rsp_len);
+    if (om == nullptr) return BLE_HS_ENOMEM;
+    const int rc = ble_gap_ext_adv_rsp_set_data(instance, om);
+    if (rc != 0) return rc;
+  }
+  return ble_gap_ext_adv_start(instance, 0, 0);
+}
+
+void advertise_the_beacon() {
+  uint8_t payload[BLE_HS_ADV_MAX_SZ];
+  const uint8_t len = the_beacon_payload(payload);
+  if (len == 0) {
+    hal::logf(pal::kLogWarn, "BT", "the beacon was not put in its advertisement");
+    return;
+  }
+  const int rc = put_the_payload(kBeaconInstance, payload, len, nullptr, 0, false, false, false, 100);
+  if (rc != 0 && rc != BLE_HS_EALREADY) {
+    hal::logf(pal::kLogWarn, "BT", "the beacon is not in the air (%d)", rc);
+  }
+}
+
+void advertise() {
+  if (g_started) {
+    uint8_t body[BLE_HS_ADV_MAX_SZ];
+    uint8_t rsp[BLE_HS_ADV_MAX_SZ];
+    uint8_t body_len = 0;
+    uint8_t rsp_len = 0;
+    if (!the_keyboard_payload(body, &body_len, rsp, &rsp_len)) {
+      hal::logf(pal::kLogWarn, "BT", "the advertisement was not taken");
+    } else {
+      const int rc = put_the_payload(kDeviceInstance, body, body_len, rsp, rsp_len, true, true, true, 30);
+      if (rc != 0 && rc != BLE_HS_EALREADY) {
+        hal::logf(pal::kLogWarn, "BT", "the keyboard is not being offered (%d)", rc);
+      }
+    }
+  }
+  // **I el beacon, que ja no li pren el torn**: it lives in its own instance and it goes up or down on its own (docs/50).
+  if (g_beacon_on) advertise_the_beacon();
+}
+
+// **Les dues instàncies, fora**: the keyboard's and the beacon's, which is what a keyboard that goes down means on this radio (docs/50).
+void stop_the_advertisements() {
+  ble_gap_ext_adv_stop(kDeviceInstance);
+  ble_gap_ext_adv_stop(kBeaconInstance);
+}
+
+#else  // !MYNEWT_VAL(BLE_EXT_ADV)
+
+// ------------------------------------------------------------------------------------------------------------
+// **LA RÀDIA DEL QUART: UN SOL ANUNCI** (the ESP32 of the ATOM and the Paper). Here the beacon and the keyboard are the same payload
+// and the beacon takes the turn, o sigui que el que es diu a `advertise()` és el de sempre (docs/50).
+
+void advertise_the_beacon() {
+  uint8_t payload[BLE_HS_ADV_MAX_SZ];
+  const uint8_t len = the_beacon_payload(payload);
+  if (len == 0) {
+    hal::logf(pal::kLogWarn, "BT", "the beacon was not put in its advertisement");
+    return;
+  }
+  const int set = ble_gap_adv_set_data(payload, len);
+  if (set != 0) {
+    hal::logf(pal::kLogWarn, "BT", "the beacon was not put in the advertisement (%d)", set);
+    return;
+  }
+  struct ble_gap_adv_params params = {};
+  params.conn_mode = BLE_GAP_CONN_MODE_NON;  // a beacon is heard and never answered
+  params.disc_mode = BLE_GAP_DISC_MODE_GEN;
+  const int rc = ble_gap_adv_start(g_own_addr_type, nullptr, BLE_HS_FOREVER, &params, gap_event, nullptr);
+  if (rc != 0 && rc != BLE_HS_EALREADY) {
+    hal::logf(pal::kLogWarn, "BT", "the beacon is not in the air (%d)", rc);
+  }
+}
+
+void advertise() {
+  if (g_beacon_on) {
+    advertise_the_beacon();
+    return;
+  }
+  if (!g_started) return;
+  uint8_t body[BLE_HS_ADV_MAX_SZ];
+  uint8_t rsp[BLE_HS_ADV_MAX_SZ];
+  uint8_t body_len = 0;
+  uint8_t rsp_len = 0;
+  if (!the_keyboard_payload(body, &body_len, rsp, &rsp_len)) {
+    hal::logf(pal::kLogWarn, "BT", "the advertisement was not taken");
+    return;
+  }
+  int rc = ble_gap_adv_set_data(body, body_len);
+  if (rc != 0) {
+    hal::logf(pal::kLogWarn, "BT", "the advertisement was not taken (%d)", rc);
+    return;
+  }
+  ble_gap_adv_rsp_set_data(rsp, rsp_len);
   struct ble_gap_adv_params params = {};
   params.conn_mode = BLE_GAP_CONN_MODE_UND;
   params.disc_mode = BLE_GAP_DISC_MODE_GEN;
@@ -748,6 +888,10 @@ void advertise() {
     hal::logf(pal::kLogWarn, "BT", "the keyboard is not being offered (%d)", rc);
   }
 }
+
+void stop_the_advertisements() { ble_gap_adv_stop(); }
+
+#endif  // MYNEWT_VAL(BLE_EXT_ADV)
 
 // **L'anunci, quan es pot tornar a fer** (0.200.8): a service that is switched on or off changes what the advertisement carries —the
 // console's UUID is only in it while the console is on—, i un anunci que es va posar a l'aire amb la taula de d'abans és el que fa que un
@@ -1295,7 +1439,7 @@ bool Esp32Bluetooth::keyboard_start(const char* name) {
 void Esp32Bluetooth::keyboard_stop() {
   if (!g_started) return;
   g_started = false;
-  ble_gap_adv_stop();
+  stop_the_advertisements();
   g_connection = BLE_HS_CONN_HANDLE_NONE;
   // **I la pila baixa només si no hi ha ningú a l'altra banda** (0.190.188): l'amfitrió i el device viuen a la mateixa pila, o sigui que
   // apagar-la perquè el teclat virtual s'apaga seria matar una connexió que la persona no ha demanat tancar (docs/50).
@@ -1320,6 +1464,17 @@ bool Esp32Bluetooth::keyboard_connected() const { return g_connection != BLE_HS_
 // l'anunci. El que sí que fa és **prendre el torn al teclat**: el costat dispositiu queda apagat mentre el beacon dura, perquè una
 // advertise de llegat és un sol contingut, i `g_started` és el que fa que `beacon_stop()` el torni a posar sense demanar res a ningú
 // (docs/50).
+// **L'adreça d'aquesta placa** (0.200.11): the same six bytes the name is made of, straight from the eFuse, o sigui que es pot
+// preguntar abans que la pila no s'hagi sincronitzat (docs/50).
+bool Esp32Bluetooth::address(uint8_t out[6]) const {
+  if (out == nullptr) return false;
+  return esp_read_mac(out, ESP_MAC_BT) == ESP_OK;
+}
+
+// **Dos anuncis alhora, si aquest controlador en sap** (0.200.11): the answer is the build's and not the board's, perquè és el
+// controlador qui compta les instàncies (docs/50).
+bool Esp32Bluetooth::beacon_can_live_with_the_keyboard() const { return MYNEWT_VAL(BLE_EXT_ADV) != 0; }
+
 bool Esp32Bluetooth::beacon_start(const Beacon& beacon) {
   if (!bring_up_the_radio("the beacon")) return false;
   g_beacon_on = true;
@@ -1329,7 +1484,7 @@ bool Esp32Bluetooth::beacon_start(const Beacon& beacon) {
   g_beacon_power = beacon.power;
   // **El que hi hagués a l'aire marxa abans que el nou anunci hi entri**: dues `adv_start` seguides contesten `EALREADY` i el que es
   // queda a l'aire és el vell, que és pitjor que un error perquè sembla que hagi funcionat (docs/50).
-  ble_gap_adv_stop();
+  stop_the_advertisements();
   advertise();
   hal::logf(pal::kLogInfo, "BT",
             "the beacon is in the air: major %u, minor %u, %d dBm at one metre (the keyboard and the mouse step aside while it lasts)",
@@ -1341,7 +1496,7 @@ bool Esp32Bluetooth::beacon_start(const Beacon& beacon) {
 void Esp32Bluetooth::beacon_stop() {
   if (!g_beacon_on) return;
   g_beacon_on = false;
-  ble_gap_adv_stop();
+  stop_the_advertisements();
   // **I el teclat torna si era engegut**: el beacon no l'ha apagat, només li ha pres l'anunci (docs/50).
   if (g_started) advertise();
   hal::logf(pal::kLogInfo, "BT", "the beacon is gone from the air");

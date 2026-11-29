@@ -58,6 +58,13 @@ const uint8_t* beacon_uuid();
 bool beacon_start(const uint8_t uuid[16], uint16_t major, uint16_t minor, int8_t power);
 void beacon_stop();
 bool beacon_on();
+// **El beacon d'aquesta placa, amb la seva pròpia identitat** (0.200.11, l'amo: *«vull que totes les funcions bt dev estiguin disponibles
+// per defecte»* i, per a l'UUID, *«Derivat de la MAC de la placa»*): the profile is the house's ten bytes and the six of the radio's
+// address, o sigui que dues plaques no s'anuncien igual. True when it is in the air.
+bool beacon_from_the_board();
+// **Si aquesta ràdio pot portar el beacon i el teclat alhora**: a legacy radio no (the beacon takes the turn), i el nucli ho pregunta
+// abans d'encendre'l de sèrie —una placa sense teclat no és el que ningú ha demanat— (docs/50).
+bool beacon_can_live_with_the_keyboard();
 // **El que fa el beacon en aquest moment**, perquè `bt status` i `bt dev` ho puguin dir: si hi és, amb quins números.
 uint16_t beacon_major();
 uint16_t beacon_minor();

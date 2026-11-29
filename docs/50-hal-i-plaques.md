@@ -527,12 +527,20 @@ ordres. Porta `WRITE_ENC` i `min_key_size` 16, que volen dir **enllaç xifrat** 
 aquesta placa—, i un telèfon que només connecti sense aparellar-se rep la negativa i el registre ho diu. Fins avui la consola s'obria
 a mà i quedava a l'abast de qualsevol que connectés, que és el que no pot ser quan viu encesa.
 
-**El beacon no hi és, i no és un oblit**: un anunci de llegat és **un sol contingut** de trenta-un bytes i un iBeacon ha de ser **no
-connectable** (un beacon que accepta un enllaç no és un beacon), mentre que el teclat ha de ser connectable i portar l'aparença i
-l'UUID del HID perquè un telèfon el llisti com a teclat. Són dos modes contradictoris del mateix paquet: `advertise()` fa
-`if (g_beacon_on) { advertise_the_beacon(); return; }` i el beacon posa `conn_mode = NON`. Tenir-los alhora vol **extended
-advertising** (BLE 5, que l'ESP32-S3 té) amb dos conjunts d'anunci simultanis, i això canvia la API de tot l'anunci —la de llegat no
-existeix amb `CONFIG_BT_NIMBLE_EXT_ADV`— (docs/50).
+**I el beacon, allà on la ràdio el pot portar amb el teclat** (0.200.11). El problema és el paquet: un anunci de llegat és **un sol
+contingut** de trenta-un bytes, i un iBeacon ha de ser **no connectable** (un beacon que accepta un enllaç no és un beacon) mentre el
+teclat ha de ser connectable i portar l'aparença i l'UUID del HID. Són dos modes contradictoris del mateix anunci.
+
+L'**ESP32-S3** (aquesta placa) porta BLE 5 i el controlador té **conjunts d'anunci múltiples**, o sigui que amb
+`CONFIG_BT_NIMBLE_EXT_ADV` hi ha **dos anuncis alhora**: la instància 0 és el teclat (PDU de llegat, la que entenen els telèfons de
+sempre) i la instància 1 el beacon (PDU estesa). Només una instància pot ser de llegat, i per això la del teclat és la que ho és. El
+beacon s'encén sol a l'arrencada amb **la identitat d'aquesta placa**: els deu primers bytes són de la casa (`lunokOS` en ASCII i un
+byte de versió) i els sis últims són l'adreça de la ràdio, o sigui que dues plaques no s'anuncien igual i el que es llegeix amb `bt dev
+beacon` és el d'aquesta. `bt dev beacon off` el para i el teclat no se n'assabenta.
+
+A l'**ESP32** (l'ATOM i el Paper) no hi ha BLE 5: allà el beacon segueix **prenent el torn** del teclat mentre dura, i per això el nucli
+no l'encén de sèrie —`bt::beacon_can_live_with_the_keyboard()` és el que ho pregunta i el que fa que una placa sense teclat no sigui
+mai el que surt d'un `cfg bt on`—. El camí de llegat del fitxer és el de sempre (docs/50).
 
 ### L'iBeacon (0.194.0)
 

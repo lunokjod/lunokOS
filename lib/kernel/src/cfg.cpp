@@ -1183,6 +1183,13 @@ void start_the_radio() {
     if (!bt::console_on_now() && !bt::console_on()) {
       log_printf(pal::kLogWarn, "BT", "the console did not open at boot");
     }
+    // **I el beacon, on la ràdio el pot portar amb el teclat** (0.200.11): amb un anunci de llegat el beacon pren el torn del teclat, o
+    // sigui que encendre'l de sèrie seria una placa que no es pot aparellar. Als conjunts d'anunci múltiples del BLE 5 hi conviuen, i és
+    // on s'encén sol: la identitat és la d'aquesta placa —la meitat de la casa i la meitat la seva adreça— i `bt dev beacon off` el para
+    // (docs/50).
+    if (bt::beacon_can_live_with_the_keyboard() && !bt::beacon_on() && !bt::beacon_from_the_board()) {
+      log_printf(pal::kLogWarn, "BT", "the beacon did not open at boot");
+    }
   }
   // **I el teclat al qual aquesta placa es va lligar, de tornada** (0.190.191, l'amo: *«Em sembla bé reconnectar»*): the bonds are in
   // the radio's store, o sigui que el que calia era preguntar-li-ho a l'arrencada en lloc d'esperar que una persona ho tornés a fer.

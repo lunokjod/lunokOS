@@ -230,6 +230,31 @@ bool beacon_on() {
   return radio != nullptr && radio->beacon_on();
 }
 
+// **La identitat d'aquest beacon, que és d'aquesta placa** (0.200.11, l'amo: *«Derivat de la MAC de la placa (únic per placa, es llegeix
+// amb `bt`)»*): the first ten bytes are the house's —`lunokOS` in ASCII and a byte of version— and the last six are the radio's address,
+// o sigui que el que es llegeix amb `bt dev beacon` és el d'aquesta placa i dues plaques de la mateixa casa no s'anuncien amb el mateix
+// UUID. Una placa que no sap la seva adreça es queda amb el perfil de sèrie, que és el que aquest sistema tenia (docs/30, docs/50).
+void the_beacon_of_this_board(uint8_t uuid[16]) {
+  static const uint8_t kHouse[10] = {0x6c, 0x75, 0x6e, 0x6f, 0x6b, 0x4f, 0x53, 0x21, 0x00, 0x01};
+  memcpy(uuid, kHouse, sizeof kHouse);
+  hal::IBluetooth* radio = the_radio();
+  uint8_t addr[6] = {};
+  if (radio != nullptr && radio->address(addr)) memcpy(uuid + sizeof kHouse, addr, sizeof addr);
+}
+
+bool beacon_from_the_board() {
+  uint8_t uuid[16] = {};
+  the_beacon_of_this_board(uuid);
+  if (!beacon_start(uuid, kBeaconMajor, kBeaconMinor, kBeaconPower)) return false;
+  log_printf(pal::kLogInfo, "BT", "the beacon of this board is in the air: %s", beacon_uuid_text(uuid));
+  return true;
+}
+
+bool beacon_can_live_with_the_keyboard() {
+  hal::IBluetooth* radio = the_radio();
+  return radio != nullptr && radio->beacon_can_live_with_the_keyboard();
+}
+
 uint16_t beacon_major() { return g_beacon.major; }
 uint16_t beacon_minor() { return g_beacon.minor; }
 int8_t beacon_power() { return g_beacon.power; }
