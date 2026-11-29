@@ -188,9 +188,13 @@ const char kExitLine[] = "!!exit";
 // compila al torn següent de la mateixa coroutine, que és on el dit cridaria un ganxo (docs/30).
 const char kAttachLine[] = "!!lua ";
 const size_t kAttachBytes = 512;
+// **El bit de dalt de tot diu que el que hi ha a `g_attach` és un camí** (0.200.5): una línia de codi no arriba ni de bon tros a
+// aquest número, o sigui que el senyal no es pot confondre amb una llargada (docs/30, docs/75).
+const size_t kAttachIsAFile = static_cast<size_t>(1) << (sizeof(size_t) * 8 - 1);
 char g_attach[kAttachBytes];
 size_t g_attach_len = 0;
 bool g_attach_wanted = false;
+
 
 enum PromiseState { kPending = 0, kOk = 1, kErr = 2 };
 
@@ -991,9 +995,22 @@ void finish_console_line() {
     // llegeix els bytes— (docs/30, docs/90).
     size_t room = g_console_len - (sizeof(kAttachLine) - 1);
     if (room >= kAttachBytes) room = kAttachBytes - 1;
-    memcpy(g_attach, g_console_line + sizeof(kAttachLine) - 1, room);
-    g_attach[room] = '\0';
-    g_attach_len = room;
+    // **Un camí és un fitxer i no codi** (0.200.5): `!!lua /sd/probe.lua` és el que fa possible una bateria de proves en una
+    // sola línia, que és el que aquesta porta vol: una gravació de la flash i una comanda. **El fitxer el llegeix el nucli i no
+    // l'app**: `load`, `loadfile` i `dofile` són segellats a propòsit (una app no obre un fitxer i el crida), i la porta és del
+    // sistema, o sigui que es queda aquí: el camí es copia, i al torn el llegeix `g_file_ops` i el compila aquest fitxer
+    // (docs/30, docs/70).
+    const char* text = g_console_line + sizeof(kAttachLine) - 1;
+    if (text[0] == '/') {
+      // **Per llargada i no fins al zero** (0.200.5): la línia anterior pot ser més llarga i el buffer en conserva la cua, o
+      // sigui que el camí es copia amb els bytes d'aquesta línia i prou (vist a l'emulador: `/sd/probe.luals", #ui.tree())`).
+      snprintf(g_attach, kAttachBytes, "%.*s", static_cast<int>(room), text);
+      g_attach_len = strlen(g_attach) | kAttachIsAFile;
+    } else {
+      memcpy(g_attach, text, room);
+      g_attach[room] = '\0';
+      g_attach_len = room;
+    }
     g_attach_wanted = true;
   }
   g_console_len = 0;
@@ -19107,6 +19124,50 @@ bool run_source(const char* name, const char* source, size_t len) {
   return true;
 }
 
+// **Un fitxer de la placa, compilat com el faria un `lua /sd/x.lua` del prompt** (0.200.5): the bytes come from the file ops and
+// the chunk is compiled with its own name, so an error says which line of which file it was. **La memòria del chunk és de l'app**
+// —un bloc de la seva VM— perquè el que s'hi compila és seu (docs/30, docs/70, docs/75).
+const int64_t kAttachFileBytes = 24576;
+
+void eval_a_file(const char* path) {
+  if (g_state == nullptr || path == nullptr || g_file_ops.size == nullptr || g_file_ops.read_at == nullptr) {
+    con_text("lua: there is no file to read here\r\n");
+    return;
+  }
+  FsError err = FsError::kOk;
+  const int64_t size = g_file_ops.size(path, err);
+  if (size <= 0 || size > kAttachFileBytes) {
+    con_text("lua: ");
+    con_text(path);
+    con_text(" is not a file this can run\r\n");
+    return;
+  }
+  lua_State* L = g_state;
+  const int top = lua_gettop(L);
+  char* text = static_cast<char*>(lua_newuserdatauv(L, static_cast<size_t>(size) + 1, 0));
+  int64_t done = 0;
+  while (done < size) {
+    const int32_t got = g_file_ops.read_at(path, done, text + done, static_cast<uint32_t>(size - done), err);
+    if (got <= 0) break;
+    done += got;
+  }
+  text[done] = '\0';
+  if (done == 0) {
+    lua_settop(L, top);
+    con_text("lua: ");
+    con_text(path);
+    con_text(" came empty\r\n");
+    return;
+  }
+  if (luaL_loadbuffer(L, text, static_cast<size_t>(done), path) != LUA_OK) {
+    print_error_value(L, top + 1);
+    lua_settop(L, top);
+    return;
+  }
+  if (lua_pcall(L, 0, 0, 0) != LUA_OK) print_error_value(L, top + 1);
+  lua_settop(L, top);
+}
+
 bool poll() {
   if (g_state == nullptr || g_task == nullptr) return true;
 
@@ -19115,9 +19176,15 @@ bool poll() {
   // la persona està mirant (docs/30).
   if (g_attach_wanted) {
     g_attach_wanted = false;
+    const bool a_file = (g_attach_len & kAttachIsAFile) != 0;
+    const size_t bytes = (g_attach_len & ~kAttachIsAFile);
     const bool was = g_console_attached;
     g_console_attached = true;
-    eval(g_attach, g_attach_len);
+    if (a_file) {
+      eval_a_file(g_attach);
+    } else {
+      eval(g_attach, bytes);
+    }
     g_console_attached = was;
     con_write("\r\n", 2);
   }
