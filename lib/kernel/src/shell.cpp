@@ -887,7 +887,7 @@ void print_help(const char* only) {
   help_line("  rm [-r] <path>    take a file away, or a folder and everything inside it with -r", only);
   help_line("  rmdir <path>      take an empty folder away; one with something inside is `rm -r`", only);
   help_line("  lua               the prompt becomes the interpreter (`exit` or Ctrl+D leaves)", only);
-  help_line("  lua --attach <c>  run <c> in the app in front (`run <id> &` first): ui.tree, ui.tap, ui.poke, ui.swipe, ui.key", only);
+  help_line("  lua --attach <c>  run <c> in the app in front (`run <id> &` first); inside an app: `!!lua <code>`", only);
   help_line("  log               last lines of the log ring", only);
   help_line("  log follow        the log as it is written; a line stops it (Control+C or Escape on a wire", only);
   help_line("                    without a terminal)", only);

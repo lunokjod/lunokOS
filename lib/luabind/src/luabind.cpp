@@ -182,6 +182,15 @@ bool g_exit_requested = false;
 
 // The escape hatch without the escape key, as a whole line.
 const char kExitLine[] = "!!exit";
+// **`!!lua <codi>`: el chunk corre dins la VM de l'app que té la consola** (0.200.5). `lua --attach` del prompt només arriba a
+// una app enviada al fons —amb la consola enganxada és l'app qui llegeix les línies i el prompt no en veu cap—, o sigui que la
+// porta de dins de l'app és aquesta: una línia que comença per `!!` la llegeix el sistema i no l'app, i el que hi ha darrere es
+// compila al torn següent de la mateixa coroutine, que és on el dit cridaria un ganxo (docs/30).
+const char kAttachLine[] = "!!lua ";
+const size_t kAttachBytes = 512;
+char g_attach[kAttachBytes];
+size_t g_attach_len = 0;
+bool g_attach_wanted = false;
 
 enum PromiseState { kPending = 0, kOk = 1, kErr = 2 };
 
@@ -975,6 +984,17 @@ void finish_console_line() {
              memcmp(g_console_line, kExitLine, sizeof(kExitLine) - 1) == 0) {
     // The escape hatch without the escape key: only when the app is not reading.
     g_exit_requested = true;
+  } else if (g_console_len > sizeof(kAttachLine) - 1 &&
+             memcmp(g_console_line, kAttachLine, sizeof(kAttachLine) - 1) == 0) {
+    // **`!!lua <codi>`** (0.200.5): el que hi ha darrere la paraula es guarda i es compila al torn següent, quan la coroutine de
+    // l'app està suspesa i la pila és la de sempre —fer-ho aquí, a mig alimentar la consola, seria compilar dins del camí que
+    // llegeix els bytes— (docs/30, docs/90).
+    size_t room = g_console_len - (sizeof(kAttachLine) - 1);
+    if (room >= kAttachBytes) room = kAttachBytes - 1;
+    memcpy(g_attach, g_console_line + sizeof(kAttachLine) - 1, room);
+    g_attach[room] = '\0';
+    g_attach_len = room;
+    g_attach_wanted = true;
   }
   g_console_len = 0;
 }
@@ -19089,6 +19109,18 @@ bool run_source(const char* name, const char* source, size_t len) {
 
 bool poll() {
   if (g_state == nullptr || g_task == nullptr) return true;
+
+  // **La línia `!!lua` d'aquest torn** (0.200.5): el chunk corre aquí, amb la coroutine de l'app suspesa i la pila buida, que és
+  // el mateix lloc on el prompt del shell compila un `lua --attach`; i la seva sortida va a la consola de l'app, que és la que
+  // la persona està mirant (docs/30).
+  if (g_attach_wanted) {
+    g_attach_wanted = false;
+    const bool was = g_console_attached;
+    g_console_attached = true;
+    eval(g_attach, g_attach_len);
+    g_console_attached = was;
+    con_write("\r\n", 2);
+  }
 
   // **Un comiat demanat des d'un ganxo es compleix aquí** (0.192.49): el ganxo ja ha tornat, la pàgina no ha de córrer ni una
   // línia més, i el que queda és tancar el task com qualsevol sortida neta (docs/30, docs/90).

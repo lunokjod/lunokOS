@@ -16563,6 +16563,13 @@ namespace kernel {
 //     amunt i avall, el calendari que canvia de mes— es mou del cable; i `ui.key('centre' | 'up' | 'down')` prem una tecla de la
 //     placa per `button.press`, que passa pel mateix camí que la vora —el dial, la promesa i `on_button`—. Provat a l'emulador: un
 //     `swipe(0, -340)` mou la botiga de `1-4` a `3-8`, i les dues tecles del Paper responen (docs/30, docs/50).
+//   - **I una app que té la consola també es pot controlar** (0.200.5, l'amo: *«que una app oberta amb el dit també es pugui
+//     controlar»*): quan una app s'obre amb el dit o amb `run <id>`, és ella qui llegeix les línies i `lua --attach` del prompt
+//     no hi arriba; una línia que comença per **`!!lua `** la llegeix el sistema i el que hi ha darrere es compila al torn
+//     següent dins la VM de l'app (`luabind::poll`, abans de reprendre la coroutine, que és el lloc on el prompt compila). La
+//     sortida va a la consola de l'app, que és la que la persona mira; `!!exit` continua tancant-la i un chunk que falla diu el
+//     motiu i deixa l'app viva. Provat a l'emulador amb l'app oberta de la manera del dit: `!!lua print(#ui.tree())` → 28, i un
+//     `!!lua` amb un `ui.tap` obre la fitxa (13 controls) (docs/30, docs/90).
 //   - **I les captures de pantalla surten de la placa**: `res/shots/` (renombrat de `res/shoots`, l'error era meu) no viatja ni a
 //     la imatge (`make_disk` copia sense ella les apps que en porten), ni amb `repo install`, ni amb una instal·lació de la botiga,
 //     ni compta al `size` d'una app (l'amo: *«L'upload d'apps ha de ser ignorant la carpeta res/shoots»*, *«Les descarregues de
