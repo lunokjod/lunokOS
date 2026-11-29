@@ -937,6 +937,12 @@ struct AdminOps {
   // which every app can read— and the answer is the files, the folders, the bytes and the blocks of the memory that a cache
   // holds. False is a ground this system does not have, which is the caller's mistake and not an empty disk (docs/30, docs/70).
   bool (*space_of)(const char* id, const char* ground, AdminSpace& out);
+  // **Instal·lar del dipòsit, amb el codi del sistema** (0.200.9, l'amo: *«el pas de la descarrega i instalació son comunes?»*):
+  // the chain is the kernel's —the listing of the API, the folders, the shot that is not a part of an app, the folder of work, the
+  // name taken in one step and the manifest that says it is an app— and the page only waits for it, exactly as a page waits for a
+  // download. **No hi ha una segona cadena a la botiga**: dues cadenes són dues regles que es poden desdir (docs/30, docs/41).
+  // False is "it did not start", and `why` is the sentence the page shows (docs/30).
+  bool (*install)(const char* id, char* why, size_t cap);
 };
 
 
@@ -1565,6 +1571,12 @@ void net_progress(bool up, const char* code, int32_t count = -1);
 // (docs/30, docs/75).
 void http_progress(bool ok, const char* code, int status, const char* body, uint32_t len,
                    const char* saved_path = nullptr);
+
+// **La resposta d'una instal·lació del dipòsit a la pàgina que l'espera** (0.200.9): the promise `admin.install(id)` gave back is
+// settled with `{files, folders, bytes}` when the app took its name whole and with an error table when it did not, which is the
+// same shape a page has for a download. **Qui la crida és el nucli** quan l'última baixada de la cadena ha arribat, i no la pàgina:
+// the page is suspended at its `await` and it is the chain that knows that it finished (docs/30, docs/41).
+void install_progress(bool ok, const char* why, uint32_t files, uint32_t folders, uint32_t bytes);
 
 
 struct Boot {

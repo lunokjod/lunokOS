@@ -16594,12 +16594,25 @@ namespace kernel {
 //   - **I la indication de Service Changed (`0x2A05`) s'envia** (`ble_svc_gatt_changed(0x0001, 0xFFFF)`): la taula de GATT no canvia
 //     mai, però un telèfon que ja havia descobert no torna a mirar i aquesta indication és l'única manera de dir-li-ho. La rep qui ha
 //     escrit el CCCD del servei d'atributs genèrics; als altres no els arriba i no els cal (docs/50).
+// **0.200.9 — una sola cadena per instal·lar una app** (l'amo: *«La comanda repo està actualitzada i funciona com l'app Moonlight?
+// (el pas de la descarrega i instalació son comunes?)»* i *«Preferiblement amb codi comú aprofitant que la comanda repo es del
+// nucli. Així no hi ha codi duplicat»*).
+//   - **`admin.install(id)` és la cadena de `repo install`** i no una segona: la pàgina només l'espera en una promesa
+//     (`install_progress` la desfà amb `{files, folders, bytes}` o amb `E_INSTALL`), que és el camí que ja fa una baixada.
+//     L'ordre importa: la promesa es registra **abans** de començar, o una cadena que mor a la primera baixada contestaria a ningú.
+//   - **I les dues regles que només tenia una de les dues cadenes ara són una**: el prompt no demanava el `manifest.json` (una
+//     carpeta del dipòsit sense manifest prenia el nom d'una app i quedava invisible i no esborrable) i la botiga no tenia el `.old`
+//     (una actualització que moria a l'última passa deixava la placa sense l'app vella i sense la nova). El llançador se n'assabenta
+//     sigui qui sigui qui instal·la, i una pàgina no s'instal·la a si mateixa mentre corre (docs/30, docs/40, docs/41).
+//   - **I el que era prestatge de proves torna a enllaçar**: el substitut de `hand` de la suite de l'intèrpret no havia seguit el
+//     camp on s'ha dibuixat (0.195.0) i `pio test -e test` no compilava des d'aleshores. Tres casos nous hi guarden la promesa de la
+//     instal·lació: la que espera, la que no arrenca i la que mor a la primera baixada (docs/30, docs/85).
 // **I la resposta del teclat de la pàgina a les bandes sense vidre** (trobat compilant l'ATOM per comprovar el canvi de
 // l'anunci): `shell.cpp` pregunta `ui::keyboard_is_the_wire()` a cada volta i la definició era només a `ui.cpp`, o sigui que les quatre
 // bandes que compilen `no_glass.cpp` no enllaçaven —una porta nova al nucli sense la seva resposta al *stub*, que és l'enllaç trencat
 // que l'IDF no ensenya fins que li demanes aquella placa. Aquí contesta que no: no hi ha cap banda de tecles on escriure, i el port
 // sèrie es queda amb el seu editor de línia de sempre (docs/30, docs/50).
-static const char kVersion[] = "0.200.8";
+static const char kVersion[] = "0.200.9";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

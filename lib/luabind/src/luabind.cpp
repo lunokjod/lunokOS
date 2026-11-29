@@ -112,6 +112,9 @@ const char kNetKey[] = "lunokOS.net";
 // The promise a page will settle. It is a place of its own because the answer is
 // a table and not a yes or a number (docs/30).
 const char kHttpKey[] = "lunokOS.http";
+// **La promesa d'una instal·lació del dipòsit** (0.200.9): one chain at a time, o sigui que one place is enough, com la de la pàgina
+// (docs/30, docs/41).
+const char kInstallKey[] = "lunokOS.install";
 // The promise a sleep will settle, when the board is back (docs/30).
 const char kPowerKey[] = "lunokOS.power";
 // The promise a button press will settle (docs/30).
@@ -15830,6 +15833,50 @@ int l_admin_space_of(lua_State* L) {
   return 1;
 }
 
+// **`admin.install(id)`: el dipòsit, amb la cadena del sistema** (0.200.9, l'amo: *«La comanda repo està actualitzada i funciona
+// com l'app Moonlight? (el pas de la descarrega i instalació son comunes?)»*). La cadena —el llistat de l'API, les carpetes, les
+// captures que no són part de l'app, la carpeta de feina, el nom pres d'una vegada, el manifest i el `.old` que torna l'app de
+// abans si l'última passa falla— és la del nucli, i la botiga només l'espera: la crida torna una **promesa** que es desfà amb
+// `{files, folders, bytes}` o amb una taula d'error, exactament com una baixada. O sigui que no hi ha dues instal·lacions que es
+// puguin desdir (docs/30, docs/41).
+int l_admin_install(lua_State* L) {
+  if (g_admin_ops.install == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build cannot install an app");
+  }
+  const char* id = luaL_checkstring(L, 1);
+  // **Una alhora**: the chain is a state of the kernel and a second one would walk over the first, o sigui que es diu i no
+  // s'espera (docs/30).
+  lua_getfield(L, LUA_REGISTRYINDEX, kInstallKey);
+  const bool busy = lua_isuserdata(L, -1);
+  lua_pop(L, 1);
+  if (busy) return raise_coded(L, "E_BUSY", "an app is already being installed");
+  char why[128];
+  why[0] = '\0';
+  const int p = push_promise(L, 0);
+  // **La promesa es registra abans de començar** (0.200.9): a chain that dies on its very first download is answered from inside the
+  // call —`install_fetch` → `install_report` → `install_progress`—, o sigui que si la promesa no hi fos encara, la resposta cauria
+  // enlloc i la pàgina es quedaria esperant per sempre (docs/30, docs/41).
+  pending_add(L, p);
+  lua_pushvalue(L, p);
+  lua_setfield(L, LUA_REGISTRYINDEX, kInstallKey);
+  if (!g_admin_ops.install(id, why, sizeof(why))) {
+    // **O no ha començat, o ha mort a la primera baixada**: in the second case `install_progress` has already answered it and taken
+    // it out of the registry, o sigui que aquí només es contesta el primer (docs/30).
+    lua_getfield(L, LUA_REGISTRYINDEX, kInstallKey);
+    const bool still_waiting = lua_isuserdata(L, -1);
+    lua_pushnil(L);
+    lua_setfield(L, LUA_REGISTRYINDEX, kInstallKey);
+    if (still_waiting) {
+      push_error_table(L, "E_INSTALL", (why[0] != '\0') ? why : "the install did not start");
+      promise_settle(L, p, kErr, lua_gettop(L));
+      lua_pop(L, 1);
+    }
+    lua_pop(L, 1);
+  }
+  lua_pushvalue(L, p);
+  return 1;
+}
+
 // **The table is made only for a machine whose manifest asked for it** (0.189.99): an app without the key does not get a
 // table that refuses its calls, it gets nothing at all, so `admin ~= nil` is a question a page can ask and a `nil` is the
 // whole answer. The pack is registered here and not with `ui` because it is not a control and it is not a page's business
@@ -15842,6 +15889,7 @@ void open_admin(lua_State* L) {
   set_function(L, "uninstall", l_admin_uninstall);
   set_function(L, "forget_cache", l_admin_forget_cache);
   set_function(L, "space_of", l_admin_space_of);
+  set_function(L, "install", l_admin_install);
   lua_setglobal(L, "admin");
 }
 
@@ -16346,6 +16394,36 @@ void net_progress(bool up, const char* code, int32_t count) {
 // the board lent: the kernel hands the buffer back the moment this returns
 // (docs/75). A body is bytes and not necessarily text, so it goes in with its
 // length (docs/30).
+// **I la resposta, quan la cadena acaba** (0.200.9): the kernel says it here and the page gets it at its `await`, which is the same
+// road `http_progress` takes for a download. It is the kernel's half because the last download of the chain is the one that knows
+// that there is nothing left to ask for (docs/30, docs/41).
+void install_progress(bool ok, const char* why, uint32_t files, uint32_t folders, uint32_t bytes) {
+  lua_State* L = g_state;
+  if (L == nullptr) return;
+  const int base = lua_gettop(L);
+  lua_getfield(L, LUA_REGISTRYINDEX, kInstallKey);
+  const bool waiting = lua_isuserdata(L, -1);
+  lua_pushnil(L);
+  lua_setfield(L, LUA_REGISTRYINDEX, kInstallKey);
+  if (waiting) {
+    const int p = lua_absindex(L, -1);
+    if (ok) {
+      lua_createtable(L, 0, 3);
+      lua_pushinteger(L, static_cast<lua_Integer>(files));
+      lua_setfield(L, -2, "files");
+      lua_pushinteger(L, static_cast<lua_Integer>(folders));
+      lua_setfield(L, -2, "folders");
+      lua_pushinteger(L, static_cast<lua_Integer>(bytes));
+      lua_setfield(L, -2, "bytes");
+      promise_settle(L, p, kOk, lua_gettop(L));
+    } else {
+      push_error_table(L, "E_INSTALL", (why != nullptr) ? why : "the install did not finish");
+      promise_settle(L, p, kErr, lua_gettop(L));
+    }
+  }
+  lua_settop(L, base);
+}
+
 void http_progress(bool ok, const char* code, int status, const char* body, uint32_t len,
                    const char* saved_path) {
   lua_State* L = g_state;

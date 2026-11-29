@@ -306,6 +306,31 @@ halfway leaves the app of before, untouched, and its folder of the work is throw
 function M.install(id, say)
   if id == nil or id == '' then return false, 'which app?' end
   if id == 'moonlight' then return false, 'the shop does not overwrite itself while it runs' end
+  --[[
+  **LA CADENA ÉS LA DEL SISTEMA** (0.200.9, l'amo: *«La comanda repo està actualitzada i funciona com l'app Moonlight? (el pas de
+  la descarrega i instalació son comunes?)»*): `admin.install(id)` és exactament la cadena de `repo install` —el llistat de l'API,
+  les carpetes, les captures que no són part de l'app, la carpeta de feina, el nom pres d'una vegada, el manifest que diu que allò
+  és una app i el `.old` que torna la de abans si l'última passa falla— i la pàgina només l'espera, com espera una baixada. Dues
+  cadenes eren dues regles que es podien desdir: la del prompt no demanava el manifest i aquesta no tornava l'app de abans.
+
+  El camí de sota es queda per a una placa amb un nucli més vell que aquesta app —una botiga es pot instal·lar del dipòsit i
+  arrencar en un sistema d'abans— i diu el mateix que diria el nucli (docs/30, docs/41).
+  ]]
+  if admin ~= nil and admin.install ~= nil then
+    if say ~= nil then say('installing ' .. id) end
+    local promise, refused = admin.install(id)
+    if promise == nil then
+      if type(refused) == 'table' then return false, tostring(refused.message or refused.code or 'refused') end
+      return false, tostring(refused or 'refused')
+    end
+    local answered, answer = pcall(function() return promise:await() end)
+    if not answered then
+      if type(answer) == 'table' then return false, tostring(answer.message or answer.code or 'refused') end
+      return false, tostring(answer)
+    end
+    if type(answer) ~= 'table' then return false, 'the system said nothing' end
+    return true, nil, answer.files or 0, answer.folders or 0
+  end
   local root = apps_root()
   local work = root .. '/.moonlight/' .. id
   local ok, why = pcall(function()
@@ -391,12 +416,25 @@ function M.install(id, say)
     return false, 'the app came with no manifest.json'
   end
 
-  M.drop(root .. '/' .. id)
+  -- **El nom es pren d'una vegada, com fa el nucli** (0.200.9): the app of before goes to a `.old` and comes back if the last move
+  -- fails, perquè una actualització que mor a l'última passa deixava la placa sense l'app vella i sense la nova. És el camí de sota
+  -- de la porta del sistema i diu el mateix que ella (docs/30, docs/70).
+  local old = root .. '/.old'
+  local had = fs.stat(root .. '/' .. id) ~= nil
+  if had then
+    M.drop(old)
+    if not fs.rename(root .. '/' .. id, old) then
+      M.drop(work)
+      return false, 'the app of before could not be moved out of the way'
+    end
+  end
   local renamed, rename_why = fs.rename(work, root .. '/' .. id)
   if not renamed then
+    if had then fs.rename(old, root .. '/' .. id) end
     M.drop(work)
     return false, 'the app could not be put in place: ' .. tostring(rename_why or 'the disk said no')
   end
+  if had then M.drop(old) end
   return true, nil, files, folders
 end
 

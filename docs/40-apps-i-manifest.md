@@ -101,6 +101,11 @@ Lua, i torna els quatre números a l'app que la crida —fitxers, bytes, alarmes
 de les apps ensenya abans i després de preguntar-ho (docs/30). Una app **no es pot esborrar a si mateixa** mentre corre, i
 la porta ho refusa.
 
+**I el manifest és el que fa que una instal·lació sigui una app** (0.200.9): `repo install` baixa la carpeta del dipòsit sencera
+—menys `res/shots`, que és un retrat i no codi—, la fa a una carpeta de feina, i **només pren el nom de l'app si hi ha
+`manifest.json`**, si cap fitxer ha fallat i si el reanomenament passa; si l'última passa cau, la carpeta de abans torna del `.old`.
+La botiga no té cap cadena pròpia: `admin.install(id)` és la mateixa (docs/30, docs/41, docs/70).
+
 **`apps info <id>` llegeix el manifest d'una app que ja hi és** (0.120.0), clau per clau, amb la
 mateixa fitxa que `repo info` treu per a una del repositori:
 

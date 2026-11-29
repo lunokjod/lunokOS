@@ -3711,6 +3711,10 @@ uint16_t g_install_files = 0;
 uint32_t g_install_bytes = 0;
 bool g_install_listing = false;  // what is in flight: a listing or a file
 bool g_install_pending = false;  // the next step waits for the turn after
+// **Qui va demanar aquesta cadena** (0.200.9): `repo install` la llegeix al prompt i la printa, i `admin.install` la llegeix en una
+// promesa i la pinta a la seva pàgina — i el que es printa al mig d'una pàgina és una línia al filferro que ningú no ha demanat
+// (docs/30, docs/41).
+bool g_install_from_a_page = false;
 
 void out_int(int32_t value) {
   if (value < 0) {
@@ -4697,6 +4701,20 @@ void install_report(bool ok, const char* why) {
     ok = false;
     why = "nothing came: is that an app of that repository?";
   }
+  // **I el manifest és el que diu que allò és una app** (0.200.9): the shop has had this door since 0.200.0 and the prompt's chain
+  // did not, o sigui que un nom del dipòsit que fos una carpeta de fitxers sense manifest prenia el nom d'una app i deixava una
+  // carpeta que la porta no presenta i que `apps remove` no vol esborrar (no és cap app). És la mateixa regla a les dues bandes
+  // perquè ara és el mateix codi (docs/30, docs/40, docs/41).
+  if (ok && g_install_work[0] != '\0') {
+    char manifest[160];
+    const int made = snprintf(manifest, sizeof(manifest), "%s/manifest.json", g_install_work);
+    hal::Stat info;
+    if (made <= 0 || static_cast<size_t>(made) >= sizeof(manifest) || !vfs::stat(manifest, info) ||
+        info.type != hal::NodeType::kFile) {
+      ok = false;
+      why = "the app came with no manifest.json";
+    }
+  }
   // **The app takes its name only now** (0.88.14): every file is in the folder of the work, and what is on `apps/<id>`
   // after this line is either the app whole or nothing of it —a chain that dies at the fifth file of nine throws the
   // folder of the work away and leaves the app of before, if there was one, untouched— (docs/30, docs/70).
@@ -4707,7 +4725,17 @@ void install_report(bool ok, const char* why) {
   // **What the work folder has of the app goes with the failure**: half an app of files is not a folder a person has to
   // clean up by hand (docs/70).
   if (!ok && g_install_work[0] != '\0') drop_tree(g_install_work, 0);
-  if (ok) {
+  // **I el llançador ho ha de saber** (0.189.23): the list of apps changed in this very chain, and the app that draws it —the one
+  // `cfg home` names— is told between two turns. **Sigui qui sigui qui la va demanar**: a shop that installs and does not say so leaves
+  // the grid of the home with one app less than the disk (docs/30, docs/40).
+  if (ok) apps::note_a_change("install", g_install_app);
+  // **Qui llegeix la resposta** (0.200.9): a page waits for it in a promise and paints it on its own page, o sigui que aquí no es
+  // printa res —el filferro no és la pàgina d'algú (docs/30, docs/41).
+  if (g_install_from_a_page) {
+    log_printf(ok ? pal::kLogInfo : pal::kLogWarn, "REPO", "%s: %s", g_install_app,
+               ok ? "installed for a page" : ((why != nullptr) ? why : "the install did not finish"));
+    luabind::install_progress(ok, why, g_install_files, g_install_folders, g_install_bytes);
+  } else if (ok) {
     good_out("repo: ");
     out(g_install_app);
     out(" in ");
@@ -4723,10 +4751,6 @@ void install_report(bool ok, const char* why) {
     out(", ");
     out_num(g_install_bytes);
     out(" bytes\r\n");
-    // **I el llançador ho ha de saber** (0.189.23): the list of apps changed in this very command, and the app that draws
-    // it —the one `cfg home` names— is told between two turns. Here and not after the answer below, because the id of the
-    // app is cleared at the end of this function (docs/30, docs/40).
-    apps::note_a_change("install", g_install_app);
     // **A copy that lands beside one the flash already has is run by its redirected id** (0.164.0): the door presents
     // the flash's copy as `<id>` and the card's as `*<id>` —whose name says the unit, `Editor-SD`—, so a person who
     // installed an app to try a version has to know which name runs what they have just downloaded. The question is the
@@ -4751,6 +4775,7 @@ void install_report(bool ok, const char* why) {
   g_install_folders = 0;
   g_install_folders_done = 0;
   g_install_dir[0] = '\0';
+  g_install_from_a_page = false;
 }
 // **Every download of the chain takes the radio again** (0.86.0): `radio_done` lets it go when an answer arrives and
 // the chain starts another one, so the work in progress has to be said again —if not, the prompt comes back with a
@@ -4895,6 +4920,76 @@ bool install_done(bool ok, const char* code) {
   return true;
 }
 
+// **Una instal·lació del dipòsit, sigui qui la demani** (0.200.9, l'amo: *«el pas de la descarrega i instalació son comunes?»*):
+// `repo install` i `admin.install` són la mateixa cadena —el llistat de l'API, les carpetes, les captures que no són part de l'app, la
+// carpeta de feina, el nom pres d'una vegada i el manifest que diu que allò és una app— i l'única diferència és **qui llegeix la
+// resposta**: el prompt la printa i una pàgina l'espera en una promesa i la pinta (docs/30, docs/41). `from_a_page` és aquesta
+// diferència, i `why` és on va una negativa que la pàgina ha d'ensenyar —la del prompt la diu aquí mateix (docs/30).
+bool start_an_install(const char* app, const char* where, bool from_a_page, char* why, size_t cap) {
+  auto refuse = [&](const char* text) -> bool {
+    if (from_a_page) {
+      if (why != nullptr && cap > 0) copy_text(why, cap, text);
+    } else {
+      error_out("repo: ");
+      out(text);
+      newline();
+    }
+    return false;
+  };
+  if (app == nullptr || app[0] == '\0' || where == nullptr) return refuse("that is not an app of a repository");
+  // The two are what goes into an address and into a path: a space, a quote or a `..` is not a name of either
+  // (docs/30, docs/70).
+  if (strpbrk(app, " \"/") != nullptr || strstr(app, "..") != nullptr ||
+      strpbrk(where, " \"?") != nullptr || strstr(where, "..") != nullptr) {
+    return refuse("that is not an app of a repository");
+  }
+  // **A page does not install itself over itself while it runs**: its own files would go under its feet, which is the rule
+  // `admin.uninstall` has had since 0.189.157 (docs/30, docs/40).
+  if (from_a_page && app_running() && strcmp(app_id(), app) == 0) {
+    return refuse("a page does not install itself while it runs");
+  }
+  // **Una cadena alhora**: the plan of a chain is the state of this file, o sigui que dues alhora es trepitjarien (docs/70).
+  if (g_job != RadioJob::kNone || g_install_pending) return refuse("the radio is busy with something else");
+  const char* unit = cfg::unit();
+  if (unit == nullptr || unit[0] == '\0') {
+    return refuse("there is nowhere to install it (neither the flash nor a card)");
+  }
+  // **The disk `cfg` chose**: the card when there is one and the flash when not, which is what the command says
+  // (docs/70). The directory is `apps/<app>` and not another one: it is where the system looks for apps (docs/40).
+  const int made_root = snprintf(g_install_root, sizeof(g_install_root), "%s/apps/%s",
+                                 (strcmp(unit, "sd") == 0) ? "/sd" : "/littlefs", app);
+  // **The folder the download is made in**, next to the app and with a dot in front so a person reading `ls apps`
+  // knows it is not an app: the app takes the name of the folder only when it is whole (0.88.14, docs/70).
+  const int made_work = snprintf(g_install_work, sizeof(g_install_work), "%s/apps/.%s.install",
+                                 (strcmp(unit, "sd") == 0) ? "/sd" : "/littlefs", app);
+  copy_text(g_install_app, sizeof(g_install_app), app);
+  copy_text(g_install_repo, sizeof(g_install_repo), where);
+  g_install_files = 0;
+  g_install_bytes = 0;
+  g_install_folders = 0;
+  g_install_folders_done = 0;
+  g_install_dir[0] = '\0';
+  g_install_dest[0] = '\0';
+  g_install_from_a_page = from_a_page;
+  const int made_url = snprintf(g_install_url, sizeof(g_install_url), "https://api.github.com/repos/%s/contents/apps/%s",
+                                where, app);
+  const int made_list = snprintf(g_install_list, sizeof(g_install_list), "%s/.listing.json", g_install_work);
+  // **The plan of the folders**, next to the listing and for the same reason: inside the folder of the work, so it is
+  // the disk `cfg` chose that carries it (docs/70).
+  const int made_plan = snprintf(g_install_plan, sizeof(g_install_plan), "%s/.folders", g_install_work);
+  if (made_root <= 0 || static_cast<size_t>(made_root) >= sizeof(g_install_root) || made_work <= 0 ||
+      static_cast<size_t>(made_work) >= sizeof(g_install_work) || made_url <= 0 ||
+      static_cast<size_t>(made_url) >= sizeof(g_install_url) || made_list <= 0 ||
+      static_cast<size_t>(made_list) >= sizeof(g_install_list) || made_plan <= 0 ||
+      static_cast<size_t>(made_plan) >= sizeof(g_install_plan)) {
+    return refuse("that app has a name longer than this system carries");
+  }
+  // **A folder of work left by an install that died is not the folder of this one**: it goes whole before the first
+  // file, so what lands there is this chain and nothing of the one before (docs/70).
+  drop_tree(g_install_work, 0);
+  return install_fetch(g_install_url, g_install_list, true, true);
+}
+
 bool command_repo(const char* argument) {
   char words[3][kWordCap];
   size_t count = 0;
@@ -4903,60 +4998,15 @@ bool command_repo(const char* argument) {
   // it carries in `res/`, onto the disk the person chose with `cfg` —the card when there is one with `auto`, the
   // flash when not—. The listing of the API says which files every folder has and the raw address to download them
   // from, and each one is a download of the queue: the command starts the first and folds, and `radio_done` carries
-  // on (docs/30, docs/70).
+  // on (docs/30, docs/70). **La cadena és la mateixa que la d'una pàgina** (0.200.9): `start_an_install` is the one body,
+  // and the only difference is who reads the answer (docs/30, docs/41).
   if (count > 0 && strcmp(words[0], "install") == 0) {
     if (count < 2) {
       usage_out("usage: repo install <app> [owner/repo]\r\n");
       return false;
     }
-    const char* app = words[1];
     const char* where = (count > 2) ? words[2] : "lunokjod/lunokOS";
-    // The two are what goes into an address and into a path: a space, a quote or a `..` is not a name of either
-    // (docs/30, docs/70).
-    if (strpbrk(app, " \"/") != nullptr || strstr(app, "..") != nullptr || app[0] == '\0' ||
-        strpbrk(where, " \"?") != nullptr || strstr(where, "..") != nullptr) {
-      error_out("repo: that is not an app of a repository\r\n");
-      return false;
-    }
-    const char* unit = cfg::unit();
-    if (unit == nullptr || unit[0] == '\0') {
-      error_out("repo: there is nowhere to install it (neither the flash nor a card)\r\n");
-      return false;
-    }
-    // **The disk `cfg` chose**: the card when there is one and the flash when not, which is what the command says
-    // (docs/70). The directory is `apps/<app>` and not another one: it is where the system looks for apps (docs/40).
-    const int made_root = snprintf(g_install_root, sizeof(g_install_root), "%s/apps/%s",
-                                   (strcmp(unit, "sd") == 0) ? "/sd" : "/littlefs", app);
-    // **The folder the download is made in**, next to the app and with a dot in front so a person reading `ls apps`
-    // knows it is not an app: the app takes the name of the folder only when it is whole (0.88.14, docs/70).
-    const int made_work = snprintf(g_install_work, sizeof(g_install_work), "%s/apps/.%s.install",
-                                   (strcmp(unit, "sd") == 0) ? "/sd" : "/littlefs", app);
-    copy_text(g_install_app, sizeof(g_install_app), app);
-    copy_text(g_install_repo, sizeof(g_install_repo), where);
-    g_install_files = 0;
-    g_install_bytes = 0;
-    g_install_folders = 0;
-    g_install_folders_done = 0;
-    g_install_dir[0] = '\0';
-    g_install_dest[0] = '\0';
-    const int made_url = snprintf(g_install_url, sizeof(g_install_url), "https://api.github.com/repos/%s/contents/apps/%s",
-                                  where, app);
-    const int made_list = snprintf(g_install_list, sizeof(g_install_list), "%s/.listing.json", g_install_work);
-    // **The plan of the folders**, next to the listing and for the same reason: inside the folder of the work, so it is
-    // the disk `cfg` chose that carries it (docs/70).
-    const int made_plan = snprintf(g_install_plan, sizeof(g_install_plan), "%s/.folders", g_install_work);
-    if (made_root <= 0 || static_cast<size_t>(made_root) >= sizeof(g_install_root) || made_work <= 0 ||
-        static_cast<size_t>(made_work) >= sizeof(g_install_work) || made_url <= 0 ||
-        static_cast<size_t>(made_url) >= sizeof(g_install_url) || made_list <= 0 ||
-        static_cast<size_t>(made_list) >= sizeof(g_install_list) || made_plan <= 0 ||
-        static_cast<size_t>(made_plan) >= sizeof(g_install_plan)) {
-      error_out("repo: that app has a name longer than this system carries\r\n");
-      return false;
-    }
-    // **A folder of work left by an install that died is not the folder of this one**: it goes whole before the first
-    // file, so what lands there is this chain and nothing of the one before (docs/70).
-    drop_tree(g_install_work, 0);
-    return install_fetch(g_install_url, g_install_list, true, true);
+    return start_an_install(words[1], where, false, nullptr, 0);
   }
   // **`repo info <app>` wants the manifest and not the list**: it is a file of one kilobyte and there is no disk
   // needed, so it goes with `http_get` into the memory and `print_manifest` paints it (docs/30, docs/75).
@@ -5873,6 +5923,13 @@ void prompt() {
 }
 
 bool app_running() { return g_app_alive; }
+
+// **La meitat de la pàgina de la cadena del dipòsit** (0.200.9): `admin.install(id)` ve aquí i és la mateixa cadena que `repo
+// install`, amb una pàgina esperant-la en una promesa en lloc d'un prompt que la printa (docs/30, docs/41). És fora del namespace
+// anònim perquè el nucli la demana des de la taula d'un administrador i no des d'aquest fitxer.
+bool install_from_the_repository(const char* id, char* why, size_t cap) {
+  return start_an_install(id, "lunokjod/lunokOS", true, why, cap);
+}
 
 // **I si la que hi ha al davant és del fons** (0.190.278): the parking of a session writes this down with the name of the app, so a board
 // that wakes with an app in front comes back with the console where the person left it —the app on the wire, or the prompt— (docs/30, docs/90).

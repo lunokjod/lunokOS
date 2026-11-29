@@ -1509,14 +1509,18 @@ bool fake_hand_zone(const char* name, uint8_t& out) {
 }
 const char* fake_hand_zone_name(uint8_t zone) { return (zone == 0) ? "letters" : "symbols"; }
 uint8_t fake_hand_zones() { return 2; }
-bool fake_hand_add(uint8_t zone, char text) {
+// **El camp on s'ha dibuixat** (0.195.0): the door carries where the ink fell, o sigui que el substitut també el rep i no en fa res
+// —aquest cas prova la porta i no el model— (docs/30, docs/90).
+bool fake_hand_add(uint8_t zone, char text, const ink::Field& where) {
   (void)zone;
+  (void)where;
   g_hand_added = true;
   g_hand_taught = text;
   return true;
 }
-ink::Answer fake_hand_guess(uint8_t zone) {
+ink::Answer fake_hand_guess(uint8_t zone, const ink::Field& where) {
   (void)zone;
+  (void)where;
   ink::Answer answer;
   answer.any = true;
   answer.confident = true;
@@ -1612,6 +1616,110 @@ void test_the_hand_door_takes_a_drawing_and_answers_with_candidates(void) {
   luabind::set_hand_ops(luabind::HandOps{});
 }
 
+
+// **`admin.install` és la cadena del sistema i la pàgina només l'espera** (0.200.9, l'amo: *«el pas de la descarrega i instalació son
+// comunes?»*): the call gives back a promise, the app stays alive while the kernel walks the chain, and it is `install_progress`
+// that answers it between turns with the numbers of what arrived —the same road `net.connect` takes— (docs/30, docs/41).
+bool g_installed = false;
+char g_install_id[32];
+
+bool fake_install(const char* id, char* why, size_t cap) {
+  (void)why;
+  (void)cap;
+  g_installed = true;
+  snprintf(g_install_id, sizeof(g_install_id), "%s", (id != nullptr) ? id : "");
+  return true;
+}
+
+luabind::Boot admin_boot() {
+  luabind::Boot boot = test_boot();
+  boot.admin = true;
+  return boot;
+}
+
+void test_admin_install_waits_for_the_kernel_to_say_so(void) {
+  pal::init();
+  luabind::AdminOps ops = {};
+  ops.install = &fake_install;
+  luabind::set_admin_ops(ops);
+  g_installed = false;
+  TEST_ASSERT_TRUE(luabind::start(admin_boot(), kGenerousLimit));
+  const char* chunk =
+      "local a, e = admin.install('probe'):await()\n"
+      "assert(a ~= nil, tostring(e and e.code))\n"
+      "assert(a.files == 3 and a.folders == 1 and a.bytes == 900, a.files)\n";
+  TEST_ASSERT_TRUE(luabind::run_source("test", chunk, strlen(chunk)));
+  // **El primer torn corre el chunk fins a l'`await`**: the app is alive and the chain has been asked for.
+  TEST_ASSERT_TRUE(luabind::poll());
+  TEST_ASSERT_TRUE(g_installed);
+  TEST_ASSERT_EQUAL_STRING("probe", g_install_id);
+  // **I encara espera**: nothing has answered yet.
+  TEST_ASSERT_TRUE(luabind::poll());
+  luabind::install_progress(true, nullptr, 3, 1, 900);
+  TEST_ASSERT_TRUE(pump());
+  TEST_ASSERT_FALSE(luabind::failed());
+  luabind::stop();
+  luabind::set_admin_ops(luabind::AdminOps());
+}
+
+// A chain that never starts is answered at once and with a code, perquè una pàgina que escriu `admin.install(x):await()` sense
+// comprovar-ho no s'ha de quedar penjada (docs/30, docs/41).
+char g_refused_why[64];
+
+bool fake_install_refused(const char* id, char* why, size_t cap) {
+  (void)id;
+  snprintf(why, cap, "%s", g_refused_why);
+  return false;
+}
+
+void test_admin_install_that_does_not_start_answers_the_app(void) {
+  pal::init();
+  luabind::AdminOps ops = {};
+  ops.install = &fake_install_refused;
+  luabind::set_admin_ops(ops);
+  snprintf(g_refused_why, sizeof(g_refused_why), "there is nowhere to install it (neither the flash nor a card)");
+  TEST_ASSERT_TRUE(luabind::start(admin_boot(), kGenerousLimit));
+  const char* chunk =
+      "local ok, e = pcall(function() return admin.install('probe'):await() end)\n"
+      "assert(ok == false)\n"
+      "assert(e.code == 'E_INSTALL', tostring(e and e.code))\n"
+      "assert(e.message == 'there is nowhere to install it (neither the flash nor a card)', tostring(e.message))\n";
+  TEST_ASSERT_TRUE(luabind::run_source("test", chunk, strlen(chunk)));
+  TEST_ASSERT_TRUE(pump());
+  TEST_ASSERT_FALSE(luabind::failed());
+  luabind::stop();
+  luabind::set_admin_ops(luabind::AdminOps());
+}
+
+// **Una cadena que mor a la primera baixada ja ha contestat quan la crida torna** (0.200.9): la promesa es registra abans de
+// començar, o sigui que la resposta no cau enlloc i la pàgina no es queda esperant per sempre. És el cas de la placa sense xarxa
+// (docs/30, docs/41).
+bool fake_install_dies_at_once(const char* id, char* why, size_t cap) {
+  (void)id;
+  (void)why;
+  (void)cap;
+  luabind::install_progress(false, "the folder did not come", 0, 0, 0);
+  return false;
+}
+
+void test_admin_install_that_dies_at_once_answers_once(void) {
+  pal::init();
+  luabind::AdminOps ops = {};
+  ops.install = &fake_install_dies_at_once;
+  luabind::set_admin_ops(ops);
+  TEST_ASSERT_TRUE(luabind::start(admin_boot(), kGenerousLimit));
+  const char* chunk =
+      "local ok, e = pcall(function() return admin.install('probe'):await() end)\n"
+      "assert(ok == false)\n"
+      "assert(e.code == 'E_INSTALL', tostring(e and e.code))\n"
+      "assert(e.message == 'the folder did not come', tostring(e.message))\n";
+  TEST_ASSERT_TRUE(luabind::run_source("test", chunk, strlen(chunk)));
+  TEST_ASSERT_TRUE(pump());
+  TEST_ASSERT_FALSE(luabind::failed());
+  luabind::stop();
+  luabind::set_admin_ops(luabind::AdminOps());
+}
+
 int main(int argc, char** argv) {
   (void)argc;
   (void)argv;
@@ -1676,6 +1784,9 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_hand_door_takes_a_drawing_and_answers_with_candidates);
   RUN_TEST(test_sys_settings_without_a_door_says_unsupported);
   RUN_TEST(test_bt_ready_move_and_click_reach_the_radio);
+  RUN_TEST(test_admin_install_waits_for_the_kernel_to_say_so);
+  RUN_TEST(test_admin_install_that_does_not_start_answers_the_app);
+  RUN_TEST(test_admin_install_that_dies_at_once_answers_once);
   RUN_TEST(test_sys_session_destroy_says_how_much_went);
   RUN_TEST(test_an_alarm_that_is_already_there_is_named_and_not_added);
   RUN_TEST(test_a_tick_replaces_the_one_that_the_other_app_had);

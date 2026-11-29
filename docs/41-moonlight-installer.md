@@ -148,6 +148,23 @@ La galeria, doncs, demana la llista al dipòsit (`res/shots` de l'API) i **es ba
 app (`fs.data('shots/<id>/…')`), una vegada: el bucle és qui espera la descàrrega i la pàgina diu `fetching it from the
 repository...` mentre passa. Una app que porta les seves fotos al disc —una que s'ha copiat a mà— es llegeix d'allà primer.
 
+### La instal·lació és la del sistema, i no una segona (0.200.9)
+
+L'amo: *«La comanda repo està actualitzada i funciona com l'app Moonlight? (el pas de la descarrega i instalació son comunes?)»*.
+Ara sí: `store.install(id)` crida **`admin.install(id)`** i espera la promesa, i la cadena —el llistat de l'API, les carpetes fins
+al fons, `res/shots` que no viatja, la carpeta de feina, el nom pres d'una vegada, el `.old` que torna l'app de abans si l'última
+passa falla i el `manifest.json` que diu que allò és una app— és la de `repo install` i prou.
+
+Dues cadenes eren dues regles que es podien desdir, i ho estaven: la del prompt **no demanava el manifest** (un nom del dipòsit que
+fos una carpeta de fitxers prenia el nom d'una app i deixava una carpeta que la porta no presenta i que `apps remove` no vol
+esborrar) i la de la botiga **no tenia el `.old`** (una actualització que moria a l'última passa deixava la placa sense l'app vella
+i sense la nova). I només la del prompt deia al llançador que la llista havia canviat.
+
+- **El que es perd**: la línia de l'estat ja no diu cada fitxer que arriba. La pàgina queda suspesa a l'`await` i no pot pintar mentre
+  la cadena camina; diu `installing <id>…` i després els números del que ha arribat (`files`, `folders`, `bytes`).
+- **El camí de sota es queda** per a una placa amb un nucli més vell que aquesta app (una botiga es pot instal·lar del dipòsit i
+  arrencar en un sistema d'abans): és el recorregut en Lua, i també té el `.old` des d'aquesta versió.
+
 ### La barra de la feina, i les claus mortes mentre dura (0.200.2)
 
 L'amo: *«Tens una barra de progrés per la instalació/desinstalar/actualitzar oi que si??? I mentre esperem: botons deshabilitats

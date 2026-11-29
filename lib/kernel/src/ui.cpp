@@ -59,6 +59,7 @@ namespace ui {
 bool uninstall_a_page(const char* id, luabind::AdminGone& out);
 bool forget_the_cache_of_a_page(const char* id, luabind::AdminGone& out);
 bool space_of_an_app(const char* id, const char* ground, luabind::AdminSpace& out);
+bool install_an_app(const char* id, char* why, size_t cap);
 
 namespace {
 
@@ -2633,7 +2634,8 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
   // **El paquet d'un administrador** (0.189.99): the two calls the `admin` table of an administrator's machine answers. The
   // table is built by the interpreter only for an app whose manifest says so, and this is the system's half of it (docs/30).
   luabind::set_admin_ops(luabind::AdminOps{lock_the_screen, screen_locked, three_taps_close, set_three_taps_close,
-                                           uninstall_a_page, forget_the_cache_of_a_page, space_of_an_app});
+                                           uninstall_a_page, forget_the_cache_of_a_page, space_of_an_app,
+                                           install_an_app});
   // **Said once, like the panel's own line**: the canvas the system made, because an app that reports a
   // view of another size than the glass is a system that sized it wrong, and this line is where that is
   // visible without a scope (docs/30).
@@ -10425,6 +10427,13 @@ bool count_a_row_of_the_cache(const session::Entry& row, void* user) {
 }
 
 }  // namespace
+
+// **Instal·lar del dipòsit des d'una pàgina** (0.200.9): la cadena és la de `repo install` i no n'hi ha cap altra, o sigui que el
+// que una botiga fa amb el botó d'instal·lar és el mateix que la comanda amb el mateix nom —les captures no viatgen, el manifest
+// decideix si allò és una app i el `.old` torna la d'abans si l'última passa falla— (docs/30, docs/41).
+bool install_an_app(const char* id, char* why, size_t cap) {
+  return shell::install_from_the_repository(id, why, cap);
+}
 
 bool space_of_an_app(const char* id, const char* ground, luabind::AdminSpace& out) {
   out = luabind::AdminSpace();

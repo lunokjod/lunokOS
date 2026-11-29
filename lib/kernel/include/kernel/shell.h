@@ -115,6 +115,12 @@ void install_shell_ops();
 // for a promise between turns of the kernel (docs/30).
 bool app_running();
 
+// **`repo install`, demanada per una pàgina** (0.200.9): the chain is the prompt's —the listing of the API, the folders, the shot
+// that is not part of an app, the folder of work, the name taken in one step and the manifest that says it is an app— and the only
+// difference is who reads the answer: `admin.install(id)` waits for it in a promise and paints it, and this is the kernel's half.
+// A refusal that a page can show is written in `why` (docs/30, docs/41).
+bool install_from_the_repository(const char* id, char* why, size_t cap);
+
 // True while a command that waits for the radio is running: the shell shows no
 // prompt while it is, because its answer is not in yet (docs/30).
 bool native_running();
