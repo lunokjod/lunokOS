@@ -16594,6 +16594,13 @@ namespace kernel {
 //   - **I la indication de Service Changed (`0x2A05`) s'envia** (`ble_svc_gatt_changed(0x0001, 0xFFFF)`): la taula de GATT no canvia
 //     mai, però un telèfon que ja havia descobert no torna a mirar i aquesta indication és l'única manera de dir-li-ho. La rep qui ha
 //     escrit el CCCD del servei d'atributs genèrics; als altres no els arriba i no els cal (docs/50).
+// **0.200.12 — una placa sense vidre no s'ofereix com a teclat** (l'amo: *«en les plaques sense pantalla no emetis teclat ni mouse per
+// defecte»*).
+//   - **Per què**: el teclat d'aquest sistema és una banda de tecles al vidre i el ratolí és el dit que arrossega per la pàgina; una placa
+//     sense pàgina no té res a escriure ni res a puntejar. `cfg::start_the_radio` no crida `bt::start` quan `LUNOK_GLASS` és 0.
+//   - **I res no s'apaga a mà**: `bt dev on` continua oferint el teclat si una persona ho demana, i el `cfg bt on` desat segueix obrint la
+//     bateria, la consola i —on no hi ha cap torn a prendre— el beacon de sèrie, que en una placa sense vidre és el que pot fer de bo
+//     (docs/50).
 // **0.200.11 — el beacon i el teclat, alhora** (l'amo: *«Perqué bt dev beacon no pot conviure amb el keyboard? vull que totes les funcions
 // bt dev estiguin disponibles per defecte»*).
 //   - **Per què no podien**: un anunci de llegat és un sol contingut de trenta-un bytes i un iBeacon ha de ser **no connectable** mentre el
@@ -16631,7 +16638,7 @@ namespace kernel {
 // bandes que compilen `no_glass.cpp` no enllaçaven —una porta nova al nucli sense la seva resposta al *stub*, que és l'enllaç trencat
 // que l'IDF no ensenya fins que li demanes aquella placa. Aquí contesta que no: no hi ha cap banda de tecles on escriure, i el port
 // sèrie es queda amb el seu editor de línia de sempre (docs/30, docs/50).
-static const char kVersion[] = "0.200.11";
+static const char kVersion[] = "0.200.12";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

@@ -542,6 +542,28 @@ A l'**ESP32** (l'ATOM i el Paper) no hi ha BLE 5: allà el beacon segueix **pren
 no l'encén de sèrie —`bt::beacon_can_live_with_the_keyboard()` és el que ho pregunta i el que fa que una placa sense teclat no sigui
 mai el que surt d'un `cfg bt on`—. El camí de llegat del fitxer és el de sempre (docs/50).
 
+### Una placa sense vidre no s'ofereix com a teclat (0.200.12)
+
+L'amo: *«en les plaques sense pantalla no emetis teclat ni mouse per defecte»*. El teclat d'aquest sistema és una **banda de tecles al
+vidre** i el ratolí és el **dit que arrossega** per la pàgina: una placa sense pàgina no té res a escriure ni res a puntejar, o sigui que
+oferir-se com a teclat seria oferir una cosa que no pot fer. `cfg::start_the_radio` ho mira amb `LUNOK_GLASS` —la mateixa línia del
+`board/identity.h` que decideix si el nucli porta `no_glass.cpp`— i no crida `bt::start`.
+
+**El que no es fa és apagar res a mà**: `bt dev on` continua oferint el teclat si una persona ho demana, i l'ajust `cfg bt on` segueix
+obrint el que aquella placa sí que pot donar. I allà on no hi ha teclat, **el beacon sí que s'encén de sèrie**: el que el feia fora era
+prendre-li el torn a l'anunci del teclat, i sense teclat no hi ha cap torn a prendre. Una placa sense vidre que s'anuncia com un beacon és
+exactament el que pot fer de bo.
+
+| | teclat i ratolí | bateria | consola | beacon |
+|---|---|---|---|---|
+| **amb vidre i BLE 5** (el T5S3) | sí | sí | sí | sí, en segona instància |
+| **amb vidre i BLE 4.2** (el Paper) | sí | sí | sí | no: prendria el torn del teclat |
+| **sense vidre** (l'ATOM) | **no** | sí | sí | sí: no hi ha cap torn a prendre |
+
+Provat a l'emulador amb `-DLUNOK_GLASS=0` (el header deixa donar la resposta de fora a propòsit): amb l'ajust desat a `on` surt
+`the beacon of this board is in the air` i `services: battery on, console on`, i **cap** `the keyboard and the mouse are on`; amb el
+build de sempre, el teclat hi torna a ser (docs/50).
+
 ### L'iBeacon (0.194.0)
 
 **El mateix anunci, amb un altre contingut** (l'amo: *«pots integrar això (iBeacon) al ble dev? `ble dev beacon on`»*, amb el tutorial de

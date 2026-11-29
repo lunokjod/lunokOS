@@ -1165,29 +1165,41 @@ void boot(hal::IPlatform& platform) {
 // **I la lliçó és per a qualsevol cosa gran**: el que demana un bloc contigu es fa abans del que deixa un munt de blocs petits, i el que és
 // gran i contigu en aquesta casa és la taula del panell.
 void start_the_radio() {
-  bool up = bt::is_on();
-  if (g_bt_on && !up) up = bt::start(nullptr);
-  if (g_bt_on && !up) g_bt_on = false;
+  // **Una placa sense vidre no s'ofereix com a teclat ni com a ratolí** (0.200.12, l'amo: *«en les plaques sense pantalla no emetis teclat ni
+  // mouse per defecte»*): the keyboard of this system is a band of keys on the glass and the mouse is the finger that drags on it, o sigui
+  // que una placa sense pàgina no té res a escriure ni res a puntejar i oferir-se com a teclat seria oferir una cosa que no pot fer. **El
+  // que no es fa és encendre'l sol**: `bt dev on` el continua encenent si una persona ho demana, i l'ajust `cfg bt on` segueix obrint el
+  // que aquesta placa sí que pot donar —la bateria, la consola i el beacon— (docs/30, docs/50).
+  bool offered = false;
+#if LUNOK_GLASS
+  if (g_bt_on && !bt::is_on()) {
+    offered = bt::start(nullptr);
+    if (!offered) g_bt_on = false;
+  } else if (g_bt_on) {
+    offered = true;
+  }
+#else
+  (void)offered;
+#endif
   // **I el que aquesta placa pot oferir, obert de sèrie** (0.200.10, l'amo: *«vull que totes les funcions bt dev estiguin disponibles
-  // per defecte»*): the keyboard and the mouse are `bt::start` —one radio and one advertisement—; the level of the battery and the
-  // console are two services of that same device that until today a person had to open with `bt dev battery on` and `bt dev console
-  // on`, i una funció que s'ha de descobrir no existeix. S'obren aquí, després del vidre, i `bt dev ... off` les tanca per a la resta
-  // de la sessió (docs/30, docs/50).
+  // per defecte»*): the level of the battery and the console are two services of that same device that until today a person had to open
+  // with `bt dev battery on` and `bt dev console on`, i una funció que s'ha de descobrir no existeix. S'obren aquí, després del vidre, i
+  // `bt dev ... off` les tanca per a la resta de la sessió. **No demanen el teclat**: cada una aixeca la ràdio ella mateixa (docs/30, docs/50).
   //
   // **La consola és la shell del sistema i no va oberta a qui passi**: the characteristic asks for an encrypted link (`WRITE_ENC`), o
   // sigui que només hi entra un aparell que s'ha aparellat amb aquesta placa; el registre ho diu quan no es pot obrir (docs/50).
-  if (g_bt_on && up) {
+  if (g_bt_on) {
     if (!bt::battery_on_now() && !bt::battery_on()) {
       log_printf(pal::kLogWarn, "BT", "the battery service did not open at boot");
     }
     if (!bt::console_on_now() && !bt::console_on()) {
       log_printf(pal::kLogWarn, "BT", "the console did not open at boot");
     }
-    // **I el beacon, on la ràdio el pot portar amb el teclat** (0.200.11): amb un anunci de llegat el beacon pren el torn del teclat, o
-    // sigui que encendre'l de sèrie seria una placa que no es pot aparellar. Als conjunts d'anunci múltiples del BLE 5 hi conviuen, i és
-    // on s'encén sol: la identitat és la d'aquesta placa —la meitat de la casa i la meitat la seva adreça— i `bt dev beacon off` el para
-    // (docs/50).
-    if (bt::beacon_can_live_with_the_keyboard() && !bt::beacon_on() && !bt::beacon_from_the_board()) {
+    // **I el beacon, quan no ha de prendre el torn a ningú** (0.200.11, 0.200.12): on hi ha teclat cal que la ràdio sàpiga portar dos
+    // anuncis alhora —els conjunts del BLE 5 de l'S3—, i on no hi ha teclat no hi ha cap torn a prendre, o sigui que una placa sense
+    // pàgina que s'anuncia com un beacon és exactament el que aquesta placa pot fer de bo. La identitat és la d'aquesta placa —la meitat
+    // de la casa i la meitat la seva adreça— i `bt dev beacon off` el para (docs/50).
+    if ((bt::beacon_can_live_with_the_keyboard() || !offered) && !bt::beacon_on() && !bt::beacon_from_the_board()) {
       log_printf(pal::kLogWarn, "BT", "the beacon did not open at boot");
     }
   }
