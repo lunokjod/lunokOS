@@ -15,8 +15,9 @@ local phase_two = nil
 local before = fs.read(report)
 if type(before) == 'string' then
   for line in before:gmatch('[^\r\n]+') do
-    local n = line:match('^PHASE 1 n=(%d+)')
-    if n ~= nil then phase_two = tonumber(n) end
+    local one, two = line:match('^PHASE (%d+) n=(%d+)')
+    if one == '1' then phase_two = 1 end
+    if one == '2' then phase_two = tonumber(two) end
     if line:match('^FAIL ') then failed = failed + 1 end
     if line:match('^PASS ') or line:match('^FAIL ') then say[#say + 1] = line end
   end
@@ -30,7 +31,27 @@ local function check(name, ok, extra)
 end
 
 if phase_two ~= nil then
-  -- **Segona passada**: el toc de la primera va deixar una feina al bucle de l'app, i aquest és el torn que la fa.
+  -- **Les passades següents**: cada línia és un torn de veritat de l'app, i n'hi ha dos perquè dues coses passen «al torn
+  -- següent»: el gest que la primera passada ha posat a la cua, i la pàgina que el toc de la segona demana.
+  if phase_two == 1 then
+    -- La segona passada prem la fila, i prou: **l'app ha de poder sentir-la al seu torn** (el gest de la primera encara és a
+    -- la cua i el seu `asked = 'scroll'` s'emportaria el `'detail'`, que és una sola ranura).
+    local row = nil
+    for _, c in ipairs(ui.tree()) do
+      if c.kind == 'entry' and c.control ~= nil and c.x ~= nil then row = c break end
+    end
+    if row == nil then
+      check('a row to open', false, 'this page has no entry')
+      say[#say + 1] = 'PHASE 2 n=0'
+    else
+      local opened = ui.tap(row.x + 8, row.y + 8)
+      check('tap on a row', opened ~= nil, opened and opened.kind)
+      say[#say + 1] = 'PHASE 2 n=' .. #ui.tree()
+    end
+    fs.write(report, table.concat(say, '\n') .. '\n')
+    return
+  end
+  -- **La tercera**: el torn que el toc ha demanat.
   local now = #ui.tree()
   check('the card opened', now ~= phase_two, phase_two .. ' -> ' .. now)
   local verdict = (failed == 0) and 'ALL PASS' or (failed .. ' FAILED')
@@ -68,20 +89,6 @@ else
   check('tap found a control', hit ~= nil, hit and hit.kind)
 end
 
--- **El toc d'una fila obre la seva fitxa**, i la fitxa arriba al torn següent: la primera passada la demana i la segona la mira.
-local row = nil
-for _, c in ipairs(ui.tree()) do
-  if c.kind == 'entry' and c.control ~= nil and c.x ~= nil then row = c break end
-end
-local opening = 0
-if row == nil then
-  check('a row to open', false, 'this page has no entry')
-else
-  opening = #ui.tree()
-  local opened = ui.tap(row.x + 8, row.y + 8)
-  check('tap on a row', opened ~= nil, opened and opened.kind)
-end
-
 -- El que no depèn de cap torn.
 check('swipe walks', ui.swipe(0, -200) == true)
 check('swipe back', ui.swipe(0, 200) == true)
@@ -99,6 +106,14 @@ local caps = ui.caps()
 check('the view has a size', caps ~= nil and (caps.width or 0) > 0,
       caps and (tostring(caps.width) .. 'x' .. tostring(caps.height)))
 
-say[#say + 1] = 'PHASE 1 n=' .. opening
+-- **El toc de la fila no es fa aquí** (0.200.5, i era el que fallava): el gest que aquesta passada posa a la cua el llegeix
+-- l'app **al seu torn**, i allà el seu `asked = 'scroll'` s'emporta el `'detail'` d'un toc fet en aquest mateix chunk. El toc va
+-- a la passada següent, quan l'app ja ha digerit el gest (docs/30).
+local row = nil
+for _, c in ipairs(ui.tree()) do
+  if c.kind == 'entry' and c.control ~= nil and c.x ~= nil then row = c break end
+end
+if row == nil then check('a row to open', false, 'this page has no entry') end
+say[#say + 1] = 'PHASE 1 n=1'
 say[#say + 1] = 'first pass done, run me again'
 fs.write(report, table.concat(say, '\n') .. '\n')
