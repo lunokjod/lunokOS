@@ -1231,15 +1231,39 @@ void print_mem_lua() {
 // **Què és aquesta placa, en una frase** (0.190.204, i la mateixa des de la 0.191.0): era la paraula del mode escrita en una frase perquè
 // «on, a both» no ho és; ara el mode no existeix i la frase tampoc no canvia —el que una persona llegeix al prompt és el que la placa és
 // per a l'altre cap, i és sempre el mateix— (docs/30, docs/50).
-// **Els dos serveis que es poden obrir** (0.196.0): a line of their own, i només quan un dels dos ho és, perquè una placa que no ha obert
-// res no ha de dir dues vegades «off» (docs/30, docs/50).
+// **Els tres serveis, amb el que està apagat també** (0.200.14, l'amo: *«vull un bt dev que digui quins estan actius i quins no»*): the line
+// used to come out only when one of the two was open, o sigui que «no hi és» i «està tancat» es llegien igual i el beacon no hi sortia mai.
+// Ara són tres línies sempre, cada una amb el seu on o el seu off, i la del beacon diu els quatre números amb què és a l'aire (docs/30, docs/50).
 void say_the_bt_services() {
-  if (!bt::battery_on_now() && !bt::console_on_now()) return;
-  out("  services: ");
-  out(bt::battery_on_now() ? "battery on" : "battery off");
-  out(", ");
-  out(bt::console_on_now() ? "console on" : "console off");
-  out("\r\n");
+  char line[kPrintCap];
+  out("  beacon: ");
+  if (bt::beacon_on()) {
+    snprintf(line, sizeof(line), "on, %s (major %u, minor %u, %d dBm at one metre)", bt::beacon_uuid_text(bt::beacon_uuid()),
+             static_cast<unsigned>(bt::beacon_major()), static_cast<unsigned>(bt::beacon_minor()),
+             static_cast<int>(bt::beacon_power()));
+    out(line);
+  } else {
+    out("off");
+  }
+  newline();
+  out("  battery: ");
+  out(bt::battery_on_now() ? "on" : "off");
+  if (bt::battery_on_now()) out(" (0x180F, the level is readable and notified)");
+  newline();
+  out("  console: ");
+  out(bt::console_on_now() ? "on" : "off");
+  if (bt::console_on_now()) out(" (NUS, the shell of this system over BLE)");
+  newline();
+}
+
+// **Si els codis d'escapament surten cap a l'altre cap** (0.200.14): what a person chose —`ansi on` or `ansi off`— wins, and when nobody has
+// chosen anything the answer is the probe's, que neix en fals i només s'encén si el terminal ha contestat que entén el cursor i el color
+// (docs/30, docs/50, docs/85).
+bool the_codes_go_out() {
+  pal::IConsole* console = pal::system().console();
+  if (console == nullptr) return false;
+  if (cfg::ansi_chosen()) return cfg::ansi_on();
+  return console->speaks_ansi();
 }
 
 const char* device_phrase() {
@@ -1247,6 +1271,100 @@ const char* device_phrase() {
   // keyboard, i una línia que digués «a keyboard and a mouse» seria mitja veritat a la inversa de la de la 0.191.0 (docs/30, docs/50).
   return bt::beacon_on() ? "a beacon" : "a keyboard and a mouse";
 }
+
+// **L'estat de la ràdio, sencer i amb el que està apagat també** (0.200.14, l'amo: *«els missatges de cfg i bt donen lloc a error... vull un
+// bt dev que digui quins estan actius i quins no»*): the radio, the two ends and the three services, cada un amb el seu on o el seu off,
+// perquè una llista que només ensenya el que està encès deixa el que no hi és com una endevinalla. `bt` i `bt dev` el demanen tots dos
+// (docs/30, docs/50).
+void say_the_bt_status() {
+  char buf[kPrintCap];
+  // **Tres línies i prou** (0.190.195, l'amo: *«Podries ser mes clar: bluetooth: on/off, device: on/off, host: on/off»*): the whole
+  // radio first and then each end, que és el que una persona vol saber d'un cop d'ull; el detall de cadascun va darrere de la seva
+  // paraula, i no en una frase que barreja els dos costats (docs/30, docs/50).
+  if (!bt::available()) {
+    out("bluetooth: this board has no radio\r\n");
+    out("  device: off\r\n");
+    out("  host: off\r\n");
+    return;
+  }
+  const bool device = bt::is_on();
+  const bool host = bt::host_is_up();
+  out(device || host ? "bluetooth: on\r\n" : "bluetooth: off\r\n");
+  // **L'adreça d'aquesta placa, que és la meitat de debò del beacon** (0.200.14, l'amo: *«que la comanda bt mostri la mac del beacon»*): it is the
+  // radio's own address, the one the other side sees in its list and the one the UUID of the beacon ends in, o sigui que amb les dues línies
+  // juntes es pot saber de quina placa és el beacon que algú altre està mirant (docs/30, docs/50).
+  out("  address: ");
+  out(bt::address_text());
+  newline();
+  out("  device: ");
+  out(device ? "on" : "off");
+  // **Un beacon no s'ofereix a ningú: es diu** (0.194.0): the lines of a link —connected, asked for the reports— do not apply to a
+  // device that does not accept one, i el que una persona vol saber és amb quins números està a l'aire (docs/30, docs/50).
+  if (bt::beacon_on()) {
+    // **Els números són a la línia del beacon i no dues vegades** (0.200.14): the device line says *what* this board is on the air and the
+    // beacon line says with which four numbers, o sigui que repetir-los aquí era dir la meitat de la feina dues vegades (docs/30, docs/50).
+    out(", a beacon\r\n");
+    out("  host: ");
+    out(host ? "on" : "off");
+    if (!bt::can_host()) {
+      out(" (this build has no host side)");
+    } else if (host) {
+      out(bt::host_connected() ? ", a keyboard is writing into this console" : ", free (bt host scan)");
+    }
+    newline();
+    say_the_bt_services();
+    return;
+  }
+  if (device) {
+    out(", ");
+    out(device_phrase());
+    // **Connectat i escoltat són dues coses, i `bt status` només en deia una** (0.190.295, l'amo: *«connecta, pero no sembla enviar les
+    // senyals del mouse»*): a link where the other side has not written the CCCD yet is a link where nothing travels, o sigui que la
+    // línia diu les dues coses —`bt::reports_enabled()` és el mateix número que la pàgina llegeix amb `bt.ready()`— (docs/30, docs/50).
+    if (!bt::connected()) {
+      out(", offered");
+    } else {
+      out(", a device is connected");
+      // **I quin dels dos reports** (0.191.0): la placa en publica dos, i l'altre cap pot haver encès un i no l'altre —o sigui que
+      // «ha demanat els reports» es quedava curt i el que una persona vol saber és si el punter té porta (docs/30, docs/50).
+      if (!bt::reports_enabled()) {
+      out(" and it has not asked for the reports yet");
+      } else if (bt::reports_enabled("keyboard") && bt::reports_enabled("mouse")) {
+      out(" and it asked for both reports");
+      } else {
+      out(bt::reports_enabled("mouse") ? " and it asked for the mouse report" : " and it asked for the keyboard report");
+      }
+    }
+  }
+  newline();
+  out("  host: ");
+  out(host ? "on" : "off");
+  if (!bt::can_host()) {
+    out(" (this build has no host side)");
+  } else if (host) {
+    out(bt::host_connected() ? ", a keyboard is writing into this console" : ", free (bt host scan)");
+  }
+  newline();
+  // **Els detalls del que hi ha a l'altre cap**: the lights the host asked for and the mouse that is moving, which are two things a
+  // person cannot see any other way (docs/30, docs/50).
+  if (host && bt::host_connected()) {
+    if (bt::leds() != 0) {
+      snprintf(buf, sizeof(buf), "  the lights it was told: caps %s, num %s, scroll %s",
+             (bt::leds() & 0x02) != 0 ? "on" : "off", (bt::leds() & 0x01) != 0 ? "on" : "off",
+             (bt::leds() & 0x04) != 0 ? "on" : "off");
+      out(buf);
+      newline();
+    }
+    if (bt::mouse_seen()) {
+      snprintf(buf, sizeof(buf), "  a mouse: %d, %d and button(s) %u", static_cast<int>(bt::mouse_x()),
+             static_cast<int>(bt::mouse_y()), static_cast<unsigned>(bt::mouse_buttons()));
+      out(buf);
+      newline();
+    }
+  }
+    say_the_bt_services();
+}
+
 
 const char* appearance_name(uint16_t appearance) {
   switch (appearance) {
@@ -6747,15 +6865,13 @@ void start() {
   // qui vol el prompt prem Enter. A l'emulador i a la consola del vidre no: no hi ha cable, no es perd cap caràcter i un run de prova no ha de
   // començar prement Enter (docs/30, docs/50, docs/85).
   g_session_open = !a_wire_console();
-  // **El color no depèn de la sonda, i això és un canvi de criteri** (0.190.231, l'amo: *«NI UN PUTO COLOR»* amb el `pio device monitor
-  // --filter direct` dins del VS Code). La 0.190.226 posava `ansi off` quan la sonda callava, amb el raonament que un monitor que no contesta
-  // no pot rebre codis — i és fals: **contestar la sonda i pintar els codis són dues coses diferents**, i el monitor de `pio` no pot contestar
-  // mai perquè es menja les respostes del terminal (`getkey()` les llegeix com si fossin fletxes). El que decideix el color és **el que la
-  // persona va triar** (`cfg/ansi`, encès de sèrie) i prou; `ansi off` és la porta per a un monitor que escriu els codis com a lletres
-  // (docs/30, docs/50, docs/85).
+  // **El color el decideix la persona si l'ha triat, i si no el terminal** (0.200.14, l'amo: *«l'ansi sembla haver-se trencat, fes ansi off
+  // per defecte a menys que el sensor detecti ansi»*). La 0.190.231 el va fer dependre només de `cfg/ansi` encès de sèrie, i amb això una placa
+  // nova enviava colors i esborrats a qualsevol cosa que hi hagués a l'altre cap. Ara: si `cfg/ansi` hi és, mana; si no hi és, mana la sonda del
+  // terminal —i `ansi on` és la porta per a un monitor que calla però pinta (docs/30, docs/50, docs/85).
   {
     pal::IConsole* console = pal::system().console();
-    g_ansi = cfg::ansi_on() && console != nullptr && console->speaks_ansi();
+    g_ansi = the_codes_go_out();
     if (g_ansi && !console->has_a_line_editor()) {
       log_printf(pal::kLogInfo, "CONSOLE",
                  "the other end does not answer as a terminal (no cursor, no history); the codes still go out -- `ansi off` filters them");
@@ -7218,13 +7334,19 @@ bool command_cfg(const char* argument) {
       if (strcmp(words[1], "on") == 0) {
         on = true;
       } else if (strcmp(words[1], "off") != 0) {
-        out("cfg: the keyboard of the board is on or off\r\n");
+        out("cfg: the radio of the board is on or off\r\n");
         return false;
       }
       const bool kept = cfg::set_bt_on(on);
-      out("settings: bluetooth keyboard ");
+      // **`bluetooth` i no `bluetooth keyboard`** (0.200.14, l'amo: *«els missatges de cfg i bt donen lloc a error»*): the switch is of the
+      // radio, and since 0.200.10 the radio is also the battery, the console and the beacon —una línia que diu teclat fa pensar que això és
+      // tot el que hi ha—. I en una placa sense vidre es diu què vol dir, perquè el teclat no hi serà (docs/30, docs/50).
+      out("settings: bluetooth ");
       out(cfg::bt_on() ? "on" : "off");
       newline();
+#if !LUNOK_GLASS
+      out("  no glass on this board: it gives the beacon, the console and the battery, and no keyboard\r\n");
+#endif
       if (!bt::available()) out("cfg: this board has no radio, and the setting is kept all the same\r\n");
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
@@ -7535,6 +7657,24 @@ bool command_cfg(const char* argument) {
   }
 
   if (count == 1) {
+    // **`cfg bt` sol diu el commutador, que és el que pregunta qualsevol** (0.200.14, l'amo: *«els missatges de cfg i bt donen lloc a
+    // error»*): sense aquesta branca la paraula cau al bloc de la unitat i el que sortia era `cfg: auto, sd or littlefs` i una línia del
+    // teclat — dues respostes que no tenen res a veure amb el que s'ha preguntat. Les altres claus ja tenien la seva (~`cfg tz`, `cfg
+    // keyboard`, `cfg nap`), i aquesta no (docs/30, docs/50).
+    if (strcmp(words[0], "bt") == 0) {
+      out("settings: bluetooth ");
+      out(cfg::bt_on() ? "on" : "off");
+      newline();
+      if (!bt::available()) {
+        out("cfg: this board has no radio, and the setting is kept all the same\r\n");
+      } else if (!bt::is_on() && !bt::beacon_on()) {
+        out("cfg: the radio is down: bt dev on offers the device side, bt host on listens\r\n");
+      }
+#if !LUNOK_GLASS
+      out("  no glass on this board: it gives the beacon, the console and the battery, and no keyboard\r\n");
+#endif
+      return true;
+    }
     if (strcmp(words[0], "boot") == 0) {
       say_boot_pictures();
       return true;
@@ -8221,86 +8361,7 @@ bool execute(char* line) {
 
     // ---- l'estat dels dos costats, que és el que `bt` sol demana ----
     if (count == 0 || strcmp(words[0], "status") == 0) {
-      // **Tres línies i prou** (0.190.195, l'amo: *«Podries ser mes clar: bluetooth: on/off, device: on/off, host: on/off»*): the whole
-      // radio first and then each end, que és el que una persona vol saber d'un cop d'ull; el detall de cadascun va darrere de la seva
-      // paraula, i no en una frase que barreja els dos costats (docs/30, docs/50).
-      if (!bt::available()) {
-        out("bluetooth: this board has no radio\r\n");
-        out("  device: off\r\n");
-        out("  host: off\r\n");
-        return true;
-      }
-      const bool device = bt::is_on();
-      const bool host = bt::host_is_up();
-      out(device || host ? "bluetooth: on\r\n" : "bluetooth: off\r\n");
-      out("  device: ");
-      out(device ? "on" : "off");
-      // **Un beacon no s'ofereix a ningú: es diu** (0.194.0): the lines of a link —connected, asked for the reports— do not apply to a
-      // device that does not accept one, i el que una persona vol saber és amb quins números està a l'aire (docs/30, docs/50).
-      if (bt::beacon_on()) {
-        snprintf(buf, sizeof(buf), ", a beacon: major %u, minor %u, %d dBm at one metre\r\n",
-                 static_cast<unsigned>(bt::beacon_major()), static_cast<unsigned>(bt::beacon_minor()),
-                 static_cast<int>(bt::beacon_power()));
-        out(buf);
-        out("  host: ");
-        out(host ? "on" : "off");
-        if (!bt::can_host()) {
-          out(" (this build has no host side)");
-        } else if (host) {
-          out(bt::host_connected() ? ", a keyboard is writing into this console" : ", free (bt host scan)");
-        }
-        newline();
-        say_the_bt_services();
-        return true;
-      }
-      if (device) {
-        out(", ");
-        out(device_phrase());
-        // **Connectat i escoltat són dues coses, i `bt status` només en deia una** (0.190.295, l'amo: *«connecta, pero no sembla enviar les
-        // senyals del mouse»*): a link where the other side has not written the CCCD yet is a link where nothing travels, o sigui que la
-        // línia diu les dues coses —`bt::reports_enabled()` és el mateix número que la pàgina llegeix amb `bt.ready()`— (docs/30, docs/50).
-        if (!bt::connected()) {
-          out(", offered");
-        } else {
-          out(", a device is connected");
-          // **I quin dels dos reports** (0.191.0): la placa en publica dos, i l'altre cap pot haver encès un i no l'altre —o sigui que
-          // «ha demanat els reports» es quedava curt i el que una persona vol saber és si el punter té porta (docs/30, docs/50).
-          if (!bt::reports_enabled()) {
-            out(" and it has not asked for the reports yet");
-          } else if (bt::reports_enabled("keyboard") && bt::reports_enabled("mouse")) {
-            out(" and it asked for both reports");
-          } else {
-            out(bt::reports_enabled("mouse") ? " and it asked for the mouse report" : " and it asked for the keyboard report");
-          }
-        }
-      }
-      newline();
-      out("  host: ");
-      out(host ? "on" : "off");
-      if (!bt::can_host()) {
-        out(" (this build has no host side)");
-      } else if (host) {
-        out(bt::host_connected() ? ", a keyboard is writing into this console" : ", free (bt host scan)");
-      }
-      newline();
-      // **Els detalls del que hi ha a l'altre cap**: the lights the host asked for and the mouse that is moving, which are two things a
-      // person cannot see any other way (docs/30, docs/50).
-      if (host && bt::host_connected()) {
-        if (bt::leds() != 0) {
-          snprintf(buf, sizeof(buf), "  the lights it was told: caps %s, num %s, scroll %s",
-                   (bt::leds() & 0x02) != 0 ? "on" : "off", (bt::leds() & 0x01) != 0 ? "on" : "off",
-                   (bt::leds() & 0x04) != 0 ? "on" : "off");
-          out(buf);
-          newline();
-        }
-        if (bt::mouse_seen()) {
-          snprintf(buf, sizeof(buf), "  a mouse: %d, %d and button(s) %u", static_cast<int>(bt::mouse_x()),
-                   static_cast<int>(bt::mouse_y()), static_cast<unsigned>(bt::mouse_buttons()));
-          out(buf);
-          newline();
-        }
-      }
-      say_the_bt_services();
+      say_the_bt_status();
       return true;
     }
 
@@ -8331,16 +8392,21 @@ bool execute(char* line) {
     if (strcmp(words[0], "dev") == 0) {
       const char* which = (count > 1) ? words[1] : nullptr;
       if (which == nullptr) {
-        if (bt::is_on()) {
-          snprintf(buf, sizeof(buf), "bluetooth: this board offers %s as \"%s\"\r\n", device_phrase(), bt::name());
-          out(buf);
-        } else {
-          out("bluetooth: this board offers nothing\r\n");
-        }
+        // **La taula dels estats, i les comandes a sota** (0.200.14, l'amo: *«vull un bt dev que digui quins estan actius i quins no»*): what
+        // a person wants from `bt dev` is what this board has *now*, i el que està apagat també hi és; la llista del que es pot fer ja no
+        // ha de fer d'inventari (docs/30, docs/50).
+        say_the_bt_status();
         // **El que aquest costat pot ser, sencer** (0.196.1, l'amo: *«el help està sense actualitzar sobre els bt dev i el propi bt també»*):
         // the list was two lines that named the pointer and nothing else, o sigui que el beacon, la bateria i la consola existien i no
         // sortien enlloc. It is the same list `help bt` gives, in one line each (docs/30, docs/50).
+#if LUNOK_GLASS
         out("  bt dev on|off                 offer this board (a keyboard and a mouse), or take it away\r\n");
+#else
+        // **Sense vidre no hi ha teclat ni ratolí que oferir** (0.200.14): the device end still comes up —and the pointer commands still
+        // move the other side's cursor, que és una ordre de consola i no una pàgina—, però dir «a keyboard and a mouse» en una placa que
+        // no en té seria l'altra mitja veritat (docs/30, docs/50).
+        out("  bt dev on|off                 bring this board's device end up (no glass here: no keyboard and no mouse)\r\n");
+#endif
         out("  bt dev move <dx> <dy>|click   try the pointer on the other side\r\n");
         out("  bt dev beacon on|off|<uuid>   be an iBeacon instead: four numbers in the air and no link\r\n");
         out("  bt dev battery on|off         the battery level, readable and notified (0x180F, 0x2A19)\r\n");
@@ -9164,7 +9230,7 @@ bool execute(char* line) {
     }
     // **I el color es torna a decidir, com a l'arrencada**: la preferència és la mateixa (`cfg/ansi`) i el que ha canviat és que ara el
     // terminal contesta (docs/30, docs/50).
-    g_ansi = cfg::ansi_on() && console->speaks_ansi();  // el cable pot portar-los; qui decideix és el commutador
+    g_ansi = the_codes_go_out();  // la sonda acaba de contestar, i `cfg/ansi` mana si una persona el va triar
     out("terminal: the line is edited by the console component");
     if (g_ansi) {
       out(", with cursor, colour and history");

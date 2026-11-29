@@ -207,14 +207,26 @@ bool g_wake_on_touch = false;
 // **La becaina, encesa de sèrie** (0.190.63, l'amo: *«[X] Light sleep instead of wait»*): waiting awake is current nobody asked for and a
 // light sleep keeps everything the system needs; a board that cannot nap ignores it, which is what `power::can_nap` says (docs/50, docs/60).
 bool g_nap_on = true;
-// **Apagat de sèrie** (0.190.180): encès, la placa és un teclat i no fa becaines; o sigui que el que no es demana no es paga (docs/60).
+// **Apagat de sèrie a les plaques amb vidre** (0.190.180): encès, la placa és un teclat i no fa becaines; o sigui que el que no es demana no
+// es paga (docs/60).
+//
+// **I encesa de sèrie a les que no en tenen** (0.200.13, l'amo: *«llavors si pujo el firmware per atom, será per defecte un beacon amb
+// consola i batt?»*): a board with no glass has no page, no keyboard of the page and nobody to point at anything, o sigui que el que li
+// queda del Bluetooth és **el que dona**: el beacon, la consola i el nivell de la bateria. Allà no encendre'l no estalvia res a ningú —
+// no hi ha res a estalviar— i deixa la placa sense la seva única funció fins que una persona trobi la comanda (docs/30, docs/50).
+#if LUNOK_GLASS
 bool g_bt_on = false;
+#else
+bool g_bt_on = true;
+#endif
 // **I la ràdio del wifi** (0.190.221): encesa vol dir el driver enlaire, que no és el mateix que estar connectat —una cosa que aquest
 // sistema fa servir i deixa anar quan la feina s'acaba— (docs/30, docs/50).
 bool g_wifi_on = false;
-// **El valor de sortida d'`ansi`** (0.190.226): neix encès perquè el que hi ha escrit al codi són codis, i el que els ha de treure és el
-// filtre, no l'escriptor (docs/30, docs/50).
-bool g_ansi = true;
+// **El valor de sortida d'`ansi`** (0.190.226): the codes are written in the source and the filter is what removes them; el que decideix
+// **qui és a l'altre cap del cable** és la sonda del terminal, i per això des de la 0.200.14 el valor de fàbrica és **apagat** i només s'encén
+// sol si el terminal ha contestat que entén els codis (`ansi_chosen` diu si una persona l'ha triat, que aleshores mana ella) (docs/30, docs/50).
+bool g_ansi = false;
+bool g_ansi_chosen = false;
 // **La xarxa d'aquesta placa, tal com es va desar**: dues claus en hexadecimal i res més, perquè el que mana la xarxa és la clau de xarxa i el
 // que fa parlar els models és la d'aplicació (0.190.218, docs/50).
 char g_mesh_net[kKeyTextCap] = "";
@@ -827,6 +839,7 @@ void boot(hal::IPlatform& platform) {
         raw_ansi[ansi_len] = '\0';
         if (same(raw_ansi, kOn) || same(raw_ansi, kOff)) {
           g_ansi = same(raw_ansi, kOn);
+          g_ansi_chosen = true;
         } else {
           log_printf(pal::kLogWarn, "CFG", "ansi '%s' is not on or off; the codes stay on", raw_ansi);
         }
@@ -1263,6 +1276,10 @@ bool wifi_on() { return g_wifi_on; }
 // **El commutador del color** (0.190.226): no hi ha cap ràdio a encendre ni cap aparell a preguntar, o sigui que el que fa és desar la paraula
 // i prou; qui la llegeix és el filtre de la consola (docs/30, docs/50).
 bool ansi_on() { return g_ansi; }
+
+// **Si el color l'ha triat una persona o l'ha de decidir el terminal** (0.200.14): `cfg/ansi` només hi és quan algú ha escrit `ansi on` o
+// `ansi off`, o sigui que el que no hi és es pregunta a la sonda i no s'endevina (docs/30, docs/50).
+bool ansi_chosen() { return g_ansi_chosen; }
 
 bool set_ansi(bool on) {
   g_ansi = on;

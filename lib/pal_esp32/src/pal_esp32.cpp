@@ -752,11 +752,12 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
   // té el `stdin`/`stdout` i el que arriba és una línia sencera, no bytes—, i el nucli ho pregunta abans de tocar res (docs/30, docs/50).
   bool has_a_line_editor() const override { return pal::the_line_editor_is_on(); }
 
-  // **Un cable pot portar codis encara que el monitor no contesti** (0.190.231): són dues coses diferents i fins avui aquesta porta les
-  // barrejava. *Contestar* (la sonda) és el que necessita l'editor de línia per mesurar el prompt i l'amplada; *pintar* el que arriba és una
-  // altra cosa, i el monitor de `pio` pinta i no contesta mai perquè es menja les respostes del terminal. O sigui que per a aquesta banda
-  // la resposta és **sí**, i qui decideix si els codis surten és el commutador `ansi on|off` (docs/30, docs/50, docs/85).
-  bool speaks_ansi() const override { return true; }
+  // **Qui ho sap és la sonda, i prou** (0.200.14, l'amo: *«l'ansi sembla haver-se trencat, fes ansi off per defecte a menys que el sensor
+  // detecti ansi»*): des de la 0.190.231 aquesta porta deia **sempre sí**, amb el raonament que un cable pot portar codis encara que el
+  // monitor no contesti —el de `pio` pinta i es menja les respostes—, i això deixava la placa enviant colors i esborrats a qualsevol cosa que
+  // hi hagués a l'altre cap. Ara contesta el que va contestar `ESC [ 6n` al model de terminal (`the_terminal_speaks_ansi`, que neix fals), i qui
+  // vol els codis en un monitor que calla ho diu amb `ansi on`, que és una ordre i no una endevinalla (docs/30, docs/50, docs/85).
+  bool speaks_ansi() const override { return the_terminal_speaks_ansi(); }
 
   // **I la mida de la vista** (0.190.234): la pregunta la fa el mòdul del terminal un sol cop, quan s'encén, i aquí només es diu el que ha
   // contestat. Un terminal que no ho ha dit contesta que no, i qui dibuixa aleshores no pot alinear res a la dreta (docs/50, docs/85).

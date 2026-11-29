@@ -554,6 +554,12 @@ obrint el que aquella placa sí que pot donar. I allà on no hi ha teclat, **el 
 prendre-li el torn a l'anunci del teclat, i sense teclat no hi ha cap torn a prendre. Una placa sense vidre que s'anuncia com un beacon és
 exactament el que pot fer de bo.
 
+**I de fàbrica ve encesa a les que no tenen vidre** (0.200.13): the switch of `cfg bt` is `off` on a board with a glass —a keyboard costs a
+radio and the naps it takes away, i el que no es demana no es paga— and **`on` on a board without one**, perquè allà no estalvia res a ningú:
+no hi ha pàgina, no hi ha teclat de la pàgina i no hi ha res a puntejar, o sigui que el que li queda del Bluetooth és el que dona. Una ATOM
+verge arrenca, doncs, amb el beacon a l'aire i la consola i el nivell de la bateria oberts; una T5S3 verge arrenca amb `bluetooth: off` fins
+que una persona ho demana.
+
 | | teclat i ratolí | bateria | consola | beacon |
 |---|---|---|---|---|
 | **amb vidre i BLE 5** (el T5S3) | sí | sí | sí | sí, en segona instància |
@@ -1585,8 +1591,14 @@ gratuïta:
   quatre. Si la cua s'omple es deixa caure la més vella: una comanda perduda és pitjor que dues de seguides, però qui llegeix és el torn i el
   torn pot trigar.
 - **Els codis d'escapament es filtren a la porta i no a l'escriptor** (0.190.226): el codi porta el color sempre i `shell::filter_ansi` el treu
-  quan `ansi off`, a l'única porta del nucli cap a la consola i també a la línia del registre. L'arrencada decideix el valor de la sessió amb
-  `IConsole::speaks_ansi` i **no desa res** —una mesura no és una preferència—; el que la persona tria viu a `cfg/ansi` (docs/30, docs/85).
+  quan `ansi off`, a l'única porta del nucli cap a la consola i també a la línia del registre. El que la persona tria viu a `cfg/ansi` i
+  **no es desa res que no hagi triat ella** (docs/30, docs/85).
+- **I qui mana quan no ha triat ningú és la sonda** (0.200.14, l'amo: *«l'ansi sembla haver-se trencat, fes ansi off per defecte a menys que el
+  sensor detecti ansi»*): `IConsole::speaks_ansi()` del PAL de l'ESP32 responia **sempre sí** des de la 0.190.231 —el raonament era que un
+  cable pot portar codis encara que el monitor no contesti—, i amb el valor de fàbrica encès la placa enviava colors i esborrats a qualsevol
+  cosa que hi hagués a l'altre cap. Ara `speaks_ansi()` contesta el que va contestar `ESC [ 6n` (`the_terminal_speaks_ansi`, que neix fals), i
+  `shell::the_codes_go_out()` diu la regla sencera: **si `cfg/ansi` hi és, mana la persona; si no hi és, mana la sonda**. `ansi on` força els
+  codis en un monitor que calla però pinta —el de `pio`, que es menja les respostes (docs/30, docs/50, docs/85).
 - **La placa no s'ha de quedar clavada, i això mana sobre el cursor** (0.190.225, l'amo: *«S'ha quedat pillat i no podia moure el cursor»*,
   amb `task_wdt: CPU 1: pal_line` al registre): `linenoise` viu d'un **estat a la pila** —el buffer, el prompt i **l'amplada**— i d'una
   amplada mesurada a l'altre cap. Si la pila s'omple o la mesura surt malament, `refreshMultiLine` **divideix per zero** (en aquest xip, sense

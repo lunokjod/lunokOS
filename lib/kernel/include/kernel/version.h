@@ -16594,6 +16594,22 @@ namespace kernel {
 //   - **I la indication de Service Changed (`0x2A05`) s'envia** (`ble_svc_gatt_changed(0x0001, 0xFFFF)`): la taula de GATT no canvia
 //     mai, però un telèfon que ja havia descobert no torna a mirar i aquesta indication és l'única manera de dir-li-ho. La rep qui ha
 //     escrit el CCCD del servei d'atributs genèrics; als altres no els arriba i no els cal (docs/50).
+// **0.200.14 — el color el decideix la sonda, i `bt` diu el que està apagat** (l'amo: *«l'ansi sembla haver-se trencat, fes ansi off per
+// defecte a menys que el sensor detecti ansi»* i *«vull un bt dev que digui quins estan actius i quins no»*).
+//   - **`IConsole::speaks_ansi()` de l'ESP32 deia sempre sí** des de la 0.190.231, i amb `cfg/ansi` encès de fàbrica la placa enviava colors i
+//     esborrats a qualsevol cosa que hi hagués a l'altre cap. Ara contesta la sonda (`ESC [ 6n`, que neix fals) i `the_codes_go_out()` diu la
+//     regla: si `cfg/ansi` hi és mana la persona, i si no hi és mana la sonda. `ansi on` força (docs/30, docs/50, docs/85).
+//   - **`bt` i `bt dev` donen la mateixa taula**: l'adreça de la ràdio —la que acaba dins l'UUID del beacon—, el device, el host i els tres
+//     serveis amb el seu **on o off**, que és el que faltava: la línia dels serveis només sortia si algun dels dos era obert i el beacon no hi
+//     sortia mai (docs/30, docs/50).
+//   - **I `cfg bt` sol ja no cau al bloc de la unitat**: sense branca pròpia responia `cfg: auto, sd or littlefs` i una línia del teclat, dues
+//     respostes que no tenien res a veure amb el que s'havia preguntat (docs/30).
+// **0.200.13 — de fàbrica, la ràdio ve encesa a les plaques sense vidre** (l'amo: *«llavors si pujo el firmware per atom, será per defecte un
+// beacon amb consola i batt?»* — i la resposta honesta era que no: el defecte era `off` i una ATOM verge no feia res fins a `cfg bt on`).
+//   - **Amb vidre, `off` com sempre**: a keyboard costs a radio and the naps it takes away, i el que no es demana no es paga.
+//   - **Sense vidre, `on`**: there is no page, no keyboard of the page and nobody to point at anything, o sigui que el que li queda del
+//     Bluetooth és el que dona —el beacon, la consola i la bateria— i no encendre'l deixa la placa sense la seva única funció fins que una
+//     persona trobi la comanda. Una ATOM verge arrenca amb el beacon a l'aire i `services: battery on, console on` (docs/50).
 // **0.200.12 — una placa sense vidre no s'ofereix com a teclat** (l'amo: *«en les plaques sense pantalla no emetis teclat ni mouse per
 // defecte»*).
 //   - **Per què**: el teclat d'aquest sistema és una banda de tecles al vidre i el ratolí és el dit que arrossega per la pàgina; una placa
@@ -16638,7 +16654,7 @@ namespace kernel {
 // bandes que compilen `no_glass.cpp` no enllaçaven —una porta nova al nucli sense la seva resposta al *stub*, que és l'enllaç trencat
 // que l'IDF no ensenya fins que li demanes aquella placa. Aquí contesta que no: no hi ha cap banda de tecles on escriure, i el port
 // sèrie es queda amb el seu editor de línia de sempre (docs/30, docs/50).
-static const char kVersion[] = "0.200.12";
+static const char kVersion[] = "0.200.14";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

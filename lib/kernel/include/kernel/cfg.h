@@ -133,6 +133,9 @@ bool wifi_on();
 // **El color i el cursor, encesos o apagats** (0.190.226): el que hi ha desat, i res més. El que en fa alguna cosa és el filtre de la
 // consola —`shell::filter_ansi`—, que treu els codis de tot el que va al cable quan això diu que no (docs/30, docs/50).
 bool ansi_on();
+// **Si el color l'ha triat una persona o l'ha de decidir el terminal** (0.200.14): false vol dir que `cfg/ansi` no hi és i que qui mana és la
+// sonda del terminal, que és el que fa que una placa nova no enviï codis a un monitor que no els entén (docs/30, docs/50).
+bool ansi_chosen();
 bool set_ansi(bool on);
 // Contesta si la ràdio ha quedat com es demanava; el que la botiga n'hagi fet és al registre (`NVS`, docs/70).
 bool set_wifi_on(bool on);

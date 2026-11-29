@@ -250,6 +250,20 @@ bool beacon_from_the_board() {
   return true;
 }
 
+// **L'adreça de la ràdio, escrita com l'escriu tothom** (0.200.14): `AA:BB:CC:DD:EE:FF`, que és el que una persona reconeix en una llista de
+// Bluetooth i el que fa que l'UUID del beacon es pugui llegir: els seus sis últims bytes són aquests (docs/30, docs/50).
+const char* address_text() {
+  static char text[18];
+  uint8_t addr[6] = {};
+  hal::IBluetooth* radio = the_radio();
+  if (radio != nullptr && radio->address(addr)) {
+    snprintf(text, sizeof text, "%02X:%02X:%02X:%02X:%02X:%02X", addr[0], addr[1], addr[2], addr[3], addr[4], addr[5]);
+  } else {
+    snprintf(text, sizeof text, "00:00:00:00:00:00");
+  }
+  return text;
+}
+
 bool beacon_can_live_with_the_keyboard() {
   hal::IBluetooth* radio = the_radio();
   return radio != nullptr && radio->beacon_can_live_with_the_keyboard();

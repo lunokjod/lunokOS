@@ -17,6 +17,10 @@ bool available();
 bool start(const char* name);
 // El nom que el ràdio anuncia, sigui el de la placa o el que algú hi va posar.
 const char* name();
+// **L'adreça d'aquesta placa, amb els dos punts de sempre** (0.200.14, l'amo: *«que la comanda bt mostri la mac del beacon»*): the six bytes
+// the radio is known by —and the ones the beacon's UUID ends in—, o sigui que una persona que mira l'UUID d'un beacon pot veure d'on surt
+// (docs/30, docs/50). "00:00:00:00:00:00" on a board that cannot say it.
+const char* address_text();
 void stop();
 bool is_on();
 // Si algú hi és connectat: un teclat que no ho diu envia caràcters al buit.
