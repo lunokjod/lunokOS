@@ -186,6 +186,11 @@ Request g_current;               // the one that is running
 // no l'ha deixada anar, i `poll` la tanca quan la cua és buida. El commutador de la persona és una altra cosa i viu a `kernel::net::radio_on/
 // off/is_on` i a `cfg/wifi` (docs/30, docs/50).
 bool g_radio_on = false;         // the radio was used and has not been switched off
+// **Si la ràdio la va encendre una persona** (0.200.15): `radio_on()` és el commutador de debò —el del prompt i el de la targeta— i no
+// escrivia enlloc, o sigui que la finestra de quietud el tornava a tancar quan la cua quedava buida i la ràdio que una persona havia
+// demanat s'apagava tota sola. `cfg::wifi_on()` no serveix per a això: la paraula la posa `cfg::set_wifi_on`, que és un altre camí, i
+// el que aquest fitxer ha de recordar és **qui la va demanar** (docs/30, docs/50).
+bool g_asked_by_a_person = false;
 Done g_pending_done = nullptr;   // the waiter of the next request the shell pushes
 
 // The page that is being downloaded, and the one that has just arrived. The body
@@ -910,6 +915,9 @@ void stop() { stop_all(); }
 bool radio_on() {
   if (g_net == nullptr) return false;
   const bool up = g_net->wifi_radio_on();
+  // **I la pregunta queda apuntada**: una ràdio que algú ha engegat a mà no és una ràdio que una feina va aixecar i pot tornar a
+  // deixar, i la finestra de quietud ho ha de saber (docs/30, docs/50).
+  if (up) g_asked_by_a_person = true;
   if (up) {
     log_printf(pal::kLogInfo, "NET", "the switch: the radio is on");
   } else {
@@ -924,6 +932,7 @@ bool radio_on() {
 
 bool radio_off() {
   if (g_net == nullptr) return false;
+  g_asked_by_a_person = false;
   stop_all();
   const bool down = g_net->wifi_radio_off();
   log_printf(pal::kLogInfo, "NET", "the switch: the radio %s", down ? "is off" : "would not go off");
@@ -993,7 +1002,7 @@ void poll() {
     // que és el HAL responent «la ràdio és encesa?» — i la ràdio és encesa precisament perquè l'hem aixecada nosaltres per fer la feina.
     // O sigui que la resposta era sempre sí, el comptador es reiniciava a cada torn i **la ràdio no es tancava mai**. El que vol dir
     // «l'ha encesa la persona» és la paraula que es desa a la targeta, no un estat que el nucli mateix ha provocat (docs/30, docs/50).
-    if (cfg::wifi_on()) {
+    if (cfg::wifi_on() || g_asked_by_a_person) {
       g_empty_at_ms = -1;
       return;
     }

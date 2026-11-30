@@ -207,6 +207,16 @@ void put_it_away() {
 
 }  // namespace
 
+bool key_box_of(uint8_t which, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h) {
+  if (which >= kKeyCount) return false;
+  const KeyBox box = key_box(static_cast<Key>(which));
+  x = box.x;
+  y = box.y;
+  w = box.w;
+  h = box.h;
+  return true;
+}
+
 void boot() { g_open = false; }
 
 bool open() { return g_open; }

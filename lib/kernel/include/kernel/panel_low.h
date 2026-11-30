@@ -18,6 +18,11 @@ namespace panel_low {
 // A boot is a glass nobody has touched: the card of the run before is not on it.
 void boot();
 
+// **On és la clau de navegar, en el marc de la vista** (0.200.15): les quatre d'aquesta targeta les pinta ella i fins ara ningú de fora no
+// sabia on eren —els casos de la suite escrivien els números a mà i es van quedar vells el dia que la targeta es va moure—, o sigui que
+// la geometria **es pregunta**. `which` és l'ordre de `PageKey` (roda, casa, creu, fletxa) (docs/30, docs/85).
+bool key_box_of(uint8_t which, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h);
+
 // Whether the card is out, which is what stops the turn of the app behind it.
 bool open();
 

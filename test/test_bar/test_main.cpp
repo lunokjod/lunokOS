@@ -136,7 +136,9 @@ static void test_turning_the_page_turns_the_bar_and_the_view() {
   // And back, so the tests after this one see the frame they expect.
   TEST_ASSERT_TRUE(ui::set_rotation(0));
   TEST_ASSERT_EQUAL_UINT16(960, ui::width());
-  TEST_ASSERT_EQUAL_UINT16(540 - 48, ui::height());
+  // **La vista també perd la franja de baix** (0.19x, la franja del sistema): the page of this board is 540 rows of glass, the bar
+  // takes the top 48 and the bottom strip its own 20, i el cas comptava amb una època en què la de baix no hi era (docs/30, docs/50).
+  TEST_ASSERT_EQUAL_UINT16(540 - 48 - bar::bottom_height(), ui::height());
 }
 
 // A turn where nothing changed paints nothing: the glass is paid by the repaint, not by the clock.

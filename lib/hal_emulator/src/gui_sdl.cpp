@@ -446,7 +446,10 @@ void gui_pump() {
       if (gui_key_click_held(g_click) >= 0) {
         gui_key_click_up(g_click, gui_now_ms());
         if (options().verbose) {
-          fprintf(stderr, "gui: key %d (%s) up\n", gui_key_click_held(g_click), gui_key_label(g_keys_count, gui_key_click_held(g_click)));
+          // **La mateixa línia que la finestra d'X11** (0.200.15): `g_keys_count` va desaparèixer amb els botons de la caixa (0.192.7) i
+          // aquest `fprintf` s'hi va quedar; com que `gui_sdl.cpp` només es compila quan hi ha SDL2, el CI —que no en té— no ho veia i
+          // l'emulador no es podia compilar a una màquina amb SDL2 (docs/80, docs/85).
+          fprintf(stderr, "gui: key %d up\n", gui_key_click_held(g_click));
         }
         release_the_click_if_due();
         redraw();

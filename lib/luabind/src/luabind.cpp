@@ -11468,6 +11468,10 @@ int push_one_control(lua_State* L, int result, int node, int parent_index) {
 int walk_the_page(lua_State* L, int result, int node, int parent_index, int depth) {
   if (depth > 12) return 0;
   node = lua_absindex(L, node);
+  // **Un node que no és un control no es passeja** (0.200.15, i això era un `SIGSEGV`): the tree is Lua and the caller can hand
+  // anything —a number, a string, a table—; `control_kind` hi demana l'user-value i `lua_getiuservalue` sobre un valor que no és un
+  // *userdata* llegeix un punter que no hi és, perquè l'API de Lua només ho comprova amb `APICHECK` (docs/30).
+  if (luaL_testudata(L, node, kCanvasMeta) == nullptr) return 0;
   const int me = push_one_control(L, result, node, parent_index);
   push_fields(L, node);
   lua_getfield(L, -1, "children");
@@ -11488,9 +11492,17 @@ int walk_the_page(lua_State* L, int result, int node, int parent_index, int dept
 // del pare als fills. És el que un vídeo o una prova volen llegir abans de prémer res (docs/30).
 int l_ui_tree(lua_State* L) {
   if (l_ui_root(L) != 1) return 0;
+  // **L'arrel és el que ha empès `l_ui_root` i no el primer argument del cridador** (0.200.15): `walk_the_page(L, result, 1, …)`
+  // passejava l'índex 1, que sense arguments és l'arrel per casualitat i amb un argument és el que hagi passat l'app. El preu era un
+  // `SIGSEGV` des de qualsevol pàgina: `ui.tree(1)` i la placa a terra (docs/30, docs/85).
+  const int root = lua_gettop(L);
+  if (luaL_testudata(L, root, kCanvasMeta) == nullptr) {
+    lua_pop(L, 1);
+    return push_nil_error(L, "E_INVAL", "the page has no root canvas");
+  }
   lua_newtable(L);
   const int result = lua_gettop(L);
-  walk_the_page(L, result, 1, 0, 0);
+  walk_the_page(L, result, root, 0, 0);
   lua_pushvalue(L, result);
   return 1;
 }

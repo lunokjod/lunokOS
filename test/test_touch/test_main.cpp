@@ -1342,10 +1342,18 @@ static void test_a_tap_on_a_candidate_of_the_foot_types_it() {
   // —tres caixes que són botons de debò— (docs/30, docs/90).
   kernel::hand::forget(kernel::hand::kLetters);
   const int16_t the_shape[][2] = {{100, 600}, {140, 590}, {170, 610}, {140, 640}, {100, 600}};
+  // **El dibuix es raja dins del camp on s'ha fet** (0.195.0): `hand::add` demana la zona de la banda on era la tinta, perquè un `-`
+  // al mig del paper i una `_` al peu no són el mateix dibuix. Aquest cas dibuixa a 100..170 × 590..640, o sigui que el camp és una
+  // caixa que els conté tots dos (docs/30, docs/90).
+  ink::Field the_zone;
+  the_zone.x = 0;
+  the_zone.y = 560;
+  the_zone.w = 540;
+  the_zone.h = 160;
   for (uint8_t which = 0; which < 2; ++which) {
     kernel::hand::glyph().clear();
     for (const auto& point : the_shape) kernel::hand::glyph().add(point[0], point[1]);
-    TEST_ASSERT_TRUE(kernel::hand::add(kernel::hand::kLetters, (which == 0) ? 'a' : 'b'));
+    TEST_ASSERT_TRUE(kernel::hand::add(kernel::hand::kLetters, (which == 0) ? 'a' : 'b', the_zone));
   }
   TEST_ASSERT_EQUAL_UINT16(2, kernel::hand::examples(kernel::hand::kLetters));
 

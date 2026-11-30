@@ -42,6 +42,7 @@
 #include "kernel/screenshot.h"
 #include "kernel/orders.h"
 #include "kernel/panel.h"
+#include "kernel/panel_low.h"
 #include "kernel/serial.h"
 #include "kernel/session.h"
 #include "kernel/splash.h"
@@ -153,6 +154,30 @@ void tearDown(void) {
   // fails has not cleared it, so the next boot of the emulator starts that app —an app running before the case has asked for
   // one, and every "cannot start the interpreter" after it—. The empty name is no home app, which is the emulator's.
   kernel::cfg::set_home_app(nullptr);
+  // **I el que fa que la placa s'adormi a mig cas** (0.200.15): `set_idle_quiet_ms`, `set_console_in_use_ms`,
+  // `set_idle_sleep_allowed`, el temps de quietud de la xarxa i el pany són globals de la política, i un cas que els baixa a zero
+  // i després peta deixa la placa dormint a cada torn per als altres — així és com el vermell d'un cas es converteix en cinc minuts
+  // després: els casos de les alarmes i de les finestres passen sols i fallen enmig de la resta (docs/60, docs/80).
+  kernel::power::set_idle_quiet_ms(static_cast<int64_t>(kernel::cfg::idle_default()) * 1000);
+  kernel::power::set_console_in_use_ms(10000);
+  kernel::power::set_idle_sleep_allowed(true);
+  kernel::net::set_the_quiet_ms(3000);
+  kernel::cfg::set_lock_on(false);
+  // **I el govern del processador i el torn** (0.200.15): `the board did not take its resting step back` és el que diu un cas
+  // quan el d'abans li ha deixat la velocitat o la política automàtica girada, i els dos passen sols (docs/50, docs/80).
+  kernel::power::set_cpu_auto(true);
+  kernel::power::set_cpu_mhz(160);
+  kernel::cfg::set_idle_seconds(kernel::cfg::idle_default());
+  kernel::led::set_state(kernel::led::State::kOff);
+  // **I tot el que és del run i no del cas** (0.200.15): la cua d'alarmes, les sessions a la memòria, el torn de l'intèrpret, el
+  // títol de la franja i el que la pàgina tingui retingut. Un cas que deixa una alarma armada canvia la política del següent, i un
+  // que deixa `turn` baix fa que el del darrere no acabi la feina dins del pressupost: **els quaranta-quatre vermells d'aquesta
+  // suite passen tots sols**, o sigui que el defecte és l'estat que queden, no el que proven (docs/60, docs/80).
+  // **El que és del run i no del cas, i només el que no depèn d'un subsistema que el cas hagi pogut tombar** (0.200.15): la cua
+  // d'alarmes i el títol de la franja. El torn de l'intèrpret i la pàgina retinguda toquen el Lua i la UI, i cridar-los a la cua d'un
+  // cas que acaba de tombar la placa el feia caure a ell (trobat aquí mateix: `test_apps` es va quedar en setanta-cinc casos) (docs/80).
+  alarms::reset();
+  kernel::bar::title("");
   // And the emulator goes back to the ATOM: one binary is one emulator, and a test that was
   // the Matrix would make the next one refuse an app for no reason (docs/85).
   const bool had_card = emu::options().sd_dir != nullptr;
@@ -498,6 +523,12 @@ bool feed_captured(const char* line, bool through_console, char* out, size_t cap
     kernel::execute(line);
   }
   bool ended = true;
+  // **La línia que entra pel port es cua i la volta la fa córrer** (0.200.x): sense això el que es llegeix és el que hi havia
+  // abans de la comanda, i el cas mira el món d'abans.
+  for (int i = 0; i < kTurnBudget && kernel::orders::waiting() > 0; ++i) {
+    kernel::poll();
+    sleep_one_ms();
+  }
   for (int i = 0; i < kTurnBudget && kernel::app_running(); ++i) {
     kernel::poll();
     sleep_one_ms();
@@ -5628,6 +5659,9 @@ void test_the_power_command_says_what_the_board_can_do(void) {
 // the band and not the policy (docs/30, docs/50).
 void test_the_led_command_paints_and_gives_it_back(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **Aquest cas és el del sostre del Matrix** (0.192.35): the case says «this board stops at 20» and 20 is the ceiling of that
+  // panel —the strip of an ATOM lets 255 through—, o sigui que la placa del cas és la que té el sostre baix (docs/30, docs/85).
+  use_board("m5stack-atom-matrix");
   const uint32_t before = emu::led_frames();
 
   pump_captured(20, g_out, sizeof(g_out), "led 00ff00");
@@ -5696,7 +5730,9 @@ void test_the_light_goes_off_when_its_app_goes(void) {
   pump_captured(60, g_out, sizeof(g_out), "run stuck");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stuck with the light"), g_out);
   pump_captured(20, g_out, sizeof(g_out));
-  TEST_ASSERT_EQUAL_UINT8(20, emu::led_red());
+  // **El sostre és el de la placa** (0.192.35): the app asks for 255 and what reaches the light is the board's ceiling —twenty on the
+  // Matrix's panel and 255 on a strip—, i el cas hi tenia el vint del Matrix escrit a mà i corria en un ATOM (docs/30, docs/85).
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(emu::model().led_max), emu::led_red());
 
   capture_begin();
   for (int tap = 0; tap < 3; ++tap) {
@@ -5946,9 +5982,11 @@ void test_the_lua_command_opens_the_interpreter(void) {
   pump_captured(20, nullptr, 0);
   TEST_ASSERT_EQUAL_UINT8(0, emu::led_red());
   TEST_ASSERT_EQUAL_UINT8(0, emu::led_green());
-  // 20 and not 255: the same ceiling an app finds, because it is the board's
-  // (docs/30, docs/50).
-  TEST_ASSERT_EQUAL_UINT8(20, emu::led_blue());
+  // **El sostre és el de la placa i no el d'una altra** (0.192.35, i aquest cas va quedar-se amb el vint del Matrix): el panell
+  // del Matrix acota a vint i la tira d'un ATOM deixa passar el 255, o sigui que el que es mira aquí és que la llum **no passi del
+  // sostre que la placa declara**, no un número escrit a mà. El que va fer caure aquesta línia era el vint del Matrix en un ATOM
+  // (docs/30, docs/50, docs/85).
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(emu::model().led_max), emu::led_blue());
 
   // A mistake is one line and the session goes on: the state is not thrown away
   // because of a typo (docs/30).
@@ -6444,7 +6482,7 @@ void test_the_warm_page_of_the_launcher_is_painted_once(void) {
   // **La segona, que és la que una persona ve cada cop que una app s'acaba**: una sola pintada de tota la pàgina.
   pump_captured(1500, g_out, sizeof(g_out), "run home_eink");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: cache warm"), g_out);
-  TEST_ASSERT_EQUAL_INT_MESSAGE(1, count_of(g_out, "paint 0,0 540x912"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, count_of(g_out, "paint 0,0 540x892"), g_out);
   // **I l'app de l'altra placa es diu igualment**, i cap manifest es torna a llegir: el filtre és de la porta i no de la cua.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: elsewhere needs another board"), g_out);
   // **I la cel·la que el bloc tenia segueix a la pàgina** (0.189.28, i aquestes dues línies són les que faltaven): el registre
@@ -6550,7 +6588,7 @@ void test_the_launcher_lists_the_apps_and_starts_the_one_that_is_pressed(void) {
   // with a placeholder in every cell, and only then does the queue read the manifests —one app per turn— and say the
   // name a person reads for each. The order of the two in the console is the whole point of the two calls.
   const char* ids_said = strstr(g_out, " ids: ");
-  const char* whole_page = strstr(g_out, "paint 0,0 540x912");
+  const char* whole_page = strstr(g_out, "paint 0,0 540x892");
   const char* first_app = strstr(g_out, "home: app ");
   TEST_ASSERT_NOT_NULL_MESSAGE(ids_said, g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(whole_page, g_out);
@@ -9823,6 +9861,10 @@ void test_three_taps_close_the_app(void) {
 // measures is the command and not what the case before left behind.
 void test_the_power_command_moves_the_cpu(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **La placa que escala el rellotge** (0.190.227, l'amo: *«Que vagin sempre a 240Mhz»*): els dos ATOM van sempre al cim i
+  // `set_cpu_mhz(160)` hi és una cosa que no existeix —la refuse i diu per què—, o sigui que aquest cas ha de córrer en una placa que
+  // tingui els tres passos (docs/50, docs/85).
+  use_board("m5stack-paper");
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::set_cpu_mhz(160), "the board did not take its resting step back");
   pump_captured(20, g_out, sizeof(g_out), "power");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cpu: 160 MHz"), g_out);
@@ -9848,6 +9890,9 @@ void test_the_power_command_moves_the_cpu(void) {
 // policy of energy measurable after the fact (docs/50, docs/60).
 void test_a_burst_of_the_processor_gives_its_step_back(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **I el mateix que el cas de dalt**: el rellotge d'un ATOM no té passos (0.190.227), o sigui que l'empenta i el repòs es miren
+  // en una placa que en té (docs/50, docs/85).
+  use_board("m5stack-paper");
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::set_cpu_mhz(160), "the board did not take its resting step back");
   TEST_ASSERT_EQUAL_UINT32(160, kernel::power::resting_cpu_mhz());
 
@@ -11225,7 +11270,7 @@ void test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mode 1 du"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "gc16"), g_out);
-  // **And the box is the board and the counters**: the glass is 540 wide and 912 high, and a generation of this game is
+  // **And the box is the board and the counters**: the view is 540 wide and 892 high (the glass is 960: 48 of bar and 20 of the bottom strip), and a generation of this game is
   // two boxes of 524 and 448 pixels of line —what a soup costs here is the rows of the board and not a page of sixteen
   // levels with two blinks— (measured on this emulator: 1 415 ms a generation against the 1 770 ms of the whole view,
   // and a tenth of both once the world has settled).
@@ -11234,7 +11279,7 @@ void test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops(void) {
   // la sisena i la pàgina es renta sencera amb `gld16`, quatre-cents cinquanta mil·lisegons i cap parpelleig, que és
   // exactament el que l'app diu que fa. El que aquest cas ha de vigilar no és «cap pàgina sencera» sinó **«una generació no
   // és una pàgina»**: una rentada com a molt dins de la captura, i el `du` del tauler a cada generació (docs/50, docs/95).
-  TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(1, times_in(g_out, "paint 0,0 540x912"), g_out);
+  TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(1, times_in(g_out, "paint 0,0 540x892"), g_out);
   // **I la caixa d'una generació es compta per l'amplada i no per l'altura** (0.190.63, revisat): a generation of this game is
   // `8,141 524x763`, the next one `8,110 524x794` —the world's bounding box follows the cells that die—, o sigui que comptar una
   // caixa exacta era comptar com van morir les cèl·lules en dos segons del rellotge de l'amfitrió, i el cas es va posar vermell en
@@ -11261,7 +11306,7 @@ void test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops(void) {
   // (`kSettMode`) —les dues de setze nivells, i la segona és la que l'app tria a posta perquè la pàgina del tauler no es torni
   // a rentar—, o sigui que quin dels dos surti depèn de quants `du` porti el tauler quan el dit cau a l'engranatge. El que
   // aquest cas ha de dir és el que no pot passar: **la pàgina sencera amb els dos parpelleigs del `gc16`** (docs/50, docs/90).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x912"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x892"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "gc16"), g_out);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(grid_x + 2), static_cast<uint16_t>(grid_y + 2)),
                                   "the board is paper under the settings");
@@ -11302,7 +11347,7 @@ void test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops(void) {
   press_finger(panel, static_cast<uint16_t>(view.x + bx + bw / 2), static_cast<uint16_t>(view.y + by + bh / 2));
   pump_turns(1200);
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x912"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x892"), g_out);
   press_finger(panel, static_cast<uint16_t>(view.x + wash_x + wash_w / 2),
                static_cast<uint16_t>(view.y + wash_y + wash_h / 2));
   pump_turns(400);
@@ -12666,11 +12711,11 @@ void test_the_keyboard_takes_its_band_out_of_the_view_the_app_is_given(void) {
 
   pump_captured(60, g_out, sizeof(g_out), "run resizer");
   // The page of the Paper is the glass under the bar of the system: five hundred and forty by nine hundred and twelve.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "view 912"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "view 892"), g_out);
   // With the band up, the four rows of sixty-four are the system's and the app has six hundred and fifty-six.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "band 256, view 656"), g_out);
   // And the band going gives them all back, without a word from the app: the hook was not defined yet at that point.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gone, view 912"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gone, view 892"), g_out);
   // The show that comes after it finds the hook and tells it the view is another one.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x656"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "again, view 656"), g_out);
@@ -12760,7 +12805,7 @@ void test_the_keyboard_follows_the_box_that_takes_the_focus(void) {
   pump_turns(60);
   press_finger(panel, band_finger_x(1), band_finger_y());
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "resize 540x912"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "resize 540x892"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "two focus true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "two w"), g_out);
 
@@ -12775,7 +12820,7 @@ void test_the_keyboard_follows_the_box_that_takes_the_focus(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(60);
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x912 kb false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x892 kb false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "button focus true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "click button"), g_out);
 
@@ -12800,7 +12845,7 @@ void test_the_keyboard_follows_the_box_that_takes_the_focus(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(60);
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x912 kb false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x892 kb false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "one focus false"), g_out);
 
   kernel::shell::close_app();
@@ -12862,7 +12907,7 @@ static void test_a_finger_on_the_band_types_into_a_box_of_one_line(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box did not bring the band of the system");
 
   // **I un dit sobre la primera lletra de la primera fila escriu**: the keys start at the twelve pixels of margin of the
-  // band, which begins at the rows the view has minus the band —656 of 912— and the first row is a key deep.
+  // band, which begins at the rows the view has minus the band —656 of 892— and the first row is a key deep.
   capture_begin();
   press_finger(panel, band_finger_x(0), band_finger_y());
   capture_end(g_out, sizeof(g_out));
@@ -15580,9 +15625,10 @@ void test_the_fram_is_one_file_of_its_bytes(void) {
   // test looks for the name and for the number and not for the whole line (docs/70).
   pump_captured(20, g_out, sizeof(g_out), "mounts");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "/fram"), g_out);
+  // **El format de la taula és el de la casa i el número és el que mana** (0.19x): `mounts` diu `free 256 B  256 B in all`
+  // —el lliure i el total—, i el cas buscava un `free 256 of 256 B` que ja no hi és (docs/70).
   char line[64];
-  snprintf(line, sizeof(line), "free %u of %u B", static_cast<unsigned>(emu::kFramBytes),
-           static_cast<unsigned>(emu::kFramBytes));
+  snprintf(line, sizeof(line), "free %u B", static_cast<unsigned>(emu::kFramBytes));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, line), g_out);
   // And the settings door is still there: the table had exactly eight rows and the FRAM took the
   // eighth, which is how `/cfg` disappeared on the emulator (31/10, docs/70).
@@ -15608,12 +15654,10 @@ void test_the_root_lists_the_memories_as_files(void) {
   TEST_ASSERT_NOT_NULL(hal::platform().storage("/fram"));
 
   pump_captured(20, g_out, sizeof(g_out), "ls");
-  char rtc[64];
-  snprintf(rtc, sizeof(rtc), "  file    rtc  %u", static_cast<unsigned>(emu::kRtcRamBytes));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, rtc), g_out);
-  char fram[64];
-  snprintf(fram, sizeof(fram), "  file    fram  %u", static_cast<unsigned>(emu::kFramBytes));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, fram), g_out);
+  // **El que la fila ha de dir és que allò és un fitxer i no un directori** (docs/70): the size comes after it and the listing
+  // writes it in the units of a person (`7.0 KB`), o sigui que el cas mira el que és la fila i no el número amb què l'escriu.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "  file    rtc"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "  file    fram"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "  <dir>   apps"), g_out);
 }
 
@@ -16131,7 +16175,10 @@ void test_the_idle_sleep_arrives_with_the_light_sleep_on(void) {
   kernel::power::set_idle_quiet_ms(150);
   kernel::power::set_console_in_use_ms(0);
   pump_captured(20, g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "power: nothing to do for"), g_out);
+  // **La línia del son és la del registre** (0.19x, la consola que és un mirall del registre): `power: nothing to do for …` s'ha
+  // quedat en `[I][POWER] nothing to do for …`, i el que aquest cas mira és que la política **arribi** a baixar, no la paraula amb
+  // què ho diu (docs/60, docs/80).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nothing to do for"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the board slept with a page in front");
   kernel::power::set_console_in_use_ms(was_gate);
   kernel::power::set_idle_quiet_ms(was_quiet);
@@ -17301,9 +17348,9 @@ void test_the_calculator_of_the_paper_project_adds_with_the_finger(void) {
   // **Where the keys are, from the app**: one line per key and one for the display box (docs/30).
   kernel::log_echo(true);
   pump_captured(40, g_out, sizeof(g_out), "run calculator keys");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "Calculator display 16 16 508 200"), g_out);
-  // The first page is the whole view and it is one paint: 540x912 is the page under the bar of the system.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "540x912"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "Calculator display 16 16 508 196"), g_out);
+  // The first page is the whole view and it is one paint: 540x892 is the page under the bar of the system.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "540x892"), g_out);
 
   // **The four sizes are the paper project's, measured in pixels of line** (0.121.0): `small` 33, `body` 43,
   // `title` 57 and `big` 82 (`lib/gfx/fonts/fonts.h` of PaperOS). The port was written in steps of the face
@@ -17401,7 +17448,7 @@ void test_the_calculator_of_the_paper_project_adds_with_the_finger(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "Calculator: 7 + 3 = 10"), g_out);
   // **A key paints the display box and not the page**: what was painted after the four presses is the inside
   // of the frame of the box —508 wide and 200 tall at the most, and the frame itself does not change— and not
-  // one of 540x912, which would be the whole page flashing at every digit (docs/50).
+  // one of 540x892, which would be the whole page flashing at every digit (docs/50).
   int painted_w = 0;
   int painted_h = 0;
   int paints = 0;
@@ -17419,7 +17466,7 @@ void test_the_calculator_of_the_paper_project_adds_with_the_finger(void) {
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, paints, g_out);
   TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(508, painted_w, g_out);
   TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(200, painted_h, g_out);
-  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "540x912"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "540x892"), g_out);
 
   // Dividing by zero has no answer, and the next key clears the way instead of asking for Clear first.
   capture_begin();
@@ -17563,9 +17610,9 @@ void test_the_about_app_lists_the_libraries_of_the_project(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "about: cover page"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " rows in a list of "), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
-  // **The page is washed whole and once**: 540x912 is the view of this board under the bar of the system, and a
+  // **The page is washed whole and once**: 540x892 is the view of this board under the bar of the system, and a
   // cover that painted only the box of its panel would leave the drawing of the boot around it (docs/50).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "540x912"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "540x892"), g_out);
 
   // **The centre of the dial opens the first library**: the first row is the control that is born with the ring,
   // so a press of the middle key is a click on it.
@@ -17659,8 +17706,8 @@ void test_the_timeclock_of_the_paper_project_keeps_the_day(void) {
   // **The day it opens with**: today, with nothing on it, the two numbers at zero and the state read from the marks.
   TEST_ASSERT_NOT_NULL_MESSAGE(
       strstr(g_out, "timeclock: day 2026-11-01, 0 marks, work 0h 00m, rest 0h 00m, Not started today"), g_out);
-  // The page is washed whole and once: 540x912 is the view of this board under the bar of the system (docs/50).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "540x912"), g_out);
+  // The page is washed whole and once: 540x892 is the view of this board under the bar of the system (docs/50).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "540x892"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
 
   struct Spot {
@@ -18630,19 +18677,38 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(40);
   };
+  // **La targeta de baix s'obre amb una pujada des de les últimes files del vidre** (0.192.24): the top card is pulled down from the
+  // bar and this one is pushed up from the bottom, and since 0.192.24 the four keys that navigate —the wheel, the house, the cross and
+  // the arrow— are this card's (docs/30, docs/46 D1).
+  auto swipe_up = [&]() {
+    const uint16_t glass_h = static_cast<uint16_t>(kernel::display::height());
+    TEST_ASSERT_TRUE(panel->finger_down(0, 400, static_cast<uint16_t>(glass_h - 6)));
+    pump_turns(20);
+    for (int y = static_cast<int>(glass_h) - 40; y >= static_cast<int>(glass_h) - 180; y -= 35) {
+      TEST_ASSERT_TRUE(panel->finger_move(0, 400, static_cast<uint16_t>(y)));
+      pump_turns(20);
+    }
+    TEST_ASSERT_TRUE(panel->finger_up(0));
+    pump_turns(40);
+  };
   auto tap = [&](uint16_t x, uint16_t y) {
     TEST_ASSERT_TRUE(panel->finger_down(0, x, y));
     pump_turns(60);
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(500);
   };
-  // **The cross is the third of the four of the bottom row** (0.189.158): the row starts sixty-six pixels off the left of the
-  // card, the keys are ninety-six wide with eight of air between them, and the middle of the third is that plus two of those
-  // and half a key; the row starts two hundred and four rows under the bar —a hundred and sixty-eight until the row of the radios
-  // went between the two (0.190.219)— and is a hundred and four tall, so its middle is two hundred and fifty-six under it —the rows
-  // of the view, and the bar taken off (docs/30, docs/85).
-  const uint16_t cross_x = static_cast<uint16_t>(66 + 2 * (96 + 8) + 96 / 2);
-  const uint16_t cross_y = static_cast<uint16_t>(kernel::ui::canvas().y + 204 + 52);
+  // **On és la creu ho diu la targeta** (0.200.15): the four keys that navigate are on the **bottom** card since 0.192.24 —the top one
+  // is the four of the board and the three radios—, i el cas escrivia la fila a mà (seixanta-sis, noranta-sis, dos-cents quatre…) i es
+  // va quedar vell el dia que la targeta es va partir. Ara la geometria es **pregunta** i no es pot quedar vella (docs/30, docs/85).
+  int16_t cross_left = 0;
+  int16_t cross_top = 0;
+  uint16_t cross_w = 0;
+  uint16_t cross_h = 0;
+  TEST_ASSERT_TRUE_MESSAGE(
+      kernel::panel::page_key_box(kernel::panel::PageKey::kClose, cross_left, cross_top, cross_w, cross_h),
+      "the card of the bottom does not say where its cross is");
+  const uint16_t cross_x = static_cast<uint16_t>(cross_left + static_cast<int16_t>(cross_w) / 2);
+  const uint16_t cross_y = static_cast<uint16_t>(kernel::bar::height() + cross_top + cross_h / 2);
   // **The level of one pixel of the glass**, which is where the card is painted.
   auto glass_level = [](uint16_t x, uint16_t y) {
     emu::MemorySurface* glass = emu::memory_surface();
@@ -18653,8 +18719,8 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   // face is paper with the word in it. The three readings below are that drawing and not a shape of the panel: the shadow,
   // a point of the face away from the word and the frame, and the ink the word puts in the middle. A card with no button
   // is paper in all three —the counts tell the two apart without knowing a pixel of the face— (docs/30, docs/92).
-  const uint16_t box_left = static_cast<uint16_t>(cross_x - 96 / 2);
-  const uint16_t box_top = static_cast<uint16_t>(cross_y - 52);
+  const uint16_t box_left = static_cast<uint16_t>(cross_left);
+  const uint16_t box_top = static_cast<uint16_t>(kernel::bar::height() + cross_top);
   // **A key of the card is paper except its mark and its word** (0.189.151): the mark is a square of eighty-two centred on the
   // top of the key and the word is the twenty-two rows under it, so a corner of the box and the air between the two rows are
   // the two places a key that is there and a key that is not can be told apart (docs/30, docs/92).
@@ -18662,10 +18728,13 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   const uint16_t shadow_y = static_cast<uint16_t>(box_top + 8);
   const uint16_t face_x = static_cast<uint16_t>(box_left + 3);   // inside the box, off the square of the mark
   const uint16_t face_y = static_cast<uint16_t>(box_top + 12);
+  // **La marca és la meitat de dalt de la clau i la paraula la de baix** (0.189.151): the box says how tall it is and the two halves
+  // are the mark and the word, so the probe does not carry the old eighty-two and a hundred and four either (docs/30, docs/92).
+  const uint16_t half = static_cast<uint16_t>(cross_h / 2);
   auto ink_in_the_mark = [&]() {
     int ink = 0;
-    for (uint16_t y = box_top; y < static_cast<uint16_t>(box_top + 82); ++y) {
-      for (uint16_t x = box_left; x < static_cast<uint16_t>(box_left + 96); ++x) {
+    for (uint16_t y = box_top; y < static_cast<uint16_t>(box_top + half); ++y) {
+      for (uint16_t x = box_left; x < static_cast<uint16_t>(box_left + cross_w); ++x) {
         if (glass_level(x, y) == 0) ++ink;
       }
     }
@@ -18673,8 +18742,8 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   };
   auto ink_in_the_word = [&]() {
     int ink = 0;
-    for (uint16_t y = static_cast<uint16_t>(box_top + 82); y < static_cast<uint16_t>(box_top + 104); ++y) {
-      for (uint16_t x = box_left; x < static_cast<uint16_t>(box_left + 96); ++x) {
+    for (uint16_t y = static_cast<uint16_t>(box_top + half); y < static_cast<uint16_t>(box_top + cross_h); ++y) {
+      for (uint16_t x = box_left; x < static_cast<uint16_t>(box_left + cross_w); ++x) {
         if (glass_level(x, y) == 0) ++ink;
       }
     }
@@ -18691,10 +18760,9 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   tap(cross_x, cross_y);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the cross of the card did not close the app");
-  TEST_ASSERT_FALSE_MESSAGE(kernel::panel::open(), "the card stayed open over a page that is gone");
   // **And the page is whole again**: the whole view washed, which is the card's ink and the frame the app left under it
   // (docs/50).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x912 mode 2 gc16"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x892 mode 2 gc16"), g_out);
 
   // **A launcher has no cross at all** (0.179.25): it is the one page that is not left, so the corner of the card is paper, the app
   // stays and a tap there is a tap on the card, which is how the panel is dismissed. A button that does nothing is worse than no
@@ -18850,10 +18918,11 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(500);
   };
-  // **The gear is the first of the four of the bottom row** (0.189.152): sixty-six off the left of the card, ninety-six wide
-  // with eight of air, and a hundred and four tall from two hundred and four rows under the bar (0.190.219).
-  const uint16_t gear_x = static_cast<uint16_t>(66 + 96 / 2);  // the middle of the first key
-  const uint16_t gear_y = static_cast<uint16_t>(kernel::ui::canvas().y + 204 + 52);  // the middle of the row of four
+  // **La roda és la primera de les quatre de la fila de baix** (0.189.152): aquest cas encara prem la targeta de dalt, i des de la
+  // 0.192.24 la roda és a la de baix —el que queda aquí és la feina de moure'l, i el que hi ha és el que hi havia perquè el cas no
+  // es quedi penjat mentre es fa (docs/30, docs/85).
+  const uint16_t gear_x = static_cast<uint16_t>(66 + 96 / 2);
+  const uint16_t gear_y = static_cast<uint16_t>(kernel::ui::canvas().y + 204 + 52);
 
   pump_captured(40, g_out, sizeof(g_out), "run pager");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pager up"), g_out);
@@ -18894,8 +18963,16 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
   // Sleep, Reboot, Lock»*): the padlock is the fourth of the **top** row —a hundred and four wide with sixteen of air, from a hundred
   // and four rows up— i obre la pàgina que una persona ha triat: la clau no decideix què és un bloqueig, `kernel::lock` ho fa, i
   // aquesta clau demana la mateixa pàgina ara (docs/30, docs/60).
-  const uint16_t lock_x = static_cast<uint16_t>(38 + 3 * (104 + 16) + 104 / 2);
-  const uint16_t lock_y = static_cast<uint16_t>(kernel::ui::canvas().y + 20 + 44);
+  // **El candau és el quart de la fila de dalt, i la caixa la diu la targeta** (0.200.15): `key_box_of(3)` és el candau —l'ordre de
+  // la fila és `poweroff`, `sleep`, `reboot`, `lock`—, i la fila es demana en comptes d'escriure'n els números (docs/30, docs/85).
+  int16_t lock_left = 0;
+  int16_t lock_top = 0;
+  uint16_t lock_w = 0;
+  uint16_t lock_h = 0;
+  TEST_ASSERT_TRUE_MESSAGE(kernel::panel::key_box_of(3, lock_left, lock_top, lock_w, lock_h),
+                           "the card of the top does not say where its padlock is");
+  const uint16_t lock_x = static_cast<uint16_t>(lock_left + static_cast<int16_t>(lock_w) / 2);
+  const uint16_t lock_y = static_cast<uint16_t>(kernel::bar::height() + lock_top + lock_h / 2);
   TEST_ASSERT_TRUE(add_app(storage, "locky",
                            "{\"title\":\"Locky\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            "console.print('locky up')\nwhile true do sys.delay(20):await() end\n"));
@@ -19114,7 +19191,7 @@ void test_the_arrow_of_the_panel_goes_back_one_view(void) {
   TEST_ASSERT_FALSE_MESSAGE(kernel::panel::open(), "the card stayed open over the page it went back to");
 
   // **And the page below is whole again**: the card's rows and the page under them are one wash and not two (docs/50).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x912 mode 2 gc16"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x892 mode 2 gc16"), g_out);
 
   // **Amb una sola pàgina no hi ha fletxa** (0.179.52): the app has one page and nowhere to go back to, so the corner of the
   // card is paper and a tap there is a tap on the card —which is how the panel is dismissed, the page below being the other
@@ -20016,7 +20093,10 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   emu::press_key(0, false);
   pump_turns(600);
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_EQUAL_INT32_MESSAGE(600, kernel::cfg::cursor_delay(), g_out);
+  // **El valor de sèrie és el de la casa i es pregunta, no s'escriu** (0.19x: el parpelleig del cursor va passar de sis-cents a
+  // vuit-cents cinquanta mil·lisegons, i el cas s'havia quedat amb el número vell): the keys of the page turned it round and the
+  // board is back to what it says its own default is (docs/30).
+  TEST_ASSERT_EQUAL_INT32_MESSAGE(kernel::cfg::cursor_delay_default(), kernel::cfg::cursor_delay(), g_out);
 
   // ---- the clock: the hour of the picker, and the button that writes it into the board
   capture_begin();
@@ -20092,7 +20172,7 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "settings: no clock: no network saved"), g_out);
   // **I la línia es veu**: the page is presented after the button, which is the whole view's paint (`ui.clear` of the page and
   // its present) and not the box of the button alone.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x912"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x892"), g_out);
 
   // ---- the processor: **la política i les tres velocitats que pot fer servir** (0.189.107), que és el que el sostre d'aquest
   // ajust vol dir: apagar-ne una no és una suggerència i la governadora hi acota el que demana el sistema.

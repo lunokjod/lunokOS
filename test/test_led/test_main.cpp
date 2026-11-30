@@ -304,14 +304,17 @@ void test_one_light_of_the_strip_and_the_rest_is_dark(void) {
 void test_the_board_breathes_white_when_it_boots(void) {
   TEST_ASSERT_TRUE(boot_once());
   TEST_ASSERT_TRUE(reboot());
-  step(2500);  // half of the five-second breath
+  // **El respir de l'arrencada és de quinze segons** (0.190.234, l'amo: *«fes que l'animació dels leds de breath sigui el triple de
+  // llarga»*): cinc segons eren el ritme d'una persona asseguda; el gest és el mateix i el que canvia és el temps. El cas comptava amb
+  // els cinc vells i mig respir era a 2 500 ms.
+  step(7500);  // half of the fifteen-second breath
   // Twenty out of 255: the maker's dim level, which is where a breath stops (docs/30, docs/75).
-  // **A un pas del cim**: the crest is one instant of five thousand milliseconds and the clock of the case is not that instant (docs/85).
+  // **A un pas del cim**: the crest is one instant of fifteen thousand milliseconds and the clock of the case is not that instant (docs/85).
   TEST_ASSERT_UINT8_WITHIN_MESSAGE(1, 20, level(), "half a breath is the top of the dim level");
   // The breath ramps from white towards a pale blue, so the blue end leads (docs/30).
   TEST_ASSERT_TRUE_MESSAGE(emu::led_blue() >= emu::led_red(), "the boot's ramp goes bluewards");
-  // Four breaths and it is over.
-  step(18000);
+  // Four breaths and it is over: four of fifteen thousand and a margin.
+  step(53000);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, level(), "the boot's light goes out by itself");
 }
 
@@ -337,37 +340,47 @@ void test_the_radio_breathes_blue_while_it_works(void) {
   // ignored, which `set_state` says—, so the case has to be on a board whose light is a light (docs/30, docs/50).
   TEST_ASSERT_TRUE_MESSAGE(be_board("m5stack-atom"), "the light of this board is not a light");
   take_the_light();
-  // **El moment, tal com el sistema el té** (0.190.182): un respir, blau, de tres mil dos-cents mil·lisegons i sense final, i amb
-  // el nivell una mica més alt que la resta perquè és l'única cosa que diu que el teclat és engegat (docs/30, docs/75).
+  // **El moment, tal com el sistema el té** (0.190.182, i el respir del triple des de la 0.190.234): un respir, blau, de nou mil
+  // sis-cents mil·lisegons i sense final, i amb el nivell una mica més alt que la resta perquè és l'única cosa que diu que el teclat és
+  // engegat (docs/30, docs/75).
   kernel::led::Effect radio{};
   TEST_ASSERT_TRUE_MESSAGE(kernel::led::system_effect(kernel::led::Trigger::kRadio, radio), "the radio is not a moment of this board");
   TEST_ASSERT_EQUAL_MESSAGE(static_cast<int>(kernel::led::EffectKind::kBreathe), static_cast<int>(radio.kind), "the radio breathes");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(255, radio.blue, "and it is blue");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, radio.red, "with nothing of red in it");
-  TEST_ASSERT_EQUAL_UINT32_MESSAGE(3200, radio.period_ms, "one breath of three thousand two hundred milliseconds");
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(9600, radio.period_ms, "one breath of nine thousand six hundred milliseconds");
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, radio.cycles, "and it does not end while the radio is up");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(48, radio.level, "a fifth of the brightness: a signal and not a lamp");
   // **I el pintat arriba al cim de l'efecte** i no a un número de la casa: el que es prova és que el que el moment diu és el que es veu.
   // Abans, el que el sistema tenia a dir del cas anterior —la respiració d'arrencada i l'SOS d'una fallada— s'ha d'haver acabat, o el
   // que es pinta és això i no la ràdio (docs/30).
-  step(25000);
+  // **Els moments anteriors s'han d'haver acabat abans de dir la ràdio**: l'arrencada dura un minut des de la 0.190.234.
+  step(70000);
   kernel::led::set_state(kernel::led::State::kRadio);
   step(0);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, level(), "a breath that starts at the top is not a breath");
-  // **Un període sencer i el més alt**: the crest is one instant of three thousand two hundred milliseconds and the clock of the
+  // **Un període sencer i el més alt**: the crest is one instant of nine thousand six hundred milliseconds and the clock of the
   // case is not that instant, o sigui que el que es prova és que el cim és el nivell del moment i no un número de la casa (docs/85).
   uint8_t top = 0;
-  for (int i = 0; i < 32; ++i) {
-    step(100);
+  // **Deu mil·lisegons i no cent**: el cim d'un respir és un instant, i amb el sostre del panell a vint el que es veia era el sostre
+  // pla; amb un nivell per sota del sostre, mostrejar de cent en cent es queda a trenta-nou d'un cim de quaranta-vuit (docs/85).
+  for (int i = 0; i < 970; ++i) {
+    step(10);
     if (level() > top) top = level();
   }
-  // **I aquesta placa no el pot ensenyar sencer**: el nivell del moment és quaranta-vuit de dos-cents cinquanta-cinc i el panell
-  // simulat té el sostre a vint, o sigui que el que es veu és el sostre —el que un LED de debò sí que ensenyaria (docs/30, docs/85).
-  TEST_ASSERT_TRUE_MESSAGE(radio.level > kernel::led::max_value(), "this case needs a level above the ceiling of the panel to mean anything");
-  TEST_ASSERT_UINT8_WITHIN_MESSAGE(2, kernel::led::max_value(), top, "the breath fills the panel and stops at its ceiling");
+  // **El que es pinta és el nivell del moment, o el sostre de la placa si el moment el passa** (0.192.35: el sostre és de la placa i no
+  // un número de la casa —el panell del Matrix acota a vint i la tira d'un ATOM deixa passar el 255—). El cas demanava que el nivell
+  // quaranta-vuit fos més gran que el sostre, i això només és cert en un Matrix (docs/30, docs/85).
+  const uint8_t crest = (radio.level > kernel::led::max_value()) ? static_cast<uint8_t>(kernel::led::max_value()) : radio.level;
+  // **El cim no passa del nivell del moment i hi arriba**: el que es prova és que el que es pinta és el moment i no el sostre de la
+  // placa; el cim d'una corba és un instant i una mostra de deu mil·lisegons el pot errar per poc, o sigui que la pregunta és «no el
+  // passa» i «hi és a prop» (docs/30, docs/85).
+  TEST_ASSERT_LESS_OR_EQUAL_UINT8_MESSAGE(crest, top, "the breath went above the level of the moment");
+  TEST_ASSERT_GREATER_THAN_MESSAGE(static_cast<uint8_t>((crest * 4) / 5), top,
+                                   "the breath never reached the level of the moment");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, emu::led_red(), "and the radio is blue and nothing else");
-  // **El període ha donat la volta**: trenta-dues mostres de cent mil·lisegons són els tres mil dos-cents del respir, o sigui que
-  // el que es pinta ara és el començament i no el cim.
+  // **El període ha donat la volta**: nou-cents setanta mostres de deu mil·lisegons passen els nou mil sis-cents del respir, o sigui
+  // que el que es pinta ara és el començament i no el cim.
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, level(), "one period is back to nothing");
   kernel::led::set_state(kernel::led::State::kOff);
   step(0);

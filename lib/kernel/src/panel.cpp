@@ -727,6 +727,24 @@ uint16_t height() { return card_height(); }
 // **Les quatre claus que naveguen** (0.192.24): la targeta de baix les pinta i aquestes dues portes són el que saben i el que fan, amb
 // les mateixes preguntes de sempre —el portal, el shell i la pàgina que hi ha a sota— i cap segona idea de què és tornar enrere o
 // tancar (docs/30, docs/45).
+bool key_box_of(uint8_t key, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h) {
+  if (key >= kKeyCount) return false;
+  const Key which = static_cast<Key>(key);
+  if (!key_is_there(which)) return false;
+  const KeyBox box = key_box(which);
+  x = box.x;
+  y = box.y;
+  w = box.w;
+  h = box.h;
+  return true;
+}
+
+// **I les quatre de baix, que les sap `panel_low`**: aquest fitxer no en té la geometria des de la 0.192.24 —les pinta l'altra
+// targeta— i el que fa és preguntar-les (docs/30).
+bool page_key_box(PageKey which, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h) {
+  return panel_low::key_box_of(static_cast<uint8_t>(which), x, y, w, h);
+}
+
 bool a_page_key_is_there(PageKey which) {
   switch (which) {
     case PageKey::kSettings:

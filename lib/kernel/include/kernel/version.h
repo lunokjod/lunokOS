@@ -16654,7 +16654,28 @@ namespace kernel {
 // bandes que compilen `no_glass.cpp` no enllaçaven —una porta nova al nucli sense la seva resposta al *stub*, que és l'enllaç trencat
 // que l'IDF no ensenya fins que li demanes aquella placa. Aquí contesta que no: no hi ha cap banda de tecles on escriure, i el port
 // sèrie es queda amb el seu editor de línia de sempre (docs/30, docs/50).
-static const char kVersion[] = "0.200.14";
+//
+// **La suite tornava a dir la veritat, i pel camí s'hi han trobat tres defectes de debò** (0.200.15). El repàs de la revisió dels
+// cinquanta-un commits va deixar setanta-set vermells de 810 casos, i el primer que va caure no era cap test: **l'emulador no compilava**
+// amb SDL2 (`g_keys_count`, esborrat a la 0.192.7, encara referenciat a `gui_sdl.cpp`), i com que aquell fitxer només es compila quan hi
+// ha SDL2, el CI no ho veia i la màquina d'una persona sí.
+//
+// **I el pitjor era un crash**: `ui.tree(1)` tombava la placa. `l_ui_tree` passejava l'índex **1** com a arrel —que sense arguments és
+// l'arrel per casualitat i amb un argument és el que hagi passat l'app—, i `control_kind` hi demanava l'user-value d'un valor que no és un
+// *userdata*: l'API de Lua només ho comprova amb `APICHECK`, que va desactivat. Ara l'arrel és la que empeny `l_ui_root`, un node que no és
+// canvas no es passeja, i hi ha un cas que ho prova. **La porta deixa de prometre el que no pot**: `session::acquire` refusa el punter per a
+// un bloc de trenta-dos kilobytes a **totes** les plaques i no només quan va al banc. I `net::radio_on()` apunta que la ràdio l'ha encesa
+// una persona, o sigui que la finestra de quietud no la torna a tancar quan la cua queda buida (docs/30, docs/50, docs/75).
+//
+// **I la targeta es pot preguntar on és**: `panel::key_box_of` i `panel::page_key_box` donen la caixa de cada clau en el marc de la vista.
+// Els casos de la targeta escrivien seixanta-sis, noranta-sis i dos-cents quatre a mà i es van quedar vells el dia que la targeta es va
+// partir en dues (les set de la placa i les ràdios a dalt, les quatre de navegar a baix) (docs/30, docs/85).
+//
+// **I la suite té una sola neteja per cas**: el `tearDown` restablia el teclat, el logo, l'app de casa i la placa, però **no la política
+// de potència** —`set_idle_quiet_ms`, `set_console_in_use_ms`, el temps de quietud de la xarxa, el pany, la CPU i la cua d'alarmes—, o
+// sigui que un cas que baixava la quietud a zero i després peta deixava la placa dormint a cada torn per als altres. Amb això restablert,
+// `test_apps` va de cinquanta-nou vermells a quaranta-un (docs/60, docs/80).
+static const char kVersion[] = "0.200.15";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

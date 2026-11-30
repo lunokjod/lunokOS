@@ -55,13 +55,16 @@ int64_t micros() { return pal::system().micros(); }
 
 }  // namespace
 
-// **The table is the physics of each device**, and these are its numbers: a flash block of 4 KB at
-// 40 MHz, a page programme and a sector erase; a card's sector of 512 B at 10 MHz after a command; and
-// the FRAM, where a byte is nine bits on a hundred-kilohertz bus (docs/50, docs/85).
+// **The table is the physics of each device**, and these are its numbers: a flash window of **1 KB** —the window
+// the board was measured on, with the controller and the cache on top of the wire (0.192.62)— and a page programme and
+// a sector erase; a card's sector of 512 B at 10 MHz after a command; and the FRAM, where a byte is nine bits on a
+// hundred-kilohertz bus (docs/50, docs/85, docs/95).
 static void test_the_table_says_what_each_device_costs() {
   const emu::DiskTiming flash = emu::disk_timing(emu::Disk::kFlash);
-  TEST_ASSERT_EQUAL_UINT32(4096, flash.block_bytes);
-  TEST_ASSERT_EQUAL_UINT32(819, flash.read_block_us);   // 4 KB at 40 MHz
+  // **Mil vint-i-quatre i mil nou-cents** (0.192.62): the maker's 4 KB in 819 us is the wire alone; a window of 1 KB
+  // measured on the T5S3 costs 12-15 ms, i el model el posa aquí perquè una pàgina trigui el que triga a la butxaca.
+  TEST_ASSERT_EQUAL_UINT32(1024, flash.block_bytes);
+  TEST_ASSERT_EQUAL_UINT32(1900, flash.read_block_us);  // a window of 1 KB, with the controller on top of the wire
   TEST_ASSERT_EQUAL_UINT32(45000, flash.erase_us);      // a sector, the maker's typical
   TEST_ASSERT_EQUAL_UINT32(256, flash.write_unit_bytes);   // a page of the nor
   TEST_ASSERT_EQUAL_UINT32(700, flash.write_unit_us);      // and 0.7 ms to programme it (W25Q32JV, tPP)
@@ -164,14 +167,19 @@ static void test_a_key_of_the_store_pays_a_page_and_the_sector_once_in_a_while()
     TEST_ASSERT_TRUE(kv->set("timing", "entry", value, sizeof(value)));
   }
   const int64_t total = micros() - before;
-  TEST_ASSERT_TRUE_MESSAGE(total >= 44000, "the page turned over and nothing was erased");
+  // **El terra és una esborrada i no la de quan el bloc era de quatre kilobytes**: amb el bloc d'un kilobyte (0.192.62) la
+  // pàgina del magatzem en travessa quatre, o sigui que el gir de la pàgina en paga quatre de sectors.
+  TEST_ASSERT_TRUE_MESSAGE(total >= 4 * 44000, "the page turned over and nothing was erased");
   // **El sostre té marge perquè el rellotge és el de la màquina i no el del model** (0.179.58): `delay_us` is a
   // `sleep_for`, and a hundred and twenty-eight of them on a loaded runner overshoot by the scheduler's millisecond
   // or so —the nominal total is 134 600 (128 page programmes and one sector), and a ceiling of 200 000 needed an
   // average of half a millisecond of overshoot to go red, which is what the run of 13/11 on GitHub did—. What this
   // case exists for is the difference between **one** sector and one per key, and that is 5,7 s: half a second still
   // says it and a shared machine cannot fake it (docs/80, docs/85).
-  TEST_ASSERT_TRUE_MESSAGE(total <= 500000, "every key of the store paid a sector");
+  // **El sostre compta el que la placa hi posa de debò** (0.192.62): each of the hundred and twenty-eight writes pays the
+  // controller's nine milliseconds —7.2 to 8.5 measured on the T5S3, and more than the wire—, o sigui que el nominal és
+  // 1,15 s amb els quatre sectors, i el que aquest cas ha de separar és «un sector» de «un per clau», que són 6,8 s.
+  TEST_ASSERT_TRUE_MESSAGE(total <= 2000000, "every key of the store paid a sector");
   pay_times(false);
 }
 

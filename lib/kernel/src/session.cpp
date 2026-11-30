@@ -502,6 +502,11 @@ uint32_t remove_a_file(const char* app, const char* key) {
 void* acquire(const char* app, const char* key, size_t bytes, size_t& got) {
   const bool there = open_session(app, key, bytes, got);
   if (!there) return nullptr;
+  // **La mida mana i no el banc** (0.200.15): un bloc de `kBankFromBytes` en amunt viu per offset a **totes** les plaques —al banc
+  // quan hi és i a la PSRAM quan no—, o sigui que aquesta porta, que promet un punter, ha de dir que no en té igualment. Abans només
+  // ho mirava quan el bloc havia anat al banc, i una placa sense banc en tornava el punter: una app que se'n fies tindria caché a
+  // l'ATOM i no al Paper, que és exactament el que aquesta porta no pot fer (docs/30, docs/50, docs/75).
+  if (got >= kBankFromBytes) return nullptr;
   Block* held = find(app, key);
   return (held != nullptr) ? held->bytes : nullptr;
 }
