@@ -16675,7 +16675,7 @@ namespace kernel {
 // de potència** —`set_idle_quiet_ms`, `set_console_in_use_ms`, el temps de quietud de la xarxa, el pany, la CPU i la cua d'alarmes—, o
 // sigui que un cas que baixava la quietud a zero i després peta deixava la placa dormint a cada torn per als altres. Amb això restablert,
 // `test_apps` va de cinquanta-nou vermells a quaranta-un (docs/60, docs/80).
-static const char kVersion[] = "0.200.15";
+static const char kVersion[] = "0.200.16";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

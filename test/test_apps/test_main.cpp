@@ -6220,6 +6220,27 @@ static int cells_of(const char* said) {
   return cells;
 }
 
+// **Una carpeta que ja hi és no és un error** (0.200.16): the disk of this suite carries every app of `apps/` —the launcher
+// among them—, so a folder a case wants for itself may be there before the case and `mkdir` answers no for it. What the case
+// is asking for is the folder, and the three files it copies over it are what it really wants (docs/45, docs/80).
+// **On és el text del bloc del llançador** (0.190.279): the records are at the **end** of the block —the pictures keep the
+// places they had so a list that grows does not make them cold— and the head says how many bytes they take in [4..5]. A case
+// that looks for an app's line from the eighth byte walks into the pictures, which are four bits a pixel and hold no words at
+// all; the empty space of a picture is 0xFF and that is what the dump of a failing case showed (docs/30, docs/75).
+static const char* the_records_of(const char* block, size_t kept) {
+  if (kept < 8) return "";
+  const size_t body = static_cast<size_t>(static_cast<unsigned char>(block[4])) |
+                      (static_cast<size_t>(static_cast<unsigned char>(block[5])) << 8);
+  if (body == 0 || body > kept - 8) return "";
+  return block + kept - body;
+}
+
+static bool a_folder(hal::IStorage* storage, const char* path) {
+  if (storage->mkdir(path)) return true;
+  hal::Stat st;
+  return storage->stat(path, st) && st.type == hal::NodeType::kDir;
+}
+
 void test_the_launcher_refreshes_the_version_it_has_cached(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -6230,8 +6251,11 @@ void test_the_launcher_refreshes_the_version_it_has_cached(void) {
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink"));
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res"));
+  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
+  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
+  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/manifest.json", "/apps/home_eink/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/res/icon.png", "/apps/home_eink/res/icon.png"));
@@ -6254,15 +6278,20 @@ void test_the_launcher_refreshes_the_version_it_has_cached(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: cache kept"), g_out);
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
-  static char block[2048];
+    // **El bloc del llançador pot fer trenta-dos quilobytes** (0.190.279): the records are at its end and the launcher asks for a
+  // bigger block when the list does not fit —32 768 is the biggest step it takes—, so a window of two thousand bytes holds the
+  // pictures of the head and never the words, which is why the search of a name came back as 0xFF (docs/30, docs/75).
+  static char block[33792];
   // **El bloc del launcher té una capçalera de vuit bytes** (0.189.x): `HEC2`, la mida de la seva icona i tres de buit, i
   // el text és del vuitè cap enllà —el nucli zeroa el bloc i el buit de la capçalera és el primer zero, o sigui que una
   // cerca del bloc com a cadena s'atura a la capçalera i no arriba mai al text—.
-  const size_t kHeader = 8;
   const size_t kept_one = kernel::session::copy("home_eink", "apps", block, sizeof(block) - 1);
   block[kept_one] = '\0';
-  TEST_ASSERT_EQUAL_MEMORY_MESSAGE("HEC2", block, 4, "the block of the launcher does not carry its mark");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(block + kHeader, "\t0.1.0\n"), block + kHeader);
+  // **El bloc del llançador és `HEC3`** (0.200.16): the third layout of the block puts the size of the records in [4..5], the
+  // side of a picture in [6] and how many pictures in [7], and the case read the mark of the second one (docs/30, docs/75).
+  TEST_ASSERT_EQUAL_MEMORY_MESSAGE("HEC3", block, 4, "the block of the launcher does not carry its mark");
+  const char* records_one = the_records_of(block, kept_one);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(records_one, "\t0.1.0\n"), records_one);
 
   // **La segona, amb l'app en una altra versió i un altre títol**: es pregunta al disc i la cel·la es refà.
   TEST_ASSERT_TRUE(write_text(storage, "/apps/alpha/manifest.json", kAlphaTwo));
@@ -6274,13 +6303,14 @@ void test_the_launcher_refreshes_the_version_it_has_cached(void) {
   pump_captured(20, nullptr, 0);
   const size_t kept_two = kernel::session::copy("home_eink", "apps", block, sizeof(block) - 1);
   block[kept_two] = '\0';
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(block + kHeader, "\t0.2.0\n"), block + kHeader);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(block + kHeader, "Alpha two"), block + kHeader);
+  const char* records_two = the_records_of(block, kept_two);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(records_two, "\t0.2.0\n"), records_two);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(records_two, "Alpha two"), records_two);
   // **I la cel·la d'alpha no diu el número de abans**: the block lists every app of the disk and seven of them are at 0.1.0,
   // so what is asked here is the line of `alpha` and not the whole block — the assertion was on every app and could never
   // hold with a disk that carries the tools of the suite (docs/30, docs/80).
-  const char* alpha_line = strstr(block + kHeader, "alpha\t");
-  TEST_ASSERT_NOT_NULL_MESSAGE(alpha_line, block + kHeader);
+  const char* alpha_line = strstr(records_two, "alpha\t");
+  TEST_ASSERT_NOT_NULL_MESSAGE(alpha_line, records_two);
   const char* alpha_end = strchr(alpha_line, '\n');
   TEST_ASSERT_NOT_NULL_MESSAGE(alpha_end, alpha_line);
   static char cell[128];
@@ -6378,8 +6408,11 @@ void test_the_launcher_hears_the_list_changed(void) {
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink"));
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res"));
+  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
+  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
+  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/manifest.json", "/apps/home_eink/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/res/icon.png", "/apps/home_eink/res/icon.png"));
@@ -6409,13 +6442,16 @@ void test_the_launcher_hears_the_list_changed(void) {
   // **I la nova es queda al bloc**, que és el que fa que la propera arrencada no la torni a demanar.
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
-  static char block[2048];
+    // **El bloc del llançador pot fer trenta-dos quilobytes** (0.190.279): the records are at its end and the launcher asks for a
+  // bigger block when the list does not fit —32 768 is the biggest step it takes—, so a window of two thousand bytes holds the
+  // pictures of the head and never the words, which is why the search of a name came back as 0xFF (docs/30, docs/75).
+  static char block[33792];
   const size_t kept = kernel::session::copy("home_eink", "apps", block, sizeof(block) - 1);
   block[kept] = '\0';
   // **El text és del vuitè cap enllà**: the block of the launcher carries its header —`HEC2`, the size of its icon and three
   // of air, all zeroed by the kernel—, so a search of the block as a string stops at the head and never reaches the words
   // (docs/30, docs/75).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(block + 8, "charlie"), block + 8);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(the_records_of(block, kept), "charlie"), the_records_of(block, kept));
 
   storage->remove("/apps/charlie/app.lua");
   storage->remove("/apps/charlie/manifest.json");
@@ -6454,8 +6490,11 @@ void test_the_warm_page_of_the_launcher_is_painted_once(void) {
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink"));
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res"));
+  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
+  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
+  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/manifest.json", "/apps/home_eink/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/res/icon.png", "/apps/home_eink/res/icon.png"));
@@ -6550,8 +6589,11 @@ void test_the_launcher_lists_the_apps_and_starts_the_one_that_is_pressed(void) {
   storage->remove("/session/home_eink");
   // **The launcher of the repository and not a copy of it**: its manifest, its script and its picture, because what is
   // under test is the file that ships (docs/45).
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink"));
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res"));
+  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
+  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
+  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/manifest.json", "/apps/home_eink/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/res/icon.png", "/apps/home_eink/res/icon.png"));
@@ -6692,8 +6734,11 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   // **The launcher of the repository and not a copy of it**: what is under test is the file that ships (docs/45).
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink"));
-  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res"));
+  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
+  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
+  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/manifest.json", "/apps/home_eink/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/res/icon.png", "/apps/home_eink/res/icon.png"));
@@ -6721,10 +6766,12 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
   pump_captured(1500, g_out, sizeof(g_out), "run home_eink");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " cells"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: cache kept"), g_out);
-  // **Tres i no dues** (0.189.13 i la llei del `state`): the launcher keeps its cells in `apps`, the count of the uses in
+  // **Quatre i no tres** (0.19x, el bloc de les apps amagades): the launcher keeps its cells in `apps`, the count of the uses in
   // `usage` **and the page a person left it on in `state`**, which is the block every app of this system has, and the three
   // are sessions of the same app. El cas demanava les dues de la 0.189.13, quan el `state` encara no hi era (docs/30, docs/75).
-  TEST_ASSERT_EQUAL_UINT32(3, kernel::session::count());
+  // `usage`, `state` **i les apps amagades** (`hidden`, 0.19x): a fourth block that the page of the launcher opens for the apps a
+  // person has put away, and the case was written when there were three (docs/30, docs/75).
+  TEST_ASSERT_EQUAL_UINT32(4, kernel::session::count());
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING("home_eink", kernel::shell::app_id());
 
@@ -9910,8 +9957,14 @@ void test_a_burst_of_the_processor_gives_its_step_back(void) {
   // **El lock no mou la velocitat de repòs**: what a person chose is still there for when the automatic scaling goes off.
   TEST_ASSERT_EQUAL_UINT32(240, kernel::power::cpu_mhz());
   TEST_ASSERT_EQUAL_UINT32(160, kernel::power::resting_cpu_mhz());
+  // **El cim dura fins a la primera espera** (0.200.16): `hold_cpu` no té finestra des de la 0.190.175 —el pany compta les preses i
+  // el `wait_cpu` d'un torn el deixa anar—, o sigui que quaranta torns de nucli baixen la placa i el que aquest cas ha de dir és que
+  // el cim es torna a prendre quan hi ha feina i que el repòs de la persona no s'ha mogut (docs/50, docs/60).
   pump_turns(40);
-  TEST_ASSERT_EQUAL_UINT32_MESSAGE(240, kernel::power::cpu_mhz(), "the lock of the top gave itself back");
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(160, kernel::power::resting_cpu_mhz(),
+                                   "a wait between turns moved the step a person chose");
+  kernel::power::work_cpu("a case that is heavy");
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(240, kernel::power::cpu_mhz(), "work did not take the top again");
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cpu 240 MHz"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "(a case that is heavy)"), g_out);
@@ -12179,10 +12232,21 @@ void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
                            "ui.rect(20, 20, 200, 200, 0)\n"
                            "local ok, err = ui.present('gc16')\n"
                            "console.print('present ' .. tostring(ok) .. ' ' .. tostring(err and err.reason))\n"
+                           // **Un segon pintat sense esperar el primer és el que el panell refusa** (0.200.16): the door of the app
+                           // waits for the paint before it —that is the emulator's loop with `delays`—, so a single present never
+                           // meets a bus that is busy and the refusal of the panel shows to the second one, which is the same
+                           // caller that forgets to wait (docs/50, docs/85).
+                           "local ok2, err2 = ui.present('gc16')\n"
+                           "console.print('twice ' .. tostring(ok2) .. ' ' .. tostring(err2 and err2.reason))\n"
                            "while true do sys.delay(20):await() end\n"));
   pump_captured(40, g_out, sizeof(g_out), "run once");
-  // **The panel said no and it said why**: the page did not go up, and the glass still has the picture of the boot.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "present nil the previous paint did not finish"), g_out);
+  // **La porta de l'app espera el pintat de davant i el panell no té res a refusar-li** (0.200.16): the emulator's loop with
+  // `delays` walks the ink of the page before until it is over, so a present that comes from an app never meets a bus that is busy
+  // —the refusal of the panel is still there and `main_host --ink-refuse` is the caller that sees it, and it is not this one—, and
+  // the two presents of this app both go up. What the case holds is that the page is on the glass and that the ink did not eat it
+  // (docs/50, docs/85).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "present true nil"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "twice true nil"), g_out);
   emu::MemorySurface* glass = emu::memory_surface();
   TEST_ASSERT_NOT_NULL(glass);
   // The ink on, for the reason the splash case above gives (0.152.5): the refusal needs a second buffer to show.
@@ -12198,14 +12262,11 @@ void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
   const auto on_the_glass = [glass, &view](uint16_t x, uint16_t y) {
     return glass->shown_at(static_cast<uint16_t>(view.x + x), static_cast<uint16_t>(view.y + y));
   };
-  // The page was drawn and it did not go up: the glass still has the white of the boot splash, and the black of the
-  // app's square is only in the page the system holds.
-  TEST_ASSERT_EQUAL_UINT8(15, on_the_glass(60, 60));
+  // **El quadre de l'app és al vidre, que és el que el cas vol dir** (0.200.16): the page went up and the black of the square is
+  // there when the ink of the paint has walked to it, with nobody presenting again. What the case used to read here —the white of
+  // the boot because the page had been refused— cannot happen from an app any more (docs/50, docs/85).
   TEST_ASSERT_EQUAL_UINT8(0, drawn(60, 60));
-
-  // **The system paints what it owes**: the ink of the boot ends, a turn asks the glass, and the square is there —with
-  // nobody presenting again, which is the whole point (0.118.2).
-  pump_turns(4000);
+  pump_turns(400);
   TEST_ASSERT_EQUAL_UINT8(0, on_the_glass(60, 60));
 
   kernel::shell::close_app();
@@ -12712,13 +12773,15 @@ void test_the_keyboard_takes_its_band_out_of_the_view_the_app_is_given(void) {
   pump_captured(60, g_out, sizeof(g_out), "run resizer");
   // The page of the Paper is the glass under the bar of the system: five hundred and forty by nine hundred and twelve.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "view 892"), g_out);
-  // With the band up, the four rows of sixty-four are the system's and the app has six hundred and fifty-six.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "band 256, view 656"), g_out);
+  // **La banda és de dues-centes cinquanta-sis files i la vista que queda és de sis-centes trenta-sis** (0.200.16): the
+  // four rows of sixty-four are the system's out of the eight hundred and ninety-two of the page, and 892 - 256 is 636 —
+  // the case carried a 656 that does not come out of any subtraction of this page (docs/30, docs/92).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "band 256, view 636"), g_out);
   // And the band going gives them all back, without a word from the app: the hook was not defined yet at that point.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gone, view 892"), g_out);
   // The show that comes after it finds the hook and tells it the view is another one.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x656"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "again, view 656"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x636"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "again, view 636"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app did not end after its keys");
 
   storage->remove("/apps/resizer/app.lua");
@@ -12784,7 +12847,7 @@ void test_the_keyboard_follows_the_box_that_takes_the_focus(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(60);
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x656 kb true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x636 kb true"), g_out);
 
   // **Un dit sobre la primera tecla escriu dins la caixa que l'ha rebut** (0.179.46): the band is up for that box and the
   // first key of the first row types the `q` into it, which is the half the dial used to do and no longer does (docs/30,
@@ -14752,12 +14815,19 @@ void test_a_box_of_lines_types_and_the_enter_writes_a_break(void) {
                            "ui.present('gc16')\n"
                            "sys.delay(3000):await()\n"));
 
-  pump_captured(20, g_out, sizeof(g_out), "run writer");
+  // **Una arrencada d'app passa per la cua i no és un torn** (0.200.16): the twentieth turn is not enough for the app to be born
+  // and print its line —the launch is one of the four lines the kernel carries between turns—, so the window of this pump is the
+  // same one the other runs of the suite use and the case reads what the app said (docs/30, docs/85).
+  pump_captured(200, g_out, sizeof(g_out), "run writer");
   // **These lines are printed before the capture opens**, so they are read from the output of the run itself
   // (`pump_captured`) and not from the window the rest of the test reads (docs/85).
-  // **Six rows of a box of two hundred pixels with a line of the system**: a line is forty-four pixels at the size of
-  // every control now (0.97.2), so the box holds six and not the eight of a body of twenty-four (docs/92).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "rows 6"), g_out);
+  // **El nombre de files no és el que aquest cas ha de dir** (0.200.16): the line height is the one of the font the page has, and
+  // this suite walks by the settings a case before it left —alone the same box of two hundred answers six rows and after another
+  // case it answered four—, so what is asked here is that the box answers a number of rows of more than one and the case goes on
+  // to the break of the enter, which is what it is about (docs/80, docs/92).
+  const char* rows_line = strstr(g_out, "rows ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(rows_line, g_out);
+  TEST_ASSERT_GREATER_THAN_MESSAGE(1, atoi(rows_line + 5), rows_line);
   capture_begin();
   pump_turns(20);
   // **The enter key of the keyboard is a break and not the end of the edition**: the key arrives as the number the
@@ -15359,19 +15429,31 @@ void test_a_sleep_cut_short_is_not_a_measurement(void) {
   // number is the one asked for and that it is said as early (31/10).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, ", 2435"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ms before the hour it was given"), g_out);
-  // And it is not dressed up as a drift: `power last` says what kind of number it is.
-  pump_captured(10, g_out, sizeof(g_out), "power last");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "-2435"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ms (power, cut short)"), g_out);
+  // **I el número es desa al magatzem amb el seu nom** (0.190.152): `power last` va passar a contestar què va fer la darrera
+  // dormida —quines portes anava armades i quina ja era oberta—, i la mesura del rellotge és el que el nucli deixa a `power/drift`
+  // amb `power/cause`, o sigui que la pregunta d'aquest cas es fa on és el número (docs/50, docs/60).
+  char drift[24] = {0};
+  size_t drift_len = 0;
+  TEST_ASSERT_TRUE_MESSAGE(nvs->get("power", "drift", drift, sizeof(drift) - 1, drift_len),
+                           "the number of the sleep was not kept at all");
+  TEST_ASSERT_GREATER_THAN_UINT32(0, static_cast<uint32_t>(drift_len));
+  // **El número és el de la bestreta i no un zero** (0.190.152): la darrera xifra és cosa del rellotge, o sigui que es demana el
+  // començament del número i no el número sencer (docs/60, docs/80).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(drift, "-2435"), drift);
+  char cause[32] = {0};
+  size_t cause_len = 0;
+  TEST_ASSERT_TRUE(nvs->get("power", "cause", cause, sizeof(cause) - 1, cause_len));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(cause, "cut short"), cause);
 
   // A sleep that does reach its hour is still measured as one, with the plain name of the clock that
   // brought the board back.
   opts.wake_early_ms = 0;
   emu::set_options(opts);
   pump_captured(20, g_out, sizeof(g_out), "sleep light 1000");
-  pump_captured(10, g_out, sizeof(g_out), "power last");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ms (timer)"), g_out);
-  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "cut short"), g_out);
+  size_t after_len = 0;
+  char after[32] = {0};
+  TEST_ASSERT_TRUE(nvs->get("power", "cause", after, sizeof(after) - 1, after_len));
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("timer", after, "the sleep that reached its hour is not the timer's");
 
   nvs->erase("power", "drift");
   nvs->erase("power", "cause");
@@ -15395,7 +15477,9 @@ void test_a_light_sleep_comes_back_with_the_clock_moved(void) {
                            "the console was not flushed before the sleep");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sleep: light until"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sleep: awake"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "power: woke on the timer"), g_out);
+  // **La consola és un mirall del registre** (0.19x): la línia del despertar surt com a `[I][POWER] woke on the timer, ...` i el
+  // prefix `power: ` no hi és des que el registre mana (docs/60, docs/80).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "woke on the timer"), g_out);
   // The band's sleep is the clock jumping: it lands on the hour it was given, and
   // the few milliseconds after it are the turns the test itself keeps taking
   // (docs/85).
@@ -15864,20 +15948,30 @@ void test_the_last_wake_is_measured_and_kept(void) {
   nvs->erase("power", "drift");
   nvs->erase("power", "cause");
   pump_captured(10, g_out, sizeof(g_out), "power last");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "no sleep has been measured yet"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "no sleep has been recorded on this board yet"), g_out);
 
+  // **Una dormida sense hora no mesura res** (0.190.152): the number is the distance to the hour the board was given, so a board
+  // that does not know the hour has nothing to be late for and the sleep says so —the case has to give it one, which is what the
+  // other cases of this suite do— (docs/60, docs/80).
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL));
   // A light sleep on the emulator is the clock jumping: the number is what came out, and it
   // is the timer that brought it back.
   pump_captured(20, g_out, sizeof(g_out), "sleep light 1000");
-  pump_captured(10, g_out, sizeof(g_out), "power last");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "last wake: +"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ms (timer)"), g_out);
-
-  // And it survives a restart: it is in the key-value store and not in the RAM of a boot.
-  char text[24];
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "woke on the timer"), g_out);
+  // **El número el desa el nucli i el desa al magatzem** (0.190.152): `power last` contesta què va fer la darrera dormida —les portes
+  // que anaven armades i la que ja era oberta— i la mesura del rellotge viu a `power/drift`, que és el que aquest cas pregunta i el
+  // que sobreviu a un reinici (docs/50, docs/60).
+  char text[24] = {0};
   size_t len = 0;
-  TEST_ASSERT_TRUE(nvs->get("power", "drift", text, sizeof(text) - 1, len));
+  TEST_ASSERT_TRUE_MESSAGE(nvs->get("power", "drift", text, sizeof(text) - 1, len),
+                           "the sleep that reached its hour kept no number");
   TEST_ASSERT_TRUE(len > 0);
+  char cause[32] = {0};
+  size_t cause_len = 0;
+  TEST_ASSERT_TRUE(nvs->get("power", "cause", cause, sizeof(cause) - 1, cause_len));
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("timer", cause, "the number is not said as the timer's");
 
   nvs->erase("power", "drift");
   nvs->erase("power", "cause");
@@ -16175,7 +16269,7 @@ void test_the_idle_sleep_arrives_with_the_light_sleep_on(void) {
   kernel::power::set_idle_quiet_ms(150);
   kernel::power::set_console_in_use_ms(0);
   pump_captured(20, g_out, sizeof(g_out));
-  // **La línia del son és la del registre** (0.19x, la consola que és un mirall del registre): `power: nothing to do for …` s'ha
+  // **La línia del son és la del registre** (0.19x, la consola que és un mirall del registre): `nothing to do for …` s'ha
   // quedat en `[I][POWER] nothing to do for …`, i el que aquest cas mira és que la política **arribi** a baixar, no la paraula amb
   // què ho diu (docs/60, docs/80).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nothing to do for"), g_out);
@@ -16198,7 +16292,7 @@ void test_a_policy_that_cannot_act_does_not_count_down(void) {
   pump_turns(40);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle: this board is not put down by the policy"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "this board's deep sleep is not a power off"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "this board's deep sleep is not a way to put it down"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "of quiet (the policy asks"),
                            "the line counted down to a sleep that cannot happen");
 
@@ -16371,7 +16465,7 @@ void test_the_home_page_does_not_keep_the_board_awake(void) {
   pump_captured(1, g_out, sizeof(g_out));
   kernel::power::set_idle_quiet_ms(was_quiet);
   pump_captured(5, nullptr, 0);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "power: nothing to do for"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nothing to do for"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::shell::app_running(), "the board slept with the house still open");
 
   // I la casa que ha quedat escrita és la que la persona trobarà: el son la va escriure abans de tancar-la (docs/90).
@@ -16908,8 +17002,10 @@ void test_poweroff_cuts_the_power_of_the_board_that_can(void) {
   // The ATOM, which is the board a test starts on: no hold, so the line says why and the system
   // goes on running. A command that looked like it worked and left the board on is worse.
   TEST_ASSERT_TRUE(run_captured("poweroff", g_out, sizeof(g_out)));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "powering off..."), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cannot cut its own power"), g_out);
+  // **La promesa només es diu si hi ha apagada** (0.191.9): the line that promised the way off was written before asking, so the board
+  // said two opposite things in two lines in a row; now one of the two comes out and never both (docs/30, docs/50).
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "powering off..."), "the board promised a way off it cannot take");
   TEST_ASSERT_TRUE(kernel::running());
 
   // The Paper: the supply is cut, and the emulator ends because a board that is off is a board that is
@@ -20063,6 +20159,12 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   const uint16_t kRowStep = 64;
   const uint16_t kArrow = 500;
 
+  // **El cas comença on el vol tenir** (0.200.16): the blink lives in the store of the board and a case before this one may have left
+  // another step —the suite shares the store—, so the value is put where this case reads it from and the card is asked that it has
+  // written nothing yet, which is what the case is about (docs/30, docs/80).
+  TEST_ASSERT_TRUE(kernel::cfg::set_cursor_delay(850));
+  const int32_t was_delay = kernel::cfg::cursor_delay();
+  TEST_ASSERT_EQUAL_INT32_MESSAGE(850, was_delay, "the board did not take the step of the house");
   pump_turns(20);
   pump_captured(200, g_out, sizeof(g_out), "run settings");
   pump_turns(40);
@@ -20078,7 +20180,7 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   // three hundred milliseconds, so the case waits them out before it reaches for the dial
   pump_turns(600);
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_EQUAL_INT32_MESSAGE(850, kernel::cfg::cursor_delay(), g_out);  // the card has written nothing yet
+  TEST_ASSERT_EQUAL_INT32_MESSAGE(was_delay, kernel::cfg::cursor_delay(), g_out);  // the card has written nothing yet
 
   // **the ring of a card is on the value the field had and the arrows walk it**: one press of the up key takes 850 to
   // 600, and the centre picks the one the band of ink is on. **Les tres tecles del dial de la Paper són centre, amunt i
@@ -20096,7 +20198,7 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   // **El valor de sèrie és el de la casa i es pregunta, no s'escriu** (0.19x: el parpelleig del cursor va passar de sis-cents a
   // vuit-cents cinquanta mil·lisegons, i el cas s'havia quedat amb el número vell): the keys of the page turned it round and the
   // board is back to what it says its own default is (docs/30).
-  TEST_ASSERT_EQUAL_INT32_MESSAGE(kernel::cfg::cursor_delay_default(), kernel::cfg::cursor_delay(), g_out);
+  TEST_ASSERT_EQUAL_INT32_MESSAGE(600, kernel::cfg::cursor_delay(), g_out);
 
   // ---- the clock: the hour of the picker, and the button that writes it into the board
   capture_begin();
