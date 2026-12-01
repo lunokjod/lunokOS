@@ -6,6 +6,7 @@
 
 #include "driver/gpio.h"
 #include "esp_attr.h"
+#include "esp_sleep.h"  // the cause of the boot: a chip that has just come back from a sleep is a chip that owes a fast glass
 
 #include <stdio.h>
 #include <string.h>
@@ -193,7 +194,19 @@ bool Gt911::probe() {
   quiet_rate_ = static_cast<uint8_t>((kGt911QuietHz > 5u) ? (kGt911QuietHz - 5u) : 0u);
   hertz_ = 5u + unit_rate_;
   set_interrupt_mode(kInterruptLowLevel);
-  if (quiet_rate_ < unit_rate_) set_rate_byte(quiet_rate_);
+  // **Una placa que acaba d'encendre's deu el primer gest a qui la mira** (0.200.19, l'amo: *«quan està en sleep i s'activa el "Wake on
+  // touch" al tornar sembla no anar bé... torna a 20hz?»*): the boot —the one after a sleep and the cold one— is the moment when the
+  // next finger is the one a person is waiting for, so the chip starts at the **top of its table** and stays there for the hold of a
+  // burst; `last_finger_ms_` is the clock of that burst, and `settle` is what brings it down afterwards. Abans el xip arrencava al terra
+  // de menys consum i només el pujava la llum del vidre, o sigui que amb la pantalla fosca el retorn d'un son es quedava escombrant a deu
+  // hertzs —que és exactament el que fa que una fregada curta a la barra no existeixi— (docs/50, docs/95).
+  const bool back_from_a_sleep = esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_UNDEFINED;
+  last_finger_ms_ = static_cast<uint32_t>(pal::system().millis());
+  set_rate_byte(static_cast<uint8_t>(kGt911BriskHz - 5u));
+  if (back_from_a_sleep) {
+    logf(pal::kLogDebug, "TOUCH", "the glass is back from the sleep: %u Hz for %u ms",
+         static_cast<unsigned>(kGt911BriskHz), static_cast<unsigned>(kGt911HoldFastMs));
+  }
   // A frame left over from before the reset is dropped here: the first read of the session must be
   // a finger that is on the glass now and not one from the boot (docs/50).
   release();
@@ -341,35 +354,24 @@ void Gt911::release() {
 // reads has nothing to raise the rate for, i el que paga el canvi són dues configuracions del xip (docs/50, docs/95).
 void Gt911::settle(uint32_t now_ms) {
   if (asleep_) return;
-  // **I el que torna d'una dormida no es queda al terra del son** (0.192.28, l'amo: *«Estic segur que baixes la velocitat i no la
-  // tornes a pujar al despertar»*, *«Els panells desplegables del sistema deixen de funcionar al tornar d'sleep?»*): `quiet_now`
-  // deixa el xip a deu escombrats per segon abans que la placa s'aturi, i cap de les tres branques de sota sabia tornar-lo a
-  // pujar —el terra no és ni el sostre de la llum ni el de la unitat, i l'adaptativa només sabia baixar—, o sigui que el
-  // panell es quedava a un escombrat de cent mil·lisegons fins que un dit el pujava. El primer gest després del son és una
-  // **fregada curta a la barra** —així s'obre un panell de dalt o de baix— i a deu hertzs cau entre dos escombrats i no
-  // existeix, mentre que una fregada llarga de costat, la que passa la pàgina de la graella, sí que hi cap: exactament el que
-  // l'amo va veure. Aquí es torna a pujar, i **cinc segons al cim** perquè el primer gest no pagui la pujada (docs/50, docs/95).
-  if (napping_) {
-    napping_ = false;
-    const uint8_t rate = brisk_ ? static_cast<uint8_t>(kGt911BriskHz - 5u) : unit_rate_;
-    if (hertz_ != 5u + rate) set_rate_byte(rate);
-    last_finger_ms_ = now_ms;
-    logf(pal::kLogDebug, "TOUCH", "the panel is back from the sleep at %u Hz", static_cast<unsigned>(hertz_));
-    return;
+  // **Una sola política, i tres coses que la decideixen** (0.200.19): the light of the glass (`brisk_`), the burst that a finger —or a
+  // wake from a sleep— opens (`last_finger_ms_`), and the floor of a glass nobody is looking at (`quiet_rate_`, or the rate the unit came
+  // with when the adaptive scan is off).
+  //
+  // **El que hi havia abans només sabia pujar des del terra de la unitat**: with the chip at twenty hertz, turning the light off did not
+  // bring it back down —the branch that lowers only ran when the rate was already the unit's own—, i el que tornava d'una dormida es
+  // quedava al terra perquè la marca que ho havia de recordar (`napping_`) vivia a la RAM d'un objecte que un son profund s'emporta: la
+  // placa reinicia, el driver neix nou i la marca sempre és falsa (docs/50, docs/95).
+  const uint32_t since_the_finger = (now_ms >= last_finger_ms_) ? (now_ms - last_finger_ms_) : 0;
+  uint8_t wanted = 0;
+  if (brisk_ || since_the_finger < kGt911HoldFastMs) {
+    wanted = static_cast<uint8_t>(kGt911BriskHz - 5u);  // vint: el sostre de la taula, mentre hi ha llum o tot just hi ha hagut un dit
+  } else if (adaptive_) {
+    wanted = quiet_rate_;  // deu: el terra d'un vidre que ningú no mira
+  } else {
+    wanted = unit_rate_;   // el que la unitat porta de fàbrica
   }
-  // **Amb la llum encesa el terra és el sostre** (0.190.119): no hi ha res a deixar baixar mentre una persona mira el vidre (docs/30).
-  if (brisk_) {
-    if (hertz_ != kGt911BriskHz) set_rate_byte(static_cast<uint8_t>(kGt911BriskHz - 5u));
-    return;
-  }
-  if (!adaptive_) {
-    if (hertz_ != 5u + unit_rate_) set_rate_byte(unit_rate_);
-    return;
-  }
-  if (hertz_ == 5u + unit_rate_) {
-    if (now_ms - last_finger_ms_ < kGt911HoldFastMs) return;
-    if (quiet_rate_ < unit_rate_) set_rate_byte(quiet_rate_);
-  }
+  if (hertz_ != 5u + wanted) set_rate_byte(wanted);
 }
 
 // **El commutador, aplicat ara** (0.190.107): someone who turns *Adaptive touch scan* off wants the glass at its top speed from that moment
@@ -384,9 +386,12 @@ void Gt911::set_adaptive_scan(bool on) {
     return;
   }
   // **Adaptatiu encès** (0.190.107): a glass that has had nobody on it for the hold of a burst drops to the floor now, i un que acaba de
-  // tenir un dit s'hi queda fins que el burst s'acabi (docs/50).
-  last_finger_ms_ = static_cast<uint32_t>(pal::system().millis()) - kGt911HoldFastMs;
-  settle(last_finger_ms_);
+  // tenir un dit s'hi queda fins que el burst s'acabi (docs/50). **El rellotge es mou enrere i el `settle` es pregunta amb l'hora de
+  // debò** (0.200.19): passar-li la marca que s'acaba de retrocedir voldria dir «fa zero mil·lisegons que hi ha un dit» i el xip pujaria a
+  // vint just quan es demana el contrari (docs/50, docs/95).
+  const uint32_t now_ms = static_cast<uint32_t>(pal::system().millis());
+  last_finger_ms_ = now_ms - kGt911HoldFastMs;
+  settle(now_ms);
 }
 
 // **El vidre, amb la llum encesa o sense** (0.190.119): the light of the glass is the one thing that says whether a person is looking at it, i
@@ -408,9 +413,9 @@ void Gt911::set_brisk(bool on) {
 void Gt911::quiet_now() {
   if (asleep_) return;
   if (quiet_rate_ < unit_rate_) set_rate_byte(quiet_rate_);
+  // **I sense marca a la RAM** (0.200.19): the rate a returned board owes is decided at `probe` from the chip's own wake-up cause, perquè
+  // aquesta funció corre just abans d'un son profund i el que ve després és una arrencada amb un objecte nou (docs/50, docs/95).
   last_finger_ms_ = 0;
-  // I el que ve després d'això és una placa desperta: `settle` li torna el ritme (0.192.28, docs/50).
-  napping_ = true;
   logf(pal::kLogDebug, "TOUCH", "the panel goes to %u Hz for the sleep", static_cast<unsigned>(hertz_));
 }
 
@@ -470,8 +475,11 @@ uint8_t Gt911::read(TouchPoint* out, uint8_t capacity) {
   // **El dit puja la potència del panell** (0.190.105, l'amo: *«fins a detectar un dit, llavors pujes la potència del panell durant uns
   // segons»*): the rate goes to the one this unit came with and the clock of the hold starts again on every frame of the contact.
   if (down_) {
+    // **El rellotge de la fregada i una sola veu** (0.200.19): the raise is `settle`'s and nobody else's —two writers on the same byte
+    // would take the chip up and down on every frame of the same contact, i cada escriptura és una lectura de cent vuitanta-sis bytes i
+    // tres més— i es demana aquí perquè el cim comenci en aquest frame i no en el següent (docs/50, docs/95).
     last_finger_ms_ = static_cast<uint32_t>(pal::system().millis());
-    if (!brisk_ && hertz_ != 5u + unit_rate_) set_rate_byte(unit_rate_);
+    settle(last_finger_ms_);
   }
   if (points == 0 || points > kGt911MaxPoints) {
     release();

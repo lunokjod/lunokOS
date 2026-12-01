@@ -2678,10 +2678,31 @@ deu escombrats per segon abans de **qualsevol** dormida, i **cap camí el tornav
 deu hertzs fins que un dit la pujava. I a deu hertzs un escombrat cada cent mil·lisegons, el primer gest després del son —una **fregada curta
 a la barra**, que és com s'obre un panell de dalt o de baix— cau entre dos escombrats i arriba com un toc, mentre que una fregada llarga de
 costat, la de passar la pàgina de la graella, sí que hi cap: exactament el que l'amo va veure, i el que un `Reboot` arreglava perquè una
-arrencada torna a llegir el ritme del xip. Ara `quiet_now` diu que baixa **pel son** (`napping_`) i el primer `settle` amb la placa desperta
-li torna el ritme —el de la llum si n'hi ha, el de la unitat si no— i li dona els cinc segons del *burst*, i el T5S3 **només baixa al terra
-quan la placa baixa de debò** (`g_going_deep`), perquè una becaina torna de seguida i el panell s'hi ha de sentir com abans. Les dues línies
-surten al registre (`the panel goes to 10 Hz for the sleep`, `the panel is back from the sleep at 20 Hz`) (docs/30, docs/50, docs/60, docs/95).
+arrencada torna a llegir el ritme del xip. El T5S3 **només baixa al terra quan la placa baixa de debò** (`g_going_deep`), perquè una
+becaina torna de seguida i el panell s'hi ha de sentir com abans, i les dues línies surten al registre (`the panel goes to 10 Hz for the
+sleep`, `the panel is back from the sleep at 20 Hz`) (docs/30, docs/50, docs/60, docs/95). *(La meitat d'aquell arranjament no podia
+funcionar i s'explica al paràgraf següent.)*
+
+**I la meitat que ho havia de recordar vivia a la RAM d'un objecte que el son s'emporta** (0.200.19, l'amo: *«quan està en sleep i s'activa
+el "Wake on touch" al tornar sembla no anar bé... torna a 20hz?»*). La 0.192.28 va deixar una marca (`Gt911::napping_`) que `quiet_now`
+posava abans de baixar i que el primer `settle` llegia en tornar. **Un son profund és una arrencada**: la placa reinicia, el driver neix nou i
+la marca sempre és falsa, o sigui que la branca no s'executava mai; i amb la llum del vidre apagada —que és com es prem *Sleep* de nit— el
+`settle` adaptatiu tampoc no pujava res, perquè la seva branca només baixa quan el ritme ja és el de la unitat. El resultat era el que l'amo
+veia: **amb «Wake on touch» encesa, la placa tornava a deu escombrats per segon i s'hi quedava**.
+
+Ara el que decideix el ritme és `probe`, i ho pregunta al xip: **`esp_sleep_get_wakeup_cause()`** diu si aquesta arrencada ve d'un son, i
+aleshores el panell comença al **sostre de la seva taula (vint hertzs)** amb els cinc segons del *burst*, perquè el primer gest després de
+dormir és justament el que una persona espera que passi de pressa. `settle` és **una sola política** i té tres coses: la llum del vidre, el
+*burst* d'un dit o d'un despertar, i el terra d'un vidre que ningú no mira. I el ritme té **una sola veu**: la lectura d'un dit ja no escriu el
+byte pel seu compte —només mou el rellotge del *burst* i demana `settle`—, perquè dos escriptors del mateix byte feien pujar i baixar el xip a
+cada marc del mateix contacte i cada escriptura és una lectura de 186 bytes i tres més (docs/50, docs/95).
+
+**I el son lleuger escolta el dit, que abans no** (0.200.19): `Esp32Power::sleep` armava `arm_the_doors` per a **tots dos** sons, i les portes
+del profund (`ext0`/`ext1`) no armen res en un son lleuger; el que escolta un GPIO en una becaina és `gpio_wakeup_enable`, que és el que fa
+`open_the_nap_doors` —i `nap()` sí que el feia servir i aquest camí no—. O sigui que un `sleep light` amb «Wake on touch» es quedava amb el
+temporitzador i el cable, i el dit no el tornava. Ara el son lleuger obre les portes de la becaina (i les torna a tancar en sortir, que és el
+que restitueix la vora de baixada del pin del vidre), i si no es poden obrir cau al camí de sempre (docs/50, docs/60).
+
 
 **I el pitjor era més avall: la fila que decideix qui rep el dit era la de la vista** (0.192.32, l'amo: *«ES EL CODI QUE NO REACCIONA…
 consulta com estàn després de tornar d'sleep. mil duros que no hi son»*). La fregada curta que obre un panell no arribava perquè el tàctil li

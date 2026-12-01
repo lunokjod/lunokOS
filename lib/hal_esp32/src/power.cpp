@@ -353,7 +353,11 @@ bool Esp32Power::sleep(SleepMode mode, int64_t at_epoch_ms, bool keep_the_panel)
   // tornava per activitat al port en lloc de dormir. Es neteja **abans** d'armar, o el que s'esborraria serien les portes de debò
   // (docs/50, docs/60).
   if (mode == SleepMode::kDeep) esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
-  const bool a_door = arm_the_doors();
+  // **Un son lleuger té les portes del son lleuger** (0.200.19, l'amo: *«quan està en sleep i s'activa el "Wake on touch" al tornar sembla
+  // no anar bé»*): `arm_the_doors` és la del son profund —`ext0`/`ext1`, que en un son lleuger no armen res— i el que escolta el dit en una
+  // becaina és `gpio_wakeup_enable`, que és el que fa `open_the_nap_doors`. O sigui que un `sleep light` amb «Wake on touch» es quedava amb
+  // el temporitzador i el cable, i el dit no el tornava; `nap()` sí que l'armava i aquest camí no (docs/50, docs/60).
+  const bool a_door = (mode == SleepMode::kLight) ? (open_the_nap_doors() || arm_the_doors()) : arm_the_doors();
   if (at_epoch_ms > 0) {
     // The timer is armed in one place only, so that taking it down again knows whether it is
     // ours (docs/60).
@@ -388,6 +392,10 @@ bool Esp32Power::sleep(SleepMode mode, int64_t at_epoch_ms, bool keep_the_panel)
   }
   const int64_t before = esp32_wall_ms();
   esp_light_sleep_start();
+  // **I les línies es tornen a posar com eren** (0.200.19): `open_the_nap_doors` arma pel **nivell** i desarma no ho desfà tot sol, o sigui
+  // que el que hi ha aquí és el que torna la vora de baixada al pin del vidre. Sense això el tàctil es queda amb una interrupció de nivell
+  // per sempre, que és el defecte que ja va matar el panell del Paper dues vegades (docs/50, docs/95).
+  close_the_nap_doors();
   hal::logf(pal::kLogInfo, "POWER", "awake after %lld ms (%d)",
             static_cast<long long>(esp32_wall_ms() - before),
             static_cast<int>(esp_sleep_get_wakeup_cause()));

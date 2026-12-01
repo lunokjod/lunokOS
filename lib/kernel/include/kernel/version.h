@@ -16712,7 +16712,19 @@ namespace kernel {
 //   - **I el text tenia el marge zero**: el canvas de la pàgina era la vista sencera i les lletres tocaven la vora del vidre. Ara el
 //     canvas va amb vint-i-quatre píxels de marge a cada banda i el peu i la tira es queden amb tota l'amplada, que són la fila
 //     del sistema (docs/46, C5).
-static const char kVersion[] = "0.200.18";
+// **0.200.19 — el panell torna a vint hertzs, i el son lleuger escolta el dit** (l'amo: *«Revisa a fons el panell tàctil al tornar d'sleep…
+// torna a 20hz? quan està en sleep i s'activa el "Wake on touch" al tornar sembla no anar bé… En cas d'estar activada el Wake on touch, es
+// baixa a 10 mentre sleep i torna a 20 quan es desperta»*).
+//   - **La marca que ho havia de recordar era morta**: `Gt911::napping_` la posava `quiet_now` abans d'un son profund i el primer `settle`
+//     l'havia de llegir en tornar, però un son profund és una arrencada —el driver neix nou i la marca sempre és falsa—, o sigui que la
+//     branca no s'executava mai. Amb el vidre fosc, la placa tornava a deu escombrats i s'hi quedava (docs/50, docs/95).
+//   - **Ara ho decideix `probe`, preguntant-ho al xip** (`esp_sleep_get_wakeup_cause`): una arrencada que ve d'un son comença al sostre de la
+//     taula —vint hertzs— amb els cinc segons del *burst*, i `settle` és una sola política amb la llum, el *burst* i el terra (docs/50).
+//   - **I el ritme té una sola veu**: la lectura d'un dit ja no escriu el byte pel seu compte; dos escriptors del mateix byte feien pujar i
+//     baixar el xip a cada marc, i cada escriptura és una lectura de 186 bytes i tres més (docs/50, docs/95).
+//   - **El son lleuger arma les seves portes**: `Esp32Power::sleep` feia servir `arm_the_doors` —les del profund— també per a la becaina, i
+//     `ext0`/`ext1` no armen res en un son lleuger, o sigui que un `sleep light` amb «Wake on touch» no el tornava cap dit (docs/50, docs/60).
+static const char kVersion[] = "0.200.19";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H
