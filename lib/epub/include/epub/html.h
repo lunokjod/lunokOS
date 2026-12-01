@@ -179,6 +179,7 @@ class Tokens {
 
   bool break_waiting_;
   bool break_rule_;
+  int32_t break_at_;  // the byte of the `<` of the `<br>`/`<hr>`, or the newline of a `<pre>`
 
   // **The marks of a table that are waiting, in order.** A queue and not a flag because `</td><td>` is two
   // marks in a row: with one flag the second would overwrite the first and a cell of every row would go

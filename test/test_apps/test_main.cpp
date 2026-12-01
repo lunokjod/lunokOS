@@ -15326,6 +15326,65 @@ void test_a_grid_turns_its_page_from_the_paper_between_its_cells(void) {
   kernel::boot(hal::platform());
 }
 
+// **Un dit sobre una graella de cel·les del nucli tria la cel·la on cau** (0.200.18): the cells of a `ui.icon_grid` with
+// `items` are painted by the kernel and there is no control under the finger, o sigui que el contacte cau a la caixa de la
+// graella —i la graella és un contenidor, que fins avui només mesurava el camí per girar la pàgina i tornava abans de
+// preguntar quina cel·la era—. El dit hi és, la cel·la es tria i el rellevant crida `on_pick` amb el número, que és la
+// meitat que el dial ja tenia (docs/30, docs/90).
+void test_a_finger_on_a_grid_picks_the_cell_it_lands_on(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_NOT_NULL(hal::platform().touch());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+
+  TEST_ASSERT_TRUE(add_app(storage, "shelf",
+                           "{\"title\":\"Shelf\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local grid = ui.icon_grid(400, 600)\n"
+                           "grid.items = { {label = 'one', mark = '01'}, {label = 'two', mark = '02'} }\n"
+                           "grid.columns = 2\n"
+                           "grid.scale = 3\n"
+                           "grid:place(20, 20)\n"
+                           "grid.on_pick = function(self, index)\n"
+                           "  console.print('picked ' .. index)\n"
+                           "end\n"
+                           "ui.present('gc16')\n"
+                           "while true do sys.delay(20):await() end\n"));
+
+  pump_captured(30, g_out, sizeof(g_out), "run shelf");
+  capture_begin();
+  pump_turns(20);
+  // **El dit cau a la segona cel·la**: the grid is at 20,20 of the view and the bar is forty-eight rows of the glass; a cell
+  // of two columns of a box of four hundred is two hundred wide, so the second one starts at 220 of the grid.
+  TEST_ASSERT_TRUE(panel->finger_down(0, 320, 100));
+  pump_turns(10);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(60);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "picked 2"), g_out);
+
+  close_any_app();
+  storage->remove("/apps/shelf/app.lua");
+  storage->remove("/apps/shelf/manifest.json");
+  storage->remove("/apps/shelf");
+
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // Where the keys are is part of the answer: an app gives a function to a position,
 // and the board says it in the same words on every board (docs/30, docs/50).
 void test_the_board_says_where_its_keys_are(void) {
@@ -22508,6 +22567,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_cross_of_a_notice_dismisses_the_newest);
   RUN_TEST(test_a_grid_walks_its_cells_and_pages_itself);
   RUN_TEST(test_a_grid_turns_its_page_from_the_paper_between_its_cells);
+  RUN_TEST(test_a_finger_on_a_grid_picks_the_cell_it_lands_on);
   RUN_TEST(test_the_lock_covers_the_glass_at_the_start_and_after_a_sleep);
   RUN_TEST(test_the_lock_starts_the_page_of_the_start_when_it_opens);
   RUN_TEST(test_only_an_administrator_gets_the_admin_table_and_a_lock);

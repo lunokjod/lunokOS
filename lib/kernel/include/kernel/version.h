@@ -16675,7 +16675,44 @@ namespace kernel {
 // de potència** —`set_idle_quiet_ms`, `set_console_in_use_ms`, el temps de quietud de la xarxa, el pany, la CPU i la cua d'alarmes—, o
 // sigui que un cas que baixava la quietud a zero i després peta deixava la placa dormint a cada torn per als altres. Amb això restablert,
 // `test_apps` va de cinquanta-nou vermells a quaranta-un (docs/60, docs/80).
-static const char kVersion[] = "0.200.16";
+// **El lector d'EPUB pintava la segona pàgina d'un capítol tota damunt de la primera línia** (0.200.17). `epub::layout` fa el
+// tokenitzador al byte on comença la pàgina i el `<p>` que obria les paraules queda enrere, o sigui que el primer mot del full no
+// porta bloc: `Page` no rebia mai la cara ni el pas del cos i es quedava amb el zero amb què neix `scale_`. Un pas de zero és una
+// línia de zero píxels —cada línia del full pintada sobre la primera— i una caixa que no s'omple mai, i per això la pàgina només
+// s'acabava quan s'omplia el bloc de paraules. El lector era il·legible del segon full ençà i la suite no ho veia perquè cap cas seu
+// passava de la primera pàgina d'un paràgraf. Ara el full comença com el cos del llibre, i `test_layout` hi camina una segona pàgina.
+//
+// **I el `<hr>` d'una pàgina que s'acabava allà es perdia**: `Token::at` d'un salt era el byte **després** del tag i no el seu `<`,
+// o sigui que la pàgina següent arrencava més enllà de la regla i la regla no es pintava mai més. `Tokens` porta ara el byte del salt
+// (`break_at_`) i `place_rule` tanca la pàgina en aquell byte; i una foto o una regla que no cap en una pàgina buida es col·loca
+// igualment —si no, el lector es quedava aturat en aquell byte per sempre (docs/46, A3).
+//
+// **I l'app del llibre, repassada sencera**: la marxa enrere mesurava les pàgines amb una sola cara —els títols es mesuraven amb la
+// serif, perquè `title_face` cau a `face` quan no es diu, i la pàgina anterior podia no ser cap pàgina—; anar al principi del capítol
+// és un salt i es pintava com un gir; la graella del prestatge es deia igual que un global i `give_back` no la buidava mai (la volta
+// del bucle seguia preguntant el cercle d'una graella donada); la pàgina del prestatge es desava al `state` sense que cap control la
+// llegís —la graella d'icones no té camp de pàgina, mana el cercle—; la tecla llarga obria el menú sobre un avís; i un peu que no ha
+// nascut (`ui.label` amb la memòria curta) ja no mata la pàgina sencera (docs/30, docs/46, docs/75).
+// **El prestatge del lector, amb les caràtules, i el dit que no triava res** (0.200.18). Tres coses, i la primera era del nucli:
+//
+//   - **Una graella de cel·les del nucli no es podia tocar.** `ui.icon_grid` amb `items` pinta les cel·les ell mateix, o sigui que no
+//     hi ha cap control sota el dit: el contacte cau a la caixa de la graella, i la branca que diu quina cel·la és —`icon_grid_hit`,
+//     la mateixa que fa servir la llista des de sempre— era **codi mort**, perquè el contenidor torna abans que s'hi arribi (0.188.4).
+//     Un dit hi queia i no triava res de res; el dial sí, perquè les fletxes mouen el `index`. Ara el contacte pregunta la cel·la,
+//     hi posa el cercle i el rellevant és el que crida `on_pick`, amb la mateixa parella de moments que té el dial (docs/30, docs/90).
+//   - **I el prestatge del llibre era exactament això** (docs/46 C1 i C16): una graella d'`items` amb el número i el títol, on
+//     un dit no obria cap llibre i on la miniatura que `epub.thumbnail` escriu des de la 0.146.0 no la llegia ningú. Ara les cel·les
+//     són de l'app —`ui.grid_entry` amb un canvas per caràtula i un label—, com les del llançador: el cau es pinta amb
+//     `canvas:image` (un `ICS1` és una foto d'aquest sistema), i un llibre que encara no en té se'l fa un per torn mentre el
+//     prestatge és al vidre, obert, preguntat el nom de la portada a l'OPF i tornat a tancar (docs/46, C11).
+//   - **I un capítol s'acabava i no hi havia porta.** El peu deia `chapter end` des de la 0.138.0 i el dit endavant no feia res:
+//     un llibre llegit full a full s'aturava al final de cada capítol i l'única manera de seguir era obrir l'índex. Ara el full
+//     que s'acaba obre el capítol següent de l'spine, i el primer full d'un capítol enrere és l'últim del capítol de davant
+//     (docs/46, C2 i C5).
+//   - **I el text tenia el marge zero**: el canvas de la pàgina era la vista sencera i les lletres tocaven la vora del vidre. Ara el
+//     canvas va amb vint-i-quatre píxels de marge a cada banda i el peu i la tira es queden amb tota l'amplada, que són la fila
+//     del sistema (docs/46, C5).
+static const char kVersion[] = "0.200.18";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

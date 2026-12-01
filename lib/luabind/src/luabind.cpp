@@ -13526,7 +13526,6 @@ int l_epub_page(lua_State* L) {
     return push_nil_error(L, "E_INVAL", "a page needs a canvas");
   }
   const int32_t from = static_cast<int32_t>(luaL_optinteger(L, 2, 0));
-
   BookStyle style;
   style.body = epub_opt_font(L, 3, "face", style.body);
   style.title = epub_opt_font(L, 3, "title_face", style.body);
@@ -18295,8 +18294,9 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
   // (docs/30, docs/90).
   if (hit >= 0) {
     lua_rawgeti(g_state, objects, hit + 1);
-    const bool container =
-        ui_field_bool(g_state, -1, "__list", false) || ui_field_bool(g_state, -1, "__icon_grid", false);
+    const bool a_list = ui_field_bool(g_state, -1, "__list", false);
+    const bool a_grid = ui_field_bool(g_state, -1, "__icon_grid", false);
+    const bool container = a_list || a_grid;
     const int16_t container_slot = targets[hit].slot;
     lua_pop(g_state, 1);
     if (container) {
@@ -18320,6 +18320,36 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       g_ui_touch_moved = false;
       g_ui_touch_orphan = false;
       g_ui_touch_pressed = -1;
+      // **Les cel·les d'una graella SÍ que es trien amb un dit** (0.200.18): the cells of a `ui.icon_grid` that the kernel
+      // paints are not controls —there is nothing under the finger but the box of the grid—, so the contact above is the
+      // whole of it and the cell it fell on was never asked: the branch below this one that walks the cells with
+      // `icon_grid_hit` could not be reached, and a grid of `items` answered the dial and nothing else. What a finger
+      // touched is the cell, the ring goes there, and the lift is the one that picks it —the same two moments the dial has,
+      // where the arrows move `index` and the centre calls `on_pick`— (docs/30, docs/90).
+      if (a_grid && g_ui_ops.icon_grid_hit != nullptr) {
+        lua_rawgeti(g_state, objects, hit + 1);
+        const int base = lua_gettop(g_state);
+        UIOps::UIGridItem cells[kMaxGridCells];
+        const uint8_t count = ui_grid_items(g_state, base, cells);
+        const lua_Integer index = ui_field_number(g_state, base, "index", 0);
+        const lua_Integer columns = ui_field_number(g_state, base, "columns", 0);
+        const lua_Integer scale = ui_field_number(g_state, base, "scale", 2);
+        const uint8_t which = g_ui_ops.icon_grid_hit(targets[hit].slot, cells, count,
+                                                     static_cast<uint8_t>((index < 0) ? 0 : index),
+                                                     static_cast<uint8_t>((columns < 0) ? 0 : columns),
+                                                     static_cast<uint8_t>((scale < 1) ? 1 : scale),
+                                                     static_cast<uint16_t>(x - targets[hit].x),
+                                                     static_cast<uint16_t>(y - targets[hit].y));
+        lua_settop(g_state, base);
+        if (which > 0) {
+          if (ui_set_field_number(g_state, -1, "index", which)) ui_invalidate_grid_ring(
+              g_state, -1, static_cast<uint8_t>((index >= 1) ? index : 0), which, true);
+          // **I el contacte és dins del control**: the lift of a contact that did not walk is what calls `on_pick`, and
+          // `inside` is the flag that says it —a finger that walks turns the page and picks nothing— (docs/30, docs/90).
+          g_ui_touch_inside = true;
+        }
+        lua_pop(g_state, 1);
+      }
       lua_settop(g_state, top);
       return;
     }

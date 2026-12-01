@@ -252,6 +252,29 @@ static void test_a_line_end_and_a_rule_are_tokens_of_their_own() {
   TEST_ASSERT_EQUAL_STRING("p", reading.block[7]);
 }
 
+// **El byte d'un salt és el seu `<`** (0.200.17): `at` is what a page ends at when a rule does not fit, and the byte
+// after the tag is a rule that is never painted again. A newline of a `<pre>` is the byte of the newline itself.
+static void test_a_break_knows_the_byte_of_its_own_tag() {
+  const char* doc = "aa<hr>bb<br>cc<pre>dd\nee</pre>";
+  epub::Tokens tokens(doc, static_cast<int32_t>(strlen(doc)), 0);
+  epub::Token token;
+
+  int32_t breaks[4] = {0, 0, 0, 0};
+  int32_t seen = 0;
+  while (tokens.next(token)) {
+    if (token.kind != epub::Token::kBreak) continue;
+    if (seen < 4) breaks[seen] = token.at;
+    ++seen;
+  }
+
+  TEST_ASSERT_EQUAL_INT(3, seen);
+  // `aa` is two bytes and `<hr>` starts at two; `bb` follows the tag and `<br>` starts at eight; and the newline
+  // after `dd` is the twenty-first byte.
+  TEST_ASSERT_EQUAL_INT32(2, breaks[0]);
+  TEST_ASSERT_EQUAL_INT32(8, breaks[1]);
+  TEST_ASSERT_EQUAL_INT32(21, breaks[2]);
+}
+
 // **A picture is a token with the entry inside the zip and the side it floats to**, and the three ways a book
 // says that side are read: the style, the `align` of EPUB 2 and the class (docs/46, A2).
 static void test_a_picture_knows_where_it_is_and_which_side() {
@@ -421,6 +444,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_utf8_of_the_file_becomes_one_byte);
   RUN_TEST(test_script_style_head_and_comments_are_skipped_whole);
   RUN_TEST(test_a_line_end_and_a_rule_are_tokens_of_their_own);
+  RUN_TEST(test_a_break_knows_the_byte_of_its_own_tag);
   RUN_TEST(test_a_picture_knows_where_it_is_and_which_side);
   RUN_TEST(test_the_ink_inside_a_line_is_counted_not_flagged);
   RUN_TEST(test_a_pre_keeps_the_line_ends_of_the_author);

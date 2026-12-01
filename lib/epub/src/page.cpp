@@ -354,7 +354,10 @@ bool Page::place_picture(const Token& token) {
   }
 
   // **A picture is not cut in half**: it opens the next page, which is what a page of paper does with a plate.
-  if (y_ + h > height_) return finish_at(token.at);
+  // **And on a page with nothing on it the picture is placed anyway** (0.200.17): a plate that the box does not
+  // hold —a `measure` that answers more than it was asked for— would otherwise end an empty page at its own byte
+  // for ever, and the reader would never move off that one word (the first line of a page has the same rule).
+  if (count_ > 0 && y_ + h > height_) return finish_at(token.at);
 
   Item* item = add_item(Item::kPicture);
   if (item == nullptr) return finish_at(token.at);
@@ -393,7 +396,11 @@ bool Page::place_rule(const Token& token) {
 
   const int32_t line = body_line();
 
-  if (y_ + line > height_) return finish_at(token.at);
+  // **A rule that does not fit opens the next page** (0.200.17): the byte it ends the page at is its own `<`, so the
+  // page after this one finds the rule again —`Token::at` of a break used to be the byte *after* the tag, and the
+  // rule of a page that ended exactly there was lost from the book—. On an empty page the rule is placed, or the
+  // reader would sit on it for ever (docs/46, A3).
+  if (count_ > 0 && y_ + line > height_) return finish_at(token.at);
 
   Item* item = add_item(Item::kRule);
   if (item == nullptr) return finish_at(token.at);
@@ -565,6 +572,16 @@ bool Page::place_cell(const Token& token) {
 }
 
 bool Page::run(Result& out) {
+  // **A page that starts in the middle of a paragraph has no block in front of it** (0.200.17): the tokenizer is
+  // made at the byte the page starts at and the `<p>` is behind it, so the first word of the page carries no block
+  // and the face and the step were never set —a step of zero is a line of zero pixels, which is every line of the
+  // page painted on the first one, and a box that is never full, so the page ended only when the pool did—. A page
+  // begins as the body of the book, which is what a reader sees from the second page of a chapter on (docs/46, A3).
+  face_ = kFaceBody;
+  scale_ = style_.body_scale;
+  indent_ = 0;
+  centre_ = false;
+
   for (;;) {
     Token token;
 

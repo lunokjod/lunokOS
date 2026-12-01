@@ -318,6 +318,7 @@ Tokens::Tokens(const char* data, int32_t size, int32_t from)
       pic_waiting_(false),
       break_waiting_(false),
       break_rule_(false),
+      break_at_(0),
       mark_head_(0),
       mark_count_(0) {
   tag_[0] = 0;
@@ -473,7 +474,11 @@ void Tokens::handle_tag() {
   if (!closing && (strcmp(name, "br") == 0 || strcmp(name, "hr") == 0)) {
     // **A line end and a rule are tokens of their own.** As a pending block they would be lost: two `<br>` in
     // a row are two line ends, and an `<hr>` followed by a `<p>` would be overwritten by the `p`.
+    //
+    // **I el byte del salt és el seu `<`** (0.200.17): `at` is what a page ends at, and a page that ends on a rule
+    // says the byte the next page starts at —the byte after the tag is a `<hr>` that is never painted again—.
     break_rule_ = (name[0] == 'h');
+    break_at_ = tag_at_;
     break_waiting_ = true;
     return;
   }
@@ -680,7 +685,7 @@ bool Tokens::next(Token& out) {
 
       out = Token();
       out.kind = Token::kBreak;
-      out.at = pos_;
+      out.at = break_at_;
       out.after = pos_;
       out.rule = break_rule_;
 
@@ -781,6 +786,7 @@ bool Tokens::next(Token& out) {
       // just a space.
       if (c == '\n' && pre_) {
         break_rule_ = false;
+        break_at_ = pos_ - 1;  // the newline itself, which is the byte a page that ends here goes back to
         break_waiting_ = true;
         continue;
       }

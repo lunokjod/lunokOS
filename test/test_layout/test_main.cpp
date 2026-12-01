@@ -266,6 +266,59 @@ static void test_a_picture_that_does_not_fit_opens_the_next_page() {
   TEST_ASSERT_FALSE(block.result.has_picture);
 }
 
+// **Una pàgina que comença al mig d'un paràgraf baixa de línia com qualsevol altra** (0.200.17): the tokenizer of a
+// page is made at the byte the page starts at, and the `<p>` that opened the words is behind it —so the page has no
+// block to say its face and its step—. The page begins as the body of the book: a step of zero is every line drawn on
+// the first one and a box that never fills, which is the page of a book from the second page of a chapter on.
+static void test_a_page_that_starts_inside_a_paragraph_keeps_its_line() {
+  const char* chapter = "<p>aa bb cc dd ee ff gg hh</p>";
+
+  // Two lines of ten: `aa bb` is thirty of forty, `cc dd` is the second line and `ee` is the third, which does not fit.
+  Block first;
+  lay_out(chapter, 40, 20, first);
+  TEST_ASSERT_EQUAL_INT16(4, first.result.count);
+  TEST_ASSERT_FALSE(first.result.ended);
+  TEST_ASSERT_EQUAL_INT32(15, first.result.next);
+
+  // And the page that starts at that byte is two lines of the same ten, two words each.
+  Block second;
+  lay_out(chapter, 40, 20, second, step_one(), nullptr, first.result.next);
+  TEST_ASSERT_EQUAL_INT16(4, second.result.count);
+  TEST_ASSERT_EQUAL_STRING("ee", text_of(second, 0));
+  TEST_ASSERT_EQUAL_INT16(0, second.items[0].y);
+  TEST_ASSERT_EQUAL_STRING("ff", text_of(second, 1));
+  TEST_ASSERT_EQUAL_INT16(0, second.items[1].y);
+  TEST_ASSERT_EQUAL_STRING("gg", text_of(second, 2));
+  TEST_ASSERT_EQUAL_INT16(10, second.items[2].y);
+  TEST_ASSERT_EQUAL_STRING("hh", text_of(second, 3));
+  TEST_ASSERT_EQUAL_INT16(10, second.items[3].y);
+  TEST_ASSERT_EQUAL_INT32(20, second.result.used);
+  TEST_ASSERT_TRUE(second.result.ended);
+}
+
+// **Una regla que no hi cap obre la pàgina següent** (0.200.17): a page ends at the byte of the `<hr>` and not at the
+// byte after its tag, or the rule of a page that ended exactly there is never painted again —it was lost from the book—.
+static void test_a_rule_that_does_not_fit_opens_the_next_page() {
+  const char* chapter = "aa bb cc dd<hr>ee";
+
+  // Two lines of ten fill the box and the rule is the next thing: it opens the page after this one.
+  Block first;
+  lay_out(chapter, 40, 20, first);
+  TEST_ASSERT_EQUAL_INT16(4, first.result.count);
+  TEST_ASSERT_FALSE(first.result.ended);
+  // The rule starts at byte eleven, which is where its `<` is.
+  TEST_ASSERT_EQUAL_INT32(11, first.result.next);
+
+  // And the page that starts there has the rule on it, in the middle of its line.
+  Block second;
+  lay_out(chapter, 40, 40, second, step_one(), nullptr, first.result.next);
+  TEST_ASSERT_EQUAL_INT16(2, second.result.count);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Item::kRule), static_cast<int>(second.items[0].kind));
+  TEST_ASSERT_EQUAL_INT16(5, second.items[0].y);
+  TEST_ASSERT_EQUAL_STRING("ee", text_of(second, 1));
+  TEST_ASSERT_TRUE(second.result.ended);
+}
+
 // **The ink of a word travels to its place** (docs/46, A4): a bold is a bit of the item and a `sup` is a step off
 // the baseline of the line.
 static void test_the_ink_of_a_word_travels_to_its_place() {
@@ -337,6 +390,8 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_table_is_a_grid_of_columns);
   RUN_TEST(test_a_floated_picture_leaves_a_band_for_the_words);
   RUN_TEST(test_a_picture_that_does_not_fit_opens_the_next_page);
+  RUN_TEST(test_a_page_that_starts_inside_a_paragraph_keeps_its_line);
+  RUN_TEST(test_a_rule_that_does_not_fit_opens_the_next_page);
   RUN_TEST(test_the_ink_of_a_word_travels_to_its_place);
   RUN_TEST(test_a_word_wider_than_the_box_is_placed_anyway);
   RUN_TEST(test_a_pool_that_is_full_ends_the_page_at_a_word);

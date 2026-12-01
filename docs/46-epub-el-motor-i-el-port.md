@@ -127,6 +127,14 @@ línia del cos (títol 2/3, `li` 1/4, `dt` 1/2, `dd` 1/6), la foto flotada té u
 una foto que no hi cap **obre pàgina**, i una taula compta les columnes amb una sonda abans de col·locar la
 primera cel·la.
 
+**I una pàgina que comença al mig d'un paràgraf comença com el cos del llibre** (0.200.17): el tokenitzador es fa
+al byte on arrenca la pàgina, o sigui que el `<p>` que obria les paraules queda enrere i el primer mot no porta
+bloc. El full no pot quedar-se sense cara ni sense pas per això —un pas de zero és una línia de zero píxels, totes
+les línies del full pintades sobre la primera, i una caixa que no s'omple mai—, i el que fa és començar amb el cos
+del llibre, que és el que es veu del segon full d'un capítol ençà. I **el `<hr>` d'una pàgina que s'acaba allà no es
+perd**: `Token::at` d'un salt és el byte del seu `<` i no el de després del tag, o sigui que la pàgina següent el
+torna a trobar (`test_layout`, dos casos).
+
 I **una cosa que el paper no sabia fer**: la sagnia d'una cita. Allà sortia del bloc que obria la paraula, i
 dins d'una cita el bloc és `p` com qualsevol altre, o sigui que `<blockquote><p>…</p></blockquote>` —com
 escriuen els llibres— no sagnava mai. Aquí el tokenitzador **compta** les cites, les figures i les
@@ -210,6 +218,25 @@ I el sistema **ensenya el dibuix abans de carregar res** (0.151.17): l'arrencada
 meitats i la imatge va entre elles, perquè abans el `splash` sortia **després** de llegir el fitxer de
 l'app —98 304 B de munt i una lectura— i de construir la màquina de Lua, i mentrestant el vidre no deia
 res. El detall de l'ordre és a docs/40; la pàgina de l'app no canvia, i el lector no en sap res.
+
+**El prestatge porta les caràtules, i el dit hi tria** (0.200.18, i amb això C16 deixa de ser un forat). Tres coses hi havia
+darrere del mateix símptoma —«no veig les caràtules i no puc triar el llibre»—:
+
+- **Una graella de cel·les del nucli no es podia tocar.** `ui.icon_grid` amb `items` pinta les cel·les ell mateix, o sigui que
+  no hi ha cap control sota el dit: el contacte cau a la caixa de la graella i la branca que preguntava quina cel·la era
+  (`icon_grid_hit`) era **codi mort**, perquè el contenidor torna abans que s'hi arribi (0.188.4). El dial sí que triava —les
+  fletxes mouen el `index`— i el dit no. Ara el contacte pregunta la cel·la, hi posa el cercle i el rellevant crida `on_pick`,
+  amb la mateixa parella de moments que té el dial, i hi ha un cas que ho prova (`test_apps`).
+- **I el prestatge era exactament això**: una graella d'`items` amb el número i el títol. Ara les cel·les són de l'app
+  (`ui.grid_entry` amb un canvas per caràtula i un label amb el títol), com les del llançador: el cau que `epub.thumbnail`
+  escriu des de la 0.146.0 es pinta amb `canvas:image` —un `ICS1` és una foto d'aquest sistema— i un llibre que encara no en
+  té se'l fa un per torn mentre el prestatge és al vidre (obrir, preguntar la portada a l'OPF, `epub.thumbnail`, tancar), o
+  sigui que un prestatge de llibres que ningú no ha obert s'acaba omplint sol.
+- **I un capítol s'acabava i no hi havia porta.** El peu deia `chapter end` des de la 0.138.0 i el dit endavant no feia res:
+  un llibre llegit full a full s'aturava al final de cada capítol i l'única manera de seguir era obrir l'índex. Ara el full
+  que s'acaba obre el capítol següent de l'spine, i el primer full d'un capítol enrere és l'últim del capítol de davant.
+  I el text té **vint-i-quatre píxels de marge** a cada banda: el canvas de la pàgina era la vista sencera i les lletres
+  tocaven la vora del vidre (el peu i la tira es queden amb tota l'amplada, que són la fila del sistema).
 
 ### D · El que el sistema encara no té i l'EPUB demana
 
