@@ -294,7 +294,10 @@ local function say_foot()
     elseif ended then
       endmark.text = (chapter_at >= chapter_total) and 'the end' or 'chapter end'
     else
-      endmark.text = ''
+      -- **I quan no ha de dir res més, diu on és el menú** (0.200.20, l'amo: *«Continuo sense veure el menú contextual a l'app reader
+      -- EPUB. ON ES?»*): the foot is repainted with every page, o sigui que la paraula no costa cap tinta que no es pagui igual, i una
+      -- funció que només s'obre amb una pitjada d'un segon sense moure's no existeix per a qui no ho sap (docs/46, C5).
+      endmark.text = 'menu'
     end
   end
 end
@@ -1416,18 +1419,17 @@ local function on_gesture()
     return
   end
 
-  -- **A tap turns the page the way a phone does** (0.140.0, docs/46 C3): the right half of the page is the one after
-  -- this one and the left half the one before. **The foot is not the page**, so a tap on it is nothing —a person puts a
-  -- finger there to read the number and not to move—, and the middle line is the right half, which is the way forward.
+  -- **El toc NO gira la pàgina** (0.200.21, l'amo: *«el toc a esquerra o dreta per passar pàgina es un error... treu-lo, si no, es
+  -- impossible entrar a pantalla completa o sortir-ne amb els 3 tocs»*): the file was left out of the way a page has turned since
+  -- 0.140.0 and it is not; a page that turns by a tap is a page that turns while somebody taps for something else, and **the three
+  -- taps that give the glass back to the system and close the app are taps too**. El que gira és la fregada —i les tecles, quan la
+  -- pàgina està entrada—, o sigui que aquí un toc només té una feina:
+  --
+  -- **El peu és la porta del menú** (0.200.20, l'amo: *«Continuo sense veure el menú contextual… ON ES?»*): the long press of a second
+  -- without moving —the door since 0.137.0— is the kind of thing only the person who already knows it finds, and the foot is the one
+  -- strip of the page that does nothing with a finger. Un toc allà és el menú, i el peu ho diu (docs/46, C3 and C5).
   if gesture.kind == 'tap' then
-    local y = gesture.y or 0
-    if y < kPageH then
-      if (gesture.x or 0) < kPageW // 2 then
-        turn_back()
-      else
-        turn_forward()
-      end
-    end
+    if (gesture.y or 0) >= kPageH then open_menu() end
     return
   end
 

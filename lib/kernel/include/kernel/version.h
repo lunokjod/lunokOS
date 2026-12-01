@@ -16724,7 +16724,22 @@ namespace kernel {
 //     baixar el xip a cada marc, i cada escriptura és una lectura de 186 bytes i tres més (docs/50, docs/95).
 //   - **El son lleuger arma les seves portes**: `Esp32Power::sleep` feia servir `arm_the_doors` —les del profund— també per a la becaina, i
 //     `ext0`/`ext1` no armen res en un son lleuger, o sigui que un `sleep light` amb «Wake on touch» no el tornava cap dit (docs/50, docs/60).
-static const char kVersion[] = "0.200.19";
+// **0.200.20 — el menú del lector, on es troba** (l'amo: *«Continuo sense veure el menú contextual a l'app reader EPUB. ON ES? a les
+// captures el tens! com pot ser? surt a vegades i amb alguns llibres no amb tots?»*): el menú hi era des de la 0.137.0, darrere d'una
+// **pitjada llarga d'un segon sense moure's més de vint píxels**, i el gest només arriba **quan el dit s'aixeca** — o sigui que prem i no
+// passa res fins que no el deixes anar, i si el dit camina tres píxels de més aleshores és una fregada i no un gest llarg (docs/46, C4).
+//   - **Un toc al peu obre el menú**, que és l'única franja de la pàgina que no fa res amb un dit.
+//   - **I el peu diu `menu`** quan no ha de dir cap altra cosa —el peu es repinta amb cada pàgina, o sigui que la paraula no costa tinta—.
+//   - La pitjada llarga hi és encara, i el `latency` del gest (`kLongMs` = 1000 ms) és del sistema i no d'aquesta app (docs/30, docs/46).
+// **0.200.21 — el toc del lector no gira la pàgina** (l'amo: *«el toc a esquerra o dreta per passar pàgina es un error... treu-lo, si no,
+// es impossible entrar a pantalla completa o sortir-ne amb els 3 tocs»*).
+//   - **El que gira és la fregada** —esquerra i dreta la pàgina, amunt el principi del capítol— i les tecles quan la pàgina està entrada,
+//     que és el que hi havia abans de la 0.140.0 i el que queda.
+//   - **I un toc només obre el menú, al peu**: la meitat dreta i l'esquerra deixen de girar, perquè els **tres tocs** que tanquen l'app
+//     —o que donen una vista enrere— són tocs i una pàgina que gira amb un toc els fa malbé (docs/46, C3).
+//   - **Els tres tocs del sistema hi són i el lector no els desactiva**: no crida `touch.triple_tap_close` i el seu manifest no és
+//     d'administrador, o sigui que `leave_one_page` els rep com a qualsevol altra app (docs/30, docs/46, D1).
+static const char kVersion[] = "0.200.21";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H
