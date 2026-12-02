@@ -362,7 +362,14 @@ void Gt911::settle(uint32_t now_ms) {
   // bring it back down —the branch that lowers only ran when the rate was already the unit's own—, i el que tornava d'una dormida es
   // quedava al terra perquè la marca que ho havia de recordar (`napping_`) vivia a la RAM d'un objecte que un son profund s'emporta: la
   // placa reinicia, el driver neix nou i la marca sempre és falsa (docs/50, docs/95).
-  const uint32_t since_the_finger = (now_ms >= last_finger_ms_) ? (now_ms - last_finger_ms_) : 0;
+  // **La resta és la del rellotge i prou** (0.200.21, i era un defecte de debò): `since_the_finger` es calculava amb un `now >= last`
+  // davant, i eixa guarda trenca justament el cas que aquest fitxer vol expressar —`set_adaptive_scan(true)` deixa la marca
+  // **cinc segons enrere** (`now - kGt911HoldFastMs`), i a l'arrencada, quan `now` encara no ha arribat als cinc segons, eixa resta
+  // fa la volta pel zero i la marca queda a 4 294 962 896: el `now >= last` és fals per sempre, `since` val zero a cada volta i el
+  // panell es queda **a vint hertzs fins que un dit el toca**, que és exactament el contrari del que aquesta funció ha de fer.
+  // Una resta sense signe fa la volta bé i diu el que toca: la marca de fa cinc segons dona cinc mil·lisegons o més (terra) i
+  // la d'un dit acabat de llegir dona zero (escomesa) (docs/50, docs/95).
+  const uint32_t since_the_finger = now_ms - last_finger_ms_;
   uint8_t wanted = 0;
   if (brisk_ || since_the_finger < kGt911HoldFastMs) {
     wanted = static_cast<uint8_t>(kGt911BriskHz - 5u);  // vint: el sostre de la taula, mentre hi ha llum o tot just hi ha hagut un dit
@@ -386,11 +393,17 @@ void Gt911::set_adaptive_scan(bool on) {
     return;
   }
   // **Adaptatiu encès** (0.190.107): a glass that has had nobody on it for the hold of a burst drops to the floor now, i un que acaba de
-  // tenir un dit s'hi queda fins que el burst s'acabi (docs/50). **El rellotge es mou enrere i el `settle` es pregunta amb l'hora de
-  // debò** (0.200.19): passar-li la marca que s'acaba de retrocedir voldria dir «fa zero mil·lisegons que hi ha un dit» i el xip pujaria a
-  // vint just quan es demana el contrari (docs/50, docs/95).
+  // tenir un dit s'hi queda fins que el burst s'acabi (docs/50).
+  //
+  // **Una escomesa en curs no es cancel·la** (0.200.21): this switch is pushed on **every boot**, a moment after `probe` has opened the
+  // burst that a return from a sleep owes the first gesture —and rewinding the clock here threw that burst away: with the light off the
+  // panel dropped to ten hertz on the very turn the board had just said it wanted twenty, o sigui que «vint hertzs amb els cinc segons del
+  // burst» no passava mai—. Rewinding is for a glass that has nobody on it, which is what the check says: a burst that is still running
+  // stays, and a quiet glass drops now (docs/50, docs/95).
   const uint32_t now_ms = static_cast<uint32_t>(pal::system().millis());
-  last_finger_ms_ = now_ms - kGt911HoldFastMs;
+  if (now_ms - last_finger_ms_ >= kGt911HoldFastMs) {
+    last_finger_ms_ = now_ms - kGt911HoldFastMs;
+  }
   settle(now_ms);
 }
 

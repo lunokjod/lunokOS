@@ -6281,7 +6281,7 @@ void test_the_launcher_refreshes_the_version_it_has_cached(void) {
     // **El bloc del llançador pot fer trenta-dos quilobytes** (0.190.279): the records are at its end and the launcher asks for a
   // bigger block when the list does not fit —32 768 is the biggest step it takes—, so a window of two thousand bytes holds the
   // pictures of the head and never the words, which is why the search of a name came back as 0xFF (docs/30, docs/75).
-  static char block[33792];
+  static char block[131136];
   // **El bloc del launcher té una capçalera de vuit bytes** (0.189.x): `HEC2`, la mida de la seva icona i tres de buit, i
   // el text és del vuitè cap enllà —el nucli zeroa el bloc i el buit de la capçalera és el primer zero, o sigui que una
   // cerca del bloc com a cadena s'atura a la capçalera i no arriba mai al text—.
@@ -6445,7 +6445,7 @@ void test_the_launcher_hears_the_list_changed(void) {
     // **El bloc del llançador pot fer trenta-dos quilobytes** (0.190.279): the records are at its end and the launcher asks for a
   // bigger block when the list does not fit —32 768 is the biggest step it takes—, so a window of two thousand bytes holds the
   // pictures of the head and never the words, which is why the search of a name came back as 0xFF (docs/30, docs/75).
-  static char block[33792];
+  static char block[131136];
   const size_t kept = kernel::session::copy("home_eink", "apps", block, sizeof(block) - 1);
   block[kept] = '\0';
   // **El text és del vuitè cap enllà**: the block of the launcher carries its header —`HEC2`, the size of its icon and three
@@ -6769,8 +6769,8 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
   // **Quatre i no tres** (0.19x, el bloc de les apps amagades): the launcher keeps its cells in `apps`, the count of the uses in
   // `usage` **and the page a person left it on in `state`**, which is the block every app of this system has, and the three
   // are sessions of the same app. El cas demanava les dues de la 0.189.13, quan el `state` encara no hi era (docs/30, docs/75).
-  // `usage`, `state` **i les apps amagades** (`hidden`, 0.19x): a fourth block that the page of the launcher opens for the apps a
-  // person has put away, and the case was written when there were three (docs/30, docs/75).
+  // `usage`, `state` **i les apps amagades** (`hidden`, 0.19x): a fourth block that the page of the launcher opens for
+  // what a person has put away, and the case was written when there were three (docs/30, docs/75).
   TEST_ASSERT_EQUAL_UINT32(4, kernel::session::count());
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING("home_eink", kernel::shell::app_id());
@@ -6806,7 +6806,10 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
   // **I el que hi havia és al disc**: the block of the launcher was written before the relief took it.
   hal::Stat parked;
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/session/home_eink/apps", parked), g_out);
-  TEST_ASSERT_EQUAL_UINT32(32768, parked.size);
+  // **El bloc és el de la pàgina sencera** (0.200.23): the launcher asks for 128 KB because the twelve pictures of the 32 KB
+  // block were the two and a half seconds of every return —the rest were read and decoded from the disk again—, i el cas
+  // demanava la mida de quan el bloc era només el text i dotze imatges (docs/30, docs/75).
+  TEST_ASSERT_EQUAL_UINT32(131072, parked.size);
   TEST_ASSERT_TRUE_MESSAGE(taken < kept, g_out);
   // **Dos blocs i no un** (0.189.127): the cache is asked again when it finds it gone, and so is the state —the two are the
   // launcher's and the relief took both—; el que el cas demanava era el compte de quan el `state` no es tornava a demanar i
@@ -11040,9 +11043,12 @@ void test_the_snake_turns_where_the_finger_points_and_not_back(void) {
   int over = 1;
   int paused = 1;
   char why[16] = {0};
-  TEST_ASSERT_EQUAL_INT_MESSAGE(7,
-                                sscanf(line, "[snake] len=%d score=%d level=%d step=%d over=%d paused=%d why=%15s", &len, &score,
-                                       &level, &pace, &over, &paused, why),
+  // **I `demo` és el camp que l'app va afegir a la 0.200.5** (`lua --attach` i `ui.tap`): the format has eight of them and the case
+  // was reading seven, o sigui que `sscanf` s'aturava al setè i deia que la línia no era la de l'app (docs/30, docs/85).
+  int demo = -1;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(8,
+                                sscanf(line, "[snake] len=%d score=%d level=%d step=%d over=%d paused=%d demo=%d why=%15s",
+                                       &len, &score, &level, &pace, &over, &paused, &demo, why),
                                 line);
   TEST_ASSERT_EQUAL_INT_MESSAGE(6, len, line);
   TEST_ASSERT_EQUAL_INT_MESSAGE(4, score, line);
@@ -18385,6 +18391,83 @@ void test_the_shelf_has_a_foot_of_its_own(void) {
   kernel::boot(hal::platform());
 }
 
+// **Els tres tocs no tanquen el lector** (0.200.24, l'amo: *«desactiva els 3 tocs per tancar l'app de reader epub»*): the reader
+// asks for the gesture with `touch.triple_tap_close(false)` at the top of its file —the door the games and the lock screen already
+// use, and not the `admin` package, which this app does not carry—, so the three taps that are the way out of every other page
+// arrive as a `triple` and the book stays open. **La prova és la línia del final**: with the system keeping the gesture the app is
+// closed on the third tap and there is no page left to ask. I el gest torna al sistema quan la pàgina se'n va, que és el que deixa
+// el llibre següent tancable (docs/30, docs/46 C3 and D1).
+void test_the_three_taps_do_not_close_the_book(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_NOT_NULL(hal::platform().touch());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  // **The folders may already be there**: the cases of the reader before this one run on the same disk (0.152.5).
+  storage->mkdir("/apps/reader");
+  TEST_ASSERT_TRUE(a_folder(storage, "/apps/reader"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/reader.lua", "/apps/reader/reader.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/manifest.json", "/apps/reader/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
+  storage->mkdir("/epub");
+  TEST_ASSERT_TRUE(a_folder(storage, "/epub"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
+
+  // **El prestatge, que és on el lector comença sense cap llibre** (docs/46, B10): the page the three taps used to close.
+  pump_captured(200, g_out, sizeof(g_out), "run reader");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_EQUAL_STRING("reader", kernel::shell::app_id());
+  // **I el gest és de la pàgina, dit pel sistema i no per l'app**: the app cannot lie about who owns the three taps.
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::three_taps_close(), g_out);
+
+  // **Els tres tocs, seguits**: three taps inside the window of the glass —three hundred and fifty milliseconds, docs/30— are
+  // one `triple`, which is the gesture the system used to keep for closing the app.
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  for (int tap = 0; tap < 3; ++tap) {
+    TEST_ASSERT_TRUE(panel->finger_down(0, 270, 500));
+    pump_turns(10);
+    TEST_ASSERT_TRUE(panel->finger_up(0));
+    pump_turns(10);
+  }
+  pump_turns(400);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_EQUAL_STRING("reader", kernel::shell::app_id());
+
+  kernel::shell::close_app();
+  pump_captured(10, nullptr, 0);
+  TEST_ASSERT_FALSE(kernel::app_running());
+  // **I els tres tocs tornen a ser del sistema quan la pàgina se'n va** (0.189.101): a page that does not give them back
+  // leaves the next app with no way out and nobody knowing why.
+  TEST_ASSERT_TRUE(kernel::ui::three_taps_close());
+
+  storage->remove("/apps/reader/reader.lua");
+  storage->remove("/apps/reader/manifest.json");
+  storage->remove("/apps/reader/library.lua");
+  storage->remove("/apps/reader/chapters.lua");
+  storage->remove("/apps/reader/notice.lua");
+  storage->remove("/apps/reader");
+  storage->remove("/epub/.la-vaca-cega.epub.cache.ics");
+  storage->remove("/epub/la-vaca-cega.epub");
+  storage->remove("/epub");
+
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **La pàgina del shell es recorda: les pestanyes, els títols i la cua de cada terminal** (0.189.29, l'amo: *«ha d'usar la
 // sessió "state" per guardar els logs de les terminals oberts (últimes línies), els títols, quina pestanya estava activa…
 // per recuperar l'estat al arrencar l'app de nou»*): el bloc desa `tabs`, `tab` i un `text:t<n>`/`text:l<n>` per pestanya, i
@@ -19073,11 +19156,18 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(500);
   };
-  // **La roda és la primera de les quatre de la fila de baix** (0.189.152): aquest cas encara prem la targeta de dalt, i des de la
-  // 0.192.24 la roda és a la de baix —el que queda aquí és la feina de moure'l, i el que hi ha és el que hi havia perquè el cas no
-  // es quedi penjat mentre es fa (docs/30, docs/85).
-  const uint16_t gear_x = static_cast<uint16_t>(66 + 96 / 2);
-  const uint16_t gear_y = static_cast<uint16_t>(kernel::ui::canvas().y + 204 + 52);
+  // **On és la roda ho diu la targeta** (0.200.15): the four keys that navigate are on the **bottom** card since 0.192.24, and this
+  // case was pressing the numbers of the top one —sixty-six, ninety-six, two hundred and four— which is how it went stale the day
+  // the card was split. Ara la caixa es pregunta i no es pot quedar vella (docs/30, docs/85).
+  int16_t gear_left = 0;
+  int16_t gear_top = 0;
+  uint16_t gear_w = 0;
+  uint16_t gear_h = 0;
+  TEST_ASSERT_TRUE_MESSAGE(
+      kernel::panel::page_key_box(kernel::panel::PageKey::kSettings, gear_left, gear_top, gear_w, gear_h),
+      "the card of the bottom does not say where its wheel is");
+  const uint16_t gear_x = static_cast<uint16_t>(gear_left + static_cast<int16_t>(gear_w) / 2);
+  const uint16_t gear_y = static_cast<uint16_t>(kernel::bar::height() + gear_top + gear_h / 2);
 
   pump_captured(40, g_out, sizeof(g_out), "run pager");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pager up"), g_out);
@@ -19603,7 +19693,13 @@ static bool runs_now(const char* name) {
 // dependent (`raise` in a window, the page that comes back with its `state`, the alarm of the NVS, the cache of the session) go green,
 // and the two cases of the prompt keep the world because a shell that `pal::shutdown` does not take down prints its prompt once per
 // letter. What is next is a shutdown of the kernel and not an exemption here (docs/80, docs/85).
-static bool g_filtered = false;
+// **I cada cas paga el seu món també sense filtre** (0.200.24): the reset was only for a filtered run, so a full run —the one the CI
+// and a person do— handed every case the disk, the sessions and the settings of the case before it. The survey of 0.200.24 measured
+// what that cost: of the twenty-four reds of a full run, **three** were the world of the case before (`an alarm for an app that is
+// not loaded`, the window that moves the page aside, and the persistent alarm) and twenty-one were real —and a red that leaves the
+// world behind turns the next case red too, which is how a suite of twenty-one says twenty-four—. With the reset in front of every
+// case the whole suite costs the same (four minutes forty-eight against four minutes fifty-one, measured), because `back_to_nothing`
+// does nothing when the world was never built and `boot_once` is a boot of the emulator (docs/80, docs/85).
 
 // **Els dos casos del prompt no conviuen amb el reset, encara** (0.190.143): they bring their own apps and their own file and need nothing
 // from the case before, but a second `kernel::boot` over a shell that was not taken down leaves a prompt that answers once per letter
@@ -19629,7 +19725,7 @@ static void back_to_nothing() {
 #define RUN_TEST(func)                                              \
   do {                                                              \
     if (runs_now(#func)) {                                          \
-      if (g_filtered && !keeps_the_world(#func)) {                  \
+      if (!keeps_the_world(#func)) {                                \
         back_to_nothing();                                          \
         boot_once();                                                \
       }                                                             \
@@ -22310,7 +22406,6 @@ int main(int argc, char** argv) {  (void)argc;
   (void)argv;
   g_from = getenv("LUNOK_FROM");
   const char* only = getenv("LUNOK_TEST");
-  g_filtered = (only != nullptr && only[0] != '\0') || (g_from != nullptr && g_from[0] != '\0');
   UNITY_BEGIN();
   RUN_TEST(test_the_options_of_the_emulator_start_empty);
   RUN_TEST(test_the_switches_of_run_begin_at_the_word_that_is_one);
@@ -22590,6 +22685,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_timeclock_of_the_paper_project_keeps_the_day);
   RUN_TEST(test_the_reader_turns_its_page_with_a_finger_and_with_the_keys);
   RUN_TEST(test_the_shelf_has_a_foot_of_its_own);
+  RUN_TEST(test_the_three_taps_do_not_close_the_book);
   RUN_TEST(test_the_shell_app_is_a_page_with_a_session_of_the_shell);
   RUN_TEST(test_the_shell_app_keeps_its_sessions_in_the_state);
   RUN_TEST(test_a_key_of_the_card_needs_its_app_to_be_there);

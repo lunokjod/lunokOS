@@ -317,7 +317,11 @@ void test_the_battery_and_the_console_open_and_close(void) {
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("bt status"));
   capture_end(said, sizeof said);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "services: battery on, console off"), said);
+  // **Tres línies i no la de «services»** (0.200.14, l'amo: *«vull un bt dev que digui quins estan actius i quins no»*): the
+  // status names the beacon, the battery and the console each with its on or its off, o sigui que el que aquest cas demana és
+  // la línia de la bateria encesa i la de la consola apagada (docs/30, docs/50).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "battery: on (0x180F, the level is readable and notified)"), said);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "console: off"), said);
   TEST_ASSERT_TRUE(kernel::execute("bt dev battery off"));
   TEST_ASSERT_FALSE(kernel::bt::battery_on_now());
   // **La consola és el mateix dibuix**: obrir-la és el que fa que el mirall del sèrie existeixi, i tancar-la el treu (docs/50).
@@ -962,9 +966,18 @@ void test_a_session_of_the_shell_is_a_shell_with_three_pipes(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::shell::session_read_error(id, said, sizeof(said)) > 0, said);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "unknown command: no_existeix"), said);
 
-  // **One at a time**, and the second one is told why instead of waiting for a session that may never come.
-  TEST_ASSERT_EQUAL_UINT8(0, kernel::shell::open_session(why, sizeof(why)));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(why, "already a session"), why);
+  // **Tres alhora, i la quarta es diu que no** (0.192.42, l'amo: *«kMaxSessions = 3»*): the door was written when one session
+  // filled the board, i el que diu la frase que la quarta rep és quantes n'hi caben —una sessió que espera una altra que potser no
+  // vindrà és el que la porta no fa (docs/30, docs/75).
+  const uint8_t second = kernel::shell::open_session(why, sizeof(why));
+  TEST_ASSERT_TRUE_MESSAGE(second > 0, why);
+  TEST_ASSERT_TRUE_MESSAGE(second != id, "the second session is the first one");
+  const uint8_t third = kernel::shell::open_session(why, sizeof(why));
+  TEST_ASSERT_TRUE_MESSAGE(third > 0, why);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, kernel::shell::open_session(why, sizeof(why)), why);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(why, "sessions at a time"), why);
+  kernel::shell::close_session(second);
+  kernel::shell::close_session(third);
 
   // **`exit` closes the session from the inside**, which is how a shell is left, and the pipes go with it.
   TEST_ASSERT_TRUE(kernel::shell::session_write(id, "exit\n", 5));

@@ -118,12 +118,19 @@ local kBarH = 6
 -- llaçador tornava a llegir i a descodificar totes les icones a cada arrencada. Ara el pressupost és el bloc: es demana el
 -- que calgui (el bloc creix, el nucli ho permet), i si ni així no hi cap —una placa sense memòria— s'escriuen les línies
 -- senceres que hi caben i prou, en lloc de no escriure-ne cap (docs/30, docs/75).
-local kCacheSteps = { 32768, 24576, 16384, 8192, 1544 }
+-- **El bloc ha de cabre-hi tota la pàgina i no només la llista** (0.200.23). Fins avui el primer pas era **32 KB**, que és
+-- el text dels quaranta-un noms i **dotze imatges**: les altres vint-i-nou es tornaven a llegir i a descodificar a cada
+-- tornada —uns setanta mil·lisegons cadascuna, mesurats amb els temps del maquinari—, o sigui **dos segons i mig per obrir
+-- el llançador** que el bloc ja tenia. El que costa un bloc és el nombre de fitxers i no els bytes: una lectura de 128 KB
+-- és un sol fitxer (uns 250 ms al model) i vint-i-nou lectures d'icona són vint-i-nou fitxers (~2 s). **I el bloc només
+-- s'escriu quan els bytes canvien** (`park_block` compara el hash i la mida), o sigui que fer-lo gros no fa escriure'l més
+-- vegades: una app instal·lada, una versió que es mou, i prou (docs/30, docs/75).
+local kCacheSteps = { 131072, 98304, 65536, 32768, 24576, 16384, 8192, 1544 }
 local kCacheMagic = 'HEC3'
 local kCacheHead = 8
 -- **Quantes imatges vol la pàgina** quan el bloc encara no en té cap de decidida: és el que es demana en créixer, i no un
 -- sostre del text (docs/75).
-local kWantedPictures = 12
+local kWantedPictures = 48
 -- **La icona de sèrie no es desa** (0.190.279): 31 de les 32 apps del disc diuen `res/icon.png` i el camí absolut que en fa
 -- la porta repeteix a cada línia el nom de l'app que ja hi és —802 B dels 1 697, gairebé la meitat de la llista—. Un camp
 -- buit vol dir aquesta, i es torna a escriure en llegir; `-` vol dir que el manifest no en nomena cap.
@@ -1113,6 +1120,12 @@ end
 -- a person reads and the picture to press. An app that turns out to be a launcher of its own, or one of another board,
 -- leaves the page and the page is laid out again without it when the queue is over; one whose manifest cannot be read
 -- keeps its name and its letter and says why, which is the only thing this page can honestly do.
+-- **Quantes apps es demanen en un torn** (0.200.23): one app per turn was a paint of one cell per app —two hundred and fifty
+-- milliseconds of glass each— plus the fifty of the turn, o sigui **mig segon per app** i vint-i-dos segons per a quaranta-
+-- una. The disk is the same in a batch and the glass pays the union of the cells that arrived, so four a turn is the number
+-- that keeps the page growing in sight of a person without a paint per cell (docs/30, docs/50).
+local kQueuePerTurn = 4
+
 local function step()
   local id = queue[head]
   head = head + 1
@@ -1337,7 +1350,9 @@ if from_cache then
   by_usage(ids)
   fill_from(ids)
   -- **I el que ha vingut del bloc es comprova, una app per torn**: the version of each record against the version the disk
-  -- says, because a page that comes back whole can still be a page of yesterday's apps (0.189.22, docs/30).
+  -- says, because a page that comes back whole can still be a page of yesterday's apps (0.189.22, docs/30). **I no es pot
+  -- estalviar amb cap número**: un manifest canvi sense que la porta ho vegi —un fitxer copiat a la targeta, una app
+  -- reconstruïda al mateix lloc—, o sigui que el que la pàgina ha de preguntar és el disc (docs/30, docs/40, docs/75).
   for i = 1, #ids do
     if cached[ids[i]] ~= nil then verify[#verify + 1] = ids[i] end
   end
@@ -1466,11 +1481,18 @@ while true do
     build()
     painted = true
   elseif head <= #queue then
-    step()
-    -- **The bar moves with the turn it has just taken**: one app of the queue is one step of the strip, and the cell it
-    -- filled is painted in the same present (0.186.2).
+    -- **Un grapat per torn i un sol pintat** (0.200.23): four apps of the queue and one present for the four cells, which is
+    -- where the seconds of a cold start were going —one cell painted per app, forty-one times—.
+    local took = false
+    for _ = 1, kQueuePerTurn do
+      if head > #queue then break end
+      step()
+      took = true
+    end
+    -- **The bar moves with the turn it has just taken**: four apps of the queue are four steps of the strip, and the cells
+    -- they filled are painted in the same present (0.186.2).
     if bar ~= nil then bar.value = queue_percent() end
-    painted = true
+    if took then painted = true end
   elseif not checked then
     checked = true
     if reconcile() then

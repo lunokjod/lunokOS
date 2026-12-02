@@ -881,7 +881,9 @@ static void test_a_drag_down_from_the_bar_pulls_out_the_card_of_the_system() {
   TEST_ASSERT_FALSE(kernel::panel::open());
   // **La targeta fa les files del seu contingut i no un terç del vidre** (0.192.25): la fila de dalt, l'aire, la fila de les
   // ràdios i el mànec amb la seva línia són dues-centes quaranta files, i el terç només hi torna en un vidre més baix que això.
-  TEST_ASSERT_EQUAL_UINT16(240, kernel::panel::height());
+  // **Dues-centes seixanta des que la fila de les ràdios en fa cent** (0.199.x, el terminal del cable: `kSwitchH` era vuitanta),
+  // que és la mateixa regla de la 0.192.25 —la targeta fa les files del seu contingut— amb el contingut d'avui (docs/30, docs/50).
+  TEST_ASSERT_EQUAL_UINT16(260, kernel::panel::height());
 
   // **Twenty rows of the chip are the bar's** —the view starts at forty-eight— **and the finger goes a hundred down**:
   // a pull and not a drawing, so the card comes out and the page never learns that a hand was on it (docs/30).

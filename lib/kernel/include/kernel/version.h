@@ -16739,7 +16739,86 @@ namespace kernel {
 //     —o que donen una vista enrere— són tocs i una pàgina que gira amb un toc els fa malbé (docs/46, C3).
 //   - **Els tres tocs del sistema hi són i el lector no els desactiva**: no crida `touch.triple_tap_close` i el seu manifest no és
 //     d'administrador, o sigui que `leave_one_page` els rep com a qualsevol altra app (docs/30, docs/46, D1).
-static const char kVersion[] = "0.200.21";
+// **El ritme del panell es quedava a vint per sempre** (0.200.21, trobat revisant la 0.200.19 i provat amb l'aritmètica del rellotge): the
+// settle decided the burst with `now_ms >= last_finger_ms_ ? now - last : 0`, and that guard breaks the very case the file wants to
+// express. `set_adaptive_scan(true)` leaves the mark **five seconds in the past** (`now - kGt911HoldFastMs`), and `touch::boot` pushes
+// that switch on **every** boot, at about six hundred milliseconds of uptime: the subtraction wraps through zero, the mark becomes
+// 4 294 962 896, `now >= last` is false for ever and `since` is zero on every turn —o sigui que el panell es quedava a vint hertzs
+// fins que un dit el tocava, que és exactament el contrari del terra que la funció ha de donar—. La resta sense signe fa la volta bé
+// i diu el que toca: la marca de fa cinc segons dona cinc mil·lisegons o més (terra de deu) i la d'un dit acabat de llegir dona zero
+// (escomesa de vint) (docs/50, docs/95).
+//
+// **I dues frases que ja deien el que el lector ja no fa** (0.200.21): the header of the app still said that a finger on the right half
+// of the page is the next one —out since 0.200.21, and the three taps of the system are taps too— i el C7 de docs/46 encara hi feia
+// arribar a la portada «amb un toc a l'esquerra».
+// **0.200.23 — el llançador torna d'una app en mig segon** (l'amo: *«hem d'accelerar l'app home_eink, es massa lenta. Quins canvis
+// faríes?»*, i després *«fes-ho»*). Mesurat amb el model de cost de l'emulador pagant els temps del maquinari: una arrencada freda
+// passava de vint segons i el retorn d'una app era de dos coma vuit segons de construcció de la pàgina més tota la resta.
+//   - **El bloc de la memòria és el de la pàgina sencera** (docs/30, docs/75): the cache asked for 32 KB and that is the text of
+//     forty-one names and **twelve pictures**, so every return read and decoded the other twenty-nine from the disk again
+//     —seventy milliseconds each—. It now asks for 128 KB —forty-eight pictures at four bits, which is the two pages of the grid and
+//     the ring's— and the return finds every picture it needs inside it. What a block costs is the number of **files** and not the
+//     bytes —128 KB is one read, twenty-nine icons are twenty-nine—, i el bloc només s'escriu quan els bytes canvien, o sigui que
+//     fer-lo gros no el fa escriure més vegades (docs/30, docs/75).
+//   - **La cua es buida de quatre en quatre** (docs/30, docs/90): the loop asked for one manifest per turn, so a cold start painted
+//     one cell of glass per app —two hundred and fifty milliseconds each— forty-one times. It now asks four and presents once per
+//     turn, which is the union of the cells that arrived, and the paints of a whole cold start fall from forty-one to four.
+// **I el que NO es fa, perquè s'ha provat i no paga**: escalar les icones a la memòria —`canvas:image` d'un `ICS1` costa el mateix
+// amb 589 B que amb 2 774 B, o sigui que el cost és per fitxer i no per byte (docs/40)—, i saltar-se la passejada de versions amb un
+// número de la porta: un manifest pot canviar sense que la porta ho vegi (un fitxer copiat a la targeta), i el que la pàgina ha de
+// preguntar és el disc (docs/30, docs/40).
+// **0.200.24 — els tres tocs no tanquen el llibre** (l'amo: *«desactiva els 3 tocs per tancar l'app de reader epub»*). El gest
+// era del sistema i la pàgina no el veia: la 0.200.21 va haver de treure el toc que girava la pàgina justament perquè els tres
+// tocs que tanquen l'app són tocs també.
+//   - **El lector se'ls demana** amb `touch.triple_tap_close(false)` al capdamunt del seu fitxer —la porta que ja fan servir els
+//     jocs i el candau, i no el paquet `admin`, que aquesta app no porta—: el `triple` queda a la cua i el sistema no tanca res
+//     (docs/30, docs/46 C3).
+//   - **I el que en fa és el que el sistema en feia, menys l'últim pas**: amb el gest a la mà, `ui::poll_full_screen` ja no el
+//     pren, o sigui que el lector ha de tornar la barra ell mateix quan té la pantalla sencera (`ui.full_screen(false)` i el seu
+//     `on_resize`), i un menú o un índex que hi hagi a sobre se'n va amb els tres tocs. **El llibre es queda obert**, i les portes
+//     de sortida són la pinça —que obre la targeta del sistema—, els tres tocs de la tecla del mig i el menú del sistema.
+//   - **I el gest torna a ser de tothom quan l'app s'acaba** (`ui::give_back_the_glass`, 0.189.101): el cas nou de la suite ho
+//     comprova, i també que **sense la crida el lector es tanca al tercer toc**, que és el que fa que el cas sigui decisiu.
+// **0.200.25 — el monitor no filtra el que la placa escriu** (l'amo: *«no deixa veure ansi»*, amb `pio device monitor` i una T5
+// E-Paper S3 Pro al darrere). El filtre de sèrie de PlatformIO acoloreix pel seu compte i reescriu els finals de línia, i els codis
+// d'escapament d'aquest sistema —que només surten si el terminal contesta la sonda, o amb `ansi on`— hi arribaven tallats o doblats.
+//   - **`monitor_filters = direct` a les sis bandes**: el filtre que dona els bytes de la placa al terminal tal com arriben. Les dues
+//     que ja el tenien (l'ATOM i la Paper) no es toquen i les quatre que no (la matriu, el devkit, el koala i el T5S3) el reben amb
+//     la mateixa frase, o sigui que una placa nova no ha de recordar-se'n (docs/50, docs/80, docs/85).
+//   - **I no és el mateix que un terminal**: `pio device monitor` no contesta la sonda d'amplada ni la de color, o sigui que la placa
+//     segueix escollint text pla fins que una persona diu `ansi on`; el que aquesta línia arregla és que, quan els codis surten, el
+//     terminal els vegi sencers (docs/50, docs/85).
+// **0.200.26 — el sudoku, amb el dit i prou** (l'amo: *«fem una app nova, sudoku, un joc. Fes-lo totalment tàctil, sense teclat»*).
+// `apps/sudoku` és un joc de debò i no una pàgina: la graella es tria amb un toc i la xifra amb un altre.
+//   - **El taulell, el coixí de deu tecles i el peu**: the nine by nine above, the row of ten keys under it —the nine digits and
+//     the eraser— and three doors at the foot (`New`, the name of the level, `Pencil`). Cap teclat i cap dial: un joc en una placa
+//     on l'única entrada és un dit (docs/30, docs/45).
+//   - **El puzle és una graella resolta amb forats** (a solved grid of the book and the lowest `taken` cells of a congruential
+//     hash): no generator with a uniqueness check, perquè això és feina d'un llibre i no d'un joc, i el que valida la pàgina és la
+//     regla —cap xifra repetida a la fila, a la columna ni al quadre— i no una solució que el joc tingui a la butxaca. El número de
+//     la partida tria els forats, o sigui que la mateixa partida torna a ser la mateixa graella (docs/45).
+//   - **La partida és dada i la forma és `state`** (docs/30, docs/45): the values, the clues and the pencil marks live in
+//     `fs.data('game.txt')` and come back where they were; the cell with the ring and the pencil switch go to `sys.session('state')`,
+//     with the guard of 0.192.55 for a block the allocator has taken.
+//   - **I els tres tocs no tanquen la partida** (0.190.254): the page reads every tap, so the gesture is hers and the ways out are
+//     the middle key and the card of the system.
+// **0.200.27 — el sudoku diu per què no escriu** (l'amo: *«no puc posar cap número al tauler»*). El joc escrivia, però **quan
+// no podia no ho deia**: una casella que és pista i una xifra premuda sense cap cercle a la graella tornaven en silenci, o sigui que
+// el dit no sabia si havia arribat (mesurat a l'emulador amb el ratolí, on el camí sencer funciona: triar una casella buida, prémer
+// un 5 i veure el número, el comptador i els companys marcats).
+//   - **La banda del títol diu el que ha passat** —`Pick a cell first` i `That one is a clue`— fins al toc següent, que és el que
+//     fa la pàgina quan el que el dit demana no es pot fer (docs/30, docs/45).
+//   - **I es renta sencera** (`gc16` i no `du`): a two level pass only puts the new ink where the page changed, o sigui que una
+//     paraula que s'escurça deixava les lletres de l'anterior a sota i el títol es llegia com la barreja de les dues paraules; un
+//     `gld16` les deixava a mitges. És una banda de trenta-dues files i el flaix no es veu (docs/50, docs/92).
+// **0.200.28 — el retrat del sudoku i el que es veu mentre arrenca** (l'amo: *«fes captura de pantalla per l'app sudoku»* i
+// *«les captures van al directori shots»*). Dues coses i cap al disc de la placa:
+//   - **`res/shots/01.png`**: la pàgina sencera, treta de l'emulador amb `--gui` sobre un Xvfb propi (592 × 960, 6,7 kB), que és el
+//     lloc que la botiga mira per als retalls de la fitxa —`res/shots` i no una carpeta d'aquest arbre—, i **`make_disk` la deixa
+//     fora** (`ignore_patterns("shots", "shoots")`, 0.200.5), o sigui que no viatja a la imatge de la placa (docs/41).
+//   - **`res/splash.png`** (256 × 471) fet amb `tools/app_splash.py` a partir de la icona i el títol, i el manifest ja el nomena: és
+//     el que surt al vidre mentre l'app carrega, i el primer que veu qui la mira de lluny (docs/40, docs/50).
+static const char kVersion[] = "0.200.28";
 }  // namespace kernel
 
 #endif  // LUNOK_KERNEL_VERSION_H

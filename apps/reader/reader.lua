@@ -15,14 +15,15 @@
 -- (docs/46, B4) — a chapter of a book is a few dozen pages and walking them is cheaper than keeping a table that
 -- the screen would have to be told about anyway.
 --
--- **The frame of the page is the frame of the paper's reader** (0.140.0): a finger on the right half of the page is the
--- one after this one and on the left half the one before (C3), the book says it is being opened in a turn of its own
--- (C8), what the page will cost is decided from the tones the two pages have (C10), a book that will not open is a
--- notice on the shelf and not a line of the console (C12), and the words and the titles have a face each (C13).
+-- **El gest que gira la pàgina és la fregada** (0.200.21, docs/46 C3): esquerra i dreta la pàgina i amunt el principi del
+-- capítol, i les tecles quan la pàgina està entrada. **Un toc no gira res** —i els tres tocs tampoc no tanquen l'app des de la
+-- 0.200.24: són d'aquesta pàgina i el que fan és treure el que hi hagi a sobre— i només té una feina: **al peu, que obre el
+-- menú** (0.200.20, C4). El llibre diu que s'està obrint en un torn seu (C8), el que
+-- costarà la pàgina es decideix pels tons que tenen les dues pàgines (C10), un llibre que no s'obre és un avís al prestatge i
+-- no una línia de la consola (C12), i les paraules i els títols tenen una cara cada (C13).
 --
--- What it does not do, said here so nobody looks for it: **the cells of the shelf are words and not pictures** —the
--- cache of a book is written beside it since 0.146.0 (C11) and no cell reads it back yet (C16); the cache is for the app
--- that will draw it—.
+-- **I el prestatge són cel·les amb la caràtula** (0.200.18, C16): cada cel·la és un `ui.grid_entry` amb un canvas que pinta el
+-- cau del llibre i un label amb el títol, i el clic de la cel·la és el que obre el llibre.
 
 local caps = sys.caps()
 -- **The app is more than one file** (0.149.0, docs/46 D6): `require` reads these from the folder the app was installed
@@ -36,6 +37,15 @@ if not caps.display then
   console.print('reader: this board has no glass')
   return
 end
+
+-- **Els tres tocs no tanquen aquesta app** (0.200.24, l'amo: *«desactiva els 3 tocs per tancar l'app de reader epub»*): the gesture
+-- is the system's —on a page that is the only one it closes the app, and on a page with the whole glass it puts the bar back— and
+-- this page reads every touch of the book, so the third one ended a book in the middle of a paragraph. `touch.triple_tap_close(false)`
+-- asks for it the way the games and the lock screen do, without the `admin` package (docs/30), and **the page then does with the
+-- gesture what the system did and not its last step**: a menu or an index that is up goes away, a page that has the whole glass
+-- gives the bar back, and a page that has neither is left alone. **Els tres tocs de la tecla del mig i la pinça no els toca
+-- ningú** —those are still the ways out of a book, and the system takes them back when the app ends— (docs/46, C3 and D1).
+if touch ~= nil and touch.triple_tap_close ~= nil then touch.triple_tap_close(false) end
 
 -- **The whole glass is the person's choice and not this app's** (0.151.11, docs/46 D1 and C4): the bar of the system
 -- keeps its forty-eight rows at start-up like in every other app, and asking for all of it is the **`Full screen` entry
@@ -1382,6 +1392,20 @@ local function on_gesture()
 
   local gesture = touch.gesture()
   if gesture == nil then return end
+
+  -- **Els tres tocs són d'aquesta pàgina** (0.200.24, docs/46 C3 and D1): the system was asked for the gesture at the top of this
+  -- file, so what is left is to do its two jobs here —a card that is up goes away, and a page that has the whole glass gives the
+  -- bar back, which is what `on_resize` then draws again—. **El que no fa és tancar el llibre**, que és el que l'amo demanava.
+  if gesture.kind == 'triple' then
+    if index_list ~= nil then
+      close_index()
+    elseif menu ~= nil then
+      close_menu()
+    elseif ui.full_screen ~= nil and ui.full_screen() then
+      ui.full_screen(false)
+    end
+    return
+  end
 
   -- **The finger that chose a row belongs to the row** (docs/46, C14): the system answered the press and the same
   -- finger arrives here once more, and a page turned by it would be a page nobody asked for.
