@@ -2794,6 +2794,10 @@ lluna, 0.189.25) o **`lock`** (el candau, 0.189.150). La dibuixa el nucli, en do
 és del joc no en dibuixa cap** |
 | `button.icon_side` | `'above'`, `'left'` o `'right'` | **On va la marca quan el botó també porta paraula** (0.185.3): a sobre (`'above'`, per defecte), a l'esquerra del títol o a la dreta. La marca es queda un quadrat de l'alçada de la cara i la paraula es centra a la resta, o sigui que en un botó més ample que alt les dues coses van de costat. **Un botó sense títol té la marca al mig** i aquest camp no es llegeix |
 
+- **El títol es queda setze píxels a cada banda** (0.200.36): la paraula es centra dins de `width - 32`, que és el mateix marge
+  que guarda el `tag`, i un botó que no hi arriba **talla el mot amb `...`**. Deu tecles en una fila de 540 píxels deixen catorze per
+  a la xifra i surten tallades; cinc per fila la deixen sencera. És el que va fer que el sudoku i el kakuro posessin el teclat en
+  dues files de cinc en comptes d'una de deu (docs/30, docs/90).
 - **Un botó sense vores és la seva marca** (0.185.0, l'amo: *«vull que siguin UIButton, però sense vores (afegir propietat al botó
   si no la te ja) i amb una imatge/icona com a contingut»*): `framed = false` treu la vora i l'ombra, i `icon` hi posa una de les
   vuit marques que el sistema sap dibuixar, de manera que una clau de la targeta de la barra i un botó d'una app són **el mateix

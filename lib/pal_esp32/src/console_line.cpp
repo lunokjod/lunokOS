@@ -7,6 +7,7 @@
 // també ha de pintar el vidre, moure el cursor d'una app i atendre el tàctil. O sigui que qui espera la línia és una tasca i el que
 // espera el torn és la cua (docs/30, docs/50).
 #include "esp32/console_line.h"
+#include "esp32/stack.h"  // on pot viure la pila d'una tasca, segons el xip (0.200.35)
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -487,11 +488,17 @@ bool start_the_line_editor(const char* const* names, uint8_t count) {
   register_the_names(names, count);
   // **I la pila de l'editor, a la memòria extra** (0.192.95, l'amo: *«a pal_line l'editor de linenoise no es pot asignar a unaltra ram?»*): sí
   // que es pot, i és el que més val la pena d'aquest fitxer, perquè són vuit kilobytes. Una pila de tasca no és codi ni res que un perifèric
-  // llegeixi per DMA: la IDF ho permet (`CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY=y`) i el que cal —que la TCB sigui interna— ho fa
-  // ella sola. **Si la PSRAM no en té, es fa de la de sempre**: l'editor no pot deixar d'existir perquè la casa gran era plena, i aleshores
-  // el que es diu al registre és que la pila és a la RAM del xip (docs/50, docs/75).
-  bool lined = xTaskCreateWithCaps(&line_trampoline, "pal_line", kTaskStack, nullptr, kTaskPriority, &g_task,
-                                   MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
+  // llegeixi per DMA: el que cal —que la TCB sigui interna— ho fa la IDF ella sola.
+  //
+  // **Però només on el xip ho permet** (0.200.35): a l'S3 `CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` és `y` i la pila hi va; a l'ESP32 és
+  // `n` i `xTaskCreateStaticPinnedToCore` crida `abort()` si la pila no és interna, o sigui que demanar-la-hi és la placa que no arrenca
+  // (mesurat a la Paper, amb `pal_tx` a la traça). **Si la PSRAM no en té —o no es pot—, es fa de la de sempre**: l'editor no pot deixar
+  // d'existir perquè la casa gran era plena, i aleshores el que es diu al registre és que la pila és a la RAM del xip (docs/50, docs/75).
+  bool lined = false;
+  if (hal::the_stack_can_be_in_the_extra()) {
+    lined = xTaskCreateWithCaps(&line_trampoline, "pal_line", kTaskStack, nullptr, kTaskPriority, &g_task,
+                                MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
+  }
   const bool in_the_extra = lined;
   if (!lined) {
     lined = xTaskCreate(&line_trampoline, "pal_line", kTaskStack, nullptr, kTaskPriority, &g_task) == pdPASS;

@@ -26,8 +26,7 @@ local kInk = 0
 local kOurs = 4
 local kThin = 8
 local kMark = 12
-local kSoft = 10
-local kPadKeyH = 84
+local kPadKeyH = 64
 local kPadGap = 6
 local kFootH = 48
 local kStateBytes = 1024
@@ -179,6 +178,15 @@ end
 local W, H = 0, 0
 local cell, bx, by, rowH, guessY, padY, keyW, footY = 0, 0, 0, 0, 0, 0, 0, 0
 
+-- **Les sis tecles, les dues portes del peu i la línia del títol són controls i no dibuixos** (0.200.36, l'amo: *«les apps noves no usen
+-- UI, veig molts botons falsos fets manualment»*): `ui.button` i `ui.label`, o sigui que el sistema els dona el pes del marc, el relleu
+-- del premut i la seva cara, i la banda del títol s'esborra sola quan la paraula canvia. **Es `focusable = false`** com a l'Snake i al
+-- Tetris: la pàgina llegeix el dit a `tap_at` i el dial no hi ha de fer res (docs/30, docs/45, docs/90).
+local title_ctl, pad_ctl, check_ctl, new_ctl = nil, {}, nil, nil
+-- **La col·locació va aquí dalt i el cos aquí baix** (i per això la declaració va davant): a Lua una `local function` que ve després
+-- no existeix per a qui la crida abans, i el que sortiria és `attempt to call a nil value` a la primera pàgina (docs/30).
+local place_the_controls
+
 local function say(x, y, w, text, scale, level, mode)
   ui.text(x + (w - ui.text_width(text, scale)) // 2, y, text, scale, level, mode)
 end
@@ -194,15 +202,18 @@ local function measure(w, h)
   padY = guessY + rowH + m
   keyW = math.max(16, (w - 2 * m - (kFaces - 1) * kPadGap) // kFaces)
   footY = padY + kPadKeyH + m
+  place_the_controls()
 end
 
-local function paint_title(mode)
-  local m = math.max(6, W // 30)
-  ui.rect(0, 0, W, by - m, kPaper, mode)
+-- **El que diu el títol, al label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, o
+-- sigui que la paraula d'abans no queda sota la nova —que era el que passava dibuixant-la (docs/30, docs/50, docs/92).
+local function say_the_title()
+  if title_ctl == nil then return end
   local word = string.format('%d of %d rows', #played, kRows)
   if solved() then word = 'Solved!' elseif out_of_rows() then word = 'Out of rows' end
   if said ~= '' then word = said end
-  say(m, m // 2, W - 2 * m, 'Mastermind - ' .. word, 2, (solved() or out_of_rows()) and kInk or kThin, mode)
+  title_ctl.text = 'Mastermind - ' .. word
+  title_ctl.color = (solved() or out_of_rows()) and kInk or kThin
 end
 
 -- **Una bala**: filled with the digit in paper, or an empty box for a slot that has no digit yet.
@@ -241,34 +252,68 @@ local function paint_board(mode)
   end
 end
 
-local function paint_pad(mode)
+-- **Les sis tecles i les dues portes, fetes i col·locades** (0.200.36): one call on the first page and another on every resize. El
+-- sistema en pinta el marc, el títol i la premsa del dit, i el dit el llegeix `tap_at` com abans (docs/30, docs/90).
+function place_the_controls()
   local m = math.max(6, W // 30)
-  for n = 1, kFaces do
-    local x = m + (n - 1) * (keyW + kPadGap)
-    ui.rect(x, padY, keyW, kPadKeyH, kSoft, mode)
-    local line = ui.line_height(4)
-    say(x, padY + (kPadKeyH - line) // 2, keyW, tostring(n), 4, kInk, mode)
+  if title_ctl == nil then
+    title_ctl = ui.label(W, by - m)
+    if title_ctl ~= nil then
+      title_ctl.align = 'center'
+      title_ctl.valign = 'middle'
+      title_ctl.scale = 2
+      title_ctl.background = kPaper
+      title_ctl.color = kThin
+    end
+  else
+    title_ctl:resize(W, by - m)
   end
-end
+  if title_ctl ~= nil then title_ctl:place(0, 0) end
 
-local function paint_foot(mode)
-  local m = math.max(6, W // 30)
+  for n = 1, kFaces do
+    if pad_ctl[n] == nil then
+      pad_ctl[n] = ui.button(keyW, kPadKeyH)
+      if pad_ctl[n] ~= nil then
+        pad_ctl[n].focusable = false
+        pad_ctl[n].scale = 4
+        pad_ctl[n].title = tostring(n)
+      end
+    else
+      pad_ctl[n]:resize(keyW, kPadKeyH)
+    end
+    if pad_ctl[n] ~= nil then pad_ctl[n]:place(m + (n - 1) * (keyW + kPadGap), padY) end
+  end
+
   local half = (W - 2 * m) // 2
-  local line = ui.line_height(2)
-  local y = footY + (kFootH - line) // 2
-  ui.rect(m, footY, W - 2 * m, kFootH, kPaper, mode)
-  ui.frame(m, footY, half - 4, kFootH, kThin, mode)
-  say(m + 2, y, half - 8, 'Check', 2, kInk, mode)
-  ui.frame(m + half, footY, half, kFootH, kThin, mode)
-  say(m + half + 2, y, half - 4, 'New code', 2, kInk, mode)
+  if check_ctl == nil then
+    check_ctl = ui.button(half - 4, kFootH)
+    if check_ctl ~= nil then
+      check_ctl.focusable = false
+      check_ctl.scale = 2
+      check_ctl.title = 'Check'
+    end
+  else
+    check_ctl:resize(half - 4, kFootH)
+  end
+  if check_ctl ~= nil then check_ctl:place(m, footY) end
+
+  if new_ctl == nil then
+    new_ctl = ui.button(half, kFootH)
+    if new_ctl ~= nil then
+      new_ctl.focusable = false
+      new_ctl.scale = 2
+      new_ctl.title = 'New code'
+    end
+  else
+    new_ctl:resize(half, kFootH)
+  end
+  if new_ctl ~= nil then new_ctl:place(m + half, footY) end
 end
 
 local function paint_all(mode)
   ui.clear(kPaper, mode)
   paint_board(mode)
-  paint_title(mode)
-  paint_pad(mode)
-  paint_foot(mode)
+  say_the_title()
   ui.present(mode)
 end
 
@@ -283,7 +328,7 @@ local function tap_at(x, y)
     if slot > kPegs then slot = kPegs end
     said = ''
     save_state()
-    paint_title('gc16')
+    say_the_title()
     paint_board('du')
     ui.present('du')
     return
@@ -299,7 +344,7 @@ local function tap_at(x, y)
       said = ''
       console.print(string.format('[mastermind] put %d at %d', n, slot == 1 and kPegs or (slot - 1)))
       save_state()
-      paint_title('gc16')
+      say_the_title()
       paint_board('du')
       ui.present('du')
     end
@@ -334,7 +379,7 @@ local function tap_at(x, y)
       paint_all('gc16')
       return
     end
-    paint_title('gc16')
+    say_the_title()
     ui.present('du')
   end
 end

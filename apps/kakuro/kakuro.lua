@@ -27,9 +27,13 @@ local kInk = 0
 local kOurs = 4
 local kThin = 8
 local kMark = 12
-local kSoft = 10
 local kNotes = 6
-local kPadKeyH = 84
+-- **Dues files de cinc tecles i no una de deu** (0.200.36): a button keeps sixteen pixels on each side for its word, o sigui que deu
+-- tecles en una fila de 540 píxels deixen catorze per a la xifra i el botó la talla amb `...`. Amb cinc per fila la xifra hi cap i
+-- de pas és un dit més còmode (docs/30, docs/90).
+local kPadKeyH = 64
+local kPadPerRow = 5
+local kPadRows = 2
 local kPadGap = 4
 local kFootH = 48
 local kStateBytes = 1024
@@ -182,6 +186,29 @@ local function ground()
   return folder
 end
 
+-- **Aquestes tres van aquí dalt i no a sota de `load`** (0.200.36): a Lua una `local function` que ve després no existeix per a qui
+-- la crida abans, i `load()` les cridava o sigui que la segona obertura de l'app queia amb `attempt to call a nil value` (docs/30).
+local function empty_grid()
+  local one = {}
+  for row = 1, kSide do
+    for col = 1, kSide do one[row * 100 + col] = 0 end
+  end
+  return one
+end
+
+local function clear_grid()
+  grids[board] = empty_grid()
+  digits = grids[board]
+  sel = 0
+end
+
+local function open_board(n)
+  if grids[n] == nil then grids[n] = empty_grid() end
+  board = n
+  digits = grids[n]
+  sel = 0
+end
+
 local function save()
   if ground() == nil then return false end
   local body = { 'v2', tostring(board) }
@@ -218,27 +245,6 @@ local function load()
   end
   open_board(n)
   return true
-end
-
-local function empty_grid()
-  local one = {}
-  for row = 1, kSide do
-    for col = 1, kSide do one[row * 100 + col] = 0 end
-  end
-  return one
-end
-
-local function clear_grid()
-  grids[board] = empty_grid()
-  digits = grids[board]
-  sel = 0
-end
-
-local function open_board(n)
-  if grids[n] == nil then grids[n] = empty_grid() end
-  board = n
-  digits = grids[n]
-  sel = 0
 end
 
 -- ---------------------------------------------------------------- the shape of the view (`state`, docs/30)
@@ -282,6 +288,15 @@ end
 local W, H = 0, 0
 local cell, bx, by, padY, keyW, footY = 0, 0, 0, 0, 0, 0
 
+-- **Les deu tecles, les tres portes del peu i la línia del títol són controls i no dibuixos** (0.200.36, l'amo: *«les apps noves no
+-- usen UI, veig molts botons falsos fets manualment»*): `ui.button` i `ui.label`, o sigui que el sistema els dona el pes del marc, el
+-- relleu del premut i la seva cara, i la banda del títol s'esborra sola quan la paraula canvia. **Es `focusable = false`** com a
+-- l'Snake i al Tetris: la pàgina llegeix el dit a `tap_at` i el dial no hi ha de fer res (docs/30, docs/45, docs/90).
+local title_ctl, pad_ctl, clear_ctl, check_ctl, next_ctl = nil, {}, nil, nil, nil
+-- **La col·locació va aquí dalt i el cos aquí baix** (i per això la declaració va davant): a Lua una `local function` que ve després
+-- no existeix per a qui la crida abans, i el que sortiria és `attempt to call a nil value` a la primera pàgina (docs/30).
+local place_the_controls
+
 local function say(x, y, w, text, scale, level, mode)
   ui.text(x + (w - ui.text_width(text, scale)) // 2, y, text, scale, level, mode)
 end
@@ -289,13 +304,15 @@ end
 local function measure(w, h)
   local m = math.max(6, w // 30)
   local title = ui.line_height(2) + m
-  local room = h - title - kPadKeyH - kFootH - 3 * m
+  local padH = kPadRows * kPadKeyH + (kPadRows - 1) * kPadGap
+  local room = h - title - padH - kFootH - 3 * m
   cell = math.max(8, math.min(w - 2 * m, room) // kSide)
   bx = (w - cell * kSide) // 2
   by = title + m
   padY = by + cell * kSide + m
-  keyW = math.max(16, (w - 2 * m - 9 * kPadGap) // 10)
-  footY = padY + kPadKeyH + m
+  keyW = math.max(16, (w - 2 * m - (kPadPerRow - 1) * kPadGap) // kPadPerRow)
+  footY = padY + padH + m
+  place_the_controls()
 end
 
 local function cell_at(row, col)
@@ -324,13 +341,21 @@ local function how_many_wrong()
   return n
 end
 
-local function paint_title(mode)
-  local m = math.max(6, W // 30)
-  -- **La banda es renta sencera i no amb `du`** (0.200.27): two words over each other is a title nobody reads (docs/50, docs/92).
-  ui.rect(0, 0, W, by - m, kPaper, mode)
+-- **El que diu el títol, al label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, o
+-- sigui que la paraula d'abans no queda sota la nova —que era el que passava dibuixant-la (docs/30, docs/50, docs/92).
+local function say_the_title()
+  if title_ctl == nil then return end
   local word = solved() and 'Solved!' or string.format('%d to go', how_many_left())
   if said ~= '' then word = said end
-  say(m, m // 2, W - 2 * m, 'Kakuro - ' .. word, 2, solved() and kInk or kThin, mode)
+  title_ctl.text = 'Kakuro - ' .. word
+  title_ctl.color = solved() and kInk or kThin
+end
+
+-- **I el número del taulell, dit al seu botó**: the foot's third door is the board that is open, and it is the control that says it
+-- —un botó que diu una cosa i fa una altra és un botó que enganya— (docs/30, docs/90).
+local function say_the_boards()
+  if next_ctl == nil then return end
+  next_ctl.title = string.format('Next %d/%d', board, #kBoards)
 end
 
 local function paint_block(row, col, mode)
@@ -397,39 +422,87 @@ local function paint_board(mode)
   end
 end
 
-local function paint_pad(mode)
+-- **Les deu tecles i les tres portes, fetes i col·locades** (0.200.36): one call on the first page and another on every resize, i el
+-- que diu el botó del taulell el posa `say_the_boards`. El sistema pinta el marc, el títol i la premsa del dit (docs/30, docs/90).
+function place_the_controls()
   local m = math.max(6, W // 30)
-  for n = 1, 10 do
-    local x = m + (n - 1) * (keyW + kPadGap)
-    ui.rect(x, padY, keyW, kPadKeyH, kSoft, mode)
-    local word = (n <= 9) and tostring(n) or 'X'
-    local scale = (n <= 9) and 4 or 3
-    local line = ui.line_height(scale)
-    say(x, padY + (kPadKeyH - line) // 2, keyW, word, scale, kInk, mode)
+  if title_ctl == nil then
+    title_ctl = ui.label(W, by - m)
+    if title_ctl ~= nil then
+      title_ctl.align = 'center'
+      title_ctl.valign = 'middle'
+      title_ctl.scale = 2
+      title_ctl.background = kPaper
+      title_ctl.color = kThin
+    end
+  else
+    title_ctl:resize(W, by - m)
   end
-end
+  if title_ctl ~= nil then title_ctl:place(0, 0) end
 
-local function paint_foot(mode)
-  local m = math.max(6, W // 30)
-  local half = (W - 2 * m) // 2
-  local line = ui.line_height(2)
-  local y = footY + (kFootH - line) // 2
-  ui.rect(m, footY, W - 2 * m, kFootH, kPaper, mode)
+  for n = 1, 10 do
+    if pad_ctl[n] == nil then
+      pad_ctl[n] = ui.button(keyW, kPadKeyH)
+      if pad_ctl[n] ~= nil then
+        pad_ctl[n].focusable = false
+        pad_ctl[n].scale = (n <= 9) and 3 or 2
+        pad_ctl[n].title = (n <= 9) and tostring(n) or 'X'
+      end
+    else
+      pad_ctl[n]:resize(keyW, kPadKeyH)
+    end
+    if pad_ctl[n] ~= nil then
+      local row = (n - 1) // kPadPerRow
+      local col = (n - 1) % kPadPerRow
+      pad_ctl[n]:place(m + col * (keyW + kPadGap), padY + row * (kPadKeyH + kPadGap))
+    end
+  end
+
   local third = (W - 2 * m) // 3
-  ui.frame(m, footY, third - 4, kFootH, kThin, mode)
-  say(m + 2, y, third - 8, 'Clear', 2, kInk, mode)
-  ui.frame(m + third, footY, third - 4, kFootH, kThin, mode)
-  say(m + third + 2, y, third - 8, 'Check', 2, kInk, mode)
-  ui.frame(m + 2 * third, footY, third, kFootH, kThin, mode)
-  say(m + 2 * third + 2, y, third - 4, string.format('Next %d/%d', board, #kBoards), 2, kInk, mode)
+  if clear_ctl == nil then
+    clear_ctl = ui.button(third - 4, kFootH)
+    if clear_ctl ~= nil then
+      clear_ctl.focusable = false
+      clear_ctl.scale = 2
+      clear_ctl.title = 'Clear'
+    end
+  else
+    clear_ctl:resize(third - 4, kFootH)
+  end
+  if clear_ctl ~= nil then clear_ctl:place(m, footY) end
+
+  if check_ctl == nil then
+    check_ctl = ui.button(third - 4, kFootH)
+    if check_ctl ~= nil then
+      check_ctl.focusable = false
+      check_ctl.scale = 2
+      check_ctl.title = 'Check'
+    end
+  else
+    check_ctl:resize(third - 4, kFootH)
+  end
+  if check_ctl ~= nil then check_ctl:place(m + third, footY) end
+
+  if next_ctl == nil then
+    next_ctl = ui.button(third, kFootH)
+    if next_ctl ~= nil then
+      next_ctl.focusable = false
+      next_ctl.scale = 2
+    end
+  else
+    next_ctl:resize(third, kFootH)
+  end
+  if next_ctl ~= nil then
+    next_ctl.title = string.format('Next %d/%d', board, #kBoards)
+    next_ctl:place(m + 2 * third, footY)
+  end
 end
 
 local function paint_all(mode)
   ui.clear(kPaper, mode)
   paint_board(mode)
-  paint_title(mode)
-  paint_pad(mode)
-  paint_foot(mode)
+  say_the_title()
+  say_the_boards()
   ui.present(mode)
 end
 
@@ -438,7 +511,7 @@ end
 local function enter(digit)
   if sel == 0 then
     said = 'Pick a cell first'
-    paint_title('gc16')
+    say_the_title()
     ui.present('du')
     return
   end
@@ -453,7 +526,7 @@ local function enter(digit)
   said = ''
   console.print(string.format('[kakuro] put %d at %d,%d', digit, row, col))
   save()
-  paint_title('gc16')
+  say_the_title()
   paint_board('du')
   ui.present('du')
 end
@@ -465,22 +538,27 @@ local function tap_at(x, y)
     local row = (y - by) // cell + 1
     if is_block(row, col) then
       said = 'A block is a clue, not a cell'
-      paint_title('gc16')
+      say_the_title()
       ui.present('du')
       return
     end
     sel = row * 100 + col
     said = ''
     save_state()
-    paint_title('gc16')
+    say_the_title()
     paint_board('du')
     ui.present('du')
     return
   end
 
-  if y >= padY and y < padY + kPadKeyH then
-    local n = (x - m) // (keyW + kPadGap) + 1
-    if n >= 1 and n <= 10 then enter(n <= 9 and n or 0) end
+  local padH = kPadRows * kPadKeyH + (kPadRows - 1) * kPadGap
+  if y >= padY and y < padY + padH then
+    local row = (y - padY) // (kPadKeyH + kPadGap)
+    local col = (x - m) // (keyW + kPadGap)
+    if row >= 0 and row < kPadRows and col >= 0 and col < kPadPerRow then
+      local n = row * kPadPerRow + col + 1
+      if n >= 1 and n <= 10 then enter(n <= 9 and n or 0) end
+    end
     return
   end
 
@@ -494,7 +572,7 @@ local function tap_at(x, y)
     elseif x < m + 2 * third then
       local bad = how_many_wrong()
       said = (bad == 0) and 'All good so far' or string.format('%d cell(s) are off', bad)
-      paint_title('gc16')
+      say_the_title()
       ui.present('du')
     else
       open_board((board % #kBoards) + 1)
@@ -529,8 +607,8 @@ end
 -- guessing where a cell of a board it did not lay out is, i el mateix fa el snake amb el seu camp.
 local function say_where()
   local m = math.max(6, W // 30)
-  console.print(string.format('[kakuro] cell %d at %d,%d, pad %d key %d gap %d m %d', cell, bx, by, padY, keyW,
-    kPadGap, m))
+  console.print(string.format('[kakuro] cell %d at %d,%d, pad %d key %d gap %d m %d rows %d', cell, bx, by, padY, keyW,
+    kPadGap, m, kPadRows))
 end
 
 local view = ui.caps()

@@ -45,6 +45,7 @@
 // **I el registre, que és de la HAL i no d'aquesta casa**: el fil del filferro diu si arrenca o no, i aquesta banda ja en parla des del
 // terminal (0.190.243, and `console_line.cpp` in this same library does the same) (docs/50).
 #include "hal/log.h"
+#include "esp32/stack.h"  // on pot viure la pila d'una tasca, segons el xip (0.200.35)
 #include <hal/uart_ll.h>
 // **`sdkconfig.h` explícit**: en una llibreria del projecte no arriba sol, i el que hi ha aquí a sota és un `#if` sobre un símbol seu
 // (docs/45). **El de la consola**, que diu si aquesta banda parla per la UART o pel USB-Serial-JTAG (docs/50).
@@ -181,8 +182,14 @@ class LunokSerial {
     }
     // **I les dues tasques del cable, també** (0.192.95): three and two kilobytes que la RAM del xip no ha de pagar, perquè no són codi ni
     // res que un DMA hagi de llegir; si la PSRAM no en té, es fan de la de sempre (docs/50, docs/75).
-    bool wired = xTaskCreateWithCaps(&LunokSerial::wire_trampoline, "pal_tx", kWireStack, this, kWirePriority, nullptr,
-                                     MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
+    // **I només on el xip ho permet** (0.200.35): a l'ESP32 `CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` és `n` de sèrie i
+    // `xTaskCreateStaticPinnedToCore` crida `abort()` si la pila no és interna —la Paper no arrencava per això mateix, amb aquesta
+    // tasca a la traça—; a l'S3 és `y` i la pila va a la memòria extra com sempre (docs/50, docs/75).
+    bool wired = false;
+    if (hal::the_stack_can_be_in_the_extra()) {
+      wired = xTaskCreateWithCaps(&LunokSerial::wire_trampoline, "pal_tx", kWireStack, this, kWirePriority, nullptr,
+                                  MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
+    }
     const bool in_the_extra = wired;
     if (!wired) {
       wired = xTaskCreate(&LunokSerial::wire_trampoline, "pal_tx", kWireStack, this, kWirePriority, nullptr) == pdPASS;
@@ -574,8 +581,13 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     if (q_ == nullptr) return false;
     // The reader only looks at how many bytes are waiting and posts an event.
     // It never reads them: only the kernel reads the console.
-    bool reading = xTaskCreateWithCaps(&EspSystem::reader_trampoline, "pal_rx", 2048, this, 1, nullptr,
-                                       MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
+    // **I el lector, per la mateixa porta** (0.200.35): dues d'un sol tipus de tasca amb el mateix defecte serien dues maneres de no
+    // arrencar, o sigui que la pregunta és la mateixa (docs/50, docs/75).
+    bool reading = false;
+    if (hal::the_stack_can_be_in_the_extra()) {
+      reading = xTaskCreateWithCaps(&EspSystem::reader_trampoline, "pal_rx", 2048, this, 1, nullptr,
+                                    MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
+    }
     const bool in_the_extra = reading;
     if (!reading) {
       reading = xTaskCreate(&EspSystem::reader_trampoline, "pal_rx", 2048, this, 1, nullptr) == pdPASS;

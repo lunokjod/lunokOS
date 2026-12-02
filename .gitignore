@@ -27,6 +27,11 @@ data/data/
 # The pages `http` saved when they did not fit in memory: a download is somebody's file and not code.
 data/http/
 
+# **El que deixa una sessió de proves** (0.200.36): les sortides de consola i els registres d'una app a l'emulador —`*.out`,
+# `*.log`— no són font ni documentació, són el que es va llegir per trobar un error. Un `git add -A` els hi va posar un cop i el
+# repositori no els ha de guardar (l'amo: *«soluciona-ho»*).
+.agent/
+
 # Leftovers of an older layout, kept next to the repository and never built.
 OLD/
 DevelNotes.md

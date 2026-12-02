@@ -456,12 +456,18 @@ local function paint_now()
 
   if temp ~= nil then
     local big = degree(temp)
-    -- **El cel, dibuixat** (0.199.9): la icona de la resposta al costat del grau gran, tan alta com la línia del grau. `mask`
-    -- deixa el paper on el PNG és transparent, que és el que aquests dibuixos tenen a les cantonades (docs/30).
+    -- **El cel, dibuixat damunt d'una placa de tinta** (0.200.37): the icon of the answer is the service's own PNG —a white
+    -- cloud with a grey shadow— i sobre el paper d'aquesta pàgina **no es veia**: el núvol blanc era blanc sobre blanc i
+    -- només en quedava l'ombra, que és el que l'amo va veure com una zona que no es refrescava (l'amo: *«no mostra bé les
+    -- icones de temps a la pestanya Now»*). Amb la placa girada, el blanc del dibuix és el paper i el que no hi és és la tinta,
+    -- que és la mateixa regla que el `mask` ja feia amb la transparència (docs/30, docs/50).
     local left = Margin
     local skin = skin_of(word(skyp, 'icon'))
     local side = ui.line_height(kBig) + 6
-    if skin ~= nil and ui.image(Margin, y + 4, skin, side, side, nil, true) then left = Margin + side + 14 end
+    if skin ~= nil then
+      ui.rect(Margin, y + 2, side, side, INK)
+      if ui.image(Margin + 5, y + 7, skin, side - 10, side - 10, nil, true) then left = Margin + side + 14 end
+    end
 
     ui.text(left, y, big, kBig, INK)
     local says = word(skyp, 'description') or ''
@@ -537,16 +543,187 @@ local function paint_now()
 end
 
 --[[
-ELS DIES (0.199.7): **el resum de cada dia surt de les seves peces i no s'inventa** —la mínima de les peces, la màxima, la pluja
-sumada, el vent més fort amb la seva direcció i el cel que més s'ha dit— i la fila en duu tot el que el servei dona d'aquell dia
-(docs/30).
+**UNA GRÀFICA ÉS EL QUE AQUESTA PÀGINA SAP DIBUIXAR** (0.200.37, l'amo: *«Mostra "Days" amb gráfiques, no com una llista»* i
+*«La pestanya "Hours" es horrible, un simple log, mostra-ho gràficament»*). Una gràfica és el títol, el número més alt i el més
+baix de l'escala a l'esquerra, la ratlla del terra, i cada sèrie com **una línia amb els seus punts i els seus números**.
+
+**Res de graella i res de gris clar** (0.199.6, l'amo: *«NO USIS COLOR GRIS CLAR»*): el que fa llegir una gràfica en aquest
+vidre és la forma de la línia i el número de sobre, i un fons ratllat de setze tons és una pàgina que es llegeix pitjor i que
+gasta una passada neta per res (docs/30, docs/50). Dues tintes: la tinta del que es llegeix i el paper.
+
+**La sèrie no inventa cap punt**: el que el servei no ha enviat no es dibuixa i la línia salta la forquilla, perquè un número
+inventat en una gràfica és pitjor que un forat (docs/30).
 ]]
+local function a_segment(xa, ya, xb, yb, level)
+  if xa > xb then xa, xb, ya, yb = xb, xa, yb, ya end
+  local span = xb - xa
+  if span <= 0 then
+    ui.rect(xa, math.min(ya, yb), 1, math.abs(yb - ya) + 1, level)
+    return
+  end
+  -- **Una columna cada vegada** (docs/30): el vidre no té línies, i una recta que baixa tres píxels en deu columnes és deu
+  -- rectangles curts i no una pila de píxels solts.
+  local last = ya
+  for x = xa, xb do
+    local t = (x - xa) / span
+    local y = math.floor(ya + (yb - ya) * t + 0.5)
+    ui.rect(x, math.min(last, y), 1, math.abs(y - last) + 1, level)
+    last = y
+  end
+end
+
 --[[
-ELS DIES (0.199.9): **cada dia és una fila feta per l'app** —una entrada de la llista amb el dibuix del cel a l'esquerra i tres
-línies de números— perquè una fila que el sistema dibuixa a partir de tres textos no pot portar cap imatge, i el cel dibuixat és
-el que una app del temps ha d'ensenyar. Els números surten de les peces del dia i no s'inventen: la mínima i la màxima de les
-peces, la pluja i la neu sumades, la humitat, la pressió, els núvols i la visibilitat mitjanes, la ratxa més forta i **el cel que
-més s'ha dit** —una mitjana de paraules no vol dir res— (docs/30, docs/45).
+**Una gràfica dins una caixa** (0.200.37). El que rep:
+
+  - `top` i `h`: on comença i quant fa, en píxels de la vista;
+  - `title`: la línia de dalt, que diu de què és;
+  - `series`: una llista de `{ values = {…}, where = 'above' | 'below', every = 1, format = '%d' }`;
+  - `under`: una llista de noms per a l'eix horitzontal, un per punt (el que sigui `nil` no s'escriu);
+  - `bands`: els trossos de l'eix que són un dia —una ratlla vertical i el seu nom a dalt a l'esquerra— o `nil`.
+
+El que torna és l'alçada que ha fet servir, perquè tres gràfiques s'apilen sense comptar-ho dues vegades.
+]]
+-- **Un `%d` vol un enter** (0.200.37): the service sends `14.6`, and a format that asks for an integer raises and ends the app —
+-- which is what happened the first time this page was drawn. El que es dibuixa és rodó, i el número que s'escriu és el mateix
+-- que el que s'ha escalat (docs/30).
+local function label_of(fmt, v)
+  if fmt:find('%d', 1, true) ~= nil then v = math.floor(v + 0.5) end
+  return string.format(fmt, v)
+end
+
+local function a_graph(opt)
+  local series = opt.series or {}
+  local n = 0
+  for _, one in ipairs(series) do
+    local count = #one.values
+    if count > n then n = count end
+  end
+  local line_h = ui.line_height(kSmall)
+  if n == 0 or (opt.h or 0) < 4 * line_h then return 0 end
+
+  local lo, hi = nil, nil
+  for _, one in ipairs(series) do
+    for _, v in ipairs(one.values) do
+      if v ~= nil then
+        if lo == nil or v < lo then lo = v end
+        if hi == nil or v > hi then hi = v end
+      end
+    end
+  end
+  if lo == nil then return 0 end
+  -- **Una escala d'un sol valor no és una escala** (docs/30): un dia amb la mateixa humitat a totes les peces s'ha de poder
+  -- dibuixar, i sense un parell de números de marge la línia cauria fora de la caixa.
+  if hi - lo < 0.51 then hi, lo = hi + 1, lo - 1 end
+
+  local top, box_h = opt.top, opt.h
+  local said_hi = label_of(opt.format or '%.0f', hi)
+  local said_lo = label_of(opt.format or '%.0f', lo)
+  local gutter = math.max(ui.text_width(said_hi, kSmall), ui.text_width(said_lo, kSmall)) + 8
+  local x0 = Margin + gutter
+  local x1 = wid - Margin - 6
+  -- **L'aire de cada cosa es compta abans de dibuixar-la** (docs/30): una línia a sobre del títol per al número del punt més
+  -- alt, una a sota del terra per als números de la sèrie de baix —la mínima— i una altra per als noms de l'eix. Sense el
+  -- compte, el número del primer dia queia damunt del número de l'escala i el de l'últim dia damunt del nom de l'eix.
+  local reserve_below = 0
+  for _, one in ipairs(series) do
+    if one.where == 'below' then reserve_below = line_h + 4 end
+  end
+  local names_below = line_h + 6
+  if opt.under2 ~= nil then names_below = names_below + line_h + 3 end
+  local y_title = top
+  local y0 = top + line_h + 6 + line_h + 4
+  local y1 = top + box_h - reserve_below - names_below
+  local y_names = y1 + line_h + 8
+  if y1 - y0 < 12 then return 0 end
+
+  local function at_x(i)
+    if n <= 1 then return (x0 + x1) // 2 end
+    return x0 + math.floor((x1 - x0) * (i - 1) / (n - 1) + 0.5)
+  end
+  local function at_y(v)
+    return math.floor(y1 - (v - lo) / (hi - lo) * (y1 - y0) + 0.5)
+  end
+
+  ui.text(Margin, y_title, opt.title or '', kSmall, INK)
+  ui.text(Margin, y0, said_hi, kSmall, INK)
+  ui.text(Margin, y1 - line_h, said_lo, kSmall, INK)
+
+  -- **Els trossos de l'eix que són un dia**: una ratlla de dalt a baix i el nom a la cantonada, que és el que fa que quaranta
+  -- punts segueixin essent cinc dies i no una corba sense calendari (docs/30).
+  for _, band in ipairs(opt.bands or {}) do
+    local x = at_x(band.at)
+    if band.at > 1 then ui.rect(x, y0, 1, y1 - y0, INK) end
+    if band.says ~= nil and band.says ~= '' then ui.text(x + 3, y0, band.says, kSmall, INK) end
+  end
+
+  -- El terra i el nom de cada punt que en té.
+  ui.rect(x0, y1, x1 - x0, 1, INK)
+  -- **`ipairs` s'atura al primer forat** (0.200.37): a quaranta punts els noms de l'eix són disset i no quaranta, i amb
+  -- `ipairs` només s'escrivia el primer —el `WED` de l'esquerra i res més—. El recorregut és per índex i el buit no s'escriu.
+  local under = opt.under or {}
+  local under2 = opt.under2 or {}
+  for i = 1, n do
+    for row, list in ipairs({ under, under2 }) do
+      local name = list[i]
+      if name ~= nil and name ~= '' then
+        local room = ui.text_width(name, kSmall)
+        local x = at_x(i) - room // 2
+        if x < x0 then x = x0 end
+        if x + room > wid - Margin then x = wid - Margin - room end
+        ui.text(x, y_names + (row - 1) * (line_h + 3), name, kSmall, INK)
+      end
+    end
+  end
+
+  for _, one in ipairs(series) do
+    local level = one.level or INK
+    local values = one.values
+    local before = nil
+    for i = 1, n do
+      local v = values[i]
+      if v ~= nil then
+        local x, y = at_x(i), at_y(v)
+        if before ~= nil then a_segment(before.x, before.y, x, y, level) end
+        ui.rect(x - 2, y - 2, 5, 5, level)
+        before = { x = x, y = y }
+      else
+        -- **Un forat talla la línia** i no la travessa (docs/30).
+        before = nil
+      end
+    end
+
+    -- Els números dels punts, que és el que una gràfica de setze tons pot dir sense color. **El d'una sèrie de baix va sota el
+    -- seu punt i el de dalt a sobre**, i l'aire dels dos ja s'ha comptat (docs/30).
+    local every = one.every or 1
+    for i = 1, n, every do
+      local v = values[i]
+      if v ~= nil then
+        local text = label_of(one.format or opt.format or '%.0f', v)
+        local room = ui.text_width(text, kSmall)
+        local x = at_x(i) - room // 2
+        if x < x0 then x = x0 end
+        if x + room > wid - Margin then x = wid - Margin - room end
+        local y = (one.where == 'below') and (at_y(v) + 6) or (at_y(v) - line_h - 3)
+        ui.text(x, y, text, kSmall, level)
+      end
+    end
+  end
+
+  return box_h
+end
+
+-- **El nom del dia per a l'eix**, curt i en majúscules: cinc noms de tres lletres caben en cinc-centes setze columnes i un
+-- «Wednesday 2 December» no (docs/30, docs/90).
+local function axis_day(epoch)
+  local d = time.date(epoch or 0)
+  return string.upper(weekday_word(d.wday))
+end
+
+--[[
+ELS DIES (0.200.37): **tres gràfiques i els dies a l'eix**, que és el que l'amo va demanar amb aquestes paraules: la
+temperatura amb dues línies —la mínima i la màxima de cada dia—, la humitat i la pressió (l'amo: *«Mostra "Days" amb
+gráfiques... Amb els valors de temperatura (2 linies, min,max), humitat i presió atmosférica. Tres gráfiques en total, amb els
+dies a l'eix horitzontal»*). El resum de cada dia segueix sortint de les seves peces i no s'inventa (docs/30).
 ]]
 local function paint_days()
   local y = page_top()
@@ -558,121 +735,54 @@ local function paint_days()
   end
   if y >= hei - Margin then return end
 
-  local entry_w = wid - 2 * Margin
-  -- **Quatre línies i el dibuix a l'esquerra, i les cinc files hi caben en una pàgina** (0.199.9): 4 × 36 + 4 = 148 i la
-  -- pàgina en té 741, o sigui que el paginador no apareix i cinc dies es llegeixen d'una tirada. El nom del dia va en
-  -- majúscules perquè la línia es llegeixi com un capçal sense haver de ser més gran que els números (docs/30, docs/90).
-  local row_h = 4 * ui.line_height(kSmall) + 4
-  -- La icona no es menja el text: seixanta-quatre píxels deixen trenta-tres caràcters per línia, i el dibuix
-  -- s'aguanta a aquesta mida en aquesta pàgina.
-  local icon_px = 64
-
-  local list = ui.list(entry_w, hei - Margin - y)
-  if list == nil then return end
-  list.scale = kSmall
-  list.row_height = row_h
-  list.separator = true
-  list:place(Margin, y)
-  lists[#lists + 1] = list
-
-  for _, d in ipairs(ds) do
-    local entry = ui.list_entry(entry_w, row_h)
-    if entry == nil then break end
-
-    local skin = skin_of(d.icon)
-    local picture = nil
-    if skin ~= nil then
-      picture = ui.canvas(icon_px, icon_px)
-      if picture ~= nil then
-        picture:place(6, (row_h - icon_px) // 2)
-        picture.on_draw = function(self)
-          self:clear(PAPER)
-          self:image(0, 0, skin, icon_px, icon_px)
-        end
-        entry:add(picture)
-      end
-    end
-
-    local text_x = (picture ~= nil) and (6 + icon_px + 10) or 8
-    local text_w = entry_w - text_x - 12
-    local line_h = ui.line_height(kSmall)
-
-    -- **El capçal del dia amb la mínima i la màxima a la dreta**, i tres línies de números a sota.
-    local temps = degree(d.min) .. ' / ' .. degree(d.max)
-    local head_lbl = ui.label(text_w - ui.text_width(temps, kSmall) - 8, line_h)
-    if head_lbl ~= nil then
-      local head = string.upper(day_word(d.when))
-      if d.says ~= nil and d.says ~= '' then head = head .. '  ·  ' .. d.says end
-      head_lbl.text = head
-      head_lbl.scale = kSmall
-      head_lbl.color = INK
-      head_lbl:place(text_x, 2)
-      entry:add(head_lbl)
-    end
-    local temps_lbl = ui.label(ui.text_width(temps, kSmall) + 4, line_h)
-    if temps_lbl ~= nil then
-      temps_lbl.text = temps
-      temps_lbl.scale = kSmall
-      temps_lbl.color = INK
-      temps_lbl:place(entry_w - 12 - ui.text_width(temps, kSmall), 2)
-      entry:add(temps_lbl)
-    end
-
-    local under = {}
-    if d.feels ~= nil then under[#under + 1] = 'feels ' .. degree(d.feels) end
-    if d.pop ~= nil and d.pop > 0 then under[#under + 1] = string.format('rain %d%%', math.floor(d.pop * 100 + 0.5)) end
-    if d.humidity ~= nil and d.humidity > 0 then under[#under + 1] = string.format('hum %d%%', math.floor(d.humidity + 0.5)) end
-    local second = ui.label(text_w, line_h)
-    if second ~= nil then
-      second.text = joined(under, kSmall, text_w)
-      second.scale = kSmall
-      second.color = INK
-      second:place(text_x, 2 + line_h + 1)
-      entry:add(second)
-    end
-
-    local more = {}
-    if d.wind ~= nil and d.wind > 0 then
-      local said = string.format('wind %.1f m/s', d.wind)
-      if from_where(d.deg) ~= nil then said = said .. ' ' .. from_where(d.deg) end
-      if d.gust ~= nil and d.gust > 0 then said = said .. string.format(' · gusts %.1f', d.gust) end
-      more[#more + 1] = said
-    end
-    local third = ui.label(text_w, line_h)
-    if third ~= nil then
-      third.text = joined(more, kSmall, text_w)
-      third.scale = kSmall
-      third.color = INK
-      third:place(text_x, 2 + 2 * (line_h + 1))
-      entry:add(third)
-    end
-
-    local last = {}
-    if d.rain ~= nil and d.rain > 0 then last[#last + 1] = string.format('%.1f mm', d.rain) end
-    if d.snow ~= nil and d.snow > 0 then last[#last + 1] = string.format('snow %.1f mm', d.snow) end
-    if d.pressure ~= nil and d.pressure > 0 then last[#last + 1] = string.format('%.0f hPa', d.pressure) end
-    if d.clouds ~= nil and d.clouds > 0 then last[#last + 1] = string.format('clouds %d%%', math.floor(d.clouds + 0.5)) end
-    if d.vis ~= nil and d.vis > 0 then last[#last + 1] = string.format('%.0f km of view', d.vis / 1000) end
-    local fourth = ui.label(text_w, line_h)
-    if fourth ~= nil then
-      fourth.text = joined(last, kSmall, text_w)
-      fourth.scale = kSmall
-      fourth.color = INK
-      fourth:place(text_x, 2 + 3 * (line_h + 1))
-      entry:add(fourth)
-    end
-
-    list:add(entry)
+  local names, mins, maxs, hum, press = {}, {}, {}, {}, {}
+  for i, d in ipairs(ds) do
+    names[i] = axis_day(d.when)
+    mins[i] = d.min
+    maxs[i] = d.max
+    hum[i] = d.humidity
+    if d.pressure ~= nil then press[i] = math.floor(d.pressure + 0.5) end
   end
 
-  list.on_focus = function(self, on) if on then focus_ = 'days' end end
+  -- **La temperatura mana i es queda dues cinquenes parts de la pàgina**: dues línies amb els seus números volen més aire que
+  -- una de sola, i les tres gràfiques han de capir-s'hi sense paginador (docs/30, docs/50).
+  local room = hei - Margin - y
+  local gap = 16
+  local temp_h = math.floor(room * 0.42)
+  local other_h = (room - temp_h - 2 * gap) // 2
+  if other_h < 4 * ui.line_height(kSmall) then return end
+
+  a_graph({
+    top = y, h = temp_h, title = 'Temperature, low and high', format = '%d' .. DEG,
+    series = {
+      { values = maxs, where = 'above', format = '%d' .. DEG },
+      { values = mins, where = 'below', format = '%d' .. DEG },
+    },
+    under = names,
+  })
+  y = y + temp_h + gap
+
+  a_graph({
+    top = y, h = other_h, title = 'Humidity', format = '%d%%',
+    series = { { values = hum, where = 'above', format = '%d%%' } },
+    under = names,
+  })
+  y = y + other_h + gap
+
+  -- **Un número de quatre xifres cada noranta-dos píxels es toca amb el del costat** (0.200.37): la pressió s'escriu un dia
+  -- sí i un altre no, i la forma de la línia diu la resta (docs/30, docs/90).
+  a_graph({
+    top = y, h = other_h, title = 'Pressure, hPa', format = '%.0f',
+    series = { { values = press, where = 'above', every = 2, format = '%.0f' } },
+    under = names,
+  })
 end
 
 --[[
-LES HORES (0.199.7): les quaranta peces de tres hores, amb tot el que el servei en dona a cada una —el que fa i el que se sent,
-el cel, el vent amb la seva direcció i les ratxes, la humitat, la pressió, els núvols, la probabilitat i els mil·límetres de pluja
-o de neu, la visibilitat i si és de dia o de nit— i **cada peça són dues files**: una fila de tres llocs no és capaç de dir
-setze números, i una pàgina que els amaga no és més completa (docs/30).
+LES HORES (0.200.37): **les quaranta peces de tres hores, en gràfiques i no en un registre** (l'amo: *«La pestanya "Hours" es
+horrible, un simple log, mostra-ho gràficament. De forma entenible. Fes gráfiques com fas amb "Days"»*). Les mateixes tres
+dades que els dies —la temperatura, la humitat i la pressió— però amb cada peça al seu lloc, els dies marcats amb una ratlla i
+el seu nom a dalt, i un número cada quatre peces (mig dia) perquè quaranta números en cinc-centes columnes no es llegeixen.
 ]]
 local function paint_hours()
   local y = page_top()
@@ -682,42 +792,66 @@ local function paint_hours()
     ui.text(Margin, y, 'the forecast file has no hours in it', kBody, INK)
     return
   end
+  if y >= hei - Margin then return end
 
-  local items = {}
-  for _, p in ipairs(ps) do
-    local temps = degree(p.temp) .. ' / ' .. degree(p.feels)
-    local when = clock_of(p.when) .. '  ' .. (p.says or '')
-    if p.pod == 'n' then when = when .. '  night' elseif p.pod == 'd' then when = when .. '  day' end
-    items[#items + 1] = { title = when, detail = temps }
-
-    -- **El que compta primer és el que no es pot perdre si la fila es queda curta** (0.199.7): `joined` deixa caure les
-    -- parts del final, o sigui que el vent i la humitat van davant dels núvols i de la visibilitat (docs/30).
-    local two = {}
-    if p.wind ~= nil then
-      local said = string.format('wind %.1f m/s', p.wind)
-      if from_where(p.deg) ~= nil then said = said .. ' ' .. from_where(p.deg) end
-      if p.gust ~= nil then said = said .. string.format(' · gusts %.1f', p.gust) end
-      two[#two + 1] = said
+  -- **El dia a sota de la seva ratlla i l'hora al mig del dia** (0.200.37): forty points are five days and the reader has to
+  -- see which day a bump belongs to. El nom del dia va a l'eix i no a dalt de la gràfica perquè a dalt hi ha els números dels
+  -- punts (docs/30, docs/90).
+  local temp, hum, press, under, bands = {}, {}, {}, {}, {}
+  local counts, firsts, order = {}, {}, {}
+  for i, p in ipairs(ps) do
+    temp[i] = p.temp
+    hum[i] = p.humidity
+    if p.pressure ~= nil then press[i] = math.floor(p.pressure + 0.5) end
+    local d = time.date(p.when or 0)
+    local key = string.format('%d-%02d-%02d', d.year or 0, d.month or 0, d.day or 0)
+    if counts[key] == nil then
+      counts[key], firsts[key] = 0, i
+      order[#order + 1] = key
     end
-    items[#items + 1] = { title = joined(two, kSmall, row_room('', kSmall)) }
-
-    local three = {}
-    if p.humidity ~= nil then three[#three + 1] = string.format('hum %d%%', math.floor(p.humidity + 0.5)) end
-    if p.pressure ~= nil then three[#three + 1] = string.format('%.0f hPa', p.pressure) end
-    if p.min ~= nil then three[#three + 1] = degree(p.min) .. ' to ' .. degree(p.max) end
-    items[#items + 1] = { title = joined(three, kSmall, row_room('', kSmall)) }
-
-    local four = {}
-    if p.clouds ~= nil then four[#four + 1] = string.format('clouds %d%%', math.floor(p.clouds + 0.5)) end
-    if p.pop ~= nil and p.pop > 0 then four[#four + 1] = string.format('rain %d%%', math.floor(p.pop * 100 + 0.5)) end
-    if p.rain ~= nil and p.rain > 0 then four[#four + 1] = string.format('%.1f mm', p.rain) end
-    if p.snow ~= nil and p.snow > 0 then four[#four + 1] = string.format('snow %.1f mm', p.snow) end
-    if p.vis ~= nil then four[#four + 1] = string.format('%.0f km of view', p.vis / 1000) end
-    items[#items + 1] = { title = joined(four, kSmall, row_room('', kSmall)) }
+    counts[key] = counts[key] + 1
   end
 
-  local list = a_list(y, items, 1, false)
-  if list ~= nil then list.on_focus = function(self, on) if on then focus_ = 'hours' end end end
+  -- **El dia que només té una peça no s'escriu** (0.200.37): the forecast starts at the next three hours and the last day is
+  -- cut the same way, so the first and the last band are a corner of a day. El seu nom, a onze píxels del nom del dia de debò,
+  -- és dues paraules escrites una sobre l'altra; el que es dibuixa és el dia sencer, amb la seva hora al mig (docs/30, docs/90).
+  local days_below = {}
+  for _, key in ipairs(order) do
+    local at = firsts[key]
+    if counts[key] >= 5 then
+      bands[#bands + 1] = { at = at }
+      days_below[at] = axis_day(ps[at].when)
+      under[at] = string.format('%02d', (time.date(ps[at].when or 0).hour or 0))
+      local mid = at + 4
+      if mid <= #ps then under[mid] = string.format('%02d', (time.date(ps[mid].when or 0).hour or 0)) end
+    end
+  end
+
+  local room = hei - Margin - y
+  local gap = 16
+  local temp_h = math.floor(room * 0.42)
+  local other_h = (room - temp_h - 2 * gap) // 2
+  if other_h < 4 * ui.line_height(kSmall) then return end
+
+  a_graph({
+    top = y, h = temp_h, title = 'Temperature', format = '%d' .. DEG,
+    series = { { values = temp, where = 'above', every = 8, format = '%d' .. DEG } },
+    under = under, under2 = days_below, bands = bands,
+  })
+  y = y + temp_h + gap
+
+  a_graph({
+    top = y, h = other_h, title = 'Humidity', format = '%d%%',
+    series = { { values = hum, where = 'above', every = 8, format = '%d%%' } },
+    under = under, under2 = days_below, bands = bands,
+  })
+  y = y + other_h + gap
+
+  a_graph({
+    top = y, h = other_h, title = 'Pressure, hPa', format = '%.0f',
+    series = { { values = press, where = 'above', every = 8, format = '%.0f' } },
+    under = under, under2 = days_below, bands = bands,
+  })
 end
 
 -- **La pàgina on s'escriuen la clau i el lloc** (0.199.4): tres caixes, una per cosa, i el botó que les desa. És l'única porta

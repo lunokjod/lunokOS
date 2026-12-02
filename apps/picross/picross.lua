@@ -26,7 +26,6 @@ local kPaper = 15
 local kInk = 0
 local kThin = 8
 local kMark = 12
-local kSoft = 10
 local kUnknown = 0
 local kFilled = 1
 local kCrossed = 2
@@ -147,9 +146,11 @@ end
 
 local function save()
   if ground() == nil then return false end
+  -- **Les línies se separen amb un salt** (0.200.36): `table.concat` sense separador escrivia `v111010…` i `load()` no trobava mai
+  -- el `v1`, o sigui que el dibuix no tornava mai on era (docs/30).
   local body = { 'v1', tostring(picture) }
   for i = 1, kSide * kSide do body[#body + 1] = tostring(cells[i]) end
-  local written = fs.write(fs.data(kFileName), table.concat(body))
+  local written = fs.write(fs.data(kFileName), table.concat(body, '\n'))
   return written ~= nil
 end
 
@@ -213,6 +214,15 @@ end
 local W, H = 0, 0
 local cell, bx, by, clueW, clueH, footY = 0, 0, 0, 0, 0, 0
 
+-- **Les portes del peu i la línia del títol són controls i no dibuixos** (0.200.36, l'amo: *«les apps noves no usen UI, veig molts
+-- botons falsos fets manualment»*): `ui.button` i `ui.label`, o sigui que el sistema els dona el pes del marc, el relleu del premut i
+-- la seva cara, i la banda del títol s'esborra sola quan la paraula canvia. **Es `focusable = false`** com a l'Snake i al Tetris:
+-- la pàgina llegeix el dit a `tap_at` i el dial no hi ha de fer res (docs/30, docs/45, docs/90).
+local title_ctl, next_ctl, clear_ctl = nil, nil, nil
+-- **La col·locació va aquí dalt i el cos aquí baix** (i per això la declaració va davant): a Lua una `local function` que ve després
+-- no existeix per a qui la crida abans, i el que sortiria és `attempt to call a nil value` a la primera pàgina (docs/30).
+local place_the_controls
+
 local function say(x, y, w, text, scale, level, mode)
   ui.text(x + (w - ui.text_width(text, scale)) // 2, y, text, scale, level, mode)
 end
@@ -241,6 +251,7 @@ local function measure(w, h)
   bx = m + clueW
   by = title + m + clueH
   footY = by + kSide * cell + m
+  place_the_controls()
 end
 
 local function cell_at(i)
@@ -259,15 +270,14 @@ local function count_of_the_picture()
   return n
 end
 
-local function paint_title(mode)
-  local m = math.max(6, W // 30)
-  -- **La banda es renta sencera i no amb `du`** (0.200.27): a two level pass leaves the letters of the word before under the new
-  -- one, i el títol es llegeix com la barreja de les dues (docs/50, docs/92).
-  ui.rect(0, 0, W, by - clueH - m, kPaper, mode)
+-- **El que diu el títol, al label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, o
+-- sigui que la paraula d'abans no queda sota la nova —que era el que passava dibuixant-la (docs/30, docs/50, docs/92).
+local function say_the_title()
+  if title_ctl == nil then return end
   local word = solved() and 'Solved!' or string.format('%d of %d', how_many_filled(), count_of_the_picture())
   if said ~= '' then word = said end
-  say(m, m // 2, W - 2 * m, string.format('Picross - %s - %s', kPictures[picture].name, word), 2,
-      solved() and kInk or kThin, mode)
+  title_ctl.text = string.format('Picross - %s - %s', kPictures[picture].name, word)
+  title_ctl.color = solved() and kInk or kThin
 end
 
 local function paint_cell(i, mode)
@@ -322,24 +332,55 @@ local function paint_clues(mode)
   end
 end
 
-local function paint_foot(mode)
+-- **Les dues portes del peu, fetes i col·locades** (0.200.36): one call on the first page and another on every resize; el sistema en
+-- pinta el marc i la premsa, i el dit el llegeix `tap_at` com abans (docs/30, docs/90).
+function place_the_controls()
   local m = math.max(6, W // 30)
   local half = (W - 2 * m) // 2
-  local line = ui.line_height(2)
-  local y = footY + (kFootH - line) // 2
-  ui.rect(m, footY, W - 2 * m, kFootH, kPaper, mode)
-  ui.frame(m, footY, half - 4, kFootH, kThin, mode)
-  say(m + 2, y, half - 8, 'Next', 2, kInk, mode)
-  ui.frame(m + half, footY, half, kFootH, kThin, mode)
-  say(m + half + 2, y, half - 4, 'Clear', 2, kInk, mode)
+  if title_ctl == nil then
+    title_ctl = ui.label(W, by - clueH - m)
+    if title_ctl ~= nil then
+      title_ctl.align = 'center'
+      title_ctl.valign = 'middle'
+      title_ctl.scale = 2
+      title_ctl.background = kPaper
+      title_ctl.color = kThin
+    end
+  else
+    title_ctl:resize(W, by - clueH - m)
+  end
+  if title_ctl ~= nil then title_ctl:place(0, 0) end
+
+  if next_ctl == nil then
+    next_ctl = ui.button(half - 4, kFootH)
+    if next_ctl ~= nil then
+      next_ctl.focusable = false
+      next_ctl.scale = 2
+      next_ctl.title = 'Next'
+    end
+  else
+    next_ctl:resize(half - 4, kFootH)
+  end
+  if next_ctl ~= nil then next_ctl:place(m, footY) end
+
+  if clear_ctl == nil then
+    clear_ctl = ui.button(half, kFootH)
+    if clear_ctl ~= nil then
+      clear_ctl.focusable = false
+      clear_ctl.scale = 2
+      clear_ctl.title = 'Clear'
+    end
+  else
+    clear_ctl:resize(half, kFootH)
+  end
+  if clear_ctl ~= nil then clear_ctl:place(m + half, footY) end
 end
 
 local function paint_all(mode)
   ui.clear(kPaper, mode)
   paint_board(mode)
   paint_clues(mode)
-  paint_title(mode)
-  paint_foot(mode)
+  say_the_title()
   ui.present(mode)
 end
 
@@ -354,7 +395,7 @@ local function mark_at(x, y)
   sel = i
   said = ''
   save()
-  paint_title('gc16')
+  say_the_title()
   paint_board('du')
   ui.present('du')
 end
@@ -377,7 +418,7 @@ local function tap_at(x, y)
     said = ''
     save()
     save_state()
-    paint_title('gc16')
+    say_the_title()
     paint_board('du')
     ui.present('du')
     return

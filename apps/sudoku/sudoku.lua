@@ -38,9 +38,14 @@ local kOurs = 4
 local kThin = 8
 local kMark = 12
 local kNotes = 6
-local kSoft = 10
 
+-- **Dues files de cinc tecles i no una de deu** (0.200.36): a button keeps sixteen pixels on each side for its word —it is the
+-- system's own margin, the one that stops a tag from cutting the word— o sigui que deu tecles en una fila de 540 píxels deixen
+-- **catorze** per a la xifra i el botó la talla amb `...`. Amb cinc per fila la tecla fa noranta-set i la xifra hi cap a escala tres,
+-- i de pas és un dit més còmode (docs/30, docs/90).
 local kPadKeyH = 64
+local kPadPerRow = 5
+local kPadRows = 2
 local kPadGap = 4
 local kFootH = 44
 local kStateBytes = 1024
@@ -247,18 +252,32 @@ end
 local W, H = 0, 0
 local cell, side, bx, by, padY, keyW, footY = 0, 0, 0, 0, 0, 0, 0
 
+-- **Els controls són controls i no dibuixos** (0.200.36, l'amo: *«les apps noves no usen UI, veig molts botons falsos fets manualment»*):
+-- the pad, the three doors of the foot and the line of the title are `ui.button` and `ui.label`, o sigui que el sistema els pinta amb el
+-- pes del marc, el relleu del premut i el doble marc del focus, els mesura amb la seva cara i els talla amb `...` —i la banda del títol
+-- s'esborra sola quan la paraula canvia, perquè un label és opac i pinta el seu marc sencer—. **Es `focusable = false` com a l'Snake i al
+-- Tetris**: aquesta pàgina llegeix el dit a `tap_at` i el dial no hi ha de fer res (docs/30, docs/45, docs/90).
+local title_ctl = nil
+local pad_ctl = {}
+local new_ctl, level_ctl, pencil_ctl = nil, nil, nil
+-- **Les portes es col·loquen des de `measure` i es fan aquí baix** (i per això la declaració va davant): a Lua una `local function` que ve
+-- després no existeix per a qui la crida abans, i el que sortiria és `attempt to call a nil value` a la primera pàgina (docs/30).
+local place_the_controls
+
 local function measure(w, h)
   local m = math.max(6, w // 30)
   local title = ui.line_height(2) + m
-  local room = h - title - kPadKeyH - kFootH - 3 * m
+  local padH = kPadRows * kPadKeyH + (kPadRows - 1) * kPadGap
+  local room = h - title - padH - kFootH - 3 * m
   side = math.min(w - 2 * m, room)
   cell = math.max(8, side // 9)
   side = cell * 9
   bx = (w - side) // 2
   by = title + m
   padY = by + side + m
-  keyW = math.max(16, (w - 2 * m - 9 * kPadGap) // 10)
-  footY = padY + kPadKeyH + m
+  keyW = math.max(16, (w - 2 * m - (kPadPerRow - 1) * kPadGap) // kPadPerRow)
+  footY = padY + padH + m
+  place_the_controls()
 end
 
 local function cell_at(i)
@@ -309,51 +328,107 @@ local function paint_board(mode)
   end
 end
 
-local function paint_pad(mode)
+-- **Les deu tecles i les tres portes, fetes i col·locades** (0.200.36): one call on the first page and another on every resize, i el
+-- que el botó diu ho posa `say_the_title` i `say_the_pencil`. El sistema pinta el marc i el títol, i la premsa del dit és la seva
+-- (docs/30, docs/90).
+function place_the_controls()
   local m = math.max(6, W // 30)
-  for n = 1, 10 do
-    local x = m + (n - 1) * (keyW + kPadGap)
-    ui.rect(x, padY, keyW, kPadKeyH, kSoft, mode)
-    local word = (n <= 9) and tostring(n) or 'X'
-    local scale = (n <= 9) and 3 or 2
-    local line = ui.line_height(scale)
-    say(x, padY + (kPadKeyH - line) // 2, keyW, word, scale, kInk, mode)
+  local band = by - m
+  if band < 1 then band = 1 end
+  if title_ctl == nil then
+    title_ctl = ui.label(W, band)
+    if title_ctl ~= nil then
+      title_ctl.align = 'center'
+      title_ctl.valign = 'middle'
+      title_ctl.scale = 2
+      title_ctl.background = kPaper
+      title_ctl.color = kThin
+    end
+  else
+    title_ctl:resize(W, band)
   end
-end
+  if title_ctl ~= nil then title_ctl:place(0, 0) end
 
-local function paint_foot(mode)
-  local m = math.max(6, W // 30)
+  for n = 1, 10 do
+    if pad_ctl[n] == nil then
+      pad_ctl[n] = ui.button(keyW, kPadKeyH)
+      if pad_ctl[n] ~= nil then
+        pad_ctl[n].focusable = false
+        pad_ctl[n].scale = (n <= 9) and 3 or 2
+        pad_ctl[n].title = (n <= 9) and tostring(n) or 'X'
+      end
+    else
+      pad_ctl[n]:resize(keyW, kPadKeyH)
+    end
+    if pad_ctl[n] ~= nil then
+      local row = (n - 1) // kPadPerRow
+      local col = (n - 1) % kPadPerRow
+      pad_ctl[n]:place(m + col * (keyW + kPadGap), padY + row * (kPadKeyH + kPadGap))
+    end
+  end
+
   local third = (W - 2 * m) // 3
-  local line = ui.line_height(2)
-  local y = footY + (kFootH - line) // 2
-  ui.rect(m, footY, W - 2 * m, kFootH, kPaper, mode)
-  ui.frame(m, footY, third - 4, kFootH, kThin, mode)
-  say(m + 2, y, third - 8, 'New', 2, kInk, mode)
-  ui.frame(m + third, footY, third - 4, kFootH, kThin, mode)
-  say(m + third + 2, y, third - 8, kLevels[game.level].name, 2, kInk, mode)
-  ui.frame(m + 2 * third, footY, third, kFootH, kThin, mode)
-  say(m + 2 * third + 2, y, third - 4, pencil and 'Pencil on' or 'Pencil', 2, pencil and kInk or kThin, mode)
+  if new_ctl == nil then
+    new_ctl = ui.button(third - 4, kFootH)
+    if new_ctl ~= nil then
+      new_ctl.focusable = false
+      new_ctl.scale = 2
+      new_ctl.title = 'New'
+    end
+  else
+    new_ctl:resize(third - 4, kFootH)
+  end
+  if new_ctl ~= nil then new_ctl:place(m, footY) end
+
+  if level_ctl == nil then
+    level_ctl = ui.button(third - 4, kFootH)
+    if level_ctl ~= nil then
+      level_ctl.focusable = false
+      level_ctl.scale = 2
+    end
+  else
+    level_ctl:resize(third - 4, kFootH)
+  end
+  if level_ctl ~= nil then
+    level_ctl.title = kLevels[game.level].name
+    level_ctl:place(m + third, footY)
+  end
+
+  if pencil_ctl == nil then
+    pencil_ctl = ui.button(third, kFootH)
+    if pencil_ctl ~= nil then
+      pencil_ctl.focusable = false
+      pencil_ctl.scale = 2
+    end
+  else
+    pencil_ctl:resize(third, kFootH)
+  end
+  if pencil_ctl ~= nil then pencil_ctl:place(m + 2 * third, footY) end
 end
 
-local function paint_title(mode)
-  local m = math.max(6, W // 30)
-  -- **La banda del títol es renta sencera i no amb `du`** (0.200.27): a two level pass only puts the new ink where the page
-  -- changed, o sigui que una paraula que s'escurça deixa les lletres de l'anterior a sota —`Sudoku- 40 to go` i `That one is a
-  -- clue` una sobre l'altra—, i un `gld16` les deixa a mitges perquè és un pass que no esbandeix. És una banda de trenta-dues
-  -- files: el flaix d'un `gc16` no es veu i la paraula sí (docs/50, docs/92).
-  ui.rect(0, 0, W, by - m, kPaper, mode)
-  local left = how_many_left()
-  local word = solved() and 'Solved!' or string.format('%d to go', left)
+-- **El que diu el títol, al label** (0.200.36): the words are the control's and the control paints its whole frame when they change,
+-- o sigui que la paraula d'abans no queda a sota de la nova —que era el que passava dibuixant-la a mà (docs/30, docs/50).
+local function say_the_title()
+  if title_ctl == nil then return end
+  local word = solved() and 'Solved!' or string.format('%d to go', how_many_left())
   if said ~= '' then word = said end
-  say(m, m // 2, W - 2 * m, 'Sudoku - ' .. word, 2, solved() and kInk or kThin, mode)
+  title_ctl.text = 'Sudoku - ' .. word
+  title_ctl.color = solved() and kInk or kThin
+end
+
+-- **I el commutador del llapis, dit al seu botó**: the word changes with the switch, i el to també, perquè un botó que està encès
+-- s'ha de veure encès (docs/30, docs/90).
+local function say_the_pencil()
+  if pencil_ctl == nil then return end
+  pencil_ctl.title = pencil and 'Pencil on' or 'Pencil'
+  pencil_ctl.color = pencil and kInk or kThin
 end
 
 local function paint_all(mode)
   ui.clear(kPaper, mode)
-  paint_title(mode)
   paint_board(mode)
-  paint_pad(mode)
-  paint_foot(mode)
+  say_the_title()
+  say_the_pencil()
   ui.present(mode)
 end
 
@@ -365,13 +440,13 @@ local function enter(digit)
   -- of them used to answer nothing at all (0.200.27).
   if sel == 0 then
     said = 'Pick a cell first'
-    paint_title('gc16')
+    say_the_title()
     ui.present('du')
     return
   end
   if game.given[sel] then
     said = 'That one is a clue'
-    paint_title('gc16')
+    say_the_title()
     ui.present('du')
     return
   end
@@ -399,7 +474,7 @@ local function enter(digit)
     game.notes[i] = 0
   end
   save()
-  paint_title('gc16')
+  say_the_title()
   paint_board('du')
   ui.present('du')
 end
@@ -414,16 +489,21 @@ local function tap_at(x, y)
       sel = i
       said = ''
       save_state()
-      paint_title('gc16')
+      say_the_title()
       paint_board('du')
       ui.present('du')
     end
     return
   end
 
-  if y >= padY and y < padY + kPadKeyH then
-    local n = (x - m) // (keyW + kPadGap) + 1
-    if n >= 1 and n <= 10 then enter(n <= 9 and n or 0) end
+  local padH = kPadRows * kPadKeyH + (kPadRows - 1) * kPadGap
+  if y >= padY and y < padY + padH then
+    local row = (y - padY) // (kPadKeyH + kPadGap)
+    local col = (x - m) // (keyW + kPadGap)
+    if row >= 0 and row < kPadRows and col >= 0 and col < kPadPerRow then
+      local n = row * kPadPerRow + col + 1
+      if n >= 1 and n <= 10 then enter(n <= 9 and n or 0) end
+    end
     return
   end
 
@@ -444,7 +524,7 @@ local function tap_at(x, y)
     else
       pencil = not pencil
       save_state()
-      paint_foot('gld16')
+      say_the_pencil()
       ui.present('du')
     end
   end
