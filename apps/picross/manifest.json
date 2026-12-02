@@ -1,0 +1,10 @@
+{
+  "title": "Picross",
+  "author": "@lunokjod",
+  "version": "0.1.1",
+  "entry": "picross.lua",
+  "boards": ["esp32"],
+  "icon": "res/icon.png",
+  "splash": "res/splash.png",
+  "description": "Els nonogrames: els números diuen quantes caselles seguides van plenes, i el dibuix apareix sol.\nUn toc omple, el segon creua i el tercer ho deixa com era. All with a finger, and the drawing is kept when the app is closed."
+}

@@ -18468,6 +18468,158 @@ void test_the_three_taps_do_not_close_the_book(void) {
   kernel::boot(hal::platform());
 }
 
+// **El kakuro pren la xifra del coixí** (0.200.32): the app is a grid of blocks and white cells and its pad of ten keys, i el que
+// una persona fa és un toc a la casella i un altre a la xifra. El cas no endevina on són: l'app diu la seva geometria pel registre
+// (`[kakuro] cell … at …, pad …`), com fa el snake amb el seu camp, i el dit del panell va a parar exactament allà on l'app ha dit
+// que hi ha la casella i la tecla (docs/45, docs/85).
+void test_the_kakuro_takes_its_digit_from_the_pad(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_NOT_NULL(hal::platform().touch());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/kakuro");
+  TEST_ASSERT_TRUE(a_folder(storage, "/apps/kakuro"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/kakuro/kakuro.lua", "/apps/kakuro/kakuro.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/kakuro/manifest.json", "/apps/kakuro/manifest.json"));
+  // **La partida d'abans no hi és**: el cas escriu a la casella que tria i una graella que torna de la run de davant podria tenir-la
+  // plena, que és el que faria que la línia del dit digués un número que aquest cas no ha posat (docs/85).
+  storage->remove("/data/kakuro/game.txt");
+
+  pump_captured(60, g_out, sizeof(g_out), "run kakuro");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  const char* where = strstr(g_out, "[kakuro] cell ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(where, g_out);
+  int cell = 0, bx = 0, by = 0, padY = 0, keyW = 0, gap = 0, m = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(7,
+                                sscanf(where, "[kakuro] cell %d at %d,%d, pad %d key %d gap %d m %d", &cell, &bx, &by,
+                                       &padY, &keyW, &gap, &m),
+                                where);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(6, cell, where);
+
+  // **El peu del taulell és a la vista** i la casella que es tria és la segona de la segona fila, que és blanca a tots els taulells
+  // d'aquesta app: la fila 1 i la columna 1 són sempre blocs (docs/45).
+  // **Els números de l'app són de la vista i el dit del panell parla del vidre** (docs/30): la vista comença quaranta-vuit files
+  // avall de la barra, o sigui que el toc hi afegeix on és la vista o cau quaranta-vuit files més avall del que vol.
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const uint16_t at_x = static_cast<uint16_t>(view.x + bx + cell + cell / 2);
+  const uint16_t at_y = static_cast<uint16_t>(view.y + by + cell + cell / 2);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, at_x, at_y));
+  pump_turns(30);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(300);
+  // **I la xifra del coixí**, que és la cinquena tecla: el primer toc només tria la casella i el segon escriu (docs/45).
+  const uint16_t key_x = static_cast<uint16_t>(view.x + m + 4 * (keyW + gap) + keyW / 2);
+  const uint16_t key_y = static_cast<uint16_t>(view.y + padY + 16);
+  TEST_ASSERT_TRUE(panel->finger_down(0, key_x, key_y));
+  pump_turns(30);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  // **La prova és la línia del dit**: l'app diu quina xifra ha posat i on, i una casella que no ha rebut res no ho diu mai.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[kakuro] put 5 at 2,2"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(10, nullptr, 0);
+  TEST_ASSERT_FALSE(kernel::app_running());
+
+  storage->remove("/apps/kakuro/kakuro.lua");
+  storage->remove("/apps/kakuro/manifest.json");
+  storage->remove("/apps/kakuro");
+  storage->remove("/data/kakuro");
+
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **El mastermind pren la xifra del coixí** (0.200.33): the app is ten rows of four pegs and a pad of six digits, i el que una persona
+// fa és triar un forat i prémer una xifra. El cas no endevina on és res: l'app diu la seva geometria pel registre i el dit del panell
+// va a parar allà (docs/45, docs/85).
+void test_the_mastermind_takes_its_digit_from_the_pad(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_NOT_NULL(hal::platform().touch());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/mastermind");
+  TEST_ASSERT_TRUE(a_folder(storage, "/apps/mastermind"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/mastermind/mastermind.lua", "/apps/mastermind/mastermind.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/mastermind/manifest.json", "/apps/mastermind/manifest.json"));
+  storage->remove("/data/mastermind/game.txt");
+
+  pump_captured(60, g_out, sizeof(g_out), "run mastermind");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  const char* where = strstr(g_out, "[mastermind] cell ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(where, g_out);
+  int cell = 0, bx = 0, by = 0, padY = 0, keyW = 0, gap = 0, m = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(7,
+                                sscanf(where, "[mastermind] cell %d at %d,%d, pad %d key %d gap %d m %d", &cell, &bx, &by,
+                                       &padY, &keyW, &gap, &m),
+                                where);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(6, cell, where);
+
+  // **El primer forat de la fila de la mà**, que és la primera fila perquè no se n'ha jugat cap, i **la tercera tecla del coixí**.
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const uint16_t slot_x = static_cast<uint16_t>(view.x + bx + cell / 2);
+  const uint16_t slot_y = static_cast<uint16_t>(view.y + by + cell / 2);
+  const uint16_t key_x = static_cast<uint16_t>(view.x + m + 2 * (keyW + gap) + keyW / 2);
+  const uint16_t key_y = static_cast<uint16_t>(view.y + padY + 16);
+
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, slot_x, slot_y));
+  pump_turns(30);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(300);
+  TEST_ASSERT_TRUE(panel->finger_down(0, key_x, key_y));
+  pump_turns(30);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  // **La línia del dit**: the app says which digit went in and in which hole, and a peg that took nothing never says it.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[mastermind] put 3 at 1"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(10, nullptr, 0);
+  TEST_ASSERT_FALSE(kernel::app_running());
+
+  storage->remove("/apps/mastermind/mastermind.lua");
+  storage->remove("/apps/mastermind/manifest.json");
+  storage->remove("/apps/mastermind");
+  storage->remove("/data/mastermind");
+
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **La pàgina del shell es recorda: les pestanyes, els títols i la cua de cada terminal** (0.189.29, l'amo: *«ha d'usar la
 // sessió "state" per guardar els logs de les terminals oberts (últimes línies), els títols, quina pestanya estava activa…
 // per recuperar l'estat al arrencar l'app de nou»*): el bloc desa `tabs`, `tab` i un `text:t<n>`/`text:l<n>` per pestanya, i
@@ -22686,6 +22838,8 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_reader_turns_its_page_with_a_finger_and_with_the_keys);
   RUN_TEST(test_the_shelf_has_a_foot_of_its_own);
   RUN_TEST(test_the_three_taps_do_not_close_the_book);
+  RUN_TEST(test_the_kakuro_takes_its_digit_from_the_pad);
+  RUN_TEST(test_the_mastermind_takes_its_digit_from_the_pad);
   RUN_TEST(test_the_shell_app_is_a_page_with_a_session_of_the_shell);
   RUN_TEST(test_the_shell_app_keeps_its_sessions_in_the_state);
   RUN_TEST(test_a_key_of_the_card_needs_its_app_to_be_there);

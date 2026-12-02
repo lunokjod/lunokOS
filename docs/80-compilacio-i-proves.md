@@ -473,9 +473,11 @@ arrencada, a `version` i a `app.version`. La regla és del propietari del projec
 - **Cada canvi puja un dels tres, i el número puja al mateix commit que el canvi.** Un torn que toca
   codi i no toca `kVersion` és un torn a mitges.
 - Si un torn fa diverses coses, mana la **més gran**: dues crides noves i un pedaç són un **Y**.
-- El número que es posa a la capçalera del fitxer no s'esborra: el darrer de la llista és el que val,
-  i cada línia diu el dia i què va ser (les de pedaç no cal que hi siguin totes; les de menor i major,
-  sí).
+- **`version.h` és el número i no un historial** (l'amo: *«version.h no es un lloc per deixar historial de
+  canvis. Treu-ho tot»*): el fitxer té la guarda, el nom de l'espai i `kVersion`, i prou. **El que va
+  canviar ho diu el commit que ho va canviar** —el missatge i el diff— i els documents que el descriuen;
+  una llista de canvis dins d'una capçalera és un segon lloc que s'ha de mantenir i que ningú llegeix
+  quan busca per què una cosa és com és.
 - **`app.version` no és aquesta**: és la de cada app i la puja qui l'escriu (docs/40).
 
 ## Què és una prova aquí
