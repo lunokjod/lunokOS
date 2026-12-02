@@ -914,9 +914,12 @@ void test_an_ampersand_runs_an_app_in_the_background(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app is alive");
   TEST_ASSERT_NULL_MESSAGE(strstr(said, "bg started"), said);
 
-  // **And the prompt is the shell's**: a line typed now runs in the shell and not in the app.
+  // **And the prompt is the shell's**: a line typed now runs in the shell and not in the app. **La línia la fa el torn**
+  // (0.190.245): `feed` reads the line and echoes it, i la comanda va a la cua d'ordres que el torn buida, o sigui que el
+  // cas ha de deixar córrer la cua abans de mirar què ha dit (docs/30, docs/50).
   capture_begin();
   kernel::shell::feed("version\r", 9);
+  kernel::shell::carry_out_the_orders();
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "lunokOS "), said);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "lunok> "), said);  // the prompt came back
@@ -1083,9 +1086,12 @@ void test_the_session_of_the_console_closes_and_opens_again(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(said, "lunok> "), said);
 
   // **The Enter opens it**, and the line that arrives after it runs.
+  // **La línia es llegeix aquí i s'executa al torn** (0.190.245): `feed` deixa la comanda a la cua d'ordres, i el cas la
+  // buida perquè el que mesura és el que la consola diu —el prompt de la sessió nova i l'ajuda (docs/30, docs/50).
   capture_begin();
   kernel::shell::feed("\r", 1);
   kernel::shell::feed("help\r", 5);
+  kernel::shell::carry_out_the_orders();
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "login: a new session"), said);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "lunok> "), said);        // the prompt of the new session

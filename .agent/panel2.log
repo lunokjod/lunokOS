@@ -1,0 +1,15 @@
+=== test_a_card_over_the_page_takes_the_walk_and_gives_it_back ===
+8:test/test_apps/test_main.cpp:14445: test_a_card_over_the_page_takes_the_walk_and_gives_it_back: Expected 1 Was 0. [I][POWER] cpu 240 MHz from 80 (an app is starting)\n[I][POWER] cpu 80 MHz from 240 
+9:------------------ test:test_apps [FAILED] Took 2.40 seconds ------------------
+14:test           test_apps  FAILED    00:00:02.400
+17:test/test_apps/test_main.cpp:14445:test_a_card_over_the_page_takes_the_walk_and_gives_it_back:FAIL: Expected 1 Was 0. [I][POWER] cpu 240 MHz from 80 (an app is starting)\n[I][POWER] cpu 80 MHz from
+=== test_a_selector_opens_the_list_the_app_puts_up ===
+8:test/test_apps/test_main.cpp:14914: test_a_selector_opens_the_list_the_app_puts_up: [I][UI] paint 20,60 400x56 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[D][UI] the 2 regions of the turn ar
+9:------------------ test:test_apps [FAILED] Took 2.24 seconds ------------------
+14:test           test_apps  FAILED    00:00:02.244
+17:test/test_apps/test_main.cpp:14914:test_a_selector_opens_the_list_the_app_puts_up:FAIL: [I][UI] paint 20,60 400x56 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[D][UI] the 2 regions of the tu
+=== test_the_keyboard_follows_the_box_that_takes_the_focus ===
+8:test/test_apps/test_main.cpp:12905: test_the_keyboard_follows_the_box_that_takes_the_focus: [I][POWER] cpu 240 MHz from 80 (a finger on the glass)\n[D][TOUCH] the contact at 30,80 is the page's (pag
+9:------------------ test:test_apps [FAILED] Took 6.42 seconds ------------------
+14:test           test_apps  FAILED    00:00:06.421
+17:test/test_apps/test_main.cpp:12905:test_the_keyboard_follows_the_box_that_takes_the_focus:FAIL: [I][POWER] cpu 240 MHz from 80 (a finger on the glass)\n[D][TOUCH] the contact at 30,80 is the page's

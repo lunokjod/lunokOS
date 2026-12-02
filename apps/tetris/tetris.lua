@@ -1476,6 +1476,11 @@ if verb == 'full' then
   over, paused = false, false
 end
 
+-- **`still` atura la caiguda i deixa el joc a les mans del dit** (0.200.33): a prova que mesura el gir i els moviments d'un
+-- toc no pot tenir la gravetat caient-li a sobre cada vuit-cents mil·lisegons —el toc triga tres-cents cinquanta a saber que és
+-- un toc i la peça queia entre dues mesures—; la peça es mou només quan el dit ho diu, que és el que el cas mesura (docs/45).
+local still = asked:find('still') ~= nil
+
 -- **`demo` és el CPU jugant**, que és l'única manera que una prova el vegi.
 local bench = (verb == 'demo')
 if bench then
@@ -1554,7 +1559,7 @@ while true do
     lastFoot = foot
   end
 
-  if (not over) and (not paused) then
+  if (not over) and (not paused) and (not still) then
     local now = sys.time_ms()
 
     if demo then

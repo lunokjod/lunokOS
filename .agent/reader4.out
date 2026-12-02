@@ -1,0 +1,19 @@
+Verbosity level can be increased via `-v, -vv, or -vvv` option
+Collected 29 tests
+
+Processing test_apps in test environment
+--------------------------------------------------------------------------------
+Building...
+Testing...
+test/test_apps/test_main.cpp:18190: test_the_reader_turns_its_page_with_a_finger_and_with_the_keys: [I][POWER] cpu 240 MHz from 80 (a finger on the glass)\n[D][TOUCH] the contact at 400,352 is the page's (page turn 0, bar 1 of 48 rows, view at 48)\n[I][POWER] cpu 80 MHz from 240 (the finger is up)\n[D][TOUCH] the contact is over (1 was the owner), 9 frames in 68 ms\n[D][UI] swipe -160,0: sideways, index -1, list -1, 0 stops\r\n\n[I][TOUCH] drag 400,352 dx -160 dy 0 spread 0, 1 finger(s), 68 ms\n[D][FS] write 56 B in 0 ms\n[I][POWER] cpu 240 MHz from 80 (a page of a book)\nreader: DBG page from 870 picture false two_tone true wash nil quality du\r\n[D][UI] the 3 regions of the turn are one paint of 0,0 540x892 mode gc16\n[D][UI] DBG region 0: 16,816 508x30 mode du named 0\n[D][UI] DBG region 1: 0,852 540x40 mode du named 0\n[D][UI] DBG region 2: 24,0 492x808 mode gc16 named 1\n[I][UI] paint 0,0 540x892 mode 2 gc16 (page)\n[I][POWER] cpu 80 MHz from 240 (a paint)\n[D][GLASS] flush gc16 0 ms (rows)\n--- the console of the test while it was captured ---	[FAILED]
+------------------ test:test_apps [FAILED] Took 4.61 seconds ------------------
+
+=================================== SUMMARY ===================================
+Environment    Test       Status    Duration
+-------------  ---------  --------  ------------
+test           test_apps  FAILED    00:00:04.607
+
+________________________________ test:test_apps ________________________________
+test/test_apps/test_main.cpp:18190:test_the_reader_turns_its_page_with_a_finger_and_with_the_keys:FAIL: [I][POWER] cpu 240 MHz from 80 (a finger on the glass)\n[D][TOUCH] the contact at 400,352 is the page's (page turn 0, bar 1 of 48 rows, view at 48)\n[I][POWER] cpu 80 MHz from 240 (the finger is up)\n[D][TOUCH] the contact is over (1 was the owner), 9 frames in 68 ms\n[D][UI] swipe -160,0: sideways, index -1, list -1, 0 stops\r\n\n[I][TOUCH] drag 400,352 dx -160 dy 0 spread 0, 1 finger(s), 68 ms\n[D][FS] write 56 B in 0 ms\n[I][POWER] cpu 240 MHz from 80 (a page of a book)\nreader: DBG page from 870 picture false two_tone true wash nil quality du\r\n[D][UI] the 3 regions of the turn are one paint of 0,0 540x892 mode gc16\n[D][UI] DBG region 0: 16,816 508x30 mode du named 0\n[D][UI] DBG region 1: 0,852 540x40 mode du named 0\n[D][UI] DBG region 2: 24,0 492x808 mode gc16 named 1\n[I][UI] paint 0,0 540x892 mode 2 gc16 (page)\n[I][POWER] cpu 80 MHz from 240 (a paint)\n[D][GLASS] flush gc16 0 ms (rows)\n--- the console of the test while it was captured ---
+
+============= 1 test cases: 1 failed, 0 succeeded in 00:00:04.607 =============

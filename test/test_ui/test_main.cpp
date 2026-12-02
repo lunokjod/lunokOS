@@ -3339,15 +3339,21 @@ void test_a_calendar_puts_the_first_day_where_the_weekday_says() {
   TEST_ASSERT_TRUE(ui::place(grid, 0, 0));
   const char* names[7] = {"M", "T", "W", "T", "F", "S", "S"};
 
-  // November of 2026 starts on a Sunday, which is the last column of the first week, and the third is chosen.
+  // November of 2026 starts on a Sunday, which is the last column of the first week, and the third is chosen. The grid is
+  // 280 × 280 and its seven columns are seven equal cells: cell_w = row_h = 40, the header is the first row and the days
+  // begin on the second (docs/30, docs/90).
   TEST_ASSERT_TRUE(ui::month_draw(grid, 2026, 11, 3, 5, names, 0, 0, 8, 15, 2, false));
-  // The chosen day: the cell is ink inside and the number is paper.
-  TEST_ASSERT_EQUAL_UINT8(0, view_level(42, 82));
-  // The day before it is not chosen and its cell is paper.
+  // **La casella triada no s'inverteix quan el dial no hi és** (0.190.275, l'amo: *«El recuadre negre usa'l per el focus de
+  // teclat»*): with `focused = false` the black cell is nobody's cursor —the finger chooses and does not walk—, so the day 3
+  // is paper like the day 2 and what it keeps is its number (docs/30, docs/90).
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(42, 82));
+  // The day before it is not chosen and its cell is paper too.
   TEST_ASSERT_EQUAL_UINT8(15, view_level(2, 82));
-  // **Today wears a frame**: the top left pixel of its cell is ink and the inside is not.
-  TEST_ASSERT_EQUAL_UINT8(0, view_level(121, 81));
-  TEST_ASSERT_EQUAL_UINT8(15, view_level(123, 83));
+  // **Today wears a ring four pixels in and two thick** (0.190.274): day 5 is the third column of the second week, so its
+  // cell is 120..159 × 80..119 and the ring begins at 124,84; the middle of the ring's top edge is ink and its inside —the
+  // middle of the cell— is paper (docs/30, docs/45, docs/90).
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(140, 84));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(130, 90));
   // The names of the days are on the row of the header, in the dim tone.
   int header = 0;
   for (uint16_t x = 0; x < 280; ++x) {
@@ -3381,18 +3387,20 @@ void test_a_day_with_something_wears_a_dot_under_its_number(void) {
   const char* names[7] = {"M", "T", "W", "T", "F", "S", "S"};
 
   // November of 2026 starts on a Sunday: day 2 is the first cell of the second row and day 3 is the chosen one, and both of
-  // them have something. The cell is forty pixels on each side, so the dot of a day is at its centre, six rows above the
-  // foot of the cell.
+  // them have something. The cell is forty pixels on each side and the number-and-mark block is centred in it (0.190.270):
+  // with the five by seven of a fresh view the line is fourteen rows, six of air and a disc of radius four leave the mark at
+  // the centre of the cell, 110 rows down —80 + (40 − 28) / 2 = 86 is the number, 86 + 14 + 6 + 4 = 110 the dot— (docs/30,
+  // docs/45, docs/90).
   const uint32_t marks = (1u << 1) | (1u << 2);
   TEST_ASSERT_TRUE(ui::month_draw(grid, 2026, 11, 3, 0, names, marks, 0, 8, 15, 2, false));
-  TEST_ASSERT_EQUAL_UINT8(0, view_level(20, 115));   // day 2, not chosen: ink
-  TEST_ASSERT_EQUAL_UINT8(0, view_level(60, 115 - 6));  // the chosen cell is ink from end to end...
-  TEST_ASSERT_EQUAL_UINT8(15, view_level(60, 115));  // ...and its dot is paper, or it would not be seen
-  TEST_ASSERT_EQUAL_UINT8(15, view_level(100, 115)); // day 4 has nothing
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(20, 110));       // day 2, not chosen: its dot is ink
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(44, 84));       // the chosen cell is paper, because the dial is not on it
+  TEST_ASSERT_EQUAL_UINT8(0, view_level(60, 110));       // and its dot is the ink of the page
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(100, 110));     // day 4 has nothing
 
   // Without marks the same place is paper, which is the whole of the difference.
   TEST_ASSERT_TRUE(ui::month_draw(grid, 2026, 11, 3, 0, names, 0, 0, 8, 15, 2, false));
-  TEST_ASSERT_EQUAL_UINT8(15, view_level(20, 115));
+  TEST_ASSERT_EQUAL_UINT8(15, view_level(20, 110));
   ui::release(grid);
 }
 

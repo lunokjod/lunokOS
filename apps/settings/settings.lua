@@ -684,7 +684,10 @@ function build()
     minute = (today ~= nil) and today.min or 0,
     day = (today ~= nil) and today.day or 1,
     month = (today ~= nil) and today.month or 1,
-    year = (today ~= nil) and today.year or kFirstYear,
+    -- **Un any fora de la llista no és una tria vàlida** (0.200.33): a board with no epoch answers 1970 —or an hour the list does
+    -- not have— and the selector that takes it refuses the page with `a selector's index is not a value it can use`, o sigui que
+    -- el que es llegeix del rellotge es fica a dins de la seva llista abans de preguntar-hi (docs/30, docs/60).
+    year = (today ~= nil) and math.max(kFirstYear, math.min(kFirstYear + 20, today.year)) or kFirstYear,
   }
   choice_row(1, 'hour', 'Hour', HOURS, function() return clock.hour + 1 end, function(index)
     clock.hour = index - 1

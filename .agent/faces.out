@@ -1,0 +1,15 @@
+Verbosity level can be increased via `-v, -vv, or -vvv` option
+Collected 29 tests
+
+Processing test_apps in test environment
+--------------------------------------------------------------------------------
+Building...
+Testing...
+test/test_apps/test_main.cpp:23066: test_the_faces_app_opens_more_specimens_than_the_board_keeps	[PASSED]
+------------------ test:test_apps [PASSED] Took 8.85 seconds ------------------
+
+=================================== SUMMARY ===================================
+Environment    Test       Status    Duration
+-------------  ---------  --------  ------------
+test           test_apps  PASSED    00:00:08.846
+================== 1 test cases: 1 succeeded in 00:00:08.846 ==================

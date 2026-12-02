@@ -1017,11 +1017,19 @@ measure(W, H)
 -- **`run snake keys` diu la geometria** so a test asks instead of guessing a corner, and `seed=N` fixes the machine's numbers,
 -- which is what a test that reads the cell of the food needs (docs/45).
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
+-- **El verb és el primer mot** (0.200.33): `run snake "full still"` arriba com un sol camí amb dos mots, o sigui que les
+-- proves es demanen pel primer i la resta són el que afegeixen —el `seed=` de sempre i el `still` d'un cas que mesura el dit
+-- i no el rellotge del joc— (docs/30, docs/45).
+local verb = asked:match('^%S*') or ''
+-- **`still` atura el pas del cuc**: the tap of this glass is said three hundred and fifty milliseconds after the finger
+-- leaves and the step of level zero is two hundred and twenty, o sigui que un cas que mira un gir abans del següent veuria
+-- el cuc menjant i canviant de fila entre dues mesures (docs/30, docs/45).
+local still = asked:find('still') ~= nil
 
 local seed = asked:match('seed=(%d+)')
 if (seed ~= nil) and (math.randomseed ~= nil) then math.randomseed(tonumber(seed)) end
 
-if asked == 'keys' then
+if verb == 'keys' then
   console.print(string.format('[snake] cell %d, field %d,%d %dx%d, new %d,%d %dx%d, pause %d,%d %dx%d, demo %d,%d %dx%d', cell,
     fieldX, fieldY, fieldW, fieldW, newX, newY, newW, BtnH, pauseX, pauseY, pauseW, BtnH, demoX, pauseY, demoW, BtnH))
 end
@@ -1029,7 +1037,7 @@ end
 -- **`full` és una partida en un estat conegut**: a worm of six cells going right, the food four cells in front of it and a
 -- score of four, which is one under the pieces the first level asks for —a page to read without playing a game, and the only
 -- way a test can see the worm, the food and the strip together (docs/45).
-if asked == 'full' then
+if verb == 'full' then
   newGame()
   body = {}
   local row = math.floor(Rows / 2)
@@ -1044,7 +1052,7 @@ end
 
 -- **`demo` és el CPU jugant**, que és l'única manera que una prova el vegi: the CPU chooses every direction of a game with a random
 -- food, and a case that read a person's game would be measuring the dice (docs/45).
-if asked == 'demo' then
+if verb == 'demo' then
   newGame()
   demo = true
   cpuLevel, cpuPointsBase = 0, 0
@@ -1073,7 +1081,7 @@ local nextStep = sys.time_ms() + stepMs()
 
 -- **El banc diu el que fa a cada pas** (the old app's `-probe`): a test of the CPU has to read the score of a game that lasts,
 -- and this one lasts longer than the clock of a case (docs/45).
-local bench = (asked == 'demo')
+local bench = (verb == 'demo')
 
 while true do
   local view = ui.caps()
@@ -1117,7 +1125,7 @@ while true do
   end
 
   -- **The step**, when it is due and the game is going.
-  if (not over) and (not paused) then
+  if (not over) and (not paused) and (not still) then
     local now = sys.time_ms()
     if now >= nextStep then
       if step() then

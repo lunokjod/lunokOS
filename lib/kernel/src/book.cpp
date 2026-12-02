@@ -1082,7 +1082,12 @@ bool page_into(int16_t slot, int32_t from, luabind::BookStyle& style) {
   // black. The layout does not change at all: the same words in the same places, which is the whole point of a page of a
   // book in the dark (docs/46, A5).
   const uint8_t ink = style.dark ? 15 : 0;
-  if (!ui::canvas_book_page(slot, laid.items, laid.words, laid.count, paint, ink, "gc16")) return false;
+  // **La passada de la pàgina la tria el lector i no aquest dibuix** (0.200.33, docs/46 C10): the words of a book are
+  // two tones and this canvas said `gc16`, so the `du` that `present_page` asks for a turn between two pages of text was
+  // promoted to the wash by the strongest region and the two-level pass never happened —the case of the reader saw a
+  // whole page of `gc16` where the book asks for `du`—. El text demana `du` i el `ui.present('gc16')` del lector és qui
+  // puja la passada quan la pàgina no és de dos tons (docs/30, docs/46 C10, docs/50).
+  if (!ui::canvas_book_page(slot, laid.items, laid.words, laid.count, paint, ink, "du")) return false;
 
   // **And the pictures last**, because a page never puts a word on top of one: a floated picture makes the words
   // go beside it and a plate makes them go under it, so the order of the paint is not the order of the paper

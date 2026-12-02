@@ -1364,13 +1364,19 @@ static void test_a_tap_on_a_candidate_of_the_foot_types_it() {
   const uint16_t top = static_cast<uint16_t>(ui::canvas().height - ui::keyboard_height());
   const uint16_t bar = kernel::bar::height();
 
-  // **El mateix dibuix, amb el dit**: the band reads it, is not sure, and keeps the glyph for the tap of the person (docs/30).
-  TEST_ASSERT_TRUE(chip().finger_down(0, 100, static_cast<uint16_t>(top + 100 + bar)));
+  // **El mateix dibuix, amb el dit**: the band reads it, is not sure, and keeps the glyph for the tap of the person
+  // (docs/30). **El dibuix és el de les dues mostres i no una ratlla**: the model compares the shape, the place in its field
+  // and the size (`ink::raster`, 0.195.0), o sigui que un traç de dos punts no s'assembla al pentàgon que el cas va
+  // ensenyar i la banda deia que no havia llegit res; el dit recorre els cinc punts del mateix dibuix (docs/30, docs/90).
+  TEST_ASSERT_TRUE(chip().finger_down(0, 100, static_cast<uint16_t>(600 + bar)));
   turn(20);
   ui::keyboard_owes_paint();
-  TEST_ASSERT_TRUE(chip().finger_move(0, 140, static_cast<uint16_t>(top + 130 + bar)));
-  turn(20);
-  ui::keyboard_owes_paint();
+  const int16_t stroke[][2] = {{140, 590}, {170, 610}, {140, 640}, {100, 600}};
+  for (const auto& point : stroke) {
+    TEST_ASSERT_TRUE(chip().finger_move(0, point[0], static_cast<uint16_t>(point[1] + bar)));
+    turn(20);
+    ui::keyboard_owes_paint();
+  }
   TEST_ASSERT_TRUE(chip().finger_up(0));
   turn(20);
   ui::keyboard_owes_paint();

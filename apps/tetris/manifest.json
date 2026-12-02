@@ -1,7 +1,7 @@
 {
   "title": "Tetris",
   "author": "@lunokjod",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "entry": "tetris.lua",
   "boards": [
     "esp32"

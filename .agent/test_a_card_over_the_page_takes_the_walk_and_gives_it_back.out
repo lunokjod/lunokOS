@@ -1,0 +1,19 @@
+Verbosity level can be increased via `-v, -vv, or -vvv` option
+Collected 29 tests
+
+Processing test_apps in test environment
+--------------------------------------------------------------------------------
+Building...
+Testing...
+test/test_apps/test_main.cpp:14445: test_a_card_over_the_page_takes_the_walk_and_gives_it_back: Expected 1 Was 0. [I][POWER] cpu 240 MHz from 80 (an app is starting)\n[I][POWER] cpu 80 MHz from 240 (a paint)\n[D][GLASS] flush gld16 0 ms (rows)\n[I][APPS] Launch app 'modaler'\n[I][POWER] cpu 240 MHz from 80 (the glyphs of a page)\n[I][UI] paint 0,0 540x892 mode 2 gc16 (page)\n[I][POWER] cpu 80 MHz from 240 (a paint)\n[D][GLASS] flush gc16 0 ms (rows)\nphase 1\r\n[I][POWER] cpu 240 MHz from 80 (the glyphs of a page)\n[I][UI] paint 80,500 380x260 mode 2 gc16 (page)\n[I][POWER] cpu 80 MHz from 240 (a paint)\n[D][GLASS] flush gc16 0 ms (rows)\n--- the console of the test while it was captured ---	[FAILED]
+------------------ test:test_apps [FAILED] Took 2.40 seconds ------------------
+
+=================================== SUMMARY ===================================
+Environment    Test       Status    Duration
+-------------  ---------  --------  ------------
+test           test_apps  FAILED    00:00:02.400
+
+________________________________ test:test_apps ________________________________
+test/test_apps/test_main.cpp:14445:test_a_card_over_the_page_takes_the_walk_and_gives_it_back:FAIL: Expected 1 Was 0. [I][POWER] cpu 240 MHz from 80 (an app is starting)\n[I][POWER] cpu 80 MHz from 240 (a paint)\n[D][GLASS] flush gld16 0 ms (rows)\n[I][APPS] Launch app 'modaler'\n[I][POWER] cpu 240 MHz from 80 (the glyphs of a page)\n[I][UI] paint 0,0 540x892 mode 2 gc16 (page)\n[I][POWER] cpu 80 MHz from 240 (a paint)\n[D][GLASS] flush gc16 0 ms (rows)\nphase 1\r\n[I][POWER] cpu 240 MHz from 80 (the glyphs of a page)\n[I][UI] paint 80,500 380x260 mode 2 gc16 (page)\n[I][POWER] cpu 80 MHz from 240 (a paint)\n[D][GLASS] flush gc16 0 ms (rows)\n--- the console of the test while it was captured ---
+
+============= 1 test cases: 1 failed, 0 succeeded in 00:00:02.400 =============

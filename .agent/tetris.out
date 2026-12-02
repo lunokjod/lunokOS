@@ -1,0 +1,15 @@
+Verbosity level can be increased via `-v, -vv, or -vvv` option
+Collected 29 tests
+
+Processing test_apps in test environment
+--------------------------------------------------------------------------------
+Building...
+Testing...
+test/test_apps/test_main.cpp:22963: test_the_tetris_turns_with_the_finger_and_clears_the_rows	[PASSED]
+------------------ test:test_apps [PASSED] Took 21.47 seconds ------------------
+
+=================================== SUMMARY ===================================
+Environment    Test       Status    Duration
+-------------  ---------  --------  ------------
+test           test_apps  PASSED    00:00:21.471
+================== 1 test cases: 1 succeeded in 00:00:21.471 ==================

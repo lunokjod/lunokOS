@@ -5574,6 +5574,11 @@ uint16_t g_ui_focus_generation = 0;
 // a person had just entered—. While the band is up the box it types into is the one entered, so the place waits for that box and
 // the first control that becomes focusable does not take it (docs/30, docs/90).
 bool g_ui_focus_back_to_the_band = false;
+// **Una targeta que apareix es queda el dial en el mateix moment** (0.200.33): the walk gives the first door of a card the ring
+// when a key or a finger asks for the stops, but the control of the page below kept saying it had it until then —an app that
+// only waits after putting a question up never heard `on_focus(false)`—, i el creador de la targeta és el moment en què una
+// persona la veu (docs/30, docs/90).
+void ui_a_card_takes_the_walk(lua_State* L);
 // **Whether the selector of the focus is on the glass** (0.179.7, the owner: *«Si s'usa el dit el selector del focus ha
 // d'amagar-se. Si es tornen a usar els botons físics ha de tornar. Per defecte el selector de focus ha d'estar desactivat
 // fins que s'usen els botons»*). It is **off until a key of the board arrives** and it goes off again with the first finger:
@@ -8867,6 +8872,9 @@ int l_ui_dialog(lua_State* L) {
     LuaCanvas* made = static_cast<LuaCanvas*>(luaL_checkudata(L, -1, kCanvasMeta));
     if (g_ui_ops.canvas_card != nullptr) g_ui_ops.canvas_card(made->slot);
   }
+  // **I la targeta es queda el dial ara mateix** (0.200.33): the control of the page below hears `on_focus(self, false)` in the
+  // turn the question appears, i la primera porta de la targeta el pren aquí baix (docs/30, docs/90).
+  ui_a_card_takes_the_walk(L);
 
   // The first pressable control is focused when it appears, the same rule a button follows (docs/30, docs/90).
   LuaCanvas* created = static_cast<LuaCanvas*>(luaL_checkudata(L, -1, kCanvasMeta));
@@ -8965,6 +8973,10 @@ int l_ui_menu(lua_State* L) {
   lua_pushcfunction(L, &l_menu_draw);
   lua_setfield(L, -2, "on_draw");
   lua_pop(L, 1);  // the table
+
+  // **I el menú es queda el dial en aparèixer** (0.200.33): the row of the page that had the ring hears `on_focus(false)`, que
+  // és el mateix que fa una targeta, i el primer lloc del menú el pren quan una tecla demana les parades (docs/30, docs/90).
+  ui_a_card_takes_the_walk(L);
 
   // The first pressable control is focused when it appears, the same rule a button follows (docs/30, docs/90).
   LuaCanvas* created = static_cast<LuaCanvas*>(luaL_checkudata(L, -1, kCanvasMeta));
@@ -9107,7 +9119,9 @@ int l_ui_picker(lua_State* L) {
   lua_pop(L, 1);  // the table
 
   // **The card is the one that has the ring while it is up**: it is the only stop of the walk and the value the two keys of
-  // the dial walk is the band of ink inside it (docs/30, docs/90).
+  // the dial walk is the band of ink inside it (docs/30, docs/90). **I el control del darrere ho sent** (0.200.33): the selector
+  // that opened the card hears `on_focus(false)` abans que el picker es quedi el cercle (docs/30, docs/90).
+  ui_a_card_takes_the_walk(L);
   LuaCanvas* created = static_cast<LuaCanvas*>(luaL_checkudata(L, -1, kCanvasMeta));
   g_ui_focus_slot = created->slot;
   g_ui_focus_generation = created->generation;
@@ -12535,6 +12549,23 @@ void ui_take_the_focus_from(lua_State* L, int object) {
   if (ui_set_field_number(L, object, "focus_index", 0)) ui_invalidate(L, object);
 }
 
+// **El cercle de la pàgina marxa quan la targeta apareix** (0.189.136, 0.200.33): the card takes the walk, and the control that
+// had the ring is told so in the same turn the card is made —not on the next key— with the field and the hook, que és el que
+// l'app escolta (`on_focus(self, false)`). The card's own first door takes the dial on the next walk, i el bloc que torna el
+// cercle a la pàgina quan la targeta marxa ja hi era (docs/30, docs/90).
+void ui_a_card_takes_the_walk(lua_State* L) {
+  if (g_ui_focus_slot < 0) return;
+  const int base = lua_gettop(L);
+  if (l_ui_root(L) == 1 && ui_push_slot_from(L, base + 1, g_ui_focus_slot, 0)) {
+    LuaCanvas* was = static_cast<LuaCanvas*>(luaL_testudata(L, -1, kCanvasMeta));
+    if (was != nullptr && was->generation == g_ui_focus_generation) ui_take_the_focus_from(L, -1);
+  }
+  lua_settop(L, base);
+  g_ui_focus_slot = -1;
+  g_ui_focus_generation = 0;
+  g_ui_focus_item = 0;
+}
+
 void ui_apply_focus(lua_State* L, const FocusTarget* targets, int count, int objects, int index) {
   const int old_index =
       ui_target_index(targets, count, g_ui_focus_slot, g_ui_focus_generation, g_ui_focus_item);
@@ -15568,6 +15599,13 @@ char* g_last_error = nullptr;
 size_t g_last_error_len = 0;
 size_t g_last_error_cap = 0;
 
+// **I el perquè sobreviu a l'intèrpret que el va dir** (0.200.34): the page of an error takes its copy before `stop()` —the kernel does,
+// and it has to—, però el text que el sistema guarda s'esborrava amb l'estat, o sigui que qui preguntava **després** (una ordre del
+// shell, un cas de la suite, la pàgina que es torna a mirar) rebia una cadena buida i el perquè d'una app morta només era al registre.
+// El bloc de dalt és de la memòria extra, que l'emulador torna a fer entre dues proves (0.192.93), i per això no es pot quedar: el que
+// es queda és una còpia al munt del C, que cap PAL no refà, i viu **d'una mort fins al començament de l'app següent** (docs/30, docs/75).
+char* g_error_kept = nullptr;
+
 // **El sostre d'un traceback** (0.190.8): a page of an error shows a dozen lines and the ones that matter are the first; a
 // message that asks for more than this is cut, which is what a fixed buffer did to every message (docs/30, docs/50).
 const size_t kLastErrorCap = 2048;
@@ -15628,6 +15666,25 @@ void forget_the_error() {
   pal::extra_memory().release(g_last_error);
   g_last_error = nullptr;
   g_last_error_cap = 0;
+}
+
+// **La còpia que sobreviu a l'estat** (0.200.34): el bloc de la memòria extra és a punt de tornar-se amb l'intèrpret, i el perquè que
+// una persona llegeix al registre —i que un cas pregunta— és el mateix text, o sigui que es copia abans que desaparegui. Una còpia que
+// no cap no és una còpia a mitges: si el munt no en dona, es queda la que hi havia, que és el perquè d'una altra app i no aquest (docs/30).
+void keep_the_error() {
+  if (g_last_error == nullptr || g_last_error_len == 0) return;
+  char* copy = static_cast<char*>(malloc(g_last_error_len + 1));
+  if (copy == nullptr) return;
+  memcpy(copy, g_last_error, g_last_error_len + 1);
+  free(g_error_kept);
+  g_error_kept = copy;
+}
+
+// **I la còpia marxa quan comença l'app següent** (0.200.34): the why of the app before is not the why of this one, and a block that
+// nobody is going to read is a block that a board does not pay for (docs/30, docs/75).
+void drop_the_kept_error() {
+  free(g_error_kept);
+  g_error_kept = nullptr;
 }
 
 // Prints whatever an app threw: a string, or a {code, message} table.
@@ -16136,6 +16193,7 @@ void stop() {
   // emulador que torna a fer les seves cases entre dues proves —o un run que canvia els sostres— el deixava apuntant a memòria que ja
   // no és de ningú i `forget_the_error` el tornava a donar (un SIGSEGV a la suite de `test_luabind`, trobat fent aquesta feina). Es
   // dona aquí, que és l'últim moment en què el bloc és viu i de qui el va demanar (docs/30, docs/75, docs/85).
+  keep_the_error();
   forget_the_error();
   lua_close(g_state);
   g_state = nullptr;
@@ -16146,7 +16204,10 @@ bool running() { return g_state != nullptr; }
 // **L'últim error que el intèrpret ha dit** (0.189.162): the message and the traceback, kept for the page the system puts on the
 // glass when an app stops. The buffer is filled where the console gets the words (`print_error_value` and the traceback of a
 // task) so the page and the log never say two different things (docs/30, docs/50).
-const char* last_error_text() { return (g_last_error != nullptr) ? g_last_error : ""; }
+const char* last_error_text() {
+  if (g_last_error != nullptr) return g_last_error;
+  return (g_error_kept != nullptr) ? g_error_kept : "";
+}
 
 namespace {
 
@@ -19209,6 +19270,7 @@ bool run_source(const char* name, const char* source, size_t len) {
   // **I el perquè de l'app d'abans no és el d'aquesta** (0.189.162), i el bloc del text torna quan l'app comença (0.190.8):
   // una placa que no ha fallat no paga els bytes d'una pàgina d'error (docs/30, docs/75).
   forget_the_error();
+  drop_the_kept_error();
   g_exit_code = 0;
   g_exited_by_app = false;
   g_app_wants_to_stop = false;

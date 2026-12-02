@@ -1,0 +1,19 @@
+Verbosity level can be increased via `-v, -vv, or -vvv` option
+Collected 29 tests
+
+Processing test_apps in test environment
+--------------------------------------------------------------------------------
+Building...
+Testing...
+test/test_apps/test_main.cpp:14914: test_a_selector_opens_the_list_the_app_puts_up: [I][UI] paint 20,60 400x56 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[D][UI] the 2 regions of the turn are one paint of 20,60 400x280 mode gc16\n[I][UI] paint 20,60 400x280 mode 2 gc16 (page)\n[D][GLASS] flush gc16 0 ms (rows)\n[I][UI] paint 20,60 400x56 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[I][UI] paint 20,60 400x56 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[I][UI] paint 20,140 240x200 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[I][UI] paint 20,140 240x200 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[I][UI] paint 20,140 240x200 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\nchose 10:00 at 3\r\n[D][UI] the 2 regions of the turn are one paint of 20,60 400x280 mode gc16\n[I][UI] paint 20,60 400x280 mode 2 gc16 (page)\n[D][GLASS] flush gc16 0 ms (rows)\nfield selector 400x56 at 20,60\r\nlunok> [D][GLASS] flush a2 0 ms (rows)\n--- the console of the test while it was captured ---	[FAILED]
+------------------ test:test_apps [FAILED] Took 2.24 seconds ------------------
+
+=================================== SUMMARY ===================================
+Environment    Test       Status    Duration
+-------------  ---------  --------  ------------
+test           test_apps  FAILED    00:00:02.244
+
+________________________________ test:test_apps ________________________________
+test/test_apps/test_main.cpp:14914:test_a_selector_opens_the_list_the_app_puts_up:FAIL: [I][UI] paint 20,60 400x56 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[D][UI] the 2 regions of the turn are one paint of 20,60 400x280 mode gc16\n[I][UI] paint 20,60 400x280 mode 2 gc16 (page)\n[D][GLASS] flush gc16 0 ms (rows)\n[I][UI] paint 20,60 400x56 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[I][UI] paint 20,60 400x56 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[I][UI] paint 20,140 240x200 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[I][UI] paint 20,140 240x200 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\n[I][UI] paint 20,140 240x200 mode 7 a2 (turn)\n[D][GLASS] flush a2 0 ms (rows)\nchose 10:00 at 3\r\n[D][UI] the 2 regions of the turn are one paint of 20,60 400x280 mode gc16\n[I][UI] paint 20,60 400x280 mode 2 gc16 (page)\n[D][GLASS] flush gc16 0 ms (rows)\nfield selector 400x56 at 20,60\r\nlunok> [D][GLASS] flush a2 0 ms (rows)\n--- the console of the test while it was captured ---
+
+============= 1 test cases: 1 failed, 0 succeeded in 00:00:02.244 =============

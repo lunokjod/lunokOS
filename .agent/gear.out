@@ -1,0 +1,60 @@
+
+lunokOS 0.200.33  m5stack-atom (emulator)
+[38;5;41m[I][0m[CFG] the ground of the apps is the flash (/data is /littlefs/data)
+[38;5;41m[I][0m[CFG] /cfg on littlefs (asked for auto), keyboard qwerty, log debug, boot boot, tz +00:00, dst off, week monday
+[38;5;41m[I][0m[CFG] the page: turn 20000, sort apps by usage off, cursor delay 850 ms, cpu on (allows 80,240, speed 160), nap on
+[38;5;41m[I][0m[CFG] the glass: backlight off at 128, out when idle on, button under it on, adaptive scan on, wake on touch off, turned 270
+[38;5;41m[I][0m[CFG] and on a cable the glass breathes on and the picture of the charge is on
+[38;5;41m[I][0m[CFG] the console wakes a nap and never a deep sleep: on
+[38;5;41m[I][0m[CFG] the clock is set from the sky: off
+[38;5;41m[I][0m[CFG] the apps a person chose: home none, settings settings, lock device_lock; the lock is off and waits 10 min
+[38;5;41m[I][0m[NVS] the store was read at the boot: 0 setting(s) in 'cfg', and /cfg is on littlefs
+[38;5;41m[I][0m[VFS] 9 mounts
+[38;5;41m[I][0m[BOOT] a new run: the power came back
+[38;5;214m[W][0m[UI] this glass cannot be turned to 270 degrees: it stays as the panel came
+[38;5;244m[D][0m[SPLASH] no boot picture: no picture for that moment
+[38;5;214m[W][0m[UI] no picture for this boot and the wash did not take: this board has no glass
+[38;5;41m[I][0m[ALARM] no epoch yet, nothing restored
+[38;5;41m[I][0m[BOOT] board=m5stack-atom caps=12/20
+[38;5;41m[I][0m[CLOCK] source none epoch 0
+[38;5;214m[W][0m[UI] no face at /fonts/dejavusans-bold-latin1.ttf (there is no such file), the five by seven stays
+[38;5;41m[I][0m[UI] the table of canvases: 256 slots of 184 bytes
+
+lunok> [I][POWER] this board does not scale its clock: the cpu is always at 240 MHz, and the light sleep is untouched
+[I][POWER] cpu 240 to 240 MHz, at 240 now (this board does not scale its clock)
+[I][POWER] this boot is the power coming back
+[I][POWER] light sleep instead of wait is on, and this board does not take one: the waits are spent awake
+
+lunokOS 0.200.33  m5stack-paper (emulator)
+[I][CFG] the ground of the apps is the flash (/data is /littlefs/data)
+[I][CFG] /cfg on littlefs (asked for auto), keyboard qwerty, log debug, boot boot, tz +00:00, dst off, week monday
+[I][CFG] the page: turn 20000, sort apps by usage off, cursor delay 850 ms, cpu off (allows 80,240, speed 240), nap on
+[I][CFG] the glass: backlight off at 128, out when idle on, button under it on, adaptive scan on, wake on touch off, turned 270
+[I][CFG] and on a cable the glass breathes on and the picture of the charge is on
+[I][CFG] the console wakes a nap and never a deep sleep: on
+[I][CFG] the clock is set from the sky: off
+[I][CFG] the apps a person chose: home none, settings settings, lock device_lock; the lock is off and waits 10 min
+[I][NVS] the store was read at the boot: 0 setting(s) in 'cfg', and /cfg is on littlefs
+[I][VFS] 10 mounts
+[I][BOOT] the chip restarted and the power never went away
+[D][SPLASH] no boot picture: no picture for that moment
+[I][SPLASH] the whole glass, paper, 0 ms
+[I][UI] no picture for this boot: the glass is washed whole with gc16
+[I][ALARM] no epoch yet, nothing restored
+[I][BOOT] board=m5stack-paper caps=14/20
+[I][CLOCK] source none epoch 0
+[I][TOUCH] GT911 at 0x5d, config 66, 540x960, 2 fingers
+[W][UI] no face at /fonts/dejavusans-bold-latin1.ttf (there is no such file), the five by seven stays
+[I][UI] view 540x892 at 0,48, 240840 bytes of canvas
+
+lunok> [I][POWER] cpu 80 to 240 MHz, at 80 now (the boot, the steps a person allows)
+[I][POWER] this boot is the power coming back
+[I][POWER] light sleep instead of wait is on, and this board does not take one: the waits are spent awake
+[I][POWER] cpu 240 MHz from 80 (a finger on the glass)
+[D][TOUCH] the contact at 400,891 is the system's: the strip at the bottom
+[I][POWER] cpu 80 MHz from 240 (the finger is up)
+[D][TOUCH] the contact is over (3 was the owner), 19 frames in 132 ms
+[I][TOUCH] drag 400,891 dx 0 dy -111 spread 0, 1 finger(s), 132 ms on the strip
+[W][APPS] device_lock has no readable manifest
+[D][GLASS] flush gc16 0 ms (rows)
+[I][PANEL] pulled up: the card of the bottom is 156 rows
