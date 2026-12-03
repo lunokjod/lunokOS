@@ -516,12 +516,11 @@ bool boot(hal::IPlatform& platform) {
   g_title[0] = '\0';
   // **A boot is a bar and no app**: the strip is on the glass again whatever the app of before asked for (0.136.0).
   g_visible = true;
-  // The first paint of the bar is **`gld16` and not `init`**: `init` is the two-second beginning of the
-  // glass, and while it runs the controller holds its busy line low for two whole seconds — which is
-  // the ceiling of the driver, so an app that paints right after the boot found the panel refusing
-  // (measured on the board, 1/11). **I no és `gc16`** (0.179.40): two blinks of the whole strip to erase what the picture
-  // of the boot left under it is a flash a person sees every time the board comes up, and the strip is two tones, so the
-  // wash that keeps two sixteenths lands on the level (docs/50, docs/92).
+  // The first paint of the bar is **not `init`**: `init` is the two-second beginning of the glass, and while it runs the
+  // controller holds its busy line low for two whole seconds — which is the ceiling of the driver, so an app that paints
+  // right after the boot found the panel refusing (measured on the board, 1/11). **I no és `gc16`** (0.179.40): two blinks
+  // of the whole strip to erase what the picture of the boot left under it is a flash a person sees every time the board
+  // comes up; the first paint is the whole strip's mode, `gl16`, which lands on the level with one blink (docs/50, docs/92).
   g_read = read_status(true, true);
   // La franja **no es pinta aquí**: la lletra del disc encara no hi és i aquest primer traç sortia amb la taula de la flash, i als pocs
   // mil·lisegons se'n pintava un altre amb la font del sistema — dos dibuixos diferents de la mateixa barra (0.192.23). Es deixa deguda
@@ -558,6 +557,12 @@ void refresh() {
   g_whole_changed = true;
 }
 
+// **El mode d'una franja sencera** (0.200.42): una franja que es pinta tota ho fa perquè a sota seu hi ha la pàgina d'una altra
+// cosa —una app que arrenca, una pàgina que torna del vidre sencer, una mida nova—, o sigui que el que hi ha al vidre no és seu i
+// s'ha de netejar. `gl16` neteja els setze nivells amb **un sol parpelleig** i `gld16` no en fa cap però en deixa un terç del que hi
+// havia; el que es compra amb el parpelleig és que la barra no porti mai la lletra de la pàgina que hi havia a sota (docs/50, docs/85).
+const hal::UpdateMode kWholeStripMode = hal::UpdateMode::kGl16;
+
 // **Lo que la barra deu, pintat aquí i no al final del torn** (0.179.27): the same two decisions `poll()` makes, taken
 // without reading the clock, because a start that is waiting for its title does not want a read of the RTC on top. A
 // strip whose glass changed under it is painted whole; a strip that only changed its title is painted in the box of the
@@ -566,7 +571,7 @@ bool flush() {
   if (!g_drawn || g_platform == nullptr || !g_visible) return false;
   if (!g_title_changed && !g_whole_changed) return false;
   if (g_whole_changed) {
-    paint(hal::UpdateMode::kGld16, g_read);
+    paint(kWholeStripMode, g_read);
     return true;
   }
   paint_boxes(hal::UpdateMode::kGld16, g_read, false, g_title_changed, false, false);
@@ -646,10 +651,13 @@ void poll() {
   }
 
   // **The strip is whole when the glass under it moved**, and only then: a page that turned took the bar with it and
-  // there is no box to clean, there is a strip to draw. **I es pinta sense parpelleig** (0.179.40): `gld16` over the two
-  // tones of the strip, which is the same wash the boxes use (docs/50).
+  // there is no box to clean, there is a strip to draw. **I el mode és el que neteja** (0.200.42, l'amo: *«neteja amb la
+  // qualitat que toqui»*): under the bar is somebody else's ink —the page of the app before, the title of the page that had
+  // the whole glass— and `gld16` leaves a third of it as a level of grey, which is the ghost of a letter that stayed on the
+  // strip every time an app changed. `gl16` is the one that lands on the level, with a single blink of the strip, and it is
+  // what the file already says of the glass that a page of text is washed with (docs/50, docs/85).
   if (g_whole_changed) {
-    paint(hal::UpdateMode::kGld16, g_read);
+    paint(kWholeStripMode, g_read);
     return;
   }
   // **And otherwise the boxes that changed, at the wash of two levels** (0.85.2): the hour is a digit and the title is

@@ -412,6 +412,16 @@ void deliver_alarms() {
   // que caigui entremig es queda amb el vidre i la pàgina apartada no torna, que és el que ha demanat (docs/60).
   char parked[40];
   parked[0] = '\0';
+  // **I el fitxer amb què la pàgina es va obrir** (0.200.45, l'amo: *«quan una app es cridada per una alarma l'epub reader torna al
+  // shelf»*): a page that was opened with a file —the reader with its book, the editor with its draft— comes back **with the same
+  // file**, i el que la torna a obrir és aquesta línia i no l'app: la sessió del son ja el guarda (`power::save_session`) i aquest
+  // camí no ho feia, o sigui que l'app tornava sense camí i començava per la seva primera pàgina (docs/30, docs/60).
+  char parked_path[128];
+  parked_path[0] = '\0';
+  // **I si tenia la consola** (0.200.45): la finestra que s'obre és desenganxada —no escriu al prompt de ningú—, i si el que
+  // s'heretés fos el cable de la finestra, la pàgina tornaria al fons i el registre diria `goes to the background (user choice)`
+  // d'una elecció que no ha fet ningú. El cable viatja amb l'apartada, com la consola de la cadena (docs/30, docs/60).
+  bool parked_detached = false;
   // **Qui la va apartar**: la pàgina torna igual, però la línia del registre ha de dir si ho va fer un tick o una alarma (docs/30).
   const char* parked_tag = "ALARM";
   while (alarms::take_due(now, entry)) {
@@ -496,6 +506,10 @@ void deliver_alarms() {
       // left it—, i per això el tick i l'alarma es diuen amb la seva etiqueta i no amb una de sola (docs/30, docs/60).
       if (parked[0] == '\0' && shell::app_running()) {
         snprintf(parked, sizeof(parked), "%s", shell::app_id());
+        // **El fitxer es copia ara i no després**: `close_app` se'n va amb l'intèrpret, i el que queda de la pàgina és aquesta
+        // paraula (docs/30, docs/60).
+        snprintf(parked_path, sizeof(parked_path), "%s", luabind::app_path());
+        parked_detached = shell::app_detached();
         parked_tag = tag;
         shell::close_app(/*say=*/false);
         log_printf(pal::kLogInfo, tag, "the page of %s steps aside for the window", parked);
@@ -513,9 +527,13 @@ void deliver_alarms() {
   if (parked[0] != '\0' && !shell::app_running()) {
     shell::AStart back;
     back.id = parked;
+    // **I el fitxer que tenia obert**, que és el que fa que un llibre torni a ser el mateix llibre i no el prestatge (0.200.45).
+    back.path = (parked_path[0] != '\0') ? parked_path : nullptr;
     back.come_back = true;
+    back.wire = parked_detached ? shell::Wire::kDetached : shell::Wire::kAttached;
     if (shell::start_a_page(back)) {
-      log_printf(pal::kLogInfo, parked_tag, "the page of %s is back", parked);
+      log_printf(pal::kLogInfo, parked_tag, "the page of %s is back%s%s", parked,
+                 (parked_path[0] != '\0') ? " on " : "", (parked_path[0] != '\0') ? parked_path : "");
     } else {
       log_printf(pal::kLogWarn, parked_tag, "the page of %s did not come back", parked);
     }

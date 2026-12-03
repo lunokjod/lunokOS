@@ -1903,18 +1903,23 @@ void test_a_window_moves_the_page_in_front_aside_and_brings_it_back(void) {
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   // La pàgina del davant: una app que deixa la seva forma al `state` quan es tanca, que és el que distingeix una pàgina que
-  // ha tornat d'una que comença de zero.
+  // ha tornat d'una que comença de zero. **I la que es va obrir amb un fitxer diu quin és a cada arrencada** (0.200.45).
   TEST_ASSERT_TRUE(add_app(storage, "holder",
                            "{\"title\":\"Holder\",\"version\":\"0.1.0\","
-                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
+                           "\"opens\":\"note\",\"opensArgs\":\"-ro\"}",
                            "local block = sys.session('state', 64)\n"
                            "local was = (block ~= nil) and (block:read(0, 8) or '') or ''\n"
-                           "if was:sub(1, 4) == 'here' then console.print('holder back') end\n"
+                           "local here = (app.args ~= nil and app.args.path) or 'no path'\n"
+                           "local flags = (app.args ~= nil and app.args.flags) or 'no flags'\n"
+                           "console.print('holder up at ' .. here .. ' flags ' .. flags)\n"
+                           "if was:sub(1, 4) == 'here' then\n"
+                           "  console.print('holder back at ' .. here .. ' flags ' .. flags)\n"
+                           "end\n"
                            "function on_close()\n"
                            "  local b = sys.session('state', 64)\n"
                            "  if b ~= nil then b:clear() b:write(0, 'here') end\n"
                            "end\n"
-                           "console.print('holder up')\n"
                            "while true do sys.delay(50):await() end\n"));
   TEST_ASSERT_TRUE(add_app(storage, "inback2",
                            "{\"title\":\"In back too\",\"version\":\"0.1.0\","
@@ -1925,8 +1930,9 @@ void test_a_window_moves_the_page_in_front_aside_and_brings_it_back(void) {
                            "end\n"
                            "sys.delay(5000):await()\n"));
 
-  pump_captured(40, g_out, sizeof(g_out), "run holder");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "holder up"), g_out);
+  pump_captured(40, g_out, sizeof(g_out), "run holder /res/note.txt");
+  // **La porta dona el commutador del manifest**, que és el que l'app espera quan el sistema li obre un fitxer per algú.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "holder up at /res/note.txt flags -ro"), g_out);
   TEST_ASSERT_TRUE(kernel::app_running());
   TEST_ASSERT_EQUAL_STRING("holder", kernel::shell::app_id());
 
@@ -1941,8 +1947,10 @@ void test_a_window_moves_the_page_in_front_aside_and_brings_it_back(void) {
 
   pump_captured(600, g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "window ring fg false"), g_out);
-  // **I la pàgina ha tornat amb el que havia desat**, no de zero.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "holder back"), g_out);
+  // **I la pàgina ha tornat amb el que havia desat**, no de zero — i **amb el fitxer que tenia obert**, que és el que fa que el
+  // lector torni al seu llibre i no al prestatge (0.200.45). **I sense els commutadors del manifest**: un retorn no és el
+  // sistema obrint un fitxer per algú, o sigui que l'editor no ha de tornar de només lectura.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "holder back at /res/note.txt flags no flags"), g_out);
   TEST_ASSERT_TRUE(kernel::app_running());
   TEST_ASSERT_EQUAL_STRING("holder", kernel::shell::app_id());
 
@@ -18180,6 +18188,20 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_EQUAL_STRING("ICS1", cache_info.format);
   TEST_ASSERT_EQUAL_UINT16(48, cache_info.width);
   TEST_ASSERT_EQUAL_UINT16(64, cache_info.height);
+  // **I el dibuix hi és sencer, que és el que la cantonada es menjava** (0.200.41, docs/46 C11): the cover of the sample is a
+  // frame with a circle and three rules, and a thin rule of one pixel of three hundred put in sixty-four was between two samples
+  // of the old resampler —the top-left pixel of the box— and reached the cache as nothing at all. The bottom line of the frame
+  // is the last row of the cache: with a mean of the box it is a level of grey and with a sample of a corner it is paper.
+  TEST_ASSERT_EQUAL_UINT16(0, static_cast<uint16_t>(cache_info.width & 1u));
+  const uint16_t cache_stride = static_cast<uint16_t>(cache_info.width / 2);
+  const uint8_t* last_row = cache + 8 + static_cast<size_t>(cache_stride) * (cache_info.height - 1);
+  int inked = 0;
+  for (uint16_t x = 0; x < cache_info.width; ++x) {
+    const uint8_t byte = last_row[x / 2];
+    const uint8_t level = static_cast<uint8_t>(((x & 1) == 0) ? (byte >> 4) : (byte & 0x0F));
+    if (level < 14) ++inked;
+  }
+  TEST_ASSERT_GREATER_THAN_MESSAGE(0, inked, "the last row of the cache is paper: the frame of the cover was sampled away");
 
   const char* path = "/data/reader/reading.txt";
   char where[256] = {0};
@@ -18225,14 +18247,17 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   const int second = byte_of();
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, second, where);
 
-  // **And a page of text over a page of text is the two-level pass** (docs/46, C10): the first page of this chapter has
-  // the plate of the book, so the second takes the wash and the third —two pages of words— takes the `du`.
+  // **I una pàgina de text sobre una pàgina de text és el `gl16`** (docs/46, C10): the first page of this chapter has the
+  // plate of the book, so the second takes the wash and the third —two pages of words— takes the `gl16`, which cleans the
+  // sixteen levels with a single blink and keeps the pages of the same 450 ms. **Era un `du`** i deixava la pàgina de sota a
+  // un terç de la seva tinta, o sigui que les paraules del full que marxava es veien sobre el que arribava, que és el que
+  // l'amo va dir *«no puc canviar de pàgina enlloc perquè fa coses rares»* (0.200.39).
   capture_begin();
   TEST_ASSERT_TRUE(turn_forward());
   capture_end(g_out, sizeof(g_out));
   const int third = byte_of();
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(second, third, where);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mode 1 du"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mode 3 gl16"), g_out);
 
   // **A finger to the right is the page before this one**, twice back to the byte zero.
   TEST_ASSERT_TRUE(turn_back());
@@ -18376,6 +18401,103 @@ void test_an_app_reads_its_own_modules_and_no_one_elses(void) {
   storage->remove("/apps/other");
 }
 
+// **Una finestra d'alarma no tanca el llibre que s'està llegint** (0.200.45, l'amo: *«l'EPUB tanca el llibre actual quan salta una
+// alarma»*): una mostra de fons aparta la pàgina del davant i la torna a arrencar, i el que la persona ha de trobar és el seu
+// llibre a la pàgina on era i no el prestatge. La pàgina ho sap dir de dues maneres —el camí que el nucli li torna a donar
+// (`AStart::path`) i el bloc `status` que aquesta app desa quan obre un llibre—, i aquest cas mira el que es veu: la segona
+// arrencada de l'app diu un camí i mai no diu `the shelf` (docs/30, docs/46 C6 i C7, docs/60).
+void test_a_window_of_an_alarm_does_not_close_the_book(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_NOT_NULL(hal::platform().touch());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/reader");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/reader.lua", "/apps/reader/reader.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/manifest.json", "/apps/reader/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
+  storage->mkdir("/epub");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
+  // **I la mostra de fons**, que és el que aparta la pàgina: una alarma sense `raise`, com les de la `battery` i la `meteo`.
+  TEST_ASSERT_TRUE(add_app(storage, "sample",
+                           "{\"title\":\"Sample\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "function on_alarm(id, payload, meta)\n"
+                           "  console.print('sample took the window')\n"
+                           "end\n"
+                           "sys.delay(5000):await()\n"));
+  // **Un bloc d'una altra run no és aquesta pàgina**: si un cas anterior va deixar un llibre desat, aquest cas començaria en
+  // un llibre i no a la porta que vol provar (docs/80, docs/85).
+  kernel::session::forget("reader", "status");
+
+  // **El llibre obert com l'obre una porta**, que és el camí que dona el camí a l'app (docs/46, B10).
+  pump_captured(300, g_out, sizeof(g_out), "open /littlefs/epub/la-vaca-cega.epub");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("reader", kernel::shell::app_id(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: opened, path=/littlefs/epub/la-vaca-cega.epub, back=false"), g_out);
+
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  alarms::Spec spec;
+  spec.app = "sample";
+  spec.on_mono_ms = clock->monotonic_ms() + 150;
+  spec.payload_kind = alarms::Payload::kText;
+  spec.payload = "sample";
+  TEST_ASSERT_TRUE(alarms::add(spec) != 0);
+
+  pump_captured(900, g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the page of reader steps aside for the window"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sample took the window"), g_out);
+  // **I la pàgina torna al llibre**: la segona arrencada és una tornada (`back=true`) i el llibre s'obre —la línia que diu el
+  // títol i els capítols és la del llibre obert—, i el prestatge no surt enlloc. **Es mira el que es veu i no d'on ve el camí**:
+  // el pot donar el nucli (`AStart::path`) o el bloc `status` d'aquesta app, i les dues coses són la mateixa pàgina (docs/30).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "back=true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: La vaca cega, 2 chapter(s)"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "reader: the shelf"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("reader", kernel::shell::app_id(), g_out);
+
+  // **I una arrencada de després, sense cap finestra pel mig, també és el llibre** (0.200.45, l'amo: *«el llibre que estava
+  // obert a la pàgina»*): el que la persona va deixar obert és el que vol veure quan torna a l'app, i el prestatge és el que hi
+  // ha quan no n'hi ha cap (docs/46, B10).
+  kernel::shell::close_app();
+  pump_captured(400, g_out, sizeof(g_out), "run reader");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: La vaca cega, 2 chapter(s)"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "reader: the shelf"), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(10, nullptr, 0);
+  TEST_ASSERT_FALSE(kernel::app_running());
+
+  storage->remove("/apps/sample/app.lua");
+  storage->remove("/apps/sample/manifest.json");
+  storage->remove("/apps/sample");
+  storage->remove("/apps/reader/reader.lua");
+  storage->remove("/apps/reader/manifest.json");
+  storage->remove("/apps/reader/library.lua");
+  storage->remove("/apps/reader/chapters.lua");
+  storage->remove("/apps/reader/notice.lua");
+  storage->remove("/apps/reader");
+  storage->remove("/data/reader");
+
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **The shelf has the foot of a page** (0.147.0, docs/46 C1): the band of 84 rows at the bottom of the glass with the
 // paper of the page, the line across its top, the books it has on the left and what the centre does on the right. **No
 // strip of balls**: the grid of cells already says which page it is on at the bottom of its own box (docs/30, docs/90),
@@ -18407,7 +18529,10 @@ void test_the_shelf_has_a_foot_of_its_own(void) {
   storage->mkdir("/epub");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
 
-  // **The shelf is where the reader starts when the shell gives it no book** (docs/46, B10).
+  // **The shelf is where the reader starts when it has no book to come back to** (docs/46, B10): the block `status` of the
+  // reader that opened the book of the case before this one is not this page's, i un lector que en tornés obrir un seria un
+  // prestatge que no hi és (docs/80, docs/85).
+  kernel::session::forget("reader", "status");
   pump_captured(200, g_out, sizeof(g_out), "run reader");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
@@ -18503,6 +18628,8 @@ void test_the_three_taps_do_not_close_the_book(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
 
   // **El prestatge, que és on el lector comença sense cap llibre** (docs/46, B10): the page the three taps used to close.
+  // El bloc `status` d'un cas de davant seria el llibre al qual aquest lector tornaria (docs/80, docs/85).
+  kernel::session::forget("reader", "status");
   pump_captured(200, g_out, sizeof(g_out), "run reader");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING("reader", kernel::shell::app_id());
@@ -20471,6 +20598,56 @@ void test_a_chart_is_born_with_the_range_the_document_promises(void) {
   storage->remove("/apps/chartrange/app.lua");
   storage->remove("/apps/chartrange/manifest.json");
   storage->remove("/apps/chartrange");
+}
+
+// **La lletra d'un gràfic és un camp** (0.200.38, l'amo: *«Fes que el control de gráfiques pugui canviar el tipus de lletra i
+// tamany per fer-ho mes llegible»*): `scale` ja hi era i diu la mida dels números, i el que faltava era **dir la cara** —fins
+// avui només amb `chart:font(f)`, que és una crida i no un camp com els altres—. El cas és la porta: el camp neix buit (la cara
+// del sistema), el número que torna `ui.load_font` s'hi queda escrit, i un número que aquesta placa no té es **refusa aquí** i no
+// es queda a la taula sense fer res (docs/30, docs/90).
+void test_a_chart_takes_the_face_of_its_numbers(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  // **Una cara al disc d'aquest cas**, que és d'on la carrega l'app (docs/30, docs/45).
+  TEST_ASSERT_TRUE(copy_a_face(storage, "dejavusans-bold.ttf"));
+  // **I cap alarma de la run de davant**: an alarm left armed by another case runs its app in a window on this boot and the
+  // case never gets to the glass —the suite is one process and the board's store outlives a case— (docs/80, docs/85).
+  alarms::reset();
+
+  TEST_ASSERT_TRUE(add_app(storage, "chartface",
+                           "{\"title\":\"Chart face\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"]}",
+                           "local f, why = ui.load_font('/fonts/dejavusans-bold.ttf')\n"
+                           "if f == nil then console.print('face: no font ' .. tostring(why and why.code)) return end\n"
+                           "local c = ui.chart(200, 120)\n"
+                           "if c == nil then console.print('face: no chart') return end\n"
+                           "c.values = { 1, 2, 3 }\n"
+                           "c.times = { 0, 10, 20 }\n"
+                           "console.print('face: born ' .. tostring(c.face))\n"
+                           "c.face = f\n"
+                           "console.print('face: set ' .. tostring(c.face == f))\n"
+                           "local ok = pcall(function() c.face = 9 end)\n"
+                           "console.print('face: nine refused ' .. tostring(not ok))\n"
+                           "console.print('face: still ' .. tostring(c.face == f))\n"
+                           "sys.delay(2000):await()\n"));
+
+  pump_captured(300, g_out, sizeof(g_out), "run chartface");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "face: born nil"), g_out);
+  // **El que s'hi ha escrit és el que hi ha**, i és l'objecte i no un número: el camp es queda la cara que se li dona.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "face: set true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "face: still true"), g_out);
+  // **I un número es refusa aquí**: un camp que accepta qualsevol cosa és una taula que diu una cosa i un dibuix que en fa una altra.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "face: nine refused true"), g_out);
+
+  storage->remove("/apps/chartface/app.lua");
+  storage->remove("/apps/chartface/manifest.json");
+  storage->remove("/apps/chartface");
 }
 
 // **El cronòmetre i el compte enrere del Clock són al disc i l'ancora és l'hora de la placa** (0.189.103, l'amo: *«Clock ->
@@ -23033,6 +23210,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_shelf_has_a_foot_of_its_own);
   RUN_TEST(test_the_three_taps_do_not_close_the_book);
   RUN_TEST(test_the_kakuro_takes_its_digit_from_the_pad);
+  RUN_TEST(test_a_window_of_an_alarm_does_not_close_the_book);
   RUN_TEST(test_the_mastermind_takes_its_digit_from_the_pad);
   RUN_TEST(test_the_shell_app_is_a_page_with_a_session_of_the_shell);
   RUN_TEST(test_the_shell_app_keeps_its_sessions_in_the_state);
@@ -23051,6 +23229,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_battery_app_takes_a_sample_and_changes_its_window);
   RUN_TEST(test_the_battery_takes_its_sample_from_a_window);
   RUN_TEST(test_a_chart_is_born_with_the_range_the_document_promises);
+  RUN_TEST(test_a_chart_takes_the_face_of_its_numbers);
   RUN_TEST(test_the_clock_keeps_its_run_across_a_restart);
   RUN_TEST(test_a_page_uninstalls_an_app_with_its_alarms_and_its_cache);
   RUN_TEST(test_a_page_asks_the_system_how_much_an_app_takes);

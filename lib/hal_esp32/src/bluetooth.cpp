@@ -1929,6 +1929,16 @@ bool Esp32Bluetooth::beacon_start(const Beacon& beacon) {
 }
 void Esp32Bluetooth::beacon_stop() {}
 bool Esp32Bluetooth::beacon_on() const { return false; }
+// **Les dues que la vtable demana des de la 0.200.11 i que aquest ramal no tenia** (0.200.37): the address of a radio that is not in
+// this build is nowhere, i dos anuncis alhora és una cosa que un controlador que no hi és no pot fer. Sense les dues respostes
+// l'enllaç d'una placa sense ràdio **trenca** —`undefined reference to hal::Esp32Bluetooth::address`— i el Koala no es podia
+// compilar des de la 0.200.11: el ramal de sota l'`#else` és el que la vtable llegeix en una banda on `CONFIG_BT_ENABLED` no hi és
+// (docs/50, docs/80).
+bool Esp32Bluetooth::address(uint8_t out[6]) const {
+  (void)out;
+  return false;
+}
+bool Esp32Bluetooth::beacon_can_live_with_the_keyboard() const { return false; }
 bool Esp32Bluetooth::battery_on() { return false; }
 void Esp32Bluetooth::battery_off() {}
 bool Esp32Bluetooth::battery_is_on() const { return false; }

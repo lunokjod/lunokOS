@@ -5959,6 +5959,12 @@ bool spark_field_valid(lua_State* L, const char* key, int value) {
   return number >= 0 && number <= 15;
 }
 
+// **La cara d'una text, vista des d'aquí** (0.200.38): `face` és un camp d'un gràfic i el que hi va és el mateix objecte que
+// torna `ui.load_font`, o sigui que la metataula i el número de dins es demanen amb les mateixes dues portes que `cv:font` —i
+// les dues viuen més avall, amb les cares— (docs/30).
+extern const char kFontMeta[];
+int8_t font_handle_of(lua_State* L, int index);
+
 // **The fields of a chart**: the values, the minutes of each sample, the two ends of the scale when the app fixes
 // them, the tone and the step of the numbers (docs/30, docs/90).
 bool is_chart_field(const char* key) {
@@ -5966,7 +5972,11 @@ bool is_chart_field(const char* key) {
          strcmp(key, "background") == 0 || strcmp(key, "scale") == 0 || strcmp(key, "suffix") == 0 ||
          strcmp(key, "min") == 0 || strcmp(key, "max") == 0 || strcmp(key, "decimals") == 0 ||
          strcmp(key, "left") == 0 || strcmp(key, "right") == 0 || strcmp(key, "gap") == 0 ||
-         strcmp(key, "span") == 0;
+         strcmp(key, "span") == 0 ||
+         // **I la cara del número** (0.200.38, l'amo: *«Fes que el control de gráfiques pugui canviar el tipus de lletra i
+         // tamany per fer-ho mes llegible»*): `scale` ja hi era i diu la mida; el que faltava era dir la lletra, que fins avui
+         // només es podia demanar amb `chart:font(f)` i no com un camp més (docs/30, docs/90).
+         strcmp(key, "face") == 0;
 }
 
 bool chart_field_valid(lua_State* L, const char* key, int value) {
@@ -5974,6 +5984,15 @@ bool chart_field_valid(lua_State* L, const char* key, int value) {
     return lua_istable(L, value) || lua_isnil(L, value);
   }
   if (strcmp(key, "suffix") == 0) return lua_isstring(L, value) || lua_isnil(L, value);
+  // **La cara és un número de `ui.load_font` o `nil`** (0.200.38): the board holds three faces (`kernel::kMaxFaces`), i el que
+  // no és cap d'elles es refusa aquí i no es queda escrit a la taula sense fer res. `nil` vol dir la cara del sistema, que és
+  // el que `cv:font(nil)` ja deia (docs/30).
+  // **La cara és l'objecte que torna `ui.load_font`, com a `cv:font(f)`** (0.200.38): un número de dins del pont no el pot
+  // tenyir ningú des de Lua —`ui.load_font` dona un objecte i no un enter—, o sigui que el camp accepta el mateix que la
+  // crida i `nil` per tornar a la cara del sistema. Un número, doncs, es refusa aquí i no es queda a la taula sense fer res.
+  if (strcmp(key, "face") == 0) {
+    return lua_isnoneornil(L, value) || luaL_testudata(L, value, kFontMeta) != nullptr;
+  }
   // **Els dos caps de l'eix són els de l'app** (0.189.169): the window of a day says an hour and the window of a quarter
   // says a date, i això no ho pot saber un control que només rep minuts (docs/30, docs/90).
   if (strcmp(key, "left") == 0 || strcmp(key, "right") == 0) return lua_isstring(L, value) || lua_isnil(L, value);
@@ -8649,6 +8668,21 @@ int l_chart_draw(lua_State* L) {
   lua_getfield(L, fields, "span");
   if (lua_isnumber(L, -1)) span = static_cast<int>(lua_tointeger(L, -1));
   lua_pop(L, 1);
+  // **La lletra del gràfic** (0.200.38): the field is the same number `ui.load_font` gives and the canvas is the one that
+  // knows faces (`cv:font`), o sigui que el camp es posa al canvas abans de dibuixar i el dibuix ja el llegeix. Un número que
+  // aquesta placa no té el refusa `canvas_set_font` i el gràfic es queda amb la cara que tenia; `nil` és la del sistema.
+  int face = -1;
+  lua_getfield(L, fields, "face");
+  if (luaL_testudata(L, -1, kFontMeta) != nullptr) {
+    const int8_t handle = font_handle_of(L, -1);
+    // **Una cara que ja s'ha tornat al sistema no és cap cara** (`-2`): the font object outlives the face it named, i el que
+    // queda és la del sistema i no un número de fa dues pantalles (docs/30).
+    face = (handle == -2) ? -1 : handle;
+  }
+  lua_pop(L, 1);
+  if (g_ui_ops.canvas_set_font != nullptr && face >= 0) {
+    g_ui_ops.canvas_set_font(canvas->slot, static_cast<int8_t>(face));
+  }
   g_ui_ops.chart_draw(canvas->slot, values, times, count, ink_or_dim(off, static_cast<uint8_t>(color)),
                       static_cast<uint8_t>(background), static_cast<uint8_t>(scale), suffix, low, high,
                       static_cast<uint8_t>(decimals), axis_left, axis_right, static_cast<uint8_t>(gap), span);
@@ -8658,8 +8692,8 @@ int l_chart_draw(lua_State* L) {
 
 // ui.chart(width, height): **the series of a page against its time**. The fields are `values` —a Lua array of numbers,
 // the oldest first—, `times` —the minute of the day of each one, negative when this board has no clock—, `suffix` —the
-// unit written after the three numbers of the scale—, `scale` —the step of those numbers— and the two tones. It takes no
-// focus: it is a drawing of numbers the app already has (docs/30, docs/90).
+// unit written after the three numbers of the scale—, `scale` —the step of those numbers—, `face` —la lletra d'aquells
+// números— i els dos tons. It takes no focus: it is a drawing of numbers the app already has (docs/30, docs/90).
 int l_ui_chart(lua_State* L) {
   const int results = create_control(L, false);
   if (results != 1 || !lua_isuserdata(L, -1)) return results;

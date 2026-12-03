@@ -1679,7 +1679,8 @@ const char* app_id();
 bool app_is_admin();
 
 // The file the app was asked to open, or nullptr. It is what a sleep has to write
-// down along with the app, or the app would come back without it (docs/90).
+// down along with the app, or the app would come back without it (docs/90). **I el mateix que ha de dir l'apartada d'una
+// finestra d'alarma** (0.200.45): the page comes back with the file it had, o sigui que un llibre torna a ser el mateix llibre.
 const char* app_path();
 
 // Calls a global function of the app with no arguments, when the app declares it

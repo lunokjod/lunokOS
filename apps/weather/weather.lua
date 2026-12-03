@@ -36,6 +36,8 @@ local DEG = string.char(176)
 -- **Dues tintes i prou** (0.199.6, l'amo: *«NO USIS COLOR GRIS CLAR»*): la jerarquia d'aquesta pàgina la fa **la mida**, com a
 -- `meteo` i a `agenda`, i un gris clar en aquest vidre no és un to més fluix sinó una lletra que es llegeix pitjor (docs/30).
 local INK, PAPER = 0, 15
+-- **El punt volat del joc Latin-1** (0xB7) i no el caràcter UTF-8: el que es dibuixa és un byte (0.200.38).
+local kDot = string.char(0xB7)
 
 -- The sizes of the paper project in pixels of line, asked of the face the system draws with: the same page at the same
 -- physical size on both boards (docs/45 § 3).
@@ -203,6 +205,10 @@ local function a_list(y, items, lines, separate)
     list.row_height = ui.line_height(kSmall) + 8
   end
   list.separator = (separate == true)
+  -- **El detall d'una fila, en tinta i no en gris** (0.200.38, i és la regla de la 0.199.6 que aquesta pàgina havia perdut): the
+  -- list draws its `detail` —the number on the right— in `dim`, que neix en el vuit, i el vuit en aquest vidre no és un to més
+  -- fluix sinó una lletra que es llegeix pitjor (l'amo: *«NO USIS COLOR GRIS CLAR»*). La jerarquia la fa la mida (docs/30).
+  list.dim = INK
   list:place(Margin, y)
   lists[#lists + 1] = list
   return list
@@ -388,7 +394,9 @@ local function joined(parts, scale, room)
   local out = ''
   for _, one in ipairs(parts) do
     if one ~= nil and one ~= '' then
-      local next_one = (out == '') and one or (out .. '  ·  ' .. one)
+      -- **El punt volat és un byte i no dos** (0.200.38): el fitxer és UTF-8 i el vidre dibuixa el joc Latin-1 byte a byte,
+      -- o sigui que un `·` escrit aquí sortia com dues lletres —`Â·`, un accent i un punt— a la fila de la pressió.
+      local next_one = (out == '') and one or (out .. '  ' .. kDot .. '  ' .. one)
       if ui.text_width(next_one, scale) > room then return out end
       out = next_one
     end
@@ -433,14 +441,15 @@ local function paint_now()
 
   -- **El títol és el lloc**, i **sota, més petit, de quan és el que es llegeix**: una dada vella dita com a vella serveix
   -- (docs/30, docs/70). Sense fitxer encara no hi ha cap lloc i el que mana és el motiu.
-  if place ~= '' then
-    say_lines(place, kTitle, 4)
-    say_lines(notice, kSmall, 4)
-  else
+  --
+  -- **I l'avís de quan és la dada baixa sota la temperatura, no sota el títol** (0.200.46, l'amo: *«a Now "Data form X h ago" podría
+  -- estar sota de la temperatura i icona i sobre del Feels like»*): el títol és el lloc i el número gran és la dada de qui parla, o
+  -- sigui que l'edat és del número i va a sota seu —entre la icona i la primera fila— i no entremig del títol i el grau, on el que
+  -- quedava era una pàgina amb tres coses encaixades a la mateixa banda.
+  if place ~= '' then say_lines(place, kTitle, 4) end
+  if place == '' and notice ~= '' then
     say_lines(notice, kBody, 6)
-  end
-  if problem ~= nil and #problem > 0 then
-    if say_lines(problem, kSmall, 2) then y = y + 2 end
+    notice = ''
   end
 
   local now = fs.read(NOW_JSON) or ''
@@ -471,14 +480,40 @@ local function paint_now()
 
     ui.text(left, y, big, kBig, INK)
     local says = word(skyp, 'description') or ''
+    local under_says = nil
     if says ~= '' then
+      -- **La paraula sencera o cap** (0.200.38): el que el servei diu del cel es dibuixava al costat del grau gran amb el que hi
+      -- cabés a la primera línia, i `broken clouds` hi arribava com un `broken` sol. Ara, si no hi cap sencer, la frase va sota
+      -- el número, on té tota l'amplada (docs/30).
       local room_says = wid - Margin - GearW - 12 - (left + ui.text_width(big, kBig) + 20)
-      local first = wrap_at(says, kBody, room_says)[1]
-      if first ~= nil then
-        ui.text(left + ui.text_width(big, kBig) + 20, y + ui.line_height(kBig) - ui.line_height(kBody), first, kBody, INK)
+      local lines_says = wrap_at(says, kBody, room_says)
+      local whole = (#lines_says == 1)
+      if whole then
+        ui.text(left + ui.text_width(big, kBig) + 20, y + ui.line_height(kBig) - ui.line_height(kBody), lines_says[1], kBody, INK)
       end
+      if not whole then under_says = wrap_at(says, kSmall, wid - 2 * Margin) end
     end
     y = y + ui.line_height(kBig) + 4
+    -- **I el cel que no hi cap al costat va SOTA el número i la icona** (0.200.46): abans les seves línies es pintaven amb el
+    -- mateix `y` que el grau gran —el `broken clouds` queia damunt del número i de la icona— i, a més, el `y` tornava a avançar
+    -- per la línia gran, o sigui que quedava una banda buida abans de la primera dada (l'amo: *«l'app Weather te molts textos
+    -- solapats»*). Una cosa i no dues: el número, i el que no hi cap, just a sota.
+    if under_says ~= nil then
+      for _, line in ipairs(under_says) do
+        if y + ui.line_height(kSmall) > hei - Margin then break end
+        ui.text(Margin, y, line, kSmall, INK)
+        y = y + ui.line_height(kSmall) + 2
+      end
+    end
+  end
+
+  -- **I de quan és, sota el número** (0.200.46): la frase que fa que una dada vella serveixi sense mentir.
+  if notice ~= '' then
+    y = y + 6
+    say_lines(notice, kSmall, 4)
+  end
+  if problem ~= nil and #problem > 0 then
+    if say_lines(problem, kSmall, 2) then y = y + 2 end
   end
 
   --[[
@@ -618,7 +653,10 @@ local function a_graph(opt)
   local top, box_h = opt.top, opt.h
   local said_hi = label_of(opt.format or '%.0f', hi)
   local said_lo = label_of(opt.format or '%.0f', lo)
-  local gutter = math.max(ui.text_width(said_hi, kSmall), ui.text_width(said_lo, kSmall)) + 8
+  -- **L'escala i el primer número no es toquen** (0.200.46): el número d'un punt que cau a la vora s'enganxa a `x0`, i amb vuit
+  -- píxels de marge el `57%` de l'escala i el `57%` del primer punt quedaven un al costat de l'altre com una sola paraula
+  -- (l'amo: *«molts textos solapats»*).
+  local gutter = math.max(ui.text_width(said_hi, kSmall), ui.text_width(said_lo, kSmall)) + 14
   local x0 = Margin + gutter
   local x1 = wid - Margin - 6
   -- **L'aire de cada cosa es compta abans de dibuixar-la** (docs/30): una línia a sobre del títol per al número del punt més
@@ -628,13 +666,42 @@ local function a_graph(opt)
   for _, one in ipairs(series) do
     if one.where == 'below' then reserve_below = line_h + 4 end
   end
-  local names_below = line_h + 6
-  if opt.under2 ~= nil then names_below = names_below + line_h + 3 end
+  -- **Els noms de l'eix són files DINS de la caixa de la gràfica** (0.200.46): abans se'n comptava una (`line_h + 6`) i es
+  -- pintaven una línia sencera més avall de la vora (`y1 + line_h + 8`), o sigui que sortien per sota de la caixa i queien
+  -- damunt del títol de la gràfica de sota —el `THU SAT MON` de la humitat i el `Pressure, hPa` al mateix rengle, i els noms
+  -- de l'última gràfica tallats per la vora del vidre— (l'amo: *«l'app Weather te molts textos solapats»*). El que es compta i
+  -- el que es pinta és ara el mateix número, i el número de la sèrie de baix té la seva banda comptada (`reserve_below`), que
+  -- és el que fa que el `9°` del mínim no caigui damunt del `THU`.
+  local rows_under = (opt.under2 ~= nil) and 2 or 1
+  local names_below = rows_under * (line_h + 3) + 8
   local y_title = top
   local y0 = top + line_h + 6 + line_h + 4
   local y1 = top + box_h - reserve_below - names_below
-  local y_names = y1 + line_h + 8
+  local y_names = y1 + reserve_below + 4
   if y1 - y0 < 12 then return 0 end
+
+  -- **Quants números i quants noms hi caben, comptat i no escrit a mà** (0.200.38): the names under the axis and the numbers of
+  -- the points were drawn for every point with a step the caller chose (`every = 8`, `every = 2`), i en una gràfica de vuit
+  -- punts les tres primeres paraules del calendari es dibuixaven una damunt de l'altra —`THUFRISA`— i dos números de dues
+  -- xifres quedaven tocant-se (`57%57%`). El pas es mesura amb la lletra de debò i el que mana el que és més ample (docs/30, docs/90).
+  local usable = x1 - x0
+  if usable < 1 then usable = 1 end
+  local function a_step_of(widest, pad)
+    if widest <= 0 or n <= 1 then return 1 end
+    local step = math.ceil((n * (widest + pad)) / usable)
+    return (step < 1) and 1 or step
+  end
+  local function widest_of(list)
+    local widest = 0
+    for i = 1, n do
+      local one = list[i]
+      if one ~= nil and one ~= '' then
+        local w = ui.text_width(one, kSmall)
+        if w > widest then widest = w end
+      end
+    end
+    return widest
+  end
 
   local function at_x(i)
     if n <= 1 then return (x0 + x1) // 2 end
@@ -644,15 +711,78 @@ local function a_graph(opt)
     return math.floor(y1 - (v - lo) / (hi - lo) * (y1 - y0) + 0.5)
   end
 
+  -- **I el pas dels noms, comptat sobre els noms que hi ha** (0.200.46): a graph of forty points can carry ten names —one at the
+  -- start of a day and one in its middle—, and counting the step over the forty (as `a_step_of` does) threw away four of the
+  -- five days of the hours page. Aquí el que es mesura és l'aire de debò entre dos noms seguits.
+  local function a_step_over(at, widest, pad)
+    local count = #at
+    if count <= 1 or widest <= 0 then return 1 end
+    local span = at_x(at[count]) - at_x(at[1])
+    if span <= 0 then return 1 end
+    local each = span / (count - 1)
+    if widest + pad <= each then return 1 end
+    return math.ceil((widest + pad) / each)
+  end
+
   ui.text(Margin, y_title, opt.title or '', kSmall, INK)
+  -- **Una gràfica curta no diu dues vegades el mateix número** (0.200.46): the top of the scale is written at `y0` and the floor at
+  -- `y1 - line_h`, and in a box of two lines the two of them land on the same row —`84%` damunt de `35%`, `1016` damunt de
+  -- `1008`— (l'amo: *«molts textos solapats»*). The floor of a short graph is not written: la línia del terra i el número de dalt
+  -- ja diuen què és el que es mira.
+  local short = (y1 - y0) < 2 * line_h
   ui.text(Margin, y0, said_hi, kSmall, INK)
-  ui.text(Margin, y1 - line_h, said_lo, kSmall, INK)
+  -- **I el número del terra només quan hi cap** (0.200.46): dues línies de gràfica volen dir que el número de dalt i el del terra
+  -- cauen a la mateixa fila. En una gràfica de dues línies i mitja el terra encara s'hi diu.
+  if (y1 - y0) >= 2 * line_h + 4 then ui.text(Margin, y1 - line_h, said_lo, kSmall, INK) end
+
+  -- **Els números dels punts es compten ABANS de pintar les bandes** (0.200.46): the vertical line of a day crossed the number of
+  -- a point that fell on it —el `13°` amb la ratlla del dia a sobre— i l'única manera de no creuar-lo és saber on va abans de
+  -- pintar la ratlla. Es guarden, es pinten les bandes amb el forat de cada número i el número va al final, sobre el paper
+  -- (l'amo: *«l'app Weather te molts textos solapats»*).
+  local labels = {}
+  for _, one in ipairs(series) do
+    local values = one.values
+    local said = {}
+    for i = 1, n do
+      if values[i] ~= nil then said[i] = label_of(one.format or opt.format or '%.0f', values[i]) end
+    end
+    local every = math.max(one.every or 1, a_step_of(widest_of(said), 10))
+    -- **I en una gràfica curta no hi caben els números dels punts** (0.200.46): with two lines of plot the number of a point is
+    -- written over the curve and over the names, i el que es veu és mitja paraula. El que mana és la corba i l'escala.
+    if short then every = n + 1 end
+    for i = 1, n, every do
+      local v = values[i]
+      if v ~= nil then
+        local text = label_of(one.format or opt.format or '%.0f', v)
+        local room = ui.text_width(text, kSmall)
+        local x = at_x(i) - room // 2
+        -- **El primer número no es pinta si cau damunt de l'escala** (0.200.46): el primer punt és a `x0`, o sigui que el seu
+        -- número arriba a la banda de l'escala i el `57%` del mínim i el `57%` de l'escala es llegien com una sola paraula. El
+        -- que mana és l'escala, que és qui diu de què va la gràfica, i el que se salta és el número del punt (docs/30).
+        if x < x0 then x = nil end
+        if x ~= nil then
+          if x + room > wid - Margin then x = wid - Margin - room end
+          local y = (one.where == 'below') and (at_y(v) + 6) or (at_y(v) - line_h - 3)
+          labels[#labels + 1] = { x = x, y = y, w = room, text = text, level = one.level or INK }
+        end
+      end
+    end
+  end
 
   -- **Els trossos de l'eix que són un dia**: una ratlla de dalt a baix i el nom a la cantonada, que és el que fa que quaranta
-  -- punts segueixin essent cinc dies i no una corba sense calendari (docs/30).
+  -- punts segueixin essent cinc dies i no una corba sense calendari (docs/30). La ratlla s'atura on hi ha un número.
   for _, band in ipairs(opt.bands or {}) do
     local x = at_x(band.at)
-    if band.at > 1 then ui.rect(x, y0, 1, y1 - y0, INK) end
+    if band.at > 1 then
+      local from = y0
+      for _, mark in ipairs(labels) do
+        if x >= mark.x - 2 and x <= mark.x + mark.w + 2 then
+          if mark.y > from then ui.rect(x, from, 1, mark.y - from, INK) end
+          if mark.y + line_h + 2 > from then from = mark.y + line_h + 2 end
+        end
+      end
+      if from < y1 then ui.rect(x, from, 1, y1 - from, INK) end
+    end
     if band.says ~= nil and band.says ~= '' then ui.text(x + 3, y0, band.says, kSmall, INK) end
   end
 
@@ -662,18 +792,32 @@ local function a_graph(opt)
   -- `ipairs` només s'escrivia el primer —el `WED` de l'esquerra i res més—. El recorregut és per índex i el buit no s'escriu.
   local under = opt.under or {}
   local under2 = opt.under2 or {}
-  for i = 1, n do
-    for row, list in ipairs({ under, under2 }) do
+  -- **Els noms es compten sobre els que hi són i no sobre els punts** (0.200.46): the step was counted over the forty points of
+  -- the graph and applied to their index, so a list that has five names —the days of the hours page— kept only the first one
+  -- (`THU` and nothing else). I un nom que tocaria el de davant no es pinta: dues hores separades per un punt de la sèrie es
+  -- llegien com una sola paraula (`1001`).
+  local function draw_under(list, row)
+    local at = {}
+    for i = 1, n do
+      if list[i] ~= nil and list[i] ~= '' then at[#at + 1] = i end
+    end
+    local step = a_step_over(at, widest_of(list), 12)
+    local last_right = nil
+    for k = 1, #at, step do
+      local i = at[k]
       local name = list[i]
-      if name ~= nil and name ~= '' then
-        local room = ui.text_width(name, kSmall)
-        local x = at_x(i) - room // 2
-        if x < x0 then x = x0 end
-        if x + room > wid - Margin then x = wid - Margin - room end
-        ui.text(x, y_names + (row - 1) * (line_h + 3), name, kSmall, INK)
+      local room = ui.text_width(name, kSmall)
+      local x = at_x(i) - room // 2
+      if x < x0 then x = x0 end
+      if x + room > wid - Margin then x = wid - Margin - room end
+      if last_right == nil or x > last_right + 6 then
+        ui.text(x, y_names + row * (line_h + 3), name, kSmall, INK)
+        last_right = x + room
       end
     end
   end
+  draw_under(under, 0)
+  draw_under(under2, 1)
 
   for _, one in ipairs(series) do
     local level = one.level or INK
@@ -691,22 +835,11 @@ local function a_graph(opt)
         before = nil
       end
     end
+  end
 
-    -- Els números dels punts, que és el que una gràfica de setze tons pot dir sense color. **El d'una sèrie de baix va sota el
-    -- seu punt i el de dalt a sobre**, i l'aire dels dos ja s'ha comptat (docs/30).
-    local every = one.every or 1
-    for i = 1, n, every do
-      local v = values[i]
-      if v ~= nil then
-        local text = label_of(one.format or opt.format or '%.0f', v)
-        local room = ui.text_width(text, kSmall)
-        local x = at_x(i) - room // 2
-        if x < x0 then x = x0 end
-        if x + room > wid - Margin then x = wid - Margin - room end
-        local y = (one.where == 'below') and (at_y(v) + 6) or (at_y(v) - line_h - 3)
-        ui.text(x, y, text, kSmall, level)
-      end
-    end
+  -- **I els números, al final i sobre el paper**: el d'una sèrie de baix va sota el seu punt i el de dalt a sobre (docs/30).
+  for _, mark in ipairs(labels) do
+    ui.text(mark.x, mark.y, mark.text, kSmall, mark.level)
   end
 
   return box_h

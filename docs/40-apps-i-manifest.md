@@ -226,7 +226,11 @@ Regles de validació, totes amb error clar i el nom del camp:
   què vol dir. Un valor que no comença per `-` es descarta amb una línia
   (`apps: <id> has an opensArgs that is not a switch (ro)`), perquè donar a una app una paraula qualsevol
   com si fos un commutador seu és pitjor que no donar-n'hi cap. Al repositori només el fa servir
-  `editor`, que obre la pàgina en només lectura quan el sistema li passa un fitxer.
+  `editor`, que obre la pàgina en només lectura quan el sistema li passa un fitxer. **I només quan el
+  fitxer el dona una porta** (0.200.45): una pàgina que **torna** —d'una apartada per una finestra
+  d'alarma o d'un son— porta el camí que tenia però no és el sistema obrint un fitxer per algú, o sigui que
+  no rep els commutadors del manifest; si els rebés, l'`editor` tornaria de només lectura i la persona
+  trobaria tancat a la ploma el document que estava escrivint (docs/30, docs/60).
 - **`icon` és la imatge de l'app per a un llistat, i es comprova com el `splash`** (0.120.0): el nom s'ha
   de quedar dins del directori de l'app —un camí absolut o amb `..` es descarta amb una línia— i res no el
   pinta encara, perquè la pàgina que llistaria les apps a la pantalla no existeix; `apps info <id>` és on

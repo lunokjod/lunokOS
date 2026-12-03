@@ -3278,8 +3278,14 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // s'aplicava a tots els arrencaments, també al de la pàgina d'inici, o sigui que l'editor s'obria **de només lectura** sempre i
   // sense teclat, i el que semblava un teclat trencat era una pàgina que no s'havia d'escriure. Ara el manifest només mana quan
   // l'arrencament porta un camí (`open_path`), que és el cas per al qual el camp existeix (docs/30, docs/40).
+  //
+  // **I no quan la pàgina torna** (0.200.45): un retorn porta el camí que tenia la pàgina i no és el sistema obrint un fitxer per
+  // algú, o sigui que l'editor tornaria de només lectura i la persona hi trobaria el document que estava escrivint tancat a la
+  // ploma. El commutador és de la porta i no del fitxer (docs/30, docs/40, docs/60).
   snprintf(g_switches_of_this_start, sizeof(g_switches_of_this_start), "%s",
-           (g_start_flags[0] != '\0') ? g_start_flags : ((open_path != nullptr) ? target.opens_arg : ""));
+           (g_start_flags[0] != '\0')
+               ? g_start_flags
+               : (((open_path != nullptr) && !restore) ? target.opens_arg : ""));
   g_start_flags[0] = '\0';
 
   // **Una app que arrenca demana el topall una estona** (0.179.38): reading its source, building an interpreter and laying

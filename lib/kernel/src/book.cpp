@@ -231,9 +231,15 @@ bool resolve_href(const char* href, char* out, int32_t cap) {
   return true;
 }
 
-// **The picture being decoded, and the box it is being put in**: the decoder hands the rows of the file and the
-// page wants rows of the box, so the sink takes the row it needs and samples the columns it needs. It is the
-// cheapest resampler there is and the one an e-ink page of a book deserves: a plate is a plate (docs/46, A5).
+// **The picture being decoded, and the box it is being put in**: the decoder hands the rows of the file and the page wants
+// rows of the box, so the sink takes **the average of the box** and not the pixel of its corner.
+//
+// **Un mostreig de l'angle es menja el dibuix** (0.200.41): the sample was the top-left pixel of each box, o sigui que una
+// caràtula de tres-cents píxels posada en setanta-dos no ensenyava ni el marc ni les ratlles primes —es quedaven entre dues
+// mostres i ningú no les demanava— i el prestatge ensenyava una marca petita en lloc de la portada del llibre (l'amo:
+// *«les caràtules del prestatge surten com una marca petita»*). Averaging keeps a line of one pixel as a line of grey, which
+// is what a thumbnail of line art is; a photograph wins too, because a box of fifteen pixels down to one is one level and
+// not the level of a corner (docs/46, A5 and C16).
 struct Fit {
   uint8_t* target;
   int32_t stride;
@@ -242,27 +248,58 @@ struct Fit {
   int32_t source_width;
   int32_t source_height;
   int32_t last_row;
+  // The ink of the box being built, one entry a column of the picture, and how many rows of the file fell in it. A block
+  // of the extra memory and not of the stack: a plate of the whole glass is five hundred and forty columns of four bytes.
+  uint32_t* sums;
+  int32_t rows_in;
 };
 
-void fit_row(void* ctx, uint16_t y, const uint8_t* packed) {
-  Fit* fit = static_cast<Fit*>(ctx);
-  const int32_t row = static_cast<int32_t>(y) * fit->height / fit->source_height;
-  if (row == fit->last_row || row < 0 || row >= fit->height) return;
-
-  fit->last_row = row;
-  uint8_t* line = fit->target + row * fit->stride;
+// **The row of the picture, averaged and written**: a column of the source that no longer exists —a picture of forty-eight
+// columns from one of three hundred— is the mean of the ones that became it, and the rows are counted so the mean is the one
+// of the whole box (docs/46, A5).
+void fit_flush(Fit* fit) {
+  if (fit->sums == nullptr || fit->rows_in <= 0 || fit->last_row < 0 || fit->last_row >= fit->height) return;
+  uint8_t* line = fit->target + fit->last_row * fit->stride;
   for (int32_t column = 0; column < fit->width; ++column) {
-    const int32_t at = column * fit->source_width / fit->width;
-    const uint8_t byte = packed[at / 2];
-    const uint8_t level = static_cast<uint8_t>(((at & 1) == 0) ? (byte >> 4) : (byte & 0x0F));
+    // **The columns that became this one are the ones the sink put here**, which is the ceiling of the half-open box and not
+    // its floor: a count of five against six columns of ink makes a level of eighteen, and a nibble of eighteen wraps and
+    // paints the neighbour (found here, 0.200.41). The rounding of a division and not a fifth of a level either.
+    const int32_t from = (column * fit->source_width + fit->width - 1) / fit->width;
+    const int32_t to = ((column + 1) * fit->source_width + fit->width - 1) / fit->width;
+    const uint32_t columns = static_cast<uint32_t>((to > from) ? (to - from) : 1);
+    const uint32_t pixels = static_cast<uint32_t>(fit->rows_in) * columns;
+    uint32_t level = (fit->sums[column] + pixels / 2) / pixels;
+    if (level > 15) level = 15;
     uint8_t& target = line[column / 2];
     if ((column & 1) == 0) {
       target = static_cast<uint8_t>((target & 0x0F) | (level << 4));
     } else {
       target = static_cast<uint8_t>((target & 0xF0) | level);
     }
+    fit->sums[column] = 0;
   }
+  fit->rows_in = 0;
 }
+
+void fit_row(void* ctx, uint16_t y, const uint8_t* packed) {
+  Fit* fit = static_cast<Fit*>(ctx);
+  const int32_t row = static_cast<int32_t>(y) * fit->height / fit->source_height;
+  if (row < 0 || row >= fit->height) return;
+  if (row != fit->last_row) {
+    fit_flush(fit);
+    fit->last_row = row;
+  }
+  for (int32_t x = 0; x < fit->source_width; ++x) {
+    const uint8_t byte = packed[x / 2];
+    const uint8_t level = static_cast<uint8_t>(((x & 1) == 0) ? (byte >> 4) : (byte & 0x0F));
+    fit->sums[x * fit->width / fit->source_width] += level;
+  }
+  ++fit->rows_in;
+}
+
+// **And the last row of the picture is written when the decoder has given the last of the file**: the sink only knows that a
+// row is finished when the next one arrives, and the last one never does (docs/46, A5).
+void fit_finish(Fit* fit) { fit_flush(fit); }
 
 // **One picture, in the cache** (0.144.0): the entry is already resolved —against the OPF for the cover of a book,
 // against the chapter that is open for a plate of a page— and this is the half the two callers share. The bytes of the
@@ -444,6 +481,12 @@ bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, int32_t&
     width = width * max_h / height;
     height = max_h;
   }
+  // **Una amplada senar es fa parell i la pàgina guanya una columna** (0.200.41): two pixels share a byte and a cache says
+  // its width in its own header, so a picture of forty-seven columns is written one column wider and the last pixel of every
+  // row is paper —which is the rule `img::ics_bytes` already writes down—. A cache whose header said forty-seven was refused
+  // by the reader that measured it and the shelf of `The Time Machine` was a letter `T` in its cell, while the file beside it
+  // was a whole picture nobody could read (docs/46, C11 and C16).
+  if ((width & 1) != 0) ++width;
   if (width <= 0 || height <= 0) {
     picture_failed("the picture came out with no size");
     return false;
@@ -477,6 +520,17 @@ bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, int32_t&
     return false;
   }
 
+  // **The box of the sums is the width of the picture and not of the file** (0.200.41): four bytes a column of what is being
+  // made —two kilobytes for a plate of the whole glass— and it goes back as soon as the picture is in the block.
+  const uint32_t sums_bytes = static_cast<uint32_t>(width) * static_cast<uint32_t>(sizeof(uint32_t));
+  uint32_t* sums = static_cast<uint32_t*>(pal::extra_memory().allocate(sums_bytes, true));
+  if (sums == nullptr) {
+    snprintf(g_picture_why, sizeof(g_picture_why), "there is no room for the %lu B of the box of the picture",
+             static_cast<unsigned long>(sums_bytes));
+    return false;
+  }
+  memset(sums, 0, sums_bytes);
+
   Fit fit;
   fit.target = g.picture_pixels;
   fit.stride = (width + 1) / 2;
@@ -485,10 +539,17 @@ bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, int32_t&
   fit.source_width = info.width;
   fit.source_height = info.height;
   fit.last_row = -1;
+  fit.sums = sums;
+  fit.rows_in = 0;
 
-  if (img::decode(g.picture_file, written, img::RowSink(fit_row, &fit), g.packed, g.packed_bytes) != img::kOk) {
+  const img::Status decoded = img::decode(g.picture_file, written, img::RowSink(fit_row, &fit), g.packed, g.packed_bytes);
+  if (decoded != img::kOk) {
+    pal::extra_memory().release(sums);
     return false;
   }
+  // **And the last row of the picture, which only the end of the file can finish** (docs/46, A5).
+  fit_finish(&fit);
+  pal::extra_memory().release(sums);
 
   const size_t name_len = strlen(name);
   if (name_len >= sizeof(g.picture_name)) return false;

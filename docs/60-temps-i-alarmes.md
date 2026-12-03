@@ -160,8 +160,11 @@ de l'amo del 18/11). El que fa ara:
   prompt no es diu, perquè no se n'ha anat;
 - les alarmes que vencen al mateix torn comparteixen **una sola apartada**, i la finestra no toca el vidre: la vista és la de
   darrere d'una imatge (`ui.attach_under_a_picture`), perquè la pàgina que s'ha apartat encara hi és;
-- la pàgina torna amb `restore_app`, o sigui amb el `state` que va desar fa un moment i no de zero. Un `raise` que caigui
-  entremig es queda amb el vidre i la pàgina apartada no torna.
+- la pàgina torna amb `restore_app`, o sigui amb el `state` que va desar fa un moment i no de zero — **i amb el fitxer amb què
+  es va obrir** (0.200.45, l'amo: *«quan una app es cridada per una alarma l'epub reader torna al shelf»*): el camí de la
+  pàgina viatja amb l'apartada, o sigui que el lector torna al seu llibre i l'editor al seu document, i sense ell una pàgina
+  tornava a la seva primera vista —el prestatge, en el lector— (docs/30). Un `raise` que caigui entremig es queda amb el vidre
+  i la pàgina apartada no torna.
 
 El preu és **un desament de `state` (1 kB) i un repintat de la pàgina** per cada finestra; l'`apps` d'un llançador no es torna a
 escriure perquè no ha canviat (`does not park: the bytes on the disk are the ones it has`). Una app que no és un llançador

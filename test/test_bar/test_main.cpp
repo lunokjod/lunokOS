@@ -226,13 +226,14 @@ static void test_the_title_can_be_painted_before_the_turn(void) {
   bar::show(false);
   TEST_ASSERT_FALSE_MESSAGE(bar::flush(), "a bar that is not on the glass was painted");
   // **And the strip that comes back is the strip whole**, with the title that was waiting on it: what is under it is not
-  // the bar any more, so that paint is the whole strip. **I sense parpelleig** (0.179.40): `gld16` and not `gc16`, because
-  // the strip is two tones and a flash on every return is a flash a person sees (docs/50).
+  // the bar any more, so that paint is the whole strip. **I neteja** (0.200.42, l'amo: *«neteja amb la qualitat que toqui»*):
+  // `gl16` and not `gld16`, because a `gld16` over somebody else's ink lands a level of grey short and the bar kept the
+  // ghost of the page that had the whole glass —one blink of the strip is the price and it is the price of a clean bar— (docs/50).
   bar::show(true);
   TEST_ASSERT_TRUE_MESSAGE(bar::flush(), "the strip did not come back with its title");
   const emu::MemorySurface::Paint* whole = glass().paint_at(glass().paint_count() - 1);
   TEST_ASSERT_NOT_NULL(whole);
-  TEST_ASSERT_EQUAL(hal::UpdateMode::kGld16, whole->mode);
+  TEST_ASSERT_EQUAL(hal::UpdateMode::kGl16, whole->mode);
   TEST_ASSERT_EQUAL_UINT16(0, whole->y);
   TEST_ASSERT_GREATER_OR_EQUAL_UINT16(48, whole->h);
   // The bar goes back to nobody's title for the cases that come.
@@ -277,7 +278,8 @@ static void test_a_turn_paints_the_whole_strip(void) {
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
   const emu::MemorySurface::Paint* paint = glass().paint_at(before);
   TEST_ASSERT_NOT_NULL(paint);
-  TEST_ASSERT_EQUAL(hal::UpdateMode::kGld16, paint->mode);
+  // **I el mode és el que neteja** (0.200.42): the page of another app was under the strip and a `gld16` left a third of it.
+  TEST_ASSERT_EQUAL(hal::UpdateMode::kGl16, paint->mode);
   TEST_ASSERT_EQUAL_UINT16(0, paint->x);
   TEST_ASSERT_EQUAL_UINT16(0, paint->y);
   TEST_ASSERT_GREATER_OR_EQUAL_UINT16(48, paint->h);
@@ -399,7 +401,8 @@ static void test_the_bar_comes_back_when_the_app_gives_the_glass_back() {
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
   const emu::MemorySurface::Paint* paint = glass().paint_at(before);
   TEST_ASSERT_NOT_NULL(paint);
-  TEST_ASSERT_EQUAL(hal::UpdateMode::kGld16, paint->mode);
+  // **La franja que torna del vidre sencer neteja** (0.200.42): the page that had the whole glass was under the strip.
+  TEST_ASSERT_EQUAL(hal::UpdateMode::kGl16, paint->mode);
   TEST_ASSERT_EQUAL_UINT16(0, paint->x);
   TEST_ASSERT_EQUAL_UINT16(0, paint->y);
   TEST_ASSERT_GREATER_OR_EQUAL_UINT16(48, paint->h);

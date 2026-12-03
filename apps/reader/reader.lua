@@ -79,11 +79,19 @@ local view = { w = 0, h = 0 }
 local kPageW = 0
 local kPageH = 0
 
+-- **La pantalla sencera és només la pàgina** (0.200.39, l'amo: *«Pantalla completa vol dir: només la pàgina, el gest de swipe per
+-- passar pàgina endavant i endarrera i els 3 tocs per tornar. RES MES»*): with the whole glass the foot is not there —ni la seva
+-- ratlla, ni el capítol, ni la tira de boles—, o sigui que el que queda és el full i el dit. El peu torna amb la barra del sistema,
+-- i és allà on el menú es pot tornar a obrir (docs/46, C5 and D1).
+local function in_the_whole_glass()
+  return ui.full_screen ~= nil and ui.full_screen()
+end
+
 local function use_view(width, height)
   view.w = width
   view.h = height
   kPageW = width
-  kPageH = height - kFoot
+  kPageH = in_the_whole_glass() and height or (height - kFoot)
 end
 
 do
@@ -419,12 +427,17 @@ local function present_page(wash, silent)
   say_foot()
   draw_strip()
 
-  -- **Two pages of two tones are a two-level pass, and anything else is a wash** (docs/46, C10): a page with a plate has
-  -- the grays of the picture, and the page that comes after one has the ghost of them, so either of the two takes the
-  -- full pass (docs/50). **A page that is built again** —a resize, the menu folding, the dark page— takes the wash
-  -- whatever it is made of: what was under it was a card, the bar or the same page in the other tones.
+  -- **El gir d'una pàgina de dos tons és un `gl16` i no un `du`** (0.200.39): `du` era la passada barata i deixava la pàgina
+  -- de sota a un terç de la seva tinta —les paraules del full que marxava es veien sobre el que arribava, que és el que l'amo
+  -- va dir «coses rares»—, perquè un `du` no neteja gens i una pàgina sencera canviada sí que ho demana. `gl16` pinta els setze
+  -- nivells amb **un sol parpelleig** (el `gc16` en fa quatre) i els 450 ms són els mateixos, o sigui que és el mode adequat
+  -- al canvi i no una qualitat de més (docs/46, C10 and docs/50).
+  -- **Una pàgina amb planxa, i la que ve d'una planxa, volen la passada sencera** (docs/46, C10): els grisos del dibuix hi són
+  -- i el fantasma d'ells també (docs/50). **I una pàgina que es torna a fer** —un canvi de mida, el menú que es plega, la
+  -- pàgina fosca— vol la passada sencera sigui del que sigui: a sota hi havia una targeta, la barra o la mateixa pàgina en els
+  -- altres tons.
   local two = not picture
-  local quality = (two and two_tone and not wash) and 'du' or 'gc16'
+  local quality = (two and two_tone and not wash) and 'gl16' or 'gc16'
   two_tone = two
   if not silent then ui.present(quality) end
 
@@ -477,24 +490,11 @@ function forget_page()
   if chapter ~= nil and book ~= nil then library.remember(book.path, chapter, from, cover_mode) end
 end
 
--- **The page of the book, built again when the view changes size** (0.136.0, docs/46 D1): a canvas of the new size, the
--- foot under it, and the page drawn in it. The system makes a new view and the objects of before point at a canvas
--- nobody has any more, so this is a build and not a move (docs/30, docs/90).
-local function build_page(restart, silent)
-  release_page()
-  if book == nil then return false end
-
-  -- **El paper de tota la pàgina primer, i el text dins del marge** (0.200.18): the margins are paper like the rest —on the dark
-  -- page they are black— and nothing has to be painted over them when the page changes.
-  ui.rect(0, 0, kPageW, kPageH, paper_level(), 'du')
-  screen = ui.canvas(kPageW - 2 * kMargin, kPageH)
-  if screen == nil then
-    console.print('reader: there is no memory for a page')
-    return false
-  end
-  screen:place(kMargin, 0)
-  if face ~= nil then screen:font(face) end
-
+-- **The foot of the page** (docs/46, C5): the paper of the row, its line across, the chapter on the left and the end of
+-- it on the right, and under them the strip of the pages. **A la pantalla sencera no es fa** (0.200.39): allà el que hi ha
+-- és el full i el dit, o sigui que el peu no es pinta ni es fa i els tres controls queden a `nil` amb la pàgina que se'n va
+-- pel `release_page` de més amunt.
+local function build_foot()
   -- **The paper of the foot and its line across** (docs/46, C5): the foot is the system's row and not the page's, so the
   -- app paints it —and on a dark page it is black like the page— before the words and the strip go on it.
   ui.rect(0, kPageH, kPageW, kFoot, paper_level(), 'du')
@@ -525,6 +525,29 @@ local function build_page(restart, silent)
   -- grid carry at their foot, so the strip of a book is the strip of a page of anything on this glass (0.176.0).
   strip = ui.dots(kPageW, kStripH)
   if strip ~= nil then strip:place(0, kPageH + kStripTop) end
+end
+
+-- **The page of the book, built again when the view changes size** (0.136.0, docs/46 D1): a canvas of the new size, the
+-- foot under it, and the page drawn in it. The system makes a new view and the objects of before point at a canvas
+-- nobody has any more, so this is a build and not a move (docs/30, docs/90).
+local function build_page(restart, silent)
+  release_page()
+  if book == nil then return false end
+
+  -- **El paper de tota la pàgina primer, i el text dins del marge** (0.200.18): the margins are paper like the rest —on the dark
+  -- page they are black— and nothing has to be painted over them when the page changes.
+  ui.rect(0, 0, kPageW, kPageH, paper_level(), 'du')
+  screen = ui.canvas(kPageW - 2 * kMargin, kPageH)
+  if screen == nil then
+    console.print('reader: there is no memory for a page')
+    return false
+  end
+  screen:place(kMargin, 0)
+  if face ~= nil then screen:font(face) end
+
+  -- **Sense peu a la pantalla sencera** (0.200.39): `kPageH` ja és tota l'alçada i el peu no es fa, perquè el que
+  -- l'amo vol allà és el full i el dit (docs/46, C5).
+  if not in_the_whole_glass() then build_foot() end
 
   -- **And the chapter is counted from here**, because a page is as many words as fit this box and the box has just been
   -- made (docs/46, C5). A chapter the index opens is counted from zero even when the box is the same (docs/46, C14).
@@ -656,6 +679,10 @@ end
 -- **The book of a shelf entry, opened** — and the ways it can refuse are a notice and not a line of the console
 -- (0.140.0, docs/46 C12): the person stays on the shelf, the band says what happened and the card has the whole sentence.
 local show_shelf
+-- **El llibre obert, desat al seu bloc** (docs/30, la sessió `status`): el que obre un llibre i el que torna al prestatge són
+-- els dos llocs que ho saben, i el que ho llegeix és el començament de la pàgina. Davant del seu ús perquè a Lua un `local` que
+-- arriba després és un global per a la funció que el toca abans (docs/30).
+local remember_the_book
 
 local function open_book(one)
   give_back()
@@ -686,6 +713,9 @@ local function open_book(one)
   end
 
   book = one
+  -- **I el llibre obert es desa aquí, que és el moment en què ho és** (0.200.45): un retorn d'una apartada torna a aquest camí i
+  -- el prestatge l'esborra (docs/30, docs/46).
+  remember_the_book(one.path)
   ui.title(book_title or one.title)
 
   chapter = which
@@ -888,6 +918,64 @@ local function load_state()
   return now
 end
 
+-- ============================================================== el llibre obert (`status`, docs/30, docs/75)
+
+-- **El llibre obert és un document i no la forma de la vista** (0.192.56, la norma de la sessió `state`): el `state` el nucli
+-- l'esborra a cada arrencada de debò, o sigui que el camí del llibre no hi pot viure. Viu en **una sessió pròpia**, `status` —la
+-- mateixa que el Paint gasta pel dibuix que està pintant—, que el nucli desa a la targeta i torna a llegir quan l'app arrenca.
+-- **I només el camí**: on era dins del llibre ja és al fitxer de posicions, i dues còpies de la mateixa cosa són dues coses que
+-- s'han de posar d'acord (docs/46, C6).
+--
+-- Serveix per a un retorn: una finestra d'alarma aparta la pàgina i la torna a arrencar, i la pàgina **ha de ser la mateixa** que
+-- la persona va deixar (l'amo: *«l'EPUB tanca el llibre actual quan salta una alarma»*) (docs/30, docs/60).
+local kStatusBytes = 256
+local kStatusLayout = 'v1'
+local status_block = nil
+
+local function the_status()
+  if status_block ~= nil and not status_block:alive() then status_block = nil end
+  if status_block == nil then
+    local block = sys.session('status', kStatusBytes)
+    if block == nil then return nil end
+    status_block = block
+  end
+  return status_block
+end
+
+-- **El prestatge es desa com un llibre buit**: `''` vol dir que no n'hi ha cap, i un retorn al prestatge hi ha de tornar, o
+-- sigui que el que s'hi escriu és la veritat de la pàgina en el moment de desar-la i no l'últim llibre que s'hi va obrir.
+remember_the_book = function(path)
+  local block = the_status()
+  if block == nil then return false end
+  if not block:alive() then
+    status_block = nil
+    block = the_status()
+    if block == nil then return false end
+  end
+  block:clear()
+  block:write(0, kStatusLayout .. '\nbook=' .. escape(path or ''))
+  return true
+end
+
+local function the_book_remembered()
+  local block = the_status()
+  if block == nil then return '' end
+  local text = block:read(0, kStatusBytes) or ''
+  local zero = text:find('\0', 1, true)
+  if zero ~= nil then text = text:sub(1, zero - 1) end
+  local first = true
+  for line in text:gmatch('[^\n]+') do
+    if first then
+      first = false
+      if line ~= kStatusLayout then return '' end
+    else
+      local key, value = line:match('^([%w_]+)=(.*)$')
+      if key == 'book' then return unescape(value) end
+    end
+  end
+  return ''
+end
+
 -- ============================================================== el prestatge amb les caràtules (docs/46, C11 i C16)
 
 -- **Si un fitxer hi és**: `fs.stat` answers a table or `nil`, and a cache is a file of the disk of the book (docs/30, docs/70).
@@ -1008,11 +1096,20 @@ end
 local shape = { focus = nil }
 
 function show_shelf(why)
+  -- **Qui ha posat el prestatge al vidre** (0.200.44): the owner saw the shelf come back by itself a few seconds after a page was open
+  -- (l'amo: *«Als pocs segons de tenir la pàgina oberta torna a Shelf ell sol?¿¿?? tens algun temporitzador?»*), and this file has no
+  -- timer that shows it: what it has is six doors —the menu, the first start, a book that will not open, a chapter that will not be
+  -- read, no memory for a page, and a view that arrives while no book is open— and the line says which one it was (docs/46, C12).
+  console.print('reader: the shelf, why=' .. tostring(why) .. ', book=' .. tostring(book ~= nil))
   give_back()
   if book ~= nil then
     epub.close()
     book = nil
   end
+  -- **I el prestatge és el que hi ha al vidre** (0.200.45): el bloc del llibre obert es buida aquí, o sigui que un retorn torna
+  -- al prestatge si la persona hi era i al seu llibre si llegia —el que la pàgina era, i no l'últim llibre que s'hi va obrir
+  -- (docs/30, docs/46).
+  remember_the_book('')
 
   ui.title('Library')
   -- **The first shelf is the list read before the first paint** (0.151.9); the ones after it go to the disk again, which
@@ -1205,6 +1302,9 @@ local function open_list(head, rows, marked, pick)
   end
 
   list:place(20, kIndexHead)
+  -- **El dial cau a la llista i després a les seves files** (docs/30): the ring is not put on a row here, because a swipe over the
+  -- rows turns the page of the list on its own —the gesture goes to the control the finger began on— and a ring that starts on a
+  -- row would move every walk of the keys one stop (found by the suite, 0.200.43).
   -- **The index is a box over the page of the book**: a pass that cleans without a flash is what putting a list of rows
   -- down on paper needs, and the system chooses it from what changed (0.179.5, docs/50).
   ui.present()
@@ -1289,6 +1389,11 @@ end
 -- swipe: a menu that stays open behind a finger that has moved on is a menu a person has to dismiss twice (docs/90).
 local kMenuBar = 52
 local menu = nil
+-- **El títol on el menú s'obre** (0.200.40): `Book` de primer, que és on són el Shelf, les Contents i la Page, i després el
+-- que la persona va triar l'última vegada —un lector que canvia la pàgina fosca o la pantalla sencera dues vegades seguides no
+-- ha de baixar la barra per tornar-hi—. Abans cada toc al peu obria el `View`, i el que volia anar a Contents havia de desplegar
+-- el `Book` cada cop (docs/46, C4).
+local menu_last = 1
 
 local function release_menu()
   if menu ~= nil then
@@ -1315,10 +1420,12 @@ end
 local function close_menu()
   if menu == nil then return end
   release_menu()
-  -- **The page under the card is drawn again**: the card covered a part of it and a present paints only what changed
-  -- (docs/30).
+  -- **The page under the card comes back whole** (0.200.39): the card covered a part of it and a `du` paints only what the
+  -- page says has changed —the pixels under the menu were never the page's—, o sigui que el tros que tapava es quedava en paper
+  -- i la pàgina perdia el títol i el dibuix de dalt. El rentat és de la pàgina i no del present de cada control (docs/30, docs/50).
   if book ~= nil then
     build_the_book()
+    ui.present('gc16')
   else
     show_shelf()
   end
@@ -1326,11 +1433,27 @@ end
 
 -- **A choice of the menu**, said by the system with the card already folded (docs/90): the title and the entry, counted
 -- from one and in the order of `menu_items`.
+local menu_wanted = nil
 local function on_menu_pick(title, entry)
-  release_menu()
+  -- **El ganxo només deixa dit què s'ha triat** (0.200.39): `on_pick` runs with the app's coroutine parked and with this very
+  -- control in the system's hands, o sigui que alliberar el menú aquí és desfer la pàgina sota els peus del dibuixador —el menú
+  -- marxava i la vista amb ell—. El bucle és qui el deixa anar i qui obre la pàgina que la persona ha triat (docs/30, docs/90,
+  -- i la mateixa regla que la `weather` ja segueix amb `save_the_credentials`).
+  menu_wanted = { title = title, entry = entry }
+  -- **I el títol que s'ha fet servir és el que s'obrirà la pròxima vegada** (0.200.40): the bar comes down where the person
+  -- was working and not always on the `View` (docs/46, C4).
+  menu_last = title
   -- **The finger that chose an entry belongs to the entry** (docs/46, C14): the system answers the press and the same
   -- finger also arrives as a tap, and the page behind the card must not turn for it.
   swallow_tap = sys.time_ms() + 600
+end
+
+local function do_the_menu_pick()
+  local want = menu_wanted
+  if want == nil then return false end
+  menu_wanted = nil
+  release_menu()
+  local title, entry = want.title, want.entry
   if title == 1 then
     if entry == 1 then
       show_shelf()
@@ -1360,10 +1483,11 @@ local function open_menu(which)
   if bar == nil then return end
 
   bar.items = menu_items()
-  -- **The View is the menu that is down when a finger asks for the menu**, because it is the one with the two states of
-  -- this page; the Book is a word a finger unfolds. **From the keys the Book is the one that is down** (0.145.0), because
-  -- the arrows only walk the entries of the open title and a title is unfolded by the glass and not by the dial (docs/90).
-  bar.open = which or 2
+  -- **El títol que baixa és el de la persona** (0.200.40): el `Book` de primer —que és on són el Shelf, les Contents i la
+  -- Page— i després el que va triar l'última vegada. **Des de les tecles mana el qui demana** (0.145.0): la pitjada llarga
+  -- demana el `Book`, perquè les fletxes només caminen les entrades del títol obert i un títol el desplega el vidre i no el dial
+  -- (docs/46, C4 and docs/90).
+  bar.open = which or menu_last
   bar.index = 1
   bar.bar_height = kMenuBar
   bar.color = ink_level()
@@ -1374,6 +1498,11 @@ local function open_menu(which)
     on_menu_pick(which_title, which_entry)
   end
   menu = bar
+  -- **El menú es queda el dial i el dit** (0.200.39): sense el cercle, els tocs no arriben mai al control —el sistema només
+  -- dona els gestos al control que té el focus— i el que els rep és aquest fitxer, que tanca el menú a qualsevol toc de sota la
+  -- barra. Era el defecte de debò: el menú s'obria, el toc que havia de triar una entrada el tancava, i la pàgina es tornava a
+  -- fer sense el tros que el menú tapava (docs/30, docs/90).
+  if ui.focus ~= nil then ui.focus(bar) end
   ui.present()
 end
 
@@ -1411,9 +1540,13 @@ local function on_gesture()
   -- finger arrives here once more, and a page turned by it would be a page nobody asked for.
   if gesture.kind == 'tap' and sys.time_ms() < swallow_tap then return end
 
-  -- **The index is a page of its own**: a long press or a swipe puts it away, and a tap is the list's (docs/46, C14).
+  -- **La llista té els seus gestos i el lector no els toca** (0.200.43, l'amo: *«Al canviar de vista, els gestos s'han de treure
+  -- i posar els propis»*). A swipe over the rows is the list turning its page —the same gesture that turns a page of the book,
+  -- which is why the two cannot both listen— and this file closed the index on every drag, o sigui que passar full a la llista
+  -- era tornar a la pàgina del llibre. Les portes de sortida són els tres tocs i la pitjada llarga, que la llista no fa servir
+  -- (docs/46, C14 i docs/30).
   if index_list ~= nil then
-    if gesture.kind == 'long' or gesture.kind == 'drag' then close_index() end
+    if gesture.kind == 'long' then close_index() end
     return
   end
 
@@ -1453,7 +1586,9 @@ local function on_gesture()
   -- without moving —the door since 0.137.0— is the kind of thing only the person who already knows it finds, and the foot is the one
   -- strip of the page that does nothing with a finger. Un toc allà és el menú, i el peu ho diu (docs/46, C3 and C5).
   if gesture.kind == 'tap' then
-    if (gesture.y or 0) >= kPageH then open_menu() end
+    -- **A la pantalla sencera el dit no obre res** (0.200.39): there is no foot to tap —`kPageH` is the whole glass— and the
+    -- page is the page; el menú es torna a obrir quan la barra del sistema hi és (docs/46, D1).
+    if not in_the_whole_glass() and (gesture.y or 0) >= kPageH then open_menu() end
     return
   end
 
@@ -1555,10 +1690,38 @@ if was ~= nil then
 end
 
 local opened = app.args and app.args.path
+local coming_back = (app.args ~= nil) and (app.args.restore == true)
+-- **I si l'app ha arrencat amb un llibre o sense** (0.200.44): a shelf that comes back by itself is or a door of the file or a start
+-- of this app, and the two are told apart here: a start without a path is a second line of this one (docs/46, B10).
+console.print('reader: opened, path=' .. tostring(opened) .. ', back=' .. tostring(coming_back))
 if opened ~= nil and opened ~= '' then
   ask_for({ path = opened, title = opened:match('([^/]+)%.epub$') or opened })
 else
-  show_shelf()
+  -- **I una pàgina que torna torna al llibre que es llegia** (0.200.45, l'amo: *«l'EPUB tanca el llibre actual quan salta una
+  -- alarma»*): una finestra d'alarma aparta aquesta pàgina i la torna a arrencar amb `restore`, i el que ha de veure la persona
+  -- és la pàgina on era i no el prestatge. El camí ve del bloc `status` d'aquesta app (`remember_the_book`), o sigui que no
+  -- depèn que el nucli li passi a l'arrencada el fitxer que tenia (`AStart::path`, 0.200.45) i no es perd si una altra porta no
+  -- el porta; **on era dins del llibre ja és al fitxer de posicions** i el torna a obrir sol (docs/46, C6 i C7).
+  --
+  -- **El llibre es busca al prestatge i no al disc**: the books of the machine are the system's door (`epub.books`, which is
+  -- the list `books` already has) i una app no camina el flaix (docs/30, docs/70); a name that is not on that list is a book
+  -- that went away, i el que queda és el prestatge.
+  --
+  -- **I val per a qualsevol arrencada sense llibre** (0.200.45): the person who opens this app again wants the book they were
+  -- reading and the page where they were, and the shelf is what they get when there is no book —the first start, or after
+  -- going to the shelf, which is the one door that empties the block (docs/46, B10).
+  local last = the_book_remembered()
+  local one = nil
+  if last ~= '' then
+    for _, there in ipairs(books) do
+      if there.path == last then one = there end
+    end
+  end
+  if one ~= nil then
+    ask_for(one)
+  else
+    show_shelf()
+  end
 end
 
 -- **Les tres portes del comiat** (docs/30, docs/40): the ring of the shelf is saved here as well, because an app does not
@@ -1595,6 +1758,10 @@ while true do
   end
 
   on_gesture()
+  -- **I el que el menú ha demanat es fa aquí** (0.200.39): the control is let go and the page it asked for is opened with the
+  -- coroutine running and the system out of the callback, que és l'única manera que ni el dibuixador ni el dial quedin penjats
+  -- d'un control que ja no hi és (docs/30, docs/90).
+  do_the_menu_pick()
   -- **The count of the chapter takes a few pages of every turn** (docs/46, C5), and the strip is drawn again when it
   -- has landed: a foot painted every turn would be ink spent on a number that has not changed (docs/50).
   if count_some() and not counting then draw_strip() end

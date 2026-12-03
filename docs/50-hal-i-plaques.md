@@ -1370,6 +1370,20 @@ L'últim era el forat: sense imatge, el que quedava era `ui::owe_the_page()`, qu
 els quaranta-vuit rengles de la barra i els vint de la franja de baix només rebien el `gld16` de la barra —que sobre tinta fosca deixa
 fantasma— i la placa ensenyava l'ombra del rellotge i de la ratlla de l'execució anterior.
 
+### Una franja sencera que té una altra pàgina a sota neteja (0.200.42)
+
+L'amo: *«neteja amb la qualitat que toqui»*. El fantasma de dalt no era només del bot: **cada vegada que la pàgina de sota la barra
+canviava** —una app que arrenca, una pàgina que torna del vidre sencer, una mida nova— la franja es pintava sencera amb `gld16`, que no
+fa cap parpelleig i deixa dos setzens del que hi havia més un de brutícia. Sobre la lletra negra de la pàgina que hi havia, el paper de
+la barra aterrava al nivell tretze en lloc del quinze, i en sortir de la pantalla sencera es llegia la primera lletra del títol de la
+pàgina dins de la barra.
+
+Ara dues portes i dos modes, que és el que el canvi demana: **una franja que es pinta perquè el que té a sota és d'una altra cosa**
+(`g_whole_changed`: `refresh()`, `show(true)` i el primer torn del bot) va amb **`gl16`**, que neteja els setze nivells amb un sol
+parpelleig; i **una franja que només es torna a dibuixar perquè una icona ha aparegut i el títol té més o menys lloc**
+(`signs_changed`) es queda amb `gld16`, perquè allà sota no hi ha res que no sigui seu. Les caixes de l'hora i del títol no es toquen:
+una caixa no canvia la pàgina de sota.
+
 ### Al tornar d'un son, el `splash hide` va abans de l'app (0.192.2)
 
 L'amo: *«al tornar de deep sleep has de fer splash hide abans de continuar amb l'app»*.
@@ -1674,7 +1688,10 @@ peces:
   **Sis kilobytes** de pila: llegeix, fa l'eco i deixa la línia a la cua, o sigui que les comandes que pinten es fan a la pila del torn, on es
   feien abans de tot això. Prioritat per damunt del torn, i no li lleva res: passa la vida esperant. **I aquesta pila és a la PSRAM des de la
   0.192.95** (`xTaskCreateWithCaps`), com la de l'editor de línia i les dues del cable: una pila no és codi ni un buffer de DMA, o sigui que
-  és el que la casa gran té de sobres (docs/75).
+  és el que la casa gran té de sobres (docs/75). **Però només on el xip ho permet** (0.200.37): a l'ESP32
+  `CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` val `n` de sèrie —la seva pròpia Kconfig diu que *«tasks cannot be safely run with their
+  stack residing in external memory»*— i `xTaskCreateStaticPinnedToCore` crida `abort()` si la pila no és interna, o sigui que demanar-hi
+  PSRAM era la Paper que no arrencava; a l'S3 val `y` i la pila hi va com sempre (`esp32/stack.h`, `the_stack_can_be_in_the_extra`).
 - **`kernel/orders`**, la cua: **quatre línies** de cent vint-i-vuit bytes amb **mutex** (`pal::make_lock`) i **el qui la demana**. Aquest
   últim no és un detall: al cable la sessió arrenca **tancada** (0.190.184, perquè el xip pugui fer becaines), i la línia d'una persona tancada
   **obre la sessió i no s'executa**; una ordre del sistema —la pàgina de casa d'una arrencada— ha de córrer igualment. Sense la distinció, el
