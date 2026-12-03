@@ -995,6 +995,25 @@ class Esp32Net : public INet {
     return true;
   }
 
+  // **El parell que el driver té, clau inclosa** (0.200.48): `esp_wifi_get_config` és la caixa on el `wifi_prov_mgr` deixa el
+  // que ha rebut d'un telèfon, i és l'única manera que el sistema el pugui passar a la seva llista. És el que llegeix una
+  // provisió acabada, i prou (docs/50).
+  bool wifi_stored_pair(char* ssid, size_t ssid_cap, char* pass, size_t pass_cap) override {
+    if (ssid == nullptr || ssid_cap == 0) return false;
+    ssid[0] = '\0';
+    if (pass != nullptr && pass_cap > 0) pass[0] = '\0';
+    if (!espWifiReady()) return false;
+    wifi_config_t conf;
+    memset(&conf, 0, sizeof(conf));
+    if (esp_wifi_get_config(WIFI_IF_STA, &conf) != ESP_OK) return false;
+    if (conf.sta.ssid[0] == '\0') return false;
+    snprintf(ssid, ssid_cap, "%s", reinterpret_cast<const char*>(conf.sta.ssid));
+    if (pass != nullptr && pass_cap > 0) {
+      snprintf(pass, pass_cap, "%s", reinterpret_cast<const char*>(conf.sta.password));
+    }
+    return true;
+  }
+
   // Which network the board has, so a person can see what it thinks it knows.
   // The one this system recorded, not whatever is in the driver.
   bool wifi_stored_ssid(char* out, size_t cap) override {

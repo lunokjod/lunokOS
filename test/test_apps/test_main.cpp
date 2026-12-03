@@ -8702,6 +8702,78 @@ void test_every_app_of_the_repository_carries_an_icon(void) {
   TEST_ASSERT_TRUE_MESSAGE(seen > 0, "the folder of the apps of the repository is empty");
 }
 
+// **Every Lua file of every app compiles** (0.200.53): the suite runs the apps a case knows how to drive —`files`,
+// `tetris`, `holder`, the ones with a card and a page— i la resta (el temps, el Jellyfin, el Moonlight, el GPS, el LoRa,
+// la pintura, el rellotge…) **no s'analitza enlloc** abans d'arribar a la placa: un `end` que falta en una app que cap cas
+// obre és un vermell que es veu al vidre i no aquí. El que fa aquest cas és el que fa el nucli abans d'arrencar una app —
+// compilar el tros i **no executar-ne ni una línia**— amb el mateix `luaL_loadbuffer`, i sense `boot_once`: un estat de
+// Lua per fitxer i a córrer, que és el que el fa costar mil·lisegons i no minuts (docs/80, docs/85).
+void test_every_lua_file_of_every_app_compiles(void) {
+  // Sense arrencada: `luabind::compiles` compila a l'estat que hi hagi obert i, si no n'hi ha cap, se'n fa un de pas que
+  // tanca ell mateix — o sigui que aquest cas no munta cap app i costa el que costa analitzar cinquanta-sis fitxers.
+  static const char* const kParents[] = {"", "../", "../../", "../../../"};
+  bool found_the_folder = false;
+  uint32_t seen = 0;
+  for (size_t p = 0; p < sizeof(kParents) / sizeof(kParents[0]); ++p) {
+    char dir_path[256];
+    snprintf(dir_path, sizeof(dir_path), "%sapps", kParents[p]);
+    DIR* dir = opendir(dir_path);
+    if (dir == nullptr) continue;
+    found_the_folder = true;
+    struct dirent* item = nullptr;
+    while ((item = readdir(dir)) != nullptr) {
+      if (item->d_name[0] == '.') continue;
+      char app_path[560];
+      snprintf(app_path, sizeof(app_path), "%s/%s", dir_path, item->d_name);
+      DIR* app = opendir(app_path);
+      if (app == nullptr) continue;  // a file in `apps/` and not an app
+      struct dirent* one = nullptr;
+      while ((one = readdir(app)) != nullptr) {
+        const size_t len = strlen(one->d_name);
+        if (len < 5 || strcmp(one->d_name + len - 4, ".lua") != 0) continue;
+        // Room for the longest path a test root can have plus the longest name, which is the same cut the walk of
+        // `manifest.json` above had to make room for (0.177.x): 640 was not enough for the compiler to be sure and a
+        // silent cut would compile the wrong file.
+        char source_path[832];
+        snprintf(source_path, sizeof(source_path), "%s/%s", app_path, one->d_name);
+        // **El fitxer sencer**: `weather.lua` són setanta-quatre kilobytes i una memòria fixa de quatre hauria compilat el
+        // començament i n'hauria dit verd —el mateix tall que el 15/11 va fer d'un prestatge de cares un error de sintaxi
+        // d'un fitxer que al PC s'analitzava (docs/85).
+        FILE* file = fopen(source_path, "rb");
+        TEST_ASSERT_NOT_NULL_MESSAGE(file, source_path);
+        fseek(file, 0, SEEK_END);
+        const long size = ftell(file);
+        fseek(file, 0, SEEK_SET);
+        TEST_ASSERT_GREATER_THAN_MESSAGE(0, size, source_path);
+        char* source = static_cast<char*>(malloc(static_cast<size_t>(size)));
+        TEST_ASSERT_NOT_NULL_MESSAGE(source, source_path);
+        const size_t got = fread(source, 1, static_cast<size_t>(size), file);
+        fclose(file);
+        TEST_ASSERT_EQUAL_MESSAGE(static_cast<size_t>(size), got, source_path);
+
+        char why[256];
+        const bool good = luabind::compiles(one->d_name, source, got, why, sizeof(why));
+        free(source);
+        TEST_ASSERT_TRUE_MESSAGE(good, why);
+        ++seen;
+      }
+      closedir(app);
+    }
+    closedir(dir);
+    break;
+  }
+  // Una carpeta que no s'ha trobat passaria tot el que hi ha a dalt per no haver corregut res.
+  TEST_ASSERT_TRUE_MESSAGE(found_the_folder, "the apps of the repository were not found");
+  TEST_ASSERT_TRUE_MESSAGE(seen > 0, "the folder of the apps of the repository has no Lua in it");
+
+  // **I el comprovador ha de saber dir que no** (0.200.53): un tros amb un forat no compila i la línia del forat es diu, i
+  // si això passés per bo el cas sencer seria verd per no haver mirat res.
+  static const char kBroken[] = "local x = ";
+  char why[256];
+  TEST_ASSERT_FALSE(luabind::compiles("=broken", kBroken, sizeof(kBroken) - 1, why, sizeof(why)));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(why, "unexpected symbol"), why);
+}
+
 // **An app that names a splash carries it, and the launcher's is a card and not a page** (0.179.30): a manifest that
 // names a picture and a folder that does not have it is a start that shows nothing and says it in a line of the log
 // nobody reads —and the launcher is the app that starts in every boot—. **And the card is small on purpose**: the
@@ -23092,6 +23164,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_canvas_inside_a_cell_of_a_grid_survives_the_page);
   RUN_TEST(test_every_app_of_the_repository_declares_its_boards);
   RUN_TEST(test_every_app_of_the_repository_carries_an_icon);
+  RUN_TEST(test_every_lua_file_of_every_app_compiles);
   RUN_TEST(test_an_app_that_names_a_splash_carries_it);
   RUN_TEST(test_the_card_of_the_bar_carries_the_eight_marks);
   RUN_TEST(test_the_store_says_how_full_it_is);

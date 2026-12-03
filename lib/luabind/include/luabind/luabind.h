@@ -1638,6 +1638,18 @@ bool running();
 // Returns false if the source does not compile; the message is already out.
 bool run_source(const char* name, const char* source, size_t len);
 
+// **Compiles a chunk and forgets it** (0.200.53): the question the kernel asks
+// before it starts an app —does this source parse at all— asked by something
+// that has no app to start, like a test that reads every Lua file of the
+// repository or an editor that wants to know before it saves over the only copy
+// of a page. **Nothing of the chunk runs.** With a state open it is loaded there
+// and popped at once, so it pays that state's ceiling like anything else of the
+// app; without one, a state of its own is made for the length of the call and
+// closed, which is what a tool or a test wants and what no app ever does. `name`
+// is what the line of a mistake says, and `why` takes that line (left empty when
+// the source is good).
+bool compiles(const char* name, const char* source, size_t len, char* why, size_t cap);
+
 // One turn of the app: settles the promises whose time has come and resumes the
 // task if it can go on. True while the app is alive; false when it finished or
 // died, which is when stop() is due.

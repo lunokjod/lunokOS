@@ -1630,8 +1630,8 @@ estat «estic connectat» que duri: estar en una xarxa és una cosa que una tasc
 
 | `net.scan([ms])` | **promesa** | Es resol amb **quants** punts d'accés es poden llegir després amb `scan_record`. Sempre és un número: un escaneig que no troba res contesta `0` (mai `true`, que faria petar un `for`) |
 | `net.scan_record(i)` | taula o `nil` | `{ssid, rssi}` de la xarxa `i` (1 a N) de l'últim escaneig |
-| `net.stored()` | cadena o `nil` | El **nom** de la xarxa que la placa té desada |
-| `net.connect_stored([ms])` | **promesa** | Connecta amb la xarxa desada, sense saber-ne la contrasenya |
+| `net.stored()` | cadena o `nil` | El **nom** de la xarxa que la ràdio té a la seva còpia, que és l'última que va contestar |
+| `net.connect_stored([ms])` | **promesa** | **La volta per la llista de xarxes** (0.200.47): comença per l'última que va funcionar, prova cada xarxa desada un sol cop i para a la primera que s'aixeca |
 | `net.forget()` | `true` o `nil, error` | Esborra la xarxa desada (decisió de la persona, no efecte secundari) |
 | `net.disconnect()` | `true` o `nil, error` | Deixa anar la ràdio |
 | `net.status()` | cadena | `"off"`, `"connecting"`, `"up"` o `"failed"` |
@@ -1659,9 +1659,12 @@ La contrasenya **no s'escriu enlloc del repositori**. La placa obre el seu propi
 3. La promesa es resol **quan la placa és a la xarxa**, no quan rep la contrasenya: si l'associació
    falla, l'app rep `E_NONET` i les credencials queden desades per tornar-ho a provar.
 
-- **On van les credencials**: al magatzem de la placa (el mateix que fa servir el nucli Wi-Fi
-  d'Espressif, a la NVS). El sistema no les torna a escriure mai més enlloc, i `net.forget()` les
-  esborra.
+- **On van les credencials** (0.200.47): **la llista de xarxes és del sistema** i viu a la NVS (`lunoknet/list`, amb
+  `lunoknet/last` per al punter) i **el que un telèfon provisiona hi entra quan la provisió s'acaba** (0.200.48): el sistema
+  pregunta el parell al driver i el desa com una xarxa més. `wifi forget` sense nom buida la llista i la còpia del driver; amb
+  un nom, en treu una. La clau es queda **dins d'aquesta llista i a la còpia del driver** i no viatja enlloc més: el que sí que fa
+  la comanda `wifi` és ensenyar-la, perquè una xarxa de la qual no es pot veure la clau és una xarxa que no es pot comprovar
+  (0.200.49).
 - **El POP és el que impedeix que algú altre provisioni la placa** mentre l'AP és obert. L'ATOM no té
   pantalla per ensenyar-ne un de diferent cada cop, així que és una constant de l'app: **canvia-la**
   si et preocupa aquest moment.

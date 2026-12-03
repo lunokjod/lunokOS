@@ -837,10 +837,10 @@ control UI de llista»*):
 - **La jerarquia la fa la mida i no el to**: `INK` (0) i `PAPER` (15) i prou, com `meteo` i `agenda`. El nivell 8 que hi havia a
   la línia de l'edat, a les dades d'ara i a les llegendes de la pàgina d'ajustos era un gris clar, i en aquest vidre un gris clar
   no és un to més fluix —és una lletra que es llegeix pitjor— (docs/30).
-- **Els dies són un `ui.list` del sistema**: `items` amb `title` (el dia) i `detail` (la mínima i la màxima), `row_height` i
-  `separator`, i el peu del paginador ve amb el control. El dit passa la pàgina, les fletxes del dial també, i l'app no compta
-  files ni talla la darrera pel píxel com feia amb les línies de `ui.text` (docs/30 § `ui.list`). La llista es torna amb la
-  resta de controls a cada `paint` (docs/45).
+- **El que és una llista és una llista del sistema**: el `Now` en té una (les tretze dades), amb `row_height`, `separator` i el
+  peu del paginador que ve amb el control, i `dim` a la tinta perquè el detall del costat no sigui un gris clar. El dit passa la
+  pàgina i les fletxes del dial també, i l'app no compta files ni talla la darrera pel píxel (docs/30 § `ui.list`). La llista es
+  torna amb la resta de controls a cada `paint` (docs/45).
 
 **Tres pàgines i tot el que el servei diu** (0.199.7, l'amo: *«forecast.json te varis dies d'informació, no em crec que només es
 diguin els dies i la temperatura. Usa tota la informació i mostra'n interficie mes complet amb TOTES les dades»*):
@@ -852,11 +852,41 @@ diguin els dies i la temperatura. Usa tota la informació i mostra'n interficie 
 - **`Days` suma cada dia de les seves peces** —la mínima i la màxima de les peces, la pluja i la neu sumades, la humitat, la
   pressió, els núvols i la visibilitat mitjanes, la ratxa més forta i el cel que més s'ha dit— i **no inventa res**: una mitjana de
   paraules no vol dir res, i per això el cel del dia és el que més ha sortit.
-- **`Hours` és cada peça de tres hores amb tot el que porta**, en **quatre files de la llista** perquè una fila té tres llocs
-  d'una línia i setze números no hi caben. `joined()` hi afegeix parts mentre hi caben i **no deixa mai un número a mitges**: quan
-  la lletra de la placa és ampla cauen les de més al final, que són la visibilitat i la neu.
+- **`Days` i `Hours` són gràfiques i no llistes** (0.200.37, l'amo: *«Mostra "Days" amb gráfiques, no com una llista»* i *«La
+  pestanya "Hours" es horrible, un simple log, mostra-ho gràficament»*): **tres gràfiques per pàgina** —la temperatura, la humitat i
+  la pressió—, la de dalt amb **dues línies, la mínima i la màxima**, i els dies a l'eix horitzontal. A `Hours` el mateix dibuix
+  sobre les quaranta peces, amb cada dia marcat per una ratlla i el seu nom a l'eix de sota i l'hora escrita on hi cap. La corba
+  la dibuixa l'app (`a_graph`, amb `ui.rect`, `ui.text` i els punts de cada sèrie) i no un control del sistema: el pas dels noms,
+  els números que s'escriuen i l'aire de cada cosa es compten amb la lletra de debò, que és el que fa que quaranta punts i cinc
+  dies no es trepitgin.
 - **Una passada neta només quan canvia la pàgina** (`gc16`): la mateixa pàgina que només canvia de dades va amb `gld16`, i així
   una descàrrega que arriba no costa una passada de tres-cents mil·lisegons.
+
+**Les respostes es demanen cada tres hores** (0.200.46, l'amo: *«canvia a 3h enlloc de 24h»*): `now.json` i `forecast.json`
+es tornen a baixar quan **l'hora del fitxer** diu que són més vells de tres hores —o quan no hi són—, i si no, la ràdio no es
+toca. **I una resposta d'un altre lloc no compta com a nova** (0.200.52): l'edat diu quan es va preguntar i no què contesta, o
+sigui que el que es compara és el `coord` que la resposta porta amb les coordenades que el fitxer de la clau diu ara —dos
+mil·lèsims de grau, dos-cents metres, que és el marge de l'arrodoniment del servei—. Canviar el lloc al vidre, a més, **esborra
+les dues respostes** quan es desa la clau: eren la resposta a una altra pregunta, i el que hi havia fins avui era el temps de
+l'altre lloc al títol fins que venci el termini (l'amo: *«no sembla agafar correctament les dades»*).
+
+**I les coordenades van amb tota la precisió del fitxer** (0.200.52): l'adreça es construïa amb quatre decimals i el fitxer en
+guarda set, o sigui que el servei responia per un punt a deu metres del que la persona havia demanat —i el nom del títol és el
+que el servei diu d'aquell punt, que amb quaranta metres de diferència pot ser un altre barri—. Sis decimals són onze
+centímetres i els mateixos caràcters. Tres hores és el pas del propi `forecast` —una peça cada tres hores i cap de nova dins d'una peça, o sigui que demanar-lo
+més sovint és demanar el mateix— i vuit peces d'un dia: un fitxer de fa un dia ja n'ha perdut vuit de les quaranta. El que mana
+segueix essent el `mtime` i no un comptador, i **una placa sense rellotge baixa sempre** (docs/30, docs/70).
+
+**I el que el cel deia abans no es llença** (0.200.53, l'amo: *«ha de guardar els arxius anteriors abans de descarregar els nous
+per fer historial»*): abans de demanar una parella nova, `now.json` i `forecast.json` **es mouen sencers** a
+`/data/weather/history/` amb el moment que la resposta porta al nom —`now-20261203-2035.json`, el `dt` de la resposta i no l'hora
+del disc—, o sigui que l'ordre alfabètic dels noms és l'ordre del temps. El prestatge té **vuit llocs de cada mena** —un dia
+sencer de respostes de tres hores— i el que marxa és el més vell. **Un moviment i no una còpia** (`fs.rename`): setze kilobytes
+del pronòstic copiats per dins d'una cadena de Lua serien setze kilobytes del pressupost de l'app per a una feina que el disc sap
+fer sol. **I si la descàrrega falla, la parella torna al seu lloc**: el vell es fa a un costat per fer-hi cap, i una pregunta que
+no obté resposta no pot costar la que ja hi era. Canviar el lloc al vidre segueix esborrant les dues respostes —són la resposta a
+una altra pregunta— però **no toca l'historial**: el que hi ha al prestatge és el que el cel va dir en aquell moment, amb les
+seves coordenades a dins (docs/30, docs/70).
 
 **Els codis del cel i les divuit icones** (0.199.8, l'amo: *«Guarda la llista de codis... vaig a buscar-te icones»* i *«baixa
 totes les icones … i les deixes a res/»*):
@@ -869,11 +899,9 @@ totes les icones … i les deixes a res/»*):
   una app porta el seu `res/` amb ella; **les de `@2x` no existeixen** (el servidor respon `404`) i s'han demanat les normals.
   `file()` dóna el camí, i la pàgina el construeix igual amb el camp `icon` de la resposta (0.199.9).
 - **I el cel s'hi dibuixa** (0.199.9, l'amo: *«doncs integra-les»*): la icona de la resposta es pinta **al costat del grau gran del
-  `Now`** —`ui.image` amb `mask`, que deixa el paper a les cantonades transparents— i **a l'esquerra de cada dia de `Days`**, que
-  per això són **files fetes per l'app** (una entrada de la llista amb un canvas i quatre línies) i no files del sistema: una fila
-  de tres textos no pot portar cap imatge. La icona del dia és la del cel que més s'ha dit, que és la mateixa paraula que hi ha al
-  costat del nom. **`Hours` no en porta a posta**: quaranta peces amb un canvas cadascuna són quaranta controls que aquesta placa
-  no té (docs/75), i allà el que es llegeixen són els números.
+  `Now`** —`ui.image` amb `mask`, que deixa el paper a les cantonades transparents— **damunt d'una placa de tinta** (0.200.37): el
+  dibuix del servei és un núvol blanc amb una ombra grisa i sobre el paper no s'hi veia, o sigui que el que quedava era l'ombra i
+  semblava una zona que no es refrescava. `Days` i `Hours` no en porten: allà el que es llegeixen són les corbes.
 - I el fitxer de la clau, `res/openweather.txt`, segueix sent el que el repositori no guarda: el seu `res/.gitignore` el té, i
   `tools/make_disk.py` el copia a `data/weather/` quan munta la imatge (docs/70).
 

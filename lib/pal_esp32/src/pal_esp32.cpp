@@ -464,6 +464,11 @@ inline bool lunok_serial_begin() { return g_lunok_serial.begin(115200); }
 
 namespace pal {
 namespace {
+// **Tantes files com tasques pot tenir aquesta placa** (0.200.51): the turn, the three of the console, the event loop of the IDF,
+// the timer, the two of the IPC, lwIP, the host of NimBLE and the few the radio makes for itself, with room to spare. Una tasca
+// que no hi cap no es perd en silenci: `mem stacks` diu quantes n'hi ha i quantes s'han pogut escriure (docs/50, docs/75).
+constexpr uint8_t kStackRowsMost = 24;
+
 
 const uint16_t kQueueLength = 16;
 // **El que queda de sondeig** (0.190.190): la banda del UART ja no en té (la cua del driver la desperta), i la del USB-Serial-JTAG
@@ -673,6 +678,40 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
   int32_t stack_free() const override {
     const UBaseType_t words = uxTaskGetStackHighWaterMark(nullptr);
     return static_cast<int32_t>(words * sizeof(StackType_t));
+  }
+
+  // **Totes les tasques i el forat de cadascuna** (0.200.51, l'amo: *«tinc la sensació que hi ha un forat enorme desaprofitat»*):
+  // `uxTaskGetSystemState` és la porta que dona la llista sencera —les nostres i les de la IDF, la ràdio i el NimBLE—, i el que
+  // en surt per a cada una és el que se li ha donat (`ulStackDepth`) i el que no ha tocat mai
+  // (`uxTaskGetStackHighWaterMark`). **Sense això només es pot preguntar per la tasca que pregunta**, que és el que fa `mem`, i
+  // decidir quina pila sobra mirant-ne una de soles és endevinar (docs/50, docs/75).
+  //
+  // **La taula no viu a la pila** (i seria un retret que una mesura de piles es mengés la pila): the rows are a scratch of the
+  // extra memory, which is where a diagnostic of a few hundred bytes can live without taking anything from the board.
+  uint8_t stack_rows(StackRow* out, uint8_t cap) const override {
+    if (out == nullptr || cap == 0) return 0;
+    const uint8_t most = (cap < kStackRowsMost) ? cap : kStackRowsMost;
+    pal::Scratch table(static_cast<size_t>(most) * sizeof(TaskStatus_t), pal::kMemoryOther, true);
+    if (!table) return 0;
+    TaskStatus_t* rows = static_cast<TaskStatus_t*>(table.get());
+    const UBaseType_t count = uxTaskGetSystemState(rows, most, nullptr);
+    uint8_t written = 0;
+    for (UBaseType_t i = 0; i < count; ++i) {
+      if (rows[i].pxStackBase == nullptr) continue;
+      StackRow& one = out[written];
+      snprintf(one.name, sizeof(one.name), "%s", (rows[i].pcTaskName != nullptr) ? rows[i].pcTaskName : "?");
+      // **El que la tasca costa, i no el que se li ha demanat** (0.200.51): FreeRTOS d'aquesta IDF no diu la profunditat de la pila
+      // a `TaskStatus_t` (`ulStackDepth` no hi és), o sigui que el número es pregunta al munt: la pila i el seu bloc de control es
+      // demanen **junts** (`prvAllocateTCBAndStack`), i `heap_caps_get_allocated_size` del principi del bloc dona els dos. És el
+      // número honest per a la pregunta d'aquesta taula —què costa una tasca— i és una mica més gran que la pila sola (docs/50, docs/75).
+      one.allocated = static_cast<uint32_t>(heap_caps_get_allocated_size(rows[i].pxStackBase));
+      if (one.allocated == 0) continue;
+      const UBaseType_t left = uxTaskGetStackHighWaterMark(rows[i].xHandle);
+      one.free_bytes = static_cast<uint32_t>(left) * static_cast<uint32_t>(sizeof(StackType_t));
+      if (one.free_bytes > one.allocated) one.free_bytes = one.allocated;
+      ++written;
+    }
+    return written;
   }
 
   // IQueue ------------------------------------------------------------------
@@ -934,6 +973,7 @@ EspSystem g_system;
 // The two homes a block can have, as the chip names them. INTERNAL is the board's own RAM, the one
 // the system and the drivers need, and SPIRAM is the PSRAM the M5Paper carries (docs/50, docs/75).
 constexpr uint32_t kExtraCaps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+
 constexpr uint32_t kHomeCaps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
 
 // **Where a block goes is `pal::take_from_the_extra`** (0.151.20): the floor of the board's own RAM and the rule

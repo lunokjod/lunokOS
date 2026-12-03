@@ -1130,10 +1130,39 @@ mirar quan una app no cap.
 
 1. `mem` al prompt: dona lliure, usat, pic i límit de cada app viva.
 2. `mem blocks` al prompt: **la llista de blocs** —punter, bytes i qui l'ha demanat— i el resum per amo (§«Els llibres de la memòria»).
+   **I `mem stacks`**: cada tasca amb el que costa, el que s'ha menjat i el forat que no ha trepitjat mai (§«El forat de cada pila»).
 3. `sys.heap()` des de dins de l'app, en els moments que interessin.
 4. `pio run -e m5-atom -t size` per al consum de flash i l'ús de RAM estàtica.
 5. A l'emulador, `--mem-cap=<KB>` per reproduir el sostre de la placa al PC i veure-hi el pic sense
    haver de flashejar.
+
+## El forat de cada pila (0.200.51)
+
+L'amo: *«tinc la sensació que hi ha un forat enorme desaprofitat»*. Una pila és una reserva que es fa d'una vegada i que gairebé
+mai s'omple, i **una pila que es queda curta no avisa**: trenca una traça i reinicia la placa. O sigui que la pregunta «quant sobra»
+no es pot contestar mirant-se el codi, i fins a la 0.200.51 el sistema només sabia dir això de la tasca que preguntava (`mem`).
+
+**`mem stacks`** diu, de **cada** tasca de la placa —les nostres, les de la IDF, la ràdio i el NimBLE—, què costa, què s'ha menjat
+i què no ha tocat mai, ordenat pel que s'ha menjat, amb el forat en ambre quan és més de la meitat. Al final, la xifra que respon
+la pregunta: **quants bytes s'han donat a piles i quants no s'han fet servir mai**.
+
+Tres coses que cal saber per llegir-la bé:
+
+- **El número no és el que es va demanar a `xTaskCreate`**: FreeRTOS d'aquesta IDF no porta la profunditat de la pila a
+  `TaskStatus_t`, o sigui que es pregunta al munt (`heap_caps_get_allocated_size` del principi del bloc). La pila i el seu bloc de
+  control es demanen **junts**, així que la xifra és el que costa la tasca —una mica més que la pila sola—, que és exactament la
+  pregunta d'aquesta taula.
+- **El que queda és el punt més fondo de tota la vida de la tasca** (`uxTaskGetStackHighWaterMark`), no el que queda ara: una pila
+  que un dia va baixar fins a vuit-cents bytes no torna a semblar ampla mai més, i és el que ha de manar per aprimar-la.
+- **`uxTaskGetSystemState` viu dins `configUSE_TRACE_FACILITY`** (`CONFIG_FREERTOS_USE_TRACE_FACILITY=y`): the list of every task
+  is not something FreeRTOS gives for free, i el preu és unes desenes de bytes del planificador. La línia és a `sdkconfig.defaults`
+  i a cada `sdkconfig.defaults.<placa>`, perquè les bandes que no llegeixen el fitxer comú (la Paper, l'ATOM, el Koala, el devkit)
+  s'havien de dir la seva. **I l'emulador no en té**: allà `mem stacks` diu que aquesta banda no sap llistar les seves tasques.
+
+Les piles que aquest sistema fa: el torn **16 KB** a la RAM del xip (ha de ser-hi: escriure la flaix ho exigeix, vegeu
+`kTurnStack`), `lunok_shell` 6 KB, i a la casa gran —on sí que poden anar— `pal_line` 8 KB, `pal_tx` 3 KB i `pal_rx` 2 KB. Les de
+la IDF surten del seu `sdkconfig`: el bucle d'esdeveniments 4 KB, el rellotge 3,5 KB, l'IPC 2 × 1,25 KB, lwIP 3 KB i l'amfitrió de
+NimBLE 5 KB.
 
 ## Els llibres de la memòria (0.190.0)
 

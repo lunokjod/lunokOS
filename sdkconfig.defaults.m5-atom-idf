@@ -102,3 +102,8 @@ CONFIG_BLE_MESH_GATT_PROXY_SERVER=y
 CONFIG_BLE_MESH_SETTINGS=y
 # **I l'anunci normal al costat del mesh**: és el que fa possible que el teclat i el node convisquin (docs/50).
 CONFIG_BLE_MESH_SUPPORT_BLE_ADV=y
+
+# **El que fa possible `mem stacks`** (0.200.51): `uxTaskGetSystemState` viu dins `configUSE_TRACE_FACILITY`, i és l'única
+# porta que dona la llista de totes les tasques amb el que se'ls ha donat i el que no han tocat mai. Aquesta placa no
+# llegeix `sdkconfig.defaults` (el seu entorn només passa aquest fitxer), o sigui que la línia s'hi ha de dir (docs/50, docs/75).
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y

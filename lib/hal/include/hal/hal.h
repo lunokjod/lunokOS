@@ -299,6 +299,17 @@ class INet {
   virtual bool wifi_store(const char* ssid, const char* pass) = 0;
   // Which network the board has stored, so an app can say it out loud.
   virtual bool wifi_stored_ssid(char* out, size_t cap) = 0;
+  // **El parell sencer i no només el nom** (0.200.48): when a phone provisions the board the credentials go to the driver and
+  // not to us, o sigui que aquesta és l'única porta que pot llegir la clau i ficar-la a la llista del sistema. Té definició
+  // per defecte perquè una banda que no la sàpiga respondre no ha de canviar res: el que no es pot llegir es queda on era
+  // (docs/50).
+  virtual bool wifi_stored_pair(char* ssid, size_t ssid_cap, char* pass, size_t pass_cap) {
+    (void)ssid;
+    (void)ssid_cap;
+    (void)pass;
+    (void)pass_cap;
+    return false;
+  }
   virtual NetState wifi_state() = 0;
   virtual bool wifi_disconnect() = 0;
 

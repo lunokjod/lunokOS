@@ -411,6 +411,12 @@ l'app** (una clau no viatja a una placa on no hi ha res que la llegeixi). La lí
 mà; i el fitxer també viatja dins de l'app, a `/apps/weather/res/openweather.txt`, que és el segon lloc on l'app el busca
 (docs/30, docs/40, docs/80).
 
+**I el que una resposta vella val es mou dins del mateix muntatge** (0.200.53): l'historial de l'app del temps
+(`/data/weather/history/`, docs/40) es fa amb `fs.rename` i no amb una còpia, i això només és el mateix disc perquè la carpeta i
+el fitxer són **al mateix muntatge** —un `fs.rename` que canvia de disc contesta `E_INVAL` i no copia res (0.65.0)—. O sigui que
+un prestatge és una carpeta dins del terreny de l'app i no un altre muntatge, encara que sigui la targeta la que canviï quan
+`/data` segueix `cfg`.
+
 **Traginar fitxers des del prompt** (0.197.3, l'amo: *«implementa "mv" i "cp" a la shell per poder traginar arxius»* i tot seguit
 *«i el mkdir»*): fins avui el prompt llegia —`cat`, `hexdump`, `ls`— i no movia res, o sigui que canviar un fitxer de carpeta
 demanava una app o el cable. Ara hi ha **`mkdir <camí>`** (i les carpetes del camí, com fa una escriptura), **`cp [-r] <origen>

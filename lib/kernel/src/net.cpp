@@ -111,6 +111,137 @@ const char* who_is_asking() {
   return "the prompt";
 }
 
+// ---------------------------------------------------------- the networks the board knows
+// **Una llista i no una xarxa** (0.200.47, l'amo: *«vull que es puguin guardar varies i que connecti a la primera que li
+// funcioni, la llista ha de tenir un "punter" que apunti a l'ultima que ha funcionat»*): the board keeps a handful of networks
+// and remembers **which one worked last**, i el punter és el que fa que la segona vegada no es comenci per la que no hi és.
+//
+// **A la NVS i no a un fitxer** (docs/70): és la mateixa caixa on el sistema ja desa la xarxa que té (`lunoknet/ssid`) i el
+// que `nvs` ensenya a una persona. Dues claus i prou: `list` amb les xarxes i `last` amb el nom de l'última que va anar.
+//
+// **I el format és text d'una línia per xarxa** —`ssid`, un tabulador, la clau— perquè es pugui llegir amb `nvs` sense cap
+// eina. Un ssid amb un tabulador o un salt de línia no s'hi pot escriure: es refusa i es diu, que és millor que desar una
+// cosa que després es llegiria partida en dues (docs/50).
+const uint8_t kNetworksMost = 8;
+const char kListNamespace[] = "lunoknet";
+const char kListKey[] = "list";
+const char kLastKey[] = "last";
+// The size of the blob: eight networks of a tab and a line break each, and the passphrase is at most 64 bytes (docs/50).
+const size_t kListCap = kNetworksMost * (33 + 65 + 2) + 1;
+
+struct KnownNet {
+  char ssid[33];
+  char pass[65];
+};
+
+KnownNet g_nets[kNetworksMost];
+uint8_t g_nets_count = 0;
+int8_t g_nets_last = -1;  // the one that worked last, and the start of the next round
+bool g_nets_loaded = false;
+
+hal::IKeyValue* the_store() { return hal::platform().nvs(); }
+
+// The blob of `list` inside the array of networks, and the text of it inside the blob. A line with no tab is a network with
+// no password, which is an open one and not a broken line (docs/50).
+void parse_nets(const char* text) {
+  g_nets_count = 0;
+  const char* p = text;
+  while (*p != '\0' && g_nets_count < kNetworksMost) {
+    const char* end = p;
+    while (*end != '\0' && *end != '\n') ++end;
+    if (end > p) {
+      KnownNet& one = g_nets[g_nets_count];
+      const char* tab = p;
+      while (tab < end && *tab != '\t') ++tab;
+      size_t len = static_cast<size_t>(tab - p);
+      if (len >= sizeof(one.ssid)) len = sizeof(one.ssid) - 1;
+      memcpy(one.ssid, p, len);
+      one.ssid[len] = '\0';
+      one.pass[0] = '\0';
+      if (tab < end) {
+        const char* from = tab + 1;
+        size_t plen = static_cast<size_t>(end - from);
+        if (plen >= sizeof(one.pass)) plen = sizeof(one.pass) - 1;
+        memcpy(one.pass, from, plen);
+        one.pass[plen] = '\0';
+      }
+      if (one.ssid[0] != '\0') ++g_nets_count;
+    }
+    p = (*end == '\n') ? end + 1 : end;
+  }
+}
+
+void load_nets() {
+  if (g_nets_loaded) return;
+  g_nets_loaded = true;
+  g_nets_count = 0;
+  g_nets_last = -1;
+  hal::IKeyValue* kv = the_store();
+  if (kv == nullptr) return;
+  char text[kListCap] = {0};
+  size_t len = 0;
+  {
+    meter::Scope scope(meter::kKvGet);
+    if (kv->get(kListNamespace, kListKey, text, sizeof(text) - 1, len) && len > 0) {
+      text[len] = '\0';
+      parse_nets(text);
+    }
+  }
+  char last[33] = {0};
+  size_t last_len = 0;
+  meter::Scope scope(meter::kKvGet);
+  if (kv->get(kListNamespace, kLastKey, last, sizeof(last) - 1, last_len) && last_len > 0) {
+    last[last_len] = '\0';
+    for (uint8_t i = 0; i < g_nets_count; ++i) {
+      if (strcmp(g_nets[i].ssid, last) == 0) g_nets_last = static_cast<int8_t>(i);
+    }
+  }
+}
+
+bool save_nets() {
+  hal::IKeyValue* kv = the_store();
+  if (kv == nullptr) return false;
+  char text[kListCap];
+  size_t used = 0;
+  text[0] = '\0';
+  for (uint8_t i = 0; i < g_nets_count; ++i) {
+    const int wrote = snprintf(text + used, sizeof(text) - used, "%s\t%s\n", g_nets[i].ssid, g_nets[i].pass);
+    if (wrote <= 0 || static_cast<size_t>(wrote) >= sizeof(text) - used) return false;
+    used += static_cast<size_t>(wrote);
+  }
+  {
+    meter::Scope scope(meter::kKvSet);
+    if (!kv->set(kListNamespace, kListKey, text, used)) return false;
+    if (g_nets_last >= 0 && g_nets_last < static_cast<int8_t>(g_nets_count)) {
+      const char* name = g_nets[g_nets_last].ssid;
+      if (!kv->set(kListNamespace, kLastKey, name, strlen(name))) return false;
+    } else {
+      kv->erase(kListNamespace, kLastKey);
+    }
+    kv->commit();
+  }
+  return true;
+}
+
+int8_t find_net(const char* ssid) {
+  if (ssid == nullptr) return -1;
+  for (uint8_t i = 0; i < g_nets_count; ++i) {
+    if (strcmp(g_nets[i].ssid, ssid) == 0) return static_cast<int8_t>(i);
+  }
+  return -1;
+}
+
+// **Una xarxa que no es pot escriure es diu i no es desa** (docs/50): a tab or a line break in an SSID would come back as two
+// networks the next boot, and a name that changes its meaning is worse than a name that was refused.
+bool a_name_that_fits(const char* ssid) {
+  if (ssid == nullptr || ssid[0] == '\0') return false;
+  if (strlen(ssid) >= 33) return false;
+  for (const char* p = ssid; *p != '\0'; ++p) {
+    if (*p == '\t' || *p == '\n' || *p == '\r') return false;
+  }
+  return true;
+}
+
 // The longest address a request can carry. The board refuses anything longer, so
 // the two are the same number and a page is never asked for with half an address
 // (docs/30).
@@ -181,6 +312,16 @@ int64_t g_empty_at_ms = -1;
 // enrere»*): three tries before the answer is that there is no network, dins del termini de la feina —no tres terminis—, i prou.
 const uint8_t kAttempts = 3;
 uint8_t g_attempts = 0;
+
+// **La volta per la llista de xarxes** (0.200.47): l'estat viu aquí perquè `finish` —que és qui la tanca— és molt més amunt que
+// el codi que la fa anar. Són quatre números i un parell de noms, i cap d'ells sobreviu a la petició (docs/30, docs/50).
+int8_t g_round_at = -1;     // the network being tried
+uint8_t g_round_seen = 0;   // how many of them this round has already asked the radio for
+bool g_round_open = false;  // the request that is running is a round of networks
+// The pair of the attempt in hand: `poll` looks at the state three turns later, o sigui que no pot viure a la pila de qui la
+// va començar (docs/30, docs/75).
+char g_round_ssid[33];
+char g_round_pass[65];
 Request g_current;               // the one that is running
 // **Aquest és el flag de les feines i no el commutador** (0.190.221): diu que aquest nucli va encendre la ràdio per fer una cosa i que encara
 // no l'ha deixada anar, i `poll` la tanca quan la cua és buida. El commutador de la persona és una altra cosa i viu a `kernel::net::radio_on/
@@ -208,6 +349,8 @@ char g_http_saved_path[kSinkPathCap] = {0};
 
 void start_next();
 bool begin(Request& request);
+bool begin_a_round(int8_t from);
+bool advance_the_round();
 
 // Why the last request could not start. A task that needs the network and has none
 // to use says `E_NONET`; anything else is a busy radio (docs/30).
@@ -222,6 +365,9 @@ const int64_t kProvConnectMs = 20000;
 int64_t g_started_ms = 0;
 
 void finish(bool up, const char* code, int32_t count = -1) {
+  // **Una volta no sobreviu a la seva petició** (0.200.47): the next request that asks for the network has to start its own
+  // round, i una ronda oberta d'una feina que ja s'ha contestat faria que la propera connexió es mirés les xarxes d'una altra.
+  g_round_open = false;
   // A request that needs the network has two steps: get on it, then do the work.
   // This is the end of the first one, so the second begins here and the answer is
   // not given yet (docs/30, docs/75).
@@ -405,7 +551,10 @@ bool begin_provision(const Request& request) {
   char service[32];
   service[0] = '\0';
   g_deadline_ms = now_ms() + static_cast<int64_t>(request.timeout_ms);
-  if (g_net->prov_provisioned()) {
+  // **Tenir xarxa és tenir la llista plena** (0.200.47): la provisió d'un telèfon ja no és l'única porta que deixa una xarxa
+  // desada, o sigui que la pregunta és si el sistema en coneix cap i no si el driver en té una de sola (docs/50).
+  if (network_count() > 0 || g_net->prov_provisioned()) {
+    if (network_count() > 0) return begin_a_round(-1);
     if (!g_net->wifi_start_stored()) {
       g_deadline_ms = 0;
       return false;
@@ -488,13 +637,31 @@ bool drop() {
   return g_net->wifi_disconnect();
 }
 
-bool is_provisioned() { return (g_net != nullptr) && g_net->prov_provisioned(); }
+bool is_provisioned() {
+  if (g_net == nullptr) return false;
+  return network_count() > 0 || g_net->prov_provisioned();
+}
 
 // Forgetting is a request like the rest, but it has nothing to wait for: it is
 // done the moment it starts (docs/30).
-void begin_forget() {
+// **I ara pot ser una xarxa o totes** (0.200.47): with a name it goes out of the list and the radio keeps whatever else there
+// is; without one it is the old `wifi forget`, que buida la llista i la còpia que el driver té a la flash (docs/50).
+void begin_forget(const char* ssid) {
+  if (ssid != nullptr && ssid[0] != '\0') {
+    const bool gone = network_forget(ssid);
+    // The driver's copy is the one that worked last, and a name that is gone from the list cannot stay there: a board that
+    // says `network: casa` after `wifi forget casa` is a board that lies (docs/50).
+    char driver_ssid[33] = {0};
+    if (gone && g_net->wifi_stored_ssid(driver_ssid, sizeof(driver_ssid)) &&
+        strcmp(driver_ssid, ssid) == 0) {
+      g_net->prov_forget();
+    }
+    finish(gone, gone ? nullptr : "E_NONET");
+    return;
+  }
   const bool gone = g_net->prov_forget();
-  finish(gone, gone ? nullptr : "E_BUSY");
+  const bool list = network_forget(nullptr);
+  finish(gone || list, (gone || list) ? nullptr : "E_BUSY");
 }
 
 // Pushes one request. False only when the queue is full or there is no radio:
@@ -563,6 +730,83 @@ uint8_t request_meter(uint8_t kind) {
   }
 }
 
+// ---------------------------------------------------------------- the round of networks
+// **Una volta sencera i prou** (0.200.47, l'amo: *«que connecti a la primera que li funcioni ... Una llista circular, que es
+// recorre un sol cop a cada intent ... Si es proven totes i no troba cap es deixa d'intentar»*): the round starts at the
+// network that worked last, tries each one **once**, stops at the first that comes up, and gives up when it has been all the
+// way round. El punter es mou quan una contesta, i és l'única memòria que cal —no hi ha comptador de vegades ni de temps—.
+
+// **El següent de la rotllana**, i prou: it is the one place that decides which network is asked for, the first one included —
+// `g_round_at` starts one place *before* the one the round has to begin at, i la resta és el mateix camí (docs/50).
+bool ask_the_next() {
+  while (g_round_seen < g_nets_count) {
+    const int8_t at = static_cast<int8_t>((g_round_at + 1) % g_nets_count);
+    g_round_at = at;
+    ++g_round_seen;
+    snprintf(g_round_ssid, sizeof(g_round_ssid), "%s", g_nets[at].ssid);
+    snprintf(g_round_pass, sizeof(g_round_pass), "%s", g_nets[at].pass);
+    log_printf(pal::kLogInfo, "NET", "trying %s (%u of %u)", g_round_ssid, static_cast<unsigned>(g_round_seen),
+               static_cast<unsigned>(g_nets_count));
+    // **La ràdio que diu que no de seguida no gasta el torn de ningú**: es passa a la següent xarxa, i la volta s'acaba quan
+    // s'han demanat totes les que hi ha (docs/50).
+    if (!g_net->wifi_start(g_round_ssid, g_round_pass)) continue;
+    g_deadline_ms = now_ms() + g_current.timeout_ms;
+    g_phase = kConnecting;
+    return true;
+  }
+  return false;
+}
+
+// **El parell que la ràdio té també és una xarxa del sistema** (0.200.48): a network that came in by provisioning lives in the
+// driver's copy and nowhere else, o sigui que el primer cop que el sistema el necessita el passa a la llista i a partir d'aquí
+// tot és u —una sola llista, un sol punter i `wifi forget` que esborra el que es veu (docs/50).
+int8_t take_the_driver_pair() {
+  if (g_net == nullptr) return -1;
+  char who[33] = {0};
+  char key[65] = {0};
+  if (!g_net->wifi_stored_pair(who, sizeof(who), key, sizeof(key))) return -1;
+  const int8_t at = network_add(who, key);
+  if (at >= 0) log_printf(pal::kLogInfo, "NET", "the network the radio had is now in the list (%s)", who);
+  return at;
+}
+
+// **On comença la volta**: al punter, o a la xarxa que una persona ha dit. `from` és -1 per al punter (docs/50).
+bool begin_a_round(int8_t from) {
+  load_nets();
+  // **Una llista buida i una xarxa al driver és una xarxa que encara no s'ha escrit**: és el cas d'una placa que acaba de rebre
+  // el parell d'un telèfon, i el que fa el sistema és prendre'l abans de decidir que no en té cap (docs/50).
+  if (g_nets_count == 0) {
+    const int8_t taken = take_the_driver_pair();
+    if (taken >= 0 && from < 0) from = taken;
+  }
+  if (g_nets_count == 0) {
+    // **Una placa que només té la xarxa d'un telèfon segueix connectant** (0.200.47): a network that came in by provisioning
+    // lives in the radio's own copy and not in the list, o sigui que la volta d'una llista buida és la porta de sempre. Without
+    // this, a board set up with a phone and a reboot could not be connected any more (docs/50).
+    if (!g_net->wifi_start_stored()) return false;
+    g_phase = kConnecting;
+    return true;
+  }
+  int8_t at = from;
+  if (at < 0 || at >= static_cast<int8_t>(g_nets_count)) at = (g_nets_last >= 0) ? g_nets_last : 0;
+  g_round_open = true;
+  g_round_seen = 0;
+  g_round_at = (at == 0) ? static_cast<int8_t>(g_nets_count - 1) : static_cast<int8_t>(at - 1);
+  if (!ask_the_next()) {
+    g_round_open = false;
+    return false;
+  }
+  return true;
+}
+
+// The one after the network that has just failed, or false when the round is spent (docs/50).
+bool advance_the_round() {
+  if (!g_round_open) return false;
+  if (ask_the_next()) return true;
+  g_round_open = false;
+  return false;
+}
+
 bool begin(Request& request) {
   meter::Scope scope(request_meter(request.kind));
   // **La ràdio s'aixeca i es diu per qui** (0.197.7): the first line a person needs when the board "does nothing" is whether the
@@ -581,12 +825,14 @@ bool begin(Request& request) {
   // busy (measured on the PC, 31/10).
   if (request.needs_network && !request.on_the_network) {
     if (!is_up()) {
-      if (!g_net->wifi_start_stored()) {
+      // **Una feina que vol la xarxa també fa la volta** (0.200.47): abans demanava la xarxa desada al driver i prou, o sigui
+      // que una baixada es quedava sense xarxa si la que hi havia no era la bona. La volta és la mateixa per a tothom
+      // (docs/30, docs/50).
+      if (!begin_a_round(-1)) {
         // No stored network to get on with, so this task cannot be done at all.
         g_refuse = "E_NONET";
         return false;
       }
-      g_phase = kConnecting;
       return true;
     }
     request.on_the_network = true;
@@ -596,15 +842,29 @@ bool begin(Request& request) {
       if (!g_net->wifi_start(request.ssid, request.pass)) return false;
       g_phase = kConnecting;
       return true;
-    case kReqConnectStored:
-      if (!g_net->wifi_start_stored()) return false;
-      g_phase = kConnecting;
-      return true;
-    case kReqAdd:
-      if (!g_net->wifi_store(request.ssid, request.pass)) return false;
-      if (!g_net->wifi_start_stored()) return false;
-      g_phase = kConnecting;
-      return true;
+    case kReqConnectStored: {
+      // **`wifi connect <ssid>` comença la volta per aquella** i `wifi connect` pel punter (docs/30, docs/50).
+      int8_t from = -1;
+      if (request.ssid[0] != '\0') {
+        load_nets();
+        from = find_net(request.ssid);
+        if (from < 0) {
+          g_refuse = "E_NONET";
+          return false;
+        }
+      }
+      return begin_a_round(from);
+    }
+    case kReqAdd: {
+      // **Desar-la i provar-la és la mateixa comanda**, i la volta comença per la que s'acaba de donar: si funciona, el punter
+      // hi va i la propera vegada es comença per ella; si no, la resta de la llista té la seva oportunitat (docs/30, docs/50).
+      const int8_t at = network_add(request.ssid, request.pass);
+      if (at < 0) {
+        g_refuse = "E_INVAL";
+        return false;
+      }
+      return begin_a_round(at);
+    }
     case kReqScan:
       if (!g_net->wifi_scan_start()) return false;
       g_phase = kScanning;
@@ -612,7 +872,7 @@ bool begin(Request& request) {
     case kReqProvision:
       return begin_provision(request);
     case kReqForget:
-      begin_forget();
+      begin_forget(request.ssid);
       return true;
     case kReqNtp:
       if (!g_net->ntp_start(request.server)) return false;
@@ -673,6 +933,87 @@ void start_next() {
 
 }  // namespace
 
+// ---------------------------------------------------------------- the public face of the list
+uint8_t network_count() {
+  load_nets();
+  return g_nets_count;
+}
+
+bool network_at(uint8_t index, char* ssid, size_t cap) {
+  return network_at(index, ssid, cap, nullptr, 0);
+}
+
+// **Les dues meitats d'una xarxa** (0.200.49): la clau és un camp com el nom, i el que les llista les ha de poder dir totes dues.
+bool network_at(uint8_t index, char* ssid, size_t cap, char* pass, size_t pass_cap) {
+  load_nets();
+  if (ssid == nullptr || cap == 0 || index >= g_nets_count) return false;
+  snprintf(ssid, cap, "%s", g_nets[index].ssid);
+  if (pass != nullptr && pass_cap > 0) snprintf(pass, pass_cap, "%s", g_nets[index].pass);
+  return true;
+}
+
+int8_t network_last() {
+  load_nets();
+  return g_nets_last;
+}
+
+// **Desar una xarxa no esborra les altres** (0.200.47): the name is the key, o sigui that adding one that is already there
+// changes its passphrase and nothing else. **I la llista és rodona**: quan és plena, la que marxa és la més vella que no sigui
+// la que va anar bé, perquè la que funciona no es perd mai per donar lloc a una de nova (docs/50).
+int8_t network_add(const char* ssid, const char* pass) {
+  load_nets();
+  if (!a_name_that_fits(ssid)) return -1;
+  const char* key = (pass != nullptr) ? pass : "";
+  int8_t at = find_net(ssid);
+  if (at < 0) {
+    if (g_nets_count < kNetworksMost) {
+      at = static_cast<int8_t>(g_nets_count);
+      ++g_nets_count;
+    } else {
+      at = (g_nets_last == 0) ? 1 : 0;
+      log_printf(pal::kLogWarn, "NET", "the list of networks is full: %s takes the place of %s", ssid, g_nets[at].ssid);
+    }
+    snprintf(g_nets[at].ssid, sizeof(g_nets[at].ssid), "%s", ssid);
+  }
+  snprintf(g_nets[at].pass, sizeof(g_nets[at].pass), "%s", key);
+  return save_nets() ? at : -1;
+}
+
+// The pointer, moved to the one that has just answered. It is the whole memory of this list (docs/50).
+void network_worked(const char* ssid) {
+  load_nets();
+  const int8_t at = find_net(ssid);
+  if (at < 0) return;
+  if (at != g_nets_last) {
+    g_nets_last = at;
+    if (save_nets()) {
+      log_printf(pal::kLogInfo, "NET", "the next round starts at %s", ssid);
+    }
+  }
+}
+
+// **Una xarxa, o totes** (docs/30): a name forgets that one and the pointer moves to another if it was the one; no name forgets
+// the list and the radio's own copy of it, which is what `wifi forget` has always done.
+bool network_forget(const char* ssid) {
+  load_nets();
+  if (ssid == nullptr || ssid[0] == '\0') {
+    if (g_nets_count == 0) return false;
+    g_nets_count = 0;
+    g_nets_last = -1;
+    return save_nets();
+  }
+  const int8_t at = find_net(ssid);
+  if (at < 0) return false;
+  for (uint8_t i = static_cast<uint8_t>(at); i + 1 < g_nets_count; ++i) g_nets[i] = g_nets[i + 1];
+  --g_nets_count;
+  if (g_nets_last == at) {
+    g_nets_last = -1;
+  } else if (g_nets_last > at) {
+    --g_nets_last;
+  }
+  return save_nets();
+}
+
 bool stored_ssid(char* out, size_t cap) {
   if (g_net == nullptr) return false;
   return g_net->wifi_stored_ssid(out, cap);
@@ -697,6 +1038,14 @@ bool connect_stored(uint32_t timeout_ms) {
   return push(make(kReqConnectStored, timeout_ms, false));
 }
 
+// `wifi connect <ssid>`: the same round, begun at the one a person named (docs/50).
+bool connect_named(const char* ssid, uint32_t timeout_ms) {
+  if (ssid == nullptr || ssid[0] == '\0') return connect_stored(timeout_ms);
+  Request request = make(kReqConnectStored, timeout_ms, false);
+  snprintf(request.ssid, sizeof(request.ssid), "%s", ssid);
+  return push(request);
+}
+
 bool scan_start(uint32_t timeout_ms) { return push(make(kReqScan, timeout_ms, false)); }
 
 bool add_network(const char* ssid, const char* pass, uint32_t timeout_ms) {
@@ -708,6 +1057,13 @@ bool add_network(const char* ssid, const char* pass, uint32_t timeout_ms) {
 }
 
 bool forget() { return push(make(kReqForget, 0, false)); }
+
+// One network, or all of them with an empty name (docs/30).
+bool forget_named(const char* ssid) {
+  Request request = make(kReqForget, 0, false);
+  if (ssid != nullptr) snprintf(request.ssid, sizeof(request.ssid), "%s", ssid);
+  return push(request);
+}
 
 // The clock is set from a server on the network. It does not keep the radio on:
 // the answer is a time, not a connection (docs/60, docs/75).
@@ -857,6 +1213,15 @@ void boot(hal::IPlatform& platform) {
   g_caps = platform.caps().bits;
   g_phase = kIdle;
   g_deadline_ms = 0;
+  // **La llista es torna a llegir d'aquesta placa** (0.200.47): the store is read once and kept, i un kernel que torna a
+  // arrencar sobre el mateix objecte —les proves— heretaria la llista del run anterior, que és el que fa que una prova digui
+  // el que va dir la de davant (docs/50, docs/85).
+  g_nets_loaded = false;
+  g_nets_count = 0;
+  g_nets_last = -1;
+  g_round_open = false;
+  g_round_at = -1;
+  g_round_seen = 0;
 
   luabind::NetOps ops = {};
   ops.connect = &connect;
@@ -1105,6 +1470,18 @@ void poll() {
       return;
     }
     if (prov == hal::ProvState::kDone) {
+      // **La clau del telèfon s'ha pogut llegir** (0.200.48, l'amo: *«no podem obtenir la clau durant l'aprovisionament?»*): the
+      // provisioning manager hands the pair to the driver and not to us, o sigui que es pregunta al driver i la xarxa entra a
+      // la llista com qualsevol altra —i la volta comença per ella, que és la que el telèfon acaba de donar (docs/50).
+      const int8_t taken = take_the_driver_pair();
+      if (taken >= 0) {
+        g_deadline_ms = now_ms() + kProvConnectMs;
+        if (!begin_a_round(taken)) {
+          finish(false, "E_NONET");
+          return;
+        }
+        return;
+      }
       if (!g_net->wifi_start_stored()) {
         finish(false, "E_NONET");
         return;
@@ -1127,6 +1504,17 @@ void poll() {
 
   const hal::NetState state = g_net->wifi_state();
   if (state == hal::NetState::kUp) {
+    // **La que contesta és la que mana** (0.200.47): el punter es mou aquí i no quan es demana la connexió, perquè el que ha de
+    // recordar el sistema és la que va anar bé i no la que es va provar. I el driver en té la còpia, que és el que fa que
+    // `wifi_start_stored` —la porta de siempre— segueixi dient la veritat (docs/30, docs/50).
+    if (g_round_open) {
+      network_worked(g_round_ssid);
+      char driver_ssid[33] = {0};
+      if (!g_net->wifi_stored_ssid(driver_ssid, sizeof(driver_ssid)) || strcmp(driver_ssid, g_round_ssid) != 0) {
+        g_net->wifi_store(g_round_ssid, g_round_pass);
+      }
+      g_round_open = false;
+    }
     finish(true, nullptr);
     return;
   }
@@ -1139,6 +1527,16 @@ void poll() {
     // número són quaranta segons d'espera per a una resposta que ja se sap. El que sí: `201` (`NO_AP_FOUND`) pot ser un encaminador que
     // tot just s'encén, i per això es prova (docs/30, docs/50).
     const int32_t why_dropped = g_net->wifi_last_reason();
+    // **Una xarxa de la llista es prova un sol cop** (0.200.47, l'amo: *«que es recorre un sol cop a cada intent»*): el que
+    // abans era tres intents amb la mateixa xarxa ara és una volta per la llista, que és el que dona una oportunitat a cada
+    // xarxa en lloc de tres a la que potser no hi és (docs/30, docs/50).
+    if (g_round_open) {
+      log_printf(pal::kLogWarn, "NET", "%s did not answer (%d), and the round goes on", g_round_ssid,
+                 static_cast<int>(why_dropped));
+      if (advance_the_round()) return;
+      finish(false, "E_NONET");
+      return;
+    }
     const bool worth_a_retry = (why_dropped != 15) && (why_dropped != 204);
     if (worth_a_retry && g_attempts + 1 < kAttempts) {
       ++g_attempts;
@@ -1155,6 +1553,12 @@ void poll() {
     // The attempt is dropped, not left running: an association that nobody waits
     // for would keep the radio on for nothing (docs/75).
     g_net->wifi_disconnect();
+    // **I la que no ha contestat a temps també passa el torn** (0.200.47): a list where the first one never answers is a list
+    // that would never reach the second (docs/30, docs/50).
+    if (g_round_open) {
+      log_printf(pal::kLogWarn, "NET", "%s took too long, and the round goes on", g_round_ssid);
+      if (advance_the_round()) return;
+    }
     finish(false, "E_TIMEOUT");
   }
 }

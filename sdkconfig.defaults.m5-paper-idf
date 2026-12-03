@@ -142,3 +142,8 @@ CONFIG_ESP32_REV_MIN_3=y
 # PlatformIO amb les seves banderes) i la feina que es fa més lenta és la de la mateixa IDF: capçaleres i rutines de sistema, no el
 # bucle d'una app ni l'intèrpret.
 CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+
+# **El que fa possible `mem stacks`** (0.200.51): `uxTaskGetSystemState` viu dins `configUSE_TRACE_FACILITY`, i és l'única
+# porta que dona la llista de totes les tasques amb el que se'ls ha donat i el que no han tocat mai. Aquesta placa no
+# llegeix `sdkconfig.defaults` (el seu entorn només passa aquest fitxer), o sigui que la línia s'hi ha de dir (docs/50, docs/75).
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y

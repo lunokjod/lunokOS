@@ -512,6 +512,13 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
       opts.wifi_fail = true;
       continue;
     }
+    // **L'única xarxa que la ràdio falsa coneix** (0.200.47): every other name is an access point that is not there, which is
+    // what a list of networks has to walk past (docs/85).
+    if (strcmp(arg, "--wifi-only") == 0) {
+      if (!next_value(i, argc, argv, value)) return false;
+      opts.wifi_only = value;
+      continue;
+    }
     if (strcmp(arg, "--wifi") == 0) {
       if (!next_value(i, argc, argv, value) || !parse_number(value, number) || number < 0) {
         return false;

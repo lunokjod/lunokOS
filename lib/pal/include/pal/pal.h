@@ -223,6 +223,21 @@ class ISystem {
   // cannot ask. A page of controls, a font of outlines and the interpreter share one task, and a stack that
   // overflows does not say so: it corrupts a backtrace and reboots (measured on the Paper, 2/11).
   virtual int32_t stack_free() const = 0;
+  // **One row of `mem stacks`**: the name of a task, the bytes it was given and the bytes it has never
+  // touched. `stack_free` answers for the task that asks; this one answers for **every** task of the band,
+  // que és l'única manera de decidir quina pila es pot aprimar i quina no —una pila que es queda curta no
+  // avisa, trenca una traça i reinicia la placa— (docs/50, docs/75).
+  struct StackRow {
+    char name[17];
+    uint32_t allocated;
+    uint32_t free_bytes;
+  };
+  // Fills `out` and answers how many rows there are, or zero on a band that cannot list its tasks.
+  virtual uint8_t stack_rows(StackRow* out, uint8_t cap) const {
+    (void)out;
+    (void)cap;
+    return 0;
+  }
 };
 
 // Brings the layer up: console mode, queue allocation, reader tasks.

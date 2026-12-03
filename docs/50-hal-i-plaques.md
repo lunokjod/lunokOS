@@ -311,17 +311,53 @@ Regles que això imposa i que el codi compleix:
 - **La placa té el seu propi registre de la xarxa.** `esp_wifi` pot tenir credencials d'un firmware
   anterior —la partició `nvs` no s'esborra en tornar a flashejar—, i creure-se-les vol dir dir que hi ha
   xarxa quan no n'hi ha. El sistema només creu el seu registre (`lunoknet/ssid`), que s'escriu quan una
-  app dona la xarxa i quan algú la posa a mà amb `wifi add`. **La contrasenya no es copia enlloc**: la té
-  el driver, i el registre propi guarda només el nom.
+  xarxa contesta. **La llista de xarxes viu a la NVS del sistema** (`lunoknet/list`, una línia per xarxa
+  amb el nom, un tabulador i la clau; i `lunoknet/last`, el nom de l'última que va anar) i és la font de
+  la veritat: la còpia del driver és la comoditat que fa que `wifi_start_stored` segueixi dient la veritat
+  (0.200.47).
 - **Connectar amb la xarxa desada és cosa del driver.** `WiFi.begin()` d'Arduino sense arguments no
   connecta (respon `WL_CONNECT_FAILED` de seguida): el que connecta és `esp_wifi_get_config` +
-  `esp_wifi_connect`, i és el que fa `wifi_start_stored`.
+  `esp_wifi_connect`, i és el que fa `wifi_start_stored`. **Però des de la 0.200.47 qui connecta és la
+  volta per la llista**: `wifi_start(ssid, clau)` per a cada xarxa, que és una funció que ja hi era, i el
+  driver només s'usa quan la llista és buida (una placa que només ha vist un telèfon).
 - **Les comandes que esperen es poden aturar.** `wifi stop` talla la feina que hi hagi i treu la placa
   de la xarxa; `wifi forget` primer atura i després esborra, perquè esborrar és la decisió de la persona
-  i val més que la feina que hi havia en marxa.
+  i val més que la feina que hi havia en marxa. **I des de la 0.200.47 pot esborrar-ne una**: `wifi forget
+  <ssid>` treu aquella de la llista, i la resta s'hi queden.
 - **Encendre la ràdio a cada arrencada és una decisió d'energia, no un descuit.** Una placa que ha desat
   una xarxa arrenca amb `network: <ssid>` i `state: off`; qui la vol connectada ho demana (`wifi
   connect`) (docs/75).
+
+### La volta per la llista de xarxes (0.200.47)
+
+L'amo: *«vull que es puguin guardar varies i que connecti a la primera que li funcioni, la llista ha de tenir un "punter" que
+apunti a l'ultima que ha funcionat. Una llista circular, que es recorre un sol cop a cada intent, si no es troba una wifi
+coneguda es deixa d'intentar»*.
+
+- **Vuit xarxes i un punter.** La llista és a la NVS (`lunoknet/list`) i el punter és el nom de l'última que va contestar
+  (`lunoknet/last`). És l'única memòria del sistema: no hi ha comptador de vegades ni de temps, i el punter no es mou quan es
+  demana la connexió sinó **quan una xarxa contesta**.
+- **Una volta i prou.** `net::connect_stored` comença pel punter, prova cada xarxa **un sol cop** i para a la primera que
+  s'aixeca. Quan s'han demanat totes les de la llista, la resposta és `E_NONET` i s'atura: no hi ha reintents ni esperes
+  llargues. La que falla o no contesta a temps passa el torn a la següent; la que el driver refusa de seguida no gasta el torn
+  de ningú.
+- **`wifi add` desa i prova**, i la volta comença per la que s'acaba de donar —si funciona, el punter hi va; si no, la resta de
+  la llista té la seva oportunitat—. El missatge diu **la que ha contestat** i no la que s'ha escrit.
+- **`wifi` diu el nom i la clau de cada xarxa** (0.200.49, l'amo: *«jo la vull amb la resta de les wifis i com unaltre
+  qualsevol. Vull també la clau»*): la clau és un camp d'una xarxa com el nom, o sigui que el llistat les ensenya totes dues en
+  dues columnes i una xarxa sense clau diu `(open)` en lloc d'un buit que no es pot distingir d'un error. **La provisió d'un
+  telèfon entra aquí com qualsevol altra**, amb la seva clau, i es pot comprovar, connectar i esborrar com la resta.
+- **`wifi connect [ssid]`** comença pel punter, o per la que una persona anomena. **`wifi forget [ssid]`** en treu una o les
+  buida totes, i si la que marxa és la que el driver té a la flash, la còpia també se'n va: una placa que digués `network:
+  casa` després de `wifi forget casa` seria una placa que menteix.
+- **Els reintents de sempre es queden per a la connexió d'una app** (`net.connect(ssid, clau)`), que no passa per la llista:
+  allà el que falla és una xarxa i tres intents amb la mateixa segueixen tenint sentit.
+- **La xarxa d'un telèfon també entra a la llista** (0.200.48, l'amo: *«no podem obtenir la clau durant l'aprovisionament?»*
+  — sí: `esp_wifi_get_config` la té, perquè el `wifi_prov_mgr` la deixa al driver i no a nosaltres—). Quan la provisió diu
+  `kDone`, el sistema pregunta el **parell sencer** al driver (`INet::wifi_stored_pair`, que té definició per defecte perquè una
+  banda que no el sàpiga respondre no canviï res), el desa a la llista i fa la volta començant per ell. A partir d'aquí hi ha
+  **una sola llista i un sol punter**, i `wifi forget <ssid>` esborra el que una persona veu. I una placa que ja tenia xarxa
+  desada abans d'aquesta versió la recull la primera vegada que li cal, o sigui que no es perd res.
 
 ### Escanejar
 

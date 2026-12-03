@@ -272,12 +272,21 @@ end
 
 -- **El que diu el títol, al label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, o
 -- sigui que la paraula d'abans no queda sota la nova —que era el que passava dibuixant-la (docs/30, docs/50, docs/92).
+-- **Una paraula més curta deixa la cua de l'anterior a la banda** (0.200.52): the label paints its whole frame but goes out with
+-- the cheap pass, i `Picross - Heart - 26 of 54` → `Picross - Heart - Cleared` deixava la cua del primer. La funció diu si el mot
+-- ha canviat i qui la crida ho pinta amb `gl16`, que neteja la banda amb un sol parpelleig (docs/30, docs/50).
+local title_said = ''
+local title_changed = false
+
 local function say_the_title()
-  if title_ctl == nil then return end
+  if title_ctl == nil then return false end
   local word = solved() and 'Solved!' or string.format('%d of %d', how_many_filled(), count_of_the_picture())
   if said ~= '' then word = said end
   title_ctl.text = string.format('Picross - %s - %s', kPictures[picture].name, word)
   title_ctl.color = solved() and kInk or kThin
+  title_changed = (title_ctl.text ~= title_said)
+  title_said = title_ctl.text
+  return title_changed
 end
 
 local function paint_cell(i, mode)
@@ -397,7 +406,7 @@ local function mark_at(x, y)
   save()
   say_the_title()
   paint_board('du')
-  ui.present('du')
+  ui.present(title_changed and 'gl16' or 'du')
 end
 
 local function tap_at(x, y)
@@ -420,7 +429,7 @@ local function tap_at(x, y)
     save_state()
     say_the_title()
     paint_board('du')
-    ui.present('du')
+    ui.present(title_changed and 'gl16' or 'du')
     return
   end
 

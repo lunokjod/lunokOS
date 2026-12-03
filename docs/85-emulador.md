@@ -118,6 +118,7 @@ Aquestes són les opcions del binari:
 | `--wifi <ms>` | Quant triga la **xarxa de mentida** a pujar (per defecte 300 ms simulats) |
 | `--no-wifi` | Una placa sense ràdio: `net()` és `nullptr` i `net.caps().wifi` és fals |
 | `--wifi-fail` | Una xarxa que refusa: la promesa de `net.connect` falla amb `E_NONET` |
+| `--wifi-only <ssid>` | **L'única xarxa que aquesta ràdio falsa coneix** (0.200.47): qualsevol altre nom és un punt d'accés que no hi és (`NO_AP_FOUND`, el número 201) i el que es diu sí que s'aixeca. És el que fa possible provar la volta per la llista de xarxes, que amb una ràdio que sempre diu sí no s'arriba a veure mai |
 | `--wifi-scan <n>` | Quantes xarxes veu la ràdio de mentida (per defecte 1). Amb `0` és una placa enmig del camp: `net.scan` contesta `0`, no `true` |
 | `--prov-ms <ms>` | Quant està obert l'**AP de provisioning de mentida** (per defecte 2 000 ms) |
 | `--prov-ssid <s>` / `--prov-pass <s>` | La xarxa que el provisioning fals «rebuifa» (`casa` / `secret`) |
@@ -1285,7 +1286,9 @@ provava cadascuna ho diuen les taules de docs/50 i docs/92.
 **I el que sobreviu d'un run a l'altre, comprovat a l'emulador el 3/11 amb la 0.59.0** i el mateix
 `--state` a cada run: `wifi add mynet secret` deixa `nvs/lunoknet/ssid` (`mynet`) i
 `nvs/wifidrv/pass` (`secret`), i el run següent diu **`network: mynet`** abans de fer res i
-`wifi connect` s'hi torna a posar; `wifi forget` esborra el nom i `wifi` torna a dir `network: none`. A l'ATOM, un `rtc.bin` començat amb `ABCD` torna a zeros
+`wifi connect` s'hi torna a posar; `wifi forget` esborra el nom i `wifi` torna a dir `network: none`.
+**I des de la 0.200.47 la llista sencera sobreviu**: `nvs/lunoknet/list` porta les xarxes i `nvs/lunoknet/last` el punter, o
+sigui que el run següent comença la volta per la que va contestar —comprovat amb `--wifi-only` canviant de run en run—. A l'ATOM, un `rtc.bin` començat amb `ABCD` torna a zeros
 després d'un run sense `--persist` i **hi és amb `--persist`** (un reinici no apaga el domini del
 RTC); al Paper hi és sempre. I l'hora: `--now 1700000000` al Paper i, al run següent sense `--now`,
 la línia és **`[CLOCK] source rtc epoch …`** i el número ha crescut amb el temps que l'emulador ha estat

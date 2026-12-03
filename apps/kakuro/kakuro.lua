@@ -343,12 +343,21 @@ end
 
 -- **El que diu el títol, al label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, o
 -- sigui que la paraula d'abans no queda sota la nova —que era el que passava dibuixant-la (docs/30, docs/50, docs/92).
+-- **Una paraula més curta deixa la cua de l'anterior a la banda** (0.200.52): the label paints its whole frame but goes out with
+-- the cheap pass, i `Kakuro - Pick a cell first` → `Kakuro - 72 to go` deixava la cua del primer als costats del segon. La funció
+-- diu si el mot ha canviat i qui la crida ho pinta amb `gl16`, que neteja la banda amb un sol parpelleig (docs/30, docs/50).
+local title_said = ''
+local title_changed = false
+
 local function say_the_title()
-  if title_ctl == nil then return end
+  if title_ctl == nil then return false end
   local word = solved() and 'Solved!' or string.format('%d to go', how_many_left())
   if said ~= '' then word = said end
   title_ctl.text = 'Kakuro - ' .. word
   title_ctl.color = solved() and kInk or kThin
+  title_changed = (title_ctl.text ~= title_said)
+  title_said = title_ctl.text
+  return title_changed
 end
 
 -- **I el número del taulell, dit al seu botó**: the foot's third door is the board that is open, and it is the control that says it
@@ -512,7 +521,7 @@ local function enter(digit)
   if sel == 0 then
     said = 'Pick a cell first'
     say_the_title()
-    ui.present('du')
+    ui.present(title_changed and 'gl16' or 'du')
     return
   end
   local row, col = sel // 100, sel % 100
@@ -528,7 +537,7 @@ local function enter(digit)
   save()
   say_the_title()
   paint_board('du')
-  ui.present('du')
+  ui.present(title_changed and 'gl16' or 'du')
 end
 
 local function tap_at(x, y)
@@ -539,7 +548,7 @@ local function tap_at(x, y)
     if is_block(row, col) then
       said = 'A block is a clue, not a cell'
       say_the_title()
-      ui.present('du')
+      ui.present(title_changed and 'gl16' or 'du')
       return
     end
     sel = row * 100 + col
@@ -547,7 +556,7 @@ local function tap_at(x, y)
     save_state()
     say_the_title()
     paint_board('du')
-    ui.present('du')
+    ui.present(title_changed and 'gl16' or 'du')
     return
   end
 
@@ -573,7 +582,7 @@ local function tap_at(x, y)
       local bad = how_many_wrong()
       said = (bad == 0) and 'All good so far' or string.format('%d cell(s) are off', bad)
       say_the_title()
-      ui.present('du')
+      ui.present(title_changed and 'gl16' or 'du')
     else
       open_board((board % #kBoards) + 1)
       save()

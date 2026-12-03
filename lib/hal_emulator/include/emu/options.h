@@ -172,6 +172,10 @@ struct Options {
   int32_t wifi_ms = 0;
   bool wifi_absent = false;
   bool wifi_fail = false;
+  // **L'única xarxa que aquesta ràdio falsa coneix** (0.200.47): with a name, every other one is a network that is not there
+  // —`NO_AP_FOUND`— and the one named comes up. És el que fa possible provar la volta per la llista, que és el que no es pot
+  // veure amb una ràdio que sempre diu sí (docs/85).
+  const char* wifi_only = nullptr;
   // **A radio that refuses and says why** (0.118.10): when it is not nullptr, a scan and a provisioning
   // are turned down and `last_error()` answers this sentence, which is what a real driver does with the
   // name of the framework's error. It is how the emulator checks that the reason of the hardware reaches

@@ -787,7 +787,8 @@ void print_help(const char* only) {
   help_line("  help [command]    this list, or the lines of one command (`?` is the same word)", only);
   help_line("  version           version and board", only);
   help_line("  caps              what this board has", only);
-  help_line("  mem [blocks|himem|lua|check]  free memory and buffers, the block of each owner, the memory behind", only);
+  help_line("  mem [blocks|stacks|himem|lua|check]  free memory and buffers, the block of each owner, the stack of", only);
+  help_continuation("                    each task with the hole it never walks in, the memory behind", only);
   help_continuation("                    the chip's bank switcher, what the Lua interpreter costs at this moment, or a walk of", only);
   help_continuation("                    both heaps to see whether one of them is broken", only);
   help_line("  sessions          the memory of a session each app is holding, and where it is", only);
@@ -805,7 +806,13 @@ void print_help(const char* only) {
   help_continuation("                    poweroff, reboot, charging, sleep, or the path of a file)", only);
   help_line("  screenshot [<path>]  the glass as a picture: .ics (four bits a pixel, the", only);
   help_continuation("                    default) or .png, at /sd/capture.ics with no path)", only);
-  help_line("  panel [edge|box]  where a partial paint starts: the edge of the image or the change", only);
+  // **El que la comanda té de debò** (0.200.49): the line said two shapes of a command that has seven —`bars`, `bench` and
+  // `wave` are the measurements of the glass and `flush` the way a picture goes out—, o sigui que la meitat de la comanda no
+  // sortia a l'ajuda (docs/30, docs/50).
+  help_line("  panel [edge|box|bus [mhz]]  where a partial paint starts: the edge of the image or the change,", only);
+  help_continuation("                    and the bus of the glass; `panel bars` draws the sixteen levels, `panel bench`", only);
+  help_continuation("                    measures an area and `panel wave [name]` and `panel vcom [mv]` are the", only);
+  help_continuation("                    waveform and its bias; `panel flush [rows|burst|2bit]` is how a picture goes out", only);
   help_line("  rotate [n]        the turn of the glass (0, 90, 180 or 270), saved for the next boot", only);
   help_line("  cfg [auto|sd|littlefs|keyboard [<id>]|boot [<word>]|home [<id>]]  settings: where the apps' cfg", only);
   help_continuation(
@@ -823,13 +830,17 @@ void print_help(const char* only) {
   help_continuation("                    and `cfg mem [<kb>|auto]`, what the interpreter may take of the extra memory", only);
   help_continuation("                    and `cfg settings [<id>|none]`, the app the gear of the panel opens", only);
   help_line("  run <id> [path] [&]  run an app, optionally pointed at a file; `&` leaves it in the background", only);
+  help_continuation("                    and `run <id> -switch ...` gives the app the flags of `app.args.flags`", only);
   help_line("  kill              close the app that is in front of the glass", only);
   help_line("  home              bring the page of the start (cfg home) with no card, and keep the prompt", only);
-  help_line("  wifi              the stored network and the radio", only);
+  // **La llista, el parell i el punter** (0.200.49): the words said one stored network while the system keeps eight and a
+  // pointer, o sigui que una ajuda que digués el de sempre manaria una persona a buscar una comanda que ja no diu el mateix
+  // (docs/30).
+  help_line("  wifi              the networks of the board, their keys and the one that worked last", only);
   help_line("  wifi scan         the networks the radio sees", only);
-  help_line("  wifi add <ssid> [password]  store a network and go on it", only);
-  help_line("  wifi connect      go on the network the board has stored", only);
-  help_line("  wifi forget       forget the stored network", only);
+  help_line("  wifi add <ssid> [password]  store a network and try it, and the list keeps the rest", only);
+  help_line("  wifi connect [ssid]  try the list from the pointer, or from the network named, one by one", only);
+  help_line("  wifi forget [ssid]  drop one network, or all of them with no name", only);
   help_line("  wifi stop         drop whatever the radio is doing", only);
   help_line("  provision [pop]   the QR and the Espressif app, over Bluetooth", only);
   help_line("  provision softap [pop]  the same over the board's own access point", only);
@@ -839,12 +850,13 @@ void print_help(const char* only) {
   help_continuation("                    somebody else's keyboard and `bt type <text>` writes into it", only);
   help_continuation("                    `bt dev beacon on|off|<uuid> [<major> [<minor>]]` is an iBeacon instead of a keyboard,", only);
   help_continuation("                    `bt dev battery on|off` opens the battery level and `bt dev console on|off` the shell", only);
-  help_continuation("                    of this system over BLE, which is what the serial shows", only);
+  help_continuation("                    of this system over BLE, which is what the serial shows, and `bt dev beacon power", only);
+  help_continuation("                    <dbm>` is the signal the beacon says it gives", only);
   help_line("  ntp [server]      set the clock from a time server", only);
   help_line("  http <url> [path]  fetch a page, and save it when it is too big", only);
   help_line("  repo [owner/repo] [dir]  the folders of a directory of the repository, from GitHub", only);
-  help_line("  repo info <app>   the manifest of one app of the repository", only);
-  help_line("  repo install <app>  the whole folder of an app, onto the disk `cfg` names", only);
+  help_line("  repo info <app> [owner/repo]  the manifest of one app of the repository", only);
+  help_line("  repo install <app> [owner/repo]  the whole folder of an app, onto the disk `cfg` names", only);
   help_line("  alarm [list]      the queue of alarms, the nearest first, and where the wake is armed", only);
   help_line("  cfg lock [<id>|none]  the page that covers the screen, and `cfg lockon on|off` with `cfg lockafter 5|10|15`", only);
   help_line("  cfg gpssync on|off  whether the clock is set from the sky, which is the switch of Settings->Clock", only);
@@ -852,20 +864,24 @@ void print_help(const char* only) {
   help_line("  cfg touchwake on|off  whether a finger on the glass wakes the board from a deep sleep", only);
   help_line("  cfg nap on|off        whether the waits of the board are spent in a light sleep", only);
   help_line("  mesh              the board as a network of Bluetooth Mesh, and this board is its", only);
-  help_line("                    provisioner: it keeps the keys and it hands out the addresses", only);
+  help_continuation("                    provisioner: it keeps the keys and it hands out the addresses", only);
   help_line("  mesh key          a network of its own with new keys, `mesh key show` which ones, and", only);
-  help_line("                    `mesh key <net> <app>` the keys you bring, thirty-two hex digits each", only);
+  help_continuation("                    `mesh key <net> <app>` the keys you bring, thirty-two hex digits each", only);
   help_line("  mesh find [s]     who is near and in no network, and `mesh prov <n> [<addr>]` gives one", only);
-  help_line("                    of them an address; `mesh nodes` says who is in this network", only);
+  help_continuation("                    of them an address; `mesh nodes` says who is in this network", only);
   help_line("  cfg wifi on|off   the wifi radio, on or off: it is the switch of the card of the bar,", only);
-  help_line("                    and turning it on starts the radio if it was off", only);
-  help_line("                    kept: a mouse makes the glass the pointer of the other one", only);
+  help_continuation("                    and turning it on starts the radio if it was off", only);
+  // **La cua d'una línia que ja no hi és** (0.200.49): this one was the second line of `cfg btmode [keyboard|mouse|both]`, que
+  // va marxar a la 0.191.0 quan la placa va publicar sempre les dues coses. El que quedava era mitja frase solta al bloc del
+  // final —`kept: a mouse makes the glass the pointer of the other one`—, que és una ajuda que diu una comanda que no existeix
+  // (docs/30).
   help_line("  load              how busy the processor is, in a word and a percentage", only);
 #if LUNOK_MEMORY_GUARDS
   help_line("  heapguard [<bytes>|off]  the guards of the heap, which only a build of diagnosis has: watch the", only);
   help_continuation("                    tail of the next block of that size, or forget the watch", only);
 #endif
   help_line("  power [cpu [mhz]]  what this board can do about energy", only);
+  help_line("  power auto [on|off]  whether the clock follows the load by itself", only);
   help_line("  power last        how far the last sleep was from the hour it was given", only);
   help_line("  power idle [on|off]  whether the board may sleep on its own to the next alarm", only);
   help_line("  led [rrggbb|off]  the light of the board", only);
@@ -890,14 +906,14 @@ void print_help(const char* only) {
   help_line("  lua --attach <c>  run <c> in the app in front (`run <id> &` first); inside an app: `!!lua <code>`", only);
   help_line("  log               last lines of the log ring", only);
   help_line("  log follow        the log as it is written; a line stops it (Control+C or Escape on a wire", only);
-  help_line("                    without a terminal)", only);
+  help_continuation("                    without a terminal)", only);
   help_line("  stats [reset]     what each device cost: calls, time, last call", only);
   help_line("  verbose on|off    mirror the log to the console too", only);
   help_line("  clear             clear the screen", only);
   help_line("  terminal          ask the other end again whether it is a terminal, and take its cursor, its", only);
-  help_line("                    colour and its line editor if it answers", only);
+  help_continuation("                    colour and its line editor if it answers", only);
   help_line("  ansi [on|off]     the escape codes of this terminal: `off` filters them out before the wire,", only);
-  help_line("                    it is each terminal's own switch, and a session of an app is born plain", only);
+  help_continuation("                    it is each terminal's own switch, and a session of an app is born plain", only);
   help_line("  reboot            restart", only);
   help_line("  poweroff          cut the power of the board, if it can (docs/50)", only);
   help_line("  deepsleep         sleep with the supply still on, and come back when a key is pressed", only);
@@ -1412,6 +1428,92 @@ const char* service_name(uint16_t service) {
 const uint32_t kShownBlocks = 12;
 const uint32_t kShownOwners = 8;
 
+// **`mem stacks`: el forat de cada pila** (0.200.51, l'amo: *«tinc la sensació que hi ha un forat enorme desaprofitat»*). `mem` diu
+// quanta pila queda a la tasca que pregunta, i això no basta per decidir res: the seventeen kilobytes of the turn, the eight of the
+// line editor and the five that the NimBLE host is given are all holes of a different size, and the one that matters is the one
+// nobody walks in. La taula diu, per a cada tasca, **què se li ha donat i què no ha tocat mai**, i al final el número que respon la
+// pregunta: quants kilobytes s'han donat a piles i quants no s'han fet servir (docs/50, docs/75).
+void print_mem_stacks() {
+  pal::ISystem::StackRow rows[24] = {};
+  const uint8_t count = pal::system().stack_rows(rows, 24);
+  if (count == 0) {
+    out("  ");
+    out(kStyleQuiet);
+    out("this band cannot list its tasks: ");
+    out(kStyleWarn);
+    out("no stack is written down");
+    out(kStyleOn);
+    out("\r\n");
+    return;
+  }
+  title("the stacks of the tasks");
+  // **El més gras primer**: the row that takes the most bytes is the one a person came to look at, o sigui que la taula es
+  // ordena pel que la tasca **s'ha menjat** i no pel que se li ha donat (docs/30).
+  for (uint8_t i = 1; i < count; ++i) {
+    pal::ISystem::StackRow one = rows[i];
+    uint8_t j = i;
+    while (j > 0 && (rows[j - 1].allocated - rows[j - 1].free_bytes) < (one.allocated - one.free_bytes)) {
+      rows[j] = rows[j - 1];
+      --j;
+    }
+    rows[j] = one;
+  }
+  char line[24];
+  out("  ");
+  out(kStyleQuiet);
+  out("task");
+  out(kStyleOn);
+  spaces(14);
+  out(kStyleQuiet);
+  out("given");
+  out(kStyleOn);
+  spaces(7);
+  out(kStyleQuiet);
+  out("used");
+  out(kStyleOn);
+  spaces(7);
+  out(kStyleQuiet);
+  out("spare");
+  out(kStyleOn);
+  newline();
+  uint32_t given = 0;
+  uint32_t spared = 0;
+  for (uint8_t i = 0; i < count; ++i) {
+    const pal::ISystem::StackRow& one = rows[i];
+    const uint32_t used = (one.allocated > one.free_bytes) ? (one.allocated - one.free_bytes) : 0;
+    given += one.allocated;
+    spared += one.free_bytes;
+    out("  ");
+    out(kStyleHead);
+    out(one.name);
+    out(kStyleOn);
+    spaces((strlen(one.name) < 16) ? (16 - strlen(one.name)) : 0);
+    snprintf(line, sizeof(line), "%5u B", static_cast<unsigned>(one.allocated));
+    out(line);
+    snprintf(line, sizeof(line), "%6u B", static_cast<unsigned>(used));
+    out(line);
+    snprintf(line, sizeof(line), "%7u B", static_cast<unsigned>(one.free_bytes));
+    // **El que no s'ha tocat, en ambre quan és més de la meitat**: a stack that is half empty is the number a person is looking
+    // for, i un número que ho diu amb el color no obliga a dividir de cap (docs/30).
+    out((one.free_bytes * 2u > one.allocated) ? kStyleWarn : kStyleOn);
+    out(line);
+    out(kStyleOn);
+    newline();
+  }
+  snprintf(line, sizeof(line), "%u", static_cast<unsigned>(given));
+  out("  ");
+  out(kStyleQuiet);
+  out("stacks: ");
+  out(kStyleOn);
+  out(line);
+  out(" B given, ");
+  snprintf(line, sizeof(line), "%u", static_cast<unsigned>(spared));
+  out(kStyleWarn);
+  out(line);
+  out(kStyleOn);
+  out(" B never touched\r\n");
+}
+
 // **La taula dels llibres, amb la paleta de la casa** (0.190.289, l'amo: *«la comanda "mem blocks" no te colors»*): the same numbers and
 // the same columns as before —`ansi off` leaves every line exactly as it was— with the who of a row in the grey of a subject, the counts in
 // the cyan of what matters and the units in the grey of what nobody came to read. **Els que no hi caben, en ambre**: a row that did not fit
@@ -1661,6 +1763,13 @@ void print_apps() {
 // partial paint —**the whole height of the page for a cell at the bottom of a launcher**— and it was decided on a night
 // where the panel was never selected again after the splash (0.118.9), so it is a question a person can put to the
 // glass and read in the log: `paint 24,60 108x242` instead of `paint 0,274 168x242` (docs/30, docs/50).
+// **Les set formes del `panel` en una línia** (0.200.49): the shapes of this command are the measure of the glass —the edge of
+// a partial paint, the bus, the sixteen levels, an area benched, the waveform and its bias, the way a picture goes out—, i una
+// ajuda que n'anomena la meitat és una persona que no sap que l'altra meitat hi és (docs/30, docs/50).
+const char kPanelUsage[] =
+    "panel [edge|box] | panel bus [mhz] | panel bars | panel bench | panel wave [name] | panel vcom [mv] | "
+    "panel flush [rows|burst|2bit]\r\n";
+
 bool command_panel(const char* rest) {
   char both[2][kWordCap];
   size_t many = 0;
@@ -1675,7 +1784,10 @@ bool command_panel(const char* rest) {
     out("panel: the pixels go out as ");
     out(display::flush_style_name(display::flush_style()));
     out("\r\n");
-    out("panel [edge|box|bus [mhz]] | panel bench | panel wave [name] | panel flush [rows|burst|2bit]\r\n");
+    // **Una sola línia d'ús per a tota la comanda** (0.200.49): the two doors of `panel` said two different halves of it —one
+    // without `bars` and `vcom`, the other without `bus` and `flush`—, o sigui que cap de les dues deia com és la comanda
+    // (docs/30).
+    out(kPanelUsage);
     return true;
   }
   // **`panel bars`** (0.190.45): the sixteen levels of the glass, drawn as sixteen vertical bars, black on the left and white
@@ -1927,7 +2039,8 @@ bool command_panel(const char* rest) {
     return true;
   }
   if (strcmp(both[0], "edge") != 0 && strcmp(both[0], "box") != 0) {
-    usage_out("usage: panel [edge|box|bars|bench|wave [name]|vcom [mv]] | panel flush [rows|burst|2bit]\r\n");
+    usage_out("usage: ");
+    usage_out(kPanelUsage);
     return false;
   }
   if (!display::set_partial_from_the_box(strcmp(both[0], "box") == 0)) {
@@ -3860,6 +3973,50 @@ void print_stored() {
   }
 }
 
+// **La llista sencera, amb la que va anar bé marcada** (0.200.47): the pointer is the whole memory of the round, o sigui que una
+// persona ha de poder veure per on començarà el proper intent. `*` és la que va contestar l'última vegada i el que no porta
+// marca és una que es provarà darrere seu (docs/30, docs/50).
+void print_the_networks() {
+  const uint8_t count = net::network_count();
+  if (count == 0) {
+    out("networks: none\r\n");
+    return;
+  }
+  out("networks: ");
+  out_num(count);
+  newline();
+  const int8_t last = net::network_last();
+  // **El nom i la clau, en dues columnes** (0.200.49, l'amo: *«jo la vull amb la resta de les wifis i com unaltre qualsevol. Vull
+  // també la clau»*): the key is a field of a network like its name, o sigui que el que les ensenya les diu totes dues — una
+  // xarxa de la qual no es pot veure la clau és una xarxa que no es pot comprovar (docs/30, docs/50).
+  size_t widest = 0;
+  for (uint8_t i = 0; i < count; ++i) {
+    char ssid[33];
+    if (!net::network_at(i, ssid, sizeof(ssid))) continue;
+    const size_t len = strlen(ssid);
+    if (len > widest) widest = len;
+  }
+  for (uint8_t i = 0; i < count; ++i) {
+    char ssid[33];
+    char key[65];
+    if (!net::network_at(i, ssid, sizeof(ssid), key, sizeof(key))) continue;
+    out("  ");
+    out((i == static_cast<uint8_t>(last)) ? "* " : "  ");
+    out_num(i + 1);
+    out("  ");
+    out(ssid);
+    spaces(widest - strlen(ssid) + 2);
+    // **Una xarxa oberta es diu oberta**: a blank column would be a column a person cannot tell from a mistake (docs/50).
+    if (key[0] == '\0') {
+      out("(open)");
+    } else {
+      out(key);
+    }
+    newline();
+  }
+  if (last >= 0) out("* is the one that worked last: the next try starts there\r\n");
+}
+
 void print_networks(uint32_t count) {
   out("networks: ");
   out_num(count);
@@ -3913,11 +4070,20 @@ void radio_done(bool ok, const char* code, uint32_t count) {
     }
   } else if (job == RadioJob::kAdd) {
     if (ok) {
+      // **La que ha contestat i no la que s'ha donat** (0.200.47): amb una llista, `wifi add` pot acabar en una altra —la nova
+      // no hi és i la de sempre sí—, i dir el nom que s'ha escrit seria dir que s'ha connectat a una xarxa que no ha respost.
+      char on[33] = {0};
       good_out("wifi: on the network ");
-      out(g_job_ssid);
+      out(net::stored_ssid(on, sizeof(on)) ? on : g_job_ssid);
       newline();
     } else {
-      say_failed("wifi: no network, ", code);
+      // **La volta sencera ha fallat** (0.200.47): saying how many were tried is what tells a person whether the board found
+      // nothing or the list is wrong (docs/30, docs/50). The count goes on the same line, o sigui que s'escriu abans del salt.
+      error_out("wifi: no network came up (");
+      out_num(net::network_count());
+      out(" tried), ");
+      out((code != nullptr) ? code : "E_NONET");
+      newline();
     }
   } else if (job == RadioJob::kNtp) {
     if (ok) {
@@ -4115,8 +4281,10 @@ bool command_wifi(const char* argument) {
       error_out("wifi: no radio in this build: the HAL of this board does not provide one\r\n");
       return false;
     }
-    // The state, and nothing else: `help` is where the commands are listed, and
-    // a status that ends with a usage line says less than it looks (31/10).
+    // **La llista i l'estat** (0.200.47): with more than one network stored, `network: casa` was the whole answer and there
+    // was no way to know what else the board would try. La llista porta el punter marcat i l'estat diu si la ràdio hi és
+    // (docs/30, docs/50).
+    print_the_networks();
     print_stored();
     out("state: ");
     out(net::state_name());
@@ -4144,17 +4312,34 @@ bool command_wifi(const char* argument) {
   // `start` is the same word as `connect`: it is what a person types when the
   // board is off and they want it on (docs/50).
   if (strcmp(words[0], "connect") == 0 || strcmp(words[0], "start") == 0) {
-    if (count != 1) {
-      usage_out("usage: wifi connect\r\n");
+    if (count > 2) {
+      usage_out("usage: wifi connect [ssid]\r\n");
       return false;
     }
-    char ssid[33];
-    if (!net::stored_ssid(ssid, sizeof(ssid))) {
+    // **La llista o el que el driver té** (0.200.47): a board set up by a phone has no list and still knows a network, o sigui
+    // que la pregunta és si hi ha alguna cosa a què connectar-se i no si la llista és plena (docs/50).
+    char any[33];
+    if (net::network_count() == 0 && !net::stored_ssid(any, sizeof(any))) {
       error_out("wifi: the board has no network to connect to\r\n");
       return false;
     }
+    // **Amb un nom, la volta comença per aquell** (0.200.47): `wifi connect feina` is a person saying where to start, and the
+    // rest of the circle is still tried if it does not answer (docs/30, docs/50).
+    const char* from = (count == 2) ? words[1] : nullptr;
+    if (from != nullptr) {
+      char found[33];
+      bool there = false;
+      for (uint8_t i = 0; i < net::network_count(); ++i) {
+        if (net::network_at(i, found, sizeof(found)) && strcmp(found, from) == 0) there = true;
+      }
+      if (!there) {
+        error_out("wifi: that network is not in the list, see `wifi`\r\n");
+        return false;
+      }
+    }
     if (!take_radio(RadioJob::kConnect)) return false;
-    if (!net::connect_stored(kAddMs)) {
+    copy_text(g_job_ssid, sizeof(g_job_ssid), (from != nullptr) ? from : "");
+    if (!net::connect_named(from, kAddMs)) {
       drop_radio();
       error_out("wifi: the radio did not start the connection\r\n");
       return false;
@@ -4181,19 +4366,47 @@ bool command_wifi(const char* argument) {
   }
 
   if (strcmp(words[0], "forget") == 0 || strcmp(words[0], "del") == 0) {
-    if (count != 1) {
-      usage_out("usage: wifi forget\r\n");
+    if (count > 2) {
+      usage_out("usage: wifi forget [ssid]\r\n");
       return false;
     }
-    // Forgetting is the person's decision over the radio, so whatever was
-    // running is dropped first: a command that cannot answer leaves the board
-    // with no way out (measured on the board, 31/10).
-    if (stop_radio_now()) out("radio: stopped\r\n");
-    if (!net::forget()) {
-      error_out("wifi: the board did not let go of the network\r\n");
+    // **Una xarxa o totes** (0.200.47): with a name it goes out of the list and the others stay, que és el que fa falta quan
+    // la d'un veí ja no hi és. Sense nom és el de sempre: la llista i la còpia del driver (docs/30, docs/50).
+    const char* which = (count == 2) ? words[1] : nullptr;
+    if (which == nullptr) {
+      // Forgetting is the person's decision over the radio, so whatever was
+      // running is dropped first: a command that cannot answer leaves the board
+      // with no way out (measured on the board, 31/10).
+      if (stop_radio_now()) out("radio: stopped\r\n");
+      if (!net::forget()) {
+        error_out("wifi: the board did not let go of the network\r\n");
+        return false;
+      }
+      out("network: none\r\n");
+      return true;
+    }
+    bool there = false;
+    char found[33];
+    for (uint8_t i = 0; i < net::network_count(); ++i) {
+      if (net::network_at(i, found, sizeof(found)) && strcmp(found, which) == 0) there = true;
+    }
+    if (!there) {
+      error_out("wifi: that network is not in the list, see `wifi`\r\n");
       return false;
     }
-    out("network: none\r\n");
+    // **La que s'esborra pot ser la que està connectada**: si ho és, la ràdio se'n va abans, perquè una placa connectada a una
+    // xarxa que ja no coneix és una placa que no es pot desconnectar (docs/50).
+    char up[33];
+    if (net::stored_ssid(up, sizeof(up)) && strcmp(up, which) == 0) {
+      if (stop_radio_now()) out("radio: stopped\r\n");
+    }
+    if (!net::forget_named(which)) {
+      error_out("wifi: the board did not let go of that network\r\n");
+      return false;
+    }
+    out("network: ");
+    out(which);
+    out(" is out of the list\r\n");
     return true;
   }
 
@@ -4212,7 +4425,8 @@ bool command_wifi(const char* argument) {
     return true;
   }
 
-  usage_out("usage: wifi connect | wifi scan | wifi add <ssid> [password] | wifi forget | wifi stop\r\n");
+  usage_out("usage: wifi | wifi connect [ssid] | wifi scan | wifi add <ssid> [password] | wifi forget [ssid] | "
+            "wifi stop\r\n");
   return false;
 }
 
@@ -8803,6 +9017,10 @@ bool execute(char* line) {
   }
   // **I els blocs, un a un** (0.190.0): `mem` diu els totals de cada casa i qui té quant; `mem blocks` baixa a la llista de
   // punters, tamanys i amos, que és la pregunta que es fa quan una xifra no quadra (docs/30, docs/75).
+  if (strncmp(line, "mem stacks", 10) == 0 && (line[10] == '\0' || line[10] == ' ')) {
+    print_mem_stacks();
+    return true;
+  }
   if (strncmp(line, "mem blocks", 10) == 0 && (line[10] == '\0' || line[10] == ' ')) {
     print_mem_blocks();
     return true;

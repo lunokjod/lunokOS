@@ -67,3 +67,8 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_ESP32_WIFI_IRAM_OPT=n
 CONFIG_ESP32_WIFI_RX_IRAM_OPT=n
 CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2
+
+# **El que fa possible `mem stacks`** (0.200.51): `uxTaskGetSystemState` viu dins `configUSE_TRACE_FACILITY`, i és l'única
+# porta que dona la llista de totes les tasques amb el que se'ls ha donat i el que no han tocat mai. Aquesta placa no
+# llegeix `sdkconfig.defaults` (el seu entorn només passa aquest fitxer), o sigui que la línia s'hi ha de dir (docs/50, docs/75).
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y

@@ -70,6 +70,12 @@ CONFIG_LOG_DEFAULT_LEVEL_INFO=y
 CONFIG_FREERTOS_HZ=1000
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=3584
 CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096
+# **El que fa possible `mem stacks`** (0.200.51, l'amo: *«tinc la sensació que hi ha un forat enorme desaprofitat»*):
+# `uxTaskGetSystemState` és dins `configUSE_TRACE_FACILITY`, i és l'única porta que dona la llista de **totes** les
+# tasques amb el que se'ls ha donat i el que no han tocat mai —les nostres i les de la IDF, la ràdio i el NimBLE—.
+# Sense això només es pot preguntar per la tasca que pregunta, i decidir quina pila sobra mirant-ne una de sola és
+# endevinar. El preu és unes desenes de bytes de codi del planificador i una crida que només fa un diagnòstic (docs/50, docs/75).
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 
 # El rellotge a 240 MHz, que és el que el governador del sistema mou després per la seva porta (docs/50)
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y

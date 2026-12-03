@@ -19384,6 +19384,36 @@ void eval_a_file(const char* path) {
   lua_settop(L, top);
 }
 
+// **Compilar un tros i oblidar-lo** (0.200.53): the chunk goes into the state that is open and is popped straight after, o
+// sigui que no corre ni una línia d'ell. És la mateixa pregunta que es fa el nucli abans d'arrencar una app, i la fa qui no
+// té cap app per arrencar: una prova que llegeix tots els guions del repositori, o un editor que vol saber-ho abans
+// d'escriure a sobre de l'única còpia d'una pàgina (docs/30, docs/80).
+//
+// **I sense estat obert se'n fa un de pas**: un diagnòstic que només vol analitzar un fitxer no ha de muntar una app per
+// tenir on compilar-lo. Aquest estat és de `luaL_newstate` —el de sempre, amb el `malloc` del sistema i sense el sostre de
+// l'app— perquè neix i mor dins d'aquesta crida i no compta contra el pressupost de ningú: el que hi cap és un tros, no una
+// pàgina corrent. Amb un estat obert, en canvi, el tros va al de l'app i paga el seu sostre com qualsevol altra cosa seva.
+bool compiles(const char* name, const char* source, size_t len, char* why, size_t cap) {
+  if (why != nullptr && cap > 0) why[0] = '\0';
+  if (source == nullptr) return false;
+  lua_State* L = g_state;
+  const bool lent = L == nullptr;
+  if (lent) L = luaL_newstate();
+  if (L == nullptr) return false;
+  const int top = lua_gettop(L);
+  const bool ok = luaL_loadbuffer(L, source, len, (name != nullptr) ? name : "=source") == LUA_OK;
+  if (!ok && why != nullptr && cap > 0) {
+    const char* said = lua_tostring(L, -1);
+    if (said != nullptr) snprintf(why, cap, "%s", said);
+  }
+  if (lent) {
+    lua_close(L);
+  } else {
+    lua_settop(L, top);  // the chunk, or the line of the mistake
+  }
+  return ok;
+}
+
 bool poll() {
   if (g_state == nullptr || g_task == nullptr) return true;
 

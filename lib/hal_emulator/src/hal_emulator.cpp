@@ -1003,6 +1003,10 @@ class HostNet : public INet {
     if (emu::options().wifi_absent) return false;
     if (ssid == nullptr || ssid[0] == '\0') return false;
     (void)pass;
+    // **La xarxa que aquesta ràdio no coneix no hi és** (0.200.47): with `--wifi-only`, every other name is an access point that
+    // cannot be found, which is what a round of networks has to walk past (docs/85).
+    const char* only = emu::options().wifi_only;
+    no_ap_ = (only != nullptr) && (strcmp(only, ssid) != 0);
     started_ms_ = mono_ms();
     state_ = NetState::kConnecting;
     return true;
@@ -1012,7 +1016,7 @@ class HostNet : public INet {
     if (state_ != NetState::kConnecting) return state_;
     const int64_t wait = emu::options().wifi_ms;
     if (mono_ms() - started_ms_ < wait) return state_;
-    state_ = emu::options().wifi_fail ? NetState::kFailed : NetState::kUp;
+    state_ = (emu::options().wifi_fail || no_ap_) ? NetState::kFailed : NetState::kUp;
     return state_;
   }
 
@@ -1036,7 +1040,7 @@ class HostNet : public INet {
   bool wifi_radio_is_on() const override { return radio_on_; }
   // **El model no té un número de desconnexió**: a failure here is `--wifi-fail` i prou, o sigui que la resposta és zero, que és «la ràdio
   // no en sap res» i fa que la feina no es reintenti (docs/85).
-  int32_t wifi_last_reason() const override { return 0; }
+  int32_t wifi_last_reason() const override { return no_ap_ ? 201 : 0; }
 
   bool wifi_disconnect() override {
     state_ = NetState::kOff;
@@ -1098,6 +1102,16 @@ class HostNet : public INet {
     if (!provisioned_ && !recall()) return false;
     if (stored_ssid_[0] == '\0') return false;
     snprintf(out, cap, "%s", stored_ssid_);
+    return true;
+  }
+
+  // **El parell sencer, com el de la placa** (0.200.48): the fake provisioning leaves the pair where a phone would, o sigui que
+  // el que el sistema en llegeix és el mateix que llegiria d'un driver de debò (docs/50, docs/85).
+  bool wifi_stored_pair(char* ssid, size_t ssid_cap, char* pass, size_t pass_cap) override {
+    if (!provisioned_ && !recall()) return false;
+    if (stored_ssid_[0] == '\0') return false;
+    if (ssid != nullptr && ssid_cap > 0) snprintf(ssid, ssid_cap, "%s", stored_ssid_);
+    if (pass != nullptr && pass_cap > 0) snprintf(pass, pass_cap, "%s", stored_pass_);
     return true;
   }
 
@@ -1639,6 +1653,9 @@ class HostNet : public INet {
 
   NetState state_ = NetState::kOff;
   int64_t started_ms_ = 0;
+  // **Aquesta xarxa no hi és** (0.200.47): the name of the attempt that `--wifi-only` says cannot be found, so the failure and
+  // its reason are the ones of a driver that looked for an access point and did not see it (docs/85).
+  bool no_ap_ = false;
   // **Si el commutador de la ràdio és encès** (0.190.221), que no és el mateix que estar connectat.
   bool radio_on_ = false;
   bool scanning_ = false;

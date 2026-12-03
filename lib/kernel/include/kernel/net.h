@@ -83,12 +83,32 @@ const char* busy_with();
 bool scan_start(uint32_t timeout_ms);
 bool scan_record(uint32_t index, char* ssid, size_t cap, int32_t& rssi);
 
-// Stores a network and starts the association with it, or connects with the one
-// already stored. Both answer in the callback above (docs/50).
+// Stores a network and starts the round for it, or connects with the list the
+// board keeps. Both answer in the callback above (docs/50).
 bool add_network(const char* ssid, const char* pass, uint32_t timeout_ms);
 bool connect_stored(uint32_t timeout_ms);
+// **La volta començada per una xarxa i no pel punter** (`wifi connect <ssid>`): the name is empty for the pointer (docs/50).
+bool connect_named(const char* ssid, uint32_t timeout_ms);
 
-// The network the board has stored, for the shell to show it (docs/50).
+// ---------------------------------------------------------------- the networks the board knows
+// **Una llista circular i un punter** (0.200.47, l'amo: *«que connecti a la primera que li funcioni, la llista ha de tenir un
+// "punter" que apunti a l'ultima que ha funcionat»*): the board keeps a handful of networks —eight— and the name of the one
+// that answered last, o sigui que la connexió es comença per aquella i es recorre la resta un sol cop.
+uint8_t network_count();
+bool network_at(uint8_t index, char* ssid, size_t cap);
+// **El parell sencer d'una de la llista** (0.200.49, l'amo: *«jo la vull amb la resta de les wifis i com unaltre qualsevol. Vull
+// també la clau»*): the key is a field of a network like its name, o sigui que el que les ensenya les ha de poder dir totes dues.
+bool network_at(uint8_t index, char* ssid, size_t cap, char* pass, size_t pass_cap);
+// The index of the one that worked last, or -1. It is the whole memory of the list (docs/50).
+int8_t network_last();
+// Adds or updates one and answers where it is, or -1 when the name cannot be kept (docs/50).
+int8_t network_add(const char* ssid, const char* pass);
+// One network by name, or all of them when the name is empty (docs/30). The second is the command, which answers in the
+// callback above like the rest.
+bool network_forget(const char* ssid);
+bool forget_named(const char* ssid);
+
+// The network the radio has in its own copy, for the shell to show it (docs/50).
 bool stored_ssid(char* out, size_t cap);
 
 // Sets the clock from a time server. It goes through the same queue, so it waits

@@ -3,11 +3,11 @@
 --   1. Mira si la placa té credencials a `/data/weather/openweather.txt` (`appid=`, `lat=`, `lon=`). Si no les té, s'ha
 --      acabat: no es baixa res i la pàgina diu que es deixa escriure amb l'engranatge.
 --   2. Si les té, mira `now.json` i `forecast.json` de `/data/weather/`: **l'hora del fitxer** diu si són més vells de
---      vint-i-quatre hores. Si ho són —o si no hi són— es baixen de nou les dues respostes de la 2.5.
+--      **tres hores**. Si ho són —o si no hi són— es baixen de nou les dues respostes de la 2.5.
 --   3. I **ensenya el que hi ha als fitxers**, sigui d'ara o de fa hores. El títol de la pàgina és **el lloc** —el `name` de
 --      la resposta d'ara— i sota, més petit, l'avís de quan és: `Data from 3 h ago` o `Data from just now`. Una dada vella
---      dita com a vella és una dada que serveix; la mateixa dada sense dir-ho és una mentida. **Els dies són un `ui.list`** i la
---      pàgina es pinta amb dues tintes —tinta i paper— (0.199.6).
+--      dita com a vella és una dada que serveix; la mateixa dada sense dir-ho és una mentida. **Els dies i les hores són
+--      gràfiques** —tres per pàgina, amb els dies a l'eix de sota— i la pàgina es pinta amb dues tintes —tinta i paper— (0.200.37).
 --
 -- **L'edat és la del fitxer i no una marca a part** (0.199.0): littlefs desa l'hora de modificació i la targeta també, i
 -- `fs.stat(...).mtime` la dona en segons de l'època. Un `mtime` de zero vol dir que aquell disc no la sap —una memòria no
@@ -29,8 +29,18 @@ local CONFIG = fs.data('openweather.txt')
 local NOW_JSON = fs.data('now.json')
 local FORECAST_JSON = fs.data('forecast.json')
 
-local kDay = 24 * 60 * 60
+-- **Cada quant es torna a preguntar el servei** (0.200.46, l'amo: *«canvia a 3h enlloc de 24h»*): the forecast of the service
+-- is a piece every three hours and never a new one inside a piece, o sigui que demanar-lo més sovint és demanar el mateix —i
+-- un `forecast.json` de fa un dia ja ha perdut vuit de les quaranta peces—. Tres hores és el pas del propi fitxer, i el que
+-- mana segueix essent el `mtime` i no un comptador (docs/30, docs/70).
+local kFresh = 3 * 60 * 60
 local kTimeoutMs = 22000
+-- **L'historial de les respostes** (0.200.53, l'amo: *«ha de guardar els arxius anteriors abans de descarregar els nous per fer
+-- historial»*): every pair of answers that the service gives is a moment of the sky, i el moment següent no el substitueix sense
+-- deixar rastre. Les vuit últimes parelles —un dia sencer de respostes de tres hores— viuen a `history/` del terreny de l'app, amb
+-- el dia i l'hora de la resposta al nom, i la que marxa quan el prestatge és ple és la més vella (docs/30, docs/70).
+local kHistory = 8
+local kHistoryDir = 'history'
 
 local DEG = string.char(176)
 -- **Dues tintes i prou** (0.199.6, l'amo: *«NO USIS COLOR GRIS CLAR»*): la jerarquia d'aquesta pàgina la fa **la mida**, com a
@@ -1123,6 +1133,81 @@ local function age_of(path)
   return now - when
 end
 
+-- ---------------------------------------------------------------- l'historial (docs/30, docs/70)
+-- **El que hi havia, abans de demanar-ho de nou** (0.200.53, l'amo: *«ha de guardar els arxius anteriors abans de descarregar els
+-- nous per fer historial»*): cada parella de respostes és un moment del cel i el moment següent no el substitueix sense deixar
+-- rastre. El que es mou és **el fitxer sencer** (`fs.rename`) i no una còpia: setze kilobytes del pronòstic copiats per dins d'una
+-- cadena de Lua serien setze kilobytes del pressupost de l'app per a una feina que el disc sap fer sol.
+--
+-- **El nom diu quan és la resposta i no quan s'ha desat**: `now-20261203-2035.json` porta el `dt` de la resposta —l'hora del cel—,
+-- i quan el fitxer no en té (o no es pot llegir) el que mana és l'hora del disc. O sigui que una pàgina que endevina el nom no ha
+-- de saber res més: l'ordre alfabètic és l'ordre del temps.
+local function history_dir()
+  local folder = fs.data()
+  if folder == nil then return nil end
+  return folder .. '/' .. kHistoryDir
+end
+
+local function history_stamp(epoch)
+  local d = (epoch ~= nil and epoch > 0) and time.date(epoch) or time.date(time.now() or 0)
+  return string.format('%04d%02d%02d-%02d%02d', d.year or 1970, d.month or 1, d.day or 1, d.hour or 0, d.min or 0)
+end
+
+-- **El nom d'un moment del cel**: el que la resposta diu que és, o l'hora del disc quan no ho diu.
+local function history_name(what, path)
+  local said = num(fs.read(path) or '', 'dt')
+  if said == nil then
+    local info = fs.stat(path)
+    said = info ~= nil and tonumber(info.mtime) or nil
+  end
+  return string.format('%s-%s.json', what, history_stamp(said))
+end
+
+-- **Una resposta al prestatge** (docs/70): the answer of before is moved whole to `history/`, amb el nom del moment que diu, i
+-- res més —el que marxa quan el prestatge és ple ho decideix `trim_the_history`, i només quan la parella nova s'ha quedat, perquè
+-- una descàrrega que falla i torna el que hi havia no ha de fer envellir el record de ningú.
+local function put_in_history(what, path)
+  local folder = history_dir()
+  if folder == nil then return nil end
+  if fs.stat(path) == nil then return nil end
+  if fs.stat(folder) == nil then fs.mkdir(folder) end
+  local kept = folder .. '/' .. history_name(what, path)
+  local moved = fs.rename(path, kept)
+  if moved == nil then
+    say(string.format('the %s of before could not be kept (%s)', what, tostring(kept)))
+    return nil
+  end
+  say(string.format('%s is kept as %s', what, kept))
+  return kept
+end
+
+-- **El prestatge té `kHistory` lloc i prou**: the one that goes is the oldest by its name, que és l'ordre del temps. **I la que
+-- s'acaba de desar no marxa mai**: un rellotge que va enrere —o un fitxer sense hora— no ha de fer que el moment d'ara esborri el
+-- d'un altre (docs/70).
+local function trim_the_history(what, kept)
+  local folder = history_dir()
+  if folder == nil then return end
+  local mine = kept and kept:match('[^/]+$') or nil
+  local shelf = {}
+  for _, one in ipairs(fs.list(folder) or {}) do
+    if one.type == 'file' and one.name:sub(1, #what + 1) == what .. '-' then shelf[#shelf + 1] = one.name end
+  end
+  table.sort(shelf)
+  while #shelf > kHistory do
+    local gone = (shelf[1] ~= mine) and 1 or 2
+    if gone > #shelf then break end
+    fs.remove(folder .. '/' .. shelf[gone])
+    table.remove(shelf, gone)
+  end
+end
+
+-- **I si el que arriba no arriba, el que hi havia torna** (docs/30): the old answer was moved out of the way to make room, o sigui
+-- que una descàrrega que falla no pot deixar la pàgina sense res: es torna a posar on era i el que es perd és només el moment nou.
+local function put_it_back(kept, path)
+  if kept == nil then return end
+  fs.rename(kept, path)
+end
+
 local function the_work()
   if CONFIG == nil then
     say('this app has no ground on this board')
@@ -1156,24 +1241,44 @@ local function the_work()
     return
   end
 
+  -- **Una resposta d'un altre lloc no és una resposta nova** (0.200.52, l'amo: *«no sembla agafar correctament les dades»*): the age of
+  -- the file says when it was asked and not what it answers, o sigui que un fitxer de fa cinc minuts fet per a unes altres
+  -- coordenades és el temps d'un altre lloc posat al títol d'aquest. La resposta porta les seves coordenades (`coord`), i el que es
+  -- compara és allò amb el que el fitxer de la clau diu ara: dos mil·lèsims de grau són dos-cents metres, i el servei arrodoneix el
+  -- que li has demanat a tres decimals, o sigui que aquest marge és el de la resposta i no el de la pregunta (docs/30, docs/70).
+  local function the_answers_are_of_this_place()
+    local said = box(fs.read(NOW_JSON) or '', 'coord')
+    local flat, flon = num(said, 'lat'), num(said, 'lon')
+    if flat == nil or flon == nil then return true end
+    return math.abs(flat - lat) <= 0.002 and math.abs(flon - lon) <= 0.002
+  end
+
   local now_age, forecast_age = age_of(NOW_JSON), age_of(FORECAST_JSON)
-  local fresh = now_age ~= nil and forecast_age ~= nil and now_age < kDay and forecast_age < kDay
+  local fresh = now_age ~= nil and forecast_age ~= nil and now_age < kFresh and forecast_age < kFresh
+  if fresh and not the_answers_are_of_this_place() then
+    say('the two answers are of another place: they are asked for again')
+    fresh = false
+  end
   local downloaded = false
 
   if fresh then
-    say('the two answers are younger than 24 h: nothing is downloaded')
+    say('the two answers are younger than 3 h: nothing is downloaded')
   else
     say(string.format('downloading the two answers (now.json %s, forecast.json %s)',
-                      now_age == nil and 'not there or undated' or 'older than 24 h',
-                      forecast_age == nil and 'not there or undated' or 'older than 24 h'))
+                      now_age == nil and 'not there or undated' or 'older than 3 h',
+                      forecast_age == nil and 'not there or undated' or 'older than 3 h'))
     -- El lloc que ja es té es queda a dalt mentre es baixa: la pàgina no s'ha de buidar per anar a buscar dues respostes.
     place = word(fs.read(NOW_JSON) or '', 'name') or ''
     notice = 'Downloading'
     problem = nil
     paint()
 
+    -- **Les coordenades amb tota la precisió que el fitxer té** (0.200.52): the address was built with four decimals, i el fitxer en
+    -- guarda set —`41.4119996`, `2.1482719`—, o sigui que el servei responia per un punt a deu metres del que la persona havia
+    -- demanat: the nearest city of that point is **Barcelona** on one side and **Las Tres Torres** on the other, i el nom que surt al
+    -- títol és el que el servei diu d'aquell punt. Sis decimals són onze centímetres i el mateix nombre de caràcters (docs/30, docs/50).
     local function an_address(base)
-      return string.format('%s?lat=%.4f&lon=%.4f&units=metric&lang=en&appid=%s', base, lat, lon, key)
+      return string.format('%s?lat=%.6f&lon=%.6f&units=metric&lang=en&appid=%s', base, lat, lon, key)
     end
 
     -- Una resposta que no arriba sencera es diu i no es dona per bona. **I la falta de memòria crida**: és el que l'amo va
@@ -1204,10 +1309,16 @@ local function the_work()
       return true
     end
 
+    -- **El que hi havia es fa a un costat abans que arribi el que ve** (0.200.53): les dues respostes senceres van a `history/` i,
+    -- si la que arriba no arriba, tornen al seu lloc; o sigui que una descàrrega fallida no es menja el que ja es tenia.
+    local kept_now = put_in_history('now', NOW_JSON)
+    local kept_forecast = put_in_history('forecast', FORECAST_JSON)
     local now_ok = fetch('https://api.openweathermap.org/data/2.5/weather', NOW_JSON)
     local forecast_ok = fetch('https://api.openweathermap.org/data/2.5/forecast', FORECAST_JSON)
+    if now_ok then trim_the_history('now', kept_now) else put_it_back(kept_now, NOW_JSON) end
+    if forecast_ok then trim_the_history('forecast', kept_forecast) else put_it_back(kept_forecast, FORECAST_JSON) end
     downloaded = now_ok and forecast_ok
-    if downloaded then say('both answers are here: the next one is in 24 h') end
+    if downloaded then say('both answers are here: the next one is in 3 h') end
     -- Les edats es tornen a preguntar sempre: el que ha arribat té l'hora d'ara i el que ha fallat segueix essent el vell.
     now_age, forecast_age = age_of(NOW_JSON), age_of(FORECAST_JSON)
   end
@@ -1264,6 +1375,14 @@ local function save_the_credentials()
   -- El que s'ha escrit és el que val: les caixes tornen a començar del fitxer i la feina sencera es fa un altre cop (la clau
   -- nova pot fer que les dues respostes que hi ha siguin d'un altre lloc, i això es veu baixant-les). **I el que deia la
   -- pàgina d'abans no es queda**: el motiu d'una fallada que ja no hi és seria una mentida en un lloc nou.
+  -- **I les dues respostes velles no serveixen per al lloc nou** (0.200.52): the two files were answers to another question, i el
+  -- que deia aquest comentari —que es tornarien a baixar— no passava: `the_work` mira l'hora dels fitxers i, si són més nous de tres
+  -- hores, no baixa res. O sigui que canviar el lloc al vidre deixava la pàgina amb el temps de l'altre lloc fins a tres hores
+  -- després, que és exactament el que l'amo va veure com *«no sembla agafar correctament les dades»* (docs/30, docs/70).
+  -- **I a l'historial no s'hi toca res** (0.200.53): el que hi ha al prestatge és el que el cel va dir en aquell moment, amb les
+  -- seves coordenades a dins, i esborrar-lo perquè el lloc ha canviat seria esborrar el passat perquè el present és un altre.
+  pcall(fs.remove, NOW_JSON)
+  pcall(fs.remove, FORECAST_JSON)
   typed, note, focus_ = nil, '', ''
   place, notice, problem = '', 'Downloading', nil
   page = 'main'

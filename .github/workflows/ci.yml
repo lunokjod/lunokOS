@@ -1,6 +1,7 @@
 # The safety net of docs/80: every push and every pull request runs the native suite, builds the
-# six environments and refuses code the C++ compiler can see is unreachable. **Nothing here flashes
-# a board**: docs/80 says a person does that, and the field measurements stay manual (docs/95).
+# seven environments —the emulator and the six ESP-IDF bands— and refuses code the C++ compiler
+# can see is unreachable. **Nothing here flashes a board**: docs/80 says a person does that, and
+# the field measurements stay manual (docs/95).
 name: ci
 
 on:
@@ -91,19 +92,25 @@ jobs:
       # builds and this step never looked at— were outside the one check that sees an unreachable scope.
       # What is left out is the ESP32 halves, and **Lua, because it is C**: this is `clang++`, and the
       # interpreter as C++ is not the same program.
+      #
+      # **And the T5S3's half was missing from both lists** (0.200.53): `lib/hal_t5s3` is a board like
+      # the four others —its sources open `driver/gpio.h` and `esp32/i2c.h`— and it was in neither
+      # exclusion, so this step had been red on every push since the seventh band arrived
+      # (0.190.29) with `fatal error: 'esp32/i2c.h' file not found`, which is a red that says nothing
+      # about the code. What a board half needs is the ESP-IDF compiler, and that is a `pio run`.
       - name: no unreachable code
         run: |
           set -euo pipefail
           INC="$(for d in lib/*/include; do
             case "$d" in
-              lib/board_*|lib/hal_atom/include|lib/hal_paper/include|lib/hal_esp32/include|lib/hal_tkoala/include|lib/pal_esp32/include)
+              lib/board_*|lib/hal_atom/include|lib/hal_paper/include|lib/hal_esp32/include|lib/hal_tkoala/include|lib/hal_t5s3/include|lib/pal_esp32/include)
                 continue ;;
             esac
             printf -- '-I%s ' "$d"
           done)"
           FILES="$(for f in lib/*/src/*.cpp; do
             case "$f" in
-              lib/hal_atom/*|lib/hal_paper/*|lib/hal_esp32/*|lib/hal_tkoala/*|lib/pal_esp32/*)
+              lib/hal_atom/*|lib/hal_paper/*|lib/hal_esp32/*|lib/hal_tkoala/*|lib/hal_t5s3/*|lib/pal_esp32/*)
                 continue ;;
             esac
             printf '%s\n' "$f"

@@ -40,9 +40,14 @@ local kInk = 0
 local kOurs = 4
 local kThin = 8
 local kMark = 12
-local kPadKeyH = 64
+local kPadKeyH = 72
 local kPadGap = 6
-local kFootH = 48
+local kFootH = 52
+-- **La resposta té quatre caselles i no tres** (0.200.52, l'amo: *«fes el mastermind una mica mes gros, i el tamany de lletra, que no
+-- es veu quasi i hi ha molt espai»*): the three counts were drawn in a column of three cells, o sigui que el text de la resposta no hi
+-- cabia a escala dos i es quedava a l'onze de sempre. Amb una casella més —pagada de l'aire de la vora, que el tauler era centrat amb
+-- vuitanta-un píxels buits a cada banda— la columna és prou ampla per dir els dos comptes amb la lletra del doble (docs/30, docs/45).
+local kAnswerCells = 3
 -- **La roda dentada de dalt a la dreta és la de la casa** (0.200.45): 56 × 48 at the margin, the same box the weather and the
 -- Jellyfin give their gear, and the mark is the `settings` one of the kernel (docs/30, docs/45).
 local kGearW, kGearH = 56, 48
@@ -222,7 +227,7 @@ end
 -- ---------------------------------------------------------------- the page (docs/30, docs/90)
 
 local W, H = 0, 0
-local cell, bx, by, rowH, guessY, padY, keyW, footY = 0, 0, 0, 0, 0, 0, 0, 0
+local cell, bx, by, rowH, padY, keyW, footY = 0, 0, 0, 0, 0, 0, 0
 
 -- **Les sis tecles, les dues portes del peu i la línia del títol són controls i no dibuixos** (0.200.36, l'amo: *«les apps noves no usen
 -- UI, veig molts botons falsos fets manualment»*): `ui.button` i `ui.label`, o sigui que el sistema els dona el pes del marc, el relleu
@@ -246,29 +251,46 @@ local function say(x, y, w, text, scale, level, mode)
 end
 
 local function measure(w, h)
-  local m = math.max(6, w // 30)
+  -- **El marge és el més petit que aquesta casa gosa** (0.200.52): the board was spending eighteen pixels on each side of a page that
+  -- had eighty-one empty on both flanks —the height was what limited the cell— i el marge no hi comprava res. Dotze és el terra de la
+  -- casa perquè una lletra no toqui la vora (docs/30, docs/90).
+  local m = math.max(6, w // 45)
   -- **La banda del títol és tan alta com el botó de la roda dentada** (0.200.45): the gear is 48 rows and the band of the title was
   -- the line of a doubled glyph plus the margin, o sigui que la roda hi quedava penjada a sota (docs/30, docs/45).
-  local title = math.max(ui.line_height(2) + m, kGearH + 8)
-  cell = math.max(10, math.min((w - 2 * m) // (kPegs + 3), (h - title - kPadKeyH - kFootH - 4 * m) // (kRows + 2)))
-  bx = (w - (kPegs + 3) * cell) // 2
+  local title = math.max(ui.line_height(2) + 4, kGearH + 6)
+  -- **El que mana és l'alçada i no l'amplada** (0.200.52): the ten rows of the game, the pad, the foot and the five gaps between
+  -- them, que és el que el `cell` ha de repartir. La fórmula comptava **onze** files —com si la fila que tens a la mà anés a sota del
+  -- tauler— i en fa deu: la que s'omple és la de sota de l'última jugada, dins del mateix tauler, o sigui que la pàgina regalava una
+  -- fila sencera de seixanta-quatre píxels (docs/30, docs/45).
+  local rows_h = h - title - kPadKeyH - kFootH - 4 * m
+  cell = math.max(10, math.min((w - 2 * m) // (kPegs + kAnswerCells), rows_h // kRows))
+  bx = (w - (kPegs + kAnswerCells) * cell) // 2
   by = title + m
   rowH = cell
-  guessY = by + kRows * rowH + m
-  padY = guessY + rowH + m
+  padY = by + kRows * rowH + m
   keyW = math.max(16, (w - 2 * m - (kFaces - 1) * kPadGap) // kFaces)
   footY = padY + kPadKeyH + m
 end
 
 -- **El que diu el títol, al label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, o
 -- sigui que la paraula d'abans no queda sota la nova —que era el que passava dibuixant-la (docs/30, docs/50, docs/92).
+-- **Una paraula més curta deixa la cua de la d'abans a la banda** (0.200.52): the label paints its whole frame, but the pass it goes
+-- out with is `gld16` —the cheap one, which leaves a third of what was there— i el títol, quan passa de `0 in place, 3 elsewhere` a
+-- `1 of 10 rows`, deixava `Mast` i `heck` als costats de la paraula nova. La funció diu si la paraula ha canviat i qui la crida ho
+-- pinta amb `gl16`, que neteja els setze nivells amb un sol parpelleig de la banda (docs/30, docs/50).
+local title_said = ''
+local title_changed = false
+
 local function say_the_title()
-  if title_ctl == nil then return end
+  if title_ctl == nil then return false end
   local word = string.format('%d of %d rows', #played, kRows)
   if solved() then word = 'Solved!' elseif out_of_rows() then word = 'Out of rows' end
   if said ~= '' then word = said end
   title_ctl.text = 'Mastermind - ' .. word
   title_ctl.color = (solved() or out_of_rows()) and kInk or kThin
+  title_changed = (title_ctl.text ~= title_said)
+  title_said = title_ctl.text
+  return title_changed
 end
 
 -- ---------------------------------------------------------------- les quatre cares de les fitxes (docs/45)
@@ -392,7 +414,9 @@ local function paint_peg(x, y, side, digit, mode)
   if style == 1 then
     -- **La xifra és la de sempre**: a black box and the digit in paper, which is the face the game was born with.
     ui.rect(x, y, side, side, kInk, mode)
-    local scale = math.max(1, side // 22)
+    -- **La xifra d'una fitxa, la més gran que hi cap** (0.200.52): at fifty-four pixels a peg carried the digit at scale two and at
+    -- the new size it carries it at three, que és el que fa que un tauler mig jugat es llegeixi de lluny (docs/45, docs/90).
+    local scale = math.max(2, side // 18)
     local line = ui.line_height(scale)
     say(x, y + (side - line) // 2, side, tostring(digit), scale, kPaper, mode)
     return
@@ -411,8 +435,11 @@ local function paint_answer(x, y, wide, high, row, mode)
   -- **L'escala més gran que hi cap**: two lines in the box of the row and the longest of the two sentences inside the column, which is
   -- what makes the words readable on a big page and does not overflow on a small one (docs/30, docs/45).
   local longest = string.format('%d elsewhere', 4)
-  local scale = 1
-  for s = 3, 2, -1 do
+  -- **La resposta més gran que hi cap** (0.200.52): the loop tried three and two and, when neither fitted, drew at one —which is
+  -- exactly the *«no es veu quasi»* of the owner—. It now tries down to two and stops there: la lletra d'onze píxels era mitja pàgina
+  -- que no es llegeix, i dues línies a escala dos capen en una fila d'aquest tauler (docs/30, docs/45).
+  local scale = 2
+  for s = 4, 2, -1 do
     if 2 * ui.line_height(s) <= high and ui.text_width(longest, s) + 16 <= wide then
       scale = s
       break
@@ -432,7 +459,7 @@ local function paint_row(n, row, mode)
   for i = 1, kPegs do
     paint_peg(bx + (i - 1) * cell, y, cell, row.pegs[i], mode)
   end
-  paint_answer(bx + kPegs * cell + 2, y, 3 * cell - 2, cell, row, mode)
+  paint_answer(bx + kPegs * cell + 2, y, kAnswerCells * cell - 2, cell, row, mode)
 end
 
 -- **El coixí, pintat aquí perquè dugui la cara i no un número** (0.200.45): cada tecla és un marc amb la fitxa del seu valor a dins,
@@ -458,8 +485,24 @@ local function paint_pad(mode)
 end
 
 local function paint_board(mode)
-  ui.rect(bx, by, (kPegs + 3) * cell, kRows * rowH, kPaper, mode)
+  ui.rect(bx, by, (kPegs + kAnswerCells) * cell, kRows * rowH, kPaper, mode)
   for n = 1, #played do paint_row(n, played[n], mode) end
+  -- **I les files que queden, dibuixades totes** (0.200.52, l'amo: *«hi ha molt espai»*): a row that has not been played was not
+  -- painted **at all**, and its paper is the paper of the page — o sigui que el tauler era una sola fila de quatre caselles vores
+  -- avall. Cada fila que queda és el seu marc fi: the page says how many rows are left without a word, i el forat de sota deixa de
+  -- ser un forat (docs/30, docs/45).
+  for n = (#played + 2), kRows do
+    local y = by + (n - 1) * rowH
+    for i = 1, kPegs do paint_peg(bx + (i - 1) * cell, y, cell, 0, mode) end
+    -- **I els dos comptes de la fila, buits**: two hollow marks where the answers will be, que és el dibuix de debò d'un mastermind
+    -- i el que fa que la columna de la dreta no sigui un buit al costat de quaranta caselles (0.200.52, docs/45).
+    local line = ui.line_height(2)
+    local mark = math.max(5, line // 2)
+    local ax = bx + kPegs * cell + 4
+    local top = y + (rowH - 2 * line) // 2
+    ui.frame(ax, top + (line - mark) // 2, mark, mark, kThin, mode)
+    ui.frame(ax, top + line + (line - mark) // 2, mark, mark, kThin, mode)
+  end
   -- **I la fila que tens a la mà**, marcada amb un requadre perquè no es confongui amb les que ja estan respostes.
   local y = by + (#played) * rowH
   if not solved() and not out_of_rows() then
@@ -517,7 +560,9 @@ function place_the_controls()
     check_ctl = ui.button(half - 4, kFootH)
     if check_ctl ~= nil then
       check_ctl.focusable = false
-      check_ctl.scale = 2
+      -- **La paraula del peu, una mica més gran** (0.200.52): the two doors were at scale two on a button of fifty-two rows, o sigui
+      -- que hi havia mitja pàgina de botó amb una lletra petita a dins (docs/30, docs/90).
+      check_ctl.scale = 3
       check_ctl.title = 'Check'
     end
   else
@@ -529,7 +574,7 @@ function place_the_controls()
     new_ctl = ui.button(half, kFootH)
     if new_ctl ~= nil then
       new_ctl.focusable = false
-      new_ctl.scale = 2
+      new_ctl.scale = 3
       new_ctl.title = 'New code'
     end
   else
@@ -771,7 +816,7 @@ local function tap_at(x, y)
     save_state()
     say_the_title()
     paint_board(ink_mode())
-    ui.present(ink_mode())
+    ui.present(title_changed and 'gl16' or ink_mode())
     return
   end
 
@@ -787,7 +832,7 @@ local function tap_at(x, y)
       save_state()
       say_the_title()
       paint_board(ink_mode())
-      ui.present(ink_mode())
+      ui.present(title_changed and 'gl16' or ink_mode())
     end
     return
   end
@@ -823,7 +868,7 @@ local function tap_at(x, y)
       return
     end
     say_the_title()
-    ui.present('du')
+    ui.present(title_changed and 'gl16' or 'du')
   end
 end
 
@@ -860,8 +905,8 @@ end
 local view = ui.caps()
 W, H = view.width, view.height
 layout_and_paint('gc16')
-console.print(string.format('[mastermind] cell %d at %d,%d, pad %d key %d gap %d m %d', cell, bx, by, padY, keyW, kPadGap,
-  math.max(6, W // 30)))
+console.print(string.format('[mastermind] cell %d at %d,%d, pad %d key %d gap %d m %d answer %d', cell, bx, by, padY, keyW,
+  kPadGap, math.max(6, W // 45), kAnswerCells * cell - 2))
 
 while true do
   local now = ui.caps()

@@ -323,11 +323,13 @@ de la funció, tal com el llista el resum del `RUN_TEST`.
   `epub`, `zip` i `hal` —tres que l'amfitrió compila— no les mirava ningú, que és exactament la trampa que ja
   havia passat amb els directoris. El que es deixa fora és la regla del `lib_ignore` de l'emulador —les
   identitats de placa i les meitats d'ESP32, que no són cosa de l'amfitrió— i **Lua, perquè és C**: el pas fa
-  `clang++` i l'intèrpret com a C++ no és el mateix programa — **i des de la 0.190.61 el HAL de la setena placa tampoc**:
-  `lib/hal_t5s3` va arribar amb el seu propi HAL, que inclou `esp32/i2c.h`, `Arduino.h` i `driver/i80.h`, i la llista dels
-  fitxers no el deixava fora: el pas fallava amb quatre `fatal error: file not found`, que és el mateix vermell que la
-  0.177.3 va treure de la llista dels directoris;
-- les **754 proves natives** (`pio test -e test`), i **cap de vermella** (0.179.16: comptades l'11/11 en 3 min 17 s, el 16/11 en 6 min 9 s, el 17/11 en 6 min 25 s, el 18/11 en 5 min 49 s, el 19/11 en 6 min 35 s i el 20/11 en 6 min 36 s): les dotze de la 0.169.0 eren quatre
+  `clang++` i l'intèrpret com a C++ no és el mateix programa — **i el HAL de la setena placa tampoc, que això es va dir abans
+  que fos veritat** (0.200.53): `lib/hal_t5s3` va arribar amb el seu propi HAL (0.190.29), que obre `esp32/i2c.h`,
+  `driver/gpio.h` i `Arduino.h`, i **no era a cap de les dues llistes**; aquesta pàgina deia des de la 0.190.61 que sí, però
+  el fitxer del workflow no en tenia cap línia (`git log -S hal_t5s3 -- .github/workflows/ci.yml` no dona res), o sigui que el
+  pas era **vermell a cada push des de la setena banda**: set `fatal error: file not found` que no deien res del codi. Ara hi
+  és, als dos llocs, i el que una meitat de placa necessita és el compilador de l'ESP-IDF, que és un `pio run`;
+- les **849 proves natives** (`pio test -e test`), i **cap de vermella** (0.179.16: comptades l'11/11 en 3 min 17 s, el 16/11 en 6 min 9 s, el 17/11 en 6 min 25 s, el 18/11 en 5 min 49 s, el 19/11 en 6 min 35 s i el 20/11 en 6 min 36 s; **el 3/12 en 8 min 35 s, les 849 i cap de vermella**): les dotze de la 0.169.0 eren quatre
   errors del codi i vuit casos que havien envellit, i la caiguda d'`test_book` amagava quaranta-nou casos d'`test_apps`
   que no s'havien executat mai (docs/75, docs/90, `kernel/version.h`). Les quatre de la 0.171.0 són les dues portes
   noves (`test_luabind`) i la pàgina de l'esborrador amb targeta i sense (`test_apps`), la de la 0.171.1 és el volum
@@ -378,7 +380,13 @@ de la funció, tal com el llista el resum del `RUN_TEST`.
   arrencades** —nova, reinici i son— que el nucli diu abans de pintar res (`test_apps`, 0.189.180) i **un sol cursor per vista**
   —dues caixes, el focus en una i el bloc només a la del focus— (`test_apps`, 0.189.181), i la del 19/11 és **una alarma més a
   prop que la baixada i una arrencada**: la placa no dorm i el rellotge monotònic no salta (`test_apps`), i **una consola que no
-  veu la seva línia diu que sí de seguida**, que és el valor per defecte de la porta nova (`test_pal`, 0.190.21);
+  veu la seva línia diu que sí de seguida**, que és el valor per defecte de la porta nova (`test_pal`, 0.190.21), i la de la
+  **0.200.53** és **cada guió de cada app del repositori, compilat**: la suite només arrenca les apps que un cas sap conduir
+  (el `files`, el `tetris`, el `holder`…), i la resta —el temps, el Jellyfin, el Moonlight, el GPS, el LoRa, la pintura— no
+  s'analitzava enlloc abans d'arribar a la placa, o sigui que un `end` que falta en una d'elles era un vermell que es veia al
+  vidre i no aquí. El cas fa la pregunta que es fa el nucli abans d'arrencar-ne una, **compilar el tros i no executar-ne ni una
+  línia** (`luabind::compiles`, la porta que la 0.200.53 afegeix per a qui no té cap app per arrencar), i comprova que el
+  comprovador sàpiga dir que no amb un tros amb un forat (`test_apps`);
 - les **vuit bandes**: `emulator` (amb SDL2, perquè també es compili la finestra) i les **sis plaques** —`m5-atom-idf`,
   `m5-atom-matrix-idf`, `m5-paper-idf`, `esp32-devkit-idf`, `ttgo-t-koala-idf` i `lilygo-t5s3-idf`— més les proves, que
   són l'entorn per defecte. **Els noms dels entorns són els de les plaques**, amb guions i no amb espais, i és el nom
