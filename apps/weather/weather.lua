@@ -35,6 +35,10 @@ local FORECAST_JSON = fs.data('forecast.json')
 -- mana segueix essent el `mtime` i no un comptador (docs/30, docs/70).
 local kFresh = 3 * 60 * 60
 local kTimeoutMs = 22000
+-- El que s'espera una pàgina que el sistema ha contestat `E_BUSY`: la ràdio és fent una altra cosa i el document diu que
+-- això és un «més tard» —sis intents són set segons i mig d'espera, que és la volta de connexió o la finestra dels tres
+-- segons (docs/30).
+local kBusyTries, kBusyWaitMs = 6, 1500
 -- **L'historial de les respostes** (0.200.53, l'amo: *«ha de guardar els arxius anteriors abans de descarregar els nous per fer
 -- historial»*): every pair of answers that the service gives is a moment of the sky, i el moment següent no el substitueix sense
 -- deixar rastre. Les vuit últimes parelles —un dia sencer de respostes de tres hores— viuen a `history/` del terreny de l'app, amb
@@ -1284,17 +1288,37 @@ local function the_work()
     -- Una resposta que no arriba sencera es diu i no es dona per bona. **I la falta de memòria crida**: és el que l'amo va
     -- demanar amb totes les paraules, i una línia en majúscules no es pot confondre amb un servei que ha dit que no
     -- (docs/30, docs/75).
+    --
+    -- **`E_BUSY` no és un no** (0.200.60): el sistema el contesta quan la ràdio és fent una altra cosa —una volta de
+    -- connexió, una exploració, una altra pàgina—, i el mateix document diu que és un «més tard» i no un «no» (docs/30).
+    -- Abans l'app ho donava per perdut al primer torn: dues baixades seguides queien amb aquest codi i la pàgina es
+    -- quedava dient `E_BUSY` sense haver-ho tornat a provar mai. Sis intents amb una espera curta, i després **el motiu
+    -- sencer**: el codi sol no deia si la ràdio era ocupada en el moment de demanar la pàgina —«the network is doing
+    -- something else»— o si s'havia demanat i no arribava —«the page did not come»—, que són dues avaries diferents
+    -- (docs/30, docs/50).
     local function fetch(base, path)
-      local ok, answer = pcall(function() return http.download(an_address(base), path, kTimeoutMs):await() end)
+      local ok, answer = false, nil
+      for attempt = 1, kBusyTries do
+        ok, answer = pcall(function() return http.download(an_address(base), path, kTimeoutMs):await() end)
+        local code = (not ok) and ((type(answer) == 'table') and answer.code or tostring(answer)) or nil
+        if code ~= 'E_BUSY' or attempt == kBusyTries then break end
+        say(string.format('%s: the radio is doing something else, waiting for it (%d of %d)', path, attempt, kBusyTries))
+        sys.delay(kBusyWaitMs):await()
+      end
       if not ok then
         local code = (type(answer) == 'table') and answer.code or tostring(answer)
+        local why = (type(answer) == 'table') and answer.message or nil
         if tostring(code):find('SPC') or tostring(code):find('MEM') then
           say('*** OUT OF MEMORY *** the board had no RAM downloading ' .. path ..
               ': close another app and open this one again')
           problem = 'OUT OF MEMORY while downloading: close another app and open this one again'
         else
-          say(path .. ': ' .. tostring(code))
-          problem = tostring(code)
+          local said = tostring(code)
+          if why ~= nil and tostring(why) ~= '' then said = said .. ': ' .. tostring(why) end
+          say(path .. ': ' .. said)
+          -- El primer motiu és el que compta: dues pàgines que fallen donen dos motius, i el segon no ha d'amagar el
+          -- primer, que és el que va passar abans (docs/30).
+          if problem == nil or #problem == 0 then problem = said end
         end
         return false
       end

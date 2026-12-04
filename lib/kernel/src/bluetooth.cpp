@@ -667,6 +667,13 @@ bool battery_on() {
   return radio->battery_on();
 }
 
+// **Per què la ràdio ha dit que no** (0.200.63): the page that switches a service on and gets a `false` needs the sentence the
+// driver has, i el que no en té contesta la cadena buida (docs/30, docs/50).
+const char* last_error() {
+  hal::IBluetooth* radio = the_radio();
+  return (radio != nullptr) ? radio->last_error() : "";
+}
+
 void battery_off() {
   hal::IBluetooth* radio = the_radio();
   if (radio != nullptr) radio->battery_off();

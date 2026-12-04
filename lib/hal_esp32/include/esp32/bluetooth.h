@@ -36,6 +36,9 @@ class Esp32Bluetooth : public IBluetooth {
   bool battery_on() override;
   void battery_off() override;
   bool battery_is_on() const override;
+  // **I el motiu quan no han pogut pujar** (0.200.63): the sentence the log already says, so the page that asked can say it
+  // too instead of only the name of the symptom (docs/30, docs/50).
+  const char* last_error() const override;
   bool battery_level(uint8_t percent) override;
   void console_sink(ConsoleSink sink) override;
   bool console_on() override;

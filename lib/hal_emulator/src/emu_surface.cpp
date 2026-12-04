@@ -405,6 +405,24 @@ void MemorySurface::step_ink() {
   }
 }
 
+// **Quanta brutícia deixa una passada, i per què** (0.200.59): three things decide it, i cap és un número de gust —
+//   - a paint **that does not move the pixel** leaves nothing: the dirt is pigment that did not finish moving, and a pixel
+//     already at the level asked for has nothing to move. Without this, a box repainted with the same paper four times got
+//     four sixteenths of shadow (l'amo: *«l'emulador exagera molt la brutícia»*);
+//   - a paint **that moves it** adds what its waveform leaves: one sixteenth for a `du`, two for a `du4`;
+//   - a paint **that blinks** takes the dirt of the pixel back to zero: el parpelleig mou el pigment cap enrere i desfà
+//     l'engaxada, i és el que la pàgina fa servir per rentar-se (`gl16` i `gc16`);
+//   - i una passada que **no** parpelleja i que no deixa brutícia (`gld16`, el règim de cada dia) deixa la del píxel on era
+//     i no n'hi afegeix.
+uint8_t the_dirt_after(const InkMode& ink, uint8_t dirt, uint8_t from, uint8_t to) {
+  if (ink.dirt_add_of_16 != 0) {
+    if (from == to) return dirt;
+    const uint16_t grew = static_cast<uint16_t>(dirt) + ink.dirt_add_of_16;
+    return static_cast<uint8_t>((grew > emu::kDirtMost) ? emu::kDirtMost : grew);
+  }
+  return ink.flashes ? 0 : dirt;
+}
+
 // What a blink puts on the glass: the region it was asked for, filled with the one level.
 void MemorySurface::flash_fill(uint8_t level) {
   if (shown_ == nullptr || flash_w_ == 0 || flash_h_ == 0) return;
@@ -453,12 +471,10 @@ void MemorySurface::settle_flash(uint8_t step, uint8_t steps) {
         level = static_cast<uint8_t>(static_cast<int16_t>(from) +
                                      (moved * static_cast<int16_t>(step + 1)) / static_cast<int16_t>(steps));
       }
+      // **La brutícia que queda, amb la regla de sempre i en un sol lloc** (0.200.59): `the_dirt_after` is what a paint
+      // leaves behind, and the blink of this mode has already been taken into account by the level it lands on (docs/85).
       uint8_t next_dirt = dirt;
-      if (last) {
-        next_dirt = (ink.dirt_add_of_16 == 0) ? 0
-                                              : static_cast<uint8_t>(dirt + ink.dirt_add_of_16);
-        if (next_dirt > 15) next_dirt = 15;
-      }
+      if (last) next_dirt = the_dirt_after(ink, dirt, from, level);
       if (high) {
         shown_[index] = static_cast<uint8_t>((shown_[index] & 0x0F) | (level << 4));
         dirt_byte = static_cast<uint8_t>((dirt_byte & 0x0F) | (next_dirt << 4));
@@ -474,7 +490,6 @@ void MemorySurface::settle_flash(uint8_t step, uint8_t steps) {
 void MemorySurface::apply_ink(uint16_t x, uint16_t y, uint16_t w, uint16_t h, hal::UpdateMode mode) {
   if (shown_ == nullptr || bits_ == nullptr) return;
   const InkMode ink = ink_mode(mode);
-  const uint8_t dirt_step = ink.dirt_add_of_16;
   const uint16_t end_x = static_cast<uint16_t>(x + w);
   const uint16_t end_y = static_cast<uint16_t>(y + h);
   for (uint16_t row = y; row < end_y; ++row) {
@@ -495,8 +510,10 @@ void MemorySurface::apply_ink(uint16_t x, uint16_t y, uint16_t w, uint16_t h, ha
         level = static_cast<uint8_t>((moved < 0) ? 0 : ((moved > 15) ? 15 : moved));
       }
 
-      uint8_t next_dirt = (dirt_step == 0) ? 0 : static_cast<uint8_t>(dirt + dirt_step);
-      if (next_dirt > 15) next_dirt = 15;
+      // **I el mateix en una passada normal** (0.200.59): the rule is one function and not two copies —a paint that writes
+      // the level the pixel already shows moves no pigment and leaves no dirt, one that moves it leaves its
+      // `dirt_add_of_16`, and a pass that blinks takes the dirt back to zero (docs/85).
+      const uint8_t next_dirt = the_dirt_after(ink, dirt, was, target);
 
       if (high) {
         shown_byte = static_cast<uint8_t>((shown_byte & 0x0F) | (level << 4));

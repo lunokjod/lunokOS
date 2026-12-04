@@ -548,12 +548,26 @@ void deliver_alarms() {
     // **And the glass is still its own when nobody painted on it** (0.200.54): the page comes back to the drawing it left, and
     // what the app does with that is the app's —the reader presents nothing and the person never sees `Opening book`— (docs/30,
     // docs/60).
-    back.quiet = !painted;
+    //
+    // **I un vidre que s'havia adormit no té el dibuix de ningú** (0.200.59): a window that a background alarm opens does not touch the
+    // glass, o sigui que el comptador no es mou i la pàgina semblava que podia tornar en silenci — però el que hi ha al vidre no és la
+    // pàgina, és l'última cosa que s'hi va pintar abans d'adormir-se, i `shell::run_app` el despertarà amb un `splash::hide()` que
+    // **renta el panell sencer**. Amb `quiet` l'app compon la pàgina i no la presenta, i el que quedava era un vidre en paper fins que
+    // la persona el tocava. El que mana és el que el vidre ensenya i no el comptador: si ha dormit, la pàgina s'ha de pintar (docs/30,
+    // docs/50, docs/60).
+#if LUNOK_GLASS
+    const bool the_glass_still_has_it = !painted && !display::the_glass_is_asleep();
+#else
+    // A board with no panel has no drawing to come back to, and a window on it paints nothing: the honest answer is the same one the
+    // count gives (docs/50).
+    const bool the_glass_still_has_it = !painted;
+#endif
+    back.quiet = the_glass_still_has_it;
     back.wire = parked_detached ? shell::Wire::kDetached : shell::Wire::kAttached;
     if (shell::start_a_page(back)) {
       log_printf(pal::kLogInfo, parked_tag, "the page of %s is back%s%s%s", parked,
                  (parked_path[0] != '\0') ? " on " : "", (parked_path[0] != '\0') ? parked_path : "",
-                 (!painted) ? ", and the glass is still its own" : "");
+                 the_glass_still_has_it ? ", and the glass is still its own" : "");
     } else {
       log_printf(pal::kLogWarn, parked_tag, "the page of %s did not come back", parked);
     }

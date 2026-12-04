@@ -17,6 +17,11 @@
 
 namespace emu {
 
+// **Fins on pot arribar la brutícia d'un píxel** (0.200.59, l'amo: *«l'emulador exagera molt la brutícia»*): a nibble says
+// fifteen and a page with fifteen sixteenths of dirt is a page nobody can read, so a pixel that has been painted over and
+// over keeps a shadow of eight and no more. It is the cap of the model and not of a mode: a mode says how much it adds.
+const uint8_t kDirtMost = 8;
+
 struct InkMode {
   // How long the glass takes to move the ink of a paint, in milliseconds.
   uint16_t ms;

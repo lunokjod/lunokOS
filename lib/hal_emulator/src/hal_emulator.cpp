@@ -1272,7 +1272,7 @@ class HostNet : public INet {
     // first byte, which is what makes the file worth opening afterwards (docs/30, docs/85).
     if (http_sink_ != nullptr && (http_max_bytes_ == 0 || len > http_max_bytes_)) {
       out.status = status;
-      if (!sink_write(body, static_cast<uint32_t>(len))) {
+      if (!sink_write(body, static_cast<uint32_t>(len), out.note, sizeof(out.note))) {
         out.error = HttpError::kStorage;
         return true;
       }
@@ -1534,7 +1534,7 @@ class HostNet : public INet {
     if (http_sink_ != nullptr && (http_max_bytes_ == 0 || total > http_max_bytes_)) {
       fclose(file);
       uint32_t written = 0;
-      if (!sink_copy(http_body_path_, written)) {
+      if (!sink_copy(http_body_path_, written, out.note, sizeof(out.note))) {
         out.error = HttpError::kStorage;
         return true;
       }
@@ -1564,24 +1564,32 @@ class HostNet : public INet {
   // the write that the volume's timing is charged for — and a close that says whether it all went in.
   // A write that fails removes the file, because half a page is a lie about what the server sent
   // (docs/30, docs/75).
-  bool sink_write(const char* data, uint32_t len) {
+  // **El motiu de la pàgina que no s'ha escrit, dit com el diria la placa** (0.200.62): `E_IO` no diu si el volum
+  // no ha obert el fitxer o si s'ha quedat a mig escriure, i el driver de debò sí que ho diu (docs/30, docs/85).
+  bool sink_write(const char* data, uint32_t len, char* note, size_t cap) {
     hal::FileSlot slot;
-    if (!http_sink_->open(http_sink_path_, hal::OpenMode::kWrite, slot)) return false;
+    if (!http_sink_->open(http_sink_path_, hal::OpenMode::kWrite, slot)) {
+      snprintf(note, cap, "the volume did not open %s", http_sink_path_);
+      return false;
+    }
     const int32_t wrote = (len > 0) ? http_sink_->write(slot, data, len) : 0;
     const bool closed = http_sink_->close(slot);
     const bool whole = (len == 0) || (wrote == static_cast<int32_t>(len));
     if (!closed || !whole) {
+      snprintf(note, cap, "the volume stopped after %u B",
+               static_cast<unsigned>((wrote > 0) ? wrote : 0));
       http_sink_->remove(http_sink_path_);
       return false;
     }
     return true;
   }
 
-  bool sink_copy(const char* path, uint32_t& written) {
+  bool sink_copy(const char* path, uint32_t& written, char* note, size_t cap) {
     FILE* file = fopen(path, "rb");
     if (file == nullptr) return false;
     hal::FileSlot slot;
     if (!http_sink_->open(http_sink_path_, hal::OpenMode::kWrite, slot)) {
+      snprintf(note, cap, "the volume did not open %s", http_sink_path_);
       fclose(file);
       return false;
     }
@@ -1600,6 +1608,7 @@ class HostNet : public INet {
     fclose(file);
     if (!http_sink_->close(slot)) ok = false;
     if (!ok) {
+      snprintf(note, cap, "the volume stopped after %u B", static_cast<unsigned>(written));
       http_sink_->remove(http_sink_path_);
       written = 0;
     }
@@ -1796,6 +1805,11 @@ class FakeBluetooth : public IBluetooth {
   }
   void battery_off() override { battery_on_ = false; }
   bool battery_is_on() const override { return battery_on_; }
+  // **El motiu del model** (0.200.63): the same sentence the board's driver gives when its radio does not come up, o sigui que
+  // una prova pot veure que el que arriba a la pàgina és el motiu i no el codi sol (docs/30, docs/85).
+  const char* last_error() const override {
+    return emu::options().bt_fail ? "the radio of this model does not answer (--bt-fail)" : "";
+  }
   bool battery_level(uint8_t percent) override {
     level_ = percent;
     ++levels_seen_;

@@ -422,6 +422,10 @@ struct BtOps {
   bool (*set_battery_on)(bool on);
   bool (*console_on)();
   bool (*set_console_on)(bool on);
+  // **I el motiu, quan el driver en té un** (0.200.63): `bt.battery(true)` answers `nil` and an error table when the radio did
+  // not come up, i la taula porta `code` i `message`; això és el que fa que el missatge sigui la frase del maquinari —la pila
+  // de NimBLE amb els bytes que tenia— i no quatre lletres (docs/30, docs/50).
+  const char* (*last_error)();
   // **El teclat i el ratolí, un a un** (0.200.58): the report map of this board carries both and does not change, so these two say
   // **whether the board writes through one of them** (docs/30, docs/50).
   bool (*keyboard_on)();
@@ -1621,8 +1625,11 @@ void net_progress(bool up, const char* code, int32_t count = -1);
 // is the file a page too big for memory went to**: the promise is then
 // `{status, path, bytes}` and the page is read from the volume, not from here
 // (docs/30, docs/75).
+// **`why` és el que la placa ha dit de la pàgina que no ha arribat** (0.200.62): `E_IO` vol dir «el volum ha
+// refusat la pàgina» i el driver sap si no hi cabia, si no l'ha pogut obrir o si s'ha quedat a mig escriure; quan
+// ve, és el missatge de la taula d'error i la persona llegeix el motiu i no el codi sol (docs/30, docs/75).
 void http_progress(bool ok, const char* code, int status, const char* body, uint32_t len,
-                   const char* saved_path = nullptr);
+                   const char* saved_path = nullptr, const char* why = nullptr);
 
 // **La resposta d'una instal·lació del dipòsit a la pàgina que l'espera** (0.200.9): the promise `admin.install(id)` gave back is
 // settled with `{files, folders, bytes}` when the app took its name whole and with an error table when it did not, which is the

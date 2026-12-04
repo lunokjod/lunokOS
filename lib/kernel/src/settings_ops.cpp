@@ -304,6 +304,7 @@ void install_settings_ops() {
   keys.set_battery_on = &set_the_battery_service;
   keys.console_on = &bt::console_on_now;
   keys.set_console_on = &set_the_console_service;
+  keys.last_error = &bt::last_error;
   // **I el costat amfitrió** (0.200.57, l'amo: *«posar-se en mode host»*): les mateixes portes que `bt host …`, amb l'exploració
   // passada per una funció que diu a la pàgina el que la ràdio ha sentit i no el struct del nucli (docs/20, docs/30).
   keys.keyboard_on = &bt::keyboard_on;

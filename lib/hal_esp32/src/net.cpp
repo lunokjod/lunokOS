@@ -426,6 +426,8 @@ struct HttpJob {
   char* body = nullptr;
   uint32_t body_len = 0;
   bool saved = false;
+  // El que el driver dirà de la pàgina que no ha arribat, amb les seves xifres (0.200.62, docs/30).
+  char note[128] = {0};
 };
 
 portMUX_TYPE g_http_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -547,6 +549,8 @@ void http_fetch(HttpJob& job) {
               esp_err_to_name(err), static_cast<unsigned>(left.free_bytes),
               static_cast<unsigned>(left.largest_free_bytes));
     job.error = http_error_for(err);
+    snprintf(job.note, sizeof(job.note), "could not open the page (%s), %u B of RAM free",
+             esp_err_to_name(err), static_cast<unsigned>(left.free_bytes));
   } else {
     esp_http_client_fetch_headers(client);
     job.status = esp_http_client_get_status_code(client);
@@ -560,6 +564,8 @@ void http_fetch(HttpJob& job) {
       if (content > 0 && job.sink->space(total, free_bytes) &&
           static_cast<uint64_t>(content) > free_bytes) {
         job.error = HttpError::kStorage;
+        snprintf(job.note, sizeof(job.note), "the page is %d B and the volume has %u B free",
+                 static_cast<int>(content), static_cast<unsigned>(free_bytes));
       }
     }
     // A page that only a volume wants opens the file before the first byte: an empty page is still a
@@ -569,6 +575,7 @@ void http_fetch(HttpJob& job) {
         file_open = true;
       } else {
         job.error = HttpError::kStorage;
+        snprintf(job.note, sizeof(job.note), "the volume did not open %s", job.sink_path);
       }
     }
     while (job.error == HttpError::kNone && http_wanted()) {
@@ -602,12 +609,14 @@ void http_fetch(HttpJob& job) {
         }
         if (!job.sink->open(job.sink_path, hal::OpenMode::kWrite, slot)) {
           job.error = HttpError::kStorage;
+          snprintf(job.note, sizeof(job.note), "the volume did not open %s", job.sink_path);
           break;
         }
         file_open = true;
         if (job.sink->write(slot, body, len) != static_cast<int32_t>(len) ||
             job.sink->write(slot, &extra, 1) != 1) {
           job.error = HttpError::kStorage;
+          snprintf(job.note, sizeof(job.note), "the volume stopped after %u B", static_cast<unsigned>(len));
           break;
         }
         saved = len + 1;
@@ -626,6 +635,7 @@ void http_fetch(HttpJob& job) {
         if (got == 0) break;
         if (job.sink->write(slot, chunk, static_cast<uint32_t>(got)) != got) {
           job.error = HttpError::kStorage;
+          snprintf(job.note, sizeof(job.note), "the volume stopped after %u B", static_cast<unsigned>(saved));
           break;
         }
         saved += static_cast<uint32_t>(got);
@@ -634,7 +644,10 @@ void http_fetch(HttpJob& job) {
     if (job.error == HttpError::kNone && !http_wanted()) job.error = HttpError::kStopped;
     if (file_open) {
       const bool closed = job.sink->close(slot);
-      if (!closed && job.error == HttpError::kNone) job.error = HttpError::kStorage;
+      if (!closed && job.error == HttpError::kNone) {
+        job.error = HttpError::kStorage;
+        snprintf(job.note, sizeof(job.note), "the volume did not close %s", job.sink_path);
+      }
       if (job.error != HttpError::kNone) {
         // Half a page is a lie about what the server sent: the file goes with it (docs/30).
         job.sink->remove(job.sink_path);
@@ -657,6 +670,11 @@ void http_fetch(HttpJob& job) {
     page_block_free(body);
     job.saved = (job.error == HttpError::kNone);
     job.body_len = saved;
+  }
+  // **I el motiu, a la línia** (0.200.62): a page that does not arrive says why in the log and in the app's
+  // error table, o sigui que una targeta plena o un camí que no s'obre no s'assemblen a un servidor mut (docs/30, docs/75).
+  if (job.error != HttpError::kNone && job.note[0] != '\0') {
+    hal::logf(pal::kLogWarn, "HTTP", "%s", job.note);
   }
 }
 
@@ -1165,6 +1183,8 @@ class Esp32Net : public INet {
   // may cost come from the kernel, which is the one that knows the deadline
   // (docs/30).
   uint32_t http_get_start(const char* url, const HttpOpts& opts) override {
+    // A page that does not start says its own reason: what the radio said before is not this page's.
+    g_why = "";
     if (url == nullptr || url[0] == '\0') return 0;
     if (strlen(url) >= kHttpUrlCap) return 0;
     if (opts.max_bytes == 0 && opts.sink == nullptr) return 0;
@@ -1172,6 +1192,7 @@ class Esp32Net : public INet {
 
     taskENTER_CRITICAL(&g_http_mux);
     const bool taken = (g_http_op != 0);
+    const uint32_t open_op = g_http_op;
     if (!taken) {
       HttpJob job;
       snprintf(job.url, sizeof(job.url), "%s", url);
@@ -1188,7 +1209,17 @@ class Esp32Net : public INet {
     }
     const uint32_t op = g_http_op;
     taskEXIT_CRITICAL(&g_http_mux);
-    if (taken) return 0;
+    // **Which of the three refusals it is, in words** (0.200.60): the kernel answers the app with `E_BUSY` when a page
+    // does not start, and the code alone cannot tell a page that was let go but whose task has not closed yet from a
+    // task that does not fit. The reason is said here and the kernel passes it on to whoever waits (docs/30, docs/50).
+    if (taken) {
+      static char text[96];
+      snprintf(text, sizeof(text), "the page of op %u before it is still open",
+               static_cast<unsigned>(open_op));
+      g_why = text;
+      hal::logf(pal::kLogWarn, "HTTP", "%s", text);
+      return 0;
+    }
 
     const BaseType_t made = xTaskCreate(
         &http_task, "http", kHttpStack,
@@ -1197,7 +1228,13 @@ class Esp32Net : public INet {
       taskENTER_CRITICAL(&g_http_mux);
       g_http_op = 0;
       taskEXIT_CRITICAL(&g_http_mux);
-      hal::logf(pal::kLogWarn, "HTTP", "no room for the download task");
+      // The same words reach whoever was waiting: «no room for the download task» is a board out of internal RAM and
+      // not a radio that is busy (docs/50, docs/75).
+      static char text[96];
+      snprintf(text, sizeof(text), "no room for the download task (%u B free)",
+               static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+      g_why = text;
+      hal::logf(pal::kLogWarn, "HTTP", "%s", text);
       return 0;
     }
     return op;
@@ -1215,6 +1252,7 @@ class Esp32Net : public INet {
         out.body_len = g_http.body_len;
         out.saved = g_http.saved;
         out.error = g_http.error;
+        snprintf(out.note, sizeof(out.note), "%s", g_http.note);
       }
     }
     taskEXIT_CRITICAL(&g_http_mux);

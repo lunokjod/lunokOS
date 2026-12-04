@@ -50,6 +50,7 @@ local kGap = 12
 
 local peers = {}      -- the last scan: {name, rssi, hid}
 local hint = ''       -- what just happened, on the line under the switch
+local hint_label = nil -- **on es diu** (0.200.59): an exploration of five seconds has to say so while it lasts, not after
 local host_view = false  -- which of the two pages is on the glass
 local screen = nil
 local pending = nil   -- the work a press leaves for the loop (the scan and the pair block)
@@ -107,9 +108,38 @@ local build_host
 local scan_the_air
 local pair_with
 
-local function say(text)
+-- **Una porta que refusa no llança** (0.200.63): `bt.battery(true)`, `bt.console(true)` i `cfg.bt(true)` no aixequen cap error
+-- quan la ràdio diu que no —tornen `nil` i la seva taula `{code, message}`, que és el que fa `push_nil_error`—. Aquesta pàgina
+-- llegia el `pcall` com si un refús fos una excepció: `asked` era cert, `kept` era `nil`, i la línia deia **«The battery is off
+-- the air»** per un servei que no havia arribat a engegar-se mai. O sigui que la persona premia el commutador, el commutador
+-- tornava enrere i la pàgina li deia que el que havia passat era que estava apagat: el que l'amo va veure com *«no es pot
+-- activar Battery level ni Console»* (docs/30, docs/50).
+--
+-- Tres respostes i no dues: **cert**, **fals** (la porta ha anat i el que queda és això) i **el motiu** (la porta no ha anat).
+local function the_answer(ok, kept, why)
+  if not ok then return false, tostring(kept) end
+  if kept ~= nil then return kept == true, nil end
+  if type(why) == 'table' then
+    local said = tostring(why.code or 'E_?')
+    if why.message ~= nil and tostring(why.message) ~= '' then said = said .. ': ' .. tostring(why.message) end
+    return false, said
+  end
+  return false, (why ~= nil) and tostring(why) or nil
+end
+
+-- **I el que es diu arriba al vidre abans de l'espera** (0.200.59): the line used to be built only by `build_host`, o sigui que un
+-- `say` just abans d'una exploració de cinc segons —o d'un vincle, que també espera— era un missatge que no veia ningú mentre la
+-- pàgina es quedava quieta. L'etiqueta hi és a totes dues pàgines i això hi escriu; el `ui.present()` de qui crida és el que la
+-- pinta (docs/30, docs/90).
+-- **Una línia de la pàgina i no una frase de registre** (0.200.59): what a `say` writes is read on the glass, o sigui que els
+-- missatges són curts —`ui.label` escurça el que no hi cap amb `...` i una frase que acaba en `f...` diu menys que una de curta—;
+-- el detall ja el diu el registre (docs/30, docs/90). **I el motiu sencer hi va sempre** (0.200.63): the glass says `E_BUSY` and
+-- the log says `E_BUSY: the battery service did not come up`, que és el que es pot enganxar en una llibreta (docs/30, docs/75).
+local function say(text, detail)
   hint = text or ''
+  if hint_label ~= nil then hint_label.text = hint end
   if hint ~= '' then console.print('bluetooth: ' .. hint) end
+  if detail ~= nil and tostring(detail) ~= '' then console.print('bluetooth: ' .. tostring(detail)) end
 end
 
 local function give_back()
@@ -117,6 +147,9 @@ local function give_back()
     screen:release()
     screen = nil
   end
+  -- **Una etiqueta alliberada no es toca** (0.200.59): the page that held it is gone and the next `build_host`/`build_device` asks
+  -- for a new one; until then a `say` only goes to the log (docs/30, docs/90).
+  hint_label = nil
 end
 
 -- **El que arriba de fora és UTF-8 i la cara d'aquest sistema és Latin-1** (docs/46 D3): the name of a device is not ours —a phone
@@ -157,20 +190,19 @@ local function make_label(width, text, scale, align, valign)
   return label
 end
 
+-- **La paraula la pinta el botó i no una etiqueta filla** (0.200.59): `title` is the word of a `ui.button` and the control draws
+-- it itself with the ink of each state —paper on ink when it has the ring or the finger—. A label inside is a second thing to
+-- repaint, and a button that repaints (the ring arriving, a finger pressing) covers the pixels of the child; si la filla no torna
+-- a dibuixar-se en aquell pass, el que queda és una barra de tinta sense paraula (vist a l'emulator, docs/30, docs/92).
 local function a_button(parent, width, height, text, on_click)
   local button = ui.button(width, height)
   if button == nil then return nil end
 
   button.background = 15
   button.border = 0
+  button.scale = kBody
+  button.title = text or ''
   button.on_click = on_click
-  if text ~= nil and text ~= '' then
-    local words = make_label(width - 16, text, kBody, 'center', 'middle')
-    if words ~= nil then
-      words:place(8, 4)
-      button:add(words)
-    end
-  end
   parent:add(button)
   return button
 end
@@ -222,46 +254,46 @@ build_device = function()
   -- **El pany de la ràdio: el mateix que la clau de la barra** (docs/30, docs/50).
   local ok, on = pcall(cfg.bt)
   a_switch(page, 'Bluetooth on', ok and on == true, function(checked)
-    local asked, kept = pcall(cfg.bt, checked)
-    local now = (asked and kept == true)
-    say(now and 'The board offers itself as a keyboard and a mouse'
-              or 'The board offers nothing, and the radio is off')
-    return now
+    local kept, why = the_answer(pcall(cfg.bt, checked))
+    say(kept and 'Keyboard and mouse offered' or 'The board offers nothing', why)
+    return kept
   end)
 
   -- **El teclat i el ratolí, un a un** (l'amo: *«i activar/desactivar teclat i mouse en mode dev»*): el mapa de reports que la placa
   -- anuncia porta els dos i no canvia, o sigui que el commutador diu **si aquesta placa escriu per aquell costat** (docs/30, docs/50).
   local ok_k, keyboard = pcall(bt.keyboard)
   a_switch(page, 'Keyboard', ok_k and keyboard == true, function(checked)
-    local asked, kept = pcall(bt.keyboard, checked)
-    say(asked and (kept == true and 'A keystroke goes to the other side' or 'Keystrokes stay here')
-               or 'This build keeps no keyboard')
-    return asked and kept == true
+    local kept, why = the_answer(pcall(bt.keyboard, checked))
+    say(kept and 'Keystrokes go out' or 'Keystrokes stay here', why)
+    return kept
   end)
 
   local ok_m, mouse = pcall(bt.mouse)
   a_switch(page, 'Mouse', ok_m and mouse == true, function(checked)
-    local asked, kept = pcall(bt.mouse, checked)
-    say(asked and (kept == true and 'The pointer moves the other side' or 'The pointer stays here')
-               or 'This build keeps no pointer')
-    return asked and kept == true
+    local kept, why = the_answer(pcall(bt.mouse, checked))
+    say(kept and 'The pointer goes out' or 'The pointer stays here', why)
+    return kept
   end)
 
   -- **Els dos serveis de dalt**: el que torna és el que queda, i encendre'ls encén el dispositiu si cal (docs/30, docs/50).
   local ok_b, battery = pcall(bt.battery)
   a_switch(page, 'Battery level', ok_b and battery == true, function(checked)
-    local asked, kept = pcall(bt.battery, checked)
-    say(asked and (kept == true and 'The battery level is readable over BLE' or 'The battery level is off the air')
-               or 'The battery service did not come up')
-    return asked and kept == true
+    local kept, why = the_answer(pcall(bt.battery, checked))
+    -- **I el que no ha anat es diu amb el seu codi** (0.200.63): `E_BUSY` és la ràdio que no ha pujat —el registre en té els
+    -- números— i `E_UNSUPPORTED` és una placa que no porta el servei, que són dues coses diferents (docs/30, docs/50).
+    if kept then say('The battery is on the air')
+    elseif why ~= nil then say('It did not come up: ' .. tostring(why):match('^[%w_]+') , why)
+    else say('The battery is off the air') end
+    return kept
   end)
 
   local ok_c, console_service = pcall(bt.console)
   a_switch(page, 'Console over BLE', ok_c and console_service == true, function(checked)
-    local asked, kept = pcall(bt.console, checked)
-    say(asked and (kept == true and 'The prompt is on the air: pair it and write into it' or 'The console is off the air')
-               or 'The console did not come up')
-    return asked and kept == true
+    local kept, why = the_answer(pcall(bt.console, checked))
+    if kept then say('The prompt is on the air')
+    elseif why ~= nil then say('It did not come up: ' .. tostring(why):match('^[%w_]+'), why)
+    else say('The console is off the air') end
+    return kept
   end)
 
   -- **L'estat d'aquest costat, en una línia**: connectat no és escoltat, i una persona que escriu al buit ha de poder saber-ho.
@@ -274,9 +306,14 @@ build_device = function()
   local status = make_label(view.width - 2 * kMargin, state, kSmall, 'left', 'top')
   if status ~= nil then page:add(status) end
 
-  if hint ~= '' then
+  -- **La línia del que ha passat hi és sempre, encara que no digui res** (0.200.59): amb la caixa reservada un missatge no mou la
+  -- pàgina sencera cap avall —una passada de tinta per una línia— i hi ha on escriure abans d'esperar la ràdio (docs/30, docs/90).
+  do
     local words = make_label(view.width - 2 * kMargin, hint, kSmall, 'left', 'top')
-    if words ~= nil then page:add(words) end
+    if words ~= nil then
+      page:add(words)
+      hint_label = words
+    end
   end
 
   a_button(page, view.width - 2 * kMargin, kButton, 'Host mode', function()
@@ -336,16 +373,19 @@ build_host = function()
   local state = ok_s and tostring(status) or 'no central role in this build'
   a_switch(page, 'Host on', ok_s and (status ~= 'off'), function(checked)
     local asked, kept = pcall(bt.host, checked)
-    say(asked and (kept == true and 'The board listens for a keyboard of the others' or 'The host side is down')
+    say(asked and (kept == true and 'Listening for a keyboard' or 'The host side is down')
                or 'The radio did not come up')
     return asked and kept == true
   end)
 
   local words = make_label(view.width - 2 * kMargin, 'the host is ' .. state, kSmall, 'left', 'top')
   if words ~= nil then page:add(words) end
-  if hint ~= '' then
+  do
     local said = make_label(view.width - 2 * kMargin, hint, kSmall, 'left', 'top')
-    if said ~= nil then page:add(said) end
+    if said ~= nil then
+      page:add(said)
+      hint_label = said
+    end
   end
 
   a_button(page, view.width - 2 * kMargin, kButton, 'Scan for keyboards', function() pending = scan_the_air end)
@@ -416,7 +456,7 @@ pair_with = function(index)
   ui.present()
   local asked, kept = pcall(bt.host_pair, index)
   if asked and kept == true then
-    say('Paired: what it writes comes to this console')
+    say('Paired: its keys come here')
   else
     say('The device did not take the bond; the reason is in the log')
   end

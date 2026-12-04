@@ -1203,7 +1203,6 @@ bool nap(int32_t wait_ms) {
   return true;
 }
 
-
 // **El pany del torn, i el xip que dorma sol** (0.190.178, l'amo: *«activem el lightsleep automàtic d'idf»*): les preguntes són les de
 // sempre —el commutador, el dit, el port cedit, els deu segons de silenci de la consola i una placa que en sàpiga—, però el que es fa
 // amb la resposta no és dormir: és **obrir les portes de la placa i marxar a la cua**. La gestió de potència del xip mira el pany abans

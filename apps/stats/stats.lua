@@ -393,6 +393,9 @@ local load_values, load_times = {}, {}
 local mem_values, mem_times = {}, {}
 local load_word, load_pct10 = '-', 0
 local mem_used_kb, mem_total_kb = 0, 0
+-- **Els bytes i no els kilobytes**: `0.5 KB` és mig kilobyte i `0` és res, i la pestanya Memory diu el primer —una columna
+-- que deia `0 KB` mentres la RAM tenia coses a dins era una columna que no s'havia pintat (docs/30, docs/45).
+local mem_used_bytes, mem_total_bytes = 0, 0
 local last_sample_ms = nil
 local history_block = nil
 
@@ -563,8 +566,11 @@ local function take_a_sample()
   -- 8192Kb (jajajaja)»*): `heap.used` és el que té demanat Lua i `heap.limit` el seu sostre de vuit megabytes, o sigui que la
   -- gràfica deia «memòria» i ensenyava una altra cosa. El que ha de dir és el heap de debò: el pres contra el total de la casa (docs/75).
   if okm and type(heap) == 'table' and type(heap.ram_used) == 'number' then
-    mem_kb = math.floor(heap.ram_used / 1024)
-    mem_total_kb = math.floor((heap.ram_total or 0) / 1024)
+    mem_used_bytes = heap.ram_used
+    mem_total_bytes = heap.ram_total or 0
+    if mem_total_bytes < mem_used_bytes then mem_total_bytes = mem_used_bytes end
+    mem_kb = math.floor(mem_used_bytes / 1024)
+    mem_total_kb = math.floor(mem_total_bytes / 1024)
     if mem_total_kb < mem_kb then mem_total_kb = mem_kb end
   end
   if pct10 == nil and mem_kb == nil then return false end
@@ -650,7 +656,7 @@ local function show_the_samples()
     mem_chart.right = (#mem_times > 0) and 'now' or ''
   end
   if mem_caption ~= nil then
-    mem_caption.text = string.format('in use: %d KB of %d', mem_used_kb, mem_total_kb)
+    mem_caption.text = string.format('in use: %s of %s', kb(mem_used_bytes), kb(mem_total_bytes))
   end
   if mem_bar ~= nil then mem_bar:invalidate() end
 end
@@ -696,6 +702,9 @@ local function paint_the_memory_bar(canvas)
     local rows = math.floor(bytes * inner_h / total + 0.5)
     if rows < 0 then rows = 0 end
     if rows > inner_h then rows = inner_h end
+    -- **Un byte pres és una fila**: arrodonir a zero un kilobyte de RAM de dins d'un heap de cent cinquanta-vuit fa una
+    -- columna buida que diu que no hi ha res, que és el contrari del que el número de sobre diu (docs/30, docs/45).
+    if rows == 0 and bytes > 0 then rows = 1 end
     return rows
   end
   local used_rows = rows_for(used)
@@ -1057,6 +1066,12 @@ local function refresh()
     end
     pie.slices = scaled
   end
+  -- **La columna de la memòria no viu de cap pestanya** (0.200.61): the bar asks the heap of this moment every time it is
+  -- drawn, i el que hi havia dibuixat era el d'abans —la columna d'una pàgina que la persona va deixar, o la d'unes dades
+  -- que han canviat mentres l'app no hi era—. La seva `invalidate()` era dins de `show_the_samples`, o sigui que **només la
+  -- pestanya Load la demanava**: la de Memory es quedava amb el dibuix que la columna tenia, i una pàgina que torna d'un
+  -- estat es repinta sencera i la columna no ho sabia (docs/30, docs/90).
+  if mem_bar ~= nil then mem_bar:invalidate() end
 end
 
 local function set_the_body(wide)

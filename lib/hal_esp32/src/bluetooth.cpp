@@ -21,6 +21,7 @@
 
 #if defined(CONFIG_BT_ENABLED) && CONFIG_BT_ENABLED
 
+#include <cstdarg>
 #include <cstring>
 
 #include "esp_bt.h"
@@ -1293,6 +1294,21 @@ int host_gap_event(struct ble_gap_event* event, void* arg) {
 // que `keyboard_start` feia ha de poder-ho demanar qualsevol dels dos; el que és del teclat —anunciar-se— es queda allà i el que és
 // del telèfon —explorar, connectar— a cada operació. **El que la pila costa es diu una vegada i aquí**, que és on es paga (docs/50, docs/75).
 bool g_radio_up = false;
+const size_t kBtWhyCap = 128;
+
+// **Per què la ràdio no ha pujat** (0.200.63): the page that asks for the battery or the console gets a `false` and, without
+// this, not even the reason it already logs; the last refusal is kept here and `IBluetooth::last_error` hands it over
+// (docs/30, docs/50).
+char g_bt_why[kBtWhyCap] = {0};
+
+// The reason of a radio that did not come up, said in the log and kept for whoever asked.
+void refuse_the_radio(const char* format, ...) {
+  va_list args;
+  va_start(args, format);
+  vsnprintf(g_bt_why, sizeof(g_bt_why), format, args);
+  va_end(args);
+  hal::logf(pal::kLogWarn, "BT", "%s", g_bt_why);
+}
 
 // **L'arrencada de la ràdio, en tres passos i no en un** (0.190.217): the stack of NimBLE is one and the GATT server is one, and who
 // registers its services first is who gets them served. El mesh d'Espressif registra **els seus** serveis (provisió i proxy) i crida
@@ -1316,10 +1332,9 @@ bool the_stack_up(const char* why) {
   const esp_bt_controller_status_t status = esp_bt_controller_get_status();
   if (status != ESP_BT_CONTROLLER_STATUS_IDLE) {
     if (mesh_node_is_up()) {
-      hal::logf(pal::kLogWarn, "BT",
-                "the mesh has the radio (controller status %d), and `mesh off` does not give it back yet: %s has to wait "
-                "for the next start of the board",
-                static_cast<int>(status), why);
+      refuse_the_radio("the mesh has the radio (controller status %d), and `mesh off` does not give it back yet: %s has to "
+                       "wait for the next start of the board",
+                       static_cast<int>(status), why);
       return false;
     }
     (void)esp_bt_controller_disable();
@@ -1328,8 +1343,7 @@ bool the_stack_up(const char* why) {
               "the controller of the radio was still up (status %d) and no stack of ours was using it: taken down (%d)",
               static_cast<int>(status), static_cast<int>(taken_down));
     if (taken_down != ESP_OK) {
-      hal::logf(pal::kLogWarn, "BT", "the radio did not come up (%d): %s has nothing to use",
-                static_cast<int>(taken_down), why);
+      refuse_the_radio("the radio did not come up (%d): %s has nothing to use", static_cast<int>(taken_down), why);
       return false;
     }
   }
@@ -1341,11 +1355,10 @@ bool the_stack_up(const char* why) {
     // que fa el host és demanar els seus blocs de treball (`os_msys_buf_alloc`), i quan un `calloc` no cap **torna `ESP_FAIL`** —el
     // mateix `-1`— o sigui que l'únic que es veu des de fora és un número que no diu res. El que sí que diu alguna cosa és la memòria que
     // hi havia en el moment de demanar-los, i per això va aquí (docs/50, docs/75).
-    hal::logf(pal::kLogWarn, "BT",
-              "the radio did not come up (%d): %s has nothing to use. Internal memory before the stack: %u B free, largest "
-              "block %u B",
-              static_cast<int>(err), why, static_cast<unsigned>(g_heap_before_the_stack),
-              static_cast<unsigned>(largest_before));
+    refuse_the_radio("the radio did not come up (%d): %s has nothing to use. Internal memory before the stack: %u B free, "
+                     "largest block %u B",
+                     static_cast<int>(err), why, static_cast<unsigned>(g_heap_before_the_stack),
+                     static_cast<unsigned>(largest_before));
     if (err == ESP_FAIL) {
       hal::logf(pal::kLogWarn, "BT",
                 "the host of NimBLE could not take its pools, or its HCI callback was already taken: on a board with the extra "
@@ -1379,11 +1392,11 @@ bool the_stack_up(const char* why) {
 bool the_keyboard_services() {
   const int rc = ble_gatts_count_cfg(kGattServices);
   if (rc != 0) {
-    hal::logf(pal::kLogWarn, "BT", "the HID service was not counted (%d)", rc);
+    refuse_the_radio("the HID service was not counted (%d)", rc);
     return false;
   }
   if (ble_gatts_add_svcs(kGattServices) != 0) {
-    hal::logf(pal::kLogWarn, "BT", "the HID service was not added");
+    refuse_the_radio("the HID service was not added");
     return false;
   }
   return true;
@@ -1414,6 +1427,8 @@ bool bring_up_the_radio(const char* why) {
 }  // namespace
 
 bool Esp32Bluetooth::can_bluetooth() const { return true; }
+
+const char* Esp32Bluetooth::last_error() const { return g_bt_why; }
 
 // **La pregunta de l'arrencada** (0.190.203): la marca, i no la botiga, perquè la botiga vol la pila a dalt.
 bool Esp32Bluetooth::host_remembers() const { return this_board_has_paired(); }

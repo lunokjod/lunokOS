@@ -346,6 +346,10 @@ uint32_t g_http_body_len = 0;
 // the queue lives in the board's RAM (docs/30, docs/75).
 bool g_http_saved = false;
 char g_http_saved_path[kSinkPathCap] = {0};
+// **El que la placa ha dit de la pàgina que no ha arribat** (0.200.62): the driver answers `E_IO` and knows
+// whether the volume was full, refused the file or stopped in the middle; this is that sentence on its way to
+// the app's error table (docs/30, docs/70, docs/75).
+char g_http_note[128] = {0};
 
 void start_next();
 bool begin(Request& request);
@@ -410,7 +414,8 @@ void finish(bool up, const char* code, int32_t count = -1) {
     // A page is not a yes or a number: it is a status and a body —or the file it went to when it was
     // too big for the heap—, and the app gets them as a table (docs/30).
     luabind::http_progress(up, code, g_http_status, g_http_body, g_http_body_len,
-                           g_http_saved ? g_http_saved_path : nullptr);
+                           g_http_saved ? g_http_saved_path : nullptr,
+                           (g_http_note[0] != '\0') ? g_http_note : nullptr);
   } else {
     luabind::net_progress(up, code, count);
   }
@@ -426,6 +431,7 @@ void finish(bool up, const char* code, int32_t count = -1) {
     g_http_body_len = 0;
     g_http_saved = false;
     g_http_saved_path[0] = '\0';
+    g_http_note[0] = '\0';
   }
   // The next one starts in this same turn: a chain of requests costs no time.
   start_next();
@@ -1125,14 +1131,23 @@ luabind::NetRefuse http_request(const char* url, uint32_t max_bytes, const char*
     if (!write_allowed(place, person, fs_err)) return luabind::NetRefuse::kInval;
     if (!app_make_way(place)) return luabind::NetRefuse::kNoVolume;
   }
-  if (page_pending()) return luabind::NetRefuse::kBusy;
+  // **Qui té la ràdio es diu a la línia** (0.200.60): `E_BUSY` sol no diu si la ràdio és fent una volta de connexió, una
+  // exploració o una altra pàgina, i la línia d'aquell moment és el que l'amo necessita per saber per què la seva app no
+  // baixa res (docs/30, docs/50).
+  if (page_pending()) {
+    log_printf(pal::kLogWarn, "NET", "a page was refused: %s", busy_with());
+    return luabind::NetRefuse::kBusy;
+  }
   Request request = make(kReqHttp, timeout_ms, true);
   snprintf(request.url, sizeof(request.url), "%s", url);
   request.max_bytes = max_bytes;
   request.post = post;
   request.sink = storage;
   if (storage != nullptr) snprintf(request.sink_rel, sizeof(request.sink_rel), "%s", rel);
-  if (!push(request)) return luabind::NetRefuse::kBusy;
+  if (!push(request)) {
+    log_printf(pal::kLogWarn, "NET", "a page found the radio %s", busy_with());
+    return luabind::NetRefuse::kBusy;
+  }
   // The answer of this page, and not the one of the page before: a page is one at a time.
   g_http_saved = false;
   g_http_saved_path[0] = '\0';
@@ -1439,6 +1454,7 @@ void poll() {
     g_http_body = result.body;
     g_http_body_len = result.body_len;
     g_http_saved = result.saved;
+    snprintf(g_http_note, sizeof(g_http_note), "%s", result.note);
     const char* code = nullptr;
     switch (result.error) {
       case hal::HttpError::kNone:

@@ -24,8 +24,17 @@ const uint32_t kStretchUs = 40;
 // with white in one quick pass is a grey bar— and a page painted again and again with a quick quality is
 // a page that moves the ink less and less (image sticking). The dirt is capped here on purpose: past a
 // point the page would stop being a page, and what a panel does is get dirty, not freeze (docs/85).
-const uint16_t kDirtCapOf16 = 6;
-const uint16_t kKeepCapOf16 = 13;
+// **Quanta brutícia compta, i fins on pot enfosquir una passada ràpida** (0.200.59, l'amo: *«l'emulador exagera molt la
+// brutícia»*): the dirt of a pixel was added to the keep of the paint whole and up to six sixteenths, o sigui que un `du`
+// sobre una cara que havia estat negra en podia conservar **onze setzens** —més de dos terços—, i una passada ràpida que
+// deixa dos terços de la imatge de sota no és cap passada ràpida. The dirt counts for **three** sixteenths and no quick
+// paint keeps more than ten: el fantasma hi és i es veu, que és el que el model ha de dir, i no s'empassa la pàgina (docs/85).
+const uint16_t kDirtCapOf16 = 3;
+const uint16_t kKeepCapOf16 = 10;
+// **I la brutícia té un sostre propi** (0.200.59): four bits a pixel say fifteen, i quinze setzens de brutícia és una pàgina
+// que ja no és una pàgina. A pixel that has been painted over and over keeps a shadow of `kDirtMost` (the header says it,
+// because the surface is the one that writes it).
+static_assert(kDirtMost <= 15, "the dirt of a pixel is a nibble");
 
 }  // namespace
 

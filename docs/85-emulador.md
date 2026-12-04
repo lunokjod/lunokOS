@@ -637,10 +637,14 @@ grisa. És el que es veu al vidre: una foto redibuixada deixa la foto, i un text
 La prova que ho separa és `test_the_trace_of_a_rich_page_is_richer_than_a_flat_one`: un esglaó de setze
 nivells pintat amb `du` deixa **cinc nivells** de recorregut a les bandes, i la mateixa pintada sobre una
 pàgina plana en deixa **zero**.
-- **La brutícia s'acumula i té sostre**: cada pintada ràpida afegeix un setzè de brutícia al píxel i fa el
-rastre més fort —fins a **onze setzens**, que és el que anomenem imatge enganxada—, però **no es
-congela**: una pàgina que es queda quieta no és una pàgina, i el que fa el vidre és embrutar-se. Una de
-`gc16` torna la brutícia a zero.- **No parpellejar té un preu, i és el que el sistema paga** (0.88.18): `glr16` i `gld16` són les
+- **La brutícia s'acumula, té sostre i no es guanya pintant el mateix** (0.200.59, l'amo: *«l'emulador exagera molt la
+  brutícia»*): each quick paint adds a sixteenth of dirt to a pixel that **has moved** —a paint that writes the level the
+  pixel already shows moves no pigment and leaves nothing, o sigui que una caixa repintada quatre vegades amb el mateix
+  paper no acumulava quatre setzens de foscor per res—, i el píxel en guarda com a molt **vuit**. Aquella brutícia compta
+  **tres setzens** en el rastre d'una passada i cap passada ràpida en conserva més de **deu**: abans en podia conservar
+  onze de setze —més de dos terços de la imatge de sota, que no és cap passada ràpida— i era el que feia que l'emulador
+  ensenyés una pàgina molt més bruta del que aquest vidre és. **No es congela**: una pàgina que es queda quieta no és una
+  pàgina, i el que fa el vidre és embrutar-se; una de `gc16` torna la brutícia a zero.- **No parpellejar té un preu, i és el que el sistema paga** (0.88.18): `glr16` i `gld16` són les
   qualitats amb què una app presenta la seva pàgina, amb què la barra repinta una caixa de l'hora i amb
   què es renta la banda del teclat —**perquè no parpellegen**, que és la regla d'aquest projecte—, i una
   forma d'ona que no parpelleja tampoc no es recupera la pàgina: aterra a prop del nivell i no al nivell.

@@ -14422,6 +14422,13 @@ int l_bt_type(lua_State* L) {
 // servei és a l'aire; amb un, l'encenen o l'apaguen i contesten el que **queda**. Un servei que ningú no pot veure perquè el
 // dispositiu és apagat és un commutador que no fa res: el nucli és qui encén el costat dispositiu quan un servei ho demana, i la
 // pàgina no ho ha de saber (docs/30, docs/50).
+// **El motiu del driver quan en té un** (0.200.63): the four letters of a code are not a reason, i el que la ràdio no ha pogut
+// fer ja ho sap el driver amb les seves xifres (docs/30, docs/50).
+const char* the_radio_reason(const char* fallback) {
+  const char* said = (g_bt_ops.last_error != nullptr) ? g_bt_ops.last_error() : nullptr;
+  return (said != nullptr && said[0] != '\0') ? said : fallback;
+}
+
 int l_bt_battery(lua_State* L) {
   if (g_bt_ops.battery_on == nullptr || g_bt_ops.set_battery_on == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no radio");
@@ -14430,7 +14437,7 @@ int l_bt_battery(lua_State* L) {
     bool on = false;
     if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "a service is on or off");
     if (!g_bt_ops.set_battery_on(on) && on) {
-      return push_nil_error(L, "E_BUSY", "the battery service did not come up");
+      return push_nil_error(L, "E_BUSY", the_radio_reason("the battery service did not come up"));
     }
   }
   lua_pushboolean(L, g_bt_ops.battery_on() ? 1 : 0);
@@ -14445,7 +14452,7 @@ int l_bt_console(lua_State* L) {
     bool on = false;
     if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "a service is on or off");
     if (!g_bt_ops.set_console_on(on) && on) {
-      return push_nil_error(L, "E_BUSY", "the console did not come up");
+      return push_nil_error(L, "E_BUSY", the_radio_reason("the console did not come up"));
     }
   }
   lua_pushboolean(L, g_bt_ops.console_on() ? 1 : 0);
@@ -16771,7 +16778,7 @@ void install_progress(bool ok, const char* why, uint32_t files, uint32_t folders
 }
 
 void http_progress(bool ok, const char* code, int status, const char* body, uint32_t len,
-                   const char* saved_path) {
+                   const char* saved_path, const char* why) {
   lua_State* L = g_state;
   if (L == nullptr) return;
   const int base = lua_gettop(L);
@@ -16802,7 +16809,8 @@ void http_progress(bool ok, const char* code, int status, const char* body, uint
       lua_setfield(L, -2, "bytes");
       promise_settle(L, p, kOk, lua_gettop(L));
     } else {
-      push_error_table(L, (code != nullptr) ? code : "E_HTTP", "the page did not come");
+      push_error_table(L, (code != nullptr) ? code : "E_HTTP",
+                       (why != nullptr && why[0] != '\0') ? why : "the page did not come");
       promise_settle(L, p, kErr, lua_gettop(L));
     }
   }

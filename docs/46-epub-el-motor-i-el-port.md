@@ -265,7 +265,10 @@ l'hora, i el que la persona veia era el llibre parpellejant cada deu minuts. Una
 
 - **El nucli ho diu**: compta les passades de la pàgina abans i després de la finestra (`kernel::ui::page_paints()`), torna a
   enganxar la vista **sense rentat** quan el número no s'ha mogut i ho diu amb `app.args.quiet` (docs/30, docs/60). La franja no
-  es toca: el nom del llibre hi era i hi és.
+  es toca: el nom del llibre hi era i hi és. **I el comptador no mana sol** (0.200.59): un vidre que s'havia adormit no té el
+  dibuix de ningú —la finestra no l'ha tocat, però el que hi ha és l'última cosa pintada abans d'adormir-se i `run_app` el
+  despertarà amb un `splash::hide()` que renta el panell sencer—, o sigui que la tornada es pinta com sempre i el registre no diu
+  que el vidre encara sigui seu. Sense això el que quedava era un vidre en paper fins que la persona el tocava.
 - **I el fitxer fa la meitat que li toca**: amb `quiet`, `open_book` **compon la pàgina sencera i no la presenta** —el buffer ha de
   dir la veritat, o el primer toc compondria un forat— i en acabat llença el dany amb `ui.forget_damage()`, que és el que fa que
   el `ui.present()` del bucle (cada 50 ms) no pagui cap passada. Se salta la pàgina de càrrega (`pending` directe, docs/46 C8) i

@@ -1,6 +1,6 @@
 {
   "name": "kernel",
-  "version": "0.13.43",
+  "version": "0.13.46",
   "description": "lunokOS kernel: boot, event loop, shell, log ring.",
   "dependencies": {
     "alarms": "*",

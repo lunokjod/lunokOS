@@ -84,6 +84,10 @@ int8_t beacon_power();
 bool battery_on();
 void battery_off();
 bool battery_on_now();
+// **Per què la ràdio ha dit que no** (0.200.63): the driver's own sentence —the stack of NimBLE that did not come up with the
+// memory it had, the HID service that was not taken, the controller that is somebody else's—, o sigui que una pàgina que
+// encén un servei i rep un `false` pot dir el motiu i no només el nom del símptoma (docs/30, docs/50).
+const char* last_error();
 // **El nivell, quan canvia**: fals vol dir que no hi ha ningú escoltant o que el servei és tancat.
 bool battery_notify(int percent);
 // **La consola**: obrir-la vol dir que el que arriba pel port entra a la shell i que el que la shell escriu en surt. El nucli és qui

@@ -18647,6 +18647,32 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   pump_turns(600);
   TEST_ASSERT_GREATER_THAN_UINT32_MESSAGE(paints_of_the_silence, kernel::ui::page_paints(), g_out);
 
+  // **I un vidre que s'havia adormit no té el dibuix de la pàgina** (0.200.59): the window of a background alarm does not touch
+  // the glass, so the count does not move and the page looked quiet —però el que hi ha al vidre no és el llibre, és el que s'hi
+  // va pintar abans d'adormir-se, i `run_app` el despertarà amb un rentat del panell sencer—. Amb `quiet` el lector componia i no
+  // presentava, i el que quedava era un vidre en paper fins que la persona el tocava. El que mana és el que el vidre ensenya:
+  // la tornada pinta, i la línia del registre no diu que el vidre encara sigui seu (docs/30, docs/46, docs/60).
+  // **La captura d'aquest cas és la del tros que s'acaba de córrer** (`pump_captured` comença un bloc nou), o sigui que el que
+  // es compta aquí és només el d'aquesta tornada.
+  kernel::display::set_the_glass_asleep(true);
+  const uint32_t paints_before_the_sleep = kernel::ui::page_paints();
+  alarms::Spec again;
+  again.app = "sample";
+  again.on_mono_ms = clock->monotonic_ms() + 150;
+  again.payload_kind = alarms::Payload::kText;
+  again.payload = "sample";
+  TEST_ASSERT_TRUE(alarms::add(again) != 0);
+  pump_captured(900, g_out, sizeof(g_out));
+  // **La pàgina ha tornat a pintar** —el número s'ha mogut— i **no ha tornat en silenci**: ni la línia del registre ni el camí del
+  // lector que compon i no presenta, que és el que deixava el vidre en paper (docs/30, docs/46 C8).
+  TEST_ASSERT_GREATER_THAN_UINT32_MESSAGE(paints_before_the_sleep, kernel::ui::page_paints(), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, count_of(g_out, "and the glass is still its own"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, count_of(g_out, "with nothing to paint"), g_out);
+  // **I el que ha despertat el vidre és el sistema i no la pàgina**: la línia del `splash hide` és la que diu que el panell s'ha
+  // rentat sencer abans que el lector dibuixés, que és el motiu pel qual aquesta tornada no pot ser silenciosa (docs/50, docs/60).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wakes the glass: washed whole with gc16 before it draws"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+
   // **I una arrencada de després, sense cap finestra pel mig, també és el llibre** (0.200.45, l'amo: *«el llibre que estava
   // obert a la pàgina»*): el que la persona va deixar obert és el que vol veure quan torna a l'app, i el prestatge és el que hi
   // ha quan no n'hi ha cap (docs/46, B10).

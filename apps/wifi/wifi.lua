@@ -56,6 +56,7 @@ local saved = {}      -- `net.known()`: {ssid, pass, last}
 local found = {}      -- the last scan: {ssid, rssi}
 local mode = 'saved'  -- 'saved' or 'found': which of the two lists is on the glass
 local hint = ''       -- the line under the lock, which is what just happened
+local hint_label = nil -- **la línia on es diu, sempre a la pàgina** (0.200.59), perquè una exploració de vint segons ho pugui dir
 local screen = nil    -- the control of the page that is up
 local card = nil      -- the question of an erase, when there is one
 local pending = nil   -- what a card's answer asked for, done in the next turn (docs/30)
@@ -148,8 +149,12 @@ end
 
 -- **El que ha passat, dit a la pàgina i al registre**: a page that only says it on the console says it to nobody, and a line of
 -- the log is what a person reading a bug report has (docs/30, docs/75).
+-- **I el que es diu arriba al vidre abans de l'espera** (0.200.59): the line used to be built only by `build_list`, so a `say` just
+-- before a scan of twenty seconds —or a join of twenty— was a message nobody saw while the page stood still. The label is on every
+-- page and this writes into it, and the caller's `ui.present()` is what paints it (docs/30, docs/90).
 local function say(text)
   hint = text or ''
+  if hint_label ~= nil then hint_label.text = hint end
   if hint ~= '' then console.print('wifi: ' .. hint) end
 end
 
@@ -162,6 +167,9 @@ local function give_back()
     screen:release()
     screen = nil
   end
+  -- **Una etiqueta alliberada no es toca** (0.200.59): the page that held it is gone, o sigui que la línia es torna a demanar a
+  -- `build_list` i fins llavors un `say` només va al registre (docs/30, docs/90).
+  hint_label = nil
 end
 
 local function close_card()
@@ -207,23 +215,23 @@ local function make_label(width, text, scale, align, valign)
   return label
 end
 
--- **Un botó de la casa**: paper, cap vora, les paraules dins d'una etiqueta i el dit o el cercle que el prem (docs/30, docs/45).
+-- **Un botó de la casa**: paper, cap vora, la paraula del botó i el dit o el cercle que el prem (docs/30, docs/45).
+--
+-- **La paraula la pinta el botó i no una etiqueta filla** (0.200.59): a `ui.button` li toca el seu mot —`title`— i el dibuixa
+-- ell mateix amb la tinta que li correspon a cada estat, paper sobre tinta quan té el cercle o el dit. Amb una etiqueta a dins,
+-- el botó que es repinta (el cercle que hi arriba, el dit que el prem) cobreix els píxels de la filla i, si la filla no torna a
+-- dibuixar-se en aquell mateix pass, el que queda al vidre és **una barra de tinta amb cap paraula** (vist a l'emulador prement
+-- `Scan`: 32 000 píxels foscos i cap de clar). És el camí que el propi control té des de la 0.97.0 (docs/30, docs/92).
 local function a_button(parent, width, height, text, on_click, mark)
   local button = ui.button(width, height)
   if button == nil then return nil end
 
   button.background = 15
   button.border = 0
+  button.scale = kBody
+  button.title = text or ''
   button.on_click = on_click
   if mark ~= nil then button.icon = mark end
-
-  if text ~= nil and text ~= '' then
-    local words = make_label(width - 16, text, kBody, 'center', 'middle')
-    if words ~= nil then
-      words:place(8, 4)
-      button:add(words)
-    end
-  end
 
   parent:add(button)
   return button
@@ -343,16 +351,24 @@ build_list = function()
       local now = (asked and kept == true)
       self.checked = now
       if words ~= nil then words.text = now and 'Wi-Fi on' or 'Wi-Fi off' end
-      say(now and 'The radio may work: it opens for a job and stays while the switch is on'
-                or 'The radio is off again: it opens only for a job')
+      -- **Una línia de la pàgina i no una frase de registre** (0.200.59): the message of a `say` is read on the glass, so it fits
+      -- the width of the page —`ui.label` shortens a long text with `...` and a sentence that ends in `f...` says less than a short
+      -- one—; el que es perd de detall ja el diu el registre (docs/30, docs/90).
+      say(now and 'The radio may work' or 'The radio is off again')
       ui.present()
     end
     page:add(lock)
   end
 
-  if hint ~= '' then
+  -- **La línia del que ha passat hi és sempre, encara que no digui res** (0.200.59): amb la caixa reservada, un missatge no mou
+  -- la pàgina sencera cap avall —que és una passada de tinta per una línia— i, sobretot, hi ha on escriure abans d'esperar la ràdio
+  -- (docs/30, docs/90).
+  do
     local words = make_label(view.width - 2 * kMargin, hint, kSmall, 'left', 'top')
-    if words ~= nil then page:add(words) end
+    if words ~= nil then
+      page:add(words)
+      hint_label = words
+    end
   end
 
   -- ---- which of the two lists
@@ -635,7 +651,14 @@ join_now = function(ssid, key, where)
   end
   local band = the_keyboard()
   if band ~= nil then band:hide() end
-  local door = (where == 'saved') and net.connect or net.add
+  -- **Una clau que s'ha escrit és la que val, i s'ha de desar** (0.200.59): `net.connect` associa amb la clau que li dones i **no
+  -- toca la llista**, o sigui que una clau corregida en aquesta pàgina funcionava i la volta següent tornava a començar amb la
+  -- dolenta —el que la persona acabava de veure era una xarxa que anava i tornava—. `net.add` desa la parella i comença la volta
+  -- per aquella, que és exactament «uneix-te a aquesta»; i quan la clau és la que ja hi ha, `net.connect` s'estalvia l'escriptura a
+  -- la botiga (docs/30, docs/50).
+  local stored = (joining ~= nil) and (joining.pass or '') or ''
+  local door = net.add
+  if where == 'saved' and key == stored then door = net.connect end
   say('Joining ' .. ssid .. '...')
   ui.present()
   local asked, answer = pcall(function() return door(ssid, key, 20000):await() end)

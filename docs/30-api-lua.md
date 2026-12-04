@@ -679,7 +679,7 @@ pàgina** i no una taula del nucli:
 | Crida | Torna | Notes |
 |---|---|---|
 | `app.id` | cadena | El nom del directori de l'app |
-| `app.args` | taula o `nil` | `{path, ext, source}` quan l'app s'obre per obrir un fitxer, o quan el prompt la hi apunta: `run editor /data/editor/notes.txt` i una fila de `Files` que la triï són el mateix per a l'app —**i `open` no és cap comanda d'aquest sistema**, encara que aquesta fila la nomenés: el que obre un fitxer és `apps.opener`, i qui la fa servir és el `Files` (0.192.28)—. **I des de la 0.200.54 hi ha `quiet`** quan el vidre encara té el dibuix de la pàgina que torna (l'amo: *«l'epub no hauria de mostrar res i l'usuari no notaria res»*): una pàgina que una finestra d'alarma va apartar torna a un vidre que ningú no ha pintat, i l'app que ho sap **no ha de presentar-hi res** —el que hi ha ja és el que ha de quedar—, o sigui que compon i fa `ui.forget_damage()` (docs/30, docs/60). **No és `restore`**: un son deixa la imatge del son al vidre i la pàgina sí que s'ha de pintar. **Des de la 0.120.0 hi ha també `flags`** quan el manifest declara `opensArgs`: la línia de commutadors de l'app (`-ro`), tal com està escrita i sense que el sistema en llegeixi res |
+| `app.args` | taula o `nil` | `{path, ext, source}` quan l'app s'obre per obrir un fitxer, o quan el prompt la hi apunta: `run editor /data/editor/notes.txt` i una fila de `Files` que la triï són el mateix per a l'app —**i `open` no és cap comanda d'aquest sistema**, encara que aquesta fila la nomenés: el que obre un fitxer és `apps.opener`, i qui la fa servir és el `Files` (0.192.28)—. **I des de la 0.200.54 hi ha `quiet`** quan el vidre encara té el dibuix de la pàgina que torna (l'amo: *«l'epub no hauria de mostrar res i l'usuari no notaria res»*): una pàgina que una finestra d'alarma va apartar torna a un vidre que ningú no ha pintat, i l'app que ho sap **no ha de presentar-hi res** —el que hi ha ja és el que ha de quedar—, o sigui que compon i fa `ui.forget_damage()` (docs/30, docs/60). **No és `restore`**: un son deixa la imatge del son al vidre i la pàgina sí que s'ha de pintar. **I no arriba quan el vidre s'havia adormit** (0.200.59): llavors la finestra no ha pintat res i el comptador no s'ha mogut, però el que hi ha al vidre no és la pàgina i el sistema el despertarà amb un rentat sencer, o sigui que la tornada es pinta com qualsevol altra i `quiet` no hi és. **Des de la 0.120.0 hi ha també `flags`** quan el manifest declara `opensArgs`: la línia de commutadors de l'app (`-ro`), tal com està escrita i sense que el sistema en llegeixi res |
 | `app.info()` | taula | `{id, title, version, opens}` de l'app: el que el nucli en guarda, **no** el manifest sencer. **`opens` és la llista sencera** que el manifest declara, amb els noms separats per espais —`"txt md lua"`—; una app que no n'obre cap rep `""` (0.120.0) |
 | `app.spawn(fn)` ⏳ | promesa | Crea una tasca; la promesa es resol amb el que torni `fn` |
 | `app.exit([code])` | no torna | Tanca l'app; `code` per defecte `0`, i la shell diu `app exit N` si no és zero. **Es pot cridar des de qualsevol lloc**, també des del ganxo d'un control: el comiat és una intenció i no un error, i el torn del nucli el compleix quan el ganxo ha tornat (0.192.49; abans, dins d'un `on_click`, l'error se'l menjava el ganxo i l'app no s'acabava) |
@@ -959,8 +959,28 @@ consola no acceptaria (docs/30, docs/70).
 | `bt.ready([<quin>])` | booleà | **Si l'altre cap ha encès els reports** (0.190.208, l'amo: *«connecta, pero encara no envia bé sembla»*): `bt.connected()` diu que hi ha un aparell a l'altre costat; això diu que a més a més ha escrit el CCCD de la característica d'entrada, que és el que fa que una notificació hi arribi. Entre les dues coses hi ha un moment en què la placa envia i l'altre cap encara no rep res, i una pàgina que ho sap ho diu en comptes de deixar una persona escrivint al buit (docs/50). **I des de la 0.191.0 es pot preguntar un dels dos reports** (`'keyboard'` o `'mouse'`), perquè la placa els publica tots dos i l'altre cap pot haver encès el del teclat i no el del punter —una pàgina que mou un punter vol saber del ratolí i no del parell—; sense argument contesta «algun dels dos». Una paraula que no és cap de les dues és `nil, E_INVAL` (docs/30, docs/50) |
 | `bt.keyboard([on])` | booleà | **Si aquesta placa escriu les tecles** (0.200.58, l'amo: *«i activar/desactivar teclat i mouse en mode dev»*): el mapa de reports que anuncia porta **els dos** des de la 0.191.0 i no canvia —un aparell que s'hi lliga el llegeix una vegada i no el torna a llegir—, o sigui que el commutador diu si la placa **escriu** per aquell costat i no si l'ha anunciat. Sense argument contesta; amb un, el deixa com es demana i contesta el que queda (docs/50) |
 | `bt.mouse([on])` | booleà | **Si aquesta placa mou el punter de l'altre costat**: el mateix que `bt.keyboard` per al ratolí, i apagar-lo **deixa anar els botons abans** —un botó premut és un botó que l'altre costat no deixa anar mai— (docs/50) |
-| `bt.battery([on])` | booleà | **El Battery Service del costat dispositiu** (0.200.57, el `bt dev battery on\|off` del prompt): el nivell, llegible a `0x2A19` i notificat quan canvia. Encendre'l encén el costat dispositiu si cal, perquè un servei que ningú no pot veure és un commutador que no fa res (docs/50) |
-| `bt.console([on])` | booleà | **La consola del sistema per BLE** (0.200.57, `bt dev console on\|off`): el Nordic UART Service, el que parlen les apps de terminal de BLE per telèfon. El que s'hi escriu és una línia del prompt i el que el sistema escriu és el que es veu al port sèrie (docs/30, docs/50) |
+| `bt.battery([on])` | booleà o `nil, error` | **El Battery Service del costat dispositiu** (0.200.57, el `bt dev battery on\|off` del prompt): el nivell, llegible a `0x2A19` i notificat quan canvia. Encendre'l encén el costat dispositiu si cal, perquè un servei que ningú no pot veure és un commutador que no fa res (docs/50). **I si la ràdio no puja, el que torna és `nil` i una taula `E_BUSY` amb el motiu del driver** (0.200.63): `the radio did not come up (-1): the battery service has nothing to use. Internal memory before the stack: 41 000 B free` no és el mateix que un servei apagat, i una pàgina que llegeixi el `pcall` i prou dirà una mentida (vegeu la nota de sota) |
+| `bt.console([on])` | booleà o `nil, error` | **La consola del sistema per BLE** (0.200.57, `bt dev console on\|off`): el Nordic UART Service, el que parlen les apps de terminal de BLE per telèfon. El que s'hi escriu és una línia del prompt i el que el sistema escriu és el que es veu al port sèrie (docs/30, docs/50). El refús és el mateix que el de la bateria: `nil` i `E_BUSY` amb les paraules del driver (0.200.63, docs/50) |
+
+- **Una porta que refusa no llança** (0.200.63): `cfg.bt(on)`, `bt.battery(on)`, `bt.console(on)`, `bt.keyboard(on)` i
+  `bt.mouse(on)` tornen **`nil` i una taula `{code, message}`** quan no poden fer el que se'ls demana —no aixequen cap error—,
+  o sigui que `pcall` **no** distingeix un refús d'una resposta. La forma de llegir-les és la de tres respostes: cert, fals, o
+  el motiu.
+
+  ```lua
+  local function the_answer(ok, kept, why)
+    if not ok then return false, tostring(kept) end
+    if kept ~= nil then return kept == true, nil end
+    if type(why) == 'table' then
+      return false, tostring(why.code) .. ': ' .. tostring(why.message)
+    end
+    return false, nil
+  end
+  ```
+
+  L'app `bluetooth` llegia `pcall` com si un refús fos una excepció: `asked` era cert, el valor era `nil` i la línia deia
+  «el servei és apagat» per un servei que no havia arribat a engegar-se mai. El que la persona veia era un commutador que
+  tornava enrere sense dir res —*«no es pot activar Battery level ni Console»*— (docs/30, docs/50).
 | `bt.host([on])` | booleà | **El costat amfitrió** (0.200.57, l'amo: *«posar-se en mode host»*): la placa deixa de ser un teclat per als altres i es posa a escoltar-ne un, i el que aquell escriu entra al prompt pel mateix camí que els bytes del cable. És el `bt host on\|off` del prompt (docs/50) |
 | `bt.host_status()` | cadena | `off`, `listening`, `paired` o `connected`: una paraula i no dos booleans, perquè és el que una persona llegeix en una pàgina (docs/30) |
 | `bt.host_scan([ms])` | taula | **Qui hi ha a prop** (0.200.57): una taula de `{name, rssi, hid}`, de cinc segons per defecte. **Bloqueja** el que la demana —la ràdio no pot explorar i atendre alhora—, o sigui que la pàgina ha de dir-ho abans i fer-ho al torn del bucle. `nil` quan aquest build no té el paper d'amfitrió (docs/30, docs/50) |
@@ -1622,7 +1642,7 @@ de memòria i la fa servir qui vulgui, el nucli inclòs (docs/75).
 | Crida | Torna | Notes |
 |---|---|---|
 | `net.caps()` | taula | `{wifi, http, tls, prov}`: un bit només és cert si la placa ho té de debò |
-| `net.connect(ssid[, pass[, ms]])` | **promesa** | Es resol amb `true` quan la xarxa és a dalt; 20 000 ms per defecte |
+| `net.connect(ssid[, pass[, ms]])` | **promesa** | Es resol amb `true` quan la xarxa és a dalt; 20 000 ms per defecte. **No toca la llista de xarxes desades**: una clau que s'hi dona s'usa per a aquesta connexió i prou, i qui la vulgui desada ha de passar per `net.add` —una pàgina que deixa corregir la clau d'una xarxa de la llista i crida `net.connect` fa que funcioni ara i torni a fallar demà, que és el que l'app `wifi` va haver d'arreglar a la 0.200.59 (docs/30, docs/50)— |
 | `net.provision([pop[, servei[, ms]]])` | **promesa** | Obre l'AP de provisioning i es resol quan la placa **és a la xarxa**; 180 000 ms per defecte |
 | `net.provisioned()` | booleà | La placa ja té una xarxa desada |
 | `net.ntp([servidor[, ms]])` | **promesa** | Posa el rellotge amb un servidor de temps (`pool.ntp.org` per defecte) i es resol `true` quan el rellotge ja hi és. **No** deixa la ràdio encesa: la resposta és una hora, no una connexió. **Des de la 0.174.0 la promesa es resol de debò en una app**: fins llavors el pont no la desava on la xarxa la busca i un `net.ntp():await()` esperava per sempre, mentre la comanda `ntp` de la consola contestava (trobat pel cas de l'app `tz`, docs/85) |
@@ -1735,6 +1755,21 @@ Una pàgina, i prou: una crida, una promesa, i la resposta és el codi d'estat i
 - **Codis**: `E_NONET` (la placa no té cap xarxa desada on connectar-s'hi), `E_TIMEOUT`, `E_TOOBIG`,
   `E_TLS`, `E_HTTP`, `E_NOSPC`, `E_IO` (el disc no ha pogut escriure la pàgina), `E_UNAVAIL` (el
   lloc on havia d'anar no hi és) i `E_BUSY`.
+- **`E_BUSY` és un «més tard» i no un «no»**, i el seu `message` diu quin dels dos és (0.200.60): la
+  taula d'error d'una pàgina porta sempre `code` i `message`, i `the network is doing something else`
+  vol dir que **la pàgina no s'ha ni demanat** —la ràdio era fent una volta de connexió, una
+  exploració o una altra pàgina en aquell moment—, mentres que `the page did not come` vol dir que sí
+  que es va demanar i que el que va refusar va ser el driver (i llavors `code` és la frase del driver
+  quan en té una, com fa la resta de la xarxa). Una app que baixa alguna cosa **ha de tornar-hi**, i
+  no donar la feina per perduda al primer torn: la finestra de tres segons, una exploració de vint o
+  una altra pàgina fan que el primer torn caigui molt sovint. El que no s'ha de fer és esperar-se'n
+  una promesa: una pàgina refusada així no ha començat mai (docs/30, docs/75).
+- **I `E_IO` diu per què** (0.200.62): el disc també té paraules seves. Quan el volum refusa la pàgina —no
+  hi cap, no obre el fitxer, es queda a mig escriure— el `message` no és el genèric `the page did not
+  come` sinó el que el driver ha vist, amb les xifres: `the page is 12 000 B and the volume has 3 000 B
+  free`, `the volume did not open /data/weather/forecast.json`, `the volume stopped after 4 096 B`. Una
+  targeta plena i un camí que no s'obre no s'assemblen, i la persona ha de poder-les distingir sense un
+  flaix més (docs/30, docs/70, docs/75).
 - **La ràdio no queda encesa**, i la pàgina no es queda enlloc: el cos viu dins la cadena de Lua i,
   quan l'app el deixa anar, el recull el recolector; el d'un `http.download` viu al disc i és de qui
   l'obri.

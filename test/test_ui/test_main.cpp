@@ -1263,7 +1263,10 @@ static void test_with_the_waits_off_a_paint_is_instant_and_still_leaves_ink() {
   emu::Options opts = emu::options();
   opts.delays = false;
   emu::set_options(opts);
-  TEST_ASSERT_TRUE(ui::canvas_fill_rect(0, 10, 10, 40, 40, 15, "du"));
+  // **Negre sobre el paper, que és una passada que mou el píxel** (0.200.60): a paint that writes the level the pixel
+  // already has moves no pigment and leaves no dirt —a `du` of white over a white page is nothing—, o sigui que el que es
+  // pinta aquí és el que el model ha de dirtiar (docs/85).
+  TEST_ASSERT_TRUE(ui::canvas_fill_rect(0, 10, 10, 40, 40, 0, "du"));
   TEST_ASSERT_TRUE(ui::present());
   // Nothing of the clock: no bus, no ink, and the glass is over at once.
   TEST_ASSERT_TRUE_MESSAGE(ui::idle(), "a paint with the waits off is not over at once");

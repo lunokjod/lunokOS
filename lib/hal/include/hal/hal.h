@@ -282,6 +282,11 @@ struct HttpResult {
   // file that was written, the whole page from its first byte (docs/30).
   bool saved = false;
   HttpError error = HttpError::kNone;
+  // **Les paraules de la placa per una pàgina que no ha arribat** (0.200.62): `E_IO` vol dir «el volum ha
+  // refusat la pàgina» i no diu si era que no hi cabia, que no s'ha pogut obrir o que s'ha quedat a mig
+  // escriure. El driver ho sap —té el número de bytes de la pàgina i els que queden al volum— i aquest camp
+  // és el que fa que l'app ho pugui dir a la persona en comptes d'endevinar-ho (docs/30, docs/70, docs/75).
+  char note[128] = {0};
 };
 
 class INet {
@@ -539,6 +544,11 @@ class IBluetooth {
   virtual bool battery_on() { return false; }
   virtual void battery_off() {}
   virtual bool battery_is_on() const { return false; }
+  // **Per què l'última cosa que s'ha demanat a la ràdio no s'ha pogut fer** (0.200.63): `battery_on` i `console_on` tornen fals i
+  // la pàgina només podia dir «no ha pujat», que és el nom del símptoma i no el motiu. El driver sap si el que ha fallat és la
+  // pila (i amb quants bytes lliures), el servei del teclat o el controlador, i això és el que contesta aquí; una ràdio que no té
+  // res a dir contesta la cadena buida i aleshores la pàgina diu el codi i prou (docs/30, docs/50, docs/75).
+  virtual const char* last_error() const { return ""; }
   // **El nivell, quan canvia**: fals vol dir que no hi ha ningú escoltant o que el servei és tancat, i cap de les dues coses és un error.
   virtual bool battery_level(uint8_t percent) {
     (void)percent;
