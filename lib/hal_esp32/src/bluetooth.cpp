@@ -1957,6 +1957,10 @@ bool Esp32Bluetooth::beacon_can_live_with_the_keyboard() const { return false; }
 bool Esp32Bluetooth::battery_on() { return false; }
 void Esp32Bluetooth::battery_off() {}
 bool Esp32Bluetooth::battery_is_on() const { return false; }
+// **I el motiu, que en una banda sense ràdio no n'hi ha cap** (0.200.63): the vtable asks for it as it asks for `address` and
+// `beacon_can_live_with_the_keyboard`, i sense aquesta resposta el build de la banda que no porta `CONFIG_BT_ENABLED` trenca
+// l'enllaç amb `undefined reference to hal::Esp32Bluetooth::last_error()` (mesurat al devkit, docs/50, docs/80).
+const char* Esp32Bluetooth::last_error() const { return ""; }
 bool Esp32Bluetooth::battery_level(uint8_t percent) {
   (void)percent;
   return false;
