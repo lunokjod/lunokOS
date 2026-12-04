@@ -1,6 +1,6 @@
 {
   "name": "luabind",
-  "version": "0.14.5",
+  "version": "0.14.9",
   "description": "The Lua state, its accounting allocator and the first bindings.",
   "dependencies": {
     "lua": "*",

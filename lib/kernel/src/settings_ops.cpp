@@ -160,6 +160,44 @@ bool write_dim_when_idle(bool on) {
 
 }  // namespace
 
+// **Els serveis del costat dispositiu, amb el costat dispositiu encès si cal** (0.200.57, la mateixa regla que el prompt): un
+// servei que ningú no pot veure perquè el dispositiu és apagat és un commutador que no fa res, o sigui que encendre'l encén primer
+// el que el fa visible i ho diu (docs/30, docs/50).
+static bool set_the_battery_service(bool on) {
+  if (!bt::available()) return false;
+  if (on && !bt::is_on() && !bt::beacon_on()) (void)bt::start(nullptr);
+  return on ? bt::battery_on() : (bt::battery_off(), true);
+}
+
+static bool set_the_console_service(bool on) {
+  if (!bt::available()) return false;
+  if (on && !bt::is_on() && !bt::beacon_on()) (void)bt::start(nullptr);
+  return on ? bt::console_on() : (bt::console_off(), true);
+}
+
+// **El costat amfitrió, encendre'l o apagar-lo**, i el que torna és el que queda (docs/30, docs/50).
+static bool set_the_host_side(bool on) {
+  if (!bt::can_host()) return false;
+  if (on) return bt::host_on();
+  bt::host_off();
+  return true;
+}
+
+// **L'exploració, amb els camps que una pàgina necessita** (0.200.57): `bt::Peer` no surt del nucli, i la pàgina només vol saber
+// com es diu l'aparell, amb quin senyal arriba i si anuncia HID (docs/20, docs/30).
+static uint8_t scan_for_a_host(uint32_t ms, luabind::BtOps::Peer* out, uint8_t cap) {
+  if (!bt::can_host() || out == nullptr || cap == 0) return 0;
+  bt::Peer peers[8] = {};
+  if (cap > 8) cap = 8;
+  const uint8_t found = bt::host_scan(ms, peers, cap);
+  for (uint8_t i = 0; i < found; ++i) {
+    snprintf(out[i].name, sizeof(out[i].name), "%s", peers[i].name);
+    out[i].rssi = peers[i].rssi;
+    out[i].hid = peers[i].hid;
+  }
+  return found;
+}
+
 void install_settings_ops() {
   luabind::SettingsOps ops;
   ops.read = &read_settings;
@@ -208,6 +246,11 @@ void install_settings_ops() {
   // (docs/30, docs/50).
   doors.bt_on = &cfg::bt_on;
   doors.set_bt_on = &cfg::set_bt_on;
+  // **I el pany de la ràdio del wifi** (0.200.56): el mateix que la clau del panell desplegable de la barra (`panel.cpp` crida
+  // `cfg::set_wifi_on`), o sigui que l'app del wifi i la barra encenen i apaguen **el mateix commutador desat** i no dues coses que
+  // s'assemblen (docs/30, docs/50).
+  doors.wifi_on = &cfg::wifi_on;
+  doors.set_wifi_on = &cfg::set_wifi_on;
   // **I quantes línies vol veure una persona** (0.190.89): the level of the log is a setting of the system like the keyboard, o sigui que
   // viu a `cfg` i el ring llegeix el que hi ha (docs/30, docs/50).
   doors.log_level = &cfg::log_level;
@@ -255,6 +298,28 @@ void install_settings_ops() {
   keys.move = &bt::move_for_a_page;
   keys.click = &bt::click_for_a_page;
   keys.ready = &bt::reports_enabled;
+  // **Els dos serveis del costat dispositiu** (0.200.57): la bateria i la consola, que són el que `bt dev battery|console on|off`
+  // fa al prompt. El que torna és el que queda, i el nucli és qui encén el costat dispositiu si un servei el demana (docs/30, docs/50).
+  keys.battery_on = &bt::battery_on_now;
+  keys.set_battery_on = &set_the_battery_service;
+  keys.console_on = &bt::console_on_now;
+  keys.set_console_on = &set_the_console_service;
+  // **I el costat amfitrió** (0.200.57, l'amo: *«posar-se en mode host»*): les mateixes portes que `bt host …`, amb l'exploració
+  // passada per una funció que diu a la pàgina el que la ràdio ha sentit i no el struct del nucli (docs/20, docs/30).
+  keys.keyboard_on = &bt::keyboard_on;
+  keys.set_keyboard_on = &bt::set_keyboard_on;
+  keys.mouse_on = &bt::mouse_on;
+  keys.set_mouse_on = &bt::set_mouse_on;
+  keys.can_host = &bt::can_host;
+  keys.host_on = &bt::host_on;
+  keys.host_is_up = &bt::host_is_up;
+  keys.set_host_on = &set_the_host_side;
+  keys.host_connected = &bt::host_connected;
+  keys.host_remembers = &bt::host_remembers;
+  keys.host_reconnect = &bt::host_reconnect;
+  keys.host_forget = &bt::host_forget;
+  keys.host_scan = &scan_for_a_host;
+  keys.host_pair = &bt::host_pair;
   luabind::set_bt_ops(keys);
 }
 

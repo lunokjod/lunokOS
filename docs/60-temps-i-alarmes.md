@@ -164,18 +164,32 @@ de l'amo del 18/11). El que fa ara:
   es va obrir** (0.200.45, l'amo: *«quan una app es cridada per una alarma l'epub reader torna al shelf»*): el camí de la
   pàgina viatja amb l'apartada, o sigui que el lector torna al seu llibre i l'editor al seu document, i sense ell una pàgina
   tornava a la seva primera vista —el prestatge, en el lector— (docs/30). Un `raise` que caigui entremig es queda amb el vidre
-  i la pàgina apartada no torna.
+  i la pàgina apartada no torna;
+- **i torna sense pintar-hi res** (0.200.54, l'amo: *«l'EPUB posa "Opening book" cada pocs minuts degut a les apps cridades per
+  alarmes … l'epub no hauria de mostrar res i l'usuari no notaria res»*). Una finestra no pinta el vidre, o sigui que el més
+  normal és que el que hi ha sigui **exactament la pàgina que es va apartar**: el nucli compta les passades de la pàgina
+  (`kernel::ui::page_paints()`, que no compta les de la barra) abans i després de la finestra, i si el número no s'ha mogut
+  la vista es torna a enganxar **sense rentat** (`ui::attach_under_a_picture`) i l'app rep `app.args.quiet` perquè compongui la
+  pàgina i **no la presenti** (`ui.forget_damage`, docs/30). El lector no torna a dir `Opening book` ni a compondre el vidre: la
+  persona veu el mateix full on era. **El registre ho diu**: `the page of reader is back on … , and the glass is still its own`.
+  Si la finestra sí que ha pintat —un ganxo que dibuixa no hauria de fer-ho, però el sistema no hi confia— el número s'ha mogut
+  i la pàgina es repinta com sempre.
 
-El preu és **un desament de `state` (1 kB) i un repintat de la pàgina** per cada finestra; l'`apps` d'un llançador no es torna a
-escriure perquè no ha canviat (`does not park: the bytes on the disk are the ones it has`). Una app que no és un llançador
-també s'aparta —l'`agenda` torna al mes amb la seva forma—, perquè «quan toca» és quan toca per a totes.
+El preu és **un desament de `state` (1 kB) per cada finestra** i, des de la 0.200.54, **cap repintat** quan la finestra no ha
+pintat el vidre (abans sí que se'n pagava un: la vista tornava amb `ui::attach()`, que renta la pàgina sencera, i la persona veia
+parpellejar el lector cada deu minuts); l'`apps` d'un llançador no es torna a escriure perquè no ha canviat (`does not park: the
+bytes on the disk are the ones it has`). I **la franja tampoc no es toca**: el nom de la finestra a la barra era una passada de
+tinta sencera dues vegades —el nom de l'alarma i, en tornar, el de la pàgina— per deixar el mateix. Una app que no és un
+llançador també s'aparta —l'`agenda` torna al mes amb la seva forma—, perquè «quan toca» és quan toca per a totes.
 
-**I aquest preu es paga per finestra, o sigui que la freqüència és la meitat del número** (0.190.7, comptat): les dues alarmes
-de fons d'aquest arbre repeteixen cada deu minuts cadascuna —la `battery` i la `meteo`, 600 s les dues— i no estan alineades,
-o sigui que **una pàgina que no és de l'amo de l'alarma es repinta unes dotze vegades l'hora** mentre la persona la fa servir
-(llegint, per exemple). Amb la placa adormida no es paga res: el despert lliura la cua amb el vidre buit i no aparta ningú. Si
-un dia el repintat fa nosa, el que s'ha de moure és el pas d'aquestes alarmes de fons o el fet d'apartar una pàgina que algú
-està mirant; el que no s'ha de fer és treure l'apartada, que és el que va fer que les mostres existissin.
+**I el preu que queda per finestra és el desament i l'arrencada de la VM, no el vidre** (0.200.54): les dues alarmes de fons
+d'aquest arbre repeteixen cada deu minuts cadascuna —la `battery` i la `meteo`, 600 s les dues— i no estan alineades, o sigui que
+una pàgina que no és de l'amo de l'alarma es tanca i es torna a obrir **unes dotze vegades l'hora** mentre la persona la fa servir
+(llegint, per exemple). Des de la 0.200.54 això són un kilobyte de `state` i una VM, i **cap passada de tinta**: el que l'amo
+veia era el repintat, i el repintat és el que s'ha tret. Amb la placa adormida no es paga res: el despert lliura la cua amb el
+vidre buit i no aparta ningú. Si un dia el tancar i obrir fa nosa, el que s'ha de moure és el pas d'aquestes alarmes de fons o el
+fet d'apartar una pàgina que algú està mirant; el que no s'ha de fer és treure l'apartada, que és el que va fer que les mostres
+existissin.
 
 **I una tanda perduda no obre cap finestra** (0.190.62, l'amo: *«veig que al sortir de sleep manualment passen les dues apps com
 si tinguessin alarmes atrassades»*). `take_due` torna a deixar una alarma repetida al seu lloc següent quan la placa s'ha menjat
@@ -529,6 +543,12 @@ torn (docs/50, docs/75).
   una interrupció de nivell. Era el mateix a un segon (0.190.70) que a quaranta mil·lisegons (0.190.72): no era l'espera, era la línia. Ara
   cada línia armada es desa amb el seu tipus i es torna a posar en sortir, i després d'una becaina el panell es torna a armar
   (`ITouch::rearm`). El torn espera **quaranta mil·lisegons** dormint, que és el que un dit no nota.
+- **I el rearmament és d'una sola porta, per a les tres dormides lleugeres** (0.200.55, l'amo: *«revisa tots els camins d'apagada per
+  sleep (hauria d'haver un sol camí!)»*). Fins a aquesta versió la crida vivia al bucle del nucli i estava **lligada a «Wake on touch»**,
+  o sigui que una becaina —que arma la línia del vidre sempre— només es desfeia del tot si la persona havia encès aquell commutador; i
+  la dormida lleugera que demana una app no la desfeia mai. Ara la pregunta és una (`power::the_glass_has_woken_up`) i la fan les tres
+  sortides: el `close_the_sleep` de la becaina, el camí de reserva quan el xip no pren el pany, i `request_sleep` per al `sleep light`
+  explícit. La taula dels cinc camins de la dormida és a docs/50.
 - **I per això hi ha `power nap [ms]`**: demana un son lleuger d'un segon i diu què l'ha tornat (`a nap of 987 ms ended by a key or the
   glass`, o que el xip no l'ha pres). És l'instrument que diu si el vidre d'aquesta placa és una porta del son lleuger, que és el que
   decideix si el torn pot esperar-lo. I una tanda de becaines **es diu sola cada deu segons de son** (`250 nap(s), 41000 ms asleep, and

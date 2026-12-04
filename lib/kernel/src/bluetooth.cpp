@@ -22,6 +22,14 @@ hal::IBluetooth* the_radio() { return hal::platform().bluetooth(); }
 // **Quan es va encendre**, perquè el llum de la ràdio respira i un respir té un començament (0.190.182) (docs/30, docs/50).
 int64_t g_on_since_ms = 0;
 
+// **El teclat i el ratolí, un a un** (0.200.58, l'amo: *«i activar/desactivar teclat i mouse en mode dev»*). El mapa de reports que
+// aquesta placa anuncia porta **els dos** des de la 0.191.0 —un aparell que s'hi lliga llegeix el mapa sencer i no el torna a
+// llegir mai—, o sigui que el que aquests dos commutadors fan és **no escriure per un d'ells**: el que no s'envia no arriba, i el
+// report que l'altre costat espera no canvia. És la diferència entre desconnectar el ratolí (no es pot, el vincle és un) i deixar de
+// moure'l (docs/30, docs/50).
+bool g_keyboard_on = true;
+bool g_mouse_on = true;
+
 // **La identitat del beacon, que és del nucli i no de la ràdio** (0.194.0): the radio copies it when it advertises —it has to, because it
 // keeps announcing by itself— but the numbers a person reads at the prompt are these, i el que es pot canviar sense reiniciar res és
 // aquestes (docs/30, docs/50).
@@ -281,6 +289,7 @@ bool connected() {
 bool tap(uint8_t mods, uint8_t usage) {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return false;
+  if (!g_keyboard_on) return false;  // the keyboard is off in this run (docs/30)
   // **Una tecla enviada**, amb els dotze mil·lisegons que espera entre prémer i deixar anar: és el que costa escriure cap a fora,
   // i el que fa que `bt type` d'una frase sigui una mesura i no una endevinalla (docs/50).
   meter::Scope metering(meter::kRadioTap);
@@ -547,12 +556,12 @@ void forget_the_device() {
 
 bool move(int8_t dx, int8_t dy) {
   hal::IBluetooth* radio = the_radio();
-  return radio != nullptr && radio->mouse_move(dx, dy);
+  return radio != nullptr && g_mouse_on && radio->mouse_move(dx, dy);
 }
 
 bool press(uint8_t buttons) {
   hal::IBluetooth* radio = the_radio();
-  return radio != nullptr && radio->mouse_press(buttons);
+  return radio != nullptr && g_mouse_on && radio->mouse_press(buttons);
 }
 
 // **Les dues portes d'una pàgina** (0.190.204): the HAL counts in signed bytes and a page counts in whatever a finger did, o sigui que
@@ -581,12 +590,26 @@ bool click_for_a_page(const char* button) {
 
 bool click(uint8_t buttons) {
   hal::IBluetooth* radio = the_radio();
-  return radio != nullptr && radio->mouse_click(buttons);
+  return radio != nullptr && g_mouse_on && radio->mouse_click(buttons);
 }
 
 uint8_t buttons() {
   hal::IBluetooth* radio = the_radio();
   return (radio != nullptr) ? radio->mouse_buttons() : 0;
+}
+
+bool keyboard_on() { return g_keyboard_on; }
+bool set_keyboard_on(bool on) {
+  g_keyboard_on = on;
+  log_printf(pal::kLogInfo, "BT", "the keyboard of this board is %s", on ? "on" : "off");
+  return g_keyboard_on == on;
+}
+bool mouse_on() { return g_mouse_on; }
+bool set_mouse_on(bool on) {
+  g_mouse_on = on;
+  if (!on) (void)press(0);  // a button left pressed is a button the other side never lets go of
+  log_printf(pal::kLogInfo, "BT", "the mouse of this board is %s", on ? "on" : "off");
+  return g_mouse_on == on;
 }
 
 uint8_t leds() {

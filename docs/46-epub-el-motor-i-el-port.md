@@ -257,6 +257,27 @@ amb l'apartada i hi ha **dues portes** que el tornen, i totes dues hi són a pos
 diu quin llibre. La prova és `test_a_window_of_an_alarm_does_not_close_the_book`, i s'ha comprovat que passa amb **qualsevol de
 les dues portes sola**.
 
+**I el llibre torna sense que el vidre se n'assabenti** (0.200.54, l'amo: *«l'EPUB posa "Opening book" cada pocs minuts degut a
+les apps cridades per alarmes … l'epub no hauria de mostrar res i l'usuari no notaria res»*). Tornar al llibre no n'hi havia prou:
+la pàgina es **repintava sencera** —el rentat d'`ui::attach()` i la pàgina de càrrega de C8— cada cop que la `battery` deia
+l'hora, i el que la persona veia era el llibre parpellejant cada deu minuts. Una finestra d'alarma no pinta el vidre, o sigui que
+**el que hi ha és exactament la pàgina que es va apartar** i no hi ha res a posar-hi:
+
+- **El nucli ho diu**: compta les passades de la pàgina abans i després de la finestra (`kernel::ui::page_paints()`), torna a
+  enganxar la vista **sense rentat** quan el número no s'ha mogut i ho diu amb `app.args.quiet` (docs/30, docs/60). La franja no
+  es toca: el nom del llibre hi era i hi és.
+- **I el fitxer fa la meitat que li toca**: amb `quiet`, `open_book` **compon la pàgina sencera i no la presenta** —el buffer ha de
+  dir la veritat, o el primer toc compondria un forat— i en acabat llença el dany amb `ui.forget_damage()`, que és el que fa que
+  el `ui.present()` del bucle (cada 50 ms) no pagui cap passada. Se salta la pàgina de càrrega (`pending` directe, docs/46 C8) i
+  el peu i la tira no tornen a dir el que ja diuen: el recompte del capítol comença de zero i hauria pintat un `0%` damunt del
+  `21%` que hi ha al vidre. **El silenci s'acaba amb el primer gest o la primera tecla**, i aleshores el peu diu el número bo.
+- **Si el prestatge és el que torna** (un llibre que no s'obre, o cap de recordat) passa el mateix: `show_shelf(why, silent)`
+  construeix la graella perquè el dit hi tingui què prémer i **tampoc no la presenta** —i en acabat el dany es llença igual—, o
+  sigui que una persona que fulleja el prestatge no el veu parpellejar cada deu minuts.
+
+La prova de tot això és la mateixa `test_a_window_of_an_alarm_does_not_close_the_book`, que des de la 0.200.54 també comprova que
+el comptador de passades **no es mou** en tota la finestra i la tornada.
+
 ### D · El que el sistema encara no té i l'EPUB demana
 
 | # | Què | Per què l'EPUB el necessita | Mida |

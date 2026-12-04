@@ -964,6 +964,12 @@ bool g_owed_paint = false;
 // damage of the page the app has just built (docs/30, docs/50).
 bool g_owe_all = false;
 
+// **Quantes vegades la pàgina ha arribat al vidre** (0.200.54): a number that only goes up, one per pass of the app's page
+// and **not per pass of the bar**, que és el que fa que el nucli pugui preguntar si una finestra ha deixat el vidre com el va
+// trobar. És el que permet que una pàgina apartada per una alarma torni **sense pintar-hi res**, que és el que l'amo va
+// demanar quan el lector ensenyava `Opening book` cada deu minuts (docs/30, docs/50, docs/60).
+uint32_t g_page_paints = 0;
+
 // **The page is under a card of the system** (0.179.22): the panel that hangs from the bar is over the view, so the frames the
 // app composes are kept in its canvas and none of them goes to the glass. The whole page is owed for the moment the card
 // goes, because what the app drew while it was out never arrived (docs/30, docs/50).
@@ -1161,6 +1167,9 @@ bool paint_root() {
     root().damage[kept++] = region;
   }
   root().damage_count = kept;
+  // **I la pàgina que ha arribat es compta** (0.200.54): una passada de la pàgina i no una de la barra, o sigui que el que compta
+  // és `paint_root` i no el `flush` del vidre (docs/30, docs/50, docs/60).
+  if (kept < count) ++g_page_paints;
   if (kept == 0 && g_owed_paint) {
     log_printf(pal::kLogInfo, "UI", "the page the glass refused is up");
   }
@@ -2422,6 +2431,8 @@ const char* splash_error_for_lua() { return splash::last_error(); }
 // **The present that keeps the boxes apart** (0.168.1), declared here because the table of the ops is filled a few lines
 // below and its body lives with the other presents of the page, after `paint_root` (docs/30).
 bool present_each(hal::UpdateMode mode);
+// **El que l'app ha dibuixat no deu res al vidre** (0.200.54): declared here because the door that publishes it is above the body.
+void forget_the_damage();
 
 // **The strip of dots of the old project, measured once** (0.112.0): the numbers are the ones its owner settled on
 // with the board in his hand —*«vull que els cercles siguin una mica mes grans, amb una vora negra i les boles
@@ -2505,6 +2516,7 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      pixel_for_lua,
                                      present_for_lua,
                                      [](uint8_t mode) { return present_each(static_cast<hal::UpdateMode>(mode)); },
+                                     forget_the_damage,
                                      present_over_for_lua,
                                      hold_page_for_lua,
                                      idle_for_lua,
@@ -10095,6 +10107,27 @@ bool present() {
   return ok;
 }
 
+// **What the app has drawn owes the glass nothing** (0.200.54): the damage of the page and of the whole tree of controls goes,
+// because every control keeps its own and composes it on the next present —so wiping the page and not the children would be one
+// pass for each control drawn before—. And a control born in this page is marked `needs_draw`, so the first present would draw
+// it and mark its box: **a pass for a foot or a ball that is already on the glass**; the buffer it holds is what composed the
+// page, and that is the truth (docs/30, docs/90).
+void forget_the_damage() {
+  if (root().bits == nullptr) return;
+  for (uint16_t i = 0; i < g_canvas_count; ++i) {
+    if (!live(static_cast<int16_t>(i))) continue;
+    g_canvases[i].damage_count = 0;
+    g_canvases[i].needs_draw = false;
+    g_canvases[i].redraw_w = 0;
+    g_canvases[i].redraw_h = 0;
+  }
+  g_owe_all = false;
+  g_owed_paint = false;
+  // **I la pàgina no deu res perquè el que hi ha al vidre és ella**: the paper is the app's and the ink on the view is the ink the
+  // glass already has, o sigui que un rentat entre dues apps no ha de passar-hi (docs/50, docs/90).
+  g_page_owes_nothing = true;
+}
+
 bool present_all(hal::UpdateMode mode) {  if (!g_attached || root().bits == nullptr) return false;
   // **A whole page under a card waits too** (0.179.22): an app that asks for a wash while the panel is out would wash the
   // card away, so the canvas is composed, the damage is dropped and the page is owed for when the card goes (docs/30).
@@ -10234,6 +10267,10 @@ bool idle() {
 // **Whether the glass is owed a page** (0.118.2): the kernel asks it every turn and only then pays for `idle()`, so a
 // turn that owes nothing costs nothing (docs/30, docs/50).
 bool owes_paint() { return g_owed_paint; }
+
+// **Quantes vegades la pàgina ha arribat al vidre** (0.200.54): the kernel reads it before and after a window of an alarm, i si
+// el número no s'ha mogut el vidre encara és la pàgina que es va apartar (docs/30, docs/60).
+uint32_t page_paints() { return g_page_paints; }
 
 void owe_the_page() { g_owe_all = true; }
 

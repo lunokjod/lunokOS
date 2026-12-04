@@ -143,6 +143,14 @@ local shelf_grid = nil
 -- davant d'un que torna enrere el demanen des de `turn_forward`/`turn_back`, que són més amunt que la funció —i a Lua un
 -- `local` que arriba després és un global per a la funció que el toca abans, que és el que va petar el primer cop— (docs/30).
 local open_chapter
+-- **A quiet return from the window of an alarm** (0.200.54): `quiet_return` is read at the start —the page comes back to a glass
+-- that still has its drawing— and **`nothing_to_paint`** holds it while it lasts: the page is composed and the damage it leaves is
+-- dropped (`ui.forget_damage`), so the `ui.present` of the loop —which is there every fifty milliseconds— pays no whole pass for a
+-- page that is already on the glass, and the foot does not paint the balls of the count again with the same numbers. It ends with
+-- the first gesture or the first key of the person. **Both are up here and not near the beginning**: in Lua a `local` that comes
+-- later is a global for the function that touches it before —`open_book` and `draw_strip` are above— (docs/30, docs/46).
+local quiet_return = false
+local nothing_to_paint = false
 local book = nil
 local chapter = nil
 local title = ''
@@ -282,6 +290,9 @@ end
 -- page) and not in a tone of its own (docs/30, docs/90, docs/92).
 local function draw_strip()
   if strip == nil then return end
+  -- **Nothing is presented while the glass is already this page** (0.200.54): the balls of the foot are the same numbers, so
+  -- painting them again is a pass over a piece of the glass to say what it already says (docs/30, docs/50).
+  if nothing_to_paint then return end
   -- **The cover has no strip of pages**: it is a picture of the book and not one of its pages (docs/46, C7).
   if cover_mode then return end
   local total = walked
@@ -299,6 +310,11 @@ end
 -- right— the end of the chapter when the page is the last one (docs/46, C5).
 local function say_foot()
   if foot == nil then return end
+  -- **And the foot does not say again what it already says** (0.200.54): the count of the chapter starts over when the page comes
+  -- back, so the `0%` of the new count would be painted over the `21%` on the glass, which is the true number of the page being
+  -- read. While the silence lasts the foot is not touched; the first gesture says it again with the good number (docs/30,
+  -- docs/46).
+  if nothing_to_paint then return end
   -- **The two words of the separator are a hyphen and not the middle dot of the paper**: the face of the system of this
   -- build is the ASCII plus the signs of a keypad and the arrows —104 glyphs since 0.158.0, see `tools/ttf_latin1.py
   -- --set signs`— and the `·` is not one of them (docs/46, D3). A Latin-1 face of the system is a decision
@@ -453,7 +469,7 @@ end
 -- it on 8/11: `attempt to call a nil value (global 'forget_page')`).
 local forget_page
 
-local function show_cover()
+local function show_cover(silent)
   if screen == nil or book == nil or cover == nil then return end
 
   cover_mode = true
@@ -483,7 +499,7 @@ local function show_cover()
   -- **A picture is not two tones**: the page that comes after it takes the wash (docs/46, C10).
   two_tone = false
   forget_page()
-  ui.present('gc16')
+  if not silent then ui.present('gc16') end
 end
 
 function forget_page()
@@ -765,7 +781,12 @@ local function open_book(one)
   console.print(string.format('reader: %s, %d chapter(s), index %d (%s), cover %s', book_title or one.title,
                               chapter_total, #toc, toc_from, cover and 'yes' or 'no'))
 
-  if not build_page(false, on_cover) then
+  -- **A return from the window of an alarm paints nothing** (0.200.54, the owner: *«l'epub no hauria de mostrar res i l'usuari no
+  -- notaria res»*): the page is composed whole —the glass has to hold it as the person left it, and the first tap has to find what
+  -- is there— but **it is not presented**, because what the glass has is already this page: the window of the alarm painted
+  -- nothing and the system brought the view back without a wash (`app.args.quiet`, docs/60). It is what keeps `Opening book` from
+  -- showing up every ten minutes (docs/30, docs/46).
+  if not build_page(false, on_cover or quiet_return) then
     epub.close()
     book = nil
     show_shelf('there is no memory for a page of this book')
@@ -774,8 +795,18 @@ local function open_book(one)
 
   -- **And it opens where it was left**: a book saved on its cover is on its cover, and one page of it is drawn first
   -- without a present, so the glass goes from the shelf to the cover and not through the first page (docs/46, C7).
-  if on_cover then show_cover() end
+  -- **I a la tornada silenciosa ni això**: the cover is already on the glass (docs/30).
+  if on_cover then show_cover(quiet_return) end
 
+  -- **And what has been drawn owes the glass nothing** (0.200.54): the buffer is the truth of the page —the next box composes
+  -- against it— but what the glass already has is this same page, so the damage composing it left is dropped and the `ui.present`
+  -- of the loop paints nothing. **The silence lasts until the person touches**: the first gesture or key ends it, and then the page
+  -- is painted as always (docs/30, docs/46).
+  if quiet_return then
+    ui.forget_damage()
+    nothing_to_paint = true
+  end
+  quiet_return = false
   return true
 end
 
@@ -1095,7 +1126,7 @@ end
 -- o sigui que el que es desa és el cercle i la pàgina torna sola (docs/30, 0.200.17).
 local shape = { focus = nil }
 
-function show_shelf(why)
+function show_shelf(why, silent)
   -- **Qui ha posat el prestatge al vidre** (0.200.44): the owner saw the shelf come back by itself a few seconds after a page was open
   -- (l'amo: *«Als pocs segons de tenir la pàgina oberta torna a Shelf ell sol?¿¿?? tens algun temporitzador?»*), and this file has no
   -- timer that shows it: what it has is six doors —the menu, the first start, a book that will not open, a chapter that will not be
@@ -1134,7 +1165,7 @@ function show_shelf(why)
       empty:place(20, 20)
     end
     screen = empty
-    ui.present('gc16')
+    if not silent then ui.present('gc16') end
     if why ~= nil then notice.put('The book would not open', why) end
     return
   end
@@ -1181,7 +1212,10 @@ function show_shelf(why)
   draw_shelf_foot(#books)
 
   screen = grid
-  ui.present('gc16')
+  -- **And a shelf that is already on the glass is not painted again** (0.200.54): the page comes back from the window of an alarm,
+  -- the grid is built so the finger has something to press, and the glass already holds exactly this —presenting it would be a
+  -- whole pass to leave the same drawing there— (docs/30, docs/46).
+  if not silent then ui.present('gc16') end
   if why ~= nil then notice.put('The book would not open', why) end
 end
 
@@ -1521,6 +1555,9 @@ local function on_gesture()
 
   local gesture = touch.gesture()
   if gesture == nil then return end
+  -- **The first gesture ends the silence** (0.200.54): from here on the page the person is looking at may change, and what is
+  -- painted is what they have to see (docs/30, docs/46).
+  nothing_to_paint = false
 
   -- **Els tres tocs són d'aquesta pàgina** (0.200.24, docs/46 C3 and D1): the system was asked for the gesture at the top of this
   -- file, so what is left is to do its two jobs here —a card that is up goes away, and a page that has the whole glass gives the
@@ -1641,6 +1678,9 @@ end
 -- is given back by the system when the app ends (docs/30, docs/46).
 button.subscribe(function(event)
   local kind, key = event.kind, event.key
+  -- **And a key ends the silence of a return as well** (0.200.54): the keys turn the page and open the menu, so what is painted
+  -- from here on is what the person asked for (docs/30, docs/46).
+  nothing_to_paint = false
   -- **A book is what the keys are for**, and the lists of it take the keys themselves (docs/46, C14 and C15).
   if book == nil or index_list ~= nil then return end
 
@@ -1694,34 +1734,47 @@ local coming_back = (app.args ~= nil) and (app.args.restore == true)
 -- **I si l'app ha arrencat amb un llibre o sense** (0.200.44): a shelf that comes back by itself is or a door of the file or a start
 -- of this app, and the two are told apart here: a start without a path is a second line of this one (docs/46, B10).
 console.print('reader: opened, path=' .. tostring(opened) .. ', back=' .. tostring(coming_back))
+-- **And whether the glass still holds the drawing of this page** (0.200.54): a page that an alarm window parked comes back to a
+-- glass nobody painted over, and what this file has to do then is **compose the page and not present it**: what is there is
+-- already what has to stay (the owner: *«l'EPUB posa "Opening book" cada pocs minuts … l'epub no hauria de mostrar res i l'usuari
+-- no notaria res»*). **It is not the same as coming back from a sleep**, where the glass has the picture of the sleep and the
+-- page has to be painted (docs/30, docs/60).
+quiet_return = coming_back and (app.args.quiet == true)
+
+-- **Quin llibre ha d'ensenyar aquesta arrencada** (docs/46, B10): el que la porta li dona, o el que es llegia quan l'app va
+-- tornar a arrencar-se sola. **El llibre es busca al prestatge i no al disc**: the books of the machine are the system's door
+-- (`epub.books`, which is the list `books` already has) i una app no camina el flaix (docs/30, docs/70); a name that is not on
+-- that list is a book that went away, i el que queda és el prestatge.
+local one = nil
 if opened ~= nil and opened ~= '' then
-  ask_for({ path = opened, title = opened:match('([^/]+)%.epub$') or opened })
+  one = { path = opened, title = opened:match('([^/]+)%.epub$') or opened }
 else
   -- **I una pàgina que torna torna al llibre que es llegia** (0.200.45, l'amo: *«l'EPUB tanca el llibre actual quan salta una
-  -- alarma»*): una finestra d'alarma aparta aquesta pàgina i la torna a arrencar amb `restore`, i el que ha de veure la persona
-  -- és la pàgina on era i no el prestatge. El camí ve del bloc `status` d'aquesta app (`remember_the_book`), o sigui que no
-  -- depèn que el nucli li passi a l'arrencada el fitxer que tenia (`AStart::path`, 0.200.45) i no es perd si una altra porta no
-  -- el porta; **on era dins del llibre ja és al fitxer de posicions** i el torna a obrir sol (docs/46, C6 i C7).
-  --
-  -- **El llibre es busca al prestatge i no al disc**: the books of the machine are the system's door (`epub.books`, which is
-  -- the list `books` already has) i una app no camina el flaix (docs/30, docs/70); a name that is not on that list is a book
-  -- that went away, i el que queda és el prestatge.
-  --
-  -- **I val per a qualsevol arrencada sense llibre** (0.200.45): the person who opens this app again wants the book they were
-  -- reading and the page where they were, and the shelf is what they get when there is no book —the first start, or after
-  -- going to the shelf, which is the one door that empties the block (docs/46, B10).
+  -- alarma»*): the path comes from this app's own `status` block, so it does not depend on the kernel handing it over at the
+  -- start (`AStart::path`); **on era dins del llibre ja és al fitxer de posicions** i el torna a obrir sol (docs/46, C6 i C7).
   local last = the_book_remembered()
-  local one = nil
-  if last ~= '' then
-    for _, there in ipairs(books) do
-      if there.path == last then one = there end
-    end
+  for _, there in ipairs(books) do
+    if last ~= '' and there.path == last then one = there end
   end
-  if one ~= nil then
-    ask_for(one)
-  else
-    show_shelf()
+end
+
+if one == nil then
+  -- **And a shelf that comes back is the same shelf** (0.200.54): the glass that was parked held it —the app builds its cells again
+  -- so the finger has something to press— and the same rule as the book holds: compose and do not present, or the person browsing
+  -- the shelf sees it flash every ten minutes (docs/30, docs/46).
+  show_shelf(nil, quiet_return)
+  if quiet_return then
+    ui.forget_damage()
+    nothing_to_paint = true
   end
+elseif quiet_return then
+  -- **The loading page only when there is someone to look at it** (0.200.54): `Opening book...` is a page —a canvas of the whole
+  -- glass presented at once—, so a quiet return skips it and opens the book in the next turn, which is the way it always goes
+  -- (`pending`, docs/46 C8). That page is what the owner saw every ten minutes.
+  console.print('reader: back to ' .. one.path .. ' with nothing to paint')
+  pending = one
+else
+  ask_for(one)
 end
 
 -- **Les tres portes del comiat** (docs/30, docs/40): the ring of the shelf is saved here as well, because an app does not

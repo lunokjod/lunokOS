@@ -7,6 +7,7 @@
 
 #include "kernel/cfg.h"
 #include "kernel/led.h"
+#include "kernel/touch.h"
 #include "kernel/lock.h"
 #include "kernel/splash.h"
 #include "kernel/ui.h"
@@ -720,6 +721,28 @@ int64_t the_hour_of_a_sleep(int64_t at_epoch_ms) {
   return at_epoch_ms;
 }
 
+namespace {
+
+// **I el vidre que surt d'una dormida recupera la seva vora** (0.200.55, l'amo: *«el panell tàctil no respon després d'un sleep a
+// vegades»*): a light sleep —the nap of the wait and the one an app asks for— arms the line of the panel as a **level** wake
+// (`gpio_wakeup_enable` writes the pin's `int_type`, and no disarming puts the falling edge back). The board puts the register it
+// saved (`Esp32Power::rest_the_lines`), and that is not the whole restore: the driver's `gpio_config` plus the enable of the
+// interrupt is, and the two are not the same call. **Before this there were three exits from a light sleep and only one of them
+// asked the glass** (the nap of the loop, and only with «Wake on touch» on), so the panel could come back with a level interrupt on
+// a line the chip holds low under a finger —a storm, and a glass that answers nothing until the next boot— or with the rate the
+// sleep left on it. Every way out of a light sleep passes here now, and the one call is this (docs/50, docs/95).
+void the_glass_has_woken_up() {
+  touch::rearm();
+  // **I es diu una vegada per run** (0.200.55): a nap happens many times a second, i una línia per dormida és un registre que ningú no
+  // pot llegir; el que una persona vol saber és **si** aquesta placa ho torna a fer, i amb una vegada n'hi ha prou.
+  static bool said = false;
+  if (!said) {
+    said = true;
+    log_printf(pal::kLogDebug, "POWER", "the glass's line is a falling edge again after the light sleep");
+  }
+}
+
+}  // namespace
 bool sleep(hal::SleepMode mode, int64_t at_epoch_ms) {
   // **A sleep is a call that does not come back until the board wakes**, so it is measured whole
   // (docs/30, docs/50).
@@ -860,6 +883,11 @@ bool sleep(hal::SleepMode mode, int64_t at_epoch_ms) {
   // measured: a sleep is exactly when the chip's own counter drifts, and a board with a clock
   // chip has a better hour than its counter does (docs/60).
   if (g_clock != nullptr) g_clock->resync();
+  // **I la tercera sortida d'un son lleuger: la que una app demana** (0.200.55): `power.sleep({mode='light'})` arma les mateixes portes
+  // que la becaina —és el mateix `open_the_nap_doors`— i fins ara era l'única que no demanava res al vidre en tornar, o sigui que el
+  // panell es podia quedar amb una interrupció de nivell o amb el ritme del son. El son profund no hi és: és un reinici i `kernel::boot`
+  // torna a obrir el tàctil sencer (docs/50, docs/60, docs/95).
+  if (mode == hal::SleepMode::kLight) the_glass_has_woken_up();
   report_wake(false);
   // **I el despertar tapa la pantalla si la persona ho ha demanat** (0.189.150): a flag and not a call, perquè som a dins
   // d'un torn i obrir una app tanca la que hi ha, que és una cosa que el nucli fa entre torns i no des de dins de la crida
@@ -1175,6 +1203,7 @@ bool nap(int32_t wait_ms) {
   return true;
 }
 
+
 // **El pany del torn, i el xip que dorma sol** (0.190.178, l'amo: *«activem el lightsleep automàtic d'idf»*): les preguntes són les de
 // sempre —el commutador, el dit, el port cedit, els deu segons de silenci de la consola i una placa que en sàpiga—, però el que es fa
 // amb la resposta no és dormir: és **obrir les portes de la placa i marxar a la cua**. La gestió de potència del xip mira el pany abans
@@ -1208,6 +1237,7 @@ int32_t open_the_sleep(int32_t wait_ms) {
     // esperada aquí mateix. El que torna és zero perquè el temps ja s'ha gastat, i el que qui espera llegeix a la cua és el que hagi passat
     // mentre dormia (docs/50, docs/85).
     if (!g_power->nap(asked)) return 0;
+    the_glass_has_woken_up();
     g_napped = true;
     ++g_nap_run;
     ++g_nap_seen;
@@ -1223,6 +1253,10 @@ void close_the_sleep(int64_t waited_ms) {
   if (!g_sleep_is_open) return;
   g_sleep_is_open = false;
   g_power->close_the_nap_doors();
+  // **I la línia del vidre, que és l'altra meitat del desarmat** (0.200.55): `close_the_nap_doors` torna el registre que la placa va
+  // desar; el que la deixa com una vora de baixada de debò és el controlador, i això és el que passa per aquí a cada sortida d'una
+  // dormida que hagi dormit algú (docs/50, docs/95).
+  if (waited_ms >= kNapLeastMs) the_glass_has_woken_up();
   // Una espera que no arriba al mínim no ha dormit ningú, i comptar-la seria fer créixer l'escala d'una placa que no ha dormit mai
   // (0.190.70) (docs/95).
   if (waited_ms < kNapLeastMs) return;

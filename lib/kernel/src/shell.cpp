@@ -3367,7 +3367,8 @@ bool g_run_wanted_back = false;
 static char g_switches_of_this_start[48] = {0};
 
 bool run_app(const char* id, const char* open_path, bool restore = false, bool splash = true,
-             const alarms::Entry* alarm = nullptr, int64_t late_ms = 0, bool wash = false) {
+             const alarms::Entry* alarm = nullptr, int64_t late_ms = 0, bool wash = false,
+             bool quiet = false) {
   // **A start needs the interpreter, and the one in front still has it** (0.166.3): `luabind::start` answers no while a
   // state is alive —`if (g_state != nullptr) return false`—, so `run <id>` asked for while an app was in front said
   // `cannot start the interpreter` **for every app of the disk**, which a person reads as a name that does not resolve
@@ -3451,8 +3452,13 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
     }
   }
 #endif
-  bar::title(target.title);
-  if (!shows_a_picture) bar::flush();
+  // **And a page that comes back in silence does not touch the strip either** (0.200.54): the strip already says the name of the
+  // page —it never stopped saying it, because the window does not announce itself—, so putting the name of the manifest there
+  // and then the one of the app is **two passes of ink** to leave the same thing (docs/30, docs/50, docs/60).
+  if (!quiet) {
+    bar::title(target.title);
+    if (!shows_a_picture) bar::flush();
+  }
 
   // The app gets a view of its own, white and with nothing pending; the glass is
   // not touched until it presents (docs/30).
@@ -3462,7 +3468,10 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // whole panel a few lines below, so the clean page of the app that has just gone was a whole `gc16` and its 290 to 450 ms
   // painting a page that nobody was going to see. The view is the same white one and the page the app draws is owed whole
   // and clean by `owe_the_page()`, which is the pass that takes the picture away (docs/30, docs/50).
-  if (shows_a_picture) {
+  // **And a page that comes back to a glass which is still its own washes nothing** (0.200.54): the window of an alarm paints
+  // nothing, so what is on the glass is the page that stepped aside, and a wash between two apps would be a whole pass to leave
+  // the same drawing there —which is what the owner saw as `Opening book` every ten minutes— (docs/30, docs/50, docs/60).
+  if (shows_a_picture || quiet) {
     ui::attach_under_a_picture();
   } else {
     ui::attach();
@@ -3547,6 +3556,10 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // True when the app is being brought back from a sleep: it is how an app knows
   // to read what it saved instead of starting from nothing (docs/90).
   boot.args_restore = restore;
+  // **And whether the glass is still its own** (0.200.54): the page comes back to a glass that already has its drawing, and an
+  // app that knows it must not present anything —the reader does not say `Opening book` again, nor composes the page— (docs/30,
+  // docs/60).
+  boot.args_quiet = quiet;
   // **I els poders d'administrador, que són del manifest i d'ingú més** (0.189.99): the machine is built with them or
   // without them, and it says so once in the log —an app that changes the system should be possible to find in a log
   // without reading its own page— (docs/30, docs/40).
@@ -6534,7 +6547,7 @@ bool start_a_page(const AStart& start) {
     default: g_start_detached = of_the_chain; break;
   }
   const bool started =
-      run_app(start.id, start.path, start.come_back, start.card, start.alarm, start.late_ms, start.wash);
+      run_app(start.id, start.path, start.come_back, start.card, start.alarm, start.late_ms, start.wash, start.quiet);
   g_start_detached = was;
   return started;
 }
@@ -6606,10 +6619,11 @@ bool run_window(const char* id, const alarms::Entry& entry, int64_t late_ms) {
   // **I la finestra no hereta el tàctil de la pàgina de sota** (0.189.100): the same rule as a start —a finger that is down
   // and the tap the queue still owed are the page's that is being covered, not this one's (docs/30, docs/50).
   touch::forget_the_page_before();
-  bar::title(boot.app_title);
-  // **And the name before the window costs anything**, the same rule as a start (0.179.27): the title of an alarm
-  // window is on the strip while the text of it is being compiled, and not after its page (docs/30, docs/60).
-  bar::flush();
+  // **And the strip does not say whose the window is** (0.200.54, the owner: *«l'usuari no notaria res»*): the strip used to
+  // carry the name of the app of the alarm while the window lasted, and that is **a whole pass of ink twice** —the name of the
+  // window and, on the way back, the name of the page— at a moment when the glass has to say nothing about anybody: a window is
+  // not a page, what is on the glass is the page that stepped aside and its name is already there. A `raise` does say the name,
+  // because that one is a page (docs/30, docs/50, docs/60).
 
   // **I el que l'app diu va al registre i no al prompt** (0.190.65): dins una finestra no hi ha ningú llegint la consola —el
   // prompt és de la persona i el que hi hagués s'hi barrejaria—, i tirar les seves paraules és pitjor que portar-les al registre

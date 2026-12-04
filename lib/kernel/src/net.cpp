@@ -1233,6 +1233,12 @@ void boot(hal::IPlatform& platform) {
   ops.stored_ssid = &stored_ssid;
   ops.scan_record = &scan_record;
   ops.forget = &forget;
+  // **La llista, per a l'app del wifi** (0.200.56): the names it shows and the one that worked last, i el que en treu una de la llista i
+  // de la còpia del driver (`forget_named`, que és el camí del `wifi forget <nom>`) (docs/30, docs/50).
+  ops.known_count = &network_count;
+  ops.known_at = &network_at;
+  ops.known_last = &network_last;
+  ops.forget_named = &forget_named;
   ops.ntp_start = &ntp;
   ops.http_get = &http_get;
   ops.http_post = &http_post_app;

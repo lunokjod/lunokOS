@@ -138,6 +138,13 @@ bool radio_is_working();
 // que un mapa que ha canviat deixa un vincle que parseja el que li arriba amb el mapa vell. Això esborra els vincles d'aquesta banda i
 // tanca l'enllaç; **treure l'aparell de la llista de l'altre costat ho ha de fer una persona** (docs/50).
 void forget_the_device();
+// **El teclat i el ratolí, un a un** (0.200.58, l'amo: *«i activar/desactivar teclat i mouse en mode dev»*): el mapa de reports
+// porta els dos i no canvia, o sigui que el commutador diu **si aquesta placa escriu per aquell costat**. Apagar el ratolí deixa
+// anar els botons abans, que un botó premut és un botó que l'altre costat no deixa anar mai (docs/30, docs/50).
+bool keyboard_on();
+bool set_keyboard_on(bool on);
+bool mouse_on();
+bool set_mouse_on(bool on);
 bool move(int8_t dx, int8_t dy);
 bool press(uint8_t buttons);
 bool click(uint8_t buttons);

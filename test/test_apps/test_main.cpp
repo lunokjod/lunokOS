@@ -982,6 +982,87 @@ void test_the_files_walks_the_tree_with_a_finger(void) {
   kernel::boot(hal::platform());
 }
 
+// **La llista de xarxes i el dit** (0.200.58, l'amo: *«scan wifi amb botons? FES UNA LLISTA UI»*): the rows of the wifi page are
+// **entries of a `ui.list`** —controls the app builds— and not buttons with the face of a list, which was what the first
+// version of the page had, and not rows of data either, because a row of data takes no tap at all (docs/30 § «`ui.list` amb
+// entrades»). The case is the one thing that cannot be seen without a board: the box the app says (`wifi: list x,y wxh, row
+// n`), a finger in the middle of the first row, and the page of that network on the glass as a view on top of the list.
+void test_the_list_of_networks_takes_the_finger_on_its_rows(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+
+  storage->remove("/apps/wifi/wifi.lua");
+  storage->remove("/apps/wifi/manifest.json");
+  storage->remove("/apps/wifi");
+  storage->mkdir("/apps/wifi");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/wifi/wifi.lua", "/apps/wifi/wifi.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/wifi/manifest.json", "/apps/wifi/manifest.json"));
+
+  // **La placa amb el panell i amb la ràdio**: the list is the networks the board knows, i la que sap arriba pel `wifi add`
+  // del prompt, que és una porta que la persona té de debò (docs/30, docs/85).
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  opts.wifi_absent = false;
+  opts.wifi_ms = 20;
+  emu::set_options(opts);
+  close_any_app();
+  kernel::boot(hal::platform());
+  TEST_ASSERT_NOT_NULL(hal::platform().touch());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  close_any_app();
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+
+  pump_captured(40, g_out, sizeof(g_out), "wifi forget");
+  pump_captured(80, g_out, sizeof(g_out), "wifi add casa secret");
+
+  // **On és la llista i quant fa una fila, dit per l'app** (docs/85): a case that guessed a corner would be measuring the
+  // layout of the day it was written.
+  pump_captured(120, g_out, sizeof(g_out), "run wifi");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("wifi", kernel::shell::app_id(), g_out);
+  const char* geometry = strstr(g_out, "wifi: list ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(geometry, g_out);
+  int lx = 0;
+  int ly = 0;
+  int lw = 0;
+  int lh = 0;
+  int row = 0;
+  int rows = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(6, sscanf(geometry, "wifi: list %d,%d %dx%d, row %d, %d row(s)", &lx, &ly, &lw, &lh,
+                                          &row, &rows), geometry);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, rows, geometry);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(row, lh, geometry);
+
+  // **Un dit al mig de la fila obre la pàgina d'aquella xarxa, i és una vista a sobre de la llista**: the name of the row is
+  // `casa`, the page says which network it is, and the app counts one view, which is what a pinch can give back (docs/30).
+  // **El número de l'app és el de la vista i el dit del vidre compta des de la barra** (0.192.28): the forty-eight rows of the
+  // bar come off a finger that lands on the page.
+  const uint16_t bar_rows = static_cast<uint16_t>(kernel::ui::canvas().y);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(lx + lw / 2),
+                                      static_cast<uint16_t>(bar_rows + ly + row / 2)));
+  pump_turns(40);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wifi: page of casa, saved, 1 view(s)"), g_out);
+
+  close_any_app();
+  storage->remove("/apps/wifi/wifi.lua");
+  storage->remove("/apps/wifi/manifest.json");
+  storage->remove("/apps/wifi");
+  pump_captured(80, g_out, sizeof(g_out), "wifi forget");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **La porta d'un secret, des de Lua** (0.190.258): `crypto.random`, `crypto.key`, `crypto.seal` i `crypto.open`, que és el
 // que l'app `password` demana al sistema i l'única cosa que li demana. El cas aguanta el contracte i els motius: la clau és
 // de 64 bytes, un bloc torna amb la seva clau, el mateix text segellat dues vegades són dos blocs (el nonce és nou), un byte
@@ -18517,6 +18598,10 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   TEST_ASSERT_EQUAL_STRING_MESSAGE("reader", kernel::shell::app_id(), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: opened, path=/littlefs/epub/la-vaca-cega.epub, back=false"), g_out);
 
+  // **And the count of the passes of the page, taken before the alarm** (0.200.54): what is proved below is that **not one more
+  // happens** —neither the window nor the return of the page paints anything— (docs/30, docs/60).
+  const uint32_t paints_before = kernel::ui::page_paints();
+
   hal::IClock* clock = hal::platform().clock();
   TEST_ASSERT_NOT_NULL(clock);
   alarms::Spec spec;
@@ -18535,8 +18620,32 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "back=true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: La vaca cega, 2 chapter(s)"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "reader: the shelf"), g_out);
+  // **And nothing reached the glass** (0.200.54, the owner: *«l'epub no hauria de mostrar res i l'usuari no notaria res»*): the
+  // window paints nothing, the page comes back to a glass that still has its drawing, and the reader composes the page without
+  // presenting it. The count of the passes of the page is what says so, and not a line of the log (docs/30, docs/60).
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(paints_before, kernel::ui::page_paints(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "and the glass is still its own"), g_out);
+  // **And the reader did not go through the loading page**: the line says it opened the book with nothing to paint, and the one
+  // of `Opening book...` is not there because that way paints a whole canvas (docs/46, C8).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "with nothing to paint"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING_MESSAGE("reader", kernel::shell::app_id(), g_out);
+
+  // **And the first finger of the person paints again** (0.200.54): the silence is a silence and not a page that has forgotten
+  // how to draw —a drag to the left turns the page and the glass takes it, so the count moves— and a page that stayed quiet
+  // for ever is the failure this half of the case would catch (docs/30, docs/46 C3).
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const uint32_t paints_of_the_silence = kernel::ui::page_paints();
+  TEST_ASSERT_TRUE(panel->finger_down(0, 400, 400));
+  pump_turns(20);
+  TEST_ASSERT_TRUE(panel->finger_move(0, 320, 400));
+  pump_turns(20);
+  TEST_ASSERT_TRUE(panel->finger_move(0, 240, 400));
+  pump_turns(20);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(600);
+  TEST_ASSERT_GREATER_THAN_UINT32_MESSAGE(paints_of_the_silence, kernel::ui::page_paints(), g_out);
 
   // **I una arrencada de després, sense cap finestra pel mig, també és el llibre** (0.200.45, l'amo: *«el llibre que estava
   // obert a la pàgina»*): el que la persona va deixar obert és el que vol veure quan torna a l'app, i el prestatge és el que hi
@@ -23327,6 +23436,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_disk_says_who_opens_a_file);
   RUN_TEST(test_an_app_hands_a_file_to_the_app_it_asked_for);
   RUN_TEST(test_the_files_walks_the_tree_with_a_finger);
+  RUN_TEST(test_the_list_of_networks_takes_the_finger_on_its_rows);
   RUN_TEST(test_the_crypto_door_seals_opens_and_says_why_not);
   UNITY_END();
   return 0;

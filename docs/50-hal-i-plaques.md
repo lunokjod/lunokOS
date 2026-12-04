@@ -1287,6 +1287,32 @@ el son profund també llegeix, o sigui que una becaina que deixés la consola ar
 ja no és —i el compte del temporitzador es posa a zero amb ells (`esp32_note_wake_cleared`), o el `disarm` de després demanaria al xip
 que tragués una cosa que ja no hi és— (docs/60, docs/95).
 
+### Els camins de la dormida, i el tàctil (0.200.55)
+
+**L'amo: *«revisa tots els camins d'apagada per sleep (hauria d'haver un sol camí!)»*.** Hi havia **cinc** maneres de baixar la placa i
+el panell es tornava a posar de **tres** maneres diferents, una de les quals estava lligada a un commutador que no hi té res a veure. La
+taula, que és la que aquesta versió deixa escrita perquè no es torni a descosir:
+
+| camí | qui el demana | què fa al tàctil en baixar | què li fa en tornar |
+|---|---|---|---|
+| **la becaina del torn** (`open_the_sleep` + `close_the_sleep`) | el bucle, quan no té res a fer | `open_the_nap_doors` arma **totes** les línies (el vidre inclòs) pel **nivell**; `rest_the_lines` en surt posant el registre de tipus que va desar | **`power::the_glass_has_woken_up`** → `touch::rearm` |
+| **la becaina que el xip fa sol** (`esp_pm` + el pany `the_doors_are_shut`) | l'IDF, dins del `pop`, amb les portes obertes | les mateixes (les obre el camí de dalt) | el mateix `close_the_sleep` |
+| **la becaina que demana una app** (`power.sleep{mode='light'}`) | una app | `Esp32Power::sleep` → `open_the_nap_doors` (les mateixes portes) | **el mateix** `the_glass_has_woken_up`, des de `request_sleep` |
+| **el son profund** (`SleepMode::kDeep`) | la política d'oci, una alarma, `power.sleep` | `T5S3`: amb *Wake on touch* apagat, `sleep_now` (el xip s'adorm) **i el reset subjectat**; amb el commutador encès, el xip es queda despert i escombrant; `Paper`: els rails del panell baixen | **és un reinici**: `hold_the_power` deixa anar els panys i fa el pols del reset, i `Gt911::probe` torna a obrir el vidre sencer |
+| **l'apagada** (`power_off`) | la persona | `Paper`: `glass_->rest()` i els rails a zero (el GT911 perd el corrent); `T5S3`: el `BATFET` | el botó, i una arrencada en fred |
+
+**I la regla que en surt és una**: **el que arma una línia pel nivell és el camí de la placa, i el que la torna a fer una vora de baixada
+és el controlador, en un sol lloc** (`kernel::power::the_glass_has_woken_up`, que crida `touch::rearm`). Abans hi havia tres sortides d'un
+son lleuger i només una demanava res al vidre —la becaina del bucle, i **només amb «Wake on touch» encès**—, i la T5S3 (on `can_nap()` és
+fals, o sigui que l'única dormida lleugera possible és la que demana una app) era justament la banda on aquesta crida no passava mai. El
+registre ho diu una vegada per run: `POWER: the glass's line is a falling edge again after the light sleep` (docs/50, docs/60, docs/95).
+
+**I el que el xip contesta quan encara no ha carregat la seva configuració no s'hi escriu a sobre** (0.200.55): the controller a deep
+sleep left asleep answers at `0x8140` before it has loaded `0x8047`, so the block read back is a hundred and eighty-six zeros —and the
+driver used to write the checksum of that empty block and the `fresh` byte that makes it the chip's own, asking for a rate and a line mode
+it could not take. `Gt911::set_config_byte` now refuses a block that is not a configuration (`x_max` or `y_max` zero), says it once
+(`TOUCH: the glass has no configuration to change yet`) and leaves the unit's own settings alone (docs/50, docs/95).
+
 **I el son profund no l'escolta mai, la becaina sí** (0.190.152, l'amo: *«l'UART si que ha de despertar el lightSleep, si no no es pot
 usar la shell per serial (es menja caràcters) pero no de DeepSleep»*). Són dues preguntes i les dues s'han de fer per separat: el
 **commutador** de la pestanya Battery (`cfg.uart_wake`, clau `uartwake`, `cfg uartwake on|off`) diu si la persona vol que el cable

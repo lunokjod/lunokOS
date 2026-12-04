@@ -31,7 +31,9 @@ bool available();
 void poll();
 
 // **Tornar-li la línia al panell després que el xip hagi dormit** (0.190.74): a light sleep arms that GPIO as a level wake and the edge the
-// driver installed does not come back by itself; this puts it back, and a glass with no line does nothing (docs/50, docs/95).
+// driver installed does not come back by itself; this puts it back, and a glass with no line does nothing. **It is called from one place
+// only** (0.200.55): `power::the_glass_has_woken_up`, the exit of every light sleep —the nap of the turn, the one the chip takes by itself
+// and the one an app asks for—, because there were three ways out and one of them asked the glass (docs/50, docs/95).
 void rearm();
 
 // **El règim dels escombrats, aplicat a l'instant** (0.190.107): the switch of the Input tab says whether the glass drops its scans when

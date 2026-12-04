@@ -358,6 +358,12 @@ struct CfgOps {
   // fa becaines— i es desa com tots els altres (docs/30, docs/50).
   bool (*bt_on)();
   bool (*set_bt_on)(bool on);
+  // **El pany de la ràdio del wifi** (0.200.56): **el mateix que la clau del panell desplegable de la barra** (l'amo: *«aquest candau és el
+  // mateix que el del panell desplegable superior»*), o sigui `cfg::wifi_on`/`cfg::set_wifi_on`, que és el que també fa `cfg wifi on|off`.
+  // Encendre'l aixeca la ràdio de debò i, si no arrenca, el pany **no es queda encès** i ho diu el registre; apagar-lo deixa anar el que hi
+  // hagués. No és «connectat»: és «la ràdio pot treballar» (docs/30, docs/50).
+  bool (*wifi_on)();
+  bool (*set_wifi_on)(bool on);
   // **Què és aquesta placa per a un altre aparell ja no es tria** (0.191.0): `bt_mode`/`set_bt_mode` vivien aquí perquè el mode es desava a
   // la botiga, i la placa publica sempre el teclat i el ratolí; el commutador és `bt_on`/`set_bt_on` i prou (docs/30, docs/50).
   // **El nivell del registre** (0.190.89): the row of the System tab, a word of four —`debug`, `info`, `warn`, `error`— read by the ring
@@ -410,6 +416,40 @@ struct BtOps {
   // escrivint al buit (docs/30, docs/50). **I des de la 0.191.0 es pot preguntar per un dels dos** —`'keyboard'` o `'mouse'`, i cap dels
   // dos vol dir «algun»—, perquè la placa en publica dos i l'altre cap pot encendre'n un i no l'altre (docs/30).
   bool (*ready)(const char* which);
+  // **Els dos serveis que el costat dispositiu pot oferir a més del teclat** (0.200.57): the battery level (Battery Service) i la
+  // consola del sistema (Nordic UART Service). Cadascun es pot encendre i apagar, i el que torna és el que queda (docs/30, docs/50).
+  bool (*battery_on)();
+  bool (*set_battery_on)(bool on);
+  bool (*console_on)();
+  bool (*set_console_on)(bool on);
+  // **El teclat i el ratolí, un a un** (0.200.58): the report map of this board carries both and does not change, so these two say
+  // **whether the board writes through one of them** (docs/30, docs/50).
+  bool (*keyboard_on)();
+  bool (*set_keyboard_on)(bool on);
+  bool (*mouse_on)();
+  bool (*set_mouse_on)(bool on);
+  // ---- l'amfitrió (0.200.57) ----
+  //
+  // **L'altra direcció**: the board is the host and somebody else's keyboard writes into the system. La pàgina del bluetooth és qui
+  // ho demana, i les crides són les mateixes que les del prompt (`bt host …`) (docs/30, docs/50).
+  bool (*can_host)();
+  bool (*host_on)();
+  bool (*host_is_up)();
+  bool (*set_host_on)(bool on);
+  bool (*host_connected)();
+  bool (*host_remembers)();
+  bool (*host_reconnect)();
+  void (*host_forget)();
+  // **Un aparell de l'exploració**, tal com el va sentir la ràdio: this library knows nothing of `bt::Peer`, o sigui que els camps que
+  // una pàgina necessita viatgen aquí i no el struct del nucli (docs/20, docs/30).
+  struct Peer {
+    char name[25];
+    int8_t rssi;
+    bool hid;
+  };
+  // **Explorar i esperar**: omple `out` i torna quants n'hi ha; és la crida que bloqueja el que la demana, i la pàgina ho diu abans.
+  uint8_t (*host_scan)(uint32_t ms, Peer* out, uint8_t cap);
+  bool (*host_pair)(uint8_t index);
 };
 void set_bt_ops(const BtOps& ops);
 
@@ -557,6 +597,14 @@ struct NetOps {
   // One entry of the last finished scan, for an app that wants to show a list.
   bool (*scan_record)(uint32_t index, char* ssid, size_t cap, int32_t& rssi);
   bool (*forget)();
+  // **La llista de xarxes que la placa sap** (0.200.56): the wifi app shows them and forgets them one by one, i el que una persona ha
+  // desat no s'ha de poder veure només pel prompt. `known_count` i `known_at` són la llista (amb la clau, que és el que `wifi` ja ensenya),
+  // `known_last` és el punter de la que va funcionar l'última i `forget_named` en treu una de la llista i de la còpia del driver (docs/30,
+  // docs/50).
+  uint8_t (*known_count)();
+  bool (*known_at)(uint8_t index, char* ssid, size_t cap, char* pass, size_t pass_cap);
+  int8_t (*known_last)();
+  bool (*forget_named)(const char* ssid);
   // Sets the clock from a time server; the answer is `true` when the clock is set
   // (docs/30, docs/60).
   bool (*ntp_start)(const char* server, uint32_t timeout_ms);
@@ -1013,6 +1061,10 @@ struct UIOps {
   // air between them (docs/30, docs/50). The quality is the byte of `hal::UpdateMode`, which this library does not name
   // (it includes no HAL) and the kernel turns back into its own.
   bool (*present_each)(uint8_t mode);
+  // **What the app has drawn owes the glass nothing** (0.200.54): a page that comes back to a glass which still has its drawing
+  // says this after composing it, so the `present` of its loop pays no pass for a page that is already there. It is what makes
+  // the window of an alarm invisible (docs/30, docs/60).
+  void (*forget_the_damage)();
   // **Les caixes de la pàgina i el deute de la pàgina encara per pagar** (0.189.38): the present of an app that is starting
   // over the picture its manifest names —the bar of a progress grows on the splash and the page arrives whole when the app
   // is ready—. False when there is no page behind it, the same answer `present` gives (docs/30, docs/50).
@@ -1594,6 +1646,7 @@ struct Boot {
         args_source(nullptr),
         args_flags(""),
         args_restore(false),
+        args_quiet(false),
         admin(false) {}
 
   const char* board;       // the board name from platformio.ini, or "emulator"
@@ -1616,6 +1669,11 @@ struct Boot {
   // True when the system is bringing the app back from a sleep, so the app knows
   // to read what it saved before going down (docs/30, docs/90).
   bool args_restore;
+  // **And whether the glass still holds the drawing of this page** (0.200.54): a page that was parked for the window of an alarm
+  // comes back to a glass nobody painted over, and an app that knows it has nothing to present: what is there is already what has
+  // to stay (docs/30, docs/60). It is the difference between coming back from a sleep —the glass has the picture of the sleep and
+  // it has to be painted— and coming back from a window, which has none.
+  bool args_quiet;
   // **Whether this machine is an administrator's** (0.189.99): true when the manifest of the app says `"admin": true`, and
   // it is what puts the `admin` table in the state before a single line of the app runs. **It is not a permission an app
   // can ask for at run time**: the table is created or it is not, and a page without the key gets a nil where the others

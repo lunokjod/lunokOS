@@ -422,6 +422,12 @@ void deliver_alarms() {
   // s'heretés fos el cable de la finestra, la pàgina tornaria al fons i el registre diria `goes to the background (user choice)`
   // d'una elecció que no ha fet ningú. El cable viatja amb l'apartada, com la consola de la cadena (docs/30, docs/60).
   bool parked_detached = false;
+  // **And whether the glass moved while the window was there** (0.200.54): the window of an alarm paints nothing —its view is
+  // the one of the page that stepped aside, and its hook only does its work—, so the usual case is a glass that has not moved
+  // and a page that can come back **without painting anything** (the owner: *«l'epub no hauria de mostrar res i l'usuari no
+  // notaria res»*). It is read with the count of the passes of the page, which does not count the ones of the bar: the title of
+  // the window on the strip is not a reason to paint the page below it again (docs/30, docs/50, docs/60).
+  bool painted = false;
   // **Qui la va apartar**: la pàgina torna igual, però la línia del registre ha de dir si ho va fer un tick o una alarma (docs/30).
   const char* parked_tag = "ALARM";
   while (alarms::take_due(now, entry)) {
@@ -514,11 +520,20 @@ void deliver_alarms() {
         shell::close_app(/*say=*/false);
         log_printf(pal::kLogInfo, tag, "the page of %s steps aside for the window", parked);
       }
+      // **I la pàgina, comptada com el nucli sap comptar-la** (0.200.54): the number of the glass's passes is a door of `ui`, and `ui` is
+      // a library that the four boards with no panel do not build at all —so the measurement is the band's and the answer on those is the
+      // honest one: a window on a board with no glass paints nothing and the page below it is untouched (docs/30, docs/50).
+#if LUNOK_GLASS
+      const uint32_t paints_before = ui::page_paints();
+#endif
       if (shell::run_window(entry.app, entry, late)) {
         log_printf(pal::kLogInfo, tag, "%u delivered to %s in a window (%lld ms late)",
                    static_cast<unsigned>(entry.id), entry.app,
                    static_cast<long long>(late));
       }
+#if LUNOK_GLASS
+      if (ui::page_paints() != paints_before) painted = true;
+#endif
     }
     now = clock_mono();
   }
@@ -530,10 +545,15 @@ void deliver_alarms() {
     // **I el fitxer que tenia obert**, que és el que fa que un llibre torni a ser el mateix llibre i no el prestatge (0.200.45).
     back.path = (parked_path[0] != '\0') ? parked_path : nullptr;
     back.come_back = true;
+    // **And the glass is still its own when nobody painted on it** (0.200.54): the page comes back to the drawing it left, and
+    // what the app does with that is the app's —the reader presents nothing and the person never sees `Opening book`— (docs/30,
+    // docs/60).
+    back.quiet = !painted;
     back.wire = parked_detached ? shell::Wire::kDetached : shell::Wire::kAttached;
     if (shell::start_a_page(back)) {
-      log_printf(pal::kLogInfo, parked_tag, "the page of %s is back%s%s", parked,
-                 (parked_path[0] != '\0') ? " on " : "", (parked_path[0] != '\0') ? parked_path : "");
+      log_printf(pal::kLogInfo, parked_tag, "the page of %s is back%s%s%s", parked,
+                 (parked_path[0] != '\0') ? " on " : "", (parked_path[0] != '\0') ? parked_path : "",
+                 (!painted) ? ", and the glass is still its own" : "");
     } else {
       log_printf(pal::kLogWarn, parked_tag, "the page of %s did not come back", parked);
     }
@@ -1240,15 +1260,11 @@ void poll() {
     take_the_turn();
     power::close_the_sleep(pal::system().millis() - waited_from_ms);
     power::note_the_nap_end(woke);
-#if LUNOK_GLASS
-    // **I la línia del panell torna a ser una vora de baixada** (0.190.74): the nap arms that GPIO as a level wake and the chip leaves it
-    // that way; without this the glass answers nothing after the first nap —which is exactly what happened twice on the Paper— (docs/50).
-    // **Però només si el tàctil és una porta de la becaina** (0.190.167, el registre de la M5 Paper del 21/11: `I (39632) gpio:
-    // GPIO[36]| InputEn: 1 …` set vegades en quatre-cents mil·lisegons): amb *Wake on touch* apagat —que és com ve de sèrie— el nap no toca
-    // aquell pin i el que cal no és refer-lo sinó no fer-hi res, o sigui que el que era una crida per torn és una crida al torn que en té
-    // (docs/50, docs/60, docs/95).
-    if (napping > 0 && power::wake_on_touch()) touch::rearm();
-#endif
+    // **I la línia del panell no es pregunta aquí** (0.200.55): the nap arms that GPIO as a level wake and the chip leaves it that way,
+    // and without the restore the glass answers nothing after the first nap —which is exactly what happened twice on the Paper—
+    // (docs/50). It is asked from `power::close_the_sleep` and `power::request_sleep` (`power::the_glass_has_woken_up`), which are the
+    // exits of **all three** light sleeps and not just this one; the gate that lived here —only with *Wake on touch* on— is what left
+    // the panel with the interrupt of a nap it never undid (l'amo: *«el panell tàctil no respon després d'un sleep a vegades»*).
   }
   if (woke) {
     ++g_turns_with_event;

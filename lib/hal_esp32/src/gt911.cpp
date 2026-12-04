@@ -193,7 +193,7 @@ bool Gt911::probe() {
   unit_rate_ = static_cast<uint8_t>(config[kConfigScanRate] & 0x0Fu);
   quiet_rate_ = static_cast<uint8_t>((kGt911QuietHz > 5u) ? (kGt911QuietHz - 5u) : 0u);
   hertz_ = 5u + unit_rate_;
-  set_interrupt_mode(kInterruptLowLevel);
+  const bool the_mode_is_ours = set_interrupt_mode(kInterruptLowLevel);
   // **Una placa que acaba d'encendre's deu el primer gest a qui la mira** (0.200.19, l'amo: *«quan està en sleep i s'activa el "Wake on
   // touch" al tornar sembla no anar bé... torna a 20hz?»*): the boot —the one after a sleep and the cold one— is the moment when the
   // next finger is the one a person is waiting for, so the chip starts at the **top of its table** and stays there for the hold of a
@@ -202,10 +202,20 @@ bool Gt911::probe() {
   // hertzs —que és exactament el que fa que una fregada curta a la barra no existeixi— (docs/50, docs/95).
   const bool back_from_a_sleep = esp_sleep_get_wakeup_cause() != ESP_SLEEP_WAKEUP_UNDEFINED;
   last_finger_ms_ = static_cast<uint32_t>(pal::system().millis());
-  set_rate_byte(static_cast<uint8_t>(kGt911BriskHz - 5u));
+  const bool the_rate_is_ours = set_rate_byte(static_cast<uint8_t>(kGt911BriskHz - 5u));
   if (back_from_a_sleep) {
     logf(pal::kLogDebug, "TOUCH", "the glass is back from the sleep: %u Hz for %u ms",
          static_cast<unsigned>(kGt911BriskHz), static_cast<unsigned>(kGt911HoldFastMs));
+  }
+  // **I el que no s'ha pogut posar es diu** (0.200.55, l'amo: *«el panell tàctil no respon després d'un sleep a vegades»*): a chip a sleep
+  // left asleep answers at `0x8140` before it has loaded `0x8047`, so the block read back is a hundred and eighty-six zeros —and the
+  // checksum of nothing is not a configuration. `set_config_byte` refuses that now instead of writing it, and the line that says so is
+  // this one: the glass keeps the rate and the edge the unit comes with, which is a glass that may answer late or not at all, and a
+  // person has to be able to read that in the log of a boot (docs/50, docs/95).
+  if (!the_mode_is_ours || !the_rate_is_ours) {
+    logf(pal::kLogWarn, "TOUCH",
+         "the glass kept the rate and the line of the unit: the mode was %s and the rate was %s",
+         the_mode_is_ours ? "set" : "not set", the_rate_is_ours ? "set" : "not set");
   }
   // A frame left over from before the reset is dropped here: the first read of the session must be
   // a finger that is on the glass now and not one from the boot (docs/50).
@@ -272,6 +282,11 @@ bool Gt911::set_config_byte(uint8_t offset, uint8_t value) {
   if (bus_ == nullptr || offset >= kConfigBytes - 2) return false;
   uint8_t config[kConfigBytes] = {0};
   if (!bus_->read16(address_, kRegConfig, config, sizeof(config))) return false;
+  // **Una lectura que no és una configuració no es toca** (0.200.55): el bloc que torna un xip que encara no ha carregat el seu és tot
+  // zeros, i el que aquesta funció escriu llavors és el checksum d'un bloc buit i el `fresh` que el fa seu — o sigui que el ritme i el mode
+  // de la línia es demanaven a un xip que no els podia prendre i el driver es quedava creient que sí. Una mida de zero no és una
+  // configuració: es refusa, es diu una vegada, i el xip es queda amb la que té de fàbrica (docs/50, docs/95).
+  if (word_at(config, kConfigXMax) == 0 || word_at(config, kConfigYMax) == 0) return false;
   if (config[offset] == value) return true;  // nothing to say, nothing to pay
   config[offset] = value;
   uint8_t sum = 0;

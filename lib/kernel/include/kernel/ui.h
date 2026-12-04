@@ -1161,6 +1161,13 @@ bool present_over();
 // area a control change can be (docs/30, docs/50).
 bool present_each(hal::UpdateMode mode);
 
+// **What the app has drawn owes the glass nothing** (0.200.54): a page that comes back to a glass which still has its drawing
+// is composed again —the box has to hold the truth of the page, or the next box would compose a hole— and what was drawn for it
+// **has not to reach the glass**, because it is already there. This is that word: the damage of the page and of every control
+// inside it goes, with the draw each of them still owed, and the glass is left as it was. The app that says it is the one that
+// knows —the page the system parked came back without a wash— (docs/30, docs/60).
+void forget_the_damage();
+
 // **The whole page is owed and it is owed clean** (0.167.0): a view that is given back to the system changes the page the
 // glass is showing, and the page below it was drawn before the one on top of it —its ink is not under the glass any
 // more, so a present of the damage would leave the boxes of the view that went away behind—. The next present of the
@@ -1185,6 +1192,11 @@ bool idle();
 // **Whether the glass is owed a page** (0.118.2): the kernel asks this every turn and only pays for `idle()` when it is
 // true, so a turn that owes nothing costs nothing (docs/50, docs/92 §33).
 bool owes_paint();
+
+// **How many times the page has reached the glass** (0.200.54): a number that only goes up, one per pass of the app's page and
+// not per pass of the bar. The kernel reads it around the window of an alarm to know whether the glass still holds the page it
+// parked —and a page that comes back then paints nothing, because there is nothing to paint— (docs/30, docs/60).
+uint32_t page_paints();
 
 // The title of this app in the bar of the system. The bar is the system's and the title on it is the
 // app's: that is the one thing about the chrome an app may say (docs/30).

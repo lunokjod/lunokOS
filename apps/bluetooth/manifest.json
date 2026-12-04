@@ -1,0 +1,10 @@
+{
+  "title": "Bluetooth",
+  "author": "@lunokjod",
+  "version": "0.1.0",
+  "entry": "bluetooth.lua",
+  "boards": ["esp32"],
+  "icon": "res/icon.png",
+  "splash": "res/splash.png",
+  "description": "El que aquesta placa ofereix i el que escolta: el teclat i el ratolí, el nivell de la bateria i la consola del sistema per BLE, i el costat amfitrió que es posa a buscar un teclat dels altres.\nEl commutador del capdamunt és el mateix pany que la clau del Bluetooth del panell desplegable de la barra."
+}

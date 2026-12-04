@@ -108,6 +108,11 @@ bool adaptive_scan() { return g_adaptive_scan; }
 
 bool available() { return false; }
 
+// **I la línia d'un vidre que no hi és** (0.200.55): `power` la demana a cada sortida d'un son lleuger, en **totes** les bandes —la del
+// tàctil és una de les que aquest fitxer contesta—, i una placa sense panell no té cap línia que tornar a posar: el que fa és no fer res,
+// que és el que hi ha (docs/30, docs/50, docs/75).
+void rearm() {}
+
 // **I la zona del botó de sota el vidre, que aquí no existeix** (0.190.113): `button` en fa una tecla quan la caixa ho diu, i una caixa sense
 // cap panell no en pot tenir; aquesta porta és la que ho diu en lloc de deixar la pregunta sense resposta (docs/30, docs/50).
 bool a_finger_on_the_button(uint16_t, uint16_t) { return false; }

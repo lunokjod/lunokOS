@@ -236,6 +236,12 @@ struct AStart {
   // que torna a un vidre que ja era seu no ha de pagar cap rentat; el que el posa és el camí del son, on el que hi ha al vidre és la imatge
   // del son i la pàgina es pagaria amb el mode de l'app —un `du` sobre una tinta que no és la seva— (docs/30, docs/50, docs/90).
   bool wash = false;
+  // **The glass is still this page** (0.200.54, the owner: *«l'epub no hauria de mostrar res i l'usuari no notaria res»*): a page
+  // that stepped aside for the window of an alarm **comes back to a glass that still has its drawing** —the window paints
+  // nothing there— and has nothing to paint, because what is on the glass is already what has to stay. With this field the view
+  // is attached without a wash (like the one of a picture of its own) and the app knows, through `app.args.quiet`, that it must
+  // not present anything (docs/30, docs/60).
+  bool quiet = false;
   const alarms::Entry* alarm = nullptr;  // it is a `raise`: the payload the window would have given it (docs/60)
   int64_t late_ms = 0;
   Wire wire = Wire::kOfThePageBefore;    // who has the console after this start (docs/30)

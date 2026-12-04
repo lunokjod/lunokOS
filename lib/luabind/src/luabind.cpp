@@ -3386,12 +3386,51 @@ int l_net_provisioned(lua_State* L) {
   return 1;
 }
 
+// **`net.known()`: les xarxes que la placa sap** (0.200.56). Una taula `{ssid, pass, last}` per xarxa, en l'ordre de la llista, amb `last`
+// cert a la que va funcionar l'última —el punter de la volta—. **La clau hi és** perquè és el que la comanda `wifi` ja ensenya i una xarxa de
+// la qual no es pot veure la clau és una xarxa que no es pot comprovar; el que la ensenya la pot tapar (docs/30, docs/50).
+int l_net_known(lua_State* L) {
+  if (g_net_ops.known_count == nullptr || g_net_ops.known_at == nullptr) {
+    lua_createtable(L, 0, 0);
+    return 1;
+  }
+  const uint8_t count = g_net_ops.known_count();
+  const int8_t last = (g_net_ops.known_last != nullptr) ? g_net_ops.known_last() : -1;
+  lua_createtable(L, count, 0);
+  for (uint8_t i = 0; i < count; ++i) {
+    char ssid[33];
+    char pass[65];
+    if (!g_net_ops.known_at(i, ssid, sizeof(ssid), pass, sizeof(pass))) continue;
+    lua_createtable(L, 0, 3);
+    lua_pushstring(L, ssid);
+    lua_setfield(L, -2, "ssid");
+    lua_pushstring(L, pass);
+    lua_setfield(L, -2, "pass");
+    lua_pushboolean(L, (last == static_cast<int8_t>(i)) ? 1 : 0);
+    lua_setfield(L, -2, "last");
+    lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1);
+  }
+  return 1;
+}
+
 // net.forget(): the stored network goes away, and the next boot is a board with
 // no network at all. This is the person's decision, so it is a call and not a
 // side effect (docs/50).
+// **I `net.forget(ssid)` treu una de la llista** (0.200.56): the app of the wifi shows them one by one, i apagar-ne una de vuit no és el
+// que demana una persona que vol treure la del veí. Va per la cua com la resta, perquè el que ha de quedar net és la llista **i la còpia del
+// driver** (`begin_forget`), i no demana la ràdio (docs/30, docs/50).
 int l_net_forget(lua_State* L) {
   if (g_net_ops.forget == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board cannot be provisioned");
+  }
+  const char* ssid = luaL_optstring(L, 1, nullptr);
+  if (ssid != nullptr && ssid[0] != '\0') {
+    if (g_net_ops.forget_named == nullptr) {
+      return push_nil_error(L, "E_UNSUPPORTED", "this board keeps no list of networks");
+    }
+    if (!g_net_ops.forget_named(ssid)) return push_nil_error(L, "E_BUSY", "the network is doing something");
+    lua_pushboolean(L, 1);
+    return 1;
   }
   if (!g_net_ops.forget()) return push_nil_error(L, "E_BUSY", "the network is doing something");
   lua_pushboolean(L, 1);
@@ -5292,6 +5331,19 @@ uint32_t g_caret_present_mark = 0;
 // **The ring comes back on the turn after a card goes** (0.172.0): the focus machinery lives further down this file —it is
 // written where the walks are— and the present is the one place every app passes through after closing its card (docs/30).
 void ui_restore_the_ring_if_a_card_went(lua_State* L);
+
+// ui.forget_damage(): **what has been drawn is already on the glass** (0.200.54). A page that the system parked for the window of
+// an alarm comes back to a glass that still has it, and composing it is necessary (the buffer has to hold the truth of the page)
+// but presenting it would be a whole pass to leave the same drawing there. This door wipes the damage of the page and of every
+// control inside it, so the `ui.present` of the app's loop paints nothing (docs/30, docs/60).
+int l_ui_forget_damage(lua_State* L) {
+  if (g_ui_ops.forget_the_damage == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board has no display");
+  }
+  g_ui_ops.forget_the_damage();
+  lua_pushboolean(L, 1);
+  return 1;
+}
 
 int l_ui_present(lua_State* L) {
   if (g_ui_ops.present == nullptr) {
@@ -14315,6 +14367,25 @@ int l_cfg_bt(lua_State* L) {
   return 1;
 }
 
+// **`cfg.wifi([true|false])`: el pany de la ràdio del wifi** (0.200.56), i és **el mateix candau que la clau del panell desplegable de la
+// barra**: `cfg::wifi_on`/`cfg::set_wifi_on`, el que `cfg wifi on|off` també fa. Sense argument contesta si la ràdio pot treballar; amb un,
+// l'encén o l'apaga i contesta el que **queda** i no el que s'ha demanat —una ràdio que no arrenca desfà la tria i deixa el pany apagat—.
+// **La ràdio no es queda encesa perquè sí**: aquest sistema la deixa anar quan la feina s'acaba, o sigui que aquest pany diu «pot
+// treballar» i no «connectat» (docs/30, docs/50).
+int l_cfg_wifi(lua_State* L) {
+  if (g_cfg_ops.wifi_on == nullptr || g_cfg_ops.set_wifi_on == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no radio");
+  }
+  if (!lua_isnoneornil(L, 1)) {
+    bool on = false;
+    if (!cfg_switch(L, 1, on) || !g_cfg_ops.set_wifi_on(on)) {
+      return push_nil_error(L, "E_INVAL", "the radio of the board is on or off");
+    }
+  }
+  lua_pushboolean(L, g_cfg_ops.wifi_on() ? 1 : 0);
+  return 1;
+}
+
 // **`bt.available()`**: si aquesta placa té ràdio i el build la porta a dins. Una pàgina que ho pregunta no ha d'ensenyar un control que no
 // pot fer res (docs/30, docs/50).
 int l_bt_available(lua_State* L) {
@@ -14344,6 +14415,156 @@ int l_bt_type(lua_State* L) {
   }
   const char* text = luaL_checkstring(L, 1);
   lua_pushinteger(L, static_cast<lua_Integer>(g_bt_ops.type(text)));
+  return 1;
+}
+
+// **`bt.battery([on])` i `bt.console([on])`: els dos serveis del costat dispositiu** (0.200.57). Sense argument contesten si el
+// servei és a l'aire; amb un, l'encenen o l'apaguen i contesten el que **queda**. Un servei que ningú no pot veure perquè el
+// dispositiu és apagat és un commutador que no fa res: el nucli és qui encén el costat dispositiu quan un servei ho demana, i la
+// pàgina no ho ha de saber (docs/30, docs/50).
+int l_bt_battery(lua_State* L) {
+  if (g_bt_ops.battery_on == nullptr || g_bt_ops.set_battery_on == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no radio");
+  }
+  if (!lua_isnoneornil(L, 1)) {
+    bool on = false;
+    if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "a service is on or off");
+    if (!g_bt_ops.set_battery_on(on) && on) {
+      return push_nil_error(L, "E_BUSY", "the battery service did not come up");
+    }
+  }
+  lua_pushboolean(L, g_bt_ops.battery_on() ? 1 : 0);
+  return 1;
+}
+
+int l_bt_console(lua_State* L) {
+  if (g_bt_ops.console_on == nullptr || g_bt_ops.set_console_on == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no radio");
+  }
+  if (!lua_isnoneornil(L, 1)) {
+    bool on = false;
+    if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "a service is on or off");
+    if (!g_bt_ops.set_console_on(on) && on) {
+      return push_nil_error(L, "E_BUSY", "the console did not come up");
+    }
+  }
+  lua_pushboolean(L, g_bt_ops.console_on() ? 1 : 0);
+  return 1;
+}
+
+// **`bt.keyboard([on])` i `bt.mouse([on])`: els dos costats del dispositiu, un a un** (0.200.58, l'amo: *«i activar/desactivar teclat
+// i mouse en mode dev»*). El mapa de reports d'aquesta placa porta els dos i no canvia —un aparell que s'hi lliga el llegeix una
+// vegada—, o sigui que el commutador diu si la placa **escriu** per aquell costat. Sense argument contesta, amb un contesta el que
+// queda (docs/30, docs/50).
+int l_bt_keyboard(lua_State* L) {
+  if (g_bt_ops.keyboard_on == nullptr || g_bt_ops.set_keyboard_on == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no keyboard");
+  }
+  if (!lua_isnoneornil(L, 1)) {
+    bool on = false;
+    if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "the keyboard is on or off");
+    (void)g_bt_ops.set_keyboard_on(on);
+  }
+  lua_pushboolean(L, g_bt_ops.keyboard_on() ? 1 : 0);
+  return 1;
+}
+
+int l_bt_mouse(lua_State* L) {
+  if (g_bt_ops.mouse_on == nullptr || g_bt_ops.set_mouse_on == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no pointer");
+  }
+  if (!lua_isnoneornil(L, 1)) {
+    bool on = false;
+    if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "the pointer is on or off");
+    (void)g_bt_ops.set_mouse_on(on);
+  }
+  lua_pushboolean(L, g_bt_ops.mouse_on() ? 1 : 0);
+  return 1;
+}
+
+// **`bt.host([on])`: el costat amfitrió** (0.200.57, l'amo: *«posar-se en mode host»*). És el mateix que `bt host on|off` del
+// prompt: la placa deixa de ser un teclat per a un altre i es posa a escoltar un teclat dels altres. Sense argument contesta si el
+// costat és a l'aire; amb un, el puja o el baixa i contesta el que queda (docs/30, docs/50).
+int l_bt_host(lua_State* L) {
+  if (g_bt_ops.set_host_on == nullptr || g_bt_ops.host_is_up == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build has no central role");
+  }
+  if (!lua_isnoneornil(L, 1)) {
+    bool on = false;
+    if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "the host side is on or off");
+    if (!g_bt_ops.set_host_on(on) && on) return push_nil_error(L, "E_BUSY", "the radio did not come up");
+  }
+  lua_pushboolean(L, g_bt_ops.host_is_up() ? 1 : 0);
+  return 1;
+}
+
+// **`bt.host_status()`**: una paraula i no dos booleans, perquè és el que una persona llegeix en una pàgina —`off`, `listening`,
+// `connected` o `paired`— (docs/30).
+int l_bt_host_status(lua_State* L) {
+  const bool up = (g_bt_ops.host_is_up != nullptr) && g_bt_ops.host_is_up();
+  const bool connected = (g_bt_ops.host_connected != nullptr) && g_bt_ops.host_connected();
+  const bool remembers = (g_bt_ops.host_remembers != nullptr) && g_bt_ops.host_remembers();
+  const char* word = "off";
+  if (connected) {
+    word = "connected";
+  } else if (up) {
+    word = remembers ? "paired" : "listening";
+  }
+  lua_pushstring(L, word);
+  return 1;
+}
+
+// **`bt.host_scan([ms])`: qui hi ha a prop** (0.200.57). Torna una taula de `{name, rssi, hid}` i **bloqueja** el que la demana —
+// la ràdio no pot explorar i atendre alhora—, o sigui que la pàgina ha de dir-ho abans i fer-ho al torn del bucle (docs/30, docs/50).
+int l_bt_host_scan(lua_State* L) {
+  if (g_bt_ops.host_scan == nullptr || g_bt_ops.can_host == nullptr || !g_bt_ops.can_host()) {
+    lua_pushnil(L);
+    return 1;
+  }
+  lua_Integer ms = luaL_optinteger(L, 1, 5000);
+  if (ms < 1000) ms = 1000;
+  if (ms > 60000) ms = 60000;
+  BtOps::Peer peers[8] = {};
+  const uint8_t found = g_bt_ops.host_scan(static_cast<uint32_t>(ms), peers, 8);
+  lua_createtable(L, found, 0);
+  for (uint8_t i = 0; i < found; ++i) {
+    lua_createtable(L, 0, 3);
+    lua_pushstring(L, peers[i].name);
+    lua_setfield(L, -2, "name");
+    lua_pushinteger(L, static_cast<lua_Integer>(peers[i].rssi));
+    lua_setfield(L, -2, "rssi");
+    lua_pushboolean(L, peers[i].hid ? 1 : 0);
+    lua_setfield(L, -2, "hid");
+    lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1);
+  }
+  return 1;
+}
+
+// **`bt.host_pair(n)` i `bt.host_reconnect()`**: lligar-se a un dels de la llista, o tornar al que ja hi era (docs/30, docs/50).
+int l_bt_host_pair(lua_State* L) {
+  if (g_bt_ops.host_pair == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no central role");
+  const lua_Integer index = luaL_checkinteger(L, 1);
+  if (index < 1 || index > 8) return push_nil_error(L, "E_INVAL", "that is not a device of the list");
+  if (!g_bt_ops.host_pair(static_cast<uint8_t>(index - 1))) {
+    return push_nil_error(L, "E_NONET", "the device did not take the bond");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_bt_host_reconnect(lua_State* L) {
+  if (g_bt_ops.host_reconnect == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no central role");
+  if (!g_bt_ops.host_reconnect()) return push_nil_error(L, "E_NONET", "there is no bond to go back to");
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// **`bt.host_forget()`**: esborra els vincles d'aquesta banda. **La meitat de l'altre costat és d'una persona** —treure l'aparell de
+// la seva llista—, i això és el que la resposta fa impossible d'oblidar (docs/50).
+int l_bt_host_forget(lua_State* L) {
+  if (g_bt_ops.host_forget == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no central role");
+  g_bt_ops.host_forget();
+  lua_pushboolean(L, 1);
   return 1;
 }
 
@@ -15135,6 +15356,7 @@ void seal_globals(lua_State* L) {
   set_function(L, "uart_wake", l_cfg_uart_wake);
   set_function(L, "nap", l_cfg_nap);
   set_function(L, "bt", l_cfg_bt);
+  set_function(L, "wifi", l_cfg_wifi);
   set_function(L, "loglevel", l_cfg_loglevel);
   set_function(L, "touch_adaptive", l_cfg_touch_adaptive);
   set_function(L, "software_button", l_cfg_software_button);
@@ -15155,6 +15377,16 @@ void seal_globals(lua_State* L) {
   set_function(L, "available", l_bt_available);
   set_function(L, "connected", l_bt_connected);
   set_function(L, "ready", l_bt_ready);
+  set_function(L, "battery", l_bt_battery);
+  set_function(L, "console", l_bt_console);
+  set_function(L, "keyboard", l_bt_keyboard);
+  set_function(L, "mouse", l_bt_mouse);
+  set_function(L, "host", l_bt_host);
+  set_function(L, "host_status", l_bt_host_status);
+  set_function(L, "host_scan", l_bt_host_scan);
+  set_function(L, "host_pair", l_bt_host_pair);
+  set_function(L, "host_reconnect", l_bt_host_reconnect);
+  set_function(L, "host_forget", l_bt_host_forget);
   set_function(L, "type", l_bt_type);
   set_function(L, "name", l_bt_name);
   set_function(L, "move", l_bt_move);
@@ -15250,6 +15482,7 @@ void seal_globals(lua_State* L) {
   set_function(L, "stored", l_net_stored);
   set_function(L, "scan_record", l_net_scan_record);
   set_function(L, "forget", l_net_forget);
+  set_function(L, "known", l_net_known);
   set_function(L, "ntp", l_net_ntp);
   set_function(L, "disconnect", l_net_disconnect);
   set_function(L, "status", l_net_status);
@@ -15399,6 +15632,7 @@ void seal_globals(lua_State* L) {
   // **La pàgina mirada de fora** (0.200.5): el que hi ha al vidre, amb el tipus i la caixa de cada control (docs/30).
   set_function(L, "tree", l_ui_tree);
   set_function(L, "present", l_ui_present);
+  set_function(L, "forget_damage", l_ui_forget_damage);
   // **I el present d'un arrencament, sobre la imatge que el manifest demana** (0.189.38, docs/30).
   set_function(L, "present_over", l_ui_present_over);
   // **I aguantar la pàgina perquè el vidre es quedi amb la imatge fins que sigui tota** (0.189.42, docs/30).
@@ -15598,6 +15832,12 @@ void seal_globals(lua_State* L) {
     // what it saved instead of starting from nothing (docs/30, docs/90).
     lua_pushboolean(L, g_boot.args_restore ? 1 : 0);
     lua_setfield(L, -2, "restore");
+    // **And `quiet` when the glass is still its own** (0.200.54): the page comes back to the drawing it left, so there is nothing
+    // to present, and an app that painted would blink a page that is already on the glass (docs/30, docs/60).
+    if (g_boot.args_quiet) {
+      lua_pushboolean(L, 1);
+      lua_setfield(L, -2, "quiet");
+    }
     lua_setfield(L, -2, "args");
   } else {
     lua_pushnil(L);
