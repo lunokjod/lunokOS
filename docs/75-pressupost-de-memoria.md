@@ -1142,6 +1142,50 @@ El marge es pot tocar des del nucli (`net::set_the_quiet_ms`, 0 de sèrie no: ze
 seguida) i el que veu una app no canvia gens: la petició es contesta igual i la ràdio que hi hagi és un
 detall de la casa.
 
+### El comptador del heap sencer, i el cost de la ràdio après (0.200.72)
+
+Dues preguntes que fins aquí no tenien resposta: **què demana la memòria quan no passa pels llibres** —els dos blocs de setze kilobytes
+de mbedTLS, la taula de 64 KiB d'epdiy, les piles de FreeRTOS— i **quant costa la ràdio d'aquesta placa**, perquè el 29 544 B és una
+mesura de l'ATOM i la decisió «va ser la memòria?» es prenia amb aquell número a totes les bandes.
+
+**Els ganxos del heap.** `CONFIG_HEAP_USE_HOOKS=y` (a les sis bandes, `sdkconfig.defaults*`) fa que `heap_caps_malloc`/`calloc`/
+`realloc`/`aligned_alloc` i `heap_caps_free` cridin `esp_heap_trace_alloc_hook` i `esp_heap_trace_free_hook` després de cada operació
+bona. Són `weak` i es resolen a l'enllaç, o sigui que són actius des de la primera reserva de l'arrencada, i el camí hi passa sencer:
+`malloc` de newlib → `_malloc_r` → `heap_caps_malloc_default` → `heap_caps_malloc`. **Les dues funcions viuen dins `pal_esp32.cpp` i no
+en un fitxer propi** per una raó d'enllaç que val la pena tenir escrita: la crida és una referència **feble** i una referència feble no
+treu cap objecte d'un arxiu, o sigui que un `pal_heap_hooks.cpp` dins `libpal_esp32.a` es compilava, el linker el llençava i els
+comptadors es quedaven a zero sense dir res (vist aquí mateix, amb `nm` donant zero símbols al binari).
+
+**El que compten i el que no.** Es compta el que es **demana** —blocs i bytes— per amo, per casa i entre dues marques; **no** es compta
+el que es torna, perquè el ganxo de l'alliberar només porta el punter i ve després de `multi_heap_free`, i els bytes vius no surten
+d'aquí sinó del cens del xip (`heap_caps_get_info`), que sí que és exacte. Una fila per reserva seria una traça de heap, i una traça de
+heap costa el que mesura.
+
+**Els tres nivells, i com es treuen de sobre** (l'amo: *«busca una forma de poder-ho desactivar fàcilment per si tot va massa lent»*):
+
+| Nivell | Com | Què costa |
+| --- | --- | --- |
+| `off` (de sèrie) | `mem count off` | una lectura i un salt per reserva |
+| `big` | `mem count big`, blocs de 1 KiB o més | unes poques crides: 24 000 peticions de menys de 256 B, 478 mitjanes i **28 grans** en dotze segons |
+| `all` | `mem count all` | dues sumes atòmiques per reserva |
+| cap (del tot) | treure `CONFIG_HEAP_USE_HOOKS=y` i esborrar el `sdkconfig.<entorn>` generat | **res**: `CALL_HOOK` compila a res |
+
+I per mesurar-ho amb els ulls: `stats` amb el comptador encès i apagat, i es comparen `kernel.loop` i `idle`.
+
+**El cost de la ràdio, après.** `the_host_start` ja mesurava el delta de memòria interna al voltant de l'arrencada i el deia al
+registre i prou. Ara el desa a la botiga (`bt/need`) i **el número que decideix si una negativa era falta de lloc és el d'aquesta
+placa**; el 29 544 B queda com el que és, la reserva del primer arrencada de la vida d'una placa, perquè la primera negativa no es pot
+aprendre d'un èxit que encara no hi ha. El registre diu d'on surt el número:
+
+```
+[W][BT] the radio did not come up (-1): … largest block 26112 B, and this radio needs 29544 B (the T5S3's measurement, nothing learned yet)
+[I][BT] this board's radio needs 31040 B, and that is the number a refusal is judged by from now on
+```
+
+I el reintent del reinici en silenci ja no diu sempre el mateix: amb `last_refusal_was_memory()` a la mà del nucli, una ràdio sense
+lloc diu **«it does not fit in the memory»** i una ràdio que no contesta diu **«and the memory was not the reason: the radio did not
+answer»**.
+
 ### Quan la ràdio no hi cap: el reinici en silenci (0.200.70)
 
 Una placa sense PSRAM pot arribar a l'estat en què la pila de NimBLE —uns 29 544 B, docs/50— o el driver

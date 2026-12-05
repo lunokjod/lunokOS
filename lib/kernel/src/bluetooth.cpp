@@ -161,6 +161,11 @@ void stop() {
   log_printf(pal::kLogInfo, "BT", "the device is off: nothing of this board is on the air");
 }
 
+bool last_refusal_was_memory() {
+  hal::IBluetooth* radio = the_radio();
+  return radio != nullptr && radio->last_refusal_was_memory();
+}
+
 bool is_on() {
   hal::IBluetooth* radio = the_radio();
   return radio != nullptr && radio->wants_the_chip_awake();

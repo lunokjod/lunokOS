@@ -915,6 +915,7 @@ void print_help(const char* only) {
   help_continuation("                    colour and its line editor if it answers", only);
   help_line("  ansi [on|off]     the escape codes of this terminal: `off` filters them out before the wire,", only);
   help_continuation("                    it is each terminal's own switch, and a session of an app is born plain", only);
+  help_line("  mem count [off|big|all]  count every ask of the heap, or only the big ones", only);
   help_line("  reboot            restart", only);
   help_line("  poweroff          cut the power of the board, if it can (docs/50)", only);
   help_line("  deepsleep         sleep with the supply still on, and come back when a key is pressed", only);
@@ -3453,13 +3454,17 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
     }
   }
 #endif
-  // **And a page that comes back in silence does not touch the strip either** (0.200.54): the strip already says the name of the
-  // page —it never stopped saying it, because the window does not announce itself—, so putting the name of the manifest there
-  // and then the one of the app is **two passes of ink** to leave the same thing (docs/30, docs/50, docs/60).
-  if (!quiet) {
-    bar::title(target.title);
-    if (!shows_a_picture) bar::flush();
-  }
+  // **And a page that comes back in silence does not paint the strip** (0.200.54): the glass already says the name of the page —the
+  // window does not announce itself and it does not touch the strip—, o sigui que el que `quiet` estalvia és **la passada de tinta** i no
+  // el nom (docs/30, docs/50, docs/60).
+  //
+  // **I el nom, sempre** (0.200.71, l'amo: *«la barra de títol perd el titol de l'app en execució en algun moment»*): the title of the strip
+  // is the name of the page in front and this line is the one that keeps it true. `quiet` says nothing is painted now, not that the bar may
+  // forget whose the glass is: **un retorn d'un son** deixava la barra amb el nom de ningú a la mà (`bar::boot` la buida) i el vidre amb el
+  // nom a la tinta, i el primer minut netejava la caixa i el nom desapareixia sol. Amb el nom escrit i sense `flush`, la pintada següent de
+  // la franja hi posa el nom si la tinta no el tenia i no paga res si ja hi era, perquè `title()` no canvia res quan és el mateix.
+  bar::title(target.title);
+  if (!quiet && !shows_a_picture) bar::flush();
 
   // The app gets a view of its own, white and with nothing pending; the glass is
   // not touched until it presents (docs/30).
@@ -6471,7 +6476,7 @@ bool go_back_one_view() {
   return true;
 }
 
-void close_app(bool say) {
+void close_app(bool say, bool the_page_comes_back) {
   if (!g_app_alive) return;
   // **I el que la línia del prompt diu, que és el que aquest paràmetre vol dir** (0.189.175): a page that steps aside for an alarm window
   // is not gone, and the window's line is the one the log gets, o sigui que `say == false` és el camí de l'alarma. **La línia és callada des
@@ -6545,7 +6550,12 @@ void close_app(bool say) {
   // system is not left with a view nobody asked for (docs/30).
   ui::give_back_the_glass();
   // The bar goes back to nobody's title: the app that was in front is not any more (docs/30).
-  bar::title("");
+  // **I una pàgina que només fa un pas a un costat conserva el seu** (0.200.71, l'amo: *«la barra de títol perd el titol de l'app en
+  // execució en algun moment»*): a page that steps aside for the window of an alarm comes back to the drawing it left, and the window
+  // **does not touch the strip at all** —it is not a page and its name would be two passes of ink (0.200.54)—. Buidar el títol aquí
+  // era el que deixava la franja sense nom: la finestra no el tornava a posar i la pàgina que retorna tampoc no el demanava, perquè
+  // `run_app` amb `quiet` no toca la franja. El que es queda sense nom és la pàgina que se'n va de debò (docs/30, docs/60).
+  if (!the_page_comes_back) bar::title("");
   // **I la línia del prompt és només per a la pàgina que se'n va de debò** (0.189.175): a page that steps aside for an alarm
   // window is not gone, and the window's line is the one the log gets (docs/30, docs/60).
   //if (say) out("app closed\r\n");
@@ -9111,6 +9121,56 @@ bool execute(char* line) {
   }
   if (strncmp(line, "mem blocks", 10) == 0 && (line[10] == '\0' || line[10] == ' ')) {
     print_mem_blocks();
+    return true;
+  }
+  // **El comptador del heap sencer i els seus tres nivells** (0.200.72, l'amo: *«busca una forma de poder-ho desactivar fàcilment per
+  // si tot va massa lent»*): `off` no toca res, `big` compta els blocs de 1 KiB o més i `all` tots. És l'apagada que no demana
+  // recompilar, i la que demana el compilador és treure la línia del `sdkconfig` (docs/30, docs/75).
+  if (strncmp(line, "mem count", 9) == 0 && (line[9] == '\0' || line[9] == ' ')) {
+    const char* what = line + 9;
+    while (*what == ' ') ++what;
+    if (*what != '\0') {
+      if (strncmp(what, "off", 3) == 0) {
+        pal::set_the_counting(pal::Counting::kOff);
+      } else if (strncmp(what, "big", 3) == 0) {
+        pal::set_the_counting(pal::Counting::kBig);
+      } else if (strncmp(what, "all", 3) == 0) {
+        pal::set_the_counting(pal::Counting::kAll);
+      } else {
+        usage_out("usage: mem count [off|big|all]\r\n");
+        return false;
+      }
+    }
+    out("memory counting: ");
+    switch (pal::the_counting()) {
+      case pal::Counting::kBig: {
+        char from[32];
+        snprintf(from, sizeof(from), "big (>= %u B)", static_cast<unsigned>(pal::counting_from()));
+        out(from);
+        break;
+      }
+      case pal::Counting::kAll:
+        out("all");
+        break;
+      default:
+        out("off");
+        break;
+    }
+    newline();
+    const pal::HeapAsks ram = pal::heap_asks_in(0);
+    const pal::HeapAsks extra = pal::heap_asks_in(1);
+    if (!ram.counted) {
+      out("  nothing is being counted, and nothing that was not counted is a zero\r\n");
+      return true;
+    }
+    char value[96];
+    snprintf(value, sizeof(value), "%u block(s), %u B in the RAM; %u block(s), %u B in the extra",
+             static_cast<unsigned>(ram.blocks), static_cast<unsigned>(ram.bytes),
+             static_cast<unsigned>(extra.blocks), static_cast<unsigned>(extra.bytes));
+    out("  ");
+    out(value);
+    newline();
+    out("  a block that comes back is counted only with `all`: the free hook gives no size\r\n");
     return true;
   }
   // **`mem himem`, la prova del banc de commutació** (0.190.173, l'amo: *«Anem a activar el himem»*): the IDF's own

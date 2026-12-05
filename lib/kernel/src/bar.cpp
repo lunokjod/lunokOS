@@ -549,6 +549,8 @@ void title(const char* text) {
   g_title_changed = true;
 }
 
+const char* the_title() { return g_title; }
+
 void refresh() {
   // The glass changed under the bar —a turn, a new size, a picture that washed it— and what it has on it is not the bar
   // any more: it is painted again whole. **Sense parpelleig** (0.179.40): the strip is two tones, so the whole of it goes

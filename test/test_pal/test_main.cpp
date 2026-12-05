@@ -336,6 +336,47 @@ static bool count_the_pump(void* ctx) {
   return (ctx != nullptr) ? *static_cast<bool*>(ctx) : false;
 }
 
+// **El comptador del heap i els seus tres nivells** (0.200.72): el número que la ràdio desa surt d'aquí, i el que s'hi juga és que un
+// comptador apagat digui «no comptat» i no un zero que es confon amb una mesura (docs/75). Les crides del propi test també compten, o
+// sigui que el que es mira és el delta d'una marca i no un total.
+void test_the_heap_counter_counts_what_it_is_asked_and_says_when_it_is_off(void) {
+  pal::set_memory_bytes(kHomeBytes, kExtraBytes);
+  pal::set_the_counting(pal::Counting::kOff);
+  TEST_ASSERT_FALSE_MESSAGE(pal::HeapMark().since().counted, "a counter that is off said it had counted");
+
+  pal::set_the_counting(pal::Counting::kAll);
+  {
+    const pal::HeapMark mark;
+    void* block = pal::extra_memory().allocate(1000, true);
+    TEST_ASSERT_NOT_NULL(block);
+    const pal::HeapAsks asked = mark.since();
+    TEST_ASSERT_TRUE_MESSAGE(asked.counted, "a counter that is on said it had not counted");
+    TEST_ASSERT_EQUAL_UINT32(1, asked.blocks);
+    TEST_ASSERT_EQUAL_UINT32(1000, asked.bytes);
+    pal::extra_memory().release(block);
+  }
+
+  // **`big` és el nivell del mig**: a hundred bytes do not move the number and four kilobytes do, que és el 99 % dels bytes amb un
+  // grapat de crides (docs/75).
+  pal::set_the_counting(pal::Counting::kBig);
+  pal::set_the_counting_from(1024);
+  {
+    const pal::HeapMark mark;
+    void* small = pal::extra_memory().allocate(100, false);
+    TEST_ASSERT_NOT_NULL(small);
+    TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, mark.since().blocks, "a block under the line was counted");
+    void* big = pal::extra_memory().allocate(4096, true);
+    TEST_ASSERT_NOT_NULL(big);
+    TEST_ASSERT_EQUAL_UINT32(1, mark.since().blocks);
+    pal::extra_memory().release(small);
+    pal::extra_memory().release(big);
+  }
+
+  pal::set_the_counting(pal::Counting::kOff);
+  TEST_ASSERT_FALSE_MESSAGE(pal::heap_asks(pal::kMemoryOther).counted, "the counter still says it is counting after being turned off");
+  pal::set_the_counting_from(1024);
+}
+
 void test_a_host_is_looked_at_with_the_answer_that_ends_a_page(void) {
   // **De sèrie no hi ha res a mirar**: a build with no window —and every case of this suite— registers nothing, and a page that
   // asks gets the answer of a board, which is that there is nothing to look at (docs/50).
@@ -383,6 +424,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_block_that_is_being_moved_is_not_one_the_relief_may_take);
   RUN_TEST(test_the_books_say_which_block_is_whose);
   RUN_TEST(test_the_books_count_each_home_apart);
+  RUN_TEST(test_the_heap_counter_counts_what_it_is_asked_and_says_when_it_is_off);
   RUN_TEST(test_a_host_is_looked_at_with_the_answer_that_ends_a_page);
   RUN_TEST(test_a_console_that_cannot_see_its_line_says_it_is_quiet_at_once);
   return UNITY_END();

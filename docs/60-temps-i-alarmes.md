@@ -175,6 +175,14 @@ de l'amo del 18/11). El que fa ara:
   Si la finestra sí que ha pintat —un ganxo que dibuixa no hauria de fer-ho, però el sistema no hi confia— el número s'ha mogut
   i la pàgina es repinta com sempre.
 
+**I la franja no perd el nom de la pàgina** (0.200.71, l'amo: *«la barra de títol perd el titol de l'app en execució en algun
+moment»*): l'apartada passa per `close_app`, que és la porta d'una app que s'ha acabat i que buida el títol de la barra; com que la
+finestra no toca la franja i la tornada és en silenci, el nom no hi tornava mai i el vidre es quedava sense títol fins que una altra
+cosa el repintava. Ara aquella porta diu que **la pàgina torna** (`close_app(say, the_page_comes_back)`) i el nom es queda, i una
+tornada en silenci **sí que escriu el nom a la barra** —el que `quiet` estalvia és la passada de tinta, no el nom: la pintada
+següent de la franja, la del minut, hi posa el nom si la tinta no el tenia i no paga res si ja hi era—, que és el que feia que un
+retorn d'un son deixés la barra amb el nom de ningú a la mà i el nom a la tinta, i el primer minut el netegés (docs/30, docs/50).
+
 El preu és **un desament de `state` (1 kB) per cada finestra** i, des de la 0.200.54, **cap repintat** quan la finestra no ha
 pintat el vidre (abans sí que se'n pagava un: la vista tornava amb `ui::attach()`, que renta la pàgina sencera, i la persona veia
 parpellejar el lector cada deu minuts); l'`apps` d'un llançador no es torna a escriure perquè no ha canviat (`does not park: the

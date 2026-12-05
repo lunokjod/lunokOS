@@ -351,4 +351,97 @@ uint32_t memory_bills(MemoryBill* out, uint32_t cap) {
   return groups;
 }
 
+// ---------------------------------------------------------------------------
+// El comptador del heap sencer (0.200.72)
+// ---------------------------------------------------------------------------
+//
+// **Aquests comptadors són els únics bytes estàtics d'aquest fitxer, i hi han de ser**: el ganxo del heap es crida abans que la taula
+// dels llibres existeixi —la taula mateixa es demana al heap— i el commutador ha de poder dir «no» des del primer byte. Són vuit bytes
+// del commutador i 13 × 8 + 2 × 8 + 12 de comptes, que és menys que una fila i mitja dels llibres (docs/75).
+namespace {
+
+struct AskCount {
+  uint32_t blocks;
+  uint32_t bytes;
+};
+
+AskCount g_asks[kMemoryOther + 1] = {};
+AskCount g_asks_in[2] = {};
+uint32_t g_asks_blocks = 0;
+uint32_t g_asks_bytes = 0;
+uint32_t g_releases = 0;
+// **Apagat de sèrie**: qui vol el número l'encén, i un sistema que no el vol no paga ni la suma (docs/75).
+uint8_t g_counting = 0;
+uint32_t g_counting_from = 1024;
+
+}  // namespace
+
+void set_the_counting(Counting how) { g_counting = static_cast<uint8_t>(how); }
+
+Counting the_counting() { return static_cast<Counting>(g_counting); }
+
+void set_the_counting_from(uint32_t bytes) { g_counting_from = (bytes == 0) ? 1 : bytes; }
+
+uint32_t counting_from() { return g_counting_from; }
+
+uint32_t heap_releases() { return __atomic_load_n(&g_releases, __ATOMIC_RELAXED); }
+
+// **El ganxo parla aquí i no al revés**: the counters are `__atomic_fetch_add` because the radio, the interpreter and the shell ask
+// from three tasks, i el que no hi ha és cap pany: a lock inside the heap's own hook is a deadlock waiting for the first nested
+// allocation (docs/75).
+void note_an_allocation(uint32_t bytes, uint32_t in_extra) {
+  const uint8_t mode = g_counting;
+  if (mode == 0) return;
+  if (mode == 1 && bytes < g_counting_from) return;
+  Head* head = the_books();
+  uint8_t who = static_cast<uint8_t>(kMemoryNobody);
+  if (head != nullptr && static_cast<uint8_t>(head->owner) <= static_cast<uint8_t>(kMemoryOther)) who = head->owner;
+  __atomic_fetch_add(&g_asks[who].blocks, 1u, __ATOMIC_RELAXED);
+  __atomic_fetch_add(&g_asks[who].bytes, bytes, __ATOMIC_RELAXED);
+  AskCount& home = g_asks_in[(in_extra != 0u) ? 1 : 0];
+  __atomic_fetch_add(&home.blocks, 1u, __ATOMIC_RELAXED);
+  __atomic_fetch_add(&home.bytes, bytes, __ATOMIC_RELAXED);
+  __atomic_fetch_add(&g_asks_blocks, 1u, __ATOMIC_RELAXED);
+  __atomic_fetch_add(&g_asks_bytes, bytes, __ATOMIC_RELAXED);
+}
+
+// **Un alliberament no dona la mida** —el ganxo de l'IDF només porta el punter, i a més ve després de `multi_heap_free`—, o sigui que
+// l'únic que es compta és el fet, i només amb `all`: quants blocs han tornat. Els bytes vius són del cens (docs/75).
+void note_a_release() {
+  if (g_counting != 2) return;
+  __atomic_fetch_add(&g_releases, 1u, __ATOMIC_RELAXED);
+}
+
+HeapAsks heap_asks(MemoryOwner who) {
+  HeapAsks out;
+  out.counted = (g_counting != 0);
+  if (!out.counted || who > kMemoryOther) return out;
+  out.blocks = __atomic_load_n(&g_asks[who].blocks, __ATOMIC_RELAXED);
+  out.bytes = __atomic_load_n(&g_asks[who].bytes, __ATOMIC_RELAXED);
+  return out;
+}
+
+HeapAsks heap_asks_in(uint8_t home) {
+  HeapAsks out;
+  out.counted = (g_counting != 0);
+  if (!out.counted || home > 1) return out;
+  out.blocks = __atomic_load_n(&g_asks_in[home].blocks, __ATOMIC_RELAXED);
+  out.bytes = __atomic_load_n(&g_asks_in[home].bytes, __ATOMIC_RELAXED);
+  return out;
+}
+
+HeapMark::HeapMark()
+    : blocks_(__atomic_load_n(&g_asks_blocks, __ATOMIC_RELAXED)),
+      bytes_(__atomic_load_n(&g_asks_bytes, __ATOMIC_RELAXED)),
+      counted_(g_counting != 0) {}
+
+HeapAsks HeapMark::since() const {
+  HeapAsks out;
+  out.counted = counted_ && (g_counting != 0);
+  if (!out.counted) return out;
+  out.blocks = __atomic_load_n(&g_asks_blocks, __ATOMIC_RELAXED) - blocks_;
+  out.bytes = __atomic_load_n(&g_asks_bytes, __ATOMIC_RELAXED) - bytes_;
+  return out;
+}
+
 }  // namespace pal

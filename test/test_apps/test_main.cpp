@@ -11845,6 +11845,54 @@ void test_the_title_of_a_start_is_painted_before_the_page_of_the_app(void) {
   storage->remove("/apps/painter/manifest.json");
 }
 
+// **El nom de la pàgina no es perd quan la pàgina fa un pas a un costat** (0.200.71, l'amo: *«la barra de títol perd el titol de
+// l'app en execució en algun moment»*): the window of an alarm parks the page with `close_app`, which is the door of an app that is
+// over and which empties the title of the strip — and the window does not touch the strip at all (0.200.54), o sigui que el nom no
+// tornava mai: ni la finestra el deia, ni la pàgina que torna el demanava (amb `quiet` `run_app` no toca la franja). La prova mira
+// les dues meitats: la porta de l'alarma **conserva** el nom i la de debò el buida, i una tornada en silenci deixa la barra amb el
+// nom de la pàgina i no amb el de ningú (docs/30, docs/60).
+void test_a_page_that_steps_aside_keeps_its_name_on_the_strip(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_TRUE(add_app(storage, "painter",
+                           "{\"title\":\"Painter\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "ui.clear(15)\nui.rect(20, 20, 200, 120, 0)\nui.present()\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(40, g_out, sizeof(g_out), "run painter");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("Painter", kernel::bar::the_title(), "the strip never had the name of the page");
+
+  // **La finestra d'una alarma**: la pàgina s'aparta i el seu nom es queda a la franja, que és el que la finestra no toca.
+  kernel::shell::close_app(/*say=*/false, /*the_page_comes_back=*/true);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("Painter", kernel::bar::the_title(),
+                                   "the page stepped aside and the strip forgot whose glass it is");
+
+  // **I una tornada en silenci** (el vidre té el dibuix de la pàgina): the bar is told the name even though nothing is painted,
+  // perquè el nom és el que la pintada següent de la franja ha de dir i un son que torna no el pot esborrar (docs/60).
+  kernel::bar::title("");
+  kernel::shell::AStart back;
+  back.id = "painter";
+  back.come_back = true;
+  back.quiet = true;
+  TEST_ASSERT_TRUE_MESSAGE(kernel::shell::start_a_page(back), "the page did not come back");
+  pump_captured(5, nullptr, 0);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("Painter", kernel::bar::the_title(), "a page that comes back in silence has no name");
+
+  // **I la porta que sí que se'n va**: an app that ends leaves nobody's title, que és el que la franja ha de dir quan torna el prompt.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  TEST_ASSERT_EQUAL_STRING("", kernel::bar::the_title());
+  storage->remove("/apps/painter/app.lua");
+  storage->remove("/apps/painter/manifest.json");
+}
+
 // **An app that names a picture gets it painted before it starts** (0.114.0): the manifest says `splash` with a file
 // inside the app, the system washes the whole glass and paints it in the middle with the same call the moments use
 // —an app cannot paint before it runs—, and the first page it presents takes it away. **An app that names none paints
@@ -23430,6 +23478,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_touch_on_the_bar_does_not_press_the_page);
   RUN_TEST(test_every_gesture_says_what_it_is_and_how_many_fingers);
   RUN_TEST(test_the_title_of_a_start_is_painted_before_the_page_of_the_app);
+  RUN_TEST(test_a_page_that_steps_aside_keeps_its_name_on_the_strip);
   RUN_TEST(test_a_pinch_from_big_to_small_goes_back_and_then_closes);
   RUN_TEST(test_a_strip_that_closes_its_tabs_draws_its_crosses);
   RUN_TEST(test_an_app_reads_its_own_modules_and_no_one_elses);

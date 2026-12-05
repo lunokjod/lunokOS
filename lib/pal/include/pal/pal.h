@@ -553,6 +553,49 @@ MemoryHeld memory_held(uint8_t home);
 // «and this much is unknown» has to know which part of the picture it is not painting (docs/75).
 uint32_t memory_lost_in(uint8_t home);
 
+// **EL COMPTADOR DEL HEAP SENCER** (0.200.72): els llibres escriuen les files dels blocs que passen per la porta del PAL, i una placa
+// també demana memòria per portes que aquesta capa no veu —els dos blocs de setze kilobytes de mbedTLS, la taula d'epdiy, les piles de
+// FreeRTOS—. Un ganxo a baix de tot del heap compta cada reserva (bloc i bytes) **sense escriure'n una fila**: una fila per reserva és
+// exactament el que fa que una traça de heap costi el que mesura, i el que aquí es vol és un número per amo, per casa i per fase.
+//
+// **Els bytes vius no surten d'aquí**: surten del cens del xip (`heap_caps_get_info`), que sí que és exacte. Això compta el que es demana.
+struct HeapAsks {
+  uint32_t blocks = 0;
+  uint32_t bytes = 0;
+  // **Fals vol dir «no s'ha comptat», i no vol dir zero**: un número que no s'ha mesurat no es pot imprimir com un zero, que és el
+  // pecat que aquesta casa ja va cometre amb el `0 KB of 158.9 KB` del Stats (docs/30, docs/75).
+  bool counted = false;
+};
+
+// **Els tres nivells del comptador** (l'amo: *«busca una forma de poder-ho desactivar fàcilment per si tot va massa lent»*): `kBig`
+// compta només els blocs de `counting_from()` bytes o més, que és el 99 % dels bytes amb un grapat de crides —mesurat a docs/75: 24 000
+// peticions de menys de 256 B, 478 mitjanes i 28 grans en dotze segons— (docs/75, docs/85).
+enum class Counting : uint8_t { kOff = 0, kBig = 1, kAll = 2 };
+void set_the_counting(Counting how);
+Counting the_counting();
+void set_the_counting_from(uint32_t bytes);
+uint32_t counting_from();
+
+// **Una reserva i un alliberament, com els veu la banda**: la placa els rep dels ganxos de l'IDF i l'amfitrió del seu repartidor —mai
+// tots dos, o es comptaria doble— (docs/75).
+void note_an_allocation(uint32_t bytes, uint32_t in_extra);
+void note_a_release();
+uint32_t heap_releases();
+
+// **Una marca: què s'ha demanat entre dos instants**, que és la mesura d'una fase —«què ha costat encendre la ràdio»— (docs/75).
+class HeapMark {
+ public:
+  HeapMark();
+  HeapAsks since() const;
+
+ private:
+  uint32_t blocks_;
+  uint32_t bytes_;
+  bool counted_;
+};
+HeapAsks heap_asks(MemoryOwner who);
+HeapAsks heap_asks_in(uint8_t home);
+
 // **The doors of the books, for a PAL**: `allocate`/`resize`/`release` of `IExtraMemory` call them, and nothing else does —the
 // books cannot see the heap and the heap cannot book itself—. `memory_books_begin` is the table, which the PAL gives from the
 // extra memory when the board has one and from home when it does not; a table of zero bytes is a build with no books, and then

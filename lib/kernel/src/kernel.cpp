@@ -517,7 +517,10 @@ void deliver_alarms() {
         snprintf(parked_path, sizeof(parked_path), "%s", luabind::app_path());
         parked_detached = shell::app_detached();
         parked_tag = tag;
-        shell::close_app(/*say=*/false);
+        // **I el nom de la pàgina no es perd per apartar-se** (0.200.71): this is the one door of `close_app` that does not end an app —
+        // the page comes back when the window is over, on top of the drawing it left—, o sigui que la franja continua dient de qui és
+        // el vidre mentre la finestra dura (docs/30, docs/60).
+        shell::close_app(/*say=*/false, /*the_page_comes_back=*/true);
         log_printf(pal::kLogInfo, tag, "the page of %s steps aside for the window", parked);
       }
       // **I la pàgina, comptada com el nucli sap comptar-la** (0.200.54): the number of the glass's passes is a door of `ui`, and `ui` is
@@ -977,8 +980,15 @@ void boot(hal::IPlatform& platform) {
         log_printf(pal::kLogInfo, "POWER",
                    "the silent restart paid off: the %s radio is up with the memory of a run that has no page yet", which);
       } else {
+        // **I el perquè, que són dues coses molt diferents** (0.200.72): a board without room and a radio that does not answer said the
+        // same sentence here, and the owner asked to be told which one it was. El driver és l'únic que ho sap, i el nucli el pregunta
+        // després de l'intent (docs/50, docs/75).
+        const bool short_of_memory = (wanted == power::Radio::kBluetooth) ? bt::last_refusal_was_memory()
+                                                                         : net::last_refusal_was_memory();
         log_printf(pal::kLogWarn, "POWER",
-                   "the %s radio cannot come up on this board even after starting again: it does not fit in the memory", which);
+                   "the %s radio cannot come up on this board even after starting again%s", which,
+                   short_of_memory ? ": it does not fit in the memory"
+                                   : ", and the memory was not the reason: the radio did not answer");
       }
     }
   }

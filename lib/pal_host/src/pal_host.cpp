@@ -625,6 +625,7 @@ class HostExtraMemory : public IExtraMemory {
     if (block == nullptr) return;
     release_raw(block);
     pal::memory_book_released(block);
+    pal::note_a_release();
   }
 
  private:
@@ -632,7 +633,12 @@ class HostExtraMemory : public IExtraMemory {
   // whether the other home is allowed— and the books are written here so that no door can forget them (docs/75).
   void* take_and_book(size_t bytes, bool prefer_extra, bool only_extra) {
     void* block = allocate_raw(bytes, prefer_extra, only_extra);
-    if (block != nullptr) pal::memory_book_taken(block, bytes);
+    if (block != nullptr) {
+      pal::memory_book_taken(block, bytes);
+      // **I el comptador del heap, aquí perquè a l'amfitrió no hi ha ganxos de l'IDF** (0.200.72): aquest és el punt més baix que té
+      // aquesta banda, o sigui que és el lloc equivalent —i mai els dos alhora, o es comptaria doble— (docs/75, docs/85).
+      pal::note_an_allocation(static_cast<uint32_t>(bytes), pal::extra_memory().in_the_extra(block) ? 1u : 0u);
+    }
     return block;
   }
 

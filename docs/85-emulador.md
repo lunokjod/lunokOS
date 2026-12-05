@@ -1349,6 +1349,16 @@ que és el que fa que `glass.flush` a `stats` ensenyi mig segon per una pàgina.
 **quantes vegades** es demana una cosa i quin camí es pren; el que costa de debò amb el maquinari de debò
 es mesura a la placa (docs/95).
 
+## El comptador del heap, que aquí no ve del mateix lloc (0.200.72)
+
+A la placa els comptes del heap els alimenten els ganxos de l'IDF (`CONFIG_HEAP_USE_HOOKS`, cridats des de `heap_caps_malloc` i
+`heap_caps_free`). Aquí no hi ha IDF, o sigui que els alimenta el repartidor de `pal_host`, que és el punt més baix que té aquesta
+banda —i el lloc equivalent, perquè a l'emulador tota la memòria que el sistema i les apps demanen passa per `pal::extra_memory()`—.
+El contracte és el mateix (`mem count off|big|all`, les mateixes sumes, i «no comptat» en lloc d'un zero) i per això la prova dels tres
+nivells és de `test_pal`, sense cap placa. **El que no es pot provar aquí és que el ganxo de l'IDF estigui enllaçat**, que és el que es
+mira amb `nm` al binari d'una banda: una referència feble no treu cap objecte d'un arxiu, i els ganxos han de viure en un fitxer que
+l'enllaçador ja s'emporta (docs/75, docs/80).
+
 ## Consell de treball
 
 1. Escriure l'app amb l'emulador, amb `--mem-cap` posat al número de la placa.

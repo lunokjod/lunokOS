@@ -1552,4 +1552,30 @@ bool start_a_task(const char* name, uint32_t stack_bytes, uint8_t priority, void
   return true;
 }
 
+// **Els dos ganxos del heap de l'IDF** (0.200.72): `CONFIG_HEAP_USE_HOOKS` fa que `heap_caps_malloc`/`calloc`/`realloc`/
+// `aligned_alloc` i `heap_caps_free` cridin aquestes dues funcions després de cada operació bona, **abans** que hi hagi cap taula dels
+// llibres i des de la primera reserva de l'arrencada —són `weak` i es resolen a l'enllaç, no s'hi instal·la res—. El camí hi passa
+// sencer: `malloc` de newlib → `_malloc_r` → `heap_caps_malloc_default` → `heap_caps_malloc`, o sigui que es veuen també les reserves
+// de mbedTLS, d'epdiy, de l'IT8951, de NVS i les piles i les cues de FreeRTOS.
+//
+// **Viuen aquí i no en un fitxer propi** per una raó d'enllaç que val la pena tenir escrita: la crida de l'IDF és una referència
+// **feble** (`CALL_HOOK` mira si el punter és NULL), i una referència feble **no treu cap objecte d'un arxiu** —o sigui que un
+// `pal_heap_hooks.cpp` dins de `libpal_esp32.a` es compilava i el linker el llençava, i els comptadors es quedaven a zero sense dir
+// res—. Aquest fitxer sí que hi és sempre, perquè `pal::init` hi viu (docs/75, docs/80).
+//
+// **Res de logs ni de panys aquí dins**, com diu la documentació de l'IDF: dues sumes atòmiques i tornar. El cos és a la flash perquè
+// `pal::note_an_allocation` hi és, i això no és pitjor que el propi `heap_caps_malloc`, que també hi és: una reserva amb la cau de
+// flash apagada ja és un error abans d'arribar aquí (docs/75).
+#if defined(CONFIG_HEAP_USE_HOOKS)
+extern "C" void esp_heap_trace_alloc_hook(void* ptr, size_t size, uint32_t caps) {
+  if (ptr == nullptr) return;
+  pal::note_an_allocation(static_cast<uint32_t>(size), ((caps & MALLOC_CAP_SPIRAM) != 0u) ? 1u : 0u);
+}
+
+extern "C" void esp_heap_trace_free_hook(void* ptr) {
+  if (ptr == nullptr) return;
+  pal::note_a_release();
+}
+#endif  // CONFIG_HEAP_USE_HOOKS
+
 }  // namespace pal

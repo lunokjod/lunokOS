@@ -1336,6 +1336,8 @@ bool radio_off() {
 
 bool radio_is_on() { return g_net != nullptr && g_net->wifi_radio_is_on(); }
 
+bool last_refusal_was_memory() { return g_net != nullptr && g_net->last_refusal_was_memory(); }
+
 void set_done(Done done) { g_pending_done = done; }
 
 bool busy() { return g_phase != kIdle || g_count > 0; }

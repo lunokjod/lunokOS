@@ -23,6 +23,10 @@ const char* name();
 const char* address_text();
 void stop();
 bool is_on();
+// **Si l'última negativa de la ràdio va ser per falta de memòria** (0.200.72): ho sap el driver i no ho pot endevinar el nucli, i el
+// reintent del reinici en silenci ha de poder dir «no hi cap» o «la memòria no n'era la raó» en lloc de dir sempre el mateix (docs/50,
+// docs/75).
+bool last_refusal_was_memory();
 // Si algú hi és connectat: un teclat que no ho diu envia caràcters al buit.
 bool connected();
 // **Des de quan el teclat és engegat**, en els mil·lisegons del sistema (0.190.182, l'amo: *«mentre el bluetooth estigui actiu al M5Atom, vull

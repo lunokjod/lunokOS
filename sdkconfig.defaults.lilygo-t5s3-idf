@@ -74,3 +74,9 @@ CONFIG_BT_NIMBLE_EXT_ADV_MAX_SIZE=31
 # for the UART0 of the GPS, que comparteix el mateix camí; una escriptura amb la memòria cau de la flash apagada no ha de deixar
 # el gestor a mitges (docs/50, docs/95).
 CONFIG_UART_ISR_IN_IRAM=y
+
+# **El comptador del heap sencer** (0.200.72): els dos ganxos de l'IDF compten cada reserva del sistema —les de l'IDF, les de mbedTLS,
+# les d'epdiy, les piles de FreeRTOS— sense escriure una fila per bloc. **Traieu aquesta línia i `CALL_HOOK` compila a res**: és
+# l'apagada del tot, i demana esborrar el sdkconfig generat (`rm sdkconfig.<entorn> .pio/build/<entorn>/config`). El commutador de
+# cada dia, sense recompilar, és `mem count off|big|all` (docs/75).
+CONFIG_HEAP_USE_HOOKS=y

@@ -42,6 +42,9 @@ bool forget();
 bool radio_on();
 bool radio_off();
 bool radio_is_on();
+// **Si l'última negativa de la ràdio va ser per falta de memòria** (0.200.72): `ESP_ERR_NO_MEM` is exact here, and the retry after a
+// silent restart says which of the two things happened (docs/50, docs/75).
+bool last_refusal_was_memory();
 
 // Drops whatever is going on: the app that asked is gone and nobody wants the
 // answer any more (docs/30).

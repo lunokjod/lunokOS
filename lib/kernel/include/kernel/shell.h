@@ -148,7 +148,10 @@ const char* app_id();
 // **`say` és la línia del prompt** (0.189.175): `app closed` is the answer to a page that is gone for good, and a page that
 // steps aside for an alarm window and comes back has not been closed by anybody —the caller that parks it says its own line
 // and leaves this one out— (docs/30, docs/60).
-void close_app(bool say = true);
+// **`the_page_comes_back` és el camí de l'alarma** (0.200.71): a page that steps aside for the window of an alarm is not gone —the
+// window does not touch the strip and the page returns on top of the drawing it left (0.200.54)—, o sigui que el seu nom no es pot
+// esborrar aquí: la franja es quedava sense títol fins que una altra cosa la repintava (docs/30, docs/60).
+void close_app(bool say = true, bool the_page_comes_back = false);
 
 // **El que s'endú el pin `EN` d'una placa** (0.192.8, l'amo: *«vull el comportament del hardware exactament emulat a l'emulador»*): a
 // reset of the chip is not a way down. There is no `on_close`, no session is parked, the store is not committed and **not one pixel is

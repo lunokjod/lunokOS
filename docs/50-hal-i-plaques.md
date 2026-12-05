@@ -946,7 +946,9 @@ contestava amb un avís d'una connexió que ningú no havia demanat.
   separen una placa que no té memòria per a la ràdio d'una ràdio espatllada —des de fora les dues diuen el mateix—, perquè el que s'hi ha de
   fer és el contrari: la primera vol un reinici amb el muntanyís buit i un altre intent, i la segona no. El wifi té el codi exacte
   (`ESP_ERR_NO_MEM` d'`esp_wifi_init`); el Bluetooth l'endevina pel bloc més gran que hi havia abans de demanar la pila de NimBLE
-  (`kRadioNeedsBytes`, 29 544 B). El que el nucli fa amb aquesta resposta és a docs/75.
+  (`kRadioNeedsBytes`, 29 544 B). **Des de la 0.200.72 aquest número és el que la placa ha après** (`bt/need`, escrit pel delta de
+  memòria interna de la primera arrencada bona) i el 29 544 B és només la reserva del primer cop, que és l'única cosa que es pot dir
+  abans que aquesta placa hagi tingut mai la ràdio enlaire. El que el nucli fa amb aquesta resposta és a docs/75.
 - **On és**: `INet::wifi_radio_on/off/is_on` a `hal/hal.h` (amb definició per defecte, com la resta del HAL), `wifi_driver_up` i
   `wifi_radio_up` a `hal_esp32/src/net.cpp`, l'emulador a `hal_emulator`, `kernel::net::radio_on/off/is_on`, `cfg::wifi_on`/`set_wifi_on` i la
   clau `WiFi` de la targeta del panell.

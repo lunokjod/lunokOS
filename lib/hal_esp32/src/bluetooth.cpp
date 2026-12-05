@@ -22,6 +22,7 @@
 #if defined(CONFIG_BT_ENABLED) && CONFIG_BT_ENABLED
 
 #include <cstdarg>
+#include <cstdlib>
 #include <cstring>
 
 #include "esp_bt.h"
@@ -1306,8 +1307,43 @@ char g_bt_why[kBtWhyCap] = {0};
 // **el cost de la ràdio està mesurat** (29 544 B de memòria interna, docs/75)—. El que arriba per sota d'aquell número és una placa
 // que ha de tornar a començar amb el munt buit, i és el que aquesta marca diu al nucli (docs/50, docs/75).
 bool g_bt_no_memory = false;
-// El que la ràdio costa de debò, mesurat a la T5S3 amb el nucli sencer a sobre (docs/75).
+// El que la ràdio costa de debò, mesurat a la T5S3 amb el nucli sencer a sobre (docs/75). **Des de la 0.200.72 això és la reserva**:
+// el que mana és el que aquesta placa ha après, i aquest número només decideix el primer cop de la vida d'una placa (docs/50, docs/75).
 const uint32_t kRadioNeedsBytes = 29544;
+// **El cost après** (0.200.72, l'amo: *«contempla'ls i soluciona lo de la radio»*): `the_host_start` ja mesurava el delta de memòria
+// interna al voltant de l'arrencada i el deia al registre i prou; ara es desa a la botiga (`bt/need`), i la pregunta «va ser la
+// memòria?» es contesta amb el número d'aquesta placa i no amb el d'una altra mesurada a mà —que és el que feia que una ràdio sense
+// lloc i una ràdio espatllada diguessin la mateixa frase— (docs/50, docs/75).
+const char kNeedKey[] = "need";
+uint32_t g_the_radio_cost = 0;  // 0 vol dir que encara no se sap
+
+uint32_t read_the_cost() {
+  hal::IKeyValue* store = esp32_nvs();
+  if (store == nullptr) return 0;
+  char text[12] = {0};
+  size_t len = 0;
+  if (!store->get(kMarkNamespace, kNeedKey, text, sizeof(text) - 1, len) || len == 0) return 0;
+  text[len] = '\0';
+  return static_cast<uint32_t>(strtoul(text, nullptr, 10));
+}
+
+void remember_the_cost(uint32_t bytes) {
+  if (bytes == 0 || bytes == g_the_radio_cost) return;
+  g_the_radio_cost = bytes;
+  hal::IKeyValue* store = esp32_nvs();
+  if (store != nullptr) {
+    char text[12];
+    const int written = snprintf(text, sizeof(text), "%u", static_cast<unsigned>(bytes));
+    if (written > 0 && store->set(kMarkNamespace, kNeedKey, text, static_cast<size_t>(written))) store->commit();
+  }
+  hal::logf(pal::kLogInfo, "BT", "this board's radio needs %u B, and that is the number a refusal is judged by from now on",
+            static_cast<unsigned>(bytes));
+}
+
+uint32_t the_radio_needs() {
+  if (g_the_radio_cost == 0) g_the_radio_cost = read_the_cost();
+  return (g_the_radio_cost != 0) ? g_the_radio_cost : kRadioNeedsBytes;
+}
 
 // The reason of a radio that did not come up, said in the log and kept for whoever asked.
 void refuse_the_radio(const char* format, ...) {
@@ -1358,17 +1394,31 @@ bool the_stack_up(const char* why) {
   }
   g_heap_before_the_stack = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   const uint32_t largest_before = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+  // **I el que la ràdio demana, comptat a baix de tot del heap** (0.200.72): `mem count` encén el comptador i aquesta marca diu què ha
+  // passat entre obrir-lo i tancar-lo —una mesura de fase que no es deixa enganyar pel que la resta del sistema demani alhora—. Amb el
+  // comptador apagat no es diu cap número, perquè un zero no és una mesura (docs/75).
+  const pal::HeapMark asked_from_here;
   const esp_err_t err = nimble_port_init();
+  const pal::HeapAsks asked = asked_from_here.since();
+  if (asked.counted) {
+    hal::logf(pal::kLogInfo, "BT", "the radio asked for %u B in %u block(s) while it came up",
+              static_cast<unsigned>(asked.bytes), static_cast<unsigned>(asked.blocks));
+  }
   if (err != ESP_OK) {
     // **`-1` no és un codi d'error: és el que `nimble_port_init` contesta sempre que el host falla** (0.190.264). Dins seu, el primer
     // que fa el host és demanar els seus blocs de treball (`os_msys_buf_alloc`), i quan un `calloc` no cap **torna `ESP_FAIL`** —el
     // mateix `-1`— o sigui que l'únic que es veu des de fora és un número que no diu res. El que sí que diu alguna cosa és la memòria que
     // hi havia en el moment de demanar-los, i per això va aquí (docs/50, docs/75).
-    g_bt_no_memory = (largest_before < kRadioNeedsBytes);
+    // **El número que decideix és el d'aquesta placa** (0.200.72): the cost measured the last time it did come up, and the T5S3's
+    // hand measurement only when this board has never had it up. **I el registre diu d'on surt**, perquè un llindar que ve d'una
+    // altra placa i un que ve d'aquesta no poden dir la mateixa frase (docs/50, docs/75).
+    const uint32_t need = the_radio_needs();
+    g_bt_no_memory = (largest_before < need);
     refuse_the_radio("the radio did not come up (%d): %s has nothing to use. Internal memory before the stack: %u B free, "
-                     "largest block %u B",
+                     "largest block %u B, and this radio needs %u B (%s)",
                      static_cast<int>(err), why, static_cast<unsigned>(g_heap_before_the_stack),
-                     static_cast<unsigned>(largest_before));
+                     static_cast<unsigned>(largest_before), static_cast<unsigned>(need),
+                     (g_the_radio_cost != 0) ? "measured on this board" : "the T5S3's measurement, nothing learned yet");
     if (err == ESP_FAIL) {
       hal::logf(pal::kLogWarn, "BT",
                 "the host of NimBLE could not take its pools, or its HCI callback was already taken: on a board with the extra "
@@ -1420,6 +1470,10 @@ void the_host_start(const char* why) {
   const uint32_t after = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
   hal::logf(pal::kLogInfo, "BT", "the radio is up for %s: %u B of internal memory before, %u B after (%d B spent)", why,
             static_cast<unsigned>(before), static_cast<unsigned>(after), static_cast<int>(before) - static_cast<int>(after));
+  // **I el que ha costat es queda escrit** (0.200.72): the number that just said the truth about this board is the one the next refusal
+  // is judged by, o sigui que una placa que no hi cap sap quant li falta i una ràdio que falla per una altra cosa no es confon amb ella
+  // (docs/50, docs/75).
+  if (before > after) remember_the_cost(before - after);
 }
 
 bool bring_up_the_radio(const char* why) {

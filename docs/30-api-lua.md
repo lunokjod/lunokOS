@@ -4927,7 +4927,9 @@ El que canvia és **com s'escriu la línia al cable**, i res del que hi ha a sot
   crides en gris, el total i la mitjana en blanc, i el més curt en verd i el més llarg en ambre. I `free` i `history`, que sortien al tabulador sense tenir cap mà que les
   contestés, ja no hi surten (docs/50, docs/70, docs/75). **`apps` s'hi va afegir a la 0.190.277** (l'amo: *«a la comanda apps li falten
   colors»*), que era l'única taula de text pla: el nom en el cian del que mana, la versió en gris, el títol en blanc, `[card]` en gris
-  perquè és un apart i `[needs …]` en l'ambre d'un avís perquè diu que allò no arrencarà aquí. **I `mem blocks` i `version` a la 0.190.289**
+  perquè és un apart i `[needs …]` en l'ambre d'un avís perquè diu que allò no arrencarà aquí. **I `mem count` des de la 0.200.72** (l'amo: *«busca una forma de poder-ho desactivar fàcilment per si tot va massa lent»*): el
+comptador del heap sencer té tres nivells —`off`, `big` (blocs de 1 KiB o més) i `all`— i la comanda sense argument diu en quin és i què
+ha comptat, **o que no ha comptat res**, que no és el mateix que zero (docs/75). **I `mem blocks` i `version` a la 0.190.289**
   (l'amo: *«la comanda "mem blocks" no te colors. Busca les comandes que no tinguin colors»*): la llista dels blocs porta el títol, el qui de
   cada fila en el gris d'un subjecte, els comptes en el cian del que mana, les unitats i els punters en el gris del que ningú ha vingut a
   llegir, i **els que no hi caben en ambre**; `version` posa el número en el cian i la placa en el gris. Les files tenen un ajudant propi

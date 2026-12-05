@@ -47,6 +47,11 @@ bool boot(hal::IPlatform& platform);
 // even read (0.179.27).
 void title(const char* text);
 
+// **El nom que la franja té a la mà** (0.200.71): the title the bar is holding, which is the one its next paint draws —and the one the
+// glass is showing when the flag is down—. És la porta del nucli (una pàgina que fa un pas a un costat per una finestra conserva el seu
+// nom) i la d'una prova; una app té `sys.title` i no això (docs/30, docs/60).
+const char* the_title();
+
 // **Whether the strip is on the glass at all** (0.136.0): an app that asked for the whole glass has it away, and the
 // system paints no strip over a page that is not its own until the glass is given back (docs/30, docs/46 D1). A bar
 // that comes back is painted whole, because what is under it is not the bar any more.
