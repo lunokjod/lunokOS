@@ -342,6 +342,9 @@ class INet {
   // que no hi és, i la diferència és la que decideix si val la pena tornar-ho a provar —tres cops amb una contrasenya dolenta són tres
   // cops la mateixa resposta— (docs/30, docs/50). Zero vol dir que la ràdio no en sap res.
   virtual int32_t wifi_last_reason() const { return 0; }
+  // **Si el que va refusar la ràdio va ser la memòria** (0.200.70): the same question the Bluetooth answers, for the same reason —
+  // `ESP_ERR_NO_MEM` from `esp_wifi_init` is a board that has to start again, and any other code is a radio with a fault— (docs/50).
+  virtual bool last_refusal_was_memory() const { return false; }
   virtual bool wifi_scan_done() = 0;
   virtual uint32_t wifi_scan_count() = 0;
   // One entry of the last finished scan: its name and its signal. True when the
@@ -549,6 +552,11 @@ class IBluetooth {
   // pila (i amb quants bytes lliures), el servei del teclat o el controlador, i això és el que contesta aquí; una ràdio que no té
   // res a dir contesta la cadena buida i aleshores la pàgina diu el codi i prou (docs/30, docs/50, docs/75).
   virtual const char* last_error() const { return ""; }
+  // **Si el que va refusar la ràdio va ser la memòria i no el maquinari** (0.200.70): a board that has no room for the radio and a
+  // radio with a fault say the same sentence from outside —`the radio did not come up`—, and they want opposite things: the first one
+  // is a system that has to start again with its heap empty and try once more, and the second one is a board without a radio. The
+  // driver is the only one that knows which of the two it was, so it says it here (docs/50, docs/75).
+  virtual bool last_refusal_was_memory() const { return false; }
   // **El nivell, quan canvia**: fals vol dir que no hi ha ningú escoltant o que el servei és tancat, i cap de les dues coses és un error.
   virtual bool battery_level(uint8_t percent) {
     (void)percent;

@@ -722,7 +722,11 @@ void boot(hal::IPlatform& platform) {
   // **I s'apaga també explícitament**, perquè el que decideix és aquest boot i no el de la prova d'abans (docs/80): the switch is the
   // state of a run and a run that is not a wake for an alarm leaves it where a glass is: awake (docs/30, docs/50).
 #if LUNOK_GLASS
-  display::set_the_glass_asleep(booted == power::BootKind::kSleep && power::woken_by_an_alarm());
+  // **I un reinici en silenci tampoc no toca el vidre** (0.200.70): the "Please wait" sign of `reboot_silently` is on the paper and the page
+  // that comes back is what takes it away —the same pass that `splash::hide` owes it—, o sigui que this run paints nothing on the panel until
+  // a page asks for it (docs/30, docs/50).
+  display::set_the_glass_asleep((booted == power::BootKind::kSleep && power::woken_by_an_alarm()) ||
+                                booted == power::BootKind::kSilent);
 #endif
 
   // **La forma de cada pàgina comença de zero a cada arrencada de debò** (0.189.167, l'amo: *«el session state de totes les
@@ -732,7 +736,10 @@ void boot(hal::IPlatform& platform) {
   // that is over —and of an app that may not even have that shape any more—. But a deep sleep is **not** the end of a run: the
   // board goes down with the page of a person and comes back to it, o sigui que el que hi havia al disc és exactament el que
   // `restore_session` ha de trobar (docs/30, docs/45, docs/60, docs/75).
-  if (booted == power::BootKind::kSleep) {
+  // **I un reinici en silenci tampoc no esborra la forma de les pàgines** (0.200.70, l'amo: *«Recorda que la sessió de l'app no s'ha
+  // d'esborrar en reiniciar en aquest cas»*): the board started again so the radio could have the memory, not so the person lost the page
+  // they had, o sigui que les tres claus de la sessió i el `state` de cada app es queden on eren (docs/30, docs/60).
+  if (booted == power::BootKind::kSleep || booted == power::BootKind::kSilent) {
     log_printf(pal::kLogInfo, "MEMORY", "the pages come back with the board: the 'state' of the apps stays");
   } else {
     // **I amb les paraules de l'arrencada i no les de la comanda**: `say` és fals perquè una línia de «0 file(s)» a cada
@@ -853,8 +860,15 @@ void boot(hal::IPlatform& platform) {
       // **I es diu per què el vidre no es toca** (0.192.3): un despert per una alarma no pinta ni un píxel a posta, i sense aquesta línia el
       // registre d'un retorn que encara no ha netejat i el d'un que no netejarà mai són el mateix text. El que neteja és la primera pàgina
       // que necessiti el vidre (`shell::run_app` fa el `splash hide` abans de dibuixar-hi res) (docs/30, docs/60).
-      log_printf(pal::kLogInfo, "UI",
-                 "the glass stays asleep: this run came back for an alarm, and the first page that needs it washes it whole");
+      if (booted == power::BootKind::kSilent) {
+        // **El cartell del reinici encara hi és** (0.200.70): el `Please wait` que el torn anterior va pintar al mig del vidre es queda fins
+        // que la pàgina de la persona torni, i és la pàgina la que el treu amb el `gc16` que ja deu (`shell::run_app`) (docs/30, docs/50).
+        log_printf(pal::kLogInfo, "UI",
+                   "this run is the silent restart of a radio that did not fit: the paper keeps its sign until the page comes back");
+      } else {
+        log_printf(pal::kLogInfo, "UI",
+                   "the glass stays asleep: this run came back for an alarm, and the first page that needs it washes it whole");
+      }
       ui::owe_the_page();
     }
   } else if (!splash::show(boot_moment)) {
@@ -939,6 +953,35 @@ void boot(hal::IPlatform& platform) {
   // are the same bytes as the wire's —`shell::feed`—, o sigui que el prompt i les apps no han de saber d'on vénen. S'instal·la sempre i no
   // quan algú s'hi lliga: un punter instal·lat no costa res i el camí ja hi és el dia que el teclat truca (docs/30, docs/50).
   bt::set_the_host_sink();
+  // **I la ràdio que no hi cabia, tornada a provar aquí** (0.200.70, l'amo: *«Que es torni a intentar arrencar la radio dessitjada. Si no
+  // es possible informar que no es pot aixecar.»*): a board that started again so a radio could have the memory tries the same one now,
+  // amb el muntanyís de memòria d'una arrencada que encara no ha obert cap pàgina— and it says what happened. **Es diu al registre i prou**
+  // (l'amo: «nomes_log»): el paper deu la pàgina de la persona i no un avís, i el registre surt pel port de totes les bandes, amb vidre o
+  // sense (docs/30, docs/50, docs/75).
+  if (booted == power::BootKind::kSilent) {
+    const power::Radio wanted = power::the_radio_we_want();
+    if (wanted == power::Radio::kNone) {
+      log_printf(pal::kLogWarn, "POWER", "the silent restart came back and the radio it wanted is not written down: nothing to try");
+    } else {
+      const char* which = (wanted == power::Radio::kBluetooth) ? "bluetooth" : "wifi";
+      // **I el commutador torna a dir el que la persona va demanar**: `set_bt_on`/`set_wifi_on` són els mateixos que la targeta dels ajustos,
+      // o sigui que el que es restableix no és només la ràdio sinó també el que la pàgina ha d'ensenyar després. La seva resposta no es mira:
+      // el que diu és si el commutador ha quedat encès, i això és exactament el que la ràdio acaba de contestar (docs/30, docs/50).
+      if (wanted == power::Radio::kBluetooth) {
+        (void)cfg::set_bt_on(true);
+      } else {
+        (void)cfg::set_wifi_on(true);
+      }
+      const bool up = (wanted == power::Radio::kBluetooth) ? bt::is_on() : net::radio_is_on();
+      if (up) {
+        log_printf(pal::kLogInfo, "POWER",
+                   "the silent restart paid off: the %s radio is up with the memory of a run that has no page yet", which);
+      } else {
+        log_printf(pal::kLogWarn, "POWER",
+                   "the %s radio cannot come up on this board even after starting again: it does not fit in the memory", which);
+      }
+    }
+  }
   // **The apps are not looked at here on purpose**: `/apps` is walked when a command asks for it
   // (`apps`, `ls`, `run`), so the boot does not depend on how many apps the disk carries (docs/10, docs/40).
 
@@ -1113,6 +1156,7 @@ void boot(hal::IPlatform& platform) {
   const char* lock_page = (for_an_alarm) ? nullptr : lock::boot();
 
   const char* home = cfg::home_app();
+  bool home_asked = false;
   if (lock_page == nullptr && home[0] != '\0' && !for_an_alarm && !app_running()) {
     // **I la pàgina de casa, la demana la shell** (0.190.247, l'amo: *«Mira que és fàcil tu!, shell fa "run home_eink &" només entrar i
     // santes pàsques!»*): the boot does not start it any more. It writes `run <LUNOK_HOME_APP> &` to the queue of commands and the turn runs
@@ -1122,11 +1166,29 @@ void boot(hal::IPlatform& platform) {
     // **I el que contesta aquesta porta és la veritat del moment** (0.190.250): `false` vol dir que la pàgina no hi és o que la cua no la
     // va prendre —davant d'una arrencada, la primera—, o sigui que la línia del registre és la que sempre era (docs/30, docs/40).
     if (shell::ask_for_the_home_app()) {
+      home_asked = true;
       log_printf(pal::kLogInfo, "HOME", "%s (asked to the queue)", home);
     } else {
       log_printf(pal::kLogWarn, "HOME", "no app '%s' on this disk; the prompt is yours", home);
     }
   }
+
+#if LUNOK_GLASS
+  // **I el cartell del mig no es queda mai sol** (0.200.70): the sign of a silent restart waits for the page that takes it away —the
+  // `gc16` that `shell::run_app` pays when the glass is still asleep—, o sigui que una arrencada que no torna cap pàgina (ni sessió, ni
+  // app de casa, ni pany) deixaria una persona llegint `Please wait` per sempre. Aquí es mira el que hi ha després del restabliment i, si
+  // no ve cap pàgina, el vidre es desperta i es renta sencer: el cartell se'n va amb la tinta vella (docs/30, docs/50).
+  const bool a_page_is_coming = app_running() || home_asked || lock_page != nullptr;
+  if (booted == power::BootKind::kSilent && !a_page_is_coming && display::the_glass_is_asleep()) {
+    display::set_the_glass_asleep(false);
+    if (splash::wash()) {
+      log_printf(pal::kLogInfo, "UI", "the silent restart brings no page back: the paper is washed whole, and the sign with it");
+    } else {
+      log_printf(pal::kLogWarn, "UI", "the silent restart brings no page and the wash did not take: %s", splash::last_error());
+      ui::owe_the_page();
+    }
+  }
+#endif
 
   // **I el sistema carregat treballa a la velocitat de repòs** (0.179.38): the boot is one window and the home app is part
   // of it —its first page is part of what the boot lays down, and a launcher that is arriving is not worth a second burst—,
@@ -1189,6 +1251,16 @@ void poll() {
   // **Un torn sencer amb el pany a la mà** (0.190.244): the shell of the board executes its lines in another task, o sigui que el torn i la
   // shell es fan la tornada i cap dels dos no troba la pissarra a mitges (docs/30, docs/50).
   TurnGuard the_turn_is_mine;
+  // **I el reinici que una ràdio va demanar, pres aquí** (0.200.70): the driver said the radio did not fit in the memory, and this is the
+  // first turn that can act on it —no Lua call is in flight here and the lock is in this hand—. `reboot_silently` paints the sign, writes
+  // the page down and never comes back: the boot that follows brings the page and tries the radio again (docs/30, docs/50, docs/75).
+  // **I el torn s'acaba aquí**: a la placa el xip ja no hi és; en un amfitrió que segueix el procés, el que queda d'aquest torn tornaria a
+  // pintar sobre el cartell del mig (docs/30, docs/85).
+  // **Not an `if` with a declaration**: the emulator's band is built with the language of its own, i `if (x; y)` no hi és (docs/85).
+  const power::Radio due_radio = power::a_silent_restart_is_due();
+  if (due_radio != power::Radio::kNone) {
+    if (shell::reboot_silently(due_radio)) return;
+  }
   // **The turn of the kernel, counted whole**: what it costs to keep the system going, with the waiting
   // between turns left out because the wait is not the kernel working (docs/30).
   meter::Scope turn(meter::kLoop);

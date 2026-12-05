@@ -8,6 +8,10 @@
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
 CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+# **El flaix a 80 MHz, i les dues bandes dient el mateix** (0.200.69): this line said `FLASHFREQ_80M` while the image header was
+# written with `board_build.f_flash` —`40000000L`— from `boards/m5stack-paper.json`, and the board said it too (`SPI Speed :
+# 40MHz` in its own boot): two truths in two files, and the one that did nothing was this one. Now both say eighty, and a board
+# that cannot take it says so at the first boot instead of running slower than it says (docs/50, docs/80).
 CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 
 # **La PSRAM del Paper: quàdruple i a 80 MHz** (els 8 MB que fan que aquesta placa pugui portar tots els llibres i totes les apps). El nom
@@ -147,3 +151,9 @@ CONFIG_COMPILER_OPTIMIZATION_SIZE=y
 # porta que dona la llista de totes les tasques amb el que se'ls ha donat i el que no han tocat mai. Aquesta placa no
 # llegeix `sdkconfig.defaults` (el seu entorn només passa aquest fitxer), o sigui que la línia s'hi ha de dir (docs/50, docs/75).
 CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+
+# **El gestor del port sèrie, a la IRAM** (0.200.65): `uart_driver_install` amb `ESP_INTR_FLAG_IRAM` només el posa a la IRAM si
+# aquesta opció hi és —si no, la IDF treu la bandera amb un avís—, i el que guanya és que una escriptura al port no depengui de la
+# memòria cau de la flash: una pàgina que s'escriu al disc o el panell que s'està pintant tenen la cau apagada, i un gestor que hi
+# visqui es queda a mitges. Amb això, l'`Interrupt wdt timeout on CPU0` de la Paper no pot venir del port sèrie (docs/50, docs/95).
+CONFIG_UART_ISR_IN_IRAM=y

@@ -232,12 +232,22 @@ class ISystem {
     uint32_t allocated;
     uint32_t free_bytes;
   };
+  struct StackTotals {
+    uint32_t allocated;   // what the stacks of every task cost, control blocks included
+    uint32_t free_bytes;  // how much of that no task has ever touched
+    uint8_t tasks;        // how many tasks were summed, and zero when the band cannot list them
+    StackTotals() : allocated(0), free_bytes(0), tasks(0) {}
+  };
   // Fills `out` and answers how many rows there are, or zero on a band that cannot list its tasks.
   virtual uint8_t stack_rows(StackRow* out, uint8_t cap) const {
     (void)out;
     (void)cap;
     return 0;
   }
+  // **The stacks of the band added up** (0.200.68): the same walk as `stack_rows` and no table to carry, because a page that
+  // paints the memory of the board wants one number —how much of the RAM that is taken is stacks— and not fifteen names
+  // (docs/50, docs/75). Zero tasks is a band that cannot list them, which is the emulator and not a board without tasks.
+  virtual StackTotals stack_totals() const { return StackTotals(); }
 };
 
 // Brings the layer up: console mode, queue allocation, reader tasks.

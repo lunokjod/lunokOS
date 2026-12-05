@@ -29,6 +29,7 @@
 #include "kernel/button.h"
 #include "kernel/cfg.h"
 #include "kernel/display.h"
+#include "kernel/font.h"
 #include "kernel/gps.h"
 #include "kernel/kernel.h"
 #include "kernel/led.h"
@@ -6291,6 +6292,73 @@ bool app_detached() { return g_app_detached; }
 // **And it goes up whole** (0.165.1): a restart cut in the middle of the `gc16` of the picture leaves the page of before
 // on the glass, which is exactly what a person saw — the picture opened too late and was never seen—. The line is
 // written first and the ink is waited on after it, so the wire and the glass say the same thing.
+#if LUNOK_GLASS
+// **El cartell del mig del vidre** (0.200.70): a box of paper with a frame and one line of ink, painted **over** what is on the glass and
+// without washing anything —the page of the person has to be under it when the board comes back, and the sign is what tells a hand that
+// the wait is the system's—. The panel only sends the rectangle that changed (`ISurface::flush` is the damaged box), o sigui que el que
+// es paga és el cartell i no el full. False on a board with no glass or with the glass asleep, which is the whole of the answer for the
+// boards that answer false (docs/30, docs/50).
+bool say_in_the_middle(const char* text) {
+  hal::ISurface* surface = display::surface();
+  if (surface == nullptr || text == nullptr || text[0] == '\0' || display::the_glass_is_asleep()) return false;
+  const uint8_t scale = 3;
+  const font::Face& face = font::system_face();
+  const uint16_t pad = 18;
+  const uint16_t box_w = static_cast<uint16_t>(font::width(face, text, scale) + 2 * pad);
+  const uint16_t box_h = static_cast<uint16_t>(face.height * scale + 2 * pad);
+  const uint16_t width = surface->width();
+  const uint16_t height = surface->height();
+  if (box_w + 8 >= width || box_h + 8 >= height) return false;
+  const uint16_t x = static_cast<uint16_t>((width - box_w) / 2);
+  const uint16_t y = static_cast<uint16_t>((height - box_h) / 2);
+  surface->fill_rect(x, y, box_w, box_h, 15);
+  surface->fill_rect(x, y, box_w, 2, 0);
+  surface->fill_rect(x, static_cast<uint16_t>(y + box_h - 2), box_w, 2, 0);
+  surface->fill_rect(x, y, 2, box_h, 0);
+  surface->fill_rect(static_cast<uint16_t>(x + box_w - 2), y, 2, box_h, 0);
+  font::draw(*surface, static_cast<uint16_t>(x + pad), static_cast<uint16_t>(y + pad), text, scale, 0);
+  // **`gc16` i no `du`**: the box is ink under paper and a quick mode leaves it grey; and it is the box's own rectangle, because the
+  // surface sends what changed (docs/50, docs/92).
+  return surface->flush(hal::UpdateMode::kGc16);
+}
+#else
+bool say_in_the_middle(const char* text) {
+  (void)text;
+  return false;
+}
+#endif
+
+// **Un reinici que no s'ha de notar** (0.200.70, l'amo: *«Que es reinicii el sistema sense tocar la pantalla en cap moment... i que no es
+// noti que s'ha reiniciat»*): a radio did not fit in the memory and the board has to start again with its heap empty. What makes this a
+// different thing from `reboot` is everything it does **not** do: no splash, no wash, no goodbye, and the page and its `state` come back
+// on the other side —which is why the session is written and the boot is told, with a word, that this is a silent one— (docs/30, docs/50).
+bool reboot_silently(power::Radio which) {
+  const char* name = (which == power::Radio::kBluetooth) ? "bluetooth" : "wifi";
+  log_printf(pal::kLogInfo, "APPS", "the radio of %s did not fit in the memory: the board starts again with its heap empty", name);
+  // **El cartell, primer i amb la pàgina encara a sota**: it is the only thing a person sees of a restart that is not one (docs/30).
+  const bool said = say_in_the_middle("Please wait");
+  if (said) {
+    log_printf(pal::kLogInfo, "UI", "the sign of the wait is on the glass: 'Please wait', and it stays until the page comes back");
+  } else {
+    log_printf(pal::kLogDebug, "UI", "the sign of the wait is not on the glass (no glass, or asleep)");
+  }
+  // **La pàgina i el seu estat, al disc** (0.189.11): the same two calls the way down makes, so the app comes back where it was: the
+  // session of the app in front, and every block of every app parked (docs/30, docs/75).
+  power::remember_the_page();
+  const session::Parked parked = session::park_all("the board restarts silently for the radio");
+  log_printf(pal::kLogInfo, "MEMORY", "%u session block(s) written, %u already there",
+             static_cast<unsigned>(parked.written), static_cast<unsigned>(parked.unchanged));
+  power::settle_before_leaving("the board restarts silently");
+  // **I la marca que el pròxim arrencada llegeix**: that this is a silent one and which radio it owes a second chance (docs/50, docs/60).
+  if (!power::mark_the_silent_restart(which)) {
+    log_printf(pal::kLogWarn, "MEMORY",
+               "the mark of the silent restart is not in the store: this boot will be an ordinary one and the pages start over");
+  }
+  out("restarting for the radio...\r\n");
+  pal::system().reboot();
+  return true;
+}
+
 bool reboot(const char* reason) {
   if (reason != nullptr && reason[0] != '\0') {
     log_printf(pal::kLogInfo, "APPS", "%s restarts the board: %s", luabind::app_id(), reason);
@@ -6488,28 +6556,30 @@ void close_app(bool say) {
 // say anything—. What the emulator needs is the other half of that sentence: its process does not stop, so the page, its interpreter and
 // its claims have to be let go here or the next boot would find a run that nobody closed. **Nothing is written**: no `on_close`, no
 // session parked, no store committed and not one pixel painted, and the blocks of the session memory go with the RAM (docs/30, docs/50).
-void lose_the_page_to_the_pin() {
+// **I el reinici que el sistema es demana a ell mateix és la mateixa pèrdua de RAM** (0.200.70): on a board `reboot()` never comes back and
+// the next thing is a chip with nothing in it; in a host that keeps the process the page has to be let go here, or the boot that follows
+// would find a run nobody closed. El que canvia respecte del pin és **què s'havia escrit**: el reinici en silenci ja ha desat la sessió i la
+// botiga abans de demanar-lo, i el pin no ha escrit mai res (docs/30, docs/50, docs/85).
+//
+// Nothing is painted, no `on_close` is run and no store is committed here: the blocks of the session memory go with the RAM, which is what
+// the chip would do (docs/30, docs/75).
+static void let_the_page_go(const char* why) {
   char lost[24] = {};
   const bool there_was_one = g_app_alive;
   if (there_was_one) snprintf(lost, sizeof(lost), "%s", app_id());
   // The wire and the light are given up first and silently: an app that was on the glass is not there any more, and a port left to a
-  // page that the pin took is a prompt that cannot read (docs/30, docs/50).
+  // page the chip took is a prompt that cannot read (docs/30, docs/50).
   if (there_was_one) {
-    (void)serial::release_owner(lost, "the pin EN took the chip");
+    (void)serial::release_owner(lost, why);
     led::clear_colour();
     led::set_state(led::State::kOff);
     ui::keyboard_hide();
     luabind::stop();
     g_app_alive = false;
   }
-  // **I la memòria de les sessions, que és RAM i no disc**: the blocks go without a park, because a board whose pin has been pulled has
-  // no way to write what was in its memory and this emulator does not invent one (docs/30, docs/75).
   const uint32_t gone = session::lose_every_block();
-  log_printf(pal::kLogInfo, "MEMORY", "the pin EN takes the memory: %u session block(s) gone, nothing written",
-             static_cast<unsigned>(gone));
-  if (there_was_one) {
-    log_printf(pal::kLogInfo, "APPS", "%s dies with the chip: no goodbye and nothing written", lost);
-  }
+  log_printf(pal::kLogInfo, "MEMORY", "%s takes the memory: %u session block(s) gone", why, static_cast<unsigned>(gone));
+  if (there_was_one) log_printf(pal::kLogInfo, "APPS", "%s dies with the chip (%s): no goodbye", lost, why);
   // The rest is the bookkeeping the next boot would find as a page nobody closed: the finger, the views, the console of the chain and
   // the glass that an app had taken (docs/30, docs/40).
   touch::forget_the_page_before();
@@ -6522,6 +6592,10 @@ void lose_the_page_to_the_pin() {
   ui::give_back_the_glass();
   bar::title("");
 }
+
+void lose_the_page_to_the_pin() { let_the_page_go("the pin EN"); }
+
+void lose_the_page_to_the_restart() { let_the_page_go("the restart the radio asked for"); }
 
 // **La porta única, i prou** (0.190.251): the six positional arguments of `run_app` are turned into fields with names here and nowhere else,
 // o sigui que les portes de fora diuen què volen i no una combinació de booleans. Les tres que hi havia (`start_app`, `restore_app`,

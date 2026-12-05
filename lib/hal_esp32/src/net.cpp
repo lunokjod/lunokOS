@@ -712,8 +712,14 @@ const char* g_why = "";
 // memory with it** (0.118.10): `ESP_ERR_NO_MEM` under a radio that would not start is a board with a
 // fragmented heap and not a radio with a fault, and the only way to tell them apart later is to have
 // written down what was free at that moment (docs/50, docs/75).
+// **Si l'última refusada va ser la memòria** (0.200.70): `ESP_ERR_NO_MEM` is the one code of this driver that means «this board has
+// to start again with its heap empty», and every other one is a radio with a fault. The flag is read by the kernel through
+// `INet::last_refusal_was_memory` (docs/50, docs/75).
+bool g_net_no_memory = false;
+
 bool refuse(const char* what, esp_err_t err) {
   static char text[128];
+  g_net_no_memory = (err == ESP_ERR_NO_MEM);
   snprintf(text, sizeof(text), "%s (%s; %u B free, largest %u B)", what, esp_err_to_name(err),
            static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
            static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
@@ -810,6 +816,7 @@ class Esp32Net : public INet {
   bool wifi_radio_is_on() const override { return g_radio_on; }
 
   const char* last_error() const override { return g_why; }
+  bool last_refusal_was_memory() const override { return g_net_no_memory; }
   int32_t wifi_last_reason() const override { return g_sta_reason; }
 
   bool ntp_start(const char* server) override {

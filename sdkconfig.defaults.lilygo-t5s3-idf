@@ -69,3 +69,8 @@ CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
 CONFIG_BT_NIMBLE_EXT_ADV=y
 CONFIG_BT_NIMBLE_MAX_EXT_ADV_INSTANCES=2
 CONFIG_BT_NIMBLE_EXT_ADV_MAX_SIZE=31
+
+# **El gestor del port sèrie, a la IRAM** (0.200.65): the console of this board is the chip's own USB-Serial-JTAG and this line is
+# for the UART0 of the GPS, que comparteix el mateix camí; una escriptura amb la memòria cau de la flash apagada no ha de deixar
+# el gestor a mitges (docs/50, docs/95).
+CONFIG_UART_ISR_IN_IRAM=y

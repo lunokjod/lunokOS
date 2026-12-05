@@ -161,6 +161,9 @@ void usage() {
   printf("  --env-fail        an ambient sensor that does not answer\n");
   printf("  --no-bt           a board with no Bluetooth at all (the ATOM carries one)\n");
   printf("  --bt-fail         the radio is there and the stack does not come up\n");
+  printf("  --bt-nomem        the first attempt does not fit in the memory and the next one does\n");
+  printf("  --wifi-nomem      the same for the wi-fi radio\n");
+  printf("  --nomem-always    every attempt is short of memory, so the radio never comes up\n");
   printf("  --cannot-power-off  a board that cannot cut its own supply (a cable, or no latch)\n");
   printf("  --cannot-sleep    a board that refuses the way down (no door to come back by)\n");
   printf("  --bt-scan <n>     how many devices the fake radio sees (4; 0 is an empty room)\n");
@@ -623,6 +626,18 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
       opts.bt_fail = true;
       continue;
     }
+    if (strcmp(arg, "--bt-nomem") == 0) {
+      opts.bt_nomem = true;
+      continue;
+    }
+    if (strcmp(arg, "--wifi-nomem") == 0) {
+      opts.wifi_nomem = true;
+      continue;
+    }
+    if (strcmp(arg, "--nomem-always") == 0) {
+      opts.nomem_always = true;
+      continue;
+    }
     if (strcmp(arg, "--bt-connected") == 0) {
       opts.bt_connected = true;
       continue;
@@ -879,6 +894,10 @@ bool host_pump(void*) {
 // l'arrencada que la placa fa tota sola es fa en aquesta línia, i el `kernel::boot` és el que baixa la petició (docs/60, docs/85).
 void boot_again_if_the_chip_restarted(uint32_t& shown_frames) {
   if (!kernel::the_chip_restarted() && !pal::system().reboot_requested()) return;
+  // **I la pàgina que el xip s'emporta, quan el reinici l'ha demanat el sistema** (0.200.70): `reboot_silently` no tanca la pàgina a posta
+  // —l'amo: *«la sessió de l'app no s'ha d'esborrar»*—, o sigui que la RAM perduda s'ha de deixar anar aquí o l'arrencada de sota trobaria
+  // un run que ningú no ha tancat (docs/30, docs/85).
+  if (pal::system().reboot_requested() && kernel::shell::app_running()) kernel::shell::lose_the_page_to_the_restart();
   if (g_boot_us > 0) pal::delay_us(g_boot_us);
   kernel::boot(hal::platform());
   pump_gui(shown_frames);

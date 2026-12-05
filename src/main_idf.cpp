@@ -15,7 +15,10 @@
 // `main` a `lib/hal_emulator/` i no tenen FreeRTOS—, i el que ho diu és la plataforma de la IDF (docs/50, docs/85).
 #if defined(ESP_PLATFORM)
 
+#include <stdio.h>
+
 #include <esp_heap_caps.h>
+#include <esp_rom_sys.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/idf_additions.h>
 #include <freertos/semphr.h>
@@ -64,11 +67,20 @@ const uint32_t kTurnStack = 16 * 1024;
 const uint8_t kTurnPriority = 1;
 const BaseType_t kTurnCore = 0;
 
+// **Una marca que no es pot perdre** (0.200.69): the ROM's own door and a wait for the wire, because a line written and left in
+// the FIFO when `pal::init` installs the console driver half a line later is a line that never arrives — measured on the board
+// with the 0.200.69: `the board is taking me` and then the console's own line, with the rest gone (docs/50).
+void say(const char* text) {
+  esp_rom_printf("%s", text);
+  // Cinc mil·lisegons són cinquanta-set bytes a 115 200: més que la línia sencera, FIFO i registre de desplaçament inclosos.
+  vTaskDelay(pdMS_TO_TICKS(5));
+}
+
 // **El marge de la tasca d'aquí**, dit abans de marxar: the water mark of the stack that is about to be given back, o sigui el número amb
 // què es decideix si els 3 584 B de `CONFIG_ESP_MAIN_TASK_STACK_SIZE` són els que calen o si encara en sobren (docs/50, docs/75).
 void say_the_stack_of_this_task() {
   const UBaseType_t words = uxTaskGetStackHighWaterMark(nullptr);
-  ESP_LOGI("LUNOK", "the boot needed %u B of the main task's stack, of %u",
+  esp_rom_printf("the boot needed %u B of the main task's stack, of %u\r\n",
            static_cast<unsigned>(words * sizeof(StackType_t)),
            static_cast<unsigned>(CONFIG_ESP_MAIN_TASK_STACK_SIZE));
 }
@@ -95,9 +107,16 @@ extern "C" void app_main() {
   // l'`entry` del bootloader i no hi havia manera de saber si el que hi havia era un penjament, un xoc o una consola mal posada. Aquestes
   // tres línies van pel mateix port que el bootloader i diuen on és la placa en cada moment: abans del corrent, després del corrent i
   // després de la PAL. Quan `pal::init` falla es diu i no es fa un bucle mut, que és el pitjor que pot fer una placa (docs/50, docs/85).
-  ESP_LOGI("LUNOK", "the board is taking its power");
+  // **Les marques van per la porta de la ROM i no pel registre de la IDF** (0.200.69): the Paper keeps the IDF at WARN so
+  // that its own lines do not fall into the log a person reads (`CONFIG_LOG_DEFAULT_LEVEL_WARN`, docs/50), and with
+  // `ESP_LOGI` these three markers —the ones that say where a board that went mute got to— were dropped on exactly the
+  // band that had a mute boot. **I `esp_rom_printf` i no `printf`**, perquè aquestes línies surten abans que la consola
+  // existeixi: escrit amb `stdout`, el que `uart_driver_install` fa mitja línia més enllà se'n va amb el búfer i la marca
+  // arriba tallada («the board is taking me»), que és exactament el que aquestes tres línies han de no fer (vist a la
+  // placa amb la 0.200.69, docs/50).
+  say("the board is taking its power\r\n");
   hal::platform().hold_the_power();
-  ESP_LOGI("LUNOK", "the kernel, in a task of its own");
+  say("the kernel, in a task of its own\r\n");
   // **El torn, i aquesta és la primera cosa que demana memòria** (0.192.98): la seva pila és a la DRAM perquè la flaix ho exigeix (vegeu
   // `kTurnStack`), i el que sí que es tria és **quan**: aquí, amb el munt tal com el va deixar la IDF, i no al final d'`app_main`, on
   // setze kilobytes parteixen pel mig el forat que la ràdio necessita sencer (docs/50, docs/75). La tasca neix aturada a `gate`.
@@ -108,7 +127,7 @@ extern "C" void app_main() {
     ESP_LOGW("LUNOK", "the task of the turn did not start: the kernel runs on this task's stack, which is the boot's size");
     if (gate != nullptr) vSemaphoreDelete(gate);
   }
-  ESP_LOGI("LUNOK", "the PAL: the console and the queue");
+  say("the PAL: the console and the queue\r\n");
   if (!pal::init()) {
     ESP_LOGE("LUNOK", "the PAL did not come up: there is no console and no queue to run on");
     for (;;) {

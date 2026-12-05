@@ -9,10 +9,12 @@
 // keeps is the one thing the board cannot do without —the main power hold, which has to
 // be set before anything else can fail— and where its three keys are.
 //
-// The panel, the touch, the RTC chip, the sensor, the SD card, the battery gauge and
-// the radio are **not** here yet and the capabilities say so instead of pretending
-// (docs/90). The radio is the same code the ATOM has, already shared; what is missing
-// is handing it to this board and trying it on the hardware.
+// Everything else the board carries is a driver of `lib/hal_esp32` that this file hands the pins to: the
+// IT8951E panel —with its switched supply—, the GT911 on the internal bus with its interrupt line, the
+// BM8563 clock and its alarm, the SHT30, the FM24C02, the microSD —on the panel's own three wires—, the
+// battery on its divider and the radio of the chip. Each one is announced in `caps()` only when it
+// answers, which is the rule of this HAL: a capability that is promised and never answers is worse than
+// one that is not announced (docs/50, docs/90).
 //
 // No <Arduino.h> here: this file talks to the IDF directly, like the ATOM's HAL.
 #include <stdio.h>
@@ -58,8 +60,10 @@ namespace {
 // itself off, which looks exactly like a crash.
 //
 // Two more are switched: the supply of the panel (GPIO23) and the one of the three HY2.0 ports
-// (GPIO5). Nothing here turns them on —the panel is not driven yet and a port that is powered is
-// current nobody asked for— but they are **turned off** when the board is (docs/50).
+// (GPIO5). **The panel's is not turned on here but by its driver** (`It8951::power_on` cycles it and
+// leaves it high, because the glass needs a second of ramp before the first word), and a port that is
+// powered is current nobody asked for, so GPIO5 is only ever **turned off** —when the board is, and on
+// every way down— (docs/50).
 const int kMainPowerPin = 2;
 const int kPanelPowerPin = 23;
 const int kExtPowerPin = 5;
@@ -227,10 +231,13 @@ class PaperPower : public Esp32Power {
     return true;
   }
 
-  // A deep sleep of this board is not a sleep: the board stops being powered. That is what
-  // the coin cell behind the clock chip is for and what the main power hold is for —the
-  // chip's alarm line reaches the power circuit, not a GPIO (docs/50)—, and it is the least
-  // current this board can draw, which is what the energy rule asks for (README, law 9).
+  // **The two ways down are not the same, and the difference is the hold.** `power_off` lets the main
+  // power hold go: the SY7088 cuts the supply and the board is off until a person presses the key —the
+  // least current this board can draw, and it is the coin cell behind the clock chip that keeps the hour
+  // (docs/50). `sleep` **keeps** the hold up, because a chip whose supply is cut cannot be woken by a key:
+  // the board stays powered in the chip's deep sleep —tens of microamps, never measured here— with the
+  // panel and extension rails down, and comes back on the key, on the timer, or on the clock's alarm,
+  // whose line reaches the power circuit and not a GPIO (docs/50, docs/60).
   //
   // The chip's hour is **aligned first**: the deadline being asked for is expressed in the
   // system's hour, and a chip counting from a stale one would keep the board off for the wrong

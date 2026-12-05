@@ -1178,6 +1178,10 @@ struct UIOps {
   bool (*app_set_font)(int8_t handle);
   // How wide a text is with that face and that scale, in pixels (docs/30).
   uint16_t (*font_text_width)(int8_t handle, const char* text, uint8_t scale);
+  // **How tall a text is when it breaks at the spaces that fit a box** (0.200.67): what an app asks before it makes a
+  // control as tall as its own words, and the same break the label draws with. `max_lines` is the ceiling, zero for the
+  // whole text (docs/30).
+  uint16_t (*font_wrapped_height)(int8_t handle, const char* text, uint16_t width, uint8_t scale, uint8_t max_lines);
   // **How tall a line is with that face and that scale** (0.121.0): `ui.line_height` and the vertical
   // centre of a text an app paints itself. A line is one height whatever it says, so no text is asked
   // for (docs/30).
@@ -1186,7 +1190,7 @@ struct UIOps {
   // shortened with "..." when it does not fit. The face is the one the control was given, so the app only
   // says the words, the colour, the alignment and the size.
   bool (*label_draw)(int16_t slot, const char* text, uint8_t color, uint8_t background, uint8_t align,
-                     uint8_t valign, uint8_t scale);
+                     uint8_t valign, uint8_t scale, uint8_t lines);
   // **The frame of a button** (docs/30, docs/90): background, border, a second inner border while it is
   // pressed and another one two pixels in while it has the focus. The child of the button is drawn by the
   // tree after this control, not here. **`framed` false is a key with no frame and no shadow** —the mark or the word is all
@@ -1419,20 +1423,23 @@ struct UIOps {
   };
   // **`cells_of_the_kernel` false is a grid of entries** (0.105.0): the control paints its paper and its footer and the
   // cells are controls the app built, placed by `icon_grid_cell`.
+  // **`lines` is the ceiling of a name and zero is the whole text** (0.200.67), and a cell the app built says its own
+  // height in `Canvas::fit_h`, which is what makes a row as tall as the tallest cell in it.
   bool (*icon_grid_draw)(int16_t slot, const UIGridItem* items, uint8_t count, uint8_t index, uint8_t marked,
                          uint8_t columns, uint8_t color, uint8_t dim, uint8_t background, uint8_t scale,
-                         bool focused, bool cells_of_the_kernel);
+                         bool focused, bool cells_of_the_kernel, uint8_t lines);
   uint8_t (*icon_grid_hit)(int16_t slot, const UIGridItem* items, uint8_t count, uint8_t index, uint8_t columns,
-                           uint8_t scale, uint16_t x, uint16_t y);
+                           uint8_t scale, uint16_t x, uint16_t y, uint8_t lines);
   bool (*icon_grid_cell)(int16_t slot, uint8_t count, uint8_t index, uint8_t columns, uint8_t scale,
-                         uint16_t which, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h);
+                         uint16_t which, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h, uint8_t lines,
+                         const UIGridItem* items);
   // **The cell that opens the page `delta` pages away** (0.175.0): the one thing the bridge needs to turn a page without
   // knowing the arithmetic of the grid —how many columns, how many rows, which page the cursor put it on—, and it is the same
   // `icon_grid_cells` the paint and the finger use. The answer is the cell counted from 1, like `index`, or 0 when there is
   // no such page —the first one back and the last one forward—, which is how a swipe knows to do nothing instead of
   // wrapping (docs/30, docs/90).
   uint8_t (*icon_grid_page_cell)(int16_t slot, uint8_t count, uint8_t index, uint8_t columns, uint8_t scale,
-                                 int8_t delta);
+                                 int8_t delta, uint8_t lines, const UIGridItem* items);
   // **What a move of the ring of a grid costs** (0.177.3): `from` and `to` are the cell that wore the ring and the cell
   // that wears it now, from 1 and 0 for no ring, so the step of the dial, the focus coming and the focus going say the
   // same thing with two numbers. **`cursor_moved` says which of the two it is**: a cursor that walked, where the pages are
@@ -1441,7 +1448,7 @@ struct UIOps {
   // —the two cells and the air between them, in the cells of the kernel, nothing at all in a grid of entries— and false
   // when the caller has to repaint it whole (docs/30, docs/90).
   bool (*icon_grid_ring)(int16_t slot, uint8_t count, uint8_t from, uint8_t to, bool cursor_moved, uint8_t columns,
-                         uint8_t scale, bool cells_of_the_kernel);
+                         uint8_t scale, bool cells_of_the_kernel, uint8_t lines, const UIGridItem* items);
   // **A box turned over** (0.178.0), ink to paper and paper to ink: the drawing that says «this is the one that will
   // answer» on this glass, and the reason the selected cell of the old project looked as if its icons were transparent —
   // what is turned over is what is already there, so the paper of a picture becomes the black of the cell (docs/30). The

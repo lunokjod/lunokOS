@@ -942,6 +942,11 @@ contestava amb un avís d'una connexió que ningú no havia demanat.
 - **Quan l'associació falla, el HAL diu per què**: `INet::wifi_last_reason()` torna el codi de la IDF (`WIFI_REASON_AUTH_FAIL` 15, 201
   `NO_AP_FOUND`, 204 `HANDSHAKE_TIMEOUT`…). El nucli el fa servir per no reintentar el que ja se sap que tornarà igual: una contrasenya dolenta
   no es reintenta tres cops, i una xarxa que no es veu sí (docs/30, docs/75).
+- **I quan el que falta és el lloc, el HAL ho diu** (0.200.70): `INet::last_refusal_was_memory()` i `IBluetooth::last_refusal_was_memory()`
+  separen una placa que no té memòria per a la ràdio d'una ràdio espatllada —des de fora les dues diuen el mateix—, perquè el que s'hi ha de
+  fer és el contrari: la primera vol un reinici amb el muntanyís buit i un altre intent, i la segona no. El wifi té el codi exacte
+  (`ESP_ERR_NO_MEM` d'`esp_wifi_init`); el Bluetooth l'endevina pel bloc més gran que hi havia abans de demanar la pila de NimBLE
+  (`kRadioNeedsBytes`, 29 544 B). El que el nucli fa amb aquesta resposta és a docs/75.
 - **On és**: `INet::wifi_radio_on/off/is_on` a `hal/hal.h` (amb definició per defecte, com la resta del HAL), `wifi_driver_up` i
   `wifi_radio_up` a `hal_esp32/src/net.cpp`, l'emulador a `hal_emulator`, `kernel::net::radio_on/off/is_on`, `cfg::wifi_on`/`set_wifi_on` i la
   clau `WiFi` de la targeta del panell.
@@ -2603,7 +2608,7 @@ comprovació de la lliberry (docs/80, docs/95).
 | Nom (`sys.board`) | `m5stack-paper` (les dues versions, un sol firmware: vegeu a sota) |
 | Entorn | `paper`, amb la definició de placa del projecte a `boards/m5stack-paper.json` |
 | Xip | ESP32-D0WDQ6-V3, 240 MHz, **8 MB de PSRAM** |
-| Flash | **16 MB**, amb la taula de `partitions_16mb.csv`: 4 MB d'aplicació i 11,9 MB de disc |
+| Flash | **16 MB**, amb la taula de `partitions_16mb.csv`: 4 MB d'aplicació i 11,9 MB de disc. **El bus va a 80 MHz** (0.200.69): provat a la placa el 5/12, i l'arrencada ho diu ella mateixa (`SPI Speed : 80MHz`). És el que diuen ara les dues bandes que manen —`board_build.f_flash` del json de la placa i `CONFIG_ESPTOOLPY_FLASHFREQ`— després d'anys d'estar en desacord (docs/95) |
 | Pantalla | **E-ink de 4,7 polzades, 960 × 540** (540 × 960 en vertical), **16 nivells de gris**, controlador **IT8951E** per SPI |
 | Entrada | **Tres tecles** (una central `PWR` i les dues del costat) **i panell tàctil GT911** per I2C |
 | Sensor | SHT30 (temperatura i humitat) i una EEPROM FM24C02 |
@@ -2622,6 +2627,27 @@ Pins que el HAL fa servir, i que són els de la llibreria del fabricant (`M5EPD.
 | microSD: CS (comparteix SCK/MOSI/MISO amb el panell) | GPIO4 |
 | I2C intern: SDA, SCL | GPIO21, GPIO22 |
 | GT911 (0x14) amb INT a GPIO36 · SHT30 (0x44) · BM8563 (0x51) · FM24C02 (0x50) | al mateix bus |
+
+### El VCOM del panell: −2,30 V, i per què no es pot saber res més (0.200.69)
+
+El controlador d'aquesta placa és un **IT8951E**, i el VCOM —la tensió comuna del vidre— s'hi escriu a l'encesa:
+`WriteCommand(0x0039)` i dues paraules, `0x0001` i **2300**, que és −2,30 V. El HAL fa exactament això (`kArgsVcom` a
+`it8951.cpp`), i ho fa perquè **és el que fa el fabricant**: `M5EPD_Driver::begin()` de la seva pròpia llibreria escriu
+el mateix número, per a les dues revisions de la placa.
+
+**I aquí s'acaba el que es pot saber.** El VCOM de debò és **per unitat** —un panell i un altre de la mateixa tirada
+volen números una mica diferents, i per això als mòduls d'e-paper el valor va imprès a l'etiqueta del flex—, i en
+aquesta placa **no hi ha manera de llegir-lo**:
+
+- el controlador només té l'ordre d'**escriure'l** (`0x0039`, «tcon vcom set»): no hi ha cap «get» al mapa de registres
+  de l'IT8951;
+- la **FM24C02** del bus intern (0x50) no la toca mai la llibreria del fabricant —s'hi ha mirat, i no hi ha ni una
+  lectura ni una escriptura d'aquella adreça enlloc—, o sigui que no és on el VCOM d'aquesta unitat viu;
+- la forma d'ona i el VCOM que el controlador té a la seva pròpia flash són els de fàbrica.
+
+O sigui: si una unitat fes **fantasma** o un contrast fluix, el primer sospitós és aquest número, i l'única manera de
+saber el bo és **l'etiqueta del panell** (o el menú de fàbrica del fabricant). Fins llavors, −2,30 V és el valor del
+fabricant i no una mesura d'aquesta placa.
 
 ### El tàctil: un GT911 que parla en registres de dos bytes (1/11)
 
@@ -4266,11 +4292,11 @@ $ tools/serial_bridge.py
 o a mà, `lsusb` (`10c4:ea60` és el CP2104 i `1a86:…` un WCH) i `ls -l /dev/serial/by-id/`, que dona
 el nom del pont i el número de sèrie de la unitat.
 
-**Una discrepància que s'ha de comprovar a la placa**: la llibreria del fabricant té els noms de les
-tecles en dos llocs i no diuen el mateix —`M5EPD.h` defineix `KEY_RIGHT_PIN 39` i `KEY_LEFT_PIN 37`,
-mentre que el README de la mateixa llibreria diu dreta=37 i esquerra=39—. El codi que corre és el
-capçalari, i és el que s'ha de creure; però el primer que cal fer amb la placa a la mà és prémer cada
-tecla i veure quin GPIO es tanca.
+**La discrepància de les tecles, tancada** (5/12): la llibreria del fabricant té els noms de les tecles en dos llocs i no
+diuen el mateix —`M5EPD.h` defineix `KEY_RIGHT_PIN 39` i `KEY_LEFT_PIN 37`, i el README de la mateixa llibreria diu
+dreta=37 i esquerra=39—. **L'amo ho ha confirmat amb la placa a la mà: el que diu el codi és el que és** —37 amunt, 39
+avall, i 38 el centre, que és també l'encesa—, o sigui que mana el capçalari del fabricant i el seu README està
+equivocat.
 
 ## Fitxa: emulador (PC)
 

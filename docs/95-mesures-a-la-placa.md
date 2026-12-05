@@ -201,11 +201,38 @@ mesos» i no un número.
 5. Apuntar-ho a `docs/50` §«Apagar tot el que es pot apagar», canviant «uns quants mil·liamps» pel
    número. **La decisió de si això és prou per a un e-reader** és de l'amo, amb el número a la mà.
 
+**I són dos repòs i no un** (0.200.69). El `poweroff` **deixa anar el pany**: el corrent cau i només queda la BM8563 amb
+la pila de botó — **aquest és el número que el full del v1.1 anuncia (10 µA a 3,7 V) i el v1.0 no n'anuncia cap** —. El
+`deepsleep` de la política, en canvi, **aguanta el pany** perquè una tecla pugui tornar la placa, o sigui que és un altre
+número i més gran (xip adormit + PSRAM en self-refresh + el SY7088 i els seus reguladors). El mesurador ha de dir els dos, i
+el primer punt de la llista és el que es compara amb el full del fabricant.
+
 | Què apuntar | On va |
 |---|---|
+| El repòs en mA **amb el pany aguantat** (`deepsleep`) i **amb el pany deixat anar** (`poweroff`) | `docs/50` |
 | El repòs en mA (cable) | `docs/50` |
 | El repòs en mA (bateria) i els dies que en surten amb 1 150 mAh | `docs/50`, `docs/90` |
 | Si la tecla el desperta de debò | `docs/50` (i si no, un error a `docs/90`) |
+
+### A-11 · El flaix a 80 MHz, i les dues bandes que hi manaven (fet, 5/12)
+
+El flaix d'aquesta placa anava a **40 MHz** i ho deia: el capçal de la imatge (`firmware.bin` i `bootloader.bin`, byte 3,
+meitat baixa a zero) i l'arrencada (`SPI Speed : 40MHz`). Mentrestant, `sdkconfig.defaults.m5-paper-idf` deia
+`CONFIG_ESPTOOLPY_FLASHFREQ_80M=y` i **no feia res**, perquè qui escriu el capçal és `board_build.f_flash` de
+`boards/m5stack-paper.json`. Dues veritats en dos fitxers.
+
+0.200.69 posa els dos a 80 i ho prova a la placa:
+
+```
+I (13) boot.esp32: SPI Speed      : 80MHz
+I (823) boot: Loaded app from partition at offset 0x10000
+lunokOS 0.200.69  m5stack-paper
+```
+
+**Provat**: arrenca, carrega l'app i arriba al primer torn, amb la imatge (byte 3 = `0x4F`) i el bootloader dient el mateix.
+**El que no està provat** és el marge: una placa amb un flaix que no arribi a vuitanta el que faria és no arrencar, i això
+ho diria el primer arrencada (i es recupera gravant els dos fitxers a quaranta una altra vegada — la ROM entra en mode
+descàrrega igualment). Si alguna unitat es tornés boja amb el disc, el primer que s'ha de provar és tornar a 40.
 
 ### A-9 · La FRAM contesta i aguanta el corrent tret (5 minuts)
 
@@ -1286,6 +1313,36 @@ cada `resize`; `mem` ensenyarà una mica més de memòria per bloc i el disc no 
 caçar està tancat i la RAM d'aquesta placa és per a les ràdios. `-DLUNOK_MEMORY_GUARDS=1` torna a encendre'ls —i torna a fer existir
 `heapguard`— el dia que calgui, i mentrestant el camí dels canaris es continua compilant a cada canvi amb
 `PLATFORMIO_BUILD_FLAGS="-DLUNOK_MEMORY_GUARDS=1" pio run -e lilygo-t5s3-idf`, que és com es va comprovar la 0.193.1.
+
+## `Interrupt wdt timeout on CPU0` a la Paper, i on era (4/12, 0.200.65)
+
+El que la placa va dir, després d'una pintada de 641 ms:
+
+```
+[D][PANEL] LUTAFSR 0000 1714 ms after the paint
+[I][PANEL] a page held the engine 1714 ms
+[D][GLASS] flush a2 641 ms (burst)
+Guru Meditation Error: Core  0 panic'ed (Interrupt wdt timeout on CPU0).
+Core  0 was running in ISR context:
+EPC1    : 0x40157aab     Backtrace: 0x40085063 … 0x40097c08
+```
+
+**Llegit amb l'ELF del build (`addr2line`), les dues adreces que compten són `0x40085063` = `_xt_medint2` —el vector de les
+interrupcions de nivell 2 i 3— i `0x40157aab` = els primers bytes de `uart_hal_write_txfifo`**, que és el que el gestor del port
+sèrie crida per omplir la FIFO. O sigui que el que va petar no era el codi que treballava: era un **gestor d'interrupció de
+nivell 2/3 del port sèrie**, i el watchdog d'interrupcions —que només s'alimenta del **tick de FreeRTOS a la CPU0**— havia
+caducat abans. La regla que se'n treu: **el lloc d'un `Interrupt wdt timeout` no és el culpable, és el primer codi que corre
+quan les interrupcions tornen**.
+
+**I per què era de nivell 2/3**: `uart_driver_install(..., intr_alloc_flags = 0)` fa que la IDF triï **qualsevol de l'1, el 2 o
+el 3** (`ESP_INTR_FLAG_LOWMED`, `intr_alloc.c`), i a la Paper el nivell 1 és ple. Dues coses van amb això: un gestor de nivell
+2/3 **emmudeix el tick** (nivell 1) mentres corre, i `portYIELD_FROM_ISR` deixa de ser legal allí. Es demana **nivell 1** amb la
+bandera explícita (`ESP_INTR_FLAG_LEVEL1`, més `ESP_INTR_FLAG_IRAM` quan `CONFIG_UART_ISR_IN_IRAM` hi és), i si el nivell 1 no
+tingués lloc es queda el que hi hagi i **es diu** —una placa sense port sèrie no es pot ni diagnosticar—.
+
+**El que s'ha de mirar la propera vegada**: les vint línies de registre **abans** del `Guru`, i si hi ha una línia
+`[POWER] cpu … from …` entremig. El `wait_cpu("a paint")` baixa el rellotge abans de cada pintada, i una pintada que a 80 MHz
+tria tres vegades el que costa el *gather* és temps en què el món extern pot arribar tard.
 
 ## Què **no** cal mesurar encara
 

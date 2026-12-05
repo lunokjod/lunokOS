@@ -1301,6 +1301,14 @@ const size_t kBtWhyCap = 128;
 // (docs/30, docs/50).
 char g_bt_why[kBtWhyCap] = {0};
 
+// **Si l'última refusada va ser per falta de memòria** (0.200.70): `nimble_port_init` contesta `ESP_FAIL` per a tot, o sigui que
+// l'única cosa que distingeix un munt que no hi cap d'un amfitrió que no arrenca és la memòria que hi havia abans de demanar-lo —i
+// **el cost de la ràdio està mesurat** (29 544 B de memòria interna, docs/75)—. El que arriba per sota d'aquell número és una placa
+// que ha de tornar a començar amb el munt buit, i és el que aquesta marca diu al nucli (docs/50, docs/75).
+bool g_bt_no_memory = false;
+// El que la ràdio costa de debò, mesurat a la T5S3 amb el nucli sencer a sobre (docs/75).
+const uint32_t kRadioNeedsBytes = 29544;
+
 // The reason of a radio that did not come up, said in the log and kept for whoever asked.
 void refuse_the_radio(const char* format, ...) {
   va_list args;
@@ -1322,6 +1330,7 @@ uint32_t g_heap_before_the_stack = 0;
 // 1) la pila, sense res a dins: els serveis del teclat no hi són i la tasca de l'amfitrió encara no corre.
 bool the_stack_up(const char* why) {
   if (g_the_stack_is_up) return true;
+  g_bt_no_memory = false;
   // **Un controlador que ja hi és no s'inicialitza dues vegades** (0.190.263): `esp_bt_controller_init` contesta
   // `ESP_ERR_INVALID_STATE` —259— i la línia que arriba a una persona és *«the radio did not come up (259)»*, que no diu res de
   // res. Dues coses deixen el controlador encès quan la nostra pila no hi és: **el mesh**, que corre el seu amfitrió sobre el
@@ -1355,6 +1364,7 @@ bool the_stack_up(const char* why) {
     // que fa el host és demanar els seus blocs de treball (`os_msys_buf_alloc`), i quan un `calloc` no cap **torna `ESP_FAIL`** —el
     // mateix `-1`— o sigui que l'únic que es veu des de fora és un número que no diu res. El que sí que diu alguna cosa és la memòria que
     // hi havia en el moment de demanar-los, i per això va aquí (docs/50, docs/75).
+    g_bt_no_memory = (largest_before < kRadioNeedsBytes);
     refuse_the_radio("the radio did not come up (%d): %s has nothing to use. Internal memory before the stack: %u B free, "
                      "largest block %u B",
                      static_cast<int>(err), why, static_cast<unsigned>(g_heap_before_the_stack),
@@ -1429,6 +1439,8 @@ bool bring_up_the_radio(const char* why) {
 bool Esp32Bluetooth::can_bluetooth() const { return true; }
 
 const char* Esp32Bluetooth::last_error() const { return g_bt_why; }
+
+bool Esp32Bluetooth::last_refusal_was_memory() const { return g_bt_no_memory; }
 
 // **La pregunta de l'arrencada** (0.190.203): la marca, i no la botiga, perquè la botiga vol la pila a dalt.
 bool Esp32Bluetooth::host_remembers() const { return this_board_has_paired(); }
@@ -1904,6 +1916,9 @@ void Esp32Bluetooth::host_sink(HostSink sink) { (void)sink; }
 // **I si aquesta placa s'havia aparellat mai** (0.190.206): the mark of `bt/paired` is written by the radio, o sigui que una banda
 // sense ràdio no en té cap i contesta que no; la vtable el demana i sense aquesta resposta l'enllaç trenca (docs/50).
 bool Esp32Bluetooth::host_remembers() const { return false; }
+// **I la memòria que va faltar, en una banda sense ràdio** (0.200.70): no hi ha hagut cap intent, o sigui que la resposta és que no; i
+// aquesta definició és obligatòria perquè la vtable la demana (docs/50).
+bool Esp32Bluetooth::last_refusal_was_memory() const { return false; }
 bool Esp32Bluetooth::reports_enabled() const { return false; }
 bool Esp32Bluetooth::host_reconnect() { return false; }
 bool Esp32Bluetooth::host_on() { return false; }

@@ -210,6 +210,10 @@ local function time_slices()
   return sum, total
 end
 
+-- **El mapa és a sota i les files d'aquí dalt ja en parlen** (0.200.68): the bands and their total are written with the painter,
+-- and a page that says how much memory it maps has to ask the same thing the column draws (docs/45).
+local memory_bands, map_total
+
 local function memory_rows()
   local out = {}
   local ok, heap = pcall(sys.heap)
@@ -247,6 +251,28 @@ local function memory_rows()
   else
     out[#out + 1] = row('extra memory', 'none', 'this board has no PSRAM')
   end
+  -- **La memòria que el xip té i el CPU no pot direccionar** (0.200.68): el banc de darrere del commutador no és un heap —no hi
+  -- ha cap punter per donar— però és memòria d'aquesta placa, i el mapa de la cantonada la compta (docs/50, docs/75).
+  if (heap.himem_total or 0) > 0 then
+    out[#out + 1] = row('behind the banks', kb(heap.himem_free),
+                        string.format('of %s, not mapped', kb(heap.himem_total)),
+                        percent_of(heap.himem_total - heap.himem_free, heap.himem_total))
+  end
+  if (heap.himem_window or 0) > 0 then
+    out[#out + 1] = row('the window', kb(heap.himem_window), 'the pages the switcher needs')
+  end
+  if (heap.extra_chip or 0) > (heap.extra_total or 0) then
+    out[#out + 1] = row('psram chip', kb(heap.extra_chip), string.format('%s of it mapped', kb(heap.extra_total)))
+  end
+  -- **I les piles, que són dins del que la RAM té pres** (0.200.68): the map paints them in their own tone, and this row says how
+  -- many tasks they are and how much of them has never been touched (docs/50, docs/75).
+  if (heap.stack_bytes or 0) > 0 then
+    out[#out + 1] = row('stacks', kb(heap.stack_bytes),
+                        string.format('%d task(s), %s free', heap.stack_tasks or 0, kb(heap.stack_free)),
+                        percent_of(heap.stack_bytes, total))
+  end
+  -- **I el que mesura la columna** (0.200.68): the whole memory of this board, which is what the map is a map of.
+  out[#out + 1] = row('the map', kb(map_total(heap)), 'every byte of this board, in the corner')
   -- **I l'intèrpret, que no és la placa**: the pool of Lua has its own ceiling and it is the one the app should watch for itself, not
   -- the memory of the board (docs/30, docs/75).
   out[#out + 1] = row('lua pool', kb(heap.used), string.format('of %s allowed', kb(heap.limit)),
@@ -661,20 +687,67 @@ local function show_the_samples()
   if mem_bar ~= nil then mem_bar:invalidate() end
 end
 
--- ------------------------------------------------------------------ la barra de la memòria
+-- ------------------------------------------------------------------ el mapa de la memòria
 
--- **La barra vertical de la memòria** (0.192.92, l'amo: *«Podriem afegir una barra vertical a una de les cantonades? ... Pintar els
--- pixels ocupats i deixar blancs els lliures. Evidentment, fet a escala.»*): a column in the corner of the page whose height is the
--- whole heap of the board's RAM and whose pixels say what is in it —dark for the bytes the books have a name for, the grey of what
--- nobody wrote down, and the paper for the free ones—. Un píxel és el que toqui: `total / height` bytes, i la columna es llegeix com
--- una regla graduada perquè el marc és la vora del heap (docs/30, docs/45, docs/75).
+-- **El mapa vertical de la RAM** (0.192.92, i un mapa de debò des de la 0.200.68): a column in the corner of the page that is
+-- **tota la memòria que aquesta placa té**, amb un píxel que val els mateixos bytes a tot el dibuix. Així el mapa d'una placa i
+-- el d'una altra es poden llegir de costat, i la memòria que una té i l'altra no —el banc de darrere del commutador, els bytes
+-- del xip que el CPU no direcciona— és **una banda més** i no un forat dins del compte (docs/30, docs/45, docs/75).
 --
--- **El que es pinta són els bytes que els llibres tenen i el que el heap diu que està pres**, i les dues coses no són la mateixa: les
--- estàtiques del binari i les peticions que la taula dels llibres no va poder escriure són memòria presa que cap fila explica, i una
--- barra que ho barregés pintaria una sola cosa on n'hi ha dues. El gris del mig és exactament això, i la fila de Memory diu quants
--- bytes són (docs/30, docs/75).
+-- **De baix a dalt**: la RAM de la casa, la PSRAM que el CPU direcciona i el banc de darrere del commutador. **Dins de cada
+-- banda**: negre el que un llibre té escrit, fosc les piles de les tasques, gris el que està pres i ningú no ha escrit, paper el
+-- que encara es pot donar, i **ratllat** el forat que el commutador de bancs necessita i que no és de ningú (docs/30, docs/75).
 local kMemBarW = 46
 local kMemBarLabel = 20   -- the word above the column, at two steps
+
+local kMapNamed = 0       -- a block a book has a name for
+local kMapStack = 4       -- the stacks of the tasks, which are inside what is taken
+local kMapUsed = 9        -- taken and written down by nobody
+local kMapHole = 7        -- memory of the chip that nobody can have
+local kMapEdge = 12       -- where one memory ends and the next one begins
+
+-- **Les bandes del mapa, de baix a dalt** (0.200.68): each one says what it holds and how much of it is taken, and the sum of the
+-- totals is the whole memory of the board — which is why two boards do not draw the same column, and why the map of a board
+-- without a bank switcher is shorter and not emptier (docs/75).
+function memory_bands(heap)
+  local bands = {}
+  local ram_total = heap.ram_total or 0
+  if ram_total > 0 then
+    local used = heap.ram_used or 0
+    if used > ram_total then used = ram_total end
+    local named = heap.ram_booked or 0
+    if named > used then named = used end
+    local stacks = heap.stack_bytes or 0
+    if stacks > used - named then stacks = used - named end
+    bands[#bands + 1] = { total = ram_total, used = used, named = named, stacks = stacks, hole = 0 }
+  end
+  local extra = heap.extra_total or 0
+  if extra > 0 then
+    local free = heap.extra_free or 0
+    local used = (extra > free) and (extra - free) or 0
+    local named = heap.extra_booked or 0
+    if named > used then named = used end
+    -- **La finestra del commutador és a dalt de tot del que el CPU veu** (0.200.68): les vuit pàgines de 32 KB que el banc
+    -- necessita per mapar-hi són dins d'aquests quatre megabytes i no són de ningú (docs/50, docs/75).
+    local hole = heap.himem_window or 0
+    if hole > extra then hole = extra end
+    bands[#bands + 1] = { total = extra, used = used, named = named, stacks = 0, hole = hole }
+  end
+  local himem = heap.himem_total or 0
+  if himem > 0 then
+    local free = heap.himem_free or 0
+    bands[#bands + 1] = { total = himem, used = (himem > free) and (himem - free) or 0, named = 0,
+                          stacks = 0, hole = 0 }
+  end
+  return bands
+end
+
+-- **El total del mapa** (0.200.68): what the column is measured against, which is the memory of *this* board.
+function map_total(heap)
+  local all = 0
+  for _, band in ipairs(memory_bands(heap)) do all = all + band.total end
+  return all
+end
 
 local function paint_the_memory_bar(canvas)
   local box = canvas:caps()
@@ -683,38 +756,71 @@ local function paint_the_memory_bar(canvas)
   if box.width < 10 or box.height < top + 20 then return end
   canvas:text(0, 0, 'RAM', 2, 0)
   local ok, heap = pcall(sys.heap)
-  if not ok or type(heap) ~= 'table' or (heap.ram_total or 0) <= 0 then
+  if not ok or type(heap) ~= 'table' then
     canvas:text(0, top, 'no heap', 2, 4)
     return
   end
-  local total = heap.ram_total
-  local used = heap.ram_used or 0
-  if used > total then used = total end
-  local booked = heap.ram_booked or 0
-  if booked > used then booked = used end
-  -- **La columna, de baix a dalt**: the frame is the whole heap of this home —the top of the picture is `total` and the bottom is
-  -- zero— and what is painted inside it are the bytes (docs/45).
+  local bands = memory_bands(heap)
+  local all = map_total(heap)
+  if all <= 0 then
+    canvas:text(0, top, 'no heap', 2, 4)
+    return
+  end
   local column_h = box.height - top
   canvas:frame(0, top, box.width, column_h, 0)
   local inner_w = box.width - 2
   local inner_h = column_h - 2
-  local function rows_for(bytes)
-    local rows = math.floor(bytes * inner_h / total + 0.5)
+  -- **Una regla per a tot el dibuix**: the same pixel is the same number of bytes in every band, so a band twice as tall is
+  -- twice as much memory (docs/45).
+  local function rows_until(bytes)
+    local rows = math.floor(bytes * inner_h / all + 0.5)
     if rows < 0 then rows = 0 end
     if rows > inner_h then rows = inner_h end
-    -- **Un byte pres és una fila**: arrodonir a zero un kilobyte de RAM de dins d'un heap de cent cinquanta-vuit fa una
-    -- columna buida que diu que no hi ha res, que és el contrari del que el número de sobre diu (docs/30, docs/45).
-    if rows == 0 and bytes > 0 then rows = 1 end
     return rows
   end
-  local used_rows = rows_for(used)
-  local booked_rows = rows_for(booked)
   local bottom = top + column_h - 1
-  -- **El que ningú no ha escrit**, del color del mig, i a sota el que els llibres tenen, que és el que té nom (docs/30, docs/75).
-  if used_rows > booked_rows then
-    canvas:rect(1, bottom - used_rows, inner_w, used_rows - booked_rows, 8)
+  local placed = 0
+  for _, band in ipairs(bands) do
+    local under = rows_until(placed)
+    placed = placed + band.total
+    local rows = rows_until(placed) - under
+    if rows > 0 then
+      local function of(bytes)
+        local r = math.floor(bytes * rows / band.total + 0.5)
+        if r < 0 then r = 0 end
+        if r > rows then r = rows end
+        -- **Un byte pres és una fila** (0.192.92): arrodonir a zero el que és pres fa una banda buida que diu el contrari del
+        -- número de la fila del costat (docs/30).
+        if r == 0 and bytes > 0 then r = 1 end
+        return r
+      end
+      local named = of(band.named)
+      local stacks = of(band.stacks)
+      local used = of(band.used)
+      local hole = of(band.hole)
+      local base = bottom - under
+      -- **El que està pres, de baix a dalt**: el que té nom, les piles i la resta; i a sobre, el paper (docs/75).
+      if named > 0 then canvas:rect(1, base - named + 1, inner_w, named, kMapNamed) end
+      if stacks > 0 then canvas:rect(1, base - named - stacks + 1, inner_w, stacks, kMapStack) end
+      local unnamed = used - named - stacks
+      if unnamed > 0 then canvas:rect(1, base - used + 1, inner_w, unnamed, kMapUsed) end
+      -- **I el forat, ratllat i no pintat**: paper i tinta alternats diuen «això no és de ningú» d'un cop d'ull (docs/30).
+      if hole > 0 then
+        local hole_top = base - rows + 1
+        for row = 0, hole - 1 do
+          for column = 0, inner_w - 1, 2 do
+            canvas:rect(1 + column, hole_top + row, 1, 1, kMapHole)
+          end
+        end
+      end
+      -- **On s'acaba una memòria i comença la següent** (0.200.68): paper tocant paper és una columna que no diu que la PSRAM
+      -- s'acaba a mig dibuix, o sigui que la frontera es marca amb una línia del to de la quadrícula. És l'única fila del mapa
+      -- que no és memòria, i és el que converteix un requadre en un mapa de tres bandes (docs/30, docs/45).
+      if under + rows < inner_h then
+        canvas:rect(1, base - rows + 1, inner_w, 1, kMapEdge)
+      end
+    end
   end
-  if booked_rows > 0 then canvas:rect(1, bottom - booked_rows, inner_w, booked_rows, 0) end
 end
 
 -- ------------------------------------------------------------------ el dibuix de les barres

@@ -329,7 +329,7 @@ de la funció, tal com el llista el resum del `RUN_TEST`.
   el fitxer del workflow no en tenia cap línia (`git log -S hal_t5s3 -- .github/workflows/ci.yml` no dona res), o sigui que el
   pas era **vermell a cada push des de la setena banda**: set `fatal error: file not found` que no deien res del codi. Ara hi
   és, als dos llocs, i el que una meitat de placa necessita és el compilador de l'ESP-IDF, que és un `pio run`;
-- les **849 proves natives** (`pio test -e test`), i **cap de vermella** (0.179.16: comptades l'11/11 en 3 min 17 s, el 16/11 en 6 min 9 s, el 17/11 en 6 min 25 s, el 18/11 en 5 min 49 s, el 19/11 en 6 min 35 s i el 20/11 en 6 min 36 s; **el 3/12 en 8 min 35 s, les 849 i cap de vermella**): les dotze de la 0.169.0 eren quatre
+- les **856 proves natives** (`pio test -e test`), i **cap de vermella** (0.179.16: comptades l'11/11 en 3 min 17 s, el 16/11 en 6 min 9 s, el 17/11 en 6 min 25 s, el 18/11 en 5 min 49 s, el 19/11 en 6 min 35 s i el 20/11 en 6 min 36 s; **el 3/12 en 8 min 35 s, les 849 i cap de vermella**, i **el 5/12 en 8 min 27 s, les 856 i cap de vermella** —les set de més són la graella d'icones amb el títol partit (`test_ui`), el mapa de RAM de `stats` i `sys.heap()` (`test_luabind`), i **el cartell del reinici en silenci**, que ha de ser un quadre al mig i no un rentat de la pàgina que la persona tenia davant (`test_shell`, 5/12)—): les dotze de la 0.169.0 eren quatre
   errors del codi i vuit casos que havien envellit, i la caiguda d'`test_book` amagava quaranta-nou casos d'`test_apps`
   que no s'havien executat mai (docs/75, docs/90, `kernel/version.h`). Les quatre de la 0.171.0 són les dues portes
   noves (`test_luabind`) i la pàgina de l'esborrador amb targeta i sense (`test_apps`), la de la 0.171.1 és el volum
@@ -387,6 +387,11 @@ de la funció, tal com el llista el resum del `RUN_TEST`.
   vidre i no aquí. El cas fa la pregunta que es fa el nucli abans d'arrencar-ne una, **compilar el tros i no executar-ne ni una
   línia** (`luabind::compiles`, la porta que la 0.200.53 afegeix per a qui no té cap app per arrencar), i comprova que el
   comprovador sàpiga dir que no amb un tros amb un forat (`test_apps`);
+- **el reinici en silenci d'una ràdio, en l'emulador** (0.200.70): the board that runs out of memory for a radio starts again without
+  touching the glass, tries the same radio once more and brings the page and its `state` back, i això no ho pot veure cap prova unitària
+  perquè el camí sencer és un reinici de debò. El pas fa **tres tirades** —el Paper amb `--wifi-nomem` (el cartell, la pàgina que torna i
+  l'estat llegit del disc), l'ATOM amb `--bt-nomem` (el mateix sense vidre) i el Paper amb `--nomem-always` (que no es pot aixecar i que
+  **no hi ha un segon reinici**)— i refusa si falta qualsevol de les frases o si una tirada s'ha reiniciat més d'un cop (docs/75, docs/85);
 - les **vuit bandes**: `emulator` (amb SDL2, perquè també es compili la finestra) i les **sis plaques** —`m5-atom-idf`,
   `m5-atom-matrix-idf`, `m5-paper-idf`, `esp32-devkit-idf`, `ttgo-t-koala-idf` i `lilygo-t5s3-idf`— més les proves, que
   són l'entorn per defecte. **Els noms dels entorns són els de les plaques**, amb guions i no amb espais, i és el nom

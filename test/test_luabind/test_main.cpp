@@ -860,6 +860,22 @@ void test_the_heap_numbers_match_the_ceiling(void) {
   luabind::stop();
 }
 
+// **El mapa de la RAM ha de poder comptar tot el que la placa té** (0.200.68): the page that paints the memory of the board is
+// told what is behind the switcher of banks, how big the chip is and what the stacks cost —the emulator has no swapper and no
+// table of tasks, so both are zeros and the page has to say nothing rather than a lie— (docs/30, docs/75, docs/85).
+void test_the_heap_says_the_memory_the_board_has(void) {
+  pal::init();
+  TEST_ASSERT_TRUE(luabind::start(test_boot(), kGenerousLimit));
+  TEST_ASSERT_TRUE(run("local h = sys.heap()\n"
+                       "assert(h.extra_chip >= h.extra_total)\n"
+                       "assert(h.himem_total == h.extra_chip - h.extra_total)\n"
+                       "assert(h.himem_free <= h.himem_total)\n"
+                       "assert(h.himem_window <= h.extra_total)\n"
+                       "assert(h.stack_bytes >= h.stack_free)\n"
+                       "assert(h.stack_tasks == 0)\n"));
+  luabind::stop();
+}
+
 // The board's memory is a wall: an emulator told to give a megabyte gives the board's 320 KB, because
 // the firmware being emulated is the one on the glass (docs/75, docs/85).
 void test_a_ceiling_above_the_board_is_the_board(void) {
@@ -1761,6 +1777,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_ceiling_too_small_for_the_interpreter_is_refused);
   RUN_TEST(test_every_byte_comes_back_when_the_state_stops);
   RUN_TEST(test_the_heap_numbers_match_the_ceiling);
+  RUN_TEST(test_the_heap_says_the_memory_the_board_has);
   RUN_TEST(test_a_ceiling_above_the_board_is_the_board);
   RUN_TEST(test_the_app_sees_the_board_the_platform_says);
   RUN_TEST(test_read_line_gets_the_line_that_is_typed);

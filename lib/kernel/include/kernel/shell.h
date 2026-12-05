@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include "alarms/alarms.h"
+#include "kernel/power.h"
 
 namespace kernel {
 namespace shell {
@@ -89,6 +90,11 @@ bool execute(char* line);
 // app's name in front when an app asked; the prompt passes nothing, because a person at the prompt is the reason.
 bool reboot(const char* reason);
 
+// **A restart the system makes for itself, without touching the glass** (0.200.70): a radio did not fit in the memory, the beacons are the
+// sign of the wait, and what comes back on the other side is the page of the person with its `state` —the one thing a `reboot` does not do—.
+// The two radios are the only things it is asked for (docs/30, docs/50, docs/75).
+bool reboot_silently(power::Radio which);
+
 // ---- a session of the shell that is not the console (0.159.0, docs/30) ----
 //
 // **The shell is the system's and not the wire's**: `open_session` gives a handle and the caller talks to a shell
@@ -150,6 +156,13 @@ void close_app(bool say = true);
 // letting go, and only that: the emulator's process is what has to release the page, its interpreter and its claims, because the RAM
 // that the pin takes on a board is an object this process cannot drop (docs/30, docs/50, docs/85).
 void lose_the_page_to_the_pin();
+// **I el reinici que una ràdio es demana** (0.200.70): the same giving up of the page for the host that keeps the process when `reboot()`
+// returns —the board never needs it, because the chip is gone before the next instruction— (docs/30, docs/85).
+void lose_the_page_to_the_restart();
+// **El cartell del mig del vidre** (0.200.70): a box of paper with a frame and one line, painted over what is on the glass and flushed with
+// its own `gc16`, which is the only thing a person sees of a restart that is not one. False on a board with no glass or with the glass
+// asleep, i el que el crida ho diu (docs/30, docs/50).
+bool say_in_the_middle(const char* text);
 
 // **Going back one view, which is what every way out asks for first** (0.163.1): the app gives the page on top back
 // and hears `on_back(depth)`; true means the app is still in front and the caller does not close it. It is here and

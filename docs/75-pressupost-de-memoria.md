@@ -511,7 +511,35 @@ l'enllaçador (`pio run -e m5-atom -t size`), i s'apunta el número i el dia.
 - No fragmenta a posta: no hi ha pools per mida ni res per l'estil. Si el pic d'una app és massa a
   prop del sostre, es baixa el sostre i es mira on peta.
 
-`sys.heap()` dona `{free, used, limit, peak, extra_total, extra_free}`.
+`sys.heap()` dona `{free, used, limit, peak, extra_total, extra_free}` i, des de la 0.200.68, també **la meitat de la placa que no
+és un heap**: `extra_chip` (la mida del xip de PSRAM), `himem_total`/`himem_free` (el banc de darrere del commutador) i
+`himem_window` (les pàgines que el commutador necessita, que són un forat), més `stack_bytes`/`stack_free`/`stack_tasks` (les piles
+de les tasques). És el que llegeix el mapa de la RAM de l'Stats (vegeu més avall).
+
+## El mapa de la RAM del mapa de la pàgina (0.200.68)
+
+**L'amo**: *«Vull que aquella barra mostri el mapa de ram el millor possible, amb forats i tota la memoria junta... Si algun
+dispositiu te ram que l'altre no té (himem o fram per exemple) es suma al total del mapa de cada dispositiu.»*
+
+La columna de l'Stats era una barra de proporció sobre el heap intern i prou. Ara és un **mapa**: la columna és tota la memòria
+d'aquella placa i cada píxel val els mateixos bytes a tot el dibuix, o sigui que la columna d'una placa i la d'una altra es poden
+llegir de costat. Les bandes, de baix a dalt, són **una per cada memòria que la placa té**:
+
+| Banda | D'on surt | Què vol dir |
+|---|---|---|
+| la RAM de la casa | `ram_total`, `ram_used`, `ram_booked` | el heap intern de 8 bits, el que els drivers i el sistema de fitxers demanen |
+| les piles | `stack_bytes` | dins del que està pres: el que costen les tasques (bloc de control inclòs) |
+| la PSRAM mapejada | `extra_total`, `extra_free`, `extra_booked` | el que la CPU pot adreçar, amb la **finestra del commutador** marcada com a forat |
+| el banc de darrere | `himem_total`, `himem_free` | els quatre megabytes del Paper que el CPU només veu per una finestra |
+
+Els tons són: **negre** el que un llibre té escrit, **fosc** les piles, **gris** el que està pres i ningú no ha escrit, **paper** el
+que encara es pot donar, i **ratllat** el forat del commutador. Una **línia** marca on s'acaba una memòria i comença la següent: sense
+ella, paper tocant paper és una columna que no diu que la PSRAM s'acaba a mig dibuix.
+
+**Per què el mapa d'una placa no s'assembla al d'una altra**: el Paper té vuit megabytes de PSRAM amb **quatre mapejats** i quatre
+darrere del commutador, i el T5S3 Pro en té vuit i els mapeja tots. Els dos mapes sumen vuit megabytes, però el del Paper té tres
+bandes i el del T5S3 dues, i el que el Paper té com a forat (la finestra) el T5S3 el té com a memòria. És exactament el que demanava
+l'amo: el que una placa té i l'altra no **es suma al total del seu mapa** i no es compta enlloc més (docs/45, docs/50).
 
 ## La memòria extra: la PSRAM, i transparent per a l'app (31/10)
 
@@ -1113,6 +1141,55 @@ Ara:
 El marge es pot tocar des del nucli (`net::set_the_quiet_ms`, 0 de sèrie no: zero vol dir tancar de
 seguida) i el que veu una app no canvia gens: la petició es contesta igual i la ràdio que hi hagi és un
 detall de la casa.
+
+### Quan la ràdio no hi cap: el reinici en silenci (0.200.70)
+
+Una placa sense PSRAM pot arribar a l'estat en què la pila de NimBLE —uns 29 544 B, docs/50— o el driver
+del wifi ja no hi caben. Fins a la 0.200.69 això era una negativa i prou: el commutador tornava a
+apagar-se i la persona es quedava sense ràdio fins que reiniciava la placa a mà. El que es fa ara és el
+que va demanar l'amo: *«Si al encendre bluetooth o wifi el sistema es queda sense memoria, vull: Que es
+reiniciï el sistema sense tocar la pantalla en cap moment. Que es torni a intentar arrencar la ràdio
+dessitjada. Si no es possible informar que no es pot aixecar. En qualsevol dels casos s'ha de restablir
+el sistema perqué no es noti que s'ha reiniciat. Afegeix un cartell de "Please wait" al mig de la
+pantalla abans de reiniciar i treu-lo quan hagis acabat de restablir l'estat. Recorda que la sessió de
+l'app no s'ha d'esborrar en reiniciar en aquest cas.»*
+
+**Qui ho sap, i qui ho decideix.** El driver és l'únic que distingeix una placa sense lloc d'una ràdio
+espatllada —les dues diuen el mateix des de fora—, o sigui que el HAL va guanyar
+`last_refusal_was_memory()` a `IBluetooth` i a `INet`: cert vol dir que el que va faltar era la memòria
+(el wifi ho té exacte, `ESP_ERR_NO_MEM`; el Bluetooth l'endevina pel bloc més gran que hi havia abans de
+demanar la pila). El nucli no reinicia des de dins de la crida —hi pot haver el torn d'una pàgina a
+mitges—: deixa el desig apuntat (`power::ask_for_a_silent_restart`) i el primer `kernel::poll` que no
+té cap crida de Lua a dins el pren.
+
+**El camí sencer**, i cada peça té una feina:
+
+| Peça | Què fa |
+| --- | --- |
+| `shell::say_in_the_middle("Please wait")` | Un quadre de paper amb marc i una línia al mig del vidre, i un `gc16` **només del quadre** |
+| `power::remember_the_page()` i `session::park_all` | La sessió de l'app del davant i tots els blocs al disc, com fa una baixada |
+| `power::mark_the_silent_restart(radio)` | Dues paraules a la botiga: `silent = on` i `radio = bt` o `wifi`, que la propera arrencada llegeix i esborra |
+| `power::note_the_boot` | Amb la marca, l'arrencada és `BootKind::kSilent` i mana sobre la marca del `/rtc` |
+| `kernel::boot` | Amb `kSilent` **no esborra el `state`**, no ensenya la targeta de l'arrencada ni renta el paper —el vidre queda adormit i el cartell es queda—, i **torna a provar la ràdio abans de restablir la pàgina** |
+| `kernel::boot` (el reintent) | Va pels commutadors de sempre (`cfg::set_bt_on(true)`, `cfg::set_wifi_on(true)`), o sigui que no només torna la ràdio: el que la targeta dels ajustos ha d'ensenyar també queda com era |
+| `shell::run_app` | El `gc16` del vidre sencer que la pàgina ja devia és el que **treu el cartell** |
+| `kernel::boot` (el final) | Si no torna cap pàgina —ni sessió, ni app de casa, ni pany— el vidre es desperta i es renta sencer: el cartell no es queda mai sol |
+
+**Una sola oportunitat.** `ask_for_a_silent_restart` no fa res quan l'arrencada és `kSilent`: un reinici
+que no ha resolt la memòria no la resoldrà dues vegades, i una placa que es reiniciés per sempre seria
+pitjor que una ràdio apagada. El que queda és la línia del registre:
+
+```
+[W][POWER] the wifi radio cannot come up on this board even after starting again: it does not fit in the memory
+```
+
+**Com es diu que no.** L'amo va triar *«nomes_log»*: res al vidre. El motiu és que el paper deu la
+pàgina que hi havia i no un avís, i el registre surt pel port de totes les bandes, amb pantalla o sense.
+
+**A l'emulador** es veu sencer amb `--wifi-nomem` (o `--bt-nomem`) i `--dump`: el cartell, el reinici,
+el registre del xip perdent la RAM (`the restart the radio asked for takes the memory`), la pàgina que
+torna on era i el commutador a `on`. Amb `--nomem-always` es veu la branca que no es pot aixecar, i que
+**només hi ha un reinici** (docs/85).
 
 ## Què compta i què no
 

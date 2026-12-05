@@ -332,6 +332,10 @@ uint32_t allowed_step(uint32_t want);
 // `app.args.restore` in its args (docs/30). Runs at boot; exposed so a test can do
 // a reboot without one.
 void restore_session();
+// **The page in front, written down for the boot that follows** (0.200.70): what a deep sleep writes before it goes, and what a silent
+// restart writes for the same reason —the RAM is about to be lost and the app has to come back with its file and its console—. It is not
+// called `save_session` because a board's power object already answers to that name and the two in one call is an ambiguity (docs/30).
+void remember_the_page();
 
 // Forgets what a sleep left behind: what a person means by "do not come back
 // here".
@@ -346,7 +350,23 @@ enum class BootKind : uint8_t {
   kNew = 0,  // the power came back: a run that starts
   kRestart,  // the chip restarted with the power on: the button, a panic, a `reboot`
   kSleep,    // it came back from a deep sleep: the run goes on
+  // **A restart the system asked for itself** (0.200.70): a radio did not fit in the memory, so the board started again with its heap
+  // empty and tries it once more. **La pàgina i el seu `state` tornen com d'un son** —the run is not over, only the memory is— and the
+  // splash is not painted, because what is on the glass is the page of a person with a sign of the system on top of it (docs/30, docs/50).
+  kSilent,
 };
+
+// **Quina de les dues ràdios** (0.200.70): the only two things this system starts that cost tens of kilobytes at once, and the two the
+// boot retries after a silent restart (docs/50, docs/75).
+enum class Radio : uint8_t { kNone = 0, kBluetooth, kWifi };
+
+// The radio that did not fit asked for the board to start again: said by the driver's own answer and taken by the next turn, because a
+// restart is not made from inside the call of a page (docs/30, docs/50).
+void ask_for_a_silent_restart(Radio which);
+Radio a_silent_restart_is_due();
+// The two words the restart leaves for the boot that follows: this was a silent one, and this is the radio it has to try again.
+bool mark_the_silent_restart(Radio which);
+Radio the_radio_we_want();
 
 // What this boot is; `note_the_boot` decides it and the rest of the boot reads it.
 BootKind boot_kind();

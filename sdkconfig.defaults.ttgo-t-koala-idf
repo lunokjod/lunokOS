@@ -72,3 +72,9 @@ CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2
 # porta que dona la llista de totes les tasques amb el que se'ls ha donat i el que no han tocat mai. Aquesta placa no
 # llegeix `sdkconfig.defaults` (el seu entorn només passa aquest fitxer), o sigui que la línia s'hi ha de dir (docs/50, docs/75).
 CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+
+# **El gestor del port sèrie, a la IRAM** (0.200.65): `uart_driver_install` amb `ESP_INTR_FLAG_IRAM` només el posa a la IRAM si
+# aquesta opció hi és —si no, la IDF treu la bandera amb un avís—, i el que guanya és que una escriptura al port no depengui de la
+# memòria cau de la flash: una pàgina que s'escriu al disc o el panell que s'està pintant tenen la cau apagada, i un gestor que hi
+# visqui es queda a mitges. Amb això, l'`Interrupt wdt timeout on CPU0` de la Paper no pot venir del port sèrie (docs/50, docs/95).
+CONFIG_UART_ISR_IN_IRAM=y

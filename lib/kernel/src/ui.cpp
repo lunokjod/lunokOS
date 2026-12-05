@@ -2381,28 +2381,54 @@ bool icon_grid_build(const luabind::UIOps::UIGridItem* items, uint8_t count, Gri
 
 bool icon_grid_draw_for_lua(int16_t slot, const luabind::UIOps::UIGridItem* items, uint8_t count, uint8_t index,
                             uint8_t marked, uint8_t columns, uint8_t color, uint8_t dim, uint8_t background,
-                            uint8_t scale, bool focused, bool cells_of_the_kernel) {
+                            uint8_t scale, bool focused, bool cells_of_the_kernel, uint8_t lines) {
   GridItem mine[kMaxGridItems];
   if (!icon_grid_build(items, count, mine)) return false;
   return icon_grid_draw(slot, mine, count, index, marked, columns, color, dim, background, scale, focused,
-                        cells_of_the_kernel);
+                        cells_of_the_kernel, lines);
 }
 
 bool icon_grid_cell_for_lua(int16_t slot, uint8_t count, uint8_t index, uint8_t columns, uint8_t scale,
-                            uint16_t which, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h) {
-  return icon_grid_cell(slot, count, index, columns, scale, which, x, y, w, h);
+                            uint16_t which, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h, uint8_t lines,
+                            const luabind::UIOps::UIGridItem* items) {
+  GridItem mine[kMaxGridItems];
+  const GridItem* names = nullptr;
+  if (items != nullptr) {
+    if (!icon_grid_build(items, count, mine)) return false;
+    names = mine;
+  }
+  return icon_grid_cell(slot, count, index, columns, scale, which, x, y, w, h, lines, names);
 }
 
 uint8_t icon_grid_hit_for_lua(int16_t slot, const luabind::UIOps::UIGridItem* items, uint8_t count, uint8_t index,
-                              uint8_t columns, uint8_t scale, uint16_t x, uint16_t y) {
+                              uint8_t columns, uint8_t scale, uint16_t x, uint16_t y, uint8_t lines) {
   GridItem mine[kMaxGridItems];
   if (!icon_grid_build(items, count, mine)) return 0;
-  return icon_grid_hit(slot, mine, count, index, columns, scale, x, y);
+  return icon_grid_hit(slot, mine, count, index, columns, scale, x, y, lines);
 }
 
 bool icon_grid_ring_for_lua(int16_t slot, uint8_t count, uint8_t from, uint8_t to, bool cursor_moved,
-                            uint8_t columns, uint8_t scale, bool cells_of_the_kernel) {
-  return icon_grid_ring(slot, count, from, to, cursor_moved, columns, scale, cells_of_the_kernel);
+                            uint8_t columns, uint8_t scale, bool cells_of_the_kernel, uint8_t lines,
+                            const luabind::UIOps::UIGridItem* items) {
+  GridItem mine[kMaxGridItems];
+  const GridItem* names = nullptr;
+  if (items != nullptr) {
+    if (!icon_grid_build(items, count, mine)) return false;
+    names = mine;
+  }
+  return icon_grid_ring(slot, count, from, to, cursor_moved, columns, scale, cells_of_the_kernel, lines, names);
+}
+
+uint8_t icon_grid_page_cell_for_lua(int16_t slot, uint8_t count, uint8_t index, uint8_t columns, uint8_t scale,
+                                    int8_t delta, uint8_t lines,
+                                    const luabind::UIOps::UIGridItem* items) {
+  GridItem mine[kMaxGridItems];
+  const GridItem* names = nullptr;
+  if (items != nullptr) {
+    if (!icon_grid_build(items, count, mine)) return 0;
+    names = mine;
+  }
+  return icon_grid_page_cell(slot, count, index, columns, scale, delta, lines, names);
 }
 
 // **Les imatges dels moments, per a una pàgina** (0.183.0): the list and the picture are the kernel's and the interpreter
@@ -2564,6 +2590,7 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      canvas_set_font,
                                      app_set_font,
                                      font_text_width,
+                                     font_wrapped_height,
                                      font_line_height,
                                      label_draw,
                                      button_draw,
@@ -2623,7 +2650,7 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      icon_grid_draw_for_lua,
                                      icon_grid_hit_for_lua,
                                      icon_grid_cell_for_lua,
-                                     icon_grid_page_cell,
+                                     icon_grid_page_cell_for_lua,
                                      icon_grid_ring_for_lua,
                                      invert_for_lua,
                                      canvas_invert_for_lua,
@@ -2881,6 +2908,9 @@ bool create(uint16_t width, uint16_t height, int16_t parent, bool with_view, int
   made.in_use = true;
   made.width = width;
   made.height = height;
+  // **The height the app asked for is kept** (0.200.67): a control inside a grid is resized by the grid, and the number
+  // the app wrote is the only thing that says how tall its cell has to be (docs/30, docs/90).
+  made.fit_h = height;
   made.stride = static_cast<uint16_t>(width / 2);
   if (with_view) {
     made.bytes = static_cast<uint32_t>(made.stride) * height;
@@ -3657,8 +3687,17 @@ uint16_t label_text(int8_t face, const char* text, uint16_t width, uint8_t scale
   }
 }
 
+namespace {
+
+// **The rows of a text in a box** (0.200.67): it is defined under the text helpers of this file, further down, and declared
+// here because a label —the first control that draws words— is one of the two things that need it (docs/30, docs/90).
+int32_t wrap_rows(const font::Face& face, const char* text, int32_t room, uint8_t scale, int32_t max_lines,
+                  char* out, size_t cap, bool dots);
+
+}  // namespace
+
 bool label_draw(int16_t slot, const char* text, uint8_t color, uint8_t background, uint8_t align,
-                uint8_t valign, uint8_t scale) {
+                uint8_t valign, uint8_t scale, uint8_t lines) {
   if (!live(slot) || color > 15 || background > 15 ||
       align > static_cast<uint8_t>(LabelAlign::kRight) ||
       valign > static_cast<uint8_t>(LabelVAlign::kBottom) || scale == 0 || scale > 16) {
@@ -3691,23 +3730,53 @@ bool label_draw(int16_t slot, const char* text, uint8_t color, uint8_t backgroun
     // caixa—. Two hundred and fifty-six is that with room to spare, and it gave back the three quarters of a kilobyte
     // that the lock of the screen needed in a build whose `dram0.bss` was exactly full (docs/60, docs/75).
     static char shown[256];
-    const uint16_t shown_w = label_text(label.face, text, width, scale, shown, sizeof(shown));
     const uint16_t line_h =
         static_cast<uint16_t>((face.height != 0) ? face.height * scale : font::kGlyphHeight * scale);
-    int32_t x = 0;
-    if (align == static_cast<uint8_t>(LabelAlign::kCentre)) {
-      x = (static_cast<int32_t>(width) - static_cast<int32_t>(shown_w)) / 2;
-    } else if (align == static_cast<uint8_t>(LabelAlign::kRight)) {
-      x = static_cast<int32_t>(width) - static_cast<int32_t>(shown_w);
+    // **One line is a label that cuts, and more than one is a label that breaks** (0.200.67): with `lines` at one —the
+    // default, and what every label of this system drew until now— the text is a prefix and three dots; with two or more it
+    // breaks at the last space that fits, and with zero it takes every row the text needs and the app has measured the box
+    // with `ui.wrap_height`. The block of rows is placed by `valign` and each row by `align` (docs/30, docs/90).
+    const int32_t rows = (lines == 1) ? 0
+                                      : wrap_rows(face, text, static_cast<int32_t>(width), scale, lines, shown,
+                                                  sizeof(shown), true);
+    if (rows <= 0) {
+      const uint16_t shown_w = label_text(label.face, text, width, scale, shown, sizeof(shown));
+      int32_t x = 0;
+      if (align == static_cast<uint8_t>(LabelAlign::kCentre)) {
+        x = (static_cast<int32_t>(width) - static_cast<int32_t>(shown_w)) / 2;
+      } else if (align == static_cast<uint8_t>(LabelAlign::kRight)) {
+        x = static_cast<int32_t>(width) - static_cast<int32_t>(shown_w);
+      }
+      int32_t y = 0;
+      if (valign == static_cast<uint8_t>(LabelVAlign::kMiddle)) {
+        y = (static_cast<int32_t>(height) - static_cast<int32_t>(line_h)) / 2;
+      } else if (valign == static_cast<uint8_t>(LabelVAlign::kBottom)) {
+        y = static_cast<int32_t>(height) - static_cast<int32_t>(line_h);
+      }
+      draw_text(*target.canvas, face, target.x + x, target.y + y, shown, scale, color,
+                hal::UpdateMode::kDu);
+    } else {
+      const int32_t block_h = rows * static_cast<int32_t>(line_h);
+      int32_t y = 0;
+      if (valign == static_cast<uint8_t>(LabelVAlign::kMiddle)) {
+        y = (static_cast<int32_t>(height) - block_h) / 2;
+      } else if (valign == static_cast<uint8_t>(LabelVAlign::kBottom)) {
+        y = static_cast<int32_t>(height) - block_h;
+      }
+      const char* row = shown;
+      for (int32_t line = 0; line < rows && row[0] != '\0'; ++line) {
+        const int32_t row_w = static_cast<int32_t>(font::width(face, row, scale));
+        int32_t x = 0;
+        if (align == static_cast<uint8_t>(LabelAlign::kCentre)) {
+          x = (static_cast<int32_t>(width) - row_w) / 2;
+        } else if (align == static_cast<uint8_t>(LabelAlign::kRight)) {
+          x = static_cast<int32_t>(width) - row_w;
+        }
+        draw_text(*target.canvas, face, target.x + x, target.y + y + line * static_cast<int32_t>(line_h), row,
+                  scale, color, hal::UpdateMode::kDu);
+        row += strlen(row) + 1;
+      }
     }
-    int32_t y = 0;
-    if (valign == static_cast<uint8_t>(LabelVAlign::kMiddle)) {
-      y = (static_cast<int32_t>(height) - static_cast<int32_t>(line_h)) / 2;
-    } else if (valign == static_cast<uint8_t>(LabelVAlign::kBottom)) {
-      y = static_cast<int32_t>(height) - static_cast<int32_t>(line_h);
-    }
-    draw_text(*target.canvas, face, target.x + x, target.y + y, shown, scale, color,
-              hal::UpdateMode::kDu);
   }
   close_draw(target);
   return true;
@@ -5564,6 +5633,50 @@ int32_t row_span(const font::Face& face, const char* at, int32_t room, uint8_t s
   return used;
 }
 
+// **The rows of a text in a box, packed one after the other** (0.200.67): each one closed by a NUL, which is what a caller
+// that draws them needs —the width of a row is measured on the row and not on the whole text—. The break is `row_span`'s,
+// so a name breaks where a paragraph of a text box breaks; `max_lines` is a ceiling with **zero for the whole text**, and
+// `dots` makes the last row say with three dots that the text goes on under it (docs/30, docs/90).
+int32_t wrap_rows(const font::Face& face, const char* text, int32_t room, uint8_t scale, int32_t max_lines,
+                  char* out, size_t cap, bool dots) {
+  if (text == nullptr || out == nullptr || cap < 2 || room <= 0 || scale == 0) return 0;
+  static const char kDots[] = "...";
+  int32_t lines = 0;
+  size_t written = 0;
+  const char* at = text;
+  while (at[0] != '\0' && (max_lines <= 0 || lines < max_lines)) {
+    int32_t taken = 0;
+    int32_t caret_x = 0;
+    bool caret_here = false;
+    const int32_t used = row_span(face, at, room, scale, true, -1, taken, caret_x, caret_here);
+    if (used <= 0) break;
+    if (written + static_cast<size_t>(used) + 1 > cap) break;
+    memcpy(out + written, at, static_cast<size_t>(used));
+    written += static_cast<size_t>(used);
+    out[written++] = '\0';
+    ++lines;
+    const bool more = (at[taken] != '\0');
+    at += taken;
+    while (at[0] == ' ') ++at;
+    if (!more) break;
+    if (max_lines > 0 && lines >= max_lines) {
+      // **The last row the ceiling allows and the text goes on**: it ends with the three dots, and it is shortened until
+      // they fit, which is the rule `label_text` follows for one line —a name that was cut says so— (docs/30).
+      if (dots && written + sizeof(kDots) - 1 <= cap) {
+        char* row = out + written - 1 - static_cast<size_t>(used);
+        int32_t keep = used;
+        for (;;) {
+          memcpy(row + keep, kDots, sizeof(kDots));
+          if (keep == 0 || static_cast<int32_t>(font::width(face, row, scale)) <= room) break;
+          --keep;
+        }
+      }
+      break;
+    }
+  }
+  return lines;
+}
+
 // **The bytes of a row that fit the inside of the box**, measured a letter at a time: with the wrapping off a row is the
 // whole line and a line longer than the box is cut at its border and not under it (docs/90).
 int32_t row_fit(const font::Face& face, const char* at, int32_t span, int32_t room, uint8_t scale, char* out,
@@ -7165,6 +7278,17 @@ void picker_chevron(Canvas& canvas, int32_t cx, int32_t cy, int32_t reach, bool 
 
 }  // namespace
 
+// **Una paraula que no hi cap baixa de pas abans de tallar-se** (0.200.66, l'amo: *«tots posen 20…»* i *«a timezone passa el
+// mateix»*): `label_text` escriu punts suspensius quan el text no hi cap, i tres punts on hi havia un any o el nom d'un camp no
+// diuen res. El que mana és el text sencer, o sigui que es prova el pas que el disseny demana i **baixa fins que hi càpiga**; el
+// tall només queda per al pas més petit, que és l'últim que es pot fer (docs/30, docs/90).
+static uint8_t a_scale_that_fits(const font::Face& face, const char* text, uint8_t wanted, int32_t room, uint8_t least) {
+  if (text == nullptr || room <= 0) return wanted;
+  uint8_t scale = wanted;
+  while (scale > least && static_cast<int32_t>(font::width(face, text, scale)) > room) --scale;
+  return scale;
+}
+
 bool picker_draw(int16_t slot, const char* title, const char* const* labels, uint16_t count, uint16_t index,
                  uint16_t page, uint8_t color, uint8_t dim, uint8_t background, uint8_t scale, bool focused) {
   if (!live(slot) || color > 15 || dim > 15 || background > 15) return false;
@@ -7204,14 +7328,36 @@ bool picker_draw(int16_t slot, const char* title, const char* const* labels, uin
   static char shown[96];
   const int32_t inside = grid.pad + grid.frame;
   if (has_title) {
-    const int32_t title_line = picker_line(card.face, static_cast<uint8_t>(scale + 1));
-    label_text(card.face, title, static_cast<uint16_t>(grid.room), static_cast<uint8_t>(scale + 1), shown,
-               sizeof(shown));
+    // **El nom del camp tampoc no es talla** (0.200.66): `Time zone` a un pas més gran que els valors no hi cap en segons quina
+    // targeta, i el que ha de passar és que el títol baixi de pas i no que es mengi el nom (docs/30, docs/90).
+    const uint8_t title_scale = a_scale_that_fits(face, title, static_cast<uint8_t>(scale + 1), grid.room, 1);
+    const int32_t title_line = picker_line(card.face, title_scale);
+    label_text(card.face, title, static_cast<uint16_t>(grid.room), title_scale, shown, sizeof(shown));
     draw_text(*target.canvas, face, target.x + inside, target.y + grid.title_h - title_line - grid.pad + 2, shown,
-              static_cast<uint8_t>(scale + 1), color, mode);
+              title_scale, color, mode);
   }
   // **Els valors de la pàgina**, que són les caselles de totes les seves columnes: cada valor és una fila del sistema
   // (`paint_row`), i el triat és la banda de tinta que aquest sistema fa servir per dir «aquest és el que hi ha» (docs/92).
+  //
+  // **I si el valor més llarg no cap a la seva casella, la lletra baixa de pas** (0.200.66, l'amo: *«a timezone passa el mateix»*):
+  // three columns of a card leave each value a hundred pixels, i `+00:00` a tres passos en vol cent deu, o sigui que la targeta
+  // dels fusos sortia `+00:...`, `+01:...` —la xifra que una persona ha vingut a triar, tallada. El que s'ha de fer és llegir-la
+  // sencera un pas més petita (docs/30, docs/90).
+  const int32_t cell_pad = (grid.cell_w > 24) ? 8 : 4;
+  const int32_t cell_room = grid.cell_w - 2 * cell_pad;
+  uint8_t rows_scale = scale;
+  for (bool all_fit = false; !all_fit && rows_scale > 1;) {
+    all_fit = true;
+    for (uint16_t i = 0; i < count; ++i) {
+      const char* one = (labels != nullptr && labels[i] != nullptr) ? labels[i] : "";
+      if (static_cast<int32_t>(font::width(face, one, rows_scale)) > cell_room) {
+        all_fit = false;
+        --rows_scale;
+        break;
+      }
+    }
+    if (rows_scale == 1) break;
+  }
   const uint16_t first = static_cast<uint16_t>((shown_page - 1) * per + 1);
   for (int32_t i = 0; i < grid.rows; ++i) {
     const int32_t row_y = target.y + grid.title_h + i * grid.row_h;
@@ -7221,7 +7367,7 @@ bool picker_draw(int16_t slot, const char* title, const char* const* labels, uin
       if (n > count) break;
       const char* label = (labels[n - 1] != nullptr) ? labels[n - 1] : "";
       paint_row(*target.canvas, target.x + inside + c * (grid.cell_w + grid.gap), row_y, grid.cell_w, grid.row_h,
-                card.face, label, nullptr, nullptr, color, dim, background, scale, n == index, false, mode);
+                card.face, label, nullptr, nullptr, color, dim, background, rows_scale, n == index, false, mode);
     }
   }
   // **El peu: dues claus i el paginador del sistema entre elles** (0.189.102): the two keys are the answer to the owner's
@@ -7339,28 +7485,78 @@ uint8_t menu_hit(int16_t slot, const char* title, const MenuOption* items, uint8
 
 namespace {
 
-// **The grid, measured once**: the columns, the rows, the box of the mark and the page the cursor is on. The paint and the
-// finger ask this, and **the page follows the cursor**: a grid never sits on a page where the cell a person is on is not
-// (docs/90).
+// **The grid, measured once** (0.200.67): the columns, the room under the foot, the height each cell asks for and the page
+// the cursor is on. The paint and the finger ask this, and **the page follows the cursor**: a grid never sits on a page
+// where the cell a person is on is not (docs/90).
+//
+// **A cell is as tall as it needs**, and that is the one thing this control cannot decide alone: a cell the app built says
+// its height at `ui.grid_entry` —it measured the name it put inside— and a cell of the kernel takes the lines its name
+// needs, with `lines` as the ceiling and zero for the whole text. A row is as tall as the tallest cell in it, so **a page
+// is walked and not multiplied**: the rows that fit are the ones that fit, and `pages` is what that walk counted
+// (docs/30, docs/90).
 struct GridCells {
   int32_t columns;
-  int32_t rows;
   int32_t cell_w;
-  int32_t cell_h;
   int32_t icon;
   int32_t pad;
   int32_t footer;
+  int32_t room;    // the height the cells have: the grid under its foot
   int32_t page;
   int32_t pages;
-  int32_t first;
+  int32_t first;   // the first cell of the page the cursor is on
+  int32_t on_page; // how many cells that page holds
+  int32_t count;
+  uint8_t scale;
+  uint8_t lines;   // the ceiling of a name, zero for the whole text
+  bool of_the_kernel;
+  uint16_t height_of[kMaxGridItems];
 };
 
-GridCells icon_grid_cells(const Canvas& grid, uint8_t count, uint8_t index, uint8_t columns, uint8_t scale) {
+// **How tall a row is**: the tallest cell of it, and never more than the page it has to fit (docs/30).
+int32_t grid_row_h(const GridCells& cells, int32_t first_of_row) {
+  int32_t tall = 0;
+  for (int32_t k = first_of_row; k < first_of_row + cells.columns && k < cells.count; ++k) {
+    if (cells.height_of[k] > tall) tall = cells.height_of[k];
+  }
+  if (tall > cells.room) tall = cells.room;
+  return tall;
+}
+
+// **How many rows a name takes in the room it has**, with zero as no ceiling: the break is `row_span`'s, which is the one
+// the text boxes use, so a name that goes on under itself breaks where a paragraph would (docs/30, docs/90).
+int32_t grid_name_rows(const font::Face& face, const char* text, int32_t room, uint8_t scale, int32_t max_lines) {
+  if (text == nullptr || text[0] == '\0' || room <= 0) return 1;
+  int32_t rows = 0;
+  const char* at = text;
+  while (at[0] != '\0' && (max_lines <= 0 || rows < max_lines)) {
+    int32_t taken = 0;
+    int32_t caret_x = 0;
+    bool caret_here = false;
+    if (row_span(face, at, room, scale, true, -1, taken, caret_x, caret_here) <= 0) break;
+    ++rows;
+    at += taken;
+    while (at[0] == ' ') ++at;
+  }
+  return (rows > 0) ? rows : 1;
+}
+
+// **The cell `which` of a grid whose cells are the app's** (0.105.0): the children are a list and not an array, so the
+// one asked for is walked to. It is the same order the paint places them in (docs/90).
+const Canvas* grid_child(const Canvas& grid, int32_t which) {
+  int16_t kid = grid.first_child;
+  for (int32_t i = 0; i < which && kid != kNoSlot; ++i) kid = g_canvases[kid].next_sibling;
+  return (kid == kNoSlot) ? nullptr : &g_canvases[kid];
+}
+
+GridCells icon_grid_cells(const Canvas& grid, const GridItem* items, uint8_t count, uint8_t index,
+                          uint8_t columns, uint8_t scale, uint8_t lines) {
   GridCells cells = {};
   const font::Face& face = face_of(grid.face);
   const int32_t width = static_cast<int32_t>(grid.width);
   const int32_t height = static_cast<int32_t>(grid.height);
   const int32_t line_h = static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * scale;
+  cells.scale = scale;
+  cells.lines = lines;
   cells.pad = (width > 200) ? 10 : 6;
   // **A column is a thing a finger hits**: ninety-six pixels is the narrowest a cell can be and still be one target and not
   // two halves of two (docs/90).
@@ -7383,29 +7579,92 @@ GridCells icon_grid_cells(const Canvas& grid, uint8_t count, uint8_t index, uint
   if (icon > 72) icon = 72;
   if (icon < 24) icon = 24;
   cells.icon = icon;
-  cells.cell_h = icon + 8 + line_h + 8;
   // **The band of the foot is the paginator's and not a number of the grid** (0.176.0): thirty-seven is the box the
   // design asks for, so the strip under a grid is the same strip a list has and a `ui.dots` has (docs/30, docs/92).
   // **I la tira és només la tinta** (0.187.0): the finger no longer asks where the dots are —the whole box of the grid is
   // the place a swipe turns its page—, so this number is the paint's and of the rows that fit, and nothing else (docs/30).
   cells.footer = grid_footer(height);
-  int32_t rows = (cells.cell_h > 0) ? ((height - cells.footer) / cells.cell_h) : 0;
-  if (rows < 1) rows = 1;
-  cells.rows = rows;
-  const int32_t per_page = cells.columns * cells.rows;
-  int32_t pages = (count > 0 && per_page > 0) ? ((static_cast<int32_t>(count) + per_page - 1) / per_page) : 1;
-  if (pages < 1) pages = 1;
-  cells.pages = pages;
+  // **The room the cells have is what the foot leaves**, and a grid too short to hold even a mark still gets one row: a
+  // control of no rows is a control that says nothing at all (docs/30, docs/90).
+  const int32_t under = height - cells.footer;
+  cells.room = (under > 0) ? under : (line_h + cells.icon + 16);
+  cells.count = count;
+  // **The height of every cell, measured once** (0.200.67): the app's cell answers with the height it asked for, and a
+  // cell of the kernel with the lines of its own name. The least is the mark and one line, and nothing asks for more than
+  // the page it has to fit in —a cell taller than the page would be a page with one cell cut by its own frame—.
+  cells.of_the_kernel = (grid.first_child == kNoSlot) && items != nullptr;
+  const int32_t name_room = cells.cell_w - 2 * cells.pad;
+  const int32_t least = cells.icon + 8 + line_h + 8;
+  // **No cell asks for more than the page it has to fit**: the ceiling is the room itself, and a name that would need more
+  // rows than that is cut by the frame of the grid —the one place where a name is cut without the three dots, and it is
+  // because there is no line left to put them on— (docs/30, docs/90).
+  const int32_t most = (cells.room > least) ? cells.room : least;
+  for (int32_t i = 0; i < count; ++i) {
+    int32_t tall = least;
+    if (cells.of_the_kernel) {
+      const int32_t rows = grid_name_rows(face, (items[i].label != nullptr) ? items[i].label : "", name_room,
+                                          scale, lines);
+      tall = cells.icon + 8 + rows * line_h + 8;
+    } else if (const Canvas* kid = grid_child(grid, i)) {
+      tall = static_cast<int32_t>(kid->fit_h);
+      // A cell that says nothing keeps the one line of a name: the app's height wins over this arithmetic and not over
+      // the mark inside it, which is the one thing a cell cannot be shorter than (docs/30).
+      if (tall < cells.icon + 8) tall = cells.icon + 8;
+    }
+    if (tall > most) tall = most;
+    cells.height_of[i] = static_cast<uint16_t>((tall > 0) ? tall : 0);
+  }
+  // **The pages, walked row by row**: a row that does not fit opens the next page, and the page the cursor is on is the one
+  // whose rows hold it. With cells of different heights a page is not a multiple of a column and a row (0.200.67).
+  int32_t wanted = (index > 0) ? (static_cast<int32_t>(index) - 1) : 0;
+  bool found = (index == 0);
   int32_t page = 1;
-  if (index > 0) page = (static_cast<int32_t>(index) - 1) / per_page + 1;
-  if (page > pages) page = pages;
-  if (page < 1) page = 1;
-  cells.page = page;
-  cells.first = (page - 1) * per_page;
+  int32_t pages = 1;
+  int32_t used = 0;
+  int32_t first_of_page = 0;
+  int32_t cursor_page = 1;
+  int32_t cursor_first = 0;
+  int32_t i = 0;
+  while (i < count) {
+    const int32_t row_h = grid_row_h(cells, i);
+    if (used > 0 && used + row_h > cells.room) {
+      ++pages;
+      ++page;
+      first_of_page = i;
+      used = 0;
+    }
+    if (!found && wanted >= i && wanted < i + cells.columns) {
+      cursor_page = page;
+      cursor_first = first_of_page;
+      found = true;
+    }
+    used += row_h;
+    i += cells.columns;
+  }
+  if (!found) {
+    // A cursor past the last cell sits on the last page, which is the one that is full of nothing.
+    cursor_page = pages;
+    cursor_first = first_of_page;
+  }
+  cells.pages = pages;
+  cells.page = cursor_page;
+  cells.first = cursor_first;
+  // **How many cells that page holds**: its rows, until the next one does not fit.
+  int32_t holds = 0;
+  int32_t taken = 0;
+  while (cursor_first + holds < count) {
+    const int32_t row_h = grid_row_h(cells, cursor_first + holds);
+    if (taken > 0 && taken + row_h > cells.room) break;
+    taken += row_h;
+    holds += cells.columns;
+  }
+  if (holds > count - cursor_first) holds = count - cursor_first;
+  cells.on_page = (holds > 0) ? holds : 0;
   return cells;
 }
 
-// **Where one cell is**, in the frame's own coordinates: the page decides which item it holds and the grid decides where.
+// **Where one cell is**, in the frame's own coordinates: the page decides which item it holds and the rows above it decide
+// how far down it is —a row is as tall as its tallest cell, so the offset is a walk and not a multiplication (0.200.67).
 struct GridBox {
   int32_t x;
   int32_t y;
@@ -7415,12 +7674,17 @@ struct GridBox {
 
 GridBox icon_grid_box(const GridCells& cells, int32_t which) {
   GridBox box;
-  const int32_t column = (cells.columns > 0) ? (which % cells.columns) : 0;
   const int32_t row = (cells.columns > 0) ? (which / cells.columns) : 0;
+  const int32_t column = (cells.columns > 0) ? (which % cells.columns) : 0;
   box.w = cells.cell_w;
-  box.h = cells.cell_h;
   box.x = column * cells.cell_w;
-  box.y = row * cells.cell_h;
+  int32_t y = 0;
+  for (int32_t before = 0; before < row; ++before) {
+    y += grid_row_h(cells, cells.first + before * cells.columns);
+  }
+  box.y = y;
+  const int32_t at = cells.first + which;
+  box.h = (at >= 0 && at < cells.count) ? static_cast<int32_t>(cells.height_of[at]) : 0;
   return box;
 }
 
@@ -7428,7 +7692,7 @@ GridBox icon_grid_box(const GridCells& cells, int32_t which) {
 
 bool icon_grid_draw(int16_t slot, const GridItem* items, uint8_t count, uint8_t index, uint8_t marked,
                     uint8_t columns, uint8_t color, uint8_t dim, uint8_t background, uint8_t scale,
-                    bool focused, bool cells_of_the_kernel) {
+                    bool focused, bool cells_of_the_kernel, uint8_t lines) {
   if (!live(slot) || color > 15 || dim > 15 || background > 15) return false;
   const Canvas& grid = g_canvases[slot];
   const int32_t width = grid.width;
@@ -7451,13 +7715,17 @@ bool icon_grid_draw(int16_t slot, const GridItem* items, uint8_t count, uint8_t 
   const hal::UpdateMode mode = hal::UpdateMode::kDu;
   const font::Face& face = face_of(grid.face);
   const int32_t line_h = static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * scale;
-  const GridCells cells = icon_grid_cells(grid, count, index, columns, scale);
+  const GridCells cells = icon_grid_cells(grid, items, count, index, columns, scale, lines);
   // **The cell is paper and the page is paper**: the grid paints its own frame, because a grid is a page and not a band over
   // one (docs/90).
   draw_fill_rect(*target.canvas, static_cast<uint16_t>(target.x), static_cast<uint16_t>(target.y),
                  static_cast<uint16_t>(width), static_cast<uint16_t>(height), background, mode);
-  const int32_t per_page = cells.columns * cells.rows;
-  static char shown[64];
+  // **The cells of the page are the ones the walk counted** (0.200.67): with cells of different heights a page is not
+  // `columns * rows` and the paint, the finger and the swipe have to read the same number.
+  const int32_t per_page = cells.on_page;
+  // **A name that breaks needs more than one line in the block** (0.200.67): the mark is a glyph and fits in sixty-four
+  // bytes, and the name of a cell —two rows, four rows, or the whole name— needs the room a label has (docs/30).
+  static char shown[256];
   // **A grid of entries paints no cell**: the cells are controls the app built and they paint themselves; what this
   // control owes is the paper of its page and the footer that says which page it is (0.105.0, docs/90).
   for (int32_t which = cells_of_the_kernel ? cells.first : cells.first + per_page;
@@ -7483,12 +7751,28 @@ bool icon_grid_draw(int16_t slot, const GridItem* items, uint8_t count, uint8_t 
       draw_text(*target.canvas, face, icon_x + (cells.icon - taken) / 2, icon_y + (cells.icon - big_h) / 2, shown, big,
                 chosen ? background : color, mode);
     }
-    label_text(grid.face, (items[which].label != nullptr) ? items[which].label : "",
-               static_cast<uint16_t>(box.w - 2 * cells.pad), scale, shown, sizeof(shown));
-    const int32_t taken = static_cast<int32_t>(font::width(face, shown, scale));
-    // **The name is in the ink even when the cell is chosen**: it sits on the paper of the page and not inside the box of the
-    // mark, so it does not follow the inversion (docs/90).
-    draw_text(*target.canvas, face, x + (box.w - taken) / 2, icon_y + cells.icon + 8, shown, scale, color, mode);
+    // **El nom d'una cel·la és una línia o les que digui la graella** (0.200.67): with one —the default, and what this
+    // control drew until now— the name is a prefix and three dots; with more, it breaks at the last space that fits and goes
+    // on under itself, and the last row says with the dots that the name was cut. The block starts where the one line used
+    // to start, so a cell with one row of name sits where it always sat (docs/30, docs/90).
+    const char* name = (items[which].label != nullptr) ? items[which].label : "";
+    const int32_t name_room = box.w - 2 * cells.pad;
+    if (cells.lines <= 1) {
+      label_text(grid.face, name, static_cast<uint16_t>(name_room), scale, shown, sizeof(shown));
+      const int32_t taken = static_cast<int32_t>(font::width(face, shown, scale));
+      // **The name is in the ink even when the cell is chosen**: it sits on the paper of the page and not inside the box of the
+      // mark, so it does not follow the inversion (docs/90).
+      draw_text(*target.canvas, face, x + (box.w - taken) / 2, icon_y + cells.icon + 8, shown, scale, color, mode);
+    } else {
+      const int32_t rows = wrap_rows(face, name, name_room, scale, cells.lines, shown, sizeof(shown), true);
+      const char* row = shown;
+      for (int32_t line = 0; line < rows && row[0] != '\0'; ++line) {
+        const int32_t taken = static_cast<int32_t>(font::width(face, row, scale));
+        draw_text(*target.canvas, face, x + (box.w - taken) / 2, icon_y + cells.icon + 8 + line * line_h, row, scale,
+                  color, mode);
+        row += strlen(row) + 1;
+      }
+    }
     if (focused && index == static_cast<uint8_t>(item)) {
       // The ring is the tone of the words, inside the cell and away from its edges, so it does not touch the box above it.
       const int32_t inset = 2;
@@ -7528,7 +7812,8 @@ bool icon_grid_draw(int16_t slot, const GridItem* items, uint8_t count, uint8_t 
 // geometry the paint and the finger use —`icon_grid_cells` and `icon_grid_box`— and zero for a cell that is not on the
 // page the grid is on, which is how the bridge knows to put it out of sight (docs/30, docs/90).
 bool icon_grid_cell(int16_t slot, uint8_t count, uint8_t index, uint8_t columns, uint8_t scale,
-                    uint16_t which, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h) {
+                    uint16_t which, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h,
+                    uint8_t lines, const GridItem* items) {
   if (!live(slot) || count == 0 || which == 0) return false;
   if (scale == 0) scale = 1;
   if (scale > 16) scale = 16;
@@ -7537,10 +7822,10 @@ bool icon_grid_cell(int16_t slot, uint8_t count, uint8_t index, uint8_t columns,
   // grid of eight cells has no ninth and an app that asked for its box would be given one that nobody draws.
   if (which > count) return false;
   const Canvas& grid = g_canvases[slot];
-  const GridCells cells = icon_grid_cells(grid, count, index, columns, scale);
-  if (cells.columns <= 0 || cells.rows <= 0) return false;
+  const GridCells cells = icon_grid_cells(grid, items, count, index, columns, scale, lines);
+  if (cells.columns <= 0 || cells.on_page <= 0) return false;
   const int32_t at = static_cast<int32_t>(which) - 1 - cells.first;
-  if (at < 0 || at >= cells.columns * cells.rows) return false;
+  if (at < 0 || at >= cells.on_page) return false;
   const GridBox box = icon_grid_box(cells, at);
   x = static_cast<uint16_t>((box.x > 0) ? box.x : 0);
   y = static_cast<uint16_t>((box.y > 0) ? box.y : 0);
@@ -7554,7 +7839,7 @@ bool icon_grid_cell(int16_t slot, uint8_t count, uint8_t index, uint8_t columns,
 // taken to one— and nothing else. Every move of the dial inside a grid used to ask for the frame of the control, which is
 // the page: nine pictures painted again to move a ring from one to the next.
 bool icon_grid_ring(int16_t slot, uint8_t count, uint8_t from, uint8_t to, bool cursor_moved, uint8_t columns,
-                    uint8_t scale, bool cells_of_the_kernel) {
+                    uint8_t scale, bool cells_of_the_kernel, uint8_t lines, const GridItem* items) {
   if (!live(slot)) return false;
   if (scale == 0) scale = 1;
   if (scale > 16) scale = 16;
@@ -7566,15 +7851,15 @@ bool icon_grid_ring(int16_t slot, uint8_t count, uint8_t from, uint8_t to, bool 
   // lays every cell out again and moves the footer, and that is the whole control. **A ring that comes or goes does not
   // move the cursor** —the two numbers are the cell it is on, once with the ring and once without— and asks nothing of the
   // pages; the page it is on is the one in `from` (docs/90).
-  const GridCells now = icon_grid_cells(grid, count, cursor_moved ? to : from, columns, scale);
+  const GridCells now = icon_grid_cells(grid, items, count, cursor_moved ? to : from, columns, scale, lines);
   if (cursor_moved) {
-    const GridCells was = icon_grid_cells(grid, count, from, columns, scale);
+    const GridCells was = icon_grid_cells(grid, items, count, from, columns, scale, lines);
     if (was.page != now.page) return false;
   }
   // **A grid of entries paints no cell of its own** (0.105.0): the paper of the page and the footer are what it owes, and
   // neither moves when the ring does —the cells are controls of the app and each one paints its own ring— (docs/30).
   if (!cells_of_the_kernel) return true;
-  const int32_t per_page = now.columns * now.rows;
+  const int32_t per_page = now.on_page;
   if (per_page <= 0) return false;
   int32_t x0 = grid.width;
   int32_t y0 = grid.height;
@@ -7601,40 +7886,66 @@ bool icon_grid_ring(int16_t slot, uint8_t count, uint8_t from, uint8_t to, bool 
 // page is the one the cursor goes to, because the page of a grid follows the cursor (docs/90) and a page turned with
 // nothing on it is a page where the dial has nowhere to stand.
 uint8_t icon_grid_page_cell(int16_t slot, uint8_t count, uint8_t index, uint8_t columns, uint8_t scale,
-                            int8_t delta) {
+                            int8_t delta, uint8_t lines, const GridItem* items) {
   if (!live(slot) || count == 0 || delta == 0) return 0;
   if (count > kMaxGridItems) count = kMaxGridItems;
   if (scale == 0) scale = 1;
   if (scale > 16) scale = 16;
   const Canvas& grid = g_canvases[slot];
-  const GridCells cells = icon_grid_cells(grid, count, index, columns, scale);
-  const int32_t per_page = cells.columns * cells.rows;
-  if (per_page <= 0) return 0;
+  const GridCells cells = icon_grid_cells(grid, items, count, index, columns, scale, lines);
   const int32_t wanted = cells.page - 1 + delta;
   if (wanted < 0 || wanted >= cells.pages) return 0;
-  return static_cast<uint8_t>(wanted * per_page + 1);
+  // **The first cell of that page is walked to** (0.200.67): with cells of different heights a page is not a multiple of a
+  // column and a row, so the only honest answer is the one the same walk gives.
+  int32_t page = 1;
+  int32_t used = 0;
+  int32_t first = 0;
+  int32_t i = 0;
+  while (i < count) {
+    const int32_t row_h = grid_row_h(cells, i);
+    if (used > 0 && used + row_h > cells.room) {
+      ++page;
+      first = i;
+      used = 0;
+    }
+    if (page == wanted + 1) break;
+    used += row_h;
+    i += cells.columns;
+  }
+  if (page != wanted + 1) return 0;
+  return static_cast<uint8_t>(first + 1);
 }
 
 uint8_t icon_grid_hit(int16_t slot, const GridItem* items, uint8_t count, uint8_t index, uint8_t columns,
-                      uint8_t scale, uint16_t x, uint16_t y) {
-  // The cells have no name and no mark: where a cell is does not depend on what it says, so the app does not have to give the
-  // words again to ask where a finger landed (docs/90).
-  (void)items;
+                      uint8_t scale, uint16_t x, uint16_t y, uint8_t lines) {
   if (!live(slot) || count == 0) return 0;
   if (count > kMaxGridItems) count = kMaxGridItems;
   if (scale == 0) scale = 1;
   if (scale > 16) scale = 16;
   const Canvas& grid = g_canvases[slot];
-  const GridCells cells = icon_grid_cells(grid, count, index, columns, scale);
+  // **The names are what makes a cell tall** (0.200.67), so the geometry needs them for a grid of names; a grid the app
+  // built says its heights in its own tree and does not read them (docs/90).
+  const GridCells cells = icon_grid_cells(grid, items, count, index, columns, scale, lines);
   const int32_t at_x = static_cast<int32_t>(x);
   const int32_t at_y = static_cast<int32_t>(y);
   // The footer is no cell: a tap on it is not a tap on the last cell of the page.
   if (cells.footer > 0 && at_y >= static_cast<int32_t>(grid.height) - cells.footer) return 0;
   if (at_x < 0 || at_y < 0) return 0;
   const int32_t column = at_x / cells.cell_w;
-  const int32_t row = at_y / cells.cell_h;
-  if (column >= cells.columns || row >= cells.rows) return 0;
-  const int32_t which = cells.first + row * cells.columns + column;
+  if (column >= cells.columns) return 0;
+  // **The row a finger is on is walked** (0.200.67): a cell whose name took one line under a cell whose name took three is a
+  // short box on a tall row, and the mark of the row is the row —a finger under the short name is on that cell and not on
+  // nothing— (docs/30, docs/90).
+  int32_t top = 0;
+  int32_t at = 0;
+  while (at < cells.on_page) {
+    const int32_t row_h = grid_row_h(cells, cells.first + at);
+    if (at_y < top + row_h) break;
+    top += row_h;
+    at += cells.columns;
+  }
+  if (at >= cells.on_page) return 0;
+  const int32_t which = cells.first + at + column;
   if (which < 0 || which >= static_cast<int32_t>(count)) return 0;
   return static_cast<uint8_t>(which + 1);
 }
@@ -7827,7 +8138,6 @@ bool selector_draw(int16_t slot, const char* label, const char* value, bool choo
   if (target.canvas == nullptr) return false;
   const hal::UpdateMode mode = hal::UpdateMode::kDu;
   const font::Face& face = face_of(field.face);
-  const int32_t line_h = static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * scale;
   // **The frame is a hairline and the field is paper**: this is a place with a value in it and not a button, and the one
   // thing that would make it look like something to press is weight (docs/90).
   draw_fill_rect(*target.canvas, static_cast<uint16_t>(target.x), static_cast<uint16_t>(target.y),
@@ -7864,17 +8174,52 @@ bool selector_draw(int16_t slot, const char* label, const char* value, bool choo
     return true;
   }
   const uint8_t small = static_cast<uint8_t>((scale > 1) ? scale - 1 : 1);
-  const int32_t small_h = static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * small;
-  if (label != nullptr && label[0] != '\0') {
-    label_text(field.face, label, static_cast<uint16_t>(room / 2), small, shown, sizeof(shown));
-    const int32_t taken = static_cast<int32_t>(font::width(face, shown, small));
-    draw_text(*target.canvas, face, x, target.y + (height - small_h) / 2, shown, small, dim, mode);
+  // **El que una persona ha vingut a llegir és la resposta, i la pregunta s'aparta** (0.200.66, l'amo: *«a Settings→Clock→Year no es
+  // veu l'any… tots posen 20…»*): the label was handed **half the field** before the value was measured, i el valor —que va més
+  // gran i era el que s'estava mirant— es quedava amb el que sobrava i sortia tallat amb punts suspensius: `2026` es llegia
+  // `20...` en una fila de mitja pàgina. Ara es mesura el valor primer i el que s'escurça és el nom del camp; si ni així hi cap
+  // —un valor llarg en un camp estret—, **el valor baixa un pas abans de tallar-se**, perquè quatre xifres amb punts suspensius no
+  // són quatre xifres (docs/30, docs/90, docs/92).
+  const char* answer = (value != nullptr) ? value : "";
+  // **El nom del camp i la resposta han de cabre tots dos, i cap dels dos es talla si pot ser** (0.200.66, l'amo: *«tots posen
+  // 20…»* i *«a timezone passa el mateix»*): abans, el nom es quedava **la meitat del camp** abans que ningú mesurés el valor, i
+  // el valor —que és el que una persona ha vingut a mirar— sortia `20...`; després, reservar-li tot el lloc al valor deixava el
+  // nom en `Mo...`. El que es fa ara és provar les parelles de passos de gran a petit fins que els dos hi càpiguen, primer amb el
+  // valor al seu pas i el nom al que calgui, i només si no hi ha manera es baixa el valor. Els punts suspensius queden per al
+  // darrer cas, que amb aquestes paraules no arriba mai (docs/30, docs/90, docs/92).
+  const bool there_is_a_name = (label != nullptr && label[0] != '\0');
+  uint8_t answer_scale = scale;
+  uint8_t label_scale = small;
+  if (there_is_a_name) {
+    bool both_fit = false;
+    for (uint8_t a = scale; a >= 1 && !both_fit; --a) {
+      const int32_t need = static_cast<int32_t>(font::width(face, answer, a));
+      int32_t label_room_now = room - need - ((need > 0) ? kSelectorPad : 0);
+      if (label_room_now < 0) label_room_now = 0;
+      for (uint8_t l = small; l >= 1; --l) {
+        answer_scale = a;
+        label_scale = l;
+        if (static_cast<int32_t>(font::width(face, label, l)) <= label_room_now) {
+          both_fit = true;
+          break;
+        }
+      }
+    }
+  }
+  const int32_t label_w = there_is_a_name ? static_cast<int32_t>(font::width(face, label, label_scale)) : 0;
+  const int32_t label_h = static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * label_scale;
+  if (there_is_a_name) {
+    label_text(field.face, label, static_cast<uint16_t>(room), label_scale, shown, sizeof(shown));
+    const int32_t taken = static_cast<int32_t>(font::width(face, shown, label_scale));
+    draw_text(*target.canvas, face, x, target.y + (height - label_h) / 2, shown, label_scale, dim, mode);
+    (void)label_w;
     x += taken + kSelectorPad;
     room -= taken + kSelectorPad;
   }
   if (room > 0) {
-    label_text(field.face, (value != nullptr) ? value : "", static_cast<uint16_t>(room), scale, shown, sizeof(shown));
-    draw_text(*target.canvas, face, x, target.y + (height - line_h) / 2, shown, scale, color, mode);
+    label_text(field.face, answer, static_cast<uint16_t>(room), answer_scale, shown, sizeof(shown));
+    const int32_t answer_h = static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * answer_scale;
+    draw_text(*target.canvas, face, x, target.y + (height - answer_h) / 2, shown, answer_scale, color, mode);
   }
   close_draw(target);
   return true;
@@ -10843,6 +11188,23 @@ bool app_set_font(int8_t handle) {
 
 uint16_t font_text_width(int8_t handle, const char* text, uint8_t scale) {
   return font::width(face_of(handle), text, scale);
+}
+
+// **How tall a text is when it breaks at the spaces that fit** (0.200.67): the app that has to make a control as tall as a
+// name asks this before it makes it —a cell of a grid is as tall as the name inside— and gives the answer to the control.
+// It measures and draws nothing, it counts the rows with the same break a label uses, and `max_lines` is the ceiling that
+// label will have, zero for the whole text (docs/30, docs/90).
+uint16_t font_wrapped_height(int8_t handle, const char* text, uint16_t width, uint8_t scale, uint8_t max_lines) {
+  if (text == nullptr || text[0] == '\0' || width == 0 || scale == 0) return 0;
+  const font::Face& face = face_of(handle);
+  // The same static block the labels draw from and not a kilobyte of the turn's stack (docs/75).
+  static char rows[256];
+  const int32_t count = wrap_rows(face, text, static_cast<int32_t>(width), scale, max_lines, rows, sizeof(rows),
+                                  false);
+  if (count <= 0) return 0;
+  const uint8_t step = (face.height != 0) ? face.height : font::kGlyphHeight;
+  const int32_t tall = count * step * static_cast<int32_t>(scale);
+  return static_cast<uint16_t>((tall > 65535) ? 65535 : tall);
 }
 
 // **The height of a line**, which is the number `draw_text` puts down as damage and the number an app

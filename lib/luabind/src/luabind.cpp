@@ -1021,7 +1021,7 @@ void finish_console_line() {
 
 int l_sys_heap(lua_State* L) {
   const size_t free_bytes = (g_alloc.limit > g_alloc.used) ? (g_alloc.limit - g_alloc.used) : 0;
-  lua_createtable(L, 0, 14);
+  lua_createtable(L, 0, 22);
   lua_pushinteger(L, static_cast<lua_Integer>(free_bytes));
   lua_setfield(L, -2, "free");
   lua_pushinteger(L, static_cast<lua_Integer>(g_alloc.used));
@@ -1070,6 +1070,29 @@ int l_sys_heap(lua_State* L) {
   lua_setfield(L, -2, "extra_booked");
   lua_pushinteger(L, static_cast<lua_Integer>(pal::memory_lost()));
   lua_setfield(L, -2, "books_lost");
+  // **I el que el xip té darrere del commutador de bancs** (0.200.68): the Paper's other four megabytes are not a heap —the CPU
+  // only sees a window of them at a time, so there is no pointer to give— but they are memory of this board, and a map that
+  // leaves them out is a map of half a chip. `himem_window` is the pages the switcher itself needs, which are a hole and not
+  // memory anybody can have (docs/50, docs/75).
+  lua_pushinteger(L, static_cast<lua_Integer>(extra.himem_bytes));
+  lua_setfield(L, -2, "himem_total");
+  lua_pushinteger(L, static_cast<lua_Integer>(extra.himem_free_bytes));
+  lua_setfield(L, -2, "himem_free");
+  lua_pushinteger(L, static_cast<lua_Integer>(extra.himem_window_bytes));
+  lua_setfield(L, -2, "himem_window");
+  // **La mida del xip, que és més que el que el CPU pot direccionar** (0.200.68): eight megabytes with four of them mapped is a
+  // board of eight, and the page that counts memory says which of the two numbers it is counting (docs/75).
+  lua_pushinteger(L, static_cast<lua_Integer>(extra.chip_bytes));
+  lua_setfield(L, -2, "extra_chip");
+  // **I les piles de les tasques** (0.200.68): what the stacks of this band cost, which is part of what the board's RAM has
+  // taken —the page that paints the memory wants to say how much of that grey is a stack and not a buffer— (docs/50, docs/75).
+  const auto stacks = pal::system().stack_totals();
+  lua_pushinteger(L, static_cast<lua_Integer>(stacks.allocated));
+  lua_setfield(L, -2, "stack_bytes");
+  lua_pushinteger(L, static_cast<lua_Integer>(stacks.free_bytes));
+  lua_setfield(L, -2, "stack_free");
+  lua_pushinteger(L, static_cast<lua_Integer>(stacks.tasks));
+  lua_setfield(L, -2, "stack_tasks");
   return 1;
 }
 
@@ -5781,7 +5804,8 @@ int l_canvas_index(lua_State* L) {
 bool is_label_field(const char* key) {
   return strcmp(key, "text") == 0 || strcmp(key, "color") == 0 ||
          strcmp(key, "background") == 0 || strcmp(key, "align") == 0 ||
-         strcmp(key, "valign") == 0 || strcmp(key, "scale") == 0;
+         strcmp(key, "valign") == 0 || strcmp(key, "scale") == 0 ||
+         strcmp(key, "lines") == 0;
 }
 
 bool label_field_valid(lua_State* L, const char* key, int value) {
@@ -5797,6 +5821,13 @@ bool label_field_valid(lua_State* L, const char* key, int value) {
     if (!lua_isnumber(L, value)) return false;
     const lua_Integer scale = lua_tointeger(L, value);
     return scale >= 1 && scale <= 16;
+  }
+  // **`lines` is how many lines the text may take** (0.200.67): zero is the whole text, and the app that asks for it is the
+  // one that measured the box with `ui.wrap_height` (docs/30).
+  if (strcmp(key, "lines") == 0) {
+    if (!lua_isnumber(L, value)) return false;
+    const lua_Integer lines = lua_tointeger(L, value);
+    return lines >= 0 && lines <= 8;
   }
   if (strcmp(key, "align") == 0) {
     const char* text = lua_tostring(L, value);
@@ -6204,7 +6235,7 @@ bool notifications_field_valid(lua_State* L, const char* key, int value) {
 bool is_icon_grid_field(const char* key) {
   return strcmp(key, "items") == 0 || strcmp(key, "index") == 0 || strcmp(key, "marked") == 0 ||
          strcmp(key, "columns") == 0 || strcmp(key, "color") == 0 || strcmp(key, "dim") == 0 ||
-         strcmp(key, "scale") == 0;
+         strcmp(key, "scale") == 0 || strcmp(key, "lines") == 0;
 }
 
 bool icon_grid_field_valid(lua_State* L, const char* key, int value) {
@@ -6213,6 +6244,9 @@ bool icon_grid_field_valid(lua_State* L, const char* key, int value) {
   const lua_Integer number = lua_tointeger(L, value);
   if (strcmp(key, "index") == 0 || strcmp(key, "marked") == 0) return number >= 0 && number <= kMaxGridCells;
   if (strcmp(key, "columns") == 0) return number >= 0 && number <= 8;
+  // **Zero lines is the whole name** (0.200.67): the cell grows to what the text needs, and the pages are counted with the
+  // rows that then fit (docs/30, docs/90).
+  if (strcmp(key, "lines") == 0) return number >= 0 && number <= 8;
   if (strcmp(key, "scale") == 0) return number >= 1 && number <= 16;
   return number >= 0 && number <= 15;
 }
@@ -6932,12 +6966,17 @@ int l_label_draw(lua_State* L) {
   const char* valign_text = lua_isstring(L, -1) ? lua_tostring(L, -1) : "top";
   const int valign = (strcmp(valign_text, "bottom") == 0) ? 2 : ((strcmp(valign_text, "middle") == 0) ? 1 : 0);
   lua_pop(L, 1);
+  lua_getfield(L, -1, "lines");
+  int lines = static_cast<int>(lua_tointeger(L, -1));
+  if (lines < 0) lines = 0;
+  if (lines > 8) lines = 8;
+  lua_pop(L, 1);
   lua_pop(L, 1);  // the table of the object's own fields
   if (g_ui_ops.label_draw != nullptr) {
     g_ui_ops.label_draw(canvas->slot, text, ink_or_dim(off, color),
                         static_cast<uint8_t>(background), static_cast<uint8_t>(align),
                         static_cast<uint8_t>(valign),
-                        static_cast<uint8_t>((scale == 0) ? 1 : scale));
+                        static_cast<uint8_t>((scale == 0) ? 1 : scale), static_cast<uint8_t>(lines));
   }
   return 0;
 }
@@ -9756,6 +9795,9 @@ int l_icon_grid_draw(lua_State* L) {
   lua_getiuservalue(L, 1, 1);
   lua_getfield(L, -1, "children");
   const lua_Integer entries = lua_istable(L, -1) ? static_cast<lua_Integer>(lua_rawlen(L, -1)) : 0;
+  // **Quantes línies pot fer un nom, amb zero per al text sencer** (0.200.67): the geometry and the paint are told the same
+  // number, or the cell a finger hits is not the cell that was drawn (docs/30, docs/90).
+  const lua_Integer lines = ui_field_number(L, 1, "lines", 1);
   bool cells_of_the_kernel = true;
   if (entries > 0 && g_ui_ops.icon_grid_cell != nullptr && g_ui_ops.canvas_resize != nullptr &&
       g_ui_ops.canvas_place != nullptr) {
@@ -9774,11 +9816,13 @@ int l_icon_grid_draw(lua_State* L) {
         uint16_t cell_y = 0;
         uint16_t cell_w = 0;
         uint16_t cell_h = 0;
+        // **The height of a cell of the app is the one the app asked for** (0.200.67) and a name of the kernel takes the
+        // rows it needs, which is why the geometry is told both (docs/30, docs/90).
         const bool on_page = g_ui_ops.icon_grid_cell(
             canvas->slot, total, static_cast<uint8_t>((index < 0) ? 0 : index),
             static_cast<uint8_t>((columns < 0) ? 0 : columns),
             static_cast<uint8_t>((scale < 1) ? 1 : scale), static_cast<uint16_t>(i), cell_x, cell_y,
-            cell_w, cell_h);
+            cell_w, cell_h, static_cast<uint8_t>((lines < 0) ? 0 : ((lines > 8) ? 8 : lines)), cells);
         if (on_page) {
           g_ui_ops.canvas_resize(kid->slot, cell_w, cell_h);
           g_ui_ops.canvas_place(kid->slot, cell_x, cell_y);
@@ -9796,7 +9840,8 @@ int l_icon_grid_draw(lua_State* L) {
                           static_cast<uint8_t>((columns < 0) ? 0 : columns), ink_or_dim(off, color),
                           static_cast<uint8_t>(dim), static_cast<uint8_t>(background),
                           static_cast<uint8_t>((scale < 1) ? 1 : scale), focused && !off.on,
-                          cells_of_the_kernel);
+                          cells_of_the_kernel,
+                          static_cast<uint8_t>((lines < 0) ? 0 : ((lines > 8) ? 8 : lines)));
   lua_settop(L, base);
   return 0;
 }
@@ -10800,6 +10845,25 @@ int l_font_size(lua_State* L) {
 
 // `ui.text_width(text [, scale])`: how wide it is with the font of the system, which is what centring a
 // line needs and what used to be a number an app guessed (docs/30).
+// `ui.wrap_height(text, width [, scale [, lines]])`: **how tall a text is when it breaks at the spaces that fit** that
+// width (0.200.67). It is what an app asks before it makes a control as tall as its own words —a cell of a grid is as tall
+// as the name inside it and the app says that height at `ui.grid_entry`— and `lines` is the ceiling the control will have,
+// **zero —the default— for the whole text** (docs/30, docs/90).
+int l_ui_wrap_height(lua_State* L) {
+  const char* text = luaL_checkstring(L, 1);
+  const lua_Integer width = luaL_checkinteger(L, 2);
+  const lua_Integer scale = luaL_optinteger(L, 3, 1);
+  const lua_Integer lines = luaL_optinteger(L, 4, 0);
+  if (g_ui_ops.font_wrapped_height == nullptr || width <= 0 || scale <= 0 || scale > 16) {
+    lua_pushinteger(L, 0);
+    return 1;
+  }
+  const lua_Integer most = (lines < 0) ? 0 : ((lines > 8) ? 8 : lines);
+  lua_pushinteger(L, g_ui_ops.font_wrapped_height(-1, text, static_cast<uint16_t>(width),
+                                                 static_cast<uint8_t>(scale), static_cast<uint8_t>(most)));
+  return 1;
+}
+
 int l_ui_text_width(lua_State* L) {
   const char* text = luaL_checkstring(L, 1);
   const lua_Integer scale = luaL_optinteger(L, 2, 1);
@@ -11870,12 +11934,25 @@ bool ui_invalidate_grid_ring(lua_State* L, int object, uint8_t from, uint8_t to,
   // The same defaults the paint uses, because a box measured with another number is not the box that was drawn.
   lua_Integer columns = ui_field_number(L, object, "columns", 0);
   lua_Integer scale = ui_field_number(L, object, "scale", 2);
+  lua_Integer lines = ui_field_number(L, object, "lines", 1);
   if (columns < 0) columns = 0;
   if (columns > 255) columns = 255;
   if (scale < 1) scale = 1;
   if (scale > 16) scale = 16;
+  if (lines < 0) lines = 0;
+  if (lines > 8) lines = 8;
+  // **A grid of names is asked for its names** (0.200.67) because the height of a cell is the height of the name inside it,
+  // and a ring that moves on a page nobody laid out this way would damage the wrong two boxes (docs/30, docs/90).
+  UIOps::UIGridItem words[kMaxGridCells];
+  const void* names = nullptr;
+  if (of_the_kernel) {
+    ui_grid_items(L, object, words);
+    names = words;
+  }
   return g_ui_ops.icon_grid_ring(canvas->slot, static_cast<uint8_t>(total), from, to, cursor_moved,
-                                 static_cast<uint8_t>(columns), static_cast<uint8_t>(scale), of_the_kernel);
+                                 static_cast<uint8_t>(columns), static_cast<uint8_t>(scale), of_the_kernel,
+                                 static_cast<uint8_t>(lines),
+                                 static_cast<const UIOps::UIGridItem*>(names));
 }
 
 // Calls one of the app's hooks on a control. `with_flag` says whether the hook takes the extra boolean, and
@@ -15688,6 +15765,7 @@ void seal_globals(lua_State* L) {
   set_function(L, "disc", l_ui_disc);
   set_function(L, "text", l_ui_text);
   set_function(L, "text_width", l_ui_text_width);
+  set_function(L, "wrap_height", l_ui_wrap_height);
   set_function(L, "line_height", l_ui_line_height);
   set_function(L, "load_font", l_ui_load_font);
   set_function(L, "font", l_ui_font);
@@ -18071,16 +18149,20 @@ bool ui_grid_turn_the_page(lua_State* L, const FocusTarget* targets, int count, 
     if (canvas != nullptr && g_ui_ops.canvas_parent(canvas->slot) == grid_slot) ++cells;
   }
   const bool cells_are_controls = cells > 0;
+  UIOps::UIGridItem words[kMaxGridCells];
   if (!cells_are_controls) {
-    UIOps::UIGridItem words[kMaxGridCells];
     cells = static_cast<int>(ui_grid_items(L, grid_object, words));
   }
   const lua_Integer grid_index = ui_field_number(L, grid_object, "index", 0);
   const lua_Integer columns = ui_field_number(L, grid_object, "columns", 0);
   const lua_Integer scale = ui_field_number(L, grid_object, "scale", 2);
+  // **On a page begins is walked with the heights of the cells** (0.200.67), so a grid of names is asked for its names and a
+  // grid of the app's controls is not —those say their height in their own tree— (docs/30, docs/90).
+  const lua_Integer lines = ui_field_number(L, grid_object, "lines", 1);
   const uint8_t first = g_ui_ops.icon_grid_page_cell(
       grid_slot, static_cast<uint8_t>((cells > 255) ? 255 : cells), static_cast<uint8_t>((grid_index < 0) ? 0 : grid_index),
-      static_cast<uint8_t>((columns < 0) ? 0 : columns), static_cast<uint8_t>((scale < 1) ? 1 : scale), delta);
+      static_cast<uint8_t>((columns < 0) ? 0 : columns), static_cast<uint8_t>((scale < 1) ? 1 : scale), delta,
+      static_cast<uint8_t>((lines < 0) ? 0 : ((lines > 8) ? 8 : lines)), cells_are_controls ? nullptr : words);
   if (first == 0) {
     lua_settop(L, base);
     return false;
@@ -18677,12 +18759,14 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
         const lua_Integer index = ui_field_number(g_state, base, "index", 0);
         const lua_Integer columns = ui_field_number(g_state, base, "columns", 0);
         const lua_Integer scale = ui_field_number(g_state, base, "scale", 2);
+        const lua_Integer lines = ui_field_number(g_state, base, "lines", 1);
         const uint8_t which = g_ui_ops.icon_grid_hit(targets[hit].slot, cells, count,
                                                      static_cast<uint8_t>((index < 0) ? 0 : index),
                                                      static_cast<uint8_t>((columns < 0) ? 0 : columns),
                                                      static_cast<uint8_t>((scale < 1) ? 1 : scale),
                                                      static_cast<uint16_t>(x - targets[hit].x),
-                                                     static_cast<uint16_t>(y - targets[hit].y));
+                                                     static_cast<uint16_t>(y - targets[hit].y),
+                                                     static_cast<uint8_t>((lines < 0) ? 0 : ((lines > 8) ? 8 : lines)));
         lua_settop(g_state, base);
         if (which > 0) {
           if (ui_set_field_number(g_state, -1, "index", which)) ui_invalidate_grid_ring(
@@ -19157,12 +19241,14 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       const lua_Integer index = ui_field_number(g_state, base, "index", 0);
       const lua_Integer columns = ui_field_number(g_state, base, "columns", 0);
       const lua_Integer scale = ui_field_number(g_state, base, "scale", 2);
+      const lua_Integer lines = ui_field_number(g_state, base, "lines", 1);
       const uint8_t which = g_ui_ops.icon_grid_hit(targets[hit].slot, cells, count,
                                                    static_cast<uint8_t>((index < 0) ? 0 : index),
                                                    static_cast<uint8_t>((columns < 0) ? 0 : columns),
                                                    static_cast<uint8_t>((scale < 1) ? 1 : scale),
                                                    static_cast<uint16_t>(x - targets[hit].x),
-                                                   static_cast<uint16_t>(y - targets[hit].y));
+                                                   static_cast<uint16_t>(y - targets[hit].y),
+                                                   static_cast<uint8_t>((lines < 0) ? 0 : ((lines > 8) ? 8 : lines)));
       lua_settop(g_state, base);
       if (which > 0) {
         lua_getiuservalue(g_state, base, 1);

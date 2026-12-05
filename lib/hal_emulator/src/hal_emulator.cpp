@@ -1024,10 +1024,22 @@ class HostNet : public INet {
   // ràdio i contesta que no, com `wifi_start`; la resta és un interruptor que no menteix sobre l'estat, o sigui que apagar-la deixa la
   // xarxa a `kOff` i encendre-la no connecta res (docs/50, docs/85).
   bool wifi_radio_on() override {
+    refused_memory_ = false;
     if (emu::options().wifi_absent) return false;
+    // **La placa que no hi cap, un sol cop** (0.200.70): the same one-shot refusal the Bluetooth model has, per a poder veure el reinici en
+    // silenci per l'altra ràdio: el primer intent no hi cap, el de la placa que ha arrencat de nou sí (docs/50, docs/85).
+    const bool no_room = emu::options().wifi_nomem || emu::options().nomem_always;
+    if (no_room && (emu::options().nomem_always || nomem_left_ > 0)) {
+      if (!emu::options().nomem_always) --nomem_left_;
+      refused_memory_ = true;
+      return false;
+    }
     radio_on_ = true;
     return true;
   }
+  // **I si el que va faltar era la memòria** (0.200.70): el número del driver quan el que no hi cabia era la ràdio, que és el que el nucli
+  // pregunta per decidir si la placa ha d'arrencar de nou (docs/50, docs/85).
+  bool last_refusal_was_memory() const override { return refused_memory_; }
 
   bool wifi_radio_off() override {
     if (!radio_on_) return true;
@@ -1068,6 +1080,7 @@ class HostNet : public INet {
 
   // The words of the hardware, when it has them (docs/30): empty is a radio that is really busy.
   const char* last_error() const override {
+    if (refused_memory_) return "not enough memory for the radio (--wifi-nomem)";
     return (emu::options().refuse_why != nullptr) ? emu::options().refuse_why : "";
   }
 
@@ -1344,6 +1357,11 @@ class HostNet : public INet {
   static const unsigned long long kRealFileCeiling = 1ull << 30;
   // What `curl` exits with when it is not on this machine at all.
   static const int kCurlMissing = 127;
+
+  // **El que va faltar a l'últim intent** (0.200.70): the wi-fi radio of a board that does not fit, said once so the system can start again
+  // and try again, exactly like the Bluetooth model (docs/50, docs/85).
+  bool refused_memory_ = false;
+  int nomem_left_ = 1;
 
   // The temporary file of one download, made by `mkstemp` so two runs do not share a name.
   static bool make_temp(char* path, size_t cap) {
@@ -1765,7 +1783,17 @@ class FakeBluetooth : public IBluetooth {
   bool can_host() const override { return true; }
 
   bool keyboard_start(const char* name) override {
+    refused_memory_ = false;
     if (emu::options().bt_fail) return false;
+    // **La placa que no hi cap, un sol cop** (0.200.70): the first attempt is the one of a run that already has a page in front and does not
+    // fit; the ones after it are the attempts of a board that started again with its heap empty. El model recorda quants intents queden i
+    // no llegeix l'opció dues vegades, perquè el que ha de poder passar una vegada i prou (docs/50, docs/85).
+    const bool no_room = emu::options().bt_nomem || emu::options().nomem_always;
+    if (no_room && (emu::options().nomem_always || nomem_left_ > 0)) {
+      if (!emu::options().nomem_always) --nomem_left_;
+      refused_memory_ = true;
+      return false;
+    }
     device_on_ = true;
     snprintf(name_, sizeof name_, "%s", (name != nullptr && name[0] != '\0') ? name : "lunokOS");
     return true;
@@ -1808,8 +1836,11 @@ class FakeBluetooth : public IBluetooth {
   // **El motiu del model** (0.200.63): the same sentence the board's driver gives when its radio does not come up, o sigui que
   // una prova pot veure que el que arriba a la pàgina és el motiu i no el codi sol (docs/30, docs/85).
   const char* last_error() const override {
+    if (refused_memory_) return "not enough memory for the stack (--bt-nomem)";
     return emu::options().bt_fail ? "the radio of this model does not answer (--bt-fail)" : "";
   }
+  // **I la pregunta del nucli** (0.200.70): the driver is the only one that knows whether the radio was refused for memory or for a fault.
+  bool last_refusal_was_memory() const override { return refused_memory_; }
   bool battery_level(uint8_t percent) override {
     level_ = percent;
     ++levels_seen_;
@@ -1937,6 +1968,10 @@ class FakeBluetooth : public IBluetooth {
   char name_[32] = "lunokOS";
   bool device_on_ = false;
   bool host_on_ = false;
+  // **El que va faltar a l'últim intent** (0.200.70) i quants intents sense memòria queden: un de sol, perquè el que s'imita és una placa
+  // que no hi cap fins que es reinicia (docs/50, docs/85).
+  bool refused_memory_ = false;
+  int nomem_left_ = 1;
   // **El beacon del model** (0.194.0): els quatre números a l'aire i si hi és.
   bool beacon_on_ = false;
   Beacon beacon_ = {};
@@ -2079,6 +2114,14 @@ class EmulatorPlatform : public IPlatform {
     const uint32_t counted = static_cast<uint32_t>(left.free_bytes);
     out.free_bytes = left.counted ? ((counted > out.total_bytes) ? out.total_bytes : counted)
                                   : out.total_bytes;
+    // **El que el xip té i el CPU no pot direccionar** (0.200.68): the model says how big the chip is and how much of it this
+    // board maps, and the rest is the memory a switcher of banks would have to reach —four megabytes on the Paper, none on the
+    // T5S3, which maps all eight—. It is not a heap here either: the emulator has no switcher, and what it answers is what the
+    // board would say about it (docs/50, docs/75, docs/85).
+    if (out.chip_bytes > out.total_bytes) {
+      out.himem_bytes = out.chip_bytes - out.total_bytes;
+      out.himem_free_bytes = out.himem_bytes;
+    }
     return out;
   }
 

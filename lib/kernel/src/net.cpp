@@ -12,6 +12,7 @@
 #include "kernel/fs_ops.h"
 #include "kernel/led.h"
 #include "kernel/log.h"
+#include "kernel/power.h"
 #include "kernel/serial.h"
 #include "kernel/shell.h"
 #include "kernel/vfs.h"
@@ -1312,6 +1313,14 @@ bool radio_on() {
     log_printf(pal::kLogWarn, "NET", "the switch: the radio did not come up%s (%s)",
                (why != 0) ? " because the driver said" : "", (why != 0) ? g_net->last_error() : "no reason given");
     if (why != 0) log_printf(pal::kLogWarn, "NET", "the driver's number is %d", static_cast<int>(why));
+    // **I si el que li faltava era la memòria, es demana un reinici en silenci** (0.200.70, l'amo: *«Si al encendre bluetooth o wifi el
+    // sistema es queda sense memoria ... Que es torni a intentar arrencar la radio dessitjada»*): el driver distingeix `ESP_ERR_NO_MEM`
+    // de qualsevol altre no, i aquest costat és el que pot reiniciar la placa —però no des d'aquí dins, que potser hi ha el torn d'una
+    // pàgina a mitges—, o sigui que el que es fa és deixar-ho dit al torn (docs/30, docs/50, docs/75).
+    if (g_net->last_refusal_was_memory()) {
+      power::ask_for_a_silent_restart(power::Radio::kWifi);
+      log_printf(pal::kLogWarn, "NET", "what it was missing is memory: the board is asked to start again and try once more");
+    }
   }
   return up;
 }

@@ -67,6 +67,16 @@ local kName = scale_for(33)
 -- **El nom de la pàgina que explica una app** (0.189.161): the launcher does not draw an app's card, it asks the app that does
 -- —`appinfo` and its `-d <id>`—, i el nom és aquí una vegada perquè un canvi de nom no es quedi a mitges (docs/40).
 local kNameLine = kName * ui.line_height(1)
+
+-- **The height a name takes in a cell** (0.200.67): the kernel measures it —with the same break a label draws the text with—
+-- and that is the height the cell is given, so a name is never cut with three dots and the rows of the grid are as tall as
+-- what is inside them. Zero when the glass has no face to measure with, and then a name is one line as it always was
+-- (docs/30, docs/90).
+local function name_height(text, name_w)
+  local tall = ui.wrap_height(text, name_w, kName, 0)
+  if tall <= 0 then tall = kNameLine end
+  return tall
+end
 local kInfoApp = 'appinfo'
 
 -- **The box of a cell, in the arithmetic of `icon_grid_cells`** (docs/90): three columns make a cell wide enough for a
@@ -87,7 +97,6 @@ local kCellMode = 'gld16'
 
 -- **A row is the box of a cell** and the same number `icon_grid_cells` computes from the icon and the line (docs/90): the
 -- cells are the app's and their box is what the picture and the name are placed in.
-local kCellH = kIcon + 8 + kNameLine + 8
 
 local kMargin = 20
 local kTop = 8
@@ -931,9 +940,14 @@ end
 
 -- One cell of the page: the picture, the name and the press. `known[id]` is the manifest when it has arrived and `nil`
 -- while the queue has not asked for it, and the same code draws both, so a cell that gains a name is not a second page.
-local function add_cell(cell_w, cell_h, name_w, id)
+local function add_cell(cell_w, name_w, id)
   local info = known[id]
-  local cell = ui.grid_entry(cell_w, cell_h)
+  local title = (info ~= nil) and info.title or id
+  -- **La cel·la és tan alta com el seu nom** (0.200.67): the name of an app is measured before the cell is made —the id
+  -- before its manifest arrives and the title after— and the grid gives the cell exactly that height, which is what a row of
+  -- the grid reads to know how far down the next one is (docs/30, docs/90).
+  local name_h = name_height(title, name_w)
+  local cell = ui.grid_entry(cell_w, kIcon + 8 + name_h + 8)
   if cell == nil then return end
 
   cell.background = 15
@@ -959,14 +973,17 @@ local function add_cell(cell_w, cell_h, name_w, id)
     console.print('home: ' .. id .. ' has no picture: ' .. tostring(no_room and no_room.message or no_room))
   end
 
-  local name = ui.label(name_w, kNameLine)
+  local name = ui.label(name_w, name_h)
   if name ~= nil then
-    name.text = (info ~= nil) and info.title or id
+    name.text = title
     name.scale = kName
+    -- **Zero lines is the whole name**: the box was measured with `name_height`, so what the label draws is every row of
+    -- the title and not a prefix with three dots (0.200.67, docs/30).
+    name.lines = 0
     name.align = 'center'
     name.color = 0
     name.background = 15
-    name:place(kPad, kIcon + 6)
+    name:place(kPad, kIcon + 8)
     cell:add(name)
   end
 
@@ -1004,7 +1021,7 @@ local function add_cell(cell_w, cell_h, name_w, id)
   -- no `on_focus` and no paginator of its own: the number `index` used to be written here, one line per cell, and the
   -- system does it now in the one place where the focus arrives (docs/30, docs/90).
   grid:add(cell)
-  cells[id] = { cell = cell, picture = picture, name = name }
+  cells[id] = { cell = cell, picture = picture, name = name, name_h = name_h, name_w = name_w }
 end
 
 -- **The size of the cell, which is the key of the cache** (0.179.0): the block keeps pictures of a side, and a page that
@@ -1015,7 +1032,6 @@ local function measure()
   kIcon = (width // kColumns) - 20
   if kIcon > 72 then kIcon = 72 end
   if kIcon < 24 then kIcon = 24 end
-  kCellH = kIcon + 8 + kNameLine + 8
 end
 
 local function build()
@@ -1058,7 +1074,7 @@ local function build()
   -- are placed out of sight by the grid and come back when the dial reaches them, and its foot says the page it is
   -- (`icon_grid_cells`, docs/90). A launcher that handed it one page at a time was a launcher that owned a paginator.
   for i = 1, #ids do
-    add_cell(cell_w, kCellH, name_w, ids[i])
+    add_cell(cell_w, name_w, ids[i])
   end
 
   -- **The ring is on the first cell** (0.153.0, docs/30): a page that left the dial outside would answer «nothing» to the
@@ -1160,7 +1176,15 @@ local function step()
   console.print(string.format('home: app %s %s', id, info.title))
   local done = cells[id]
   if done ~= nil then
-    if done.name ~= nil then done.name.text = info.title end
+    if done.name ~= nil then
+      done.name.text = info.title
+      -- **Un títol que no cap on cabia el nom de l'app torna a fer la pàgina** (0.200.67): the cell was laid out for the id
+      -- of the app and this is the first time its real name is known, so a name that needs more rows is a row of the grid
+      -- that is taller than the one on the glass (docs/30, docs/90).
+      if done.name_w ~= nil and done.name_h ~= nil and name_height(info.title, done.name_w) ~= done.name_h then
+        again = true
+      end
+    end
     if done.picture ~= nil then
       -- **And the picture paints again, by itself**: its `on_draw` is what knows how to put the file over the letter and
       -- how to turn the whole box over when the dial is on the cell (0.178.0, docs/30).

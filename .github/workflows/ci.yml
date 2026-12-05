@@ -130,6 +130,52 @@ jobs:
       - name: build emulator
         run: pio run -e emulator
 
+      # **El reinici en silenci d'una ràdio, provat on només es pot provar** (0.200.70): a board that runs out of memory for a radio
+      # starts again without touching the glass, tries the same radio once more and brings the page and its `state` back. Cap prova
+      # unitària no pot veure aquest camí sencer —és un reinici de debò— i les tres tirades són les tres respostes que el sistema ha de
+      # saber donar: el Paper amb la memòria justa al primer intent, l'ATOM (sense vidre) el mateix pel Bluetooth, i el Paper al qual no
+      # li cap mai. Les opcions `--wifi-nomem`, `--bt-nomem` i `--nomem-always` són d'aquests tres casos i de res més (docs/75, docs/85).
+      - name: the silent restart of a radio
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          printf 'run stats &\ncfg wifi on\n' > "$work/wifi.txt"
+          printf 'bt dev on\n' > "$work/bt.txt"
+          all="$work/all.log"
+          : > "$all"
+          # **Cada tirada amb el seu disc i el seu magatzem**: the emulator writes the sessions of the page and the keys of the boot,
+          # i una tirada que heretés el que la d'abans hi va deixar no seria el cas que diu ser.
+          emu() {
+            board="$1"; script="$2"; tag="$3"; shift 3
+            mkdir -p "$work/state-$tag"
+            cp -a build/disk/emulator "$work/flash-$tag"
+            .pio/build/emulator/program --board "$board" --no-gui --no-delay \
+              --flash "$work/flash-$tag" --state "$work/state-$tag" \
+              --script "$work/$script" "$@" > "$work/$tag.log" 2>&1 || true
+            cat "$work/$tag.log" >> "$all"
+          }
+          emu m5stack-paper wifi.txt paper --wifi-nomem
+          emu m5stack-atom  bt.txt   atom  --bt-nomem
+          emu m5stack-paper wifi.txt never --nomem-always
+          said() { grep -qF "$1" "$all" || { echo "missing: $1"; tail -60 "$all"; exit 1; }; }
+          # **El Paper**: el cartell, l'arrencada que no esborra les pàgines, la ràdio enlaire i l'estat de l'app tornat del disc.
+          said "the sign of the wait is on the glass: 'Please wait'"
+          said "this run is the silent restart of a radio that did not fit"
+          said "the pages come back with the board: the 'state' of the apps stays"
+          said "restored 1024 B from the disk"
+          said "the silent restart paid off: the wifi radio is up with the memory of a run that has no page yet"
+          said "[NVS] cfg/wifi = on"
+          # **L'ATOM, que no té vidre**: el mateix reinici, i el cartell que diu que no hi és en lloc de pintar-se.
+          said "the sign of the wait is not on the glass"
+          said "the silent restart paid off: the bluetooth radio is up with the memory of a run that has no page yet"
+          # **I la placa a la qual no li cap mai**: una sola oportunitat, i el motiu dit.
+          said "the wifi radio cannot come up on this board even after starting again: it does not fit in the memory"
+          said "the radio did not fit again and this run came from a silent restart: there is no second one"
+          for tag in paper atom never; do
+            n="$(grep -c 'restarting for the radio' "$work/$tag.log" || true)"
+            if [ "$n" != "1" ]; then echo "$tag restarted $n times, and one is what a radio gets"; exit 1; fi
+          done
+
       # **The six bands are the ESP-IDF ones since 0.190.171**: the Arduino environments of the same
       # six boards are gone from `platformio.ini` (the owner: *«ara desfes-te dels env's d'arduino que
       # ja tenim a esp_idf»*), so this is the same safety net over the same hardware and the

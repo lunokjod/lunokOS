@@ -226,6 +226,14 @@ struct Options {
   // quan el vincle es fa —el camí sencer del report fins a l'editor de línia, sense un teclat de debò a la mà— (docs/50, docs/85).
   bool bt_absent = false;
   bool bt_fail = false;
+  // **I una placa que no hi cap** (0.200.70): `--bt-nomem` refusa el primer intent dient que el que faltava era la memòria i deixa passar
+  // els següents, que és exactament el que fa el xip quan el nucli reinicia la placa amb el muntanyís buit —el primer intent no hi cap i
+  // el segon sí—. `--wifi-nomem` fa el mateix amb l'altra ràdio, i les dues són el que fa provable el reinici en silenci al PC (docs/50, docs/85).
+  bool bt_nomem = false;
+  bool wifi_nomem = false;
+  // **I una placa a la qual no li cap mai** (0.200.70): `--nomem-always` refusa tots els intents amb la memòria, que és la branca de «no es
+  // pot aixecar» —el sistema ha de dir-ho i deixar el sistema com era, sense reiniciar-se un altre cop— (docs/50, docs/85).
+  bool nomem_always = false;
   // **Una placa que no pot tallar-se el corrent** (0.191.9, l'amo: *«si no es pot apagar endollat, simplement no mostris el botó»*): the
   // emulator's models say whether the supply can be cut (`powers_off`), and the boards with a glass can all do it —which is why nothing
   // could test the one thing that matters, a key that must not be painted—. Amb això, la T5S3 endollada es pot imitar: el carregador

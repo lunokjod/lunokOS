@@ -77,6 +77,11 @@ struct Canvas {
   uint16_t width = 0;
   uint16_t height = 0;
   uint16_t stride = 0;  // bytes of a line: half the width, because a canvas is a whole number of bytes
+  // **The height the app asked for, kept apart from the one it has** (0.200.67): a cell of a grid is a control the app
+  // builds and the grid is the one that gives it its final size, so the number the app wrote at `ui.grid_entry` would be
+  // lost on the first paint —and with it the only thing the grid can measure a row with—. It is set once when the control
+  // is made and nothing of the system writes it again (docs/30, docs/90).
+  uint16_t fit_h = 0;
   // The view of this control, or nullptr when it is a control that only holds children and paints nothing
   // (a box, a grid, a spacer). **`bits == nullptr` is not "a free slot"**: that is `in_use` (docs/90).
   uint8_t* bits = nullptr;
@@ -383,8 +388,13 @@ uint16_t label_text(int8_t face, const char* text, uint16_t width, uint8_t scale
 // **Draws a label into its frame**, with its own face and colours: the background first —a control without
 // a buffer owes the pixels it covers— and then the text, aligned and cut at the frame. The app's `present`
 // is what calls it, and only when the control owes a draw (docs/30, docs/90).
+//
+// **`lines` is how many lines the text may take** (0.200.67): one —the default, and what every label of the system drew
+// until now— cuts with the three dots; from two it breaks at the last space that fits and goes on under itself, and the
+// block of lines is placed by `valign` and each line by `align`. **Zero is the whole text**: as many lines as it needs,
+// and the app that asked for one has measured it with `ui.wrap_height` and given the control that height (docs/30).
 bool label_draw(int16_t slot, const char* text, uint8_t color, uint8_t background, uint8_t align,
-                uint8_t valign, uint8_t scale);
+                uint8_t valign, uint8_t scale, uint8_t lines = 1);
 
 // **Draws a button into its frame, with the drawing of the paper project** (0.97.0): a box in the colour of its shadow
 // with the face lifted four pixels off the bottom of it —**the strip that is left in sight under the face is what makes it
@@ -998,27 +1008,38 @@ struct GridItem {
 
 // **`cells_of_the_kernel` false is a grid whose cells are controls the app built** (0.105.0): this control paints the
 // paper of its page and the footer that says which page it is, and the cells paint themselves (docs/30, docs/90).
+//
+// **I una graella mesura les seves cel·les** (0.200.67): the height of a cell is not one number for the whole control any
+// more. The cells the app built say theirs at `ui.grid_entry` (`Canvas::fit_h`, the height the app asked for and the one
+// it wants back) and the kernel's own cells take the lines their name needs, with `lines` as the ceiling and **zero for
+// the whole text**. A row is as tall as its tallest cell, and the pages are counted with the rows that really fit, which
+// is why every one of these five functions takes the same two things and computes them the same way (docs/30, docs/90).
 bool icon_grid_draw(int16_t slot, const GridItem* items, uint8_t count, uint8_t index, uint8_t marked,
                     uint8_t columns, uint8_t color, uint8_t dim, uint8_t background, uint8_t scale,
-                    bool focused, bool cells_of_the_kernel);
+                    bool focused, bool cells_of_the_kernel, uint8_t lines = 1);
 
 // **Where a cell is**, in the frame of the grid, or false when that cell is not on the page the grid is on: the bridge
 // asks this to put the control of the app where the kernel would have drawn the cell, and the answer is the one the
-// paint and the finger use (0.105.0, docs/90).
+// paint and the finger use (0.105.0, docs/90). `items` is only read for a grid of names —a cell the app built says its
+// height itself— and is what the geometry needs when the name of a cell is what makes it tall (0.200.67).
 bool icon_grid_cell(int16_t slot, uint8_t count, uint8_t index, uint8_t columns, uint8_t scale,
-                    uint16_t which, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h);
+                    uint16_t which, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h,
+                    uint8_t lines = 1, const GridItem* items = nullptr);
 
 // **Which cell a point of the frame is on**, from 1, or 0 for the gaps, the footer and a place where there is no cell. The
-// same geometry the paint uses, page included (docs/90).
+// same geometry the paint uses, page included (docs/90). **The mark of the row is the row and not the cell**: a cell whose
+// name took one line under a cell whose name took three is a short box on a tall row, and a finger that lands under the
+// short name is on that cell and not on nothing (0.200.67).
 uint8_t icon_grid_hit(int16_t slot, const GridItem* items, uint8_t count, uint8_t index, uint8_t columns,
-                      uint8_t scale, uint16_t x, uint16_t y);
+                      uint8_t scale, uint16_t x, uint16_t y, uint8_t lines = 1);
 
 // **The first cell of the page `delta` pages away** (0.175.0), counted from 1 like `index`, or 0 when there is no such
 // page: the first one back and the last one forward are 0 and not the other end, because a page turn that wraps is a grid
 // that jumps from the last page to the first without being asked. It is what a swipe over a grid turns to, and it is the
-// same `icon_grid_cells` as the paint (docs/30, docs/90).
+// same `icon_grid_cells` as the paint (docs/30, docs/90). **With cells of different heights a page is not a multiple**
+// (0.200.67), so the answer is walked and not multiplied.
 uint8_t icon_grid_page_cell(int16_t slot, uint8_t count, uint8_t index, uint8_t columns, uint8_t scale,
-                            int8_t delta);
+                            int8_t delta, uint8_t lines = 1, const GridItem* items = nullptr);
 
 // **What a move of the ring of a grid costs** (0.177.3): `from` is the cell that wore it and `to` the cell that wears it
 // now, both from 1 and 0 for no ring at all, so the three things that move it —the dial stepping inside the grid, the
@@ -1030,7 +1051,8 @@ uint8_t icon_grid_page_cell(int16_t slot, uint8_t count, uint8_t index, uint8_t 
 // true and damages nothing**: its cells are the app's controls and they paint their own ring, so what moves on the paper
 // of the grid is nothing at all —this is what made a launcher repaint its nine pictures for one ring (docs/30, docs/90).
 bool icon_grid_ring(int16_t slot, uint8_t count, uint8_t from, uint8_t to, bool cursor_moved, uint8_t columns,
-                    uint8_t scale, bool cells_of_the_kernel);
+                    uint8_t scale, bool cells_of_the_kernel, uint8_t lines = 1,
+                    const GridItem* items = nullptr);
 
 // ---- the keyboard: the system's, not a control (docs/30, docs/90) ----
 //
@@ -1118,6 +1140,11 @@ bool canvas_set_font(int16_t slot, int8_t handle);
 bool app_set_font(int8_t handle);
 // How wide a text is with that face, in pixels, which is what centring it needs (docs/30).
 uint16_t font_text_width(int8_t handle, const char* text, uint8_t scale);
+// **How tall a text is when it breaks at the spaces that fit a box** (0.200.67): the `wrapped_height` of the system's
+// face, or of the canvas that was given, without drawing anything. It is what an app asks to know the height of a name
+// before it makes the control that shows it —a cell of a grid is as tall as the name inside it— and `max_lines` is the
+// ceiling the control will use, **zero for the whole text** (docs/30).
+uint16_t font_wrapped_height(int8_t handle, const char* text, uint16_t width, uint8_t scale, uint8_t max_lines);
 // **How tall a line is with that face, in pixels** (0.121.0): the other half of `font_text_width`, and what
 // centring a text **vertically** needs — `ui.text` and `cv:text` put the top of the line at `y`, so a glyph in
 // the middle of a box is `y + (box_h - line_height) / 2`. It is the height of the face and not of the text: a

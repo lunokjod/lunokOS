@@ -4266,6 +4266,135 @@ void test_a_grid_puts_the_page_where_the_cursor_is() {
 // cells**: nine pictures painted again for one ring was what every step cost. A grid of entries owes nothing at all,
 // because its cells are controls and each one paints its own ring; and a step that turns the page is the whole control,
 // because the cells are laid out again and the footer says another number (docs/30, docs/90).
+// **A cell is as tall as its own name** (0.200.67): a name that breaks into two rows makes its cell taller by one line and
+// leaves the short name of the next row where it was —a row is as tall as its tallest cell and not one height for the whole
+// control— (docs/30, docs/90).
+static void test_a_name_that_breaks_makes_its_cell_taller() {
+  fresh_view();
+  int16_t grid = -1;
+  TEST_ASSERT_TRUE(ui::create(300, 300, 0, false, grid));
+  TEST_ASSERT_TRUE(ui::place(grid, 0, 0));
+  // One column of three hundred: a name has two hundred and eighty pixels of room, so the long one is two rows at scale two.
+  const ui::GridItem names[2] = {{"a name that is far too long to be one row of a cell", "N"}, {"B", "B"}};
+  uint16_t x = 0;
+  uint16_t y = 0;
+  uint16_t w = 0;
+  uint16_t h = 0;
+  // The same cell with one line of name: the mark and a line, and the name is a prefix with three dots.
+  TEST_ASSERT_TRUE(ui::icon_grid_cell(grid, 2, 1, 1, 2, 1, x, y, w, h, 1, names));
+  const uint16_t one_line = h;
+  TEST_ASSERT_TRUE(ui::icon_grid_cell(grid, 2, 1, 1, 2, 1, x, y, w, h, 2, names));
+  TEST_ASSERT_EQUAL_UINT16(one_line + 14, h);  // one more row of the face at scale two
+  // **And the short name keeps its own height**: it is a row of one cell, and nothing of the long one reaches it.
+  TEST_ASSERT_TRUE(ui::icon_grid_cell(grid, 2, 1, 1, 2, 2, x, y, w, h, 2, names));
+  TEST_ASSERT_EQUAL_UINT16(one_line, h);
+  TEST_ASSERT_EQUAL_UINT16(one_line + 14, y);  // it starts under the tall one
+  // **Zero lines is the whole name**: a cell can be taller than the page and then it is the page (a cell is never cut by
+  // its own arithmetic).
+  TEST_ASSERT_TRUE(ui::icon_grid_cell(grid, 2, 1, 1, 2, 1, x, y, w, h, 0, names));
+  TEST_ASSERT_LESS_OR_EQUAL_UINT16(263, h);
+  ui::release(grid);
+}
+
+// **A cell of an app is as tall as the app asked** (0.200.67): the height of a `ui.grid_entry` is what the grid measures
+// with, so a cell with three rows of name under it is three rows tall while the one beside it is one —and the row the two
+// make is the taller of them— (docs/30, docs/90).
+static void test_a_cell_of_an_app_is_as_tall_as_it_asked() {
+  fresh_view();
+  int16_t grid = -1;
+  TEST_ASSERT_TRUE(ui::create(300, 300, 0, false, grid));
+  TEST_ASSERT_TRUE(ui::place(grid, 0, 0));
+  int16_t short_cell = -1;
+  int16_t tall_cell = -1;
+  int16_t under = -1;
+  TEST_ASSERT_TRUE(ui::create(100, 102, grid, false, short_cell));
+  TEST_ASSERT_TRUE(ui::create(100, 130, grid, false, tall_cell));
+  TEST_ASSERT_TRUE(ui::create(100, 102, grid, false, under));
+  uint16_t x = 0;
+  uint16_t y = 0;
+  uint16_t w = 0;
+  uint16_t h = 0;
+  TEST_ASSERT_TRUE(ui::icon_grid_cell(grid, 3, 1, 2, 2, 1, x, y, w, h));
+  TEST_ASSERT_EQUAL_UINT16(102, h);
+  TEST_ASSERT_TRUE(ui::icon_grid_cell(grid, 3, 1, 2, 2, 2, x, y, w, h));
+  TEST_ASSERT_EQUAL_UINT16(130, h);  // its own height and not the one of the row
+  TEST_ASSERT_EQUAL_UINT16(150, x);  // beside the first one, in a column of a hundred and fifty
+  TEST_ASSERT_EQUAL_UINT16(0, y);
+  // The third one is under the tallest of the two: a row is the taller of its cells.
+  TEST_ASSERT_TRUE(ui::icon_grid_cell(grid, 3, 1, 2, 2, 3, x, y, w, h));
+  TEST_ASSERT_EQUAL_UINT16(0, x);
+  TEST_ASSERT_EQUAL_UINT16(130, y);
+  ui::release(short_cell);
+  ui::release(tall_cell);
+  ui::release(under);
+  ui::release(grid);
+}
+
+// **The pages of a grid are walked, not multiplied** (0.200.67): with cells of different heights a page is not
+// `columns * rows`, so the swipe asks which cell opens the next page and the finger asks the same walk where it landed.
+static void test_the_pages_of_uneven_cells_are_walked() {
+  fresh_view();
+  int16_t grid = -1;
+  TEST_ASSERT_TRUE(ui::create(300, 300, 0, false, grid));
+  TEST_ASSERT_TRUE(ui::place(grid, 0, 0));
+  // Two columns of cells of a hundred and thirty: a row is a hundred and thirty and two of them are two hundred and sixty of
+  // the two hundred and sixty-three the grid has under its foot, so the third row opens a second page.
+  int16_t kids[6] = {-1, -1, -1, -1, -1, -1};
+  for (uint8_t i = 0; i < 6; ++i) TEST_ASSERT_TRUE(ui::create(100, 130, grid, false, kids[i]));
+  // **The cell that opens the page after this one** is the fifth, which is what a swipe turns to.
+  TEST_ASSERT_EQUAL_UINT8(5, ui::icon_grid_page_cell(grid, 6, 1, 2, 2, 1));
+  // **The page after the last one is not one**, and neither is the one before the first.
+  TEST_ASSERT_EQUAL_UINT8(0, ui::icon_grid_page_cell(grid, 6, 5, 2, 2, 1));
+  TEST_ASSERT_EQUAL_UINT8(1, ui::icon_grid_page_cell(grid, 6, 5, 2, 2, -1));
+  TEST_ASSERT_EQUAL_UINT8(0, ui::icon_grid_page_cell(grid, 6, 1, 2, 2, -1));
+  // **El dit demana la fila i no l'alçada d'una cel·la**: the third cell is on the second row of the first page, and a
+  // finger anywhere of that row —even under the short cell of it— is on a cell.
+  TEST_ASSERT_EQUAL_UINT8(3, ui::icon_grid_hit(grid, nullptr, 6, 1, 2, 2, 10, 259));
+  TEST_ASSERT_EQUAL_UINT8(0, ui::icon_grid_hit(grid, nullptr, 6, 1, 2, 2, 10, 265));  // the footer is not a cell
+  // And the seventh cell of the second page is the corner of the page it is on.
+  uint16_t x = 99;
+  uint16_t y = 99;
+  uint16_t w = 0;
+  uint16_t h = 0;
+  TEST_ASSERT_TRUE(ui::icon_grid_cell(grid, 6, 5, 2, 2, 5, x, y, w, h));
+  TEST_ASSERT_EQUAL_UINT16(0, x);
+  TEST_ASSERT_EQUAL_UINT16(0, y);
+  ui::release(grid);
+}
+
+// **A label of many lines draws under itself** (0.200.67): the rows break at the last space that fits, a block of rows is
+// placed by `valign`, and `ui.wrap_height` is the same break measured —which is what an app asks before it makes a control
+// as tall as its own words— (docs/30, docs/90).
+static void test_a_label_of_many_lines_draws_under_itself() {
+  fresh_view();
+  // **How tall a text is**: the test face is five by seven, so two rows at scale one are fourteen pixels.
+  TEST_ASSERT_EQUAL_UINT16(7, ui::font_wrapped_height(-1, "B", 200, 1, 1));
+  TEST_ASSERT_EQUAL_UINT16(0, ui::font_wrapped_height(-1, "", 200, 1, 1));
+  TEST_ASSERT_GREATER_THAN(7, ui::font_wrapped_height(-1, "a b c d e f g h i j k l m n o p q r s t u v", 20, 1, 0));
+  int16_t slot = -1;
+  TEST_ASSERT_TRUE(ui::create(40, 40, 0, false, slot));
+  TEST_ASSERT_TRUE(ui::place(slot, 10, 10));
+  // **A text that does not fit one row is ink in the second one and not in the first alone**: the ink of a band of the
+  // frame is counted and not a pixel of it, because what a glyph covers is the glyph's business.
+  const auto ink_of = [](uint16_t top) {
+    int ink = 0;
+    for (uint16_t y = top; y < top + 7; ++y) {
+      for (uint16_t x = 10; x < 50; ++x) {
+        if (view_level(x, y) == 0) ++ink;
+      }
+    }
+    return ink;
+  };
+  TEST_ASSERT_TRUE(ui::label_draw(slot, "a b c d e f g h i j k l", 0, 15, 0, 0, 1, 2));
+  TEST_ASSERT_GREATER_THAN(0, ink_of(10));
+  TEST_ASSERT_GREATER_THAN(0, ink_of(17));
+  // One line and the same text is a prefix with three dots in the first row and paper under it.
+  TEST_ASSERT_TRUE(ui::label_draw(slot, "a b c d e f g h i j k l", 0, 15, 0, 0, 1, 1));
+  TEST_ASSERT_GREATER_THAN(0, ink_of(10));
+  TEST_ASSERT_EQUAL_INT(0, ink_of(17));
+  ui::release(slot);
+}
+
 void test_a_ring_of_a_grid_damages_the_cells_it_crosses() {
   fresh_view();
   int16_t grid = -1;
@@ -4824,6 +4953,10 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_selector_is_a_field_with_a_door_on_its_right);
   RUN_TEST(test_a_band_of_notifications_puts_the_newest_at_the_bottom);
   RUN_TEST(test_a_grid_puts_the_page_where_the_cursor_is);
+  RUN_TEST(test_a_name_that_breaks_makes_its_cell_taller);
+  RUN_TEST(test_a_cell_of_an_app_is_as_tall_as_it_asked);
+  RUN_TEST(test_the_pages_of_uneven_cells_are_walked);
+  RUN_TEST(test_a_label_of_many_lines_draws_under_itself);
   RUN_TEST(test_a_ring_of_a_grid_damages_the_cells_it_crosses);
   RUN_TEST(test_a_button_that_redraws_asks_its_child_to_draw_again);
   RUN_TEST(test_a_label_inside_a_button_is_clipped_to_the_button);

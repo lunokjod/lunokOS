@@ -69,6 +69,13 @@ const char kCauseKey[] = "cause";
 // the boot that comes back from a sleep and not the next one, and this is what tells the two apart. It is written on the way
 // down and read —and erased— by `coming_back_from_a_sleep` (docs/60, docs/75).
 const char kSleptKey[] = "slept";
+// **Una arrencada en silenci** (0.200.70): the same kind of mark the sleep leaves, written by a system that is going to restart because a
+// radio did not fit in the memory and read once by the boot that follows —which then keeps the pages and their states like a wake
+// does— (docs/30, docs/50, docs/75).
+const char kSilentKey[] = "silent";
+// **Quina ràdio s'ha de tornar a provar** (0.200.70): two words, `bt` or `wifi`, written before the restart and read —and forgotten— by
+// the boot that retries it (docs/50, docs/60).
+const char kRadioKey[] = "radio";
 // **El que la baixada deixa dit per a l'arrencada que ve** (0.192.0): kind, l'hora, els mV, els punts, els mAh i els mA del moment
 // d'anar-se'n, en una fila de text i no en una estructura —una fila que es pot llegir amb `sscanf` i que sobreviu a un canvi de versió
 // perquè el que no hi és es queda a -1 (docs/50, docs/70).
@@ -2012,6 +2019,10 @@ void wait_cpu(const char* why) {
   hold_cpu(kIdleMhz, 0, why);
 }
 
+// **La pàgina d'avant, escrita per a l'arrencada que ve** (0.200.70): the name the rest of the system calls, so a restart that is not a
+// sleep can write the same record without reaching into a function whose name this file's own power object also wears (docs/30).
+void remember_the_page() { save_session(); }
+
 void restore_session() {
   if (g_nvs == nullptr) return;
   char id[kIdCap];
@@ -2058,6 +2069,64 @@ void restore_session() {
   sayf("%s comes back where it was", id);
 }
 
+// **La ràdio que s'ha de tornar a provar després d'un reinici en silenci** (0.200.70): written by `reboot_silently` before the board goes
+// and read —and forgotten— by the boot that follows, so a radio that does not fit in the memory gets exactly one more chance with the
+// heap empty. The two words are the two radios, and anything else is no radio (docs/50, docs/60).
+static void save_the_radio_we_want(Radio which) {
+  const char* word = (which == Radio::kBluetooth) ? "bt" : ((which == Radio::kWifi) ? "wifi" : "");
+  write_text(kRadioKey, (word[0] != '\0') ? word : nullptr);
+}
+
+Radio the_radio_we_want() {
+  char text[8];
+  if (!read_text(kRadioKey, text, sizeof(text))) return Radio::kNone;
+  write_text(kRadioKey, nullptr);
+  if (strcmp(text, "bt") == 0) return Radio::kBluetooth;
+  if (strcmp(text, "wifi") == 0) return Radio::kWifi;
+  return Radio::kNone;
+}
+
+// **I el demanar el reinici en silenci** (0.200.70): the driver said that the radio did not fit, and the kernel does not restart from
+// inside the call —a page has its own call in flight there— but at the next turn, which is what `a_silent_restart_is_due` consumes. The
+// two answers are ordered: the Bluetooth wins if both were asked in the same turn, because it is the one that costs the most memory and
+// the one a person turned on with a switch (docs/30, docs/50, docs/75).
+bool g_silent_bt = false;
+bool g_silent_wifi = false;
+
+void ask_for_a_silent_restart(Radio which) {
+  // **Un reinici en silenci té una sola oportunitat** (0.200.70): the boot that came back to try the radio is the one that must not ask for
+  // another restart —una placa que no hi cap mai es reiniciaria per sempre, i el que l'amo vol és que es torni a intentar un cop i que, si
+  // no es pot, es digui— (docs/30, docs/50, docs/75).
+  if (boot_kind() == BootKind::kSilent) {
+    log_printf(pal::kLogWarn, "POWER",
+               "the radio did not fit again and this run came from a silent restart: there is no second one, and the log says so");
+    return;
+  }
+  if (which == Radio::kBluetooth) g_silent_bt = true;
+  if (which == Radio::kWifi) g_silent_wifi = true;
+}
+
+Radio a_silent_restart_is_due() {
+  if (!g_silent_bt && !g_silent_wifi) return Radio::kNone;
+  const Radio which = g_silent_bt ? Radio::kBluetooth : Radio::kWifi;
+  g_silent_bt = false;
+  g_silent_wifi = false;
+  return which;
+}
+
+// **El que escriu la marca abans de reiniciar** (0.200.70): the session of the page is already written by `save_session`, and this adds the
+// two words the next boot reads: that this is a silent restart and which radio it has to try again (docs/30, docs/50).
+bool mark_the_silent_restart(Radio which) {
+  if (g_nvs == nullptr) return false;
+  save_the_radio_we_want(which);
+  write_in(kPowerNs, kSilentKey, "on");
+  // **El que es comprova és el que el magatzem té i no el que se li ha demanat** (0.190.68): a store that did not take the write is a
+  // restart that comes back as a plain one —the pages start from the beginning, which is bad but not a loop— and the caller says it.
+  char back[8];
+  size_t len = 0;
+  return g_nvs->get(kPowerNs, kSilentKey, back, sizeof(back) - 1, len) && len > 0;
+}
+
 void forget_session() {
   write_text(kAppKey, nullptr);
   write_text(kPathKey, nullptr);
@@ -2077,6 +2146,16 @@ bool coming_back_from_a_sleep(hal::IKeyValue& nvs) {
   const bool slept = nvs.get(kPowerNs, kSleptKey, text, sizeof(text) - 1, len);
   if (slept) nvs.erase(kPowerNs, kSleptKey);
   return slept;
+}
+
+// **La marca d'un reinici en silenci, llegida i consumida** (0.200.70): the same shape as the mark of the sleep, and consumed for the
+// same reason —a boot that came back this way must not make the next one come back too (docs/30, docs/50).
+bool coming_back_in_silence(hal::IKeyValue& nvs) {
+  char text[8];
+  size_t len = 0;
+  const bool silent = nvs.get(kPowerNs, kSilentKey, text, sizeof(text) - 1, len);
+  if (silent) nvs.erase(kPowerNs, kSilentKey);
+  return silent;
 }
 
 // **El que la RAM del RTC recorda**: the mark is four bytes and it is not a filesystem, so a file that does not open is a memory
@@ -2112,6 +2191,8 @@ const char* boot_kind_word(BootKind kind) {
       return "restart";
     case BootKind::kSleep:
       return "sleep";
+    case BootKind::kSilent:
+      return "silent";
     default:
       return "new";
   }
@@ -2162,7 +2243,14 @@ BootKind note_the_boot(hal::IPlatform& platform) {
   const hal::ResetCause reset = platform.reset_cause();
   const bool the_mark_says_a_sleep = (nvs != nullptr) && coming_back_from_a_sleep(*nvs);
   const bool the_chip_says_a_sleep = (reset == hal::ResetCause::kDeepSleep);
-  if (the_mark_says_a_sleep || the_chip_says_a_sleep) {
+  // **I la marca d'un reinici en silenci, que mana sobre tot el que digui el xip** (0.200.70): a board that restarted itself because a
+  // radio did not fit is a board whose run has to go on —the pages, their states and the app in front—, and the only thing that tells it
+  // apart from a restart somebody asked for is this word. It is read before the `/rtc` mark because a silent restart also leaves that
+  // one (it is a restart), and it is consumed here so the boot after it is a normal one (docs/30, docs/50).
+  const bool the_mark_says_silence = (nvs != nullptr) && coming_back_in_silence(*nvs);
+  if (the_mark_says_silence) {
+    g_boot_kind = BootKind::kSilent;
+  } else if (the_mark_says_a_sleep || the_chip_says_a_sleep) {
     g_boot_kind = BootKind::kSleep;
   } else if (the_rtc_remembers(rtc)) {
     g_boot_kind = BootKind::kRestart;

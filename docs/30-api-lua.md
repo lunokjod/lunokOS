@@ -155,7 +155,7 @@ funció.
 | `sys.emulator` | booleà | Cert només al PC: diu que la placa de `sys.board` és de mentida |
 | `sys.lua` | cadena | La versió de Lua que porta el sistema |
 | `sys.caps()` | taula de capacitats | Vegeu a dalt |
-| `sys.heap()` | `{free, used, limit, peak, extra_total, extra_free, ram_free, ram_largest, ram_total, ram_used, ram_booked, ram_blocks, extra_booked, books_lost}` | Bytes del pressupost de l'app i, al darrere, la **memòria extra** de la placa (la PSRAM del Paper): `extra_total` és el que la CPU **pot adreçar** (4 MB, no els 8 del full de dades) i `extra_free` el que en queda; tots dos són **zero** en una placa que no en té, que és la veritat i no un error. **`ram_free` i `ram_largest` són la RAM de la placa** (l'altra casa, la que necessiten els drivers i el sistema de fitxers) i no la suma amb la PSRAM: és el número que va explicar un `ENOMEM` de `fopen` amb 1,7 MB de PSRAM lliures, i el terra `pal::kHomeReserveBytes` és el que el manté (0.151.20, docs/75). **`ram_total` és el que el heap d'aquella casa pot donar i `ram_used` el que hi ha pres** (el total menys el lliure): és contra aquest total que es llegeix `ram_free`, i sense ell una pàgina comparava 170 KB amb els 8 MB de la PSRAM. `ram_booked` són els bytes d'aquella casa que els llibres de la memòria saben de qui són i `ram_blocks` quants blocs hi ha escrits; `books_lost` diu quantes peticions no hi van cabre, o sigui quant del que està pres no té nom (0.192.92, docs/75) |
+| `sys.heap()` | `{free, used, limit, peak, extra_total, extra_free, extra_chip, ram_free, ram_largest, ram_total, ram_used, ram_booked, ram_blocks, extra_booked, books_lost, himem_total, himem_free, himem_window, stack_bytes, stack_free, stack_tasks}` | Bytes del pressupost de l'app i, al darrere, la **memòria extra** de la placa (la PSRAM del Paper): `extra_total` és el que la CPU **pot adreçar** (4 MB, no els 8 del full de dades) i `extra_free` el que en queda; tots dos són **zero** en una placa que no en té, que és la veritat i no un error. **`ram_free` i `ram_largest` són la RAM de la placa** (l'altra casa, la que necessiten els drivers i el sistema de fitxers) i no la suma amb la PSRAM: és el número que va explicar un `ENOMEM` de `fopen` amb 1,7 MB de PSRAM lliures, i el terra `pal::kHomeReserveBytes` és el que el manté (0.151.20, docs/75). **`ram_total` és el que el heap d'aquella casa pot donar i `ram_used` el que hi ha pres** (el total menys el lliure): és contra aquest total que es llegeix `ram_free`, i sense ell una pàgina comparava 170 KB amb els 8 MB de la PSRAM. `ram_booked` són els bytes d'aquella casa que els llibres de la memòria saben de qui són i `ram_blocks` quants blocs hi ha escrits; `books_lost` diu quantes peticions no hi van cabre, o sigui quant del que està pres no té nom (0.192.92, docs/75). **I des de la 0.200.68 hi ha la meitat de la placa que no és un heap**: `extra_chip` és la mida del xip de PSRAM (vuit megabytes on `extra_total` en diu quatre), `himem_total` i `himem_free` són el **banc de darrere del commutador** —memòria que el CPU només veu per una finestra i per tant no té cap punter per donar— i `himem_window` són les pàgines que el commutador mateix necessita, que són un forat i no memòria de ningú. `stack_bytes` és el que costen les piles de les tasques (bloc de control inclòs), `stack_free` el que mai no s'ha tocat i `stack_tasks` quantes n'hi ha (zero en una banda que no en sap fer la llista, com l'emulador). És el que pinta el **mapa vertical de la RAM** de l'Stats (docs/45, docs/75) |
 | `sys.gc("step")` | — | Fa un pas de col·lector |
 | `sys.gc("full")` | — | Col·lecció completa (cara; no es fa servir enmig d'un dibuix) |
 | `sys.gc("count")` | enter | KB en ús |
@@ -2237,13 +2237,14 @@ perquè la pàgina següent i la barra no són seves per quedar-se-les.
 | `ui.picker(w, h)` | **un objecte** o `nil, error` | **El desplegable d'una tria** (0.189.102): la targeta del sistema amb `title`, `items`, `index` (1..n, 0 = cap) i `page` (1..n, 0 = la del triat), les files d'una pàgina amb les columnes que demana el text més llarg, i **dues claus al peu** que giren la pàgina. El dit, el dial i el centre són seus: una fila tria (`on_pick`), una clau gira i **no tria**, i el centre tria on és la banda |
 | `ui.selector(w, h)` | **un objecte** o `nil, error` | **Un camp que s'escull i no s'escriu**: `label` (la pregunta, en el to `dim` i petit), `items` (les opcions), `index` (**la triada, 1 a n, i 0 = cap**, que és un estat de debò), `empty` (com es diu «cap» en la llengua de l'app) i `choosing` (si la llista és a sobre, que inverteix només la columna de la fletxa). **La llista no és al control**: el dit o el centre disparen `on_open(self)` i l'app hi posa un `ui.menu` (3/11, 0.79.0) |
 | `ui.notification_bar(w, h)` | **un objecte** o `nil, error` | **La banda dels avisos**: `items` (cada avís és una paraula o `{title=, text=}`, **el més nou al final**), `color`, `dim`, `background`, `border` i `scale`. Les targetes s'apilen cap amunt amb **la més nova a baix**, tres com a molt; el que no hi cap **no es perd**: es compta amb un `+N`. La creu dispara `on_close(self, item)` i la targeta `on_pick(self, item)` (3/11, 0.80.0) |
-| `ui.icon_grid(w, h)` | **un objecte** o `nil, error` | **Una graella de cel·les amb pàgines**: `items` (una paraula, o `{label=, mark=}`, on `mark` és la paraula curta de la caixa de la icona), `index` (la cel·la on és el dial, 1 a n, o 0), `marked` (la triada, que s'inverteix), `columns` (0 = el control decideix per l'amplada), `color`, `dim` i `scale`. **La pàgina segueix el cursor** i les fletxes caminen les cel·les; el centre i el dit trien amb `on_pick(self, index)` (3/11, 0.81.0). El peu és el **paginador del sistema** i **un dit que camina de costat passa la pàgina** (0.175.0; el costat i prou, 0.188.5, docs/30; **la dreta és la pàgina anterior i l'esquerra la següent**, 0.189.1). **El cursor l'escriu el sistema** quan una cel·la pren el cercle (0.179.4) |
+| `ui.icon_grid(w, h)` | **un objecte** o `nil, error` | **Una graella de cel·les amb pàgines**: `items` (una paraula, o `{label=, mark=}`, on `mark` és la paraula curta de la caixa de la icona), `index` (la cel·la on és el dial, 1 a n, o 0), `marked` (la triada, que s'inverteix), `columns` (0 = el control decideix per l'amplada), `color`, `dim`, `scale` i `lines` (**les línies que pot fer un nom, 1 per defecte i 0 per al text sencer**, 0.200.67). **La pàgina segueix el cursor** i les fletxes caminen les cel·les; el centre i el dit trien amb `on_pick(self, index)` (3/11, 0.81.0). El peu és el **paginador del sistema** i **un dit que camina de costat passa la pàgina** (0.175.0; el costat i prou, 0.188.5, docs/30; **la dreta és la pàgina anterior i l'esquerra la següent**, 0.189.1). **El cursor l'escriu el sistema** quan una cel·la pren el cercle (0.179.4) |
 | `ui.frame(x, y, w, h, [level], [mode])` | `true` o `nil, error` | El **voltant** d'una caixa, d'un píxel, i el mig sense tocar |
 | `ui.line(x0, y0, x1, y1, [level], [mode])` | `true` o `nil, error` | De punt a punt |
 | `ui.circle(cx, cy, r, [level], [mode])` | `true` o `nil, error` | La **línia** del cercle |
 | `ui.disc(cx, cy, r, [level], [mode])` | `true` o `nil, error` | El cercle **ple** |
 | `ui.text(x, y, text, [scale], [level], [mode])` | `true` o `nil, error` | Un text amb la cara del canvas i, si no en té, amb la font del sistema, `scale` vegades la seva mida (1 a 16) |
 | `ui.text_width(text, [scale])` | píxels | Quant fa de llarg el text amb la cara del sistema: el que centra un text en una caixa d'amplada fixa |
+| `ui.wrap_height(text, amplada, [scale], [línies])` | píxels | **Quant fa d'alt un text quan trenca per l'últim espai que hi cap** en aquesta amplada (0.200.67), amb el mateix trencament que dibuixa un `label`. `línies` és el sostre del control, **zero —el valor per defecte— per al text sencer**. És el que una app pregunta abans de fer un control tan alt com les seves paraules: una cel·la de graella és tan alta com el nom que porta a dins |
 | `ui.line_height([scale])` | píxels | **L'alçada d'una línia** amb la cara del sistema (0.121.0). `ui.text` posa **el cim** de la línia a `y`, o sigui que un text centrat en una caixa és `y + (alçada − ui.line_height(scale)) / 2`. És l'altra meitat de `ui.text_width` i **no se suposa**, perquè les dues cares del sistema no fan la mateixa línia: la d'outlines del disc en fa onze píxels de línia per pas i la taula de cinc per set del flash en fa set (docs/92) |
 | `ui.image(x, y, path, [w], [h], [mode], [mask])` | `true` o `nil, error` | **Una imatge d'un fitxer**: sense `w` ni `h` es dibuixa a la mida del fitxer; amb una mida, s'escala al més proper. **`mask`** (0.169.0, el setè) deixa els píxels que el PNG diu transparents tal com eren a sota en lloc de pintar-hi el blanc de l'alfa |
 | `ui.image_info(path)` | `{format, width, height}` o `nil, error` | El que diu la capçalera del fitxer, **sense dibuixar-lo** |
@@ -2782,6 +2783,7 @@ fons que pinta, i no gasta cap byte de píxel. Es posa amb `place`, s'afegeix a 
 | `label.align` | `"left"`, `"center"`/`"centre"`, `"right"` | L'alineació horitzontal |
 | `label.valign` | `"top"`, `"middle"`, `"bottom"` | L'alineació vertical |
 | `label.scale` | 1–16 (1 per defecte) | La mida del cos, com el `scale` de `ui.text` |
+| `label.lines` | 0–8 (1 per defecte) | **Quantes línies pot fer el text** (0.200.67). `1` talla amb `...`; de `2` en amunt trenca per l'últim espai que hi cap i continua a sota, i l'última línia diu amb `...` que el text segueix; **`0` és el text sencer**, tantes línies com calgui, i llavors el marc l'ha de mesurar l'app amb `ui.wrap_height` |
 
 - **La cara és la del canvas**: `label:font(f)` (o `label:font(nil)` per la del sistema) li posa una cara de
   `ui.load_font`; el label la fa servir per mesurar i per dibuixar. **I el control en guarda el número i no l'objecte**
@@ -2790,6 +2792,10 @@ fons que pinta, i no gasta cap byte de píxel. Es posa amb `place`, s'afegeix a 
   pàgina fa servir viu tant com la pàgina, i es dona **després** dels controls (docs/75).
 - **Si el text no hi cap, s'acaba amb `...`**: es queda el prefix més llarg que, amb els tres punts, cap a
   l'amplada del marc; si ni els punts hi caben, els punts són el que es dibuixa i el marc els talla.
+- **I amb `lines` el text continua a sota** (0.200.67): el trencament és el del paràgraf d'una caixa de text —l'últim
+  espai que hi cap— i el bloc de línies es col·loca pel `valign` (cada línia, pel `align`). **`lines = 0` és el text
+  sencer**: ni una lletra fora del marc, i per això l'app mesura el text abans de fer el control amb `ui.wrap_height` i
+  li dona aquesta alçada (és el que fa el llançador amb el nom de cada app, 0.200.67).
 - **Només es redibuixa quan cal**: el label neix amb el senyal de dibuixar-se, i després només quan canvia el
   text —o el color, el fons, l'alineació, la mida o la cara— i només si el valor és diferent. Un
   `ui.present` sense canvis no crida el seu `on_draw`. Quan la vista es torna a fer (una rotació o un
@@ -4538,6 +4544,34 @@ grid.marked = 1
 grid.on_pick = function(self, index) console.print('cell ' .. index) end
 ui.present()
 ```
+
+#### L'alçada d'una cel·la és la del seu nom (0.200.67)
+
+**Una graella no té una alçada de cel·la: en té una per cel·la.** Una fila és tan alta com la cel·la més alta que hi
+ha, i **les pàgines es compten caminant les files i no multiplicant** (`columns × rows` era el compte d'abans): una
+cel·la pot fer dues línies de nom i la del costat una, i llavors la pàgina no té ni un nombre fix de files ni un nombre
+fix de cel·les. El pintor, el dit, el swipe i l'anella llegeixen **el mateix passeig**, o sigui que la cel·la que es
+pinta és la que es prem i la pàgina que diu el peu és la que es gira.
+
+Qui diu l'alçada és l'app, i per això hi ha dues portes:
+
+- **Una cel·la de l'app** (`ui.grid_entry(w, h)`): **l'`h` és l'alçada que vol la cel·la**, i la graella li dona
+  exactament aquesta. L'app és qui mesura el que hi posa:
+  ```lua
+  local name_h = ui.wrap_height(title, name_w, scale, 0)   -- tot el nom, sense retallar
+  local cell = ui.grid_entry(cell_w, kIcon + 8 + name_h + 8)
+  local name = ui.label(name_w, name_h)
+  name.lines = 0
+  name:place(kPad, kIcon + 8)
+  cell:add(name)
+  ```
+- **Una cel·la del nucli** (`grid.items`): `grid.lines` és el sostre, `0` és el text sencer, i la graella mesura cada
+  nom amb el mateix trencament que dibuixa el label. El nom es parteix amb `...` a l'última línia quan el sostre el
+  talla.
+
+**El que costa** és espai: al Paper, amb dues columnes i noms de 33 píxels, la pàgina passa de **14 cel·les a 12** quan
+els noms fan dues línies, i el peu diu una pàgina més. És el preu de no tallar cap nom, i qui no el vol deixa `lines`
+a u i té el comportament de sempre.
 
 ## El que costa, contat a la porta
 

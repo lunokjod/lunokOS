@@ -14,6 +14,7 @@
 #include <unity.h>
 
 #include "emu/ink.h"
+#include "emu/surface.h"
 #include "emu/options.h"
 #include "hal/gather.h"
 #include "kernel/power.h"
@@ -1258,6 +1259,69 @@ void test_a_board_without_dfs_runs_at_the_top_and_the_paper_still_scales(void) {
   kernel::boot(hal::platform());
 }
 
+// **El cartell del reinici en silenci** (0.200.70): `shell::say_in_middle` is the only thing a person sees of a board that starts again
+// because a radio did not fit in the memory, i el que aquesta prova fixa és el que el vidre ha de tenir després: **un quadre al mig, amb
+// marc i una línia de tinta, i la pàgina de sota sense tocar** —ni un rentat sencer, que esborraria el que la persona tenia davant— (docs/30,
+// docs/50, docs/75).
+void test_the_sign_of_a_silent_restart_is_a_box_in_the_middle(void) {
+  ensure_booted();
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::ISurface* glass = hal::platform().display();
+  TEST_ASSERT_NOT_NULL(glass);
+  emu::MemorySurface* surface = emu::memory_surface();
+  TEST_ASSERT_NOT_NULL(surface);
+  // **Una pàgina amb una marca lluny del mig**: the box must not wash what is under it, so a black pixel of the corner has to be black
+  // after the sign.
+  glass->clear(15);
+  glass->fill_rect(4, 4, 8, 8, 0);
+  TEST_ASSERT_TRUE(glass->flush(hal::UpdateMode::kDu));
+  const uint16_t w = glass->width();
+  const uint16_t h = glass->height();
+
+  TEST_ASSERT_TRUE_MESSAGE(kernel::shell::say_in_the_middle("Please wait"), "the sign of the wait did not take");
+  const uint16_t bw = surface->last_w();
+  const uint16_t bh = surface->last_h();
+  TEST_ASSERT_TRUE_MESSAGE(bw > 0 && bh > 0, "the sign painted nothing");
+  TEST_ASSERT_TRUE_MESSAGE(bw < w / 2 && bh < h / 8, "a sign is a box, not a page");
+  TEST_ASSERT_INT_WITHIN_MESSAGE(2, w / 2, surface->last_x() + bw / 2, "the sign is not in the middle across");
+  TEST_ASSERT_INT_WITHIN_MESSAGE(2, h / 2, surface->last_y() + bh / 2, "the sign is not in the middle down");
+
+  // **El marc i el paper**: two black lines across the top and the bottom of the box, and paper inside them.
+  const uint16_t x = surface->last_x();
+  const uint16_t y = surface->last_y();
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, surface->level_at(static_cast<uint16_t>(x + 10), y), "no frame on top");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, surface->level_at(static_cast<uint16_t>(x + 10), static_cast<uint16_t>(y + bh - 1)),
+                                  "no frame at the bottom");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, surface->level_at(static_cast<uint16_t>(x + 2), static_cast<uint16_t>(y + 2)),
+                                  "the inside of the sign is paper");
+  // **I la pàgina de sota hi és tota**: the corner is where it was and the ink of the words is not the whole box.
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, surface->level_at(6, 6), "the sign washed the page under it");
+  uint16_t ink = 0;
+  for (uint16_t row = y; row < static_cast<uint16_t>(y + bh); ++row) {
+    for (uint16_t column = x; column < static_cast<uint16_t>(x + bw); ++column) {
+      if (surface->level_at(column, row) == 0) ++ink;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(ink > bw && ink < static_cast<uint32_t>(bw) * bh / 4, "the sign is all ink or none");
+
+  // **I una placa sense vidre no té cartell, i ho diu**: the answer is the whole of what the caller needs to know.
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_FALSE_MESSAGE(kernel::shell::say_in_the_middle("Please wait"), "a board with no glass said it had a sign");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 void test_overlong_line_is_cut_not_crashed(void) {
   ensure_booted();
   // 300 bytes of junk: the kernel copies at most its buffer and still answers.
@@ -2424,6 +2488,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_ansi_on_keeps_the_codes_and_off_strips_them);
   RUN_TEST(test_a_board_without_dfs_runs_at_the_top_and_the_paper_still_scales);
   RUN_TEST(test_a_console_without_a_terminal_keeps_the_byte_path);
+  RUN_TEST(test_the_sign_of_a_silent_restart_is_a_box_in_the_middle);
   RUN_TEST(test_overlong_line_is_cut_not_crashed);
   RUN_TEST(test_board_has_a_console);
   RUN_TEST(test_kernel_is_running);

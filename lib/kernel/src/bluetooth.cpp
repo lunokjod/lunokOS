@@ -10,6 +10,7 @@
 #include "kernel/cfg.h"
 #include "kernel/log.h"
 #include "kernel/meter.h"
+#include "kernel/power.h"
 #include "kernel/shell.h"
 #include "pal/pal.h"
 
@@ -126,6 +127,15 @@ bool start(const char* name) {
   // used to be a `false` and nothing else, i una placa que no publica res no deixava cap rastre de per què (docs/30, docs/50).
   if (!ok) {
     log_printf(pal::kLogWarn, "BT", "the device did not start: the stack of this board said no");
+    // **I si el que li va faltar era la memòria, es demana un reinici en silenci** (0.200.70, l'amo: *«Si al encendre bluetooth o wifi el
+    // sistema es queda sense memoria, vull: Que es reinicii el sistema ... Que es torni a intentar arrencar la radio dessitjada»*): the
+    // driver is the one that can tell a shortage from any other refusal, and this side is the one that can restart the board —but not from
+    // inside this call, which a page's own turn may be in the middle of—, o sigui que el que es fa aquí és deixar-ho dit al torn
+    // (docs/30, docs/50, docs/75).
+    if (radio->last_refusal_was_memory()) {
+      power::ask_for_a_silent_restart(power::Radio::kBluetooth);
+      log_printf(pal::kLogWarn, "BT", "what it was missing is memory: the board is asked to start again and try once more");
+    }
   }
   if (ok) {
     // **El començament és el de la ràdio i no el d'un costat** (0.190.195): the breath of the light starts when the radio starts doing

@@ -7,6 +7,7 @@
 // respostes: escriure, buidar, quants bytes hi ha, llegir-ne un i començar. La resta del fitxer no sap quina de les dues té a sota
 // (docs/30, docs/50).
 #include <driver/uart.h>
+#include <esp_intr_alloc.h>
 // **El USB-Serial-JTAG només existeix al xip que en té** (0.190.166): a l'ESP32 de tota la vida la consola és la UART0 i la capçalera
 // d'aquell perifèric no hi és, o sigui que s'inclou només quan l'entorn diu que la consola és el USB (docs/50).
 #if defined(LUNOK_CONSOLE_USB) && LUNOK_CONSOLE_USB
@@ -141,7 +142,35 @@ class LunokSerial {
     // **La cua d'esdeveniments del driver és la interrupció** (0.190.190): with a queue, the UART's ISR posts `UART_DATA` and the
     // reader thread waits on it instead of asking `available()` every few milliseconds; els bytes no es toquen, perquè l'event només diu
     // que n'hi ha i qui els llegeix és el torn (docs/50).
-    if (uart_driver_install(UART_NUM_0, 1024, 0, kUartEvents, &g_uart_events, 0) != ESP_OK) return false;
+    //
+    // **I el nivell d'aquesta interrupció no és un detall** (0.200.65, el `Interrupt wdt timeout on CPU0` de la Paper): without a
+    // level in the flags the IDF picks **any of levels 1, 2 or 3** (`ESP_INTR_FLAG_LOWMED`, `intr_alloc.c`), i el nivell 1 d'aquesta
+    // placa és ple —Wi-Fi, Bluetooth, SPI, el tàctil—, o sigui que el port sèrie va caure a **nivell 2/3**. Dues coses van amb
+    // això i totes dues són dolentes: una interrupció de nivell 2/3 **emmudeix el tick** (nivell 1) mentre corre, i `portYIELD_FROM_ISR`
+    // deixa de ser legal en un gestor que no és de nivell 1. Amb el tick emmudit vuit-cents mil·lisegons el watchdog d'interrupcions
+    // mata la placa, i la traça ensenya justament el vector dels nivells 2/3 (`_xt_medint2`) amb el port sèrie a dalt (docs/50, docs/95).
+    // **Nivell 1, doncs, i a la IRAM si el build ho permet**: el gestor del port sèrie ha de poder córrer encara que la memòria cau
+    // de la flash estigui apagada, que és el que fa una escriptura al disc o una pintada grossa.
+#if CONFIG_UART_ISR_IN_IRAM
+    const int wire_flags = ESP_INTR_FLAG_LEVEL1 | ESP_INTR_FLAG_IRAM;
+#else
+    // **La bandera de la IRAM només es diu si el build la pot complir**: amb `CONFIG_UART_ISR_IN_IRAM` apagat la IDF la treu i ho
+    // avisa per la consola, i un avís que el build ja se sabia és una línia que no diu res (docs/50).
+    const int wire_flags = ESP_INTR_FLAG_LEVEL1;
+#endif
+    // **I si el nivell 1 és ple, la consola mana** (0.200.65): una interrupció de nivell 2/3 pot tornar a fer caure el tick, però una
+    // placa sense port sèrie no es pot ni diagnosticar. Es prova el nivell 1 i, si no hi ha lloc, es queda el que hi hagi —el camí de
+    // sempre— i el que queda es diu quan el registre ja pot escriure-hi (docs/50, docs/95).
+    esp_err_t wired_up = uart_driver_install(UART_NUM_0, 1024, 0, kUartEvents, &g_uart_events, wire_flags);
+    const bool at_level_one = (wired_up == ESP_OK);
+    if (!at_level_one) {
+      wired_up = uart_driver_install(UART_NUM_0, 1024, 0, kUartEvents, &g_uart_events, 0);
+    }
+    if (wired_up != ESP_OK) return false;
+    if (!at_level_one) {
+      hal::logf(pal::kLogWarn, "CONSOLE",
+                "the wire has no level-1 interrupt of its own: it keeps the first free one, which mutes the tick while it runs");
+    }
     if (uart_param_config(UART_NUM_0, &config) != ESP_OK) return false;
     // **I el fil del filferro, aquí** (0.190.243): the terminal has to be up and waiting before the first line of the system, and a
     // serial that did not come up writes from the caller as it always did (docs/50).
@@ -712,6 +741,30 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
       ++written;
     }
     return written;
+  }
+
+  // **Les piles de la placa sumades** (0.200.68): the same `uxTaskGetSystemState` walk as the table above, adding up what each
+  // task costs and what none of them has touched. It is what a page that paints the memory wants —how much of the RAM taken is
+  // stacks— and it needs no names, so the table it walks lives in the extra memory and nobody lends it a kilobyte of a stack
+  // to measure the stack (docs/50, docs/75).
+  StackTotals stack_totals() const override {
+    StackTotals totals;
+    pal::Scratch table(static_cast<size_t>(kStackRowsMost) * sizeof(TaskStatus_t), pal::kMemoryOther, true);
+    if (!table) return totals;
+    TaskStatus_t* rows = static_cast<TaskStatus_t*>(table.get());
+    const UBaseType_t count = uxTaskGetSystemState(rows, kStackRowsMost, nullptr);
+    for (UBaseType_t i = 0; i < count; ++i) {
+      if (rows[i].pxStackBase == nullptr) continue;
+      const uint32_t allocated = static_cast<uint32_t>(heap_caps_get_allocated_size(rows[i].pxStackBase));
+      if (allocated == 0) continue;
+      uint32_t left = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(rows[i].xHandle)) *
+                      static_cast<uint32_t>(sizeof(StackType_t));
+      if (left > allocated) left = allocated;
+      totals.allocated += allocated;
+      totals.free_bytes += left;
+      ++totals.tasks;
+    }
+    return totals;
   }
 
   // IQueue ------------------------------------------------------------------

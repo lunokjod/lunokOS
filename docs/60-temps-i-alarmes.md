@@ -271,7 +271,7 @@ Si el sistema estava apagat quan tocava:
 ## Com arrenca la placa
 
 **Abans de tocar el vidre, el sistema sap d'on ve** (0.189.180, l'amo: *«Abans de tocar la pantalla. s'ha de saber si es ve d'un
-deepsleep, una arrencada nova o un reinici. Segons d'on es vé es farà un arranc d'una manera o unaltre»*). Són tres i no dues, i el
+deepsleep, una arrencada nova o un reinici. Segons d'on es vé es farà un arranc d'una manera o unaltre»*). Són tres i no dues —quatre des de la 0.200.70—, i el
 xip no les sap dir totes: `esp_sleep_get_wakeup_cause()` contesta el mateix —«no he dormit»— a una placa que s'endolla i a una que
 s'ha reiniciat. El que les distingeix és **la memòria que només se n'emporta el corrent**: la RAM del RTC, on el nucli deixa quatre
 bytes al començament (`LUNK`, docs/70).
@@ -281,6 +281,7 @@ bytes al començament (`LUNK`, docs/70).
 | **Una arrencada nova** (`new`) | la RAM del RTC és buida: la pila ha marxat | les pàgines comencen de zero, la targeta dels moments i la casa |
 | **Un reinici** (`restart`) | la RAM del RTC té la marca: el corrent no ha marxat (el botó, un pànic, `reboot`, una pujada de codi) | el mateix que una arrencada nova: és una tirada que comença |
 | **Tornar d'un son profund** (`sleep`) | la nota que el son va deixar al magatzem (`power/slept`), que es consumeix amb aquesta arrencada | **el `state` de les pàgines es queda** (§ la sessió `state` de docs/30), **no es torna a pintar la targeta del començament** —el vidre té la imatge del son i el que ve és la pàgina de la persona— i `restore_session` torna l'app on era |
+| **Un reinici que el sistema s'ha demanat** (`silent`, 0.200.70) | la marca `power/silent`, que mana sobre la del `/rtc` perquè un reinici també la deixa | com un son, i amb una cosa més: **no es pinta res** —el vidre té el cartell `Please wait` del torn anterior i el treu la pàgina que torna— i la ràdio que no hi cabia es torna a provar abans de restablir la pàgina (docs/75) |
 
 El registre ho diu amb la seva paraula abans de qualsevol pintada:
 
@@ -289,6 +290,10 @@ El registre ho diu amb la seva paraula abans de qualsevol pintada:
 [I][BOOT] the chip restarted and the power never went away: a restart of the system
 [I][BOOT] back from a deep sleep, woken by the timer of the chip: an alarm, nobody in front, the glass is not touched
 ```
+
+**I un reinici en silenci és el quart cas** (0.200.70) i l'únic que no ve de fora: el demana el nucli quan una ràdio no cap a la
+memòria, i el que ha de poder fer el següent run és dir-lo i provar la ràdio un altre cop sense que es noti que la placa ha
+arrencat (docs/75).
 
 **I una bateria baixa és l'excepció de la targeta**: una placa que torna d'un son amb la pila sota la marca sí que ensenya el
 dibuix, perquè és una cosa que la persona ha de saber i no una targeta de cortesia (docs/30, docs/50). El cicle de l'emulador i
