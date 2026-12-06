@@ -438,7 +438,7 @@ en un altre segons el dia és un vault que algú es deixa enrere (docs/45)—. *
 `/data/<id>` es queda (`apps.cpp`), i això és el que fa que reinstal·lar una app no sigui perdre el que hi havia a dins.
 
 **I la fila de baix és la porta del navegador del disc** (0.190.257, l'amo: *«reaprofitar "admin": true, el paquet de
-l'administrador»*): the manifest key `"admin": true` gives the page the `admin` table of docs/30 **and** the authority of the
+l'administrador»*): el permís `admin` del manifest dona a la pàgina la taula `admin` de docs/30 **and** the authority of the
 prompt over the tree —`fs.list`, `fs.stat`, `fs.read`, `fs.write`, `fs.mkdir`, `fs.remove`, `fs.rename`, `fs.space` and
 `fs.open` on any mount—, which is what the app `files` needs to be a file manager at all. It is one door and not a model
 change: `/nvs` is read-only in the mount table and stays read-only, an app that is not an administrator keeps the six places

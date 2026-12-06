@@ -699,7 +699,7 @@ void test_apps_lists_the_apps_in_the_order_of_the_uses(void) {
   TEST_ASSERT_NOT_NULL(storage);
 
   const char kManifest[] =
-      "{\"title\":\"Lunok sorted\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}";
+      "{\"title\":\"Lunok sorted\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"sys\"]}";
   const char* names[] = {"aaa", "mmm", "zzz"};
   char path[96];
   for (uint8_t i = 0; i < 3; ++i) {
@@ -895,7 +895,7 @@ void test_an_ampersand_runs_an_app_in_the_background(void) {
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   const char kManifest[] =
-      "{\"title\":\"Background\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}";
+      "{\"title\":\"Background\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"sys\"]}";
   storage->mkdir("/apps/lunok-bg");
   TEST_ASSERT_TRUE(write_text(storage, "/apps/lunok-bg/manifest.json", kManifest));
   // An app that says one line and then waits: it is alive while it waits, which is the state this case measures.
@@ -1402,7 +1402,7 @@ void test_the_extension_finder_counts_every_app_that_opens_it(void) {
 
   const char kManifest[] =
       "{\"title\":\"Lunok handler\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
-      "\"opens\":\".LUNOK\",\"boards\":[\"esp32\"]}";
+      "\"opens\":\".LUNOK\",\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"sys\"]}";
   storage->mkdir("/apps/lunok-one");
   storage->mkdir("/apps/lunok-two");
   TEST_ASSERT_TRUE(write_text(storage, "/apps/lunok-one/manifest.json", kManifest));

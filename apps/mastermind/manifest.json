@@ -1,9 +1,10 @@
 {
   "title": "Mastermind",
   "author": "@lunokjod",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "entry": "mastermind.lua",
   "boards": ["esp32"],
+  "permissions": ["console", "fs", "sys", "touch", "ui"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
   "description": "Endevina el codi de quatre xifres: cada fila et diu quantes són al lloc i quantes hi són però fora de lloc, amb el mot escrit.\nToca una casella i després una fitxa. La roda dentada tria la cara de les fitxes: números, runes, símbols o tons."

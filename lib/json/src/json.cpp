@@ -76,6 +76,47 @@ bool get_string(const char* text, size_t len, const char* key, char* out, size_t
   return true;
 }
 
+// **Un element d'una llista, llegit d'un lloc** (0.200.81): the two readers of this file —the one that fills a table of names
+// and the one that joins them into a word— walk the same items, so the escapes are read here and once. `i` comes in at the
+// opening quote and comes out past the closing one; `cut` says the item did not fit, which refuses the whole list because a
+// name cut in half never matches. False when the list ended before the quote did.
+bool read_an_item(const char* text, size_t len, size_t& i, char* item, size_t cap, bool& cut) {
+  cut = false;
+  if (i >= len || text[i] != '"') return false;
+  ++i;
+  size_t used = 0;
+  while (i < len && text[i] != '"') {
+    char c = text[i];
+    if (c == '\\' && i + 1 < len) {
+      ++i;
+      switch (text[i]) {
+        case 'n':
+          c = '\n';
+          break;
+        case 't':
+          c = '\t';
+          break;
+        case 'r':
+          c = '\r';
+          break;
+        default:
+          c = text[i];
+          break;
+      }
+    }
+    if (used + 1 >= cap) {
+      cut = true;
+    } else {
+      item[used++] = c;
+    }
+    ++i;
+  }
+  if (i >= len) return false;  // the item was never closed
+  item[used] = '\0';
+  ++i;  // past the closing quote
+  return true;
+}
+
 Strings get_strings(const char* text, size_t len, const char* key, char out[][kStringItemCap], size_t max,
                     uint32_t& count, uint32_t* total) {
   count = 0;
@@ -101,41 +142,15 @@ Strings get_strings(const char* text, size_t len, const char* key, char out[][kS
       return reason;
     }
     if (text[i] != '"') return Strings::kUnclosed;
-    ++i;
 
-    // One item, with the same escapes as a plain string. An item that does not fit refuses the whole list: a board name
-    // cut in half would never match.
+    // **One item, with the same escapes as a plain string**: an item that does not fit refuses the whole list, because a
+    // board name cut in half would never match (docs/40).
     char item[kStringItemCap];
-    size_t used = 0;
     bool cut = false;
-    while (i < len && text[i] != '"') {
-      char c = text[i];
-      if (c == '\\' && i + 1 < len) {
-        ++i;
-        switch (text[i]) {
-          case 'n':
-            c = '\n';
-            break;
-          case 't':
-            c = '\t';
-            break;
-          case 'r':
-            c = '\r';
-            break;
-          default:
-            c = text[i];
-            break;
-        }
-      }
-      if (used + 1 >= sizeof(item)) {
-        cut = true;
-      } else {
-        item[used++] = c;
-      }
-      ++i;
+    if (!read_an_item(text, len, i, item, sizeof(item), cut)) {
+      return (reason != Strings::kOk) ? reason : Strings::kUnclosed;
     }
-    if (i >= len) return (reason != Strings::kOk) ? reason : Strings::kUnclosed;  // the item was never closed
-    item[used] = '\0';
+    const size_t used = strlen(item);
     if (cut && reason == Strings::kOk) reason = Strings::kItemTooLong;
     if (used == 0 && reason == Strings::kOk) reason = Strings::kEmptyItem;
     if (seen < max) {
@@ -144,7 +159,51 @@ Strings get_strings(const char* text, size_t len, const char* key, char out[][kS
       reason = Strings::kTooMany;
     }
     ++seen;
-    ++i;  // past the closing quote
+  }
+  return Strings::kUnclosed;  // the array was never closed
+}
+
+Strings get_names(const char* text, size_t len, const char* key, char* out, size_t cap, uint32_t* count) {
+  if (out == nullptr || cap == 0) return Strings::kAbsent;
+  out[0] = '\0';
+  if (count != nullptr) *count = 0;
+  if (text == nullptr || key == nullptr) return Strings::kAbsent;
+  size_t i = find_value(text, len, key);
+  if (i >= len) return Strings::kAbsent;
+  if (text[i] != '[') return Strings::kNotArray;
+  ++i;
+
+  // **The names go into one word, separated by commas** (0.200.81): the reader of a manifest that only has to ask "is this
+  // one in it" pays one block of a hundred and twenty-eight bytes instead of a table of sixteen names, and the manifest is
+  // one of them at a time (docs/40, docs/75).
+  size_t used = 0;
+  uint32_t seen = 0;
+  Strings reason = Strings::kOk;
+  while (i < len) {
+    while (i < len && (is_space(text[i]) || text[i] == ',')) ++i;
+    if (i >= len) break;
+    if (text[i] == ']') {
+      if (count != nullptr) *count = seen;
+      return reason;
+    }
+    if (text[i] != '"') return Strings::kUnclosed;
+    char item[kStringItemCap];
+    bool cut = false;
+    if (!read_an_item(text, len, i, item, sizeof(item), cut)) {
+      return (reason != Strings::kOk) ? reason : Strings::kUnclosed;
+    }
+    const size_t one = strlen(item);
+    if (cut && reason == Strings::kOk) reason = Strings::kItemTooLong;
+    if (one == 0 && reason == Strings::kOk) reason = Strings::kEmptyItem;
+    if (used + one + (seen > 0 ? 1 : 0) + 1 > cap) {
+      if (reason == Strings::kOk) reason = Strings::kTooMany;
+    } else {
+      if (seen > 0) out[used++] = ',';
+      memcpy(out + used, item, one);
+      used += one;
+      out[used] = '\0';
+    }
+    ++seen;
   }
   return Strings::kUnclosed;  // the array was never closed
 }

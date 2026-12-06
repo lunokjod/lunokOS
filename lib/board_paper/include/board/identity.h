@@ -51,6 +51,10 @@ inline uint32_t led_max() { return 0; }
 // No inertial sensor on this board.
 inline bool has_imu() { return false; }
 
+// **Si aquesta placa dorm** (0.200.75): **sí**, i el seu son profund és una **apagada** de debò amb el rellotge de tornada, o sigui
+// que aquesta identitat respon el que respon tota placa que no és un ATOM (docs/30, docs/50, docs/60).
+inline constexpr bool sleeps() { return true; }
+
 }  // namespace board
 
 #endif  // BOARD_IDENTITY_H

@@ -1,11 +1,12 @@
 {
   "title": "Tetris",
   "author": "@lunokjod",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "entry": "tetris.lua",
   "boards": [
     "esp32"
   ],
+  "permissions": ["app", "console", "fs", "sys", "touch", "ui"],
   "icon": "res/icon.png",
   "description": "Ten by eighteen, in black and white, and the finger is the controls.\nTap the piece to turn it; tap left, right or below to move it, or swipe: left and right walk it one column each, up turns it and down drops it to the floor. The lines go away, and the game says how it ended."
 }

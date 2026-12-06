@@ -59,6 +59,13 @@ inline constexpr bool scales_the_clock() { return false; }
 
 inline constexpr bool has_imu() { return false; }
 
+// **Si aquesta placa dorm** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat … El sistema i
+// els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): **no**, ni el son lleuger ni el profund ni la becaina
+// del torn. El xip en sap —és un ESP32—, però aquesta placa no el fa servir: el que hi ha penjat del cable és una ràdio i un llum,
+// no hi ha res a estalviar que valgui una placa que no torna, i el commutador dels ajustos, el `sleep` del prompt i el `power` de
+// Lua no han de prometre una cosa que no passa (docs/30, docs/50, docs/60).
+inline constexpr bool sleeps() { return false; }
+
 }  // namespace board
 
 #endif  // BOARD_IDENTITY_H

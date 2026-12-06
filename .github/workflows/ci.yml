@@ -180,8 +180,15 @@ jobs:
       # six boards are gone from `platformio.ini` (the owner: *«ara desfes-te dels env's d'arduino que
       # ja tenim a esp_idf»*), so this is the same safety net over the same hardware and the
       # `sdkconfig.defaults.*` of every band is what gets compiled.
-      - name: build atom
-        run: pio run -e m5-atom-idf
+      - name: build atom_lite
+        run: pio run -e m5-atom-lite-idf
+
+      # **La banda de Bluedroid** (0.200.75): the ATOM Lite with the maker's stack and the A2DP source, the only band
+      # where `a2dp.cpp` compiles its real half —the others get the stub that says a board cannot send sound— and the
+      # only one that carries the two apps of the API. A stack outside this job is a stack that can stop compiling
+      # without a red anywhere (docs/50, docs/80).
+      - name: build atom_lite_bluedroid
+        run: pio run -e m5-atom-lite-bluedroid-idf
 
       - name: build atom_matrix
         run: pio run -e m5-atom-matrix-idf

@@ -65,6 +65,10 @@ inline uint32_t led_max() { return 255; }
 // No inertial sensor on this board.
 inline bool has_imu() { return false; }
 
+// **Si aquesta placa dorm** (0.200.75): **sí** —el son profund del xip amb tres portes de tornada— i el que no fa són becaines, que
+// és una altra pregunta i la contesta el seu HAL (docs/30, docs/50, docs/60).
+inline constexpr bool sleeps() { return true; }
+
 }  // namespace board
 
 #endif  // BOARD_IDENTITY_H

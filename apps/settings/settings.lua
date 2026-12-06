@@ -1122,19 +1122,28 @@ function build()
   -- awake is the easiest current to save on this board: a light sleep stops the clocks and keeps the RAM, the interpreter and the page, and
   -- the RTC timer brings it back. **El que la fila ensenya és el que el sistema fa**, i ve encesa de sèrie; una placa que no en sap —la del
   -- USB com a consola— l'accepta i no en fa res (docs/30, docs/45, docs/50).
-  check_row(6, 'nap', 'Light sleep instead of wait', function() return cfg.nap() == true end, function(on)
-    cfg.nap(on)
-    say(on and 'The waits of the board are spent asleep' or 'The board waits awake')
-    console.print(string.format('settings: light sleep instead of wait is %s', on and 'on' or 'off'))
-  end)
+  -- **I aquesta placa no en fa, del son** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat …
+  -- El sistema i els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): the four rows of the sleep —the nap, the
+  -- console as a door, the board going down on its own and after how long— are not there on a board whose `sys.caps()` says it does not
+  -- sleep, perquè un commutador que no té res a encendre és una porta a enlloc (la mateixa regla que la fila del dit, docs/30, docs/45).
+  local sleeps = caps.sleep_light == true or caps.sleep_deep == true
+  if sleeps then
+    check_row(6, 'nap', 'Light sleep instead of wait', function() return cfg.nap() == true end, function(on)
+      cfg.nap(on)
+      say(on and 'The waits of the board are spent asleep' or 'The board waits awake')
+      console.print(string.format('settings: light sleep instead of wait is %s', on and 'on' or 'off'))
+    end)
+  end
   -- **I si la consola del darrere desperta la placa** (0.190.147, l'amo: *«Posa un toggle a Settings->Battery que doni la opció a "Wake
   -- from UART"»*): the light sleep comes back on a key, on the glass and on the console, and a board on a shelf that only wants a finger
   -- to wake it can take the console out of that list. Ve encesa, que és el que el sistema feia abans del commutador (docs/30, docs/45, docs/50).
-  check_row(6, 'uartwake', 'Wake from UART', function() return cfg.uart_wake() == true end, function(on)
-    cfg.uart_wake(on)
-    say(on and 'Typing on the console wakes the board' or 'The console stays asleep with the board')
-    console.print(string.format('settings: wake from the serial console is %s', on and 'on' or 'off'))
-  end)
+  if sleeps then
+    check_row(6, 'uartwake', 'Wake from UART', function() return cfg.uart_wake() == true end, function(on)
+      cfg.uart_wake(on)
+      say(on and 'Typing on the console wakes the board' or 'The console stays asleep with the board')
+      console.print(string.format('settings: wake from the serial console is %s', on and 'on' or 'off'))
+    end)
+  end
   -- **I el cable, que fa respirar el vidre** (0.190.162, l'amo: *«Si el T5S3 està carregant batería vull el efecte "breathe" al backight fins
   -- que deixa de carregar. Afegeix un Toggle a l'app Settings->Battery que digui "Breathe while charging"»*): the switch lives on Battery, amb
   -- la cel·la i el cable, que és on una persona que mira la càrrega ja és; el respir i aturar-se són del nucli —el carregador és qui diu si hi
@@ -1150,17 +1159,19 @@ function build()
     breathe_row.checked = false
     refresh_of[breathe_row] = nil
   end
-  check_row(6, 'sleep', 'Sleep when idle', function() return cfg.sleep() == true end, function(on)
-    cfg.sleep(on)
-    say(on and 'The board sleeps when nobody uses it' or 'The board stays awake')
-    console.print(string.format('settings: the idle sleep is %s', on and 'on' or 'off'))
-  end)
+  if sleeps then
+    check_row(6, 'sleep', 'Sleep when idle', function() return cfg.sleep() == true end, function(on)
+      cfg.sleep(on)
+      say(on and 'The board sleeps when nobody uses it' or 'The board stays awake')
+      console.print(string.format('settings: the idle sleep is %s', on and 'on' or 'off'))
+    end)
   -- **I quanta quietud és «inactiu»** (0.190.9, l'amo: *«un selector desplegable … per seleccionar quan es posa en DeepSleep»*):
   -- the same door the minutes of the lock use —a `ui.selector` that opens the card of the system with the three times— i
   -- `cfg.idle` el número que la política llegeix abans d'apagar la placa. Tres i no més —**cinc minuts (el de sèrie), deu i quinze**,
   -- els mateixos tres del pany—, i el que la fila ensenya és el que el sistema ha acceptat (docs/30, docs/45, docs/60).
-  choice_row(6, 'idle', 'Sleep after', IDLE_WORDS, function() return index_of(IDLE_SECONDS, cfg.idle()) end,
-             function(index) cfg.idle(IDLE_SECONDS[index]) end)
+    choice_row(6, 'idle', 'Sleep after', IDLE_WORDS, function() return index_of(IDLE_SECONDS, cfg.idle()) end,
+               function(index) cfg.idle(IDLE_SECONDS[index]) end)
+  end
 
   -- ---- Privacy: **el bloqueig de la pantalla, que és una app i no una barra que desapareix** (0.189.150, l'amo: *«El Toggle
   -- de la pestanya "Privacy" activa que es llenci l'app escollida com lock al inici del sistema i al despertar d'un sleep.

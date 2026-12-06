@@ -19,7 +19,9 @@
 #include "esp32/mesh_node.h"
 #include "esp32/nvs.h"
 
-#if defined(CONFIG_BT_ENABLED) && CONFIG_BT_ENABLED
+// **NimBLE i prou** (0.200.75): with Bluedroid in the build this file is the one that has to say «no», perquè les capçaleres de
+// NimBLE ni existeixen en una banda que no les enllaça. L'A2DP viu a `a2dp.cpp` i no toca res d'aquí (docs/50, docs/80).
+#if defined(CONFIG_BT_ENABLED) && CONFIG_BT_ENABLED && defined(CONFIG_BT_NIMBLE_ENABLED) && CONFIG_BT_NIMBLE_ENABLED
 
 #include <cstdarg>
 #include <cstdlib>
@@ -52,11 +54,11 @@
 // The bond store of the host, which is what makes a pairing survive a power cycle (declared by the host's own `ble_store_config.c`).
 extern "C" void ble_store_config_init(void);
 
-#endif  // CONFIG_BT_ENABLED
+#endif  // CONFIG_BT_NIMBLE_ENABLED
 
 namespace hal {
 
-#if defined(CONFIG_BT_ENABLED) && CONFIG_BT_ENABLED
+#if defined(CONFIG_BT_ENABLED) && CONFIG_BT_ENABLED && defined(CONFIG_BT_NIMBLE_ENABLED) && CONFIG_BT_NIMBLE_ENABLED
 
 namespace {
 
@@ -2061,7 +2063,10 @@ IBluetooth* esp32_bluetooth() {
 
 // **La ràdio per a una cosa que no és el teclat** (0.190.212): the mesh needs the same NimBLE host and nothing offered, o sigui que aquesta
 // porta és `bring_up_the_radio` sense `keyboard_start` i sense anunciar-se com a teclat (docs/50).
-#if CONFIG_BT_ENABLED
+//
+// **I és NimBLE i no qualsevol ràdio** (0.200.75): el que hi ha aquí a sota són les funcions de la pila de NimBLE, o sigui que en una
+// banda amb Bluedroid (l'ATOM Lite de l'A2DP) aquestes tres portes no hi són i han de dir que no, com a la banda sense ràdio.
+#if defined(CONFIG_BT_ENABLED) && CONFIG_BT_ENABLED && defined(CONFIG_BT_NIMBLE_ENABLED) && CONFIG_BT_NIMBLE_ENABLED
 // **Per a qui porta els seus propis serveis** (0.190.217): the stack up and nothing in it, o sigui que el mesh pot registrar els seus GATT i
 // arrencar el servidor sense que el servei del teclat li faci nosa. Qui crida això ha d'acabar amb `esp32_radio_start`.
 bool esp32_radio_for(const char* why) { return the_stack_up(why); }

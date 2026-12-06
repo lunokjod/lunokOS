@@ -20,10 +20,11 @@ que no té un dispositiu torna `nullptr` i la seva capacitat és `false`.
 | `IStorage` | un volum muntat: stat, list, open, read, write, seek, close, remove, mkdir, rename, space, **`flush`** (0.189.18: el que el backend tingui a mig fer; a l'emulador és un `sync()` del PC i a l'ESP32 no n'hi ha cap d'enllaçable, perquè cada fitxer es tanca dins la crida que l'escriu) | ✓ | ✓ | ✓ | ✓ (LittleFS i targeta) | ✓ |
 | `IKeyValue` | claus i valors, exposats com a fitxers a `/nvs`, i **`commit`** (0.189.18: la baixada el demana abans de tallar el corrent, i el backend de la placa ja el fa a cada `set`) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `INet` | la ràdio: connectar, escanejar, provisioning, NTP i una pàgina | ✓ | ✓ | ✓ (provat a la placa) | ✓ (el mateix codi; pendent de provar a la placa) | **la ràdio és de mentida i la pàgina no**: `curl` la baixa de debò (docs/85) |
-| `IPower` | bateria, son, **apagar** (tallar el corrent de debò), velocitat del processador, i si el son profund és una **apagada**; **`can_power_off()`** (0.189.18) diu si la placa té el corrent a la mà **sense intentar-ho**, perquè la baixada no gasti el repòs d'una targeta en una placa que no es pot apagar; **`can_sleep_on_idle()`** (0.190.272) és una altra pregunta —si la política d'oci pot posar-la a dormir— perquè «el son és una apagada» i «el son estalvia la placa» no són el mateix, i confondre-les deixava la T5 sense `Sleep after` | ✓ (son i velocitat; **no es pot apagar**, no té el seu corrent; `on_a_cable()` diu si el `VBUS_GD` del carregador veu una entrada bona) | ✓ (el mateix) | ✓ (bateria i son; el son profund apaga; `power_off` fa **la seqüència del fabricant**: desarma el xip del rellotge, espera 600 ms, baixa la **GPIO23** (panell), la **GPIO5** (ports), la **GPIO2** (corrent principal) i posa el xip a dormir profund, o sigui que només el botó la torna a encendre) | ✓ (la bateria pel **BQ27220** i el cable pel **BQ25896**; el son profund és un son de l'ESP32 i **no** una apagada, però `can_sleep_on_idle` diu que sí; `power_off` talla el **`BATFET`** del carregador i **no pot amb el cable a dins**, que és la regla del fabricant; la baixada posa la llum a zero, baixa els rails del panell i subjecta els resets del tàctil i del LoRa, com el seu `ui_sleep()`) | ✓ (son i velocitat; **no hi ha indicador de bateria** i no es pot apagar) | de mentida (el model del Paper acaba el procés; l'ATOM diu que no) |
+| `IPower` | bateria, son (**només a les plaques que en fan**: `board::sleeps()` és fals als dos ATOM des de la 0.200.75), **apagar** (tallar el corrent de debò), velocitat del processador, i si el son profund és una **apagada**; **`can_power_off()`** (0.189.18) diu si la placa té el corrent a la mà **sense intentar-ho**, perquè la baixada no gasti el repòs d'una targeta en una placa que no es pot apagar; **`can_sleep_on_idle()`** (0.190.272) és una altra pregunta —si la política d'oci pot posar-la a dormir— perquè «el son és una apagada» i «el son estalvia la placa» no són el mateix, i confondre-les deixava la T5 sense `Sleep after` | **velocitat i prou** des de la 0.200.75 (**no dorm**: ni light ni deep, `board::sleeps()` és fals); **no es pot apagar**, no té el seu corrent; `on_a_cable()` diu si el `VBUS_GD` del carregador veu una entrada bona | ✓ (el mateix) | ✓ (bateria i son; el son profund apaga; `power_off` fa **la seqüència del fabricant**: desarma el xip del rellotge, espera 600 ms, baixa la **GPIO23** (panell), la **GPIO5** (ports), la **GPIO2** (corrent principal) i posa el xip a dormir profund, o sigui que només el botó la torna a encendre) | ✓ (la bateria pel **BQ27220** i el cable pel **BQ25896**; el son profund és un son de l'ESP32 i **no** una apagada, però `can_sleep_on_idle` diu que sí; `power_off` talla el **`BATFET`** del carregador i **no pot amb el cable a dins**, que és la regla del fabricant; la baixada posa la llum a zero, baixa els rails del panell i subjecta els resets del tàctil i del LoRa, com el seu `ui_sleep()`) | ✓ (son i velocitat; **no hi ha indicador de bateria** i no es pot apagar) — el Koala **sí que dorm** (0.200.75) | de mentida (el model del Paper acaba el procés; **els dos models d'ATOM no dormen**, `Model::sleeps`) |
 | `ILed` | un llum o una tira: quants n'hi ha, el sostre del canal, pintar | 1 | 25 | — (no en té) | 1 (LED verd a GPIO5, només encès/apagat) | el del model: 1, 25, 0 o 1 |
 | `IInput` | les tecles: quantes n'hi ha, si una és premuda i quant fa | ✓ (1) | ✓ (1) | ✓ (3) | — (cap tecla; el botó és RST) | ✓ (les del model) |
 | `IImu` | acceleració, gir i temperatura del xip inercial | — | ✓ | — | — | de mentida |
+| `IA2dp` | **la ràdio que envia so** (0.200.75): buscar els altaveus del Classic, lligar-s'hi i compondre el to que sona —mai rebre'n, que seria el costat *sink* i aquest build no el porta— | ✓ (**només la banda de Bluedroid**, `m5-atom-lite-bluedroid-idf`; la resta de bandes tornen `nullptr` i la taula `a2dp` de Lua no hi és) | — | — | — | — |
 | `ISensor` | l'aire: temperatura i humitat relatives | — | — | ✓ (**SHT30**, a la I2C interna; es mesura quan es demana i no té estat) | — | de mentida (el model del Paper) |
 | `ISurface` (sobre un `IDisplay` buit) | la pantalla: la mida, els modes de pintat i l'espera de la tinta | — | — | ✓ (e-ink **IT8951E**, amb `init`, `du`, `gc16`, `gl16`, `glr16`, `gld16`, `du4` i `a2` i la línia `engine flag` del log) | — | ✓ (el vidre del model, amb `--display` i la finestra amb `--gui`, docs/85) |
 
@@ -59,6 +60,9 @@ class IPlatform {
   virtual ILed* led() = 0;
   virtual IInput* input() = 0;
   virtual IImu* imu() = 0;
+  // **La ràdio que envia so** (0.200.75): no és una funció pura perquè gairebé cap placa no la té, i una banda que no la
+  // porta no ha d'escriure res —la mateixa regla del LoRa i el GPS, amb un `nullptr` com a resposta per omissió— (docs/30, docs/50).
+  virtual IA2dp* a2dp() { return nullptr; }
 };
 ```
 
@@ -1109,6 +1113,143 @@ mesh: 1 device(s) in this board's network
   el metre no té pany. Una escriptura des d'allà es barallaria amb el `stats` del nucli, i un comptador que es trenca és pitjor que un de
   fosc: el que es compta és el **torn que la tecla desvetlla**, que ja és a `kernel.loop` i a `queue.wait`.
 
+## L'A2DP: la ràdio que envia so (0.200.75)
+
+L'amo: *«en aquest usarem bluedroid enlloc de nimble, usarem A2DP per enviar tons a un altaveu bluetooth»*. És la primera ràdio
+d'aquest projecte que **no és un teclat ni una xarxa**, i el que canvia no és una opció: és la pila sencera.
+
+### Per què una banda nova i no una opció de l'ATOM
+
+- **NimBLE no té Classic en aquesta IDF.** L'A2DP és un perfil del **Classic Bluetooth**, i el host que el porta és Bluedroid
+  (`esp_a2d_source_*`). El `BT_CLASSIC_ENABLED` de la Kconfig depèn de `BT_BLUEDROID_ENABLED` i d'`IDF_TARGET_ESP32`, i prou: al
+  S3 no existeix. O sigui que un build no pot tenir el teclat de NimBLE i l'A2DP alhora, i per això el mateix xip té **dues
+  bandes**: `m5-atom-lite-idf` (NimBLE, la de sempre) i `m5-atom-lite-bluedroid-idf` (aquesta) (docs/80).
+- **El controlador va en mode doble (BTDM)** encara que aquí no s'usi el BLE: el `wifi_provisioning` de la IDF té una part BLE
+  que crida `esp_ble_gatts_*`, i aquests símbols només existeixen si el *host* compila la meitat BLE —amb el host a mitges
+  l'enllaç falla amb mitja dotzena de `undefined reference`, comprovat compilant—. Amb el host sencer i el controlador a mitges
+  la pila no queda en la combinació que el fabricant suporta: el que es paga és **un** enllaç BLE (`BTDM_CTRL_BLE_MAX_CONN=1`) i
+  el que s'estalvia és una arrencada que ningú ha pogut provar.
+- **El que costa**: 33,0 % de RAM estàtica i 93,3 % de flash de la ranura de 2,5 MB, contra 28,3 % i 86,9 % de la banda de
+  NimBLE. Els números i el que queda lliure són a docs/75.
+
+### El que fa el driver, i el que no
+
+| Peça | On viu | Per què |
+|---|---|---|
+| La pila (controlador → Bluedroid → GAP → A2DP) | `lib/hal_esp32/src/a2dp.cpp` | És del xip i no de la placa: el mateix codi serviria qualsevol ESP32 amb Classic |
+| El generador del to | el mateix fitxer, dins el callback d'ompliment | La pila el crida **des de la seva tasca** quan vol més mostres, i entrar a l'intèrpret des d'allà seria demanar-li al torn una cosa que la tasca de la ràdio no pot esperar (docs/30) |
+| El repòs quan l'app que el va fer sonar ja no hi és | `lib/kernel/src/a2dp.cpp` (`poll`) | Una ràdio que envia xiu-xius a un saló buit és pitjor que una ràdio encesa, i una app que mor no pot callar-se sola |
+| Els mots del prompt (`bt` en mode source) | `lib/kernel/src/shell.cpp` | És la mateixa comanda que el teclat de l'ATOM, amb un altre costat |
+
+### Tres coses que es van aprendre de la font del fabricant
+
+- **El nom d'un aparell no arriba com a propietat.** En aquesta pila el resultat d'una exploració porta **tres** propietats —la
+  classe, el senyal i l'EIR— i la del nom (`ESP_BT_GAP_DEV_PROP_BDNAME`) no la posa mai (`btc_gap_bt.c`, `BTA_DM_INQ_RES_EVT`).
+  O sigui que mirar-la seria una branca que no s'executa mai.
+- **I l'EIR no és una cadena**: és una llista d'articles `[llarg][tipus][dades]`, i el nom és l'article de tipus **0x09** (sencer)
+  o **0x08** (curt). Copiar el bloc sencer dona un nom que comença per un byte de llargada —i és el que es veuria a la llista—, o
+  sigui que es camina article a article, com diu el *Supplement to the Bluetooth Core Specification*.
+- **L'aparellament és *Just Works***: capacitat d'entrada/sortida cap i PIN variable, que és el que un altaveu pot respondre
+  perquè no té teclat on posar-hi un número. Sense dir-ho, la pila demana un aparellament que ningú pot respondre i l'enllaç es
+  queda a mig fer.
+
+### L'aixeta del so
+
+1. L'enllaç puja i l'esdeveniment diu `CONNECTED`: el driver **pregunta** si el canal de mitjans és a punt
+   (`ESP_A2D_MEDIA_CTRL_CHECK_SRC_RDY`) —no el pot obrir a cegues—.
+2. La resposta arriba com un `MEDIA_CTRL_ACK`, i llavors sí: `ESP_A2D_MEDIA_CTRL_START`.
+3. La pila comença a demanar PCM, i el generador l'omple. **Sense to, el buffer va en silenci i no s'atura el corrent**: un
+   enllaç que s'obre i es tanca per cada to és una pila que no acaba de sonar mai.
+4. `tone(hz, ms)` compta les mostres que queden; quan arriba a zero el buffer es queda en silenci sol. `tone(hz, 0)` no s'acaba:
+   el para `silence()` o el torn del nucli.
+
+**La ona és quadrada**, i no per mandra: una quadrada és un comptador i una comparació —`2^32 · f / 44100` és el pas de la fase
+en coma fixa de 32 bits, i el desbordament és la volta de l'ona—, o sigui que no cal cap taula ni coma flotant per fer sonar un
+número exacte, i el que se sent és la freqüència. El nivell és **mig recorregut** (8 000 de 32 767) perquè un to a tot el
+recorregut retalla al conversor i sona a distorsió.
+
+### Dues tasques i cap pany
+
+El que hi ha a `a2dp.cpp` s'escriu des de la tasca de la pila (els callbacks) i es llegeix des del torn del nucli, i tot el que
+les dues toquen és **un número d'una paraula** (`l'estat`, els comptadors del to) o una fila que només canvia mentre l'exploració
+és en marxa —i una persona llegeix la llista quan ja s'ha aturat—. Un pany aquí seria un pany que la tasca del so hauria d'agafar
+per cada mostra, o sigui un bloqueig al camí dels altaveus per protegir un nom.
+
+### La memòria, que en aquesta banda és la que decideix (après a la placa, 6/12)
+
+- **La font de so és el Bluetooth d'aquesta banda**, o sigui que passa pel mateix camí que el teclat de l'ATOM: si
+  `esp_bt_controller_init` (o Bluedroid, o la font) torna `ESP_ERR_NO_MEM`, el servei del nucli demana el **reinici en silenci** —el
+  cartell `Please wait`, la pàgina desada, una sola oportunitat— i l'arrencada que ve la torna a provar amb el heap buit. El driver
+  diu si el que va faltar era memòria amb `last_refusal_was_memory()`, i el commutador de Bluetooth dels ajustos encén la font
+  d'aquesta banda i no el teclat (docs/30, docs/75).
+- **Dos enllaços ACL i no un** (`CONFIG_BTDM_CTRL_BR_EDR_MAX_ACL_CONN=2`, el valor del fabricant): amb un de sol, un segon intent de
+  lligar-s'hi mentre el primer enllaç encara es tancava el rebutjava **el nostre** controlador amb `HCI_ERR_MAX_NUM_OF_CONNECTIONS`
+  (0x09), i la pila ho deia com `SDP - Rcvd conn cnf with error: 0x9` i `BTA_AV_OPEN_EVT::FAILED status: 2` (`BTA_AV_FAIL_SDP`).
+  1,2 KB de DRAM perquè un reintent no caigui sol.
+- **Les dues xifres al registre**: abans de demanar la pila es diu què hi ha (`B free, N in one piece`) i, quan puja, què ha quedat i
+  quant n'ha costat. És el número que la propera placa es pregunta abans de provar-ho (docs/75).
+
+### El que aquesta banda no fa
+
+- **No és un receptor** (`sink`): ni el driver ni el `bt` el porten, i un `bt sink` és una negativa amb el motiu.
+- **No hi ha AVRCP**, o sigui que la placa no mana el volum de l'altaveu ni li diu què sona; i **no hi ha selector de còdec**:
+  el que la pila negocia és SBC, que és l'únic que aquesta IDF porta com a font.
+- **No s'ha provat amb un altaveu de debò**: aquesta sessió no té ni la placa ni el port (i el port és de l'amo). El que està
+  comprovat és que la banda compila i que la pila s'enllaça sencera; el primer `run speaker` a la placa és el que ho dirà.
+
+### El que la placa ha ensenyat del to (6/12, 0.200.75)
+
+- **El to del prompt no es calla sol**: `bt tone 1000 1000` surt del prompt, on **no hi ha cap pàgina al davant**, i la primera versió
+  el callava al torn següent —el to durava zero i el que arribava als cascos era silenci, amb el corrent obert i tot—. El que es
+  recorda és si el to el va demanar una **pàgina**; la regla («un to no sobreviu a l'app que el va fer sonar») segueix valent només
+  per a ella, i el del prompt el para `bt silence` o el seu propi `ms`.
+- **El corrent s'obre amb el primer to i es tanca quan s'ha acabat**: obrir-lo costa el codificador SBC i els seus búfers de TX
+  —`osi_malloc(4096+16)` per paquet, i a la placa un enllaç sense cap to va deixar una app sense memòria per arrencar—, o sigui que un
+  altaveu enllaçat i en silenci costa l'enllaç i res més.
+- **El `STOP` es demana una vegada**: és asíncron i l'estat no canvia fins que la pila contesta, o sigui que demanar-lo a cada torn
+  omplia la cua (`un-acked a2dp cmd: 3`) i deixava el `bta_av_str_stopped: audio_open_cnt=1` al registre. I un to que arriba mentre
+  s'estava tancant **el torna a obrir**.
+- **El que ha viatjat es diu**: en obrir el corrent s'escriuen les dues xifres del heap (`54 328 B free, 49 152 in one piece`) i en
+  tancar-lo, **quants bytes de PCM ha xuclat l'encodificador i en quantes crides**. Un to que sona i un corrent que no ha portat ni un
+  byte es veuen iguals des de fora —cap so— i volen arreglar-se al revés (docs/75, docs/95).
+- **I el nom de l'aparell no es perd en lligar-se per adreça**: `bt connect aa:bb:…` deixava `sink: (no name)` d'un altaveu que
+  l'exploració ja havia batejat; ara el nom es busca a la llista.
+
+### La melodia, i per què es toca des del prompt (0.200.79)
+
+**L'app i la font no hi caben alhora en aquest xip, i està mesurat**: la placa té **181,1 KB** de heap; amb la font encesa en queden
+**59,0 KB**, i el pic d'un intèrpret de Lua en aquesta banda és de **54,3 KB**. El que queda per al codificador SBC són 4,7 KB quan en
+vol uns setze, i el `min free heap` del registre va arribar a **624 B**. No és un problema d'ordre: és que falten uns quinze kilobytes.
+
+Els camins per recuperar-los i per què no s'han pres (encara): el **BLE del host** no es pot treure perquè `protocomm_ble.c` es compila
+sempre que hi hagi Bluedroid (`if(CONFIG_BT_BLUEDROID_ENABLED)` a `components/protocomm/CMakeLists.txt`) i sense els seus símbols
+l'enllaç falla; els **búfers del codificador** (4 × 4 112 B) els fixa la IDF; i **fer l'intèrpret més barat** vol dir registrar les
+taules de l'API a demanda, que és una cirurgia al cor de `luabind` i s'ha de provar a la placa.
+
+**El que sí que hi cap és la melodia com a dada**: `bt play elise` llegeix `/apps/elise/res/tune.txt` —una línia `<nota> <setzens>`, i
+les línies que comencen per `#` són comentaris—, en fa passos i els dona al driver, que **els camina dins la tasca del so** (el callback
+d'ompliment compta mostres i canvia de nota quan toca, amb el noranta per cent del temps sonant i el deu per cent de forat). O sigui que
+el prompt torna de seguida, el to s'atura sol al final, i la mateixa melodia la llegeix l'app `elise` amb `fs.read`: **una sola còpia**
+(docs/30, docs/75).
+
+### El volum, que és el de dins i no el de fora (0.200.80)
+
+`a2dp.volume(p)` i `bt volume [0-100]` mouen **l'amplitud de l'ona dins les mostres** —de 0 a 32 000 de 32 767, o sigui que el 100 % es
+queda una mica per sota del fons perquè una quadrada a tot el recorregut retalla—, no el botó de l'altaveu: no hi ha AVRCP en aquest
+build, i per tant aquesta placa no pot girar el potenciòmetre de l'altre costat del fil (docs/50).
+
+**El número es desa** al magatzem (`bt/vol`) quan el driver l'accepta, i el `boot` del servei el torna a posar a la font quan la troba: és
+una decisió de la persona i no un número del driver, com el commutador del Bluetooth. El de sèrie és el **25 %** que abans hi havia
+escrit a mà (`8 000`), i el nivell es recalcula a l'instant, o sigui que un `bt volume` amb una melodia a mig fer es nota de seguida.
+
+### Les tres apps que fan servir aquesta API
+
+`speaker` (buscar i lligar), `tones` (fer sonar) i `elise` (una melodia), totes tres de shell i sense pàgina: el que una persona
+llegeix és el port (docs/40). **`elise` toca el tema d'inici de *Für Elise*** —Beethoven, 1810, o sigui de domini públic— com aquells
+programes de QBasic feien amb un `PLAY` darrere l'altre: **una nota alhora**, amb la mà esquerra intercalada i el tot escrit en
+**setzens de 150 ms**, que és el que fa que la melodia soni com la recorda tothom amb un sol to. `-2` la toca dues vegades, `-f` i `-s`
+mouen el tempo, i una línia buida o `stop` acaben l'app (l'amo: *«fes una app que toqui Para elisa amb tons»*).
+
 ## Una pàgina, amb TLS, sense parar el sistema
 `http_get_start` no baixa res: desa l'adreça i aixeca una tasca de **10 240 B** de pila, que és qui fa
 la feina. El nucli pregunta `http_poll` a cada torn i dona la resposta com a promesa.
@@ -1178,7 +1319,7 @@ la feina. El nucli pregunta `http_poll` a cada torn i dona la resposta com a pro
   el baud del seu rellotge font, i `UART_SCLK_DEFAULT` és l'**APB** — el mateix que el DFS mou. El PAL la declara amb **REF_TICK**
   (1 MHz, que la IDF manté quan l'APB canvia) a l'ESP32 i amb el **cristall** a l'S3; 115 200 sobre 1 MHz és un divisor de 8,68 que el
   perifèric accepta amb la part fraccionària (docs/60).
-- **I sí que hi ha DFS des de la 0.190.175** (abans aquesta línia deia el contrari): `CONFIG_PM_ENABLE` és a les sis bandes i el
+- **I sí que hi ha DFS des de la 0.190.175** (abans aquesta línia deia el contrari): `CONFIG_PM_ENABLE` és a les set bandes i el
   rellotge el mou `esp_pm` entre un **terra** i un **sostre** que li diu `power::apply_the_range`. El xip manté el tick, l'APB i els
   PLLs en pas quan canvia, i els drivers de **SPI master, I2C, I2S i SDMMC agafen el seu lock d'APB** durant la transacció, o sigui
   que el vidre, el tàctil, el panell de la T5S3 i la targeta no noten el canvi. **I el son lleuger automàtic, des de la 0.190.178,
@@ -1934,11 +2075,19 @@ en el mateix número, el son lleuger continua igual i el que desapareix és el v
 | Expansió | Un port Grove I2C (G26/G32) |
 | Rellotge | Només el del SoC; el RTC del son és l'RC intern |
 | Consola | Pont USB-sèrie, `/dev/ttyUSB*` |
+| Son | **Cap** (0.200.75): ni lleuger, ni profund, ni becaina. `board::sleeps()` és fals i no hi ha `kCapSleepLight` ni `kCapSleepDeep` |
 
 Conseqüències que aquesta placa imposa:
 
 - És el **pitjor cas de memòria**: tot el que es mesuri aquí és el terra del sistema (docs/75).
 - És el **cas sense pantalla**: tots els camins de «capacitat absent» es proven aquí primer.
+- **I el cas sense son** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat, les crides de shell son
+  mokups i les crides lua retornen false. El sistema i els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): el xip en
+  sabria, però aquesta placa no el fa servir i **ho diu tota la cadena** —les capacitats no porten les dues fondàries, `sleep` del prompt
+  respon `this board has no light sleep: it does not sleep at all`, `power` diu `sleep: none` i `wake from: none`, `power.caps()` de Lua
+  torna fals a les dues, la política d'oci no hi baixa i **la pestanya Battery de Settings no ensenya cap de les quatre files del son**
+  (docs/30, docs/60). El pany del son automàtic de la IDF tampoc no s'obre (`light_sleep_enable` és fals), o sigui que el xip no
+  s'adorm entre torns ni amb el tickless engegat.
 - **El Grove és I2C lliure**: si cal provar el camí d'un xip RTC de debò, s'hi pot posar un mòdul sense
   canviar de placa.
 
@@ -2475,6 +2624,16 @@ ha, i el gir és el mateix mapa de pàgina que fa aquest fitxer. El que faltava 
 - l'exemple dels setze grisos fa **`epd_clear()` abans** de `MODE_GC16`, i és el que posa el paper blanc que la taula suposa;
 - la **VCOM** és 1560 mV a la seva NVS i **ajustable des del seu menú de fàbrica** (0 a 5,1 V, passos de 10 mV): és un
   número per unitat, i per això `panel vcom <mv>` l'exposa.
+
+**I la taula de conversió d'un kilobyte i no de 64** (0.200.73, l'amo: *«l'app Moonlight tampoc pot: no room for the download
+task»*). `epd_init` demanava `EPD_LUT_64K` a l'ESP32-S3 i **epdiy no la fa servir**: `epd_hl_update_area` pinta una imatge de
+diferències (`MODE_PACKING_1PPB_DIFFERENCE`), i per a aquell mode `calculate_lut` crida `waveform_lut_S3_VE` —que escriu **256
+entrades de quatre bytes, 1 024 B**— i `get_lut_function` torna `calc_epd_input_1ppB_1k_S3_VE`, que llegeix aquells 1 024 B. La
+llibreria ho diu ella mateixa: *«Using optimized vector implementation on the ESP32-S3, only 1k of %d LUT in use!»*
+(`lib/epdiy/src/render.c:162`). O sigui que els 64 KiB que es demanaven eren **seixanta-tres kilobytes de RAM interna que no llegia
+ningú**, en la placa on la RAM interna és justament el que falta. Amb `EPD_LUT_1K` el camí de pintar és el mateix codi i la placa
+recupera 63 KiB: el registre que deia `no room for the download task (18247 B free)` passa a tenir de sobres per a la tasca de
+10 KB de la descàrrega (docs/75, docs/95).
 
 **I el TPS65185, revisat sencer** (0.190.285). El valor és **1560 mV** i és **el mateix que fan servir els dos exemples del
 fabricant** (`display_bw_cycle` i `display_test`, tots dos amb `epd_set_vcom(1560)`, `epd_board_v7`, `ED047TC1`,
@@ -3716,7 +3875,7 @@ cap pintada més, i desapareix amb ella quan una app demana el vidre sencer. La 
   sencer de la 0.136.0 amb el pany posat, i el que tanca és **aquesta targeta**: el gest que l'obre comença **a la
   franja**, o sigui que sense franja no hi ha targeta, i sense targeta no hi ha la creu que tanca l'app del davant ni la
   fletxa que torna a la vista de sota. És el que necessita una pantalla de bloqueig —`apps/device_lock`, que és l'única
-  app amb `"admin": true` avui—: una porta que es deixa obrir amb un gest del sistema no és una porta. **El pany no és una
+  app amb el permís `admin` avui—: una porta que es deixa obrir amb un gest del sistema no és una porta. **El pany no és una
   manera de tancar el sistema**: la tecla de la placa i el final de l'app el tornen a obrir, perquè una placa que es
   quedés sense franja i sense pàgina no la pot fer servir ningú (docs/30, docs/40).
 - **I els tres tocs que tanquen l'app també es poden cedir** (0.189.101): el sistema pren el `triple` de la cua abans que la

@@ -163,6 +163,28 @@ void test_time_now_ms_moves_with_the_seconds(void) {
   luabind::stop();
 }
 
+// **El rellotge que no salta** (0.200.73): `time.now()` is zero on a board that has never been told the hour, and then no app can
+// know how long ago something happened —which is what left the Weather asking for two pages at every opening until the board had
+// no room for the download task—. `time.mono_ms()` is the other clock: it counts since the board came up, it moves on its own, and
+// **it does not care what a person sets the hour to** (docs/30, docs/60).
+void test_time_mono_ms_counts_and_ignores_the_hour(void) {
+  pal::init();
+  hal::IClock* clock = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock);
+  TEST_ASSERT_TRUE(clock->set_epoch_ms(0));
+  TEST_ASSERT_TRUE(luabind::start(test_boot(), kGenerousLimit));
+  TEST_ASSERT_TRUE(run("local a = time.mono_ms()\n"
+                       "assert(type(a) == 'number', tostring(a))\n"
+                       "sys.delay(20):await()\n"
+                       "local b = time.mono_ms()\n"
+                       "assert(b >= a, 'the monotonic clock went back')\n"
+                       "assert(b - a >= 10, 'the monotonic clock did not move')\n"
+                       "time.set(1767225600)\n"
+                       "local c = time.mono_ms()\n"
+                       "assert(c >= b, 'setting the hour moved the monotonic clock')"));
+  luabind::stop();
+}
+
 // **`time.epoch` és la inversa de `time.date`, i només accepta dies que existeixen** (0.189.142): the page of the settings
 // offers the thirty-first of every month, and a call that turned the thirty-first of February into the second of March would
 // set the clock to a day nobody asked for and say the one they did. **El febrer el compta la regla del calendari i no un
@@ -1746,6 +1768,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_time_without_an_epoch_says_none);
   RUN_TEST(test_time_now_is_the_platform_clock);
   RUN_TEST(test_time_now_ms_moves_with_the_seconds);
+  RUN_TEST(test_time_mono_ms_counts_and_ignores_the_hour);
   RUN_TEST(test_time_epoch_is_the_inverse_of_date_and_refuses_a_day_that_does_not_exist);
   RUN_TEST(test_time_leap_is_counted_from_the_date_and_cannot_be_set);
   RUN_TEST(test_time_caps_says_where_the_epoch_comes_from);

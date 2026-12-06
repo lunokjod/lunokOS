@@ -40,6 +40,12 @@ enum class Strings : uint8_t {
 Strings get_strings(const char* text, size_t len, const char* key, char out[][kStringItemCap], size_t max,
                     uint32_t& count, uint32_t* total = nullptr);
 
+// **The same list, joined into one word with commas between the names** (0.200.81): a manifest that only asks "is this
+// name in it" —the globals an app asks of the machine— pays one block of a hundred and twenty-eight bytes instead of a
+// table, and the two readers of a list walk the same items (docs/40, docs/75). `count`, when the caller wants it, is how
+// many names the list has; a list that does not fit in `cap` is `kTooMany`, and what did fit is still in `out`.
+Strings get_names(const char* text, size_t len, const char* key, char* out, size_t cap, uint32_t* count = nullptr);
+
 // Same for a number with no fractional part.
 bool get_int(const char* text, size_t len, const char* key, long& out);
 

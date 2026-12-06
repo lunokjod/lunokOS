@@ -1,9 +1,10 @@
 {
   "title": "Calculator",
   "author": "@lunokjod",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "entry": "calculator.lua",
   "boards": ["esp32"],
+  "permissions": ["app", "console", "sys", "touch", "ui"],
   "icon": "res/icon.png",
   "description": "A pocket calculator on the glass: the four operations, the digits, the point and the answer, painted by hand so that a key is a box and not a control."
 }

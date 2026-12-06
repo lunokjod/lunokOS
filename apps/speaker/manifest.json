@@ -1,0 +1,10 @@
+{
+  "title": "Speaker",
+  "author": "@lunokjod",
+  "version": "0.1.0",
+  "entry": "speaker.lua",
+  "icon": "res/icon.png",
+  "boards": ["m5stack-atom"],
+  "permissions": ["app", "a2dp", "console", "sys"],
+  "description": "Finds a Bluetooth speaker or a pair of headphones and links this board to it, from the shell and with no page. run speaker looks around for five seconds and lists what answered, with its address and its signal; run speaker -2 links to the second of the list; run speaker -aa:bb:cc:dd:ee:ff links to one by its address without using the air at all. The radio is the A2DP source of this ATOM Lite —the maker's stack with the Classic half— so the sound goes from the board to the speaker and never the other way: a board of any other kind says it cannot send sound and stops."
+}

@@ -1,5 +1,6 @@
 // Where the settings of an app are kept, and which unit is behind `/cfg`.
 #include "kernel/meter.h"
+#include "kernel/a2dp.h"
 #include "kernel/bluetooth.h"
 #include "kernel/cfg.h"
 
@@ -101,6 +102,10 @@ const char kTouchWakeKey[] = "touchwake";
 const char kNapKey[] = "nap";
 // **El teclat de Bluetooth, que és una altra porta i un altre commutador** (0.190.180) (docs/30, docs/50).
 const char kBtKey[] = "bt";
+// **I el volum dels tons** (0.200.80): una decisió de la persona i no un número del driver, o sigui que es desa com el commutador del
+// Bluetooth i no es perd a cada reinici (docs/30, docs/70).
+const char kBtVolumeKey[] = "vol";
+const uint8_t kVolumeDefault = 25;
 // **La clau `btmode` ja no es llegeix** (0.191.0): hi havia hagut un mode a triar —`keyboard`, `mouse` o `both`— i la placa publica sempre
 // les dues coses, o sigui que la paraula que hi hagi a la botiga no és de ningú. No s'esborra perquè no cal tocar el que ja hi és, i una
 // placa que ve d'una versió anterior no ha de fer res (docs/30, docs/50).
@@ -458,6 +463,15 @@ bool remember_nap_on() {
   return keep(kNapKey, word);
 }
 
+uint8_t g_bt_volume = kVolumeDefault;
+
+bool remember_bt_volume() {
+  if (g_nvs == nullptr) return false;
+  char text[8];
+  snprintf(text, sizeof(text), "%u", static_cast<unsigned>(g_bt_volume));
+  return keep(kBtVolumeKey, text);
+}
+
 bool remember_bt_on() {
   if (g_nvs == nullptr) return false;
   const char* word = g_bt_on ? kOn : kOff;
@@ -806,6 +820,15 @@ void boot(hal::IPlatform& platform) {
         } else {
           log_printf(pal::kLogWarn, "CFG", "sleep '%s' is not on or off; the board keeps its own policy", raw_sleep);
         }
+      }
+      // **I el volum**, que és el número del costat (docs/30, docs/70).
+      char raw_vol[8] = {0};
+      size_t vol_len = 0;
+      if (g_nvs->get(kNamespace, kBtVolumeKey, raw_vol, sizeof(raw_vol) - 1, vol_len) && vol_len > 0 &&
+          vol_len < sizeof(raw_vol)) {
+        raw_vol[vol_len] = '\0';
+        const long asked = strtol(raw_vol, nullptr, 10);
+        if (asked >= 0 && asked <= 100) g_bt_volume = static_cast<uint8_t>(asked);
       }
       char raw_bt[8] = {0};
       size_t bt_len = 0;
@@ -1269,6 +1292,16 @@ bool nap_on() { return g_nap_on; }
 // Settings ha de poder encendre el ràdio i no esperar la propera arrencada (docs/30, docs/50).
 bool bt_on() { return g_bt_on; }
 
+uint8_t bt_volume() { return g_bt_volume; }
+
+// **El que es desa és el que el driver ha pres**: the percentage is checked by the driver —100 is the most it sends—, o sigui que un
+// número que no és d'aquest món no queda desat com si ho fos (docs/30, docs/50).
+bool set_bt_volume(uint8_t percent) {
+  if (percent > 100) return false;
+  g_bt_volume = percent;
+  return remember_bt_volume();
+}
+
 // **El commutador de la ràdio del wifi** (0.190.221): el que hi ha desat, i res més; qui l'encén és `set_wifi_on`, que és el que el prompt
 // i la targeta criden (docs/30, docs/50).
 bool wifi_on() { return g_wifi_on; }
@@ -1340,15 +1373,26 @@ bool set_nap_on(bool on) {
   return remember_nap_on();
 }
 
-// **El teclat s'encén i s'apaga aquí mateix**: `bt::start` obre el ràdio i en diu el preu al registre, i una placa que no en té només
+// **El Bluetooth s'encén i s'apaga aquí mateix**: `bt::start` obre la ràdio i en diu el preu al registre, i una placa que no en té només
 // desa el commutador, que és el que fa que l'ajust no es refusi a una placa que no en sap (docs/30, docs/50).
+//
+// **I en aquesta banda el Bluetooth és la font de so** (0.200.75): el mateix commutador, el mateix ajust i el mateix reinici en silenci quan
+// no hi cap, però el que s'encén és la pila de Bluedroid amb l'A2DP i no el teclat de NimBLE —que en aquest build no hi és—. Sense això, el
+// commutador dels ajustos d'aquesta placa no encendria res i el reinici per falta de memòria no tindria a qui tornar a donar la segona
+// oportunitat (docs/30, docs/50, docs/75).
 bool set_bt_on(bool on) {
   const bool was = g_bt_on;
+  const bool the_source = a2dp::is_the_bluetooth_radio();
   g_bt_on = on;
   if (on && !was) {
-    if (!bt::start(nullptr)) g_bt_on = false;
+    const bool started = the_source ? a2dp::start(nullptr) : bt::start(nullptr);
+    if (!started) g_bt_on = false;
   } else if (!on && was) {
-    bt::stop();
+    if (the_source) {
+      a2dp::stop();
+    } else {
+      bt::stop();
+    }
   }
   return remember_bt_on();
 }

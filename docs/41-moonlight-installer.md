@@ -14,7 +14,7 @@ haurás de marcar-la amb un fons diferent»*.
 | `apps/moonlight/json.lua` | el lector de JSON que el Jellyfin ja porta |
 | `apps/moonlight/res/` | `icon.png` (94) i `icon-source.png` (el mestre de 448); `res/icon/` té **cada versió del dibuix** i `passos.txt` |
 
-**És una app d'administrador** (`"admin": true`) i no una comanda: la comanda `repo` fa aquest treball des del prompt amb el
+**És una app d'administrador** (`admin` als `permissions` del manifest) i no una comanda: la comanda `repo` fa aquest treball des del prompt amb el
 nucli a la mà, i aquí el fa una pàgina amb les portes que una app té —`http`, `fs` i la taula `admin`—. És el que fa que
 instal·lar i desinstal·lar es puguin fer des del vidre (docs/30, docs/70).
 

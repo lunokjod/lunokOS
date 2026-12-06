@@ -87,7 +87,9 @@ bool lua_info(const char* id, luabind::AppInfo& out, char* why, size_t why_cap) 
   }
   out.launcher = entry.launcher;
   out.on_card = entry.on_card;
-  out.works_here = entry.works_here;
+  // **Whether this board can run it at all** (0.200.81): the boards it names and the tables it asks for, which is the
+  // question a launcher's grid asks of every row before it paints it (docs/30, docs/40).
+  out.works_here = runs_here(entry);
   return true;
 }
 
@@ -126,6 +128,14 @@ bool lua_run(const char* id, bool back, const char* flags, const char* path, cha
     say(why, why_cap, text);
     return false;
   }
+  // **And an app that asks for a table this build cannot make** (0.200.81): it says which one, because the app is on the disk
+  // and the reason is not a suspicion (docs/30, docs/40).
+  if (!entry.tables_here) {
+    char text[128];
+    snprintf(text, sizeof(text), "%s %s", id, entry.why_not);
+    say(why, why_cap, text);
+    return false;
+  }
   return shell::ask_run(id, back, flags, path, why, why_cap);
 }
 
@@ -147,7 +157,7 @@ bool take_the_opener(const Entry& entry, void* context) {
   OpenerWalk* walk = static_cast<OpenerWalk*>(context);
   if (walk == nullptr || walk->found) return false;
   if (entry.opens_count == 0) return true;
-  if (!entry.works_here) return true;
+  if (!runs_here(entry)) return true;
   if (!handles(entry, walk->ext)) return true;
   snprintf(walk->id, walk->id_cap, "%s", entry.id);
   snprintf(walk->flags, walk->flags_cap, "%s", entry.opens_arg);

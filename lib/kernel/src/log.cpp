@@ -24,7 +24,16 @@ namespace {
 
 // **Quatre kilobytes des de la 0.192.95** (l'amo: *«Amplia el log a 4Kb»*): el doble de línies al mateix bloc, que en una PSRAM de set
 // megabytes no és res i en un diagnòstic és mitja tarda (docs/30, docs/75).
-const size_t kRingBytes = 4096;
+//
+// **I un kilobyte a les tres bandes de l'ATOM** (0.200.75, l'amo: *«el log ring en la serie m5-atom(lite/bluedroid/matrix) ha de ser
+// d'1kb no 4»*): four kilobytes are free on a board with PSRAM —they are not even DRAM, they come from `extra_memory()`— i en un xip de
+// 327 KB sense memòria extra són un bloc que el registre es queda per sempre. El número el diu l'entorn (`-DLUNOK_LOG_RING_BYTES`) i no
+// un `#ifdef` de placa: la meitat que decideix és la mateixa que decideix si hi ha memòria extra, i una banda nova només ha de dir la
+// seva xifra a `platformio.ini` (docs/30, docs/75, docs/80).
+#ifndef LUNOK_LOG_RING_BYTES
+#define LUNOK_LOG_RING_BYTES 4096
+#endif
+const size_t kRingBytes = LUNOK_LOG_RING_BYTES;
 // **The line of the ring is the line of the formatter** (0.189.139): a hundred and ninety-two, the one `hal::logf` writes, or a line
 // that fits there would be cut here a second time (docs/30).
 const size_t kLineBytes = 192;

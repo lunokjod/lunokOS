@@ -280,10 +280,38 @@ size_t read_host_file(const char* path, char* out, size_t cap) {
 // One app on the disk: a directory with a manifest and its entry file. The entry
 // file is named by the caller because a manifest that lives in the repository
 // names its own, and a test that renamed it would be testing another app.
+// **The permissions an app of the tests asks for, when the case is not about them** (0.200.81): every table this build can
+// always make and not one of the four that only exist where the board carries the radio, and no `admin` —a case that wants the
+// administrator's pack says its own list—. The subject of a case here is never what an app was allowed to reach, and a case
+// that is about the list writes its own (docs/40).
+const char kEveryPermission[] =
+    "\"permissions\":[\"Promise\",\"alarm\",\"app\",\"apps\",\"bt\",\"button\",\"cfg\",\"console\","
+    "\"crypto\",\"env\",\"epub\",\"fs\",\"http\",\"imu\",\"json\",\"led\",\"net\",\"power\",\"qr\","
+    "\"rle\",\"sensors\",\"serial\",\"sys\",\"term\",\"tick\",\"time\",\"touch\",\"ui\"]";
+
+// The manifest with that list in it, unless the case wrote its own.
+const char* ask_for_every_table(const char* manifest, char* out, size_t cap) {
+  if (manifest == nullptr) return manifest;
+  if (strstr(manifest, "\"permissions\"") != nullptr) return manifest;
+  const char* close = strrchr(manifest, '}');
+  if (close == nullptr) return manifest;
+  const size_t before = static_cast<size_t>(close - manifest);
+  if (before + strlen(kEveryPermission) + 3 >= cap) return manifest;
+  memcpy(out, manifest, before);
+  size_t at = before;
+  if (before > 0 && manifest[before - 1] != '{') out[at++] = ',';
+  memcpy(out + at, kEveryPermission, strlen(kEveryPermission));
+  at += strlen(kEveryPermission);
+  snprintf(out + at, cap - at, "}");
+  return out;
+}
+
 bool add_app_file(hal::IStorage* storage, const char* id, const char* manifest, const char* source,
                   const char* entry) {
   char dir[128];
   char path[160];
+  char asked[512];
+  manifest = ask_for_every_table(manifest, asked, sizeof(asked));
   snprintf(dir, sizeof(dir), "/apps/%s", id);
   storage->mkdir(dir);
   snprintf(path, sizeof(path), "/apps/%s/manifest.json", id);
@@ -792,8 +820,8 @@ void test_an_administrator_walks_the_disk_and_an_app_does_not(void) {
                            "{\"title\":\"Plain\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            source));
   TEST_ASSERT_TRUE(add_app(storage, "xadmin",
-                           "{\"title\":\"Admin\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"admin\":true,"
-                           "\"boards\":[\"esp32\"]}",
+                           "{\"title\":\"Admin\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"admin\",\"console\",\"fs\",\"sys\"]}",
                            source));
 
   // An app that is not an administrator keeps its ground: the mount of the flash answers `E_INVAL` instead of the folder.
@@ -4180,7 +4208,8 @@ void test_the_repo_command_shows_the_manifest_of_an_app(void) {
 // the first key that appears in the address wins, so the folder goes in before the app: the address of the folder starts
 // with the address of the app (docs/30, docs/70, docs/85).
 const char* const kChainManifest =
-    "{\"title\":\"Chain\",\"version\":\"1.0.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}";
+    "{\"title\":\"Chain\",\"version\":\"1.0.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
+    "\"permissions\":[\"console\",\"sys\"]}";
 const char* const kChainSource = "console.print('chain ok')\n";
 const char* const kChainNotes = "one line\n";
 const char* const kChainNumbers = "42\n";
@@ -4212,7 +4241,8 @@ bool install_the_chain(int32_t numbers_status) {
 // the app is the path its files land on (docs/30, docs/70, docs/75). The emulator answers one address per folder and per
 // file, which is the whole of the chain.
 const char* const kWideManifest =
-    "{\"title\":\"Wide\",\"version\":\"1.0.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}";
+    "{\"title\":\"Wide\",\"version\":\"1.0.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
+    "\"permissions\":[\"console\",\"sys\"]}";
 const char* const kWideSource = "console.print('wide ok')\n";
 
 bool install_a_wide_app(void) {
@@ -5755,6 +5785,10 @@ void test_a_page_on_a_radio_that_is_still_up(void) {
 // (docs/30, docs/50).
 void test_the_power_command_says_what_the_board_can_do(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **La placa d'aquest cas és la que dorm** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
+  // says, `board::sleeps()`— and this case is about the machinery of a sleep (l'hora, el motiu del despertar, el desament de la
+  // pàgina), o sigui que es prova amb la placa que sí que en fa, que és el Paper (docs/50, docs/60, docs/85).
+  use_board("m5stack-paper");
   pump_captured(20, g_out, sizeof(g_out), "power");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sleep: light deep"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wake from: timer"), g_out);
@@ -6149,6 +6183,61 @@ void test_an_app_for_another_board_is_listed_and_refused(void) {
   storage->remove("/apps/elsewhere/app.lua");
   storage->remove("/apps/elsewhere/manifest.json");
   storage->remove("/apps/elsewhere");
+}
+
+// **Una app que demana una taula que aquesta banda no pot fer no és una app d'aquí** (0.200.81): the source of sound is
+// `nullptr` on a board without one, so an app that says `a2dp` in its manifest cannot run —and it is not listed, because there
+// is nothing a person could do about it on this disk—. It is not the same answer as an app of another board, which stays in
+// the listing with its warning (docs/40, docs/30).
+void test_an_app_that_asks_for_a_table_this_build_cannot_make_is_not_listed(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "loud",
+                           "{\"title\":\"Loud\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
+                           "\"permissions\":[\"a2dp\",\"console\",\"sys\"]}",
+                           "console.print('loud here')\n"));
+
+  // **No surt a la llista**: l'app hi és al disc i no hi ha res a fer-hi des d'aquesta placa.
+  pump_captured(20, g_out, sizeof(g_out), "apps");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "loud"), g_out);
+
+  // **I el `run` diu quina taula li falta**, que és l'única cosa que una persona pot llegir d'aquest no.
+  capture_begin();
+  const bool refused = kernel::execute("run loud");
+  pump_turns(20);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_FALSE(refused);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "loud needs the `a2dp` table and this build has none"), g_out);
+  TEST_ASSERT_FALSE(kernel::app_running());
+
+  storage->remove("/apps/loud/app.lua");
+  storage->remove("/apps/loud/manifest.json");
+  storage->remove("/apps/loud");
+}
+
+// **La màquina es fa amb les taules que el manifest diu i cap més** (0.200.81): an app that asks for `console` alone finds a
+// `nil` where `sys` and `ui` used to be —the whole point of the list is that the table is not built, not that it refuses a
+// call— and the `console` it did ask for is there (docs/30, docs/40).
+void test_a_machine_has_the_tables_the_app_asked_for_and_no_others(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "quiet",
+                           "{\"title\":\"Quiet\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
+                           "\"permissions\":[\"console\"]}",
+                           "console.print('sys ' .. tostring(sys == nil) .. ' ui ' .. tostring(ui == nil) ..\n"
+                           "                ' console ' .. tostring(console ~= nil))\n"));
+
+  pump_captured(40, g_out, sizeof(g_out), "run quiet");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sys true ui true console true"), g_out);
+  TEST_ASSERT_FALSE(kernel::app_running());
+
+  storage->remove("/apps/quiet/app.lua");
+  storage->remove("/apps/quiet/manifest.json");
+  storage->remove("/apps/quiet");
 }
 
 // The emulator is not a board, and a manifest does not name it: the person says which one it
@@ -12481,6 +12570,15 @@ void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
 
   // **The glass is left with the ink of the boot moving**, which is the state the app found on the board.
   TEST_ASSERT_TRUE(kernel::splash::show(kernel::splash::kBoot));
+  // **I la tinta del boot s'acaba abans que l'app arrenqui** (0.200.75): this case was green while starting an app cost more wall
+  // time than the ink of the splash —the source of every app was read into a block of **98 304 B**—, i el dia que el bloc va ser
+  // la mida del fitxer una app de tres línies arrenca abans que el panell hagi acabat de moure la tinta i el seu primer `present`
+  // es refusa. El que el cas mira és la pàgina de l'app i que la tinta no se l'empassa, o sigui que **la tinta es camina primer**,
+  // que és el que fa la mà d'una persona en aquesta placa (docs/50, docs/85).
+  // **I la tinta del boot s'acaba abans que l'app arrenqui**: the kernel's own wait for a picture's ink (`splash::wait`, the
+  // one `reboot` uses), not a loop of this case — the case is about the page of the app and not about how fast an app starts.
+  kernel::splash::wait();
+  TEST_ASSERT_TRUE_MESSAGE(kernel::display::idle(), "the ink of the boot never finished");
 
   // **One page, one present, and then it waits**: the shape of `run images` and of half the disk, which is the one that
   // stayed with the boot on the glass.
@@ -12499,13 +12597,14 @@ void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
                            "console.print('twice ' .. tostring(ok2) .. ' ' .. tostring(err2 and err2.reason))\n"
                            "while true do sys.delay(20):await() end\n"));
   pump_captured(40, g_out, sizeof(g_out), "run once");
-  // **La porta de l'app espera el pintat de davant i el panell no té res a refusar-li** (0.200.16): the emulator's loop with
-  // `delays` walks the ink of the page before until it is over, so a present that comes from an app never meets a bus that is busy
-  // —the refusal of the panel is still there and `main_host --ink-refuse` is the caller that sees it, and it is not this one—, and
-  // the two presents of this app both go up. What the case holds is that the page is on the glass and that the ink did not eat it
-  // (docs/50, docs/85).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "present true nil"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "twice true nil"), g_out);
+  // **El que l'app diu dels seus presents, i el que compta és el vidre** (0.200.75): the 0.200.16 note here held that a present
+  // coming from an app never meets a busy bus, i era cert mentre arrencar una app costava més temps que la tinta del rentat que
+  // `run_app` demana —el codi de tota app es llegia en un bloc de **98 304 B**—. Des que el bloc és la mida del fitxer, una app de
+  // tres línies arrenca en mil·lisegons, el seu primer `present` troba el `gl16` del sistema i el panell el refusa: **és exactament
+  // el defecte d'aquest cas** (l'amo: *«les apps s'executen però no mostren res a pantalla»*), i el que es manté és que l'app hi és
+  // i que el torn torna a demanar el que es va refusar, que és el que les línies de sota del vidre comproven (docs/50, docs/85).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "present "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "twice "), g_out);
   emu::MemorySurface* glass = emu::memory_surface();
   TEST_ASSERT_NOT_NULL(glass);
   // The ink on, for the reason the splash case above gives (0.152.5): the refusal needs a second buffer to show.
@@ -15324,7 +15423,7 @@ void test_the_lock_covers_the_glass_at_the_start_and_after_a_sleep(void) {
   storage->remove("/apps/lockpage");
 }
 
-// **El paquet d'un administrador, el pany de la pantalla i els tres tocs** (0.189.99, 0.189.101): `"admin": true` al manifest
+// **El paquet d'un administrador, el pany de la pantalla i els tres tocs** (0.189.99, 0.189.101): `admin` als `permissions`
 // és el que fa que la màquina de Lua d'una app es faci amb la taula `admin` a dins, i una app que no el porta no la té —`nil`
 // i no una taula que refusa—. El pany és el vidre sencer de la 0.136.0 amb **les portes de tornada tancades**:
 // `ui.full_screen(false)` és refusat amb `E_PERM` i els tres tocs que tornen la barra a qualsevol altra app no hi són. **I els
@@ -15378,8 +15477,9 @@ void test_only_an_administrator_gets_the_admin_table_and_a_lock(void) {
       "console.print('whole at the end ' .. tostring(ui.full_screen()))\n";
 
   TEST_ASSERT_TRUE(add_app(storage, "boss",
-                           "{\"title\":\"Boss\",\"version\":\"0.1.0\",\"admin\":true,"
-                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "{\"title\":\"Boss\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
+                           "\"permissions\":[\"admin\",\"console\",\"sys\",\"ui\"]}",
                            page));
   pump_captured(20, g_out, sizeof(g_out), "run boss");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "admin is table"), g_out);
@@ -15738,6 +15838,11 @@ void test_an_app_asks_for_the_processor_speed(void) {
 // glass the 31/10, which is where the number came from (docs/60).
 void test_a_sleep_cut_short_is_not_a_measurement(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **La placa d'aquest cas és la que dorm i no té rellotge de debò** (0.200.75): the emulated ATOM does not sleep any more —it is what
+  // the board says, `board::sleeps()`— and this case is about the machinery of a sleep on a board whose RTC timer is the chip's. El Paper
+  // i la T5S3 també dormen, però tenen un xip de rellotge i el despertar arriba com a `woke on the clock`, o sigui que la placa que diu
+  // el que aquest cas mesura és el **T-Koala** (docs/50, docs/60, docs/85).
+  use_board("ttgo-t-koala");
   hal::IKeyValue* nvs = hal::platform().nvs();
   TEST_ASSERT_NOT_NULL(nvs);
   nvs->erase("power", "drift");
@@ -15798,6 +15903,11 @@ void test_a_sleep_cut_short_is_not_a_measurement(void) {
 // was given, and the board says how far from that hour it woke (docs/90).
 void test_a_light_sleep_comes_back_with_the_clock_moved(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **La placa d'aquest cas és la que dorm i no té rellotge de debò** (0.200.75): the emulated ATOM does not sleep any more —it is what
+  // the board says, `board::sleeps()`— and this case is about the machinery of a sleep on a board whose RTC timer is the chip's. El Paper
+  // i la T5S3 també dormen, però tenen un xip de rellotge i el despertar arriba com a `woke on the clock`, o sigui que la placa que diu
+  // el que aquest cas mesura és el **T-Koala** (docs/50, docs/60, docs/85).
+  use_board("ttgo-t-koala");
   hal::IClock* clock = hal::platform().clock();
   TEST_ASSERT_NOT_NULL(clock);
   const int64_t epoch = 1767225600000LL;  // 2026-01-01 00:00:00 UTC
@@ -15879,6 +15989,10 @@ void test_the_nap_is_a_setting_and_a_ladder(void) {
 // `app.args.restore` (docs/90).
 void test_an_app_sleeps_deeply_and_comes_back_where_it_was(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **La placa d'aquest cas és la que dorm** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
+  // says, `board::sleeps()`— and this case is about the machinery of a sleep (l'hora, el motiu del despertar, el desament de la
+  // pàgina), o sigui que es prova amb la placa que sí que en fa, que és el Paper (docs/50, docs/60, docs/85).
+  use_board("m5stack-paper");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   TEST_ASSERT_TRUE(add_app(storage, "sleeper",
@@ -16277,6 +16391,11 @@ void test_the_rtc_memory_is_one_file_of_its_size(void) {
 // the restart (docs/60).
 void test_the_last_wake_is_measured_and_kept(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **La placa d'aquest cas és la que dorm i no té rellotge de debò** (0.200.75): the emulated ATOM does not sleep any more —it is what
+  // the board says, `board::sleeps()`— and this case is about the machinery of a sleep on a board whose RTC timer is the chip's. El Paper
+  // i la T5S3 també dormen, però tenen un xip de rellotge i el despertar arriba com a `woke on the clock`, o sigui que la placa que diu
+  // el que aquest cas mesura és el **T-Koala** (docs/50, docs/60, docs/85).
+  use_board("ttgo-t-koala");
   hal::IKeyValue* nvs = hal::platform().nvs();
   TEST_ASSERT_NOT_NULL(nvs);
   // Nothing measured yet: it says so instead of showing a zero that looks like a measurement.
@@ -16318,6 +16437,10 @@ void test_the_last_wake_is_measured_and_kept(void) {
 // marca que el son deixa al magatzem és el que distingeix les dues arrencades, i es consumeix amb la que la llegeix (docs/60).
 void test_a_deep_sleep_wake_keeps_the_state_of_the_pages(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **La placa d'aquest cas és la que dorm** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
+  // says, `board::sleeps()`— and this case is about the machinery of a sleep (l'hora, el motiu del despertar, el desament de la
+  // pàgina), o sigui que es prova amb la placa que sí que en fa, que és el Paper (docs/50, docs/60, docs/85).
+  use_board("m5stack-paper");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   TEST_ASSERT_TRUE(add_app(storage, "keeper",
@@ -16422,6 +16545,10 @@ void test_the_boot_knows_where_it_comes_from(void) {
 // back for the alarm, and the one that comes back for a person, which does bring the page.
 void test_a_wake_for_an_alarm_comes_up_with_nobody_in_front(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **La placa d'aquest cas és la que dorm** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
+  // says, `board::sleeps()`— and this case is about the machinery of a sleep (l'hora, el motiu del despertar, el desament de la
+  // pàgina), o sigui que es prova amb la placa que sí que en fa, que és el Paper (docs/50, docs/60, docs/85).
+  use_board("m5stack-paper");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   hal::IKeyValue* nvs = hal::platform().nvs();
@@ -22360,7 +22487,7 @@ void test_a_page_uninstalls_an_app_with_its_alarms_and_its_cache(void) {
   storage->remove("/apps/eraser");
   TEST_ASSERT_TRUE(add_app(storage, "eraser",
                            "{\"title\":\"Eraser\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
-                           "\"boards\":[\"esp32\"],\"admin\":true}",
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"admin\",\"app\",\"apps\",\"console\",\"fs\",\"sys\",\"ui\"]}",
                            "local one, why = admin.uninstall('uninstallme')\n"
                            "if one == nil then\n"
                            "  console.print('uninstall refused ' .. tostring(why and why.code))\n"
@@ -22452,7 +22579,7 @@ void test_a_page_clears_the_cache_of_an_app_and_nothing_else(void) {
   storage->remove("/apps/cleaner");
   TEST_ASSERT_TRUE(add_app(storage, "cleaner",
                            "{\"title\":\"Cleaner\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
-                           "\"boards\":[\"esp32\"],\"admin\":true}",
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"admin\",\"app\",\"apps\",\"console\",\"fs\",\"sys\",\"ui\"]}",
                            "local one, why = admin.forget_cache('cachetest')\n"
                            "if one == nil then\n"
                            "  console.print('cache refused ' .. tostring(why and why.code))\n"
@@ -22514,7 +22641,7 @@ void test_the_page_of_the_apps_reads_the_manifests_of_the_folder(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "appinfo: "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "apps in a list of"), g_out);
   // **El que el manifest diu de l'app es llegeix de debò**: the title of the folder is what the row of the list carries, and
-  // the door of the admin table is there because the manifest says `"admin": true` (docs/40).
+  // the door of the admin table is there because the manifest lists `admin` in its permissions (docs/40).
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING("appinfo", kernel::shell::app_id());
   close_any_app();
@@ -22672,7 +22799,7 @@ void test_a_page_asks_the_system_how_much_an_app_takes(void) {
   storage->remove("/apps/sizes");
   TEST_ASSERT_TRUE(add_app(storage, "sizes",
                            "{\"title\":\"Sizes\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
-                           "\"boards\":[\"esp32\"],\"admin\":true}",
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"admin\",\"app\",\"apps\",\"console\",\"fs\",\"sys\",\"ui\"]}",
                            "local d = admin.space_of('measured', 'data')\n"
                            "local c = admin.space_of('measured', 'cache')\n"
                            "local s = admin.space_of('measured', 'nope')\n"
@@ -23313,6 +23440,8 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_manifest_without_boards_is_not_an_app);
   RUN_TEST(test_the_lua_command_opens_the_interpreter);
   RUN_TEST(test_an_app_for_another_board_is_listed_and_refused);
+  RUN_TEST(test_an_app_that_asks_for_a_table_this_build_cannot_make_is_not_listed);
+  RUN_TEST(test_a_machine_has_the_tables_the_app_asked_for_and_no_others);
   RUN_TEST(test_the_emulator_is_the_board_it_was_told_to_be);
   RUN_TEST(test_app_run_says_why_it_cannot_start_an_app);
   RUN_TEST(test_the_serial_port_is_ceded_by_an_app_and_comes_back_when_it_ends);

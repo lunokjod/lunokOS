@@ -148,6 +148,11 @@ struct Model {
   bool deep_sleep_is_a_power_off = false;
   bool sleeps_on_idle = false;
   bool rest_is_the_supply = false;
+  // **Si aquesta placa dorm, d'alguna manera** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat …
+  // El sistema i els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): els dos ATOM diuen que no —ni el son lleuger,
+  // ni el profund, ni la becaina— i la resta que sí, que és el que la placa de debò respon amb `board::sleeps()`. És el camp que decideix
+  // si les capacitats de l'emulador porten les dues fondàries i si un `sleep` es pot modelar (docs/50, docs/60, docs/85).
+  bool sleeps = false;
   // **La becaina i la consola com a porta** (0.192.4): la T5S3 no fa becaines i el seu cable no desperta res, perquè la consola és el USB
   // del propi xip i un son lleuger l'atura. El Paper sí que escolta la consola (docs/50, docs/85).
   bool naps = true;

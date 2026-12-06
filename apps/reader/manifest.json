@@ -1,9 +1,10 @@
 {
   "title": "EPUB reader",
   "author": "@lunokjod",
-  "version": "0.1.15",
+  "version": "0.1.16",
   "entry": "reader.lua",
   "boards": ["esp32"],
+  "permissions": ["app", "button", "console", "epub", "fs", "sys", "touch", "ui"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
   "opens": "epub",

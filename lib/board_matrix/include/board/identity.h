@@ -60,6 +60,11 @@ inline constexpr bool scales_the_clock() { return false; }
 
 inline constexpr bool has_imu() { return true; }
 
+// **Si aquesta placa dorm** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat»*): **no**, i és
+// el mateix xip i la mateixa decisió que l'ATOM Lite —el Matrix és el seu firmware amb un panell de vint-i-cinc llums a sobre—, o
+// sigui que el que es diu aquí i el que diu l'altra identitat han de ser la mateixa paraula (docs/30, docs/50, docs/60).
+inline constexpr bool sleeps() { return false; }
+
 }  // namespace board
 
 #endif  // BOARD_IDENTITY_H

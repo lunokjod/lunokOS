@@ -27,7 +27,7 @@ torns, i la pàgina s'ha de poder tocar mentre això passa (docs/30, docs/85).
  2. **una app que és més avançada aquí que al dipòsit porta el fons gris** (`kNewer`): és l'única manera que aquest vidre té
     de dir-ho sense una paraula més, i és el que l'amo ha demanat.
 
-**Una app d'administrador** (el manifest diu `"admin": true`): the system lets it write where the prompt writes, and that is
+**Una app d'administrador** (el manifest porta `admin` a `permissions`): the system lets it write where the prompt writes, and that is
 what makes install and uninstall possible from the glass (docs/40, docs/70).
 ]]
 

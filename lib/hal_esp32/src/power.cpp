@@ -94,6 +94,10 @@ void rest_the_lines() {
 // per encendre el son automàtic i `open_the_nap_doors` per saber si obrir-lo vol dir res. Una banda sense el tickless engegat diu que no,
 // i llavors la becaina es demana com s'ha demanat sempre (docs/50, docs/95).
 bool the_pany_holds() {
+  // **Una placa que no dorm no obre el pany del son automàtic** (0.200.75): `esp_pm_configure` el rep com a `light_sleep_enable`, o
+  // sigui que aquesta línia és l'única que cal perquè el xip no es quedi adormit entre torns en una placa que ha dit que no dorm
+  // (docs/50, docs/60).
+  if (!board::sleeps()) return false;
 #if defined(CONFIG_FREERTOS_USE_TICKLESS_IDLE) && CONFIG_FREERTOS_USE_TICKLESS_IDLE
   static bool known = false;
   static bool holds = false;
@@ -143,7 +147,7 @@ bool Esp32Power::can_nap() const {
   // **I un xip que ha dit que no ja no en pren en aquest run** (0.190.70): el nucli fa servir aquesta resposta per decidir si la volta pot
   // esperar la becaina o si ha de mirar la mà cada deu mil·lisegons, o sigui que dir que sí a una placa que refusa el son seria deixar una
   // tecla sense llegir fins a un segon (docs/50, docs/30).
-  return (wake_pin_ >= 0 || glass_pin_ >= 0) && !g_nap_refused;
+  return board::sleeps() && (wake_pin_ >= 0 || glass_pin_ >= 0) && !g_nap_refused;
 }
 
 // **Qui ha despertat la becaina, en una paraula** (0.190.64): el temporitzador és el cas normal i no diu res, però una becaina
@@ -344,6 +348,9 @@ void Esp32Power::say_the_way_down(SleepMode mode, int64_t at_epoch_ms) {
 bool Esp32Power::sleep(SleepMode mode, int64_t at_epoch_ms, bool keep_the_panel) {
   // A board with no panel of its own has nothing to keep: the whole of it is the chip (docs/50).
   (void)keep_the_panel;
+  // **I una placa que no dorm ho diu abans de tocar el xip** (0.200.75): el nucli ja no la deixa arribar aquí —les capacitats no hi
+  // són—, però el driver no confia en el camí d'un altre per no adormir una placa que ha dit que no (docs/50, docs/60).
+  if (!board::sleeps()) return false;
   // A key that wakes the chip is the one thing a person can press, and it works from
   // either sleep. A board without one and without a deadline would be a board that is
   // gone until the cable is pulled, and the kernel refuses that on its own as well
@@ -403,6 +410,8 @@ bool Esp32Power::sleep(SleepMode mode, int64_t at_epoch_ms, bool keep_the_panel)
 }
 
 const char* Esp32Power::wakes() {
+  // **Una placa que no dorm no torna de cap lloc** (0.200.75): el que es diu és el que la placa fa, no el que el xip sabria fer.
+  if (!board::sleeps()) return "none";
   if (wake_pin_ >= 0 && second_wake_pin_ >= 0) return "timer, button, clock";
   return (wake_pin_ >= 0) ? "timer, button" : "timer";
 }

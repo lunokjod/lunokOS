@@ -163,7 +163,7 @@ bool on_the_named_path(const char* path) {
   return under(path, granted);
 }
 
-// **L'AUTORITAT DEL PROMPT, PER A UNA APP D'ADMINISTRADOR** (0.190.257): an app whose manifest says `"admin": true`
+// **L'AUTORITAT DEL PROMPT, PER A UNA APP D'ADMINISTRADOR** (0.190.257): an app whose manifest lists `admin` in its `permissions`
 // walks the disk the way the prompt does —every mount, every folder— and writes wherever the mount is writable. It is the
 // one door wider than a ground, and it is wider on purpose: the administrator's pack was a page that changes the system
 // (the lock, the uninstall, the cache) and a page that changes the system needs to see the files it is changing. **The

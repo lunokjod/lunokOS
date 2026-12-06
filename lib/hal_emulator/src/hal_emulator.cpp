@@ -761,6 +761,12 @@ class FakePower : public IPower {
       fprintf(stderr, "power: %s sleep refused by the board (this run stays awake)\n", depth);
       return false;
     }
+    // **I un model que no dorm no dorm mai** (0.200.75): the capacities of this band already say no and the kernel does not get here,
+    // però el model és qui mana i el que es diu és el mateix que una placa de debò amb `board::sleeps()` fals (docs/50, docs/85).
+    if (!emu::model().sleeps) {
+      fprintf(stderr, "power: %s sleep refused by the board (this board does not sleep)\n", depth);
+      return false;
+    }
     // **Dos models, i el que mana és si aquest run paga el temps del maquinari** (0.190.66). Amb `--no-delay` —i a tota la suite—
     // el rellotge salta fins a l'hora i el xip no s'atura: és el model de sempre i el que fa que una prova de deu minuts costi un
     // mil·lisegon. Amb els temps de debò el xip **dorm**: el nucli no fa cap volta fins que una interrupció el torna, i el que el
@@ -865,7 +871,9 @@ class FakePower : public IPower {
   // is not; the ATOMs have no chip and only know the timer (docs/50).
   // **Les portes, amb les paraules del model** (0.192.4): la frase llarga d'una placa és de la placa, i la d'aquest banc és el que imita
   // de debò —el temporitzador, el rellotge, la tecla i el dit— (docs/50, docs/85).
-  const char* wakes() override { return emu::model().wakes; }
+  // **Un model que no dorm no torna de cap lloc** (0.200.75): the same answer the board gives with `board::sleeps()` false, perquè una
+  // pàgina que llegeix `power.caps().wake` no prometi una alarma en una placa que no es despertarà (docs/50, docs/85).
+  const char* wakes() override { return emu::model().sleeps ? emu::model().wakes : "none"; }
 
   // **I la son fonda d'aquesta placa és el corrent que se'n va** (0.189.182): the emulator of a board with a clock chip jumps the
   // hour to the alarm and the board comes back on the chip, which is a full power off and not a timer of the chip —so the idle
@@ -2056,8 +2064,14 @@ class EmulatorPlatform : public IPlatform {
       }
       // Both sleeps are a fake and they say so: the clock jumps instead of the PC
       // stopping (docs/85).
-      caps_.add(kCapSleepLight);
-      caps_.add(kCapSleepDeep);
+      // **I només si el model dorm** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat … El
+      // sistema i els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): the model of an ATOM has no nap and no key
+      // that wakes it, o sigui que anunciar les dues fondàries era una taula que deia el contrari del model —i el `sleep` del prompt,
+      // la política d'oci i el commutador dels ajustos la llegeixen tots— (docs/50, docs/60, docs/85).
+      if (emu::model().sleeps) {
+        caps_.add(kCapSleepLight);
+        caps_.add(kCapSleepDeep);
+      }
       caps_.add(kCapRtcWake);
       // **The glass and the finger are the model's** (`Model::glass`, `Model::touch`): the Paper draws
       // and a finger goes through it, and the binary turns both on unless the run says no. Without this

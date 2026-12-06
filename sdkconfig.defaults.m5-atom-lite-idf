@@ -1,0 +1,125 @@
+# **La configuració de l'ATOM en el build d'ESP-IDF** (0.190.168, l'amo: *«pots portar l'atom?»*): el mateix xip que la M5 Paper —un
+# ESP32 de tota la vida— i una placa molt més petita: 4 MB de flaix, **327 KB de RAM i cap PSRAM**. O sigui que aquest fitxer és el del
+# Paper sense la memòria extra i amb el que aquí no es pot pagar: sense canaris del heap i sense TLS a la PSRAM (docs/50, docs/80).
+#
+# **I aquest és el fitxer de la ràdio de sempre** (0.200.75): NimBLE amb el controlador en mode BLE-only, que és el que fa servir el
+# teclat. El germà seu és `sdkconfig.defaults.m5-atom-lite-bluedroid-idf`, que és aquest mateix amb Bluedroid, el Classic i l'A2DP
+# —el mateix xip, una altra pila— i que existeix perquè NimBLE no té Classic i l'A2DP n'és un perfil (docs/50, docs/80).
+
+# 4 MB de flaix, en DIO com el llegeix el fabricant
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
+CONFIG_ESPTOOLPY_FLASHMODE_DIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_40M=y
+
+# **Cap PSRAM**: aquest xip no en té, i demanar-la seria un build que no arrenca
+CONFIG_ESP32_SPIRAM_SUPPORT=
+
+# La consola per la UART0, que és el pont USB de la placa
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_NUM=0
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_BOOTLOADER_LOG_LEVEL_INFO=y
+# **Els avisos de la IDF i no les seves traces**, que el port d'aquesta placa és el del prompt del sistema
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+
+# **I la IDF sense color**, com el T5S3 des de la 0.190.91 (0.190.172, l'amo: *«Es pot treure l'ANSI?»*): `LOG_COLORS` és l'únic símbol que
+# encén els codis d'escapament de les seves línies (`I (13) boot: …`, els avisos del bootloader). El color del **nostre** registre és una
+# altra cosa i es tria amb `cfg.ansi` (docs/30, docs/85).
+# CONFIG_LOG_COLORS is not set
+
+# El rellotge a 240 MHz, que és el que el governador del sistema mou després per la seva porta
+CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
+
+# **La velocitat la governa el PM del xip** (0.190.175, l'amo: *«la cpu es pot escalar sola a esp_idf... activa la opció i adapta el
+# que tenim fet manualment d'scaling»*): `esp_pm` mou el rellotge de la CPU, l'APB i el tick alhora, i els drivers de SPI, I2C, I2S i
+# SDMMC agafen el seu lock d'APB durant la transacció, o sigui que el vidre i la targeta no noten el canvi (docs/50, docs/60).
+CONFIG_PM_ENABLE=y
+# **I el light sleep automàtic no s'encén**: el tickless idle faria becaines entre esdeveniments amb la seva idea de quietud, que és
+# exactament el que `kernel::power` ja decideix (el dit, la pàgina al vidre, els deu segons del port i els vint del son més curt).
+# **I el DFS no arrenca sol tampoc**: qui el configura és `power::boot` amb el rang que la persona ha permès, i un boot amb l'escala
+# apagada ha de poder deixar la placa a un sol pas (docs/50, docs/60).
+# CONFIG_PM_DFS_INIT_AUTO is not set
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+
+# El torn del nucli compta mil·lisegons, i la tasca que el fa ja no és la de la IDF: la del nucli és una tasca nostra amb la pila a la
+# PSRAM, i aquesta només ha de cobrir el que queda aquí a baix (`app_main`: el corrent, la PAL i fer-la néixer). És el valor de sèrie de la
+# IDF, i el marge es llegeix al registre a cada arrencada (0.192.96, docs/50, docs/75)
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=3584
+CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096
+
+# I el C++ sense excepcions ni RTTI, com al build d'Arduino
+CONFIG_COMPILER_CXX_EXCEPTIONS=
+CONFIG_COMPILER_CXX_RTTI=
+
+# **Els noms llargs de la targeta encesos** (el mateix que el `sdkconfig.defaults` del projecte)
+# **`FATFS_LONG_FILENAMES` no és un booleà**: a la Kconfig és el nom de l'*elecció* —els tres membres són `LFN_NONE`,
+# `LFN_HEAP` i `LFN_STACK`—, o sigui que no existeix cap línia `CONFIG_FATFS_LONG_FILENAMES=y` enlloc: la línia de sota
+# **és** el seu «sí», amb la memòria del nom a la pila i no al heap (docs/70).
+CONFIG_FATFS_LFN_STACK=y
+
+# La taula de particions és la de l'entorn d'Arduino d'aquesta placa
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# **La WiFi fora de la IRAM**: en un xip sense PSRAM i amb aquest build a sobre, el lloc de les instruccions és el que més falta fa
+CONFIG_ESP32_WIFI_IRAM_OPT=n
+CONFIG_ESP32_WIFI_RX_IRAM_OPT=n
+CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2
+
+# **El Bluetooth, i només el BLE** (0.190.179): el teclat que aquesta placa pot fer servir és BLE, o sigui que el
+# controlador s'inicialitza en mode BLE-only i la meitat Classic ni es reserva (`esp_bt_controller_mem_release`).
+# **I amb NimBLE i no amb Bluedroid**: la pila del fabricant costa 684 KB de flash i ~50-70 KB de heap (mesurat el
+# 31/10, docs/75), que en aquest xip sense PSRAM no hi són; NimBLE és el host petit i el perfil HID s'escriu a mà
+# perquè `esp_hid` només té transport per a Bluedroid en aquesta IDF (docs/50, docs/75).
+CONFIG_BT_ENABLED=y
+CONFIG_BT_NIMBLE_ENABLED=y
+CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
+# **Els vincles s'han de desar** (0.190.197): without this the bond store lives in RAM, o sigui que el teclat d'un mòbil s'havia de
+# tornar a aparellar a cada reinici i el `bt host reconnect` no podia trobar mai res —una funció que no pot funcionar és pitjor que no
+# tenir-la—. Amb la persistència, els vincles van a la partició NVS que el sistema ja té per als ajustos, i el que es va aparellar una
+# vegada segueix aparellat després d'apagar (docs/50, docs/70).
+CONFIG_BT_NIMBLE_NVS_PERSIST=y
+
+# **El node de Bluetooth Mesh, també en aquesta placa** (0.190.213, l'amo: *«vaig a posarlo al atom lite»*): la pila d'Espressif damunt de la
+# mateixa NimBLE del teclat, amb un element i el servidor de configuració, i res més. **Aquí és on es mira la RAM**: aquest xip no té PSRAM i
+# el heap lliure és el que decideix si el teclat, el Wi-Fi i el mesh hi caben alhora —o sigui que el número que compta és `mem` amb el node
+# apagat i amb `mesh on` (docs/50, docs/75). La imatge creix uns 206 KB i la ranura de 2,5 MB els té (docs/75).
+CONFIG_BLE_MESH=y
+CONFIG_BLE_MESH_NODE=y
+# **I el provisionador, que és qui té les claus** (0.190.218, l'amo: *«no puc provisionar jo manualment la clau del mesh per linia de comandaments,
+# com amb el wifi?»*): un node no pot rebre les claus a mà perquè la provisió **és** l'intercanvi que les crea; el que sí que es pot és que
+# aquesta placa sigui el provisionador —ella les té i les reparteix— i que el que es provisioni siguin les altres. Demana el mateix element i el
+# mateix servidor de configuració, o sigui que la composició no canvia (docs/50).
+CONFIG_BLE_MESH_PROVISIONER=y
+# **I el client de configuració, que és la peça que fa que proveir serveixi d'alguna cosa** (0.190.218): la provisió deixa el node amb la clau
+# de xarxa i una adreça, i els seus models no parlen fins que tenen una clau d'aplicació **lligada**, que només es pot manar per aquí. No és una
+# opció del provisionador —`CONFIG_BLE_MESH_PROVISIONER` no l'encén— sinó un model de la capa de fundació que s'ha de dir a part
+# (`esp_ble_mesh_config_client_set_state` ni tan sols existeix al binari sense això, i l'enllaç falla amb `undefined reference`; docs/50).
+CONFIG_BLE_MESH_CFG_CLI=y
+CONFIG_BLE_MESH_PB_ADV=y
+CONFIG_BLE_MESH_PB_GATT=y
+CONFIG_BLE_MESH_GATT_PROXY_SERVER=y
+# **El node recorda la xarxa** on l'han posat: sense això, cada arrencada torna a ser un node verge i el provisionador l'ha de tornar a afegir.
+CONFIG_BLE_MESH_SETTINGS=y
+# **I l'anunci normal al costat del mesh**: és el que fa possible que el teclat i el node convisquin (docs/50).
+CONFIG_BLE_MESH_SUPPORT_BLE_ADV=y
+
+# **El que fa possible `mem stacks`** (0.200.51): `uxTaskGetSystemState` viu dins `configUSE_TRACE_FACILITY`, i és l'única
+# porta que dona la llista de totes les tasques amb el que se'ls ha donat i el que no han tocat mai. Aquesta placa no
+# llegeix `sdkconfig.defaults` (el seu entorn només passa aquest fitxer), o sigui que la línia s'hi ha de dir (docs/50, docs/75).
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+
+# **El gestor del port sèrie, a la IRAM** (0.200.65): `uart_driver_install` amb `ESP_INTR_FLAG_IRAM` només el posa a la IRAM si
+# aquesta opció hi és —si no, la IDF treu la bandera amb un avís—, i el que guanya és que una escriptura al port no depengui de la
+# memòria cau de la flash: una pàgina que s'escriu al disc o el panell que s'està pintant tenen la cau apagada, i un gestor que hi
+# visqui es queda a mitges. Amb això, l'`Interrupt wdt timeout on CPU0` de la Paper no pot venir del port sèrie (docs/50, docs/95).
+CONFIG_UART_ISR_IN_IRAM=y
+
+# **El comptador del heap sencer** (0.200.72): els dos ganxos de l'IDF compten cada reserva del sistema —les de l'IDF, les de mbedTLS,
+# les d'epdiy, les piles de FreeRTOS— sense escriure una fila per bloc. **Traieu aquesta línia i `CALL_HOOK` compila a res**: és
+# l'apagada del tot, i demana esborrar el sdkconfig generat (`rm sdkconfig.<entorn> .pio/build/<entorn>/config`). El commutador de
+# cada dia, sense recompilar, és `mem count off|big|all` (docs/75).
+CONFIG_HEAP_USE_HOOKS=y

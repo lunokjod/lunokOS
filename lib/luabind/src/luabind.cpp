@@ -691,6 +691,34 @@ void settle_due() {
   lua_settop(L, base);
 }
 
+// **The tables this machine may have are the app's** (0.200.81): the manifest lists them under `permissions` and the machine
+// is built with those and no others, so a table the app did not ask for is not built at all —not built and then refused: the
+// same memory and a lie about what the page could see— (docs/30, docs/40). The list is copied when the machine opens,
+// because the line of the shell it came from is gone before the first turn of the app.
+//
+// **"No list" and "an empty list" are two different answers**: a word —even an empty one— is the app's, and it is obeyed to
+// the letter; no word at all is a machine made by something that had no manifest to read (a test, the state `compiles`
+// opens for a tool), and that one gets everything this build offers (docs/40, docs/85).
+char g_the_permissions[192];  // the size of `apps::Entry::kMaxPermissionsBytes` (docs/40, docs/75)
+bool g_the_app_asked = false;
+
+bool asked_for(const char* name) {
+  if (!g_the_app_asked) return true;
+  const size_t len = strlen(name);
+  const char* at = g_the_permissions;
+  while (*at != '\0') {
+    while (*at == ',' || *at == ' ') ++at;
+    const char* start = at;
+    while (*at != '\0' && *at != ',' && *at != ' ') ++at;
+    if (static_cast<size_t>(at - start) == len && strncmp(start, name, len) == 0) return true;
+  }
+  return false;
+}
+
+// **A table of this build and one the app asked for**, asked in one place so that the thirty blocks below say the same thing
+// (docs/30, docs/40).
+bool wants(const char* name) { return offers(name) && asked_for(name); }
+
 void open_promises(lua_State* L) {
   luaL_newmetatable(L, kPromiseMeta);
   lua_pushcfunction(L, &l_promise_index);
@@ -711,6 +739,10 @@ void open_promises(lua_State* L) {
   lua_setfield(L, -2, "__name");
   lua_pop(L, 1);
 
+  // **El global `Promise` és de l'app i només si el demana** (0.200.81): la metataula hi és sempre —qualsevol crida que torna una
+  // promesa la necessita, i una promesa no és una taula que l'app demani—, però el paquet d'utilitats (`Promise.resolve`,
+  // `Promise.reject`, `Promise.is`) no es fa si el manifest no en diu res (docs/30, docs/40).
+  if (!asked_for("Promise")) return;
   lua_createtable(L, 0, 3);
   lua_pushcfunction(L, &l_promise_resolve);
   lua_setfield(L, -2, "resolve");
@@ -1160,6 +1192,20 @@ int l_time_now(lua_State* L) {
 
 int l_time_now_ms(lua_State* L) {
   lua_pushinteger(L, static_cast<lua_Integer>(epoch_ms_or_zero()));
+  return 1;
+}
+
+// **El rellotge que no salta, en mil·lisegons** (0.200.73): `time.now()` is the hour and it is zero on a board that has never been
+// told one —and then there is no way to know how long ago something happened—. This is the other clock: `monotonic_ms` counts since
+// the board came up, never goes back, and is not affected by a person setting the hour. **Es declara en mil·lisegons** perquè és el
+// que `time.now_ms()` fa i perquè una espera de tres hores mesurada en segons perd la xifra que una app vol veure (docs/30, docs/60).
+//
+// **What it cannot do, and has to be said**: it starts again at zero at every boot. A caller that keeps one of these values on the
+// disk has to treat a smaller number as "the board restarted, I know nothing", which is what the Weather app does with the hour it
+// last downloaded at (docs/30).
+int l_time_mono_ms(lua_State* L) {
+  hal::IClock* clock = wall_clock();
+  lua_pushinteger(L, static_cast<lua_Integer>((clock != nullptr) ? clock->monotonic_ms() : 0));
   return 1;
 }
 
@@ -1885,6 +1931,7 @@ CryptoOps g_crypto_ops = {};  // and crypto.* — the arithmetic of a secret, fi
 ImuOps g_imu_ops = {};      // and imu.*
 EnvOps g_env_ops = {};      // and env.*
 LoraOps g_lora_ops = {};    // and lora.* — the radio that only listens (0.192.49)
+A2dpOps g_a2dp_ops = {};    // and a2dp.* — the radio that sends sound (0.200.75)
 GpsOps g_gps_ops = {};      // and gps.* — the receiver of the sky (0.192.63)
 HandOps g_hand_ops = {};    // and hand.* — the letter written by hand and its two models (0.192.71)
 ButtonOps g_button_ops = {};  // and button.*
@@ -4325,6 +4372,173 @@ int l_env_read(lua_State* L) {
 }
 
 // ---------------------------------------------------------------------------
+// a2dp: la ràdio que envia so (0.200.75)
+// ---------------------------------------------------------------------------
+//
+// **Aquesta és l'API exclusiva d'aquest dispositiu** (l'amo: *«l'api exclusiva exposada a lua (que per ara només te aquest
+// dispositiu)»*): la taula `a2dp` només hi és quan el nucli ha trobat un dispositiu que en porta, o sigui que a la resta de bandes
+// `a2dp == nil` i una app ho pot preguntar sense demanar perdó. Les tres coses que sap fer són les tres d'una font de so: buscar
+// l'altaveu, lligar-s'hi, i fer-lo sonar (docs/30, docs/50).
+
+int l_a2dp_available(lua_State* L) {
+  lua_pushboolean(L, (g_a2dp_ops.available != nullptr && g_a2dp_ops.available()) ? 1 : 0);
+  return 1;
+}
+
+// **`a2dp.start([name])`**: encén la pila amb el nom que veurà l'altre aparell, o amb el d'aquesta placa si no se'n diu cap.
+int l_a2dp_start(lua_State* L) {
+  if (g_a2dp_ops.start == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
+  const char* name = luaL_optstring(L, 1, nullptr);
+  if (!g_a2dp_ops.start(name)) {
+    return push_nil_error(L, "E_IO", (g_a2dp_ops.last_error != nullptr) ? g_a2dp_ops.last_error()
+                                                                       : "the source did not come up");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_a2dp_stop(lua_State* L) {
+  if (g_a2dp_ops.stop != nullptr) g_a2dp_ops.stop();
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_a2dp_on(lua_State* L) {
+  lua_pushboolean(L, (g_a2dp_ops.is_on != nullptr && g_a2dp_ops.is_on()) ? 1 : 0);
+  return 1;
+}
+
+// **`a2dp.scan([ms])`**: llança l'exploració del Classic. Torna de seguida —una exploració és de segons i el torn no s'hi pot
+// quedar— i qui vulgui saber què ha trobat mira `a2dp.devices()` quan l'estat ja no és `searching` (docs/30, docs/50).
+int l_a2dp_scan(lua_State* L) {
+  if (g_a2dp_ops.discover == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
+  const int ms = static_cast<int>(luaL_optinteger(L, 1, 5000));
+  if (ms <= 0) return push_nil_error(L, "E_INVAL", "an inquiry lasts some milliseconds");
+  if (!g_a2dp_ops.discover(static_cast<uint32_t>(ms))) {
+    return push_nil_error(L, "E_IO", (g_a2dp_ops.last_error != nullptr) ? g_a2dp_ops.last_error()
+                                                                       : "the inquiry did not start");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// **`a2dp.devices()`**: una fila per aparell, amb l'adreça, el nom i el senyal. L'índex de la fila és el que es passa a
+// `a2dp.connect`, o sigui que la llista i la tria no poden discrepar (docs/30).
+int l_a2dp_devices(lua_State* L) {
+  if (g_a2dp_ops.peer_count == nullptr || g_a2dp_ops.peer == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
+  }
+  const uint8_t total = g_a2dp_ops.peer_count();
+  lua_createtable(L, total, 0);
+  for (uint8_t i = 0; i < total; ++i) {
+    hal::A2dpPeer peer;
+    if (!g_a2dp_ops.peer(i, peer)) continue;
+    lua_createtable(L, 0, 4);
+    char address[18];
+    snprintf(address, sizeof(address), "%02x:%02x:%02x:%02x:%02x:%02x", peer.address[0], peer.address[1],
+             peer.address[2], peer.address[3], peer.address[4], peer.address[5]);
+    lua_pushstring(L, address);
+    lua_setfield(L, -2, "address");
+    lua_pushstring(L, peer.name);
+    lua_setfield(L, -2, "name");
+    lua_pushinteger(L, peer.rssi);
+    lua_setfield(L, -2, "rssi");
+    lua_rawseti(L, -2, i + 1);
+  }
+  return 1;
+}
+
+// **`a2dp.connect(what)`**: l'índex d'una fila de `a2dp.devices()`, el nom d'un aparell o la seva adreça. Tres maneres i una
+// sola porta, perquè el que escriu un guió no és el que tria una fila (docs/30).
+int l_a2dp_connect(lua_State* L) {
+  if (g_a2dp_ops.connect == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
+  bool ok = false;
+  if (lua_type(L, 1) == LUA_TNUMBER) {
+    const int index = static_cast<int>(lua_tointeger(L, 1));
+    if (index < 1) return push_nil_error(L, "E_INVAL", "the list of devices starts at 1");
+    ok = g_a2dp_ops.connect(static_cast<uint8_t>(index - 1));
+  } else {
+    const char* what = luaL_checkstring(L, 1);
+    ok = (g_a2dp_ops.connect_to != nullptr) && g_a2dp_ops.connect_to(what);
+  }
+  if (!ok) {
+    return push_nil_error(L, "E_IO", (g_a2dp_ops.last_error != nullptr) ? g_a2dp_ops.last_error()
+                                                                       : "the speaker did not answer");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_a2dp_disconnect(lua_State* L) {
+  if (g_a2dp_ops.disconnect != nullptr) g_a2dp_ops.disconnect();
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// **`a2dp.connected()`**: si hi ha un altaveu lligat, i el seu nom.
+int l_a2dp_connected(lua_State* L) {
+  const bool there = (g_a2dp_ops.connected != nullptr) && g_a2dp_ops.connected();
+  lua_pushboolean(L, there ? 1 : 0);
+  if (!there) return 1;
+  lua_pushstring(L, (g_a2dp_ops.peer_name != nullptr) ? g_a2dp_ops.peer_name() : "");
+  return 2;
+}
+
+// **`a2dp.state()`**: la paraula de l'estat —`off`, `idle`, `searching`, `connecting`, `ready` o `sending`—, que és el que una
+// pàgina de text pot ensenyar sense traduir res (docs/30).
+int l_a2dp_state(lua_State* L) {
+  lua_pushstring(L, (g_a2dp_ops.state != nullptr) ? g_a2dp_ops.state() : "off");
+  if (g_a2dp_ops.peer_address == nullptr || !((g_a2dp_ops.connected != nullptr) && g_a2dp_ops.connected())) return 1;
+  lua_pushstring(L, g_a2dp_ops.peer_address());
+  return 2;
+}
+
+// **`a2dp.tone(hz[, ms])`**: un to a l'altaveu, que el compon la pila i no l'intèrpret. Sense `ms` el to no s'acaba sol i qui l'ha
+// de parar és `a2dp.silence()` (docs/30, docs/50).
+int l_a2dp_tone(lua_State* L) {
+  if (g_a2dp_ops.tone == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
+  const int hz = static_cast<int>(luaL_checkinteger(L, 1));
+  const int ms = static_cast<int>(luaL_optinteger(L, 2, 0));
+  if (hz <= 0) return push_nil_error(L, "E_INVAL", "a tone is a frequency in hertz");
+  if (ms < 0) return push_nil_error(L, "E_INVAL", "a tone lasts some milliseconds or until it is stopped");
+  if (!g_a2dp_ops.tone(static_cast<uint32_t>(hz), static_cast<uint32_t>(ms))) {
+    return push_nil_error(L, "E_IO", (g_a2dp_ops.last_error != nullptr) ? g_a2dp_ops.last_error()
+                                                                       : "the tone did not start");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_a2dp_silence(lua_State* L) {
+  if (g_a2dp_ops.silence != nullptr) g_a2dp_ops.silence();
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_a2dp_playing(lua_State* L) {
+  lua_pushboolean(L, (g_a2dp_ops.tone_playing != nullptr && g_a2dp_ops.tone_playing()) ? 1 : 0);
+  return 1;
+}
+
+// **`a2dp.volume([percent])`** (0.200.80): sense argument contesta el volum i amb un el posa —de 0 a 100—. És el nivell que hi ha dins les
+// mostres i no el botó de l'altaveu, que aquesta placa no pot moure (no hi ha AVRCP), i el que es desa és el que el driver ha acceptat
+// (docs/30, docs/50).
+int l_a2dp_volume(lua_State* L) {
+  if (g_a2dp_ops.volume == nullptr || g_a2dp_ops.set_volume == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
+  }
+  if (lua_gettop(L) >= 1) {
+    const lua_Integer asked = luaL_checkinteger(L, 1);
+    if (asked < 0 || asked > 100) return push_nil_error(L, "E_INVAL", "the volume is 0 to 100 per cent");
+    if (!g_a2dp_ops.set_volume(static_cast<uint8_t>(asked))) {
+      return push_nil_error(L, "E_INVAL", "the driver did not take that volume");
+    }
+  }
+  lua_pushinteger(L, static_cast<lua_Integer>(g_a2dp_ops.volume()));
+  return 1;
+}
+
+// ---------------------------------------------------------------------------
 // lora: **l'aire, i només mirar-lo** (0.192.49)
 // ---------------------------------------------------------------------------
 //
@@ -5346,6 +5560,13 @@ int l_ui_tree(lua_State* L);
 // system does not paint it again with a `du` that would leave the ghost of the text it has just cleaned (docs/30).
 uint32_t g_ui_present_count = 0;
 uint32_t g_caret_present_mark = 0;
+
+// **Si aquesta màquina té `ui`, i per tant una pàgina amb quadres i cursor** (0.200.81): the metatables of a canvas, of a box
+// of text and of a font are opened with the table, o sigui que una app que no demana `ui` no en té cap. El nucli, però, mira el
+// cursor cada volta —`caret_poll`— i pregunta si hi ha un quadre sota el dit, i això és C++ que entra a Lua i que es trobava una
+// metataula que no existeix: `luaL_checkudata` cridat fora d'una crida protegida, que en aquesta llengua és un `abort` i no un
+// error (docs/30, docs/75). El senyal és aquest, i el posa el bloc de `ui` del pròleg (docs/40).
+bool g_ui_open = false;
 
 // ui.present([mode]): the system composes what the app drew onto the board's surface and asks for it to
 // be painted. **Without a mode each region is painted with the quality it was drawn with**; with one,
@@ -13483,6 +13704,14 @@ int l_power_sleep(lua_State* L) {
   if (g_power_ops.sleep == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board cannot sleep");
   }
+  // **I una placa que no dorm ho diu amb el seu motiu, abans de demanar-li l'hora** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen
+  // sleep ni light ni deep habilitat … les crides lua retornen false»*): without this the answer was about the hour or about a sleep that
+  // was already on its way —«this board cannot sleep like that, or a sleep is already on its way»—, que és el que una placa que no dorm
+  // mai no ha de dir (docs/30, docs/50, docs/60).
+  if (g_power_ops.can_sleep == nullptr || !g_power_ops.can_sleep(mode)) {
+    return push_nil_error(L, "E_UNSUPPORTED", (mode == 1) ? "this board has no deep sleep: it does not sleep at all"
+                                                          : "this board has no light sleep: it does not sleep at all");
+  }
 
   // The hour is what brings the board back: without one there is nothing to arm,
   // and a sleep with no deadline waits for a finger on the button (docs/60).
@@ -15362,7 +15591,6 @@ int l_gps_sky(lua_State* L) {
   return 1;
 }
 
-
 void seal_globals(lua_State* L) {
   lua_pushnil(L);
   lua_setglobal(L, "dofile");
@@ -15384,249 +15612,290 @@ void seal_globals(lua_State* L) {
   lua_pushcfunction(L, &l_print);
   lua_setglobal(L, "print");
 
-  // ---- a session of the shell (0.159.0, docs/30) ----
-  //
-  // **An app can be a shell's client**: `sys.shell()` asks the system for a session of its own shell and what comes
-  // back is a handle with the three pipes of one —`stdin`, `stdout` and `stderr`—, so a line written on the first
-  // is a command the system runs and what it prints comes out of the other two. The shell is the system's and not
-  // the wire's: no console, no prompt and no echo in the middle (docs/30).
-  lua_createtable(L, 0, 12);
-  // Who is running this: plain values, so an app can test them without a call.
-  lua_pushstring(L, "lunokOS");
-  lua_setfield(L, -2, "name");
-  lua_pushstring(L, g_boot.version);
-  lua_setfield(L, -2, "version");
-  lua_pushstring(L, g_boot.board);
-  lua_setfield(L, -2, "board");
-  lua_pushboolean(L, g_boot.emulator ? 1 : 0);
-  lua_setfield(L, -2, "emulator");
-  lua_pushstring(L, LUA_RELEASE);
-  lua_setfield(L, -2, "lua");
-  set_function(L, "heap", l_sys_heap);
-  set_function(L, "time_ms", l_sys_time_ms);
-  set_function(L, "idle_ms", l_sys_idle_ms);
-  set_function(L, "turn", l_sys_turn);
-  set_function(L, "gc", l_sys_gc);
-  set_function(L, "caps", l_sys_caps);
-  set_function(L, "delay", l_sys_delay);
-  set_function(L, "shell", l_sys_shell);
-  set_function(L, "commands", l_sys_commands);
-  set_function(L, "session", l_sys_session);
-  set_function(L, "session_destroy", l_sys_session_destroy);
-  set_function(L, "settings", l_sys_settings);
-  set_function(L, "stats", l_sys_stats);
-  set_function(L, "reboot", l_sys_reboot);
-  set_function(L, "deepsleep", l_sys_deepsleep);
-  lua_setglobal(L, "sys");
+  if (wants("sys")) {
+    // **The memory of a session, que és una porta de `sys` i no de `fs`** (0.200.81): `sys.session(key, bytes)` answers a block
+    // the kernel keeps for this app until the board goes off or the memory runs short, i el que fa que el bloc tingui
+    // `read`/`write`/`size` és aquesta metataula. Va néixer amb `fs` perquè va néixer el mateix dia que ell, i una app que demana
+    // `sys` i no `fs` —el llançador, que no toca cap fitxer i guarda la seva llista en un bloc de sessió— es trobava un userdata
+    // sense res a dins (docs/30, docs/75).
+    open_session_library(L);
+    // ---- a session of the shell (0.159.0, docs/30) ----
+    //
+    // **An app can be a shell's client**: `sys.shell()` asks the system for a session of its own shell and what comes
+    // back is a handle with the three pipes of one —`stdin`, `stdout` and `stderr`—, so a line written on the first
+    // is a command the system runs and what it prints comes out of the other two. The shell is the system's and not
+    // the wire's: no console, no prompt and no echo in the middle (docs/30).
+    lua_createtable(L, 0, 12);
+    // Who is running this: plain values, so an app can test them without a call.
+    lua_pushstring(L, "lunokOS");
+    lua_setfield(L, -2, "name");
+    lua_pushstring(L, g_boot.version);
+    lua_setfield(L, -2, "version");
+    lua_pushstring(L, g_boot.board);
+    lua_setfield(L, -2, "board");
+    lua_pushboolean(L, g_boot.emulator ? 1 : 0);
+    lua_setfield(L, -2, "emulator");
+    lua_pushstring(L, LUA_RELEASE);
+    lua_setfield(L, -2, "lua");
+    set_function(L, "heap", l_sys_heap);
+    set_function(L, "time_ms", l_sys_time_ms);
+    set_function(L, "idle_ms", l_sys_idle_ms);
+    set_function(L, "turn", l_sys_turn);
+    set_function(L, "gc", l_sys_gc);
+    set_function(L, "caps", l_sys_caps);
+    set_function(L, "delay", l_sys_delay);
+    set_function(L, "shell", l_sys_shell);
+    set_function(L, "commands", l_sys_commands);
+    set_function(L, "session", l_sys_session);
+    set_function(L, "session_destroy", l_sys_session_destroy);
+    set_function(L, "settings", l_sys_settings);
+    set_function(L, "stats", l_sys_stats);
+    set_function(L, "reboot", l_sys_reboot);
+    set_function(L, "deepsleep", l_sys_deepsleep);
+    lua_setglobal(L, "sys");
+  }
 
-  // cfg: **els ajustos del sistema**, la mateixa porta que la comanda del prompt (0.189.106). Llegir és cridar-la sense
-  // argument i escriure és cridar-la amb el valor, i la resposta és sempre el que queda dempeus (docs/30, docs/70).
-  lua_createtable(L, 0, 8);
-  set_function(L, "keyboard", l_cfg_keyboard);
-  set_function(L, "boot", l_cfg_boot);
-  set_function(L, "home", l_cfg_home);
-  set_function(L, "sort", l_cfg_sort);
-  set_function(L, "turn", l_cfg_turn);
-  set_function(L, "mem", l_cfg_mem);
-  set_function(L, "cursor", l_cfg_cursor);
-  set_function(L, "freq", l_cfg_freq);
-  set_function(L, "settings", l_cfg_settings_app);
-  set_function(L, "lock", l_cfg_lock);
-  set_function(L, "gps_sync", l_cfg_gps_sync);
-  set_function(L, "lock_on", l_cfg_lock_on);
-  set_function(L, "lock_after", l_cfg_lock_after);
-  set_function(L, "sleep", l_cfg_sleep);
-  set_function(L, "touch_wake", l_cfg_touch_wake);
-  set_function(L, "uart_wake", l_cfg_uart_wake);
-  set_function(L, "nap", l_cfg_nap);
-  set_function(L, "bt", l_cfg_bt);
-  set_function(L, "wifi", l_cfg_wifi);
-  set_function(L, "loglevel", l_cfg_loglevel);
-  set_function(L, "touch_adaptive", l_cfg_touch_adaptive);
-  set_function(L, "software_button", l_cfg_software_button);
-  set_function(L, "dim_when_idle", l_cfg_dim_when_idle);
-  set_function(L, "breathe_while_charging", l_cfg_breathe_while_charging);
-  set_function(L, "announce_charge", l_cfg_announce_charge);
-  set_function(L, "backlight", l_cfg_backlight);
-  set_function(L, "backlight_level", l_cfg_backlight_level);
-  set_function(L, "idle", l_cfg_idle);
-  set_function(L, "keyboards", l_cfg_keyboards);
-  set_function(L, "boots", l_cfg_boots);
-  lua_setglobal(L, "cfg");
+  if (wants("cfg")) {
+    // cfg: **els ajustos del sistema**, la mateixa porta que la comanda del prompt (0.189.106). Llegir és cridar-la sense
+    // argument i escriure és cridar-la amb el valor, i la resposta és sempre el que queda dempeus (docs/30, docs/70).
+    lua_createtable(L, 0, 8);
+    set_function(L, "keyboard", l_cfg_keyboard);
+    set_function(L, "boot", l_cfg_boot);
+    set_function(L, "home", l_cfg_home);
+    set_function(L, "sort", l_cfg_sort);
+    set_function(L, "turn", l_cfg_turn);
+    set_function(L, "mem", l_cfg_mem);
+    set_function(L, "cursor", l_cfg_cursor);
+    set_function(L, "freq", l_cfg_freq);
+    set_function(L, "settings", l_cfg_settings_app);
+    set_function(L, "lock", l_cfg_lock);
+    set_function(L, "gps_sync", l_cfg_gps_sync);
+    set_function(L, "lock_on", l_cfg_lock_on);
+    set_function(L, "lock_after", l_cfg_lock_after);
+    set_function(L, "sleep", l_cfg_sleep);
+    set_function(L, "touch_wake", l_cfg_touch_wake);
+    set_function(L, "uart_wake", l_cfg_uart_wake);
+    set_function(L, "nap", l_cfg_nap);
+    set_function(L, "bt", l_cfg_bt);
+    set_function(L, "wifi", l_cfg_wifi);
+    set_function(L, "loglevel", l_cfg_loglevel);
+    set_function(L, "touch_adaptive", l_cfg_touch_adaptive);
+    set_function(L, "software_button", l_cfg_software_button);
+    set_function(L, "dim_when_idle", l_cfg_dim_when_idle);
+    set_function(L, "breathe_while_charging", l_cfg_breathe_while_charging);
+    set_function(L, "announce_charge", l_cfg_announce_charge);
+    set_function(L, "backlight", l_cfg_backlight);
+    set_function(L, "backlight_level", l_cfg_backlight_level);
+    set_function(L, "idle", l_cfg_idle);
+    set_function(L, "keyboards", l_cfg_keyboards);
+    set_function(L, "boots", l_cfg_boots);
+    lua_setglobal(L, "cfg");
+  }
 
-  // **`bt`: el teclat de Bluetooth, que és una porta** (0.190.180). It is a table of its own and not a corner of `cfg` perquè no és un
-  // ajust: és una cosa que una pàgina fa —escriure en un altre aparell— i el commutador que l'encén viu a `cfg.bt`, que és on viuen tots
-  // (docs/30, docs/50).
-  lua_createtable(L, 0, 3);
-  set_function(L, "available", l_bt_available);
-  set_function(L, "connected", l_bt_connected);
-  set_function(L, "ready", l_bt_ready);
-  set_function(L, "battery", l_bt_battery);
-  set_function(L, "console", l_bt_console);
-  set_function(L, "keyboard", l_bt_keyboard);
-  set_function(L, "mouse", l_bt_mouse);
-  set_function(L, "host", l_bt_host);
-  set_function(L, "host_status", l_bt_host_status);
-  set_function(L, "host_scan", l_bt_host_scan);
-  set_function(L, "host_pair", l_bt_host_pair);
-  set_function(L, "host_reconnect", l_bt_host_reconnect);
-  set_function(L, "host_forget", l_bt_host_forget);
-  set_function(L, "type", l_bt_type);
-  set_function(L, "name", l_bt_name);
-  set_function(L, "move", l_bt_move);
-  set_function(L, "click", l_bt_click);
-  lua_setglobal(L, "bt");
+  if (wants("bt")) {
+    // **`bt`: el teclat de Bluetooth, que és una porta** (0.190.180). It is a table of its own and not a corner of `cfg` perquè no és un
+    // ajust: és una cosa que una pàgina fa —escriure en un altre aparell— i el commutador que l'encén viu a `cfg.bt`, que és on viuen tots
+    // (docs/30, docs/50).
+    lua_createtable(L, 0, 3);
+    set_function(L, "available", l_bt_available);
+    set_function(L, "connected", l_bt_connected);
+    set_function(L, "ready", l_bt_ready);
+    set_function(L, "battery", l_bt_battery);
+    set_function(L, "console", l_bt_console);
+    set_function(L, "keyboard", l_bt_keyboard);
+    set_function(L, "mouse", l_bt_mouse);
+    set_function(L, "host", l_bt_host);
+    set_function(L, "host_status", l_bt_host_status);
+    set_function(L, "host_scan", l_bt_host_scan);
+    set_function(L, "host_pair", l_bt_host_pair);
+    set_function(L, "host_reconnect", l_bt_host_reconnect);
+    set_function(L, "host_forget", l_bt_host_forget);
+    set_function(L, "type", l_bt_type);
+    set_function(L, "name", l_bt_name);
+    set_function(L, "move", l_bt_move);
+    set_function(L, "click", l_bt_click);
+    lua_setglobal(L, "bt");
+  }
 
-  // time: the wall clock. It can jump when somebody sets it; sys.time_ms() is
-  // the one that never goes back (docs/60).
-  lua_createtable(L, 0, 6);
-  set_function(L, "now", l_time_now);
-  set_function(L, "now_ms", l_time_now_ms);
-  set_function(L, "caps", l_time_caps);
-  set_function(L, "set", l_time_set);
-  set_function(L, "utc", l_time_utc);
-  set_function(L, "date", l_time_date);
-  // **`time.offset()` i `time.epoch(...)`** (0.189.130): the effective offset and the inverse of `date`, so no page writes the
-  // arithmetic of the hour again (docs/30, docs/60).
-  set_function(L, "offset", l_time_offset);
-  set_function(L, "epoch", l_time_epoch);
-  set_function(L, "tz", l_time_tz);
-  // **L'hora d'estiu** (0.182.0): the setting the Time zone page ticks, kept in the store and applied to `time.date` (docs/30).
-  set_function(L, "dst", l_time_dst);
-  set_function(L, "leap", l_time_leap);
-  set_function(L, "week", l_time_week);
-  lua_setglobal(L, "time");
+  if (wants("time")) {
+    // time: the wall clock. It can jump when somebody sets it; sys.time_ms() is
+    // the one that never goes back (docs/60).
+    lua_createtable(L, 0, 6);
+    set_function(L, "now", l_time_now);
+    set_function(L, "now_ms", l_time_now_ms);
+    set_function(L, "mono_ms", l_time_mono_ms);
+    set_function(L, "caps", l_time_caps);
+    set_function(L, "set", l_time_set);
+    set_function(L, "utc", l_time_utc);
+    set_function(L, "date", l_time_date);
+    // **`time.offset()` i `time.epoch(...)`** (0.189.130): the effective offset and the inverse of `date`, so no page writes the
+    // arithmetic of the hour again (docs/30, docs/60).
+    set_function(L, "offset", l_time_offset);
+    set_function(L, "epoch", l_time_epoch);
+    set_function(L, "tz", l_time_tz);
+    // **L'hora d'estiu** (0.182.0): the setting the Time zone page ticks, kept in the store and applied to `time.date` (docs/30).
+    set_function(L, "dst", l_time_dst);
+    set_function(L, "leap", l_time_leap);
+    set_function(L, "week", l_time_week);
+    lua_setglobal(L, "time");
+  }
 
-  // alarm: what the system keeps for the app when the app is not running.
-  lua_createtable(L, 0, 5);
-  set_function(L, "at", l_alarm_at);
-  set_function(L, "after", l_alarm_after);
-  set_function(L, "cancel", l_alarm_cancel);
-  set_function(L, "list", l_alarm_list);
-  set_function(L, "caps", l_alarm_caps);
-  lua_setglobal(L, "alarm");
+  if (wants("alarm")) {
+    // alarm: what the system keeps for the app when the app is not running.
+    lua_createtable(L, 0, 5);
+    set_function(L, "at", l_alarm_at);
+    set_function(L, "after", l_alarm_after);
+    set_function(L, "cancel", l_alarm_cancel);
+    set_function(L, "list", l_alarm_list);
+    set_function(L, "caps", l_alarm_caps);
+    lua_setglobal(L, "alarm");
+  }
 
-  // **tick: el rellotge d'una app mentre la placa és desperta** (0.192.60): the same queue as the alarms and none of their
-  // promises —it never wakes the board, it is not written down, and by default it does not open a window— (docs/30, docs/60).
-  lua_createtable(L, 0, 4);
-  set_function(L, "every", l_tick_every);
-  set_function(L, "cancel", l_tick_cancel);
-  set_function(L, "list", l_tick_list);
-  set_function(L, "caps", l_tick_caps);
-  lua_setglobal(L, "tick");
+  if (wants("tick")) {
+    // **tick: el rellotge d'una app mentre la placa és desperta** (0.192.60): the same queue as the alarms and none of their
+    // promises —it never wakes the board, it is not written down, and by default it does not open a window— (docs/30, docs/60).
+    lua_createtable(L, 0, 4);
+    set_function(L, "every", l_tick_every);
+    set_function(L, "cancel", l_tick_cancel);
+    set_function(L, "list", l_tick_list);
+    set_function(L, "caps", l_tick_caps);
+    lua_setglobal(L, "tick");
+  }
 
-  // qr: any QR this build can draw, for anything an app wants to encode.
-  lua_createtable(L, 0, 2);
-  set_function(L, "encode", l_qr_encode);
-  set_function(L, "caps", l_qr_caps);
-  lua_setglobal(L, "qr");
+  if (wants("qr")) {
+    // qr: any QR this build can draw, for anything an app wants to encode.
+    lua_createtable(L, 0, 2);
+    set_function(L, "encode", l_qr_encode);
+    set_function(L, "caps", l_qr_caps);
+    lua_setglobal(L, "qr");
+  }
 
-  // **`epub`, `ui`, `canvas`, `keyboard` and `font` are not there on a board with no glass** (0.179.9): a table that could
-  // only answer "this build carries no reader" is a promise the build does not keep, and the owner asked for the functions
-  // themselves to be absent. `sys.caps` still says what a board has, and `nil` here is not a failure an app has to handle:
-  // an app that draws needs a board whose manifest names one with a screen (docs/30, docs/40, docs/50).
-  // epub: a book of the disk, a chapter of it and a page of the chapter painted in
-  // a canvas of the app (docs/46, A5 and B3).
-  lua_createtable(L, 0, 12);
-  set_function(L, "open", l_epub_open);
-  set_function(L, "books", l_epub_books);
-  set_function(L, "close", l_epub_close);
-  set_function(L, "entries", l_epub_entries);
-  set_function(L, "name", l_epub_name);
-  set_function(L, "first_chapter", l_epub_first_chapter);
-  set_function(L, "chapter", l_epub_chapter);
-  set_function(L, "read", l_epub_read);
-  set_function(L, "picture", l_epub_picture);
-  set_function(L, "thumbnail", l_epub_thumbnail);
-  set_function(L, "font", l_epub_font);
-  set_function(L, "page", l_epub_page);
-  lua_setglobal(L, "epub");
+  if (wants("epub")) {
+    // **`epub`, `ui`, `canvas`, `keyboard` and `font` are not there on a board with no glass** (0.179.9): a table that could
+    // only answer "this build carries no reader" is a promise the build does not keep, and the owner asked for the functions
+    // themselves to be absent. `sys.caps` still says what a board has, and `nil` here is not a failure an app has to handle:
+    // an app that draws needs a board whose manifest names one with a screen (docs/30, docs/40, docs/50).
+    // epub: a book of the disk, a chapter of it and a page of the chapter painted in
+    // a canvas of the app (docs/46, A5 and B3).
+    lua_createtable(L, 0, 12);
+    set_function(L, "open", l_epub_open);
+    set_function(L, "books", l_epub_books);
+    set_function(L, "close", l_epub_close);
+    set_function(L, "entries", l_epub_entries);
+    set_function(L, "name", l_epub_name);
+    set_function(L, "first_chapter", l_epub_first_chapter);
+    set_function(L, "chapter", l_epub_chapter);
+    set_function(L, "read", l_epub_read);
+    set_function(L, "picture", l_epub_picture);
+    set_function(L, "thumbnail", l_epub_thumbnail);
+    set_function(L, "font", l_epub_font);
+    set_function(L, "page", l_epub_page);
+    lua_setglobal(L, "epub");
+  }
 
-  // json: reading fields out of a text, with the same helpers the manifests use.
-  lua_createtable(L, 0, 2);
-  set_function(L, "get_string", l_json_get_string);
-  set_function(L, "get_int", l_json_get_int);
-  lua_setglobal(L, "json");
+  if (wants("json")) {
+    // json: reading fields out of a text, with the same helpers the manifests use.
+    lua_createtable(L, 0, 2);
+    set_function(L, "get_string", l_json_get_string);
+    set_function(L, "get_int", l_json_get_int);
+    lua_setglobal(L, "json");
+  }
 
-  // rle: the run-length of the system, the same way `zip` is there for a container (docs/30).
-  lua_createtable(L, 0, 2);
-  set_function(L, "pack", l_rle_pack);
-  set_function(L, "unpack", l_rle_unpack);
-  lua_setglobal(L, "rle");
+  if (wants("rle")) {
+    // rle: the run-length of the system, the same way `zip` is there for a container (docs/30).
+    lua_createtable(L, 0, 2);
+    set_function(L, "pack", l_rle_pack);
+    set_function(L, "unpack", l_rle_unpack);
+    lua_setglobal(L, "rle");
+  }
 
-  // net: starting things that take a while, and waiting for them as promises.
-  // There is no blocking call here on purpose (docs/30).
-  lua_createtable(L, 0, 12);
-  set_function(L, "connect", l_net_connect);
-  set_function(L, "connect_stored", l_net_connect_stored);
-  set_function(L, "provision", l_net_provision);
-  set_function(L, "provisioned", l_net_provisioned);
-  set_function(L, "add", l_net_add);
-  set_function(L, "scan", l_net_scan);
-  set_function(L, "stored", l_net_stored);
-  set_function(L, "scan_record", l_net_scan_record);
-  set_function(L, "forget", l_net_forget);
-  set_function(L, "known", l_net_known);
-  set_function(L, "ntp", l_net_ntp);
-  set_function(L, "disconnect", l_net_disconnect);
-  set_function(L, "status", l_net_status);
-  set_function(L, "caps", l_net_caps);
-  lua_setglobal(L, "net");
+  if (wants("net")) {
+    // net: starting things that take a while, and waiting for them as promises.
+    // There is no blocking call here on purpose (docs/30).
+    lua_createtable(L, 0, 12);
+    set_function(L, "connect", l_net_connect);
+    set_function(L, "connect_stored", l_net_connect_stored);
+    set_function(L, "provision", l_net_provision);
+    set_function(L, "provisioned", l_net_provisioned);
+    set_function(L, "add", l_net_add);
+    set_function(L, "scan", l_net_scan);
+    set_function(L, "stored", l_net_stored);
+    set_function(L, "scan_record", l_net_scan_record);
+    set_function(L, "forget", l_net_forget);
+    set_function(L, "known", l_net_known);
+    set_function(L, "ntp", l_net_ntp);
+    set_function(L, "disconnect", l_net_disconnect);
+    set_function(L, "status", l_net_status);
+    set_function(L, "caps", l_net_caps);
+    lua_setglobal(L, "net");
+  }
 
-  // http: a page. One call, a promise, and the answer is the status and the body —or the file it went
-  // to when it was too big for the heap (docs/30).
-  lua_createtable(L, 0, 3);
-  set_function(L, "get", l_http_get);
-  set_function(L, "download", l_http_download);
-  set_function(L, "post", l_http_post);
-  lua_setglobal(L, "http");
+  if (wants("http")) {
+    // http: a page. One call, a promise, and the answer is the status and the body —or the file it went
+    // to when it was too big for the heap (docs/30).
+    lua_createtable(L, 0, 3);
+    set_function(L, "get", l_http_get);
+    set_function(L, "download", l_http_download);
+    set_function(L, "post", l_http_post);
+    lua_setglobal(L, "http");
+  }
 
-  // led: the light, while the app is in front. button: the one thing a person can
-  // press (docs/30).
-  lua_createtable(L, 0, 3);
-  set_function(L, "caps", l_led_caps);
-  set_function(L, "set", l_led_set);
-  set_function(L, "pixel", l_led_pixel);
-  set_function(L, "off", l_led_off);
-  // The effects: what the light says while the app does its own work, and the four
-  // moments of the system, which the app may redefine (docs/30).
-  set_function(L, "play", l_led_play);
-  set_function(L, "stop", l_led_stop);
-  set_function(L, "effect", l_led_effect);
-  set_function(L, "system", l_led_system);
-  lua_setglobal(L, "led");
+  if (wants("led")) {
+    // led: the light, while the app is in front. button: the one thing a person can
+    // press (docs/30).
+    lua_createtable(L, 0, 3);
+    set_function(L, "caps", l_led_caps);
+    set_function(L, "set", l_led_set);
+    set_function(L, "pixel", l_led_pixel);
+    set_function(L, "off", l_led_off);
+    // The effects: what the light says while the app does its own work, and the four
+    // moments of the system, which the app may redefine (docs/30).
+    set_function(L, "play", l_led_play);
+    set_function(L, "stop", l_led_stop);
+    set_function(L, "effect", l_led_effect);
+    set_function(L, "system", l_led_system);
+    lua_setglobal(L, "led");
+  }
 
-  // **serial: el port de la placa cedit a qui el vol** (0.189.20): the wire that is the way in and can be a channel instead.
-  // While it is ceded the system writes nothing to it and the app's own words still go there (docs/30, docs/50).
-  lua_createtable(L, 0, 3);
-  set_function(L, "claim", l_serial_claim);
-  set_function(L, "release", l_serial_release);
-  set_function(L, "claimed", l_serial_claimed);
-  lua_setglobal(L, "serial");
+  if (wants("serial")) {
+    // **serial: el port de la placa cedit a qui el vol** (0.189.20): the wire that is the way in and can be a channel instead.
+    // While it is ceded the system writes nothing to it and the app's own words still go there (docs/30, docs/50).
+    lua_createtable(L, 0, 3);
+    set_function(L, "claim", l_serial_claim);
+    set_function(L, "release", l_serial_release);
+    set_function(L, "claimed", l_serial_claimed);
+    lua_setglobal(L, "serial");
+  }
 
-  // **crypto: l'aritmètica d'un secret** (0.190.258): the entropy, the derivation of a key, the seal of a block and the
-  // open of one. Four calls, because a file of passwords needs exactly four things and everything else is the app's
-  // (docs/30, docs/45).
-  lua_createtable(L, 0, 4);
-  set_function(L, "random", l_crypto_random);
-  set_function(L, "key", l_crypto_key);
-  set_function(L, "seal", l_crypto_seal);
-  set_function(L, "open", l_crypto_open);
-  lua_setglobal(L, "crypto");
+  if (wants("crypto")) {
+    // **crypto: l'aritmètica d'un secret** (0.190.258): the entropy, the derivation of a key, the seal of a block and the
+    // open of one. Four calls, because a file of passwords needs exactly four things and everything else is the app's
+    // (docs/30, docs/45).
+    lua_createtable(L, 0, 4);
+    set_function(L, "random", l_crypto_random);
+    set_function(L, "key", l_crypto_key);
+    set_function(L, "seal", l_crypto_seal);
+    set_function(L, "open", l_crypto_open);
+    lua_setglobal(L, "crypto");
+  }
 
-  lua_newtable(L);
-  set_function(L, "read", l_imu_read);
-  lua_setglobal(L, "imu");
+  if (wants("imu")) {
+    lua_newtable(L);
+    set_function(L, "read", l_imu_read);
+    lua_setglobal(L, "imu");
+  }
 
-  // The air: temperature and humidity, from the chip that is on some boards and not on others
-  // (docs/30, docs/50).
-  lua_newtable(L);
-  set_function(L, "read", l_env_read);
-  lua_setglobal(L, "env");
+  if (wants("env")) {
+    // The air: temperature and humidity, from the chip that is on some boards and not on others
+    // (docs/30, docs/50).
+    lua_newtable(L);
+    set_function(L, "read", l_env_read);
+    lua_setglobal(L, "env");
+  }
 
   // **La ràdio que només escolta** (0.192.49): només on el xip hi és, o sigui que una placa sense LoRa no té cap taula `lora`
   // i una app ho pot preguntar abans de dibuixar un espectre (docs/30, docs/50).
-  if (g_lora_ops.caps != nullptr) {
+  if (wants("lora")) {
     lua_newtable(L);
     set_function(L, "caps", l_lora_caps);
     set_function(L, "begin", l_lora_begin);
@@ -15641,9 +15910,30 @@ void seal_globals(lua_State* L) {
     lua_setglobal(L, "lora");
   }
 
+  // **I la ràdio que envia so** (0.200.75): només hi és quan el dispositiu en porta, i llavors una app la troba i la resta de
+  // bandes no la troben pas (docs/30, docs/50, docs/80).
+  if (wants("a2dp")) {
+    lua_newtable(L);
+    set_function(L, "available", l_a2dp_available);
+    set_function(L, "start", l_a2dp_start);
+    set_function(L, "stop", l_a2dp_stop);
+    set_function(L, "on", l_a2dp_on);
+    set_function(L, "scan", l_a2dp_scan);
+    set_function(L, "devices", l_a2dp_devices);
+    set_function(L, "connect", l_a2dp_connect);
+    set_function(L, "disconnect", l_a2dp_disconnect);
+    set_function(L, "connected", l_a2dp_connected);
+    set_function(L, "state", l_a2dp_state);
+    set_function(L, "tone", l_a2dp_tone);
+    set_function(L, "silence", l_a2dp_silence);
+    set_function(L, "playing", l_a2dp_playing);
+    set_function(L, "volume", l_a2dp_volume);
+    lua_setglobal(L, "a2dp");
+  }
+
   // **I la lletra escrita a mà** (0.192.71): la taula hi és quan el nucli ha instal·lat el servei, que és sempre —el model és
   // del sistema i no d'una placa—, i si no hi fos les crides contestarien `E_UNSUPPORTED` en lloc de no existir (docs/30).
-  if (g_hand_ops.available != nullptr) {
+  if (wants("hand")) {
     lua_newtable(L);
     set_function(L, "caps", l_hand_caps);
     set_function(L, "grid", l_hand_grid);
@@ -15658,7 +15948,7 @@ void seal_globals(lua_State* L) {
 
   // **I el cel, quan la placa el mira** (0.192.63): la taula només hi és amb un receptor, o sigui que una app que comprova
   // `sys.caps().gps` i després crida `gps.on()` no es pot trobar mai una funció que contesta una mentida (docs/30).
-  if (g_gps_ops.caps != nullptr) {
+  if (wants("gps")) {
     lua_newtable(L);
     set_function(L, "caps", l_gps_caps);
     set_function(L, "on", l_gps_on);
@@ -15668,116 +15958,121 @@ void seal_globals(lua_State* L) {
     lua_setglobal(L, "gps");
   }
 
-  lua_createtable(L, 0, 1);
-  set_function(L, "wait", l_button_wait);
-  set_function(L, "count", l_button_count);
-  set_function(L, "software", l_button_software);
-  set_function(L, "down", l_button_down);
-  set_function(L, "held", l_button_held);
-  set_function(L, "info", l_button_info);
-  set_function(L, "list", l_button_list);
-  // **Una tecla que no ha premut ningú** (0.200.5): pel mateix camí que la vora de la placa (docs/30).
-  set_function(L, "press", l_button_press);
-  // **La cua** (0.180.0): an app can be one of the listeners of the keys, or it can take them for itself (docs/30).
-  set_function(L, "subscribe", l_button_subscribe);
-  set_function(L, "unsubscribe", l_button_unsubscribe);
-  set_function(L, "handle", l_button_mode);
-  lua_setglobal(L, "button");
+  if (wants("button")) {
+    lua_createtable(L, 0, 1);
+    set_function(L, "wait", l_button_wait);
+    set_function(L, "count", l_button_count);
+    set_function(L, "software", l_button_software);
+    set_function(L, "down", l_button_down);
+    set_function(L, "held", l_button_held);
+    set_function(L, "info", l_button_info);
+    set_function(L, "list", l_button_list);
+    // **Una tecla que no ha premut ningú** (0.200.5): pel mateix camí que la vora de la placa (docs/30).
+    set_function(L, "press", l_button_press);
+    // **La cua** (0.180.0): an app can be one of the listeners of the keys, or it can take them for itself (docs/30).
+    set_function(L, "subscribe", l_button_subscribe);
+    set_function(L, "unsubscribe", l_button_unsubscribe);
+    set_function(L, "handle", l_button_mode);
+    lua_setglobal(L, "button");
+  }
 
-  // touch: the glass, read in a loop. caps says how big it is, read gives the fingers of the last
-  // turn of the kernel and gesture gives the last shape the kernel made out of them (docs/30).
-  lua_createtable(L, 0, 4);
-  set_function(L, "caps", l_touch_caps);
-  set_function(L, "read", l_touch_read);
-  set_function(L, "capture", l_touch_capture);
-  set_function(L, "captured", l_touch_captured);
-  set_function(L, "gesture", l_touch_gesture);
-  // **Un dit que no hi és** (0.200.5): el gest entra a la mateixa cua que els de debò (docs/30).
-  set_function(L, "feed", l_touch_feed);
-  // **I de qui és el gest dels tres tocs** (0.190.254): un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del
-  // sistema que li tanca la partida. `touch.triple_tap_close(false)` els deixa a la cua de la pàgina i torna l'estat nou
-  // (docs/30, docs/46).
-  set_function(L, "triple_tap_close", l_touch_triple_tap_close);
-  lua_setglobal(L, "touch");
+  if (wants("touch")) {
+    // touch: the glass, read in a loop. caps says how big it is, read gives the fingers of the last
+    // turn of the kernel and gesture gives the last shape the kernel made out of them (docs/30).
+    lua_createtable(L, 0, 4);
+    set_function(L, "caps", l_touch_caps);
+    set_function(L, "read", l_touch_read);
+    set_function(L, "capture", l_touch_capture);
+    set_function(L, "captured", l_touch_captured);
+    set_function(L, "gesture", l_touch_gesture);
+    // **Un dit que no hi és** (0.200.5): el gest entra a la mateixa cua que els de debò (docs/30).
+    set_function(L, "feed", l_touch_feed);
+    // **I de qui és el gest dels tres tocs** (0.190.254): un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del
+    // sistema que li tanca la partida. `touch.triple_tap_close(false)` els deixa a la cua de la pàgina i torna l'estat nou
+    // (docs/30, docs/46).
+    set_function(L, "triple_tap_close", l_touch_triple_tap_close);
+    lua_setglobal(L, "touch");
+  }
 
-  // ui: the view of the app. Nothing is drawn by the system: clear and rect paint on the app's own
-  // canvas, present composes it onto the board's surface and says how good the paint has to look, and
-  // idle says whether the glass has finished (docs/30, docs/50). **This is the page and it goes with `LUNOK_GLASS`**, the
-  // same line that took its bindings out of the build (0.179.9).
-  lua_createtable(L, 0, 8);
-  set_function(L, "caps", l_ui_caps);
-  set_function(L, "clear", l_ui_clear);
-  set_function(L, "rect", l_ui_rect);
-  set_function(L, "image", l_ui_image);
-  set_function(L, "image_info", l_ui_image_info);
-  set_function(L, "pixel", l_ui_pixel);
-  set_function(L, "invert", l_ui_invert);
-  set_function(L, "focus", l_ui_focus);
-  // **La pàgina mirada de fora** (0.200.5): el que hi ha al vidre, amb el tipus i la caixa de cada control (docs/30).
-  set_function(L, "tree", l_ui_tree);
-  set_function(L, "present", l_ui_present);
-  set_function(L, "forget_damage", l_ui_forget_damage);
-  // **I el present d'un arrencament, sobre la imatge que el manifest demana** (0.189.38, docs/30).
-  set_function(L, "present_over", l_ui_present_over);
-  // **I aguantar la pàgina perquè el vidre es quedi amb la imatge fins que sigui tota** (0.189.42, docs/30).
-  set_function(L, "hold_page", l_ui_hold_page);
-  set_function(L, "idle", l_ui_idle);
-  set_function(L, "resize", l_ui_resize);
-  set_function(L, "damage", l_ui_damage);
-  set_function(L, "title", l_ui_title);
-  set_function(L, "rotation", l_ui_rotation);
-  set_function(L, "full_screen", l_ui_full_screen);
-  // **Les imatges dels moments** (0.183.0): `ui.splashes()` is the list and `ui.splash(word)` the picture (docs/30).
-  set_function(L, "splashes", l_ui_splashes);
-  set_function(L, "splash", l_ui_splash);
-  set_function(L, "canvas", l_ui_canvas);
-  set_function(L, "control", l_ui_control);
-  set_function(L, "label", l_ui_label);
-  set_function(L, "button", l_ui_button);
-  set_function(L, "checkbox", l_ui_checkbox);
-  set_function(L, "progress", l_ui_progress);
-  set_function(L, "slider", l_ui_slider);
-  set_function(L, "row", l_ui_row);
-  set_function(L, "panel", l_ui_panel);
-  set_function(L, "tabs", l_ui_tabs);
-  set_function(L, "dots", l_ui_dots);
-  set_function(L, "list", l_ui_list);
-  set_function(L, "list_entry", l_ui_list_entry);
-  set_function(L, "grid_entry", l_ui_grid_entry);
-  set_function(L, "textbox", l_ui_textbox);
-  set_function(L, "dialog", l_ui_dialog);
-  set_function(L, "menu", l_ui_menu);
-  set_function(L, "picker", l_ui_picker);
-  set_function(L, "menu_bar", l_ui_menu_bar);
-  set_function(L, "textbox_multiline", l_ui_textbox_multiline);
-  set_function(L, "selector", l_ui_selector);
-  set_function(L, "notification_bar", l_ui_notification_bar);
-  set_function(L, "icon_grid", l_ui_icon_grid);
-  set_function(L, "sparkline", l_ui_sparkline);
-  set_function(L, "chart", l_ui_chart);
-  set_function(L, "pie", l_ui_pie);
-  set_function(L, "month", l_ui_month);
-  set_function(L, "keyboard", l_ui_keyboard);
-  set_function(L, "root", l_ui_root);
-  set_function(L, "frame", l_ui_frame);
-  set_function(L, "line", l_ui_line);
-  set_function(L, "circle", l_ui_circle);
-  set_function(L, "disc", l_ui_disc);
-  set_function(L, "text", l_ui_text);
-  set_function(L, "text_width", l_ui_text_width);
-  set_function(L, "wrap_height", l_ui_wrap_height);
-  set_function(L, "line_height", l_ui_line_height);
-  set_function(L, "load_font", l_ui_load_font);
-  set_function(L, "font", l_ui_font);
-  lua_setglobal(L, "ui");
-  // **Els senyals cap als controls, en Lua i no en C++** (0.200.5): `ui.tap` i `ui.poke` are written on top of `ui.tree()`, que
-  // ja sap el que hi ha al vidre, i el que fan és cridar el `on_click` del control **des de dins de la VM de l'app**, que és
-  // exactament on el crida el dit. Fer-ho des d'una funció de C++ era tornar a entrar a la pila d'una app que estava suspesa
-  // a mig ganxo, i el que passava era una placa morta; unes línies de Lua no demanen res a la pila (docs/30).
-  //
-  // **El de més a sobre mana**: a point can be inside a row and inside the cell of it, i el que una persona prem és el que
-  // dibuixa a sobre, que és el darrer de l'arbre (docs/90).
-  static const char kSignals[] =
+  if (wants("ui")) {
+    // ui: the view of the app. Nothing is drawn by the system: clear and rect paint on the app's own
+    // canvas, present composes it onto the board's surface and says how good the paint has to look, and
+    // idle says whether the glass has finished (docs/30, docs/50). **This is the page and it goes with `LUNOK_GLASS`**, the
+    // same line that took its bindings out of the build (0.179.9).
+    lua_createtable(L, 0, 8);
+    set_function(L, "caps", l_ui_caps);
+    set_function(L, "clear", l_ui_clear);
+    set_function(L, "rect", l_ui_rect);
+    set_function(L, "image", l_ui_image);
+    set_function(L, "image_info", l_ui_image_info);
+    set_function(L, "pixel", l_ui_pixel);
+    set_function(L, "invert", l_ui_invert);
+    set_function(L, "focus", l_ui_focus);
+    // **La pàgina mirada de fora** (0.200.5): el que hi ha al vidre, amb el tipus i la caixa de cada control (docs/30).
+    set_function(L, "tree", l_ui_tree);
+    set_function(L, "present", l_ui_present);
+    set_function(L, "forget_damage", l_ui_forget_damage);
+    // **I el present d'un arrencament, sobre la imatge que el manifest demana** (0.189.38, docs/30).
+    set_function(L, "present_over", l_ui_present_over);
+    // **I aguantar la pàgina perquè el vidre es quedi amb la imatge fins que sigui tota** (0.189.42, docs/30).
+    set_function(L, "hold_page", l_ui_hold_page);
+    set_function(L, "idle", l_ui_idle);
+    set_function(L, "resize", l_ui_resize);
+    set_function(L, "damage", l_ui_damage);
+    set_function(L, "title", l_ui_title);
+    set_function(L, "rotation", l_ui_rotation);
+    set_function(L, "full_screen", l_ui_full_screen);
+    // **Les imatges dels moments** (0.183.0): `ui.splashes()` is the list and `ui.splash(word)` the picture (docs/30).
+    set_function(L, "splashes", l_ui_splashes);
+    set_function(L, "splash", l_ui_splash);
+    set_function(L, "canvas", l_ui_canvas);
+    set_function(L, "control", l_ui_control);
+    set_function(L, "label", l_ui_label);
+    set_function(L, "button", l_ui_button);
+    set_function(L, "checkbox", l_ui_checkbox);
+    set_function(L, "progress", l_ui_progress);
+    set_function(L, "slider", l_ui_slider);
+    set_function(L, "row", l_ui_row);
+    set_function(L, "panel", l_ui_panel);
+    set_function(L, "tabs", l_ui_tabs);
+    set_function(L, "dots", l_ui_dots);
+    set_function(L, "list", l_ui_list);
+    set_function(L, "list_entry", l_ui_list_entry);
+    set_function(L, "grid_entry", l_ui_grid_entry);
+    set_function(L, "textbox", l_ui_textbox);
+    set_function(L, "dialog", l_ui_dialog);
+    set_function(L, "menu", l_ui_menu);
+    set_function(L, "picker", l_ui_picker);
+    set_function(L, "menu_bar", l_ui_menu_bar);
+    set_function(L, "textbox_multiline", l_ui_textbox_multiline);
+    set_function(L, "selector", l_ui_selector);
+    set_function(L, "notification_bar", l_ui_notification_bar);
+    set_function(L, "icon_grid", l_ui_icon_grid);
+    set_function(L, "sparkline", l_ui_sparkline);
+    set_function(L, "chart", l_ui_chart);
+    set_function(L, "pie", l_ui_pie);
+    set_function(L, "month", l_ui_month);
+    set_function(L, "keyboard", l_ui_keyboard);
+    set_function(L, "root", l_ui_root);
+    set_function(L, "frame", l_ui_frame);
+    set_function(L, "line", l_ui_line);
+    set_function(L, "circle", l_ui_circle);
+    set_function(L, "disc", l_ui_disc);
+    set_function(L, "text", l_ui_text);
+    set_function(L, "text_width", l_ui_text_width);
+    set_function(L, "wrap_height", l_ui_wrap_height);
+    set_function(L, "line_height", l_ui_line_height);
+    set_function(L, "load_font", l_ui_load_font);
+    set_function(L, "font", l_ui_font);
+    lua_setglobal(L, "ui");
+    // **Els senyals cap als controls, en Lua i no en C++** (0.200.5): `ui.tap` i `ui.poke` are written on top of `ui.tree()`, que
+    // ja sap el que hi ha al vidre, i el que fan és cridar el `on_click` del control **des de dins de la VM de l'app**, que és
+    // exactament on el crida el dit. Fer-ho des d'una funció de C++ era tornar a entrar a la pila d'una app que estava suspesa
+    // a mig ganxo, i el que passava era una placa morta; unes línies de Lua no demanen res a la pila (docs/30).
+    //
+    // **El de més a sobre mana**: a point can be inside a row and inside the cell of it, i el que una persona prem és el que
+    // dibuixa a sobre, que és el darrer de l'arbre (docs/90).
+    static const char kSignals[] =
       "function ui.tap(x, y)\n"
       "  local best, area = nil, -1\n"
       "  for _, c in ipairs(ui.tree()) do\n"
@@ -15805,9 +16100,9 @@ void seal_globals(lua_State* L) {
       "  end\n"
       "  return nil, \"a signal is 'click', 'press', 'release' or 'focus'\"\n"
       "end\n"
-      // **El dit que camina i el dial** (0.200.5): `ui.swipe` posa un `drag` a la cua del vidre i `ui.key` prem una tecla de la
-      // placa, que és el que una pàgina que només llegeix `touch.gesture()` o `on_button` necessita per moure's del cable. El
-      // punt on cau el dit és el mig de la pàgina, que és el que totes dues llegeixen només per saber si va ser un gest (docs/30).
+        // **El dit que camina i el dial** (0.200.5): `ui.swipe` posa un `drag` a la cua del vidre i `ui.key` prem una tecla de la
+        // placa, que és el que una pàgina que només llegeix `touch.gesture()` o `on_button` necessita per moure's del cable. El
+        // punt on cau el dit és el mig de la pàgina, que és el que totes dues llegeixen només per saber si va ser un gest (docs/30).
       "function ui.swipe(dx, dy)\n"
       "  if (dx or 0) == 0 and (dy or 0) == 0 then return nil, 'a swipe walks somewhere' end\n"
       "  local caps = ui.caps()\n"
@@ -15820,128 +16115,141 @@ void seal_globals(lua_State* L) {
       "  end\n"
       "  return nil, 'this board has no key called ' .. wanted\n"
       "end\n";
-  if (luaL_dostring(L, kSignals) != LUA_OK) {
-    con_text("the signals of the page did not open: ");
-    const char* message = lua_tostring(L, -1);
-    con_text((message != nullptr) ? message : "(no message)");
-    con_text("\r\n");
-    lua_pop(L, 1);
+    if (luaL_dostring(L, kSignals) != LUA_OK) {
+      con_text("the signals of the page did not open: ");
+      const char* message = lua_tostring(L, -1);
+      con_text((message != nullptr) ? message : "(no message)");
+      con_text("\r\n");
+      lua_pop(L, 1);
+    }
+    open_canvas_library(L);
+    open_keyboard_library(L);
+    open_font_library(L);
+    g_ui_open = true;
   }
-  open_canvas_library(L);
-  open_keyboard_library(L);
-  open_font_library(L);
 
-  // power: the energy of the board and the sleep that ends the app (docs/30,
-  // docs/90).
-  lua_createtable(L, 0, 4);
-  set_function(L, "caps", l_power_caps);
-  set_function(L, "battery", l_power_battery);
-  set_function(L, "charger", l_power_charger);
-  set_function(L, "sleep", l_power_sleep);
-  set_function(L, "keep_awake", l_power_keep_awake);
-  set_function(L, "cpu", l_power_cpu);
-  set_function(L, "cpu_auto", l_power_cpu_auto);
-  set_function(L, "load", l_power_load);
-  lua_setglobal(L, "power");
-
-  // **I els sensors, quan els tres àmbits ja existeixen** (0.190.158): `env`, `power` i `imu` són taules globals i les de cada
-  // magnitud s'hi pengen aquí, amb l'agregador `sensors` al costat (docs/30, docs/50).
-  install_sensors(L);
-
-  // fs: reading, writing and asking. A call that is not here is not there
-  // either, so nothing is promised that the kernel does not do (docs/30).
-  open_file_library(L);
-  // **The memory of a session** (0.179.0): `sys.session(key, bytes)` answers a block the kernel keeps for this app until
-  // the board goes off or the memory runs short (docs/30, docs/75).
-  open_session_library(L);
-  lua_createtable(L, 0, 14);
-  set_function(L, "open", l_fs_open);
-  set_function(L, "list", l_fs_list);
-  set_function(L, "stat", l_fs_stat);
-  set_function(L, "read", l_fs_read);
-  set_function(L, "read_at", l_fs_read_at);
-  set_function(L, "write", l_fs_write);
-  set_function(L, "mkdir", l_fs_mkdir);
-  set_function(L, "remove", l_fs_remove);
-  set_function(L, "format", l_fs_format);
-  set_function(L, "rename", l_fs_rename);
-  set_function(L, "data", l_fs_data);
-  set_function(L, "mounts", l_fs_mounts);
-  set_function(L, "space", l_fs_space);
-  set_function(L, "thumbnail", l_fs_thumbnail);
-  set_function(L, "cfg", l_fs_cfg);
-  lua_setglobal(L, "fs");
-
-  lua_createtable(L, 0, 3);
-  set_function(L, "print", l_print);
-  set_function(L, "write", l_console_write);
-  set_function(L, "read_line", l_console_read_line);
-  set_function(L, "read_byte", l_console_read_byte);
-  set_function(L, "raw", l_console_raw);
-  set_function(L, "is_foreground", l_console_is_foreground);
-  lua_setglobal(L, "console");
-
-
-
-  // term: the size of a page of text, and nothing that escapes (docs/30).
-  lua_createtable(L, 0, 2);
-  set_function(L, "width", l_term_width);
-  set_function(L, "height", l_term_height);
-  lua_setglobal(L, "term");
-
-  // app: the identity of the app and the file it was asked to open (docs/30).
-  lua_createtable(L, 0, 3);
-  lua_pushstring(L, g_boot.app_id);
-  lua_setfield(L, -2, "id");
-  // **`app.args` hi és quan l'app té alguna cosa a llegir**: a file of the prompt, a session that comes back **or the switches a
-  // wish carried** (0.189.161) —the launcher's `app.run('appinfo', '-d battery')` arrives here with no path at all, and a table
-  // that did not exist for it was a page that opened on the list instead of on the app that was asked for (docs/30, docs/40).
-  if (g_boot.args_path != nullptr || g_boot.args_restore || (g_boot.args_flags != nullptr && g_boot.args_flags[0] != '\0')) {
-    lua_createtable(L, 0, 5);
-    if (g_boot.args_path != nullptr) {
-      lua_pushstring(L, g_boot.args_path);
-      lua_setfield(L, -2, "path");
-      lua_pushstring(L, (g_boot.args_ext != nullptr) ? g_boot.args_ext : "");
-      lua_setfield(L, -2, "ext");
-      lua_pushstring(L, (g_boot.args_source != nullptr) ? g_boot.args_source : "");
-      lua_setfield(L, -2, "source");
-    }
-    // **The app's own switches, when it has any** (0.120.0): `opensArgs` of the manifest goes to the app as it was
-    // written —`-ro`—, and the system does not split it, read it or act on it. A manifest that names none leaves the
-    // field out instead of saying an empty string, because an empty switch is not a switch (docs/30, docs/40).
-    if (g_boot.args_flags != nullptr && g_boot.args_flags[0] != '\0') {
-      lua_pushstring(L, g_boot.args_flags);
-      lua_setfield(L, -2, "flags");
-    }
-    // True when the system is bringing this app back from a sleep: the app reads
-    // what it saved instead of starting from nothing (docs/30, docs/90).
-    lua_pushboolean(L, g_boot.args_restore ? 1 : 0);
-    lua_setfield(L, -2, "restore");
-    // **And `quiet` when the glass is still its own** (0.200.54): the page comes back to the drawing it left, so there is nothing
-    // to present, and an app that painted would blink a page that is already on the glass (docs/30, docs/60).
-    if (g_boot.args_quiet) {
-      lua_pushboolean(L, 1);
-      lua_setfield(L, -2, "quiet");
-    }
-    lua_setfield(L, -2, "args");
-  } else {
-    lua_pushnil(L);
-    lua_setfield(L, -2, "args");
+  if (wants("power")) {
+    // power: the energy of the board and the sleep that ends the app (docs/30,
+    // docs/90).
+    lua_createtable(L, 0, 4);
+    set_function(L, "caps", l_power_caps);
+    set_function(L, "battery", l_power_battery);
+    set_function(L, "charger", l_power_charger);
+    set_function(L, "sleep", l_power_sleep);
+    set_function(L, "keep_awake", l_power_keep_awake);
+    set_function(L, "cpu", l_power_cpu);
+    set_function(L, "cpu_auto", l_power_cpu_auto);
+    set_function(L, "load", l_power_load);
+    lua_setglobal(L, "power");
   }
-  set_function(L, "exit", l_app_exit);
-  set_function(L, "info", l_app_info);
-  set_function(L, "run", l_app_run);
-  set_function(L, "view", l_app_view);
-  set_function(L, "view_push", l_app_view_push);
-  set_function(L, "view_pop", l_app_view_pop);
-  lua_setglobal(L, "app");
 
-  // apps: **the door of the apps** (0.153.0), which is what a launcher draws (docs/30, docs/40).
-  lua_createtable(L, 0, 3);
-  set_function(L, "list", l_apps_list);
-  set_function(L, "info", l_apps_info);
-  set_function(L, "opener", l_apps_opener);
-  lua_setglobal(L, "apps");
+  if (wants("sensors")) {
+    // **I els sensors, quan els tres àmbits ja existeixen** (0.190.158): `env`, `power` i `imu` són taules globals i les de cada
+    // magnitud s'hi pengen aquí, amb l'agregador `sensors` al costat (docs/30, docs/50).
+    install_sensors(L);
+  }
+
+  if (wants("fs")) {
+    // fs: writing and asking. A call that is not here is not there
+    // either, so nothing is promised that the kernel does not do (docs/30).
+    open_file_library(L);
+    lua_createtable(L, 0, 14);
+    set_function(L, "open", l_fs_open);
+    set_function(L, "list", l_fs_list);
+    set_function(L, "stat", l_fs_stat);
+    set_function(L, "read", l_fs_read);
+    set_function(L, "read_at", l_fs_read_at);
+    set_function(L, "write", l_fs_write);
+    set_function(L, "mkdir", l_fs_mkdir);
+    set_function(L, "remove", l_fs_remove);
+    set_function(L, "format", l_fs_format);
+    set_function(L, "rename", l_fs_rename);
+    set_function(L, "data", l_fs_data);
+    set_function(L, "mounts", l_fs_mounts);
+    set_function(L, "space", l_fs_space);
+    set_function(L, "thumbnail", l_fs_thumbnail);
+    set_function(L, "cfg", l_fs_cfg);
+    lua_setglobal(L, "fs");
+  }
+
+  if (wants("console")) {
+    lua_createtable(L, 0, 3);
+    set_function(L, "print", l_print);
+    set_function(L, "write", l_console_write);
+    set_function(L, "read_line", l_console_read_line);
+    set_function(L, "read_byte", l_console_read_byte);
+    set_function(L, "raw", l_console_raw);
+    set_function(L, "is_foreground", l_console_is_foreground);
+    lua_setglobal(L, "console");
+  }
+  if (wants("term")) {
+
+
+
+    // term: the size of a page of text, and nothing that escapes (docs/30).
+    lua_createtable(L, 0, 2);
+    set_function(L, "width", l_term_width);
+    set_function(L, "height", l_term_height);
+    lua_setglobal(L, "term");
+  }
+
+  if (wants("app")) {
+    // app: the identity of the app and the file it was asked to open (docs/30).
+    lua_createtable(L, 0, 3);
+    lua_pushstring(L, g_boot.app_id);
+    lua_setfield(L, -2, "id");
+    // **`app.args` hi és quan l'app té alguna cosa a llegir**: a file of the prompt, a session that comes back **or the switches a
+    // wish carried** (0.189.161) —the launcher's `app.run('appinfo', '-d battery')` arrives here with no path at all, and a table
+    // that did not exist for it was a page that opened on the list instead of on the app that was asked for (docs/30, docs/40).
+    if (g_boot.args_path != nullptr || g_boot.args_restore || (g_boot.args_flags != nullptr && g_boot.args_flags[0] != '\0')) {
+      lua_createtable(L, 0, 5);
+      if (g_boot.args_path != nullptr) {
+        lua_pushstring(L, g_boot.args_path);
+        lua_setfield(L, -2, "path");
+        lua_pushstring(L, (g_boot.args_ext != nullptr) ? g_boot.args_ext : "");
+        lua_setfield(L, -2, "ext");
+        lua_pushstring(L, (g_boot.args_source != nullptr) ? g_boot.args_source : "");
+        lua_setfield(L, -2, "source");
+      }
+      // **The app's own switches, when it has any** (0.120.0): `opensArgs` of the manifest goes to the app as it was
+      // written —`-ro`—, and the system does not split it, read it or act on it. A manifest that names none leaves the
+      // field out instead of saying an empty string, because an empty switch is not a switch (docs/30, docs/40).
+      if (g_boot.args_flags != nullptr && g_boot.args_flags[0] != '\0') {
+        lua_pushstring(L, g_boot.args_flags);
+        lua_setfield(L, -2, "flags");
+      }
+      // True when the system is bringing this app back from a sleep: the app reads
+      // what it saved instead of starting from nothing (docs/30, docs/90).
+      lua_pushboolean(L, g_boot.args_restore ? 1 : 0);
+      lua_setfield(L, -2, "restore");
+      // **And `quiet` when the glass is still its own** (0.200.54): the page comes back to the drawing it left, so there is nothing
+      // to present, and an app that painted would blink a page that is already on the glass (docs/30, docs/60).
+      if (g_boot.args_quiet) {
+        lua_pushboolean(L, 1);
+        lua_setfield(L, -2, "quiet");
+      }
+      lua_setfield(L, -2, "args");
+    } else {
+      lua_pushnil(L);
+      lua_setfield(L, -2, "args");
+    }
+    set_function(L, "exit", l_app_exit);
+    set_function(L, "info", l_app_info);
+    set_function(L, "run", l_app_run);
+    set_function(L, "view", l_app_view);
+    set_function(L, "view_push", l_app_view_push);
+    set_function(L, "view_pop", l_app_view_pop);
+    lua_setglobal(L, "app");
+  }
+
+  if (wants("apps")) {
+    // apps: **the door of the apps** (0.153.0), which is what a launcher draws (docs/30, docs/40).
+    lua_createtable(L, 0, 3);
+    set_function(L, "list", l_apps_list);
+    set_function(L, "info", l_apps_info);
+    set_function(L, "opener", l_apps_opener);
+    lua_setglobal(L, "apps");
+  }
 }
 
 // **L'últim error, copiat** (0.189.162): the text the console gets, kept for the page the system paints when an app stops. The
@@ -16054,6 +16362,24 @@ void print_error_value(lua_State* L, int idx) {
     const char* text = lua_tolstring(L, idx, &len);
     if (len > kErrorTextCap) len = kErrorTextCap;
     note_the_error(text, len);
+    // **«not enough memory» i prou no diu res** (0.200.77, vist a la placa): the sentence is Lua's own and it arrives from four very
+    // different places —the arena of the app, the heap of the board, a single block that does not fit in one piece—, so the line
+    // carries the three numbers that tell them apart. Without them the only way to find out was to guess (docs/20, docs/75).
+    // **El text és el de la llibreria i no s'inclou el seu capçal aquí** (docs/20): the sentence is written once, in `lstring.h`, and
+    // this is the same string. A copy is cheaper than a header that brings the whole garbage collector's internals to this file.
+    static const char kNoMemory[] = "not enough memory";
+    if (len == sizeof(kNoMemory) - 1 && strncmp(text, kNoMemory, len) == 0) {
+      const pal::HeapInfo board = pal::system().heap();
+      char said[160];
+      snprintf(said, sizeof(said),
+               "%s (the app's arena has %u of %u B used, and the board has %u B free, %u in one piece)", text,
+               static_cast<unsigned>(g_alloc.used), static_cast<unsigned>(g_alloc.limit),
+               static_cast<unsigned>(board.free_bytes), static_cast<unsigned>(board.largest_free_bytes));
+      con_text("lua: ");
+      con_write(said, strlen(said));
+      con_text("\r\n");
+      return;
+    }
     con_text("lua: ");
     con_write(text, len);
     con_text("\r\n");
@@ -16129,7 +16455,7 @@ void finish_task() {
 // ---------------------------------------------------------------------------
 
 // **`admin.LockScreen([on])`**: sense argument diu si la pantalla és bloquejada, amb un booleà la bloqueja o la deixa
-// anar, i sempre torna el que hi ha ara. És el paquet sencer d'aquesta versió: una app d'administrador —`"admin": true` al
+// anar, i sempre torna el que hi ha ara. És el paquet sencer d'aquesta versió: una app d'administrador —`admin` a `permissions`— al
 // manifest— i la porta que treu la barra del sistema i, amb ella, la targeta que en penja, que és l'única cosa d'aquest
 // vidre que pot tancar l'app de sota. **I no és el mateix que `ui.full_screen`**: aquella la desfà el sistema amb tres
 // tocs, i aquesta no, perquè una pantalla de bloqueig que es desbloqueja amb tres tocs a qualsevol lloc no és una porta
@@ -16309,7 +16635,9 @@ int l_admin_install(lua_State* L) {
 // whole answer. The pack is registered here and not with `ui` because it is not a control and it is not a page's business
 // (docs/30, docs/40).
 void open_admin(lua_State* L) {
-  if (!g_boot.admin) return;
+  // **`admin` és un permís més** (0.200.81): the pack is a table of the machine like any other, o sigui que el que la fa
+  // existir és el mateix `asked_for` que les altres vint-i-nou i no una clau de si o no al manifest (docs/30, docs/40).
+  if (!asked_for("admin")) return;
   lua_createtable(L, 0, 4);
   set_function(L, "LockScreen", l_admin_lock_screen);
   set_function(L, "triple_tap_close", l_admin_triple_tap_close);
@@ -16351,6 +16679,29 @@ int make_the_task(lua_State* L) {
 
 }  // namespace
 
+// **Which tables this build can put in a machine, asked without a machine** (0.200.81): the listing of the apps and the
+// `run` of one have to answer "this board cannot" before a page exists —and the answer is the same one `wants` gives, which
+// is why it is here and not written twice— (docs/30, docs/40). Four tables exist only where the board carries the radio or
+// the part; the rest every build makes, and `admin` is one of them: it is the machine that decides it, from the manifest,
+// and a table this build can always make is a table it offers.
+bool offers(const char* name) {
+  if (name == nullptr || name[0] == '\0') return false;
+  if (strcmp(name, "lora") == 0) return g_lora_ops.caps != nullptr;
+  if (strcmp(name, "a2dp") == 0) return g_a2dp_ops.available != nullptr;
+  if (strcmp(name, "hand") == 0) return g_hand_ops.available != nullptr;
+  if (strcmp(name, "gps") == 0) return g_gps_ops.caps != nullptr;
+  static const char* const kEveryBuildMakes[] = {
+      "Promise", "admin", "alarm", "app",   "apps",   "bt",  "button", "cfg", "console",
+      "crypto",  "env",   "epub",  "fs",    "http",   "imu", "json",   "led", "net",
+      "power",   "qr",    "rle",   "sensors", "serial", "sys", "term", "tick", "time",
+      "touch",   "ui",
+  };
+  for (size_t i = 0; i < sizeof(kEveryBuildMakes) / sizeof(kEveryBuildMakes[0]); ++i) {
+    if (strcmp(name, kEveryBuildMakes[i]) == 0) return true;
+  }
+  return false;
+}
+
 // **The three setters are the kernel's and they are not private** (0.159.0, 0.160.0): they have to sit outside the
 // anonymous namespace above, or they are three functions with internal linkage that the kernel cannot link and the
 // compiler says so (`defined but not used`, on 8/11). What they touch is the anonymous namespace's, which the
@@ -16364,6 +16715,16 @@ bool start(const Boot& boot, size_t limit_bytes) {
   if (g_state != nullptr) return false;
 
   g_boot = boot;
+  // **The list of tables is copied here and not pointed at** (0.200.81): it comes from the manifest of the app, which is a
+  // block the door gives back as soon as the app starts, and the machine lives for minutes after that (docs/40, docs/75).
+  g_the_app_asked = (boot.permissions != nullptr);
+  g_the_permissions[0] = '\0';
+  if (boot.permissions != nullptr) {
+    size_t i = 0;
+    for (; boot.permissions[i] != '\0' && i + 1 < sizeof(g_the_permissions); ++i) g_the_permissions[i] = boot.permissions[i];
+    g_the_permissions[i] = '\0';
+  }
+  g_boot.permissions = nullptr;
   {
     const char* id = (boot.app_id != nullptr) ? boot.app_id : "";
     size_t i = 0;
@@ -16556,6 +16917,11 @@ void stop() {
   forget_the_error();
   lua_close(g_state);
   g_state = nullptr;
+  // **I la llista de taules no sobreviu a la màquina** (0.200.81): the next app says its own, and a list left here would
+  // answer for an app that has not started (docs/40).
+  g_the_app_asked = false;
+  g_the_permissions[0] = '\0';
+  g_ui_open = false;
 }
 
 bool running() { return g_state != nullptr; }
@@ -16707,7 +17073,9 @@ const char* app_id() { return g_app_id; }
 // **I si l'app que hi ha és administradora** (0.190.257): the key of its manifest, read by `apps::read` before the machine
 // was made. The filesystem asks it —an administrator holds the prompt's authority over the disk— and the page still gets
 // no call it did not have (docs/30, docs/70).
-bool app_is_admin() { return g_boot.admin; }
+// **Whether this app asked for `admin`** (0.200.81): the question the file system asks before it lets a page walk the whole
+// disk, and the answer is the one the machine was built with and not a key read again (docs/30, docs/40).
+bool app_is_admin() { return asked_for("admin"); }
 
 const char* app_path() { return g_app_path; }
 
@@ -16736,7 +17104,10 @@ void set_imu_ops(const ImuOps& ops) { g_imu_ops = ops; }
 void set_crypto_ops(const CryptoOps& ops) { g_crypto_ops = ops; }
 
 void set_env_ops(const EnvOps& ops) { g_env_ops = ops; }
+
 void set_lora_ops(const LoraOps& ops) { g_lora_ops = ops; }
+
+void set_a2dp_ops(const A2dpOps& ops) { g_a2dp_ops = ops; }
 
 void set_gps_ops(const GpsOps& ops) { g_gps_ops = ops; }
 
@@ -17397,6 +17768,9 @@ bool ui_at_the_edge_of_the_list(const FocusTarget* targets, int count, int16_t l
 // It leaves **the object on the stack** and answers its index, or 0 when there is nothing to type into. `say` is what keeps
 // the question quiet when a caller asks it only to know whether the band can type at all.
 int keyboard_object(lua_State* L, bool say) {
+  // **A machine with no `ui` has no box and no caret** (0.200.81): the page of this app never asked for one, so the answer is
+  // that there is nothing to type into and there is no metatable to go looking for (docs/30, docs/40).
+  if (!g_ui_open) return 0;
   if (g_keyboard_target_ref != LUA_NOREF) {
     lua_rawgeti(L, LUA_REGISTRYINDEX, g_keyboard_target_ref);
     if (canvas_ready(L, lua_gettop(L))) return lua_gettop(L);
@@ -17783,7 +18157,7 @@ bool ui_a_card_is_up() {
 }
 
 void caret_poll() {
-  if (g_state == nullptr) return;
+  if (g_state == nullptr || !g_ui_open) return;
   const int64_t now = now_ms();
   // **El cursor calla mentre hi ha una targeta a sobre** (0.192.40, l'amo: *«Recorda que durant els modals o menús contextuals o
   // desplegables el cursor calla per evitar problemes de redibuixat»*): the block of a box is a paint of one cell every six hundred

@@ -3,15 +3,22 @@
 --   1. Mira si la placa té credencials a `/data/weather/openweather.txt` (`appid=`, `lat=`, `lon=`). Si no les té, s'ha
 --      acabat: no es baixa res i la pàgina diu que es deixa escriure amb l'engranatge.
 --   2. Si les té, mira `now.json` i `forecast.json` de `/data/weather/`: **l'hora del fitxer** diu si són més vells de
---      **tres hores**. Si ho són —o si no hi són— es baixen de nou les dues respostes de la 2.5.
+--      **tres hores**. Si ho són —o si no hi són— es baixen de nou les dues respostes de la 2.5. Quan el disc no en sap l'hora,
+--      mana la marca de `kept.txt`, que és la del rellotge que no salta (0.200.73).
 --   3. I **ensenya el que hi ha als fitxers**, sigui d'ara o de fa hores. El títol de la pàgina és **el lloc** —el `name` de
 --      la resposta d'ara— i sota, més petit, l'avís de quan és: `Data from 3 h ago` o `Data from just now`. Una dada vella
 --      dita com a vella és una dada que serveix; la mateixa dada sense dir-ho és una mentida. **Els dies i les hores són
 --      gràfiques** —tres per pàgina, amb els dies a l'eix de sota— i la pàgina es pinta amb dues tintes —tinta i paper— (0.200.37).
 --
 -- **L'edat és la del fitxer i no una marca a part** (0.199.0): littlefs desa l'hora de modificació i la targeta també, i
--- `fs.stat(...).mtime` la dona en segons de l'època. Un `mtime` de zero vol dir que aquell disc no la sap —una memòria no
--- té rellotge—, i llavors es baixa, perquè el que no es pot provar que és d'avui no es dona per bo (docs/30, docs/70).
+-- `fs.stat(...).mtime` la dona en segons de l'època. **Però això només és cert si la placa sap quina hora és**: `mtime` i
+-- `time.now()` surten del mateix rellotge, i una placa que no ha estat mai posada a l'hora contesta zero a tots dos, o sigui que
+-- l'edat no es pot calcular i l'app tornava a baixar **a cada obertura** —dues pàgines cada cop, fins que el munt no podia fer la
+-- tasca de la descàrrega— (0.200.73). Des d'aleshores el que es pot provar és el que mana: si el disc no dona l'edat, mana la
+-- marca de quan es va baixar amb el rellotge que no salta (`kept.txt`, `time.mono_ms()`), i allà on tampoc no se'n pot saber res
+-- es baixa un cop per encesa i prou. **I un intent que no ha arribat es desa igualment**, i no es torna a provar fins passats deu
+-- minuts dins de la mateixa encesa: una placa curta de memòria no ha de demanar dues pàgines cada cop que algú obre la pàgina
+-- (docs/30, docs/70, docs/75).
 --
 -- **I la clau i el lloc s'escriuen a la pàgina** (0.199.4, l'amo: *«Quan l'app falla no deixa accedir a Settings de l'app»*):
 -- el botó d'engranatge obre la pàgina de `appid`, `lat` i `lon` i desa **el mateix fitxer que llegeix l'app**, o sigui que una
@@ -28,6 +35,14 @@ local function say(t) console.print('weather: ' .. t) end
 local CONFIG = fs.data('openweather.txt')
 local NOW_JSON = fs.data('now.json')
 local FORECAST_JSON = fs.data('forecast.json')
+-- **Quan es van baixar, per a les plaques que no saben quina hora és** (0.200.73): the age of the answers is read from the disk's
+-- hour and that is the truth *only when the board has an hour*. A board whose clock was never set —no network time, no coin cell, a
+-- cell that died— answers zero to `time.now()`, o sigui que `mtime` no es pot comparar amb res i l'app, abans, tornava a baixar
+-- **a cada obertura**, que és el que l'amo veia com *«of an age this disk does not keep»* i, darrere, *«no room for download»*: dues
+-- baixades per obertura fins que el munt es quedava sense lloc per a la tasca de la descàrrega. Aquest fitxer guarda dues coses en
+-- una línia: `mono` (el rellotge que compta des que la placa s'ha encès, `time.mono_ms()`) i `at` (l'hora de debò, o zero si no n'hi
+-- havia). Amb això l'edat es pot dir **dins d'una mateixa encesa** encara que la placa no sàpiga quina hora és (docs/30, docs/70).
+local KEPT = fs.data('kept.txt')
 
 -- **Cada quant es torna a preguntar el servei** (0.200.46, l'amo: *«canvia a 3h enlloc de 24h»*): the forecast of the service
 -- is a piece every three hours and never a new one inside a piece, o sigui que demanar-lo més sovint és demanar el mateix —i
@@ -39,6 +54,11 @@ local kTimeoutMs = 22000
 -- això és un «més tard» —sis intents són set segons i mig d'espera, que és la volta de connexió o la finestra dels tres
 -- segons (docs/30).
 local kBusyTries, kBusyWaitMs = 6, 1500
+-- **I quan una descàrrega no ha arribat, no es torna a demanar de seguida** (0.200.73): a board that answered «no room for the download
+-- task» answers the same a minute later, i el que l'amo veia era l'app demanant dues pàgines cada cop que l'obria fins que el munt no
+-- en podia fer la tasca. Deu minuts és el que es pot provar un altre cop sense que la pàgina sembli trencada, i la marca es desa amb el
+-- rellotge que no salta, o sigui que una placa reiniciada torna a provar-ho de seguida, que és el que ha de fer (docs/30, docs/75).
+local kRetryAfterFailure = 10 * 60
 -- **L'historial de les respostes** (0.200.53, l'amo: *«ha de guardar els arxius anteriors abans de descarregar els nous per fer
 -- historial»*): every pair of answers that the service gives is a moment of the sky, i el moment següent no el substitueix sense
 -- deixar rastre. Les vuit últimes parelles —un dia sencer de respostes de tres hores— viuen a `history/` del terreny de l'app, amb
@@ -1137,6 +1157,42 @@ local function age_of(path)
   return now - when
 end
 
+-- **Quan es van baixar les dues respostes, dit pel sistema** (0.200.73): `mono` és el rellotge que no salta i `at` és l'hora de
+-- debò quan n'hi havia. El que es desa és el que es pot comparar després: un `mono` més gran que el d'ara vol dir que la placa s'ha
+-- reiniciat i que d'aquest fitxer no se'n pot saber res (docs/30, docs/60).
+local function read_kept()
+  local text = fs.read(KEPT)
+  if text == nil or text == '' then return nil end
+  return {
+    mono = tonumber(text:match('mono=(%d+)')),
+    at = tonumber(text:match('at=(%d+)')),
+    -- **Si aquell intent va arribar o no**: `ok=1` vol dir que les respostes d'aquell moment són al disc i es poden datar; un
+    -- `ok=0` és un intent que va fallar i que no diu res de l'edat de res (docs/30, docs/70).
+    ok = tonumber(text:match('ok=(%d+)')),
+  }
+end
+
+local function write_kept(got_through)
+  local mono = time.mono_ms and time.mono_ms() or 0
+  local at = time.now() or 0
+  if mono <= 0 then return end
+  fs.write(KEPT, string.format('mono=%d at=%d ok=%d\n', mono, at, got_through and 1 or 0))
+end
+
+-- **L'edat de les dues respostes, amb la segona pregunta quan la primera no pot contestar**: the disk's hour is the answer when the
+-- board has one; when it does not —or when that disk keeps no hour— the mark of the download is, and it is exact while the board has
+-- not been restarted. Un `mono` que va enrere és una arrencada nova i allà no se sap res: es torna a baixar, que és el que es feia
+-- sempre (docs/30, docs/70).
+local function the_ages()
+  local now_age, forecast_age = age_of(NOW_JSON), age_of(FORECAST_JSON)
+  if now_age ~= nil and forecast_age ~= nil then return now_age, forecast_age end
+  local kept = read_kept()
+  local mono = time.mono_ms and time.mono_ms() or 0
+  if kept == nil or kept.ok ~= 1 or kept.mono == nil or mono <= 0 or mono < kept.mono then return nil, nil end
+  local age = math.floor((mono - kept.mono) / 1000)
+  return age, age
+end
+
 -- ---------------------------------------------------------------- l'historial (docs/30, docs/70)
 -- **El que hi havia, abans de demanar-ho de nou** (0.200.53, l'amo: *«ha de guardar els arxius anteriors abans de descarregar els
 -- nous per fer historial»*): cada parella de respostes és un moment del cel i el moment següent no el substitueix sense deixar
@@ -1257,13 +1313,30 @@ local function the_work()
     return math.abs(flat - lat) <= 0.002 and math.abs(flon - lon) <= 0.002
   end
 
-  local now_age, forecast_age = age_of(NOW_JSON), age_of(FORECAST_JSON)
+  local now_age, forecast_age = the_ages()
   local fresh = now_age ~= nil and forecast_age ~= nil and now_age < kFresh and forecast_age < kFresh
   if fresh and not the_answers_are_of_this_place() then
     say('the two answers are of another place: they are asked for again')
     fresh = false
   end
   local downloaded = false
+
+  -- **I si l'últim intent no va arribar, no es torna a demanar dins de la mateixa encesa** (0.200.73): el que hi ha al disc es
+  -- pinta igual, i la pàgina diu quan es tornarà a provar en lloc de repetir dues baixades que no hi caben (docs/30, docs/75).
+  local kept = read_kept()
+  local mono_now = time.mono_ms and time.mono_ms() or 0
+  if not fresh and kept ~= nil and kept.ok == 0 and kept.mono ~= nil and mono_now >= kept.mono then
+    local since = math.floor((mono_now - kept.mono) / 1000)
+    if since < kRetryAfterFailure then
+      say(string.format('the last try did not get through %d s ago: it is not asked again yet', since))
+      problem = string.format('The last download did not get through. It is tried again in %d min.',
+                              math.ceil((kRetryAfterFailure - since) / 60))
+      place = word(fs.read(NOW_JSON) or '', 'name') or ''
+      notice = 'Data ' .. age_line(now_age, forecast_age)
+      paint()
+      return
+    end
+  end
 
   if fresh then
     say('the two answers are younger than 3 h: nothing is downloaded')
@@ -1342,9 +1415,13 @@ local function the_work()
     if now_ok then trim_the_history('now', kept_now) else put_it_back(kept_now, NOW_JSON) end
     if forecast_ok then trim_the_history('forecast', kept_forecast) else put_it_back(kept_forecast, FORECAST_JSON) end
     downloaded = now_ok and forecast_ok
+    -- **La marca, escrita passi el que passi** (0.200.73): si les respostes han arribat diu quan i l'edat es pot calcular; si no
+    -- han arribat diu quan s'ha provat, i és el que fa que una placa curta de memòria no torni a demanar dues pàgines a cada
+    -- obertura (docs/30, docs/70, docs/75).
+    write_kept(downloaded)
     if downloaded then say('both answers are here: the next one is in 3 h') end
     -- Les edats es tornen a preguntar sempre: el que ha arribat té l'hora d'ara i el que ha fallat segueix essent el vell.
-    now_age, forecast_age = age_of(NOW_JSON), age_of(FORECAST_JSON)
+    now_age, forecast_age = the_ages()
   end
 
   -- **El títol i l'edat, amb els fitxers que hi ha al disc ara mateix**: el lloc surt del `name` de la resposta d'ara i
@@ -1407,6 +1484,9 @@ local function save_the_credentials()
   -- seves coordenades a dins, i esborrar-lo perquè el lloc ha canviat seria esborrar el passat perquè el present és un altre.
   pcall(fs.remove, NOW_JSON)
   pcall(fs.remove, FORECAST_JSON)
+  -- **I la marca, que diu quan era allò que s'ha esborrat** (0.200.73): un `kept.txt` sense els seus fitxers seria l'edat d'unes
+  -- respostes que no hi són (docs/30, docs/70).
+  pcall(fs.remove, KEPT)
   typed, note, focus_ = nil, '', ''
   place, notice, problem = '', 'Downloading', nil
   page = 'main'

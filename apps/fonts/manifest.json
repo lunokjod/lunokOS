@@ -1,9 +1,10 @@
 {
   "title": "Fonts",
   "author": "@lunokjod",
-  "version": "0.3.17",
+  "version": "0.3.18",
   "entry": "fonts.lua",
   "boards": ["esp32"],
+  "permissions": ["app", "console", "fs", "sys", "touch", "ui"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
   "opens": "ttf bdf pcf lfont",

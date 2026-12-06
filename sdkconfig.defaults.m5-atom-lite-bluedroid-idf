@@ -1,6 +1,12 @@
-# **La configuració de l'ATOM en el build d'ESP-IDF** (0.190.168, l'amo: *«pots portar l'atom?»*): el mateix xip que la M5 Paper —un
-# ESP32 de tota la vida— i una placa molt més petita: 4 MB de flaix, **327 KB de RAM i cap PSRAM**. O sigui que aquest fitxer és el del
-# Paper sense la memòria extra i amb el que aquí no es pot pagar: sense canaris del heap i sense TLS a la PSRAM (docs/50, docs/80).
+# **La configuració de l'ATOM Lite amb el Bluetooth de debò** (0.200.75, l'amo: *«Crea un nou env per m5-atom lite, en aquest
+# usarem bluedroid enlloc de nimble, usarem A2DP per enviar tons a un altaveu bluetooth»*): the same chip as the other ATOM —an
+# ESP32 with 4 MB of flash, 327 KB of RAM and no PSRAM— and a different radio. `sdkconfig.defaults.m5-atom-lite-idf` has NimBLE
+# and only the BLE half, because a BLE keyboard is all that board ever did; **this one has the maker's stack and the Classic
+# half**, which is the only way to be an A2DP source, o sigui que sona i no escolta (docs/50, docs/75, docs/80).
+#
+# **Les tres línies que fan el canvi**: `BLUEDROID_ENABLED` en lloc de `NIMBLE_ENABLED`, `CLASSIC_ENABLED` (que només existeix
+# per a Bluedroid i només en aquest xip) i `A2DP_ENABLE` (que depèn del Classic). The controller mode follows: the Lite's
+# `BLE_ONLY` cannot carry a Classic link.
 
 # 4 MB de flaix, en DIO com el llegeix el fabricant
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
@@ -65,43 +71,44 @@ CONFIG_ESP32_WIFI_IRAM_OPT=n
 CONFIG_ESP32_WIFI_RX_IRAM_OPT=n
 CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2
 
-# **El Bluetooth, i només el BLE** (0.190.179): el teclat que aquesta placa pot fer servir és BLE, o sigui que el
-# controlador s'inicialitza en mode BLE-only i la meitat Classic ni es reserva (`esp_bt_controller_mem_release`).
-# **I amb NimBLE i no amb Bluedroid**: la pila del fabricant costa 684 KB de flash i ~50-70 KB de heap (mesurat el
-# 31/10, docs/75), que en aquest xip sense PSRAM no hi són; NimBLE és el host petit i el perfil HID s'escriu a mà
-# perquè `esp_hid` només té transport per a Bluedroid en aquesta IDF (docs/50, docs/75).
+# ---------------------------------------------------------------------------------------------------
+# **La ràdio: Bluedroid, el Classic i l'A2DP** (0.200.75)
+# ---------------------------------------------------------------------------------------------------
+#
+# **Per què Bluedroid i no NimBLE**: NimBLE no té Classic en aquesta IDF —el seu controlador ni arrenca en mode BR/EDR— i l'A2DP
+# és un perfil de Classic. O sigui que aquí no és una tria de gust: és l'única pila que hi ha (docs/50).
 CONFIG_BT_ENABLED=y
-CONFIG_BT_NIMBLE_ENABLED=y
-CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
-# **Els vincles s'han de desar** (0.190.197): without this the bond store lives in RAM, o sigui que el teclat d'un mòbil s'havia de
-# tornar a aparellar a cada reinici i el `bt host reconnect` no podia trobar mai res —una funció que no pot funcionar és pitjor que no
-# tenir-la—. Amb la persistència, els vincles van a la partició NVS que el sistema ja té per als ajustos, i el que es va aparellar una
-# vegada segueix aparellat després d'apagar (docs/50, docs/70).
-CONFIG_BT_NIMBLE_NVS_PERSIST=y
-
-# **El node de Bluetooth Mesh, també en aquesta placa** (0.190.213, l'amo: *«vaig a posarlo al atom lite»*): la pila d'Espressif damunt de la
-# mateixa NimBLE del teclat, amb un element i el servidor de configuració, i res més. **Aquí és on es mira la RAM**: aquest xip no té PSRAM i
-# el heap lliure és el que decideix si el teclat, el Wi-Fi i el mesh hi caben alhora —o sigui que el número que compta és `mem` amb el node
-# apagat i amb `mesh on` (docs/50, docs/75). La imatge creix uns 206 KB i la ranura de 2,5 MB els té (docs/75).
-CONFIG_BLE_MESH=y
-CONFIG_BLE_MESH_NODE=y
-# **I el provisionador, que és qui té les claus** (0.190.218, l'amo: *«no puc provisionar jo manualment la clau del mesh per linia de comandaments,
-# com amb el wifi?»*): un node no pot rebre les claus a mà perquè la provisió **és** l'intercanvi que les crea; el que sí que es pot és que
-# aquesta placa sigui el provisionador —ella les té i les reparteix— i que el que es provisioni siguin les altres. Demana el mateix element i el
-# mateix servidor de configuració, o sigui que la composició no canvia (docs/50).
-CONFIG_BLE_MESH_PROVISIONER=y
-# **I el client de configuració, que és la peça que fa que proveir serveixi d'alguna cosa** (0.190.218): la provisió deixa el node amb la clau
-# de xarxa i una adreça, i els seus models no parlen fins que tenen una clau d'aplicació **lligada**, que només es pot manar per aquí. No és una
-# opció del provisionador —`CONFIG_BLE_MESH_PROVISIONER` no l'encén— sinó un model de la capa de fundació que s'ha de dir a part
-# (`esp_ble_mesh_config_client_set_state` ni tan sols existeix al binari sense això, i l'enllaç falla amb `undefined reference`; docs/50).
-CONFIG_BLE_MESH_CFG_CLI=y
-CONFIG_BLE_MESH_PB_ADV=y
-CONFIG_BLE_MESH_PB_GATT=y
-CONFIG_BLE_MESH_GATT_PROXY_SERVER=y
-# **El node recorda la xarxa** on l'han posat: sense això, cada arrencada torna a ser un node verge i el provisionador l'ha de tornar a afegir.
-CONFIG_BLE_MESH_SETTINGS=y
-# **I l'anunci normal al costat del mesh**: és el que fa possible que el teclat i el node convisquin (docs/50).
-CONFIG_BLE_MESH_SUPPORT_BLE_ADV=y
+CONFIG_BT_BLUEDROID_ENABLED=y
+# **NimBLE apagat del tot**: dues piles al mateix binari serien dues vegades la flash i dues vegades el heap, i aquest xip no en té
+# per a una (docs/75).
+# CONFIG_BT_NIMBLE_ENABLED is not set
+CONFIG_BT_CLASSIC_ENABLED=y
+CONFIG_BT_A2DP_ENABLE=y
+# **El controlador en mode doble, i no en BR/EDR sol, encara que aquí no s'usi el BLE**: el `wifi_provisioning` de la IDF —el que
+# dona el `provision` del sistema— té una part BLE que crida `esp_ble_gatts_*`, i aquests símbols només existeixen si el *host*
+# compila la meitat BLE. Amb el host sencer i el controlador a mitges la pila no queda en la combinació que el fabricant suporta:
+# el que es paga és un enllaç BLE de més (un, no tres) i el que s'estalvia és una arrencada que ningú ha pogut provar en aquesta
+# taula (docs/50, docs/75).
+CONFIG_BTDM_CTRL_MODE_BTDM=y
+# **Un sol enllaç BLE i cap de veu**: el BLE d'aquesta banda no connecta mai res —hi és perquè el host el necessita sencer— i cada
+# enllaç són 1 KB de DRAM.
+CONFIG_BTDM_CTRL_BLE_MAX_CONN=1
+# **Dos enllaços de dades, que és el valor del fabricant i no el mínim** (0.200.75, après a la placa): one is all a source needs —un
+# altaveu— i el vaig posar a 1 per estalviar 1,2 KB, però el segon intent de lligar-s'hi el va rebutjar el **nostre** controlador amb
+# `HCI_ERR_MAX_NUM_OF_CONNECTIONS` (0x09, vist a `SDP - Rcvd conn cnf with error: 0x9` i `BTA_AV_OPEN_EVT::FAILED status: 2`) mentre el
+# primer enllaç encara es tancava. El que costa un enllaç de més és menys que una connexió que falla un cop de cada dues (docs/50, docs/75).
+CONFIG_BTDM_CTRL_BR_EDR_MAX_ACL_CONN=2
+# **I cap canal de veu**: l'A2DP porta el so per dades i el SCO no s'obre mai —0 en lloc de 3, o sigui 6 KB de DRAM que es queden
+# lliures (docs/50, docs/75).
+CONFIG_BTDM_CTRL_BR_EDR_MAX_SYNC_CONN=0
+# **L'aparellament segur**, que és el que fa que un altaveu modern accepti l'enllaç (el Classic el demana; `BT_SMP_ENABLE` es posa sol
+# amb el Classic encès). **Els vincles es desen sols**: a Bluedroid el mòdul de configuració escriu a la NVS del sistema —no hi ha cap
+# commutador com el `BT_NIMBLE_NVS_PERSIST` de l'altra banda—, o sigui que un altaveu aparellat una vegada no s'ha de tornar a
+# aparellar a cada reinici (docs/50, docs/70).
+CONFIG_BT_SSP_ENABLED=y
+# **La pila de la tasca d'esdeveniments, la de sèrie del fabricant** (0.200.75, mesurat a la placa): els 512 B de més que hi havia
+# posat no els necessitava —el generador de to no hi corre, corre a la tasca del mitjà— i a aquest xip cada byte de DRAM compta: el
+# primer registre amb el corrent obert deia `no buffer TxCnt` i una app que no podia arrencar (docs/50, docs/75).
 
 # **El que fa possible `mem stacks`** (0.200.51): `uxTaskGetSystemState` viu dins `configUSE_TRACE_FACILITY`, i és l'única
 # porta que dona la llista de totes les tasques amb el que se'ls ha donat i el que no han tocat mai. Aquesta placa no

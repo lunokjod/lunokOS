@@ -31,6 +31,34 @@ compta per a nosaltres és el que reporta el sistema, no la suma del datasheet. 
 341 200 B que hi havia abans eren **d'abans del sistema de fitxers i de Lua** i queden substituïts
 per aquests, no heretats.
 
+## El terra de l'intèrpret, taula a taula (0.200.81)
+
+Els **29 842 B** del terra no són un número que caigui del cel: són la biblioteca de Lua més **trenta-tres taules** que
+es feien totes, sempre, abans que l'app corregués una línia. Mesurat a l'emulador amb la instrumentació del pròleg
+(2/12, comptador de l'assignador de `luabind`):
+
+| Què | Bytes |
+|---|---|
+| La biblioteca de Lua i les seves llibreries | **14 461** |
+| Les taules del sistema, totes juntes | **+12 745** |
+| — `json` | 2 248 |
+| — `bt` | 2 022 |
+| — `cfg` | 1 747 |
+| — `sys` | 1 611 |
+| — les vint-i-vuit altres, de mitjana | ~185 cada una |
+| Compilar i començar a córrer una app | ~19 700 (un chunk de 91 B la deixa en 50 552 B de màxim; un de 6 329 B, en 70 219 B) |
+
+Des de la **0.200.81** la màquina es fa amb les taules que el manifest de l'app permet (`permissions`, docs/40) i no amb totes.
+El que això estalvia es mesura amb el que una app no demana: una pàgina que només vol `console`, `sys` i `ui` no paga
+`json`, ni `bt`, ni `cfg`, ni `net`, ni `http` — que són, entre elles, més de **6 kB**. El compte del llançador i dels jocs
+és el cas que ho va fer néixer: **54,3 KB** de màxim amb la màquina sencera i **~41,6 KB** amb les taules comptades, o sigui
+**~12,7 KB** que es queden per al codi de l'app — i en l'ATOM Lite amb Bluedroid això és, exactament, l'encoder SBC que no
+hi cabia (docs/50, docs/60).
+
+**El que no canvia**: el terra de Lua (14 461 B) i el cost de compilar (19 700 B) són d'una app que existeix i no d'una
+llista; una app que no demana cap taula no estalvia el compilador. I el codi de cada taula és al binari igualment: el que
+s'estalvia és la **construcció** de la taula, que és el que es paga a l'heap.
+
 ## Consum estàtic
 
 | Component | Reserva | Consum |
@@ -241,6 +269,14 @@ El que **no** és: la decisió de docs/46 D6, que vol triar entre un sostre molt
 El chunk del lector i el cost d'aquest pas a l'emulador **no s'han mesurat** i queden a docs/95.
 
 ## El bloc d'un mòdul (8/11, 0.148.0)
+
+**I el bloc del codi d'una app es demana per la seva mida i no pel sostre** (0.200.75): `read_source` reservava **98 304 B per a
+qualsevol app** abans de saber quant feia el fitxer, i això és un quart del heap de l'ATOM per arrencar una app de quatre kilobytes. A
+la banda de Bluedroid, que té quinze kilobytes més de `.bss`, el sostre ja no hi cabia en un tros i `run speaker` deia **`no memory
+for the source`** amb una app de 4 198 B (l'amo, 6/12). Ara es pregunta la mida, es reserva la mida **més un byte** —el que diu si el
+fitxer ha crescut entre la pregunta i la lectura— i un fitxer que omple el sostre es refusa igual que abans (docs/30, docs/40).
+**`require` encara demana el seu bloc sencer** (`kModuleCap`, 65 536 B): en aquesta banda no hi ha cap app amb mòduls, i el dia que
+n'hi hagi el mateix retall hi va igual (docs/46 D6).
 
 `require` llegeix un mòdul dins un bloc **de 65 536 B** (`kModuleCap`; el codi d'entrada d'una app té un sostre més
 gran des de la 0.149.0, 98 304 B, i un mòdul no el té) i el
@@ -1148,7 +1184,7 @@ Dues preguntes que fins aquí no tenien resposta: **què demana la memòria quan
 de mbedTLS, la taula de 64 KiB d'epdiy, les piles de FreeRTOS— i **quant costa la ràdio d'aquesta placa**, perquè el 29 544 B és una
 mesura de l'ATOM i la decisió «va ser la memòria?» es prenia amb aquell número a totes les bandes.
 
-**Els ganxos del heap.** `CONFIG_HEAP_USE_HOOKS=y` (a les sis bandes, `sdkconfig.defaults*`) fa que `heap_caps_malloc`/`calloc`/
+**Els ganxos del heap.** `CONFIG_HEAP_USE_HOOKS=y` (a les set bandes, `sdkconfig.defaults*`) fa que `heap_caps_malloc`/`calloc`/
 `realloc`/`aligned_alloc` i `heap_caps_free` cridin `esp_heap_trace_alloc_hook` i `esp_heap_trace_free_hook` després de cada operació
 bona. Són `weak` i es resolen a l'enllaç, o sigui que són actius des de la primera reserva de l'arrencada, i el camí hi passa sencer:
 `malloc` de newlib → `_malloc_r` → `heap_caps_malloc_default` → `heap_caps_malloc`. **Les dues funcions viuen dins `pal_esp32.cpp` i no
@@ -1185,6 +1221,31 @@ aprendre d'un èxit que encara no hi ha. El registre diu d'on surt el número:
 I el reintent del reinici en silenci ja no diu sempre el mateix: amb `last_refusal_was_memory()` a la mà del nucli, una ràdio sense
 lloc diu **«it does not fit in the memory»** i una ràdio que no contesta diu **«and the memory was not the reason: the radio did not
 answer»**.
+
+### La descàrrega que no hi cap, i els 63 KiB que ningú no llegia (0.200.73)
+
+L'amo, amb la T5S3: *«l'app Moonlight tampoc pot»*, i al registre:
+
+```
+[W][HTTP] no room for the download task (18247 B free)
+[I][APP] moonlight: the repository did not answer: E_BUSY
+```
+
+Dues coses hi havia darrere, i cap de les dues era la xarxa.
+
+**Els 63 KiB que ningú no llegia.** `epd_init(&epd_board_v7, &ED047TC1, EPD_LUT_64K)` demanava una taula de conversió de
+64 KiB **de RAM interna** —la casa on precisament no n'hi ha— i al S3 epdiy no la fa servir: el mode que pinta aquest vidre és
+una imatge de diferències, i per a aquell mode la llibreria escriu **1 024 B** i en llegeix **1 024 B**. Ho diu ella mateixa
+(*«only 1k of %d LUT in use!»*, `render.c:162`). Amb `EPD_LUT_1K` la placa recupera **63 KiB** d'interna i el camí de pintar és
+el mateix codi; la línia de la descàrrega passa a tenir 81 KB lliures en lloc de 18 (docs/50).
+
+**I la segona, la del Weather.** Aquella app demanava les dues respostes a **cada obertura** quan la placa no sabia quina hora
+era: `age_of` comparava el `mtime` dels fitxers amb `time.now()`, i una placa sense hora contesta zero, o sigui que l'edat era
+desconeguda i el que no es pot provar que és d'avui no es dona per bo. Amb dues baixades per obertura el munt s'acabava i el que
+sortia era `no room for the download task`. Ara l'app desa amb les respostes **quan les va baixar** (`kept.txt`: `mono=` el
+rellotge que no salta, `at=` l'hora de debò quan n'hi ha i `ok=` si l'intent va arribar), i amb això sap l'edat dins d'una mateixa
+encesa; i si un intent no va arribar, **no el torna a demanar fins passats deu minuts** dins de la mateixa encesa, que és el que
+fa que una placa curta de memòria no demani dues pàgines cada cop que algú obre l'app (docs/30, docs/70).
 
 ### Quan la ràdio no hi cap: el reinici en silenci (0.200.70)
 
@@ -1715,7 +1776,7 @@ bytes** de la Paper:
 | | abans | després |
 |---|---|---|
 | RAM de la Paper (`pio run -e m5-paper-idf`) | 105 860 B | **98 724 B** |
-| RAM de l'ATOM (`pio run -e m5-atom-idf`) | 80 280 B | **73 208 B** |
+| RAM de l'ATOM Lite (`pio run -e m5-atom-lite-idf`) | 80 280 B | **73 208 B** |
 
 I la resta de bandes, amb el mateix canvi: **Matrix 55 436 B**, **devkit 55 364 B**, **T-Koala 56 000 B** i **T5S3 93 024 B** (aquestes
 quatre no porten la ràdio i el que hi guanyen és la cua, que mai omplen).
@@ -1837,6 +1898,11 @@ cable, 8 192 + 3 072 + 2 048— més l'anella del log, que viu a la memòria ext
 (`-DLUNOK_EXTRA_MEMORY=1`, `lib/kernel/src/log.cpp`). Sobre un heap intern de **271.5 KB** són **un cinc per cent**: és el que es veu a
 `free heap`, i per això no s'hi veu res.
 
+**I el bloc de l'anella no és igual a totes les bandes** (0.200.75, l'amo: *«el log ring en la serie m5-atom(lite/bluedroid/matrix) ha de
+ser d'1kb no 4»*): a les que tenen PSRAM són quatre kilobytes que no costen DRAM —el bloc surt de `extra_memory()`—, i a les tres de l'ATOM,
+que no en tenen, són un bloc que el xip paga del seu únic heap: allà el número el diu l'entorn (`-DLUNOK_LOG_RING_BYTES=1024`) i no una
+condició dins del codi, perquè la pregunta és la mateixa que la de la memòria extra (docs/30, docs/80).
+
 **La pila del torn no pot anar a la PSRAM, i això es va aprendre reiniciant** (0.192.96 → 0.192.97): `spi_flash_disable_interrupts_caches_and_other_cpu`
 **afirma** que el punter de pila del corrent és a la DRAM (`cache_utils.c:154`, `esp_task_stack_is_sane_cache_disabled`), perquè
 escriure o esborrar la flaix apaga la cau i una pila a la PSRAM seria una pàgina il·legible enmig de l'operació. Amb la pila a la PSRAM la
@@ -1864,3 +1930,23 @@ espera una senyal fins que la consola existeix. **I el número on es mira el res
 
 **Mesurat a la placa**: `[I][STACK] the kernel starts: 15236 B of the task's stack left` (o sigui que el boot del nucli en gasta poc més
 d'un kilobyte) i `[LUNOK] the boot needed 1952 B of the main task's stack, of 3584` — tots dos llegits al registre de la primera arrencada de la 0.192.96.
+
+## El que costa ser una font de so (0.200.75)
+
+La banda de Bluedroid (`m5-atom-lite-bluedroid-idf`) és el mateix xip que la de NimBLE amb una altra pila, i o sigui que la
+diferència de les dues mesures és el preu de l'A2DP. **Mesurat amb `pio run -e <entorn> -t size` el 6/12, xip de 327 680 B de RAM
+i ranura de 2 621 440 B**:
+
+| Banda | RAM estàtica | Flash |
+|---|---|---|
+| `m5-atom-lite-idf` (NimBLE, la de sempre) | 92 780 B (**28,3 %**) | 2 277 297 B (86,9 %) |
+| `m5-atom-lite-bluedroid-idf` (Bluedroid + Classic + A2DP) | 108 132 B (**33,0 %**) | 2 446 681 B (**93,3 %**) |
+
+O sigui: **15 352 B de `.bss` i 169 384 B de flash** per canviar de pila i poder enviar so, i **174 759 B de ranura lliures** —
+un 6,7 %—, que és poc per créixer i és el número que s'ha de mirar abans d'afegir-hi res. La meitat del que s'hi afegeix no és
+meva: `wifi_provisioning` arrossega el BLE del host i el Classic arrossega el seu (docs/50).
+
+El que **no** diu aquesta taula és el heap d'execució: la pila de Bluedroid demana els seus blocs en encendre's, i el número que
+compta és `mem` amb la font apagada i amb la font encesa. **Aquest no està mesurat en aquesta taula** perquè aquesta sessió no té
+la placa; el que sí que està comprovat és que la banda enllaça sencera, i la primera arrencada de debò és la que donarà el par de
+números.

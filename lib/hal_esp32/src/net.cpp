@@ -1237,9 +1237,12 @@ class Esp32Net : public INet {
       taskEXIT_CRITICAL(&g_http_mux);
       // The same words reach whoever was waiting: «no room for the download task» is a board out of internal RAM and
       // not a radio that is busy (docs/50, docs/75).
-      static char text[96];
-      snprintf(text, sizeof(text), "no room for the download task (%u B free)",
-               static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
+      // **I les dues xifres, perquè una sola no diu el que passa** (0.200.73): «18 247 B free» i la tasca de 10 KB no hi cap vol dir
+      // que el que falta és un tros seguit i no memòria; amb el més gran al costat, la línia ho diu sola (docs/50, docs/75).
+      static char text[128];
+      snprintf(text, sizeof(text), "no room for the download task (%u B free, %u in one piece)",
+               static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+               static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)));
       g_why = text;
       hal::logf(pal::kLogWarn, "HTTP", "%s", text);
       return 0;

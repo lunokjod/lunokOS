@@ -59,17 +59,29 @@ struct Entry {
   // still an app of the disk —`apps` lists it and says what it needs— but it is not
   // one this board can run (docs/40).
   bool works_here;
+  // **El que aquesta app pot tocar** (0.200.81): the `permissions` of its manifest, joined with commas —`sys,ui`— because
+  // the machine is going to ask "is this one in it" for every table it builds, and the answer costs a word instead of a table
+  // (docs/40, docs/75). **An app that names none gets no table at all**: it is a manifest that only writes Lua, and that is a
+  // thing an app may be. **`admin` és un nom d'aquesta llista i no una clau de si o no**.
+  // **Cent noranta-dos bytes, que és tot el que aquesta llengua té de taules**: the thirty-three names a manifest may ask for,
+  // with the commas between them, are a hundred and sixty-six; a list of an app is three or four of them, and this is the
+  // size that says "the whole system" without refusing the one manifest that would ask for it (docs/40, docs/75).
+  static const uint32_t kMaxPermissionsBytes = 192;
+  char permissions[kMaxPermissionsBytes];
+  uint32_t permissions_count;
+  // **Why this board cannot run it, in words a person reads** (0.200.81): empty while `tables_here`, and otherwise the table
+  // it asked for and this build does not make (`needs the `a2dp` table and this build has none`). **A board that is not this
+  // one has no line here**: that refusal has its own words at the door, with the board the app wants and the one this is, and
+  // it is a different fact —an app of another board is still in the listing, and this one is not— (docs/40).
+  char why_not[80];
+  // **Whether this build can make every table it asks for** (0.200.81): false for an app that wants the `a2dp` of a band
+  // without a source, the `lora` of a board with no radio, or a name this system does not know at all. Such an app is not
+  // listed and `run` refuses it with the reason (docs/40).
+  bool tables_here;
   // **An app that is a launcher of its own** (0.153.0): the manifest says `"launcher": true` and a launcher's grid does
   // not list it. It is still an app —`apps` shows it, `run` starts it, it opens the files it handles— and the system
   // does not guess it from a title or an id: the app says it (docs/30, docs/40).
   bool launcher;
-  // **Whether the app is an administrator** (0.189.99): `"admin": true` in the manifest is the only way an app gets the
-  // `admin` table of the Lua machine —the calls that change **the system itself** and not the page: the strip and the card
-  // of the system, and whatever comes after them— and for every other app the table is not there at all, so a page that
-  // was written without the key cannot call it by accident and a hand that types `admin.` gets a nil (docs/30, docs/40).
-  // It is a manifest key and not a permission anybody grants at run time: the powers are read with the app, before the
-  // machine exists, and an app that is copied to the card carries its own answer with it (docs/45).
-  bool admin;
   // **Which half of the door answered** (0.88.20): the same id may sit on both disks and the door presents them apart, so
   // the listing says which of the two it read (docs/40).
   bool on_card;
@@ -79,6 +91,12 @@ struct Entry {
 // or the family the board belongs to. An app with no list runs nowhere. It is a
 // function so that the kernel and the tests ask the question the same way (docs/40).
 bool compatible(const Entry& entry, const char* board_id, const char* family);
+
+// **Whether this board can run the app at all** (0.200.81): it names this board **and** every table it asks for is one this
+// build can make. The two are kept apart in the entry —one is a fact about the boards the app was written for, the other
+// about what this build carries— and this is the question the listing, the `run` and the opener ask, so that a person never
+// sees an app of theirs in the list of things they can open today (docs/40).
+bool runs_here(const Entry& entry);
 
 // Return false to stop the walk.
 typedef bool (*Visitor)(const Entry& entry, void* context);

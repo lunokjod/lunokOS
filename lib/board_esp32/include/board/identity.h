@@ -56,6 +56,10 @@ inline constexpr uint32_t led_max() { return 255; }
 // False: a DevKit has no inertial sensor on its bus (docs/50).
 inline constexpr bool has_imu() { return false; }
 
+// **Si aquesta placa dorm** (0.200.75): **sí**: el devkit és el xip sol i les seves dues fondàries són les del fabricant
+// (docs/30, docs/50, docs/60).
+inline constexpr bool sleeps() { return true; }
+
 }  // namespace board
 
 #endif  // BOARD_IDENTITY_H

@@ -155,6 +155,7 @@ El que el codi llegeix avui, amb la mida que hi cap:
 | `title` | cadena | **Sí** | 47 B | Nom que es mostra |
 | `entry` | cadena | **Sí** | 47 B | Fitxer Lua d'entrada, relatiu al directori de l'app |
 | `boards` | taula de cadenes | **Sí** | 8 noms de 23 B | Les plaques on l'app funciona: el nom d'una placa o el d'una família (`esp32`) |
+| `permissions` | taula de cadenes | **Sí** (0.200.81) | 192 B, noms de 23 B | **El que l'app pot tocar** (`sys`, `ui`, `fs`, `a2dp`…, i `admin`): la màquina de Lua es fa amb aquestes taules i cap més, i una que no hi és no és una taula que refusa una crida, és un `nil`. Una app que no en declara cap no en té cap. El manifest que demana una taula que aquesta banda no pot fer **no és una app d'aquí**: no surt a la llista i `run` diu quina li falta (vegeu la secció de sota) |
 | `version` | cadena | No | 15 B | Versió de l'app, en `x.y.z` **i puja cada cop que l'app canvia** (0.186.0): la mateixa regla X/Y/Z del sistema dins de l'app, i el commit que en toca un fitxer en puja el número. `tools/check_version.py` ho refusa si no és així (docs/45, docs/80) |
 | `author` | cadena | No | 31 B | Qui l'ha escrita (0.120.0) |
 | `description` | cadena | No | 159 B | Què és l'app; dues línies amb `\n` si cal (0.120.0) |
@@ -291,6 +292,60 @@ Regles de validació, totes amb error clar i el nom del camp:
   envolta el dibuix, que és el que es queda al mig del vidre. O sigui que una imatge no ha de tenir vores blanques ni ser
   la mida de la pantalla: com més petita és, menys bytes es pugen, menys píxels es descodifiquen i menys superfície mou
   el panell. `tools/app_splash.py` retalla la targeta al que hi ha dibuixat amb **12 píxels** de marge (docs/50).
+## Els permisos: el que una app pot tocar (0.200.81)
+
+Fins a la 0.200.80 la màquina de Lua es feia sencera per a tothom: **trenta-tres taules** —`sys`, `ui`, `fs`,
+`bt`, `json`, `http`…— construïdes abans de la primera línia de l'app, tant si la pàgina en feia servir una com
+si no. Mesurat a l'emulador: **27 206 B** de taules del sistema damunt dels **14 461 B** de la biblioteca de Lua.
+En una placa de 181 KB d'heap on una app i la font d'A2DP no hi caben juntes, això és la diferència entre una
+pàgina i un `not enough memory` (docs/75).
+
+Des d'aquesta versió **l'app diu a què arriba**:
+
+```json
+"permissions": ["console", "fs", "sys", "ui"]
+```
+
+I la màquina es fa amb aquestes i prou. Tres coses que això vol dir, i que no són la mateixa:
+
+- **Un permís que no es declara no existeix.** No és una taula que contesta `E_UNSUPPORTED`: és `nil`, i una
+  pàgina pot preguntar `if a2dp ~= nil then`.
+- **Una app que no declara res no té cap taula.** No és un descuit que el sistema tapi: és una app que només
+  escriu Lua, i n'hi ha —una calculadora que només fa crides de la biblioteca no necessita res més—. El
+  `tools/check_permissions.py` és qui diu si el manifest s'ha descuidat un permís que el codi fa servir.
+- **Un permís que aquesta banda no pot fer és una app que aquí no corre.** `a2dp` només hi és on el xip té una
+  font de so, `lora` on hi ha ràdio, `hand` i `gps` on hi ha el servei; i un nom que aquest sistema no coneix
+  tampoc no s'inventa. Aquesta app **no surt a la llista** —ni a `apps`, ni a la graella del llançador— i `run`
+  la refusa amb el motiu (`elise needs the a2dp table and this build has none`). No és el mateix cas que una app
+  d'una altra placa, que sí que es llista amb el seu avís: allà hi ha una cosa que una persona pot fer el dia que
+  gravi aquella banda, i aquí no hi ha res a fer.
+
+**`admin` no és una clau de si o no i no té camí propi**: és un permís més de la llista. El que fa és el que fa
+qualsevol altre —la taula `admin` hi és o no hi és, abans que l'app corrí una línia, i no s'hi pot preguntar en
+marxa—, i el que dona són les crides que canvien **el sistema** i no la pàgina: el pany i la targeta del sistema,
+esborrar la memòria cau d'una app o una app sencera, i instal·lar-ne una (docs/30, docs/45). Fins a la 0.200.80
+es demanava amb `"admin": true`; els manifests d'aquest repositori ja no la porten i el camp desconegut s'ignora.
+
+Els noms que es poden demanar són els de les taules que el pròleg construeix:
+
+`Promise`, `admin`, `alarm`, `app`, `apps`, `a2dp`, `bt`, `button`, `cfg`, `console`, `crypto`, `env`, `epub`,
+`fs`, `gps`, `hand`, `http`, `imu`, `json`, `led`, `lora`, `net`, `power`, `qr`, `rle`, `sensors`, `serial`,
+`sys`, `term`, `tick`, `time`, `touch`, `ui`.
+
+Una nota que estalvia una estona de diagnòstic:
+
+- **`sys` porta la memòria de sessió** (`sys.session`): el bloc que torna és un *userdata* i la seva metataula es
+  fa amb `sys`, no amb `fs`. Va néixer dins del bloc de `fs` —és del mateix dia— i una app que demanava `sys` i no
+  `fs` es trobava un userdata sense `read` ni `size`. El llançador n'era una, i la suite la va trobar.
+
+Qui ho comprova:
+
+| Eina | Què fa |
+|---|---|
+| `tools/check_permissions.py` | Llegeix tots els `.lua` de cada app —sense comentaris ni cadenes—, treu els permisos que el codi toca i refusa el manifest que no els diu, o que en diu un que no toca. `--write` escriu la resposta als manifests |
+| `luabind::offers(nom)` | La pregunta sense màquina: si aquesta banda pot fer aquella taula. És la mateixa que fa el pròleg, i és la que `apps` i `run` demanen abans que cap VM existeixi |
+| `apps::runs_here(entrada)` | Les dues coses alhora: que l'app nomeni aquesta placa i que totes les taules que demana hi siguin |
+
 - Els camps desconeguts s'ignoren (per poder afegir-ne en el futur sense trencar res).
 - Si hi ha un camp `id`, **s'ignora**: l'identificador d'una app és sempre el nom del seu directori,
   i un `id` que digui una altra cosa no es comprova ni es fa servir.
@@ -977,7 +1032,7 @@ costat de les altres.
 
 | Via | Estat |
 |---|---|
-| `pio run -e m5-atom-idf -t uploadfs` (imatge de `data/`) | És la via de la v1 |
+| `pio run -e m5-atom-lite-idf -t uploadfs` (imatge de `data/`) | És la via de la v1 |
 | Copiar el directori a `/sd/apps/` | Sí: el Paper munta la targeta a `/sd` (docs/50) i `apps` i `run` la busquen abans que la flash (0.86.0) |
 | Baixar-la per Wi-Fi des del prompt | Fora de la v1 |
 

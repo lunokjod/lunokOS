@@ -7,7 +7,7 @@ fa funcionar amb el mateix prompt, el mateix sistema de fitxers i el mateix sost
 > **Estat: M0 a M7 fets, amb les mesures de camp de M5, M6 i M7 pendents** (M4 inclou la targeta
 > SD, que al Paper ja munta i llegeix); de **M8** ja hi ha la identitat —l'emulador rep la placa que ha
 > de ser (`--board`) i `sys.board` en diu el nom— i el maquinari fals que surt del model, i hi queden
-> la forma de les tecles i poder-les prémer a mà. Les sis bandes compilen, l'emulador és
+> la forma de les tecles i poder-les prémer a mà. Les set bandes compilen, l'emulador és
 > interactiu i **executa apps de Lua**: `run calculator` arrenca una app de veritat al vidre,
 > **també a la placa**. Les apps poden **esperar amb promeses** (`sys.delay(300):await()`) sense
 > aturar el nucli, **llegir línies** amb `console.read_line()`, **escriure amb colors** amb `term`,
@@ -221,7 +221,8 @@ pio run -e emulator      # binari per al PC
 # l'emulador es diu la placa que és: --board m5stack-atom (obligatori),
 # m5stack-atom-matrix, m5stack-paper o ttgo-t-koala. `sys.board` respon
 # aquest nom i `sys.emulator` continua cert
-pio run -e m5-atom-idf       # firmware (el puja l'amo, mai una sessió automàtica)
+pio run -e m5-atom-lite-idf  # firmware (el puja l'amo, mai una sessió automàtica)
+pio run -e m5-atom-lite-bluedroid-idf  # el mateix ATOM Lite amb Bluedroid i l'A2DP: envia so a un altaveu
 pio run -e m5-atom-matrix-idf # la placa del panell: 25 llums al mateix GPIO27
 pio run -e m5-paper-idf      # la M5 Paper (v1.0 i v1.1): e-ink, 16 MB, PSRAM (docs/50)
 pio run -e esp32-devkit-idf  # el mínim: un ESP32 DevKit de 4 MB, sense PSRAM ni res a sobre
@@ -230,9 +231,12 @@ pio run -e lilygo-t5s3-idf   # la T5 E-Paper S3 Pro: ESP32-S3, 16 MB i el panell
 pio test -e test             # proves natives
 ```
 
-**Les sis bandes són d'ESP-IDF i els noms vells no existeixen** (0.190.171): `-e m5-atom`, `-e m5-paper`, `-e
-esp32-devkit`, `-e ttgo-t-koala` i `-e lilygo-t5s3` responen `UnknownEnv`, i els fitxers dels seus HALs i les seves
-fitxes de `boards/` es queden al repositori (docs/80).
+**Les set bandes són d'ESP-IDF i els noms vells no existeixen** (0.190.171): `-e m5-atom`, `-e m5-atom-idf`, `-e m5-paper`,
+`-e esp32-devkit`, `-e ttgo-t-koala` i `-e lilygo-t5s3` responen `UnknownEnv`, i els fitxers dels seus HALs i les seves fitxes de
+`boards/` es queden al repositori (docs/80). **L'ATOM Lite compta doble** (0.200.75): el mateix xip es compila amb dues ràdios —
+NimBLE per al teclat, que és `m5-atom-lite-idf`, i Bluedroid amb l'A2DP per fer sonar un altaveu, que és
+`m5-atom-lite-bluedroid-idf` i porta les apps `speaker` i `tones`—, i el nom diu quina porta perquè dues files «atom lite» no es
+podien llegir.
 
 `LUNOK_GUI=sdl`, `LUNOK_GUI=x11` o `LUNOK_GUI=none` força el backend de la finestra; sense cap
 d'ells, la build tria SDL2 si el troba, després X11, i finalment un emulador sense finestra.

@@ -1,9 +1,10 @@
 {
   "title": "Settings",
   "author": "@lunokjod",
-  "version": "0.2.15",
+  "version": "0.2.17",
   "entry": "settings.lua",
   "boards": ["esp32"],
+  "permissions": ["apps", "bt", "button", "cfg", "console", "fs", "led", "net", "power", "sys", "time", "touch", "ui"],
   "icon": "res/icon.png",
   "description": "The panel of the system's settings, a tab per subject: the hour and the calendar, the speeds the processor may use and the swings of a turn with the milliseconds each one costs on this board, the disk, the keyboard and the caret, the three apps the system opens for a person (the one of the board, the one the panel's gear opens and the one that covers the glass when the screen locks), the battery and the lock of the screen, which is a switch and the minutes without hands that fire it.\nEvery row is a control of the system and every write goes through the doors of cfg, and what a row shows is what the system accepted."
 }

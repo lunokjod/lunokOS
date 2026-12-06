@@ -120,6 +120,10 @@ bool set_nap_on(bool on);
 // docs/60).
 bool bt_on();
 bool set_bt_on(bool on);
+// **El volum dels tons que envia aquesta placa** (0.200.80): tants per cent, desats al magatzem com el commutador, perquè és una decisió
+// de la persona i no un número del driver (docs/30, docs/50).
+uint8_t bt_volume();
+bool set_bt_volume(uint8_t percent);
 // **I què és aquesta placa ja no es tria** (0.191.0): `bt_mode`/`set_bt_mode` desaven `keyboard`, `mouse` o `both` a la botiga, i la placa
 // publica sempre el teclat i el ratolí —un mapa que no canvia no és un vincle a esborrar— (docs/30, docs/50).
 

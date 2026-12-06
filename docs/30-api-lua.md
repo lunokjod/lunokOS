@@ -60,9 +60,19 @@ El contracte d'aquest document és el sencer; el codi encara no. Ja hi són:
   comanda `cfg` del prompt —teclat, imatge de l'arrencada, app de l'inici, l'ordre per usos, les instruccions d'un torn,
   el parpelleig del cursor, més les dues llistes que un desplegable necessita. **I el disc preferit és també el terra de
   `/data`** (0.190.8): una app no necessita cap porta nova per saber-ho — `fs.mounts()` li diu el `type` de la fila.
-- **`admin`** (0.189.99): el paquet d'una app que el manifest marca `"admin": true`.
+- **`admin`** (0.189.99): el paquet d'una app que el manifest permet amb `admin` als seus `permissions`.
 - **`crypto`** (0.190.258): `random`, `key`, `seal` i `open`, que és el que una app necessita per desar un secret i res més
   (vegeu la secció, i `docs/45` per a l'app que la va fer néixer).
+- **`a2dp`** (0.200.75): l'altaveu de l'altra banda de l'aire, amb la cerca, l'enllaç i el to. **És l'única taula d'aquest
+  document que només existeix en una banda** —l'ATOM Lite amb Bluedroid—, o sigui que una app ha de preguntar `a2dp == nil`
+  abans de fer-ne res (vegeu la secció).
+
+**I des de la 0.200.81 aquesta llista és el que la màquina té, no el que podria tenir**: el manifest de l'app diu a
+`permissions` quines taules vol i la VM es fa amb aquelles i cap més —una taula que no es demana és un `nil`, i `if a2dp ~= nil`
+és la pregunta que una pàgina pot fer—. Sense cap nom al manifest no hi ha cap taula. **`admin` no és una clau a part**: és un
+permís més de la llista. El perquè (memòria: 27 206 B de taules
+per a tothom, 14 461 B de biblioteca de Lua al darrere) i el detall de què passa quan una taula no existeix en aquesta banda
+són a docs/40; la llista de noms que es poden demanar és la de les taules d'aquest document.
 
 **Encara no hi és**, i una app que ho cridi peta amb «attempt to call a nil value»:
 `console.flush()`, `console.read()`, `console.on_data()`, `time.format`/`parse`/`sync`,
@@ -810,6 +820,7 @@ del prompt neteja fent pujar el paper (vint-i-quatre línies buides), que és el
 |---|---|---|
 | `time.now()` | enter | Segons des de l'època (UTC) |
 | `time.now_ms()` | enter | Mil·lisegons des de l'època |
+| `time.mono_ms()` | enter | **Mil·lisegons des que la placa s'ha encès** (0.200.73): el rellotge que no salta i que `time.set` no mou, per a una app que ha de saber **quant fa** d'alguna cosa en una placa que no sap quina hora és. Un `time.now()` de zero vol dir que ningú no ha posat mai l'hora, i llavors `mtime` no es pot comparar amb res: aquest és l'únic número que hi queda. **Torna a començar a zero a cada arrencada**, o sigui que un valor desat al disc i més gran que el d'ara vol dir que la placa s'ha reiniciat i que d'allò no se'n pot saber res (docs/30, docs/60, docs/70) |
 | `time.utc([t])` | taula `{year, month, day, hour, min, sec, wday, yday}` | El moment tal com el compta el xip, o l'`t` que se li dona |
 | `time.date([t])` | taula | El mateix moment **en l'hora de la persona**: `time.utc(t)` més `time.offset()`. És el que han de llegir totes les pàgines que ensenyen una hora |
 | `time.offset()` | enter | **L'offset efectiu en minuts** (0.189.130): el del mapa més seixanta si l'hora d'estiu és on. Per ensenyar-lo, i **mai** per compondre una hora a mà |
@@ -1029,7 +1040,7 @@ alta (docs/45, docs/85).
 
 ## `admin`: el paquet d'una app d'administrador (0.189.99)
 
-**Una taula que existeix o no existeix.** El manifest diu `"admin": true` i la màquina de Lua d'aquella app es fa amb la
+**Una taula que existeix o no existeix.** El manifest diu `admin` als `permissions` i la màquina de Lua d'aquella app es fa amb la
 taula `admin` a dins; qualsevol altra app no la té, i `admin` és `nil` —no una taula que refusa, no una crida que torna
 `E_PERM`—, perquè la diferència entre «no pots» i «no hi ha res aquí» és el que fa que una pàgina no pugui anar provant el
 sistema a veure què contesta (docs/40). **No és un permís que es demani en marxa**: es llegeix amb el manifest, abans que
@@ -1805,7 +1816,7 @@ memòria quan hi cap.
 | `fs.space([path])` | taula o `nil, error` | `{total, free}` del muntatge on viu el camí; `E_UNSUPPORTED` si el backend no ho sap |
 | `fs.list(path)` | taula | `{name, type, size, mtime}` de cada entrada |
 | `fs.stat(path)` | taula o `nil, error` | `{type, size, mtime}` |
-| `fs.mkdir(path)` / `fs.remove(path)` / `fs.rename(a, b)` | — | El model de permisos dels fitxers no existeix encara i avui escriure el decideix el terreny de l'app, no el manifest: l'únic permís que hi ha és el senyal `"admin": true`, que és una taula de crides i no un dret sobre el disc (0.189.99, docs/40) |
+| `fs.mkdir(path)` / `fs.remove(path)` / `fs.rename(a, b)` | — | El model de permisos dels fitxers no existeix encara i avui escriure el decideix el terreny de l'app, no el manifest: l'únic permís que hi ha és `admin` a la llista del manifest, que és una taula de crides i no un dret sobre el disc (0.189.99, docs/40) |
 | `fs.format(path)` | `{erased}` o `nil, error` | **Buida el volum on viu el camí** (0.171.0, i la flash des de la 0.171.1): cada fitxer i cada carpeta de la seva arrel, i `erased` diu quants n'han anat. A `/nvs` esborra **totes les claus** del magatzem; a `/sd` deixa la targeta buida i **amb el seu FAT**, i a `/littlefs` buida la flash del sistema i li deixa el seu superblock, perquè el que s'esborra és el contingut i no el sistema de fitxers. El camí ha de ser un volum i no una carpeta (docs/70) |
 | `fs.open(path[, mode])` | objecte fitxer | `mode`: `"r"`, `"w"`, `"a"`, `"r+"` |
 | `fs.read(path[, max])` | cadena o `nil, error` | El fitxer sencer, o com a molt `max` bytes |
@@ -2170,6 +2181,49 @@ mesurar quanta energia hi ha a cada canal i, quan n'hi ha, provar de treure'n un
 - **L'emulador té un aire inventat i ho diu** (`docs/85`): tres nodes a 868,1, 868,3 i 868,5 amb SF9, SF7 i
   SF12, i una portadora contínua a 433,92 que no dona cap paquet, perquè una pàgina d'escombrat es pugui provar
   sense una placa a la mà.
+
+## `a2dp`: la ràdio que envia so (0.200.75)
+
+L'API exclusiva d'aquesta banda (l'amo: *«l'api exclusiva exposada a lua (que per ara només te aquest dispositiu)»*): la placa és
+la **font** —el *source* d'A2DP— i un altaveu o uns cascos són el **receptor**, o sigui que el so surt de la placa i mai no hi
+entra. És l'única taula d'aquest document que **no hi és a totes les bandes**: on no hi ha aquesta ràdio, `a2dp == nil` i una app ho
+pot preguntar abans de dibuixar res (`lora` fa el mateix, i és el mateix motiu: una taula amb totes les crides que tornen
+`E_UNSUPPORTED` és una taula que una pàgina ha de provar crida a crida).
+
+| Crida | Torna | Notes |
+|---|---|---|
+| `a2dp.available()` | booleà | Si aquest build porta la font de so. **És el mateix que `a2dp ~= nil`** i existeix per a una app que vulgui preguntar-ho sense mirar el global |
+| `a2dp.start([name])` | `true` o `nil, error` | **Encén la pila**: el controlador, Bluedroid, el GAP i la font. `name` és el nom amb què la placa surt a l'aire (el de la casa si no es diu). **Es pot cridar dues vegades** i la segona no fa res. `E_IO` amb el motiu del fabricant si no arrenca |
+| `a2dp.stop()` | `true` | Apaga la pila sencera i deixa anar la memòria del controlador. El to i l'enllaç moren amb ella |
+| `a2dp.on()` | booleà | Si la pila ja és encesa —el que fa que una app no l'encengui dues vegades— |
+| `a2dp.scan([ms])` | `true` o `nil, error` | **Buscar aparells**: la consulta del Classic, cinc segons per defecte. **Torna de seguida** perquè el torn no es pot quedar cinc segons: qui vulgui la llista mira `a2dp.state()` fins que ja no és `searching` i llavors demana `a2dp.devices()`. La durada va en graons d'1,28 s, que és la unitat de l'aire |
+| `a2dp.devices()` | taula de `{address, name, rssi}` | El que ha contestat, amb l'adreça `aa:bb:cc:dd:ee:ff`, el nom (buit si l'aparell no el diu) i el senyal en dBm. **L'índex de la fila és el que es passa a `a2dp.connect`**, o sigui que la llista i la tria no poden discrepar. Cada `scan` buida la llista |
+| `a2dp.connect(què)` | `true` o `nil, error` | **Lligar-s'hi**: el número d'una fila de `a2dp.devices()`, el nom d'un aparell o la seva adreça. Tres maneres i una sola porta, perquè el que escriu un guió no és el que tria una fila. L'aparellament el fa la pila (Just Works: un altaveu no té teclat per posar-hi un PIN) |
+| `a2dp.disconnect()` | `true` | Tanca el canal i l'enllaç. L'aparell segueix aparellat a la NVS i el proper `connect` no torna a demanar res |
+| `a2dp.connected()` | `true, nom` o `false` | Si hi ha un altaveu lligat, i el seu nom |
+| `a2dp.state()` | `estat[, adreça]` | La paraula de l'estat —**`off`, `idle`, `searching`, `connecting`, `ready` o `sending`**— i, quan n'hi ha un, l'adreça de l'aparell |
+| `a2dp.tone(hz[, ms])` | `true` o `nil, error` | **Fer-lo sonar**: una ona quadrada a aquesta freqüència, per a aquests mil·lisegons. **Sense `ms` el to no s'acaba sol** i qui el para és `a2dp.silence()`. `E_INVAL` si la freqüència no és entre 1 Hz i la meitat del ritme, i `E_IO` si no hi ha cap altaveu lligat |
+| `a2dp.silence()` | `true` | Callar. **El to també calla sol quan l'app que el va fer sonar ja no hi és** (vegeu més avall) |
+| `a2dp.playing()` | booleà | Si hi ha un to sonant en aquest moment. Un to amb `ms` s'apaga sol quan s'acaba, i això és el que ho diu |
+| `a2dp.volume([percent])` | el volum, 0 a 100 | **El nivell que hi ha dins les mostres**, no el botó de l'altaveu —aquest build no porta AVRCP i no pot moure'l—. Sense argument contesta el que hi ha; amb un, el posa. **Es desa al magatzem** com el commutador del Bluetooth, o sigui que sobreviu a un reinici, i el 100 % es queda una mica per sota del fons perquè un to quadrat a tot el recorregut retalla. `E_INVAL` fora de 0 a 100 |
+
+- **El to el compon el driver i no l'intèrpret**: la pila crida el seu ompliment de buffer des de la **seva** tasca i entrar a
+  Lua des d'allà seria demanar-li al torn una cosa que la tasca de la ràdio no pot esperar. El que fa una app és dir «440 Hz
+  durant dos segons» i seguir amb la seva vida; el que sent l'altaveu és el que compon el driver, i qui el mesura és
+  `sys.stats()`.
+- **Una ràdio no queda mai xiulant en un saló buit**: si l'app que va fer sonar el to mor, es mata o la seva pàgina marxa, el
+  torn del nucli el calla i ho diu una vegada al registre. Una app també ho fa a `on_close`, però el sistema no hi confia
+  (`kernel::a2dp::poll`).
+- **L'estat el mana la pila i no l'app**: `ready` vol dir que hi ha un aparell lligat i el canal obert; `sending` que el so hi
+  corre. Una app que vulgui esperar l'enllaç mira `a2dp.state()` amb `sys.delay`, que és el que fa `speaker`.
+- **Al prompt, `bt` canvia de costat**: en aquesta banda `bt` és el mateix command amb la font de so a dins —`bt on`, `bt off`,
+  `bt scan`, `bt devices`, `bt connect`, `bt disconnect`, `bt tone`, `bt silence`, `bt volume [0-100]` i `bt play <name> [tempo]`— i **un
+  `bt sink` és una
+  negativa amb el motiu**, perquè aquest build no porta el receptor (docs/50). **`bt play` llegeix la melodia d'un fitxer**
+  (`/apps/<name>/res/tune.txt`, una línia `<nota> <setzens>`) i la deixa al driver, que la camina la tasca del so: el prompt no s'espera
+  vuit segons, i la mateixa dada la llegeix l'app que la vulgui tocar (docs/30, docs/50).
+- **Les dues apps que la fan servir** són `speaker` (buscar i lligar) i `tones` (fer sonar), totes dues de shell i sense
+  pàgina: el que una persona llegeix és el port (docs/40).
 
 ## `ui`
 

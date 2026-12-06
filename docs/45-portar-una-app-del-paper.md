@@ -301,7 +301,7 @@ eren des del port i es llegeixen amb `time.now()`, i per això una estona que tr
 
 **El panell d'ajustos del sistema no ve de cap app del paper: és la pàgina que l'amo va demanar per als ajustos d'aquest
 sistema** —*«Lua app de Settings de sistema … Farem un panell de configurció clàssic, amb pestanyes agrupant controls per
-temática, butons, textbox, togglebox, desplegables…»*— i és `apps/settings`, que és d'administrador (`"admin": true`)
+temática, butons, textbox, togglebox, desplegables…»*— i és `apps/settings`, que és d'administrador (`admin` als `permissions`)
 perquè la privacitat toca el pany de la pantalla. El que fa és tot del sistema: **cap control pintat a mà**.
 
 - **Les pestanyes són una tira del sistema de més d'una fila** (0.189.106): set pestanyes en 156 píxels són tres files de
@@ -515,7 +515,10 @@ coses: `Work`, `Rest` i la ratlla de la mitjana, que és la que explica el gràf
 3. Escriure l'app amb la **maqueta** de l'original: panells amb el mateix `padding`/`gap`, controls
    amb les mateixes propietats, mides en píxels de línia.
 4. Escriure el manifest: `title`, `author`, `version` (**0.1.0 la primera vegada**), `entry`,
-   `boards`, `icon`, `splash` si n'hi ha, `description`.
+   `boards`, `permissions`, `icon`, `splash` si n'hi ha, `description`. **`permissions` no és opcional de fet** (0.200.81):
+   la màquina de l'app es fa amb les taules d'aquesta llista i cap més, o sigui que una app portada sense
+   `permissions` arrenca amb totes les taules a `nil` i peta a la primera línia. `tools/check_permissions.py --write`
+   les escriu totes mirant el codi, i el build refusa la que no hi és (docs/40).
 5. Fer-la córrer a l'emulador: `--flash build/disk/emulator --sd` l'arbre, i mirar el log i els pintats.
 6. Escriure la prova a `test_apps` i compilar-la (executar-la vol permís, docs/80).
 7. Posar-la a la llista de la placa si hi ha de viatjar (`custom_apps`, docs/70).
@@ -684,7 +687,7 @@ unitat. Analitza bé el codi, revisa totes les funcionalitats que te, vull una c
   the detail of a row, the finger of three things (a tap opens, a swipe up goes up, a hold selects), the three cards, the
   clipboard with a queue and the modal of three bars.
 - **I el que el port va haver de demanar al nucli són tres portes i mitja**: the administrator's authority over the disk
-  (`"admin": true`, the key the owner chose), `apps.opener(name)` —the extension is a question for the manifests and not a
+  (`admin` in the permissions, the way the owner chose), `apps.opener(name)` —the extension is a question for the manifests and not a
   table the browser keeps (the old screen had three `if`s and every new app meant touching it)—, `app.run(id, back, flags,
   path)` —the second half, because a browser that knows who opens a file has to give it the file— and nothing else. **La
   mitja porta és el `page_at` del paginador** (0.190.257): la tira de boles d'aquest sistema és un estat i no una porta, o
@@ -922,7 +925,7 @@ controls UI i es nostres crides a sistema»*):
 
 - **Una pantalla de bloqueig no ho és si el sistema la deixa obrir**: `ui.full_screen(true)` treu la barra, però el sistema la
   torna amb **tres tocs a qualsevol lloc** —la sortida d'una pàgina que ho cobreix tot— i la barra porta el gest que obre la
-  targeta amb la creu que tanca l'app. La resposta és **una app d'administrador** (`"admin": true` al manifest) i
+  targeta amb la creu que tanca l'app. La resposta és **una app d'administrador** (`admin` als `permissions` del manifest) i
   `admin.LockScreen(true)`: el mateix vidre sencer amb el pany posat, on els tres tocs no hi són (i no es prenen de la cua, o
   sigui que la pàgina els compta) i `ui.full_screen(false)` és refusat amb `E_PERM` (docs/30, docs/40).
 - **I el pany no pot sobreviure a l'app**: el final d'una app —el seu `app.exit`, tres premudes de la tecla, un error— torna

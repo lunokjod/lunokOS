@@ -1,9 +1,10 @@
 {
   "title": "Editor",
   "author": "@lunokjod",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "entry": "editor.lua",
   "boards": ["esp32"],
+  "permissions": ["app", "console", "fs", "sys", "ui"],
   "icon": "res/icon.png",
   "opens": "txt md lua json csv ini cfg log",
   "opensArgs": "-ro",

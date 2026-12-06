@@ -1,11 +1,12 @@
 {
   "title": "Snake",
   "author": "@lunokjod",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "entry": "snake.lua",
   "boards": [
     "esp32"
   ],
+  "permissions": ["app", "console", "fs", "sys", "touch", "ui"],
   "icon": "res/icon.png",
   "description": "The snake of the phones: a field of twenty by twenty, and a wall or its own tail ends the game.\nTap where you want the head to go, or let the CPU play and take it back with a tap."
 }

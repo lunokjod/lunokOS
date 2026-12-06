@@ -50,6 +50,9 @@ inline constexpr uint32_t led_max() { return 255; }
 // False: the T-Koala has no inertial sensor (docs/50).
 inline constexpr bool has_imu() { return false; }
 
+// **Si aquesta placa dorm** (0.200.75): **sí**, com tota placa d'aquest projecte que no sigui un ATOM (docs/30, docs/50, docs/60).
+inline constexpr bool sleeps() { return true; }
+
 }  // namespace board
 
 #endif  // BOARD_IDENTITY_H

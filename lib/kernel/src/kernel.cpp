@@ -11,6 +11,7 @@
 #include "kernel/cfg.h"
 #include "kernel/crypto.h"
 #include "kernel/fs_ops.h"
+#include "kernel/a2dp.h"
 #include "kernel/env.h"
 #include "kernel/gps.h"
 #include "kernel/hand.h"
@@ -975,7 +976,12 @@ void boot(hal::IPlatform& platform) {
       } else {
         (void)cfg::set_wifi_on(true);
       }
-      const bool up = (wanted == power::Radio::kBluetooth) ? bt::is_on() : net::radio_is_on();
+      // **I el Bluetooth d'aquesta banda pot ser la font de so** (0.200.75): el commutador que s'acaba de tornar a dir encén la ràdio que
+      // aquest build tingui, o sigui que el que es mira és la mateixa pregunta que fa `cfg::set_bt_on` i no el servei del teclat, que en
+      // aquesta placa no hi és (docs/30, docs/50).
+      const bool the_source = a2dp::is_the_bluetooth_radio();
+      bool up = (wanted == power::Radio::kBluetooth) ? bt::is_on() : net::radio_is_on();
+      if (wanted == power::Radio::kBluetooth && the_source) up = a2dp::is_on();
       if (up) {
         log_printf(pal::kLogInfo, "POWER",
                    "the silent restart paid off: the %s radio is up with the memory of a run that has no page yet", which);
@@ -983,8 +989,9 @@ void boot(hal::IPlatform& platform) {
         // **I el perquè, que són dues coses molt diferents** (0.200.72): a board without room and a radio that does not answer said the
         // same sentence here, and the owner asked to be told which one it was. El driver és l'únic que ho sap, i el nucli el pregunta
         // després de l'intent (docs/50, docs/75).
-        const bool short_of_memory = (wanted == power::Radio::kBluetooth) ? bt::last_refusal_was_memory()
-                                                                         : net::last_refusal_was_memory();
+        bool short_of_memory = (wanted == power::Radio::kBluetooth) ? bt::last_refusal_was_memory()
+                                                                    : net::last_refusal_was_memory();
+        if (wanted == power::Radio::kBluetooth && the_source) short_of_memory = a2dp::last_refusal_was_memory();
         log_printf(pal::kLogWarn, "POWER",
                    "the %s radio cannot come up on this board even after starting again%s", which,
                    short_of_memory ? ": it does not fit in the memory"
@@ -1035,6 +1042,9 @@ void boot(hal::IPlatform& platform) {
   // només hi porta la UART— o sigui que algú l'ha de llegir a cada volta. Sense el mòdul no hi ha cap taula `gps` a Lua i el servei no
   // fa res (docs/30, docs/50).
   gps::boot(platform);
+  // **I la ràdio que envia so** (0.200.75): the A2DP source of the one band that carries Bluedroid. On every other band the platform
+  // has no such object, no `a2dp` table reaches Lua and nothing here costs a byte (docs/30, docs/50, docs/80).
+  a2dp::boot(platform);
   // **I la lletra escrita a mà** (0.192.71): els dos models del teclat que l'amo demana, que no depenen de cap xip de la placa
   // —una persona els entrena amb l'app i el que hi ha és el que s'ha desat a `/data/handwrite`— o sigui que les portes hi són
   // sempre i la taula `hand` de Lua també (docs/30, docs/90).
@@ -1497,6 +1507,9 @@ void poll() {
   // **I una ràdio que algú va deixar escoltant** (0.192.49): el xip en recepció gasta mil·liampers i l'única cosa que pot
   // preguntar per un paquet és l'intèrpret, o sigui que si no n'hi ha el torn el posa en repòs i ho diu una vegada.
   lora::poll();
+  // **I el to que no ha de sonar en un saló buit** (0.200.75): una app que mor sense parar-lo deixaria l'altaveu xiulant fins que
+  // algú desendollés la placa (docs/30, docs/50).
+  a2dp::poll();
   // **I el cel, a cada volta** (0.192.63): llegir el que el receptor tingui no espera ningú —el que hi hagi a la UART és el que es llegeix—,
   // i és l'única manera de saber que ha arribat una frase en una placa on el mòdul no avisa (docs/30, docs/50).
   gps::poll();

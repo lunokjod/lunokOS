@@ -1,9 +1,10 @@
 {
   "title": "Clock",
   "author": "@lunokjod",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "entry": "clock.lua",
   "boards": ["esp32"],
+  "permissions": ["alarm", "app", "console", "fs", "hand", "sys", "tick", "time", "touch", "ui"],
   "icon": "res/icon.png",
   "description": "The clock of the paper project: the dial, the alarms, the timer and the stopwatch, in four tabs.\nThe dial is a printed corona with a paper centre that only the hands repaint every minute, the hour and the date outside the circle; the alarms are armed with the system's promise and the countdown wakes the board."
 }

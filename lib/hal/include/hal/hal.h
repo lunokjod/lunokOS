@@ -26,6 +26,9 @@
 // **I el GNSS, que també té el seu vocabulari** (0.192.63): una frase del receptor, un satèl·lit, la data del cel; i el mateix
 // motiu que el LoRa, que `IPlatform` l'hagi de poder nomenar (docs/30, docs/50).
 #include "hal/gps.h"
+// **I el so per ràdio, que també té el seu vocabulari** (0.200.75): un aparell a l'aire, un to que s'envia, i un estat que és
+// d'una connexió i no d'una xarxa (docs/30, docs/50).
+#include "hal/a2dp.h"
 
 namespace hal {
 
@@ -1560,6 +1563,9 @@ class IPlatform {
   // **I el receptor del cel, quan la placa en porta un** (0.192.63): `nullptr` és el que ha de dir una placa sense mòdul, i el
   // que fa que `kCapGps` no s'encengui (docs/50).
   virtual IGps* gps() { return nullptr; }
+  // **I la ràdio que envia so** (0.200.75): null on tota placa que no porti l'A2DP al seu build, o sigui a totes menys la de
+  // l'ATOM Lite amb Bluedroid (docs/50, docs/80).
+  virtual IA2dp* a2dp() { return nullptr; }
   virtual IPower* power() = 0;
   virtual ISurface* display() = 0;
   virtual ILed* led() = 0;

@@ -21,6 +21,7 @@
 #include <freertos/task.h>
 
 #include "board/identity.h"
+#include "esp32/a2dp.h"
 #include "esp32/caps.h"
 #include "esp32/clock.h"
 #include "esp32/gpio_keys.h"
@@ -196,6 +197,9 @@ class AtomPlatform : public IPlatform {
   // **I el mesh d'aquesta ràdio** (0.190.213, l'amo: *«vaig a posarlo al atom lite»*): the node of Bluetooth Mesh, que és el mateix xip i una
   // altra manera d'usar el mateix aire (docs/50).
   IMesh* mesh() override { return esp32_mesh(); }
+  // **I el so per ràdio, quan aquest build en porta** (0.200.75): el mateix xip es compila amb dues ràdios i aquesta funció és la que
+  // ho diu —`nullptr` a la banda de NimBLE, perquè allà no hi ha cap font de so, i l'objecte de debò a la de Bluedroid— (docs/50, docs/80).
+  IA2dp* a2dp() override { return esp32_a2dp(); }
   IPower* power() override { return &power_; }
   ISurface* display() override { return nullptr; }
   ILed* led() override { return &led_; }

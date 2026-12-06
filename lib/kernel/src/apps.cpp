@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "json/json.h"
+#include "luabind/luabind.h"
 #include "alarms/alarms.h"
 #include "kernel/session.h"
 #include "kernel/log.h"
@@ -270,6 +271,46 @@ bool load(const char* id, Entry& out) {
   // more useful than hiding it (docs/40, docs/85).
   hal::IPlatform& band = hal::platform();
   out.works_here = answers_here(out, band);
+  // **What the app is allowed to reach** (0.200.81): `permissions` is the list, and an app that names none gets no table at
+  // all —it is a manifest that only writes Lua, which is a thing an app may be—. **`admin` no és una clau de si o no**: és un
+  // nom més d'aquesta llista, i el que fa el sistema és fer la taula o no fer-la, abans que l'app corrí una línia
+  // (docs/30, docs/40).
+  // **A name this build cannot make is the third reason an app cannot run here**: the board has no source of sound, no radio,
+  // or the name is not one this system knows, and there is nothing a person could do about that on this disk, so the app is
+  // not in the listing and `run` says the table it wanted (docs/40).
+  out.permissions[0] = '\0';
+  out.permissions_count = 0;
+  const lunok::json::Strings permissions_read =
+      lunok::json::get_names(text, len, "permissions", out.permissions, sizeof(out.permissions), &out.permissions_count);
+  if (permissions_read != lunok::json::Strings::kOk && permissions_read != lunok::json::Strings::kAbsent) {
+    // **A list that says too much is not a list that says nothing** (0.88.11, and the same rule as `boards` above): the
+    // names that did fit are not the list, and starting an app with half of what it needs is a page that dies on a nil
+    // (docs/40, docs/75).
+    log_printf(pal::kLogWarn, "APPS", "%s has a list of permissions that is not one", id);
+    return false;
+  }
+  out.tables_here = true;
+  out.why_not[0] = '\0';
+  if (out.works_here) {
+    // A name of this system is eight characters at most and the JSON layer cuts one at twenty-four (docs/40).
+    char one[24];
+    size_t at = 0;
+    while (at <= strlen(out.permissions)) {
+      const size_t start = at;
+      while (out.permissions[at] != '\0' && out.permissions[at] != ',') ++at;
+      const size_t len_one = at - start;
+      if (len_one > 0 && len_one < sizeof(one)) {
+        memcpy(one, out.permissions + start, len_one);
+        one[len_one] = '\0';
+        if (!luabind::offers(one)) {
+          out.tables_here = false;
+          snprintf(out.why_not, sizeof(out.why_not), "needs the `%s` table and this build has none", one);
+          break;
+        }
+      }
+      ++at;
+    }
+  }
   // opens is optional too: most apps do not open a file another app gives them. A list of names is the same field
   // written with the spaces of the manifests of PaperOS, and an app that names none opens nothing (docs/40).
   char raw_opens[96];
@@ -301,16 +342,6 @@ bool load(const char* id, Entry& out) {
     out.launcher = launcher;
   } else if (lunok::json::has_key(text, len, "launcher")) {
     log_printf(pal::kLogWarn, "APPS", "%s has a launcher that is not true or false", id);
-  }
-  // **Whether the app is an administrator** (0.189.99): `"admin": true` is what puts the `admin` table of the Lua machine
-  // in front of the app, and an app that does not say it has no such table —not a refused call, an absent one—. A value
-  // that is neither `true` nor `false` is left out with a line, the same rule as `launcher`: `"admin": "yes"` is not a
-  // boolean and reading it as one would give an app powers its manifest did not ask for (docs/30, docs/40).
-  bool admin = false;
-  if (lunok::json::get_bool(text, len, "admin", admin)) {
-    out.admin = admin;
-  } else if (lunok::json::has_key(text, len, "admin")) {
-    log_printf(pal::kLogWarn, "APPS", "%s has an admin that is not true or false", id);
   }
   // **Who wrote the app and what it is** (0.120.0): decoration, so nothing is refused here —a manifest without them is
   // still an app— and a text longer than its room is cut, which is what docs/40 promises. `\n` is kept, because the
@@ -382,6 +413,10 @@ bool compatible(const Entry& entry, const char* board_id, const char* family) {
   }
   return false;
 }
+
+// **Whether this board can run the app at all** (0.200.81): the two answers the entry keeps apart —the boards it was written
+// for, and the tables of the system it asks for— asked in one place (docs/40).
+bool runs_here(const Entry& entry) { return entry.works_here && entry.tables_here; }
 
 // **Whether there is a card in the slot**: the row of the mount is the one that says so —a card the system could not
 // mount is not a place to look for anything in—, and that is why the question goes to the VFS and not to a folder
@@ -496,9 +531,8 @@ struct HandlerSearch {
 bool handler_visitor(const Entry& entry, void* context) {
   HandlerSearch* search = static_cast<HandlerSearch*>(context);
   if (entry.opens_count == 0) return true;
-  // A handler this board cannot run is not a handler: it is listed in `apps` with
-  // what it needs, and it would fail the moment somebody opened the file (docs/40).
-  if (!entry.works_here) return true;
+  // A handler this board cannot run is not a handler: it would fail the moment somebody opened the file (docs/40).
+  if (!runs_here(entry)) return true;
   if (!handles(entry, search->ext)) return true;
   ++search->matches;
   if (search->found->id[0] == '\0') *search->found = entry;  // the first one wins

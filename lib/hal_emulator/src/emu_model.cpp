@@ -59,6 +59,7 @@ Model model_of(const char* name) {
     // controlador i el cable no és cap porta (docs/50, docs/85).
     out.deep_sleep_is_a_power_off = true;
     out.sleeps_on_idle = true;
+    out.sleeps = true;
     out.wakes = "timer, clock";
     // **El dial de tres tecles, a la cara dreta** (0.192.6): the same three the board declares, in the order that leaves key 0 in the
     // middle (`hal_paper`'s table, docs/50).
@@ -151,6 +152,7 @@ Model model_of(const char* name) {
     out.deep_sleep_is_a_power_off = false;
     out.sleeps_on_idle = true;
     out.naps = false;
+    out.sleeps = true;
     out.console_wakes = false;
     out.sw_button = true;
     out.rest_is_the_supply = true;
@@ -188,8 +190,10 @@ Model model_of(const char* name) {
     out.glass = false;
     out.touch = false;
     out.bt = false;
-    // El T-Koala no és cap dels dos ATOM: escala com sempre (0.190.227).
+    // El T-Koala no és cap dels dos ATOM: escala com sempre (0.190.227) **i dorm**, que és el que la placa respon amb
+    // `board::sleeps()` (0.200.75).
     out.dfs = true;
+    out.sleeps = true;
     out.gauge = false;
     out.slot = true;
     out.fram = false;
@@ -268,6 +272,9 @@ Model model_of(const char* name) {
   out.bt = true;
   // **I l'ATOM Lite tampoc** (0.190.227): els dos ATOM van sempre al cim i la resta de models escalen com sempre.
   out.dfs = false;
+  // **Ni dorm** (0.200.75): the model of this board is the one the prompt, `power.caps()` and the Battery tab of Settings read, and a
+  // board that says it does not sleep must not be advertised with the two depths —la suite prova el mecanisme del son amb el Paper i el
+  // T-Koala, que és el que fan les plaques de debò— (docs/50, docs/60, docs/85).
   out.glass = false;
   out.touch = false;
   out.gauge = false;

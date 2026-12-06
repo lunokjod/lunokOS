@@ -1,0 +1,38 @@
+# Für Elise — el tema d'inici, una nota per línia: el nom i quants setzens dura.
+# Llegeixen el mateix fitxer l'app `elise` i l'ordre `bt play elise` del prompt, o sigui que aquí hi ha l'única còpia.
+# Un nom de nota és una lletra, un sostingut (#) o bemoll (b) opcional i l'octava; `-` al davant vol dir res.
+e5 1
+d#5 1
+e5 1
+d#5 1
+e5 1
+b4 2
+d5 1
+c5 1
+a4 4
+c4 1
+e4 1
+a4 1
+b4 4
+e4 1
+g#4 1
+b4 1
+c5 4
+e4 1
+e5 1
+d#5 1
+e5 1
+d#5 1
+e5 1
+b4 2
+d5 1
+c5 1
+a4 4
+c4 1
+e4 1
+a4 1
+b4 4
+e4 1
+c5 1
+b4 1
+a4 6

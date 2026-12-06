@@ -772,6 +772,38 @@ struct LoraOps {
 
 void set_lora_ops(const LoraOps& ops);
 
+// **La ràdio que envia so, com la demana una app** (0.200.75): the source of A2DP —find a speaker, link to it, and play a tone—.
+// És l'única cosa d'aquest sistema que necessita Bluedroid, i per això la taula `a2dp` només hi és quan el nucli ha trobat un
+// dispositiu que la porta: a la resta de bandes `a2dp` no existeix i una app ho pot preguntar amb `a2dp == nil` abans de res
+// (docs/30, docs/50, docs/80).
+struct A2dpOps {
+  bool (*available)();
+  bool (*start)(const char* name);
+  void (*stop)();
+  bool (*is_on)();
+  // **Buscar i llistar**: `discover` la llança i torna de seguida (el Classic triga segons), i `peers` llegeix el que hi ha.
+  bool (*discover)(uint32_t ms);
+  uint8_t (*peer_count)();
+  bool (*peer)(uint8_t index, hal::A2dpPeer& out);
+  bool (*connect)(uint8_t index);
+  bool (*connect_to)(const char* name_or_address);
+  void (*disconnect)();
+  bool (*connected)();
+  const char* (*peer_name)();
+  const char* (*peer_address)();
+  const char* (*state)();
+  // **El to**, que el compon la pila i no l'intèrpret: `tone(hz, ms)` i `silence()`.
+  bool (*tone)(uint32_t hz, uint32_t ms);
+  void (*silence)();
+  bool (*tone_playing)();
+  // **El volum, en tants per cent** (0.200.80): el que sona el to i la melodia, desat al magatzem del sistema.
+  uint8_t (*volume)();
+  bool (*set_volume)(uint8_t percent);
+  const char* (*last_error)();
+};
+
+void set_a2dp_ops(const A2dpOps& ops);
+
 // **El receptor del cel, com el llegeix una app** (0.192.63): the fix, the satellites of the sky and the two switches —power it,
 // leave it dark—. The kernel fills this and the interpreter turns it into `gps.*`; una placa sense receptor deixa la taula
 // absent i llavors `gps.on()` no existeix en lloc de contestar una mentida (docs/30, docs/50).
@@ -933,7 +965,7 @@ void set_splash_ops(const SplashOps& ops);
 // **El paquet d'un administrador** (0.189.99): the calls that change the system and not the page, and the only ones this
 // library keeps in a table of their own. They are not in `ui` on purpose —a table that is there for everybody and refuses
 // half of its calls is a promise the board does not keep— and the table `admin` exists only in the machine of an app whose
-// manifest says `"admin": true` (docs/30, docs/40).
+// manifest lists `admin` in its `permissions` (docs/30, docs/40).
 // **El que una esborrada ha deixat anar**, per a la pàgina que ho ha demanat: els fitxers i els bytes de l'app, les alarmes que
 // havia armat i els blocs de sessió que se n'han anat (0.189.157, docs/30).
 struct AdminGone {
@@ -1661,7 +1693,7 @@ struct Boot {
         args_flags(""),
         args_restore(false),
         args_quiet(false),
-        admin(false) {}
+        permissions(nullptr) {}
 
   const char* board;       // the board name from platformio.ini, or "emulator"
   const char* version;     // lunokOS version
@@ -1688,17 +1720,30 @@ struct Boot {
   // to stay (docs/30, docs/60). It is the difference between coming back from a sleep —the glass has the picture of the sleep and
   // it has to be painted— and coming back from a window, which has none.
   bool args_quiet;
-  // **Whether this machine is an administrator's** (0.189.99): true when the manifest of the app says `"admin": true`, and
-  // it is what puts the `admin` table in the state before a single line of the app runs. **It is not a permission an app
-  // can ask for at run time**: the table is created or it is not, and a page without the key gets a nil where the others
-  // get the calls —the difference between "you may not" and "there is nothing there" is a page that cannot poke at the
-  // system to see what answers (docs/30, docs/40).
-  bool admin;
+  // **What this app is allowed to reach** (0.200.81): the `permissions` of its manifest, names separated by commas
+  // —`"sys,console,ui"`—, and the machine is built with those and no others. A table that is not in the list is **not there
+  // at all**, so `a2dp ~= nil` is a question a page can ask and a nil is the whole answer (docs/30, docs/40).
+  //
+  // **Una llista i no un grapat de senyals**: `admin` no és una clau de si o no sinó un nom més de la mateixa llista, i el
+  // que fa és el que fa qualsevol altre permís —la taula hi és o no hi és, abans que l'app corri una línia, i sense cap
+  // manera de preguntar-ho en marxa—. **No és un permís de run time**: una pàgina sense `admin` no troba una taula que
+  // refusa, troba un `nil`, que és la diferència entre «no pots» i «no hi és» (docs/30, docs/40).
+  //
+  // **Null is not the same as a word**: null is a machine made by something that had no manifest to read —a test, the state
+  // `compiles` opens for a tool— and it gets every table this build offers; a word, even an empty one, is an app's answer and
+  // it is obeyed to the letter, which is why an app that lists nothing gets nothing (docs/40, docs/85).
+  const char* permissions;
 };
 
 // Creates the state and opens the libraries an app may see.
 // limit_bytes is a hard ceiling for everything the interpreter asks for.
 bool start(const Boot& boot, size_t limit_bytes);
+
+// **Whether this build can put that table in a machine** (0.200.81): asked without a machine, because the listing of the apps
+// and the `run` of one have to say "this board cannot" before a page exists. Four of them exist only where the board carries
+// the radio or the part —`lora`, `a2dp`, `hand`, `gps`— and a name this system does not know at all is not offered either,
+// which is what makes a manifest that asks for one an app nobody can run here (docs/30, docs/40).
+bool offers(const char* name);
 
 void stop();
 
@@ -1756,7 +1801,7 @@ void feed_console(const char* data, size_t len);
 
 // The id of the app this state belongs to, or "" when it is not an app.
 const char* app_id();
-// **Whether the app in front is an administrator** (0.190.257): the `"admin": true` of its manifest, which is read with
+// **Whether the app in front is an administrator** (0.190.257): the `admin` of its `permissions`, which is read with
 // the app and before its machine exists. It is asked by the door of the filesystem, because an administrator walks the
 // disk the way the prompt does —a file manager that cannot see the files is not a file manager— and by nothing else: the
 // table `admin` of the Lua machine is still the only pack of calls it opens (docs/30, docs/40, docs/70).

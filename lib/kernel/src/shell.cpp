@@ -17,6 +17,7 @@
 #include "kernel/screenshot.h"
 #include "kernel/splash.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,6 +25,7 @@
 #include "hal/hal.h"
 #include "json/json.h"
 #include "kernel/app_error.h"
+#include "kernel/a2dp.h"
 #include "kernel/apps.h"
 #include "kernel/bluetooth.h"
 #include "kernel/button.h"
@@ -107,6 +109,9 @@ const char kPromptOwner[] = "the prompt";
 // moment of the load and nothing after it —the block is given back before the app runs a line— and the board that has
 // to carry it is the one with the smallest heap: on the ATOM the free heap is **338 864 B** measured (docs/95), so the
 // block is a quarter of it while an app starts. The whole app is now **4 files / 64 411 B** (docs/75, docs/46 D6).
+//
+// **I des de la 0.200.75 aquest número és el sostre i no el que es demana**: `read_source` reserves the size of the file and refuses one
+// that fills this block, so an app of four kilobytes costs four kilobytes —the ceiling is a limit and not a price— (docs/30, docs/75).
 const size_t kSourceCap = 98304;
 // **El sostre d'un guió que s'executa amb `lua --attach`** (0.200.5): vint-i-quatre kilobytes, tres vegades el fitxer de codi més
 // gran d'aquest sistema, i el que no hi cap ho diu en lloc de menjar-se la memòria de la pàgina (docs/30).
@@ -1294,6 +1299,335 @@ const char* device_phrase() {
 // bt dev que digui quins estan actius i quins no»*): the radio, the two ends and the three services, cada un amb el seu on o el seu off,
 // perquè una llista que només ensenya el que està encès deixa el que no hi és com una endevinalla. `bt` i `bt dev` el demanen tots dos
 // (docs/30, docs/50).
+// **L'estat d'una ràdio que no és un teclat** (0.200.75): in this band Bluetooth is an A2DP source —the board makes the sound and a
+// speaker receives it—, o sigui que el que `bt` ha de dir no és quants reports ha demanat l'altre cap sinó **qui escolta i què
+// sona**. I el costat que no hi és es diu: una comanda que promet un sink que aquest build no porta és pitjor que una que calla
+// (docs/30, docs/50).
+void say_the_a2dp_status() {
+  char buf[kPrintCap];
+  out("bluetooth: ");
+  out(a2dp::is_on() ? "on" : "off");
+  newline();
+  out("  mode: source (this board makes the sound)");
+  newline();
+  out("  name: ");
+  out((a2dp::local_name()[0] != '\0') ? a2dp::local_name() : "(off)");
+  newline();
+  snprintf(buf, sizeof(buf), "  state: %s", a2dp::state());
+  out(buf);
+  newline();
+  if (a2dp::connected()) {
+    out("  sink: ");
+    out(a2dp::peer_name());
+    if (a2dp::peer_name()[0] == '\0') out("(no name)");
+    out("  ");
+    out(a2dp::peer_address());
+    newline();
+  } else {
+    out("  sink: none (bt scan, then bt connect <n>)");
+    newline();
+  }
+  snprintf(buf, sizeof(buf), "  tone: %s", a2dp::tone_playing() ? "playing" : "silent");
+  out(buf);
+  newline();
+  snprintf(buf, sizeof(buf), "  volume: %u %%", static_cast<unsigned>(a2dp::volume()));
+  out(buf);
+  newline();
+  const char* why = a2dp::last_error();
+  if (why != nullptr && why[0] != '\0') {
+    out("  last: ");
+    out(why);
+    newline();
+  }
+  out("  bt on|off                     bring the source up, or take it down");
+  newline();
+  out("  bt scan [seconds]             look for speakers and headphones around");
+  newline();
+  out("  bt devices                    what the last scan found");
+  newline();
+  out("  bt connect <n|name|address>   link to one of them");
+  newline();
+  out("  bt disconnect                 let it go");
+  newline();
+  out("  bt tone <hz> [ms] | silence   make it sound, and stop it");
+  newline();
+  out("  bt play [name] [tempo]        a tune from /apps/<name>/res/tune.txt (100 is its own tempo)");
+  newline();
+  out("  bt volume [0-100]             how loud the tone and the tunes are, and it is kept");
+  newline();
+  out("  bt sink                       not in this build: there is no receiver here");
+  newline();
+}
+
+// **Les paraules d'aquesta banda** (0.200.75): the source has its own verbs and they are not the keyboard's, o sigui que es
+// despatxen aquí i no barrejades amb `bt dev` i `bt host` (docs/30, docs/50).
+// **El nom d'una nota, en hertzs** (0.200.77): the same twelve names Lua uses —a letter, an optional `#` or `b`, and the octave—, i el
+// que no és cap nota ho diu i no s'endevina. Una taula de dotze semitons i la fórmula del 440, que és la mateixa de l'app (docs/30).
+bool note_hz(const char* text, uint16_t& out) {
+  if (text == nullptr) return false;
+  size_t len = strlen(text);
+  if (len < 2) return false;
+  int semitone = -1;
+  switch (text[0] | 0x20) {
+    case 'c': semitone = 0; break;
+    case 'd': semitone = 2; break;
+    case 'e': semitone = 4; break;
+    case 'f': semitone = 5; break;
+    case 'g': semitone = 7; break;
+    case 'a': semitone = 9; break;
+    case 'b': semitone = 11; break;
+    default: return false;
+  }
+  size_t at = 1;
+  if (text[at] == '#') {
+    ++semitone;
+    ++at;
+  } else if (text[at] == 'b') {
+    --semitone;
+    ++at;
+  }
+  if (at >= len) return false;
+  char* end = nullptr;
+  const long octave = strtol(text + at, &end, 10);
+  if (end == text + at || (end != nullptr && *end != '\0')) return false;
+  if (octave < -1 || octave > 9) return false;
+  const int midi = 12 * (static_cast<int>(octave) + 1) + semitone;
+  const double hz = 440.0 * pow(2.0, (midi - 69) / 12.0);
+  if (hz < 20.0 || hz > 12000.0) return false;
+  out = static_cast<uint16_t>(hz + 0.5);
+  return true;
+}
+
+// **`bt play [name] [tempo]`** (0.200.77, l'amo: *«fes una app que toqui Para elisa amb tons»*, i l'app no cap amb la font encesa): the
+// melody lives in **one file** —`/apps/<name>/res/tune.txt`, one `<note> <sixteenths>` a line— and this command reads it, turns it into
+// steps and hands it to the driver, que la camina la tasca del so. O sigui que el prompt no s'espera vuit segons i l'app `elise`
+// llegeix el mateix fitxer: una sola còpia de la melodia (docs/30, docs/50, docs/75).
+bool play_a_tune(const char* name, long tempo_percent) {
+  static hal::A2dpStep steps[64];
+  char path[80];
+  snprintf(path, sizeof(path), "/apps/%s/res/tune.txt", name);
+  // **El fitxer sencer en un bloc de la pila del prompt i no del heap**: una melodia és un kilobyte i el que no hi cap ho diu (docs/30).
+  static char text[1536];
+  size_t len = 0;
+  if (!vfs::read_file(path, text, sizeof(text) - 1, len)) {
+    out("bluetooth: there is no tune at ");
+    out(path);
+    newline();
+    return true;
+  }
+  text[len] = '\0';
+  const uint32_t sixteenth = (tempo_percent > 0)
+                                 ? static_cast<uint32_t>((150L * tempo_percent) / 100L)
+                                 : 150u;
+  uint8_t count = 0;
+  char* line = text;
+  while (line != nullptr && *line != '\0' && count < 64) {
+    char* next = strchr(line, '\n');
+    if (next != nullptr) *next++ = '\0';
+    if (*line != '#' && *line != '\0' && *line != '\r') {
+      char note[16] = {0};
+      char beats[8] = {0};
+      if (sscanf(line, "%15s %7s", note, beats) == 2) {
+        uint16_t hz = 0;
+        const long sixteenths = strtol(beats, nullptr, 10);
+        if (note_hz(note, hz) && sixteenths > 0) {
+          steps[count].hz = hz;
+          steps[count].ms = static_cast<uint16_t>(sixteenths * sixteenth);
+          ++count;
+        }
+      }
+    }
+    line = next;
+  }
+  if (count == 0) {
+    out("bluetooth: the tune at ");
+    out(path);
+    out(" has no note this build can read\r\n");
+    return true;
+  }
+  // **El que s'ha entès, al registre**: the count and the slot of a sixteenth are what tell a melody that was read wrong from one that
+  // could not sound (docs/30, docs/50).
+  log_printf(pal::kLogInfo, "SHELL", "the tune of %s: %u note(s), a sixteenth of %u ms", name,
+             static_cast<unsigned>(count), static_cast<unsigned>(sixteenth));
+  if (!a2dp::tune(steps, count)) {
+    out("bluetooth: the tune did not start");
+    if (a2dp::last_error()[0] != '\0') {
+      out(": ");
+      out(a2dp::last_error());
+    }
+    newline();
+    return true;
+  }
+  char said[64];
+  snprintf(said, sizeof(said), "bluetooth: playing %s (%u note(s)), and it ends on its own\r\n", name,
+           static_cast<unsigned>(count));
+  out(said);
+  return true;
+}
+
+bool the_a2dp_words(char words[][kWordCap], size_t count) {
+  char buf[kPrintCap];
+  if (count == 0 || strcmp(words[0], "status") == 0) {
+    say_the_a2dp_status();
+    return true;
+  }
+  if (strcmp(words[0], "on") == 0) {
+    if (!a2dp::start(nullptr)) {
+      out("bluetooth: the source did not come up");
+      if (a2dp::last_error()[0] != '\0') {
+        out(": ");
+        out(a2dp::last_error());
+      }
+      newline();
+      return true;
+    }
+    // **El nom és el de la font i no el del teclat** (0.200.75): en aquesta banda el servei del teclat no hi és i el seu nom no
+    // vol dir res; el que veurà l'altaveu és el que la font ha anunciat (docs/30, docs/50).
+    // **I l'avís que aquesta placa necessita** (0.200.77, després de veure-hi `lua: not enough memory`): the source of this band holds
+    // the memory an interpreter needs —measured: 54 KB free with it up and 205 KB at the boot—, o sigui que una font encesa a mà i una
+    // app no hi caben alhora. El que s'ha de fer és deixar que l'app la demani ella mateixa, que és el que fan `speaker`, `tones` i
+    // `elise` (docs/30, docs/50, docs/75).
+    out("bluetooth: the source is up, and it is called ");
+    out((a2dp::local_name()[0] != '\0') ? a2dp::local_name() : "(no name)");
+    newline();
+    out("  it holds the memory an app needs: let the app ask for it (`run speaker`) instead of turning it on first\r\n");
+    return true;
+  }
+  if (strcmp(words[0], "off") == 0) {
+    a2dp::stop();
+    out("bluetooth: off\r\n");
+    return true;
+  }
+  // **El costat que aquest build no porta, dit amb el motiu** (0.200.75): a receiver would need the sink half of A2DP, and the
+  // sound would go the other way (docs/30, docs/50).
+  if (strcmp(words[0], "sink") == 0) {
+    out("bluetooth: this build carries the source only: it makes the sound and a speaker receives it\r\n");
+    out("  the sink half is not in this driver\r\n");
+    return true;
+  }
+  if (strcmp(words[0], "scan") == 0) {
+    uint32_t ms = 5000;
+    if (count > 1) {
+      const long seconds = strtol(words[1], nullptr, 10);
+      if (seconds > 0) ms = static_cast<uint32_t>(seconds) * 1000;
+    }
+    if (!a2dp::discover(ms)) {
+      out("bluetooth: the inquiry did not start");
+      if (a2dp::last_error()[0] != '\0') {
+        out(": ");
+        out(a2dp::last_error());
+      }
+      newline();
+      return true;
+    }
+    snprintf(buf, sizeof(buf), "bluetooth: looking around for %u s\r\n", static_cast<unsigned>(ms / 1000));
+    out(buf);
+    return true;
+  }
+  if (strcmp(words[0], "devices") == 0) {
+    const uint8_t total = a2dp::peer_count();
+    snprintf(buf, sizeof(buf), "bluetooth: %u device(s)\r\n", static_cast<unsigned>(total));
+    out(buf);
+    for (uint8_t i = 0; i < total; ++i) {
+      hal::A2dpPeer peer;
+      if (!a2dp::peer(i, peer)) continue;
+      snprintf(buf, sizeof(buf), "  %u. %-24s %02x:%02x:%02x:%02x:%02x:%02x  %d dBm\r\n", static_cast<unsigned>(i + 1),
+               (peer.name[0] != '\0') ? peer.name : "(no name)", peer.address[0], peer.address[1], peer.address[2],
+               peer.address[3], peer.address[4], peer.address[5], static_cast<int>(peer.rssi));
+      out(buf);
+    }
+    if (total == 0) out("  nothing yet (bt scan)\r\n");
+    return true;
+  }
+  if (strcmp(words[0], "connect") == 0) {
+    if (count < 2) {
+      out("bluetooth: bt connect <n|name|address>\r\n");
+      return false;
+    }
+    bool ok = false;
+    const long index = strtol(words[1], nullptr, 10);
+    if (index > 0 && index <= 255) {
+      ok = a2dp::connect(static_cast<uint8_t>(index - 1));
+    } else {
+      ok = a2dp::connect_to(words[1]);
+    }
+    if (!ok) {
+      out("bluetooth: it did not answer");
+      if (a2dp::last_error()[0] != '\0') {
+        out(": ");
+        out(a2dp::last_error());
+      }
+      newline();
+      return true;
+    }
+    out("bluetooth: linking, and the state is ");
+    out(a2dp::state());
+    newline();
+    return true;
+  }
+  if (strcmp(words[0], "disconnect") == 0) {
+    a2dp::disconnect();
+    out("bluetooth: letting it go\r\n");
+    return true;
+  }
+  if (strcmp(words[0], "tone") == 0) {
+    if (count < 2) {
+      out("bluetooth: bt tone <hz> [ms]\r\n");
+      return false;
+    }
+    const long hz = strtol(words[1], nullptr, 10);
+    const uint32_t ms = (count > 2) ? static_cast<uint32_t>(strtoul(words[2], nullptr, 10)) : 0;
+    if (!a2dp::tone(static_cast<uint32_t>(hz), ms)) {
+      out("bluetooth: the tone did not start");
+      if (a2dp::last_error()[0] != '\0') {
+        out(": ");
+        out(a2dp::last_error());
+      }
+      newline();
+      return true;
+    }
+    snprintf(buf, sizeof(buf), "bluetooth: %ld Hz%s\r\n", hz, (ms == 0) ? " until `bt silence`" : "");
+    out(buf);
+    return true;
+  }
+  if (strcmp(words[0], "silence") == 0) {
+    a2dp::silence();
+    out("bluetooth: silent\r\n");
+    return true;
+  }
+  // **`bt volume [0-100]`** (0.200.80): el nivell que hi ha dins les mostres, desat al magatzem com el commutador del Bluetooth. Sense
+  // número contesta el que hi ha, que és el que fa tota porta d'aquesta casa (docs/30, docs/50).
+  if (strcmp(words[0], "volume") == 0) {
+    if (count > 2) {
+      usage_out("usage: bt volume [0-100]\r\n");
+      return false;
+    }
+    if (count == 2) {
+      char* end = nullptr;
+      const long asked = strtol(words[1], &end, 10);
+      if (end == words[1] || (end != nullptr && *end != '\0') || asked < 0 || asked > 100) {
+        out("bluetooth: the volume is a number of 0 to 100\r\n");
+        return false;
+      }
+      if (!a2dp::set_volume(static_cast<uint8_t>(asked))) {
+        out("bluetooth: the driver did not take that volume\r\n");
+        return false;
+      }
+    }
+    snprintf(buf, sizeof(buf), "bluetooth: the volume is %u %%\r\n", static_cast<unsigned>(a2dp::volume()));
+    out(buf);
+    return true;
+  }
+  // **`bt play [name] [tempo]`** (0.200.77): la melodia del fitxer, que es toca sola i no bloqueja el prompt (docs/30, docs/50).
+  if (strcmp(words[0], "play") == 0) {
+    const char* name = (count > 1) ? words[1] : "elise";
+    const long tempo = (count > 2) ? strtol(words[2], nullptr, 10) : 0;
+    return play_a_tune(name, tempo);
+  }
+  out("bluetooth: this board sends sound, so the words are on|off, scan, devices, connect, disconnect, tone, silence, play and volume\r\n");
+  return false;
+}
+
 void say_the_bt_status() {
   char buf[kPrintCap];
   // **Tres línies i prou** (0.190.195, l'amo: *«Podries ser mes clar: bluetooth: on/off, device: on/off, host: on/off»*): the whole
@@ -1661,6 +1995,10 @@ struct PrintApps {
 };
 
 bool print_app(const apps::Entry& entry, void* context) {
+  // **An app that needs a table this build cannot make is not in the listing** (0.200.81): an app of another board has a
+  // warning after its name —it would run here if this were that board— and an app that wants the `a2dp` of a band with no
+  // source has nothing a person could do, o sigui que no hi és (docs/40). `apps info` still reads it by name.
+  if (!entry.tables_here) return true;
   PrintApps* print = static_cast<PrintApps*>(context);
   const uint32_t opened = (print != nullptr && print->uses != nullptr) ? usage::count_of(*print->uses, entry.id) : 0;
   if (print != nullptr && print->skip_used && opened > 0) return true;
@@ -3233,10 +3571,12 @@ struct RunTarget {
   char boards[apps::Entry::kMaxBoards][24];
   uint32_t board_count;
   bool works_here;
-  // **Si l'app és d'administrador** (0.189.99): `"admin": true` del manifest, que és el que fa que la seva màquina de Lua
-  // tingui la taula `admin` i cap altra. Es copia aquí perquè l'arrencada demana el manifest una vegada i la màquina es fa
-  // després (docs/30, docs/40).
-  bool admin;
+  // **El que l'app pot tocar** (0.200.81): the `permissions` of its manifest, which is what `Boot.permissions` carries to the
+  // machine —a list and not a table, because the machine is going to ask "is this one in it" once per table— and whether this
+  // build can make all of them (docs/30, docs/40).
+  char permissions[apps::Entry::kMaxPermissionsBytes];
+  bool tables_here;
+  char why_not[80];
   bool found;
 };
 
@@ -3256,7 +3596,9 @@ bool find_entry(const apps::Entry& entry, void* context) {
   memcpy(target->boards, entry.boards, sizeof(target->boards));
   target->board_count = entry.board_count;
   target->works_here = entry.works_here;
-  target->admin = entry.admin;
+  target->tables_here = entry.tables_here;
+  memcpy(target->permissions, entry.permissions, sizeof(target->permissions));
+  memcpy(target->why_not, entry.why_not, sizeof(target->why_not));
   target->found = true;
   return false;  // stop the walk: there is nothing else to look for
 }
@@ -3298,6 +3640,16 @@ bool find_app(const char* id, RunTarget& target) {
     newline();
     return false;
   }
+  // **And an app that asks for a table this build does not have** is refused here too, before a machine is built: the app is
+  // on the disk and there is nothing a person can do about the radio this board does not carry, so the line says the table
+  // and not a suspicion (0.200.81, docs/40).
+  if (!target.tables_here) {
+    out(id);
+    out(" ");
+    out(target.why_not);
+    newline();
+    return false;
+  }
   return true;
 }
 
@@ -3306,19 +3658,41 @@ bool find_app(const char* id, RunTarget& target) {
 // apart from the lookup so that a start can put its picture on the glass first
 // (docs/30, docs/40).
 bool read_source(const RunTarget& target, size_t& len) {
-  g_source = static_cast<char*>(malloc(kSourceCap));
+  // **El bloc que es demana és el de l'app i no el sostre** (0.200.75): `kSourceCap` is the biggest file an app may have, and this
+  // block used to be asked **at that ceiling for every app** —98 304 B— before anybody knew how big the file was. That was the quarter
+  // of the heap an app paid to start on the ATOM, and on the band of Bluedroid, whose `.bss` is fifteen kilobytes bigger, the ceiling no
+  // longer fits in one piece: `run speaker` said **`no memory for the source`** with an app of four kilobytes (l'amo, 6/12). El que un
+  // arrencada costa ha de ser el que la seva mida diu, i el sostre es queda com a sostre (docs/30, docs/40, docs/75).
+  hal::Stat info;
+  if (!vfs::stat(target.path, info) || info.type != hal::NodeType::kFile) {
+    error_out("cannot read: ");
+    out(target.path);
+    newline();
+    return false;
+  }
+  // **Un fitxer que omple el bloc es refusa, com sempre**: the ceiling is the block and not one byte less, and the question is asked of
+  // the size before the read so that a big file is refused without ever being taken into the memory (docs/30, docs/46 D6).
+  if (info.size + 1 >= kSourceCap) {
+    out("too big to run: ");
+    out(target.path);
+    newline();
+    return false;
+  }
+  // **Un byte de més per saber si el fitxer ha crescut entre la pregunta i la lectura**: the block is the file's size and the spare byte
+  // is what makes a file that grew in between a refusal and not a cut in the middle of a line (docs/70).
+  g_source = static_cast<char*>(malloc(info.size + 1));
   if (g_source == nullptr) {
     out("no memory for the source\r\n");
     return false;
   }
-  if (!vfs::read_file(target.path, g_source, kSourceCap - 1, len)) {
+  if (!vfs::read_file(target.path, g_source, info.size + 1, len)) {
     drop_source();
     error_out("cannot read: ");
     out(target.path);
     newline();
     return false;
   }
-  if (len == kSourceCap - 1) {
+  if (len > info.size) {
     drop_source();
     out("too big to run: ");
     out(target.path);
@@ -3566,11 +3940,12 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // app that knows it must not present anything —the reader does not say `Opening book` again, nor composes the page— (docs/30,
   // docs/60).
   boot.args_quiet = quiet;
-  // **I els poders d'administrador, que són del manifest i d'ingú més** (0.189.99): the machine is built with them or
-  // without them, and it says so once in the log —an app that changes the system should be possible to find in a log
-  // without reading its own page— (docs/30, docs/40).
-  boot.admin = target.admin;
-  if (boot.admin) log_printf(pal::kLogInfo, "APPS", "%s is an administrator", id);
+  // **I el que l'app pot tocar, que és seu i de ningú més** (0.200.81): the machine is built with what the manifest allows and
+  // no more, so an app that does not ask for `a2dp` does not get a table that refuses the calls —it gets a nil, and its page can
+  // ask (docs/30, docs/40). **`admin` és un d'aquests permisos** i es diu una vegada al registre, que és com una app que
+  // canvia el sistema es troba sense llegir la seva pàgina.
+  boot.permissions = target.permissions;
+  if (strstr(target.permissions, "admin") != nullptr) log_printf(pal::kLogInfo, "APPS", "%s is an administrator", id);
   char extension[16];
   if (open_path != nullptr) {
     const bool has_ext = apps::extension_of(open_path, extension, sizeof(extension));
@@ -4594,15 +4969,15 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
   lunok::json::get_string(text, len, "opensArgs", opens_arg, sizeof(opens_arg));
   lunok::json::get_string(text, len, "icon", icon, sizeof(icon));
   lunok::json::get_string(text, len, "description", description, sizeof(description));
-  // **Els dos senyals de debò que un manifest porta i la targeta no deia** (0.189.99): `launcher` i `admin`. Són booleans i
-  // la targeta és de textos, o sigui que es diuen amb la paraula que tenen —`true` o `false`— i amb la ratlla quan el
-  // manifest no els diu, que és la mateixa regla que la resta de la targeta (docs/30, docs/40).
+  // **El que un manifest porta i la targeta no deia** (0.189.99): `launcher`, que és un sí o un no, i des de la 0.200.81 la
+  // llista de permisos, que és el que decideix quines taules tindrà la màquina —i `admin` és un d'ells i no un senyal a part—.
+  // La ratlla vol dir el mateix que a la resta de la targeta: que el manifest no ho diu (docs/30, docs/40).
   bool launcher = false;
   const bool has_launcher = lunok::json::get_bool(text, len, "launcher", launcher);
-  bool admin = false;
-  const bool has_admin = lunok::json::get_bool(text, len, "admin", admin);
+  char permissions[apps::Entry::kMaxPermissionsBytes];
+  const bool has_permissions =
+      lunok::json::get_names(text, len, "permissions", permissions, sizeof(permissions)) == lunok::json::Strings::kOk;
   const char* launcher_text = launcher ? "true" : "false";
-  const char* admin_text = admin ? "true" : "false";
 
   good_out(label);
   out((has_title) ? title : app);
@@ -4627,7 +5002,7 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
       {"opensArgs", opens_arg, opens_arg[0] != '\0'},
       {"boards", nullptr, board_count > 0 || boards_read == lunok::json::Strings::kTooMany},
       {"launcher", launcher_text, has_launcher},
-      {"admin", admin_text, has_admin},
+      {"permissions", permissions, has_permissions},
       {"icon", icon, icon[0] != '\0'},
       {"description", description, description[0] != '\0'},
   };
@@ -5739,6 +6114,19 @@ bool command_sleep(const char* argument) {
     usage_out("usage: sleep [light|deep] <ms> | at <epoch seconds>\r\n");
     return false;
   }
+  // **Una placa que no dorm ho diu aquí i no després d'haver-ho intentat** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep
+  // ni light ni deep habilitat … El sistema i els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): the two depths are
+  // the chip's and the board says whether it uses them, o sigui que la resposta és la seva i no un fracàs d'un camí que no existeix
+  // (docs/30, docs/50, docs/60).
+  if (!power::can_sleep(mode)) {
+    const bool the_other = power::can_sleep((mode == hal::SleepMode::kDeep) ? hal::SleepMode::kLight
+                                                                           : hal::SleepMode::kDeep);
+    out("sleep: this board has no ");
+    out((mode == hal::SleepMode::kDeep) ? "deep sleep" : "light sleep");
+    out(the_other ? "; the other one is there, and it is asked for by its own word\r\n"
+                  : ": it does not sleep at all\r\n");
+    return false;
+  }
 
   hal::IClock* clock = platform().clock();
   const int64_t now = (clock != nullptr) ? clock->epoch_ms() : 0;
@@ -6672,8 +7060,10 @@ bool run_window(const char* id, const alarms::Entry& entry, int64_t late_ms) {
   boot.app_opens = target.opens;
   boot.args_flags = target.opens_arg;
   // **Una finestra d'alarma també sap si l'app és d'administrador** (0.189.99): the machine is built the same way whatever
-  // the window is for, and a manifest that says `"admin": true` says it in a window too (docs/30, docs/40, docs/60).
-  boot.admin = target.admin;
+  // the window is for, and a manifest that lists `admin` says it in a window too (docs/30, docs/40, docs/60).
+  // **A window gets the same permissions as the page it stands for** (0.200.81): the manifest is the same file and the machine
+  // is built the same way, so a hook that asks for `battery` and `alarm` finds them in a window too (docs/30, docs/40, docs/60).
+  boot.permissions = target.permissions;
 
   const size_t limit = the_ceiling_of_the_interpreter();
   // **I la finestra diu que s'obre** (0.190.65, l'amo: *«Perqué no es veu l'app? l'app no hauría de dir alguna cosa? (lua
@@ -8676,6 +9066,12 @@ bool execute(char* line) {
     size_t count = 0;
     if (!read_words(line + 2, words, 5, count)) return false;
     char buf[kPrintCap];
+
+    // **En aquesta banda la ràdio no és un teclat: és una font de so** (0.200.75): Bluedroid i l'A2DP no tenen res a veure amb el
+    // NimBLE del teclat, o sigui que les paraules d'aquesta comanda són unes altres i es despatxen a part (docs/30, docs/50).
+    if (a2dp::is_the_bluetooth_radio()) {
+      return the_a2dp_words(words, count);
+    }
 
     // ---- l'estat dels dos costats, que és el que `bt` sol demana ----
     if (count == 0 || strcmp(words[0], "status") == 0) {

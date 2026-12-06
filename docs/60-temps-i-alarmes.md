@@ -389,9 +389,14 @@ la placa respecta, i no una promesa que el sistema pugui trencar pel seu compte.
 0.189.182 és el camí propi —baixar sol fins a la propera alarma i tornar només per a la finestra—, que és el que passa quan no
 hi ha ningú a la placa.
 
-**Les dues fondàries hi són a les dues bandes**, i la placa ho diu: `power.caps().sleep_light` i
-`power.caps().sleep_deep` són certs, i `power.caps().wake` diu de què es pot despertar (`"timer,
-button"` a l'ATOM, `"timer, clock, button"` al Paper —l'hora del xip i la tecla PWR del dial—). I el sistema
+**La placa diu si en fa, del son, i no totes en fan** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep
+habilitat, les crides de shell son mokups i les crides lua retornen false. El sistema i els settings de cfg han d'anar acord amb la
+falta de sleep del esp32»*): la identitat de cada placa respon `board::sleeps()` i d'aquí surten `power.caps().sleep_light`,
+`power.caps().sleep_deep` i `power.caps().wake`. **Als dos ATOM els tres són falsos o buits** (`wake: none`), o sigui que el `sleep`
+del prompt diu que aquesta placa no dorm, `power` escriu `sleep: none`, les dues crides de Lua tornen fals, la política d'oci no hi baixa,
+el pany del son automàtic de la IDF queda tancat i la pestanya Battery de Settings no ensenya cap de les quatre files del son. A la resta
+de bandes les dues fondàries hi són i `wake` diu de què es pot despertar (`"timer, clock, button"` al Paper —l'hora del xip i la tecla PWR
+del dial—, `"timer, clock, key and glass"` a la T5S3). I el sistema
 **sí que es dorm sol** al Paper, quan hi ha una alarma pendent i ningú no fa servir la placa (§«Qui arma el
 despert»); a les plaques sense xip de rellotge no, perquè un caràcter que arribi mentre dorm es perd i no hi ha
 pantalla per dir-ho.

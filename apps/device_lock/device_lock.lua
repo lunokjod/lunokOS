@@ -261,7 +261,7 @@ end
 local function unlock()
   -- **El camí de tornada és del sistema i no d'aquesta pàgina** (docs/30): la barra torna i l'app es tanca, i el que hi
   -- havia darrere torna a la seva pantalla. **I la barra no torna fins aquí**: aquesta app és d'administrador
-  -- (`"admin": true` al manifest) i la pantalla està **bloquejada**, o sigui que el sistema no la deixa recuperar amb tres
+  -- (`admin` als `permissions` del manifest) i la pantalla està **bloquejada**, o sigui que el sistema no la deixa recuperar amb tres
   -- tocs ni amb cap `ui.full_screen(false)` d'una altra pàgina; el pany és aquesta línia (0.189.99, docs/30).
   admin.LockScreen(false)
   -- **I ho diu al registre del sistema** (0.189.101, l'amo: *«Posa un log del sistema aqui per avisar»*): the lock came off

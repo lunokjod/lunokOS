@@ -72,7 +72,15 @@ bool Epd47::begin() {
   if (begun_) return true;
   // **L'arrencada és la del seu firmware de fàbrica** (0.190.59): the board, the panel, the 64k lookup table, the VCOM of this
   // glass and the built-in waveform. Epdiy owns the I2C, the PCA9535 and the TPS65185 from here on (docs/50).
-  epd_init(&epd_board_v7, &ED047TC1, EPD_LUT_64K);
+  // **La taula de conversió és d'un kilobyte i no de seixanta-quatre** (0.200.73): on this chip epdiy does not use the big table at all.
+  // `epd_hl_update_area` paints a *difference* image (`MODE_PACKING_1PPB_DIFFERENCE`), and for that mode `calculate_lut` returns
+  // `waveform_lut_S3_VE` —which writes **256 entries of four bytes, 1 024 B**— and `get_lut_function` returns
+  // `calc_epd_input_1ppB_1k_S3_VE`, which reads those 1 024 B. The library even says so itself: *«Using optimized vector
+  // implementation on the ESP32-S3, only 1k of %d LUT in use!»* (`render.c:162`). O sigui que els 64 KiB que es demanaven eren
+  // **seixanta-tres kilobytes de RAM interna que no llegia ningú**, i en aquesta placa la RAM interna és exactament el que falta: amb
+  // la ràdio i una descàrrega en marxa el registre deia `no room for the download task (18247 B free)` i la tasca de 10 KB no hi
+  // cabia. Ara en queden 63 KB més, i el camí de pintar és el mateix codi (docs/50, docs/75, docs/95).
+  epd_init(&epd_board_v7, &ED047TC1, EPD_LUT_1K);
   epd_set_vcom(vcom_mv_);
   // **La forma d'ona amb què arrenca el build és la TC2** (0.190.286, l'amo: *«deixa la C2 al final»*, després de la 0.190.284 que
   // va posar la C1 per provar-la). Les dues que aquest panell té compilades no són el mateix:

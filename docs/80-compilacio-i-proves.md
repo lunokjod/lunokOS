@@ -1,19 +1,26 @@
 # 80 · Compilació i proves
 
-## Vuit entorns
+## Nou entorns
 
-**Les sis bandes són d'ESP-IDF i prou** (0.190.171, l'amo: *«ara desfes-te dels env's d'arduino que ja tenim a esp_idf»*): cada placa
+**Les set bandes són d'ESP-IDF i prou** (0.190.171, l'amo: *«ara desfes-te dels env's d'arduino que ja tenim a esp_idf»*): cada placa
 va tenir el seu entorn d'Arduino i el seu d'IDF mentre la migració es provava, i el dia que els sis van compilar en verd els d'Arduino
 van marxar de `platformio.ini`. **No s'ha esborrat cap fitxer** —les fitxes de `boards/`, els `lib/hal_*` i el codi que les portes
 comparteixen es queden—, i els noms vells ja no són cap entorn: `-e m5-atom` respon `UnknownEnv`, i qui vulgui el mateix xip ha de dir
-`-e m5-atom-idf`. Queden doncs **vuit**: les sis plaques, l'emulador i les proves.
+`-e m5-atom-lite-idf`. Queden doncs **nou**: les set bandes —l'ATOM Lite compta doble, perquè el mateix xip es compila amb dues
+ràdios—, l'emulador i les proves.
+
+**I el nom diu la placa i la ràdio** (0.200.75, l'amo: *«posa ben clar m5-atom-lite-idf i m5-atom-lite-bluedroid-idf»*): `m5-atom-idf`
+es va dir així mentre l'ATOM era un de sol; el dia que el mateix xip es va haver de compilar amb Bluedroid i l'A2DP, dues files
+«atom» i «atom lite» sense dir la ràdio eren dues línies que no es podien llegir, o sigui que el pla és `m5-atom-lite-idf` i el de la
+pila del fabricant `m5-atom-lite-bluedroid-idf`.
 
 | Entorn | Plataforma | Per a què |
 |---|---|---|
 | `lilygo-t5s3-idf` | espressif32 + **ESP-IDF** (5.1.2) | **La T5 E-Paper S3 Pro amb el `sdkconfig` a les nostres mans** (0.190.90): 64 B de línia de memòria cau, que és el que fa que el vidre vagi a **20 MHz** en lloc de 10, el flaix en **QIO** com la guia del fabricant (0.190.99), i 600 KB menys de flaix i 30 KB menys de RAM que la mateixa placa amb Arduino. És l'única banda del projecte que no és un ESP32-D0WDQ6: el xip és un **ESP32-S3** (docs/50) |
 | `esp32-devkit-idf` | espressif32 + **ESP-IDF** (5.1.2) | **La placa del mínim amb el `sdkconfig` a les nostres mans** (0.190.170): 4 MB, sense PSRAM, la mateixa configuració que l'ATOM. 21,7% de RAM i 57,7% de flash |
 | `ttgo-t-koala-idf` | espressif32 + **ESP-IDF** (5.1.2) | **El T-Koala amb el `sdkconfig` a les nostres mans** (0.190.170): WROVER-B amb **PSRAM QSPI** i el flaix en QIO, o sigui la configuració del Paper amb la taula de 4 MB. El HAL compta la PSRAM al heap, com el del Paper. 21,9% de RAM i 62,7% de flash |
-| `m5-atom-idf` | espressif32 + **ESP-IDF** (5.1.2) | **L'ATOM amb el `sdkconfig` a les nostres mans** (0.190.168): 4 MB de flaix, 327 KB de RAM i **cap PSRAM**, o sigui que la seva configuració no porta ni els canaris del heap ni el TLS a la PSRAM, i la WiFi va fora de la IRAM. El seu llum és una tira de WS2812 la trama de la qual s'escriu amb el RMT de la IDF (`rmt_write_items`) quan el nucli d'Arduino no hi és. 21,7% de RAM i 57,7% de flash |
+| `m5-atom-lite-idf` | espressif32 + **ESP-IDF** (5.1.2) | **L'ATOM Lite amb el `sdkconfig` a les nostres mans** (0.190.168, i el nom des de la 0.200.75): 4 MB de flaix, 327 KB de RAM i **cap PSRAM**, o sigui que la seva configuració no porta ni els canaris del heap ni el TLS a la PSRAM, i la WiFi va fora de la IRAM. El seu llum és una tira de WS2812 la trama de la qual s'escriu amb el RMT de la IDF (`rmt_write_items`) quan el nucli d'Arduino no hi és. **NimBLE i el BLE sol**, que és el que fa servir el teclat. 28,3% de RAM i 86,9% de flash |
+| `m5-atom-lite-bluedroid-idf` | espressif32 + **ESP-IDF** (5.1.2) | **El mateix xip amb la pila del fabricant i l'A2DP** (0.200.75, l'amo: *«en aquest usarem bluedroid enlloc de nimble, usarem A2DP per enviar tons a un altaveu bluetooth»*): Bluedroid amb el Classic encès i la font d'A2DP, que és l'única manera de fer sonar un altaveu des d'aquest xip —NimBLE no té Classic en aquesta IDF (docs/50)—. Porta les tres apps que la fan servir —`speaker`, `tones` i `elise`— i **no** porta NimBLE ni el mesh. 33,0% de RAM i 93,3% de flash, o sigui **174 759 B de ranura** per créixer (docs/75) |
 | `m5-atom-matrix-idf` | espressif32 + **ESP-IDF** (5.1.2) | **El Matrix amb el `sdkconfig` de l'ATOM** (0.190.169): el mateix xip, la identitat de `board_matrix` i la demo `rainbow` al disc. **Escrit sencer i sense `extends`**: amb el pare, la compilació d'IDF ajunta els `-I` dels dos i `board_atom` va primer —el build deia `m5stack-atom` a `sys.board` i la tira era la de l'AIRE—, i `build_unflags` no el treu. El HAL és el de l'ATOM i el que canvia és qui diu quin board és |
 | `m5-paper-idf` | espressif32 + **ESP-IDF** (5.1.2) | **La M5 Paper amb el `sdkconfig` a les nostres mans** (0.190.166, l'amo: *«Fes una placa nova, la m5-paper-idf, migrarem aquesta placa a esp_idf»*): el HAL del Paper ja parlava la IDF i el panell és el `esp32_it8951` del sistema, o sigui que el que canvia és l'entorn —`boards/m5stack-paper.json` declara els dos frameworks i la configuració és `sdkconfig.defaults.m5-paper-idf`, que no es pot confondre amb el generat `sdkconfig.m5-paper-idf`—. La WiFi va **fora de la IRAM** perquè aquest build no hi cabia per 624 bytes | **I des de la 0.190.201 aquest entorn porta el Bluetooth** —NimBLE, amb el controlador en mode BLE-only, que a l'ESP32 clàssic sí que existeix— i això es va pagar amb IRAM: `region iram0_0_seg overflowed by 21296 bytes` fins que es va declarar la **revisió 3** del xip (el `ESP32-D0WDQ6-V3` de docs/50), que treu el `CONFIG_SPIRAM_CACHE_WORKAROUND` i la mitja libc que se n'anava a la IRAM, i fins que la IDF es va compilar amb `-Os`. Avui la imatge és **més petita** que abans del ràdio: 2 006 397 B.
 | `emulator` | native | El mateix codi compilat per al PC |
@@ -24,7 +31,7 @@ comparteixen es queden—, i els noms vells ja no són cap entorn: `-e m5-atom` 
 default_envs = test
 boards_dir = boards        ; el Paper no és una placa que la plataforma conegui
 
-[env:m5-atom-idf]
+[env:m5-atom-lite-idf]
 platform = espressif32@6.5.0
 board = m5stack-atom
 framework = espidf
@@ -40,12 +47,12 @@ monitor_dtr = 0
 ; **La configuració d'aquesta placa i no la d'una altra**: `sdkconfig.defaults.<env>` és el que es
 ; llegeix quan el `sdkconfig.<env>` generat encara no existeix (vegeu més avall).
 board_build.cmake_extra_args =
-    -DSDKCONFIG_DEFAULTS="${PROJECT_DIR}/sdkconfig.defaults.m5-atom-idf"
+    -DSDKCONFIG_DEFAULTS="${PROJECT_DIR}/sdkconfig.defaults.m5-atom-lite-idf"
 build_flags =
     -std=gnu++11
     -Ilib/board_atom/include
     -DLUNOK_HOME_APP=\"\"
-    -Wno-error=cpp                 ; els quatre `-Wno-error` són iguals a les sis bandes (docs/50)
+    -Wno-error=cpp                 ; els quatre `-Wno-error` són iguals a les set bandes (docs/50)
     -Wno-deprecated-declarations
     -Wno-error=format
     -Wno-error=volatile
@@ -54,7 +61,7 @@ lib_ignore = board_t5s3, hal_t5s3, hal_emulator, pal_host, board_matrix, board_p
 ; i les de xarxa d'Arduino, que no són d'aquest build però que la plataforma ofereix igualment
 
 [env:m5-atom-matrix-idf]
-; **Escrit sencer i no `extends = env:m5-atom-idf`**: amb el pare, la compilació d'IDF ajunta els `-I`
+; **Escrit sencer i no `extends = env:m5-atom-lite-idf`**: amb el pare, la compilació d'IDF ajunta els `-I`
 ; dels dos i `board_atom` va primer, i `build_unflags` no el treu (0.190.169, docs/50).
 platform = espressif32@6.5.0
 board = m5stack-atom
@@ -129,6 +136,12 @@ màquina, en un procés fill, i un `curl` que no hi sigui no trenca el build —
 imatge de LittleFS deixa caure en silenci qualsevol nom de `data/` més llarg de 32 caràcters i tot i
 així diu SUCCESS, i aquest script ho converteix en un build fallit (docs/70).
 
+**I el mateix amb els permisos de cada app** (0.200.81): `pre:tools/check_permissions.py` és a tots els entorns —les nou
+bandes, l'emulador i la suite— i refusa l'app el manifest de la qual no diu les taules del sistema que el seu codi fa servir,
+o que en diu una que no toca. És el que converteix «aquesta app peta amb `attempt to index a nil value`» en una línia del
+build que diu quina app i quina taula, i el motiu pel qual la regla de `permissions` es pot fer complir sense revisar
+cinquanta-una apps a mà (`--write` les escriu totes quan cal, docs/40).
+
 Sis coses que aquesta configuració fa complir:
 
 1. **C++11 a tot arreu.** Els sis entorns de placa compilen amb `-std=gnu++11` —cada un ho torna a dir a `build_flags`— i el PC
@@ -178,7 +191,7 @@ Sis coses que aquesta configuració fa complir:
    camí d'inclusió de l'entorn. El preprocessador no decideix mai de quina placa és el codi, i per
    tant no hi ha cap branca morta que ningú no compila ni prova.
 
-`src/main_idf.cpp` és l'entrada de debò de les sis bandes (`app_main`, la posa la IDF) i `src/main.cpp` només existeix per al build
+`src/main_idf.cpp` és l'entrada de debò de les set bandes (`app_main`, la posa la IDF) i `src/main.cpp` només existeix per al build
 d'Arduino, que ja no hi és: queda com a stub. A l'emulador i a les proves, el `main()` és a `lib/hal_emulator/`.
 ## Com es compila
 
@@ -186,8 +199,9 @@ d'Arduino, que ja no hi és: queda com a stub. A l'emulador i a les proves, el `
 pio run -e emulator        # binari per al PC
 pio test                   # proves natives (i `pio test -e test`, el que fa el CI)
 
-# **Les sis bandes** (0.190.171): totes són ESP-IDF i el nom ho diu; les proves de flashejar les fa l'amo
-pio run -e m5-atom-idf            # el firmware de la placa de proves
+# **Les set bandes** (0.190.171, i la setena des de la 0.200.75): totes són ESP-IDF i el nom ho diu; les proves de flashejar les fa l'amo
+pio run -e m5-atom-lite-idf       # el firmware de l'ATOM Lite
+pio run -e m5-atom-lite-bluedroid-idf   # el mateix xip amb l'A2DP (speaker i tones)
 pio run -e m5-atom-matrix-idf     # la placa del panell: 25 llums al mateix GPIO27
 pio run -e esp32-devkit-idf       # el mínim: un ESP32 de DevKit, sense res a sobre
 pio run -e ttgo-t-koala-idf       # la LilyGO T-Koala: WROVER-B, PSRAM mapejada, LED i SD
@@ -227,7 +241,7 @@ bootloader, que la escriu ell mateix (docs/50).
 **I un símbol que val `y` de sèrie no s'apaga esborrant-ne la línia** (0.190.220, l'amo: *«et vaig demanar desactivar l'ANSI de la
 configuració d'esp_idf… pots trobar-la i treure-ho?»*): `CONFIG_LOG_COLORS` —el color ANSI de les línies de la IDF i del seu
 bootloader— té **`default "y"`** a `components/log/Kconfig` d'aquesta IDF, o sigui que la línia que el manté apagat és
-`# CONFIG_LOG_COLORS is not set` i **treure-la el torna a encendre**. Les sis bandes la tenen escrita a mà; `pal_esp32.cpp` porta un
+`# CONFIG_LOG_COLORS is not set` i **treure-la el torna a encendre**. Les set bandes la tenen escrita a mà; `pal_esp32.cpp` porta un
 `#error` si el símbol acaba definit, perquè el defecte de la Kconfig no és el que aquest projecte vol. I el que es mira per saber si
 una imatge parla amb codis és el binari i no la configuració: `python3 -c "print(open('firmware.elf','rb').read().count(b'\x1b[0;'))"`
 ha de dir **zero**. El que sí que hi ha a `firmware.elf` és `␛[A`, `␛[B`, `␛[3~` i companyia: són les tecles de cursor que el
@@ -237,7 +251,7 @@ ha de dir **zero**. El que sí que hi ha a `firmware.elf` és `␛[A`, `␛[B`, 
 
 | Símbol | On | Valor aquí | Què és |
 |---|---|---|---|
-| `CONFIG_LOG_COLORS` | `components/log/Kconfig` (`default "y"`) | **`is not set`** a les sis bandes | l'**únic** que pinta les línies de la IDF i del seu bootloader |
+| `CONFIG_LOG_COLORS` | `components/log/Kconfig` (`default "y"`) | **`is not set`** a les set bandes | l'**únic** que pinta les línies de la IDF i del seu bootloader |
 | `CONFIG_UNITY_ENABLE_COLOR` | `components/unity/Kconfig` (`default n`) | `is not set` | el color de les proves de Unity; no és al firmware (`UnityBegin` no hi és) |
 | `CONFIG_FATFS_API_ENCODING_ANSI_OEM` | `components/fatfs/Kconfig` (una tria amb `UTF_8`) | **`y`** | **no és color**: és la **pàgina de codi** amb què l'API de la FAT llegeix i escriu els noms. Tocar-ho canvia com es diuen els fitxers del disc |
 | `CONFIG_ARDUHAL_LOG_COLORS` | els frameworks Arduino | no existeix | el mateix símbol de l'Arduino, que aquest projecte ja no compila |
@@ -392,14 +406,16 @@ de la funció, tal com el llista el resum del `RUN_TEST`.
   perquè el camí sencer és un reinici de debò. El pas fa **tres tirades** —el Paper amb `--wifi-nomem` (el cartell, la pàgina que torna i
   l'estat llegit del disc), l'ATOM amb `--bt-nomem` (el mateix sense vidre) i el Paper amb `--nomem-always` (que no es pot aixecar i que
   **no hi ha un segon reinici**)— i refusa si falta qualsevol de les frases o si una tirada s'ha reiniciat més d'un cop (docs/75, docs/85);
-- les **vuit bandes**: `emulator` (amb SDL2, perquè també es compili la finestra) i les **sis plaques** —`m5-atom-idf`,
-  `m5-atom-matrix-idf`, `m5-paper-idf`, `esp32-devkit-idf`, `ttgo-t-koala-idf` i `lilygo-t5s3-idf`— més les proves, que
-  són l'entorn per defecte. **Els noms dels entorns són els de les plaques**, amb guions i no amb espais, i és el nom
-  sencer el que va a `-e`: `pio run -e m5-paper-idf`. **Les sis de placa les compila el CI** (0.177.3, i des de la
-  0.190.171 amb els noms d'IDF): `ttgo-t-koala` no hi era, i una placa fora del job és una placa que pot deixar de
-  compilar sense cap vermell enlloc — la darrera va arribar el 19/11 i és la primera **que no és un ESP32-D0WDQ6**:
-  l'ESP32-S3 té els seus propis caps de PSRAM, d'SPI i de despertar, i un canvi que compila a les altres cinc pot no
-  compilar-hi (docs/50).
+- les **nou bandes**: `emulator` (amb SDL2, perquè també es compili la finestra) i les **set plaques** —`m5-atom-lite-idf`,
+  `m5-atom-lite-bluedroid-idf`, `m5-atom-matrix-idf`, `m5-paper-idf`, `esp32-devkit-idf`, `ttgo-t-koala-idf` i
+  `lilygo-t5s3-idf`— més les proves, que són l'entorn per defecte. **Els noms dels entorns són els de les plaques**, amb
+  guions i no amb espais, i és el nom sencer el que va a `-e`: `pio run -e m5-paper-idf`. **Les set de placa les compila el
+  CI** (0.177.3, i des de la 0.190.171 amb els noms d'IDF): `ttgo-t-koala` no hi era, i una placa fora del job és una placa
+  que pot deixar de compilar sense cap vermell enlloc — la darrera va arribar el 19/11 i és la primera **que no és un
+  ESP32-D0WDQ6**: l'ESP32-S3 té els seus propis caps de PSRAM, d'SPI i de despertar, i un canvi que compila a les altres
+  cinc pot no compilar-hi (docs/50). **I la setena és la de Bluedroid** (0.200.75), que és l'única que compila l'A2DP
+  sencer: `bluetooth.cpp` té una branca de NimBLE que la resta de bandes no veuen i `a2dp.cpp` té la seva, o sigui que
+  una pila sense el seu pas al CI és una banda que pot deixar de compilar en silenci (docs/50, docs/75).
 
 El CI **no flasheja cap placa ni pren cap mesura de camp**: això continua sent d'una persona (docs/95).
 
@@ -466,6 +482,9 @@ A la flash del Paper hi van **dues coses diferents**, i una ordre no fa l'altra:
   emulator/littlefs`; el disc de l'emulador, per defecte, és `build/disk/emulator` (docs/85).
 - El nom d'un fitxer de `data/` o d'`apps/` no pot passar de 32 caràcters: `tools/check_fs_names.py` ho converteix
   en un build fallit en lloc de deixar que la imatge el perdi en silenci (docs/70).
+- **Una app diu els permisos que fa servir** (0.200.81): `tools/check_permissions.py` llegeix el codi de cada app
+  —sense comentaris ni cadenes— i refusa el manifest que no les diu. Sense aquest control, una app que demana `ui` i no
+  `sys` no es veu fins que la pàgina peta amb un `nil`, i una que en demana una de més paga memòria per res (docs/40).
 - Per saber que tot hi és, després de flashejar: `version` (la versió i la placa), `caps` (**16 de
   19** al Paper amb targeta i bateria, o **17** si el terminal contesta ANSI), `mem` (els tres números
   de la memòria extra), `mounts` (fins a
