@@ -31,6 +31,9 @@
 #include <esp_memory_utils.h>
 #include <esp_wifi.h>
 #include <esp_log.h>
+#include <esp_vfs.h>
+#include <sys/stat.h>
+#include <errno.h>
 #include <stdarg.h>
 #include <esp_rom_sys.h>
 #include <esp_random.h>
@@ -398,9 +401,11 @@ class LunokSerial {
   size_t put_on_the_wire(const uint8_t* data, size_t len) {
     if (data == nullptr || len == 0) return 0;
     Pen pen(pen_);
-    // **Una sola ploma** (0.190.222): amb el terminal enlaire, el que escriu el nucli i el que dibuixa el cursor de la línia han de sortir
-    // pel mateix camí —el que el driver dona a `stdout`—, o dues escriptures al mateix filferro es trepitjarien i una línia del registre
-    // cauria al mig d'una comanda que s'està editant (docs/30, docs/50).
+#if LUNOK_HAVE_USB_CONSOLE
+    // **El camí especial que queda, i és només per a aquesta banda** (1.0.1): al USB-Serial-JTAG el filferro és del driver de la IDF —té
+    // el seu pany, el seu buffer i les seves interrupcions—, i el que aquesta casa pot fer és escriure-hi pel descriptor com fa l'editor
+    // quan el terminal és enlaire. **A la UART no hi és**: allà el descriptor és la cua d'aquest fitxer (`wire_write_from_the_descriptor`)
+    // i el `::write(1)` tornaria a obrir la segona porta que haviem tancat (docs/50).
     if (pal::the_line_editor_owns_the_console()) {
       size_t done = 0;
       while (done < len) {
@@ -410,6 +415,7 @@ class LunokSerial {
       }
       return done;
     }
+#endif
 #if LUNOK_HAVE_USB_CONSOLE
     // La FIFO del perifèric és de seixanta-quatre bytes i el xip la buida sol; s'escriu el que hi cap i s'espera el torn. **El sostre de
     // voltes és el mateix criteri que el del buidatge**: una línia perduda és pitjor que res, però la placa no es pot quedar aquí (docs/50).
@@ -536,6 +542,33 @@ LunokSerial g_lunok_serial;
 #define LUNOK_SERIAL g_lunok_serial
 inline void lunok_reboot() { esp_restart(); }
 inline bool lunok_serial_begin() { return g_lunok_serial.begin(115200); }
+
+// **El descriptor de sortida és nostre** (1.0.1, l'amo: *«no serà una qüestió de temps d'enviament? … es trenquen codis ansi o
+// apareix el prompt entremig d'una comanda»*). **No era el temps: eren dos escriptors.** `linenoise` dibuixa el prompt i l'eco amb
+// `fwrite(stdout)` —és codi del component i no se li pot dir que escrigui enlloc més—, i fins ara el fd 1 anava al `_write` de la
+// IDF, que és **una altra via cap al mateix UART** que la cua d'aquest fitxer: dues tasques, cap ordre entre elles i cap manera
+// d'esperar-les. Amb aquest VFS, fd 1 i 2 són la cua del filferro —la mateixa ploma, el mateix ordre i el mateix `flush`—, i el
+// prompt no pot caure mai al mig d'una comanda perquè la comanda i el prompt són a la mateixa cua, un darrere l'altre (docs/30, docs/50).
+//
+// **I la mida dels bytes que s'escriuen pel descriptor és la de la cua**: `fwrite` d'una línia de l'editor és una escriptura sencera
+// aquí, que és el que fa que el prompt no es pugui partir (docs/75).
+ssize_t wire_write_from_the_descriptor(int fd, const void* data, size_t size) {
+  (void)fd;
+  return static_cast<ssize_t>(LUNOK_SERIAL.write(static_cast<const uint8_t*>(data), size));
+}
+
+// **Un terminal de caràcters, i prou**: `isatty(1)` ha de dir que sí —`linenoise` i `newlib` ho pregunten— i el que newlib no ha de fer
+// és guardar-se una línia perquè el descriptor «no és interactiu» (docs/50).
+int wire_stat_from_the_descriptor(int fd, struct stat* info) {
+  (void)fd;
+  if (info == nullptr) {
+    errno = EINVAL;
+    return -1;
+  }
+  memset(info, 0, sizeof(*info));
+  info->st_mode = S_IFCHR;
+  return 0;
+}
 
 namespace pal {
 namespace {
@@ -1414,6 +1447,26 @@ bool init() {
   // `random()` is what makes that a fact of the boot instead of a fact of whoever asks first (docs/20).
   g_random.seed();
   if (!lunok_serial_begin()) return false;
+  // **I el descriptor de sortida, que a partir d'aquí és la cua del filferro** (1.0.1): sense això, `linenoise` i el nucli escriuen
+  // pel mateix UART per dues portes diferents i el prompt cau al mig del que s'està dient (docs/30, docs/50). **Només a la UART**:
+  // on el filferro és del driver de la IDF (el USB-Serial-JTAG) el descriptor ja té el seu camí i el que mana és el d'ell.
+#if !LUNOK_HAVE_USB_CONSOLE
+  {
+    static esp_vfs_t the_wire = {};
+    the_wire.flags = ESP_VFS_FLAG_DEFAULT;
+    the_wire.write = &wire_write_from_the_descriptor;
+    the_wire.fstat = &wire_stat_from_the_descriptor;
+    const esp_err_t taken = esp_vfs_register_fd_range(&the_wire, nullptr, STDOUT_FILENO, STDERR_FILENO + 1);
+    if (taken != ESP_OK) {
+      hal::logf(pal::kLogWarn, "CONSOLE",
+                "the descriptor is somebody else's (0x%x): what the editor writes goes by another road and can pass a line",
+                static_cast<unsigned>(taken));
+    }
+    // **I `stdout` sense buffer**: a line that waits in the buffer of `stdio` is a prompt that comes out late, que és exactament el
+    // que es veia (docs/50).
+    setvbuf(stdout, nullptr, _IONBF, 0);
+  }
+#endif
   // Right after a reset the line carries junk for a few milliseconds. The line
   // says when it has gone quiet; the twenty milliseconds are the ceiling of a
   // bridge that never stops talking (docs/50).

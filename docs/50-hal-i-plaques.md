@@ -1950,7 +1950,21 @@ d'un color imprès al mig (`4m`), el dibuix desplaçat molt a la dreta i un car�
 terminal ni el baud: eren **els codis d'escapament que no arribaven**.
 
 El dibuix són **1 991 bytes amb codis ANSI = 173 ms a 115 200 bauds**, i arriba al filferro en una trentena
-d'escriptures petites. Tres portes el podien deixar a mig camí, i totes tres són tancades:
+d'escriptures petites. **Però el que es trencava no era el temps: eren dos escriptors.** `linenoise` dibuixa el prompt
+i l'eco amb `fwrite(stdout)` —és codi del component i no se li pot dir que escrigui enlloc més— i el fd 1 anava al
+`_write` de la IDF, que és **una altra via cap al mateix UART** que la cua d'aquest PAL: dues tasques, cap ordre entre
+elles i cap manera d'esperar-les. D'aquí el prompt a destemps, el prompt entremig d'una comanda i els codis partits.
+**La solució és una de sola: el descriptor de sortida és nostre.** fd 1 i 2 es registren amb un VFS propi
+(`wire_write_from_the_descriptor`) que escriu a la **mateixa cua** i amb la **mateixa ploma**, i `stdout` va sense
+buffer (`_IONBF`): la comanda i el prompt són ara a la mateixa cua, un darrere l'altre, i no es poden creuar. A la banda
+del USB-Serial-JTAG no es fa —allà el filferro és del driver de la IDF, amb el seu pany i les seves interrupcions, i el
+descriptor ja té el seu camí—.
+
+**Sobre el control de flux**, que és el que sembla que hi falta: la UART de l'ESP32 en té de maquinari (RTS/CTS) i de
+programari (XON/XOFF), però al M5 ATOM el pont CP2104 **no té aquestes línies cablejades a l'ESP32** (el DTR i el RTS
+del pont van al circuit de reset i d'arrencada) i `XON/XOFF` no és fiable amb un registre que pot portar qualsevol byte.
+**I no cal**: amb `tx_buffer_size = 0` el driver bloqueja quan la FIFO és plena, o sigui que el xip no perd res; el que
+perdia eren les tres portes de sota, i totes tres són tancades:
 
 - **La cua del filferro té un sostre** ([`LunokSerial::write`](/home/sharek/code/lunokOS/lib/pal_esp32/src/pal_esp32.cpp)):
   quan la cua de 2 KB és plena, qui escriu esperava com a molt **200 ms** i llavors **abandonava la resta en

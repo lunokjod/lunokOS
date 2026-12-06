@@ -184,8 +184,11 @@ void ask_only(const char* order, size_t length) {
 // resposta (`R` a la del cursor, `t` a la de la mida). False vol dir que ningú no ha contestat dins del temps —que és el que fa un monitor
 // que no és un terminal— o que el que ha arribat no té la forma d'una resposta (docs/50, docs/85).
 bool ask_and_listen(const char* question, size_t length, char final_char, char* answer, size_t capacity) {
-  flush_the_wire();
+  // **La pregunta surt abans d'esperar la resposta** (1.0.1): el descriptor de sortida és la cua del filferro d'aquest PAL, o sigui que
+  // el que s'hi escriu no és al cable fins que `pal_tx` el treu, i esperar la resposta amb la pregunta encara a la cua és esperar cent
+  // cinquanta mil·lisegons a canvi de res. El buidatge va després d'escriure i no abans (docs/50).
   ask_only(question, length);
+  flush_the_wire();
   answer[0] = '\0';
   const int fd = fileno(stdin);
   const int flags = fcntl(fd, F_GETFL);
