@@ -1943,6 +1943,33 @@ Dues coses, i cap de les dues era nostra:
   s'espera un mil·lisegon i es torna a provar. El que queda fora del pany és el que l'editor de línia escriu pel VFS pel seu compte
   (`linenoise`), que només es podria agafar posant-hi un driver propi (docs/30, docs/50).
 
+### El dibuix del `login` que arribava trencat (1.0.0)
+
+L'amo: *«als m5-atom passen coses rares amb el serial»*, i el que es veia era el dibuix del login amb el codi
+d'un color imprès al mig (`4m`), el dibuix desplaçat molt a la dreta i un caràcter partit (`��`). No era el
+terminal ni el baud: eren **els codis d'escapament que no arribaven**.
+
+El dibuix són **1 991 bytes amb codis ANSI = 173 ms a 115 200 bauds**, i arriba al filferro en una trentena
+d'escriptures petites. Tres portes el podien deixar a mig camí, i totes tres són tancades:
+
+- **La cua del filferro té un sostre** ([`LunokSerial::write`](/home/sharek/code/lunokOS/lib/pal_esp32/src/pal_esp32.cpp)):
+  quan la cua de 2 KB és plena, qui escriu esperava com a molt **200 ms** i llavors **abandonava la resta en
+  silenci**. Ara espera fins que hi càpiga (el cable és l'únic límit) i, si algun dia abandona, **ho compta**:
+  `mem` té una fila `wire left behind` que només surt quan no és zero. Si aquesta fila no hi és, allò que falta al
+  port és del terminal i no del sistema.
+- **`flush` també tenia sostre de 100 ms**, i el dibuix en demana 173: l'editor de línia dibuixava el prompt
+  sobre un dibuix que encara sortia. Ara mira **la cua i el tros que ja ha sortit de la cua però encara va al
+  cable** (`wire_in_flight_`) —una cua buida no és un filferro quiet— i el sostre és d'un segon, cinc vegades el
+  pitjor cas d'una cua plena.
+- **`uart_write_bytes` es cridava una vegada i el que no hi cabia es perdia**, perquè els bytes ja havien sortit
+  de la cua. Ara té el mateix bucle que el camí del USB-Serial-JTAG.
+
+Dues notes de per què es veia així: `\x1b[58D` és l'ordre de sis bytes que torna el cursor enrere del marge dret,
+i quan cau el dibuix sencer queda desplaçat; i `\x1b[0;34m` tallat deixa `4m` imprès com si fos part del dibuix.
+El que és **del maquinari i no del codi**: l'ATOM Lite és un ESP32-PICO-D4 **sense PSRAM** i **sense vidre**,
+o sigui que tot el que el sistema diu passa pel cable i la cua arriba al `login` ja carregada del log de
+l'arrencada — per això es veia aquí i no a una placa amb vidre (docs/30, docs/75).
+
 **I la pàgina de casa ja no la comença l'arrencada**: `kernel::boot` demana `shell::ask_for_the_home_app()`, que escriu `home` —la comanda
 que arrenca l'app de `cfg home` **sense targeta**, 0.190.249— a la cua de comandes, i el torn l'executa al primer torn. O sigui que la pàgina del sistema arriba **després** del `boot`, amb el cable viu, i
 **al darrere del prompt** (`&`): una persona pot demanar coses mentre el llaçador és al vidre (docs/30, docs/40).

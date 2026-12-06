@@ -62,7 +62,6 @@ namespace hal {
 
 namespace {
 
-const char* kTag = "BT";
 // **La marca que diu si aquesta placa ha aparellat mai res** (0.190.203): un byte a la NVS que el sistema ja té, i no una lectura de la
 // botiga del ràdio —que vol la pila a dalt i és exactament el que la marca estalvia—. Es desa quan una lligadura s'acaba de debò (el
 // `ENC_CHANGE` sense error) i s'esborra a `bt host forget`, perquè una marca que sobreviu al vincle que descrivia torna a encendre el

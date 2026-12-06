@@ -59,7 +59,7 @@ struct Entry {
   // still an app of the disk —`apps` lists it and says what it needs— but it is not
   // one this board can run (docs/40).
   bool works_here;
-  // **El que aquesta app pot tocar** (0.200.81): the `permissions` of its manifest, joined with commas —`sys,ui`— because
+  // **El que aquesta app pot tocar** (1.0.0): the `permissions` of its manifest, joined with commas —`sys,ui`— because
   // the machine is going to ask "is this one in it" for every table it builds, and the answer costs a word instead of a table
   // (docs/40, docs/75). **An app that names none gets no table at all**: it is a manifest that only writes Lua, and that is a
   // thing an app may be. **`admin` és un nom d'aquesta llista i no una clau de si o no**.
@@ -69,12 +69,12 @@ struct Entry {
   static const uint32_t kMaxPermissionsBytes = 192;
   char permissions[kMaxPermissionsBytes];
   uint32_t permissions_count;
-  // **Why this board cannot run it, in words a person reads** (0.200.81): empty while `tables_here`, and otherwise the table
+  // **Why this board cannot run it, in words a person reads** (1.0.0): empty while `tables_here`, and otherwise the table
   // it asked for and this build does not make (`needs the `a2dp` table and this build has none`). **A board that is not this
   // one has no line here**: that refusal has its own words at the door, with the board the app wants and the one this is, and
   // it is a different fact —an app of another board is still in the listing, and this one is not— (docs/40).
   char why_not[80];
-  // **Whether this build can make every table it asks for** (0.200.81): false for an app that wants the `a2dp` of a band
+  // **Whether this build can make every table it asks for** (1.0.0): false for an app that wants the `a2dp` of a band
   // without a source, the `lora` of a board with no radio, or a name this system does not know at all. Such an app is not
   // listed and `run` refuses it with the reason (docs/40).
   bool tables_here;
@@ -92,7 +92,7 @@ struct Entry {
 // function so that the kernel and the tests ask the question the same way (docs/40).
 bool compatible(const Entry& entry, const char* board_id, const char* family);
 
-// **Whether this board can run the app at all** (0.200.81): it names this board **and** every table it asks for is one this
+// **Whether this board can run the app at all** (1.0.0): it names this board **and** every table it asks for is one this
 // build can make. The two are kept apart in the entry —one is a fact about the boards the app was written for, the other
 // about what this build carries— and this is the question the listing, the `run` and the opener ask, so that a person never
 // sees an app of theirs in the list of things they can open today (docs/40).

@@ -1,4 +1,4 @@
-# **Cada app declara les taules del sistema que fa servir** (0.200.81): the machine of
+# **Cada app declara les taules del sistema que fa servir** (1.0.0): the machine of
 # an app is built with the permissions its manifest lists and no others, so a manifest
 # that forgets one is an app that dies on the first line where it is missing —and
 # that is a nil, which in Lua is also a value somebody may be comparing— and a
@@ -227,7 +227,7 @@ def count_apps(apps_root):
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
 else:
-    # **I al build, com el `check_fs_names`** (0.200.81): `pre:tools/check_permissions.py` in every environment, where it refuses
+    # **I al build, com el `check_fs_names`** (1.0.0): `pre:tools/check_permissions.py` in every environment, where it refuses
     # the disk that would carry an app nobody can run. The environment is SCons' and not this file's, which is why the two
     # lines are guarded (docs/80).
     try:

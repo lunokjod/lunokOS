@@ -67,7 +67,7 @@ El contracte d'aquest document és el sencer; el codi encara no. Ja hi són:
   document que només existeix en una banda** —l'ATOM Lite amb Bluedroid—, o sigui que una app ha de preguntar `a2dp == nil`
   abans de fer-ne res (vegeu la secció).
 
-**I des de la 0.200.81 aquesta llista és el que la màquina té, no el que podria tenir**: el manifest de l'app diu a
+**I des de la 1.0.0 aquesta llista és el que la màquina té, no el que podria tenir**: el manifest de l'app diu a
 `permissions` quines taules vol i la VM es fa amb aquelles i cap més —una taula que no es demana és un `nil`, i `if a2dp ~= nil`
 és la pregunta que una pàgina pot fer—. Sense cap nom al manifest no hi ha cap taula. **`admin` no és una clau a part**: és un
 permís més de la llista. El perquè (memòria: 27 206 B de taules

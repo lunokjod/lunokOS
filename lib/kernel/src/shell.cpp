@@ -1149,6 +1149,15 @@ void print_mem() {
   row("event queue", value);
   human_bytes(static_cast<uint64_t>(log_bytes()), value, sizeof value);
   row("log ring", value);
+  // **I el que el filferro s'ha deixat pel camí** (1.0.0): a board whose console is a UART de debò pot abandonar un tros
+  // d'escriptura quan la línia no es mou, i el que una persona ha de poder veure és el número —si no és zero, allò que falta al
+  // port és del sistema i no del terminal, que és la diferència que costa una tarda de buscar— (docs/30, docs/50, docs/75).
+  pal::IConsole* console = serial::console();
+  const uint32_t left = (console != nullptr) ? console->the_bytes_left_behind() : 0;
+  if (left > 0) {
+    snprintf(value, sizeof value, "%u B", static_cast<unsigned>(left));
+    row("wire left behind", value);
+  }
   // **I els llibres, en una línia** (0.190.0): `mem blocks` els ensenya un a un; aquí n'hi ha prou de saber que hi són i **què no
   // hi és**, perquè una llista que no és tota ho ha de dir on es mira (docs/75).
   if (pal::memory_slots() == 0) {
@@ -1995,7 +2004,7 @@ struct PrintApps {
 };
 
 bool print_app(const apps::Entry& entry, void* context) {
-  // **An app that needs a table this build cannot make is not in the listing** (0.200.81): an app of another board has a
+  // **An app that needs a table this build cannot make is not in the listing** (1.0.0): an app of another board has a
   // warning after its name —it would run here if this were that board— and an app that wants the `a2dp` of a band with no
   // source has nothing a person could do, o sigui que no hi és (docs/40). `apps info` still reads it by name.
   if (!entry.tables_here) return true;
@@ -3571,7 +3580,7 @@ struct RunTarget {
   char boards[apps::Entry::kMaxBoards][24];
   uint32_t board_count;
   bool works_here;
-  // **El que l'app pot tocar** (0.200.81): the `permissions` of its manifest, which is what `Boot.permissions` carries to the
+  // **El que l'app pot tocar** (1.0.0): the `permissions` of its manifest, which is what `Boot.permissions` carries to the
   // machine —a list and not a table, because the machine is going to ask "is this one in it" once per table— and whether this
   // build can make all of them (docs/30, docs/40).
   char permissions[apps::Entry::kMaxPermissionsBytes];
@@ -3642,7 +3651,7 @@ bool find_app(const char* id, RunTarget& target) {
   }
   // **And an app that asks for a table this build does not have** is refused here too, before a machine is built: the app is
   // on the disk and there is nothing a person can do about the radio this board does not carry, so the line says the table
-  // and not a suspicion (0.200.81, docs/40).
+  // and not a suspicion (1.0.0, docs/40).
   if (!target.tables_here) {
     out(id);
     out(" ");
@@ -3940,7 +3949,7 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // app that knows it must not present anything —the reader does not say `Opening book` again, nor composes the page— (docs/30,
   // docs/60).
   boot.args_quiet = quiet;
-  // **I el que l'app pot tocar, que és seu i de ningú més** (0.200.81): the machine is built with what the manifest allows and
+  // **I el que l'app pot tocar, que és seu i de ningú més** (1.0.0): the machine is built with what the manifest allows and
   // no more, so an app that does not ask for `a2dp` does not get a table that refuses the calls —it gets a nil, and its page can
   // ask (docs/30, docs/40). **`admin` és un d'aquests permisos** i es diu una vegada al registre, que és com una app que
   // canvia el sistema es troba sense llegir la seva pàgina.
@@ -4969,7 +4978,7 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
   lunok::json::get_string(text, len, "opensArgs", opens_arg, sizeof(opens_arg));
   lunok::json::get_string(text, len, "icon", icon, sizeof(icon));
   lunok::json::get_string(text, len, "description", description, sizeof(description));
-  // **El que un manifest porta i la targeta no deia** (0.189.99): `launcher`, que és un sí o un no, i des de la 0.200.81 la
+  // **El que un manifest porta i la targeta no deia** (0.189.99): `launcher`, que és un sí o un no, i des de la 1.0.0 la
   // llista de permisos, que és el que decideix quines taules tindrà la màquina —i `admin` és un d'ells i no un senyal a part—.
   // La ratlla vol dir el mateix que a la resta de la targeta: que el manifest no ho diu (docs/30, docs/40).
   bool launcher = false;
@@ -7061,7 +7070,7 @@ bool run_window(const char* id, const alarms::Entry& entry, int64_t late_ms) {
   boot.args_flags = target.opens_arg;
   // **Una finestra d'alarma també sap si l'app és d'administrador** (0.189.99): the machine is built the same way whatever
   // the window is for, and a manifest that lists `admin` says it in a window too (docs/30, docs/40, docs/60).
-  // **A window gets the same permissions as the page it stands for** (0.200.81): the manifest is the same file and the machine
+  // **A window gets the same permissions as the page it stands for** (1.0.0): the manifest is the same file and the machine
   // is built the same way, so a hook that asks for `battery` and `alarm` finds them in a window too (docs/30, docs/40, docs/60).
   boot.permissions = target.permissions;
 

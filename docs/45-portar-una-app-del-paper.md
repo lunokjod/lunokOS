@@ -515,7 +515,7 @@ coses: `Work`, `Rest` i la ratlla de la mitjana, que és la que explica el gràf
 3. Escriure l'app amb la **maqueta** de l'original: panells amb el mateix `padding`/`gap`, controls
    amb les mateixes propietats, mides en píxels de línia.
 4. Escriure el manifest: `title`, `author`, `version` (**0.1.0 la primera vegada**), `entry`,
-   `boards`, `permissions`, `icon`, `splash` si n'hi ha, `description`. **`permissions` no és opcional de fet** (0.200.81):
+   `boards`, `permissions`, `icon`, `splash` si n'hi ha, `description`. **`permissions` no és opcional de fet** (1.0.0):
    la màquina de l'app es fa amb les taules d'aquesta llista i cap més, o sigui que una app portada sense
    `permissions` arrenca amb totes les taules a `nil` i peta a la primera línia. `tools/check_permissions.py --write`
    les escriu totes mirant el codi, i el build refusa la que no hi és (docs/40).

@@ -155,7 +155,7 @@ El que el codi llegeix avui, amb la mida que hi cap:
 | `title` | cadena | **Sí** | 47 B | Nom que es mostra |
 | `entry` | cadena | **Sí** | 47 B | Fitxer Lua d'entrada, relatiu al directori de l'app |
 | `boards` | taula de cadenes | **Sí** | 8 noms de 23 B | Les plaques on l'app funciona: el nom d'una placa o el d'una família (`esp32`) |
-| `permissions` | taula de cadenes | **Sí** (0.200.81) | 192 B, noms de 23 B | **El que l'app pot tocar** (`sys`, `ui`, `fs`, `a2dp`…, i `admin`): la màquina de Lua es fa amb aquestes taules i cap més, i una que no hi és no és una taula que refusa una crida, és un `nil`. Una app que no en declara cap no en té cap. El manifest que demana una taula que aquesta banda no pot fer **no és una app d'aquí**: no surt a la llista i `run` diu quina li falta (vegeu la secció de sota) |
+| `permissions` | taula de cadenes | **Sí** (1.0.0) | 192 B, noms de 23 B | **El que l'app pot tocar** (`sys`, `ui`, `fs`, `a2dp`…, i `admin`): la màquina de Lua es fa amb aquestes taules i cap més, i una que no hi és no és una taula que refusa una crida, és un `nil`. Una app que no en declara cap no en té cap. El manifest que demana una taula que aquesta banda no pot fer **no és una app d'aquí**: no surt a la llista i `run` diu quina li falta (vegeu la secció de sota) |
 | `version` | cadena | No | 15 B | Versió de l'app, en `x.y.z` **i puja cada cop que l'app canvia** (0.186.0): la mateixa regla X/Y/Z del sistema dins de l'app, i el commit que en toca un fitxer en puja el número. `tools/check_version.py` ho refusa si no és així (docs/45, docs/80) |
 | `author` | cadena | No | 31 B | Qui l'ha escrita (0.120.0) |
 | `description` | cadena | No | 159 B | Què és l'app; dues línies amb `\n` si cal (0.120.0) |
@@ -292,7 +292,7 @@ Regles de validació, totes amb error clar i el nom del camp:
   envolta el dibuix, que és el que es queda al mig del vidre. O sigui que una imatge no ha de tenir vores blanques ni ser
   la mida de la pantalla: com més petita és, menys bytes es pugen, menys píxels es descodifiquen i menys superfície mou
   el panell. `tools/app_splash.py` retalla la targeta al que hi ha dibuixat amb **12 píxels** de marge (docs/50).
-## Els permisos: el que una app pot tocar (0.200.81)
+## Els permisos: el que una app pot tocar (1.0.0)
 
 Fins a la 0.200.80 la màquina de Lua es feia sencera per a tothom: **trenta-tres taules** —`sys`, `ui`, `fs`,
 `bt`, `json`, `http`…— construïdes abans de la primera línia de l'app, tant si la pàgina en feia servir una com

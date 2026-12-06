@@ -691,7 +691,7 @@ void settle_due() {
   lua_settop(L, base);
 }
 
-// **The tables this machine may have are the app's** (0.200.81): the manifest lists them under `permissions` and the machine
+// **The tables this machine may have are the app's** (1.0.0): the manifest lists them under `permissions` and the machine
 // is built with those and no others, so a table the app did not ask for is not built at all —not built and then refused: the
 // same memory and a lie about what the page could see— (docs/30, docs/40). The list is copied when the machine opens,
 // because the line of the shell it came from is gone before the first turn of the app.
@@ -739,7 +739,7 @@ void open_promises(lua_State* L) {
   lua_setfield(L, -2, "__name");
   lua_pop(L, 1);
 
-  // **El global `Promise` és de l'app i només si el demana** (0.200.81): la metataula hi és sempre —qualsevol crida que torna una
+  // **El global `Promise` és de l'app i només si el demana** (1.0.0): la metataula hi és sempre —qualsevol crida que torna una
   // promesa la necessita, i una promesa no és una taula que l'app demani—, però el paquet d'utilitats (`Promise.resolve`,
   // `Promise.reject`, `Promise.is`) no es fa si el manifest no en diu res (docs/30, docs/40).
   if (!asked_for("Promise")) return;
@@ -5561,7 +5561,7 @@ int l_ui_tree(lua_State* L);
 uint32_t g_ui_present_count = 0;
 uint32_t g_caret_present_mark = 0;
 
-// **Si aquesta màquina té `ui`, i per tant una pàgina amb quadres i cursor** (0.200.81): the metatables of a canvas, of a box
+// **Si aquesta màquina té `ui`, i per tant una pàgina amb quadres i cursor** (1.0.0): the metatables of a canvas, of a box
 // of text and of a font are opened with the table, o sigui que una app que no demana `ui` no en té cap. El nucli, però, mira el
 // cursor cada volta —`caret_poll`— i pregunta si hi ha un quadre sota el dit, i això és C++ que entra a Lua i que es trobava una
 // metataula que no existeix: `luaL_checkudata` cridat fora d'una crida protegida, que en aquesta llengua és un `abort` i no un
@@ -15613,7 +15613,7 @@ void seal_globals(lua_State* L) {
   lua_setglobal(L, "print");
 
   if (wants("sys")) {
-    // **The memory of a session, que és una porta de `sys` i no de `fs`** (0.200.81): `sys.session(key, bytes)` answers a block
+    // **The memory of a session, que és una porta de `sys` i no de `fs`** (1.0.0): `sys.session(key, bytes)` answers a block
     // the kernel keeps for this app until the board goes off or the memory runs short, i el que fa que el bloc tingui
     // `read`/`write`/`size` és aquesta metataula. Va néixer amb `fs` perquè va néixer el mateix dia que ell, i una app que demana
     // `sys` i no `fs` —el llançador, que no toca cap fitxer i guarda la seva llista en un bloc de sessió— es trobava un userdata
@@ -16635,7 +16635,7 @@ int l_admin_install(lua_State* L) {
 // whole answer. The pack is registered here and not with `ui` because it is not a control and it is not a page's business
 // (docs/30, docs/40).
 void open_admin(lua_State* L) {
-  // **`admin` és un permís més** (0.200.81): the pack is a table of the machine like any other, o sigui que el que la fa
+  // **`admin` és un permís més** (1.0.0): the pack is a table of the machine like any other, o sigui que el que la fa
   // existir és el mateix `asked_for` que les altres vint-i-nou i no una clau de si o no al manifest (docs/30, docs/40).
   if (!asked_for("admin")) return;
   lua_createtable(L, 0, 4);
@@ -16679,7 +16679,7 @@ int make_the_task(lua_State* L) {
 
 }  // namespace
 
-// **Which tables this build can put in a machine, asked without a machine** (0.200.81): the listing of the apps and the
+// **Which tables this build can put in a machine, asked without a machine** (1.0.0): the listing of the apps and the
 // `run` of one have to answer "this board cannot" before a page exists —and the answer is the same one `wants` gives, which
 // is why it is here and not written twice— (docs/30, docs/40). Four tables exist only where the board carries the radio or
 // the part; the rest every build makes, and `admin` is one of them: it is the machine that decides it, from the manifest,
@@ -16715,7 +16715,7 @@ bool start(const Boot& boot, size_t limit_bytes) {
   if (g_state != nullptr) return false;
 
   g_boot = boot;
-  // **The list of tables is copied here and not pointed at** (0.200.81): it comes from the manifest of the app, which is a
+  // **The list of tables is copied here and not pointed at** (1.0.0): it comes from the manifest of the app, which is a
   // block the door gives back as soon as the app starts, and the machine lives for minutes after that (docs/40, docs/75).
   g_the_app_asked = (boot.permissions != nullptr);
   g_the_permissions[0] = '\0';
@@ -16917,7 +16917,7 @@ void stop() {
   forget_the_error();
   lua_close(g_state);
   g_state = nullptr;
-  // **I la llista de taules no sobreviu a la màquina** (0.200.81): the next app says its own, and a list left here would
+  // **I la llista de taules no sobreviu a la màquina** (1.0.0): the next app says its own, and a list left here would
   // answer for an app that has not started (docs/40).
   g_the_app_asked = false;
   g_the_permissions[0] = '\0';
@@ -17073,7 +17073,7 @@ const char* app_id() { return g_app_id; }
 // **I si l'app que hi ha és administradora** (0.190.257): the key of its manifest, read by `apps::read` before the machine
 // was made. The filesystem asks it —an administrator holds the prompt's authority over the disk— and the page still gets
 // no call it did not have (docs/30, docs/70).
-// **Whether this app asked for `admin`** (0.200.81): the question the file system asks before it lets a page walk the whole
+// **Whether this app asked for `admin`** (1.0.0): the question the file system asks before it lets a page walk the whole
 // disk, and the answer is the one the machine was built with and not a key read again (docs/30, docs/40).
 bool app_is_admin() { return asked_for("admin"); }
 
@@ -17768,7 +17768,7 @@ bool ui_at_the_edge_of_the_list(const FocusTarget* targets, int count, int16_t l
 // It leaves **the object on the stack** and answers its index, or 0 when there is nothing to type into. `say` is what keeps
 // the question quiet when a caller asks it only to know whether the band can type at all.
 int keyboard_object(lua_State* L, bool say) {
-  // **A machine with no `ui` has no box and no caret** (0.200.81): the page of this app never asked for one, so the answer is
+  // **A machine with no `ui` has no box and no caret** (1.0.0): the page of this app never asked for one, so the answer is
   // that there is nothing to type into and there is no metatable to go looking for (docs/30, docs/40).
   if (!g_ui_open) return 0;
   if (g_keyboard_target_ref != LUA_NOREF) {

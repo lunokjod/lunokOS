@@ -136,7 +136,7 @@ màquina, en un procés fill, i un `curl` que no hi sigui no trenca el build —
 imatge de LittleFS deixa caure en silenci qualsevol nom de `data/` més llarg de 32 caràcters i tot i
 així diu SUCCESS, i aquest script ho converteix en un build fallit (docs/70).
 
-**I el mateix amb els permisos de cada app** (0.200.81): `pre:tools/check_permissions.py` és a tots els entorns —les nou
+**I el mateix amb els permisos de cada app** (1.0.0): `pre:tools/check_permissions.py` és a tots els entorns —les nou
 bandes, l'emulador i la suite— i refusa l'app el manifest de la qual no diu les taules del sistema que el seu codi fa servir,
 o que en diu una que no toca. És el que converteix «aquesta app peta amb `attempt to index a nil value`» en una línia del
 build que diu quina app i quina taula, i el motiu pel qual la regla de `permissions` es pot fer complir sense revisar
@@ -482,7 +482,7 @@ A la flash del Paper hi van **dues coses diferents**, i una ordre no fa l'altra:
   emulator/littlefs`; el disc de l'emulador, per defecte, és `build/disk/emulator` (docs/85).
 - El nom d'un fitxer de `data/` o d'`apps/` no pot passar de 32 caràcters: `tools/check_fs_names.py` ho converteix
   en un build fallit en lloc de deixar que la imatge el perdi en silenci (docs/70).
-- **Una app diu els permisos que fa servir** (0.200.81): `tools/check_permissions.py` llegeix el codi de cada app
+- **Una app diu els permisos que fa servir** (1.0.0): `tools/check_permissions.py` llegeix el codi de cada app
   —sense comentaris ni cadenes— i refusa el manifest que no les diu. Sense aquest control, una app que demana `ui` i no
   `sys` no es veu fins que la pàgina peta amb un `nil`, i una que en demana una de més paga memòria per res (docs/40).
 - Per saber que tot hi és, després de flashejar: `version` (la versió i la placa), `caps` (**16 de
@@ -511,6 +511,12 @@ arrencada, a `version` i a `app.version`. La regla és del propietari del projec
   una llista de canvis dins d'una capçalera és un segon lloc que s'ha de mantenir i que ningú llegeix
   quan busca per què una cosa és com és.
 - **`app.version` no és aquesta**: és la de cada app i la puja qui l'escriu (docs/40).
+- **La sèrie `0.200` es va quedar curta, i la 1.0.0 ho arregla** (l'amo: *«com pot ser que el kernel continui en versió 200 si
+  hem canviat totalment la càrrega de les apps?»*). Els permisos de cada app **trenquen el contracte del manifest**: una app que
+  no diu quines taules vol es queda sense cap taula, o sigui que una app que anava **s'ha de tornar a mirar**. Això és la **X**
+  de la taula de dalt i no un pedaç de la sèrie, i per això la versió passa de `0.200.80` a **`1.0.0`**. Des d'aquí, una taula o
+  una comanda nova és una **Y**, i una mesura o una frase que deia una cosa falsa és una **Z**: el número que puja ho diu el
+  tipus de canvi i no quantes línies té el diff.
 
 ## Què és una prova aquí
 

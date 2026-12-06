@@ -386,8 +386,10 @@ void note_the_queue(const char* why) {
   }
 }
 
+#if LUNOK_GLASS
 // **Si aquest vidre es renta sencer a cada arrencada** (0.192.10): ho diu la placa amb una capacitat —el seu panell guarda el fantasma
-// del que hi havia— i el boot la llegeix una vegada (docs/50).
+// del que hi havia— i el boot la llegeix una vegada (docs/50). **I només existeixen amb vidre** (1.0.0): a una banda sense panell el
+// rentat no vol dir res, i el que feien era omplir el registre del compilador amb dos avisos de «definida i no usada» (docs/30, docs/50).
 bool the_board_washes_at_boot() {
   return g_platform != nullptr && g_platform->caps().has(hal::kCapWashAtBoot);
 }
@@ -397,6 +399,7 @@ bool the_board_washes_at_boot() {
 // el que arribi el paga ell (docs/30, docs/50, docs/60).
 bool g_the_paper_is_clean = false;
 bool the_paper_is_clean() { return g_the_paper_is_clean; }
+#endif  // LUNOK_GLASS
 
 void deliver_alarms() {
   if (g_platform == nullptr) return;
@@ -1185,12 +1188,11 @@ void boot(hal::IPlatform& platform) {
     // que la diu ara és el `run` mateix al cable; la pàgina del pany (`device_lock`) la demana ella quan s'obre, com sempre (docs/30, docs/40).
     // **I el que contesta aquesta porta és la veritat del moment** (0.190.250): `false` vol dir que la pàgina no hi és o que la cua no la
     // va prendre —davant d'una arrencada, la primera—, o sigui que la línia del registre és la que sempre era (docs/30, docs/40).
-    if (shell::ask_for_the_home_app()) {
-      home_asked = true;
-      log_printf(pal::kLogInfo, "HOME", "%s (asked to the queue)", home);
-    } else {
-      log_printf(pal::kLogWarn, "HOME", "no app '%s' on this disk; the prompt is yours", home);
-    }
+    // **La resposta es llegeix sempre** (1.0.0): era una variable per al cartell del mig, que només existeix amb vidre, i a una banda
+    // sense panell quedava assignada i sense llegir —l'avis del compilador per una cosa que el registre sí que necessita— (docs/30).
+    home_asked = shell::ask_for_the_home_app();
+    log_printf(home_asked ? pal::kLogInfo : pal::kLogWarn, "HOME",
+               home_asked ? "%s (asked to the queue)" : "no app '%s' on this disk; the prompt is yours", home);
   }
 
 #if LUNOK_GLASS

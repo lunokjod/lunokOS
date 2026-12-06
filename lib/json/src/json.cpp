@@ -76,7 +76,7 @@ bool get_string(const char* text, size_t len, const char* key, char* out, size_t
   return true;
 }
 
-// **Un element d'una llista, llegit d'un lloc** (0.200.81): the two readers of this file —the one that fills a table of names
+// **Un element d'una llista, llegit d'un lloc** (1.0.0): the two readers of this file —the one that fills a table of names
 // and the one that joins them into a word— walk the same items, so the escapes are read here and once. `i` comes in at the
 // opening quote and comes out past the closing one; `cut` says the item did not fit, which refuses the whole list because a
 // name cut in half never matches. False when the list ended before the quote did.
@@ -173,7 +173,7 @@ Strings get_names(const char* text, size_t len, const char* key, char* out, size
   if (text[i] != '[') return Strings::kNotArray;
   ++i;
 
-  // **The names go into one word, separated by commas** (0.200.81): the reader of a manifest that only has to ask "is this
+  // **The names go into one word, separated by commas** (1.0.0): the reader of a manifest that only has to ask "is this
   // one in it" pays one block of a hundred and twenty-eight bytes instead of a table of sixteen names, and the manifest is
   // one of them at a time (docs/40, docs/75).
   size_t used = 0;

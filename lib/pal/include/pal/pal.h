@@ -92,6 +92,10 @@ class IConsole {
   // after write() returns, so the last thing a person reads before the board stops has to
   // be pushed out first or it is a word cut in half (docs/50).
   virtual void flush() = 0;
+  // **Els bytes que aquesta consola ha deixat pel camí** (1.0.0): a board whose wire is a real UART can give up on a piece of a
+  // write when the line does not move —the queue it hands bytes to has a ceiling— and what it owes a person is the number. A zero
+  // here is the truth for the consoles that cannot lose anything: the host's pipe and the glass (docs/30, docs/50, docs/75).
+  virtual uint32_t the_bytes_left_behind() const { return 0; }
   // **Una segona boca per al mateix que surt pel filferro** (0.196.0, l'amo: *«bt dev console on/off per exposar la shell de sistema (el
   // mateix que es veu via serial, però per ble)»*): the mirror is called with every piece that goes to the console —the prompt, the
   // answer of a command and the log when `verbose` puts it there—, o sigui que qui el rep veu exactament el que veu el sèrie. **No

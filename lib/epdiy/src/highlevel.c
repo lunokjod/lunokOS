@@ -171,7 +171,11 @@ enum EpdDrawError epd_hl_update_area(EpdiyHighlevelState* state, enum EpdDrawMod
 
   uint32_t t3 = esp_timer_get_time() / 1000;
 
-  ESP_LOGI("epdiy", "diff: %dms, draw: %dms, buffer update: %dms, total: %dms", t1 - ts, t2 - t1, t3 - t2, t3 - ts);
+  // **El format i el tipus, que han de ser el mateix** (1.0.0): `esp_timer_get_time()` torna un enter de seixanta-quatre bits i les
+  // quatre restes són `uint32_t`, o sigui que `%d` era un `-Wformat` en cada compilació. El cast diu el que vol dir —mil·lisegons
+  // d'una repintada, que no passen de poques xifres— i deixa el registre sense avisos que no són de ningú (docs/50).
+  ESP_LOGI("epdiy", "diff: %dms, draw: %dms, buffer update: %dms, total: %dms", (int)(t1 - ts), (int)(t2 - t1),
+           (int)(t3 - t2), (int)(t3 - ts));
   return err;
 }
 

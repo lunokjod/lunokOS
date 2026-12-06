@@ -271,7 +271,7 @@ bool load(const char* id, Entry& out) {
   // more useful than hiding it (docs/40, docs/85).
   hal::IPlatform& band = hal::platform();
   out.works_here = answers_here(out, band);
-  // **What the app is allowed to reach** (0.200.81): `permissions` is the list, and an app that names none gets no table at
+  // **What the app is allowed to reach** (1.0.0): `permissions` is the list, and an app that names none gets no table at
   // all —it is a manifest that only writes Lua, which is a thing an app may be—. **`admin` no és una clau de si o no**: és un
   // nom més d'aquesta llista, i el que fa el sistema és fer la taula o no fer-la, abans que l'app corrí una línia
   // (docs/30, docs/40).
@@ -414,7 +414,7 @@ bool compatible(const Entry& entry, const char* board_id, const char* family) {
   return false;
 }
 
-// **Whether this board can run the app at all** (0.200.81): the two answers the entry keeps apart —the boards it was written
+// **Whether this board can run the app at all** (1.0.0): the two answers the entry keeps apart —the boards it was written
 // for, and the tables of the system it asks for— asked in one place (docs/40).
 bool runs_here(const Entry& entry) { return entry.works_here && entry.tables_here; }
 

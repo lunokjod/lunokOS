@@ -198,7 +198,13 @@ class LunokSerial {
   // munt acaba a la PSRAM quan n'hi ha. Si el munt no en dona, `write` segueix essent el de sempre i ho diu al registre: una placa sense
   // fil del filferro ha d'escriure igualment.
   static const size_t kWireBytes = 2048;
-  static const size_t kFullMostMs = 200;   // what a caller waits for room in the queue, and not a tick more
+  // **El que un que escriu espera per lloc a la cua, i des de la 1.0.0 molt més** (l'amo: *«als m5-atom passen coses rares amb
+  // el serial»*): the old ceiling was two hundred milliseconds, and the drawing of the login is **1 991 bytes of ANSI —173 ms at
+  // 115 200 bauds— that arrive in thirty small writes**, o sigui que el que quedava a mig encuar s'abandonava en silenci i el
+  // terminal rebia un dibuix sense els seus codis (`\x1b[58D` perdut és el dibuix desplaçat a la dreta, `\x1b[0;34m` tallat és el
+  // `4m` imprès al mig). **Ara la cua no es llença**: qui escriu espera el filferro fins que hi càpiga, amb el cable com a únic
+  // límit i el comptador de sota per a la resta (docs/30, docs/50, docs/75).
+  static const uint32_t kFullMostMs = 2000;
 
   bool start_the_wire() {
     if (wire_on_) return true;
@@ -264,12 +270,21 @@ class LunokSerial {
       const size_t piece = put_in_the_queue(data + done, len - done);
       done += piece;
       if (done < len) {
-        if (lunok_now_ms() - started >= kFullMostMs) break;
+        // **I el sostre no és temps sinó el filferro**: només s'abandona si el fil no hi és (una cua sense tasca no s buidaria mai),
+        // que és l'única cosa que justifica llençar res. El temps que es mira és el del cable: 11 520 bytes per segon (docs/50).
+        if (!wire_on_ || lunok_now_ms() - started >= kFullMostMs) break;
         lunok_delay_ms(1);
       }
     }
+    // **Fora del `+=`** (0.190.248 i 1.0.0): `left_behind_bytes_` és `volatile` perquè `mem` el llegeix sense el pany, i una
+    // assignació composta sobre un `volatile` és un avís del compilador —i amb `-Werror` d'aquesta casa, un error— (docs/75).
+    if (done < len) left_behind_bytes_ = left_behind_bytes_ + static_cast<uint32_t>(len - done);
     return done;
   }
+
+  // **Els bytes que no han arribat al filferro** (1.0.0): what a console that gives up has to be able to say. Fora de la cua
+  // no hi ha res que compti, o sigui que el número és el de tota la vida de la placa i `mem` el pot ensenyar (docs/30, docs/75).
+  uint32_t the_bytes_left_behind() const { return left_behind_bytes_; }
 
   // **El tros que es deixa a la cua, amb la ploma a la mà** (0.190.247): what fits goes in whole and nothing else can be written between its
   // first and its last byte. When the whole write does not fit, what fits goes in anyway —una escriptura gran s'escriu a trossos i el que no
@@ -298,8 +313,16 @@ class LunokSerial {
   // tros del camí.
   void flush() {
     if (wire_on_) {
+      // **El sostre és el del cable i no cent mil·lisegons** (1.0.0): two kilobytes at 11 520 bytes per second are a hundred and
+      // seventy-eight milliseconds, o sigui que el sostre de cent es va menjar el dibuix del login i va deixar l'editor escrivint el
+      // prompt damunt d'un dibuix que encara sortia. What is waited for is the queue **and** the piece that the wire task has
+      // already taken but not yet put down — sense això, una cua buida no vol dir un filferro quiet— (docs/30, docs/50, docs/75).
       const uint32_t started = lunok_now_ms();
-      while (wire_used_ > 0) {
+      while (true) {
+        (void)xSemaphoreTake(wire_lock_, portMAX_DELAY);
+        const bool quiet = (wire_used_ == 0) && (wire_in_flight_ == 0);
+        (void)xSemaphoreGive(wire_lock_);
+        if (quiet) break;
         if (lunok_now_ms() - started >= kFlushMostMs) break;
         lunok_delay_ms(1);
       }
@@ -328,7 +351,10 @@ class LunokSerial {
   SemaphoreHandle_t pen_ = nullptr;
   static const size_t kWireStack = 3072;
   static const uint8_t kWirePriority = 2;   // above the turn and the reader, below the radios
-  static const uint32_t kFlushMostMs = 100;
+  // **El sostre d'un buidatge, i el que costen dos kilobytes al cable**: 2 048 bytes a 115 200 8N1 són 178 ms, i el que es mira
+  // aquí és buidar-los, no esperar un fil que no s'acaba —un segon és cinc vegades el pitjor cas d'una cua plena i prou curt perquè
+  // un cable encallat no es mengi el sistema— (docs/50).
+  static const uint32_t kFlushMostMs = 1000;
 
   static void wire_trampoline(void* self) {
     static_cast<LunokSerial*>(self)->wire_loop();
@@ -354,9 +380,16 @@ class LunokSerial {
           // `volatile` està desaconsellada pel compilador —i amb `-Werror` d'aquesta casa, que és un error— (docs/50).
           wire_used_ = wire_used_ - took;
         }
+        // **El tros que surt de la cua encara no és al cable** (1.0.0): `wire_used_` baixa abans d'escriure, i un `flush` que
+        // només miri la cua es pensaria que el filferro és buit mentre aquest tros encara hi va. És el forat que feia que l'editor
+        // comencés a dibuixar el prompt a sobre del dibuix del login (docs/50).
+        if (took > 0) wire_in_flight_ = wire_in_flight_ + took;
         (void)xSemaphoreGive(wire_lock_);
         if (took == 0) break;
         (void)put_on_the_wire(chunk, took);
+        (void)xSemaphoreTake(wire_lock_, portMAX_DELAY);
+        wire_in_flight_ = wire_in_flight_ - took;
+        (void)xSemaphoreGive(wire_lock_);
       }
     }
   }
@@ -394,8 +427,16 @@ class LunokSerial {
     }
     return done;
 #else
-    const int sent = uart_write_bytes(UART_NUM_0, data, len);
-    return (sent > 0) ? static_cast<size_t>(sent) : 0;
+    // **I fins que no hi càpiga tot** (1.0.0): `uart_write_bytes` answers how many bytes it took and the caller had already
+    // taken them out of the queue, o sigui que un tros que no hi cabia era un tros perdut per sempre — mitja seqüència de color o
+    // mig caràcter d'UTF-8, que és el que es veia al port de l'ATOM. El bucle és el del camí USB i per la mateixa raó (docs/50).
+    size_t done = 0;
+    while (done < len) {
+      const int sent = uart_write_bytes(UART_NUM_0, data + done, len - done);
+      if (sent <= 0) break;
+      done += static_cast<size_t>(sent);
+    }
+    return done;
 #endif
   }
 
@@ -454,6 +495,11 @@ class LunokSerial {
   uint8_t* wire_ = nullptr;
   size_t wire_head_ = 0;            // where the next byte of the queue goes
   volatile size_t wire_used_ = 0;   // how many are waiting, and read by `flush` without the lock
+  // **El tros que ja ha sortit de la cua i encara va al cable** (1.0.0), i **el que s'ha quedat pel camí**: the first is what
+  // makes a flush honest —a queue with zero in it is not a quiet wire— and the second is what a console that gives up owes a
+  // person, que és el que `mem` ensenya (docs/30, docs/50).
+  volatile size_t wire_in_flight_ = 0;
+  volatile uint32_t left_behind_bytes_ = 0;
   SemaphoreHandle_t wire_lock_ = nullptr;
   SemaphoreHandle_t wire_wake_ = nullptr;
   volatile bool wire_on_ = false;
@@ -820,6 +866,9 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
   size_t write(const void* data, size_t len) override {
     return LUNOK_SERIAL.write(static_cast<const uint8_t*>(data), len);
   }
+
+  // **El que el filferro s'ha deixat** (1.0.0): el número el porta el port i el pregunta `mem` (docs/50, docs/75).
+  uint32_t the_bytes_left_behind() const override { return LUNOK_SERIAL.the_bytes_left_behind(); }
 
   // **La segona boca del filferro** (0.196.0): the console of the board is the wire and its mirror is what the radio sends, o sigui que
   // la porta és aquí i el mirall viu on viu l'escriptura (docs/50).

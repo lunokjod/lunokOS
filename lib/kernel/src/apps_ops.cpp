@@ -87,7 +87,7 @@ bool lua_info(const char* id, luabind::AppInfo& out, char* why, size_t why_cap) 
   }
   out.launcher = entry.launcher;
   out.on_card = entry.on_card;
-  // **Whether this board can run it at all** (0.200.81): the boards it names and the tables it asks for, which is the
+  // **Whether this board can run it at all** (1.0.0): the boards it names and the tables it asks for, which is the
   // question a launcher's grid asks of every row before it paints it (docs/30, docs/40).
   out.works_here = runs_here(entry);
   return true;
@@ -128,7 +128,7 @@ bool lua_run(const char* id, bool back, const char* flags, const char* path, cha
     say(why, why_cap, text);
     return false;
   }
-  // **And an app that asks for a table this build cannot make** (0.200.81): it says which one, because the app is on the disk
+  // **And an app that asks for a table this build cannot make** (1.0.0): it says which one, because the app is on the disk
   // and the reason is not a suspicion (docs/30, docs/40).
   if (!entry.tables_here) {
     char text[128];

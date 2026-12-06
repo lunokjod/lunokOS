@@ -280,7 +280,7 @@ size_t read_host_file(const char* path, char* out, size_t cap) {
 // One app on the disk: a directory with a manifest and its entry file. The entry
 // file is named by the caller because a manifest that lives in the repository
 // names its own, and a test that renamed it would be testing another app.
-// **The permissions an app of the tests asks for, when the case is not about them** (0.200.81): every table this build can
+// **The permissions an app of the tests asks for, when the case is not about them** (1.0.0): every table this build can
 // always make and not one of the four that only exist where the board carries the radio, and no `admin` —a case that wants the
 // administrator's pack says its own list—. The subject of a case here is never what an app was allowed to reach, and a case
 // that is about the list writes its own (docs/40).
@@ -6185,7 +6185,7 @@ void test_an_app_for_another_board_is_listed_and_refused(void) {
   storage->remove("/apps/elsewhere");
 }
 
-// **Una app que demana una taula que aquesta banda no pot fer no és una app d'aquí** (0.200.81): the source of sound is
+// **Una app que demana una taula que aquesta banda no pot fer no és una app d'aquí** (1.0.0): the source of sound is
 // `nullptr` on a board without one, so an app that says `a2dp` in its manifest cannot run —and it is not listed, because there
 // is nothing a person could do about it on this disk—. It is not the same answer as an app of another board, which stays in
 // the listing with its warning (docs/40, docs/30).
@@ -6217,7 +6217,7 @@ void test_an_app_that_asks_for_a_table_this_build_cannot_make_is_not_listed(void
   storage->remove("/apps/loud");
 }
 
-// **La màquina es fa amb les taules que el manifest diu i cap més** (0.200.81): an app that asks for `console` alone finds a
+// **La màquina es fa amb les taules que el manifest diu i cap més** (1.0.0): an app that asks for `console` alone finds a
 // `nil` where `sys` and `ui` used to be —the whole point of the list is that the table is not built, not that it refuses a
 // call— and the `console` it did ask for is there (docs/30, docs/40).
 void test_a_machine_has_the_tables_the_app_asked_for_and_no_others(void) {

@@ -31,7 +31,7 @@ compta per a nosaltres és el que reporta el sistema, no la suma del datasheet. 
 341 200 B que hi havia abans eren **d'abans del sistema de fitxers i de Lua** i queden substituïts
 per aquests, no heretats.
 
-## El terra de l'intèrpret, taula a taula (0.200.81)
+## El terra de l'intèrpret, taula a taula (1.0.0)
 
 Els **29 842 B** del terra no són un número que caigui del cel: són la biblioteca de Lua més **trenta-tres taules** que
 es feien totes, sempre, abans que l'app corregués una línia. Mesurat a l'emulador amb la instrumentació del pròleg
@@ -48,7 +48,7 @@ es feien totes, sempre, abans que l'app corregués una línia. Mesurat a l'emula
 | — les vint-i-vuit altres, de mitjana | ~185 cada una |
 | Compilar i començar a córrer una app | ~19 700 (un chunk de 91 B la deixa en 50 552 B de màxim; un de 6 329 B, en 70 219 B) |
 
-Des de la **0.200.81** la màquina es fa amb les taules que el manifest de l'app permet (`permissions`, docs/40) i no amb totes.
+Des de la **1.0.0** la màquina es fa amb les taules que el manifest de l'app permet (`permissions`, docs/40) i no amb totes.
 El que això estalvia es mesura amb el que una app no demana: una pàgina que només vol `console`, `sys` i `ui` no paga
 `json`, ni `bt`, ni `cfg`, ni `net`, ni `http` — que són, entre elles, més de **6 kB**. El compte del llançador i dels jocs
 és el cas que ho va fer néixer: **54,3 KB** de màxim amb la màquina sencera i **~41,6 KB** amb les taules comptades, o sigui

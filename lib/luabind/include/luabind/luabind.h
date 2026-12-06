@@ -1720,7 +1720,7 @@ struct Boot {
   // to stay (docs/30, docs/60). It is the difference between coming back from a sleep —the glass has the picture of the sleep and
   // it has to be painted— and coming back from a window, which has none.
   bool args_quiet;
-  // **What this app is allowed to reach** (0.200.81): the `permissions` of its manifest, names separated by commas
+  // **What this app is allowed to reach** (1.0.0): the `permissions` of its manifest, names separated by commas
   // —`"sys,console,ui"`—, and the machine is built with those and no others. A table that is not in the list is **not there
   // at all**, so `a2dp ~= nil` is a question a page can ask and a nil is the whole answer (docs/30, docs/40).
   //
@@ -1739,7 +1739,7 @@ struct Boot {
 // limit_bytes is a hard ceiling for everything the interpreter asks for.
 bool start(const Boot& boot, size_t limit_bytes);
 
-// **Whether this build can put that table in a machine** (0.200.81): asked without a machine, because the listing of the apps
+// **Whether this build can put that table in a machine** (1.0.0): asked without a machine, because the listing of the apps
 // and the `run` of one have to say "this board cannot" before a page exists. Four of them exist only where the board carries
 // the radio or the part —`lora`, `a2dp`, `hand`, `gps`— and a name this system does not know at all is not offered either,
 // which is what makes a manifest that asks for one an app nobody can run here (docs/30, docs/40).
