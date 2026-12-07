@@ -45,7 +45,7 @@ bool a_page_key_is_there(PageKey which);
 
 // **On és cada clau, en el marc de la vista** (0.200.15): la targeta es pinta al vidre i no amb una pàgina de controls, o sigui que un dit
 // que la vol prémer ha de saber on és —i un cas de la suite no ho pot escriure a mà, que és com es van quedar vells els sis que hi havia—.
-// `key_box_of` compta les set de dalt en l'ordre en què es dibuixen (`poweroff`, `sleep`, `reboot`, `lock`, `bluetooth`, `wifi`, `mesh`) i
+// `key_box_of` compta les set de dalt en l'ordre en què es dibuixen (`poweroff`, `sleep`, `reboot`, `lock`, `bluetooth`, `wifi`, `gps`) i
 // `page_key_box` les quatre de baix, que són les de `PageKey`. La resposta és falsa si la clau no hi és en aquesta pàgina (docs/30, docs/85).
 bool key_box_of(uint8_t key, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h);
 bool page_key_box(PageKey which, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h);

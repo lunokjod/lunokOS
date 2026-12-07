@@ -133,7 +133,8 @@ void fail(const char*& why, const char* text) { why = text; }
 // **A picture read, fitted and written as `ICS1` at a path of its own** (1.0.10): the half that `of_the_picture` does not share, because
 // the cache beside a picture has rules of its own —it is never the picture itself and it is never written twice— and this one has none
 // of them. What it does share is the decoder, the scaler and the packing: the bytes come out the same way (docs/46, docs/75).
-bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const char* to, const char*& why) {
+bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const char* to, float gamma,
+                     const char*& why) {
   char head[512];
   size_t got = 0;
   if (!vfs::read_file(path, head, sizeof(head), got)) {
@@ -210,9 +211,13 @@ bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const 
                  static_cast<int32_t>(sizeof(header));
   }
   if (written_ok) {
+    // **El to és del dibuix que es converteix i es torna a deixar com era** (1.0.12): the decoder is shared with the faces of books
+    // and with the thumbnails, o sigui que la corba s'encén aquí i s'apaga just després, passi el que passi (docs/30, docs/46).
+    img::set_tone(gamma);
     written_ok = img::decode(data, static_cast<uint32_t>(read), img::RowSink(fit_a_row, &fit),
                              static_cast<uint8_t*>(scratch), scratch_bytes) == img::kOk &&
                  fit.ok;
+    img::set_tone(1.0f);
   }
   if (opened) storage->close(fit.slot);
   if (scratch != nullptr) pal::extra_memory().release(scratch);
@@ -233,7 +238,8 @@ bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const 
 // the file, two megabytes as the ceiling—, it is fitted into a box of `side` pixels a side (never enlarged: a tile is two hundred and
 // fifty-six and it stays there), and it is written as an `ICS1` at the path the app names. **No cache is asked for and no picture is
 // returned**: what is asked is the packing, and a picture that is already the size of the box still has to be packed (docs/46, docs/70).
-bool pack_the_picture(const char* path, int32_t side, const char* to, char* out, size_t out_cap, const char*& why) {
+bool pack_the_picture(const char* path, int32_t side, const char* to, float gamma, char* out, size_t out_cap,
+                      const char*& why) {
   pal::MemoryTag who_asks(pal::kMemoryThumb, shell::app_id());
   why = nullptr;
   if (path == nullptr || path[0] == '\0' || to == nullptr || to[0] == '\0' || out == nullptr || out_cap == 0) {
@@ -258,7 +264,7 @@ bool pack_the_picture(const char* path, int32_t side, const char* to, char* out,
     fail(why, "that path cannot take a picture");
     return false;
   }
-  if (!write_the_pack(path, info, side, to, why)) return false;
+  if (!write_the_pack(path, info, side, to, gamma, why)) return false;
   const int written = snprintf(out, out_cap, "%s", to);
   if (written <= 0 || static_cast<size_t>(written) >= out_cap) {
     fail(why, "the name of that path has no room for an answer");

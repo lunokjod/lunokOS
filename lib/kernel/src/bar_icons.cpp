@@ -286,6 +286,40 @@ void alarm(hal::ISurface& surface, const Box& r, uint8_t ink) {
   }
 }
 
+// **L'ULL DEL CEL: la mira del GPS** (1.0.12, l'amo: *«El GPS mostrarà una icona a la barra de sistema com ho fan wifi, serial,
+// bluetooth...»*): una anella, quatre marques fora i el punt del mig, que és la mateixa mira que la icona de l'app (`apps/gps/res`)
+// i el dibuix que fa el sistema quan diu «aquí és on ets» —el receptor és encès i el cel el sent— (docs/30, docs/50).
+void gps(hal::ISurface& surface, const Box& r, uint8_t ink) {
+  if (r.w < 12 || r.h < 8) return;
+  const int stroke = (3 * r.h) / kIconH;
+  const int rad = (9 * r.h) / kIconH;
+  const int tick = (3 * r.h) / kIconH;
+  const int cx = r.x + r.w / 2;
+  const int cy = r.y + r.h / 2;
+  if (rad < 4 || stroke < 1) return;
+  // L'anella, columna a columna: la meitat de dalt i la de baix, amb el forat del mig sense tocar.
+  const int hole = rad - stroke;
+  for (int dx = -rad; dx <= rad; ++dx) {
+    const int outer = isqrt(rad * rad - dx * dx);
+    const int inner = (dx >= -hole && dx <= hole) ? isqrt(hole * hole - dx * dx) : -1;
+    if (inner < 0) {
+      vline(surface, cx + dx, cy - outer, 2 * outer + 1, ink);
+    } else {
+      vline(surface, cx + dx, cy - outer, outer - inner, ink);
+      vline(surface, cx + dx, cy + inner + 1, outer - inner, ink);
+    }
+  }
+  // Les quatre marques, fora de l'anella i tocant-la.
+  const int body = (stroke > 1) ? (stroke - 1) : 1;
+  const int side = cx - body / 2;
+  fill(surface, side, cy - rad - tick, body, tick, ink);
+  fill(surface, side, cy + rad + 1, body, tick, ink);
+  fill(surface, cx - rad - tick, cy - body / 2, tick, body, ink);
+  fill(surface, cx + rad + 1, cy - body / 2, tick, body, ink);
+  // I el punt del mig, que és el que diu que la mira ha enxampat alguna cosa.
+  disc(surface, cx, cy, (stroke > 2) ? 2 : 1, ink);
+}
+
 }  // namespace
 
 Ink ink_of(Kind kind) {
@@ -298,6 +332,9 @@ Ink ink_of(Kind kind) {
       return Ink{18, 26};  // the rune
     case kHourglass:
       return Ink{19, 21};  // the hourglass
+    // **La mira del GPS** (1.0.12): l'anella de nou i les quatre marques de tres, o sigui vint-i-cinc píxels de costat.
+    case kGps:
+      return Ink{25, 25};
     case kAlarm:
       return Ink{art::kAlarmW, art::kAlarmH};  // the bell of FontAwesome, as wide as the table it comes in
   }
@@ -318,6 +355,9 @@ void glyph(hal::ISurface& surface, Kind kind, uint16_t x, uint16_t y, uint8_t in
       break;
     case kHourglass:
       ntp(surface, box, ink);
+      break;
+    case kGps:
+      gps(surface, box, ink);
       break;
     case kAlarm:
       alarm(surface, box, ink);

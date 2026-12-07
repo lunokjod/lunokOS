@@ -35,12 +35,6 @@
 -- pàgina pinta i no un avís del nucli, docs/30): el que fa l'avís és **obrir la pàgina al dia de l'event**, que és el que la
 -- targeta feia en tocar-se (docs/30, docs/45).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('agenda: this board has no glass')
-  return
-end
-
 -- ============================================================== the sizes of the paper project
 --
 -- Es demanen en píxels i no en passos perquè les dues cares d'aquest sistema no fan la mateixa línia: el projecte del paper

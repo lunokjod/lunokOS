@@ -1,10 +1,11 @@
 {
   "title": "Picross",
   "author": "@lunokjod",
-  "version": "0.1.5",
+  "version": "0.1.7",
   "entry": "picross.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
-  "permissions": ["console", "fs", "sys", "touch", "ui"],
+  "permissions": ["fs", "sys", "touch", "ui"],
+  "needs": ["display"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
   "description": "Els nonogrames: els números diuen quantes caselles seguides van plenes, i el dibuix apareix sol.\nUn toc omple, el segon creua i el tercer ho deixa com era. All with a finger, and the drawing is kept when the app is closed."

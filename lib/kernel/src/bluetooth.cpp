@@ -21,6 +21,19 @@ namespace {
 
 hal::IBluetooth* the_radio() { return hal::platform().bluetooth(); }
 
+// **El tallafoc** (1.0.16, l'amo: *«Aquests botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»*): la clau
+// `Bluetooth` del panell no és un commutador més, és la porta de la ràdio, i amb la porta tancada **cap porta de sota obre res** —ni el
+// teclat, ni el beacon, ni el servei de la bateria, ni la consola per BLE, ni el costat amfitrió—. Les funcions del sistema que han de
+// poder encendre la ràdio amb el commutador apagat ho fan amb `cfg::set_bt_on`, que obre la porta abans de cridar-les (docs/30, docs/50).
+bool the_breaker_is_on() { return cfg::bt_on(); }
+
+// **I quan no ho és, es diu a qui ho ha demanat**: una porta que torna fals sense cap paraula deixa una pàgina mirant un botó que no fa
+// res (docs/30, docs/45).
+bool refused_by_the_breaker(const char* what) {
+  log_printf(pal::kLogInfo, "BT", "%s: the bluetooth key of the panel is off, and nothing of the radio may work", what);
+  return false;
+}
+
 // **Quan es va encendre**, perquè el llum de la ràdio respira i un respir té un començament (0.190.182) (docs/30, docs/50).
 int64_t g_on_since_ms = 0;
 
@@ -116,6 +129,7 @@ bool available() {
 bool start(const char* name) {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr || !radio->can_bluetooth()) return false;
+  if (!the_breaker_is_on()) return refused_by_the_breaker("the keyboard of Bluetooth");
   const bool was_working = radio_is_working();
   // **El que costa encendre-la**: la pila de NimBLE i els seus trenta kilobytes de heap, que és la xifra que decideix si el ràdio
   // es pot quedar en una placa sense PSRAM (docs/50, docs/75).
@@ -152,6 +166,11 @@ bool start(const char* name) {
   return ok;
 }
 
+// **Les tres portes que tanquen els serveis del costat dispositiu**, definides més avall i cridades pel tallafoc (1.0.16).
+void console_off();
+void battery_off();
+void host_off();
+
 void stop() {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return;
@@ -159,6 +178,14 @@ void stop() {
   // beacon que sobreviu a l'ordre és exactament el contrari (docs/30, docs/50).
   radio->beacon_stop();
   radio->keyboard_stop();
+  // **I TOT el que es pot encendre amb aquesta ràdio** (1.0.16): el tallafoc del panell vol dir «cap servei», i fins ara tancava el
+  // teclat i el beacon i deixava drets el servei de la bateria, la consola per BLE i el costat amfitrió. El que quedava era el pitjor dels
+  // dos mons: la icona de la franja seguia encesa —perquè el xip seguia despert per un servei que ningú no havia apagat— i la clau deia
+  // que estava tot apagat (l'amo: *«Al desactivar el bluetooth desde el panell desplegable l'icona no marxa»*). S'aturen tots tres, i cadascun
+  // diu la seva línia (docs/30, docs/50).
+  console_off();
+  battery_off();
+  host_off();
   log_printf(pal::kLogInfo, "BT", "the device is off: nothing of this board is on the air");
 }
 
@@ -221,6 +248,7 @@ const uint8_t* beacon_uuid() { return g_beacon.uuid; }
 bool beacon_start(const uint8_t uuid[16], uint16_t major, uint16_t minor, int8_t power) {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr || !radio->can_bluetooth() || uuid == nullptr) return false;
+  if (!the_breaker_is_on()) return refused_by_the_breaker("the beacon");
   hal::IBluetooth::Beacon beacon;
   memcpy(beacon.uuid, uuid, sizeof beacon.uuid);
   beacon.major = major;
@@ -486,6 +514,10 @@ bool can_host() {
 uint8_t host_scan(uint32_t ms, Peer* out, uint8_t cap) {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr || out == nullptr || cap == 0) return 0;
+  if (!the_breaker_is_on()) {
+    (void)refused_by_the_breaker("the scan of Bluetooth");
+    return 0;
+  }
   hal::IBluetooth::Peer found[8] = {};
   // **L'exploració, que és el que una persona espera mirant el prompt**: tres segons de sèrie i el que costi el ràdio a sobre (docs/50).
   meter::Scope metering(meter::kRadioScan);
@@ -510,6 +542,7 @@ uint8_t host_scan(uint32_t ms, Peer* out, uint8_t cap) {
 bool host_pair(uint8_t index) {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return false;
+  if (!the_breaker_is_on()) return refused_by_the_breaker("the pairing of Bluetooth");
   // **Connectar, descobrir i subscriure's**, que és una sola espera des del prompt i quatre feines del ràdio (docs/50).
   meter::Scope metering(meter::kRadioPair);
   return radio->host_pair(index);
@@ -523,6 +556,7 @@ bool host_connected() {
 bool host_reconnect() {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return false;
+  if (!the_breaker_is_on()) return refused_by_the_breaker("the way back to the paired device");
   // **Tornar a un aparell ja conegut costa el mateix que lligar-s'hi**: connectar i subscriure's, sense descobrir (docs/50).
   meter::Scope metering(meter::kRadioPair);
   return radio->host_reconnect();
@@ -531,6 +565,7 @@ bool host_reconnect() {
 bool host_on() {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return false;
+  if (!the_breaker_is_on()) return refused_by_the_breaker("the host side of Bluetooth");
   const bool was_working = radio_is_working();
   // **La segona porta del ràdio**, amb el mateix preu que la primera: la pila i el heap (docs/50).
   meter::Scope metering(meter::kRadioUp);
@@ -692,6 +727,7 @@ void console_out(const uint8_t* data, size_t len) {
 bool battery_on() {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr || !radio->can_bluetooth()) return false;
+  if (!the_breaker_is_on()) return refused_by_the_breaker("the battery service");
   return radio->battery_on();
 }
 
@@ -722,6 +758,7 @@ bool battery_notify(int percent) {
 bool console_on() {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr || !radio->can_bluetooth()) return false;
+  if (!the_breaker_is_on()) return refused_by_the_breaker("the console over Bluetooth");
   if (!radio->console_on()) return false;
   radio->console_sink(&console_arrived);
   // **I el mirall del sèrie, que és el que fa que sigui «el mateix»** (l'amo: *«el mateix que es veu via serial, però per ble»*): without

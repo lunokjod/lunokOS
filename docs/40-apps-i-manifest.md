@@ -205,8 +205,13 @@ Regles de validació, totes amb error clar i el nom del camp:
   `repo info` diu el mateix en una línia (`boards      9 in the manifest, more than this system
   carries`) en lloc d'un guió.
 - **El maquinari que l'app necessita, i el sabor del firmware, són `needs`** (1.0.5): una llista de capacitats de la
-  placa —`led`, `touch`, `battery`, `imu`, `env`, `net_wifi`, `lora`, `gps`— i de serveis que no són una taula
-  —`bluetooth` i **`a2dp`**, que és el sabor—. El sistema les comprova contra el HAL, i **el que falta es diu amb la
+  placa —`display`, `led`, `touch`, `battery`, `imu`, `env`, `net_wifi`, `lora`, `gps`— i de serveis que no són una taula
+  —`bluetooth` i **`a2dp`**, que és el sabor—. **I des de la 1.0.19 les tres preguntes del veredicte són a la porta del `run`**
+  (l'amo: *«ja que el manifest dona la llista de capacitats, no cal que les apps reguntin si hi ha vidre o no»*): una pàgina que
+  demana el vidre en una placa de llums es refusa **abans de fer cap VM** amb la frase de la peça que falta
+  (`tetris needs display and this board has not got it`), i el mateix val per una app de l'emulador llançada amb `--run`. El que
+  els `needs` garanteixen **no es pregunta dins de l'app**: quaranta pàgines portaven un `if not sys.caps().display then … return`
+  que deia el que el manifest ja deia, i s'han tret. El sistema les comprova contra el HAL, i **el que falta es diu amb la
   seva paraula**: una app d'A2DP en una banda sense la font de so no arrenca amb `needs the a2dp table and this build
   has none`, sinó amb `needs the A2DP source, which only the m5-atom-lite-bluedroid-idf band carries` — que és l'única
   cosa que li diu a una persona què ha de gravar a la placa. Un `needs` que no és cap capacitat d'aquest sistema es
@@ -300,7 +305,7 @@ Regles de validació, totes amb error clar i el nom del camp:
   al home»*). Les altres arrencades —`run <id>`, una app que en demana una altra, una alarma que la puja—
   la pinten com sempre.
 - **La targeta del llançador és la recepta del projecte** (0.179.30, retallada a 0.179.39): `home_eink` porta
-  `res/splash.png`, **209 × 445 i 5 585 B**, composta amb `tools/app_splash.py` a partir del **mestre** de
+  `res/splash.png`, **189 × 425 i 5 115 B**, composta amb `tools/app_splash.py` a partir del **mestre** de
   la icona —`--icon apps/home_eink/res/icon-source.png --title Home --foot lunokOS`—, que és 448 × 448 i
   baixa a 232 en comptes d'ampliar la de 94: la targeta surt més fina **i pesa menys** que composta de la
   petita (11 824 B). És **una targeta i no una pàgina**: el sistema la centra sobre el paper, o sigui que
@@ -308,18 +313,25 @@ Regles de validació, totes amb error clar i el nom del camp:
   els **246 240 B** d'un pla del vidre (`res/splash.e4`), que seria l'única cosa més ràpida de pintar i la
   més lenta de llegir. Un llançador que és el disc sencer no pot pagar el pla: la targeta és la que es
   llegeix de seguida, i és també l'única de les dues que sobreviu a un gir de la pàgina.
-  **I des de la 0.179.39 l'eina escriu el dibuix i prou**: la composició es retalla al que hi ha dibuixat amb **12
-  píxels** de marge, o sigui que la targeta va passar de 420 × 520 i 6 906 B a 209 × 445 i 5 585 B (**−57 % de
-  píxels**) i la del lector de 420 × 520 i 6 876 B a **223 × 451 i 6 217 B** (−54 %).
+  **I des de la 0.179.39 l'eina escriu el dibuix i prou**: la composició es retalla al que hi ha dibuixat —**2
+  píxels** de marge des de la 1.0.14, que abans eren dotze—, o sigui que la targeta va passar de 420 × 520 i 6 906 B a
+  209 × 445 i 5 585 B (**−57 % de píxels**), la del lector de 420 × 520 i 6 876 B a **203 × 431 i 6 132 B**, i amb el
+  marge de dos la del llançador torna a baixar a **189 × 425 i 5 115 B**.
 - **I la de les cares existeix des de la 0.179.51**: `fonts` llegeix el directori sencer de `/fonts` i obre una cara de
   cada format, o sigui que **una arrencada seva són fitxers de disc** i la targeta és el que hi ha al vidre mentre
-  passen —`--icon apps/fonts/res/icon-source.png --title Fonts --foot lunokOS`, **209 × 447 i 5 276 B**, la mateixa
+  passen —`--icon apps/fonts/res/icon-source.png --title Fonts --foot lunokOS`, **189 × 427 i 5 184 B**, la mateixa
   recepta del mestre de 448 i no de la icona de 94— (docs/50).
 - **La imatge d'un splash és el dibuix i prou** (0.179.39): el sistema en treu **el fons de la pàgina del seu marge**
   (si més de la meitat de l'anella exterior és fosca, la pàgina és tinta; si no, paper) i **descarta l'aire uniforme** que
   envolta el dibuix, que és el que es queda al mig del vidre. O sigui que una imatge no ha de tenir vores blanques ni ser
   la mida de la pantalla: com més petita és, menys bytes es pugen, menys píxels es descodifiquen i menys superfície mou
-  el panell. `tools/app_splash.py` retalla la targeta al que hi ha dibuixat amb **12 píxels** de marge (docs/50).
+  el panell. `tools/app_splash.py` retalla la targeta al que hi ha dibuixat amb **2 píxels** de marge (docs/50).
+  **I el marge era dotze fins a la 1.0.14** (l'amo: *«l'imatge ha de ser el mes petita possible i sense vores. splash ja
+  centra la imatge i escull el color de fons automàticament. No malgastis espai en blanc de fons»*): amb el sistema
+  retallant l'aire uniforme i pintant la pàgina del color de la vora, els deu píxels de més de cada costat només eren
+  bytes de pujar i de descodificar, o sigui que **les onze targetes** es van refer amb dos —de 209 × 445 a 189 × 425 la
+  del llançador, de 256 × 471 a 234 × 450 les de picross i sudoku, i 18 107 B a 7 562 B la del sudoku—. El marge no és
+  zero perquè l'anella de la vora és el que `background_of` llegeix per triar el color de la pàgina.
 ## Els permisos: el que una app pot tocar (1.0.0)
 
 Fins a la 0.200.80 la màquina de Lua es feia sencera per a tothom: **trenta-tres taules** —`sys`, `ui`, `fs`,
@@ -353,6 +365,15 @@ qualsevol altre —la taula `admin` hi és o no hi és, abans que l'app corrí u
 marxa—, i el que dona són les crides que canvien **el sistema** i no la pàgina: el pany i la targeta del sistema,
 esborrar la memòria cau d'una app o una app sencera, i instal·lar-ne una (docs/30, docs/45). Fins a la 0.200.80
 es demanava amb `"admin": true`; els manifests d'aquest repositori ja no la porten i el camp desconegut s'ignora.
+
+**I des de la 1.0.18 és també el que gira els killswitchs** (l'amo: *«els botons del panell desplegable Wifi,
+Bluetooth i GPS son killswitch. Les apps admin poden també activar i desactivar el killswitch. Les apps sense admin
+només poden consultar si tenen permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*):
+`cfg.bt(on)`, `cfg.wifi(on)`, `cfg.gps(on)`, `gps.on()` i `gps.off()` contesten `E_PERM` a una pàgina que no porta
+`admin`, i llegir-ne l'estat és el permís de sempre (`cfg`, `gps`). Les que el porten per aquest motiu són
+`bluetooth`, `wifi`, `gps` i `settings` —les tres pàgines del servei i el panell del sistema—, i `btkbd` i `bthid`,
+que abans encenien el Bluetooth tot sols per poder escriure, avui només demanen el servei i diuen quina clau falta
+(docs/30, docs/50).
 
 Els noms que es poden demanar són els de les taules que el pròleg construeix:
 
@@ -617,11 +638,21 @@ la cua és **la del que es mira** —el tros més a prop del mig primer—, se'n
 que segueixi el dit. Un `403` o un `429` paren la cua mig minut i es diu al peu; un `E_NONET` també, perquè la ràdio es pot encendre
 amb la pàgina oberta i tornar-hi no costa res.
 
-**El tros que arriba es converteix una vegada i el PNG se'n va** (1.0.10): la baixada deixa `…/tiles/<z>/<x>/<y>.png`, el sistema el
-passa a `ICS1` de quatre bits amb `fs.pack` —`…/tiles/<z>/<x>/<y>.ics`, trenta-dos kilobytes— i el PNG s'esborra. El que es llegeix
+**El tros que arriba es converteix una vegada i el PNG se'n va** (1.0.10): la baixada deixa `…/tiles/ink/<z>/<x>/<y>.png`, el sistema el
+passa a `ICS1` de quatre bits amb `fs.pack` —`…/tiles/ink/<z>/<x>/<y>.ics`, trenta-dos kilobytes— i el PNG s'esborra. El que es llegeix
 després de la targeta és **el que el vidre pren**, o sigui que pintar el mapa és una còpia i no un inflat per cada tros i per cada
 pintada. La porta és del sistema perquè descodificar, escalar i empaquetar no és cosa d'un fitxer de Lua, i el que l'app decideix és
 **on** va el dibuix i de quina mida (docs/30 § `fs.pack`, docs/46).
+
+**I amb quin to, que és el que fa que el mapa es llegeixi** (1.0.12, l'amo: *«L'app Maps mostra els tiles molt clarets i poc definits...
+es pot demanar al servidor de tiles que mostri altres colors?»*). **El servidor no té cap color a demanar**: `tile.openstreetmap.org`
+serveix un sol estil raster i sense cap paràmetre de paleta, i el mateix tros de la plaça de Catalunya demanat als altres que es podrien
+fer servir ho diu tot —l'humanitari queda **igual de pàl·lid** en setze nivells, l'OpenTopoMap surt **gairebé negre** perquè el seu bosc i
+el seu sòl són foscos, i el Toner de Stamen i els de CARTO **volen una clau d'API**—. El que sí que és a les nostres mans és **la corba**:
+el paper de l'OpenStreetMap és **242 de 255** i un edifici **213**, o sigui els nivells catorze i tretze de setze, i per això el mapa és
+un rentat. `fs.pack` accepta una **gamma** i el mapa li passa **3**: l'edifici baixa a set o vuit, l'aigua a vuit, i el paper i la tinta
+es queden on eren. **La mirada és una carpeta** (`tiles/ink/`) i no un número al fitxer: el que ja hi ha a la targeta es queda com va
+arribar —no s'esborra mai el que s'ha baixat— i els dos dibuixos no es barregen (docs/30, docs/70).
 
 **On viu**: a `/data/map/tiles/…`, i `/data` segueix el disc preferit, o sigui que amb una targeta els trossos són a la targeta i
 sense targeta són al flaix (docs/70). El peu diu sempre on són, perquè una targeta que no hi és i un flaix petit no s'assemblen. **El
@@ -896,7 +927,13 @@ podien llegir (l'amo: *«T'has passat, ara la lletra de la llista es massa petit
 comptes de nou**. **I els botons de la fitxa tenen la seva alçada i no la de la fila** (0.189.178): amb la fila de trenta-huit,
 l'etiqueta d'un botó —que és del cos— no hi cap i els tres botons de sota es pinten un sobre l'altre (docs/30, docs/45, docs/90).
 
-**I porta una targeta d'arrencada** (0.189.178, l'amo: *«Application info ha de tenir un splash, va molt lent carregant»*):
+**I la botiga també en porta una** (1.0.14, l'amo: *«Afegeix una splash a Moonlight, que quedi clar que es un package manager»*):
+`apps/moonlight/res/splash.png`, **291 × 452**, composta amb `tools/app_splash.py` des del mestre de la seva icona amb el nom,
+**`package manager`** a sota (la línia nova `--subtitle` de l'eina) i `loading...`. I la icona es va tornar a fer amb el
+contorn gruixut perquè a 94 píxels els set del dibuix de la 0.200.0 eren un píxel i mig (l'amo: *«no es veu quasi per ser linies
+fines»*): `tools/make_moonlight_icon.py` en guarda el pas `9-gruixut`.
+
+**I una targeta d'arrencada per a una pàgina que llegeix manifests** (0.189.178, l'amo: *«Application info ha de tenir un splash, va molt lent carregant»*):
 `res/splash.png`, fet amb `tools/app_splash.py` a partir de la seva icona —la icona, el nom i el peu del sistema, com les de
 `home_eink`, `fonts` i el `reader`—. El sistema el pinta mentre la pàgina llegeix els manifests, i també quan l'obren amb `-d`:
 el que el commutador estalvia és el disc, no la targeta.

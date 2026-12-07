@@ -1,5 +1,5 @@
-// **El nom d'aquesta placa, una vegada per a tothom** (0.190.215): the string the Bluetooth keyboard already used, here so that the mesh
-// node, the mDNS name and whatever comes next do not invent a second one (docs/50).
+// **El nom d'aquesta placa, una vegada per a tothom** (0.190.215): the string the Bluetooth keyboard already used, here so that the mDNS
+// name and whatever comes next do not invent a second one (docs/50).
 #include "esp32/board_name.h"
 
 #include <cstdio>

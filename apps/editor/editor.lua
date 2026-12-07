@@ -19,12 +19,6 @@
 -- path the prompt named (`run editor /sd/notes.txt`). A save the kernel refused says which path it refused and
 -- that starting the editor with that path is what grants it (docs/70).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('editor: this board has no glass')
-  return
-end
-
 -- The row of the bar: what the app asks the control for plus the line under it, which is what a finger presses. The
 -- system never makes a row smaller than forty-four and this one is a comfortable fifty-two (docs/30, docs/90).
 local kBarHeight = 52

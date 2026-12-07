@@ -33,10 +33,6 @@
 -- **IT IS NOT AN APP OF PROVA**: it carries the icon of a normal app, because it is one a person uses (docs/40).
 
 local caps = sys.caps()
-if not caps.display or not caps.touch then
-  console.print('this board needs a glass and a touch panel for this')
-  return
-end
 
 -- The whole page the first time and after a change, and the quality of a page of text when a finger moves the choice:
 -- on e-ink that is the difference between a settings page and a page that flashes (docs/50).
@@ -566,6 +562,10 @@ sync_clock = function()
       -- different things to whoever is holding the board (docs/30).
       if code == 'E_NONET' then
         why = 'no network saved'
+      elseif code == 'E_NORADIO' then
+        -- **El killswitch, amb les paraules de la persona** (1.0.19): the radio is fine and the network may be fine too — the key of
+        -- the panel is the one that is off, i això es canvia des del panell (docs/30, docs/50).
+        why = 'the Wi-Fi key of the panel is off'
       elseif code == 'E_TIMEOUT' then
         why = 'the server did not answer'
       elseif code == 'E_BUSY' then

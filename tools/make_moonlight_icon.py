@@ -121,7 +121,7 @@ def black_moon(holes):
     return img
 
 
-def metallic_moon(turn):
+def metallic_moon(turn, rim=7):
     """**La lluna metàl·lica** (l'amo: *«la que sembla metàl·lica anterior era millor, però l'has de tombar una mica»*):
     a light body, a dark rim painted as an inner stroke, two steps of shade on the side the light does not reach, and
     the craters in grey with their own shadow, which is what gives a flat drawing volume without one hole."""
@@ -140,9 +140,9 @@ def metallic_moon(turn):
 
     outer_ring = mask()
     disc(outer_ring, cx, cy, r)
-    disc(outer_ring, cx, cy, r - 7, 0)
+    disc(outer_ring, cx, cy, r - rim, 0)
     inner_ring = mask()
-    disc(inner_ring, bx, cy, bite_r + 7)
+    disc(inner_ring, bx, cy, bite_r + rim)
     disc(inner_ring, bx, cy, bite_r, 0)
     moon.paste(solid(INK), (0, 0), ImageChops.multiply(ImageChops.lighter(outer_ring, inner_ring), body))
 
@@ -188,6 +188,16 @@ def with_clouds(img, big=(236, 348, 356, 128, 8), small=(396, 246, 128, 52, 7)):
     a_cloud(img, *big)
     a_cloud(img, *small)
     return img
+
+
+# **Els números del dibuix que l'app porta des de la 1.0.14** (l'amo: *«Aprofita per fer l'icona amb traços mes
+# gruixuts, no es veu quasi per ser linies fines»*): the rim of the moon and of the cloud is measured in the 448 master,
+# and at 94 an outline of seven is a pixel and a half —a hair the panel eats—. **Setze** is three and a half at 94, which
+# is the weight the marks of the system have (`tools/iconart.py` strokes the clipart at the same order), i el núvol gros
+# i el petit el porten una mica més prim perquè el de darrere no es mengi el de davant.
+THICK_RIM = 16
+THICK_BIG = (236, 348, 356, 128, 11)
+THICK_SMALL = (396, 246, 128, 52, 8)
 
 
 def the_owner_cloud(moon):
@@ -244,7 +254,16 @@ def steps():
     final.alpha_composite(metallic_moon(TURN))
     with_clouds(final)
     two_stars(final)
-    out.append(("8-final", "la que es queda: la metàl·lica tombada i els núvols davant", final))
+    out.append(("8-final", "la metàl·lica tombada i els núvols davant, amb els contorns prims de la 0.200.0", final))
+
+    # **Els mateixos grisos i el mateix dibuix, amb el contorn del gruix d'una marca** (1.0.14): the thin lines were fine at
+    # 224 and a hair at 94, which is the size the launcher gives the icon —«no es veu quasi per ser linies fines»—, o sigui que
+    # el que canvia és el gruix i res més: la lluna, el gir, els estels, els núvols i els grisos són els de la 8-final.
+    thick = Image.new("RGBA", (W, W), NONE)
+    thick.alpha_composite(metallic_moon(TURN, rim=THICK_RIM))
+    with_clouds(thick, big=THICK_BIG, small=THICK_SMALL)
+    two_stars(thick)
+    out.append(("9-gruixut", "la que es queda: el mateix dibuix amb el contorn gruixut, que es veu a 94", thick))
     return out
 
 
@@ -263,7 +282,7 @@ def main():
         full = img.resize((SIZE, SIZE), Image.LANCZOS)
         full.convert("LA").save(os.path.join(INTO, name + ".png"))
         print("%s.png  %s" % (name, what))
-        if name == "8-final":
+        if name == "9-gruixut":
             full.save(MASTER)  # el mestre es queda amb alfa de color, que és el que llegeix `make_icon.py`
             print("master: apps/moonlight/res/icon-source.png")
     return 0

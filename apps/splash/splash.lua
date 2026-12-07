@@ -15,12 +15,6 @@
 -- page's own work —every control is told that it owes its pixels again and the glass is asked for a whole clean wash—,
 -- which is the same rule the editor follows when it paints its page again (docs/30).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('splash: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 
 -- A step of the face is eleven pixels of line with the bold face of the disk and seven with the table of the flash, so

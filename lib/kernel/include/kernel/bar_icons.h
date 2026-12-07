@@ -43,6 +43,10 @@ enum Kind : uint8_t {
   // —*«vull un rellotge de dormitori»*— i tres intents de dibuixar-lo amb línies a vint píxels van sortir una cella, una
   // cella i un smiley (docs/50, docs/92). És l'única icona d'aquí que és una taula de bits, i l'escriu `tools/make_bar_icon.py`.
   kAlarm,
+  // **La mira del receptor del cel** (1.0.12, l'amo: *«El GPS mostrarà una icona a la barra de sistema com ho fan wifi, serial,
+  // bluetooth...»*): s'encén mentre el mòdul és encès i el sistema el llegeix, tingui o no una posició —una mira sense punt és
+  // un receptor que no veu res, i el dibuix no ho pot dir tot (docs/30, docs/50).
+  kGps,
 };
 
 // **Quina tinta ocupa cada dibuix dins de la seva caixa**: the box of the paper project is 40 x 28 and the drawings are

@@ -190,6 +190,19 @@ bool T5Gauge::set_the_charger_as_the_maker_does() {
   return ok;
 }
 
+// **La temperatura de la cel·la, en graus sencers** (1.0.12): the same register the battery's detail reads —tenths of kelvin at
+// 0x06— rounded to the degree, que és el que la taula de la forma d'ona demana. The range check is the detail's: a lithium cell
+// answers between 220 and 350 K, and anything else is a register that answered something else (docs/50, docs/95).
+bool T5Gauge::cell_celsius(int& celsius) {
+  uint8_t raw[2] = {0, 0};
+  if (!read_with_a_wake(bus_, kTemperature, raw, sizeof(raw))) return false;
+  const int kelvin10 = static_cast<int>(little_endian(raw, sizeof(raw)));
+  if (kelvin10 <= 2200 || kelvin10 >= 3500) return false;
+  const int tenths = kelvin10 - kKelvinToCelsius10;
+  celsius = (tenths < 0) ? ((tenths - 5) / 10) : ((tenths + 5) / 10);
+  return true;
+}
+
 // **El cable, preguntat sol** (0.190.272, corregit a la 1.0.3): `VBUS_STAT` del REG0B i no el bit 7 del REG11, perquè el primer és
 // un estat i el segon una mesura que es queda amb l'últim valor. Una lectura que no arriba contesta que no: una placa no es declara
 // endollada per un bus que calla (docs/50, docs/95).

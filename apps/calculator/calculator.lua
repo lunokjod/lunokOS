@@ -37,11 +37,6 @@
 -- that were made**, que és el camí que hi ha portat. **A history is not a document** —a document is what has to survive
 -- `sessions destroy`, and that one goes to `fs.data`—, so the last twelve are what the block keeps (docs/30 § la sessió
 -- `state`, docs/45 § 5 bis).
-local caps = sys.caps()
-if not caps.display or not caps.touch then
-  console.print('this board needs a glass and a touch panel for this')
-  return
-end
 
 -- The two qualities this page uses: the whole page carries one grey for the operators, and the display
 -- box is a page of text, black and white and nothing between them (docs/50).

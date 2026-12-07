@@ -44,12 +44,6 @@
 --     esborra a cada arrencada de debò —una pàgina que tornés a l'esborrany d'un altre dibuix seria pitjor que una pàgina en blanc—
 --     (docs/30, docs/75).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('paint: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 
 -- A step of the face is eleven pixels of line with the bold face of the disk and seven with the table of the flash, so the

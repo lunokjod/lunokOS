@@ -38,7 +38,6 @@
 #include "kernel/line_editor.h"
 #include "kernel/log.h"
 #include "kernel/fs_ops.h"
-#include "kernel/mesh.h"
 #include "kernel/meter.h"
 #include "kernel/lock.h"
 #include "kernel/net.h"
@@ -812,13 +811,14 @@ void print_help(const char* only) {
   help_continuation("                    poweroff, reboot, charging, sleep, or the path of a file)", only);
   help_line("  screenshot [<path>]  the glass as a picture: .ics (four bits a pixel, the", only);
   help_continuation("                    default) or .png, at /sd/capture.ics with no path)", only);
-  // **El que la comanda té de debò** (0.200.49): the line said two shapes of a command that has seven —`bars`, `bench` and
-  // `wave` are the measurements of the glass and `flush` the way a picture goes out—, o sigui que la meitat de la comanda no
-  // sortia a l'ajuda (docs/30, docs/50).
+  // **El que la comanda té de debò** (0.200.49, i la vuitena forma a la 1.0.12): the line said two shapes of a command that has
+  // eight —`bars`, `bench`, `wave` and `temp` are the measurements of the glass and `flush` the way a picture goes out—, o sigui
+  // que la meitat de la comanda no sortia a l'ajuda (docs/30, docs/50).
   help_line("  panel [edge|box|bus [mhz]]  where a partial paint starts: the edge of the image or the change,", only);
   help_continuation("                    and the bus of the glass; `panel bars` draws the sixteen levels, `panel bench`", only);
-  help_continuation("                    measures an area and `panel wave [name]` and `panel vcom [mv]` are the", only);
-  help_continuation("                    waveform and its bias; `panel flush [rows|burst|2bit]` is how a picture goes out", only);
+  help_continuation("                    measures an area, `panel wave [name]` and `panel vcom [mv]` are the waveform", only);
+  help_continuation("                    and its bias, `panel temp [c|auto]` the temperature its range is chosen by, and", only);
+  help_continuation("                    `panel flush [rows|burst|2bit]` is how a picture goes out", only);
   help_line("  rotate [n]        the turn of the glass (0, 90, 180 or 270), saved for the next boot", only);
   help_line("  cfg [auto|sd|littlefs|keyboard [<id>]|boot [<word>]|home [<id>]]  settings: where the apps' cfg", only);
   help_continuation(
@@ -869,14 +869,10 @@ void print_help(const char* only) {
   help_line("  cfg sleep on|off      whether the board sleeps until its next alarm when nobody uses it", only);
   help_line("  cfg touchwake on|off  whether a finger on the glass wakes the board from a deep sleep", only);
   help_line("  cfg nap on|off        whether the waits of the board are spent in a light sleep", only);
-  help_line("  mesh              the board as a network of Bluetooth Mesh, and this board is its", only);
-  help_continuation("                    provisioner: it keeps the keys and it hands out the addresses", only);
-  help_line("  mesh key          a network of its own with new keys, `mesh key show` which ones, and", only);
-  help_continuation("                    `mesh key <net> <app>` the keys you bring, thirty-two hex digits each", only);
-  help_line("  mesh find [s]     who is near and in no network, and `mesh prov <n> [<addr>]` gives one", only);
-  help_continuation("                    of them an address; `mesh nodes` says who is in this network", only);
   help_line("  cfg wifi on|off   the wifi radio, on or off: it is the switch of the card of the bar,", only);
   help_continuation("                    and turning it on starts the radio if it was off", only);
+  help_line("  cfg gps on|off    the receiver of the sky, on or off: on, the system reads it and", only);
+  help_continuation("                    writes every place to /sd/logs/gps.log with no app asking", only);
   // **La cua d'una línia que ja no hi és** (0.200.49): this one was the second line of `cfg btmode [keyboard|mouse|both]`, que
   // va marxar a la 0.191.0 quan la placa va publicar sempre les dues coses. El que quedava era mitja frase solta al bloc del
   // final —`kept: a mouse makes the glass the pointer of the other one`—, que és una ajuda que diu una comanda que no existeix
@@ -2119,12 +2115,13 @@ void print_apps() {
 // partial paint —**the whole height of the page for a cell at the bottom of a launcher**— and it was decided on a night
 // where the panel was never selected again after the splash (0.118.9), so it is a question a person can put to the
 // glass and read in the log: `paint 24,60 108x242` instead of `paint 0,274 168x242` (docs/30, docs/50).
-// **Les set formes del `panel` en una línia** (0.200.49): the shapes of this command are the measure of the glass —the edge of
-// a partial paint, the bus, the sixteen levels, an area benched, the waveform and its bias, the way a picture goes out—, i una
-// ajuda que n'anomena la meitat és una persona que no sap que l'altra meitat hi és (docs/30, docs/50).
+// **Les vuit formes del `panel` en una línia** (0.200.49, la vuitena a la 1.0.12): the shapes of this command are the measure of
+// the glass —the edge of a partial paint, the bus, the sixteen levels, an area benched, the waveform, its bias, the temperature its
+// range is chosen by and the way a picture goes out—, i una ajuda que n'anomena la meitat és una persona que no sap que l'altra
+// meitat hi és (docs/30, docs/50).
 const char kPanelUsage[] =
     "panel [edge|box] | panel bus [mhz] | panel bars | panel bench | panel wave [name] | panel vcom [mv] | "
-    "panel flush [rows|burst|2bit]\r\n";
+    "panel temp [c|auto] | panel flush [rows|burst|2bit]\r\n";
 
 bool command_panel(const char* rest) {
   char both[2][kWordCap];
@@ -2201,6 +2198,56 @@ bool command_panel(const char* rest) {
     out("panel: the waveform is ");
     out(display::waveform());
     out("\r\n");
+    return true;
+  }
+  // **`panel temp [c|auto]`** (1.0.12, l'amo: *«el rang de temperatura es manual?»*): la taula del panell té set rangs de tres
+  // graus i epdiy en tria un a **cada pintada**, però la placa que li donàvem contestava sempre vint graus; ara contesta el termòmetre
+  // del xip. Aquest número és el que decideix quin rang es pinta, i el que una persona pot fer amb aquesta comanda és **posar-lo a
+  // mà** per comparar dos rangs a la mateixa imatge i tornar-lo al xip amb `auto` (docs/30, docs/50, docs/95).
+  if (strcmp(both[0], "temp") == 0) {
+    // **Una placa sense vidre no té cap rang a triar** (1.0.12): the four boards without a panel answer `panel` with a sentence and not
+    // with a zero, o sigui que aquesta forma de la comanda fa el mateix abans de dir cap número (docs/30, docs/50).
+    if (!display::available()) {
+      out("panel: no glass on this board\r\n");
+      return true;
+    }
+    if (many < 2) {
+      // **D'on surt el número, dit sencer** (1.0.12): three answers and not two —the chip's thermometer, a number a person held, or
+      // the constant the board has always given—, perquè qui llegeix el prompt ha de saber si el que hi ha és un mesurament o un
+      // número que no ha mesurat ningú (docs/30, docs/50).
+      const char* from = display::temperature_is_held() ? "a number a person held, `panel temp auto` gives it back"
+                           : display::temperature_is_measured() ? "the chip's own thermometer"
+                                                                : "the board's own number, which measures nothing";
+      char said[160];
+      snprintf(said, sizeof(said), "panel: the waveform is chosen for %d C (%s)\r\n", display::temperature(), from);
+      out(said);
+      out("panel temp <celsius> | panel temp auto\r\n");
+      return true;
+    }
+    if (strcmp(both[1], "auto") == 0) {
+      if (!display::clear_temperature()) {
+        out("panel: this glass has no thermometer of its own to follow\r\n");
+        return false;
+      }
+      char said[96];
+      snprintf(said, sizeof(said), "panel: the waveform follows the chip again, %d C\r\n", display::temperature());
+      out(said);
+      return true;
+    }
+    const int celsius = atoi(both[1]);
+    // **Els límits són els del xip i no els de la taula**: a number a person holds may be outside the seven ranges on purpose —to see
+    // what epdiy does when no range covers it—, but ‑40 and 85 are where the sensor of this chip stops meaning anything (docs/50).
+    if (celsius < -40 || celsius > 85) {
+      out("panel: a temperature is between -40 and 85 C\r\n");
+      return false;
+    }
+    if (!display::set_temperature(celsius)) {
+      out("panel: this glass has no waveform to choose a range of\r\n");
+      return false;
+    }
+    char said[96];
+    snprintf(said, sizeof(said), "panel: the waveform is chosen for %d C\r\n", display::temperature());
+    out(said);
     return true;
   }
   // **`panel bench`** (0.190.123, l'amo: *«Vull que facis possible això dels 60hz»*). Tres qualitats i tres àrees, i el que costa cada una de debò:
@@ -3587,6 +3634,10 @@ struct RunTarget {
   char boards[apps::Entry::kMaxBoards][24];
   uint32_t board_count;
   bool works_here;
+  // **I si el maquinari que demana hi és** (1.0.19): `needs` —el vidre, el tàctil, el sensor, el cel—, que és la tercera pregunta del
+  // veredicte i la que faltava aquí: una pàgina que demanava un vidre arrencava en una placa de llums i es moria a la primera línia
+  // que el tocava, quan el manifest ja ho deia i la resposta és una frase abans de fer cap VM (docs/30, docs/40, docs/50).
+  bool needs_here;
   // **El que l'app pot tocar** (1.0.0): the `permissions` of its manifest, which is what `Boot.permissions` carries to the
   // machine —a list and not a table, because the machine is going to ask "is this one in it" once per table— and whether this
   // build can make all of them (docs/30, docs/40).
@@ -3613,6 +3664,7 @@ bool find_entry(const apps::Entry& entry, void* context) {
   target->board_count = entry.board_count;
   target->works_here = entry.works_here;
   target->tables_here = entry.tables_here;
+  target->needs_here = entry.needs_here;
   memcpy(target->permissions, entry.permissions, sizeof(target->permissions));
   memcpy(target->why_not, entry.why_not, sizeof(target->why_not));
   target->found = true;
@@ -3660,6 +3712,15 @@ bool find_app(const char* id, RunTarget& target) {
   // on the disk and there is nothing a person can do about the radio this board does not carry, so the line says the table
   // and not a suspicion (1.0.0, docs/40).
   if (!target.tables_here) {
+    out(id);
+    out(" ");
+    out(target.why_not);
+    newline();
+    return false;
+  }
+  // **I el maquinari, que és la tercera pregunta del mateix veredicte** (1.0.19): a page that needs the glass on a board of lights is
+  // refused here with the piece it is missing, abans de fer cap VM i amb les mateixes paraules que la llista i la botiga (docs/40).
+  if (!target.needs_here) {
     out(id);
     out(" ");
     out(target.why_not);
@@ -6400,19 +6461,6 @@ void print_colour(uint8_t r, uint8_t g, uint8_t b) {
   out(text);
 }
 
-// **Una clau del mesh, escrita com tothom les escriu** (0.190.218): trenta-dos dígits hexadecimals, els setze bytes i cap checksum —el mesh
-// no en porta—, o sigui que el que es copia d'aquí és literalment la clau. El text el posa i el llegeix `kernel::mesh`, perquè el prompt, la
-// botiga i el registre no escriguin la mateixa clau de tres maneres (docs/45, docs/50).
-void print_key(const char* label, const uint8_t key[16]) {
-  char text[33];
-  mesh::key_to_text(key, text);
-  out("  ");
-  out(label);
-  out(" ");
-  out(text);
-  out("\r\n");
-}
-
 // led [rrggbb|off]: the light of the board, by hand. It is the colour an app takes,
 // so `led off` gives it back to the system and the shell says which one is showing
 // (docs/30, docs/50).
@@ -8270,6 +8318,28 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
+    // **`cfg gps on|off`** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla … un botó com el del bluetooth i wifi es
+    // el camí»*): the switch of the receiver, the same one the GPS app and the icon of the bar read. Encès vol dir que el sistema
+    // llegeix el cel i escriu la posició a la targeta encara que cap app ho demani, i es desa com les altres claus (docs/30, docs/50).
+    if (strcmp(words[0], "gps") == 0) {
+      bool on = false;
+      if (strcmp(words[1], "on") == 0) {
+        on = true;
+      } else if (strcmp(words[1], "off") != 0) {
+        out("cfg: the gps receiver is on or off\r\n");
+        return false;
+      }
+      const bool kept = cfg::set_gps_on(on);
+      out("settings: gps receiver ");
+      out(cfg::gps_on() ? "on" : "off");
+      newline();
+      out("  the position goes to /sd/logs/gps.log with nobody asking: ");
+      out(gps::powered() ? "the receiver answers" : "the receiver is dark");
+      newline();
+      if (!gps::available()) out("cfg: this board has no receiver, and the setting is kept all the same\r\n");
+      if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
+      return true;
+    }
     // **`cfg uartwake on|off`**: si la consola del darrere desperta la becaina (0.190.147). És el mateix ajust que la fila `Wake from
     // UART` de la pestanya Battery, i la resposta diu també què en fa aquesta placa (docs/30, docs/50).
     if (strcmp(words[0], "uartwake") == 0) {
@@ -9028,230 +9098,6 @@ bool execute(char* line) {
   //   bt host reconnect        go back to the one that was paired here
   //   bt host forget           forget the bonds
   //   bt type <text>           write into the device on the other end
-  // **`mesh` …** (0.190.212, i des de la 0.190.218 el provisionador): la placa com a xarxa de Bluetooth Mesh. El primer que hi havia era
-  // ser **node** d'una xarxa que algú altre manava —el telèfon amb nRF Mesh—; ara aquesta placa pot ser-ne el **provisionador** (l'amo: *«no
-  // puc provisionar jo manualment la clau del mesh per linia de comandaments, com amb el wifi?»*), o sigui que és qui té les claus i qui les
-  // reparteix. Les ordres són les del wifi: veure quines claus hi ha, fer-ne o posar-hi les que vulguis, veure qui no és enlloc, donar-li una
-  // adreça, i qui hi ha dins (docs/30, docs/50).
-  //
-  //   mesh                     on és i què té
-  //   mesh on|off              la pila enlaire, o fora
-  //   mesh key                 unes claus noves, fetes aquí
-  //   mesh key show            quines són
-  //   mesh key <net> <app>     les que diguis tu (trenta-dos dígits hexadecimals cada una)
-  //   mesh find [seconds]      escoltar qui no és enlloc (deu segons si no es diu res)
-  //   mesh prov <n> [addr]     donar-li una adreça d'aquesta xarxa
-  //   mesh nodes               qui és dins la xarxa d'aquesta placa
-  if (strncmp(line, "mesh", 4) == 0 && (line[4] == '\0' || line[4] == ' ')) {
-    char words[4][kWordCap];
-    size_t count = 0;
-    if (!read_words(line + 4, words, 4, count)) return false;
-    if (!mesh::available()) {
-      out("mesh: this build has no Bluetooth Mesh in it\r\n");
-      return true;
-    }
-    if (count == 0) {
-      out(mesh::is_up() ? "mesh: the stack is up\r\n" : "mesh: off\r\n");
-      if (mesh::provisioned()) {
-        char address[64];
-        snprintf(address, sizeof(address), "  this node is 0x%04X of a network\r\n",
-                 static_cast<unsigned>(mesh::address()));
-        out(address);
-      } else if (mesh::is_up()) {
-        out("  and it has no network of its own yet: `mesh key` makes one\r\n");
-      } else {
-        out("  mesh on brings it up; `mesh key` gives it a network of its own\r\n");
-      }
-      if (mesh::can_keep_the_keys()) {
-        out(mesh::has_the_network() ? "  this board is the provisioner of that network (`mesh key show`)\r\n"
-                                    : "  and this build can keep the keys of a network: `mesh key`\r\n");
-      } else {
-        out("  this build is a node only: a phone has to provision it\r\n");
-      }
-      return true;
-    }
-    if (strcmp(words[0], "on") == 0 && count == 1) {
-      if (mesh::is_up()) {
-        out("mesh: the stack is already up\r\n");
-        return true;
-      }
-      if (bt::is_on()) {
-        out("mesh: the Bluetooth keyboard has the radio; turn it off first (cfg bt off)\r\n");
-        return true;
-      }
-      if (!mesh::start()) {
-        out("mesh: the stack did not come up, and the reason is in the log\r\n");
-        return true;
-      }
-      // **Una pila enlaire sense claus és un provisionador esperant-les** (0.190.218), i això no és un error: és el primer pas.
-      out(mesh::provisioned() ? "mesh: the provisioner is up with its network, watching for devices\r\n"
-                              : "mesh: the stack is up and it has no network yet: `mesh key` makes one\r\n");
-      return true;
-    }
-    if (strcmp(words[0], "off") == 0 && count == 1) {
-      mesh::stop();
-      out("mesh: the stack is down\r\n");
-      return true;
-    }
-    if (strcmp(words[0], "key") == 0 && count <= 3) {
-      if (!mesh::can_keep_the_keys()) {
-        out("mesh: this build cannot keep the keys of a network (it has no provisioner in it)\r\n");
-        return true;
-      }
-      if (count == 2 && strcmp(words[1], "show") == 0) {
-        uint8_t net[16] = {0};
-        uint8_t app[16] = {0};
-        if (!mesh::network_keys(net, app)) {
-          out("mesh: this board has no keys yet (`mesh key` makes one, or `mesh key <net> <app>`)\r\n");
-          return true;
-        }
-        out("mesh: the network of this board\r\n");
-        print_key("net", net);
-        print_key("app", app);
-        out("  sixteen bytes each with no checksum: what is written here is the key, and it is the whole network\r\n");
-        return true;
-      }
-      // **Les claus necessiten la pila enlaire** (0.190.218): desar una clau és un missatge a la tasca `btc`, que neix amb la pila (docs/50).
-      if (!mesh::is_up()) {
-        if (bt::is_on()) {
-          out("mesh: the Bluetooth keyboard has the radio; turn it off first (cfg bt off)\r\n");
-          return true;
-        }
-        if (!mesh::start()) {
-          out("mesh: the stack did not come up, and the reason is in the log\r\n");
-          return true;
-        }
-      }
-      uint8_t net[16] = {0};
-      uint8_t app[16] = {0};
-      if (count == 1) {
-        if (!mesh::make_keys(net, app)) {
-          out("mesh: the board did not take the keys (the log says why)\r\n");
-          return true;
-        }
-        out("mesh: this board has a network of its own, and the keys are new\r\n");
-      } else {
-        // **Les claus que dóna l'amo, o les que ja hi ha** (0.190.218): una clau sola no fa xarxa —el mesh en vol una de xarxa i una
-        // d'aplicació—, o sigui que si només se'n dóna una es queda la que ja hi era i si no n'hi ha es diu què falta (docs/30).
-        if (!mesh::key_from_text(words[1], net)) {
-          usage_out("usage: mesh key [show|<net> <app>]   (thirty-two hex digits each)\r\n");
-          return false;
-        }
-        if (count == 3) {
-          if (!mesh::key_from_text(words[2], app)) {
-            usage_out("usage: mesh key [show|<net> <app>]   (thirty-two hex digits each)\r\n");
-            return false;
-          }
-        } else {
-          uint8_t there[16] = {0};
-          if (!mesh::network_keys(there, app)) {
-            out("mesh: a network needs both keys and this board has no application key to keep\r\n");
-            usage_out("usage: mesh key <net> <app>   (thirty-two hex digits each)\r\n");
-            return false;
-          }
-        }
-        if (!mesh::own_the_network(net, app)) {
-          out("mesh: the board did not take the keys (the log says why)\r\n");
-          return true;
-        }
-        out("mesh: this board has the network those keys make, and it is watching for devices\r\n");
-      }
-      print_key("net", net);
-      print_key("app", app);
-      out("  write them down: a key lost is a network to provision again\r\n");
-      return true;
-    }
-    if (strcmp(words[0], "find") == 0 && count <= 2) {
-      if (!mesh::can_keep_the_keys()) {
-        out("mesh: this build cannot look for devices (it has no provisioner in it)\r\n");
-        return true;
-      }
-      if (!mesh::has_the_network()) {
-        out("mesh: this board has no network yet: `mesh key` first\r\n");
-        return true;
-      }
-      if (!mesh::is_up()) {
-        out("mesh: the stack is not up: `mesh on` first\r\n");
-        return true;
-      }
-      // **Deu segons de séquia, i fins a dos minuts si es demana** (0.190.218): qui escolta espera, i el prompt ho diu abans en lloc de
-      // quedar-se mut (docs/30).
-      uint32_t seconds = 10;
-      if (count == 2) {
-        const long asked = strtol(words[1], nullptr, 0);
-        if (asked > 0 && asked <= 120) seconds = static_cast<uint32_t>(asked);
-      }
-      char said[96];
-      snprintf(said, sizeof(said), "mesh: listening for %u second(s) to the devices that are in no network ...\r\n",
-               static_cast<unsigned>(seconds));
-      out(said);
-      const int heard = mesh::watch(seconds * 1000);
-      if (heard == 0) {
-        out("mesh: nothing was heard; bring it closer, or listen for longer (mesh find 30)\r\n");
-        return true;
-      }
-      snprintf(said, sizeof(said), "mesh: %d device(s) said they are in no network\r\n", heard);
-      out(said);
-      for (int i = 0; i < heard; ++i) {
-        uint8_t uuid[16] = {0};
-        int rssi = 0;
-        if (!mesh::heard_at(i, uuid, &rssi)) continue;
-        char label[24];
-        snprintf(label, sizeof(label), "#%d %d dBm", i, rssi);
-        print_key(label, uuid);
-      }
-      out("  `mesh prov <n>` gives one of them an address of this network\r\n");
-      return true;
-    }
-    if (strcmp(words[0], "prov") == 0 && count >= 2 && count <= 3) {
-      if (!mesh::can_keep_the_keys()) {
-        out("mesh: this build cannot provision (it has no provisioner in it)\r\n");
-        return true;
-      }
-      if (!mesh::has_the_network()) {
-        out("mesh: this board has no network yet: `mesh key` first\r\n");
-        return true;
-      }
-      if (!mesh::is_up()) {
-        out("mesh: the stack is not up: `mesh on` first\r\n");
-        return true;
-      }
-      const int index = atoi(words[1]);
-      const uint16_t address = (count == 3) ? static_cast<uint16_t>(strtoul(words[2], nullptr, 0)) : 0;
-      uint16_t given = 0;
-      if (!mesh::provision(index, address, &given)) {
-        out("mesh: that device was not taken; the index is the one `mesh find` printed\r\n");
-        return true;
-      }
-      char said[112];
-      snprintf(said, sizeof(said), "mesh: device #%d gets 0x%04X; it takes a moment, and the log says when it is in\r\n", index,
-               static_cast<unsigned>(given));
-      out(said);
-      return true;
-    }
-    if (strcmp(words[0], "nodes") == 0 && count == 1) {
-      if (!mesh::can_keep_the_keys()) {
-        out("mesh: this build keeps no devices (it has no provisioner in it)\r\n");
-        return true;
-      }
-      uint16_t addresses[16];
-      const int have = mesh::known(addresses, 16);
-      if (have == 0) {
-        out("mesh: no device is in this board's network yet (`mesh find`, then `mesh prov`)\r\n");
-        return true;
-      }
-      char said[64];
-      snprintf(said, sizeof(said), "mesh: %d device(s) in this board's network\r\n", have);
-      out(said);
-      for (int i = 0; i < have; ++i) {
-        snprintf(said, sizeof(said), "  0x%04X\r\n", static_cast<unsigned>(addresses[i]));
-        out(said);
-      }
-      return true;
-    }
-    usage_out("usage: mesh [on|off] | mesh key [show|<net> <app>] | mesh find [seconds] | mesh prov <n> [<addr>] | mesh nodes\r\n");
-    return false;
-  }
   if (strncmp(line, "bt", 2) == 0 && (line[2] == '\0' || line[2] == ' ')) {
     char words[5][kWordCap];
     size_t count = 0;
@@ -11044,14 +10890,14 @@ uint32_t session_dropped(uint8_t id) {
 const char* const kCommandNames[] = {
     // **En l'ordre de `help`, i amb el que hi ha de debò** (0.192.91): the list had eighteen words that no hand of this shell
     // answered —`battery`, `touch`, `imu`, `cd`, `rm`, `date`, `tz`, `fonts`…, que són **apps** i no comandes— i li'n faltaven nou de
-    // les que sí (`bt`, `power`, `mesh`, `open`, `http`, `verbose`, `button`, `exit`, `logout`): el tabulador oferia el que no existeix
+    // les que sí (`bt`, `power`, `gps`, `open`, `http`, `verbose`, `button`, `exit`, `logout`): el tabulador oferia el que no existeix
     // i amagava el que existeix. Ara la llista és la de `help`, en el seu ordre, i la prova és que les dues es poden comparar
     // (docs/30, docs/45).
     "help",     "version",  "caps",     "mem",      "sessions",
     "apps",     "mounts",   "cfg",      "splash",   "screenshot",
     "panel",    "rotate",   "run",      "kill",     "home",
     "wifi",     "provision", "bt",       "ntp",      "http",
-    "repo",     "alarm",    "mesh",     "load",
+    "repo",     "alarm",    "load",
 #if LUNOK_MEMORY_GUARDS
     "heapguard",
 #endif

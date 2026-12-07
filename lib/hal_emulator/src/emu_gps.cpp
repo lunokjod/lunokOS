@@ -100,9 +100,11 @@ void FakeGps::walk_to(uint32_t ms) {
   const uint32_t awake = (ms > on_ms_) ? (ms - on_ms_) : 0;
   const int32_t done_cm = static_cast<int32_t>(awake) * kStepCmPerSecond / 1000;
   // Un grau de latitud són 111 320 m i un de longitud, a aquesta latitud, uns 83 600 m: el que cal per convertir els centímetres
-  // del camí en dècimes de grau (docs/50).
-  const int32_t lat_e7 = kStartLatE7 + static_cast<int32_t>(static_cast<int64_t>(done_cm) * 10000 / 11132000);
-  const int32_t lon_e7 = kStartLonE7 + static_cast<int32_t>(static_cast<int64_t>(done_cm) * 10000 / 8360000);
+  // del camí en **set xifres** de grau, que són les del camp `*_e7` i no unes dècimes (docs/50). Amb deu mil el passeig anava
+  // cent vegades més a poc a poc del que diu el comentari de dalt, i una placa que no es mou de la taula semblava quieta quan
+  // havia de fer set metres cada cinc segons (docs/85).
+  const int32_t lat_e7 = kStartLatE7 + static_cast<int32_t>(static_cast<int64_t>(done_cm) * 10000000 / 11132000);
+  const int32_t lon_e7 = kStartLonE7 + static_cast<int32_t>(static_cast<int64_t>(done_cm) * 10000000 / 8360000);
   fix_.lat_e7 = lat_e7;
   fix_.lon_e7 = lon_e7;
   // L'altitud de la plaça, que és el que dona un mapa: 12 m sobre el nivell del mar, i el geoide d'aquesta zona, 51 m.
@@ -123,14 +125,17 @@ void FakeGps::walk_to(uint32_t ms) {
   fix_.satellites_used = used;
   fix_.valid = (awake > kWakeUpMs) && (used >= 4);
   if (fix_.valid) fix_.ms_since_a_fix = 0;
-  // **L'hora del cel**: la del model, que compta amb el rellotge de la placa i va en UTC. El receptor la dona amb centèsims.
+  // **L'hora del cel**: la del model, que compta amb el rellotge de la placa i va en UTC. El receptor la dona amb centèsims, i el
+  // minut i l'hora **giren com giren de debò**: un cel que digués sempre el mateix minut no és un cel, i el rellotge de la placa
+  // que se'n refia tornava enrere cada volta que es resincronitzava (docs/85).
+  const uint32_t secs = awake / 1000;
   fix_.time.valid = fix_.valid;
   fix_.time.year = kYear;
   fix_.time.month = kMonth;
   fix_.time.day = kDay;
-  fix_.time.hour = kHour;
-  fix_.time.minute = kMinute;
-  fix_.time.second = static_cast<uint8_t>((awake / 1000) % 60);
+  fix_.time.hour = static_cast<uint8_t>((kHour + (kMinute + secs / 60) / 60) % 24);
+  fix_.time.minute = static_cast<uint8_t>((kMinute + secs / 60) % 60);
+  fix_.time.second = static_cast<uint8_t>(secs % 60);
   fix_.time.hundredths = static_cast<uint8_t>((awake / 10) % 100);
 }
 

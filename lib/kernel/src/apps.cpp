@@ -360,7 +360,14 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
       if (why != nullptr) {
         out.needs_here = false;
         snprintf(out.lacks, sizeof(out.lacks), "%s", what);
-        snprintf(out.why_not, sizeof(out.why_not), "%s", why);
+        // **El nom de la peça i no «maquinari»** (1.0.19): a page refused for a glass says `needs display and this board has not got it`,
+        // perquè una persona sàpiga què busca i no hagi d'endevinar-ho (docs/40, docs/50). Les dues que tenen la seva pròpia frase —el
+        // sabor del firmware i la ràdio— la conserven, que és la que diu quina banda cal gravar.
+        if (strcmp(what, "a2dp") == 0 || strcmp(what, "bluetooth") == 0) {
+          snprintf(out.why_not, sizeof(out.why_not), "%s", why);
+        } else {
+          snprintf(out.why_not, sizeof(out.why_not), "needs %s and this board has not got it", what);
+        }
         break;
       }
     }

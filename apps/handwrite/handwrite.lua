@@ -16,11 +16,6 @@
 -- (una paraula que ensenyi només les lletres que hi surten deixa mitja llengua sense entrenar). Les lletres amb accent són bytes
 -- solts, com a tot aquest sistema (docs/30).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('handwrite: this board has no glass')
-  return
-end
 if hand == nil then
   console.print('handwrite: this build has no hand model')
   return
@@ -54,7 +49,6 @@ local kPenRadius = 10
 -- fi, fes-lo mes gruixut»*): a one-pixel frame in the middle grey was a frame a person had to look for; what is drawn now is six
 -- pixels of ink, one frame inside the other (docs/30, docs/85).
 local kFramePx = 6
-
 
 -- **Els caràcters d'una zona, en l'ordre en què s'ensenyen**: the letters of Catalan —the twenty-six and the eight with a mark,
 -- which are one byte each in this system— i els símbols de la segona zona, que és la que la banda ensenya a l'altre panell.

@@ -45,6 +45,15 @@ bool set_waveform(const char* name);
 // **El nom de la forma d'ona que hi ha en aquest índex, o res quan s'han acabat** (0.190.135): el prompt les llista amb això.
 const char* waveform_at(uint8_t index, uint8_t* modes = nullptr, uint8_t* ranges = nullptr);
 
+// **La temperatura del rang de la forma d'ona** (1.0.12): the table of a panel is split by temperature and epdiy asks for one on
+// every paint; `panel temp` says which one is in use, holds a number when a person wants to compare two ranges, and lets the glass
+// take the measurement back (docs/30, docs/50).
+int temperature();
+bool temperature_is_measured();
+bool temperature_is_held();
+bool set_temperature(int celsius);
+bool clear_temperature();
+
 // **Com s'envien els píxels al controlador** (0.189.66): tres maneres —una transacció per fila, bursts, o un bit per píxel— que
 // el vidre tria i que el prompt canvia amb `panel flush`. La que el vidre no sàpiga fer es refusa i es diu (docs/50).
 hal::FlushStyle flush_style();

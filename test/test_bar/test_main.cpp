@@ -595,6 +595,8 @@ static void test_the_icons_have_the_ink_the_bar_places_them_by() {
       kernel::bar_icons::kBluetooth,
       kernel::bar_icons::kHourglass,
       kernel::bar_icons::kAlarm,
+      // **La mira del GPS** (1.0.12): vint-i-cinc de costat, que és la seva anella de nou i les quatre marques de tres.
+      kernel::bar_icons::kGps,
   };
   static const char* kWhat[] = {
       "the fan of the wifi",
@@ -602,6 +604,7 @@ static void test_the_icons_have_the_ink_the_bar_places_them_by() {
       "the rune of the bluetooth",
       "the hourglass",
       "the bell of the alarm",
+      "the sight of the gps",
   };
   // A box of its own, in the middle of the glass, so nothing of the strip is in the count.
   const uint16_t at_x = 200;

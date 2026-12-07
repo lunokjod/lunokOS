@@ -80,6 +80,15 @@ bool lock_on();
 // (docs/30, docs/60).
 bool gps_sync();
 bool set_gps_sync(bool on);
+// **I si el receptor ha d'estar encès** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla … un botó com el del
+// bluetooth i wifi es el camí»*): la paraula desada (`cfg/gps`) i el mòdul de debò, com `wifi_on`. Encendre'l vol dir que el sistema
+// llegeix el cel i escriu la posició a la targeta encara que cap app el demani, i apagar-lo és el que fa que el vigilant del `gps` deixi
+// de provar-ho (docs/30, docs/50).
+bool gps_on();
+// Contesta si la paraula ha quedat com es demanava; un receptor que no contesta ara el torna a provar el vigilant.
+bool set_gps_on(bool on);
+bool gps_on();
+bool set_gps_on(bool on);
 bool set_lock_on(bool on);
 
 // **Els minuts sense tocar res** abans que la pàgina de bloqueig surti: five, ten or fifteen and nothing else, perquè és una
@@ -144,14 +153,6 @@ bool set_ansi(bool on);
 // Contesta si la ràdio ha quedat com es demanava; el que la botiga n'hagi fet és al registre (`NVS`, docs/70).
 bool set_wifi_on(bool on);
 
-// **Les dues claus de la xarxa de Bluetooth Mesh** (0.190.218, l'amo: *«no puc provisionar jo manualment la clau del mesh per linia de
-// comandaments, com amb el wifi?»*): trenta-dos dígits hexadecimals cada una, guardades perquè una placa que s'ha fet la seva xarxa la torni a
-// tenir quan es reiniciï. La de xarxa és la que mana la xarxa; la d'aplicació és la que fa que els models es puguin parlar, i per això es
-// desen juntes: una clau de xarxa sense la d'aplicació és una xarxa on ningú no diu res (docs/30, docs/50, docs/70). La cadena buida vol dir
-// que aquesta placa no ha fet mai `mesh key`.
-const char* mesh_net_key();
-const char* mesh_app_key();
-bool set_mesh_keys(const char* net, const char* app);
 // **La consola com a porta de la becaina** (0.190.147, l'amo: *«Posa un toggle a Settings->Battery que doni la opció a "Wake from
 // UART"»*): encès de sèrie —el prompt és l'única manera de parlar amb una placa sense teclat— i apagat per a qui vulgui que les esperes
 // només les desfaci un dit (docs/30, docs/50, docs/60).

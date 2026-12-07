@@ -61,6 +61,14 @@ class T5Gauge {
   // (docs/50, docs/95).
   bool write_the_maker_profile();
 
+  // **La temperatura de la cel·la, en graus sencers** (1.0.12): `Temperature()` del BQ27220 a 0x06, en dècimes de kelvin, que és el
+  // que el fabricant mateix imprimeix (`getTemperature() / 10.0` al seu exemple i `ui_battery_27220_get_temperature()` al seu
+  // firmware). **És el termòmetre que aquesta placa té** i el que el panell fa servir per triar el rang de la forma d'ona: the cell
+  // sits on the board next to the glass, it is a number the chip tabulates, and it does not move with what the processor is doing —
+  // which the die of the chip does—. It is a **proxy** and the docs say so; `panel temp <c>` en té un de posat a mà (docs/50, docs/95).
+  // False is a gauge that does not answer or a number outside what a lithium cell can say.
+  bool cell_celsius(int& celsius);
+
   // **Si hi ha un cable a dins** (0.190.272, corregit a la 1.0.3): `VBUS_STAT` del REG0B —001 un amfitrió USB i 010 un adaptador—, que
   // és **un estat de l'entrada** i cau sol quan el cable marxa. És la pregunta que el fabricant fa abans d'apagar res —el seu exemple de
   // `shutdown` ho diu amb totes les paraules: *«The shutdown function can only be used when the battery is connected alone, and cannot be

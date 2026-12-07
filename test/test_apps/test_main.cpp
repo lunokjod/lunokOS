@@ -617,6 +617,16 @@ void pump_captured(int turns, char* out, size_t cap, const char* line = nullptr,
   }
 }
 
+// **La clau del panell és de la persona, i aquests casos en són** (1.0.16, 1.0.19): no job of the radio starts with the key of the
+// panel closed —the refusal is `E_NORADIO` and not a radio that seems broken—, o sigui que una prova que parla amb la xarxa obre la
+// clau primer, which is the first thing a person does at the panel. It is a setting of the board and it stays open for the whole
+// case, which is what the key means (docs/30, docs/50).
+void open_the_wifi_key() {
+  char said[512];
+  pump_captured(20, said, sizeof(said), "cfg wifi on");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::cfg::wifi_on(), "the Wi-Fi key of the panel did not open");
+}
+
 // The console of a call that is not a command: a boot that brings an app back is a
 // function and not a line of the shell, and what it says has to be read too.
 // **A capture is a capture of the log, and the log's mirror is asked for here** (0.169.2): an app test turns the mirror off
@@ -846,6 +856,97 @@ void test_an_administrator_walks_the_disk_and_an_app_does_not(void) {
   storage->remove("/apps/xadmin/app.lua");
   storage->remove("/apps/xadmin/manifest.json");
   storage->remove("/apps/xadmin");
+}
+
+// **Una carpeta se'n va amb tot el que té, i un muntatge no és una carpeta** (1.0.12): `fs.measure` is the walk of `rm -r`
+// with the removal taken out and `fs.remove_all` is that same walk, which is what the page of Files asks before a delete and
+// what it calls when the person says yes. The case says three things: the two numbers agree —what was there is what went—, a
+// file is not a folder to this door, and **the root of a mount is not one either**, or choosing the row of the card at the
+// root of Files would have emptied the card (docs/30, docs/70).
+void test_a_folder_goes_with_what_it_has_and_a_mount_is_not_a_folder(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/prueba/dos.txt");
+  storage->remove("/prueba/sub/dos.txt");
+  storage->remove("/prueba/sub");
+  storage->remove("/prueba/uno.txt");
+  storage->remove("/prueba");
+  storage->mkdir("/prueba");
+  storage->mkdir("/prueba/sub");
+  TEST_ASSERT_TRUE(write_text(storage, "/prueba/uno.txt", "1"));
+  TEST_ASSERT_TRUE(write_text(storage, "/prueba/sub/dos.txt", "22"));
+
+  // **El terreny de l'app comença net**: a case that died in the middle leaves a file of its own in `/data/xgone`, and the
+  // numbers this case reads would be about that run and not about this one (docs/85).
+  storage->remove("/data/xgone/fotos/sub/b.txt");
+  storage->remove("/data/xgone/fotos/sub");
+  storage->remove("/data/xgone/fotos/a.txt");
+  storage->remove("/data/xgone/fotos");
+  storage->remove("/data/xgone/keep.txt");
+  storage->remove("/data/xgone");
+
+  const char* source =
+      "local ground = fs.data()\n"
+      "fs.mkdir(ground)\n"
+      "console.print('ground ' .. ground)\n"
+      "fs.mkdir(fs.data('fotos/sub'))\n"
+      "fs.write(fs.data('fotos/a.txt'), 'aa')\n"
+      "fs.write(fs.data('fotos/sub/b.txt'), 'bbb')\n"
+      "local m = fs.measure(fs.data('fotos'))\n"
+      "console.print('before ' .. m.files .. ' ' .. m.folders .. ' ' .. m.bytes)\n"
+      "local gone = fs.remove_all(fs.data('fotos'))\n"
+      "console.print('gone ' .. gone.files .. ' ' .. gone.folders .. ' ' .. gone.bytes)\n"
+      "console.print('left ' .. #fs.list(ground))\n"
+      "fs.write(fs.data('keep.txt'), 'kk')\n"
+      "local file, nofile = fs.remove_all(fs.data('keep.txt'))\n"
+      "console.print('file ' .. tostring(file) .. ' ' .. tostring(nofile and nofile.code))\n"
+      "console.print('kept ' .. tostring(fs.read(fs.data('keep.txt'))))\n";
+  storage->remove("/apps/xgone");
+  TEST_ASSERT_TRUE(add_app(storage, "xgone",
+                           "{\"title\":\"Gone\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           source));
+
+  // **Els dos comptes són el mateix número**: el que hi havia és el que ha anat, i el que queda al terreny és un fitxer
+  // —el `keep.txt`— i no la carpeta.
+  TEST_ASSERT_TRUE(run_captured("run xgone", g_out, sizeof(g_out)));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "before 2 1 5"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gone 2 1 5"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "left 0"), g_out);
+  // **I un fitxer no és aquesta porta**: `fs.remove` el pren, i aquí contesta `E_INVAL` sense tocar-lo.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "file nil E_INVAL"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "kept kk"), g_out);
+
+  // **L'administrador sí que camina l'arbre**: la carpeta que no és de ningú se'n va amb el que té, i el **muntatge** de la
+  // flash es refusa amb `E_INVAL` i la flash hi és després —la prova és la manifest d'una app, que no s'hauria pogut llegir.
+  const char* admins =
+      "local tree = fs.remove_all('/littlefs/prueba')\n"
+      "console.print('tree ' .. tree.files .. ' ' .. tree.folders .. ' ' .. tree.bytes)\n"
+      "local mount, nomount = fs.remove_all('/littlefs')\n"
+      "console.print('mount ' .. tostring(mount) .. ' ' .. tostring(nomount and nomount.code))\n"
+      "local manifest = fs.read('/apps/xgone/manifest.json')\n"
+      "console.print('still ' .. tostring(manifest ~= nil))\n";
+  storage->remove("/apps/xmount");
+  TEST_ASSERT_TRUE(add_app(storage, "xmount",
+                           "{\"title\":\"Mount\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"admin\",\"console\",\"fs\",\"sys\"]}",
+                           admins));
+  TEST_ASSERT_TRUE(run_captured("run xmount", g_out, sizeof(g_out)));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tree 2 1 3"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mount nil E_INVAL"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "still true"), g_out);
+
+  hal::Stat alive;
+  TEST_ASSERT_TRUE_MESSAGE(storage->stat("/apps/xgone/manifest.json", alive), "the flash went with the mount");
+
+  storage->remove("/data/xgone/keep.txt");
+  storage->remove("/data/xgone");
+  storage->remove("/apps/xgone/app.lua");
+  storage->remove("/apps/xgone/manifest.json");
+  storage->remove("/apps/xgone");
+  storage->remove("/apps/xmount/app.lua");
+  storage->remove("/apps/xmount/manifest.json");
+  storage->remove("/apps/xmount");
 }
 
 // **Qui obre un fitxer, preguntat als manifests** (0.190.257): the browser of this system does not keep a table of extensions
@@ -1580,18 +1681,12 @@ void test_the_queue_of_commands_holds_four_and_the_turn_runs_them(void) {
   TEST_ASSERT_EQUAL_UINT32(0u, static_cast<uint32_t>(kernel::orders::waiting()));
 }
 
-// **La llista de comandes arriba a una app sencera** (0.189.9): the page of the commands of the app `shell` is
-// the kernel's own table —`sys.commands()` answers the same `kCommandNames` that `help` and the prompt read—,
-// so the count, the first word, the last one and a word that is in the middle are what says the list is the
-// list and not a copy that drifted (docs/30, docs/40).
-//
-// The app is on the disk of this run and it is started like any other, so what is measured is the road a person
-// takes: the shell starts an app, the app asks, the answer is printed.
-// **La ràdio espera el marge i el commutador de la persona mana** (0.197.0, l'amo: *«Espera uns 3 de marge, si no reb mes tasques, tanca
-// la wifi»* i *«si la wifi està ON perquè l'han activat manualment, fas la tasca i pares, sense tancar la wifi»*): with a short margin
-// —the door `net::set_the_quiet_ms` exists for this— the board connects, stays while the window is open, lets go when it closes, i amb
-// el commutador obert no deixa anar res (docs/30, docs/75, docs/85).
-void test_the_radio_waits_the_margin_and_the_switch_keeps_it(void) {
+// **La clau del panell és la porta, i el marge és per a una ràdio que algú altre va encendre** (1.0.16, 1.0.19, l'amo: *«Aquests
+// botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»* i *«si la wifi està ON perquè l'han activat
+// manualment, fas la tasca i pares, sense tancar la wifi»*): amb la clau tancada el refús té el seu nom i la ràdio no s'aixeca ni
+// per una feina ni a mà; amb la clau oberta la feina es fa i la ràdio es queda, que és el que la persona ha dit; i en tancar-la,
+// se'n va (docs/30, docs/50, docs/75).
+void test_the_key_of_the_panel_opens_the_radio_and_closing_it_lets_it_go(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
   opts.wifi_absent = false;
@@ -1599,25 +1694,36 @@ void test_the_radio_waits_the_margin_and_the_switch_keeps_it(void) {
   emu::set_options(opts);
   kernel::net::set_the_quiet_ms(300);
   pump_captured(40, g_out, sizeof(g_out), "wifi forget");
-  pump_captured(60, g_out, sizeof(g_out), "wifi add casa secret");
-  // **Connectat, i es queda mentre la finestra és oberta**: the association takes twenty milliseconds and the margin is three hundred, o
-  // sigui que als seixanta encara hi és.
+
+  // **Amb la clau tancada no hi ha ràdio per a ningú**: el refús és `E_NORADIO` i no una ràdio que no respon.
+  TEST_ASSERT_FALSE(kernel::cfg::wifi_on());
+  pump_captured(80, g_out, sizeof(g_out), "wifi add casa secret");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "E_NORADIO"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::net::is_up(), "the key is closed, so the board is on no network");
+  TEST_ASSERT_FALSE_MESSAGE(kernel::net::radio_on(), "the key is closed, so the radio does not come up even by hand");
+
+  // **I amb la clau oberta, la feina es fa i la ràdio es queda mentre la finestra de quietud passa**: és el que la persona ha dit.
+  open_the_wifi_key();
+  pump_captured(80, g_out, sizeof(g_out), "wifi add casa secret");
   TEST_ASSERT_TRUE_MESSAGE(kernel::net::is_up(), "the board is on the network the add gave it");
-  // **Passat el marge es deixa anar**: a radio that nobody asked for and a queue that is empty.
-  pump_captured(500, g_out, sizeof(g_out));
-  TEST_ASSERT_FALSE_MESSAGE(kernel::net::is_up(), "the radio is closed once the margin has passed");
-  // **I amb el commutador obert no es tanca**: `cfg wifi on` is the person saying they want it, o sigui que una feina que s'hi recolza
-  // no l'apaga en acabar (docs/30, docs/50).
-  TEST_ASSERT_TRUE(kernel::net::radio_on());
-  pump_captured(60, g_out, sizeof(g_out), "wifi connect");
-  TEST_ASSERT_TRUE_MESSAGE(kernel::net::is_up(), "the switch is on, so the connection is the person's");
   pump_captured(500, g_out, sizeof(g_out));
   TEST_ASSERT_TRUE_MESSAGE(kernel::net::is_up(), "a job that ends does not close a radio the person asked for");
-  TEST_ASSERT_TRUE(kernel::net::radio_off());
+
+  // **I en tancar-la, se'n va**: la clau mana en els dos sentits.
+  pump_captured(20, g_out, sizeof(g_out), "cfg wifi off");
+  pump_captured(500, g_out, sizeof(g_out));
+  TEST_ASSERT_FALSE_MESSAGE(kernel::net::is_up(), "the key is closed, so the radio is gone");
   kernel::net::set_the_quiet_ms(3000);
   pump_captured(40, g_out, sizeof(g_out), "wifi forget");
 }
 
+// **La llista de comandes arriba a una app sencera** (0.189.9): the page of the commands of the app `shell` is
+// the kernel's own table —`sys.commands()` answers the same `kCommandNames` that `help` and the prompt read—,
+// so the count, the first word, the last one and a word that is in the middle are what says the list is the
+// list and not a copy that drifted (docs/30, docs/40).
+//
+// The app is on the disk of this run and it is started like any other, so what is measured is the road a person
+// takes: the shell starts an app, the app asks, the answer is printed.
 void test_the_commands_of_the_prompt_reach_an_app(void) {
   TEST_ASSERT_TRUE(boot_once());
   TEST_ASSERT_TRUE(run_captured("run words", g_out, sizeof(g_out)));
@@ -2752,6 +2858,7 @@ void test_a_manifest_of_nine_boards_says_it_names_too_many(void) {
   // console and the capture takes it (docs/30).
   kernel::log_echo(true);
 
+  open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "apps");
   // **The app is not an app** —a list of boards with one of them left out would say it runs where it does not— **and the
   // line says the reason that is true**: nine boards, eight carried (docs/40).
@@ -3464,6 +3571,7 @@ void test_an_app_connects_without_stopping_the_kernel(void) {
   opts.wifi_ms = 200;
   opts.wifi_absent = false;
   emu::set_options(opts);
+  open_the_wifi_key();
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -3497,6 +3605,7 @@ void test_net_connect_gives_up_at_the_deadline(void) {
   opts.wifi_ms = 300;
   opts.wifi_absent = false;
   emu::set_options(opts);
+  open_the_wifi_key();
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -3528,6 +3637,7 @@ void test_a_second_connect_says_busy(void) {
   opts.wifi_ms = 100;
   opts.wifi_absent = false;
   emu::set_options(opts);
+  open_the_wifi_key();
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -3834,6 +3944,7 @@ void test_the_wifi_command_scans_and_lists_the_networks(void) {
   opts.prov_ssid = "casa";
   emu::set_options(opts);
 
+  open_the_wifi_key();
   pump_captured(300, g_out, sizeof(g_out), "wifi scan");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "networks: 2"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "1) casa"), g_out);
@@ -3876,6 +3987,7 @@ void test_a_network_with_no_name_is_listed_as_hidden(void) {
   opts.prov_ssid = "";
   emu::set_options(opts);
 
+  open_the_wifi_key();
   pump_captured(300, g_out, sizeof(g_out), "wifi scan");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "networks: 1"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "1) (hidden network)"), g_out);
@@ -3902,6 +4014,7 @@ void test_a_scan_that_finds_nothing_answers_zero(void) {
                            "{\"title\":\"Zero\",\"version\":\"0.1.0\","
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            "console.print('found: ' .. tostring(net.scan(2000):await()))\n"));
+  open_the_wifi_key();
   TEST_ASSERT_TRUE(run_captured("run zeronet", g_out, sizeof(g_out)));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "found: 0"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "found: true"), g_out);
@@ -3921,6 +4034,7 @@ void test_the_wifi_command_adds_and_forgets_a_network(void) {
   opts.wifi_absent = false;
   opts.wifi_ms = 100;
   emu::set_options(opts);
+  open_the_wifi_key();
 
   // Whatever ran before, this test starts from a board with no network.
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
@@ -3935,17 +4049,17 @@ void test_the_wifi_command_adds_and_forgets_a_network(void) {
 
   pump_captured(20, g_out, sizeof(g_out), "wifi");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "network: casa"), g_out);
-  // **I la ràdio encara hi és, que és el marge dels tres segons** (0.197.0, l'amo: *«Espera uns 3 de marge, si no reb mes tasques, tanca
-  // la wifi»*): with no margin the radio was closed on the first empty turn, and that is what made a second job pay a second
-  // association —and `wifi connect` look like it dropped at once— (docs/30, docs/75).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "state: up"), g_out);
-  // **I el marge passa i es tanca**, amb la finestra escurçada per a la prova, que és el que la porta `net::set_the_quiet_ms` hi és.
-  kernel::net::set_the_quiet_ms(100);
+  // **I el que tanca la ràdio és la clau del panell i no una finestra de quietud** (1.0.16): with the key open the radio is the
+  // person's and a job that ends does not close it; amb la clau tancada se'n va. El marge de 0.197 queda per a una ràdio que una
+  // feina va aixecar tota sola, que avui no existeix (docs/30, docs/75).
+  pump_captured(20, g_out, sizeof(g_out), "cfg wifi off");
   pump_captured(250, g_out, sizeof(g_out));
   pump_captured(20, g_out, sizeof(g_out), "wifi");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "state: off"), g_out);
-  kernel::net::set_the_quiet_ms(3000);
 
+  // **I la llista es buida amb la clau oberta**: `wifi forget` és una feina de la ràdio —esborra també la còpia del driver— i amb la
+  // clau tancada es refusa com qualsevol altra (1.0.16, docs/30).
+  open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "network: none"), g_out);
   pump_captured(20, g_out, sizeof(g_out), "wifi");
@@ -3963,6 +4077,7 @@ void test_wifi_forget_stops_a_job_that_is_running(void) {
   opts.prov_ms = 5000;  // a fake access point that waits for a phone
   emu::set_options(opts);
 
+  open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "network: none"), g_out);
 
@@ -3989,6 +4104,7 @@ void test_the_wifi_command_connects_with_the_stored_network(void) {
   opts.wifi_absent = false;
   opts.wifi_ms = 100;
   emu::set_options(opts);
+  open_the_wifi_key();
 
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(20, g_out, sizeof(g_out), "wifi connect");
@@ -4013,6 +4129,7 @@ void test_three_esc_stop_a_radio_command(void) {
   opts.prov_ms = 5000;
   emu::set_options(opts);
 
+  open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(10, g_out, sizeof(g_out), "provision");
   TEST_ASSERT_TRUE_MESSAGE(kernel::shell::native_running(), g_out);
@@ -4042,6 +4159,7 @@ void test_the_qr_names_the_app_of_the_transport(void) {
   opts.prov_ms = 5000;
   emu::set_options(opts);
 
+  open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
 
   pump_captured(10, g_out, sizeof(g_out), "provision");
@@ -4061,7 +4179,7 @@ void test_the_qr_names_the_app_of_the_transport(void) {
 // The radio is on only while there is something to do: a scan that nobody keeps
 // turns it off when the queue empties, and a network that somebody asked for
 // keeps it on (docs/75).
-void test_a_scan_leaves_the_radio_off(void) {
+void test_a_scan_with_the_key_of_the_panel_closed_never_raises_the_radio(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
   opts.wifi_absent = false;
@@ -4069,9 +4187,13 @@ void test_a_scan_leaves_the_radio_off(void) {
   opts.scan_count = 1;
   emu::set_options(opts);
 
+  // **La clau tancada no aixeca res**: the scan is refused with the name of the key i la ràdio es queda baixa, que és el que una
+  // persona ha dit en tancar-la al panell (docs/30, docs/50). La clau és una paraula desada i pot venir oberta d'un cas abans,
+  // o sigui que aquest el tanca i no ho suposa.
+  pump_captured(20, g_out, sizeof(g_out), "cfg wifi off");
+  TEST_ASSERT_FALSE(kernel::cfg::wifi_on());
   pump_captured(300, g_out, sizeof(g_out), "wifi scan");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "networks: 1"), g_out);
-
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "E_NORADIO"), g_out);
   pump_captured(20, g_out, sizeof(g_out), "wifi");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "state: off"), g_out);
 }
@@ -4086,6 +4208,7 @@ void test_ntp_sets_the_clock(void) {
   opts.wifi_ms = 100;
   opts.now_epoch = 0;  // a board that has never known what day it is
   emu::set_options(opts);
+  open_the_wifi_key();
 
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   // A time server needs a network: the board gets on one first, and it is on it
@@ -4116,6 +4239,7 @@ void test_ntp_without_a_network_is_refused(void) {
   opts.wifi_absent = false;
   opts.wifi_ms = 100;
   emu::set_options(opts);
+  open_the_wifi_key();
 
   // A board with no network stored: `ntp` cannot even get on one.
   // **And the radio is a job that has to end first** (0.152.4): `wifi forget` spends `wifi_ms` —a hundred in this emulator—
@@ -4144,6 +4268,7 @@ void test_the_http_command_downloads_a_page(void) {
   opts.http_status = 200;
   opts.http_body = "una pagina de prova";
   emu::set_options(opts);
+  open_the_wifi_key();
 
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
@@ -4193,6 +4318,7 @@ void test_the_repo_command_shows_the_manifest_of_an_app(void) {
   // (docs/40).
   opts.http_body = "{\"title\":\"Mig\"}";
   emu::set_options(opts);
+  open_the_wifi_key();
   pump_captured(400, g_out, sizeof(g_out), "repo info mija");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "not a usable app: no entry"), g_out);
 
@@ -4320,6 +4446,7 @@ void test_the_repo_command_installs_an_app_with_its_folders(void) {
   emu::set_options(opts);
   TEST_ASSERT_TRUE(install_the_chain(200));
 
+  open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wifi: on the network casa"), g_out);
@@ -4397,6 +4524,7 @@ void test_an_app_with_more_folders_than_a_table_in_ram_carries_is_installed(void
   emu::set_options(opts);
   TEST_ASSERT_TRUE(install_a_wide_app());
 
+  open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wifi: on the network casa"), g_out);
@@ -4473,6 +4601,7 @@ void test_an_install_that_hits_a_404_says_so_and_can_be_tried_again(void) {
   opts.http_body = "not a listing";
   emu::set_options(opts);
 
+  open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wifi: on the network casa"), g_out);
@@ -4549,6 +4678,7 @@ void test_the_http_command_saves_a_page_that_does_not_fit(void) {
   opts.http_ms = 50;
   opts.http_body = big;
   emu::set_options(opts);
+  open_the_wifi_key();
 
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
@@ -4590,6 +4720,7 @@ void test_http_without_a_network_is_refused(void) {
   opts.wifi_absent = false;
   opts.wifi_ms = 100;
   emu::set_options(opts);
+  open_the_wifi_key();
 
   // **The radio is a job and it has to end** (0.152.4): the same twenty milliseconds that `wifi_ms` does not fit, and
   // the `E_BUSY` of a command that arrives in the middle of a forget.
@@ -4614,6 +4745,7 @@ void test_an_app_downloads_a_page(void) {
   opts.http_status = 201;
   opts.http_body = "coses";
   emu::set_options(opts);
+  open_the_wifi_key();
 
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
@@ -5568,6 +5700,7 @@ void test_the_http_command_writes_where_it_is_told(void) {
   opts.http_status = 200;
   opts.http_body = "una pagina de prova";
   emu::set_options(opts);
+  open_the_wifi_key();
 
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
@@ -5632,6 +5765,7 @@ void test_an_app_downloads_a_page_to_a_file(void) {
   opts.http_status = 201;
   opts.http_body = "una pagina";
   emu::set_options(opts);
+  open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   pump_captured(400, g_out, sizeof(g_out), "wifi add casa secret");
 
@@ -5763,6 +5897,7 @@ void test_a_page_on_a_radio_that_is_still_up(void) {
   opts.http_status = 200;
   opts.http_body = "encara hi era";
   emu::set_options(opts);
+  open_the_wifi_key();
 
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   // The command finishes and **nothing is polled after it**, so the radio is
@@ -6199,9 +6334,12 @@ void test_an_app_that_asks_for_a_table_this_build_cannot_make_is_not_listed(void
                            "\"permissions\":[\"a2dp\",\"console\",\"sys\"]}",
                            "console.print('loud here')\n"));
 
-  // **No surt a la llista**: l'app hi és al disc i no hi ha res a fer-hi des d'aquesta placa.
+  // **Surt a la llista amb el seu senyal** (1.0.5, l'amo: *«La comanda apps ha de mostrar totes les apps, però senyalant les no
+  // compatibles»*): the app is on the disk of a person and hiding it was leaving no trace of where it was; el que diu la línia és
+  // què li falta, i la frase sencera és a `apps info` (docs/40).
   pump_captured(20, g_out, sizeof(g_out), "apps");
-  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "loud"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "loud"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[needs a2dp]"), g_out);
 
   // **I el `run` diu quina taula li falta**, que és l'única cosa que una persona pot llegir d'aquest no.
   capture_begin();
@@ -6209,7 +6347,8 @@ void test_an_app_that_asks_for_a_table_this_build_cannot_make_is_not_listed(void
   pump_turns(20);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_FALSE(refused);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "loud needs the `a2dp` table and this build has none"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "loud needs the A2DP source, which only the `m5-atom-lite-bluedroid-idf` band carries"), g_out);
   TEST_ASSERT_FALSE(kernel::app_running());
 
   storage->remove("/apps/loud/app.lua");
@@ -15479,7 +15618,7 @@ void test_only_an_administrator_gets_the_admin_table_and_a_lock(void) {
   TEST_ASSERT_TRUE(add_app(storage, "boss",
                            "{\"title\":\"Boss\",\"version\":\"0.1.0\","
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
-                           "\"permissions\":[\"admin\",\"console\",\"sys\",\"ui\"]}",
+                           "\"permissions\":[\"admin\",\"console\",\"sys\",\"touch\",\"ui\"]}",
                            page));
   pump_captured(20, g_out, sizeof(g_out), "run boss");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "admin is table"), g_out);
@@ -23317,7 +23456,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_an_app_runs_and_writes);
   RUN_TEST(test_the_queue_of_commands_holds_four_and_the_turn_runs_them);
   RUN_TEST(test_the_commands_of_the_prompt_reach_an_app);
-  RUN_TEST(test_the_radio_waits_the_margin_and_the_switch_keeps_it);
+  RUN_TEST(test_the_key_of_the_panel_opens_the_radio_and_closing_it_lets_it_go);
   RUN_TEST(test_a_failing_app_says_why_and_the_shell_survives);
   RUN_TEST(test_the_exit_code_reaches_the_shell);
   RUN_TEST(test_open_hands_the_file_to_the_app);
@@ -23408,7 +23547,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_wifi_command_connects_with_the_stored_network);
   RUN_TEST(test_three_esc_stop_a_radio_command);
   RUN_TEST(test_the_qr_names_the_app_of_the_transport);
-  RUN_TEST(test_a_scan_leaves_the_radio_off);
+  RUN_TEST(test_a_scan_with_the_key_of_the_panel_closed_never_raises_the_radio);
   RUN_TEST(test_ntp_sets_the_clock);
   RUN_TEST(test_ntp_without_a_network_is_refused);
   RUN_TEST(test_the_http_command_downloads_a_page);
@@ -23637,6 +23776,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_eraser_app_empties_the_store_after_the_card_is_accepted);
   RUN_TEST(test_the_eraser_app_empties_the_card_it_may_not_write);
   RUN_TEST(test_an_administrator_walks_the_disk_and_an_app_does_not);
+  RUN_TEST(test_a_folder_goes_with_what_it_has_and_a_mount_is_not_a_folder);
   RUN_TEST(test_the_disk_says_who_opens_a_file);
   RUN_TEST(test_an_app_hands_a_file_to_the_app_it_asked_for);
   RUN_TEST(test_the_files_walks_the_tree_with_a_finger);

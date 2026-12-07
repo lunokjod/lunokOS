@@ -70,6 +70,14 @@ struct FileOps {
   int64_t (*write_atomic)(const char* path, const char* data, size_t len, FsError& err);
   bool (*mkdir)(const char* path, FsError& err);
   bool (*remove)(const char* path, FsError& err);
+  // **Què hi ha dins d'una carpeta, sense tocar-la** (1.0.12, `fs.measure`): the walk an `rm -r` makes with the removal
+  // taken out —how many files, how many folders and how many bytes—, so a page that is about to say what a delete takes
+  // says a number and not "everything inside" (docs/30, docs/70).
+  bool (*measure)(const char* path, uint32_t& files, uint32_t& folders, uint64_t& bytes, FsError& err);
+  // **Una carpeta i tot el que té a dins, enlaire** (1.0.12, `fs.remove_all`): the recursion the prompt's `rm -r` and the
+  // uninstall already had in the kernel, said to an app, answering what went. `fs.remove` is still the door of one file
+  // and of a folder that is empty (docs/30, docs/70).
+  bool (*remove_all)(const char* path, uint32_t& files, uint32_t& folders, uint64_t& bytes, FsError& err);
   bool (*rename)(const char* from, const char* to, FsError& err);
   // **Empty a volume** (0.171.0, docs/70): every file and folder of the mount a path lives on, and how many went. The
   // key-value store is a volume of this call too —`fs.format('/nvs')` erases every key, which is what formatting it
@@ -104,7 +112,9 @@ struct FileOps {
   // system decodes it, fits it into a box of `side` pixels a side and writes it as the packing the glass takes. It is the step a page
   // cannot do itself and it is not a thumbnail: the packed picture goes where it is told, whatever size it already has (docs/30,
   // docs/46, docs/70).
-  bool (*pack)(const char* path, const char* to, int32_t side, const char*& why);
+  // **`gamma` és el to de la conversió** (1.0.12): 1,0 és el gris tal com és i més gran enfosqueix els tons mitjans, que és el que
+  // un mapa de color pàl·lid necessita en un vidre de setze nivells (docs/30, docs/46).
+  bool (*pack)(const char* path, const char* to, int32_t side, float gamma, const char*& why);
 
   // Where the settings go: the unit behind /cfg, which is "sd" or "littlefs". An app
   // does not need to know it —it writes /cfg/... and the kernel decides— but the person
@@ -396,6 +406,11 @@ struct CfgOps {
   // hagués. No és «connectat»: és «la ràdio pot treballar» (docs/30, docs/50).
   bool (*wifi_on)();
   bool (*set_wifi_on)(bool on);
+  // **I el receptor del cel** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla … un botó com el del bluetooth i
+  // wifi es el camí»*): `cfg::gps_on`/`cfg::set_gps_on`, el mateix que `cfg gps on|off`, i el que fa que la icona de la barra i el
+  // registre de la targeta visquin sense cap app oberta (docs/30, docs/50).
+  bool (*gps_on)();
+  bool (*set_gps_on)(bool on);
   // **Què és aquesta placa per a un altre aparell ja no es tria** (0.191.0): `bt_mode`/`set_bt_mode` vivien aquí perquè el mode es desava a
   // la botiga, i la placa publica sempre el teclat i el ratolí; el commutador és `bt_on`/`set_bt_on` i prou (docs/30, docs/50).
   // **El nivell del registre** (0.190.89): the row of the System tab, a word of four —`debug`, `info`, `warn`, `error`— read by the ring

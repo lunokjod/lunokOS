@@ -1,10 +1,11 @@
 {
   "title": "Calculator",
   "author": "@lunokjod",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "entry": "calculator.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["app", "console", "sys", "touch", "ui"],
+  "needs": ["display", "touch"],
   "icon": "res/icon.png",
   "description": "A pocket calculator on the glass: the four operations, the digits, the point and the answer, painted by hand so that a key is a box and not a control."
 }

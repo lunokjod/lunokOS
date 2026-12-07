@@ -1379,12 +1379,6 @@ end
 
 -- ---------------------------------------------------------------- the app
 
-local caps = sys.caps()
-if (caps == nil) or not caps.display then
-  console.print('tetris: this board has no glass')
-  return
-end
-
 -- **Els tres tocs del vidre són d'aquest joc i no del sistema** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake
 -- i qualsevol joc que no el tingui desactivat»*). Un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del sistema
 -- que tanqui la partida al mig; el gest queda a la cua i aquest bucle el deixa caure, perquè només mira `tap` i `drag`. **I tornar

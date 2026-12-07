@@ -32,15 +32,23 @@ Res d'això no s'inventa: si un número no es troba a l'original, no es posa.
     passada amb LANCZOS** (les vores porten els grisos del panell en lloc d'una escala de píxels), la vora és el dibuix —15
     unitats, 2,1 px a 64; amb 8 la reducció se la menja—, i la paleta té nom: cos de 8 a 13, vora a 4, paper a 15.
   - **I per a les marques del sistema no es dibuixa res**: `tools/iconart.py` rasteritza els glifs de **Font Awesome Free
-    5.15.4** (`angle-left`, `times`, `cog`, `redo`, `power-off`, `moon`, `house`, **`lock`** i, des de la 0.190.219, **`bluetooth-b`,
-    `wifi` i `share-alt`**, i des de la 0.192.26 **`pause` i `play`** —les dues dels botons dels jocs—; `--only <nom>` en refà una de
-    sola, que és com es va afegir la casa el 16/11, el candau el 17/11, les tres de la ràdio el 22/11 i les dues dels jocs el 25/11
-    sense tocar les que ja hi eren), els ajusta al 80 % de
+    5.15.4** (`angle-left`, `times`, `cog`, `redo`, `power-off`, `moon`, `house`, **`lock`** i, des de la 0.190.219, **`bluetooth-b`
+    i `wifi`**, i des de la 0.192.26 **`pause` i `play`** —les dues dels botons dels jocs—; `--only <nom>` en refà una de
+    sola, que és com es va afegir la casa el 16/11, el candau el 17/11, les dues de la ràdio el 22/11 i les dues dels jocs el 25/11
+    sense tocar les que ja hi eren —i **`crosshairs`** el 7/12, quan la tercera clau de la ràdio va passar a ser el GPS i el mesh va
+    marxar del sistema: `location-crosshairs`, que seria la germana bona, és de la família de pagament i la Free no en té el glif—, els ajusta al 80 % de
     la caixa i en desa el mestre a `tools/icons/system/` i la icona de 64 a `data/res/icons/`, que és el que el disc porta i el
     que `ui::picture_of_a_mark` llegeix (docs/30, docs/92). **I una marca pot dir la seva família** (0.190.219): Font Awesome té les
     marques comercials a `fa-brands-400.ttf` i no a `fa-solid-900.ttf`, o sigui que el Bluetooth —que és la runa d'una empresa— es busca
     allà, i la taula `MARKS` de `tools/iconart.py` porta la família de cada entrada. **Llicències**: els glifs són SIL OFL 1.1 i les
     icones CC BY 4.0, amb el crèdit al `README`.
+  - **I les divuit del cel de l'app Weather són clipart i alfa** (1.0.12, l'amo: *«Les imatges de weather al costat esquerre de la
+    temperatura surten invertits de color? pots fer les icones tu? usa fonawesome per la base d'icones»*): `tools/make_weather_icons.py`
+    rasteritza `sun`, `moon`, `cloud`, `cloud-sun`, `cloud-moon`, `cloud-showers-heavy`, `cloud-sun-rain`, `cloud-moon-rain`, `bolt`,
+    `snowflake` i `smog` de **Font Awesome Free 5.15.4 (Solid)**, compon les dues que la família no té senceres —**un núvol darrere un
+    altre** pel 04 i **un llamp davant d'un núvol** pel 11, amb el mateix buit de paper entre les parts que la icona del mapa— i en desa
+    **alfa**: tinta on el glif hi és i forat on no. És el que fa que sobre el paper de la pàgina el dibuix sigui tinta sobre paper i no
+    una placa negra, i el que va fer fora els PNG del servei, que eren un núvol **blanc** i no es veien (docs/30, docs/40).
 - **La icona es porta amb el seu màster.** Es copia `tools/icons/<App>.png` a
   `apps/<id>/res/icon-source.png` —el fitxer que es pot tornar a editar— i es converteix amb
   `tools/make_icon.py` a `apps/<id>/res/icon.png`, que és el que el manifest nomena amb
@@ -77,6 +85,10 @@ Res d'això no s'inventa: si un número no es troba a l'original, no es posa.
   - `python3 tools/app_splash.py --icon apps/<id>/res/icon-source.png --title <Títol> --foot lunokOS
     --out apps/<id>/res/splash.png` — 420×520, la icona a 232 px, una ratlla, el títol, `loading...` i
     el peu.
+  - **I el que és una app que no es diu pel nom, amb `--subtitle`** (1.0.14, l'amo: *«Afegeix una splash a Moonlight, que
+    quedi clar que es un package manager»*): una línia espaiada entre el títol i el `loading…`, en la tinta del nom, que és
+    com la targeta de Moonlight diu **`package manager`** abans que res. `--icon` accepta el mestre amb alfa: es compon sobre
+    el paper abans de passar-lo a grisos.
   - **El peu és el nom del sistema**, i és l'única llibertat: el de PaperOS deia `PaperOS` i aquí diu
     `lunokOS` (`--foot PaperOS` dona l'original de tornada). La mida no es toca: l'artwork és el mateix
     i l'aspecte que l'amo va triar allà és el que ha de veure's aquí.

@@ -1,10 +1,11 @@
 {
   "title": "Timeclock",
   "author": "@lunokjod",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "entry": "timeclock.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["app", "button", "console", "fs", "sys", "time", "ui"],
+  "needs": ["display"],
   "icon": "res/icon.png",
   "description": "A time clock: start, pause and end, as three marks of the app's own face.\nWork, rests, a note on each mark and the week's chart."
 }

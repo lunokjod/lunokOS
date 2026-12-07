@@ -14,12 +14,6 @@
 -- the app's own file (`fs.data('game.txt')`) and come back where they were —a partida is data and a restart keeps it—; the cell
 -- with the ring and the pencil switch are the shape of the page and go to `sys.session('state', 1024)`.
 
-local board = sys.caps()
-if not board.display then
-  console.print('sudoku: this board has no glass')
-  return
-end
-
 -- **Els tres tocs no tanquen una partida** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake i qualsevol joc que no
 -- el tingui desactivat»*): the page reads every tap, so the gesture is hers and the ways out are the middle key and the card of the
 -- system (docs/30).

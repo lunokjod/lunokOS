@@ -12,12 +12,6 @@
 -- **La partida és dada i la casella triada és la forma** (docs/30, docs/45): the digits live in `fs.data('game.txt')` and come back
 -- where they were; the cell with the ring goes to `sys.session('state', 1024)`.
 
-local board = sys.caps()
-if not board.display then
-  console.print('kakuro: this board has no glass')
-  return
-end
-
 -- **Els tres tocs no tanquen una partida** (0.190.254): the page reads every tap, so the gesture is hers.
 if touch ~= nil and touch.triple_tap_close ~= nil then touch.triple_tap_close(false) end
 

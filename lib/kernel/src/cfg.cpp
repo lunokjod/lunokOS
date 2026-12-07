@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "kernel/calendar.h"
+#include "kernel/gps.h"
 #include "kernel/log.h"
 #include "kernel/net.h"
 #include "kernel/power.h"
@@ -113,18 +114,16 @@ const uint8_t kVolumeDefault = 25;
 // s'inicialitza»*): el mateix parell de coses que `cfg bt` —una paraula desada i la ràdio de debò—, perquè el commutador de la targeta de la
 // barra no ha de ser una cosa i el prompt una altra (docs/30, docs/50).
 const char kWifiKey[] = "wifi";
+// **El receptor del cel, encès o apagat** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla (el sistema rebent
+// linies nemea i guardant-lo a l'SD com et vaig dir que fessis) un botó com el del bluetooth i wifi es el camí»*): the same pair of
+// things as `cfg wifi` —a word in the store and the module de debò—, and it is remembered across a reboot because a receiver that a
+// person turned on for a journey has to be on the next morning without anyone asking (docs/30, docs/50).
+const char kGpsKey[] = "gps";
 // **El color i el cursor, encesos o apagats** (0.190.226, l'amo: *«afegeix la comanda ansi on/off (totes les sortides tenen ansi, però amb
 // aquesta opció es filtra abans d'enviar a la línia)»*): el codi porta els codis sempre i aquesta paraula decideix si passen pel filtre que
 // els treu. Neix **encesa** —la font té els codis i el que no els entén els perd— i l'arrencada la posa a `off` sola quan el terminal de
 // l'altre cap no els contesta (docs/30, docs/50).
 const char kAnsiKey[] = "ansi";
-// **Les dues claus del mesh** (0.190.218): trenta-dos dígits hexadecimals cada una, perquè el registre les ha de poder dir i una persona les ha
-// de poder copiar a un altre lloc. Sense això, una placa que s'ha fet la seva xarxa la perdria a cada reiniciada i tornaria a demanar `mesh
-// key` —i una xarxa que canvia de clau a cada arrencada no és una xarxa (docs/30, docs/50, docs/70).
-const char kMeshNetKey[] = "meshnet";
-const char kMeshAppKey[] = "meshapp";
-// Trenta-dos dígits, el zero del final i prou: `char[33]` és exactament una clau escrita (docs/45).
-constexpr size_t kKeyTextCap = 33;
 
 // **I les dues funcions que la llegeixen i la desen són més avall**: la capçalera `kernel/cfg.h` les declara, o sigui que el codi de dalt
 // les pot cridar sense una declaració pròpia (docs/45).
@@ -227,15 +226,14 @@ bool g_bt_on = true;
 // **I la ràdio del wifi** (0.190.221): encesa vol dir el driver enlaire, que no és el mateix que estar connectat —una cosa que aquest
 // sistema fa servir i deixa anar quan la feina s'acaba— (docs/30, docs/50).
 bool g_wifi_on = false;
+// **I el receptor del cel** (1.0.12): apagat de sèrie, perquè és un mòdul que xucla del rail i ningú no ha de pagar-lo sense haver-ho
+// demanat; el commutador de l'app i `cfg gps on` l'encenen i la paraula es queda (docs/30, docs/50).
+bool g_gps_on = false;
 // **El valor de sortida d'`ansi`** (0.190.226): the codes are written in the source and the filter is what removes them; el que decideix
 // **qui és a l'altre cap del cable** és la sonda del terminal, i per això des de la 0.200.14 el valor de fàbrica és **apagat** i només s'encén
 // sol si el terminal ha contestat que entén els codis (`ansi_chosen` diu si una persona l'ha triat, que aleshores mana ella) (docs/30, docs/50).
 bool g_ansi = false;
 bool g_ansi_chosen = false;
-// **La xarxa d'aquesta placa, tal com es va desar**: dues claus en hexadecimal i res més, perquè el que mana la xarxa és la clau de xarxa i el
-// que fa parlar els models és la d'aplicació (0.190.218, docs/50).
-char g_mesh_net[kKeyTextCap] = "";
-char g_mesh_app[kKeyTextCap] = "";
 bool g_uart_wake = true;
 // **Una frase i prou** (0.190.152): the report of the last deep sleep, as the board wrote it. It is a note for a person and not a setting, o
 // sigui que no té valor per defecte ni es valida: el que hi hagi és el que la placa va dir (docs/50, docs/70).
@@ -428,16 +426,9 @@ bool remember_log_level() {
 
 bool remember_wifi_on() { return keep(kWifiKey, g_wifi_on ? kOn : kOff); }
 
-bool remember_ansi() { return keep(kAnsiKey, g_ansi ? kOn : kOff); }
+bool remember_gps_on() { return keep(kGpsKey, g_gps_on ? kOn : kOff); }
 
-// **Les dues claus es desen juntes**: una clau de xarxa sense la d'aplicació és una xarxa on ningú no es pot parlar, o sigui que el que es
-// desa és la parella i el que no s'ha pogut desar es diu (docs/70).
-bool remember_the_keys() {
-  if (g_nvs == nullptr) return false;
-  const bool net = keep(kMeshNetKey, g_mesh_net);
-  const bool app = keep(kMeshAppKey, g_mesh_app);
-  return net && app;
-}
+bool remember_ansi() { return keep(kAnsiKey, g_ansi ? kOn : kOff); }
 
 bool remember_announce_charge() {
   if (g_nvs == nullptr) return false;
@@ -867,20 +858,6 @@ void boot(hal::IPlatform& platform) {
           log_printf(pal::kLogWarn, "CFG", "ansi '%s' is not on or off; the codes stay on", raw_ansi);
         }
       }
-      // **I les claus del mesh** (0.190.218): es llegeixen aquí amb tota la resta, o sigui que la xarxa d'aquesta placa torna amb la placa
-      // i no espera que ningú torni a escriure les claus (docs/30, docs/50).
-      char raw_net[kKeyTextCap] = {0};
-      size_t net_len = 0;
-      if (g_nvs->get(kNamespace, kMeshNetKey, raw_net, sizeof(raw_net) - 1, net_len) && net_len == kKeyTextCap - 1) {
-        raw_net[net_len] = '\0';
-        snprintf(g_mesh_net, sizeof(g_mesh_net), "%s", raw_net);
-      }
-      char raw_app[kKeyTextCap] = {0};
-      size_t app_len = 0;
-      if (g_nvs->get(kNamespace, kMeshAppKey, raw_app, sizeof(raw_app) - 1, app_len) && app_len == kKeyTextCap - 1) {
-        raw_app[app_len] = '\0';
-        snprintf(g_mesh_app, sizeof(g_mesh_app), "%s", raw_app);
-      }
       char raw_note[sizeof(g_last_sleep)] = {0};
       size_t note_len = 0;
       if (g_nvs->get(kNamespace, kLastSleepKey, raw_note, sizeof(raw_note) - 1, note_len) && note_len > 0 &&
@@ -1037,13 +1014,24 @@ void boot(hal::IPlatform& platform) {
       }
       char raw_gps[8] = {0};
       size_t gps_len = 0;
-      if (g_nvs->get(kNamespace, kGpsSyncKey, raw_gps, sizeof(raw_gps) - 1, gps_len) && gps_len > 0 &&
+      if (g_nvs->get(kNamespace, kGpsKey, raw_gps, sizeof(raw_gps) - 1, gps_len) && gps_len > 0 &&
           gps_len < sizeof(raw_gps)) {
         raw_gps[gps_len] = '\0';
         if (same(raw_gps, kOn) || same(raw_gps, kOff)) {
-          g_gps_sync = same(raw_gps, kOn);
+          g_gps_on = same(raw_gps, kOn);
         } else {
-          log_printf(pal::kLogWarn, "CFG", "gpssync '%s' is not on or off; the sky does not set the clock", raw_gps);
+          log_printf(pal::kLogWarn, "CFG", "gps '%s' is not on or off; the receiver stays off", raw_gps);
+        }
+      }
+      char raw_gps_sync[8] = {0};
+      size_t gps_sync_len = 0;
+      if (g_nvs->get(kNamespace, kGpsSyncKey, raw_gps_sync, sizeof(raw_gps_sync) - 1, gps_sync_len) && gps_sync_len > 0 &&
+          gps_sync_len < sizeof(raw_gps_sync)) {
+        raw_gps_sync[gps_sync_len] = '\0';
+        if (same(raw_gps_sync, kOn) || same(raw_gps_sync, kOff)) {
+          g_gps_sync = same(raw_gps_sync, kOn);
+        } else {
+          log_printf(pal::kLogWarn, "CFG", "gpssync '%s' is not on or off; the sky does not set the clock", raw_gps_sync);
         }
       }
       char raw_on[8] = {0};
@@ -1169,6 +1157,9 @@ void boot(hal::IPlatform& platform) {
   // **I si l'hora del cel mana** (0.192.63): una línia i prou, perquè és una decisió que es pren una vegada i que després ningú no
   // recorda haver pres (docs/30, docs/60).
   log_printf(pal::kLogInfo, "CFG", "the clock is set from the sky: %s", g_gps_sync ? kOn : kOff);
+  // **I el receptor** (1.0.12): the switch a person left in the GPS app, which is what makes the sky turn on with the board and not
+  // with the page (docs/30, docs/50).
+  log_printf(pal::kLogInfo, "CFG", "the gps receiver answers at the start: %s", g_gps_on ? kOn : kOff);
   log_printf(pal::kLogInfo, "CFG", "the apps a person chose: home %s, settings %s, lock %s; the lock is %s and waits %u min",
              (g_home[0] != '\0') ? g_home : "none", (g_settings[0] != '\0') ? g_settings : "none",
              (g_lock[0] != '\0') ? g_lock : "none", g_lock_on ? kOn : kOff, static_cast<unsigned>(g_lock_after));
@@ -1248,7 +1239,9 @@ void start_the_radio() {
   // dalt, i engegar-la en una placa verge només per sentir que no hi ha res es paga amb el que costa un ràdio encès —i, la primera
   // vegada, amb una calibració sencera del PHY—. `host_remembers` és un byte a la NVS i no obre la pila; el que sí que ho fa és el
   // `bt host reconnect` del prompt, que passa per sobre d'aquesta línia perquè allà ho ha demanat una persona (docs/50, docs/60).
-  if (bt::can_host() && bt::host_remembers()) bt::host_reconnect();
+  // **I amb el tallafoc del panell tancat no es pregunta res** (1.0.16): una arrencada amb la clau del Bluetooth apagada no ha de fer
+  // que la ràdio digui que no; la clau mana i el que no s'ha obert no es prova (docs/30, docs/50).
+  if (bt_on() && bt::can_host() && bt::host_remembers()) bt::host_reconnect();
 }
 
 const char* unit() { return g_unit; }
@@ -1335,19 +1328,6 @@ bool set_wifi_on(bool on) {
   }
   (void)remember_wifi_on();
   return g_wifi_on == on;
-}
-
-// **La xarxa que aquesta placa té a les mans** (0.190.218): el que hi ha desat, i res més —qui les fa o les reparteix és el mesh i no la
-// botiga—, o sigui que una placa que no ha fet mai `mesh key` torna la cadena buida (docs/50).
-const char* mesh_net_key() { return g_mesh_net; }
-const char* mesh_app_key() { return g_mesh_app; }
-
-// I desar-les és la parella sencera: la de xarxa i la d'aplicació, que és l'única cosa que fa una xarxa que serveixi (docs/50).
-bool set_mesh_keys(const char* net, const char* app) {
-  if (net == nullptr || app == nullptr) return false;
-  snprintf(g_mesh_net, sizeof(g_mesh_net), "%s", net);
-  snprintf(g_mesh_app, sizeof(g_mesh_app), "%s", app);
-  return remember_the_keys();
 }
 
 // **I la consola, que és una porta del maquinari com la del vidre** (0.190.147): the value of the page is the board's, so moving the switch
@@ -1594,6 +1574,27 @@ bool gps_sync() { return g_gps_sync; }
 bool set_gps_sync(bool on) {
   g_gps_sync = on;
   return remember_gps_sync();
+}
+
+// **El commutador del receptor del cel** (1.0.12): the word and the module, and the word stays even when the module does not answer
+// on the spot —the watchdog of `gps` keeps trying with a longer wait each time, o sigui que un receptor que triga a contestar no ha
+// de fer que la persona torni a prémer el botó (docs/30, docs/50).
+bool gps_on() { return g_gps_on; }
+
+bool set_gps_on(bool on) {
+  const bool was = g_gps_on;
+  g_gps_on = on;
+  if (on && !was) {
+    if (!gps::available()) {
+      log_printf(pal::kLogInfo, "CFG", "this board has no receiver, and the switch is kept all the same");
+    } else if (!gps::turn_on()) {
+      log_printf(pal::kLogWarn, "CFG", "the gps receiver did not answer, and the system keeps trying");
+    }
+  } else if (!on && was) {
+    (void)gps::turn_off();
+  }
+  (void)remember_gps_on();
+  return g_gps_on == on;
 }
 
 bool set_lock_on(bool on) {

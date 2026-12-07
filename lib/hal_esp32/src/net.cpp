@@ -1106,7 +1106,7 @@ class Esp32Net : public INet {
         hal::logf(pal::kLogWarn, "PROV", "mdns did not start");
       } else {
         // **I la placa té un sol nom** (0.190.215): `lunokos` a totes les plaques és la mateixa llista de teclats que no es distingeixen,
-        // o sigui que l'mDNS diu `lunokOS-XXYY` com el teclat i com el node del mesh — i els punts del `.local` els posa mDNS (docs/50).
+        // o sigui que l'mDNS diu `lunokOS-XXYY` com el teclat — i els punts del `.local` els posa mDNS (docs/50).
         char who[32];
         the_board_name(who, sizeof who);
         mdns_hostname_set(who);

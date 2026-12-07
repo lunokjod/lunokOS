@@ -27,12 +27,6 @@ local kBody = 2
 local kMargin = 16
 local kGap = 8
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('brokenapp: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 local width, height = view.width, view.height
 

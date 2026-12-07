@@ -46,6 +46,16 @@ int64_t g_sync_ms = -1;
 // té» en comptes d'ensenyar l'última que va veure com si fos d'ara (docs/30).
 int64_t g_last_fix_ms = -1;
 int64_t g_shift_ms = 0;
+// **Quan algú ha mirat el cel per última vegada** (1.0.15, l'amo: *«l'icona de GPS a la barra només quan el GPS està en us»*): the
+// doors that hand a position or the sky out stamp this, i és el que fa que la icona de la franja digui **qui l'està fent servir** i no
+// només que el mòdul tingui corrent. `-1` vol dir que ningú no l'ha mirat en aquesta encesa (docs/30, docs/50).
+int64_t g_asked_ms = -1;
+// **I quant de temps compta com a «en ús»**: una pàgina demana la posició cada segon i la del cel cada sis, o sigui que cinc segons
+// cobreixen una pàgina que hi és i fan que la icona s'apagui sola mig segon després de tancar-la (docs/30, docs/50).
+const int64_t kUseWindowMs = 5000;
+// **I quant de temps compta com «el cel està parlant»**: el receptor parla un cop per segon quan està bé i el vigilant el dona per mort
+// als vuit segons, o sigui que quatre segons són quatre frases seguides i cap ni una d'un mòdul que ha callat (docs/30, docs/50).
+const int64_t kHeardWindowMs = 4000;
 // **El vigilant** (0.192.90): quan es va sentir una frase per última vegada, quan toca tornar a provar i amb quina espera, i si algú
 // vol el mòdul (una pàgina l'ha demanat o el rellotge se'l creu). `wanted` no el toca el vigilant: apagar-lo és una decisió d'una
 // persona i tornar-lo a encendre sol seria desfer-la (docs/30, docs/50).
@@ -154,6 +164,25 @@ bool available() { return g_gps != nullptr; }
 
 bool powered() { return g_on; }
 
+// **«En ús» vol dir que el cel està parlant o que algú el mira** (1.0.15 i 1.0.16, l'amo: *«l'icona de GPS a la barra només quan el GPS
+// està en us»* i *«Quan el sistema llegeix nemea per guardar historic SI es mostra (mentre es reben linies, es un ús actiu)»*):
+// the icon of the strip is not a sign that the module has current —the clock of the sky turns it on at the boot and keeps it on—, it is
+// a sign that the receiver is **working for someone**:
+//
+//   · **les frases que arriben**: mentre el cable sent NMEA el receptor està fent la seva feina, i això és el que l'amo vol veure a la
+//     franja, tant si el que les llegeix és una pàgina com si és el registre de la targeta;
+//   · **una pàgina que ha demanat la posició o el cel fa menys de cinc segons**: el servei s'està fent servir encara que el cel estigui
+//     quiet, que és el que ha de veure una persona que acaba d'obrir la pàgina (docs/30, docs/50).
+//
+// **I la clau del panell mana sobre tot això** (1.0.16): amb el tallafoc tancat la marca és fosca encara que el mòdul tingui corrent pel
+// rellotge del cel i les frases segueixin arribant —el rellotge és del sistema i no és el servei que la clau obre, i una icona encesa amb
+// la clau apagada seria la mateixa mentida que l'amo va veure amb la runa del Bluetooth (docs/30, docs/50).
+bool in_use() {
+  if (!g_on || !cfg::gps_on()) return false;
+  if (g_asked_ms >= 0 && (mono_ms() - g_asked_ms) <= kUseWindowMs) return true;
+  return g_heard_ms >= 0 && (mono_ms() - g_heard_ms) <= kHeardWindowMs;
+}
+
 bool turn_on() {
   if (g_gps == nullptr) return false;
   g_wanted = true;
@@ -197,6 +226,10 @@ bool the_wire_gone() {
   return was;
 }
 
+// **El registre de la posició** (1.0.9): la línia que va a la targeta s'escriu abaix, i el torn també la fa quan el receptor és encès
+// i no hi ha cap app preguntant (1.0.12, docs/30, docs/50).
+void note_the_position(const hal::GpsFix& fix);
+
 // **El torn**: llegir el que hi hagi i creure l'hora si la persona ho ha demanat. **No espera res del cel** —si no hi ha cap frase
 // nova, el que es queda és el que ja se sabia— i no diu res al registre a cada volta, perquè un receptor que parla cada segon
 // ompliria el registre de dues mil línies per hora (docs/30, docs/50).
@@ -224,6 +257,10 @@ void poll() {
   } else if (g_last_fix_ms >= 0) {
     g_fix.ms_since_a_fix = static_cast<uint32_t>(mono_ms() - g_last_fix_ms);
   }
+  // **I la targeta s'escriu aquí, amb el mòdul encès i ningú preguntant** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en
+  // segon pla (el sistema rebent linies nemea i guardant-lo a l'SD)»*): el registre era la porta d'una app i ara és el del sistema, o
+  // sigui que una placa que va amb el mapa obert apunta el camí igual; el duplicat el treu la pròpia funció (docs/30, docs/50, docs/70).
+  note_the_position(g_fix);
 }
 
 // **El registre de la posició, que és del sistema i no d'una app** (1.0.9, l'amo: *«Les coordenades obtingudes pel GPS s'han de
@@ -234,6 +271,13 @@ void poll() {
 // twice is the same place, and a log that grows with the clock instead of with the journey is a log nobody can read (docs/30,
 // docs/50, docs/70).
 const char kThePositionLog[] = "/sd/logs/gps.log";
+// **Una posició que no s'ha mogut no és una posició nova** (1.0.17, l'amo: *«el log del gps no pot tenir entrades repetides, si no
+// s'ha mogut la posició no es fa registre, només es grava quan la coordenada canvia»*). La igualtat exacta no n'hi havia prou: el
+// receptor té soroll propi —centímetres a l'aire lliure, metres en un carrer, i la placa quieta igual— i cada arrodoniment dona un
+// `*_e7` diferent, o sigui que una tarda quieta deixava set-centes línies del mateix lloc (mesurat a l'emulador: 739 línies per 207
+// posicions). El que es compara és **la distància i no la igualtat**: mil·lèsimes de mil·lèsima de grau, que són uns onze metres de
+// nord a sud i uns vuit d'est a oest per aquí, és el terra de soroll que no mereix una línia (docs/30, docs/50, docs/70).
+const int32_t kMovedE7 = 1000;
 // L'última que s'ha desat, en la memòria i no al disc: el fitxer només es llegeix quan la placa arrenca, i el que es compara és
 // el que s'ha escrit en aquesta encesa (docs/75).
 bool g_position_saved = false;
@@ -280,7 +324,9 @@ void read_the_last_position(hal::IStorage* storage, const char* rel) {
 
 void note_the_position(const hal::GpsFix& fix) {
   if (!fix.valid) return;
-  if (g_position_saved && fix.lat_e7 == g_position_lat_e7 && fix.lon_e7 == g_position_lon_e7) return;
+  if (g_position_saved && abs(fix.lat_e7 - g_position_lat_e7) < kMovedE7 &&
+      abs(fix.lon_e7 - g_position_lon_e7) < kMovedE7)
+    return;
   hal::IStorage* storage = nullptr;
   char dir[96];
   if (!vfs::resolve("/sd/logs", storage, dir, sizeof(dir)) || storage == nullptr) return;
@@ -320,8 +366,17 @@ void note_the_position(const hal::GpsFix& fix) {
 }
 
 bool fix(hal::GpsFix& out) {
+  // **El tallafoc del panell** (1.0.16, l'amo: *«Aquests botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»*):
+  // with the receiver's key off, no page reads the sky —not even when the module is powered for the clock of the sky—, i la resposta és
+  // «no hi ha res» i no una posició d'abans (docs/30, docs/50).
+  if (!cfg::gps_on()) {
+    out = hal::GpsFix{};
+    return false;
+  }
   // **Abans de la resposta i no després** (1.0.9): the card has the position the moment the app does, i una app que llegeix el
-  // registre tot seguit el troba al dia (docs/30, docs/50).
+  // registre tot seguit el troba al dia (docs/30, docs/50). **I queda dit que algú mira el cel** (1.0.15): aquesta és la porta que
+  // tota app fa servir, o sigui que és el moment de dir-ho (docs/30, docs/50).
+  g_asked_ms = mono_ms();
   note_the_position(g_fix);
   out = g_fix;
   return g_fix.valid;
@@ -329,6 +384,12 @@ bool fix(hal::GpsFix& out) {
 
 const hal::GpsSatellite* satellites(uint8_t& count) {
   count = 0;
+  // **El tallafoc, igual que a `fix`** (1.0.16): el mapa del cel és una lectura del receptor i no una cosa que una pàgina pugui fer amb la
+  // clau apagada (docs/30, docs/50).
+  if (!cfg::gps_on()) return nullptr;
+  // **El mapa del cel també és mirar-lo** (1.0.15): la pàgina del GPS demana els satèl·lits encara que la posició no canviï, o sigui que
+  // aquesta porta compta igual que la de `fix` (docs/30, docs/50).
+  g_asked_ms = mono_ms();
   if (g_gps == nullptr) return nullptr;
   return g_gps->satellites(count);
 }
@@ -336,7 +397,9 @@ const hal::GpsSatellite* satellites(uint8_t& count) {
 bool caps(hal::GpsCaps& out) {
   if (g_gps == nullptr) return false;
   out = g_gps->caps();
-  out.powered = g_on;
+  // **El que una pàgina ha de saber és si el servei és obert a ella** (1.0.16): amb la clau del panell apagada, `powered` és fals encara que
+  // el mòdul tingui corrent pel rellotge del cel, perquè el que la pàgina llegeix és el tallafoc i no el rail (docs/30, docs/50).
+  out.powered = g_on && cfg::gps_on();
   return true;
 }
 
@@ -348,6 +411,11 @@ int64_t last_sync_ms() { return (g_sync_ms < 0) ? -1 : (mono_ms() - g_sync_ms); 
 
 int64_t last_shift_ms() { return g_shift_ms; }
 
+// **Les dues portes de Lua que el tallafoc obre i tanca** (1.0.16): són `cfg::set_gps_on`, o sigui el mateix commutador desat que el
+// botó de l'app, la clau del panell i `cfg gps on|off` —una sola porta per encendre el servei—, i contesten el que queda (docs/30, docs/50).
+bool open_the_service() { return cfg::set_gps_on(true); }
+bool close_the_service() { return cfg::set_gps_on(false); }
+
 bool boot(hal::IPlatform& platform) {
   g_gps = platform.gps();
   // **El que Lua pot veure**: les portes i res més, i la taula absent quan la placa no té receptor —una crida que no hi és no és
@@ -355,8 +423,11 @@ bool boot(hal::IPlatform& platform) {
   luabind::GpsOps ops = {};
   if (g_gps != nullptr) {
     ops.available = &available;
-    ops.on = &turn_on;
-    ops.off = &turn_off;
+    // **`gps.on` i `gps.off` són el tallafoc i no el rail** (1.0.16): una pàgina no pot encendre el receptor per sota de la clau del
+    // panell —això era el forat pel qual l'app del GPS s'encenia el mòdul tota sola—, o sigui que aquestes dues portes són `cfg::set_gps_on`
+    // com el botó i com la comanda, i el que contesten és el que queda (docs/30, docs/50).
+    ops.on = &open_the_service;
+    ops.off = &close_the_service;
     ops.powered = &powered;
     ops.fix = &fix;
     ops.satellites = &satellites;
@@ -378,8 +449,9 @@ bool boot(hal::IPlatform& platform) {
     }
   }
   // **I si la persona va dir que el rellotge es creu el cel, el mòdul s'encén a l'arrencada** (0.192.63): una placa que ha de
-  // preguntar l'hora no ha d'esperar que algú obri una pàgina (docs/30, docs/60).
-  if (cfg::gps_sync()) (void)turn_on();
+  // preguntar l'hora no ha d'esperar que algú obri una pàgina (docs/30, docs/60). **I el mateix si el commutador del receptor és
+  // encès** (1.0.12): el cel funciona en segon pla des del primer torn i no des que una app obre la pàgina (docs/30, docs/50).
+  if (cfg::gps_sync() || cfg::gps_on()) (void)turn_on();
   return true;
 }
 

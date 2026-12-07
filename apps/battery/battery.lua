@@ -14,12 +14,6 @@
 -- **El que és una preferència i el que és forma**: la finestra triada (1, 6 o 24 hores) és una decisió de la persona i va al
 -- fitxer de l'app; el cercle del dial, que és on era la persona, va a la sessió `state` (docs/30, docs/45 §5 bis).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('battery: this board has no glass')
-  return
-end
-
 local kLayout = 'v1'          -- puja quan un control canvia de nom o la pàgina canvia de forma
 -- **La pàgina es rentja amb setze nivells i sense parpelleig** (0.189.144): el gràfic és una línia que es torna a fer
 -- sencera cada cop, i un `du` deixa el fantasma de la línia d'abans —la mateixa lliçó que el projecte del paper va apuntar

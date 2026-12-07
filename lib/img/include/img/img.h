@@ -69,6 +69,17 @@ uint32_t scratch_bytes(const uint8_t* data, uint32_t len);
 // before decoding it (docs/30).
 Status read_info(const uint8_t* data, uint32_t len, Info& out);
 
+// **El to d'una conversió** (1.0.12): la corba amb què el gris d'un píxel es torna un nivell del vidre, i és **una gamma**: 1,0 és la
+// línia de sempre (el gris tal com és) i un número més gran enfosqueix els tons mitjans i deixa el paper i la tinta on eren. És el
+// que fa llegible un mapa d'OpenStreetMap en setze nivells —el seu paper és 242 i el seu edifici 213, o sigui catorze i tretze de
+// setze, i sense la corba el dibuix és un rentat—, i el que **no** ha de tocar la cara d'un llibre: la gamma és del que demana el
+// dibuix i es torna a 1,0 quan s'ha acabat (docs/30, docs/46).
+//
+// Es desa en una taula de 256 entrades i no es calcula a cada píxel: una foto d'aquestes són seixanta-cinc mil píxels i una `powf`
+// per píxel seria mig segon per tros (docs/75).
+void set_tone(float gamma);
+float tone();
+
 // Decodes the whole picture. `scratch` is the block `scratch_bytes` asked for; a decoder that needs more
 // than it has says `kNoRoom` and not a wrong picture. The sink is called once per row from zero to
 // `height - 1`, and a picture whose rows are all read is `kOk` (docs/30).

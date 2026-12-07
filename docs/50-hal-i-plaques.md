@@ -754,7 +754,7 @@ coses, i les tres són de protocol i no de gustos:
   `0, input`: un amfitrió que les llegeix no sap quina és la del mapa i la que triï pot ser la que té la mida de l'altra. Ara la
   segona contesta **`0xFF`**, un ID que el mapa no té, o sigui que **l'amfitrió veu exactament un report d'entrada** i la porta per on
   aquesta placa envia queda una. L'altra manera hauria estat tornar a registrar el servei a cada canvi de mode, i el servei és
-  compartit amb el mesh (`ble_gatts_start` el crida `esp_ble_mesh_init`).
+  compartit amb la resta de la pila (`ble_gatts_start` és una crida global de NimBLE).
 - **I la mida que un amfitrió llegeix és la del mapa d'ara**: `report_access` contesta quatre bytes al mode `mouse` (abans deia vuit a
   la primera característica i tres a la segona, o sigui que el valor que l'amfitrió llegia abans de subscriure-s'hi no era el de cap
   report del mapa).
@@ -863,8 +863,6 @@ E (83461) BLE_INIT: controller init failed
 la mateixa lliçó que el wifi de la 0.190.221 —el que s'inicialitza una vegada no s'inicialitza dues—, però aquí el que el deixava encès
 no era el nostre codi:
 
-- **El mesh** corre el seu amfitrió sobre el mateix controlador, i `mesh off` **només deixa de mirar** (`mesh_node_withdraw` desactiva la
-  provisió i prou): el controlador i la pila es queden a dalt. Un `bt` després d'un mesh no pot funcionar fins a la propera arrencada.
 - **Un `nimble_port_deinit()` que falla a mig camí**: `esp_nimble_deinit()` torna abans d'hora quan `esp_nimble_hci_deinit()` diu que no, i
   llavors `esp_bt_controller_disable`/`deinit` **no s'arriben a fer mai**. El controlador es queda encès per a la resta de l'arrencada i
   cada intent següent rep el mateix 259.
@@ -875,15 +873,10 @@ de baixar la pila, el següent `bt on` es pensava que ja hi era, es saltava `nim
 El que fa ara [`the_stack_up`](../../lib/hal_esp32/src/bluetooth.cpp):
 
 1. **La marca baixa amb la pila** als dos llocs que la desfan.
-2. **Es pregunta l'estat abans d'inicialitzar** (`esp_bt_controller_get_status()`). Si no és `IDLE`:
-   - i el mesh el té → es diu i no es toca, amb la veritat a la frase: *«the mesh has the radio …, and `mesh off` does not give it back
-     yet: the keyboard has to wait for the next start of the board»*;
-   - i no és de ningú → es desfà aquí (`disable` + `deinit`) i la ràdio es torna a provar. La línia del registre diu l'estat que hi havia
-     i què se n'ha fet, o sigui que un 259 no torna a arribar sense explicació.
-
-**El que encara no està fet, i és el següent**: que `mesh off` torni el controlador de debò (`esp_ble_mesh_deinit`), perquè llavors les dues
-ràdios conviuen en una sola arrencada. No s'ha tocat perquè el provisioner té el paper desat a la NVS i un `deinit` a mitges el deixaria
-sense xarxa fins a tornar a donar les claus; és una feina amb la seva pròpia prova.
+2. **Es pregunta l'estat abans d'inicialitzar** (`esp_bt_controller_get_status()`). Si no és `IDLE` **no és de ningú** → es desfà aquí
+   (`disable` + `deinit`) i la ràdio es torna a provar. La línia del registre diu l'estat que hi havia i què se n'ha fet, o sigui que un 259
+   no torna a arribar sense explicació. *(La 1.0.13 va treure el mesh, que era l'única cosa que podia deixar el controlador enlaire sense ser
+   nostre: aquesta branca era el refús amb què es comptava, i ara no hi ha ningú més a qui preguntar.)*
 
 #### El `-1` era el host sense memòria, i la paraula era d'un teclat (0.190.264)
 
@@ -956,102 +949,6 @@ contestava amb un avís d'una connexió que ningú no havia demanat.
 - **On és**: `INet::wifi_radio_on/off/is_on` a `hal/hal.h` (amb definició per defecte, com la resta del HAL), `wifi_driver_up` i
   `wifi_radio_up` a `hal_esp32/src/net.cpp`, l'emulador a `hal_emulator`, `kernel::net::radio_on/off/is_on`, `cfg::wifi_on`/`set_wifi_on` i la
   clau `WiFi` de la targeta del panell.
-
-#### El mesh: la placa com a node (0.190.212)
-
-L'amo: *«pots posar algun mesh?»*, i és **Bluetooth Mesh**. El que hi ha és el primer pas de debò i no una demo: la pila ESP-BLE-MESH
-(`CONFIG_BLE_MESH`) damunt de la **mateixa NimBLE** del teclat, amb **un element** i el servidor de configuració —el mínim que tot node ha de
-tenir—, i res més. `mesh on` encén la ràdio sense oferir-se com a teclat, i el node s'anuncia pels dos portadors de provisió (l'anunciant i el
-GATT), o sigui que l'app d'un telèfon —nRF Mesh o la d'Espressif— el troba, el provisiona i li dóna una adreça, que la pila **desa a la NVS** i
-que `mesh` ensenya (`this node is 0x00A1 of a network`). Cada pas de la provisió és una línia del registre (`a provisioner is talking to this
-node`, `provisioned: this node is 0x…`, `the mesh forgot this node`).
-
-- **El mesh i el teclat no són alhora**: the stack is shared and the advertiser is one, o sigui que `mesh on` amb el teclat enlaire es refusa i
-  diu què fer (`cfg bt off`). És el mateix criteri de la 0.190.192: dues coses que es disputen el mateix aire es diuen per separat.
-- **Cap model de més**: un model és una promesa (un llum, un relé) i aquesta placa encara no n'ha triat cap. El node sap existir, tenir adreça i
-  respondre al provisionador, i els models són la feina següent.
-- **On és**: `IMesh` a `hal/hal.h`, `Esp32Mesh` a `hal_esp32/src/mesh.cpp`, el node en C a `hal_esp32/src/mesh_node.c` —els macros d'Espressif
-  fan servir `[0 ... N]`, que en C++ és una lambda—, el tauler que el dóna (`hal_atom`, `hal_paper`, `hal_t5s3`), `kernel::mesh` i l'ordre `mesh`
-  del prompt. Una banda sense `CONFIG_BLE_MESH` contesta que no i no engega res.
-- **I la placa té un sol nom** (0.190.215, l'amo: *«canvia el nom de la màquina lunokOS-XXYY (dos ultims bytes de la mac, com amb el
-  bluetooth)»*): `hal::the_board_name` (`esp32/board_name.h`) compon `lunokOS-XXYY` una vegada i el teclat de Bluetooth, **aquest node** i
-  l'**mDNS** el demanen tots tres. El node el presenta a la resposta de l'escaneig (PB-GATT), que és el que l'app del provisionador ensenya
-  abans de triar-lo; a l'anunciant (PB-ADV) la pila no hi posa cap nom, i això és de la pila. I l'mDNS deixava de dir `lunokos` a totes les
-  plaques, que volia dir dues `lunokos.local` a la mateixa xarxa.
-- **I costa**: la pila demana desenes de kilobytes de RAM interna quan arrenca, o sigui que el número que s'ha de mirar després de gravar-lo és
-  `mem` amb el node apagat i amb `mesh on` (docs/75).
-
-#### Les claus són d'aquesta placa: el provisionador (0.190.218)
-
-L'amo: *«no puc provisionar jo manualment la clau del mesh per linia de comandaments, com amb el wifi?»*. La resposta curta és que **un node
-no pot rebre les claus a mà, i no és cap mancança de la pila**: la provisió **és** l'intercanvi que les crea —la NetKey viatja xifrada amb la
-clau que surt de l'ECDH, i la DeviceKey en surt d'allà mateix—, o sigui que «posar-hi la clau com amb el wifi» no vol dir escriure-la al node,
-vol dir **ser qui la té**. I això és el que fa aquesta versió: `CONFIG_BLE_MESH_PROVISIONER` encén el provisionador d'Espressif i aquesta
-placa passa a ser-ho de la **seva** xarxa. El que abans s'oferia a un telèfon ara és qui reparteix.
-
-```
-lunok> mesh key
-mesh: this board has a network of its own, and the keys are new
-  net 6f1c…(32 dígits hexadecimals)…
-  app 0b9e…(32 dígits hexadecimals)…
-lunok> mesh find 20
-mesh: 1 device(s) said they are in no network
-  #0 -54 dBm dd00…(la UUID de 16 bytes)…
-lunok> mesh prov 0
-mesh: device #0 gets 0x0005; it takes a moment, and the log says when it is in
-[I][MESH] 0x0005 is in the network: 3 model(s) bound to the application key
-lunok> mesh nodes
-mesh: 1 device(s) in this board's network
-  0x0005
-```
-
-- **Les claus són setze bytes i prou**: el mesh no hi posa cap checksum —a diferència del Thread, que sí—, o sigui que el que es llegeix a
-  `mesh key show` és literalment la clau. `mesh key` les fa amb `esp_fill_random`, i `mesh key <net> <app>` hi posa les que vulgui l'amo
-  (trenta-dos dígits hexadecimals cada una, que és el que dóna `openssl rand -hex 16`). Amb una de sola no n'hi ha prou: la de xarxa mana la
-  xarxa i la d'aplicació és la que fa que els models es puguin parlar.
-- **L'índex el tria la placa i és 0 per a totes dues**, que és el que fa l'exemple d'Espressif (`ESP_BLE_MESH_KEY_PRIMARY`). Si la clau de
-  l'índex 0 canvia, la pila contesta `EEXIST` a l'add i el camí és l'**actualització** —el procediment de refresc de claus del mesh—, no una
-  escriptura a mà.
-- **I es desen, que és el que fa que siguin seves**: `cfg/meshnet` i `cfg/meshapp` a la botiga, en hexadecimal, i `kernel::mesh::start()` les
-  torna a posar quan la placa arrenca. Una xarxa que s'ha de tornar a fer a cada reiniciada no és una xarxa.
-- **Provar no és provisionar**: `mesh find [segons]` escolta els aparells que no són enlloc (deu segons de sèrie, fins a dos minuts) i els
-  deixa en una llista de vuit amb la UUID, qui els ha sentit i amb quina força; `mesh prov <n> [<adreça>]` en tria un. **L'adreça la diu
-  aquesta placa**: 0x0001 és la seva i de 0x0005 ençà les que dóna, amb la primera lliure de la taula, perquè una placa d'aquesta casa sàpiga
-  sempre on és sense dependre del que un telèfon va decidir l'última vegada.
-- **Una sola porta per provisionar**: el full d'Espressif de `provisioner_prov_device_with_addr` diu, a la nota 4, que un provisionador no ha
-  de fer servir alhora `provisioner_add_unprov_dev` i aquesta, i la nota 2 diu que el portador ha de ser exactament el que va arribar a
-  `RECV_UNPROV_ADV_PKT_EVT`. Abans les cridàvem totes dues: era demanar dues provisions del mateix aparell.
-- **I tot seguit la clau d'aplicació, o la provisió no serveix de res**: la provisió deixa el node amb la NetKey i una adreça **i els seus
-  models muts**, perquè cap no té una AppKey lligada. Això no ho fa la provisió: ho fa el provisionador amb el **client de configuració**
-  (`ESP_BLE_MESH_MODEL_CFG_CLI`), que és l'únic que pot manar-li coses amb la clau de dispositiu. Són tres passos i cada un espera la resposta
-  de l'anterior: `COMPOSITION_DATA_GET` (per saber quins models té i a quins elements), `APP_KEY_ADD` (la clau) i `MODEL_APP_BIND` per a cada
-  model de la SIG de la seva composició. Una resposta que no arriba es torna a provar tres vegades, i un lligam que no contesta es deixa estar
-  i els altres segueixen: tot això surt al registre.
-- **El context d'un missatge de configuració porta la clau de dispositiu, no la d'aplicació**, i no és cosa nostra: la capa de la pila que
-  tradueix l'API (`btc_ble_mesh_config_model.c`) hi posa `BLE_MESH_KEY_DEV` passi el que passi, i el model de configuració té
-  `keys[0] = BLE_MESH_KEY_DEV`. O sigui que el que s'escriu a `ctx.app_idx` no decideix res, però s'hi posa l'índex de la xarxa per no deixar
-  un número inventat.
-- **El client de configuració és una opció de menú i no ve amb el provisionador** (`CONFIG_BLE_MESH_CFG_CLI=y`): sense ella
-  `esp_ble_mesh_config_client_set_state`, `…_get_state` i `…_register_config_client_callback` **no existeixen al binari**, i el que es veu és un
-  `undefined reference` a l'enllaç que no diu què falta —va passar exactament així. I com que una opció nova al `sdkconfig.defaults` no entra si
-  el `sdkconfig.<banda>` ja existeix, cal esborrar `sdkconfig.<banda>` **i** `.pio/build/<banda>` abans de tornar a compilar (docs/80). Des
-  d'ara un build amb provisionador i sense aquesta opció s'atura amb un `#error` que ho diu amb paraules.
-- **Els entrebancs de l'API de la 5.1.2** (tots quatre picaven amb `-Werror` i cap era al codi de més amunt): `prov_uuid` i
-  `prov_unicast_addr` són **`const`** dins de `esp_ble_mesh_prov_t`, o sigui que la identitat del provisionador es **declara** amb la variable
-  i no s'assigna després; `provisioner_add_local_app_key` vol l'**índex per valor** (`(app_key, net_idx, app_idx)`) i no per punter, i les
-  dues funcions de les claus viuen a `esp_ble_mesh_networking_api.h` i no a la de provisió; `provisioner_prov_link_open` **no té**
-  `prov_link_idx` (aquell camp és del `prov_read_oob_pub_key`) i el que diu l'event és el portador; i `prov_device_with_addr` vol **sis**
-  arguments, amb la UUID, l'adreça i el tipus d'adreça que va arribar a l'anunci.
-- **L'ordre de la ràdio és el de la 0.190.217 i no es toca**: pila, `esp_ble_mesh_init` (que registra els serveis GATT del mesh) i després la
-  tasca de l'amfitrió. I **`mesh key` amb prou feines arrenca la pila** si no ho era, perquè desar una clau és un missatge a la tasca `btc`
-  que neix amb la pila; `mesh on` sense claus deixa la pila enlaire **sense dir que ha fracassat**, perquè és el primer pas.
-- **On és**: `IMesh` a `hal/hal.h` (les portes del provisionador tenen definició per defecte que contesta que no, com la resta del HAL),
-  `Esp32Mesh` a `hal_esp32/src/mesh.cpp`, tot el provisionador en C a `hal_esp32/src/mesh_node.c`, `kernel::mesh` amb les claus a `cfg`, i les
-  ordres `mesh [on|off|key|find|prov|nodes]` al prompt. Una banda sense `CONFIG_BLE_MESH_PROVISIONER` **continua essent un node** que
-  s'ofereix, i ho diu (`this build is a node only`).
-- **I costa, mesurat i no estimat** (ATOM Matrix, 22/11): la imatge fa 2 131 994 B de 2 621 440 —el **81 %** de la partició d'app— i la RAM
-  estàtica 85 056 B (240 B més que sense el provisionador). O sigui que hi cap a l'ATOM; el T5S3 i el Paper es queden de moment només node fins
-  que es miri si hi caben (docs/75).
 
 #### El que s'hi ha anat afegint (0.190.189 → 0.190.191)
 
@@ -1176,12 +1073,22 @@ a l'SD, abans d'enviar-ho a l'app lua»*.
 
 - **On**: a la porta que totes les apps fan servir (`kernel::gps::fix`), **abans** de respondre. El que una app llegeix i el que la
   targeta té no poden discrepar, i no cal cap app ni cap crida nova al receptor: el que s'hi desa és la posició que l'app ha demanat.
+- **I amb ningú preguntant** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon plà (el sistema rebent linies nemea i
+  guardant-lo a l'SD com et vaig dir que fessis)»*): si el commutador del receptor és encès (`cfg.gps()`, el botó de l'app `gps` i
+  `cfg gps on`) el torn del nucli (`kernel::gps::poll`) escriu la línia ell mateix, o sigui que el registre segueix creixent amb la
+  pantalla en una altra pàgina o amb cap app oberta. La porta de `fix` no hi fa res de més: la línia duplicada la treu la comparació
+  amb l'última desada.
 - **Fitxer**: `/sd/logs/gps.log`, una línia per posició i de text pla:
   `1765000000 41.3874000 2.1700500 8` — l'hora en segons d'època (o `-` si la placa no en té), la latitud i la longitud amb set
   decimals, i quants satèl·lits s'han fet servir. Una app ho llegeix amb `fs` i ho converteix amb `time.date`.
 - **Sense duplicats**: la mateixa plaça dues vegades és la mateixa plaça, i el registre creix amb el viatge i no amb el rellotge. La
   comparació és amb l'última que s'ha escrit en aquesta encesa, i a l'arrencada es llegeix **l'última línia del fitxer** (noranta-sis
   bytes, no el fitxer sencer) perquè el primer punt d'un reinici no es torni a escriure (docs/50, docs/70).
+- **I una posició que no s'ha mogut no és una posició** (1.0.17, l'amo: *«el log del gps no pot tenir entrades repetides, si no s'ha
+  mogut la posició no es fa registre, només es grava quan la coordenada canvia»*): la igualtat exacta no n'hi havia prou, perquè el
+  receptor té soroll propi i una placa quieta dona un `*_e7` diferent a cada arrodoniment. El que es compara és **la distància**:
+  menys de mil·lèsimes de mil·lèsima de grau en les dues coordenades —uns onze metres de nord a sud i uns vuit d'est a oest— és el
+  mateix punt i no mereix una línia. El terra és `kMovedE7` a `kernel/src/gps.cpp`.
 - **La targeta és la condició**: si no n'hi ha, no es desa res i res no peta; el dia que n'hi hagi, el registre comença.
 - **El que encara no té** (i que caldrà quan hi hagi mesos de dades): una mida o una volta del fitxer. Avui creix sense límit.
 
@@ -1563,7 +1470,7 @@ programari —quan el xip mira el pin, aquest codi encara no corre—, i el que 
   **no** és una porta, i un controlador que s'havia adormit (perquè el commutador era apagat en una dormida anterior) es desperta amb
   `wake_up()` abans de ser-ne una.
 - **El rail del LoRa i del GPS** només s'apagava a l'arrencada. El fabricant el tanca al seu `ui_sleep()`
-  (`io_extend_lora_gps_power_on(false)`) i ara també es tanca abans de baixar: una placa on el mesh hagués encès aquell rail dormiria amb el
+  (`io_extend_lora_gps_power_on(false)`) i ara també es tanca abans de baixar: una placa amb aquell rail encès dormiria amb el
   mòdul alimentat i el GPS escrivint al seu port.
 
 **I la línia del despert ja no enganya.** `esp_sleep_get_wakeup_cause()` només sap dir «una línia de l'`ext1`», i el rellotge del xip ho
@@ -3159,6 +3066,18 @@ no surten, el candidat és aquest, i demana una neteja a blanc abans de la matri
 quina es pinta és un punter de l'estat d'epdiy: `panel wave tc1|tc2` les canvia en calent, i el log de l'arrencada diu quina hi ha
 («the waveform is the …»). Els mil·lisegons de `panel bench` de més amunt són els de la C2, que és la que es queda.
 
+**I la temperatura amb què es tria el rang era una constant** (1.0.12, l'amo: *«el rang de temperatura es manual?»*). La taula de la
+C2 té **set rangs de tres graus de 0 a 48 °C**, i epdiy en tria **un a cada pintada** (`epd_hl_update_area(..., temperature, area)`); el
+que passava és que la placa que li donàvem —`epd_board_v7`— contesta sempre **vint graus** (`epd_board_ambient_temperature()` és
+`return 20;`, al nostre `lib/epdiy` i al de LilyGO), o sigui que el rang no canviava mai i una placa a l'hivern o al sol es pintava amb
+el de l'oficina. Ara el panell pregunta **el termòmetre que aquesta placa sí que té**: el `Temperature()` del BQ27220 (0x06, dècimes de
+kelvin) de la cel·la, que és el número que el fabricant mateix imprimeix (`getTemperature() / 10.0` al seu exemple). Es llegeix **com a
+molt cada deu segons** —una pintada de cinc mil·lisegons no ha de pagar una transacció d'I2C per dir el mateix— i es diu al registre
+quan se sap (`the waveform is chosen for …`). **És un proxy i no el vidre**: el termòmetre del panell no hi és, la cel·la és a la
+mateixa placa i no es mou amb el que fa el processador (el sensor intern del xip sí), i `panel temp <c>` en té un de posat a mà per
+comparar dos rangs a la mateixa imatge; `panel temp auto` el torna a deixar a la cel·la. Si el gauge no contesta, es queda el vint de
+sempre i el prompt ho diu (docs/50, docs/95).
+
 **I el frame no es pot tallar amb el pipeline d'epdiy** (0.190.126, l'amo va provar `panel bands on` i la placa va quedar penjada per *task watchdog*). La
 idea era bona i el driver d'aquesta casa la feia abans de l'epdiy —acabar el frame a l'última fila bruta, que és el que fa que una franja de quaranta-vuit
 files costi quaranta-vuit files i no cinc-centes quaranta—, però el render de l'epdiy no és un bucle de files: són **dues tasques de preparació** que
@@ -3874,17 +3793,36 @@ cap pintada més, i desapareix amb ella quan una app demana el vidre sencer. La 
   mesurades al vidre del projecte del paper (18/10) i comprovades aquí amb un cas de `test_bar` que compta els píxels:
   el ventall **31 × 27**, la marca del port **38 × 21**, la runa **18 × 26**, el rellotge de sorra **19 × 21** i la figura
   **46 × 26**. **I què diu cada icona és un fet del nucli i no una decoració**: el ventall és la ràdio encesa (`net::state()`
-  o una feina en curs), la runa és una provisió que va per Bluetooth i no per l'apunt d'accés (`net::over_bluetooth`), la
-  marca del port és **el cable** —la placa s'està alimentant o una app té el port— i el llamp de la figura és la bateria que
-  s'alimenta. El títol es centra **al tros que li queda** entre l'hora i les icones, que és exactament la regla del projecte
+  o una feina en curs), la runa és **la ràdio de Bluetooth encesa** —`bt::is_on()`, i no només una provisió per BLE com deia la
+  0.189.56 des de la 1.0.12 un teclat, un ratolí o el beacon també l'encenen, i des de la 1.0.16 la clau del panell tanca **tot**
+  el que la ràdio pot encendre (teclat, beacon, bateria, consola per BLE i costat amfitrió), o sigui que la marca marxa amb ella—, la marca del port és **el cable** —la placa
+  s'està alimentant o una app té el port— i el llamp de la figura és la bateria que s'alimenta. El títol es centra **al tros que li queda** entre l'hora i les icones, que és exactament la regla del projecte
   del paper (`titleRect`).
+- **I la mira del cel** (1.0.12, l'amo: *«El GPS mostrarà una icona a la barra de sistema com ho fan wifi, serial, bluetooth...
+  Revisa el codi per asegurar-te que les icones es mostren quan toca»*): `bar_icons::kGps` és un dibuix de línies propi —una
+  anella de nou píxels de radi, quatre marques fora i el punt del mig, **25 × 25**—, i és la mateixa mira que la icona de l'app
+  `gps` (`apps/gps/res/icon.png`) perquè la barra i la pàgina parlin el mateix idioma. Va a la dreta del títol, **després de la
+  runa**, o sigui que és la primera que es queda fora en un vidre estret (docs/30, docs/50).
+  **I s'encén quan el receptor està en ús i no quan té corrent** (1.0.15, l'amo: *«l'icona de GPS a la barra només quan el GPS
+  està en us»*): `gps::in_use()` i no `gps::powered()`. El mòdul pot estar encès sense que el consumeixi ningú —el rellotge del
+  cel (`gpssync`) l'encén a l'arrencada i el deixa encès, i un `gps on` a mà també—, i una marca que digui «té corrent» deixa la
+  franja amb una mira que no fa res. **La clau del panell és la porta** (1.0.16): amb el tallafoc tancat la marca és fosca encara que
+  el rellotge del cel tingui la ràdio encesa. I amb la porta oberta són dues coses les que compten: **les frases NMEA que arriben**
+  (l'amo: *«Quan el sistema llegeix nemea per guardar historic SI es mostra (mentre es reben linies, es un ús actiu)»*, o sigui que un
+  receptor callat té la marca fosca encara que el commutador digui que sí) i **una pàgina que ha demanat la posició o el cel fa menys
+  de cinc segons** (`gps::fix` i `gps::satellites` deixen la marca; cinc segons cobreixen una pàgina que demana cada segon i fan que
+  la icona caigui sola mig segon després de tancar-la). Provat a l'emulador de la T5S3: clau oberta i frases arribant → encesa; clau
+  oberta i app oberta → encesa; clau tancada amb el rellotge del cel llegint → apagada.
 - **I les caixes de les icones són de l'amplada de la seva tinta, no de 40** (0.189.57): the box of the paper project is
   40 × 28 and the drawings are narrower —the fan 31, the port 38, the rune 18, the hourglass 19—, so a box of 40 for a
   drawing of 18 is 22 pixels of air the title cannot use, and with five icons on a strip of 540 that air **is** the title.
   `bar_icons::ink_of()` is what the bar asks, and **an icon that is not lit has no box at all**: the title takes the room
-  back. The price is that the title grows when an icon goes out, and that is a whole strip at `gld16` on the turn the signs
-  change —a handful of times an hour, when the radio comes on or the cable goes in— and not a jump on every turn, because
-  the boxes are still the same while the signs are the same.
+  back. The price is that the title grows when an icon goes out, and that is a whole strip on the turn the signs change
+  —a handful of times an hour, when the radio comes on or the cable goes in— and not a jump on every turn, because
+  the boxes are still the same while the signs are the same. **I la passada és la que neteja** (1.0.16, l'amo: *«Al desactivar el
+  bluetooth desde el panell desplegable l'icona no marxa»*): era un `gld16`, que arriba a prop del nivell i no al nivell, o sigui que
+  la icona apagada hi quedava de fantasma gris i el títol deixava mitja lletra al seu lloc vell. Una icona que marxa ha de marxar: la
+  franja sencera es renta amb `gl16` —un parpelleig i prou— com quan el vidre de sota ha canviat (docs/50, docs/92).
 - **Dues icones més, i són a l'esquerra** (0.189.57, l'amo: *«Afegeix també al costat del rellotge l'alarma en plan
   despertador alarma i el rellotge de sorra per el temportizador»*): the **bell** says an alarm is set —a repeating one, the
   one a person sets for a time of day— and the **hourglass** says something is counting down, which is the clock being set
@@ -3960,8 +3898,29 @@ cap pintada més, i desapareix amb ella quan una app demana el vidre sencer. La 
 - **I la fila de Settings és a baix de tot** (0.192.24, l'amo: *«Tots els botons de fila de Settings han d'anar abaix: Settings, Home,
   Close i Back al panell de sistema inferior»*): les quatre que naveguen —la roda, la casa, la creu i la fletxa— les pinta `panel_low`
   a frec de la franja de baix, en l'ordre de sempre (`Settings`, `Home`, `Close`, `Back`), i la targeta de dalt es queda les set que
-  paren la placa i encenen les ràdios (`Poweroff`, `Sleep`, `Reboot`, `Lock` i `Bluetooth`, `WiFi`, `Mesh`), amb la fila de les ràdios
-  penjada del mànec perquè no quedi una banda de paper buit sota d'ella. **El que saben no s'ha mogut**: `a_page_key_is_there`
+  paren la placa i encenen les ràdios (`Poweroff`, `Sleep`, `Reboot`, `Lock` i `Bluetooth`, `WiFi`, `GPS`), amb la fila de les ràdios
+  penjada del mànec perquè no quedi una banda de paper buit sota d'ella. **I les tres són tallafocs i no commutadors** (1.0.16,
+  l'amo: *«Aquests botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»*): amb una clau tancada no n'hi ha prou
+  que el servei estigui aturat — **cap app el pot obrir per sota**: el Bluetooth tanca el teclat, el beacon, el servei de la bateria,
+  la consola per BLE i el costat amfitrió (`bt::stop`), i totes les portes de `bt::` contesten que no; el GPS tanca `gps.info()` i
+  `gps.sky()`; i el Wi-Fi refusa qualsevol feina amb `E_NORADIO` —ni una cerca, ni una baixada, ni l'hora— i no aixeca la ràdio ni a mà.
+  **I girar-les és de la persona i d'una app d'administrador** (1.0.18, l'amo: *«els botons del panell desplegable Wifi, Bluetooth i GPS
+  son killswitch. Les apps admin poden també activar i desactivar el killswitch. Les apps sense admin només poden consultar si tenen
+  permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*): les cinc portes de Lua que giren una clau
+  —`cfg.bt(on)`, `cfg.wifi(on)`, `cfg.gps(on)`, `gps.on()` i `gps.off()`— contesten **`E_PERM`** a una pàgina que no té `admin` al
+  manifest, i només la llegeixen; les pàgines que sí que la giren són les tres del servei (`bluetooth`, `wifi`, `gps`) i `settings`,
+  que són d'administrador. El que fa una altra pàgina és **demanar el servei** i el sistema li'n dona o no segons la clau: `btkbd` i
+  `bthid`, que abans encenien el Bluetooth tot sols per poder-hi escriure, avui diuen que la clau és tancada i prou. La icona de la
+  franja només s'encén quan el servei està obert **i** està treballant (vegeu la mira del GPS i la runa, a sota), o sigui que una clau
+  apagada no deixa cap marca encesa (docs/30, docs/40, docs/50). **I una pàgina que demana el servei diu quina clau falta** (1.0.19):
+  el refús del wifi té nom propi —`E_NORADIO`— justament perquè la pàgina pugui dir «obre el Wi-Fi» i no «la ràdio no respon», i les
+  que el demanen ja el tradueixen: el mapa, el temps, el Jellyfin, la botiga, el rellotge, la pàgina del Wi-Fi i el sync de Settings
+  diuen *the Wi-Fi key of the panel is off* en comptes del codi (docs/30).
+  **La tercera de les ràdios és el GPS** (1.0.13, l'amo: *«Treu la
+  funcionalitat de "Mesh", treu la icona del Mesh al panell desplegable i posa el GPS»*): la mira de `crosshairs` de Font Awesome
+  (`data/res/icons/gps.png`), amb la paraula `GPS` a sota, i el que encén és **el mateix commutador desat que el botó de l'app i que
+  `cfg gps on|off`** (`cfg::set_gps_on`), o sigui que la clau mana el receptor del cel i la icona de la barra (`bar_icons::kGps`) diu
+  què fa. **El cercle diu l'estat**, com a les altres dues: buit apagat, ple amb la marca en paper encès. **El que saben no s'ha mogut**: `a_page_key_is_there`
   i `press_a_page_key` són de `panel` —el portal diu quines apps hi ha, el shell diu quina pàgina es pot deixar i quantes vistes té— i la
   targeta de baix només les pinta i les toca, o sigui que no hi ha dues idees de la mateixa clau (docs/30, docs/45).
 - **I les dues targetes fan les files que necessiten** (0.192.25, l'amo: *«Ara els panells son molt grans per el contingut que tenen, no?»*):

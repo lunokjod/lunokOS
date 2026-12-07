@@ -110,12 +110,12 @@ MARKS = {
     # mateixa silueta que el pinyó, la casa i el candau (docs/45, docs/92).
     "bluetooth": (0xF294, "bluetooth-b: the rune of the radio", "brands"),
     "wifi": (0xF1EB, "wifi: the fan of the network"),
-    # **`share-alt` i no `network-wired`** (0.190.219): el primer era tres pantalles en un arbre —una xarxa amb jerarquia, que és el que és
-    # una LAN i el que **no** és un mesh—, i a la targeta es llegia com un org-chart. `U+F1E0` és **tres nodes enllaçats entre ells**, sense
-    # cap a dalt: és la forma d'una xarxa de parells, que és el que fa un mesh de Bluetooth, i pesa el mateix que la resta del joc
-    # (docs/45, docs/92). Els altres que s'hi van mirar —`project-diagram`, `sitemap`, `broadcast-tower`, `connectdevelop`— o són arbres o
-    # són massa dibuix per a una clau de setze mil·límetres.
-    "mesh": (0xF1E0, "share-alt: three nodes joined to each other"),
+    # **La mira del receptor** (1.0.13, l'amo: *«Treu la funcionalitat de "Mesh", treu la icona del Mesh al panell desplegable i posa el
+    # GPS»*): `U+F05B` és `crosshairs` de la família **Free** —l'anella, les quatre marques i el punt del mig—, que és exactament la forma
+    # que dibuixa `bar_icons::kGps` a la franja i `ui::draw_icon` quan la placa no té el disc, o sigui que la clau, la barra i la pàgina
+    # diuen el mateix (docs/45, docs/92). `location-crosshairs` (`U+F601`) seria la germana bona, i és de pagament: el clipart d'aquest
+    # projecte és el Free i el que no hi és no es dibuixa (vist aquí: *«the font has no glyph for 0xf601»*).
+    "gps": (0xF05B, "crosshairs: the sight of the receiver"),
     # **Les dues del joc** (0.192.26, l'amo: *«Substitueix els botons de New i Pause per icones corresponents»*): the pause and the
     # play of the three games of this system —Tetris, Snake i Mines—, que fins ara deien una paraula i es menjaven la meitat de la
     # franja del marcador. `U+F04C` és les dues barres i `U+F04B` el triangle, que és el parell que tot el món llegeix; la represa

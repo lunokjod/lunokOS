@@ -19,12 +19,6 @@
 local marks = ui.load_font('/res/keys.ttf')
 local kRefresh = string.char(1)
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('energy: this board has no glass')
-  return
-end
-
 -- **`v2`** (0.190.156): el títol de la pàgina s'ha tret —la barra de dalt ja diu «Energy»— i la forma del bloc canvia.
 local kLayout = 'v3'
 local kStateBytes = 1024

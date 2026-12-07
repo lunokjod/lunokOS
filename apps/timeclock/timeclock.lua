@@ -52,12 +52,6 @@
 -- marks** in the file, so the night passes and the day stays where it was; what changes is which key can be pressed. The
 -- play key always opens today: it writes today's first mark and the list is left with one row.
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('timeclock: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 
 -- A step of the face is eleven pixels of line with the bold face of the disk and seven with the table of the flash, so

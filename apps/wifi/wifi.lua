@@ -17,12 +17,6 @@
 -- **Per què és una app i no una fila de Settings**: el mateix raonament que el rellotge o les cares —una pàgina que creix tant que
 -- ja no és una fila de res— i, sobretot, que **una llista de xarxes és una cosa que es mira dempeus i no un ajust** (docs/45).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('wifi: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 
 -- **Els tamanys de la casa, en píxels de línia** (docs/45): the step of the face is asked once and every size is a number of
@@ -632,7 +626,14 @@ scan_the_air = function()
   local count = (asked and type(answer) == 'number') and answer or 0
   if not asked then
     local code = (type(answer) == 'table') and answer.code or nil
-    say(string.format('No scan: %s', (code == 'E_BUSY') and 'the radio is doing something else' or tostring(code or answer)))
+    -- **La clau del panell i no un error** (1.0.19, l'amo: *«si fan cap petició el sistema els deixa o no segons l'estat del
+    -- killswitch»*): with the Wi-Fi key off the radio does not work for anybody, i el que la pàgina ha de dir és quina clau cal
+    -- obrir (docs/30, docs/50).
+    if code == 'E_NORADIO' then
+      say('The Wi-Fi key of the panel is off: turn it on above and look again.')
+    else
+      say(string.format('No scan: %s', (code == 'E_BUSY') and 'the radio is doing something else' or tostring(code or answer)))
+    end
   else
     for i = 1, count do
       local ok, one = pcall(net.scan_record, i)
@@ -682,6 +683,7 @@ join_now = function(ssid, key, where)
     local code = (type(answer) == 'table') and answer.code or nil
     local why = 'the network did not take it'
     if code == 'E_TIMEOUT' then why = 'no answer in twenty seconds'
+    elseif code == 'E_NORADIO' then why = 'the Wi-Fi key of the panel is off'
     elseif code == 'E_NONET' then why = 'the network refused the key'
     elseif code == 'E_BUSY' then why = 'the radio is doing something else'
     elseif code == 'E_UNSUPPORTED' then why = 'this board has no radio'
@@ -733,29 +735,6 @@ function settle()
 end
 
 -- ------------------------------------------------------------------------ the start
-
-if not caps.net_wifi then
-  -- **Una placa sense ràdio ho diu i no ensenya una llista buida** (0.179.25): a page of a radio that is not there is a page
-  -- that lies about what it can do (docs/30, docs/50).
-  ui.clear(15)
-  local page = ui.panel(view.width, view.height, 'vertical')
-  if page ~= nil then
-    page.padding = kMargin
-    page:place(0, 0)
-    local words = make_label(view.width - 2 * kMargin, 'This board has no radio', kBody, 'left', 'top')
-    if words ~= nil then page:add(words) end
-    local under = make_label(view.width - 2 * kMargin, 'The networks are the system\'s, and this build does not carry a Wi-Fi driver.',
-                             kSmall, 'left', 'top')
-    if under ~= nil then page:add(under) end
-    screen = page
-  end
-  ui.present()
-  console.print('wifi: this build carries no radio')
-  while true do
-    ui.present()
-    sys.delay(50):await()
-  end
-end
 
 refresh_saved()
 

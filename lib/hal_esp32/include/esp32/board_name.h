@@ -9,7 +9,7 @@ namespace hal {
 // "lunokXXYY"»*, i 0.190.215: *«canvia el nom de la màquina lunokOS-XXYY, com amb el bluetooth»*): `lunokOS-XXYY` amb els dos últims bytes de
 // l'adreça de la ràdio llegida de l'eFuse, i el curt quan al lloc on va no hi cap.
 //
-// **Un sol lloc i no tres** (0.190.215): el teclat de Bluetooth, el node del mesh, l'mDNS i el que vingui després diuen el mateix nom amb la
+// **Un sol lloc i no tres** (0.190.215): el teclat de Bluetooth, l'mDNS i el que vingui després diuen el mateix nom amb la
 // mateixa adreça, perquè una placa amb dos noms en dues llistes és una placa que ningú no reconeix. La del Bluetooth és la que mana —el nom va
 // néixer aquí i és el que un telèfon ja ha vist— i les altres la demanen.
 //

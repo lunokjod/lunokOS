@@ -65,12 +65,6 @@
 -- file (`/data/life/settings.txt`, `fs.data`) and the page comes back as the person left it, which is what docs/30 says of
 -- the things that go in `fs.data` and not in a `state` session (docs/30, docs/45 §5 bis).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('this board needs a glass for this')
-  return
-end
-
 -- **Els tres tocs del vidre són d'aquest joc i no del sistema** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake
 -- i qualsevol joc que no el tingui desactivat»*). Un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del sistema
 -- que tanqui la partida al mig; el gest queda a la cua i aquest bucle el deixa caure, perquè només mira `tap` i `drag`. **I tornar

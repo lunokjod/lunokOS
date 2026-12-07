@@ -31,12 +31,6 @@
 -- tanca amb el que tanca qualsevol pàgina d'aquesta casa —la creu de la targeta de la barra i el pessic de gran a petit— i, quan
 -- té la llista a sota, la fletxa de la targeta i el pessic hi tornen (docs/30, docs/40).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('appinfo: this board has no glass')
-  return
-end
-
 local view = { width = 0, height = 0 }
 do
   local c = ui.caps()

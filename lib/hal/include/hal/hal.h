@@ -404,84 +404,6 @@ class INet {
 //
 // **I el ràdio mana sobre la son**: un son lleuger atura els rellotges que el link viu, o sigui que mentre això és engegat el xip no fa
 // becaines (`wants_the_chip_awake`). És el preu de ser un teclat i es diu, en lloc de deixar una connexió que cau sola (docs/50, docs/60).
-// **Una xarxa de Bluetooth Mesh** (0.190.212, l'amo: *«pots posar algun mesh?»*): the board as a **node** of a mesh, o sigui que un
-// provisionador —el telèfon amb l'app de nRF Mesh o la d'Espressif— el descobreix, li dóna una adreça i el deixa dins la xarxa. **No és el
-// teclat**: el mesh fa servir l'anunci i la connexió per als seus portadors propis, o sigui que és una altra manera d'encendre la mateixa
-// ràdio i no una cosa que es posa a sobre del HID (docs/50).
-class IMesh {
- public:
-  virtual ~IMesh() {}
-  // Whether this build carries the stack at all: a board whose build has no `CONFIG_BLE_MESH` says no and the prompt says so.
-  virtual bool can_mesh() const { return false; }
-  // The stack up and the node offering itself to a provisioner. **La ràdio ha d'estar lliure**: si el teclat de Bluetooth és enlaire això
-  // contesta que no i ho diu, perquè dos anunciadors alhora no hi caben (docs/50).
-  virtual bool start(const char* name) {
-    (void)name;
-    return false;
-  }
-  virtual void stop() {}
-  virtual bool is_up() const { return false; }
-  // What the provisioner left: the unicast address of the first element of this node, and whether it is in a mesh yet.
-  virtual bool provisioned() const { return false; }
-  virtual uint16_t address() const { return 0; }
-
-  // ---- la xarxa que aquesta placa té a les mans ----
-  // **Aquesta placa és el provisionador de la seva pròpia xarxa** (0.190.218, l'amo: *«no puc provisionar jo manualment la clau del mesh
-  // per linia de comandaments, com amb el wifi?»*). Un node no pot rebre les claus a mà —la provisió **és** l'intercanvi que les crea—, o
-  // sigui que el que sí que es pot és tenir-les aquí i repartir-les als nodes. Dues portes: aquest build porta el provisionador, i aquesta
-  // placa ja té xarxa.
-  //
-  // **Les claus són setze bytes i prou**: el mesh no hi posa cap checksum, els bytes que es donen són els bytes de la clau. El que mana la
-  // xarxa és la clau de xarxa (NetKey); la d'aplicació (AppKey) és la que fa que els models es puguin parlar (docs/50).
-  virtual bool can_keep_the_keys() const { return false; }
-  virtual bool has_the_network() const { return false; }
-  // Unes claus noves del generador del xip, i desades. False si aquest build no porta el provisionador o si la pila les refusa.
-  virtual bool make_keys(uint8_t net_key[16], uint8_t app_key[16]) {
-    (void)net_key;
-    (void)app_key;
-    return false;
-  }
-  // Les claus que et dóna l'amo, tal qual.
-  virtual bool own_the_network(const uint8_t net_key[16], const uint8_t app_key[16]) {
-    (void)net_key;
-    (void)app_key;
-    return false;
-  }
-  // Quines són, per poder-les apuntar fora d'aquí.
-  virtual bool network_keys(uint8_t net_key[16], uint8_t app_key[16]) const {
-    (void)net_key;
-    (void)app_key;
-    return false;
-  }
-  // **Escoltar qui no és enlloc** i comptar-los: un provisionador només pot donar adreça a qui ha sentit. Espera `ms` mil·lisegons, o
-  // sigui que bloqueja el que ho demana, i el prompt ho diu abans.
-  virtual int watch(uint32_t ms) {
-    (void)ms;
-    return 0;
-  }
-  virtual int heard_count() const { return 0; }
-  // Qui és el número `index` de la llista: la seva UUID, la ràdio per la qual s'ha sentit i la força amb què arriba.
-  virtual bool heard_at(int index, uint8_t uuid[16], int* rssi) const {
-    (void)index;
-    (void)uuid;
-    (void)rssi;
-    return false;
-  }
-  // **Donar-li una adreça**: zero vol dir la propera de la taula, i el número que ha quedat es diu a `given`.
-  virtual bool provision(int index, uint16_t address, uint16_t* given) {
-    (void)index;
-    (void)address;
-    (void)given;
-    return false;
-  }
-  // Qui és dins la xarxa d'aquesta placa: torna quants n'hi ha, omplint `addresses` fins a `cap`.
-  virtual int known(uint16_t* addresses, int cap) const {
-    (void)addresses;
-    (void)cap;
-    return 0;
-  }
-};
-
 class IBluetooth {
  public:
   virtual ~IBluetooth() {}
@@ -1203,6 +1125,21 @@ class ISurface : public IDisplay {
     (void)mv;
     return false;
   }
+  // **La temperatura amb què es tria el rang de la forma d'ona** (1.0.12): epdiy demana un número a cada pintada i el panell té la
+  // seva taula partida per temperatura; una placa que no digui res contesta els vint graus de sempre, que és el que responien totes
+  // fins avui (el `epd_board_v7` de la T5S3 torna una constant). `temperature_is_measured()` és el que distingeix un termòmetre de
+  // debò del número fix, i és el que el prompt diu; `set_temperature` en té un de posat a mà i `clear_temperature` el torna a deixar
+  // al que la placa sàpiga (docs/30, docs/50).
+  virtual int temperature() const { return 20; }
+  // **Tres estats i no dos**: el termòmetre de debò, el número que una persona ha posat a mà, i el número fix de la placa —que és el
+  // que aquesta casa ha pintat fins avui i el que contesta un vidre que no en sap res (docs/50).
+  virtual bool temperature_is_measured() const { return false; }
+  virtual bool temperature_is_held() const { return false; }
+  virtual bool set_temperature(int celsius) {
+    (void)celsius;
+    return false;
+  }
+  virtual bool clear_temperature() { return false; }
   virtual uint32_t gate_ns() const { return 0; }
   virtual bool set_gate_ns(uint32_t ns) {
     (void)ns;
@@ -1559,8 +1496,6 @@ class IPlatform {
   // **I la ràdio que no és una xarxa** (0.190.179): the keyboard of Bluetooth, which is null on every board that does not have the
   // radio in its build —the emulator, and the bands that have not enabled it— (docs/50).
   virtual IBluetooth* bluetooth() { return nullptr; }
-  // **I el mesh, que és una xarxa i no un teclat** (0.190.212): null on every board whose build does not carry it.
-  virtual IMesh* mesh() { return nullptr; }
   // **I la ràdio que només escolta** (0.192.49): el SX1262 de la T5S3, que no és cap xarxa i no té cap manera de
   // transmetre des d'aquí. Null a tot arreu on no hi ha el xip, que és el que una pàgina ha de poder saber abans de
   // dibuixar un espectre (docs/30, docs/50).

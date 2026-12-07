@@ -38,12 +38,6 @@
 -- l'amo: *«Treu el botó UI "back" de la vista detall de Fonts»*): the ways out are the arrow of the card, a finger that walks
 -- sideways and the pinch of the system, the same three the rest of the pages have.
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('this board needs a glass for this')
-  return
-end
-
 -- **The quality of a page is the system's** (0.179.5): this app builds its pages and presents them with `ui.present()` and
 -- no quality of its own, because a page of words is not a photograph and the one that knows what the glass had before it is
 -- the kernel, which counts its inks. It used to be a `kPageMode = 'gc16'` here: four flashes for a page of text on paper the
@@ -369,7 +363,6 @@ local function type_of(record)
   if ext ~= nil then return ext:lower() end
   return record.kind or 'file'
 end
-
 
 -- **What a face holds**, which is not the same thing for the two families: a table of bits has a cell and a count of
 -- codes, and a face of outlines has neither —its glyphs are contours in the file and it is drawn at every size— (docs/30).

@@ -35,12 +35,6 @@
 --  the name with a card, `File -> Close session` and `Close others` are there, and with one tab the strip carries **no
 --  cross at all** (`closeable` is false) because a page with no session is a page with nowhere to write (docs/30).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('shell: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 
 --  The sizes of the paper: the line of a face of `line_px` pixels, as every app of this system does it, because the step of
@@ -318,7 +312,7 @@ end
 --  to `Other`, which is the theme of what this page has not been told about yet (docs/30).
 -- **Els temes, i cada comanda del prompt en un** (0.192.91, l'amo: *«Falta informació en aquesta ajuda… repasa totes les comandes per
 -- si t'has deixat alguna cosa mes»*): the menu was built with words that no hand of the shell answers —`cd`, `pwd`, `rm`, `mkdir`,
--- `free`, `fonts`, `keys`, `battery`, `tz`, `date`, `imu`, `touch`…, que són apps— i li'n faltaven les que sí (`bt`, `gps`, `mesh`,
+-- `free`, `fonts`, `keys`, `battery`, `tz`, `date`, `imu`, `touch`…, que són apps— i li'n faltaven les que sí (`bt`, `gps`,
 -- `http`, `screenshot`, `rotate`, `power`, `load`, `heapguard`, `open`…), o sigui que mig menú obria una comanda que no existeix i
 -- l'altra meitat queia a `Other`. La llista de dalt —`sys.commands()`, la de `help`— és la que mana: **cada nom seu és en un tema i cap
 -- tema té un nom que no hi sigui** (docs/30, docs/45).
@@ -331,7 +325,7 @@ local themes = {
   { title = 'Power', words = { 'poweroff', 'deepsleep', 'reboot', 'sleep', 'power', 'led' } },
   { title = 'Time', words = { 'alarm', 'ntp' } },
   { title = 'Network', words = { 'wifi', 'provision', 'http' } },
-  { title = 'Radio', words = { 'bt', 'mesh', 'gps', 'serial' } },
+  { title = 'Radio', words = { 'bt', 'gps', 'serial' } },
 }
 
 --  **The theme of a word**, and the words no theme names: a command the kernel adds tomorrow is in the list of the door

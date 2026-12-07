@@ -2416,6 +2416,52 @@ int l_fs_remove(lua_State* L) {
   return 1;
 }
 
+// The three numbers of a folder's inside, which both new calls answer the same way.
+void push_the_tree(lua_State* L, uint32_t files, uint32_t folders, uint64_t bytes) {
+  lua_createtable(L, 0, 3);
+  lua_pushinteger(L, static_cast<lua_Integer>(files));
+  lua_setfield(L, -2, "files");
+  lua_pushinteger(L, static_cast<lua_Integer>(folders));
+  lua_setfield(L, -2, "folders");
+  lua_pushinteger(L, static_cast<lua_Integer>(bytes));
+  lua_setfield(L, -2, "bytes");
+}
+
+// fs.measure(path): **què hi ha dins d'una carpeta, sense tocar-la** (1.0.12) — how many files, how many folders and how
+// many bytes, which is what a page asks before it says what a delete is about to take. The walk is the kernel's own (the
+// one `rm -r` makes with the removal taken out) and it stops at six floors, the depth every tree of this system stops at
+// (docs/30, docs/70). A folder that is not there is `{0, 0, 0}` and not an error.
+int l_fs_measure(lua_State* L) {
+  const char* path = luaL_checkstring(L, 1);
+  if (g_file_ops.measure == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "there is no file system");
+  }
+  uint32_t files = 0;
+  uint32_t folders = 0;
+  uint64_t bytes = 0;
+  FsError err = FsError::kOk;
+  if (!g_file_ops.measure(path, files, folders, bytes, err)) return push_fs_error(L, err);
+  push_the_tree(L, files, folders, bytes);
+  return 1;
+}
+
+// fs.remove_all(path): **a folder and everything in it, gone** (1.0.12), answering what went —`{files, folders, bytes}`—
+// so the line of a page can say it. It is the recursion of the prompt's `rm -r` and not a second one, and `fs.remove` stays
+// the door of one file and of a folder that is empty (docs/30, docs/70).
+int l_fs_remove_all(lua_State* L) {
+  const char* path = luaL_checkstring(L, 1);
+  if (g_file_ops.remove_all == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "there is no file system");
+  }
+  uint32_t files = 0;
+  uint32_t folders = 0;
+  uint64_t bytes = 0;
+  FsError err = FsError::kOk;
+  if (!g_file_ops.remove_all(path, files, folders, bytes, err)) return push_fs_error(L, err);
+  push_the_tree(L, files, folders, bytes);
+  return 1;
+}
+
 int l_fs_rename(lua_State* L) {
   const char* from = luaL_checkstring(L, 1);
   const char* to = luaL_checkstring(L, 2);
@@ -2514,11 +2560,20 @@ int l_fs_pack(lua_State* L) {
   if (side <= 0 || side > 256) {
     return push_nil_error(L, "E_INVAL", "a packed picture is one to two hundred and fifty-six pixels a side");
   }
+  // **El to, que és una corba i no un color** (1.0.12, l'amo: *«L'app Maps mostra els tiles molt clarets i poc definits... es pot
+  // demanar al servidor de tiles que mostri altres colors?»*): a tile of OpenStreetMap is paper at 242 of 255 and a building at 213,
+  // o sigui catorze i tretze dels setze nivells d'aquest vidre, i el dibuix es llegeix com un rentat. `gamma` és el que l'app diu i el
+  // que el sistema fa: 1,0 (el defecte) és la línia de sempre, i 2,5 o 3 endreça un mapa sense tocar-li el paper ni la tinta
+  // (docs/30, docs/46).
+  const lua_Number gamma = luaL_optnumber(L, 4, 1.0);
+  if (!(gamma >= 0.1) || gamma > 10.0) {
+    return push_nil_error(L, "E_INVAL", "a tone is between 0.1 and 10");
+  }
   if (g_file_ops.pack == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this system cannot pack a picture");
   }
   const char* why = nullptr;
-  if (!g_file_ops.pack(path, to, static_cast<int32_t>(side), why)) {
+  if (!g_file_ops.pack(path, to, static_cast<int32_t>(side), static_cast<float>(gamma), why)) {
     return push_nil_error(L, "E_INVAL", (why != nullptr) ? why : "the picture could not be packed");
   }
   int64_t bytes = 0;
@@ -14751,6 +14806,23 @@ int l_cfg_nap(lua_State* L) {
   return 1;
 }
 
+// **Els tres botons del panell són killswitch, i una pàgina no els gira si no és administradora** (1.0.18, l'amo: *«els botons del
+// panell desplegable Wifi, Bluetooth i GPS son killswitch. Les apps admin poden també activar i desactivar el killswitch. Les apps
+// sense admin només poden consultar si tenen permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*):
+// **llegir l'estat és el permís** (`cfg`/`gps`, que la màquina dona o no abans que la pàgina corri una línia), i **canviar-lo és la
+// clau de la persona**. El que una pàgina fa és **demanar el servei** —`bt.keyboard`, `net`, `gps.info`, `gps.sky`— i el sistema li
+// contesta el que la clau diu; una pàgina que pogués obrir la clau tota sola faria que la clau no fos res (docs/30, docs/40, docs/50).
+// Les quatre portes que la giren són aquestes de sota i `gps.on`/`gps.off`, i la resposta d'una que no hi té dret és `E_PERM` amb el
+// motiu escrit, que és el mateix codi que ja torna la pantalla bloquejada (docs/30).
+const char kTheKillswitchIsThePersons[] =
+    "the killswitch of the board is the person's: only an administrator opens or closes it, and this page reads it";
+
+bool may_turn_the_killswitch(lua_State* L) {
+  if (app_is_admin()) return true;
+  push_nil_error(L, "E_PERM", kTheKillswitchIsThePersons);
+  return false;
+}
+
 // **`cfg.bt([true|false])`: el teclat de Bluetooth** (0.190.180). With no argument it answers whether the radio is offered; with one it
 // opens or closes it and answers what stands. **En aquesta placa la resposta no és només un gust**: mentre és encès el xip no fa becaines,
 // o sigui que la persona que l'encén canvia com es passa l'estona la placa (docs/30, docs/50, docs/60).
@@ -14763,9 +14835,9 @@ int l_cfg_bt(lua_State* L) {
   }
   if (!lua_isnoneornil(L, 1)) {
     bool on = false;
-    if (!cfg_switch(L, 1, on) || !g_cfg_ops.set_bt_on(on)) {
-      return push_nil_error(L, "E_INVAL", "the keyboard of the board is on or off");
-    }
+    if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "the keyboard of the board is on or off");
+    if (!may_turn_the_killswitch(L)) return 2;
+    if (!g_cfg_ops.set_bt_on(on)) return push_nil_error(L, "E_INVAL", "the keyboard of the board is on or off");
   }
   lua_pushboolean(L, g_cfg_ops.bt_on() ? 1 : 0);
   return 1;
@@ -14782,11 +14854,29 @@ int l_cfg_wifi(lua_State* L) {
   }
   if (!lua_isnoneornil(L, 1)) {
     bool on = false;
-    if (!cfg_switch(L, 1, on) || !g_cfg_ops.set_wifi_on(on)) {
-      return push_nil_error(L, "E_INVAL", "the radio of the board is on or off");
-    }
+    if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "the radio of the board is on or off");
+    if (!may_turn_the_killswitch(L)) return 2;
+    if (!g_cfg_ops.set_wifi_on(on)) return push_nil_error(L, "E_INVAL", "the radio of the board is on or off");
   }
   lua_pushboolean(L, g_cfg_ops.wifi_on() ? 1 : 0);
+  return 1;
+}
+
+// **`cfg.gps([true|false])`: el commutador del receptor del cel** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla
+// … un botó com el del bluetooth i wifi es el camí»*). Sense argument contesta el que hi ha desat; amb un, l'encén o l'apaga i contesta
+// el que **queda**. **Encès vol dir que el sistema llegeix el cel i escriu la posició a la targeta encara que cap app ho demani**, o
+// sigui que el que aquesta porta desa és el que fa que el receptor segueixi viu quan la pàgina s'ha tancat (docs/30, docs/50).
+int l_cfg_gps(lua_State* L) {
+  if (g_cfg_ops.gps_on == nullptr || g_cfg_ops.set_gps_on == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no receiver");
+  }
+  if (!lua_isnoneornil(L, 1)) {
+    bool on = false;
+    if (!cfg_switch(L, 1, on)) return push_nil_error(L, "E_INVAL", "the receiver of the board is on or off");
+    if (!may_turn_the_killswitch(L)) return 2;
+    if (!g_cfg_ops.set_gps_on(on)) return push_nil_error(L, "E_INVAL", "the receiver of the board is on or off");
+  }
+  lua_pushboolean(L, g_cfg_ops.gps_on() ? 1 : 0);
   return 1;
 }
 
@@ -15563,9 +15653,12 @@ int l_gps_caps(lua_State* L) {
   return 1;
 }
 
-// **`gps.on()` / `gps.off()`**: el rail i el cable, i el que ja hi havia es llegeix a la crida següent (docs/30).
+// **`gps.on()` / `gps.off()`**: el rail i el cable, i el que ja hi havia es llegeix a la crida següent (docs/30). **I des de la 1.0.18
+// són la clau del panell i no una porta de la pàgina**: el receptor és un killswitch, i una app que no és d'administrador només el pot
+// mirar —el que demana (`gps.info`, `gps.sky`) és el que el sistema li deixa segons la clau— (docs/30, docs/50).
 int l_gps_on(lua_State* L) {
   if (g_gps_ops.on == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board does not look at the sky");
+  if (!may_turn_the_killswitch(L)) return 2;
   if (!g_gps_ops.on()) return push_nil_error(L, "E_IO", "the receiver does not answer");
   lua_pushboolean(L, 1);
   return 1;
@@ -15573,6 +15666,7 @@ int l_gps_on(lua_State* L) {
 
 int l_gps_off(lua_State* L) {
   if (g_gps_ops.off == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board does not look at the sky");
+  if (!may_turn_the_killswitch(L)) return 2;
   lua_pushboolean(L, g_gps_ops.off() ? 1 : 0);
   return 1;
 }
@@ -15776,6 +15870,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "nap", l_cfg_nap);
     set_function(L, "bt", l_cfg_bt);
     set_function(L, "wifi", l_cfg_wifi);
+    set_function(L, "gps", l_cfg_gps);
     set_function(L, "loglevel", l_cfg_loglevel);
     set_function(L, "touch_adaptive", l_cfg_touch_adaptive);
     set_function(L, "software_button", l_cfg_software_button);
@@ -16260,6 +16355,8 @@ void seal_globals(lua_State* L) {
     set_function(L, "write", l_fs_write);
     set_function(L, "mkdir", l_fs_mkdir);
     set_function(L, "remove", l_fs_remove);
+    set_function(L, "measure", l_fs_measure);
+    set_function(L, "remove_all", l_fs_remove_all);
     set_function(L, "format", l_fs_format);
     set_function(L, "rename", l_fs_rename);
     set_function(L, "data", l_fs_data);

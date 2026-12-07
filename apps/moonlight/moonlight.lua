@@ -9,10 +9,18 @@ amb un fons diferent»*).
 
 DUES PÀGINES I UNA COSA AL DARRERE:
 
-  · **la llista** — el títol, un `Refresh`, la caixa de cerca amb la seva lupa, les files de les apps (la icona, el nom i
-    la versió que hi ha aquí i la que hi ha al dipòsit) i el paginador. Escriure a la caixa **redueix la llista**;
+  · **la llista** — el títol amb el seu subtítol (**`package manager`**, 1.0.12, l'amo: *«Sota el títol de Moonlight posa
+    "package manager" com a subtítol, amb lletra mes petita»*), un `Refresh`, la caixa de cerca amb la seva lupa, les files
+    de les apps (la icona, el nom i la versió que hi ha aquí i la que hi ha al dipòsit) i el paginador. Escriure a la caixa
+    **redueix la llista**;
   · **la fitxa** — la icona gran, el nom, l'id i l'autor, les dues versions, les plaques i la descripció sencera, amb
     **un sol botó** que és el que toca: `Install` si no hi és, `Upgrade` si la del dipòsit és més nova, `Uninstall` si hi és.
+
+I **una tercera que neix de la fitxa**, la galeria de captures: la llista de fotos la contesta el dipòsit —dues carpetes i dos
+viatges de xarxa— i mentre no ho ha fet el vidre ensenya **una targeta de «Loading...»** i no una pàgina quieta; si l'app no en
+té cap, diu **«No images available»**, i si el dipòsit no ha contestat, el motiu a sota (1.0.12, l'amo: *«Quan carrega la
+galería, hauries de mostrar un modal dient "Loading..." o quelcom similar... Si no hi han captures de pantalla ho dius "No
+images availiable"»*).
 
 I al darrere `store.lua`, que és qui parla amb github.com (el que fa la comanda `repo`), i una **cua de feina** que el
 bucle buida **una app per torn**: baixar un manifest i la seva icona pot trigar un segon i quaranta-una apps són quaranta-un
@@ -115,9 +123,16 @@ local function a_width_of(text, scale, least)
   return (said < least) and least or said
 end
 
-local has_glass = sys.caps().display and true or false
+-- **El subtítol de la pàgina** (1.0.12, l'amo: *«Sota el títol de Moonlight posa "package manager" com a subtítol, amb lletra mes
+-- petita»*): the shop says what it is under its own name, which is the one thing a person landing here does not know. It is a
+-- word of the app and not a translation of the manifest, and it lives here so the title and the box under it are measured from
+-- the same number (docs/30).
+local kSubtitle = 'package manager'
+
+-- **No es pregunta si hi ha vidre**: el manifest diu `needs: display` i el sistema no deixa arrencar aquesta botiga en una placa que
+-- no en tingui (1.0.19, l'amo: *«ja que el manifest dona la llista de capacitats, no cal que les apps reguntin si hi ha vidre o no»*).
 local wid, hei = 0, 0
-if has_glass then
+do
   local c = ui.caps()
   wid, hei = c.width, c.height
 end
@@ -336,7 +351,15 @@ local function a_button(text, w, h, scale, on_click, primary)
 end
 
 local function draw_now()
-  if has_glass then ui.present('gl16') end
+  ui.present('gl16')
+end
+
+-- **El refús del killswitch es diu amb les paraules de la persona** (1.0.19, l'amo: *«Les apps sense admin només poden consultar si
+-- tenen permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*): a repository that does not answer is
+-- not a shop that is down — the Wi-Fi key of the panel is off, and that is a key and not a retry (docs/30, docs/50).
+local function why_words(why)
+  if tostring(why) == 'E_NORADIO' then return 'the Wi-Fi key of the panel is off: turn it on and ask again' end
+  return tostring(why)
 end
 
 -- **La línia de sota la pàgina és on l'app diu què està fent** (0.200.0), i es pinta quan canvia: una descàrrega de mig
@@ -358,7 +381,6 @@ end
 -- (docs/30). `nil` vol dir que no hi ha cap feina i la barra no es fa.
 local function the_progress(value)
   progress_ = value
-  if not has_glass then return end
   local bar = named.progress
   if bar == nil then return end
   local shown = (value == nil) and 0 or math.max(-1, math.min(100, math.floor(value)))
@@ -386,13 +408,14 @@ end
 -- ---------------------------------------------------------------- la pàgina: la llista
 
 local function list_geometry()
-  local top = Margin + ui.line_height(kTitle) + Gap + ui.line_height(kBody) + 8 + Gap
+  -- **El subtítol ocupa una línia petita entre el títol i la caixa**: the top of the rows and the box of the search are measured
+  -- from the same three lines, o sigui que afegir-lo aquí i no allà és el que fa que no es tapin (docs/30).
+  local top = Margin + ui.line_height(kTitle) + ui.line_height(kSmall) + Gap + ui.line_height(kBody) + 8 + Gap
   local pager_h = ui.line_height(kBody) + 16
   local pager_y = hei - Margin - ui.line_height(kSmall) - Gap - pager_h
   local per = math.max(1, (pager_y - Gap - top) // kRow)
   return top, pager_y, per
 end
-
 
 --[[
 **UNA FILA SÍ I UNA NO AL REVÉS** (0.200.0, l'amo: *«Pots fer que cada fila vagi al revés de l'anterior?»*): odd rows have the
@@ -656,6 +679,10 @@ local function build_list()
   -- manifest i a la barra del sistema.
   local title = a_label('Moonlight', wid - 2 * Margin - kAskW - Gap, kTitle)
   if title ~= nil then title:place(Margin, Margin) end
+  -- **«package manager», una mica més petit i just a sota** (1.0.12): the same ink and the size doing the hierarchy, which is the
+  -- rule of this page —and of the two other pages of this house— and not a second grey (docs/30, docs/45).
+  local subtitle = a_label(kSubtitle, wid - 2 * Margin - kAskW - Gap, kSmall)
+  if subtitle ~= nil then subtitle:place(Margin, Margin + ui.line_height(kTitle)) end
 
   -- **Una fletxa circular i no una paraula dins d'un marc** (0.200.0, l'amo: *«El botó refresh es massa retro, una fletxa
   -- circular i deshabilitada per ara»*): the mark of the system called `reboot` is that arrow —a circle that starts again—, so
@@ -683,7 +710,7 @@ local function build_list()
 
   -- **La caixa de cerca amb la seva lupa** (0.200.0): the magnifier is a canvas of its own to the left and the box takes
   -- the rest, because a text box of this system has no room for a drawing inside it (docs/30).
-  local box_y = Margin + ui.line_height(kTitle) + Gap
+  local box_y = Margin + ui.line_height(kTitle) + ui.line_height(kSmall) + Gap
   local lens_w = ui.line_height(kBody)
   local lens = a_magnifier(lens_w, ui.line_height(kBody) + 8)
   if lens ~= nil then
@@ -772,7 +799,6 @@ end
 -- **El que canvia quan el filtre canvia**: les files i la línia del comptador, i la caixa de text es queda on és amb el
 -- cursor i el teclat (0.200.0, docs/30).
 local function refilter()
-  if not has_glass then return end
   build_rows()
   ui.present('gl16')
 end
@@ -782,7 +808,7 @@ end
 -- el que aquesta pàgina no fa (docs/30, docs/75). Si el que ha arribat no hi cabia (el filtre o la pàgina són uns altres),
 -- es refan les files, però no a cada arribada: cada quatre, i sempre l'última.
 local function update_rows()
-  if not has_glass or page ~= 'list' then return end
+  if page ~= 'list' then return end
   local rows = visible()
   -- **La finestra i no la llista sencera**: `rows_shown` són les files que hi ha al vidre, o sigui les que comencen a `first_`;
   -- comparar-les amb les primeres de la llista era comparar dues coses diferents (0.200.2).
@@ -1132,24 +1158,29 @@ end
 -- **Les captures d'una app: les de la placa i, si no n'hi ha, les del dipòsit** (0.200.5): `res/shots/` no viatja ni a la imatge
 -- ni amb una instal·lació, o sigui que la galeria demana la llista al dipòsit i es baixa la foto que es mira al racó d'aquesta
 -- app. Es demana una vegada per app i arrencada, i la foto una vegada i prou (`store.fetch_shot` mira si ja hi és) (docs/70).
-local gallery = {}
+-- **La llista es pregunta al dipòsit des del bucle i no des d'aquí** (1.0.12): `store.repo_shots` espera la xarxa —dues
+-- carpetes, dos viatges—, i demanar-la mentre es construeix la pàgina era una galeria que es quedava quieta amb el vidre
+-- ensenyant el que hi havia abans i cap senyal de vida. El que es mira primer és la carpeta de la placa, que és un `fs.list` i
+-- no costa res; si no n'hi ha, la llista torna **`nil`** i el bucle la demana amb la targeta de «Loading...» a sobre (docs/30).
+local gallery = {}          -- id -> les captures, un cop se sap quines són
+local shots_failed = {}     -- id -> per què el dipòsit no va contestar, quan no va contestar
+-- **Una foto que no ha arribat no es torna a demanar sola** (1.0.12): the loop asked for it again on every paint —a failure put
+-- the shop in a loop of downloads that never ended and that a person read as a page frozen on "fetching it"—, o sigui que la
+-- foto que ha fallat es queda dita i la pàgina diu que no ha vingut (docs/30).
+local shot_failed = {}      -- url -> true, quan la descàrrega d'aquella foto no ha arribat
 local function shots_of(id)
   local list = gallery[id]
-  if list == nil then
-    local here = store.shots(id)
-    if #here > 0 then
-      for at, path in ipairs(here) do
-        list = list or {}
-        list[#list + 1] = { at = at, name = path:match('([^/]+)$'), path = path }
-      end
-    else
-      list = store.repo_shots(id)
-      for at, one in ipairs(list or {}) do one.at = at end
+  if list ~= nil then return list end
+  local here = store.shots(id)
+  if #here > 0 then
+    list = {}
+    for at, path in ipairs(here) do
+      list[#list + 1] = { at = at, name = path:match('([^/]+)$'), path = path }
     end
-    gallery[id] = list or {}
-    list = gallery[id]
+    gallery[id] = list
+    return list
   end
-  return list
+  return nil
 end
 
 -- **Una captura al vidre, tan gran com hi cap i sense estirar-la** (0.200.5): `ui.image` dibuixa dins la pàgina i no gasta cap
@@ -1181,19 +1212,45 @@ local function build_gallery()
   local list = shots_of(id)
   local top = Margin + 48 + Gap
   local foot = hei - Margin - ui.line_height(kSmall) - Gap
+  if list == nil then
+    -- **La llista encara no se sap i la demana el bucle** (1.0.12): the page under the card is the back key and the title of the
+    -- app and nothing else, i la targeta de «Loading...» la posa `paint()` quan veu que no se sap (docs/30).
+    asked = 'fetch_shots'
+    return
+  end
   if shot_ > #list then shot_ = #list end
   if shot_ < 1 then shot_ = 1 end
   local shot = list[shot_]
-  if shot ~= nil and shot.path == nil and shot.url ~= nil and not busy then
+  if shot ~= nil and shot.path == nil and shot.url ~= nil and not busy and not shot_failed[shot.url] then
     -- **Una foto del dipòsit es baixa al bucle i no aquí**: una descàrrega és una espera i un ganxo no pot esperar (docs/30).
     wanted_shot = shot
     asked = 'fetch_shot'
   end
   if shot == nil then
-    -- **Una galeria buida ho diu**: una pàgina en blanc és una pàgina que sembla espatllada (docs/30).
-    local why = (have[id] ~= nil) and 'this app does not bring any picture' or 'this app is not on this board'
-    local says = a_label(why, wid - 2 * Margin, kSmall)
-    if says ~= nil then says:place(Margin, (top + foot - ui.line_height(kSmall)) // 2) end
+    -- **Una galeria buida ho diu, i amb les paraules de l'amo** (1.0.12, l'amo: *«Si no hi han captures de pantalla ho dius "No
+    -- images availiable"»*): «No images available» i, si el dipòsit no va contestar, el motiu a sota en una lletra més petita —
+    -- que una galeria buida i una galeria trencada no són el mateix (docs/30).
+    -- **Centrat, que és una pàgina buida i no una fitxa**: the words sit in the middle of the room the picture would have
+    -- taken, i el motiu, quan n'hi ha, va a sota en una lletra més petita i partit en dues línies (docs/30).
+    local at = (top + foot - ui.line_height(kBody)) // 2
+    local says = a_label('No images available', wid - 2 * Margin, kBody)
+    if says ~= nil then
+      says.align = 'center'
+      says:place(Margin, at)
+    end
+    local why = shots_failed[id]
+    if why ~= nil then
+      at = at + ui.line_height(kBody) + Gap
+      local lines = wrapped('the repository did not answer: ' .. why_words(why), wid - 2 * Margin, kSmall)
+      for i = 1, math.min(2, #lines) do
+        local line = a_label(lines[i], wid - 2 * Margin, kSmall)
+        if line ~= nil then
+          line.align = 'center'
+          line:place(Margin, at)
+        end
+        at = at + ui.line_height(kSmall) + 2
+      end
+    end
   else
     local box_w, box_h = wid - 2 * Margin, foot - top
     local info = (shot.path ~= nil) and ui.image_info(shot.path) or nil
@@ -1204,7 +1261,8 @@ local function build_gallery()
       h = math.max(1, math.floor(info.height * scale))
     end
     if shot.path == nil then
-      local wait = a_label('fetching it from the repository...', wid - 2 * Margin, kSmall)
+      local said = shot_failed[shot.url] and 'the picture did not come' or 'fetching it from the repository...'
+      local wait = a_label(said, wid - 2 * Margin, kSmall)
       if wait ~= nil then wait:place(Margin, (top + foot - ui.line_height(kSmall)) // 2) end
     else
       ui.image(Margin + (box_w - w) // 2, top + (box_h - h) // 2, shot.path, w, h, nil, false)
@@ -1226,10 +1284,33 @@ local function build_gallery()
   end
 end
 
+-- **La targeta de «Loading...»** (1.0.12, l'amo: *«Quan carrega la galería, hauries de mostrar un modal dient "Loading..." o
+-- quelcom similar»*): a card of the system over the page while the repository is being asked for the list of pictures. It is
+-- paper with the three rings of a card —the same weight `ui.dialog` gives one, drawn with the primitives because this card has
+-- no doors— and a `ui.panel` with `modal = true` over it, o sigui que mentre és a sobre ni el dit ni el dial arriben a la
+-- galeria de sota (docs/30, docs/90).
+local function a_loading_card(said)
+  local w = math.min(wid - 2 * Margin, 420)
+  local h = ui.line_height(kBody) + 32
+  local x = (wid - w) // 2
+  local y = (hei - h) // 2
+  ui.rect(x, y, w, h, PAPER)
+  for ring = 0, 2 do
+    ui.frame(x + ring, y + ring, w - 2 * ring, h - 2 * ring, INK)
+  end
+  local words_w = ui.text_width(said, kBody)
+  ui.text(x + (w - words_w) // 2, y + (h - ui.line_height(kBody)) // 2, said, kBody, INK)
+  local shield = keep(ui.panel(w, h))
+  if shield ~= nil then
+    shield.modal = true
+    shield:place(x, y)
+    named.loading = shield
+  end
+end
+
 -- ---------------------------------------------------------------- la pàgina
 
 local function paint()
-  if not has_glass then return end
   give_back()
   ui.clear(PAPER)
   if page == 'gallery' and chosen ~= '' then
@@ -1239,6 +1320,12 @@ local function paint()
   else
     page = 'list'
     build_list()
+  end
+
+  -- **La targeta de càrrega, quan la galeria encara no sap què hi ha** (1.0.12): the ask is the loop's and this is the only
+  -- moment the page can say that something is on its way (docs/30).
+  if page == 'gallery' and chosen ~= '' and gallery[chosen] == nil then
+    a_loading_card('Loading...')
   end
 
   local target = nil
@@ -1320,7 +1407,7 @@ local function refresh()
   the_status('asking the repository...')
   local ids, why = store.list_ids(say)
   if ids == nil then
-    the_status('the repository did not answer: ' .. tostring(why))
+    the_status('the repository did not answer: ' .. why_words(why))
     return false
   end
   repo = {}
@@ -1488,6 +1575,18 @@ while true do
     asked = nil
     page = 'gallery'
     paint()
+  elseif asked == 'fetch_shots' then
+    -- **La llista de captures, demanada al bucle** (1.0.12): two folders and two network trips, o sigui que es fa aquí, on
+    -- esperar és el que toca i la targeta de «Loading...» ja és al vidre (docs/30).
+    asked = nil
+    local id = chosen
+    if id ~= '' then
+      local list, why = store.repo_shots(id)
+      for at, one in ipairs(list or {}) do one.at = at end
+      gallery[id] = list or {}
+      shots_failed[id] = why
+    end
+    paint()
   elseif asked == 'fetch_shot' then
     asked = nil
     if wanted_shot ~= nil then
@@ -1496,6 +1595,7 @@ while true do
         wanted_shot.path = got
         the_status('')
       else
+        shot_failed[wanted_shot.url] = true
         the_status('the picture did not come: ' .. tostring(why))
       end
       wanted_shot = nil

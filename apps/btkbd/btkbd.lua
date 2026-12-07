@@ -44,14 +44,9 @@ if caps ~= nil and caps.width > 0 and caps.height > 0 and caps.width < caps.heig
   end
 end
 local view = { width = caps.width, height = caps.height }
-if view.width <= 0 or view.height <= 0 then
-  console.print('bt kbd: this board has no view')
-  return
-end
 
 local kMargin = 8
 local kRowH = 58
-local kButtonW = 520
 
 -- **El text es demana en píxels i la font respon amb els passos que té**: the size is what this page wants a line to take, and the same
 -- file stays readable on a small board and on a big one (docs/45).
@@ -81,7 +76,6 @@ local kLayout = 'v1'
 local page = 1          -- 1 esperant, 2 viva
 local note = ''         -- l'última cosa que ha passat, en una línia
 local state = nil
-local radio_button = nil
 local box = nil         -- la caixa que és el teclat
 local kb = nil          -- la banda del sistema
 local typed = ''        -- el que hi ha a la caixa
@@ -132,35 +126,18 @@ end
 
 -- ================================================================ the radio
 
--- **La ràdio no s'encén tota sola** (0.190.209): obtenir-la costa trenta kilobytes i atura les becaines, o sigui que és una decisió
--- d'una persona. **I no hi ha res a triar**: la placa és un teclat i un ratolí des del primer moment (0.191.0), o sigui que encendre-la
--- i prou (docs/30, docs/50).
-local function radio_on()
-  if not bt.available() then
-    announce('this board has no radio')
-    return false
-  end
-  announce('bringing the radio up')
-  if not cfg.bt(true) then
-    announce('the radio did not come up')
-    return false
-  end
-  announce(string.format('radio up: this board offers a keyboard and a mouse as \'%s\'', bt.name()))
-  return true
-end
-
-local function radio_off()
-  cfg.bt(false)
-  if kb ~= nil then kb:hide() end
-  announce('bluetooth is off: nothing is offered to anybody')
-  return true
-end
+-- **La ràdio no l'encén aquesta pàgina** (0.190.209 i 1.0.18): obtenir-la costa trenta kilobytes i atura les becaines, o sigui que és
+-- una decisió d'una persona. **I des de la 1.0.18 el Bluetooth és un killswitch** (l'amo: *«els botons del panell desplegable Wifi,
+-- Bluetooth i GPS son killswitch. Les apps admin poden també activar i desactivar el killswitch. Les apps sense admin només poden
+-- consultar si tenen permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*): aquesta pàgina no la gira
+-- —el que fa és **demanar el servei** i dir què falta—, i la clau viu al panell de la barra i a l'app Bluetooth, que sí que la pot girar
+-- (docs/30, docs/50).
 
 -- **Connectat i escoltat són dues coses** (0.190.208): `bt.connected()` diu que hi ha un aparell a l'altre costat; `bt.ready()` diu que
 -- a més a més ha encès els reports. Entremig hi ha un moment en què la placa envia i l'altre cap encara no rep res, i aquesta línia és
 -- la que ho diu (docs/30, docs/50).
 local function state_words()
-  if not cfg.bt() then return 'Bluetooth is off.' end
+  if not cfg.bt() then return 'Bluetooth is off: turn it on with the Bluetooth key of the bar.' end
   if not bt.connected() then return 'Waiting for a device...' end
   -- **I el report del teclat, no el del ratolí** (0.191.0): la placa en publica dos i l'altre cap pot haver encès el del punter i no el
   -- de les tecles, o sigui que la pregunta porta la paraula (docs/30, docs/50).
@@ -216,7 +193,7 @@ paint = function(clean)
     y = draw_block(kMargin, y, 'btHID Keyboard', kBigPx, 1, room, 0) + 18
     y = draw_block(kMargin, y, 'This board is a keyboard: what you type in the box goes to the other device.', kBodyPx, 2, room, 0) + 10
     y = draw_block(kMargin, y, 'Pair with this name:', kBodyPx, 1, room, 0) + 6
-    y = draw_block(kMargin, y, bt.available() and bt.name() or '(no radio)', kBodyPx, 1, room, 0) + 12
+    y = draw_block(kMargin, y, bt.name(), kBodyPx, 1, room, 0) + 12
     y = draw_block(kMargin, y, state_words(), kBodyPx, 2, room, 0)
     if #note > 0 then draw_block(kMargin, y + 10, note, kSmallPx, 2, room, 0) end
   else
@@ -231,17 +208,9 @@ paint = function(clean)
 end
 
 -- **El que no toca no és a la pàgina**: off the glass the control is not drawn and the finger does not find it. La caixa només hi és a
--- la vista viva —a l'espera no hi ha res a escriure i una caixa buida que no envia res seria mentir— i el commutador al revés.
+-- la vista viva: a l'espera no hi ha res a escriure i una caixa buida que no envia res seria mentir. **I no hi ha cap commutador de la
+-- ràdio** (1.0.18): el Bluetooth és un killswitch i el gira el panell o l'app Bluetooth, no aquesta pàgina (docs/30, docs/50).
 layout = function()
-  if radio_button ~= nil then
-    if page == 1 then
-      radio_button.title = cfg.bt() and 'Turn Bluetooth off' or 'Turn Bluetooth on'
-      radio_button:resize(view.width - kMargin * 2, kRowH)
-      radio_button:place(kMargin, view.height - kMargin - kRowH)
-    else
-      radio_button:place(0, view.height + 400)
-    end
-  end
   if box ~= nil then
     if page == 2 then
       -- **A dalt de tot i de tota l'amplada**: l'amo ho va dir així —«un TextBox sota la barra de sistema a dalt de tot»— i no és un
@@ -330,20 +299,6 @@ box.on_change = function(self, text)
 end
 
 kb = ui.keyboard()
-
-radio_button = ui.button(kButtonW, kRowH)
-if radio_button ~= nil then
-  radio_button.scale = kBody
-  radio_button.title = 'Turn Bluetooth on'
-  radio_button.on_click = function()
-    if cfg.bt() then radio_off() else radio_on() end
-    layout()
-    paint(false)
-    save_state()
-  end
-else
-  console.print('bt kbd: there is no room for the switch of the radio')
-end
 
 -- **El que s'ha deixat la persona**: la vista i el que hi havia a la caixa. L'aparell connectat no hi és —és el món i no la forma—.
 local restored, restored_text = read_state()

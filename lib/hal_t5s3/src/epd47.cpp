@@ -33,9 +33,10 @@ namespace {
 EpdiyHighlevelState g_state;
 bool g_ready = false;
 
-// **La temperatura que epdiy demana per triar la forma d'ona**: the board has no sensor of its own —`epd_board_v7` answers its own
-// twenty degrees— o sigui que el número surt del propi panell i no s'inventa aquí (docs/50).
-int the_temperature() { return static_cast<int>(epd_ambient_temperature()); }
+// **Quant de temps val un mesurament del xip** (1.0.12): ten seconds, which is the time the glass takes to cool down after a page
+// and the time a room takes to change anyway. A paint of five milliseconds that paid a conversion of the ADC would be paying it to
+// say a number that has not moved (docs/50, docs/75).
+const uint32_t kMeasureEveryMs = 10000;
 
 // **Les quatre qualitats del nucli són els seus modes** (docs/50): the flashing one for a page that has to be clean, the
 // non-flashing one for what is already on the glass, and the two-level one for the quick updates. `du4` and `a2` no existeixen a
@@ -59,7 +60,8 @@ enum EpdDrawMode mode_of(UpdateMode mode) {
 
 }  // namespace
 
-Epd47::Epd47(Pca9535* expander, II2c* bus) : expander_(expander), bus_(bus) {}
+Epd47::Epd47(Pca9535* expander, II2c* bus, T5Gauge* gauge)
+    : expander_(expander), bus_(bus), gauge_(gauge) {}
 
 // **La pàgina segueix el gir** (0.190.281): the glass is 960 × 540 and the page is the glass frame turned, o sigui que un quart de
 // volta dona la pàgina de 540 × 960 que aquesta casa ha fet servir sempre i **cap volta dona el vidre mateix**, 960 × 540. És el
@@ -369,7 +371,7 @@ bool Epd47::flush(UpdateMode mode) {
   area.y = gy0;
   area.width = static_cast<int>(gx1 - gx0 + 1);
   area.height = static_cast<int>(gy1 - gy0 + 1);
-  const enum EpdDrawError err = epd_hl_update_area(&g_state, static_cast<enum EpdDrawMode>(draw), the_temperature(), area);
+  const enum EpdDrawError err = epd_hl_update_area(&g_state, static_cast<enum EpdDrawMode>(draw), temperature(), area);
   const uint32_t took_ms = (static_cast<uint32_t>(esp_timer_get_time()) - started) / 1000u;
   // **I el que ha costat, que ara és el seu número i no el meu** (docs/95): the mode, the area and the milliseconds, which is what
   // the log has always said about a paint (docs/50).
@@ -426,7 +428,7 @@ uint32_t Epd47::paint_for_the_count(uint16_t x, uint16_t y, uint16_t w, uint16_t
   area.width = static_cast<int>(w);
   area.height = static_cast<int>(h);
   const uint32_t started = static_cast<uint32_t>(esp_timer_get_time());
-  (void)epd_hl_update_area(&g_state, static_cast<enum EpdDrawMode>(mode_of(mode)), the_temperature(), area);
+  (void)epd_hl_update_area(&g_state, static_cast<enum EpdDrawMode>(mode_of(mode)), temperature(), area);
   const uint32_t took = static_cast<uint32_t>(esp_timer_get_time()) - started;
   epd_poweroff();
   powered_ = false;
@@ -507,6 +509,44 @@ bool Epd47::set_waveform(const char* name) {
   return false;
 }
 
+// **La temperatura del rang de la forma d'ona** (1.0.12): tres respostes en ordre —el número que una persona ha posat a mà, el que el
+// gauge diu de la cel·la, o el que la placa d'epdiy contesta quan no hi ha res que mesuri—, i la segona es recorda deu segons perquè
+// una pintada de cinc mil·lisegons no pagui una transacció d'I2C per dir el mateix, i perquè la cel·la no es mou de temperatura en
+// deu segons (docs/50, docs/95).
+int Epd47::temperature() const {
+  if (held_) return held_celsius_;
+  const uint32_t now = static_cast<uint32_t>(esp_timer_get_time() / 1000);
+  const bool stale = !measured_once_ || (now - measured_at_ms_) >= kMeasureEveryMs;
+  if (stale) {
+    int celsius = 0;
+    measured_ok_ = (gauge_ != nullptr) && gauge_->cell_celsius(celsius);
+    if (measured_ok_) measured_celsius_ = celsius;
+    measured_at_ms_ = now;
+    measured_once_ = true;
+  }
+  // **La placa d'epdiy és la resposta de sempre i no n'hi ha d'altra**: `epd_board_v7` contesta vint graus, que és el que aquest
+  // sistema ha pintat fins avui; si el gauge no contesta, no s'inventa res (docs/50).
+  if (!measured_ok_) return static_cast<int>(epd_ambient_temperature());
+  return measured_celsius_;
+}
+
+bool Epd47::set_temperature(int celsius) {
+  held_celsius_ = celsius;
+  held_ = true;
+  logf(pal::kLogInfo, "PANEL", "the waveform is chosen for the %d C a person held, and the %s of the table is the one that paints",
+       celsius, waveform_);
+  return true;
+}
+
+bool Epd47::clear_temperature() {
+  held_ = false;
+  measured_once_ = false;  // the next paint asks the cell again, which is what "auto" means
+  const int now = temperature();
+  logf(pal::kLogInfo, "PANEL", "the waveform follows the cell again: %d C%s", now,
+       measured_ok_ ? "" : " (no thermometer, the board's own twenty)");
+  return measured_ok_;
+}
+
 bool Epd47::set_vcom_mv(uint16_t mv) {
   // **Els límits són els del xip i no els d'aquest fitxer**: el TPS65185 dona de zero a cinc mil cent milivolts en passos de deu, i
   // res fora d'això no és una VCOM sinó un registre inventat (docs/50).
@@ -583,8 +623,8 @@ bool Epd47::rest() {
   return true;
 }
 
-ISurface* t5s3_epd47(Pca9535* expander, II2c* bus) {
-  static Epd47 glass(expander, bus);
+ISurface* t5s3_epd47(Pca9535* expander, II2c* bus, T5Gauge* gauge) {
+  static Epd47 glass(expander, bus, gauge);
   return &glass;
 }
 

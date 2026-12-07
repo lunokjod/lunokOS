@@ -33,12 +33,6 @@
 -- from the gestures and not from a control: the `up` of the press that started the badge belongs to the `Play` button, so
 -- the same tap cannot both start and stop it.
 
-local caps = sys.caps()
-if not caps.display or not caps.touch then
-  console.print('this board needs a glass and a touch panel for this')
-  return
-end
-
 local Default = 'Hello I am...'
 local FileName = 'banner.txt'   -- the name and the pace, inside this app's own folder
 

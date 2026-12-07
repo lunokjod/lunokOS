@@ -105,6 +105,12 @@ const char* waveform_at(uint8_t index, uint8_t* modes, uint8_t* ranges) {
   return (g_surface != nullptr) ? g_surface->waveform_at(index, modes, ranges) : nullptr;
 }
 
+int temperature() { return (g_surface != nullptr) ? g_surface->temperature() : 0; }
+bool temperature_is_measured() { return (g_surface != nullptr) && g_surface->temperature_is_measured(); }
+bool temperature_is_held() { return (g_surface != nullptr) && g_surface->temperature_is_held(); }
+bool set_temperature(int celsius) { return (g_surface != nullptr) && g_surface->set_temperature(celsius); }
+bool clear_temperature() { return (g_surface != nullptr) && g_surface->clear_temperature(); }
+
 bool set_flush_style(hal::FlushStyle style) {
   return (g_surface != nullptr) && g_surface->set_flush_style(style);
 }

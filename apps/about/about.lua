@@ -34,12 +34,6 @@
 -- control, the dial turns the pages and the foot of the list says which one is on the glass. A library that cannot be
 -- seen is a library nobody can look up, and a row called "More 7 to 12 of 40" was the app writing a list.
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('about: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 
 -- A step of the face is eleven pixels of line with the bold face of the disk and seven with the table of the

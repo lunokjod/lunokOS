@@ -311,6 +311,10 @@ void test_a_beacon_uuid_goes_in_and_comes_back(void) {
 // vegi (docs/30, docs/50).
 void test_the_battery_and_the_console_open_and_close(void) {
   ensure_booted();
+  // **La clau del Bluetooth és la porta** (1.0.16): amb el tallafoc tancat no s'obre cap servei del costat dispositiu, o sigui que
+  // aquest cas obre la clau primer, que és el que fa una persona al panell abans de demanar res (docs/30, docs/50).
+  TEST_ASSERT_TRUE(kernel::execute("cfg bt on"));
+  TEST_ASSERT_TRUE(kernel::cfg::bt_on());
   TEST_ASSERT_TRUE(kernel::execute("bt dev battery on"));
   TEST_ASSERT_TRUE(kernel::bt::battery_on_now());
   // **I la línia de l'estat les diu**, que és com una persona sap què està oferint aquesta placa (docs/30).

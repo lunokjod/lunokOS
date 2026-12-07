@@ -608,20 +608,26 @@ end
 -- **Les captures que el dipòsit té d'una app** (0.200.5): `res/shots/` viu al repositori i no viatja a la placa —ni a la imatge
 -- ni amb una instal·lació—, o sigui que la galeria les ha de demanar quan algú les vol: la llista és una carpeta de l'API i cada
 -- foto es baixa al racó d'aquesta app el primer cop que es mira (docs/30, docs/41, docs/70).
+-- **I quan el dipòsit no contesta, ho diu** (1.0.12): the gallery has to tell "this app brings no pictures" from "the repository
+-- did not answer", which are two very different things to read on the glass. **Un 404 no és una fallada**: `res/shots/` is a
+-- folder most apps do not have at all, and that is the empty gallery and not a broken one (docs/30, docs/41).
 function M.repo_shots(id)
   local found = {}
-  if id == nil or id == '' then return found end
+  if id == nil or id == '' then return found, nil end
+  local failed = nil
   for _, name in ipairs({ 'res/shots', 'res/shoots' }) do
-    local listing, _ = a_folder(id, name)
+    local listing, why = a_folder(id, name)
     if type(listing) == 'table' then
       for _, one in ipairs(listing) do
         if not one.dir and one.name:match('%.png$') and one.url ~= '' then
           found[#found + 1] = { name = (name .. '/' .. one.name):gsub('^res/', ''), url = one.url }
         end
       end
+    elseif why ~= nil and why ~= 'HTTP 404' then
+      failed = failed or why
     end
   end
-  return found
+  return found, failed
 end
 
 -- **El nom del cau és un número** (0.200.5): el nom d'una foto del dipòsit pot passar dels trenta-dos caràcters que un component

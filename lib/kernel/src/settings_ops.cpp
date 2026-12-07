@@ -251,6 +251,10 @@ void install_settings_ops() {
   // s'assemblen (docs/30, docs/50).
   doors.wifi_on = &cfg::wifi_on;
   doors.set_wifi_on = &cfg::set_wifi_on;
+  // **I el receptor del cel** (1.0.12): the switch of the GPS app, which is what keeps the module reading after the page is closed
+  // (docs/30, docs/50).
+  doors.gps_on = &cfg::gps_on;
+  doors.set_gps_on = &cfg::set_gps_on;
   // **I quantes línies vol veure una persona** (0.190.89): the level of the log is a setting of the system like the keyboard, o sigui que
   // viu a `cfg` i el ring llegeix el que hi ha (docs/30, docs/50).
   doors.log_level = &cfg::log_level;

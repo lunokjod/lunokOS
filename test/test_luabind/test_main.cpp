@@ -1669,9 +1669,11 @@ bool fake_install(const char* id, char* why, size_t cap) {
   return true;
 }
 
+// **`admin` és un nom de la llista de permisos i no una clau de si o no** (1.0.0): la taula `admin` hi és perquè el manifest la
+// demana, o sigui que el que aquest ajudant fa és dir la paraula i no aixecar cap senyal (docs/30, docs/40).
 luabind::Boot admin_boot() {
   luabind::Boot boot = test_boot();
-  boot.admin = true;
+  boot.permissions = "admin,console,sys,ui";
   return boot;
 }
 

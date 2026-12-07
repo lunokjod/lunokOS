@@ -14,14 +14,17 @@
 -- a menu says what a door does, and a glyph has to be learned.
 --
 -- A ROW SAYS THE NAME AND, UNDER IT, WHEN AND HOW BIG (the owner, 4/10: «una vista de detall... nom, ctime, tamany»), with
--- the drawing of a folder or of a file in the column of the left. A folder keeps its slash, and a chosen row says so with a
--- star in front of its name: the list of this system frames **one** row (`marked`) and a selection of eight is not one
--- frame, so the mark that tells eight of them apart is a character of the text itself —which is also what a test can read—.
+-- the drawing of a folder or of a file in the column of the left. A folder keeps its slash, and **a chosen row is the row in
+-- ink** (the owner, 7/12: *«Substitueix la marca d'arxiu seleccionat (* davant del nom) ... per un invers de la vista
+-- (selecció en negre per fila) ... molt mes visual que l'asterisc»*): `entry.marked` turns the paper to ink and the words to
+-- paper, because the list of this system frames **one** row (`marked`, the one the dial is on) and a selection of eight is not
+-- one frame.
 --
 -- THE FINGER IS THREE THINGS (24/10): a tap opens a row, a swipe up goes up a level —the same door as `File → Up`— and a
--- hold starts a SELECTION so that `Edit → Copy` and `Edit → Delete` have more than one thing to work on. In a selection a
--- tap chooses a row instead of opening it, and the way out is a tap on the line of the folder and its room —all of it, not
--- only the words—. Out means out: no row stays chosen.
+-- hold chooses the row it is on so that `Edit → Copy` and `Edit → Delete` have something to work on. **A hold chooses and
+-- another hold un-chooses** (the owner, 7/12: *«polsació llarga per seleccionar i altre cop per des-seleccionar»*), and in a
+-- selection a tap does the same as a hold. The way out, besides un-choosing the last row, is a tap on the line of the folder
+-- and its room —all of it, not only the words—. Out means out: no row stays chosen.
 --
 -- THE THREE CARDS —the name of a new thing, the new name of one, the question before deleting— are built when they are
 -- asked and released when they are answered, which is the one place this port differs from the old one: there the pools of
@@ -45,12 +48,6 @@
 -- nothing else. Which files were chosen is not the shape of a view —a selection is a thing a person is doing, and the row it
 -- was on may not be there when the page comes back— and the hidden files are a decision about looking, which is the person's
 -- and lives in `/cfg` and not in the block.
-
-local caps = sys.caps()
-if not caps.display then
-  console.print('files: this board has no glass')
-  return
-end
 
 -- ---------------------------------------------------------------- the numbers of the page
 
@@ -219,6 +216,21 @@ local function size_text(n)
   return math.floor(n / 1048576) .. ' MB'
 end
 
+-- **Què s'emporta un esborrat, dit en paraules** (1.0.12): the numbers the system counts (`fs.measure`) and the ones it
+-- answers when it has finished, so what a person reads before saying yes is the same thing the line of the foot says after.
+-- One file is "1 file"; a folder counts itself, which is why a folder with nothing in it is "1 folder". **Compact on
+-- purpose**: a card of this system says three lines at scale two and the fourth is dropped, so "34 files, 5 folders, 12 MB"
+-- and not "34 files and 5 folders, 12 MB in all" —a number a person cannot read is a number that costs the sentence that
+-- matters— (docs/30, docs/90).
+local function inside_text(files, folders, bytes)
+  local parts = {}
+  if files > 0 then parts[#parts + 1] = (files == 1) and '1 file' or (files .. ' files') end
+  if folders > 0 then parts[#parts + 1] = (folders == 1) and '1 folder' or (folders .. ' folders') end
+  local size = size_text(bytes)
+  if size ~= '' then parts[#parts + 1] = size end
+  return table.concat(parts, ', ')
+end
+
 -- When it was written, short, or the empty text when the disk cannot say. **A zero is not the 1st of January 2000**: it is
 -- "I do not know", and a memory that keeps no dates answers zero, so nothing is written (docs/45).
 local function date_text(sec)
@@ -382,8 +394,29 @@ local function the_face_of(e)
   return face, w, h
 end
 
--- One row of the page: the drawing, the name and the line under it. **The star in front of a chosen name is the mark of the
--- selection** —the list of the system frames one row and a selection is not one— and it is also what a test reads.
+-- **Triar una fila i deixar-la anar és el mateix gest** (the owner, 7/12): the row chosen turns to ink and the one taken out of
+-- the selection turns back to paper, **and a selection with nothing in it is not a selection** —the last row that comes out of it
+-- leaves the mode, which is the way out a person expects besides the tap on the line of the folder—. The line of the log says
+-- which one and which way, because half of the questions about this screen are "what did I just do" (docs/30, docs/95).
+local function take_or_give(index)
+  local e = entries[index]
+  if e == nil then return end
+  local was = chosen[index] == true
+  chosen[index] = (not was) or nil
+  console.print('[SEL] ' .. (was and 'off ' or 'on ') .. e.name)
+  if count_of(chosen) == 0 then
+    multi = false
+  else
+    multi = true
+    marked = index
+    the_list.marked = index
+  end
+  refresh_rows()
+end
+
+-- One row of the page: the drawing, the name and the line under it. **A chosen row is drawn inverted** —the list of the system
+-- frames one row and a selection is not one— and the words swap their two tones with it, which is the system's own rule for a
+-- control inside an inverted face (docs/30, docs/92).
 local function add_row(the_row, width, index)
   local e = entries[index]
   if e == nil then return end
@@ -391,6 +424,7 @@ local function add_row(the_row, width, index)
   local entry = ui.list_entry(width, kRowHeight)
   if entry == nil then return end
   entry.background = 15
+  entry.marked = chosen[index] == true
 
   -- **A ROW HAS TO BE A STOP OF THE DIAL OR THE FINGER NEVER REACHES IT** (found on the board, 22/11: *«no deixa navegar per
   -- subdirectoris»*). `focusable = false` was this app's way of keeping the dial out of the list —the paper project did the
@@ -429,7 +463,6 @@ local function add_row(the_row, width, index)
   end
 
   local name = e.dir and (e.name .. '/') or e.name
-  if chosen[index] then name = '* ' .. name end
 
   -- **Les caixes de les dues línies s'aturen ABANS de la línia del separador** (0.190.257, trobat amb el vidre a la mà): a
   -- label paints its background before its words, and a box that reaches the bottom of the row erases the piece of the
@@ -466,30 +499,19 @@ local function add_row(the_row, width, index)
     if task ~= nil then return end
     if entries ~= mine then return end
     if multi then
-      chosen[index] = (not chosen[index]) or nil
-      marked = index
-      the_list.marked = index
-      refresh_rows()
+      take_or_give(index)
       return
     end
     open_entry(index)
   end
 
-  -- **The first hold starts the selection and the second one asks to delete** (24/10 and 17/10): what is about to be lost
-  -- is said with its name, and what answers is a button of the card.
+  -- **La pulsació llarga encén la fila, i una altra l'apaga** (the owner, 7/12: *«polsació llarga per seleccionar i altre cop
+  -- per des-seleccionar»*). El segon toc llarg ja no pregunta si s'esborra: el que esborra és `Edit → Delete`, que és una
+  -- paraula de la barra i no un gest que una persona ha de recordar sense haver-lo llegit enlloc (docs/30, docs/90).
   entry.on_long = function()
     if task ~= nil or card ~= '' then return end
     if entries ~= mine then return end
-    if multi and chosen[index] then
-      open_delete()
-      return
-    end
-    console.print('[SEL] on')
-    multi = true
-    chosen[index] = true
-    marked = index
-    the_list.marked = index
-    refresh_rows()
+    take_or_give(index)
   end
 
   the_list:add(entry)
@@ -1435,22 +1457,53 @@ local function open_rename()
   ui.present(kPageMode)
 end
 
--- Delete what is chosen, one by one, and a refusal does not stop the others: a folder that is not empty, or a file the disk
--- will not let go, is a line of the answer and not the end of the job (24/10).
+-- Delete what is chosen, one by one, and a refusal does not stop the others: a file the disk will not let go is a line of the
+-- answer and not the end of the job (24/10). **A folder goes with everything inside it** (1.0.12): the recursion is the
+-- system's (`fs.remove_all`, the same walk the prompt's `rm -r` uses) and not a loop here, and what it answers is counted so
+-- the line of the foot says how much went.
 local function remove_selected()
   local picked = chosen_entries()
   if #picked == 0 then return end
   local done, refused, why = 0, 0, ''
+  local files, folders, bytes = 0, 0, 0
   for i = 1, #picked do
-    local ok, w = fs.remove(path_of(picked[i].e.name))
-    if ok then done = done + 1 else refused = refused + 1; why = why_text(w) end
+    local e = picked[i].e
+    -- **`fs.remove_all` answers the tree it took and `fs.remove` a true** (docs/30): the two are read here as "what went"
+    -- or "what was refused", and the numbers of a folder are the ones the disk said and not an estimate.
+    local gone, err
+    if e.dir then
+      gone, err = fs.remove_all(path_of(e.name))
+      if gone ~= nil then
+        files = files + (gone.files or 0)
+        folders = folders + 1 + (gone.folders or 0)
+        bytes = bytes + (gone.bytes or 0)
+      end
+    else
+      local ok
+      ok, err = fs.remove(path_of(e.name))
+      if ok then
+        files = files + 1
+        bytes = bytes + (e.size or 0)
+        gone = true
+      end
+    end
+    if gone ~= nil then
+      done = done + 1
+    else
+      refused = refused + 1
+      why = why_text(err)
+    end
   end
   clear_selection()
   reload()
   -- **After the reading and not before**: `reload()` clears the line when the folder reads well, so a message written before
   -- it is wiped by the very thing that comes next (the old screen's bug, found on its board).
   if refused == 0 then
-    say_status('deleted: ' .. ((done == 1) and picked[1].e.name or (done .. ' items')))
+    if done == 1 and not picked[1].e.dir then
+      say_status('deleted: ' .. picked[1].e.name)
+    else
+      say_status('deleted ' .. inside_text(files, folders, bytes))
+    end
   else
     say_status('deleted ' .. done .. ', ' .. refused .. ' refused: ' .. why)
   end
@@ -1460,33 +1513,64 @@ end
 
 -- **The question before deleting is the card of the system** (`ui.dialog`): it takes the dial and the finger while it is
 -- alive, a tap outside it is its own cancel, and the sentence wraps in lines instead of ending in "..." (docs/30, docs/90).
+-- **I diu quants elements s'emporta** (1.0.12): a folder is counted by the system before the question —`fs.measure`, the
+-- walk of `rm -r` without the removal— because "Delete the folder Fotos?" and "34 files, 5 folders, 12 MB" are two
+-- very different questions to answer with a finger (docs/70).
 open_delete = function()
   local picked = chosen_entries()
   if #picked == 0 then return end
 
-  local title, text
-  if #picked == 1 then
-    local e = picked[1].e
+  local files, folders, bytes = 0, 0, 0
+  for i = 1, #picked do
+    local e = picked[i].e
     if e.dir then
-      title = 'Delete the folder ' .. e.name .. '?'
-      text = 'Only an empty folder can be deleted.'
+      folders = folders + 1
+      local inside = fs.measure(path_of(e.name))
+      if inside ~= nil then
+        files = files + (inside.files or 0)
+        folders = folders + (inside.folders or 0)
+        bytes = bytes + (inside.bytes or 0)
+      end
     else
-      title = 'Delete ' .. e.name .. '?'
-      text = 'It cannot be undone.'
+      files = files + 1
+      bytes = bytes + (e.size or 0)
+    end
+  end
+
+  local title, text
+  if #picked == 1 and not picked[1].e.dir then
+    local e = picked[1].e
+    local size = size_text(e.size)
+    title = 'Delete ' .. e.name .. '?'
+    text = (size == '') and 'It cannot be undone.' or ('It is ' .. size .. ', and it cannot be undone.')
+  elseif #picked == 1 then
+    -- **Inside, without the folder itself**: the count above counts the folder, and the question already names it.
+    local inner = inside_text(files, folders - 1, bytes)
+    title = 'Delete the folder ' .. picked[1].e.name .. '?'
+    if inner == '' then
+      text = 'The folder is empty. It cannot be undone.'
+    else
+      text = 'With it go ' .. inner .. '. It cannot be undone.'
     end
   else
     title = 'Delete ' .. #picked .. ' items?'
-    text = 'A folder only goes when it is empty, and this cannot be undone.'
+    text = 'All of it goes: ' .. inside_text(files, folders, bytes) .. '. It cannot be undone.'
   end
 
-  local question = ui.dialog(wid - 2 * kMargin, 300)
+  -- **La targeta és alta perquè la llista del que s'emporta hi cap** (1.0.12): at scale two a line of this card is forty-six
+  -- pixels and three of them are all that a card of three hundred has, so the count of a big folder went over the doors and
+  -- the "it cannot be undone" was the line that was dropped —the sentence that matters—. Three hundred and eighty is four
+  -- lines with room, and a card taller than the glass is impossible: the doors of a card are its fifth, so they grow with it
+  -- (docs/30, docs/90).
+  local ask_h = math.min(380, hei - 2 * kMargin)
+  local question = ui.dialog(wid - 2 * kMargin, ask_h)
   if question == nil then return end
   question.title = title
   question.text = text
   question.accept = 'Delete'
   question.cancel = 'Keep'
   question.emphasis = 1        -- the cancel is the door of default: what is about to be lost is not the finger's first answer
-  question:place(kMargin, (hei - 300) // 2)
+  question:place(kMargin, (hei - ask_h) // 2)
   question.on_accept = function(self)
     self:release()
     card = ''
@@ -1750,8 +1834,6 @@ ui.present(kPageMode)     -- the page has to be on the glass before the list kno
 measure_page()
 reload()
 ui.present(kPageMode)
-
-
 
 console.print(string.format('files: %d entries in %s, %d per page', total, path, per_page))
 

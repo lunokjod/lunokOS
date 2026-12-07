@@ -1,10 +1,11 @@
 {
   "title": "Time zone",
   "author": "@lunokjod",
-  "version": "0.1.10",
+  "version": "0.1.11",
   "entry": "tz.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["app", "console", "net", "sys", "time", "touch", "ui"],
+  "needs": ["display", "touch"],
   "icon": "res/icon.png",
   "description": "The hour of the person, chosen on a map of the world: a tap on a zone says what it is, the hour of summer and the first day of the week are in the same page, and the offset is saved when the app closes rather than while it is used."
 }

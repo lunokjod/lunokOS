@@ -17,12 +17,6 @@
 -- divideix en el moment d'escriure'ls. Una pàgina que arrodonís a l'entrada perdria el mig dB que distingeix un node d'un altre
 -- (docs/30).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('lora: this board has no glass')
-  return
-end
-
 -- **`v1`**: la primera forma d'aquesta pàgina; una forma d'una altra versió es llença (docs/30, docs/45).
 local kLayout = 'v1'
 local kStateBytes = 512

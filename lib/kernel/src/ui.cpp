@@ -3821,7 +3821,7 @@ struct Icon {
 // of the bar and the tools of an app are drawn by one function and named by one table— (docs/30, docs/45, docs/92).
 const Icon kIcons[] = {
     {"back"}, {"close"}, {"settings"}, {"reboot"}, {"poweroff"}, {"home"}, {"lock"}, {"deepsleep"},
-    {"bluetooth"}, {"wifi"}, {"mesh"}, {"pause"}, {"play"}, {"bucket"}, {"brush"},
+    {"bluetooth"}, {"wifi"}, {"gps"}, {"pause"}, {"play"}, {"bucket"}, {"brush"},
 };
 const uint8_t kIconCount = static_cast<uint8_t>(sizeof(kIcons) / sizeof(kIcons[0]));
 
@@ -4037,20 +4037,21 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
       }
     }
     draw_disc(view, cx, foot, stroke / 2 + 1, level, mode);
-  } else if (strcmp(name, "mesh") == 0) {
-    // **La xarxa del mesh** (0.190.219): three nodes and two links, **un de l'esquerra que enllaça amb els dos de la dreta**, que és la
-    // forma del glif `share-alt` del clipart —tres parells que es parlen i ningú a dalt, que és el que fa un mesh de Bluetooth i el que no
-    // fa una xarxa amb jerarquia—. És el que surt quan la placa no té el disc, i per això és el mateix dibuix (docs/30, docs/45, docs/92).
-    const int32_t node = stroke + 2;
-    const int32_t left_x = cx - reach;
-    const int32_t right_x = cx + (reach * 85) / 100;
-    const int32_t up_y = cy - (reach * 70) / 100;
-    const int32_t down_y = cy + (reach * 70) / 100;
-    icon_line(view, left_x, cy, right_x, up_y, stroke, level, mode);
-    icon_line(view, left_x, cy, right_x, down_y, stroke, level, mode);
-    draw_disc(view, left_x, cy, node, level, mode);
-    draw_disc(view, right_x, up_y, node, level, mode);
-    draw_disc(view, right_x, down_y, node, level, mode);
+  } else if (strcmp(name, "gps") == 0) {
+    // **La mira del cel** (1.0.13, l'amo: *«Treu la funcionalitat de "Mesh", treu la icona del Mesh al panell desplegable i posa el
+    // GPS»*): l'anella, les quatre marques de fora i el punt del mig, que és **el mateix dibuix que la marca de la barra**
+    // (`bar_icons::kGps`) i que la icona de l'app (`apps/gps/res/icon.png`), o sigui que la targeta, la franja i la pàgina diuen el
+    // mateix amb la mateixa forma (docs/30, docs/45, docs/92).
+    const int32_t radius = (reach * 58) / 100;
+    const int32_t arm = (reach * 26) / 100;
+    for (int32_t thick = -stroke / 2; thick <= stroke / 2; ++thick) {
+      icon_ring(view, cx, cy, radius + thick, RingGap::kWhole, level, mode);
+    }
+    icon_line(view, cx, cy - radius - arm, cx, cy - radius, stroke, level, mode);
+    icon_line(view, cx, cy + radius, cx, cy + radius + arm, stroke, level, mode);
+    icon_line(view, cx - radius - arm, cy, cx - radius, cy, stroke, level, mode);
+    icon_line(view, cx + radius, cy, cx + radius + arm, cy, stroke, level, mode);
+    draw_disc(view, cx, cy, stroke / 2 + 1, level, mode);
   } else if (strcmp(name, "pause") == 0) {
     // **Les dues barres de la pausa** (0.192.26): two bars as wide as the stroke is thick, tall as the reach, and the gap between
     // them is the width of one —the shape everybody reads at forty pixels, which is the size a button of a game has (docs/30).
@@ -6822,13 +6823,16 @@ struct Doors {
 Doors doors_of(const Canvas& card) {
   Doors doors;
   doors.pad = (card.width > 100) ? 16 : 8;
-  doors.height = static_cast<int32_t>(card.height) / 7;
-  if (doors.height < 32) doors.height = 32;
-  // **La porta d'una targeta alta és tan alta com la targeta demana** (0.200.1, l'amo: *«Els boton del modal de "N'està segur?"
-  // … Botons mes alts»*): the roof of fifty-six pixels was the height of the card of the old system, and a card of five hundred
-  // —the one a message of five lines and a note needs— kept its doors at that hundredth of the glass when the finger had the
-  // room for sixty or seventy. The floor is still the floor: a door of thirty pixels is a door nobody hits (docs/30, docs/90).
-  if (doors.height > 88) doors.height = 88;
+  // **Els botons del modal són alts i no una tira** (0.200.1 i 1.0.12, l'amo: *«Els boton del modal de "N'està segur?" …
+  // Botons mes alts»*, i després *«queden massa fins i dificils de pijar»*): the card of a question is three hundred pixels
+  // tall, so the seventh of it was forty-two —a strip of two millimetres under a fingertip— when a row of a list of this
+  // system is fifty-two and that is the height a finger is given everywhere else (docs/90). **The floor is a row** and the
+  // roof is never more than a third of the card, or a small card would have doors and no message (docs/30, docs/90).
+  doors.height = static_cast<int32_t>(card.height) / 5;
+  if (doors.height < 48) doors.height = 48;
+  if (doors.height > 96) doors.height = 96;
+  const int32_t most = static_cast<int32_t>(card.height) / 3;
+  if (doors.height > most) doors.height = most;
   doors.gap = (card.width > 160) ? 12 : 8;
   const int32_t inner = static_cast<int32_t>(card.width) - 2 * doors.pad;
   // Two doors side by side when the card is wide enough for two words, and one across the whole card when it is

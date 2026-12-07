@@ -1,10 +1,11 @@
 {
   "title": "Agenda",
   "author": "@lunokjod",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "entry": "agenda.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["alarm", "app", "console", "fs", "sys", "time", "touch", "ui"],
+  "needs": ["display"],
   "icon": "res/icon.png",
   "description": "A perpetual calendar with events.\nAll-day, ranges, quarterly and yearly repeats.\nThe month on one screen with the days that have something marked, and the day of the month on another: the hour, all day or the span, then the note and whether it comes back. A finger turns the month and moves the year, the next event is promised to the alarm and the events live in a text file of the app, one line each, that a person can read and edit."
 }

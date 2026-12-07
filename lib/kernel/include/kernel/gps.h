@@ -35,6 +35,11 @@ bool turn_off();
 // torna a sondar, però el mòdul segueix volgut (docs/30, docs/50).
 bool the_wire_gone();
 bool powered();
+// **Si algú l'està fent servir** (1.0.15 i 1.0.16, l'amo: *«l'icona de GPS a la barra només quan el GPS està en us»* i *«mentre es reben
+// linies, es un ús actiu»*): el mòdul encès, **la clau del panell oberta** i una raó per dir que treballa ara mateix —les frases NMEA que
+// arriben, o una pàgina que ha demanat la posició o el mapa del cel fa menys de cinc segons—. És la pregunta que fa la icona de la franja:
+// encesa vol dir que el receptor fa la feina per a algú que el pot fer servir (docs/30, docs/50).
+bool in_use();
 
 // **El que se sap**: the last fix, the sky of satellites and the name of the module (docs/30).
 bool fix(hal::GpsFix& out);

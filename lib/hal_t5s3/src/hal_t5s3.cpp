@@ -38,7 +38,6 @@
 #include "esp32/gt911.h"
 #include "esp32/i2c.h"
 #include "esp32/bluetooth.h"
-#include "esp32/mesh.h"
 #include "esp32/net.h"
 #include "esp32/nvs.h"
 #include "esp32/power.h"
@@ -531,7 +530,7 @@ class T5Power : public Esp32Power {
       gpio_hold_en(static_cast<gpio_num_t>(kLoraResetPin));
       gpio_deep_sleep_hold_en();
       // **I el rail del LoRa i del GPS, apagat abans de baixar** (0.191.5): el fabricant ho fa al seu `ui_sleep()`
-      // —`io_extend_lora_gps_power_on(false)`— i aquí només es feia a l'arrencada, o sigui que una placa on el mesh hagués encès el rail
+      // —`io_extend_lora_gps_power_on(false)`— i aquí només es feia a l'arrencada, o sigui que una placa que vingués de dormir amb el rail encès
       // dormiria amb el mòdul alimentat i el GPS escrivint al seu port. El commutador de l'expansor és la font d'aquell rail i la seva
       // memòria sobreviu al son perquè el xip no es desconnecta de la cel·la (docs/50, docs/60).
       if (Pca9535* rail = the_expander(); rail->configured()) {
@@ -601,6 +600,10 @@ class T5Power : public Esp32Power {
   // **I la consola no és una porta d'aquesta placa** (0.190.152): the console is the chip's USB, which a light sleep stops, o sigui que
   // armar `esp_sleep_enable_uart_wakeup` només serviria per despertar el xip per un pin que no hi és (docs/50, docs/60).
   bool the_console_can_wake() const override { return false; }
+
+  // **El gauge, per al panell** (1.0.12): the waveform's range is chosen by temperature and the only thermometer of this board is the
+  // cell's, so the glass asks the power half for it instead of opening a second handle on the same bus (docs/50).
+  T5Gauge* gauge() { return &gauge_; }
 
  private:
   T5Gauge gauge_{esp32_i2c(kI2cSdaPin, kI2cSclPin)};
@@ -724,8 +727,6 @@ class T5Platform : public IPlatform {
   // **I la ràdio que no és una xarxa** (0.190.179): the Bluetooth keyboard, which is an object that says it cannot on a
   // band whose build has no radio in it (docs/50).
   IBluetooth* bluetooth() override { return esp32_bluetooth(); }
-  // **I el mesh d'aquesta ràdio** (0.190.212): the node of Bluetooth Mesh, which is the same chip's and another way of using the radio.
-  IMesh* mesh() override { return esp32_mesh(); }
   IPower* power() override { return &power_; }
   // **El SX1262, que només escolta** (0.192.49): el driver del xip és `t5s3/lora_sx1262.cpp` i el seu rail és el mateix
   // expansor que obre el panell. Es construeix la primera vegada que es demana, com el vidre i la llum de fons (docs/50).
@@ -738,7 +739,9 @@ class T5Platform : public IPlatform {
   // come up answers nothing and this says `nullptr` with the reason in the log, perquè una placa sense vidre ha de
   // sortir com una placa sense vidre i no com una placa que pinta en un lloc on no hi ha res (docs/50).
   ISurface* display() override {
-    ISurface* panel = t5s3_epd47(expander(), esp32_i2c(kI2cSdaPin, kI2cSclPin));
+    // **I el gauge, que és el termòmetre d'aquesta placa** (1.0.12): the waveform table is chosen by temperature and this panel asks
+    // the cell, because the chip that measures it is already here and the die of the processor is not the glass (docs/50, docs/95).
+    ISurface* panel = t5s3_epd47(expander(), esp32_i2c(kI2cSdaPin, kI2cSclPin), power_.gauge());
     auto* glass = static_cast<Epd47*>(panel);
     if (glass == nullptr || !glass->begin()) {
       logf(pal::kLogWarn, "PANEL", "%s", glass != nullptr ? glass->last_error() : "there is no panel");

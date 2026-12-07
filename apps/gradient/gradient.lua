@@ -21,10 +21,6 @@
 
 local caps = ui.caps()
 local view = { width = caps.width, height = caps.height }
-if view.width <= 0 or view.height <= 0 then
-  console.print('gradient: this board has no view')
-  return
-end
 
 -- The state of this page, and the pair that writes it and reads it (docs/30 § «La sessió `state`»). What a person leaves
 -- here is **which test and which ink**, que és la forma de la vista i no una preferència.

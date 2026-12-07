@@ -24,10 +24,6 @@
 -- does nothing— (docs/30).
 
 local caps = sys.caps()
-if not caps.display then
-  console.print('wipe: this board has no glass, and this page is one')
-  return
-end
 
 -- **What the page can empty is what is mounted and not what the board has** (docs/70): `caps.nvs` says the chip keeps a
 -- store and `caps.sd` that the board has a slot, and neither of them says that a card is in it —that is a row of

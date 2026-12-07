@@ -13,6 +13,7 @@
 
 #include "hal/hal.h"
 #include "t5s3/expander.h"
+#include "t5s3/gauge.h"
 
 namespace hal {
 
@@ -22,7 +23,10 @@ class Epd47 : public ISurface {
  public:
   // **Els dos xips que la placa té al costat del panell** (the expander and the bus of the supply): epdiy obre el PCA9535 i el
   // TPS65185 ell mateix, o sigui que aquests dos no s'usen aquí i es queden a la signatura perquè la placa els té (docs/50).
-  Epd47(Pca9535* expander, II2c* bus);
+  // **I el termòmetre de la placa, que és el del gauge** (1.0.12): the panel asks the cell how warm the board is before choosing a
+  // range of its waveform, i el gauge és l'únic xip d'aquesta placa que en sap un número de debò; pot ser nul, i aleshores el panell
+  // es queda amb el vint graus que la placa d'epdiy contesta sempre (docs/50, docs/95).
+  Epd47(Pca9535* expander, II2c* bus, T5Gauge* gauge);
 
   // **El panell, en marxa**: epdiy s'encarrega del bus, dels pins, de la forma d'ona i de les tensions. False és un panell que no
   // hi és, i `last_error()` diu per què (docs/50).
@@ -103,6 +107,18 @@ class Epd47 : public ISurface {
   uint16_t vcom_mv() const override { return vcom_mv_; }
   bool set_vcom_mv(uint16_t mv) override;
 
+  // **La temperatura amb què es tria el rang de la forma d'ona** (1.0.12, l'amo: *«el rang de temperatura es manual?»*): the table
+  // of this panel has **seven ranges of three degrees from 0 to 48** and epdiy asks for a temperature on **every paint**, but the
+  // board it is given (`epd_board_v7`) answers a constant twenty —`epd_board_ambient_temperature()` is `return 20;`, in this tree
+  // and in the one of LilyGO—, o sigui que el rang de debò mai no canviava. The chip of this board has a thermometer of its own that
+  // nobody was asking (see `t5s3/chip_temp.h`), i això és el que es dona ara; `panel temp <c>` en té un de posat a mà per comparar
+  // i `panel temp auto` el torna a deixar al xip (docs/50, docs/95).
+  int temperature() const override;
+  bool temperature_is_measured() const override { return !held_ && measured_ok_; }
+  bool temperature_is_held() const override { return held_; }
+  bool set_temperature(int celsius) override;
+  bool clear_temperature() override;
+
   // **El rellotge del bus, que sí que és una palanca d'aquest projecte** (0.190.84): epdiy llegeix el rellotge del panell a la inicialització
   // i el baixa si la línia de la memòria cau és de 32 bytes (que és el cas de l'Arduino d'aquesta placa); el que decideix quant triga una
   // fila és aquest número, i per això es pot canviar en calent amb `panel bus <mhz>` i veure si la imatge aguanta (docs/50, docs/95).
@@ -141,6 +157,7 @@ class Epd47 : public ISurface {
 
   Pca9535* expander_;
   II2c* bus_;
+  T5Gauge* gauge_;
   uint8_t* frame_ = nullptr;
   bool begun_ = false;
   bool powered_ = false;
@@ -148,6 +165,15 @@ class Epd47 : public ISurface {
   uint16_t vcom_mv_ = kVcomMillivolts;
   // **Quina taula és a l'estat d'epdiy ara mateix** (0.190.134): el nom, perquè el prompt pugui dir quina hi ha.
   const char* waveform_ = "tc2";
+  // **La temperatura que se li dona a la forma d'ona** (1.0.12): the chip's own, cached for a while because a paint of five
+  // milliseconds should not pay a conversion of the ADC, or the number a person held with `panel temp <c>`. **Zero graus vol dir un
+  // mesurament de debò**: the ranges of the table reach 0, so a flag and not a sentinel decides which one is in use.
+  int held_celsius_ = 0;
+  bool held_ = false;
+  mutable int measured_celsius_ = 0;
+  mutable uint32_t measured_at_ms_ = 0;
+  mutable bool measured_once_ = false;
+  mutable bool measured_ok_ = false;
   // **Quan es va pintar per última vegada** (0.190.140): és el que decideix quan les tensions poden baixar.
   uint32_t last_paint_ms_ = 0;
 
@@ -159,7 +185,7 @@ class Epd47 : public ISurface {
 };
 
 // The panel of this board, built once (docs/50).
-ISurface* t5s3_epd47(Pca9535* expander, II2c* bus);
+ISurface* t5s3_epd47(Pca9535* expander, II2c* bus, T5Gauge* gauge);
 
 }  // namespace hal
 

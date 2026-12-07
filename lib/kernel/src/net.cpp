@@ -816,6 +816,15 @@ bool advance_the_round() {
 
 bool begin(Request& request) {
   meter::Scope scope(request_meter(request.kind));
+  // **El tallafoc de la ràdio** (1.0.16, l'amo: *«Aquests botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»*):
+  // with the key of the panel off no job of any page raises the radio —not a scan, not a download, not the hour—, perquè el commutador
+  // sigui de debò el que diu. El refús té nom propi (`E_NORADIO`) perquè una pàgina pugui dir «obre el Wi-Fi» en lloc de «la ràdio no
+  // respon», que és el que es llegia quan la ràdio estava bé i el que faltava era el permís (docs/30, docs/50).
+  if (!cfg::wifi_on()) {
+    log_printf(pal::kLogInfo, "NET", "the wifi key of the panel is off, and nothing of the radio may work");
+    g_refuse = "E_NORADIO";
+    return false;
+  }
   // **La ràdio s'aixeca i es diu per qui** (0.197.7): the first line a person needs when the board "does nothing" is whether the
   // radio was brought up at all and on whose behalf (docs/30, docs/50).
   if (!g_radio_on) {
@@ -1301,6 +1310,12 @@ void stop() { stop_all(); }
 // que es quedaria esperant una resposta que no arribarà (docs/30, docs/50).
 bool radio_on() {
   if (g_net == nullptr) return false;
+  // **La clau del panell mana** (1.0.16): amb el tallafoc tancat la ràdio no s'aixeca ni a mà; qui obre la porta és `cfg::set_wifi_on`, que
+  // desa la paraula abans de cridar això (docs/30, docs/50).
+  if (!cfg::wifi_on()) {
+    log_printf(pal::kLogInfo, "NET", "the wifi key of the panel is off, and the radio stays down");
+    return false;
+  }
   const bool up = g_net->wifi_radio_on();
   // **I la pregunta queda apuntada**: una ràdio que algú ha engegat a mà no és una ràdio que una feina va aixecar i pot tornar a
   // deixar, i la finestra de quietud ho ha de saber (docs/30, docs/50).

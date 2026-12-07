@@ -41,12 +41,6 @@
 -- a cold cache from a warm one— and it lives until the board is switched off **or the memory runs short**: it is the first
 -- thing the system gives back when a block does not fit, because it is the only thing it can make again (docs/30, docs/75).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('home: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 
 -- A step of the face is eleven pixels of line with the bold face of the disk and seven with the table of the flash, so
@@ -936,7 +930,6 @@ local function paint_picture(id, picture, info, inverted)
 
   if inverted then picture:invert(0, 0, kIcon, kIcon, kCellMode) end
 end
-
 
 -- One cell of the page: the picture, the name and the press. `known[id]` is the manifest when it has arrived and `nil`
 -- while the queue has not asked for it, and the same code draws both, so a cell that gains a name is not a second page.

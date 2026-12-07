@@ -96,13 +96,13 @@ local GearW, GearH = 56, 48
 local TabH = 63
 local Gap = 8
 
-local has_glass = sys.caps().display and true or false
+-- **No es pregunta si hi ha vidre**: el manifest diu `needs: display` i el sistema no deixa arrencar aquesta pàgina en una placa que
+-- no en tingui (1.0.19, l'amo: *«ja que el manifest dona la llista de capacitats, no cal que les apps reguntin si hi ha vidre o no»*).
 local wid, hei = 0, 0
-if has_glass then
+do
   local c = ui.caps()
   wid, hei = c.width, c.height
 end
-
 
 -- ---------------------------------------------------------------- la forma que es recorda
 
@@ -499,17 +499,20 @@ local function paint_now()
 
   if temp ~= nil then
     local big = degree(temp)
-    -- **El cel, dibuixat damunt d'una placa de tinta** (0.200.37): the icon of the answer is the service's own PNG —a white
-    -- cloud with a grey shadow— i sobre el paper d'aquesta pàgina **no es veia**: el núvol blanc era blanc sobre blanc i
-    -- només en quedava l'ombra, que és el que l'amo va veure com una zona que no es refrescava (l'amo: *«no mostra bé les
-    -- icones de temps a la pestanya Now»*). Amb la placa girada, el blanc del dibuix és el paper i el que no hi és és la tinta,
-    -- que és la mateixa regla que el `mask` ja feia amb la transparència (docs/30, docs/50).
+    -- **El cel és tinta sobre el paper, com la lletra** (1.0.12, l'amo: *«Les imatges de weather al costat esquerre de la
+    -- temperatura surten invertits de color? pots fer les icones tu? usa fonawesome per la base d'icones»*). Les divuit del
+    -- servei van arribar blanc-i-grisos, que sobre aquest paper no es veien, i la volta que es va donar (0.200.37) va ser
+    -- pintar-los damunt d'una **placa de tinta**: el dibuix hi era, però al revés del que fa tota la pàgina. Ara el fitxer és
+    -- **alfa**: tinta on el glif hi és i forat on no, o sigui que el paper de la pàgina passa pel núvol i no cal cap placa.
+    -- Els fa `tools/make_weather_icons.py` amb els glifs de Font Awesome 5.15.4, que és el que fa la resta d'icones de la casa
+    -- (docs/40, docs/45).
     local left = Margin
     local skin = skin_of(word(skyp, 'icon'))
     local side = ui.line_height(kBig) + 6
     if skin ~= nil then
-      ui.rect(Margin, y + 2, side, side, INK)
-      if ui.image(Margin + 5, y + 7, skin, side - 10, side - 10, nil, true) then left = Margin + side + 14 end
+      -- **Sense placa i sense marc**: el que hi ha és el dibuix, i la caixa que deixa és la mateixa que ocupava la placa perquè
+      -- el grau gran no es mogui de lloc entre una resposta i la següent (docs/30).
+      if ui.image(Margin, y + 4, skin, side - 10, side - 10, nil, true) then left = Margin + side + 6 end
     end
 
     ui.text(left, y, big, kBig, INK)
@@ -1088,7 +1091,6 @@ local function paint_settings()
 end
 
 local function paint()
-  if not has_glass then return end
   let_go()
   ui.clear(PAPER)
   build_gear()
@@ -1381,7 +1383,14 @@ local function the_work()
       if not ok then
         local code = (type(answer) == 'table') and answer.code or tostring(answer)
         local why = (type(answer) == 'table') and answer.message or nil
-        if tostring(code):find('SPC') or tostring(code):find('MEM') then
+        -- **El refús del killswitch té les seves paraules** (1.0.19, l'amo: *«Les apps sense admin només poden consultar si tenen
+        -- permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*): the radio is not broken and the server
+        -- is not down — the Wi-Fi key of the panel is off, i això no es cura reintentant (docs/30, docs/50).
+        if tostring(code) == 'E_NORADIO' then
+          local said = 'the Wi-Fi key of the panel is off: turn it on and ask again'
+          say(said)
+          if problem == nil or #problem == 0 then problem = said end
+        elseif tostring(code):find('SPC') or tostring(code):find('MEM') then
           say('*** OUT OF MEMORY *** the board had no RAM downloading ' .. path ..
               ': close another app and open this one again')
           problem = 'OUT OF MEMORY while downloading: close another app and open this one again'
@@ -1508,9 +1517,8 @@ function on_close() save_state() end
 -- **La pàgina és de l'app, i una app que s'acaba torna el vidre** (`ui::give_back_the_glass`): quan el guió s'acaba, la pàgina
 -- s'esborra i el que la persona estava llegint ja no hi és. Per això la coroutine es queda viva sense fer res: `sys.delay` torna
 -- el torn, i el sistema continua pintant i rebent el dit. La pàgina la tanca el sistema —la creu de la barra o el pessic—, que
--- acaba l'app tant si és aquí com si no (docs/30, docs/80). **I una placa sense vidre no té res a guardar**, o sigui que allà el
--- bucle no corre i el registre és tot el que deixa.
-while has_glass do
+-- acaba l'app tant si és aquí com si no (docs/30, docs/80).
+while true do
   sys.delay(500):await()
 
   if asked == 'gear' then

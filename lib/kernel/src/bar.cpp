@@ -8,8 +8,10 @@
 #include <string.h>
 
 #include "kernel/bar_icons.h"
+#include "kernel/bluetooth.h"
 #include "kernel/display.h"
 #include "kernel/font.h"
+#include "kernel/gps.h"
 #include "kernel/net.h"
 #include "kernel/power.h"
 #include "kernel/serial.h"
@@ -117,10 +119,13 @@ struct Signs {
   bool serial = false;
   bool hourglass = false;
   bool alarm = false;
+  // **I el receptor del cel** (1.0.12): el mòdul és encès i el sistema el llegeix, encara que no hi hagi cap app oberta —una placa
+  // que apunta el camí a la targeta ha de dir que ho està fent— (docs/30, docs/50).
+  bool gps = false;
 
   bool operator==(const Signs& other) const {
     return wifi == other.wifi && bluetooth == other.bluetooth && serial == other.serial &&
-           hourglass == other.hourglass && alarm == other.alarm;
+           hourglass == other.hourglass && alarm == other.alarm && gps == other.gps;
   }
   bool operator!=(const Signs& other) const { return !(*this == other); }
 };
@@ -208,7 +213,14 @@ Signs read_signs(const Status& status) {
   // a page being downloaded are all the radio on, and the state of the station alone would leave the fan dark during a scan
   // (docs/30, docs/50).
   signs.wifi = net::available() && (net::state() != 0 || net::busy());
-  signs.bluetooth = net::over_bluetooth();
+  // **La runa és la ràdio encesa i no només un provisionament** (1.0.12): `net::over_bluetooth()` era la fase de provisió per BLE, o
+  // sigui que un teclat engegat, un ratolí o el beacon deixaven la barra sense la marca tot i tenir la ràdio treballant. El que diu la
+  // runa és el que diu el ventall del wifi: la ràdio pot treballar (docs/30, docs/50).
+  signs.bluetooth = bt::available() && bt::is_on();
+  // **I la mira del cel, només quan algú se'l mira** (1.0.12, i el 1.0.15 l'amo: *«l'icona de GPS a la barra només quan el GPS està en
+  // us»*): no n'hi ha prou que el mòdul tingui corrent —el rellotge del cel el deixa encès i un `gps on` a mà també—, o sigui que la
+  // marca diu que el receptor treballa per a algú: el commutador del segon pla o una pàgina que acaba de demanar la posició (docs/30, docs/50).
+  signs.gps = gps::in_use();
   // **I la marca del port és un cable, no una càrrega** (0.192.12): `serial::claimed()` is an app that has the wire, `status.cable` is a
   // charger that sees a supply, i `status.charging` es queda a la barreja per a una placa que només sap dir que s'està omplint (docs/30).
   signs.serial = serial::claimed() || status.cable || status.charging;
@@ -226,6 +238,7 @@ Signs read_signs(const Status& status) {
     signs.serial = true;
     signs.hourglass = true;
     signs.alarm = true;
+    signs.gps = true;
   }
   return signs;
 }
@@ -280,7 +293,7 @@ struct Layout {
   // apagada no té caixa**: the box is born and dies with the sign, and the title takes the room back. The price is that the
   // title moves when an icon comes or goes —a whole strip repaint, which is what `poll()` does when the signs change—, and
   // the alternative was a title of 20 pixels with five boxes standing empty (docs/50).
-  Box icons[5];
+  Box icons[6];
 };
 
 // **Una icona a la dreta del que ja hi ha**: the box is as wide as the ink of the drawing and one line tall, and it is where the
@@ -290,10 +303,11 @@ int32_t place_icon(const Signs& signs, bar_icons::Kind kind, int32_t edge, int32
   out->y = 0;
   out->w = 0;
   out->h = 0;
-  const bool lit = (kind == bar_icons::kWifi)      ? signs.wifi
-                   : (kind == bar_icons::kSerial)  ? signs.serial
+  const bool lit = (kind == bar_icons::kWifi)        ? signs.wifi
+                   : (kind == bar_icons::kSerial)    ? signs.serial
                    : (kind == bar_icons::kBluetooth) ? signs.bluetooth
                    : (kind == bar_icons::kHourglass) ? signs.hourglass
+                   : (kind == bar_icons::kGps)       ? signs.gps
                                                      : signs.alarm;
   if (!lit) return edge;
   const bar_icons::Ink ink = bar_icons::ink_of(kind);
@@ -327,9 +341,10 @@ Layout layout_of(uint16_t panel_w, const Signs& signs) {
   if (charge_x > 0) right = charge_x;
   // **Les de la dreta, del marge cap endins** (0.189.56): the fan, the port and the rune, in the paper project's order, and
   // each one only while it has something to say.
-  static const bar_icons::Kind kRight[3] = {bar_icons::kWifi, bar_icons::kSerial, bar_icons::kBluetooth};
+  static const bar_icons::Kind kRight[4] = {bar_icons::kWifi, bar_icons::kSerial, bar_icons::kBluetooth,
+                                            bar_icons::kGps};
   const int32_t floor_x = static_cast<int32_t>(kPaddingX + time_w);
-  for (uint8_t i = 0; i < 3; ++i) {
+  for (uint8_t i = 0; i < 4; ++i) {
     right = place_icon(signs, kRight[i], right, floor_x, &out.icons[kRight[i]]);
   }
   // **I les de l'esquerra, al costat del rellotge** (0.189.57, l'amo: *«Afegeix també al costat del rellotge l'alarma en plan
@@ -408,9 +423,9 @@ void draw_charge(hal::ISurface& surface, const Layout& at, const Status& status)
 // drawing of 18 lands exactly on a box of 18 (docs/50, docs/92).
 void draw_icons(hal::ISurface& surface, const Layout& at, const Signs& signs) {
   (void)signs;  // the signs are already in the layout: a box that is here is an icon that is lit
-  static const bar_icons::Kind kKinds[5] = {bar_icons::kWifi, bar_icons::kSerial, bar_icons::kBluetooth,
-                                            bar_icons::kHourglass, bar_icons::kAlarm};
-  for (uint8_t i = 0; i < 5; ++i) {
+  static const bar_icons::Kind kKinds[6] = {bar_icons::kWifi,    bar_icons::kSerial,    bar_icons::kBluetooth,
+                                            bar_icons::kGps,     bar_icons::kHourglass, bar_icons::kAlarm};
+  for (uint8_t i = 0; i < 6; ++i) {
     const Box& box = at.icons[kKinds[i]];
     if (box.w == 0) continue;
     surface.fill_rect(box.x, box.y, box.w, box.h, 15);
@@ -646,9 +661,14 @@ void poll() {
   // **Una icona que apareix o s'apaga mou el títol, i per això la franja es pinta sencera** (0.189.57): the boxes of the icons
   // are as wide as their ink and they are born and die with the sign, so the title has more room or less at that very turn
   // and its old box has to be cleaned too. It happens when the radio comes on, when the cable goes in or when an alarm is
-  // set —a handful of times an hour— and a `gld16` of the strip is one wash of two levels and no blink (docs/50, docs/92).
+  // set —a handful of times an hour— (docs/50, docs/92).
+  //
+  // **I amb la tinta que neteja** (1.0.16, l'amo: *«Al desactivar el bluetooth desde el panell desplegable l'icona no marxa»*): the
+  // pass was a `gld16`, which lands close to the level and not on it, o sigui que la icona que s'apagava hi quedava com un fantasma
+  // gris —i el títol, que s'havia mogut, deixava mitja lletra al seu lloc vell—. Una icona que marxa ha de marxar: la franja sencera
+  // es renta amb `gl16`, que és un parpelleig i queda neta, i no amb el règim barat que va bé per a un dígit que canvia (docs/50, docs/92).
   if (signs_changed) {
-    paint(hal::UpdateMode::kGld16, g_read);
+    paint(kWholeStripMode, g_read);
     return;
   }
 

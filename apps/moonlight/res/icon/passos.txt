@@ -50,8 +50,13 @@ ELS PASSOS
 6-negre-amb-nuvols.png La lluna negra (la del pas 1) amb aquests núvols a sobre. També rebutjada.
 7-tombada.png          La metàl·lica girada 30 graus i sense núvols: la que l'amo va dir «Molt
                        millor!!!».
-8-final.png            La que es queda: la metàl·lica tombada i els núvols davant, tapant-li la
-                       panxa. És el que hi ha a `../icon-source.png` i el que surt a `../icon.png`.
+8-final.png            La metàl·lica tombada i els núvols davant, tapant-li la panxa: la que es va
+                       quedar de la 0.200.0 a la 1.0.13.
+9-gruixut.png          La que es queda des de la 1.0.14: el mateix dibuix amb el contorn gruixut
+                       (l'amo: «Aprofita per fer l'icona amb traços mes gruixuts, no es veu quasi
+                       per ser linies fines»). Els set del contorn de la lluna passen a setze, i els
+                       núvols de vuit i set a onze i vuit. És el que hi ha a `../icon-source.png` i
+                       el que surt a `../icon.png`.
 
 PER QUÈ EL GIR ÉS CAP A L'ALTRE BANDA
 -------------------------------------

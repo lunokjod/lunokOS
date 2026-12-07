@@ -3042,7 +3042,7 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   // **I les tres de la ràdio** (0.190.219): la runa, el ventall i la xarxa.
   TEST_ASSERT_TRUE(ui::an_icon_named("bluetooth"));
   TEST_ASSERT_TRUE(ui::an_icon_named("wifi"));
-  TEST_ASSERT_TRUE(ui::an_icon_named("mesh"));
+  TEST_ASSERT_TRUE(ui::an_icon_named("gps"));
   // **I la pausa i el play dels jocs** (0.192.26).
   TEST_ASSERT_TRUE(ui::an_icon_named("pause"));
   TEST_ASSERT_TRUE(ui::an_icon_named("play"));
@@ -3310,6 +3310,10 @@ void test_a_dialog_wraps_its_message_and_has_two_doors() {
     door_bottom = y;
   }
   TEST_ASSERT_GREATER_THAN_UINT16(200, door_top);
+  // **I la porta és alta com un dit** (1.0.12, l'amo: *«queden massa fins i dificils de pijar»*): the doors of a card are its
+  // fifth —sixty pixels on a card of three hundred, which is what the card of a question is— and the floor is a row of a
+  // list, so no card of this system has a door of thirty-two pixels to hit with a fingertip (docs/90).
+  TEST_ASSERT_GREATER_OR_EQUAL_UINT16(56, static_cast<uint16_t>(door_bottom - door_top + 1));
   // The middle of the door and not its first row, which is the frame of it.
   const uint16_t door_y = static_cast<uint16_t>((door_top + door_bottom) / 2);
   // **The two doors are buttons** (0.97.0, docs/92): paper inside both of them, and **the door the app emphasised wears

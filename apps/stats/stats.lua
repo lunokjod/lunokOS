@@ -35,10 +35,6 @@
 -- càrrega i la memòria es pregunten cada deu segons, la finestra és d'aquesta app i el que hi ha a la gràfica és el que s'ha mesurat.
 
 local caps = sys.caps()
-if not caps.display then
-  console.print('stats: this board has no glass')
-  return
-end
 
 -- **`v4`**: la pestanya **Load** entra a la tira i mou les de Memory i Info un lloc (0.192.48), o sigui que una forma de la `v1`,
 -- la `v2` o la `v3` es llença: un `tab=3` d'abans seria ara la pestanya nova (docs/30, docs/45).
@@ -312,7 +308,6 @@ local function info_rows()
   end
   return out
 end
-
 
 -- ------------------------------------------------------------------ la pàgina
 

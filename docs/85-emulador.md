@@ -1392,7 +1392,10 @@ pàgina del cel sense cel no es pot provar: una pantalla buida no distingeix «e
 res». El que fa és el que fa un receptor de debò, amb les seves tres fases: **el primer segon no mesura res** (l'SNR és zero i
 encara no hi ha cel), **als sis segons té posició** —com un M10Q escalfat, i prou poc per no fer esperar una prova mitja hora— i
 després **camina**: un metre i mig per segon cap al nord-est des de la plaça de Catalunya (41,387 °N i 2,170 °E), amb deu
-satèl·lits al seu horitzó, els que compta per a la posició i l'hora del cel que avança amb el rellotge de la placa.
+satèl·lits al seu horitzó, els que compta per a la posició i l'hora del cel que avança amb el rellotge de la placa —minuts i
+hores que giren, perquè un cel que digués sempre el mateix minut faria tornar enrere el rellotge de la placa a cada resincronització
+(1.0.17)—. El camí són **centímetres convertits a set xifres de grau** i no unes dècimes: amb el divisor d'abans el passeig anava
+cent vegades més a poc a poc del que diu aquest paràgraf, i el registre del GPS escrit per l'emulador semblava el d'una placa quieta.
 
 **No hi ha cap UART ni cap NMEA**: el que s'imita és `hal::IGps` i no el cable, o sigui que els sis segons, el sondeig de bauds
 i el segall de les frases són del driver de la placa i no de l'emulador. El que sí que és igual és el contracte: el mòdul es diu

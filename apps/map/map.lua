@@ -26,10 +26,6 @@
 -- el cel només es pregunta per saber on ets (docs/30, docs/50).
 
 local caps = sys.caps()
-if not caps.display then
-  console.print('map: this board has no glass')
-  return
-end
 
 -- **`v1`**: la primera forma d'aquesta pàgina; una forma d'una altra versió es llença (docs/30, docs/45).
 local kLayout = 'v2'
@@ -74,6 +70,19 @@ local kTilePixels = (kTile // 2) * kTile       -- 32 768: the pixels of a tile, 
 local kSlots = 30
 
 local kTileServer = 'https://tile.openstreetmap.org/%d/%d/%d.png'
+
+-- **El to del dibuix** (1.0.12, l'amo: *«L'app Maps mostra els tiles molt clarets i poc definits... es pot demanar al servidor de
+-- tiles que mostri altres colors?»*). **El servidor no té colors a demanar**: `tile.openstreetmap.org` serveix un sol estil
+-- raster, sense cap paràmetre de paleta, i els altres que es podrien demanar o són igual de pàl·lids a setze nivells (HOT), o són
+-- un mapa topogràfic gairebé negre (OpenTopoMap), o volen una clau d'API (Toner de Stamen i els de CARTO) —provat amb el mateix
+-- tros de la plaça de Catalunya, 7/12—. El que sí que és a les nostres mans és **la corba amb què el dibuix es torna setze
+-- nivells**: el paper d'OpenStreetMap és 242 de 255 i un edifici 213, o sigui **catorze i tretze de setze**, i per això el mapa
+-- és un rentat. Amb `gamma` 3 els tons mitjans baixen (l'edifici a nou, l'aigua a vuit) i el paper i la tinta es queden on eren.
+-- **La mirada és una carpeta i no un número al fitxer** (1.0.12): el tros que ja hi ha a la targeta es queda com va arribar —no
+-- s'esborra mai el que s'ha baixat— i el dibuix nou es desa a `tiles/ink/…`, o sigui que els dos no es barregen i tornar enrere és
+-- tornar a canviar el nom d'aquesta línia (docs/30, docs/40, docs/70).
+local kLook = 'ink'
+local kTileGamma = 3.0
 -- **El crèdit és de la llicència i no de la pàgina** (l'OpenStreetMap és ODbL i els seus trossos demanen el nom de qui els ha fets): es
 -- pinta al mapa, que és on és el dibuix, i també als números, que és on el llegeix una persona sense mirar-s'hi (docs/40).
 local kCredit = '(c) OpenStreetMap contributors'
@@ -169,7 +178,8 @@ local function read_the_disk()
   if the_disk == nil then the_disk = '' end
   if not where_said then
     where_said = true
-    console.print(string.format('map: the tiles live in %s (%s)', fs.data('tiles'), the_disk == 'sd' and 'the card' or 'the flash'))
+    console.print(string.format('map: the tiles live in %s, look %s, tone %.1f (%s)', fs.data('tiles'), kLook, kTileGamma,
+                                the_disk == 'sd' and 'the card' or 'the flash'))
   end
   return the_disk
 end
@@ -280,7 +290,7 @@ local function metres_per_pixel(lat, zoom)
 end
 
 local function tile_folder(z, x)
-  return fs.data(string.format('tiles/%d/%d', z, x))
+  return fs.data(string.format('tiles/%s/%d/%d', kLook, z, x))
 end
 
 local function tile_path(z, x, y)
@@ -789,7 +799,8 @@ end
 local function fetch(one)
   local folder = tile_folder(one.z, one.x)
   pcall(fs.mkdir, fs.data('tiles'))
-  pcall(fs.mkdir, fs.data(string.format('tiles/%d', one.z)))
+  pcall(fs.mkdir, fs.data('tiles/' .. kLook))
+  pcall(fs.mkdir, fs.data(string.format('tiles/%s/%d', kLook, one.z)))
   pcall(fs.mkdir, folder)
   local png = string.format('%s/%d.png', folder, one.y)
   local ics = string.format('%s/%d.ics', folder, one.y)
@@ -825,6 +836,10 @@ local function fetch(one)
       said = 'the radio is busy: the tile comes back in a moment'
     elseif code == 'E_NOSPC' then
       said = 'there is no room for the tile: the disk is full'
+    elseif code == 'E_NORADIO' then
+      -- **La clau del panell i no una ràdio espatllada** (1.0.19): the killswitch of the Wi-Fi is the person's, i el que la pàgina ha
+      -- de dir és quina clau falta i no el nom d'un error (docs/30, docs/50).
+      said = 'the Wi-Fi key of the panel is off: the map is the one on the disk'
     elseif code == 'E_NONET' or code == 'E_TIMEOUT' or code == 'E_TLS' then
       said = string.format('no network (%s): the map is the one on the disk', code)
     else
@@ -858,7 +873,7 @@ local function fetch(one)
 
   -- **El sistema el converteix i l'app no el toca** (`fs.pack`, 1.0.10): la foto surt de la targeta com el dibuix que el vidre ja pren i el
   -- PNG se'n va, perquè el que s'ha de quedar al disc és el que es llegeix per pintar (docs/30, docs/46, docs/75).
-  local packed, why = fs.pack(png, ics, kTile)
+  local packed, why = fs.pack(png, ics, kTile, kTileGamma)
   pcall(fs.remove, png)
   if packed == nil then
     failed[key] = true

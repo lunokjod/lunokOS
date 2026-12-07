@@ -47,12 +47,6 @@ end
 
 -- ---------------------------------------------------------------- the numbers of the page
 
--- A page needs a glass: a board of lights lists this app and running it says so and ends (docs/30, docs/40).
-if not sys.caps().display then
-  say('this board has no glass')
-  return
-end
-
 local view = { width = 0, height = 0 }
 do
   local c = ui.caps()
@@ -310,8 +304,14 @@ end
 
 -- ---------------------------------------------------------------- the questions
 
+-- **El refús del killswitch es diu amb les paraules de la persona** (1.0.19, l'amo: *«Les apps sense admin només poden consultar si
+-- tenen permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*): the radio is not broken and the server
+-- is not down — the Wi-Fi key of the panel is off, i això es canvia amb una clau i no amb un reintent (docs/30, docs/50).
+local kNoRadio = 'the Wi-Fi key of the panel is off: turn it on and ask again'
+
 local function why_not(problem)
   if problem == nil then return 'the system said nothing' end
+  if tostring(problem) == 'E_NORADIO' then return kNoRadio end
   return tostring(problem)
 end
 

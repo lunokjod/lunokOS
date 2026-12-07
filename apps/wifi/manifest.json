@@ -1,10 +1,11 @@
 {
   "title": "Wi-Fi",
   "author": "@lunokjod",
-  "version": "0.1.3",
+  "version": "0.1.6",
   "entry": "wifi.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
-  "permissions": ["app", "button", "cfg", "console", "net", "sys", "ui"],
+  "permissions": ["admin", "app", "button", "cfg", "console", "net", "sys", "ui"],
+  "needs": ["display", "net_wifi"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
   "description": "Les xarxes que la placa sap i les que hi ha a prop: uneix-s'hi, afegeix-ne una escrivint la clau i treu-ne una que ja no vulguis.\nEl commutador del capdamunt és el mateix pany que la clau del Wi-Fi del panell desplegable de la barra: la ràdio no es queda encesa, s'obre quan hi ha feina i es torna a tancar."

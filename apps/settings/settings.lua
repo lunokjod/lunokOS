@@ -31,10 +31,6 @@
 -- **I el que és de l'app i no del sistema**: la pestanya on era i el control amb el cercle, al bloc `state` de sempre.
 
 local caps = sys.caps()
-if not caps.display then
-  console.print('settings: this board has no glass')
-  return
-end
 
 -- **La forma que es desa no ha canviat** (0.189.148): the `state` of this page is the tab and the name of the control with
 -- the ring, and the two rows that the CPU tab gained are `read_row`s —`ui.row` is born `focusable = false`, so a read row
@@ -798,6 +794,10 @@ function build()
         local code = (type(answer) == 'table') and answer.code or nil
         if code == 'E_NONET' then
           why = 'no network saved'
+        elseif code == 'E_NORADIO' then
+          -- **El killswitch del panell i no una ràdio espatllada** (1.0.19): this page may read the state of every key and it does
+          -- not turn them —the key is the person's—, so the row asks and says which key is closed (docs/30, docs/40, docs/50).
+          why = 'the Wi-Fi key of the panel is off'
         elseif code == 'E_TIMEOUT' then
           why = 'the server did not answer'
         elseif code == 'E_BUSY' then

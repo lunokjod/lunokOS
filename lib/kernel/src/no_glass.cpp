@@ -245,6 +245,18 @@ bool set_waveform(const char*) { return false; }
 
 const char* waveform_at(uint8_t, uint8_t*, uint8_t*) { return kNoGlass; }
 
+// **I la temperatura, que és una pregunta del mateix vidre** (1.0.12): a board with no glass has no waveform to aim, o sigui que
+// contesta zero graus i refusa el número que li posin, com fa amb la VCOM i la forma d'ona (docs/50, docs/75).
+int temperature() { return 0; }
+
+bool temperature_is_measured() { return false; }
+
+bool temperature_is_held() { return false; }
+
+bool set_temperature(int) { return false; }
+
+bool clear_temperature() { return false; }
+
 // **I una pintada que no va enlloc diu que sí** (0.189.162): a board with no glass has nothing to send and nothing to refuse, and the
 // callers of `present` are the ones that paint a page —`panel bars`, the card of the system—, which such a board does not have.
 bool present(hal::UpdateMode) { return false; }

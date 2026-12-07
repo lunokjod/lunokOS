@@ -24,12 +24,6 @@
 -- `fs.data('game.txt')`; the slot with the ring, the page of the app and the control that has the ring go to
 -- `sys.session('state', 1024)`.
 
-local board = sys.caps()
-if not board.display then
-  console.print('mastermind: this board has no glass')
-  return
-end
-
 if touch ~= nil and touch.triple_tap_close ~= nil then touch.triple_tap_close(false) end
 
 local kPegs = 4

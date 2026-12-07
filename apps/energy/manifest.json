@@ -1,11 +1,11 @@
 {
   "title": "Energy",
   "author": "@lunokjod",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "entry": "energy.lua",
   "icon": "res/icon.png",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["console", "power", "sensors", "sys", "time", "ui"],
-  "needs": ["env"],
+  "needs": ["display", "env"],
   "description": "What the board spends, in watts: the cell's voltage times the current its coulomb counter sees, with the sign that says which way it goes. Under it, what the two battery chips can say —charge, health, cycles, temperature, and the cable's own voltage and current— and the parts the board carries. The current is the whole board's: there is no shunt per part, and the page says so instead of inventing a number for each one."
 }

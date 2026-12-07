@@ -97,7 +97,7 @@ fitxer `cfg/console.json` encara no es llegeix.
 | `E_TIMEOUT` | Ha trigat més del que s'havia dit |
 | `E_IO` | Error del disc o del port |
 | `E_NOMEM` | S'ha exhaurit el pressupost de memòria de l'app |
-| `E_PERM` | El manifest no declara el permís. **El primer que el fa servir és la pantalla bloquejada** (0.189.99): un `ui.full_screen(false)` mentre una app d'administrador té el pany posat el torna amb aquest codi i el motiu escrit (vegeu `admin`) |
+| `E_PERM` | El manifest no declara el permís. **El primer que el fa servir és la pantalla bloquejada** (0.189.99): un `ui.full_screen(false)` mentre una app d'administrador té el pany posat el torna amb aquest codi i el motiu escrit (vegeu `admin`). **I des de la 1.0.18 també el torna qui vol girar un killswitch sense ser administrador**: `cfg.bt(on)`, `cfg.wifi(on)`, `cfg.gps(on)`, `gps.on()` i `gps.off()` són les claus del panell, i una pàgina que no porta `admin` al manifest només les llegeix (docs/30, docs/50) |
 | `E_TOOBIG` | El resultat no cap al sostre permes |
 | `E_NOSPC` | No queda lloc: el disc o la memòria per a la resposta |
 | `E_UNAVAIL` | El que es demana no hi és en aquesta placa ara (per exemple, una targeta que no s'ha muntat) |
@@ -116,7 +116,8 @@ fitxer `cfg/console.json` encara no es llegeix.
 `sys.caps()` torna una taula plana. Cada clau és `true` o `false`:
 
 `console`, `display`, `input`, `led`, `imu`, `env`, `littlefs`, `sd`, `nvs`, `rtc`, `rtc_wake`,
-`net_wifi`, `net_http`, `net_prov`, `battery`, `sleep_light`, `sleep_deep`.
+`net_wifi`, `net_http`, `net_prov`, `battery`, `sleep_light`, `sleep_deep`, i des de la 0.192.63 les dues
+ràdios que hi faltaven: `lora` i `gps`.
 
 `rtc` és el **domini RTC del xip** —el temporitzador i la memòria que sobreviu al son profund—, no un
 rellotge amb pila: dona l'hora mentre hi ha corrent i **la perd en desconnectar**. `input` i `led` són
@@ -127,6 +128,12 @@ La regla de la llista, perquè no s'hi busqui el que no hi ha:
 - **Una entrada és una pregunta que l'app fa abans de triar camí**, i la resposta és el que li diu si
   ha de fer una cosa o una altra. Quan la resposta és que no, la crida no falla d'una manera estranya:
   dona `E_UNSUPPORTED`.
+- **I el que el manifest ja diu no es pregunta** (1.0.19, l'amo: *«ja que el manifest dona la llista de capacitats, no cal
+  que les apps reguntin si hi ha vidre o no, oi?»*): una pàgina que **no pot fer res** sense el vidre, el tàctil, el sensor,
+  la ràdio o el cel ho diu a `needs` del manifest i el sistema la refusa abans de fer cap VM —amb la peça que falta a la
+  frase—, o sigui que dins seu no hi ha cap `if not caps.display then … return`. Les quaranta guardes que hi havia s'han tret
+  (docs/40). El que **sí** que es pregunta és el que l'app aprofita si hi és —una fila de més a Settings, un receptor
+  opcional al mapa—, i allò es diu `optional` al manifest i es mira amb `sys.caps()` (docs/40).
 - **Hi ha interfícies i hi ha propietats d'una interfície.** `console`, `display`, `input`, `led`,
   `imu`, `env`, `littlefs`, `sd`, `nvs`, `rtc` i `net_wifi` són interfícies (una peça que pot ser
   `nullptr`); `rtc_wake`, `sleep_light`, `sleep_deep` i `battery` són propietats de les del rellotge i
@@ -963,8 +970,9 @@ consola no acceptaria (docs/30, docs/70).
 | `cfg.touch_wake([on])` | booleà | **Si un dit al vidre desperta la placa d'un son profund** (0.190.16, `cfg touchwake on\|off` i el commutador *Wake on touch* de la pestanya Battery): **apagat de sèrie**, perquè sentir un dit vol dir deixar encesos el rail del panell i el controlador del tàctil tota la son —el corrent que un son profund existeix per estalviar— (docs/50, docs/60). Amb el commutador encès, la baixada **no talla el rail del panell** i arma la línia del GT911 (`GPIO36`, que el xip porta avall quan té un marc) a més de la tecla i de l'hora, que s'armen sempre. El valor que torna és **el que s'ha desat**, i una placa sense tàctil **l'accepta i no en fa res** —el paràmetre s'ignora, no es refusa (0.190.17)—. **I a la T5 E-Paper S3 Pro és la porta que estalvia més** (0.190.105): encès, el controlador es queda despert en el seu règim de menys consum —deu escombrats per segon i la línia en nivell baix— i el primer dit el torna, no el primer contacte que el xip ja tenia a dins; apagat, el controlador **s'adorm amb el xip** i la placa només torna pel BOOT o pel rellotge, que s'armen sempre (0.190.108, docs/50) |
 | `cfg.uart_wake([on])` | booleà | **Si la consola pot despertar una becaina** (0.190.147, `cfg uartwake on|off` i el commutador *Wake from UART* de la pestanya Battery): **encès de sèrie**, `esp_sleep_enable_uart_wakeup(0)` arma el cable com una porta més del son lleuger, al costat del temporitzador, la tecla i el vidre —sense ell, un xip que dorm a trossos es menja el que una persona escriu al prompt—. Apagat, la becaina només la desfà una tecla o un dit, i el registre ho diu amb un avís, perquè la consola és l'única manera de parlar amb una placa sense teclat. **El son profund no l'escolta mai, ni encès ni apagat**: el camí de `SleepMode::kDeep` neteja totes les fonts abans d'armar les seves portes, o sigui que aquest commutador és de la becaina i prou (0.190.152). Una placa amb la consola al mateix USB del xip —la T5 E-Paper S3 Pro— **l'accepta i no en fa res**, i la línia de `POWER` de l'arrencada ho diu (docs/50, docs/60) |
 | `cfg.nap([on])` | booleà | **Si les esperes de la placa es passen dormint** (0.190.63, `cfg nap on|off` i el commutador *Light sleep instead of wait* de la pestanya Battery): cert —el de sèrie— vol dir que cada espera prou llarga del sistema és un **son lleuger** en lloc d'una espera desperta: el torn del nucli quan no hi ha res, la tinta del vidre i el marge de la targeta abans de tallar el corrent. La RAM, l'intèrpret i la pàgina hi són en tornar (un son lleuger no és un reset) i el temporitzador del RTC el desfà, o una tecla, el dit o la consola abans d'hora. Una placa que no en sap —l'emulador, la que té el USB com a consola— **l'accepta i no en fa res** (docs/50, docs/60, docs/95) |
-| `cfg.bt([on])` | booleà | **Si la placa s'ofereix com a teclat de Bluetooth** (0.190.180, `cfg bt on|off` i el commutador *Bluetooth keyboard* de la pestanya Input): encendre'l obre el ràdio de debò —NimBLE, BLE-only, amb el servei HID i l'aparença de teclat— i el desa a la botiga, i apagar-lo el tanca i torna els **29 544 B** de heap que ocupa (mesurats a l'ATOM el 21/11, docs/75). **Ve apagat de sèrie**, i no pel que costa sinó perquè mentre és encès el xip **no fa becaines**: un son lleuger atura els rellotges que viu el link, o sigui que `wants_the_chip_awake` tanca el pany del torn i les esperes es passen despertes. Una placa sense ràdio al build **l'accepta i no en fa res**, i `bt.available()` ho diu (docs/50, docs/60) |
-| `cfg.wifi([on])` | booleà | **El pany de la ràdio del wifi** (0.200.56, l'amo: *«L'on/off es un candau per software, la radio sempre apagada i només s'obre quan es necessari. i aquest candau es el mateix que el del panell desplegable superor de la barra»*): és **el mateix commutador que la clau del Wi-Fi del panell desplegable de la barra** i el de `cfg wifi on|off`, o sigui `cfg::set_wifi_on`, que és l'únic que hi ha. Encendre'l **aixeca la ràdio de debò**; si no arrenca, el pany **no es queda encès** i ho diu el registre. Apagar-la deixa anar el que hi hagués. **No vol dir «connectat»**: aquest sistema usa la xarxa i la deixa anar quan la feina s'acaba, i el pany diu «la ràdio pot treballar» (docs/30, docs/50, docs/75). L'app `wifi` és qui el fa servir des d'una pàgina |
+| `cfg.bt([on])` | booleà | **El tallafoc del Bluetooth** (1.0.16, l'amo: *«Aquests botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»*): amb la clau tancada no s'obre **cap** de les portes de la ràdio —ni el teclat, ni el beacon, ni el servei de la bateria, ni la consola per BLE, ni el costat amfitrió— i totes contesten que no amb la línia al registre. **Si la placa s'ofereix com a teclat de Bluetooth** (0.190.180, `cfg bt on|off` i el commutador *Bluetooth keyboard* de la pestanya Input): encendre'l obre el ràdio de debò —NimBLE, BLE-only, amb el servei HID i l'aparença de teclat— i el desa a la botiga, i apagar-lo el tanca i torna els **29 544 B** de heap que ocupa (mesurats a l'ATOM el 21/11, docs/75). **Ve apagat de sèrie**, i no pel que costa sinó perquè mentre és encès el xip **no fa becaines**: un son lleuger atura els rellotges que viu el link, o sigui que `wants_the_chip_awake` tanca el pany del torn i les esperes es passen despertes. Una placa sense ràdio al build **l'accepta i no en fa res**, i `bt.available()` ho diu (docs/50, docs/60). També és un **killswitch** (1.0.18): girar-lo és d'una app d'administrador i de la persona, o sigui que una pàgina que no porta `admin` al manifest només el llegeix i la resta de crides se la juga la clau (docs/30, docs/40, docs/50) |
+| `cfg.gps([on])` | booleà | **El commutador del receptor del cel** (1.0.12, `cfg gps on|off` i el botó de l'app `gps`): el mateix parell que `cfg.wifi` —una paraula desada a la botiga i el mòdul de debò—, i **el que fa que el cel segueixi viu amb la pàgina tancada**: encès, el nucli llegeix el receptor a cada torn i escriu cada posició nova a `/sd/logs/gps.log`. Apagat, el vigilant deixa de provar-ho. Una placa sense receptor **l'accepta i no en fa res**, i `sys.caps().gps` ho diu (docs/30, docs/50, docs/70). També és un **killswitch** (1.0.18): girar-lo és d'una app d'administrador i de la persona, o sigui que una pàgina que no porta `admin` al manifest només el llegeix i la resta de crides se la juga la clau (docs/30, docs/40, docs/50) |
+| `cfg.wifi([on])` | booleà | **El tallafoc de la ràdio del wifi** (1.0.16: amb el pany tancat **cap feina de cap app aixeca la ràdio** i la resposta és `E_NORADIO`, no una ràdio que sembla espatllada). **El pany de la ràdio del wifi** (0.200.56, l'amo: *«L'on/off es un candau per software, la radio sempre apagada i només s'obre quan es necessari. i aquest candau es el mateix que el del panell desplegable superor de la barra»*): és **el mateix commutador que la clau del Wi-Fi del panell desplegable de la barra** i el de `cfg wifi on|off`, o sigui `cfg::set_wifi_on`, que és l'únic que hi ha. Encendre'l **aixeca la ràdio de debò**; si no arrenca, el pany **no es queda encès** i ho diu el registre. Apagar-la deixa anar el que hi hagués. **No vol dir «connectat»**: aquest sistema usa la xarxa i la deixa anar quan la feina s'acaba, i el pany diu «la ràdio pot treballar» (docs/30, docs/50, docs/75). L'app `wifi` és qui el fa servir des d'una pàgina. També és un **killswitch** (1.0.18): girar-lo és d'una app d'administrador i de la persona, o sigui que una pàgina que no porta `admin` al manifest només el llegeix i la resta de crides se la juga la clau (docs/30, docs/40, docs/50) |
 | `bt.available()` | booleà | **Si aquesta placa té ràdio de Bluetooth** i el build la porta a dins (0.190.180). Una pàgina que ho pregunta no ha d'ensenyar un control que no pot fer res (docs/50) |
 | `bt.connected()` | booleà | **Si hi ha un aparell connectat a l'altre cap** (0.190.180): un teclat que no ho diu envia caràcters al buit (docs/50) |
 | `bt.type(<text>)` | enter | **Escriure un text a l'aparell connectat** (0.190.180), caràcter a caràcter, i la resposta és quants n'han sortit. **Zero no és un error**: vol dir que el teclat és apagat o que no hi ha ningú a l'altre cap, i el que no ha sortit no s'inventa. La taula de caràcters és la del teclat dels EUA (lletres, dígits, espai, retorn de carro, tabulador i els símbols amb Shift); un caràcter que no hi és no envia res. **I des de la 0.190.204 el `\b` és la tecla de retrocés** (Usage 0x2A), que és el que una caixa esborra quan en té un (docs/30) |
@@ -1020,9 +1028,6 @@ consola no acceptaria (docs/30, docs/70).
   com un iBeacon en lloc d'un teclat, i `battery`/`console` per obrir el nivell de la bateria i la shell per BLE) i **`bt host ...`** el
   que **escolta**
   (`on|off|scan [segons]|pair <n>|reconnect|forget`). **El que el teclat escriu arriba a la consola com si vingués del cable** (docs/50).
-  **El mesh tampoc no té API de Lua, i pel mateix motiu** (0.190.218): `mesh [on|off|key|find|prov|nodes]` és la porta —posar-li la xarxa a
-  la placa, donar-li una adreça a un node, veure qui hi ha—, i això és una decisió d'una persona amb el cable posat i no una cosa que una
-  pàgina faci tota sola mentre mira el vidre (docs/50 § «Les claus són d'aquesta placa»).
 - **El que encara no hi és**: la llista blanca de freqüències de la CPU, la política de miniatures, les sessions al disc, el
   NTP a l'arrencada, el paper pintat de fons, el PIN i els temps de son no són a `cfg` perquè **el nucli encara no els té
   com a ajust**: una porta que no fa res és pitjor que una porta que no hi és (docs/45 § «El panell d'ajustos»).
@@ -1098,8 +1103,8 @@ l'app corregui cap línia, i una app copiada a la targeta se l'emporta a ella.
   launcher sap que la seva graella ha canviat (docs/40).
 - **I L'ADMINISTRADOR CAMINA EL DISC** (0.190.257, l'amo: *«reaprofitar "admin": true, el paquet de l'administrador»*): the
   manifest key that gives this table **also widens the door of the filesystem**, and it is the one exception of the model of
-  grounds (docs/70). An administrator's `fs.list`, `fs.stat`, `fs.read`, `fs.write`, `fs.mkdir`, `fs.remove`, `fs.rename`,
-  `fs.space` and `fs.open` reach **every mount of the tree** —`/littlefs`, `/sd`, `/data`, `/cfg`, `/apps`, `/res`, `/fonts`,
+  grounds (docs/70). An administrator's `fs.list`, `fs.stat`, `fs.read`, `fs.write`, `fs.mkdir`, `fs.remove`, `fs.measure`,
+  `fs.remove_all`, `fs.rename`, `fs.space` and `fs.open` reach **every mount of the tree** —`/littlefs`, `/sd`, `/data`, `/cfg`, `/apps`, `/res`, `/fonts`,
   `/session`— read and write, and `/cfg` and `/res` are the ones of the tree and not its own room. It is the prompt's
   authority, and it exists because **a file manager that cannot see the files is not a file manager**: the page that walks the
   disk is the one that changes it, and the two halves are the same page. Nothing else changes: `/nvs` is the system's
@@ -1541,7 +1546,7 @@ el cel**, com la del `lora`, o sigui que una app ho pregunta a `sys.caps().gps` 
 | Crida | Torna | Notes |
 |---|---|---|
 | `gps.caps()` | taula o `nil, error` | `{chip, baud, powered, last_error}`: el nom del mòdul (`"MIA-M10Q"`, `"L76K"` o `"unknown"` mentres no hagi contestat), els bauds als quals ha contestat i si el rail és encès |
-| `gps.on()` / `gps.off()` | `true` o `nil, error` | El rail i el cable. **`off()` no apaga el rail**: és el mateix de la ràdio de LoRa (`LORA_EN` de l'expansor) i apagar-lo callaria la ràdio també (docs/50) |
+| `gps.on()` / `gps.off()` | `true` o `nil, error` | **El tallafoc del panell** des de la 1.0.16: són `cfg::set_gps_on`, o sigui el mateix commutador desat que la clau `GPS` del panell, el botó de l'app i `cfg gps on|off`, i contesten el que queda. Una pàgina **no pot encendre el receptor per sota de la clau**: amb la clau tancada `gps.info()` i `gps.sky()` no donen res i `gps.caps().powered` és fals (docs/30, docs/50). **I des de la 1.0.18 només les gira una app d'administrador**: són el killswitch del panell, i una altra pàgina rep `E_PERM` i el que fa és mirar-lo (`gps.info`, `gps.sky`) (docs/30, docs/50) |
 | `gps.info()` | taula | **Tot el que el receptor diu**: `fix` (si hi ha posició), `quality` (0 cap, 1 GPS, 2 DGPS, 4 RTK fix, 5 RTK flotant, 6 estimada), `lat`/`lon` en graus i `lat_e7`/`lon_e7` com els dona el receptor, `altitude` i `geoid` en metres, `speed` en m/s, `course` en graus i `course_name` (`N`, `NE`…), `satellites_used`/`satellites_seen`, `hdop`/`vdop`/`pdop`, `time` (`{valid, year…hundredths}`, **UTC**), `sentences`, `bad_sentences`, `powered` i —quan el sistema se l'ha cregut— `synced_ms` (quants mil·lisegons fa) i `shift_ms` (quant es va moure el rellotge) |
 | `gps.sky()` | taula | Els satèl·lits de l'últim GSV: `{id, elevation, azimuth, snr, used}` de cada un, que és el que es dibuixa en un mapa del cel |
 
@@ -1554,6 +1559,13 @@ el cel**, com la del `lora`, o sigui que una app ho pregunta a `sys.caps().gps` 
   d'un cop per minut (docs/30, docs/60).
 - **I al prompt**: `gps` diu el mòdul, si és encès, la posició o per què no n'hi ha, el cel, l'hora del satèl·lit i quan s'ha cregut el
   rellotge; `gps on` i `gps off` són les dues portes (docs/30).
+- **El receptor que segueix encès** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon plà … un botó com el del
+  bluetooth i wifi es el camí»*): `cfg.gps([on])` és el commutador **desat** del receptor —el mateix que `cfg gps on|off` i que el botó
+  de l'app `gps`— i és el germà de `cfg.wifi`: encendre'l engega el mòdul de debò i apagar-lo el deixa anar, i la paraula queda a la
+  botiga (`cfg/gps`). **Encès vol dir que el sistema llegeix el cel a cada torn i escriu cada posició nova al registre de la targeta
+  sense que cap app ho demani** —el registre era la porta d'una app i ara és del sistema (docs/70)—, i és el que encén la mira del GPS
+  a la barra (que s'apaga si el mòdul només és encès pel rellotge del cel: la mira diu **en ús** i no **amb corrent**, docs/50). Un mòdul que no contesta de seguida **no desfà la tria**: el vigilant de `gps` el torna a provar amb una espera que dobla
+  fins a vuit minuts, i la icona de la barra ensenya el mòdul de debò i no la paraula (docs/30, docs/50).
 
 ## `epub`
 
@@ -1821,9 +1833,11 @@ memòria quan hi cap.
 | `fs.space([path])` | taula o `nil, error` | `{total, free}` del muntatge on viu el camí; `E_UNSUPPORTED` si el backend no ho sap |
 | `fs.list(path)` | taula | `{name, type, size, mtime}` de cada entrada |
 | `fs.stat(path)` | taula o `nil, error` | `{type, size, mtime}` |
+| `fs.measure(path)` | `{files, folders, bytes}` o `nil, error` | **Què hi ha dins d'una carpeta, sense tocar-la** (1.0.12): el mateix passeig de `rm -r` sense l'esborrat, que és el del nucli (`vfs::measure`) i no una segona recursió. És el que una pàgina pregunta abans de dir què s'emporta un esborrat: la targeta de Files ho diu amb aquests tres nombres. Una carpeta que no hi és són zeros i no un error, i el passeig s'atura als sis pisos on s'atura tot arbre d'aquest sistema (docs/70) |
+| `fs.remove_all(path)` | `{files, folders, bytes}` o `nil, error` | **Una carpeta i tot el que té a dins, enlaire** (1.0.12): la recursió que el prompt (`rm -r`) i el desinstal·lador ja tenien al nucli (`vfs::drop_tree`), dita a una app, i contesta el que ha anat per poder-ho dir en una línia. **Un fitxer no és aquesta porta**: `fs.remove` el pren, i demanar-la per un fitxer dona `E_INVAL` en lloc d'un esborrat que no ha passat (docs/70) |
 | `fs.mkdir(path)` / `fs.remove(path)` / `fs.rename(a, b)` | — | El model de permisos dels fitxers no existeix encara i avui escriure el decideix el terreny de l'app, no el manifest: l'únic permís que hi ha és `admin` a la llista del manifest, que és una taula de crides i no un dret sobre el disc (0.189.99, docs/40) |
 | `fs.format(path)` | `{erased}` o `nil, error` | **Buida el volum on viu el camí** (0.171.0, i la flash des de la 0.171.1): cada fitxer i cada carpeta de la seva arrel, i `erased` diu quants n'han anat. A `/nvs` esborra **totes les claus** del magatzem; a `/sd` deixa la targeta buida i **amb el seu FAT**, i a `/littlefs` buida la flash del sistema i li deixa el seu superblock, perquè el que s'esborra és el contingut i no el sistema de fitxers. El camí ha de ser un volum i no una carpeta (docs/70) |
-| `fs.pack(path, to[, side])` | enters o `nil, error` | **Una foto convertida al format del vidre, on l'app digui** (1.0.10): el sistema descodifica el fitxer, l'encaixa en un quadre de `side` píxels de costat (`256` si no es diu, i mai més de 256) i l'escriu **a `to`** com el mateix `ICS1` de quatre bits que el vidre pren i que `ui.image`/`canvas:image` pinten sense descodificar res. Torna els bytes escrits. **No és `fs.thumbnail`**: un cau viu al costat de la seva foto i mai és la foto mateixa, i això va exactament on se li diu **encara que la foto ja tingui la mida del quadre** —el que es demana és l'empaquetament i no un dibuix més petit—. És el que fa que un tros del mapa sigui una còpia de la targeta i no una descompressió a cada pintada (docs/40, docs/46, docs/70) |
+| `fs.pack(path, to[, side[, gamma]])` | enters o `nil, error` | **Una foto convertida al format del vidre, on l'app digui** (1.0.10): el sistema descodifica el fitxer, l'encaixa en un quadre de `side` píxels de costat (`256` si no es diu, i mai més de 256) i l'escriu **a `to`** com el mateix `ICS1` de quatre bits que el vidre pren i que `ui.image`/`canvas:image` pinten sense descodificar res. Torna els bytes escrits. **No és `fs.thumbnail`**: un cau viu al costat de la seva foto i mai és la foto mateixa, i això va exactament on se li diu **encara que la foto ja tingui la mida del quadre** —el que es demana és l'empaquetament i no un dibuix més petit—. És el que fa que un tros del mapa sigui una còpia de la targeta i no una descompressió a cada pintada. **I `gamma` és el to** (1.0.12): la corba amb què el gris d'un píxel es torna un nivell del vidre, `1.0` si no es diu —el gris tal com és, que és el que vol la cara d'un llibre— i més gran enfosqueix els tons mitjans i deixa el paper i la tinta on eren. El mapa la fa servir amb `3.0` perquè el paper d'OpenStreetMap és 242 de 255 i un edifici 213, o sigui **catorze i tretze de setze**, i sense la corba el dibuix és un rentat (docs/40, docs/46, docs/70) |
 | `fs.open(path[, mode])` | objecte fitxer | `mode`: `"r"`, `"w"`, `"a"`, `"r+"` |
 | `fs.read(path[, max])` | cadena o `nil, error` | El fitxer sencer, o com a molt `max` bytes |
 | `fs.read_at(path, offset, len)` | cadena o `nil, error` | Accés aleatori sense obrir |
@@ -1833,8 +1847,8 @@ memòria quan hi cap.
 | `fs.thumbnail(path[, max])` | camí o `nil, error` | **La cara d'un fitxer, feta pel sistema** (0.192.38, l'amo: *«no han de ser les apps qui facin els thumbnails, sinó el sistema. Que revisi si hi ha thumbnail i si no hi ha, el genera»*): el camí del cau que hi ha **al costat** de la foto —`.<nom>.cache.ics`, un `ICS1` de quatre bits per píxel— i, si no hi és, el sistema l'escriu abans de contestar; o **el camí de la foto mateixa** quan ja és tan petita com una cara. `max` és el costat més llarg del cau, `64` si no es diu i `256` com a sostre. **L'app no escala, no codifica i no escriu res**: diu quin fitxer dibuixa i rep una foto que `ui.image` sap pintar, i així la icona d'un fitxer pot ser el fitxer. Un cau que hi és i és sencer **no s'escriu**, l'espai es pregunta **abans** d'escalar i una escriptura que falla **esborra** el que ha deixat; el cap del fitxer es llegeix abans que el fitxer sencer, o sigui que un text o un llibre es refusen amb mig kilobyte. El que s'escriu és **del sistema** i no de l'app, com el cau d'un llibre (docs/46, C11, docs/70) |
 
 **Avui hi ha** `fs.open`, `fs.list`, `fs.stat`, `fs.read`, `fs.read_at`, `fs.write`, `fs.mkdir`,
-`fs.remove`, `fs.rename`, `fs.format`, `fs.data`, `fs.mounts`, `fs.space`, `fs.thumbnail`, `fs.pack` i
-`fs.cfg`.
+`fs.remove`, `fs.measure`, `fs.remove_all`, `fs.rename`, `fs.format`, `fs.data`, `fs.mounts`, `fs.space`,
+`fs.thumbnail`, `fs.pack` i `fs.cfg`.
 
 De l'**objecte fitxer** (`f = fs.open(path[, "r"|"w"|"a"|"r+"])`):
 
@@ -2295,7 +2309,7 @@ perquè la pàgina següent i la barra no són seves per quedar-se-les.
 | `ui.canvas(w, h)` | **un objecte** o `nil, error` | Un control **amb vista pròpia**: un buffer i un lloc, que el sistema compon amb la resta quan l'app fa `ui.present` (vegeu a sota) |
 | `ui.control(w, h)` | **un objecte** o `nil, error` | Un control **sense vista**: un marc amb fills que **no costa cap píxel** i que pinta al canvas que el conté, tallat al seu marc. Una graella, una caixa o un espaiador són això; amb `focusable = true` també entra al recorregut del dial i del tàctil, amb `on_activate` com a clic |
 | `ui.label(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** que és una línia de text: fons, color, cara, alineació i retall amb `...` (vegeu a sota) |
-| `ui.button(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** amb fons i vora que pot tenir un fill; el fill es posa amb `button:add` i es talla al marc del botó. **`framed`** (0.185.0) el deixa **sense vora i sense ombra**: el paper de la seva pàgina és la seva cara i la tinta és només el contingut, i **`icon`** (0.185.0) hi posa **una marca del sistema** en lloc de la paraula —`back`, `close`, `settings`, `reboot`, `poweroff`, `deepsleep` (la lluna, 0.189.25), `home`, `lock`, `bluetooth`, `wifi`, `mesh`, les dues dels jocs, `pause` i `play` (0.192.26), i **les dues de l'app de dibuix**, `bucket` (el poal de pintura) i `brush` (el pinzell gros) (0.192.47), i **les tres de la botiga**, `trash` (la paperera), `thumb` (el polze amunt) i `upgrade` (els dos xevrons enlaire) (0.200.0), que és el joc sencer de dinou de `tools/iconart.py`—. **És enfocable i clicable** amb el dial i amb el tàctil (vegeu a sota) |
+| `ui.button(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** amb fons i vora que pot tenir un fill; el fill es posa amb `button:add` i es talla al marc del botó. **`framed`** (0.185.0) el deixa **sense vora i sense ombra**: el paper de la seva pàgina és la seva cara i la tinta és només el contingut, i **`icon`** (0.185.0) hi posa **una marca del sistema** en lloc de la paraula —`back`, `close`, `settings`, `reboot`, `poweroff`, `deepsleep` (la lluna, 0.189.25), `home`, `lock`, `bluetooth`, `wifi`, `gps`, les dues dels jocs, `pause` i `play` (0.192.26), i **les dues de l'app de dibuix**, `bucket` (el poal de pintura) i `brush` (el pinzell gros) (0.192.47), i **les tres de la botiga**, `trash` (la paperera), `thumb` (el polze amunt) i `upgrade` (els dos xevrons enlaire) (0.200.0), que és el joc sencer de dinou de `tools/iconart.py`—. **És enfocable i clicable** amb el dial i amb el tàctil (vegeu a sota) |
 | `ui.checkbox(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** que és una fila: **la càpsula d'un interruptor** a l'esquerra —el caràcter `U+F204`/`U+F205` del clipart, que és **plena de blanc amb el botó a l'esquerra** quan està apagada i **tota negra amb el botó foradat a la dreta** quan està encesa— i el lloc de les paraules, que són un fill. **És enfocable i clicable**, i el clic **gira l'estat** i avisa amb `on_change` (vegeu a sota) |
 | `ui.progress(w, h)` | **un objecte** o `nil, error` | Una **barra**: fons, pista i el tros fet, tot del sistema. `value` és 0 a 100 i **un negatiu és «encara no ho sé»**. **No és enfocable** (3/11, 0.69.0) |
 | `ui.slider(w, h)` | **un objecte** o `nil, error` | **Un número que mouen el dial i el dit**: la pista, el botó i el número amb la seva unitat (`suffix`). **És enfocable**: les fletxes canvien `value` de `step` en `step` i l'app ho sap per `on_change(self, value)`. **Des de la 0.117.0 cal entrar-hi amb el botó central** (`editing`): fora, les fletxes segueixen caminant el dial; dins, són el número, i el centre les torna al sistema (3/11, 0.69.0, 0.117.0). **I des de la 0.192.34 un dit al tub hi posa el número on ha caigut**, que és l'única manera de moure un slider en una placa amb vidre i sense dial —l'app ho sent igualment per `on_change` i el control **no** entra en `editing`— (docs/90) |
@@ -5031,7 +5045,7 @@ ha comptat, **o que no ha comptat res**, que no és el mateix que zero (docs/75)
   cada fila en el gris d'un subjecte, els comptes en el cian del que mana, les unitats i els punters en el gris del que ningú ha vingut a
   llegir, i **els que no hi caben en ambre**; `version` posa el número en el cian i la placa en el gris. Les files tenen un ajudant propi
   (`field_left` i `field_right`) perquè el farcit d'una columna es compta en lletres i no en codis. **El que encara és de text pla**, perquè
-  la resposta és d'un altre mòdul i s'hi ha d'anar mòdul a mòdul: `bt`, `wifi`, `ntp`, `provision`, `serial`, `mesh`, `panel`, `splash`,
+  la resposta és d'un altre mòdul i s'hi ha d'anar mòdul a mòdul: `bt`, `wifi`, `ntp`, `provision`, `serial`, `panel`, `splash`,
   `hexdump`, `ansi` i `verbose` — `log` i `stats` ja tenen color (el nivell de la línia i la paleta del mesurador).
 - **I l'historial sobreviu al reinici** (0.190.236, l'amo: *«pero usant el disc prefrit per l'usuari, si hi ha SD instal·lada, es l'SD per
   evitar danyar la flash»*): es desa en **`/<disc>/data/history.txt`** quan la sessió es tanca —no a cada comanda, que seria una escriptura
@@ -5098,7 +5112,7 @@ necessiten (un terç de la pàgina fins a la 0.192.24) que hi ha sota la barra, 
 barra del sistema, que és l'agafador del camí d'anada: els de tornada són un toc fora de la targeta i un
 lliscament cap amunt que hi comenci (0.179.42, 0.179.49)— i, a dins, **set claus en dues files** des de la 0.192.24 (i **onze en tres
 files** entre la 0.190.219 i la 0.192.23): a dalt les quatre que paren la placa —`Poweroff`, `Sleep`, `Reboot` i `Lock`— i, penjada del
-mànec, la fila de les ràdios —`Bluetooth`, `WiFi` i `Mesh`—. **Les quatre que naveguen —`Settings`, `Home`, `Close` i `Back`— són a la
+mànec, la fila de les ràdios —`Bluetooth`, `WiFi` i `GPS`—. **Les quatre que naveguen —`Settings`, `Home`, `Close` i `Back`— són a la
 targeta de baix des de la 0.192.24** (l'amo: *«Tots els botons de fila de Settings han d'anar abaix: Settings, Home, Close i Back al
 panell de sistema inferior»*), en l'ordre de la 0.189.158 i amb el mateix dibuix, i el que saben i el que fan continua essent de
 `panel` (`a_page_key_is_there`, `press_a_page_key`) perquè no hi hagi dues idees de la mateixa clau (docs/30, docs/50). Fins a la
@@ -5213,19 +5227,20 @@ hi comenci**, i res més (0.179.42, 0.179.49).
   que és com es va afegir la casa sense tocar les sis que l'amo ja havia mirat. **Llicències**: glifs SIL OFL 1.1, icones
   CC BY 4.0, crèdit al `README`.
 - **Les tres claus de la ràdio, i el que diuen** (0.190.219, l'amo: *«Posa 3 icones noves al panell de sistema: Una icona de bluetooth
-  per encendre/apagar, un de wifi i un de ble-mesh»*). Són la tercera fila de la targeta, al mig, i són les úniques claus del sistema
-  que **tenen un estat**: `Bluetooth`, `WiFi` i `Mesh`, cadascuna amb la seva marca i la seva paraula, i **la tinta és l'estat** —negra
+  per encendre/apagar, un de wifi i un de ble-mesh»*, i la tercera és el **GPS** des de la 1.0.13, quan el mesh va marxar del sistema).
+  Són la tercera fila de la targeta, al mig, i són les úniques claus del sistema
+  que **tenen un estat**: `Bluetooth`, `WiFi` i `GPS`, cadascuna amb la seva marca i la seva paraula, i **la tinta és l'estat** —negra
   quan la cosa és encesa, grisa quan no ho és—, que és el mateix parell de tons de tota la targeta i no un commutador nou. Cada clau
   encén i apaga **el camí que el prompt ja té**: `cfg::set_bt_on` (el de `cfg bt on|off`), `cfg::set_wifi_on` (el de
-  `cfg wifi on|off`, 0.190.221) i `mesh::start`/`mesh::stop` (els de `mesh on|off`). En tots tres **el que es llegeix després és el resultat
-  i no el desig**: una ràdio que no arrenca desfà la tria i ho diu al registre.
+  `cfg wifi on|off`, 0.190.221) i `cfg::set_gps_on` (el de `cfg gps on|off` i el del botó de l'app, 1.0.13). En tots tres **el que es
+  llegeix després és el resultat i no el desig**: una ràdio que no arrenca desfà la tria i ho diu al registre.
   - **La del wifi és un commutador des de la 0.190.221** (l'amo: *«Es ben senzill... igual que el cfg/bt cfg/wifi on/off. Si actives la
     wifi (passes a "on") està apagada en aquell moment, s'inicialitza»*): la seva tinta diu el que diu `cfg/wifi`, encendre-la **arrenca
     la ràdio** si no ho era (el driver es queda instal·lat i el que s'encén i s'apaga és `esp_wifi_start`/`esp_wifi_stop`) i apagar-la deixa
     anar el que hi hagués. El primer intent connectava amb la xarxa desada, i en una placa sense xarxa desada allò era una reacció que no
     arribava enlloc. **El que continua essent cert** és que aquest sistema usa la xarxa i la deixa anar quan la feina s'acaba: el commutador
     diu «la ràdio pot treballar», no «connectat», i per això no s'apaga tot sol quan una tasca acaba.
-  - **I les tres no hi són si la placa no les pot fer**: `bt::available()`, `net::available()` i `mesh::available()` són la mateixa
+  - **I les tres no hi són si la placa no les pot fer**: `bt::available()`, `net::available()` i `gps::available()` són la mateixa
     pregunta honesta que la creu sobre un llançador i la lluna d'una placa que no sap dormir —una clau que diu que pot encendre un
     ràdio en un build que no en porta diu una cosa que no és (0.179.25)—.
   - **I la clau és sempre negra: l'estat el diu un cercle** (0.192.46, l'amo: *«Els botons del panell superior desplegable del
@@ -5250,9 +5265,9 @@ hi comenci**, i res més (0.179.42, 0.179.49).
     d'un vidre més baix que les claus (docs/30, docs/92).
   - **I les seves marques són del mateix clipart que les altres vuit** (l'amo: *«Els botons aquests nous no se d'on els has tret pero no
     tenen res en comú. Busca al fontawsome»*): la runa del Bluetooth és **`bluetooth-b`** (`U+F294`, la runa sola i no la insígnia
-    quadrada de `U+F293`), el ventall és **`wifi`** (`U+F1EB`) i la xarxa és **`share-alt`** (`U+F1E0`, tres nodes enllaçats entre ells i
-    ningú a dalt —que és el que fa un mesh i el que no fa una xarxa amb jerarquia; `network-wired`, que era el primer, són tres pantalles en
-    un arbre i es llegia com un org-chart—). `tools/iconart.py` les rasteritza com les altres —el mestre de 448 a `tools/icons/system/` i la icona de 64 a
+    quadrada de `U+F293`), el ventall és **`wifi`** (`U+F1EB`) i la mira del receptor és **`crosshairs`** (`U+F05B`, l'anella amb les
+    quatre marques i el punt del mig, que és el dibuix de `bar_icons::kGps` i el de la icona de l'app; `location-crosshairs`, `U+F601`,
+    seria la germana bona i és de pagament, i el clipart d'aquest projecte és el Free —1.0.13—). `tools/iconart.py` les rasteritza com les altres —el mestre de 448 a `tools/icons/system/` i la icona de 64 a
     `data/res/icons/`, que és el que el disc porta—, i **el Bluetooth és a la família `brands` del clipart** i no a `solid`, o sigui que
     una entrada de la taula de `MARKS` pot dir la seva família (docs/45, docs/92). `ui::draw_icon` en dibuixa les tres amb les
     primitives d'aquest arbre quan la placa no té `/res`, que és el que ja fa amb les vuit altres (docs/50).

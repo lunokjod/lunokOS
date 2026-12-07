@@ -11,7 +11,7 @@
 #include "kernel/cfg.h"
 #include "kernel/display.h"
 #include "kernel/log.h"
-#include "kernel/mesh.h"
+#include "kernel/gps.h"
 #include "kernel/net.h"
 #include "kernel/power.h"
 #include "kernel/shell.h"
@@ -59,7 +59,7 @@ const uint16_t kAirUnderTheKeys = 6;
 
 // **Les set claus que queden a la targeta, en dues files** (0.192.24, l'amo: *«Tots els botons de fila de Settings han d'anar abaix:
 // Settings, Home, Close i Back al panell de sistema inferior»*): the three that stop the board —the power off, **the deep sleep** and
-// the restart— with the padlock, i **les tres ràdios** —the Bluetooth, the network and the mesh— a sota d'elles. Les quatre que
+// the restart— with the padlock, i **les tres ràdios** —the Bluetooth, the network and the sky— a sota d'elles. Les quatre que
 // naveguen —la roda, la casa, la creu i la fletxa— són a la targeta de baix (`panel_low`), que és on l'amo les ha demanades; el que
 // fan ho sap aquest mòdul, perquè el portal i el shell que ho contesten són aquí (`a_page_key_is_there`, `press_a_page_key`) (docs/30).
 //
@@ -76,14 +76,14 @@ const uint16_t kAirUnderTheKeys = 6;
 //   - **el candau va amb els que paren la placa** (0.189.152, l'amo: *«Posa el lock amb els de poweroff, sleep i reboot: Power off,
 //     Sleep, Reboot, Lock»*): la pàgina de `cfg lock` és una de les que paren la placa i no una de les que hi naveguen (docs/30, docs/60);
 //   - **i les tres de la ràdio al mig** (0.190.219, l'amo: *«Posa 3 icones noves al panell de sistema: Una icona de bluetooth per
-//     encendre/apagar, un de wifi i un de ble-mesh»*): tan amples com la paraula «Bluetooth» i no un píxel més, que el que diuen és
+//     encendre/apagar, un de wifi i un de ble-mesh»*, i la tercera és el GPS des de la 1.0.13): tan amples com la paraula «Bluetooth» i no un píxel més, que el que diuen és
 //     una paraula i no una marca (docs/30, docs/92).
 const uint16_t kTopRowY = 20;      // la fila de les quatre que paren la placa
 const uint16_t kTopW = 104;        // una mica més ampla i més baixa que les de sota
 const uint16_t kTopH = 88;
 const uint16_t kTopGap = 16;       // l'aire entre dues claus d'aquesta fila
 // **I la fila del mig, la de les tres ràdios** (0.190.219, l'amo: *«Posa 3 icones noves al panell de sistema: Una icona de bluetooth per
-// encendre/apagar, un de wifi i un de ble-mesh»*): three keys as wide as the word «Bluetooth» needs and not a pixel more, because what
+// encendre/apagar, un de wifi i un de ble-mesh»*, i la tercera és el GPS des de la 1.0.13): three keys as wide as the word «Bluetooth» needs and not a pixel more, because what
 // they say is a word and not a mark —the mark is above it, as in every key of this card (docs/30, docs/92).
 const uint16_t kSwitchW = 156;
 // **I una mica més altes des de la 0.192.46**: the circle of the state takes a band of three pixels off the square of the mark and the
@@ -110,7 +110,10 @@ enum class Key : uint8_t {
   kLock = 3,
   kBluetooth = 4,
   kWifi = 5,
-  kMesh = 6
+  // **El receptor del cel al lloc on era el mesh** (1.0.13, l'amo: *«Treu la funcionalitat de "Mesh", treu la icona del Mesh al
+  // panell desplegable i posa el GPS»*): the third switch of the row is the same one the GPS app presses and the one the icon of
+  // the bar reads (`cfg::set_gps_on`), perquè la targeta i la pàgina no encenguin dues coses que semblen la mateixa (docs/30, docs/50).
+  kGps = 6
 };
 const uint8_t kKeyCount = 7;
 
@@ -172,19 +175,19 @@ KeyBox key_box(Key which) {
                                          : "Lock";
     return box;
   }
-  // **I la fila de sota: les tres ràdios** (0.190.219): the Bluetooth, the network and the mesh, centrades i de la mateixa mida, amb la
+  // **I la fila de sota: les tres ràdios** (0.190.219): the Bluetooth, the network and the sky, centrades i de la mateixa mida, amb la
   // paraula a sota de la marca com la resta de la targeta. **Són les úniques que diuen un estat** i per això són les úniques que poden estar
   // apagades: la tinta de la seva marca i de la seva paraula és la que diu si la cosa és encesa (docs/30, docs/92).
   const int16_t total = static_cast<int16_t>(3 * kSwitchW + 2 * kSwitchGap);
   const int16_t left = static_cast<int16_t>((width - total) / 2);
   uint8_t place = 0;
   if (which == Key::kWifi) place = 1;
-  if (which == Key::kMesh) place = 2;
+  if (which == Key::kGps) place = 2;
   box.x = static_cast<int16_t>(left + place * (kSwitchW + kSwitchGap));
   box.y = static_cast<int16_t>(switch_row_y());
   box.w = kSwitchW;
   box.h = kSwitchH;
-  box.word = (which == Key::kBluetooth) ? "Bluetooth" : (which == Key::kWifi) ? "WiFi" : "Mesh";
+  box.word = (which == Key::kBluetooth) ? "Bluetooth" : (which == Key::kWifi) ? "WiFi" : "GPS";
   return box;
 }
 
@@ -207,8 +210,8 @@ const char* key_icon(Key which) {
       return "bluetooth";
     case Key::kWifi:
       return "wifi";
-    case Key::kMesh:
-      return "mesh";
+    case Key::kGps:
+      return "gps";
     default:
       return "poweroff";
   }
@@ -288,7 +291,7 @@ bool key_is_there(Key which) {
   // docs/45, docs/50).
   if (which == Key::kBluetooth) return bt::available();
   if (which == Key::kWifi) return net::available();
-  if (which == Key::kMesh) return mesh::available();
+  if (which == Key::kGps) return gps::available();
   return true;
 }
 
@@ -350,7 +353,10 @@ bool key_is_lit(Key which) {
   // el `cfg/wifi` que la clau encén i apaga, i no l'estat d'una connexió —aquest sistema usa la xarxa i la deixa anar quan la feina s'acaba,
   // i una clau que s'apagués tota sola cada cop que una tasca acaba seria una clau que no es pot llegir— (docs/30, docs/50).
   if (which == Key::kWifi) return cfg::wifi_on();
-  if (which == Key::kMesh) return mesh::is_up();
+  // **I el GPS és encesa quan el commutador és encès** (1.0.13): és el mateix `cfg/gps` que el botó de l'app i el que fa que el
+  // sistema apunti la posició a la targeta, i no l'estat del mòdul —un receptor que triga a contestar no ha de fer parpellejar la clau
+  // (docs/30, docs/50).
+  if (which == Key::kGps) return cfg::gps_on();
   return true;
 }
 
@@ -361,7 +367,7 @@ bool key_is_lit(Key which) {
 // never draws. Now **the key is black whether the radio is on or off** and the circle says it: an empty circle around the mark is a
 // radio that is off, and a filled one with the mark in paper is a radio that is on (docs/30, docs/92).
 bool a_radio_key(Key which) {
-  return which == Key::kBluetooth || which == Key::kWifi || which == Key::kMesh;
+  return which == Key::kBluetooth || which == Key::kWifi || which == Key::kGps;
 }
 
 void paint_the_key(hal::ISurface& surface, Key which, bool pressed) {
@@ -586,8 +592,8 @@ void open_the_home() {
 }
 
 // **Les tres claus de la ràdio, i el que fan** (0.190.219): each one is the road the prompt already has, not a second way of doing the same
-// thing —`cfg::set_bt_on` is what `cfg bt on` calls, `cfg::set_wifi_on` is what `cfg wifi on` calls, `mesh::start` is what `mesh on`
-// calls— and the key only says it with a finger (docs/30, docs/45).
+// thing —`cfg::set_bt_on` is what `cfg bt on` calls, `cfg::set_wifi_on` is what `cfg wifi on` calls, `cfg::set_gps_on` is what
+// `cfg gps on` calls— and the key only says it with a finger (docs/30, docs/45).
 //
 // **I la targeta es queda on és**: turning a radio on is not a page, o sigui que la clau es torna a pintar amb la tinta que li toca i la
 // targeta no es mou; el que ha passat és una línia del registre i, si no ha passat, també.
@@ -617,17 +623,17 @@ void toggle_the_network() {
   }
 }
 
-void toggle_the_mesh() {
-  if (mesh::is_up()) {
-    mesh::stop();
-    log_printf(pal::kLogInfo, "PANEL", "the mesh key: the board is out of the mesh");
-    return;
+void toggle_the_receiver() {
+  // **El mateix commutador que el botó de l'app i que `cfg gps on|off`** (1.0.13): encendre'l vol dir que el sistema llegeix el cel i
+  // apunta la posició a la targeta amb la pantalla en una altra pàgina, i apagar-lo deixa anar el mòdul (docs/30, docs/45, docs/50).
+  const bool want = !cfg::gps_on();
+  (void)cfg::set_gps_on(want);
+  if (cfg::gps_on() == want) {
+    log_printf(pal::kLogInfo, "PANEL", "the gps key: the receiver is %s%s", want ? "on" : "off",
+               (want && !gps::powered()) ? " (it has not answered yet)" : "");
+  } else {
+    log_printf(pal::kLogWarn, "PANEL", "the gps key: the switch did not stay where it was put");
   }
-  if (!mesh::start()) {
-    log_printf(pal::kLogWarn, "PANEL", "the mesh key: the mesh did not come up (the log above says why)");
-    return;
-  }
-  log_printf(pal::kLogInfo, "PANEL", "the mesh key: the mesh is up");
 }
 
 // **Tornar a pintar una clau que no tanca la targeta**: one box of the card and not the whole card, perquè el que ha canviat és la tinta
@@ -664,8 +670,8 @@ void run_the_key(Key which) {
       toggle_the_network();
       paint_the_key_back(which);
       return;
-    case Key::kMesh:
-      toggle_the_mesh();
+    case Key::kGps:
+      toggle_the_receiver();
       paint_the_key_back(which);
       return;
     default:

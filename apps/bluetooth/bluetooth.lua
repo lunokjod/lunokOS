@@ -15,12 +15,6 @@
 -- **Per què és una app i no una fila de Settings**: el mateix que el wifi —una llista d'aparells es mira dempeus i amb la ràdio a la
 -- mà, i una fila que ha d'ensenyar un exploració no és una fila— (docs/45).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('bluetooth: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 
 local function scale_for(line_px)
@@ -497,25 +491,6 @@ local function settle()
 end
 
 -- ------------------------------------------------------------------------ the start
-
-if not bt.available() then
-  -- **Una placa sense ràdio ho diu i no ensenya una pàgina buida** (0.179.25, docs/30, docs/50).
-  ui.clear(15)
-  local page = ui.panel(view.width, view.height, 'vertical')
-  if page ~= nil then
-    page.padding = kMargin
-    page:place(0, 0)
-    local words = make_label(view.width - 2 * kMargin, 'This board has no Bluetooth', kBody, 'left', 'top')
-    if words ~= nil then page:add(words) end
-    screen = page
-  end
-  ui.present()
-  console.print('bluetooth: this build carries no radio')
-  while true do
-    ui.present()
-    sys.delay(50):await()
-  end
-end
 
 load_state()
 

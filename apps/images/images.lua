@@ -15,12 +15,6 @@
 -- ICO, la família netpbm i el cau `ICS1` del sistema, i el que no llegeix ho diu amb el motiu a la pàgina en lloc de deixar-la
 -- en blanc. Un format que arribi al sistema arriba aquí sol.
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('images: this board has no glass')
-  return
-end
-
 local view = ui.caps()
 
 -- A step of the face is eleven pixels of line with the bold face of the disk and seven with the table of the flash, so

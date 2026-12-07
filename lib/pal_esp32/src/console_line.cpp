@@ -64,7 +64,7 @@ const uint32_t kHistory = 16;
 const uint32_t kTaskStack = 8192;
 const uint8_t kTaskPriority = 1;
 // **Quant s'espera el prompt del shell abans de dibuixar-lo igualment** (0.190.222): el prompt ha de sortir **després** del que ha escrit la
-// comanda —així és com es veu un terminal—, i qui el canvia és el shell quan ha acabat. Però una comanda llarga (un `mesh find`, una xarxa
+// comanda —així es veu un terminal—, i qui el canvia és el shell quan ha acabat. Però una comanda llarga (una cerca del wifi, una xarxa
 // que no contesta) no pot deixar la línia sense editor, i el `log follow` s'atura **escrivint una línia**: o sigui que l'espera té un sostre
 // curt, i complert es dibuixa el prompt que hi hagi i la persona pot teclejar (docs/30, docs/50).
 const uint32_t kPromptGraceMs = 250;

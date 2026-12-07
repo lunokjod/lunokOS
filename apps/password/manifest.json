@@ -1,10 +1,11 @@
 {
   "title": "Password",
   "author": "@lunokjod",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "entry": "password.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["app", "button", "console", "crypto", "fs", "sys", "touch", "ui"],
+  "needs": ["display"],
   "icon": "res/icon.png",
   "opens": "pwdb",
   "description": "Passwords in one encrypted file.\nA master password and five fields per entry: title, user, password, web and a note. The file lives on the memory card, and without the card there is no vault."

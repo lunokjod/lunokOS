@@ -32,7 +32,11 @@ bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, co
 // one goes exactly where it is told, **whatever size it already has**, because what is asked for is the packing and not a smaller
 // drawing. `side` is the longest side of the packed picture, up to `kMaxSide`; `to` is the path it is written to, and the app's own
 // ground is the one that decides whether it may (docs/40, docs/46, docs/70).
-bool pack_the_picture(const char* path, int32_t side, const char* to, char* out, size_t out_cap, const char*& why);
+// **I amb quin to** (1.0.12): `gamma` és la corba de `img::set_tone` —1,0 el gris tal com és i més gran enfosqueix els tons
+// mitjans— i el que la fa servir és un dibuix que ho necessita, com un mapa de color pàl·lid en setze nivells; el que no ho diu
+// es queda amb 1,0 i la cara d'un llibre no canvia (docs/30, docs/46).
+bool pack_the_picture(const char* path, int32_t side, const char* to, float gamma, char* out, size_t out_cap,
+                      const char*& why);
 
 // **El cau que hi ha, sense escriure-hi res**: el camí del costat del fitxer si és un `ICS1` sencer, o `nullptr`. És la pregunta
 // de qui només vol saber si la cara ja hi és (docs/30, docs/46).

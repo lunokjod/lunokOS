@@ -50,12 +50,6 @@
 --  known (docs/50, docs/92).
 -- ============================================================================
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('password: this board has no glass')
-  return
-end
-
 -- The file and the format are one module and the screens are this one: `vault.lua` knows a file, a key and five fields and
 
 local vault = require('vault')

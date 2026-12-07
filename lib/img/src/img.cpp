@@ -3,6 +3,8 @@
 // `gif.cpp`, `jpeg.cpp`, `pnm.cpp`, `ico.cpp` (docs/30).
 #include "img/img.h"
 
+#include <math.h>
+
 #include "img_private.h"
 
 namespace img {
@@ -52,6 +54,11 @@ bool is_ics(const uint8_t* data, uint32_t len) { return starts_with(data, len, "
 }  // namespace
 
 namespace detail {
+// **La corba, a la part que converteix els píxels** (1.0.12): the table is built by `img::set_tone` and read here, o sigui que no és
+// un estat amagat de l'anonimat sinó una peça del detall que la cara del mòdul toca (docs/30, docs/75).
+uint8_t g_tone_lut[256];
+bool g_tone_is_plain = true;
+float g_tone = 1.0f;
 
 void row_start(Row& row, uint8_t* bytes, uint16_t width, uint16_t y) {
   row.bytes = bytes;
@@ -89,11 +96,15 @@ void row_put(Row& row, uint8_t level) {
   ++row.at;
 }
 
+// **La corba del to** (1.0.12): the grey of a pixel is turned into a level through a table of 256 entries, and the table is the
+// gamma the caller asked for. It is built once per `set_tone` and not once per pixel —a tile is sixty-five thousand pixels and a
+// `powf` for each of them would be half a second of the paint this system is trying to keep short— (docs/30, docs/75).
 uint8_t grey_of(uint8_t r, uint8_t g, uint8_t b) {
   // The luminance of the sRGB primaries (0.2126, 0.7152, 0.0722 in linear light are not the numbers a
   // decoder has room for; the 601 ones are what every grey scale in this project uses) (docs/30).
   const uint32_t sum = 77u * r + 150u * g + 29u * b;
-  return static_cast<uint8_t>((sum + 128u) >> 8);
+  const uint8_t grey = static_cast<uint8_t>((sum + 128u) >> 8);
+  return g_tone_is_plain ? grey : g_tone_lut[grey];
 }
 
 uint8_t level_of(uint8_t grey, uint16_t x, uint16_t y) {
@@ -119,7 +130,12 @@ void row_put_rgb(Row& row, uint8_t r, uint8_t g, uint8_t b) {
   row_put(row, level_of(grey_of(r, g, b), row.at, row.y));
 }
 
-void row_put_grey(Row& row, uint8_t grey) { row_put(row, level_of(grey, row.at, row.y)); }
+void row_put_grey(Row& row, uint8_t grey) {
+  // **Un gris també passa per la corba**: a JPEG en escala de grisos i un PGM hi arriben sense color, i un dibuix que es vol més
+  // endurit ha de valer igual per a ells que per a una foto de tres canals (docs/30).
+  const uint8_t toned = g_tone_is_plain ? grey : g_tone_lut[grey];
+  row_put(row, level_of(toned, row.at, row.y));
+}
 
 void row_end(Row& row) {
   // **A row is a whole number of bytes.** An odd width leaves the last nibble of the last byte empty, and
@@ -132,6 +148,23 @@ void row_end(Row& row) {
 }
 
 }  // namespace detail
+
+// **El to, des de fora** (1.0.12): la taula és del detall perquè és qui converteix els píxels, i les dues portes que el nucli crida
+// són aquí, a la cara del mòdul (docs/30, docs/75).
+void set_tone(float gamma) {
+  if (!(gamma > 0.05f) || gamma > 10.0f) gamma = 1.0f;
+  detail::g_tone = gamma;
+  detail::g_tone_is_plain = (gamma > 0.999f && gamma < 1.001f);
+  if (detail::g_tone_is_plain) return;
+  for (int i = 0; i < 256; ++i) {
+    const float t = static_cast<float>(i) / 255.0f;
+    const float curved = 255.0f * powf(t, gamma) + 0.5f;
+    detail::g_tone_lut[i] =
+        static_cast<uint8_t>((curved < 0.0f) ? 0.0f : ((curved > 255.0f) ? 255.0f : curved));
+  }
+}
+
+float tone() { return detail::g_tone; }
 
 uint32_t scratch_bytes(const uint8_t* data, uint32_t len) {
   if (data == nullptr || len == 0) return 0;

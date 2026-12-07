@@ -58,6 +58,17 @@ jobs:
       - name: the list of libraries is up to date
         run: python3 tools/gen_about.py --check
 
+      # **El disc llegeix els manifests, i el CI ho diu abans de compilar** (1.0.12): `gen_index` i
+      # `check_permissions` són scripts `pre:` de cada entorn, o sigui que un `apps/index.txt` que no és el
+      # que els manifests diuen —o una app que demana un permís i no el declara— sortia com un vermell
+      # dins del primer `pio run`, barrejat amb el compilador i després de deu minuts de baixada. Aquí és
+      # el mateix control, sol i al començament, sobre el disc que `make_disk.py` munta (docs/40, docs/80).
+      - name: the disk agrees with the manifests
+        run: |
+          set -euo pipefail
+          python3 tools/gen_index.py
+          python3 tools/check_permissions.py
+
       # One job and one cache: the five ESP32 environments share the same toolchain, so it is
       # downloaded once and not five times. Since 0.190.171 each of them also keeps the ESP-IDF
       # tools under `~/.platformio`, so that is what the key below is protecting.
@@ -140,7 +151,10 @@ jobs:
           set -euo pipefail
           work="$(mktemp -d)"
           printf 'run stats &\ncfg wifi on\n' > "$work/wifi.txt"
-          printf 'bt dev on\n' > "$work/bt.txt"
+          # **I la clau del panell primer** (1.0.16): `bt dev on` is a device-side service and the killswitch refuses it with the key
+          # closed, o sigui que el guió obre la clau com faria una persona i després demana el servei. Sense això el cas de l'ATOM
+          # provava un refús i no el reinici en silenci de la ràdio (docs/30, docs/50).
+          printf 'cfg bt on\nbt dev on\n' > "$work/bt.txt"
           all="$work/all.log"
           : > "$all"
           # **Cada tirada amb el seu disc i el seu magatzem**: the emulator writes the sessions of the page and the keys of the boot,

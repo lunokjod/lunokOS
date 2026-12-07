@@ -543,6 +543,96 @@ bool remove(const char* path, luabind::FsError& err) {
   return true;
 }
 
+// **Què s'emporta una carpeta abans de dir-ho** (1.0.12, `fs.measure`): the walk of `rm -r` without the removal, which is
+// the kernel's own (`vfs::measure`, the one the page of an app's data uses) and not a second recursion here. A folder that
+// is not there is zeros and not a failure, because a page that asks what is inside a folder nobody wrote is asking a fair
+// question (docs/30, docs/70).
+bool measure_tree(const char* path, uint32_t& files, uint32_t& folders, uint64_t& bytes,
+                  luabind::FsError& err) {
+  err = luabind::FsError::kOk;
+  files = 0;
+  folders = 0;
+  bytes = 0;
+  char full[128];
+  if (path == nullptr || !absolute(path, full, sizeof(full))) {
+    err = luabind::FsError::kInval;
+    return false;
+  }
+  if (!allowed(full, false, err)) return false;
+
+  hal::IStorage* storage = nullptr;
+  char rel[128];
+  if (!to_storage(full, storage, rel, sizeof(rel))) {
+    err = luabind::FsError::kNoEnt;
+    return false;
+  }
+  meter::Scope scope(meter::storage_id(meter::kOpList, vfs::unit_of(storage)));
+  vfs::Dropped size;
+  if (!vfs::measure(full, size)) {
+    err = luabind::FsError::kNoEnt;
+    return false;
+  }
+  files = size.files;
+  folders = size.folders;
+  bytes = size.bytes;
+  return true;
+}
+
+// **Una carpeta i tot el que té a dins, enlaire** (1.0.12, `fs.remove_all`): the same walk of `vfs::drop_tree` the prompt's
+// `rm -r` and the uninstall use, so a folder goes the same way whichever door asked for it. **A file is not this call**:
+// `fs.remove` takes it, and a call that answered "deleted" for a folder it did not touch would be a page that lies
+// (docs/30, docs/70).
+bool remove_tree(const char* path, uint32_t& files, uint32_t& folders, uint64_t& bytes,
+                 luabind::FsError& err) {
+  err = luabind::FsError::kOk;
+  files = 0;
+  folders = 0;
+  bytes = 0;
+  char full[128];
+  if (path == nullptr || !absolute(path, full, sizeof(full))) {
+    err = luabind::FsError::kInval;
+    return false;
+  }
+  if (!allowed(full, true, err)) return false;
+
+  // **Un muntatge no és una carpeta** (1.0.12): `/sd`, `/littlefs`, `/cfg` and `/apps` are rows of the table of mounts and
+  // the root of a storage, so a walk that took one would take the whole card —or the flash of the system— under the name
+  // of a folder, and the prompt's `rm -r` has never taken one either. What empties a volume is `fs.format`, which says so
+  // and refuses a folder (docs/70).
+  for (uint32_t i = 0, count = vfs::mount_count(); i < count; ++i) {
+    if (strcmp(vfs::mount_path(i), full) == 0) {
+      err = luabind::FsError::kInval;
+      return false;
+    }
+  }
+
+  hal::IStorage* storage = nullptr;
+  char rel[128];
+  if (!to_storage(full, storage, rel, sizeof(rel))) {
+    err = luabind::FsError::kNoEnt;
+    return false;
+  }
+  hal::Stat info;
+  if (!vfs::stat(full, info)) {
+    err = luabind::FsError::kNoEnt;
+    return false;
+  }
+  if (info.type != hal::NodeType::kDir) {
+    err = luabind::FsError::kInval;
+    return false;
+  }
+  meter::Scope scope(meter::storage_id(meter::kOpWrite, vfs::unit_of(storage)));
+  vfs::Dropped gone;
+  if (!vfs::drop_tree(full, gone)) {
+    err = luabind::FsError::kIo;
+    return false;
+  }
+  files = gone.files;
+  folders = gone.folders;
+  bytes = gone.bytes;
+  return true;
+}
+
 bool rename_file(const char* from, const char* to, luabind::FsError& err) {
   err = luabind::FsError::kOk;
   char from_full[128];
@@ -1037,7 +1127,7 @@ bool thumbnail(const char* path, int32_t max, char* out, size_t cap, const char*
 // **`fs.pack`: la foto feta el format del vidre, on l'app digui** (1.0.10): l'app ha de poder **llegir** la foto —la mateixa pregunta que
 // `fs.read_at`— i **escriure** a on la vol, que és la regla de `fs.write`: el seu terreny i prou. El que fa la feina és el nucli
 // (`thumb::pack_the_picture`), perquè descodificar, escalar i empaquetar quatre bits no és cosa d'un fitxer de Lua (docs/40, docs/70).
-bool pack(const char* path, const char* to, int32_t side, const char*& why) {
+bool pack(const char* path, const char* to, int32_t side, float gamma, const char*& why) {
   why = nullptr;
   char full[128];
   if (!absolute(path, full, sizeof(full))) {
@@ -1055,7 +1145,7 @@ bool pack(const char* path, const char* to, int32_t side, const char*& why) {
     return false;
   }
   char out[128];
-  return kernel::thumb::pack_the_picture(full, side, dest, out, sizeof(out), why);
+  return kernel::thumb::pack_the_picture(full, side, dest, gamma, out, sizeof(out), why);
 }
 
 void install_fs_ops() {
@@ -1068,6 +1158,8 @@ void install_fs_ops() {
   ops.write_atomic = &write_atomic;
   ops.mkdir = &mkdir;
   ops.remove = &remove;
+  ops.measure = &measure_tree;
+  ops.remove_all = &remove_tree;
   ops.rename = &rename_file;
   ops.format = &format_volume;
   ops.open = &open_file;

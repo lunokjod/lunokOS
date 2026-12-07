@@ -16,14 +16,9 @@
 -- sense cel no ensenya res— i **no l'apaga en tancar-se quan el commutador de Settings diu que el rellotge es creu el GPS**: el mòdul és
 -- del sistema i no d'aquesta pàgina (docs/30, docs/50).
 
-local caps = sys.caps()
-if not caps.display then
-  console.print('gps: this board has no glass')
-  return
-end
-
--- **`v1`**: la primera forma d'aquesta pàgina; una forma d'una altra versió es llença (docs/30, docs/45).
-local kLayout = 'v1'
+-- **`v2`** (1.0.12): la forma d'aquesta pàgina, que va néixer a la `v1` (0.192.63) i creix amb **el commutador del receptor** —un
+-- control de més vol dir una forma nova, i una forma d'una altra versió es llença— (docs/30, docs/45).
+local kLayout = 'v2'
 local kStateBytes = 256
 
 local MARGIN = 14
@@ -31,6 +26,9 @@ local TITLE_H = 46
 local SUB_H = 22
 local GAP = 10
 local NOTE_H = 22
+-- **El commutador del receptor** (1.0.12): una fila de botó per sobre del peu, perquè és una cosa que es prem i no una lectura
+-- (docs/30, docs/45).
+local RECEIVER_H = 44
 
 -- **Cada quant es torna a llegir el cel i cada quant es repinta** (0.192.63): el nucli llegeix el receptor a cada volta —no té cap
 -- interrupció per fer-ho millor—, o sigui que aquesta pàgina només ha de decidir quan dibuixa. **Un segon per als números i sis per al
@@ -41,7 +39,7 @@ local kNumbersMs = 2000
 local kSkyMs = 6000
 
 local wid, hei = 540, 892
-local title, subtitle, sky_canvas, info_canvas, footer
+local title, subtitle, sky_canvas, info_canvas, footer, receiver
 
 local state_block = nil
 
@@ -356,7 +354,8 @@ end
 -- tanteig i les últimes línies dels números queien fora, que és el que es va veure a la primera captura (docs/30, docs/90).
 local function sizes()
   local top = MARGIN + TITLE_H + SUB_H + GAP
-  local room = hei - top - MARGIN - NOTE_H - GAP
+  local switch_h = RECEIVER_H + GAP
+  local room = hei - top - MARGIN - NOTE_H - GAP - switch_h
   local sky_h = math.floor(room * 52 // 100)
   if sky_h < 200 then sky_h = 200 end
   local info_h = room - sky_h
@@ -384,6 +383,10 @@ local function layout()
   if info_canvas ~= nil then
     info_canvas:place(MARGIN, y)
   end
+  if receiver ~= nil then
+    receiver:resize(wid - 2 * MARGIN, RECEIVER_H)
+    receiver:place(MARGIN, hei - MARGIN - NOTE_H - GAP - RECEIVER_H)
+  end
   if footer ~= nil then
     footer:resize(wid - 2 * MARGIN, NOTE_H)
     footer:place(MARGIN, hei - MARGIN - NOTE_H)
@@ -393,6 +396,21 @@ end
 local function refresh_the_words()
   if subtitle ~= nil then subtitle.text = the_subtitle() end
   if footer ~= nil then footer.text = the_footer() end
+end
+
+-- **`cfg.gps()` és el tallafoc** (1.0.12, i des de la 1.0.16 és el que decideix si aquesta pàgina llegeix el cel): the saved word of the
+-- key of the panel, que és la mateixa que contesta `gps.caps().powered`; la pàgina no en té cap altra (docs/30, docs/50).
+local function the_switch()
+  local ok, on = pcall(cfg.gps)
+  return ok and on == true
+end
+
+-- **El botó diu dues coses i prou** (1.0.12, i dues des de la 1.0.16): el commutador és **el servei** —el mateix que la clau del panell i
+-- que `cfg gps on|off`—, o sigui que o el receptor treballa o no treballa, i no hi ha una tercera cosa que sigui «encès mentre aquesta
+-- pàgina hi és»: amb la clau tancada aquesta pàgina no pot llegir el cel (docs/30, docs/50).
+local function name_the_switch()
+  if receiver == nil then return end
+  receiver.title = the_switch() and 'Receiver: on' or 'Receiver: off'
 end
 
 local function build()
@@ -420,6 +438,34 @@ local function build()
     footer.align = 'left'
     footer.color = 8
   end
+  -- **El commutador del receptor** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla … un botó com el del
+  -- bluetooth i wifi es el camí»*): és el mateix commutador desat que `cfg gps on|off` i el que llegeix la icona de la barra, o
+  -- sigui que encendre'l aquí vol dir que el sistema segueix apuntant la posició a la targeta quan aquesta pàgina s'ha tancat
+  -- (docs/30, docs/50).
+  receiver = ui.button(wid - 2 * MARGIN, RECEIVER_H)
+  if receiver ~= nil then
+    receiver.background = 15
+    receiver.border = 0
+    receiver.scale = 2
+    receiver.on_click = function()
+      local want = not the_switch()
+      local ok = pcall(cfg.gps, want)
+      if not ok then
+        console.print('gps: the switch does not answer')
+      end
+      -- **I res més** (1.0.16): el botó obre o tanca el servei, que és el mateix que fa la clau del panell i `cfg gps on|off`; amb la clau
+      -- tancada aquesta pàgina es queda sense cel i ho diu, que és el que ha de passar en un tallafoc (docs/30, docs/50).
+      read_the_sky()
+      name_the_switch()
+      refresh_the_words()
+      if info_canvas ~= nil then
+        paint_the_numbers(info_canvas)
+        info_canvas:invalidate()
+      end
+      ui.present('gl16')
+    end
+    name_the_switch()
+  end
 end
 
 -- ------------------------------------------------------------------ l'app
@@ -428,14 +474,10 @@ load_state()
 build()
 layout()
 
--- **El receptor s'encén quan la pàgina s'obre** (0.192.63): una pàgina del cel amb el mòdul apagat és una pàgina que no ensenya res, i el
--- que la persona ha demanat és mirar-lo. Si el commutador de Settings ja el té encès, això no fa res (docs/30, docs/50).
-if caps.gps then
-  local ok, why = pcall(gps.on)
-  if not ok and console ~= nil then
-    console.print('gps: the receiver does not answer: ' .. tostring(why))
-  end
-end
+-- **La pàgina no encén res** (1.0.16, l'amo: *«Aquests botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»*):
+-- the receiver's key of the panel is the switch, and a page that opened it by itself would be a page that goes round the fence —and it
+-- was: opening the GPS turned the module on and closing it turned it off, so the switch said one thing and the glass did another. El que
+-- aquesta pàgina fa és **llegir** el que el servei li doni, i el botó de baix és el que obre el servei quan la persona ho vol (docs/30, docs/50).
 read_the_sky()
 refresh_the_words()
 if sky_canvas ~= nil then paint_the_sky(sky_canvas) end
@@ -497,9 +539,6 @@ function on_pause() save_state() end
 function on_save() save_state() end
 function on_close()
   save_state()
-  -- **El mòdul no s'apaga si el sistema el necessita** (0.192.63): amb el commutador de Settings encès el rellotge es creu el cel i el
-  -- receptor ha de seguir engegat encara que aquesta pàgina se'n vagi; el mòdul és del sistema i no de la pàgina (docs/30, docs/50).
-  local ok, sync = pcall(cfg.gps_sync)
-  if ok and sync == true then return end
-  pcall(gps.off)
+  -- **I no s'apaga res** (1.0.16): el receptor no és d'aquesta pàgina. El commutador del panell mana si el servei és obert, i tancar una
+  -- pàgina no és tancar un servei —si ho fos, obrir el GPS i tancar-lo apagaria el registre que la persona va encendre a mà (docs/30, docs/50).
 end

@@ -25,7 +25,6 @@
 -- **I el prestatge són cel·les amb la caràtula** (0.200.18, C16): cada cel·la és un `ui.grid_entry` amb un canvas que pinta el
 -- cau del llibre i un label amb el títol, i el clic de la cel·la és el que obre el llibre.
 
-local caps = sys.caps()
 -- **The app is more than one file** (0.149.0, docs/46 D6): `require` reads these from the folder the app was installed
 -- in and runs each of them once. `library` is where the books are and where each one was left, `chapters` reads the OPF
 -- and the index of a book, and `notice` is the band and the card that say what went wrong. What is left here is the
@@ -33,10 +32,6 @@ local caps = sys.caps()
 local library = require('library')
 local chapters = require('chapters')
 local notice = require('notice')
-if not caps.display then
-  console.print('reader: this board has no glass')
-  return
-end
 
 -- **Els tres tocs no tanquen aquesta app** (0.200.24, l'amo: *«desactiva els 3 tocs per tancar l'app de reader epub»*): the gesture
 -- is the system's —on a page that is the only one it closes the app, and on a page with the whole glass it puts the bar back— and
@@ -129,7 +124,6 @@ local books = library.shelf_of()
 shelf_read = true
 
 ui.title('Library')
-
 
 -- What is on the page, and the two screens are two different sets of controls: a screen is built and given back,
 -- never hidden (docs/30, docs/90).
@@ -335,7 +329,6 @@ local function say_foot()
     end
   end
 end
-
 
 -- **The page and its foot go back together** (docs/30): a canvas, two labels and the strip of the balls, which are
 -- the four things a page of a book is made of here. The count of the chapter stays: the index gives the page back and

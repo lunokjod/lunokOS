@@ -34,10 +34,6 @@ if (touch.triple_tap_close ~= nil) then touch.triple_tap_close(false) end
 
 local caps = ui.caps()
 local view = { width = caps.width, height = caps.height }
-if view.width <= 0 or view.height <= 0 then
-  console.print('bt hid: this board has no view')
-  return
-end
 
 local kMargin = 8
 -- **Els botons, una mica més alts i més separats** (0.190.209, l'amo: *«fes els botons una mica mes alts, tots i separa'ls una mica mes
@@ -80,7 +76,6 @@ local kLayout = 'v3'
 local page = 1          -- 1 esperant, 2 viva
 local note = ''         -- l'última cosa que ha passat, en una línia
 local state = nil
-local radio_button = nil
 local the_buttons = {}  -- els tres botons del ratolí: esquerre, mig i dret
 local drag = nil        -- { id, x, y, travelled }
 local move_refused = false  -- a movement that did not travel, said once (0.190.295)
@@ -137,30 +132,12 @@ end
 
 -- ================================================================ the radio
 
--- **La ràdio no s'encén tota sola** (0.190.209) i no hi ha res a triar (0.191.0, l'amo: *«i no podem anunciar els dos dispositius sempre?
--- després que hi hagi una app de teclat o de mouse és indiferent»*): la placa publica sempre el teclat i el ratolí, o sigui que aquesta
--- pàgina només encén la ràdio i mou el punter —i el mapa que l'altre aparell va llegir quan va aparellar és el mateix que llegiria amb
--- l'app del teclat oberta, o sigui que **ja no s'ha de tornar a aparellar** en canviar d'app— (docs/30, docs/50).
-local function radio_on()
-  if not bt.available() then
-    announce('this board has no radio')
-    return false
-  end
-  announce('bringing the radio up')
-  if not cfg.bt(true) then
-    announce('the radio did not come up')
-    return false
-  end
-  announce(string.format('radio up: this board offers a keyboard and a mouse as \'%s\'', bt.name()))
-  return true
-end
-
-local function radio_off()
-  cfg.bt(false)
-  drag = nil
-  announce('bluetooth is off: nothing is offered to anybody')
-  return true
-end
+-- **No hi ha res a triar** (0.191.0, l'amo: *«i no podem anunciar els dos dispositius sempre? després que hi hagi una app de teclat o de
+-- mouse és indiferent»*): la placa publica sempre el teclat i el ratolí, o sigui que aquesta pàgina mou el punter —i el mapa que l'altre
+-- aparell va llegir quan va aparellar és el mateix que llegiria amb l'app del teclat oberta, o sigui que **ja no s'ha de tornar a
+-- aparellar** en canviar d'app— (docs/30, docs/50). **I la ràdio no l'encén aquesta pàgina** (1.0.18): el Bluetooth és un killswitch
+-- (l'amo: *«els botons del panell desplegable Wifi, Bluetooth i GPS son killswitch… Les apps sense admin només poden consultar»*), la
+-- clau la gira el panell o l'app Bluetooth, i aquí el que es fa és **demanar el servei** i dir què falta (docs/30, docs/50).
 
 -- **Connectat i escoltat són dues coses** (0.190.208): `bt.connected()` diu que hi ha un aparell a l'altre costat; `bt.ready()` diu que
 -- a més a més ha encès els reports, que és el que fa que un moviment hi arribi. Entremig hi ha un moment en què la placa envia i l'altre
@@ -175,7 +152,7 @@ local function the_mouse_is_heard()
 end
 
 local function state_words()
-  if not cfg.bt() then return 'Bluetooth is off.' end
+  if not cfg.bt() then return 'Bluetooth is off: turn it on with the Bluetooth key of the bar.' end
   if not bt.connected() then return 'Waiting for a device...' end
   if not the_mouse_is_heard() then return 'Connected. The other device is switching the reports on.' end
   return 'A device is connected: this page is its pointer.'
@@ -231,7 +208,7 @@ paint = function(clean)
     y = draw_block(kMargin, y, 'btHID Mouse', kBigPx, 1, room, 0) + 18
     y = draw_block(kMargin, y, 'This board is a mouse: the empty page is the pointer of the other device.', kBodyPx, 2, room, 0) + 10
     y = draw_block(kMargin, y, 'Pair with this name:', kBodyPx, 1, room, 0) + 6
-    y = draw_block(kMargin, y, bt.available() and bt.name() or '(no radio)', kBodyPx, 1, room, 0) + 12
+    y = draw_block(kMargin, y, bt.name(), kBodyPx, 1, room, 0) + 12
     y = draw_block(kMargin, y, state_words(), kBodyPx, 2, room, 0)
     if #note > 0 then draw_block(kMargin, y + 10, note, kSmallPx, 2, room, 0) end
   else
@@ -249,14 +226,6 @@ end
 
 -- **El que no toca no és a la pàgina**: off the glass the control is not drawn and the finger does not find it.
 layout = function()
-  if radio_button == nil then return end
-  if page == 1 then
-    radio_button.title = cfg.bt() and 'Turn Bluetooth off' or 'Turn Bluetooth on'
-    radio_button:resize(view.width - kMargin * 2, kRowH)
-    radio_button:place(kMargin, view.height - kMargin - kRowH)
-  else
-    radio_button:place(0, view.height + 400)
-  end
   -- **Els tres botons, en una fila que es reparteix l'amplada** (l'amo: *«a la part de dalt del panell … sota la barra de sistema»*):
   -- three equal boxes with the same gap, and they are off the glass while the page is waiting, on the page the switch is. The width is
   -- the room left after the margins and the two gaps, split in three, i el que no hi cap no és un botó que s'encongeixi a res.
@@ -329,20 +298,6 @@ local function poll_the_finger()
 end
 
 -- ================================================================ the page
-
-radio_button = ui.button(kButtonW, kRowH)
-if radio_button ~= nil then
-  radio_button.scale = kBody
-  radio_button.title = 'Turn Bluetooth on'
-  radio_button.on_click = function()
-    if cfg.bt() then radio_off() else radio_on() end
-    layout()
-    paint(false)
-    save_state()
-  end
-else
-  console.print('bt hid: there is no room for the switch of the radio')
-end
 
 -- **Els tres botons del ratolí** (0.190.267): esquerre, mig i dret, en una fila sota la barra del sistema. Un botó que el dit prem és
 -- un `bt.click` de la paraula que porta, i **el pad no el veu** perquè el rectangle del punter comença sota la fila. El que no s'ha

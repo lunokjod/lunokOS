@@ -16,7 +16,6 @@
 #include "esp32/board_name.h"
 
 #include "esp32/bluetooth.h"
-#include "esp32/mesh_node.h"
 #include "esp32/nvs.h"
 
 // **NimBLE i prou** (0.200.75): with Bluedroid in the build this file is the one that has to say «no», perquè les capçaleres de
@@ -221,7 +220,7 @@ int8_t g_beacon_power = -59;
 char g_name[32] = "";
 
 void make_the_name(char* out, size_t cap) {
-  // **El nom és d'un sol lloc des de la 0.190.215**: the keyboard, the mesh node and the mDNS name say the same `lunokOS-XXYY` with the same
+  // **El nom és d'un sol lloc des de la 0.190.215**: the keyboard and the mDNS name say the same `lunokOS-XXYY` with the same
   // address, o sigui que el que hi ha aquí és el nom de la placa i prou (docs/50).
   the_board_name(out, cap);
 }
@@ -1356,12 +1355,12 @@ void refuse_the_radio(const char* format, ...) {
 }
 
 // **L'arrencada de la ràdio, en tres passos i no en un** (0.190.217): the stack of NimBLE is one and the GATT server is one, and who
-// registers its services first is who gets them served. El mesh d'Espressif registra **els seus** serveis (provisió i proxy) i crida
-// `ble_gatts_start()` dins de `esp_ble_mesh_init`, o sigui que si nosaltres ja hem registrat el HID i ja hem arrencat l'amfitrió, el que
-// el telèfon busca no hi és: l'app deixa anar *«Discover device services failed»*. Amb els tres passos, cada cosa entra al seu moment.
+// registers its services first is who gets them served. Si una altra cosa registra els seus serveis (i crida `ble_gatts_start()` enmig
+// de la seva inicialització) abans que nosaltres, el que el telèfon busca no hi és: l'app deixa anar *«Discover device services failed»*.
+// Amb els tres passos, cada cosa entra al seu moment.
 bool g_the_stack_is_up = false;
 // **Quanta memòria hi havia abans de la pila**, perquè el registre digui el que costa de debò encara que l'amfitrió s'arrenqui més tard
-// (0.190.217): el mesh engega la pila i la tasca en dos moments, i el número que importa és el d'abans de tots dos (docs/75).
+// (0.190.217): el número que importa és el d'abans que res no hi sigui (docs/75).
 uint32_t g_heap_before_the_stack = 0;
 
 // 1) la pila, sense res a dins: els serveis del teclat no hi són i la tasca de l'amfitrió encara no corre.
@@ -1370,19 +1369,12 @@ bool the_stack_up(const char* why) {
   g_bt_no_memory = false;
   // **Un controlador que ja hi és no s'inicialitza dues vegades** (0.190.263): `esp_bt_controller_init` contesta
   // `ESP_ERR_INVALID_STATE` —259— i la línia que arriba a una persona és *«the radio did not come up (259)»*, que no diu res de
-  // res. Dues coses deixen el controlador encès quan la nostra pila no hi és: **el mesh**, que corre el seu amfitrió sobre el
-  // mateix controlador, i **un `nimble_port_deinit()` que va fallar a mig camí** —`esp_nimble_deinit()` torna abans d'hora quan
-  // `esp_nimble_hci_deinit()` diu que no, i llavors `esp_bt_controller_disable`/`deinit` no s'arriben a fer mai—. El mesh es diu i
-  // no es toca; un controlador que no és de ningú es desfà aquí i la ràdio es torna a provar, perquè una ràdio que cap crida no pot
-  // encendre és pitjor que una que triga un segon més (docs/50).
+  // res. El que deixa el controlador encès quan la nostra pila no hi és és **un `nimble_port_deinit()` que va fallar a mig camí**
+  // —`esp_nimble_deinit()` torna abans d'hora quan `esp_nimble_hci_deinit()` diu que no, i llavors `esp_bt_controller_disable`/
+  // `deinit` no s'arriben a fer mai—: un controlador que no és de ningú es desfà aquí i la ràdio es torna a provar, perquè una ràdio
+  // que cap crida no pot encendre és pitjor que una que triga un segon més (docs/50).
   const esp_bt_controller_status_t status = esp_bt_controller_get_status();
   if (status != ESP_BT_CONTROLLER_STATUS_IDLE) {
-    if (mesh_node_is_up()) {
-      refuse_the_radio("the mesh has the radio (controller status %d), and `mesh off` does not give it back yet: %s has to "
-                       "wait for the next start of the board",
-                       static_cast<int>(status), why);
-      return false;
-    }
     (void)esp_bt_controller_disable();
     const esp_err_t taken_down = esp_bt_controller_deinit();
     hal::logf(pal::kLogWarn, "BT",
@@ -2059,30 +2051,5 @@ IBluetooth* esp32_bluetooth() {
   static Esp32Bluetooth bt;
   return &bt;
 }
-
-// **La ràdio per a una cosa que no és el teclat** (0.190.212): the mesh needs the same NimBLE host and nothing offered, o sigui que aquesta
-// porta és `bring_up_the_radio` sense `keyboard_start` i sense anunciar-se com a teclat (docs/50).
-//
-// **I és NimBLE i no qualsevol ràdio** (0.200.75): el que hi ha aquí a sota són les funcions de la pila de NimBLE, o sigui que en una
-// banda amb Bluedroid (l'ATOM Lite de l'A2DP) aquestes tres portes no hi són i han de dir que no, com a la banda sense ràdio.
-#if defined(CONFIG_BT_ENABLED) && CONFIG_BT_ENABLED && defined(CONFIG_BT_NIMBLE_ENABLED) && CONFIG_BT_NIMBLE_ENABLED
-// **Per a qui porta els seus propis serveis** (0.190.217): the stack up and nothing in it, o sigui que el mesh pot registrar els seus GATT i
-// arrencar el servidor sense que el servei del teclat li faci nosa. Qui crida això ha d'acabar amb `esp32_radio_start`.
-bool esp32_radio_for(const char* why) { return the_stack_up(why); }
-
-void esp32_radio_start(const char* why) {
-  if (g_radio_up) return;
-  the_host_start(why);
-}
-
-bool esp32_radio_is_up() { return g_radio_up; }
-#else
-bool esp32_radio_for(const char* why) {
-  (void)why;
-  return false;
-}
-void esp32_radio_start(const char* why) { (void)why; }
-bool esp32_radio_is_up() { return false; }
-#endif
 
 }  // namespace hal

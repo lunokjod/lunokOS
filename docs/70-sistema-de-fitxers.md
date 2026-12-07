@@ -381,6 +381,21 @@ un lector de llibres.
 - Cost: una escriptura atòmica toca la flash dues vegades (el temporal i el reanomenament). A la flash
   això compta per al desgast, i per això el log **no** va mai a fitxer.
 
+## Esborrar una carpeta: un sol passeig (1.0.12)
+
+- **La recursió és del nucli i n'hi ha una de sola**: `vfs::drop_tree` camina la carpeta i esborra el que troba, i és el
+  que fa servir el prompt (`rm -r`), el desinstal·lador i, des de la 1.0.12, una app amb `fs.remove_all`. Una segona
+  recursió escrita a Lua (o dins de Files) seria el mateix passeig amb les seves pròpies errades, i el projecte no en vol
+  dues (docs/30).
+- **I el recompte abans de preguntar és el mateix passeig sense l'esborrat**: `vfs::measure`, que és el que ja comptava el
+  que ocupa una app a la seva fitxa, dona els fitxers, les carpetes i els bytes que se n'aniran. És el que fa que la
+  pregunta de Files digui «34 files, 5 folders, 12 MB» i no «Only an empty folder can be deleted».
+- **Un fitxer no és una carpeta**: `fs.remove_all` contesta `E_INVAL` per un fitxer —la porta d'un fitxer és `fs.remove`—
+  i `fs.remove` segueix esborrant només una carpeta buida, que és el que fa el backend. Esborrar el que no hi és és
+  `E_NOENT` i no un èxit.
+- **El passeig s'atura als sis pisos** de `drop_tree` i `measure`, com el de la resta d'aquest sistema: una carpeta feta
+  per una app no és més fonda, i un arbre que no s'acaba mai és un esborrat que no s'acaba mai.
+
 ## On pot anar una app
 
 Una app viu en sis llocs i enlloc més (docs/30). El que no hi és no és que estigui amagat: li

@@ -1,10 +1,11 @@
 {
   "title": "Kakuro",
   "author": "@lunokjod",
-  "version": "0.1.5",
+  "version": "0.1.7",
   "entry": "kakuro.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["console", "fs", "sys", "touch", "ui"],
+  "needs": ["display"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
   "description": "Les sumes encreuades: cada tirada de caselles blanques suma el número del seu bloc, i cap xifra no es repeteix.\nToca una casella i després la xifra. All with a finger, and the grid is kept when the app is closed."

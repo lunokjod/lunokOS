@@ -786,11 +786,6 @@ end)
 -- are the partida —**dada de l'app**, que la norma de docs/30 deixa fora del bloc—, and the only control of the page is the
 -- button of a new game, which is `focusable = false` on purpose (the centre of this panel is the way out of an app). Without
 -- a ring and without a page, a block would be a kilobyte saying nothing.
-local caps = sys.caps()
-if not caps.display then
-  console.print('2048: this board has no glass')
-  return
-end
 
 -- **Els tres tocs del vidre són d'aquest joc i no del sistema** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake
 -- i qualsevol joc que no el tingui desactivat»*). Un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del sistema
