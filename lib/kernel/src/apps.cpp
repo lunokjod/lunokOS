@@ -505,6 +505,78 @@ const char* why_not(const Entry& entry) {
   return "";
 }
 
+// **El nom que hi ha a la posició, i on continua la llista** (1.0.6): the index writes the three lists with the commas of a manifest, o
+// sigui que el lector és un de sol: un nom, la coma, el següent. `at` moves to the comma and the caller decides whether it is done
+// (docs/40, docs/41).
+bool next_name(const char*& at, char* out, size_t cap) {
+  while (*at == ' ' || *at == ',') ++at;
+  if (*at == '\0') return false;
+  const char* start = at;
+  while (*at != ',' && *at != '\0') ++at;
+  size_t len = static_cast<size_t>(at - start);
+  while (len > 0 && start[len - 1] == ' ') --len;
+  if (len == 0 || len >= cap) return (*at != '\0');
+  memcpy(out, start, len);
+  out[len] = '\0';
+  return true;
+}
+
+// **El primer nom d'una llista que aquest build no fa** (1.0.6): la taula, dita com el lector d'un manifest la diu —amb la font de so
+// anomenant la banda i no la taula— i el que no és cap taula d'aquest sistema.
+bool a_missing_table(const char* csv, char* why, size_t cap) {
+  char one[24];
+  for (; next_name(csv, one, sizeof(one));) {
+    if (luabind::offers(one)) continue;
+    if (why != nullptr && cap > 0) {
+      const char* sound = (strcmp(one, "a2dp") == 0) ? missing_hardware("a2dp") : nullptr;
+      if (sound != nullptr) {
+        snprintf(why, cap, "%s", sound);
+      } else {
+        snprintf(why, cap, "needs the `%s` table and this build has none", one);
+      }
+    }
+    return true;
+  }
+  return false;
+}
+
+// **I el primer maquinari que aquesta placa no té** (1.0.6).
+const char* a_missing_piece(const char* csv) {
+  char one[24];
+  for (; next_name(csv, one, sizeof(one));) {
+    const char* missing = missing_hardware(one);
+    if (missing != nullptr) return missing;
+  }
+  return nullptr;
+}
+
+// **Els tres textos d'una fila de l'index, passats per les mateixes tres preguntes** (1.0.6): the same functions that judge an app of the
+// disk —the board with `board_name`, the tables with `offers` and the pieces with `missing_hardware`— o sigui que la botiga no decideix
+// res per ella mateixa, i `boards`, `needs` i `permissions` de l'index volen dir el mateix que al manifest (docs/40, docs/41).
+bool verdict(const char* boards, const char* needs, const char* permissions_csv, char* why, size_t cap) {
+  if (boards == nullptr || needs == nullptr || permissions_csv == nullptr) return false;
+  if (why != nullptr && cap > 0) why[0] = '\0';
+  bool board_ok = false;
+  {
+    char one[24];
+    hal::IPlatform& band = hal::platform();
+    for (; next_name(boards, one, sizeof(one)) && !board_ok;) {
+      for (uint32_t i = 0; i < band.board_count(); ++i) {
+        const char* name = band.board_name(i);
+        if (name != nullptr && strcmp(name, one) == 0) board_ok = true;
+      }
+    }
+  }
+  if (!board_ok) {
+    if (why != nullptr && cap > 0) snprintf(why, cap, "this board is not one of the boards the app was written for");
+    return true;
+  }
+  if (a_missing_table(permissions_csv, why, cap)) return true;
+  const char* piece = a_missing_piece(needs);
+  if (piece != nullptr && why != nullptr && cap > 0) snprintf(why, cap, "%s", piece);
+  return true;
+}
+
 // **El judici d'un manifest que no és al disc** (1.0.5): the same reader, the same three questions and the same words as an app of
 // `/apps`, o sigui que Moonlight no ha de tornar a decidir si una app del dipòsit corre aquí (docs/40, docs/41).
 bool judge(const char* text, size_t len, const char* id, Entry& out) {

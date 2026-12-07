@@ -30,9 +30,14 @@ passa per `apps.judge(text)`, que és el mateix lector i les mateixes tres compr
 - **`repo install`** instal·la el que se li demana i, si el que ha caigut al disc no corre en aquesta placa, ho diu en
   acabat amb el motiu —l'app queda al disc, `apps` la marca i `run` la refusa—. **La instal·lació no es refusa abans de
   començar** perquè això demanaria baixar el manifest dues vegades, i el que no passa és que la persona no ho sàpiga.
-- **La llista del dipòsit encara no s'amaga**: les carpetes del GitHub no porten els manifests, i cribar-la voldria dir
-  baixar quaranta manifests (o publicar un índex al dipòsit). El que sí que és cert és que res del que no hi corre es pot
-  instal·lar sense sentir-ho.
+- **La llista s'amaga, i diu quantes ha deixat fora** (1.0.6): la botiga ja baixa **un manifest per torn** per omplir la llista, o
+  sigui que el judici és gratis i es fa amb `apps.judge` sobre el manifest que acaba d'arribar. El que no corre en aquesta placa no
+  entra a la llista, i la línia de sota diu `N app(s) in, M not for this board` — una botiga que amaga vint apps i no ho diu és una
+  botiga buida sense explicació (docs/30, docs/40).
+- **`repo apps`** és la mateixa criba al prompt: baixa `apps/index.txt` —l'índex que el dipòsit publica amb `tools/gen_index.py`,
+  una línia per app amb les plaques, el maquinari i les taules— i pinta només les que hi corren, amb el seu `needs` i el comptador
+  `N of M app(s) run here, K not for this board`. **Una sola descàrrega i no quaranta manifests**, i cada línia passa per
+  `apps::verdict`, que són les tres preguntes del nucli (docs/40).
 
 ## El que baixa i on ho deixa
 

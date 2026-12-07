@@ -1271,6 +1271,10 @@ end
 
 -- ---------------------------------------------------------------- el dipòsit, una app per torn
 
+-- **El que el dipòsit té i aquesta placa no pot córrer** (1.0.6): it is not in the list, and the line under it says how many stayed out and
+-- why in one number —una botiga que amaga vint apps i no diu que ho ha fet es una botiga buida sense explicacio (docs/30, docs/41).
+skipped = {}
+
 local function keep_index()
   local rows = {}
   for id, one in pairs(repo) do
@@ -1284,6 +1288,18 @@ end
 local function fetch_one(id)
   local data, why = store.fetch_manifest(id)
   if data == nil then return false, why end
+  -- **Una app que no corre en aquesta placa no entra a la botiga** (1.0.6, l'amo: *«Moonlight (i la comanda repo) han de cribar les apps
+  -- no compatibles»*): the manifest is here and the question is the system's —`apps.judge` is the same reader and the same three
+  -- comprovacions que fa el nucli per una app del disc—, o sigui que la llista no ensenya el que despres la porteria refusara. **I no
+  -- cal cap index per a aixo**: la cua ja baixa un manifest per torn, i el judici es gratis (docs/30, docs/40, docs/41).
+  local manifest_text = fs.read(store.manifest_path(id))
+  if type(manifest_text) == 'string' and manifest_text ~= '' and apps ~= nil and apps.judge ~= nil then
+    local runs = apps.judge(manifest_text, id)
+    if not runs then
+      skipped[id] = true
+      return true
+    end
+  end
   -- **El text del manifest es passa per `plain`** (0.200.0): és UTF-8 i la cara és Latin-1, i una descripció amb un guió
   -- llarg sortia al vidre com tres lletres russes (docs/30, docs/45).
   repo[id] = {
@@ -1333,7 +1349,14 @@ local function step_queue()
   else
     -- **Quan s'acaba, la línia torna a dir l'edat del cau** (0.200.0): a long sentence about forty-one apps does not fit a
     -- line of this face and it was cut with dots; `asked just now` is shorter, is true, i és el que la fletxa apagada vol dir.
-    say(string.format('all %d app(s) of the repository are in', repo_count()))
+    -- **I quantes s'han quedat fora, perquè una botiga que amaga coses ho ha de dir** (1.0.6): the ones of the repository that this board
+    -- cannot run are not in the list, i el número és l'única cosa que una persona pot veure de la criba (docs/30, docs/41).
+    local left_out = store.count(skipped)
+    if left_out > 0 then
+      say(string.format('%d app(s) in, %d not for this board', repo_count(), left_out))
+    else
+      say(string.format('all %d app(s) of the repository are in', repo_count()))
+    end
     status_ = ''
   end
   if #queue == 0 and page == 'list' then

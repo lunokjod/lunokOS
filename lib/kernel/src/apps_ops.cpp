@@ -123,6 +123,19 @@ bool lua_info(const char* id, luabind::AppInfo& out, char* why, size_t why_cap) 
   return true;
 }
 
+// **`apps.judge_fields(boards, needs, permissions)`** (1.0.6): the row of the index of the repository, judged with the three functions
+// that judge an app of the disk. Moonlight i `repo` són els que el fan servir, i el que no pot passar és que la botiga digui una cosa i la
+// porteria una altra (docs/40, docs/41).
+bool lua_judge_fields(const char* boards, const char* needs, const char* permissions, bool& runs, char* why,
+                      size_t why_cap) {
+  if (!verdict(boards, needs, permissions, why, why_cap)) {
+    say(why, why_cap, "that row of the index cannot be read");
+    return false;
+  }
+  runs = (why == nullptr) || (why[0] == '\0');
+  return true;
+}
+
 // **`apps.judge(text)`** (1.0.5): the manifest of an app that is not on this disk, put through the same reader and the same three
 // questions as one that is. Moonlight is the one that asks —the manifest of the repository arrives as a file and nothing of it can
 // be started— and the answer has to be the system's, or the shop and the door would say two things about the same app (docs/40, docs/41).
@@ -263,6 +276,7 @@ void install_apps_ops() {
   apps_ops.info = &lua_info;
   apps_ops.opener = &lua_opener;
   apps_ops.judge = &lua_judge;
+  apps_ops.judge_fields = &lua_judge_fields;
   luabind::set_apps_ops(apps_ops);
 
   luabind::AppOps app_ops = {};

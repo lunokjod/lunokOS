@@ -176,6 +176,11 @@ struct AppsOps {
   // i la pregunta que ha de fer és la mateixa que el nucli es fa per una app del disc, amb la mateixa resposta i les mateixes
   // paraules. False només quan el text no és un manifest que aquest sistema llegeixi (docs/40, docs/41).
   bool (*judge)(const char* text, size_t len, const char* id, bool& runs, char* why, size_t why_cap);
+  // **I el veredicte d'una fila de l'index** (1.0.6): the three lists as the index of the repository writes them —the boards, the
+  // hardware and the tables, with the commas of a manifest—, so that the shop can say which of forty apps run here with one download
+  // and without forty manifests. La resposta és la del sistema i no la de la botiga (docs/40, docs/41).
+  bool (*judge_fields)(const char* boards, const char* needs, const char* permissions, bool& runs, char* why,
+                       size_t why_cap);
 };
 
 void set_apps_ops(const AppsOps& ops);

@@ -121,6 +121,12 @@ bool runs_here(const Entry& entry);
 // so that the four doors say the same words: the listing, `apps info`, Moonlight and the `repo` (docs/40).
 const char* why_not(const Entry& entry);
 
+// **El veredicte d'una fila d'index, sense manifest** (1.0.6): `boards`, `needs` i `permissions` tal com l'index del diposit els
+// escriu —amb les comes entremig—, i la resposta és la del sistema: la placa hi és, cada taula existeix en aquest build i cada peça de
+// maquinari és en aquesta placa. És el que fa que la botiga i `repo` puguin triar les apps de quaranta carpetes amb **una** descàrrega
+// i sense quaranta manifests (docs/40, docs/41). False només quan els tres textos no es poden llegir.
+bool verdict(const char* boards, const char* needs, const char* permissions_csv, char* why, size_t cap);
+
 // **The verdict on a manifest that is not in `/apps`** (1.0.5): Moonlight reads the manifest of an app of the repository before it
 // is installed, o sigui que la pregunta és la mateixa que fa el nucli per una app del disc i la resposta també ha de ser-ho —i ho
 // és, perquè passa pel mateix lector i les mateixes tres comprovacions—. `text` is the whole file, already read, and `out` is what

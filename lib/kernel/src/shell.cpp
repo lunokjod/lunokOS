@@ -4323,6 +4323,8 @@ char g_repo_name[64];
 // work and folds, and the one that carries on when the radio has finished is `radio_done` (docs/30).
 bool g_repo_info = false;
 char g_repo_app[32];
+// **Si el que ha arribat es l'index del diposit i no la llista de carpetes** (1.0.6).
+bool g_repo_index = false;
 
 // **`repo install` is a chain and not a call** (0.86.0): the listing of a folder is one download and every file is
 // another, and between two of them the radio comes back to the kernel. What has to live outside the stack is the
@@ -4463,6 +4465,10 @@ const uint32_t kManifestBytes = 2048;
 // **The listing is painted when the radio has finished**, and this function is further down because it is long: what
 // `radio_done` needs is the name (docs/30).
 void print_listing(const char* path, const char* repo, uint32_t bytes);
+// **`repo apps`, la taula de l'index del diposit** (1.0.6): the listing of the API gives the names of the folders and nothing else, o
+// sigui que la taula que diu el que cada app demana i la que en treu les que no corren aqui surt de `apps/index.txt`, que el diposit
+// publica amb `tools/gen_index.py` (docs/40, docs/41).
+bool print_index(const char* path, const char* repo, uint32_t bytes);
 void print_manifest(const char* text, size_t len, const char* app, const char* label, const char* where);
 // **The install, started by the command and carried on in `radio_done`**: it returns true while steps are left, and
 // then the prompt does not come back (docs/30, docs/70).
@@ -4614,7 +4620,12 @@ void radio_done(bool ok, const char* code, uint32_t count) {
       hal::Stat info;
       uint32_t bytes = 0;
       if (vfs::stat(net::http_saved_path(), info)) bytes = info.size;
-      print_listing(net::http_saved_path(), g_repo_name, bytes);
+      if (g_repo_index) {
+        (void)print_index(net::http_saved_path(), g_repo_name, bytes);
+        g_repo_index = false;
+      } else {
+        print_listing(net::http_saved_path(), g_repo_name, bytes);
+      }
       out("repo: the answer is in ");
       out(net::http_saved_path());
       newline();
@@ -5217,6 +5228,97 @@ void print_listing(const char* path, const char* repo, uint32_t bytes) {
   // **The shared reader does not go back to the prompt with a file open**: the next command asks it for another one
   // and its `open` would close this one anyway, but a handle held for nobody is a handle (docs/70, docs/75).
   listing.close();
+}
+
+// **`repo apps`: les apps del dipòsit, amb el que demanen i només les que hi corren** (1.0.6, l'amo: *«La comanda repo ha de ser
+// actualitzada per informar dels permisos de les apps descrites al manifest.json»* i *«han de cribar les apps no compatibles»*): the
+// file is the index the repository publishes (`apps/index.txt`, one line per app with its boards, its needs and its tables), o sigui que
+// this is one download and not forty manifests. Each line goes through `apps::verdict` —the same three questions the kernel asks of an
+// app of the disk— and **the ones this board cannot run are not printed**: the count at the top says how many were left out, perquè una
+// llista que amaga coses i no ho diu és una llista buida (docs/30, docs/40, docs/41).
+bool print_index(const char* path, const char* repo, uint32_t bytes) {
+  // **El fitxer sencer cap en un bloc i no a la pila**: the index of fifty-one apps is seven and a half kilobytes, and the reader of the
+  // disk keeps a kilobyte (docs/75).
+  const size_t kIndexCap = 12288;
+  pal::Scratch block(kIndexCap, pal::kMemoryShell);
+  char* text = static_cast<char*>(block.get());
+  if (text == nullptr) {
+    error_out("repo: no memory to read the index\r\n");
+    return false;
+  }
+  size_t len = 0;
+  if (!vfs::read_file(path, text, kIndexCap - 1, len)) {
+    error_out("repo: the answer is not where it was saved\r\n");
+    return false;
+  }
+  text[len] = '\0';
+  uint32_t total = 0;
+  uint32_t here = 0;
+  uint32_t left_out = 0;
+  good_out("repo: ");
+  out(repo);
+  out(" (");
+  out_num(bytes);
+  out(" B of index)");
+  newline();
+  char* line = text;
+  while (line != nullptr && *line != '\0') {
+    char* end = strchr(line, '\n');
+    if (end != nullptr) *end = '\0';
+    // The six cells, in the order `tools/gen_index.py` writes them: id, title, version, boards, needs, permissions.
+    char* cells[6] = {nullptr, nullptr, nullptr, nullptr, nullptr, nullptr};
+    char* at = line;
+    for (int i = 0; i < 6 && at != nullptr; ++i) {
+      cells[i] = at;
+      char* tab = strchr(at, '\t');
+      if (tab != nullptr) {
+        *tab = '\0';
+        at = tab + 1;
+      } else {
+        at = nullptr;
+      }
+    }
+    if (cells[0] != nullptr && cells[0][0] != '\0') {
+      ++total;
+      char why[96];
+      why[0] = '\0';
+      const bool judged = apps::verdict(cells[3], cells[4], cells[5], why, sizeof(why));
+      if (judged && why[0] == '\0') {
+        ++here;
+        out("  ");
+        out(kStyleHead);
+        out(cells[0]);
+        out(kStyleOn);
+        if (cells[2] != nullptr && cells[2][0] != '\0') {
+          out("  ");
+          out(kStyleQuiet);
+          out(cells[2]);
+          out(kStyleOn);
+        }
+        if (cells[4] != nullptr && cells[4][0] != '\0') {
+          out("  [");
+          out(cells[4]);
+          out("]");
+        }
+        newline();
+      } else {
+        ++left_out;
+      }
+    }
+    line = (end != nullptr) ? (end + 1) : nullptr;
+  }
+  out("  ");
+  out_num(here);
+  out(" of ");
+  out_num(total);
+  out(" app(s) run here");
+  if (left_out > 0) {
+    out(", ");
+    out_num(left_out);
+    out(" not for this board");
+  }
+  newline();
+  return true;
 }
 
 // repo [owner/repo] [path]: **the folders of a directory of the repository, said by the repository** (4/11).
@@ -5829,6 +5931,34 @@ bool command_repo(const char* argument) {
     return true;
   }
   g_repo_info = false;
+  // **`repo apps`**: l'index del diposit, amb el que cada app demana i només les que aquesta placa pot correr (1.0.6).
+  if (count > 0 && strcmp(words[0], "apps") == 0) {
+    const char* where = (count > 1) ? words[1] : "lunokjod/lunokOS";
+    char url[192];
+    const int made = snprintf(url, sizeof(url), "https://raw.githubusercontent.com/%s/main/apps/index.txt", where);
+    if (made <= 0 || static_cast<size_t>(made) >= sizeof(url) || strpbrk(where, " \"") != nullptr ||
+        strpbrk(where, "?") != nullptr) {
+      error_out("repo: that is not a repository\r\n");
+      return false;
+    }
+    if (!page_place(url, g_repo_path, sizeof(g_repo_path))) {
+      error_out("repo: there is no volume to hold the answer\r\n");
+      return false;
+    }
+    copy_text(g_repo_name, sizeof(g_repo_name), where);
+    g_repo_index = true;
+    if (!take_radio(RadioJob::kRepository)) {
+      g_repo_index = false;
+      return false;
+    }
+    if (net::http_download(url, g_repo_path, kHttpMs) != luabind::NetRefuse::kOk) {
+      drop_radio();
+      g_repo_index = false;
+      error_out("repo: the radio did not take it\r\n");
+      return false;
+    }
+    return true;
+  }
   const char* repo = (count > 0) ? words[0] : "lunokjod/lunokOS";
   const char* dir = (count > 1) ? words[1] : "apps";
   // The two are what goes into a URL, so a space or a `?` is not a name of either: it is refused here, before

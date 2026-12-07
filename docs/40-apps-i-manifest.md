@@ -223,6 +223,10 @@ Regles de validació, totes amb error clar i el nom del camp:
   PC exactament com a la placa: una app del model corre i una d'un altre model es refusa, dient les
   plaques que vol i quina és aquesta. Cap manifest ha de dir `emulator`, que no és cap placa; si algú
   l'hi posa, no el troba enlloc i la prova que repassa el repositori ho vigila.
+- **El dipòsit publica `apps/index.txt`, i el genera un tool** (1.0.6): one line per app —`id`, title, version, `boards`, `needs`,
+  `permissions`, with a tab between them— so that a shop can say which of forty apps run on a board with **one** download and without
+  forty manifests. It is `tools/gen_index.py`, it is written from the manifests themselves, i el build el comprova com els permisos:
+  un índex que no sigui el que els manifests fan és una botiga que menteix de cada app que llista (docs/41, docs/80).
 - **`apps` llista totes les apps, i les que no hi corren ho diuen** (1.0.5, l'amo: *«La comanda apps ha de mostrar totes les
   apps, però senyalant les no compatibles i el conteig de número d'execucions com ara»*): fins a la 1.0.4 una app que demanava
   una taula o un maquinari que aquest build no fa **no sortia** —i deixava una app al disc d'una persona sense cap rastre—;

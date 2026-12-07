@@ -72,6 +72,50 @@ function M.list_url()
   return string.format('https://api.github.com/repos/%s/contents/apps?ref=%s', M.owner, M.branch)
 end
 
+-- **L'index del diposit, que es una descarrega i no quaranta** (1.0.6): el listing de l'API dona els noms de les carpetes i prou, o
+-- sigui que saber si una app del diposit corre en aquesta placa demanaria quaranta manifests. El diposit publica `apps/index.txt`
+-- —una linia per app amb les plaques, el maquinari i les taules—, i amb aixo la botiga pot triar abans de baixar res (docs/40, docs/41).
+function M.index_url()
+  return string.format('https://raw.githubusercontent.com/%s/%s/apps/index.txt', M.owner, M.branch)
+end
+
+function M.index_path() return fs.data('repo/index.txt') end
+
+-- **L'index, llegit i jutjat pel sistema**: `apps.judge_fields` es la mateixa pregunta que el nucli fa per una app del disc, o sigui
+-- que la llista i la fitxa no poden dir coses diferents. El que torna és `id -> true` per a les que corren aqui, i les que no hi
+-- corren no hi son —que es el que vol dir cribar— (docs/30, docs/40, docs/41).
+function M.compatible(say)
+  if apps == nil or apps.judge_fields == nil then return nil end
+  M.make_room()
+  local into = M.index_path()
+  fs.remove(into)
+  local ok, answer = pcall(function() return http.download(M.index_url(), into, M.timeout):await() end)
+  if not ok then return nil end
+  local status = (type(answer) == 'table') and (answer.status or 0) or 0
+  if status ~= 200 or fs.stat(into) == nil then return nil end
+  local text = fs.read(into)
+  if type(text) ~= 'string' or text == '' then return nil end
+  local here, total = {}, 0
+  for line in text:gmatch('[^\n]+') do
+    local cells = {}
+    for cell in line:gmatch('[^\t]*') do cells[#cells + 1] = cell end
+    local id = cells[1]
+    if id ~= nil and id ~= '' then
+      total = total + 1
+      local runs = apps.judge_fields(cells[4] or '', cells[5] or '', cells[6] or '')
+      if runs then here[id] = true end
+    end
+  end
+  if say ~= nil then say(string.format('%d of %d app(s) of the repository run here', M.count(here), total)) end
+  return here
+end
+
+function M.count(one)
+  local n = 0
+  for _ in pairs(one or {}) do n = n + 1 end
+  return n
+end
+
 local function raw_app(id)
   return string.format('https://raw.githubusercontent.com/%s/%s/apps/%s/', M.owner, M.branch, id)
 end

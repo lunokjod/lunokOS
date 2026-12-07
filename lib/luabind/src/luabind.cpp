@@ -2898,6 +2898,28 @@ int l_apps_info(lua_State* L) {
   return 1;
 }
 
+// **`apps.judge_fields(boards, needs, permissions)`** (1.0.6): una fila de l'index del dipòsit —les tres llistes amb les comes d'un
+// manifest— jutjada pel sistema. És el que fa que la botiga pugui triar les quaranta carpetes del dipòsit amb **una** descàrrega
+// (`apps/index.txt`) i sense baixar quaranta manifests (docs/40, docs/41).
+int l_apps_judge_fields(lua_State* L) {
+  const char* boards = luaL_checkstring(L, 1);
+  const char* needs = luaL_optstring(L, 2, "");
+  const char* permissions = luaL_optstring(L, 3, "");
+  if (g_apps_ops.judge_fields == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this system cannot judge a manifest");
+  }
+  bool runs = false;
+  char why[96];
+  why[0] = '\0';
+  if (!g_apps_ops.judge_fields(boards, needs, permissions, runs, why, sizeof(why))) {
+    return push_nil_error(L, "E_INVAL", (why[0] != '\0') ? why : "that row of the index cannot be read");
+  }
+  lua_pushboolean(L, runs ? 1 : 0);
+  if (runs) return 1;
+  lua_pushstring(L, why);
+  return 2;
+}
+
 // **`apps.judge(text)`** (1.0.5): the manifest of an app that is not on this disk, judged by the system. **Moonlight is the one that
 // asks**: the manifest of the repository arrives as a file and nothing of it is on the disks, i el que la botiga no pot fer és
 // decidir-ho amb les seves paraules —una segona còpia del judici és una segona resposta— (docs/30, docs/40, docs/41).
@@ -16292,6 +16314,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "list", l_apps_list);
     set_function(L, "info", l_apps_info);
     set_function(L, "judge", l_apps_judge);
+    set_function(L, "judge_fields", l_apps_judge_fields);
     set_function(L, "opener", l_apps_opener);
     lua_setglobal(L, "apps");
   }
