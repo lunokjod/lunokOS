@@ -157,14 +157,33 @@ local function the_state()
   return state
 end
 
--- **What the page is now**: whether it is stopped, and nothing else. The worm is the game and it lives in `fs.data`, because
--- a game is data and a pause is the shape of the page (docs/30, docs/45).
+-- **What the page is now**: whether it is stopped, and —since 1.0.7— the demonstration that is running. The worm of a person is
+-- the game and it lives in `fs.data`, because a game is data and a pause is the shape of the page; **the demonstration is not**, i
+-- fins ara una alarma que apartava la pàgina la matava: `save()` la salta a posta (el fitxer és la partida d'una persona i no una
+-- que no ha jugat ningú), i el que tornava era una partida nova (l'amo: *«L'app snake interromp la partida de demo quan es
+-- interrumpuda per una alarma del sistema? guarda bé l'estat per poder seguir»*). Així que el CPU juga dins la **sessió `state`**,
+-- que és el que fa tornar la pàgina com era i s'esborra a cada arrencada de debò (docs/30, docs/45).
 local function save_state()
   local block = the_state()
   if block == nil then return false end
 
+  local lines = { kLayout, 'paused=' .. (paused and '1' or '0') }
+  if demo then
+    local cells = {}
+    for i = 1, #body do cells[i] = tostring(body[i]) end
+    lines[#lines + 1] = 'demo=1'
+    lines[#lines + 1] = 'cells=' .. table.concat(cells, ' ')
+    lines[#lines + 1] = 'food=' .. tostring(food)
+    lines[#lines + 1] = 'dir=' .. tostring(dirX) .. ' ' .. tostring(dirY)
+    lines[#lines + 1] = 'score=' .. tostring(score)
+    lines[#lines + 1] = 'cpu=' .. tostring(cpuLevel) .. ' ' .. tostring(cpuPointsBase)
+    lines[#lines + 1] = 'over=' .. (over and '1' or '0')
+    -- **El motiu d'un final pot tenir salts de línia i el bloc es llegeix per línies**: el que n'hi ha és el primer tros (docs/45).
+    lines[#lines + 1] = 'why=' .. ((why or ''):gsub('[\r\n]', ' '))
+  end
+
   block:clear()
-  block:write(0, kLayout .. '\npaused=' .. (paused and '1' or '0'))
+  block:write(0, table.concat(lines, '\n'))
 
   return true
 end
@@ -1008,9 +1027,28 @@ W, H = ui.caps().width, ui.caps().height
 local shape = load_state()
 if (shape ~= nil) and (shape.paused ~= nil) then paused = (shape.paused == '1') end
 
--- **I el joc torna on era**, i una placa sense partida desada és una partida nova —no un error— (docs/45).
+-- **I el joc torna on era**, i una placa sense partida desada és una partida nova —no un error— (docs/45). **I si el que hi havia
+-- era una demostració, torna la demostració**: the CPU stopped mid-game when the page stepped aside for an alarm, i això és el que es
+-- va desar a `save_state` (1.0.7, docs/30, docs/45).
 loadBest()
-if not load() then newGame() end
+local came_back_as_a_demo = false
+if (shape ~= nil) and (shape.demo == '1') and (shape.cells ~= nil) and (shape.over ~= '1') then
+  local cells = {}
+  for n in shape.cells:gmatch('%d+') do cells[#cells + 1] = tonumber(n) end
+  if #cells > 0 then
+    body = cells
+    food = tonumber(shape.food) or body[1]
+    local dx, dy = (shape.dir or ''):match('(%-?%d+)%s+(%-?%d+)')
+    dirX, dirY = tonumber(dx) or 1, tonumber(dy) or 0
+    score = tonumber(shape.score) or 0
+    local lvl, base = (shape.cpu or ''):match('(%d+)%s+(%d+)')
+    cpuLevel, cpuPointsBase = tonumber(lvl) or 0, tonumber(base) or 0
+    over, why = false, ''
+    demo = true
+    came_back_as_a_demo = true
+  end
+end
+if not came_back_as_a_demo and not load() then newGame() end
 
 measure(W, H)
 

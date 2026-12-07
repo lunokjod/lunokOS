@@ -535,6 +535,10 @@ void http_fetch(HttpJob& job) {
   // **El mètode es posa abans d'obrir** (0.199.3): el client del sistema neix amb GET, i un `POST` sense cos és el que obre
   // amb zero bytes de cos i `Content-Length: 0` (docs/30, docs/50).
   if (job.post) esp_http_client_set_method(client, HTTP_METHOD_POST);
+  // **The page says who is asking** (1.0.10): a service that gives its tiles away for free —the OpenStreetMap is the one that
+  // matters here— refuses the client with no name, and it is right to: the name is what lets it see who is being rude. One line
+  // for every page of this system and not one per app, because it is the board that asks (docs/40, docs/50).
+  esp_http_client_set_header(client, "User-Agent", hal::kWhoAsks);
   uint32_t len = 0;    // what is in the heap
   uint32_t saved = 0;  // what is in the file
   hal::FileSlot slot;

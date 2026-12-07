@@ -26,6 +26,14 @@ const int32_t kMaxSide = 256;
 // les dues paraules de la seva capçalera (docs/46, C11).
 bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, const char*& why);
 
+// **Una foto feta el format del vidre, al lloc que l'app diu** (1.0.10, `fs.pack`): the map keeps the tiles of the OpenStreetMap as
+// `ICS1` and throws the PNG away, and the one step it cannot do itself is this one —a decoder, a scaler and the packing of four
+// bits—. It is the work of a face with a different rule: a face lives beside its picture and is never the picture itself, and this
+// one goes exactly where it is told, **whatever size it already has**, because what is asked for is the packing and not a smaller
+// drawing. `side` is the longest side of the packed picture, up to `kMaxSide`; `to` is the path it is written to, and the app's own
+// ground is the one that decides whether it may (docs/40, docs/46, docs/70).
+bool pack_the_picture(const char* path, int32_t side, const char* to, char* out, size_t out_cap, const char*& why);
+
 // **El cau que hi ha, sense escriure-hi res**: el camí del costat del fitxer si és un `ICS1` sencer, o `nullptr`. És la pregunta
 // de qui només vol saber si la cara ja hi és (docs/30, docs/46).
 bool the_cache_beside(const char* path, char* out, size_t out_cap);

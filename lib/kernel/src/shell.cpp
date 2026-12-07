@@ -5009,6 +5009,11 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
   char needs[96];
   const bool has_needs =
       lunok::json::get_names(text, len, "needs", needs, sizeof(needs)) == lunok::json::Strings::kOk;
+  // **I el que aprofita si hi és** (1.0.10): `optional` és el maquinari que la pàgina fa servir quan la placa el té i de què no depèn —el
+  // receptor del mapa és el primer—, o sigui que la fitxa ho diu a part del que demana (docs/30, docs/40).
+  char optional[96];
+  const bool has_optional =
+      lunok::json::get_names(text, len, "optional", optional, sizeof(optional)) == lunok::json::Strings::kOk;
   const char* launcher_text = launcher ? "true" : "false";
 
   good_out(label);
@@ -5036,6 +5041,7 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
       {"launcher", launcher_text, has_launcher},
       {"permissions", permissions, has_permissions},
       {"needs", needs, has_needs},
+      {"optional", optional, has_optional},
       {"icon", icon, icon[0] != '\0'},
       {"description", description, description[0] != '\0'},
   };

@@ -244,6 +244,11 @@ enum class ProvState : uint8_t { kOff = 0, kRunning = 1, kDone = 2, kFailed = 3 
 // cannot open one is a board that cannot be provisioned (docs/50).
 enum class ProvTransport : uint8_t { kSoftAp = 0, kBle = 1 };
 
+// **Qui demana, dit amb el seu nom** (1.0.10): the tile server of the OpenStreetMap refuses —and it is right to— a client that
+// does not carry a name of its own, and every page of this system has to say the same one, on the board and on the PC (docs/40,
+// docs/50). It is a constant and not a setting: the name of the thing that asks is not a preference of the person using it.
+const char* const kWhoAsks = "lunokOS (ESP32; +https://github.com/lunokjod/lunokOS)";
+
 // What a download is allowed to cost. There is no header list: nothing has asked
 // for one and a list of headers costs memory that docs/75 has not given away.
 struct HttpOpts {

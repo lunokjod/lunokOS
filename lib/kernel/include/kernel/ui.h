@@ -309,18 +309,18 @@ bool canvas_disc(int16_t slot, int16_t center_x, int16_t center_y, int16_t radiu
 // **`mask` is the transparency the picture itself carries** (0.169.0): false draws the white of a PNG's alpha over the
 // canvas —which is what paper is—, and true leaves those pixels as they were, for a picture put over something that is not
 // paper. The row of the mask is the decoder's and only one, so an app that does not ask pays nothing (docs/30, docs/75).
-bool canvas_image(int16_t slot, uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* path,
+bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path,
                   const char* mode, bool mask, const char*& code, const char*& reason);
 
 // The same on the app's own view, which is what `ui.image` is (docs/30).
 // **The same picture drawn in a canvas that is not the page** (0.153.0): what `canvas:image` asks for, and what a
 // launcher uses to put the icon of an app inside the cell of a grid. `ui::image` is this call with the page as its
 // canvas (docs/30).
-bool image_on_canvas(int16_t slot, uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
+bool image_on_canvas(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
                      bool mask,
                      const char*& code, const char*& reason);
 
-bool image(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* path, const char* mode, bool mask,
+bool image(int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode, bool mask,
            const char*& code, const char*& reason);
 
 // **What a picture is**, without drawing it: the family as four letters, the size, and the depth of the file

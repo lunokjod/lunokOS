@@ -341,6 +341,17 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
     log_printf(pal::kLogWarn, "APPS", "%s has a list of needs that is not one", id);
     return false;
   }
+  // **I el que aprofita si hi és** (1.0.10): `optional` no decideix res d'aquest veredicte —una app que el declara corre igual sense
+  // aquest maquinari— però és el que fa que la fitxa digui que el mapa va sense receptor, i una llista trencada es refusa com les
+  // altres perquè mitja llista no és la llista (docs/40).
+  out.optional[0][0] = '\0';
+  out.optional_count = 0;
+  const lunok::json::Strings optional_read =
+      lunok::json::get_strings(text, len, "optional", out.optional, Entry::kMaxNeeds, out.optional_count, nullptr);
+  if (optional_read != lunok::json::Strings::kOk && optional_read != lunok::json::Strings::kAbsent) {
+    log_printf(pal::kLogWarn, "APPS", "%s has a list of optional hardware that is not one", id);
+    return false;
+  }
   out.needs_here = true;
   if (out.works_here && out.tables_here) {
     for (uint32_t i = 0; i < out.needs_count; ++i) {

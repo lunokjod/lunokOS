@@ -1034,6 +1034,30 @@ bool thumbnail(const char* path, int32_t max, char* out, size_t cap, const char*
   return kernel::thumb::of_the_picture(full, max, out, cap, why);
 }
 
+// **`fs.pack`: la foto feta el format del vidre, on l'app digui** (1.0.10): l'app ha de poder **llegir** la foto —la mateixa pregunta que
+// `fs.read_at`— i **escriure** a on la vol, que és la regla de `fs.write`: el seu terreny i prou. El que fa la feina és el nucli
+// (`thumb::pack_the_picture`), perquè descodificar, escalar i empaquetar quatre bits no és cosa d'un fitxer de Lua (docs/40, docs/70).
+bool pack(const char* path, const char* to, int32_t side, const char*& why) {
+  why = nullptr;
+  char full[128];
+  if (!absolute(path, full, sizeof(full))) {
+    why = "that is not a path an app may name";
+    return false;
+  }
+  luabind::FsError err = luabind::FsError::kOk;
+  if (!allowed(full, false, err)) {
+    why = "that is not a picture an app may read";
+    return false;
+  }
+  char dest[128];
+  if (!absolute(to, dest, sizeof(dest)) || !allowed(dest, true, err)) {
+    why = "an app writes only inside its own room";
+    return false;
+  }
+  char out[128];
+  return kernel::thumb::pack_the_picture(full, side, dest, out, sizeof(out), why);
+}
+
 void install_fs_ops() {
   luabind::FileOps ops;
   ops.read_at = &read_at;
@@ -1056,6 +1080,7 @@ void install_fs_ops() {
   ops.mounts = &mounts;
   ops.space = &space_at;
   ops.thumbnail = &thumbnail;
+  ops.pack = &pack;
   ops.cfg_unit = &cfg_unit;
   ops.cfg_set_unit = &cfg_set_unit;
   ops.cfg_dir = &cfg_dir;

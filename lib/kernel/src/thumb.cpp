@@ -130,7 +130,142 @@ void the_size_of_the_cache(int32_t source_w, int32_t source_h, int32_t max, int3
 
 void fail(const char*& why, const char* text) { why = text; }
 
+// **A picture read, fitted and written as `ICS1` at a path of its own** (1.0.10): the half that `of_the_picture` does not share, because
+// the cache beside a picture has rules of its own —it is never the picture itself and it is never written twice— and this one has none
+// of them. What it does share is the decoder, the scaler and the packing: the bytes come out the same way (docs/46, docs/75).
+bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const char* to, const char*& why) {
+  char head[512];
+  size_t got = 0;
+  if (!vfs::read_file(path, head, sizeof(head), got)) {
+    fail(why, "the picture could not be read");
+    return false;
+  }
+  img::Info picture;
+  if (img::read_info(reinterpret_cast<const uint8_t*>(head), static_cast<uint32_t>(got), picture) == img::kUnknown) {
+    fail(why, "the file is not a picture this system reads");
+    return false;
+  }
+  void* file = nullptr;
+  {
+    meter::Scope scope(meter::kExtraAlloc);
+    file = pal::extra_memory().allocate(static_cast<size_t>(info.size) + 1, true);
+  }
+  if (file == nullptr) {
+    fail(why, "there is no memory for the file");
+    return false;
+  }
+  size_t read = 0;
+  char* bytes = static_cast<char*>(file);
+  if (!vfs::read_file(path, bytes, static_cast<size_t>(info.size), read)) {
+    pal::extra_memory().release(file);
+    fail(why, "the picture could not be read");
+    return false;
+  }
+  const uint8_t* data = reinterpret_cast<const uint8_t*>(bytes);
+  if (img::read_info(data, static_cast<uint32_t>(read), picture) != img::kOk || picture.width == 0 || picture.height == 0) {
+    pal::extra_memory().release(file);
+    fail(why, "the file is not a picture this system reads");
+    return false;
+  }
+
+  int32_t width = 0;
+  int32_t height = 0;
+  the_size_of_the_cache(picture.width, picture.height, max, width, height);
+
+  const uint32_t scratch_bytes = img::scratch_bytes(data, static_cast<uint32_t>(read));
+  void* scratch = nullptr;
+  if (scratch_bytes > 0) {
+    meter::Scope scope(meter::kExtraAlloc);
+    scratch = pal::extra_memory().allocate(scratch_bytes, true);
+  }
+  if (scratch_bytes > 0 && scratch == nullptr) {
+    pal::extra_memory().release(file);
+    fail(why, "there is no memory to decode the picture");
+    return false;
+  }
+
+  hal::IStorage* storage = nullptr;
+  char rel[160];
+  if (!vfs::resolve(to, storage, rel, sizeof(rel)) || storage == nullptr) {
+    if (scratch != nullptr) pal::extra_memory().release(scratch);
+    pal::extra_memory().release(file);
+    fail(why, "that path is not on a volume");
+    return false;
+  }
+
+  Fitted fit;
+  fit.storage = storage;
+  fit.width = width;
+  fit.height = height;
+  fit.source_width = picture.width;
+  fit.source_height = picture.height;
+  fit.last_row = -1;
+
+  bool written_ok = storage->open(rel, hal::OpenMode::kWrite, fit.slot);
+  const bool opened = written_ok;
+  if (written_ok) {
+    uint8_t header[8];
+    img::ics_header(static_cast<uint16_t>(width), static_cast<uint16_t>(height), header);
+    written_ok = storage->write(fit.slot, header, static_cast<int32_t>(sizeof(header))) ==
+                 static_cast<int32_t>(sizeof(header));
+  }
+  if (written_ok) {
+    written_ok = img::decode(data, static_cast<uint32_t>(read), img::RowSink(fit_a_row, &fit),
+                             static_cast<uint8_t*>(scratch), scratch_bytes) == img::kOk &&
+                 fit.ok;
+  }
+  if (opened) storage->close(fit.slot);
+  if (scratch != nullptr) pal::extra_memory().release(scratch);
+  pal::extra_memory().release(file);
+  if (!written_ok) {
+    // **Mig dibuix no és un dibuix**: what a failed write leaves is the beginning of a picture that would be read as an `ICS1` that
+    // is cut, and the next run must not find it and believe it (docs/46).
+    storage->remove(rel);
+    fail(why, "the picture could not be packed and written");
+    return false;
+  }
+  return true;
+}
+
 }  // namespace
+
+// **`fs.pack`: el dibuix convertit, dit per l'app i fet pel sistema** (1.0.10). The picture is read the way a face is read —the head before
+// the file, two megabytes as the ceiling—, it is fitted into a box of `side` pixels a side (never enlarged: a tile is two hundred and
+// fifty-six and it stays there), and it is written as an `ICS1` at the path the app names. **No cache is asked for and no picture is
+// returned**: what is asked is the packing, and a picture that is already the size of the box still has to be packed (docs/46, docs/70).
+bool pack_the_picture(const char* path, int32_t side, const char* to, char* out, size_t out_cap, const char*& why) {
+  pal::MemoryTag who_asks(pal::kMemoryThumb, shell::app_id());
+  why = nullptr;
+  if (path == nullptr || path[0] == '\0' || to == nullptr || to[0] == '\0' || out == nullptr || out_cap == 0) {
+    fail(why, "no picture was asked for");
+    return false;
+  }
+  if (side <= 0) side = kMaxSide;
+  if (side > kMaxSide) {
+    fail(why, "a packed picture is at most 256 pixels a side");
+    return false;
+  }
+  hal::Stat info;
+  if (!vfs::stat(path, info) || info.type != hal::NodeType::kFile) {
+    fail(why, "there is no such picture");
+    return false;
+  }
+  if (info.size == 0 || info.size > kPictureFileBytes) {
+    fail(why, "a picture is up to two megabytes");
+    return false;
+  }
+  if (!vfs::is_writable(to)) {
+    fail(why, "that path cannot take a picture");
+    return false;
+  }
+  if (!write_the_pack(path, info, side, to, why)) return false;
+  const int written = snprintf(out, out_cap, "%s", to);
+  if (written <= 0 || static_cast<size_t>(written) >= out_cap) {
+    fail(why, "the name of that path has no room for an answer");
+    return false;
+  }
+  return true;
+}
 
 bool the_cache_beside(const char* path, char* out, size_t out_cap) {
   char cache[200];

@@ -1456,6 +1456,11 @@ class HostNet : public INet {
       argv[n++] = seconds;
       argv[n++] = const_cast<char*>("--max-filesize");
       argv[n++] = ceiling;
+      // **Qui demana, dit amb el seu nom** (1.0.10): the tile server of the OpenStreetMap refuses —and it is right to— a client
+      // that does not say who it is, and the emulator has to ask with the same name the board asks with or the run would pass
+      // here and fail there (docs/40, docs/85).
+      argv[n++] = const_cast<char*>("-A");
+      argv[n++] = const_cast<char*>(kWhoAsks);
       if (opts.post) {
         argv[n++] = const_cast<char*>("-d");
         argv[n++] = const_cast<char*>("");

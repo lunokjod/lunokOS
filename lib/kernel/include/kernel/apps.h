@@ -95,6 +95,12 @@ struct Entry {
   // whose light is the glass's, or the `net_wifi` of a board with no radio. The reason is in `why_not`, the same slot the tables
   // use, because a person reads one sentence and not four (docs/40).
   bool needs_here;
+  // **El que l'app aprofita si hi és i de què no depèn** (1.0.10): `optional` is the hardware of `needs` that the page uses when the board
+  // has it and lives without when it has not —the receiver of the map is the first one: without it the page opens at its own place and
+  // the map is moved with a finger—. **No entra a cap veredicte**: `runs_here` does not look at it, `needs_here` does not count it, and
+  // the only thing it does is tell a person that the page works either way (docs/40).
+  char optional[kMaxNeeds][24];
+  uint32_t optional_count;
   // **An app that is a launcher of its own** (0.153.0): the manifest says `"launcher": true` and a launcher's grid does
   // not list it. It is still an app —`apps` shows it, `run` starts it, it opens the files it handles— and the system
   // does not guess it from a title or an id: the app says it (docs/30, docs/40).

@@ -100,6 +100,12 @@ struct FileOps {
   // writes it; the app only says which file it is drawing (docs/30, docs/46).
   bool (*thumbnail)(const char* path, int32_t max, char* out, size_t cap, const char*& why);
 
+  // **Una foto convertida al format del vidre, al lloc que l'app diu** (1.0.10, `fs.pack`): the app names a picture and a path and the
+  // system decodes it, fits it into a box of `side` pixels a side and writes it as the packing the glass takes. It is the step a page
+  // cannot do itself and it is not a thumbnail: the packed picture goes where it is told, whatever size it already has (docs/30,
+  // docs/46, docs/70).
+  bool (*pack)(const char* path, const char* to, int32_t side, const char*& why);
+
   // Where the settings go: the unit behind /cfg, which is "sd" or "littlefs". An app
   // does not need to know it —it writes /cfg/... and the kernel decides— but the person
   // has to be able to ask and to change it, and that is what these three are for
@@ -144,6 +150,9 @@ struct AppInfo {
   // que les vol dir no hagi de tornar a llegir el manifest —i no pugui dir una cosa que el sistema no ha dit— (docs/30, docs/40).
   char boards[96];
   char needs[96];
+  // **El que l'app aprofita si hi és** (1.0.10): the hardware it declares as `optional`, which is not a reason to refuse it anywhere and
+  // is the sentence that tells a person the page works either way (docs/30, docs/40).
+  char optional[96];
   char permissions[192];
   // **I la resta del manifest que una pàgina de detall ensenya** (1.0.5): the author, the entry file and the sentence were read from
   // the file by the App info page with a parser of its own —a second reader of the same file, which is exactly what this door exists to
@@ -1378,7 +1387,7 @@ struct UIOps {
   // **`mask` is the picture's own transparency** (0.169.0): false draws the white of a PNG's alpha over the canvas, true
   // leaves those pixels as they are, which is what an app that puts a picture over something other than paper wants
   // (docs/30). A caller that does not ask pays nothing for it —the decoder skips the work and no row is made—.
-  bool (*image)(int16_t slot, uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* path, const char* mode, bool mask,
+  bool (*image)(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode, bool mask,
                 const char*& code, const char*& reason);
   // The family, the size and the depth of a picture, without drawing it (docs/30).
   bool (*image_info)(const char* path, char* format, size_t format_cap, uint16_t& width, uint16_t& height,

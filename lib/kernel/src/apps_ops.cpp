@@ -116,6 +116,9 @@ bool lua_info(const char* id, luabind::AppInfo& out, char* why, size_t why_cap) 
   snprintf(out.why, sizeof(out.why), "%s", why_not(entry));
   copy_the_list(entry.boards, entry.board_count, out.boards, sizeof(out.boards));
   copy_the_list(entry.needs, entry.needs_count, out.needs, sizeof(out.needs));
+  // **I el que aprofita si hi és** (1.0.10): `optional` no nega res —la pàgina corre sense— i la fitxa ho diu amb la mateixa ratlla que
+  // la resta quan el manifest no en té (docs/30, docs/40).
+  copy_the_list(entry.optional, entry.optional_count, out.optional, sizeof(out.optional));
   snprintf(out.permissions, sizeof(out.permissions), "%s", entry.permissions);
   snprintf(out.author, sizeof(out.author), "%s", entry.author);
   snprintf(out.entry, sizeof(out.entry), "%s", entry.entry_file);

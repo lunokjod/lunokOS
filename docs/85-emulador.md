@@ -74,7 +74,9 @@ adreça que el client de la placa no parla (`ftp://`, un camí d'aquest disc) é
 refusada. **Una pàgina que no cap en memòria va sencera a un fitxer**: `http <url>` la desa a la
 targeta o a la flash quan passa dels 16 384 B i en diu el camí, `http <url> <path>` l'hi desa sempre, i
 una app fa el mateix amb `http.download` dins del que pot escriure (docs/30, docs/70). Un
-`curl` que no és en aquesta màquina dona `E_HTTP` i ho diu una vegada a la consola. **`--http-fake`**
+`curl` que no és en aquesta màquina dona `E_HTTP` i ho diu una vegada a la consola. **I diu qui és** (1.0.10): el mateix
+`User-Agent` de tot el sistema que porta la placa (`-A lunokOS (ESP32; +https://github.com/lunokjod/lunokOS)`, docs/30 § `http`), perquè
+un servei que demana el nom del client el vegi aquí com el veurà a la placa. **`--http-fake`**
 torna la pàgina de mentida, i les altres quatre opcions `--http-*` la demanen totes soles: és el que
 vol una prova que no ha de dependre de la xarxa. I cada run ho diu una vegada a la consola d'errors —una línia
 que comença per `emulator:` i diu que `http` baixa la pàgina de debò—, perquè una petició que surt

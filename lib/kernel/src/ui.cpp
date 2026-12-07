@@ -1812,6 +1812,21 @@ void image_mask_row(void* context, uint16_t source_y, const uint8_t* packed) {
 void image_row(void* context, uint16_t source_y, const uint8_t* packed) {
   ImagePlace& place = *static_cast<ImagePlace*>(context);
   Canvas& canvas = *place.canvas;
+  // **A picture drawn at its own size is a copy of rows and not a loop of pixels** (1.0.10, mesurat amb l'app `map`): the loop below
+  // is sixty-five thousand divisions and branches for every tile of 256×256 —about twenty-five of the thirty milliseconds that a tile
+  // took to arrive at the glass—, and a tile is already the packing the glass takes. When the columns are the source's own, the rows
+  // are one to one and the row lands on an even pixel with the whole width inside the clip, the row goes whole (docs/30, docs/75).
+  if (place.alpha == nullptr && place.w == static_cast<int32_t>(place.source_w) &&
+      place.h == static_cast<int32_t>(place.source_h) && (place.x & 1) == 0 && place.clip_x0 <= place.x &&
+      place.x + place.w <= place.clip_x1) {
+    const int32_t canvas_y = place.y + static_cast<int32_t>(source_y);
+    if (canvas_y >= place.clip_y0 && canvas_y < place.clip_y1) {
+      uint8_t* line = canvas.bits + static_cast<uint32_t>(canvas_y) * canvas.stride;
+      memcpy(line + place.x / 2, packed, static_cast<size_t>(place.w) / 2);
+      place.wrote = true;
+    }
+    return;
+  }
   // **The nearest neighbour**: every row of the file covers the rows of the page it lands on, and every
   // pixel does the same. A page of sixteen levels has nothing better to offer, and a better filter is a
   // change of this one loop (docs/30).
@@ -2844,7 +2859,7 @@ bool fill_rect(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint8_t level, co
 
 // **The picture of the app's own view**, which is what `ui.image` draws on: the same call a control gets,
 // with the root as the canvas (docs/30).
-bool image(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* path, const char* mode, bool mask,
+bool image(int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode, bool mask,
            const char*& code, const char*& reason) {
   return canvas_image(0, x, y, w, h, path, mode, mask, code, reason);
 }
@@ -2852,7 +2867,7 @@ bool image(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* path, con
 // **And the same picture in a canvas that is not the page** (0.153.0): what `canvas:image` asks for, and the reason a
 // launcher needs it —the icon of an app drawn inside the cell of a grid, which is a canvas of the app's own—. One
 // primitive and two doors, so a picture cannot be drawn one way on the page and another in a control (docs/30).
-bool image_on_canvas(int16_t slot, uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
+bool image_on_canvas(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
                      bool mask, const char*& code, const char*& reason) {
   return canvas_image(slot, x, y, w, h, path, mode, mask, code, reason);
 }
@@ -3274,7 +3289,7 @@ bool canvas_flood(int16_t slot, uint16_t x, uint16_t y, uint8_t level, const cha
   return true;
 }
 
-bool canvas_image(int16_t slot, uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
+bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
                   bool mask, const char*& code, const char*& reason) {
   pal::MemoryTag who_asks(pal::kMemoryUi, shell::app_id());
   code = "E_INVAL";

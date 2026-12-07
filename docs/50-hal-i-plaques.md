@@ -1168,6 +1168,35 @@ en coma fixa de 32 bits, i el desbordament és la volta de l'ona—, o sigui que
 número exacte, i el que se sent és la freqüència. El nivell és **mig recorregut** (8 000 de 32 767) perquè un to a tot el
 recorregut retalla al conversor i sona a distorsió.
 
+### El registre de la posició, que és del sistema (1.0.9)
+
+L'amo: *«Les coordenades obtingudes pel GPS s'han de guardar al SD amb l'hora. Això ho ha de fer el sistema no una app. Es passiu, no fa
+crides al GPS, quan qualsevol app demana el GPS el sistema aprofita per obtenir la posició i guardar-la junt amb l'hora en un log de text
+a l'SD, abans d'enviar-ho a l'app lua»*.
+
+- **On**: a la porta que totes les apps fan servir (`kernel::gps::fix`), **abans** de respondre. El que una app llegeix i el que la
+  targeta té no poden discrepar, i no cal cap app ni cap crida nova al receptor: el que s'hi desa és la posició que l'app ha demanat.
+- **Fitxer**: `/sd/logs/gps.log`, una línia per posició i de text pla:
+  `1765000000 41.3874000 2.1700500 8` — l'hora en segons d'època (o `-` si la placa no en té), la latitud i la longitud amb set
+  decimals, i quants satèl·lits s'han fet servir. Una app ho llegeix amb `fs` i ho converteix amb `time.date`.
+- **Sense duplicats**: la mateixa plaça dues vegades és la mateixa plaça, i el registre creix amb el viatge i no amb el rellotge. La
+  comparació és amb l'última que s'ha escrit en aquesta encesa, i a l'arrencada es llegeix **l'última línia del fitxer** (noranta-sis
+  bytes, no el fitxer sencer) perquè el primer punt d'un reinici no es torni a escriure (docs/50, docs/70).
+- **La targeta és la condició**: si no n'hi ha, no es desa res i res no peta; el dia que n'hi hagi, el registre comença.
+- **El que encara no té** (i que caldrà quan hi hagi mesos de dades): una mida o una volta del fitxer. Avui creix sense límit.
+
+### Les dues cares del dispositiu i les apps que les encenen (1.0.8)
+
+El mapa de reports d'aquesta placa porta el teclat **i** el ratolí, i el que es pot apagar és el que la placa **escriu** per aquell
+costat (`bt.keyboard([on])` i `bt.mouse([on])`, i al prompt `bt dev keyboard|mouse on|off`). L'app **Bluetooth** és la que mana: els
+dos commutadors són seus i una persona els deixa com vol.
+
+**I les pàgines que fan servir un costat l'encenen en obrir-se** (l'amo: *«Si l'app s'obre ha d'activar el bt dev keyboard on. La del
+mouse HID ha de fer el mateix amb el bt dev mouse on»*): `btkbd` encén el teclat i `bthid` el ratolí, perquè una pàgina que envia
+tecles o mou un cursor amb el costat apagat no fa res i no ho diu enlloc —el que es veu és una app que no va—. **I el tornen a
+apagar en marxar només si l'han encès elles**: l'aparell que una persona ha configurat a l'app Bluetooth ha de continuar sent el seu.
+Quan una finestra d'alarma aparta la pàgina, `on_close` el deixa com estava i el cos de l'app el torna a encendre en tornar (docs/30).
+
 ### Com se sap que hi ha dades passant (1.0.2)
 
 El llum de la placa diu el Bluetooth de tres maneres —respir quan no hi ha ningú, blau fix quan hi ha un dispositiu, parpelleig mentre

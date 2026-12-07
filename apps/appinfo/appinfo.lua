@@ -221,6 +221,7 @@ local function read_app(id)
     one.description = (what.description ~= '') and what.description or nil
     one.boards = (what.boards ~= '') and what.boards or nil
     one.needs = (what.needs ~= '') and what.needs or nil
+    one.optional = (what.optional ~= '') and what.optional or nil
     one.permissions = (what.permissions ~= '') and what.permissions or nil
   else
     one.reading = 'the manifest cannot be read'
@@ -715,6 +716,9 @@ show = function(id)
     -- **El que demana, i el que aquesta placa no li pot donar** (1.0.5): `needs` és el maquinari —i el sabor del firmware, amb l'A2DP—,
     -- `permissions` són les taules, i el motiu és el del sistema, el mateix que diu `apps info` al prompt (docs/30, docs/40).
     add_fact(the_list, 'Needs', one.needs or 'nothing')
+    -- **I el que aprofita si hi és** (1.0.10): `optional` no és cap motiu perquè no hi corri, i una fitxa que el posés a `Needs` diria
+    -- que l'app en depèn (docs/30, docs/40).
+    add_fact(the_list, 'Optional', one.optional or 'nothing')
     add_fact(the_list, 'Permissions', one.permissions or 'nothing')
     add_fact(the_list, 'Works here', yn(one.works_here))
     if not one.works_here and one.why ~= nil and one.why ~= '' then

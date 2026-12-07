@@ -370,6 +370,22 @@ page = (restored == 2 and bt.connected() and cfg.bt()) and 2 or 1
 if cfg.bt() then inform('the radio is already up, as it was left') end
 if page == 2 then inform('back to the pad: a device is connected') end
 
+-- **Obrir aquesta pàgina vol dir voler moure el cursor** (1.0.8, l'amo: *«La del mouse HID ha de fer el mateix amb el bt dev mouse on»*): the
+-- report of the pointer can be **off** from the Bluetooth page (`bt dev mouse off`), i una pàgina que mou un cursor amb el costat apagat no mou
+-- res i no ho diu enlloc. Aquí s'encén, i **es torna a apagar en marxar només si l'hem encès nosaltres** (docs/30, docs/50).
+--
+-- **I torna a passar quan la pàgina torna** d'una finestra d'alarma: el cos d'aquest fitxer torna a córrer i `on_close` hi ha deixat el
+-- costat com estava (docs/30, docs/60).
+local we_turned_the_mouse_on = false
+do
+  local asked, was = pcall(bt.mouse)
+  if asked and was ~= true then
+    local ok, now = pcall(bt.mouse, true)
+    we_turned_the_mouse_on = (ok and now == true)
+    if we_turned_the_mouse_on then inform('the pointer of this board is on, which is what this page sends') end
+  end
+end
+
 layout()
 paint(true)
 
@@ -385,7 +401,11 @@ end
 
 function on_pause() save_state() end
 function on_save() save_state() end
-function on_close() save_state() end
+function on_close()
+  save_state()
+  -- **I el costat del ratolí torna com estava si el va encendre aquesta pàgina** (1.0.8, docs/30, docs/50).
+  if we_turned_the_mouse_on then pcall(bt.mouse, false) end
+end
 
 -- **El bucle de la pàgina**: vint-i-cinc mil·lisegons és el que el vidre d'aquesta placa triga a donar un fotograma del dit, o sigui que
 -- el cursor de l'altre aparell es mou tan fi com el d'aquí. El que mira cada volta és el dit i, quan s'espera, si algú s'ha connectat.

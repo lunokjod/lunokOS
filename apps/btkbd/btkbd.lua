@@ -368,6 +368,23 @@ local function show_or_hide_the_band()
   end
 end
 
+-- **Obrir aquesta pàgina vol dir voler-hi escriure** (1.0.8, l'amo: *«Si l'app s'obre ha d'activar el bt dev keyboard on»*): the report of the
+-- keyboard can be **off** from the Bluetooth page (`bt dev keyboard off`), i una pàgina que envia tecles amb el costat apagat no escriu res i
+-- no ho diu enlloc —el que es veu és una app que no va—. Aquí s'encén, i **es torna a apagar en marxar només si l'hem encès nosaltres**:
+-- l'aparell que una persona ha configurat a l'app Bluetooth ha de continuar sent el seu (docs/30, docs/50).
+--
+-- **I torna a passar quan la pàgina torna** d'una finestra d'alarma, perquè el que es tanca i es torna a obrir és el cos d'aquest fitxer i
+-- `on_close` hi ha deixat el costat com estava (docs/30, docs/60).
+local we_turned_the_keyboard_on = false
+do
+  local asked, was = pcall(bt.keyboard)
+  if asked and was ~= true then
+    local ok, now = pcall(bt.keyboard, true)
+    we_turned_the_keyboard_on = (ok and now == true)
+    if we_turned_the_keyboard_on then inform('the keyboard of this board is on, which is what this page sends') end
+  end
+end
+
 layout()
 show_or_hide_the_band()
 paint(true)
@@ -386,6 +403,9 @@ function on_pause() save_state() end
 function on_save() save_state() end
 function on_close()
   save_state()
+  -- **I el costat del teclat torna com estava si el va encendre aquesta pàgina** (1.0.8): el que una persona ha apagat a l'app Bluetooth
+  -- no ho encén una altra pàgina i ho deixa encès (docs/30, docs/50).
+  if we_turned_the_keyboard_on then pcall(bt.keyboard, false) end
   -- **I el gir torna al sistema amb aquesta pàgina** (0.190.281): la que vingui després —la casa, una altra app— es troba el
   -- vidre com era quan aquesta es va obrir, i no un teclat apaïsat que ningú no ha demanat.
   if turned and ui.rotation() ~= turn_it_was then ui.rotation(turn_it_was) end

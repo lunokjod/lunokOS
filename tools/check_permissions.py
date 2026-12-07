@@ -210,16 +210,38 @@ def complain(apps_root):
         unknown_needs = [n for n in needs if n not in NEEDS]
         if unknown_needs:
             problems.append((name, "asks for hardware this system does not know: " + ", ".join(unknown_needs)))
+        # **El que l'app aprofita si hi és i de què no depèn** (1.0.10): `optional` is the hardware a page uses when the board has it and
+        # lives without when it has not —the receiver of the map is the first one—. It never refuses an app and it never satisfies a
+        # table on its own: a table that needs hardware has to have that hardware in `needs`, because a table that is there and whose
+        # hardware is not is a page that dies on a nil (docs/40).
+        optional = manifest.get("optional", [])
+        if not isinstance(optional, list):
+            problems.append((name, "has an optional that is not a list"))
+            optional = []
+        unknown_optional = [n for n in optional if n not in NEEDS]
+        if unknown_optional:
+            problems.append((name, "asks optionally for hardware this system does not know: " + ", ".join(unknown_optional)))
+        both = [n for n in optional if n in needs]
+        if both:
+            problems.append((name, "names in optional what it already needs: " + ", ".join(both)))
         # Una taula que hi és demana el seu maquinari, i un maquinari demanat ha de tenir la seva taula —que pot ser més d'una: la
         # capacitat `env` la porten `env` i `sensors` (docs/40).
         for table, need in sorted(TABLE_NEEDS.items()):
-            if table in said and need not in needs:
+            if table in said and need not in needs and need not in optional:
                 problems.append((name, "uses the `%s` table and does not declare `needs: [\"%s\"]`" % (table, need)))
         for need in needs:
             tables = [one for one, what in TABLE_NEEDS.items() if what == need]
             if tables and not any(one in said for one in tables):
                 problems.append(
                     (name, "declares the hardware `%s` and asks for none of its tables (%s)"
+                     % (need, ", ".join(sorted(tables))))
+                )
+        # I el que és opcional també ha de tenir la seva taula: un maquinari que l'app aprofita sense poder-lo preguntar no és res.
+        for need in optional:
+            tables = [one for one, what in TABLE_NEEDS.items() if what == need]
+            if tables and not any(one in said for one in tables):
+                problems.append(
+                    (name, "declares the optional hardware `%s` and asks for none of its tables (%s)"
                      % (need, ", ".join(sorted(tables))))
                 )
     return problems

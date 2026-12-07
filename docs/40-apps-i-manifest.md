@@ -213,6 +213,12 @@ Regles de validació, totes amb error clar i el nom del camp:
   tracta com el que és: `asks for hardware this system does not know`. **La llista no s'hereta de res**: la posa el
   manifest, i només per al que fa l'app inútil —una app que demana la taula `touch` també va amb les tecles, i `settings`
   i `shell` han de córrer a l'ATOM— (docs/30, docs/50).
+- **I el que aprofita si hi és no es diu `needs` sinó `optional`** (1.0.10): una llista de la mateixa mena que **no decideix res**.
+  `runs_here` no la mira, `needs_here` no la compta i la fitxa la diu a part del que la pàgina demana, perquè el que una
+  persona ha de saber és que l'app va igual sense allò. El primer que la porta és `map`, que fa servir el receptor si la placa
+  en té i que, si no, s'obre a la plaça de Catalunya i es deixa moure amb el dit (l'amo: *«L'app pot usar GPS, pero es
+  opcional»*). Un nom que no és d'aquest sistema, o un que ja és a `needs`, es refusa: dir dues vegades el mateix de dues
+  maneres és una fitxa que no se sap llegir (docs/40, docs/50).
 - **`esp32dev` és una placa pelada i no un comodí.** No porta cap botó, o sigui que una app
   que **necessita** tecles les ha de nomenar pel seu nom (`m5stack-atom`, `m5stack-paper`) i no pot
   dir `esp32`: el manifest diu on l'app **funciona**, i la família sencera inclouria una placa sense
@@ -571,6 +577,79 @@ peu d'una partida guanyada en una captura, que és com es va trobar el peu talla
 **La icona és una mina dibuixada** (0.190.76): `res/icon-source.png` és el dibuix de 448 × 448 —la bola amb les vuit
 puntes, la llum i el terra— i `res/icon.png` en surt amb `tools/make_icon.py` a 94 × 94, com la de la resta del disc
 (1 289 B).
+
+## El mapa: els trossos de l'OpenStreetMap a la targeta (1.0.10)
+
+L'amo: *«Fes una app que obtingui els tiles de OpenStreetMap, vull una app completa de GPS. Els tiles es guarden a l'SD i si cal,
+converteix-les al format mes adequat per carregar ràpid de l'SD»*, i després ho va precisar: *«quan he dit "vull una app completa de
+GPS" volia dir de navegació. L'app pot usar GPS, pero es opcional, per defecte, posa la posició a plaça catalunya»*. `apps/map` és la
+pàgina del món **per navegar**: un tros de mapa, l'escala del costat, la marca de la persona amb el rumb, i fins a quatre números a
+sota —on ets, com vas, on vas i què hi ha a la targeta—. **No és la pàgina del cel**: això és `apps/gps`, que diu la qualitat de la
+posició i el mapa del cel (docs/30).
+
+**Navegar és un doble toc** (1.0.10): el punt que es toca dues vegades es queda com a destinació, la marca es gira cap allà i el peu
+diu la distància en línia recta i el rumb (`> 1.2 km NE`), i a menys de vint-i-cinc metres diu `you are there`. Un altre doble toc
+damunt la mateixa destinació la treu. La distància és la de la semiesfera i el rumb el de la loxodromia —els de tota la vida, i no una
+recta en graus que a la latitud de casa es queda curta—, i la línia del mapa va a punts perquè una línia sencera es confondria amb un
+carrer. **No hi ha rutes per carretera**: això és un rumb i una distància, no un navegador que et diu on girar, i el motiu és que les
+rutes es demanen a un servidor i aquesta pàgina només demana dibuixos (docs/30, docs/40).
+
+**El receptor és opcional, i el manifest ho diu** (1.0.10): `needs` és `display` i `optional` és `gps`. Sense receptor —o sense fix
+encara— la pàgina s'obre a la **plaça de Catalunya de Barcelona** (41,387 °N, 2,170 °E, el lloc on camina l'emulador), el peu diu el
+nom del lloc en comptes de les coordenades, i el rumb i la distància es compten des del mig del mapa, que és el que el dit ha deixat.
+
+**El cau de la memòria, i la targeta que no es toca** (1.0.10, l'amo: *«hem d'aprofitar tots els recursos que tenim perqué el mapa es
+vegi el mes rápid possible»*): els trossos que s'han pintat es queden **descodificats** en un bloc de sessió de 30 forats (983 040 B,
+que és just sota el megabyte que un bloc pot tenir), i tornar a pintar el mapa és una còpia de la PSRAM i no una lectura de la targeta.
+Mesurat a l'emulador amb la targeta: **357 ms** la primera pintada d'una vista de dotze trossos, **28 ms** per cada tros que arriba, i
+**5 ms** una repintada amb el cau calent —que és el que passa quan el dit mou el mapa o quan la marca es mou—. El cau es nodreix de la
+targeta (una lectura per tros, `cv:image` a un canvas d'estadi fora de la pàgina i `cv:capture` al bloc) i **no de `fs.read`**: llegir
+32 KB per la porta de Lua costa **98 ms** —va en finestres de 512 B i cada finestra és una obertura— i és el primer que es va provar.
+
+**I el que s'ha baixat no s'esborra mai** (l'amo: *«mai esborris de l'SD el que s'ha descarregat... sempre que el tile s'hagi descarregat i
+guardat sense incidents»*): no hi ha cap sostre ni cap expulsió del disc, i el que el cau deixa anar és **memòria** i no fitxers. L'únic
+fitxer que aquesta pàgina esborra és un que **no té la mida d'un tros** —una descàrrega que va quedar a mitges— o un que s'ha demanat i
+no ha arribat; i un tros que el descodificador no pot pintar es pinta directament del fitxer i es queda a la targeta.
+
+**Els trossos només es demanen quan es veuen, i això és una regla i no una optimització** (docs/30 § `http`): el servidor de
+l'OpenStreetMap dona els seus trossos sense clau i demana a canvi que el client digui qui és i que no se'ls emporti tots. Per això
+la cua és **la del que es mira** —el tros més a prop del mig primer—, se'n baixa **un per torn** i no n'hi ha cap de per endavant
+que segueixi el dit. Un `403` o un `429` paren la cua mig minut i es diu al peu; un `E_NONET` també, perquè la ràdio es pot encendre
+amb la pàgina oberta i tornar-hi no costa res.
+
+**El tros que arriba es converteix una vegada i el PNG se'n va** (1.0.10): la baixada deixa `…/tiles/<z>/<x>/<y>.png`, el sistema el
+passa a `ICS1` de quatre bits amb `fs.pack` —`…/tiles/<z>/<x>/<y>.ics`, trenta-dos kilobytes— i el PNG s'esborra. El que es llegeix
+després de la targeta és **el que el vidre pren**, o sigui que pintar el mapa és una còpia i no un inflat per cada tros i per cada
+pintada. La porta és del sistema perquè descodificar, escalar i empaquetar no és cosa d'un fitxer de Lua, i el que l'app decideix és
+**on** va el dibuix i de quina mida (docs/30 § `fs.pack`, docs/46).
+
+**On viu**: a `/data/map/tiles/…`, i `/data` segueix el disc preferit, o sigui que amb una targeta els trossos són a la targeta i
+sense targeta són al flaix (docs/70). El peu diu sempre on són, perquè una targeta que no hi és i un flaix petit no s'assemblen. **El
+disc és la condició de la baixada**: per començar-ne cal un megabyte lliure i per seguir mig, i qui no hi cap ho llegeix en comptes
+de trobar-se la targeta plena.
+
+**El dit i el zoom**: un arrossegament mou el mapa i apaga el seguiment, una pinça el fa més gran o més petit, els dos quadres del
+cantó són el `+` i el `−`, el quadre de la diana torna a posar la persona al mig (i diu, ple o buit, si el mapa la segueix), un toc
+a qualsevol altre lloc també hi torna, i un **doble toc** fixa la destinació. El mapa només es repinta quan la persona el mou o quan la posició se n'ha anat més de
+vint-i-vuit píxels, i la franja de sota només quan les seves tres línies canvien: el paper és de tinta i el que diu el mateix no es
+torna a pintar (docs/30, docs/85).
+
+**La marca i el crèdit són de la llicència**: la marca és un punt negre amb un anell blanc i una ratlla cap a on va; el crèdit
+`(c) OpenStreetMap contributors` va al cantó del dibuix, que és on el mapa és, i el peu el repeteix quan encara no hi ha posició.
+L'OpenStreetMap és ODbL i els seus trossos demanen el nom de qui els ha fets.
+
+**Una imatge de la mateixa mida és una còpia de files** (1.0.10, i la pàgina del mapa és qui ho va fer veure): el pintor d'imatges
+recorria els seixanta-cinc mil píxels d'un tros de 256×256 amb una divisió i una branca a cada un —vint-i-cinc dels trenta mil·lisegons
+que costava un tros, mesurats— quan el tros **ja és** l'empaquetat que el vidre pren. Ara, quan les columnes són les de la imatge i el
+dibuix cau en un píxel parell, la fila va sencera amb un `memcpy`; la resta de casos fan el camí de sempre (docs/30, docs/75). L'app
+col·loca els trossos en un píxel parell a posta.
+
+**La icona és clipart i no un dibuix d'aquest fitxer** (1.0.10): el glif `map` de Font Awesome 5.15.4 amb el `map-marker-alt` a sobre
+—el mapa plegat i la gota de cap per avall—, amb el contorn del negre del vidre, el cos en gris clar, el marcador en gris fosc i el
+paper entre els dos, que és el mateix truc que la icona del temps fa entre el sol i el núvol. La primera versió era un dibuix de la
+casa i l'amo la va refusar amb aquestes paraules: *«l'icona no està gens alineada amb la resta d'icones. No te la personlitat de les
+altres»*. Es fa amb `tools/make_map_icon.py` (el mestre de 448 a `res/icon-source.png`) i `tools/make_icon.py` (els 94 que el
+llançador llegeix), com les cinc marques del panell i les lletres del rellotge (docs/45, docs/92).
 
 ## Una app sense pàgina: l'arc iris del Matrix (0.179.18)
 

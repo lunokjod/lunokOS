@@ -221,12 +221,29 @@ local function the_state()
 end
 
 -- **What the page is now**: whether it is stopped, and nothing else —the game is data and lives in `fs.data`— (docs/30).
+-- **I la demostració, que no es desa al fitxer, sí que es desa a la forma** (1.0.7): the file is the person's game —`save` skips a demo on
+-- purpose— i fins ara una alarma que apartava la pàgina matava la demostració i la tornava a començar. El pou i els números del CPU van a la
+-- **sessió `state`**, que és el que fa tornar la pàgina com era i s'esborra a cada arrencada de debò (l'amo: *«Revisa la resta d'apps per si
+-- tenen el mateix problema, per exemple Tetris»*, docs/30, docs/45).
 local function save_state()
   local block = the_state()
   if block == nil then return false end
 
+  local out = { kLayout, 'paused=' .. (paused and '1' or '0') }
+  if demo then
+    local rows = {}
+    for r = 1, Rows do
+      local row = {}
+      for c = 1, Cols do row[c] = cellAt(c, r) and '1' or '0' end
+      rows[#rows + 1] = table.concat(row)
+    end
+    out[#out + 1] = 'demo=1'
+    out[#out + 1] = string.format('game=%d %d %d %d %s', score, lines, level, levelBase, nextName)
+    out[#out + 1] = 'well=' .. table.concat(rows)
+  end
+
   block:clear()
-  block:write(0, kLayout .. '\npaused=' .. (paused and '1' or '0'))
+  block:write(0, table.concat(out, '\n'))
 
   return true
 end
@@ -1388,7 +1405,30 @@ if (shape ~= nil) and (shape.paused ~= nil) then paused = (shape.paused == '1') 
 -- en un altre lloc és pitjor que una de nova—, o sigui que qui la fa néixer és aquesta ratlla. Sense ella, una placa que havia
 -- desat una partida l'obria **sense cap peça**: el pou es quedava quiet per sempre i no hi havia res a fer-hi (vist a l'emulador,
 -- amb el `game.txt` d'una partida anterior a `/data/tetris`) (docs/45).
-if not load() then newGame() else spawn() end
+-- **I una demostració torna a ser la mateixa demostració** (1.0.7): the CPU's game was in the `state` when the page stepped aside, so the
+-- well, the numbers and the piece that was coming are read back from there and the falling piece is born again —the same rule the saved
+-- game follows one line below— (docs/30, docs/45).
+local came_back_as_a_demo = false
+if (shape ~= nil) and (shape.demo == '1') and (shape.well ~= nil) and (shape.game ~= nil) then
+  local s, l, lv, base, next_one = shape.game:match('^(%-?%d+) (%d+) (%d+) (%-?%d+) (%a+)$')
+  if s ~= nil and #shape.well == Rows * Cols then
+    score, lines, level, levelBase = tonumber(s), tonumber(l), tonumber(lv), tonumber(base)
+    nextName, lastPiece = next_one, nil
+    well = {}
+    for r = 1, Rows do
+      for c = 1, Cols do
+        if shape.well:sub((r - 1) * Cols + c, (r - 1) * Cols + c) == '1' then setCell(c, r, true) end
+      end
+    end
+    over = false
+    demo = true
+    came_back_as_a_demo = true
+    spawn()
+  end
+end
+if not came_back_as_a_demo then
+  if not load() then newGame() else spawn() end
+end
 
 measure(W, H)
 

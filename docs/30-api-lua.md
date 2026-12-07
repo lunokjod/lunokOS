@@ -589,7 +589,7 @@ llegís caminant `/apps` seria un segon lector del mateix fitxer.
 | `apps.list()` | taula de cadenes | **Els noms de la porta i res més**: un `id` per app, en l'ordre que el disc els dona. **No obre cap manifest**, o sigui que és el que un llançador pot ensenyar de seguida —el nom amb una icona genèrica— i el que arriba abans que el disc tregui res |
 | `apps.opener(name)` | `id, commutadors` o `nil, error` | **Qui obre un fitxer, preguntat als manifests** (0.190.257): l'`id` de l'app que diu que obre l'extensió de `name` i els commutadors que aquella app demana quan un navegador li dona un fitxer (`opensArgs`, que és com l'`Editor` diu `-ro` sense que el navegador sàpiga què és un editor), o `nil` i la frase que nomena l'extensió que ningú no vol. **L'extensió es llegeix de l'últim punt i en minúscules**, o sigui que una targeta escrita en un ordinador (`FOTO.PNG`) és la mateixa mena de fitxer aquí que allà; **guanya la primera app que la demana**, en l'ordre de la porta, perquè dues apps que obren `.txt` és una decisió que algú va prendre posant-hi primer la que vol; i **un nom amagat no té obridor a posta**: el `.foto.png.cache.ics` del costat d'una foto és una miniatura i obrir-lo seria oferir el cau com si fos el fitxer. És la pregunta del vell `paperos.opener` i viu al sistema pel mateix motiu que `apps.info`: els manifests són de la porta, i un segon lector és el que s'equivoca (docs/40, docs/45) |
 | `apps.judge(text[, id])` | `true` o `false, why` | **Si aquesta placa pot córrer un manifest que no és al disc** (1.0.5): el text sencer d'un `manifest.json` passa pel mateix lector i les mateixes tres comprovacions que una app de `/apps` —les plaques, les taules i el maquinari—, i el que torna és la resposta del sistema i no una segona opinió. La botiga és qui el fa servir abans d'instal·lar res (docs/40, docs/41) |
-| `apps.info(id)` | taula o `nil, error` | **El manifest d'aquella app**, llegit quan l'app ho demana: `{id, title, icon, version, launcher, card, works_here}`. `icon` és **el camí que el disc contesta** (`/apps/<id>/res/icon.png`), o `""` si el manifest no en nomena cap; `version` és el `"version"` del manifest tal com l'escriu (`"0.2.0"`), o `""` si no en porta (0.189.22: és el número que deixa saber a un llançador que la cel·la que té guardada és d'una app d'abans); `launcher` és el `"launcher": true`; `card` diu de quin disc ha sortit i `works_here` si aquesta placa la pot arrencar. El no diu per què (`E_INVAL`): un nom que la porta no té, o un manifest que aquest sistema no llegeix; **i des de la 1.0.5 porta `why` (la frase quan no hi corre), `needs` i `permissions` del manifest i la resta de la fitxa** (`boards`, `author`, `entry`, `description`), perquè cap pàgina de detall hagi de tornar a obrir el manifest |
+| `apps.info(id)` | taula o `nil, error` | **El manifest d'aquella app**, llegit quan l'app ho demana: `{id, title, icon, version, launcher, card, works_here}`. `icon` és **el camí que el disc contesta** (`/apps/<id>/res/icon.png`), o `""` si el manifest no en nomena cap; `version` és el `"version"` del manifest tal com l'escriu (`"0.2.0"`), o `""` si no en porta (0.189.22: és el número que deixa saber a un llançador que la cel·la que té guardada és d'una app d'abans); `launcher` és el `"launcher": true`; `card` diu de quin disc ha sortit i `works_here` si aquesta placa la pot arrencar. El no diu per què (`E_INVAL`): un nom que la porta no té, o un manifest que aquest sistema no llegeix; **i des de la 1.0.5 porta `why` (la frase quan no hi corre), `needs` i `permissions` del manifest i la resta de la fitxa** (`boards`, `author`, `entry`, `description`), perquè cap pàgina de detall hagi de tornar a obrir el manifest. **I des de la 1.0.10, `optional`**: el maquinari que la pàgina aprofita si la placa el té i de què no depèn —el receptor del mapa—, que no és cap motiu perquè `works_here` digui que no (docs/40) |
 
 **Per què són dues crides i no una** (0.154.0): una pàgina que espera tots els manifests i totes les imatges abans
 d'ensenyar res arriba tard, i una app lenta o un manifest trencat atura les altres. Amb les dues, el llançador dibuixa
@@ -1761,6 +1761,10 @@ Una pàgina, i prou: una crida, una promesa, i la resposta és el codi d'estat i
   amb `fs.write` —el seu `/data/<id>/`—, i el prompt, a qualsevol disc muntat escrivible (docs/70).
   Un camí que no és d'un disc d'aquesta placa refusa la petició amb `E_UNAVAIL` abans de demanar res
   al servidor.
+- **Cada pàgina diu qui la demana** (1.0.10): el client de la placa porta un `User-Agent` de tot el sistema —`lunokOS (ESP32;
+  +https://github.com/lunokjod/lunokOS)`— i no un de cada app, i l'emulador fa servir el mateix nom amb el seu `curl`. És el que
+  demana un servei que dona les seves dades sense clau —els trossos de l'OpenStreetMap són el cas que el va fer posar— i el que
+  fa que les peticions d'aquesta placa no es confonguin amb les de qualsevol (docs/40, docs/50, docs/85).
 - **El TLS no es pot desactivar i cap certificat viu al repositori**: la placa fa servir el paquet
   d'autoritats que porta el build d'Arduino, i un servidor que no hi és sota rebota amb `E_TLS`
   (docs/50).
@@ -1819,6 +1823,7 @@ memòria quan hi cap.
 | `fs.stat(path)` | taula o `nil, error` | `{type, size, mtime}` |
 | `fs.mkdir(path)` / `fs.remove(path)` / `fs.rename(a, b)` | — | El model de permisos dels fitxers no existeix encara i avui escriure el decideix el terreny de l'app, no el manifest: l'únic permís que hi ha és `admin` a la llista del manifest, que és una taula de crides i no un dret sobre el disc (0.189.99, docs/40) |
 | `fs.format(path)` | `{erased}` o `nil, error` | **Buida el volum on viu el camí** (0.171.0, i la flash des de la 0.171.1): cada fitxer i cada carpeta de la seva arrel, i `erased` diu quants n'han anat. A `/nvs` esborra **totes les claus** del magatzem; a `/sd` deixa la targeta buida i **amb el seu FAT**, i a `/littlefs` buida la flash del sistema i li deixa el seu superblock, perquè el que s'esborra és el contingut i no el sistema de fitxers. El camí ha de ser un volum i no una carpeta (docs/70) |
+| `fs.pack(path, to[, side])` | enters o `nil, error` | **Una foto convertida al format del vidre, on l'app digui** (1.0.10): el sistema descodifica el fitxer, l'encaixa en un quadre de `side` píxels de costat (`256` si no es diu, i mai més de 256) i l'escriu **a `to`** com el mateix `ICS1` de quatre bits que el vidre pren i que `ui.image`/`canvas:image` pinten sense descodificar res. Torna els bytes escrits. **No és `fs.thumbnail`**: un cau viu al costat de la seva foto i mai és la foto mateixa, i això va exactament on se li diu **encara que la foto ja tingui la mida del quadre** —el que es demana és l'empaquetament i no un dibuix més petit—. És el que fa que un tros del mapa sigui una còpia de la targeta i no una descompressió a cada pintada (docs/40, docs/46, docs/70) |
 | `fs.open(path[, mode])` | objecte fitxer | `mode`: `"r"`, `"w"`, `"a"`, `"r+"` |
 | `fs.read(path[, max])` | cadena o `nil, error` | El fitxer sencer, o com a molt `max` bytes |
 | `fs.read_at(path, offset, len)` | cadena o `nil, error` | Accés aleatori sense obrir |
@@ -1828,7 +1833,8 @@ memòria quan hi cap.
 | `fs.thumbnail(path[, max])` | camí o `nil, error` | **La cara d'un fitxer, feta pel sistema** (0.192.38, l'amo: *«no han de ser les apps qui facin els thumbnails, sinó el sistema. Que revisi si hi ha thumbnail i si no hi ha, el genera»*): el camí del cau que hi ha **al costat** de la foto —`.<nom>.cache.ics`, un `ICS1` de quatre bits per píxel— i, si no hi és, el sistema l'escriu abans de contestar; o **el camí de la foto mateixa** quan ja és tan petita com una cara. `max` és el costat més llarg del cau, `64` si no es diu i `256` com a sostre. **L'app no escala, no codifica i no escriu res**: diu quin fitxer dibuixa i rep una foto que `ui.image` sap pintar, i així la icona d'un fitxer pot ser el fitxer. Un cau que hi és i és sencer **no s'escriu**, l'espai es pregunta **abans** d'escalar i una escriptura que falla **esborra** el que ha deixat; el cap del fitxer es llegeix abans que el fitxer sencer, o sigui que un text o un llibre es refusen amb mig kilobyte. El que s'escriu és **del sistema** i no de l'app, com el cau d'un llibre (docs/46, C11, docs/70) |
 
 **Avui hi ha** `fs.open`, `fs.list`, `fs.stat`, `fs.read`, `fs.read_at`, `fs.write`, `fs.mkdir`,
-`fs.remove`, `fs.rename`, `fs.format`, `fs.data`, `fs.mounts`, `fs.space`, `fs.thumbnail` i `fs.cfg`.
+`fs.remove`, `fs.rename`, `fs.format`, `fs.data`, `fs.mounts`, `fs.space`, `fs.thumbnail`, `fs.pack` i
+`fs.cfg`.
 
 De l'**objecte fitxer** (`f = fs.open(path[, "r"|"w"|"a"|"r+"])`):
 
@@ -2823,6 +2829,13 @@ d'aparició: **un canvas fet després queda al davant** del que ja hi era.
 - **Un canvas té vora.** El que es dibuixa fora de la seva mida **no es pinta** —ni al canvas ni al pare,
   ni a la pàgina— i un rectangle més gran que el canvas queda tallat a la vora. És el mateix que fa un
   text amb la caixa on no pot entrar (`docs/50`).
+- **Una imatge que es dibuixa a la seva pròpia mida es copia per files** (1.0.10): `cv:image(x, y, camí, 256, 256)` d'una imatge de
+  256×256 no recorre els píxels un a un —el tros d'un mapa ja és el que el vidre pren i el bucle costava vint-i-cinc mil·lisegons—; la
+  fila sencera va d'una tirada quan el dibuix cau en un píxel parell, i la resta de mides fan l'escalat de sempre (docs/75).
+- **I una imatge pot començar fora del canvas** (1.0.10): `cv:image(-118, -47, camí, 256, 256)` pinta el tros que cau dins i
+  deixa la resta a la vora, com qualsevol altra primitiva. Abans el pont de Lua refusava un `x` o un `y` negatiu amb `E_INVAL` i
+  la imatge **no es pintava sencera**, o sigui que un mosaic de trossos iguals al mapa perdia tota la fila de dalt i tota la
+  columna de l'esquerra (l'app `map`, docs/40). El sostre de 4096 píxels de costat hi continua sent.
 - **El que costa és el que ha canviat.** Un canvas recorda què ha pintat des de l'última composició, i el
   pare només copia això: un canvas que no ha pintat res **no costa res**, i un text sobre una imatge no
   necessita cap transparència ni cap màscara (docs/90).

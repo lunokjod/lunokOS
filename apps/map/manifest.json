@@ -1,0 +1,12 @@
+{
+  "title": "Map",
+  "author": "@lunokjod",
+  "version": "0.1.0",
+  "entry": "map.lua",
+  "icon": "res/icon.png",
+  "boards": ["lilygo-t5s3-epaper-pro"],
+  "permissions": ["cfg", "console", "fs", "gps", "http", "sys", "touch", "ui"],
+  "needs": ["display"],
+  "optional": ["gps"],
+  "description": "The world on the ink, to navigate with: a piece of OpenStreetMap with the scale, the course of the person and a destination that a double tap fixes, with the distance and the bearing left under it. It opens at Placa de Catalunya when the board has no receiver or the sky has not answered yet, and the receiver is optional. Every tile that arrives is converted once to the four-bit packing the glass takes and the PNG is thrown away, so the card carries copies and not decompressions, and they live on the card when there is one. A tile that is already on the disk is not asked of the network."
+}

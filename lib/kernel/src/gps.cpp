@@ -3,11 +3,14 @@
 #include "kernel/gps.h"
 
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "hal/civil.h"
 #include "hal/log.h"
 #include "kernel/cfg.h"
+#include "kernel/vfs.h"
 #include "kernel/meter.h"
 #include "pal/pal.h"
 
@@ -223,7 +226,103 @@ void poll() {
   }
 }
 
+// **El registre de la posició, que és del sistema i no d'una app** (1.0.9, l'amo: *«Les coordenades obtingudes pel GPS s'han de
+// guardar al SD amb l'hora. Això ho ha de fer el sistema no una app. Es passiu, no fa crides al GPS, quan qualsevol app demana el
+// GPS el sistema aprofita per obtenir la posició i guardar-la junt amb l'hora en un log de text a l'SD, abans d'enviar-ho a l'app
+// lua»*): the line is written here —in the one door every app asks through— and **before the answer leaves**, o sigui que el que
+// una app llegeix i el que la targeta té no poden discrepar. **Una línia per posició i no una per pregunta**: the same place asked
+// twice is the same place, and a log that grows with the clock instead of with the journey is a log nobody can read (docs/30,
+// docs/50, docs/70).
+const char kThePositionLog[] = "/sd/logs/gps.log";
+// L'última que s'ha desat, en la memòria i no al disc: el fitxer només es llegeix quan la placa arrenca, i el que es compara és
+// el que s'ha escrit en aquesta encesa (docs/75).
+bool g_position_saved = false;
+int32_t g_position_lat_e7 = 0;
+int32_t g_position_lon_e7 = 0;
+
+// **L'última línia del registre, llegida una vegada a l'arrencada** (1.0.9): after a restart the first fix of a place is the same place
+// the card already ends with, i una línia que ja hi era no s'hi torna a posar. Es llegeixen els últims noranta-sis bytes i no el fitxer:
+// un registre de mesos no s'ha de llegir sencer per una línia (docs/70, docs/75).
+void read_the_last_position(hal::IStorage* storage, const char* rel) {
+  hal::Stat info;
+  if (!storage->stat(rel, info) || info.size == 0) return;
+  const uint32_t want = 96;
+  const uint32_t from = (info.size > want) ? (info.size - want) : 0;
+  hal::FileSlot slot;
+  if (!storage->open(rel, hal::OpenMode::kRead, slot)) return;
+  char buf[96];
+  int32_t got = 0;
+  if (storage->seek(slot, from)) got = storage->read(slot, buf, sizeof(buf));
+  (void)storage->close(slot);
+  if (got <= 0) return;
+  size_t end = static_cast<size_t>(got);
+  while (end > 0 && (buf[end - 1] == '\n' || buf[end - 1] == '\r')) --end;
+  size_t start = end;
+  while (start > 0 && buf[start - 1] != '\n') --start;
+  char text[96];
+  const size_t n = end - start;
+  if (n == 0 || n >= sizeof(text)) return;
+  memcpy(text, buf + start, n);
+  text[n] = '\0';
+  // La línia es `<hora> <latitud> <longitud> <satellits>`: el que es compara son els dos numeros del mig.
+  char* first = strchr(text, ' ');
+  if (first == nullptr) return;
+  char* after_lat = nullptr;
+  char* after_lon = nullptr;
+  const double lat = strtod(first + 1, &after_lat);
+  if (after_lat == nullptr || after_lat == first + 1) return;
+  const double lon = strtod(after_lat, &after_lon);
+  if (after_lon == nullptr || after_lon == after_lat) return;
+  g_position_lat_e7 = static_cast<int32_t>(llround(lat * 10000000.0));
+  g_position_lon_e7 = static_cast<int32_t>(llround(lon * 10000000.0));
+  g_position_saved = true;
+}
+
+void note_the_position(const hal::GpsFix& fix) {
+  if (!fix.valid) return;
+  if (g_position_saved && fix.lat_e7 == g_position_lat_e7 && fix.lon_e7 == g_position_lon_e7) return;
+  hal::IStorage* storage = nullptr;
+  char dir[96];
+  if (!vfs::resolve("/sd/logs", storage, dir, sizeof(dir)) || storage == nullptr) return;
+  (void)storage->mkdir(dir);
+  char rel[96];
+  if (!vfs::resolve(kThePositionLog, storage, rel, sizeof(rel)) || storage == nullptr) return;
+  hal::FileSlot slot;
+  if (!storage->open(rel, hal::OpenMode::kAppend, slot)) return;
+  // **L'hora és la de la placa**, que és la que el cel ha posat si la persona ho va demanar: una línia amb l'època en segons la
+  // converteix `time.date` d'una app, i una placa sense hora diu un guió abans que un zero que sembla el 1970 (docs/30, docs/60).
+  int64_t epoch_s = 0;
+  if (hal::IClock* clock = hal::platform().clock()) epoch_s = clock->epoch_ms() / 1000;
+  char when[24];
+  if (epoch_s > 0) {
+    snprintf(when, sizeof(when), "%lld", static_cast<long long>(epoch_s));
+  } else {
+    snprintf(when, sizeof(when), "-");
+  }
+  // **Els graus amb set decimals**, que és la precisió amb què el receptor els dona: `41.3874000 2.1700500`. **El signe va
+  // amb els graus i el valor absolut es fa una vegada**: `int32_t` és un `long` en aquest xip, o sigui que el format es diu amb
+  // el que és i no amb el que sembla (docs/50, docs/80).
+  const int32_t lat = (fix.lat_e7 < 0) ? -fix.lat_e7 : fix.lat_e7;
+  const int32_t lon = (fix.lon_e7 < 0) ? -fix.lon_e7 : fix.lon_e7;
+  char line[96];
+  const int made = snprintf(line, sizeof(line), "%s %s%ld.%07ld %s%ld.%07ld %u\n", when, (fix.lat_e7 < 0) ? "-" : "",
+                            static_cast<long>(lat / 10000000), static_cast<long>(lat % 10000000),
+                            (fix.lon_e7 < 0) ? "-" : "", static_cast<long>(lon / 10000000),
+                            static_cast<long>(lon % 10000000), static_cast<unsigned>(fix.satellites_used));
+  if (made > 0 && static_cast<size_t>(made) < sizeof(line)) {
+    if (storage->write(slot, line, static_cast<uint32_t>(made)) > 0) {
+      g_position_saved = true;
+      g_position_lat_e7 = fix.lat_e7;
+      g_position_lon_e7 = fix.lon_e7;
+    }
+  }
+  (void)storage->close(slot);
+}
+
 bool fix(hal::GpsFix& out) {
+  // **Abans de la resposta i no després** (1.0.9): the card has the position the moment the app does, i una app que llegeix el
+  // registre tot seguit el troba al dia (docs/30, docs/50).
+  note_the_position(g_fix);
   out = g_fix;
   return g_fix.valid;
 }
@@ -268,6 +367,16 @@ bool boot(hal::IPlatform& platform) {
   }
   luabind::set_gps_ops(ops);
   if (g_gps == nullptr) return false;
+  // **I el que la targeta ja te es llegeix ara i no a cada pregunta** (1.0.9, l'amo: *«No guardis informacio duplicada. Si la posicio
+  // anterior es la mateix que ara, no la guardis»*): the last line of the log is the place the board left, o sigui que la primera
+  // posicio d'aquesta encesa no la torna a escriure si es la mateixa (docs/50, docs/70).
+  {
+    hal::IStorage* storage = nullptr;
+    char rel[96];
+    if (vfs::resolve(kThePositionLog, storage, rel, sizeof(rel)) && storage != nullptr) {
+      read_the_last_position(storage, rel);
+    }
+  }
   // **I si la persona va dir que el rellotge es creu el cel, el mòdul s'encén a l'arrencada** (0.192.63): una placa que ha de
   // preguntar l'hora no ha d'esperar que algú obri una pàgina (docs/30, docs/60).
   if (cfg::gps_sync()) (void)turn_on();

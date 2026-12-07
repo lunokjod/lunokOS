@@ -2503,6 +2503,33 @@ int l_fs_thumbnail(lua_State* L) {
   return 1;
 }
 
+// **fs.pack(path, to[, side]): a picture packed the way the glass takes it** (1.0.10). The app names a picture and the path it wants the
+// packed one at, and the system decodes it, fits it into `side` pixels a side (256 when it is not said, and never more than that) and
+// writes the four-bit packing. It answers how many bytes were written. It is what keeps a tile of the map a copy instead of an inflation
+// each time the page is drawn (docs/30, docs/46, docs/70).
+int l_fs_pack(lua_State* L) {
+  const char* path = luaL_checkstring(L, 1);
+  const char* to = luaL_checkstring(L, 2);
+  const lua_Integer side = luaL_optinteger(L, 3, 256);
+  if (side <= 0 || side > 256) {
+    return push_nil_error(L, "E_INVAL", "a packed picture is one to two hundred and fifty-six pixels a side");
+  }
+  if (g_file_ops.pack == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this system cannot pack a picture");
+  }
+  const char* why = nullptr;
+  if (!g_file_ops.pack(path, to, static_cast<int32_t>(side), why)) {
+    return push_nil_error(L, "E_INVAL", (why != nullptr) ? why : "the picture could not be packed");
+  }
+  int64_t bytes = 0;
+  if (g_file_ops.size != nullptr) {
+    FsError err = FsError::kOk;
+    bytes = g_file_ops.size(to, err);
+  }
+  lua_pushinteger(L, static_cast<lua_Integer>(bytes));
+  return 1;
+}
+
 // fs.cfg([unit]): where this app's settings go, and how to move them.
 //
 // With no argument it answers a table {unit=..., dir=...}: the unit behind /cfg ("sd" or
@@ -2887,6 +2914,8 @@ int l_apps_info(lua_State* L) {
   lua_setfield(L, -2, "boards");
   lua_pushstring(L, info.needs);
   lua_setfield(L, -2, "needs");
+  lua_pushstring(L, info.optional);
+  lua_setfield(L, -2, "optional");
   lua_pushstring(L, info.permissions);
   lua_setfield(L, -2, "permissions");
   lua_pushstring(L, info.author);
@@ -5537,7 +5566,7 @@ int l_ui_image(lua_State* L) {
   }
   const char* code = nullptr;
   const char* reason = nullptr;
-  if (!g_ui_ops.image(0, static_cast<uint16_t>(x), static_cast<uint16_t>(y), static_cast<uint16_t>(w),
+  if (!g_ui_ops.image(0, static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<uint16_t>(w),
                       static_cast<uint16_t>(h), path, mode, mask, code, reason)) {
     return push_nil_error(L, (code != nullptr) ? code : "E_INVAL",
                           (reason != nullptr) ? reason : "the picture was not drawn");
@@ -10674,12 +10703,15 @@ int l_canvas_image(lua_State* L) {
   // the pixels the picture calls transparent as the canvas had them, and `canvas:image(x, y, path, w, h)` paints the white of
   // a PNG's alpha over them as it always did (docs/30).
   const bool mask = (lua_gettop(L) >= 8) && (lua_toboolean(L, 8) != 0);
-  if (x < 0 || y < 0 || x > 4096 || y > 4096 || w < 0 || h < 0 || w > 4096 || h > 4096) {
+  // **A picture may hang off the canvas** (1.0.10, and the map is what asked for it): a tile bigger than the page is drawn from a
+  // negative corner and the canvas cuts it like it cuts a rectangle, which is what docs/30 says about a canvas with an edge. What is
+  // still refused is a size out of every bound, because a picture of sixty thousand pixels is a number that is wrong.
+  if (x < -4096 || y < -4096 || x > 4096 || y > 4096 || w < 0 || h < 0 || w > 4096 || h > 4096) {
     return push_nil_error(L, "E_INVAL", "a picture is up to 4096 pixels a side");
   }
   const char* code = nullptr;
   const char* reason = nullptr;
-  if (!g_ui_ops.image(canvas->slot, static_cast<uint16_t>(x), static_cast<uint16_t>(y), static_cast<uint16_t>(w),
+  if (!g_ui_ops.image(canvas->slot, static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<uint16_t>(w),
                       static_cast<uint16_t>(h), path, mode, mask, code, reason)) {
     return push_nil_error(L, (code != nullptr) ? code : "E_INVAL",
                           (reason != nullptr) ? reason : "the picture was not drawn");
@@ -16234,6 +16266,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "mounts", l_fs_mounts);
     set_function(L, "space", l_fs_space);
     set_function(L, "thumbnail", l_fs_thumbnail);
+    set_function(L, "pack", l_fs_pack);
     set_function(L, "cfg", l_fs_cfg);
     lua_setglobal(L, "fs");
   }
