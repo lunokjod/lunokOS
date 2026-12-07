@@ -188,5 +188,10 @@ bool available() { return g_a2dp != nullptr && g_a2dp->available(); }
 
 bool last_refusal_was_memory() { return (g_a2dp != nullptr) && g_a2dp->last_refusal_was_memory(); }
 
+// **El so que surt, comptat pel driver** (1.0.2): the data callback of the source counts every buffer it fills, i el llum de la placa
+// pregunta aquest número cada torn per saber si hi ha dades passant. **No és un comptador del nucli**: el que compta és qui omple el
+// buffer, que és l'única cosa que sap si el so va de debò (docs/30, docs/50).
+uint32_t fed_calls() { return (g_a2dp != nullptr) ? g_a2dp->fed_calls() : 0; }
+
 }  // namespace a2dp
 }  // namespace kernel

@@ -136,7 +136,21 @@ struct AppInfo {
   char icon[96];
   bool launcher;    // the app says `"launcher": true`: a launcher's grid does not list it
   bool on_card;     // which half of the door answered
-  bool works_here;  // false when the app names another board: it is listed, and starting it is refused with the reason
+  // **Si aquesta placa el pot córrer** (1.0.0, i amb el maquinari des de la 1.0.5): the app names this board, this build makes
+  // every table it asks for and the board has the hardware it wants. **`why` és la frase quan no**: vuida quan sí (docs/40).
+  bool works_here;
+  char why[96];
+  // **El que la fitxa demana** (1.0.5): les tres llistes tal com el manifest les escriu, amb les comes entremig, perquè una pàgina
+  // que les vol dir no hagi de tornar a llegir el manifest —i no pugui dir una cosa que el sistema no ha dit— (docs/30, docs/40).
+  char boards[96];
+  char needs[96];
+  char permissions[192];
+  // **I la resta del manifest que una pàgina de detall ensenya** (1.0.5): the author, the entry file and the sentence were read from
+  // the file by the App info page with a parser of its own —a second reader of the same file, which is exactly what this door exists to
+  // avoid—, o sigui que ara viatgen amb la resposta i la pàgina no obre cap manifest (docs/30, docs/40).
+  char author[32];
+  char entry[48];
+  char description[160];
 };
 
 // Return false to stop the walk.
@@ -158,6 +172,10 @@ struct AppsOps {
   // the one that goes wrong (docs/30, docs/40, docs/45).
   bool (*opener)(const char* name, char* id, size_t id_cap, char* flags, size_t flags_cap, char* why,
                  size_t why_cap);
+  // **Si un manifest que no és al disc corre aquí** (1.0.5): Moonlight baixa el manifest d'una app del dipòsit abans d'instal·lar-la,
+  // i la pregunta que ha de fer és la mateixa que el nucli es fa per una app del disc, amb la mateixa resposta i les mateixes
+  // paraules. False només quan el text no és un manifest que aquest sistema llegeixi (docs/40, docs/41).
+  bool (*judge)(const char* text, size_t len, const char* id, bool& runs, char* why, size_t why_cap);
 };
 
 void set_apps_ops(const AppsOps& ops);

@@ -2879,7 +2879,46 @@ int l_apps_info(lua_State* L) {
   lua_setfield(L, -2, "card");
   lua_pushboolean(L, info.works_here ? 1 : 0);
   lua_setfield(L, -2, "works_here");
+  // **I el que demana, i el perquè quan no hi corre** (1.0.5): the three lists of the manifest as it writes them and the sentence of
+  // the system when the answer is no, so that a page of details says exactly what `apps info` says (docs/30, docs/40).
+  lua_pushstring(L, info.why);
+  lua_setfield(L, -2, "why");
+  lua_pushstring(L, info.boards);
+  lua_setfield(L, -2, "boards");
+  lua_pushstring(L, info.needs);
+  lua_setfield(L, -2, "needs");
+  lua_pushstring(L, info.permissions);
+  lua_setfield(L, -2, "permissions");
+  lua_pushstring(L, info.author);
+  lua_setfield(L, -2, "author");
+  lua_pushstring(L, info.entry);
+  lua_setfield(L, -2, "entry");
+  lua_pushstring(L, info.description);
+  lua_setfield(L, -2, "description");
   return 1;
+}
+
+// **`apps.judge(text)`** (1.0.5): the manifest of an app that is not on this disk, judged by the system. **Moonlight is the one that
+// asks**: the manifest of the repository arrives as a file and nothing of it is on the disks, i el que la botiga no pot fer és
+// decidir-ho amb les seves paraules —una segona còpia del judici és una segona resposta— (docs/30, docs/40, docs/41).
+// Answers `true` when this board can run it, and `false, why` when it cannot or when the text is not a manifest of this system.
+int l_apps_judge(lua_State* L) {
+  size_t len = 0;
+  const char* text = luaL_checklstring(L, 1, &len);
+  if (g_apps_ops.judge == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this system cannot judge a manifest");
+  }
+  const char* id = luaL_optstring(L, 2, "manifest");
+  bool runs = false;
+  char why[96];
+  why[0] = '\0';
+  if (!g_apps_ops.judge(text, len, id, runs, why, sizeof(why))) {
+    return push_nil_error(L, "E_INVAL", (why[0] != '\0') ? why : "that manifest cannot be read");
+  }
+  lua_pushboolean(L, runs ? 1 : 0);
+  if (runs) return 1;
+  lua_pushstring(L, why);
+  return 2;
 }
 
 // **`apps.opener(name)`: who opens this file, asked to the manifests** (0.190.257, the old browser's `paperos.opener`).
@@ -7188,7 +7227,12 @@ int l_label_draw(lua_State* L) {
   const int valign = (strcmp(valign_text, "bottom") == 0) ? 2 : ((strcmp(valign_text, "middle") == 0) ? 1 : 0);
   lua_pop(L, 1);
   lua_getfield(L, -1, "lines");
-  int lines = static_cast<int>(lua_tointeger(L, -1));
+  // **Una label que no diu res és d'una línia** (1.0.4): `lua_tointeger` d'un camp que no hi és dona zero, i al kernel zero vol dir
+  // «tantes files com en calguin» —o sigui que tota label d'aquest sistema feia wrap sense que ningú ho hagués demanat, quan el
+  // kernel diu que **una és el default** i que zero és el que una app demana a posta (`home_eink` és l'única que ho fa). El que es
+  // veia era un nom de xarxa partit en dues línies dins d'una fila d'una (l'amo: *«el text es massa gran per el tamany de les
+  // cel.les»*, docs/30, docs/90).
+  int lines = lua_isnumber(L, -1) ? static_cast<int>(lua_tointeger(L, -1)) : 1;
   if (lines < 0) lines = 0;
   if (lines > 8) lines = 8;
   lua_pop(L, 1);
@@ -16247,6 +16291,7 @@ void seal_globals(lua_State* L) {
     lua_createtable(L, 0, 3);
     set_function(L, "list", l_apps_list);
     set_function(L, "info", l_apps_info);
+    set_function(L, "judge", l_apps_judge);
     set_function(L, "opener", l_apps_opener);
     lua_setglobal(L, "apps");
   }

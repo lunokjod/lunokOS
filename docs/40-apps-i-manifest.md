@@ -187,9 +187,12 @@ Regles de validació, totes amb error clar i el nom del camp:
 - `entry` ha d'existir i no pot sortir del directori de l'app (ni `..` ni camins absoluts). Es
   comprova a l'escaneig, no a `run`: una app que no es pot obrir **no surt a `apps`**, i el log diu
   `[W][APPS] <id> has no entry file (<camí>)`. Una app llistada que després no arrenca seria una mentida.
-- `boards` diu on funciona l'app. Cada nom és una placa (`m5stack-atom`) o una **família**
-  (`esp32`, que vol dir qualsevol placa d'aquest xip), i l'app corre si la placa actual hi surt pel
-  seu nom o pel de la seva família. Si no hi surt, **l'app no desapareix**: `apps` la llista amb què
+- **Cada nom de `boards` és una placa i prou** (1.0.5, l'amo: *«"esp32" es massa generic»*): `m5stack-atom`,
+  `m5stack-atom-matrix`, `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala` i `esp32dev`. Fins a la 1.0.4 un
+  manifest podia dir la família (`esp32`) i volia dir qualsevol placa del xip, i el que això feia era que una app que
+  només té sentit en un vidre i una que vol un LED diguessin el mateix. Una app que va a totes les plaques del xip les
+  nomena les sis, i el detall del que **necessita** el diuen `permissions` i `needs` (vegeu més avall). L'app corre si
+  la placa actual hi surt pel seu nom. Si no hi surt, **l'app no desapareix**: `apps` la llista amb què
   necessita (`[needs m5stack-atom-matrix]`), `run` la refusa **abans de fer cap VM** i diu les dues
   coses en una línia (`elsewhere runs on m5stack-core2 and this board is m5stack-atom`), i no pot ser
   el gestor de cap extensió (un gestor que no pot arrencar no obre res). Una llista buida, o que
@@ -201,7 +204,16 @@ Regles de validació, totes amb error clar i el nom del camp:
   say which boards it runs on», que seria una mentida sobre un fitxer que sí que ho diu. La fitxa de
   `repo info` diu el mateix en una línia (`boards      9 in the manifest, more than this system
   carries`) en lloc d'un guió.
-- **`esp32` és el xip, no una placa amb tot.** Una ESP32 pelada no porta cap botó, o sigui que una app
+- **El maquinari que l'app necessita, i el sabor del firmware, són `needs`** (1.0.5): una llista de capacitats de la
+  placa —`led`, `touch`, `battery`, `imu`, `env`, `net_wifi`, `lora`, `gps`— i de serveis que no són una taula
+  —`bluetooth` i **`a2dp`**, que és el sabor—. El sistema les comprova contra el HAL, i **el que falta es diu amb la
+  seva paraula**: una app d'A2DP en una banda sense la font de so no arrenca amb `needs the a2dp table and this build
+  has none`, sinó amb `needs the A2DP source, which only the m5-atom-lite-bluedroid-idf band carries` — que és l'única
+  cosa que li diu a una persona què ha de gravar a la placa. Un `needs` que no és cap capacitat d'aquest sistema es
+  tracta com el que és: `asks for hardware this system does not know`. **La llista no s'hereta de res**: la posa el
+  manifest, i només per al que fa l'app inútil —una app que demana la taula `touch` també va amb les tecles, i `settings`
+  i `shell` han de córrer a l'ATOM— (docs/30, docs/50).
+- **`esp32dev` és una placa pelada i no un comodí.** No porta cap botó, o sigui que una app
   que **necessita** tecles les ha de nomenar pel seu nom (`m5stack-atom`, `m5stack-paper`) i no pot
   dir `esp32`: el manifest diu on l'app **funciona**, i la família sencera inclouria una placa sense
   res per prémer. Una app que demani les tecles nomena les tres plaques que en tenen, una per una.
@@ -211,6 +223,12 @@ Regles de validació, totes amb error clar i el nom del camp:
   PC exactament com a la placa: una app del model corre i una d'un altre model es refusa, dient les
   plaques que vol i quina és aquesta. Cap manifest ha de dir `emulator`, que no és cap placa; si algú
   l'hi posa, no el troba enlloc i la prova que repassa el repositori ho vigila.
+- **`apps` llista totes les apps, i les que no hi corren ho diuen** (1.0.5, l'amo: *«La comanda apps ha de mostrar totes les
+  apps, però senyalant les no compatibles i el conteig de número d'execucions com ara»*): fins a la 1.0.4 una app que demanava
+  una taula o un maquinari que aquest build no fa **no sortia** —i deixava una app al disc d'una persona sense cap rastre—;
+  ara hi és, amb el seu `[needs ...]` en ambre i el comptatge d'usos quan `cfg sort` ho demana. El motiu llarg, en una frase, el
+  diuen `apps info` i la fitxa de la botiga, i surt de la mateixa funció (`apps::why_not`) perquè les tres portes no puguin
+  donar tres respostes (docs/30, docs/41).
 - `opens` **és una llista d'extensions en una cadena** (0.120.0): `"txt"` i `"txt md lua json"` són el
   mateix camp amb un nom o amb vuit, separats per espais. Cada nom s'accepta amb punt o sense (`"epub"` i
   `".epub"` són el mateix) i es compara **sense distingir majúscules**. Una paraula que no és cap extensió

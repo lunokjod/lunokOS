@@ -1,12 +1,11 @@
 {
   "title": "Meteo",
   "author": "@lunokjod",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "entry": "meteo.lua",
-  "boards": [
-    "esp32"
-  ],
+  "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["alarm", "app", "button", "console", "env", "fs", "sys", "time", "touch", "ui"],
+  "needs": ["env"],
   "icon": "res/icon.png",
   "description": "The room, with its memory.\nA thermometer with the temperature now, the humidity as a number with the bars of its history under it, and the chart of the temperature of the last twenty-four hours, of the last week or of the last three months, with the minimum, the middle and the maximum of the window written in the band. The SHT30 is read by the app's alarm and a sample every thirty minutes is kept in a file, so the history of both magnitudes survives the app being closed and the board being off. The glass is repainted only when one of the numbers has changed."
 }

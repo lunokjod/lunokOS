@@ -166,6 +166,21 @@ void test_a_blink_is_on_and_off(void) {
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(10, level(), "and the next period is on again");
 }
 
+// **Una llum quieta no es mou** (1.0.2, l'amo: *«si hi ha dispositiu vull blau fix»*): the fifth kind is the one that says a thing that
+// is there and stays, o sigui que el nivell és el que s'ha demanat a qualsevol mil·lisegon, i el període no hi fa res (docs/30).
+void test_a_steady_light_stays_at_its_level(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  take_the_light();
+  play(kernel::led::EffectKind::kSteady, 0, 0, 255, 1000, 0, 10);
+  for (uint32_t i = 0; i < 5; ++i) {
+    step(250);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(10, level(), "a light that is there does not move");
+  }
+  // I el període no hi fa res: el mateix al mig d'un cicle i al final del següent.
+  step(1000);
+  TEST_ASSERT_EQUAL_UINT8(10, level());
+}
+
 // The SOS is Morse and not a decoration: three dots, three dashes, three dots, with the
 // gaps that Morse asks for, which is 34 dots for one round (docs/30).
 void test_the_sos_is_the_morse_of_sos(void) {
@@ -428,6 +443,10 @@ void test_the_names_of_the_effects_and_the_moments(void) {
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(led::EffectKind::kSos), static_cast<uint8_t>(kind));
   TEST_ASSERT_FALSE(led::effect_from_name("disco", kind));
   TEST_ASSERT_EQUAL_STRING("bounce", led::effect_name(led::EffectKind::kBounce));
+  TEST_ASSERT_TRUE(led::effect_from_name("steady", kind));
+  TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(led::EffectKind::kSteady),
+                          static_cast<uint8_t>(kind));
+  TEST_ASSERT_EQUAL_STRING("steady", led::effect_name(led::EffectKind::kSteady));
 
   led::Trigger trigger = led::Trigger::kBoot;
   TEST_ASSERT_TRUE(led::trigger_from_name("error", trigger));
@@ -562,6 +581,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_blink_is_on_and_off);
   RUN_TEST(test_the_sos_is_the_morse_of_sos);
   RUN_TEST(test_a_bounce_is_quicker_every_time);
+  RUN_TEST(test_a_steady_light_stays_at_its_level);
   RUN_TEST(test_an_effect_ends_after_its_cycles);
   RUN_TEST(test_a_stop_is_immediate_or_fades_to_black);
   RUN_TEST(test_one_light_of_the_strip_and_the_rest_is_dark);

@@ -62,7 +62,7 @@ const uint16_t kLineHeight = 2;
 // reading is an ADC conversion (docs/50). Half a minute is soon enough for a number that changes once
 // in an hour, and it keeps the reading off the turn a person is typing in.
 const int64_t kBatteryEveryMs = 30000;
-// El cable no és el càrrec: `VBUS_GD` és un registre del carregador i es pregunta mig segon, que és el que triga una persona a veure que
+// El cable no és el càrrec: és un registre del carregador i es pregunta mig segon, que és el que triga una persona a veure que
 // l'endolla. Mig minut per a una icona d'un cable és una icona que no hi és quan toca.
 const int64_t kCableEveryMs = 500;
 // **La finestra del reintent del càrrec** (0.189.112): the strip takes its first paint at the boot of the bar, and the bar boots
@@ -190,9 +190,9 @@ Status read_status(bool clock_due, bool battery_due) {
     }
     status.percent = percent;
     status.charging = charging;
-    // **El cable, preguntat a part** (0.192.12): `on_a_cable()` is the board's own answer —the BQ25896's `VBUS_GD` on the T5S3— and it is
-    // asked here, in the same half minute of the battery, perquè una transacció de bus per torn per una icona seria el torn sencer pagat
-    // per una marca (docs/30, docs/50).
+    // **El cable, preguntat a part** (0.192.12): `on_a_cable()` is the board's own answer —the BQ25896's `VBUS_STAT` on the T5S3, which
+    // is the state of the input and not a measurement of it (1.0.3)— and it is asked here, in the same half minute of the battery,
+    // perquè una transacció de bus per torn per una icona seria el torn sencer pagat per una marca (docs/30, docs/50).
     status.cable = (gauge != nullptr) && gauge->on_a_cable();
   }
   return status;

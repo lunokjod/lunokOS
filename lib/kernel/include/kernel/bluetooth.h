@@ -29,6 +29,18 @@ bool is_on();
 bool last_refusal_was_memory();
 // Si algú hi és connectat: un teclat que no ho diu envia caràcters al buit.
 bool connected();
+
+// **Si hi ha algú a l'altra banda de qualsevol de les dues ràdies** (1.0.2, l'amo: *«mentre el bluetooth funcioni a l'atom vull el led blau…
+// Si hi ha dispositiu vull blau fix»*): un teclat connectat pel BLE o un altaveu enllaçat per l'A2DP. És la pregunta que el llum fa per
+// deixar de respirar i quedar-se quiet, i no distingeix quina de les dues ràdies és perquè una persona que mira el LED vol saber si allò
+// té algú a l'altra banda i no per quin camí hi va (docs/30, docs/50).
+bool a_peer_is_there();
+
+// **Si hi ha dades passant ara mateix** (1.0.2, l'amo: *«i si s'envien dades m'agradaria que parpallejés»*): el comptador de la font A2DP,
+// que compta cada buffer de so que omple. El llum en fa el que vol —un parpelleig mentre el número es mou— i no ha de saber què és l'àudio
+// (docs/30, docs/50).
+uint32_t data_calls();
+
 // **Des de quan el teclat és engegat**, en els mil·lisegons del sistema (0.190.182, l'amo: *«mentre el bluetooth estigui actiu al M5Atom, vull
 // que el led sigui blau i amb la sequencia "breathe"»*). El respir del llum necessita un començament, i el ràdio ja el té: així el llum no ha
 // de portar un comptador propi ni endevinar quan va canviar (docs/30, docs/50).

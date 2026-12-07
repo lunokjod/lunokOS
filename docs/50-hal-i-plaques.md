@@ -20,7 +20,7 @@ que no té un dispositiu torna `nullptr` i la seva capacitat és `false`.
 | `IStorage` | un volum muntat: stat, list, open, read, write, seek, close, remove, mkdir, rename, space, **`flush`** (0.189.18: el que el backend tingui a mig fer; a l'emulador és un `sync()` del PC i a l'ESP32 no n'hi ha cap d'enllaçable, perquè cada fitxer es tanca dins la crida que l'escriu) | ✓ | ✓ | ✓ | ✓ (LittleFS i targeta) | ✓ |
 | `IKeyValue` | claus i valors, exposats com a fitxers a `/nvs`, i **`commit`** (0.189.18: la baixada el demana abans de tallar el corrent, i el backend de la placa ja el fa a cada `set`) | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `INet` | la ràdio: connectar, escanejar, provisioning, NTP i una pàgina | ✓ | ✓ | ✓ (provat a la placa) | ✓ (el mateix codi; pendent de provar a la placa) | **la ràdio és de mentida i la pàgina no**: `curl` la baixa de debò (docs/85) |
-| `IPower` | bateria, son (**només a les plaques que en fan**: `board::sleeps()` és fals als dos ATOM des de la 0.200.75), **apagar** (tallar el corrent de debò), velocitat del processador, i si el son profund és una **apagada**; **`can_power_off()`** (0.189.18) diu si la placa té el corrent a la mà **sense intentar-ho**, perquè la baixada no gasti el repòs d'una targeta en una placa que no es pot apagar; **`can_sleep_on_idle()`** (0.190.272) és una altra pregunta —si la política d'oci pot posar-la a dormir— perquè «el son és una apagada» i «el son estalvia la placa» no són el mateix, i confondre-les deixava la T5 sense `Sleep after` | **velocitat i prou** des de la 0.200.75 (**no dorm**: ni light ni deep, `board::sleeps()` és fals); **no es pot apagar**, no té el seu corrent; `on_a_cable()` diu si el `VBUS_GD` del carregador veu una entrada bona | ✓ (el mateix) | ✓ (bateria i son; el son profund apaga; `power_off` fa **la seqüència del fabricant**: desarma el xip del rellotge, espera 600 ms, baixa la **GPIO23** (panell), la **GPIO5** (ports), la **GPIO2** (corrent principal) i posa el xip a dormir profund, o sigui que només el botó la torna a encendre) | ✓ (la bateria pel **BQ27220** i el cable pel **BQ25896**; el son profund és un son de l'ESP32 i **no** una apagada, però `can_sleep_on_idle` diu que sí; `power_off` talla el **`BATFET`** del carregador i **no pot amb el cable a dins**, que és la regla del fabricant; la baixada posa la llum a zero, baixa els rails del panell i subjecta els resets del tàctil i del LoRa, com el seu `ui_sleep()`) | ✓ (son i velocitat; **no hi ha indicador de bateria** i no es pot apagar) — el Koala **sí que dorm** (0.200.75) | de mentida (el model del Paper acaba el procés; **els dos models d'ATOM no dormen**, `Model::sleeps`) |
+| `IPower` | bateria, son (**només a les plaques que en fan**: `board::sleeps()` és fals als dos ATOM des de la 0.200.75), **apagar** (tallar el corrent de debò), velocitat del processador, i si el son profund és una **apagada**; **`can_power_off()`** (0.189.18) diu si la placa té el corrent a la mà **sense intentar-ho**, perquè la baixada no gasti el repòs d'una targeta en una placa que no es pot apagar; **`can_sleep_on_idle()`** (0.190.272) és una altra pregunta —si la política d'oci pot posar-la a dormir— perquè «el son és una apagada» i «el son estalvia la placa» no són el mateix, i confondre-les deixava la T5 sense `Sleep after` | **velocitat i prou** des de la 0.200.75 (**no dorm**: ni light ni deep, `board::sleeps()` és fals); **no es pot apagar**, no té el seu corrent; `on_a_cable()` diu si el carregador veu una entrada bona (el `VBUS_STAT` del `BQ25896`, 1.0.3) | ✓ (el mateix) | ✓ (bateria i son; el son profund apaga; `power_off` fa **la seqüència del fabricant**: desarma el xip del rellotge, espera 600 ms, baixa la **GPIO23** (panell), la **GPIO5** (ports), la **GPIO2** (corrent principal) i posa el xip a dormir profund, o sigui que només el botó la torna a encendre) | ✓ (la bateria pel **BQ27220** i el cable pel **BQ25896**; el son profund és un son de l'ESP32 i **no** una apagada, però `can_sleep_on_idle` diu que sí; `power_off` talla el **`BATFET`** del carregador i **no pot amb el cable a dins**, que és la regla del fabricant; la baixada posa la llum a zero, baixa els rails del panell i subjecta els resets del tàctil i del LoRa, com el seu `ui_sleep()`) | ✓ (son i velocitat; **no hi ha indicador de bateria** i no es pot apagar) — el Koala **sí que dorm** (0.200.75) | de mentida (el model del Paper acaba el procés; **els dos models d'ATOM no dormen**, `Model::sleeps`) |
 | `ILed` | un llum o una tira: quants n'hi ha, el sostre del canal, pintar | 1 | 25 | — (no en té) | 1 (LED verd a GPIO5, només encès/apagat) | el del model: 1, 25, 0 o 1 |
 | `IInput` | les tecles: quantes n'hi ha, si una és premuda i quant fa | ✓ (1) | ✓ (1) | ✓ (3) | — (cap tecla; el botó és RST) | ✓ (les del model) |
 | `IImu` | acceleració, gir i temperatura del xip inercial | — | ✓ | — | — | de mentida |
@@ -234,7 +234,7 @@ límit que la placa té. **I el PC els ensenya**: la finestra de l'emulador té 
 - **l'app**, amb `led.play`: mentre dura, el que diu l'app és el llum, i en marxar es deixa anar (i
   deixar anar vol dir apagar, no tornar al color d'abans).
 
-Els quatre efectes són `breathe`, `blink`, `sos` i `bounce`, i **no hi ha cap fil nou**: un efecte és
+Els cinc efectes són `breathe`, `blink`, `sos`, `bounce` i `steady`, i **no hi ha cap fil nou**: un efecte és
 una funció del temps des que va començar, i el nucli el pinta a final de cada torn demanant-li a
 `ILed` només el canvi (docs/30, docs/75). El que això compra és que una animació no pugui anar
 endarrerida ni estirada: un torn que arriba tard pinta el frame d'aquell mil·lisegon.
@@ -1167,6 +1167,22 @@ d'aquest projecte que **no és un teclat ni una xarxa**, i el que canvia no és 
 en coma fixa de 32 bits, i el desbordament és la volta de l'ona—, o sigui que no cal cap taula ni coma flotant per fer sonar un
 número exacte, i el que se sent és la freqüència. El nivell és **mig recorregut** (8 000 de 32 767) perquè un to a tot el
 recorregut retalla al conversor i sona a distorsió.
+
+### Com se sap que hi ha dades passant (1.0.2)
+
+El llum de la placa diu el Bluetooth de tres maneres —respir quan no hi ha ningú, blau fix quan hi ha un dispositiu, parpelleig mentre
+s'envien dades (docs/30)— i el «mentre s'envien dades» **no és una estimació**: és un comptador.
+
+- **`IA2dp::fed_calls()`** és el número de vegades que la pila ha demanat mostres; l'incrementa el callback d'ompliment del driver, o
+  sigui **el mateix lloc que omple el buffer**, i es torna a zero quan el corrent s'obre i quan es tanca. El nucli el llegeix pel servei
+  (`kernel::a2dp::fed_calls()`) i el Bluetooth en fa la pregunta que el llum vol (`bt::data_calls()`), sense que el llum sàpiga què és
+  l'àudio.
+- **És un número d'una paraula i no un pany**, com la resta d'aquest fitxer: la tasca de la pila l'escriu i el torn del nucli el llegeix,
+  i el pitjor que pot passar és que un torn vegi el número de fa un microsegon.
+- **Les bandes que no tenen A2DP responen zero** (la interfície el té de sèrie), o sigui que el llum es queda amb el respir i el blau fix
+  del teclat del BLE i no hi ha cap `#if` al nucli.
+- **El que compta és el so i no el teclat**: un teclat que escriu caràcters no fa parpellejar el llum perquè el que l'amo volia veure
+  parpellejant és el que s'envia (l'àudio); el teclat connectat sí que fa el blau fix, que és la pregunta `bt::a_peer_is_there()`.
 
 ### Dues tasques i cap pany
 
@@ -2336,8 +2352,19 @@ i la placa. És el que fa `LilyGoT5_Shutdown` al repositori del fabricant, i per
 és cert en aquesta placa i `poweroff` és una apagada de debò. **Amb el cable a dins no fa res**, o sigui
 que una placa endollada que diu que s'ha apagat és una placa que no s'ha apagat.
 
+**I «hi ha un cable» es pregunta al camp que és un estat i no al que és una mesura** (1.0.3, l'amo: *«La desconexió del USB no es
+veu reflectit a la barra del T5S3 Pro, que sempre mostra l'icona del USB a la barra del sistema superior»*): la marca del port de la
+barra sortia del bit 7 del **REG11**, que és el `VBUS_GD` del xip —correcte segons el full de dades i el driver de Linux— però que
+viu dins del **registre de la conversió de VBUS**, i aquests registres **es queden amb l'última lectura** quan l'entrada desapareix
+(el mateix fitxer ja ho deia del corrent de càrrega: *«the register keeps the last value»*). O sigui que la icona s'encenia amb el
+primer cable —i la placa sempre s'arrenca amb el cable posat, que és com s'hi grava el firmware— i ja no s'apagava mai. La pregunta
+ara és `VBUS_STAT` del **REG0B** (bits 7:5): `001` un amfitrió USB, `010` un adaptador, `000` cap entrada i `011` l'OTG —el xip
+alimentant el port i no rebent-ne—, i qualsevol altre valor (el `0xFF` d'un bus que no té ningú a l'altra banda) **no és un cable**.
+És el mateix camp que `charger()` ja tradueix, i el bolt de la figura només s'encén si hi ha entrada **i** el `CHRG_STAT` diu que
+s'omple (docs/50, docs/95).
+
 **I des de la 0.190.272 ho pregunta abans** (l'amo: *«aquesta versió no sembla fer-ho bé»*): `can_power_off()`
-és fals amb `VBUS_GD` alt i la seqüència de la baixada s'atura **abans de la primera tinta**, amb una línia
+és fals amb un cable a dins i la seqüència de la baixada s'atura **abans de la primera tinta**, amb una línia
 que diu per què. Sense això el bit s'escrivia, no passava res —el cable manté la placa encesa— i el nucli
 cridava `kernel::shutdown()`: la placa es quedava **viva, muda i amb l'última imatge**, i només en sortia
 amb el QON o traient el cable. És la regla que el fabricant té escrita al seu exemple de `shutdown` i a la

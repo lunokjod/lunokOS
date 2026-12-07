@@ -1,7 +1,7 @@
 -- appinfo: what every app of `/apps` is, how much of the disk it takes, and the two things a person may do to it.
 --
 -- **The list is read and not typed** (0.189.157): the ids come from `apps.list()`, the fields of the manifest from the
--- `manifest.json` of each folder —title, version, author, entry, boards, description— and the rest from what the door
+-- what the door says of each folder —title, version, author, entry, boards, needs, permissions, description— and the rest from what the door
 -- already knows about the app (`apps.info`: whether this board can run it, whether it is a launcher of its own and whether
 -- it sits on the card of the panel). An app dropped into `/apps` appears here the next time the page is built and one that
 -- is removed cannot be listed: the owner asked for a page that «parseja el manifest de les apps de /apps inclòs l'espai en
@@ -198,12 +198,15 @@ local function numbers_of(one)
                        human(one.data_bytes), one.cfg_files, human(one.cfg_bytes), one.alarms)
 end
 
--- **One app, read from its folder and from the door**: the fields of the manifest that the door does not carry —the author,
--- the entry, the boards and the sentence— are read here with `json.get_string`, which is the whole parser this system gives
--- an app (docs/30).
+-- **One app, read from the door and from its folder**: what the manifest says —the author, the entry, the boards, the hardware
+-- it needs, the tables it asks for and the sentence— comes from `apps.info`, i la carpeta i els comptes del disc són d'aquesta
+-- pàgina (docs/30, docs/40).
 local function read_app(id)
   local one = { id = id }
 
+  -- **Tot el que és del manifest ve de la porta i d'enlloc més** (1.0.5): this page read the file with a parser of its own for the
+  -- author, the entry, the boards and the sentence, which was a second reader of the same manifest —the one thing the door exists to
+  -- avoid—. `apps.info` carries them now, amb els permisos, el maquinari i el motiu quan l'app no hi corre (docs/30, docs/40).
   local what = apps.info(id)
   if what ~= nil then
     one.title = what.title
@@ -212,17 +215,13 @@ local function read_app(id)
     one.launcher = what.launcher
     one.card = what.card
     one.works_here = what.works_here
-  end
-
-  local text = fs.read('/apps/' .. id .. '/manifest.json')
-  if text ~= nil then
-    one.author = json.get_string(text, 'author')
-    one.entry = json.get_string(text, 'entry')
-    one.description = json.get_string(text, 'description')
-    local boards = text:match('"boards"%s*:%s*%[(.-)%]')
-    if boards ~= nil then
-      one.boards = boards:gsub('"', ''):gsub('%s+', ' '):gsub('^%s*(.-)%s*$', '%1')
-    end
+    one.why = what.why
+    one.author = (what.author ~= '') and what.author or nil
+    one.entry = (what.entry ~= '') and what.entry or nil
+    one.description = (what.description ~= '') and what.description or nil
+    one.boards = (what.boards ~= '') and what.boards or nil
+    one.needs = (what.needs ~= '') and what.needs or nil
+    one.permissions = (what.permissions ~= '') and what.permissions or nil
   else
     one.reading = 'the manifest cannot be read'
   end
@@ -713,7 +712,14 @@ show = function(id)
     add_fact(the_list, 'Author', one.author or '?')
     add_fact(the_list, 'Entry', one.entry or '?')
     add_fact(the_list, 'Boards', one.boards or '?')
+    -- **El que demana, i el que aquesta placa no li pot donar** (1.0.5): `needs` és el maquinari —i el sabor del firmware, amb l'A2DP—,
+    -- `permissions` són les taules, i el motiu és el del sistema, el mateix que diu `apps info` al prompt (docs/30, docs/40).
+    add_fact(the_list, 'Needs', one.needs or 'nothing')
+    add_fact(the_list, 'Permissions', one.permissions or 'nothing')
     add_fact(the_list, 'Works here', yn(one.works_here))
+    if not one.works_here and one.why ~= nil and one.why ~= '' then
+      add_fact(the_list, 'Why not', one.why)
+    end
     add_fact(the_list, 'Launcher', yn(one.launcher))
     add_fact(the_list, 'On the card', yn(one.card))
     add_fact(the_list, 'Folder', string.format('%s, %d file(s)', human(one.app_bytes), one.app_files))

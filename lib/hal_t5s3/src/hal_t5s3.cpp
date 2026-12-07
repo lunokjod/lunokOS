@@ -553,9 +553,11 @@ class T5Power : public Esp32Power {
     return gauge_.shut_down();
   }
   bool battery(int& mv, int& pct, bool& charging) override { return gauge_.read(mv, pct, charging); }
-  // **I el cable, preguntat al carregador i no a l'estat de càrrega** (0.192.12): `VBUS_GD` de REG11 és «hi ha una entrada bona», que és
-  // el que la marca del port de la barra vol dir; `CHRG_STAT` diu «la cel·la s'està omplint» i amb la cel·la plena contesta `done`, o
-  // sigui que la icona s'apagava amb el cable posat (l'amo: *«I perqué no es veu l'icona del usb quan està endollat?»*, docs/50).
+  // **I el cable, preguntat al carregador i no a l'estat de càrrega** (0.192.12): «hi ha una entrada» és el que la marca del port de la
+  // barra vol dir, i `CHRG_STAT` diu una altra cosa —«la cel·la s'està omplint»— que amb la cel·la plena contesta `done`, o sigui que la
+  // icona s'apagava amb el cable posat (l'amo: *«I perqué no es veu l'icona del usb quan està endollat?»*, docs/50). **Des de la 1.0.3 la
+  // pregunta és `VBUS_STAT` de REG0B i no el bit 7 del REG11**, que viu al registre de mesura de VBUS i s'hi queda enganxat (l'amo:
+  // *«La desconexió del USB no es veu reflectit a la barra del T5S3 Pro, que sempre mostra l'icona del USB»*, docs/50, docs/95).
   bool on_a_cable() const override { return gauge_.on_a_cable(); }
   // **I el que el comptador de coulombs sap de més** (0.190.155): the current going in or out of the cell and the capacity that is
   // left, which a board with a divider on an ADC cannot say. The gauge answers false when the bus is not there (docs/50, docs/60).

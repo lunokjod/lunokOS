@@ -564,6 +564,7 @@ class Esp32A2dp : public IA2dp {
   }
 
   bool connected() const override { return state() == A2dpState::kReady || state() == A2dpState::kSending; }
+  uint32_t fed_calls() const override { return g_fed_calls; }
   const char* peer_name() const override { return g_peer_name; }
   const char* peer_address() const override {
     static char text[18];

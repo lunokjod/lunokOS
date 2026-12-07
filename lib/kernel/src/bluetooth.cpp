@@ -3,6 +3,7 @@
 // board has one at all, what a person writes turned into HID usage IDs, and the one rule the rest of the system has to know, which is
 // that a radio on means a chip that does not nap (docs/30, docs/50, docs/60).
 #include "kernel/bluetooth.h"
+#include "kernel/a2dp.h"
 
 #include <string.h>
 
@@ -300,6 +301,18 @@ bool connected() {
   hal::IBluetooth* radio = the_radio();
   return radio != nullptr && radio->keyboard_connected();
 }
+
+// **Les dues ràdies, en una resposta** (1.0.2): el llum de la placa vol saber si el Bluetooth té algú a l'altra banda, i no per quin
+// camí hi és. `a2dp::connected()` és el sink que escolta i `connected()`/`host_connected()` són el teclat que escriu o el que nosaltres
+// escrivim (docs/30, docs/50).
+bool a_peer_is_there() {
+  if (connected() || host_connected()) return true;
+  return a2dp::connected();
+}
+
+// **I si hi ha dades passant**: el número és el de la font de so, que és l'única cosa d'aquest sistema que envia un doll de dades. Zero
+// en una banda que no té A2DP, que és el que ha de ser (docs/30, docs/50).
+uint32_t data_calls() { return a2dp::fed_calls(); }
 
 bool tap(uint8_t mods, uint8_t usage) {
   hal::IBluetooth* radio = the_radio();

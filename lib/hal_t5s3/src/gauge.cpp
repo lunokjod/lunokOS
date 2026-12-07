@@ -86,6 +86,20 @@ bool read_with_a_wake(II2c* bus, uint8_t command, uint8_t* out, size_t len) {
   return false;
 }
 
+// **Hi ha entrada, dit per l'estat i no per una mesura** (1.0.3, l'amo: *«La desconexió del USB no es veu reflectit a la barra del
+// T5S3 Pro, que sempre mostra l'icona del USB a la barra del sistema superior»*): `VBUS_STAT` és el camp 7:5 del REG0B —000 vol dir
+// cap entrada, 001 un amfitrió USB, 010 un adaptador i 011 l'OTG, que és el xip alimentant el port i no rebent-ne—, i és **un estat**:
+// cau sol quan el cable marxa. El bit 7 del REG11 (`VBUS_GD`) viu al registre de mesura de VBUS, i aquests registres **es queden amb
+// l'última conversió** quan l'entrada desapareix —el mateix fitxer ho diu del corrent—, o sigui que la marca del port s'encenia amb el
+// primer cable i no s'apagava mai. És el camp que `charger()` ja tradueix i el que el fabricant filtra per (docs/50, docs/95).
+bool has_input(uint8_t status) {
+  const uint8_t bus = static_cast<uint8_t>((status >> 5) & 0x07);
+  // **Només dos valors són una entrada** (1.0.3): 001 un amfitrió USB i 010 un adaptador. El 000 és cap entrada, el 011 l'OTG i la resta
+  // (100 a 111) no és cap estat del xip — i un bus que torna 0xFF, que és el que fa un fil que no té ningú a l'altra banda, cau aquí i
+  // no es confon amb un cable (docs/50, docs/95).
+  return bus == 1 || bus == 2;
+}
+
 uint16_t little_endian(const uint8_t* bytes, size_t len) {
   uint16_t value = 0;
   for (size_t i = 0; i < len && i < 2; ++i) value = static_cast<uint16_t>(value | (bytes[i] << (8 * i)));
@@ -176,14 +190,14 @@ bool T5Gauge::set_the_charger_as_the_maker_does() {
   return ok;
 }
 
-// **El cable, preguntat sol** (0.190.272): `VBUS_GD` de REG11 és el bit que el carregador posa quan el cable hi és i la
-// tensió d'entrada és bona, i és el mateix registre que `charger()` llegeix per dir els mil·livolts. Una lectura que no
-// arriba contesta que no: una placa no es declara endollada per un bus que calla (docs/50, docs/95).
+// **El cable, preguntat sol** (0.190.272, corregit a la 1.0.3): `VBUS_STAT` del REG0B i no el bit 7 del REG11, perquè el primer és
+// un estat i el segon una mesura que es queda amb l'últim valor. Una lectura que no arriba contesta que no: una placa no es declara
+// endollada per un bus que calla (docs/50, docs/95).
 bool T5Gauge::on_a_cable() const {
   if (bus_ == nullptr) return false;
-  uint8_t vbus = 0;
-  if (!bus_->read(kChargerAddress, kChargerVbus, &vbus, 1)) return false;
-  return (vbus & 0x80) != 0;
+  uint8_t status = 0;
+  if (!bus_->read(kChargerAddress, kChargerStatus, &status, 1)) return false;
+  return has_input(status);
 }
 
 bool T5Gauge::shut_down() {
@@ -322,11 +336,13 @@ bool T5Gauge::charger(IPower::ChargerDetail& out) {
     }
   }
 
-  // **I les dues tensions que el xip mesura sol**: VBUS a REG11 (bit 7 diu si hi ha cable, i els set bits de baix són 100 mV des de
-  // 2,6 V) i VSYS a REG0F (20 mV des de 2,304 V), que és el rail del qual viu la placa quan la cel·la no la pot alimentar (docs/95).
+  // **I les dues tensions que el xip mesura sol**: VBUS a REG11 (els set bits de baix són 100 mV des de 2,6 V) i VSYS a REG0F (20 mV
+  // des de 2,304 V), que és el rail del qual viu la placa quan la cel·la no la pot alimentar. **Qui diu si hi ha cable és l'estat i no el
+  // bit 7 d'aquesta mesura** (1.0.3): sense entrada, el registre es queda amb l'última conversió i els mil·livolts d'un cable que ja no
+  // hi és es llegirien com si hi fos (docs/50, docs/95).
   uint8_t vbus = 0;
   if (bus_->read(kChargerAddress, kChargerVbus, &vbus, 1)) {
-    if ((vbus & 0x80) != 0) {
+    if (has_input(status)) {
       out.vbus_mv = (vbus & 0x7F) * 100 + 2600;
       any = true;
     }
@@ -371,7 +387,10 @@ bool T5Gauge::read(int& mv, int& pct, bool& charging) {
   uint8_t status = 0;
   if (bus_->read(kChargerAddress, kChargerStatus, &status, 1)) {
     const uint8_t charge_state = static_cast<uint8_t>((status >> 3) & 0x03);
-    charging = (charge_state == 1 || charge_state == 2);
+    // **I una cel·la que s'omple necessita una entrada** (1.0.3): `CHRG_STAT` pot quedar-se amb l'últim estat que el carregador va veure,
+    // o sigui que el llamp de la figura seguia encès amb el cable fora. El que mana és que hi hagi entrada i que el xip digui que omple,
+    // i no cap de les dues coses sola (docs/50).
+    charging = has_input(status) && (charge_state == 1 || charge_state == 2);
   }
   return true;
 }

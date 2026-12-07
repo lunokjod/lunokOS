@@ -151,33 +151,40 @@ void add_opens(Entry& out, const char* raw, const char* id) {
 // says why when the manifest is not usable; the walk then carries on.
 // **The manifest is asked for by the id the door presents** (0.88.20): `/apps/<id>/manifest.json`, which the filesystem
 // answers from the flash or from the card, so the caller does not have to know which one (docs/40, docs/70).
-bool load(const char* id, Entry& out) {
+// **El que aquesta placa no té, dit amb el nom que el manifest fa servir** (1.0.5): `nullptr` quan ho té i, quan no, la frase que
+// una persona llegeix. **El sabor del firmware és aquí**: no hi ha cap taula que digui «aquesta banda no porta la font de so», i el
+// que fa que una app d'A2DP no corri és que el build no porti la pila de Bluedroid. Dir-ho amb el nom de la banda és l'única cosa
+// que li diu a la persona què ha de gravar a la placa perquè allò funcioni (docs/40, docs/41, docs/50).
+const char* missing_hardware(const char* what) {
+  hal::IPlatform& board = hal::platform();
+  if (strcmp(what, "a2dp") == 0) {
+    return luabind::offers("a2dp")
+               ? nullptr
+               : "needs the A2DP source, which only the `m5-atom-lite-bluedroid-idf` band carries";
+  }
+  if (strcmp(what, "bluetooth") == 0) {
+    return (board.bluetooth() != nullptr) ? nullptr : "needs Bluetooth and this board has no radio of its own";
+  }
+  // La resta són les capacitats de la taula del HAL, que és la que `sys.caps()` recorre: un nom que no hi és no és una capacitat
+  // d'aquest sistema i es tracta com a tal, amb la paraula que el manifest va escriure (docs/50).
+  for (uint32_t i = 0; i < hal::cap_count(); ++i) {
+    if (strcmp(what, hal::cap_name(i)) != 0) continue;
+    return board.caps().has(static_cast<hal::Capability>(hal::cap_bit(i)))
+               ? nullptr
+               : "needs a board with that piece of hardware and this one has not got it";
+  }
+  (void)what;
+  return "asks for hardware this system does not know";
+}
+
+// **El manifest, llegit a un lloc i jutjat a un altre** (1.0.5): `parse` és el cos que fa l'entry d'un text de manifest, i el fan
+// servir dos camins —`load`, que és una app d'aquest disc, i `judge`, que és el manifest d'una app del dipòsit que encara no hi és.
+// El que canvia entre els dos és `on_disk`: un fitxer d'entrada que ha d'existir (una app del disc que no es pot arrencar és una
+// mentida) i que no pot existir encara (una app que Moonlight està mirant abans d'instal·lar-la). **La resta és el mateix codi**,
+// i això és deliberat: dues còpies del judici serien dues respostes (docs/40, docs/41).
+bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_disk) {
   const size_t id_len = strlen(id);
   if (id_len == 0 || id_len >= sizeof(out.id)) return false;
-
-  char path[128];
-  if (!under_root(path, sizeof(path), kAppsDoor, id, "/manifest.json")) {
-    log_printf(pal::kLogWarn, "APPS", "%s has a name that is too long", id);
-    return false;
-  }
-
-  // **The manifest is read into a block of its own, and not into the `.bss`** (0.190.206, l'amo: *«aprofitar al màxim la PSRAM i fer
-  // tot lo raonablement més dinàmic possible»*): it is not on the stack —a kilobyte on top of the entry it is filling in, of the
-  // shell that asked for it and of the visitor of the walk was the deepest chain of the project— and it is not a static block of the
-  // board's own RAM either, which is what it had become. `pal::Scratch` is the door of `extra_memory()` with the return inside it, o
-  // sigui que les nou sortides d'aquesta funció no han de recordar-se de res (docs/40, docs/75).
-  pal::Scratch manifest(kManifestCap, pal::kMemoryKernel);
-  char* text = static_cast<char*>(manifest.get());
-  if (text == nullptr) {
-    log_printf(pal::kLogWarn, "APPS", "%s cannot be read: no memory for the manifest", id);
-    return false;
-  }
-  size_t len = 0;
-  if (!vfs::read_file(path, text, kManifestCap - 1, len)) {
-    log_printf(pal::kLogWarn, "APPS", "%s has no readable manifest", id);
-    return false;
-  }
-  text[len] = '\0';
 
   memset(&out, 0, sizeof(out));
   memcpy(out.id, id, id_len + 1);
@@ -219,19 +226,21 @@ bool load(const char* id, Entry& out) {
     log_printf(pal::kLogWarn, "APPS", "%s has an entry outside the app", id);
     return false;
   }
-  char entry_path[128];
-  if (!under_root(entry_path, sizeof(entry_path), kAppsDoor, id, "/")) return false;
-  // The path above ends at the app's own root: the entry goes after that slash (docs/40).
-  const size_t room = sizeof(entry_path) - strlen(entry_path) - 1;
-  if (strlen(out.entry_file) > room) {
-    log_printf(pal::kLogWarn, "APPS", "%s has an entry name that is too long", id);
-    return false;
-  }
-  strcat(entry_path, out.entry_file);
-  hal::Stat info;
-  if (!vfs::stat(entry_path, info) || info.type != hal::NodeType::kFile) {
-    log_printf(pal::kLogWarn, "APPS", "%s has no entry file (%s)", id, entry_path);
-    return false;
+  if (on_disk) {
+    char entry_path[128];
+    if (!under_root(entry_path, sizeof(entry_path), kAppsDoor, id, "/")) return false;
+    // The path above ends at the app's own root: the entry goes after that slash (docs/40).
+    const size_t room = sizeof(entry_path) - strlen(entry_path) - 1;
+    if (strlen(out.entry_file) > room) {
+      log_printf(pal::kLogWarn, "APPS", "%s has an entry name that is too long", id);
+      return false;
+    }
+    strcat(entry_path, out.entry_file);
+    hal::Stat info;
+    if (!vfs::stat(entry_path, info) || info.type != hal::NodeType::kFile) {
+      log_printf(pal::kLogWarn, "APPS", "%s has no entry file (%s)", id, entry_path);
+      return false;
+    }
   }
   // Version is optional: an app without one is still an app.
   lunok::json::get_string(text, len, "version", out.version, sizeof(out.version));
@@ -304,13 +313,48 @@ bool load(const char* id, Entry& out) {
         one[len_one] = '\0';
         if (!luabind::offers(one)) {
           out.tables_here = false;
-          snprintf(out.why_not, sizeof(out.why_not), "needs the `%s` table and this build has none", one);
+          snprintf(out.lacks, sizeof(out.lacks), "%s", one);
+          // **La font de so no es diu com una taula** (1.0.5): a person reading `needs the a2dp table and this build has none` does not learn
+          // the one thing they need, which is which band of the firmware carries it. El motiu és el mateix que el `needs` del manifest i ho diu
+          // amb el nom de la banda (docs/40, docs/41).
+          const char* sound = (strcmp(one, "a2dp") == 0) ? missing_hardware("a2dp") : nullptr;
+          if (sound != nullptr) {
+            snprintf(out.why_not, sizeof(out.why_not), "%s", sound);
+          } else {
+            snprintf(out.why_not, sizeof(out.why_not), "needs the `%s` table and this build has none", one);
+          }
           break;
         }
       }
       ++at;
     }
   }
+  // **I el maquinari que demana** (1.0.5): `needs` és la llista de capacitats —`led`, `touch`, `battery`, `imu`, `env`, `net_wifi`,
+  // `lora`, `gps`— i, pels serveis que no són una capacitat de la taula, `bluetooth` i `a2dp`. **Una llista que no s'ha pogut llegir
+  // sencera no és una llista buida**: una app a la qual li falta la meitat del que necessita arrenca i peta en un nil, que és el
+  // mateix motiu pel qual `boards` i `permissions` es refusen sencers (docs/40, docs/75).
+  out.needs[0][0] = '\0';
+  out.needs_count = 0;
+  const lunok::json::Strings needs_read =
+      lunok::json::get_strings(text, len, "needs", out.needs, Entry::kMaxNeeds, out.needs_count, nullptr);
+  if (needs_read != lunok::json::Strings::kOk && needs_read != lunok::json::Strings::kAbsent) {
+    log_printf(pal::kLogWarn, "APPS", "%s has a list of needs that is not one", id);
+    return false;
+  }
+  out.needs_here = true;
+  if (out.works_here && out.tables_here) {
+    for (uint32_t i = 0; i < out.needs_count; ++i) {
+      const char* what = out.needs[i];
+      const char* why = missing_hardware(what);
+      if (why != nullptr) {
+        out.needs_here = false;
+        snprintf(out.lacks, sizeof(out.lacks), "%s", what);
+        snprintf(out.why_not, sizeof(out.why_not), "%s", why);
+        break;
+      }
+    }
+  }
+
   // opens is optional too: most apps do not open a file another app gives them. A list of names is the same field
   // written with the spaces of the manifests of PaperOS, and an app that names none opens nothing (docs/40).
   char raw_opens[96];
@@ -373,6 +417,39 @@ bool load(const char* id, Entry& out) {
   return true;
 }
 
+// **Una app d'aquest disc** (0.88.20): the manifest is asked for by the id the door presents, `/apps/<id>/manifest.json`, which the
+// filesystem answers from the flash or from the card, so the caller does not have to know which one.
+//
+// **The manifest is read into a block of its own, and not into the `.bss`** (0.190.206, l'amo: *«aprofitar al màxim la PSRAM i fer
+// tot lo raonablement més dinàmic possible»*): it is not on the stack —a kilobyte on top of the entry it is filling in, of the
+// shell that asked for it and of the visitor of the walk was the deepest chain of the project— and it is not a static block of the
+// board's own RAM either, which is what it had become. `pal::Scratch` is the door of `extra_memory()` with the return inside it, o
+// sigui que les sortides d'aquesta funció no han de recordar-se de res (docs/40, docs/75).
+bool load(const char* id, Entry& out) {
+  const size_t id_len = strlen(id);
+  if (id_len == 0 || id_len >= sizeof(out.id)) return false;
+
+  char path[128];
+  if (!under_root(path, sizeof(path), kAppsDoor, id, "/manifest.json")) {
+    log_printf(pal::kLogWarn, "APPS", "%s has a name that is too long", id);
+    return false;
+  }
+
+  pal::Scratch manifest(kManifestCap, pal::kMemoryKernel);
+  char* text = static_cast<char*>(manifest.get());
+  if (text == nullptr) {
+    log_printf(pal::kLogWarn, "APPS", "%s cannot be read: no memory for the manifest", id);
+    return false;
+  }
+  size_t len = 0;
+  if (!vfs::read_file(path, text, kManifestCap - 1, len)) {
+    log_printf(pal::kLogWarn, "APPS", "%s has no readable manifest", id);
+    return false;
+  }
+  text[len] = '\0';
+  return parse(id, text, len, out, true);
+}
+
 class WalkSink : public hal::ListSink {
  public:
   WalkSink(const char* only_id, Visitor visitor, void* context)
@@ -416,7 +493,24 @@ bool compatible(const Entry& entry, const char* board_id, const char* family) {
 
 // **Whether this board can run the app at all** (1.0.0): the two answers the entry keeps apart —the boards it was written
 // for, and the tables of the system it asks for— asked in one place (docs/40).
-bool runs_here(const Entry& entry) { return entry.works_here && entry.tables_here; }
+bool runs_here(const Entry& entry) { return entry.works_here && entry.tables_here && entry.needs_here; }
+
+// **El perquè, en una frase** (1.0.5): el que el lector va deixar a `why_not`, o la placa que l'app vol quan el que falla és la placa
+// —i aquesta no té entrada al `why_not` perquè no és una cosa de l'app sinó d'on ha anat a caure—. Les quatre portes que pregunten
+// ho fan amb aquesta funció i no amb les seves paraules, que és el que fa que `apps`, `apps info` i la botiga diguin el mateix
+// (docs/40).
+const char* why_not(const Entry& entry) {
+  if (entry.why_not[0] != '\0') return entry.why_not;
+  if (!entry.works_here) return "this board is not one of the boards the app was written for";
+  return "";
+}
+
+// **El judici d'un manifest que no és al disc** (1.0.5): the same reader, the same three questions and the same words as an app of
+// `/apps`, o sigui que Moonlight no ha de tornar a decidir si una app del dipòsit corre aquí (docs/40, docs/41).
+bool judge(const char* text, size_t len, const char* id, Entry& out) {
+  if (text == nullptr || len == 0 || id == nullptr) return false;
+  return parse(id, text, len, out, false);
+}
 
 // **Whether there is a card in the slot**: the row of the mount is the one that says so —a card the system could not
 // mount is not a place to look for anything in—, and that is why the question goes to the VFS and not to a folder

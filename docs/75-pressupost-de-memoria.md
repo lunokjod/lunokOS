@@ -1054,14 +1054,15 @@ cosa, i cap app el paga: la taula és del sistema i no del pressupost de l'app (
 
 ## El motor dels efectes del llum (31/10)
 
-Els quatre efectes (`breathe`, `blink`, `sos`, `bounce`) i les dues capes no costen ni un byte
+Els cinc efectes (`breathe`, `blink`, `sos`, `bounce`, `steady`) i les dues capes no costen ni un byte
 dinàmic: tot és estat fix a `lib/kernel/src/led.cpp`.
 
 | Què | Com es compta | Quant |
 |---|---|---|
 | Els quatre efectes del sistema | `4 × sizeof(led::Effect)` | **96 B** (24 B cada un: mena, dos colors de rampa, període, cicles, llum de la tira i nivell) |
+| **El blau del Bluetooth, dues cares** (1.0.2) | `2 × sizeof(led::Effect)` | **48 B**: el quiet d'un dispositiu enllaçat i el parpelleig mentre passen dades (docs/30) |
 | La capa de l'app **i l'estat desat** per una interrupció | dos `Effect` més l'instant d'inici i el punt del cicle | **uns 90 B** |
-| **Total** | **calculat amb `sizeof`**; el build de la 0.10.0 (1/11) hi suma **+312 B** de RAM per a aquest motor **i** el mòdul `env` | **uns 250 B** de RAM estàtica (els dos junts fan els +312 B de la taula de dalt) |
+| **Total** | **calculat amb `sizeof`**; el build de la 0.10.0 (1/11) hi suma **+312 B** de RAM per a aquest motor **i** el mòdul `env`, i la 1.0.2 hi afegeix els dos efectes del Bluetooth | **uns 300 B** de RAM estàtica (els dos primers grups i el del Bluetooth) |
 
 **I el que costa mentre corre**, que és el número que compta en una placa que vol dormir:
 
@@ -1071,6 +1072,9 @@ dinàmic: tot és estat fix a `lib/kernel/src/led.cpp`.
 - quan no hi ha cap efecte ni cap moment, `next_frame_ms()` torna `-1` i el nucli torna a esperar el
   que esperava: **un llum que no es mou no manté la placa desperta**, i ho diu el codi i no la bona
   voluntat de qui el crida;
+- **el Bluetooth és l'excepció i per una raó**: mentre la ràdio treballa el llum ha de veure si el
+  comptador de dades es mou, o sigui que demana un frame cada **100 ms** (deu per segon i no trenta) i
+  el respir es veu de debò en una placa que no té cap altra cosa a fer (docs/30, docs/50);
 - mentre hi ha un efecte, la política d'energia **no deixa la placa apagar-se**: un efecte s'ha de
   pintar a cada torn, i una placa que s'apaga al mig d'una respiració és un llum que menteix
   (docs/60).

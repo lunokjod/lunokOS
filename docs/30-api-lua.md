@@ -588,7 +588,8 @@ llegís caminant `/apps` seria un segon lector del mateix fitxer.
 |---|---|---|
 | `apps.list()` | taula de cadenes | **Els noms de la porta i res més**: un `id` per app, en l'ordre que el disc els dona. **No obre cap manifest**, o sigui que és el que un llançador pot ensenyar de seguida —el nom amb una icona genèrica— i el que arriba abans que el disc tregui res |
 | `apps.opener(name)` | `id, commutadors` o `nil, error` | **Qui obre un fitxer, preguntat als manifests** (0.190.257): l'`id` de l'app que diu que obre l'extensió de `name` i els commutadors que aquella app demana quan un navegador li dona un fitxer (`opensArgs`, que és com l'`Editor` diu `-ro` sense que el navegador sàpiga què és un editor), o `nil` i la frase que nomena l'extensió que ningú no vol. **L'extensió es llegeix de l'últim punt i en minúscules**, o sigui que una targeta escrita en un ordinador (`FOTO.PNG`) és la mateixa mena de fitxer aquí que allà; **guanya la primera app que la demana**, en l'ordre de la porta, perquè dues apps que obren `.txt` és una decisió que algú va prendre posant-hi primer la que vol; i **un nom amagat no té obridor a posta**: el `.foto.png.cache.ics` del costat d'una foto és una miniatura i obrir-lo seria oferir el cau com si fos el fitxer. És la pregunta del vell `paperos.opener` i viu al sistema pel mateix motiu que `apps.info`: els manifests són de la porta, i un segon lector és el que s'equivoca (docs/40, docs/45) |
-| `apps.info(id)` | taula o `nil, error` | **El manifest d'aquella app**, llegit quan l'app ho demana: `{id, title, icon, version, launcher, card, works_here}`. `icon` és **el camí que el disc contesta** (`/apps/<id>/res/icon.png`), o `""` si el manifest no en nomena cap; `version` és el `"version"` del manifest tal com l'escriu (`"0.2.0"`), o `""` si no en porta (0.189.22: és el número que deixa saber a un llançador que la cel·la que té guardada és d'una app d'abans); `launcher` és el `"launcher": true`; `card` diu de quin disc ha sortit i `works_here` si aquesta placa la pot arrencar. El no diu per què (`E_INVAL`): un nom que la porta no té, o un manifest que aquest sistema no llegeix |
+| `apps.judge(text[, id])` | `true` o `false, why` | **Si aquesta placa pot córrer un manifest que no és al disc** (1.0.5): el text sencer d'un `manifest.json` passa pel mateix lector i les mateixes tres comprovacions que una app de `/apps` —les plaques, les taules i el maquinari—, i el que torna és la resposta del sistema i no una segona opinió. La botiga és qui el fa servir abans d'instal·lar res (docs/40, docs/41) |
+| `apps.info(id)` | taula o `nil, error` | **El manifest d'aquella app**, llegit quan l'app ho demana: `{id, title, icon, version, launcher, card, works_here}`. `icon` és **el camí que el disc contesta** (`/apps/<id>/res/icon.png`), o `""` si el manifest no en nomena cap; `version` és el `"version"` del manifest tal com l'escriu (`"0.2.0"`), o `""` si no en porta (0.189.22: és el número que deixa saber a un llançador que la cel·la que té guardada és d'una app d'abans); `launcher` és el `"launcher": true`; `card` diu de quin disc ha sortit i `works_here` si aquesta placa la pot arrencar. El no diu per què (`E_INVAL`): un nom que la porta no té, o un manifest que aquest sistema no llegeix; **i des de la 1.0.5 porta `why` (la frase quan no hi corre), `needs` i `permissions` del manifest i la resta de la fitxa** (`boards`, `author`, `entry`, `description`), perquè cap pàgina de detall hagi de tornar a obrir el manifest |
 
 **Per què són dues crides i no una** (0.154.0): una pàgina que espera tots els manifests i totes les imatges abans
 d'ensenyar res arriba tard, i una app lenta o un manifest trencat atura les altres. Amb les dues, el llançador dibuixa
@@ -2022,10 +2023,10 @@ led.play{kind = 'breathe', pixel = 12, period = 2000, cycles = 0} -- un llum del
 
 | Camp | Per defecte | Què és |
 |---|---|---|
-| `kind` | **obligatori** | `breathe` (la intensitat puja i baixa com una respiració), `blink` (encesa i apagada), `sos` (el codi Morse del socors), `bounce` (una pilota que bota cada cop més de pressa) o `none`/`off` (cap) |
+| `kind` | **obligatori** | `breathe` (la intensitat puja i baixa com una respiració), `blink` (encesa i apagada), `sos` (el codi Morse del socors), `bounce` (una pilota que bota cada cop més de pressa), `steady` (**quiet**, al nivell que demana i sense moviment, que és el cinqué des de la 1.0.2) o `none`/`off` (cap) |
 | `color` | blanc | `{r, g, b}`, cada canal de 0 a 255 i retallat pel sostre de la placa |
 | `color2` | el mateix que `color` | L'altre extrem de la **rampa**: l'efecte va del primer color al segon al llarg de cada cicle, que és el que fa que un respiració derivi i un rebot canviï de to a mesura que es fa més ràpid |
-| `period` | **15 000** breathe, **800** blink, **200** sos, **700** bounce | Un **cicle sencer** en mil·lisegons; al `sos` és **un punt** i prou, i una volta del missatge són 34 punts amb els seus silencis |
+| `period` | **15 000** breathe, **800** blink, **200** sos, **700** bounce | Un **cicle sencer** en mil·lisegons; al `sos` és **un punt** i prou, i una volta del missatge són 34 punts amb els seus silencis. **Al `steady` no s'usa**: una llum que hi és no té velocitat |
 | `cycles` | `0` | Quants cicles abans de deixar anar el llum. **`0` vol dir per sempre**: fins que es pari o fins que l'app marxi |
 | `pixel` | `-1` | `-1` és **tot el llum**; un número és **un** llum del panell, comptat des de zero, i la resta queden apagats. Un número que la placa no té es refusa amb `E_INVAL` |
 | `level` | **20** | El més brillant que pot arribar aquest efecte, sobre 255. Vint de sèrie perquè un llum que diu una cosa no ha de ser el més brillant de la taula; una app que en vulgui més ho demana, i el sostre de la placa encara mana per sobre |
@@ -2077,12 +2078,13 @@ color que demana la persona (docs/30).
 | Moment | Què fa de sèrie | Quan |
 |---|---|---|
 | `boot` | respiració **blanca** que deriva a blau pàl·lid, 4 cicles de 15 s, nivell **20** | quan la placa arrenca, i **s'acaba**: un llum que respira tota l'estona en una taula és energia gastada per ningú. Un color o un efecte de l'app el substitueix sense avisar i sense que torni |
-| `radio` | respiració **blava** que deriva a cian, 9 600 ms, nivell 20 | mentre la ràdio treballa (Wi-Fi, Bluetooth o ESP-NOW) |
+| `radio` | respiració **blava** que deriva a cian, 9 600 ms, nivell **48** | mentre la ràdio treballa (Wi-Fi, Bluetooth o ESP-NOW), i **només quan el Bluetooth no té ningú a l'altra banda** (vegeu «El Bluetooth, que té tres maneres de dir-se») |
 | `alarm` | rebot **turquesa** que deriva a verd | quan venç una alarma del rellotge, sigui de qui sigui; **interromp** |
 | `error` | SOS **vermell** que deriva a taronja | quan el nucli escriu un error al registre (`E`), que és el que veu una persona quan la consola és tancada; **interromp** |
 
 **I el respir fa el triple des de la 0.190.234** (l'amo: *«fes que l'animació dels leds de breath sigui el triple de llarga»*): quinze
 segons per volta a l'arrencada, nou mil sis-cents a la ràdio i quinze el període de sèrie de `led.play`, perquè el gest de la casa és un.
+
 **El respir del vidre no es toca**: la retroil·luminació mentre carrega segueix a quatre segons (`cfg.breathe_while_charging`), que és un
 altre dibuix i un altre pany.
 
@@ -2116,6 +2118,28 @@ gust que el nucli es quedi.
   taula.
 - Amb `sys.caps().led` una app sap si tot això existeix abans de demanar-ho, i l'exemple és l'app
   quin efecte juga i quant dura.
+
+### El Bluetooth, que té tres maneres de dir-se
+
+El Bluetooth no és una ràdio que treballa i prou: **pot tenir algú a l'altra banda i pot estar enviant-hi coses**, i són tres estats que una
+persona vol distingir d'un cop d'ull (l'amo: *«Mentre el bluetooth funcioni a l'atom vull el led blau, si no te cap dispositiu associat vull
+que el led faci l'efecte fade. Si hi ha dispositiu vull blau fix. I si s'envien dades m'agradaria que parpallejés»*). El llum els diu així,
+tots amb **el mateix blau i el mateix nivell 48** del respir de la ràdio, perquè és el mateix llum i no dos blaus que calgui comparar:
+
+| Estat | Què fa el llum | D'on ho sap |
+|---|---|---|
+| Bluetooth engegat i **ningú a l'altra banda** | el respir **blau** de sempre (`radio`) | `bt::radio_is_working()` i cap dispositiu |
+| **Amb un dispositiu** (el teclat del BLE o un altaveu de l'A2DP) | **blau fix** (`EffectKind::kSteady`) | `bt::a_peer_is_there()` |
+| **Passant-hi dades** (el so de la font A2DP) | **parpelleig blau** de 400 ms | el comptador de la font de so (`bt::data_calls()`) |
+
+- **El parpelleig no és un estat, és el que passa mentre passa una cosa**: quan l'última mostra fa més de **quatre-cents mil·lisegons**
+  que no es mou, el llum torna sol al blau fix, sense cap crida i sense cap temporitzador que algú hagi de cancel·lar (docs/50).
+- **Va abans del `radio` del Wi-Fi**: si la xarxa també treballa mentre hi ha un altaveu enllaçat, el que una persona mira és
+  l'aparell que hi té i no la xarxa que li ha tocat.
+- **El Bluetooth es mira cada cent mil·lisegons i no trenta-tres cops per segon**: el respir és de nou mil sis-cents mil·lisegons i el parpelleig de
+  quatre-cents mil·lisegons, o sigui que un frame cada cent el pinta igual de bé, i el que cal quan el llum està quiet és veure si el
+  comptador es mou. És el que fa que el *fade* es vegi amb el Bluetooth engegat en una placa que no té res més a fer (docs/75).
+
 
 
 ## `env`
@@ -2850,6 +2874,12 @@ fons que pinta, i no gasta cap byte de píxel. Es posa amb `place`, s'afegeix a 
   espai que hi cap— i el bloc de línies es col·loca pel `valign` (cada línia, pel `align`). **`lines = 0` és el text
   sencer**: ni una lletra fora del marc, i per això l'app mesura el text abans de fer el control amb `ui.wrap_height` i
   li dona aquesta alçada (és el que fa el llançador amb el nom de cada app, 0.200.67).
+- **I el default era un altre** (1.0.4): la taula de dalt diu que `lines` val **1** quan l'app no en diu res, i el que el
+  bind feia era llegir un camp que no hi era i quedar-se amb el **zero** de `lua_tointeger` — o sigui que **tota label
+  d'aquest sistema feia wrap** sense que ningú ho hagués demanat, i el text que no hi cabia sortia partit en dues línies
+  dins d'un marc d'una (vist a l'app Wi-Fi: el nom d'una xarxa en dues tires dins d'una fila, l'amo: *«el text es massa
+  gran per el tamany de les cel.les»*). Una app que vol el text sencer ho diu amb `lines = 0`, i `home_eink` és l'única
+  que ho fa (docs/30, docs/90).
 - **Només es redibuixa quan cal**: el label neix amb el senyal de dibuixar-se, i després només quan canvia el
   text —o el color, el fons, l'alineació, la mida o la cara— i només si el valor és diferent. Un
   `ui.present` sense canvis no crida el seu `on_draw`. Quan la vista es torna a fer (una rotació o un

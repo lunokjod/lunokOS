@@ -40,6 +40,11 @@ end
 
 local kSmall = scale_for(30)
 local kBody = scale_for(40)
+-- **Una llista no es llegeix com un paràgraf** (1.0.4): a row of names is the size the house gives a list —`scale_for(33)`, the
+-- same one the About and the App info use— i no el cos de llegir. Amb el cos, un nom de xarxa de trenta-dos caràcters no hi cabia
+-- i la fila era tan alta que la llista ensenyava quatre noms on n'hi caben deu (l'amo: *«el text es massa gran per el tamany de
+-- les cel.les»*, docs/30, docs/45).
+local kList = scale_for(33)
 
 local function line(scale)
   return scale * ui.line_height(1)
@@ -48,6 +53,7 @@ end
 local kMargin = 20
 local kRow = line(kBody) + 20       -- the height of a row of this paper project, which is a button's
 local kButton = line(kBody) + 20
+local kListRow = line(kList) + 14   -- and the height of a **row of the list**, which is the paper project's for a name
 local kGap = 12
 
 -- ------------------------------------------------------------------ what the page has
@@ -280,13 +286,15 @@ end
 local function add_network(the_list, one, where)
   local width = view.width - 2 * kMargin
   -- **L'amplada de la nota és la del text més llarg que hi va** (vist a l'emulador: `-50 d…`): «-50 dBm» a la llista de l'aire i
-  -- «last» a la de la placa, o sigui que la columna de la dreta ha de cabre-hi sencera (docs/30, docs/85).
-  local note_w = 140
+  -- «last» a la de la placa, o sigui que la columna de la dreta ha de cabre-hi sencera (docs/30, docs/85). **Vuitanta és el que
+  -- demana a la mida de la llista** (1.0.4): cent quaranta era l'amplada de quan el nom anava amb el cos, i es menjava un tros de
+  -- nom per una paraula de quatre lletres (docs/30).
+  local note_w = 80
 
-  local row = ui.list_entry(width, kRow)
+  local row = ui.list_entry(width, kListRow)
   if row == nil then return nil end
 
-  local name = make_label(width - note_w - 24, one.ssid, kBody, 'left', 'middle')
+  local name = make_label(width - note_w - 24, one.ssid, kList, 'left', 'middle')
   if name ~= nil then
     name:place(12, 2)
     row:add(name)
@@ -413,14 +421,14 @@ build_list = function()
     if words ~= nil then page:add(words) end
     ring = primary
   else
-    the_list = ui.list(view.width - 2 * kMargin, kRow)
+    the_list = ui.list(view.width - 2 * kMargin, kListRow)
     if the_list == nil then
       console.print('wifi: there is no room for the list of networks')
     else
       -- **El que sobra de la pàgina és de la llista** (docs/30): `weight` li dona la cambra que deixen el pany, el títol i els
       -- botons, i el peu del sistema es queda la seva banda per sota de l'última fila.
       the_list.weight = 1
-      the_list.row_height = kRow
+      the_list.row_height = kListRow
       page:add(the_list)
 
       local rows = {}
@@ -460,14 +468,17 @@ build_list = function()
   if the_list ~= nil then
     local box = the_list:caps()
     console.print(string.format('wifi: list %d,%d %dx%d, row %d, %d row(s)', box.x, box.y, box.width, box.height,
-                                kRow, #around))
+                                kListRow, #around))
   end
 end
 
 -- **La pàgina d'una xarxa** (0.200.56): el seu nom, la seva clau, i els dos botons que hi fan una cosa. **És una vista pròpia**
 -- damunt la llista (`app.view_push`), com el detall de l'About: a card over a page is a card the page under it can paint over,
 -- and the keyboard band changes the size of the view while the question is up (docs/30, docs/90).
-open_network = function(one, where)
+-- **`ask_the_band`** (1.0.4): building this page is one thing and asking the system for the band of the keyboard is another, i la
+-- mida nova del vidre torna a fer la pàgina **sense** demanar la banda —demanar-la faria dir al sistema que el vidre ha canviat,
+-- que és una altra pàgina i una altra banda, i això és el bucle de reconstruccions amb el vidre en blanc de la 0.200.56 (docs/30).
+open_network = function(one, where, ask_the_band)
   give_back()
 
   -- **Entrar-hi és empènyer una vista** (docs/30): the pinch from big to small gives the list back and the app hears `on_back`;
@@ -574,8 +585,10 @@ open_network = function(one, where)
     ui.focus(first)
     local band = the_keyboard()
     if band ~= nil then
+      -- **La caixa és nova i la banda ha de saber a qui escriu**; si la banda ja és a dalt es queda com és, i si aquesta pàgina
+      -- torna a fer-se perquè el vidre ha canviat de mida no es torna a demanar (1.0.4, docs/30).
       band.target = first
-      band:show('alpha')
+      if ask_the_band ~= false then band:show('alpha') end
     end
   end
 
@@ -684,27 +697,30 @@ end
 
 -- **Una vista que canvia de mida es torna a fer**: the keyboard's band takes the bottom of the glass and the system says so
 -- with `on_resize`; la pàgina que hi ha és la que es torna a construir amb la mida nova (docs/30).
+local resizing = false  -- the page is being built again right now: a second size in the same breath is the same page
+
 function on_resize(width, height)
   if width == nil or height == nil then return end
-  -- **La banda del teclat és una mida nova i no una pàgina nova** (0.200.56): `kb:show` fa que la vista sigui el que queda
-  -- (656 en un vidre de 892) i el sistema ho diu amb `on_resize`; el que cal és **redimensionar la pàgina que hi ha** i no
-  -- tornar-la a construir —una pàgina que es reconstrueix aquí torna a demanar la banda i el que hi ha és un bucle de
-  -- reconstruccions amb el vidre en blanc, vist a l'emulador— (docs/30, docs/90).
-  --
-  -- **I si el que ha canviat és l'amplada, sí que es torna a fer**: això és un gir, i els fulls d'aquesta pàgina es compten amb
-  -- l'amplada (docs/30).
-  local turned = (width ~= view.width)
   view = { width = width, height = height }
-  if turned then
-    if joining ~= nil then
-      open_network({ ssid = type_ssid, pass = type_pass }, joining_where)
-    else
-      build_list()
-    end
-    return
+  -- **Una mida dins d'una altra mida és la mateixa pàgina** (1.0.4): `band:show` es crida mentre la pàgina s'està fent i el sistema
+  -- contesta aquí mateix, o sigui que aquest camí es torna a trobar dins seu. El que es fa és la pàgina **una vegada** amb la mida
+  -- bona —que ja és a `view`— i no una pàgina dins d'una pàgina (docs/30, docs/90).
+  if resizing then return end
+  resizing = true
+  -- **Una mida nova és una pàgina que es torna a fer** (1.0.4, l'amo: *«Tampoc refresca bé si tanco el teclat»*): `kb:show` li
+  -- pren la meitat de baix al vidre i en marxar la hi torna, i el sistema ho diu aquí. Redimensionar el control i prou deixava
+  -- la meitat que la banda tapava **com estava** —blanca, o amb l'ombra de les caixes de la clau—, perquè el que no ha canviat no
+  -- es torna a pintar; el que fa això és la pàgina amb la cambra que té ara (docs/30, docs/90).
+  --
+  -- **I la banda no es demana aquí**: això és el que va fer el bucle de la 0.200.56, i el tercer argument és exactament això. El
+  -- que sí que es torna a dir és a qui escriu, perquè les caixes de text són controls nous.
+  console.print(string.format('wifi: the glass is %dx%d, the page built again', width, height))
+  if joining ~= nil then
+    open_network({ ssid = type_ssid, pass = type_pass }, joining_where, false)
+  else
+    build_list()
   end
-  if screen ~= nil then screen:resize(width, height) end
-  ui.present()
+  resizing = false
 end
 
 -- **Una pregunta que s'ha contestat es fa al torn següent**: releasing the card and building the page inside the callback of a

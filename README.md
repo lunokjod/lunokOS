@@ -112,10 +112,11 @@ fa funcionar amb el mateix prompt, el mateix sistema de fitxers i el mateix sost
 > framework— i un número que no sigui un dels passos es refusa en comptes d'arrodonir-se.
 >
 > **I les dues coses que aquesta placa té per a una persona.** El **LED** (un WS2812 a G27) és del
-> sistema, que hi diu quatre moments amb quatre efectes —respiració blanca en arrencar, parpelleig
-> blau mentre la ràdio treballa, rebot turquesa quan venç una alarma i SOS vermell quan alguna cosa
-> falla—, i una app el pot prendre mentre viu (`led.set(0,0,40)`) o **jugar-hi efectes**
-> (`led.play{kind="breathe", color={0,0,40}, period=3000}`, amb `blink`, `sos` i `bounce`, un número
+> sistema, que hi diu quatre moments amb quatre efectes —respiració blanca en arrencar, blau mentre la
+> ràdio treballa (que respira si el Bluetooth no té ningú i s'hi queda fix quan té un dispositiu
+> enllaçat), rebot turquesa quan venç una alarma i SOS vermell quan alguna cosa falla—, i una app el
+> pot prendre mentre viu (`led.set(0,0,40)`) o **jugar-hi efectes**
+> (`led.play{kind="breathe", color={0,0,40}, period=3000}`, amb `blink`, `sos`, `bounce` i `steady`, un número
 > de cops o per sempre, i `led.stop(800)` per marxar amb un fade). Els efectes corren **sense cap fil
 > nou i sense aturar res**: el nucli els pinta a final de cada torn i només quan canvien. Els quatre
 > moments del sistema són de l'app, que els pot canviar amb `led.system(...)`. **Quan l'app marxa el

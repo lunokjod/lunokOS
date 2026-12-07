@@ -27,6 +27,27 @@ void say(char* why, size_t cap, const char* text) {
   snprintf(why, cap, "%s", text);
 }
 
+// **Una llista de noms, escrita com la llegeix el manifest** (1.0.5): `a, b, c`, amb el que hi cap i sense deixar mitges comes, que és
+// la forma que `get_names` sap tornar a llegir i la que la fitxa d'una app ensenya (docs/40).
+template <size_t Rows, size_t Cols>
+void copy_the_list(char (&names)[Rows][Cols], uint32_t count, char* out, size_t cap) {
+  if (out == nullptr || cap == 0) return;
+  out[0] = '\0';
+  size_t used = 0;
+  for (uint32_t i = 0; i < count && i < Rows; ++i) {
+    const size_t len = strlen(names[i]);
+    const size_t gap = (used > 0) ? 2 : 0;
+    if (used + gap + len + 1 > cap) break;
+    if (gap > 0) {
+      out[used++] = ',';
+      out[used++] = ' ';
+    }
+    memcpy(out + used, names[i], len);
+    used += len;
+    out[used] = '\0';
+  }
+}
+
 // **The walk of the door that opens no manifest** (0.154.0): `/apps` is the virtual directory that puts the flash's apps
 // and the card's together, and the names it answers are the apps the system presents —a folder without a manifest is not
 // one of them— (docs/40, docs/70). What it does not say is anything of a manifest, which is the whole point of the two
@@ -87,9 +108,41 @@ bool lua_info(const char* id, luabind::AppInfo& out, char* why, size_t why_cap) 
   }
   out.launcher = entry.launcher;
   out.on_card = entry.on_card;
-  // **Whether this board can run it at all** (1.0.0): the boards it names and the tables it asks for, which is the
-  // question a launcher's grid asks of every row before it paints it (docs/30, docs/40).
+  // **Whether this board can run it at all** (1.0.0, i amb el maquinari des de la 1.0.5): the boards it names, the tables it asks
+  // for and the hardware it wants, which is the question a launcher's grid asks of every row before it paints it (docs/30, docs/40).
   out.works_here = runs_here(entry);
+  // **I el perquè, quan no** (1.0.5): la mateixa frase que la llista i la botiga, i les tres llistes del manifest tal com són, perquè
+  // la pàgina del detall no hagi de tornar a llegir-lo (docs/30, docs/40).
+  snprintf(out.why, sizeof(out.why), "%s", why_not(entry));
+  copy_the_list(entry.boards, entry.board_count, out.boards, sizeof(out.boards));
+  copy_the_list(entry.needs, entry.needs_count, out.needs, sizeof(out.needs));
+  snprintf(out.permissions, sizeof(out.permissions), "%s", entry.permissions);
+  snprintf(out.author, sizeof(out.author), "%s", entry.author);
+  snprintf(out.entry, sizeof(out.entry), "%s", entry.entry_file);
+  snprintf(out.description, sizeof(out.description), "%s", entry.description);
+  return true;
+}
+
+// **`apps.judge(text)`** (1.0.5): the manifest of an app that is not on this disk, put through the same reader and the same three
+// questions as one that is. Moonlight is the one that asks —the manifest of the repository arrives as a file and nothing of it can
+// be started— and the answer has to be the system's, or the shop and the door would say two things about the same app (docs/40, docs/41).
+bool lua_judge(const char* text, size_t len, const char* id, bool& runs, char* why, size_t why_cap) {
+  if (text == nullptr || len == 0 || id == nullptr) {
+    say(why, why_cap, "there is no manifest to judge");
+    return false;
+  }
+  pal::Scratch block(sizeof(Entry), pal::kMemoryKernel);
+  if (!block) {
+    say(why, why_cap, "there is no memory to read its manifest");
+    return false;
+  }
+  Entry& entry = *new (block.get()) Entry();
+  if (!judge(text, len, id, entry)) {
+    say(why, why_cap, "its manifest is not one this system reads");
+    return false;
+  }
+  runs = runs_here(entry);
+  if (!runs) say(why, why_cap, why_not(entry));
   return true;
 }
 
@@ -209,6 +262,7 @@ void install_apps_ops() {
   apps_ops.ids = &lua_ids;
   apps_ops.info = &lua_info;
   apps_ops.opener = &lua_opener;
+  apps_ops.judge = &lua_judge;
   luabind::set_apps_ops(apps_ops);
 
   luabind::AppOps app_ops = {};

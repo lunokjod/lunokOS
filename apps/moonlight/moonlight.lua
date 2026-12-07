@@ -929,8 +929,22 @@ local function build_detail()
 
   local mine = (here ~= nil) and (here.version or '') or ''
   local theirs = (data.version ~= nil) and tostring(data.version) or ''
-  local boards = 'any board'
+  local boards = '-'
   if type(data.boards) == 'table' and #data.boards > 0 then boards = table.concat(data.boards, ', ') end
+  local needs = '-'
+  if type(data.needs) == 'table' and #data.needs > 0 then needs = table.concat(data.needs, ', ') end
+  -- **Si aquesta placa la pot córrer, preguntat al sistema** (1.0.5): the manifest of the repository is a file of the cache and
+  -- nothing of it is on the disks, o sigui que la pregunta és `apps.judge` —el mateix lector i les mateixes tres comprovacions que
+  -- fa el nucli per una app del disc— i no una segona opinió d'aquesta pàgina. El que la botiga no ensenya és una clau d'instal·lar
+  -- per a una app que després la porteria refusarà (docs/30, docs/40, docs/41).
+  local runs, why = true, nil
+  do
+    local path = store.manifest_path(id)
+    local text = (fs.stat(path) ~= nil) and fs.read(path) or nil
+    if type(text) == 'string' and text ~= '' and apps ~= nil and apps.judge ~= nil then
+      runs, why = apps.judge(text, id)
+    end
+  end
   -- **Quant ocupa i de quan és** (0.200.3, l'amo: *«falta el tamany del programa sencer (Mb/Kb/b) i la data de publicació (ctime
   -- del arxiu manifest.json)»*): the folder of the app walked and the date of its manifest, i el que no es pot saber és un guió
   -- i no un zero —una app que no hi és no té ni mida ni data, i una placa sense rellotge no en té de data (docs/30, docs/70).
@@ -941,9 +955,11 @@ local function build_detail()
     { 'here', (mine ~= '') and mine or 'not installed' },
     { 'in the repository', (theirs ~= '') and theirs or '-' },
     { 'boards', boards },
+    { 'needs', needs },
     { 'size', (mine_size ~= '') and mine_size or '-' },
     { 'published', (mine_when ~= '') and mine_when or '-' },
   }
+  if not runs then facts[#facts + 1] = { 'not here', tostring(why or 'this board cannot run it') } end
   for _, one in ipairs(facts) do
     local line = a_label(string.format('%s: %s', one[1], one[2]), wid - 2 * Margin, kSmall)
     if line ~= nil then
@@ -1007,6 +1023,10 @@ local function build_detail()
   else
     what = 'Uninstall'
   end
+  -- **Una app que no corre aquí no s'ofereix per instal·lar** (1.0.5): the key is drawn in the dim ink and without the click, which is
+  -- the pair this system uses for a control that has nothing to do —the same one the arrow of `Refresh` wears—, i el motiu ja és a
+  -- la fitxa (docs/30, docs/40).
+  if not runs and what == 'Install' then what = nil end
   if what ~= nil then
     local action = a_button(what, wid - 2 * Margin, action_h, kBody, function()
       focus_ = 'action'

@@ -1,9 +1,9 @@
 {
   "title": "Mines",
   "author": "@lunokjod",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "entry": "mines.lua",
-  "boards": ["esp32"],
+  "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["app", "console", "fs", "sys", "touch", "ui"],
   "icon": "res/icon.png",
   "description": "The field of mines: tap a cell to open it and long-press to put a flag on it.\nThe first tap is always safe, the numbers say how many mines are around, and the game is kept when the app is closed."

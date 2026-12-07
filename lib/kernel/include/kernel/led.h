@@ -43,7 +43,7 @@ enum class State : uint8_t {
   kRadio = 1  // the radio is working
 };
 
-// The four effects of the light, and there are no more: everything a light can say is
+// The five effects of the light, and there are no more: everything a light can say is
 // one of these, with a colour and a speed (docs/30).
 enum class EffectKind : uint8_t {
   kNone = 0,
@@ -57,7 +57,11 @@ enum class EffectKind : uint8_t {
   kSos = 3,
   // A ball that bounces faster and faster: every bounce is shorter than the one before
   // and reaches the top again, and when it cannot be quicker it starts over.
-  kBounce = 4
+  kBounce = 4,
+  // **Quiet**, at the effect's own level and nothing else (1.0.2, l'amo: *«si hi ha dispositiu vull blau fix»*): a breath is a light that
+  // is saying «encara dura» i una cosa que hi és i s'hi estarà no ho ha de dir movent-se. It goes at the end so that the numbers of the
+  // other four do not move —they travel to Lua and to an app's own light— and it is the fifth kind and not a colour (docs/30, docs/50).
+  kSteady = 5
 };
 
 // The four moments the system has a light for, in the order of who wins: a failure says

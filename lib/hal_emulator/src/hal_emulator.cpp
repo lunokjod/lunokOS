@@ -695,7 +695,8 @@ class FakePower : public IPower {
   // **I el cable, que el run diu amb `--charging`** (0.192.12): la marca del port de la barra surt d'aquí i no de `--battery-ma`, perquè un
   // cable no és un corrent: el model no té l'estat `done` del BQ25896 i el que pot dir és el que sap (docs/85).
   bool on_a_cable() const override {
-    // **El cable el veu el carregador i no el divisor** (0.192.35): `on_a_cable` is the BQ25896's `VBUS_GD`, and the Paper's HAL does not
+    // **El cable el veu el carregador i no el divisor** (0.192.35): `on_a_cable` is the BQ25896's `VBUS_STAT` (des de la 1.0.3, que
+    // abans era el bit d'una mesura i s'hi quedava enganxat), and the Paper's HAL does not
     // implement it (the interface answers false). Preguntar-ho a `gauge` feia que el Paper de l'emulador mentís la marca del port
     // (docs/50, docs/85).
     return emu::model().charger && (emu::options().charging || emu::options().charge_done);

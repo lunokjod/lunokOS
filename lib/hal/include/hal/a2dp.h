@@ -89,6 +89,10 @@ class IA2dp {
   }
   virtual void disconnect() {}
   virtual bool connected() const { return false; }
+  // **Quants cops la pila ha demanat mostres** (1.0.2): the data callback of the source counts every buffer it fills, o sigui que aquest
+  // número és **el so que s'està enviant** i no una estimació, i el llum de la placa el llegeix per saber si hi ha dades passant
+  // (docs/30, docs/50).
+  virtual uint32_t fed_calls() const { return 0; }
   virtual const char* peer_name() const { return ""; }
   virtual const char* peer_address() const { return ""; }
   virtual A2dpState state() const { return A2dpState::kOff; }

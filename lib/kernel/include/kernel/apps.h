@@ -48,10 +48,11 @@ struct Entry {
   char author[32];
   char description[160];
 
-  // The boards this app says it runs on, as the manifest writes them. A name is a
-  // board (`m5stack-atom-matrix`) or a chip family (`esp32`), and every board of
-  // that family accepts an app that says the family. An app that declares none runs
-  // nowhere: the list is not optional (docs/40).
+  // **Les plaques on corre, amb el seu nom i no amb el nom del xip** (1.0.5): `m5stack-atom`, `m5stack-atom-matrix`,
+  // `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala` i `esp32dev`. Fins a la 1.0.4 un manifest podia dir `esp32` i
+  // volia dir qualsevol placa del xip, i el que això feia era una fitxa que no deia res: una app que només té sentit en un vidre
+  // i una que vol un LED deien el mateix (l'amo: *«"esp32" es massa generic»*, docs/40). Una app que declara cap placa no corre
+  // enlloc: la llista no és opcional.
   static const uint32_t kMaxBoards = 8;
   char boards[kMaxBoards][24];
   uint32_t board_count;
@@ -73,11 +74,27 @@ struct Entry {
   // it asked for and this build does not make (`needs the `a2dp` table and this build has none`). **A board that is not this
   // one has no line here**: that refusal has its own words at the door, with the board the app wants and the one this is, and
   // it is a different fact —an app of another board is still in the listing, and this one is not— (docs/40).
-  char why_not[80];
+  char why_not[96];
+  // **El nom del que falta, en una paraula** (1.0.5): the table (`a2dp`) or the piece of hardware (`net_wifi`) this build or this
+  // board has not got, empty when nothing is missing. The listing has eighty columns and a sentence does not fit in them, o sigui
+  // que la llista diu `[needs a2dp]` i `apps info` diu la frase sencera que hi ha a `why_not` (docs/40).
+  char lacks[24];
   // **Whether this build can make every table it asks for** (1.0.0): false for an app that wants the `a2dp` of a band
   // without a source, the `lora` of a board with no radio, or a name this system does not know at all. Such an app is not
   // listed and `run` refuses it with the reason (docs/40).
   bool tables_here;
+  // **El maquinari que demana i que els permisos no diuen** (1.0.5): `needs` és la llista de capacitats de la placa que l'app
+  // necessita de debò —`led`, `touch`, `battery`, `imu`, `env`, `net_wifi`, `lora`, `gps`— i, per als serveis que no són una
+  // capacitat de la taula, `bluetooth` i `a2dp`. **És el que fa que la fitxa digui el sabor**: una app que demana `a2dp` només
+  // pot córrer a la banda de Bluedroid, i el motiu ho diu amb aquella paraula en comptes de parlar d'una taula (docs/40, docs/50).
+  static const uint32_t kMaxNeeds = 8;
+  char needs[kMaxNeeds][24];  // the width the list reader of this system writes
+
+  uint32_t needs_count;
+  // **Whether this board has every one of them** (1.0.5): false for the `a2dp` of a band without a source, the `led` of a board
+  // whose light is the glass's, or the `net_wifi` of a board with no radio. The reason is in `why_not`, the same slot the tables
+  // use, because a person reads one sentence and not four (docs/40).
+  bool needs_here;
   // **An app that is a launcher of its own** (0.153.0): the manifest says `"launcher": true` and a launcher's grid does
   // not list it. It is still an app —`apps` shows it, `run` starts it, it opens the files it handles— and the system
   // does not guess it from a title or an id: the app says it (docs/30, docs/40).
@@ -92,11 +109,23 @@ struct Entry {
 // function so that the kernel and the tests ask the question the same way (docs/40).
 bool compatible(const Entry& entry, const char* board_id, const char* family);
 
-// **Whether this board can run the app at all** (1.0.0): it names this board **and** every table it asks for is one this
-// build can make. The two are kept apart in the entry —one is a fact about the boards the app was written for, the other
-// about what this build carries— and this is the question the listing, the `run` and the opener ask, so that a person never
-// sees an app of theirs in the list of things they can open today (docs/40).
+// **Whether this board can run the app at all** (1.0.0, i amb el maquinari des de la 1.0.5): it names this board, **and**
+// every table it asks for is one this build can make, **and** the board has the hardware it asks for. The three are kept
+// apart in the entry —one is a fact about the boards the app was written for, the others about what this build and this board
+// are— and this is the question the listing, the `run`, the opener, Moonlight and the `repo` ask, so that every one of them
+// answers the same (docs/40).
 bool runs_here(const Entry& entry);
+
+// **Who cannot run an app, in a sentence** (1.0.5): empty while `runs_here`, and otherwise the one reason that matters —the
+// board it wants, the table this build does not make, or the hardware this board has not got—. It is a function and not a field
+// so that the four doors say the same words: the listing, `apps info`, Moonlight and the `repo` (docs/40).
+const char* why_not(const Entry& entry);
+
+// **The verdict on a manifest that is not in `/apps`** (1.0.5): Moonlight reads the manifest of an app of the repository before it
+// is installed, o sigui que la pregunta és la mateixa que fa el nucli per una app del disc i la resposta també ha de ser-ho —i ho
+// és, perquè passa pel mateix lector i les mateixes tres comprovacions—. `text` is the whole file, already read, and `out` is what
+// an app of the disk would be (docs/40, docs/41).
+bool judge(const char* text, size_t len, const char* id, Entry& out);
 
 // Return false to stop the walk.
 typedef bool (*Visitor)(const Entry& entry, void* context);

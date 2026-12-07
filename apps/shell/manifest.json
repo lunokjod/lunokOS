@@ -1,9 +1,9 @@
 {
   "title": "Shell",
   "author": "@lunokjod",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "entry": "shell.lua",
-  "boards": ["esp32"],
+  "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["console", "sys", "touch", "ui"],
   "icon": "res/icon.png",
   "description": "The system's own shell in the glass, one tab a session: the menu bar on top opens a session and names it, the tab in front is the one a person writes on, and the page is black with white letters because it is a terminal and not a document."

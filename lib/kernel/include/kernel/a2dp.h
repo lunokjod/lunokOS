@@ -27,6 +27,8 @@ bool is_the_bluetooth_radio();
 // **Si el que va refusar l'últim `start` va ser la memòria** (0.200.75): el que separa una placa que ha d'arrencar de nou d'una ràdio amb
 // una averia (docs/50, docs/75).
 bool last_refusal_was_memory();
+// **Quants cops la pila ha demanat mostres** (1.0.2): el que el llum de la placa llegeix per parpellejar mentre sona (docs/30, docs/50).
+uint32_t fed_calls();
 
 // **El repòs quan l'app que el va fer sonar ja no hi és**: the tone goes off and the link is left as it was —the speaker keeps
 // being paired, which is what a person expects— (docs/30, docs/50).

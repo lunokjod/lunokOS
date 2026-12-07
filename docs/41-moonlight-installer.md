@@ -18,6 +18,22 @@ haurás de marcar-la amb un fons diferent»*.
 nucli a la mà, i aquí el fa una pàgina amb les portes que una app té —`http`, `fs` i la taula `admin`—. És el que fa que
 instal·lar i desinstal·lar es puguin fer des del vidre (docs/30, docs/70).
 
+## El que una app necessita, i la botiga que ho diu (1.0.5)
+
+El manifest d'una app diu `boards` (les sis plaques pel seu nom), `permissions` (les taules) i `needs` (el maquinari i el
+sabor) —docs/40—, i la botiga i la comanda `repo` **no decideixen res pel seu compte**: el manifest que arriba del dipòsit
+passa per `apps.judge(text)`, que és el mateix lector i les mateixes tres comprovacions que fa el nucli per una app del disc.
+
+- **La fitxa d'una app** ensenya `boards`, `needs` i, quan no hi corre, una línia `not here:` amb el motiu del sistema (que
+  per a l'A2DP diu la banda, `m5-atom-lite-bluedroid-idf`). **Una app que no corre aquí no ofereix la clau d'instal·lar.**
+- **`repo info <app>`** diu el mateix, amb la targeta del manifest.
+- **`repo install`** instal·la el que se li demana i, si el que ha caigut al disc no corre en aquesta placa, ho diu en
+  acabat amb el motiu —l'app queda al disc, `apps` la marca i `run` la refusa—. **La instal·lació no es refusa abans de
+  començar** perquè això demanaria baixar el manifest dues vegades, i el que no passa és que la persona no ho sàpiga.
+- **La llista del dipòsit encara no s'amaga**: les carpetes del GitHub no porten els manifests, i cribar-la voldria dir
+  baixar quaranta manifests (o publicar un índex al dipòsit). El que sí que és cert és que res del que no hi corre es pot
+  instal·lar sense sentir-ho.
+
 ## El que baixa i on ho deixa
 
 - **El llistat** és `https://api.github.com/repos/lunokjod/lunokOS/contents/apps?ref=main`, trenta-un kilobytes per a

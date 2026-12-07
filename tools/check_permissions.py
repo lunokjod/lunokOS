@@ -31,6 +31,36 @@ PERMISSIONS = [
     "sys", "term", "tick", "time", "touch", "ui",
 ]
 
+# **Les sis plaques que aquest sistema pot gravar, i el nom del xip ja no és cap d'elles** (1.0.5, l'amo: *«"esp32" es massa
+# generic»*): el nom de cada placa és el del seu `board/identity.h` i el d'`esp32dev` el del DevKit pelat. Una app que va a
+# totes les del xip les nomena les sis; una que en vol una de sola la nomena i prou (docs/40).
+BOARDS = [
+    "m5stack-atom",
+    "m5stack-atom-matrix",
+    "m5stack-paper",
+    "lilygo-t5s3-epaper-pro",
+    "ttgo-t-koala",
+    "esp32dev",
+]
+
+# **El maquinari i els serveis que un manifest pot demanar a part de les taules** (1.0.5): les capacitats de la taula del HAL
+# —les mateixes que `sys.caps()` recorre— més `bluetooth` i `a2dp`, que no són una capacitat sinó un servei. El que no és en
+# aquesta llista no és maquinari d'aquest sistema i el build el refusa (docs/40, docs/50).
+NEEDS = [
+    "console", "display", "input", "led", "littlefs", "sd", "nvs", "rtc", "rtc_wake",
+    "net_wifi", "net_http", "battery", "sleep_light", "sleep_deep", "net_prov", "imu",
+    "env", "touch", "lora", "gps", "bluetooth", "a2dp",
+]
+
+# **Una taula que no és a totes les bandes demana el seu maquinari** (1.0.5): el que el manifest diu dues vegades ha de dir-ho bé
+# les dues. Una app que demana la taula `a2dp` i no declara `a2dp` a `needs` és una fitxa que no diu el sabor, i una que declara
+# `gps` sense la taula és una app que es refusa per un motiu que no és el seu (docs/40).
+# **I només les taules que no existeixen a totes les bandes** (1.0.5): `a2dp`, `lora` i `gps` són taules que un build pot no tenir i el
+# maquinari que les porta és el que les fa possibles; `sensors` és el termistor i el baròmetre, que és la capacitat `env`. **`touch`,
+# `imu` i `bt` no hi són**: una app que escolta el dit o el teclat també va amb les tecles de la placa, i exigir-hi el tàctil deixaria
+# `settings` i `shell` fora de l'ATOM (docs/40, docs/50).
+TABLE_NEEDS = {"a2dp": "a2dp", "lora": "lora", "gps": "gps", "sensors": "env", "env": "env"}
+
 NAME = re.compile(r"(?<![\w.:])([A-Za-z_]\w*)\b")
 
 
@@ -158,6 +188,40 @@ def complain(apps_root):
         spare = sorted(said - wanted - {"admin"})
         if spare:
             problems.append((name, "declares and does not use: " + ", ".join(ordered(spare))))
+        # **Les plaques, amb el seu nom i no amb el del xip** (1.0.5): a list that names the family is a fitxa that says nothing —
+        # a page that only makes sense on a glass and one that wants an LED would say the same— i el build la refusa amb el nom que
+        # sí que val (docs/40).
+        boards = manifest.get("boards")
+        if not isinstance(boards, list) or not boards:
+            problems.append((name, "does not say which boards it runs on"))
+        else:
+            bad = [b for b in boards if b not in BOARDS]
+            if bad:
+                problems.append(
+                    (name, "names boards that are not plates of this system: " + ", ".join(bad)
+                     + " (the plates are " + ", ".join(BOARDS) + ")")
+                )
+        # **El maquinari** (1.0.5): every name has to be a capability of this system or one of the two services, i la taula que en
+        # porta una n'ha de portar el nom.
+        needs = manifest.get("needs", [])
+        if not isinstance(needs, list):
+            problems.append((name, "has a needs that is not a list"))
+            needs = []
+        unknown_needs = [n for n in needs if n not in NEEDS]
+        if unknown_needs:
+            problems.append((name, "asks for hardware this system does not know: " + ", ".join(unknown_needs)))
+        # Una taula que hi és demana el seu maquinari, i un maquinari demanat ha de tenir la seva taula —que pot ser més d'una: la
+        # capacitat `env` la porten `env` i `sensors` (docs/40).
+        for table, need in sorted(TABLE_NEEDS.items()):
+            if table in said and need not in needs:
+                problems.append((name, "uses the `%s` table and does not declare `needs: [\"%s\"]`" % (table, need)))
+        for need in needs:
+            tables = [one for one, what in TABLE_NEEDS.items() if what == need]
+            if tables and not any(one in said for one in tables):
+                problems.append(
+                    (name, "declares the hardware `%s` and asks for none of its tables (%s)"
+                     % (need, ", ".join(sorted(tables))))
+                )
     return problems
 
 

@@ -2004,10 +2004,10 @@ struct PrintApps {
 };
 
 bool print_app(const apps::Entry& entry, void* context) {
-  // **An app that needs a table this build cannot make is not in the listing** (1.0.0): an app of another board has a
-  // warning after its name —it would run here if this were that board— and an app that wants the `a2dp` of a band with no
-  // source has nothing a person could do, o sigui que no hi és (docs/40). `apps info` still reads it by name.
-  if (!entry.tables_here) return true;
+    // **La llista és tot el que hi ha al disc** (1.0.5, l'amo: *«La comanda apps ha de mostrar totes les apps, però senyalant les no
+  // compatibles»*): an app of another board was already listed with the boards it wants, and the one that wants a table or a piece of
+  // hardware this build has not got was **hidden** —que deixava una app al disc d'una persona i cap rastre d'on era—. Ara hi és amb el
+  // seu senyal i el motiu llarg el diu `apps info` (docs/40).
   PrintApps* print = static_cast<PrintApps*>(context);
   const uint32_t opened = (print != nullptr && print->uses != nullptr) ? usage::count_of(*print->uses, entry.id) : 0;
   if (print != nullptr && print->skip_used && opened > 0) return true;
@@ -2037,18 +2037,25 @@ bool print_app(const apps::Entry& entry, void* context) {
     out("[card]");
     out(kStyleOn);
   }
-  // An app of another board is not hidden: it says so, with the boards it wants, so
-  // that a person does not have to guess where it went (docs/40). **I en el ambre de l'avís** (0.190.277): és una línia que diu
-  // que allò no arrencarà aquí, i el color del registre per a un avís és aquest (docs/30, docs/50).
-  if (!entry.works_here) {
+  // **El senyal, en el ambre de l'avís** (0.190.277, i el mateix per a les tres coses que poden faltar des de la 1.0.5): an app of
+  // another board says the boards it wants, and one that is short of a table or of a piece of hardware says which one —`[needs a2dp]`
+  // és el sabor, i la frase sencera («needs the A2DP source, which only the `m5-atom-lite-bluedroid-idf` band carries») és a `apps
+  // info`— (docs/40).
+  if (!apps::runs_here(entry)) {
     out("  ");
     out(kStyleWarn);
-    out("[needs ");
-    for (uint32_t i = 0; i < entry.board_count; ++i) {
-      out((i == 0) ? "" : " or ");
-      out(entry.boards[i]);
+    if (!entry.works_here) {
+      out("[needs ");
+      for (uint32_t i = 0; i < entry.board_count; ++i) {
+        out((i == 0) ? "" : " or ");
+        out(entry.boards[i]);
+      }
+      out("]");
+    } else {
+      out("[needs ");
+      out(entry.lacks[0] != '\0' ? entry.lacks : "more");
+      out("]");
     }
-    out("]");
     out(kStyleOn);
   }
   // **Why this line is above the one under it** (0.189.14): the listing is ordered by how many times an app has been
@@ -4986,6 +4993,11 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
   char permissions[apps::Entry::kMaxPermissionsBytes];
   const bool has_permissions =
       lunok::json::get_names(text, len, "permissions", permissions, sizeof(permissions)) == lunok::json::Strings::kOk;
+  // **I el maquinari que demana** (1.0.5): `needs`, que és el que diu el sabor —una app d'A2DP només cap a la banda de Bluedroid— i
+  // que fins ara el manifest podia escriure i la targeta no sabia llegir (docs/30, docs/40).
+  char needs[96];
+  const bool has_needs =
+      lunok::json::get_names(text, len, "needs", needs, sizeof(needs)) == lunok::json::Strings::kOk;
   const char* launcher_text = launcher ? "true" : "false";
 
   good_out(label);
@@ -5012,6 +5024,7 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
       {"boards", nullptr, board_count > 0 || boards_read == lunok::json::Strings::kTooMany},
       {"launcher", launcher_text, has_launcher},
       {"permissions", permissions, has_permissions},
+      {"needs", needs, has_needs},
       {"icon", icon, icon[0] != '\0'},
       {"description", description, description[0] != '\0'},
   };
@@ -5067,10 +5080,27 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
   }
   // **An app without `title` or without `entry` cannot be run by anybody**: the manifest is there and the system
   // refuses it, so the card says it instead of pretending it is an app like the others (docs/40).
-  if (!has_title || !has_entry) {
+  bool usable = has_title && has_entry;
+  if (!usable) {
     error_out("  not a usable app: ");
     out(!has_title ? "no title" : "no entry");
     newline();
+  }
+  // **I la pregunta que de debò es fa una persona** (1.0.5): pot córrer aquí o no, i per què. Passa pel mateix jutge que la llista,
+  // la porteria de `run` i la botiga —`apps::judge`— perquè aquesta targeta i la botiga no puguin donar dues respostes (docs/40, docs/41).
+  if (usable) {
+    apps::Entry entry;
+    if (apps::judge(text, len, app, entry)) {
+      if (apps::runs_here(entry)) {
+        good_out("  runs here: ");
+        out(platform().id());
+        newline();
+      } else {
+        out("  not here: ");
+        out(apps::why_not(entry));
+        newline();
+      }
+    }
   }
 }
 
@@ -5470,6 +5500,22 @@ void install_report(bool ok, const char* why) {
   // `cfg home` names— is told between two turns. **Sigui qui sigui qui la va demanar**: a shop that installs and does not say so leaves
   // the grid of the home with one app less than the disk (docs/30, docs/40).
   if (ok) apps::note_a_change("install", g_install_app);
+  // **I si el que s'ha instal·lat no corre en aquesta placa, es diu ara** (1.0.5): the app is on the disk and the listing will mark it and
+  // `run` will refuse it with the same sentence, però una persona que acaba de baixar vint-i-cinc kilobytes mereix sentir-ho en aquest
+  // moment i no quan la busca a la llista. El judici és el del nucli i no el d'aquesta línia (docs/40, docs/41).
+  if (ok) {
+    apps::Entry installed;
+    if (apps::read(g_install_app, installed) && !apps::runs_here(installed)) {
+      const char* why_not_here = apps::why_not(installed);
+      if (g_install_from_a_page) {
+        log_printf(pal::kLogWarn, "REPO", "%s is installed and does not run here: %s", g_install_app, why_not_here);
+      } else {
+        error_out("repo: installed, and it will not run here: ");
+        out(why_not_here);
+        newline();
+      }
+    }
+  }
   // **Qui llegeix la resposta** (0.200.9): a page waits for it in a promise and paints it on its own page, o sigui que aquí no es
   // printa res —el filferro no és la pàgina d'algú (docs/30, docs/41).
   if (g_install_from_a_page) {
@@ -6069,7 +6115,7 @@ bool command_power(const char* argument) {
     out_int(pct);
     out(charging ? " %, charging)" : " %)");
     // **I les tres respostes que un «38 %» no diu** (0.192.16, l'amo: *«perqué si la batt està al 38% no està carregant?»*): la cel·la és la del
-    // gauge, el **cable** és del carregador (`VBUS_GD`), l'**estat de càrrega** és un altre registre del mateix xip (`CHRG_STAT`: `done` vol dir
+    // gauge, el **cable** és del carregador (`VBUS_STAT` des de la 1.0.3), l'**estat de càrrega** és un altre camp del mateix registre (`CHRG_STAT`: `done` vol dir
     // que la cel·la és plena per a ell) i el **ple** és del comptador (`FC` del seu `BatteryStatus`). Amb les quatre coses en una línia, un 38 %
     // amb 4159 mV deixa de ser un misteri: es veu quina de les quatre discrepa (docs/30, docs/50).
     hal::IPower* gauge = platform().power();

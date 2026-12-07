@@ -73,8 +73,23 @@ uint8_t g_fade_blue = 0;
 // The four effects the board has of its own, the radio's state, the boot's idle breath and the
 // moment that is happening.
 Effect g_system[kTriggerCount];
+
+// **Les dues cares del Bluetooth** (1.0.2): el blau quiet d'un dispositiu enllaçat i el parpelleig blau mentre passen dades. Es fan una vegada
+// al boot i no a cada frame, com els quatre moments (docs/30).
+Effect g_linked;
+Effect g_traffic_light;
 bool g_radio = false;
 int64_t g_radio_start = 0;
+
+// **El Bluetooth, que no és la ràdio del `net`** (1.0.2, l'amo: *«Mentre el bluetooth funcioni a l'atom vull el led blau, si no te cap
+// dispositiu associat vull que el led faci l'efecte fade. Si hi ha dispositiu vull blau fix. I si s'envien dades m'agradaria que
+// parpallejés»*): `g_radio` és el Wi-Fi i el teclat que treballa; això és el Bluetooth, que té **tres** estats i no un. El que el llum
+// recorda d'un torn per l'altre és **l'últim número de dades vist** i fins quan ha de durar el parpelleig: el comptador el porta qui omple
+// el buffer de so, i el llum només mira si es mou (docs/30, docs/50).
+bool g_traffic = false;
+int64_t g_traffic_start = 0;
+int64_t g_traffic_until = 0;
+uint32_t g_traffic_calls = 0;
 // **El llum de repòs** (0.190.106, l'amo: *«Els leds es poden declarar com a "backlight", així el sistema pot identificar quin led usar-lo per
 // il·luminar la pantalla»*): what the board leaves when it has nothing to say. It is black on every board —a light that says nothing is a
 // light off— i en una placa amb retroil·luminació és el nivell que una persona ha triat a la pàgina dels ajustos. The effects and the app
@@ -124,6 +139,17 @@ bool g_dirty = false;
 // slow enough that the strip's own write (30 us on one chip, 750 us on the panel) is not
 // what the board spends its time on (docs/75).
 const uint32_t kFrameMs = 33;
+
+// **El Bluetooth no es pinta trenta cops per segon** (1.0.2): el respir és de nou mil sis-cents mil·lisegons i el parpelleig de quatre-cents,
+// o sigui que un frame cada cent el pinta igual de bé, i el que cal quan el llum està quiet és **veure si les dades es mouen** i no
+// il·luminar res. Cent és prou fi perquè una dada que arriba es vegi de seguida i prou gros perquè el LED no costi res (docs/30, docs/75).
+const uint32_t kBluetoothFrameMs = 100;
+
+// **Quant dura el parpelleig després de l'última dada** (1.0.2): el so omple un buffer cada vint o quaranta mil·lisegons mentre sona, i
+// quatre-cents és molt més que això —o sigui que el parpelleig no s'apaga entremig d'una cançó— i poc perquè, quan el so s'atura, el llum
+// torni al blau fix i no es quedi ballant (docs/30, docs/50).
+const uint32_t kTrafficHoldMs = 400;
+const uint32_t kTrafficPeriodMs = 400;
 
 // Below this a period is a blur and not a message. It is a floor and not a preference:
 // an app that asks for one millisecond gets the shortest light a person can see, and
@@ -263,6 +289,10 @@ uint8_t level_at(const Effect& effect, uint32_t elapsed) {
       }
       return 0;
     }
+    case EffectKind::kSteady:
+      // **Quiet vol dir quiet** (1.0.2): the level all the time, and `period_ms` is not even looked at — a light that is there does not
+      // have a speed (docs/30, docs/50).
+      return static_cast<uint8_t>(ceiling);
     case EffectKind::kNone:
     default:
       return 0;
@@ -378,10 +408,30 @@ Effect default_effect(Trigger trigger) {
   return e;
 }
 
+// **El blau de la casa, dues vegades** (1.0.2): el mateix blau que el respir de la ràdio i el mateix nivell, perquè un dispositiu enllaçat i una
+// ràdio que treballa han de ser el mateix llum i no dos blaus que una persona hagi de comparar. `red2/green2/blue2` són el color i no un segon
+// color: el quiet no ha de rampadar enlloc (docs/30).
+Effect bluetooth_effect(bool traffic) {
+  Effect e;
+  e.kind = traffic ? EffectKind::kBlink : EffectKind::kSteady;
+  e.red = 0;
+  e.green = 0;
+  e.blue = 255;
+  e.red2 = 0;
+  e.green2 = 0;
+  e.blue2 = 255;
+  e.period_ms = traffic ? kTrafficPeriodMs : 9600;
+  e.cycles = 0;  // as long as the device is there, and as long as the data is going
+  e.level = 48;
+  return e;
+}
+
 void defaults() {
   for (uint32_t i = 0; i < kTriggerCount; ++i) {
     g_system[i] = default_effect(static_cast<Trigger>(i));
   }
+  g_linked = bluetooth_effect(false);
+  g_traffic_light = bluetooth_effect(true);
 }
 
 // The layer the light is showing, if any: a moment wins over the radio, the radio wins over the
@@ -393,7 +443,7 @@ void defaults() {
 // the frame of that turn is the app's and not black (docs/30).
 const Effect* system_now(int64_t now, uint32_t& elapsed) {
   // **En una retroil·luminació el sistema no diu res** (0.190.112): it is one line in the one place that decides whether the board is saying
-  // something, o sigui que cap camí —el moment, la ràdio, el respir— no pot saltar-se-la (docs/30, docs/50).
+  // something, o sigui que cap camí —el moment, el Bluetooth, la ràdio, el respir— no pot saltar-se-la (docs/30, docs/50).
   if (g_led != nullptr && g_led->role() == hal::LedRole::kBacklight) return nullptr;
   if (g_has_note) {
     if (now < g_note_end) {
@@ -402,6 +452,40 @@ const Effect* system_now(int64_t now, uint32_t& elapsed) {
         elapsed = static_cast<uint32_t>(now - g_note_start);
         return &e;
       }
+    }
+  }
+  // **El Bluetooth té tres maneres de dir-se** (1.0.2, l'amo: *«Mentre el bluetooth funcioni a l'atom vull el led blau, si no te cap dispositiu
+  // associat vull que el led faci l'efecte fade. Si hi ha dispositiu vull blau fix. I si s'envien dades m'agradaria que parpallejés»*): sense
+  // ningú a l'altra banda, el respir de sempre; amb un dispositiu, quiet; amb dades passant, parpelleig mentre passen i **després sol** al quiet,
+  // que és el que fa que el parpelleig es torni quiet tot sol quan el so s'atura, i no que s'hi quedi (docs/30, docs/50).
+  //
+  // Va **abans** del `g_radio` perquè els dos són la ràdio: si el Wi-Fi també treballa i hi ha un altaveu enllaçat, el que una persona mira és
+  // l'aparell que hi té, no la xarxa que li ha tocat (docs/30).
+  {
+    const uint32_t calls = bt::data_calls();
+    if (bt::radio_is_working()) {
+      if (calls > g_traffic_calls) {
+        if (!g_traffic) {
+          g_traffic = true;
+          g_traffic_start = now;
+        }
+        g_traffic_until = now + static_cast<int64_t>(kTrafficHoldMs);
+      }
+      g_traffic_calls = calls;
+      if (g_traffic && now >= g_traffic_until) g_traffic = false;
+      if (g_traffic) {
+        elapsed = static_cast<uint32_t>(now - g_traffic_start);
+        return &g_traffic_light;
+      }
+      if (bt::a_peer_is_there()) {
+        elapsed = 0;  // a light that is there has no time, i el quiet no mira el rellotge
+        return &g_linked;
+      }
+    } else {
+      // **El que ha passat abans d'aquesta connexió no compta**: el comptador de la font de so torna a zero quan el stream es tanca, i un llum que
+      // recorda un número d'una connexió morta parpellegaria un cop a la primera cançó de la següent (docs/30).
+      g_traffic = false;
+      g_traffic_calls = calls;
     }
   }
   if (g_radio) {
@@ -534,6 +618,8 @@ const char* effect_name(EffectKind kind) {
       return "sos";
     case EffectKind::kBounce:
       return "bounce";
+    case EffectKind::kSteady:
+      return "steady";
   }
   return nullptr;
 }
@@ -544,7 +630,7 @@ bool effect_from_name(const char* name, EffectKind& out) {
     out = EffectKind::kNone;
     return true;
   }
-  for (uint32_t i = 0; i <= static_cast<uint32_t>(EffectKind::kBounce); ++i) {
+  for (uint32_t i = 0; i <= static_cast<uint32_t>(EffectKind::kSteady); ++i) {
     const EffectKind kind = static_cast<EffectKind>(i);
     const char* candidate = effect_name(kind);
     if (candidate != nullptr && strcmp(name, candidate) == 0) {
@@ -605,6 +691,10 @@ bool boot(hal::IPlatform& platform, bool the_glass_waits) {
   g_fade_ms = 0;
   g_radio = false;
   g_radio_start = 0;
+  g_traffic = false;
+  g_traffic_start = 0;
+  g_traffic_until = 0;
+  g_traffic_calls = 0;
   g_idle = false;
   g_idle_start = 0;
   g_idle_end = 0;
@@ -919,6 +1009,10 @@ int32_t next_frame_ms() {
   if (g_effect.kind != EffectKind::kNone || g_fading) return static_cast<int32_t>(kFrameMs);
   if (g_has_colour) return g_dirty ? 0 : -1;
   if (g_has_note || g_radio || g_idle || g_breathe_on_a_cable) return static_cast<int32_t>(kFrameMs);
+  // **El Bluetooth es mira, i per això demana torn** (1.0.2): sense això el respir només avançaria quan alguna altra cosa despertés la placa,
+  // o sigui que el fade no es veuria i les dades no es veurien passar. Cent mil·lisegons i no trenta-tres: el que cal aquí és mirar el
+  // comptador, no pintar (docs/30, docs/75).
+  if (bt::radio_is_working()) return static_cast<int32_t>(kBluetoothFrameMs);
   return -1;
 }
 
@@ -928,6 +1022,7 @@ bool animating() {
   if (g_fading) return true;
   if (g_painted) return false;  // the app's own frame is still, and it is the app's
   if (g_has_colour) return false;
+  if (bt::radio_is_working()) return true;
   return g_has_note || g_radio || g_idle || g_breathe_on_a_cable;
 }
 
