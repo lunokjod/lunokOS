@@ -176,6 +176,11 @@ class Epd47 : public ISurface {
   mutable bool measured_ok_ = false;
   // **Quan es va pintar per última vegada** (0.190.140): és el que decideix quan les tensions poden baixar.
   uint32_t last_paint_ms_ = 0;
+  // **Si hi ha una pintada en marxa** (1.1.21, i és el WDT que va sortir a la placa): `epd_hl_update_area` d'una pàgina sencera en
+  // `gl16` són segons, i epdiy deixa córrer el torn entre fotogrames (`vTaskDelay(0)`), o sigui que `poll()` es trobava el rellotge
+  // del repòs vençut **a mig pintar** i baixava les tensions: el perifèric LCD es parava, els dos fils `epd_prep` es quedaven girant
+  // esperant una línia que no arribaria mai i la placa es penjava amb el `Task watchdog` (docs/50, docs/95).
+  bool painting_ = false;
 
   uint16_t dirty_x0_ = 0xFFFF;
   uint16_t dirty_y0_ = 0xFFFF;

@@ -1,0 +1,11 @@
+{
+  "title": "Camera on demand",
+  "author": "@lunokjod",
+  "version": "0.1.3",
+  "entry": "camera_on_demand.lua",
+  "icon": "res/icon.png",
+  "boards": ["m5-timer-camera-f"],
+  "permissions": ["admin", "camera", "cfg", "console", "crypto", "fs", "mdns", "net", "sys", "web"],
+  "needs": ["camera", "net_wifi", "net_web", "net_mdns"],
+  "description": "Turns the TimerCamera-F into a camera on the network: it joins the wi-fi the board already has, serves HTTPS on 443 and announces itself with mDNS as _lunokcam._tcp, with the board's own name —the one the Bluetooth keyboard uses— so another lunokOS can find it and catalogue it. A 32-byte key, in base64url, is printed at start-up and is kept on the disk, and every endpoint carries it in the URL: /take_picture/ (a JPEG), /stream/ (MJPEG), /status/, /control/ (the sensor's knobs), /rotate_key/, /reboot/ and / (a page with the button). The camera sleeps by itself when nobody asks for a minute, because the cell is 270 mAh. No Bluetooth is added: the name comes from the eFuse."
+}

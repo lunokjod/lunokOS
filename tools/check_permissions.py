@@ -29,6 +29,9 @@ PERMISSIONS = [
     "console", "crypto", "env", "epub", "fs", "gps", "hand", "http", "imu",
     "json", "led", "lora", "net", "power", "qr", "rle", "sensors", "serial",
     "sys", "term", "tick", "time", "touch", "ui",
+    # **La càmera, el servidor i l'anunci** (1.1.0, docs/47): three tables that only the boards with the pieces carry, i que
+    # una app ha de poder demanar sense que el build li digui que no les coneix.
+    "camera", "web", "mdns",
 ]
 
 # **Les sis plaques que aquest sistema pot gravar, i el nom del xip ja no és cap d'elles** (1.0.5, l'amo: *«"esp32" es massa
@@ -41,6 +44,9 @@ BOARDS = [
     "lilygo-t5s3-epaper-pro",
     "ttgo-t-koala",
     "esp32dev",
+    # **I la primera placa amb càmera** (1.0.20): the M5Stack TimerCamera-F, a board of the family with no glass and no
+    # key, o sigui que una app la nomena com qualsevol altra i el que decideix si hi corre és el seu `needs` (docs/40, docs/50).
+    "m5-timer-camera-f",
 ]
 
 # **El maquinari i els serveis que un manifest pot demanar a part de les taules** (1.0.5): les capacitats de la taula del HAL
@@ -50,6 +56,9 @@ NEEDS = [
     "console", "display", "input", "led", "littlefs", "sd", "nvs", "rtc", "rtc_wake",
     "net_wifi", "net_http", "battery", "sleep_light", "sleep_deep", "net_prov", "imu",
     "env", "touch", "lora", "gps", "bluetooth", "a2dp",
+    # **I el que una càmera necessita de debò** (1.1.0, docs/47): el sensor, una pila de servidor i un anunci. No són capacitats
+    # del maquinari sinó serveis del build, i per això són aquí i no a `kCap*`.
+    "camera", "net_web", "net_mdns",
 ]
 
 # **Una taula que no és a totes les bandes demana el seu maquinari** (1.0.5): el que el manifest diu dues vegades ha de dir-ho bé
@@ -59,7 +68,8 @@ NEEDS = [
 # maquinari que les porta és el que les fa possibles; `sensors` és el termistor i el baròmetre, que és la capacitat `env`. **`touch`,
 # `imu` i `bt` no hi són**: una app que escolta el dit o el teclat també va amb les tecles de la placa, i exigir-hi el tàctil deixaria
 # `settings` i `shell` fora de l'ATOM (docs/40, docs/50).
-TABLE_NEEDS = {"a2dp": "a2dp", "lora": "lora", "gps": "gps", "sensors": "env", "env": "env"}
+TABLE_NEEDS = {"a2dp": "a2dp", "lora": "lora", "gps": "gps", "sensors": "env", "env": "env",
+               "camera": "camera", "web": "net_web", "mdns": "net_mdns"}
 
 NAME = re.compile(r"(?<![\w.:])([A-Za-z_]\w*)\b")
 

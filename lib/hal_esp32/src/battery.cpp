@@ -75,7 +75,8 @@ bool esp32_battery(const BatteryPins& pins, int& mv) {
 
   const uint32_t pin_mv = esp_adc_cal_raw_to_voltage(static_cast<uint32_t>(raw), &g_chars);
   const uint32_t factor = (pins.factor > 0) ? pins.factor : 1;
-  const int32_t full_mv = static_cast<int32_t>(pin_mv) * static_cast<int32_t>(factor);
+  const uint32_t divide = (pins.divide > 0) ? pins.divide : 1;
+  const int32_t full_mv = static_cast<int32_t>(pin_mv) * static_cast<int32_t>(factor) / static_cast<int32_t>(divide);
 
   // A single cell lives between 3,0 and 4,3 V. Anything under a volt is a divider that is
   // not there —a pin left floating reads near zero and that is not a flat battery— and

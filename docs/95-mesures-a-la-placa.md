@@ -15,6 +15,20 @@ Regles de la casa, que valen per a tots els números d'aquí:
 
 ---
 
+### El que queda per mesurar de la càmera (1.1.0, docs/47)
+
+Tot el que hi ha aquí està escrit i compilat, i **cap d'aquests números s'ha pres en una placa**:
+
+- el que triga el **primer arrencada** a fer el certificat EC P-256 (a l'emulador no hi ha mTLS i no es pot saber);
+- que la **petjada** que surt pel consola sigui la mateixa abans i després d'un reinici (ara es calcula sempre sobre el DER del
+  certificat, que és el número d'`openssl x509 -fingerprint -sha256`, i això és el que s'ha de veure en dues arrencades seguides);
+- el **handshake** d'una connexió HTTPS a l'ESP32, que és el que decideix si una pàgina de controls és àgil o no;
+- els **fps** d'un `/stream/` a VGA (el codi en permet deu; el que dona la placa no és el que diu el codi);
+- els **mA** amb la càmera encesa, adormida i fent una foto amb el flaix —la cel·la és de 270 mAh i és el número que diu quant
+  dura una càmera en un racet—;
+- el **temps d'obrir el sensor** després d'un `sleep` (ho diu `/status/` amb `asleep`, i és el que una altra placa ha de saber
+  abans de demanar una foto).
+
 ## A · El rellotge i el son (el que més falta)
 
 ### A-1 · D'on ve l'hora i què pot despertar la placa (1 minut)
@@ -282,6 +296,18 @@ Respon si el divisor ×2 de GPIO35 i l'ADC diuen la veritat (docs/50).
 **Vist el 31/10, amb el cable posat (o sigui carregant)**: `4246 mV, 100 %`. Els 4 246 mV són per
 sobre d'una cel·la plena —és el carregador— i per això **aquesta mesura només val amb el cable tret**
 i amb el multímetre al costat.
+
+### B-2 · El divisor de la TimerCamera-F, que és el del fabricant i no el d'aquí (1.0.20, 10 minuts)
+
+**Aquesta placa no s'ha mesurat mai**: el que fa el HAL és el que diu la llibreria del fabricant —
+`raw_to_voltage(raw) / 0.661`, o sigui `{38, 1000, 661}`— i el que cal és el mateix cas B-1 amb la
+seva cel·la de 270 mAh: punta al `BAT` i al `GND`, `power.battery()`, i els dos números al costat.
+
+| Què apuntar | On va |
+|---|---|
+| mV del multímetre contra els del sistema, amb la cel·la plena i a mitges | `docs/50` (la llista de la placa, `docs/50`, secció de la TimerCamera) |
+| Si el 0,661 és el divisor de debò d'aquesta tirada | Una línia de `lib/hal_timercam/` |
+| **El que encara no s'ha provat de res**: que el pany de GPIO33 aguanti la placa sense cable, i que la BM8563 la torni a engegar a l'hora armada (el camí de `Power_Class::timerSleep`) | `docs/50`, `docs/60`, i el pas A-2 amb aquesta placa |
 
 ---
 

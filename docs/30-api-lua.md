@@ -189,6 +189,12 @@ funció.
 | `sys.stats([<paraula>])` | **una taula de paraules** o **cinc números**, o `nil, error` | **Els comptadors del sistema, per a una pàgina** (0.189.108, l'amo: *«si pot ser agafa de les estadístiques els tempos de les apps lua, així es pot valorar quin es el numero mágic i quins valors son segurs per ambdos sistemes»*): sense arguments, **les paraules dels comptadors que aquest build té** (`kernel.loop`, `lua.run`, `lua.own`, `lua.call`, `glass.flush`, `sd.read`…), o sigui que una pàgina llista el que hi ha i no se'n copia la llista; amb una paraula, **les crides i els microsegons** d'aquell comptador (dos enters), i `nil` per a una paraula que no és cap comptador. **I des de la 0.192.36, darrere seu, la més curta, la més llarga i quan va ser l'última** (tres enters més: microsegons, microsegons i mil·lisegons des de l'últim `stats reset`), que són les tres columnes de la taula que no hi eren: un qui pren dos valors segueix igual, perquè Lua llença el que ningú no recull. **El que una pàgina vol és la mitjana i no el total**: `us / calls` és el que costa una volta del sistema, un `lua.run` entre els torns del nucli és el que hi ha de Lua a dins, i `lua.call` és el preu d'una crida d'una app al sistema (docs/30, docs/75, docs/95) |
 | `sys.settings()` | **una taula de dotze camps** o `nil, error` | **Els ajustos del sistema, llegits per una app** (0.189.13): el mateix que `cfg` imprimeix al prompt, perquè una pàgina que ha d'obeir un interruptor no el pot inventar. Els camps són `unit` (la unitat on viuen les apps: `sd`, `littlefs` o buit), `keyboard`, `boot` (la imatge de l'arrencada), `home` (l'app que surt amb la placa, o buit), **`settings_app`** (l'app que obre el botó dels ajustos del panell, o buit; 0.189.109), `week` (`monday`/`sunday`), `tz` (l'offset escrit com el prompt, `+01:00`), `dst` i **`sort_by_usage`** (booleans), `turn` (les instruccions de Lua que val un torn) i **`cursor`** (el parpalleig del cursor, en mil·lisegons; 0.189.106). **És només de lectura**: qui escriu un ajust és `cfg`, i les preferències són de la persona —una app que necessiti un commutador propi el guarda a la seva sessió (docs/30, docs/75)—. Un sistema que no en sàpiga (o que no tingui el magatzem) respon `nil, E_UNSUPPORTED` o `nil, E_UNAVAIL`, i una pàgina que ho toleri es queda amb l'ordre i els valors que tenia. El primer lector és `home_eink`, que dibuixa el grid de més usada a menys quan `sort_by_usage` és cert (docs/40) |
 
+## `sys.name()`: el nom d'aquesta placa (1.1.0)
+
+El mateix que fa servir el teclat de Bluetooth —`lunokOS-A1B2`, dels dos darrers bytes de l'eFuse— i **sense Bluetooth pel mig**:
+un build que no porta la ràdio no té taula `bt` i sí que té nom. És el que una càmera anuncia i el que es llegeix a la URL
+(docs/47).
+
 ## La sessió `state`: la vista com la va deixar la persona (0.189.12)
 
 **Tota app que té pàgina té una sessió que es diu `state`, i el que hi ha a dins és la forma de la vista i res més.** És
@@ -471,10 +477,23 @@ torn l'executa al primer torn.
   `AStart::wire`, que la porta única llegeix (`kOfThePageBefore` hereta, `kAttached` i `kDetached` ho diuen). `close_app` deixa l'estat de la
   pàgina que marxa a `g_was_detached`, que és el que hereten les que arriben quan no n'hi ha cap al davant (docs/30, docs/50).
 - **Una app enganxada no és cap presó**: `␛` tres cops i `!!exit` continuen tancant el que hi ha al davant encara que el cable sigui seu,
-  i el prompt torna tot seguit (docs/30).
+  i el prompt torna tot seguit (docs/30). **Si l'app no llegeix el consola, la sortida és `kill`** (1.1.20): aquella app no rep bytes i el
+  camí de l'emergència és el del sistema —les línies tornen a ser de la persona, `kill` tanca la pàgina i `reboot` la placa—.
 - **El que es deixa enrere**: la imatge de l'error (`splash::kOops`) d'una placa que no troba la seva app; el que la diu ara és el `run` mateix
   al cable, que és una resposta més precisa i no una imatge (docs/50).
 - **La pàgina del pany no canvia**: `device_lock` la demana ell quan s'obre (`cfg home`), com sempre (docs/40, docs/60).
+- **I una banda pot fixar el seu** (1.1.22, l'amo: *«l'app camera_on_demand ha de ser l'app d'arrencada HOME a la placa camera-f»*):
+  `-DLUNOK_HOME_FIXED=1` fa que el nom de sèrie del build **mani sobre la memòria** —la clau `cfg/home` no es llegeix—, i `cfg home`
+  refusa el canvi dient-ho (`cfg: this board starts camera_on_demand and its store is not asked (LUNOK_HOME_FIXED)`). És per a una
+  placa que neix per fer una sola cosa i que no té ningú que li escrigui una comanda: la TimerCamera-F ha arrencat més d'un cop al
+  prompt amb la memòria d'una vida anterior. La resta de bandes no el tenen i `cfg home` mana com sempre.
+- **Un nom desat que aquesta placa no té no és una pàgina** (1.1.19): `LUNOK_HOME_APP` és **el nom de sèrie** de cada banda i la
+  memòria (`cfg home`) el substitueix per sempre més quan una persona en tria un ([cfg.cpp:655](../lib/kernel/src/cfg.cpp)) — o sigui
+  que una placa que ha canviat de feina, o que ha quedat amb el nom d'una app que vivia a la targeta i la targeta no hi és, arrencava
+  amb una línia al registre i el prompt, que en una placa sense cable és un vidre sense pàgina. Ara `shell::the_home_that_opens()` és
+  l'única resposta: el nom desat si és una app d'aquesta placa, i si no **el nom de sèrie del build**, amb un avís
+  (`[W][HOME] *about is not on this board; the page of the start is home_eink`). **La memòria no es reescriu**: el nom de la persona
+  torna a manar el dia que la seva app hi torni a ser, i una placa que no té ni el seu nom de sèrie es queda sense pàgina com sempre.
 
 ## L'app `shell`: el terminal amb pestanyes (0.162.0, els menús des de la 0.189.29)
 
@@ -782,6 +801,18 @@ No és una comoditat: és el contracte. Quan una app arrenca, la shell **deixa d
 s'escriu**; els bytes van a l'app, que els fa servir per a `console.read_line()` o per a res. La
 shell torna a escoltar quan l'app tanca.
 
+**Amb una excepció, i és la que va deixar el port mort** (1.1.20): si l'app **no està llegint el
+consola** —ni una `console.read_line()` esperant ni el mode cru—, els bytes tornen a ser de la
+persona. Sense això, una app sense terminal (`camera_on_demand`, un rellotge, qualsevol cosa que només
+fa la seva feina) s'enduia les línies a `finish_console_line`, que no tenia a qui donar-les i les
+llençava: el port feia l'eco, treia el `lunok>` i **no executava res** — ni un `ls` ni un `reboot`.
+Amb la regla nova el prompt torna a manar mentre aquella app corre, i els bytes passen a l'app el
+moment que en demani una línia (`luabind::console_takes_lines()`).
+
+**I la sortida d'emergència canvia de mà en aquest cas**: `␛` tres cops i `!!exit` són del camí de
+l'app, o sigui que amb una app que no llegeix el que queda és **`kill`** (la comanda del prompt que
+tanca l'app del vidre, docs/30 §la pàgina de casa) o `reboot`.
+
 - **`console.read_line()`** torna de seguida una promesa i la resol quan es prem Enter, amb la línia
   sense el salt. L'eco i el retrocés els fa el sistema, com qualsevol terminal.
 - **Una lectura alhora.** Una segona crida mentre la primera espera dona `E_BUSY`.
@@ -1043,6 +1074,10 @@ lunok> cfg
 them, o sigui que la cua —el `settings app` des de la 0.189.109 i el bloqueig des d'ara— s'escrivia i no es veia. La primera
 línia és la placa i la segona les apps que una persona ha triat, que és la pestanya System del panell d'ajustos llegida en veu
 alta (docs/45, docs/85).
+
+**I `cfg camera idle [0|30|60|120|300]`** (1.1.1, docs/47): quan s'adorm el sensor de la càmera. `0` és mai i la resta són segons
+de quietud; es desa a l'NVS i `camera.status().idle_ms` diu el que val. És del consola i de ningú més —una app no canvia quant de
+cel·la es gasta la placa quan ella no hi és (docs/30, docs/75).
 
 ## `admin`: el paquet d'una app d'administrador (0.189.99)
 
@@ -1661,6 +1696,53 @@ de memòria i la fa servir qui vulgui, el nucli inclòs (docs/75).
 - **El bloc temporal és de la memòria extra i es dóna abans de tornar**: el que es comprimeix és de la mida de la
   caché, i un bloc demanat i tornat dins la mateixa crida no és cap reserva que quedi (docs/75).
 
+## `camera`: el sensor de la imatge (1.1.0)
+
+Només hi és a la placa que en té —`sys.caps().camera` ho diu abans—, i la llista de comandaments és **la mateixa taula** que la de
+`/control/` del servei web (docs/47). Permís `camera`, maquinari `camera`.
+
+| Crida | Resposta |
+|---|---|
+| `camera.caps()` | `{camera = true, sensor = "OV3660"}` |
+| `camera.begin{size = "svga", quality = 12}` | obre el sensor (les mides: `qqvga`, `qvga`, `vga`, `svga`, `xga`, `uxga`) |
+| `camera.ready()` | si el sensor és obert |
+| `camera.set("hmirror", 1)` | un comandament pel nom, amb el seu rang; `nil, {code = "E_RANGE"}` si no hi cap |
+| `camera.get("quality")` | el valor que té |
+| `camera.flash(true)` | el LED de la placa, que aquí és el flaix |
+| `camera.sleep()` | l'adorm ara (torna sol al cap de seixanta segons sense ús) |
+| `camera.status()` | `{camera, ready, open, asleep, size, quality, pictures, idle_ms}` |
+
+**El fotograma no té porta a Lua a posta**: un JPEG de cent kilobytes en una string és el forat que va matar el Paint amb la
+captura d'un dibuix. Qui el vol és el servei web, que l'envia des de la PSRAM sense copiar-lo (docs/47, docs/75).
+
+## `web`: el que aquesta placa escolta (1.1.0)
+
+Permís `web`, servei `net_web`. Sense la pila, la taula no existeix i `web.start` no es pot ni anomenar.
+
+| Crida | Resposta |
+|---|---|
+| `web.start{port = 443, key = <clau>}` | `{port, tls, fingerprint}` o `nil, {code = "E_WEB"}` |
+| `web.stop()`, `web.status()` | aturar i saber com va (`on, port, tls, fingerprint, requests, pictures, refused, bytes_out`) |
+| `web.key()`, `web.rotate_key()` | la clau que té i una de nova |
+| `web.route("GET", "/la_meva", fn)` | **una pàgina de l'app**: `fn` rep `{method, path, query, client}` i torna `{status, type, body}` |
+| `web.poll()` | el torn de l'app: contesta les peticions aparcades. Sense aquesta crida, les rutes de l'app donen 503 |
+
+**El camí el parteix el servidor**: `query` arriba sencera (`key=…&size=vga`) i `hal::web_query`/`web_field` la llegeixen. El cos de
+la resposta es copia quan `web.poll()` torna, o sigui que **4 KB és el màxim d'una pàgina de l'app** (docs/47).
+
+## `mdns`: el nom d'aquesta placa a la xarxa (1.1.0, a tota banda amb ràdio des de la 1.1.9)
+
+Permís `mdns`, servei `net_mdns`. **Hi és a totes les bandes que tenen wifi** (1.1.9, l'amo: *«MDNS PER TOTES LES PLAQUES QUE
+TINGUIN WIFI»*): el que decideix si una banda el porta és `-DLUNOK_MDNS=1` al seu entorn i que el component
+`espressif/mdns` hi sigui, i una placa amb ràdio que no s'anunciï és una placa que les altres no poden trobar.
+
+| Crida | Resposta |
+|---|---|
+| `mdns.start([nom])` | anuncia aquesta placa; sense nom, el de `sys.name()` |
+| `mdns.service("_lunokcam", "_tcp", 443, {kind = "camera"})` | un servei amb el seu TXT (**vuit parells com a molt**, des de la 1.1.7; abans quatre, i el que la càmera deia de si mateixa es perdia pel camí). **`key` es refusa** |
+| `mdns.find("_lunokcam", "_tcp", 1500)` | `{{name, host, port, address, txt}, …}`: qui hi ha. **`address` és la IPv4 que ha vingut amb la resposta** (1.2.2), i és el que una URL vol: `host` pot ser un nom sense el `.local` que el resoledor no sap resoldre, i `getaddrinfo` amb això torna `202` | **No cal haver-se anunciat abans** (1.1.10): si la pila de l'mDNS encara no és encesa, la pregunta la puja amb el nom de la placa i **sense cap servei a dins** — qui només vol veure-hi no ha d'anunciar res, però sense la pila `mdns_query_ptr` no pot ni enviar la pregunta, i això era fer que una app que només pregunta rebés un refús que es veia com una casa buida de càmeres | **`txt` és una sola cadena** `clau=valor;clau=valor` (i el que hi cap són tres-cents vint bytes, que és el que fa que la petjada del certificat d'una càmera hi càpiga) |
+| `mdns.stop()` | deixa d'anunciar |
+
 ## `net`
 
 | Crida | Torna | Notes |
@@ -1702,6 +1784,10 @@ estat «estic connectat» que duri: estar en una xarxa és una cosa que una tasc
   ha refusat) i `E_TIMEOUT`.
 - **Si l'app mor mentre connecta**, l'intent es deixa anar: ningú no el vol i la ràdio no ha de
   quedar encesa per res (docs/75).
+
+`net.ip()` i `net.rssi()` (1.1.0): **on és la placa** i amb quin senyal. L'adreça la dona el DHCP i no la configuració, o sigui
+que una placa que encara no ha pujat contesta `E_NONET` en lloc d'un número inventat. És el que una càmera publica quan l'mDNS no
+arriba (docs/47).
 
 ### Provisioning: la xarxa la porta el telèfon
 
@@ -1745,8 +1831,8 @@ Una pàgina, i prou: una crida, una promesa, i la resposta és el codi d'estat i
 
 | Crida | Torna | Notes |
 |---|---|---|
-| `http.get(url[, max_bytes[, ms]])` | **promesa** | Es resol amb `{status, body, bytes}`; **16 384 B** de cos i **20 000 ms** de termini per defecte |
-| `http.download(url, path[, ms])` | **promesa** | Es resol amb `{status, path, bytes}`; **la pàgina sencera va al fitxer** i no passa pel heap, per llarga que sigui |
+| `http.get(url[, max_bytes[, ms]])` | **promesa** | Es resol amb `{status, body, bytes}`; **16 384 B** de cos i **20 000 ms** de termini per defecte. **I el segon lloc també pot ser una taula** (1.1.7): `{max_bytes =, ms =, cert =, insecure =}` |
+| `http.download(url, path[, ms])` | **promesa** | Es resol amb `{status, path, bytes}`; **la pàgina sencera va al fitxer** i no passa pel heap, per llarga que sigui. El tercer lloc també pot ser una taula `{ms =, cert =}` (1.1.7) |
 | `http.post(url[, ms])` | **promesa** | **Una ordre** (0.199.3): `POST` amb el cos buit, i es resol amb `{status, body, bytes}` com una pàgina. És el que un servidor de mitjans demana per a `PlayPause`, `Seek` o `ToggleMute` |
 
 - **Va per la cua com la resta.** No cal `net.connect` abans: la petició es porta la xarxa ella
@@ -1780,6 +1866,23 @@ Una pàgina, i prou: una crida, una promesa, i la resposta és el codi d'estat i
 - **El TLS no es pot desactivar i cap certificat viu al repositori**: la placa fa servir el paquet
   d'autoritats que porta el build d'Arduino, i un servidor que no hi és sota rebota amb `E_TLS`
   (docs/50).
+- **I un servidor amb certificat propi es pot fixar** (1.1.7): `cert` és el **PEM** del certificat que s'espera, i amb ell la
+  sessió es verifica **contra aquest i contra cap altre** —el paquet d'autoritats no hi entra i el nom del servidor ja no és el que
+  decideix res—. Un `cert` que no és el del servidor fa fallar la connexió amb `E_TLS`, i el PEM es dona sencer (mil bytes com a
+  molt; el que no hi cap es refusa amb `E_TOOBIG`).
+- **I `insecure` és l'altra cara, la que no pot validar res** (1.2.5, i va néixer de la càmera d'aquest sistema): el certificat
+  d'un aparell autosignat el fabrica l'aparell mateix i cap autoritat l'avala, o sigui que **no hi ha res a validar**. Amb
+  `insecure = true` la connexió es fa **xifrada amb el certificat que el servidor doni**: la clau, el cos i la resposta no viatgen
+  en clar, i el que no es pot afirmar és que el servidor sigui qui diu ser. No és una drecera per a servidors de debò —per a
+  aquests hi ha el paquet del build— sinó el que queda quan l'única cosa possible és xifrar. Si hi ha `cert` i `insecure` alhora,
+  mana `cert`.
+
+```lua
+-- La foto d'una càmera d'aquesta casa: el seu certificat es fixa i la clau va a la URL (docs/47).
+-- La càmera d'aquest sistema: el seu certificat és autosignat i el que es demana és xifrat, no identitat (docs/47).
+local r = http.download('https://lunokOS-5346.local:443/take_picture/?key=' .. key, fs.data('foto.jpg'),
+                        { ms = 30000, insecure = true }):await()
+```
 - **Codis**: `E_NONET` (la placa no té cap xarxa desada on connectar-s'hi), `E_TIMEOUT`, `E_TOOBIG`,
   `E_TLS`, `E_HTTP`, `E_NOSPC`, `E_IO` (el disc no ha pogut escriure la pàgina), `E_UNAVAIL` (el
   lloc on havia d'anar no hi és) i `E_BUSY`.

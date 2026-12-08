@@ -1934,6 +1934,10 @@ LoraOps g_lora_ops = {};    // and lora.* — the radio that only listens (0.192
 A2dpOps g_a2dp_ops = {};    // and a2dp.* — the radio that sends sound (0.200.75)
 GpsOps g_gps_ops = {};      // and gps.* — the receiver of the sky (0.192.63)
 HandOps g_hand_ops = {};    // and hand.* — the letter written by hand and its two models (0.192.71)
+// **La càmera, el servei web i l'mDNS** (1.1.0): les tres taules de la placa que mira i és mirada (docs/30, docs/47).
+CameraOps g_camera_ops = {};
+WebOps g_web_ops = {};
+MdnsOps g_mdns_ops = {};
 ButtonOps g_button_ops = {};  // and button.*
 TimeOps g_time_ops = {};      // and time.tz() / time.local()
 
@@ -1942,6 +1946,468 @@ int push_nil_error(lua_State* L, const char* code, const char* message) {
   push_error_table(L, code, message);
   return 2;
 }
+
+// ---- la càmera, el servei web i l'mDNS (1.1.0, docs/30, docs/47) ----
+//
+// **Tres taules que només existeixen on hi ha la peça**: una càmera (`CameraOps`), una pila de servidor (`WebOps`) i un anunci
+// a la xarxa (`MdnsOps`). Com `gps` i `lora`, el que no hi és no és una taula buida sinó una taula que no existeix, i per això
+// `wants("camera")` i el kernel només les instal·la quan hi ha de què.
+
+// **Les rutes que l'app ha pres** (1.1.0): quatre com a molt, amb el seu mètode i el seu camí, i la funció de Lua que les
+// contesta. El nucli en sap els camins (per aparcar-los) i la funció és d'aquest estat, o sigui que quan l'app s'acaba se
+// n'emporta les referències (docs/30, docs/47).
+const uint32_t kAppRouteMax = 4;
+
+struct AppRoute {
+  char method[8] = {0};
+  char path[96] = {0};
+  int ref = 0;
+};
+
+AppRoute g_routes[kAppRouteMax] = {};
+uint32_t g_route_count = 0;
+
+int find_app_route(const char* method, const char* path) {
+  for (uint32_t i = 0; i < g_route_count; ++i) {
+    if (strcmp(g_routes[i].method, method) != 0) continue;
+    if (strcmp(g_routes[i].path, path) != 0) continue;
+    return g_routes[i].ref;
+  }
+  return 0;
+}
+
+// `sys.name()`: **el nom d'aquesta placa, el mateix que fa servir el teclat de Bluetooth** i sense cap Bluetooth pel mig: el
+// nom surt de l'eFuse del xip (`lunokOS-A1B2`) i el HAL de cada banda el sap dir (docs/47, docs/50).
+int l_sys_name(lua_State* L) {
+  char name[32] = {0};
+  hal::board_name(name, sizeof name);
+  lua_pushstring(L, name);
+  return 1;
+}
+
+int l_camera_caps(lua_State* L) {
+  if (g_camera_ops.available == nullptr) {
+    lua_pushnil(L);
+    lua_pushstring(L, "E_UNSUPPORTED");
+    return 2;
+  }
+  const char* sensor = (g_camera_ops.sensor != nullptr) ? g_camera_ops.sensor() : "";
+  lua_createtable(L, 0, 2);
+  lua_pushstring(L, sensor);
+  lua_setfield(L, -2, "sensor");
+  lua_pushboolean(L, g_camera_ops.available() ? 1 : 0);
+  lua_setfield(L, -2, "camera");
+  return 1;
+}
+
+int l_camera_begin(lua_State* L) {
+  if (g_camera_ops.begin == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no camera");
+  const char* size = nullptr;
+  lua_Integer quality = -1;
+  if (lua_istable(L, 1)) {
+    lua_getfield(L, 1, "size");
+    if (lua_isstring(L, -1)) size = lua_tostring(L, -1);
+    lua_pop(L, 1);
+    lua_getfield(L, 1, "quality");
+    if (lua_isnumber(L, -1)) quality = lua_tointeger(L, -1);
+    lua_pop(L, 1);
+  }
+  // The name of a size that does not exist is the app's mistake and it is said, not rounded to something else (docs/47).
+  if (size != nullptr) {
+    hal::CameraSize ignored = hal::CameraSize::kSVGA;
+    if (!hal::camera_size_from_name(size, ignored)) {
+      return push_nil_error(L, "E_INVAL", "that size is not one of qqvga, qvga, vga, svga, xga or uxga");
+    }
+  }
+  if (!g_camera_ops.begin(size, static_cast<int32_t>(quality))) {
+    return push_nil_error(L, "E_CAMERA", "the sensor did not open");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_camera_ready(lua_State* L) {
+  lua_pushboolean(L, (g_camera_ops.ready != nullptr && g_camera_ops.ready()) ? 1 : 0);
+  return 1;
+}
+
+int l_camera_set(lua_State* L) {
+  if (g_camera_ops.set == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no camera");
+  const char* knob = luaL_checkstring(L, 1);
+  const lua_Integer value = luaL_checkinteger(L, 2);
+  hal::CameraKnob named = hal::CameraKnob::kQuality;
+  if (!hal::camera_knob_from_name(knob, named)) {
+    return push_nil_error(L, "E_INVAL", "that is not a command of this sensor");
+  }
+  int32_t low = 0;
+  int32_t high = 0;
+  hal::camera_knob_range(named, low, high);
+  if (value < low || value > high) {
+    return push_nil_error(L, "E_RANGE", "that value is outside what the sensor takes");
+  }
+  if (!g_camera_ops.set(knob, static_cast<int32_t>(value))) {
+    return push_nil_error(L, "E_CAMERA", "the sensor refused it");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_camera_get(lua_State* L) {
+  if (g_camera_ops.get == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no camera");
+  const char* knob = luaL_checkstring(L, 1);
+  hal::CameraKnob named = hal::CameraKnob::kQuality;
+  if (!hal::camera_knob_from_name(knob, named)) return push_nil_error(L, "E_INVAL", "that is not a command of this sensor");
+  int32_t value = 0;
+  if (!g_camera_ops.get(knob, value)) return push_nil_error(L, "E_CAMERA", "the sensor did not answer");
+  lua_pushinteger(L, static_cast<lua_Integer>(value));
+  return 1;
+}
+
+int l_camera_flash(lua_State* L) {
+  if (g_camera_ops.flash == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no camera");
+  lua_pushboolean(L, g_camera_ops.flash(lua_toboolean(L, 1) != 0) ? 1 : 0);
+  return 1;
+}
+
+int l_camera_sleep(lua_State* L) {
+  (void)L;
+  if (g_camera_ops.sleep != nullptr) g_camera_ops.sleep();
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_camera_status(lua_State* L) {
+  if (g_camera_ops.status == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no camera");
+  CameraOps::Status status;
+  if (!g_camera_ops.status(status)) return push_nil_error(L, "E_UNSUPPORTED", "this board has no camera");
+  lua_createtable(L, 0, 8);
+  lua_pushboolean(L, status.camera ? 1 : 0);
+  lua_setfield(L, -2, "camera");
+  lua_pushboolean(L, status.ready ? 1 : 0);
+  lua_setfield(L, -2, "ready");
+  lua_pushboolean(L, status.open ? 1 : 0);
+  lua_setfield(L, -2, "open");
+  lua_pushboolean(L, status.asleep ? 1 : 0);
+  lua_setfield(L, -2, "asleep");
+  lua_pushstring(L, status.size);
+  lua_setfield(L, -2, "size");
+  lua_pushinteger(L, status.quality);
+  lua_setfield(L, -2, "quality");
+  lua_pushinteger(L, static_cast<lua_Integer>(status.pictures));
+  lua_setfield(L, -2, "pictures");
+  lua_pushinteger(L, static_cast<lua_Integer>(status.idle_ms));
+  lua_setfield(L, -2, "idle_ms");
+  return 1;
+}
+
+int l_web_start(lua_State* L) {
+  if (g_web_ops.start == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build serves no pages");
+  uint16_t port = 443;
+  const char* key = "";
+  const char* path = nullptr;
+  if (lua_istable(L, 1)) {
+    lua_getfield(L, 1, "port");
+    if (lua_isnumber(L, -1)) port = static_cast<uint16_t>(lua_tointeger(L, -1));
+    lua_pop(L, 1);
+    lua_getfield(L, 1, "key");
+    if (lua_isstring(L, -1)) key = lua_tostring(L, -1);
+    lua_pop(L, 1);
+    lua_getfield(L, 1, "path");
+    if (lua_isstring(L, -1)) path = lua_tostring(L, -1);
+    lua_pop(L, 1);
+  }
+  if (!g_web_ops.start(port, key, path)) {
+    return push_nil_error(L, "E_WEB", "the server did not start: the radio is down, the port is taken or there is no certificate");
+  }
+  WebStatus status;
+  if (g_web_ops.status != nullptr) g_web_ops.status(status);
+  lua_createtable(L, 0, 4);
+  lua_pushinteger(L, status.port);
+  lua_setfield(L, -2, "port");
+  lua_pushboolean(L, status.secure ? 1 : 0);
+  lua_setfield(L, -2, "tls");
+  lua_pushstring(L, status.fingerprint);
+  lua_setfield(L, -2, "fingerprint");
+  return 1;
+}
+
+int l_web_stop(lua_State* L) {
+  lua_pushboolean(L, (g_web_ops.stop != nullptr && g_web_ops.stop()) ? 1 : 0);
+  return 1;
+}
+
+int l_web_status(lua_State* L) {
+  if (g_web_ops.status == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build serves no pages");
+  WebStatus status;
+  g_web_ops.status(status);
+  lua_createtable(L, 0, 8);
+  lua_pushboolean(L, status.on ? 1 : 0);
+  lua_setfield(L, -2, "on");
+  lua_pushboolean(L, status.secure ? 1 : 0);
+  lua_setfield(L, -2, "tls");
+  lua_pushinteger(L, status.port);
+  lua_setfield(L, -2, "port");
+  lua_pushstring(L, status.fingerprint);
+  lua_setfield(L, -2, "fingerprint");
+  lua_pushinteger(L, status.requests);
+  lua_setfield(L, -2, "requests");
+  lua_pushinteger(L, status.pictures);
+  lua_setfield(L, -2, "pictures");
+  lua_pushinteger(L, status.refused);
+  lua_setfield(L, -2, "refused");
+  lua_pushinteger(L, status.bytes_out);
+  lua_setfield(L, -2, "bytes_out");
+  return 1;
+}
+
+int l_web_key(lua_State* L) {
+  if (g_web_ops.key == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build serves no pages");
+  char key[96] = {0};
+  if (!g_web_ops.key(key, sizeof key)) return push_nil_error(L, "E_WEB", "the server keeps no key");
+  lua_pushstring(L, key);
+  return 1;
+}
+
+int l_web_rotate_key(lua_State* L) {
+  if (g_web_ops.rotate_key == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build serves no pages");
+  char key[96] = {0};
+  if (!g_web_ops.rotate_key(key, sizeof key)) return push_nil_error(L, "E_WEB", "the key was not made");
+  lua_pushstring(L, key);
+  return 1;
+}
+
+int l_web_route(lua_State* L) {
+  if (g_web_ops.route == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build serves no pages");
+  const char* method = luaL_checkstring(L, 1);
+  const char* path = luaL_checkstring(L, 2);
+  luaL_checktype(L, 3, LUA_TFUNCTION);
+  if (strlen(path) >= sizeof(AppRoute::path) || strlen(method) >= sizeof(AppRoute::method)) {
+    return push_nil_error(L, "E_INVAL", "that path is too long");
+  }
+  if (g_route_count >= kAppRouteMax) return push_nil_error(L, "E_FULL", "four pages is all an app gets");
+  // **La funció de l'app viu aquí i no al nucli**: el nucli només ha de saber que aquest camí és d'ella per aparcar-lo, i qui el
+  // contesta és aquesta referència quan el torn de l'app crida `web.poll()` (docs/30, docs/47).
+  AppRoute& route = g_routes[g_route_count];
+  lua_pushvalue(L, 3);
+  route.ref = luaL_ref(L, LUA_REGISTRYINDEX);
+  snprintf(route.method, sizeof route.method, "%s", method);
+  snprintf(route.path, sizeof route.path, "%s", path);
+  ++g_route_count;
+  if (!g_web_ops.route(method, path)) return push_nil_error(L, "E_WEB", "that path cannot be taken");
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// `web.poll()`: **el torn de l'app**. La tasca del servidor ha deixat una petició aparcada i aquí es contesta cridant la funció
+// que l'app va registrar amb `web.route`. Sense aquesta crida les rutes de l'app no contesten mai i el servidor els dona 503
+// quan venç l'espera, que és el preu de no cridar Lua des de dues tasques (docs/30, docs/47).
+int l_web_poll(lua_State* L) {
+  if (g_web_ops.take == nullptr || g_web_ops.answer == nullptr) {
+    lua_pushinteger(L, 0);
+    return 1;
+  }
+  lua_Integer served = 0;
+  WebAsk ask;
+  while (g_web_ops.take(ask)) {
+    WebSay say;
+    const int function = find_app_route(ask.method, ask.path);
+    if (function == 0) {
+      say.status = 404;
+      say.type = "text/plain";
+      say.body = "no such page";
+      say.len = 12;
+    } else {
+      lua_rawgeti(L, LUA_REGISTRYINDEX, function);
+      lua_createtable(L, 0, 4);
+      lua_pushstring(L, ask.method);
+      lua_setfield(L, -2, "method");
+      lua_pushstring(L, ask.path);
+      lua_setfield(L, -2, "path");
+      lua_pushstring(L, ask.query);
+      lua_setfield(L, -2, "query");
+      lua_pushstring(L, ask.client);
+      lua_setfield(L, -2, "client");
+      if (lua_pcall(L, 1, 1, 0) != LUA_OK) {
+        const char* why = lua_tostring(L, -1);
+        push_error_table(L, "E_APP", (why != nullptr) ? why : "the page failed");
+        lua_pop(L, 2);
+        say.status = 500;
+        say.type = "application/json";
+        say.body = "{\"error\":\"E_APP\",\"message\":\"the page failed\"}";
+        say.len = strlen(say.body);
+      } else if (lua_istable(L, -1)) {
+        lua_getfield(L, -1, "status");
+        if (lua_isnumber(L, -1)) say.status = static_cast<int32_t>(lua_tointeger(L, -1));
+        lua_pop(L, 1);
+        lua_getfield(L, -1, "type");
+        if (lua_isstring(L, -1)) say.type = lua_tostring(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, -1, "body");
+        if (lua_isstring(L, -1)) {
+          say.body = lua_tostring(L, -1);
+          say.len = strlen(say.body);
+        }
+        lua_pop(L, 1);
+        lua_pop(L, 1);
+      } else {
+        lua_pop(L, 1);
+      }
+    }
+    g_web_ops.answer(say);
+    ++served;
+  }
+  lua_pushinteger(L, served);
+  return 1;
+}
+
+int l_mdns_start(lua_State* L) {
+  if (g_mdns_ops.start == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build announces nothing");
+  const char* host = luaL_optstring(L, 1, nullptr);
+  if (!g_mdns_ops.start(host)) return push_nil_error(L, "E_MDNS", "the announcement did not start: there is no network");
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_mdns_stop(lua_State* L) {
+  lua_pushboolean(L, (g_mdns_ops.stop != nullptr && g_mdns_ops.stop()) ? 1 : 0);
+  return 1;
+}
+
+// `mdns.service("_lunokcam", "_tcp", 443, {kind = "camera", name = ...})`: el que aquesta placa diu de si mateixa (docs/47).
+int l_mdns_service(lua_State* L) {
+  if (g_mdns_ops.service == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build announces nothing");
+  const char* type = luaL_checkstring(L, 1);
+  const char* proto = luaL_optstring(L, 2, "_tcp");
+  const lua_Integer port = luaL_checkinteger(L, 3);
+  if (port < 1 || port > 65535) return push_nil_error(L, "E_INVAL", "a port is 1 to 65535");
+  const char* keys[4] = {nullptr, nullptr, nullptr, nullptr};
+  const char* values[4] = {nullptr, nullptr, nullptr, nullptr};
+  uint32_t count = 0;
+  if (lua_istable(L, 4)) {
+    lua_pushnil(L);
+    while (lua_next(L, 4) != 0 && count < 4) {
+      if (lua_isstring(L, -2) && lua_isstring(L, -1)) {
+        // The strings are of the table and the table is alive until the call returns, which is all the HAL needs.
+        keys[count] = lua_tostring(L, -2);
+        values[count] = lua_tostring(L, -1);
+        ++count;
+      }
+      lua_pop(L, 1);
+    }
+  }
+  if (!g_mdns_ops.service(type, proto, static_cast<uint16_t>(port), keys, values, count)) {
+    return push_nil_error(L, "E_MDNS", "the service was not announced");
+  }
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+// `mdns.find("_lunokcam", "_tcp", 1500)`: qui hi ha, que és el que farà servir l'app que cataloga (docs/47).
+int l_mdns_find(lua_State* L) {
+  if (g_mdns_ops.find == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build announces nothing");
+  const char* type = luaL_checkstring(L, 1);
+  const char* proto = luaL_optstring(L, 2, "_tcp");
+  const lua_Integer wait = luaL_optinteger(L, 3, 1500);
+  int32_t count = 0;
+  if (!g_mdns_ops.find(type, proto, static_cast<uint32_t>(wait), count)) {
+    return push_nil_error(L, "E_MDNS", "the question did not go out");
+  }
+  lua_createtable(L, count, 0);
+  for (int32_t i = 0; i < count; ++i) {
+    MdnsFound found;
+    if (!g_mdns_ops.found(static_cast<uint32_t>(i), found)) continue;
+    lua_createtable(L, 0, 4);
+    lua_pushstring(L, found.name);
+    lua_setfield(L, -2, "name");
+    lua_pushstring(L, found.host);
+    lua_setfield(L, -2, "host");
+    lua_pushinteger(L, found.port);
+    lua_setfield(L, -2, "port");
+    lua_pushstring(L, found.address);
+    lua_setfield(L, -2, "address");
+    lua_pushstring(L, found.txt);
+    lua_setfield(L, -2, "txt");
+    lua_rawseti(L, -2, i + 1);
+  }
+  return 1;
+}
+
+// **`crypto.b64`** (1.1.0): the key of the camera is thirty-two bytes and has to travel in a URL, o sigui que el que cal aquí
+// és base64url i sense `=` —el `+` i el `/` del base64 normal es trenquen a una query i l'ampolla que els desfà és el servidor
+// i no el client— (docs/30, docs/47).
+static const char kB64Url[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+static const char kB64Std[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+int l_crypto_b64(lua_State* L) {
+  size_t len = 0;
+  const char* data = luaL_checklstring(L, 1, &len);
+  bool url = true;
+  bool pad = false;
+  if (lua_istable(L, 2)) {
+    lua_getfield(L, 2, "url");
+    if (lua_isboolean(L, -1)) url = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+    lua_getfield(L, 2, "pad");
+    if (lua_isboolean(L, -1)) pad = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+  }
+  const char* alphabet = url ? kB64Url : kB64Std;
+  // Three bytes are four characters: the buffer is sized from the input and never from a guess (docs/75).
+  const size_t most = ((len + 2) / 3) * 4 + 1;
+  luaL_Buffer buffer;
+  char* out = luaL_buffinitsize(L, &buffer, most);
+  size_t at = 0;
+  for (size_t i = 0; i < len; i += 3) {
+    const uint32_t b0 = static_cast<uint8_t>(data[i]);
+    const uint32_t b1 = (i + 1 < len) ? static_cast<uint8_t>(data[i + 1]) : 0;
+    const uint32_t b2 = (i + 2 < len) ? static_cast<uint8_t>(data[i + 2]) : 0;
+    const uint32_t triple = (b0 << 16) | (b1 << 8) | b2;
+    out[at++] = alphabet[(triple >> 18) & 0x3F];
+    out[at++] = alphabet[(triple >> 12) & 0x3F];
+    if (i + 1 < len) {
+      out[at++] = alphabet[(triple >> 6) & 0x3F];
+    } else if (pad) {
+      out[at++] = '=';
+    }
+    if (i + 2 < len) {
+      out[at++] = alphabet[triple & 0x3F];
+    } else if (pad) {
+      out[at++] = '=';
+    }
+  }
+  luaL_pushresultsize(&buffer, at);
+  return 1;
+}
+
+int l_crypto_unb64(lua_State* L) {
+  size_t len = 0;
+  const char* text = luaL_checklstring(L, 1, &len);
+  luaL_Buffer buffer;
+  char* out = luaL_buffinitsize(L, &buffer, len + 1);
+  size_t at = 0;
+  uint32_t triple = 0;
+  int bits = 0;
+  for (size_t i = 0; i < len; ++i) {
+    const char c = text[i];
+    int value = -1;
+    if (c >= 'A' && c <= 'Z') value = c - 'A';
+    else if (c >= 'a' && c <= 'z') value = c - 'a' + 26;
+    else if (c >= '0' && c <= '9') value = c - '0' + 52;
+    else if (c == '-' || c == '+') value = 62;
+    else if (c == '_' || c == '/') value = 63;
+    else if (c == '=') break;
+    else return push_nil_error(L, "E_INVAL", "that is not base64");
+    triple = (triple << 6) | static_cast<uint32_t>(value);
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out[at++] = static_cast<char>((triple >> bits) & 0xFF);
+    }
+  }
+  luaL_pushresultsize(&buffer, at);
+  return 1;
+}
+
 
 // ---- the memory of a session (0.179.0, docs/30, docs/75) ----
 //
@@ -3515,10 +3981,53 @@ void refuse_page(lua_State* L, NetRefuse refused, const int p, const char* addre
 // http.get(url[, max_bytes[, ms]]): a promise of `{status, body, bytes}`. It goes
 // through the same queue as the rest and brings the network up by itself, so an
 // app does not have to connect first (docs/30, docs/75).
+// **Les opcions d'una pàgina, en una taula o com sempre** (1.1.7, docs/30, docs/47): `http.get(url, 16384, 20000)` segueix
+// valent —hi ha apps escrites així i no s'han de tocar—, i una taula al mateix lloc diu el mateix amb noms i a més el
+// **certificat** que s'espera del servidor. El certificat és el que fa que una càmera d'aquesta casa es pugui llegir sense
+// saltar-se la comprovació: es dona el seu PEM i la sessió es verifica contra ell i contra cap altre (docs/30, docs/50).
+struct PageOptions {
+  lua_Integer max_bytes = kHttpBytesDefault;
+  lua_Integer timeout = kNetTimeoutDefaultMs;
+  const char* cert = nullptr;
+  // **El xifrat sense validar l'origen** (1.2.5): `insecure = true` accepta el certificat que el servidor doni. Serveix per a un
+  // aparell amb certificat autosignat —la càmera d'aquest sistema— quan no es té el PEM per fixar-lo: la connexió va xifrada i el
+  // que no es pot afirmar és que el servidor sigui qui diu ser. No és el mateix que `cert`, i si tots dos hi són mana `cert`.
+  bool insecure = false;
+};
+
+PageOptions the_page_options(lua_State* L, int at, lua_Integer max_default) {
+  PageOptions out;
+  out.max_bytes = max_default;
+  if (lua_istable(L, at)) {
+    lua_getfield(L, at, "max_bytes");
+    if (lua_isnumber(L, -1)) out.max_bytes = lua_tointeger(L, -1);
+    lua_pop(L, 1);
+    lua_getfield(L, at, "ms");
+    if (lua_isnumber(L, -1)) out.timeout = lua_tointeger(L, -1);
+    lua_pop(L, 1);
+    // **La cadena es queda a la pila** (i qui crida la treu): un punter a una cadena que Lua ja no té referenciada és un punter
+    // que el recolector pot deixar penjat entre aquesta línia i la crida que la fa servir.
+    lua_getfield(L, at, "insecure");
+    out.insecure = lua_toboolean(L, -1) == 1;
+    lua_pop(L, 1);
+    lua_getfield(L, at, "cert");
+    if (lua_isstring(L, -1)) {
+      out.cert = lua_tostring(L, -1);
+    } else {
+      lua_pop(L, 1);
+    }
+    return out;
+  }
+  out.max_bytes = luaL_optinteger(L, at, max_default);
+  out.timeout = luaL_optinteger(L, at + 1, kNetTimeoutDefaultMs);
+  return out;
+}
+
 int l_http_get(lua_State* L) {
   const char* url = luaL_checkstring(L, 1);
-  lua_Integer max_bytes = luaL_optinteger(L, 2, kHttpBytesDefault);
-  lua_Integer timeout = luaL_optinteger(L, 3, kNetTimeoutDefaultMs);
+  const PageOptions opts = the_page_options(L, 2, kHttpBytesDefault);
+  lua_Integer max_bytes = opts.max_bytes;
+  lua_Integer timeout = opts.timeout;
   if (max_bytes <= 0) max_bytes = 1;
   if (timeout < 0) timeout = 0;
 
@@ -3526,7 +4035,8 @@ int l_http_get(lua_State* L) {
   NetRefuse refused = NetRefuse::kNoRadio;
   if (g_net_ops.http_get != nullptr) {
     refused = g_net_ops.http_get(url, static_cast<uint32_t>(max_bytes),
-                                 static_cast<uint32_t>(timeout));
+                                 static_cast<uint32_t>(timeout), opts.cert, opts.insecure);
+    if (opts.cert != nullptr) lua_pop(L, 1);
   }
   if (refused != NetRefuse::kOk) {
     refuse_page(L, refused, p, "there is no address to fetch");
@@ -3547,13 +4057,16 @@ int l_http_get(lua_State* L) {
 int l_http_download(lua_State* L) {
   const char* url = luaL_checkstring(L, 1);
   const char* path = luaL_checkstring(L, 2);
-  lua_Integer timeout = luaL_optinteger(L, 3, kNetTimeoutDefaultMs);
+  // El mateix que una pàgina: `ms` com sempre o una taula amb `ms` i el `cert` que s'espera (1.1.7, docs/30, docs/47).
+  const PageOptions opts = the_page_options(L, 3, 0);
+  lua_Integer timeout = opts.timeout;
   if (timeout < 0) timeout = 0;
 
   const int p = push_promise(L, 0);
   NetRefuse refused = NetRefuse::kNoRadio;
   if (g_net_ops.download != nullptr) {
-    refused = g_net_ops.download(url, path, static_cast<uint32_t>(timeout));
+    refused = g_net_ops.download(url, path, static_cast<uint32_t>(timeout), opts.cert, opts.insecure);
+    if (opts.cert != nullptr) lua_pop(L, 1);
   }
   if (refused != NetRefuse::kOk) {
     refuse_page(L, refused, p, "there is no address to fetch or nowhere to put it");
@@ -3677,6 +4190,23 @@ int l_net_status(lua_State* L) {
 }
 
 // net.caps(): a bit is true only when the board really has it (docs/50).
+// `net.ip()`: **on és aquesta placa** (1.1.0): l'adreça que el DHCP li ha donat, o nil quan encara no n'hi ha (docs/30, docs/47).
+int l_net_ip(lua_State* L) {
+  if (g_net_ops.ip == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no radio");
+  char address[24] = {0};
+  if (!g_net_ops.ip(address, sizeof address)) return push_nil_error(L, "E_NONET", "the network has not given an address yet");
+  lua_pushstring(L, address);
+  return 1;
+}
+
+int l_net_rssi(lua_State* L) {
+  if (g_net_ops.rssi == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no radio");
+  const int32_t rssi = g_net_ops.rssi();
+  if (rssi == 0) return push_nil_error(L, "E_NONET", "there is no network to measure");
+  lua_pushinteger(L, static_cast<lua_Integer>(rssi));
+  return 1;
+}
+
 int l_net_caps(lua_State* L) {
   const uint32_t bits = (g_net_ops.features != nullptr) ? g_net_ops.features() : 0;
   lua_createtable(L, 0, 4);
@@ -3688,6 +4218,11 @@ int l_net_caps(lua_State* L) {
   lua_setfield(L, -2, "tls");
   lua_pushboolean(L, (bits & kNetProv) != 0 ? 1 : 0);
   lua_setfield(L, -2, "prov");
+  // **El que aquesta placa pot escoltar i anunciar** (1.1.0, docs/47).
+  lua_pushboolean(L, (bits & kNetWeb) != 0 ? 1 : 0);
+  lua_setfield(L, -2, "web");
+  lua_pushboolean(L, (bits & kNetMdns) != 0 ? 1 : 0);
+  lua_setfield(L, -2, "mdns");
   return 1;
 }
 
@@ -15835,6 +16370,8 @@ void seal_globals(lua_State* L) {
     set_function(L, "turn", l_sys_turn);
     set_function(L, "gc", l_sys_gc);
     set_function(L, "caps", l_sys_caps);
+    // **El nom d'aquesta placa** (1.1.0): el del teclat de Bluetooth, sense Bluetooth (docs/30, docs/47).
+    set_function(L, "name", l_sys_name);
     set_function(L, "delay", l_sys_delay);
     set_function(L, "shell", l_sys_shell);
     set_function(L, "commands", l_sys_commands);
@@ -16020,6 +16557,9 @@ void seal_globals(lua_State* L) {
     set_function(L, "disconnect", l_net_disconnect);
     set_function(L, "status", l_net_status);
     set_function(L, "caps", l_net_caps);
+    // **On és la placa i amb quin senyal** (1.1.0): el que una camara publica quan l'mDNS no arriba (docs/30, docs/47).
+    set_function(L, "ip", l_net_ip);
+    set_function(L, "rssi", l_net_rssi);
     lua_setglobal(L, "net");
   }
 
@@ -16064,12 +16604,54 @@ void seal_globals(lua_State* L) {
     // **crypto: l'aritmètica d'un secret** (0.190.258): the entropy, the derivation of a key, the seal of a block and the
     // open of one. Four calls, because a file of passwords needs exactly four things and everything else is the app's
     // (docs/30, docs/45).
-    lua_createtable(L, 0, 4);
+    lua_createtable(L, 0, 6);
     set_function(L, "random", l_crypto_random);
     set_function(L, "key", l_crypto_key);
     set_function(L, "seal", l_crypto_seal);
     set_function(L, "open", l_crypto_open);
+    // **La clau d'una URL** (1.1.0): `crypto.b64` i `crypto.unb64`, amb l'alfabet d'URL per defecte perquè el `+` i el `/` del
+    // base64 normal es trenquen a una query (docs/30, docs/47).
+    set_function(L, "b64", l_crypto_b64);
+    set_function(L, "unb64", l_crypto_unb64);
     lua_setglobal(L, "crypto");
+  }
+
+  // **La càmera** (1.1.0): només on hi ha el sensor, i amb els comandaments pel seu nom (docs/30, docs/47).
+  if (wants("camera") && g_camera_ops.available != nullptr && g_camera_ops.available()) {
+    lua_newtable(L);
+    set_function(L, "caps", l_camera_caps);
+    set_function(L, "begin", l_camera_begin);
+    set_function(L, "ready", l_camera_ready);
+    set_function(L, "set", l_camera_set);
+    set_function(L, "get", l_camera_get);
+    set_function(L, "flash", l_camera_flash);
+    set_function(L, "sleep", l_camera_sleep);
+    set_function(L, "status", l_camera_status);
+    lua_setglobal(L, "camera");
+  }
+
+  // **El servei web** (1.1.0): el que aquest build pot escoltar. Sense la pila, la taula no hi és i `web.start` no existeix en
+  // lloc d'existir i dir que no (docs/30, docs/47).
+  if (wants("web") && g_web_ops.available != nullptr && g_web_ops.available()) {
+    lua_newtable(L);
+    set_function(L, "start", l_web_start);
+    set_function(L, "stop", l_web_stop);
+    set_function(L, "status", l_web_status);
+    set_function(L, "key", l_web_key);
+    set_function(L, "rotate_key", l_web_rotate_key);
+    set_function(L, "route", l_web_route);
+    set_function(L, "poll", l_web_poll);
+    lua_setglobal(L, "web");
+  }
+
+  // **I l'anunci** (1.1.0): el nom d'aquesta placa a la xarxa local i els serveis que diu que té (docs/30, docs/47).
+  if (wants("mdns") && g_mdns_ops.available != nullptr && g_mdns_ops.available()) {
+    lua_newtable(L);
+    set_function(L, "start", l_mdns_start);
+    set_function(L, "stop", l_mdns_stop);
+    set_function(L, "service", l_mdns_service);
+    set_function(L, "find", l_mdns_find);
+    lua_setglobal(L, "mdns");
   }
 
   if (wants("imu")) {
@@ -16888,6 +17470,11 @@ bool offers(const char* name) {
   if (strcmp(name, "a2dp") == 0) return g_a2dp_ops.available != nullptr;
   if (strcmp(name, "hand") == 0) return g_hand_ops.available != nullptr;
   if (strcmp(name, "gps") == 0) return g_gps_ops.caps != nullptr;
+  // **Les tres de la càmera** (1.1.0): les taules que només té la banda que porta la peça, i que una app demana al seu manifest
+  // (docs/40, docs/47).
+  if (strcmp(name, "camera") == 0) return g_camera_ops.available != nullptr && g_camera_ops.available();
+  if (strcmp(name, "web") == 0) return g_web_ops.available != nullptr && g_web_ops.available();
+  if (strcmp(name, "mdns") == 0) return g_mdns_ops.available != nullptr && g_mdns_ops.available();
   static const char* const kEveryBuildMakes[] = {
       "Promise", "admin", "alarm", "app",   "apps",   "bt",  "button", "cfg", "console",
       "crypto",  "env",   "epub",  "fs",    "http",   "imu", "json",   "led", "net",
@@ -17264,6 +17851,11 @@ void feed_console(const char* data, size_t len) {
 
 bool exit_requested() { return g_exit_requested; }
 
+// **Si l'app del cable vol la línia** (1.1.20): `g_read_ref` és una `console.read()` esperant i `g_console_raw` és una app que rep les
+// tecles una a una; fora d'aquests dos casos l'app no llegeix el consola i una línia que se li doni es perd pel camí de
+// `finish_console_line` —el que deixava el port sense comandes mentre una càmera corria (docs/30, docs/50).
+bool console_takes_lines() { return g_state != nullptr && (g_console_raw || g_read_ref != LUA_NOREF); }
+
 void clear_exit_request() { g_exit_requested = false; }
 
 const char* app_id() { return g_app_id; }
@@ -17310,6 +17902,12 @@ void set_a2dp_ops(const A2dpOps& ops) { g_a2dp_ops = ops; }
 void set_gps_ops(const GpsOps& ops) { g_gps_ops = ops; }
 
 void set_hand_ops(const HandOps& ops) { g_hand_ops = ops; }
+
+void set_camera_ops(const CameraOps& ops) { g_camera_ops = ops; }
+
+void set_web_ops(const WebOps& ops) { g_web_ops = ops; }
+
+void set_mdns_ops(const MdnsOps& ops) { g_mdns_ops = ops; }
 
 void set_button_ops(const ButtonOps& ops) { g_button_ops = ops; }
 

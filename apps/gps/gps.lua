@@ -491,6 +491,34 @@ local last_sky = last_read
 
 -- **El bucle llegeix i repinta quan toca** (docs/30): el nucli ja llegeix el receptor a cada volta, o sigui que aquí només es decideix
 -- quant es torna a dibuixar. Un rellotge de segons no demana un repintat per segon i una pàgina de tinta encara menys.
+
+-- **Els ganxos es defineixen ABANS del bucle** (1.1.22): a `function on_resize` written after an endless loop is never defined, because
+-- the chunk never gets there, and a page that does not answer the resize keeps the height of the glass: its bottom rows go under the
+-- band of the keyboard, which the system draws **outside** the view (l'amo: *«el teclat està fora de la vista de l'app. No pot quedar
+-- solapat!!»*). The `map` had the same hole and it was found there (docs/30, docs/45, docs/90).
+function on_resize(w, h)
+  wid, hei = w, h
+  ui.clear(15)
+  if sky_canvas ~= nil then sky_canvas:release() end
+  if info_canvas ~= nil then info_canvas:release() end
+  sky_canvas, info_canvas = nil, nil
+  build()
+  layout()
+  read_the_sky()
+  refresh_the_words()
+  if sky_canvas ~= nil then paint_the_sky(sky_canvas) end
+  if info_canvas ~= nil then paint_the_numbers(info_canvas) end
+  ui.present()
+end
+
+function on_pause() save_state() end
+function on_save() save_state() end
+function on_close()
+  save_state()
+  -- **I no s'apaga res** (1.0.16): el receptor no és d'aquesta pàgina. El commutador del panell mana si el servei és obert, i tancar una
+  -- pàgina no és tancar un servei —si ho fos, obrir el GPS i tancar-lo apagaria el registre que la persona va encendre a mà (docs/30, docs/50).
+end
+
 while true do
   sys.delay(250):await()
   local now = sys.time_ms() or 0
@@ -518,27 +546,4 @@ while true do
     ui.present('gl16')
   end
   ui.present()
-end
-
-function on_resize(w, h)
-  wid, hei = w, h
-  ui.clear(15)
-  if sky_canvas ~= nil then sky_canvas:release() end
-  if info_canvas ~= nil then info_canvas:release() end
-  sky_canvas, info_canvas = nil, nil
-  build()
-  layout()
-  read_the_sky()
-  refresh_the_words()
-  if sky_canvas ~= nil then paint_the_sky(sky_canvas) end
-  if info_canvas ~= nil then paint_the_numbers(info_canvas) end
-  ui.present()
-end
-
-function on_pause() save_state() end
-function on_save() save_state() end
-function on_close()
-  save_state()
-  -- **I no s'apaga res** (1.0.16): el receptor no és d'aquesta pàgina. El commutador del panell mana si el servei és obert, i tancar una
-  -- pàgina no és tancar un servei —si ho fos, obrir el GPS i tancar-lo apagaria el registre que la persona va encendre a mà (docs/30, docs/50).
 end

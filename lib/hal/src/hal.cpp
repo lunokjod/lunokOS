@@ -1,5 +1,7 @@
 #include "hal/hal.h"
 
+#include <stdio.h>
+
 namespace hal {
 namespace {
 
@@ -35,6 +37,9 @@ const CapEntry kCaps[] = {
     // (docs/30, docs/50).
     {"lora", kCapLora},
     {"gps", kCapGps},
+    // **I la càmera** (1.1.0, docs/47): una placa amb el sensor i el driver, que és el que `sys.caps().camera` diu i el que una
+    // app ha de poder preguntar abans de muntar un servei que la demani.
+    {"camera", kCapCamera},
 };
 const uint32_t kCapCount = static_cast<uint32_t>(sizeof(kCaps) / sizeof(kCaps[0]));
 
@@ -82,6 +87,25 @@ const char* kind_name(KeyKind kind) {
       return "compound";
   }
   return "?";
+}
+
+// **El nom de la placa, instal·lat pel seu HAL** (1.1.0): si ningú no l'ha instal·lat, el que se sap del cert és el nom de la
+// placa d'aquest build (docs/47, docs/50).
+namespace {
+BoardNameFn g_board_name = nullptr;
+}  // namespace
+
+void set_board_name(BoardNameFn fn) { g_board_name = fn; }
+
+void board_name(char* out, size_t cap) {
+  if (out == nullptr || cap == 0) return;
+  out[0] = '\0';
+  if (g_board_name != nullptr) {
+    g_board_name(out, cap);
+    if (out[0] != '\0') return;
+  }
+  const char* id = platform().id();
+  snprintf(out, cap, "%s", (id != nullptr) ? id : "lunokOS");
 }
 
 uint32_t cap_count() { return kCapCount; }

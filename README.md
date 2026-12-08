@@ -148,9 +148,9 @@ botons, targeta, xarxa, bateria— darrere d'una taula de capacitats que cada pl
 
 | | Placa | PC |
 |---|---|---|
-| Plataforma | ESP32 (M5 ATOM, ATOM Matrix, Paper i LilyGO T-Koala) | Linux |
-| Entorn de PlatformIO | `m5-atom`, `m5-atom-matrix`, `m5-paper`, `esp32-devkit` i `ttgo-t-koala` | `emulator` (i `test` per a les proves) |
-| Es diu (`sys.board`) | `m5stack-atom` / `m5stack-atom-matrix` / `m5stack-paper` / `ttgo-t-koala` | el model que rep a `--board`, que és **obligatori**, mai `emulator` |
+| Plataforma | ESP32 (M5 ATOM, ATOM Matrix, Paper, LilyGO T-Koala i M5 TimerCamera-F) | Linux |
+| Entorn de PlatformIO | `m5-atom-lite-idf`, `m5-atom-lite-bluedroid-idf`, `m5-atom-matrix-idf`, `m5-paper-idf`, `esp32-devkit-idf`, `ttgo-t-koala-idf`, `lilygo-t5s3-idf` i `m5-timer-camera-f-idf` | `emulator` (i `test` per a les proves) |
+| Es diu (`sys.board`) | `m5stack-atom` / `m5stack-atom-matrix` / `m5stack-paper` / `ttgo-t-koala` / `lilygo-t5s3-epaper-pro` / `m5-timer-camera-f` | el model que rep a `--board`, que és **obligatori**, mai `emulator` |
 | És de debò (`sys.emulator`) | `false` | `true` |
 | Consola | UART | stdin/stdout en mode cru |
 | Fitxers | LittleFS + NVS, i la targeta SD al Paper i al T-Koala | un directori del disc, i `--sd` per a una targeta |
@@ -220,8 +220,8 @@ les implementacions de placa. La regla que ho fa possible: **`#include <Arduino.
 pio run -e emulator      # binari per al PC
 ./.pio/build/emulator/program --board m5stack-atom
 # l'emulador es diu la placa que és: --board m5stack-atom (obligatori),
-# m5stack-atom-matrix, m5stack-paper o ttgo-t-koala. `sys.board` respon
-# aquest nom i `sys.emulator` continua cert
+# m5stack-atom-matrix, m5stack-paper, ttgo-t-koala, lilygo-t5s3-epaper-pro o
+# m5-timer-camera-f. `sys.board` respon aquest nom i `sys.emulator` continua cert
 pio run -e m5-atom-lite-idf  # firmware (el puja l'amo, mai una sessió automàtica)
 pio run -e m5-atom-lite-bluedroid-idf  # el mateix ATOM Lite amb Bluedroid i l'A2DP: envia so a un altaveu
 pio run -e m5-atom-matrix-idf # la placa del panell: 25 llums al mateix GPIO27
@@ -229,10 +229,11 @@ pio run -e m5-paper-idf      # la M5 Paper (v1.0 i v1.1): e-ink, 16 MB, PSRAM (d
 pio run -e esp32-devkit-idf  # el mínim: un ESP32 DevKit de 4 MB, sense PSRAM ni res a sobre
 pio run -e ttgo-t-koala-idf  # la LilyGO T-Koala: WROVER-B, 4 MB de PSRAM mapejada, LED i SD
 pio run -e lilygo-t5s3-idf   # la T5 E-Paper S3 Pro: ESP32-S3, 16 MB i el panell ED047TC1
+pio run -e m5-timer-camera-f-idf  # la M5 TimerCamera-F: ESP32, 4 MB, càmera OV3660, cel·la i BM8563 (sense vidre)
 pio test -e test             # proves natives
 ```
 
-**Les set bandes són d'ESP-IDF i els noms vells no existeixen** (0.190.171): `-e m5-atom`, `-e m5-atom-idf`, `-e m5-paper`,
+**Les vuit bandes són d'ESP-IDF i els noms vells no existeixen** (0.190.171, i la vuitena des de la 1.0.20): `-e m5-atom`, `-e m5-atom-idf`, `-e m5-paper`,
 `-e esp32-devkit`, `-e ttgo-t-koala` i `-e lilygo-t5s3` responen `UnknownEnv`, i els fitxers dels seus HALs i les seves fitxes de
 `boards/` es queden al repositori (docs/80). **L'ATOM Lite compta doble** (0.200.75): el mateix xip es compila amb dues ràdios —
 NimBLE per al teclat, que és `m5-atom-lite-idf`, i Bluedroid amb l'A2DP per fer sonar un altaveu, que és

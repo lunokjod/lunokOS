@@ -21,7 +21,10 @@
 #include "kernel/lock.h"
 #include "kernel/log.h"
 #include "kernel/meter.h"
+#include "kernel/camera.h"
+#include "kernel/mdns.h"
 #include "kernel/net.h"
+#include "kernel/web.h"
 #include "kernel/orders.h"
 #include "kernel/power.h"
 #include "kernel/session.h"
@@ -956,6 +959,11 @@ void boot(hal::IPlatform& platform) {
   // bandes la tenen, i per això s'instal·la aquí i no dins d'un `#if` (docs/30, docs/45).
   crypto::boot();
   net::boot(platform);
+  // **La càmera, el servei web i l'anunci** (1.1.0): tres portes que només existeixen a la banda que les té, i que s'instal·len
+  // sempre perquè una app ho pugui preguntar abans de muntar res (docs/30, docs/47).
+  camera::boot();
+  web::boot();
+  mdns::boot();
   // **I el camí de les tecles de l'aire** (0.190.188): the radio hands the eight bytes of a HID report to this system, and from here they
   // are the same bytes as the wire's —`shell::feed`—, o sigui que el prompt i les apps no han de saber d'on vénen. S'instal·la sempre i no
   // quan algú s'hi lliga: un punter instal·lat no costa res i el camí ja hi és el dia que el teclat truca (docs/30, docs/50).
@@ -1178,9 +1186,11 @@ void boot(hal::IPlatform& platform) {
   // la cortina s'aixeca (docs/30, docs/40, docs/60).
   const char* lock_page = (for_an_alarm) ? nullptr : lock::boot();
 
-  const char* home = cfg::home_app();
+  // **El nom que entra a la cua és el que la placa obre** (1.1.19): `cfg::home_app()` pot ser un nom desat que aquesta placa no té, i
+  // la línia del registre deia `*about (asked to the queue)` mentre la pàgina que pujava era una altra (docs/30, docs/40).
+  const char* home = shell::the_home_that_opens();
   bool home_asked = false;
-  if (lock_page == nullptr && home[0] != '\0' && !for_an_alarm && !app_running()) {
+  if (lock_page == nullptr && home != nullptr && home[0] != '\0' && !for_an_alarm && !app_running()) {
     // **I la pàgina de casa, la demana la shell** (0.190.247, l'amo: *«Mira que és fàcil tu!, shell fa "run home_eink &" només entrar i
     // santes pàsques!»*): the boot does not start it any more. It writes `run <LUNOK_HOME_APP> &` to the queue of commands and the turn runs
     // it —el mateix camí que una línia escrita a mà—, o sigui que la pàgina del sistema arriba **després** de l'arrencada, amb el cable ja
@@ -1394,6 +1404,14 @@ void poll() {
   // here: same place as the alarms, same reason (docs/30).
   button::poll();
 
+  // **La càmera que ningú no vol i els intents dolents d'una clau** (1.1.0, docs/47): el sensor s'adorm quan fa estona que no el
+  // demana ningú —la cel·la de la TimerCamera és de 270 mAh— i el client que ha encertat malament tres cops torna a poder
+  // provar quan passa la seva estona. Dos rellotges i dues comparacions per torn.
+  {
+    const int64_t now = pal::system().millis();
+    camera::tick(now);
+    web::tick(now);
+  }
   // **El nivell de la bateria, cap a qui l'escolti per BLE** (0.196.0): the radio cannot read a gauge —que és del nucli— i el servei de la
   // bateria vol un número que canvia poc: es llegeix cada deu segons i només es diu quan ha canviat, o sigui que el que costa en un torn
   // és un rellotge i una comparació (docs/30, docs/50). Una lectura d'un indicador és una conversa amb un xip, i per això no va a cada

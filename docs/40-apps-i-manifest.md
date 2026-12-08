@@ -188,7 +188,8 @@ Regles de validació, totes amb error clar i el nom del camp:
   comprova a l'escaneig, no a `run`: una app que no es pot obrir **no surt a `apps`**, i el log diu
   `[W][APPS] <id> has no entry file (<camí>)`. Una app llistada que després no arrenca seria una mentida.
 - **Cada nom de `boards` és una placa i prou** (1.0.5, l'amo: *«"esp32" es massa generic»*): `m5stack-atom`,
-  `m5stack-atom-matrix`, `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala` i `esp32dev`. Fins a la 1.0.4 un
+  `m5stack-atom-matrix`, `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala`, `esp32dev` i, des de la 1.0.20,
+  **`m5-timer-camera-f`** (la TimerCamera-F, la primera placa amb càmera: cap vidre, cap tecla i un sol llum, docs/50). Fins a la 1.0.4 un
   manifest podia dir la família (`esp32`) i volia dir qualsevol placa del xip, i el que això feia era que una app que
   només té sentit en un vidre i una que vol un LED diguessin el mateix. Una app que va a totes les plaques del xip les
   nomena les sis, i el detall del que **necessita** el diuen `permissions` i `needs` (vegeu més avall). L'app corre si
@@ -218,6 +219,12 @@ Regles de validació, totes amb error clar i el nom del camp:
   tracta com el que és: `asks for hardware this system does not know`. **La llista no s'hereta de res**: la posa el
   manifest, i només per al que fa l'app inútil —una app que demana la taula `touch` també va amb les tecles, i `settings`
   i `shell` han de córrer a l'ATOM— (docs/30, docs/50).
+- **I les tres de la càmera** (1.1.0, docs/47): `camera` és una capacitat de la taula del HAL com el GPS —una placa amb sensor—, i
+  `net_web` i `net_mdns` són **el que el build sap fer amb la xarxa** (escoltar i anunciar-se). No són maquinari i no són una
+  `kCap*`: el que les contesta és la taula de Lua que hi ha darrere (`web`, `mdns`), o sigui que una app que demana `web` en una
+  banda que no el compila no arrenca amb `needs the web server, which this band does not carry (LUNOK_WEB)`. Els permisos
+  `camera`, `web` i `mdns` són els d'aquestes tres taules (`TABLE_NEEDS` les lliga: `camera→camera`, `web→net_web`,
+  `mdns→net_mdns`).
 - **I el que aprofita si hi és no es diu `needs` sinó `optional`** (1.0.10): una llista de la mateixa mena que **no decideix res**.
   `runs_here` no la mira, `needs_here` no la compta i la fitxa la diu a part del que la pàgina demana, perquè el que una
   persona ha de saber és que l'app va igual sense allò. El primer que la porta és `map`, que fa servir el receptor si la placa
@@ -663,7 +670,64 @@ de trobar-se la targeta plena.
 cantó són el `+` i el `−`, el quadre de la diana torna a posar la persona al mig (i diu, ple o buit, si el mapa la segueix), un toc
 a qualsevol altre lloc també hi torna, i un **doble toc** fixa la destinació. El mapa només es repinta quan la persona el mou o quan la posició se n'ha anat més de
 vint-i-vuit píxels, i la franja de sota només quan les seves tres línies canvien: el paper és de tinta i el que diu el mateix no es
-torna a pintar (docs/30, docs/85).
+torna a pintar (docs/30, docs/85). **I la franja que canvia no ha de fer flaixos** (1.1.22, l'amo: *«al emulador es un desastre!»*):
+es repinta cada **cinc segons** —no dos— i amb **`gld16`**, que neteja, aterra al nivell i no fa cap parpelleig (47 ms per passada,
+mesurats a l'emulador, i el mateix mode que la banda del teclat). La posició es diu amb **cinc decimals i no set**: el setè és un número
+que es mou mentre el receptor està quiet, o sigui una franja repintada cada dos segons per una xifra que ningú no pot llegir.
+
+**I per anar-hi pel nom, que és el que faltava** (1.1.22, l'amo: *«L'api de OpenStreetMap permet cerques per nom de carrer? podríem
+implementar una caixa de cerca a dalt...»*): **sí**, i el servei és el **Nominatim** —el cercador del projecte, no el servidor de
+trossos—, que dona una llista de llocs amb les coordenades i amb el poble de cada un. La caixa és a la capçalera, entre el quadre de
+la diana i el `+`/`−`, dins d'**una càpsula de vores arrodonides** amb la lupa a l'esquerra (l'amo: *«El botó de la lupa es per fer la
+cerca. No es veu perqué no te fons, fes una càpsula amb vores arrodonides al voltant de la caixa de cerca i la lupa»*, i després
+*«la cápsula ha de ser mes llarga que la caixa de text, es veu solapat. pots fer les vores menys rodones?»*). La càpsula es pinta al
+mapa —**primer la tinta de la forma sencera** (dos rectangles i quatre discs, que és com es fa un rectangle de cantonades rodones amb
+les primitives d'un canvas) i després el paper endinsat dos píxels, el mateix truc que el marc rodó d'una caixa de text— amb el radi a
+**un terç de l'alçada** i no a la meitat: així les cantonades són cantonades i no un tub. I la caixa de dins va **sense vora pròpia**
+(`framed = false`) i **amb deu píxels d'aire a la dreta**: una vora dins una altra vora són dues caixes, i el que s'ha de veure és una
+sola forma amb la càpsula més llarga que la caixa. La lupa hi és perquè una caixa buida no diu a ningú què hi va.
+**El 13 del teclat demana la cerca, i la lupa també** —quan ja hi ha un nom escrit—, i el que en surt és un **desplegable** de fins a
+cinc files: el nom gran i, a sota, **el poble i el país** on és
+(`Barcelona, España`), perquè un nom de carrer tot sol no diu on és i dues places de dos pobles es poden dir igual. Un toc a una fila
+obre el mapa allà a **z16** i plega la llista; un toc fora seu la plega i no fa res més —el dit que tanca un desplegable no prem el
+que hi havia a sota—; i el nom triat es queda a la caixa.
+
+- **La petició la fa el bucle i no el ganxo de la caixa** (el mateix camí que la baixada dels trossos): el ganxo només diu quin nom
+  s'ha demanat i el bucle el pregunta, espera la resposta i refà la llista. **El rellotge del servei es respecta**: la recepta del
+  Nominatim demana un agent que digui qui ets —la placa ja l'envia a cada petició—, **una petició per segon com a molt** i res massiu,
+  i la pàgina espera el que falti (`kSearchWaitMs`, 1,2 s) abans de preguntar.
+- **Les respostes es llegeixen sense cap arbre de JSON** (`json.get_string`, docs/30): amb `addressdetails=1` cada resposta porta la
+  seva adreça a dins, i els objectes es recorren amb `%b{}`, que s'emporta un objecte sencer amb el que té a dins. El poble és el
+  `city` (o `town`, `village`, `municipality`, `county`) de l'adreça, amb el `country` al darrere; quan l'adreça no en té —una costa,
+  un país— es veu darrere del nom a `display_name`.
+- **Un control damunt d'un canvas només es dibuixa quan la seva caixa és bruta**, i el mapa es repinta sencer quan arriba un tros: la
+  repintada del mapa **demana la caixa i la llista al mateix `present`** (`a_new_map`), i sense això el dibuix tapava la capçalera (es
+  va veure a l'emulador).
+- **El nom escrit és forma de la vista** i va al `state` (la forma puja a `v3`, docs/30 § la sessió `state`): una cerca a mig escriure
+  no es perd en canviar de zoom ni en tornar d'un son.
+- **Els ganxos d'una pàgina van ABANS del seu bucle i no després** (1.1.22, i és el defecte que va fer que la franja quedés sota el
+  teclat): a Lua una app és un tros de codi que corre, i un `function on_resize` escrit **darrere** d'un `while true do` **no s'arriba a
+  definir mai**, perquè el tros no hi passa. La banda del teclat la pinta el sistema **fora de la vista**, o sigui que una pàgina que no
+  contesta el redimensionat es queda amb l'alçada del vidre i les seves files de baix —la franja del mapa— passen sota les tecles
+  (l'amo: *«el teclat està fora de la vista de l'app. No pot quedar solapat!!»*). Ara la pàgina diu la seva mida al registre
+  (`map: the page is 540x892`, i `540x636` amb la banda de dues-centes cinquanta-sis files) i el `gps` tenia el mateix forat.
+- **El 13 del teclat és una tecla I un toc a la pàgina** (1.1.22, i és el que va fer que la llista no es veiés mai): la banda és **fora**
+  de la vista però el gest arriba igual a la pàgina, i la pàgina el llegia com un dit sobre el mapa —tancava la llista que acabava
+  d'arribar, just després d'haver-se demanat— (l'amo: *«polsar intro al teclat o picar a la lupa no mostra resultats»*). Ara el que s'ha
+  tocat mentre la pàgina esperava la resposta, o mentre es triava una fila, **no és un toc del mapa** i la cua de gestos es buida.
+- **I una cerca que no troba res ho diu on anirien les respostes** (1.1.22): la llista és d'una fila amb la frase —`no place is called
+  "qqqq"`, o `the search did not answer: …`— i no només la línia petita de la franja, perquè la persona mira la càpsula i no el peu
+  (l'amo: *«si no hi ha resultats ha de dir-ho»*). Aquesta fila no té dit: una frase no és un lloc.
+- **Amb el teclat a sobre la pàgina espera** (1.1.22, l'amo: *«La barra de baix de l'app map es refresca massa sovint i MOLESTA mentre
+  s'usa el teclat, mentre el teclat està actiu l'app està EN PAUSA»*): la banda del teclat **no atura l'app** —el sistema només atura el
+  torn de l'app sota una targeta seva, i una pàgina que s'escriu ha de contestar cada tecla—, o sigui que la pàgina s'atura ella: amb la
+  banda a sobre **no es refresca la franja cada dos segons ni es repinta el mapa**, i l'únic que es mou és la caixa on s'escriu (el
+  sistema la compon en un present petit seu). El que s'ha demanat mentrestant no es perd: `view.dirty` es queda escrit i el primer torn
+  després de la banda fa **una sola passada** sencera. Mesurat a l'emulador: deu segons amb la banda a sobre són tres pintades de la
+  caixa (`114,14 346x40`) i **cap** de la franja (`0,532 540x104`); en marxar, una pàgina sencera de 892 i prou.
+- **I la cerca va trobar un número que no existia**: la línia que diu que un fitxer de tros no té la mida d'un tros feia servir
+  `kTileBytes`, que no s'havia definit mai, i aixecava amb un `nil` en comptes de dir-ho. Un tros de la targeta fa **32 776 B** —els
+  32 768 píxels de quatre bits i els **vuit bytes de capçalera** de l'`ICS1`—, i ara el número és al costat dels altres (docs/46, docs/70).
 
 **La marca i el crèdit són de la llicència**: la marca és un punt negre amb un anell blanc i una ratlla cap a on va; el crèdit
 `(c) OpenStreetMap contributors` va al cantó del dibuix, que és on el mapa és, i el peu el repeteix quan encara no hi ha posició.
@@ -1041,7 +1105,25 @@ diguin els dies i la temperatura. Usa tota la informació i mostra'n interficie 
 - **`Now`, `Days` i `Hours` amb la tira del sistema** i l'engranatge a la dreta, amb les mides del Jellyfin. `Now` és la resposta
   d'ara amb **el nom de cada número** (tretze files: el que sent, la mínima i la màxima, el cel, la humitat, la pressió amb el
   nivell del mar i el del terra, el vent amb la direcció i les ratxes, els núvols, la visibilitat, la pluja i la neu de l'hora i de
-  les tres hores, el sol, les coordenades, el país i l'hora de la resposta).
+  les tres hores, les coordenades, el país i l'hora de la resposta). **El sol no hi és com a fila** (1.9.2): el que era
+  `Sun 07:14 / 17:52` s'ha de llegir, i ara es veu.
+- **El sol és un dibuix a la capçalera** (1.9.2, l'amo: *«posa la informació de "sun rise" i el "sun set" d'una manera més
+  gràfica: al costat on posa la localització en text gran junt a la icona del temps i la temperatura… a la dreta hi ha espai per
+  l'icona de sunrise i sunset. Posa l'hora de sunrise sobre l'icona de sunrise i l'hora de sunset sota de l'icona de sunset»*): a
+  la dreta del grau gran i abans de l'engranatge, **les dues icones costat a costat** (1.9.3, *«les dues icones costat a costat»*)
+  amb **l'hora de sortir el sol a sobre de la primera i la de pondre's a sota de la segona**, o sigui que el que es llegeix és el
+  camí del sol: puja per l'esquerra i baixa per la dreta.
+  **El dibuix és el glif `sun` de Font Awesome, tallat per l'horitzó, i una fletxa** (1.9.4, l'amo: *«el sol ha de quedar tallat per
+  l'horitzó, l'horitzó ser una línia més gruixuda i les fletxes també»*): al `icons.json` de la família 5.15.4 **lliure** no hi ha
+  `sunrise` ni `sunset` —són de la versió de pagament— i el que hi ha és `sun` (f185), `moon` i `cloud-sun`, o sigui que es fa el
+  que fa la família de pagament: el sol de la casa —el `01d` de `tools/make_weather_icons.py`—, **l'horitzó que el talla** (tot el
+  que queda sota la ratlla es torna de paper, a dos terços de l'alçada) i **la fletxa que diu quina de les dues coses és** (amunt el
+  que surt, avall el que es pon). La ratlla és **de quatre píxels i amb les puntes rodones** (1.9.5, *«les vores de l'horitzó
+  arrodonides»*: les files de dalt i de baix entren dos píxels i les del mig no, que és com s'arrodoneix una punta quan el vidre no
+  té traços amb caps) i la fletxa és **un pal de quatre píxels amb un cap triangular ple** (1.9.5, *«i la fletxa fes-la bé. més
+  gruixuda»*), que a aquesta mida és el que es llegeix; abans eren tres línies primes i el que es veia era una agulla. La fletxa viu
+  **al cel**: comença a dalt i s'acaba damunt de l'horitzó, o sigui que no té cap cama clavada a la terra. La frase del cel que hi
+  havia al costat del grau compta l'espai que ocupa el bloc i, si no hi cap, baixa sota el número com sempre (docs/30, docs/45).
 - **`Days` suma cada dia de les seves peces** —la mínima i la màxima de les peces, la pluja i la neu sumades, la humitat, la
   pressió, els núvols i la visibilitat mitjanes, la ratxa més forta i el cel que més s'ha dit— i **no inventa res**: una mitjana de
   paraules no vol dir res, i per això el cel del dia és el que més ha sortit.
@@ -1165,6 +1247,67 @@ costat de les altres.
   el manifest en declara una i si el PNG hi és; si no hi és, s'hi posa **amb l'estil de les altres** —el dibuix a
   `res/icon-source.png`, 448 × 448, els quatre grisos del projecte del paper, i la recepta de `tools/make_icon.py`— i no
   una forma nova. És el que fa que la graella del llançador sembli una graella i no una llista de deures.
+
+## Les càmeres de la casa: `cameras` (1.1.7)
+
+L'amo: *«ara fes una app per el T5S3 Pro que obri el wifi, escolti mdns per obtenir les càmeres i permeti veure captures
+d'elles»*. És `apps/cameras`, i és **la primera app que fa servir la càmera d'una altra placa**: el contracte sencer és a
+docs/47 i aquí no s'inventa res.
+
+- **La llista surt de l'mDNS**: `mdns.find('_lunokcam', '_tcp', 2000)` i una fila per càmera amb el seu nom i el que la càmera
+  diu de si mateixa (la mida de la foto i la petjada del certificat, curta). Una càmera que no arriba es pot **donar a mà**:
+  `run cameras 192.168.1.41` (i `http://` al davant per a una que no xifra).
+- **La clau la dona la persona una vegada i prou** (1.2.0, l'amo: *«guarda el nom mdns i la key, així la propera que veiem la
+  càmera no cal key»*): la càmera la treu pel consola quan arrenca, la caixa de text la rep, i el que es desa és
+  `/data/cameras/<nom>.key`. No hi ha cap clau per defecte i no se'n genera cap.
+- **La llibreta desa on és la càmera i no com es diu** (0.3.4): a `/data/cameras/known.txt`, la columna de l'adreça hi era el
+  **nom** de l'mDNS, i un nom només es resol mentre l'mDNS contesta — i el dia que la llibreta serveix és justament el dia que no
+  contesta. El resultat era `E_HTTP: could not open the page` amb la URL `https://lunokos-5346:443/…` i la càmera perfectament viva
+  a la xarxa. Ara s'hi escriu **l'adreça que ha vingut amb la resposta** (`address` de l'mDNS) quan n'hi ha, i una llibreta vella
+  amb el nom a seques es pregunta com a **`<nom>.local`**, que és el que el resoledor sap buscar.
+- **I la càmera queda apuntada a una llibreta**, `/data/cameras/known.txt`, amb `nom`, `adreça`, `port` i si xifra. Serveix per a
+  dues coses: **la càmera surt a la llista encara que l'mDNS no contesti** en aquell moment, i **el nom i l'adreça són la mateixa
+  càmera** — qui ha escrit la clau per a `192.168.1.41` no la torna a escriure quan la mateixa càmera es presenta com a
+  `lunokos-5346`, perquè la clau es busca pel nom **i per l'adreça**. El nom de la llibreta no es reescriu: si la càmera es va
+  conèixer per mDNS, aquest és el seu nom i l'adreça només és on és avui.
+- **La connexió va xifrada i el certificat no es valida, i és una decisió** (1.2.5): la càmera es fabrica el seu certificat al
+  primer arrencada i cap autoritat l'avala, o sigui que **cap client no en pot comprovar l'origen**. Es fa `http.download` amb
+  **`insecure = true`** —la clau i la foto no viatgen en clar— i el que no es pot afirmar és que el servidor sigui qui diu ser.
+  Fixar-lo demanaria tenir el PEM abans de parlar-hi, i les dues maneres de tenir-lo (una porta en clar a la càmera, o acceptar-lo
+  a cegues) són pitjors que el xifrat sol. La petjada que la càmera anuncia per mDNS es continua **mostrant** a la fila, perquè una
+  persona la pugui comparar amb la del consola de la càmera (docs/30, docs/47). **I `insecure` és de la petició, no del sistema**
+  (1.2.6): viatja dins la feina i mor amb ella, o sigui que la foto de la càmera és l'única cosa que es baixa sense comprovar el
+  certificat i la pàgina següent torna a exigir-ne un de debò.
+- **La clau es llegeix del quadre en el moment de prémer**, no de la còpia que deixa `on_change`: un quadre no avisa a cada tecla, i
+  amb la còpia buida i quaranta-tres caràcters escrits a dins, la clau no s'ha desat mai. Quan es desa, el consola ho diu amb el
+  camí (`cameras: the key is kept at /data/cameras/lunokos-5346.key`).
+- **Tocar una fila obre la pàgina de la càmera, i no la foto** (1.2.4): amb la clau desada, la fila anava directa a la foto i la
+  pàgina de la càmera no s'arribava a veure mai — o sigui que **`Forget the key` era inabastable**. Un toc més i tot és on es veu:
+  el nom, si la clau hi és (i quantes lletres té, mai el text), `Take a picture`, **`Forget the key`** (esborra el fitxer del nom
+  **i el de l'adreça**, que si no la clau tornaria per l'altre nom; el certificat i la foto es queden) i `Back to the cameras`.
+  Amb el teclat a dalt els botons són més prims, que si no tres no hi caben. Quan no hi ha clau, la pàgina demana el text amb un
+  quadre i la llegenda diu **`The key of this camera`** i prou (0.3.1): la frase sencera —«(it is on its console)»— es tallava a
+  mig mot, i mitja frase no diu res (docs/30).
+- **Res de caràcters que la font no tingui** (1.2.3): els punts grossos `•` i el punt volat `…` no són a la cara del sistema i a la
+  pàgina sortien com a gargots — «la clau surt mangled». El que es diu és `the key is kept (43 characters)`, i els missatges són
+  ASCII. **I quan el certificat no arriba, el missatge porta l'adreça que s'ha provat**: provar l'A de l'mDNS i el nom del SRV són
+  dues coses i ara es fan les dues (vuit segons cadascuna), perquè a la placa hi ha hagut moments en què una hi era i l'altra no.
+- **I la pàgina cap amb el teclat a dalt**: la banda del teclat pren la meitat del vidre, i una pàgina feta per al vidre sencer
+  deixava el botó de fer la foto **a sota la banda** — només es podia prémer Tornar. Quan l'altura és curta la pàgina deixa el títol
+  i la línia del que ha passat i es queda amb el quadre i els dos botons, i la banda es demana amb el seu `target` i es torna a fer
+  la pàgina a cada canvi de mida (`on_resize`), com fa el wifi (docs/30, docs/90).
+- **La foto no passa per Lua**: `http.download` la deixa a `/data/cameras/<nom>.jpg` i el que la pinta és `ui.image`, com al
+  visor d'imatges. La pàgina de la foto és **pintada a la vista i no un canvas** —el canvas de la mida del vidre seria un altre
+  bloc de píxels per a una imatge que ja en té els seus—, i el toc demana una altra foto mentre el títol torna a la llista.
+- **La URL que es demana és la de la càmera i res més** (0.3.2): `https://<adreça>:<port><path>?key=<clau>`. La mida **no es
+  demana**: `size=` fa que el servidor tanqui el sensor i el torni a obrir, o sigui que el client li canviava la mida a cada foto i
+  la càmera podia quedar-se sense sensor a mig camí (`500 E_CAMERA`) — i a l'emulador això no es veia perquè la càmera falsa
+  s'empassa la query sense llegir-la. La mida és de la càmera i el client ensenya la que ella anuncia al TXT (`shot=svga`).
+- **La sessió `state` és només quin nom era obert** (`v1`): la llista és de la xarxa i l'ordre no és de ningú (docs/30, docs/45
+  § 5 bis). La foto que torna després d'un son és la que hi ha al disc, si encara hi és.
+- **Permisos**: `admin` (obre la clau del wifi del panell, com fa la càmera, que ha de poder arribar a la xarxa tota sola),
+  `app`, `button`, `cfg`, `console`, `fs`, `http`, `mdns`, `net`, `sys`, `touch` i `ui`. Els maquinàris són `display`,
+  `net_mdns` i `net_wifi`.
 
 ## Instal·lació
 

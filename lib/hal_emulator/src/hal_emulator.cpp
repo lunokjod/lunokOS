@@ -5,6 +5,8 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "emu/camera.h"
+#include "emu/web.h"
 #include "hal/hal.h"
 #include "hal/log.h"
 
@@ -1059,6 +1061,21 @@ class HostNet : public INet {
   }
 
   bool wifi_radio_is_on() const override { return radio_on_; }
+
+  // **On és aquesta placa** (1.1.0, docs/47): el model dona una adreça de casa quan la xarxa és a dalt, i el que això fa provar
+  // és el camí —el nucli la publica, la URL la porta i `/status/` l'ensenya— sense que cap paquet surti del procés (docs/85).
+  bool wifi_ip(char* out, size_t cap) override {
+    if (out == nullptr || cap == 0) return false;
+    out[0] = '\0';
+    if (wifi_state() != NetState::kUp) return false;
+    snprintf(out, cap, "192.168.1.42");
+    return true;
+  }
+
+  int32_t wifi_rssi() const override {
+    if (state_ != NetState::kUp) return 0;
+    return -52;
+  }
   // **El model no té un número de desconnexió**: a failure here is `--wifi-fail` i prou, o sigui que la resposta és zero, que és «la ràdio
   // no en sap res» i fa que la feina no es reintenti (docs/85).
   int32_t wifi_last_reason() const override { return no_ap_ ? 201 : 0; }
@@ -1345,6 +1362,10 @@ class HostNet : public INet {
       }
     }
     if (http_body_path_[0] != '\0') unlink(http_body_path_);
+    if (http_cert_path_[0] != '\0') {
+      unlink(http_cert_path_);
+      http_cert_path_[0] = '\0';
+    }
     if (http_meta_path_[0] != '\0') unlink(http_meta_path_);
     http_body_path_[0] = '\0';
     http_meta_path_[0] = '\0';
@@ -1394,7 +1415,31 @@ class HostNet : public INet {
   // `curl` writes the body to one file and the status code to another, so nothing of the download
   // has to fit in this process and the poll is a `waitpid` (docs/85).
   bool real_start(const char* url, const HttpOpts& opts) {
-    if (!make_temp(http_body_path_, sizeof(http_body_path_))) return false;
+    // El certificat, si qui demana el fixa: es desa abans de la forquilla i el fill només n'ha de llegir el camí.
+    if (opts.cert_pem != nullptr && opts.cert_pem[0] != '\0') {
+      if (!make_temp(http_cert_path_, sizeof(http_cert_path_))) return false;
+      const int fd = open(http_cert_path_, O_WRONLY | O_TRUNC);
+      if (fd < 0) {
+        unlink(http_cert_path_);
+        http_cert_path_[0] = '\0';
+        return false;
+      }
+      const size_t len = strlen(opts.cert_pem);
+      const bool wrote = write(fd, opts.cert_pem, len) == static_cast<ssize_t>(len);
+      close(fd);
+      if (!wrote) {
+        unlink(http_cert_path_);
+        http_cert_path_[0] = '\0';
+        return false;
+      }
+    }
+    if (!make_temp(http_body_path_, sizeof(http_body_path_))) {
+      if (http_cert_path_[0] != '\0') {
+        unlink(http_cert_path_);
+        http_cert_path_[0] = '\0';
+      }
+      return false;
+    }
     if (!make_temp(http_meta_path_, sizeof(http_meta_path_))) {
       unlink(http_body_path_);
       http_body_path_[0] = '\0';
@@ -1464,6 +1509,14 @@ class HostNet : public INet {
       if (opts.post) {
         argv[n++] = const_cast<char*>("-d");
         argv[n++] = const_cast<char*>("");
+      }
+      // **El certificat no es comprova si el qui demana ho diu** (1.2.5): `-k` és exactament el que fa la placa amb
+      // `CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`, ni més ni menys (docs/30, docs/85).
+      if (opts.insecure) argv[n++] = const_cast<char*>("-k");
+      // **El certificat esperat i cap altre**: el que fa `esp_http_client` amb `cert_pem` a la placa (docs/47).
+      if (http_cert_path_[0] != '\0') {
+        argv[n++] = const_cast<char*>("--cacert");
+        argv[n++] = http_cert_path_;
       }
       argv[n++] = const_cast<char*>("-o");
       argv[n++] = http_body_path_;
@@ -1724,6 +1777,10 @@ class HostNet : public INet {
   pid_t http_pid_ = -1;
   char http_body_path_[256] = {0};
   char http_meta_path_[256] = {0};
+  // **El certificat que s'espera, en un fitxer perquè `curl` el pugui llegir** (1.1.7, docs/47): la placa el dona al client
+  // d'`esp_http_client` i aquí va amb `--cacert`, o sigui que el mateix que passa a la placa passa al PC i una càmera
+  // autosignada es pot provar de debò abans de tenir-la a la vora.
+  char http_cert_path_[256] = {0};
 };
 
 // ---- el ràdio de mentida (0.190.200) ----
@@ -2001,6 +2058,20 @@ class FakeBluetooth : public IBluetooth {
   HostSink sink_ = nullptr;
 };
 
+// **El nom d'aquesta placa a l'emulador** (1.1.0, docs/47): el de debò surt de l'eFuse del xip i un PC no en té, o sigui que el
+// model dona un `lunokOS-XXXX` estable i diferent per a cada model —el que fa que la URL d'una càmera emulada es pugui llegir i
+// que dues còpies del mateix model diguin el mateix nom, com la placa (docs/85)—. No és cap invent de la placa: el nom de debò
+// és el del teclat de Bluetooth i això és el substitut del que aquí no hi ha.
+void emulator_name(char* out, size_t cap) {
+  if (out == nullptr || cap == 0) return;
+  uint32_t hash = 2166136261u;
+  const char* id = emu::model().name;
+  for (const char* at = id; at != nullptr && *at != '\0'; ++at) {
+    hash = (hash ^ static_cast<uint8_t>(*at)) * 16777619u;
+  }
+  snprintf(out, cap, "lunokOS-%04X", static_cast<unsigned>(hash & 0xFFFFu));
+}
+
 class EmulatorPlatform : public IPlatform {
  public:
   const char* id() const override { return board::id(); }
@@ -2103,6 +2174,11 @@ class EmulatorPlatform : public IPlatform {
       // **I el receptor del cel, si el model el porta** (0.192.63): la mateixa regra que la ràdio, perquè una pàgina del cel pugui
       // dir «aquesta placa no mira el cel» en comptes de dibuixar un mapa amb el cel buit (docs/30, docs/50).
       if (emu::model().gps) caps_.add(kCapGps);
+      // **I el sensor de la imatge, si el model el porta** (1.1.0, docs/47): la TimerCamera-F és l'única placa d'aquest emulador
+      // amb una càmera, i el model ho diu perquè una app pugui dir «aquesta placa no fa fotos» abans de muntar res (docs/85).
+      if (emu::model().camera && !emu::options().camera_absent) caps_.add(kCapCamera);
+      // **I el nom del model** (1.1.0): el que `sys.name()` i l'mDNS diuen, instal·lat aquí perquè es llegeix abans que res.
+      hal::set_board_name(&emulator_name);
     }
     return caps_;
   }
@@ -2160,6 +2236,11 @@ class EmulatorPlatform : public IPlatform {
     static FakeBluetooth instance;
     return &instance;
   }
+  // **La càmera del model** (1.1.0): un sensor amb un JPEG de debò dins, o cap amb `--no-camera` (docs/47, docs/85).
+  ICamera* camera() override { return emu::the_camera(); }
+  // **El servei web del model** (1.1.0): un socket de debò a 127.0.0.1, sense TLS, o nullptr amb `--web-port 0` (docs/85).
+  IWebServer* web() override { return emu::the_web_server(); }
+  IMdns* mdns() override { return emu::the_mdns(); }
   IPower* power() override {
     static FakePower instance;
     return &instance;

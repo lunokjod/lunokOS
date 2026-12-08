@@ -2,9 +2,23 @@
 ## component és una dependència de debò i no una comoditat. La versió és la que el nucli d'Arduino porta a dins (2.4.x), perquè el format
 ## del disc sigui el mateix que el que `tools/make_disk.py` escriu i el que la placa ja té a la flaix (docs/50, docs/70).
 ##
-## **I el mDNS no hi és a propòsit**: el registre de components només en té una versió que demana IDF 5, i aquest entorn va amb la 4.4. El
-## sistema el fa servir per anunciar la provisió, o sigui que `net.cpp` mira si la capçalera hi és i, si no hi és, ho diu i segueix (docs/50).
+## **I el mDNS i la càmera, que abans no hi eren** (1.1.0): el registre de components en té una versió que demana IDF 5 i aquest
+## entorn n'és un (5.1.2), o sigui que el motiu pel qual `net.cpp` mirava si la capçalera hi era ha quedat sense efecte. Les dues
+## peces són de la casa d'Espressif i no es poden inventar: el sensor de la TimerCamera-F és una OV3660 amb taules d'inicialització
+## i un camí DVP, i l'mDNS és un protocol sencer (docs/47, docs/50, docs/80).
+##
+## **I per què són aquí i no a `lib_deps` de cada entorn** (1.1.0): un component de la IDF passa pel `menuconfig` —els seus
+## `CONFIG_CAMERA_*` existeixen i les seves capçaleres es troben soles—, i una llibreria de PIO no. O sigui que la càmera i
+## l'mDNS es compilen a totes les bandes i **el que decideix qui els enllaça és el codi**: `LUNOK_WEB`/`LUNOK_MDNS` només són a la
+## banda de la càmera i `lib/hal_timercam` és a `lib_ignore` de les altres, i el que no es crida no arriba al binari (docs/80).
 dependencies:
   idf:
     version: ">=4.4"
   joltwallet/littlefs: "~1.9.0"
+  # **La 2.0.8 i no la darrera** (1.1.0): a partir de la 2.0.9 el seu manifest porta una clau `repository_info` que el gestor
+  # de components que acompanya aquesta IDF (5.1.2) no coneix, i la configuració del projecte es trenca amb «Invalid manifest
+  # format / Unknown keys: repository_info». La 2.0.8 és la darrera que aquest gestor entén, i porta el mateix OV3660.
+  espressif/esp32-camera: "2.0.8"
+  # **I l'mDNS, la 1.1.0 pel mateix motiu** (1.1.0): de la 1.2.0 ençà el manifest porta `repository_info` i el gestor d'aquesta
+  # IDF no el coneix. L'1.1.0 és la darrera que passa, i porta l'API de sempre (`mdns_init`, `mdns_service_add`, `mdns_query_ptr`).
+  espressif/mdns: "1.1.0"

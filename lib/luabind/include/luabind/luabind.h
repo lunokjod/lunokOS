@@ -609,7 +609,11 @@ enum NetFeature : uint32_t {
   kNetWifi = 1u << 0,
   kNetHttp = 1u << 1,
   kNetTls = 1u << 2,
-  kNetProv = 1u << 3
+  kNetProv = 1u << 3,
+  // **El servidor i l'anunci** (1.1.0): el que aquesta placa pot **escoltar** i el que pot **dir de si mateixa** a la xarxa. Són
+  // bits de la pila i no capacitats del maquinari, per això són aquí i no a `sys.caps()` (docs/30, docs/47).
+  kNetWeb = 1u << 4,
+  kNetMdns = 1u << 5
 };
 
 // Why a download did not go into the queue. The interpreter tells one from the
@@ -661,19 +665,25 @@ struct NetOps {
   bool (*ntp_start)(const char* server, uint32_t timeout_ms);
   // Downloads a page. It needs the network like the time server does, and the
   // answer is a status and a body, not a yes (docs/30).
-  NetRefuse (*http_get)(const char* url, uint32_t max_bytes, uint32_t timeout_ms);
+  // **`cert_pem` és el certificat amb què s'ha de parlar, o `nullptr`** (1.1.7, docs/47): un servidor autosignat com la càmera
+  // d'aquest sistema no és sota cap autoritat, i el que es fa no és saltar-se la comprovació sinó dir quin certificat s'espera.
+  NetRefuse (*http_get)(const char* url, uint32_t max_bytes, uint32_t timeout_ms, const char* cert_pem, bool insecure);
   // **Una ordre** (0.199.3): a POST with no body, which is what a media server's commands are (`PlayPause`, `Seek`,
   // `ToggleMute`). The answer is the status and a short body, so the app reads a number and not a page (docs/30).
   NetRefuse (*http_post)(const char* url, uint32_t timeout_ms);
   // Downloads a page **into a file**: the whole page goes to the volume the path names, however long
   // it is, and the answer says how many bytes did and where they are (docs/30).
-  NetRefuse (*download)(const char* url, const char* path, uint32_t timeout_ms);
+  NetRefuse (*download)(const char* url, const char* path, uint32_t timeout_ms, const char* cert_pem, bool insecure);
   void (*cancel)();  // the app that asked is gone
   bool (*disconnect)();
   // 0 off, 1 connecting, 2 up, 3 failed: hal::NetState as a number, so that this
   // library keeps knowing nothing about the HAL.
   uint8_t (*state)();
   uint32_t (*features)();
+  // **On és la placa** (1.1.0): l'adreça que el DHCP li ha donat i el senyal de la xarxa, que és el que una càmera ha de poder
+  // publicar quan algú la busca i l'mDNS no arriba (docs/30, docs/47).
+  bool (*ip)(char* out, size_t cap);
+  int32_t (*rssi)();
 };
 
 void set_net_ops(const NetOps& ops);
@@ -868,6 +878,109 @@ struct GpsOps {
 };
 
 void set_gps_ops(const GpsOps& ops);
+
+// **La càmera, el servei web i l'mDNS** (1.1.0): three tables that only the boards that have the pieces carry —una càmera, una
+// pila de servidor, un anunci a la xarxa— i que el nucli omple amb el que sap fer. Com la resta, el que no hi és no és una
+// taula buida sinó una taula que no existeix: una app ho pregunta amb `sys.caps()` i amb `net.caps()` abans de muntar res
+// (docs/30, docs/47).
+struct CameraOps {
+  bool (*available)();
+  const char* (*sensor)();
+  // Obrir el sensor amb una mida i una qualitat: nullptr vol dir «la que ja té» (docs/47).
+  bool (*begin)(const char* size, int32_t quality);
+  bool (*ready)();
+  bool (*is_open)();
+  bool (*set)(const char* knob, int32_t value);
+  bool (*get)(const char* knob, int32_t& value);
+  bool (*flash)(bool on);
+  void (*sleep)();
+  struct Status {
+    bool camera = false;
+    bool ready = false;
+    bool open = false;
+    bool asleep = false;
+    const char* size = "";
+    int32_t quality = 0;
+    uint32_t pictures = 0;
+    uint32_t idle_ms = 0;
+  };
+  bool (*status)(Status& out);
+  uint32_t (*pictures)();
+};
+
+void set_camera_ops(const CameraOps& ops);
+
+// **El servei web**: el que la placa escolta i el que contesta. `take`/`answer` són el pompat: la petició que el servidor ha
+// deixat aparcada esperant el torn de l'app, i el que l'app contesta. Les rutes de dins (la foto, l'estat, els comandaments)
+// **no passen per aquí**: les serveix el nucli dins la tasca del servidor, i per això un JPEG de cent kilobytes no és cap
+// string de Lua (docs/30, docs/47, docs/75).
+struct WebAsk {
+  char method[8] = {0};
+  char path[96] = {0};
+  char query[320] = {0};
+  char client[16] = {0};
+};
+
+struct WebSay {
+  int32_t status = 200;
+  const char* type = "text/plain";
+  const char* body = "";
+  size_t len = 0;
+};
+
+struct WebStatus {
+  bool on = false;
+  bool secure = false;
+  uint16_t port = 0;
+  char fingerprint[96] = {0};
+  uint32_t requests = 0;
+  uint32_t pictures = 0;
+  uint32_t refused = 0;
+  uint32_t timeouts = 0;
+  uint32_t bytes_out = 0;
+};
+
+struct WebOps {
+  bool (*available)();
+  bool (*secure)();
+  // **`path` és on es desarà la clau el dia que es giri** (`/rotate_key/`), o nullptr per no desar-la enlloc (docs/47).
+  bool (*start)(uint16_t port, const char* key, const char* path);
+  bool (*stop)();
+  bool (*status)(WebStatus& out);
+  bool (*key)(char* out, size_t cap);
+  bool (*rotate_key)(char* out, size_t cap);
+  // Dir al nucli que aquest camí és de l'app, o sigui que quan arribi s'aparca en lloc de contestar-se (docs/47).
+  bool (*route)(const char* method, const char* path);
+  bool (*take)(WebAsk& ask);
+  bool (*answer)(const WebSay& say);
+};
+
+void set_web_ops(const WebOps& ops);
+
+// **L'mDNS**: el nom d'aquesta placa a la xarxa local i els serveis que anuncia. El nom no s'inventa: és `sys.name()`, el
+// mateix que fa servir el teclat de Bluetooth (docs/30, docs/47).
+struct MdnsFound {
+  char name[48] = {0};
+  char host[64] = {0};
+  char address[16] = {0};
+  uint16_t port = 0;
+  char txt[320] = {0};
+};
+
+struct MdnsOps {
+  bool (*available)();
+  bool (*start)(const char* host);
+  bool (*stop)();
+  bool (*is_on)();
+  const char* (*host)();
+  // Un servei amb fins a quatre parells de TXT, que és el que cap en un anunci d'una casa (docs/47).
+  bool (*service)(const char* type, const char* proto, uint16_t port, const char* const* keys,
+                  const char* const* values, uint32_t count);
+  bool (*find)(const char* type, const char* proto, uint32_t timeout_ms, int32_t& count);
+  bool (*found)(uint32_t index, MdnsFound& out);
+};
+
+void set_mdns_ops(const MdnsOps& ops);
 
 // **La lletra escrita a mà** (0.192.71, l'amo: *«Un teclat... l'usuari dibuixa una lletra... i usem perceptrons per identificar el
 // patró»*). The two models live in the kernel —the band writes over the page and is the kernel's, i una app d'entrenament els ha
@@ -1845,6 +1958,11 @@ int32_t until_next_ms();
 // shell does not see them, echo and line editing are done here, and a line ends
 // with Enter (docs/30).
 void feed_console(const char* data, size_t len);
+
+// **Si l'app del cable vol la línia** (1.1.20): cert mentre llegeix el consola —una `read` esperant o el mode cru— i fals per a una
+// app que no hi parla mai (una càmera, un rellotge, un joc sense terminal). Ho pregunta la shell abans d'encaminar-hi una línia: una
+// app que no llegeix no se l'ha de quedar, perquè el que la persona escriu aleshores és per al sistema (docs/30, docs/50).
+bool console_takes_lines();
 
 // The id of the app this state belongs to, or "" when it is not an app.
 const char* app_id();

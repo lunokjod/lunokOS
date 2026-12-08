@@ -1,13 +1,52 @@
 # 80 · Compilació i proves
 
+### Els components de la càmera i l'mDNS (1.1.0, docs/47)
+
+`src/idf_component.yml` en porta dos de nous, tots dos del registre d'Espressif i tots dos **pinned pel gestor de components
+d'aquesta IDF**:
+
+| Component | Versió | Per què aquesta |
+|---|---|---|
+| `espressif/esp32-camera` | **2.0.8** | de la 2.0.9 ençà el seu manifest porta `repository_info`, que el gestor de la IDF 5.1.2 no coneix («Invalid manifest format / Unknown keys») |
+| `espressif/mdns` | **1.1.0** | el mateix, des de la 1.2.0 |
+
+Els dos es compilen a **totes** les bandes i el que decideix qui els enllaça és el codi: `LUNOK_WEB` i `LUNOK_MDNS` només són a
+`m5-timer-camera-f-idf` (`platformio.ini`) i `lib/hal_timercam` és a `lib_ignore` de les altres, o sigui que el que no es crida no
+arriba al binari. **La banda de la càmera fa 2 010 137 B de 2 621 440** (76,7 % de la partició) amb el sensor, l'HTTPS i l'mDNS a
+dins.
+
+Tres coses d'aquesta banda no són òbvies i costen una estona si es descobreixen provant:
+
+- **`CONFIG_ESP_HTTPS_SERVER_ENABLE`** (no `CONFIG_ESP_TLS_SERVER`) és el símbol que fa que `esp_https_server` tingui codi; sense
+  ell el capçol hi és i `httpd_ssl_start` no, i l'enllaç falla amb `undefined reference` (docs/50);
+- **`esp_https_server` s'ha de requereix des del `main`** (`src/CMakeLists.txt`, sota el mateix símbol): una llibreria de PIO no
+  declara components de la IDF, i la IDF no sap que `lib/hal_esp32` els demana;
+- **el capçol del servidor HTTPS va amb un `-I`** a l'env de la càmera, perquè la llista de camins que PIO dona a una llibreria es
+  va calcular abans d'encendre el símbol.
+**I el watchdog d'aquesta banda és a trenta segons** (`CONFIG_ESP_TASK_WDT_TIMEOUT_S=30`): el primer arrencada fa la clau **EC
+P-256** i la firma del certificat amb mbedTLS dins el torn del nucli, i a 80 MHz això passa dels cinc segons de sèrie. Es va veure a
+la placa: `task_wdt: IDLE (CPU 1) … CPU 1: pal_line`, que és el que aquest projecte ja té escrit com «la placa morta» a
+`console_line.cpp`. **No reinicia** (`CONFIG_ESP_TASK_WDT_PANIC` no hi és) però sembla que pengi, i no ho fa: està fent feina. Puja
+el temps i passa una vegada per placa, perquè el certificat queda al disc (docs/47, docs/95).
+**I aquesta màquina no resol `api.components.espressif.com`** (el registre de components d'Espressif): el primer build que ha de
+**resoldre** les dependències es fa amb la URL de l'API pel host públic, que és el mateix servei:
+
+```sh
+IDF_COMPONENT_REGISTRY_URL=https://components.espressif.com/api/ pio run -e m5-timer-camera-f-idf
+```
+
+Un cop escrit `dependencies.lock` i els components a `managed_components/`, els builds següents no necessiten res (es va provar:
+set segons i cap xarxa).
+
+
 ## Nou entorns
 
-**Les set bandes són d'ESP-IDF i prou** (0.190.171, l'amo: *«ara desfes-te dels env's d'arduino que ja tenim a esp_idf»*): cada placa
+**Les vuit bandes són d'ESP-IDF i prou** (0.190.171, l'amo: *«ara desfes-te dels env's d'arduino que ja tenim a esp_idf»*): cada placa
 va tenir el seu entorn d'Arduino i el seu d'IDF mentre la migració es provava, i el dia que els sis van compilar en verd els d'Arduino
 van marxar de `platformio.ini`. **No s'ha esborrat cap fitxer** —les fitxes de `boards/`, els `lib/hal_*` i el codi que les portes
 comparteixen es queden—, i els noms vells ja no són cap entorn: `-e m5-atom` respon `UnknownEnv`, i qui vulgui el mateix xip ha de dir
-`-e m5-atom-lite-idf`. Queden doncs **nou**: les set bandes —l'ATOM Lite compta doble, perquè el mateix xip es compila amb dues
-ràdios—, l'emulador i les proves.
+`-e m5-atom-lite-idf`. Queden doncs **deu**: les vuit bandes —l'ATOM Lite compta doble, perquè el mateix xip es compila amb dues
+ràdios, i la vuitena és la **`m5-timer-camera-f-idf`** des de la 1.0.20 (docs/50)—, l'emulador i les proves.
 
 **I el nom diu la placa i la ràdio** (0.200.75, l'amo: *«posa ben clar m5-atom-lite-idf i m5-atom-lite-bluedroid-idf»*): `m5-atom-idf`
 es va dir així mentre l'ATOM era un de sol; el dia que el mateix xip es va haver de compilar amb Bluedroid i l'A2DP, dues files

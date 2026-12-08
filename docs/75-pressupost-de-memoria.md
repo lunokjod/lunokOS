@@ -1,5 +1,13 @@
 # 75 · Pressupost de memòria
 
+### El que costa una càmera (1.1.0, docs/47)
+
+Mesurat amb `pio run -e m5-timer-camera-f-idf` (2 010 137 B de 2 621 440 de la partició, el 76,7 %): el sensor, l'HTTPS amb
+mbedTLS i l'mDNS hi entren amb **610 KB de marge**. A la RAM, la càmera no hi posa res: **els dos fotogrames són a la PSRAM**
+(~60–90 KB cadascun a SVGA i qualitat 12) i el JPEG **no es copia mai** —s'envia des d'on és i es torna al driver quan l'últim
+byte ha sortit—. El que sí que ocupa RAM interna és el TLS del servidor (una connexió de cada cop, ~30 KB) i les dues tasques del
+servidor (443 i 80).
+
 ## La regla
 
 **L'únic que alloca dinàmicament és Lua.** Tot el demés són taules, pools i buffers fixos, decidits a

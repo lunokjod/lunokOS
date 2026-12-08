@@ -30,6 +30,7 @@
 
 #include "board/identity.h"
 #include "esp32/battery.h"
+#include "esp32/web.h"
 #include "esp32/bm8563.h"
 #include "esp32/caps.h"
 #include "esp32/clock.h"
@@ -129,7 +130,7 @@ const char kDataPartition[] = "littlefs";
 // The battery comes to GPIO35 through a divider that halves it, so the pin never sees more
 // than 2,1 V from a full cell (docs/50). The factor is what turns the pin back into the
 // cell, and it is the one number here that a meter can prove wrong.
-const BatteryPins kBatteryPins = {35, 2};
+const BatteryPins kBatteryPins = {35, 2, 1};
 
 // The e-ink panel shares SCK, MOSI and MISO with the card, and its **CS is GPIO15**: a
 // strapping pin that this board pulls down at boot, which means the IT8951E comes up
@@ -616,6 +617,10 @@ ITouch* touch() const override { return esp32_gt911(esp32_i2c(kI2cSdaPin, kI2cSc
   PaperPower power_;
   // The dial is this board's; the reading of its three pins is not (docs/50).
   GpioKeys keys_{kKeys, sizeof(kKeys) / sizeof(kKeys[0])};
+  // **L'anunci d'aquesta placa a la xarxa** (1.1.9, l'amo: *«MDNS PER TOTES LES PLAQUES QUE TINGUIN WIFI»*): la classe és la
+  // mateixa a totes les bandes d'ESP32 i el que decideix si hi és és `LUNOK_MDNS` i el capçol del component; una placa que no el
+  // declari rep `nullptr` i el nucli no ofereix la taula `mdns` a cap app (docs/30, docs/47, docs/50).
+  IMdns* mdns() override { return esp32_mdns(); }
 };
 
 PaperPlatform g_platform;

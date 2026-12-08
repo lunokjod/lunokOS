@@ -1,0 +1,6 @@
+{
+  "name": "board_timercam",
+  "version": "0.1.0",
+  "description": "Who this firmware is for: the M5Stack TimerCamera-F (ESP32-D0WDQ6-V3). Headers only: board/identity.h says the name, one status LED, no glass and no key; board/impl.h says what to link.",
+  "build": { "flags": ["-Wall", "-Wextra", "-Werror"] }
+}

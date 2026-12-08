@@ -1,0 +1,32 @@
+{
+  "title": "Cameras",
+  "author": "@lunokjod",
+  "version": "0.3.5",
+  "entry": "cameras.lua",
+  "boards": [
+    "m5stack-paper",
+    "lilygo-t5s3-epaper-pro",
+    "ttgo-t-koala"
+  ],
+  "permissions": [
+    "admin",
+    "app",
+    "button",
+    "cfg",
+    "console",
+    "fs",
+    "http",
+    "mdns",
+    "net",
+    "sys",
+    "touch",
+    "ui"
+  ],
+  "needs": [
+    "display",
+    "net_mdns",
+    "net_wifi"
+  ],
+  "icon": "res/icon.png",
+  "description": "Les càmeres d'aquesta casa i el que veuen: les troba per mDNS, en diu el nom i la mida de la foto, i un toc en baixa una i la posa sencera al vidre.\nLa clau de cada càmera es demana una vegada —és la que la càmera treu pel consola quan arrenca— i el certificat autosignat de la càmera es fixa la primera vegada, comparant la petjada que anuncia per mDNS amb la que dona: no es tracta d'anar sense xifrar."
+}

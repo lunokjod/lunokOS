@@ -33,6 +33,11 @@ void carry_out_the_orders();
 // primer torn, o sigui que la pàgina del sistema arriba **després** de l'arrencada i amb el cable ja viu (docs/30, docs/50).
 bool ask_for_the_home_app();
 
+// **El nom que aquesta placa obre de debò quan la casa arrenca** (1.1.19): el de `cfg home` si hi és, i si no el de sèrie del build —una
+// placa que ha canviat de feina, o una targeta fora del seu lloc, deixa el nom desat apuntant a res—. El kernel el demana per dir al
+// registre **quin** nom ha entrat a la cua, i la pàgina el torna a demanar per obrir-la; és la mateixa resposta a les dues bandes.
+const char* the_home_that_opens();
+
 void prompt();
 // **La sessió del cable tanca sola als cinc minuts** (0.190.184): el torn la mira a cada volta, i si la persona no ha tocat res es tanca i el
 // xip torna a poder fer becaines (docs/30, docs/60).

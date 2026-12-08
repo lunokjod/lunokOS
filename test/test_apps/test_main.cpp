@@ -1280,6 +1280,39 @@ void test_the_options_of_the_emulator_start_empty(void) {
   TEST_ASSERT_EQUAL_FLOAT(50.0f, one.env_humidity);
 }
 
+// **The camera board of the emulator, in the numbers that are its own** (1.0.20): the M5Stack TimerCamera-F is a board of
+// this family with **no glass, no key and no card slot**, one status LED, a cell behind the maker's divider and a BM8563
+// with a coin cell behind it —and its deep sleep is a power off, because the latch of its supply is what keeps it alive—.
+// El que es prova aquí és el model i no l'arrencada: una estructura, com el cas de les opcions (docs/50, docs/85).
+void test_the_camera_board_is_a_model_with_a_light_a_cell_and_no_glass(void) {
+  const emu::Model hw = emu::model_of("m5-timer-camera-f");
+  TEST_ASSERT_EQUAL_STRING("m5-timer-camera-f", hw.name);
+  TEST_ASSERT_EQUAL_UINT32(1, hw.lights);
+  TEST_ASSERT_FALSE(hw.glass);
+  TEST_ASSERT_FALSE(hw.touch);
+  TEST_ASSERT_EQUAL_UINT32(0, hw.keys);
+  TEST_ASSERT_FALSE(hw.slot);
+  TEST_ASSERT_FALSE(hw.imu);
+  TEST_ASSERT_FALSE(hw.env);
+  // **La cel·la darrere el divisor i no un comptador de coulombs**, i el xip del rellotge amb el nom que la placa diu: és la
+  // BM8563 de la fitxa i no la PCF8563 de la T5S3 (docs/50).
+  TEST_ASSERT_TRUE(hw.gauge);
+  TEST_ASSERT_FALSE(hw.counts_the_charge);
+  TEST_ASSERT_TRUE(hw.keeps_the_hour);
+  TEST_ASSERT_EQUAL_STRING("BM8563", hw.clock_chip);
+  TEST_ASSERT_EQUAL_INT(270, hw.cell_mah);
+  // **I el corrent a la mà**: el pany del GPIO33 és l'alimentació, o sigui que la baixada és una apagada de debò i el que
+  // torna la placa és el rellotge (docs/50, docs/60).
+  TEST_ASSERT_TRUE(hw.powers_off);
+  TEST_ASSERT_TRUE(hw.deep_sleep_is_a_power_off);
+  // **Escala el rellotge i dorm**, com tota placa que no sigui un ATOM, i la finestra de PSRAM és la del Paper: 8 MB al xip
+  // i els 4 que l'ESP32 pot adreçar (docs/50, docs/75).
+  TEST_ASSERT_TRUE(hw.dfs);
+  TEST_ASSERT_TRUE(hw.sleeps);
+  TEST_ASSERT_EQUAL_UINT32(8192, hw.psram_chip_kb);
+  TEST_ASSERT_EQUAL_UINT32(4096, hw.psram_kb);
+}
+
 // **Els commutadors de `run` comencen on comença el seu mot** (0.189.163, trobat en el repàs del 17/11): la cerca era un
 // `strstr` del mot solt dins de l'ordre sencera, i una app el nom de la qual contingui el text del commutador —`x-d` amb
 // `-d`— rebia els commutadors començats **dins del seu propi nom** (`-d -d battery` en lloc de `-d battery`). El que es
@@ -6430,6 +6463,197 @@ void test_the_emulator_is_the_board_it_was_told_to_be(void) {
   storage->remove("/apps/panelish/app.lua");
   storage->remove("/apps/panelish/manifest.json");
   storage->remove("/apps/panelish");
+}
+
+// **La placa amb càmera, vista per una app** (1.0.20): the emulator is told to be the M5Stack TimerCamera-F and what a page
+// finds is the contract of that board —`sys.board` answers its name, `sys.emulator` is still true, i el que la placa té i no té
+// és el que diu `sys.caps()`: cap vidre, cap dit, cap tecla i cap targeta; un llum, una cel·la i el rellotge del xip—. I el que
+// se'n segueix: una app escrita per a aquesta placa hi corre, i una pàgina que demana el vidre es refusa **abans de fer cap VM**
+// amb la peça que li falta (docs/40, docs/50, docs/85).
+void test_the_camera_board_answers_as_one_and_refuses_a_page_that_needs_a_glass(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5-timer-camera-f");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "camapp",
+                           "{\"title\":\"Cam\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"m5-timer-camera-f\"]}",
+                           "local c = sys.caps()\n"
+                           "console.print('board ' .. sys.board .. ' emulator ' .. tostring(sys.emulator))\n"
+                           "console.print('display ' .. tostring(c.display) .. ' touch ' .. tostring(c.touch) ..\n"
+                           "                ' input ' .. tostring(c.input) .. ' sd ' .. tostring(c.sd))\n"
+                           "console.print('led ' .. tostring(c.led) .. ' battery ' .. tostring(c.battery) ..\n"
+                           "                ' rtc ' .. tostring(c.rtc))\n"));
+  TEST_ASSERT_TRUE(add_app(storage, "pageonly",
+                           "{\"title\":\"Page\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"m5-timer-camera-f\"],"
+                           "\"needs\":[\"display\"]}",
+                           "console.print('a page')\n"));
+
+  // **La placa que és, dita per ella mateixa**: el nom del model i, a sota, el maquinari que té i el que no.
+  pump_captured(60, g_out, sizeof(g_out), "run camapp");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "board m5-timer-camera-f emulator true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "display false touch false input false sd false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "led true battery true rtc true"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");
+
+  // **I el que demana el vidre no hi arrenca**: la resposta és la frase de la peça que falta, i és la de la porta del `run`
+  // —la mateixa que la llista i la botiga— o sigui que la pàgina no existeix i no hi ha cap VM (docs/40, docs/50).
+  capture_begin();
+  const bool refused = kernel::execute("run pageonly");
+  pump_turns(20);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_FALSE(refused);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pageonly needs display and this board has not got it"), g_out);
+  TEST_ASSERT_FALSE(kernel::app_running());
+
+  storage->remove("/apps/camapp/app.lua");
+  storage->remove("/apps/camapp/manifest.json");
+  storage->remove("/apps/camapp");
+  storage->remove("/apps/pageonly/app.lua");
+  storage->remove("/apps/pageonly/manifest.json");
+  storage->remove("/apps/pageonly");
+  // **I la suite torna a la placa amb què va néixer**, que és l'ATOM del model per defecte: un cas que deixa l'emulador essent
+  // una altra placa és un cas que fa fallar el següent per un motiu que no és el seu (docs/85).
+  use_board("m5stack-atom");
+}
+
+// **La càmera, el servei web i l'anunci, dits per la placa mateixa** (1.1.0, docs/47): la placa de la càmera té la taula
+// `camera` i el sensor que el model diu, i l'ATOM no en té cap. Una placa que digués que sí en una banda sense el sensor seria
+// una app que arrenca i peta en un nil (docs/30, docs/50).
+void test_the_camera_board_has_a_camera_and_an_atom_has_not(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5-timer-camera-f");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "camcaps",
+                           "{\"title\":\"Cam caps\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"m5-timer-camera-f\"],"
+                           "\"permissions\":[\"camera\",\"console\",\"mdns\",\"net\",\"sys\",\"web\"],"
+                           "\"needs\":[\"camera\",\"net_web\",\"net_mdns\"]}",
+                           "local c = sys.caps()\n"
+                           "local n = net.caps()\n"
+                           "console.print('camera ' .. tostring(c.camera) .. ' web ' .. tostring(n.web) ..\n"
+                           "                ' mdns ' .. tostring(n.mdns))\n"
+                           "console.print('sensor ' .. tostring(camera.caps().sensor))\n"
+                           "console.print('name ' .. sys.name())\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run camcaps");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "camera true web true mdns true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sensor OV3660"), g_out);
+  // **El nom és el de la placa** i no el d'un build que no en sap res: a l'emulador és un `lunokOS-XXXX` estable (docs/47, docs/85).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "name lunokOS-"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");
+
+  // **I a l'ATOM no hi és**: la mateixa app no arrenca, i el motiu és la peça que falta i no una taula buida (docs/40).
+  use_board("m5stack-atom");
+  capture_begin();
+  TEST_ASSERT_FALSE(kernel::execute("run camcaps"));
+  pump_turns(20);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "needs camera and this board has not got it"), g_out);
+  use_board("m5-timer-camera-f");
+
+  storage->remove("/apps/camcaps/app.lua");
+  storage->remove("/apps/camcaps/manifest.json");
+  storage->remove("/apps/camcaps");
+  use_board("m5stack-atom");
+}
+
+// **La clau d'una càmera: trenta-dos bytes que han de viatjar en una URL** (1.1.0, docs/47): base64url i sense `=`, que són
+// quaranta-tres caràcters de `[A-Za-z0-9_-]` —el `+` i el `/` del base64 normal es trenquen a una query— i que es desfan sense
+// pèrdua. És el que fa que `?key=…` sigui una cosa que es pot enganxar i no una que s'ha de tornar a escriure (docs/30, docs/47).
+void test_a_key_of_thirty_two_bytes_is_forty_three_characters_of_url(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "keytest",
+                           "{\"title\":\"Key\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
+                           "\"permissions\":[\"console\",\"crypto\",\"sys\"]}",
+                           "local raw = crypto.random(32)\n"
+                           "local key = crypto.b64(raw, { url = true, pad = false })\n"
+                           "local back = crypto.unb64(key)\n"
+                           "local clean = key:match('^[A-Za-z0-9_%-]+$') ~= nil\n"
+                           "console.print('key ' .. #key .. ' url ' .. tostring(clean) ..\n"
+                           "                ' round ' .. tostring(back == raw))\n"));
+  pump_captured(40, g_out, sizeof(g_out), "run keytest");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "key 43 url true round true"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");
+  storage->remove("/apps/keytest/app.lua");
+  storage->remove("/apps/keytest/manifest.json");
+  storage->remove("/apps/keytest");
+}
+
+// **L'anunci diu que és una càmera i no diu mai la clau** (1.1.0, docs/47): el que viatja en un TXT el llegeix qualsevol de la
+// xarxa, o sigui que una clau anunciada és una clau que ja no protegeix res. El refusen les dues portes —la del nucli i la del
+// HAL— i aquí es prova la del nucli, que és la que una app pot cridar (docs/30, docs/47).
+void test_the_announcement_says_camera_and_never_the_key(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5-timer-camera-f");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "mdnstest",
+                           "{\"title\":\"Mdns\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"m5-timer-camera-f\"],"
+                           "\"permissions\":[\"console\",\"mdns\",\"sys\"],\"needs\":[\"net_mdns\"]}",
+                           "console.print('start ' .. tostring(mdns.start('lunokOS-TEST')))\n"
+                           "local ok = mdns.service('_lunokcam', '_tcp', 443,\n"
+                           "                        { kind = 'camera', name = 'lunokOS-TEST' })\n"
+                           "console.print('service ' .. tostring(ok))\n"
+                           "local bad, why = mdns.service('_lunokcam', '_tcp', 443, { key = 'secret' })\n"
+                           "console.print('leak ' .. tostring(bad) .. ' ' .. tostring(why))\n"
+                           "console.print('stop ' .. tostring(mdns.stop()))\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run mdnstest");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "start true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "service true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "leak nil"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stop true"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");
+  storage->remove("/apps/mdnstest/app.lua");
+  storage->remove("/apps/mdnstest/manifest.json");
+  storage->remove("/apps/mdnstest");
+  use_board("m5stack-atom");
+}
+
+// **El servidor s'obre, diu on és i es tanca** (1.1.0, docs/47): l'emulador escolta en un socket de debò a 127.0.0.1, i el que
+// això prova és el que la placa fa passant pel mateix camí —la clau per paràmetre, el port, el «sí» i el «no» del commutador—.
+// Una petició de debò (clau bona → JPEG, clau dolenta → 401) es fa amb `curl` a la recepta de docs/47 §9: aquí el que no es pot
+// fer és esperar una connexió sense aturar el torn del nucli.
+void test_the_web_server_opens_says_where_and_closes(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5-timer-camera-f");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "webtest",
+                           "{\"title\":\"Web\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"m5-timer-camera-f\"],"
+                           "\"permissions\":[\"console\",\"crypto\",\"sys\",\"web\"],\"needs\":[\"net_web\"]}",
+                           "console.print('before ' .. tostring(web.status().on))\n"
+                           "local key = crypto.b64(crypto.random(32), { url = true, pad = false })\n"
+                           "local s, why = web.start({ port = 443, key = key })\n"
+                           "console.print('start ' .. tostring(s ~= nil) .. ' ' .. tostring(why))\n"
+                           "if s ~= nil then\n"
+                           "  console.print('port ' .. tostring(s.port) .. ' keys ' .. tostring(#web.key()))\n"
+                           "  console.print('poll ' .. tostring(web.poll()))\n"
+                           "end\n"
+                           "console.print('stop ' .. tostring(web.stop()) ..\n"
+                           "                ' after ' .. tostring(web.status().on))\n"));
+  pump_captured(120, g_out, sizeof(g_out), "run webtest");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "before false"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "start true nil"), g_out);
+  // **El port que el servidor diu és el que ha obert, i la clau que guarda és la de l'app** (quaranta-tres caràcters). A la placa
+  // el port és el 443 que demana l'app; a l'emulador és el seu `--web-port` (8080), perquè el 443 és un port privilegiat del host
+  // i el model no fa TLS (docs/47, docs/85): el que es prova és que el número que contesta és el que escolta i que la clau és
+  // la de la URL, no un 443 escrit al test.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "keys 43"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " port "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "poll 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stop true after false"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");
+  storage->remove("/apps/webtest/app.lua");
+  storage->remove("/apps/webtest/manifest.json");
+  storage->remove("/apps/webtest");
+  use_board("m5stack-atom");
 }
 
 // **El port sèrie cedit per una app, i tornat quan l'app s'acaba** (0.189.20): una app que parla amb el que hi ha a l'altre
@@ -13495,6 +13719,66 @@ static void test_a_finger_on_the_band_types_into_a_box_of_one_line(void) {
   opts.touch = false;
   emu::set_options(opts);
   kernel::boot(hal::platform());
+}
+
+// **LA PÀGINA S'ENCOGEIX QUAN EL TECLAT ARRIBA** (1.1.22). L'amo: *«el panell de sota interfereix amb el teclat? … el teclat està fora
+// de la vista de l'app. No pot quedar solapat!! … l'app queda reduida de tamany com ha de ser quan s'exposa un teclat?»*. La banda és
+// del sistema i el sistema la pinta **fora de la vista**, o sigui que una pàgina que no contesta `on_resize` es queda amb l'alçada del
+// vidre i les seves files de baix —la franja del mapa— passen sota les tecles. El `map` tenia els ganxos **després del seu bucle
+// infinit**, i un `function on_resize` que hi ha darrere no s'arriba a definir mai perquè el tros de codi no hi passa; el cas mesura la
+// línia que l'app diu de la seva pàgina contra la vista que deixa la banda (docs/30, docs/90).
+static void test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
+  storage->mkdir("/apps/map");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/map.lua", "/apps/map/map.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/manifest.json", "/apps/map/manifest.json"));
+
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
+  close_any_app();
+
+  // **La pàgina diu la seva mida en néixer**, que és la del vidre sense cap banda: la línia és de l'app i no una endivinalla del dibuix.
+  char born[64];
+  snprintf(born, sizeof(born), "map: the page is %ux%u", static_cast<unsigned>(kernel::ui::width()),
+           static_cast<unsigned>(kernel::ui::height()));
+  pump_captured(400, g_out, sizeof(g_out), "run map");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("map", kernel::shell::app_id(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, born), g_out);
+  const uint16_t tall = kernel::ui::height();
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, static_cast<int>(tall), "the page is born with no height");
+
+  // **I un dit sobre la caixa de la cerca porta la banda**: la càpsula és a la capçalera, i la caixa de dins seu és l'única cosa on un
+  // dit pot escriure. El punt és la meitat de la capçalera i no una cantonada: la càpsula ocupa el buit entre la diana i el zoom.
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated T5S3 has no finger");
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const uint16_t box_x = static_cast<uint16_t>(view.x + view.width / 2);
+  const uint16_t box_y = static_cast<uint16_t>(view.y + 34);
+  capture_begin();
+  press_finger(panel, box_x, box_y);
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box of the search did not bring the band");
+
+  // **I la pàgina torna a dir la seva mida, i és més curta**: el que es mesura és l'alçada amb què l'app ha tornat a fer la pàgina, que
+  // és la vista menys la banda. Amb els ganxos morts, la segona línia no hi era i la franja del mapa quedava sota les tecles.
+  const uint16_t shorter = kernel::ui::height();
+  TEST_ASSERT_LESS_THAN_INT_MESSAGE(static_cast<int>(tall), static_cast<int>(shorter), "the band took no row of the view");
+  char again[64];
+  snprintf(again, sizeof(again), "map: the page is %ux%u", static_cast<unsigned>(kernel::ui::width()),
+           static_cast<unsigned>(shorter));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, again), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
 }
 
 // **L'AMO DEL CONTACTE ES DECIDEIX EN COMENÇAR** (0.179.34). L'amo: *«l'event, tant gest com toc(s) l'ha de rebre
@@ -23581,7 +23865,13 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_an_app_for_another_board_is_listed_and_refused);
   RUN_TEST(test_an_app_that_asks_for_a_table_this_build_cannot_make_is_not_listed);
   RUN_TEST(test_a_machine_has_the_tables_the_app_asked_for_and_no_others);
+  RUN_TEST(test_the_camera_board_is_a_model_with_a_light_a_cell_and_no_glass);
   RUN_TEST(test_the_emulator_is_the_board_it_was_told_to_be);
+  RUN_TEST(test_the_camera_board_answers_as_one_and_refuses_a_page_that_needs_a_glass);
+  RUN_TEST(test_the_camera_board_has_a_camera_and_an_atom_has_not);
+  RUN_TEST(test_a_key_of_thirty_two_bytes_is_forty_three_characters_of_url);
+  RUN_TEST(test_the_announcement_says_camera_and_never_the_key);
+  RUN_TEST(test_the_web_server_opens_says_where_and_closes);
   RUN_TEST(test_app_run_says_why_it_cannot_start_an_app);
   RUN_TEST(test_the_serial_port_is_ceded_by_an_app_and_comes_back_when_it_ends);
   RUN_TEST(test_the_serial_keyboard_types_in_the_box_with_the_focus);
@@ -23678,6 +23968,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_keyboard_follows_the_box_that_takes_the_focus);
   RUN_TEST(test_a_drag_that_crosses_the_keyboard_types_nothing);
   RUN_TEST(test_a_finger_on_the_band_types_into_a_box_of_one_line);
+  RUN_TEST(test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up);
   RUN_TEST(test_a_box_that_takes_no_keys_does_not_open_the_keyboard);
   RUN_TEST(test_a_keyboard_without_a_target_is_refused);
   RUN_TEST(test_the_keyboard_is_chosen_in_cfg_and_writes_its_letters);

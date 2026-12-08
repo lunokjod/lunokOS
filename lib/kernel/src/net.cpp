@@ -253,6 +253,11 @@ const uint32_t kNetUrlCap = 192;
 // board has and not in the PC's (docs/75).
 const uint32_t kSinkPathCap = 96;
 
+// **La ranura del certificat esperat** (1.1.7, docs/47): una pàgina és d'una en una, i el que aquesta porta no ho ha de portar
+// cada node de la cua (docs/75).
+const size_t kNetCertCap = 1024;
+char g_cert_pem[kNetCertCap] = {0};
+
 struct Request {
   RequestKind kind = kReqNone;
   char ssid[33] = {0};
@@ -272,6 +277,10 @@ struct Request {
   // **Un POST i no un GET** (0.199.3): the orders of a media server are a verb with no body, and this is the flag that
   // carries it down to the client of the board (docs/30).
   bool post = false;
+  // **El xifrat sense validar l'origen és d'aquesta petició i de cap més** (1.2.5): viatja dins la feina, no en un global, o sigui
+  // que una pàgina que demana `insecure` no pot fer que la següent —la meteo, el mapa, un tuit— es connecti a cegues. És el que
+  // pregunta l'amo amb tot el dret: *«uses https però ignorant l'autofirmat només en aquesta petició?»* (docs/30, docs/47).
+  bool insecure = false;
   // Who is waiting for the answer: the shell's callback, or `nullptr` when it is
   // an app and the answer is a promise. They cannot both be waiting, because a
   // command does not run on top of an app (docs/30).
@@ -448,7 +457,21 @@ uint32_t features() {
   if ((g_caps & static_cast<uint32_t>(hal::kCapHttp)) != 0) {
     bits |= luabind::kNetHttp | luabind::kNetTls;
   }
+  // **I el que aquest build pot escoltar i anunciar** (1.1.0, docs/47): no és una capacitat del maquinari sinó del build, i per
+  // això es pregunta a les taules que el nucli ha instal·lat i no a la taula del HAL.
+  if (luabind::offers("web")) bits |= luabind::kNetWeb;
+  if (luabind::offers("mdns")) bits |= luabind::kNetMdns;
   return bits;
+}
+
+bool ip_address(char* out, size_t cap) {
+  if (g_net == nullptr) return false;
+  return g_net->wifi_ip(out, cap);
+}
+
+int32_t signal() {
+  if (g_net == nullptr) return 0;
+  return g_net->wifi_rssi();
 }
 
 uint8_t state_code() {
@@ -899,6 +922,8 @@ bool begin(Request& request) {
       opts.timeout_ms = request.timeout_ms;
       opts.max_bytes = request.max_bytes;
       opts.post = request.post;
+      opts.cert_pem = (g_cert_pem[0] != '\0') ? g_cert_pem : nullptr;
+      opts.insecure = request.insecure;
       opts.sink = request.sink;
       opts.sink_path = (request.sink != nullptr) ? request.sink_rel : nullptr;
       g_http_op = g_net->http_get_start(request.url, opts);
@@ -1120,11 +1145,16 @@ bool resolve_sink(const char* path, hal::IStorage*& storage, char* rel, size_t c
 // it does not fit, or straight to the file with `max_bytes` at zero. `person` says who is asking, because
 // a page is a write and a write has a policy (docs/70).
 luabind::NetRefuse http_request(const char* url, uint32_t max_bytes, const char* spill_path,
-                                uint32_t timeout_ms, bool person, bool post) {
+                                uint32_t timeout_ms, bool person, bool post, const char* cert_pem,
+                                bool insecure) {
   if (g_net == nullptr) return luabind::NetRefuse::kNoRadio;
   if (url == nullptr || url[0] == '\0') return luabind::NetRefuse::kInval;
   if (max_bytes == 0 && spill_path == nullptr) return luabind::NetRefuse::kInval;
   if (strlen(url) >= kNetUrlCap) return luabind::NetRefuse::kTooBig;
+  // **El certificat esperat viu en una ranura i no a la cua** (1.1.7, docs/47): les pàgines són d'una en una —una altra es
+  // refusa amb `E_BUSY` unes línies més avall—, o sigui que n'hi ha prou amb un, i mil bytes per node de cua serien mil bytes
+  // per a cada petició que no els vol (docs/75). El que no hi cap es diu i no es talla: mig certificat no verifica res.
+  if (cert_pem != nullptr && strlen(cert_pem) >= kNetCertCap) return luabind::NetRefuse::kTooBig;
   hal::IStorage* storage = nullptr;
   char rel[kSinkPathCap] = {0};
   // **The page lands where the caller could write a file**: the door and the ground of docs/70 are the
@@ -1152,12 +1182,14 @@ luabind::NetRefuse http_request(const char* url, uint32_t max_bytes, const char*
   snprintf(request.url, sizeof(request.url), "%s", url);
   request.max_bytes = max_bytes;
   request.post = post;
+  request.insecure = insecure;
   request.sink = storage;
   if (storage != nullptr) snprintf(request.sink_rel, sizeof(request.sink_rel), "%s", rel);
   if (!push(request)) {
     log_printf(pal::kLogWarn, "NET", "a page found the radio %s", busy_with());
     return luabind::NetRefuse::kBusy;
   }
+  snprintf(g_cert_pem, sizeof g_cert_pem, "%s", (cert_pem != nullptr) ? cert_pem : "");
   // The answer of this page, and not the one of the page before: a page is one at a time.
   g_http_saved = false;
   g_http_saved_path[0] = '\0';
@@ -1165,30 +1197,48 @@ luabind::NetRefuse http_request(const char* url, uint32_t max_bytes, const char*
   return luabind::NetRefuse::kOk;
 }
 
+luabind::NetRefuse http_get(const char* url, uint32_t max_bytes, uint32_t timeout_ms, const char* cert_pem,
+                            bool insecure) {
+  return http_request(url, max_bytes, nullptr, timeout_ms, true, false, cert_pem, insecure);
+}
+
+// El prompt tampoc no en té, de certificat (docs/30).
 luabind::NetRefuse http_get(const char* url, uint32_t max_bytes, uint32_t timeout_ms) {
-  return http_request(url, max_bytes, nullptr, timeout_ms, true, false);
+  return http_get(url, max_bytes, timeout_ms, nullptr, false);
+}
+
+luabind::NetRefuse http_get_spill(const char* url, uint32_t max_bytes, const char* spill_path,
+                                  uint32_t timeout_ms, const char* cert_pem, bool insecure) {
+  return http_request(url, max_bytes, spill_path, timeout_ms, true, false, cert_pem, insecure);
 }
 
 luabind::NetRefuse http_get_spill(const char* url, uint32_t max_bytes, const char* spill_path,
                                   uint32_t timeout_ms) {
-  return http_request(url, max_bytes, spill_path, timeout_ms, true, false);
+  return http_get_spill(url, max_bytes, spill_path, timeout_ms, nullptr, false);
 }
 
+luabind::NetRefuse http_download(const char* url, const char* path, uint32_t timeout_ms, const char* cert_pem,
+                                 bool insecure) {
+  return http_request(url, 0, path, timeout_ms, true, false, cert_pem, insecure);
+}
+
+// La comanda del prompt no fixa cap certificat i no n'ha de saber res: les autoritats del build, com sempre (docs/30).
 luabind::NetRefuse http_download(const char* url, const char* path, uint32_t timeout_ms) {
-  return http_request(url, 0, path, timeout_ms, true, false);
+  return http_download(url, path, timeout_ms, nullptr, false);
 }
 
 // **Una ordre, que és un POST sense cos** (0.199.3, l'amo, amb el `405` de Jellyfin al registre: *«This system cannot POST:
 // the command did not go»*): el mateix camí que una pàgina, amb el verb canviat i una mica de cos per rebre el codi —una
 // ordre contesta `204` i el que importa és el número— (docs/30).
 luabind::NetRefuse http_post(const char* url, uint32_t timeout_ms, bool person) {
-  return http_request(url, 512, nullptr, timeout_ms, person, true);
+  return http_request(url, 512, nullptr, timeout_ms, person, true, nullptr, false);
 }
 
 // The same for an app, which writes where `fs.write` lets it and nowhere else (docs/70). It is not in the
 // header because the only caller is the interpreter, through the operations installed below.
-luabind::NetRefuse download_from_app(const char* url, const char* path, uint32_t timeout_ms) {
-  return http_request(url, 0, path, timeout_ms, false, false);
+luabind::NetRefuse download_from_app(const char* url, const char* path, uint32_t timeout_ms, const char* cert_pem,
+                                     bool insecure) {
+  return http_request(url, 0, path, timeout_ms, false, false, cert_pem, insecure);
 }
 
 // **I l'ordre d'una app** (0.199.3): the same POST, asked by the interpreter, o sigui que el que hi respon és la promesa de
@@ -1272,6 +1322,9 @@ void boot(hal::IPlatform& platform) {
   ops.disconnect = &drop;
   ops.state = &state_code;
   ops.features = &features;
+  // **On és la placa i amb quin senyal** (1.1.0, docs/47): el que la càmera publica quan l'mDNS no arriba.
+  ops.ip = &ip_address;
+  ops.rssi = &signal;
   luabind::set_net_ops(ops);
 
   // **I la ràdio, si la persona la va deixar encesa** (0.190.221): el commutador de la targeta desa la paraula a `cfg/wifi`, i això és el

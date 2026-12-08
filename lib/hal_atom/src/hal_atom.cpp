@@ -22,6 +22,7 @@
 
 #include "board/identity.h"
 #include "esp32/a2dp.h"
+#include "esp32/web.h"
 #include "esp32/caps.h"
 #include "esp32/clock.h"
 #include "esp32/gpio_keys.h"
@@ -212,6 +213,10 @@ class AtomPlatform : public IPlatform {
   Ws2812Strip<kLedPin, board::led_count(), board::led_max()> led_;
   GpioKeys input_{kKeys, sizeof(kKeys) / sizeof(kKeys[0])};
   AtomImu imu_;
+  // **L'anunci d'aquesta placa a la xarxa** (1.1.9, l'amo: *«MDNS PER TOTES LES PLAQUES QUE TINGUIN WIFI»*): la classe és la
+  // mateixa a totes les bandes d'ESP32 i el que decideix si hi és és `LUNOK_MDNS` i el capçol del component; una placa que no el
+  // declari rep `nullptr` i el nucli no ofereix la taula `mdns` a cap app (docs/30, docs/47, docs/50).
+  IMdns* mdns() override { return esp32_mdns(); }
 };
 
 AtomPlatform g_platform;

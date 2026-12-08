@@ -159,6 +159,8 @@ void usage() {
   printf("  --env-celsius <C> what the fake air reads in temperature (25)\n");
   printf("  --env-humidity <pct>  and in humidity (50)\n");
   printf("  --env-fail        an ambient sensor that does not answer\n");
+  printf("  --no-camera       a board with no camera at all (a cable, or no sensor)\n");
+  printf("  --web-port <n>    where the fake server of this model listens on 127.0.0.1 (8080; 0 is nowhere)\n");
   printf("  --no-bt           a board with no Bluetooth at all (the ATOM carries one)\n");
   printf("  --bt-fail         the radio is there and the stack does not come up\n");
   printf("  --bt-nomem        the first attempt does not fit in the memory and the next one does\n");
@@ -610,6 +612,14 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
     // **El ràdio de Bluetooth d'aquesta banda** (0.190.200): el model que la porta al build en té un de fals, i aquestes quatre
     // opcions són el que una persona en pot fer —treure-la, fer que no arrenqui, quants aparells hi ha a l'aire i si hi ha un mòbil a
     // l'altre cap del nostre teclat—, més el text que aquell teclat escriu quan es lliga (docs/85).
+    if (strcmp(arg, "--no-camera") == 0) {
+      opts.camera_absent = true;
+      continue;
+    }
+    if (strcmp(arg, "--web-port") == 0 && i + 1 < argc) {
+      opts.web_port = atoi(argv[++i]);
+      continue;
+    }
     if (strcmp(arg, "--no-bt") == 0) {
       opts.bt_absent = true;
       continue;

@@ -460,6 +460,95 @@ LA PÀGINA DEL QUE FA ARA (0.199.7): el lloc i de quan és a dalt, el grau gran,
 del sistema —el que el servei no ha enviat no s'inventa i la seva fila no surt— (l'amo: *«now.json no te gaire chicha... pero
 forecast.json te varis dies d'informació»*, i la llista és el que fa que el que hi ha s'hi vegi).
 ]]
+--[[
+**EL SOL QUE SURT I EL QUE ES PON, EN DIBUIX I AL COSTAT DEL GRAU** (0.3.0, l'amo: *«A l'app Weather posa la informació de "sun rise" i el
+"sun set" d'una manera més gràfica: al costat on posa la localització en text gran junt a la icona del temps i la temperatura… a la dreta
+hi ha espai per l'icona de sunrise i sunset. Posa l'hora de sunrise sobre l'icona de sunrise i l'hora de sunset sota de l'icona de
+sunset. Serà més entenedor.»*). Abans era una fila de la llista —`Sun 07:14 / 17:52`— que s'havia de llegir per saber què deia.
+
+**El dibuix és el que ell va demanar** (0.3.0, segona volta: *«les dues icones costat a costat. El sol es ridícul, hauries de mostrar un
+sol tallat per el terra i una fletxa amunt i l'altre el mateix dibuix amb una fletxa avall»*): un **disc travessat per la ratlla del
+terra** i, al seu costat, **la fletxa que diu quina de les dues coses és** —amunt el que surt, avall el que es pon—, amb les **dues
+icones una al costat de l'altra**. L'hora del que surt va **a sobre de la seva icona** i la del que es pon **a sota de la seva**, o
+sigui que el que es llegeix és el camí del sol: puja per l'esquerra, baixa per la dreta (docs/30, docs/45).
+]]
+--[[
+**Una ratlla amb les puntes rodones** (1.9.5, l'amo: *«les vores de l'horitzó arrodonides»*): el vidre no té traços amb caps, o
+sigui que el que fa rodona una punta és **treure-li les cantonades** —les files de dalt i de baix entren dos píxels i les del mig
+no—. A quatre píxels de gruix es veu un bastó i no una caixa, que és el que fa que l'horitzó sembli dibuixat i no un rectangle
+(docs/30).
+]]
+local function a_rounded_bar(x, y, w, thick)
+  for row = 0, thick - 1 do
+    local inset = (row == 0 or row == thick - 1) and 2 or 0
+    ui.rect(x + inset, y + row, w - 2 * inset, 1, INK, 'du')
+  end
+end
+
+--[[
+**Una fletxa de debò** (1.9.5, l'amo: *«i la fletxa fes-la bé. mes gruixuda»*): un pal de quatre píxels i un **cap triangular ple**,
+que és el que es llegeix a aquesta mida. Abans eren tres línies primes —un pal i dues ales— i el que es veia era una agulla; ara el
+cap creix fila a fila des de la punta fins a l'amplada de la seva columna, amb el pal al mig (docs/30).
+]]
+local function an_arrow(ax, top, bottom, half, thick, rising)
+  local stem = thick
+  local stem_from = rising and (top + half) or top
+  local stem_to = rising and bottom or (bottom - half)
+  if stem_to > stem_from then
+    ui.rect(ax - math.floor(stem / 2), stem_from, stem, stem_to - stem_from + 1, INK, 'du')
+  end
+  for i = 0, half do
+    local w = 2 * i + stem
+    local row = rising and (top + i) or (bottom - i)
+    ui.rect(ax - math.floor(w / 2), row, w, 1, INK, 'du')
+  end
+end
+
+local function paint_sun(x, y, side, rising)
+  -- **El sol, tallat per l'horitzó** (1.9.4): es pinta el glif `sun` de Font Awesome sencer, **se'n borra tot el que queda sota la
+  -- ratlla** i la ratlla —de quatre píxels i amb les puntes rodones— passa pel damunt. El que es veu és mig sol, que és el dibuix
+  -- de la sortida i de la posta que fa tothom, i no un sol amb una línia a sobre (docs/45).
+  local arrow_w = math.max(13, math.floor(side / 4))
+  local sun_side = side - arrow_w - 2
+  local ground = y + math.floor(sun_side * 13 / 20)
+  local thick = 4
+  if ui.image(x, y, skin_of('01d'), sun_side, sun_side, nil, true) then
+    local below = (y + sun_side) - (ground + thick)
+    if below > 0 then ui.rect(x - 3, ground + thick, sun_side + 7, below, PAPER, 'du') end
+  end
+  a_rounded_bar(x - 3, ground, sun_side + 7, thick)
+  -- I la fletxa, grassa com l'horitzó i al seu carril de la dreta: amunt el que surt, avall el que es pon. Viu **al cel**, o sigui
+  -- que comença a dalt i s'acaba damunt de la ratlla.
+  local ax = x + sun_side + 2 + math.floor(arrow_w / 2)
+  local half = math.max(3, math.floor(arrow_w / 2) - 1)
+  an_arrow(ax, y + 1, ground - 2, half, 4, rising)
+end
+
+-- **Les dues icones costat a costat, i cada hora al costat de la seva** (0.3.0): la del que surt a sobre i la del que es pon a sota, que
+-- és el que fa que el bloc es llegeixi com un dia i no com dues dades. El que no ha vingut no es dibuixa —el servei no envia el sol d'un
+-- lloc on no n'hi ha— i el bloc queda amb el que hi hagi (docs/30).
+local function paint_the_sun(x, y, side, gap, rise_text, set_text)
+  local small = ui.line_height(kSmall)
+  -- **Una icona o dues, i cada hora centrada damunt de la seva**: amb les dues hores hi ha dues columnes i amb una de sola el bloc es
+  -- queda amb una icona al mig (docs/30).
+  local both = (rise_text ~= '' and set_text ~= '')
+  local rise_x = x
+  local set_x = both and (x + side + gap) or x
+  local at = y
+  if rise_text ~= '' then
+    ui.text(rise_x + math.floor((side - ui.text_width(rise_text, kSmall)) / 2), at, rise_text, kSmall, INK)
+    at = at + small + 2
+  end
+  if rise_text ~= '' then paint_sun(rise_x, at, side, true) end
+  if set_text ~= '' then paint_sun(set_x, at, side, false) end
+  at = at + side + 2
+  if set_text ~= '' then
+    ui.text(set_x + math.floor((side - ui.text_width(set_text, kSmall)) / 2), at, set_text, kSmall, INK)
+    at = at + small
+  end
+  return at - y
+end
+
 local function paint_now()
   local y = page_top()
   local room = wid - 2 * Margin - GearW - 12
@@ -499,6 +588,23 @@ local function paint_now()
 
   if temp ~= nil then
     local big = degree(temp)
+    -- **El bloc del sol, a la dreta del grau** (0.3.0): el que ocupa és una columna de dues hores i dos dibuixos, i va **a la dreta
+    -- de la temperatura i abans de l'engranatge**, que és l'única cosa que la capçalera tenia buida. El que la frase del cel pot
+    -- fer servir és el que queda entre el grau i aquest bloc, o sigui que es calcula aquí i no allà (docs/30).
+    local rise_at = num(sysp, 'sunrise')
+    local set_at = num(sysp, 'sunset')
+    local sun_side = math.max(34, ui.line_height(kBody) + 16)
+    local rise_text = (rise_at ~= nil) and clock_of(rise_at) or ''
+    local set_text = (set_at ~= nil) and clock_of(set_at) or ''
+    local sun_gap = 24
+    local sun_w, sun_h = 0, 0
+    if rise_text ~= '' or set_text ~= '' then
+      local both = (rise_text ~= '' and set_text ~= '')
+      sun_w = both and (2 * sun_side + sun_gap) or sun_side
+      sun_w = math.max(sun_w, ui.text_width(rise_text, kSmall), ui.text_width(set_text, kSmall))
+      sun_h = 2 * ui.line_height(kSmall) + sun_side + 4
+    end
+    local sun_x = wid - Margin - GearW - 12 - sun_w
     -- **El cel és tinta sobre el paper, com la lletra** (1.0.12, l'amo: *«Les imatges de weather al costat esquerre de la
     -- temperatura surten invertits de color? pots fer les icones tu? usa fonawesome per la base d'icones»*). Les divuit del
     -- servei van arribar blanc-i-grisos, que sobre aquest paper no es veien, i la volta que es va donar (0.200.37) va ser
@@ -522,7 +628,7 @@ local function paint_now()
       -- **La paraula sencera o cap** (0.200.38): el que el servei diu del cel es dibuixava al costat del grau gran amb el que hi
       -- cabés a la primera línia, i `broken clouds` hi arribava com un `broken` sol. Ara, si no hi cap sencer, la frase va sota
       -- el número, on té tota l'amplada (docs/30).
-      local room_says = wid - Margin - GearW - 12 - (left + ui.text_width(big, kBig) + 20)
+      local room_says = sun_x - 12 - (left + ui.text_width(big, kBig) + 20)
       local lines_says = wrap_at(says, kBody, room_says)
       local whole = (#lines_says == 1)
       if whole then
@@ -530,7 +636,12 @@ local function paint_now()
       end
       if not whole then under_says = wrap_at(says, kSmall, wid - 2 * Margin) end
     end
-    y = y + ui.line_height(kBig) + 4
+    -- **I el sol es pinta aquí, amb l'alçada de la fila ja decidida**: el bloc pot ser una mica més alt que el grau gran, i el que
+    -- ve darrere no s'hi ha de posar a sobre (docs/30).
+    if sun_w > 0 then
+      paint_the_sun(sun_x, y, sun_side, sun_gap, rise_text, set_text)
+    end
+    y = y + math.max(ui.line_height(kBig), sun_h) + 4
     -- **I el cel que no hi cap al costat va SOTA el número i la icona** (0.200.46): abans les seves línies es pintaven amb el
     -- mateix `y` que el grau gran —el `broken clouds` queia damunt del número i de la icona— i, a més, el `y` tornava a avançar
     -- per la línia gran, o sigui que quedava una banda buida abans de la primera dada (l'amo: *«l'app Weather te molts textos
@@ -592,9 +703,8 @@ local function paint_now()
   if num(rainp, '3h') ~= nil then fact('Rain, 3 hours', string.format('%.1f mm', num(rainp, '3h'))) end
   if num(snowp, '1h') ~= nil then fact('Snow, an hour', string.format('%.1f mm', num(snowp, '1h'))) end
   if num(snowp, '3h') ~= nil then fact('Snow, 3 hours', string.format('%.1f mm', num(snowp, '3h'))) end
-  if num(sysp, 'sunrise') ~= nil then
-    fact('Sun', clock_of(num(sysp, 'sunrise')) .. ' / ' .. clock_of(num(sysp, 'sunset')))
-  end
+  -- **El sol ja no és una fila** (0.3.0): el que era `Sun 07:14 / 17:52` es llegeix ara al dibuix de la capçalera, al costat de la
+  -- temperatura, i una dada dues vegades a la mateixa pàgina és una pàgina que en té una de més (docs/30).
   if num(coordp, 'lat') ~= nil then
     fact('Coordinates', nil, string.format('%.4f, %.4f', num(coordp, 'lat'), num(coordp, 'lon')))
   end

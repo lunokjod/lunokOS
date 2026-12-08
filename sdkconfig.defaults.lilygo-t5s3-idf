@@ -62,3 +62,19 @@ CONFIG_UART_ISR_IN_IRAM=y
 # l'apagada del tot, i demana esborrar el sdkconfig generat (`rm sdkconfig.<entorn> .pio/build/<entorn>/config`). El commutador de
 # cada dia, sense recompilar, és `mem count off|big|all` (docs/75).
 CONFIG_HEAP_USE_HOOKS=y
+
+# **El xifrat sense validar l'origen, que és el que un certificat autosignat permet** (1.2.5, docs/30, docs/47): la càmera d'aquest
+# sistema es fa el seu propi certificat i cap autoritat l'avala, o sigui que un client no en pot comprovar l'origen. Amb això,
+# `esp-tls` deixa connectar-s'hi **xifrat** —la clau i la foto no viatgen en clar— i el que no pot afirmar és que el servidor sigui
+# qui diu ser. **No afecta res més**: només s'aplica a les connexions que no porten cap CA, i les que en porten (el temps, la meteo,
+# el mapa) continuen verificant-les contra el paquet del build.
+CONFIG_ESP_TLS_INSECURE=y
+CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY=y
+
+# **Una pàgina sencera en `gl16` dura més que el gos de les tasques** (1.1.21, i és el `Task watchdog` que va sortir a la placa):
+# els dos fils `epd_prep` d'epdiy giren a la prioritat més alta mentre escriuen un fotograma —és el que el perifèric LCD demana— i la
+# IDLE dels dos nuclis no corre mentre dura. Amb cinc segons, una pàgina sencera en setze grisos (que en aquest vidre són de l'ordre
+# de deu) omplia el consola de `IDLE (CPU 0) did not reset the watchdog` dues i tres vegades per pintada. **Trenta segons és el
+# número de la càmera** i no amaga res: un encallament de debò el segueix dient, i epdiy té el seu propi termini per línia i per
+# fotograma (`lib/epdiy/src/output_lcd/render_lcd.c`). No és `PANIC`: el gos parla i la placa no es reinicia (docs/50, docs/95).
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30

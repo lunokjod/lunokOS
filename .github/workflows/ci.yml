@@ -1,5 +1,5 @@
 # The safety net of docs/80: every push and every pull request runs the native suite, builds the
-# seven environments —the emulator and the six ESP-IDF bands— and refuses code the C++ compiler
+# eight environments —the emulator and the seven ESP-IDF bands— and refuses code the C++ compiler
 # can see is unreachable. **Nothing here flashes a board**: docs/80 says a person does that, and
 # the field measurements stay manual (docs/95).
 name: ci
@@ -109,19 +109,22 @@ jobs:
       # exclusion, so this step had been red on every push since the seventh band arrived
       # (0.190.29) with `fatal error: 'esp32/i2c.h' file not found`, which is a red that says nothing
       # about the code. What a board half needs is the ESP-IDF compiler, and that is a `pio run`.
+      # **The bands are not checked here and the list has to grow with them** (1.1.22): a `hal_*/src` of a board includes
+      # the headers of ESP-IDF, which this host does not have —`driver/gpio.h` and the rest—, so the timer camera joining the
+      # family was a red step in the CI that said nothing about the code (found while committing it, docs/80, docs/85).
       - name: no unreachable code
         run: |
           set -euo pipefail
           INC="$(for d in lib/*/include; do
             case "$d" in
-              lib/board_*|lib/hal_atom/include|lib/hal_paper/include|lib/hal_esp32/include|lib/hal_tkoala/include|lib/hal_t5s3/include|lib/pal_esp32/include)
+              lib/board_*|lib/hal_atom/include|lib/hal_paper/include|lib/hal_esp32/include|lib/hal_tkoala/include|lib/hal_t5s3/include|lib/hal_timercam/include|lib/pal_esp32/include)
                 continue ;;
             esac
             printf -- '-I%s ' "$d"
           done)"
           FILES="$(for f in lib/*/src/*.cpp; do
             case "$f" in
-              lib/hal_atom/*|lib/hal_paper/*|lib/hal_esp32/*|lib/hal_tkoala/*|lib/hal_t5s3/*|lib/pal_esp32/*)
+              lib/hal_atom/*|lib/hal_paper/*|lib/hal_esp32/*|lib/hal_tkoala/*|lib/hal_t5s3/*|lib/hal_timercam/*|lib/pal_esp32/*)
                 continue ;;
             esac
             printf '%s\n' "$f"
@@ -225,3 +228,9 @@ jobs:
       # the SPI hosts and the sleep sources are not the ESP32's— (docs/50, docs/80).
       - name: build lilygo-t5s3
         run: pio run -e lilygo-t5s3-idf
+
+      # **The eighth band, and the first board with a camera** (1.0.20): the M5Stack TimerCamera-F is a board of the
+      # same chip with no glass, no key and the latch of its own supply on a GPIO, o sigui que una banda que compila
+      # aquí i no allà és una placa que s'apaga tota sola i que no ho diu enlloc (docs/50, docs/80).
+      - name: build timer_camera
+        run: pio run -e m5-timer-camera-f-idf

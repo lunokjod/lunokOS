@@ -24,12 +24,19 @@
 #include <esp_tls_errors.h>
 #include <esp_wifi.h>
 #include <mbedtls/platform.h>
-// **El mDNS és una comoditat del build i no una peça del sistema** (0.190.90): l'entorn d'ESP-IDF no el porta (el registre només en té una
-// versió per a IDF 5), i el que fa és anunciar la provisió; sense ell la provisió funciona igual i ho diu (docs/50).
+// **El mDNS és una comoditat del build i no una peça del sistema** (0.190.90): el que fa aquí és anunciar la provisió; sense ell
+// la provisió funciona igual i ho diu (docs/50).
+//
+// **I des de l'1.1.0 és una decisió de la banda** (`LUNOK_MDNS`, docs/47): el component d'Espressif ja és al manifest del
+// projecte —el necessita la càmera per anunciar-se— i `__has_include(<mdns.h>)` seria cert a **totes** les bandes, o sigui que
+// la provisió de set bandes més s'hauria endut trenta kilobytes d'anunci que ningú no havia demanat. El que no es demana, no
+// s'enllaça.
+#if defined(LUNOK_MDNS) && LUNOK_MDNS
 #if defined(__has_include)
 #if __has_include(<mdns.h>)
 #include <mdns.h>
 #define LUNOK_HAS_MDNS 1
+#endif
 #endif
 #endif
 #ifndef LUNOK_HAS_MDNS
@@ -407,6 +414,9 @@ void tls_free(void* block) {
 #endif  // MBEDTLS_PLATFORM_MEMORY
 
 const uint32_t kHttpUrlCap = 192;
+// **El certificat d'una càmera cap en un kilobyte** (1.1.7, docs/47): una EC P-256 en PEM són set-cents bytes llargs, i el que no
+// hi cap es refusa amb la paraula del lloc i no es talla, perquè mig certificat no verifica res.
+const uint32_t kHttpCertCap = 1024;
 const uint32_t kHttpStack = 10240;  // the TLS handshake runs on this stack
 
 // What the task works on. The flags live outside it so that the whole request can
@@ -428,6 +438,10 @@ struct HttpJob {
   bool saved = false;
   // El que el driver dirà de la pàgina que no ha arribat, amb les seves xifres (0.200.62, docs/30).
   char note[128] = {0};
+  // **El certificat esperat, si qui demana el té** (1.1.7, docs/47): el PEM viu a la feina i no a l'opció, perquè l'opció és
+  // del cridador i la feina sobreviu a la crida.
+  char cert_pem[kHttpCertCap] = {0};
+  bool insecure = false;
 };
 
 portMUX_TYPE g_http_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -524,7 +538,22 @@ void http_fetch(HttpJob& job) {
   // The roots this build carries (CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y): a
   // certificate that is not under them is refused, which is the point of having
   // them. No certificate is written in this repository (docs/50).
-  config.crt_bundle_attach = esp_crt_bundle_attach;
+  if (job.insecure) {
+    // **Xifrat sense validar el certificat** (1.2.5): `esp-tls` només ho accepta si el build ho permet
+    // (`CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`, docs/47), i sense cap CA ni cap PEM el que fa és no comprovar l'origen. El
+    // xifrat hi és; el que no hi és és la resposta a «ets la càmera que diu l'mDNS?».
+    config.crt_bundle_attach = nullptr;
+    config.cert_pem = nullptr;
+    config.cert_len = 0;
+  } else if (job.cert_pem[0] != '\0') {
+    // **El certificat que el cridador espera, i només aquest** (1.1.7, docs/47): el del paquet d'autoritats no hi és perquè no
+    // ha de servir per a res més, i la sessió es verifica contra el PEM que s'ha donat —el d'una càmera d'aquesta casa—.
+    config.cert_pem = job.cert_pem;
+    config.cert_len = strlen(job.cert_pem) + 1;
+    config.crt_bundle_attach = nullptr;
+  } else {
+    config.crt_bundle_attach = esp_crt_bundle_attach;
+  }
 
   esp_http_client_handle_t client = esp_http_client_init(&config);
   if (client == nullptr) {
@@ -910,6 +939,27 @@ class Esp32Net : public INet {
     return NetState::kConnecting;
   }
 
+  // **L'adreça que el DHCP ha donat a l'estació** (1.1.0, docs/47): surt de la pila i no de la configuració, perquè una placa
+  // que encara no ha pujat no en té cap i el que s'ha de poder dir és això i no un número inventat.
+  bool wifi_ip(char* out, size_t cap) override {
+    if (out == nullptr || cap == 0) return false;
+    out[0] = '\0';
+    esp_netif_t* netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+    if (netif == nullptr) return false;
+    esp_netif_ip_info_t info = {};
+    if (esp_netif_get_ip_info(netif, &info) != ESP_OK) return false;
+    if (info.ip.addr == 0) return false;
+    snprintf(out, cap, IPSTR, IP2STR(&info.ip));
+    return true;
+  }
+
+  // **El senyal, i zero quan no n'hi ha** (1.1.0): zero no és un dBm i per això qui el llegeix ha de preguntar si hi ha xarxa.
+  int32_t wifi_rssi() const override {
+    wifi_ap_record_t record = {};
+    if (esp_wifi_sta_get_ap_info(&record) != ESP_OK) return 0;
+    return record.rssi;
+  }
+
   bool wifi_disconnect() override {
     // It disconnects and keeps the credentials: wiping them here made a board
     // forget the network it had just been given (docs/50).
@@ -1210,6 +1260,8 @@ class Esp32Net : public INet {
       job.timeout_ms = opts.timeout_ms;
       job.max_bytes = opts.max_bytes;
       job.post = opts.post;
+      if (opts.cert_pem != nullptr) snprintf(job.cert_pem, sizeof job.cert_pem, "%s", opts.cert_pem);
+      job.insecure = opts.insecure;
       job.sink = opts.sink;
       if (opts.sink != nullptr) snprintf(job.sink_path, sizeof(job.sink_path), "%s", opts.sink_path);
       g_http = job;

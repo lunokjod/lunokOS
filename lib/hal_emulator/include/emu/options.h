@@ -172,6 +172,11 @@ struct Options {
   int32_t wifi_ms = 0;
   bool wifi_absent = false;
   bool wifi_fail = false;
+  // **La càmera i el servei web del model** (1.1.0, docs/47, docs/85): el sensor de mentida es pot treure (`--no-camera`) i el
+  // servidor escolta en un port del host, perquè un `curl` de debò pugui parlar amb la càmera de debò que és aquesta app. El
+  // zero vol dir que no s'escolta enlloc.
+  bool camera_absent = false;
+  int32_t web_port = 8080;
   // **L'única xarxa que aquesta ràdio falsa coneix** (0.200.47): with a name, every other one is a network that is not there
   // —`NO_AP_FOUND`— and the one named comes up. És el que fa possible provar la volta per la llista, que és el que no es pot
   // veure amb una ràdio que sempre diu sí (docs/85).

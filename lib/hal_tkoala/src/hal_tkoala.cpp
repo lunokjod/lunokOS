@@ -20,6 +20,7 @@
 
 #include "board/identity.h"
 #include "esp32/caps.h"
+#include "esp32/web.h"
 #include "esp32/clock.h"
 #include "esp32/extra_memory.h"
 #include "esp32/bluetooth.h"
@@ -178,6 +179,10 @@ class TKoalaPlatform : public IPlatform {
   // (docs/50, docs/60).
   Esp32Power power_{-1};
   GpioLed led_{kLedPin};
+  // **L'anunci d'aquesta placa a la xarxa** (1.1.9, l'amo: *«MDNS PER TOTES LES PLAQUES QUE TINGUIN WIFI»*): la classe és la
+  // mateixa a totes les bandes d'ESP32 i el que decideix si hi és és `LUNOK_MDNS` i el capçol del component; una placa que no el
+  // declari rep `nullptr` i el nucli no ofereix la taula `mdns` a cap app (docs/30, docs/47, docs/50).
+  IMdns* mdns() override { return esp32_mdns(); }
 };
 
 TKoalaPlatform g_platform;

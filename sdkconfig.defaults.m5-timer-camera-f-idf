@@ -1,0 +1,105 @@
+# **La configuració de la TimerCamera-F en el build d'ESP-IDF**: an ESP32-D0WDQ6-V3 with 4 MB of flash and **8 MB of
+# PSRAM QSPI of which four are mapped**, o sigui el mateix xip que el T-Koala amb la mateixa taula de particions de 4 MB
+# (docs/50, docs/80). El que aquesta placa té de seu —el pany de l'alimentació, la cel·la i el BM8563— és del seu HAL i
+# no d'aquest fitxer.
+
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="4MB"
+CONFIG_ESPTOOLPY_FLASHMODE_QIO=y
+CONFIG_ESPTOOLPY_FLASHFREQ_40M=y
+
+# **El que un navegador de debò gasta en capçaleres** (1.1.8): el servidor neix amb **512 bytes** de marge per a la petició, i una
+# petició de Firefox o de Chrome —`User-Agent`, `Accept`, `Accept-Language`, `Accept-Encoding`, `Cookie`, `Referer`— el passa de
+# llarg i el servidor contesta **`431 Request Header Fields Too Large`**. El que es va veure: la pàgina carregava i el
+# `/favicon.ico` que el navegador demana tot seguit ja no hi cabia. Amb dos kilobytes hi cap qualsevol navegador i no és memòria
+# que es gasti per gust: la fa servir el servidor mentre la petició viu (docs/47).
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=2048
+
+# **El coixí de DMA del sensor, a 8 KB** (1.1.6, docs/47) — i cal dir la veritat de per a què serveix: **aquest número no el fa
+# servir el camí JPEG**, que va amb vuit mitges memòries de 4 KB fixes al driver (`ll_cam_dma_sizes`). Compta per als formats
+# sense compressió, i el que va fer obrir el sensor de debò va ser **obrir-lo abans del servidor** (amb el heap sencer) i els
+# coixins del WiFi a la PSRAM. Es queda a 8 KB perquè és més barat per a qualsevol camí que el faci servir, però **no és la causa**
+# que es va atribuir a l'1.1.6.
+CONFIG_CAMERA_DMA_BUFFER_SIZE_MAX=8192
+# **I els coixins del WiFi i del LWIP a la PSRAM** (1.1.6): és el que fan les altres bandes d'aquest projecte i el que deixa
+# la RAM interna per a allò que de debò ha de ser interna, que és el DMA del sensor (docs/47, docs/75).
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+
+# **La PSRAM del xip: la llegeix la IDF sola al boot** i el que es decideix aquí és que es faci servir per al heap
+CONFIG_ESP32_SPIRAM_SUPPORT=y
+CONFIG_ESP32_SPIRAM_USE_MALLOC=y
+CONFIG_ESP32_SPIRAM_MALLOC_ALWAYSINTERNAL=1024
+
+# La consola per la UART0, que és el pont FTDI de la placa
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_NUM=0
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_BOOTLOADER_LOG_LEVEL_INFO=y
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+# CONFIG_LOG_COLORS is not set
+
+# El rellotge a 240 MHz, que és el que el governador del sistema mou després per la seva porta
+CONFIG_ESP32_DEFAULT_CPU_FREQ_240=y
+
+# El PM del xip, com a les altres bandes: qui escala és `power::boot` amb el rang que la persona ha permès
+CONFIG_PM_ENABLE=y
+# CONFIG_PM_DFS_INIT_AUTO is not set
+CONFIG_FREERTOS_USE_TICKLESS_IDLE=y
+
+# El torn del nucli compta mil·lisegons
+CONFIG_FREERTOS_HZ=1000
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=3584
+CONFIG_ESP_SYSTEM_EVENT_TASK_STACK_SIZE=4096
+
+# I el C++ sense excepcions ni RTTI
+CONFIG_COMPILER_CXX_EXCEPTIONS=
+CONFIG_COMPILER_CXX_RTTI=
+
+# El TLS allotja a la PSRAM, i els noms llargs de la targeta
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
+CONFIG_FATFS_LFN_STACK=y
+
+# La taula de particions de 4 MB d'aquest projecte
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# La WiFi fora de la IRAM, com a les altres bandes d'IDF d'aquest xip
+CONFIG_ESP32_WIFI_IRAM_OPT=n
+CONFIG_ESP32_WIFI_RX_IRAM_OPT=n
+CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2
+
+# **El que fa possible `mem stacks`**
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+
+# **El gestor del port sèrie, a la IRAM**
+CONFIG_UART_ISR_IN_IRAM=y
+
+# **El comptador del heap sencer**
+CONFIG_HEAP_USE_HOOKS=y
+
+# **El detector de baixada de tensió, apagat, i és el fabricant qui ho diu** (1.0.20): the maker's own page has a section
+# «Undervoltage/Power Loss Protection» that says the camera of this board can trip the brownout detector and reset the chip,
+# i que a ESP-IDF es desactiva a `Component config → ESP32-specific → Hardware brownout detect & reset`. Amb el xip
+# reiniciant-se a mig camí, el que veu esptool és exactament «Unable to verify flash chip connection (No serial data
+# received)». La cèl·la d'aquesta placa és petita i la càmera és l'única cosa que la fa baixar, o sigui que el que es perd
+# aquí és un avís que saltava per un motor que aquest sistema encara no condueix (docs/50, docs/95).
+CONFIG_ESP_BROWNOUT_DET=n
+
+# **El servidor HTTPS, que és el que aquesta placa escolta** (1.1.0, docs/47): `esp_https_server` no existeix si el TLS del
+# costat servidor no hi és, i el símbol que el governa és aquest. El de client ja hi era; el que s'encén aquí és la mitja pila
+# que fa de servidor, amb el certificat autosignat que la placa es fa ella mateixa al primer arrencada (docs/47, docs/50).
+CONFIG_ESP_TLS_SERVER=y
+
+# **I el símbol que de debò governa el component** (1.1.0): `esp_https_server` no es compila per `CONFIG_ESP_TLS_SERVER` sinó per
+# aquest —el seu `CMakeLists.txt` mira `CONFIG_ESP_HTTPS_SERVER_ENABLE` i, si és fals, registra el component **sense cap font**, o
+# sigui que `httpd_ssl_start` existeix al capçol i no al binari i l'enllaç falla amb `undefined reference`— (docs/47, docs/80).
+CONFIG_ESP_HTTPS_SERVER_ENABLE=y
+
+# **El certificat no és una penjada** (1.1.1, i això ho va ensenyar la placa): el primer arrencada fa una clau **EC P-256** i una
+# firma X.509 amb mbedTLS dins el torn del nucli, i a 80 MHz —el governador del sistema no apuja el rellotge fins que una persona
+# ho demana— això passa dels cinc segons de sèrie. El watchdog llavors canta «`pal_line` clavat amb l'`IDLE` del segon nucli sense
+# menjar» (docs/50) i, tot i que **no reinicia** perquè `CONFIG_ESP_TASK_WDT_PANIC` no hi és, la placa sembla morta quan en realitat
+# està fent feina. Mig minut és el que triga el pitjor cas mesurat i el que deixa el watchdog vigilant per a les coses que sí que
+# són una avaria (docs/47, docs/80).
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=30

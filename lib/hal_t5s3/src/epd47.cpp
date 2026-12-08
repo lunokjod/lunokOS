@@ -371,7 +371,13 @@ bool Epd47::flush(UpdateMode mode) {
   area.y = gy0;
   area.width = static_cast<int>(gx1 - gx0 + 1);
   area.height = static_cast<int>(gy1 - gy0 + 1);
+  // **Mentre això dura, les tensions són d'aquesta pintada** (1.1.21): la línia de la forma d'ona d'una pàgina sencera són segons i
+  // epdiy deixa córrer el torn entre fotogrames, o sigui que `poll()` podia trobar el rellotge del repòs vençut a mig pintar i tallar
+  // el corrent del panell —el perifèric es parava i els dos fils `epd_prep` giraven per sempre (`Task watchdog` a la placa)—
+  // (docs/50, docs/95).
+  painting_ = true;
   const enum EpdDrawError err = epd_hl_update_area(&g_state, static_cast<enum EpdDrawMode>(draw), temperature(), area);
+  painting_ = false;
   const uint32_t took_ms = (static_cast<uint32_t>(esp_timer_get_time()) - started) / 1000u;
   // **I el que ha costat, que ara és el seu número i no el meu** (docs/95): the mode, the area and the milliseconds, which is what
   // the log has always said about a paint (docs/50).
@@ -607,6 +613,9 @@ bool Epd47::set_bus_mhz(uint32_t mhz) {
 // pagui el corrent d'una font encesa (docs/50, docs/60, docs/95).
 void Epd47::poll() {
   if (!powered_ || last_paint_ms_ == 0) return;
+  // **Una pintada en marxa no té repòs** (1.1.21): tallar el corrent aquí mata el fotograma que s'està escrivint i el perifèric LCD
+  // no torna mai més —el que es veia era `epd_prep` als dos nuclis i el `Task watchdog` cada cinc segons— (docs/50, docs/95).
+  if (painting_) return;
   const uint32_t now = static_cast<uint32_t>(esp_timer_get_time() / 1000);
   if ((now - last_paint_ms_) < kKeepWarmMs) return;
   epd_poweroff();

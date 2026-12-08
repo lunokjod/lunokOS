@@ -2,6 +2,7 @@
 #include "kernel/meter.h"
 #include "kernel/a2dp.h"
 #include "kernel/bluetooth.h"
+#include "kernel/camera.h"
 #include "kernel/cfg.h"
 
 #include <stdio.h>
@@ -163,6 +164,12 @@ const char kRotateKey[] = "rotate";
 const uint16_t kRotationDefault = 270;
 const size_t kLogLevelCap = 8;
 const char kLockAfterKey[] = "lockafter";
+// **Quan s'adorm el sensor de la càmera** (1.1.1, docs/47): zero és «mai» i la resta són segons de quietud. La llista és curta a
+// posta —el que una persona pot desfer des del consola— i el valor neix al minut, que és el que la cel·la de la TimerCamera paga
+// sense queixar-se (docs/30, docs/47, docs/75).
+const char kCameraIdleKey[] = "cameraidle";
+const uint16_t kCameraIdleSeconds[] = {0, 30, 60, 120, 300};
+const uint16_t kCameraIdleDefault = 60;
 const size_t kLockCap = 40;
 const uint8_t kLockAfterDefault = 10;
 // **Els tres temps de quietud que una persona pot triar** (0.190.13, l'amo: *«Rectifica els temps del DeepSleep, posa de 5,10,15
@@ -260,6 +267,8 @@ uint8_t g_backlight_level = 128;
 // **El gir del vidre, i neix on el sistema sempre ha començat** (0.190.281): the portrait page of 540 × 960 over the landscape glass.
 uint16_t g_rotation = kRotationDefault;
 uint8_t g_lock_after = kLockAfterDefault;
+// **I la son del sensor** (1.1.1): el que la placa recorda, i el nucli ho aplica a `camera::boot` (docs/47).
+uint16_t g_camera_idle = kCameraIdleDefault;
 // **Quant de quietud abans del son profund** (0.190.9, l'amo: *«afegir selector de temps per l'idle de settings->battery (per fer el
 // DeepSleep)»*): segons, i la política de `power` el llegeix d'aquí en lloc de la constant de deu (docs/30, docs/60).
 uint16_t g_idle_seconds = kIdleDefault;
@@ -500,6 +509,13 @@ bool remember_lock_after() {
   return keep(kLockAfterKey, text);
 }
 
+bool remember_camera_idle() {
+  if (g_nvs == nullptr) return false;
+  char text[8];
+  snprintf(text, sizeof(text), "%u", static_cast<unsigned>(g_camera_idle));
+  return keep(kCameraIdleKey, text);
+}
+
 bool remember_freq() {
   if (g_nvs == nullptr) return false;
   char text[kFreqCap] = {0};
@@ -634,7 +650,11 @@ void boot(hal::IPlatform& platform) {
   // argue about it would be a boot that cannot be told anything (docs/30, docs/40, docs/70).
   char raw_home[kHomeCap] = {0};
   size_t home_len = 0;
-  if (g_nvs != nullptr) {
+  // **Una placa que neix per fer una cosa no pregunta quina és** (1.1.22): `LUNOK_HOME_FIXED` diu que el nom de sèrie d'aquest build mana
+  // sobre la memòria, i és el que la TimerCamera-F necessita —una càmera endollada en un racó no té ningú que li escrigui `cfg home`, i
+  // la memòria d'una placa que ha viscut altres vides la podia fer arrencar al prompt per sempre més—. La clau es continua desant, però
+  // no es llegeix; i `cfg home` ho diu on es toca (docs/30, docs/40, docs/47).
+  if (g_nvs != nullptr && !home_app_is_the_builds()) {
     meter::Scope scope(meter::kKvGet);
     if (g_nvs->get(kNamespace, kHomeKey, raw_home, sizeof(raw_home) - 1, home_len) && home_len > 0 &&
         home_len < sizeof(g_home)) {
@@ -1058,6 +1078,25 @@ void boot(hal::IPlatform& platform) {
                      static_cast<unsigned>(g_lock_after));
         }
       }
+      // **I quan s'adorm el sensor de la càmera** (1.1.1, docs/47), amb la mateixa forma: un número que no és cap dels cinc es
+      // queda on era i ho diu.
+      char raw_camera[8] = {0};
+      size_t camera_len = 0;
+      if (g_nvs->get(kNamespace, kCameraIdleKey, raw_camera, sizeof(raw_camera) - 1, camera_len) && camera_len > 0 &&
+          camera_len < sizeof(raw_camera)) {
+        raw_camera[camera_len] = '\0';
+        const int seconds = atoi(raw_camera);
+        bool known = false;
+        for (uint32_t i = 0; i < sizeof(kCameraIdleSeconds) / sizeof(kCameraIdleSeconds[0]); ++i) {
+          if (seconds == kCameraIdleSeconds[i]) known = true;
+        }
+        if (known) {
+          g_camera_idle = static_cast<uint16_t>(seconds);
+        } else {
+          log_printf(pal::kLogWarn, "CFG", "camera idle '%s' is not 0, 30, 60, 120 or 300 seconds; %u stays", raw_camera,
+                     static_cast<unsigned>(g_camera_idle));
+        }
+      }
     }
   }
   // **I quanta quietud vol la persona abans del son** (0.190.9), amb la mateixa forma que els minuts del pany: un número que no
@@ -1126,6 +1165,7 @@ void boot(hal::IPlatform& platform) {
   // `cpu allows 80,16…` al log del 19/11 (docs/30, docs/45).
   // **I el llindar del registre, que decideix quantes d'aquestes línies es veuen** (0.190.89): a line that says the level is written
   // after the filter is already set, or the summary of the boot would be the first thing the filter hides (docs/30, docs/50).
+  log_printf(pal::kLogInfo, "CFG", "the camera sleeps after %u s of quiet", static_cast<unsigned>(g_camera_idle));
   log_printf(pal::kLogInfo, "CFG", "/cfg on %s (asked for %s), keyboard %s, log %s, boot %s, tz %+03d:%02d, dst %s, week %s",
              (g_unit[0] != '\0') ? g_unit : "nowhere", g_preference, g_keyboard, g_log_level, g_boot, g_tz_minutes / 60,
              (g_tz_minutes < 0 ? -g_tz_minutes : g_tz_minutes) % 60, g_dst ? kOn : kOff,
@@ -1626,6 +1666,24 @@ bool set_idle_seconds(uint16_t seconds) {
   return remember_idle();
 }
 
+// **La son del sensor de la càmera** (1.1.1, docs/47): zero vol dir que no s'adorm i la resta són segons. És una preferència de la
+// placa i no de l'app, perquè el que la paga és la cel·la (docs/75).
+uint16_t camera_idle_seconds() { return g_camera_idle; }
+
+bool set_camera_idle_seconds(uint16_t seconds) {
+  bool known = false;
+  for (uint32_t i = 0; i < sizeof(kCameraIdleSeconds) / sizeof(kCameraIdleSeconds[0]); ++i) {
+    if (seconds == kCameraIdleSeconds[i]) known = true;
+  }
+  if (!known) return false;
+  g_camera_idle = seconds;
+  const bool kept = remember_camera_idle();
+  // **I el nucli se n'assabenta a l'instant**: la feina que dorm el sensor llegeix aquest número a cada torn, o sigui que el que
+  // no es fa aquí és esperar un reinici perquè valgui (docs/47).
+  camera::set_idle_ms(static_cast<uint32_t>(g_camera_idle) * 1000);
+  return kept;
+}
+
 uint32_t freq_step_of(uint8_t bit) {
   switch (bit) {
     case 0x01: return power::kIdleMhz;
@@ -1858,7 +1916,18 @@ const char* home_app() { return g_home; }
 
 const char* home_default() { return LUNOK_HOME_APP; }
 
+bool home_app_is_the_builds() {
+#if defined(LUNOK_HOME_FIXED) && defined(LUNOK_HOME_APP)
+  return LUNOK_HOME_APP[0] != '\0';
+#else
+  return false;
+#endif
+}
+
 bool set_home_app(const char* id) {
+  // **Una banda amb el nom fixat no es deixa canviar, i ho diu** (1.1.22): desar un nom que no es llegiria seria una ordre que no fa
+  // res, que és pitjor que una que es refusa (docs/30, docs/40).
+  if (home_app_is_the_builds()) return false;
   // **No name and the word `none` are the same setting**: a board that comes up at the prompt (docs/30).
   if (id == nullptr || id[0] == '\0' || same(id, "none")) {
     g_home[0] = '\0';

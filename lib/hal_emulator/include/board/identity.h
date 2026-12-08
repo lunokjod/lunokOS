@@ -60,7 +60,7 @@ inline constexpr bool has_imu() { return true; }
 // never a name that does not exist (docs/85). The hardware it fakes is the union of the
 // four, which is why an app that asks for more than its model has will find it here and
 // must trust `sys.emulator` before believing the numbers.
-inline constexpr uint32_t models_count() { return 5; }
+inline constexpr uint32_t models_count() { return 6; }
 inline const char* model(uint32_t index) {
   if (index == 0) return "m5stack-atom";
   if (index == 1) return "m5stack-atom-matrix";
@@ -71,6 +71,10 @@ inline const char* model(uint32_t index) {
   // S3 Pro —el vidre de 960x540 amb el GT911, el BQ27220 i el BQ25896, el PCF8563 i el son profund de tres portes— i el nom és el de la
   // seva banda, lletra per lletra, perquè `sys.board` digui el mateix que a la placa (docs/50, docs/85).
   if (index == 4) return "lilygo-t5s3-epaper-pro";
+  // **I la primera placa amb càmera** (1.0.20): the M5Stack TimerCamera-F, amb el mateix nom que la seva banda, perquè
+  // `sys.board` digui el mateix al PC que a la placa. El que l'emulador no pot imitar és la càmera, perquè el sistema no
+  // la condueix enlloc: el model dona el llum, la cel·la, el rellotge i el pany del corrent (docs/50, docs/85).
+  if (index == 5) return "m5-timer-camera-f";
   return nullptr;
 }
 

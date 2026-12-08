@@ -70,6 +70,10 @@ struct Model {
   // d'aquest emulador no en té. De mentida: el model no llegeix cap NMEA ni obre cap UART, i el que dona és un receptor que triga uns
   // segons a tenir posició i que després camina per un lloc que existeix, amb els satèl·lits del seu horitzó (docs/50, docs/85).
   bool gps = false;
+  // **La càmera del model** (1.1.0): the TimerCamera-F is the only board of this emulator with a sensor, and its camera is fake
+  // in the pieces a PC cannot have (the DVP, the PSRAM, the wait) and real in the one that matters here: **a JPEG goes out**. Un
+  // model sense càmera no és una taula `camera` sinó una taula que no existeix (docs/47, docs/85).
+  bool camera = false;
   // **Si el xip d'aquest model escala el rellotge sol** (0.190.227): els dos ATOM no —l'amo els vol sempre a 240— i el Paper i el T-Koala
   // sí. És el que respon `IPower::scales_the_clock` quan l'emulador fa aquesta placa, perquè les proves puguin veure les dues bandes
   // (docs/50, docs/85).

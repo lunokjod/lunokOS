@@ -1,5 +1,5 @@
 2048	2048	0.2.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, fs, sys, time, touch, ui
-about	About	0.5.363	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, fs, sys, ui
+about	About	0.5.364	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, fs, sys, ui
 agenda	Agenda	0.1.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	alarm, app, console, fs, sys, time, touch, ui
 appinfo	Application Info	0.1.14	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	admin, alarm, app, apps, button, cfg, console, fs, sys, ui
 banner	Banner	0.1.4	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, touch	console, fs, sys, touch, ui
@@ -9,6 +9,8 @@ brokenapp	Broken App Test	0.1.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper
 bthid	btHID Mouse	0.4.5	m5stack-paper, lilygo-t5s3-epaper-pro	bluetooth, display	bt, cfg, console, sys, touch, ui
 btkbd	btHID Keyboard	0.2.5	m5stack-paper, lilygo-t5s3-epaper-pro	bluetooth, display	bt, cfg, console, sys, ui
 calculator	Calculator	0.2.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, touch	app, console, sys, touch, ui
+camera_on_demand	Camera on demand	0.1.3	m5-timer-camera-f	camera, net_wifi, net_web, net_mdns	admin, camera, cfg, console, crypto, fs, mdns, net, sys, web
+cameras	Cameras	0.3.5	m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala	display, net_mdns, net_wifi	admin, app, button, cfg, console, fs, http, mdns, net, sys, touch, ui
 clock	Clock	0.1.11	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev		alarm, app, console, fs, hand, sys, tick, time, touch, ui
 device_lock	Device Lock	0.1.9	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev		admin, app, cfg, console, sys, touch, ui
 editor	Editor	0.1.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, console, fs, sys, ui
@@ -16,7 +18,7 @@ elise	Elise	0.1.2	m5stack-atom	a2dp	app, a2dp, console, fs, sys
 energy	Energy	0.1.4	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, env	console, power, sensors, sys, time, ui
 files	Files	0.3.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	admin, app, apps, button, console, epub, fs, sys, time, touch, ui
 fonts	Fonts	0.3.21	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, console, fs, sys, touch, ui
-gps	GPS	0.1.8	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, gps	admin, cfg, console, gps, sys, time, ui
+gps	GPS	0.1.9	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, gps	admin, cfg, console, gps, sys, time, ui
 gradient	Gradient	0.1.3	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	sys, ui
 handwrite	Handwrite	0.1.22	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	console, fs, hand, sys, touch, ui
 home_eink	Home	0.4.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, apps, console, sys, ui
@@ -25,8 +27,8 @@ jellyfin	Jellyfin	0.1.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo
 kakuro	Kakuro	0.1.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	console, fs, sys, touch, ui
 life	Life	0.1.10	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, fs, sys, time, touch, ui
 lora	LoRa	0.1.4	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, lora	console, lora, sys, time, ui
-luaperf	Lua perf	0.1.3	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev		console, sys, ui
-map	Map	0.1.2	lilygo-t5s3-epaper-pro	display	cfg, console, fs, gps, http, sys, touch, ui
+luaperf	Lua perf	0.1.4	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev, m5-timer-camera-f		console, sys, ui
+map	Map	0.2.0	lilygo-t5s3-epaper-pro	display	cfg, console, fs, gps, http, json, sys, touch, ui
 mastermind	Mastermind	0.2.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	console, fs, sys, touch, ui
 meteo	Meteo	0.1.4	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, env	alarm, app, button, console, env, fs, sys, time, touch, ui
 minesweeper	Mines	0.1.5	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, console, fs, sys, touch, ui
@@ -34,7 +36,7 @@ moonlight	Moonlight	0.2.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lily
 paint	Paint	0.3.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, console, fs, sys, touch, ui
 password	Password	0.1.3	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, crypto, fs, sys, touch, ui
 picross	Picross	0.1.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	fs, sys, touch, ui
-rainbow	Rainbow	0.1.2	m5stack-atom, m5stack-atom-matrix		button, console, led, sys
+rainbow	Rainbow	0.1.3	m5stack-atom, m5stack-atom-matrix, m5-timer-camera-f		button, console, led, sys
 reader	EPUB reader	0.1.19	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev		app, button, console, epub, fs, sys, touch, ui
 settings	Settings	0.2.20	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	admin, apps, bt, button, cfg, console, fs, led, net, power, sys, time, touch, ui
 shell	Shell	0.5.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	console, sys, touch, ui
@@ -47,6 +49,6 @@ tetris	Tetris	0.1.10	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5
 timeclock	Timeclock	0.2.5	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, fs, sys, time, ui
 tones	Tones	0.1.1	m5stack-atom	a2dp	app, a2dp, console, sys
 tz	Time zone	0.1.11	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, touch	app, console, net, sys, time, touch, ui
-weather	Weather	1.9.1	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	cfg, console, fs, http, sys, time, ui
+weather	Weather	1.9.5	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	cfg, console, fs, http, sys, time, ui
 wifi	Wi-Fi	0.1.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, net_wifi	admin, app, button, cfg, console, net, sys, ui
 wipe	Wipe	0.1.5	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, console, fs, sys, ui

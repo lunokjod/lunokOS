@@ -165,6 +165,18 @@ const char* missing_hardware(const char* what) {
   if (strcmp(what, "bluetooth") == 0) {
     return (board.bluetooth() != nullptr) ? nullptr : "needs Bluetooth and this board has no radio of its own";
   }
+  // **El servei web i l'anunci** (1.1.0, docs/47): no són maquinari i no són una `kCap*`, són el que el build sap fer amb la
+  // xarxa. El que ho diu és la taula de Lua que hi ha darrere, que és la mateixa pregunta que fa l'app (docs/40).
+  if (strcmp(what, "net_web") == 0) {
+    return luabind::offers("web") ? nullptr : "needs the web server, which this band does not carry (LUNOK_WEB)";
+  }
+  if (strcmp(what, "net_mdns") == 0) {
+    return luabind::offers("mdns") ? nullptr : "needs the mDNS announcement, which this band does not carry (LUNOK_MDNS)";
+  }
+  // **I la càmera**, que sí que és una capacitat de la taula del HAL i que cau pel camí de sempre (docs/50).
+  if (strcmp(what, "camera") == 0) {
+    return board.caps().has(hal::kCapCamera) ? nullptr : "needs a board with a camera and this one has not got it";
+  }
   // La resta són les capacitats de la taula del HAL, que és la que `sys.caps()` recorre: un nom que no hi és no és una capacitat
   // d'aquest sistema i es tracta com a tal, amb la paraula que el manifest va escriure (docs/50).
   for (uint32_t i = 0; i < hal::cap_count(); ++i) {

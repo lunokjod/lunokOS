@@ -1,7 +1,7 @@
 {
   "name": "epdiy",
-  "version": "2.0.2",
-  "description": "epdiy 2.0.0, the e-paper driver the board ships with (LGPL-3), copied from lib/epdiy of Xinyuan-LilyGO/T5S3-4.7-e-paper-PRO, with the kernel's own patch on top: the wait for POWER_GOOD of the TPS65185 has a ceiling, so a supply that never comes up cannot hang a paint",
+  "version": "2.0.3",
+  "description": "epdiy 2.0.0, the e-paper driver the board ships with (LGPL-3), copied from lib/epdiy of Xinyuan-LilyGO/T5S3-4.7-e-paper-PRO, with the kernel's own patches on top: the wait for POWER_GOOD of the TPS65185 has a ceiling, so a supply that never comes up cannot hang a paint, and the two threads of a frame have deadlines of their own —five seconds for a line and eight for a whole frame— so a queue that stops answering cannot leave the painter waiting forever with the watchdog counting (docs/50, docs/75)",
   "keywords": "epd, driver, e-ink",
   "repository": {
     "type": "git",

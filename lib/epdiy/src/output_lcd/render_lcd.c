@@ -7,6 +7,7 @@
 
 #include <rom/cache.h>
 #include <esp_log.h>
+#include <esp_timer.h>
 
 #include "render_lcd.h"
 #include "epd_board.h"
@@ -80,7 +81,14 @@ void lcd_do_update(RenderContext_t *ctx) {
         xTaskNotifyGive(ctx->feed_tasks[xPortGetCoreID()]);
 
         // transmission is started in renderer threads, now wait util it's done
-        xSemaphoreTake(ctx->frame_done, portMAX_DELAY);
+        // **Amb termini** (1.1.21): si el perifèric LCD s'ha parat, el `frame_done` no arriba mai i aquesta espera morta deixa el torn
+        // del nucli bloquejat per sempre —la placa no es reinicia i tampoc no fa res—. Vuit segons és molt més del que dura qualsevol
+        // fase d'aquesta forma d'ona, i el que queda és un fotograma perdut que es diu al registre (docs/50, docs/95).
+        if (xSemaphoreTake(ctx->frame_done, pdMS_TO_TICKS(8000)) != pdTRUE) {
+            printf("epd_lcd: the frame did not finish, and the glass stops here\n");
+            ctx->error |= EPD_DRAW_EMPTY_LINE_QUEUE;
+            break;
+        }
 
         for (int i = 0; i < NUM_RENDER_THREADS; i++) {
             xSemaphoreTake(ctx->feed_done_smphr[i], portMAX_DELAY);
@@ -115,6 +123,11 @@ void epd_push_pixels_lcd(RenderContext_t *ctx, short time, int color) {
 }
 
 #define int_min(a, b) (((a) < (b)) ? (a) : (b))
+
+// **Quant pot trigar una línia a tenir el seu torn** (1.1.21): una fase d'aquesta forma d'ona són mil·lisegons, no segons, i dos segons
+// volen dir que el perifèric LCD ha deixat de buidar la cua. És el termini que converteix un `Task watchdog` etern en un fotograma
+// perdut (docs/50, docs/95).
+#define kStuckFrameUs (5000 * 1000)
 __attribute__((optimize("O3")))
 void IRAM_ATTR lcd_calculate_frame(RenderContext_t *ctx, int thread_id) {
     uint8_t* input_line = ctx->feed_line_buffers[thread_id];
@@ -164,6 +177,11 @@ void IRAM_ATTR lcd_calculate_frame(RenderContext_t *ctx, int thread_id) {
             (ctx->drawn_lines != NULL &&
              !ctx->drawn_lines[l - area.y])) {
             uint8_t *buf = NULL;
+            // **Un fotograma encallat no pot girar per sempre** (1.1.21): aquest bucle espera que el ISR del LCD buidi la cua i, si el
+            // perifèric s'ha parat, no hi ha res que el desperti —el fil gira a la prioritat màxima, la IDLE no corre i la placa entra
+            // en `Task watchdog` cada cinc segons fins que es reinicia a mà—. Amb un termini, el que passa és que el fotograma es dóna
+            // per perdut i la placa segueix (docs/50, docs/95).
+            int64_t spins_from = esp_timer_get_time();
             while (buf == NULL) {
                 // break in case of errors
                 if (ctx->error & EPD_DRAW_EMPTY_LINE_QUEUE) {
@@ -171,6 +189,12 @@ void IRAM_ATTR lcd_calculate_frame(RenderContext_t *ctx, int thread_id) {
                     lq_reset(lq);
                     return;
                 };
+                if ((esp_timer_get_time() - spins_from) > kStuckFrameUs) {
+                    printf("epd_lcd: the frame is stuck (1): %d of %d lines\n", ctx->lines_consumed, ctx->lines_total);
+                    ctx->error |= EPD_DRAW_EMPTY_LINE_QUEUE;
+                    lq_reset(lq);
+                    return;
+                }
 
                 buf = lq_current(lq);
             }
@@ -187,6 +211,7 @@ void IRAM_ATTR lcd_calculate_frame(RenderContext_t *ctx, int thread_id) {
         lp = (uint32_t *)ptr;
 
         uint8_t *buf = NULL;
+        int64_t spins_from = esp_timer_get_time();
         while (buf == NULL) {
             // break in case of errors
             if (ctx->error & EPD_DRAW_EMPTY_LINE_QUEUE) {
@@ -194,6 +219,12 @@ void IRAM_ATTR lcd_calculate_frame(RenderContext_t *ctx, int thread_id) {
                 printf("on err 2: %d %d\n", ctx->lines_prepared, ctx->lines_consumed);
                 return;
             };
+            if ((esp_timer_get_time() - spins_from) > kStuckFrameUs) {
+                printf("epd_lcd: the frame is stuck (2): %d of %d lines\n", ctx->lines_consumed, ctx->lines_total);
+                ctx->error |= EPD_DRAW_EMPTY_LINE_QUEUE;
+                lq_reset(lq);
+                return;
+            }
 
             buf = lq_current(lq);
         }

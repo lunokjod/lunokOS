@@ -31,6 +31,7 @@
 
 #include "board/identity.h"
 #include "esp32/backlight.h"
+#include "esp32/web.h"
 #include "esp32/bm8563.h"
 #include "esp32/caps.h"
 #include "esp32/clock.h"
@@ -880,6 +881,10 @@ class T5Platform : public IPlatform {
   bool expander_line_armed_ = false;
   std::unique_ptr<Backlight> backlight_;
   bool backlight_tried_ = false;
+  // **L'anunci d'aquesta placa a la xarxa** (1.1.9, l'amo: *«MDNS PER TOTES LES PLAQUES QUE TINGUIN WIFI»*): la classe és la
+  // mateixa a totes les bandes d'ESP32 i el que decideix si hi és és `LUNOK_MDNS` i el capçol del component; una placa que no el
+  // declari rep `nullptr` i el nucli no ofereix la taula `mdns` a cap app (docs/30, docs/47, docs/50).
+  IMdns* mdns() override { return esp32_mdns(); }
 };
 
 T5Platform g_platform;

@@ -7424,9 +7424,32 @@ bool the_page_in_front_can_be_left() { return g_app_alive && !app_in_front_is_a_
 // el que és: **la tornada hereta** la consola de la pàgina que ha marxat (una cadena de pàgines és una sola sessió) i **l'arrencada la deixa
 // al prompt** (una placa que acaba d'engegar no té ningú escrivint-hi). Les dues coses es diuen aquí perquè aquesta funció és l'única que sap
 // quina de les dues portes és (docs/30, docs/50).
-bool start_the_home_page(bool card, Wire wire) {
+// **La pàgina de casa que aquesta placa pot obrir de debò** (1.1.19): la memòria guarda el nom que una persona va triar, i una
+// placa que canvia de feina —o una targeta fora del seu lloc— deixa aquell nom apuntant a res: el boot es quedava amb una línia al
+// registre i el prompt, que en una placa sense cable és un vidre sense pàgina. **El nom de sèrie del build és el que aquesta placa
+// ha de fer**, o sigui que és ell qui respon; **la memòria no es reescriu** (el nom de la persona torna a manar el dia que la
+// seva app hi torni a ser), i una placa que no té ni el seu nom de sèrie es queda sense pàgina com sempre (docs/30, docs/40).
+const char* the_home_that_opens() {
+  static char said[40] = {0};
   const char* home = cfg::home_app();
-  if (home == nullptr || home[0] == '\0') return false;
+  if (home == nullptr || home[0] == '\0') return nullptr;
+  apps::Entry entry;
+  if (apps::read(home, entry)) return home;
+  const char* fallback = cfg::home_default();
+  if (fallback == nullptr || fallback[0] == '\0' || strcmp(fallback, home) == 0) return nullptr;
+  if (!apps::read(fallback, entry)) return nullptr;
+  // **Es diu una vegada i prou**: l'arrencada pregunta el mateix nom dues vegades —la línia de la cua i la pàgina— i dues línies
+  // d'avis per la mateixa cosa semblen dues averies (docs/30).
+  if (strcmp(said, home) != 0) {
+    snprintf(said, sizeof said, "%s", home);
+    log_printf(pal::kLogWarn, "HOME", "%s is not on this board; the page of the start is %s", home, fallback);
+  }
+  return fallback;
+}
+
+bool start_the_home_page(bool card, Wire wire) {
+  const char* home = the_home_that_opens();
+  if (home == nullptr) return false;
   AStart start;
   start.id = home;
   start.card = card;
@@ -7591,14 +7614,10 @@ bool deep_sleep(const char* reason) {
 // ja té la imatge del boot (0.179.33)—, o sigui que la comanda `home` és la que arrenca l'app de `cfg home` **sense targeta i al darrere del
 // prompt**, que és exactament el que l'arrencada feia amb `start_app(home, /*splash=*/false)` i el que un `run … &` no sabia dir (docs/30, docs/40).
 bool ask_for_the_home_app() {
-  const char* home = cfg::home_app();
-  if (home == nullptr || home[0] == '\0') return false;
-  // **I la pregunta que l'arrencada feia abans de cridar `run_app` es torna a fer aquí** (0.190.250): a name that is not on the disk is a
-  // line in the log and the prompt —«no app 'x' on this disk; the prompt is yours»— and that line was the boot's, because the boot was the one
-  // that knew the name. Ara qui sap el nom és aquesta porta, o sigui que la comprovació és seva: `apps::read` recorre el mateix llistat que
-  // `run_app` i no construeix cap intèrpret, i el que no hi és es diu aquí i no tres torns més tard al cable (docs/30, docs/40, docs/50).
-  apps::Entry entry;
-  if (!apps::read(home, entry)) return false;
+  // **El nom que respon és el que aquesta placa pot obrir** (1.1.19): `the_home_that_opens` és l'única porta que decideix entre el
+  // nom desat i el de sèrie del build, i la diu dues vegades el mateix dia —aquí, per a la línia de la cua, i a `start_the_home_page`,
+  // per a la pàgina— (docs/30, docs/40, docs/50).
+  if (the_home_that_opens() == nullptr) return false;
   // **I prou**: el que queda és una línia a la cua. **No hi ha camí de tornada** (0.190.250): la 0.190.249 tenia un `run_app` directe per si
   // la cua refusava, i era codi mort —a l'arrencada la cua és buida i la fan abans que la shell—, o sigui que una porta que no pot passar mai
   // i que, si passés, arrencaria l'app **dins del `boot`**, que és exactament el que aquesta funció existeix per no fer (docs/30, docs/50).
@@ -7910,7 +7929,7 @@ bool command_cfg(const char* argument) {
       "usage: cfg [auto|sd|littlefs|keyboard [<id>]|boot [<word>]|home [<id>|none]|tz [<offset>]|lock [<id>|none]|"
       "dst [on|off]|week [monday|sunday]|sort [on|off]|turn [<instructions>]|freq [<mhz> on|off]|"
       "settings [<id>|none]|lockon [on|off]|lockafter [5|10|15]|idle [5|10|15]|nap [on|off]|wifi [on|off]|gpssync [on|off]|"
-      "bt [on|off]|cursor delay [<ms>]]\r\n";
+      "bt [on|off]|camera idle [0|30|60|120|300]|cursor delay [<ms>]]\r\n";
   char words[3][kWordCap];
   size_t count = 0;
   if (!read_words(argument, words, 3, count)) return false;
@@ -7954,11 +7973,55 @@ bool command_cfg(const char* argument) {
     return true;
   }
 
+  // **`cfg camera idle [<s>]`** (1.1.1, docs/47): quan s'adorm el sensor de la càmera. Zero és «mai», i els altres són segons de
+  // quietud: és el que la cel·la de la TimerCamera paga quan una càmera es queda encesa mirant una paret (docs/30, docs/75).
+  if (strcmp(words[0], "camera") == 0) {
+    if (count >= 2 && strcmp(words[1], "idle") != 0) {
+      usage_out("usage: cfg camera idle [0|30|60|120|300]\r\n");
+      return false;
+    }
+    if (count == 3) {
+      char* stop = nullptr;
+      const long asked = strtol(words[2], &stop, 10);
+      if (stop == words[2] || (stop != nullptr && *stop != '\0') || asked < 0 || asked > 65535) {
+        usage_out("usage: cfg camera idle [0|30|60|120|300]\r\n");
+        return false;
+      }
+      const bool kept = cfg::set_camera_idle_seconds(static_cast<uint16_t>(asked));
+      if (cfg::camera_idle_seconds() != static_cast<uint16_t>(asked)) {
+        out("cfg: the camera sleeps after 0, 30, 60, 120 or 300 seconds without being asked\r\n");
+        return false;
+      }
+      out("settings: the camera sleeps after ");
+      out_num(cfg::camera_idle_seconds());
+      out(" s of quiet");
+      if (cfg::camera_idle_seconds() == 0) out(" (never)");
+      newline();
+      if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
+      return true;
+    }
+    const uint32_t seconds = cfg::camera_idle_seconds();
+    out("settings: the camera sleeps after ");
+    out_num(seconds);
+    out(seconds == 0 ? " s (never: the sensor stays on)" : " s of quiet");
+    newline();
+    out("usage: cfg camera idle [0|30|60|120|300]\r\n");
+    return true;
+  }
+
   if (count == 2) {
     // **The app that comes up with the board** (0.119.0): it is checked against the door of the apps, which is what
     // knows whether there is such an app on this board, so a typo is refused here and not discovered at the next
     // restart. `none` is the word that puts the prompt back (docs/30, docs/40).
     if (strcmp(words[0], "home") == 0) {
+      // **Una banda amb el nom fixat no accepta el canvi, i el que es diu és el motiu** (1.1.22): el que la persona demana no es
+      // farà a la propera arrencada, i una comanda que diu «fet» quan no ho està és pitjor que una que no toca res (docs/30, docs/40).
+      if (cfg::home_app_is_the_builds()) {
+        out("cfg: this board starts ");
+        out(cfg::home_default());
+        out(" and its store is not asked (`LUNOK_HOME_FIXED`)\r\n");
+        return false;
+      }
       if (strcmp(words[1], "none") == 0) {
         const bool kept = cfg::set_home_app(nullptr);
         out("settings: home none (the prompt)\r\n");
@@ -10506,8 +10569,11 @@ void run_a_line(const char* text) {
     prompt();
     return;
   }
-  // **Una app que viu al cable rep les línies**, i la seva consola és qui ha de dir què en fa (docs/30).
-  if (g_app_alive && !g_app_detached) {
+  // **Una app que viu al cable rep les línies**, i la seva consola és qui ha de dir què en fa (docs/30). **Però només si les llegeix**
+  // (1.1.20): una app que no té cap `console.read()` esperant no se les queda —el camí de `finish_console_line` les llençava i el port
+  // quedava ecos sense comandes, que és el que passava amb la càmera corrent—, o sigui que el que la persona escriu torna a ser del
+  // sistema (docs/30, docs/50).
+  if (g_app_alive && !g_app_detached && luabind::console_takes_lines()) {
     luabind::feed_console(text, len);
     luabind::feed_console("\n", 1);
     prompt();
@@ -10517,7 +10583,10 @@ void run_a_line(const char* text) {
   char line[128];
   snprintf(line, sizeof line, "%s", (text != nullptr) ? text : "");
   if (line[0] != '\0') execute(line);
-  if ((!g_app_alive || g_app_detached) && !g_choosing && !native_running() && !g_log_follow) prompt();
+  // **El prompt torna si el port és de la persona** (1.1.20): una app enganxada que llegeix el consola el té ella, i una que no el
+  // llegeix no pot deixar la línia sense resposta (docs/30, docs/50).
+  const bool the_wire_is_the_persons = !g_app_alive || g_app_detached || !luabind::console_takes_lines();
+  if (the_wire_is_the_persons && !g_choosing && !native_running() && !g_log_follow) prompt();
 }
 
 void take_a_line(const char* text) {
@@ -10573,7 +10642,10 @@ void feed(const char* data, size_t len) {
   // the one that gets the lines (docs/30). The shell sees nothing of this.
   // **Unless the app is detached** (0.160.0): `run x &` gave the console back to the shell, so the lines are the
   // shell's and the app never sees them (docs/30).
-  if (g_app_alive && !g_app_detached) {
+  // **I si l'app no llegeix el consola, tampoc** (1.1.20, i és el que deixava el port mort amb la càmera corrent): unes lletres que
+  // `finish_console_line` no té a qui donar es perdien —el port feia l'eco i res més, ni un `ls` ni un `reboot`—, o sigui que la
+  // línia és de la persona quan l'app no hi està llegint, i torna a ser de l'app el moment que en demani una (docs/30, docs/50).
+  if (g_app_alive && !g_app_detached && luabind::console_takes_lines()) {
     luabind::feed_console(data, len);
     return;
   }

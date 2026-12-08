@@ -29,6 +29,55 @@ Model model_of(const char* name) {
   const bool paper = (name != nullptr) && strcmp(name, "m5stack-paper") == 0;
   const bool matrix = (name != nullptr) && strcmp(name, "m5stack-atom-matrix") == 0;
   const bool tkoala = (name != nullptr) && strcmp(name, "ttgo-t-koala") == 0;
+  const bool timercam = (name != nullptr) && strcmp(name, "m5-timer-camera-f") == 0;
+  if (timercam) {
+    // **La TimerCamera-F** (1.0.20): a status LED, a cell it reads, the latch of its own supply and a clock chip with a
+    // coin cell behind it. No glass, no finger, no key the firmware can read, no card slot — **i una càmera des de l'1.1.0**:
+    // the door exists now, and a model that did not have one would be a board nobody can buy (docs/47, docs/50, docs/85).
+    out.lights = 1;
+    out.camera = true;
+    out.keys = 0;
+    out.imu = false;
+    out.env = false;
+    // The chip's radio: this band carries NimBLE like the ATOM's, and the model says so because an app asks
+    // `bt.available()` before offering a keyboard (docs/50, docs/85).
+    out.bt = true;
+    // Escala com tota placa que no sigui un ATOM, i dorm: **el seu son profund és una apagada de debò**, amb el rellotge de
+    // tornada, com el del Paper i no com el de la T5S3 —el pany del GPIO33 és el corrent i la BM8563 és la porta de tornada—,
+    // o sigui que la política d'oci també hi pot comptar (docs/50, docs/60, docs/85).
+    out.dfs = true;
+    out.deep_sleep_is_a_power_off = true;
+    out.sleeps_on_idle = true;
+    out.sleeps = true;
+    out.wakes = "timer, clock";
+    out.glass = false;
+    out.touch = false;
+    // **La cel·la darrere el divisor del fabricant, i no un comptador de coulombs**: the board answers a voltage and
+    // nothing else, o sigui que `counts_the_charge` queda fals com al Paper (docs/50, docs/85).
+    out.gauge = true;
+    out.counts_the_charge = false;
+    out.slot = false;
+    out.fram = false;
+    // **La BM8563 amb la pila al darrere, i el corrent a la mà**: the same clock chip as the Paper and the same power
+    // circuit that its alarm turns back on, o sigui que `powers_off` és cert: baixar el pany és apagar-se (docs/50, docs/60).
+    out.keeps_the_hour = true;
+    out.clock_chip = "BM8563";
+    out.cell_mah = 270;
+    out.powers_off = true;
+    out.keys_wake = false;
+    out.heap_kb = 320;
+    out.psram_chip_kb = 8192;
+    out.psram_kb = 4096;
+    // **L'heap de l'ATOM i la PSRAM del Paper**, que és el mateix xip i la mateixa finestra: ningú ha pres els números
+    // d'aquesta placa en una placa de debò, i docs/95 té la comanda i aquesta parella es canvia el dia que hi siguin (docs/75, docs/85).
+    out.free_heap_bytes = 338864;
+    out.extra_free_bytes = 4095u * 1024u;
+    out.app_limit_kb = 4096;
+    out.disk_bytes = 0x160000;  // the littlefs partition of partitions.csv
+    // **La imatge d'aquesta banda, mesurada el 7/12**: el `firmware.bin` de l'entorn `m5-timer-camera-f-idf` (docs/85).
+    out.boot_image_bytes = 1881840;
+    return out;
+  }
   if (paper) {
     // Three keys on the dial, no light, no sensor, and the extra memory the board really carries:
     // the gauge, the card slot, the FRAM and the clock chip with a coin cell behind it (docs/50).

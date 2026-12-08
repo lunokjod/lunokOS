@@ -1,5 +1,28 @@
 # 50 · HAL i plaques
 
+### La càmera, el servidor web i l'mDNS (1.1.0, docs/47)
+
+Tres interfícies noves al HAL, totes amb la regla de sempre —**una placa que no la té contesta `nullptr` i la capacitat no
+s'encén**—:
+
+- **`ICamera`** (`hal/camera.h`): un sensor que dona **un fotograma cedit i no copiat** (`camera_frame` + `camera_release`), els
+  seus comandaments per nom (`CameraKnob`, la taula única de docs/47) i el `camera_sleep` que l'apaga per no buidar la cel·la. La
+  cablada dels setze pins és de la placa (`CameraWiring`, `esp32_camera_with`), i el driver és el component oficial
+  `espressif/esp32-camera` (docs/80).
+- **`IWebServer`** (`hal/web.h`): el servei, amb el **porter** del nucli (`web_set_handler`) cridat a la tasca del servidor, i el
+  **pompat** (`web_park`/`web_take`/`web_answer`) per a les rutes que contesta el torn de l'app. A la placa és `esp_https_server`
+  amb `CONFIG_ESP_HTTPS_SERVER_ENABLE`; a l'emulador, un socket del host (docs/85).
+- **`IMdns`** (`hal/mdns.h`): el nom d'aquesta placa a la xarxa local, un servei amb el seu TXT (quatre parells com a molt) i la
+  pregunta de qui hi ha. A la placa és el component `espressif/mdns`; a l'emulador, un registre.
+
+I dues portes més a `INet`: **`wifi_ip`/`wifi_rssi`**, que és on és la placa i amb quin senyal (el que una càmera publica quan
+l'mDNS no arriba). **El punt d'accés no hi és encara** —amo: *«farem l'ap també.... pero no ara»*—: serà `ap_start/ap_stop/ap_ip/
+ap_clients` i el mode `WIFI_MODE_APSTA` que la provisió ja fa servir.
+
+**El nom de la placa** surt d'un sol lloc: `hal::the_board_name()` (els dos darrers bytes de l'eFuse del Bluetooth) i el que fa
+que `sys.name()`, l'mDNS i el teclat de Bluetooth diguin tots el mateix. El HAL d'ESP32 el instal·la a `esp32_caps()`, que és per
+on passa tota banda del xip.
+
 ## Dues capes de sota, no una
 
 - **HAL** (*Hardware Abstraction Layer*): els **dispositius**. Rellotge, discs, xarxa, energia, llum,
@@ -204,6 +227,53 @@ més. Aquesta placa **no té FRAM**, i el camí que el Paper fa servir —«si n
 li donava a `/fram` la targeta sencera: una memòria crua que no hi existeix, amb els fitxers d'algú sota un
 nom que promet 256 bytes. `storage()` respon cada muntatge pel seu nom i torna `nullptr` per a la resta, o
 sigui que `ls /` i `mounts` no ensenyen ni `fram` ni res que la placa no tingui (docs/70).
+
+### Una pàgina sencera en `gl16` i el gos de les tasques (1.1.21)
+
+El que la placa va ensenyar: una pintada de pàgina sencera en setze grisos (`[I][UI] paint 0,0 540x892 mode 3 gl16`) i, al darrere,
+`task_wdt: Task watchdog got triggered … CPU 0: epd_prep, CPU 1: epd_prep`, una i una altra cada cinc segons.
+
+No era cap encallament: **els dos fils `epd_prep` d'epdiy giren a la prioritat més alta mentre escriuen un fotograma** —és com el
+perifèric LCD demana les línies— i la tasca IDLE dels dos nuclis no corre mentre dura. Una pàgina sencera en `gl16` en aquest vidre
+són de l'ordre de deu segons, o sigui que el gos de cinc segons hi cau sempre. Dues coses:
+
+- **`CONFIG_ESP_TASK_WDT_TIMEOUT_S=30` en aquesta banda** (`sdkconfig.defaults.lilygo-t5s3-idf`), el número que la càmera ja tenia.
+  No és `PANIC`: el gos parla i la placa no es reinicia. Segueix vigilant un encallament de debò, que duraria molt més.
+- **I epdiy té ara el seu propi termini** (`lib/epdiy/src/output_lcd/render_lcd.c`): cinc segons esperant el torn d'una línia i vuit
+  esperant el fotograma. Abans, si el perifèric s'aturava de debò, els fils giraven per sempre i l'espera del fotograma era
+  `portMAX_DELAY`: el que quedava era una placa morta que només sortia reiniciant. Ara el fotograma es dóna per perdut, es diu al
+  registre i el sistema continua.
+- **I el corrent del panell no baixa a mig pintar** (`Epd47::painting_`): `poll()` talla les tensions quan fa dos segons que el vidre
+  calla, i una pintada llarga no pot quedar-se sense rails pel camí.
+
+### La M5Stack TimerCamera-F, la primera placa amb càmera (1.0.20)
+
+**No és cap placa de la plataforma**: és `boards/m5-timer-camera-f.json`, un ESP32-D0WDQ6-V3 amb **4 MB de flaix
+QIO a 40 MHz i 8 MB de PSRAM QSPI** (el xip en mapeja quatre), perquè el mòdul no és cap dels que la plataforma
+porta amb PSRAM. La identitat és `m5-timer-camera-f` i el HAL és `lib/hal_timercam/`, i tot el que aquesta banda
+afegeix surt **del full del fabricant** (`docs.m5stack.com/en/unit/TimerCamera-F`, la seva taula PinMap, l'esquemàtic
+`Sch_M5TimerCAM` i la seva pròpia llibreria `m5stack/TimerCam-arduino`): res no és una mesura d'aquesta taula.
+
+- **El pany de l'alimentació és GPIO33 i el firmware l'ha d'aguantar**: la cel·la arriba al xip per un latch, i el
+  HAL el posa alt al constructor de la plataforma —abans de `app_main`— i el baixa només per apagar-se. Una placa
+  que arrenca i no el posa s'apaga tota sola als dos segons de treure el cable (docs/50).
+- **El llum d'estat és GPIO2**, una LED plana com la del T-Koala: `led_count()` 1, `led_max()` 255 i el color es perd
+  perquè el maquinari no en té.
+- **La cel·la va darrere el divisor del fabricant** (GPIO38, ADC1 canal 2): la seva llibreria dona la tensió com
+  `raw_to_voltage(raw) / 0.661`, o sigui que el divisor és **1000/661** i no el doble d'una placa qualsevol —amb dos,
+  la pàgina de la bateria diria un terç més del que hi ha—. `BatteryPins` va guanyar el divisor per això (docs/50).
+- **El rellotge és una BM8563 amb pila al darrere**, al seu propi I2C (**SCL GPIO14 i SDA GPIO12**, que no són els del
+  port HY2.0), i és el que fa que l'hora sobrevisqui al cable. El seu `INT` va al circuit d'alimentació i no a cap
+  GPIO, com al Paper: **el son profund d'aquesta placa és una apagada de debò** i el que la torna a engegar és el xip
+  del rellotge amb l'hora que se li ha armat (docs/60).
+- **No hi ha vidre, ni dit, ni tecla, ni ranura**: `display()`, `input()`, `imu()` i el muntatge `/sd` tornen
+  `nullptr`, i la manera de parlar-hi és la consola per la UART0 amb el pont FTDI de la placa.
+- **La càmera no es condueix**: aquest sistema no té cap porta de càmera —ni `ICamera` a `hal/hal.h`, ni taula
+  `camera` a Lua, ni cap app que dispari—, i el que hi ha és el camí del sensor escrit al HAL (SIOC G23, SIOD G25,
+  XCLK G27, VSYNC G22, HREF G26, PCLK G21, D0 G32, D1 G35, D2 G34, D3 G5, D4 G39, D5 G18, D6 G36, D7 G19, RESET G15,
+  sense PWDN) perquè el dia que la porta existeixi no comenci endevinant (docs/50, docs/90).
+- **Qui hi corre**: `luaperf` (mesura i escriu al cable) i `rainbow` (el llum). Tota la resta d'apps demana `display`
+  al manifest i el sistema les hi refusa abans de fer cap VM (docs/40).
 
 ## El llum
 
@@ -4556,3 +4626,12 @@ Els detalls de cada mentida són a `85 · Emulador`.
 - Una lectura de maquinari no es repeteix en bucle dins d'una crida: si el xip no respon, es diu.
 - Un controlador no decideix **què** s'ha de fer amb el maquinari; això és del nucli. El driver diu què
   pot fer i quant costa.
+
+## L'mDNS, a tota banda amb ràdio (1.1.9)
+
+L'amo: *«MDNS PER TOTES LES PLAQUES QUE TINGUIN WIFI»*. **No és maquinari nou i no és cap peça per banda**: el component
+`espressif/mdns` viatja al projecte i el que cada entorn declara amb `-DLUNOK_MDNS=1` és que l'engega. `esp32_mdns()` el dona
+només si el capçol hi és (`__has_include(<mdns.h>)`), o sigui que una banda que no el declari no trenca res: el que fa és
+**no oferir** la taula `mdns` a Lua, i una app que la demani al manifest es refusa amb el seu motiu (`needs the mDNS
+announcement, which this band does not carry (LUNOK_MDNS)`), que és el que va passar amb l'app `cameras` al T5S3 abans
+d'aquesta línia (docs/30, docs/40).

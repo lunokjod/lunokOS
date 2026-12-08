@@ -6,10 +6,14 @@
 // però una placa que ha decidit no dormir no les pot anunciar —`sys.caps()`, la política d'oci, el `sleep` del prompt i el commutador
 // dels ajustos llegeixen tots aquesta taula— (docs/50, docs/60).
 #include "board/identity.h"
+#include "esp32/board_name.h"
 
 namespace hal {
 
 Caps esp32_caps() {
+  // **El nom de debò** (1.1.0): el del teclat de Bluetooth, sense Bluetooth. Totes les bandes del xip passen per aquí en arrencar
+  // la plataforma, o sigui que és l'únic lloc on cal instal·lar-lo (docs/47).
+  set_board_name(&the_board_name);
   Caps caps;
   // The console is the UART of the chip, and the PAL is what writes to it.
   caps.add(kCapConsole);

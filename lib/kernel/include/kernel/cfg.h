@@ -59,6 +59,10 @@ const char* home_app();
 const char* home_default();
 // Keeps the name (`nullptr` or "none" clears it) and saves it. False when it could not be written.
 bool set_home_app(const char* id);
+// **Si el nom és del build i la memòria no hi té res a dir** (1.1.22): `-DLUNOK_HOME_FIXED=1` en una banda que neix per fer una
+// sola cosa —la càmera—, on la placa ha d'arrencar la seva app encara que la memòria digui un altre nom o `none`. El `cfg home`
+// ho pregunta per dir la veritat quan se li demana un canvi que no es farà (docs/30, docs/40, docs/47).
+bool home_app_is_the_builds();
 
 // **La pàgina que es posa a sobre quan la placa es bloqueja** (0.189.150): the app the system runs when the screen has to be
 // covered —the one of the Privacy tab, `device_lock` of series—, the switch that says whether it is used at the start and
@@ -103,6 +107,12 @@ uint16_t idle_seconds();
 uint16_t idle_default();
 int64_t idle_quiet_ms();
 bool set_idle_seconds(uint16_t seconds);
+
+// **Quan s'adorm el sensor de la càmera** (1.1.1, docs/47): zero és mai i la resta són segons de quietud abans d'apagar el sensor
+// (0, 30, 60, 120 o 300). És una preferència de la placa i no de l'app: el que la paga és la cel·la, i una càmera que fa fotos cada
+// mitja hora no ha de tenir el sensor encès entremig (docs/30, docs/75).
+uint16_t camera_idle_seconds();
+bool set_camera_idle_seconds(uint16_t seconds);
 
 // **Si la placa s'adorm sola** (0.190.5, l'amo: *«On es l'opció a Settings per desactivar-ho?»*): the idle policy of law 9 —the board
 // powers itself off until its next alarm when nobody has touched it for ten seconds— is a setting and not a law of physics, because

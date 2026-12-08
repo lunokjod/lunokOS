@@ -29,6 +29,11 @@
 // **I el so per ràdio, que també té el seu vocabulari** (0.200.75): un aparell a l'aire, un to que s'envia, i un estat que és
 // d'una connexió i no d'una xarxa (docs/30, docs/50).
 #include "hal/a2dp.h"
+// **I la càmera, el servidor web i l'mDNS** (1.1.0): tres vocables seus, o sigui que viuen en capçaleres seves i aquí només
+// s'inclouen perquè `IPlatform` els ha de poder nomenar (docs/47, docs/50).
+#include "hal/camera.h"
+#include "hal/mdns.h"
+#include "hal/web.h"
 
 namespace hal {
 
@@ -71,7 +76,11 @@ enum Capability : uint32_t {
   // la posició. És una capacitat i no una suposició pel mateix motiu que la ràdio —el mòdul és opcional i la mateixa placa en porta
   // dos de possibles—, o sigui que una pàgina que ensenya el cel ha de poder dir «aquesta placa no mira el cel» en comptes de
   // dibuixar un mapa buit que sembla una antena tancada (docs/30, docs/50).
-  kCapGps = 1u << 21
+  kCapGps = 1u << 21,
+  // **La càmera** (1.1.0): una placa amb un sensor DVP soldat i un driver que en sap treure un JPEG. És una capacitat i no una
+  // suposició pel mateix motiu que el GPS, i el dia que una altra placa porti càmera no ha de canviar res més que la seva
+  // resposta (docs/30, docs/47, docs/50).
+  kCapCamera = 1u << 22
 };
 
 struct Caps {
@@ -266,6 +275,18 @@ struct HttpOpts {
   // d'un servidor de mitjans i el que un comandament necessita; una ordre amb cos no l'ha demanada ningú i no hi és
   // (docs/30, docs/50).
   bool post = false;
+  // **El certificat amb què s'ha de parlar, si qui demana el té** (1.1.7, docs/47): un servidor amb un certificat autosignat —la
+  // càmera d'aquest sistema— no és sota cap autoritat i el paquet del build el refusa, que és el que ha de fer. El que sí que es
+  // pot fer és dir quin certificat s'espera: el client verifica la sessió **contra aquest PEM i contra cap altre**, o sigui que
+  // el xifrat deixa de ser una promesa i el nom del servidor no cal ni comprovar-lo. `nullptr` és el camí de sempre, amb les
+  // autoritats del build (docs/30, docs/50).
+  const char* cert_pem = nullptr;
+  // **O cap comprovació del certificat, i llavors el que queda és el xifrat** (1.2.5): la càmera d'aquest sistema té un certificat
+  // autosignat que cap autoritat avala, i el client no en pot validar l'origen. `insecure` diu que s'accepta el que el servidor
+  // doni —**la connexió segueix xifrada**, la clau i la foto no viatgen en clar— i el que es perd és saber que el servidor és qui
+  // diu ser. `cert_pem` és el contrari: el certificat que s'espera, i aleshores la sessió es verifica contra ell. Si tots dos hi
+  // són, mana `cert_pem` (docs/30, docs/47).
+  bool insecure = false;
 };
 
 // Why a page did not arrive, said as a cause and not as a word: the code an app
@@ -336,6 +357,18 @@ class INet {
   virtual bool wifi_radio_on() { return false; }
   virtual bool wifi_radio_off() { return false; }
   virtual bool wifi_radio_is_on() const { return false; }
+
+  // **L'adreça que la xarxa li ha donat** (1.1.0, docs/47): una placa connectada a una WiFi no la sap abans que el DHCP li digui, i una
+  // app que ha de publicar on és —una càmera que algú altre ha d'anar a buscar— la necessita en text, `192.168.1.42`. False quan no
+  // hi ha xarxa (docs/50).
+  virtual bool wifi_ip(char* out, size_t cap) {
+    (void)out;
+    (void)cap;
+    return false;
+  }
+  // El senyal de la xarxa on és, en dBm. Zero vol dir que no n'hi ha, i zero no és un número que una pàgina pugui ensenyar com si
+  // fos una mesura (docs/30, docs/47).
+  virtual int32_t wifi_rssi() const { return 0; }
 
   // Scanning the networks around, without waiting for the radio: start it, ask
   // whether it is done in every turn, and then how many it found (docs/50).
@@ -1506,6 +1539,13 @@ class IPlatform {
   // **I la ràdio que envia so** (0.200.75): null on tota placa que no porti l'A2DP al seu build, o sigui a totes menys la de
   // l'ATOM Lite amb Bluedroid (docs/50, docs/80).
   virtual IA2dp* a2dp() { return nullptr; }
+  // **I el sensor de la imatge** (1.1.0): `nullptr` és el que ha de dir una placa sense càmera, i el que fa que `kCapCamera`
+  // no s'encengui (docs/47, docs/50).
+  virtual ICamera* camera() { return nullptr; }
+  // **I el servei web i l'mDNS** (1.1.0): no són maquinari, són pila de xarxa, i per això no són una `kCap*`. Null on el build
+  // no els porta, que és el que una app ha de poder preguntar abans de muntar un servidor (docs/47, docs/50).
+  virtual IWebServer* web() { return nullptr; }
+  virtual IMdns* mdns() { return nullptr; }
   virtual IPower* power() = 0;
   virtual ISurface* display() = 0;
   virtual ILed* led() = 0;
@@ -1538,6 +1578,14 @@ class IPlatform {
   // an emulator that is paying for it, scaled by `power()->cpu_mhz()` (docs/85).
   virtual uint32_t simulated_instruction_ns() { return 0; }
 };
+
+// **El nom amb què aquesta placa es presenta al món** (1.1.0, docs/47): el mateix que fa servir el teclat de Bluetooth
+// (`lunokOS-A1B2`, dels dos últims bytes de l'eFuse) i el que una app ensenya a la URL d'una càmera. **No és cap preferència i
+// no es desa enlloc**: hi ha un sol nom per placa i el dona el xip. El HAL d'ESP32 l'instal·la en arrencar la plataforma i una
+// banda que no digui res contesta el nom de la placa de `platformio.ini`, que és la veritat d'un build que no sap res més.
+using BoardNameFn = void (*)(char* out, size_t cap);
+void set_board_name(BoardNameFn fn);
+void board_name(char* out, size_t cap);
 
 // Implemented once per board library (hal_atom, hal_emulator).
 IPlatform& platform();

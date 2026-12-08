@@ -176,6 +176,11 @@ lib/
                         i cap sensor (docs/50)
   hal_tkoala/           el que és del T-Koala: el LED de GPIO5, la targeta
                         als pins HSPI i el PSRAM del WROVER-B
+  board_timercam/       la identitat de la M5 TimerCamera-F: "m5-timer-camera-f",
+                        un LED d'estat, cap vidre i cap tecla (docs/50)
+  hal_timercam/         el que és de la TimerCamera-F: el LED de GPIO2, el pany
+                        del corrent a GPIO33, la cel·la de GPIO38 i la BM8563
+                        del darrere, amb el son que és una apagada (docs/50)
   hal_emulator/         implementació per al PC (inclou main() de l'emulador);
                         mateixes capçaleres, i la identitat respon el model que
                         se li ha dit (`--board`, docs/85)
