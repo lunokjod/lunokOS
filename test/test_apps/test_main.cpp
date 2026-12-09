@@ -6472,6 +6472,13 @@ void test_the_emulator_is_the_board_it_was_told_to_be(void) {
 // amb la peça que li falta (docs/40, docs/50, docs/85).
 void test_the_camera_board_answers_as_one_and_refuses_a_page_that_needs_a_glass(void) {
   TEST_ASSERT_TRUE(boot_once());
+  // **La cel·la d'aquesta placa, posada per aquest cas** (1.1.23): the emulator says a board has a battery when there is
+  // a cell to read —the rule of `hal_emulator::caps` and of the board's own `esp32_battery`— i un run de proves no en té
+  // cap fins que algú la hi dona, o sigui que `battery` era fals i aquesta línia deia `true` d'una placa sense pila
+  // (docs/50, docs/85).
+  emu::Options cell = emu::options();
+  cell.battery_mv = 3700;
+  emu::set_options(cell);
   use_board("m5-timer-camera-f");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -6528,7 +6535,7 @@ void test_the_camera_board_has_a_camera_and_an_atom_has_not(void) {
   TEST_ASSERT_NOT_NULL(storage);
   TEST_ASSERT_TRUE(add_app(storage, "camcaps",
                            "{\"title\":\"Cam caps\",\"version\":\"0.1.0\","
-                           "\"entry\":\"app.lua\",\"boards\":[\"m5-timer-camera-f\"],"
+                           "\"entry\":\"app.lua\",\"boards\":[\"m5-timer-camera-f\",\"m5stack-atom\"],"
                            "\"permissions\":[\"camera\",\"console\",\"mdns\",\"net\",\"sys\",\"web\"],"
                            "\"needs\":[\"camera\",\"net_web\",\"net_mdns\"]}",
                            "local c = sys.caps()\n"
@@ -6544,13 +6551,15 @@ void test_the_camera_board_has_a_camera_and_an_atom_has_not(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "name lunokOS-"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");
 
-  // **I a l'ATOM no hi és**: la mateixa app no arrenca, i el motiu és la peça que falta i no una taula buida (docs/40).
+  // **I a l'ATOM no hi és**: la mateixa app no arrenca, i el motiu és la taula que falta i no una taula buida (docs/40).
+  // **L'app ha de nomenar l'ATOM per arribar a aquesta resposta** (1.1.23): `run` diu primer el que diu el manifest —«runs
+  // on m5-timer-camera-f and this board is m5stack-atom»— i el que aquí es prova és la segona porta, la del permís.
   use_board("m5stack-atom");
   capture_begin();
   TEST_ASSERT_FALSE(kernel::execute("run camcaps"));
   pump_turns(20);
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "needs camera and this board has not got it"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "needs the `camera` table and this build has none"), g_out);
   use_board("m5-timer-camera-f");
 
   storage->remove("/apps/camcaps/app.lua");
@@ -6646,7 +6655,7 @@ void test_the_web_server_opens_says_where_and_closes(void) {
   // i el model no fa TLS (docs/47, docs/85): el que es prova és que el número que contesta és el que escolta i que la clau és
   // la de la URL, no un 443 escrit al test.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "keys 43"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " port "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "port "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "poll 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stop true after false"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");

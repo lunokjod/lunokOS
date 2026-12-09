@@ -248,7 +248,26 @@ dita al fitxer i no un oblit.
 | `files` | `path` (la carpeta on era, amb el nom del muntatge a dins) i `page` (la pàgina d'aquella carpeta); **la tria no hi és** —una tria és una cosa que una persona està fent i la fila on era pot no existir quan la pàgina torna— i **els fitxers amagats tampoc**: són una decisió sobre mirar i viuen a `/cfg/files/settings.txt` (0.190.257) |
 | `password` | **res**: s'obre sempre tancada i la vista que hi ha darrere del pany no és una vista que es pugui tornar —la clau viu en un `local` i mor amb la màquina, i un bloc amb el camí d'una entrada oberta seria un bloc que diu què mirava qui va tenir el vault obert—. **I el vault tampoc no és forma ni dada d'aquesta app**: és un fitxer de la targeta amb el seu nom (0.190.258) |
 | `gps` | **res**: la pàgina és un instrument i ensenya el que el cel diu ara mateix, o sigui que no hi ha cap forma que una persona deixi enrere. El commutador de l'hora no és seu —viu a Settings→Clock i a `/cfg`— i el receptor només s'apaga en tancar si el sistema no el necessita (0.192.63) |
-| `2048`, `brokenapp`, `device_lock`, `luaperf`, `rainbow` | **res**: no tenen cap control amb cercle ni cap pàgina que tornar (les setze cel·les del 2048 són la partida, `rainbow` no té ni `ui`, `brokenapp` és un full de set botons que no recorda res, el pany és una pàgina que es tanca sola i `luaperf` és un instrument de mesura). Un bloc buit seria un kilobyte per no dir res |
+| `bthid` | `page`: quina de les dues pàgines del ratolí era al vidre |
+| `btkbd` | `page` i **el text de la caixa** (`typed`), que és el que la persona havia escrit i no s'ha de perdre (0.2.5) |
+| `cameras` | `open` = el **nom de la càmera** amb la foto al vidre; la llista és de la xarxa i no es desa, i el nom i no l'índex perquè l'ordre de la xarxa no és el de ningú (0.3.5) |
+| `energy` | `focus` = el control amb el cercle, `page` (les corbes o els números) i `tab` (la pestanya) |
+| `gradient` | `focus`, `page` i `ink` (la tinta triada) |
+| `handwrite` | **pràcticament res**: el bloc porta la capçalera i prou —el caràcter que s'està ensenyant és feina i viu al seu `/data/handwrite/`— (0.192.78) |
+| `images` | `folder` i `picture`: la carpeta i el fitxer de la foto oberta |
+| `kakuro` | `board` (el tauler) i `sel` (la cel·la amb el cercle) |
+| `lora` | `tab` (la pestanya) i `band` (la banda de ràdio triada) |
+| `map` | `zoom`, `follow`, `lat`/`lon` (on era el mapa), `goal` (la destinació, si n'hi havia) i `search` (el que hi havia escrit a la caixa de la cerca). **Els trossos no hi són**: són un cau al disc (0.2.0) |
+| `mastermind` | `slot` (la cel·la del coixí), `page` (la partida o els ajustos) i `ring` (on era el cercle) |
+| `meteo` | `focus` (el control amb el cercle) i `check:<nom>`/`text:<nom>` del que la persona havia triat o escrit; **la finestra i el registre de mostres són a `fs.data`** |
+| `moonlight` | `page`, `first` (la primera fila), `chosen`, `shot` i `query` |
+| `paint` | `tool`, `size` i `level` (el pinzell, el gruix i el to); **el dibuix no hi és**, que és un document amb el seu fitxer |
+| `picross` | `picture` (el dibuix) i `sel` (la cel·la amb el cercle) |
+| `snake` | `paused` i, quan la partida és la demo de la CPU, `cells`, `food`, `dir`, `score`, `cpu`, `over` i `why` (el motiu d'un final, tallat a la primera línia) (0.1.7) |
+| `sudoku` | `sel` (la cel·la) i `pencil` (si les notes estan enceses) |
+| `tetris` | `paused` i, quan la partida és la demo, `game` (punts, línies, nivell i la peça que ve) i `well` (el pou) (0.1.9) |
+| `weather` | `page`, `focus`, `appid` i `lat`/`lon` (el lloc); **les respostes i l'historial són a `fs.data`** |
+| `2048`, `brokenapp`, `camera_on_demand`, `device_lock`, `elise`, `luaperf`, `rainbow`, `speaker`, `tones` | **res**: nou apps que no tenen cap control amb cercle ni cap pàgina que tornar (les setze cel·les del 2048 són la partida, `rainbow` no té ni `ui`, `brokenapp` és un full de set botons que no recorda res, el pany és una pàgina que es tanca sola, `luaperf` és un instrument de mesura, `elise` toca una melodia i prou, `speaker` i `tones` no tenen pàgina —la clau de la càmera, a `camera_on_demand`, viu a `fs.data` perquè ha de sobreviure a un reinici—). Un bloc buit seria un kilobyte per no dir res |
 
 **I el que va fer possible que totes aquestes tornessin de debò** (0.189.52): el bloc es llegia amb els zeros del darrere
 —`read(0, 1024)` torna els mil vint-i-quatre bytes i el que s'hi ha escrit és més curt—, o sigui que l'última línia no

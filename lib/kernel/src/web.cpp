@@ -17,15 +17,10 @@
 namespace kernel::web {
 namespace {
 
-hal::IWebServer* the_server() {
-  static hal::IWebServer* checked = nullptr;
-  static bool asked = false;
-  if (!asked) {
-    asked = true;
-    checked = hal::platform().web();
-  }
-  return checked;
-}
+// **La placa es pregunta cada cop**, pel mateix motiu que la càmera (camera.cpp, docs/47): el HAL ja desa el seu
+// servidor i el que hi havia aquí era una segona resposta que deia el mateix per sempre, o sigui que un emulador que
+// canvia de model es quedava amb el «no» del primer (mesurat, 9/12).
+hal::IWebServer* the_server() { return hal::platform().web(); }
 
 int64_t now_ms() { return pal::system().millis(); }
 
@@ -232,11 +227,14 @@ bool route_status(const hal::WebRequest&, hal::WebReply& reply, void*) {
       "\"width\":%u,\"height\":%u},"
       "\"web\":{\"port\":%u,\"tls\":%s,\"requests\":%u,\"pictures\":%u,\"refused\":%u,\"timeouts\":%u,"
       "\"bytes_out\":%u,\"fingerprint\":\"%s\"}}",
-      name_json, hal::platform().id(), kernel::kVersion, static_cast<long long>(now_ms()), ssid_json, static_cast<int>(net_rssi()),
-      address, kernel::camera::ready() ? "true" : "false", sensor_json, hal::camera_size_name(size),
-      static_cast<int>(kernel::camera::quality()), kernel::camera::pictures(),
-      kernel::camera::asleep() ? "true" : "false", hal::camera_size_width(size), hal::camera_size_height(size), g_port,
-      secure() ? "true" : "false", g_requests, g_pictures, g_refused, g_timeouts, g_bytes_out,
+      name_json, hal::platform().id(), kernel::kVersion, static_cast<long long>(now_ms()), ssid_json,
+      static_cast<int>(net_rssi()), address, kernel::camera::ready() ? "true" : "false", sensor_json,
+      hal::camera_size_name(size), static_cast<int>(kernel::camera::quality()),
+      static_cast<unsigned>(kernel::camera::pictures()), kernel::camera::asleep() ? "true" : "false",
+      static_cast<unsigned>(hal::camera_size_width(size)), static_cast<unsigned>(hal::camera_size_height(size)),
+      static_cast<unsigned>(g_port), secure() ? "true" : "false", static_cast<unsigned>(g_requests),
+      static_cast<unsigned>(g_pictures), static_cast<unsigned>(g_refused), static_cast<unsigned>(g_timeouts),
+      static_cast<unsigned>(g_bytes_out),
       (the_server() != nullptr) ? the_server()->web_fingerprint() : "");
   return say_json(reply, 200, g_body, static_cast<uint32_t>((written > 0) ? written : 0));
 }

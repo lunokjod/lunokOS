@@ -1028,7 +1028,7 @@ cares de l'OFL i la seva llicència, 217 083 B, docs/30—, dels quals **1 558 4
 bitmaps de splash** (`data/res/splash/boot-2.bmp`, `boot-3.bmp` i `boot-5.bmp`, 519 478 B cada un; la carpeta
 sencera en fa 1 595 456). **La mida del disc no és la suma d'aquests dos números, i qui la diu és `make_disk`**: mesurat el 9/11, va
 escriure *`build/disk/emulator is 2098449 B in 73 files, 11 apps, linked to apps/`* i *`build/disk/m5-paper is
-2098449 B in 73 files, 11 apps, linked to apps/`*. **I a les quatre plaques de 4 MB aquests números no hi caben**: la partició de
+2098449 B in 73 files, 11 apps, linked to apps/`*. **I a les cinc plaques de 4 MB aquests números no hi caben**: la partició de
 `partitions.csv` és de **1 441 792 B** i `build/disk/m5-atom` fa **1 892 888 B en 29 fitxers sense cap app** (mesurat
 l'11/11 amb la llibreria de cares a dins), o
 sigui que `pio run -e m5-atom -t buildfs` **s'atura amb `this disk does not fit`** mentre els tres bitmaps de
@@ -1046,13 +1046,15 @@ vegades).
 
 ## Com afegir apps a la imatge del disc
 
-**La imatge d'una placa no porta apps si no les demana** (0.118.3): qui la munta hi posa el sistema, i **tres plaques
-d'aquest arbre les demanen** —el Paper, totes les que el nomenen (0.179.16); el Matrix, la demo del seu panell
-(0.179.19, l'amo: *«afegeix aquesta app al littlefs de només el Atom Matrix i l'emulador atom matrix»*); i el **T5S3**,
-totes les que el nomenen (0.190.80, l'amo: *«posa a la imatge del T5S3 els mateixos programes que l'm5paper»*), perquè el
-seu vidre ja pinta i una placa amb pàgina i targeta vol el llançador i les apps de dins—. Un build que
-ha de portar apps les demana, i res no es fa sol, perquè una imatge amb les apps de dins és una imatge que es queda
-vella el dia que es toca una app:
+**La imatge d'una placa no porta apps si no les demana** (0.118.3): qui la munta hi posa el sistema, i **cinc bandes
+d'aquest arbre les demanen** —i l'emulador i les proves, que no són cap placa—, cada una pel seu motiu: el Paper i el
+**T5S3**, totes les que els nomenen (0.179.16, i 0.190.80 amb l'amo: *«posa a la imatge del T5S3 els mateixos
+programes que l'm5paper»*), perquè el vidre ja hi pinta i una placa amb pàgina i targeta vol el llançador i les apps
+de dins; el Matrix, la demo del seu panell (0.179.19, l'amo: *«afegeix aquesta app al littlefs de només el Atom Matrix
+i l'emulador atom matrix»*); l'ATOM amb Bluedroid, els tres tons amb què es prova la seva ràdio (`speaker`, `tones` i
+`elise`); i la **TimerCamera**, les que la nomenen, que són la seva app d'inici i la foto (1.0.20, docs/47)—. Un build
+que ha de portar apps les demana, i res no es fa sol, perquè una imatge amb les apps de dins és una imatge que es
+queda vella el dia que es toca una app:
 
 | Al `platformio.ini` de l'entorn | Què hi va |
 |---|---|
@@ -1101,7 +1103,7 @@ mestre de 15 419 i el manifest— més els tres fitxers de `res/` que porta `dat
   **copiades**. Els dos números del disc són els que va imprimir `make_disk` l'11/11, i el que fa créixer el
   sistema són els tres bitmaps de splash (`data/res/splash`): **1 558 434 B** dels 1 892 888, i la carpeta sencera
   1 595 456.
-- **Quantes hi caben**: la partició de les quatre plaques de 4 MB (`partitions.csv`, `0x160000`) és de **1 441 792 B**
+- **Quantes hi caben**: la partició de les cinc plaques de 4 MB (`partitions.csv`, `0x160000`) és de **1 441 792 B**
   i la de la Paper (`partitions_16mb.csv`, `0xBE0000`) de **12 451 840 B**; els dos números són de la taula i no d'una
   mesura. **Si una càrrega hi cap ho diu el build** i no aquest document, amb la línia de `check_it_fits` (a sota).
 - **Si no hi cap, el build s'atura i ho diu**: `make_disk: **this disk does not fit**: the tool leaves N of the M files

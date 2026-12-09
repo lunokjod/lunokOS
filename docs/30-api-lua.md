@@ -41,7 +41,8 @@ assert(shelf == again)
 El contracte d'aquest document és el sencer; el codi encara no. Ja hi són:
 
 - `print(...)`, `console.print(...)` i `console.write(s)`.
-- `sys.name`, `sys.version`, `sys.board`, `sys.emulator`, `sys.lua` (valors, sense cridar res).
+- `sys.version`, `sys.board`, `sys.emulator`, `sys.lua` (valors, sense cridar res) i **`sys.name()`**, que és una
+  crida des de la 1.1.0 (el nom de la placa).
 - `sys.heap()`, `sys.gc(mode)`, `sys.time_ms()`, `sys.turn()`, **`sys.idle_ms()`** (la inactivitat de la persona, la mateixa
   que fa dormir la placa), **`sys.delay(ms)`** i **`sys.caps()`**, i des de la
   0.189.108 **`sys.stats([<paraula>])`**, els comptadors que `stats` imprimeix.
@@ -166,7 +167,7 @@ funció.
 
 | Nom | Torna | Notes |
 |---|---|---|
-| `sys.name` | cadena | `"lunokOS"` |
+| `sys.name()` | cadena | **El nom d'aquesta placa** (1.1.0): `lunokOS-A1B2`, dels dos darrers bytes de l'eFuse, el mateix que fa servir el teclat de Bluetooth i sense Bluetooth pel mig. **Fins a la 1.0.19 era un valor i no una funció** —la cadena `"lunokOS"`—, o sigui que una app que el llegeixi sense cridar-lo concatena una funció i peta; el canvi és de la 1.1.0 i el que llegeix el nom per anunciar-se (la càmera, `mdns.start`) el crida (docs/47, docs/50) |
 | `sys.version` | cadena | La versió del sistema, la mateixa que respon `version` |
 | `sys.board` | cadena | El nom de la placa **tal com surt a `board =` de `platformio.ini`** (`m5stack-atom`), o el nom propi de la placa de la família que canvia què es pot tocar (`m5stack-atom-matrix`). Al PC és el model que l'emulador ha rebut a `--board` (docs/85) |
 | `sys.emulator` | booleà | Cert només al PC: diu que la placa de `sys.board` és de mentida |

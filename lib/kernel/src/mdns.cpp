@@ -12,15 +12,8 @@
 namespace kernel::mdns {
 namespace {
 
-hal::IMdns* the_mdns() {
-  static hal::IMdns* checked = nullptr;
-  static bool asked = false;
-  if (!asked) {
-    asked = true;
-    checked = hal::platform().mdns();
-  }
-  return checked;
-}
+// **La placa es pregunta cada cop**, com la càmera i el servidor (camera.cpp, web.cpp, docs/47).
+hal::IMdns* the_mdns() { return hal::platform().mdns(); }
 
 bool op_available() { return available(); }
 

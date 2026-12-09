@@ -39,7 +39,7 @@ Un cop escrit `dependencies.lock` i els components a `managed_components/`, els 
 set segons i cap xarxa).
 
 
-## Nou entorns
+## Deu entorns
 
 **Les vuit bandes són d'ESP-IDF i prou** (0.190.171, l'amo: *«ara desfes-te dels env's d'arduino que ja tenim a esp_idf»*): cada placa
 va tenir el seu entorn d'Arduino i el seu d'IDF mentre la migració es provava, i el dia que els sis van compilar en verd els d'Arduino
@@ -91,7 +91,7 @@ build_flags =
     -std=gnu++11
     -Ilib/board_atom/include
     -DLUNOK_HOME_APP=\"\"
-    -Wno-error=cpp                 ; els quatre `-Wno-error` són iguals a les set bandes (docs/50)
+    -Wno-error=cpp                 ; els quatre `-Wno-error` són iguals a les vuit bandes (docs/50)
     -Wno-deprecated-declarations
     -Wno-error=format
     -Wno-error=volatile
@@ -166,7 +166,7 @@ lib_ignore = hal_atom, hal_paper, hal_esp32, hal_t5s3, pal_esp32,
 
 El text de debò és a `platformio.ini`, amb un comentari per línia; aquí n'hi ha la forma. Les
 llibreries de xarxa d'Arduino són fora del build a posta (docs/50), i **cada entorn ignora les
-identitats de les altres cinc plaques** perquè el build en vegi exactament una; l'emulador no en té cap
+identitats de les altres sis plaques** perquè el build en vegi exactament una; l'emulador no en té cap
 de `lib/board_*` i porta la seva a `lib/hal_emulator/include/board/`.
 **L'emulador no enllaça res per a la xarxa**: la pàgina que demana `http` la baixa el `curl` d'aquesta
 màquina, en un procés fill, i un `curl` que no hi sigui no trenca el build — la petició respon
@@ -175,15 +175,15 @@ màquina, en un procés fill, i un `curl` que no hi sigui no trenca el build —
 imatge de LittleFS deixa caure en silenci qualsevol nom de `data/` més llarg de 32 caràcters i tot i
 així diu SUCCESS, i aquest script ho converteix en un build fallit (docs/70).
 
-**I el mateix amb els permisos de cada app** (1.0.0): `pre:tools/check_permissions.py` és a tots els entorns —les nou
+**I el mateix amb els permisos de cada app** (1.0.0): `pre:tools/check_permissions.py` és a tots els entorns —les vuit
 bandes, l'emulador i la suite— i refusa l'app el manifest de la qual no diu les taules del sistema que el seu codi fa servir,
 o que en diu una que no toca. És el que converteix «aquesta app peta amb `attempt to index a nil value`» en una línia del
 build que diu quina app i quina taula, i el motiu pel qual la regla de `permissions` es pot fer complir sense revisar
-cinquanta-una apps a mà (`--write` les escriu totes quan cal, docs/40).
+cinquanta-quatre apps a mà (`--write` les escriu totes quan cal, docs/40).
 
 Sis coses que aquesta configuració fa complir:
 
-1. **C++11 a tot arreu.** Els sis entorns de placa compilen amb `-std=gnu++11` —cada un ho torna a dir a `build_flags`— i el PC
+1. **C++11 a tot arreu.** Els vuit entorns de placa compilen amb `-std=gnu++11` —cada un ho torna a dir a `build_flags`— i el PC
    amb `-std=c++11`; si el codi del PC fes servir C++17, el projecte es trencaria en silenci quan arribés a la placa. Es compila
    igual a tot arreu i s'acaba el problema.
 2. **Els avisos són errors, però només els nostres.** A cada `library.json` hi ha
@@ -230,7 +230,7 @@ Sis coses que aquesta configuració fa complir:
    camí d'inclusió de l'entorn. El preprocessador no decideix mai de quina placa és el codi, i per
    tant no hi ha cap branca morta que ningú no compila ni prova.
 
-`src/main_idf.cpp` és l'entrada de debò de les set bandes (`app_main`, la posa la IDF) i `src/main.cpp` només existeix per al build
+`src/main_idf.cpp` és l'entrada de debò de les vuit bandes (`app_main`, la posa la IDF) i `src/main.cpp` només existeix per al build
 d'Arduino, que ja no hi és: queda com a stub. A l'emulador i a les proves, el `main()` és a `lib/hal_emulator/`.
 ## Com es compila
 
@@ -238,7 +238,8 @@ d'Arduino, que ja no hi és: queda com a stub. A l'emulador i a les proves, el `
 pio run -e emulator        # binari per al PC
 pio test                   # proves natives (i `pio test -e test`, el que fa el CI)
 
-# **Les set bandes** (0.190.171, i la setena des de la 0.200.75): totes són ESP-IDF i el nom ho diu; les proves de flashejar les fa l'amo
+# **Les vuit bandes** (0.190.171; la setena des de la 0.200.75 i la vuitena des de la 1.0.20): totes són ESP-IDF i el nom ho diu;
+# les proves de flashejar les fa l'amo
 pio run -e m5-atom-lite-idf       # el firmware de l'ATOM Lite
 pio run -e m5-atom-lite-bluedroid-idf   # el mateix xip amb l'A2DP (speaker i tones)
 pio run -e m5-atom-matrix-idf     # la placa del panell: 25 llums al mateix GPIO27
@@ -246,10 +247,11 @@ pio run -e esp32-devkit-idf       # el mínim: un ESP32 de DevKit, sense res a s
 pio run -e ttgo-t-koala-idf       # la LilyGO T-Koala: WROVER-B, PSRAM mapejada, LED i SD
 pio run -e m5-paper-idf           # la M5 Paper: 16 MB, PSRAM i el panell IT8951
 pio run -e lilygo-t5s3-idf        # la T5 E-Paper S3 Pro: ESP32-S3 i el panell ED047TC1
+pio run -e m5-timer-camera-f-idf  # la TimerCamera-F: ESP32, 4 MB, la càmera OV3660 i cap vidre (docs/47)
 
 # **Cada placa són dues imatges**: l'app i el disc
 pio run -e lilygo-t5s3-idf            # `.pio/build/lilygo-t5s3-idf/firmware.bin`
-pio run -e lilygo-t5s3-idf -t buildfs # el disc; `littlefs.bin`, 149 fitxers i 24 apps com el de l'Arduino
+pio run -e lilygo-t5s3-idf -t buildfs # el disc; `littlefs.bin`, 305 fitxers i 49 apps (mesurat el 9/12)
 pio run -e lilygo-t5s3-idf -t upload  # bootloader + taula + app
 pio run -e lilygo-t5s3-idf -t uploadfs # el disc a 0x410000
 ```
@@ -280,7 +282,7 @@ bootloader, que la escriu ell mateix (docs/50).
 **I un símbol que val `y` de sèrie no s'apaga esborrant-ne la línia** (0.190.220, l'amo: *«et vaig demanar desactivar l'ANSI de la
 configuració d'esp_idf… pots trobar-la i treure-ho?»*): `CONFIG_LOG_COLORS` —el color ANSI de les línies de la IDF i del seu
 bootloader— té **`default "y"`** a `components/log/Kconfig` d'aquesta IDF, o sigui que la línia que el manté apagat és
-`# CONFIG_LOG_COLORS is not set` i **treure-la el torna a encendre**. Les set bandes la tenen escrita a mà; `pal_esp32.cpp` porta un
+`# CONFIG_LOG_COLORS is not set` i **treure-la el torna a encendre**. Les vuit bandes la tenen escrita a mà; `pal_esp32.cpp` porta un
 `#error` si el símbol acaba definit, perquè el defecte de la Kconfig no és el que aquest projecte vol. I el que es mira per saber si
 una imatge parla amb codis és el binari i no la configuració: `python3 -c "print(open('firmware.elf','rb').read().count(b'\x1b[0;'))"`
 ha de dir **zero**. El que sí que hi ha a `firmware.elf` és `␛[A`, `␛[B`, `␛[3~` i companyia: són les tecles de cursor que el
@@ -290,7 +292,7 @@ ha de dir **zero**. El que sí que hi ha a `firmware.elf` és `␛[A`, `␛[B`, 
 
 | Símbol | On | Valor aquí | Què és |
 |---|---|---|---|
-| `CONFIG_LOG_COLORS` | `components/log/Kconfig` (`default "y"`) | **`is not set`** a les set bandes | l'**únic** que pinta les línies de la IDF i del seu bootloader |
+| `CONFIG_LOG_COLORS` | `components/log/Kconfig` (`default "y"`) | **`is not set`** a les vuit bandes | l'**únic** que pinta les línies de la IDF i del seu bootloader |
 | `CONFIG_UNITY_ENABLE_COLOR` | `components/unity/Kconfig` (`default n`) | `is not set` | el color de les proves de Unity; no és al firmware (`UnityBegin` no hi és) |
 | `CONFIG_FATFS_API_ENCODING_ANSI_OEM` | `components/fatfs/Kconfig` (una tria amb `UTF_8`) | **`y`** | **no és color**: és la **pàgina de codi** amb què l'API de la FAT llegeix i escriu els noms. Tocar-ho canvia com es diuen els fitxers del disc |
 | `CONFIG_ARDUHAL_LOG_COLORS` | els frameworks Arduino | no existeix | el mateix símbol de l'Arduino, que aquest projecte ja no compila |
@@ -326,7 +328,7 @@ per mirar el vidre —el 13/11 va quedar-hi un binari de proves que contestava `
 emulator` deia que estava al dia—. Si alguna vegada es torna a veure això: `rm .pio/build/emulator/program` i
 `pio run -e emulator`.
 
-**Un emulador sense vidre, per veure què arrenca una placa sense pantalla** (0.179.9): les quatre plaques sense
+**Un emulador sense vidre, per veure què arrenca una placa sense pantalla** (0.179.9): les cinc plaques sense
 pantalla compilen el sistema sense la pàgina, el lector, les cares ni `epub`/`ttf`/`img`, i el PC és l'única manera de
 veure aquella arrencada sense gravar un xip. La identitat de l'emulador és la de sempre (`LUNOK_GLASS 1`) i el valor es
 pot donar des de fora:
@@ -389,7 +391,26 @@ de la funció, tal com el llista el resum del `RUN_TEST`.
   és, als dos llocs, i el que una meitat de placa necessita és el compilador de l'ESP-IDF, que és un `pio run`;
 - les **856 proves natives** (`pio test -e test`), i **cap de vermella** (0.179.16: comptades l'11/11 en 3 min 17 s, el 16/11 en 6 min 9 s, el 17/11 en 6 min 25 s, el 18/11 en 5 min 49 s, el 19/11 en 6 min 35 s i el 20/11 en 6 min 36 s; **el 3/12 en 8 min 35 s, les 849 i cap de vermella**, i **el 5/12 en 8 min 27 s, les 856 i cap de vermella** —les set de més són la graella d'icones amb el títol partit (`test_ui`), el mapa de RAM de `stats` i `sys.heap()` (`test_luabind`), i **el cartell del reinici en silenci**, que ha de ser un quadre al mig i no un rentat de la pàgina que la persona tenia davant (`test_shell`, 5/12)—): les dotze de la 0.169.0 eren quatre
   errors del codi i vuit casos que havien envellit, i la caiguda d'`test_book` amagava quaranta-nou casos d'`test_apps`
-  que no s'havien executat mai (docs/75, docs/90, `kernel/version.h`). Les quatre de la 0.171.0 són les dues portes
+  que no s'havien executat mai (docs/75, docs/90, `kernel/version.h`). **El 9/12 en són 870 i n'hi havia sis de vermelles**, i això que
+  aquesta línia no diu «cap de vermella» si no ho són: l'`about` concatenava `sys.name` com si fos una cadena però des de la
+  1.1.0 és una funció (`sys.name()`), i el seu cas **es penjava** en lloc de fallar —la pàgina de l'error espera el seu
+  `Dismiss` sense temps límit i la suite no arribava mai al final—; els altres cinc eren tres de la càmera i del servei web a
+  la banda de les proves, un del torn d'un bucle llarg i un del pany (docs/30, docs/40, docs/47). **Les sis eren codi que
+  deia una cosa i feia una altra, i el mateix 9/12, després d'arreglar-les, la suite fa 870 i cap de vermella en 8 min 25 s**:
+  - `sys.name()` a l'`about` i a `luaperf`, que el llegien com un valor (dues apps, i la versió de cadascuna pujada);
+  - **l'emulador pregunta la placa cada cop**: `camera.cpp`, `web.cpp` i `mdns.cpp` desaven la primera resposta del HAL en un
+    `static` i, com que la suite canvia de model entre dos casos, la TimerCamera es quedava sense taula `camera` perquè un cas
+    anterior l'havia demanada essent l'ATOM;
+  - **el model de la placa, i no una línia fixa, diu si hi ha tecla**: `caps` deia `input` a totes les bandes de l'emulador i la
+    TimerCamera i el T-Koala no tenen cap tecla que el HAL llegeixi, i `input()` tornava un `FakeInput` on la placa torna `nullptr`;
+  - **les tres ESC d'una app que no llegeix el consola**: les que tanquen una app que ha deixat d'escoltar es van perdre el dia
+    que una línia que ningú llegeix va passar a ser del shell (la 1.1.20), i l'app que més les necessita és exactament la que no
+    demana cap línia (un bucle de cinc milions de passos);
+  - **el pany i la pàgina de casa**: l'ordre del `home` que l'arrencada deixa a la cua es portava a terme **després** que el pany
+    hagués pres el vidre, o sigui que el llançador li passava per damunt; `start_the_home_page` no arrenca res amb el pany posat.
+  Tres casos de la suite també deien coses que el codi no fa —la frase del `run` quan l'app no nomena la placa, un espai davant
+  de `port`, i una cel·la que aquell run no havia posat— i s'han ajustat a la norma de docs/40 i docs/85 (docs/30, docs/47).
+  Les quatre de la 0.171.0 són les dues portes
   noves (`test_luabind`) i la pàgina de l'esborrador amb targeta i sense (`test_apps`), la de la 0.171.1 és el volum
   que s'omple, es buida i segueix essent un volum (`test_disk`), la de la 0.173.0 és la cara de les tecles del rellotge
   (`test_font`), les dues de la 0.173.1 són la targeta que pren el recorregut i el focus que torna —on es van trobar dos
@@ -509,7 +530,7 @@ A la flash del Paper hi van **dues coses diferents**, i una ordre no fa l'altra:
   fitxers de més que el 10/11 són les vuit cares de l'OFL i la seva llicència, 217 083 B, docs/30). **El disc no és la suma** i la seva mida la diu `make_disk` a cada build: l'11/11 va
   escriure *`build/disk/emulator is 2296267 B in 82 files, 11 apps, linked to apps/`* i *`build/disk/m5-paper is
   2294790 B in 80 files, 11 apps, linked to apps/`*, i les dues imatges hi caben (la Paper, en la partició de
-  12 451 840 B). **A les quatre plaques de 4 MB no hi cap**: sense cap app, `build/disk/m5-atom` fa **1 892 888 B en
+  12 451 840 B). **A les cinc plaques de 4 MB no hi cap**: sense cap app, `build/disk/m5-atom` fa **1 892 888 B en
   29 fitxers** i la partició de `partitions.csv` és de **1 441 792 B**, o sigui que `-t buildfs` s'hi atura mentre els
   tres bitmaps de splash (`data/res/splash`, 1 558 434 B dels tres i 1 595 456 B la carpeta) siguin a `data/` (docs/70). La xifra que hi havia aquí —*148 fitxers i 418 720 B per a «tot `apps/`»*, i la imatge deixant
   dos fitxers fora— **no és d'aquest arbre** (`git ls-tree -r apps` en dona 37 el 9/11) i s'ha retirat: el que queda

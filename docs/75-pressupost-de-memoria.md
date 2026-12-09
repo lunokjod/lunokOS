@@ -82,7 +82,7 @@ s'estalvia és la **construcció** de la taula, que és el que es paga a l'heap.
 | Pila de la tasca lectora de consola | 2 048 paraules | **8 192 B** |
 | Taula de muntatges (`vfs`) | 10 entrades (9 ocupades al Paper: `/littlefs`, `/apps`, `/res`, `/data`, `/sd`, `/rtc`, `/fram`, `/nvs` i `/cfg`; 7 a l'ATOM, que no té targeta ni FRAM) | **10 × (nom + estat + 40 B)** |
 | Pool de fitxers (`fs_ops`) | 8 × (mànec, posició, mida) | **288 B** en total amb l'objecte de Lua (mesurat: la RAM estàtica de l'ATOM ha passat de 31 044 a 31 332 B) |
-| Cua de temporitzadors | N × mida fixa, ordenada en lloc | encara no existeix (M3) |
+| Cua de temporitzadors | — | **no n'hi ha cap de separada**: el `tick` d'una app és una alarma que es repeteix (`spec.repeat_ms`, 0.192.68) i ocupa una de les vuit entrades de la cua d'alarmes, o sigui que el que costa és la fila de sota |
 | Cua d'alarmes (`lib/alarms`) | 8 entrades de 112 B | **896 B** (mesurat amb `sizeof`: `alarms::Entry` fa 112 B) |
 | Còpia del nom de l'app (`luabind`) | 1 × 32 B | **32 B** (el `Boot` porta punters del qui crida i poden morir abans que l'app) |
 | Lector del llistat de GitHub (`repository`) | 1 × `sizeof(Listing)` | **2 280 B** (mesurat amb `sizeof` el 4/11: finestra de 2 KB + 48 B de nom + 148 B d'adreça + el mànec). **És estàtic i és un de sol** (`Listing::one()`, 0.88.4): era una local de `entry_at` i dues de `print_listing`, o sigui fins a 4 560 B de pila en un camí que ja ve del shell amb la baixada a sobre, i la pila del `loopTask` fa 16 384 B (el QR de 4 096 B la va fer petar amb `canary watchpoint`, §«Pila») |
@@ -1014,7 +1014,7 @@ megabytes de PSRAM**. Un `resize` que no hi cap és una negativa i no una pèrdu
 lletra i les llibreries que els donen suport (`epub`, `zip`, `inflate`, `ttf`, `img`) hi eren perquè el nucli els demanava
 a l'arrencada, i el que és pitjor: `ui::boot()` **demanava mig megabyte** de taula de canvas en una placa de 320 KB de RAM
 —el bucle el partia per dos fins que hi cabia, i el log deia quantes ranures havien quedat—. Amb un sol
-`LUNOK_GLASS 0` a `board/identity.h` aquestes quatre plaques no en compilen ni una línia (docs/50), i el que queda és el
+`LUNOK_GLASS 0` a `board/identity.h` aquestes cinc plaques no en compilen ni una línia (docs/50), i el que queda és el
 sistema: consola, disc, VFS, xarxa amb TLS, alarms, llums, tecles, sensors i l'intèrpret.
 
 **El que ha desaparegut del binari** (mapa d'enllaç de l'ATOM, `pio run -e m5-atom`, 11/11):
@@ -1042,7 +1042,7 @@ sistema: consola, disc, VFS, xarxa amb TLS, alarms, llums, tecles, sensors i l'i
 
 **I la RAM, que és el regal que no s'havia comptat**: sense `ui::boot()` la taula de canvas no es demana, o sigui que
 l'ATOM no torna a provar de reservar 524 128, 262 064, 130 944… bytes per quedar-se amb la que hi cap (vegeu el capítol de
-dalt, que queda **tancat per aquestes quatre plaques**: no hi ha taula perquè no hi ha pàgina). `mem` a l'ATOM diu `extra
+dalt, que queda **tancat per aquestes cinc plaques**: no hi ha taula perquè no hi ha pàgina). `mem` a l'ATOM diu `extra
 memory none on this board` i el pic de l'intèrpret en arrencar una app baixa dels ~29 800 B de terra fins als **~13 000 B**
 que és Lua i prou, perquè la llibreria d'UI no hi és.
 
@@ -1196,7 +1196,7 @@ Dues preguntes que fins aquí no tenien resposta: **què demana la memòria quan
 de mbedTLS, la taula de 64 KiB d'epdiy, les piles de FreeRTOS— i **quant costa la ràdio d'aquesta placa**, perquè el 29 544 B és una
 mesura de l'ATOM i la decisió «va ser la memòria?» es prenia amb aquell número a totes les bandes.
 
-**Els ganxos del heap.** `CONFIG_HEAP_USE_HOOKS=y` (a les set bandes, `sdkconfig.defaults*`) fa que `heap_caps_malloc`/`calloc`/
+**Els ganxos del heap.** `CONFIG_HEAP_USE_HOOKS=y` (a les vuit bandes, `sdkconfig.defaults*`) fa que `heap_caps_malloc`/`calloc`/
 `realloc`/`aligned_alloc` i `heap_caps_free` cridin `esp_heap_trace_alloc_hook` i `esp_heap_trace_free_hook` després de cada operació
 bona. Són `weak` i es resolen a l'enllaç, o sigui que són actius des de la primera reserva de l'arrencada, i el camí hi passa sencer:
 `malloc` de newlib → `_malloc_r` → `heap_caps_malloc_default` → `heap_caps_malloc`. **Les dues funcions viuen dins `pal_esp32.cpp` i no

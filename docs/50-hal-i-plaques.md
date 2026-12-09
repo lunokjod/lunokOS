@@ -133,16 +133,17 @@ amb dues capçaleres de nom fix:
 
 | `board/identity.h` | Què diu |
 |---|---|
-| `id()` | el nom de la placa: `m5stack-atom`, `m5stack-atom-matrix`, `m5stack-paper` i `ttgo-t-koala`; a l'emulador, el model que se li ha dit que és |
-| `family()` | el xip: `esp32`. És el que un manifest vol dir amb `"boards": ["esp32"]`, i val per a les cinc bandes |
+| `id()` | el nom de la placa: `m5stack-atom`, `m5stack-atom-matrix`, `m5stack-paper`, `esp32dev`, `ttgo-t-koala`, `lilygo-t5s3-epaper-pro` i `m5-timer-camera-f`; a l'emulador, el model que se li ha dit que és |
+| `family()` | el xip: `esp32`, i val per a les set plaques. **No és cap nom de `boards`** des de la 1.0.5: un manifest diu la placa pel seu nom (docs/40) |
 | `emulator()` | cert només al PC, i és el que diu que la placa de sota `id()` és de mentida |
-| `led_count()` | quants llums: 1 al Lite, 25 al Matrix, cap al Paper i 1 al T-Koala. **A l'emulador no hi és**: el nombre de llums el diu el model (`emu::model().lights`: 1 al Lite i al T-Koala, 25 al Matrix i 0 al Paper) |
-| `led_max()` | el sostre d'un canal: 255 al Lite i al T-Koala, 20 al Matrix i a l'emulador |
+| `led_count()` | quants llums: 1 al Lite, 25 al Matrix, cap al Paper, 1 al T-Koala, 1 a la T5S3 (la del carregador) i 1 a la TimerCamera. **A l'ESP32 de DevKit és 1 i no hi ha cap llum a la placa**: el marc del driver és una plantilla sobre aquest número i zero no és un marc, o sigui que `led.play` escriu en un pin sense res al darrere. **A l'emulador no hi és**: el nombre de llums el diu el model (`emu::model().lights`: 1 al Lite, al T-Koala, a la T5S3 i a la TimerCamera, 25 al Matrix i 0 al Paper) |
+| `led_max()` | el sostre d'un canal: 255 al Lite, al T-Koala, a la T5S3, a la TimerCamera i al DevKit (i 0 al Paper, que no en té cap); **20 al Matrix**, que és el número de M5Stack perquè més brillantor escalfa l'acrílic |
 | `has_imu()` | si la placa porta sensor inercial |
-| **`LUNOK_GLASS`** | **si aquest build porta vidre**, i és un `#define` i no una funció: 1 al Paper i a l'emulador, 0 als dos ATOM, a l'ESP32 de DevKit i al T-Koala |
+| **`LUNOK_GLASS`** | **si aquest build porta vidre**, i és un `#define` i no una funció: 1 al Paper, a la T5S3 i a l'emulador; 0 als dos ATOM, a l'ESP32 de DevKit, al T-Koala i a la TimerCamera |
 
-L'emulador té una cosa que cap placa no té: **`models_count()`, `model(i)` i `default_model()`**, els
-models que sap ser —`m5stack-atom`, `m5stack-atom-matrix`, `m5stack-paper` i `ttgo-t-koala`—. No els respon tots alhora:
+L'emulador té una cosa que cap placa no té: **`models_count()`, `model(i)` i `default_model()`**, els sis models
+que sap ser —`m5stack-atom`, `m5stack-atom-matrix`, `m5stack-paper`, `ttgo-t-koala`, `lilygo-t5s3-epaper-pro` i
+`m5-timer-camera-f`—. No els respon tots alhora:
 la persona li diu quin és (`--board m5stack-paper`, i **cal dir-lo**: l'emulador no tria placa) i `id()` i
 `board_name()` responen **aquell**, de manera que una app s'accepta o es refusa al PC igual que a la
 placa (docs/40, docs/85). `sys.emulator` continua cert: el nom és el d'una placa que existeix i el
@@ -176,7 +177,7 @@ no diu quin dels dos valors és, perquè una placa nova que s'oblidi no es compi
 un `attach()` que no fa res, una barra que no diu res, un dit que no hi és. És el que fa que el shell i el nucli no hagin de
 preguntar de quina placa són a cada línia: el camí sense vidre és el mateix codi amb les respostes curtes.
 
-**I cada porta nova del shell hi ha de tenir la seva resposta, o les quatre plaques no enllacen** (0.189.141): `display.cpp`
+**I cada porta nova del shell hi ha de tenir la seva resposta, o les cinc plaques no enllacen** (0.189.141): `display.cpp`
 és tot dins `#if LUNOK_GLASS`, o sigui que una crida que `shell.cpp` fa a `display::` —`surface()`, la que diu si hi ha un vidre
 on tornar amb la casa del panell— existeix al codi i **no té definició** en aquest build: compila i no enllaça, i el que es veu
 és `undefined reference to 'kernel::display::surface()'` en un `pio run` de l'Atom. Les sis construccions són el que ho vigila
@@ -268,12 +269,14 @@ afegeix surt **del full del fabricant** (`docs.m5stack.com/en/unit/TimerCamera-F
   del rellotge amb l'hora que se li ha armat (docs/60).
 - **No hi ha vidre, ni dit, ni tecla, ni ranura**: `display()`, `input()`, `imu()` i el muntatge `/sd` tornen
   `nullptr`, i la manera de parlar-hi és la consola per la UART0 amb el pont FTDI de la placa.
-- **La càmera no es condueix**: aquest sistema no té cap porta de càmera —ni `ICamera` a `hal/hal.h`, ni taula
-  `camera` a Lua, ni cap app que dispari—, i el que hi ha és el camí del sensor escrit al HAL (SIOC G23, SIOD G25,
-  XCLK G27, VSYNC G22, HREF G26, PCLK G21, D0 G32, D1 G35, D2 G34, D3 G5, D4 G39, D5 G18, D6 G36, D7 G19, RESET G15,
-  sense PWDN) perquè el dia que la porta existeixi no comenci endevinant (docs/50, docs/90).
-- **Qui hi corre**: `luaperf` (mesura i escriu al cable) i `rainbow` (el llum). Tota la resta d'apps demana `display`
-  al manifest i el sistema les hi refusa abans de fer cap VM (docs/40).
+- **La càmera, que és el que aquesta placa és** (1.1.0, docs/47): `camera()` del HAL dona l'`ICamera` amb la cablada del
+  fabricant —SIOC G23, SIOD G25, XCLK G27, VSYNC G22, HREF G26, PCLK G21, D0 G32, D1 G35, D2 G34, D3 G5, D4 G39,
+  D5 G18, D6 G36, D7 G19, RESET G15, sense PWDN— i el rellotge del sensor a **10 MHz**, que és el número de
+  `TimerCam-idf`; el nucli hi té la taula `camera` i el servidor HTTPS, i el que la fa servir és `camera_on_demand`
+  (docs/47, docs/50).
+- **Qui hi corre**: `camera_on_demand` (l'app d'inici d'aquesta banda, que és la càmera), `luaperf` (mesura i escriu al
+  cable) i `rainbow` (el llum). Tota la resta d'apps demana `display` al manifest i el sistema les hi refusa abans de fer
+  cap VM (docs/40).
 
 ## El llum
 
@@ -1341,7 +1344,7 @@ la feina. El nucli pregunta `http_poll` a cada torn i dona la resposta com a pro
   el baud del seu rellotge font, i `UART_SCLK_DEFAULT` és l'**APB** — el mateix que el DFS mou. El PAL la declara amb **REF_TICK**
   (1 MHz, que la IDF manté quan l'APB canvia) a l'ESP32 i amb el **cristall** a l'S3; 115 200 sobre 1 MHz és un divisor de 8,68 que el
   perifèric accepta amb la part fraccionària (docs/60).
-- **I sí que hi ha DFS des de la 0.190.175** (abans aquesta línia deia el contrari): `CONFIG_PM_ENABLE` és a les set bandes i el
+- **I sí que hi ha DFS des de la 0.190.175** (abans aquesta línia deia el contrari): `CONFIG_PM_ENABLE` és a les vuit bandes i el
   rellotge el mou `esp_pm` entre un **terra** i un **sostre** que li diu `power::apply_the_range`. El xip manté el tick, l'APB i els
   PLLs en pas quan canvia, i els drivers de **SPI master, I2C, I2S i SDMMC agafen el seu lock d'APB** durant la transacció, o sigui
   que el vidre, el tàctil, el panell de la T5S3 i la targeta no noten el canvi. **I el son lleuger automàtic, des de la 0.190.178,
@@ -2406,6 +2409,30 @@ tornada d'un son es trobava el controlador **en reset** i el nostre driver no el
 d'interrupció—, o sigui que el dit era mort fins al proper cicle de corrent. `T5Platform::hold_the_power()` desfà les dues retencions, fa el
 pols del reset del tàctil (10 ms a zero i el xip arrenca) i deixa el LoRa a reset; el seu CS alt i el seu reset baix ja són als pins
 tranquils de l'SD (`kSdQuietPins`), i el PCA9535 continua entrant amb la seva resistència de pujada.
+
+**I una tornada d'un son que encara es trobava el vidre sense dit** (1.1.23, l'amo: *«Al tornar de deep sleep amb la placa T5S3 Pro no
+sembla que el panell tàctic reaccioni»*). Amb «Wake on touch» apagat —el defecte d'aquesta placa— la baixada fa tres coses al
+controlador: li envia el son per I2C (`0x8040 = 0x05`), li subjecta el reset a zero i deixa la seva línia com una **sortida a zero**.
+Un xip **en reset no és un xip adormit**: no contesta la I2C i cap pols a la línia el treu d'allà, i el que el treu és el pols del seu
+reset. La tornada en tenia quatre de febles, i les quatre són arreglades:
+
+- **l'ordre del pany és el del fabricant**, `gpio_hold_dis` de cada pin i **després** `gpio_deep_sleep_hold_dis()` —el seu `idf_setup()`—;
+  es feien al revés, i el pany global és el que congela la retenció de tots els pads;
+- **el driver sap fer arrencar el seu xip** (1.1.23): `esp32_gt911` rep el pin del reset (GPIO9 aquí, cap a la Paper, on el reset no és
+  un GPIO) i, quan el xip no contesta, fa **el pols del fabricant** —deu mil·lisegons a zero, el xip arrenca i **cinquanta** abans del
+  primer byte del bus, que és el que espera el seu `begin()`—. Abans el driver només sabia fer un pols a la línia d'interrupció, i un
+  controlador subjectat per una altra banda es quedava mut tota la sessió;
+- **tres ocasions i no una** per trobar-lo després del pols del despert, vint mil·lisegons entre una i l'altra: la unitat d'aquesta
+  placa de vegades triga més que els deu mil·lisegons que hi havia;
+- **i un «no» no és per sempre**: la resposta de la primera sonda era la de la sessió, o sigui que un controlador que encara sortia del
+  son quan l'arrencada li va preguntar costava el vidre fins al proper cicle de corrent. Ara es torna a preguntar, amb una segona entre
+  intents i cinc intents com a molt, i el que es repeteix és el `probe` sencer (una configuració de 186 bytes) i no només el «qui hi ha»,
+  perquè un xip que contesta abans de carregar el seu bloc és un vidre de 0×0 (0.192.33).
+
+El que es llegeix al registre d'una tornada és, doncs, això: `the holds of the sleep are let go: the glass's reset (9) is 1 and its
+line (3) is …` a la línia de l'arrencada, i —si el xip no va contestar a la primera— `the controller was out of reset and pulsed and it
+answered at 0x5d`. Una tornada on el dit encara no hi sigui diu `no answer at 0x5d or 0x14` i el perfil del vidre, que és el que diu
+si el que falta és el xip, el bus o el corrent (docs/50, docs/60, docs/95).
 
 **I el comptador de coulombs també porta el seu model, i aquesta placa en portava un de dolent** (0.192.14). El `StateOfCharge()` del
 BQ27220 no surt de la tensió: surt d'un model CEDV que viu al seu *data memory*, i la placa va arribar amb un model de **3000 mAh** en una

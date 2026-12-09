@@ -20,7 +20,7 @@ instal·lar i desinstal·lar es puguin fer des del vidre (docs/30, docs/70).
 
 ## El que una app necessita, i la botiga que ho diu (1.0.5)
 
-El manifest d'una app diu `boards` (les sis plaques pel seu nom), `permissions` (les taules) i `needs` (el maquinari i el
+El manifest d'una app diu `boards` (les set plaques pel seu nom), `permissions` (les taules) i `needs` (el maquinari i el
 sabor) —docs/40—, i la botiga i la comanda `repo` **no decideixen res pel seu compte**: el manifest que arriba del dipòsit
 passa per `apps.judge(text)`, que és el mateix lector i les mateixes tres comprovacions que fa el nucli per una app del disc.
 

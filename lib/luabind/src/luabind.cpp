@@ -6064,9 +6064,9 @@ int l_touch_captured(lua_State* L) {
 // cursor que parpellegi (el bloc, el rellotge i `caret_start` són dins `#if LUNOK_GLASS`, unes línies més avall). Quatre
 // paraules i catorze bytes de `.bss` en una placa que no els fa servir, contra una comanda que hauria de desaparèixer o
 // dir una mentida; i el valor de sèrie i els límits són un sol lloc, que és el que fa que el prompt i la pàgina no puguin
-// dir números diferents (docs/30, docs/50, docs/75). **El va trencar** `c8cb220`, que va deixar els cinc accessors fora
-// del guard amb les seves variables a dins: les quatre plaques sense vidre no enllaçaven —`'g_caret_blink_ms' was not
-// declared in this scope`— i el CI no ho va veure perquè s'aturava abans, als tests.
+// dir números diferents (docs/30, docs/50, docs/75). **El va trencar** `c8cb220`, que va deixar els cinc accessors
+// fora del guard amb les seves variables a dins: les cinc plaques sense vidre no enllaçaven —`'g_caret_blink_ms' was
+// not declared in this scope`— i el CI no ho va veure perquè s'aturava abans, als tests.
 const int64_t kCaretBlinkDefaultMs = 850;
 const int64_t kCaretBlinkMinMs = 100;
 const int64_t kCaretBlinkMaxMs = 5000;
@@ -17787,6 +17787,19 @@ bool eval(const char* source, size_t len) {
 bool failed() { return g_failed; }
 
 int exit_code() { return g_exit_code; }
+
+bool count_the_escapes(const char* data, size_t len) {
+  if (data == nullptr) return false;
+  for (size_t i = 0; i < len; ++i) {
+    if (static_cast<uint8_t>(data[i]) != 0x1b) continue;
+    // An arrow or a function key is ESC [ … or ESC O …: one press and not a wish to leave (docs/30).
+    const bool sequence = (i + 1 < len) && (data[i + 1] == '[' || data[i + 1] == 'O');
+    if (sequence) continue;
+    count_escape();
+    if (g_exit_requested) return true;
+  }
+  return false;
+}
 
 void feed_console(const char* data, size_t len) {
   if (g_state == nullptr || data == nullptr) return;

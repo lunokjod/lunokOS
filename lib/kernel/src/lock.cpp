@@ -81,8 +81,8 @@ const char* boot() {
   // com a ús el que només és el començament d'un boot —i trencava el «ningú l'ha tocada» de la tornada per una alarma— (docs/30, docs/60).
   g_a_wake_is_owed = false;
   g_complained = nullptr;
-  // **Un tauler sense vidre no tapa res**: the four boards of this build with no screen keep their prompt, which is all they
-  // ever had, and a lock over a console nobody sees is an app started for nothing (docs/50).
+  // **Un tauler sense vidre no tapa res**: the five boards of this build with no screen keep their prompt, which is
+  // all they ever had, and a lock over a console nobody sees is an app started for nothing (docs/50).
   if (display::surface() == nullptr) return nullptr;
   const char* id = the_page();
   if (id == nullptr) return nullptr;

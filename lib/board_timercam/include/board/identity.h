@@ -11,9 +11,9 @@
 // is the supply and an RST key that resets the chip. **It has no screen, no touch panel, no key the firmware can
 // read and no card slot**: its way in and out is the console over the FTDI bridge and the light.
 //
-// **The camera is not driven by this system**: there is no `camera` table, no `ICamera` in `hal/hal.h` and no app
-// that takes a picture —the pins of the sensor are written down in `lib/hal_timercam/src/hal_timercam.cpp` so the
-// day that door exists it does not start from a guess— (docs/50).
+// **The camera is what this band is for** (1.1.0): `hal::ICamera` drives the OV3660 through `lib/hal_timercam`,
+// the kernel carries the `camera` table and the HTTPS server, and the home app of the board takes the pictures
+// (docs/47, docs/50).
 #ifndef BOARD_IDENTITY_H
 #define BOARD_IDENTITY_H
 

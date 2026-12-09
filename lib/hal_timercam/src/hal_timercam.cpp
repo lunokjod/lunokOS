@@ -61,11 +61,11 @@ const uint8_t kBm8563SdaPin = 12;
 const uint8_t kBm8563SclPin = 14;
 const uint8_t kBm8563Address = 0x51;
 
-// **El camí de la càmera, escrit i no conduït** (docs/50): the OV3660 of this board is on the pins the maker prints —
-// SIOC G23, SIOD G25, XCLK G27, VSYNC G22, HREF G26, PCLK G21, D0 G32, D1 G35, D2 G34, D3 G5, D4 G39, D5 G18,
-// D6 G36, D7 G19, RESET G15 and no PWDN—. Aquest sistema no té cap porta de càmera: ni `ICamera` a `hal/hal.h`, ni
-// taula `camera` a Lua, ni cap app que dispari. El que hi ha aquí és la llista perquè el dia que la porta existeixi no
-// comenci endevinant, i el que no hi és es diu en lloc d'anunciar-se (docs/50, docs/90).
+// **Els pins de la càmera, i qui els condueix** (docs/50, docs/47): the OV3660 of this board is on the pins the maker
+// prints —SIOC G23, SIOD G25, XCLK G27, VSYNC G22, HREF G26, PCLK G21, D0 G32, D1 G35, D2 G34, D3 G5, D4 G39,
+// D5 G18, D6 G36, D7 G19, RESET G15 and no PWDN—. La llista es va escriure el 1.0.20 per no començar endevinant, i
+// des de la 1.1.0 és `camera()` d'aquest fitxer qui la posa a `CameraWiring`, amb el rellotge de 10 MHz del
+// fabricant (docs/50, docs/90).
 
 // A light with one channel, driven by a GPIO: the painted frame becomes on or off. The colour is lost because the
 // hardware has no colour to lose, and `max_value` stays 255, which is the range every page already paints in

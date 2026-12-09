@@ -530,9 +530,10 @@ void deliver_alarms() {
         shell::close_app(/*say=*/false, /*the_page_comes_back=*/true);
         log_printf(pal::kLogInfo, tag, "the page of %s steps aside for the window", parked);
       }
-      // **I la pàgina, comptada com el nucli sap comptar-la** (0.200.54): the number of the glass's passes is a door of `ui`, and `ui` is
-      // a library that the four boards with no panel do not build at all —so the measurement is the band's and the answer on those is the
-      // honest one: a window on a board with no glass paints nothing and the page below it is untouched (docs/30, docs/50).
+      // **I la pàgina, comptada com el nucli sap comptar-la** (0.200.54): the number of the glass's passes is a door
+      // of `ui`, and `ui` is a library that the five boards with no panel do not build at all —so the measurement is
+      // the band's and the answer on those is the honest one: a window on a board with no glass paints nothing and
+      // the page below it is untouched (docs/30, docs/50).
 #if LUNOK_GLASS
       const uint32_t paints_before = ui::page_paints();
 #endif
@@ -1062,9 +1063,9 @@ void boot(hal::IPlatform& platform) {
   hand::install();
   // The glass, when the board has one: its frames become taps, long presses and drags in the turns
   // of this loop (docs/50).
-  // **And the page, which a board without a glass does not have** (0.179.9): the finger, the bar, the canvas of the app,
-  // the reader of a book and the keyboard are one system and the same `LUNOK_GLASS` decides all of them, so the four
-  // boards without a panel do not carry a line of any of it (docs/30, docs/50, docs/75).
+  // **And the page, which a board without a glass does not have** (0.179.9): the finger, the bar, the canvas of the
+  // app, the reader of a book and the keyboard are one system and the same `LUNOK_GLASS` decides all of them, so the
+  // five boards without a panel do not carry a line of any of it (docs/30, docs/50, docs/75).
 #if LUNOK_GLASS
   touch::boot(platform);
   // The bar of the system, which owns the top rows of the glass: the hour, the title of the app in front

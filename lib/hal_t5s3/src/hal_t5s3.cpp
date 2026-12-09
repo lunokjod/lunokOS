@@ -173,7 +173,9 @@ const KeySpot* const kNoKeysThere = nullptr;
 // **El vidre, per a qui ha de dormir-lo** (0.190.105): the way down needs the touch controller —to put it to sleep when nobody is going to
 // listen for a finger, and to clean its line when somebody is— and the driver is the singleton the platform's own `touch()` returns.
 // Es declara abans de la classe de potència perquè el seu `arm_the_doors` el demana (docs/50).
-ITouch* t5s3_touch() { return esp32_gt911(esp32_i2c(kI2cSdaPin, kI2cSclPin), kTouchIntPin); }
+ITouch* t5s3_touch() {
+  return esp32_gt911(esp32_i2c(kI2cSdaPin, kI2cSclPin), kTouchIntPin, kTouchResetPin);
+}
 
 // **Una porta que ja és oberta desperta el xip a l'instant** (0.190.121, l'amo: *«Al activar l' sleep amb el táctil connectat (settings->battery), el
 // dispositiu es desperta de seguida»*). El son profund d'aquesta placa s'arma amb `ext1` i **`ANY_LOW`**, o sigui que la pregunta no és «hi ha un dit»
@@ -638,17 +640,26 @@ class T5Platform : public IPlatform {
   void hold_the_power() override {
     if (!the_pins_are_free_) {
       the_pins_are_free_ = true;
-      gpio_deep_sleep_hold_dis();
+      // **L'ordre del fabricant, i és el seu**: `gpio_hold_dis` de cada pin i **després** `gpio_deep_sleep_hold_dis()`, que és
+      // el que diu el seu `idf_setup()`. Es feien al revés, i l'ordre no és decoratiu: el pany global és el que congela la
+      // retenció de tots els pads mentre el domini digital s'apaga (1.1.23, docs/50).
       gpio_hold_dis(static_cast<gpio_num_t>(kTouchResetPin));
       gpio_hold_dis(static_cast<gpio_num_t>(kLoraResetPin));
+      gpio_deep_sleep_hold_dis();
       gpio_set_direction(static_cast<gpio_num_t>(kTouchResetPin), GPIO_MODE_OUTPUT);
       gpio_set_level(static_cast<gpio_num_t>(kTouchResetPin), 0);
       pal::delay_us(10000);
       gpio_set_level(static_cast<gpio_num_t>(kTouchResetPin), 1);
       gpio_set_direction(static_cast<gpio_num_t>(kLoraResetPin), GPIO_MODE_OUTPUT);
       gpio_set_level(static_cast<gpio_num_t>(kLoraResetPin), 0);
+      // **Els dos nivells, a la línia de l'arrencada** (1.1.23): the line said «out of reset» and nothing else, o sigui que una
+      // tornada d'un son on el dit no hi era no deia per què. Ara diu el que ha quedat als dos pins que el son subjectava, i el
+      // nivell del tàctil és el que decideix l'adreça del xip en sortir del reset (`0x5D` amb la línia baixa, `0x14` amb ella
+      // alta) (docs/50, docs/95).
       logf(pal::kLogInfo, "BOARD",
-           "the holds of the sleep are let go: the glass's controller is out of reset and the radio is kept in it");
+           "the holds of the sleep are let go: the glass's reset (%d) is %d and its line (%d) is %d; the radio is kept in reset",
+           kTouchResetPin, gpio_get_level(static_cast<gpio_num_t>(kTouchResetPin)), kTouchIntPin,
+           gpio_get_level(static_cast<gpio_num_t>(kTouchIntPin)));
     }
     power_.set_the_charger_as_the_maker_does();
   }
@@ -797,7 +808,11 @@ class T5Platform : public IPlatform {
   // lands a finger on the last rows of the panel. És una propietat d'aquesta caixa i no del GT911, o sigui que es declara aquí (docs/30, docs/50).
   bool a_button_under_the_glass() const override { return true; }
   IImu* imu() override { return nullptr; }
-  ITouch* touch() const override { return esp32_gt911(esp32_i2c(kI2cSdaPin, kI2cSclPin), kTouchIntPin); }
+  // **Amb el seu reset** (1.1.23): a deep sleep of this board holds `TOUCH_RST` down, and a driver that knows the pin can take
+  // the controller out of it instead of believing the first «no» of the boot (docs/50, docs/60).
+  ITouch* touch() const override {
+    return esp32_gt911(esp32_i2c(kI2cSdaPin, kI2cSclPin), kTouchIntPin, kTouchResetPin);
+  }
 
  private:
   // **L'expansor, construït una vegada i configurat a la primera pregunta** (docs/50): the panel and the board's own

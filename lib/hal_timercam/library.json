@@ -1,7 +1,7 @@
 {
   "name": "hal_timercam",
-  "version": "0.2.1",
-  "description": "Board support for the M5Stack TimerCamera-F: ESP32-D0WDQ6-V3, 4 MB of flash, 8 MB of PSRAM (4 mapped), a status LED on GPIO2, the latch of its supply on GPIO33, a 270 mAh cell behind a divider on GPIO38 and a BM8563 with a coin cell behind it on GPIO12/GPIO14. No glass, no key, no card slot; the camera of this board is not driven by the system yet. The drivers for the chip are in hal_esp32.",
+  "version": "0.2.2",
+  "description": "Board support for the M5Stack TimerCamera-F: ESP32-D0WDQ6-V3, 4 MB of flash, 8 MB of PSRAM (4 mapped), a status LED on GPIO2, the latch of its supply on GPIO33, a 270 mAh cell behind a divider on GPIO38 and a BM8563 with a coin cell behind it on GPIO12/GPIO14. No glass, no key, no card slot; its OV3660 is driven by `hal::ICamera`, which is what the kernel's `camera` table and the HTTPS server of docs/47 sit on. The drivers for the chip are in hal_esp32.",
   "build": {
     "flags": [
       "-Wall",

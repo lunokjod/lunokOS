@@ -333,7 +333,7 @@ build_cover = function()
   -- called About. The original put its motto here; a motto is not mine to write. **It is broken like any other
   -- text**: at the size of the original a name and a version do not fit one line of this glass, and a line that
   -- ends in "lunokOS 0..." is a title nobody can read (0.124.0).
-  add_lines(page_control, view.width - 2 * kMargin, sys.name .. ' ' .. sys.version, kBig, 'center')
+  add_lines(page_control, view.width - 2 * kMargin, sys.name() .. ' ' .. sys.version, kBig, 'center')
 
   add_lines(page_control, view.width - 2 * kMargin, summary_line(), kSmall)
 

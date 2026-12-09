@@ -1964,6 +1964,12 @@ void feed_console(const char* data, size_t len);
 // app que no llegeix no se l'ha de quedar, perquè el que la persona escriu aleshores és per al sistema (docs/30, docs/50).
 bool console_takes_lines();
 
+// **La sortida d'emergència d'una app que no llegeix el consola** (1.1.23): the three ESC of docs/30 are the way out of an app
+// that stopped listening, and an app that never asks for a line is exactly the one that stopped listening —a loop of five
+// million steps never reads—. The shell hands the ESC bytes here **before** it decides that the line is the person's, and
+// what comes back is whether the app has had its three (docs/30, docs/50).
+bool count_the_escapes(const char* data, size_t len);
+
 // The id of the app this state belongs to, or "" when it is not an app.
 const char* app_id();
 // **Whether the app in front is an administrator** (0.190.257): the `admin` of its `permissions`, which is read with

@@ -1,11 +1,12 @@
 // **A board without a glass, said once for every call the rest of the system makes** (0.179.9).
 //
-// The four boards of the project with no panel —the two ATOMs, the bare ESP32 and the T-Koala— build none of the page:
-// `ui.cpp`, `font.cpp`, `book.cpp`, `splash.cpp`, `display.cpp`, `bar.cpp`, `touch.cpp` and `orientation.cpp` are all
-// inside `#if LUNOK_GLASS`. What is left is the handful of calls the shell and the kernel make **whatever the board is** —a
-// start asks for a view, a close gives it back, a reboot says goodbye on the glass, a log line names the moment of the
-// boot— and those have to answer something. This file is that answer, and it is the whole of it: the app gets a page that
-// owes nothing, the bar says nothing, the finger is not there and the pictures of the moments are not either.
+// The five boards of the project with no panel —the two ATOMs, the bare ESP32, the T-Koala and the TimerCamera— build
+// none of the page: `ui.cpp`, `font.cpp`, `book.cpp`, `splash.cpp`, `display.cpp`, `bar.cpp`, `touch.cpp` and
+// `orientation.cpp` are all inside `#if LUNOK_GLASS`. What is left is the handful of calls the shell and the kernel
+// make **whatever the board is** —a start asks for a view, a close gives it back, a reboot says goodbye on the glass,
+// a log line names the moment of the boot— and those have to answer something. This file is that answer, and it is
+// the whole of it: the app gets a page that owes nothing, the bar says nothing, the finger is not there and the
+// pictures of the moments are not either.
 //
 // **It is a stub and not a page that pretends.** `ui::attach()` leaves the system in the state a board with a glass leaves
 // it —an app in front and nothing owed— so nothing above this file has to ask which board it is; the shell keeps its
@@ -65,9 +66,9 @@ bool show(const char*) { return false; }
 
 bool hide() { return false; }
 
-// **I el rentat del vidre sencer, que aquí no hi ha** (0.192.1): the header has the door and the four boards without a panel do not call
-// it —`kernel::boot`'s wash lives inside `#if LUNOK_GLASS`—, però una porta del capçal que no existeix a la banda és un enllaç trencat
-// esperant el proper que la cridi (docs/50, docs/75).
+// **I el rentat del vidre sencer, que aquí no hi ha** (0.192.1): the header has the door and the five boards without
+// a panel do not call it —`kernel::boot`'s wash lives inside `#if LUNOK_GLASS`—, però una porta del capçal que no
+// existeix a la banda és un enllaç trencat esperant el proper que la cridi (docs/50, docs/75).
 bool wash() { return false; }
 
 const char* last_error() { return kNoGlass; }
@@ -98,10 +99,11 @@ void counters(uint32_t& asks, uint32_t& frames, uint32_t& false_warnings) {
 // out of every app, and a board with no touch has no queue to forget (docs/30).
 void forget_the_page_before() {}
 
-// **I el règim dels escombrats, que no hi és perquè no hi ha vidre** (0.190.113): the switch of the Input tab and the `cfg touchscan`
-// command ask these on **every** board —`touch.cpp` sencer viu dins `#if LUNOK_GLASS`— i el 0.190.107 els va deixar sense resposta aquí:
-// les quatre bandes sense vidre (els dos ATOM, l'ESP32 i el T-Koala) no enllaçaven. Una placa sense panell no té res a escombrar i contesta
-// el que té: que no hi ha vidre i que el règim es queda com el que una persona hi ha escrit (docs/30, docs/50, docs/75).
+// **I el règim dels escombrats, que no hi és perquè no hi ha vidre** (0.190.113): the switch of the Input tab and the
+// `cfg touchscan` command ask these on **every** board —`touch.cpp` sencer viu dins `#if LUNOK_GLASS`— i el 0.190.107
+// els va deixar sense resposta aquí: les cinc bandes sense vidre (els dos ATOM, l'ESP32, el T-Koala i la TimerCamera)
+// no enllaçaven. Una placa sense panell no té res a escombrar i contesta el que té: que no hi ha vidre i que el règim
+// es queda com el que una persona hi ha escrit (docs/30, docs/50, docs/75).
 void set_adaptive_scan(bool on) { g_adaptive_scan = on; }
 
 bool adaptive_scan() { return g_adaptive_scan; }
@@ -185,7 +187,7 @@ bool set_three_taps_close(bool) { return false; }
 }  // namespace ui
 
 // **The rectangle of a paint is a question for a glass that is not here** (0.179.12): `panel` at the prompt asks
-// these three and answers `no glass on this board`, the same sentence the four boards without a panel give to
+// these three and answers `no glass on this board`, the same sentence the five boards without a panel give to
 // `splash` (docs/30, docs/50).
 namespace display {
 
@@ -225,9 +227,9 @@ bool the_glass_is_asleep() { return false; }
 
 // **I el mateix per a la porta de la fila i la VCOM** (0.190.61): the two knobs of the wave (`panel gate` and `panel vcom`) are asked
 // by the same command on every board, and a glass with no controller answers zero and refuses the change —which is what this build
-// says about a panel it does not have— instead of a link that does not close (docs/50, docs/75). El que falta aquí és el que va
-// deixar les quatre bandes sense vidre sense enllaçar el 19/11: `display.cpp` sencer viu dins `#if LUNOK_GLASS` i aquest fitxer és
-// l'única resposta que tenen.
+// says about a panel it does not have— instead of a link that does not close (docs/50, docs/75).
+// El que falta aquí és el que va deixar les cinc bandes sense vidre sense enllaçar el 19/11: `display.cpp` sencer
+// viu dins `#if LUNOK_GLASS` i aquest fitxer és l'única resposta que tenen.
 uint16_t vcom_mv() { return 0; }
 
 bool set_vcom_mv(uint16_t) { return false; }

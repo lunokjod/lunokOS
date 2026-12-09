@@ -99,7 +99,7 @@ local function say(text)
   console.print('luaperf: ' .. text)
 end
 
-say(string.format('%s on %s%s', sys.name, sys.board, sys.emulator and ' (the emulator: the price is its model)' or ''))
+say(string.format('%s on %s%s', sys.name(), sys.board, sys.emulator and ' (the emulator: the price is its model)' or ''))
 say(string.format('two lengths, %d and %d laps: %.0f and %.0f ns a lap', probe_laps, laps, probe_ns_lap, ns_lap))
 say(string.format('%d laps in %d ms: %.1f turns, %.1f ns an instruction', laps, wall_ms, turns, ns_instr))
 say(string.format("a turn of %d instructions is worth %.1f ms, the kernel's own turn in it", kBudget, turn_ms))

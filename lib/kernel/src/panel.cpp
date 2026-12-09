@@ -19,10 +19,10 @@
 #include "kernel/ui.h"
 #include "pal/pal.h"
 
-// **Nothing of this file exists on a board without a glass** (0.179.9): the panel is rows of a page, and the four boards
-// of the project without a panel have no page to put it on. The question is asked of the board and not of a name in this
-// file: `LUNOK_GLASS` is one line of its `board/identity.h`, and it is what decides which translation units exist at all
-// (docs/50, docs/75).
+// **Nothing of this file exists on a board without a glass** (0.179.9): the panel is rows of a page, and the five
+// boards of the project without a panel have no page to put it on. The question is asked of the board and not of a
+// name in this file: `LUNOK_GLASS` is one line of its `board/identity.h`, and it is what decides which translation
+// units exist at all (docs/50, docs/75).
 #include "board/identity.h"
 
 #if LUNOK_GLASS

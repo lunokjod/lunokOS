@@ -138,10 +138,11 @@ def glass_of_board():
     """Whether the board of this environment carries a glass, read from its own header.
 
     **What a board with no panel can never read is not carried to it**: the pictures of the boot and the faces of the
-    text are opened by `splash.cpp` and `font.cpp`, both inside `#if LUNOK_GLASS`, and on the four boards without a
-    screen they are **1 558 434 B of `res/splash` and 315 805 B of `res/fonts`** — more than the 1 441 792 B of the
-    whole LittleFS partition of a 4 MB board. The tool then says `No more free space`, leaves files out and
-    PlatformIO still prints SUCCESS (found on the ATOM the 11/11, docs/70, docs/85).
+    text are opened by `splash.cpp` and `font.cpp`, both inside `#if LUNOK_GLASS`, and on the five boards without a
+    screen (the two ATOMs, the DevKit, the T-Koala and the TimerCamera) they are **1 558 434 B of `res/splash` and
+    315 805 B of `res/fonts`** — more than the 1 441 792 B of the whole LittleFS partition of a 4 MB board. The tool
+    then says `No more free space`, leaves files out and PlatformIO still prints SUCCESS (found on the ATOM the 11/11,
+    docs/70, docs/85).
     """
     flags = option("build_flags")
     found = re.search(r"-I\s*(\S*lib/board_[^/\s]+/include)", flags)

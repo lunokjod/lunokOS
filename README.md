@@ -7,7 +7,7 @@ fa funcionar amb el mateix prompt, el mateix sistema de fitxers i el mateix sost
 > **Estat: M0 a M7 fets, amb les mesures de camp de M5, M6 i M7 pendents** (M4 inclou la targeta
 > SD, que al Paper ja munta i llegeix); de **M8** ja hi ha la identitat —l'emulador rep la placa que ha
 > de ser (`--board`) i `sys.board` en diu el nom— i el maquinari fals que surt del model, i hi queden
-> la forma de les tecles i poder-les prémer a mà. Les set bandes compilen, l'emulador és
+> la forma de les tecles i poder-les prémer a mà. Les vuit bandes compilen, l'emulador és
 > interactiu i **executa apps de Lua**: `run calculator` arrenca una app de veritat al vidre,
 > **també a la placa**. Les apps poden **esperar amb promeses** (`sys.delay(300):await()`) sense
 > aturar el nucli, **llegir línies** amb `console.read_line()`, **escriure amb colors** amb `term`,
@@ -15,8 +15,8 @@ fa funcionar amb el mateix prompt, el mateix sistema de fitxers i el mateix sost
 > cop**) i **posar alarmes**: `alarm.at`/`after`/`cancel`/`list`/`caps`, amb `on_alarm` entregat a
 > l'app que corre, en una **finestra** si no hi és, o posant-la al davant amb `raise`. També hi ha
 > `time.now`/`now_ms`/`caps`, i **alarmes que sobreviuen al reinici** (`persist`, a la NVS). Una app
-> que es tanca per deixar pas a una altra rep `on_pause`/`on_save`/`on_close`. **567 proves natives**
-> en **24 suites**, totes verdes.
+> que es tanca per deixar pas a una altra rep `on_pause`/`on_save`/`on_close`. **870 proves natives**
+> en **29 suites**, i el 9/12 les 870 de verdes —les sis que eren vermelles i el perquè, a docs/80—.
 > A l'ATOM (10/11): **2 273 525 B** de flash (86,7 % de la partició d'aplicació, 2 621 440 B) i **122 776 B**
 > de RAM estàtica (37,5 % de 327 680 B).
 >

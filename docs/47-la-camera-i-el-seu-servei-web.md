@@ -59,8 +59,10 @@ espera dos segons; el torn de l'app crida `web.poll()`, que crida la funció de 
 
 - **Trenta-dos bytes** del generador del xip, en **base64url sense `=`** → 43 caràcters de `[A-Za-z0-9_-]`. El base64 normal
   porta `+` i `/`, que dins d'una query es trenquen (`+` és un espai) — per això `crypto.b64` té l'alfabet d'URL per defecte.
-- **Viatja a la URL**: `?key=…`. També s'accepta la capçalera `X-Lunok-Key:` per a qui no vulgui la clau als registres del
-  servidor.
+- **Viatja a la URL**: `?key=…` i enlloc més. **No hi ha cap capçalera** (`X-Lunok-Key` o una altra): `hal::WebRequest` no
+  en porta, i `kernel::web` llegeix la *query* i prou, o sigui que una clau que arribi en una capçalera no compta i la
+  resposta és `401 E_KEY`. La pàgina de `/` la desa al `localStorage` del navegador quan s'hi arriba amb `?key=`, que és el
+  que fa que no s'hagi d'escriure a cada foto (més avall).
 - **La comparació és en temps constant**: el que es mesura no és quant triga una clau dolenta sinó la que s'assembla a la bona.
 - **Tres intents dolents del mateix client i el port es tanca deu segons per a ell** → `429`. Dues entrades de taula n'hi ha prou:
   una casa no és un servidor i el que això atura és una endevinalla.

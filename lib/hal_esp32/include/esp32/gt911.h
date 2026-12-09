@@ -62,7 +62,12 @@ class Gt911 : public ITouch {
  public:
   // `int_pin` is the line the chip pulls down when it has a frame —GPIO36 on the Paper— and **-1 is a board that does not
   // say**, which leaves the driver asking the status register at the rate of `scan_ms` (docs/50).
-  Gt911(II2c* bus, int int_pin = -1) : bus_(bus), int_pin_(int_pin) {}
+  //
+  // **I `reset_pin`** (1.1.23): the board whose sleep holds the controller's reset (the T5S3, GPIO9) passes it here, and the
+  // driver uses it when the chip does not answer —a controller left in reset answers nothing and no pulse on INT takes it out—.
+  // **-1 is a board where the reset is not a GPIO** (the Paper) and the maker's sequence is the boot's business (docs/50, docs/60).
+  Gt911(II2c* bus, int int_pin = -1, int reset_pin = -1)
+      : bus_(bus), int_pin_(int_pin), reset_pin_(reset_pin) {}
 
   // Who is there, in which frame it counts and how many fingers it will report. Asked **once**, at
   // boot: a glass that is promised and never answers is worse than one that is not announced.
@@ -132,6 +137,8 @@ class Gt911 : public ITouch {
   II2c* bus_;
   // The line the chip warns on, or -1 on a board where nobody told the driver about it (0.188.0).
   int int_pin_ = -1;
+  // The chip's reset, or -1 when it is not a GPIO of this board (1.1.23, docs/50).
+  int reset_pin_ = -1;
   uint8_t address_ = kGt911Address;
   uint8_t points_ = kGt911MaxPoints;
   uint16_t width_ = 0;
@@ -167,6 +174,11 @@ class Gt911 : public ITouch {
   bool set_rate_byte(uint8_t value);
   bool set_interrupt_mode(uint8_t mode);
   void hold_the_line_as_output(bool level);
+  // **El pols del fabricant, quan el xip no contesta** (1.1.23): `TouchDrvGT911::begin()` drives the reset low for ten
+  // milliseconds, lets it go and waits **fifty** before the first byte of the bus. A chip held in reset by somebody else —the
+  // sleep of a board whose «Wake on touch» is off does exactly that— answers nothing until this pulse, o sigui que el driver
+  // el fa ell i no espera que la placa el desfaci (docs/50, docs/60, docs/95).
+  bool reset_the_chip();
   void settle(uint32_t now_ms);
   bool find_it();
   // **Ninety-six and not sixty-four** (0.188.1): the boot line grew the rate of a scan, and the widest numbers a chip could
@@ -174,8 +186,9 @@ class Gt911 : public ITouch {
   char profile_[96] = {0};
 };
 
-// The glass of this board, or nullptr when the chip does not answer (docs/50). `int_pin` is the line the chip warns on.
-ITouch* esp32_gt911(II2c* bus, int int_pin = -1);
+// The glass of this board, or nullptr when the chip does not answer (docs/50). `int_pin` is the line the chip warns on and
+// `reset_pin` the one the driver may pulse to take a controller out of reset (1.1.23).
+ITouch* esp32_gt911(II2c* bus, int int_pin = -1, int reset_pin = -1);
 
 }  // namespace hal
 

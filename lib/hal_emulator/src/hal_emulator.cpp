@@ -2163,7 +2163,10 @@ class EmulatorPlatform : public IPlatform {
       if (emu::model().touch && emu::options().touch) caps_.add(kCapTouch);
       // The light and the sensor are the hardware of the model and of nobody else (docs/50).
       if (emu::model().lights > 0) caps_.add(kCapLed);
-      caps_.add(kCapInput);
+      // **Una tecla que el firmware pot llegir, i la diu el model** (1.1.23): era una línia fixa i la TimerCamera i el
+      // T-Koala —cap dels dos no té cap tecla que el HAL llegeixi— contestaven que sí, mentre la seva placa diu que no
+      // (docs/50, docs/85).
+      if (emu::model().keys > 0) caps_.add(kCapInput);
       if (emu::model().imu) caps_.add(kCapImu);
       // The air: the model's, and only the model's (docs/50, docs/85).
       if (emu::model().env) caps_.add(kCapEnv);
@@ -2273,6 +2276,10 @@ class EmulatorPlatform : public IPlatform {
     return &instance;
   }
   IInput* input() override {
+    // **Una placa sense cap tecla que el firmware llegeixi no en dona cap** (1.1.23): la TimerCamera i el T-Koala
+    // tornaven un `FakeInput` aquí i el seu HAL torna `nullptr`, o sigui que `button.available()` deia una cosa i
+    // `sys.caps().input` una altra a la mateixa placa (docs/50, docs/85).
+    if (emu::model().keys == 0) return nullptr;
     static FakeInput instance;
     return &instance;
   }

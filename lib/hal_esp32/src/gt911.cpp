@@ -4,6 +4,8 @@
 #include "hal/log.h"
 #include "esp32/gt911.h"
 
+#include "pal/pal.h"
+
 #include "driver/gpio.h"
 #include "esp_attr.h"
 #include "esp_sleep.h"  // the cause of the boot: a chip that has just come back from a sleep is a chip that owes a fast glass
@@ -137,13 +139,34 @@ bool Gt911::probe() {
   // —the controller keeps its own supply— so a board that went down with «Wake on touch» off comes back to a glass that is asleep and
   // silent. The manufacturer's wake is a pulse of eight milliseconds on the line (`TouchDrvGT911::wakeup`), i es fa **només** quan el
   // xip no ha contestat: un xip despert no s'ha de tocar (docs/50).
+  //
+  // **I el reset primer, si aquesta placa en té un** (1.1.23, l'amo: *«al tornar de deep sleep amb la T5S3 Pro no sembla que el panell
+  // tàctic reaccioni»*): the sleep of a board whose «Wake on touch» is off holds the controller's reset low for the whole sleep, and a
+  // chip in reset is not a chip asleep —no pulse on INT takes it out—. The boot is supposed to have released it (`hold_the_power`), but
+  // the boot is not the only thing that can leave it held, and the driver that cannot reset its own chip is a driver whose one bad
+  // answer costs the glass until the next power cycle. El pols és el del fabricant i es paga només quan el xip no ha contestat
+  // (docs/50, docs/60, docs/95).
+  bool woken = found;
+  if (!found && reset_pin_ >= 0) {
+    reset_the_chip();
+    found = find_it();
+  }
+  // **I el pols del despert, amb el temps que el fabricant dona al xip** (1.1.23): eight milliseconds of a high line wake it and then it
+  // needs a moment before it answers the bus —the boot of a board that has just come back asked twice with ten milliseconds between and
+  // a unit that was slower than that said nothing, which is a whole session without a finger (docs/50, docs/95).
   if (!found && int_pin_ >= 0) {
     hold_the_line_as_output(true);
     pal::delay_us(8000);
     rearm();
     asleep_ = false;
-    pal::delay_us(10000);
-    found = find_it();
+    for (uint8_t attempt = 0; attempt < 3 && !found; ++attempt) {
+      pal::delay_us(20000);
+      found = find_it();
+    }
+  }
+  if (found && !woken) {
+    logf(pal::kLogInfo, "TOUCH", "the controller was %s and it answered at 0x%02x",
+         (reset_pin_ >= 0) ? "out of reset and pulsed" : "pulsed", address_);
   }
   if (!found) {
     snprintf(profile_, sizeof(profile_), "no answer at 0x%02x or 0x%02x", kGt911Address,
@@ -332,6 +355,24 @@ void Gt911::hold_the_line_as_output(bool level) {
   line.intr_type = GPIO_INTR_DISABLE;
   gpio_config(&line);
   gpio_set_level(static_cast<gpio_num_t>(int_pin_), level ? 1 : 0);
+}
+
+bool Gt911::reset_the_chip() {
+  if (reset_pin_ < 0) return false;
+  gpio_config_t pin = {};
+  pin.pin_bit_mask = 1ULL << reset_pin_;
+  pin.mode = GPIO_MODE_OUTPUT;
+  pin.pull_up_en = GPIO_PULLUP_DISABLE;
+  pin.pull_down_en = GPIO_PULLDOWN_DISABLE;
+  pin.intr_type = GPIO_INTR_DISABLE;
+  gpio_config(&pin);
+  gpio_set_level(static_cast<gpio_num_t>(reset_pin_), 0);
+  pal::delay_us(10000);
+  gpio_set_level(static_cast<gpio_num_t>(reset_pin_), 1);
+  // **I els cinquanta del fabricant** (1.1.23): `TouchDrvGT911::begin()` waits that before the first byte of the bus, because a
+  // chip that has just been let go has not loaded its configuration yet (docs/50, docs/95).
+  pal::delay_us(50000);
+  return true;
 }
 
 bool Gt911::sleep_now() {
@@ -549,12 +590,32 @@ bool Gt911::flush() {
 
 uint32_t Gt911::false_warnings() const { return g_warnings_without_frame; }
 
-ITouch* esp32_gt911(II2c* bus, int int_pin) {
+ITouch* esp32_gt911(II2c* bus, int int_pin, int reset_pin) {
   if (bus == nullptr) return nullptr;
-  static Gt911 chip(bus, int_pin);
+  static Gt911 chip(bus, int_pin, reset_pin);
   // Asked once: `touch()` is called from the capabilities and from every read of a frame, and a
   // probe is a configuration of 186 bytes (docs/50).
-  static const bool there = chip.probe();
+  //
+  // **I un «no» no és per sempre** (1.1.23): the answer of the first probe used to be the answer of the session, o sigui que un
+  // controlador que encara sortia del seu son quan l'arrencada li va preguntar costava el vidre fins al proper cicle de corrent
+  // —«no respon després d'un sleep a vegades»—. A chip that did not answer is asked again: **a second between attempts and five
+  // attempts at most**, o sigui que una placa sense GT911 paga cinc probes i prou (docs/50, docs/95).
+  static bool there = false;
+  static bool answered = false;
+  static uint32_t asked_ms = 0;
+  static uint8_t attempts = 0;
+  if (!answered) {
+    const uint32_t now = pal::system().millis();
+    if (attempts == 0 || (now - asked_ms) >= 1000u) {
+      // **Una sonda sencera i no només el «qui hi ha»**: a chip that answers the product id before it has loaded its
+      // configuration is a glass of 0×0, que és el defecte que la 0.192.33 va tancar; o sigui que el que es repeteix és el
+      // `probe` i no la meitat barata (docs/50, docs/95).
+      if (attempts < 5) there = chip.probe();
+      asked_ms = now;
+      ++attempts;
+      answered = there;
+    }
+  }
   // Said out loud once, because it is the only way to know which of the two addresses this unit
   // answers on and in which frame it counts, without a scope (docs/50, docs/95).
   static bool said = false;

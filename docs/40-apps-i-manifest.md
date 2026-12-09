@@ -137,14 +137,12 @@ El que el manifest no diu surt amb un guió llarg i no s'amaga, i un nom que la 
 {
   "title": "Clock",
   "author": "@lunokjod",
-  "version": "0.1.0",
+  "version": "0.1.11",
   "entry": "clock.lua",
-  "boards": ["esp32"],
-  "description": "The hour, kept by an alarm.",
-  "opens": "txt md lua json",
-  "opensArgs": "-ro",
-  "icon": "res/clock.png",
-  "splash": "res/clock.png"
+  "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
+  "permissions": ["alarm", "app", "console", "fs", "hand", "sys", "tick", "time", "touch", "ui"],
+  "icon": "res/icon.png",
+  "description": "The hour, kept by an alarm."
 }
 ```
 
@@ -154,7 +152,7 @@ El que el codi llegeix avui, amb la mida que hi cap:
 |---|---|---|---|---|
 | `title` | cadena | **Sí** | 47 B | Nom que es mostra |
 | `entry` | cadena | **Sí** | 47 B | Fitxer Lua d'entrada, relatiu al directori de l'app |
-| `boards` | taula de cadenes | **Sí** | 8 noms de 23 B | Les plaques on l'app funciona: el nom d'una placa o el d'una família (`esp32`) |
+| `boards` | taula de cadenes | **Sí** | 8 noms de 23 B | Les plaques on l'app funciona, **pel seu nom i prou** (`m5stack-paper`, `m5-timer-camera-f`…): la família `esp32` ja no és cap valor (1.0.5) |
 | `permissions` | taula de cadenes | **Sí** (1.0.0) | 192 B, noms de 23 B | **El que l'app pot tocar** (`sys`, `ui`, `fs`, `a2dp`…, i `admin`): la màquina de Lua es fa amb aquestes taules i cap més, i una que no hi és no és una taula que refusa una crida, és un `nil`. Una app que no en declara cap no en té cap. El manifest que demana una taula que aquesta banda no pot fer **no és una app d'aquí**: no surt a la llista i `run` diu quina li falta (vegeu la secció de sota) |
 | `version` | cadena | No | 15 B | Versió de l'app, en `x.y.z` **i puja cada cop que l'app canvia** (0.186.0): la mateixa regla X/Y/Z del sistema dins de l'app, i el commit que en toca un fitxer en puja el número. `tools/check_version.py` ho refusa si no és així (docs/45, docs/80) |
 | `author` | cadena | No | 31 B | Qui l'ha escrita (0.120.0) |
@@ -163,17 +161,15 @@ El que el codi llegeix avui, amb la mida que hi cap:
 | `opensArgs` | cadena | No | 31 B | Els commutadors que l'app vol quan li donen un fitxer; comença per `-` (0.120.0) |
 | `icon` | cadena | **Sí** (0.170.1) | 47 B | La imatge de l'app per a un llistat, relativa al directori de l'app (0.120.0). **Des de la 0.153.0 es pinta**: el llançador `home_eink` la posa a la seva graella amb `apps.list()` i `canvas:image` (docs/30). **Tota app d'aquest projecte en porta una** —vegeu la norma de sota— |
 | `splash` | cadena | No | 47 B | La imatge que el sistema pinta abans d'arrencar l'app, relativa al directori de l'app |
-| `admin` | booleà | No | — | **L'app és d'administrador** (0.189.99): `true` fa que la seva màquina de Lua tingui la taula **`admin`** —les crides que canvien el sistema i no la pàgina (docs/30)— i un valor que no és `true` ni `false` es deixa fora amb una línia del registre i no s'endevina. **No és un permís que es demani en marxa**: la taula es fa o no es fa abans que l'app corregui cap línia, o sigui que per a la resta d'apps `admin` és `nil` i no una taula que refusa. Les apps que el porten avui són `device_lock`, que amb `admin.LockScreen(true)` treu la barra del sistema i el toc que obre la targeta que pot tancar-la, i **`appinfo`** (0.189.157), que llegeix el manifest de cada app i en pot esborrar la memòria cau o l'app sencera amb `admin.forget_cache` i `admin.uninstall` (docs/30, docs/45) |
+| `admin` | — | — | — | **L'app és d'administrador, i des de la 1.0.0 no és un camp seu**: `admin` és **un nom més de `permissions`**. La clau `"admin": true` de les versions anteriors s'ignora com a desconeguda, i una app que la porti sense el nom a la llista **no té la taula**. La taula és el paquet de crides que canvien el sistema i no la pàgina (docs/30), i el que la demanen avui és `device_lock` (el pany, que amb `admin.LockScreen(true)` treu la barra del sistema), `appinfo`, `files`, `moonlight`, `settings`, `wifi`, `bluetooth`, `gps`, `cameras` i `camera_on_demand` —les que obren un tallafoc o toquen una altra app— (docs/30, docs/40 § els permisos, docs/45) |
 | `launcher` | booleà | No | — | **L'app és un llançador** (0.153.0): `true` vol dir que la graella d'un altre llançador no la llista. Continua sent una app —`apps` la mostra, `run` l'arrenca i obre el que sap obrir—, i el sistema no ho endevina pel títol ni per l'id: ho diu l'app. Un valor que no és `true` ni `false` es deixa fora amb una línia del registre i no s'endevina. **Des de la 0.163.0 també és la pàgina que un pessic no tanca**: el gest de tancar és del sistema i ho pregunta aquí, perquè una placa que es quedés sense cap pàgina s'hauria d'anar a buscar amb un cable (docs/30) |
 
-Els camps que aquest document preveia i que **no existeixen al codi** —`permissions`, `mem_kb`—
-s'ignoren com qualsevol camp desconegut: el sostre de memòria és el de la placa (docs/75). **Els permisos comencen a
-existir amb la 0.189.99, i el primer no es diu `permissions`**: és `admin`, una clau d'un sol senyal i no una llista,
-perquè el que dona és un paquet de crides i no un grapat de verbs solts, i perquè una llista de permisos és una cosa que
-s'ha de decidir sencera el dia que es verifiqui el manifest amb una signatura. **El que aquesta clau no és**: no és una
-manera de preguntar al sistema si un pot —no hi ha cap crida que digui «soc administrador»—, no es pot canviar en marxa, i
-no és capaç de res que la pàgina no pogués fer si fos el sistema qui ho demanés: és la mateixa màquina de Lua amb una taula
-més (docs/30, docs/45).
+`mem_kb` **segueix sense existir** i s'ignora com qualsevol camp desconegut: el sostre de memòria és el de la placa
+(docs/75). **`permissions` sí que existeix des de la 1.0.0** i és la llista amb què es fa la màquina de Lua (vegeu la secció
+de sota): el que va començar com un senyal solt —`admin`, a la 0.189.99— és ara **un nom més d'aquella llista**, i la clau
+booleana de les versions anteriors es queda com a text que ningú no llegeix. El que **no** és un permís: una manera de
+preguntar al sistema si un pot —no hi ha cap crida que digui «soc administrador»—, i no es pot canviar en marxa: les taules
+es fan o no es fan abans que l'app corri cap línia (docs/30, docs/45).
 
 **Els cinc camps de la 0.120.0 venen de les apps de PaperOS** (`data/app/*/manifest.json` del projecte
 germà, vint-i-quatre apps): totes hi escriuen `author` i `description`, vint-i-tres hi escriuen `icon`,
@@ -192,7 +188,10 @@ Regles de validació, totes amb error clar i el nom del camp:
   **`m5-timer-camera-f`** (la TimerCamera-F, la primera placa amb càmera: cap vidre, cap tecla i un sol llum, docs/50). Fins a la 1.0.4 un
   manifest podia dir la família (`esp32`) i volia dir qualsevol placa del xip, i el que això feia era que una app que
   només té sentit en un vidre i una que vol un LED diguessin el mateix. Una app que va a totes les plaques del xip les
-  nomena les sis, i el detall del que **necessita** el diuen `permissions` i `needs` (vegeu més avall). L'app corre si
+  nomena les set, i el detall del que **necessita** el diuen `permissions` i `needs` (vegeu més avall). El **build** no
+  accepta la família: `tools/check_permissions.py` refusa el manifest que la nomena i diu quins són els noms que valen
+  (1.0.5). El lector del nucli i `make_disk.py`, però, encara la contesten, o sigui que una app **instal·lada de fora** del
+  build que digui `esp32` segueix corrent a les plaques del xip en lloc de quedar-se morta. L'app corre si
   la placa actual hi surt pel seu nom. Si no hi surt, **l'app no desapareix**: `apps` la llista amb què
   necessita (`[needs m5stack-atom-matrix]`), `run` la refusa **abans de fer cap VM** i diu les dues
   coses en una línia (`elsewhere runs on m5stack-core2 and this board is m5stack-atom`), i no pot ser
@@ -234,7 +233,9 @@ Regles de validació, totes amb error clar i el nom del camp:
 - **`esp32dev` és una placa pelada i no un comodí.** No porta cap botó, o sigui que una app
   que **necessita** tecles les ha de nomenar pel seu nom (`m5stack-atom`, `m5stack-paper`) i no pot
   dir `esp32`: el manifest diu on l'app **funciona**, i la família sencera inclouria una placa sense
-  res per prémer. Una app que demani les tecles nomena les tres plaques que en tenen, una per una.
+  res per prémer. Una app que demani les tecles nomena les cinc plaques que en tenen, una per una
+  (`m5stack-atom`, `m5stack-atom-matrix`, `m5stack-paper`, `ttgo-t-koala` i `lilygo-t5s3-epaper-pro`;
+  la TimerCamera no en té cap que el sistema pugui llegir, docs/50).
 - **L'emulador no és cap placa i no es nomena, però diu quina és.** `sys.board` a l'emulador diu el
   **model que se li ha dit que sigui** —`--board m5stack-paper`, que és obligatori—, i
   `sys.emulator` continua cert (docs/85). Com que respon **un** nom i no tres, `boards` es compara al
@@ -428,17 +429,19 @@ emulador ha rebut amb `--board`, i `sys.emulator` és el que diu que el maquinar
 que toca maquinari mira això abans de res i decideix el camí; mai suposa que és a la placa on es va
 escriure. El detall i les regles són a [`30 · API de Lua`](30-api-lua.md#saber-on-sexecuta).
 
-**I hi ha una placa que no té ni les eines per dibuixar** (0.179.9): als dos ATOM, a l'ESP32 de DevKit i al T-Koala el
-build no porta la pàgina, el lector ni les cares, i `ui`, `canvas`, `keyboard`, `font` i `epub` no existeixen al costat de
-l'app (docs/30, docs/50). Una app que dibuixa ha de mirar `sys.caps().display` **abans** de tocar-ne cap, perquè no hi ha
-cap taula que contesti que no: la primera línia peta. El llançador i el lector del repositori ja ho fan, i per això el que
-diuen en aquestes quatre plaques és `home: this board has no glass` i `about: this board has no glass`.
+**I hi ha cinc plaques que no tenen ni les eines per dibuixar** (0.179.9, i la cinquena des de la 1.0.20): als dos
+ATOM, a l'ESP32 de DevKit, al T-Koala i a la TimerCamera el build no porta la pàgina, el lector ni les cares, i `ui`,
+`canvas`, `keyboard`, `font` i `epub` no existeixen al costat de l'app (docs/30, docs/50). **El que ho diu és el manifest i
+no un `if` a la pàgina** (1.0.19): una app que dibuixa porta `needs: display` (i `touch` si el vol tocar), i el `run` la
+refusa **abans de fer cap màquina** amb la línia que diu què li falta (`tetris needs display and this board has not got
+it`). Fins a la 1.0.18 quaranta apps portaven un `if not sys.caps().display then … return end` a la primera línia, que és
+el que s'ha tret; `sys.caps().display` continua existint per a una app que dibuixa **de manera condicional** (docs/30).
 
 **I `boards` no és només per al `run`**: és el que decideix **què porta el disc de cada placa**. El disc
-d'un entorn el munta `tools/make_disk.py` amb les apps el manifest de les quals nomena **aquella placa o la
-seva família** —avui totes les del repositori nomenen `esp32`, o sigui que qualsevol placa les pot portar
-si el seu entorn les demana—, i cada carpeta del disc és un enllaç a `apps/` de l'arrel.
-L'emulador i les proves no són cap placa i en porten totes (docs/70, docs/80).
+d'un entorn el munta `tools/make_disk.py` amb les apps el manifest de les quals nomena **aquella placa**, i
+cada carpeta del disc és un enllaç a `apps/` de l'arrel. Les apps del repositori nomenen les set plaques
+(les sis del xip i la TimerCamera) o les que tenen sentit per a elles, i una que en nomena una de sola no
+arriba al disc de les altres. L'emulador i les proves no són cap placa i en porten totes (docs/70, docs/80).
 
 ## Handlers d'extensió
 
@@ -906,7 +909,9 @@ Manifest:
   "author": "@lunokjod",
   "version": "0.1.0",
   "entry": "hello.lua",
-  "boards": ["esp32"],
+  "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
+  "permissions": ["console"],
+  "icon": "res/icon.png",
   "description": "One line out, and that is the whole app."
 }
 ```

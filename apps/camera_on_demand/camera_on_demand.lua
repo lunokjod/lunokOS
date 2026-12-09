@@ -67,9 +67,16 @@ local function the_key()
     if #kept >= 40 then return kept end
   end
   local fresh = crypto.b64(crypto.random(kKeyBytes), { url = true, pad = false })
-  local ok, why = fs.write(path, fresh)
-  if ok ~= true then say('the key could not be kept: ' .. why_of(why) .. ' (it will be a new one next time)') end
-  say('a new key was made and kept')
+  -- **`fs.write` torna el nombre de bytes i no `true`** (1.2.0, i era el forat pel qual la clau no es quedava): comparar-ho
+  -- amb `true` era dir «no s'ha pogut desar» amb els quaranta-tres caràcters ja al disc, que és el que va veure l'amo a
+  -- l'emulador. La comprovació és la mateixa que la del client de la càmera (`cameras`, docs/47), i no una segona manera de
+  -- dir el mateix (docs/30, docs/70).
+  local written, why = fs.write(path, fresh)
+  if type(written) ~= 'number' or written <= 0 then
+    say('the key could not be kept: ' .. why_of(why) .. ' (it will be a new one next time)')
+  else
+    say('a new key was made and kept')
+  end
   return fresh
 end
 

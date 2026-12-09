@@ -27,8 +27,9 @@ const char* active_board();
 //
 // **And it is the one place where the answer can be given from outside** (`-DLUNOK_GLASS=0`), because the PC is also the
 // only way to see what a board without a glass boots into: the same kernel, the same shell and the same interpreter, with
-// the page, the reader and the faces left out. The four boards that say `0` in their own header are the reason the flag
-// exists, and a build of this one that says it is how their boot is tried without flashing a chip (docs/50, docs/85).
+// the page, the reader and the faces left out. The five boards that say `0` in their own header are the reason the
+// flag exists, and a build of this one that says it is how their boot is tried without flashing a chip (docs/50,
+// docs/85).
 #ifndef LUNOK_GLASS
 #define LUNOK_GLASS 1
 #endif
@@ -58,7 +59,7 @@ inline constexpr bool has_imu() { return true; }
 // The models this emulator knows how to be. It is the list `--board` accepts, and the
 // reason the default can be named: one of them is always the answer, so `sys.board` is
 // never a name that does not exist (docs/85). The hardware it fakes is the union of the
-// four, which is why an app that asks for more than its model has will find it here and
+// six, which is why an app that asks for more than its model has will find it here and
 // must trust `sys.emulator` before believing the numbers.
 inline constexpr uint32_t models_count() { return 6; }
 inline const char* model(uint32_t index) {
@@ -71,15 +72,16 @@ inline const char* model(uint32_t index) {
   // S3 Pro —el vidre de 960x540 amb el GT911, el BQ27220 i el BQ25896, el PCF8563 i el son profund de tres portes— i el nom és el de la
   // seva banda, lletra per lletra, perquè `sys.board` digui el mateix que a la placa (docs/50, docs/85).
   if (index == 4) return "lilygo-t5s3-epaper-pro";
-  // **I la primera placa amb càmera** (1.0.20): the M5Stack TimerCamera-F, amb el mateix nom que la seva banda, perquè
-  // `sys.board` digui el mateix al PC que a la placa. El que l'emulador no pot imitar és la càmera, perquè el sistema no
-  // la condueix enlloc: el model dona el llum, la cel·la, el rellotge i el pany del corrent (docs/50, docs/85).
+  // **I la primera placa amb càmera** (1.0.20, i la càmera des de la 1.1.0): the M5Stack TimerCamera-F, amb el
+  // mateix nom que la seva banda, perquè `sys.board` digui el mateix al PC que a la placa. El model dona el llum,
+  // la cel·la, el rellotge, el pany del corrent i **una càmera de mentida** (`emu::the_camera`), que és el que fa
+  // provable el servei HTTPS i l'app `camera_on_demand` sense el sensor (docs/47, docs/50, docs/85).
   if (index == 5) return "m5-timer-camera-f";
   return nullptr;
 }
 
 // The model the emulator is when nobody says otherwise: the ATOM, which is the family this
-// band imitates and the smallest of the four.
+// band imitates and the smallest of the six.
 inline const char* default_model() { return model(0); }
 
 }  // namespace board

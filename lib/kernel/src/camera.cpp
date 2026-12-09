@@ -11,15 +11,11 @@
 namespace kernel::camera {
 namespace {
 
-hal::ICamera* the_camera() {
-  static hal::ICamera* checked = nullptr;
-  static bool asked = false;
-  if (!asked) {
-    asked = true;
-    checked = hal::platform().camera();
-  }
-  return checked;
-}
+// **La placa es pregunta cada cop i la resposta no es desa** (1.1.23): el HAL ja té el seu driver en un `static`
+// —`esp32_camera_with` el fa una vegada— i el que aquesta funció desava era una segona memòria cau que deia el mateix
+// per sempre. A l'emulador el model mana i la suite en canvia un de cada cas: una resposta desada quan la placa era
+// l'ATOM deixava la TimerCamera sense taula `camera` (mesurat, 9/12, i era el vermell de tres casos de docs/47).
+hal::ICamera* the_camera() { return hal::platform().camera(); }
 
 bool g_open = false;
 hal::CameraSize g_size = hal::CameraSize::kSVGA;

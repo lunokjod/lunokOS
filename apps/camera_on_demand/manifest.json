@@ -1,7 +1,7 @@
 {
   "title": "Camera on demand",
   "author": "@lunokjod",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "entry": "camera_on_demand.lua",
   "icon": "res/icon.png",
   "boards": ["m5-timer-camera-f"],

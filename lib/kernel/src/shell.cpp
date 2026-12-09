@@ -2205,8 +2205,9 @@ bool command_panel(const char* rest) {
   // del xip. Aquest número és el que decideix quin rang es pinta, i el que una persona pot fer amb aquesta comanda és **posar-lo a
   // mà** per comparar dos rangs a la mateixa imatge i tornar-lo al xip amb `auto` (docs/30, docs/50, docs/95).
   if (strcmp(both[0], "temp") == 0) {
-    // **Una placa sense vidre no té cap rang a triar** (1.0.12): the four boards without a panel answer `panel` with a sentence and not
-    // with a zero, o sigui que aquesta forma de la comanda fa el mateix abans de dir cap número (docs/30, docs/50).
+    // **Una placa sense vidre no té cap rang a triar** (1.0.12): the five boards without a panel answer `panel` with
+    // a sentence and not with a zero, o sigui que aquesta forma de la comanda fa el mateix abans de dir cap número
+    // (docs/30, docs/50).
     if (!display::available()) {
       out("panel: no glass on this board\r\n");
       return true;
@@ -7448,6 +7449,15 @@ const char* the_home_that_opens() {
 }
 
 bool start_the_home_page(bool card, Wire wire) {
+  // **Un pany al vidre no vol cap pàgina de casa a sobre** (1.1.23, docs/46 D1): the wish for the page of the start is a line
+  // in the queue —`ask_for_the_home_app`, posted by the boot—, and the lock of the boot gets there first, so the queue used to
+  // carry the launcher out **after** the lock had taken the glass: the pany es tancava i la casa li passava per damunt, i la
+  // pàgina que obre la placa era `home_eink` i no el candau (mesurat a l'emulador i a la suite, 9/12). El camí legítim de
+  // tornada és el de la pròpia pàgina: el pany obre i és ell qui demana la casa amb `app.run` (docs/30, docs/46, docs/90).
+  if (lock::locked()) {
+    log_printf(pal::kLogInfo, "HOME", "the glass is locked: no page of the start comes up behind it");
+    return false;
+  }
   const char* home = the_home_that_opens();
   if (home == nullptr) return false;
   AStart start;
@@ -7877,9 +7887,9 @@ void start() {
 // survives a reboot. **The keyboard is the other setting** (0.93.0): the id of one of the children of the UI, chosen
 // here and read at boot (docs/30, docs/70).
 void say_keyboards() {
-  // **A board with no glass has no band of keys and says so** (0.179.9): `cfg keyboard` on one of the four boards without a
-  // panel used to end its sentence with the word `are` and nothing after it, which reads as a list that failed to load
-  // (`LUNOK_GLASS`, docs/30, docs/75).
+  // **A board with no glass has no band of keys and says so** (0.179.9): `cfg keyboard` on one of the five boards
+  // without a panel used to end its sentence with the word `are` and nothing after it, which reads as a list that
+  // failed to load (`LUNOK_GLASS`, docs/30, docs/75).
   if (ui::keyboard_count() == 0) {
     out("cfg: this build carries no keyboard\r\n");
     return;
@@ -10645,9 +10655,17 @@ void feed(const char* data, size_t len) {
   // **I si l'app no llegeix el consola, tampoc** (1.1.20, i és el que deixava el port mort amb la càmera corrent): unes lletres que
   // `finish_console_line` no té a qui donar es perdien —el port feia l'eco i res més, ni un `ls` ni un `reboot`—, o sigui que la
   // línia és de la persona quan l'app no hi està llegint, i torna a ser de l'app el moment que en demani una (docs/30, docs/50).
-  if (g_app_alive && !g_app_detached && luabind::console_takes_lines()) {
-    luabind::feed_console(data, len);
-    return;
+  if (g_app_alive && !g_app_detached) {
+    if (luabind::console_takes_lines()) {
+      luabind::feed_console(data, len);
+      return;
+    }
+    // **I les tres ESC són del sistema encara que l'app no llegeixi** (1.1.23): the emergency exit of an app that stopped
+    // listening was lost the day a line that nobody reads started going to the shell —the 1.1.20 above—, and the app that
+    // needs it most is the one that never asks for a line: five million steps in a turn is an app with no console at all
+    // (measured, 9/12: the case of docs/80 was red and the loop could not be closed). The bytes that are not an escape are
+    // still the person's, which is what 1.1.20 is about (docs/30, docs/50).
+    if (luabind::count_the_escapes(data, len)) return;
   }
 
   // **Els dos kilobytes de l'històric, aquí i un sol cop**: the first byte a person types at the prompt is the moment the
