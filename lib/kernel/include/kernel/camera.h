@@ -8,7 +8,8 @@
 
 #include "hal/hal.h"
 
-namespace kernel::camera {
+namespace kernel {
+namespace camera {
 
 // Engega les portes de Lua i llegeix la placa una vegada. Idempotent.
 void boot();
@@ -47,6 +48,7 @@ bool asleep();
 // Quantes fotos s'han fet des del boot, que és el que `/status/` ensenya.
 uint32_t pictures();
 
-}  // namespace kernel::camera
+}  // namespace camera
+}  // namespace kernel
 
 #endif  // LUNOK_KERNEL_CAMERA_H

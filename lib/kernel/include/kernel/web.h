@@ -12,7 +12,8 @@
 #include "hal/hal.h"
 #include "luabind/luabind.h"
 
-namespace kernel::web {
+namespace kernel {
+namespace web {
 
 // Engega les portes de Lua. Idempotent.
 void boot();
@@ -31,6 +32,7 @@ bool status(luabind::WebStatus& out);
 // massa poc (docs/47).
 void tick(int64_t now_ms);
 
-}  // namespace kernel::web
+}  // namespace web
+}  // namespace kernel
 
 #endif  // LUNOK_KERNEL_WEB_H

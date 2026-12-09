@@ -412,5 +412,11 @@ diu):
 | `test_the_announcement_says_camera_and_never_the_key` | `mdns.service('_lunokcam', …)` amb `kind=camera` sí; amb `key=` **no** |
 | `test_the_web_server_opens_says_where_and_closes` | `web.status()` abans i després, `web.start` amb la clau de l'app (43 caràcters), `web.poll()` sense res aparcat, i `web.stop()` |
 
+**I el port que el servidor diu és el que escolta** (1.1.25): `web.status().port` era el número que l'app havia demanat, i a
+l'emulador això era una mentida —la placa escolta el 443 que li demanen, i l'emulador el port de les seves opcions, perquè un port
+privilegiat del host no és seu—. El nucli pregunta ara el HAL (`web_port()`) quan el servidor ha arrencat. El cas demana **el seu
+propi port** (`web_port = 8791`) i no el 8080 de la casa: una màquina amb alguna cosa al 8080 —una còpia, un proxy, un sincronitzador—
+feia fallar el `bind` i el cas sortia vermell amb el codi bé (mesurat a màquina de l'amo, 9/12: el syncthing té el 127.0.0.1:8080).
+
 La petició de debò (clau bona → JPEG, clau dolenta → 401) és la recepta de `curl` de dalt: dins d'un test no es pot esperar una
 connexió sense aturar el torn del nucli que l'ha de contestar.

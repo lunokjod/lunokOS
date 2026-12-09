@@ -6631,6 +6631,13 @@ void test_the_announcement_says_camera_and_never_the_key(void) {
 void test_the_web_server_opens_says_where_and_closes(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5-timer-camera-f");
+  // **El port de la prova és seu i no el de la casa** (1.1.25): the emulated board listens on the `--web-port` of its options, which
+  // is 8080 by default, and **a machine with something on 8080** —a backup, a proxy, a sync— makes the bind fail and this case go
+  // red while the code is fine (measured on the owner's machine, 9/12: syncthing holds 127.0.0.1:8080). A case that needs a host
+  // port asks for one nobody uses, and says which one it is (docs/47, docs/80, docs/85).
+  emu::Options web_opts = emu::options();
+  web_opts.web_port = 8791;
+  emu::set_options(web_opts);
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   TEST_ASSERT_TRUE(add_app(storage, "webtest",
@@ -6655,7 +6662,7 @@ void test_the_web_server_opens_says_where_and_closes(void) {
   // i el model no fa TLS (docs/47, docs/85): el que es prova és que el número que contesta és el que escolta i que la clau és
   // la de la URL, no un 443 escrit al test.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "keys 43"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "port "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "port 8791"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "poll 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stop true after false"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");

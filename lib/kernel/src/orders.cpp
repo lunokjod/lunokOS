@@ -5,7 +5,8 @@
 
 #include "pal/pal.h"
 
-namespace kernel::orders {
+namespace kernel {
+namespace orders {
 
 namespace {
 
@@ -70,4 +71,5 @@ size_t waiting() {
   return count;
 }
 
-}  // namespace kernel::orders
+}  // namespace orders
+}  // namespace kernel

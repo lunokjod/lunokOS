@@ -56,9 +56,9 @@ bool g_software_down = false;
 int64_t g_software_since_ms = 0;
 bool g_software_long_said = false;
 bool g_glass_is_there = false;
-// **Un contacte que camina no és una premuda**: setze píxels és el que el polze es mou en prémer un botó de debò, i més enllà és un
-// lliscament que va començar allà (docs/30).
-const int32_t kSoftwareWalkPx = 16;
+// **Un contacte que camina no és una premuda, i qui ho decideix no és aquest fitxer** (1.1.25): el llindar de setze píxels es va quedar
+// aquí quan la decisió va passar a qui llegeix el dit —`software_button_went(ms, walked)` rep el `walked` ja resolt—, i una constant que
+// ningú llegeix és un avís del compilador que diu la veritat (docs/30, docs/90).
 
 int64_t now_ms() {
   // **The clock is read once a turn and once per key, and that is what `stats` has to see**: the scope goes

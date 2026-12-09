@@ -10,7 +10,8 @@
 // runs it at the beginning of its own turn, where the glass, the interpreter and the app live. Two tasks touch the queue, so every door takes
 // the lock the PAL knows how to make, and a queue that is full refuses the line —a person who is told «no» can type it again, and one who is
 // told «yes» and loses the command cannot.
-namespace kernel::orders {
+namespace kernel {
+namespace orders {
 
 // **Qui demana la línia, i això no és un detall** (0.190.251): a line somebody typed in a closed session **opens the session** and is not
 // executed; an order the system gives itself —the page of the start, at a boot— has to run, and the first one used to be eaten by the login.
@@ -40,4 +41,5 @@ bool take_a_line(char* out, size_t capacity, Who& who);
 // How many lines are waiting, for the prompt and the log (docs/50).
 size_t waiting();
 
-}  // namespace kernel::orders
+}  // namespace orders
+}  // namespace kernel

@@ -96,15 +96,17 @@ const char kCpuSpeedKey[] = "cpuspeed";
 //     only cost, and the way down is not: it writes the session, waits the two seconds of the card and
 //     paints the picture of the sleep —the board's own log measured 2.0 s and 3.6 s on the 19/11— and a
 //     wake from a power off is a boot. Ten was a sleep the board spent going down and coming back.
-const int64_t kIdleQuietMs = 10000;
 const int64_t kMinIdleSleepMs = 20000;
 // **I el número de la quietud és una constant a la placa i una variable a la suite** (0.189.182): the DRAM of a Paper is full to
 // sixteen bytes and a case that had to wait the ten seconds would be a suite ten seconds slower, o sigui que el que es pot moure
 // només existeix on hi ha algú que el mogui (docs/60, docs/80).
+//
+// **El número i la variable viuen al mateix costat del fil** (1.1.25, i era un avís del compilador): a la placa `idle_quiet_ms()`
+// torna el de `/cfg` i no hi ha res que es mogui, o sigui que el `constexpr` que hi havia fora de la suite —i la variable que en
+// sortia— no els llegia ningú (docs/60, docs/80).
 #if defined(UNIT_TEST) || defined(PIO_UNIT_TESTING)
+const int64_t kIdleQuietMs = 10000;
 int64_t g_idle_quiet_ms = kIdleQuietMs;
-#else
-constexpr int64_t g_idle_quiet_ms = kIdleQuietMs;
 #endif
 
 bool g_idle_allowed = true;

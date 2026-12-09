@@ -8,7 +8,8 @@
 
 #include "luabind/luabind.h"
 
-namespace kernel::mdns {
+namespace kernel {
+namespace mdns {
 
 void boot();
 bool available();
@@ -16,6 +17,7 @@ bool start(const char* host_or_null);
 bool stop();
 bool is_on();
 
-}  // namespace kernel::mdns
+}  // namespace mdns
+}  // namespace kernel
 
 #endif  // LUNOK_KERNEL_MDNS_H

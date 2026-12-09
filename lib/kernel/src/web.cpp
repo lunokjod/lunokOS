@@ -14,7 +14,8 @@
 #include "kernel/vfs.h"
 #include "pal/pal.h"
 
-namespace kernel::web {
+namespace kernel {
+namespace web {
 namespace {
 
 // **La placa es pregunta cada cop**, pel mateix motiu que la càmera (camera.cpp, docs/47): el HAL ja desa el seu
@@ -668,6 +669,12 @@ bool start(uint16_t port, const char* key, const char* path) {
     g_key[0] = '\0';
     return false;
   }
+  // **El port que es diu és el que s'escolta** (1.1.25): a board binds the 443 its page asks for, and the emulator binds the port
+  // of its own options —8080, or whatever the case gave it— because a privileged port of the host is not its to take. The number a
+  // person reads in the announcement and the URL another board keeps has to be the one the socket answers on, o sigui que es
+  // pregunta al HAL i no es repeteix el que l'app ha demanat (docs/47, docs/85).
+  const uint16_t bound = server->web_port();
+  if (bound != 0) g_port = bound;
   g_on = true;
   return true;
 }
@@ -692,4 +699,5 @@ void tick(int64_t) {
   }
 }
 
-}  // namespace kernel::web
+}  // namespace web
+}  // namespace kernel

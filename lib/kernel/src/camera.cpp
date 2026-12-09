@@ -8,7 +8,8 @@
 #include "luabind/luabind.h"
 #include "pal/pal.h"
 
-namespace kernel::camera {
+namespace kernel {
+namespace camera {
 namespace {
 
 // **La placa es pregunta cada cop i la resposta no es desa** (1.1.23): el HAL ja té el seu driver en un `static`
@@ -229,4 +230,5 @@ uint32_t idle_ms() { return g_idle_ms; }
 bool asleep() { return g_asleep; }
 uint32_t pictures() { return g_pictures; }
 
-}  // namespace kernel::camera
+}  // namespace camera
+}  // namespace kernel

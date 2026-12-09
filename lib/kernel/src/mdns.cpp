@@ -9,7 +9,8 @@
 #include "kernel/log.h"
 #include "pal/pal.h"
 
-namespace kernel::mdns {
+namespace kernel {
+namespace mdns {
 namespace {
 
 // **La placa es pregunta cada cop**, com la càmera i el servidor (camera.cpp, web.cpp, docs/47).
@@ -99,4 +100,5 @@ bool start(const char* host) { return op_start(host); }
 bool stop() { return op_stop(); }
 bool is_on() { return op_is_on(); }
 
-}  // namespace kernel::mdns
+}  // namespace mdns
+}  // namespace kernel
