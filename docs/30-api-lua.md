@@ -2412,6 +2412,7 @@ perquè la pàgina següent i la barra no són seves per quedar-se-les.
 | `ui.splash(word)` | `true` o `nil, error` | **La imatge d'un moment al vidre** (0.183.0): el panell sencer es renta i el dibuix va al mig, a la seva mida i sense escalar, sobre **la pàgina que demana la seva vora** (`/res/splash/<word>.png`). Amb un camí (`/res/x.png`) és qualsevol imatge, i `'hide'` torna el vidre a paper. **Pinta fora de la pàgina**: la vista de l'app no canvia, i el camí de tornada és de l'app —donar la pàgina i tornar-la a fer, o marcar-la sencera— perquè el sistema no té res a repintar-hi; la barra del sistema torna amb la primera pàgina que es presenti (docs/50, docs/90) |
 | `ui.canvas(w, h)` | **un objecte** o `nil, error` | Un control **amb vista pròpia**: un buffer i un lloc, que el sistema compon amb la resta quan l'app fa `ui.present` (vegeu a sota) |
 | `ui.control(w, h)` | **un objecte** o `nil, error` | Un control **sense vista**: un marc amb fills que **no costa cap píxel** i que pinta al canvas que el conté, tallat al seu marc. Una graella, una caixa o un espaiador són això; amb `focusable = true` també entra al recorregut del dial i del tàctil, amb `on_activate` com a clic |
+| `ui.map(w, h)` | **un objecte** o `nil, error` | **El mapa, un control del sistema** (1.1.30): els trossos de la targeta, el zoom, el mig i tot el que hi va a sobre —el carrer d'una cerca, la gota, la destinació, la persona, l'escala, els quadres del cantó i la càpsula de la cerca— **els dibuixa el nucli** (`kernel/mapview.cpp`), i el control no guarda res: el que hi ha al vidre és el que diuen els seus camps. Vegeu § el mapa |
 | `ui.label(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** que és una línia de text: fons, color, cara, alineació i retall amb `...` (vegeu a sota) |
 | `ui.button(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** amb fons i vora que pot tenir un fill; el fill es posa amb `button:add` i es talla al marc del botó. **`framed`** (0.185.0) el deixa **sense vora i sense ombra**: el paper de la seva pàgina és la seva cara i la tinta és només el contingut, i **`icon`** (0.185.0) hi posa **una marca del sistema** en lloc de la paraula —`back`, `close`, `settings`, `reboot`, `poweroff`, `deepsleep` (la lluna, 0.189.25), `home`, `lock`, `bluetooth`, `wifi`, `gps`, les dues dels jocs, `pause` i `play` (0.192.26), i **les dues de l'app de dibuix**, `bucket` (el poal de pintura) i `brush` (el pinzell gros) (0.192.47), i **les tres de la botiga**, `trash` (la paperera), `thumb` (el polze amunt) i `upgrade` (els dos xevrons enlaire) (0.200.0), que és el joc sencer de dinou de `tools/iconart.py`—. **És enfocable i clicable** amb el dial i amb el tàctil (vegeu a sota) |
 | `ui.checkbox(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** que és una fila: **la càpsula d'un interruptor** a l'esquerra —el caràcter `U+F204`/`U+F205` del clipart, que és **plena de blanc amb el botó a l'esquerra** quan està apagada i **tota negra amb el botó foradat a la dreta** quan està encesa— i el lloc de les paraules, que són un fill. **És enfocable i clicable**, i el clic **gira l'estat** i avisa amb `on_change` (vegeu a sota) |
@@ -2977,6 +2978,70 @@ d'aparició: **un canvas fet després queda al davant** del que ja hi era.
   si el pare no té buffer) rep exactament el rectangle que el fill ocupava, i el fill es compon al lloc nou.
 - Dos canvas col·locats i compostos amb un sol `ui.present` és el que fa un editor de text amb el full i la
   barra de desplaçament a sobre: cada un té el seu buffer i el pare els compon.
+
+### `ui.map`: el mapa, un control del sistema (1.1.30)
+
+**Un mapa és un control i no una pàgina que dibuixa** (l'amo: *«Converteix el mapa en un control UI, i l'app Map l'utilitza. Així el
+redibuixat podrà fer-se en C++ més ràpidament»*): abans, cada frame d'un dit demanava dotze trossos de la targeta i pintava el carrer, la
+gota, la destinació, la persona, l'escala, tres quadres, la càpsula i el crèdit des de Lua —una crida al pont per cada cosa i una taula
+de camps caminada abans de cada una— i el mapa responia quan el dit marxava. El dibuix és del nucli des de la 1.1.30
+(`kernel/mapview.cpp`), els trossos es descodifiquen **una vegada en un cau que és de tot el sistema** i un frame del dit és una crida.
+
+**El control no té estat propi**: el mapa del vidre és el que diuen els seus camps, o sigui que una pàgina que el mou escriu dos
+números i presenta. Els camps són:
+
+| Camp | Què és |
+| --- | --- |
+| `lat`, `lon` | el mig del mapa, en graus (amb decimals: és el que `pan` i `zoom_by` tornen) |
+| `zoom` | el nivell, de 3 a 18 |
+| `tiles`, `look` | la carpeta dels trossos (`/data/<id>/tiles` si no es diu) i la capa, que és una carpeta de mirades del mateix món (`ink`) |
+| `buttons`, `scale`, `credit`, `search` | si el control dibuixa els quadres del cantó —el zoom, la diana, la roda dentada i les capes—, la barra dels metres, el crèdit de la llicència i la càpsula de la cerca (tots certs) |
+| `follow` | la diana del cantó, plena quan el mapa va amb la persona |
+| `results_h` | l'alçada del paper que es pinta sota la càpsula per a la llista de respostes d'una cerca |
+| `pin_lat`, `pin_lon` | la gota del lloc que una cerca ha trobat, o `nil` |
+| `goal_lat`, `goal_lon` | la destinació, amb la seva línia de punts, o `nil` |
+| `mark_lat`, `mark_lon`, `mark_course`, `mark_moves` | la persona: on és, cap a on camina i si camina (la ratlla de la marca) |
+| `way` | el carrer que una cerca ha trobat: una llista de punts `{lat=, lon=}` o una llista de llistes, amb un salt entre dues llistes |
+| `have`, `needed` | el que el darrer dibuix ha pogut pintar i el que calia, per a la franja de sota |
+
+Els mètodes:
+
+| Crida | Què fa |
+| --- | --- |
+| `map:pan(dx, dy)` | el dit empenya el paper: el mig se'n va cap al cantó contrari i tornen el `lat` i el `lon` nous (que també queden als camps) |
+| `map:zoom_by(steps)` | el zoom sobre el que es mira, amb el mig quiet; torna el nivell nou |
+| `map:hit(x, y)` | què hi ha sota un dit: `'plus'`, `'minus'`, `'follow'`, `'lens'`, `'search'`, `'results'`, `'gear'`, `'layers'`, `'map'` (amb les coordenades del lloc) o `'none'` |
+| `map:missing()` | els trossos que falten, el més a prop del mig primer, com `{z=, x=, y=}`: **el control no demana res a la xarxa** i és la pàgina qui els baixa |
+| `map:warm()` | un tros de la tira de fora, a la memòria abans que el dit hi arribi (un per crida, i `true` quan n'ha carregat un) |
+| `map:proj(lat, lon [, zoom])`, `map:unproj(x, y [, zoom])` | el món i el mapa: trossos de 256 píxels amb el zoom del control quan no se'n diu cap |
+| `map:metres(lat [, zoom])` | quants metres fa un píxel, que és el número de la barra |
+| `map:cache([forget])` | quants trossos té el cau del sistema (i el buida amb `true`) |
+
+- **El mapa que segueix el dit no és el que aquesta placa fa, i és el bus** (l'amo: *«el drag es un error no havía pensat que el panell
+  eink i el panell tàctil comparteixen bus... posa'l deshabilitat per defecte»*): el control sap moure el paper a cada frame i pintar-lo
+  amb la passada ràpida (`du`), i és el que es va mesurar a l'emulador —quatre passades de 267-349 ms en un drag d'1,3 s, amb la franja
+  de sota quieta mentre el dit camina, perquè dues caixes que es toquen són una de sola i el nucli no gosa una `du` de tot el vidre—,
+  però **el GT911 i el panell de la tinta pengen del mateix bus**: pintar mentre el dit camina és escriure al vidre i preguntar al
+  tàctil a la mateixa estona. O sigui que **l'app Map arrossega amb el `drag` i prou** (`kFollowTheFinger = false` a la pàgina): el dit
+  camina sense que es pinti res i el mapa es mou quan marxa, amb **una sola passada neta**, que és el que la pàgina feia abans del
+  control. Una altra placa, o una altra pàgina, ho pot demanar posant-ho a `true`.
+- **El gest és del sistema però el camí també**: des de la 1.1.30 `touch.gesture()` diu **`move`** a cada frame que el dit camina
+  —amb el tros de camí des de l'última lectura— i **`drag`** quan el dit marxa, amb tot el camí del contacte. Una pàgina que mou el
+  que hi ha sota el dit llegeix `move`; una que només vol el lliscament ja tenia `drag` i no canvia. **Avui cap pàgina el llegeix**
+  (el mapa no, pel bus), i és una informació que el nucli dona i que no costa res a qui no la vol.
+- **Els dos quadres de sota són els de l'app i el control només els dibuixa** (1.1.31): la **roda dentada** a baix a l'esquerra —i
+  l'escala gràfica puja per sobre seu, perquè el número ja era allà— i les **capes** a la dreta, sota el «menys». El control diu quin
+  dels dos ha tocat el dit (`'gear'`, `'layers'`) i **no fa res més**: la vista del cau i el menú de les capes són de la pàgina
+  (docs/40). Una placa que no els vulgui posa `buttons = false` i prou.
+- **La capa es tria i es desa** (1.1.31): `look` és la carpeta dels trossos, o sigui que canviar de capa és canviar de carpeta i el que
+  el menú d'una app ha de llistar és **el que hi ha a la targeta** —una mirada que no hi és no té cap tros—; la pàgina que la tria la
+  desa amb la vista perquè una persona la trobi en tornar (docs/40, docs/45).
+- **Els trossos són del sistema**: el cau són trenta trossos descodificats a la memòria que no és el heap (`extra_memory`, el mateix
+  que les sessions) i **el comparteixen tots els mapes de totes les apps**; la targeta només es llegeix pel que no hi és, i el que
+  s'ha baixat no es borra mai. Un tros que no té la mida del format o que no és `ICS1` no es pinta i no es queda al cau.
+- **El que el control no fa és demanar**: el que li falta ho diu a `missing()` i la pàgina baixa **el disc primer i la xarxa després**,
+  amb la política del servei en un sol lloc —una petició per segon, res de baixades per endavant i el crèdit a la vista—, que és el
+  que la recepta dels trossos de l'OpenStreetMap demana (docs/40, docs/70).
 
 ### `UILabel`: una línia de text dins d'un marc
 
@@ -3911,15 +3976,27 @@ text—. Ara es pinta amb el text i el bloc la gira, i la fase apagada és el te
   banda canvia la mida de la vista, i una app que té la seva pròpia còpia de les paraules torna a fer la pàgina a partir
   d'aquella còpia —la nota del rellotge tornava amb el text que s'acabava d'esborrar perquè l'app va refer la pàgina primer i
   va saber el text buit després (mesurat a l'emulador, i el subjecta
-  `test_the_cross_of_a_text_box_empties_it_and_tells_the_app_first`)—. **Mentre la caixa s'escriu la creu
-  no hi és** (l'amo: *«no es possible pitjar-lo quan està en mode edició, així que millor ocultar-lo en aquest mode»*): el
-  mode edició és el camp **`editing`** —i no el `focused`, que una pàgina que es torna a fer deixa fals mentre la caixa nova és
-  la que s'escriu—, i el dibuix i el dit pregunten els mateixos dos camps, o sigui que una creu que es veu és una creu que es
-  pot prémer. **Amagar-la és esborrar-la**, i la passada ràpida d'aquest panell pinta i no neteja: el marc que la treu demana
-  **una passada neta (`gc16`) de la caixa i prou**, i els marcs següents tornen a ser ràpids —sense això la creu es quedava a
-  cinc setzens, un comandament que es veu i no es pot prémer (mesurat a l'emulador, i el subjecta
-  `test_the_cross_of_a_text_box_goes_away_with_the_clean_pass`)—. **Una caixa
+  `test_the_cross_of_a_text_box_empties_it_and_tells_the_app_first`)—. **En una caixa d'una línia la creu hi és sempre, també
+  mentre s'hi escriu** (l'amo: *«El botó de "X" de la caixa de text funciona? pico i no esborra el contingut!»*): abans
+  s'amagava en entrar al mode edició —l'amo mateix ho havia demanat, *«no es possible pitjar-lo quan està en mode edició, així
+  que millor ocultar-lo en aquest mode»*, perquè el dit no el podia prémer— i el que veia una persona que escrivia un nom i
+  després premia on era la creu és un comandament que no fa res. Ara el dibuix i el dit pregunten els mateixos dos camps i la
+  creu es prem en els dos modes, o sigui que amagar-la no té cap motiu; **la finestra del text ja s'atura on comença la creu**,
+  i per tant no hi ha cap lletra sota el botó. El mode edició és el camp **`editing`** —i no el `focused`, que una pàgina que es
+  torna a fer deixa fals mentre la caixa nova és la que s'escriu—. **Una caixa de diverses línies manté la regla d'abans** i
+  amaga la creu mentre s'hi escriu: un document esborrat amb un dit i sense camí de tornada no és un botó que s'hagi d'oferir, i
+  allà la treu el `gc16` d'una passada —la passada ràpida d'aquest panell pinta i no neteja, i el marc que la treu demana una
+  passada neta de la caixa i prou, que subjecta `test_the_cross_of_a_text_box_goes_away_with_the_clean_pass`—. **Una caixa
   on no hi cap (un quadre de menys de deu píxels de costat) no porta botó i el text es queda amb tot el de dins.**
+- **Una tecla demana la lletra i el cursor, i no la caixa** (l'amo: *«a cada tecla es redibuixa la caixa sencera?? només
+  s'hauría de redibuixar la part afectada (la nova lletra i el cursor, no?)»*). El sistema sap on era el bloc del cursor al
+  vidre —l'hi va posar la darrera pintada— i la lletra cau en aquella mateixa cel·la, o sigui que una tecla marca **les tres
+  cel·les d'una abans del cursor a una després**: la lletra nova, el bloc que cau a la cel·la següent i la cel·la que
+  s'endú un retrocés. A la cerca del mapa una tecla demanava la caixa sencera, `346x40`, i ara en demana una quarantena de
+  píxels de la seva línia —`paint 20,71 40x18` en lloc de `paint 114,14 346x40`—. **La caixa sencera es marca quan aquestes
+  tres cel·les serien una mentida**: una lletra escrita al davant de text mou tot aquell text una cel·la a la dreta, i una
+  finestra amb el cursor a l'última cel·la s'endú el davant de les paraules a la lletra següent. Una caixa de diverses línies
+  marca la fila del cursor i les dues que una lletra pot tocar, pel mateix motiu (docs/30, docs/50).
 - **`keyboard` és l'alfabet que la caixa vol** (0.91.0): `'alpha'` per defecte i `'numeric'` per a dígits. El sistema el
   llegeix quan la caixa pren el focus, i `kb:show('numeric')` també l'escriu a la caixa. **Si hi ha banda o no ho decideix
   el sistema** (0.189.118): una caixa de text és per escriure-hi i el dit hi fa sortir la banda; el que no s'escriu és
@@ -4951,6 +5028,7 @@ toc és una app que no fa res més.
 | **`!!lua <codi>`** (línia de la consola d'una app) | — | **El control remot d'una app que té la consola** (0.200.5): quan una app s'obre amb el dit o amb `run <id>`, és ella qui llegeix les línies i el prompt no en veu cap; una línia que comença per `!!lua ` la llegeix **el sistema** i el que hi ha darrere es compila al torn següent dins la VM de l'app, amb les mateixes funcions que `lua --attach` (`ui.tree`, `ui.tap`, `ui.poke`, `ui.swipe`, `ui.key`). `!!exit` continua tancant l'app, i un chunk que falla diu el motiu i deixa l'app viva (docs/30, docs/90) |
 | `touch.feed(kind, [x, y, dx, dy])` | `true` o `nil, error` | **Un gest que no ve del vidre** (0.200.5): el posa a la mateixa cua que els dits del xip, amb el mateix ordre i la mateixa lectura per `touch.gesture()`, i no toca ni el vidre ni els comptadors. Els noms són els de sempre (`tap`, `drag`, `double`…) i el gest és d'un dit i no cau a la barra. És el que fa `ui.swipe` (docs/30) |
 | `touch.gesture()` | `{kind, x, y, dx, dy, spread, held_ms, fingers}` o `nil` | L'últim gest, i **es pren una vegada**: preguntar-ho dues vegades no el repeteix. Els `kind` són `tap`, `double`, `triple`, `drag` i `pinch` |
+| `touch.pinch_close([on])` | booleà o `nil, error` | **De qui és el pessic de tancar** (1.1.28, l'amo: *«pots afegir dos gestos al mapa? pinch in i out, per fer zoom in zoom out»*): sense argument diu si el pessic de gran a petit tanca l'app; amb `false` el gest queda a la cua de la pàgina (`touch.gesture()` el dona com un `pinch` amb el seu `spread`) i el sistema no tanca res, i amb `true` torna a ser seu. Sempre torna el que hi ha ara. **És el mateix tracte que `touch.triple_tap_close`**: el gest és del sistema perquè vol dir «surt» a qualsevol pàgina, però una pàgina que en fa una altra cosa —un mapa que fa zoom— el pot demanar, i **el vidre el torna quan l'app s'acaba** (`ui::give_back_the_glass`), o sigui que cap pàgina no deixa la placa sense la seva manera de sortir. El llindar del sistema són seixanta píxels de tornada; el gest de la pàgina no en té cap (docs/30, docs/50) |
 | `touch.triple_tap_close([on])` | booleà o `nil, error` | **De qui són els tres tocs del vidre** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake i qualsevol joc que no el tingui desactivat»*): sense argument diu si els tres tocs tanquen l'app; amb `false` el gest queda a la cua de la pàgina (`touch.gesture()` el dona com un `triple`) i el sistema no tanca res, i amb `true` torna a ser seu. Sempre torna el que hi ha ara. **És el mateix gest que `admin.triple_tap_close`, sense el paquet d'administrador**: un joc que llegeix cada toc no pot tenir el sistema tancant-li la partida al tercer, i donar-li `admin` sencer per això seria donar-li `uninstall`. Les tres premsades de la tecla del mig són un altre camí i no les toca ningú, i quan l'app s'acaba el sistema recupera els tres tocs sol (`ui::give_back_the_glass`). **I no és cosa només de jocs** (0.190.266): el ratolí de *bt HID* també els demana per a ell, perquè a l'altre cap de l'enllaç **un toc és un clic** i el tercer no pot ser el sistema tancant la pàgina amb el telèfon ja aparellat |
 
 - **Un fotograma que no ha arribat no és un dit que s'aixeca** (3/11). El xip entrega el fotograma
@@ -5027,6 +5105,10 @@ vidre i es poden provar al PC (docs/85).
   placa que s'ha d'anar a buscar amb un cable. El llindar és de **60 píxels** de tornada, que és el pas
   que el projecte del paper donava als seus pessics; **un pessic que obre els dits, o que torna menys
   de seixanta píxels, no és del sistema** i l'app el llegeix amb `touch.gesture()` com sempre.
+- **I el pessic es pot cedir a la pàgina** (1.1.28): the rule above is the system's because a gesture every app has to implement is
+  a gesture one of them will not, però **una pàgina que en fa una altra cosa** —un mapa, que fa zoom amb els dos dits— el demana amb
+  `touch.pinch_close(false)` i el llegeix a `touch.gesture()`. És el mateix tracte que els tres tocs i el mateix retorn: la pàgina
+  que s'acaba el torna, i el vidre l'ha de tenir el proper que obri.
 - **I les altres maneres de sortir fan el mateix camí** (0.163.1): els **tres tocs de la tecla del mig**
   i els **tres tocs al vidre** també baixen una vista i només tanquen quan no en queda cap —una
   pàgina amb una altra a sobre no és l'app—. És una sola funció del nucli (`shell::go_back_one_view`) i
@@ -5036,6 +5118,16 @@ vidre i es poden provar al PC (docs/85).
   l'excepció del pessic i no de les tecles**: tres tocs de la tecla del mig tanquen un llançador, perquè
   aquest gest és la sortida d'una pàgina que s'ha deixat de sentir (i a la pàgina d'inici no hi arriba:
   una graella de cel·les és enfocable i la tecla del mig hi és Enter).
+- **El camí del dit, frame a frame** (1.1.30, l'amo: *«l'usuari no te feedback fins que treu el dit i tot es redibuixa»*): the
+  machine said a `drag` **only when the finger left**, with the whole travel in it, o sigui que una pàgina que mou el que hi ha sota
+  el dit no rebia res fins que el dit marxava. Ara `touch.gesture()` diu **`move`** a cada frame que el dit camina, amb el tros de
+  camí des de l'última lectura, i **`drag`** continua volent dir el contacte sencer i arriba en aixecar-lo, que és el que una pàgina
+  que només vol el lliscament ja tenia. **Els `move` s'acumulen en un de sol a la cua**: un dit que es mou setanta vegades per segon
+  ompliria els quatre llocs de la cua en seixanta mil·lisegons, i la pàgina llegiria quatre frames de camí i perdria la resta —un
+  mapa que es queda enrere i no atrapa mai el dit—. O sigui que la pàgina llegeix sempre tot el camí que encara no ha vist.
+  **I el `move` és a la cua de qui el llegeix**: cap pàgina d'aquest sistema el fa servir avui —el mapa, que és el que el va demanar,
+  no pot pintar mentre el dit camina perquè el tàctil i el vidre comparteixen bus (docs/40, docs/50)—, o sigui que el gest hi és per
+  quan una placa amb dos busos el vulgui.
 - **Mentre hi ha dos dits, la màquina d'un dit està aturada**: un `pinch` no és un `drag` del dit que
   la placa llista primer, ni una premuda llarga de dos dits és un `long`. Mesurat a la Paper l'1/11,
   que era exactament el que passava abans d'arreglar-ho (docs/50).

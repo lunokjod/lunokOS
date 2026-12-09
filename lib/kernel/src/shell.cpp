@@ -7664,7 +7664,10 @@ bool poll_app() {
   // the glass —it hears `on_back(depth)` and puts the page below it back—; an app on its only page is closed, and the
   // page that asked for it comes back the way it does for the three taps; and **a launcher is the one page that cannot
   // be closed**, because a board with no page at all is a board a person has to reach with a cable (docs/30, docs/45).
-  {
+  // **I una pàgina que fa zoom amb el pessic el pot demanar per a ella** (1.1.28, l'amo: *«pots afegir dos gestos al mapa? pinch in
+  // i out, per fer zoom in zoom out»*): `ui::set_pinch_close(false)` deixa el gest a la cua i la pàgina el llegeix, que és el
+  // mateix tracte que els tres tocs (docs/30, docs/50).
+  if (ui::pinch_closes()) {
     touch::Gesture pinch{};
     if (touch::take_pinch_in(kPinchClosePx, pinch)) {
       const LeaveOutcome out = leave_one_page();

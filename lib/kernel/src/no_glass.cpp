@@ -184,6 +184,10 @@ bool three_taps_close() { return true; }
 
 bool set_three_taps_close(bool) { return false; }
 
+bool pinch_closes() { return true; }
+
+bool set_pinch_close(bool) { return false; }
+
 }  // namespace ui
 
 // **The rectangle of a paint is a question for a glass that is not here** (0.179.12): `panel` at the prompt asks

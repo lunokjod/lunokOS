@@ -1166,6 +1166,11 @@ struct AdminOps {
   // with them, so a page can ask without changing anything (docs/30, docs/46 D1).
   bool (*three_taps_close)();
   bool (*set_three_taps_close)(bool on);
+  // **I el pessic de tancar, que també pot ser de la pàgina** (1.1.28): the same deal as the three taps, i el mapa és qui el
+  // demana: un pessic de gran a petit era «tanca l'app» i la pàgina que fa zoom no el veia mai (l'amo: *«pots afegir dos
+  // gestos al mapa? pinch in i out»*). `touch.pinch_close(false)` el deixa a la cua (docs/30, docs/50).
+  bool (*pinch_closes)();
+  bool (*set_pinch_close)(bool on);
   // **Una app que marxa, i el que havia deixat al sistema** (0.189.157, l'amo: *«Permet desinstalarla (esborrarla)»* i *«i que
   // passa amb les alarmes que ha deixat l'app al sistema si es desinstala?»*): the folder of the app on its disk goes, and so do
   // **the alarms it had armed** —una alarma d'una app que ja no hi és despertaria la placa per a res— and its session blocks.
@@ -1238,6 +1243,71 @@ struct UIInfo {
   // and an app that wants to place something relative to the glass needs to know (docs/30).
   uint16_t x;
   uint16_t y;
+};
+
+// **Un punt del món** (1.1.30), en graus: és el que una pàgina diu d'una destinació, d'un lloc que ha trobat la cerca o d'on és
+// la persona, i el que el mapa torna quan un dit cau sobre seu (docs/30, docs/40).
+struct UIMapPoint {
+  double lat = 0;
+  double lon = 0;
+};
+
+// El que el dit ha trobat en un mapa: els tres quadres del cantó, la lupa, la càpsula de la cerca, el paper de la llista, el
+// quadre de la roda dentada del cau, el de les capes, o el mapa mateix —que és l'única resposta que porta unes coordenades—
+// (docs/30, docs/90).
+enum UIMapTap : uint8_t {
+  kMapTapNone = 0,
+  kMapTapMap,
+  kMapTapPlus,
+  kMapTapMinus,
+  kMapTapFollow,
+  kMapTapLens,
+  kMapTapSearch,
+  kMapTapResults,
+  kMapTapGear,
+  kMapTapLayers,
+};
+
+// **El que una pàgina diu del seu mapa per pintar-lo** (1.1.30): tot el que el dibuix necessita i res que el dibuix hagi de
+// recordar, o sigui que el control no té estat propi i el mapa que hi ha al vidre és sempre el que diuen els camps de l'app
+// (docs/30, docs/90).
+struct UIMapView {
+  double lat = 0;
+  double lon = 0;
+  uint8_t zoom = 15;
+  // La carpeta dels trossos i la capa; un `nullptr` és el sòl de l'app que corre i la mirada `ink` (docs/70).
+  const char* tiles = nullptr;
+  const char* look = "ink";
+  bool buttons = true;    // els tres quadres del cantó: el zoom i el de seguir
+  bool scale = true;      // la barra dels metres
+  bool credit = true;     // el crèdit de la llicència, que és del dibuix
+  bool search = true;     // la càpsula i la lupa
+  bool follow = false;    // la diana plena o buida
+  uint16_t results_h = 0; // el paper de la llista de respostes, quan n'hi ha
+  bool has_pin = false;   // la gota del lloc que la cerca ha trobat
+  double pin_lat = 0;
+  double pin_lon = 0;
+  bool has_goal = false;  // la destinació, amb la seva línia de punts
+  double goal_lat = 0;
+  double goal_lon = 0;
+  bool has_mark = false;  // la persona
+  double mark_lat = 0;
+  double mark_lon = 0;
+  double mark_course = 0;   // cap a on camina, en graus des del nord
+  bool mark_moves = false;  // si camina, que és quan la ratlla diu el rumb i no el camí
+  const UIMapPoint* way = nullptr;  // el carrer que la cerca ha trobat, si n'hi ha
+  uint16_t way_count = 0;
+};
+
+// **Els trossos que falten d'una vista** (1.1.30): dotze i la vora, i el número és el sostre de la llista que el pont torna.
+const uint8_t kMapMostMissing = 48;
+
+// Un tros que el dibuix ha demanat i no hi era (1.1.30), amb el que té de la vista al mig: és l'ordre en què s'han de baixar.
+struct UIMapMiss {
+  uint8_t z = 0;
+  uint32_t x = 0;
+  uint32_t y = 0;
+  int32_t d = 0;
 };
 
 struct UIOps {
@@ -1691,6 +1761,32 @@ struct UIOps {
   // app gives the canvas and the path and nothing else —ni un byte de píxels, ni una fila, ni una compressió—, i un dibuix de mig
   // megabyte surt d'una crida en lloc de mig milió de voltes de Lua (docs/30, docs/75).
   bool (*canvas_export)(int16_t slot, const char* path, const char*& code, const char*& reason);
+  // ----------------------------------------------------------------------------------------------
+  // **El mapa** (1.1.30, l'amo: *«Converteix el mapa en un control UI ... Així el redibuixat podrà fer-se en C++ més
+  // ràpidament»*). A page that draws tiles asked the card for twelve of them for each frame of a finger, and every tile was a
+  // call through this bridge: the drawing is the kernel's now, one call a frame, and the pixels never leave it (docs/30, docs/90).
+  // **The view is the app's and it is handed in for every call**: the control keeps no state of its own, so the map on the
+  // glass is always what the fields of the page say (docs/30).
+  bool (*map_draw)(int16_t slot, const UIMapView& view, uint16_t& have, uint16_t& needed);
+  // The tiles the last draw of this canvas found missing, the nearest to the middle first: the page is the one that downloads
+  // them, with the policy of the service in one place (docs/40, docs/70).
+  uint16_t (*map_missing)(int16_t slot, UIMapMiss* out, uint16_t capacity);
+  // What a finger found, and —when it is the map itself— the place under it.
+  uint8_t (*map_tap)(int16_t slot, const UIMapView& view, int16_t x, int16_t y, double& lat, double& lon);
+  // The map moved and zoomed: the page writes the numbers back into the fields of the control.
+  void (*map_pan)(int16_t slot, const UIMapView& view, int16_t dx, int16_t dy, double& lat, double& lon);
+  void (*map_zoom)(int16_t slot, const UIMapView& view, int8_t steps, double& lat, double& lon, uint8_t& zoom_out);
+  // **Un tros de la tira de fora, a la memòria abans que el dit hi arribi** (1.1.30): one tile a call, so a page that is waiting
+  // for nothing pays a read of the card nobody is waiting for (docs/70, docs/75).
+  bool (*map_warm)(int16_t slot, const UIMapView& view);
+  void (*map_project)(double lat, double lon, uint8_t zoom, double& x, double& y);
+  void (*map_unproject)(double x, double y, uint8_t zoom, double& lat, double& lon);
+  double (*map_metres_per_pixel)(double lat, uint8_t zoom);
+  // **El cau dels trossos, que és de tots els mapes del sistema**: the decoded tiles live in the memory that is not the heap and
+  // every page that shows a map reads the same slots (docs/75).
+  bool (*map_cache_ready)();
+  uint8_t (*map_cache_tiles)();
+  void (*map_cache_forget)();
 };
 
 void set_ui_ops(const UIOps& ops);

@@ -1279,6 +1279,15 @@ bool screen_locked();
 bool three_taps_close();
 bool set_three_taps_close(bool on);
 
+// ---- el pessic de tancar, que una app pot demanar per a ella (1.1.28) ----
+//
+// **Un pessic de gran a petit és del sistema i vol dir «tanca»** (0.163.0): the gesture is taken out of the queue before the app
+// reads it, o sigui que **una pàgina que fa zoom amb el pessic no el rep mai**: el mapa es tancava en comptes d'allunyar-se
+// (l'amo: *«pots afegir dos gestos al mapa? pinch in i out, per fer zoom in zoom out»*). Amb `set_pinch_close(false)` el gest
+// queda a la cua i el rep la pàgina, i **l'estat és del vidre i no de l'app**: una app que s'acaba el torna (docs/30, docs/50).
+bool pinch_closes();
+bool set_pinch_close(bool on);
+
 // **Turns the page**: 0, 90, 180 or 270 degrees, and the whole system goes with it —the glass, the bar and
 // the fingers, which read it from the same place— because the frame of an app is made again at the new
 // size and the app is told with `on_resize` (docs/30, docs/50).

@@ -629,13 +629,33 @@ rutes es demanen a un servidor i aquesta pàgina només demana dibuixos (docs/30
 encara— la pàgina s'obre a la **plaça de Catalunya de Barcelona** (41,387 °N, 2,170 °E, el lloc on camina l'emulador), el peu diu el
 nom del lloc en comptes de les coordenades, i el rumb i la distància es compten des del mig del mapa, que és el que el dit ha deixat.
 
-**El cau de la memòria, i la targeta que no es toca** (1.0.10, l'amo: *«hem d'aprofitar tots els recursos que tenim perqué el mapa es
-vegi el mes rápid possible»*): els trossos que s'han pintat es queden **descodificats** en un bloc de sessió de 30 forats (983 040 B,
-que és just sota el megabyte que un bloc pot tenir), i tornar a pintar el mapa és una còpia de la PSRAM i no una lectura de la targeta.
-Mesurat a l'emulador amb la targeta: **357 ms** la primera pintada d'una vista de dotze trossos, **28 ms** per cada tros que arriba, i
-**5 ms** una repintada amb el cau calent —que és el que passa quan el dit mou el mapa o quan la marca es mou—. El cau es nodreix de la
-targeta (una lectura per tros, `cv:image` a un canvas d'estadi fora de la pàgina i `cv:capture` al bloc) i **no de `fs.read`**: llegir
-32 KB per la porta de Lua costa **98 ms** —va en finestres de 512 B i cada finestra és una obertura— i és el primer que es va provar.
+**El cau dels trossos és del sistema** (1.1.30, l'amo: *«Converteix el mapa en un control UI, i l'app Map l'utilitza. Així el
+redibuixat podrà fer-se en C++ més ràpidament»* i *«TOTS els controls MapUI comparteixen el caché de l'SD»*): el mapa és `ui.map`
+(docs/30 § el mapa) i el dibuix —els trossos i tot el que hi va a sobre— és una crida de C++ (`kernel/mapview.cpp`). Els trossos que
+s'han pintat es queden **descodificats** en un cau de trenta forats a la memòria que no és el heap, i el cau és **de tots els mapes de
+totes les apps**: el que una pàgina ha llegit una vegada, una altra no el torna a llegir. La targeta només es llegeix pel que no hi és i
+**el que s'ha baixat no s'esborra mai**. **La pàgina no hi posa cap tros a la memòria ni cap bloc de sessió**: el que li queda és
+demanar `map:missing()` i baixar-ho.
+
+**El mapa no segueix el dit, i el motiu és el bus** (l'amo: *«el drag es un error no havía pensat que el panell eink i el panell tàctil
+comparteixen bus... posa'l deshabilitat per defecte»*): el control pot moure el paper a cada frame i pintar-lo amb la passada ràpida (`du`),
+i es va mesurar a l'emulador —quatre passades de 267-349 ms en un drag d'1,3 s—, però el **GT911 i el panell de la tinta pengen del mateix
+bus**: pintar mentre el dit camina és escriure al vidre i preguntar al tàctil alhora. O sigui que a la placa el dit camina sense que es pinti
+res i **el mapa es mou quan el dit marxa**, amb una sola passada neta, com abans del control. És una constant de la pàgina
+(`kFollowTheFinger = false`, docs/30 § el mapa): una altra placa amb dos busos la pot girar.
+
+**La roda dentada porta al cau, i allà es pot buidar** (1.1.31, l'amo: *«un botó amb roda dentada que porta a una nova vista amb l'opció de
+purgar tot el caché del mapa»*): el quadre de baix a l'esquerra obre una **vista** de la pàgina —una pàgina a sobre, `app.view_push`, amb
+la fila que ho esborra i la que torna— que diu quants trossos hi ha a la targeta i quants al cau de la memòria, i la fila **purga els dos**:
+recorre `tiles/<capa>/<z>/<x>/` esborrant els `.ics` i buida el cau de la memòria pel control. És l'única porta que esborra trossos, i és
+explícita: la regla de sempre és que el que s'ha baixat es queda (docs/30, docs/70). El pessic torna a ser del sistema mentre la vista és
+oberta —allà no hi ha res a fer més gran— i la vista es deixa amb la fila, amb el pessic o amb els tres tocs.
+
+**I el botó de les capes és un menú del que hi ha a la targeta** (1.1.31, l'amo: *«un altre botó a la dreta, sobre el mapa, sota els botons
+"+" i "-" amb el botó layers… i amb aquest botó surt un menú contextual de text amb la llista de layers disponibles»*): el quadre dels tres
+rombes obre una llista de text amb les **carpetes de `tiles/`** —la capa d'aquesta pàgina és la carpeta—, la que s'està mirant va marcada
+amb `*`, i triar-ne una és canviar de carpeta i desar-ho amb la resta de la vista. Una carpeta que no és un nom (`15`, que és un zoom de la
+forma vella de la targeta) no surt al menú (docs/30, docs/45).
 
 **I el que s'ha baixat no s'esborra mai** (l'amo: *«mai esborris de l'SD el que s'ha descarregat... sempre que el tile s'hagi descarregat i
 guardat sense incidents»*): no hi ha cap sostre ni cap expulsió del disc, i el que el cau deixa anar és **memòria** i no fitxers. L'únic
@@ -669,7 +689,10 @@ sense targeta són al flaix (docs/70). El peu diu sempre on són, perquè una ta
 disc és la condició de la baixada**: per començar-ne cal un megabyte lliure i per seguir mig, i qui no hi cap ho llegeix en comptes
 de trobar-se la targeta plena.
 
-**El dit i el zoom**: un arrossegament mou el mapa i apaga el seguiment, una pinça el fa més gran o més petit, els dos quadres del
+**El dit i el zoom**: un arrossegament mou el mapa i apaga el seguiment, **els dos dits el fan més gran o més petit** —i per això la
+pàgina demana el pessic per a ella (`touch.pinch_close(false)`, 1.1.28): el gest era del sistema i volia dir «tanca», o sigui que
+s'allunyava amb els quadres i es tancava amb els dits; ara cada quaranta píxels que s'obren o es tanquen són un pas de zoom i la
+pàgina diu el pas al registre (`map: pinch +1, zoom 17`)—, els dos quadres del
 cantó són el `+` i el `−`, el quadre de la diana torna a posar la persona al mig (i diu, ple o buit, si el mapa la segueix), un toc
 a qualsevol altre lloc també hi torna, i un **doble toc** fixa la destinació. El mapa només es repinta quan la persona el mou o quan la posició se n'ha anat més de
 vint-i-vuit píxels, i la franja de sota només quan les seves tres línies canvien: el paper és de tinta i el que diu el mateix no es
@@ -694,6 +717,30 @@ cinc files: el nom gran i, a sota, **el poble i el país** on és
 (`Barcelona, España`), perquè un nom de carrer tot sol no diu on és i dues places de dos pobles es poden dir igual. Un toc a una fila
 obre el mapa allà a **z16** i plega la llista; un toc fora seu la plega i no fa res més —el dit que tanca un desplegable no prem el
 que hi havia a sota—; i el nom triat es queda a la caixa.
+
+**I el lloc que es troba es marca al mapa** (1.1.27, l'amo: *«pot senyalar el carrer amb una linia que el recorri quan es busca un, o
+marcar la posició exacta quan demanin una adreça concreta? … OpenStreetMaps ens pot fer el servei?»*): **sí que el pot fer**, i són dues
+coses.
+
+- **La gota**, al lloc exacte: un disc amb la punta a sota i **una anella de paper** entre la vora i la tinta, que és el que fa que es
+  vegi sobre un carrer fosc o sobre un edifici. Es dibuixa amb les primitives del canvas (un disc, un triangle de files i un forat de
+  paper al mig) i no amb una imatge, o sigui que no costa res al manifest.
+- **La línia del carrer**, quan el que s'ha trobat és un carrer: una segona pregunta al Nominatim amb **`polygon_geojson=1`** torna la
+  forma de cada `way` que porta aquell nom —una `LineString` amb els seus punts— i el mapa les dibuixa **damunt dels trossos**, amb una
+  passa de paper de nou píxels a sota i la tinta de quatre a sobre, que és el que fa que la línia es llegeixi sobre el mapa i no es
+  confongui amb un carrer. Els trossos que es toquen **s'enganxen** (trenta metres) i el zoom és el que fa que el carrer hi càpiga
+  sencer.
+
+**El que el servei dona i el que no — i per què el carrer sortia tallat**: un carrer de l'OpenStreetMap **no és un sol camí** sinó molts
+`way` amb el mateix nom, un per illa de cases, i el Nominatim **no els dona tots**: demanant quaranta resultats, «carrer de balmes» torna
+**vint trossos i noranta-un punts**, i els que falten són al mig. O sigui que la línia s'aturava a cada forat i el carrer es veia a
+trossos (l'amo: *«les linies no recorren tot el carrer... perqué?»*). El que es fa és **enganxar dos trossos quan la punta d'un és a prop
+de la de l'altre i el forat va en la mateixa direcció que els dos** —dos-cents cinquanta metres i quaranta-cinc graus, que és una illa de
+cases en una ciutat en reixa—, i el que es dibuixa al forat és el carrer que hi ha sota i no una recta entre dos carrers qualsevol: els
+vint trossos queden en **vuit línies** i el carrer es llegeix seguit de Vallcarca a l'Eixample. **L'Overpass —el servei que dona tots els
+camins d'un nom— no s'hi fa servir**: el seu punt públic respon **502 «at capacity»** a qui el crida des d'una app, i el que el projecte
+demana és no abusar de res. I el que **no hi cap** en els setze kilobytes d'una resposta (una ciutat sencera, que és un `MultiPolygon` de
+tres-cents vint-i-sis kilobytes) **no es dibuixa**: queda la gota, que és la resposta a la pregunta que s'ha fet.
 
 - **La petició la fa el bucle i no el ganxo de la caixa** (el mateix camí que la baixada dels trossos): el ganxo només diu quin nom
   s'ha demanat i el bucle el pregunta, espera la resposta i refà la llista. **El rellotge del servei es respecta**: la recepta del

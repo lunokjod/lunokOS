@@ -33,6 +33,7 @@
 #include "kernel/button.h"
 #include "kernel/calendar.h"
 #include "kernel/cfg.h"
+#include "kernel/fs_ops.h"
 #include "kernel/kernel.h"
 #include "kernel/net.h"
 #include "kernel/led.h"
@@ -517,12 +518,18 @@ uint16_t band_finger_x(int8_t cell) {
 
 // **La placa amb el panell tàctil**: `use_board` gives the glass alone, and a case whose fingers type needs the panel of the
 // emulator as well (docs/85).
+// **I sense xarxa**: the switch of the fake server is one of the options of the run and a case inherited it from the one
+// before —the map's pinch asked the real internet for its twelve tiles, the twelfths of a second it waited left the frames of
+// the two fingers behind and the case came out red after the machine had had a slow minute, and it was green when the case ran
+// alone—. A case that presses the glass is not a case that studies a server, so the fake is set here and the run cannot depend
+// on this machine's internet (docs/80, docs/85).
 void use_board_with_fingers(const char* model) {
   const emu::Model hw = emu::model_of(model);
   emu::Options opts = emu::options();
   opts.board = model;
   if (hw.glass) opts.display = true;
   opts.touch = true;
+  opts.http_fake = true;
   emu::set_options(opts);
   kernel::boot(hal::platform());
 }
@@ -13486,6 +13493,60 @@ void test_the_keyboard_types_into_the_box_it_was_given(void) {
   storage->remove("/apps/typer");
 }
 
+// **UNA TECLA D'UNA CAIXA D'UNA LÍNIA DAMNA LA LLETRA I EL CURSOR** (l'amo: *«també observo que a cada tecla es redibuixa la caixa
+// sencera?? només s'hauría de redibuixar la part afectada (la nova lletra i el cursor, no?)»*). The box of the map's search is
+// three hundred and forty-six by forty and every key asked for all of it —`paint 114,14 346x40`, thirteen thousand pixels of ink
+// for one letter—. What this case measures is the ink: a key marks the row of the caret and no more, o sigui que el quadre sencer
+// no pot sortir a cap pintada (docs/30, docs/50).
+void test_a_key_of_a_box_of_one_line_damages_the_letter_and_the_caret(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "oneliner",
+                           "{\"title\":\"One liner\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local box = ui.textbox(400, 40)\n"
+                           "box:place(20, 60)\n"
+                           "box.scale = 2\n"
+                           "local kb = ui.keyboard()\n"
+                           "kb.target = box\n"
+                           "kb:show('alpha')\n"
+                           "local keys = 0\n"
+                           "box.on_change = function(self, text)\n"
+                           "  keys = keys + 1\n"
+                           "  console.print('typed ' .. text)\n"
+                           "end\n"
+                           "ui.present('gc16')\n"
+                           "while keys < 3 do sys.delay(10):await() end\n"
+                           "console.print('word ' .. box.text)\n"));
+
+  pump_captured(20, g_out, sizeof(g_out), "run oneliner");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated Paper has no finger to type with");
+  capture_begin();
+  pump_turns(20);
+  press_finger(panel, band_finger_x(0), band_finger_y());
+  press_finger(panel, band_finger_x(1), band_finger_y());
+  press_finger(panel, band_finger_x(2), band_finger_y());
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "typed qwe"), g_out);
+
+  // **El quadre sencer no surt mai** (una tecla no és una pàgina): the three letters of the box are in the log as their own
+  // regions, and a `400x40` line would be the whole control marked for one of them.
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, " 400x40 "), g_out);
+  // **I la tinta és la de tres tecles i tres lletres**: the whole box three times is forty-eight thousand pixels, and the
+  // band's keys are the only other thing a key repaints —a bound between the two says which of them happened.
+  TEST_ASSERT_LESS_THAN_INT32_MESSAGE(24000, painted_pixels(g_out), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/apps/oneliner/app.lua");
+  storage->remove("/apps/oneliner/manifest.json");
+  storage->remove("/apps/oneliner");
+}
+
 // **The band of the keyboard comes out of the view the app is given** (0.84.0): `ui.caps().height` is six hundred and
 // fifty-six with the keyboard up on the Paper and nine hundred and twelve without it, `kb:height()` still says the band,
 // and the app hears `on_resize` —the hook that already means "the view is another one"— when it comes and when it goes.
@@ -13792,6 +13853,353 @@ static void test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
+}
+
+// **EL PESSIC ÉS DEL MAPA I FA EL ZOOM** (1.1.28). L'amo: *«pots afegir dos gestos al mapa? pinch in i out, per fer zoom in zoom
+// out»*. El pessic de gran a petit és del sistema i vol dir «tanca» (0.163.0), o sigui que el mapa **no el rebia mai**: s'allunyava
+// amb els quadres i es tancava amb els dits. La pàgina el demana amb `touch.pinch_close(false)` i el gest queda a la cua; el cas
+// mesura les tres coses: que la pàgina el té, que **tancar els dits no tanca l'app** i que els dits separats fan el zoom.
+static void test_the_map_keeps_the_pinch_and_zooms_with_it(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
+  storage->mkdir("/apps/map");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/map.lua", "/apps/map/map.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/manifest.json", "/apps/map/manifest.json"));
+
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
+  close_any_app();
+  pump_captured(400, g_out, sizeof(g_out), "run map");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("map", kernel::shell::app_id(), g_out);
+  // **La pàgina ha demanat el gest**: la línia la deixa el vidre quan el pessic passa a ser de l'app.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the pinch of the glass is the app's"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::pinch_closes(), "the pinch is still the system's while the map runs");
+
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated T5S3 has no finger");
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const uint16_t cx = static_cast<uint16_t>(view.x + view.width / 2);
+  const uint16_t cy = static_cast<uint16_t>(view.y + view.height / 2);
+
+  // **Un pessic que tanca els dits no tanca l'app** (era exactament el que passava): dos dits a la meitat del mapa que s'ajunten
+  // cent quaranta píxels, que és més del llindar dels seixanta del sistema.
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(cx - 120), cy));
+  TEST_ASSERT_TRUE(panel->finger_down(1, static_cast<uint16_t>(cx + 120), cy));
+  pump_turns(120);
+  TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(cx - 50), cy));
+  TEST_ASSERT_TRUE(panel->finger_move(1, static_cast<uint16_t>(cx + 50), cy));
+  pump_turns(160);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  TEST_ASSERT_TRUE(panel->finger_up(1));
+  pump_turns(160);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the map closed itself on a pinch that comes together");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("map", kernel::shell::app_id(), g_out);
+  // **I el gest ha arribat a la pàgina**: el mapa diu el pas de zoom que ha fet, i aquí és cap enfora (el zoom baixa).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "map: pinch -"), g_out);
+
+  // **I els dits que s'obren fan el zoom cap endins.**
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(cx - 50), cy));
+  TEST_ASSERT_TRUE(panel->finger_down(1, static_cast<uint16_t>(cx + 50), cy));
+  pump_turns(120);
+  TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(cx - 160), cy));
+  TEST_ASSERT_TRUE(panel->finger_move(1, static_cast<uint16_t>(cx + 160), cy));
+  pump_turns(160);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  TEST_ASSERT_TRUE(panel->finger_up(1));
+  pump_turns(160);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the map closed itself on a pinch that opens");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "map: pinch +"), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
+  // **I el vidre torna a tenir el seu pessic quan la pàgina se'n va.**
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::pinch_closes(), "the glass kept a pinch that no page was using");
+
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
+}
+
+// **EL MAPA ÉS UN CONTROL DEL SISTEMA** (1.1.30, l'amo: *«Converteix el mapa en un control UI, i l'app Map l'utilitza. Així el redibuixat
+// podrà fer-se en C++ més ràpidament»*). A page that draws tiles used to do it from Lua —twelve tiles of thirty-two kilobytes and the
+// whole set of overlays through the bridge for each frame of a finger—, and the drawing is `kernel/mapview.cpp` now. What these cases
+// measure is the contract the page has with it: the tiles it has and the ones it misses (with the order to download them), the boxes a
+// finger finds, the maths of the world, and the ink of what is drawn over the map (docs/30, docs/40, docs/90).
+
+void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "mapbox",
+                           "{\"title\":\"Map box\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local m = ui.map(540, 400)\n"
+                           "m:place(0, 0)\n"
+                           "m.tiles = fs.data('tiles')\n"
+                           "m.look = 'ink'\n"
+                           "m.buttons = false\n"
+                           "m.search = false\n"
+                           "m.scale = false\n"
+                           "m.credit = false\n"
+                           "m.lat, m.lon, m.zoom = 41.3874, 2.17005, 15\n"
+                           "-- **Un tros de veritat a la targeta, escrit per la pàgina com el que baixa** (docs/46, docs/70): el del mig de la\n"
+                           "-- vista i cap més, amb la capçalera del format de la casa i els píxels a zero (tinta).\n"
+                           "local tx, ty = m:proj(41.3874, 2.17005, 15)\n"
+                           "tx, ty = math.floor(tx), math.floor(ty)\n"
+                           "local folder = fs.data(string.format('tiles/ink/15/%d', tx))\n"
+                           "fs.mkdir(folder)\n"
+                           "local header = 'ICS1' .. string.char(0, 1, 0, 1)\n"
+                           "local ink = string.rep(string.char(0), 32768)\n"
+                           "fs.write(string.format('%s/%d.ics', folder, ty), header .. ink)\n"
+                           "m:invalidate()\n"
+                           "ui.present('gc16')\n"
+                           "console.print(string.format('tiles %d of %d', m.have, m.needed))\n"
+                           "console.print('missing ' .. #m:missing())\n"
+                           "console.print('cache ' .. m:cache())\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run mapbox");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tiles 1 of "), g_out);
+  const char* tiles = strstr(g_out, "tiles 1 of ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(tiles, g_out);
+  unsigned have = 0;
+  unsigned needed = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(tiles, "tiles %u of %u", &have, &needed), g_out);
+  // **El que el dibuix ha vist i el que li faltava són el mateix número**: la vista és de dues per tres trossos a quinze i el que hi ha
+  // és un de sol (docs/30, docs/70).
+  TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, have, g_out);
+  TEST_ASSERT_GREATER_THAN_UINT_MESSAGE(1u, needed, g_out);
+  char waiting[32];
+  snprintf(waiting, sizeof(waiting), "missing %u", needed - have);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, waiting), g_out);
+  // **I el cau del sistema té el que s'ha llegit**: és de tots els mapes i no d'aquesta pàgina (docs/75).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cache 1"), g_out);
+  // **El tros és al vidre i el que falta és un forat clar**: el mig del control és la tinta del tros (nivell zero) i la cantonada el
+  // requadre tretze amb què un tros que no hi és es veu que vindrà (docs/30, docs/90).
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(view.width / 2), 200), "the centre is not the tile");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(13, page_level(100, 100), "a hole of a tile that is coming is not its grey box");
+  close_any_app();
+  const char* leftover[] = {"/apps/mapbox/app.lua", "/apps/mapbox/manifest.json", "/apps/mapbox"};
+  for (int i = 0; i < 3; ++i) storage->remove(leftover[i]);
+}
+
+// **Els quadres del cantó i el món**: la pàgina pregunta al control què hi ha sota un dit i no torna a mesurar la capçalera, i el mig i el
+// zoom els mou el control (docs/30).
+void test_the_map_answers_what_a_finger_hits_and_moves_the_world(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "maphit",
+                           "{\"title\":\"Map hit\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local m = ui.map(540, 400)\n"
+                           "m:place(0, 0)\n"
+                           "console.print('made')\n"
+                           "m.lat, m.lon, m.zoom = 41.3874, 2.17005, 15\n"
+                           "console.print('fields')\n"
+                           "local lat, lon = m:pan(100, 0)\n"
+                           "console.print(string.format('pan %.5f %.5f', lat, lon))\n"
+                           "console.print('zoom ' .. m:zoom_by(2))\n"
+                           "console.print('plus ' .. m:hit(506, 34))\n"
+                           "console.print('minus ' .. m:hit(506, 98))\n"
+                           "console.print('follow ' .. m:hit(34, 34))\n"
+                           "console.print('lens ' .. m:hit(91, 34))\n"
+                           "console.print('search ' .. m:hit(300, 34))\n"
+                           "local what, hlat, hlon = m:hit(270, 380)\n"
+                           "console.print(string.format('world %s %.5f %.5f', what, hlat, hlon))\n"
+                           "ui.present('gc16')\n"
+                           "console.print('presented')\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run maphit");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pan "), g_out);
+  // **El dit empenya el paper**: a finger that walks a hundred pixels to the right shows what is on the left, o sigui que el mig se'n va
+  // cap a l'oest (docs/30).
+  double lat = 0;
+  double lon = 0;
+  const char* pan = strstr(g_out, "pan ");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(pan, "pan %lf %lf", &lat, &lon), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(lon < 2.17005, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(lat > 41.3864 && lat < 41.3884, g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "zoom 17"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "plus plus"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "minus minus"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "follow follow"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "lens lens"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "search search"), g_out);
+  // **A baix del mig és al sud**: el punt que el dit ha tocat és un lloc del món i és sota el mig de la vista (docs/30).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "world map "), g_out);
+  const char* world = strstr(g_out, "world map ");
+  double touched_lat = 0;
+  double touched_lon = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(world, "world map %lf %lf", &touched_lat, &touched_lon), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(touched_lat < lat, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(touched_lon > lon - 0.01 && touched_lon < lon + 0.01, g_out);
+  close_any_app();
+  storage->remove("/apps/maphit/app.lua");
+  storage->remove("/apps/maphit/manifest.json");
+  storage->remove("/apps/maphit");
+}
+
+// **ELS DOS QUADRES DE SOTA DEL MAPA** (l'amo: *«un botó amb roda dentada que porta a una nova vista amb l'opció de purgar tot el caché del
+// mapa… i un altre botó a la dreta, sobre el mapa, sota els botons "+" i "-" amb el botó layers»*). What this case measures is the two
+// boxes the control grew: the gear at the bottom left and the layers under the minus, that the finger is told which one it hit —the page
+// is the one that opens the view and the menu— and that the two icons are really ink on the paper and not two empty squares
+// (docs/30, docs/40, docs/92).
+void test_the_map_has_the_gear_and_the_layers_boxes(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "mapgear",
+                           "{\"title\":\"Map gear\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local m = ui.map(540, 400)\n"
+                           "m:place(0, 0)\n"
+                           "m.tiles = '/data/tiles-none'\n"
+                           "m.scale = false\n"
+                           "m.credit = false\n"
+                           "m.search = false\n"
+                           "m.lat, m.lon, m.zoom = 41.3874, 2.17005, 15\n"
+                           "console.print('gear ' .. m:hit(34, 366))\n"
+                           "console.print('layers ' .. m:hit(506, 162))\n"
+                           "ui.present('gc16')\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run mapgear");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gear gear"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "layers layers"), g_out);
+  // **La roda dentada és un anell amb el forat de paper al mig**: el centre és paper i vuit píxels més amunt hi ha la tinta de l'anell.
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(34, 366), "the middle of the gear is not its hole of paper");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(34, 358), "the ring of the gear is not ink");
+  // **I les capes són tres rombes**: el de dalt és ple i el del mig és buit, que és el que fa que es vegi que n'hi ha més d'un.
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(506, 152), "the top layer is not ink");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(506, 162), "the layer under it is not paper");
+  close_any_app();
+  storage->remove("/apps/mapgear/app.lua");
+  storage->remove("/apps/mapgear/manifest.json");
+  storage->remove("/apps/mapgear");
+}
+
+// **El que va damunt dels trossos es pinta**: la gota del lloc que la cerca ha trobat i la línia del carrer, que són el que fa que el mapa
+// digui **on** i no només que hi és. Sense trossos el paper és blanc, o sigui que la tinta que es llegeix és la dels dibuixos de sobre
+// (docs/30, docs/40, docs/90).
+void test_the_map_draws_the_drop_and_the_street_of_a_search(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "mappin",
+                           "{\"title\":\"Map pin\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local m = ui.map(540, 400)\n"
+                           "m:place(0, 0)\n"
+                           "m.tiles = '/data/tiles-none'\n"
+                           "m.buttons = false\n"
+                           "m.search = false\n"
+                           "m.scale = false\n"
+                           "m.credit = false\n"
+                           "m.lat, m.lon, m.zoom = 41.3874, 2.17005, 15\n"
+                           "-- **La gota al mig i un carrer que travessa la vista**\n"
+                           "m.pin_lat, m.pin_lon = 41.3874, 2.17005\n"
+                           "m.way = { { {lat=41.3874, lon=2.1600}, {lat=41.3874, lon=2.1800} } }\n"
+                           "m:invalidate()\n"
+                           "ui.present('gc16')\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run mappin");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const uint16_t cx = static_cast<uint16_t>(view.width / 2);
+  // **La gota és un disc de tinta amb un forat de paper**: the head is thirty pixels above the point —a ring of paper of fifteen, a body of
+  // ink of ten and a hole of paper of five— i la punta de la gota és el lloc que s'ha buscat (docs/30, docs/92).
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(cx, 175), "the middle of the drop is not its hole of paper");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(cx, 168), "the body of the drop is not ink");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(cx, 162), "the ring of the drop is not paper");
+  // **I el carrer, una línia de tinta que travessa la vista pel mig** (docs/40): the ink of the line is four pixels, and the paper of its
+  // halo is drawn under it.
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(cx - 120), 200), "the street is not a line of ink");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(cx + 120), 200), "the street stops before the edge");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(cx - 120), 196), "the paper over the street is not paper");
+  close_any_app();
+  storage->remove("/apps/mappin/app.lua");
+  storage->remove("/apps/mappin/manifest.json");
+  storage->remove("/apps/mappin");
+}
+
+// **LA CREU DE LA CERCA DEL MAPA BUIDA EL QUE HI HA ESCRIT** (l'amo: *«El botó de "X" de la caixa de text funciona? pico i no
+// esborra el contingut!»*). The cross is the system's button and the box of the map is a box like any other, but the map draws
+// its own paper under it —the capsule— and the finger goes through the page before it: what this case measures is that a
+// person who writes a name, closes the band and presses the cross finds the box empty and the page without the name.
+static void test_the_cross_of_the_map_empties_the_search(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
+  storage->remove("/session/map/state");
+  storage->mkdir("/apps/map");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/map.lua", "/apps/map/map.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/manifest.json", "/apps/map/manifest.json"));
+
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
+  close_any_app();
+  pump_captured(400, g_out, sizeof(g_out), "run map");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("map", kernel::shell::app_id(), g_out);
+
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated T5S3 has no finger");
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  // **La caixa de la cerca és a la capçalera** (`the_boxes` de l'app): la càpsula comença al marge més el quadre de seguir i vuit
+  // píxels, i la caixa és dins seu, darrere la lupa de quaranta-quatre. El punt que es toca és la meitat i no una cantonada.
+  const uint16_t box_x = static_cast<uint16_t>(view.x + 300);
+  const uint16_t box_y = static_cast<uint16_t>(view.y + 34);
+  press_finger(panel, box_x, box_y);
+  pump_turns(200);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box of the search did not bring the band");
+
+  // **I dues lletres amb el dit, que és com hi arriba un nom**: la primera fila de la banda és `q`, `w`, …
+  press_finger(panel, band_finger_x(0), band_finger_y());
+  press_finger(panel, band_finger_x(1), band_finger_y());
+  pump_turns(120);
+
+  // **El dit que tanca la banda és fora de la capçalera**: el mapa queda sense edició, que és quan la creu es torna a veure.
+  press_finger(panel, static_cast<uint16_t>(view.x + 20), static_cast<uint16_t>(view.y + 500));
+  pump_turns(200);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(), "the band stayed up after a finger far from the box");
+
+  // **El quadrat de la creu, amb l'aritmètica del sistema**: `clear_square_of` (ui.cpp) fa la vora de dos píxels en una caixa
+  // fonda com aquesta, l'aire de vuit i un quadre de l'alçada de la línia de la cara, tot dins la caixa de la cerca.
+  const uint16_t line = kernel::ui::font_line_height(-1, 2);
+  const uint16_t side = static_cast<uint16_t>((line > 40 - 2 * 2 - 4) ? 40 - 2 * 2 - 4 : line);
+  const uint16_t cross_x = static_cast<uint16_t>(view.x + 114 + 346 - 8 - side + side / 2);
+  const uint16_t cross_y = static_cast<uint16_t>(view.y + 14 + (40 - side) / 2 + side / 2);
+  // **I el text hi és abans de prémer**: la caixa pinta les dues lletres, que és el que el dit ha de fer desaparèixer.
+  press_finger(panel, cross_x, cross_y);
+  pump_turns(240);
+
+  kernel::shell::close_app();
+  pump_captured(40, g_out, sizeof(g_out), "close the map");
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
+  // **El nom no hi és**: el bloc de la vista es desa en tancar i diu el que tenia la caixa, i sense cerca no hi ha línia.
+  char saved[256] = {0};
+  const bool has_state = read_text(storage, "/session/map/state", saved, sizeof(saved));
+  TEST_ASSERT_TRUE_MESSAGE(has_state, "the map saved no state of the view");
+  TEST_ASSERT_NULL_MESSAGE(strstr(saved, "search="), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "zoom="), saved);
+
+  storage->remove("/session/map/state");
   storage->remove("/apps/map/map.lua");
   storage->remove("/apps/map/manifest.json");
   storage->remove("/apps/map");
@@ -23961,6 +24369,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_key_paints_the_ring_the_app_cannot_see);
   RUN_TEST(test_a_list_turns_its_page_with_the_dial);
   RUN_TEST(test_the_keyboard_types_into_the_box_it_was_given);
+  RUN_TEST(test_a_key_of_a_box_of_one_line_damages_the_letter_and_the_caret);
   RUN_TEST(test_the_cross_of_a_text_box_empties_it_and_tells_the_app_first);
   RUN_TEST(test_the_splash_paints_a_picture_in_the_middle_of_the_glass);
   RUN_TEST(test_the_drawing_of_a_splash_is_cut_from_its_air_and_its_page);
@@ -23985,6 +24394,12 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_drag_that_crosses_the_keyboard_types_nothing);
   RUN_TEST(test_a_finger_on_the_band_types_into_a_box_of_one_line);
   RUN_TEST(test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up);
+  RUN_TEST(test_the_map_keeps_the_pinch_and_zooms_with_it);
+  RUN_TEST(test_the_cross_of_the_map_empties_the_search);
+  RUN_TEST(test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses);
+  RUN_TEST(test_the_map_answers_what_a_finger_hits_and_moves_the_world);
+  RUN_TEST(test_the_map_has_the_gear_and_the_layers_boxes);
+  RUN_TEST(test_the_map_draws_the_drop_and_the_street_of_a_search);
   RUN_TEST(test_a_box_that_takes_no_keys_does_not_open_the_keyboard);
   RUN_TEST(test_a_keyboard_without_a_target_is_refused);
   RUN_TEST(test_the_keyboard_is_chosen_in_cfg_and_writes_its_letters);

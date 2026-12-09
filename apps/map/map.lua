@@ -29,9 +29,18 @@
 
 local caps = sys.caps()
 
+-- **El pessic és del mapa i no del sistema** (1.1.28, l'amo: *«pots afegir dos gestos al mapa? pinch in i out, per fer zoom in zoom
+-- out»*): the system takes a pinch from big to small as «close the app» and the page never saw one, o sigui que el mapa es tancava
+-- en comptes d'allunyar-se. Es demana la porta en obrir-se i el vidre la torna quan l'app s'acaba (docs/30, docs/50).
+if caps.touch then
+  local ok, closes = pcall(touch.pinch_close, false)
+  if not ok then console.print('map: this build does not give the pinch away: ' .. tostring(closes)) end
+end
+
 -- **`v1`**: la primera forma d'aquesta pàgina; una forma d'una altra versió es llença (docs/30, docs/45). **`v3`** porta el nom que
--- la persona havia escrit a la caixa de la cerca, que és forma de la vista com el zoom i el mig (1.1.22).
-local kLayout = 'v3'
+-- la persona havia escrit a la caixa de la cerca, que és forma de la vista com el zoom i el mig (1.1.22), i **`v4`** el lloc que la
+-- cerca va trobar i que el mapa assenyala amb la gota (1.1.27).
+local kLayout = 'v4'
 local kStateBytes = 512
 
 -- **Un tros és el que el servidor dona i el que el vidre pinta, píxel per píxel**: el servidor els fa de 256 i el vidre no ha d'escalar res,
@@ -49,6 +58,11 @@ local kFixMs = 1000
 -- and does not flash, which is the same reason the band of the keyboard uses it (docs/30, docs/50, docs/90).
 local kStripMs = 5000
 local kFollowPx = 28
+
+-- **El mapa no segueix el dit, i és el bus** (l'amo: *«el drag es un error no havía pensat que el panell eink i el panell tàctil
+-- comparteixen bus... posa'l deshabilitat per defecte»*): el GT911 i la tinta pengen del mateix bus, i amb això a `false` el dit camina
+-- sense pintar i el mapa es mou amb el `drag`, amb una sola passada neta (docs/30, docs/40).
+local kFollowTheFinger = false
 
 -- **Una baixada és una pàgina d'una cua** (docs/30): `E_BUSY` vol dir «més tard» i no «no», i el que no s'ha de fer és donar el tros per
 -- perdut al primer torn.
@@ -92,7 +106,11 @@ local kTileServer = 'https://tile.openstreetmap.org/%d/%d/%d.png'
 -- **La mirada és una carpeta i no un número al fitxer** (1.0.12): el tros que ja hi ha a la targeta es queda com va arribar —no
 -- s'esborra mai el que s'ha baixat— i el dibuix nou es desa a `tiles/ink/…`, o sigui que els dos no es barregen i tornar enrere és
 -- tornar a canviar el nom d'aquesta línia (docs/30, docs/40, docs/70).
-local kLook = 'ink'
+-- **I la mirada es tria a la pàgina** (1.1.31, l'amo: *«un altre botó amb el botó layers… amb un menú contextual de text amb la llista de
+-- layers disponibles»*): the folder is the layer, o sigui que la llista del menú és **la de les carpetes que hi ha a la targeta** —una
+-- mirada que no hi és no es pot ensenyar— i la que es tria es desa amb la resta de la vista (docs/30, docs/45).
+local kDefaultLook = 'ink'
+local the_look = kDefaultLook
 local kTileGamma = 3.0
 -- **El crèdit és de la llicència i no de la pàgina** (l'OpenStreetMap és ODbL i els seus trossos demanen el nom de qui els ha fets): es
 -- pinta al mapa, que és on és el dibuix, i també als números, que és on el llegeix una persona sense mirar-s'hi (docs/40).
@@ -109,7 +127,8 @@ local kMargin = 6
 local kBoxSide = 56
 
 local wid, hei = 540, 892
-local map_canvas, strip_canvas
+local the_map = nil          -- **el mapa, que és un control del sistema** (1.1.30)
+local strip_canvas = nil
 local state_block = nil
 
 -- ------------------------------------------------------------------ el que la pàgina sap ara
@@ -121,6 +140,8 @@ local view = {
   follow = true, -- whether the centre is the receiver
   goal_lat = nil, -- where the person is going, in degrees, or nil for no destination
   goal_lon = nil,
+  pin_lat = nil, -- the place a search found, which the map marks with the drop of a map, or nil
+  pin_lon = nil,
   dirty = true,  -- whether the map has to be painted again
 }
 
@@ -134,17 +155,18 @@ local the_disk = nil         -- "sd", "littlefs" or nil: where `/data` is
 local where_said = false     -- whether the log has been told where the tiles live
 local last_fix_ms, last_strip_ms = 0, 0
 local last_words = nil       -- the three lines that are on the strip, so a page that says the same thing is not repainted
-local staging = nil         -- a canvas off the page that decodes one tile at a time
-local tiles_block = nil      -- the session block with the decoded tiles
-local tiles_at = {}          -- path -> the offset of its pixels inside the block
-local tiles_used = {}        -- path -> the tick of the last time it was drawn (the one to give back)
-local tiles_tick = 0
-local absent = {}            -- path -> true when the card said it is not there: asking again is a syscall for nothing
-local cache_said = false     -- whether the log has been told that the cache of tiles could not have a block
+-- **Els trossos són del sistema** (1.1.30): el cau, la descodificació i el dibuix viuen a `kernel/mapview.cpp` i el comparteixen tots
+-- els mapes de totes les apps; a aquesta pàgina no li queda cap tros a la memòria ni cap bloc de sessió (docs/30, docs/75).
 
 local space_free = nil       -- the bytes the volume behind `/data` had the last time it was asked
 local last_space_ms = 0      -- and when that was, because walking a FAT is not a free question (docs/70)
 local last_ring_ms = 0       -- and when the ring around the view was last looked at
+local tiles_arrived = false  -- whether a tile has arrived since the last paint of the map
+local last_tile_paint_ms = 0 -- and when that paint was, so twelve tiles are not twelve flashes (1.1.27)
+-- **El dit que arrossega** (1.1.30): mentre camina el mapa es pinta amb la passada ràpida (`du`) i quan el dit s'aturen mig segon la
+-- passada neta (`gld16`) torna el dibuix al seu to; sense això cada pas del dit pagava la passada d'una pàgina (docs/30, docs/50).
+local dragging_until = 0
+local draft_on = false
 
 -- ------------------------------------------------------------------ el que la cerca sap ara
 
@@ -159,6 +181,8 @@ local kSearchResults = 5
 local kSearchMs = 9000
 local kSearchWaitMs = 1200
 local kSearchZoom = 16      -- un carrer es llegeix a setze, i un poble buscat pel nom s'obre a la mateixa mida
+local kTilesPaintMs = 1000  -- el mapa es repinta una vegada per segon com a molt mentre els trossos arriben (1.1.27)
+local kPinchPx = 40         -- el que els dos dits han d'obrir-se o tancar-se per un pas de zoom (1.1.28)
 local kResultGap = 6        -- l'aire entre la càpsula i la llista que en surt
 local kLensSide = 44        -- l'habitació de la lupa dins de la càpsula, que és el botó de demanar la cerca
 -- **Una cantonada rodona i no un tub** (1.1.22, l'amo: *«la cápsula ha de ser mes llarga que la caixa de text, es veu solapat. pots fer
@@ -168,6 +192,13 @@ local kCapsuleRadius = 12
 local kCapsuleAir = 8       -- l'aire de dalt i de baix entre la caixa i la vora de la càpsula
 local kCapsuleSide = 10     -- i el de la dreta, que és el que fa que la càpsula sigui més llarga que la caixa
 local kSaidMs = 8000        -- quant de temps la franja diu què ha fet la cerca
+-- **El dibuix del carrer** (1.1.27, l'amo: *«pot senyalar el carrer amb una linia que el recorri quan es busca un… OpenStreetMaps ens
+-- pot fer el servei?»*): **sí**, el Nominatim dona la forma d'un lloc amb `polygon_geojson=1` (docs/40, docs/70).
+local kShapeServer = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=%d&polygon_geojson=1&q=%s'
+local kShapeResults = 40    -- trossos que es demanen: vint són els de Balmes a Barcelona, i el servei no en dona més
+local kShapeBytes = 16384   -- el que `http.get` guarda: un carrer hi cap i una ciutat no, i el que no hi cap no es dibuixa
+local kShapeMost = 256      -- punts d'una línia: un tros de carrer de debò en té dotze i una frontera molts més
+local kShapeMs = 9000
 
 local search_box = nil      -- la caixa de la capçalera
 local results_list = nil    -- la llista de respostes, quan n'hi ha
@@ -175,12 +206,22 @@ local search_text = ''      -- el que ha escrit la persona, que és forma de la 
 local results = nil         -- les respostes de l'última cerca, cada una { name, where, lat, lon }
 local search_wanted = nil   -- el nom que un ganxo ha demanat i el bucle encara no ha preguntat a la xarxa
 local pick_wanted = nil     -- la resposta que un dit ha triat i el bucle encara no ha obert
+local the_ways = nil        -- els trossos del carrer que la cerca ha trobat, cada un amb els seus punts, o nil
+local way_started_ms = 0    -- quan es va demanar la forma, per no repetir-la abans d'un segon
 local search_said = ''      -- el que la cerca diu a la franja durant una estona
 local paint_now = false     -- una acció de la persona: es pinta encara que el teclat sigui a sobre
 local last_search_ms = 0
 local result_h = 0          -- l'alçada d'una resposta, mesurada una vegada quan el vidre ja hi és
 local the_keys = nil        -- la banda del teclat del sistema
 local was_typing = false    -- si el torn anterior va trobar la banda a sobre
+local pinch_left = 0        -- el tros de pessic que encara no ha fet un pas de zoom
+local moved_on_the_map = false -- si el contacte d'ara mateix ha mogut el mapa amb un `move` (1.1.30)
+local cache_wanted = false  -- la roda dentada s'ha premut i el bucle encara no ha obert la vista del cau
+local purge_wanted = false  -- la fila de purgar s'ha premut i el bucle de la vista encara no ha esborrat res
+local close_wanted = false  -- la fila de tornar s'ha premut i el bucle de la vista encara no ha tornat el mapa
+local cache_tiles = 0       -- els trossos que hi ha a la targeta, comptats en obrir la vista del cau
+local cache_slots = 0       -- i els que té el cau de la memòria en aquell moment
+local cache_said = ''       -- el que la vista del cau diu del que s'acaba de fer
 
 -- **El mig del mapa, i mai `nil`** (1.0.10): the receiver when the page follows it, the place the person left otherwise, and the square when
 -- there is neither —a page with no centre is a page with no map, and the receiver is optional (docs/30, docs/40).
@@ -225,7 +266,7 @@ local function read_the_disk()
   if the_disk == nil then the_disk = '' end
   if not where_said then
     where_said = true
-    console.print(string.format('map: the tiles live in %s, look %s, tone %.1f (%s)', fs.data('tiles'), kLook, kTileGamma,
+    console.print(string.format('map: the tiles live in %s, look %s, tone %.1f (%s)', fs.data('tiles'), the_look, kTileGamma,
                                 the_disk == 'sd' and 'the card' or 'the flash'))
   end
   return the_disk
@@ -264,6 +305,15 @@ local function save_state()
   if search_text ~= '' then
     lines[#lines + 1] = 'search=' .. (search_text:gsub('[\n\r]', ' '))
   end
+  -- **I el lloc que la cerca va trobar** (1.1.27): the drop is part of the shape of the page like the destination is, i el carrer
+  -- dibuixat no —una forma de dos-cents punts no cap en aquest bloc i el que es perd en reiniciar és el dibuix i no el lloc— (docs/30).
+  if view.pin_lat ~= nil and view.pin_lon ~= nil then
+    lines[#lines + 1] = string.format('pin=%.7f,%.7f', view.pin_lat, view.pin_lon)
+  end
+  -- **La capa és forma de la vista com el zoom** (1.1.31, docs/30, docs/45).
+  if the_look ~= kDefaultLook then
+    lines[#lines + 1] = 'look=' .. the_look
+  end
   block:clear()
   block:write(0, table.concat(lines, '\n'))
   return true
@@ -298,6 +348,15 @@ local function load_state()
         if lon ~= nil and lon >= -180 and lon <= 180 then view.lon = lon end
       elseif key == 'search' then
         search_text = value
+      elseif key == 'look' then
+        -- **Un nom de carpeta i prou**: el que no ho és no es carrega (docs/30, docs/70).
+        if value:match('^[%w_%-]+$') ~= nil then the_look = value end
+      elseif key == 'pin' then
+        local lat, lon = value:match('^([^,]+),([^,]+)$')
+        lat, lon = tonumber(lat), tonumber(lon)
+        if lat ~= nil and lon ~= nil and lat >= -85 and lat <= 85 and lon >= -180 and lon <= 180 then
+          view.pin_lat, view.pin_lon = lat, lon
+        end
       elseif key == 'goal' then
         local lat, lon = value:match('^([^,]+),([^,]+)$')
         lat, lon = tonumber(lat), tonumber(lon)
@@ -311,40 +370,8 @@ end
 
 -- ------------------------------------------------------------------ el mapa: les coordenades i els trossos
 
--- **La projecció de l'OpenStreetMap**, que és la del web sencer: les xifres de dalt de tot són les del servidor i no una invenció d'aquesta
--- pàgina —un tros del `z` és el mateix tros que obre un navegador— (docs/40).
-local function k_clamp(value, low, high)
-  if value < low then return low end
-  if value > high then return high end
-  return value
-end
-
-local function project(lat, lon, zoom)
-  local n = 2 ^ zoom
-  local x = (lon + 180) / 360 * n
-  local s = math.sin(math.rad(k_clamp(lat, -85.05112878, 85.05112878)))
-  local y = (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * n
-  return x, y, n
-end
-
-local function unproject(x, y, zoom)
-  local n = 2 ^ zoom
-  local lon = x / n * 360 - 180
-  -- **`math.sinh` no hi és en aquest Lua** (es va quedar fora a la 5.4): `sinh(k) = (e^k - e^-k) / 2`, i és el que fa que aquesta pàgina
-  -- no depengui d'una funció que no existeix (docs/20).
-  local e = math.exp(math.pi * (1 - 2 * y / n))
-  local lat = math.deg(math.atan((e - 1 / e) / 2))
-  return lat, lon
-end
-
--- **Quants metres té un píxel** a aquesta latitud i aquest zoom: és el número del requadre d'escala i el que fa que el mapa sigui honest
--- amb el que mesura.
-local function metres_per_pixel(lat, zoom)
-  return 156543.033928041 * math.cos(math.rad(k_clamp(lat, -85, 85))) / (2 ^ zoom)
-end
-
 local function tile_folder(z, x)
-  return fs.data(string.format('tiles/%s/%d/%d', kLook, z, x))
+  return fs.data(string.format('tiles/%s/%d/%d', the_look, z, x))
 end
 
 local function tile_path(z, x, y)
@@ -352,129 +379,6 @@ local function tile_path(z, x, y)
 end
 
 -- ------------------------------------------------------------------ el cau de la memòria: els trossos ja descodificats
-
--- **El bloc, demanat una vegada i guardat**: like the `state` block, a block the allocator has given back is not ours any more and its
--- calls raise, so the question is asked next to the use and not once at the top of the page (docs/30, docs/75).
-local function the_tiles()
-  if tiles_block ~= nil and not tiles_block:alive() then
-    tiles_block = nil
-    tiles_at, tiles_used = {}, {}
-  end
-  if tiles_block == nil then
-    local block, why = sys.session('tiles', kSlots * kTilePixels)
-    if block == nil then
-      -- **Sense bloc el mapa es pinta igual i més lent**, i això s'ha de dir una vegada: una pàgina que calla i va lenta és pitjor que una
-      -- que diu per què (docs/30, docs/75).
-      if not cache_said then
-        cache_said = true
-        local reason = (type(why) == 'table') and tostring(why.code) or tostring(why)
-        console.print('map: no block for the cache of tiles (' .. reason .. '): the map reads the card each time')
-      end
-      return nil
-    end
-    tiles_block = block
-    tiles_at, tiles_used = {}, {}
-  end
-  return tiles_block
-end
-
--- **Un forat buit primer, i el més vell després**: els primers trenta trossos d'una encesa no fan fora cap dels que ja hi són, i quan el
--- cau és ple el que marxa és el que fa més estona que no es pinta. El que hi ha al vidre s'ha pintat fa un moment, o sigui que el cau no
--- es pot menjar el que la persona està mirant (docs/30).
-local function a_free_offset()
-  for i = 0, kSlots - 1 do
-    local at = i * kTilePixels
-    local taken = false
-    for _, offset in pairs(tiles_at) do
-      if offset == at then
-        taken = true
-        break
-      end
-    end
-    if not taken then return at end
-  end
-  local oldest_path, oldest_at, oldest_when = nil, nil, 0
-  for path, at in pairs(tiles_at) do
-    local when = tiles_used[path] or 0
-    if oldest_path == nil or when < oldest_when then oldest_path, oldest_at, oldest_when = path, at, when end
-  end
-  if oldest_path ~= nil then
-    tiles_at[oldest_path] = nil
-    tiles_used[oldest_path] = nil
-    return oldest_at
-  end
-  return 0
-end
-
--- **Un tros a la memòria**: el descodifica una vegada i el deixa al bloc. Torna `'cached'` quan ja hi és, `'absent'` quan la targeta diu
--- que no hi ha el fitxer —i es queda dit per no tornar-ho a preguntar a cada pintada—, `'broken'` quan el que hi ha **no és un tros**, i
--- `'nocache'` quan no hi ha bloc o el descodificador no ha pogut: llavors el tros es pinta directament del fitxer, que és el camí de
--- sempre (docs/30, docs/46, docs/75).
---
--- **El que s'ha baixat i s'ha guardat bé no s'esborra mai** (1.0.10, l'amo: *«mai esborris de l'SD el que s'ha descarregat... sempre que
--- el tile s'hagi descarregat i guardat sense incidents»*): un cau que no ha pogut agafar un tros no és cap motiu per llençar-lo, i l'únic
--- fitxer que marxa d'aquesta pàgina és un que no té la mida d'un tros, o sigui una descàrrega que va quedar a mitges (docs/46, docs/70).
-local function warm(path)
-  if tiles_at[path] ~= nil then return 'cached' end
-  if absent[path] then return 'absent' end
-  local block = the_tiles()
-  if block == nil then return 'nocache' end
-  if staging == nil then return 'nocache' end
-  -- **El tros es descodifica una vegada a un canvas fora de la pàgina i d'allà al bloc**: `fs.read` no serveix per a això —llegeix en
-  -- finestres de 512 B i un tros de 32 KB li costa noranta-vuit mil·lisegons, mesurats—, mentre que la imatge d'un fitxer és una sola
-  -- lectura i el canvas ja queda amb els píxels que el vidre pren (docs/30, docs/70, docs/75).
-  if staging:image(0, 0, path, kTile, kTile) ~= true then
-    local there = fs.stat(path)
-    if there == nil then
-      absent[path] = true
-      return 'absent'
-    end
-    if there.size ~= kTileBytes then
-      console.print(string.format('map: %s is %d B and a tile is %d: it goes', path, there.size, kTileBytes))
-      pcall(fs.remove, path)
-      absent[path] = true
-      return 'broken'
-    end
-    return 'nocache'
-  end
-  local at = a_free_offset()
-  local put = staging:capture(block, at)
-  if put ~= kTilePixels then return 'nocache' end
-  tiles_at[path] = at
-  -- **El que encara no s'ha pintat és el primer que marxa**: the ring is kept for what the finger is about to show, and a tile of the
-  -- glass, which is being drawn now, is never the one given back (docs/30).
-  tiles_used[path] = 0
-  return 'cached'
-end
-
--- **Un tros a la pàgina**: de la PSRAM si ja hi és, i de la targeta una sola vegada si no. Torna si s'ha pintat i si el fitxer hi era,
--- que són dues coses diferents: un tros que hi és i no es pot pintar s'ha de dir i tornar a demanar (docs/30, docs/46).
-local function draw_the_tile(cv, path, px, py)
-  local state = warm(path)
-  if state == 'cached' then
-    local at = tiles_at[path]
-    tiles_tick = tiles_tick + 1
-    tiles_used[path] = tiles_tick
-    if cv:blit(tiles_block, at, px, py, kTile, kTile) == true then return true, true end
-    tiles_at[path] = nil
-    tiles_used[path] = nil
-    return false, true
-  end
-  if state == 'nocache' then
-    -- **Sense bloc el mapa s'ha de pintar igual**: the file is decoded into the page as it was before the cache, which is slower and is
-    -- still a map. **I el que no hi és no s'ha de dir trencat**: sense el bloc `warm` no ha pogut mirar el fitxer, o sigui que la
-    -- pregunta es fa aquí abans de pintar-lo (docs/30, docs/75).
-    if fs.stat(path) == nil then
-      absent[path] = true
-      return false, false
-    end
-    if cv:image(px, py, path, kTile, kTile) == true then return true, true end
-    return false, true
-  end
-  return false, state == 'broken'
-end
-
--- ------------------------------------------------------------------ pintar el mapa
 
 -- **La lletra que hi cap**: la línia més llarga mana i la mida baixa fins que hi cau tota, que és el que fa que un número no es quedi mig
 -- fora de la pàgina en una placa d'una altra mida (docs/30, docs/90).
@@ -494,24 +398,19 @@ local function a_scale_that_fits(words, wide, most)
   return 1
 end
 
--- **L'alçada d'una resposta**: dues línies de paraules —el nom gran i el poble petit— i l'aire de dalt i de baix. Es mesura una vegada
--- quan el vidre ja hi és i no a cada pintada (docs/30, docs/75).
+-- **L'alçada d'una resposta**, mesurada una vegada (docs/30, docs/75).
 local function a_result_height()
   if result_h == 0 then result_h = ui.line_height(2) + ui.line_height(1) + 16 end
   return result_h
 end
 
--- **On són els tres quadres del cantó, la càpsula de la cerca i la llista del que ha trobat**: es calculen del mapa i no es guarden,
--- perquè el mapa canvia de mida amb la placa i amb el teclat (docs/30). El de dalt a l'esquerra diu si el mapa segueix el receptor, la
--- càpsula omple el que queda entre ell i el zoom —amb la lupa i la caixa a dins, que són una sola cosa—, i la llista neix a sota seu, que
--- és d'on surt un desplegable (1.1.22).
+-- **On són el quadres del cantó, la càpsula i la llista**: es calculen del mapa perquè canvia de mida amb la placa i el teclat (docs/30).
 local function the_boxes()
-  local room = map_canvas and map_canvas:caps() or { width = wid, height = hei - kNoteH }
+  local room = the_map and the_map:caps() or { width = wid, height = hei - kNoteH }
   local left = kMargin + kBoxSide + 8
   local wide = math.max(80, room.width - kMargin - kBoxSide - 8 - left)
   local capsule = { x = left, y = kMargin, w = wide, h = kBoxSide }
-  -- **La caixa va dins la càpsula i sense vora pròpia**: una vora dins una altra vora són dues caixes, i el que l'amo vol és una de sola
-  -- amb la lupa a l'esquerra, amb la càpsula més llarga que la caixa i el paper a la vora de la lupa (1.1.22).
+  -- **La caixa va dins la càpsula i sense vora pròpia** (1.1.22).
   return {
     follow = { x = kMargin, y = kMargin, w = kBoxSide, h = kBoxSide },
     plus = { x = room.width - kMargin - kBoxSide, y = kMargin, w = kBoxSide, h = kBoxSide },
@@ -522,6 +421,9 @@ local function the_boxes()
                w = capsule.w - kLensSide - kCapsuleSide, h = capsule.h - 2 * kCapsuleAir },
     results = { x = capsule.x, y = capsule.y + capsule.h + kResultGap, w = capsule.w,
                 h = (results ~= nil) and (#results * a_result_height()) or 0 },
+    -- **Els dos quadres nous, als mateixos números que el motor** (1.1.31).
+    gear = { x = kMargin, y = room.height - kMargin - kBoxSide, w = kBoxSide, h = kBoxSide },
+    layers = { x = room.width - kMargin - kBoxSide, y = kMargin + 2 * (kBoxSide + 8), w = kBoxSide, h = kBoxSide },
   }
 end
 
@@ -529,55 +431,6 @@ local function inside(box, x, y)
   return box ~= nil and x >= box.x and x < box.x + box.w and y >= box.y and y < box.y + box.h
 end
 
-local function paint_a_button(cv, box, level, glyph)
-  -- **El quadre és blanc i la vora negra**: sobre un mapa de grisos un quadre negre es confon amb un edifici i un de gris amb una carretera
-  -- (docs/30, docs/90).
-  cv:rect(box.x, box.y, box.w, box.h, level)
-  cv:frame(box.x, box.y, box.w, box.h, 0)
-  local scale = 4
-  local w = ui.text_width(glyph, scale)
-  local h = ui.line_height(scale)
-  cv:text(box.x + (box.w - w) // 2, box.y + (box.h - h) // 2, glyph, scale, 0)
-end
-
--- **L'escala gràfica**: la barra que diu quants metres són els píxels que hi ha al costat. Les mides són les d'una persona i no les d'un
--- número rodó de píxels —deu metres, cent, un quilòmetre— (docs/30).
-local kBarres = { 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000 }
-
-local function paint_the_scale(cv, box, lat, zoom)
-  local mpp = metres_per_pixel(lat, zoom)
-  local metres, pixels = kBarres[1], 1
-  for i = 1, #kBarres do
-    local px = math.floor(kBarres[i] / mpp + 0.5)
-    if px > box.width // 3 then break end
-    metres, pixels = kBarres[i], px
-  end
-  if pixels < 2 then pixels = 2 end
-  local words = (metres >= 1000) and string.format('%d km', metres // 1000) or string.format('%d m', metres)
-  local y = box.height - 20
-  local x = 10
-  cv:rect(x - 3, y - ui.line_height(2) - 4, ui.text_width(words, 2) + 8, ui.line_height(2) + 18, 15)
-  cv:text(x, y - ui.line_height(2) - 2, words, 2, 0)
-  cv:rect(x, y, pixels, 2, 0)
-  cv:rect(x, y - 4, 2, 6, 0)
-  cv:rect(x + pixels - 2, y - 4, 2, 6, 0)
-end
-
--- **El crèdit**, que és de la llicència: un requadre blanc al cantó del dibuix, que és on el mapa és (docs/40).
-local function paint_the_credit(cv, box)
-  local scale = a_scale_that_fits({ kCredit }, box.width - 16, 2)
-  local w = ui.text_width(kCredit, scale)
-  local h = ui.line_height(scale)
-  local x = box.width - w - 6
-  local y = box.height - h - 4
-  cv:rect(x - 3, y - 2, w + 6, h + 4, 15)
-  cv:text(x, y, kCredit, scale, 4)
-end
-
--- ------------------------------------------------------------------ navegar: on ets, on vas i quant falta
-
--- **Quants metres hi ha entre dos punts del món**: la fórmula de la semiesfera —la de tots els navegadors— i no una recta en graus, que a
--- la latitud de casa es queda curta (docs/30).
 local function the_metres(lat1, lon1, lat2, lon2)
   local earth = 6371000.0
   local dlat = math.rad(lat2 - lat1)
@@ -607,206 +460,52 @@ local function a_distance(metres)
   return string.format('%d m', math.floor(metres + 0.5))
 end
 
--- **La línia de punts i el cercle de la destinació**: el que fa que el mapa digui on vas i no només on ets. Un doble toc la fixa i un altre
--- damunt seu la treu (docs/30, docs/90).
-local function paint_the_goal(cv, box, left, top, zoom)
-  local gx, gy = project(view.goal_lat, view.goal_lon, zoom)
-  local x = math.floor((gx - left) * kTile + 0.5)
-  local y = math.floor((gy - top) * kTile + 0.5)
-  if x < -40 or x > box.width + 40 or y < -40 or y > box.height + 40 then return end
-
-  -- **Des d'on es compta**: la persona si la hi ha, i el mig del mapa si no (el receptor és opcional).
-  local from_x, from_y = box.width // 2, box.height // 2
-  if the_fix ~= nil and not view.follow then
-    local fx, fy = project(the_fix.lat, the_fix.lon, zoom)
-    from_x = math.floor((fx - left) * kTile + 0.5)
-    from_y = math.floor((fy - top) * kTile + 0.5)
-  end
-  local dx, dy = x - from_x, y - from_y
-  local long = math.sqrt(dx * dx + dy * dy)
-  -- **La ratlla va a punts i no sencera**: una línia de debò es confondria amb un carrer, i el que aquesta pàgina diu és «en línia recta i
-  -- sense carretera» (docs/30, docs/90).
-  local dash, gap = 7, 7
-  local at = 0
-  while at < long do
-    local a = at / long
-    local b = math.min((at + dash) / long, 1)
-    cv:line(math.floor(from_x + dx * a), math.floor(from_y + dy * a),
-            math.floor(from_x + dx * b), math.floor(from_y + dy * b), 4)
-    at = at + dash + gap
-  end
-  cv:circle(x, y, 11, 15)
-  cv:circle(x, y, 10, 0)
-  cv:disc(x, y, 3, 0)
-end
-
--- **La persona**: un punt negre amb un anell blanc, perquè sobre una carretera negra el punt no desaparegui, i una ratlla que, si hi ha
--- destinació, assenyala cap allà i, si no, cap a on camina. És l'única cosa d'aquesta pàgina que no és del mapa (docs/30).
-local function paint_the_mark(cv, x, y, fix)
-  cv:circle(x, y, 9, 15)
-  cv:disc(x, y, 6, 0)
-  local angle = nil
-  if fix ~= nil and view.goal_lat ~= nil then
-    angle = math.rad(the_bearing(fix.lat, fix.lon, view.goal_lat, view.goal_lon) - 90)
-  elseif fix ~= nil and fix.course ~= nil and (fix.speed or 0) > 0.5 then
-    angle = math.rad((fix.course or 0) - 90)
-  end
-  if angle ~= nil then
-    local long = 24
-    cv:line(x, y, x + math.floor(math.cos(angle) * long), y + math.floor(math.sin(angle) * long), 0)
-  end
-end
-
--- **Els tres quadres del cantó**, que són l'única cosa que aquesta pàgina té de botó: el zoom més gran, el més petit, i la diana que diu si el
--- mapa va amb la persona (plena) o se n'ha anat (buida i amb un toc torna) (docs/30, docs/90).
-local function paint_the_boxes(cv)
-  local boxes = the_boxes()
-  paint_a_button(cv, boxes.plus, 15, '+')
-  paint_a_button(cv, boxes.minus, 15, '-')
-  paint_a_button(cv, boxes.follow, view.follow and 0 or 15, '')
-  local c = boxes.follow
-  local mx, my = c.x + c.w // 2, c.y + c.h // 2
-  cv:circle(mx, my, 13, view.follow and 15 or 0)
-  cv:disc(mx, my, 4, view.follow and 15 or 0)
-end
-
--- **La càpsula de la cerca** (1.1.22, l'amo: *«El botó de la lupa es per fer la cerca. No es veu perqué no te fons, fes una càpsula amb
--- vores arrodonides al voltant de la caixa de cerca i la lupa»*): la lupa i la caixa són **una sola cosa** i una cara sola, i una lupa
--- dibuixada damunt d'un mapa és una lupa que no es veu. La càpsula es fa d'una tirada: **primer la tinta de la forma sencera** —un
--- rectangle i dos discs, que junts són el que un radi fa— i després el paper **endinsat dos píxels**, que és el mateix truc que el marc
--- rodó d'una caixa de text (docs/30, docs/92).
-local function paint_a_round_rect(cv, box, radius, level)
-  cv:rect(box.x + radius, box.y, box.w - 2 * radius, box.h, level)
-  cv:rect(box.x, box.y + radius, box.w, box.h - 2 * radius, level)
-  cv:disc(box.x + radius, box.y + radius, radius, level)
-  cv:disc(box.x + box.w - radius, box.y + radius, radius, level)
-  cv:disc(box.x + radius, box.y + box.h - radius, radius, level)
-  cv:disc(box.x + box.w - radius, box.y + box.h - radius, radius, level)
-end
-
-local function paint_the_capsule(cv, box)
-  local radius = kCapsuleRadius
-  if radius * 2 > box.h then radius = box.h // 2 end
-  -- **La tinta de la forma sencera i després el paper endinsat**: the paper covers one pixel less than the border on every side, and the
-  -- four discs of the corners are the same radius less the thickness, which is what keeps the arc two pixels wide all the way round
-  -- (docs/30, docs/92).
-  paint_a_round_rect(cv, box, radius, 0)
-  local thick = 2
-  paint_a_round_rect(cv, { x = box.x + thick, y = box.y + thick, w = box.w - 2 * thick, h = box.h - 2 * thick },
-                     math.max(1, radius - thick), 15)
-end
-
--- **La lupa**: una caixa buida no diu a ningú què hi va, i aquesta es dibuixa al mapa i no a dins de la caixa perquè el paper de dins la
--- caixa és del control i la taparia. El mànec va gruixut com els quadres del cantó —tres ratlles desplaçades, que una línia d'un píxel no
--- es veu de lluny— (docs/30, docs/90). El dit damunt seu demana la cerca que hi ha escrita (1.1.22).
-local function paint_the_lens(cv, box)
-  local mx, my = box.x + box.w // 2 - 2, box.y + box.h // 2 - 2
-  cv:circle(mx, my, 10, 0)
-  cv:circle(mx, my, 9, 0)
-  local x0, y0 = mx + 7, my + 7
-  for i = 0, 2 do
-    cv:line(x0 + i, y0, x0 + 9 + i, y0 + 9, 0)
-  end
-end
-
--- **El paper de la llista**: les respostes són controls i un control no pinta el paper de sota seu, i aquesta llista cau damunt d'un mapa
--- que és un dibuix. El requadre és blanc amb la vora negra, com els del cantó, i es pinta al mapa perquè la llista hi sigui a sobre llegible
--- (1.1.22, docs/30, docs/90).
-local function paint_the_found(cv)
-  local box = the_boxes().results
-  if results == nil or box.h <= 0 then return end
-  cv:rect(box.x - 2, box.y - 2, box.w + 4, box.h + 4, 15)
-  cv:frame(box.x - 2, box.y - 2, box.w + 4, box.h + 4, 0)
-end
-
--- **El mapa tapa el que té a sobre quan es repinta** (1.1.22): a control is drawn when its own box is dirty, and the paint of the map
--- canvas is a hole the size of the whole drawing —the box of the search and its list are inside it—, so the page asks for them again in
--- the same present, which composes the canvas first and them after it (docs/30, docs/90).
-local function a_new_map()
-  if map_canvas ~= nil then map_canvas:invalidate() end
-  if search_box ~= nil then search_box:invalidate() end
-  if results_list ~= nil then results_list:invalidate() end
-end
-
-local function paint_the_map()
-  local cv = map_canvas
-  if cv == nil then return end
-  local box = cv:caps()
-  cv:clear(15)
-  missing, have, needed = {}, 0, 0
-
-  -- **Sempre hi ha un mig** (1.0.10): el receptor, el lloc on la persona va deixar el mapa, o la plaça de Catalunya (docs/30, docs/40).
+-- **El mapa del sistema** (1.1.30, l'amo: *«Converteix el mapa en un control UI, i l'app Map l'utilitza. Així el redibuixat podrà fer-se en
+-- C++ més ràpidament»*): els trossos, el carrer que ha trobat la cerca, la gota, la destinació, la persona, l'escala, els quadres del
+-- cantó, la càpsula i el crèdit els dibuixa `kernel/mapview.cpp` en una sola crida. Aquesta pàgina diu **què** és el mapa —el mig, el
+-- zoom, la capa, què hi ha a sobre— i el control no guarda res: el que hi ha al vidre és sempre el que diuen aquests camps.
+local function sync_the_map()
+  if the_map == nil then return end
   local lat, lon = the_centre()
-  local zoom = view.zoom
-  local cx, cy, n = project(lat, lon, zoom)
-  local left = cx - (box.width / 2) / kTile
-  local top = cy - (box.height / 2) / kTile
-  local first_x = math.floor(left)
-  local last_x = math.floor(left + box.width / kTile)
-  local first_y = math.floor(top)
-  local last_y = math.floor(top + box.height / kTile)
-
-  for ty = first_y, last_y do
-    for tx = first_x, last_x do
-      if ty >= 0 and ty < n then
-        local col = tx % n
-        local px = math.floor((tx - left) * kTile + 0.5)
-        -- **Un tros comença en un píxel parell**: the painter copies a picture that lands on an even pixel as whole rows and not pixel by
-        -- pixel, and one pixel of difference in a map nobody measures is nothing (docs/30, docs/75).
-        px = px - px % 2
-        local py = math.floor((ty - top) * kTile + 0.5)
-        local path = tile_path(zoom, col, ty)
-        local slot = string.format('%d/%d@%d', col, ty, zoom)
-        needed = needed + 1
-        -- **Un tros que ja és a la targeta no es demana a ningú** (1.0.10): the disk is the first answer and the network is only for what
-        -- is missing, so a view that has been seen before is drawn without asking for a single page (the owner: *«Evidentment, si estàn a
-        -- disc, no es demanen a xarxa»*). The queue below is filled with the ones that are **not** there and with nothing else.
-        local painted, on_disk = draw_the_tile(cv, path, px, py)
-        if painted then
-          have = have + 1
-        elseif on_disk then
-          -- **I un tros que hi és i no es pot pintar no és un tros**: the disk said it is there and the painter said no, so it has been
-          -- thrown away and it is asked for once more —`failed` keeps that from becoming a loop— (docs/46, docs/70).
-          said = string.format('tile %s cannot be drawn: it is thrown away', slot)
-          console.print('map: ' .. said)
-          failed[slot] = true
-          cv:rect(px + 1, py + 1, kTile - 2, kTile - 2, 13)
-        else
-          -- **Un tros que ve es veu com un tros que ve** i no com un forat: un requadre clar i prou, sense el nom del tros a sobre, perquè
-          -- el que la persona ha de saber és que el mapa s'està omplint i no quins números té el servidor (docs/30).
-          cv:rect(px + 1, py + 1, kTile - 2, kTile - 2, 13)
-          missing[#missing + 1] = {
-            z = zoom, x = col, y = ty,
-            d = (tx + 0.5 - cx) ^ 2 + (ty + 0.5 - cy) ^ 2,
-          }
-        end
-      end
-    end
-  end
-  table.sort(missing, function(a, b) return a.d < b.d end)
-  if needed == have then said = '' end
-
-  if view.goal_lat ~= nil then paint_the_goal(cv, box, left, top, zoom) end
-
-  -- **La marca**: al mig quan el mapa segueix el receptor, i al seu lloc quan la persona se n'ha anat (docs/30).
+  the_map.lat, the_map.lon = lat, lon
+  the_map.zoom = view.zoom
+  the_map.follow = view.follow
+  the_map.look = the_look
+  the_map.pin_lat, the_map.pin_lon = view.pin_lat, view.pin_lon
+  the_map.goal_lat, the_map.goal_lon = view.goal_lat, view.goal_lon
   if the_fix ~= nil then
-    local mx, my
-    if view.follow then
-      mx, my = box.width // 2, box.height // 2
-    else
-      local fx, fy = project(the_fix.lat, the_fix.lon, zoom)
-      mx = math.floor((fx - left) * kTile + 0.5)
-      my = math.floor((fy - top) * kTile + 0.5)
-    end
-    if mx >= -20 and mx <= box.width + 20 and my >= -20 and my <= box.height + 20 then paint_the_mark(cv, mx, my, the_fix) end
+    the_map.mark_lat, the_map.mark_lon = the_fix.lat, the_fix.lon
+    the_map.mark_course = the_fix.course or 0
+    the_map.mark_moves = (the_fix.speed or 0) > 0.5
+  else
+    the_map.mark_lat, the_map.mark_lon = nil, nil
   end
+  the_map.way = the_ways
+  the_map.results_h = (results ~= nil) and (#results * a_result_height()) or 0
+end
 
-  paint_the_scale(cv, box, lat, zoom)
-  paint_the_boxes(cv)
-  paint_the_capsule(cv, the_boxes().capsule)
-  paint_the_lens(cv, the_boxes().mark)
-  paint_the_found(cv)
-  paint_the_credit(cv, box)
+-- **Pintar el mapa és dir-li el que és i deixar-lo dibuixar**: `draw` corre el dibuix del sistema en aquest mateix torn, i és el que fa
+-- que la franja de sota pugui dir quants trossos hi ha *ara* i no els del torn passat (docs/30, docs/90).
+local function paint_the_map()
+  if the_map == nil then return end
+  sync_the_map()
+  the_map:draw()
+  have, needed = the_map.have or 0, the_map.needed or 0
+  if needed == have then said = '' end
+end
+
+-- **Els trossos que falten, preguntats just després de dibuixar**: és el que aquesta pàgina baixa, el més a prop del mig primer
+-- (1.1.30, docs/40, docs/70).
+local function read_the_missing()
+  if the_map == nil then return end
+  missing = the_map:missing()
+end
+
+-- **Un tros de la tira de fora, a la memòria**: el disc és la cosa lenta d'aquí, i llegir-lo quan la persona no espera res és el que fa
+-- que arrossegar el mapa sigui una còpia del cau i no dotze lectures (1.1.30, docs/30, docs/70).
+local function keep_the_ring()
+  if the_map == nil then return false end
+  return the_map:warm()
 end
 
 -- ------------------------------------------------------------------ els números de sota
@@ -897,6 +596,7 @@ local function paint_the_strip()
   local cv = strip_canvas
   if cv == nil then return false end
   local words = the_words()
+  local was_long = #(last_words or '')
   -- **El que diu el mateix no es torna a pintar** (docs/30, docs/85): el paper és de tinta i una franja que es repinta cada dos segons amb
   -- els mateixos números deixa un fantasma i gasta el panell per res. Les línies són quatre o tres segons si hi ha destinació, i la firma
   -- les compara totes.
@@ -909,14 +609,36 @@ local function paint_the_strip()
   cv:clear(15)
   -- **Una línia de dos píxels a dalt**, que és l'aresta que comparteix amb el mapa (docs/30, docs/90).
   cv:rect(0, 0, box.width, 2, 0)
+  -- **Les línies han de cabre-hi totes, i la que sobra s'escurça** (1.1.27, i es va veure amb el nom d'un carrer sencer): a strip of a
+  -- hundred and four rows with a long sentence at the bottom used to draw the last line out of its own canvas —half a name under the
+  -- edge—, which is a line that is not there. Every line asks for the size that fits it, and then the biggest ones go down a step
+  -- until the whole strip fits, without ever going under one (docs/30, docs/90).
+  local scales = {}
+  local room = box.height - 8
+  local needed = 0
+  for i = 1, #words do
+    scales[i] = a_scale_that_fits({ words[i].text }, box.width - 20, words[i].most)
+    needed = needed + ui.line_height(scales[i]) + 4
+  end
+  while needed > room do
+    local biggest, at = 0, nil
+    for i = 1, #words do
+      if scales[i] > 1 and ui.line_height(scales[i]) > biggest then biggest, at = ui.line_height(scales[i]), i end
+    end
+    if at == nil then break end
+    scales[at] = scales[at] - 1
+    needed = 0
+    for i = 1, #words do needed = needed + ui.line_height(scales[i]) + 4 end
+  end
   local y = 6
   for i = 1, #words do
-    local one = words[i]
-    local scale = a_scale_that_fits({ one.text }, box.width - 20, one.most)
-    cv:text(10, y, one.text, scale, one.level)
-    y = y + ui.line_height(scale) + 4
+    cv:text(10, y, words[i].text, scales[i], words[i].level)
+    y = y + ui.line_height(scales[i]) + 4
   end
-  return true
+  -- **Una franja que ara diu menys que abans es pinta neta** (1.1.27, i es va veure amb el nom d'un carrer: `16 of 16 tiles on the
+  -- card` sobre el fantasma de `…, España`): `gld16` deixa dos setzens del que hi havia, o sigui que la cua d'una frase curta s'hi
+  -- queda i el que cal és una passada que esborri. El segon valor diu al torn que aquesta vol `gl16` (docs/30, docs/50).
+  return true, #signature < was_long
 end
 
 -- ------------------------------------------------------------------ la cua dels trossos
@@ -939,8 +661,8 @@ end
 local function fetch(one)
   local folder = tile_folder(one.z, one.x)
   pcall(fs.mkdir, fs.data('tiles'))
-  pcall(fs.mkdir, fs.data('tiles/' .. kLook))
-  pcall(fs.mkdir, fs.data(string.format('tiles/%s/%d', kLook, one.z)))
+  pcall(fs.mkdir, fs.data('tiles/' .. the_look))
+  pcall(fs.mkdir, fs.data(string.format('tiles/%s/%d', the_look, one.z)))
   pcall(fs.mkdir, folder)
   local png = string.format('%s/%d.png', folder, one.y)
   local ics = string.format('%s/%d.ics', folder, one.y)
@@ -1021,9 +743,8 @@ local function fetch(one)
     console.print('map: ' .. said)
     return false
   end
-  -- **El tros que acaba d'arribar ja és a la targeta**: the memo that says it is not there has to go, or the paint would keep drawing a
-  -- hole where the file is (docs/30).
-  absent[ics] = nil
+  -- **El tros que acaba d'arribar ja és a la targeta**: the next draw of the map reads it from there, i el cau del sistema no en té cap
+  -- memòria (el fitxer és el que mana, i el que no s'hi ha pogut llegir no s'hi queda) (docs/30, docs/75).
   said = ''
   return true
 end
@@ -1038,64 +759,28 @@ local function the_next_tile()
   return nil
 end
 
--- **La tira de trossos que envolta la vista, a la memòria abans que el dit hi arribi**: one per turn, from the card and never from the
--- network, and only when there is nothing to download —the card is the slow thing here, and reading it while the radio works is a moment
--- the person is not waiting for anything— (docs/30, docs/70).
-local function keep_the_ring()
-  local lat, lon = the_centre()
-  local zoom = view.zoom
-  local cx, cy, n = project(lat, lon, zoom)
-  local wide = wid / kTile
-  local tall = (hei - kNoteH) / kTile
-  local left = cx - wide / 2
-  local top = cy - tall / 2
-  local first_x = math.floor(left)
-  local last_x = math.floor(left + wide)
-  local first_y = math.floor(top)
-  local last_y = math.floor(top + tall)
-  local best, best_d = nil, nil
-  for ty = first_y - 1, last_y + 1 do
-    for tx = first_x - 1, last_x + 1 do
-      local on_the_edge = (tx < first_x) or (tx > last_x) or (ty < first_y) or (ty > last_y)
-      if on_the_edge and ty >= 0 and ty < n then
-        local path = tile_path(zoom, tx % n, ty)
-        if tiles_at[path] == nil and not absent[path] then
-          local d = (tx + 0.5 - cx) ^ 2 + (ty + 0.5 - cy) ^ 2
-          if best_d == nil or d < best_d then best, best_d = path, d end
-        end
-      end
-    end
-  end
-  if best == nil then return false end
-  return warm(best) == 'cached'
-end
 
 -- ------------------------------------------------------------------ moure el mapa
-
+-- **El zoom i el dit són del control i el mig es queda on la persona mira** (1.1.30): la pàgina només diu el número que vol.
 local function set_zoom(zoom)
   zoom = math.max(kMinZoom, math.min(kMaxZoom, math.floor(zoom)))
   if zoom == view.zoom then return end
   -- **El punt del mig es queda al mig**: el zoom és una lupa sobre el que la persona mira i no un salt a un altre lloc (docs/30).
-  local lat, lon = the_centre()
   view.zoom = zoom
-  if lat ~= nil then
-    local x, y = project(lat, lon, zoom)
-    view.lat, view.lon = unproject(x, y, zoom)
-  end
   view.dirty = true
 end
 
+-- **El dit empeny el paper i l'aritmètica és del control** (1.1.30): the page says how far the finger walked and the map says where the
+-- middle is now; el que queda aquí és el desament i la franja (docs/30).
 local function pan(dx, dy)
-  local lat, lon = the_centre()
+  if the_map == nil then return end
+  local lat, lon = the_map:pan(dx or 0, dy or 0)
   if lat == nil then return end
-  local x, y, n = project(lat, lon, view.zoom)
-  -- **El dit empeny el paper**: arrossegar cap a la dreta ensenya el que hi ha a l'esquerra, o sigui que el mig se'n va cap a l'esquerra.
-  local nx = x - (dx or 0) / kTile
-  local ny = k_clamp(y - (dy or 0) / kTile, 0, n)
-  nx = nx % n
-  view.lat, view.lon = unproject(nx, ny, view.zoom)
+  view.lat, view.lon = lat, lon
   view.follow = false
   view.dirty = true
+  -- **El dit és a sobre**: amb `kFollowTheFinger` el mapa es pinta amb la passada ràpida fins mig segon després de l'últim pas (docs/50).
+  if kFollowTheFinger then dragging_until = (sys.time_ms() or 0) + 500 end
 end
 
 local function follow_the_sky()
@@ -1109,6 +794,20 @@ end
 -- número ni un dels quatre signes que l'adreça deixa passar-hi s'escriu amb el seu byte en hexadecimal (docs/40, docs/45).
 local function enc(text)
   return (tostring(text or ''):gsub('[^%w%-%._~]', function(c) return string.format('%%%02X', string.byte(c)) end))
+end
+
+-- **El que ocupa un lloc** (1.1.31): el `jsonv2` dona `boundingbox` (sud, nord, oest, est), que és el que diu si un resultat és un
+-- carrer o una ciutat de deu quilòmetres (l'amo: *«ha d'anar a la posició del que he seleccionat del desplegable»*).
+local function the_bounding_box(text)
+  local inside = tostring(text or ''):match('"boundingbox"%s*:%s*%[([^%]]*)%]')
+  if inside == nil then return nil end
+  local numbers = {}
+  for one in inside:gmatch('(%-?%d+%.?%d*)') do
+    numbers[#numbers + 1] = tonumber(one)
+    if #numbers == 4 then break end
+  end
+  if #numbers < 4 then return nil end
+  return { south = numbers[1], north = numbers[2], west = numbers[3], east = numbers[4] }
 end
 
 -- **El que la cerca ha trobat** (1.1.22): the answers are objects with the coordinates written as text, and with `addressdetails=1` each
@@ -1136,7 +835,7 @@ local function read_the_answers(body)
       elseif where == nil then
         where = country
       end
-      found[#found + 1] = { name = name, where = where or '', lat = lat, lon = lon }
+      found[#found + 1] = { name = name, where = where or '', lat = lat, lon = lon, box = the_bounding_box(one) }
     end
     if #found >= kSearchResults then break end
   end
@@ -1157,11 +856,8 @@ local function a_line(width, height, text, scale, level)
   return label
 end
 
--- **Els dits que eren del teclat no són del mapa** (1.1.22, i és el que va fer que la llista no es veiés mai): la banda és **fora** de la
--- vista però la pàgina sent igualment els seus tocs —el 13 del teclat és una tecla **i** un `tap` a les files que la banda ocupava—, i la
--- pàgina el llegia com un dit sobre el mapa: tancava la llista que acabava d'arribar (o hi tornava a posar la persona al mig, amb el
--- receptor engegat). El que s'ha tocat mentre la pàgina esperava la resposta, o mentre una fila es triava, no és un toc del mapa i la
--- cua es buida (l'amo: *«polsar intro al teclat o picar a la lupa no mostra resultats»*; docs/30, docs/90).
+-- **Els dits que eren del teclat no són del mapa** (1.1.22): el 13 de la banda és una tecla **i** un `tap` a la pàgina, que tancava la
+-- llista que acabava d'arribar (l'amo: *«polsar intro al teclat o picar a la lupa no mostra resultats»*; docs/30, docs/90).
 local function forget_the_taps()
   if not caps.touch or touch == nil then return end
   while touch.gesture() do end
@@ -1178,6 +874,223 @@ end
 
 -- **El que el dit ha triat es fa al torn del bucle i no dins del ganxo** (1.1.22, docs/30, docs/45): la llista que ha rebut el toc és
 -- la que es tanca, i tancar un control des del seu propi ganxo és desfer la pàgina a mig gest.
+-- **Els punts d'una `coordinates`** (1.1.27): GeoJSON els dona `[longitud, latitud]` (docs/40).
+local function the_points_of(text, from)
+  local open = text:find('%[', from)
+  if open == nil then return nil end
+  local depth, ends = 0, #text
+  for i = open, #text do
+    local c = text:sub(i, i)
+    if c == '[' then
+      depth = depth + 1
+    elseif c == ']' then
+      depth = depth - 1
+      if depth == 0 then
+        ends = i
+        break
+      end
+    end
+  end
+  local points = {}
+  for lon, lat in text:sub(open, ends):gmatch('(%-?%d+%.?%d*),%s*(%-?%d+%.?%d*)') do
+    local a, b = tonumber(lat), tonumber(lon)
+    if a ~= nil and b ~= nil and a >= -85 and a <= 85 and b >= -180 and b <= 180 then
+      points[#points + 1] = { lat = a, lon = b }
+      if #points >= 4096 then break end
+    end
+  end
+  if #points < 2 then return nil end
+  -- **Una línia llarga s'aprima sencera i no es talla** (docs/40, docs/90).
+  if #points > kShapeMost then
+    local step = math.ceil(#points / kShapeMost)
+    local kept = {}
+    for i = 1, #points, step do kept[#kept + 1] = points[i] end
+    if kept[#kept] ~= points[#points] then kept[#kept + 1] = points[#points] end
+    points = kept
+  end
+  return points
+end
+
+-- **Tots els trossos d'una resposta** (1.1.27): un carrer de l'OpenStreetMap no és un sol camí, sinó molts `way` amb el mateix nom
+-- (docs/40).
+local function read_the_shapes(body)
+  local text = tostring(body or '')
+  local lines = {}
+  for one in text:gmatch('(%b{})') do
+    local at = one:find('"geojson"', 1, true)
+    if at ~= nil then
+      local kind = one:match('"type"%s*:%s*"([%a]+)"', at)
+      -- **Una `Point` no és cap línia i un `Polygon` no és un carrer**: el que es dibuixa és la línia d'un camí (docs/40).
+      if kind == 'LineString' or kind == 'MultiLineString' then
+        local from = one:find('"coordinates"%s*:%s*%[', at)
+        if from ~= nil then
+          local points = the_points_of(one, from)
+          if points ~= nil then lines[#lines + 1] = points end
+        end
+      end
+    end
+  end
+  return lines
+end
+
+-- **Els trossos són un sol carrer i s'han de llegir seguits** (1.1.27): el Nominatim torna **una part** dels `way` que porten el nom
+-- —vint de Balmes, que en té més— i les que falten són al mig, o sigui que la línia s'aturava a cada forat i semblava tallada (l'amo:
+-- *«les linies no recorren tot el carrer... perqué?»*). El que es fa és **enganxar dos trossos quan la punta d'un és a prop de la de
+-- l'altre i el forat va en la mateixa direcció que els dos** —dos-cents cinquanta metres i quaranta-cinc graus, que és una illa de
+-- cases en una ciutat en reixa—: el que es dibuixa al forat és el carrer que hi ha sota i no una recta entre dos carrers qualsevol
+-- (docs/30, docs/40).
+local kJoinMetres = 250
+local kJoinDegrees = 45
+
+local function the_bearing(a, b)
+  local dlat = b.lat - a.lat
+  local dlon = (b.lon - a.lon) * math.cos(math.rad(a.lat))
+  if dlat == 0 and dlon == 0 then return nil end
+  return (math.deg(math.atan(dlon, dlat)) + 360) % 360
+end
+
+local function the_turn(one, other)
+  local d = math.abs(one - other) % 360
+  return (d > 180) and (360 - d) or d
+end
+
+local function the_metres(a, b)
+  local dlat = (a.lat - b.lat) * 111320
+  local dlon = (a.lon - b.lon) * 111320 * math.cos(math.rad(a.lat))
+  return math.sqrt(dlat * dlat + dlon * dlon)
+end
+
+-- **La punta d'un amb el principi de l'altre, i el forat seguint el camí** (docs/30, docs/90).
+local function joins(a, b)
+  if the_metres(a[#a], b[1]) > kJoinMetres then return false end
+  local gap = the_bearing(a[#a], b[1])
+  if gap == nil then return true end
+  if #a >= 2 then
+    local run = the_bearing(a[#a - 1], a[#a])
+    if run ~= nil and the_turn(run, gap) > kJoinDegrees then return false end
+  end
+  if #b >= 2 then
+    local run = the_bearing(b[1], b[2])
+    if run ~= nil and the_turn(gap, run) > kJoinDegrees then return false end
+  end
+  return true
+end
+
+local function join_the_lines(lines)
+  local out = {}
+  for i = 1, #lines do out[i] = lines[i] end
+  local joined = true
+  while joined do
+    joined = false
+    for i = 1, #out do
+      for j = 1, #out do
+        if i ~= j then
+          local a, b = out[i], out[j]
+          if joins(a, b) then
+            for k = 1, #b do a[#a + 1] = b[k] end
+            table.remove(out, j)
+            joined = true
+            break
+          end
+          local back = {}
+          for k = #b, 1, -1 do back[#back + 1] = b[k] end
+          if joins(a, back) then
+            for k = 1, #back do a[#a + 1] = back[k] end
+            table.remove(out, j)
+            joined = true
+            break
+          end
+        end
+      end
+      if joined then break end
+    end
+  end
+  return out
+end
+
+-- **I demanar la forma del carrer**, al torn del bucle i amb el rellotge del servei (docs/40, docs/70). Es demana pel nom i amb
+-- quinze resultats —els trossos del carrer, un per illa de cases— i el que no hi cap en setze kilobytes no es dibuixa.
+local function ask_for_the_shape(one)
+  the_ways = nil
+  local name = tostring(one.name or '')
+  if name == '' then return end
+  local now = sys.time_ms() or 0
+  if last_search_ms ~= 0 then
+    local wait = kSearchWaitMs - (now - last_search_ms)
+    if wait > 0 then sys.delay(wait):await() end
+  end
+  local asked = name
+  if one.where ~= nil and one.where ~= '' then asked = name .. ', ' .. one.where end
+  local url = string.format(kShapeServer, kShapeResults, enc(asked))
+  local ok, answer = pcall(function() return http.get(url, kShapeBytes, kShapeMs):await() end)
+  last_search_ms = sys.time_ms() or 0
+  if not ok or type(answer) ~= 'table' or (answer.status or 0) ~= 200 then return end
+  -- **Una resposta que no hi ha cabut no és una forma** (docs/40, docs/70).
+  if (answer.bytes or 0) >= kShapeBytes then
+    console.print(string.format('map: the shape of %s does not fit in %d B: the map marks the point and no street', name,
+                                kShapeBytes))
+    return
+  end
+  local lines = read_the_shapes(answer.body)
+  if #lines == 0 then return end
+  the_ways = join_the_lines(lines)
+  local points = 0
+  for i = 1, #the_ways do points = points + #the_ways[i] end
+  console.print(string.format('map: the map has the shape of %s: %d of %d line(s), %d point(s)', name, #the_ways,
+                              #lines, points))
+end
+
+local function a_zoom_for(lines, room_w, room_h)
+  if lines == nil or #lines == 0 then return kSearchZoom end
+  for zoom = kMaxZoom, kMinZoom, -1 do
+    local min_x, max_x, min_y, max_y = nil, nil, nil, nil
+    for n = 1, #lines do
+      local points = lines[n]
+      for i = 1, #points do
+        local x, y = the_map:proj(points[i].lat, points[i].lon, zoom)
+        if min_x == nil or x < min_x then min_x = x end
+        if max_x == nil or x > max_x then max_x = x end
+        if min_y == nil or y < min_y then min_y = y end
+        if max_y == nil or y > max_y then max_y = y end
+      end
+    end
+    local wide = (max_x - min_x) * kTile
+    local tall = (max_y - min_y) * kTile
+    if wide <= room_w * 80 // 100 and tall <= room_h * 80 // 100 then return zoom end
+  end
+  return kMinZoom
+end
+
+-- **El zoom del que el lloc ocupa** (1.1.31): les quatre cantonades del `boundingbox`, o sigui que una població s'obre sencera i un
+-- carrer a la mida d'un carrer (docs/30, docs/40).
+local function a_zoom_for_box(box, room_w, room_h)
+  if box == nil or room_w <= 0 or room_h <= 0 then return kSearchZoom end
+  for zoom = kMaxZoom, kMinZoom, -1 do
+    local x1, y1 = the_map:proj(box.north, box.west, zoom)
+    local x2, y2 = the_map:proj(box.south, box.east, zoom)
+    local wide = math.abs(x2 - x1) * kTile
+    local tall = math.abs(y2 - y1) * kTile
+    if wide <= room_w * 80 // 100 and tall <= room_h * 80 // 100 then return zoom end
+  end
+  return kMinZoom
+end
+
+-- **La forma ha de ser del lloc triat** (1.1.31): the service answers with the `way`s of the first street with that name **anywhere**
+-- —triar «Girona» portava el mapa al Carrer de Girona de Barcelona—, i una forma a més d'un quilòmetre del punt no és aquest lloc
+-- (docs/30, docs/40).
+local kShapeNear = 1000
+
+local function a_shape_of_the_place(lines, lat, lon)
+  local at = { lat = lat, lon = lon }
+  for n = 1, #lines do
+    local points = lines[n]
+    for i = 1, #points do
+      if the_metres(points[i], at) <= kShapeNear then return true end
+    end
+  end
+  return false
+end
+
 local function pick_result(one)
   if one == nil or one.lat == nil or one.lon == nil then return end
   hide_the_results()
@@ -1188,14 +1101,44 @@ local function pick_result(one)
   end
   view.follow = false
   view.lat, view.lon = one.lat, one.lon
-  set_zoom(kSearchZoom)
+  -- **La gota, al lloc exacte que la cerca ha trobat** (1.1.27): the drop of a map with its point on the place, so the person sees
+  -- which corner of the street is the answer and not only a piece of paper that moved (l'amo: *«marcar la posició exacta quan
+  -- demanin una adreça concreta… la gota aquella al revés típica de mapes»*).
+  view.pin_lat, view.pin_lon = one.lat, one.lon
+  -- **El primer zoom és el del que el resultat ocupa, i el de la forma el corregeix després** (1.1.31, docs/30, docs/40).
+  local room = the_map and the_map:caps() or { width = wid, height = hei - kNoteH }
+  set_zoom(a_zoom_for_box(one.box, room.width, room.height))
+  -- **I la línia del carrer, demanada ara i pintada quan arriba** (docs/40): the zoom is then the one that fits the shape, because a
+  -- street of four hundred metres does not fit at sixteen and a house does not need eighteen.
+  ask_for_the_shape(one)
+  if the_ways ~= nil and not a_shape_of_the_place(the_ways, one.lat, one.lon) then
+    console.print(string.format('map: the shape the service gave for %s is somewhere else: the map marks the point and no street',
+                                tostring(one.name)))
+    the_ways = nil
+  end
+  if the_ways ~= nil then
+    set_zoom(a_zoom_for(the_ways, room.width, room.height))
+    local lat, lon, count = 0, 0, 0
+    for n = 1, #the_ways do
+      for i = 1, #the_ways[n] do
+        lat = lat + the_ways[n][i].lat
+        lon = lon + the_ways[n][i].lon
+        count = count + 1
+      end
+    end
+    if count > 0 then view.lat, view.lon = lat / count, lon / count end
+  end
   view.dirty = true
   paint_now = true
   search_said = (one.where ~= '') and (one.name .. ', ' .. one.where) or one.name
   console.print('map: the map is at ' .. search_said)
   forget_the_taps()
+  save_state()
 end
 
+-- **La forma d'un lloc, demanada pel seu `osm_id`** (1.1.27): el `lookup` del Nominatim torna un sol objecte amb el seu `geojson`, i el
+-- que es vol és la línia d'un carrer i el punt d'una adreça. **El que no hi cap no es dibuixa**: un `MultiPolygon` de quaranta-set
+-- kilobytes (una ciutat) no entra en vuit i el que arriba tallat no és cap forma (docs/40, docs/70).
 local function build_the_results()
   if results_list ~= nil then
     results_list:release()
@@ -1213,9 +1156,7 @@ local function build_the_results()
     if entry ~= nil then
       entry.background = 15
       entry.separator = (i < #results)
-      -- **Una fila que és una frase i no un lloc** (1.1.22): a search that found nothing, or one that could not be asked, says it
-      -- **where the answers would be** and not only on the strip at the bottom, because the person is looking at the capsule
-      -- (l'amo: *«si no hi ha resultats ha de dir-ho»*). It has no finger: a sentence is not a place.
+      -- **Una fila que és una frase i no un lloc** (1.1.22): el que no ha trobat res ho diu aquí, i no té dit.
       if one.note ~= nil then
         local words = a_line(boxes.results.w - 20, ui.line_height(1) + 4, one.note, 2, 0)
         if words ~= nil then
@@ -1242,6 +1183,95 @@ local function build_the_results()
   results_list = list
 end
 
+-- ------------------------------------------------------------------ les capes: el menú del quadre de la dreta
+
+-- **Un menú de text amb les capes que hi ha** (1.1.31, l'amo: *«amb aquest botó surt un menú contextual de text amb la llista de layers
+-- disponibles»*): la capa és la carpeta dels trossos, o sigui que el menú llista el que hi ha a la targeta (docs/30, docs/40).
+local kLooksWide = 168
+
+local looks_box = nil       -- on és el menú, perquè el dit que hi cau no mogui el mapa
+local looks_list = nil      -- els controls del menú oberts
+local the_looks = nil       -- els noms de les carpetes, quan el menú és obert
+
+-- **Les carpetes de `tiles/` i la que s'està mirant**, que hi és encara que la targeta no tingui res (docs/30, docs/70).
+local function read_the_looks()
+  local out = {}
+  local root = fs.list(fs.data('tiles'))
+  if root ~= nil then
+    for i = 1, #root do
+      local one = root[i]
+      -- **Una capa és un nom i no un número**: les carpetes són una mirada (`ink`) o la forma vella sense mirada (`15`, un zoom).
+      if one.type == 'dir' and one.name ~= nil and one.name:match('^%a[%w_%-]*$') ~= nil then out[#out + 1] = one.name end
+    end
+  end
+  local there = false
+  for i = 1, #out do
+    if out[i] == the_look then there = true end
+  end
+  if not there then out[#out + 1] = the_look end
+  table.sort(out)
+  return out
+end
+
+local function hide_the_looks()
+  if looks_list ~= nil then
+    looks_list:release()
+    looks_list = nil
+  end
+  looks_box = nil
+  the_looks = nil
+  view.dirty = true
+end
+
+-- **Triar una capa és canviar de carpeta i prou**: el mig i el zoom no es mouen (docs/30, docs/45).
+local function pick_the_look(name)
+  if name == nil or name == '' then return end
+  the_look = name
+  hide_the_looks()
+  view.dirty = true
+  paint_now = true
+  console.print('map: the tiles are read from the layer ' .. name)
+  forget_the_taps()
+  save_state()
+end
+
+local function show_the_looks()
+  if looks_list ~= nil then
+    hide_the_looks()
+    return
+  end
+  local names = read_the_looks()
+  local boxes = the_boxes()
+  local row = a_result_height()
+  if row <= 0 then return end
+  local list = ui.list(kLooksWide, row * #names)
+  if list == nil then return end
+  list.row_height = row
+  for i = 1, #names do
+    local name = names[i]
+    local entry = ui.list_entry(kLooksWide, row)
+    if entry ~= nil then
+      entry.background = 15
+      entry.separator = (i < #names)
+      local words = a_line(kLooksWide - 20, ui.line_height(2) + 4, (name == the_look) and (name .. '  *') or name, 2, 0)
+      if words ~= nil then
+        words:place(10, (row - ui.line_height(2)) // 2)
+        entry:add(words)
+      end
+      entry.on_click = function() pick_the_look(name) end
+      list:add(entry)
+    end
+  end
+  local x = boxes.layers.x + boxes.layers.w - kLooksWide
+  if x < kMargin then x = kMargin end
+  local y = boxes.layers.y + boxes.layers.h + 4
+  list:place(x, y)
+  looks_box = { x = x, y = y, w = kLooksWide, h = row * #names }
+  looks_list = list
+  the_looks = names
+  view.dirty = true
+end
+
 -- **Demanar-ho al Nominatim** (1.1.22): one request and the page waits for it —a map held by a search for a moment is the price of
 -- asking somebody else, and the strip says what is happening— (docs/30, docs/40, docs/70). **The clock of the service is kept here**:
 -- two searches closer than a second are one search that waits, and a page that asked twice would be a page that the service refuses.
@@ -1257,6 +1287,10 @@ local function look_for(name)
     if wait > 0 then sys.delay(wait):await() end
   end
   last_search_ms = sys.time_ms() or 0
+  -- **Una cerca nova esborra el carrer i la gota de l'anterior**: the mark answers the question that was asked, i una línia de dues
+  -- cerques enrere és una línia que diu una cosa que ningú no ha preguntat (1.1.27, docs/30).
+  the_ways = nil
+  view.pin_lat, view.pin_lon = nil, nil
   search_said = string.format('looking for "%s"', name)
   console.print('map: ' .. search_said)
   local url = string.format(kSearchServer, kSearchResults, enc(name))
@@ -1324,24 +1358,61 @@ end
 local function over_the_search(x, y)
   local boxes = the_boxes()
   return inside(boxes.mark, x, y) or inside(boxes.search, x, y) or (results ~= nil and inside(boxes.results, x, y))
+    -- **I el menú de les capes és de la pàgina**: un dit que hi camina no arrossega el mapa (docs/30).
+    or (looks_box ~= nil and inside(looks_box, x, y))
 end
 
+-- **El que hi ha sota el dit ho diu el control** (1.1.30): the boxes of the corner, the lens, the capsule and the list are the map's
+-- own geometry, o sigui que la pàgina no torna a mesurar-los; el que és d'aquesta pàgina és què vol dir cada un (docs/30, docs/90).
 local function tap_at(x, y)
-  local boxes = the_boxes()
-  if inside(boxes.mark, x, y) then
+  if the_map == nil then return end
+  -- **El menú de les capes es mira abans que el mapa** (1.1.31): dins el menú hi ha una fila i fora el tanca, i res d'això no arriba al
+  -- mapa (docs/30, docs/90).
+  if looks_box ~= nil then
+    if inside(looks_box, x, y) then
+      local row = a_result_height()
+      if row > 0 and the_looks ~= nil then
+        local n = math.floor((y - looks_box.y) / row) + 1
+        if n >= 1 and n <= #the_looks then pick_the_look(the_looks[n]) end
+      end
+    else
+      hide_the_looks()
+    end
+    return
+  end
+  local what = the_map:hit(x, y)
+  if what == 'plus' then
+    set_zoom(view.zoom + 1)
+  elseif what == 'minus' then
+    set_zoom(view.zoom - 1)
+  elseif what == 'follow' then
+    follow_the_sky()
+  elseif what == 'gear' then
+    -- **La roda dentada obre la vista del cau**, i l'obre el bucle i no el gest (1.1.31, docs/90).
+    cache_wanted = true
+  elseif what == 'layers' then
+    show_the_looks()
+  elseif what == 'lens' then
+    -- **La lupa demana el que hi ha escrit a la caixa**: amb la caixa buida el dit hi entra, que és el que fa un mapa quan la lupa no té res a
+    -- buscar (1.1.22).
     if search_text == '' then
       if search_box ~= nil then pcall(ui.focus, search_box) end
     else
       search_wanted = search_text
     end
-  elseif over_the_search(x, y) then
+  elseif what == 'search' then
     return
+  elseif what == 'results' then
+    -- **La fila la tria també la pàgina** (1.1.31): el dit que cau dins la llista diu quina fila vol, i el que se'n fa és el que fa el
+    -- clic del control (docs/30, docs/90).
+    local row = a_result_height()
+    local boxes = the_boxes()
+    if results ~= nil and row > 0 then
+      local n = math.floor((y - boxes.results.y) / row) + 1
+      if n >= 1 and n <= #results and results[n].note == nil then pick_wanted = results[n] end
+    end
   elseif results ~= nil then
     hide_the_results()
-  elseif inside(boxes.plus, x, y) then
-    set_zoom(view.zoom + 1)
-  elseif inside(boxes.minus, x, y) then
-    set_zoom(view.zoom - 1)
   else
     follow_the_sky()
   end
@@ -1349,20 +1420,18 @@ end
 
 -- **Un doble toc és un destí** (1.0.10, i és el que l'amo vol dir amb «una app de navegació»): the point under the finger becomes the place
 -- the person is going to, and a second double tap on that same mark lifts it. It is the gesture and not a menu because a map is a
--- surface: what you touch is where you go (docs/30, docs/90).
+-- surface: what you touch is where you go (docs/30, docs/90). **El lloc el diu el control** (1.1.30).
 local function goal_at(x, y)
-  local boxes = the_boxes()
-  if inside(boxes.plus, x, y) or inside(boxes.minus, x, y) or inside(boxes.follow, x, y) then return end
-  if over_the_search(x, y) then return end
-  local lat, lon = the_centre()
-  local cx, cy = project(lat, lon, view.zoom)
-  local left = cx - (wid / 2) / kTile
-  local top = cy - ((hei - kNoteH) / 2) / kTile
+  if the_map == nil then return end
+  local what, lat, lon = the_map:hit(x, y)
+  if what ~= 'map' or lat == nil then return end
   -- **On és la destinació que ja hi ha, si n'hi ha**: tocar-la vol dir treure-la, i tocar a qualsevol altre lloc vol dir canviar-la.
   if view.goal_lat ~= nil then
-    local gx, gy = project(view.goal_lat, view.goal_lon, view.zoom)
-    local mark_x = math.floor((gx - left) * kTile + 0.5)
-    local mark_y = math.floor((gy - top) * kTile + 0.5)
+    local lat_now, lon_now = the_centre()
+    local cx, cy = the_map:proj(lat_now, lon_now, view.zoom)
+    local gx, gy = the_map:proj(view.goal_lat, view.goal_lon, view.zoom)
+    local mark_x = math.floor((gx - cx) * kTile + (wid / 2) + 0.5)
+    local mark_y = math.floor((gy - cy) * kTile + ((hei - kNoteH) / 2) + 0.5)
     local dx, dy = x - mark_x, y - mark_y
     if dx * dx + dy * dy <= 40 * 40 then
       view.goal_lat, view.goal_lon = nil, nil
@@ -1370,10 +1439,7 @@ local function goal_at(x, y)
       return
     end
   end
-  local tile_x = left + x / kTile
-  local tile_y = top + y / kTile
-  local n = 2 ^ view.zoom
-  view.goal_lat, view.goal_lon = unproject((tile_x % n + n) % n, k_clamp(tile_y, 0, n), view.zoom)
+  view.goal_lat, view.goal_lon = lat, lon
   view.dirty = true
 end
 
@@ -1381,19 +1447,45 @@ local function read_the_gestures()
   if not caps.touch or touch == nil then return end
   local gesture = touch.gesture()
   while gesture do
-    if gesture.kind == 'drag' then
-      -- **Un dit que camina per la caixa mou el text i no el mapa** (1.1.22): the box is a control and the page still sees the frame.
-      if not over_the_search(gesture.x or 0, gesture.y or 0) then pan(gesture.dx, gesture.dy) end
+    if gesture.kind == 'move' then
+      -- **El camí del dit, frame a frame** (1.1.30), que aquesta pàgina no llegeix pel bus compartit (`kFollowTheFinger`): el mapa es
+      -- mou amb el `drag`, quan el dit marxa (l'amo: *«l'usuari no te feedback fins que treu el dit»*, docs/30).
+      if kFollowTheFinger and not over_the_search(gesture.x or 0, gesture.y or 0) then
+        pan(gesture.dx, gesture.dy)
+        moved_on_the_map = true
+      end
+    elseif gesture.kind == 'drag' then
+      -- **El final del contacte, que porta tot el camí**: a pàgina que ja ha seguit cada `move` no l'ha de tornar a aplicar, i una que
+      -- no n'ha rebut cap —un vidre que només diu el drag— el mou aquí (docs/30, docs/90).
+      if not moved_on_the_map and not over_the_search(gesture.x or 0, gesture.y or 0) then
+        pan(gesture.dx, gesture.dy)
+      end
+      moved_on_the_map = false
+      if kFollowTheFinger then dragging_until = (sys.time_ms() or 0) + 300 end
     elseif gesture.kind == 'tap' then
       tap_at(gesture.x or 0, gesture.y or 0)
     elseif gesture.kind == 'double' then
       goal_at(gesture.x or 0, gesture.y or 0)
     elseif gesture.kind == 'pinch' then
-      local spread = gesture.spread or 0
-      if spread > 40 then
-        set_zoom(view.zoom + 1)
-      elseif spread < -40 then
-        set_zoom(view.zoom - 1)
+      -- **Els dos dits fan el zoom, i quan l'han fet es tornen a comptar** (1.1.28): `spread` és el que els dits s'han obert o
+      -- tancat des de l'última lectura, i el gest arriba cada volta: se'n descompta el que s'ha gastat perquè els mateixos
+      -- quaranta píxels no pugin el mapa dos cops (docs/30, docs/90).
+      local spread = (gesture.spread or 0) + pinch_left
+      local step = 0
+      while spread >= kPinchPx do
+        step = step + 1
+        spread = spread - kPinchPx
+      end
+      while spread <= -kPinchPx do
+        step = step - 1
+        spread = spread + kPinchPx
+      end
+      pinch_left = spread
+      if step ~= 0 then
+        set_zoom(view.zoom + step)
+        -- **El que fa el pessic surt al registre** (1.1.28): a gesture that nobody can see in a log is a gesture nobody can
+        -- debug on a board, i una línia per pas de zoom és el que una prova pot llegir (docs/30, docs/85).
+        console.print(string.format('map: pinch %+d, zoom %d', step, view.zoom))
       end
     end
     gesture = touch.gesture()
@@ -1413,11 +1505,7 @@ end
 -- ------------------------------------------------------------------ la pàgina
 
 -- **Amb el teclat a sobre la pàgina espera** (1.1.22, l'amo: *«La barra de baix de l'app map es refresca massa sovint i MOLESTA mentre
--- s'usa el teclat, mentre el teclat està actiu l'app està EN PAUSA»*): the band is the system's and the system does **not** stop the app
--- while it is there —a page has to answer every key, and the box a person writes into is composed by the system in its own little
--- present—, so the page stops itself: **no strip every two seconds and no map** while the band is up, and only what is typed moves.
--- What is left undone is not lost, because `view.dirty` stays written and the first turn after the band goes away paints once
--- (docs/30, docs/90).
+-- s'usa el teclat»*): el sistema no atura l'app amb la banda, o sigui que s'atura ella: ni franja ni mapa mentre s'escriu.
 local function the_band_is_up()
   if the_keys == nil then the_keys = ui.keyboard() end
   return the_keys ~= nil and the_keys:visible() == true
@@ -1425,7 +1513,7 @@ end
 
 local function layout()
   local map_h = hei - kNoteH
-  if map_canvas ~= nil then map_canvas:place(0, 0) end
+  if the_map ~= nil then the_map:place(0, 0) end
   if strip_canvas ~= nil then strip_canvas:place(0, map_h) end
 end
 
@@ -1437,20 +1525,192 @@ local function build()
   console.print(string.format('map: the page is %dx%d', wid, hei))
   ui.clear(15)
   last_words = nil
-  map_canvas = ui.canvas(wid, hei - kNoteH)
+  -- **El mapa és un control del sistema** (1.1.30): abans era un canvas que aquesta pàgina omplia de trossos des de Lua, i ara el dibuix
+  -- —els trossos i tot el que hi va a sobre— és una crida de C++ (`kernel/mapview.cpp`, docs/30, docs/40, docs/90).
+  the_map = ui.map(wid, hei - kNoteH)
   strip_canvas = ui.canvas(wid, kNoteH)
-  -- **El canvas d'estadi, fora de la pàgina**: un control neix fill de la vista, o sigui que se'l col·loca **sota** el vidre —on el
-  -- sistema no el pinta perquè és fora de la vista— i només serveix per descodificar-hi un tros abans de capturar-lo (docs/30, docs/75).
-  staging = ui.canvas(kTile, kTile)
-  if staging ~= nil then
-    staging:place(0, hei + 8)
-    staging:clear(15)
-  end
   layout()
   -- **La capçalera i el desplegable van al damunt del mapa**: es fan després dels canvases perquè un control es compon en l'ordre en
   -- què s'ha fet, i el que ha de tapar el dibuix es fa l'últim (1.1.22, docs/30).
   build_the_search()
   build_the_results()
+end
+
+-- ------------------------------------------------------------------ la vista del cau: la roda dentada
+
+-- **Què hi ha a la targeta i com es buida** (1.1.31, l'amo: *«un botó amb roda dentada que porta a una nova vista amb l'opció de purgar
+-- tot el caché del mapa»*): comptar i esborrar és la mateixa passejada pels quatre nivells de `tiles/<capa>/<z>/<x>/` (docs/30, docs/70).
+local in_the_cache = false
+local cache_controls = nil
+-- **L'àncora del mapa que hi havia**: el cau de la memòria es buida per la porta del control, que sobreviu al `release` (docs/70).
+local the_cache_map = nil
+
+-- **Una passejada pels trossos**: el compte és el que la pàgina diu i l'esborrat el que fa la fila (docs/70).
+local function walk_the_tiles(purge)
+  local seen, removed = 0, 0
+  local root = fs.list(fs.data('tiles'))
+  if root == nil then return seen, removed end
+  for i = 1, #root do
+    local look = root[i]
+    if look.type == 'dir' then
+      local look_path = fs.data('tiles/' .. look.name)
+      local zs = fs.list(look_path)
+      if zs ~= nil then
+        for j = 1, #zs do
+          if zs[j].type == 'dir' then
+            local z_path = look_path .. '/' .. zs[j].name
+            local xs = fs.list(z_path)
+            if xs ~= nil then
+              for k = 1, #xs do
+                if xs[k].type == 'dir' then
+                  local x_path = z_path .. '/' .. xs[k].name
+                  local files = fs.list(x_path)
+                  if files ~= nil then
+                    for n = 1, #files do
+                      if files[n].type == 'file' then
+                        seen = seen + 1
+                        if purge and pcall(fs.remove, x_path .. '/' .. files[n].name) then removed = removed + 1 end
+                      end
+                    end
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  return seen, removed
+end
+
+-- **El cau de la memòria el diu el mapa que hi havia** (docs/30, docs/70).
+local function the_memory_cache(forget)
+  if the_cache_map == nil then return 0 end
+  return the_cache_map:cache(forget) or 0
+end
+
+local function drop_the_cache_page()
+  if cache_controls ~= nil then
+    for i = 1, #cache_controls do cache_controls[i]:release() end
+  end
+  cache_controls = {}
+end
+
+-- **El que la vista diu**: els trossos de la targeta, els del cau, la fila que esborra i el que s'ha fet (docs/30, docs/90).
+local function build_the_cache_page()
+  drop_the_cache_page()
+  ui.clear(15)
+  local room = wid - 24
+  local function a_row(text, scale, level, y)
+    local one = a_line(room, ui.line_height(scale) + 6, text, scale, level)
+    if one ~= nil then
+      one:place(12, y)
+      cache_controls[#cache_controls + 1] = one
+    end
+    return ui.line_height(scale) + 8
+  end
+  local y = 14
+  -- **Una cosa que un dit tria és una llista d'una entrada** (docs/30, docs/90): la fila que purga i la que torna són la mateixa peça
+  -- i el que les distingeix és què fa el clic.
+  local function a_door(text, press)
+    local row = a_result_height()
+    if row <= 0 then return end
+    local list = ui.list(room, row)
+    if list == nil then return end
+    list.row_height = row
+    local entry = ui.list_entry(room, row)
+    if entry ~= nil then
+      entry.background = 15
+      local words = a_line(room - 20, ui.line_height(2) + 4, text, 2, 0)
+      if words ~= nil then
+        words:place(10, (row - ui.line_height(2)) // 2)
+        entry:add(words)
+      end
+      entry.on_click = press
+      list:add(entry)
+    end
+    list:place(12, y)
+    cache_controls[#cache_controls + 1] = list
+    y = y + row + 8
+  end
+  y = y + a_row('The cache of the map', 2, 0, y)
+  y = y + a_row(string.format('%d tile(s) on the card, %d of %d in the memory', cache_tiles, cache_slots, 30), 1, 0, y)
+  y = y + 8
+  a_door('Purge every tile on the card', function() purge_wanted = true end)
+  if cache_said ~= '' then
+    y = y + a_row(cache_said, 1, 0, y)
+  end
+  a_door('Back to the map', function() close_wanted = true end)
+  a_row('A pinch or three taps also take you back.', 1, 4, hei - kNoteH)
+end
+
+-- **Una vista i no una altra pàgina del mapa** (docs/30): el mapa torna com era, i mentre dura la vista no dibuixa ni baixa res.
+local function open_the_cache_page()
+  cache_said = ''
+  the_cache_map = the_map
+  cache_tiles = walk_the_tiles(false)
+  cache_slots = the_memory_cache(false)
+  app.view_push()
+  in_the_cache = true
+  -- **El pessic torna a ser del sistema**: aquí no hi ha res a fer més gran, i el gest que tanca una pàgina és el que ha de tornar (docs/30).
+  if caps.touch then pcall(touch.pinch_close, true) end
+  -- **El mapa se'n va del vidre i la seva àncora es queda**, que és la porta del cau de la memòria (docs/30, docs/70).
+  if the_map ~= nil then the_map:release() end
+  if strip_canvas ~= nil then strip_canvas:release() end
+  if search_box ~= nil then search_box:release() end
+  if results_list ~= nil then results_list:release() end
+  hide_the_looks()
+  the_map, strip_canvas, search_box, results_list = nil, nil, nil, nil
+  build_the_cache_page()
+  ui.present('gc16')
+  forget_the_taps()
+  console.print(string.format('map: the cache page, %d tile(s) on the card', cache_tiles))
+  while in_the_cache do
+    sys.delay(80):await()
+    if purge_wanted then
+      purge_wanted = false
+      cache_said = 'purging the tiles of the card...'
+      build_the_cache_page()
+      ui.present('gl16')
+      local seen, removed = walk_the_tiles(true)
+      cache_tiles = seen - removed
+      cache_slots = the_memory_cache(true)
+      cache_said = string.format('%d tile(s) removed from the card, %d left', removed, cache_tiles)
+      build_the_cache_page()
+      ui.present('gl16')
+      console.print(string.format('map: %d tile(s) purged, %d left on the card', removed, cache_tiles))
+    end
+    if close_wanted then
+      close_wanted = false
+      in_the_cache = false
+    end
+    -- **Els gestos d'aquesta vista no són del mapa**: el que el dit fa aquí és el clic d'una fila, que és del control.
+    if caps.touch and touch ~= nil then
+      while touch.gesture() do end
+    end
+  end
+  if caps.touch then pcall(touch.pinch_close, false) end
+  drop_the_cache_page()
+  ui.clear(15)
+  the_cache_map = nil
+  build()
+  read_the_sky()
+  paint_the_map()
+  paint_the_strip()
+  ui.present('gl16')
+  read_the_missing()
+  was_typing = the_band_is_up()
+  view.dirty = false
+  console.print('map: back from the cache page')
+end
+
+-- **Els gestos del sistema ja han baixat la vista quan arriba `on_back`**: aquí només es diu que s'ha acabat (docs/30, docs/90).
+function on_back(depth)
+  if in_the_cache then
+    console.print(string.format('map: the cache page is left, %d views left', depth))
+    in_the_cache = false
+  end
 end
 
 -- **El receptor s'encén quan la pàgina s'obre**: un mapa que ha d'esperar que una persona obri una altra app no és un mapa (docs/30,
@@ -1467,6 +1727,7 @@ read_the_sky()
 paint_the_map()
 paint_the_strip()
 ui.present('gl16')
+read_the_missing()
 save_state()
 
 last_fix_ms = sys.time_ms() or 0
@@ -1479,13 +1740,20 @@ last_strip_ms = last_fix_ms
 -- seen before because this page had no box to type into (docs/30, docs/45, docs/90).
 function on_resize(w, h)
   wid, hei = w, h
+  -- **Amb la vista del cau oberta el que es torna a fer és el cau** (1.1.31): the map is not on the glass, and a `build` here would put
+  -- it back on top of a page that is not the map (docs/30, docs/90).
+  if in_the_cache then
+    ui.clear(15)
+    build_the_cache_page()
+    ui.present('gl16')
+    return
+  end
   ui.clear(15)
-  if map_canvas ~= nil then map_canvas:release() end
+  if the_map ~= nil then the_map:release() end
   if strip_canvas ~= nil then strip_canvas:release() end
-  if staging ~= nil then staging:release() end
   if search_box ~= nil then search_box:release() end
   if results_list ~= nil then results_list:release() end
-  map_canvas, strip_canvas, staging = nil, nil, nil
+  the_map, strip_canvas = nil, nil
   search_box, results_list = nil, nil
   build()
   read_the_sky()
@@ -1537,6 +1805,13 @@ while true do
 
   read_the_gestures()
 
+  -- **La roda dentada deixa el mapa i el bucle se'n va amb la vista** (1.1.31): es fa aquí, quan el mapa ja ha rebut el dit, i la
+  -- vista té el seu propi bucle fins que la persona en torna (docs/30, docs/90).
+  if cache_wanted then
+    cache_wanted = false
+    open_the_cache_page()
+  end
+
   if now - last_fix_ms >= kFixMs then
     last_fix_ms = now
     local was = the_fix
@@ -1545,8 +1820,8 @@ while true do
     -- el mapa no es quedi enrere en un cotxe (docs/30, docs/85).
     if view.follow and the_fix ~= nil then
       local lat, lon = the_centre()
-      local x1, y1 = project(lat, lon, view.zoom)
-      local x2, y2 = project(the_fix.lat, the_fix.lon, view.zoom)
+      local x1, y1 = the_map:proj(lat, lon, view.zoom)
+      local x2, y2 = the_map:proj(the_fix.lat, the_fix.lon, view.zoom)
       if math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) * kTile >= kFollowPx then view.dirty = true end
       -- **I el mig es queda on era**: si el cel marxa, el mapa no ha de saltar a la plaça de Catalunya; es queda on la persona era (docs/30).
       view.lat, view.lon = the_fix.lat, the_fix.lon
@@ -1563,20 +1838,40 @@ while true do
   was_typing = typing
   local may_paint = (not typing) or paint_now
   paint_now = false
+  -- **El dit s'ha aturat**: el que hi ha al vidre és la passada ràpida i el dibuix ha de tornar al seu to una vegada (1.1.30, docs/50).
+  if draft_on and now >= dragging_until then
+    draft_on = false
+    view.dirty = true
+  end
 
   if view.dirty and may_paint then
     view.dirty = false
+    -- **El dit que arrossega paga la passada ràpida i el que mira en rep una de neta** (1.1.30): la passada d'una pàgina (`gld16`) és la
+    -- que deixa el dibuix al seu to, i mentre el mapa es mou no hi ha to a què arribar —el que la persona vol veure és que el paper es mou—.
+    -- **I la franja de sota no es toca mentre el dit camina**: dues caixes que es toquen són una de sola, i la pàgina sencera amb la passada
+    -- ràpida puja com una de neta (el nucli no gosa una `du` de tot el vidre): la franja es pinta quan el dit s'atura (docs/30, docs/50).
+    -- **Amb `kFollowTheFinger` això no passa mai**: sense el dit a sobre no hi ha res a mig fer, i la pàgina es pinta sencera i neta.
+    local dragging = kFollowTheFinger and now < dragging_until
     paint_the_map()
-    local words_changed = paint_the_strip()
-    a_new_map()
-    if words_changed then strip_canvas:invalidate() end
-    ui.present('gl16')
-    save_state()
+    if not dragging then
+      local words_changed = paint_the_strip()
+      if words_changed then strip_canvas:invalidate() end
+    end
+    -- **La passada neta del final és `gl16` i no `gld16`** (1.1.30): el mapa que ha seguit el dit porta el fantasma de les passades
+    -- ràpides, i `gld16` deixa dos setzens del que hi havia —el dibuix quedava amb un rastreix de quadres—, o sigui que el que el
+    -- neteja és la passada sencera, com feia aquesta pàgina abans del control (docs/30, docs/50).
+    ui.present(dragging and 'du' or 'gl16')
+    draft_on = dragging
+    read_the_missing()
+    -- **El mapa no es desa a cada pas del dit**: una escriptura a la targeta per cada frame d'un dit és el disc treballant per res, i el
+    -- que s'ha de recordar és on la persona va deixar el mapa i no on era a mig camí (docs/30, docs/70).
+    if not dragging then save_state() end
   elseif not typing and now - last_strip_ms >= kStripMs then
     last_strip_ms = now
-    if paint_the_strip() then
+    local painted, clean = paint_the_strip()
+    if painted then
       strip_canvas:invalidate()
-      ui.present('gld16')
+      ui.present(clean and 'gl16' or 'gld16')
     end
   end
 
@@ -1594,8 +1889,8 @@ while true do
       if space_free ~= nil and space_free < kFreeToStart then
         said = string.format('the disk has %d KB free: the tiles are not kept', space_free // 1024)
       elseif fetch(one) then
-        view.dirty = true
         last_space_ms = 0
+        tiles_arrived = true
       end
     elseif now - last_ring_ms >= 500 then
       -- **El que ja és a la targeta s'endú a la memòria de poc a poc**: a tile every half second, which is a read of the card in a moment
@@ -1603,6 +1898,17 @@ while true do
       last_ring_ms = now
       keep_the_ring()
     end
+  end
+
+  -- **Un tros que arriba no repinta la pàgina a cada tros** (1.1.27, i es va veure amb la cerca: una vista nova són dotze trossos i cada
+  -- un era un flaix de tot el vidre). El mapa es repinta **una vegada per segon com a molt**, i sempre quan ja no en queda cap per
+  -- baixar: la persona veu el mapa omplir-se, i el panell pateix tres o quatre passades en comptes de dotze (docs/30, docs/50, docs/90).
+  -- **I el tros sol no es pot pintar**: les capes de sobre —la línia del carrer, la gota, la marca— es dibuixen retallades a la caixa
+  -- que s'ha marcat, o sigui que pintar un tros i prou deixava la línia a punts (mesurat a l'emulador).
+  if tiles_arrived and (now - last_tile_paint_ms >= kTilesPaintMs or the_next_tile() == nil) then
+    tiles_arrived = false
+    last_tile_paint_ms = now
+    view.dirty = true
   end
 
   -- **Un pas de col·lector per torn**: every tile that arrives leaves ten kilobytes of answer and strings behind, and a step per turn

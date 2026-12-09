@@ -29,6 +29,7 @@
 #include "kernel/font.h"
 #include "kernel/fs_ops.h"
 #include "kernel/hand.h"
+#include "kernel/mapview.h"
 #include "kernel/serial.h"
 #include "kernel/session.h"
 #include "kernel/shell.h"
@@ -130,6 +131,9 @@ bool g_screen_locked = false;
 // closing the app before the page could say anything—. It lives with the glass, like the lock, and it comes back with it
 // (docs/30, docs/46 D1, docs/50).
 bool g_three_taps_close = true;
+// **I si el pessic de tancar és del sistema** (1.1.28): the map zooms with a pinch and it never saw one, perquè el sistema se'l
+// queda abans (docs/30, docs/50).
+bool g_pinch_close = true;
 // **De qui és el vidre sencer** (0.192.30, l'amo: *«No es despleguen el panells de sistema, ni el superior ni l'inferior»*): the
 // whole glass is an app's and it goes with that app. The name of the app that asked is kept here, and a turn that finds the glass
 // taken while another page is in front gives it back —the bar, the two strips and the two cards hang from that view, and a board
@@ -2530,6 +2534,7 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
   g_screen_locked = false;
   // **I els tres tocs tornen a ser del sistema**: a boot is a glass nobody has asked anything of (0.189.101, docs/30).
   g_three_taps_close = true;
+  g_pinch_close = true;
   // **The face of the whole glass, before anything is drawn and whether or not there is a glass**: the typeface is the
   // system's and not the panel's, and a board whose model has no screen still asks for the same text —a run with no
   // display writes to the console and the pages of a window on the emulator are drawn with it too— (docs/30, docs/92).
@@ -2679,7 +2684,21 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      // (docs/30, docs/90).
                                      slider_value_at,
                                      // **I guardar un canvas com a PNG** (0.192.51): the last one, for the same reason.
-                                     export_for_lua});
+                                     export_for_lua,
+                                     // **I el mapa** (1.1.30): el dibuix dels trossos, el dit i el cau que comparteixen tots
+                                     // els mapes del sistema, al final pel mateix motiu (docs/30, docs/90).
+                                     mapview::draw,
+                                     mapview::missing,
+                                     mapview::tap,
+                                     mapview::pan,
+                                     mapview::zoom,
+                                     mapview::warm,
+                                     mapview::project,
+                                     mapview::unproject,
+                                     mapview::metres_per_pixel,
+                                     mapview::cache_ready,
+                                     mapview::cache_tiles,
+                                     mapview::cache_forget});
   // **I les imatges dels moments del sistema** (0.183.0): one call of a page can put the picture of the boot, of the way
   // down, of the battery or of the error on the glass, which is what a page that offers them needs and what it cannot do
   // by drawing: the wash of a moment is the whole panel and the picture is a file of the disk (docs/30, docs/50).
@@ -2688,6 +2707,7 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
   // **El paquet d'un administrador** (0.189.99): the two calls the `admin` table of an administrator's machine answers. The
   // table is built by the interpreter only for an app whose manifest says so, and this is the system's half of it (docs/30).
   luabind::set_admin_ops(luabind::AdminOps{lock_the_screen, screen_locked, three_taps_close, set_three_taps_close,
+                                           pinch_closes, set_pinch_close,
                                            uninstall_a_page, forget_the_cache_of_a_page, space_of_an_app,
                                            install_an_app});
   // **Said once, like the panel's own line**: the canvas the system made, because an app that reports a
@@ -10871,6 +10891,21 @@ bool space_of_an_app(const char* id, const char* ground, luabind::AdminSpace& ou
 // system gives everybody (docs/30, docs/50).
 bool three_taps_close() { return g_three_taps_close; }
 
+// **El pessic de tancar, cedit o no** (1.1.28): the same rule as the three taps, i el mateix lloc on viu —el vidre— perquè el
+// gest és del sistema i no d'una pàgina (docs/30, docs/50).
+bool pinch_closes() { return g_pinch_close; }
+
+bool set_pinch_close(bool on) {
+  if (g_pinch_close == on) return true;
+  g_pinch_close = on;
+  if (on) {
+    log_printf(pal::kLogInfo, "UI", "a pinch from big to small closes the app again");
+  } else {
+    log_printf(pal::kLogInfo, "UI", "the pinch of the glass is the app's: the system does not close it");
+  }
+  return true;
+}
+
 bool set_three_taps_close(bool on) {
   if (g_three_taps_close == on) return true;
   g_three_taps_close = on;
@@ -10890,6 +10925,7 @@ void give_back_the_glass() {
   // **I una app que se'n va deixa els seus tres tocs al sistema** (0.189.101): the way out of a page is everybody's, and a page
   // that does not come back to ask for it again would leave the next app with no three taps and nobody knowing why (docs/30).
   g_three_taps_close = true;
+  g_pinch_close = true;
   if (!g_full_screen) return;
   // The app that asked is gone or is going: there is nobody to tell, and the view of every app and the bar of
   // system are what the next page needs (docs/30, docs/46 D1). A view that cannot be made is said and not hidden —and **it is

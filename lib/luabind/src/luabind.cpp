@@ -7133,6 +7133,11 @@ bool notifications_field_valid(lua_State* L, const char* key, int value) {
 
 // **The fields of a grid of cells**: the cells, the one the dial is on, the one that is chosen, the columns, the three tones and
 // the size (docs/30, docs/90).
+// **Els camps d'un mapa** (1.1.30): el cos és més avall, amb el control, i el `__newindex` d'un canvas els ha de conèixer aquí
+// perquè és ell qui valida el que una pàgina hi escriu (docs/30, docs/90).
+bool is_map_field(const char* key);
+bool map_field_valid(lua_State* L, const char* key, int value);
+
 bool is_icon_grid_field(const char* key) {
   return strcmp(key, "items") == 0 || strcmp(key, "index") == 0 || strcmp(key, "marked") == 0 ||
          strcmp(key, "columns") == 0 || strcmp(key, "color") == 0 || strcmp(key, "dim") == 0 ||
@@ -7283,6 +7288,9 @@ int l_canvas_newindex(lua_State* L) {
     lua_pop(L, 1);
     lua_getfield(L, -1, "__icon_grid");
     const bool icon_grid = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);
+    lua_getfield(L, -1, "__map");
+    const bool map = lua_toboolean(L, -1) != 0;
     lua_pop(L, 1);
     if (strcmp(key, "on_draw") == 0) {
       redraw = lua_type(L, 3) == LUA_TFUNCTION;
@@ -7513,6 +7521,20 @@ int l_canvas_newindex(lua_State* L) {
       }
       // The notices are a table an app builds again, so a new one is a draw (docs/90).
       if (strcmp(key, "items") == 0) {
+        redraw = true;
+      } else {
+        lua_pushvalue(L, 2);
+        lua_rawget(L, -2);
+        const bool same = lua_rawequal(L, -1, 3);
+        lua_pop(L, 1);
+        redraw = !same;
+      }
+    } else if (map && is_map_field(key)) {
+      if (!map_field_valid(L, key, 3)) {
+        return luaL_error(L, "a map's %s is not a value it can use", key);
+      }
+      // The way is a table the app builds again, so a new one is a draw (docs/30, docs/90).
+      if (strcmp(key, "way") == 0) {
         redraw = true;
       } else {
         lua_pushvalue(L, 2);
@@ -10852,18 +10874,25 @@ int l_textbox_draw(lua_State* L) {
   lua_getfield(L, -1, "mask");
   const bool mask = lua_toboolean(L, -1) != 0;
   lua_pop(L, 1);
-  // **El botó que buida la caixa** (0.184.0): it belongs to the control and an app turns it off with `clear = false`, and
-  // **while the box is being written into it is not drawn at all** —the owner: *«no es possible pitjar-lo quan està en mode
-  // edició, així que millor ocultar-lo en aquest mode»*—, so the paint and the finger ask the same two fields and a cross a
-  // person sees is a cross a person can press. **The edit mode of a box is its `editing` field and not its `focused` one**: a
-  // page is built again whenever the band takes the bottom of the glass, every control goes with it and the new box is the
-  // one a person is writing into while its `focused` field is false, and `editing` is put back on the live box by the system
-  // (docs/30, docs/90).
+  // **El botó que buida la caixa** (0.184.0): it belongs to the control and an app turns it off with `clear = false`. **La
+  // creu d'una caixa d'una línia hi és sempre** —the owner asked for it, and this is that ask answered: *«El botó de "X" de la
+  // caixa de text funciona? pico i no esborra el contingut!»*. It used to be hidden while the box was being written into, on his
+  // own words (*«no es possible pitjar-lo quan està en mode edició, així que millor ocultar-lo en aquest mode»*), and what a
+  // person who types a name and then presses the cross where it was sees is a command that does nothing at all. The button is
+  // pressable in both modes now, so hiding it has no reason left, and the room of the text window keeps it covered by paper
+  // instead of letters (docs/30, docs/90). **A box of several lines keeps the old rule**: a cross that empties a whole document
+  // with one finger and no way back is a button nobody should be offered, and its `editing` is what hides it.
+  // **The edit mode of a box is its `editing` field and not its `focused` one**: a page is built again whenever the band takes
+  // the bottom of the glass, every control goes with it and the new box is the one a person is writing into while its `focused`
+  // field is false, and `editing` is put back on the live box by the system (docs/30, docs/90).
   lua_getfield(L, -1, "clear");
   const bool clear = lua_isboolean(L, -1) ? (lua_toboolean(L, -1) != 0) : true;
   lua_pop(L, 1);
   lua_getfield(L, -1, "editing");
   const bool editing = lua_toboolean(L, -1) != 0;
+  lua_pop(L, 1);
+  lua_getfield(L, -1, "__textbox_multiline");
+  const bool lines = lua_toboolean(L, -1) != 0;
   lua_pop(L, 1);
   // **La creu va en la tinta de les paraules** (0.184.0, l'amo: *«una X negra»*): the button of a box is a command of the control
   // and not a picture of its own, so it is drawn with the colour the text is and it dims with it when the page is not the one
@@ -10877,7 +10906,7 @@ int l_textbox_draw(lua_State* L) {
     g_ui_ops.textbox_draw(canvas->slot, text, static_cast<uint16_t>((cursor < 0) ? 0 : cursor), caret, mask,
                           ink_or_dim(off, color), static_cast<uint8_t>(background),
                           ink_or_dim(off, border), static_cast<uint8_t>((scale == 0) ? 1 : scale),
-                          clear && !editing, cross);
+                          clear && (!editing || !lines), cross);
   }
   lua_pop(L, 2);  // the text and the fields table
   return 0;
@@ -10954,6 +10983,442 @@ int l_ui_textbox(lua_State* L) {
     lua_pop(L, 1);
     if (g_ui_ops.canvas_invalidate != nullptr) g_ui_ops.canvas_invalidate(created->slot);
   }
+  return 1;
+}
+
+// ---------------------------------------------------------------------------
+// ui.map: **el mapa, un control del sistema** (1.1.30)
+// ---------------------------------------------------------------------------
+//
+// **Per què és un control i no una pàgina que dibuixa** (l'amo: *«Convert the map into a UI control ... Així el redibuixat podrà
+// fer-se en C++ més ràpidament»*): a drag asked the card for twelve tiles —thirty-two kilobytes each— and drew the street, the
+// drop, the destination, the person, the scale, three boxes, the capsule and the credit, and every one of those was a call of
+// this bridge with a table walked before it: a finger that moves paid a second per frame and the map answered when it was let
+// go. The drawing is the kernel's now (`kernel/mapview.cpp`), the tiles are decoded once in a cache the whole system shares, and
+// a frame of the finger is one call and the pixels (docs/30, docs/40, docs/90).
+//
+// **El control no té estat propi**: what it is —the centre, the zoom, the layer, what is drawn over it— is what the fields of
+// the page say, and `on_draw` reads them. A page that moves its map writes two numbers and presents, and the map it gets is the
+// map those numbers say (docs/30).
+
+// **Els punts d'un carrer**: the bridge copies the polylines of the page into one block of its own with a break between them, so
+// the drawing never walks a table of Lua and a street of two hundred points costs no turns of the interpreter (docs/30, docs/75).
+const uint16_t kMapMostWay = 256;
+const double kMapBreak = 200.0;
+// **El bloc dels punts del carrer és un i no un per funció**: el dibuix, el dit i el zoom no es criden mai l'un dins de l'altre,
+// i quatre blocs de dos kilobytes serien vuit kilobytes de `.bss` per a una cosa que es fa servir d'una en una (docs/75).
+luabind::UIMapPoint g_map_way[kMapMostWay];  // un punt amb aquesta latitud és un salt entre dues línies i no un punt del món
+
+bool is_map_field(const char* key) {
+  return strcmp(key, "lat") == 0 || strcmp(key, "lon") == 0 || strcmp(key, "zoom") == 0 ||
+         strcmp(key, "tiles") == 0 || strcmp(key, "look") == 0 || strcmp(key, "buttons") == 0 ||
+         strcmp(key, "scale") == 0 || strcmp(key, "credit") == 0 || strcmp(key, "search") == 0 ||
+         strcmp(key, "follow") == 0 || strcmp(key, "results_h") == 0 || strcmp(key, "pin_lat") == 0 ||
+         strcmp(key, "pin_lon") == 0 || strcmp(key, "goal_lat") == 0 || strcmp(key, "goal_lon") == 0 ||
+         strcmp(key, "mark_lat") == 0 || strcmp(key, "mark_lon") == 0 || strcmp(key, "mark_course") == 0 ||
+         strcmp(key, "mark_moves") == 0 || strcmp(key, "way") == 0 || strcmp(key, "have") == 0 ||
+         strcmp(key, "needed") == 0;
+}
+
+bool map_field_valid(lua_State* L, const char* key, int value) {
+  if (strcmp(key, "tiles") == 0 || strcmp(key, "look") == 0) {
+    return lua_isnoneornil(L, value) || lua_type(L, value) == LUA_TSTRING;
+  }
+  if (strcmp(key, "buttons") == 0 || strcmp(key, "scale") == 0 || strcmp(key, "credit") == 0 ||
+      strcmp(key, "search") == 0 || strcmp(key, "follow") == 0 || strcmp(key, "mark_moves") == 0) {
+    return lua_type(L, value) == LUA_TBOOLEAN;
+  }
+  if (strcmp(key, "way") == 0) return lua_isnoneornil(L, value) || lua_istable(L, value);
+  // **Un número que no hi és esborra el que hi havia**: la gota, la destinació i la persona es treuen posant el seu número a `nil`, que és
+  // com una pàgina diu que ja no hi són (docs/30).
+  if (lua_isnoneornil(L, value)) return true;
+  if (!lua_isnumber(L, value)) return false;
+  const lua_Number number = lua_tonumber(L, value);
+  if (strcmp(key, "lat") == 0 || strcmp(key, "pin_lat") == 0 || strcmp(key, "goal_lat") == 0 ||
+      strcmp(key, "mark_lat") == 0) {
+    return number >= -90 && number <= 90;
+  }
+  if (strcmp(key, "lon") == 0 || strcmp(key, "pin_lon") == 0 || strcmp(key, "goal_lon") == 0 ||
+      strcmp(key, "mark_lon") == 0) {
+    return number >= -180 && number <= 180;
+  }
+  if (strcmp(key, "zoom") == 0 || strcmp(key, "results_h") == 0 || strcmp(key, "have") == 0 ||
+      strcmp(key, "needed") == 0) {
+    return number >= 0 && number <= 65535;
+  }
+  // El rumb: graus des del nord, i el que no hi és vol dir que no camina.
+  return number >= -720 && number <= 720;
+}
+
+// **Els camps del mapa, llegits de la taula del control** (1.1.30): els lectors dels altres controls prenen l'objecte de Lua i en
+// busquen la taula de dins, i aquí la taula ja és a la mà —és la que s'ha obert per llegir el carrer de cop—, o sigui que es llegeix
+// de la taula i no es torna a obrir per cada camp (docs/30, docs/75).
+lua_Integer map_field_int(lua_State* L, int table, const char* key, lua_Integer fallback) {
+  lua_getfield(L, table, key);
+  const lua_Integer number = lua_isnumber(L, -1) ? lua_tointeger(L, -1) : fallback;
+  lua_pop(L, 1);
+  return number;
+}
+
+// **Un número amb decimals**: el mig d'un mapa és un grau amb set xifres i no un enter (docs/30).
+double map_field_double(lua_State* L, int table, const char* key, double fallback) {
+  lua_getfield(L, table, key);
+  const double number = lua_isnumber(L, -1) ? static_cast<double>(lua_tonumber(L, -1)) : fallback;
+  lua_pop(L, 1);
+  return number;
+}
+
+bool map_field_flag(lua_State* L, int table, const char* key, bool fallback) {
+  lua_getfield(L, table, key);
+  const bool value = lua_isnil(L, -1) ? fallback : (lua_toboolean(L, -1) != 0);
+  lua_pop(L, 1);
+  return value;
+}
+
+// **La vista que la pàgina diu ara**: el dibuix, el dit i el zoom la llegeixen d'aquí i el control no en guarda res. El bloc del
+// carrer és del pont i viu fins al final de la crida (docs/30, docs/75).
+void map_view_of(lua_State* L, int object, luabind::UIMapView& view, luabind::UIMapPoint* way, uint16_t& way_count) {
+  object = lua_absindex(L, object);
+  way_count = 0;
+  lua_getiuservalue(L, object, 1);
+  if (!lua_istable(L, -1)) {
+    lua_pop(L, 1);
+    return;
+  }
+  const int fields = lua_gettop(L);
+  view.lat = map_field_double(L, fields, "lat", 41.3874);
+  view.lon = map_field_double(L, fields, "lon", 2.17005);
+  const lua_Integer zoom = map_field_int(L, fields, "zoom", 15);
+  view.zoom = static_cast<uint8_t>((zoom < 1) ? 1 : ((zoom > 21) ? 21 : zoom));
+  view.buttons = map_field_flag(L, fields, "buttons", true);
+  view.scale = map_field_flag(L, fields, "scale", true);
+  view.credit = map_field_flag(L, fields, "credit", true);
+  view.search = map_field_flag(L, fields, "search", true);
+  view.follow = map_field_flag(L, fields, "follow", false);
+  const lua_Integer results = map_field_int(L, fields, "results_h", 0);
+  view.results_h = static_cast<uint16_t>((results < 0) ? 0 : ((results > 4000) ? 4000 : results));
+  lua_getfield(L, fields, "tiles");
+  view.tiles = lua_isstring(L, -1) ? lua_tostring(L, -1) : nullptr;
+  lua_getfield(L, fields, "look");
+  view.look = lua_isstring(L, -1) ? lua_tostring(L, -1) : "ink";
+  // La gota, la destinació i la persona són tres parells de números i el que els fa ser-hi és la primera de les dues claus.
+  lua_getfield(L, fields, "pin_lat");
+  view.has_pin = lua_isnumber(L, -1) != 0;
+  view.pin_lat = view.has_pin ? static_cast<double>(lua_tonumber(L, -1)) : 0.0;
+  lua_pop(L, 1);
+  view.pin_lon = map_field_double(L, fields, "pin_lon", 0);
+  lua_getfield(L, fields, "goal_lat");
+  view.has_goal = lua_isnumber(L, -1) != 0;
+  view.goal_lat = view.has_goal ? static_cast<double>(lua_tonumber(L, -1)) : 0.0;
+  lua_pop(L, 1);
+  view.goal_lon = map_field_double(L, fields, "goal_lon", 0);
+  lua_getfield(L, fields, "mark_lat");
+  view.has_mark = lua_isnumber(L, -1) != 0;
+  view.mark_lat = view.has_mark ? static_cast<double>(lua_tonumber(L, -1)) : 0.0;
+  lua_pop(L, 1);
+  view.mark_lon = map_field_double(L, fields, "mark_lon", 0);
+  view.mark_course = map_field_double(L, fields, "mark_course", 0);
+  view.mark_moves = map_field_flag(L, fields, "mark_moves", false);
+
+  // **El carrer**: una llista de punts `{lat=, lon=}` o una llista de llistes, i entre dues llistes hi ha un salt —que és el
+  // que fa que dos trossos del mateix carrer no es pintin units per un camí que no existeix— (docs/40, docs/90).
+  lua_getfield(L, fields, "way");
+  if (lua_istable(L, -1) && way != nullptr) {
+    const int list = lua_gettop(L);
+    const lua_Integer count = static_cast<lua_Integer>(lua_rawlen(L, list));
+    bool started = false;
+    for (lua_Integer i = 1; i <= count && way_count < kMapMostWay; ++i) {
+      lua_rawgeti(L, list, i);
+      if (!lua_istable(L, -1)) {
+        lua_pop(L, 1);
+        continue;
+      }
+      lua_getfield(L, -1, "lat");
+      const bool is_point = lua_isnumber(L, -1) != 0;
+      lua_pop(L, 1);
+      if (is_point) {
+        if (started && way_count > 0 && way_count < kMapMostWay) {
+          way[way_count].lat = kMapBreak;
+          way[way_count].lon = 0;
+          ++way_count;
+        }
+        way[way_count].lat = map_field_double(L, -1, "lat", 0);
+        way[way_count].lon = map_field_double(L, -1, "lon", 0);
+        ++way_count;
+        started = false;
+        lua_pop(L, 1);
+        continue;
+      }
+      // Una llista de punts: el salt entre aquesta i la que hi havia abans.
+      if (way_count > 0 && way_count < kMapMostWay) {
+        way[way_count].lat = kMapBreak;
+        way[way_count].lon = 0;
+        ++way_count;
+      }
+      const lua_Integer inner = static_cast<lua_Integer>(lua_rawlen(L, -1));
+      for (lua_Integer j = 1; j <= inner && way_count < kMapMostWay; ++j) {
+        lua_rawgeti(L, -1, j);
+        if (lua_istable(L, -1)) {
+          way[way_count].lat = map_field_double(L, -1, "lat", 0);
+          way[way_count].lon = map_field_double(L, -1, "lon", 0);
+          ++way_count;
+        }
+        lua_pop(L, 1);
+      }
+      started = true;
+      lua_pop(L, 1);
+    }
+    view.way = way;
+    view.way_count = way_count;
+  }
+  lua_settop(L, fields);
+  lua_pop(L, 1);  // the fields table
+}
+
+int l_map_draw(lua_State* L) {
+  if (g_ui_ops.map_draw == nullptr) return 0;
+  if (!canvas_ready(L, 1)) return 0;
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  luabind::UIMapView view;
+  uint16_t way_count = 0;
+  map_view_of(L, 1, view, g_map_way, way_count);
+  uint16_t have = 0;
+  uint16_t needed = 0;
+  g_ui_ops.map_draw(canvas->slot, view, have, needed);
+  // **El que el dibuix ha pogut pintar i el que calia**, als camps del control: és el número de la franja de sota i el que una
+  // prova llegeix per dir que el mapa és sencer (docs/30).
+  lua_getiuservalue(L, 1, 1);
+  if (lua_istable(L, -1)) {
+    lua_pushinteger(L, static_cast<lua_Integer>(have));
+    lua_setfield(L, -2, "have");
+    lua_pushinteger(L, static_cast<lua_Integer>(needed));
+    lua_setfield(L, -2, "needed");
+  }
+  lua_pop(L, 1);
+  return 0;
+}
+
+// ui.map(width, height): **el mapa com a control** (1.1.30). Neix amb el mig de la plaça de Catalunya i el zoom de quinze, que
+// és el que la pàgina del mapa fa servir quan no hi ha res, i tot el que se li pot dir és el que el dibuix llegeix (docs/30).
+int l_ui_map(lua_State* L) {
+  const int results = create_control(L, true);
+  if (results != 1 || !lua_isuserdata(L, -1)) return results;
+  lua_getiuservalue(L, -1, 1);
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "__map");
+  lua_pushnumber(L, 41.3874);
+  lua_setfield(L, -2, "lat");
+  lua_pushnumber(L, 2.17005);
+  lua_setfield(L, -2, "lon");
+  lua_pushinteger(L, 15);
+  lua_setfield(L, -2, "zoom");
+  lua_pushstring(L, "ink");
+  lua_setfield(L, -2, "look");
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "buttons");
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "scale");
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "credit");
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "search");
+  lua_pushboolean(L, 0);
+  lua_setfield(L, -2, "follow");
+  lua_pushboolean(L, 0);
+  lua_setfield(L, -2, "mark_moves");
+  lua_pushinteger(L, 0);
+  lua_setfield(L, -2, "results_h");
+  lua_pushinteger(L, 0);
+  lua_setfield(L, -2, "have");
+  lua_pushinteger(L, 0);
+  lua_setfield(L, -2, "needed");
+  lua_pushboolean(L, 0);
+  lua_setfield(L, -2, "focusable");
+  lua_pushcfunction(L, &l_map_draw);
+  lua_setfield(L, -2, "on_draw");
+  lua_pop(L, 1);  // the table
+  return 1;
+}
+
+// **Els mètodes del mapa**, tots ells preguntant si el canvas és un mapa i dient quina cosa és quan no ho és.
+bool map_ready(lua_State* L, int index) {
+  if (!canvas_ready(L, index)) return false;
+  return ui_field_bool(L, index, "__map", false);
+}
+
+int l_map_pan(lua_State* L) {
+  if (!map_ready(L, 1)) return refuse_canvas(L);
+  if (g_ui_ops.map_pan == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  const lua_Integer dx = luaL_checkinteger(L, 2);
+  const lua_Integer dy = luaL_checkinteger(L, 3);
+  luabind::UIMapView view;
+  uint16_t way_count = 0;
+  map_view_of(L, 1, view, g_map_way, way_count);
+  double lat = view.lat;
+  double lon = view.lon;
+  g_ui_ops.map_pan(canvas->slot, view, static_cast<int16_t>(dx), static_cast<int16_t>(dy), lat, lon);
+  // **El que el mapa ha après es queda als camps del control**: el dit mou el mapa i la pàgina només ho ha de saber per desar-ho.
+  lua_getiuservalue(L, 1, 1);
+  if (lua_istable(L, -1)) {
+    lua_pushnumber(L, lat);
+    lua_setfield(L, -2, "lat");
+    lua_pushnumber(L, lon);
+    lua_setfield(L, -2, "lon");
+  }
+  lua_pop(L, 1);
+  if (g_ui_ops.canvas_invalidate != nullptr) g_ui_ops.canvas_invalidate(canvas->slot);
+  lua_pushnumber(L, lat);
+  lua_pushnumber(L, lon);
+  return 2;
+}
+
+int l_map_zoom(lua_State* L) {
+  if (!map_ready(L, 1)) return refuse_canvas(L);
+  if (g_ui_ops.map_zoom == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  const lua_Integer steps = luaL_checkinteger(L, 2);
+  luabind::UIMapView view;
+  uint16_t way_count = 0;
+  map_view_of(L, 1, view, g_map_way, way_count);
+  double lat = view.lat;
+  double lon = view.lon;
+  uint8_t zoom = view.zoom;
+  g_ui_ops.map_zoom(canvas->slot, view, static_cast<int8_t>((steps < -20) ? -20 : ((steps > 20) ? 20 : steps)), lat, lon,
+                    zoom);
+  lua_getiuservalue(L, 1, 1);
+  if (lua_istable(L, -1)) {
+    lua_pushnumber(L, lat);
+    lua_setfield(L, -2, "lat");
+    lua_pushnumber(L, lon);
+    lua_setfield(L, -2, "lon");
+    lua_pushinteger(L, static_cast<lua_Integer>(zoom));
+    lua_setfield(L, -2, "zoom");
+  }
+  lua_pop(L, 1);
+  if (g_ui_ops.canvas_invalidate != nullptr) g_ui_ops.canvas_invalidate(canvas->slot);
+  lua_pushinteger(L, static_cast<lua_Integer>(zoom));
+  return 1;
+}
+
+// **`map:hit(x, y)`**: el que hi ha sota el dit i, quan és el mapa, el lloc del món que hi ha en aquell píxel (docs/30).
+int l_map_hit(lua_State* L) {
+  if (!map_ready(L, 1)) return refuse_canvas(L);
+  if (g_ui_ops.map_tap == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  const lua_Integer x = luaL_checkinteger(L, 2);
+  const lua_Integer y = luaL_checkinteger(L, 3);
+  luabind::UIMapView view;
+  uint16_t way_count = 0;
+  map_view_of(L, 1, view, g_map_way, way_count);
+  double lat = 0;
+  double lon = 0;
+  const uint8_t what = g_ui_ops.map_tap(canvas->slot, view, static_cast<int16_t>(x), static_cast<int16_t>(y), lat, lon);
+  const char* name = "none";
+  switch (what) {
+    case luabind::kMapTapMap: name = "map"; break;
+    case luabind::kMapTapPlus: name = "plus"; break;
+    case luabind::kMapTapMinus: name = "minus"; break;
+    case luabind::kMapTapFollow: name = "follow"; break;
+    case luabind::kMapTapLens: name = "lens"; break;
+    case luabind::kMapTapSearch: name = "search"; break;
+    case luabind::kMapTapResults: name = "results"; break;
+    case luabind::kMapTapGear: name = "gear"; break;
+    case luabind::kMapTapLayers: name = "layers"; break;
+    default: break;
+  }
+  lua_pushstring(L, name);
+  if (what == luabind::kMapTapMap) {
+    lua_pushnumber(L, lat);
+    lua_pushnumber(L, lon);
+    return 3;
+  }
+  return 1;
+}
+
+// **`map:missing()`**: els trossos que el dibuix ha trobat a faltar, el més a prop del mig primer, com una llista de taules
+// `{z=, x=, y=}`: és el que la pàgina ha de baixar i el que fa que el control no demani res a la xarxa (docs/40, docs/70).
+int l_map_missing(lua_State* L) {
+  if (!map_ready(L, 1)) return refuse_canvas(L);
+  if (g_ui_ops.map_missing == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  luabind::UIMapMiss found[kMapMostMissing];
+  const uint16_t count = g_ui_ops.map_missing(canvas->slot, found, kMapMostMissing);
+  lua_createtable(L, count, 0);
+  for (uint16_t i = 0; i < count; ++i) {
+    lua_createtable(L, 0, 3);
+    lua_pushinteger(L, static_cast<lua_Integer>(found[i].z));
+    lua_setfield(L, -2, "z");
+    lua_pushinteger(L, static_cast<lua_Integer>(found[i].x));
+    lua_setfield(L, -2, "x");
+    lua_pushinteger(L, static_cast<lua_Integer>(found[i].y));
+    lua_setfield(L, -2, "y");
+    lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1);
+  }
+  return 1;
+}
+
+// **On cau un punt del món en el mapa**, en trossos (el que la pàgina multiplica per 256) i amb el zoom que es demani; sense
+// zoom és el del control (docs/30).
+int l_map_project(lua_State* L) {
+  if (g_ui_ops.map_project == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  const double lat = static_cast<double>(luaL_checknumber(L, 2));
+  const double lon = static_cast<double>(luaL_checknumber(L, 3));
+  lua_Integer zoom = luaL_optinteger(L, 4, -1);
+  if (zoom < 0) zoom = map_ready(L, 1) ? ui_field_number(L, 1, "zoom", 15) : 15;
+  const uint8_t z = static_cast<uint8_t>((zoom < 0) ? 0 : ((zoom > 21) ? 21 : zoom));
+  double x = 0;
+  double y = 0;
+  g_ui_ops.map_project(lat, lon, z, x, y);
+  lua_pushnumber(L, x);
+  lua_pushnumber(L, y);
+  return 2;
+}
+
+int l_map_unproject(lua_State* L) {
+  if (g_ui_ops.map_unproject == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  const double x = static_cast<double>(luaL_checknumber(L, 2));
+  const double y = static_cast<double>(luaL_checknumber(L, 3));
+  const lua_Integer zoom = luaL_optinteger(L, 4, 15);
+  const uint8_t z = static_cast<uint8_t>((zoom < 0) ? 0 : ((zoom > 21) ? 21 : zoom));
+  double lat = 0;
+  double lon = 0;
+  g_ui_ops.map_unproject(x, y, z, lat, lon);
+  lua_pushnumber(L, lat);
+  lua_pushnumber(L, lon);
+  return 2;
+}
+
+// **Quants metres té un píxel** a aquesta latitud i aquest zoom: és el número del requadre d'escala (docs/30).
+int l_map_metres(lua_State* L) {
+  if (g_ui_ops.map_metres_per_pixel == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  const double lat = static_cast<double>(luaL_checknumber(L, 2));
+  const lua_Integer zoom = luaL_optinteger(L, 3, 15);
+  const uint8_t z = static_cast<uint8_t>((zoom < 0) ? 0 : ((zoom > 21) ? 21 : zoom));
+  lua_pushnumber(L, g_ui_ops.map_metres_per_pixel(lat, z));
+  return 1;
+}
+
+// **`map:warm()`**: un tros de la tira de fora, a la memòria abans que el dit hi arribi, i `true` quan n'ha carregat un
+// (1.1.30, docs/70, docs/75).
+int l_map_warm(lua_State* L) {
+  if (!map_ready(L, 1)) return refuse_canvas(L);
+  if (g_ui_ops.map_warm == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  luabind::UIMapView view;
+  uint16_t way_count = 0;
+  map_view_of(L, 1, view, g_map_way, way_count);
+  lua_pushboolean(L, g_ui_ops.map_warm(canvas->slot, view) ? 1 : 0);
+  return 1;
+}
+
+// **El cau dels trossos**: quants n'hi ha, i llençar-lo quan la capa canvia (docs/30, docs/75).
+int l_map_cache(lua_State* L) {
+  if (g_ui_ops.map_cache_tiles == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  // **El primer argument és el control** i el segon és si es llença: `map:cache()` diu quants trossos hi ha i `map:cache(true)` el buida.
+  const bool forget = lua_toboolean(L, 2) != 0;
+  if (forget && g_ui_ops.map_cache_forget != nullptr) g_ui_ops.map_cache_forget();
+  lua_pushinteger(L, static_cast<lua_Integer>(g_ui_ops.map_cache_tiles()));
   return 1;
 }
 
@@ -12388,6 +12853,18 @@ void open_canvas_library(lua_State* L) {
   set_function(L, "parent", l_canvas_parent);
   set_function(L, "damage", l_canvas_damage);
   set_function(L, "caps", l_canvas_caps);
+  // **El mapa** (1.1.30): el dit, el zoom, el que hi ha sota un punt, els trossos que falten i el càlcul del món (docs/30).
+  set_function(L, "pan", l_map_pan);
+  // **`zoom_by` i no `zoom`** (1.1.30): `zoom` és el camp del nivell —el que la pàgina llegeix i escriu— i un camp guanya el mètode
+  // a la taula del control, o sigui que `m:zoom(2)` era llegir un número i cridar-lo (docs/30).
+  set_function(L, "zoom_by", l_map_zoom);
+  set_function(L, "hit", l_map_hit);
+  set_function(L, "missing", l_map_missing);
+  set_function(L, "proj", l_map_project);
+  set_function(L, "unproj", l_map_unproject);
+  set_function(L, "metres", l_map_metres);
+  set_function(L, "cache", l_map_cache);
+  set_function(L, "warm", l_map_warm);
   set_function(L, "release", l_canvas_release);
   lua_setfield(L, -2, "__methods");
   lua_pushcfunction(L, &l_canvas_index);
@@ -15854,6 +16331,8 @@ void open_shell_library(lua_State* L) {
 // es fa en aquesta funció— la crida abans que el cos sigui escrit més avall, i una funció que es declara després del seu lector no
 // existeix per a ell.
 int l_touch_triple_tap_close(lua_State* L);
+// **I la del pessic, pel mateix motiu** (1.1.28): the table of `touch` is built before the body of its reader is written.
+int l_touch_pinch_close(lua_State* L);
 
 // ---------------------------------------------------------------------------
 // hand: la lletra escrita a mà i els seus dos models (0.192.71)
@@ -16766,6 +17245,8 @@ void seal_globals(lua_State* L) {
     // sistema que li tanca la partida. `touch.triple_tap_close(false)` els deixa a la cua de la pàgina i torna l'estat nou
     // (docs/30, docs/46).
     set_function(L, "triple_tap_close", l_touch_triple_tap_close);
+    // **I el pessic de tancar, que una pàgina que fa zoom vol per a ella** (1.1.28, docs/30).
+    set_function(L, "pinch_close", l_touch_pinch_close);
     lua_setglobal(L, "touch");
   }
 
@@ -16815,6 +17296,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "list_entry", l_ui_list_entry);
     set_function(L, "grid_entry", l_ui_grid_entry);
     set_function(L, "textbox", l_ui_textbox);
+  set_function(L, "map", l_ui_map);
     set_function(L, "dialog", l_ui_dialog);
     set_function(L, "menu", l_ui_menu);
     set_function(L, "picker", l_ui_picker);
@@ -17283,6 +17765,23 @@ int l_touch_triple_tap_close(lua_State* L) {
     g_admin_ops.set_three_taps_close(lua_toboolean(L, 1) != 0);
   }
   lua_pushboolean(L, g_admin_ops.three_taps_close() ? 1 : 0);
+  return 1;
+}
+
+// **El pessic de gran a petit, cedit a la pàgina que el demana** (1.1.28, l'amo: *«pots afegir dos gestos al mapa? pinch in i out,
+// per fer zoom in zoom out»*). Fins aquí el gest era només del sistema i volia dir «tanca l'app», o sigui que **una pàgina que fa
+// zoom amb el pessic no el rebia mai**: el mapa s'allunyava amb els quadres i es tancava amb els dits. Amb `touch.pinch_close(false)`
+// el gest queda a la cua i la pàgina el llegeix a `touch.gesture()` com un `pinch` amb el seu `spread`; la resposta és l'estat que
+// queda (`true` vol dir que el pessic encara tanca), i el vidre el torna quan l'app s'acaba (`ui::give_back_the_glass`) com els tres
+// tocs (docs/30, docs/50).
+int l_touch_pinch_close(lua_State* L) {
+  if (g_admin_ops.pinch_closes == nullptr || g_admin_ops.set_pinch_close == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this build has no pinch to give");
+  }
+  if (lua_gettop(L) >= 1 && !lua_isnil(L, 1)) {
+    g_admin_ops.set_pinch_close(lua_toboolean(L, 1) != 0);
+  }
+  lua_pushboolean(L, g_admin_ops.pinch_closes() ? 1 : 0);
   return 1;
 }
 
@@ -18652,9 +19151,18 @@ bool ui_keyboard_has_target() {
 // ghost of the text below—. Here the box of the caret the last draw put down says where the letter goes, and the damage is
 // the rest of that row from the caret to the right edge: the line under the person's finger reads right and the rows below
 // keep what they had until the next draw of the whole box, which is the trade the owner asked for (docs/30, docs/50, docs/90).
-// A box of one line, or a control that drew no caret, is marked whole as it was.
+//
+// **I una caixa d'una línia són les dues cel·les de la lletra** (the owner: *«també observo que a cada tecla es redibuixa la caixa
+// sencera?? només s'hauría de redibuixar la part afectada (la nova lletra i el cursor, no?)»*). The caret the last draw put down
+// is where the letter goes **and** where the block lands after it, so the box marked is the three cells from one before it to one
+// after —the cell a backspace takes away goes in the same window—: on the map's search, a key asked for the whole `346x40` of the
+// box and now asks for about forty pixels of its line (docs/30, docs/50, docs/90).
+//
+// **The whole box is marked when those cells are a lie**: a letter typed in front of text moves all of that text one cell right,
+// and a window whose caret is on its last cell takes the front of the words away on the next letter —the window of a long text is
+// the end of it, and every letter shifts what is on the glass—. A control that drew no caret is marked whole as it was (docs/30).
 bool ui_invalidate_the_key(lua_State* L, int object, bool lines) {
-  if (lines && g_ui_ops.canvas_invalidate_rect != nullptr && g_ui_ops.textbox_caret_box != nullptr &&
+  if (g_ui_ops.canvas_invalidate_rect != nullptr && g_ui_ops.textbox_caret_box != nullptr &&
       g_ui_ops.canvas_caps != nullptr) {
     LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_testudata(L, object, kCanvasMeta));
     if (canvas != nullptr && canvas->slot >= 0) {
@@ -18668,19 +19176,61 @@ bool ui_invalidate_the_key(lua_State* L, int object, bool lines) {
       uint16_t box_y = 0;
       if (g_ui_ops.textbox_caret_box(canvas->slot, caret_x, caret_y, caret_w, caret_h) &&
           g_ui_ops.canvas_caps(canvas->slot, box_w, box_h, box_x, box_y) && caret_x < box_w && caret_y < box_h) {
-        const uint16_t right = static_cast<uint16_t>(box_w - caret_x);
-        // **La fila del cursor i les dues del costat**: the row of the caret and the two a letter can reach —an enter puts
-        // the block on the row below and a backspace at the start of a row joins it to the one above—, so the band is from
-        // one row up to one row down and never the whole box (docs/30, docs/90).
-        const int32_t from = (static_cast<int32_t>(caret_y) > static_cast<int32_t>(caret_h))
-                                 ? static_cast<int32_t>(caret_y) - caret_h
-                                 : 0;
-        int32_t to = static_cast<int32_t>(caret_y) + 2 * static_cast<int32_t>(caret_h);
-        if (to > static_cast<int32_t>(box_h)) to = static_cast<int32_t>(box_h);
-        if (to <= from) return false;
-        if (g_ui_ops.canvas_invalidate_rect(canvas->slot, caret_x, static_cast<uint16_t>(from), right,
-                                           static_cast<uint16_t>(to - from))) {
-          return true;
+        if (lines) {
+          const uint16_t right = static_cast<uint16_t>(box_w - caret_x);
+          // **La fila del cursor i les dues del costat**: the row of the caret and the two a letter can reach —an enter puts
+          // the block on the row below and a backspace at the start of a row joins it to the one above—, so the band is from
+          // one row up to one row down and never the whole box (docs/30, docs/90).
+          const int32_t from = (static_cast<int32_t>(caret_y) > static_cast<int32_t>(caret_h))
+                                   ? static_cast<int32_t>(caret_y) - caret_h
+                                   : 0;
+          int32_t to = static_cast<int32_t>(caret_y) + 2 * static_cast<int32_t>(caret_h);
+          if (to > static_cast<int32_t>(box_h)) to = static_cast<int32_t>(box_h);
+          if (to > from &&
+              g_ui_ops.canvas_invalidate_rect(canvas->slot, caret_x, static_cast<uint16_t>(from), right,
+                                             static_cast<uint16_t>(to - from))) {
+            return true;
+          }
+        } else {
+          // **El que hi ha darrere el cursor**: a box of one line has its own arithmetic, and the length of the text is the
+          // fact it needs —with nothing after the caret the letter takes no room from anyone— (docs/30, docs/90).
+          int length = 0;
+          {
+            const int mark = lua_gettop(L);
+            lua_getiuservalue(L, object, 1);
+            if (lua_istable(L, -1)) {
+              lua_getfield(L, -1, "text");
+              if (lua_isstring(L, -1)) {
+                size_t bytes = 0;
+                lua_tolstring(L, -1, &bytes);
+                length = static_cast<int>(bytes);
+              }
+            }
+            lua_settop(L, mark);
+          }
+          const lua_Integer cursor = ui_field_number(L, object, "cursor", 0);
+          // **La darrera cel·la del finestró**: two cells of the caret is the room the next block and the frame need, i un
+          // cursor més a prop de la vora que això vol dir que la línia és plena i la lletra següent s'endú el davant del text.
+          const int32_t full = static_cast<int32_t>(box_w) - 2 * static_cast<int32_t>(caret_w);
+          if (cursor >= length && static_cast<int32_t>(caret_x) < full) {
+            int32_t from_x = static_cast<int32_t>(caret_x) - 2 * static_cast<int32_t>(caret_w);
+            if (from_x < 0) from_x = 0;
+            int32_t to_x = static_cast<int32_t>(caret_x) + 2 * static_cast<int32_t>(caret_w);
+            if (to_x > static_cast<int32_t>(box_w)) to_x = static_cast<int32_t>(box_w);
+            // **La línia i no el quadre**: the row of the block with a pixel of air on each side, because a glyph of an
+            // outline face can land one pixel above or below the cell it is drawn in (docs/30, docs/90).
+            int32_t from_y = static_cast<int32_t>(caret_y) - 2;
+            if (from_y < 0) from_y = 0;
+            int32_t to_y = static_cast<int32_t>(caret_y) + static_cast<int32_t>(caret_h) + 2;
+            if (to_y > static_cast<int32_t>(box_h)) to_y = static_cast<int32_t>(box_h);
+            if (to_x > from_x && to_y > from_y &&
+                g_ui_ops.canvas_invalidate_rect(canvas->slot, static_cast<uint16_t>(from_x),
+                                                static_cast<uint16_t>(from_y),
+                                                static_cast<uint16_t>(to_x - from_x),
+                                                static_cast<uint16_t>(to_y - from_y))) {
+              return true;
+            }
+          }
         }
       }
     }
@@ -20284,8 +20834,15 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       // the square is the button's and not a place in the text: a finger that lands on the cross would otherwise put the caret at
       // the end of the words it is about to erase. **A box that is being written into has no button** —its `editing` field is its
       // edit mode, and the paint hides the cross on that same field—, so the rule is one and not two (docs/30, docs/90).
+      // **La creu d'una caixa d'una línia es prem sempre, també mentre s'hi escriu** (l'amo: *«El botó de "X" de la caixa de text
+      // funciona? pico i no esborra el contingut!»*): the button is on the glass in both modes —the paint asks the same two fields,
+      // see `l_textbox_draw`— and a person who presses a button they can see gets it. **A box of several lines is the one that
+      // hides it while `editing`**, because a document erased by one finger has no way back (docs/30, docs/90).
+      const bool one_line = ui_field_bool(g_state, base, "__textbox", false) &&
+                            !ui_field_bool(g_state, base, "__textbox_multiline", false);
       if (ui_field_bool(g_state, base, "__textbox", false) && g_ui_ops.textbox_clear_box != nullptr &&
-          ui_field_bool(g_state, base, "clear", true) && !ui_field_bool(g_state, base, "editing", false)) {
+          ui_field_bool(g_state, base, "clear", true) &&
+          (one_line || !ui_field_bool(g_state, base, "editing", false))) {
         uint16_t square_x = 0;
         uint16_t square_y = 0;
         uint16_t square_w = 0;

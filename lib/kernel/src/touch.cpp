@@ -146,12 +146,28 @@ void say_the_taps();
 
 void emit(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int16_t spread,
           int32_t held_ms, uint8_t fingers) {
+  // **El camí s'acumula i no s'encua** (1.1.30): a finger that moves seventy times a second fills the four slots of this queue in
+  // sixty milliseconds, and a page that reads it once a turn would get four frames of travel and lose the rest —a map that lags
+  // behind the finger and never catches it—. A `move` that is still waiting takes the step into it, o sigui que la pàgina llegeix
+  // sempre tot el camí que encara no ha vist (docs/30, docs/50).
+  const bool is_a_move = (kind != nullptr) && strcmp(kind, "move") == 0;
+  if (is_a_move && g_queue_count > 0) {
+    Gesture& waiting = g_queue[g_queue_count - 1];
+    if (waiting.kind != nullptr && strcmp(waiting.kind, "move") == 0) {
+      waiting.x = x;
+      waiting.y = y;
+      waiting.dx = static_cast<int16_t>(waiting.dx + dx);
+      waiting.dy = static_cast<int16_t>(waiting.dy + dy);
+      waiting.held_ms = held_ms;
+      return;
+    }
+  }
   // **Un altre gest tanca la finestra dels tocs** (0.179.29): a tap waits three hundred and fifty milliseconds to know
   // whether it is alone, and a person who does something else in that time has answered for it —a tap, a short drag and
   // another tap were said as a `drag` and a `double`, and the page heard two taps where there were two taps but also a
   // drag between them—. What was waiting goes in the queue **before** the gesture that closed the window, which is the
   // order it happened in (docs/30, docs/90).
-  if (kind != nullptr && strcmp(kind, "tap") != 0 && strcmp(kind, "double") != 0 &&
+  if (kind != nullptr && !is_a_move && strcmp(kind, "tap") != 0 && strcmp(kind, "double") != 0 &&
       strcmp(kind, "triple") != 0) {
     say_the_taps();
   }
@@ -992,6 +1008,17 @@ void poll() {
     g_contact_spent = false;
     return;
   }
+  // **El camí d'un dit, frame a frame** (1.1.30, l'amo: *«l'usuari no te feedback fins que treu el dit i tot es redibuixa»*): the
+  // machine said a `drag` only when the finger left, with the whole travel in it, o sigui que una pàgina que mou el que hi ha sota el
+  // dit no rebia res fins que el dit marxava. **`move` és el camí i `drag` és el final**, with the total travel of the contact in it,
+  // which is the same event a page that only wants the swipe already had (docs/30, docs/50).
+  {
+    const int32_t step_x = static_cast<int32_t>(g_frame[0].x) - static_cast<int32_t>(g_last_x);
+    const int32_t step_y = static_cast<int32_t>(g_frame[0].y) - static_cast<int32_t>(g_last_y);
+    if (step_x != 0 || step_y != 0) {
+      emit("move", g_frame[0].x, g_frame[0].y, static_cast<int16_t>(step_x), static_cast<int16_t>(step_y), 0, 0, 1);
+    }
+  }
   g_last_x = g_frame[0].x;
   g_last_y = g_frame[0].y;
   const int32_t dx = static_cast<int32_t>(g_last_x) - static_cast<int32_t>(g_start_x);
@@ -1078,7 +1105,7 @@ const LastContact& last_contact() { return g_last_contact; }
 void inject(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int32_t held_ms) {
   if (kind == nullptr || kind[0] == '\0') return;
   // El nom s'ha de quedar: la cua guarda punters i un text d'una pila que ja no hi és seria una lectura de memòria morta.
-  static const char* const kNames[] = {"tap", "double", "triple", "long", "drag", "two", "pinch"};
+  static const char* const kNames[] = {"tap", "double", "triple", "long", "drag", "two", "pinch", "move"};
   const char* kept = nullptr;
   for (const char* one : kNames) {
     if (strcmp(one, kind) == 0) {
