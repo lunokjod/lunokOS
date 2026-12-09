@@ -260,28 +260,40 @@ local function paint_the_numbers(canvas)
   end
 
   if not fix.fix then
-    -- **El que es pot dir sense posició**: el receptor parla, quants satèl·lits veu i que encara no ha tancat el cercle. És la
-    -- diferència entre «espera» i «no hi ha cel», que és el que una persona necessita saber (docs/30, docs/50).
-    local head = a_scale_that_fits({ 'no position yet' }, box.width, 6)
-    canvas:text(0, y, 'no position yet', head, 0)
-    y = y + ui.line_height(head) + 6
-    local words = {
-      string.format('%d satellite(s) in view', fix.satellites_seen or 0),
-      string.format('%d sentence(s) read', fix.sentences or 0),
-    }
-    if (fix.sentences or 0) == 0 and powered() then
-      words[#words + 1] = 'the module has not said anything'
-      words[#words + 1] = 'check the wire and the bauds'
+    -- **Per què no hi ha posició, i no un «encara no» que ho tapa tot** (0.1.10, l'amo: *«no aconsegueixo mai la posició»*): hi ha
+    -- **quatre** maneres de no tenir-ne i cada una es remeia d'una manera diferent —el commutador, el cable, l'antena o el cel—, o
+    -- sigui que la primera línia diu quina és. Abans la caixa deia «no position yet» als quatre casos, i qui mirava la pàgina amb el
+    -- receptor apagat llegia els zero satèl·lits com un problema d'antena (docs/30, docs/50).
+    local headline = 'no position yet'
+    local hint = 'the receiver has the sky and has not closed the circle yet'
+    if not powered() then
+      headline = 'the receiver is off'
+      hint = 'the switch at the bottom of this page opens the service'
+    elseif (fix.sentences or 0) == 0 then
+      headline = 'the module has not said anything'
       -- **I el que el mòdul ha dit de si mateix** (0.1.19): the driver knows whether the wire came up, at which rate the module
       -- answered and why it did not, i una pàgina que només diu «espera» fa endevinar el que el sistema ja sap. El vigilant del
       -- nucli torna a provar-ho sol cada mig minut, o sigui que aquesta línia també canvia tota sola (0.192.90, docs/30, docs/50).
+      hint = 'check the wire and the bauds'
       local why = the_reason()
-      if why ~= '' then words[#words + 1] = why end
+      if why ~= '' then hint = hint .. ': ' .. why end
+    elseif (fix.satellites_seen or 0) == 0 then
+      headline = 'no satellite in view'
+      hint = 'the antenna sees nothing: the sky, the cable of the antenna, or the rail'
+    end
+    local head = a_scale_that_fits({ headline }, box.width, 6)
+    canvas:text(0, y, headline, head, 0)
+    y = y + ui.line_height(head) + 8
+    local words = { hint }
+    if powered() then
+      words[#words + 1] = string.format('%d satellite(s) in view, %d sentence(s) read', fix.satellites_seen or 0,
+                                        fix.sentences or 0)
     end
     local small = a_scale_that_fits(words, box.width, 3)
     for i = 1, #words do
-      canvas:text(0, y, words[i], small, 8)
-      y = y + ui.line_height(small) + 4
+      local fitted = a_scale_that_fits({ words[i] }, box.width, small)
+      canvas:text(0, y, words[i], fitted, 8)
+      y = y + ui.line_height(fitted) + 4
     end
     return
   end
@@ -393,9 +405,27 @@ local function layout()
   end
 end
 
+-- **Una paraula que s'escurça deixa la cua de l'anterior al vidre** (0.1.10, l'amo: *«no aconsegueixo mai la posició»* i la
+-- captura que ho va ensenyar: `the sky: 6 of 10 sats, dop 0.9/1.2/1.5in view`, amb el tros de la frase vella al darrere). Aquest
+-- panell no esborra sol: una passada ràpida deixa cinc setzens del que hi havia, i el que cal és **dir-ho quan el text canvia** i
+-- pintar-ho amb `gld16`, que neteja, aterra al nivell i no fa cap flaix —la mateixa lliçó que la franja del mapa (docs/30, docs/50, docs/90).
+local words_changed = false
+
 local function refresh_the_words()
-  if subtitle ~= nil then subtitle.text = the_subtitle() end
-  if footer ~= nil then footer.text = the_footer() end
+  if subtitle ~= nil then
+    local said = the_subtitle()
+    if said ~= subtitle.text then
+      subtitle.text = said
+      words_changed = true
+    end
+  end
+  if footer ~= nil then
+    local said = the_footer()
+    if said ~= footer.text then
+      footer.text = said
+      words_changed = true
+    end
+  end
 end
 
 -- **`cfg.gps()` és el tallafoc** (1.0.12, i des de la 1.0.16 és el que decideix si aquesta pàgina llegeix el cel): the saved word of the
@@ -428,6 +458,8 @@ local function build()
     subtitle.scale = 2
     subtitle.align = 'left'
     subtitle.color = 8
+    -- **El paper és opac**: una etiqueta que no pinta el seu fons deixa el text vell sota el nou (docs/30, docs/90).
+    subtitle.background = 15
   end
   local sky_h, info_h = sizes()
   sky_canvas = ui.canvas(wid - 2 * MARGIN, sky_h)
@@ -437,6 +469,7 @@ local function build()
     footer.scale = 2
     footer.align = 'left'
     footer.color = 8
+    footer.background = 15
   end
   -- **El commutador del receptor** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla … un botó com el del
   -- bluetooth i wifi es el camí»*): és el mateix commutador desat que `cfg gps on|off` i el que llegeix la icona de la barra, o
@@ -526,6 +559,13 @@ while true do
     last_read = now
     read_the_sky()
     refresh_the_words()
+    -- **I la paraula que ha canviat es pinta neta** (0.1.10): `gld16` esborra el que hi havia i no fa cap flaix (docs/30, docs/50).
+    if words_changed then
+      words_changed = false
+      if subtitle ~= nil then subtitle:invalidate() end
+      if footer ~= nil then footer:invalidate() end
+      ui.present('gld16')
+    end
   end
   if now - last_numbers >= kNumbersMs then
     last_numbers = now

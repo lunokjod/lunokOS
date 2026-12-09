@@ -2257,6 +2257,15 @@ coses lliguen el cable ara:
 3. **I el que la pàgina ha de dir**: `gps.caps().last_error` és el que el driver sap —«no contesta ni a 9 600 ni a 38 400»—, i
    la pàgina del cel l'ensenya quan no ha arribat cap frase.
 
+**I la pàgina del cel diu QUINA de les quatre coses passa** (`gps` 0.1.10, l'amo: *«no aconsegueixo mai la posició»*): no tenir
+posició té quatre motius i cada un es remeia d'una manera diferent, o sigui que la primera línia de la caixa diu quin és —
+**el commutador tancat** (`the receiver is off`, i el botó de baix és el que l'obre), **el mòdul callat** (`the module has not said
+anything`, amb el motiu del driver i «check the wire and the bauds»), **cap satèl·lit a la vista** (`no satellite in view`: l'antena,
+el cel o el rail) o **el cel vist i el cercle encara obert** (`no position yet`, amb els satèl·lits i les frases comptats)—. Abans
+deia `no position yet` als quatre casos i qui tenia el receptor apagat llegia els zero satèl·lits com un problema d'antena. I les
+dues paraules del cap (el subtítol i el peu) es pinten amb `gld16` **quan canvien**: una frase que s'escurça deixava la cua de la
+vella al vidre (`the sky: 6 of 10 sats, dop 0.9/1.2/1.5in view`), perquè aquest panell no esborra sol (docs/30, docs/90).
+
 **El que es llegeix i el que no**, que és el que 0.192.90 ha arreglat després de revisar l'exemple del fabricant: una posició
 **de dues dimensions** (GSA tipus 2 o 3) és una posició —abans es descartava i la pàgina deia «no position yet» amb la
 posició a la mà, i com que el GSA arriba després del RMC dins del mateix cicle, el que es veia depenia del moment de la

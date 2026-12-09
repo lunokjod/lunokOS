@@ -1,5 +1,5 @@
 2048	2048	0.2.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, fs, sys, time, touch, ui
-about	About	0.5.367	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, fs, sys, ui
+about	About	0.5.368	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, button, console, fs, sys, ui
 agenda	Agenda	0.1.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	alarm, app, console, fs, sys, time, touch, ui
 appinfo	Application Info	0.1.14	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	admin, alarm, app, apps, button, cfg, console, fs, sys, ui
 banner	Banner	0.1.4	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, touch	console, fs, sys, touch, ui
@@ -18,7 +18,7 @@ elise	Elise	0.1.2	m5stack-atom	a2dp	app, a2dp, console, fs, sys
 energy	Energy	0.1.4	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, env	console, power, sensors, sys, time, ui
 files	Files	0.3.6	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	admin, app, apps, button, console, epub, fs, sys, time, touch, ui
 fonts	Fonts	0.3.21	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, console, fs, sys, touch, ui
-gps	GPS	0.1.9	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, gps	admin, cfg, console, gps, sys, time, ui
+gps	GPS	0.1.10	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display, gps	admin, cfg, console, gps, sys, time, ui
 gradient	Gradient	0.1.3	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	sys, ui
 handwrite	Handwrite	0.1.22	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	console, fs, hand, sys, touch, ui
 home_eink	Home	0.4.7	m5stack-atom, m5stack-atom-matrix, m5stack-paper, lilygo-t5s3-epaper-pro, ttgo-t-koala, esp32dev	display	app, apps, console, sys, ui
