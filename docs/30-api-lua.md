@@ -3052,6 +3052,29 @@ Els mètodes:
 - **La capa es tria i es desa** (1.1.31): `look` és la carpeta dels trossos, o sigui que canviar de capa és canviar de carpeta i el que
   el menú d'una app ha de llistar és **el que hi ha a la targeta** —una mirada que no hi és no té cap tros—; la pàgina que la tria la
   desa amb la vista perquè una persona la trobi en tornar (docs/40, docs/45).
+- **Els trossos es toquen i no es trepitgen** (1.1.41, l'amo: *«el mapa surt amb talls, com mal alineat»*): la posició d'un tros és
+  `floor((tx - left) * 256 + 0.5)` i, com que el pas entre dos trossos és exactament 256, **el fraccionari no compta**: dos veïns
+  cauen sempre 256 píxels l'un de l'altre i el dibuix passa d'un a l'altre sense costura. El que ho trencava era **una relliscada a
+  píxel parell** que venia d'un camí ràpid d'una altra primitiva (`image_row`, que copia files senceres) i que **arrodoneix cap a
+  zero**: `-101 % 2` és `-1` i `155 % 2` és `1`, o sigui que el tros de l'esquerra es movia un píxel a la dreta i el de la dreta un
+  a l'esquerra i dos veïns es trepitjaven dos píxels —una osca a la costura i la lletra d'un carrer escrita dues vegades—. Aquest
+  control va per `canvas_bitmap` i no per aquell camí, i el tros va **on l'aritmètica diu, amb la vora senar o parella que toqui**
+  (docs/30, docs/90). El cas `test_the_tiles_of_a_map_are_joined_and_do_not_overlap` ho mesura amb un tros de tinta, un de paper i
+  la columna on es troben.
+- **El tros de la vora es llegeix per la seva columna** (1.1.42, i és la segona meitat del mateix símptoma): el tros de l'esquerra
+  d'una vista **comença en un píxel negatiu** (`px = -68` a la vista del Passeig de Gràcia) i el de dalt en una fila negativa, i el
+  blit (`canvas_bitmap`) els ha de llegir **per la columna i la fila que cauen dins del canvas**. El que feia era retallar contra la
+  caixa de repintat **sense avançar l'origen**: `clip_to_redraw` li deixava `x = 0` i `w = 101` i el blit ho llegia com si el tros
+  comencés a la seva columna zero —o sigui que la primera columna del fitxer anava a la vora del vidre i la resta del tros es
+  desplaçava 155 píxels—. Al vidre es veia el que l'amo va dir: *«el mapa surt amb talls, com mal alineat»*, amb la vora esquerra i
+  la fila de dalt diferents de la resta del mapa. Ara el retall contra el canvas, contra el marc del control i contra el que el
+  control deu **camina també `from_x`/`from_y`**, i el cas `test_the_tile_of_the_edge_is_drawn_from_its_own_column` ho mesura amb un
+  tros de tinta, un forat de paper a la columna 200 i una tira d'un altre to a les sis últimes files (docs/30, docs/90).
+- **El que va damunt del mapa es torna a compondre després del mapa** (1.1.42): `ui.map` és un control amb buffer propi i dibuixar-lo el
+  compon sobre la pàgina —el paper de la càpsula de la cerca hi passa a sobre—, i un control de sobre només es compon quan té càrrega
+  pròpia: una caixa de text que hi hagi a sobre s'ha de tornar a demanar (`caixa:invalidate()`) després de cada `the_map:draw()`, o el
+  que hi havia escrit al vidre desapareix fins que un dit la toca. És el que li passava al nom de la cerca del mapa, que hi era a dins i
+  no es veia (l'amo: *«la caixa de text del mapa no es pot utilitzar»*, docs/30, docs/90).
 - **Els trossos són del sistema**: el cau són trenta trossos descodificats a la memòria que no és el heap (`extra_memory`, el mateix
   que les sessions) i **el comparteixen tots els mapes de totes les apps**; la targeta només es llegeix pel que no hi és, i el que
   s'ha baixat no es borra mai. Un tros que no té la mida del format o que no és `ICS1` no es pinta i no es queda al cau.
@@ -4089,6 +4112,13 @@ end
 - **L'app no mana cap tecla**: cada tecla arriba a la caixa que ha nomenat, la caixa escriu el camp i tot seguit
   avisa amb `on_change(self, text)`. El **13** no és cap lletra: és el `OK`, i la caixa diu `on_enter(self)` i no
   toca el text.
+- **I el 13 d'una caixa d'una línia acaba l'edició i baixa la banda** (1.1.42, l'amo: *«la caixa de text del mapa no es pot
+  utilitzar... escric i <enter> no sembla fer res»*): mentre la banda és a sobre **l'app no rep cap torn** —és la pausa que
+  l'amo va demanar—, o sigui que un `on_enter` que deixava la banda dreta deixava el que l'app hi havia desat **sense cap torn
+  per fer-ne res**: la cerca del mapa només corria quan un dit tancava la banda de casualitat. El 13, doncs, diu `on_enter`,
+  treu el focus i l'`editing` de la caixa, oblida el destí de la banda i la baixa: la pàgina recupera la seva alçada i el torn
+  següent és de l'app (docs/30, docs/50, docs/90). El cas `test_the_enter_of_a_box_of_one_line_tells_the_app` ho mesura amb
+  una app que compta els seus torns.
 - **El focus de la pàgina i el del teclat són el mateix quan hi ha un dit** (0.91.0): un dit sobre una caixa
   l'enfoca (`focused`) i li dona el teclat; un dit sobre un botó enfoca el botó i tanca la banda; un dit fora de tot
   control treu el focus, tanca la banda i oblida el target. **Les caixes de text són objectiu del dit i no del dial**:
@@ -4826,8 +4856,14 @@ ui.present()
 **Una icona amb el nom a sota, en pàgines.** És el control d'un menú de coses: **la marca de la caixa és el que es reconeix
 d'un cop d'ull i el nom és el que ho confirma**, i per això un menú d'apps és una graella i no una llista.
 
-- **La pàgina segueix el cursor**: l'app dona la llista sencera (48 cel·les com a molt) i **no gira mai una pàgina**; el peu
+- **La pàgina segueix el cursor**: l'app dona la llista sencera (**64 cel·les com a molt**) i **no gira mai una pàgina**; el peu
   diu on és (`2 / 3`) en el to `dim`, i el repàs és el mateix d'una llista.
+- **I el sostre és del control i no una atenció de l'app** (1.1.40): `icon_grid_cells` indexa una taula de mesures de
+  `kMaxGridItems` i era l'única de les seves funcions que no hi acotava el número, o sigui que **una graella de quaranta-nou
+  cel·les escrivia fora de la taula** i el comptador de la pàgina que hi havia a sobre quedava a zero: **cap cel·la es
+  col·locava** i el llançador d'una placa amb més de quaranta-vuit apps sortia **en blanc**. Va ser el dia que dues apps més
+  al disc —`contacts` i `energy`, que fins llavors quedava refusada— el van passar (l'amo: *«es penja l'app»*). El sostre és
+  ara **seixanta-quatre** i el número s'acota al principi de la funció, que és el lloc on no es pot oblidar (docs/75, docs/90).
 - **Dos senyals com al calendari**: la cel·la `marked` s'**inverteix** (la caixa de la icona passa a tinta i la marca a
   paper) i la cel·la on és el dial porta **l'anella** dins de la cel·la.
 - **El nom es queda en tinta encara que la cel·la estigui triada**: seu sobre el paper de la pàgina i no dins de la caixa de

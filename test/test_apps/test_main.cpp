@@ -14660,6 +14660,182 @@ void test_the_map_has_the_gear_and_the_layers_boxes(void) {
   storage->remove("/apps/mapgear");
 }
 
+// **ELS TROSSOS ES TOCA I NO ES TREPITGEN** (1.1.41, l'amo: *«el mapa surt amb talls, com mal alineat»*). Two tiles of this control
+// are placed by the same arithmetic —`floor((tx - left) * 256 + 0.5)`— and, because the step between two of them is exactly 256 and
+// integer, the two land 256 pixels apart **whatever the fraction is**. What broke that was a snap to an even pixel that came from
+// a fast path of another primitive (`image_row`, which copies whole rows), and that rounds **toward zero**: `-101 % 2` is `-1` and
+// `155 % 2` is `1`, o sigui que el tros de l'esquerra es movia un píxel a la dreta i el de la dreta un a l'esquerra, i dos veïns
+// es trepitjaven dos píxels. La prova és aquesta: un tros de tinta a l'esquerra, un de paper a la dreta i la columna on es troben
+// **exactament** on diu l'aritmètica, amb una vora senar a posta, que és la que el snap movia (docs/30, docs/90).
+// **El tros de la vora es llegeix per la seva columna i per la seva fila** (1.1.42): the leftmost tile of a view begins at a negative
+// pixel and the top one at a negative row —the arithmetic says so—, and what the glass gets has to be the columns and the rows of the
+// file that fall inside it and not the first ones of it. A tile of plain ink with **one column of paper** and **one band of another
+// level at its bottom rows** says both things at once: the hole has to be fifty-six pixels left of the tile's right edge, and the band
+// has to be on the top rows of the page. L'amo ho va veure al vidre: *«el mapa surt amb talls, com mal alineat»* (docs/30, docs/90).
+void test_the_tile_of_the_edge_is_drawn_from_its_own_column(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "mapedge",
+                           "{\"title\":\"Map edge\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local m = ui.map(540, 400)\n"
+                           "m:place(0, 0)\n"
+                           "m.tiles = fs.data('tiles')\n"
+                           "m.look = 'ink'\n"
+                           "m.buttons = false\n"
+                           "m.search = false\n"
+                           "m.scale = false\n"
+                           "m.credit = false\n"
+                           "m.zoom = 15\n"
+                           "m.lat, m.lon = 41.3874, 2.17005\n"
+                           "local step = 360.0 / 32768 / 256\n"
+                           "local edge, left, top, down\n"
+                           "-- **Una vista amb el tros de l'esquerra fora i el de dalt també** (1.1.42): it is the two edges of the file that a cut\n"
+                           "-- against the canvas and against what the control owes has to walk, and a view in the middle of four tiles has neither.\n"
+                           "for _ = 1, 400 do\n"
+                           "  local cx, cy = m:proj(m.lat, m.lon, 15)\n"
+                           "  left, top = cx - 270 / 256, cy - 200 / 256\n"
+                           "  edge = math.floor((math.floor(left) + 1 - left) * 256 + 0.5)\n"
+                           "  down = math.floor((math.floor(top) - top) * 256 + 0.5)\n"
+                           "  if edge > 150 and edge < 350 and down < -110 and down > -250 then break end\n"
+                           "  m.lon = m.lon + step * 3\n"
+                           "  m.lat = m.lat + 0.00002\n"
+                           "end\n"
+                           "local fx, fy = math.floor(left), math.floor(top)\n"
+                           "-- **La columna 200 és paper i les sis últimes files són un altre to**: the hole says which column of the file arrived and\n"
+                           "-- the band says which row of it did (docs/30, docs/70).\n"
+                           "local rows = {}\n"
+                           "for i = 0, 255 do\n"
+                           "  local level = (i >= 250) and 7 or 0\n"
+                           "  rows[#rows + 1] = string.rep(string.char(level * 17), 100) .. string.char(15 * 16 + level) .. string.rep(string.char(level * 17), 27)\n"
+                           "end\n"
+                           "local one = fs.data(string.format('tiles/ink/15/%d', fx))\n"
+                           "fs.mkdir(one)\n"
+                           "fs.write(string.format('%s/%d.ics', one, fy), 'ICS1' .. string.char(0, 1, 0, 1) .. table.concat(rows))\n"
+                           "local two = fs.data(string.format('tiles/ink/15/%d', fx + 1))\n"
+                           "fs.mkdir(two)\n"
+                           "fs.write(string.format('%s/%d.ics', two, fy), 'ICS1' .. string.char(0, 1, 0, 1) .. string.rep(string.rep(string.char(255), 128), 256))\n"
+                           "console.print(string.format('edge %d down %d fx %d fy %d', edge, down, fx, fy))\n"
+                           "m:invalidate()\n"
+                           "ui.present('gc16')\n"
+                           "console.print(string.format('have %d needed %d', m.have or -1, m.needed or -1))\n"
+                           "console.print('drawn')\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run mapedge");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "drawn"), g_out);
+  const char* at = strstr(g_out, "edge ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(at, g_out);
+  int edge = 0;
+  int down = 0;
+  int fx = 0;
+  int fy = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(at, "edge %d down %d fx %d fy %d", &edge, &down, &fx, &fy), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(fx > 0 && fy > 0, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(down <= -110 && down >= -250, g_out);
+  // La fila del to de dalt (les sis últimes del tros) i una de la tinta: totes dues dins del canvas amb aquesta vista.
+  const int y_hi = down + 252;
+  const int y_lo = 4;
+  TEST_ASSERT_TRUE_MESSAGE(y_hi > 2 && y_hi < 396, g_out);
+  // **La vora del tros, mesurada al vidre** i no endevinada: l'últim píxel de tinta de la fila.
+  int last_ink = -1;
+  for (int x = 0; x < 540; ++x) {
+    if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y_lo)) == 0) last_ink = x;
+  }
+  char line[160];
+  snprintf(line, sizeof(line), "no tile of the edge is on the glass: the arithmetic says its edge at %d and the last ink is %d",
+           edge, last_ink);
+  TEST_ASSERT_TRUE_MESSAGE(last_ink > 120, line);
+  // **El forat de paper de la columna 200**: 56 píxels a l'esquerra de la vora del tros, que és el que diu que el fitxer s'ha
+  // llegit per la seva columna i no per la primera.
+  const int hole = last_ink + 1 - 56;
+  snprintf(line, sizeof(line), "the column of paper of the edge tile is not 56 left of its edge (hole %d, measured edge %d, arithmetic edge %d)",
+           hole, last_ink + 1, edge);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(hole), static_cast<uint16_t>(y_lo)), line);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(hole - 1), static_cast<uint16_t>(y_lo)), "the ink left of the hole is not ink");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(hole + 1), static_cast<uint16_t>(y_lo)), "the ink right of the hole is not ink");
+  // **I les sis últimes files del fitxer**, que són la tira de to 7 del damunt del canvas.
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(7, page_level(static_cast<uint16_t>(last_ink - 60), static_cast<uint16_t>(y_hi)),
+                                  "the last rows of the edge tile are not the top rows of the page");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(last_ink + 40), static_cast<uint16_t>(y_lo)),
+                                  "the next tile is not its own paper");
+  close_any_app();
+  storage->remove("/apps/mapedge/app.lua");
+  storage->remove("/apps/mapedge/manifest.json");
+  storage->remove("/apps/mapedge");
+}
+
+void test_the_tiles_of_a_map_are_joined_and_do_not_overlap(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "maptiles",
+                           "{\"title\":\"Map tiles\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local m = ui.map(540, 400)\n"
+                           "m:place(0, 0)\n"
+                           "m.tiles = fs.data('tiles')\n"
+                           "m.look = 'ink'\n"
+                           "m.buttons = false\n"
+                           "m.search = false\n"
+                           "m.scale = false\n"
+                           "m.credit = false\n"
+                           "m.zoom = 15\n"
+                           "m.lat, m.lon = 41.3874, 2.17005\n"
+                           "-- **La vora del segon tros es busca senar** (1.1.41): it is the odd one that the old snap moved in the\n"
+                           "-- other direction than its neighbour, and one pixel of the world is 360/32768/256 degrees here.\n"
+                           "local step = 360.0 / 32768 / 256\n"
+                           "local edge, left, top\n"
+                           "for _ = 1, 3 do\n"
+                           "  local cx, cy = m:proj(m.lat, m.lon, 15)\n"
+                           "  left, top = cx - 270 / 256, cy - 200 / 256\n"
+                           "  edge = math.floor((math.floor(left) + 1 - left) * 256 + 0.5)\n"
+                           "  if edge % 2 ~= 0 then break end\n"
+                           "  m.lon = m.lon + step\n"
+                           "end\n"
+                           "-- **Un tros de tinta i el següent de paper**, escrits com els baixa la pàgina (docs/46, docs/70).\n"
+                           "local fx, fy = math.floor(left), math.floor(top)\n"
+                           "local down = math.floor((fy - top) * 256 + 0.5)\n"
+                           "local one = fs.data(string.format('tiles/ink/15/%d', fx))\n"
+                           "fs.mkdir(one)\n"
+                           "fs.write(string.format('%s/%d.ics', one, fy), 'ICS1' .. string.char(0, 1, 0, 1) .. string.rep(string.char(0), 32768))\n"
+                           "local two = fs.data(string.format('tiles/ink/15/%d', fx + 1))\n"
+                           "fs.mkdir(two)\n"
+                           "fs.write(string.format('%s/%d.ics', two, fy), 'ICS1' .. string.char(0, 1, 0, 1) .. string.rep(string.char(255), 32768))\n"
+                           "console.print(string.format('edge %d down %d', edge, down))\n"
+                           "m:invalidate()\n"
+                           "ui.present('gc16')\n"
+                           "console.print('drawn')\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run maptiles");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "drawn"), g_out);
+  const char* at = strstr(g_out, "edge ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(at, g_out);
+  int edge = 0;
+  int down = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(at, "edge %d down %d", &edge, &down), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(edge > 8 && edge < 532, g_out);
+  // **La fila que es mira és la del tros de debò** (1.1.41): the tile starts at `down` and it can begin above the canvas, so the
+  // line of the check is the middle of what a person would see of it.
+  const int first = (down > 0) ? down : 0;
+  const int last = (down + 255 < 399) ? down + 255 : 399;
+  TEST_ASSERT_TRUE_MESSAGE(last - first > 8, g_out);
+  const uint16_t y = static_cast<uint16_t>(first + (last - first) / 2);
+  // **L'última columna del tros de tinta és tinta i la primera del de paper és paper**: a seam of the old code moved the boundary
+  // one way or the other, and both of these lines say so (docs/30, docs/90).
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(edge - 1), y), "the ink tile does not reach the edge");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(edge), y), "the paper tile starts before its edge");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(edge + 1), y), "the paper tile is not paper");
+  close_any_app();
+  storage->remove("/apps/maptiles/app.lua");
+  storage->remove("/apps/maptiles/manifest.json");
+  storage->remove("/apps/maptiles");
+}
+
 // **El que va damunt dels trossos es pinta**: la gota del lloc que la cerca ha trobat i la línia del carrer, que són el que fa que el mapa
 // digui **on** i no només que hi és. Sense trossos el paper és blanc, o sigui que la tinta que es llegeix és la dels dibuixos de sobre
 // (docs/30, docs/40, docs/90).
@@ -15342,14 +15518,18 @@ void test_the_caret_keeps_blinking_while_the_box_has_the_focus(void) {
                            // la banda és a sobre, o sigui que el que el cas compta són els pintats del vidre (docs/30, docs/90).
                            "while true do sys.delay(100):await() end\n"));
 
-  pump_captured(5400, g_out, sizeof(g_out), "run settle");
-  // **Sis i no set, i el setè no és l'últim**: el parpelleig és de **vuit-cents cinquanta mil·lisegons** des de la 0.189.34 —el
-  // número és un ajust, `cfg cursor delay`, i no un cursor—, o sigui que en cinc segons i mig de rellotge hi caben sis
-  // voltes i la setena no hi arriba. El cas demanava les vuit d'un període de sis-cents cinquanta (docs/30, docs/90).
+  // **Set segons de rellotge i no cinc i mig** (1.1.40): the blink is **eight hundred and fifty milliseconds** since 0.189.34
+  // —the number is a setting, `cfg cursor delay`, and not a cursor—, i el cas comptava les voltes d'una finestra de cinc mil
+  // quatre-cents que **depèn de quan cau la primera**: set hi caben si arrenca al primer terç de segon i sis si no, i la
+  // màquina decidia el resultat d'un cas sobre el nucli —aquí la primera volta hi cau i el cas era vermell sempre, sol i
+  // enmig de la suite—. Amb set segons les voltes són vuit o nou i **un cursor que s'atura a la sisena no hi arriba**, que és
+  // el que el cas va trobar el 0.179.61; i un període de sis-cents en donaria onze, o sigui que el número encara diu el que ha
+  // de dir (docs/30, docs/90).
+  pump_captured(7000, g_out, sizeof(g_out), "run settle");
   // **I es compta al vidre** (1.1.37): cada volta és un `du` de la caixa del cursor, i la pàgina d'aquesta app no en té cap
   // altre —el que no parpelleja puja amb el `gc16` del present d'abans—.
   const int blinks = count_of(g_out, "mode 1 du (page)");
-  TEST_ASSERT_EQUAL_INT_MESSAGE(6, blinks, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(blinks == 8 || blinks == 9, g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app ended instead of waiting under the band");
   kernel::shell::close_app();
   pump_turns(20);
@@ -16719,6 +16899,61 @@ void test_a_menu_bar_answers_with_the_title_and_the_entry(void) {
   opts.touch = false;
   emu::set_options(opts);
   kernel::boot(hal::platform());
+}
+
+// **The enter of a box of one line is the app's and it lets the app run** (1.1.42): `ui_keyboard_typed(13)` on a box that is not
+// multiline ends the edition in `on_enter(self)`, leaves the text alone **and takes the band down**, because while the band is up the
+// app does not get its turns —the owner asked for that pause— and an app that is told something with the band standing has nothing to do
+// it with. L'amo: *«la caixa de text del mapa no es pot utilitzar... escric i <enter> no sembla fer res»* (docs/30, docs/50, docs/90).
+void test_the_enter_of_a_box_of_one_line_tells_the_app(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "enterbox",
+                           "{\"title\":\"Enter box\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local box = ui.textbox(400, 56)\n"
+                           "box:place(20, 100)\n"
+                           "local told = false\n"
+                           "box.on_enter = function(self)\n"
+                           "  console.print('enter ' .. (self.text or '-'))\n"
+                           "  told = true\n"
+                           "end\n"
+                           "local kb = ui.keyboard()\n"
+                           "kb.target = box\n"
+                           "kb:show()\n"
+                           "ui.present('gc16')\n"
+                           "while true do\n"
+                           "  sys.delay(50):await()\n"
+                           "  if told then\n"
+                           "    told = false\n"
+                           "    console.print('ran after the enter')\n"
+                           "  end\n"
+                           "end\n"));
+  pump_captured(200, g_out, sizeof(g_out), "run enterbox");
+  capture_begin();
+  pump_turns(40);
+  // **La banda és a sobre i l'app no gira**: the pause is the reason the enter has to take the band down, so the case says it too.
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the band did not come up for the box");
+  const char* before = strstr(g_out, "ran after the enter");
+  TEST_ASSERT_NULL_MESSAGE(before, "the app ran while the band was up");
+  luabind::ui_keyboard_typed('a');
+  pump_turns(20);
+  luabind::ui_keyboard_typed('b');
+  pump_turns(20);
+  luabind::ui_keyboard_typed(13);
+  pump_turns(60);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "enter ab"), g_out);
+  // **I el que ve després del 13 és un torn de l'app**: a band that stayed would leave the name in the app's hand for ever (docs/30).
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(), "the band stayed up after the enter of a box of one line");
+  const char* enter_at = strstr(g_out, "enter ab");
+  TEST_ASSERT_NOT_NULL_MESSAGE(enter_at, g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(enter_at, "ran after the enter"), g_out);
+  storage->remove("/apps/enterbox/app.lua");
+  storage->remove("/apps/enterbox/manifest.json");
+  storage->remove("/apps/enterbox");
 }
 
 // **A box of several lines takes the finger and the enter key**: the finger puts the caret on the letter it is on, the
@@ -25115,6 +25350,8 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen);
   RUN_TEST(test_the_cross_of_the_map_empties_the_search);
   RUN_TEST(test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses);
+  RUN_TEST(test_the_tile_of_the_edge_is_drawn_from_its_own_column);
+  RUN_TEST(test_the_tiles_of_a_map_are_joined_and_do_not_overlap);
   RUN_TEST(test_the_energy_app_does_not_ask_for_the_air_sensor);
   RUN_TEST(test_the_sky_page_says_why_it_has_no_position);
   RUN_TEST(test_the_map_answers_what_a_finger_hits_and_moves_the_world);
@@ -25146,6 +25383,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_menu_skips_the_option_the_app_hid);
   RUN_TEST(test_a_picker_picks_the_value_the_finger_pressed);
   RUN_TEST(test_a_menu_bar_answers_with_the_title_and_the_entry);
+  RUN_TEST(test_the_enter_of_a_box_of_one_line_tells_the_app);
   RUN_TEST(test_a_box_of_lines_types_and_the_enter_writes_a_break);
   RUN_TEST(test_a_selector_opens_the_list_the_app_puts_up);
   RUN_TEST(test_the_cross_of_a_notice_dismisses_the_newest);

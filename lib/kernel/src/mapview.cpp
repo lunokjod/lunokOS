@@ -695,10 +695,13 @@ bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed) {
     for (int32_t tx = first_x; tx <= last_x; ++tx) {
       int32_t col = tx % side;
       if (col < 0) col += side;
-      int32_t px = static_cast<int32_t>(floor((tx - left) * kTileSide + 0.5));
-      // **Un tros comença en un píxel parell**: the painter copies a picture that lands on an even pixel as whole rows
-      // (docs/30, docs/75).
-      px -= px % 2;
+      // **El tros va on l'aritmètica diu i enlloc més** (1.1.41): the tile was snapped to an even pixel because a picture that
+      // lands on one is copied a row at a time (`image_row`, docs/30, docs/75) — però aquest tros no va per aquell camí (va per
+      // `canvas_bitmap`, que és píxel a píxel), i el que feia la relliscada era **arrodonir cap a zero**: `-101 % 2` és `-1` i
+      // `155 % 2` és `1`, o sigui que el tros de l'esquerra es movia un píxel a la dreta i el de la dreta un a l'esquerra, i dos
+      // veïns es trepitjaven dos píxels. Al vidre es veia com el que l'amo va dir: *«el mapa surt amb talls, com mal alineat»* —
+      // una osca a cada costura i la lletra d'un carrer escrita dues vegades (docs/30, docs/90).
+      const int32_t px = static_cast<int32_t>(floor((tx - left) * kTileSide + 0.5));
       const int32_t py = static_cast<int32_t>(floor((ty - top) * kTileSide + 0.5));
       ++needed;
       const uint8_t* bits = tile_bits(folder, view.look, view.zoom, static_cast<uint32_t>(col), static_cast<uint32_t>(ty));

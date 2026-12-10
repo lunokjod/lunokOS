@@ -490,6 +490,13 @@ local function paint_the_map()
   if the_map == nil then return end
   sync_the_map()
   the_map:draw()
+  -- **El que va damunt del mapa es compon una altra vegada** (1.1.42): the map is a control with a buffer of its own, i dibuixar-lo el
+  -- compon sobre la pàgina, que vol dir que el paper de la càpsula tapa el que hi havia a sobre: la caixa de la cerca i la llista de
+  -- respostes només es componen quan tenen càrrega pròpia, o sigui que després del mapa s'han de tornar a demanar o el nom que la
+  -- persona ha escrit s'esborra del vidre (l'amo: *«la caixa de text del mapa no es pot utilitzar»*, amb la caixa buida i el nom dins
+  -- —`self.text` el té i la cerca el fa servir—, docs/30, docs/90).
+  if search_box ~= nil then search_box:invalidate() end
+  if results_list ~= nil then results_list:invalidate() end
   have, needed = the_map.have or 0, the_map.needed or 0
   if needed == have then said = '' end
 end
@@ -1347,6 +1354,9 @@ local function build_the_search()
   end
   box.on_enter = function(self) search_wanted = self.text or '' end
   box:place(boxes.search.x, boxes.search.y)
+  box.text = search_text
+  box.cursor = #search_text
+  box:invalidate()
   search_box = box
 end
 

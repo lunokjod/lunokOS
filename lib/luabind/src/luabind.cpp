@@ -99,9 +99,10 @@ const uint8_t kMaxMenuBarEntries = 16;
 // `+N`, because a notice that disappears without saying so is a notice somebody has lost (docs/30, docs/90).
 const uint8_t kMaxNotifications = 3;
 
-// **Forty-eight cells in a grid**: a launcher of this glass shows twelve or sixteen at a time and the app hands over the whole
-// list —the page follows the cursor— so this is the ceiling of a page and a half (docs/30, docs/90).
-const uint8_t kMaxGridCells = 48;
+// **Sixty-four cells in a grid**: a launcher of this glass shows twelve at a time and the app hands over the whole list —the page
+// follows the cursor— so this is the ceiling of five pages, and it is `kMaxGridItems` of the kernel and not a number of its own
+// (1.1.40: the two were forty-eight and a launcher of fifty apps fell off the end of the table, docs/30, docs/90).
+const uint8_t kMaxGridCells = 64;  // the same number as `kernel::ui::kMaxGridItems`, and the test of the grid says so
 
 // Names used inside the registry. None of this is visible to an app.
 const char kPromiseMeta[] = "lunokOS.Promise";
@@ -19296,6 +19297,15 @@ void ui_keyboard_typed(int code) {
     // one it is by its marker, and the key means in the text what the letter `\n` means. A box of one line still ends the
     // edition with it, which is what the app hears at `on_enter` (docs/30, docs/90).
     ui_call_hook(g_state, object, "on_enter", false, false);
+    // **I acabar l'edició vol dir que la banda baixa** (1.1.42): the app does not run its turns while the band is up —the owner
+    // asked for that pause with those words, *«quan el teclat o un panell desplegable del sistema estan funcionant, l'app està en
+    // pausa»*—, so an enter that left the band standing left what `on_enter` had just kept in the app's hand **with no turn to do
+    // anything with it**: the box of the map typed the name, the app heard it inside a call and the search only ran when a finger
+    // happened to close the band. L'amo: *«la caixa de text del mapa no es pot utilitzar... escric i <enter> no sembla fer res»*.
+    // The band goes, the page gets its height back and the next turn of the app is its own (docs/30, docs/50, docs/90).
+    ui_take_the_focus_from(g_state, object);
+    ui_keyboard_forget_target(g_state);
+    ui_keyboard_hide();
     lua_settop(g_state, top);
     return;
   }

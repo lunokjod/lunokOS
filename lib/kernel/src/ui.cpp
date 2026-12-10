@@ -1294,10 +1294,14 @@ void put_rect(Canvas& canvas, int32_t x, int32_t y, int32_t w, int32_t h, uint8_
 // **A block of pixels into a canvas** (0.133.0, docs/46 D4): the same nibble-per-pixel the decoder of `lib/img`
 // hands out, copied row by row and cut at the canvas and at what the control owes. A picture drawn on a page is a
 // **copy** and not a conversion, which is the whole reason this is thirty lines and not a second reader.
+//
+// **I el que es retalla per l'esquerra avança la columna del dibuix** (1.1.42): the cut against the canvas and against what the control
+// owes is a cut of the picture's own first columns, so the source has to go with it or the picture is read from its first column and
+// lands somewhere else —the leftmost tile of a map, which begins outside the canvas, was drawn from its column zero and its streets did
+// not meet their neighbours—. L'amo: *«el mapa surt amb talls, com mal alineat»* (docs/30, docs/90).
 void put_bitmap(Canvas& canvas, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* bits,
                 int32_t stride, bool dark) {
   if (bits == nullptr || w <= 0 || h <= 0) return;
-  if (!clip_to_redraw(canvas, x, y, w, h)) return;
 
   int32_t from_x = 0;
   int32_t from_y = 0;
@@ -1315,6 +1319,40 @@ void put_bitmap(Canvas& canvas, int32_t x, int32_t y, int32_t w, int32_t h, cons
   }
   if (x + width > canvas.width) width = canvas.width - x;
   if (y + height > canvas.height) height = canvas.height - y;
+  // **El marc del control** (docs/90): the same cut, and the same walk of the source.
+  if (canvas.clipped) {
+    if (x < canvas.clip_x) {
+      from_x += canvas.clip_x - x;
+      width -= canvas.clip_x - x;
+      x = canvas.clip_x;
+    }
+    if (y < canvas.clip_y) {
+      from_y += canvas.clip_y - y;
+      height -= canvas.clip_y - y;
+      y = canvas.clip_y;
+    }
+    if (x + width > canvas.clip_x1) width = canvas.clip_x1 - x;
+    if (y + height > canvas.clip_y1) height = canvas.clip_y1 - y;
+    if (width <= 0 || height <= 0) return;
+  }
+  // **I el que el control deu**: what is outside the redraw box was not asked for, but the pixels inside are the picture's own
+  // columns and not the first ones of it.
+  if (canvas.in_draw) {
+    const int32_t right = canvas.redraw_x + canvas.redraw_w;
+    const int32_t bottom = canvas.redraw_y + canvas.redraw_h;
+    if (x < canvas.redraw_x) {
+      from_x += canvas.redraw_x - x;
+      width -= canvas.redraw_x - x;
+      x = canvas.redraw_x;
+    }
+    if (y < canvas.redraw_y) {
+      from_y += canvas.redraw_y - y;
+      height -= canvas.redraw_y - y;
+      y = canvas.redraw_y;
+    }
+    if (x + width > right) width = right - x;
+    if (y + height > bottom) height = bottom - y;
+  }
   if (width <= 0 || height <= 0) return;
 
   for (int32_t row = 0; row < height; ++row) {
@@ -7589,6 +7627,11 @@ const Canvas* grid_child(const Canvas& grid, int32_t which) {
 
 GridCells icon_grid_cells(const Canvas& grid, const GridItem* items, uint8_t count, uint8_t index,
                           uint8_t columns, uint8_t scale, uint8_t lines) {
+  // **A grid holds `kMaxGridItems` cells and the list below is that size** (1.1.40): every caller capped the count and this one
+  // did not, o sigui que un llaçador amb quaranta-nou apps —una més que el sostre— escrivia el sostre d'una cel·la de més a
+  // sobre de `height_of[48]`, i el que s'hi trobava era el comptador de la pàgina: `on_page` sortia zero i **cap cel·la es
+  // col·locava**, que és la pàgina en blanc que l'amo va veure (docs/30, docs/75, docs/90).
+  if (count > kMaxGridItems) count = kMaxGridItems;
   GridCells cells = {};
   const font::Face& face = face_of(grid.face);
   const int32_t width = static_cast<int32_t>(grid.width);

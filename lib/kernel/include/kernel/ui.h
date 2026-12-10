@@ -998,7 +998,7 @@ bool notification_bar_close_at(int16_t slot, uint8_t shown, uint16_t total, uint
 // bitmap of its own and an app that wants a real picture has `ui.image` for a canvas of its own. `marked` is the cell that is
 // chosen and it is inverted; the cell the dial is on wears the ring. **The page follows the cursor**, so a grid never sits on
 // a page where the cell a person is on is not.
-const uint8_t kMaxGridItems = 48;
+const uint8_t kMaxGridItems = 64;
 const int32_t kGridLeastCell = 96;
 
 struct GridItem {

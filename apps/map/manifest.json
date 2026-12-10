@@ -1,7 +1,7 @@
 {
   "title": "Map",
   "author": "@lunokjod",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "entry": "map.lua",
   "icon": "res/icon.png",
   "boards": ["lilygo-t5s3-epaper-pro"],
