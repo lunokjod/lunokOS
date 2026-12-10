@@ -191,6 +191,11 @@ end
 -- magnitude the board can measure**, in the order of its ids, que és el que l'app pot saber sense preguntar de quin xip ve
 -- (docs/30, docs/50). El que no respon no deixa una fila buida.
 local function body_lines()
+  -- **El que la placa té, preguntat aquí** (1.1.35, i era un global que no existia): la fila de les parts llegeix `sys.caps()` i
+  -- el nom l'havia de tenir a la mà; sense aquesta línia la pàgina petava amb `attempt to index a nil value (global 'caps')` a la
+  -- primera pintada, que és el que el cas de l'Energy va ensenyar quan l'app va poder córrer en una placa que no fos el Paper
+  -- (docs/30, docs/50).
+  local caps = sys.caps() or {}
   local lines = {}
   local function row(name, value)
     if value == nil or value == '' then return end

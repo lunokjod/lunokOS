@@ -1471,8 +1471,17 @@ void poll() {
   // goes (docs/30, docs/50).
 #if LUNOK_GLASS
   const bool the_card_is_out = panel::open() || panel_low::open();
+  // **I LA BANDA DEL TECLAT TAMPOC NO DEIXA CÓRRER L'APP** (l'amo: *«Quan el teclat o un panell desplegable del sistema
+  // estàn funcionant, l'app està en PAUSA»*, i el dia que es va fer: *«pausa dura, només s'actualitza la caixa de text»*).
+  // The band is the system's and so is every pixel it puts on the glass, o sigui que un torn de l'app sota la banda és un
+  // torn que no ha demanat ningú —i una app que anima es passaria la vida pintant sota una persona que està escrivint—.
+  // El que continua passant mentre la banda és a sobre: les tecles (que són del nucli i escriuen a la caixa), el bloc del
+  // cursor que parpelleja, la caixa que es repinta amb el que hi ha escrit i `on_resize`, que és una crida del sistema amb
+  // la coroutine suspesa i no un torn (docs/30, docs/90).
+  const bool the_band_is_up = ui::keyboard_visible();
 #else
   const bool the_card_is_out = false;
+  const bool the_band_is_up = false;
 #endif  // LUNOK_GLASS
 
   // A sleep an app asked for happens here, between turns, with the app's coroutine
@@ -1503,7 +1512,9 @@ void poll() {
   // The app gets its turn after the events and the console, so a byte that has
   // just arrived is already queued when it wakes up. **And it does not get it while the card of the system is out**
   // (0.179.42, the pause above): the coroutine waits, the hooks wait, and the page under the card is left as it was.
-  if (!the_card_is_out) shell::poll_app();
+  // **Ni mentre la banda del teclat és a sobre**: the band is a page of the system as much as the card is, i una app que
+  // segueix girant sota ella és una app gastant la placa per a ningú (l'amo: *«l'app està en PAUSA»*, docs/30, docs/90).
+  if (!the_card_is_out && !the_band_is_up) shell::poll_app();
   // **I la sessió del cable, que tanca sola** (0.190.184): five minutes without a byte is a person who is not there, and the session closing
   // is what lets the chip sleep again (docs/30, docs/60).
   shell::poll_idle();

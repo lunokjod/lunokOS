@@ -650,6 +650,50 @@ static void test_the_icons_have_the_ink_the_bar_places_them_by() {
   TEST_ASSERT_EQUAL_INT_MESSAGE(26, bottom - top + 1, "the figure of the battery");
 }
 
+// **El llamp i les barres són el mateix dibuix fet de dues maneres** (0.189.56, l'amo: *«Quan el dispositiu carregui vull que
+// l'icona de la batería es vegi amb un llamp al mig, sense cárrega perque el llamp es vegi bé»*). El que una persona pot
+// comprovar al vidre és que una placa que s'està omplint **no ensenya cap nivell** —ni el ple— i que una cel·la buida
+// ensenya el llamp igualment. La figura va en una caixa tota seva al mig del vidre, i la caixa s'esborra abans de cada
+// dibuix, perquè unes barres i un llamp no es treuen la tinta l'un a l'altre.
+static int battery_ink(int level, bool charging) {
+  const uint16_t at_x = 300;
+  const uint16_t at_y = 300;
+  for (uint16_t y = at_y - 2; y < at_y + kernel::bar_icons::kBatteryH + 2; ++y) {
+    for (uint16_t x = at_x - 2; x < at_x + kernel::bar_icons::kBatteryW + 2; ++x) glass().pixel(x, y, 15);
+  }
+  kernel::bar_icons::battery(glass(), at_x, at_y, level, charging);
+  int ink = 0;
+  for (uint16_t y = at_y; y < at_y + kernel::bar_icons::kBatteryH; ++y) {
+    for (uint16_t x = at_x; x < at_x + kernel::bar_icons::kBatteryW; ++x) {
+      if (glass().level_at(x, y) == 0) ++ink;
+    }
+  }
+  return ink;
+}
+
+static void test_a_cell_that_is_filling_is_a_bolt_and_not_a_level() {
+  boot_with_a_panel();
+  // The box, the four walls and the nub, which no level and no bolt touches: it is the floor of every count below.
+  const int box = battery_ink(0, false);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, box, "a figure with no charge drew no box");
+
+  // **Amb el cable a dins i la cel·la buida, el llamp hi és**: és el cas que veu una persona que endolla una placa a punt
+  // d'apagar-se, i la regla diu que el nivell no es dibuixa mentre la placa s'alimenta.
+  const int bolt = battery_ink(0, true);
+  TEST_ASSERT_GREATER_THAN_MESSAGE(box, bolt, "the bolt of a board that is being fed was not drawn");
+
+  // **I el nivell no es pinta a sota**: els cinc nivells donen exactament la mateixa figura (a bolt over four bars is a
+  // stain, the paper project, 28/10).
+  for (int level = 1; level <= 4; ++level) {
+    TEST_ASSERT_EQUAL_INT_MESSAGE(bolt, battery_ink(level, true), "the level was drawn under the bolt");
+  }
+
+  // **I a l'inrevés**: una placa que va amb la seva cel·la pinta barres —una cel·la buida és la caixa i res més, i quatre
+  // barres són molt més tinta que el llamp—, que és el que fa que aquest cas no passi amb un dibuix que és sempre un llamp.
+  TEST_ASSERT_GREATER_THAN_MESSAGE(box, battery_ink(1, false), "one bar of a board on its own cell was not drawn");
+  TEST_ASSERT_GREATER_THAN_MESSAGE(bolt, battery_ink(4, false), "four bars were not more ink than the bolt");
+}
+
 int main(int argc, char** argv) {
   (void)argc;
   (void)argv;
@@ -672,6 +716,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_whole_glass_turns_with_the_page);
   RUN_TEST(test_a_bar_booted_before_the_charge_was_known_fills_it_in);
   RUN_TEST(test_the_icons_have_the_ink_the_bar_places_them_by);
+  RUN_TEST(test_a_cell_that_is_filling_is_a_bolt_and_not_a_level);
   RUN_TEST(test_an_alarm_puts_the_bell_on_the_strip);
   return UNITY_END();
 }

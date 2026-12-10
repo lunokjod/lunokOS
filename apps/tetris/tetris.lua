@@ -225,6 +225,13 @@ end
 -- purpose— i fins ara una alarma que apartava la pàgina matava la demostració i la tornava a començar. El pou i els números del CPU van a la
 -- **sessió `state`**, que és el que fa tornar la pàgina com era i s'esborra a cada arrencada de debò (l'amo: *«Revisa la resta d'apps per si
 -- tenen el mateix problema, per exemple Tetris»*, docs/30, docs/45).
+--
+-- **I `cellAt` es declara més avall, a la secció del pou** (0.1.11): aquesta funció es va escriure abans que el pou tingués
+-- el seu lector i el nom no hi era a l'abast, o sigui que es compilava com un **global** que no existeix i el desament de la
+-- demostració petava amb «attempt to call a nil value (global 'cellAt')» cada cop que el sistema apartava la pàgina amb la
+-- demostració en marxa —el botó de pausa, una alarma, `on_close`— i el que es veia al vidre era la pàgina de l'error.
+-- La declaració de debò és més avall, a la secció del pou; aquesta només fa que el nom existeixi des d'aquí.
+local cellAt
 local function save_state()
   local block = the_state()
   if block == nil then return false end
@@ -277,7 +284,10 @@ end
 -- ---------------------------------------------------------------- the well
 
 local function idx(col, row) return (row - 1) * Cols + col end
-local function cellAt(col, row)
+-- **La declaració de debò d'aquest nom** (0.1.11): el `local` de més amunt, el que hi ha damunt de `save_state`, només el fa
+-- existir; aquesta li dóna el cos. Una declaració amb `local` aquí tornaria a fer ombra al nom i el desament de la demostració
+-- tornaria a llegir un global buit.
+cellAt = function(col, row)
   if col < 1 or col > Cols or row < 1 or row > Rows then return nil end
   return well[idx(col, row)]
 end

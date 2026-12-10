@@ -245,7 +245,7 @@ dita al fitxer i no un oblit.
 | `appinfo`, `battery`, `clock`, `meteo` | **el que la seva pàgina és**: `appinfo` la pestanya i el detall obert (`page`, `focus`, `marked`), `battery` el cercle i prou —**la finestra del gràfic és una preferència i viu a `fs.data`**, que és la línia que separa la forma del gust—, `clock` la pestanya dels quatre fulls, el cercle i la fila triada (`tab`, `focus`, `marked`), i `meteo` el focus dels tres botons de la finestra —**la finestra triada i el registre de mostres són a `fs.data`**, i el registre no és forma sinó història— |
 | `minesweeper` | `flag` = el commutador de la franja, que és què vol dir un toc en aquesta pàgina; **el camp no hi és**, que una partida és dada i viu a `fs.data('game.txt')` (0.190.76) |
 | `stats` | `tab` (quina de les cinc vistes era al vidre) i `page` (la de la llista, quan la vista en té). **Els comptadors no hi són**: són el que el nucli ha mesurat, no una cosa que la persona va deixar, i la pàgina es torna a llegir en obrir la pestanya (0.192.36). **I la finestra de la pestanya Load sí que s'ha de tornar a trobar** (0.192.60, l'amo: *«Usa session state per guardar l'historial entre sortir i tornar a l'app»*): viu en una **sessió pròpia** (`sys.session('load', 4096)`, una línia `ms pct mem` per mostra, cent vuitanta-una mostres = mitja hora) i no a `state` —una història és una caché i no la forma de la vista—, amb un `tick` d'un minut que en pren una mentres la placa és desperta i la pestanya no és al vidre |
-| `files` | `path` (la carpeta on era, amb el nom del muntatge a dins) i `page` (la pàgina d'aquella carpeta); **la tria no hi és** —una tria és una cosa que una persona està fent i la fila on era pot no existir quan la pàgina torna— i **els fitxers amagats tampoc**: són una decisió sobre mirar i viuen a `/cfg/files/settings.txt` (0.190.257) |
+| `files` | `path` (la carpeta on era, amb el nom del muntatge a dins) i `page` (la pàgina d'aquella carpeta); **la tria no hi és** —una tria és una cosa que una persona està fent i la fila on era pot no existir quan la pàgina torna— i **els fitxers amagats tampoc**: són una decisió sobre mirar i viuen a `/cfg/files/settings.txt` (0.190.257). **La targeta de `File → Details` tampoc no hi és**: és una pregunta que es llegeix i es tanca, i no una forma del vidre (0.3.7) |
 | `password` | **res**: s'obre sempre tancada i la vista que hi ha darrere del pany no és una vista que es pugui tornar —la clau viu en un `local` i mor amb la màquina, i un bloc amb el camí d'una entrada oberta seria un bloc que diu què mirava qui va tenir el vault obert—. **I el vault tampoc no és forma ni dada d'aquesta app**: és un fitxer de la targeta amb el seu nom (0.190.258) |
 | `gps` | **res**: la pàgina és un instrument i ensenya el que el cel diu ara mateix, o sigui que no hi ha cap forma que una persona deixi enrere. El commutador de l'hora no és seu —viu a Settings→Clock i a `/cfg`— i el receptor només s'apaga en tancar si el sistema no el necessita (0.192.63) |
 | `bthid` | `page`: quina de les dues pàgines del ratolí era al vidre |
@@ -265,7 +265,8 @@ dita al fitxer i no un oblit.
 | `picross` | `picture` (el dibuix) i `sel` (la cel·la amb el cercle) |
 | `snake` | `paused` i, quan la partida és la demo de la CPU, `cells`, `food`, `dir`, `score`, `cpu`, `over` i `why` (el motiu d'un final, tallat a la primera línia) (0.1.7) |
 | `sudoku` | `sel` (la cel·la) i `pencil` (si les notes estan enceses) |
-| `tetris` | `paused` i, quan la partida és la demo, `game` (punts, línies, nivell i la peça que ve) i `well` (el pou) (0.1.9) |
+| `tetris` | `paused` i, quan la partida és la demo, `game` (punts, línies, nivell i la peça que ve) i `well` (el pou) (0.1.9; el desament de la demo no podia veure el pou fins a la 0.1.11, docs/30) |
+| `contacts` | `folder` (l'etiqueta oberta, buida a l'arrel), `page` de la llista i `focus` = el **nom** de la fila amb el cercle; **els contactes no hi són** —són un fitxer de `data/` de l'app i el disc és l'única veritat— (0.1.0) |
 | `weather` | `page`, `focus`, `appid` i `lat`/`lon` (el lloc); **les respostes i l'historial són a `fs.data`** |
 | `2048`, `brokenapp`, `camera_on_demand`, `device_lock`, `elise`, `luaperf`, `rainbow`, `speaker`, `tones` | **res**: nou apps que no tenen cap control amb cercle ni cap pàgina que tornar (les setze cel·les del 2048 són la partida, `rainbow` no té ni `ui`, `brokenapp` és un full de set botons que no recorda res, el pany és una pàgina que es tanca sola, `luaperf` és un instrument de mesura, `elise` toca una melodia i prou, `speaker` i `tones` no tenen pàgina —la clau de la càmera, a `camera_on_demand`, viu a `fs.data` perquè ha de sobreviure a un reinici—). Un bloc buit seria un kilobyte per no dir res |
 
@@ -582,12 +583,13 @@ Portades i viatjant avui, **dinou** (`home_eink` va a part, a sota):
 | `2048` | `2048` | 0.2.4 |
 | `Life` | `life` | 0.1.6 |
 | `Battery` | `battery` | 0.1.5 |
-| `Energy` | `energy` | 0.1.0 |
+| `Energy` | `energy` | 0.1.5 |
 | `Meteo` | `meteo` | 0.1.1 |
 | `Agenda` | `agenda` | 0.1.2 |
 | `Snake` | `snake` | 0.1.2 |
-| `Tetris` | `tetris` | 0.1.5 |
-| `Files` | `files` | 0.1.0 |
+| `Tetris` | `tetris` | 0.1.11 |
+| `Files` | `files` | 0.3.7 |
+| `Contacts` | `contacts` | 0.1.0 |
 | `Jellyfin` | `jellyfin` | 0.1.0 |
 | `Password` | `password` | 0.1.0 |
 | `System info` (de `src/apps/info_app.cpp`, pantalla interna) | `stats` | 0.1.0 |

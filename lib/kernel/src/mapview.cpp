@@ -103,8 +103,16 @@ struct Slot {
   uint32_t used = 0;
 };
 
-uint8_t* g_cache = nullptr;
-Slot g_slots[kSlots];
+// **Els llibres del cau viuen amb els trossos i no a `.bss`** (1.1.33): the DRAM of the Paper is full to sixteen bytes
+// (docs/75) and the map of this control is the biggest thing the interpreter and the page brought in one go —the thirty
+// `Slot`s, the list of what is missing and the two rows of pixels of a street are five kilobytes of the scarcest memory of
+// the board—, o sigui que són al mateix bloc de la PSRAM que els trossos, demanats una vegada i amb la resta (docs/75, docs/85).
+uint8_t* g_block = nullptr;
+uint8_t* g_cache = nullptr;  // the tiles, at the head of the block
+Slot* g_slots = nullptr;
+Miss* g_miss = nullptr;
+int32_t* g_px = nullptr;
+int32_t* g_py = nullptr;
 uint8_t g_taken = 0;
 uint32_t g_tick = 0;
 // **El que el darrer dibuix ha trobat a faltar**, i de quin canvas era: l'app ho pregunta tot just després de dibuixar i no hi
@@ -112,7 +120,6 @@ uint32_t g_tick = 0;
 uint8_t g_miss_slot = 0;
 bool g_miss_there = false;
 uint16_t g_miss_count = 0;
-Miss g_miss[kMostMissing];
 
 // **Una cel·la lliure primer i la més vella després**: els primers trenta trossos d'una encesa no fan fora cap dels que ja hi
 // són, i quan el cau és ple el que marxa és el que fa més estona que no es pinta (docs/30).
@@ -135,6 +142,7 @@ int16_t a_free_slot() {
 // (`ICS1`, vuit bytes), o sigui que el que es copia al cau és el que hi ha després d'ella (docs/46, docs/70).
 // **Si el tros ja és al cau**, sense llegir-lo: és la pregunta de la tira de fora, que no vol pagar una lectura per saber-ho.
 bool in_cache(const char* folder, const char* look, uint8_t zoom, uint32_t x, uint32_t y) {
+  if (g_slots == nullptr) return false;
   char path[80];
   const int written = snprintf(path, sizeof(path), "%s/%s/%u/%u/%u.ics", folder,
                                (look != nullptr && look[0] != '\0') ? look : "ink", static_cast<unsigned>(zoom),
@@ -340,8 +348,9 @@ double the_bearing(double lat1, double lon1, double lat2, double lon2) {
 // pinten (docs/40, docs/90).
 void paint_way(int16_t slot, const Box& box, double left, double top, uint8_t zoom, const View& view) {
   if (view.way == nullptr || view.way_count < 2) return;
-  static int32_t px[kMostWay];
-  static int32_t py[kMostWay];
+  if (!cache_ready()) return;  // the rows of the street are the map's block and not `.bss` (docs/75)
+  int32_t* px = g_px;
+  int32_t* py = g_py;
   uint16_t count = view.way_count;
   if (count > kMostWay) count = kMostWay;
   bool live = false;
@@ -606,29 +615,45 @@ double metres_per_pixel(double lat, uint8_t zoom) {
 // ------------------------------------------------------------------ el cau
 
 bool cache_ready() {
-  if (g_cache != nullptr) return true;
-  const size_t wanted = static_cast<size_t>(kSlots) * kTileBytes;
+  if (g_block != nullptr) return true;
+  // **Un bloc i no cinc**: els trossos, els seus trenta llibres, la llista del que falta i les dues files de píxels d'un
+  // carrer, tot demanat d'una tirada i comptat com una sola cosa (docs/75).
+  const size_t tiles = static_cast<size_t>(kSlots) * kTileBytes;
+  const size_t slots = static_cast<size_t>(kSlots) * sizeof(Slot);
+  const size_t miss = static_cast<size_t>(kMostMissing) * sizeof(Miss);
+  const size_t rows = 2u * static_cast<size_t>(kMostWay) * sizeof(int32_t);
+  const size_t wanted = tiles + slots + miss + rows;
   meter::Scope scope(meter::kExtraAlloc);
-  g_cache = static_cast<uint8_t*>(pal::extra_memory().allocate(wanted, true));
-  if (g_cache == nullptr) {
+  uint8_t* block = static_cast<uint8_t*>(pal::extra_memory().allocate(wanted, true));
+  if (block == nullptr) {
     log_printf(pal::kLogWarn, "MAP", "no room for the cache of tiles (%u B): the map reads the card each time",
                static_cast<unsigned>(wanted));
     return false;
   }
+  g_block = block;
+  g_cache = block;
+  // **Aquesta primera vegada passa dins del dibuix que demana el primer tros**, o sigui que el que s'hi escriu no pot tocar
+  // res del que el dibuix ja porta comptat: la llista del que falta i la seva marca són de `draw` i no d'aquí (1.1.33, i ho va
+  // trobar el cas dels trossos: `missing()` tornava zero amb vuit forats al vidre).
+  g_slots = reinterpret_cast<Slot*>(block + tiles);
+  g_miss = reinterpret_cast<Miss*>(block + tiles + slots);
+  g_px = reinterpret_cast<int32_t*>(block + tiles + slots + miss);
+  g_py = g_px + kMostWay;
   for (uint8_t i = 0; i < kSlots; ++i) {
     g_slots[i].path[0] = '\0';
     g_slots[i].used = 0;
   }
   g_taken = 0;
   g_tick = 0;
-  log_printf(pal::kLogInfo, "MAP", "the cache of tiles is %u slots of %u B", static_cast<unsigned>(kSlots),
-             static_cast<unsigned>(kTileBytes));
+  log_printf(pal::kLogInfo, "MAP", "the map's block is %u B: %u tiles of %u B and its books", static_cast<unsigned>(wanted),
+             static_cast<unsigned>(kSlots), static_cast<unsigned>(kTileBytes));
   return true;
 }
 
 uint8_t cache_tiles() { return g_taken; }
 
 void cache_forget() {
+  if (g_slots == nullptr) return;
   for (uint8_t i = 0; i < kSlots; ++i) {
     g_slots[i].path[0] = '\0';
     g_slots[i].used = 0;
@@ -704,7 +729,7 @@ bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed) {
           ui::canvas_fill_rect(slot, static_cast<uint16_t>(rx), static_cast<uint16_t>(ry), static_cast<uint16_t>(rw),
                                static_cast<uint16_t>(rh), 13, nullptr);
         }
-        if (g_miss_count < kMostMissing) {
+        if (g_miss != nullptr && g_miss_count < kMostMissing) {
           Miss& miss = g_miss[g_miss_count++];
           miss.z = view.zoom;
           miss.x = static_cast<uint32_t>(col);
@@ -745,7 +770,7 @@ bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed) {
 }
 
 uint16_t missing(int16_t slot, Miss* out, uint16_t capacity) {
-  if (!g_miss_there || g_miss_slot != static_cast<uint8_t>(slot) || out == nullptr) return 0;
+  if (g_miss == nullptr || !g_miss_there || g_miss_slot != static_cast<uint8_t>(slot) || out == nullptr) return 0;
   uint16_t count = g_miss_count;
   if (count > capacity) count = capacity;
   for (uint16_t i = 0; i < count; ++i) out[i] = g_miss[i];
@@ -802,6 +827,7 @@ void pan(int16_t slot, const View& view, int16_t dx, int16_t dy, double& lat, do
 bool warm(int16_t slot, const View& view) {
   const ui::Canvas* canvas = ui::at(slot);
   if (canvas == nullptr || !canvas->in_use) return false;
+  if (!cache_ready()) return false;
   const uint16_t w = canvas->width;
   const uint16_t h = canvas->height;
   if (w == 0 || h == 0) return false;

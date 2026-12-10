@@ -261,6 +261,38 @@ bool write_text(hal::IStorage* storage, const char* path, const char* text) {
   return ok;
 }
 
+// **Un tros de la targeta com el que la pàgina baixa** (docs/46, docs/70): la capçalera del format de la casa —`ICS1` i les
+// dues paraules de la mida— i els píxels a zero, que és un tros de tinta. El que el mapa mira és la capçalera i la mida; el
+// contingut és el que pinta el vidre i aquí no es mira.
+// **`mkdir` d'un disc és una carpeta i no els seus pares**: la pàgina els fa amb `fs.mkdir`, que sí que els fa, i aquí es fan
+// un a un perquè el camí que el cas escriu és fondo (docs/70).
+bool make_the_folders(hal::IStorage* storage, const char* path) {
+  char walk[96];
+  snprintf(walk, sizeof(walk), "%s", path);
+  for (char* at = walk + 1; *at != '\0'; ++at) {
+    if (*at != '/') continue;
+    *at = '\0';
+    storage->mkdir(walk);
+    *at = '/';
+  }
+  return storage->mkdir(walk);
+}
+
+bool put_a_tile(hal::IStorage* storage, const char* path) {
+  static uint8_t bytes[8 + 32768];
+  memcpy(bytes, "ICS1", 4);
+  bytes[4] = 0;
+  bytes[5] = 1;
+  bytes[6] = 0;
+  bytes[7] = 1;
+  memset(bytes + 8, 0, sizeof(bytes) - 8);
+  hal::FileSlot slot;
+  if (!storage->open(path, hal::OpenMode::kWrite, slot)) return false;
+  const bool ok = storage->write(slot, bytes, sizeof(bytes)) == static_cast<int32_t>(sizeof(bytes));
+  storage->close(slot);
+  return ok;
+}
+
 // Reads a file of the repository from the host. The tests run from the project
 // root, but not every way of running them does, so the parents are tried too.
 size_t read_host_file(const char* path, char* out, size_t cap) {
@@ -1118,6 +1150,265 @@ void test_the_files_walks_the_tree_with_a_finger(void) {
   kernel::boot(hal::platform());
 }
 
+// **Els detalls del que està triat, amb els números del disc** (l'amo: *«A l'app Files, afegeix al menú contextual de
+// File -> Details. Obre un popup amb l'info de l'arxiu o directori seleccionat (o mes d'un!) (amb el tamany total i numero
+// d'elements dins ...»*). The card is the app's and its numbers are the disk's, so this case writes folders of a known weight
+// —a hundred bytes in a file, forty in another one inside a folder— and reads back what the card says: the door is in the
+// menu, un fitxer diu la seva mida i quan es va escriure, una carpeta diu què té a dins, i una tria de dues files diu el
+// mateix de totes juntes. **Tres carpetes i no una** perquè la primera fila d'una llista és la que la targeta llegeix, i el
+// que cada cas vol mirar és una fila coneguda (docs/30, docs/45, docs/70).
+void test_the_files_details_card_says_the_size_and_what_is_inside(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  static char hundred[101];
+  memset(hundred, 'x', 100);
+  hundred[100] = '\0';
+  static char forty[41];
+  memset(forty, 'y', 40);
+  forty[40] = '\0';
+
+  // **Una carpeta amb un fitxer i prou**: la primera fila és el fitxer, i la targeta diu la seva mida.
+  storage->remove("/pruebafile");
+  storage->mkdir("/pruebafile");
+  TEST_ASSERT_TRUE(write_text(storage, "/pruebafile/solo.txt", hundred));
+  // **Una carpeta amb una carpeta i prou**: la primera fila és la carpeta, i la targeta diu què té a dins.
+  storage->remove("/pruebadir");
+  storage->mkdir("/pruebadir");
+  storage->mkdir("/pruebadir/dentro");
+  TEST_ASSERT_TRUE(write_text(storage, "/pruebadir/dentro/dos.txt", forty));
+  // **I una de dues files**, per als números de tota una tria.
+  storage->remove("/pruebados");
+  storage->mkdir("/pruebados");
+  storage->mkdir("/pruebados/dentro");
+  TEST_ASSERT_TRUE(write_text(storage, "/pruebados/dentro/dos.txt", forty));
+  TEST_ASSERT_TRUE(write_text(storage, "/pruebados/uno.txt", hundred));
+
+  storage->remove("/apps/files/files.lua");
+  storage->remove("/apps/files/manifest.json");
+  storage->remove("/apps/files");
+  storage->mkdir("/apps/files");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/files/files.lua", "/apps/files/files.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/files/manifest.json", "/apps/files/manifest.json"));
+
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  close_any_app();
+  kernel::boot(hal::platform());
+  TEST_ASSERT_NOT_NULL(hal::platform().touch());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  close_any_app();
+
+  // **Un fitxer**: la porta hi és al menú, el verb entra pel mateix cos que el dit (docs/45) i la targeta diu la mida del
+  // disc i quan es va escriure.
+  pump_captured(80, g_out, sizeof(g_out), "run files \"/littlefs/pruebafile keys details\"");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("files", kernel::shell::app_id(), g_out);
+  // **La porta és a la llista del menú encara que en arribar no hi hagi cap fila marcada**, que és el que el dit trobaria.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[FILES] keys menu File Up,New...,Rename...:off,-,Details:off"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[FILES] keys menu File Up,New...,Rename...:off,-,Details\r"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[MENU] Details"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[FILES] details solo.txt :: Kind: file | Size: 100 B | Written: "), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "| Path: /littlefs/pruebafile/solo.txt"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the card closed the app instead of waiting for a finger");
+
+  // **I es tanca amb la seva porta**: the centre of the dial presses the only door the card has, the page is built again
+  // and the list says where it is —which is what a card of this system does: it is read and it is put away.
+  capture_begin();
+  emu::press_button(true);
+  pump_turns(10);
+  emu::press_button(false);
+  pump_turns(80);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[FILES] /littlefs/pruebafile: "), g_out);
+
+  kernel::shell::close_app();
+  pump_turns(20);
+
+  // **Una carpeta diu el que té a dins i el que pesa**: the walk of the disk counts one file and no folder inside, and the
+  // bytes are that file's.
+  pump_captured(80, g_out, sizeof(g_out), "run files \"/littlefs/pruebadir keys details\"");
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[FILES] details dentro :: Kind: folder | Inside: 1 file | Size: 40 B | Written: "), g_out);
+  kernel::shell::close_app();
+  pump_turns(20);
+
+  // **I dues files triades diuen el mateix de totes juntes**: the folder and the file, with what the folder holds counted in
+  // its own line and the bytes of the two added up.
+  pump_captured(80, g_out, sizeof(g_out), "run files \"/littlefs/pruebados keys details all\"");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[MENU] Details"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[FILES] details 2 items chosen :: Chosen: 1 file, 1 folder | Inside: 1 file | Size: 140 B | Where: /littlefs/pruebados"),
+      g_out);
+  kernel::shell::close_app();
+  pump_turns(20);
+
+  storage->remove("/pruebafile/solo.txt");
+  storage->remove("/pruebafile");
+  storage->remove("/pruebadir/dentro/dos.txt");
+  storage->remove("/pruebadir/dentro");
+  storage->remove("/pruebadir");
+  storage->remove("/pruebados/dentro/dos.txt");
+  storage->remove("/pruebados/dentro");
+  storage->remove("/pruebados/uno.txt");
+  storage->remove("/pruebados");
+  storage->remove("/apps/files/files.lua");
+  storage->remove("/apps/files/manifest.json");
+  storage->remove("/apps/files");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **Els contactes: les etiquetes són carpetes i la fitxa es desa com a JSON** (l'amo, 10/12: *«Fer una app per guardar
+// contactes ... les etiquetes son una llista separada per comes, cada element crea una carpeta a la llista de contactes»*,
+// *«Les dades s'han de guardar a data de l'app (que acaba a l'SD) en format json. Un arxiu per contacte i el nom de l'arxiu
+// ha de ser el "[nom_complet]" + "_" + "[telefon]"+".json" (substitueix caràcters especials al nom del fitxer)»* i *«Al
+// arrencar l'app llegeix tots els contactes i els organitza en carpetes ... Usa una pantalla de càrrega»*). The case writes
+// three people on the disk of the suite —one with two tags and two phones, one with none, one whose name carries an accent—
+// and reads the page back: the folders of the list are the tags, the person without tags is at the root, una fitxa amb dos
+// telèfons en dibuixa un de buit a sota, i `Save` torna a escriure el fitxer amb el nom que l'amo va demanar.
+void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+
+  storage->remove("/apps/contacts/contacts.lua");
+  storage->remove("/apps/contacts/json.lua");
+  storage->remove("/apps/contacts/manifest.json");
+  storage->remove("/apps/contacts");
+  storage->mkdir("/apps/contacts");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/contacts/contacts.lua", "/apps/contacts/contacts.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/contacts/json.lua", "/apps/contacts/json.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/contacts/manifest.json", "/apps/contacts/manifest.json"));
+
+  storage->remove("/data/contacts/Joan_Petitet_555_1234.json");
+  storage->remove("/data/contacts/Anna_Roca.json");
+  storage->remove("/data/contacts/Pere.json");
+  storage->remove("/data/contacts");
+  storage->mkdir("/data/contacts");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/contacts/Joan_Petitet_555_1234.json",
+                              "{\n  \"name\": \"Joan Petitet\",\n  \"email\": \"joan@example.com\",\n"
+                              "  \"address\": \"Carrer Major 1\",\n  \"town\": \"Vilafranca\",\n"
+                              "  \"tags\": [\"Work\", \"Provider\"],\n"
+                              "  \"phones\": [{\"type\": \"Work\", \"number\": \"555 1234\"},\n"
+                              "               {\"type\": \"Home\", \"number\": \"555 9999\"}]\n}\n"));
+  TEST_ASSERT_TRUE(write_text(storage, "/data/contacts/Anna_Roca.json",
+                              "{\n  \"name\": \"Anna Roca\",\n  \"email\": \"\",\n  \"address\": \"\",\n"
+                              "  \"town\": \"Barcelona\",\n  \"tags\": [],\n  \"phones\": []\n}\n"));
+  // **Un nom amb un accent i un espai, en un fitxer que s'ha anomenat a mà**: el que el cas mira és el nom que l'app li
+  // torna a posar quan el desa (docs/70).
+  TEST_ASSERT_TRUE(write_text(storage, "/data/contacts/Pere.json",
+                              "{\n  \"name\": \"Pere Juli\u00e0\",\n  \"email\": \"\",\n  \"address\": \"\",\n"
+                              "  \"town\": \"Girona\",\n  \"tags\": [],\n  \"phones\": []\n}\n"));
+
+  use_board_with_fingers("m5stack-paper");
+  close_any_app();
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const uint16_t bar_rows = static_cast<uint16_t>(kernel::ui::canvas().y);
+
+  // **La pantalla de càrrega ha llegit els tres fitxers** i la llista diu on és.
+  pump_captured(120, g_out, sizeof(g_out), "run contacts \"keys\"");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("contacts", kernel::shell::app_id(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "contacts: 3 file(s) in /data/contacts"), g_out);
+  const char* list_at = strstr(g_out, "[CONTACTS] keys list ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(list_at, g_out);
+  int lx = 0;
+  int ly = 0;
+  int lw = 0;
+  int lh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(list_at, "[CONTACTS] keys list %d,%d %dx%d", &lx, &ly, &lw, &lh), list_at);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, lh, list_at);
+
+  // **La primera fila és una carpeta d'etiqueta i el centre l'obre** (`Provider` va abans que `Work`): the ring is on it, so
+  // the dial of the board is the finger of this case (docs/30, docs/85).
+  capture_begin();
+  emu::press_button(true);
+  pump_turns(10);
+  emu::press_button(false);
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "contacts: folder Provider"), g_out);
+
+  // **I dins hi ha el contacte amb aquesta etiqueta**: el cercle és a la primera fila i el centre obre la seva fitxa. **Una
+  // fitxa amb dos telèfons en dibuixa un tercer de buit** (l'amo: *«cada cop que s'omple un telefon en posa unaltre buit»*).
+  static char form_out[16384];
+  capture_begin();
+  emu::press_button(true);
+  pump_turns(10);
+  emu::press_button(false);
+  pump_turns(200);
+  capture_end(form_out, sizeof(form_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(form_out, "contacts: form Joan Petitet"), form_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(form_out, "[CONTACTS] keys phone1 "), form_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(form_out, "[CONTACTS] keys phone2 "), form_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(form_out, "[CONTACTS] keys phone3 "), form_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(form_out, "[CONTACTS] keys phone4 "), form_out);
+  const char* save_at = strstr(form_out, "[CONTACTS] keys save ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(save_at, form_out);
+  int sx = 0;
+  int sy = 0;
+  int sw = 0;
+  int sh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(save_at, "[CONTACTS] keys save %d,%d %dx%d", &sx, &sy, &sw, &sh), save_at);
+
+  // **`Save` torna a escriure el fitxer sencer**, amb els dos telèfons que hi eren (el que s'ha llegit i el que s'ha escrit
+  // són el mateix document) i amb el nom de l'arxiu que l'amo va demanar. El verb obre la fitxa pel nom i prem la mateixa
+  // porta que el dit (`run contacts "keys form=Joan save"`, docs/45): the button itself is the one every page of this system
+  // has, and a case that pressed it would be measuring where the panel put it (docs/30).
+  kernel::shell::close_app();
+  pump_turns(20);
+  pump_captured(300, form_out, sizeof(form_out), "run contacts \"keys form=Joan save\"");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(form_out, "contacts: form Joan Petitet"), form_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(form_out, "contacts: saved Joan_Petitet_555_1234.json"), form_out);
+  char saved[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/contacts/Joan_Petitet_555_1234.json", saved, sizeof(saved)),
+                           "the card was not written");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "\"name\": \"Joan Petitet\""), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "\"type\": \"Work\", \"number\": \"555 1234\""), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "\"type\": \"Home\", \"number\": \"555 9999\""), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "\"tags\": [\"Work\", \"Provider\"]"), saved);
+
+  // **I un nom amb accent es torna un nom de fitxer que el disc accepta** (l'amo: *«substitueix caràcters especials al nom
+  // del fitxer»*): `Pere Julià` és `Pere_Juli.json`, i el fitxer que hi havia amb un altre nom no es queda.
+  kernel::shell::close_app();
+  pump_turns(20);
+  pump_captured(300, form_out, sizeof(form_out), "run contacts \"keys form=Pere save\"");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(form_out, "contacts: saved Pere_Juli.json"), form_out);
+  hal::FileSlot probe;
+  const bool still_there = storage->open("/data/contacts/Pere.json", hal::OpenMode::kRead, probe);
+  if (still_there) storage->close(probe);
+  TEST_ASSERT_FALSE_MESSAGE(still_there, "the file of the old name is still on the disk");
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/contacts/Pere_Juli.json", saved, sizeof(saved)),
+                           "the file of the new name is not on the disk");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "\"town\": \"Girona\""), saved);
+
+  kernel::shell::close_app();
+  pump_turns(20);
+  storage->remove("/data/contacts/Joan_Petitet_555_1234.json");
+  storage->remove("/data/contacts/Anna_Roca.json");
+  storage->remove("/data/contacts/Pere_Juli.json");
+  storage->remove("/data/contacts/Pere.json");
+  storage->remove("/data/contacts");
+  storage->remove("/apps/contacts/contacts.lua");
+  storage->remove("/apps/contacts/json.lua");
+  storage->remove("/apps/contacts/manifest.json");
+  storage->remove("/apps/contacts");
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **La llista de xarxes i el dit** (0.200.58, l'amo: *«scan wifi amb botons? FES UNA LLISTA UI»*): the rows of the wifi page are
 // **entries of a `ui.list`** —controls the app builds— and not buttons with the face of a list, which was what the first
 // version of the page had, and not rows of data either, because a row of data takes no tap at all (docs/30 § «`ui.list` amb
@@ -1660,6 +1951,63 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
 
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
+}
+
+// **La demostració que el sistema aparta torna com era** (1.0.7, i el forat que la deixava morir, 0.1.11): the demo is
+// nobody's game —`save` skips it on purpose— but it goes to the `state`, the well and the CPU's numbers with it, so a page
+// that an alarm or the button of pause takes away comes back as the demo it was. El desament d'aquesta forma demanava el
+// pou amb un nom que no era a l'abast de la funció: es compilava com un **global** que no existeix i l'app moria amb
+// «attempt to call a nil value (global 'cellAt')» al mateix camí que la 1.0.7 havia obert. El que aquest cas mira és que
+// apartar la pàgina amb una demostració en marxa no la mati, i que la forma que queda al disc digui que era una demostració
+// i porti el pou sencer, que és el que fa que torni com era.
+void test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/tetris");
+  storage->mkdir("/apps/tetris/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/tetris/tetris.lua", "/apps/tetris/tetris.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/tetris/manifest.json", "/apps/tetris/manifest.json"));
+  storage->remove("/data/tetris/game.txt");
+  storage->remove("/session/tetris/state");
+
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+
+  // **La demostració la demana el verb de l'app** (`run tetris demo`, que existeix justament perquè una prova la pugui
+  // veure): el que aquest cas mesura és el desament de la forma, no el botó, i el botó seria mesurar la pàgina del dia que
+  // es va escriure el cas.
+  pump_captured(20, g_out, sizeof(g_out), "apps");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tetris"), g_out);
+  pump_captured(60, g_out, sizeof(g_out), "run tetris demo");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the demo did not start");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "demo=1"), g_out);
+
+  // **I la pàgina s'aparta, que és el que fa una alarma**: `close_app` crida `on_pause`, `on_save` i `on_close`, i els tres
+  // desen la forma, o sigui que el camí que petava es prova tres cops en una línia (docs/30, docs/50). El bloc de la sessió
+  // va al disc just després, i és d'on aquest cas el llegeix.
+  kernel::app_error::set_wait_ms(20);
+  kernel::shell::close_app();
+  pump_turns(20);
+  kernel::app_error::set_wait_ms(0);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the demo did not end when it was asked");
+
+  char saved[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/session/tetris/state", saved, sizeof(saved)),
+                           "the demo saved no shape of the page");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "demo=1"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "well="), saved);
+  // **I el pou que s'ha desat és el de deu per divuit**: una forma sense el pou sencer no és una demostració que torni.
+  const char* well = strstr(saved, "well=");
+  TEST_ASSERT_NOT_NULL(well);
+  const char* end_of_well = strchr(well, '\n');
+  const size_t cells = (end_of_well == nullptr) ? strlen(well) - 5 : static_cast<size_t>(end_of_well - well - 5);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(180, static_cast<int>(cells), saved);
 }
 
 // **La cua de les comandes: quatre places, per torn, i és el torn qui les executa** (0.190.245, l'amo: *«l'app va per el seu fil d'execució i la
@@ -13459,13 +13807,17 @@ void test_the_keyboard_types_into_the_box_it_was_given(void) {
                            "kb.target = box\n"
                            "kb:show('alpha')\n"
                            "console.print('band ' .. kb:height())\n"
+                           // **I el que llegeix la caixa ho diu el ganxo i no el bucle** (1.1.37): mentre la banda és a
+                           // sobre l'app està en pausa (l'amo: *«pausa dura, només s'actualitza la caixa de text»*), o sigui
+                           // que el torn que comptava els canvis ja no arriba i el que escriu és `on_change`, que el nucli
+                           // crida amb la coroutine suspesa (docs/30, docs/90).
                            "box.on_change = function(self, text)\n"
                            "  changes = changes + 1\n"
                            "  console.print('typed ' .. text .. ' at ' .. self.cursor)\n"
+                           "  if changes == 2 then console.print('word ' .. self.text) end\n"
                            "end\n"
                            "ui.present('gc16')\n"
-                           "while changes < 2 do sys.delay(10):await() end\n"
-                           "console.print('word ' .. box.text)\n"));
+                           "while true do sys.delay(10):await() end\n"));
 
   pump_captured(20, g_out, sizeof(g_out), "run typer");
   // **These lines are printed before the capture opens**, so they are read from the output of the run itself
@@ -13486,11 +13838,79 @@ void test_the_keyboard_types_into_the_box_it_was_given(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "typed q at 1"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "typed qw at 2"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "word qw"), g_out);
-  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app did not end after its two keys");
+  // **L'app segueix viva i aturada**, que és la pausa: el que s'ha mogut és la caixa i no la pàgina (docs/30, docs/90).
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app went on turning under the band");
+  kernel::shell::close_app();
+  pump_turns(20);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app did not end when it was asked");
 
   storage->remove("/apps/typer/app.lua");
   storage->remove("/apps/typer/manifest.json");
   storage->remove("/apps/typer");
+}
+
+// **AMB LA BANDA A SOBRE L'APP ESTÀ EN PAUSA I NOMÉS S'ACTUALITZA LA CAIXA** (l'amo: *«Quan el teclat o un panell
+// desplegable del sistema estàn funcionant, l'app està en PAUSA»*, i el dia que es va fer: *«pausa dura, només s'actualitza la
+// caixa de text»*). This is the whole contract of the band and it has three halves: a page that turns by itself stops as soon
+// as the band is up, a key still writes into the box and the box is still painted, and the page goes on where it was the
+// moment the band goes —a finger outside the band is the way out that does not need the app— (docs/30, docs/90).
+void test_the_app_is_paused_while_the_band_is_up_and_only_the_box_moves(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "pauser",
+                           "{\"title\":\"Pauser\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local box = ui.textbox(300, 48)\n"
+                           "box:place(20, 60)\n"
+                           "box.scale = 2\n"
+                           "local kb = ui.keyboard()\n"
+                           "kb.target = box\n"
+                           "kb:show('alpha')\n"
+                           // **La caixa és del nucli i el ganxo el crida ell**: mentre la banda escriu, el que es mou és la
+                           // caixa i no la pàgina (docs/30, docs/90).
+                           "box.on_change = function(self, text) console.print('pause typed ' .. text) end\n"
+                           "ui.present('gc16')\n"
+                           "local n = 0\n"
+                           "while true do\n"
+                           "  n = n + 1\n"
+                           "  console.print('pause turn ' .. n)\n"
+                           "  sys.delay(100):await()\n"
+                           "end\n"));
+
+  // **El primer torn sí i el segon no**: the app turns while it builds its page, and the turn after that is the one the
+  // band owes nobody.
+  pump_captured(20, g_out, sizeof(g_out), "run pauser");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pause turn 1"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, count_of(g_out, "pause turn "), g_out);
+
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated Paper has no finger to type with");
+  capture_begin();
+  pump_turns(900);
+  // **Mig segon de torns i cap volta de l'app**: nou-cents torns són molts segons de rellotge de debò per a una pàgina que
+  // espera cent mil·lisegons entre voltes, i el comptador s'ha de quedar on era (docs/30).
+  press_finger(panel, band_finger_x(0), band_finger_y());
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pause typed q"), g_out);
+  // **La caixa sí i la pàgina no**: the letter arrives (the band wrote it and the box painted itself) and the counter of the
+  // app has not moved once in the whole window of the finger (docs/30, docs/90).
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, count_of(g_out, "pause turn "), g_out);
+
+  // **I un dit fora de la banda la tanca i l'app torna on era**, que és el camí de sort que no necessita la pàgina.
+  press_finger(panel, static_cast<uint16_t>(kernel::ui::canvas().x + 400),
+               static_cast<uint16_t>(kernel::ui::canvas().y + 300));
+  pump_captured(400, g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "pause typed"), g_out);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(2, count_of(g_out, "pause turn "), g_out);
+
+  kernel::shell::close_app();
+  pump_turns(20);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app did not end when it was asked");
+  storage->remove("/apps/pauser/app.lua");
+  storage->remove("/apps/pauser/manifest.json");
+  storage->remove("/apps/pauser");
 }
 
 // **UNA TECLA D'UNA CAIXA D'UNA LÍNIA DAMNA LA LLETRA I EL CURSOR** (l'amo: *«també observo que a cada tecla es redibuixa la caixa
@@ -13968,6 +14388,40 @@ void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
                            "console.print(string.format('tiles %d of %d', m.have, m.needed))\n"
                            "console.print('missing ' .. #m:missing())\n"
                            "console.print('cache ' .. m:cache())\n"
+                           "-- **El món i el mapa són la mateixa cosa als dos sentits** (1.1.30): `proj` porta un lloc a trossos amb\n"
+                           "-- decimals i `unproj` el torna, i `metres` és el número de la barra (docs/30, docs/90).\n"
+                           "local fx, fy = m:proj(41.3874, 2.17005, 15)\n"
+                           "local back_lat, back_lon = m:unproj(fx, fy, 15)\n"
+                           "console.print(string.format('world %.7f %.7f', back_lat, back_lon))\n"
+                           "console.print(string.format('metres %.2f', m:metres(41.3874, 15)))\n"
+                           "-- **I el primer que falta és un veí del mig i no una cantonada** (docs/30): la llista va ordenada per la\n"
+                           "-- distància al mig del mapa, que és l'ordre en què s'han de baixar.\n"
+                           "local first = m:missing()[1]\n"
+                           "console.print(string.format('first %d %d', first.x - tx, first.y - ty))\n"
+                           "-- **La tira de fora s'escalfa abans que el dit hi arribi** (1.1.30, docs/30, docs/70): el que `warm`\n"
+                           "-- llegeix és el tros de la vora més a prop del mig, i la vora és tot el que la vista no ensenya, o sigui\n"
+                           "-- que s'escriuen tots els de la vora i el que es mira és que llegeixi un i digui que sí.\n"
+                           "local function tile_of(px, py)\n"
+                           "  local _, la, lo = m:hit(px, py)\n"
+                           "  local fx, fy = m:proj(la, lo, 15)\n"
+                           "  return math.floor(fx), math.floor(fy)\n"
+                           "end\n"
+                           "local x0, y0 = tile_of(0, 0)\n"
+                           "local x1, y1 = tile_of(539, 399)\n"
+                           "for ex = x0 - 1, x1 + 1 do\n"
+                           "  for ey = y0 - 1, y1 + 1 do\n"
+                           "    if ex < x0 or ex > x1 or ey < y0 or ey > y1 then\n"
+                           "      local folder = fs.data(string.format('tiles/ink/15/%d', ex))\n"
+                           "      fs.mkdir(folder)\n"
+                           "      fs.write(string.format('%s/%d.ics', folder, ey), header .. ink)\n"
+                           "    end\n"
+                           "  end\n"
+                           "end\n"
+                           "console.print('warm ' .. tostring(m:warm()))\n"
+                           "console.print('warm cache ' .. m:cache())\n"
+                           "-- **I el cau es pot llençar sencer**: una app que ha canviat la capa el vol tornar a llegir (docs/30).\n"
+                           "console.print('forget ' .. m:cache(true))\n"
+                           "console.print('after ' .. m:cache())\n"
                            "while true do sys.delay(20):await() end\n"));
   pump_captured(60, g_out, sizeof(g_out), "run mapbox");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tiles 1 of "), g_out);
@@ -13985,6 +14439,39 @@ void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, waiting), g_out);
   // **I el cau del sistema té el que s'ha llegit**: és de tots els mapes i no d'aquesta pàgina (docs/75).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cache 1"), g_out);
+  // **El món i el mapa als dos sentits, amb la precisió d'aquest intèrpret**: `proj` i `unproj` són la mateixa projecció i el
+  // que torna és el lloc amb l'error del número de Lua —el pont fa `double` i **la pàgina treballa amb coma flotant de trenta-dos
+  // bits** (`LUA_FLOAT_FLOAT`, docs/20), o sigui que 41,3874 torna 41,3874016 i això és una desena de metres, no una pèrdua de
+  // camí (docs/30, docs/90).
+  const char* world = strstr(g_out, "world ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(world, g_out);
+  double back_lat = 0;
+  double back_lon = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(world, "world %lf %lf", &back_lat, &back_lon), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(back_lat > 41.3874 - 1e-4 && back_lat < 41.3874 + 1e-4, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(back_lon > 2.17005 - 1e-4 && back_lon < 2.17005 + 1e-4, g_out);
+  // **I un píxel fa el que diu la fórmula de Mercator en aquesta latitud** (156 543,03 × cos(41,3874°) / 2^15 = 3,59 m).
+  const char* metres = strstr(g_out, "metres ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(metres, g_out);
+  double a_pixel = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(metres, "metres %lf", &a_pixel), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(a_pixel > 3.5 && a_pixel < 3.7, g_out);
+  // **El primer que falta és un veí del mig i no una cantonada**: la llista de `missing` va per la distància al mig del mapa,
+  // que és l'ordre en què s'han de baixar —els quatre veïns són a una passa i les cantonades a dues— (docs/30, docs/70).
+  const char* first = strstr(g_out, "first ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(first, g_out);
+  int first_x = 0;
+  int first_y = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(first, "first %d %d", &first_x, &first_y), g_out);
+  const int steps = (first_x < 0 ? -first_x : first_x) + (first_y < 0 ? -first_y : first_y);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, steps, g_out);
+  // **Un tros de la vora, a la memòria abans que el dit hi arribi, i el cau que es pot llençar** (1.1.30): `warm` en llegeix
+  // un de sol i diu si n'ha carregat un, i `cache(true)` el buida i torna el que hi havia abans de buidar-lo (docs/30, docs/70).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "warm true"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "warm cache 2"), g_out);
+  // **`map:cache(true)` el buida i diu quants n'hi ha després** (el número és el del cau que queda, que és zero) (docs/30).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "forget 0"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "after 0"), g_out);
   // **El tros és al vidre i el que falta és un forat clar**: el mig del control és la tinta del tros (nivell zero) i la cantonada el
   // requadre tretze amb què un tros que no hi és es veu que vindrà (docs/30, docs/90).
   const kernel::ui::Canvas& view = kernel::ui::canvas();
@@ -13993,6 +14480,87 @@ void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
   close_any_app();
   const char* leftover[] = {"/apps/mapbox/app.lua", "/apps/mapbox/manifest.json", "/apps/mapbox"};
   for (int i = 0; i < 3; ++i) storage->remove(leftover[i]);
+}
+
+// **L'app Energy no demana el sensor de l'aire** (1.1.35, l'amo: *«Perdona??? que te a veure l'app d'energia amb els sensors
+// d'env?»*): el manifest deia `needs: ["display", "env"]` i el que la pàgina fa amb `env` és **pintar la paraula** en una fila
+// —llegeix `sys.caps()` i en diu els noms—, o sigui que el que demanava era un maquinari que no fa servir i l'app quedava refusa
+// a totes les plaques sense SHT30 (cinc de les sis, i el T5S3 de l'amo). El cas la fa córrer en un T5S3, que té vidre i no té
+// sensor de l'aire, i el que subjecta és que **arribi a ser la pàgina del davant** i que la seva fitxa no demani `env`
+// (docs/40, docs/50).
+void test_the_energy_app_does_not_ask_for_the_air_sensor(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("lilygo-t5s3-epaper-pro");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/energy/energy.lua");
+  storage->remove("/apps/energy/manifest.json");
+  storage->remove("/apps/energy/res/icon.png");
+  storage->remove("/apps/energy/res");
+  storage->remove("/apps/energy");
+  storage->mkdir("/apps/energy");
+  storage->mkdir("/apps/energy/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/energy/energy.lua", "/apps/energy/energy.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/energy/manifest.json", "/apps/energy/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/energy/res/icon.png", "/apps/energy/res/icon.png"));
+
+  // **La fitxa del disc diu el que demana**, i el que demana és el vidre i prou (docs/40).
+  kernel::apps::Entry entry{};
+  TEST_ASSERT_TRUE(kernel::apps::read("energy", entry));
+  TEST_ASSERT_TRUE_MESSAGE(entry.works_here, "energy does not run on a board with a glass and no air sensor");
+  TEST_ASSERT_TRUE_MESSAGE(entry.tables_here, entry.why_not);
+  TEST_ASSERT_TRUE_MESSAGE(entry.needs_here, entry.why_not);
+  // **I cap dels noms que demana és `env`**: la pàgina en diu el nom quan la placa en té, i això és `sys.caps()` i no un permís.
+  for (uint32_t i = 0; i < entry.needs_count; ++i) {
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(0, strcmp(entry.needs[i], "env"), "energy still asks for the air sensor");
+  }
+
+  pump_captured(120, g_out, sizeof(g_out), "run energy");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("energy", kernel::shell::app_id(), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the page of the energy ended on its own");
+
+  close_any_app();
+  storage->remove("/apps/energy/energy.lua");
+  storage->remove("/apps/energy/manifest.json");
+  storage->remove("/apps/energy/res/icon.png");
+  storage->remove("/apps/energy/res");
+  storage->remove("/apps/energy");
+  use_board("m5stack-atom");
+}
+
+// **La pàgina del cel diu per què no té la posició** (1.1.26, l'amo: *«L'app GPS funciona correctament? no aconsegueixo mai la
+// posició»*): no tenir-ne pot ser el commutador, el cable, l'antena o el cel, i cada un es remeia d'una manera diferent. El que
+// aquest cas subjecta és el primer —el commutador tancat—, que és el que abans es llegia com un problema d'antena, i la línia
+// que la pàgina deixa al registre quan el motiu canvia, que és el que una placa amb un cable es pot llegir (docs/30, docs/50).
+void test_the_sky_page_says_why_it_has_no_position(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("lilygo-t5s3-epaper-pro");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/gps/app.lua");
+  storage->remove("/apps/gps/manifest.json");
+  storage->remove("/apps/gps/res/icon.png");
+  storage->remove("/apps/gps/res");
+  storage->remove("/apps/gps");
+  storage->mkdir("/apps/gps");
+  storage->mkdir("/apps/gps/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/gps/gps.lua", "/apps/gps/gps.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/gps/manifest.json", "/apps/gps/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/gps/res/icon.png", "/apps/gps/res/icon.png"));
+  // **La clau del panell tancada**: el receptor no treballa i la pàgina no pot llegir el cel (docs/30, docs/50).
+  TEST_ASSERT_TRUE(kernel::cfg::set_gps_on(false));
+  pump_captured(60, g_out, sizeof(g_out), "run gps");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gps: the receiver is off"), g_out);
+  // **I la pàgina és un instrument i no un full**: es queda al vidre fins que se la tanca (docs/30).
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the page of the sky ended by itself");
+  close_any_app();
+  TEST_ASSERT_TRUE(kernel::cfg::set_gps_on(true));
+  storage->remove("/apps/gps/gps.lua");
+  storage->remove("/apps/gps/manifest.json");
+  storage->remove("/apps/gps/res/icon.png");
+  storage->remove("/apps/gps/res");
+  storage->remove("/apps/gps");
+  use_board("m5stack-atom");
 }
 
 // **Els quadres del cantó i el món**: la pàgina pregunta al control què hi ha sota un dit i no torna a mesurar la capçalera, i el mig i el
@@ -14203,6 +14771,163 @@ static void test_the_cross_of_the_map_empties_the_search(void) {
   storage->remove("/apps/map/map.lua");
   storage->remove("/apps/map/manifest.json");
   storage->remove("/apps/map");
+}
+
+// **La roda dentada diu què té el cau i la seva fila esborra el que hi ha a la targeta** (1.1.31, l'amo: *«un botó amb roda
+// dentada que porta a una nova vista amb l'opció de purgar tot el caché del mapa»*): la vista diu quants trossos hi ha a la
+// targeta i quants al cau de la memòria, i la fila que purga **esborra els `.ics`** i buida el cau de la memòria. És l'única
+// porta que esborra trossos del mapa, o sigui que és la que més ha de tenir un cas (docs/30, docs/70).
+void test_the_gear_of_the_map_purges_the_tiles_of_the_card(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
+  storage->remove("/session/map/state");
+  storage->mkdir("/apps/map");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/map.lua", "/apps/map/map.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/manifest.json", "/apps/map/manifest.json"));
+  // **Dos trossos a la targeta de la pàgina i un en una altra capa**: la vista compta el que hi ha sota `tiles/`, i la capa no
+  // és una carpeta especial (docs/30, docs/70).
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/map/tiles/ink/15/17860"));
+  TEST_ASSERT_TRUE(put_a_tile(storage, "/data/map/tiles/ink/15/17860/12345.ics"));
+  TEST_ASSERT_TRUE(put_a_tile(storage, "/data/map/tiles/ink/15/17860/12346.ics"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/map/tiles/osm/15/17860"));
+  TEST_ASSERT_TRUE(put_a_tile(storage, "/data/map/tiles/osm/15/17860/12345.ics"));
+
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
+  close_any_app();
+  pump_captured(400, g_out, sizeof(g_out), "run map");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("map", kernel::shell::app_id(), g_out);
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated T5S3 has no finger");
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const int32_t map_h = static_cast<int32_t>(view.height) - 104;  // la franja de sota és `kNoteH` (docs/40)
+
+  // **La roda dentada és a baix a l'esquerra**, al mateix lloc que el motor li dibuixa: el marge i el quadre de cinquanta-sis
+  // (`the_boxes` de la pàgina i `boxes_of` del nucli diuen els mateixos números) (docs/30, docs/90).
+  const uint16_t gear_x = static_cast<uint16_t>(view.x + 6 + 28);
+  const uint16_t gear_y = static_cast<uint16_t>(view.y + map_h - 6 - 56 + 28);
+  capture_begin();
+  press_finger(panel, gear_x, gear_y);
+  pump_turns(300);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "map: the cache page, 3 tile(s) on the card"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the cache page closed the map");
+
+  // **La fila que purga**: el títol, el compte i la fila de la llista, amb les alçades de línia de la cara del sistema (docs/30).
+  const uint16_t line_two = kernel::ui::font_line_height(-1, 2);
+  const uint16_t line_one = kernel::ui::font_line_height(-1, 1);
+  const uint16_t row = static_cast<uint16_t>(line_two + line_one + 16);
+  const uint16_t purge_y = static_cast<uint16_t>(view.y + 14 + (line_two + 8) + (line_one + 8) + 8 + row / 2);
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 200), purge_y);
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "map: 3 tile(s) purged, 0 left on the card"), g_out);
+
+  // **I els fitxers no hi són**: el que la fila esborra és la targeta, i el cau de la memòria es buida amb ella (docs/70).
+  hal::Stat info;
+  TEST_ASSERT_FALSE_MESSAGE(storage->stat("/data/map/tiles/ink/15/17860/12345.ics", info),
+                            "the tile of the card is still there after the purge");
+  TEST_ASSERT_FALSE(storage->stat("/data/map/tiles/osm/15/17860/12345.ics", info));
+  TEST_ASSERT_TRUE_MESSAGE(storage->stat("/data/map/tiles/ink/15/17860", info), "the purge took the folder");
+
+  // **I la fila de tornar**, que és l'altra porta de la vista: el mapa torna i es pot moure (docs/30).
+  const uint16_t back_y = static_cast<uint16_t>(view.y + 14 + (line_two + 8) + (line_one + 8) + 8 + row + 8 + 8 + row / 2);
+  press_finger(panel, static_cast<uint16_t>(view.x + 200), back_y);
+  pump_turns(400);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the way back closed the map instead of giving the glass to it");
+
+  kernel::shell::close_app();
+  pump_captured(40, g_out, sizeof(g_out), "close the map");
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
+  storage->remove("/session/map/state");
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
+  storage->remove("/data/map/tiles/osm/15/17860");
+  storage->remove("/data/map/tiles/osm/15");
+  storage->remove("/data/map/tiles/osm");
+  storage->remove("/data/map/tiles/ink/15/17860");
+  storage->remove("/data/map/tiles/ink/15");
+  storage->remove("/data/map/tiles/ink");
+  storage->remove("/data/map/tiles");
+  storage->remove("/data/map");
+}
+
+// **El quadre de les capes llista les carpetes que hi ha i la que es tria es desa amb la vista** (1.1.31, l'amo: *«un altre
+// botó... amb el botó layers... un menú contextual de text amb la llista de layers disponibles»*): la capa és la carpeta dels
+// trossos, o sigui que el menú és el que hi ha a la targeta; la que s'està mirant va marcada, i triar-ne una altra és canviar de
+// carpeta i desar-ho (docs/30, docs/40, docs/45).
+void test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
+  storage->remove("/session/map/state");
+  storage->mkdir("/apps/map");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/map.lua", "/apps/map/map.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/manifest.json", "/apps/map/manifest.json"));
+  // **Dues capes i una carpeta que no és cap nom**: la forma vella de la targeta tenia un zoom al lloc de la capa (`15`), i un
+  // número no és una mirada i no ha de sortir al menú (docs/30, docs/70).
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/map/tiles/ink/15/17860"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/map/tiles/osm/15/17860"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/map/tiles/15/17860"));
+
+  use_board_with_fingers("lilygo-t5s3-epaper-pro");
+  close_any_app();
+  pump_captured(400, g_out, sizeof(g_out), "run map");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("map", kernel::shell::app_id(), g_out);
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated T5S3 has no finger");
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+
+  // **El quadre de les capes és sota el «menys»**, al mateix número que el dibuixa el nucli: el marge, el quadre de cinquanta-sis
+  // i vuit píxels d'aire entre els dos (docs/30, docs/90).
+  const uint16_t layers_x = static_cast<uint16_t>(view.x + view.width - 6 - 56 + 28);
+  const uint16_t layers_y = static_cast<uint16_t>(view.y + 6 + 2 * (56 + 8) + 28);
+  press_finger(panel, layers_x, layers_y);
+  pump_turns(300);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the menu of the layers closed the map");
+
+  // **La segona fila del menú és `osm`**: les carpetes s'ordenen, la que es mira (`ink`) va primer i la marcada és la que hi és.
+  // El menú comença a la vora del quadre i quatre píxels més avall, i cada fila fa el que fa una fila de la llista de respostes.
+  const uint16_t row = static_cast<uint16_t>(kernel::ui::font_line_height(-1, 2) + kernel::ui::font_line_height(-1, 1) + 16);
+  const uint16_t menu_x = static_cast<uint16_t>(view.x + view.width - 6 - 56 + 56 - 168 + 84);
+  const uint16_t menu_y = static_cast<uint16_t>(view.y + 6 + 2 * (56 + 8) + 56 + 4 + row + row / 2);
+  capture_begin();
+  press_finger(panel, menu_x, menu_y);
+  pump_turns(300);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "map: the tiles are read from the layer osm"), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(40, g_out, sizeof(g_out), "close the map");
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
+  // **I la capa triada es desa amb la vista**: una persona la troba en tornar (docs/45).
+  char saved[256] = {0};
+  const bool has_state = read_text(storage, "/session/map/state", saved, sizeof(saved));
+  TEST_ASSERT_TRUE_MESSAGE(has_state, "the map saved no state of the view");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "look=osm"), saved);
+
+  storage->remove("/session/map/state");
+  storage->remove("/apps/map/map.lua");
+  storage->remove("/apps/map/manifest.json");
+  storage->remove("/apps/map");
+  storage->remove("/data/map/tiles/osm/15/17860");
+  storage->remove("/data/map/tiles/osm/15");
+  storage->remove("/data/map/tiles/osm");
+  storage->remove("/data/map/tiles/ink/15/17860");
+  storage->remove("/data/map/tiles/ink/15");
+  storage->remove("/data/map/tiles/ink");
+  storage->remove("/data/map/tiles/15/17860");
+  storage->remove("/data/map/tiles/15");
+  storage->remove("/data/map/tiles");
+  storage->remove("/data/map");
 }
 
 // **L'AMO DEL CONTACTE ES DECIDEIX EN COMENÇAR** (0.179.34). L'amo: *«l'event, tant gest com toc(s) l'ha de rebre
@@ -14453,7 +15178,11 @@ void test_the_keyboard_is_chosen_in_cfg_and_writes_its_letters(void) {
   pump_turns(40);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "typed a"), g_out);
-  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app did not end after its key");
+  // **La lletra hi és i l'app no s'ha mogut**: la banda escriu a la caixa amb el nucli i la pàgina espera en pausa (docs/30).
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app went on turning under the band");
+  kernel::shell::close_app();
+  pump_turns(20);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app did not end when it was asked");
 
   storage->remove("/apps/aztype/app.lua");
   storage->remove("/apps/aztype/manifest.json");
@@ -14571,27 +15300,20 @@ void test_the_caret_blinks_without_the_app(void) {
                            "kb.target = box\n"
                            "kb:show('alpha')\n"
                            "ui.present('gc16')\n"
-                           "console.print('caret start ' .. tostring(box.caret))\n"
-                           "local last = box.caret\n"
-                           "local changes = 0\n"
-                           "local waited = 0\n"
-                           "while changes < 2 and waited < 3000 do\n"
-                           "  sys.delay(100):await()\n"
-                           "  waited = waited + 100\n"
-                           "  if box.caret ~= last then\n"
-                           "    changes = changes + 1\n"
-                           "    last = box.caret\n"
-                           "    console.print('caret ' .. changes .. ' ' .. tostring(last))\n"
-                           "  end\n"
-                           "end\n"
-                           "console.print('caret changes ' .. changes)\n"));
+                           "console.print('caret page up')\n"
+                           // **Una pàgina que només espera** (1.1.37): mentre la banda és a sobre, l'app està en pausa i el
+                           // que parpelleja és el nucli (docs/30, docs/90).
+                           "while true do sys.delay(100):await() end\n"));
 
   pump_captured(2000, g_out, sizeof(g_out), "run blink");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caret start true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caret 1 false"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caret 2 true"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caret changes 2"), g_out);
-  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app did not end after its two halves");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caret page up"), g_out);
+  // **I les dues meitats del parpelleig són al vidre amb l'app aturada**: each half is a `du` of the box of the caret, and
+  // the page of this app has no other `du` in it —the box and the page go up with the `gc16` of the present before— (docs/30).
+  const int halves = count_of(g_out, "mode 1 du (page)");
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(2, halves, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app ended instead of waiting under the band");
+  kernel::shell::close_app();
+  pump_turns(20);
 
   storage->remove("/apps/blink/app.lua");
   storage->remove("/apps/blink/manifest.json");
@@ -14616,29 +15338,21 @@ void test_the_caret_keeps_blinking_while_the_box_has_the_focus(void) {
                            "kb.target = box\n"
                            "kb:show('alpha')\n"
                            "ui.present('gc16')\n"
-                           "local last = box.caret\n"
-                           "local changes = 0\n"
-                           "local waited = 0\n"
-                           // **Cinc segons i mig de rellotge de debò**: the blink is the kernel's and its clock is the
-                           // board's, so this is the only way the case can count them (docs/30, docs/90).
-                           "while waited < 5200 do\n"
-                           "  sys.delay(100):await()\n"
-                           "  waited = waited + 100\n"
-                           "  if box.caret ~= last then\n"
-                           "    changes = changes + 1\n"
-                           "    last = box.caret\n"
-                           "    console.print('blink ' .. changes .. ' at ' .. waited)\n"
-                           "  end\n"
-                           "end\n"
-                           "console.print('blinks ' .. changes)\n"));
+                           // **La pàgina només espera** (1.1.37): el parpelleig és del nucli i l'app està en pausa mentre
+                           // la banda és a sobre, o sigui que el que el cas compta són els pintats del vidre (docs/30, docs/90).
+                           "while true do sys.delay(100):await() end\n"));
 
   pump_captured(5400, g_out, sizeof(g_out), "run settle");
   // **Sis i no set, i el setè no és l'últim**: el parpelleig és de **vuit-cents cinquanta mil·lisegons** des de la 0.189.34 —el
   // número és un ajust, `cfg cursor delay`, i no un cursor—, o sigui que en cinc segons i mig de rellotge hi caben sis
   // voltes i la setena no hi arriba. El cas demanava les vuit d'un període de sis-cents cinquanta (docs/30, docs/90).
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "blinks 6"), g_out);
-  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "blinks 7"), g_out);
-  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app did not end after its five seconds");
+  // **I es compta al vidre** (1.1.37): cada volta és un `du` de la caixa del cursor, i la pàgina d'aquesta app no en té cap
+  // altre —el que no parpelleja puja amb el `gc16` del present d'abans—.
+  const int blinks = count_of(g_out, "mode 1 du (page)");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(6, blinks, g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app ended instead of waiting under the band");
+  kernel::shell::close_app();
+  pump_turns(20);
 
   storage->remove("/apps/settle/app.lua");
   storage->remove("/apps/settle/manifest.json");
@@ -24369,6 +25083,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_key_paints_the_ring_the_app_cannot_see);
   RUN_TEST(test_a_list_turns_its_page_with_the_dial);
   RUN_TEST(test_the_keyboard_types_into_the_box_it_was_given);
+  RUN_TEST(test_the_app_is_paused_while_the_band_is_up_and_only_the_box_moves);
   RUN_TEST(test_a_key_of_a_box_of_one_line_damages_the_letter_and_the_caret);
   RUN_TEST(test_the_cross_of_a_text_box_empties_it_and_tells_the_app_first);
   RUN_TEST(test_the_splash_paints_a_picture_in_the_middle_of_the_glass);
@@ -24377,6 +25092,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_plane_of_the_glass_is_painted_as_it_is);
   RUN_TEST(test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game);
   RUN_TEST(test_the_tetris_turns_with_the_finger_and_clears_the_rows);
+  RUN_TEST(test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside);
   RUN_TEST(test_the_snake_turns_where_the_finger_points_and_not_back);
   RUN_TEST(test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops);
   RUN_TEST(test_the_rainbow_app_paints_the_panel_of_the_matrix);
@@ -24395,8 +25111,12 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_finger_on_the_band_types_into_a_box_of_one_line);
   RUN_TEST(test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up);
   RUN_TEST(test_the_map_keeps_the_pinch_and_zooms_with_it);
+  RUN_TEST(test_the_gear_of_the_map_purges_the_tiles_of_the_card);
+  RUN_TEST(test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen);
   RUN_TEST(test_the_cross_of_the_map_empties_the_search);
   RUN_TEST(test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses);
+  RUN_TEST(test_the_energy_app_does_not_ask_for_the_air_sensor);
+  RUN_TEST(test_the_sky_page_says_why_it_has_no_position);
   RUN_TEST(test_the_map_answers_what_a_finger_hits_and_moves_the_world);
   RUN_TEST(test_the_map_has_the_gear_and_the_layers_boxes);
   RUN_TEST(test_the_map_draws_the_drop_and_the_street_of_a_search);
@@ -24502,6 +25222,8 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_disk_says_who_opens_a_file);
   RUN_TEST(test_an_app_hands_a_file_to_the_app_it_asked_for);
   RUN_TEST(test_the_files_walks_the_tree_with_a_finger);
+  RUN_TEST(test_the_files_details_card_says_the_size_and_what_is_inside);
+  RUN_TEST(test_the_contacts_makes_folders_of_the_tags_and_saves_the_card);
   RUN_TEST(test_the_list_of_networks_takes_the_finger_on_its_rows);
   RUN_TEST(test_the_crypto_door_seals_opens_and_says_why_not);
   UNITY_END();

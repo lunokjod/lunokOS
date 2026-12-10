@@ -40,6 +40,12 @@
 -- clean of a modal and a budget it had to ask for—; here it is a panel of the system with three `ui.progress` bars, and the
 -- ink is the system's to mark (docs/30, docs/50).
 --
+-- **I ELS DETALLS DEL QUE ESTÀ TRIAT SÓN UNA PORTA DE `File`** (l'amo: *«A l'app Files, afegeix al menú contextual de
+-- File -> Details. Obre un popup amb l'info de l'arxiu o directori seleccionat (o mes d'un!) (amb el tamany total i numero
+-- d'elements dins ...»*): a file says its kind, its size and when it was written, i una carpeta diu **què té a dins** —el
+-- nombre i els bytes del passeig que el sistema ja fa per la pregunta de l'esborrat (`fs.measure`)—, i una tria de diverses
+-- diu el mateix de totes juntes. La targeta és la d'una pregunta i només té una porta: una persona llegeix i tanca.
+--
 -- WHO OPENS A FILE IS NOT THIS SCREEN'S BUSINESS (23/10): each app says in its manifest which extensions it opens and how it
 -- wants to be asked, and this screen asks `apps.opener(name)` and starts what it is told with the path (`app.run`). A file
 -- nobody claims is not opened at all and the line of state says why, with the extension in the sentence.
@@ -71,7 +77,7 @@ local asked = (app.args ~= nil) and (app.args.path or '') or ''
 local want_keys = (asked:find('keys') ~= nil)
 -- **I `run files /sd/notes` obre allà**: the prompt can point this page at a folder the way it points the editor at a file, and
 -- the folder it names is where the screen starts —a path that is not a folder is not a place to open— (docs/30, docs/45).
-local asked_path = (asked ~= '' and asked:find('keys') == nil) and asked or nil
+local asked_path = asked:match('^(/[^ ]*)')
 
 -- What a `+` can create, in the order of the dropdown. Two, and the day there is a third it is one more line here.
 local kinds = { 'Folder', 'File' }
@@ -296,7 +302,27 @@ read_settings()
 
 -- The four doors the rows and the cards call, declared here because a row is built while the file is still being read
 -- (a Lua local is not a global: without this line the first tap on a row would call nothing).
-local reload, apply_doors, open_entry, open_delete, refresh_rows
+local reload, apply_doors, open_entry, open_delete, open_details, refresh_rows, say_the_doors
+
+-- **Les portes que el menú de `File` ofereix, amb el seu estat, quan la suite ho demana** (`run files keys`): a door that is
+-- dead is still in the list and a `-` is a line, o sigui que una prova llegeix el que el dit trobaria i no una segona llista
+-- escrita al cas (docs/30, docs/45, docs/85).
+say_the_doors = function()
+  if not want_keys then return end
+  if the_bar == nil or the_bar.items == nil or the_bar.items[1] == nil then return end
+  local words = {}
+  local group = the_bar.items[1].items or {}
+  for i = 1, #group do
+    local one = group[i]
+    if type(one) == 'table' then
+      words[#words + 1] = one.label .. ((one.enabled == false) and ':off' or '')
+    else
+      words[#words + 1] = '-'
+    end
+  end
+  console.print('[FILES] keys menu File ' .. table.concat(words, ','))
+end
+
 local build_page, measure_page
 local page_panel
 
@@ -600,6 +626,9 @@ function reload()
     if box ~= nil then
       console.print(string.format('[FILES] keys row %d, list %d,%d %dx%d', kRowHeight, box.x or 0, box.y or 0,
                                   box.width, box.height))
+      -- **I les portes que el menú ofereix ara**: una fila '-' és una ratlla i una porta desactivada encara hi és, o sigui que
+      -- el que es diu és la llista sencera amb el seu estat (docs/30, docs/45).
+      say_the_doors()
     end
   end
 
@@ -639,7 +668,7 @@ end
 -- inside it— so the labels are here, once, and not read back from the control: an entry that moves is a name that would
 -- pick the wrong door (docs/30, docs/90).
 local door_names = {
-  { 'File', { 'Up', 'New...', 'Rename...' } },
+  { 'File', { 'Up', 'New...', 'Rename...', '-', 'Details' } },
   { 'Edit', { 'Copy', 'Cut', 'Paste', '-', 'Delete' } },
   { 'View', { 'Show hidden files', 'Refresh' } },
 }
@@ -665,6 +694,10 @@ apply_doors = function()
         { label = 'Up', enabled = (not busy) and (path ~= '/') },
         { label = 'New...', enabled = (not busy) and on_a_disk },
         { label = 'Rename...', enabled = (not busy) and (how_many == 1) },
+        '-',
+        -- **Els detalls volen una fila i no una tria** (l'amo: la del menú de File): what is being looked at is the row on
+        -- the glass when nobody has held one, i una tria de vuit diu els vuit en una targeta (docs/30, docs/45).
+        { label = 'Details', enabled = (not busy) and ((how_many > 0) or (marked > 0)) },
     } },
     { title = 'Edit', items = {
         { label = 'Copy', enabled = (not busy) and (how_many > 0) },
@@ -888,13 +921,14 @@ end
 
 -- The path is cut FROM THE LEFT when it does not fit: the root is the part everybody knows and the name of the file is what
 -- is being copied, so a path that does not fit keeps its end and not its beginning (the old screen's `fitLeft`).
-local function fit_left(text, max_px)
-  if ui.text_width(text, kSmallScale) <= max_px then return text end
+local function fit_left(text, max_px, scale)
+  local at = scale or kSmallScale
+  if ui.text_width(text, at) <= max_px then return text end
   local body = text
   while #body > 4 do
     body = body:sub(2)
     local cut = '...' .. body
-    if ui.text_width(cut, kSmallScale) <= max_px then return cut end
+    if ui.text_width(cut, at) <= max_px then return cut end
   end
   return '...'
 end
@@ -1589,6 +1623,89 @@ open_delete = function()
   ui.present(kPageMode)
 end
 
+-- **Els detalls del que està triat** (l'amo: *«A l'app Files, afegeix al menú contextual de File -> Details. Obre un popup amb
+-- l'info de l'arxiu o directori seleccionat (o mes d'un!) (amb el tamany total i numero d'elements dins ...»*). **Els números
+-- són els del sistema i no una estimació d'aquí**: un fitxer diu el `size` del disc, una carpeta diu el que contesta
+-- `fs.measure` —el mateix passeig del `rm -r` que fa la pregunta de l'esborrat— i una tria suma els uns i els altres, o sigui
+-- que "12 MB" a la targeta és el que ocupen de debò els fitxers i no el que diu un directori (docs/70).
+-- **La targeta té una sola porta** perquè no pregunta res: es llegeix i es tanca (docs/30, docs/90).
+open_details = function()
+  local picked = chosen_entries()
+  -- **Sense tria, la fila on és el dial**: a person who has not held a row still has one under the mark of the list, i una
+  -- porta que no diu res de la fila que una persona està mirant és una porta que s'ha de buscar (docs/30).
+  if #picked == 0 and marked > 0 and entries[marked] ~= nil then
+    picked = { { row = marked, e = entries[marked] } }
+  end
+  if #picked == 0 then return end
+
+  local files, folders, bytes = 0, 0, 0
+  local inside_files, inside_folders = 0, 0
+  for i = 1, #picked do
+    local e = picked[i].e
+    if e.dir then
+      folders = folders + 1
+      local inside = fs.measure(path_of(e.name))
+      if inside ~= nil then
+        inside_files = inside_files + (inside.files or 0)
+        inside_folders = inside_folders + (inside.folders or 0)
+        bytes = bytes + (inside.bytes or 0)
+      end
+    else
+      files = files + 1
+      bytes = bytes + (e.size or 0)
+    end
+  end
+
+  local inside = inside_text(inside_files, inside_folders, 0)
+  local size = size_text(bytes)
+  local title, lines
+
+  if #picked == 1 then
+    local e = picked[1].e
+    title = e.name
+    lines = { 'Kind: ' .. (e.dir and 'folder' or 'file') }
+    if e.dir then
+      -- **Una carpeta no té mida: té el que hi ha a dins**, i les dues coses es diuen per separat perquè "12 MB" sense el
+      -- nombre de fitxers no diu si és un fitxer gran o molts de petits (l'amo vol els dos números).
+      lines[#lines + 1] = 'Inside: ' .. ((inside ~= '') and inside or 'nothing')
+      if size ~= '' then lines[#lines + 1] = 'Size: ' .. size end
+    else
+      lines[#lines + 1] = 'Size: ' .. ((size ~= '') and size or 'empty')
+    end
+    local when = date_text(e.mtime)
+    if when ~= '' then lines[#lines + 1] = 'Written: ' .. when end
+    lines[#lines + 1] = 'Path: ' .. path_of(e.name)
+  else
+    title = #picked .. ' items chosen'
+    lines = { 'Chosen: ' .. inside_text(files, folders, 0) }
+    if inside ~= '' then lines[#lines + 1] = 'Inside: ' .. inside end
+    lines[#lines + 1] = 'Size: ' .. ((size ~= '') and size or 'empty')
+    lines[#lines + 1] = 'Where: ' .. path
+  end
+
+  card = 'details'
+  local width = wid - 2 * kMargin
+  if not new_card(fit_left(title, width - 48, kNameScale)) then
+    card = ''
+    return
+  end
+  -- **El que la targeta diu, dit també en una línia** (docs/95): the card is ink on the glass and this line is what the cable
+  -- and a case of the suite can read.
+  console.print('[FILES] details ' .. title .. ' :: ' .. table.concat(lines, ' | '))
+  for i = 1, #lines do
+    a_word(card_panel, width - 48, fit_left(lines[i], width - 48), kSmallScale, 'left')
+  end
+  local buttons = ui.panel(width - 48, 60, 'horizontal')
+  if buttons ~= nil then
+    buttons.gap = 20
+    card_panel:add(buttons)
+    card_yes = a_button(buttons, width - 48, 'Close', function() close_card() end)
+  end
+  ui.root():add(card_panel)
+  apply_doors()
+  ui.present(kPageMode)
+end
+
 -- ---------------------------------------------------------------- opening a file
 
 -- **What this screen decides is NOTHING**: each app says in its manifest which extensions it opens and with which switches,
@@ -1617,6 +1734,41 @@ open_entry = function(i)
 end
 
 -- ---------------------------------------------------------------- the page
+
+-- **Una porta i el seu nom** (l'amo: el menú és de `File`): the bar answers a title and an entry and turns them into the label
+-- of `door_names`, and the verb of a case answers the label itself, o sigui que el dit i una prova entren pel mateix cos i una
+-- porta nova no pot existir en un dels dos camins i no en l'altre (docs/30, docs/45, docs/85).
+local function run_the_door(label)
+  if label == nil then return end
+  console.print('[MENU] ' .. label)
+  if label == 'Up' then
+    go_up()
+  elseif label == 'New...' then
+    open_new()
+  elseif label == 'Rename...' then
+    open_rename()
+  elseif label == 'Details' then
+    open_details()
+  elseif label == 'Copy' then
+    start_copy(false)
+    ui.present(kCheapMode)
+  elseif label == 'Cut' then
+    start_copy(true)
+    ui.present(kCheapMode)
+  elseif label == 'Paste' then
+    paste()
+  elseif label == 'Delete' then
+    open_delete()
+  elseif label == 'Show hidden files' then
+    showHidden = not showHidden
+    save_settings()
+    reload()
+    apply_doors()
+    ui.present(kPageMode)
+  elseif label == 'Refresh' then
+    refresh()
+  end
+end
 
 local want_rows = false         -- a row changed and the rows have to be built again, once, in the loop
 
@@ -1717,36 +1869,7 @@ build_page = function()
   the_bar = ui.menu_bar(wid, hei)
   if the_bar ~= nil then
     the_bar.bar_height = kBarHeight
-    the_bar.on_pick = function(self, title, entry)
-      local label = door_label(title, entry)
-      if label == nil then return end
-      console.print('[MENU] ' .. label)
-      if label == 'Up' then
-        go_up()
-      elseif label == 'New...' then
-        open_new()
-      elseif label == 'Rename...' then
-        open_rename()
-      elseif label == 'Copy' then
-        start_copy(false)
-        ui.present(kCheapMode)
-      elseif label == 'Cut' then
-        start_copy(true)
-        ui.present(kCheapMode)
-      elseif label == 'Paste' then
-        paste()
-      elseif label == 'Delete' then
-        open_delete()
-      elseif label == 'Show hidden files' then
-        showHidden = not showHidden
-        save_settings()
-        reload()
-        apply_doors()
-        ui.present(kPageMode)
-      elseif label == 'Refresh' then
-        refresh()
-      end
-    end
+    the_bar.on_pick = function(self, title, entry) run_the_door(door_label(title, entry)) end
     page_panel:add(the_bar)
   end
 
@@ -1836,6 +1959,25 @@ reload()
 ui.present(kPageMode)
 
 console.print(string.format('files: %d entries in %s, %d per page', total, path, per_page))
+
+-- **`run files details` obre la targeta del que hi ha al vidre** (docs/45, i és el verb que la deixa veure a una prova): the
+-- first row, which is what a person who has just arrived is looking at, and **every row with `all`**, que és la targeta que
+-- diu els números de tota una tria.
+if asked:find('details') ~= nil then
+  if #entries == 0 then
+    console.print('files: there is nothing here to look at')
+  else
+    marked = 1
+    apply_doors()
+    say_the_doors()
+    if asked:find('all') ~= nil then
+      for i = 1, #entries do chosen[i] = true end
+      multi = true
+      marked = 0
+    end
+    run_the_door('Details')
+  end
+end
 
 -- ---------------------------------------------------------------- the loop
 

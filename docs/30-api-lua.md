@@ -339,6 +339,13 @@ end
 - **El focus va pel nom i no pel número**: els noms són de l'app (`'ok'`, `'search'`, `'tab-settings'`) i el número d'un
   control és un forat de la taula de llenços que canvia quan la pàgina es torna a fer.
 - **Un `nil` de `sys.session` no és cap error**: vol dir que no hi ha hagut lloc per al bloc i l'app va sense record.
+- **I una funció que es desa abans de la seva declaració és un global que no existeix** (0.1.11): `local function cellAt(...)`
+  just fa un `local` en la línia on és, o sigui que un `save_state` escrit **més amunt** al fitxer i que crida `cellAt` es
+  compila com un `GETGLOBAL` i el que troba és `nil` — «attempt to call a nil value (global 'cellAt')» cada cop que aquell
+  camí s'obre, i el camí és el que una alarma fa servir—. El que es declara abans és **el nom** (`local cellAt` a dalt), i la
+  declaració de debò més avall hi assigna (`cellAt = function(...)`), o el `local` de baix tornaria a fer ombra al nom. Ho va
+  patir el Tetris des de la 1.0.7 fins a la 0.1.11: la demostració que una alarma aparta petava i el que quedava al vidre era
+  la pàgina de l'error.
 - **I el bloc no sobreviu a una arrencada de debò** (0.189.167): the system throws the `state` of every app away as it boots, so
   a page never comes back to the shape of yesterday —una pestanya, una pàgina d'una llista, un anell—, que és el que fa una app
   quan canvia de forma i la forma vella ja no vol dir res. **És el `state` i no tot**: les claus propies (`apps`, `index`…) i el
@@ -2603,6 +2610,15 @@ perquè la pàgina següent i la barra no són seves per quedar-se-les.
   entra i en surt (0.84.0)— l'app rep `on_resize(width, height)`. El sistema no sap què hi va: la feina de tornar a
   dibuixar és de l'app, i `cv:resize(w, h)` és el que necessita un `panel` per prendre la mida nova. Una app sense
   `on_resize` és una app legal; simplement no dibuixa mai la vista nova.
+- **I amb la banda a sobre l'app està en pausa** (1.1.37, l'amo: *«Quan el teclat o un panell desplegable del sistema
+  estàn funcionant, l'app està en PAUSA»*, i en fer-ho: *«pausa dura, només s'actualitza la caixa de text»*): el nucli **no
+  fa córrer el corxut de l'app** mentre el teclat és al vidre, igual que fa amb la targeta del sistema, o sigui que una
+  pàgina que anima deixa de gastar la placa sota una persona que escriu. **El que continua passant** és el que és del
+  nucli i no de la pàgina: les tecles escriuen a la caixa i la caixa **es repinta ella sola**, el bloc del cursor parpelleja,
+  `on_change` i els altres ganxos dels controls es criden amb la coroutine suspesa (o sigui que una app pot encara tancar
+  la banda des de `on_change` amb `kb:hide()`), i `on_resize` arriba quan la banda entra o surt. **El que no passa** és un
+  torn lliure de l'app: un bucle que espera es queda on és fins que la banda marxa, i el camí de sort que no necessita la
+  pàgina és el dit fora de la banda, que la tanca (docs/30, docs/90).
 - **Quan el sistema torna una vista enrere** (0.163.0), l'app rep `on_back(depth)` amb **les vistes que li
   queden**: el pessic de gran a petit que ve de dalt de tot es del sistema, i el que fa és baixar una de
   les que l'app va apuntar amb `app.view_push()` i cridar aquest ganxo perquè la pàgina de sota torni al
@@ -3039,6 +3055,11 @@ Els mètodes:
 - **Els trossos són del sistema**: el cau són trenta trossos descodificats a la memòria que no és el heap (`extra_memory`, el mateix
   que les sessions) i **el comparteixen tots els mapes de totes les apps**; la targeta només es llegeix pel que no hi és, i el que
   s'ha baixat no es borra mai. Un tros que no té la mida del format o que no és `ICS1` no es pinta i no es queda al cau.
+- **I tot el que el mapa compta és al mateix bloc** (1.1.33): els trossos, els trenta llibres del cau, la llista dels que falten i
+  les dues files de píxels d'un carrer —i els punts del carrer que el pont copia, quatre kilobytes— **no són a `.bss`**: són en un
+  sol bloc de la PSRAM demanat la primera vegada que un mapa es dibuixa. La 1.1.30 els va posar a `.bss` i el link de la banda del
+  Paper va dir que no (`dram0_0_seg overflowed by 2912 bytes`), perquè el DRAM d'aquella placa està ple fins a l'últim byte
+  (docs/75). Una pàgina que no dibuixa cap mapa no paga res, i `map:cache(true)` no torna el bloc: el buida.
 - **El que el control no fa és demanar**: el que li falta ho diu a `missing()` i la pàgina baixa **el disc primer i la xarxa després**,
   amb la política del servei en un sol lloc —una petició per segon, res de baixades per endavant i el crèdit a la vista—, que és el
   que la recepta dels trossos de l'OpenStreetMap demana (docs/40, docs/70).

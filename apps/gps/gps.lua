@@ -129,6 +129,9 @@ end
 -- ------------------------------------------------------------------ l'estat que es llegeix
 
 local the_fix = nil
+-- **El motiu que ja s'ha dit al registre** (0.1.11): el que es repeteix cada pintada no s'hi torna a dir, i el que canvia sí
+-- (docs/30, docs/50).
+local said_headline = nil
 
 local function read_the_sky()
   local ok, info = pcall(gps.info)
@@ -281,6 +284,13 @@ local function paint_the_numbers(canvas)
       headline = 'no satellite in view'
       hint = 'the antenna sees nothing: the sky, the cable of the antenna, or the rail'
     end
+    -- **El motiu, també al registre** (0.1.11): the line is what a person with a cable reads and what a test can read, i una
+    -- línia per canvi i no una per pintada —la caixa es torna a pintar cada pocs segons i el que no ha canviat no es diu (docs/30,
+    -- docs/50).
+    if said_headline ~= headline then
+      said_headline = headline
+      console.print('gps: ' .. headline)
+    end
     local head = a_scale_that_fits({ headline }, box.width, 6)
     canvas:text(0, y, headline, head, 0)
     y = y + ui.line_height(head) + 8
@@ -297,6 +307,9 @@ local function paint_the_numbers(canvas)
     end
     return
   end
+  -- **Amb posició no hi ha cap motiu a dir** (0.1.11): i el proper que hi hagi es torna a dir, que és el que fa que el registre
+  -- digui sempre el que el vidre diu ara (docs/30).
+  said_headline = nil
 
   -- **La posició, gran**: és el que una persona ha vingut a veure i el que es pot dictar per telèfon (docs/30).
   local lat = lat_lon(fix.lat_e7, 'N', 'S')

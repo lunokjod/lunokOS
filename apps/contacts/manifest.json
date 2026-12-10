@@ -1,0 +1,11 @@
+{
+  "title": "Contacts",
+  "author": "@lunokjod",
+  "version": "0.1.0",
+  "entry": "contacts.lua",
+  "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
+  "permissions": ["app", "console", "fs", "json", "sys", "touch", "ui"],
+  "needs": ["display"],
+  "icon": "res/icon.png",
+  "description": "The people of the board, one JSON file per person in the data folder of the app: a name, the phones with the kind of each one (Work, Home, Mobile, Other), the email, the street, the town and the tags. A tag is a folder of the list and a person with two tags is in both; a person with none is at the root. The page says it is reading while it opens the files."
+}

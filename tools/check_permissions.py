@@ -65,10 +65,16 @@ NEEDS = [
 # les dues. Una app que demana la taula `a2dp` i no declara `a2dp` a `needs` és una fitxa que no diu el sabor, i una que declara
 # `gps` sense la taula és una app que es refusa per un motiu que no és el seu (docs/40).
 # **I només les taules que no existeixen a totes les bandes** (1.0.5): `a2dp`, `lora` i `gps` són taules que un build pot no tenir i el
-# maquinari que les porta és el que les fa possibles; `sensors` és el termistor i el baròmetre, que és la capacitat `env`. **`touch`,
-# `imu` i `bt` no hi són**: una app que escolta el dit o el teclat també va amb les tecles de la placa, i exigir-hi el tàctil deixaria
-# `settings` i `shell` fora de l'ATOM (docs/40, docs/50).
-TABLE_NEEDS = {"a2dp": "a2dp", "lora": "lora", "gps": "gps", "sensors": "env", "env": "env",
+# maquinari que les porta és el que les fa possibles. **`touch`, `imu` i `bt` no hi són**: una app que escolta el dit o el teclat també va
+# amb les tecles de la placa, i exigir-hi el tàctil deixaria `settings` i `shell` fora de l'ATOM (docs/40, docs/50).
+#
+# **I `sensors` no és el sensor de l'aire** (1.1.35, l'amo: *«que te a veure l'app d'energia amb els sensors d'env?»*): the table is
+# every measurement point the board has —the cell's volts and amperes, the charger's, the air's— and asking it is a **question**, not
+# a promise: an app that lists the sensors and reads the ones it knows runs on a board with only the electrical ones. La capacitat `env`
+# és el termistor i el baròmetre, i una app que en vol llegir el número ho diu (`env.read`, com fa `meteo`), i aleshores la regla de sota
+# —el maquinari demanat ha de tenir la seva taula— és la que ho lliga. Fins a la 1.1.34 aquesta línia deia `sensors → env` i va fer
+# que `energy` demanés un sensor que no fa servir i quedés refusada a cinc de les sis plaques (docs/40, docs/50).
+TABLE_NEEDS = {"a2dp": "a2dp", "lora": "lora", "gps": "gps", "env": "env",
                "camera": "camera", "web": "net_web", "mdns": "net_mdns"}
 
 NAME = re.compile(r"(?<![\w.:])([A-Za-z_]\w*)\b")

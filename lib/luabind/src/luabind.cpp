@@ -11006,8 +11006,23 @@ int l_ui_textbox(lua_State* L) {
 const uint16_t kMapMostWay = 256;
 const double kMapBreak = 200.0;
 // **El bloc dels punts del carrer és un i no un per funció**: el dibuix, el dit i el zoom no es criden mai l'un dins de l'altre,
-// i quatre blocs de dos kilobytes serien vuit kilobytes de `.bss` per a una cosa que es fa servir d'una en una (docs/75).
-luabind::UIMapPoint g_map_way[kMapMostWay];  // un punt amb aquesta latitud és un salt entre dues línies i no un punt del món
+// i quatre blocs de quatre kilobytes serien setze kilobytes de `.bss` per a una cosa que es fa servir d'una en una (docs/75).
+//
+// **I és de la memòria que no és el heap, demanat el primer cop que un mapa té un carrer** (1.1.33): four kilobytes of
+// `.bss` on a board whose DRAM is full to sixteen bytes is what made the band of the Paper stop linking when the map
+// arrived (docs/75, docs/85). A page without a street never pays it.
+luabind::UIMapPoint* g_map_way = nullptr;  // un punt amb aquesta latitud és un salt entre dues línies i no un punt del món
+
+luabind::UIMapPoint* the_map_way() {
+  if (g_map_way == nullptr) {
+    // **El que demana el bloc és el mapa i no una app**: the tag is the one the allocator uses for a block of the system
+    // (docs/75).
+    pal::MemoryTag who_asks(pal::kMemoryUi);
+    g_map_way = static_cast<luabind::UIMapPoint*>(
+        pal::extra_memory().allocate(static_cast<size_t>(kMapMostWay) * sizeof(luabind::UIMapPoint), true));
+  }
+  return g_map_way;
+}
 
 bool is_map_field(const char* key) {
   return strcmp(key, "lat") == 0 || strcmp(key, "lon") == 0 || strcmp(key, "zoom") == 0 ||
@@ -11181,7 +11196,7 @@ int l_map_draw(lua_State* L) {
   LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
   luabind::UIMapView view;
   uint16_t way_count = 0;
-  map_view_of(L, 1, view, g_map_way, way_count);
+  map_view_of(L, 1, view, the_map_way(), way_count);
   uint16_t have = 0;
   uint16_t needed = 0;
   g_ui_ops.map_draw(canvas->slot, view, have, needed);
@@ -11254,7 +11269,7 @@ int l_map_pan(lua_State* L) {
   const lua_Integer dy = luaL_checkinteger(L, 3);
   luabind::UIMapView view;
   uint16_t way_count = 0;
-  map_view_of(L, 1, view, g_map_way, way_count);
+  map_view_of(L, 1, view, the_map_way(), way_count);
   double lat = view.lat;
   double lon = view.lon;
   g_ui_ops.map_pan(canvas->slot, view, static_cast<int16_t>(dx), static_cast<int16_t>(dy), lat, lon);
@@ -11280,7 +11295,7 @@ int l_map_zoom(lua_State* L) {
   const lua_Integer steps = luaL_checkinteger(L, 2);
   luabind::UIMapView view;
   uint16_t way_count = 0;
-  map_view_of(L, 1, view, g_map_way, way_count);
+  map_view_of(L, 1, view, the_map_way(), way_count);
   double lat = view.lat;
   double lon = view.lon;
   uint8_t zoom = view.zoom;
@@ -11310,7 +11325,7 @@ int l_map_hit(lua_State* L) {
   const lua_Integer y = luaL_checkinteger(L, 3);
   luabind::UIMapView view;
   uint16_t way_count = 0;
-  map_view_of(L, 1, view, g_map_way, way_count);
+  map_view_of(L, 1, view, the_map_way(), way_count);
   double lat = 0;
   double lon = 0;
   const uint8_t what = g_ui_ops.map_tap(canvas->slot, view, static_cast<int16_t>(x), static_cast<int16_t>(y), lat, lon);
@@ -11407,7 +11422,7 @@ int l_map_warm(lua_State* L) {
   LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
   luabind::UIMapView view;
   uint16_t way_count = 0;
-  map_view_of(L, 1, view, g_map_way, way_count);
+  map_view_of(L, 1, view, the_map_way(), way_count);
   lua_pushboolean(L, g_ui_ops.map_warm(canvas->slot, view) ? 1 : 0);
   return 1;
 }

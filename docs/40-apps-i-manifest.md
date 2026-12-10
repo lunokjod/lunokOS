@@ -223,7 +223,13 @@ Regles de validació, totes amb error clar i el nom del camp:
   `kCap*`: el que les contesta és la taula de Lua que hi ha darrere (`web`, `mdns`), o sigui que una app que demana `web` en una
   banda que no el compila no arrenca amb `needs the web server, which this band does not carry (LUNOK_WEB)`. Els permisos
   `camera`, `web` i `mdns` són els d'aquestes tres taules (`TABLE_NEEDS` les lliga: `camera→camera`, `web→net_web`,
-  `mdns→net_mdns`).
+  `mdns→net_mdns`). **`sensors` no hi és, i és una correcció** (1.1.35, l'amo: *«que te a veure l'app d'energia amb els sensors
+  d'env?»*): la taula és **tots** els punts de mesura de la placa —els volts i els ampers de la cel·la, els del carregador, els de
+  l'aire— i preguntar-la és una pregunta i no una promesa, o sigui que una app que en llegeix els elèctrics corre en una placa que
+  només té aquests. La capacitat `env` és el termistor i el baròmetre i la demana qui en vol el número (`env.read`, com `meteo`), i
+  la regla de l'altre costat —un maquinari demanat ha de tenir la seva taula— és la que ho lliga. Fins a la 1.1.34 aquesta línia
+  deia `sensors → env`, i el que va fer va ser que `energy` demanés un sensor que no fa servir i quedés refusada a cinc de les sis
+  plaques, el T5S3 inclòs.
 - **I el que aprofita si hi és no es diu `needs` sinó `optional`** (1.0.10): una llista de la mateixa mena que **no decideix res**.
   `runs_here` no la mira, `needs_here` no la compta i la fitxa la diu a part del que la pàgina demana, perquè el que una
   persona ha de saber és que l'app va igual sense allò. El primer que la porta és `map`, que fa servir el receptor si la placa

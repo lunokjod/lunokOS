@@ -136,13 +136,25 @@ void push_with_the_low_card(uint16_t from_y, uint16_t to_y) {
   kernel::panel_low::poll();
 }
 
+// **El camí del dit no és cap gest d'aquests casos** (1.1.30): des de la 1.1.30 `touch.gesture()` diu un `move` a cada
+// frame que el dit camina —la pàgina que mou el que hi ha sota el dit el llegeix— i el que aquests casos miren és el contacte:
+// un lliscament és **un** gest i no un grapat de passos. O sigui que el camí es treu de la cua i el que es mira és el que ve
+// darrere, que és el mateix que una pàgina que només vol el `drag` fa (docs/30, docs/90).
+bool take_the_contact(kernel::touch::Gesture& out) {
+  while (kernel::touch::take_gesture(out)) {
+    if (out.kind == nullptr || strcmp(out.kind, "move") != 0) return true;
+  }
+  return false;
+}
+
 // What the app hears in its queue, in the words of the gestures it was handed (docs/30). A gesture is one word and the
-// list is empty when the page heard nothing at all.
+// list is empty when the page heard nothing at all. **El camí del dit no hi és**: és el que fa que un lliscament es llegeixi
+// com el `drag` que és i no com una corrua de `move` (1.1.30, docs/30).
 void the_app_hears(char* out, size_t size) {
   out[0] = '\0';
   kernel::touch::Gesture gesture;
   while (kernel::touch::take_gesture(gesture)) {
-    if (gesture.kind == nullptr) continue;
+    if (gesture.kind == nullptr || strcmp(gesture.kind, "move") == 0) continue;
     if (out[0] != '\0') strncat(out, " ", size - strlen(out) - 1);
     strncat(out, gesture.kind, size - strlen(out) - 1);
   }
@@ -363,14 +375,14 @@ static void test_a_swipe_on_a_slow_glass_is_one_gesture() {
   wait_ms(200);
   turn(0);
   kernel::touch::Gesture gesture;
-  TEST_ASSERT_TRUE(kernel::touch::take_gesture(gesture));
+  TEST_ASSERT_TRUE(take_the_contact(gesture));
   TEST_ASSERT_NOT_NULL(gesture.kind);
   TEST_ASSERT_EQUAL_STRING("drag", gesture.kind);
   // **El viatge sencer i no el d'un frame**: cent vint píxels cap a l'esquerra, que és la pàgina següent.
   TEST_ASSERT_EQUAL_INT16(-120, gesture.dx);
   // **I no hi ha res més a la cua**: el contacte era un i no un grapat de tocs.
   kernel::touch::Gesture extra;
-  TEST_ASSERT_FALSE(kernel::touch::take_gesture(extra));
+  TEST_ASSERT_FALSE(take_the_contact(extra));
   opts = emu::options();
   opts.touch_scan_ms = 0;
   opts.touch_interrupt = true;
@@ -548,6 +560,42 @@ static void test_a_slow_still_press_is_a_tap_and_a_long_is_not(void) {
   TEST_ASSERT_FALSE_MESSAGE(kernel::touch::take_gesture(after), "the lift of a `long` was said as a tap as well");
 }
 
+// **El camí del dit, frame a frame** (1.1.30, l'amo: *«l'usuari no te feedback fins que treu el dit»*): the machine said a
+// `drag` only when the finger left, with the whole travel in it, o sigui que una pàgina que mou el que hi ha sota el dit no
+// rebia res fins al final. **`move` és el camí i `drag` és el final**, i el que aquest cas subjecta és que el camí surt a cada
+// frame amb el pas des de l'última lectura i que el `drag` que ve darrere porta el viatge sencer del contacte (docs/30, docs/50).
+static void test_the_path_of_a_finger_is_a_move_a_frame_and_the_drag_is_all_of_it(void) {
+  boot_with_a_touch_panel();
+  chip().reset();
+  kernel::touch::forget_gestures();
+  TEST_ASSERT_TRUE(chip().finger_down(0, 300, 400));
+  turn(20);
+  // **Tres frames de quaranta píxels, un per torn**: el primer pas fa quaranta píxels i no cent vint, que és el que diria un
+  // `drag` que només arriba al final.
+  int16_t walked = 0;
+  for (int i = 0; i < 3; ++i) {
+    TEST_ASSERT_TRUE(chip().finger_move(0, static_cast<uint16_t>(300 - 40 * (i + 1)), 400));
+    turn(20);
+    kernel::touch::Gesture step;
+    TEST_ASSERT_TRUE_MESSAGE(kernel::touch::take_gesture(step), "the path of the finger was not said");
+    TEST_ASSERT_EQUAL_STRING("move", step.kind);
+    TEST_ASSERT_EQUAL_INT16(-40, step.dx);
+    TEST_ASSERT_EQUAL_INT16(0, step.dy);
+    walked = static_cast<int16_t>(walked - 40);
+  }
+  TEST_ASSERT_TRUE(chip().finger_up(0));
+  wait_ms(200);  // the lift of this model is the silence, which is three scans of the glass
+  turn(0);
+  // **I el final diu tot el camí i no l'últim pas**: la pàgina que no ha llegit cap `move` té el que tenia abans (docs/30).
+  kernel::touch::Gesture drag;
+  TEST_ASSERT_TRUE_MESSAGE(kernel::touch::take_gesture(drag), "the end of the contact was not said");
+  TEST_ASSERT_EQUAL_STRING("drag", drag.kind);
+  TEST_ASSERT_EQUAL_INT16(walked, drag.dx);
+  // **I res més**: el camí no deixa un `move` darrere seu per cada frame que el nucli ha llegit.
+  kernel::touch::Gesture extra;
+  TEST_ASSERT_FALSE_MESSAGE(kernel::touch::take_gesture(extra), "the path came back after the drag");
+}
+
 // **Un gest entre dos tocs no els fa un doble** (0.179.29): the window of the multi-tap waited three hundred and fifty
 // milliseconds without looking at what happened in between, so a tap, a short drag and another tap were said as a `drag`
 // and a `double` —and the second tap was counted with the first, which the person had already spent on the drag—. A
@@ -582,16 +630,16 @@ static void test_a_gesture_between_two_taps_is_not_a_double(void) {
 
   // **Tres gestos i no dos**: el toc, el drag i el toc altre cop.
   kernel::touch::Gesture first;
-  TEST_ASSERT_TRUE_MESSAGE(kernel::touch::take_gesture(first), "the first tap was not said");
+  TEST_ASSERT_TRUE_MESSAGE(take_the_contact(first), "the first tap was not said");
   TEST_ASSERT_EQUAL_STRING("tap", first.kind);
   kernel::touch::Gesture middle;
-  TEST_ASSERT_TRUE_MESSAGE(kernel::touch::take_gesture(middle), "the drag between the two taps was not said");
+  TEST_ASSERT_TRUE_MESSAGE(take_the_contact(middle), "the drag between the two taps was not said");
   TEST_ASSERT_EQUAL_STRING("drag", middle.kind);
   kernel::touch::Gesture last;
-  TEST_ASSERT_TRUE_MESSAGE(kernel::touch::take_gesture(last), "the second tap was not said");
+  TEST_ASSERT_TRUE_MESSAGE(take_the_contact(last), "the second tap was not said");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("tap", last.kind, "two taps with a drag between them came out as a double");
   kernel::touch::Gesture none;
-  TEST_ASSERT_FALSE_MESSAGE(kernel::touch::take_gesture(none), "a fourth gesture came out of three");
+  TEST_ASSERT_FALSE_MESSAGE(take_the_contact(none), "a fourth gesture came out of three");
 }
 
 // **Three taps are the system's, and on the whole glass they are the way back to the bar** (0.136.0, docs/46 D1). The
@@ -960,7 +1008,7 @@ static void test_a_drag_that_begins_on_the_page_is_the_pages() {
   // **And it is in the frame of the view**: the finger landed twelve rows into the page and walked a hundred and forty,
   // which is the length of the finger and not the length minus the bar (docs/30, docs/90).
   kernel::touch::Gesture gesture;
-  TEST_ASSERT_TRUE_MESSAGE(kernel::touch::take_gesture(gesture), "the app did not hear the drag of its own page");
+  TEST_ASSERT_TRUE_MESSAGE(take_the_contact(gesture), "the app did not hear the drag of its own page");
   TEST_ASSERT_EQUAL_STRING("drag", gesture.kind);
   TEST_ASSERT_EQUAL_UINT16(12, gesture.y);
   TEST_ASSERT_EQUAL_INT16(140, gesture.dy);
@@ -1423,6 +1471,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_point_of_the_view_comes_back_to_the_glass);
   RUN_TEST(test_the_kernel_turns_a_finger_into_a_long_press);
   RUN_TEST(test_a_slow_still_press_is_a_tap_and_a_long_is_not);
+  RUN_TEST(test_the_path_of_a_finger_is_a_move_a_frame_and_the_drag_is_all_of_it);
   RUN_TEST(test_a_gesture_between_two_taps_is_not_a_double);
   RUN_TEST(test_three_taps_take_the_app_out_of_the_whole_glass);
   RUN_TEST(test_a_page_that_asked_for_the_three_taps_keeps_them_in_the_whole_glass);

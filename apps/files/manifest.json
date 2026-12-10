@@ -1,11 +1,11 @@
 {
   "title": "Files",
   "author": "@lunokjod",
-  "version": "0.3.6",
+  "version": "0.3.7",
   "entry": "files.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["admin", "app", "apps", "button", "console", "epub", "fs", "sys", "time", "touch", "ui"],
   "needs": ["display"],
   "icon": "res/icon.png",
-  "description": "The disk as one tree: walk it, open a file with the app that claims it, make a folder, rename, delete, copy a folder with the modal of three bars. Every door is in a menu bar. A row of a picture draws the picture itself: the face the system keeps beside the file."
+  "description": "The disk as one tree: walk it, open a file with the app that claims it, make a folder, rename, delete, copy a folder with the modal of three bars, and read the details of what is chosen \u2014the size and what a folder holds inside\u2014. Every door is in a menu bar. A row of a picture draws the picture itself: the face the system keeps beside the file."
 }
