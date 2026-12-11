@@ -11,9 +11,10 @@
 --               i el que no es pren aquí és un gest que no fa res (docs/30).
 --
 --   EL DIA      la data escrita, els events D'AQUELL DIA en una llista —l'hora, `all day` o l'interval, i què és, en l'ordre
---               del rellotge i el dia sense hora primer—, i quatre botons: New, Change, Delete i Back. La fila que un dit
---               marca és sobre la qual actuen Change i Delete, i la línia de sota de la llista diu què hi ha: la seva nota i
---               si es repeteix.
+--               del rellotge i el dia sense hora primer—, **la fletxa de tornar a dalt a l'esquerra i el New a dalt a la
+--               dreta** —les dues marques del sistema, `back` i `plus`, 1.1.46—, i a baix les dues tecles del que es fa amb
+--               l'event triat: Change i Delete. La fila que un dit marca és sobre la qual actuen, i la línia de sota de la
+--               llista diu què hi ha: la seva nota i si es repeteix.
 --
 --   EL FORMULARI un nom, una nota, la data, l'hora i el minut, quant dura i cada quant torna, més `All day` pel dia que no
 --               té hora. **Les dues caixes són l'únic que s'escriu** i tot lo altre s'escull (`ui.selector` amb el
@@ -226,6 +227,7 @@ local screen = nil
 local monthTitle, remindLine, monthHint1, monthHint2, cal = nil, nil, nil, nil, nil
 local selected_ = 0     -- the day the month page points at: the one that was opened, or today
 local dayTitle, dayHint1, dayHint2, dayList = nil, nil, nil, nil
+local dayTitleRoom = 0   -- the width the date has between the two keys of the head of the day
 local newBtn, changeBtn, deleteBtn, backBtn = nil, nil, nil, nil
 local titleBox, noteBox, allDayChk, dateBtn, saveBtn, cancelBtn = nil, nil, nil, nil, nil, nil
 local hourSel, minSel, lenSel, repSel = nil, nil, nil, nil
@@ -263,14 +265,22 @@ end
 --- **Una data que cap al vidre**: the long names are the ones of the original and a glass that cannot hold them gets the
 -- short ones instead of a sentence that ends in three dots, perquè una data tallada a la meitat és pitjor que una data curta
 -- (docs/45).
-local function date_text(w, mo, d, scale, with_year)
+local function date_text(w, mo, d, scale, with_year, room)
   local index = (agenda.weekdayOf(w, mo, d) or 0) + 1
   local text = string.format('%s %d %s %04d', DAY_NAMES[index] or '?', d, MONTHS[mo] or '?', w)
   if with_year == false then text = string.format('%s %d %s', DAY_NAMES[index] or '?', d, MONTHS[mo] or '?') end
-  if ui.text_width(text, scale) <= wid - 2 * MARGIN then return text end
+  if room == nil or room <= 0 then room = wid - 2 * MARGIN end
+  if ui.text_width(text, scale) <= room then return text end
 
+  -- **I si el nom sencer no hi cap, es baixa un esglaó i no dos** (1.1.46): the head of the day is two keys wide, i la data
+  -- curta amb l'any encara no hi cabia i es quedava en `Wed 12 ...`, que no diu ni el mes ni res. El que es prova és la curta
+  -- amb l'any i, si encara no hi cap, la curta i prou: un dia d'un mes que la pàgina acaba d'ensenyar no necessita el número de
+  -- l'any per ser llegit (docs/30, docs/45).
   local short = string.format('%s %d %s', DAY_SHORT[index] or '?', d, MONTH_SHORT[mo] or '?')
-  if with_year ~= false then short = short .. string.format(' %04d', w) end
+  if with_year ~= false then
+    local with = short .. string.format(' %04d', w)
+    if ui.text_width(with, scale) <= room then return with end
+  end
   return short
 end
 
@@ -400,7 +410,7 @@ end
 
 --- The lines of the day screen: the date, and what the list is showing.
 local function day_texts()
-  if dayTitle ~= nil then dayTitle.text = date_text(seenY_, seenMo_, day_, kBody, true) end
+  if dayTitle ~= nil then dayTitle.text = date_text(seenY_, seenMo_, day_, kBody, true, dayTitleRoom) end
 
   local hint = hint_
   if hint == '' then
@@ -410,11 +420,11 @@ local function day_texts()
       hint = string.format('%s, %s. %s', agenda.RepeatName[e.rep] or 'once', (e.note ~= '' and e.note) or 'no notes',
                            'Change or Delete act on it.')
     elseif n == 0 then
-      hint = 'Nothing on this day. New puts something in it.'
+      hint = 'Nothing on this day. The + puts something in it.'
     elseif n > MaxRows then
       hint = string.format('%d events, the first %d are shown.', n, MaxRows)
     else
-      hint = 'Tap an event to see it, or New.'
+      hint = 'Tap an event to see it, or the +.'
     end
   end
 
@@ -528,6 +538,7 @@ local function give_back()
   monthTitle, remindLine, monthHint1, monthHint2, cal = nil, nil, nil, nil, nil
   dayTitle, dayHint1, dayHint2, dayList = nil, nil, nil, nil
   newBtn, changeBtn, deleteBtn, backBtn = nil, nil, nil, nil
+  dayTitleRoom = 0
   titleBox, noteBox, allDayChk, dateBtn, saveBtn, cancelBtn = nil, nil, nil, nil, nil, nil
   hourSel, minSel, lenSel, repSel = nil, nil, nil, nil
   rowEntries_ = {}
@@ -759,9 +770,45 @@ open_day = function(d, push)
   if root == nil then return end
   screen = root
 
-  dayTitle = make_label(wid - 2 * MARGIN, line(kBody), '', kBody, 'left')
+  -- **La capçalera del dia: la fletxa que torna a l'esquerra, la data al mig i el New a la dreta** (1.1.46, l'amo: *«el botò
+  -- Back ha de ser una fletxa, com en altres apps i estar a dalt no abaix. El botó New també ha de ser una icona com la que hem
+  -- usat a altres apps»*): la tornada és la marca `back` del sistema —el xevró de la cantonada de Handwrite i de Moonlight— i el
+  -- New és la marca `plus`, i les dues són tecles del sistema amb la seva vora, que és el que fa que una tecla d'una app i la
+  -- targeta de la barra es llegeixin igual (docs/30, docs/92). El que es guanya és la fila de baix sencera: la llista té una
+  -- tecla menys a sobre i el que hi ha sota la data es queda amb el que ha deixat.
+  local headH = math.max(line(kBody), 48)
+  local keyW = headH
+  local head = ui.panel(wid - 2 * MARGIN, headH, 'horizontal')
+  if head == nil then return end
+  head.gap = 8
+  root:add(head)
+
+  backBtn = ui.button(keyW, headH)
+  if backBtn ~= nil then
+    backBtn.icon = 'back'
+    backBtn.on_click = function()
+      marked_ = -1
+      app.view_pop()
+      open_month(seenY_, seenMo_, day_)
+    end
+    head:add(backBtn)
+  end
+
+  -- **La data es queda el que les dues tecles deixen** i es torna a escriure curta si no hi cap: `date_text` mesura contra
+  -- l'espai que li donen i no contra la pàgina sencera (docs/30, docs/45).
+  dayTitleRoom = wid - 2 * MARGIN - 2 * keyW - 2 * head.gap
+  if dayTitleRoom < 1 then dayTitleRoom = 1 end
+  dayTitle = make_label(dayTitleRoom, headH, '', kBody, 'left')
   if dayTitle == nil then return end
-  root:add(dayTitle)
+  dayTitle.valign = 'middle'
+  head:add(dayTitle)
+
+  newBtn = ui.button(keyW, headH)
+  if newBtn ~= nil then
+    newBtn.icon = 'plus'
+    newBtn.on_click = function() open_form(0) end
+    head:add(newBtn)
+  end
 
   dayList = ui.list(wid - 2 * MARGIN, 200)
   if dayList == nil then
@@ -780,15 +827,8 @@ open_day = function(d, push)
   if dayHint2 == nil then return end
   root:add(dayHint2)
 
-  -- **Els quatre botons, un per línia**, que és com els té l'original: el dia té la pàgina sencera i una fila de quatre
-  -- tecles de seixanta-tres píxels no hi cap amb els dits d'una mà.
-  newBtn = ui.button(wid - 2 * MARGIN, 63)
-  if newBtn ~= nil then
-    newBtn.title = 'New'
-    newBtn.on_click = function() open_form(0) end
-    root:add(newBtn)
-  end
-
+  -- **Les dues tecles que queden són les del que es fa amb l'event triat**, una per línia, que és com les té l'original: una
+  -- fila de tres tecles de seixanta-tres píxels no hi cap amb els dits d'una mà.
   local function mark_first()
     hint_ = 'Mark an event first: tap the row it is in.'
     paint()
@@ -827,17 +867,6 @@ open_day = function(d, push)
       end
     end
     root:add(deleteBtn)
-  end
-
-  backBtn = ui.button(wid - 2 * MARGIN, 63)
-  if backBtn ~= nil then
-    backBtn.title = 'Back'
-    backBtn.on_click = function()
-      marked_ = -1
-      app.view_pop()
-      open_month(seenY_, seenMo_, day_)
-    end
-    root:add(backBtn)
   end
 
   reload_day()

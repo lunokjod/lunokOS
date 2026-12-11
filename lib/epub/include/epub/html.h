@@ -40,6 +40,7 @@ struct Token {
     kPicture,   // an image: `href`, `floats`, `right_side`
     kBreak,     // `<br>` (a line ends) or `<hr>` (`rule`)
     kCell,      // one of the four marks of a table
+    kAnchor,    // a name a link, an index entry or a note points at (`id`, or `name` of an `<a>`)
   };
 
   // **The grid of a table** (24/10): a word knows the block it lives in (`td`), and that is not enough —two
@@ -61,7 +62,7 @@ struct Token {
   const char* block = nullptr;  // word: the block that opens it, or nullptr
   int32_t block_len = 0;
 
-  int32_t at = 0;     // word: its first byte. Picture, break: its `<`
+  int32_t at = 0;     // word, anchor: its first byte. Picture, break: its `<`
   int32_t after = 0;  // picture: the byte after its tag
 
   bool floats = false;      // picture: the book wants it beside the words
@@ -83,6 +84,10 @@ struct Token {
   bool inset = false;
 };
 
+// **Una àncora** (1.1.48, docs/46 C14): the name a book hangs on a `<p id="cap3">` or an `<a name="nota7">`, given as a token
+// of its own with the byte of its `<`. It is the piece that a table of contents, a note at the foot of a page and an internal
+// link need: sense ella un índex només pot dir «el primer full d'aquest fitxer» i una nota no té on anar (docs/46, docs/70).
+
 // **The reader of one chapter.** It starts at the byte `from` —which is what a page saves— and walks forward;
 // every call to `next()` gives one token and advances, and at the end of the chapter it says false and keeps
 // saying false.
@@ -94,6 +99,9 @@ class Tokens {
   // The entry of a picture, which is a path inside the zip and not a URL: a hundred and sixty bytes is a name
   // of a folder and a file, and the ones longer than that are refused by name by the zip reader too.
   static const int32_t kMaxHref = 160;
+  // **The name of an anchor**: the `id` of a heading or the `name` of an `<a>`, which in a book of the nineties is `cap03` and
+  // in one of today `epub:type-index-2`. Sixty-four bytes is what a name of this system can be inside a page.
+  static const int32_t kMaxAnchor = 64;
 
   Tokens(const char* data, int32_t size, int32_t from = 0);
 
@@ -127,6 +135,7 @@ class Tokens {
   void entity();
   void picture_from_tag(const char* raw, int32_t raw_len);
   void push_mark(Token::Cell kind, bool header, int32_t at);
+  void push_anchor(const char* name, int32_t at);
 
   const char* data_;
   int32_t size_;
@@ -189,6 +198,18 @@ class Tokens {
   Mark mark_[kMarkSlots];
   int32_t mark_head_;
   int32_t mark_count_;
+
+  // **Les àncores que esperen**, amb el seu nom: a queue of its own and not the marks', perquè un nom fa seixanta-quatre bytes i
+  // les marques de la taula en fan quatre per plaça. Dues etiquetes seguides amb nom —`<div id="cap"><h1 id="t">`— són dues
+  // àncores sense cap paraula entremig, o sigui que la cua és de quatre i la que no hi cap es perd, com les marques (docs/46).
+  struct AnchorName {
+    char name[kMaxAnchor];
+    int32_t at;
+  };
+  static const int32_t kAnchorSlots = 4;
+  AnchorName anchor_[kAnchorSlots];
+  int32_t anchor_head_;
+  int32_t anchor_count_;
 };
 
 // Whether the token opens the block `name`, compared as a C string.

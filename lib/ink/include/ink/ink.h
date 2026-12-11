@@ -85,6 +85,20 @@ struct Field {
   bool known() const { return w > 0 && h > 0; }
 };
 
+// **On comença i on s'acaba cada traç, en terços del requadre** (1.1.47, l'amo: *«el Handrwrite ha de guardar també la direcció del
+// traç, així serà més fàcil detectar el caràcter correcte»*): la tinta diu **on és** un traç i no **cap a on va**, i mitja dotzena de
+// caràcters són el mateix dibuix fet al revés —una `n` i una `u`, un `6` i un `9`, una `b` i una `d`—, o sigui que el que es guarda
+// amb les cel·les és el terç on el dit ha començat i on ha aixecat, per a cada traç i en l'ordre en què s'han fet. **Tres terços i no
+// set cel·les**: la mateixa lletra dibuixada una mica més avall, o començada un pèl més enllà, ha de seguir essent la mateixa
+// (docs/30, docs/90).
+const uint8_t kWays = 3;
+const uint8_t kGone = 0xFF;  // a stroke that this example does not have
+
+struct Way {
+  uint8_t from[kMaxStrokes] = {kGone, kGone, kGone, kGone, kGone, kGone};
+  uint8_t to[kMaxStrokes] = {kGone, kGone, kGone, kGone, kGone, kGone};
+};
+
 struct Grid {
   uint8_t cell[kCells] = {0};
   // **El que la quadrícula no pot dir i sí que és la lletra**: the number of strokes (`l` and `i` are one line and one line
@@ -97,6 +111,8 @@ struct Grid {
   uint8_t at_x = kWhereUnknown;
   uint8_t at_y = kWhereUnknown;
   uint8_t size = kWhereUnknown;
+  // **La direcció de cada traç** (1.1.47): el que la tinta no pot dir i el que separa dos caràcters que fan el mateix dibuix.
+  Way way;
   uint8_t inked() const;
 };
 
@@ -152,9 +168,9 @@ struct Answer {
 };
 
 // **La distància de dues quadrícules**: the cells first —a level of difference is a level of ink— and then the things the
-// cells cannot say: the number of strokes, which weighs the most because it is structure, the shape of the box, i el lloc i la
-// mida dins del camp quan les dues quadrícules en tenen (una que no en té no compta en aquests tres, o sigui que un model antic i
-// un dibuix sense camp es comparen com sempre) (docs/30, docs/90).
+// cells cannot say: the number of strokes, which weighs the most because it is structure, the shape of the box, la **direcció de
+// cada traç** —on comença i on s'acaba—, i el lloc i la mida dins del camp quan les dues quadrícules en tenen (una que no en té no
+// compta en aquests tres, o sigui que un model antic i un dibuix sense camp es comparen com sempre) (docs/30, docs/90).
 uint16_t distance(const Grid& a, const Grid& b);
 
 // **Els exemples d'una persona, i prou**. The model is a view of a block the caller owns (`examples`, `capacity`) and the
@@ -183,17 +199,26 @@ struct Model {
 // dues-centes cinquanta-sis mostres. The magic says it is a model of this system, the side and the levels say which grid it
 // was drawn on —a model of another grid is refused and not read as rubbish— and the count says how much to read.
 //
-//   `I` `N` `K` `2` · side · levels · count (little endian, two bytes)
+//   `I` `N` `K` `3` · side · levels · count (little endian, two bytes)
 //
 // and then, per example, thirteen bytes of two-bit cells (four to a byte, the last one with three spare), three of the label,
-// the strokes and the aspect, and three more of the place and the size in the field.
+// the strokes and the aspect, three more of the place and the size in the field, and twelve of the way —where each of the six
+// strokes began and ended, a byte each—.
 //
 // **`INK2` i no `INK1`** (0.195.0): a file of sixteen bytes per example read as nineteen is rubbish with a shape, o sigui que el
 // nom canvia i els models vells es refusen amb el mateix missatge de sempre —«is not a model of this grid»— en lloc de fer-se servir
 // amb números que no hi són (docs/70).
-const uint8_t kMagic[4] = {'I', 'N', 'K', '2'};
+// **I `INK3` des de la 1.1.47**: the way of the strokes is twelve more bytes per example, and a file of nineteen read as thirty-one
+// is the same kind of rubbish, o sigui que la marca torna a canviar. **Però aquesta vegada el vell es llegeix**: the nineteen bytes of
+// an `INK2` are the first nineteen of an `INK3`, o sigui que el que una persona havia après amb la versió d'abans es queda i el que
+// s'hi afegeix després ja porta la direcció —les mostres velles no la tenen i no compten en aquesta part de la distància, que és el
+// que fa `kGone`— (docs/30, docs/70).
+const uint8_t kMagic[4] = {'I', 'N', 'K', '3'};
+// La marca d'abans, que es llegeix i no s'escriu (1.1.47).
+const uint8_t kMagicBefore[4] = {'I', 'N', 'K', '2'};
+const size_t kExampleBytesBefore = 19;
 const size_t kHeaderBytes = 8;
-const size_t kExampleBytes = 19;
+const size_t kExampleBytes = 31;
 
 // What `save` needs, and what a caller budgets before it writes: the header and the examples that are there.
 size_t blob_bytes(const Model& model);

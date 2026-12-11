@@ -15183,6 +15183,9 @@ int l_epub_page(lua_State* L) {
   // **The dark page** (0.137.0, docs/46 C9): `dark = true` paints the same page with the ink and the paper swapped, and it
   // is the app that clears its canvas to black — the level it passes here is the ink (docs/46, A5).
   style.dark = epub_opt_number(L, 3, "dark", 0) != 0;
+  // **El solapament** (1.1.48, docs/46 C20): `overlap = n` asks where a page that repeats the last `n` lines of this one has
+  // to start, i la resposta és el cinquè número que torna aquesta porta (docs/46).
+  style.overlap_lines = static_cast<int16_t>(epub_opt_number(L, 3, "overlap", style.overlap_lines));
 
   if (!g_book_ops.page(slot, from, style)) {
     return push_nil_error(L, "E_INVAL", "that page cannot be composed: no book, no chapter, or no canvas");
@@ -15192,7 +15195,85 @@ int l_epub_page(lua_State* L) {
   lua_pushboolean(L, style.ended ? 1 : 0);
   lua_pushinteger(L, style.used);
   lua_pushboolean(L, style.has_picture ? 1 : 0);
-  return 4;
+  // **On comença la pàgina que repeteix el final d'aquesta** (1.1.48): -1 quan no se n'ha demanat cap, o sigui que una app que
+  // no en demana no ha de canviar res (docs/46, C20).
+  lua_pushinteger(L, style.overlap);
+  return 5;
+}
+
+// **`epub.anchor(capítol, nom)`** (1.1.48, docs/46 C14): el byte on és el `id="cap3"` o l'`<a name="nota7">` d'un capítol, o
+// `nil` quan el capítol no hi és o el nom no hi és. És el que fa que `Book > Contents` caigui al lloc exacte i que una nota al peu
+// tingui on anar (docs/46, docs/70).
+int l_epub_anchor(lua_State* L) {
+  if (g_book_ops.anchor == nullptr) return push_nil_error(L, "E_STATE", "this build carries no reader");
+  const char* chapter = luaL_checkstring(L, 1);
+  const char* name = luaL_checkstring(L, 2);
+  const int32_t at = g_book_ops.anchor(chapter, name);
+  if (at < 0) return push_nil_error(L, "E_NOTFOUND", "this chapter has no such name");
+  lua_pushinteger(L, at);
+  return 1;
+}
+
+// **`epub.word(x, y)`** (1.1.48): la paraula de la pàgina que hi ha al vidre sota un punt del **paper de la pàgina** —no de la
+// vista—, amb els seus dos bytes i la seva caixa: `{at, after, text, x, y, w, h}`. És el que una mà necessita per triar una
+// paraula i per fer-ne un subratllat, i el que el lector pregunta quan el dit s'atura sobre el text (docs/46).
+int l_epub_word(lua_State* L) {
+  if (g_book_ops.word_at == nullptr) return push_nil_error(L, "E_STATE", "this build carries no reader");
+  const lua_Integer x = luaL_checkinteger(L, 1);
+  const lua_Integer y = luaL_checkinteger(L, 2);
+  BookWord word;
+  if (!g_book_ops.word_at(static_cast<int16_t>(x), static_cast<int16_t>(y), word)) {
+    return push_nil_error(L, "E_NOTFOUND", "there is no word there");
+  }
+  lua_createtable(L, 0, 8);
+  lua_pushinteger(L, static_cast<lua_Integer>(word.at));
+  lua_setfield(L, -2, "at");
+  lua_pushinteger(L, static_cast<lua_Integer>(word.after));
+  lua_setfield(L, -2, "after");
+  lua_pushlstring(L, (word.text != nullptr) ? word.text : "", static_cast<size_t>(word.len));
+  lua_setfield(L, -2, "text");
+  lua_pushinteger(L, static_cast<lua_Integer>(word.x));
+  lua_setfield(L, -2, "x");
+  lua_pushinteger(L, static_cast<lua_Integer>(word.y));
+  lua_setfield(L, -2, "y");
+  lua_pushinteger(L, static_cast<lua_Integer>(word.w));
+  lua_setfield(L, -2, "w");
+  lua_pushinteger(L, static_cast<lua_Integer>(word.h));
+  lua_setfield(L, -2, "h");
+  return 1;
+}
+
+// **`epub.mark(canvas, from, to [, opts])`** (1.1.48, docs/46 C17): la ratlla d'una anotació sota les paraules de la pàgina que
+// hi ha composta que cauen dins del tros `[from, to)` —els bytes d'un subratllat o d'una nota—, amb la tinta que digui `level`
+// (que és el que una pàgina fosca necessita girar). Torna cert quan hi havia alguna paraula del tros en aquesta pàgina, o sigui
+// que fals vol dir que la marca és en una altra (docs/46, A3).
+int l_epub_mark(lua_State* L) {
+  if (g_book_ops.mark == nullptr) return push_nil_error(L, "E_STATE", "this build carries no reader");
+  int16_t slot = 0;
+  if (lua_isnumber(L, 1)) {
+    slot = static_cast<int16_t>(lua_tointeger(L, 1));
+  } else if (canvas_ready(L, 1)) {
+    slot = canvas_slot_of(L);
+  } else {
+    return push_nil_error(L, "E_INVAL", "a mark needs a canvas");
+  }
+  const int32_t from = static_cast<int32_t>(luaL_checkinteger(L, 2));
+  const int32_t to = static_cast<int32_t>(luaL_checkinteger(L, 3));
+  const int level = (lua_isnumber(L, 4) && lua_tointeger(L, 4) == 15) ? 15 : 0;
+  lua_pushboolean(L, g_book_ops.mark(slot, from, to, static_cast<uint8_t>(level)) ? 1 : 0);
+  return 1;
+}
+
+// **`epub.text_of(from, to)`** (1.1.48, docs/46 C17): les paraules del capítol obert entre dos bytes, amb un espai entremig i sense
+// cap etiqueta —el que una anotació ensenya a la llista quan diu «què he subratllat»—. Una cadena buida quan allà no hi ha res.
+int l_epub_text_of(lua_State* L) {
+  if (g_book_ops.text_of == nullptr) return push_nil_error(L, "E_STATE", "this build carries no reader");
+  const int32_t from = static_cast<int32_t>(luaL_checkinteger(L, 1));
+  const int32_t to = static_cast<int32_t>(luaL_checkinteger(L, 2));
+  char said[192];
+  const int32_t used = g_book_ops.text_of(from, to, said, static_cast<int32_t>(sizeof(said)));
+  lua_pushlstring(L, said, static_cast<size_t>((used > 0) ? used : 0));
+  return 1;
 }
 
 // **A picture of the book, whole, on a canvas of the app** (0.144.0, docs/46 C7): the cover. The name is the one inside
@@ -17050,6 +17131,10 @@ void seal_globals(lua_State* L) {
     set_function(L, "entries", l_epub_entries);
     set_function(L, "name", l_epub_name);
     set_function(L, "first_chapter", l_epub_first_chapter);
+    set_function(L, "anchor", l_epub_anchor);
+    set_function(L, "word", l_epub_word);
+    set_function(L, "mark", l_epub_mark);
+    set_function(L, "text_of", l_epub_text_of);
     set_function(L, "chapter", l_epub_chapter);
     set_function(L, "read", l_epub_read);
     set_function(L, "picture", l_epub_picture);

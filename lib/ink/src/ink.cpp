@@ -98,6 +98,16 @@ uint8_t eighth_of(int32_t at, int32_t field) {
   return static_cast<uint8_t>(eighth);
 }
 
+// **El terç del requadre on cau una cel·la de la quadrícula**: the seven cells cut in three —0..2, 3..5, 6— i el sis va al terç de
+// la dreta, que és el que fa que una `l` comenci a dalt i no a la meitat (docs/30, docs/90).
+uint8_t third_of(int32_t cell_x, int32_t cell_y) {
+  int32_t across = (cell_x * kWays) / kSide;
+  int32_t down = (cell_y * kWays) / kSide;
+  if (across > kWays - 1) across = kWays - 1;
+  if (down > kWays - 1) down = kWays - 1;
+  return static_cast<uint8_t>(down * kWays + across);
+}
+
 }  // namespace
 
 bool raster(const Glyph& g, Grid& out) { return raster(g, Field(), out); }
@@ -129,11 +139,17 @@ bool raster(const Glyph& g, const Field& where, Grid& out) {
     const uint16_t to = (s + 1 < g.strokes) ? g.start[s + 1] : g.count;
     if (from >= to) continue;
     int32_t last = -1;
+    // **I d'on a on va el traç** (1.1.47): the cell of its first point and the one of its last, in the order the finger made them,
+    // que és el que la tinta no diu i el que separa una `n` d'una `u` (docs/30, docs/90).
+    const int32_t from_cx = clamped(on_the_grid(g.point[from].x, centre_x2, longest) / 8, 0, kSide - 1);
+    const int32_t from_cy = clamped(on_the_grid(g.point[from].y, centre_y2, longest) / 8, 0, kSide - 1);
+    const int32_t to_cx = clamped(on_the_grid(g.point[to - 1].x, centre_x2, longest) / 8, 0, kSide - 1);
+    const int32_t to_cy = clamped(on_the_grid(g.point[to - 1].y, centre_y2, longest) / 8, 0, kSide - 1);
+    out.way.from[s] = third_of(from_cx, from_cy);
+    out.way.to[s] = third_of(to_cx, to_cy);
     if (to - from == 1) {
       // **Un traç d'un sol punt és el punt d'una `i`**: it still inks its cell, and it is what tells `i` from `l`.
-      const int32_t cx = clamped(on_the_grid(g.point[from].x, centre_x2, longest) / 8, 0, kSide - 1);
-      const int32_t cy = clamped(on_the_grid(g.point[from].y, centre_y2, longest) / 8, 0, kSide - 1);
-      const int32_t idx = cy * kSide + cx;
+      const int32_t idx = from_cy * kSide + from_cx;
       if (out.cell[idx] < kTwice) ++out.cell[idx];
       continue;
     }
@@ -189,6 +205,23 @@ uint16_t distance(const Grid& a, const Grid& b) {
   // **Els traços pesen més que una cel·la**: `l` i `i` són la mateixa línia i una té un punt, o sigui que comptar-los és el que
   // les separa quan la quadrícula ja no pot (docs/90).
   total = static_cast<uint16_t>(total + static_cast<uint16_t>(absolute(a.strokes - b.strokes) * 9));
+  // **I la direcció dels traços** (1.1.47, l'amo: *«ha de guardar també la direcció del traç»*): for every stroke the two have, the
+  // distance between where it began and where it ended —Manhattan over the thirds, so a start a third off costs one and the opposite
+  // corner four: el mateix dibuix fet al revés són dos passos per traç— multiplicada per 4. Un `6` i un `9`, o una `n` i una `u`, són
+  // la mateixa tinta, la mateixa proporció i el mateix nombre de traços, i **aquests setze punts per traç són l'única cosa que les
+  // separa**; i setze punts no són res al costat dels vint-i-cinc que separen dues lletres diferents (mesurat al cas de `test_ink`,
+  // docs/30, docs/90).
+  const uint8_t both = (a.strokes < b.strokes) ? a.strokes : b.strokes;
+  for (uint8_t i = 0; i < both && i < kMaxStrokes; ++i) {
+    const uint8_t fa = a.way.from[i];
+    const uint8_t fb = b.way.from[i];
+    const uint8_t ta = a.way.to[i];
+    const uint8_t tb = b.way.to[i];
+    if (fa == kGone || fb == kGone || ta == kGone || tb == kGone) continue;
+    const int32_t from_steps = absolute((fa % kWays) - (fb % kWays)) + absolute((fa / kWays) - (fb / kWays));
+    const int32_t to_steps = absolute((ta % kWays) - (tb % kWays)) + absolute((ta / kWays) - (tb / kWays));
+    total = static_cast<uint16_t>(total + static_cast<uint16_t>((from_steps + to_steps) * 4));
+  }
   // **I el lloc i la mida, quan les dues en saben** (0.195.0): a `-` and a `_` are the same cells and the same aspect, o sigui que
   // aquests tres números són l'única cosa que les separa; la mida pesa més perquè un `.` i una `-` també són la mateixa tinta. Una
   // quadrícula sense camp no compta en cap dels tres, que és el que fa que un dibuix sense camp es pugui comparar amb un model vell
@@ -337,6 +370,10 @@ size_t save(const Model& model, uint8_t* out, size_t cap) {
     at[16] = model.examples[i].grid.at_x;
     at[17] = model.examples[i].grid.at_y;
     at[18] = model.examples[i].grid.size;
+    // **I els dotze bytes de la direcció** (1.1.47): on comença i on s'acaba cada un dels sis traços, en terços, amb `kGone` al lloc
+    // d'un traç que la mostra no té.
+    memcpy(at + 19, model.examples[i].grid.way.from, kMaxStrokes);
+    memcpy(at + 19 + kMaxStrokes, model.examples[i].grid.way.to, kMaxStrokes);
     at += kExampleBytes;
   }
   return need;
@@ -346,12 +383,17 @@ bool load(Model& model, const uint8_t* in, size_t len) {
   if (!model.usable()) return false;
   model.count = 0;
   if (in == nullptr || len < kHeaderBytes) return false;
-  if (memcmp(in, kMagic, sizeof(kMagic)) != 0) return false;
+  // **El model de la versió d'abans també s'obre** (1.1.47): the nineteen bytes of an `INK2` are the first nineteen of an `INK3` —the
+  // direction is what came after them—, o sigui que el que una persona havia après es queda, sense direcció, i el que s'hi afegeix
+  // després ja la porta (docs/30, docs/70).
+  const bool with_the_way = memcmp(in, kMagic, sizeof(kMagic)) == 0;
+  if (!with_the_way && memcmp(in, kMagicBefore, sizeof(kMagicBefore)) != 0) return false;
   // **Una altra quadrícula és un altre model**: the cells of a 5x5 read as a 7x7 are a picture of nothing, so the blob is
   // refused with its own two numbers instead of being loaded as rubbish (docs/70).
   if (in[4] != kSide || in[5] != kLevels) return false;
+  const size_t each = with_the_way ? kExampleBytes : kExampleBytesBefore;
   size_t n = static_cast<size_t>(in[6]) | (static_cast<size_t>(in[7]) << 8);
-  const size_t there = (len - kHeaderBytes) / kExampleBytes;
+  const size_t there = (len - kHeaderBytes) / each;
   if (n > there) n = there;
   if (n > model.capacity) n = model.capacity;
   const uint8_t* at = in + kHeaderBytes;
@@ -364,8 +406,12 @@ bool load(Model& model, const uint8_t* in, size_t len) {
     one.grid.at_x = at[16];
     one.grid.at_y = at[17];
     one.grid.size = at[18];
+    if (with_the_way) {
+      memcpy(one.grid.way.from, at + 19, kMaxStrokes);
+      memcpy(one.grid.way.to, at + 19 + kMaxStrokes, kMaxStrokes);
+    }
     if (one.text != '\0') model.examples[model.count++] = one;
-    at += kExampleBytes;
+    at += each;
   }
   return true;
 }

@@ -28,9 +28,11 @@ void tearDown(void) {}
 
 namespace {
 
+// **Els noms dels llocs** (1.1.48): el paràgraf i el títol porten un `id`, que és el que un índex i una nota al peu necessiten, i
+// les paraules són les mateixes que abans o sigui que els casos que compten paraules no es mouen.
 const char kChapterOne[] =
-    "<html><body><p>The same word at six sizes.</p>"
-    "<h1>A title</h1><p>And the paragraph after it.</p></body></html>";
+    "<html><body><p id=\"cap3\">The same word at six sizes.</p>"
+    "<h1 id=\"t1\">A title</h1><p>And the paragraph after it.</p></body></html>";
 const char kChapterTwo[] = "<html><body><p>The second chapter.</p></body></html>";
 
 // **A zip with stored entries, written by the test**, which is the smallest book a reader can be given.
@@ -371,6 +373,116 @@ static void test_a_page_of_the_book_is_laid_out() {
   kernel::book::close();
 }
 
+// **El solapament de la pàgina** (1.1.48, docs/46 C20): a page says where a page that repeats the last lines of it has to start, i
+// el que es prova és el que fa que serveixi: the byte is inside the page, la pàgina que hi comença **torna a tenir** les paraules
+// del final de la d'abans, i un solapament de zero no en diu cap. És el que fa que el fil d'un paràgraf no es perdi perquè el
+// full hagi girat (docs/46).
+static void test_a_page_says_where_the_page_that_repeats_its_last_lines_starts(void) {
+  TEST_ASSERT_TRUE(boot());
+  TEST_ASSERT_TRUE_MESSAGE(load_book_face(), "the face of a book is on the disk of the repository");
+  const char* path = tiny_book();
+  TEST_ASSERT_NOT_NULL(path);
+  TEST_ASSERT_NULL(kernel::book::open(path));
+
+  kernel::book::Fonts fonts;
+  fonts.body = &g_face;
+  fonts.title = &g_face;
+  fonts.small = &g_face;
+
+  // **Una caixa de dues línies**, que és el que fa que el capítol sigui de més d'una pàgina.
+  epub::Style style;
+  style.overlap = 1;
+
+  kernel::book::Page first;
+  TEST_ASSERT_TRUE(kernel::book::page(0, 120, 90, style, fonts, first));
+  TEST_ASSERT_FALSE(first.ended);
+  TEST_ASSERT_GREATER_THAN_INT32(0, first.overlap);
+  TEST_ASSERT_GREATER_THAN_INT32(first.overlap, first.next);
+
+  // **I la pàgina que hi comença comença per la línia que es repeteix**: the first word of the overlap page is the first word of the
+  // last line of the page before it, o sigui que la persona torna a llegir una línia i no dues pàgines (docs/46).
+  kernel::book::Page again;
+  TEST_ASSERT_TRUE(kernel::book::page(first.overlap, 120, 90, style, fonts, again));
+  TEST_ASSERT_GREATER_THAN_INT16(0, again.count);
+  TEST_ASSERT_EQUAL_INT32(first.overlap, again.items[0].at);
+
+  // **Un solapament de zero no és cap pàgina**: the page says -1 and the reader that asks for nothing takes `next` as it always
+  // did (docs/46).
+  epub::Style plain;
+  kernel::book::Page none;
+  TEST_ASSERT_TRUE(kernel::book::page(0, 120, 90, plain, fonts, none));
+  TEST_ASSERT_EQUAL_INT32(-1, none.overlap);
+
+  kernel::book::close();
+}
+
+// **On és un nom i quina paraula hi ha sota el dit** (1.1.48, docs/46 C14): the two questions an index entry, a note at the foot
+// of a page and a highlight ask. The byte of an `id` is the byte of its `<` —where the page that jumps there must start— i la
+// paraula sota un punt diu els seus dos bytes, que és el que fa que un subratllat sigui un interval del llibre i no una caixa de
+// la pàgina (docs/46, docs/70).
+static void test_a_name_of_the_chapter_and_the_word_under_a_point() {
+  TEST_ASSERT_TRUE(boot());
+  TEST_ASSERT_TRUE_MESSAGE(load_book_face(), "the face of a book is on the disk of the repository");
+  const char* path = tiny_book();
+  TEST_ASSERT_NOT_NULL(path);
+  TEST_ASSERT_NULL(kernel::book::open(path));
+
+  // **El nom d'un lloc és el byte del seu `<`**, i el d'un títol també; un nom que el capítol no porta és -1.
+  TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strstr(kChapterOne, "<p id=\"cap3\"") - kChapterOne),
+                          kernel::book::anchor("OEBPS/ch1.xhtml", "cap3"));
+  TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strstr(kChapterOne, "<h1 id=\"t1\"") - kChapterOne),
+                          kernel::book::anchor("OEBPS/ch1.xhtml", "t1"));
+  TEST_ASSERT_EQUAL_INT32(-1, kernel::book::anchor("OEBPS/ch1.xhtml", "no-such-name"));
+  TEST_ASSERT_EQUAL_INT32(-1, kernel::book::anchor("OEBPS/nothing.xhtml", "cap3"));
+
+  // **I la paraula sota el dit surt de la pàgina que hi ha composta**: every item says the byte it came from, o sigui que el
+  // primer mot ja diu on és i el següent diu on s'acaba.
+  kernel::book::Fonts fonts;
+  fonts.body = &g_face;
+  fonts.title = &g_face;
+  fonts.small = &g_face;
+  epub::Style style;
+
+  kernel::book::Page page;
+  TEST_ASSERT_TRUE(kernel::book::page(0, 400, 700, style, fonts, page));
+  TEST_ASSERT_GREATER_THAN_INT16(0, page.count);
+  TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strstr(kChapterOne, "The") - kChapterOne), page.items[0].at);
+
+  kernel::book::Word word;
+  TEST_ASSERT_TRUE(kernel::book::word_at(static_cast<int16_t>(page.items[0].x + 2),
+                                         static_cast<int16_t>(page.items[0].y + 2), word));
+  TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strstr(kChapterOne, "The") - kChapterOne), word.at);
+  TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strstr(kChapterOne, "same") - kChapterOne), word.after);
+  TEST_ASSERT_EQUAL_STRING("The", word.text);
+  TEST_ASSERT_EQUAL_INT16(page.items[0].w, word.w);
+
+  // **L'última paraula d'un capítol acaba on acaba el capítol** (1.1.48): the byte after a word of the last page of a chapter is
+  // not `next` —there is no page after it, and `next` is zero— sino el final del capítol, perquè un subratllat d'aquella paraula
+  // sigui un tros i no un interval buit (docs/46, C17).
+  TEST_ASSERT_TRUE_MESSAGE(page.ended, "the whole sample chapter fits one page, which is what this asks");
+  int16_t last_word = -1;
+  for (int16_t i = static_cast<int16_t>(page.count - 1); i >= 0; --i) {
+    if (page.items[i].kind == epub::Item::kWord) {
+      last_word = i;
+      break;
+    }
+  }
+  TEST_ASSERT_GREATER_OR_EQUAL_INT16_MESSAGE(0, last_word, "the page has no word at all");
+  kernel::book::Word tail;
+  TEST_ASSERT_TRUE(kernel::book::word_at(static_cast<int16_t>(page.items[last_word].x + 1),
+                                         static_cast<int16_t>(page.items[last_word].y + 1), tail));
+  TEST_ASSERT_EQUAL_INT32(page.items[last_word].at, tail.at);
+  TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strlen(kChapterOne)), tail.after);
+  TEST_ASSERT_GREATER_THAN_INT32(tail.at, tail.after);
+
+  // **Fora del text no hi ha cap paraula**: the paper of the page and the space between two blocks answer false.
+  kernel::book::Word nothing;
+  TEST_ASSERT_FALSE(kernel::book::word_at(-4, -4, nothing));
+  TEST_ASSERT_FALSE(kernel::book::word_at(399, 699, nothing));
+
+  kernel::book::close();
+}
+
 // **A file that is not a book says why**, in the words of a person, and it leaves the memory where it found it
 // (docs/46, A5).
 static void test_a_file_that_is_not_a_book_says_why() {
@@ -578,6 +690,8 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_book_opens_and_says_what_it_carries);
   RUN_TEST(test_a_chapter_comes_out_of_the_book);
   RUN_TEST(test_a_page_of_the_book_is_laid_out);
+  RUN_TEST(test_a_page_says_where_the_page_that_repeats_its_last_lines_starts);
+  RUN_TEST(test_a_name_of_the_chapter_and_the_word_under_a_point);
   RUN_TEST(test_a_picture_of_the_book_is_placed);
   RUN_TEST(test_a_file_that_is_not_a_book_says_why);
   RUN_TEST(test_a_small_file_of_the_book_comes_out_whole);

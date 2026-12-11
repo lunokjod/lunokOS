@@ -163,36 +163,97 @@ local function chapters_of_book()
         return nil
       end
 
-      local function add_entry(label, target)
+      -- **Un índex té nivells i un nom dins del fitxer** (1.1.48, docs/46 C14): the entry of a `nav` and of a `toc.ncx` is not
+      -- only a label and a file —a part of a book has parts of its own, and an index of one level for a book of three is a list
+      -- a person cannot read— and its `#fragment` is where in the file the entry lands. Les dues coses es guarden a l'entrada
+      -- (`depth` i `anchor`) i les fa servir la llista del lector i el salt de `epub.anchor` (docs/46, C14 i C17).
+      local function add_entry(label, target, depth)
         if #toc >= kMaxIndex then return end
         local at = chapter_of(target)
         if at == nil then return end
-        -- **Two entries in the same file land on the same page**: the index keeps the first one, the chapter itself.
-        if #toc > 0 and toc[#toc].at == at then return end
+        local fragment = target:match('#(.+)$')
+        -- **Dues entrades al mateix fitxer són el mateix lloc només si no hi ha un nom que les separi**: sense `#fragment` la
+        -- segona entrada del mateix capítol no porta enlloc i la llista es queda la primera; amb un nom, és un altre lloc del
+        -- capítol i hi ha d'anar (docs/46, C14).
+        if fragment == nil and #toc > 0 and toc[#toc].at == at and toc[#toc].anchor == nil then return end
         local words = clean_label(label)
         if words == '' then return end
-        toc[#toc + 1] = { title = words, chapter = spine[at], at = at }
+        toc[#toc + 1] = {
+          title = words,
+          chapter = spine[at],
+          at = at,
+          depth = depth or 1,
+          anchor = fragment,
+        }
+      end
+
+      -- **El recorregut d'un `nav` amb els seus nivells**: each `<ol>` opens a level and its `<a href>` is an entry of it, o
+      -- sigui que el que es camina és la llista d'etiquetes i el que es compta són les obertes que hi ha en aquell moment
+      -- (docs/46, C14).
+      local function read_the_nav(nav)
+        local pos = 1
+        local depth = 0
+        while true do
+          local s, e, closing, name = nav:find('<(%/?)%s*([%a:]+)', pos)
+          if s == nil then break end
+          local tag_end = nav:find('>', e, true)
+          if tag_end == nil then break end
+
+          name = name:lower()
+          if name == 'ol' or name == 'ul' then
+            depth = (closing == '/') and math.max(0, depth - 1) or (depth + 1)
+          elseif name == 'a' and closing == '' then
+            local tag = nav:sub(s, tag_end)
+            local href = tag:match('href%s*=%s*"([^"]*)"') or tag:match("href%s*=%s*'([^']*)'")
+            local close = nav:find('</a>', tag_end, true)
+            local label = (close ~= nil) and nav:sub(tag_end + 1, close - 1) or ''
+            if href ~= nil then add_entry(label, href, math.max(1, depth)) end
+          end
+          pos = tag_end + 1
+        end
+      end
+
+      -- **I el d'un `toc.ncx`, que és el mateix amb `navPoint`**: a `navPoint` holds its label and its `content` and then the
+      -- `navPoint`s of below, o sigui que el nivell és el nombre de `navPoint` oberts i el nom és el de l'últim `text` vist
+      -- (docs/46, C14).
+      local function read_the_ncx(ncx)
+        local pos = 1
+        local depth = 0
+        local label = nil
+        while true do
+          local s, e, closing, name = ncx:find('<(%/?)%s*([%a:]+)', pos)
+          if s == nil then break end
+          local tag_end = ncx:find('>', e, true)
+          if tag_end == nil then break end
+
+          name = name:lower()
+          if name == 'navpoint' then
+            depth = (closing == '/') and math.max(0, depth - 1) or (depth + 1)
+          elseif name == 'text' and closing == '' then
+            local close = ncx:find('</text>', tag_end, true)
+            label = (close ~= nil) and ncx:sub(tag_end + 1, close - 1) or nil
+          elseif name == 'content' and closing == '' then
+            local tag = ncx:sub(s, tag_end)
+            local target = tag:match('src%s*=%s*"([^"]*)"') or tag:match("src%s*=%s*'([^']*)'")
+            if target ~= nil and label ~= nil then add_entry(label, target, math.max(1, depth)) end
+            label = nil
+          end
+          pos = tag_end + 1
+        end
       end
 
       if nav_href ~= nil and known[nav_href] then
         local src = epub.read(nav_href)
         if src ~= nil then
           local nav = src:match('<nav[^>]-toc.->(.-)</nav>') or src
-          for href, label in nav:gmatch('<a%s[^>]-href%s*=%s*"([^"]+)"[^>]*>(.-)</a>') do
-            add_entry(label, href)
-          end
+          read_the_nav(nav)
         end
         if #toc > 0 then toc_from = 'nav' end
       end
 
       if #toc == 0 and ncx_href ~= nil and known[ncx_href] then
         local src = epub.read(ncx_href)
-        if src ~= nil then
-          for label, target in
-            src:gmatch('<text[^>]*>([^<]*)</text>%s*</navLabel>%s*<content%s[^>]-src%s*=%s*"([^"]+)"') do
-            add_entry(label, target)
-          end
-        end
+        if src ~= nil then read_the_ncx(src) end
         if #toc > 0 then toc_from = 'ncx' end
       end
     end

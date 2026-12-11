@@ -750,3 +750,35 @@ escriure. Ara és un glif d'una cel·la, i la seva `size` zero és el que el sep
 **I el preu, dit clar**: el fitxer del model passa de setze bytes per mostra a **dinou** i la marca de `INK1` a `INK2`, o sigui que **els
 models desats abans es refusen** i s'han de tornar a entrenar. Els llindars de la decisió (`kFar` 70, `kNear` 20, `kMargin` 10) no es
 toquen, perquè la part de la distància que ve de les cel·les no ha canviat.
+
+## 1.1.47 — la direcció del traç, i un `Save` que no s'apagava
+
+**La direcció, que és el que la tinta no diu** (l'amo: *«el Handrwrite ha de guardar també la direcció del traç, així serà més fàcil
+detectar el caràcter correcte»*). Fins ara el model guardava **on és** la tinta —les quaranta-nou cel·les, el nombre de traços, la
+proporció del requadre i el lloc i la mida dins del camp— i no **cap a on va** el dit, o sigui que dos caràcters que fan el mateix
+dibuix (una `n` i una `u`, un `6` i un `9`, una `b` i una `d`) eren, per al model, el mateix caràcter. Mesurat amb un programa al PC
+contra `lib/ink` (el mateix camí de punts, donat del revés):
+
+| Parell | Distància amb les cel·les | Amb la direcció |
+|---|---|---|
+| Una ratlla i la mateixa ratlla començada per l'altre cap | **0** (les mateixes set cel·les, el mateix requadre, un traç) | **16** |
+| Un arc de tres traços i el mateix arc del revés | **0** | **48** |
+| Una ratlla i la mateixa dotze píxels més amunt | 0 | **0** (el terç no es mou: el que dibuixa el mateix traç una mica més avall segueix essent la mateixa lletra) |
+
+**El que s'hi ha afegit**: `Grid` porta un `Way` —on **comença** i on **acaba** cada un dels sis traços, en terços del requadre i en
+l'ordre en què s'han fet— i la distància el compta amb un pes de **4 per terç de diferència**: el mateix dibuix fet al revés són dos
+passos per traç i setze punts, que és prou perquè un `6` i un `9` no es confonguin quan tot lo altre és igual, i poc al costat dels
+vint-i-cinc que separen dues lletres diferents. **Tres terços i no set cel·les** perquè la mateixa lletra començada un pèl més enllà
+ha de seguir essent la mateixa.
+
+**El preu, i aquesta vegada no es paga**: el fitxer del model passa de dinou bytes per mostra a **trenta-un** —dotze
+de més, dos per cada un dels sis traços— i la marca de `INK2` a `INK3`; però un `INK2` **encara es llegeix** (els dinou bytes que porta són els dinou primers
+d'un `INK3`), o sigui que el que una persona havia après no es llença: les mostres velles no tenen direcció i no compten en aquesta
+part de la distància, i les que s'hi afegeixen després ja la porten.
+
+**I el `Save` que no es podia prémer** (l'amo: *«l'app Handwrite no deixa gravar, "save" està gris»*): la tecla s'apagava quan el
+model ja tenia el dibuix que s'acabava de fer, i una mostra **repetida** no n'és una de nova —el model la refusa perquè és la
+mateixa—, o sigui que la persona es quedava amb la lletra viva al paper, el `Save` gris i cap manera de tancar aquell intent que no
+fos `Skip`. Ara la tecla s'encén amb qualsevol cosa a la mà: el que s'està dibuixant, el que hi ha al paper o el que encara no és al
+disc. **I el paper ensenya on comença cada traç** —un forat de paper al mig del bolígraf, al primer punt—, que és el que fa que la
+direcció que el model guarda es vegi.

@@ -3029,8 +3029,8 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   // wheel, the circle that starts again, the switch, the moon and the house— i les tres de la ràdio hi són des de la targeta que les
   // encén, i el compte és el del joc i no un número d'aquest fitxer (docs/30, docs/45). **Tretze des de la 0.192.26** (la pausa i el
   // play dels tres jocs) **i quinze des de la 0.192.47**: el cubell i el pinzell de l'app de dibuix són marques d'aquest set i no
-  // números d'aquest fitxer (docs/30, docs/45, docs/92).
-  TEST_ASSERT_EQUAL_UINT8(15, ui::icon_count());
+  // números d'aquest fitxer —**i setze des de la 1.1.46**, el més de l'agenda— (docs/30, docs/45, docs/92).
+  TEST_ASSERT_EQUAL_UINT8(16, ui::icon_count());
   TEST_ASSERT_TRUE(ui::an_icon_named("back"));
   TEST_ASSERT_TRUE(ui::an_icon_named("close"));
   TEST_ASSERT_TRUE(ui::an_icon_named("settings"));
@@ -3046,6 +3046,8 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   // **I la pausa i el play dels jocs** (0.192.26).
   TEST_ASSERT_TRUE(ui::an_icon_named("pause"));
   TEST_ASSERT_TRUE(ui::an_icon_named("play"));
+  // **I el més del New de l'agenda** (1.1.46).
+  TEST_ASSERT_TRUE(ui::an_icon_named("plus"));
   TEST_ASSERT_FALSE(ui::an_icon_named("a-mark-that-is-not-one"));
   TEST_ASSERT_FALSE(ui::an_icon_named(nullptr));
 
@@ -3088,6 +3090,22 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
     }
   }
   TEST_ASSERT_EQUAL_UINT8(0, nothing);
+
+  // **I el més és una creu i no una taca** (1.1.46): the mark of the New of the agenda has a middle with the two strokes of it
+  // crossing, i els quatre cantons de la clau es queden de paper —una marca que hi arriba és una clau amb un requadre de
+  // tinta—, o sigui que el que es mesura és la forma i no que hi hagi tinta (docs/30, docs/92).
+  TEST_ASSERT_TRUE(ui::button_draw(key, 15, 0, false, false, false, nullptr, nullptr, 0, 1, /*framed=*/false, "plus"));
+  uint8_t across = 0;
+  uint8_t down = 0;
+  for (uint16_t at = 4; at < 60; ++at) {
+    if (placed_level(key, at, 32) == 0) ++across;
+    if (placed_level(key, 32, at) == 0) ++down;
+  }
+  TEST_ASSERT_GREATER_THAN_MESSAGE(30, across, "the plus has no stroke across the key");
+  TEST_ASSERT_GREATER_THAN_MESSAGE(30, down, "the plus has no stroke down the key");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, placed_level(key, 32, 32), "the two strokes of the plus do not cross");
+  TEST_ASSERT_NOT_EQUAL_MESSAGE(0, placed_level(key, 5, 5), "the plus fills the corner of the key");
+  TEST_ASSERT_NOT_EQUAL_MESSAGE(0, placed_level(key, 58, 58), "the plus fills the corner of the key");
   ui::release(key);
 }
 

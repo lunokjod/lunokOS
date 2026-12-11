@@ -23,9 +23,9 @@ const uint8_t kZones = 2;
 const uint8_t kLetters = 0;
 const uint8_t kSymbols = 1;
 
-// **Quantes mostres hi caben per zona**: 192 × 52 bytes són deu kilobytes per zona, i viuen a la memòria extra quan la primera
-// lletra s'escriu i no abans (docs/75). Amb dues zones són una mica més de vint kilobytes, o sigui que un model que no s'ha
-// entrenat no costa res.
+// **Quantes mostres hi caben per zona**: 192 × 67 bytes són dotze kilobytes i mig per zona —els dotze de més són la direcció dels
+// sis traços de cada mostra, 1.1.47—, i viuen a la memòria extra quan la primera lletra s'escriu i no abans (docs/75). Amb dues
+// zones són vint-i-cinc kilobytes, o sigui que un model que no s'ha entrenat no costa res.
 const uint16_t kCapacity = 192;
 
 // The name of a zone as the interpreter and the file say it: `letters` and `symbols`.

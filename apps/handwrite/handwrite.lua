@@ -71,6 +71,14 @@ local function a_word_for(c)
   return c
 end
 
+-- **`run handwrite keys` diu on és el paper i com estan les tecles** (docs/30, docs/45): a case of the suite draws with a finger
+-- dins del paper i llegeix el que diuen els botons, i el que no ha de fer és endevinar una cantonada ni prémer una tecla que no sap
+-- on és.
+local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
+local want_keys = (asked:find('keys') ~= nil)
+local said_the_paper = false
+local said_the_buttons = ''
+
 local MARGIN = 16
 local GAP = 10
 local ROW_H = 58
@@ -373,6 +381,16 @@ local function paint_a_stroke(canvas, stroke)
   end
 end
 
+-- **On ha començat cada traç, que és el que el model ara guarda** (1.1.47, l'amo: *«el Handrwrite ha de guardar també la direcció
+-- del traç»*): the thick pen covers the path and nothing says which end the finger began at, o sigui que el paper ensenya el
+-- començament de cada traç amb un forat de paper al mig de la tinta —i amb dos traços es veu l'ordre en què s'han fet, que és el que
+-- el model fa servir per separar una `n` d'una `u` (docs/30, docs/90).
+local function mark_the_start(canvas, stroke)
+  if #stroke < 2 then return end
+  local x, y = stroke[1][1], stroke[1][2]
+  canvas:rect(x - 5, y - 5, 11, 11, 15)
+end
+
 -- **El paper sencer, quan la lletra ja està feta**: the paper is cleaned, its frame is put back and the strokes are painted thick,
 -- tot d'un cop i amb una sola passada al vidre (docs/30, docs/85).
 local function paint_the_strokes(list)
@@ -384,6 +402,7 @@ local function paint_the_strokes(list)
   a_rounded_frame(paper)
   for _, stroke in ipairs(drawn) do
     paint_a_stroke(paper, stroke)
+    mark_the_start(paper, stroke)
   end
   paper:invalidate()
 end
@@ -435,7 +454,20 @@ local function update_the_buttons()
   -- dibuixant (docs/30, docs/85).
   local work_in_hand = (#strokes > 0) or dirty or (paper_strokes ~= nil)
   if retry ~= nil then retry.disabled = not work_in_hand end
-  if save_button ~= nil then save_button.disabled = not dirty end
+  -- **`Save` no s'apaga mentre hi hagi una lletra al paper** (0.1.23, l'amo: *«l'app Handwrite no deixa gravar, "save" està gris»*):
+  -- the key writes the model of the zone, i el que una persona vol en prémer-la és que el que ha après quedi a la targeta —i, quan
+  -- la lletra d'aquesta pàgina ja té les seves mostres, passar a la següent—. Abans s'apagava quan el model ja tenia el dibuix que
+  -- s'acabava de fer, i una mostra **repetida** no n'és una de nova: la persona es quedava amb la lletra viva al paper, el `Save`
+  -- gris i cap manera de tancar aquell intent que no fos `Skip` (docs/30).
+  if save_button ~= nil then save_button.disabled = not work_in_hand end
+  if want_keys then
+    local now = string.format('retry=%d save=%d', (retry ~= nil and not retry.disabled) and 1 or 0,
+                              (save_button ~= nil and not save_button.disabled) and 1 or 0)
+    if now ~= said_the_buttons then
+      said_the_buttons = now
+      console.print('[HANDWRITE] buttons ' .. now)
+    end
+  end
 end
 
 local function say_the_work()
@@ -517,6 +549,10 @@ local function layout()
   if paper ~= nil then
     paper_x, paper_y = MARGIN, y
     paper:place(MARGIN, y)
+    if want_keys and not said_the_paper then
+      said_the_paper = true
+      console.print(string.format('[HANDWRITE] keys paper %d,%d %dx%d', paper_x, paper_y, wid - 2 * MARGIN, paper_max))
+    end
   end
   y = y + paper_max + GAP
   if grid_canvas ~= nil then

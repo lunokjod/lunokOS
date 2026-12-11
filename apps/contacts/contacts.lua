@@ -393,6 +393,21 @@ local function a_button(parent, width, text, on_click, primary)
   return key
 end
 
+-- **Una tecla que és una marca del sistema i no una paraula** (1.1.46, l'amo: *«a l'app Contacts també li cal donar-li
+-- estil»*): la mateixa tecla de la casa amb `ui.button.icon`, o sigui el que el sistema ja fa servir a les cantonades de
+-- les seves pàgines —el xevró que torna i el més que afegeix— i no dos mots en un idioma (docs/30, docs/92).
+local function a_mark(parent, width, name, on_click, primary)
+  local key = ui.button(width, kButtonH)
+  if key == nil then return nil end
+  key.background = 15
+  key.border = 0
+  key.primary = primary or false
+  key.icon = name
+  key.on_click = on_click
+  if parent ~= nil then parent:add(key) end
+  return key
+end
+
 local function say(text)
   status = tostring(text or '')
   if status_label ~= nil then status_label.text = status end
@@ -478,24 +493,26 @@ build_list = function()
   frame.gap = 8
   screen = frame
 
+  -- **La capçalera: la fletxa de tornar a l'esquerra, el nom de la carpeta i el més a la dreta** (1.1.46): the way out of a
+  -- folder is the chevron of the system and not a word, i el que afegeix una fitxa és el més, que és la marca que l'agenda
+  -- acaba d'encendre —dues pàgines del mateix sistema amb les mateixes dues claus a les cantonades— (docs/30, docs/92). La
+  -- fletxa només hi és quan hi ha una carpeta de la qual sortir, que és quan hi havia el `Back`.
   local head = ui.panel(width, kButtonH, 'horizontal')
-  local new_one = nil
+  local new_one, back_one = nil, nil
   if head ~= nil then
     head.gap = 8
     frame:add(head)
     local room = width
-    if folder ~= '' then room = room - 112 end
-    new_one = nil
-    -- **El títol primer i les portes després**: el que es llegeix és el nom de la pàgina i el botó és el que s'hi fa, o
-    -- sigui que el títol va a l'esquerra i el `New` a la dreta (docs/30, docs/92).
-    make_label(head, room - 112, (folder == '') and 'Contacts' or folder, kBody, 'left', 'middle')
     if folder ~= '' then
-      local back = a_button(head, 104, 'Back', function() go_to('') end)
-      if back == nil then room = room + 112 end
+      back_one = a_mark(head, kButtonH, 'back', function() go_to('') end)
+      if back_one ~= nil then room = room - kButtonH - 8 end
     end
+    -- **El títol al mig i la porta a la dreta**: el que es llegeix és el nom de la pàgina i el botó és el que s'hi fa, o
+    -- sigui que el títol va després de la fletxa i el `+` a la dreta (docs/30, docs/92).
+    make_label(head, room - kButtonH - 8, (folder == '') and 'Contacts' or folder, kBody, 'left', 'middle')
     -- **Una fitxa nova des d'una carpeta ja porta l'etiqueta de la carpeta**: és el camí pel qual una persona afegeix el
     -- segon contacte d'una etiqueta, i fer-lo escriure el nom de la carpeta seria fer-lo repetir el que ja ha dit (docs/30).
-    new_one = a_button(head, 104, 'New', function() open_form(nil, (folder ~= '') and folder or nil) end, true)
+    new_one = a_mark(head, kButtonH, 'plus', function() open_form(nil, (folder ~= '') and folder or nil) end, true)
   end
 
   status_label = make_label(frame, width, status, kSmall, 'left', 'middle')
@@ -503,7 +520,9 @@ build_list = function()
 
   local rows = rows_of_the_view()
   if #rows == 0 then
-    local words = (folder == '') and 'No contacts yet. New puts the first one.' or 'Nobody with this tag.'
+    -- **La paraula diu la marca**: el botó de fer-ne un de nou ja no diu `New`, o sigui que la línia que el nomena diu el
+    -- que hi ha dibuixat (`+`) i no un mot que no és a la pàgina (docs/30, docs/92).
+    local words = (folder == '') and 'No contacts yet. The + puts the first one.' or 'Nobody with this tag.'
     local empty = make_label(frame, width, words, kBody, 'left', 'top')
     ring = new_one
     if empty ~= nil then empty.weight = 1 end
@@ -535,7 +554,7 @@ build_list = function()
   end
 
   ui.root():add(frame)
-  want_said = { { 'list', the_list } }
+  want_said = { { 'list', the_list }, { 'new', new_one, head }, { 'back', back_one, head } }
   if ring ~= nil then ui.focus(ring) end
 end
 
@@ -656,7 +675,20 @@ open_form = function(c, prefill_tag)
   screen = frame
   form.panel = frame
 
-  make_label(frame, width, (c == nil) and 'New contact' or c.name, kBody, 'left', 'middle')
+  -- **La fitxa també torna per la cantonada de dalt** (1.1.46): the `Back` key of the foot of this page was one more word
+  -- under the fields, i el camí de tornar és la fletxa del sistema a l'esquerra del títol, com a la llista i com a l'agenda
+  -- (docs/30, docs/92).
+  local head = ui.panel(width, kButtonH, 'horizontal')
+  if head ~= nil then
+    head.gap = 8
+    frame:add(head)
+    local room = width
+    local back = a_mark(head, kButtonH, 'back', function() go_to(folder) end)
+    if back ~= nil then room = room - kButtonH - 8 end
+    make_label(head, room, (c == nil) and 'New contact' or c.name, kBody, 'left', 'middle')
+  else
+    make_label(frame, width, (c == nil) and 'New contact' or c.name, kBody, 'left', 'middle')
+  end
 
   form.name, form.name_row = a_field(frame, width, 'Name', (c ~= nil) and c.name or '')
   local first = (c ~= nil and c.phones[1] ~= nil) and c.phones[1].number or ''
@@ -687,13 +719,13 @@ open_form = function(c, prefill_tag)
   if buttons ~= nil then
     buttons.gap = 8
     frame:add(buttons)
+    -- **El peu es queda el que es fa amb la fitxa**: `Delete` quan hi ha una fitxa al disc i `Save`, que és la porta que la
+    -- pàgina espera; la tornada ja és a dalt (docs/30, docs/92).
     local room = width
     if c ~= nil then
       local wipe = a_button(buttons, 104, 'Delete', function() ask_delete() end)
       if wipe ~= nil then room = room - 112 end
     end
-    local back = a_button(buttons, 104, 'Back', function() go_to(folder) end)
-    if back ~= nil then room = room - 112 end
     form.save = a_button(buttons, room, 'Save', function() save_form() end, true)
   end
 

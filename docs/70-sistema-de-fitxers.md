@@ -403,7 +403,7 @@ respon `E_INVAL`, perquè l'app ha de saber que ha demanat una cosa que no és s
 
 | Camí | Llegir | Escriure |
 |---|---|---|
-| `/data/<id>/` | sí | **sí**, i el límit és el disc. **És on viuen els models del teclat de la lletra escrita a mà** (0.192.71): `/data/handwrite/letters` i `/data/handwrite/symbols`, que escriu l'app d'entrenament —el seu racó— i llegeix la banda del nucli com a sistema, amb el format de `lib/ink` al capdavant de tot (`INK2` des de la 0.195.0, amb la mida de la quadrícula i la de cada mostra) |
+| `/data/<id>/` | sí | **sí**, i el límit és el disc. **És on viuen els models del teclat de la lletra escrita a mà** (0.192.71): `/data/handwrite/letters` i `/data/handwrite/symbols`, que escriu l'app d'entrenament —el seu racó— i llegeix la banda del nucli com a sistema, amb el format de `lib/ink` al capdavant de tot (`INK3` des de la 1.1.47 —trenta-un bytes per mostra, els dotze últims la direcció de cada traç—, i `INK2` des de la 0.195.0, amb la mida de la quadrícula i la de cada mostra. **Un `INK2` encara es llegeix** —els dinou bytes que porta són els dinou primers d'un `INK3`—, o sigui que el que una persona havia après no es perd: les mostres velles no tenen direcció i no compten en aquesta part de la distància, i les que s'hi afegeixen després ja la porten) |
 | `/cfg/` | sí, el seu `cfg/<id>/` | **sí**, el seu `cfg/<id>/` |
 | `/rtc` | sí | **sí**: és memòria crua i **qui hi escriu decideix el format** |
 | `/fram` | sí | **sí**, pel mateix motiu: memòria crua i el format el decideix l'app |
@@ -415,6 +415,19 @@ respon `E_INVAL`, perquè l'app ha de saber que ha demanat una cosa que no és s
 | `/data/<altra>/` | no | no |
 | **el camí que el prompt li ha nomenat** (0.65.0) | **sí** | **sí** |
 | **tot el disc, per a una app d'administrador** (0.190.257) | **sí**, cada muntatge | **sí**, on el muntatge és escrivible |
+
+**I el lector hi desa les anotacions dels llibres** (1.1.48, docs/46 C17): `/data/reader/notes/<camí del llibre>`, un fitxer per
+llibre amb una línia per anotació —`v1`, el capítol, els dos bytes, el tipus, el segon en què es va fer, el text triat i la nota,
+separats per tabuladors i amb el tabulador i el salt de línia escapats—. **El nom és el camí del llibre amb el que un sistema de
+fitxers no vol tornat un `_`** (`littlefs_epub_la-vaca-cega.epub`), o sigui que dos llibres amb el mateix nom en dues carpetes són
+dos fitxers. **Són de l'app i no del llibre a propòsit**: un llibre pot ser a la targeta i pot ser de només llegir, i el que una
+persona ha subratllat és seu i ha de sobreviure a treure i tornar a posar la targeta.
+
+**I el lector hi desa com vol llegir** (1.1.48, docs/46 C18 i C21): `/data/reader/foot.txt` és el que es llegeix sota del full
+—una línia de paraules: `chapter,progress`— i `/data/reader/layout.txt` els ajustos de tots els llibres, `marge`, `cos` i `títol`
+en una línia de `nom=valor`; un llibre que en té de propis els té a `/data/reader/books/<camí>`, amb la mateixa clau que les
+anotacions. **El peu és de l'app i el marge és del llibre**: el que es llegeix sota el full no canvia perquè es canviï de llibre
+i el que un llibre necessita sí, i el que un llibre no diu és el que diu el fitxer de tots.
 
 **La imatge porta el fitxer de l'app del temps a `/data`** (0.197.5, l'amo: *«Fes que el script que munta la imatge del T5S3 i
 del M5Paper tinguin una copia de l'arxiu a /data/weather/openweather.txt i el .gitignore per si de cas»*):

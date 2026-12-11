@@ -113,6 +113,39 @@ static void test_a_paragraph_becomes_words_with_their_byte() {
   TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strlen(chapter)), reader.position());
 }
 
+// **Un nom de lloc és un senyal propi, amb el seu byte** (1.1.48, docs/46 C14): a `<p id="cap3">` i un `<a name="nota7">` són
+// l'àncora que un índex, una nota al peu i un enllaç intern necessiten, i el que han de dir és **el nom i el byte del `<`**, que
+// és on ha de començar la pàgina que hi salta. I el nom és el nom **sencer**: `data-valid="1"` no és un `id`, que és el parany
+// d'un llibre d'avui (docs/46, docs/70).
+static void test_a_name_of_a_place_is_a_token_with_its_byte() {
+  Reading reading;
+  read_all("<p id=\"cap3\">Hola</p><a name=\"nota7\"></a>fi", reading);
+
+  // The anchor comes before the word of the paragraph it hangs on, and the paragraph is still a paragraph.
+  TEST_ASSERT_TRUE(reading.count >= 4);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Token::kAnchor), static_cast<int>(reading.kind[0]));
+  TEST_ASSERT_EQUAL_STRING("cap3", reading.text[0]);
+  TEST_ASSERT_EQUAL_INT32(0, reading.at[0]);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Token::kWord), static_cast<int>(reading.kind[1]));
+  TEST_ASSERT_EQUAL_STRING("Hola", reading.text[1]);
+  TEST_ASSERT_EQUAL_STRING("p", reading.block[1]);
+
+  int32_t at_the_name = -1;
+  for (int32_t i = 0; i < reading.count; ++i) {
+    if (reading.kind[i] == epub::Token::kAnchor && strcmp(reading.text[i], "nota7") == 0) at_the_name = reading.at[i];
+  }
+  TEST_ASSERT_GREATER_THAN_INT32(0, at_the_name);
+  TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strlen("<p id=\"cap3\">Hola</p>")), at_the_name);
+
+  // **I `data-valid` no és cap `id`**: the four letters are the end of `valid` and the `=` comes after them, o sigui que la cerca
+  // del nom ha de començar on comença un atribut.
+  Reading other;
+  read_all("<div data-valid=\"1\">Hola</div>", other);
+  for (int32_t i = 0; i < other.count; ++i) {
+    TEST_ASSERT_NOT_EQUAL(static_cast<int>(epub::Token::kAnchor), static_cast<int>(other.kind[i]));
+  }
+}
+
 // **Each block announces itself on its first word**: a title is not a paragraph, and a list item is not a
 // blockquote (docs/46, A2).
 static void test_the_block_is_the_one_that_opens_the_word() {
@@ -439,6 +472,7 @@ int main(int argc, char** argv) {
   (void)argv;
   UNITY_BEGIN();
   RUN_TEST(test_a_paragraph_becomes_words_with_their_byte);
+  RUN_TEST(test_a_name_of_a_place_is_a_token_with_its_byte);
   RUN_TEST(test_the_block_is_the_one_that_opens_the_word);
   RUN_TEST(test_the_entities_become_the_letters_of_latin1);
   RUN_TEST(test_the_utf8_of_the_file_becomes_one_byte);

@@ -62,6 +62,10 @@ struct Page {
   bool has_picture = false;
   int32_t next = 0;
   int32_t used = 0;
+  // **On començaria una pàgina que repeteix el final d'aquesta** (1.1.48, docs/46 C20): the byte of the first word of the last
+  // `Style::overlap` lines, o `-1` quan no se n'ha demanat cap. És el solapament del lector del paper: el fil d'un paràgraf no
+  // es perd perquè la pàgina hagi girat (docs/46).
+  int32_t overlap = -1;
   const epub::Item* items = nullptr;
   const char* words = nullptr;
 };
@@ -91,6 +95,32 @@ int32_t first_chapter();
 // or a chapter that does not fit.
 const char* chapter(const char* name, int32_t& bytes);
 const char* chapter_at(int32_t index, int32_t& bytes);
+
+// **On és un nom dins d'un capítol** (1.1.48, docs/46 C14): the byte of the `<p id="cap3">` or the `<a name="nota7">` that
+// `name` says, in the chapter `chapter`, or -1 when the chapter or the name is not there. The chapter is inflated into the
+// block of the book and walked once, o sigui que el que hi ha obert es queda obert i el lector pot preguntar-ho just abans de
+// saltar. És el que fa que un índex caigui on ha de caure i que una nota al peu tingui on anar (docs/46, docs/70).
+int32_t anchor(const char* chapter, const char* name);
+
+// **El text que hi ha entre dos bytes del capítol obert** (1.1.48, docs/46 C17): the words of a highlight, cleaned of the tags and
+// joined by spaces, up to `cap` bytes —a quote of a mark is a line of a list and not the page—. The chapter is the one that is
+// open, o sigui que el lector no ha de dir quin és dues vegades. Zero when the range has no word (docs/46).
+int32_t text_of(int32_t from, int32_t to, char* out, int32_t cap);
+
+// **La paraula que hi ha sota un punt de la pàgina** (1.1.48): the last page composed says where every word is, and this walks it
+// to find the one a finger pressed. `at` is its first byte and `after` the byte of the word that comes next —o sigui que la
+// tria d'una paraula és `[at, after)` i la de tres és `[primera.at, última.after)`— (docs/46).
+struct Word {
+  int32_t at = -1;
+  int32_t after = -1;
+  int16_t x = 0;
+  int16_t y = 0;
+  int16_t w = 0;
+  int16_t h = 0;
+  const char* text = nullptr;
+  int32_t len = 0;
+};
+bool word_at(int16_t x, int16_t y, Word& out);
 
 // **A small file of the book as it comes out of the zip** (0.142.0, docs/46 B6): the container that names the OPF,
 // the OPF itself, the index and a stylesheet are kilobytes, and an app reads them whole to know the title of the
@@ -128,6 +158,12 @@ const char* picture_why();
 // **One page of the chapter that is open**, laid out from a byte into a box of that size. A page is a plan (see
 // `epub/page.h`) and it is not painted here: whoever composes it walks the items.
 bool page(int32_t from, int32_t width, int32_t height, const epub::Style& style, const Fonts& fonts, Page& out);
+
+// **Una ratlla sota un tros de la pàgina que hi ha composta** (1.1.48, docs/46 C17): the marks of a book —a highlight and the
+// note that hangs on it— are a range of bytes, and the page knows which words those bytes are. This walks the items of the last
+// page and paints a line of two pixels under every word whose byte is in `[from, to)`, in the canvas the page was composed in.
+// False when that page has no word of the range, which is not a failure: the mark is on another page (docs/46, A3).
+bool mark(int16_t slot, int32_t from, int32_t to, uint8_t level);
 
 // **The table the door of Lua asks for** (0.132.0): the calls of a book as the interpreter wants them, and a page
 // that is both laid out and painted in the canvas of an app, which is the one call of this file that needs the UI.

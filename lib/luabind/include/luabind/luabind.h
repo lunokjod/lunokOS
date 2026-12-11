@@ -1815,12 +1815,29 @@ struct BookStyle {
   // white and the paper black, and the plates of the page inverted as they are painted. It is not saved anywhere: it is
   // how this page is painted now (docs/46, C9).
   bool dark = false;
+  // **Quantes línies del final es repeteixen a la pàgina següent** (1.1.48, docs/46 C20): zero és cap. La pàgina no les
+  // repeteix: en diu el començament a `overlap`, que és el byte on ha de començar la que les repeteix (docs/46).
+  int16_t overlap_lines = 0;
   // What comes back.
   int32_t next = 0;
   bool ended = false;
   int32_t used = 0;
   bool has_picture = false;
   int16_t count = 0;
+  int32_t overlap = -1;
+};
+
+// **Una paraula de la pàgina que hi ha composta** (1.1.48): its first byte, the byte where the reader stops —the next word of the
+// page, or the start of the page after the last one—, its box, and its letters inside the block of the book.
+struct BookWord {
+  int32_t at = -1;
+  int32_t after = -1;
+  int16_t x = 0;
+  int16_t y = 0;
+  int16_t w = 0;
+  int16_t h = 0;
+  const char* text = nullptr;
+  int32_t len = 0;
 };
 
 struct BookOps {
@@ -1851,6 +1868,18 @@ struct BookOps {
   // is half an answer —the book may not carry it, it may be bigger than the block that holds a picture, or it may be a
   // file this system does not read— so an app that asks for one can say which. Never nullptr.
   const char* (*picture_why)();
+  // **On és un nom dins d'un capítol i quina paraula hi ha sota el dit** (1.1.48, docs/46 C14): the two questions a table of
+  // contents, a note and a highlight ask —`anchor` answers the byte of an `id`, -1 when it is not there— and `word_at` fills a
+  // box of the last page with the word under a point, its two bytes and its box.
+  int32_t (*anchor)(const char* chapter, const char* name);
+  // **La ratlla d'una anotació** (1.1.48): paints two pixels under every word of the last page whose byte is in `[from, to)`, in
+  // the canvas the page was composed in, with `level` as the ink (the app says which one on a dark page).
+  bool (*mark)(int16_t slot, int32_t from, int32_t to, uint8_t level);
+  // **Les paraules d'un tros del capítol obert** (1.1.48): the text of a highlight, one byte per letter and with the tags out.
+  int32_t (*text_of)(int32_t from, int32_t to, char* out, int32_t cap);
+  // **La paraula sota un punt**: the shape is here and not `kernel::book::Word` because this header cannot see the kernel —the
+  // kernel is what includes this one— i les dues taules diuen els mateixos set números (docs/46).
+  bool (*word_at)(int16_t x, int16_t y, BookWord& out);
 };
 
 void set_book_ops(const BookOps& ops);

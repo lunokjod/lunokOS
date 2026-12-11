@@ -62,10 +62,14 @@ struct Item {
 
   Kind kind = kWord;
   int32_t text = 0;  // an offset into `Sheet::words`
+  // **The byte of the chapter this item came from** (1.1.48): a word's first byte, a picture's or a rule's `<`, and zero for
+  // the underline of a table that no tag of the book opened. It is what turns the page back into a place of the book: the
+  // range of a highlight, the word a finger pressed, the lines of the page before that are repeated (docs/46, docs/70).
+  int32_t at = 0;
   int16_t x = 0;
   int16_t y = 0;
-  int16_t w = 0;  // a picture: the width of its box. A rule: how far it goes.
-  int16_t h = 0;  // a picture: the height of its box. A rule: one row.
+  int16_t w = 0;  // a word: how wide it is. A picture: the width of its box. A rule: how far it goes.
+  int16_t h = 0;  // a word: the height of its line. A picture: the height of its box. A rule: one row.
   uint8_t face = kFaceBody;
   uint8_t scale = 0;
   uint8_t ink = 0;  // `InkBit`
@@ -89,6 +93,11 @@ struct Result {
   bool has_picture = false;
   int32_t next = 0;
   int32_t used = 0;
+  // **El començament de les últimes línies** (1.1.48, docs/46 C20): the byte of the first word of the last `Style::overlap`
+  // lines of the page, which is where the page after this one starts when a reader repeats the tail of the one before it so
+  // the thread is not lost (`-1` when no overlap was asked for). És el solapament de la pàgina i no un número de pàgina: el
+  // que es repeteix és el tros de text i no una caixa de píxels (docs/46).
+  int32_t overlap = -1;
 };
 
 // **How the book looks**: the size of its three roles and the inset of a quotation, a figure or a definition.
@@ -99,6 +108,9 @@ struct Style {
   uint8_t small_scale = 3;
   // The inset of a `blockquote`, a `figure` and a `dd`, in pixels: one finger of air, which is the paper's.
   int16_t indent = 24;
+  // **Quantes línies del final es repeteixen a la pàgina següent** (1.1.48, docs/46 C20): zero és cap, i és el que fa una
+  // pàgina que només es mira. El número el tria el lector i la pàgina només diu on comencen (`Result::overlap`).
+  int16_t overlap = 0;
 };
 
 // **What a page asks of a face**: how wide a text is and how tall a line is. The text is ended by a zero

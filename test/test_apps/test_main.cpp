@@ -30,6 +30,7 @@
 #include "kernel/display.h"
 #include "kernel/apps.h"
 #include "kernel/bar.h"
+#include "kernel/book.h"
 #include "kernel/button.h"
 #include "kernel/calendar.h"
 #include "kernel/cfg.h"
@@ -1358,6 +1359,25 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(list_at, "[CONTACTS] keys list %d,%d %dx%d", &lx, &ly, &lw, &lh), list_at);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, lh, list_at);
 
+  // **I les cantonades de dalt són del sistema** (0.1.1, l'amo: *«a l'app Contacts també li cal donar-li estil»*): the key that
+  // makes a card is a mark and not a word, and it is a square at the right end of the head —where the page of the agenda puts
+  // its own—, o sigui que el cas mira on és i no com es diu: **a l'arrel no hi ha fletxa**, perquè no hi ha cap carpeta de la
+  // qual sortir (docs/30, docs/92).
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const char* new_at = strstr(g_out, "[CONTACTS] keys new ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(new_at, g_out);
+  int nx = 0;
+  int ny = 0;
+  int nw = 0;
+  int nh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(new_at, "[CONTACTS] keys new %d,%d %dx%d", &nx, &ny, &nw, &nh), new_at);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(view.width / 2, nx, new_at);
+  // **Una tecla amb una marca és un quadrat**: the canvas of a key is its box and the pixel of the shadow it sinks into, o
+  // sigui que el que es demana és que les dues bandes no es separin més d'aquest píxel (docs/30, docs/92).
+  TEST_ASSERT_INT_WITHIN_MESSAGE(2, nw, nh, "the key of the new card is not a square");
+  TEST_ASSERT_LESS_THAN_INT_MESSAGE(lh, nh, "the key of the new card is taller than a row");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[CONTACTS] keys back "), g_out);
+
   // **La primera fila és una carpeta d'etiqueta i el centre l'obre** (`Provider` va abans que `Work`): the ring is on it, so
   // the dial of the board is the finger of this case (docs/30, docs/85).
   capture_begin();
@@ -1367,6 +1387,17 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   pump_turns(200);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "contacts: folder Provider"), g_out);
+  // **I a dins d'una carpeta la fletxa hi és, a l'altra cantonada**: the way out is the chevron of the system at the left end of
+  // the head, que és on era la paraula `Back` (docs/30, docs/92).
+  const char* back_at = strstr(g_out, "[CONTACTS] keys back ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(back_at, g_out);
+  int bx = 0;
+  int by = 0;
+  int bw = 0;
+  int bh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(back_at, "[CONTACTS] keys back %d,%d %dx%d", &bx, &by, &bw, &bh), back_at);
+  TEST_ASSERT_LESS_THAN_INT_MESSAGE(view.width / 2, bx, back_at);
+  TEST_ASSERT_INT_WITHIN_MESSAGE(2, bw, bh, "the key of the way out is not a square");
 
   // **I dins hi ha el contacte amb aquesta etiqueta**: el cercle és a la primera fila i el centre obre la seva fitxa. **Una
   // fitxa amb dos telèfons en dibuixa un tercer de buit** (l'amo: *«cada cop que s'omple un telefon en posa unaltre buit»*).
@@ -1995,6 +2026,345 @@ int32_t the_box_of_the_next_piece(int nx, int ny, int nw, int nh) {
     }
   }
   return sum;
+}
+
+// **LA CAIXA I LA PEÇA QUE CAU NO SÓN MAI LA MATEIXA, NI DESPRÉS DE RESTAURAR UNA PARTIDA** (1.1.45, i és la meitat del
+// *«no coincideixen»* de l'amo que la 1.1.44 no podia provar). `takePiece` no repeteix **l'última peça que ha tret**, i les dues
+// restauracions deien `lastPiece = nil`: el primer naixement després de tornar podia tornar a treure la peça que la caixa
+// ensenyava, i el vidre deia el mateix a la caixa i al pou. **El cas és determinista gràcies a `seed=3`**: el primer número
+// d'aquest generador és una `O` —la tercera de la taula— i el joc de proves porta el Lua del repositori, o sigui que la tirada
+// és la mateixa a qualsevol màquina (docs/45, docs/85).
+void test_a_restored_game_never_puts_the_piece_that_falls_in_the_box(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/tetris");
+  storage->mkdir("/apps/tetris/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/tetris/tetris.lua", "/apps/tetris/tetris.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/tetris/manifest.json", "/apps/tetris/manifest.json"));
+
+  use_board("m5stack-paper");
+
+  // **Una partida desada amb la `O` a la caixa**: the file the app writes is a line of numbers and then the well, and `O` is the
+  // piece that was coming when the person left it (docs/45).
+  static char game[512];
+  game[0] = '\0';
+  strncat(game, "0 0 0 0 O\n", sizeof(game) - 1);
+  for (int r = 0; r < 18; ++r) {
+    strncat(game, "0000000000\n", sizeof(game) - strlen(game) - 1);
+  }
+  storage->remove("/data/tetris/game.txt");
+  storage->remove("/session/tetris/state");
+  // **La carpeta de l'app és el seu `data/`** i una escriptura en una carpeta que no hi és diu que no (docs/70).
+  storage->mkdir("/data");
+  storage->mkdir("/data/tetris");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/tetris/game.txt", game));
+
+  pump_captured(80, g_out, sizeof(g_out), "run tetris \"keys seed=3\"");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("tetris", kernel::shell::app_id(), g_out);
+  const char* first = strstr(g_out, "[tetris] x=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(first, g_out);
+  char piece[8] = {0};
+  char next[8] = {0};
+  const char* piece_at = strstr(first, "piece=");
+  const char* next_at = strstr(first, "next=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(piece_at, first);
+  TEST_ASSERT_NOT_NULL_MESSAGE(next_at, first);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(piece_at, "piece=%7s", piece), piece_at);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(next_at, "next=%7s", next), next_at);
+  // **La partida ha tornat i la peça que cau és la de la caixa d'abans** (`O`), no una de nova.
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("O", piece, first);
+  char why[160];
+  snprintf(why, sizeof(why), "the box says %s and the piece that falls is %s", next, piece);
+  TEST_ASSERT_TRUE_MESSAGE(strcmp(next, piece) != 0, why);
+  kernel::shell::close_app();
+  pump_turns(20);
+
+  // **I la demostració que torna fa el mateix**: `state` amb `demo=1` i el joc a la línia, que és el camí d'una pàgina que una
+  // alarma va apartar (1.0.7) i el segon lloc on es deia `lastPiece = nil` (docs/30, docs/45).
+  static char state[2048];
+  // **La forma del bloc és la del Tetris i no la d'una altra app**: the first line is the layout (`v1`) and a block of a shape
+  // this build does not know is thrown away, o sigui que el cas ha d'escriure el bloc que l'app desa i no un d'inventat (docs/30).
+  snprintf(state, sizeof(state), "v1\npaused=0\ndemo=1\ngame=0 0 0 0 O\nwell=");
+  for (int r = 0; r < 18; ++r) strncat(state, "0000000000", sizeof(state) - strlen(state) - 1);
+  strncat(state, "\n", sizeof(state) - strlen(state) - 1);
+  // **El bloc de la sessió que hi ha a la memòria també ha de marxar abans d'escriure el fitxer**: the kernel keeps the block of
+  // an app it has already given, i `release_all` el desa **a la targeta** abans de deixar-lo anar —o sigui que el que es fa
+  // primer és buidar la memòria i després escriure el bloc que aquest cas vol— (docs/30, docs/75).
+  kernel::session::release_all();
+  storage->remove("/data/tetris/game.txt");
+  storage->remove("/session/tetris/state");
+  storage->mkdir("/session/tetris");
+  TEST_ASSERT_TRUE(write_text(storage, "/session/tetris/state", state));
+
+  // **I la placa ha de tornar d'un son**: el `state` de les apps s'esborra a cada arrencada de debò i es queda quan el que hi
+  // ha és una tornada (docs/30) —la nota del son al magatzem és la que ho diu, i es consumeix amb la que la llegeix—, o sigui que
+  // aquesta meitat del cas és una arrencada de son i no una de nova (docs/60).
+  hal::IKeyValue* nvs = hal::platform().nvs();
+  TEST_ASSERT_NOT_NULL(nvs);
+  TEST_ASSERT_TRUE(nvs->set("power", "slept", "1", 2));
+  close_any_app();
+  kernel::boot(hal::platform());
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(kernel::power::BootKind::kSleep),
+                        static_cast<int>(kernel::power::boot_kind()));
+
+  pump_captured(80, g_out, sizeof(g_out), "run tetris \"keys seed=3\"");
+  const char* demo_first = strstr(g_out, "[tetris] x=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(demo_first, g_out);
+  char demo_piece[8] = {0};
+  char demo_next[8] = {0};
+  const char* demo_piece_at = strstr(demo_first, "piece=");
+  const char* demo_next_at = strstr(demo_first, "next=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(demo_piece_at, demo_first);
+  TEST_ASSERT_NOT_NULL_MESSAGE(demo_next_at, demo_first);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(demo_piece_at, "piece=%7s", demo_piece), demo_piece_at);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(demo_next_at, "next=%7s", demo_next), demo_next_at);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("O", demo_piece, demo_first);
+  snprintf(why, sizeof(why), "the demo's box says %s and the piece that falls is %s", demo_next, demo_piece);
+  TEST_ASSERT_TRUE_MESSAGE(strcmp(demo_next, demo_piece) != 0, why);
+
+  kernel::shell::close_app();
+  pump_turns(20);
+  storage->remove("/data/tetris/game.txt");
+  storage->remove("/data/tetris");
+  storage->remove("/session/tetris/state");
+  storage->remove("/session/tetris");
+  storage->remove("/apps/tetris/tetris.lua");
+  storage->remove("/apps/tetris/manifest.json");
+  storage->remove("/apps/tetris");
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **UN DIBUIX QUE EL MODEL JA TÉ NO DEIXA LA PÀGINA SENSE `Save`** (1.1.47, l'amo: *«l'app Handwrite no deixa gravar, "save" està
+// gris»*). The key that writes the model used to go off when the zone already had the drawing that had just been made, i una mostra
+// **repetida** no n'és una de nova: the person was left with the letter alive on the paper, a grey `Save` and no way to close that
+// attempt other than `Skip`. What the case draws is what a hand does —a stroke inside the paper and the pause of 1,2 seconds—, i el
+// que mira és el que la pàgina diu: `Save` encès amb la lletra al paper, encara que el model ja la tingués (docs/30, docs/45).
+void test_the_handwrite_keeps_save_lit_for_a_stroke_the_model_already_had(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/handwrite/handwrite.lua");
+  storage->remove("/apps/handwrite/manifest.json");
+  storage->remove("/apps/handwrite");
+  storage->mkdir("/apps/handwrite");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/handwrite.lua", "/apps/handwrite/handwrite.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/manifest.json", "/apps/handwrite/manifest.json"));
+  // **El model de la suite és el de tots els casos**: the hand model of the disk is one and it survives a run, o sigui que aquest
+  // cas comença amb el de les lletres esborrat i mira el fitxer que la pàgina escriu (docs/70, docs/80).
+  storage->remove("/data/handwrite/letters");
+  storage->remove("/session/handwrite/state");
+
+  use_board_with_fingers("m5stack-paper");
+  close_any_app();
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const uint16_t bar_rows = static_cast<uint16_t>(kernel::ui::canvas().y);
+
+  pump_captured(120, g_out, sizeof(g_out), "run handwrite \"keys\"");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("handwrite", kernel::shell::app_id(), g_out);
+  const char* paper_at = strstr(g_out, "[HANDWRITE] keys paper ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(paper_at, g_out);
+  int px = 0;
+  int py = 0;
+  int pw = 0;
+  int ph = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(paper_at, "[HANDWRITE] keys paper %d,%d %dx%d", &px, &py, &pw, &ph), paper_at);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, ph, paper_at);
+  // **La pàgina comença sense res a la mà**, i el que ho diu és el botó: no hi ha res a desar.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HANDWRITE] buttons retry=0 save=0"), g_out);
+
+  // **Una lletra de debò, amb el dit del vidre**: a diagonal from the top left of the paper to the bottom right, que és el que
+  // qualsevol mà dibuixa; **el xip ha de veure el dit on cau abans que camini** (docs/50) i la pausa de 1,2 segons és la que tanca
+  // la lletra (docs/30).
+  const auto draw_a_stroke = [&](char* out, size_t cap) {
+    capture_begin();
+    const uint16_t x0 = static_cast<uint16_t>(px + pw / 3);
+    const uint16_t y0 = static_cast<uint16_t>(bar_rows + py + ph / 3);
+    TEST_ASSERT_TRUE(panel->finger_down(0, x0, y0));
+    pump_turns(40);
+    for (uint16_t step = 1; step <= 6; ++step) {
+      TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(x0 + step * 12),
+                                          static_cast<uint16_t>(y0 + step * 12)));
+      pump_turns(40);
+    }
+    TEST_ASSERT_TRUE(panel->finger_up(0));
+    pump_turns(1500);
+    capture_end(out, cap);
+  };
+
+  draw_a_stroke(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HAND] 'a' learned in letters"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HANDWRITE] buttons retry=1 save=1"), g_out);
+
+  // **I es desa i es torna a obrir**, que és el camí d'una persona que torna l'endemà: `on_close` escriu el model i el fitxer és el
+  // que la pàgina llegeix al següent engegament (docs/30, docs/70).
+  kernel::shell::close_app();
+  pump_turns(60);
+  hal::Stat info;
+  TEST_ASSERT_TRUE_MESSAGE(storage->stat("/data/handwrite/letters", info), "the model was not written");
+  TEST_ASSERT_TRUE_MESSAGE(info.size > 0, "the model file is empty");
+
+  pump_captured(120, g_out, sizeof(g_out), "run handwrite \"keys\"");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("handwrite", kernel::shell::app_id(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HANDWRITE] buttons retry=0 save=0"), g_out);
+
+  // **El mateix traç, i el model el refusa perquè ja el té**: el que la pàgina no pot fer és quedar-se sense `Save`, perquè el que
+  // hi ha al paper és una lletra que la persona vol tancar (l'amo: *«no deixa gravar»*).
+  draw_a_stroke(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "that drawing is already one of its examples"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HANDWRITE] buttons retry=1 save=1"), g_out);
+
+  kernel::shell::close_app();
+  pump_turns(60);
+  storage->remove("/data/handwrite/letters");
+  storage->remove("/data/handwrite");
+  storage->remove("/session/handwrite/state");
+  storage->remove("/session/handwrite");
+  storage->remove("/apps/handwrite/handwrite.lua");
+  storage->remove("/apps/handwrite/manifest.json");
+  storage->remove("/apps/handwrite");
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **LA FLETXA DE TORNAR I EL MÉS, A DALT DEL DIA** (1.1.46, l'amo: *«el botò Back ha de ser una fletxa, com en altres apps i
+// estar a dalt no abaix. El botó New també ha de ser una icona com la que hem usat a altres apps»*). The day page of the agenda
+// ended in a `Back` key with a word and the New was a second worded key of the same column; now the head of the page is the
+// chevron of the system at the left, the date in the middle and the plus at the right, i el que el cas mira és el vidre i no
+// els noms dels controls: el mànec del xevró és una ratlla de tinta d'un cap a l'altre de la tecla i el més és una creu amb els
+// cantons de paper, que és una forma que cap de les dues tecles tenia abans (docs/30, docs/92).
+//
+// **El dia s'obre pel camí d'una persona**: the page comes back from a deep sleep with the day of the month it pointed at
+// (`sel=12`, docs/30) i el polsador del mig del dial tria el dia que el calendari té triat, o sigui que el cas no endevina cap
+// cantonada del calendari.
+void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/agenda");
+  storage->mkdir("/apps/agenda");
+  storage->mkdir("/apps/agenda/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/agenda/agenda.lua", "/apps/agenda/agenda.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/agenda/events.lua", "/apps/agenda/events.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/agenda/manifest.json", "/apps/agenda/manifest.json"));
+
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  close_any_app();
+  kernel::boot(hal::platform());
+  TEST_ASSERT_NOT_NULL(hal::platform().touch());
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  close_any_app();
+
+  // **El dia que la pàgina assenyala, desat com el desa l'app**: `v1` és la forma d'aquesta versió i un bloc d'una forma que
+  // aquest build no coneix es llença (docs/30). **El bloc viu a la memòria entre dos runs**, i `release_all` el desa a la
+  // targeta abans de deixar-lo anar: primer es buida i després s'escriu (docs/75, docs/80).
+  kernel::session::release_all();
+  storage->remove("/session/agenda/state");
+  storage->mkdir("/session/agenda");
+  TEST_ASSERT_TRUE(write_text(storage, "/session/agenda/state", "v1\npage=1\nsel=12\n"));
+  // **I la placa ha de tornar d'un son**, que és l'única arrencada que no esborra el `state` de les apps (docs/30, docs/60).
+  hal::IKeyValue* nvs = hal::platform().nvs();
+  TEST_ASSERT_NOT_NULL(nvs);
+  TEST_ASSERT_TRUE(nvs->set("power", "slept", "1", 2));
+  kernel::boot(hal::platform());
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(kernel::power::BootKind::kSleep),
+                        static_cast<int>(kernel::power::boot_kind()));
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  close_any_app();
+
+  pump_captured(80, g_out, sizeof(g_out), "run agenda");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("agenda", kernel::shell::app_id(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "agenda: 0 event(s)"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "came back to the month screen"), g_out);
+
+  // **El centre del dial tria el dia que el calendari té triat**, que és el dotze que ha tornat amb la pàgina, i la pàgina del
+  // dia s'obre a sobre del mes (docs/30, docs/90).
+  capture_begin();
+  emu::press_button(true);
+  pump_turns(10);
+  emu::press_button(false);
+  pump_turns(300);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "agenda: no "), g_out);
+
+  // **Les dues tecles del cap de la pàgina**: la fila de dalt és de quaranta-vuit píxels —l'alçada de `line(kBody)` o els
+  // quaranta-vuit de la tecla, el que sigui més gran— i el marge de la pàgina és de vint, que són els dos números amb què
+  // aquesta pàgina es col·loca (docs/30, docs/92).
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const uint16_t key = 48;
+  const uint16_t margin = 20;
+  TEST_ASSERT_GREATER_THAN_UINT16_MESSAGE(key + 2 * margin, view.height, "the page is too short for the head of the day");
+
+  // **Les dues tecles són tecles**: the top of a key of this system is a line of ink —the frame, which is what says a thing is
+  // pressable—, i **de trenta píxels i no de quaranta-vuit** perquè les cantonades d'una tecla són rodones: el que hi havia
+  // abans d'aquesta versió en aquesta cantonada era la data escrita, que no fa cap ratlla de més de dotze (docs/30, docs/92).
+  const auto run_of_ink = [](uint16_t x0, uint16_t y0, uint16_t steps, int16_t step_x) {
+    int32_t longest = 0;
+    int32_t run = 0;
+    for (uint16_t i = 0; i < steps; ++i) {
+      const uint16_t x = static_cast<uint16_t>(x0 + i * step_x);
+      if (page_level(x, y0) != 0) {
+        run = 0;
+        continue;
+      }
+      ++run;
+      if (run > longest) longest = run;
+    }
+    return longest;
+  };
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(20, run_of_ink(margin, margin, key, 1),
+                                        "the left corner of the head of the day is not a key");
+  // **I la tecla té una marca a dins**: the middle third of the key has the ink of a drawing and not the paper of a key that
+  // carries nothing —la cara va quatre píxels amunt per l'ombra de la premuda, o sigui que el mig de la tecla no és el mig de
+  // la cara— (docs/30, docs/92).
+  int32_t in_the_middle = 0;
+  for (uint16_t y = static_cast<uint16_t>(margin + key / 3); y < margin + 2 * key / 3; ++y) {
+    for (uint16_t x = static_cast<uint16_t>(margin + key / 3); x < margin + 2 * key / 3; ++x) {
+      if (page_level(x, y) == 0) ++in_the_middle;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(10, in_the_middle, "the key of the arrow of the head of the day has no mark");
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(20, run_of_ink(static_cast<uint16_t>(view.width - margin - key), margin, key, 1),
+                                        "the right corner of the head of the day is not a key");
+  // **I el més, al cap de la dreta**: the mark is the crossing of two strokes, o sigui que el mig de la tecla és tinta i els
+  // quatre cantons de dins són el paper de la cara —una clau amb la marca a tot el quadre seria una tecla negra— (docs/30).
+  const uint16_t plus_x = static_cast<uint16_t>(view.width - margin - key + key / 2);
+  const uint16_t plus_y = static_cast<uint16_t>(margin + key / 2);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(plus_x, plus_y), "there is no mark in the right key of the head of the day");
+  TEST_ASSERT_NOT_EQUAL_MESSAGE(0, page_level(static_cast<uint16_t>(plus_x - 16), static_cast<uint16_t>(plus_y - 16)),
+                                "the right key of the head of the day is not a cross");
+  TEST_ASSERT_NOT_EQUAL_MESSAGE(0, page_level(static_cast<uint16_t>(plus_x + 16), static_cast<uint16_t>(plus_y + 16)),
+                                "the right key of the head of the day is not a cross");
+
+  kernel::shell::close_app();
+  pump_turns(20);
+  storage->remove("/session/agenda/state");
+  storage->remove("/session/agenda");
+  storage->remove("/apps/agenda/agenda.lua");
+  storage->remove("/apps/agenda/events.lua");
+  storage->remove("/apps/agenda/manifest.json");
+  storage->remove("/apps/agenda");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
 }
 
 // **LA CAIXA DE LA PEÇA QUE VE CANVIA QUAN UNA PEÇA NEIX** (1.1.44, l'amo: *«tetris: següent peça no canvia? no
@@ -20469,6 +20839,85 @@ void test_the_timeclock_of_the_paper_project_keeps_the_day(void) {
   kernel::boot(hal::platform());
 }
 
+// **El dit pregunta per la pàgina del vidre i no per la que el comptador acaba de fer** (1.1.48, docs/46 C5 i C17): the reader
+// counts the pages of a chapter a few per turn, and every one of those pages is laid out in the **same block of items** as the
+// page on the glass —that is what a `measure` page is—, o sigui que un dit que arriba mentre el comptador camina preguntava per
+// una paraula d'una pàgina que no és enlloc i obria el tros en el byte equivocat. El cas és una app perquè les dues portes són
+// les de l'app —`epub.page` i `epub.word`—, i el que mira és que el byte d'una paraula sigui el mateix abans i després d'una
+// passada del comptador, i que la pàgina que es torna a fer sigui la del vidre i no la de la passada.
+void test_a_word_is_the_one_of_the_page_and_not_of_the_walk_of_the_count(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  // **Una pàgina necessita un vidre on cabre** (docs/46): `ui.canvas` is the app's own box and the box is the view the system
+  // gives it, o sigui que el cas és el d'una placa amb vidre.
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(storage->mkdir("/epub"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
+  TEST_ASSERT_TRUE(copy_a_face(storage, "dejavuserif-latin1.ttf"));
+
+  // **L'app diu el byte d'una paraula, fa una passada del comptador com la del lector i el torna a dir** (docs/46): the second
+  // number is the one a `measure` page would have answered with before the fix, o sigui que el cas és vermell amb el bloc
+  // d'ítems compartit i verd amb la pàgina del vidre recordada.
+  TEST_ASSERT_TRUE(add_app(
+      storage, "probe",
+      "{\"title\":\"Probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
+      "\"permissions\":[\"console\",\"epub\",\"sys\",\"ui\"]}",
+      "ui.present('gc16')\n"
+      "local ok = epub.open('/littlefs/epub/la-vaca-cega.epub')\n"
+      "console.print('probe: open ' .. tostring(ok))\n"
+      "console.print('probe: chapter ' .. tostring(epub.chapter('OEBPS/ch01.xhtml')))\n"
+      "local screen = ui.canvas(492, 892)\n"
+      "console.print('probe: canvas ' .. tostring(screen ~= nil))\n"
+      "local style = { scale = 4, title_scale = 5, small_scale = 3 }\n"
+      "local nxt = epub.page(screen, 0, style)\n"
+      "console.print('probe: the page ends at ' .. tostring(nxt))\n"
+      "local spot = nil\n"
+      "for y = 10, 800, 10 do\n"
+      "  for x = 10, 480, 10 do\n"
+      "    if epub.word(x, y) ~= nil then spot = { x = x, y = y } break end\n"
+      "  end\n"
+      "  if spot ~= nil then break end\n"
+      "end\n"
+      "if spot == nil then\n"
+      "  console.print('probe: the page has no word at all')\n"
+      "else\n"
+      "  local word = epub.word(spot.x, spot.y)\n"
+      "  local middle = { x = word.x + math.floor(word.w / 2), y = word.y + math.floor(word.h / 2) }\n"
+      "  console.print('probe: the word on the glass is ' .. tostring(word.at))\n"
+      "  epub.page(screen, nxt, { scale = 4, title_scale = 5, small_scale = 3, measure = true })\n"
+      "  local again = epub.word(middle.x, middle.y)\n"
+      "  if again == nil then\n"
+      "    console.print('probe: no word under the finger after the walk')\n"
+      "  else\n"
+      "    console.print('probe: the word after the walk is ' .. tostring(again.at))\n"
+      "  end\n"
+      "end\n"
+      "while true do sys.delay(20):await() end\n"));
+
+  pump_captured(80, g_out, sizeof(g_out), "run probe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "probe: open true"), g_out);
+  // **La paraula del vidre, i la mateixa després de la passada**: two numbers, one byte.
+  const char* before = strstr(g_out, "probe: the word on the glass is ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(before, g_out);
+  const char* after = strstr(g_out, "probe: the word after the walk is ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(after, g_out);
+  const int32_t on_the_glass = atoi(before + strlen("probe: the word on the glass is "));
+  const int32_t after_the_walk = atoi(after + strlen("probe: the word after the walk is "));
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(0, on_the_glass, g_out);
+  TEST_ASSERT_EQUAL_INT32_MESSAGE(on_the_glass, after_the_walk, g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(10, nullptr, 0);
+  storage->remove("/apps/probe/app.lua");
+  storage->remove("/apps/probe/manifest.json");
+  storage->remove("/apps/probe");
+  storage->remove("/epub/.la-vaca-cega.epub.cache.ics");
+  storage->remove("/epub/la-vaca-cega.epub");
+  storage->remove("/epub");
+}
+
 // **The reader turns its page with a finger and with the keys after the centre** (0.140.0 and 0.141.0, docs/46 C3, C8,
 // C10 and C13): the app of `apps/reader` on a real disk with a book and the two faces of the book, the glass and the touch
 // of the model, and the position the app keeps in its own file as the proof of which page is on the glass. The pass that
@@ -20497,6 +20946,16 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
+  // **I les quatre que el lector demana a més** (1.1.48, docs/46 C18, C20 i C21): `look` (the foot and the settings of the book),
+  // `lists` (the screens of a list) and `cells` (the shelf's cells and their covers), o sigui que un disc sense elles és un
+  // lector que arrenca amb un `require:` (docs/46, D6).
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
+  // **I les dues de les anotacions** (1.1.48, docs/46 C17): `marks` is the UI of a range and a note and `notes` is the file
+  // they live in, o sigui que un disc sense elles és un lector que arrenca amb un `require:` i no amb una pàgina.
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
   // **The book and the two faces of the book are the ones of the repository** (docs/46, C13): a page that reads its
   // words in the serif and its titles in the sans.
   TEST_ASSERT_TRUE(storage->mkdir("/epub"));
@@ -20615,9 +21074,14 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(second, third, where);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mode 3 gl16"), g_out);
 
-  // **A finger to the right is the page before this one**, twice back to the byte zero.
+  // **A finger to the right is the page before this one, sencera** (docs/46, C3 i C20): **el solapament fa que el byte d'una
+  // pàgina no sigui el del començament de la de després** — la pàgina que ve comença dues línies abans del final de la que es
+  // llegeix, o sigui que enrere torna al **començament** de la pàgina on era (`pages[n]`) i no al byte que el solapament li va
+  // deixar. El que el cas mira és el que una persona veu: enrere no torna a la pàgina d'abans de la d'abans, i la segona vegada
+  // sí que arriba al byte zero.
   TEST_ASSERT_TRUE(turn_back());
-  TEST_ASSERT_EQUAL_INT_MESSAGE(second, byte_of(), where);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(second, byte_of(), where);
+  TEST_ASSERT_LESS_THAN_INT_MESSAGE(third, byte_of(), where);
   TEST_ASSERT_TRUE(turn_back());
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, byte_of(), where);
 
@@ -20651,8 +21115,10 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   press(2);
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, byte_of(), where);
 
-  press(0);  // the centre enters the page
+  // **The console is captured from the centre**, perquè el que una tecla fa ho diu el lector i una fallada d'aquí vol la línia
+  // sencera (docs/80).
   capture_begin();
+  press(0);  // the centre enters the page
   press(2);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_EQUAL_INT_MESSAGE(second, byte_of(), g_out);
@@ -20689,7 +21155,148 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   press(2);  // and this one to the second row
   press(0);  // the centre opens page 2
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_EQUAL_INT_MESSAGE(second, byte_of(), g_out);
+  // **La pàgina que la llista obre és la dues del comptador i no el byte on va el solapament** (docs/46, C15 i C20): the row says
+  // «Page 2» i el que s'hi obre és el començament d'aquella pàgina, o sigui que el byte és el d'ella —més enllà del qual el
+  // solapament va deixar el lector— i abans de la tres.
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(second, byte_of(), g_out);
+  TEST_ASSERT_LESS_THAN_INT_MESSAGE(third, byte_of(), g_out);
+
+  // **Una pitjada llarga sobre el text obre un tros i la segona el tanca** (1.1.48, docs/46 C17). El cas no endevina cap píxel ni
+  // cap byte: la pàgina diu on és una paraula —`book::word_at`, la mateixa porta que l'app fa servir— i el punt on es prem és el
+  // centre del seu requadre; i **el que el lector diu que ha triat** és el que ha de ser al fitxer, que és el que fa que el cas
+  // provi el camí sencer —dit, targeta, fitxer, ratlla— i no una taula de bytes escrita a mà.
+  TEST_ASSERT_TRUE(turn_forward());  // a page of words: a word is a box of the page and not of a plate
+  struct AWord {
+    int16_t x, y;
+  };
+  // **El punt on es prem és un píxel de tinta i no un número** (docs/80): the page of a book is a letter on paper, o sigui que el
+  // que el cas busca és una lletra —una fila del vidre amb un píxel fosc dins del full— i hi prem a sobre. Així el cas no ha de
+  // saber com està maquetada la pàgina, i el que la paraula és ho diu el lector, que és el que es prova (docs/46, C17).
+  hal::ISurface* glass = hal::platform().display();
+  TEST_ASSERT_NOT_NULL(glass);
+  const uint16_t stride = static_cast<uint16_t>((glass->width() + 1) / 2);
+  auto a_point_of_ink = [&](int16_t from_y, AWord& out) {
+    static uint8_t row[1024];
+    for (uint16_t y = static_cast<uint16_t>(from_y); y < 700; ++y) {
+      if (!glass->read_row(y, row, stride)) continue;
+      for (uint16_t x = 40; x < 500; ++x) {
+        const uint8_t byte = row[x / 2];
+        const uint8_t level = static_cast<uint8_t>(((x & 1) == 0) ? (byte >> 4) : (byte & 0x0F));
+        if (level >= 8) continue;
+        out.x = static_cast<int16_t>(x);
+        out.y = static_cast<int16_t>(y);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // A long press is a second of a finger that does not move, and the paint of the page before it has to be over
+  // (`paint` blocks the turns for its four hundred and fifty milliseconds).
+  auto hold = [&](AWord where) {
+    if (!panel->finger_down(0, static_cast<uint16_t>(where.x), static_cast<uint16_t>(where.y))) return false;
+    pump_turns(1100);
+    if (!panel->finger_up(0)) return false;
+    pump_turns(300);
+    return true;
+  };
+  // **I el punt es torna a buscar just abans de prémer i no abans del repòs** (docs/80): the reader counts the pages of the
+  // chapter between two pages and every one of those passes is a page laid out —the glass is not touched—, o sigui que el píxel que
+  // es llegeix després del repòs és el de la pàgina que hi ha al vidre i no el d'abans (docs/46, C5 i C17).
+  auto press_on_a_word = [&](int16_t from_y, AWord& out) {
+    pump_turns(1200);
+    if (!a_point_of_ink(from_y, out)) return false;
+    return hold(out);
+  };
+  AWord first_word = {0, 0};
+
+  // **La banda on caurà la ratlla, amb la tinta que hi ha abans** (docs/46 C17): the marks are under the words of the range, o
+  // sigui que la diferència entre la pàgina d'abans i la de després ha de ser de tinta i no de paper. Es llegeix el vidre per la
+  // seva porta (`ISurface::read_row`) en lloc de suposar què ha pintat. **On és la banda es pregunta abans de llegir-la** i el punt
+  // on es prem es torna a preguntar just abans de prémer: el repòs de 1200 torns deixa el comptador del capítol fer la seva passada
+  // i és el que la pàgina que es llegeix i la que es prem han de ser la mateixa (docs/80).
+  pump_turns(1200);
+  AWord probe = {0, 0};
+  TEST_ASSERT_TRUE_MESSAGE(a_point_of_ink(120, probe), "the page of words has no ink on it");
+  const uint16_t band_y = static_cast<uint16_t>(probe.y - 60);
+  const uint16_t band_h = 260;
+  static uint8_t before[300 * 1024];
+  static uint8_t after[300 * 1024];
+  auto read_the_band = [&](uint8_t* into) {
+    for (uint16_t row = 0; row < band_h; ++row) {
+      if (!glass->read_row(static_cast<uint16_t>(band_y + row), into + static_cast<size_t>(row) * stride, stride)) {
+        return false;
+      }
+    }
+    return true;
+  };
+  auto dark_in = [&](const uint8_t* band) {
+    int32_t dark = 0;
+    for (uint16_t row = 0; row < band_h; ++row) {
+      for (uint16_t x = 0; x < glass->width(); ++x) {
+        const uint8_t byte = band[static_cast<size_t>(row) * stride + x / 2];
+        const uint8_t level = static_cast<uint8_t>(((x & 1) == 0) ? (byte >> 4) : (byte & 0x0F));
+        if (level < 8) ++dark;
+      }
+    }
+    return dark;
+  };
+
+  // **La pàgina d'abans, sense cap marca** (docs/46 C17): what the page is before any long press is the paper the case has to
+  // compare with the one that comes after the mark is saved, i la pàgina ja està acabada de pintar perquè el repòs de dalt l'ha
+  // esperat (docs/50).
+  TEST_ASSERT_TRUE_MESSAGE(read_the_band(before), "the glass does not let its pixels out");
+
+  capture_begin();
+  TEST_ASSERT_TRUE_MESSAGE(press_on_a_word(120, first_word), "the glass did not take the first long press");
+  AWord last_word = {0, 0};
+  TEST_ASSERT_TRUE_MESSAGE(press_on_a_word(static_cast<int16_t>(first_word.y + 60), last_word),
+                           "the glass did not take the second long press");
+  capture_end(g_out, sizeof(g_out));
+  // **I el que el lector ha vist ho diu**: the first press opens the range on the byte of the word under the finger and the
+  // second closes it on one further on: el tros és de paraules i no de píxels (docs/46, C17).
+  const char* opened_at = strstr(g_out, "reader: the range opens at byte ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(opened_at, g_out);
+  const int32_t opened = atoi(opened_at + strlen("reader: the range opens at byte "));
+  const char* closed_at = strstr(g_out, "reader: the range closes at bytes ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(closed_at, g_out);
+  int32_t from_byte = -1;
+  int32_t to_byte = -1;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(closed_at + strlen("reader: the range closes at bytes "), "%d..%d", &from_byte,
+                                          &to_byte), g_out);
+  TEST_ASSERT_EQUAL_INT32_MESSAGE(opened, from_byte, g_out);
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(from_byte, to_byte, g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "reader: no word under the finger"), g_out);
+
+  // **La targeta del tros la camina el dial i el centre tria la primera fila**, que és `Highlight` (docs/30, docs/46 C17).
+  // **Les tres del centre tanquen l'app**, o sigui que entre una i l'altra hi ha més d'un segon i mig de pausa.
+  pump_turns(1600);
+  capture_begin();
+  emu::press_key(0, true);
+  pump_turns(60);
+  emu::press_key(0, false);
+  pump_turns(900);
+  TEST_ASSERT_TRUE_MESSAGE(read_the_band(after), "the glass does not let its pixels out");
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: mark saved at bytes"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, ", 1 in the book, file written"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  // **I la ratlla és al vidre**: the page is painted again with the marks of the file, o sigui que la banda que hi ha sota les
+  // paraules del tros té més tinta que abans —la ratlla de dos píxels de cada paraula— i la resta de la pàgina no s'ha mogut.
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(dark_in(before) + 40, dark_in(after), g_out);
+
+  // **I el fitxer és del llibre, a `data/`, i es llegeix amb els ulls** (docs/46 C17, docs/70): `v1`, el capítol, els dos bytes,
+  // el tipus, el segon, el text triat i la nota, separats per tabuladors. El nom del fitxer és el camí del llibre amb el que un
+  // sistema de fitxers no vol tornat un `_`, o sigui que dos llibres amb el mateix nom en dues carpetes són dos fitxers.
+  char annotations[512] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(
+      read_text(storage, "/data/reader/notes/littlefs_epub_la-vaca-cega.epub", annotations, sizeof(annotations)),
+      "the marks of the book are not on the disk");
+  TEST_ASSERT_EQUAL_STRING_LEN_MESSAGE("v1\t", annotations, 3, annotations);
+  char the_mark[96];
+  snprintf(the_mark, sizeof(the_mark), "\t%d\t%d\tline\t", static_cast<int>(from_byte), static_cast<int>(to_byte));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(annotations, the_mark), annotations);
 
   kernel::shell::close_app();
   pump_captured(10, nullptr, 0);
@@ -20701,11 +21308,15 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   storage->remove("/apps/reader/library.lua");
   storage->remove("/apps/reader/chapters.lua");
   storage->remove("/apps/reader/notice.lua");
+  storage->remove("/apps/reader/marks.lua");
+  storage->remove("/apps/reader/notes.lua");
   storage->remove("/apps/reader");
   storage->remove("/epub/.la-vaca-cega.epub.cache.ics");
   storage->remove("/epub/la-vaca-cega.epub");
   storage->remove("/epub");
   storage->remove("/data/reader/reading.txt");
+  storage->remove("/data/reader/notes/littlefs_epub_la-vaca-cega.epub");
+  storage->remove("/data/reader/notes");
   storage->remove("/data/reader");
 
   // The next test gets the default emulator back: the glass and the panel were this test's.
@@ -20781,6 +21392,13 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
+  // **I els seus mòduls de la 1.1.48** (docs/46 C17, C18, C20 i C21): the reader is `requires` of `marks`, `notes`, `look`,
+  // `lists` and `cells` before it draws anything, o sigui que un disc sense ells arrenca amb un `require:` (docs/46, D6).
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
   storage->mkdir("/epub");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
   // **I la mostra de fons**, que és el que aparta la pàgina: una alarma sense `raise`, com les de la `battery` i la `meteo`.
@@ -20936,6 +21554,16 @@ void test_the_shelf_has_a_foot_of_its_own(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
+  // **I les dues de les anotacions** (1.1.48, docs/46 C17): the reader asks for `marks` and `notes` before
+  // it draws anything, o sigui que un disc sense elles és un lector que arrenca amb un `require:`.
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
+  // **I les quatre que el lector demana a més** (1.1.48, docs/46 C18, C20 i C21): `look` (the foot and the settings of the book),
+  // `lists` (the screens of a list) and `cells` (the shelf's cells and their covers), o sigui que un disc sense elles és un
+  // lector que arrenca amb un `require:` (docs/46, D6).
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
   storage->mkdir("/epub");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
 
@@ -21033,6 +21661,16 @@ void test_the_three_taps_do_not_close_the_book(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
+  // **I les dues de les anotacions** (1.1.48, docs/46 C17): the reader asks for `marks` and `notes` before
+  // it draws anything, o sigui que un disc sense elles és un lector que arrenca amb un `require:`.
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
+  // **I les quatre que el lector demana a més** (1.1.48, docs/46 C18, C20 i C21): `look` (the foot and the settings of the book),
+  // `lists` (the screens of a list) and `cells` (the shelf's cells and their covers), o sigui que un disc sense elles és un
+  // lector que arrenca amb un `require:` (docs/46, D6).
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
   storage->mkdir("/epub");
   TEST_ASSERT_TRUE(a_folder(storage, "/epub"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
@@ -25559,6 +26197,9 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_plane_of_the_glass_is_painted_as_it_is);
   RUN_TEST(test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game);
   RUN_TEST(test_the_tetris_turns_with_the_finger_and_clears_the_rows);
+  RUN_TEST(test_a_restored_game_never_puts_the_piece_that_falls_in_the_box);
+  RUN_TEST(test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new);
+  RUN_TEST(test_the_handwrite_keeps_save_lit_for_a_stroke_the_model_already_had);
   RUN_TEST(test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born);
   RUN_TEST(test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside);
   RUN_TEST(test_the_snake_turns_where_the_finger_points_and_not_back);
@@ -25644,6 +26285,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_calculator_of_the_paper_project_adds_with_the_finger);
   RUN_TEST(test_the_about_app_lists_the_libraries_of_the_project);
   RUN_TEST(test_the_timeclock_of_the_paper_project_keeps_the_day);
+  RUN_TEST(test_a_word_is_the_one_of_the_page_and_not_of_the_walk_of_the_count);
   RUN_TEST(test_the_reader_turns_its_page_with_a_finger_and_with_the_keys);
   RUN_TEST(test_the_shelf_has_a_foot_of_its_own);
   RUN_TEST(test_the_three_taps_do_not_close_the_book);

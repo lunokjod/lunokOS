@@ -664,6 +664,13 @@ Regles:
   Lua, i la llavor no hi entrava: la meitat de les vegades les dues fitxes eren un quatre i una partida amb les
   fitxes a la paret esquerra s'empassava el swipe sense dir res. El cas esborra el fitxer, fa la partida amb la
   llavor i la torna a carregar per llegir-la (0.179.53).
+- **I el `state` d'una app que un cas vol fer tornar, l'ha d'escriure després de buidar la memòria** (1.1.45): el bloc de
+  la sessió viu **a la RAM** entre dos runs del mateix engegament, i `kernel::session::release_all()` el desa a la targeta
+  *abans* de deixar-lo anar —és el camí de la pressió de memòria, que no pot perdre el que una app tenia (docs/75)—. Un cas
+  que escriu `/session/<id>/state` i després crida `release_all()` veu com el seu fitxer és sobreescrit pel bloc vell i l'app
+  arrenca com si no li haguessin dit res: primer es buida, després s'escriu. I perquè el bloc sobrevisqui a l'engegament, la
+  placa ha de tornar **d'un son** (la marca `power`/`slept` al magatzem, docs/30), que és el que fa que `restore_session` no
+  esborri aquesta clau.
 - **La pantalla de l'usuari no es toca.** Si una prova o una comprovació necessita la finestra de
   l'emulador, s'obre en un X propi —un X virtual (`xvfb-run -a`, o `Xvfb :99`) o un servidor X que la
   prova encengui i apagui—, mai al `DISPLAY` de qui treballa. Així no es mou el ratolí, no es roba el

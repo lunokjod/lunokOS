@@ -1553,9 +1553,15 @@ traç també s'accepta com una llista de punts i prou. El caràcter és **un byt
 la resta del text— i una zona que no és `letters` o `symbols` es refusa amb `E_INVAL`.
 
 **La quadrícula és 7×7 i de tres nivells** (0 res, 1 el traç hi passa una vegada, 2 hi passa dues o hi gira). El que la
-quadrícula **no pot dir** viatja amb ella i compta a la distància: el nombre de traços (que és el que separa una `i` d'una `l`) i
-la proporció del requadre (el que separa `-`, `|` i `o`). El requadre s'escala **pel seu costat més llarg** i es centra, o sigui
-que un traç prim no s'estira mai.
+quadrícula **no pot dir** viatja amb ella i compta a la distància: el nombre de traços (que és el que separa una `i` d'una `l`), la
+proporció del requadre (el que separa `-`, `|` i `o`) i **la direcció de cada traç** (1.1.47). El requadre s'escala **pel seu costat
+més llarg** i es centra, o sigui que un traç prim no s'estira mai.
+
+**La direcció del traç és el terç del requadre on el dit ha començat i on ha aixecat**, per a cada traç i en l'ordre en què s'han
+fet: tres terços i no set cel·les, perquè la mateixa lletra una mica més avall ha de seguir essent la mateixa. És el que separa dos
+caràcters que fan **el mateix dibuix** —una `n` i una `u`, un `6` i un `9`, una `b` i una `d`—, i compta a la distància amb un pes
+de quatre per terç de diferència: un `6` i un `9` queden a setze i dues lletres diferents a vint-i-cinc o més (l'amo: *«el
+Handrwrite ha de guardar també la direcció del traç, així serà més fàcil detectar el caràcter correcte»*; docs/30, docs/90).
 
 **Qui decideix si s'escriu o es pregunta** són tres números, i es poden llegir a `caps` perquè una pàgina no els endevini: un
 candidat més lluny de `far` no és cap caràcter del model; el primer, si és a menys de `near` i treu `margin` al segon, s'escriu
@@ -1565,8 +1571,8 @@ era, i el model aprèn amb l'ús (l'amo: *«l'usuari personalitzarà el seu tra�
 **Per què comparar i no un perceptró**: amb tres o cinc exemples per caràcter —el que una persona dibuixa d'una tirada— el que
 guanya és comparar amb els exemples mateixos, que aprèn a l'instant i no necessita cap passada d'entrenament; un classificador
 lineal sobre quaranta-nou cel·les és un pla per lletra, i `c` i `e` no estan separats per cap pla que aguanti el traç de demà. El
-model és **k veïns més propers** sobre les mateixes mostres, amb una distancia que compta cel·les, traços i proporció, i el dia
-que hi hagi centenars d'exemples el que caldrà afegir és el cap lineal, no canviar això.
+model és **k veïns més propers** sobre les mateixes mostres, amb una distancia que compta cel·les, traços, proporció i la
+direcció de cada traç, i el dia que hi hagi centenars d'exemples el que caldrà afegir és el cap lineal, no canviar això.
 
 ```lua
 -- **El que fa l'app d'entrenament després dels 1,2 segons** (docs/45): el dibuix es converteix en quadrícula, es veu i s'aprèn.
@@ -1626,10 +1632,14 @@ porta del lector: el motor —el zip, el tokenitzador i el paginador— és del 
 | `epub.picture(canvas, name)` | **una foto del llibre al canvas, pel seu nom sencer dins del llibre** (`OEBPS/img/cover.png`) i **centrada**: `true`, o `nil` i el motiu (0.144.0). És la portada: el nom ja ve resolt de l'OPF i no d'un capítol, i **la foto conserva el seu paper** (no s'inverteix a la pàgina fosca; docs/46, C7 i C9) |
 | `epub.thumbnail(name[, max])` | **el cau del llibre, escrit al costat del llibre** (0.146.0): la foto `name` escalada a `max` píxels pel costat més llarg (`64` si no es diu, i 256 com a sostre) i desada com un `ICS1` en un fitxer amagat amb el nom del llibre a dins, `.<fitxer del llibre>.cache.ics` (`/epub/.la-vaca-cega.epub.cache.ics`). Torna `true` quan el cau hi és —escrit ara, ja hi era o no hi ha espai per a ell— i `nil` i el motiu quan la foto no es pot llegir. **L'escriu el sistema perquè una app no escriu al costat del llibre** (docs/46, C11), **no el reescriu si ja hi és** i **pregunta l'espai abans d'escalar**; llegeix el cau qui vulgui, perquè és una foto d'aquest sistema |
 | `epub.font(name)` | **la lletra que porta el llibre** (0.150.0, docs/46 D6): l'entrada `name` del zip —un TrueType, un OpenType o un **WOFF**, que el nucli obre taula per taula— convertida en una **cara**, que és el mateix objecte que torna `ui.load_font` (`font:release()`, i es dona a `epub.page` com `face` o `title_face`). **Les tres cares d'una app són tres per a les dues portes**: una cara de llibre pren un dels tres llocs. `nil` i el motiu quan el llibre no porta aquell fitxer, quan és un **WOFF2** (és Brotli, i aquest sistema no en té) o quan la cara no es pot llegir |
-| `epub.page(canvas, from, opts)` | maqueta una pàgina des del byte `from` i **la pinta en aquell canvas**; torna `next, ended, used, has_picture` |
+| `epub.page(canvas, from, opts)` | maqueta una pàgina des del byte `from` i **la pinta en aquell canvas**; torna `next, ended, used, has_picture, overlap`. **El cinquè és de la 1.1.48** (docs/46 C20): amb `overlap = n` a `opts`, el byte de la primera paraula de les últimes `n` línies de la pàgina —el que fa que la pàgina següent comenci dues línies abans i el fil d'un paràgraf no es perdi—, o `-1` quan no se n'ha demanat cap (o sigui que una app que no el demana no ha de canviar res) |
+| `epub.anchor(capítol, nom)` | **el byte on és un nom del capítol** (1.1.48, docs/46 C14): el `id="cap3"` d'una etiqueta o l'`<a name="nota7">`, amb el byte del seu `<`, que és on ha de començar la pàgina que hi salta. `nil` i `E_NOTFOUND` quan el capítol o el nom no hi són. El capítol s'infla i es camina una vegada, o sigui que la resposta arriba en un torn i no cal cap taula |
+| `epub.word(x, y)` | **la paraula de la pàgina composta sota un punt** (1.1.48): `{at, after, text, x, y, w, h}`, amb els bytes de la paraula i el de la següent —o sigui que la tria d'una paraula és `[at, after)` i la de tres és `[primera.at, última.after)`— i la seva caixa. Les coordenades són **del paper de la pàgina** i no de la vista; `nil` i `E_NOTFOUND` quan allà no hi ha cap paraula |
+| `epub.mark(canvas, from, to[, nivell])` | **la ratlla d'una anotació** (1.1.48, docs/46 C17): dos píxels de tinta —o de paper, si `nivell` és 15, que és el que una pàgina fosca necessita— **a sota de cada paraula de la pàgina composta que cau dins del tros `[from, to)`**, i no una ratlla recta d'una banda a l'altra: les paraules d'una línia tenen els seus forats i la ratlla els respecta, i una paraula amb cua (`p`, `g`) no la travessa. Torna cert quan hi havia alguna paraula del tros en aquesta pàgina —fals vol dir que la marca és en una altra, i llavors no s'ha pintat res— |
+| `epub.text_of(from, to)` | **les paraules del capítol d'un tros** (1.1.48, docs/46 C17): els bytes `from..to` amb les etiquetes fora i els espais entre les paraules posats per aquest sistema, que és el que es desa amb una anotació i el que la llista del llibre ensenya. Torna una cadena (buida si el tros no té paraules) i el capítol ha de ser obert |
 | `epub.close()` | tanca el llibre i torna la memòria |
 
-`opts` és `{face, title_face, small_face, scale, title_scale, small_scale, indent, measure, dark}`, i cada camp té un
+`opts` és `{face, title_face, small_face, scale, title_scale, small_scale, indent, measure, dark, overlap}`, i cada camp té un
 valor per defecte (la cara del sistema i els passos d'una pàgina de llibre). Les cares són **l'objecte que torna
 `ui.load_font`**, no un número. `measure = true` maqueta i no pinta (per comptar o per anar enrere), i **`dark = true`**
 (0.137.0) pinta **la mateixa pàgina amb la tinta i el paper canviats**: el mateix text als mateixos llocs, la tinta
@@ -2421,7 +2431,7 @@ perquè la pàgina següent i la barra no són seves per quedar-se-les.
 | `ui.control(w, h)` | **un objecte** o `nil, error` | Un control **sense vista**: un marc amb fills que **no costa cap píxel** i que pinta al canvas que el conté, tallat al seu marc. Una graella, una caixa o un espaiador són això; amb `focusable = true` també entra al recorregut del dial i del tàctil, amb `on_activate` com a clic |
 | `ui.map(w, h)` | **un objecte** o `nil, error` | **El mapa, un control del sistema** (1.1.30): els trossos de la targeta, el zoom, el mig i tot el que hi va a sobre —el carrer d'una cerca, la gota, la destinació, la persona, l'escala, els quadres del cantó i la càpsula de la cerca— **els dibuixa el nucli** (`kernel/mapview.cpp`), i el control no guarda res: el que hi ha al vidre és el que diuen els seus camps. Vegeu § el mapa |
 | `ui.label(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** que és una línia de text: fons, color, cara, alineació i retall amb `...` (vegeu a sota) |
-| `ui.button(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** amb fons i vora que pot tenir un fill; el fill es posa amb `button:add` i es talla al marc del botó. **`framed`** (0.185.0) el deixa **sense vora i sense ombra**: el paper de la seva pàgina és la seva cara i la tinta és només el contingut, i **`icon`** (0.185.0) hi posa **una marca del sistema** en lloc de la paraula —`back`, `close`, `settings`, `reboot`, `poweroff`, `deepsleep` (la lluna, 0.189.25), `home`, `lock`, `bluetooth`, `wifi`, `gps`, les dues dels jocs, `pause` i `play` (0.192.26), i **les dues de l'app de dibuix**, `bucket` (el poal de pintura) i `brush` (el pinzell gros) (0.192.47), i **les tres de la botiga**, `trash` (la paperera), `thumb` (el polze amunt) i `upgrade` (els dos xevrons enlaire) (0.200.0), que és el joc sencer de dinou de `tools/iconart.py`—. **És enfocable i clicable** amb el dial i amb el tàctil (vegeu a sota) |
+| `ui.button(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** amb fons i vora que pot tenir un fill; el fill es posa amb `button:add` i es talla al marc del botó. **`framed`** (0.185.0) el deixa **sense vora i sense ombra**: el paper de la seva pàgina és la seva cara i la tinta és només el contingut, i **`icon`** (0.185.0) hi posa **una marca del sistema** en lloc de la paraula —`back`, `close`, `settings`, `reboot`, `poweroff`, `deepsleep` (la lluna, 0.189.25), `home`, `lock`, `bluetooth`, `wifi`, `gps`, les dues dels jocs, `pause` i `play` (0.192.26), i **les dues de l'app de dibuix**, `bucket` (el poal de pintura) i `brush` (el pinzell gros) (0.192.47), i **les tres de la botiga**, `trash` (la paperera), `thumb` (el polze amunt) i `upgrade` (els dos xevrons enlaire) (0.200.0), i **el més**, `plus` (1.1.46), que és el joc sencer de vint de `tools/iconart.py`—. **És enfocable i clicable** amb el dial i amb el tàctil (vegeu a sota) |
 | `ui.checkbox(w, h)` | **un objecte** o `nil, error` | Un control **sense vista** que és una fila: **la càpsula d'un interruptor** a l'esquerra —el caràcter `U+F204`/`U+F205` del clipart, que és **plena de blanc amb el botó a l'esquerra** quan està apagada i **tota negra amb el botó foradat a la dreta** quan està encesa— i el lloc de les paraules, que són un fill. **És enfocable i clicable**, i el clic **gira l'estat** i avisa amb `on_change` (vegeu a sota) |
 | `ui.progress(w, h)` | **un objecte** o `nil, error` | Una **barra**: fons, pista i el tros fet, tot del sistema. `value` és 0 a 100 i **un negatiu és «encara no ho sé»**. **No és enfocable** (3/11, 0.69.0) |
 | `ui.slider(w, h)` | **un objecte** o `nil, error` | **Un número que mouen el dial i el dit**: la pista, el botó i el número amb la seva unitat (`suffix`). **És enfocable**: les fletxes canvien `value` de `step` en `step` i l'app ho sap per `on_change(self, value)`. **Des de la 0.117.0 cal entrar-hi amb el botó central** (`editing`): fora, les fletxes segueixen caminant el dial; dins, són el número, i el centre les torna al sistema (3/11, 0.69.0, 0.117.0). **I des de la 0.192.34 un dit al tub hi posa el número on ha caigut**, que és l'única manera de moure un slider en una placa amb vidre i sense dial —l'app ho sent igualment per `on_change` i el control **no** entra en `editing`— (docs/90) |
@@ -3179,8 +3189,8 @@ numeros als botons d'abaix, usa els simbols escollits per l'usuari»*).
 | `button.framed` | `true` o `false` (cert per defecte) | **Sense vores i sense ombra** (0.185.0): el paper de la seva pàgina és la cara del botó i la tinta és només el contingut. **S'enfonsa girant-se**: amb el dit a sobre la cara va a la tinta i la marca al paper, que és el mateix senyal que ja gastava un botó seleccionat |
 | `button.icon` | un mot o `nil` | **Una marca del sistema en lloc de la paraula** (0.185.0): `back` (el xevró que torna, 0.189.33), `close` (creu), `settings`
 (roda dentada), `home` (la casa, 0.189.139), `reboot` (fletxa circular), `poweroff` (el símbol d'apagar), `deepsleep` (la
-lluna, 0.189.25) o **`lock`** (el candau, 0.189.150). La dibuixa el nucli, en dos nivells i de la mida de la cara, i **un mot que no
-és del joc no en dibuixa cap** |
+lluna, 0.189.25), **`lock`** (el candau, 0.189.150) o **`plus`** (el més, 1.1.46). La dibuixa el nucli, en dos nivells i de la mida
+de la cara, i **un mot que no és del joc no en dibuixa cap** |
 | `button.icon_side` | `'above'`, `'left'` o `'right'` | **On va la marca quan el botó també porta paraula** (0.185.3): a sobre (`'above'`, per defecte), a l'esquerra del títol o a la dreta. La marca es queda un quadrat de l'alçada de la cara i la paraula es centra a la resta, o sigui que en un botó més ample que alt les dues coses van de costat. **Un botó sense títol té la marca al mig** i aquest camp no es llegeix |
 
 - **El títol es queda setze píxels a cada banda** (0.200.36): la paraula es centra dins de `width - 32`, que és el mateix marge
@@ -3189,7 +3199,7 @@ lluna, 0.189.25) o **`lock`** (el candau, 0.189.150). La dibuixa el nucli, en do
   dues files de cinc en comptes d'una de deu (docs/30, docs/90).
 - **Un botó sense vores és la seva marca** (0.185.0, l'amo: *«vull que siguin UIButton, però sense vores (afegir propietat al botó
   si no la te ja) i amb una imatge/icona com a contingut»*): `framed = false` treu la vora i l'ombra, i `icon` hi posa una de les
-  vuit marques que el sistema sap dibuixar, de manera que una clau de la targeta de la barra i un botó d'una app són **el mateix
+  setze marques que el sistema sap dibuixar, de manera que una clau de la targeta de la barra i un botó d'una app són **el mateix
   control** amb la mateixa marca. Al vidre, quiet, es veu només el dibuix; amb el dit a sobre, la cara es gira —tinta de fons i
   marca de paper—, que és el senyal que aquest sistema ja fa servir per a un botó seleccionat.
 

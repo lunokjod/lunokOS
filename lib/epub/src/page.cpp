@@ -48,6 +48,8 @@ class Page {
   bool run(Result& out);
 
  private:
+  int32_t the_overlap_of_the_last_lines() const;
+
   // The rows a floated picture covers and the box it leaves for the words beside it.
   struct Band {
     int32_t y0;
@@ -301,6 +303,8 @@ bool Page::add_word(Token& token) {
   Item* item = add_item(Item::kWord);
   if (item == nullptr) return finish_at(token.at);
 
+  item->at = token.at;
+
   // **The step off the baseline** is the ink's and the line's: a `sup` goes up a third of the line and a `sub`
   // down a fifth, and the line does not grow for it (docs/46, A4).
   const int32_t line = line_of(face, scale);
@@ -319,6 +323,13 @@ bool Page::add_word(Token& token) {
   item->text = at_text;
   item->x = static_cast<int16_t>(x);
   item->y = static_cast<int16_t>(y_ + off);
+  // **I l'amplada, que tampoc no hi era**: the page needed the width to break the line and threw it away, o sigui que una paraula
+  // del pla no deia ni on s'acaba ni quant n'ocupa. És el que li falta a un subratllat i a un dit que tria (docs/46, docs/70).
+  item->w = static_cast<int16_t>(w);
+  // **L'alçada de la línia, que és el que fa que una paraula sigui una caixa** (1.1.48): a word had no height —the painter only
+  // needed the face— i el que la pregunta «quina paraula hi ha sota aquest dit» i el subratllat d'una anotació necessiten és la
+  // caixa sencera, no el seu canto de dalt (docs/46, docs/70).
+  item->h = static_cast<int16_t>(line);
   item->face = face;
   item->scale = scale;
 
@@ -361,6 +372,8 @@ bool Page::place_picture(const Token& token) {
 
   Item* item = add_item(Item::kPicture);
   if (item == nullptr) return finish_at(token.at);
+
+  item->at = token.at;
 
   item->text = at_href;
   item->w = static_cast<int16_t>(w);
@@ -405,6 +418,7 @@ bool Page::place_rule(const Token& token) {
   Item* item = add_item(Item::kRule);
   if (item == nullptr) return finish_at(token.at);
 
+  item->at = token.at;
   item->x = 0;
   item->y = static_cast<int16_t>(y_ + line / 2);
   item->w = static_cast<int16_t>(width_);
@@ -610,6 +624,11 @@ bool Page::run(Result& out) {
       continue;
     }
 
+    // **Una àncora no és res que es pinti** (1.1.48): it is a name and a byte, and the page only says whether it is there
+    // —the index, the note and the link ask the book, not the page—. Without this the name would fall on the word path and a
+    // `cap3` of four letters would be a word of the page (docs/46, docs/70).
+    if (token.kind == Token::kAnchor) continue;
+
     // **A new block brings its face, its air and —for a quotation, a figure or a definition— its inset.** A
     // caption keeps the inset of its figure and goes to the middle.
     //
@@ -642,8 +661,34 @@ bool Page::run(Result& out) {
   out.has_picture = has_picture_;
   out.next = ended_ ? 0 : next_;
   out.used = y_;
+  out.overlap = the_overlap_of_the_last_lines();
 
   return true;
+}
+
+// **El byte de la primera paraula de les últimes línies** (1.1.48, docs/46 C20): the page says where a page that repeats the
+// tail of this one has to start, i el que compta són les línies i no les paraules: a word carries the `y` of its line, o sigui
+// que el que es camina és la llista d'ítems cap enrere i el que es desa és el byte del primer mot de la línia que es vol. Si la
+// pàgina té menys línies que les demanades, el que torna és el començament de la primera que hi ha, que és el de la pàgina: la
+// pàgina que la fa servir mira que el número la mogui i no es queda mai al mateix lloc (docs/46).
+int32_t Page::the_overlap_of_the_last_lines() const {
+  if (style_.overlap <= 0) return -1;
+
+  int16_t line = 1;
+  int16_t above = -1;
+  int32_t chosen = -1;
+  for (int16_t i = static_cast<int16_t>(count_ - 1); i >= 0; --i) {
+    const Item& item = sheet_.items[i];
+    if (item.kind != Item::kWord) continue;
+    if (item.y != above) {
+      if (line == style_.overlap) break;
+      ++line;
+      above = item.y;
+    }
+    chosen = item.at;
+  }
+
+  return chosen;
 }
 
 }  // namespace

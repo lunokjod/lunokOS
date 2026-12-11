@@ -30,8 +30,16 @@
 -- and the index of a book, and `notice` is the band and the card that say what went wrong. What is left here is the
 -- page, its count, its foot and the hands that turn it.
 local library = require('library')
+local notes = require('notes')
+local look = require('look')
+local lists = require('lists')
+local cells = require('cells')
 local chapters = require('chapters')
 local notice = require('notice')
+-- **Les anotacions són un mòdul seu** (1.1.48, docs/46 C17 i D6): the marks of a page, the card of what can be done with them
+-- and the list of them —a file of their own because `reader.lua` had reached the ceiling of a file of an app—. `connect` is
+-- called below, when every door it needs exists (a `local function` only exists from its own line, docs/30).
+local marks = require('marks')
 
 -- **Els tres tocs no tanquen aquesta app** (0.200.24, l'amo: *«desactiva els 3 tocs per tancar l'app de reader epub»*): the gesture
 -- is the system's —on a page that is the only one it closes the app, and on a page with the whole glass it puts the bar back— and
@@ -70,9 +78,32 @@ local kFootRow = 30
 local kFootEnd = 200
 local kStripTop = 44
 local kStripH = 40
+
+-- **El peu i els ajustos del llibre viuen al seu mòdul** (1.1.48, docs/46 C18 i C21): `look` is the words of the foot and the
+-- margin and the two steps of the letter with the files they live in, o sigui que aquest fitxer només li demana una frase i tres
+-- números i li diu què ha canviat la persona (docs/46, D6).
+
+-- **El comptador de refresc** (1.1.48, docs/46 C19): a text on this glass leaves a ghost after twenty pages of `gl16`, o sigui
+-- que cada deu fulls el lector demana la passada sencera encara que la pàgina sigui de dos tons. És el número de KOReader i el
+-- que l'amo va demanar quan va dir que volia el comptador de refresc (docs/46, C19).
+local kRefreshEvery = 10
+local turns_since_the_wash = 0
+
+-- **El solapament de la pàgina** (1.1.48, docs/46 C20): la pàgina que ve comença dues línies abans del final de la que es llegeix,
+-- o sigui que el fil d'un paràgraf no es perd perquè hagi girat el full. El número és el de KOReader per un llibre de text i el
+-- que una pàgina de 892 files aguanta sense que el lector hagi de tornar a llegir mitja pàgina (docs/46, C20).
+local kOverlap = 2
+-- **On comença la pàgina que repeteix el final d'aquesta**, said by `epub.page` i no endevinat per l'app (docs/46, C20).
+local page_overlap = -1
 local view = { w = 0, h = 0 }
 local kPageW = 0
 local kPageH = 0
+
+-- **Les anotacions del llibre obert, i la tria que s'està fent** (1.1.48, docs/46 C17): the list is the file's, read when the book
+-- opens, i el que una persona tria amb una pitjada llarga és un tros de bytes que es pinta mentre es tria. La targeta del que se'n
+-- pot fer és un `ui.menu` sobre la pàgina, i el que demana es fa al torn —com el menú de dalt— perquè el ganxo d'una targeta corre
+-- amb la corrutina de l'app aparcada (docs/30, docs/90).
+
 
 -- **La pantalla sencera és només la pàgina** (0.200.39, l'amo: *«Pantalla completa vol dir: només la pàgina, el gest de swipe per
 -- passar pàgina endavant i endarrera i els 3 tocs per tornar. RES MES»*): with the whole glass the foot is not there —ni la seva
@@ -102,8 +133,8 @@ notice.set_view(view)
 -- **The two faces of the book** (0.140.0, docs/46 C13): the serif of the words and the sans of the titles, both on the
 -- disk and both with the letters of Latin-1. A disk without the sans reads the titles in the serif, and a disk with
 -- neither reads the book in the face of the system — the page is the same page with the letters this machine has. The
--- step is four, which is the thirty-six pixels of body of the paper project.
-local kBody = 4
+-- step is `body` of the layout, which is four by default —the thirty-six pixels of body of the paper project— i el pot canviar la
+-- persona en cada llibre (1.1.48, docs/46 C21).
 local face = ui.load_font('/fonts/dejavuserif-latin1.ttf')
 if face == nil then
   console.print('reader: no serif face on the disk, the system face reads the book')
@@ -176,8 +207,7 @@ local cover = nil
 local cover_mode = false
 -- **The index on the glass**: the list of its rows while it is up and the title above it. It is a screen of its own,
 -- so the page is given back while it is there and built again when it goes (docs/30, docs/90).
-local index_list = nil
-local index_head = nil
+
 -- **The finger that chose a row belongs to the row** (docs/46, C14): the system answers the press and the same finger
 -- arrives once more as a `tap`, and a page turned by it would be a page nobody asked for. This is the moment until
 -- which a tap is that one, and the window is the one the finger takes to be counted as a tap (docs/30).
@@ -225,6 +255,8 @@ local function percent()
   return p
 end
 
+
+
 -- **The walk of the chapter, a few pages at a time** (0.138.0, docs/46 C5): from zero to the end of the chapter, and
 -- the table of what each page starts at. False when there is no chapter to count, and `counting` says whether it is
 -- still going, which is what the foot reads to say a number or a percentage.
@@ -246,9 +278,9 @@ local function count_some()
     local nxt, done = epub.page(screen, count_at, {
       face = face,
       title_face = title_face,
-      scale = kBody,
-      title_scale = kBody + 1,
-      small_scale = kBody - 1,
+      scale = look.body(),
+      title_scale = look.title(),
+      small_scale = look.body() - 1,
       measure = true,
     })
     if nxt == nil then
@@ -300,8 +332,10 @@ local function draw_strip()
   strip:invalidate()
 end
 
--- **What the foot says**: the chapter that is open and how many the book has, how far in the book we are, and —on the
--- right— the end of the chapter when the page is the last one (docs/46, C5).
+-- **What the foot says**: what the person has chosen to read on the left and —on the right— the end of the chapter when the page
+-- is the last one, o quan les tecles són de la pàgina (docs/46, C5). **I des de la 1.1.48 el que diu a l'esquerra el tria ella**
+-- (C18): the words are `look`'s and the values of this page are this file's, o sigui que el peu és una frase que es demana i no
+-- una que es compon aquí (docs/46).
 local function say_foot()
   if foot == nil then return end
   -- **And the foot does not say again what it already says** (0.200.54): the count of the chapter starts over when the page comes
@@ -309,16 +343,24 @@ local function say_foot()
   -- read. While the silence lasts the foot is not touched; the first gesture says it again with the good number (docs/30,
   -- docs/46).
   if nothing_to_paint then return end
-  -- **The two words of the separator are a hyphen and not the middle dot of the paper**: the face of the system of this
-  -- build is the ASCII plus the signs of a keypad and the arrows —104 glyphs since 0.158.0, see `tools/ttf_latin1.py
-  -- --set signs`— and the `·` is not one of them (docs/46, D3). A Latin-1 face of the system is a decision
-  -- of the owner and it is written down there.
-  foot.text = string.format('Chapter %d/%d - %d%%', chapter_at, chapter_total, percent())
+  foot.text = look.foot_text({
+    page = (walked >= 2) and page_index(from) or nil,
+    pages = walked,
+    chapter = chapter_at,
+    chapters = chapter_total,
+    progress = (bytes > 0) and percent() or nil,
+    book = (book ~= nil) and book.title or nil,
+    hour = (time ~= nil and time.date ~= nil) and time.date() or nil,
+  })
   if endmark ~= nil then
     if page_mode then
       -- **The page is entered and the arrows are its own** (docs/46, C3): the right of the foot says what they do while
       -- it lasts, and the end of the chapter comes back when the mode goes.
       endmark.text = 'keys'
+    elseif marks.picking() then
+      -- **Mentre es tria, el peu diu com s'acaba** (1.1.48): a long press on another word closes the range, i una pàgina que no ho
+      -- diu és una pàgina on la primera pitjada sembla no haver fet res (docs/46, C5 i C17).
+      endmark.text = 'hold the end'
     elseif ended then
       endmark.text = (chapter_at >= chapter_total) and 'the end' or 'chapter end'
     else
@@ -358,23 +400,14 @@ end
 -- gives its children back —but the table that remembers which book has which canvas is this file's and does not go with
 -- them— o sigui que es buida aquí, o la propera pàgina invalidaria un canvas que ja no hi és (docs/30, docs/75).
 local function release_shelf()
-  cover_cells = {}
-  cover_queue = {}
-  cover_at = 1
+  cells.forget()
   shelf_grid = nil
 end
 
--- **The index is a screen and it goes back with its rows** (docs/90).
-local function release_index()
-  if index_list ~= nil then index_list:release() end
-  index_list = nil
-  if index_head ~= nil then index_head:release() end
-  index_head = nil
-end
-
 local function give_back()
+  marks.forget()
   release_page()
-  release_index()
+  lists.release()
   release_shelf()
   chapter_list = {}
   toc = {}
@@ -400,6 +433,13 @@ local function give_back()
   face = disk_face
 end
 
+-- **La paraula del paper sota un dit** (1.1.48): the canvas of the page is placed at `kMargin` and takes the whole height, o sigui
+-- que el punt de la vista es torna el punt del paper restant-li el marge. `nil` quan allà no hi ha cap paraula (docs/46).
+local function the_word_at(x, y)
+  local word = epub.word((x or 0) - look.margin(), y or 0)
+  return word
+end
+
 local function present_page(wash, silent)
   if screen == nil or book == nil then return end
 
@@ -409,13 +449,16 @@ local function present_page(wash, silent)
   -- **The paper of the page goes down first and the quality is decided later**: what is drawn below is written before the
   -- page says whether it carries a plate, and the present at the end is the one that chooses the pass (docs/46, C10).
   screen:clear(paper_level(), 'du')
-  local nxt, done, used, picture = epub.page(screen, from, {
+  -- **I el lloc on començaria una pàgina que repeteix aquesta** (1.1.48, docs/46 C20): the reader asks for the last `kOverlap`
+  -- lines, i el que torna `epub.page` és el byte on comencen o -1 quan no se n'han demanat (docs/46).
+  local nxt, done, used, picture, over = epub.page(screen, from, {
     face = face,
     title_face = title_face,
-    scale = kBody,
-    title_scale = kBody + 1,
-    small_scale = kBody - 1,
+    scale = look.body(),
+    title_scale = look.title(),
+    small_scale = look.body() - 1,
     dark = dark,
+    overlap = kOverlap,
   })
   if nxt == nil then
     -- **A page that cannot be composed is a notice and not a line of the console** (0.140.0, docs/46 C12): the person
@@ -426,6 +469,10 @@ local function present_page(wash, silent)
 
   next_at = nxt
   ended = done
+  page_overlap = (type(over) == 'number') and over or -1
+  -- **I les anotacions, damunt de la pàgina**: the ink of the words is down, so what is left is the lines of the marks and the
+  -- range that is being chosen (docs/46, C17).
+  marks.paint()
   -- **Un control pot no haver nascut** (0.200.17): `ui.label` answers nil when the memory is short, and a page that
   -- painted its words and then died on the colour of a label is a page a person loses —`say_foot` and `draw_strip`
   -- already ask their controls whether they are there— (docs/30, docs/75).
@@ -447,6 +494,13 @@ local function present_page(wash, silent)
   -- altres tons.
   local two = not picture
   local quality = (two and two_tone and not wash) and 'gl16' or 'gc16'
+  -- **I el comptador de refresc** (1.1.48, docs/46 C19): every `kRefreshEvery` pages the pass is the whole one even when the page
+  -- is two tones, que és el que treu el fantasma d'un text que s'ha pintat vint vegades sense netejar-lo. El comptador compta
+  -- fulls girats i no pintades: una targeta que s'obre i es plega no és una pàgina que s'hagi llegit (docs/46).
+  if turns_since_the_wash >= kRefreshEvery then
+    quality = 'gc16'
+    turns_since_the_wash = 0
+  end
   two_tone = two
   if not silent then ui.present(quality) end
 
@@ -546,12 +600,12 @@ local function build_page(restart, silent)
   -- **El paper de tota la pàgina primer, i el text dins del marge** (0.200.18): the margins are paper like the rest —on the dark
   -- page they are black— and nothing has to be painted over them when the page changes.
   ui.rect(0, 0, kPageW, kPageH, paper_level(), 'du')
-  screen = ui.canvas(kPageW - 2 * kMargin, kPageH)
+  screen = ui.canvas(kPageW - 2 * look.margin(), kPageH)
   if screen == nil then
     console.print('reader: there is no memory for a page')
     return false
   end
-  screen:place(kMargin, 0)
+  screen:place(look.margin(), 0)
   if face ~= nil then screen:font(face) end
 
   -- **Sense peu a la pantalla sencera** (0.200.39): `kPageH` ja és tota l'alçada i el peu no es fa, perquè el que
@@ -601,7 +655,13 @@ local function turn_forward()
     return
   end
 
-  from = next_at
+  -- **I el solapament** (1.1.48, docs/46 C20): the page after this one starts at the byte `epub.page` gave as the beginning of
+  -- its last lines, quan aquest byte mou la pàgina de debò: un solapament que no avança —una pàgina d'una sola línia, un
+  -- capítol que s'acaba— deixaria la persona mirant el mateix full per sempre, o sigui que només es pren si és més enllà d'on
+  -- som i abans d'on comença la pàgina següent (docs/46).
+  local wanted = (page_overlap > from and page_overlap < next_at) and page_overlap or next_at
+  from = wanted
+  turns_since_the_wash = turns_since_the_wash + 1
   forget_page()
   present_page()
 end
@@ -638,9 +698,9 @@ local function turn_back()
       local nxt, done = epub.page(screen, walk, {
         face = face,
         title_face = title_face,
-        scale = kBody,
-        title_scale = kBody + 1,
-        small_scale = kBody - 1,
+        scale = look.body(),
+        title_scale = look.title(),
+        small_scale = look.body() - 1,
         measure = true,
       })
       if nxt == nil or done or nxt <= walk then break end
@@ -655,9 +715,17 @@ local function turn_back()
     return
   end
 
+  -- **I el solapament no es menja la pàgina d'abans** (1.1.48, docs/46 C20): the byte the reader is on can be the beginning of the
+  -- last lines of the page it repeats, o sigui que el primer que cal mirar és si som *dins* d'una pàgina i no al seu començament:
+  -- en aquest cas enrere és aquella pàgina, que és el full que la persona acaba de llegir, i no la de abans de la de abans. Sense
+  -- el solapament els dos números són el mateix i això no canvia res (docs/46).
   local which = page_index(from)
   if which > 0 then
-    from = (which > 1) and pages[which - 1] or 0
+    if pages[which] ~= nil and from > pages[which] then
+      from = pages[which]
+    else
+      from = (which > 1) and pages[which - 1] or 0
+    end
   else
     local walk = 0
     local last = 0
@@ -669,9 +737,9 @@ local function turn_back()
       local nxt = epub.page(screen, walk, {
         face = face,
         title_face = title_face,
-        scale = kBody,
-        title_scale = kBody + 1,
-        small_scale = kBody - 1,
+        scale = look.body(),
+        title_scale = look.title(),
+        small_scale = look.body() - 1,
         measure = true,
       })
       if nxt == nil or nxt <= walk or nxt > from then break end
@@ -681,6 +749,7 @@ local function turn_back()
     from = last
   end
 
+  turns_since_the_wash = turns_since_the_wash + 1
   forget_page()
   present_page()
 end
@@ -722,6 +791,13 @@ local function open_book(one)
   end
 
   book = one
+  -- **Les anotacions del llibre, llegides amb ell** (1.1.48, docs/46 C17): the file is the app's and one book's, o sigui que es
+  -- llegeix quan el llibre s'obre i es deixa anar quan se'n va —un llibre que no és obert no té cap marca que ensenyar.
+  marks.load(one.path)
+  -- **I els ajustos del llibre, amb ell** (1.1.48, docs/46 C21): the margin and the two steps of this book are its own file's, o
+  -- sigui que s'han de llegir quan el llibre s'obre i no quan l'app arrenca —el prestatge no té pàgina i la primera que es faci
+  -- ha de ser ja amb el que el llibre diu (docs/46, C21).
+  look.take(one.path)
   -- **I el llibre obert es desa aquí, que és el moment en què ho és** (0.200.45): un retorn d'una apartada torna a aquest camí i
   -- el prestatge l'esborra (docs/30, docs/46).
   remember_the_book(one.path)
@@ -1002,121 +1078,16 @@ end
 
 -- ============================================================== el prestatge amb les caràtules (docs/46, C11 i C16)
 
--- **Si un fitxer hi és**: `fs.stat` answers a table or `nil`, and a cache is a file of the disk of the book (docs/30, docs/70).
-local function a_file(path)
-  local ok, there = pcall(fs.stat, path)
-  return ok and type(there) == 'table' and there.type == 'file'
-end
-
--- **La cel·la del prestatge és una caràtula i un nom** (0.200.18, docs/46 C16): fins avui el prestatge era una graella de
--- `items` —el número de la cel·la i el títol, pintats pel nucli— i **les caràtules no hi eren**: `epub.thumbnail` les escriu
--- al costat del llibre des de la 0.146.0 i cap cel·la les llegia. I, a més, una cel·la que el nucli pinta no és un control:
--- el dit que hi cau no tria res. Aquí les cel·les són de l'app (`ui.grid_entry`, com les del llançador), amb un canvas que
--- pinta la caràtula del cau i un label amb el títol, i el clic de la cel·la és el que obre el llibre (docs/30, docs/46).
-local kCover = 72          -- the biggest mark a cell of a grid gets (`icon_grid_cells`, docs/90)
-local kCoverMode = 'gld16' -- a cell is new ink over clean paper and does not flash (0.179.15, docs/30)
--- **Les mides del títol són les de la graella** (docs/90): el nom es demana en píxels i la cara respon amb el pas que té, i
--- la fila del títol és la d'aquest pas —la mateixa aritmètica del llançador (0.200.18)—. **I les tres són aquí dalt i no
--- vora la resta de la forma**: a Lua un `local` que arriba després és un global per a la funció que el toca abans, i
--- `add_book_cell` és més amunt (docs/30).
-local kName = 3
-local kNameLine = kName * ui.line_height(1)
-local kPad = 4
-local cover_cells = {}     -- the path of a book to the canvas of its cell, so a cover that arrives repaints that one
-local cover_queue = {}     -- the books whose cache is not made yet, asked one a turn
-local cover_at = 1
-local cover_tried = {}     -- a book that could not give a cover is not asked again at every turn
-
--- **On és el cau d'un llibre**: the same name `book::thumbnail` writes —the folder of the book, a dot, its name and
--- `.cache.ics`— (0.146.0, docs/46 C11). An `ICS1` is a picture of this system, o sigui que la cel·la el pinta amb
--- `canvas:image` i no cal cap descodificador de l'app.
-local function cache_of(path)
-  local folder, name = path:match('^(.*/)([^/]+)$')
-  if folder == nil or name == nil then return nil end
-  return folder .. '.' .. name .. '.cache.ics'
-end
-
--- **La caràtula d'una cel·la**: el cau si hi és, i si no la lletra del llibre, que és el que fa el llançador amb una app
--- sense icona. El canvas es torna a pintar quan el cau arriba (`:invalidate()`), i el dia que el cau hi és la cel·la no
--- llegeix ni un byte del llibre (docs/46, C11).
-local function paint_cover(picture, one, inverted)
-  picture:clear(15, kCoverMode)
-  local at = cache_of(one.path)
-  local drawn = false
-  if at ~= nil then drawn = picture:image(0, 0, at, kCover, kCover, kCoverMode) == true end
-  if not drawn then
-    local letter = string.upper(string.sub(one.title or '?', 1, 1))
-    if letter ~= '' then
-      local wide = ui.text_width(letter, 4)
-      local high = ui.line_height(4)
-      picture:text((kCover - wide) // 2, (kCover - high) // 2, letter, 4, 0, kCoverMode)
-    end
-  end
-  if inverted then picture:invert(0, 0, kCover, kCover, kCoverMode) end
-end
-
--- **Una cel·la del prestatge**: la caràtula a dalt, el títol a sota i el clic que obre el llibre. És la mateixa forma que
--- la cel·la del llançador (docs/30, docs/90).
-local function add_book_cell(grid, one, cell_w, cell_h, name_w)
-  local cell = ui.grid_entry(cell_w, cell_h)
-  if cell == nil then return nil end
-  cell.background = 15
-
-  local picture = ui.canvas(kCover, kCover)
-  if picture ~= nil then
-    picture:place((cell_w - kCover) // 2, 4)
-    picture.on_draw = function(self, inverted) paint_cover(self, one, inverted) end
-    cell:add(picture)
-    cover_cells[one.path] = picture
-  end
-
-  local name = ui.label(name_w, kNameLine)
-  if name ~= nil then
-    name.text = one.title
-    name.scale = kName
-    name.align = 'center'
-    name.color = 0
-    name.background = 15
-    name:place(kPad, kCover + 6)
-    cell:add(name)
-  end
-
-  -- **El dit i el centre del dial fan el mateix**: el clic d'una cel·la és el clic d'un control, i obrir el llibre és el
-  -- que fa (docs/30, docs/46 C8).
-  cell.on_click = function()
-    if pending == nil then ask_for(one) end
-  end
-
-  grid:add(cell)
-  return cell
-end
-
--- **Una caràtula que no hi és es fa ara** (0.200.18, docs/46 C11): the cache of a book is written when the book is opened,
--- o sigui que un prestatge de llibres que ningú no ha obert encara no en tindria cap. Un llibre per torn —el mateix ritme
--- amb què el llançador llegeix les seves icones— s'obre, es pregunta el nom de la seva portada, es desa el cau i es tanca;
--- i si el llibre no en té o no es deixa obrir, es queda la lletra i no es torna a preguntar (docs/30, docs/75).
-local function make_a_cover()
-  if book ~= nil or screen == nil or cover_at > #cover_queue then return false end
-  local one = cover_queue[cover_at]
-  cover_at = cover_at + 1
-  if one == nil or cover_tried[one.path] then return true end
-  cover_tried[one.path] = true
-  local at = cache_of(one.path)
-  if at == nil or a_file(at) then return true end
-  local ok = epub.open(one.path)
-  if ok then
-    local _, _, _, _, cover = chapters.chapters_of_book()
-    if cover ~= nil then epub.thumbnail(cover, kCover) end
-    epub.close()
-  end
-  local picture = cover_cells[one.path]
-  if picture ~= nil then picture:invalidate() end
-  return true
-end
-
 -- **La forma del prestatge**: el camí del llibre amb el cercle. La pàgina no hi és i no hi ha de ser: la graella d'icones
 -- no té camp de pàgina, perquè és el cercle qui la fa anar endavant i enrere —el control ensenya la pàgina del `index`—,
 -- o sigui que el que es desa és el cercle i la pàgina torna sola (docs/30, 0.200.17).
+-- **Les mides del títol d'una cel·la** (docs/90): el nom es demana en píxels i la cara respon amb el pas que té, i la fila del
+-- títol és la d'aquest pas —la mateixa aritmètica del llançador (0.200.18)—. La caràtula i el seu dibuix són del mòdul de les
+-- cel·les (docs/46, C16) i aquí només hi ha el que fa l'alçada de la cel·la i el pas de la graella (docs/30).
+local kName = 3
+local kNameLine = kName * ui.line_height(1)
+local kPad = 4
+
 local shape = { focus = nil }
 
 function show_shelf(why, silent)
@@ -1166,7 +1137,7 @@ function show_shelf(why, silent)
   local columns = 2
   local width = view.w - 40
   local cell_w = width // columns
-  local cell_h = kCover + 8 + kNameLine + 8
+  local cell_h = cells.the_cover_size() + 8 + kNameLine + 8
   local name_w = cell_w - 2 * kPad
 
   -- **Les cel·les són de l'app i són la caràtula del llibre** (0.200.18, docs/46 C16): a grid of `items` is painted by the
@@ -1180,11 +1151,10 @@ function show_shelf(why, silent)
   grid.index = 1
   grid:place(20, 20)
 
-  cover_queue = {}
-  cover_at = 1
+  cells.queue_the_covers(books)
   local ring = nil
   for i, one in ipairs(books) do
-    local cell = add_book_cell(grid, one, cell_w, cell_h, name_w)
+    local cell = cells.cell(grid, one, cell_w, cell_h, name_w)
     if cell == nil then break end
     if ring == nil then ring = cell end
     -- **El cercle torna al llibre que la persona tenia** (0.189.52, docs/30): the path of the book and not its number,
@@ -1194,8 +1164,6 @@ function show_shelf(why, silent)
       grid.index = i
       ring = cell
     end
-    local at = cache_of(one.path)
-    if at == nil or not a_file(at) then cover_queue[#cover_queue + 1] = one end
   end
   shelf_grid = grid
   if ring ~= nil then ui.focus(ring) end
@@ -1236,154 +1204,72 @@ end
 
 -- **A row of the index is a chapter**: the finger that chose it belongs to it, the index goes, and the chapter is read
 -- from its first byte (docs/46, C14). A chapter that cannot be read leaves the reader on the shelf with a notice.
-local function go_to_chapter(at)
-  local one = toc[at]
-  if one == nil then return end
+-- **El peu, triat amb la llista del sistema** (1.1.48, docs/46 C18): a row for each word the foot can say, with its box, i el
+-- que es tria es queda a la llista per triar-ne un altre —una persona que vol `page` i `time` no ha de tornar a obrir el menú—.
+-- El que es desa és `/data/reader/foot.txt` i el peu es torna a dir quan la llista es plega (docs/46, C18).
+local foot_wanted = nil
 
-  swallow_tap = sys.time_ms() + 600
-  release_index()
-  if open_chapter(one.chapter, 0) then return end
-
-  show_shelf('the chapter "' .. one.title .. '" cannot be read')
-end
-
--- **A row of the pages is a page** (0.145.0, docs/46 C15): the reader goes to the byte that page starts at, which is the
--- table of the count of the chapter (C5), and it takes the wash because a jump of ten pages is not a turn.
-local function go_to_page(at)
-  local byte = pages[at]
-  if byte == nil then return end
-
-  swallow_tap = sys.time_ms() + 600
-  release_index()
-  cover_mode = false
-  from = byte
-  forget_page()
-  build_page(false)
-end
-
--- **A list on the glass** (docs/46, C14 and C15): the rows in a `ui.list` that pages itself, each row a control of its
--- own —the dial walks them and the centre opens one, and a finger opens the row it presses—. The row that is marked is
--- the one the reader is on and the list opens on its page. It is one function because the index of a book and the pages
--- of a chapter are the same screen with different rows.
-local kIndexRow = 56
-local kIndexHead = 64
-
-local function open_list(head, rows, marked, pick)
-  release_page()
-  release_index()
-  page_mode = false
-
-  index_head = ui.label(view.w - 40, 48)
-  if index_head ~= nil then
-    index_head.text = head
-    index_head.scale = 3
-    index_head.color = 0
-    index_head.background = 15
-    index_head:place(20, 12)
-  end
-
-  local height = view.h - kIndexHead - 24
-  index_list = ui.list(view.w - 40, height)
-  if index_list == nil then
-    build_the_book()
-    return
-  end
-
-  local list = index_list
-  list.row_height = kIndexRow
-  list.separator = true
-  list.scale = 3
-  list.background = 15
-  list.text = 0
-  list.dim = 8
-
-  -- **The list opens on the page of the row that is marked**, which is the one a person wants to see.
-  local per_page = height // kIndexRow
-  if per_page > 0 and marked > 0 then list.page = ((marked - 1) // per_page) + 1 end
-
-  for i, one in ipairs(rows) do
-    local entry = ui.list_entry(view.w - 40, kIndexRow)
-    if entry ~= nil then
-      entry.background = 15
-      entry.border = 0
-      entry.separator = true
-      entry.marked = (i == marked)
-
-      local words = ui.label(view.w - 64, kIndexRow - 8)
-      if words ~= nil then
-        words.text = one.title
-        words.scale = 3
-        words.align = 'left'
-        words.color = 0
-        words.background = 15
-        words:place(12, 5)
-        entry:add(words)
-      end
-
-      local at = i
-      entry.on_click = function()
-        pick(at)
-      end
-      list:add(entry)
-    end
-  end
-
-  list:place(20, kIndexHead)
-  -- **El dial cau a la llista i després a les seves files** (docs/30): the ring is not put on a row here, because a swipe over the
-  -- rows turns the page of the list on its own —the gesture goes to the control the finger began on— and a ring that starts on a
-  -- row would move every walk of the keys one stop (found by the suite, 0.200.43).
-  -- **The index is a box over the page of the book**: a pass that cleans without a flash is what putting a list of rows
-  -- down on paper needs, and the system chooses it from what changed (0.179.5, docs/50).
-  ui.present()
-end
-
--- **The index on the glass** (docs/46, C14): the rows of the book's own index, with the chapter that is open marked.
-local function open_index()
+local function open_footer()
   if book == nil then return end
-  if #toc == 0 then
-    -- **A book of one chapter has no index and none is invented** (docs/46, C14): the glass goes back to the book and a
-    -- notice says why nothing happened.
-    build_the_book()
-    notice.put('This book has no index', 'it has one chapter, so there is nothing to choose')
-    return
-  end
-
-  local marked = 0
-  for i = 1, #toc do
-    if toc[i].chapter == chapter then
-      marked = i
-      break
-    end
-  end
-
-  open_list('Contents', toc, marked, go_to_chapter)
-end
-
--- **And the pages of the chapter, to go to one by number** (0.145.0, docs/46 C15): a row for each page the count of the
--- chapter knows, opened at the page on the glass. **The number is walked and not typed**: a field that takes a number
--- brings the keyboard band, which is 581 rows of this glass, and walking a list with the two keys is quicker and does
--- not take the page away (docs/30).
-local function open_pages()
-  if book == nil then return end
-  if walked < 2 then
-    build_the_book()
-    notice.put('There is no page to choose', 'this chapter has one page, or its count has not landed')
-    return
-  end
 
   local rows = {}
-  for k = 1, walked do rows[k] = { title = 'Page ' .. k, at = k } end
+  for i = 1, #look.kWords do
+    local word = look.kWords[i]
+    rows[i] = { title = (look.foot_on(word) and '[x] ' or '[ ] ') .. word, at = i }
+  end
 
-  open_list('Pages', rows, page_index(from), go_to_page)
+  lists.open('Footer', rows, 0, function(at)
+    -- **El ganxo només deixa dit què s'ha triat** (docs/30, docs/90): the hook of a control runs with the app's coroutine parked
+    -- and with the list in the system's hands, o sigui que el peu es canvia al torn i no aquí.
+    foot_wanted = at
+  end)
 end
 
--- **And it goes back with a long press or a swipe**, the two fingers a menu also answers (docs/90): a tap is the
--- list's, and choosing a row is the other way out.
-local function close_index()
-  if index_list == nil then return end
+-- **Els ajustos del llibre, amb la llista del sistema** (1.1.48, docs/46 C21): the three numbers of the page —the margin and the
+-- two steps of the letter—, `For every book`, que és el que fa que els tres valguin per a tots, i `This book only`, que esborra
+-- el fitxer del llibre i el deixa amb els de tots. Cada fila diu el seu número al costat i un toc el passa al següent: una caixa
+-- de text portaria la banda del teclat per canviar un quatre per un cinc (docs/46, C21).
+local layout_wanted = nil
 
-  release_index()
+local function the_layout_rows()
+  return {
+    { title = string.format('Margin    %d', look.margin()) },
+    { title = string.format('Text      %d', look.body()) },
+    { title = string.format('Title     %d', look.title()) },
+    { title = 'For every book' },
+    { title = 'This book only' },
+  }
+end
+
+local function open_layout()
+  if book == nil then return end
+  lists.open('Layout', the_layout_rows(), 0, function(at) layout_wanted = at end)
+end
+
+-- **I el que la llista ha demanat, fet al torn** (docs/30, docs/90): the hook of a row runs with the app's coroutine parked, o sigui
+-- que el número es canvia aquí i la pàgina es torna a fer quan el dibuixador ja no hi és.
+local function do_the_layout_pick()
+  local at = layout_wanted
+  if at == nil then return false end
+  layout_wanted = nil
+
+  local where = (book ~= nil) and book.path or nil
+  if at == 1 then
+    look.set({ margin = look.the_next_of(look.kMargins, look.margin()) })
+    look.save(where, false)
+  elseif at == 2 then
+    look.set({ body = look.the_next_of(look.kBodies, look.body()) })
+    look.save(where, false)
+  elseif at == 3 then
+    look.set({ title = look.the_next_of(look.kTitles, look.title()) })
+    look.save(where, false)
+  elseif at == 4 then
+    look.save(where, true)
+  else
+    look.forget(where)
+  end
   build_the_book()
+  return true
 end
 
 -- **The beginning of the chapter**, which is what a finger going up asks for: the first byte, and the position is
@@ -1436,10 +1322,14 @@ local function menu_items()
   return {
     -- **The Book is Shelf, Contents and Page** (docs/46, C1, C14 and C15): where the books are, which chapter and which
     -- page of it.
-    { title = 'Book', items = { 'Shelf', 'Contents', 'Page' } },
+    { title = 'Book', items = { 'Shelf', 'Contents', 'Page', 'Marks' } },
+    -- **I el `View` té el peu** (1.1.48, docs/46 C18): les dues coses de la pàgina sencera i de la pàgina fosca, i la fila de
+    -- paraules del peu, que és una preferència de la persona i no una forma del llibre.
     { title = 'View', items = {
       { label = 'Full screen', checked = ui.full_screen() },
       { label = 'Dark page', checked = dark },
+      'Footer',
+      'Layout',
     } },
   }
 end
@@ -1485,16 +1375,22 @@ local function do_the_menu_pick()
     if entry == 1 then
       show_shelf()
     elseif entry == 2 then
-      open_index()
+      lists.open_the_index()
+    elseif entry == 3 then
+      lists.open_the_pages()
     else
-      open_pages()
+      marks.open_the_list()
     end
   elseif entry == 1 then
     -- **The system answers with `on_resize`**, which builds the page in the new box: nothing else is owed here.
     ui.full_screen(not ui.full_screen())
-  else
+  elseif entry == 2 then
     dark = not dark
     build_the_book()
+  elseif entry == 3 then
+    open_footer()
+  else
+    open_layout()
   end
 end
 
@@ -1556,8 +1452,8 @@ local function on_gesture()
   -- file, so what is left is to do its two jobs here —a card that is up goes away, and a page that has the whole glass gives the
   -- bar back, which is what `on_resize` then draws again—. **El que no fa és tancar el llibre**, que és el que l'amo demanava.
   if gesture.kind == 'triple' then
-    if index_list ~= nil then
-      close_index()
+    if lists.up() then
+      lists.close()
     elseif menu ~= nil then
       close_menu()
     elseif ui.full_screen ~= nil and ui.full_screen() then
@@ -1575,8 +1471,8 @@ local function on_gesture()
   -- which is why the two cannot both listen— and this file closed the index on every drag, o sigui que passar full a la llista
   -- era tornar a la pàgina del llibre. Les portes de sortida són els tres tocs i la pitjada llarga, que la llista no fa servir
   -- (docs/46, C14 i docs/30).
-  if index_list ~= nil then
-    if gesture.kind == 'long' then close_index() end
+  if lists.up() then
+    if gesture.kind == 'long' then lists.close() end
     return
   end
 
@@ -1600,8 +1496,10 @@ local function on_gesture()
   if notice.up() then return end
 
   -- **A long press is the menu**, which is the one gesture that does not fight a page turn: a drag is a page and a tap is
-  -- a page too (docs/46, C3 and C4).
+  -- a page too (docs/46, C3 and C4). **I sobre el text és una tria** (1.1.48, docs/46 C17): el peu té el menú des de la 0.200.20,
+  -- o sigui que la pitjada llarga del paper queda per a les anotacions, que és l'únic gest que una pàgina de text demana i no tenia.
   if gesture.kind == 'long' then
+    if not cover_mode and (gesture.y or 0) < kPageH and marks.pick_at(gesture.x or 0, gesture.y or 0) then return end
     open_menu()
     return
   end
@@ -1644,10 +1542,17 @@ function on_resize(width, height)
   -- **A new view takes the controls with it** (docs/90): the menu of the page before is a canvas nobody has any more.
   release_menu()
   use_view(width, height)
-  if index_list ~= nil then
+  -- **Una targeta de les anotacions mana mentre la banda del teclat va i ve** (1.1.48, docs/46 C17): the view is smaller while the
+  -- person writes and bigger when the band goes, and composing the book twice under a card nobody is looking at is ink spent on
+  -- nothing. La pàgina es torna a fer quan la targeta s'ha tancat, i el byte no s'ha mogut.
+  if marks.busy() then
+    ui.present()
+    return
+  end
+  if lists.up() then
     -- **The index is built again in the new box**: its rows are controls of a page that is gone, and a row a finger
     -- can press on a page that is gone is a row that opens nothing (docs/30).
-    open_index()
+    lists.open_the_index()
   elseif pending ~= nil then
     -- **A book that is still being opened keeps its page** (docs/46, C8): the loading page is drawn again in the new box
     -- and the book opens in the turn that comes, which is where it was going anyway.
@@ -1675,7 +1580,7 @@ button.subscribe(function(event)
   -- from here on is what the person asked for (docs/30, docs/46).
   nothing_to_paint = false
   -- **A book is what the keys are for**, and the lists of it take the keys themselves (docs/46, C14 and C15).
-  if book == nil or index_list ~= nil then return end
+  if book == nil or lists.up() then return end
 
   -- **A long press of the centre is the menu** (0.145.0, docs/46 C4), the way a long press on the glass is, and with
   -- the Book unfolded so the dial can walk it: a person at the keys has no finger to unfold a title with. The second
@@ -1770,6 +1675,97 @@ else
   ask_for(one)
 end
 
+-- **I el que les cel·les del prestatge necessiten** (1.1.48, docs/46 C16): on és el cau, si un fitxer hi és, si el prestatge és
+-- al vidre, com es fa el cau d'un llibre i què fa el dit que en tria un. Cap global (docs/46, D6).
+cells.connect({
+  cache_of = function(path)
+    local folder, name = tostring(path or ''):match('^(.*/)([^/]+)$')
+    if folder == nil or name == nil then return nil end
+    return folder .. '.' .. name .. '.cache.ics'
+  end,
+  a_file = function(path)
+    local ok, there = pcall(fs.stat, path)
+    return ok and type(there) == 'table' and there.type == 'file'
+  end,
+  the_shelf_is_the_glass = function() return book == nil and screen ~= nil end,
+  make_the_cache = function(one)
+    -- **El cau d'un llibre el fa el sistema** (0.146.0, docs/46 C11): the book is opened, the name of its cover is asked and the
+    -- cache is written beside it, o sigui que el prestatge no ha de saber res del zip (docs/30, docs/70).
+    local ok = epub.open(one.path)
+    if not ok then return false end
+    local _, _, _, _, cover = chapters.chapters_of_book()
+    if cover ~= nil then epub.thumbnail(cover, cells.the_cover_size()) end
+    epub.close()
+    return true
+  end,
+  open_the_book = function(one)
+    if pending == nil then ask_for(one) end
+  end,
+})
+
+-- **El que les llistes necessiten, i prou** (1.1.48, docs/46 D6): the view, the doors of this file and the four things the rows
+-- know about the book —the index, the pages of the chapter, where the reader is and in which chapter—. Cap global: el mòdul es pot
+-- provar sol i aquest fitxer no ha de saber com es pinta una fila (docs/46, D6).
+lists.connect({
+  view = function() return view end,
+  build = function() build_the_book() end,
+  release_the_page = function() release_page() end,
+  leave_the_page = function() page_mode = false end,
+  say = function(what, body) notice.put(what, body) end,
+  shelf = function(why) show_shelf(why) end,
+  book = function() return book end,
+  chapter = function() return chapter end,
+  toc = function() return toc end,
+  pages = function() return pages end,
+  walked = function() return walked end,
+  here = function() return page_index(from) end,
+  anchor = function(what, name) return epub.anchor(what, name) end,
+  open_chapter = function(what, byte) return open_chapter(what, byte) end,
+  swallow_the_tap = function() swallow_tap = sys.time_ms() + 600 end,
+  go_to_the_byte = function(byte)
+    cover_mode = false
+    from = byte
+    forget_page()
+    build_page(false)
+  end,
+})
+
+-- **I el nom d'un llibre és el de les anotacions** (1.1.48, docs/46 C21): `look` desa els ajustos d'un llibre amb la mateixa clau
+-- que `notes` desa les seves marques, o sigui que les dues coses d'un llibre viuen amb el mateix nom i el mòdul no ha de saber com
+-- es neteja un camí (docs/46, docs/70).
+look.connect({ key_of = notes.key_of })
+look.read_the_foot()
+
+-- **El que el mòdul de les anotacions necessita, i prou** (1.1.48, docs/46 C17 i D6): the page that is up, the corner it is
+-- painted in, the two inks of the glass, the doors of the reader —build the page, open a chapter, show a list, say a notice— i el
+-- llibre. Cap global: el mòdul es pot provar sol i el lector no ha de saber on viu res d'això.
+marks.connect({
+  page = function()
+    -- **L'última pàgina del capítol acaba on acaba el capítol** (1.1.48): `epub.page` says the page after this one starts at
+    -- zero when this was the last one of the chapter, o sigui que el final del full és el del capítol. Amb el zero, una anotació
+    -- de l'última pàgina no es pintava mai —el tros queia fora de l'interval `from..next`— i no hi havia res al registre que ho
+    -- digués (docs/46, C17).
+    local after = (next_at ~= nil and next_at > 0) and next_at or bytes
+    return { screen = screen, chapter = chapter, from = from, next = after }
+  end,
+  width = function() return kPageW end,
+  height = function() return kPageH end,
+  margin = function() return look.margin() end,
+  ink = ink_level,
+  paper = paper_level,
+  book = function() return book end,
+  path = function() return (book ~= nil) and book.path or '' end,
+  cover = function() return cover_mode end,
+  chapters = function() return chapter_list end,
+  build = function() build_page(false) end,
+  list = function(what, rows, marked, pick) lists.open(what, rows, marked, pick) end,
+  go = function(chapter_of_it, byte)
+    lists.release()
+    return open_chapter(chapter_of_it, byte)
+  end,
+  say = function(head, body) notice.put(head, body) end,
+})
+
 -- **Les tres portes del comiat** (docs/30, docs/40): the ring of the shelf is saved here as well, because an app does not
 -- always see the end coming —a raise, the ESC, a `poweroff`—. The position inside a book is the app's own file and it is
 -- written when a page turns.
@@ -1808,12 +1804,28 @@ while true do
   -- coroutine running and the system out of the callback, que és l'única manera que ni el dibuixador ni el dial quedin penjats
   -- d'un control que ja no hi és (docs/30, docs/90).
   do_the_menu_pick()
+  -- **I el que ha demanat la targeta d'una anotació** (1.1.48): it is the same rule as the menu of the page —the card is let go and
+  -- the page is painted with the coroutine running, que és l'única manera que ni el dibuixador ni el dial quedin penjats.
+  marks.do_the_pick()
+  -- **I el peu que la llista ha triat** (1.1.48, docs/46 C18): the box of a word of the foot is changed here and the list is put
+  -- up again with it, que és el que fa que triar dues paraules seguides no costi obrir el menú dues vegades (docs/46).
+  if foot_wanted ~= nil then
+    local at = foot_wanted
+    foot_wanted = nil
+    local word = look.kWords[at]
+    if word ~= nil then
+      look.toggle_foot(word)
+      open_footer()
+    end
+  end
+  -- **I el que ha demanat la llista dels ajustos** (1.1.48, docs/46 C21).
+  do_the_layout_pick()
   -- **The count of the chapter takes a few pages of every turn** (docs/46, C5), and the strip is drawn again when it
   -- has landed: a foot painted every turn would be ink spent on a number that has not changed (docs/50).
   if count_some() and not counting then draw_strip() end
   -- **I una caràtula que falta es fa mentre el prestatge és al vidre** (0.200.18, docs/46 C11): one book a turn, so a shelf
   -- of books nobody has opened still ends up with its pictures, and the book that is open is never touched (docs/30, docs/75).
-  if book == nil and shelf_grid ~= nil then make_a_cover() end
+  if book == nil and shelf_grid ~= nil then cells.make_one() end
   ui.present()
   sys.delay(50):await()
 end

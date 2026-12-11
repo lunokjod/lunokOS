@@ -190,6 +190,72 @@ void test_the_model_reads_a_dash_and_an_underline_apart(void) {
   TEST_ASSERT_TRUE(read_an_underline.confident);
 }
 
+// **El mateix dibuix fet al revés és un altre caràcter** (1.1.47, l'amo: *«el Handrwrite ha de guardar també la direcció del traç,
+// així serà més fàcil detectar el caràcter correcte»*): a `c` and the same `c` drawn from the other end are the same ink —the same
+// cells, the same proportion, one stroke— i el que les separa és **on comença i on acaba el dit**. Amb la direcció, dues lletres que
+// fan el mateix dibuix (una `n` i una `u`, un `6` i un `9`) es poden aprendre i llegir per separat; sense, la distància és zero, el
+// model les té per la mateixa i sempre respon la primera que s'hi va ensenyar (docs/30, docs/90).
+void test_the_same_ink_drawn_the_other_way_is_another_character(void) {
+  const ink::Field paper = a_paper();
+  ink::Glyph left_to_right;
+  a_line(left_to_right, 110, 150, 190, 150);
+  // **El mateix camí començat per l'altre cap, i els mateixos punts**: a stroke computed backwards is not the same list of pixels
+  // (the arithmetic rounds the other way), i el que aquest cas vol provar és la direcció i no el dibuix, o sigui que el que es fa és
+  // donar-li el camí de davant del revés (docs/30, docs/90).
+  ink::Glyph right_to_left;
+  for (uint16_t i = left_to_right.count; i > 0; --i) {
+    TEST_ASSERT_TRUE(right_to_left.add(left_to_right.point[i - 1].x, left_to_right.point[i - 1].y));
+  }
+  TEST_ASSERT_TRUE(right_to_left.lift());
+  ink::Grid one;
+  ink::Grid two;
+  TEST_ASSERT_TRUE(ink::raster(left_to_right, paper, one));
+  TEST_ASSERT_TRUE(ink::raster(right_to_left, paper, two));
+  // **Les cel·les, la proporció i els traços no ho veuen**: the two drawings are the same picture of the same ink, down to the cell.
+  for (uint8_t i = 0; i < ink::kCells; ++i) TEST_ASSERT_EQUAL_UINT8(one.cell[i], two.cell[i]);
+  TEST_ASSERT_EQUAL_UINT8(one.aspect, two.aspect);
+  TEST_ASSERT_EQUAL_UINT8(one.strokes, two.strokes);
+  TEST_ASSERT_EQUAL_UINT8(one.at_x, two.at_x);
+  TEST_ASSERT_EQUAL_UINT8(one.at_y, two.at_y);
+  TEST_ASSERT_EQUAL_UINT8(one.size, two.size);
+  // **I el camí, sí**: el començament d'un és el final de l'altre, i la distància ho compta.
+  TEST_ASSERT_EQUAL_UINT8(two.way.from[0], one.way.to[0]);
+  TEST_ASSERT_EQUAL_UINT8(two.way.to[0], one.way.from[0]);
+  TEST_ASSERT_TRUE(one.way.from[0] != one.way.to[0]);
+  TEST_ASSERT_GREATER_THAN_UINT16(0, ink::distance(one, two));
+  // **I el model llegeix cada un amb el seu nom**, que és el que no podia fer quan la direcció no hi era: amb les dues distàncies a
+  // zero responia sempre la primera que s'hi va ensenyar.
+  ink::Model model = a_model();
+  TEST_ASSERT_TRUE(model.add(one, 'c'));
+  TEST_ASSERT_TRUE(model.add(two, 'e'));
+  const ink::Answer read_one = model.guess(one);
+  TEST_ASSERT_TRUE(read_one.any);
+  TEST_ASSERT_EQUAL_CHAR('c', read_one.top[0].text);
+  TEST_ASSERT_TRUE(read_one.confident);
+  const ink::Answer read_two = model.guess(two);
+  TEST_ASSERT_TRUE(read_two.any);
+  TEST_ASSERT_EQUAL_CHAR('e', read_two.top[0].text);
+  TEST_ASSERT_TRUE(read_two.confident);
+  // **I el fitxer també se l'emporta**: the direction is twelve bytes per example and a model read back is the same model.
+  static uint8_t blob[512];
+  TEST_ASSERT_EQUAL_CHAR('3', static_cast<char>(ink::kMagic[3]));
+  const size_t written = ink::save(model, blob, sizeof(blob));
+  TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(ink::kHeaderBytes + 2 * ink::kExampleBytes),
+                           static_cast<uint32_t>(written));
+  ink::Example other_block[8];
+  ink::Model back;
+  back.examples = other_block;
+  back.capacity = 8;
+  TEST_ASSERT_TRUE(ink::load(back, blob, written));
+  TEST_ASSERT_EQUAL_UINT16(2, back.count);
+  TEST_ASSERT_EQUAL_UINT8(one.way.from[0], back.examples[0].grid.way.from[0]);
+  TEST_ASSERT_EQUAL_UINT8(one.way.to[0], back.examples[0].grid.way.to[0]);
+  TEST_ASSERT_EQUAL_UINT8(two.way.from[0], back.examples[1].grid.way.from[0]);
+  const ink::Answer read_back = back.guess(two);
+  TEST_ASSERT_TRUE(read_back.any);
+  TEST_ASSERT_EQUAL_CHAR('e', read_back.top[0].text);
+}
+
 // **La quadrícula diu on és la tinta**: a circle inks a ring and the middle stays quiet, o sigui que el que el model mira és el
 // dibuix i no un graó de grisos.
 void test_a_circle_inks_a_ring_and_keeps_the_middle_quiet(void) {
@@ -200,6 +266,52 @@ void test_a_circle_inks_a_ring_and_keeps_the_middle_quiet(void) {
   // **I el requadre és quadrat**: 8 vuitens, que és el que una `-` no té.
   TEST_ASSERT_EQUAL_UINT8(8, circle.aspect);
   TEST_ASSERT_EQUAL_UINT8(1, circle.strokes);
+}
+
+// **El model d'abans de la direcció encara s'obre** (1.1.47): the file of the version before this one is nineteen bytes per example
+// —the direction is what came after them—, o sigui que el que una persona havia après no es llença el dia que el model aprèn a mirar
+// cap a on va el dit. Les mostres velles no tenen direcció, no compten en aquesta part de la distància, i en tornar a desar el fitxer
+// ja és de la marca nova (docs/30, docs/70).
+void test_a_model_of_the_version_before_the_way_is_still_read(void) {
+  static uint8_t old_one[64];
+  memset(old_one, 0, sizeof(old_one));
+  old_one[0] = 'I';
+  old_one[1] = 'N';
+  old_one[2] = 'K';
+  old_one[3] = '2';
+  old_one[4] = ink::kSide;
+  old_one[5] = ink::kLevels;
+  old_one[6] = 1;   // one example
+  old_one[7] = 0;
+  old_one[ink::kHeaderBytes + 13] = 'a';
+  old_one[ink::kHeaderBytes + 14] = 1;  // one stroke
+  old_one[ink::kHeaderBytes + 15] = 8;  // a square box
+  ink::Example block[4];
+  ink::Model model;
+  model.examples = block;
+  model.capacity = 4;
+  TEST_ASSERT_TRUE(ink::load(model, old_one, ink::kHeaderBytes + ink::kExampleBytesBefore));
+  TEST_ASSERT_EQUAL_UINT16(1, model.count);
+  TEST_ASSERT_EQUAL_CHAR('a', model.examples[0].text);
+  TEST_ASSERT_EQUAL_UINT8(ink::kGone, model.examples[0].grid.way.from[0]);
+  TEST_ASSERT_EQUAL_UINT8(8, model.examples[0].grid.aspect);
+  // **I el que s'hi afegeix ara ja porta la direcció**, i les dues coses es poden comparar: una mostra sense camí no compta en la
+  // part de la direcció de la distància, que és el que fa que el model vell i el dibuix nou es mirin com sempre (docs/30).
+  ink::Glyph stroke;
+  a_line(stroke, 110, 150, 190, 150);
+  ink::Grid drawn;
+  TEST_ASSERT_TRUE(ink::raster(stroke, a_paper(), drawn));
+  TEST_ASSERT_TRUE(model.add(drawn, 'b'));
+  TEST_ASSERT_EQUAL_UINT16(2, model.count);
+  TEST_ASSERT_TRUE(model.examples[1].grid.way.from[0] != ink::kGone);
+  const ink::Answer answer = model.guess(drawn);
+  TEST_ASSERT_TRUE(answer.any);
+  TEST_ASSERT_EQUAL_CHAR('b', answer.top[0].text);
+  // **I el fitxer que en surt és el nou**: the same model written again is `INK3`, o sigui que la marca vella només es llegeix.
+  static uint8_t written[256];
+  const size_t bytes = ink::save(model, written, sizeof(written));
+  TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(ink::kHeaderBytes + 2 * ink::kExampleBytes), static_cast<uint32_t>(bytes));
+  TEST_ASSERT_EQUAL_CHAR('3', static_cast<char>(written[3]));
 }
 
 // **Un glif prim no s'estira**: a `-` and a `1` are the same ink in two proportions, and the grid has to keep the proportion or
@@ -395,6 +507,8 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_glyph_nobody_taught_has_no_candidate);
   RUN_TEST(test_the_dot_is_what_tells_an_i_from_an_l);
   RUN_TEST(test_a_dash_and_an_underline_are_two_drawings_when_the_field_is_known);
+  RUN_TEST(test_the_same_ink_drawn_the_other_way_is_another_character);
+  RUN_TEST(test_a_model_of_the_version_before_the_way_is_still_read);
   RUN_TEST(test_a_tap_is_a_dot_and_not_a_dash);
   RUN_TEST(test_a_stroke_drawn_a_little_higher_is_the_same_stroke);
   RUN_TEST(test_the_model_reads_a_dash_and_an_underline_apart);

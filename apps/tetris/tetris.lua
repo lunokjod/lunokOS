@@ -1413,6 +1413,21 @@ if (touch.triple_tap_close ~= nil) then touch.triple_tap_close(false) end
 
 W, H = ui.caps().width, ui.caps().height
 
+-- **`run tetris keys` diu la geometria** so a test asks instead of guessing a corner, and `seed=N` fixes the machine's numbers
+-- (docs/45).
+local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
+-- **La paraula i els números són dues coses**: `app.args.path` és el que es va escriure després del nom de l'app, i una prova
+-- hi pot posar `demo seed=7` mentre que el prompt només hi deixa passar un mot; o sigui que el verb és el primer i els números
+-- es busquen a tota la cadena (docs/30, docs/45).
+local verb = asked:match('^[^ ]*') or ''
+
+-- **I el número es planta ABANS de la partida desada** (1.1.45): `load` i la demostració que torna fan néixer la peça que cau
+-- —i el naixement tira una peça de la caixa—, o sigui que un `seed=N` que arribés després no fixava **la primera tirada** i la
+-- caixa d'una partida restaurada no era reproduïble. El que una prova sembra amb `seed` ha de valer des del primer número
+-- (docs/30, docs/45).
+local seed = asked:match('seed=(%d+)')
+if (seed ~= nil) and (math.randomseed ~= nil) then math.randomseed(tonumber(seed)) end
+
 -- **La forma de la vista, abans de col·locar res** (docs/30): whether the page was stopped is read here, and a block of a
 -- shape this build does not know is thrown away.
 local shape = load_state()
@@ -1450,17 +1465,6 @@ if not came_back_as_a_demo then
 end
 
 measure(W, H)
-
--- **`run tetris keys` diu la geometria** so a test asks instead of guessing a corner, and `seed=N` fixes the machine's
--- numbers (docs/45).
-local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
--- **La paraula i els números són dues coses**: `app.args.path` és el que es va escriure després del nom de l'app, i una prova
--- hi pot posar `demo seed=7` mentre que el prompt només hi deixa passar un mot; o sigui que el verb és el primer i els números
--- es busquen a tota la cadena (docs/30, docs/45).
-local verb = asked:match('^[^ ]*') or ''
-
-local seed = asked:match('seed=(%d+)')
-if (seed ~= nil) and (math.randomseed ~= nil) then math.randomseed(tonumber(seed)) end
 
 if verb == 'keys' then
   console.print(string.format('[tetris] cell %d, well %d,%d %dx%d, next %d,%d %dx%d, new %d,%d %dx%d, pause %d,%d %dx%d, demo %d,%d %dx%d',

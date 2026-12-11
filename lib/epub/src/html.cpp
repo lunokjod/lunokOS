@@ -58,6 +58,44 @@ bool attr_value(const char* raw, int32_t raw_len, const char* name, char* out, i
   return false;
 }
 
+// **The value of an attribute, with the name whole** (1.1.48): the same as `attr_value` and with one more rule — the name has
+// to begin where an attribute begins, after a space or at the front of the tag. Without it, `data-valid="1"` answers as an
+// **`id`** (the four letters `id` are the end of `valid` and the `=` comes after them) and a book of today has `data-*` in
+// every chapter. `attr_value` cannot be tightened because `xlink:href` **is** wanted and a picture is found by `href`
+// (docs/46, docs/70).
+bool attr_value_whole(const char* raw, int32_t raw_len, const char* name, char* out, int32_t cap) {
+  const int32_t name_len = static_cast<int32_t>(strlen(name));
+
+  for (int32_t i = 0; i + name_len < raw_len; ++i) {
+    if (i > 0 && !is_space(raw[i - 1]) && raw[i - 1] != '/') continue;
+
+    int32_t k = 0;
+    while (k < name_len && lower_char(raw[i + k]) == name[k]) ++k;
+    if (k != name_len) continue;
+
+    int32_t j = i + name_len;
+    while (j < raw_len && is_space(raw[j])) ++j;
+    if (j >= raw_len || raw[j] != '=') continue;
+    ++j;
+    while (j < raw_len && is_space(raw[j])) ++j;
+    if (j >= raw_len) continue;
+
+    const char quote = raw[j];
+    if (quote != '"' && quote != '\'') continue;
+    ++j;
+
+    int32_t n = 0;
+    while (j < raw_len && raw[j] != quote) {
+      if (n < cap - 1) out[n++] = raw[j];
+      ++j;
+    }
+    out[n] = 0;
+    return true;
+  }
+
+  return false;
+}
+
 // **`float: left` (or right) inside a style.** The value is lowercased first: a float is the only thing a page
 // takes from a style while the CSS of the book is ignored, and the case of `LEFT` is not information.
 bool style_floats(const char* style, bool* right) {
@@ -320,7 +358,9 @@ Tokens::Tokens(const char* data, int32_t size, int32_t from)
       break_rule_(false),
       break_at_(0),
       mark_head_(0),
-      mark_count_(0) {
+      mark_count_(0),
+      anchor_head_(0),
+      anchor_count_(0) {
   tag_[0] = 0;
   word_[0] = 0;
   word_block_[0] = 0;
@@ -431,6 +471,24 @@ void Tokens::push_mark(Token::Cell kind, bool header, int32_t at) {
   ++mark_count_;
 }
 
+// **Una àncora a la cua** (1.1.48): the name is copied because the tag it came from is overwritten by the next one, o sigui que
+// el que espera és el nom i no un punter dins del tag.
+void Tokens::push_anchor(const char* name, int32_t at) {
+  if (name == nullptr || name[0] == '\0' || anchor_count_ >= kAnchorSlots) return;
+
+  AnchorName& one = anchor_[ (anchor_head_ + anchor_count_) % kAnchorSlots ];
+
+  int32_t n = 0;
+  while (n < kMaxAnchor - 1 && name[n] != '\0') {
+    one.name[n] = name[n];
+    ++n;
+  }
+  one.name[n] = '\0';
+  one.at = at;
+
+  ++anchor_count_;
+}
+
 void Tokens::handle_tag() {
   tag_[tag_len_ < 255 ? tag_len_ : 255] = 0;
 
@@ -453,6 +511,19 @@ void Tokens::handle_tag() {
     name[n++] = *p++;
   }
   name[n] = 0;
+
+  // **El nom d'una àncora** (1.1.48): the `id` of any tag and the `name` of an `<a>`, que és on un índex, una nota al peu i un
+  // enllaç intern apunten. No s'atura res: una `<p id="cap3">` és una àncora **i** el bloc d'un paràgraf, o sigui que el que
+  // es fa és apuntar el nom i deixar que l'etiqueta segueixi el seu camí (docs/46, docs/70).
+  if (!closing) {
+    char anchor[kMaxAnchor];
+    if (attr_value_whole(tag_, tag_len, "id", anchor, static_cast<int32_t>(sizeof(anchor)))) {
+      push_anchor(anchor, tag_at_);
+    } else if (strcmp(name, "a") == 0 &&
+               attr_value_whole(tag_, tag_len, "name", anchor, static_cast<int32_t>(sizeof(anchor)))) {
+      push_anchor(anchor, tag_at_);
+    }
+  }
 
   if (!closing && strcmp(name, "script") == 0) {
     skip_ = "script";
@@ -645,7 +716,9 @@ bool Tokens::next(Token& out) {
   for (;;) {
     // A word that is half read goes first: the picture, the `<br>` or the `<hr>` that interrupted it come in
     // the next call.
-    if (word_len_ > 0 && (pic_waiting_ || break_waiting_ || mark_count_ > 0)) return take_word(out);
+    if (word_len_ > 0 && (pic_waiting_ || break_waiting_ || mark_count_ > 0 || anchor_count_ > 0)) {
+      return take_word(out);
+    }
 
     // **The marks of a table come before a picture**: `</td><img>` inside a table is a cell that ends and
     // then a picture, and the other way round it would paint the picture in the wrong column.
@@ -661,6 +734,25 @@ bool Tokens::next(Token& out) {
 
       mark_head_ = (mark_head_ + 1) % kMarkSlots;
       --mark_count_;
+
+      return true;
+    }
+
+    // **I les àncores**, que són el nom d'un lloc i el byte on és (1.1.48): darrere les marques de la taula, perquè una
+    // `<td id="x">` és la cel·la que s'obre i el nom del lloc alhora i el que arriba primer és el que la pàgina necessita per
+    // col·locar la fila (docs/46).
+    if (anchor_count_ > 0) {
+      const AnchorName& one = anchor_[anchor_head_];
+
+      out = Token();
+      out.kind = Token::kAnchor;
+      out.at = one.at;
+      out.after = one.at;
+      out.text = one.name;
+      out.text_len = static_cast<int32_t>(strlen(one.name));
+
+      anchor_head_ = (anchor_head_ + 1) % kAnchorSlots;
+      --anchor_count_;
 
       return true;
     }

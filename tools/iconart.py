@@ -149,6 +149,11 @@ MARKS = {
     "forward": (0xF105, "angle-right: the way on, the chevron of `back` turned round"),
     "thumb": (0xF164, "thumbs-up: this one is wanted"),
     "upgrade": (0xF102, "angle-double-up: the app goes up a version"),
+    # **El més** (1.1.46, l'amo: *«El botó New també ha de ser una icona com la que hem usat a altres apps»*): the mark the agenda
+    # was missing. `U+F067` is the plus of the whole world —two strokes of one weight that cross— i no és un xevró: el New dels
+    # jocs és el cercle que torna a començar perquè allà torna una partida, i aquí afegeix un event, que és el que diu aquest
+    # dibuix (docs/45, docs/92).
+    "plus": (0xF067, "plus: one more of these"),
 }
 
 

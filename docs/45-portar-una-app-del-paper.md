@@ -265,8 +265,8 @@ dita al fitxer i no un oblit.
 | `picross` | `picture` (el dibuix) i `sel` (la cel·la amb el cercle) |
 | `snake` | `paused` i, quan la partida és la demo de la CPU, `cells`, `food`, `dir`, `score`, `cpu`, `over` i `why` (el motiu d'un final, tallat a la primera línia) (0.1.7) |
 | `sudoku` | `sel` (la cel·la) i `pencil` (si les notes estan enceses) |
-| `tetris` | `paused` i, quan la partida és la demo, `game` (punts, línies, nivell i la peça que ve) i `well` (el pou) (0.1.9; el desament de la demo no podia veure el pou fins a la 0.1.11, docs/30). **I la peça que ve torna essent la de la caixa** (0.1.12): el `state` diu quina és, o sigui que `lastPiece` ha de dir el mateix quan es restaura o el primer naixement pot tornar a treure la peça que la caixa ensenya (l'amo: *«següent peça no canvia? no coincideixen»*) |
-| `contacts` | `folder` (l'etiqueta oberta, buida a l'arrel), `page` de la llista i `focus` = el **nom** de la fila amb el cercle; **els contactes no hi són** —són un fitxer de `data/` de l'app i el disc és l'única veritat— (0.1.0) |
+| `tetris` | `paused` i, quan la partida és la demo, `game` (punts, línies, nivell i la peça que ve) i `well` (el pou) (0.1.9; el desament de la demo no podia veure el pou fins a la 0.1.11, docs/30). **I la peça que ve torna essent la de la caixa** (0.1.12): el `state` diu quina és, o sigui que `lastPiece` ha de dir el mateix quan es restaura o el primer naixement pot tornar a treure la peça que la caixa ensenya (l'amo: *«següent peça no canvia? no coincideixen»*). **I una partida restaurada és reproduïble** (0.1.13): la llavor d'`seed=N` es planta **abans** de llegir el bloc i de fer tornar la demo, perquè el primer dibuix d'una partida que torna ja tira una peça de la caixa i una llavor que arribés després no fixava aquesta primera tirada |
+| `contacts` | `folder` (l'etiqueta oberta, buida a l'arrel), `page` de la llista i `focus` = el **nom** de la fila amb el cercle; **els contactes no hi són** —són un fitxer de `data/` de l'app i el disc és l'única veritat— (0.1.0). **I les dues cantonades de dalt són del sistema** (0.1.1): la fletxa que surt d'una carpeta és la marca `back` i la tecla que fa una fitxa nova és el `plus`, ambdues amb el cercle a la llista i no a la capçalera (docs/30) |
 | `weather` | `page`, `focus`, `appid` i `lat`/`lon` (el lloc); **les respostes i l'historial són a `fs.data`** |
 | `2048`, `brokenapp`, `camera_on_demand`, `device_lock`, `elise`, `luaperf`, `rainbow`, `speaker`, `tones` | **res**: nou apps que no tenen cap control amb cercle ni cap pàgina que tornar (les setze cel·les del 2048 són la partida, `rainbow` no té ni `ui`, `brokenapp` és un full de set botons que no recorda res, el pany és una pàgina que es tanca sola, `luaperf` és un instrument de mesura, `elise` toca una melodia i prou, `speaker` i `tones` no tenen pàgina —la clau de la càmera, a `camera_on_demand`, viu a `fs.data` perquè ha de sobreviure a un reinici—). Un bloc buit seria un kilobyte per no dir res |
 
@@ -585,11 +585,11 @@ Portades i viatjant avui, **dinou** (`home_eink` va a part, a sota):
 | `Battery` | `battery` | 0.1.5 |
 | `Energy` | `energy` | 0.1.5 |
 | `Meteo` | `meteo` | 0.1.1 |
-| `Agenda` | `agenda` | 0.1.2 |
+| `Agenda` | `agenda` | 0.1.8 |
 | `Snake` | `snake` | 0.1.2 |
-| `Tetris` | `tetris` | 0.1.12 |
+| `Tetris` | `tetris` | 0.1.13 |
 | `Files` | `files` | 0.3.7 |
-| `Contacts` | `contacts` | 0.1.0 |
+| `Contacts` | `contacts` | 0.1.1 |
 | `Jellyfin` | `jellyfin` | 0.1.0 |
 | `Password` | `password` | 0.1.0 |
 | `System info` (de `src/apps/info_app.cpp`, pantalla interna) | `stats` | 0.1.0 |

@@ -3877,9 +3877,12 @@ struct Icon {
 // **I les dues de l'app de dibuix** (0.192.47, l'amo: *«Fes un cubell de pintura i un pinzell gros com a icona, usant l'estètica
 // predominant en les icones, posa-li detalls»*): the bucket and the brush are marks of the same set as the other fifteen —the card
 // of the bar and the tools of an app are drawn by one function and named by one table— (docs/30, docs/45, docs/92).
+// **I el més** (1.1.46, l'amo: *«El botó New també ha de ser una icona com la que hem usat a altres apps»*): the key that adds
+// an event to the agenda, que no és el cercle de tornar a començar dels jocs —allà el New torna una partida i aquí n'afegeix una
+// de nova, i el dibuix ho diu— (docs/30, docs/45).
 const Icon kIcons[] = {
     {"back"}, {"close"}, {"settings"}, {"reboot"}, {"poweroff"}, {"home"}, {"lock"}, {"deepsleep"},
-    {"bluetooth"}, {"wifi"}, {"gps"}, {"pause"}, {"play"}, {"bucket"}, {"brush"},
+    {"bluetooth"}, {"wifi"}, {"gps"}, {"pause"}, {"play"}, {"bucket"}, {"brush"}, {"plus"},
 };
 const uint8_t kIconCount = static_cast<uint8_t>(sizeof(kIcons) / sizeof(kIcons[0]));
 
@@ -4164,6 +4167,11 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     const int32_t tip_y = cy + reach;
     icon_triangle(view, tip_x, tip_y, tip_x + (reach * 55) / 100, tip_y - (reach * 12) / 100,
                   tip_x + (reach * 20) / 100, tip_y - (reach * 58) / 100, level, mode);
+  } else if (strcmp(name, "plus") == 0) {
+    // **Un més** (1.1.46): dos traços d'un sol pes que es creuen, que és el dibuix que `tools/iconart.py` fa amb el glif del
+    // clipart i el que una placa sense `/res/icons` hi posa en lloc seu (docs/30, docs/45).
+    icon_line(view, cx - reach, cy, cx + reach, cy, stroke, level, mode);
+    icon_line(view, cx, cy - reach, cx, cy + reach, stroke, level, mode);
   } else if (strcmp(name, "play") == 0) {
     // **El triangle del play** (0.192.26): the same filled tip the restart uses for its head, and it is the same triangle function
     // —un joc que reprèn és una cosa que torna a caminar, i el dibuix ho diu amb la forma que aquest fitxer ja té (docs/30).

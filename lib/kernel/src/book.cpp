@@ -75,6 +75,23 @@ struct State {
   uint32_t font_file_bytes = 0;
   uint8_t* font_sfnt = nullptr;
   uint32_t font_sfnt_bytes = 0;
+
+  // **La pàgina que hi ha al bloc** (1.1.48): how many items the last page composed has and the byte the page after it starts
+  // at, which is what a finger on a word needs to say «aquesta paraula, i fins aquí» (docs/46).
+  int16_t last_count = 0;
+  int32_t last_next = 0;
+
+  // **La pàgina que el vidre té, i la que el comptador va trepitjant** (1.1.48): the walk of a chapter lays out every page of
+  // it in the same block of items as the page on the glass —that is what a `measure` page is—, o sigui que un dit que arriba
+  // mentre el comptador camina preguntaria per les paraules d'una pàgina que no és enlloc. El que es desa és el que cal per
+  // **tornar a fer** la pàgina del vidre quan algú la pregunta —el byte, la caixa, el pas de la lletra i les tres cares— i no
+  // una còpia dels ítems, que serien cinc kilobytes de memòria extra per una cosa que passa un cop per capítol (docs/46, docs/75).
+  int32_t glass_from = -1;
+  int16_t glass_w = 0;
+  int16_t glass_h = 0;
+  epub::Style glass_style;
+  uint8_t glass_faces[3] = {0, 0, 0};
+  bool glass_is_here = true;  // the items in the block are still the ones the glass has
 };
 
 State g;
@@ -666,6 +683,10 @@ void close() {
   g.storage = nullptr;
   g.archive = zip::Archive();
   g.chapter_bytes = 0;
+  g.last_count = 0;
+  g.last_next = 0;
+  g.glass_from = -1;
+  g.glass_is_here = true;
   g.mount[0] = 0;
   g.rel[0] = 0;
   release_blocks();
@@ -814,6 +835,135 @@ const char* chapter(const char* name, int32_t& bytes) {
   if (!g.open || name == nullptr) return nullptr;
 
   return chapter_at(g.archive.find(name), bytes);
+}
+
+// **La pàgina del vidre, feta una altra vegada si el comptador l'ha trepitjada** (1.1.48): a page of a chapter is laid out by
+// the walk that counts the chapter and by the paint that puts it on the glass, and the two write the same block of items. El
+// que el dit pregunta és sempre la del vidre, o sigui que si l'última que s'ha fet no és aquella, es torna a fer —una feina que
+// només passa mentre el comptador camina, i un dit triga un segon a arribar-hi— (docs/46).
+static bool lay_the_page_of_the_glass_again() {
+  if (g.glass_is_here || g.glass_from < 0) return true;
+
+  Fonts faces;
+  faces.body = &ui::font_face(g.glass_faces[0]);
+  faces.title = &ui::font_face(g.glass_faces[1]);
+  faces.small = &ui::font_face(g.glass_faces[2]);
+
+  Page again;
+  if (!page(g.glass_from, g.glass_w, g.glass_h, g.glass_style, faces, again)) return false;
+  g.glass_is_here = true;
+  return true;
+}
+
+// **La ratlla d'una anotació, sota les paraules que són seves** (1.1.48): the boxes of the words are in the block of the last page
+// and the canvas is the one the page was painted in, o sigui que el que fa això és el mateix que fa el pintor de la pàgina amb una
+// sola cosa més: dos píxels de tinta a sota de cada paraula del tros marcat (docs/46, A3 i C17).
+bool mark(int16_t slot, int32_t from, int32_t to, uint8_t level) {
+  if (!g.open || g.items == nullptr || to <= from) return false;
+  if (!lay_the_page_of_the_glass_again() || g.last_count == 0) return false;
+
+  bool any = false;
+  for (int16_t i = 0; i < g.last_count; ++i) {
+    const epub::Item& item = g.items[i];
+    if (item.kind != epub::Item::kWord) continue;
+    if (item.at < from || item.at >= to) continue;
+
+    // **Dos píxels i no u**: a one-pixel line on this glass is a line the panel eats (docs/50, docs/92), i la ratlla va sota el
+    // canto de baix de la línia perquè una paraula amb cua (`p`, `g`) no la travessi.
+    const int32_t y = static_cast<int32_t>(item.y) + static_cast<int32_t>(item.h) - 3;
+    if (y < 0) continue;
+    if (!ui::canvas_fill_rect(slot, static_cast<uint16_t>(item.x), static_cast<uint16_t>(y),
+                              static_cast<uint16_t>(item.w), 2, level, "du")) {
+      continue;
+    }
+    any = true;
+  }
+
+  return any;
+}
+
+// **El nom d'un lloc, buscat al capítol** (1.1.48): the tokenizer says every anchor with its byte, i el que es fa aquí és
+// inflar el capítol —si no és ja obert, que és el cas d'una nota al peu del mateix capítol— i caminar-lo fins que el nom surt.
+// Un capítol de llibre té vint o trenta àncores i el camí és el mateix que el d'una pàgina, o sigui que la resposta arriba en un
+// torn i no cal cap taula (docs/46, docs/70).
+int32_t anchor(const char* chapter_name, const char* name) {
+  if (!g.open || chapter_name == nullptr || name == nullptr || name[0] == '\0') return -1;
+
+  int32_t bytes = 0;
+  const char* data = chapter(chapter_name, bytes);
+  if (data == nullptr || bytes == 0) return -1;
+
+  epub::Tokens tokens(data, bytes);
+  epub::Token token;
+  while (tokens.next(token)) {
+    if (token.kind != epub::Token::kAnchor || token.text == nullptr) continue;
+    if (token.text_len != static_cast<int32_t>(strlen(name))) continue;
+    if (memcmp(token.text, name, static_cast<size_t>(token.text_len)) == 0) return token.at;
+  }
+
+  return -1;
+}
+
+// **El text d'un tros del capítol, amb els ulls d'una persona** (1.1.48): the tokenizer gives words and nothing else —no tags, no
+// entities, one byte per letter— i el que una anotació vol ensenyar a la llista és exactament això: les paraules del tros, amb un
+// espai entremig. S'atura al byte `to` o quan el buffer s'omple, que és el que fa que una nota d'una pàgina sencera no es mengi
+// la memòria de la targeta (docs/46, docs/70).
+int32_t text_of(int32_t from, int32_t to, char* out, int32_t cap) {
+  if (out == nullptr || cap <= 1) return 0;
+  out[0] = '\0';
+  if (!g.open || g.chapter == nullptr || g.chapter_bytes == 0 || to <= from) return 0;
+
+  epub::Tokens tokens(reinterpret_cast<const char*>(g.chapter), g.chapter_bytes, from);
+  epub::Token token;
+  int32_t used = 0;
+  while (tokens.next(token)) {
+    if (token.kind != epub::Token::kWord || token.text == nullptr) continue;
+    if (token.at >= to) break;
+    const int32_t add = (used > 0 ? 1 : 0) + token.text_len;
+    if (used + add >= cap - 1) break;
+    if (used > 0) out[used++] = ' ';
+    for (int32_t i = 0; i < token.text_len; ++i) out[used++] = token.text[i];
+  }
+  out[used] = '\0';
+  return used;
+}
+
+// **La paraula sota el dit** (1.1.48): the items of the last page are in the block of the book, in the order of the book, o
+// sigui que n'hi ha prou de buscar la caixa que conté el punt. `after` és el byte de la paraula següent **de la pàgina** —o el
+// byte on comença la pàgina següent si aquesta era l'última—, que és el que fa que la tria d'una paraula sigui un interval de
+// bytes i no una caixa (docs/46).
+bool word_at(int16_t x, int16_t y, Word& out) {
+  out = Word();
+  if (!g.open || g.items == nullptr) return false;
+  if (!lay_the_page_of_the_glass_again() || g.last_count == 0) return false;
+
+  for (int16_t i = 0; i < g.last_count; ++i) {
+    const epub::Item& item = g.items[i];
+    if (item.kind != epub::Item::kWord) continue;
+    if (x < item.x || x >= item.x + item.w || y < item.y || y >= item.y + item.h) continue;
+
+    out.at = item.at;
+    out.x = item.x;
+    out.y = item.y;
+    out.w = item.w;
+    out.h = item.h;
+    out.text = g.words + item.text;
+    out.len = static_cast<int32_t>(strlen(out.text));
+    // **El final és la paraula següent**, que és el byte on el lector deixarà de pintar el subratllat: the next word of the
+    // page, or the byte the next page starts at when this one was the last.
+    // **L'última paraula d'un capítol acaba on acaba el capítol** (1.1.48): `next` is the byte the page after this one starts at,
+    // and the page after the last one of a chapter starts at nothing —zero—, o sigui que la paraula d'aquella pàgina ha d'acabar
+    // al final del capítol i no al principi (docs/46, C17).
+    out.after = (g.last_next > 0) ? g.last_next : g.chapter_bytes;
+    for (int16_t k = static_cast<int16_t>(i + 1); k < g.last_count; ++k) {
+      if (g.items[k].kind != epub::Item::kWord) continue;
+      out.after = g.items[k].at;
+      break;
+    }
+    return true;
+  }
+
+  return false;
 }
 
 // **A small file of the book, out of the zip and into its own block** (0.142.0, docs/46 B6): the compressed bytes go
@@ -1076,6 +1226,12 @@ bool page(int32_t from, int32_t width, int32_t height, const epub::Style& style,
   out.has_picture = result.has_picture;
   out.next = result.next;
   out.used = result.used;
+  out.overlap = result.overlap;
+
+  // **El que la pàgina és, per al dit** (1.1.48): the items stay in the block until the next page, o sigui que el que es desa
+  // aquí és quantes n'hi ha i on comença la següent, que és el que `word_at` necessita per dir el final de l'última paraula.
+  g.last_count = result.count;
+  g.last_next = result.next;
 
   return true;
 }
@@ -1116,6 +1272,7 @@ bool page_into(int16_t slot, int32_t from, luabind::BookStyle& style) {
   mine.title_scale = style.title_scale;
   mine.small_scale = style.small_scale;
   mine.indent = style.indent;
+  mine.overlap = style.overlap_lines;
 
   Fonts faces;
   faces.body = &ui::font_face(style.body);
@@ -1126,11 +1283,15 @@ bool page_into(int16_t slot, int32_t from, luabind::BookStyle& style) {
   if (!page(from, canvas->width, canvas->height, mine, faces, laid)) return false;
 
   if (style.measure) {
+    // **El comptador ha trepitjat la pàgina del vidre** (1.1.48): the items of the block are the ones of the page just laid out,
+    // o sigui que la del vidre s'haurà de tornar a fer quan un dit la pregunti (docs/46).
+    g.glass_is_here = false;
     style.count = laid.count;
     style.next = laid.next;
     style.ended = laid.ended;
     style.used = laid.used;
     style.has_picture = laid.has_picture;
+    style.overlap = laid.overlap;
     return true;
   }
 
@@ -1166,11 +1327,23 @@ bool page_into(int16_t slot, int32_t from, luabind::BookStyle& style) {
                       static_cast<uint16_t>((w + 1) / 2), "gc16", style.dark);
   }
 
+  // **I aquesta és la pàgina que el vidre té** (1.1.48): what a finger asks for from now on is this one, i el que es desa és
+  // com tornar-la a fer si el comptador la trepitja abans que el dit arribi (docs/46).
+  g.glass_from = from;
+  g.glass_w = canvas->width;
+  g.glass_h = canvas->height;
+  g.glass_style = mine;
+  g.glass_faces[0] = style.body;
+  g.glass_faces[1] = style.title;
+  g.glass_faces[2] = style.small;
+  g.glass_is_here = true;
+
   style.count = laid.count;
   style.next = laid.next;
   style.ended = laid.ended;
   style.used = laid.used;
   style.has_picture = laid.has_picture;
+  style.overlap = laid.overlap;
 
   return true;
 }
@@ -1197,6 +1370,24 @@ bool picture_into(int16_t slot, const char* name) {
 
 }  // namespace
 
+// **La mateixa paraula, dita a la porta** (1.1.48): the kernel has its `Word` and the interpreter its `BookWord` —the two tables
+// cannot see each other— i el que es fa aquí és buidar una a l'altra, camp a camp i en un sol lloc.
+bool word_at_of(int16_t x, int16_t y, luabind::BookWord& out) {
+  Word one;
+  out = luabind::BookWord();
+  if (!word_at(x, y, one)) return false;
+
+  out.at = one.at;
+  out.after = one.after;
+  out.x = one.x;
+  out.y = one.y;
+  out.w = one.w;
+  out.h = one.h;
+  out.text = one.text;
+  out.len = one.len;
+  return true;
+}
+
 void bind() {
   luabind::BookOps ops;
   ops.open = open;
@@ -1213,6 +1404,10 @@ void bind() {
   ops.thumbnail = thumbnail;
   ops.picture_why = picture_why;
   ops.font = font;
+  ops.anchor = anchor;
+  ops.mark = mark;
+  ops.text_of = text_of;
+  ops.word_at = word_at_of;
 
   luabind::set_book_ops(ops);
 }
