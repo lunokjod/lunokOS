@@ -497,7 +497,10 @@ local function load()
   if n ~= Rows then return false end
 
   score, lines, level, levelBase = tonumber(s), tonumber(l), tonumber(lv), tonumber(base)
-  nextName, lastPiece = next_one, nil
+  -- **L'última peça que s'ha tret és la de la caixa** (1.1.44): `lastPiece` era `nil` i el que garanteix `takePiece` és no
+  -- repetir **l'última que ha sortit**; amb un `nil` el primer naixement després de tornar d'un son podia tornar a ser la peça
+  -- que la caixa ensenyava, o sigui que la caixa i la peça queia eren la mateixa (l'amo: *«no coincideixen»*, docs/30, docs/45).
+  nextName, lastPiece = next_one, next_one
   well = {}
 
   for r = 1, Rows do
@@ -534,12 +537,18 @@ local function spawn()
   return true
 end
 
+-- **I una partida nova no és del CPU** (1.1.44): `demo` el giraven les portes que el volen —el botó de la demostració i el
+-- verb `demo` el posen després d'aquesta crida—, o sigui que una partida nova que venia d'una demostració restaurada es quedava
+-- amb el CPU jugant: `run tetris "stack=1"` movia la peça tot sol (trobat per aquesta suite, 11/12, amb el `state` d'un cas
+-- anterior a la sessió). El joc de la persona no és mai la demostració (docs/30, docs/45).
 local function newGame()
   well = {}
   score, lines, level, levelBase = 0, 0, 0, 0
   over, paused = false, false
   piece = nil
   lastPiece = nil
+  demo = false
+  cpuLevel, cpuBase = 0, 0
   nextName = takePiece()
   cpuRot, cpuX = nil, nil
   spawn()
@@ -883,6 +892,11 @@ local function lock()
     trailOpen, trailMoves = false, 0        -- the piece that went is the pile now: its trail is closed and does not travel
     spawn()
     paintPiece(kStepMode)
+    -- **I LA CAIXA DE LA PEÇA QUE VE, QUE ES VA DESAR UNA VEGADA I NO CANVIAVA MAI** (1.1.44, l'amo: *«tetris: següent peça no
+    -- canvia? no coincideixen»*): `paintNext` només es cridava des de `paintPage`, o sigui que la caixa ensenyava la peça del
+    -- primer naixement durant tota la partida i el que una persona veia era una caixa que no coincideix amb res. Es pinta aquí,
+    -- amb el mateix passi de la peça que neix, perquè el que ha canviat és la caixa i res més (docs/30, docs/45).
+    paintNext(kStepMode)
     ui.present(kStepMode)
     waitForTheInk()
     noteTheTrail()
@@ -928,6 +942,7 @@ local function lock()
   changedN = 0                    -- the page below paints it, o sigui que les marques del naixement no han de fer un segon viatge
   paintWell(kStepMode)
   paintPile(kStepMode)
+  paintNext(kStepMode)
   ui.present(kStepMode)
   waitForTheInk()
 
@@ -1417,7 +1432,7 @@ if (shape ~= nil) and (shape.demo == '1') and (shape.well ~= nil) and (shape.gam
   local s, l, lv, base, next_one = shape.game:match('^(%-?%d+) (%d+) (%d+) (%-?%d+) (%a+)$')
   if s ~= nil and #shape.well == Rows * Cols then
     score, lines, level, levelBase = tonumber(s), tonumber(l), tonumber(lv), tonumber(base)
-    nextName, lastPiece = next_one, nil
+    nextName, lastPiece = next_one, next_one
     well = {}
     for r = 1, Rows do
       for c = 1, Cols do
@@ -1475,7 +1490,7 @@ if stack ~= nil then
   -- sobre de la pila: the first one moves it, the second cannot and locks it, which is the rule of this port.
   piece = { name = 'I', rot = 2, x = 3, y = Rows - 4 }
   nextName = 'O'
-  lastPiece = 'I'
+  lastPiece = nextName
   over, paused = false, false
   cpuRot, cpuX = nil, nil
   score, lines, level, levelBase = 0, 0, 0, 0
@@ -1495,7 +1510,7 @@ if verb == 'lose' then
 
   piece = { name = 'O', rot = 1, x = 4, y = 0 }
   nextName = 'T'
-  lastPiece = 'O'
+  lastPiece = nextName
   over, paused = false, false
   cpuRot, cpuX = nil, nil
   score, lines, level, levelBase = 760, 4, 1, 0
@@ -1516,6 +1531,7 @@ if verb == 'full' then
 
   piece = { name = 'T', rot = 1, x = 4, y = Rows - 8 }
   nextName = 'S'
+  lastPiece = nextName
   score, lines, level, levelBase = 300, 3, 1, 0
   over, paused = false, false
 end
@@ -1535,11 +1551,14 @@ if bench then
 end
 
 -- **L'estat dit en una línia**: el que un cas llegeix en lloc d'endevinar-ho mirant un dibuix (docs/45).
+-- **I la peça de la caixa, que és el que fa que la caixa sigui una promesa** (1.1.44): `next` va al final perquè els casos que
+-- ja llegeixen aquesta línia segueixin llegint el mateix, i perquè el que ha de poder dir un cas és si la peça que cau és la que
+-- la caixa deia (docs/30, docs/45).
 function stateLine()
-  return string.format('[tetris] x=%d y=%d rot=%d piece=%s lines=%d score=%d level=%d over=%d paused=%d demo=%d',
+  return string.format('[tetris] x=%d y=%d rot=%d piece=%s lines=%d score=%d level=%d over=%d paused=%d demo=%d next=%s',
     (piece ~= nil) and piece.x or -1, (piece ~= nil) and piece.y or -1, (piece ~= nil) and piece.rot or -1,
     (piece ~= nil) and piece.name or '-', lines, score, demo and cpuLevel or level, over and 1 or 0, paused and 1 or 0,
-    demo and 1 or 0)
+    demo and 1 or 0, nextName or '-')
 end
 
 paintPage()

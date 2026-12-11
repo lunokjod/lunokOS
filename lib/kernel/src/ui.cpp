@@ -10154,6 +10154,17 @@ bool keyboard_type_the_wire(const char* data, size_t len) {
     const int byte = static_cast<uint8_t>(data[i]);
     if (byte == '\r' || byte == '\n') {
       luabind::ui_keyboard_typed(13);
+      // **I el tros s'acaba on s'acaba l'edició** (1.1.43): an enter that ends the edition takes the target and the band with it
+      // —unless the box said it keeps them (`on_enter` returning true)—, o sigui que els bytes que venen darrere en el mateix
+      // tros no són de cap caixa: es queden aquí i es diu, perquè un enganxat de dues línies que en perd una és un port que
+      // menteix (docs/30, docs/50, docs/90).
+      if (!keyboard_is_the_wire()) {
+        if (i + 1 < len) {
+          log_printf(pal::kLogInfo, "UI", "the box ended its edition at the enter: %u byte(s) of the same line go nowhere",
+                     static_cast<unsigned>(len - i - 1));
+        }
+        return true;
+      }
     } else if (byte == 8 || byte == 127) {
       luabind::ui_keyboard_typed(8);
     } else if (byte >= 32 && byte < 127) {

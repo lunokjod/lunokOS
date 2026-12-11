@@ -266,6 +266,10 @@ box.keyboard = 'alpha'
 -- **`sent` amb ella**: el que hi havia ja és a l'altre aparell i no s'hi deu res, i d'aquí surt que la lletra següent no enviï cap
 -- retrocés. Una caixa que es buida amb el cable, doncs, només quan l'enter ha viatjat de debò: sense aparell a l'altre cap el que
 -- s'escriu es queda a la caixa perquè marxi quan algú s'hi connecti (docs/30, docs/50).
+-- **I EL FULL SEGUEIX ESCRIBINT DESPRÉS DE L'ENTER** (1.1.43): `on_enter` que torna `true` diu al sistema que la banda i
+-- la caixa es queden on són —aquesta pàgina és un teclat, i un enter que la deixés sense tecles seria un teclat d'una línia—.
+-- La regla del sistema, sense aquesta resposta, és la de la 1.1.42: el 13 acaba l'edició i baixa la banda, perquè l'app en
+-- pausa no pot fer res amb el que li acaben de dir (docs/30, docs/50, docs/90).
 box.on_enter = function(self)
   typed = self.text or typed
   local went = 0
@@ -273,13 +277,14 @@ box.on_enter = function(self)
   if went < 1 then
     if bt.connected() then inform('the enter did not travel to the other device') end
     save_state()
-    return
+    return true
   end
   typed = ''
   sent = ''
   self.text = ''
   self.cursor = 0
   save_state()
+  return true
 end
 
 box.on_change = function(self, text)

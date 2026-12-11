@@ -182,8 +182,6 @@ const uint8_t* tile_bits(const char* folder, const char* look, uint8_t zoom, uin
     return nullptr;
   }
   if (memcmp(header, "ICS1", 4) != 0) return nullptr;
-  char whole[64];
-  (void)whole;
   // **De dalt a baix i de cop**: el fitxer és el tros sencer i el cau és el mateix tros (docs/70).
   {
     // The read is of the whole file: the eight bytes of the header first, then the pixels where they belong. The VFS reads

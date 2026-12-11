@@ -4160,6 +4160,49 @@ void test_a_band_of_notifications_puts_the_newest_at_the_bottom() {
   ui::release(band);
 }
 
+// **Una graella de més de quaranta-vuit cel·les col·loca les seves files** (1.1.43): `icon_grid_cells` indexa una taula de
+// mesures de `kMaxGridItems` i era l'única germana que no hi acotava el nombre de cel·les, o sigui que una llista més llarga
+// que la taula hi escrivia a sobre i el comptador de la pàgina quedava a zero: **cap cel·la es col·locava** i el llançador
+// d'una placa amb més de quaranta-vuit apps sortia en blanc (l'amo: *«es penja l'app»*). El que aquest cas mesura és el
+// símptoma: amb la llista del disc d'avui hi ha d'haver una pàgina, una cel·la amb caixa i un peu que giri. **El número el
+// guarda el cas de `test_apps`** que compara el sostre amb les apps del disc; aquest mesura que la pàgina es fa amb una
+// llista tan llarga com la de debò (docs/30, docs/75, docs/90).
+void test_a_grid_past_the_old_ceiling_still_places_its_cells() {
+  fresh_view();
+  int16_t grid = -1;
+  TEST_ASSERT_TRUE(ui::create(300, 300, 0, false, grid));
+  TEST_ASSERT_TRUE(ui::place(grid, 0, 0));
+
+  // **Cinquanta-cinc, que és el que té el disc avui**: set més que el sostre de quaranta-vuit que va fer sortir el defecte.
+  static ui::GridItem cells[ui::kMaxGridItems];
+  static char names[ui::kMaxGridItems][12];
+  const uint8_t total = 55;
+  for (uint8_t i = 0; i < total; ++i) {
+    snprintf(names[i], sizeof(names[i]), "App%u", static_cast<unsigned>(i));
+    cells[i].label = names[i];
+    cells[i].mark = names[i];
+  }
+  TEST_ASSERT_TRUE(ui::icon_grid_draw(grid, cells, total, 1, 7, 3, 0, 8, 15, 2, true, true));
+
+  // **La primera cel·la de la pàgina té caixa**: with the counter at zero every cell was placed outside the frame and the
+  // answer was false, which is the blank page (docs/90).
+  uint16_t x = 0;
+  uint16_t y = 0;
+  uint16_t w = 0;
+  uint16_t h = 0;
+  TEST_ASSERT_TRUE_MESSAGE(ui::icon_grid_cell(grid, total, 1, 3, 2, 1, x, y, w, h), "the first cell has no box");
+  TEST_ASSERT_GREATER_THAN(0, w);
+  TEST_ASSERT_GREATER_THAN(0, h);
+  // **I la pàgina es gira**: twelve cells of three columns with this box are one page of four rows, o sigui que la cel·la
+  // tretze és a la segona i la que dona el gir no és zero (docs/30).
+  TEST_ASSERT_GREATER_THAN_MESSAGE(0, ui::icon_grid_page_cell(grid, total, 1, 3, 2, 1), "there is no second page");
+  // **I la cel·la que el dit troba és la que el dibuix hi va posar**: the same arithmetic behind both (docs/30, docs/90).
+  TEST_ASSERT_EQUAL_UINT8(1, ui::icon_grid_hit(grid, cells, total, 1, 3, 2, static_cast<uint16_t>(x + w / 2),
+                                               static_cast<uint16_t>(y + h / 2)));
+
+  ui::release(grid);
+}
+
 // **A grid is cells on pages and the page is where the cursor is**: the cell that is chosen is inverted, the cell the dial is
 // on wears the ring, the name is ink even on a chosen cell, and the footer says which page it is —and a finger asks the same
 // cells the paint put down, page included— (docs/30, docs/90).
@@ -4956,6 +4999,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_the_bar_and_the_window_of_a_box_of_lines_count_the_rows_of_the_glass);
   RUN_TEST(test_a_selector_is_a_field_with_a_door_on_its_right);
   RUN_TEST(test_a_band_of_notifications_puts_the_newest_at_the_bottom);
+  RUN_TEST(test_a_grid_past_the_old_ceiling_still_places_its_cells);
   RUN_TEST(test_a_grid_puts_the_page_where_the_cursor_is);
   RUN_TEST(test_a_name_that_breaks_makes_its_cell_taller);
   RUN_TEST(test_a_cell_of_an_app_is_as_tall_as_it_asked);

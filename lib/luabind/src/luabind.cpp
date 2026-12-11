@@ -102,7 +102,12 @@ const uint8_t kMaxNotifications = 3;
 // **Sixty-four cells in a grid**: a launcher of this glass shows twelve at a time and the app hands over the whole list —the page
 // follows the cursor— so this is the ceiling of five pages, and it is `kMaxGridItems` of the kernel and not a number of its own
 // (1.1.40: the two were forty-eight and a launcher of fifty apps fell off the end of the table, docs/30, docs/90).
-const uint8_t kMaxGridCells = 64;  // the same number as `kernel::ui::kMaxGridItems`, and the test of the grid says so
+// **I el número és el del nucli i no un d'aquí** (1.1.43): the bridge cannot include `kernel/ui.h` —it is a thin layer over the
+// `UIOps` table— so the two numbers are written twice by hand, i el que els guarda junts és el cas de `test_apps`
+// `test_the_ceiling_of_the_grid_holds_every_app_of_the_disc`, que compta les apps del disc i demana que `kMaxGridItems` les
+// aguanti totes: el dia que el pont digui seixanta-quatre i el nucli quaranta-vuit, el primer que se'n recorda és el disc
+// (docs/30, docs/75, docs/90).
+const uint8_t kMaxGridCells = 64;
 
 // Names used inside the registry. None of this is visible to an app.
 const char kPromiseMeta[] = "lunokOS.Promise";
@@ -8113,6 +8118,10 @@ lua_Integer ui_field_number(lua_State* L, int object, const char* key, lua_Integ
 bool ui_set_field_number(lua_State* L, int object, const char* key, lua_Integer value);
 bool ui_call_hook(lua_State* L, int object, const char* name, bool with_flag, bool flag);
 bool ui_call_hook_text(lua_State* L, int object, const char* name, const char* text);
+// **Un ganxo que contesta sí o no** (1.1.43): the hook is called and its own return value is read, which is what an app needs
+// when the system is about to do something it may not want —the enter of a box of one line takes the band down, and the page
+// of the Bluetooth keyboard is a box that goes on typing (docs/30, docs/90).
+bool ui_call_hook_says_yes(lua_State* L, int object, const char* name);
 void ui_invalidate(lua_State* L, int object);
 // **A hook with a number** (0.161.0): `on_change(self, index)` and the like are called from here, and the definition is
 // further down because it needs the tables of a control —the same road as the two above—.
@@ -13391,6 +13400,38 @@ bool ui_call_hook(lua_State* L, int object, const char* name, bool with_flag, bo
   }
   lua_pop(L, 1);  // the fields table
   return true;
+}
+
+// **The same hook, with its answer**: `on_enter` may say that the app keeps what the enter just gave it, and a hook that is
+// not there, that returns nothing or that returns a false is an app that leaves the rule of the system alone. An error is
+// said like the one of every hook and reads as a no (docs/30, docs/90).
+bool ui_call_hook_says_yes(lua_State* L, int object, const char* name) {
+  object = lua_absindex(L, object);
+  lua_getiuservalue(L, object, 1);
+  if (!lua_istable(L, -1)) {
+    lua_pop(L, 1);
+    return false;
+  }
+  lua_getfield(L, -1, name);
+  if (!lua_isfunction(L, -1)) {
+    lua_pop(L, 2);
+    return false;
+  }
+  lua_pushvalue(L, object);
+  bool yes = false;
+  if (lua_pcall(L, 1, 1, 0) != LUA_OK && !g_exited_by_app) {
+    con_text(name);
+    con_text(": ");
+    const char* message = lua_tostring(L, -1);
+    con_text((message != nullptr) ? message : "(no message)");
+    con_text("\r\n");
+    lua_pop(L, 1);
+  } else {
+    yes = lua_toboolean(L, -1) != 0;
+    lua_pop(L, 1);  // the answer, or the message of the goodbye, which is not one
+  }
+  lua_pop(L, 1);  // the fields table
+  return yes;
 }
 
 // **A field that is a number and not a yes or no**: `min`, `max`, `step` and `value` of a slider are the
@@ -19296,7 +19337,15 @@ void ui_keyboard_typed(int code) {
     // **The enter key of a box of several lines is a line break and not the end of the edition**: the control says which
     // one it is by its marker, and the key means in the text what the letter `\n` means. A box of one line still ends the
     // edition with it, which is what the app hears at `on_enter` (docs/30, docs/90).
-    ui_call_hook(g_state, object, "on_enter", false, false);
+    // **I EL GANXO POT DIR QUE LA BANDA ES QUEDI** (1.1.43): `on_enter` que torna `true` vol dir «el que ve després ho
+    // escriuré jo mateix en aquesta caixa», que és el que fa la pàgina del teclat de Bluetooth —envia l'enter a l'altre
+    // aparell, buida la caixa i segueix escrivint-hi—. Abans d'això la baixada era incondicional i aquell full es quedava
+    // sense tecles al primer enter (i el teclat del cable perdia la resta d'un tros enganxat). Un ganxo que no hi és, que no
+    // torna res o que torna un fals deixa la regla del sistema (docs/30, docs/90).
+    if (ui_call_hook_says_yes(g_state, object, "on_enter")) {
+      lua_settop(g_state, top);
+      return;
+    }
     // **I acabar l'edició vol dir que la banda baixa** (1.1.42): the app does not run its turns while the band is up —the owner
     // asked for that pause with those words, *«quan el teclat o un panell desplegable del sistema estan funcionant, l'app està en
     // pausa»*—, so an enter that left the band standing left what `on_enter` had just kept in the app's hand **with no turn to do

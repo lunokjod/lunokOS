@@ -4119,6 +4119,15 @@ end
   treu el focus i l'`editing` de la caixa, oblida el destí de la banda i la baixa: la pàgina recupera la seva alçada i el torn
   següent és de l'app (docs/30, docs/50, docs/90). El cas `test_the_enter_of_a_box_of_one_line_tells_the_app` ho mesura amb
   una app que compta els seus torns.
+- **I `on_enter` pot dir que es queda la banda** (1.1.43): si el ganxo **torna `true`**, el sistema no fa res més —la caixa
+  conserva el focus, l'`editing`, el destí de la banda i les seves tecles— i el que vingui després ho escriu l'app. És el que
+  fa la pàgina del teclat de Bluetooth (`btkbd`), que envia l'enter a l'altre aparell, buida la caixa i **segueix escrivint-hi**:
+  amb la regla de la 1.1.42 el primer enter li prenia les tecles. Un ganxo que no hi és, que no torna res o que torna un fals
+  deixa la regla del sistema, que és la de dalt; `test_the_enter_of_a_box_can_keep_the_band_when_the_app_says_so` ho mesura amb
+  dues lletres i dos enters.
+  **I al teclat del cable**, que no té banda al vidre, el mateix vol dir que el tros de bytes s'acaba on s'acaba l'edició: un
+  enganxat de dues línies en una caixa que tanca l'edició al primer `\r` no té on posar la segona, i el nucli ho diu al
+  registre en lloc de fer-la desaparèixer en silenci (docs/30, docs/50, docs/90).
 - **El focus de la pàgina i el del teclat són el mateix quan hi ha un dit** (0.91.0): un dit sobre una caixa
   l'enfoca (`focused`) i li dona el teclat; un dit sobre un botó enfoca el botó i tanca la banda; un dit fora de tot
   control treu el focus, tanca la banda i oblida el target. **Les caixes de text són objectiu del dit i no del dial**:
@@ -4858,6 +4867,11 @@ d'un cop d'ull i el nom és el que ho confirma**, i per això un menú d'apps é
 
 - **La pàgina segueix el cursor**: l'app dona la llista sencera (**64 cel·les com a molt**) i **no gira mai una pàgina**; el peu
   diu on és (`2 / 3`) en el to `dim`, i el repàs és el mateix d'una llista.
+- **I el sostre és el que el disc cap** (1.1.43): `ui.icon_grid` rep la llista sencera, o sigui que `kMaxGridItems` és el
+  nombre d'apps que un llançador pot ensenyar. Era quaranta-vuit i el disc en va tenir cinquanta-cinc: el que l'amo va veure
+  va ser **un llançador en blanc** (*«es penja l'app»*). Ara són **seixanta-quatre** i hi ha un cas, `test_the_ceiling_of_the_grid_holds_every_app_of_the_disc`,
+  que **compta les apps d'`apps/index.txt`** i demana que el sostre les aguanti totes: la cinquant-sisena no la troba ningú
+  sense que el cas digui que el número s'ha de moure (docs/40, docs/75, docs/90).
 - **I el sostre és del control i no una atenció de l'app** (1.1.40): `icon_grid_cells` indexa una taula de mesures de
   `kMaxGridItems` i era l'única de les seves funcions que no hi acotava el número, o sigui que **una graella de quaranta-nou
   cel·les escrivia fora de la taula** i el comptador de la pàgina que hi havia a sobre quedava a zero: **cap cel·la es

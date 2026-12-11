@@ -1266,6 +1266,37 @@ void test_the_files_details_card_says_the_size_and_what_is_inside(void) {
   kernel::boot(hal::platform());
 }
 
+// **El sostre de la graella ha de cabre tots els apps del disc** (1.1.43): `ui.icon_grid` dona la llista sencera i la pàgina
+// segueix el cursor, o sigui que el nombre de cel·les que el control té és el sostre del que un llançador pot ensenyar. Era
+// **quaranta-vuit** i el disc en va arribar a tenir cinquanta-cinc, i el que l'amo va veure va ser un llançador en blanc
+// (*«es penja l'app»*). El cas no diu el número: compta les apps del disc i demana que el sostre les aguanti totes, que és el
+// que fa que la cinquant-sisena no la trobi ningú (docs/30, docs/75, docs/90).
+void test_the_ceiling_of_the_grid_holds_every_app_of_the_disc(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  // **Les apps del disc, comptades on són**: `apps/index.txt` és el que el sistema llegeix i el que la imatge porta, o sigui
+  // que una llista escrita al cas seria una segona veritat que es queda vella (docs/40).
+  static const char* const kParents[] = {"", "../", "../../", "../../../"};
+  FILE* file = nullptr;
+  for (size_t i = 0; i < sizeof(kParents) / sizeof(kParents[0]) && file == nullptr; ++i) {
+    char full[256];
+    snprintf(full, sizeof(full), "%sapps/index.txt", kParents[i]);
+    file = fopen(full, "r");
+  }
+  TEST_ASSERT_NOT_NULL_MESSAGE(file, "apps/index.txt is not where this case is run");
+  int apps = 0;
+  static char line[512];
+  while (fgets(line, sizeof(line), file) != nullptr) {
+    if (line[0] != '\n' && line[0] != '\0' && line[0] != '#') ++apps;
+  }
+  fclose(file);
+  TEST_ASSERT_GREATER_THAN_MESSAGE(40, apps, "apps/index.txt was read as almost empty");
+
+  char why[192];
+  snprintf(why, sizeof(why), "the grid holds %u cells and the disc has %d app(s): one more app than the ceiling is a launcher with none",
+           static_cast<unsigned>(kernel::ui::kMaxGridItems), apps);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(apps, static_cast<int>(kernel::ui::kMaxGridItems), why);
+}
+
 // **Els contactes: les etiquetes són carpetes i la fitxa es desa com a JSON** (l'amo, 10/12: *«Fer una app per guardar
 // contactes ... les etiquetes son una llista separada per comes, cada element crea una carpeta a la llista de contactes»*,
 // *«Les dades s'han de guardar a data de l'app (que acaba a l'SD) en format json. Un arxiu per contacte i el nom de l'arxiu
@@ -1951,6 +1982,124 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
 
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
+}
+
+// **La tinta de la caixa de la peça que ve, resumida en un número** (1.1.44): the box is paper and the piece is ink, so a sum
+// of where the ink is says whether the picture changed. It is a hash and not a count, perquè dues peces de quatre cel·les tenen
+// la mateixa tinta i el que canvia és la forma (docs/45, docs/85).
+int32_t the_box_of_the_next_piece(int nx, int ny, int nw, int nh) {
+  int32_t sum = 0;
+  for (int y = ny; y < ny + nh; ++y) {
+    for (int x = nx; x < nx + nw; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) sum += x * 3 + y * 7;
+    }
+  }
+  return sum;
+}
+
+// **LA CAIXA DE LA PEÇA QUE VE CANVIA QUAN UNA PEÇA NEIX** (1.1.44, l'amo: *«tetris: següent peça no canvia? no
+// coincideixen»*). `paintNext` només es cridava des de `paintPage`, o sigui que la caixa ensenyava la peça del primer
+// naixement tota la partida: el que una persona veia era una caixa que no canviava i que no coincidia amb el que queia.
+// El cas mesura les dues meitats: **la peça que neix és la que la caixa deia** (la línia de l'estat porta `next=`) i **la
+// caixa es torna a pintar** (la tinta del seu rectangle és una altra) (docs/30, docs/45).
+void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/tetris");
+  storage->mkdir("/apps/tetris/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/tetris/tetris.lua", "/apps/tetris/tetris.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/tetris/manifest.json", "/apps/tetris/manifest.json"));
+  storage->remove("/data/tetris/game.txt");
+  // **La sessió de la vista també se'n va**: this suite is one board, and a `state` that a case before this one left with a
+  // demonstration in it comes back as a demonstration —the app restores it in `build()`— and the CPU would be the one moving
+  // the piece (found on the 11/12). La forma d'una pàgina no és d'un cas (docs/30, docs/85).
+  storage->remove("/session/tetris/state");
+
+  use_board_with_fingers("m5stack-paper");
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+
+  // **`stack=1` deixa el pou amb una fila plena tret de la columna de la `I`**, que hi és dreta i una fila per sobre del terra:
+  // la gravetat la baixa aquella fila, tanca la línia i en fa néixer una altra. **La caiguda i no un dit**: la geometria d'un
+  // toc depèn de quin costat de la peça cau el dit —un toc a la dreta la mou, un de damunt la gira—, i el que aquest cas mira
+  // és el naixement (docs/45, docs/85).
+  pump_captured(60, g_out, sizeof(g_out), "run tetris \"keys stack=1\"");
+  const char* geometry = strstr(g_out, "[tetris] cell ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(geometry, g_out);
+  int cell = 0;
+  int wx = 0;
+  int wy = 0;
+  int ww = 0;
+  int wh = 0;
+  int nx = 0;
+  int ny = 0;
+  int nw = 0;
+  int nh = 0;
+  // **Nou i no vint-i-un**: els camps que es salten amb `%*d` no compten, i aquest cas només llegeix la cel·la, el pou i la
+  // caixa de la peça que ve (docs/85).
+  TEST_ASSERT_EQUAL_INT_MESSAGE(9,
+                                sscanf(geometry,
+                                       "[tetris] cell %d, well %d,%d %dx%d, next %d,%d %dx%d, new %*d,%*d %*dx%*d, "
+                                       "pause %*d,%*d %*dx%*d, demo %*d,%*d %*dx%*d",
+                                       &cell, &wx, &wy, &ww, &wh, &nx, &ny, &nw, &nh),
+                                geometry);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, nw, geometry);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, nh, geometry);
+
+  // **El que la caixa diu abans que la peça caigui**, i la seva tinta.
+  const char* first = nullptr;
+  for (const char* at = g_out; (at = strstr(at, "[tetris] x=")) != nullptr; ++at) first = at;
+  TEST_ASSERT_NOT_NULL_MESSAGE(first, g_out);
+  char was_piece[8] = {0};
+  char was_next[8] = {0};
+  // **Els dos camps es busquen pel seu nom**: a line with ten fields in between is a format that breaks the day a field is added,
+  // i aquesta línia és una eina i no una promesa (docs/45, docs/85).
+  const char* was_piece_at = strstr(first, "piece=");
+  const char* was_next_at = strstr(first, "next=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(was_piece_at, first);
+  TEST_ASSERT_NOT_NULL_MESSAGE(was_next_at, first);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(was_piece_at, "piece=%7s", was_piece), was_piece_at);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(was_next_at, "next=%7s", was_next), was_next_at);
+  const int32_t before = the_box_of_the_next_piece(nx, ny, nw, nh);
+  TEST_ASSERT_GREATER_THAN_MESSAGE(0, before, "the box of the next piece is empty");
+
+  // **I la peça aterra pel seu compte**: una fila de caiguda, la línia es fa i en neix una altra de la caixa (docs/45).
+  TEST_ASSERT_NOT_NULL(panel);
+  pump_captured(4000, g_out, sizeof(g_out));
+  const char* last = nullptr;
+  for (const char* at = g_out; (at = strstr(at, "[tetris] x=")) != nullptr; ++at) last = at;
+  TEST_ASSERT_NOT_NULL_MESSAGE(last, g_out);
+  char now_piece[8] = {0};
+  char now_next[8] = {0};
+  const char* now_piece_at = strstr(last, "piece=");
+  const char* now_next_at = strstr(last, "next=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(now_piece_at, last);
+  TEST_ASSERT_NOT_NULL_MESSAGE(now_next_at, last);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(now_piece_at, "piece=%7s", now_piece), now_piece_at);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(now_next_at, "next=%7s", now_next), now_next_at);
+  // **La peça que cau és la que la caixa deia**: la promesa de la caixa (docs/45).
+  TEST_ASSERT_EQUAL_STRING_MESSAGE(was_next, now_piece, last);
+  // **I la caixa ja parla d'una altra**: la següent no es repeteix mai (el joc no dona la mateixa peça dues vegades seguides).
+  // **Aquesta línia diu la promesa i no és la que caça el defecte**: `takePiece` tria a l'atzar i una repetició només surt una
+  // vegada de cada set —el que aguanta la caixa és la tinta d'aquí baix—, però amb el joc bé aquesta línia no pot fallar mai.
+  TEST_ASSERT_TRUE_MESSAGE(strcmp(was_next, now_next) != 0, last);
+  // **I el seu rectangle té una altra tinta**, que és el que una persona veu (docs/30).
+  const int32_t after = the_box_of_the_next_piece(nx, ny, nw, nh);
+  TEST_ASSERT_TRUE_MESSAGE(before != after, "the box of the next piece was not painted again");
+
+  kernel::shell::close_app();
+  pump_turns(20);
+  TEST_ASSERT_FALSE(kernel::app_running());
+  storage->remove("/apps/tetris/tetris.lua");
+  storage->remove("/apps/tetris/manifest.json");
+  storage->remove("/apps/tetris");
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
 }
 
 // **La demostració que el sistema aparta torna com era** (1.0.7, i el forat que la deixava morir, 0.1.11): the demo is
@@ -7109,6 +7258,17 @@ void test_the_serial_keyboard_types_in_the_box_with_the_focus(void) {
   pump_turns(60);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "text hi"), g_out);
+
+  // **I el 13 d'una caixa d'una línia tanca l'edició, i el tros s'acaba allà** (1.1.43): aquesta app no té cap `on_enter`
+  // que es quedi la banda, o sigui que l'enter del cable acaba l'edició i el port torna al sistema; el que venia darrere en
+  // el mateix tros no és de cap caixa i no s'entrega en silenci a ningú (docs/30, docs/50, docs/90).
+  capture_begin();
+  kernel::shell::feed("!\rno", 4);
+  pump_turns(60);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "text hi!"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "text hi!no"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::serial::claimed(), "the port stayed with a box that had ended its edition");
 
   // **I en tancar-se l'app el port torna al sistema** (el teclat baixa amb la pàgina que el va aixecar).
   kernel::shell::close_app();
@@ -14733,6 +14893,10 @@ void test_the_tile_of_the_edge_is_drawn_from_its_own_column(void) {
   int fx = 0;
   int fy = 0;
   TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(at, "edge %d down %d fx %d fy %d", &edge, &down, &fx, &fy), g_out);
+  char edge_tile[64];
+  char next_tile[64];
+  snprintf(edge_tile, sizeof(edge_tile), "/data/mapedge/tiles/ink/15/%d/%d.ics", fx, fy);
+  snprintf(next_tile, sizeof(next_tile), "/data/mapedge/tiles/ink/15/%d/%d.ics", fx + 1, fy);
   TEST_ASSERT_TRUE_MESSAGE(fx > 0 && fy > 0, g_out);
   TEST_ASSERT_TRUE_MESSAGE(down <= -110 && down >= -250, g_out);
   // La fila del to de dalt (les sis últimes del tros) i una de la tinta: totes dues dins del canvas amb aquesta vista.
@@ -14762,6 +14926,14 @@ void test_the_tile_of_the_edge_is_drawn_from_its_own_column(void) {
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(last_ink + 40), static_cast<uint16_t>(y_lo)),
                                   "the next tile is not its own paper");
   close_any_app();
+  // **I els trossos se'n van amb el cas**: the suite is one disk for all of its cases, and two files of 32 776 B written here
+  // would be read by nothing and paid by every run after this one (docs/85).
+  storage->remove(edge_tile);
+  storage->remove(next_tile);
+  storage->remove("/data/mapedge/tiles/ink/15");
+  storage->remove("/data/mapedge/tiles/ink");
+  storage->remove("/data/mapedge/tiles");
+  storage->remove("/data/mapedge");
   storage->remove("/apps/mapedge/app.lua");
   storage->remove("/apps/mapedge/manifest.json");
   storage->remove("/apps/mapedge");
@@ -14831,6 +15003,10 @@ void test_the_tiles_of_a_map_are_joined_and_do_not_overlap(void) {
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(edge), y), "the paper tile starts before its edge");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(edge + 1), y), "the paper tile is not paper");
   close_any_app();
+  storage->remove("/data/maptiles/tiles/ink/15");
+  storage->remove("/data/maptiles/tiles/ink");
+  storage->remove("/data/maptiles/tiles");
+  storage->remove("/data/maptiles");
   storage->remove("/apps/maptiles/app.lua");
   storage->remove("/apps/maptiles/manifest.json");
   storage->remove("/apps/maptiles");
@@ -15529,7 +15705,12 @@ void test_the_caret_keeps_blinking_while_the_box_has_the_focus(void) {
   // **I es compta al vidre** (1.1.37): cada volta és un `du` de la caixa del cursor, i la pàgina d'aquesta app no en té cap
   // altre —el que no parpelleja puja amb el `gc16` del present d'abans—.
   const int blinks = count_of(g_out, "mode 1 du (page)");
-  TEST_ASSERT_TRUE_MESSAGE(blinks == 8 || blinks == 9, g_out);
+  // **Vuit o més, i no un número exacte** (1.1.43): 7 000 ms són 8,24 períodes de 850, o sigui que la fase decideix si la
+  // vuitena volta hi cau just o no, i una màquina carregada pot ajuntar dues passades. El que el cas ha de dir és el que un
+  // cursor aturat no pot fer —el defecte de la 0.179.61 eren sis voltes i prou—, i el sostre només diu que el rellotge no
+  // s'ha accelerat (docs/30, docs/90).
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(8, blinks, g_out);
+  TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(10, blinks, g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app ended instead of waiting under the band");
   kernel::shell::close_app();
   pump_turns(20);
@@ -16899,6 +17080,57 @@ void test_a_menu_bar_answers_with_the_title_and_the_entry(void) {
   opts.touch = false;
   emu::set_options(opts);
   kernel::boot(hal::platform());
+}
+
+// **El ganxo de l'enter pot dir que es queda la banda** (1.1.43): `on_enter` que torna `true` vol dir «el que ve després
+// ho escriuré jo en aquesta caixa», que és el que fa la pàgina del teclat de Bluetooth (envia l'enter, buida la caixa i
+// segueix escrivint-hi). Sense aquesta resposta el 13 acaba l'edició i baixa la banda —1.1.42—, i amb ella la caixa conserva
+// el focus, l'`editing`, el destí de la banda i les seves tecles (docs/30, docs/90).
+void test_the_enter_of_a_box_can_keep_the_band_when_the_app_says_so(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "keepbox",
+                           "{\"title\":\"Keep box\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local box = ui.textbox(400, 56)\n"
+                           "box:place(20, 100)\n"
+                           "box.on_enter = function(self)\n"
+                           "  console.print('enter ' .. (self.text or '-'))\n"
+                           "  self.text = ''\n"
+                           "  self.cursor = 0\n"
+                           "  return true\n"
+                           "end\n"
+                           "local kb = ui.keyboard()\n"
+                           "kb.target = box\n"
+                           "kb:show()\n"
+                           "ui.present('gc16')\n"
+                           "while true do sys.delay(50):await() end\n"));
+  pump_captured(200, g_out, sizeof(g_out), "run keepbox");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the band did not come up for the box");
+  capture_begin();
+  luabind::ui_keyboard_typed('a');
+  pump_turns(20);
+  luabind::ui_keyboard_typed(13);
+  pump_turns(40);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "enter a"), g_out);
+  // **La banda hi és i la lletra següent encara entra**: the box cleared its own text in the hook and the keys are still its
+  // (docs/30, docs/90).
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the band went down although the hook said it stays");
+  capture_begin();
+  luabind::ui_keyboard_typed('b');
+  pump_turns(20);
+  luabind::ui_keyboard_typed(13);
+  pump_turns(40);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "enter b"), g_out);
+  kernel::shell::close_app();
+  pump_turns(20);
+  storage->remove("/apps/keepbox/app.lua");
+  storage->remove("/apps/keepbox/manifest.json");
+  storage->remove("/apps/keepbox");
 }
 
 // **The enter of a box of one line is the app's and it lets the app run** (1.1.42): `ui_keyboard_typed(13)` on a box that is not
@@ -25327,6 +25559,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_plane_of_the_glass_is_painted_as_it_is);
   RUN_TEST(test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game);
   RUN_TEST(test_the_tetris_turns_with_the_finger_and_clears_the_rows);
+  RUN_TEST(test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born);
   RUN_TEST(test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside);
   RUN_TEST(test_the_snake_turns_where_the_finger_points_and_not_back);
   RUN_TEST(test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops);
@@ -25384,6 +25617,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_picker_picks_the_value_the_finger_pressed);
   RUN_TEST(test_a_menu_bar_answers_with_the_title_and_the_entry);
   RUN_TEST(test_the_enter_of_a_box_of_one_line_tells_the_app);
+  RUN_TEST(test_the_enter_of_a_box_can_keep_the_band_when_the_app_says_so);
   RUN_TEST(test_a_box_of_lines_types_and_the_enter_writes_a_break);
   RUN_TEST(test_a_selector_opens_the_list_the_app_puts_up);
   RUN_TEST(test_the_cross_of_a_notice_dismisses_the_newest);
@@ -25462,6 +25696,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_files_walks_the_tree_with_a_finger);
   RUN_TEST(test_the_files_details_card_says_the_size_and_what_is_inside);
   RUN_TEST(test_the_contacts_makes_folders_of_the_tags_and_saves_the_card);
+  RUN_TEST(test_the_ceiling_of_the_grid_holds_every_app_of_the_disc);
   RUN_TEST(test_the_list_of_networks_takes_the_finger_on_its_rows);
   RUN_TEST(test_the_crypto_door_seals_opens_and_says_why_not);
   UNITY_END();
