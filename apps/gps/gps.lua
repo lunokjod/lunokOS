@@ -21,14 +21,19 @@
 local kLayout = 'v2'
 local kStateBytes = 256
 
-local MARGIN = 14
-local TITLE_H = 46
-local SUB_H = 22
-local GAP = 10
-local NOTE_H = 22
+-- **Les mides es trien en mil·límetres i després es fan píxels** (docs/93, i l'amo: *«fes la lletra de l'app GPS més gran, els botons
+-- són ridículament petits i hi ha text en gris i PETIT»*): aquesta pàgina tenia un marge d'1,5 mm, el subtítol i el peu a **escala 2**
+-- (una taca) en gris, els números a escala 3 en gris i un commutador de **4,8 mm**, que no és ni el mínim de 7 mm. Les tres mides que
+-- manen: **28 px de marge** (3 mm), **escala 4** per a qualsevol paraula que es llegisca (28 px de caixa alta, 3 mm) i **84 px de botó**
+-- (9 mm, que és el que un dit troba sense mirar) (docs/30, docs/90, docs/93).
+local MARGIN = 28
+local TITLE_H = 56             -- el títol a escala 5 (35 px) i el seu aire
+local SUB_H = 40               -- el subtítol a escala 4
+local GAP = 14                 -- 1,5 mm entre dos blocs
+local NOTE_H = 40              -- el peu a escala 4
 -- **El commutador del receptor** (1.0.12): una fila de botó per sobre del peu, perquè és una cosa que es prem i no una lectura
--- (docs/30, docs/45).
-local RECEIVER_H = 44
+-- (docs/30, docs/45). **9 mm**: 84 px i la paraula a escala 4 (docs/93).
+local RECEIVER_H = 84
 
 -- **Cada quant es torna a llegir el cel i cada quant es repinta** (0.192.63): el nucli llegeix el receptor a cada volta —no té cap
 -- interrupció per fer-ho millor—, o sigui que aquesta pàgina només ha de decidir quan dibuixa. **Un segon per als números i sis per al
@@ -38,8 +43,12 @@ local kReadMs = 1000
 local kNumbersMs = 2000
 local kSkyMs = 6000
 
+-- **On comença el `dop`**: the title is `GPS` and its letters end a hundred and twenty pixels in, o siga que el que queda a la dreta
+-- són tres-cents setanta-sis i `dop 0.9/1.2/1.5` en demana tres-cents seixanta (docs/93).
+local kDopX = 136
+
 local wid, hei = 540, 892
-local title, subtitle, sky_canvas, info_canvas, footer, receiver
+local title, dop_label, subtitle, sky_canvas, info_canvas, footer, receiver
 
 local state_block = nil
 
@@ -91,17 +100,23 @@ local function metres(value)
 end
 
 -- **La velocitat del pont és en metres per segon** i no en centímetres: `gps.info()` dona les distàncies en metres i el que una persona
--- llegeix és km/h, o sigui que el factor és 3,6 i prou (docs/30).
-local function kmh(m_s)
-  return string.format('%.1f km/h', (m_s or 0) * 3.6)
+-- llegeix és km/h, o siga que el factor és 3,6 i prou (docs/30).
+-- **I sense decimal quan ja és de tres xifres** (docs/93): `1500.0 m - 120.0 km/h` són vint-i-una lletres i la línia en té
+-- vint; `1.50 km - 120 km/h` diu el mateix i hi cap.
+local function kmh_short(m_s)
+  local v = (m_s or 0) * 3.6
+  if v >= 100 or v <= -100 then return string.format('%.0f km/h', v) end
+  return string.format('%.1f km/h', v)
 end
 
 -- **L'hora del cel, que és UTC**: es diu així i no es converteix, perquè una pàgina que ensenyi l'hora del satèl·lit com si fos la de
 -- la persona no deixaria veure si el rellotge de la placa va bé (docs/30, docs/60).
 local function sky_time(time)
   if time == nil or not time.valid then return 'no date from the sky' end
-  return string.format('%04d-%02d-%02d %02d:%02d:%02d UTC', time.year or 0, time.month or 0, time.day or 0, time.hour or 0,
-                       time.minute or 0, time.second or 0)
+  -- **La data curta, que a escala 4 és el que hi cap** (docs/93): `2026-11-26 13:30:08 UTC` són vint-i-tres lletres i la pàgina en
+  -- té vint; el dia i el mes i l'hora sencera diuen el mateix i hi cauen.
+  return string.format('%02d/%02d %02d:%02d:%02d UTC', time.day or 0, time.month or 0, time.hour or 0, time.minute or 0,
+                       time.second or 0)
 end
 
 -- **La qualitat de la posició, amb el nom que el receptor dona**: 0 és cap, 1 GPS, 2 diferencial, 4 RTK fix, 5 RTK flotant i 6
@@ -166,9 +181,13 @@ local kSkyRings = { 30, 60 }
 local function paint_the_sky(canvas)
   local box = canvas:caps()
   canvas:clear(15)
-  local scale = 3
+  -- **Els punts cardinals són text i es llegeixen** (docs/93): eren a escala 3 i en gris, o sigui que ni es veien ni es llegien.
+  local scale = 4
   local lh = ui.line_height(scale)
-  local radius = math.min(box.width, box.height) // 2 - lh - 8
+  -- **Les lletres van fora i el cercle deixa una línia d'aire a cada costat**: dins de l'anella les lletres es menjaven els satèl·lits
+  -- de l'horitzó —al vidre, la `N` damunt del 29 i la `E` damunt del 31—, i el que ha de quedar clar és on és el cel buit, no on és el
+  -- nord (docs/30, docs/93).
+  local radius = math.min(box.width, box.height) // 2 - lh - 6
   if radius < 40 then radius = 40 end
   local cx = box.width // 2
   local cy = box.height // 2
@@ -182,10 +201,10 @@ local function paint_the_sky(canvas)
   end
   canvas:line(cx - radius, cy, cx + radius, cy, ring_level)
   canvas:line(cx, cy - radius, cx, cy + radius, ring_level)
-  canvas:text(cx - ui.text_width('N', scale) // 2, cy - radius - lh - 2, 'N', scale, 8)
-  canvas:text(cx + radius + 4, cy - lh // 2, 'E', scale, 8)
-  canvas:text(cx - ui.text_width('S', scale) // 2, cy + radius + 2, 'S', scale, 8)
-  canvas:text(cx - radius - ui.text_width('W', scale) - 4, cy - lh // 2, 'W', scale, 8)
+  canvas:text(cx - ui.text_width('N', scale) // 2, cy - radius - lh - 2, 'N', scale, 0)
+  canvas:text(cx + radius + 8, cy - lh // 2, 'E', scale, 0)
+  canvas:text(cx - ui.text_width('S', scale) // 2, cy + radius + 2, 'S', scale, 0)
+  canvas:text(cx - radius - ui.text_width('W', scale) - 8, cy - lh // 2, 'W', scale, 0)
 
   -- **I els satèl·lits**: el punt és el número del satèl·lit, la mida diu si el receptor el compta per a la posició i el to la
   -- força del senyal —el negre és el que arriba fort i el gris el que amb prou feines es veu— (docs/30).
@@ -208,18 +227,18 @@ local function paint_the_sky(canvas)
     elseif snr >= 20 and snr < 35 then
       level = 3
     end
-    local size = one.used and 4 or 3
+    -- **El número del satèl·lit no hi és, i és una decisió** (docs/93): it was at scale 2 in grey —the owner's «text en gris i PETIT»—
+    -- and at the size a person can read, ten of them on a nineteen-millimetre circle are one blot on another. El que aquest mapa ha de
+    -- dir és **on el cel és buit**, i això ho diu el disc: el que compta per a la posició és ple amb un anell i el que no, menut, i el
+    -- to és la força del senyal. Els números voltes no deu trossos de lletra no diuen res que no diga la línia `GPS 6/10`.
+    local size = one.used and 9 or 6
     canvas:disc(x, y, size, level)
-    if one.used then canvas:circle(x, y, size + 1, 0) end
-    -- **El número del satèl·lit, a dues escales**: a una no es llegia i és el que una persona compara amb el que diu un altre receptor
-    -- (docs/30).
-    local words = string.format('%d', one.id or 0)
-    canvas:text(x - ui.text_width(words, 2) // 2, y - size - ui.line_height(2) - 1, words, 2, 8)
+    if one.used then canvas:circle(x, y, size + 2, 0) end
   end
 
   if #sky == 0 then
-    local words = powered() and 'no satellite in view' or 'the receiver is off'
-    canvas:text(cx - ui.text_width(words, scale) // 2, cy - lh // 2, words, scale, 8)
+    local words = powered() and 'no satellite' or 'receiver off'
+    canvas:text(cx - ui.text_width(words, scale) // 2, cy - lh // 2, words, scale, 0)
   end
 end
 
@@ -249,6 +268,24 @@ end
 -- aquí era a totes les frases— (docs/30, docs/90).
 local kSplit = ' - '
 
+-- **Una frase que no cap es parteix per paraules i no es fa menuda** (docs/93): a scale 4 this glass holds twenty letters, o siga que un
+-- text llarg —el motiu de no tenir posició, que és el que una persona ha de llegir— es reparteix en línies de la mida que es llig en
+-- comptes de baixar l'escala fins a la taca que l'amo va retraure.
+local function a_lines(text, wide)
+  local out, line = {}, ''
+  for word in tostring(text or ''):gmatch('%S+') do
+    local try = (line == '') and word or (line .. ' ' .. word)
+    if line ~= '' and ui.text_width(try, 4) > wide then
+      out[#out + 1] = line
+      line = word
+    else
+      line = try
+    end
+  end
+  if line ~= '' then out[#out + 1] = line end
+  return out
+end
+
 local function paint_the_numbers(canvas)
   local box = canvas:caps()
   canvas:clear(15)
@@ -258,7 +295,7 @@ local function paint_the_numbers(canvas)
   local fix = the_fix
 
   if fix == nil then
-    canvas:text(0, y, 'the receiver is off', a_scale_that_fits({ 'the receiver is off' }, box.width, 3), 8)
+    canvas:text(0, y, 'the receiver is off', a_scale_that_fits({ 'the receiver is off' }, box.width, 6), 0)
     return
   end
 
@@ -268,12 +305,12 @@ local function paint_the_numbers(canvas)
     -- sigui que la primera línia diu quina és. Abans la caixa deia «no position yet» als quatre casos, i qui mirava la pàgina amb el
     -- receptor apagat llegia els zero satèl·lits com un problema d'antena (docs/30, docs/50).
     local headline = 'no position yet'
-    local hint = 'the receiver has the sky and has not closed the circle yet'
+    local hint = 'the sky has not closed the circle'
     if not powered() then
       headline = 'the receiver is off'
-      hint = 'the switch at the bottom of this page opens the service'
+      hint = 'the switch below opens the service'
     elseif (fix.sentences or 0) == 0 then
-      headline = 'the module has not said anything'
+      headline = 'the module is silent'
       -- **I el que el mòdul ha dit de si mateix** (0.1.19): the driver knows whether the wire came up, at which rate the module
       -- answered and why it did not, i una pàgina que només diu «espera» fa endevinar el que el sistema ja sap. El vigilant del
       -- nucli torna a provar-ho sol cada mig minut, o sigui que aquesta línia també canvia tota sola (0.192.90, docs/30, docs/50).
@@ -282,7 +319,7 @@ local function paint_the_numbers(canvas)
       if why ~= '' then hint = hint .. ': ' .. why end
     elseif (fix.satellites_seen or 0) == 0 then
       headline = 'no satellite in view'
-      hint = 'the antenna sees nothing: the sky, the cable of the antenna, or the rail'
+      hint = 'the antenna sees nothing: the sky, the cable, or the rail'
     end
     -- **El motiu, també al registre** (0.1.11): the line is what a person with a cable reads and what a test can read, i una
     -- línia per canvi i no una per pintada —la caixa es torna a pintar cada pocs segons i el que no ha canviat no es diu (docs/30,
@@ -294,16 +331,16 @@ local function paint_the_numbers(canvas)
     local head = a_scale_that_fits({ headline }, box.width, 6)
     canvas:text(0, y, headline, head, 0)
     y = y + ui.line_height(head) + 8
-    local words = { hint }
+    -- **Mai per davall de l'escala 4 i mai en gris** (docs/93): the reason for having no position is the one line a person has to
+    -- read, i la que hi havia era d'escala 3 i nivell 8 — «text en gris i PETIT». El que no cap en una línia es parteix per paraules.
+    local words = a_lines(hint, box.width)
     if powered() then
-      words[#words + 1] = string.format('%d satellite(s) in view, %d sentence(s) read', fix.satellites_seen or 0,
-                                        fix.sentences or 0)
+      local more = a_lines(string.format('%d sats in view, %d sent', fix.satellites_seen or 0, fix.sentences or 0), box.width)
+      for i = 1, #more do words[#words + 1] = more[i] end
     end
-    local small = a_scale_that_fits(words, box.width, 3)
     for i = 1, #words do
-      local fitted = a_scale_that_fits({ words[i] }, box.width, small)
-      canvas:text(0, y, words[i], fitted, 8)
-      y = y + ui.line_height(fitted) + 4
+      canvas:text(0, y, words[i], 4, 0)
+      y = y + ui.line_height(4) + 4
     end
     return
   end
@@ -323,22 +360,20 @@ local function paint_the_numbers(canvas)
   -- **Una cosa per línia** (0.192.63): a l'escala que es llegeix de lluny, una línia només hi cap si diu tres o quatre coses, i el que
   -- es talla no és un detall sinó l'últim número de la fila. Cada línia és una pregunta —quant, com, amb què, quan— i així cap es perd
   -- (docs/30, docs/90).
+  -- **Tres línies i curtes, perquè a escala 4 només hi cap una vintena de lletres** (docs/93): a page read on a 4,7" glass holds twenty
+  -- characters at the size a person can read, o sigui que el que es diu es tria —l'hora curta i no el `AAAA-MM-DD`— i el que no hi cap
+  -- (el `dop`, l'edat de la posició) se'n va al subtítol, que és ample, o fora.
   local lines = {
-    string.format('%s%s%s', metres(fix.altitude), kSplit, kmh(fix.speed)),
+    string.format('%s%s%s', metres(fix.altitude), kSplit, kmh_short(fix.speed)),
     string.format('%s %0.1f deg', course_name(fix.course), fix.course or 0),
-    string.format('%s%s%d of %d', kQuality[fix.quality or 0] or 'quality ?', kSplit, fix.satellites_used or 0,
+    string.format('%s %d/%d', kQuality[fix.quality or 0] or 'quality ?', fix.satellites_used or 0,
                   fix.satellites_seen or 0),
-    sky_time(fix.time),
-    -- **La salut del cable, en una línia**: el canvas dels números no té set línies i la que deia quantes frases s'han llegit i la que
-    -- deia quan s'ha vist la posició es menjaven mitja pantalla per dir dues coses que cap a la mateixa pregunta (0.1.19, docs/30, docs/50).
-    string.format('%d sent, %d bad, %s', fix.sentences or 0, fix.bad_sentences or 0,
-                  (fix.ms_since_a_fix or 0) > 0 and string.format('%d s ago', (fix.ms_since_a_fix or 0) // 1000) or 'now'),
   }
-  local small = a_scale_that_fits(lines, box.width, 3)
+  -- **Totes les línies a la mateixa mida i en tinta, i la que no hi cap escurçada i no en gris** (docs/93).
+  local small = a_scale_that_fits(lines, box.width, 4)
   local lh = ui.line_height(small)
   for i = 1, #lines do
-    -- L'hora del cel va en negre i la resta en el gris de la informació (docs/30).
-    canvas:text(0, y, lines[i], small, (i == 6) and 0 or 8)
+    canvas:text(0, y, lines[i], small, 0)
     y = y + lh + 4
   end
 end
@@ -349,28 +384,31 @@ local function the_subtitle()
   local fix = the_fix
   if fix == nil or not powered() then return 'the receiver is off' end
   if fix.fix then
-    -- **Les tres dilucions, al subtítol** (0.1.19): they are the three numbers a person compares with another receiver, i el canvas
-    -- dels números no té lloc per a tres línies més; el subtítol és ample i és d'ells (docs/30, docs/50).
-    return string.format('the sky: %d of %d sats, dop %.1f/%.1f/%.1f', fix.satellites_used or 0, fix.satellites_seen or 0,
-                         fix.hdop or 0, fix.vdop or 0, fix.pdop or 0)
+    -- **L'hora del cel al subtítol** (0.1.19): it is a wide line and the glass has twenty letters at the size a person reads, o siga
+    -- que la data i l'hora hi cauen senceres i el canvas dels números es queda per a la posició (docs/30, docs/60, docs/93).
+    return sky_time(fix.time)
   end
-  if (fix.sentences or 0) == 0 then return 'waiting: the module has not spoken yet' end
-  return string.format('waiting for a position: %d satellite(s) in view', fix.satellites_seen or 0)
+  if (fix.sentences or 0) == 0 then return 'the module is silent' end
+  -- **Que no diga el mateix que la línia de davall** (docs/93): the count of satellites is one line below, in the numbers, i una pàgina
+  -- que ho diu dos cops gasta la meitat del poc que cap.
+  return 'waiting for a fix'
 end
 
 local function the_footer()
   local fix = the_fix
   local said
   if fix ~= nil and fix.synced_ms ~= nil then
-    said = string.format('clock from the sky: %d s ago', (fix.synced_ms or 0) // 1000)
+    said = string.format('%d s', (fix.synced_ms or 0) // 1000)
   elseif fix ~= nil and fix.fix then
-    said = 'clock from the sky: not yet'
+    said = 'not yet'
   else
-    said = 'clock from the sky: no position'
+    said = 'no position'
   end
   local ok, sync = pcall(cfg.gps_sync)
-  if ok and sync == true then return said .. ' - sync on' end
-  return said .. ' - sync off'
+  -- **Vint lletres a escala 4 i no més** (docs/93): el peu deia quaranta-dues i el sistema el tallava amb un `…` — «sky clock 2 s ago,
+  -- syn…» es veia al vidre.
+  if ok and sync == true then return 'clock ' .. said .. ', sync on' end
+  return 'clock ' .. said .. ', sync off'
 end
 
 -- **Les mides es calculen una vegada i les dues meitats les fan servir** (0.192.63): un canvas amb buffer **no es pot
@@ -381,10 +419,19 @@ local function sizes()
   local top = MARGIN + TITLE_H + SUB_H + GAP
   local switch_h = RECEIVER_H + GAP
   local room = hei - top - MARGIN - NOTE_H - GAP - switch_h
-  local sky_h = math.floor(room * 52 // 100)
-  if sky_h < 200 then sky_h = 200 end
-  local info_h = room - sky_h
-  if info_h < 120 then info_h = 120 end
+  -- **L'alçada dels números no es tria: és la que les seues línies demanen** (docs/30, docs/93): la posició a escala 6, les quatre
+  -- línies de sota a escala 4 i l'aire de cada una. Un canvas amb buffer no es pot redimensionar, o sigui que el que se li dona ha de
+  -- ser el definitiu; i el que el mapa del cel en rep és el que queda.
+  local head = 2 * ui.line_height(6) + 8     -- la posició, a escala 6
+  local rows = 3 * (ui.line_height(4) + 4)   -- i les tres línies que acompanyen la posició, a escala 4
+  local info_h = head + rows + 4
+  -- **L'aire entre el cel i els números es compta** (docs/93): abans el canvas dels números es menjava el `GAP` i la seua última línia
+  -- quedava davall del commutador — es va vore al vidre amb `143 sent, 0 bad` tocant el botó.
+  local sky_h = room - GAP - info_h
+  if sky_h < 200 then
+    sky_h = 200
+    info_h = room - GAP - sky_h
+  end
   return sky_h, info_h
 end
 
@@ -395,6 +442,12 @@ local function layout()
     title:place(MARGIN, y)
   end
   y = y + TITLE_H
+  if dop_label ~= nil then
+    -- **El `dop` a la dreta del títol**: the three dilutions are the number a person compares with another receiver, and the title row
+    -- has the half page empty; the canvas of the numbers, with the position this big, holds three lines and no more (docs/30, docs/93).
+    dop_label:resize(wid - MARGIN - kDopX, SUB_H)
+    dop_label:place(kDopX, MARGIN + 8)
+  end
   if subtitle ~= nil then
     subtitle:resize(wid - 2 * MARGIN, SUB_H)
     subtitle:place(MARGIN, y)
@@ -425,6 +478,17 @@ end
 local words_changed = false
 
 local function refresh_the_words()
+  if dop_label ~= nil then
+    local fix = the_fix
+    local said = ''
+    if fix ~= nil and fix.fix then
+      said = string.format('dop %.1f/%.1f/%.1f', fix.hdop or 0, fix.vdop or 0, fix.pdop or 0)
+    end
+    if said ~= dop_label.text then
+      dop_label.text = said
+      words_changed = true
+    end
+  end
   if subtitle ~= nil then
     local said = the_subtitle()
     if said ~= subtitle.text then
@@ -466,11 +530,20 @@ local function build()
     title.scale = 5
     title.align = 'left'
   end
+  dop_label = ui.label(wid - MARGIN - kDopX, SUB_H)
+  if dop_label ~= nil then
+    dop_label.scale = 4
+    dop_label.align = 'right'
+    dop_label.color = 0
+    dop_label.background = 15
+  end
   subtitle = ui.label(wid - 2 * MARGIN, SUB_H)
   if subtitle ~= nil then
-    subtitle.scale = 2
+    -- **Escala 4 i tinta** (docs/93): the subtitle was a scale-2 grey blot — 1,5 mm and a mid level, which is the «text en gris i
+    -- PETIT» the owner named. A word that is read is ink on paper and never below 2,5 mm of cap height.
+    subtitle.scale = 4
     subtitle.align = 'left'
-    subtitle.color = 8
+    subtitle.color = 0
     -- **El paper és opac**: una etiqueta que no pinta el seu fons deixa el text vell sota el nou (docs/30, docs/90).
     subtitle.background = 15
   end
@@ -479,9 +552,9 @@ local function build()
   info_canvas = ui.canvas(wid - 2 * MARGIN, info_h)
   footer = ui.label(wid - 2 * MARGIN, NOTE_H)
   if footer ~= nil then
-    footer.scale = 2
+    footer.scale = 4
     footer.align = 'left'
-    footer.color = 8
+    footer.color = 0
     footer.background = 15
   end
   -- **El commutador del receptor** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla … un botó com el del
@@ -492,7 +565,9 @@ local function build()
   if receiver ~= nil then
     receiver.background = 15
     receiver.border = 0
-    receiver.scale = 2
+    -- **La paraula del botó a escala 4** i el botó de 9 mm (docs/93): era un botó de 4,8 mm amb la lletra d'1,5 mm, o sigui que ni el
+    -- dit el trobava ni es podia llegir què fa.
+    receiver.scale = 4
     receiver.on_click = function()
       local want = not the_switch()
       local ok = pcall(cfg.gps, want)

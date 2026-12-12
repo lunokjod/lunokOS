@@ -19,8 +19,11 @@ namespace emu {
 
 // **Fins on pot arribar la brutícia d'un píxel** (0.200.59, l'amo: *«l'emulador exagera molt la brutícia»*): a nibble says
 // fifteen and a page with fifteen sixteenths of dirt is a page nobody can read, so a pixel that has been painted over and
-// over keeps a shadow of eight and no more. It is the cap of the model and not of a mode: a mode says how much it adds.
-const uint8_t kDirtMost = 8;
+// over keeps a shadow and no more. It is the cap of the model and not of a mode: a mode says how much it adds.
+// **Quatre i no vuit** (12/12, l'amo: *«...exagera massa els redibuixats i la brutícia. Ha de ser realista»*): the dirt counts
+// in the blend as `dirt >> 2` sixteenths, o sigui que vuit de brutícia eren dos setzens de rastre que no marxaven mai; amb
+// quatre, el pitjor píxel del vidre en guarda un i mig i el que es veu és un panell gastat i no una pàgina bruta (docs/85).
+const uint8_t kDirtMost = 4;
 
 struct InkMode {
   // How long the glass takes to move the ink of a paint, in milliseconds.

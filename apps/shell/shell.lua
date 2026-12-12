@@ -377,9 +377,22 @@ local function open_theme(index)
     words = the_orphans()
   end
   if #words == 0 then return end
-  local row = line(kBody) + 10
-  local w = math.min(view.width - 2 * kMargin, 360)
-  local h = (#words + 1) * row + 8
+  -- **La targeta es mesura amb les paraules que ha de dur i no amb un número escrit aquí** (11/12, trobat al vidre): the card
+  -- of a theme showed `cat h… C…` perquè l'app demanava una altura de la seua aritmètica —una línia de text més deu— i el
+  -- sistema posa un terra de cinquanta-dos píxels a una fila i una banda de títol a sobre, o sigui que hi cabien dues files i
+  -- el control repartia cinc mots en tres columnes i els hi tallava. L'altura és la de les files que el control dibuixarà i
+  -- l'amplada la del mot més llarg, que és el que fa que una paraula no es talli mai (docs/30, docs/90).
+  local widest = ui.text_width('Cancel', kBody)
+  for i = 1, #words do
+    local one = ui.text_width(words[i], kBody)
+    if one > widest then widest = one end
+  end
+  local w = math.min(view.width - 2 * kMargin, widest + 2 * 16 + 2 * 3 + 16)
+  -- **La fila d'una targeta és la lletra del sistema més vint, i mai menys de cinquanta-dos** (docs/90): the number is asked
+  -- and not written here, perquè la cara del disc fa una línia d'onze píxels per pas i la de cinc per set en fa set, o sigui
+  -- que la mateixa app vol una targeta diferent a cada banda si la mida es copia a mà.
+  local row = math.max(ui.line_height(kBody) + 20, 52)
+  local h = (#words + 1) * row + 2 * 16 + 4 + ui.line_height(kBody) + 12 + 16
   if h > view.height - 2 * kMargin then h = view.height - 2 * kMargin end
   theme = ui.menu(w, h)
   if theme == nil then return end

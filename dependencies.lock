@@ -23,5 +23,5 @@ dependencies:
       type: service
     version: 1.9.2
 manifest_hash: 5459a06c7c25667d205bf8dce8c82c2d1288e9338fd73b4ff7392d899bc9938f
-target: esp32s3
+target: esp32
 version: 1.0.0

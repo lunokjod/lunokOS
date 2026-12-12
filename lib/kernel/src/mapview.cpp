@@ -21,7 +21,9 @@
 
 #include "kernel/log.h"
 #include "kernel/meter.h"
+#include "kernel/net.h"
 #include "kernel/shell.h"
+#include "kernel/thumb.h"
 #include "kernel/ui.h"
 #include "kernel/vfs.h"
 #include "pal/pal.h"
@@ -103,6 +105,88 @@ struct Slot {
   uint32_t used = 0;
 };
 
+// **Un tros que la vista demana i que la cua encara deu** (12/12): el zoom, el tros i la vista en què es va encuar, que és el que
+// diu si encara és d'ara o d'una vista que ha marxat (docs/30).
+// **Sense valors de sèrie**: these two live in the block and are never built with a constructor —the whole `Queue` is cleared with a
+// `memset` and every `Pending` gets its four fields where it is made—, i un tipus amb inicialitzadors de membre no és agregat en
+// `gnu++11` ni es pot netejar amb `memset` (`-Wclass-memaccess`, mesurat al build de l'emulador) (docs/75).
+struct Pending {
+  uint32_t x;
+  uint32_t y;
+  uint32_t view;
+  uint8_t z;
+};
+
+// **El sostre de la cua**: la vista d'aquest vidre són dotze trossos i la seua corona trenta, o siga que seixanta-quatre és la vista,
+// la corona i el que queda d'una vista que ha marxat; més és memòria per a res (docs/30, docs/75).
+const uint16_t kQueueMost = 64;
+const uint8_t kFailedMost = 24;   // el que el servidor ha dit que no, i que no es torna a demanar en aquesta encesa
+const uint8_t kFailedCap = 16;    // "x/y@z" i prou, que és el que cap en un nom de tros
+const uint16_t kSaidCap = 160;    // el que la franja diu
+// **Una corona i prou** (12/12, l'amo: *«baixa-ho a 1 franja millor»*): és el *short-range look-ahead* que la política del servei
+// deixa, i el número no puja tot sol (docs/40).
+const uint8_t kLookAhead = 1;
+const uint32_t kDownloadMs = 12000;
+const uint32_t kWaitMs = 30000;   // el servidor que diu «prou» es creu
+const uint32_t kBusyMs = 3000;
+const uint32_t kSpaceMs = 5000;   // l'espai es pregunta cada cinc segons i no a cada torn: passejar per un FAT costa
+const uint64_t kFreeFloor = 512u * 1024u;
+const uint32_t kWarmMs = 500;
+
+// **Les capes del servidor** (11/12, l'amo: *«et vaig demanar que posessis les capes del servidor»*): three styles **that need no
+// key**, with their tone (`gamma` 3 darkens the ordinary map until it is readable on this glass; the topographic one is already dark
+// and asks 0.7) and their credit, which is what the licence obliges to say. A style that wants an account is not here: a map that
+// asks for a key does not open on the board (docs/30, docs/40).
+const Layer kKnownLayers[] = {
+    {"ink", "https://tile.openstreetmap.org/%d/%d/%d.png", 3.0f, "(c) OpenStreetMap contributors"},
+    {"hot", "https://a.tile.openstreetmap.fr/hot/%d/%d/%d.png", 3.0f, "(c) OpenStreetMap contributors, HOT"},
+    {"topo", "https://a.tile.opentopomap.org/%d/%d/%d.png", 0.7f,
+     "(c) OpenTopoMap (CC-BY-SA), (c) OpenStreetMap contributors"},
+};
+const uint8_t kKnownCount = static_cast<uint8_t>(sizeof(kKnownLayers) / sizeof(kKnownLayers[0]));
+
+// **La capa d'un nom**: the server's style when the name is one of them, and otherwise the ordinary map —a name the control does not
+// know is a folder somebody left on the card, and it is read with the tone and the credit of the plain map, which is what it was made
+// with (docs/30, docs/70).
+const Layer* a_layer(const char* name) {
+  if (name != nullptr && name[0] != '\0') {
+    for (uint8_t i = 0; i < kKnownCount; ++i) {
+      if (strcmp(kKnownLayers[i].name, name) == 0) return &kKnownLayers[i];
+    }
+  }
+  return &kKnownLayers[0];
+}
+
+// **El que la cua recorda entre torns**: la vista que va veure l'última vegada —per a saber si la persona s'ha mogut prou com per
+// a llençar el que hi havia—, l'espera que ha demanat el servidor, l'espai que el disc va dir fa un moment, el tros que té a l'aire
+// i la resposta que ha arribat. Viu al bloc i no a `.bss`, com els trossos (docs/30, docs/75).
+struct Queue {
+  uint16_t count;
+  uint16_t failed_count;
+  uint32_t generation;
+  uint32_t ring_generation;
+  uint32_t wait_ms;
+  uint32_t space_ms;
+  uint32_t warm_ms;
+  uint32_t asked_ms;
+  uint64_t space_free;
+  double lat;
+  double lon;
+  uint8_t zoom;
+  Pending current;   // el tros que és a l'aire, o l'últim de què s'ha parlat
+  bool watched;
+  bool space_known;
+  bool asking;
+  bool answered;
+  bool ok;
+  int16_t status;
+  float gamma;
+  char look[16];
+  char code[16];
+  char png[112];
+  char ics[112];
+};
+
 // **Els llibres del cau viuen amb els trossos i no a `.bss`** (1.1.33): the DRAM of the Paper is full to sixteen bytes
 // (docs/75) and the map of this control is the biggest thing the interpreter and the page brought in one go —the thirty
 // `Slot`s, the list of what is missing and the two rows of pixels of a street are five kilobytes of the scarcest memory of
@@ -113,6 +197,10 @@ Slot* g_slots = nullptr;
 Miss* g_miss = nullptr;
 int32_t* g_px = nullptr;
 int32_t* g_py = nullptr;
+Pending* g_queue = nullptr;   // els trossos que la vista deu, al bloc
+Queue* g_queue_state = nullptr;
+char* g_failed = nullptr;     // el que el servidor ha dit que no, al bloc
+char* g_said = nullptr;       // el que la franja ha de dir, al bloc
 uint8_t g_taken = 0;
 uint32_t g_tick = 0;
 // **El que el darrer dibuix ha trobat a faltar**, i de quin canvas era: l'app ho pregunta tot just després de dibuixar i no hi
@@ -584,6 +672,327 @@ void tile_folder(const View& view, char* out, size_t cap) {
 
 }  // namespace
 
+// ------------------------------------------------------------------ la cua dels trossos
+//
+// **La cua és del control i no de la pàgina** (12/12, l'amo: *«això ho ha de fer el control, no lua, lua només mostra un mapa i la
+// barra d'abaix. La resta es tot el controlUI map (les dades de la barra d'abaix s'obtenen del control)»*). El que la pàgina fa és
+// dir quina vista mira —una vegada per torn— i llegir els números que la franja diu; l'ordre, el sostre, l'expulsió del pitjor, la
+// corona del look-ahead, la targeta, la xarxa i la política del servei viuen ací, o siga que tots els mapes de totes les apps es
+// comporten igual (docs/30, docs/40, docs/70).
+
+namespace {
+
+// La vista que la cua mira en aquest torn: el centre projectat i el zoom, que és el que ordena l'espiral.
+struct Aim {
+  uint8_t zoom = 0;
+  double cx = 0;
+  double cy = 0;
+};
+
+uint32_t now_ms() { return static_cast<uint32_t>(pal::system().millis()); }
+
+void say(const char* words) {
+  if (g_said == nullptr) return;
+  snprintf(g_said, kSaidCap, "%s", (words != nullptr) ? words : "");
+}
+
+// **La clau d'un tros**: el que es compara per a no encuar-lo dos cops i per a recordar el que el servidor ha dit que no (docs/30).
+void key_of(uint8_t z, uint32_t x, uint32_t y, char* out, size_t cap) {
+  snprintf(out, cap, "%u/%u@%u", static_cast<unsigned>(x), static_cast<unsigned>(y), static_cast<unsigned>(z));
+}
+
+bool is_refused(uint8_t z, uint32_t x, uint32_t y) {
+  if (g_failed == nullptr) return false;
+  char key[kFailedCap];
+  key_of(z, x, y, key, sizeof(key));
+  for (uint16_t i = 0; i < g_queue_state->failed_count; ++i) {
+    if (strcmp(g_failed + static_cast<size_t>(i) * kFailedCap, key) == 0) return true;
+  }
+  return false;
+}
+
+// **Un «no» que no canviarà**: the server refused the tile or the card refused the file, and asking again in this run would be the
+// same answer. The oldest goes when the list is full, so a page that wanders the world does not fill the memory with names (docs/70).
+void note_refused(uint8_t z, uint32_t x, uint32_t y) {
+  if (g_failed == nullptr) return;
+  if (g_queue_state->failed_count >= kFailedMost) {
+    memmove(g_failed, g_failed + kFailedCap, static_cast<size_t>(kFailedMost - 1) * kFailedCap);
+    --g_queue_state->failed_count;
+  }
+  char key[kFailedCap];
+  key_of(z, x, y, key, sizeof(key));
+  snprintf(g_failed + static_cast<size_t>(g_queue_state->failed_count) * kFailedCap, kFailedCap, "%s", key);
+  ++g_queue_state->failed_count;
+}
+
+// **On és un tros en l'espiral**: la corona que l'envolta i la distància dins d'ella —el mig primer, el seu costat després i la
+// cantonada de la mateixa corona al final—, amb un tros d'un altre zoom al darrere de tot i un de la vista d'abans al darrere dels
+// d'ara però davant dels d'un altre zoom (docs/30).
+double rank_of(const Pending& one, const Aim& aim) {
+  const double dx = static_cast<double>(one.x) + 0.5 - aim.cx;
+  const double dy = static_cast<double>(one.y) + 0.5 - aim.cy;
+  const double ring = fmax(fabs(dx), fabs(dy));
+  const double zoom_now = (one.z == aim.zoom) ? 0.0 : 1e9;
+  const double view_now = (one.view == g_queue_state->generation) ? 0.0 : 1e6;
+  return zoom_now + view_now + ring * 1000.0 + dx * dx + dy * dy;
+}
+
+void queue_put(uint8_t z, uint32_t x, uint32_t y) {
+  if (g_queue == nullptr || g_queue_state == nullptr) return;
+  if (is_refused(z, x, y)) return;
+  Pending one;
+  one.x = x;
+  one.y = y;
+  one.z = z;
+  one.view = g_queue_state->generation;
+  for (uint16_t i = 0; i < g_queue_state->count; ++i) {
+    if (g_queue[i].x == x && g_queue[i].y == y && g_queue[i].z == z) {
+      g_queue[i].view = one.view;
+      return;
+    }
+  }
+  Aim aim;
+  aim.zoom = g_queue_state->zoom;
+  project(g_queue_state->lat, g_queue_state->lon, g_queue_state->zoom, aim.cx, aim.cy);
+  if (g_queue_state->count >= kQueueMost) {
+    // **La cua plena treu el pitjor si el nou és millor** (l'amo: *«si la cua està plena es treuen les menys prioritàries»*).
+    uint16_t worst = 0;
+    double worst_rank = rank_of(g_queue[0], aim);
+    for (uint16_t i = 1; i < g_queue_state->count; ++i) {
+      const double rank = rank_of(g_queue[i], aim);
+      if (rank > worst_rank) {
+        worst = i;
+        worst_rank = rank;
+      }
+    }
+    if (rank_of(one, aim) >= worst_rank) return;
+    g_queue[worst] = g_queue[g_queue_state->count - 1];
+    --g_queue_state->count;
+  }
+  g_queue[g_queue_state->count] = one;
+  ++g_queue_state->count;
+}
+
+// **El tros que toca ara**: the best of the queue, which is the one the finger is about to show. -1 when there is nothing to do.
+int16_t the_best(const Aim& aim) {
+  int16_t best = -1;
+  double best_rank = 0;
+  for (uint16_t i = 0; i < g_queue_state->count; ++i) {
+    const double rank = rank_of(g_queue[i], aim);
+    if (best < 0 || rank < best_rank) {
+      best = static_cast<int16_t>(i);
+      best_rank = rank;
+    }
+  }
+  return best;
+}
+
+// **El rectangle de trossos que el vidre pinta**, amb el que el dibuix ha trobat a faltar: el que la cua ha de deure és el que el
+// vidre demana i no el que una aritmètica diria (docs/30, docs/70).
+void seed_the_view(int16_t slot) {
+  if (!g_miss_there || g_miss_slot != static_cast<uint8_t>(slot)) return;
+  for (uint16_t i = 0; i < g_miss_count; ++i) queue_put(g_miss[i].z, g_miss[i].x, g_miss[i].y);
+}
+
+// **La corona del look-ahead**: the tiles around the view, once per view and only when the view itself is served, que és el que fa
+// que un dit curt trobe el mapa ja fet i el *short-range look-ahead* que la política del servei deixa (docs/40).
+void seed_the_ring(int16_t slot, const View& view) {
+  const ui::Canvas* canvas = ui::at(slot);
+  if (canvas == nullptr || canvas->width == 0 || canvas->height == 0) return;
+  if (g_queue_state->ring_generation == g_queue_state->generation) return;
+  g_queue_state->ring_generation = g_queue_state->generation;
+  const double wide = static_cast<double>(canvas->width) / kTileSide;
+  const double tall = static_cast<double>(canvas->height) / kTileSide;
+  double cx = 0;
+  double cy = 0;
+  project(view.lat, view.lon, view.zoom, cx, cy);
+  const int32_t side = static_cast<int32_t>(1ul << view.zoom);
+  const int32_t vx0 = static_cast<int32_t>(floor(cx - wide / 2.0));
+  const int32_t vx1 = static_cast<int32_t>(floor(cx + wide / 2.0));
+  const int32_t vy0 = static_cast<int32_t>(floor(cy - tall / 2.0));
+  const int32_t vy1 = static_cast<int32_t>(floor(cy + tall / 2.0));
+  for (int32_t ty = vy0 - kLookAhead; ty <= vy1 + kLookAhead; ++ty) {
+    if (ty < 0 || ty >= side) continue;
+    for (int32_t tx = vx0 - kLookAhead; tx <= vx1 + kLookAhead; ++tx) {
+      if (tx >= vx0 && tx <= vx1 && ty >= vy0 && ty <= vy1) continue;
+      int32_t col = tx % side;
+      if (col < 0) col += side;
+      queue_put(view.zoom, static_cast<uint32_t>(col), static_cast<uint32_t>(ty));
+    }
+  }
+}
+
+// **Si el tros que ha arribat és dins del que es veu** (12/12, l'amo: *«tinc la sensació que refresca massa, sobretot quan baixa
+// tiles fora de la vista»*): the ring around the view and the tiles of a view that has gone are fetched and packed like any other,
+// i el que hi ha al vidre no canvia ni un píxel quan arriben. Una pàgina que es repinta amb cada un d'ells paga un flaix de mig
+// segon per una cosa que no es veu, o siga que el torn només diu que n'ha arribat un quan la vista el demanava (docs/30, docs/85).
+bool in_the_view(const View& view, uint16_t w, uint16_t h, const Pending& one) {
+  if (one.z != view.zoom || w == 0 || h == 0) return false;
+  double cx = 0;
+  double cy = 0;
+  project(view.lat, view.lon, view.zoom, cx, cy);
+  const double wide = static_cast<double>(w) / kTileSide;
+  const double tall = static_cast<double>(h) / kTileSide;
+  const double left = cx - wide / 2.0;
+  const double top = cy - tall / 2.0;
+  const double right = left + wide;
+  const double bottom = top + tall;
+  // **El tros pot estar a l'altra banda de l'antimeridià**: la columna es prova en les tres voltes que pot caure dins del que es
+  // mira, que és el mateix que fa el dibuix amb `tx % side` (docs/30).
+  const int32_t side = static_cast<int32_t>(1ul << view.zoom);
+  int32_t col = static_cast<int32_t>(one.x) % side;
+  if (col < 0) col += side;
+  const double y0 = static_cast<double>(one.y);
+  if (y0 + 1.0 <= top || y0 >= bottom) return false;
+  for (int32_t turn = -1; turn <= 1; ++turn) {
+    const double x0 = static_cast<double>(col + turn * side);
+    if (x0 < right && x0 + 1.0 > left) return true;
+  }
+  return false;
+}
+
+// **Un tros que ha arribat, i si el vidre l'ha de pintar** (12/12): the tile of the ring and of a view that has gone is fetched in
+// silence and the glass owes nothing for it, o sigui que el que compta és només el que es veu (docs/30, docs/85).
+void note_the_tile(int16_t slot, const View& view, const Pending& one, Progress& out) {
+  const ui::Canvas* canvas = ui::at(slot);
+  if (canvas == nullptr) return;
+  if (!in_the_view(view, canvas->width, canvas->height, one)) return;
+  // **El tros es pinta quan arriba, i el vidre només deu la seua caixa** (1.1.64): the composition paints that tile and the layers
+  // over it —the street, the drop and the mark—, o sigui que el dany que queda és el rectangle del tros i el d'aquelles capes, i els
+  // onze trossos que ja hi eren no es toquen (docs/30, docs/50, docs/85).
+  uint16_t have = 0;
+  uint16_t needed = 0;
+  if (!draw(slot, view, have, needed, true, one.x, one.y)) return;
+  (void)have;
+  (void)needed;
+  out.arrived = true;
+}
+
+
+// **Els camins d'un tros** i les carpetes que hi porten: the card is the place and the app's ground is the door (docs/30, docs/70).
+void tile_paths(const View& view, const Pending& one, const char* look, char* dir, size_t dir_cap, char* png,
+                size_t png_cap, char* ics, size_t ics_cap) {
+  char folder[64];
+  tile_folder(view, folder, sizeof(folder));
+  snprintf(dir, dir_cap, "%s/%s/%u/%u", folder, look, static_cast<unsigned>(one.z), static_cast<unsigned>(one.x));
+  snprintf(png, png_cap, "%s/%u.png", dir, static_cast<unsigned>(one.y));
+  snprintf(ics, ics_cap, "%s/%u.ics", dir, static_cast<unsigned>(one.y));
+}
+
+// One folder and the ones above it, made on the way, which is what `fs.mkdir` does for a page (docs/70).
+void make_folders(const char* path) {
+  hal::IStorage* storage = nullptr;
+  char rel[128];
+  if (!vfs::resolve(path, storage, rel, sizeof(rel)) || storage == nullptr) return;
+  for (char* p = rel; *p != '\0'; ++p) {
+    if (*p != '/') continue;
+    *p = '\0';
+    if (rel[0] != '\0') {
+      hal::Stat there;
+      if (!storage->stat(rel, there)) (void)storage->mkdir(rel);
+    }
+    *p = '/';
+  }
+  hal::Stat there;
+  if (!storage->stat(rel, there)) (void)storage->mkdir(rel);
+}
+
+// **Un fitxer que el control ha escrit i ja no vol**: the PNG of a tile is the original of the format the glass reads, i el que s'ha
+// de quedar a la targeta és el que es llegeix per pintar (docs/46, docs/70).
+void take_the_file(const char* path) {
+  hal::IStorage* storage = nullptr;
+  char rel[128];
+  if (vfs::resolve(path, storage, rel, sizeof(rel)) && storage != nullptr) (void)storage->remove(rel);
+}
+
+// **La resposta de la xarxa, escrita per la tasca de la ràdio i llegida pel torn de després**: the file is already on the card when
+// this is called, o siga que una baixada no atura el dibuix de ningú (docs/30, docs/70).
+void an_answer(bool ok, const char* code, uint32_t count) {
+  (void)count;
+  if (g_queue_state == nullptr) return;
+  g_queue_state->answered = true;
+  g_queue_state->status = static_cast<int16_t>(net::http_status());
+  g_queue_state->ok = ok && g_queue_state->status == 200;
+  snprintf(g_queue_state->code, sizeof(g_queue_state->code), "%s", (code != nullptr) ? code : "");
+}
+
+// **Arranca un tros**: the disk first —what is already on the card is not asked twice, which is the policy of the service and plain
+// sense—, the room on the card, the folders, and then **one** page of the network (docs/40, docs/70). True vol dir que el tros ja
+// era a la targeta: no s'ha demanat res i el mapa el pot pintar ara mateix, que és el que fa que una vista que es torna a mirar
+// s'òmpliga en un segon en comptes de quedar-se amb forats (docs/30, docs/70).
+bool start_one(const View& view, const Pending& one, const char* look) {
+  char dir[96];
+  char png[112];
+  char ics[112];
+  tile_paths(view, one, look, dir, sizeof(dir), png, sizeof(png), ics, sizeof(ics));
+  const uint32_t now = now_ms();
+  Queue& q = *g_queue_state;
+  q.current = one;
+  q.asked_ms = now;
+  snprintf(q.png, sizeof(q.png), "%s", png);
+  snprintf(q.ics, sizeof(q.ics), "%s", ics);
+  // **El que ja és a la targeta no es demana mai més**: one stat and the tile is done, i així la corona del look-ahead no torna a
+  // baixar el que ja hi és (docs/40, docs/70).
+  hal::Stat there;
+  if (vfs::stat(ics, there) && there.type == hal::NodeType::kFile) {
+    say("");
+    return true;
+  }
+  // **L'espai es pregunta cada cinc segons i no a cada torn**: passejar per un FAT costa més que dibuixar el tros que s'està decidint
+  // si hi cap (docs/70).
+  if (now - q.space_ms >= kSpaceMs || !q.space_known) {
+    q.space_ms = now;
+    uint64_t total = 0;
+    if (vfs::space(dir, total, q.space_free)) q.space_known = true;
+  }
+  if (q.space_known && q.space_free < kFreeFloor) {
+    char words[kSaidCap];
+    snprintf(words, sizeof(words), "the disk is full: %u KB free, the tiles stop coming",
+             static_cast<unsigned>(q.space_free / 1024u));
+    say(words);
+    return false;
+  }
+  make_folders(dir);
+  take_the_file(png);
+  const Layer* style = a_layer(look);
+  q.gamma = style->gamma;
+  char url[128];
+  snprintf(url, sizeof(url), "%s", (style->url != nullptr) ? style->url : kKnownLayers[0].url);
+  char address[192];
+  snprintf(address, sizeof(address), url, static_cast<int>(one.z), static_cast<int>(one.x), static_cast<int>(one.y));
+  // **El tros que es demana es diu**: la franja ho ensenya mentre arriba, que és el que fa que una baixada llarga no semble morta.
+  char words[kSaidCap];
+  snprintf(words, sizeof(words), "getting %u/%u", static_cast<unsigned>(one.x), static_cast<unsigned>(one.y));
+  say(words);
+  // **El waiter és el d'aquesta cua i no el de ningú més**: the answer of a page belongs to whoever asked, and this one goes back to
+  // the queue in the turn of the radio (docs/30).
+  net::set_done(an_answer);
+  const luabind::NetRefuse started = net::http_download(address, png, kDownloadMs);
+  if (started != luabind::NetRefuse::kOk) {
+    // **Un «més tard» no és un «no»**: the radio is busy, the tile comes back in a moment; the one that never will be asked again is
+    // the one the card refused (docs/30).
+    if (started == luabind::NetRefuse::kBusy) {
+      q.wait_ms = now + kBusyMs;
+      say("the radio is busy: the tile comes back in a moment");
+      queue_put(one.z, one.x, one.y);
+    } else if (started == luabind::NetRefuse::kNoRadio) {
+      q.wait_ms = now + kWaitMs;
+      say("the Wi-Fi key of the panel is off: the map is the one on the disk");
+      queue_put(one.z, one.x, one.y);
+    } else {
+      note_refused(one.z, one.x, one.y);
+      snprintf(words, sizeof(words), "tile %u/%u: %s", static_cast<unsigned>(one.x), static_cast<unsigned>(one.y),
+               (started == luabind::NetRefuse::kTooBig) ? "the address does not fit" : "this board cannot ask for it");
+      say(words);
+    }
+    return false;
+  }
+  q.asking = true;
+  return false;
+}
+
+}  // namespace
+
 // ------------------------------------------------------------------ el món
 
 void project(double lat, double lon, uint8_t zoom, double& x, double& y) {
@@ -620,7 +1029,13 @@ bool cache_ready() {
   const size_t slots = static_cast<size_t>(kSlots) * sizeof(Slot);
   const size_t miss = static_cast<size_t>(kMostMissing) * sizeof(Miss);
   const size_t rows = 2u * static_cast<size_t>(kMostWay) * sizeof(int32_t);
-  const size_t wanted = tiles + slots + miss + rows;
+  // **I la cua, amb el que el servidor ha dit que no i el que la franja diu** (12/12): the queue, the refused tiles and the words
+  // are the same scarce thing and go in the same block (docs/30, docs/75).
+  const size_t queue = static_cast<size_t>(kQueueMost) * sizeof(Pending);
+  const size_t state = sizeof(Queue);
+  const size_t refused = static_cast<size_t>(kFailedMost) * kFailedCap;
+  const size_t said = kSaidCap;
+  const size_t wanted = tiles + slots + miss + rows + queue + state + refused + said;
   meter::Scope scope(meter::kExtraAlloc);
   uint8_t* block = static_cast<uint8_t*>(pal::extra_memory().allocate(wanted, true));
   if (block == nullptr) {
@@ -637,6 +1052,13 @@ bool cache_ready() {
   g_miss = reinterpret_cast<Miss*>(block + tiles + slots);
   g_px = reinterpret_cast<int32_t*>(block + tiles + slots + miss);
   g_py = g_px + kMostWay;
+  uint8_t* after = block + tiles + slots + miss + rows;
+  g_queue = reinterpret_cast<Pending*>(after);
+  g_queue_state = reinterpret_cast<Queue*>(after + queue);
+  g_failed = reinterpret_cast<char*>(after + queue + state);
+  g_said = g_failed + refused;
+  memset(g_queue_state, 0, sizeof(Queue));
+  g_said[0] = '\0';
   for (uint8_t i = 0; i < kSlots; ++i) {
     g_slots[i].path[0] = '\0';
     g_slots[i].used = 0;
@@ -651,6 +1073,9 @@ bool cache_ready() {
 uint8_t cache_tiles() { return g_taken; }
 
 void cache_forget() {
+  // **El que s'està demanant també marxa**: a page that has changed what it looks at does not want the tiles of the view before
+  // (docs/30, docs/40).
+  queue_forget();
   if (g_slots == nullptr) return;
   for (uint8_t i = 0; i < kSlots; ++i) {
     g_slots[i].path[0] = '\0';
@@ -662,7 +1087,8 @@ void cache_forget() {
 
 // ------------------------------------------------------------------ el dibuix
 
-bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed) {
+bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed, bool one_tile, uint32_t one_x,
+          uint32_t one_y) {
   const ui::Canvas* canvas = ui::at(slot);
   if (canvas == nullptr || !canvas->in_use) return false;
   const uint16_t w = canvas->width;
@@ -673,7 +1099,11 @@ bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed) {
   g_miss_slot = static_cast<uint8_t>(slot);
   g_miss_there = true;
   g_miss_count = 0;
-  ui::canvas_clear(slot, 15, nullptr);
+  // **El paper no es renta quan el que canvia és un tros** (1.1.64, l'amo: *«continuo veient redibuixats estranys al control UI
+  // Map»*): a whole clear is a whole map owed, i el que ha canviat és una caixa. Amb `only` el canvas es queda el que ja tenia, es
+  // torna a pintar el tros que ha arribat i les capes de sobre —que és el que fa que la línia del carrer no quede a punts—, i el que
+  // el vidre deu és només la seua caixa (docs/30, docs/50, docs/85).
+  if (!one_tile) ui::canvas_clear(slot, 15, nullptr);
 
   char folder[64];
   tile_folder(view, folder, sizeof(folder));
@@ -703,9 +1133,11 @@ bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed) {
       const int32_t py = static_cast<int32_t>(floor((ty - top) * kTileSide + 0.5));
       ++needed;
       const uint8_t* bits = tile_bits(folder, view.look, view.zoom, static_cast<uint32_t>(col), static_cast<uint32_t>(ty));
+      const bool paint = !one_tile || (static_cast<uint32_t>(col) == one_x && static_cast<uint32_t>(ty) == one_y);
       if (bits != nullptr &&
-          ui::canvas_bitmap(slot, static_cast<int16_t>(px), static_cast<int16_t>(py), kTileSide, kTileSide, bits,
-                            kTileStride, nullptr, false)) {
+          (paint ? ui::canvas_bitmap(slot, static_cast<int16_t>(px), static_cast<int16_t>(py), kTileSide, kTileSide, bits,
+                                     kTileStride, nullptr, false)
+                 : true)) {
         ++have;
       } else {
         // **Un tros que ve es veu com un tros que ve** i no com un forat: un requadre clar i prou (docs/30). **Els trossos de la vora
@@ -726,7 +1158,7 @@ bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed) {
         }
         if (rx + rw > static_cast<int32_t>(w)) rw = static_cast<int32_t>(w) - rx;
         if (ry + rh > static_cast<int32_t>(h)) rh = static_cast<int32_t>(h) - ry;
-        if (rw > 0 && rh > 0) {
+        if (rw > 0 && rh > 0 && paint) {
           ui::canvas_fill_rect(slot, static_cast<uint16_t>(rx), static_cast<uint16_t>(ry), static_cast<uint16_t>(rw),
                                static_cast<uint16_t>(rh), 13, nullptr);
         }
@@ -766,7 +1198,12 @@ bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed) {
     paint_lens(slot, boxes.lens);
     paint_found(slot, boxes.results);
   }
-  if (view.credit) paint_credit(slot, room, view.credit ? "(c) OpenStreetMap contributors" : nullptr);
+  // **El crèdit el diu la capa**: each style of tiles is somebody's drawing with its own licence, o sigui que el text ve de l'app
+  // i el del mapa corrent és el que queda quan no en diu cap (docs/30, docs/40).
+  const char* made_by = (view.credit_text != nullptr && view.credit_text[0] != '\0')
+                           ? view.credit_text
+                           : a_layer(view.look)->credit;
+  if (view.credit) paint_credit(slot, room, made_by);
   return true;
 }
 
@@ -881,6 +1318,204 @@ void zoom(int16_t slot, const View& view, int8_t steps, double& lat, double& lon
   lat = view.lat;
   lon = view.lon;
   (void)the_metres;
+}
+
+
+// ------------------------------------------------------------------ el torn de la cua
+
+bool pump(int16_t slot, const View& view, Progress& out) {
+  out = Progress();
+  if (!cache_ready() || g_queue == nullptr || g_queue_state == nullptr) return false;
+  const ui::Canvas* canvas = ui::at(slot);
+  if (canvas == nullptr || !canvas->in_use || canvas->width == 0 || canvas->height == 0) return false;
+  Queue& q = *g_queue_state;
+  const char* look = (view.look != nullptr && view.look[0] != '\0') ? view.look : "ink";
+  Aim aim;
+  aim.zoom = view.zoom;
+  project(view.lat, view.lon, view.zoom, aim.cx, aim.cy);
+  const uint32_t now = now_ms();
+
+  // **Una vista que ha canviat deixa de demanar el que ja no es mira** (docs/40): a les capes, al zoom o a un moviment de més d'una
+  // pantalla, la cua es buida i torna a començar pel mig d'ara — el que queda d'una vista que ha marxat no es baixa mai.
+  bool another = !q.watched;
+  // **La capa es compara pel que la cua té desat**: a name longer than the copy is the same layer while its head is, i no pas una capa
+  // nova a cada torn, que buidaria la cua cada vegada (docs/30).
+  if (!another && (q.zoom != view.zoom || strncmp(q.look, look, sizeof(q.look) - 1) != 0)) another = true;
+  if (!another) {
+    double was_x = 0;
+    double was_y = 0;
+    project(q.lat, q.lon, view.zoom, was_x, was_y);
+    const double wide = static_cast<double>(canvas->width) / kTileSide;
+    const double tall = static_cast<double>(canvas->height) / kTileSide;
+    another = (fabs(aim.cx - was_x) > wide) || (fabs(aim.cy - was_y) > tall);
+  }
+  if (another) {
+    q.count = 0;
+    q.ring_generation = 0;
+    ++q.generation;
+    q.watched = true;
+    q.lat = view.lat;
+    q.lon = view.lon;
+    q.zoom = view.zoom;
+    snprintf(q.look, sizeof(q.look), "%s", look);
+  }
+
+  // **La resposta del torn d'abans**: the page of the radio arrives with the file already on the card, i el que queda és convertir-lo
+  // al format del vidre, dir-ho, i tornar a la cua el que s'ha de tornar (docs/30, docs/46, docs/70).
+  if (q.answered) {
+    q.answered = false;
+    q.asking = false;
+    char words[kSaidCap];
+    bool later = false;
+    if (q.ok) {
+      // **El sistema el converteix i la pàgina no el toca** (`pack_the_picture`, 1.0.10): la foto surt de la targeta com el dibuix que
+      // el vidre ja pren, i el PNG se'n va, perquè el que s'ha de quedar al disc és el que es llegeix per pintar (docs/46, docs/70).
+      char note[96];
+      const char* why = nullptr;
+      const bool packed = thumb::pack_the_picture(q.png, static_cast<int32_t>(kTileSide), q.ics, q.gamma, note,
+                                                  sizeof(note), why);
+      take_the_file(q.png);
+      if (packed) {
+        // **I només conta si el tros era de la vista** (12/12): the ones of the ring and of a view that has gone are fetched in
+        // silence, i una pàgina que es repinta amb ells gasta el panell en una cosa que no es veu. **I la seua caixa és el que el
+        // vidre deu**: el dibuix es compon sencer i el que es pinta és el tros que ha canviat (docs/30, docs/85).
+        note_the_tile(slot, view, q.current, out);
+        say("");
+      } else {
+        note_refused(q.current.z, q.current.x, q.current.y);
+        snprintf(words, sizeof(words), "tile %u/%u did not convert: %s", static_cast<unsigned>(q.current.x),
+                 static_cast<unsigned>(q.current.y), (why != nullptr) ? why : "the picture is not one");
+        say(words);
+      }
+    } else if (q.status == 403 || q.status == 429) {
+      // **El servidor que diu «prou» es creu**: whoever uses the tiles of the OpenStreetMap has a deal, and the one that breaks it
+      // leaves everybody without a map (docs/40).
+      q.wait_ms = now + kWaitMs;
+      snprintf(words, sizeof(words), "the tile server said %d: waiting before asking again", static_cast<int>(q.status));
+      say(words);
+      later = true;
+      take_the_file(q.png);
+    } else if (q.status != 0) {
+      note_refused(q.current.z, q.current.x, q.current.y);
+      snprintf(words, sizeof(words), "tile %u/%u: the server said %d", static_cast<unsigned>(q.current.x),
+               static_cast<unsigned>(q.current.y), static_cast<int>(q.status));
+      say(words);
+      take_the_file(q.png);
+    } else {
+      // **Un «més tard» no és un «no»** (docs/30): the radio can come up while the page is open, a busy radio is busy for a moment
+      // and a full card can be emptied — none of the three is a tile that will never arrive.
+      const char* code = q.code;
+      take_the_file(q.png);
+      if (strcmp(code, "E_BUSY") == 0) {
+        q.wait_ms = now + kBusyMs;
+        say("the radio is busy: the tile comes back in a moment");
+        later = true;
+      } else if (strcmp(code, "E_NOSPC") == 0) {
+        q.wait_ms = now + kWaitMs;
+        say("there is no room for the tile: the disk is full");
+        later = true;
+      } else if (strcmp(code, "E_NORADIO") == 0) {
+        q.wait_ms = now + kWaitMs;
+        say("the Wi-Fi key of the panel is off: the map is the one on the disk");
+        later = true;
+      } else if (strcmp(code, "E_NONET") == 0 || strcmp(code, "E_TIMEOUT") == 0 || strcmp(code, "E_TLS") == 0) {
+        q.wait_ms = now + kWaitMs;
+        snprintf(words, sizeof(words), "no network (%s): the map is the one on the disk", code);
+        say(words);
+        later = true;
+      } else {
+        note_refused(q.current.z, q.current.x, q.current.y);
+        snprintf(words, sizeof(words), "tile %u/%u: %s", static_cast<unsigned>(q.current.x),
+                 static_cast<unsigned>(q.current.y), (code[0] != '\0') ? code : "the page did not come");
+        say(words);
+      }
+    }
+    if (later) queue_put(q.current.z, q.current.x, q.current.y);
+  }
+
+  // **El que el dibuix ha trobat a faltar**, i la corona quan la vista ja està servida (docs/30, docs/40): això es fa **abans** de
+  // mirar la ràdio, perquè uns trossos que s'esperen es diguen a la franja encara que la xarxa estiga ocupada o el tros de torn no isca.
+  seed_the_view(slot);
+  if (g_miss_there && g_miss_slot == static_cast<uint8_t>(slot) && g_miss_count == 0) seed_the_ring(slot, view);
+  out.pending = q.count;
+  out.x = q.current.x;
+  out.y = q.current.y;
+  out.z = q.current.z;
+  out.said = (g_said[0] != '\0') ? g_said : nullptr;
+  if (q.asking) {
+    if (now - q.asked_ms > kDownloadMs + 2000) {
+      // **El que no ha contestat torna a la cua**: una resposta que no arriba —la pàgina s'ha tancat i la ràdio ha deixat anar la
+      // feina— no pot deixar la cua parada per sempre (docs/30, docs/70).
+      q.asking = false;
+      queue_put(q.current.z, q.current.x, q.current.y);
+    } else {
+      return true;
+    }
+  }
+  // **Una connexió a la vegada**: the radio of this board carries one page, i el mapa espera el seu torn com tothom (docs/30, docs/40).
+  if (net::busy()) return true;
+  if (now < q.wait_ms) return true;
+  const int16_t best = the_best(aim);
+  if (best >= 0) {
+    const Pending one = g_queue[best];
+    g_queue[best] = g_queue[q.count - 1];
+    --q.count;
+    out.pending = q.count;
+    const bool already = start_one(view, one, look);
+    // **Un tros que ja és a la targeta ha arribat**: no hi ha hagut cap descàrrega i el mapa el pot pintar ara, que és el que fa que
+    // una vista mirada abans s'òmpliga sense forats i sense esperar la xarxa (docs/30, docs/70).
+    if (already) note_the_tile(slot, view, one, out);
+    out.x = one.x;
+    out.y = one.y;
+    out.z = one.z;
+    out.said = (g_said[0] != '\0') ? g_said : nullptr;
+    return true;
+  }
+  // **El que ja és a la targeta s'endú a la memòria de poc a poc**: a tile every half second, which is a read of the card in a moment
+  // nobody is waiting and what makes a pan a copy of the PSRAM instead of twelve reads (docs/30, docs/75).
+  if (now - q.warm_ms >= kWarmMs) {
+    q.warm_ms = now;
+    out.warmed = warm(slot, view);
+  }
+  return true;
+}
+
+uint8_t layers(Layer* out, uint8_t capacity) {
+  if (out == nullptr) return kKnownCount;
+  uint8_t count = 0;
+  for (uint8_t i = 0; i < kKnownCount && count < capacity; ++i) out[count++] = kKnownLayers[i];
+  return count;
+}
+
+bool layer(const char* name, Layer& out) {
+  if (name == nullptr || name[0] == '\0') return false;
+  for (uint8_t i = 0; i < kKnownCount; ++i) {
+    if (strcmp(kKnownLayers[i].name, name) == 0) {
+      out = kKnownLayers[i];
+      return true;
+    }
+  }
+  return false;
+}
+
+// **El dibuix sencer**: what a page asks for with `map:draw()`, que és el que ha de fer quan la vista canvia o quan es mou allò que
+// es pinta a sobre del mapa (docs/30).
+bool draw_all(int16_t slot, const View& view, uint16_t& have, uint16_t& needed) {
+  return draw(slot, view, have, needed, false, 0, 0);
+}
+
+void queue_forget() {
+  if (g_queue_state == nullptr) return;
+  g_queue_state->count = 0;
+  g_queue_state->failed_count = 0;
+  g_queue_state->ring_generation = 0;
+  g_queue_state->wait_ms = 0;
+  g_queue_state->watched = false;
+  // **El tros que era a l'aire ja no és de ningú**: the answer of the radio that arrives later finds a queue that has moved on, and the
+  // next pump starts its own request (docs/30, docs/70).
+  g_queue_state->asking = false;
+  ++g_queue_state->generation;
+  if (g_said != nullptr) g_said[0] = '\0';
 }
 
 }  // namespace mapview

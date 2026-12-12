@@ -3500,6 +3500,63 @@ void test_a_menu_hides_the_options_the_app_cannot_do() {
 // and a long word gets the whole card to itself. **The value the finger asks for is the value the paint put under it**, a
 // card of one page has no keys at all, and a page of 0 is the page the chosen value is on, which is what a card that opens
 // on its own value needs (docs/30, docs/90).
+// **Una targeta de poques tries les posa en una columna** (1.1.50, l'amo: *«els combobox no son així com els fas. Corretgeix el
+// control UI»*): the columns of a card were the width of the longest word and nothing else, o sigui que tres números curts
+// («12», «24», «36» d'un marge, d'un cos de lletra) sortien en una fila i un desplegable no podia ser una llista. El que mana
+// ara és l'altura: si totes les tries hi caben una sota l'altra, una columna.
+void test_a_card_of_three_short_values_is_one_column() {
+  fresh_view();
+  int16_t card = -1;
+  TEST_ASSERT_TRUE(ui::create(400, 240, 0, false, card));
+  TEST_ASSERT_TRUE(ui::place(card, 0, 0));
+
+  const char* values[3] = {"12", "24", "36"};
+  TEST_ASSERT_TRUE(ui::picker_draw(card, "Margin", values, 3, 2, 0, 0, 8, 15, 4, false));
+  const ui::PickerPages pages = ui::picker_pages(card, "Margin", values, 3, 2, 0, 4);
+  // **Tres tries, tres files**: ni una columna de tres amunt ni dues de dues, que és el que feia abans.
+  TEST_ASSERT_EQUAL_UINT8(3, pages.rows);
+  TEST_ASSERT_EQUAL_UINT8(1, pages.pages);
+
+  // **I el dit arriba a cada fila, que és el que fa que el desplegable servisca**: the middle one is the value of the field.
+  const int32_t from = (240 - static_cast<int32_t>(pages.rows) * 52) / 2;
+  (void)from;
+  bool touched[3] = {false, false, false};
+  for (int32_t y = 0; y < 240; ++y) {
+    const uint8_t hit = ui::picker_hit(card, "Margin", values, 3, 1, 1, 40, y);
+    if (hit >= 1 && hit <= 3) touched[hit - 1] = true;
+  }
+  TEST_ASSERT_TRUE(touched[0]);
+  TEST_ASSERT_TRUE(touched[1]);
+  TEST_ASSERT_TRUE(touched[2]);
+}
+
+// **Una targeta neteja el paper que tapa** (11/12, trobat al vidre): a card is drawn over what the page had —a line of help,
+// the fields under it— and the pass it painted itself with was the quick one, o sigui que quasi un terç del que hi havia es
+// quedava: el cos de la targeta sortia gris i les paraules de sota s'hi llegien a través (vist al rellotge, a l'agenda i al
+// tauler de la vida). La targeta diu quina tinta és, i la seua passada és de les que deixen cada nivell on toca.
+void test_a_card_wipes_the_paper_it_covers(void) {
+  fresh_view();
+  TEST_ASSERT_TRUE(glass().set_ink(true));
+  // A black bar across where the card is going to land, painted clean so that the glass really shows it.
+  TEST_ASSERT_TRUE(ui::canvas_fill_rect(0, 20, 20, 500, 400, 0, "gc16"));
+  TEST_ASSERT_TRUE(ui::present());
+  wait_ms(500);
+  TEST_ASSERT_EQUAL_UINT8(0, glass().shown_at(250, 120));
+
+  int16_t card = -1;
+  TEST_ASSERT_TRUE(ui::create(300, 200, 0, false, card));
+  TEST_ASSERT_TRUE(ui::place(card, 40, 40));
+  const ui::MenuOption two[2] = {{"Hide", "", false, false}, {"Back", "", false, false}};
+  TEST_ASSERT_TRUE(ui::menu_draw(card, "", two, 2, 1, 0, 8, 15, 2, false));
+  TEST_ASSERT_TRUE(ui::present());
+  wait_ms(500);
+  // **La passada és de les que netegen**: a quick one would have kept the black bar at a third of its ink under the card.
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(hal::UpdateMode::kGl16), static_cast<int>(glass().last_mode()));
+  TEST_ASSERT_EQUAL_UINT8(15, glass().level_at(250, 120));
+  TEST_ASSERT_EQUAL_UINT8(15, glass().shown_at(250, 120));
+  ui::release(card);
+}
+
 void test_a_picker_lays_its_values_in_columns() {
   fresh_view();
   int16_t card = -1;
@@ -5003,6 +5060,8 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_day_with_something_wears_a_dot_under_its_number);
   RUN_TEST(test_a_menu_hides_the_options_the_app_cannot_do);
   RUN_TEST(test_a_picker_lays_its_values_in_columns);
+  RUN_TEST(test_a_card_of_three_short_values_is_one_column);
+  RUN_TEST(test_a_card_wipes_the_paper_it_covers);
   RUN_TEST(test_a_bar_of_menus_hangs_the_menu_under_its_word);
   RUN_TEST(test_a_box_paints_its_text_and_not_the_one_before_it);
   RUN_TEST(test_the_caret_of_a_box_of_lines_is_at_the_cursor_and_not_at_the_end_of_the_row);

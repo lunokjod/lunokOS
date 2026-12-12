@@ -59,6 +59,10 @@ CONFIG_COMPILER_CXX_RTTI=
 # `LFN_HEAP` i `LFN_STACK`—, o sigui que no existeix cap línia `CONFIG_FATFS_LONG_FILENAMES=y` enlloc: la línia de sota
 # **és** el seu «sí», amb la memòria del nom a la pila i no al heap (docs/70).
 CONFIG_FATFS_LFN_STACK=y
+# **L'API del disc en UTF-8** (1.1.71): les pàgines d'aquest sistema són Latin-1 i el disc de l'IDF parla UTF-8, o sigui que
+# el backend del SD converteix el nom en els dos sentits i els accents de la targeta es veuen (docs/70).
+CONFIG_FATFS_API_ENCODING_UTF_8=y
+
 
 # La taula de particions és la de l'entorn d'Arduino d'aquesta placa
 CONFIG_PARTITION_TABLE_CUSTOM=y

@@ -27,10 +27,16 @@ const uint32_t kStretchUs = 40;
 // **Quanta brutícia compta, i fins on pot enfosquir una passada ràpida** (0.200.59, l'amo: *«l'emulador exagera molt la
 // brutícia»*): the dirt of a pixel was added to the keep of the paint whole and up to six sixteenths, o sigui que un `du`
 // sobre una cara que havia estat negra en podia conservar **onze setzens** —més de dos terços—, i una passada ràpida que
-// deixa dos terços de la imatge de sota no és cap passada ràpida. The dirt counts for **three** sixteenths and no quick
-// paint keeps more than ten: el fantasma hi és i es veu, que és el que el model ha de dir, i no s'empassa la pàgina (docs/85).
-const uint16_t kDirtCapOf16 = 3;
-const uint16_t kKeepCapOf16 = 10;
+// deixa dos terços de la imatge de sota no és cap passada ràpida. El fantasma hi és i es veu, que és el que el model ha de dir,
+// i no s'empassa la pàgina (docs/85).
+// **I la brutícia compta menys que abans** (12/12, l'amo: *«el refresc del panell de tinta exagera massa els redibuixats i la
+// brutícia. Ha de ser realista»*): the dirt of a pixel was added to the keep of the paint whole —up to three sixteenths on top of
+// the two of a `gld16`—, o sigui que una pàgina repintada unes quantes vegades amb la qualitat de cada dia podia conservar **cinc
+// setzens** del que hi havia, quasi un terç de la imatge d'abans: això no és un `glr16`, és un `du`. La brutícia és **un biaix fi
+// i no un rastre**: compta un setzè per cada quatre setzens de brutícia (`dirt >> 2`), o sigui que un píxel brut fins al sostre
+// encara deixa el paper a un parell de nivells del que se li ha demanat i no li'n deixa tres.
+const uint16_t kDirtShift = 2;
+const uint16_t kKeepCapOf16 = 8;
 // **I la brutícia té un sostre propi** (0.200.59): four bits a pixel say fifteen, i quinze setzens de brutícia és una pàgina
 // que ja no és una pàgina. A pixel that has been painted over and over keeps a shadow of `kDirtMost` (the header says it,
 // because the surface is the one that writes it).
@@ -47,37 +53,47 @@ InkMode ink_mode(hal::UpdateMode mode) {
     case hal::UpdateMode::kInit:
       // The two seconds of the maker's own init, and the only paint that also takes the dirt of the
       // panel away (docs/50): four long blinks and the image arriving.
-      return InkMode{2000, 0, 0, 0, true, 4, {15, 0, 15, 0, 0, 0}, 6};
+      return InkMode{2000, 0, 0, 0, true, 4, {15, 0, 15, 0, 0, 0}, 2};
     case hal::UpdateMode::kGc16:
       // **The one that cleans, and it cleans by blinking**: the whole region goes black and white twice
       // before the image. It is 450 ms of a panel with work to do, which is the price of a page without a
       // ghost (docs/50, docs/85).
-      return InkMode{450, 0, 0, 0, true, 4, {0, 15, 0, 15, 0, 0}, 6};
+      // **La imatge arriba de cop, i no en sis graons** (12/12, l'amo: *«exagera massa els redibuixats»*): the arrival of a
+      // waveform is the last blink and then the page —the eye of a person at half a metre sees a flash and the image— and the six
+      // visible steps this emulator drew were a redraw anyone could watch in slow motion, que és el contrari del que fa un vidre
+      // amb la seua forma d'ona (docs/85).
+      return InkMode{450, 0, 0, 0, true, 4, {0, 15, 0, 15, 0, 0}, 2};
     case hal::UpdateMode::kGl16:
       // The gentler clean: one blink, and the image arrives over the rest of the time.
-      return InkMode{450, 0, 0, 0, true, 2, {0, 15, 0, 0, 0, 0}, 6};
+      return InkMode{450, 0, 0, 0, true, 2, {0, 15, 0, 0, 0, 0}, 2};
     case hal::UpdateMode::kGlr16:
     case hal::UpdateMode::kGld16:
       // **The reduced ones, which is what the system lives on, and they are not a free clean** (0.88.18): a waveform
       // that does not blink does not take the page back either —it lands close to the level and not on it—, so a share
-      // of what was there stays and the paint adds a little dirt. It is lighter than a `du` (two sixteenths against
+      // of what was there stays and the paint adds a little dirt. It is lighter than a `du` (**one** sixteenth against
       // five) and it is not the clean a `gc16` is: the ghost of a page painted this way goes away with a blink and with
       // nothing else. **The model said the opposite until now** —"they clean without deafening the page"— and that made
       // the one choice this project takes everywhere (`gld16` instead of `gc16`, so nothing flickers) free on the emulator,
       // which is the one thing an emulator must not do (docs/85, docs/92).
-      return InkMode{450, 2, 1, 2, false, 0, {0, 0, 0, 0, 0, 0}, 0};
+      // **Un setzè i no dos** (12/12): the everyday quality is what a page is presented with, a bar repaints a box with and a
+      // band is washed with, i dos setzens del que hi havia —més el que hi afegia la brutícia— deixaven un vel de gris que aquest
+      // vidre no ensenya; un setzè és el rastre que es veu en una forma d'ona reduïda i prou, i el gra baixa amb ell
+      // (docs/50, docs/85).
+      return InkMode{450, 1, 1, 1, false, 0, {0, 0, 0, 0, 0, 0}, 0};
     case hal::UpdateMode::kDu:
       // The quick one: **almost a third of what was there stays** and it leaves a little dirt, so a page
       // painted with it once is a page with the one before it showing through (docs/85).
-      return InkMode{120, 5, 1, 8, false, 0, {0, 0, 0, 0, 0, 0}, 0};
+      // **El `du` sí que deixa rastre** —és la seua naturalesa i el que fa que no es use per a una pàgina— però el gra baixa de
+      // vuit a cinc de cada mil, que és el d'un panell que no ha estat pintat cent vegades (docs/85).
+      return InkMode{120, 5, 1, 5, false, 0, {0, 0, 0, 0, 0, 0}, 0};
     case hal::UpdateMode::kDu4:
       // Quicker and dirtier: nearly half of it stays, and the grain is twice as much. It is meant for a
       // cursor and not for a page.
-      return InkMode{120, 7, 2, 15, false, 0, {0, 0, 0, 0, 0, 0}, 0};
+      return InkMode{120, 7, 2, 12, false, 0, {0, 0, 0, 0, 0, 0}, 0};
     case hal::UpdateMode::kA2:
       // The flashing one: it blinks the page white and black first, which is what makes it land close to
       // the level, and it is the reason it is only used for a clock (docs/50).
-      return InkMode{290, 2, 0, 3, true, 2, {15, 0, 0, 0, 0, 0}, 3};
+      return InkMode{290, 1, 0, 2, true, 2, {15, 0, 0, 0, 0, 0}, 2};
   }
   return InkMode{120, 4, 1, 1, false, 0, {0, 0, 0, 0, 0, 0}, 0};
 }
@@ -111,7 +127,7 @@ uint8_t ink_blend(uint8_t target, uint8_t shown, uint8_t dirt, const InkMode& mo
   // a page of sixteen levels at lower contrast and a flat page leaves almost nothing: the ghost of a
   // picture is the picture, and the ghost of a white area is a slightly grey white (docs/85).
   uint16_t keep = mode.keep_of_16;
-  keep += (dirt > kDirtCapOf16) ? kDirtCapOf16 : dirt;
+  keep += dirt >> kDirtShift;
   if (keep == 0) return level;
   if (keep > kKeepCapOf16) keep = kKeepCapOf16;
   // (target * (16 - keep) + shown * keep) / 16, in integers.

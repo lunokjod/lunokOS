@@ -11037,7 +11037,8 @@ luabind::UIMapPoint* the_map_way() {
 bool is_map_field(const char* key) {
   return strcmp(key, "lat") == 0 || strcmp(key, "lon") == 0 || strcmp(key, "zoom") == 0 ||
          strcmp(key, "tiles") == 0 || strcmp(key, "look") == 0 || strcmp(key, "buttons") == 0 ||
-         strcmp(key, "scale") == 0 || strcmp(key, "credit") == 0 || strcmp(key, "search") == 0 ||
+         strcmp(key, "scale") == 0 || strcmp(key, "credit") == 0 || strcmp(key, "credit_text") == 0 ||
+         strcmp(key, "search") == 0 ||
          strcmp(key, "follow") == 0 || strcmp(key, "results_h") == 0 || strcmp(key, "pin_lat") == 0 ||
          strcmp(key, "pin_lon") == 0 || strcmp(key, "goal_lat") == 0 || strcmp(key, "goal_lon") == 0 ||
          strcmp(key, "mark_lat") == 0 || strcmp(key, "mark_lon") == 0 || strcmp(key, "mark_course") == 0 ||
@@ -11046,7 +11047,7 @@ bool is_map_field(const char* key) {
 }
 
 bool map_field_valid(lua_State* L, const char* key, int value) {
-  if (strcmp(key, "tiles") == 0 || strcmp(key, "look") == 0) {
+  if (strcmp(key, "tiles") == 0 || strcmp(key, "look") == 0 || strcmp(key, "credit_text") == 0) {
     return lua_isnoneornil(L, value) || lua_type(L, value) == LUA_TSTRING;
   }
   if (strcmp(key, "buttons") == 0 || strcmp(key, "scale") == 0 || strcmp(key, "credit") == 0 ||
@@ -11126,6 +11127,10 @@ void map_view_of(lua_State* L, int object, luabind::UIMapView& view, luabind::UI
   view.tiles = lua_isstring(L, -1) ? lua_tostring(L, -1) : nullptr;
   lua_getfield(L, fields, "look");
   view.look = lua_isstring(L, -1) ? lua_tostring(L, -1) : "ink";
+  // **El text del crèdit viu a la pila mentre el dibuix dura**: a string nobody holds is a string the collector may take, the
+  // same rule the title of a card follows (docs/30, docs/75, docs/90).
+  lua_getfield(L, fields, "credit_text");
+  view.credit_text = lua_isstring(L, -1) ? lua_tostring(L, -1) : nullptr;
   // La gota, la destinació i la persona són tres parells de números i el que els fa ser-hi és la primera de les dues claus.
   lua_getfield(L, fields, "pin_lat");
   view.has_pin = lua_isnumber(L, -1) != 0;
@@ -11437,6 +11442,66 @@ int l_map_warm(lua_State* L) {
   return 1;
 }
 
+// **`map:pump()`**: el torn de la cua dels trossos, que és del control (12/12, l'amo: *«això ho ha de fer el control, no lua, lua
+// només mostra un mapa i la barra d'abaix. La resta es tot el controlUI map (les dades de la barra d'abaix s'obtenen del control)»*).
+// Torna els números que la franja de sota diu —els trossos que falten, si n'ha arribat un, si n'ha pujat un a la memòria i què ha
+// passat— i la pàgina no ha de saber ni d'ordre ni de xarxa (docs/30, docs/40, docs/70).
+int l_map_pump(lua_State* L) {
+  if (!map_ready(L, 1)) return refuse_canvas(L);
+  if (g_ui_ops.map_pump == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  luabind::UIMapView view;
+  uint16_t way_count = 0;
+  map_view_of(L, 1, view, the_map_way(), way_count);
+  luabind::UIMapProgress out;
+  const bool worked = g_ui_ops.map_pump(canvas->slot, view, out);
+  lua_createtable(L, 0, 7);
+  lua_pushinteger(L, out.pending);
+  lua_setfield(L, -2, "pending");
+  lua_pushboolean(L, out.arrived ? 1 : 0);
+  lua_setfield(L, -2, "arrived");
+  lua_pushboolean(L, out.warmed ? 1 : 0);
+  lua_setfield(L, -2, "warmed");
+  lua_pushinteger(L, static_cast<lua_Integer>(out.x));
+  lua_setfield(L, -2, "x");
+  lua_pushinteger(L, static_cast<lua_Integer>(out.y));
+  lua_setfield(L, -2, "y");
+  lua_pushinteger(L, out.z);
+  lua_setfield(L, -2, "z");
+  if (out.said != nullptr) {
+    lua_pushstring(L, out.said);
+  } else {
+    lua_pushnil(L);
+  }
+  lua_setfield(L, -2, "said");
+  lua_pushboolean(L, worked ? 1 : 0);
+  lua_setfield(L, -2, "worked");
+  return 1;
+}
+
+// **`map:layers()`**: les capes del servidor, amb el nom, la seua adreça, el seu to i el seu crèdit. La pàgina en fa el menú i no ha
+// de saber on es demanen els trossos (12/12, docs/30, docs/40).
+int l_map_layers(lua_State* L) {
+  lua_settop(L, 1);
+  if (g_ui_ops.map_layers == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
+  luabind::UIMapLayer list[8];
+  const uint8_t count = g_ui_ops.map_layers(list, 8);
+  lua_createtable(L, count, 0);
+  for (uint8_t i = 0; i < count; ++i) {
+    lua_createtable(L, 0, 4);
+    lua_pushstring(L, (list[i].name != nullptr) ? list[i].name : "");
+    lua_setfield(L, -2, "name");
+    lua_pushstring(L, (list[i].url != nullptr) ? list[i].url : "");
+    lua_setfield(L, -2, "url");
+    lua_pushnumber(L, static_cast<lua_Number>(list[i].gamma));
+    lua_setfield(L, -2, "gamma");
+    lua_pushstring(L, (list[i].credit != nullptr) ? list[i].credit : "");
+    lua_setfield(L, -2, "credit");
+    lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1);
+  }
+  return 1;
+}
+
 // **El cau dels trossos**: quants n'hi ha, i llençar-lo quan la capa canvia (docs/30, docs/75).
 int l_map_cache(lua_State* L) {
   if (g_ui_ops.map_cache_tiles == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
@@ -11695,9 +11760,34 @@ int l_keyboard_visible(lua_State* L) {
 // **`kb.target = box`**: the one field of the keyboard and the reason it is not a control. The reference is the
 // app's object kept alive by the registry, so a page made again does not leave the keyboard typing into a box
 // that is not on the glass any more (docs/30, docs/90).
+// **`kb.learning` i `kb.teach`** (1.1.69): the two things a page that teaches the hand band says. `learning` is the band's own
+// option —the same one the user turns from `Settings`— i una app que l'encén està dient que el que es dibuixa és una mostra i no
+// una lletra; `teach` és quina lletra és, i `nil` torna a deixar que la banda pregunte amb la tira de candidats (docs/30, docs/93).
 int l_keyboard_newindex(lua_State* L) {
   const char* key = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : nullptr;
-  if (key == nullptr || strcmp(key, "target") != 0) return luaL_error(L, "a keyboard takes a target and nothing else");
+  if (key == nullptr) return luaL_error(L, "a keyboard takes a target, learning and teach");
+  if (strcmp(key, "learning") == 0) {
+    if (g_ui_ops.keyboard_set_learning != nullptr) g_ui_ops.keyboard_set_learning(lua_toboolean(L, 3) != 0);
+    return 0;
+  }
+  if (strcmp(key, "write") == 0) {
+    if (g_ui_ops.keyboard_set_write != nullptr) g_ui_ops.keyboard_set_write(lua_toboolean(L, 3) != 0);
+    return 0;
+  }
+  if (strcmp(key, "keep") == 0) {
+    if (g_ui_ops.keyboard_set_kept != nullptr) g_ui_ops.keyboard_set_kept(lua_toboolean(L, 3) != 0);
+    return 0;
+  }
+  if (strcmp(key, "teach") == 0) {
+    char what = '\0';
+    if (lua_type(L, 3) == LUA_TSTRING) {
+      const char* text = lua_tostring(L, 3);
+      if (text != nullptr && text[0] != '\0') what = text[0];
+    }
+    if (g_ui_ops.keyboard_teach != nullptr) g_ui_ops.keyboard_teach(what);
+    return 0;
+  }
+  if (strcmp(key, "target") != 0) return luaL_error(L, "a keyboard takes a target, learning and teach");
   if (g_keyboard_target_ref != LUA_NOREF) {
     luaL_unref(L, LUA_REGISTRYINDEX, g_keyboard_target_ref);
     g_keyboard_target_ref = LUA_NOREF;
@@ -11707,6 +11797,48 @@ int l_keyboard_newindex(lua_State* L) {
     g_keyboard_target_ref = luaL_ref(L, LUA_REGISTRYINDEX);
   }
   return 0;
+}
+
+// **`kb:ink()`**: el que la banda ha llegit de l'últim dibuix (1.1.69). La taula porta els números i la quadrícula sencera, que és
+// el que el model compara; `cells` és una llista de `side * side` nivells (0 res, 1 creuat una vegada, 2 creuat o girat dins),
+// per files. Una pàgina que ensenya pot desar el dibuix d'una lletra que el model no coneix i una altra pot pintar la matriu.
+// **`kb:clear()`** (1.1.75): una pàgina que ha vist que el traç no era la lletra que demanava el tira abans de jutjar-lo, i el
+// que queda és un paper net: the box of the ink, the line of the band, the strip of candidates and the reading a page was
+// waiting for (docs/30, docs/70).
+int l_keyboard_clear(lua_State* L) {
+  if (g_ui_ops.keyboard_clear_ink != nullptr) g_ui_ops.keyboard_clear_ink();
+  lua_pushboolean(L, 1);
+  return 1;
+}
+
+int l_keyboard_ink(lua_State* L) {
+  ink::Reading out;
+  const bool any = (g_ui_ops.keyboard_last_ink != nullptr) && g_ui_ops.keyboard_last_ink(out);
+  lua_createtable(L, 0, 9);
+  lua_pushboolean(L, any ? 1 : 0);
+  lua_setfield(L, -2, "any");
+  const char one[2] = {out.text, 0};
+  lua_pushstring(L, one);
+  lua_setfield(L, -2, "text");
+  lua_pushinteger(L, out.strokes);
+  lua_setfield(L, -2, "strokes");
+  lua_pushinteger(L, out.points);
+  lua_setfield(L, -2, "points");
+  lua_pushinteger(L, out.ms);
+  lua_setfield(L, -2, "ms");
+  lua_pushinteger(L, out.distance);
+  lua_setfield(L, -2, "distance");
+  lua_pushinteger(L, out.side);
+  lua_setfield(L, -2, "side");
+  lua_pushinteger(L, out.seq);
+  lua_setfield(L, -2, "seq");
+  lua_createtable(L, out.side * out.side, 0);
+  for (uint16_t i = 0; i < static_cast<uint16_t>(out.side) * out.side && i < ink::kCells; ++i) {
+    lua_pushinteger(L, out.cells[i]);
+    lua_rawseti(L, -2, static_cast<lua_Integer>(i) + 1);
+  }
+  lua_setfield(L, -2, "cells");
+  return 1;
 }
 
 int l_keyboard_tostring(lua_State* L) {
@@ -11726,6 +11858,12 @@ int l_ui_keyboard(lua_State* L) {
 // `kb.target` is the one field it has (docs/90).
 int l_keyboard_index(lua_State* L) {
   if (lua_type(L, 2) != LUA_TSTRING) return 0;
+  // **Un camp es pot llegir**: `kb.learning` diu si la banda està aprenent, que és el que una pàgina d'entrenament mira abans de
+  // decidir si encara calen mostres (1.1.69, docs/30).
+  if (strcmp(lua_tostring(L, 2), "learning") == 0) {
+    lua_pushboolean(L, (g_ui_ops.keyboard_learning != nullptr && g_ui_ops.keyboard_learning()) ? 1 : 0);
+    return 1;
+  }
   luaL_getmetatable(L, kKeyboardMeta);
   lua_getfield(L, -1, "__methods");
   lua_pushvalue(L, 2);
@@ -11740,6 +11878,8 @@ void open_keyboard_library(lua_State* L) {
   set_function(L, "hide", l_keyboard_hide);
   set_function(L, "height", l_keyboard_height);
   set_function(L, "visible", l_keyboard_visible);
+  set_function(L, "ink", l_keyboard_ink);
+  set_function(L, "clear", l_keyboard_clear);
   lua_setfield(L, -2, "__methods");
   lua_pushcfunction(L, &l_keyboard_index);
   lua_setfield(L, -2, "__index");
@@ -12890,6 +13030,9 @@ void open_canvas_library(lua_State* L) {
   set_function(L, "metres", l_map_metres);
   set_function(L, "cache", l_map_cache);
   set_function(L, "warm", l_map_warm);
+  // **La cua i les capes, que són del control** (12/12): un torn de la cua i la llista dels estils del servidor (docs/30, docs/40).
+  set_function(L, "pump", l_map_pump);
+  set_function(L, "layers", l_map_layers);
   set_function(L, "release", l_canvas_release);
   lua_setfield(L, -2, "__methods");
   lua_pushcfunction(L, &l_canvas_index);
@@ -14238,7 +14381,9 @@ void ui_apply_focus(lua_State* L, const FocusTarget* targets, int count, int obj
     // **A page nobody types into does not keep a band that was up for the box before** (0.116.0): the target is the new
     // box and the letters go with the box that takes them (docs/30, docs/92).
     if (ui_field_bool(L, -1, "readonly", false)) ui_keyboard_hide();
-  } else {
+  } else if (g_ui_ops.keyboard_kept == nullptr || !g_ui_ops.keyboard_kept()) {
+    // **Una pàgina que viu amb la banda no la perd per un dels seus botons** (1.1.75): `kb.keep` says the band is where the
+    // work happens, o sigui que el focus que se'n va a una tecla de la pàgina no tanca la banda ni oblida la caixa (docs/30).
     ui_keyboard_forget_target(L);
     ui_keyboard_hide();
   }
@@ -16593,6 +16738,10 @@ int l_hand_caps(lua_State* L) {
   // pot avisar ningú de res (docs/30, docs/75).
   lua_pushinteger(L, static_cast<lua_Integer>((g_hand_ops.capacity != nullptr) ? g_hand_ops.capacity() : 0));
   lua_setfield(L, -2, "capacity");
+  // **L'alçada de la zona on es dibuixa a la banda** (12/12): el paper del trainer ha de fer la mateixa, perquè el lloc i la mida del
+  // dibuix es compten en vuitens d'ella (docs/30, docs/90).
+  lua_pushinteger(L, static_cast<lua_Integer>((g_hand_ops.zone_height != nullptr) ? g_hand_ops.zone_height() : 0));
+  lua_setfield(L, -2, "zone_h");
   const uint8_t zones = (g_hand_ops.zones != nullptr) ? g_hand_ops.zones() : 0;
   lua_createtable(L, static_cast<int>(zones), 0);
   for (uint8_t i = 0; i < zones; ++i) {
@@ -16626,7 +16775,7 @@ void read_the_field(lua_State* L, int first, ink::Field& where) {
   }
 }
 
-// **`hand.grid(strokes [, w, h])`**: el dibuix posat a la quadrícula, dit com una cadena de quaranta-nou xifres (0, 1 o 2) i els
+// **`hand.grid(strokes [, w, h])`**: el dibuix posat a la quadrícula, dit com una cadena d'una xifra per cel·la (0, 1 o 2) i els
 // números que la quadrícula no pot dir de les cel·les. És el que l'app d'entrenament ensenya a la persona: el que el model veu i no
 // el que ella creu que ha dibuixat (docs/30, docs/90).
 int l_hand_grid(lua_State* L) {
@@ -17335,6 +17484,8 @@ void seal_globals(lua_State* L) {
     set_function(L, "grid", l_hand_grid);
     set_function(L, "add", l_hand_add);
     set_function(L, "guess", l_hand_guess);
+    // **`hand.count(zone, char)`** (1.1.69): the door existed and was never opened, o sigui que una pàgina d'entrenament no podia
+    // saber quantes mostres té una lletra i `hand.count` era nil. És el número que fa que la lliçó avance quan toca (docs/30).
     set_function(L, "count", l_hand_count);
     set_function(L, "save", l_hand_save);
     set_function(L, "load", l_hand_load);

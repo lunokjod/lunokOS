@@ -78,3 +78,7 @@ CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY=y
 # número de la càmera** i no amaga res: un encallament de debò el segueix dient, i epdiy té el seu propi termini per línia i per
 # fotograma (`lib/epdiy/src/output_lcd/render_lcd.c`). No és `PANIC`: el gos parla i la placa no es reinicia (docs/50, docs/95).
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=30
+
+# **L'API del disc en UTF-8** (1.1.71): les pàgines d'aquest sistema són Latin-1 i el disc de l'IDF parla UTF-8, o sigui que
+# el backend del SD converteix el nom en els dos sentits i els accents de la targeta es veuen (docs/70).
+CONFIG_FATFS_API_ENCODING_UTF_8=y

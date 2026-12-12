@@ -15,6 +15,7 @@
 #include "emu/disk.h"
 #include "emu/memories.h"
 #include "emu/options.h"
+#include "hal/encoding.h"
 #include "hal/hal.h"
 #include "pal/pal.h"
 
@@ -333,6 +334,32 @@ static void test_the_hour_a_board_keeps_survives_a_run() {
   TEST_ASSERT_TRUE(emu::load_clock_ms() >= saved);
 }
 
+// **EL NOM DEL DISC I EL NOM DE LA PÀGINA SÓN EL MATEIX NOM** (1.1.71, l'amo: *«problemes de codificació en el nom dels arxius…
+// accents mal interpretats, veig que passa amb l'SD»*): the pages of this system are Latin-1 and the card of the IDF speaks UTF-8, o
+// sigui que el que es guarda i el que es llig passa per `hal::to_utf8` i `hal::to_latin`. Este cas és el viatge sencer: un nom amb
+// tots els accents del català, a UTF-8 i de tornada, i el que ha de quedar és el mateix byte de cada lletra (docs/30, docs/70).
+void test_a_name_of_the_page_survives_the_card(void) {
+  // **Els bytes de la casa, escrits un a un**: este fitxer és UTF-8 —com tot el codi— i el que una pàgina escriu és Latin-1, o sigui
+  // que el nom de prova s'escriu amb els seus bytes (à 0xE0, è 0xE8, é 0xE9, í 0xED, ò 0xF2, ó 0xF3, ú 0xFA, ç 0xE7).
+  const char* house = "Notes d'estiu: \xE0\xE8\xE9\xED\xF2\xF3\xFA\xE7.md";
+  char on_card[128];
+  TEST_ASSERT_TRUE(hal::to_utf8(house, on_card, sizeof(on_card)) > strlen(house));
+  // **Al disc el `à` és dos bytes** (0xC3 0xA0), que és el que un ordinador llig com a `à`: the card is written and read by machines
+  // that speak UTF-8, i el nom ha de viatjar sense perdre's (docs/70).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(on_card, "\xC3\xA0"), on_card);
+  char back[128];
+  TEST_ASSERT_EQUAL_size_t(strlen(house), hal::to_latin(on_card, back, sizeof(back)));
+  TEST_ASSERT_EQUAL_STRING_MESSAGE(house, back, "the name came back as something else");
+  // **I un nom que no hi cap no és un nom tallat**: the function says zero and the file is not opened with half a name.
+  char tiny[4];
+  TEST_ASSERT_EQUAL_size_t(0, hal::to_utf8("àèé", tiny, sizeof(tiny)));
+  // **Un punt que no cap en un byte és un `?`**, i no un nom trencat que no es pot ni obrir (docs/70).
+  char emoji[8] = {'a', '\xF0', '\x9F', '\x98', '\x80', 'b', '\0', '\0'};
+  char latin[8];
+  hal::to_latin(emoji, latin, sizeof(latin));
+  TEST_ASSERT_EQUAL_STRING("a?b", latin);
+}
+
 int main(int argc, char** argv) {
   (void)argc;
   (void)argv;
@@ -348,6 +375,7 @@ int main(int argc, char** argv) {
   RUN_TEST(test_forgetting_a_network_erases_the_name_it_trusts);
   RUN_TEST(test_the_hour_a_board_keeps_survives_a_run);
   // **And the one that empties the volume goes last**, because the disk of this suite is one directory.
+  RUN_TEST(test_a_name_of_the_page_survives_the_card);
   RUN_TEST(test_a_format_empties_the_volume_and_keeps_it);
   return UNITY_END();
 }

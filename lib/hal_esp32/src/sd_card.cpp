@@ -18,6 +18,8 @@
 #include <sdmmc_cmd.h>
 
 #include "esp32/sd_card.h"
+
+#include "hal/encoding.h"
 #include "esp32/volume_wipe.h"
 
 namespace hal {
@@ -75,7 +77,11 @@ class SdCard : public IStorage {
       struct stat info;
       if (::stat(child, &info) != 0) continue;  // gone between the read and the ask
       ListEntry entry;
-      entry.name = item->d_name;
+      // **El nom del disc, en els bytes de la casa** (1.1.71): a card written on a computer carries UTF-8, o sigui que el que es
+      // llig es converteix abans de dir-lo, que és el camí de tornada del que fa `full_path` (docs/30, docs/70).
+      char house[260];
+      hal::to_latin(item->d_name, house, sizeof(house));
+      entry.name = house;
       entry.type = S_ISDIR(info.st_mode) ? NodeType::kDir : NodeType::kFile;
       entry.size = S_ISDIR(info.st_mode) ? 0 : static_cast<uint32_t>(info.st_size);
       entry.mtime = static_cast<int64_t>(info.st_mtime);
@@ -237,8 +243,12 @@ class SdCard : public IStorage {
     out.mtime = static_cast<int64_t>(info.st_mtime);
   }
 
+  // **EL NOM QUE EL DISC GUARDA NO ÉS EL NOM QUE EL SISTEMA PARLA** (1.1.71): ho diu `hal/encoding.h`, que és el que comparteixen
+  // el disc i les proves; ací només es fa la crida (docs/30, docs/70).
   bool full_path(const char* rel, char* out, size_t cap) const {
-    const int written = snprintf(out, cap, "%s/%s", mount_, (rel != nullptr) ? rel : "");
+    char named[kPathCap];
+    if (hal::to_utf8((rel != nullptr) ? rel : "", named, sizeof(named)) == 0 && rel != nullptr && rel[0] != '\0') return false;
+    const int written = snprintf(out, cap, "%s/%s", mount_, named);
     return written > 0 && static_cast<size_t>(written) < cap;
   }
 

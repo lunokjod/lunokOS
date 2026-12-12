@@ -663,6 +663,15 @@ rombes obre una llista de text amb les **carpetes de `tiles/`** —la capa d'aqu
 amb `*`, i triar-ne una és canviar de carpeta i desar-ho amb la resta de la vista. Una carpeta que no és un nom (`15`, que és un zoom de la
 forma vella de la targeta) no surt al menú (docs/30, docs/45).
 
+**I les capes són del servidor, no només del que hi ha a la targeta** (1.1.52, l'amo: *«et vaig demanar que posessis les capes del
+servidor»*): el menú és **la taula de la pàgina i les carpetes que hi ha**, o sigui que una capa que encara no s'ha baixat mai hi és igualment i
+la seua carpeta es fa en triar-la. Les tres que es poden demanar **sense cap clau** són `ink` —l'OpenStreetMap corrent, `tile.openstreetmap.org`,
+`gamma` 3—, `hot` —l'humanitari, `a.tile.openstreetmap.fr/hot`, el mateix to— i `topo` —l'OpenTopoMap, `a.tile.opentopomap.org`, que ja ve
+fosc i es converteix amb `gamma` 0,7—; els que volen una clau d'API (el Toner de Stamen, els de CARTO) **no hi són**: un mapa que demana un
+compte no s'obre a la placa. **Cada capa porta el seu crèdit** (el de l'OpenStreetMap és ODbL i el del topogràfic és CC-BY-SA) i **la taula
+de capes és del control** (12/12): l'app les demana amb `map:layers()` per fer-ne el menú i el crèdit el posa el mapa sol amb el de la
+capa que es mira, o amb el camp `credit_text` quan la pàgina en vol un altre (docs/30, docs/40).
+
 **I el que s'ha baixat no s'esborra mai** (l'amo: *«mai esborris de l'SD el que s'ha descarregat... sempre que el tile s'hagi descarregat i
 guardat sense incidents»*): no hi ha cap sostre ni cap expulsió del disc, i el que el cau deixa anar és **memòria** i no fitxers. L'únic
 fitxer que aquesta pàgina esborra és un que **no té la mida d'un tros** —una descàrrega que va quedar a mitges— o un que s'ha demanat i
@@ -673,6 +682,35 @@ l'OpenStreetMap dona els seus trossos sense clau i demana a canvi que el client 
 la cua és **la del que es mira** —el tros més a prop del mig primer—, se'n baixa **un per torn** i no n'hi ha cap de per endavant
 que segueixi el dit. Un `403` o un `429` paren la cua mig minut i es diu al peu; un `E_NONET` també, perquè la ràdio es pot encendre
 amb la pàgina oberta i tornar-hi no costa res.
+
+**I els que falten passen per una cua que és del control i no de la pàgina** (12/12, l'amo: *«això ho ha de fer el control, no lua, lua
+només mostra un mapa i la barra d'abaix. La resta es tot el controlUI map (les dades de la barra d'abaix s'obtenen del control)»*):
+`kernel/mapview.cpp` té la cua, l'ordre, la xarxa i el disc, i una pàgina només diu la seua vista i crida `map:pump()` **una vegada per
+torn**. La prioritat es calcula **a cada pregunta** amb el mig de la vista: **la corona del mig primer i les corones cap a fora**, i dins
+d'una corona la distància (una espiral sobre la graella, no un ordre de lectura); el que és d'una altra vista va darrere dels d'ara i el
+d'un altre zoom al darrere de tot. **La cua té un sostre (64)** i, quan és plena, **el pitjor se'n va** per deixar lloc a un de millor que
+arribe després. Un «més tard» (la ràdio apagada, la targeta plena) torna el tros a la cua; un «no» definitiu no s'insisteix dins de la
+mateixa encesa, i la franja —que llig els números que `pump()` torna— diu quants queden (`0 of 12 tiles on the card (3 pending)`).
+
+**I el look-ahead és una corona** (12/12): quan la vista ja està servida, la cua rep els trossos de la corona que envolta el que es veu
+(`kLookAhead = 1`), **una vegada per vista**, que és el que fa que un dit curt trobe el mapa ja fet. La corona **va sempre darrere del que
+es mira**, i no s'hi torna a entrar dins de la mateixa vista. Un tros que ja és a la targeta **no es demana mai més** (la cua pregunta
+`vfs::stat` abans de baixar res). **Una corona i prou**: és el *short-range look-ahead* que la política del servei deixa, i el número és
+una constant (es va provar de dues franges més i l'amo va dir *«baixa-ho a 1 franja millor»*), o siga que no puja tot sol.
+
+**I un tros de la corona no fa repintar la pàgina** (12/12, l'amo: *«tinc la sensació que refresca massa, sobretot quan baixa tiles
+fora de la vista»*): the look-ahead and the tiles of a view that has gone are fetched and packed like any other —la pàgina no ho veu—,
+o sigui que `map:pump()` només diu `arrived` quan el tros era **dins del que es mira**; abans, cada un dels díhuit trossos de la
+corona era un repintat de la pàgina sencera a `gl16`, mig segon de flaix per una cosa que no es veu (docs/30, docs/85).
+
+**I allò que ningú no mira es llança** (1.1.52, i això és la política del servei i no un gust): `tile.openstreetmap.org` **no permet**
+demanar trossos que la persona no està mirant —*«pre-emptive fetching of tiles other than those a user is actively viewing»*—, i el que
+sí que deixa és el *look-ahead* curt d'un navegador. Per això un tros pendent d'una vista que ha marxat **només es guarda si el canvi és
+d'una pantalla o menys** —un dit que es mou dins de la mida del mapa—; un swipe més llarg, el zoom o la capa **buiden la cua**, perquè ja
+no ho mira ningú. Amb la política a la mà, el que aquest control compleix: **l'adreça exacta**, un **User-Agent** que diu qui és
+(`hal::kWhoAsks`, amb l'enllaç del projecte), **l'atribució** al cantó del dibuix (i la de cada capa al seu torn), **cau a la targeta que
+no torna a demanar res**, cap capçalera `no-cache`, una sola connexió i un tros per torn, i **retrocés** quan el servidor diu 403 o 429
+(30 s) (docs/30, docs/40, docs/70).
 
 **El tros que arriba es converteix una vegada i el PNG se'n va** (1.0.10): la baixada deixa `…/tiles/ink/<z>/<x>/<y>.png`, el sistema el
 passa a `ICS1` de quatre bits amb `fs.pack` —`…/tiles/ink/<z>/<x>/<y>.ics`, trenta-dos kilobytes— i el PNG s'esborra. El que es llegeix
@@ -706,6 +744,11 @@ torna a pintar (docs/30, docs/85). **I la franja que canvia no ha de fer flaixos
 es repinta cada **cinc segons** —no dos— i amb **`gld16`**, que neteja, aterra al nivell i no fa cap parpelleig (47 ms per passada,
 mesurats a l'emulador, i el mateix mode que la banda del teclat). La posició es diu amb **cinc decimals i no set**: el setè és un número
 que es mou mentre el receptor està quiet, o sigui una franja repintada cada dos segons per una xifra que ningú no pot llegir.
+**I la franja es pinta ella i prou** (12/12, l'amo: *«soluciona-ho»*, amb el registre a la mà): escriure un camp d'un control
+**l'invalida**, i `sync_the_map()` escriu la marca de la persona, que es mou cada segon; com que es cridava a cada torn, el control
+quedava brut sempre i la primera pintada que arribava després —la de la franja, cada cinc segons— s'emportava la pàgina sencera:
+`paint 0,0 540x892 mode 5 gld16`, quasi un segon de panell i la meitat del mapa reescrit per una línia de text. Ara la sincronització
+va on ha d'anar, dins del pintat del mapa, i el registre diu `paint 0,788 540x104 mode 5 gld16`: la franja i res més (docs/30, docs/50).
 
 **I per anar-hi pel nom, que és el que faltava** (1.1.22, l'amo: *«L'api de OpenStreetMap permet cerques per nom de carrer? podríem
 implementar una caixa de cerca a dalt...»*): **sí**, i el servei és el **Nominatim** —el cercador del projecte, no el servidor de

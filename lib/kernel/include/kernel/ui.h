@@ -25,6 +25,7 @@
 #include "hal/hal.h"
 // **A canvas draws a text with an ink** (0.129.0): the bold, the italic and the step off the baseline live in
 // `kernel/font.h`, and this header names them instead of repeating the three fields (docs/46, A4).
+#include "ink/ink.h"
 #include "kernel/font.h"
 
 namespace kernel {
@@ -1094,6 +1095,37 @@ bool keyboard_select(const char* id);
 // the focus, through the same door the band uses (docs/90).
 bool keyboard_is_the_wire();
 bool keyboard_type_the_wire(const char* data, size_t len);
+
+// **LES OPCIONS DEL TECLAT** (1.1.69): a keyboard is not one thing with a fixed behaviour —the hand band can write a letter or
+// learn the one a person draws, and the two are the same band— o sigui que el que un teclat pot canviar es pregunta ací i es
+// canvia des de la seua pròpia porta de `Settings`, que és una i la mateixa per a tots (l'amo: *«el mode learning es podria
+// enmascarar en una opció genèrica de tots els teclats, mode "Settings"»*, docs/30, docs/93).
+//
+// **`Learning` vol dir que el que es dibuixa no s'escriu**: the drawing goes to the model of the letters or to the one of the
+// symbols with the label the app has put in `keyboard_teach`, i el que la persona veu és la quadrícula que el nucli ha llegit
+// i no el seu traç. Una app d'entrenament l'encén i una de cada dia el deixa apagat (docs/30, docs/90).
+bool keyboard_learning();
+void keyboard_set_learning(bool on);
+// The letter a training page is teaching, or `0` for "ask me with the strip of candidates" —which is what the band does today.
+void keyboard_teach(char text);
+// **`write`** (1.1.74): una pàgina que vol jutjar el que la banda ha llegit diu que no s'escriga, o sigui que el glif es reconeix
+// i el resultat es queda a `keyboard_last_ink` —el `seq` diu que n'hi ha un de nou— en lloc d'anar a la caixa (docs/30).
+void keyboard_set_write(bool on);
+
+// **El que la banda ha llegit de l'últim dibuix**, per a una pàgina que vulga guardar-lo o ensenyar-lo: `ink::Reading` porta els
+// traços, els punts, el temps del dit, la lletra que n'ha eixit amb la seua distància i la quadrícula de dotze cel·la a cel·la
+// (docs/30, docs/70).
+bool keyboard_last_ink(ink::Reading& out);
+
+// **Descartar el dibuix** (1.1.75): the box of the ink is emptied, the line of the band says nothing and the reading that a
+// page was waiting for is not delivered, per a una persona que ha vist que el traç no era la lletra que volia (docs/30).
+void keyboard_clear_ink();
+
+// **Una pàgina que viu amb la banda** (1.1.75): `keyboard_set_kept(true)` diu que la banda és el lloc on es treballa, i un dit
+// sobre un botó de la pàgina no la tanca ni oblida la caixa; `keyboard_hide()` la baixa igualment quan la pàgina se'n va
+// (docs/30).
+bool keyboard_kept();
+void keyboard_set_kept(bool on);
 
 // ---- the dots of a page: where this page is among the others (docs/30, docs/90) ----
 //

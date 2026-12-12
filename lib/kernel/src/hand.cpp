@@ -122,8 +122,12 @@ ink::Answer guess(uint8_t zone, const ink::Field& where) {
 
 uint16_t examples(uint8_t zone) { return (zone < kZones) ? g_zone[zone].model.count : 0; }
 
+// **El que s'ha après es compta al disc i no a la memòria d'aquest moment** (1.1.70): the block starts empty and the file is read
+// the first time a letter is written or asked, o sigui que una pàgina que només compta —la lliçó que diu «a: 2 de 3»— llegia un
+// model buit i deia zero per a cada lletra. Es llig ací, que és la porta que compta (docs/30, docs/70).
 uint16_t examples_of(uint8_t zone, char text) {
   if (zone >= kZones) return 0;
+  if (!g_zone[zone].loaded) (void)load(zone);
   return g_zone[zone].model.examples_of(text);
 }
 
@@ -163,6 +167,11 @@ bool save(uint8_t zone) {
   if (zone >= kZones) return false;
   if (!the_block(zone)) return false;
   Zone& one = g_zone[zone];
+  // **Una zona que no s'ha llegit es llig abans d'escriure-la** (1.1.58): `save` escriu el model que hi ha a la RAM, i el d'una zona
+  // que encara no s'ha carregat és buit —no pas el del disc—: desar-la hi deixava una capçalera amb zero mostres, o sigui que una
+  // pàgina que desa les dues zones es menjava la que no havia tocat mai. El que es desa és el que hi ha, i si no hi ha res es llig
+  // primer (docs/30, docs/70).
+  if (!one.loaded) (void)load(zone);
   char path[48];
   the_path(zone, path, sizeof(path));
   hal::IStorage* storage = nullptr;
@@ -199,6 +208,8 @@ bool save(uint8_t zone) {
 }
 
 uint16_t the_capacity() { return kCapacity; }
+
+uint16_t the_zone_height() { return kZoneHeight; }
 
 // **Esborrar les mostres d'un caràcter** (0.192.86): the only way a person has of taking back a sample that is wrong —and it has
 // to be written, or el fitxer el tornaria a portar al proper arrencament— (docs/30, docs/70).
@@ -241,6 +252,7 @@ void install() {
   ops.forget = &forget;
   ops.forget_of = &forget_of;
   ops.capacity = &the_capacity;
+  ops.zone_height = &the_zone_height;
   luabind::set_hand_ops(ops);
 }
 

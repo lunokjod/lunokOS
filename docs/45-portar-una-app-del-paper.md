@@ -233,7 +233,7 @@ dita al fitxer i no un oblit.
 | `splash` | `page` del llistat i `focus` = el **nom del moment** amb el cercle |
 | `tz` | `focus` = quin dels tres controls del sistema tenia el cercle (els valors són preferències i viuen a `/cfg`) |
 | `life` | `page` (el tauler o els ajustos) i `focus` (el control amb el cercle); les dues preferències són a `fs.data` |
-| `editor` | `scroll` (la primera fila visible) i `focus`; **el document no hi és**, que és dada amb el seu fitxer |
+| `editor` | `scroll` (la primera fila visible) i `focus`; **el document no hi és**, que és dada amb el seu fitxer: la pàgina oberta —el camí, si té canvis i el text sencer— viu a `/data/editor/buffer` i és el que fa que una alarma o un tancament sense guardar no s'emporten la feina (1.1.66) |
 | `reader` | `focus` = el **camí del llibre** amb el cercle al prestatge; la posició dins del llibre ja és al seu fitxer |
 | `wipe` | `focus` = la porta amb el cercle; **mai la targeta d'una pregunta** |
 | `settings` | `tab` (la pestanya on era) i `focus` (el nom del control amb el cercle); **cap ajust no hi va**, que són de `/cfg` |

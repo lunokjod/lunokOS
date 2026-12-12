@@ -1010,6 +1010,10 @@ struct HandOps {
   // first, i la segona és el que li permet dir que el model és ple (docs/30).
   uint16_t (*forget_of)(uint8_t zone, char text);
   uint16_t (*capacity)();
+  // **L'alçada de la zona on es dibuixa a la banda** (12/12): the model counts the place and the size of a drawing in eighths of the
+  // field's height, o sigui que el paper del trainer ha de fer la mateixa o les fraccions de dues pàgines no es poden comparar —i la
+  // lletra que s'hi ha ensenyat no es reconeix mai a la banda— (docs/30, docs/90).
+  uint16_t (*zone_height)();
 };
 
 void set_hand_ops(const HandOps& ops);
@@ -1281,6 +1285,9 @@ struct UIMapView {
   bool buttons = true;    // els tres quadres del cantó: el zoom i el de seguir
   bool scale = true;      // la barra dels metres
   bool credit = true;     // el crèdit de la llicència, que és del dibuix
+  // **El nom de qui ha fet el dibuix** (11/12): cada estil de trossos té la seua llicència i el seu autor —l'OpenStreetMap és
+  // ODbL i el topogràfic és CC-BY-SA—, o sigui que el text el diu l'app i el control només el pinta (docs/30, docs/40).
+  const char* credit_text = nullptr;
   bool search = true;     // la càpsula i la lupa
   bool follow = false;    // la diana plena o buida
   uint16_t results_h = 0; // el paper de la llista de respostes, quan n'hi ha
@@ -1308,6 +1315,34 @@ struct UIMapMiss {
   uint32_t x = 0;
   uint32_t y = 0;
   int32_t d = 0;
+};
+
+// **El que la cua del mapa ha fet en un torn** (12/12, l'amo: *«això ho ha de fer el control, no lua, lua només mostra un mapa i
+// la barra d'abaix. La resta es tot el controlUI map (les dades de la barra d'abaix s'obtenen del control)»*): la pàgina demana una
+// vegada per torn i el control respon quants trossos queden a l'espera, si n'ha arribat un i què ha passat —amb les paraules, que
+// són de la política i no de la pàgina— (docs/30, docs/40, docs/70).
+struct UIMapProgress {
+  uint16_t pending = 0;        // els trossos que la vista demana i que la cua encara té
+  // **Els trossos que la vista demanava, i només eixos** (12/12, l'amo: *«refresca massa, sobretot quan baixa tiles fora de la
+  // vista»*): the ring of look-ahead and the tiles of a view that has gone are fetched like any other, i la pàgina no ha de
+  // repintar-se per ells perquè al vidre no hi canvia res (docs/30, docs/85).
+  bool arrived = false;
+  bool warmed = false;         // n'ha pujat un al cau de la memòria (el que fa el torn quan no hi ha res a baixar)
+  uint32_t x = 0;              // el tros de què parla `said`
+  uint32_t y = 0;
+  uint8_t z = 0;
+  const char* said = nullptr;  // el que la franja ha de dir, o `nullptr` quan no hi ha res a dir
+};
+
+// **Una capa de trossos, que és del control** (12/12): el nom, l'adreça (amb tres `%d`: z, x i y), el to i el crèdit que la
+// llicència obliga a ensenyar. La pàgina no ha de saber on es demanen els trossos ni amb quin to es guarden (docs/30, docs/40).
+// **Sense valors de sèrie**: this build is `gnu++11` and a struct with member initializers is not an aggregate, o siga que una taula
+// de capes escrita amb claus no compilaria (mesurat al build de l'emulador).
+struct UIMapLayer {
+  const char* name;
+  const char* url;
+  float gamma;
+  const char* credit;
 };
 
 struct UIOps {
@@ -1578,6 +1613,21 @@ struct UIOps {
   bool (*keyboard_visible)();
   uint16_t (*keyboard_height)();
   void (*keyboard_typed)(int code);
+  // **Les opcions del teclat i l'últim dibuix** (1.1.69): a page that teaches the band turns `learning` on and says which letter
+  // it is teaching, i una que vol guardar o ensenyar el que el dit ha fet pregunta `last_ink` (docs/30, docs/70).
+  bool (*keyboard_learning)();
+  void (*keyboard_set_learning)(bool on);
+  void (*keyboard_teach)(char text);
+  void (*keyboard_set_write)(bool on);
+  bool (*keyboard_last_ink)(ink::Reading& out);
+  // **Tirar el dibuix** (1.1.75): the page that is looking at the band says the drawing was not the letter, o sigui que el
+  // caixa de la tinta es buida, la línia de la banda no en diu res i la lectura que esperava una pàgina deixa d'esperar-se
+  // (docs/30).
+  void (*keyboard_clear_ink)();
+  // **Una pàgina que viu amb la banda** (1.1.75): a page whose whole job happens on the band of the hand says `keep`, i un
+  // finger on any of its own controls stops taking the band down (docs/30).
+  bool (*keyboard_kept)();
+  void (*keyboard_set_kept)(bool on);
   // **A picture on a canvas** (0.153.0): the file, where it lands, the size it is drawn at —zero is the size of the
   // file— and the quality. `slot` is the canvas it goes into, and `0` is the page: a launcher draws the icon of an app
   // inside the cell of a grid, which is a canvas of its own, and `ui.image` is the same call with the page as its
@@ -1768,8 +1818,8 @@ struct UIOps {
   // **The view is the app's and it is handed in for every call**: the control keeps no state of its own, so the map on the
   // glass is always what the fields of the page say (docs/30).
   bool (*map_draw)(int16_t slot, const UIMapView& view, uint16_t& have, uint16_t& needed);
-  // The tiles the last draw of this canvas found missing, the nearest to the middle first: the page is the one that downloads
-  // them, with the policy of the service in one place (docs/40, docs/70).
+  // The tiles the last draw of this canvas found missing, the nearest to the middle first: it is what `map_pump` reads to fill the
+  // queue, and a page does not need it (docs/40, docs/70).
   uint16_t (*map_missing)(int16_t slot, UIMapMiss* out, uint16_t capacity);
   // What a finger found, and —when it is the map itself— the place under it.
   uint8_t (*map_tap)(int16_t slot, const UIMapView& view, int16_t x, int16_t y, double& lat, double& lon);
@@ -1787,6 +1837,15 @@ struct UIOps {
   bool (*map_cache_ready)();
   uint8_t (*map_cache_tiles)();
   void (*map_cache_forget)();
+  // **La cua dels trossos, que també és del control** (12/12): una crida per torn fa la feina sencera —el que la vista troba a
+  // faltar, la corona del look-ahead, un tros de la xarxa, una lectura de la targeta en un moment que ningú espera— i la pàgina
+  // només diu quina vista mira i llig els números de la franja. La política del servei viu en un lloc i no a cada app (docs/40).
+  bool (*map_pump)(int16_t slot, const UIMapView& view, UIMapProgress& out);
+  // **Les capes del servidor**: quantes en sap el control i quina és la d'un nom (docs/30, docs/40).
+  uint8_t (*map_layers)(UIMapLayer* out, uint8_t capacity);
+  bool (*map_layer)(const char* name, UIMapLayer& out);
+  // **La cua es buida**: una pàgina que ha canviat de capa o de zoom, o que ha perdut la targeta, no vol el que hi havia (docs/30).
+  void (*map_queue_forget)();
 };
 
 void set_ui_ops(const UIOps& ops);

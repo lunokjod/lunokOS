@@ -193,7 +193,11 @@ CONFIG_COMPILER_STACK_CHECK=y
 
 # **Els noms llargs de la targeta, que la IDF porta apagats** (0.190.96, el `errno 22` en desar una sessió): amb el FAT en 8.3 un nom de
 # nou caràcters com `home_eink` és un nom invàlid i `fopen` torna `FR_INVALID_NAME` → `EINVAL`, o sigui que la targeta es munta però les
-# sessions de les apps no s'hi poden escriure. El nucli d'Arduino el porta amb `CONFIG_FATFS_LFN_STACK=y`; aquí el posem amb la pila de la
+# sessions de les apps no s'hi poden escriure. El nucli d'Arduino el porta amb `CONFIG_FATFS_LFN_STACK=y
+# **L'API del disc en UTF-8** (1.1.71): les pàgines d'aquest sistema són Latin-1 i el disc de l'IDF parla UTF-8, o sigui que
+# el backend del SD converteix el nom en els dos sentits i els accents de la targeta es veuen (docs/70).
+CONFIG_FATFS_API_ENCODING_UTF_8=y
+`; aquí el posem amb la pila de la
 # FAT, que és on el porta ell, i les rutes de `/apps`, `/session` i `/data` deixen de tenir un sostre de vuit caràcters per tros (docs/50,
 # docs/70).
 # **`FATFS_LONG_FILENAMES` no és un booleà**: a la Kconfig és el nom de l'*elecció* —els tres membres són `LFN_NONE`,

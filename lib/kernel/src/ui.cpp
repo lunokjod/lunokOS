@@ -2684,6 +2684,14 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      keyboard_visible,
                                      keyboard_height,
                                      luabind::ui_keyboard_typed,
+                                     keyboard_learning,
+                                     keyboard_set_learning,
+                                     keyboard_teach,
+                                     keyboard_set_write,
+                                     keyboard_last_ink,
+                                     keyboard_clear_ink,
+                                     keyboard_kept,
+                                     keyboard_set_kept,
                                      image_on_canvas,
                                      image_info,
                                      menu_draw_for_lua,
@@ -2725,7 +2733,7 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      export_for_lua,
                                      // **I el mapa** (1.1.30): el dibuix dels trossos, el dit i el cau que comparteixen tots
                                      // els mapes del sistema, al final pel mateix motiu (docs/30, docs/90).
-                                     mapview::draw,
+                                     mapview::draw_all,
                                      mapview::missing,
                                      mapview::tap,
                                      mapview::pan,
@@ -2736,7 +2744,11 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      mapview::metres_per_pixel,
                                      mapview::cache_ready,
                                      mapview::cache_tiles,
-                                     mapview::cache_forget});
+                                     mapview::cache_forget,
+                                     mapview::pump,
+                                     mapview::layers,
+                                     mapview::layer,
+                                     mapview::queue_forget});
   // **I les imatges dels moments del sistema** (0.183.0): one call of a page can put the picture of the boot, of the way
   // down, of the battery or of the error on the glass, which is what a page that offers them needs and what it cannot do
   // by drawing: the wash of a moment is the whole panel and the picture is a file of the disk (docs/30, docs/50).
@@ -7326,6 +7338,15 @@ PickerGrid picker_grid(const Canvas& card, bool has_title, uint8_t scale, uint16
   rows = (height - grid.title_h - grid.foot_h) / grid.row_h;
   if (rows < 1) rows = 1;
   grid.rows = rows;
+  // **Una targeta de poques tries les posa en una columna** (1.1.50, l'amo: *«els combobox no son així com els fas»*): the columns
+  // were the width of the longest word and nothing else, o sigui que tres números curts sortien en una fila de quatre i un
+  // desplegable no podia ser una llista. **El que mana és l'altura**: si totes les tries hi caben una sota l'altra, una columna, i
+  // eixa és la diferència entre un desplegable i una graella (docs/30, docs/93). Els dos casos de `test_ui` que ho demanaven
+  // estaven en roig des de la 1.1.50 perquè este tros no s'havia escrit (12 files on n'hi havia d'haver 3).
+  if (columns > 1 && count <= static_cast<uint16_t>(rows)) {
+    grid.columns = 1;
+    grid.cell_w = grid.room;
+  }
   grid.per = rows * grid.columns;
   return grid;
 }
@@ -8756,10 +8777,22 @@ class Keyboard {
   // **El torn que la banda demana per a ella** (0.192.71): the parent's `owes` is asked every turn, i el teclat de la lletra
   // escrita a mà hi tanca la lletra quan el dit fa estona que no hi és (docs/30, docs/60).
   virtual bool own_turn() { return false; }
+  // **Si el dit és damunt de la banda dibuixant** (1.1.79): the panel of the ink and the panel of the finger talk on the same bus, o
+  // sigui que una passada del vidre a mig traç és punts que el model no llig mai. El que ha de pintar s'espera que el dit s'aixeque
+  // (docs/30, docs/50).
+  virtual bool the_finger_is_drawing() const { return false; }
 
   bool show(uint8_t kind);
   bool hide();
   bool visible() const { return shown_; }
+  // **Una pàgina pot dir que viu amb la banda** (1.1.75): the band is asked for by a page whose whole job is drawn on it, and
+  // a finger on one of the page's own keys is not a reason to take it down. The page still closes it when it leaves, with
+  // `kb:hide()` (docs/30).
+  bool kept() const { return kept_; }
+  void set_kept(bool on) { kept_ = on; }
+  // **La passada següent renta la banda sencera** (1.1.75): a child that has just thrown away what it drew asks for the wash
+  // that goes all the way to paper, because the quick one keeps the grey of it (docs/30, docs/50).
+  void wash() { clean_ = true; }
   uint8_t kind() const { return kind_; }
   uint16_t height() const;
   bool touch(uint16_t x, uint16_t y, bool down);
@@ -8795,6 +8828,7 @@ class Keyboard {
   // sempre —un cable que ningú no pot recuperar—. Es desa el nom del qui el va prendre i és aquest el que el torna (docs/30, docs/50).
   char wire_owner_[24] = {};
   uint8_t kind_ = kKeyboardAlpha;
+  bool kept_ = false;
   // **The capitals are a lock** (0.84.4): the key turns them on and the key turns it off, and a letter does not put
   // them back (docs/90).
   bool shift_ = false;
@@ -8871,6 +8905,13 @@ class SerialKeyboard final : public Keyboard {
 const font::Face& keyboard_face();
 void draw_icon(Canvas& view, KeyAction action, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t level);
 
+// **L'alçada d'una línia d'una cara**, que és el pas de la font per l'escala —la del disc en fa onze per pas i la taula de cinc per
+// set en fa set— (docs/30, docs/92).
+int32_t a_line_of(const font::Face& face, uint8_t scale) {
+  const uint8_t step = (face.height != 0) ? face.height : font::kGlyphHeight;
+  return static_cast<int32_t>(step) * static_cast<int32_t>(scale);
+}
+
 class HandwriteKeyboard final : public Keyboard {
  public:
   const char* id() const override { return "handwrite"; }
@@ -8882,15 +8923,32 @@ class HandwriteKeyboard final : public Keyboard {
   void paint_own(Canvas& view, int32_t top, hal::UpdateMode mode) override;
   bool own_touch(uint16_t x, uint16_t y, bool down) override;
   bool own_turn() override;
+  bool the_finger_is_drawing() const override { return letter_open_ || finger_was_there_; }
+
+  // **Les opcions de la banda i el que ha llegit**, que és el que `kernel/ui.h` porta a les pàgines i a l'intèrpret (1.1.69):
+  // the band answers these three questions and the free functions of the header are the door (docs/30, docs/70).
+  bool learning() const { return learning_; }
+  void set_learning(bool on) {
+    if (learning_ == on) return;
+    learning_ = on;
+    candidates_ = 0;
+    owes_a_paint_ = true;
+  }
+  void teach(char text) { teach_ = text; }
+  void set_write(bool on) { write_ = on; }
+  void last_ink(ink::Reading& out) const;
+  void clear_the_ink();
 
   // **Les mides de la banda**, en un sol lloc: the band, the line at the top of it, the two surfaces and the foot with the
   // candidates and the three keys that are not drawn.
   static const uint16_t kBandH = 372;
   static const uint16_t kLineH = 44;
-  static const uint16_t kFootH = 64;
-  // **El gruix del marc dels dos panells**: four pixels of ink, which is a frame this panel shows and a one-pixel line is not
-  // (0.192.81, docs/30).
-  static const uint16_t kSurfaceFrame = 4;
+  // **El peu fa vuitanta i les tecles setanta-dos** (1.1.65, l'amo: *«l'Space, back i enter són ridículs, semblen trets d'un dibuix de
+  // primària»*): vuitanta és el que demana el dit i setanta-dos són els huit mil·límetres amb què es toca una cosa en aquest vidre
+  // (docs/93); el que quedava de superfície és el paper, i una sola caixa rodona n'hi ha prou (docs/30, docs/92).
+  static const uint16_t kFootH = 80;
+  static const uint16_t kChipSide = 72;
+  static const uint16_t kKeySide = 72;
   // The rest that says the letter is finished (l'amo: *«Esperar 1.2 segon»*).
   static const uint32_t kRestMs = 1200;
 
@@ -8934,22 +8992,33 @@ class HandwriteKeyboard final : public Keyboard {
   // leave the line exactly as it was, o sigui que la persona dibuixava i no passava res, que és el pitjor que pot fer un teclat.
   // La nota surt a la línia fins al proper contacte (docs/30, docs/90).
   char note_[48] = {};
+
+  // **Les opcions del teclat** (1.1.69, l'amo: *«el mode learning es podria enmascarar en una opció genèrica de tots els teclats,
+  // mode "Settings", així podrien escollir opcions del teclat»*): una porta i una llista, i el que hi ha a la llista és el que
+  // este teclat pot canviar —el model que llig i si aprén el que es dibuixa—. Els altres teclats no tenen opcions encara, però la
+  // porta és la mateixa i no una per teclat (docs/30, docs/93).
+  bool settings_ = false;
+  bool learning_ = false;
+  bool write_ = true;
+  char teach_ = '\0';
+  // **La matriu que s'ha llegit, per ensenyar-la**: a training page has to see what the classifier saw —the twelve-by-twelve grid of
+  // the drawing and not the drawing itself— i eixa és la diferència entre "no m'ha entès" i "no he dibuixat el que creia"
+  // (docs/30, docs/90). `shown_` és fals entre dues lletres.
+  bool shown_ = false;
+  ink::Grid shown_grid_;
+  char shown_text_ = '\0';
+  uint16_t shown_distance_ = 0;
+  uint32_t shown_ms_ = 0;
+  uint16_t shown_points_ = 0;
+  uint32_t shown_seq_ = 0;
+  int64_t glyph_ms_ = 0;   // when the first point of this glyph arrived
+  uint32_t seq_ = 0;       // how many glyphs this band has closed
+
+  void open_settings();
+  void paint_the_settings(Canvas& view, int32_t surface_top, int32_t surface_h, hal::UpdateMode mode);
+  void paint_the_grid(Canvas& view, int32_t surface_top, int32_t surface_h, hal::UpdateMode mode);
+  bool settings_touch(uint16_t x, uint16_t y, int32_t surface_top, int32_t surface_h);
 };
-
-namespace {
-
-// **Un marc que es veu en aquest vidre** (0.192.81, l'amo: *«El teclat handwrite no fa res? no surt el panell per escriure!?»*): a
-// one-pixel frame at level four is a frame a person has to look for on a panel, i el que la banda ha d'ensenyar és **on es dibuixa**;
-// quatre píxels de tinta i prou (docs/30, docs/92).
-void thick_frame(Canvas& view, int32_t x, int32_t y, int32_t w, int32_t h, int32_t thickness, uint8_t level) {
-  if (w <= 0 || h <= 0 || thickness <= 0) return;
-  put_rect(view, x, y, w, thickness, level);
-  put_rect(view, x, y + h - thickness, w, thickness, level);
-  put_rect(view, x, y + thickness, thickness, h - 2 * thickness, level);
-  put_rect(view, x + w - thickness, y + thickness, thickness, h - 2 * thickness, level);
-}
-
-}  // namespace
 
 void HandwriteKeyboard::boxes(int32_t top, int32_t& surface_top, int32_t& surface_h, int32_t& split,
                               int32_t& foot_top) const {
@@ -8961,9 +9030,9 @@ void HandwriteKeyboard::boxes(int32_t top, int32_t& surface_top, int32_t& surfac
   surface_top = top + kLineH;
   foot_top = top + static_cast<int32_t>(kBandH) - kFootH - strip;
   surface_h = foot_top - surface_top;
-  // **La lletra té dos terços i els números un**: a letter is the common thing and a digit is a corner of the band, i el que
-  // decideix la zona és on cau el dit i no cap tecla de mode (docs/90).
-  split = static_cast<int32_t>(root().width) * 62 / 100;
+  // **Una superfície i prou** (1.1.65, l'amo: *«No vull zones, vull botons "abc" "123"»*): the paper is all of the band and the model
+  // is the one the foot has chosen, o sigui que el dit no canvia de model per on ha començat el traç (docs/30, docs/93).
+  split = static_cast<int32_t>(root().width);
 }
 
 // **El que la banda ha escrit**, a la línia de dalt i centrat (l'amo: *«Posa la línia per escriure centrat»*): the characters
@@ -8991,61 +9060,195 @@ void HandwriteKeyboard::paint_own(Canvas& view, int32_t top, hal::UpdateMode mod
   if (note_[0] != '\0') {
     snprintf(shown, sizeof(shown), "%s", note_);
     text_scale = 3;
-  } else {
+  } else if (typed_len_ > 0) {
     snprintf(shown, sizeof(shown), "%s|", typed_);
+  } else {
+    // **Una banda que no escriu no té res a la línia** (1.1.74): amb `write_` fora el dibuix es llig i no s'escriu, i la lletra solta
+    // que hi quedava no és del que la persona ha escrit (docs/30).
+    shown[0] = '\0';
   }
   const int32_t line_w = static_cast<int32_t>(font::width(face, shown, text_scale));
   const int32_t line_h = static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * line_scale;
   draw_text(view, face, (width - line_w) / 2, top + (static_cast<int32_t>(kLineH) - line_h) / 2, shown, text_scale, 0, mode);
   put_rect(view, 8, static_cast<int32_t>(kLineH) + top - 3, width - 16, 3, 0);
 
-  // **Les dues superfícies**, amb el seu marc d'un píxel i el seu nom a la cantonada: a person has to see where a letter goes and
-  // where a number goes, i un rectangle ple de gris fosc no és un marc (docs/92).
-  // **Els dos panells, amb el marc de quatre píxels i el seu nom a dalt** (0.192.81, l'amo: *«no surt el panell per escriure»*):
-  // dues caixes que es veuen de lluny, que és el que diu on ha d'anar el dit (docs/30).
-  const int32_t edge = static_cast<int32_t>(kSurfaceFrame);
-  const int32_t letters_left = 8;
-  const int32_t letters_right = split - 9;
-  const int32_t numbers_left = split + 1;
-  const int32_t numbers_right = width - 9;
-  thick_frame(view, letters_left, surface_top, letters_right - letters_left + 1, surface_h, edge, 0);
-  thick_frame(view, numbers_left, surface_top, numbers_right - numbers_left + 1, surface_h, edge, 0);
-  const uint8_t word_scale = 3;
-  draw_text(view, face, letters_left + edge + 6, surface_top + edge + 4, "letters", word_scale, 0, mode);
-  draw_text(view, face, numbers_left + edge + 6, surface_top + edge + 4, "numbers", word_scale, 0, mode);
+  // **Un sol paper, amb la cantonada i el relleu de la casa** (1.1.65, l'amo: *«No vull zones… i les vores dels collons??»*): the band
+  // used to be two hard frames with the words `letters` and `numbers` on them, i el que el dit necessita és un paper on dibuixar i un
+  // botó que diga quin model es llig. A rounded box with a bevel is the shape of every button of this glass (docs/30, docs/92, docs/93).
+  const int32_t paper_left = 8;
+  const int32_t paper_right = width - 8;
+  draw_round_fill(view, paper_left, surface_top, paper_right - paper_left, surface_h, 12, 15, mode, true);
+  draw_round_bevel(view, paper_left, surface_top, paper_right - paper_left, surface_h, 12, 0, 8, mode);
+  // La línia d'escriptura, a dos terços: on cau una lletra en un paper ratllat. **No quan el paper és una matriu o una llista**:
+  // the line is where the finger writes, i una ratlla que travessa el que la banda ha llegit és una vora que no vol dir res (docs/30).
+  if (!shown_ && !settings_) {
+    put_rect(view, paper_left + 12, surface_top + (surface_h * 2) / 3, paper_right - paper_left - 24, 2, 11);
+  }
 
   // **El peu**: tres candidats a l'esquerra —el que el model dubta— i les tres tecles que no es dibuixen a la dreta.
   // **Els candidats són botons** (0.192.89, l'amo: *«Fes que siguin botons, i si pico un s'envii»*): a filled grey square with a dark
   // letter on it was a mark and not a key —nothing said it could be pressed, and the ink of the letter was almost the ink of its
   // box—. El que es dibuixa ara és el mateix botó que la resta de la casa: el paper de dins, el marc gruixut i la lletra a sobre,
   // amb la paraula que diu què és a la seva esquerra (docs/30, docs/90, docs/92).
-  put_rect(view, 8, foot_top, width - 16, 3, 0);
-  const int32_t cell = 64;
+  put_rect(view, 8, foot_top, width - 16, 2, 11);
+  const int32_t cell = static_cast<int32_t>(kChipSide);
   const int32_t box_top = foot_top + 4;
   const int32_t box_h = static_cast<int32_t>(kFootH) - 8;
+  const auto a_key = [&](int32_t x, int32_t w) {
+    draw_round_fill(view, x, box_top, w, box_h, 10, 15, mode, true);
+    draw_round_bevel(view, x, box_top, w, box_h, 10, 0, 8, mode);
+  };
+  // **La icona, als tres cinquens de la tecla i centrada** (1.1.65): the backspace and the enter were drawn on the whole key, o sigui
+  // que el pentàgon i la creu tocaven les vores i semblaven un gargot; la regla de la casa és un quadre de tres cinquens (docs/30, docs/92).
+  const auto an_icon = [&](KeyAction action, int32_t x, int32_t w, int32_t h) {
+    int32_t side = (h * 3) / 5;
+    const int32_t room = w - 8;
+    if (side > room) side = room;
+    if (side < 5) side = 5;
+    draw_icon(view, action, x + (w - side) / 2, box_top + (h - side) / 2, side, side, 0);
+  };
+  // **La porta de les opcions, al lloc on abans es canviava el model** (1.1.69): the band used to carry a key of its own for
+  // `abc`/`123`; ara la roda dentada és la porta de `Settings` —una per a tots els teclats— i el model és una fila de dins
+  // (docs/30, docs/93). Es dibuixa com una caixa buida amb el quadrat del mig: la roda dentada d'aquest vidre.
   for (uint8_t i = 0; i < candidates_; ++i) {
-    const int32_t x = 8 + static_cast<int32_t>(i) * (cell + 4);
-    put_rect(view, x, box_top, cell, box_h, 15);
-    thick_frame(view, x, box_top, cell, box_h, 3, 0);
+    const int32_t x = 8 + static_cast<int32_t>(i) * (cell + 6);
+    a_key(x, cell);
     char one[2] = {candidate_[i], 0};
     const uint8_t scale = 5;
     const int32_t taken = static_cast<int32_t>(font::width(face, one, scale));
     draw_text(view, face, x + (cell - taken) / 2, box_top + (box_h - line_h * scale / line_scale) / 2, one, scale, 0, mode);
   }
-  // **Les tres tecles que no es dibuixen**: the return and the backspace are shapes the other bands already draw, i l'espai és una
-  // barra amb la seva paraula, que és el que una persona busca amb el polze (docs/90).
-  const int32_t key = static_cast<int32_t>(kFootH) - 8;
+  const int32_t key = static_cast<int32_t>(kKeySide);
   const int32_t right = width - 8;
-  draw_icon(view, KeyAction::kEnter, right - key, foot_top + 4, key, key, 0);
-  draw_icon(view, KeyAction::kBack, right - 2 * key - 6, foot_top + 4, key, key, 0);
+  a_key(right - key, key);
+  an_icon(KeyAction::kEnter, right - key, key, key);
+  a_key(right - 2 * key - 8, key);
+  an_icon(KeyAction::kBack, right - 2 * key - 8, key, key);
   const int32_t space_w = key + key / 2;
-  const int32_t space_x = right - 3 * key - 12 - space_w;
-  thick_frame(view, space_x, foot_top + 4, space_w, key, 3, 0);
-  {
-    const int32_t taken = static_cast<int32_t>(font::width(face, "space", word_scale));
-    draw_text(view, face, space_x + (space_w - taken) / 2, foot_top + 4 + (key - line_h * word_scale / line_scale) / 2,
-              "space", word_scale, 0, mode);
+  const int32_t space_x = right - 3 * key - 16 - space_w;
+  a_key(space_x, space_w);
+  // L'espai és una barra amb la ratlla de l'espai al mig, no la paraula en cos de nota.
+  put_rect(view, space_x + (space_w - 40) / 2, box_top + box_h / 2 - 2, 40, 4, 0);
+  // **La roda dentada de les opcions, a l'esquerra i només quan no hi ha candidats**: un caràcter llegit ocupa eixe lloc, i el
+  // que obri `Settings` no pot desaparéixer quan hi ha una lletra a triar (docs/30, docs/93).
+  if (candidates_ == 0) {
+    a_key(8, key);
+    int32_t gear = (key * 3) / 5;
+    if (gear > key - 8) gear = key - 8;
+    draw_icon(view, "settings", 8 + (key - gear) / 2, box_top + (key - gear) / 2, gear, gear, 0, mode);
   }
+  // **I si les opcions o la matriu estan a la vista, es pinten damunt del paper** (1.1.69): the two things this band can say
+  // that are not a letter —the list of what it can change, and the twelve-by-twelve grid of what it has read— (docs/30).
+  if (settings_) paint_the_settings(view, surface_top, surface_h, mode);
+  else if (shown_) paint_the_grid(view, surface_top, surface_h, mode);
+}
+
+// **La llista de les opcions del teclat** (1.1.69): dues files de nou mil·límetres damunt del paper, la que diu el model i la que
+// diu si la banda aprén el que es dibuixa. Un toc a una fila la canvia; un toc fora les plega (docs/30, docs/93).
+void HandwriteKeyboard::paint_the_settings(Canvas& view, int32_t surface_top, int32_t surface_h, hal::UpdateMode mode) {
+  (void)surface_h;  // the list is as tall as its two rows, and the paper under it is the band's
+  const font::Face& face = keyboard_face();
+  const uint8_t line_scale = 4;
+  const int32_t line_h = a_line_of(face, line_scale);
+  const int32_t left = 8;
+  const int32_t w = static_cast<int32_t>(view.width) - 16;
+  const int32_t row = static_cast<int32_t>(kChipSide);
+  const int32_t gap = 8;
+  const int32_t title_h = line_h + gap;
+  const int32_t top = surface_top + 4;
+  const int32_t h = title_h + row * 2 + gap * 2 + 4;
+  draw_fill_rect(view, static_cast<uint16_t>(left), static_cast<uint16_t>(top), static_cast<uint16_t>(w),
+                 static_cast<uint16_t>(h), 15, mode);
+  put_rect(view, left, top, w, 2, 0);
+  put_rect(view, left, top + h - 2, w, 2, 0);
+  put_rect(view, left, top, 2, h, 0);
+  put_rect(view, left + w - 2, top, 2, h, 0);
+  draw_text(view, face, left + 8, top + 4, "Settings", line_scale, 0, mode);
+  const int32_t first = top + title_h;
+  const char* what[2] = {nullptr, nullptr};
+  what[0] = (zone_ == hand::kLetters) ? "Model: letters" : "Model: numbers";
+  what[1] = learning_ ? "Learning: on" : "Learning: off";
+  for (uint8_t i = 0; i < 2; ++i) {
+    const int32_t at = first + static_cast<int32_t>(i) * (row + gap);
+    put_rect(view, left + 8, at, w - 16, row, 15);
+    put_rect(view, left + 8, at, w - 16, 2, 0);
+    put_rect(view, left + 8, at + row - 2, w - 16, 2, 0);
+    draw_text(view, face, left + 16, at + (row - line_h) / 2, what[i], line_scale, 0, mode);
+  }
+}
+
+// **La matriu que el model ha mirat** (1.1.69, l'amo: *«quan l'usuari acabi de dibuixar al teclat has de mostrar la matriu que has
+// detectat (com surt a l'app handwrite, no el traç de l'usuari)»*): twelve rows of twelve cells in the middle of the paper, the
+// square of a cell that has ink and nothing where the ink is not, i la lletra que n'ha eixit a sota. És el que el classificador
+// compara i no el dibuix, o sigui que ensenya exactament el que la banda ha entès (docs/30, docs/90).
+void HandwriteKeyboard::paint_the_grid(Canvas& view, int32_t surface_top, int32_t surface_h, hal::UpdateMode mode) {
+  const font::Face& face = keyboard_face();
+  // **La lletra que hi ha a sota és dins del paper** (1.1.75): la matriu s'emportava tota l'alçària de la banda i la lletra que
+  // en diu el resultat queia damunt del peu, just a la tecla de l'espai —la «___a» que es veia a la barra— (docs/30, docs/93).
+  const uint8_t letter_scale = 5;
+  const int32_t letter_h = a_line_of(face, letter_scale) + 4;
+  int32_t side = surface_h - 16 - letter_h;
+  const int32_t room_w = static_cast<int32_t>(view.width) - 32;
+  if (side > room_w) side = room_w;
+  if (side > 240) side = 240;
+  if (side < 24) return;
+  const int32_t cell = side / ink::kSide;
+  const int32_t used = cell * ink::kSide;
+  const int32_t x0 = (static_cast<int32_t>(view.width) - used) / 2;
+  // **La matriu i la lletra juntes, centrades al paper**: the square and the letter under it are one thing, and centring the
+  // square alone left the letter touching the foot of the band (docs/30).
+  const int32_t y0 = surface_top + (surface_h - (used + letter_h)) / 2 + 2;
+  for (uint8_t row = 0; row < ink::kSide; ++row) {
+    for (uint8_t col = 0; col < ink::kSide; ++col) {
+      const uint8_t level = shown_grid_.cell[row * ink::kSide + col];
+      if (level == ink::kQuiet) continue;
+      const int32_t px = x0 + static_cast<int32_t>(col) * cell;
+      const int32_t py = y0 + static_cast<int32_t>(row) * cell;
+      const int32_t in = (level >= ink::kTwice) ? 0 : 1;
+      put_rect(view, px + in, py + in, cell - 2 * in, cell - 2 * in, 0);
+    }
+  }
+  if (shown_text_ != '\0') {
+    const char one[2] = {shown_text_, 0};
+    const int32_t taken = static_cast<int32_t>(font::width(face, one, letter_scale));
+    draw_text(view, face, (static_cast<int32_t>(view.width) - taken) / 2, y0 + used + 4, one, letter_scale, 0, mode);
+  }
+}
+
+// **El dit damunt la llista d'opcions**: dues files de nou mil·límetres damunt del paper, i un toc fora les plega (docs/30).
+bool HandwriteKeyboard::settings_touch(uint16_t x, uint16_t y, int32_t surface_top, int32_t surface_h) {
+  const uint8_t line_scale = 4;
+  const int32_t line_h = a_line_of(keyboard_face(), line_scale);
+  const int32_t left = 8;
+  const int32_t w = static_cast<int32_t>(root().width) - 16;
+  const int32_t row = static_cast<int32_t>(kChipSide);
+  const int32_t gap = 8;
+  const int32_t title_h = line_h + gap;
+  const int32_t top = surface_top + 4;
+  const int32_t h = title_h + row * 2 + gap * 2 + 4;
+  if (x < left || x >= left + w || y < top || y >= top + h) {
+    settings_ = false;
+    owes_a_paint_ = true;
+    return true;
+  }
+  for (uint8_t i = 0; i < 2; ++i) {
+    const int32_t at = top + title_h + static_cast<int32_t>(i) * (row + gap);
+    if (y < at || y >= at + row) continue;
+    if (i == 0) {
+      zone_ = (zone_ == hand::kLetters) ? static_cast<uint8_t>(hand::kSymbols) : static_cast<uint8_t>(hand::kLetters);
+      forget_the_candidates();
+      hand::glyph().clear();
+      letter_open_ = false;
+      log_printf(pal::kLogInfo, "UI", "the hand band draws the %s now", hand::zone_name(zone_));
+    } else {
+      learning_ = !learning_;
+      log_printf(pal::kLogInfo, "UI", "the hand band %s what it draws", learning_ ? "learns" : "writes");
+    }
+    owes_a_paint_ = true;
+    (void)surface_h;
+    return true;
+  }
+  return true;
 }
 
 // **Un caràcter a la línia i al camp**, pel camí de sempre: the band types with the same door as a key of the grid, o sigui que
@@ -9072,14 +9275,11 @@ ink::Field HandwriteKeyboard::the_zone_field(int32_t surface_top, int32_t surfac
   ink::Field where;
   where.y = surface_top;
   where.h = static_cast<uint16_t>(surface_h > 0 ? surface_h : 0);
-  if (zone_ == hand::kSymbols) {
-    const int32_t width = static_cast<int32_t>(root().width);
-    where.x = split;
-    where.w = static_cast<uint16_t>((width > split) ? (width - split) : 0);
-  } else {
-    where.x = 0;
-    where.w = static_cast<uint16_t>(split > 0 ? split : 0);
-  }
+  // **El camp és el paper sencer per a les dues zones** (1.1.65): the surface is one, o sigui que el lloc i la mida d'una lletra es
+  // mesuren contra el mateix requadre tant si el botó diu `abc` com si diu `123` (docs/30, docs/90).
+  (void)split;
+  where.x = 0;
+  where.w = root().width;
   return where;
 }
 
@@ -9115,9 +9315,69 @@ void HandwriteKeyboard::close_the_glyph() {
   int32_t split = 0;
   int32_t foot_top = 0;
   boxes(static_cast<int32_t>(root().height) - static_cast<int32_t>(kBandH), surface_top, surface_h, split, foot_top);
-  const ink::Answer answer = hand::guess(zone_, the_zone_field(surface_top, surface_h, split));
+  const ink::Field field = the_zone_field(surface_top, surface_h, split);
+  const ink::Answer answer = hand::guess(zone_, field);
+  // **La matriu que el model ha mirat es guarda per a qui la demane** (1.1.69): `kb.ink()` i el paper de la banda volen el mateix
+  // dibuix, o sigui que es rasteritza una vegada i no dos (docs/30, docs/70).
+  shown_ = ink::raster(hand::glyph(), field, shown_grid_);
+  // **La matriu nova es pinta sobre paper net** (1.1.76, l'amo: *«el redibuixat del que es detecta no es veu o no es capta bé»*):
+  // the two-tone pass keeps two sixteenths of what was on the paper, o sigui que la matriu del dibuix anterior es quedava com una
+  // ombra damunt de la nova i el que es llegia era la suma de les dues (docs/30, docs/50).
+  if (shown_) wash();
+  shown_text_ = answer.any ? answer.top[0].text : '\0';
+  shown_distance_ = answer.any ? answer.top[0].distance : 0;
+  shown_points_ = hand::glyph().count;
+  shown_ms_ = (glyph_ms_ > 0 && last_ms_ > glyph_ms_) ? static_cast<uint32_t>(last_ms_ - glyph_ms_) : 0;
+  ++seq_;
+  shown_seq_ = seq_;
   forget_the_candidates();
+  // **En mode d'aprendre, el que es dibuixa no s'escriu** (1.1.69, l'amo: *«en el cas del handwrite seria learning»*): the app that
+  // is teaching says which letter it is (`keyboard_teach`) and the drawing is a sample of that letter; sense etiqueta es mostren els
+  // candidats i el toc d'un d'ells és la mostra —i tampoc no escriu res, perquè una pàgina que aprén no està escrivint— (docs/30).
+  if (learning_) {
+    if (teach_ != '\0') {
+      const bool kept = hand::add(zone_, teach_, field);
+      // **I es desa a l'instant, o el que s'aprén es perd en reiniciar** (1.1.69): the model of the band is the file the training
+      // page fills, i una mostra apresa que viu només a la memòria és una mostra que no hi és al següent caràcter (docs/30, docs/70).
+      if (kept) (void)hand::save(zone_);
+      snprintf(note_, sizeof(note_), kept ? "learned '%c': %u example(s)" : "'%c' was already there or the model is full",
+               teach_, static_cast<unsigned>(hand::examples_of(zone_, teach_)));
+      log_printf(pal::kLogInfo, "UI", "the hand band learns '%c' from the page%s", teach_, kept ? "" : " (not kept)");
+      hand::glyph().clear();
+      letter_open_ = false;
+      shown_ = true;
+      return;
+    }
+    letter_open_ = false;
+    candidates_ = answer.count;
+    for (uint8_t i = 0; i < answer.count && i < 3; ++i) candidate_[i] = answer.top[i].text;
+    snprintf(note_, sizeof(note_), answer.any ? "which one is it?" : "a new letter: no candidate");
+    log_printf(pal::kLogInfo, "UI", "the hand band is learning and asks (%u candidate(s))", static_cast<unsigned>(answer.count));
+    return;
+  }
   if (!answer.any) {
+    // **Un dibuix que el model no coneix és una mostra que la pàgina estava demanant** (1.1.73, l'amo: *«quan no es detecti
+    // caràcter a l'app Handwrite s'ha d'usar el context (quina lletra estàvem provant) i usar el traç de l'usuari per
+    // entrenar… així aprofitem també els "miss" del detector»*): the label a page is asking for is still `teach`, o sigui que
+    // el traç que ningú ha llegit s'aprén com eixa lletra en lloc de llançar-se (docs/30, docs/90).
+    if (teach_ != '\0' && !learning_) {
+      const bool kept = hand::add(zone_, teach_, field);
+      if (kept) (void)hand::save(zone_);
+      snprintf(note_, sizeof(note_), "nothing read: kept it as '%c'", teach_);
+      log_printf(pal::kLogInfo, "UI", "the hand band drew nothing and kept the drawing as '%c'%s", teach_,
+                 kept ? "" : " (not kept)");
+      hand::glyph().clear();
+      letter_open_ = false;
+      // **La pàgina sap que hi ha hagut un intent** (1.1.75): the drawing was read as nothing and kept, o sigui que la lectura
+      // hi és amb la lletra buida i el `seq` nou, que és el que una pàgina que jutja necessita per a dir que no l'ha llegit
+      // (docs/30).
+      shown_ = true;
+      shown_text_ = '\0';
+      shown_distance_ = 0;
+      ++seq_;
+      shown_seq_ = seq_;
+      return;
+    }
     // **I ho diu** (0.192.85): el log no el veu ningú que dibuixa, o sigui que la línia de la banda és on ha de sortir per què no
     // ha escrit res: un model que encara no té cap mostra, o un dibuix que no s'assembla a res del que té (docs/30, docs/90).
     if (hand::examples(zone_) == 0) {
@@ -9128,6 +9388,10 @@ void HandwriteKeyboard::close_the_glyph() {
     log_printf(pal::kLogInfo, "UI", "the hand band drew nothing the %s model knows (%s)", hand::zone_name(zone_), note_);
     hand::glyph().clear();
     letter_open_ = false;
+    // **I la matriu d'abans se'n va amb la lletra d'abans**: a drawing nobody read left a grid on the paper until a finger touched it,
+    // i ara que el primer toc no pinta res és ací on s'ha de llevar, amb el mateix rentat que la nota nova (docs/30, docs/50).
+    shown_ = false;
+    wash();
     return;
   }
   if (answer.confident || answer.count == 1) {
@@ -9137,7 +9401,22 @@ void HandwriteKeyboard::close_the_glyph() {
                static_cast<unsigned>(answer.top[0].distance),
                (answer.count > 1) ? answer.top[1].text : '-',
                (answer.count > 1) ? static_cast<unsigned>(answer.top[1].distance) : 0);
-    type(answer.top[0].text);
+    // **Una pàgina que no s'escriu llig el resultat i decidirà ella** (1.1.74): el glif es reconeix igual i el que canvia és que no
+    // se'n va a la caixa, o sigui que la línia de la banda no s'omple de lletres soltes (docs/30).
+    if (write_) type(answer.top[0].text);
+    hand::glyph().clear();
+    letter_open_ = false;
+    return;
+  }
+  // **Una pàgina que jutja vol el que el model diu, no una pregunta** (1.1.74): with `write_` off the best candidate is the answer
+  // even when the band is not sure, o sigui que el joc no es queda esperant un dit que no arriba mai (docs/30).
+  if (!write_) {
+    shown_text_ = answer.top[0].text;
+    shown_distance_ = answer.top[0].distance;
+    ++seq_;
+    shown_seq_ = seq_;
+    log_printf(pal::kLogInfo, "UI", "the hand band reads '%c' (%u) for the page", answer.top[0].text,
+               static_cast<unsigned>(answer.top[0].distance));
     hand::glyph().clear();
     letter_open_ = false;
     return;
@@ -9200,9 +9479,10 @@ bool HandwriteKeyboard::own_turn() {
           hand::glyph().clear();
           letter_open_ = true;
           note_[0] = '\0';
-          // **Quina de les dues zones**: the panel the stroke landed on decides which model is asked, o sigui que el dit ho diu
-          // i no una tecla que no existeix (docs/90).
-          zone_ = (point.x < split) ? static_cast<uint8_t>(hand::kLetters) : static_cast<uint8_t>(hand::kSymbols);
+          // **El rellotge del dibuix comença amb la primera línia** (1.1.69): what `kb.ink()` says as the time a finger took is the
+          // time between the first point and the rest that closes the glyph (docs/30).
+          glyph_ms_ = pal::system().millis();
+          // **La zona la diu el botó i no el lloc del dit** (1.1.65): the model is the one the foot has chosen (docs/30, docs/93).
         }
         forget_the_candidates();
       }
@@ -9258,11 +9538,28 @@ bool HandwriteKeyboard::own_touch(uint16_t x, uint16_t y, bool down) {
     if (foot_held_) return true;
     foot_held_ = true;
     const int32_t width = static_cast<int32_t>(root().width);
-    const int32_t cell = 64;
+    const int32_t cell = kChipSide;
     const int32_t box_top = foot_top + 4;
     const int32_t box_h = static_cast<int32_t>(kFootH) - 8;
+    // **La roda dentada obri les opcions del teclat** (1.1.69): `abc` i `123` són dos models i ara són una fila de dins; el que
+    // s'estava dibuixant no és de cap dels dos i es llança, perquè una lletra començada amb un model i acabada amb l'altre no és
+    // res. La porta és una per a tots els teclats (l'amo: *«mode "Settings", així podrien escollir opcions del teclat»*).
+    if (candidates_ == 0 && x >= 8 && x < 8 + static_cast<int32_t>(kKeySide) && y >= box_top && y < box_top + box_h) {
+      settings_ = !settings_;
+      hand::glyph().clear();
+      letter_open_ = false;
+      line_ = 0;
+      owes_the_rest_ = false;
+      forget_the_candidates();
+      note_[0] = '\0';
+      log_printf(pal::kLogInfo, "UI", "the hand band %s its settings", settings_ ? "opens" : "folds");
+      owes_a_paint_ = true;
+      return true;
+    }
     for (uint8_t i = 0; i < candidates_; ++i) {
-      const int32_t at = 8 + static_cast<int32_t>(i) * (cell + 4);
+      // **El toc cau on cau el dibuix** (1.1.65): the boxes are drawn six pixels apart and the touch was looking for them four —a
+      // finger on the third chip was sixteen pixels out, o sigui que la tercera paraula del peu no responia (docs/30, docs/90).
+      const int32_t at = 8 + static_cast<int32_t>(i) * (cell + 6);
       if (x < at || x >= at + cell) continue;
       if (y < box_top || y >= box_top + box_h) continue;
       // **El toc d'un candidat és una mostra nova i etiquetada** (0.192.71): the person has just said which letter it was, and the
@@ -9276,7 +9573,9 @@ bool HandwriteKeyboard::own_touch(uint16_t x, uint16_t y, bool down) {
         log_printf(pal::kLogInfo, "UI", "the hand band learns '%c' from a choice%s", chosen,
                    kept ? "" : " (and the model would not be saved)");
       }
-      type(chosen);
+      // **En mode d'aprendre, el toc ensenya i no escriu** (1.1.69): the page that is teaching is not being written into, i el que
+      // la persona acaba de dir és l'etiqueta de la mostra (docs/30).
+      if (!learning_ && write_) type(chosen);
       forget_the_candidates();
       hand::glyph().clear();
       letter_open_ = false;
@@ -9288,10 +9587,10 @@ bool HandwriteKeyboard::own_touch(uint16_t x, uint16_t y, bool down) {
     const int32_t right = width - 8;
     if (x >= right - key) {
       luabind::ui_keyboard_typed(13);
-    } else if (x >= right - 2 * key - 6) {
+    } else if (x >= right - 2 * key - 8) {
       luabind::ui_keyboard_typed(8);
       if (typed_len_ > 0) typed_[--typed_len_] = '\0';
-    } else if (x >= right - 3 * key - 12 - key - key / 2) {
+    } else if (x >= right - 3 * key - 16 - key - key / 2) {
       type(' ');
     } else {
       return true;
@@ -9304,8 +9603,14 @@ bool HandwriteKeyboard::own_touch(uint16_t x, uint16_t y, bool down) {
   // the 1,2 seconds is a letter that is not finished —the second stroke of a `t`— i el comptador torna a començar quan se'n va
   // (docs/30, docs/50, docs/90).
   if (y < surface_top || y >= surface_top + surface_h) return false;
+  // **Amb les opcions a la vista el paper és la llista** (1.1.69): un toc a una fila la canvia i un toc fora la plega, o sigui que
+  // el dit que anava a dibuixar el que fa és triar (docs/30, docs/93).
+  if (settings_) return settings_touch(x, y, surface_top, surface_h);
   owes_the_rest_ = false;
   note_[0] = '\0';
+  // **Un traç nou no esborra res ara** (1.1.79): the grid on the paper was the answer of the letter that is over, i llevar-la ací
+  // era una passada del vidre **a mig traç** —el que es pintava en començar a dibuixar es menjava els primers punts del dibuix—. El
+  // que la lleva és la matriu nova, que arriba quan el traç es tanca i amb el paper rentat (docs/30, docs/50).
   return true;
 }
 QwertyKeyboard g_qwerty;
@@ -9315,6 +9620,43 @@ HandwriteKeyboard g_handwrite;
 Keyboard* const g_keyboards[] = {&g_qwerty, &g_azerty, &g_serial, &g_handwrite};
 const uint8_t kKeyboardCount = static_cast<uint8_t>(sizeof(g_keyboards) / sizeof(g_keyboards[0]));
 Keyboard* g_keyboard = &g_qwerty;
+
+// **Tirar el dibuix** (1.1.75): una pàgina que ha vist que el traç no era la lletra que demanava es pot quedar el dibuix
+// sense jutjar i tornar a començar, i el que la banda ha de fer és oblidar-lo del tot —el caixa de la tinta, la línia, els
+// candidats i la lectura que una pàgina esperava— (docs/30, docs/90).
+void HandwriteKeyboard::clear_the_ink() {
+  hand::glyph().clear();
+  letter_open_ = false;
+  line_ = 0;
+  note_[0] = '\0';
+  shown_ = false;
+  shown_text_ = '\0';
+  shown_distance_ = 0;
+  shown_grid_.strokes = 0;
+  shown_points_ = 0;
+  shown_ms_ = 0;
+  forget_the_candidates();
+  // **I el paper es renta sencer** (1.1.75): a two-tone pass leaves the grey of what was drawn, i un dibuix que la persona ha
+  // tirat no pot quedar-s'hi com una ombra (docs/30, docs/50).
+  wash();
+  owes_a_paint_ = true;
+  log_printf(pal::kLogInfo, "UI", "the hand band throws the drawing away");
+}
+
+// **El que la banda ha llegit**, cenyeix a una funció de la classe que viu fora del namespace anònim (1.1.69).
+void HandwriteKeyboard::last_ink(ink::Reading& out) const {
+  out.any = shown_;
+  out.text = shown_text_;
+  out.strokes = shown_grid_.strokes;
+  out.side = ink::kSide;
+  out.points = shown_points_;
+  out.ms = shown_ms_;
+  out.distance = shown_distance_;
+  out.seq = shown_seq_;
+  for (uint16_t i = 0; i < ink::kCells; ++i) out.cells[i] = shown_grid_.cell[i];
+}
+
+
 
 void keyboard_page_cleared() { g_keyboard->page_cleared(); }
 
@@ -9920,6 +10262,10 @@ void Keyboard::paint() {
   if (!needs_paint_) return;
   const int32_t top = band_top();
   if (top < 0) return;
+  // **I res mentre el dit dibuixa** (1.1.79, l'amo: *«no has de dibuixar res mentre l'usuari fa el dibuix. Es el mateix bus i perds
+  // precisió en la lectura del dit»*): a band that painted here lost the points of the stroke it was in the middle of, i el que es
+  // pinta s'espera al torn en què el dit ja s'ha aixecat (docs/30, docs/50).
+  if (the_finger_is_drawing()) return;
   needs_paint_ = false;
   // **The band is painted with the wash of the levels and not with the quick one**: a key that changes the number
   // or the case of the letters puts new ink where the old letters were, and a `du` leaves the old ones showing
@@ -10132,6 +10478,33 @@ bool keyboard_hide() { return g_keyboard->hide(); }
 bool keyboard_visible() { return g_keyboard->visible(); }
 
 uint16_t keyboard_height() { return g_keyboard->height(); }
+
+// **Les opcions del teclat de la mà i el seu últim dibuix** (1.1.69): the door the interpreter and the pages use, and behind it
+// the same object the system paints —the band of `handwrite` and not a copy— (docs/30, docs/70).
+bool keyboard_learning() { return g_handwrite.learning(); }
+
+void keyboard_set_learning(bool on) {
+  g_handwrite.set_learning(on);
+  log_printf(pal::kLogInfo, "UI", "the hand band %s what it draws", on ? "learns" : "writes");
+}
+
+void keyboard_teach(char text) { g_handwrite.teach(text); }
+
+void keyboard_set_write(bool on) { g_handwrite.set_write(on); }
+
+bool keyboard_last_ink(ink::Reading& out) {
+  g_handwrite.last_ink(out);
+  return out.any;
+}
+
+// **El dibuix que no era** (1.1.75): a page that sees a wrong letter can throw the drawing away before it is judged, i el
+// que no pot quedar és una lectura a mig fer esperant una pàgina que ja no la vol (docs/30).
+void keyboard_clear_ink() { g_handwrite.clear_the_ink(); }
+
+// **Una pàgina que viu amb la banda** (1.1.75): the page asked for the band and keeps it, o sigui que el focus que se'n va a
+// un botó de la pàgina no és una raó per a tancar-la ni per a oblidar la caixa on escriu (docs/30, docs/90).
+bool keyboard_kept() { return g_keyboard->kept(); }
+void keyboard_set_kept(bool on) { g_keyboard->set_kept(on); }
 
 void keyboard_paint() { g_keyboard->paint(); }
 

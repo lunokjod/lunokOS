@@ -34,8 +34,14 @@ namespace kernel {
 namespace app_error {
 namespace {
 
-// The air between the frame and the words, and the rows the frame is thick.
-const uint16_t kMargin = 16;
+// **Les mides d'aquesta pàgina es trien en mil·límetres i no en píxels** (1.1.50, l'amo: *«sempre fas botons massa poc alts, els textos
+// massa petits i tens els nassos de posar text petit i gris clar... tingues sempre el tamany físic de la pantalla com a referència, mai la
+// resolució»*): the glass of this project is 540 x 960 at 4.7 inches, o sigui **9.2 píxels per mil·límetre** (1 px = 0.108 mm), i el que
+// una persona llegeix es mesura en mil·límetres: **una tecla que un polze ha de trobar fa nou**, un cos de lletra fa **tres o més**
+// d'alçada de caixa alta, i el gris clar no és per a cap paraula (docs/93).
+const int32_t kPxPerMm = 9;       // 540 x 960 at 4.7 inches, which is 234 dpi
+// **I tot el que segueix és un número en mil·límetres multiplicat per aquest**: the air of the page is 2.6 mm, the frame is a hair.
+const uint16_t kMargin = static_cast<uint16_t>(8 * kPxPerMm / 3);
 const uint16_t kFrame = 2;
 // **Quant espera la pàgina: tot el que calgui** (0.190.1): zero is no limit —the page is the person's and it goes when the button
 // goes— and it is the system's number. A case of the suite that runs a page nobody is going to touch sets a short one, perquè una
@@ -44,8 +50,9 @@ const int64_t kWaitMs = 0;
 int64_t g_wait_ms = kWaitMs;
 // **El botó**: the one door of the page. A word of the system's own —`Dismiss`— inside its frame, at the bottom and in the middle,
 // where a thumb reaches it (docs/30, docs/50).
-const uint16_t kButtonW = 176;
-const uint16_t kButtonH = 52;
+// **24 mm d'ample i 9 de alt**: el mot i l'aire del seu voltant a l'ample, i l'alçada que un polze troba sense mirar (docs/93).
+const uint16_t kButtonW = static_cast<uint16_t>(24 * kPxPerMm);
+const uint16_t kButtonH = static_cast<uint16_t>(9 * kPxPerMm);
 // **Les mides d'una tecla d'aquest sistema** (0.190.4): the fourteen pixels of corner of `ui`'s buttons —never more than a third of
 // the smaller side— and the four of face that stay off the bottom of the box, which is the shadow the button sinks into (docs/90).
 const int32_t kCorner = 14;
@@ -129,6 +136,29 @@ class Count : public Lines {
   uint8_t lines;
 };
 
+// **Un títol que es parteix per l'amplada de la caixa** (1.1.50, vist a l'emulador amb la lletra nova): "An application has stopped" a
+// cinc passos fa nou-cents quaranta-cinc píxels i la caixa en té quatre-cents seixanta-vuit, o sigui que un títol dibuixat d'una tirada
+// surt del vidre per la dreta i el que una persona llegeix és mitja frase. Es parteix com el text i cada línia es diu dues vegades, un
+// píxel a la dreta, que és el negreta d'aquestes pàgines (docs/30, docs/93).
+class Heading : public Lines {
+ public:
+  Heading(hal::ISurface& surface, uint16_t left, uint16_t& y, uint8_t scale, bool bold)
+      : surface_(surface), left_(left), y_(y), scale_(scale), bold_(bold) {}
+  bool take(const char* line) override {
+    font::draw(surface_, left_, y_, line, scale_, 0);
+    if (bold_) font::draw(surface_, static_cast<uint16_t>(left_ + 1), y_, line, scale_, 0);
+    y_ = static_cast<uint16_t>(y_ + font::system_face().height * scale_ + 4);
+    return y_ + font::system_face().height * scale_ < surface_.height();
+  }
+
+ private:
+  hal::ISurface& surface_;
+  uint16_t left_;
+  uint16_t& y_;
+  uint8_t scale_;
+  bool bold_;
+};
+
 // I les que es pinten, amb el que no hi cap dit a l'última.
 class Paint : public Lines {
  public:
@@ -172,21 +202,23 @@ void paint(hal::ISurface& surface, const char* id, const char* title, const char
                     static_cast<uint16_t>(height - 2 * kMargin), 0);
 
   const uint16_t left = static_cast<uint16_t>(kMargin + 12);
+  const uint16_t room_x = static_cast<uint16_t>(width - 2 * left);
   const uint16_t line_h = static_cast<uint16_t>(font::system_face().height * scale);
   uint16_t y = static_cast<uint16_t>(kMargin + 14);
 
-  // **El títol, dues vegades i un píxel a la dreta** (docs/30): the face of the system has one weight and this is the bold of the
-  // pages, the same trick a book's bold uses.
+  // **El títol, partit i dues vegades i un píxel a la dreta** (docs/30): the face of the system has one weight and this is the bold
+  // of the pages, the same trick a book's bold uses.
   const char* heading = "An application has stopped";
-  font::draw(surface, left, y, heading, title_scale, 0);
-  font::draw(surface, static_cast<uint16_t>(left + 1), y, heading, title_scale, 0);
-  y = static_cast<uint16_t>(y + font::system_face().height * title_scale + 10);
+  Heading title_lines(surface, left, y, title_scale, /*bold=*/true);
+  walk_text(heading, room_x, title_scale, title_lines);
+  y = static_cast<uint16_t>(y + 8);
 
   // The app: its name and its title, which is what says which page is not there any more.
   char who[kLineBytes];
   snprintf(who, sizeof(who), "%s (%s)", id, (title != nullptr && title[0] != '\0') ? title : "no title");
-  font::draw(surface, left, y, who, scale, 0);
-  y = static_cast<uint16_t>(y + line_h + 10);
+  Heading who_lines(surface, left, y, scale, /*bold=*/false);
+  walk_text(who, room_x, scale, who_lines);
+  y = static_cast<uint16_t>(y + 6);
 
   // **I les línies del perquè**, tallades a la caixa i amb el que no hi cap dit: a page that ends in a full stop nobody asked for
   // is a page that hides the end of the traceback (docs/30, docs/90).
@@ -404,10 +436,11 @@ void show(const char* id, const char* text) {
   const uint16_t width = surface->width();
   if (width <= 2 * (kMargin + 12)) return;
 
-  // **La lletra**: the body at two steps of the face and the title at three, which is what fits a 540-wide glass with the lines of
-  // a traceback (docs/95).
-  const uint8_t scale = 2;
-  const uint8_t title_scale = 3;
+  // **La lletra, en mil·límetres**: the body at four steps of the seven-pixel face —28 px of caps, 3 mm— and the title at five, o sigui
+  // que el que una persona llegeix en el moment en què alguna cosa s'ha trencat es llegeix de debò. Two steps was fourteen pixels and
+  // 1.5 mm, que al vidre d'aquest projecte és una lletra que ningú no llegeix (l'amo: *«els textos massa petits»*, docs/93).
+  const uint8_t scale = 4;
+  const uint8_t title_scale = 5;
 
   // The title of the app is asked of the door of the apps: the id is the shell's and the page is not.
   char title[48];

@@ -57,8 +57,14 @@ struct Glyph {
 
 // ------------------------------------------------------------------ la quadrícula
 
-const uint8_t kSide = 7;
+// **Dotze i no set** (12/12, l'amo: *«no encerta ni una... haurem d'ampliar les dades que es guarden sobre els traços, el tamany de
+// la quadrícula i l'algorisme»*): with the 7x7 grid a cell is fifteen per cent of the letter, o siga que una `e` i una `c` cauen a
+// les mateixes quaranta-nou cel·les i no hi ha classificador que les torne a separar. Amb dotze, la cel·la és el vuit per cent i la
+// forma de la lletra hi cap: cent quaranta-quatre cel·les, trenta-sis bytes (docs/30, docs/90).
+const uint8_t kSide = 12;
 const uint8_t kCells = kSide * kSide;
+// A level is two bits, four cells to a byte: thirty-six bytes for the cells of one example.
+const uint8_t kCellBytes = (kCells + 3) / 4;
 
 // The three levels of a cell: nothing, crossed once, crossed again (or turned in).
 const uint8_t kLevels = 3;
@@ -111,6 +117,17 @@ struct Grid {
   uint8_t at_x = kWhereUnknown;
   uint8_t at_y = kWhereUnknown;
   uint8_t size = kWhereUnknown;
+  // **La volta que fa el camí** (1.1.78, l'amo: *«el numero de traços, la direcció el tempo i els girs? es informació que tenim…
+  // ajudarien a cribar abans de provar»*): `winding` és quant ha girat el dit, en octants de volta i **sense signe** —una `o`
+  // feta cap a la dreta i la mateixa feta cap a l'esquerra són la mateixa lletra—. És el que la tinta no pot dir: una `o` (set o
+  // vuit octants) i una `c` (sis) són la mateixa cel·la a la mateixa cel·la, i una `s` (tres) i una `l` (cap) també ho són una
+  // ratlla a l'altra (mesurat a `test_ink`, docs/30, docs/90).
+  // **Els canvis de sentit es van provar i no hi són**: comptar-los donava huit en un cercle dibuixat menut i cap en el mateix
+  // cercle dibuixat gran, perquè el signe d'un gir de quinze graus el decidix l'arrodoniment, o sigui que el número era soroll amb
+  // forma de dada.
+  // **`kWhereUnknown` vol dir que aquesta quadrícula no ho sap** —una feta a mà, o una mostra d'un model d'abans— i aleshores no
+  // compta en la distància, que és el que fa que el que una persona havia après seguisca servint (docs/30).
+  uint8_t winding = kWhereUnknown;
   // **La direcció de cada traç** (1.1.47): el que la tinta no pot dir i el que separa dos caràcters que fan el mateix dibuix.
   Way way;
   uint8_t inked() const;
@@ -146,9 +163,15 @@ const uint8_t kCandidates = 3;
 // drawn at two radii is 0 and two different letters are 25 to 110 apart. A glyph whose nearest example is beyond `kFar` is no
 // character of this model —the band says "no" instead of typing a letter nobody drew—, one nearer than `kNear` with a margin of
 // `kMargin` over the second is typed without asking, i la resta són la tira de candidats (docs/90).
-const uint16_t kFar = 70;
-const uint16_t kMargin = 10;
-const uint16_t kNear = 20;
+// **Els tres números, mesurats amb la quadrícula de dotze** (12/12, i el mesurament és al full de la 1.1.54): over a hundred
+// synthetic glyphs —the same letter drawn with scale, place and tremor, and the letters between them— the within-letter distance of
+// a twelve grid has its median at 63 and its ninety-fifth at 113 (it was 45 and 93 with the seven grid, o siga que la distància es
+// dobla amb les cel·les), i la de dues lletres distintes té el seu u per cent a 72. O siga que `kFar` deixa entrar el que una persona
+// pot dibuixar de la mateixa lletra, `kNear` és l'encert que s'escriu sense preguntar, i `kMargin` el que ha de traure de la segona
+// (docs/30, docs/90).
+const uint16_t kFar = 140;
+const uint16_t kMargin = 20;
+const uint16_t kNear = 40;
 
 struct Example {
   Grid grid;
@@ -158,6 +181,23 @@ struct Example {
 struct Guess {
   char text;
   uint16_t distance;
+};
+
+// **El que l'últim dibuix ha deixat** (1.1.69): the glyph a finger made —its strokes, its points and the time it took— and what
+// the model has said of it, with the twelve-by-twelve grid that the classifier compares. A page that teaches the band, or one
+// that wants to keep the drawing an app did not understand, reads this and has everything (docs/30, docs/70). It lives here and
+// not in `kernel/ui.h` because the bridge of the interpreter cannot include the kernel's UI, o sigui que el que els dos costats
+// han de dir igual ha de viure al costat del model.
+struct Reading {
+  bool any = false;
+  char text = '\0';
+  uint8_t strokes = 0;
+  uint8_t side = 0;   // the grid is `side` x `side` and `cells` carries the levels of the first `side * side`
+  uint16_t points = 0;
+  uint32_t ms = 0;
+  uint16_t distance = 0;
+  uint32_t seq = 0;   // how many glyphs the band has closed: a page that is not written into reads the new ones by this
+  uint8_t cells[kCells] = {};
 };
 
 struct Answer {
@@ -199,11 +239,11 @@ struct Model {
 // dues-centes cinquanta-sis mostres. The magic says it is a model of this system, the side and the levels say which grid it
 // was drawn on —a model of another grid is refused and not read as rubbish— and the count says how much to read.
 //
-//   `I` `N` `K` `3` · side · levels · count (little endian, two bytes)
+//   `I` `N` `K` `5` · side · levels · count (little endian, two bytes)
 //
-// and then, per example, thirteen bytes of two-bit cells (four to a byte, the last one with three spare), three of the label,
-// the strokes and the aspect, three more of the place and the size in the field, and twelve of the way —where each of the six
-// strokes began and ended, a byte each—.
+// and then, per example, thirteen bytes of two-bit cells (four to a byte, the last one with three spare), the label, the
+// strokes and the aspect, three more of the place and the size in the field, twelve of the way —where each of the six strokes
+// began and ended, a byte each— and **one of the winding** (1.1.78).
 //
 // **`INK2` i no `INK1`** (0.195.0): a file of sixteen bytes per example read as nineteen is rubbish with a shape, o sigui que el
 // nom canvia i els models vells es refusen amb el mateix missatge de sempre —«is not a model of this grid»— en lloc de fer-se servir
@@ -213,12 +253,19 @@ struct Model {
 // an `INK2` are the first nineteen of an `INK3`, o sigui que el que una persona havia après amb la versió d'abans es queda i el que
 // s'hi afegeix després ja porta la direcció —les mostres velles no la tenen i no compten en aquesta part de la distància, que és el
 // que fa `kGone`— (docs/30, docs/70).
-const uint8_t kMagic[4] = {'I', 'N', 'K', '3'};
-// La marca d'abans, que es llegeix i no s'escriu (1.1.47).
-const uint8_t kMagicBefore[4] = {'I', 'N', 'K', '2'};
-const size_t kExampleBytesBefore = 19;
-const size_t kHeaderBytes = 8;
-const size_t kExampleBytes = 31;
+const uint8_t kMagic[4] = {'I', 'N', 'K', '5'};
+// **I `INK5` des de la 1.1.78**: el byte de la volta va **al final** de cada exemple, o sigui que un `INK4` es llig com sempre
+// —les seues mostres no saben la volta i no compten en aquesta part de la distància— i només el que s'aprenga des d'ara la porta. La marca d'abans és la que es llig amb un byte menys per mostra i la d'abans d'aquella (quaranta-nou cel·les llegides
+// com a cent quaranta-quatre) es refusa amb el missatge de sempre (docs/30, docs/70).
+const uint8_t kMagicBefore[4] = {'I', 'N', 'K', '4'};
+const uint8_t kHeaderBytes = 8;
+// Les cel·les, l'etiqueta, els traços, la proporció, el lloc i la mida —**sis números i no cinc**—, i els dotze bytes de la
+// direcció. **El compte estava un byte curt** (1.1.61): `save` escrivia els sis i avançava cinc, o sigui que cada exemple deixava el
+// següent un byte més enllà del que deia la capçalera, el desament es llegia desplaçat —el model tornava com a brossa i no hi havia
+// manera de guardar l'aprenentatge— i l'últim byte eixia fora del bloc que el desament havia demanat: el heap de la placa el va
+// caçar com «Bad tail … Expected 0xbaad5678 got 0xbaad56ff» i va reiniciar. El fitxer passa de cinquanta-tres a cinquanta-quatre
+// bytes per mostra, i els que hi ha hagut fins ara (que ja estaven desalineats) es refusen i es tornen a ensenyar (docs/30, docs/70).
+const size_t kExampleBytes = kCellBytes + 7 + 2 * kMaxStrokes;
 
 // What `save` needs, and what a caller budgets before it writes: the header and the examples that are there.
 size_t blob_bytes(const Model& model);

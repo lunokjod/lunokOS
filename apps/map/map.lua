@@ -1,31 +1,16 @@
 -- map: **el mapa per navegar, a la tinta** (1.0.10, l'amo: *«Fes una app que obtingui els tiles de OpenStreetMap, vull una app completa
--- de GPS. Els tiles es guarden a l'SD i si cal, converteix-les al format mes adequat per carregar ràpid de l'SD»*, i després *«quan he dit
--- "vull una app completa de GPS" volia dir de navegació. L'app pot usar GPS, pero es opcional, per defecte, posa la posició a plaça
+-- de GPS...»*, i després *«...volia dir de navegació. L'app pot usar GPS, pero es opcional, per defecte, posa la posició a plaça
 -- catalunya»*).
 --
--- Quatre coses, i en aquest ordre:
+-- **On ets** (el tros centrat al receptor, amb l'escala i la posició), **on vas** (un doble toc fixa una destinació), **la vora** (el dit
+-- arrossega, la pinça i els dos quadres fan zoom) i **la targeta** (cada tros es converteix una vegada a `ICS1` i el PNG s'esborra). **I el
+-- receptor és opcional** (1.0.10): sense cel, s'obre a la plaça de Catalunya i es deixa portar amb el dit.
 --
---   · **on ets** —un tros de mapa centrat al receptor, amb l'escala del costat, el rumb i la posició als números de sota—;
---   · **on vas** —un doble toc fixa una destinació (i un altre damunt seu la treu), la marca es gira cap allà i sota hi ha la distància i
---     el rumb que falta—;
---   · **què hi ha a la vora** —el dit arrossega el mapa, la pinça i els dos quadres del cantó el fan més gran o més petit, i el quadre de
---     dalt a l'esquerra (o un toc enlloc) torna a posar la persona al mig—;
---   · **què hi ha a la targeta** —cada tros que arriba es converteix **una vegada** al format d'aquest sistema (`ICS1`, quatre bits per
---     píxel, que és exactament el que el vidre pren) i el PNG s'esborra: el que es llegeix després és una còpia i no una descompressió,
---     i el mapa es pinta sense pagar cap inflat (docs/46, docs/70, docs/75)—;
---   · **com es diu allò on vols anar** —una caixa a la capçalera busca un carrer o un lloc pel nom a l'OpenStreetMap, i la llista que
---     en surt diu en quin poble és cada resposta i hi porta el mapa amb un toc (1.1.22, docs/40)—.
+-- **Els trossos, la cua i la xarxa són del control** (12/12, l'amo: *«això ho ha de fer el control, no lua, lua només mostra un mapa i
+-- la barra d'abaix. La resta es tot el controlUI map (les dades de la barra d'abaix s'obtenen del control)»*): aquesta pàgina diu quina
+-- vista mira i pinta la franja amb els números que el control li torna (`map:pump()`), i res més (docs/40, docs/46, docs/70).
 --
--- **El receptor és opcional** (1.0.10): la pàgina s'obre a la plaça de Catalunya de Barcelona i es deixa portar amb el dit quan la placa no
--- mira el cel o quan el cel encara no ha contestat, i el rumb i la distància a la destinació es compten des del mig del mapa. Amb posició,
--- el mig és la persona.
---
--- **Els trossos només es demanen quan es veuen, i el disc és la primera resposta.** No hi ha cap baixada per endavant ni cap cua que
--- segueixi el dit, i un tros que ja és a la targeta no es demana a ningú; el que el servidor de l'OpenStreetMap demana a qui el fa servir
--- és exactament això (docs/40).
---
--- **El que aquesta pàgina no fa**: no és la del cel. L'app `gps` diu la qualitat de la posició, els satèl·lits i l'hora del receptor; aquí
--- el cel només es pregunta per saber on ets (docs/30, docs/50).
+-- **El que aquesta pàgina no fa**: no és la del cel; l'app `gps` diu la qualitat de la posició (docs/30, docs/50).
 
 local caps = sys.caps()
 
@@ -53,9 +38,8 @@ local kStartZoom = 15
 -- **Els números del temps**: el receptor es llegeix un cop per segon —el nucli ja el llegeix a cada volta—, els números de sota es repinten
 -- cada dos, i el mapa només quan la persona el mou o quan la posició se n'ha anat més de vint-i-vuit píxels (docs/30, docs/85).
 local kFixMs = 1000
--- **Cinc segons i no dos, i amb una passada que no fa cap flaix** (1.1.22): the numbers of a person walking change all the time, and a
--- `gl16` of the band every two seconds is a panel that flashes at somebody who is only reading it. `gld16` cleans, lands on the level
--- and does not flash, which is the same reason the band of the keyboard uses it (docs/30, docs/50, docs/90).
+-- **Cinc segons i no dos, i amb una passada que no fa cap flaix** (1.1.22): `gld16` neta, aterra al nivell i no espitlla, que és el
+-- mateix motiu que la franja del teclat el fa servir (docs/30, docs/50, docs/90).
 local kStripMs = 5000
 local kFollowPx = 28
 
@@ -64,57 +48,15 @@ local kFollowPx = 28
 -- sense pintar i el mapa es mou amb el `drag`, amb una sola passada neta (docs/30, docs/40).
 local kFollowTheFinger = false
 
--- **Una baixada és una pàgina d'una cua** (docs/30): `E_BUSY` vol dir «més tard» i no «no», i el que no s'ha de fer és donar el tros per
--- perdut al primer torn.
-local kBusyTries = 4
-local kBusyWaitMs = 350
-local kDownloadMs = 12000
-local kNetworkRetryMs = 30000
-local kBusyRetryMs = 3000
-
--- **L'espai**: per començar a baixar cal un megabyte lliure i per seguir mig. Un tros convertit són trenta-dos kilobytes, o sigui que el
--- terra és el que deixa acabar el que s'està escrivint i aturar-se abans de deixar la targeta plena (docs/70).
-local kFreeToStart = 1024 * 1024
-local kFreeFloor = 512 * 1024
-
--- **El cau de la memòria** (1.0.10, l'amo: *«hem d'aprofitar tots els recursos que tenim perqué el mapa es vegi el mes rápid
--- possible»*): els trossos que s'han pintat es queden **descodificats** en un bloc de sessió, i tornar a pintar el mapa és una
--- còpia de la PSRAM i no una lectura de la targeta més una descodificació. Mesurat a l'emulador amb la targeta: **~30 ms per tros**
--- llegit del disc, o sigui 330 ms per una vista de dotze; amb el cau, el mateix dibuix són desenes de mil·lisegons.
---
--- **La targeta no es toca mai**: això és un cau *damunt* del disc i no en lloc seu —el que s'ha baixat es queda a la targeta per
--- sempre, i el que es descarta d'aquí es torna a llegir d'allà si cal— (docs/30, docs/70, docs/75).
-local kTilePixels = (kTile // 2) * kTile       -- 32 768: the pixels of a tile, four bits each
--- **I el fitxer d'un tros és la capçalera del format i els píxels** (1.1.22, i el va trobar la cerca): `ICS1` porta vuit bytes amb
--- l'amplada i l'alçada, o sigui que un tros de la targeta fa 32 776 i no 32 768. Aquest número es deia `kTileBytes` i **no existia**,
--- i no es veia perquè la línia que el fa servir només s'escriu quan un fitxer no té la mida d'un tros —una baixada que es va quedar a
--- mitges— i allà aixecava amb un `nil` en comptes de dir-ho (docs/30, docs/46, docs/70).
-local kTileBytes = kTilePixels + 8
--- **Trenta forats**: els dotze del vidre i la tira que els envolta, que és tota la vista més el seu anell. I són trenta i no més perquè
--- un bloc de sessió és **d'un byte a un megabyte** (`sys.session`, docs/30): 30 × 32 776 són 983 280 B i 32 no hi caben.
-local kSlots = 30
-
-local kTileServer = 'https://tile.openstreetmap.org/%d/%d/%d.png'
-
--- **El to del dibuix** (1.0.12, l'amo: *«L'app Maps mostra els tiles molt clarets i poc definits... es pot demanar al servidor de
--- tiles que mostri altres colors?»*). **El servidor no té colors a demanar**: `tile.openstreetmap.org` serveix un sol estil
--- raster, sense cap paràmetre de paleta, i els altres que es podrien demanar o són igual de pàl·lids a setze nivells (HOT), o són
--- un mapa topogràfic gairebé negre (OpenTopoMap), o volen una clau d'API (Toner de Stamen i els de CARTO) —provat amb el mateix
--- tros de la plaça de Catalunya, 7/12—. El que sí que és a les nostres mans és **la corba amb què el dibuix es torna setze
--- nivells**: el paper d'OpenStreetMap és 242 de 255 i un edifici 213, o sigui **catorze i tretze de setze**, i per això el mapa
--- és un rentat. Amb `gamma` 3 els tons mitjans baixen (l'edifici a nou, l'aigua a vuit) i el paper i la tinta es queden on eren.
--- **La mirada és una carpeta i no un número al fitxer** (1.0.12): el tros que ja hi ha a la targeta es queda com va arribar —no
--- s'esborra mai el que s'ha baixat— i el dibuix nou es desa a `tiles/ink/…`, o sigui que els dos no es barregen i tornar enrere és
--- tornar a canviar el nom d'aquesta línia (docs/30, docs/40, docs/70).
--- **I la mirada es tria a la pàgina** (1.1.31, l'amo: *«un altre botó amb el botó layers… amb un menú contextual de text amb la llista de
--- layers disponibles»*): the folder is the layer, o sigui que la llista del menú és **la de les carpetes que hi ha a la targeta** —una
--- mirada que no hi és no es pot ensenyar— i la que es tria es desa amb la resta de la vista (docs/30, docs/45).
+-- **El to del dibuix** (1.0.12): el paper de l'OSM és 242 de 255 i un edifici 213 —catorze i tretze—, i `gamma` 3 baixa els tons
+-- mitjans. **I la mirada és una carpeta** (1.1.31): el que ja hi ha no s'esborra mai i cada capa té la seua (docs/30, docs/45, docs/70).
 local kDefaultLook = 'ink'
 local the_look = kDefaultLook
-local kTileGamma = 3.0
--- **El crèdit és de la llicència i no de la pàgina** (l'OpenStreetMap és ODbL i els seus trossos demanen el nom de qui els ha fets): es
--- pinta al mapa, que és on és el dibuix, i també als números, que és on el llegeix una persona sense mirar-s'hi (docs/40).
-local kCredit = '(c) OpenStreetMap contributors'
+
+-- **Les capes són del control** (11/12, l'amo: *«et vaig demanar que posessis les capes del servidor»*): el nom, l'adreça, el to i el
+-- crèdit dels estils **sense cap clau** els diu `map:layers()`, i ací només es fa el menú amb els noms. Una capa que el control no
+-- coneix és una carpeta que algú ha deixat a la targeta (docs/30, docs/40).
+local the_styles = {}       -- les capes que el control sap, omplertes en obrir la pàgina
 
 -- **El lloc on s'obre la pàgina quan no hi ha res** (1.0.10, l'amo: *«per defecte, posa la posició a plaça catalunya»*): the square of
 -- Barcelona —41,387 °N i 2,170 °E— that the emulator walks on, which is a place that exists and is next door (docs/85).
@@ -146,11 +88,11 @@ local view = {
 }
 
 local the_fix = nil          -- the table `gps.info()` gave, or nil
-local said = ''              -- the line that says what is happening with the tiles
-local missing = {}           -- the tiles the last paint wanted and did not find, the nearest first
+local said = ''              -- the line that says what is happening with the tiles, i la diu el control
+local said_word = ''         -- l'última frase del control, que és la que es mostra una estona
+local said_until = 0         -- i fins quan: una frase no ha de tapar el compte de la cua per sempre
+local map_pending = 0        -- els trossos que la cua del control encara deu a aquesta vista
 local have, needed = 0, 0    -- how many of the tiles of the view are on the disk
-local failed = {}            -- the tiles the server (or the card) refused in this run, so they are not asked again and again
-local network_until = 0      -- while the clock is before this, the page does not ask the network again
 local the_disk = nil         -- "sd", "littlefs" or nil: where `/data` is
 local where_said = false     -- whether the log has been told where the tiles live
 local last_fix_ms, last_strip_ms = 0, 0
@@ -158,9 +100,6 @@ local last_words = nil       -- the three lines that are on the strip, so a page
 -- **Els trossos són del sistema** (1.1.30): el cau, la descodificació i el dibuix viuen a `kernel/mapview.cpp` i el comparteixen tots
 -- els mapes de totes les apps; a aquesta pàgina no li queda cap tros a la memòria ni cap bloc de sessió (docs/30, docs/75).
 
-local space_free = nil       -- the bytes the volume behind `/data` had the last time it was asked
-local last_space_ms = 0      -- and when that was, because walking a FAT is not a free question (docs/70)
-local last_ring_ms = 0       -- and when the ring around the view was last looked at
 local tiles_arrived = false  -- whether a tile has arrived since the last paint of the map
 local last_tile_paint_ms = 0 -- and when that paint was, so twelve tiles are not twelve flashes (1.1.27)
 -- **El dit que arrossega** (1.1.30): mentre camina el mapa es pinta amb la passada ràpida (`du`) i quan el dit s'aturen mig segon la
@@ -170,12 +109,9 @@ local draft_on = false
 
 -- ------------------------------------------------------------------ el que la cerca sap ara
 
--- **La cerca pel nom** (1.1.22, l'amo: *«L'api de OpenStreetMap permet cerques per nom de carrer? podríem implementar una caixa de cerca a
--- dalt...»*): el Nominatim és el servei que l'OpenStreetMap dona per buscar un nom —un carrer, una plaça, un poble— i el que torna és una
--- llista de llocs amb les seves coordenades i el poble on és cada un, que és la línia petita de sota el nom al desplegable (docs/40).
--- **Qui el fa servir es presenta i no corre**: the recipe of the service asks for a name in the agent —the board sends its own in every
--- request, `hal::kWhoAsks`, and this page has no header to add—, **one request per second at the most** and nothing bulk, and
--- `kSearchWaitMs` is the clock that keeps it (docs/40, docs/70).
+-- **La cerca pel nom** (1.1.22, l'amo: *«L'api de OpenStreetMap permet cerques per nom de carrer?...»*): el Nominatim torna una llista de
+-- llocs amb les coordenades i el poble de cada un. **Qui el fa servir es presenta i no corre**: la placa envia el seu nom a cada petició
+-- (`hal::kWhoAsks`), **una petició per segon com a molt** i res a sac, i `kSearchWaitMs` és el rellotge que ho guarda (docs/40, docs/70).
 local kSearchServer = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=%d&q=%s'
 local kSearchResults = 5
 local kSearchMs = 9000
@@ -266,7 +202,7 @@ local function read_the_disk()
   if the_disk == nil then the_disk = '' end
   if not where_said then
     where_said = true
-    console.print(string.format('map: the tiles live in %s, look %s, tone %.1f (%s)', fs.data('tiles'), the_look, kTileGamma,
+    console.print(string.format('map: the tiles live in %s, look %s (%s)', fs.data('tiles'), the_look,
                                 the_disk == 'sd' and 'the card' or 'the flash'))
   end
   return the_disk
@@ -370,14 +306,6 @@ end
 
 -- ------------------------------------------------------------------ el mapa: les coordenades i els trossos
 
-local function tile_folder(z, x)
-  return fs.data(string.format('tiles/%s/%d/%d', the_look, z, x))
-end
-
-local function tile_path(z, x, y)
-  return string.format('%s/%d.ics', tile_folder(z, x), y)
-end
-
 -- ------------------------------------------------------------------ el cau de la memòria: els trossos ja descodificats
 
 -- **La lletra que hi cap**: la línia més llarga mana i la mida baixa fins que hi cau tota, que és el que fa que un número no es quedi mig
@@ -460,10 +388,9 @@ local function a_distance(metres)
   return string.format('%d m', math.floor(metres + 0.5))
 end
 
--- **El mapa del sistema** (1.1.30, l'amo: *«Converteix el mapa en un control UI, i l'app Map l'utilitza. Així el redibuixat podrà fer-se en
--- C++ més ràpidament»*): els trossos, el carrer que ha trobat la cerca, la gota, la destinació, la persona, l'escala, els quadres del
--- cantó, la càpsula i el crèdit els dibuixa `kernel/mapview.cpp` en una sola crida. Aquesta pàgina diu **què** és el mapa —el mig, el
--- zoom, la capa, què hi ha a sobre— i el control no guarda res: el que hi ha al vidre és sempre el que diuen aquests camps.
+-- **El mapa del sistema** (1.1.30, l'amo: *«Converteix el mapa en un control UI...»*): els trossos, el carrer, la gota, la destinació, la
+-- persona, l'escala, els quadres i el crèdit els dibuixa `kernel/mapview.cpp`. Aquesta pàgina diu **què** és el mapa i el control no
+-- guarda res (docs/30, docs/90).
 local function sync_the_map()
   if the_map == nil then return end
   local lat, lon = the_centre()
@@ -498,28 +425,12 @@ local function paint_the_map()
   if search_box ~= nil then search_box:invalidate() end
   if results_list ~= nil then results_list:invalidate() end
   have, needed = the_map.have or 0, the_map.needed or 0
-  if needed == have then said = '' end
-end
-
--- **Els trossos que falten, preguntats just després de dibuixar**: és el que aquesta pàgina baixa, el més a prop del mig primer
--- (1.1.30, docs/40, docs/70).
-local function read_the_missing()
-  if the_map == nil then return end
-  missing = the_map:missing()
-end
-
--- **Un tros de la tira de fora, a la memòria**: el disc és la cosa lenta d'aquí, i llegir-lo quan la persona no espera res és el que fa
--- que arrossegar el mapa sigui una còpia del cau i no dotze lectures (1.1.30, docs/30, docs/70).
-local function keep_the_ring()
-  if the_map == nil then return false end
-  return the_map:warm()
 end
 
 -- ------------------------------------------------------------------ els números de sota
 
--- **Cinc decimals i no set** (1.1.22, l'amo: *«al emulador es un desastre!»*): a metre is the fifth decimal, and the seventh is a
--- number that moves while the receiver sits still —o sigui una franja que es repinta cada dos segons per una xifra que ningú no pot
--- llegir— (docs/30, docs/90).
+-- **Cinc decimals i no set** (1.1.22, l'amo: *«al emulador es un desastre!»*): el seté és una xifra que es mou amb el receptor quiet
+-- (docs/30, docs/90).
 local function lat_lon(value, positive, negative)
   local number = value or 0
   local side = (number < 0) and negative or positive
@@ -589,10 +500,14 @@ local function the_words()
   if search_said ~= '' then last = search_said end
   if last == '' then
     local where = (the_disk == 'sd') and 'the card' or 'the flash'
+    -- **I el que espera a la cua, que és el que diu si el mapa s'està omplint o ja està** (12/12, l'amo: *«a la barra d'abaix on posa
+    -- X of 12 tiles on the card que posi també (X pending)»*): the queue is the work that is owed, i una franja que només diu què hi ha
+    -- a la targeta no diu si el que falta està demanat o no (docs/30, docs/40).
+    local queued = (map_pending > 0) and string.format(' (%d pending)', map_pending) or ''
     if needed > 0 then
-      last = string.format('%d of %d tiles on %s', have, needed, where)
+      last = string.format('%d of %d tiles on %s%s', have, needed, where, queued)
     else
-      last = string.format('the view is whole, %d tiles on %s', have, where)
+      last = string.format('the view is whole, %d tiles on %s%s', have, where, queued)
     end
   end
   lines[#lines + 1] = { text = last, level = 6, most = 2 }
@@ -662,110 +577,32 @@ local function the_reason(why)
   return tostring(why)
 end
 
--- **Un tros es converteix una vegada i prou** (1.0.10, i és el que l'amo demana amb «converteix-les al format més adequat»): el sistema
--- descodifica, encaixa i empaqueta el dibuix (`fs.pack`) i el PNG que ha servit per fer-ho s'esborra, perquè el que es vol llegir després de
--- la targeta és una còpia de quatre bits i no una imatge comprimida (docs/30, docs/46, docs/75).
-local function fetch(one)
-  local folder = tile_folder(one.z, one.x)
-  pcall(fs.mkdir, fs.data('tiles'))
-  pcall(fs.mkdir, fs.data('tiles/' .. the_look))
-  pcall(fs.mkdir, fs.data(string.format('tiles/%s/%d', the_look, one.z)))
-  pcall(fs.mkdir, folder)
-  local png = string.format('%s/%d.png', folder, one.y)
-  local ics = string.format('%s/%d.ics', folder, one.y)
-  local slot = string.format('%d/%d', one.x, one.y)
-  local key = string.format('%d/%d@%d', one.x, one.y, one.z)
-
-  local space = fs.space(fs.data())
-  local free_bytes = (type(space) == 'table') and (space.free or 0) or 0
-  if type(space) == 'table' and free_bytes < kFreeFloor then
-    said = string.format('the disk is full: %d KB free, the tiles stop coming', free_bytes // 1024)
-    return false
+-- **La cua és del control** (12/12, l'amo: *«això ho ha de fer el control, no lua... les dades de la barra d'abaix s'obtenen del
+-- control»*): `map:pump()` fa un torn sencer —el que la vista troba a faltar, la corona del look-ahead quan la vista ja està servida,
+-- un tros de la xarxa com a molt i, quan no hi ha res a baixar, una lectura de la targeta— i torna els números de la franja. Aquesta
+-- pàgina no teixeix cap ordre ni demana res a ningú: diu quina vista mira i llig la resposta (docs/30, docs/40, docs/70).
+local function pump_the_tiles()
+  if the_map == nil then return end
+  -- **I el mapa no es sincronitza a cada torn** (12/12, i és el que feia que la pàgina es repintara sencera cada cinc segons):
+  -- writing a field of a control is invalidating it, i `sync_the_map()` escriu la marca de la persona, que es mou cada segon —o
+  -- siga que el control quedava brut a cada torn i la primera pintada que arribava després (la de la franja, cada cinc segons)
+  -- s'emportava la pàgina sencera amb ella: `paint 0,0 540x892 ... gld16`, un segon i mig de panell per una línia de text. Els
+  -- camps ja són els de la vista quan el mapa s'ha pintat, que és quan canvien (`paint_the_map` s'executa abans, en aquest mateix
+  -- torn), i el pump només llig quina vista mira (docs/30, docs/50, docs/85).
+  local progress = the_map:pump()
+  if progress == nil then return end
+  map_pending = progress.pending or 0
+  -- **El control diu què passa i la pàgina ho ensenya vuit segons**: a message that never goes away hides the count of the queue,
+  -- que és el que la franja ha de dir; una frase nova torna a comptar (docs/30, docs/40).
+  local words = progress.said or ''
+  local now = sys.time_ms() or 0
+  if words ~= said_word then
+    said_word = words
+    said_until = (words ~= '') and (now + kSaidMs) or 0
   end
-
-  pcall(fs.remove, png)
-  said = 'getting ' .. slot
-  local address = string.format(kTileServer, one.z, one.x, one.y)
-  local ok, answer = false, nil
-  for attempt = 1, kBusyTries do
-    ok, answer = pcall(function() return http.download(address, png, kDownloadMs):await() end)
-    local code = (not ok) and ((type(answer) == 'table') and answer.code or tostring(answer)) or nil
-    if code ~= 'E_BUSY' or attempt == kBusyTries then break end
-    sys.delay(kBusyWaitMs):await()
-  end
-  if not ok then
-    local code = (type(answer) == 'table') and tostring(answer.code) or tostring(answer)
-    local why = (type(answer) == 'table') and answer.message or nil
-    pcall(fs.remove, png)
-    -- **Un «més tard» no és un «no»** (docs/30): the radio can come up while the page is open, a busy radio is busy for a moment and a
-    -- full disk can be emptied — none of the three is a tile that will never arrive, and none of them is written into `failed`.
-    network_until = (sys.time_ms() or 0) + kNetworkRetryMs
-    if code == 'E_BUSY' then
-      network_until = (sys.time_ms() or 0) + kBusyRetryMs
-      said = 'the radio is busy: the tile comes back in a moment'
-    elseif code == 'E_NOSPC' then
-      said = 'there is no room for the tile: the disk is full'
-    elseif code == 'E_NORADIO' then
-      -- **La clau del panell i no una ràdio espatllada** (1.0.19): the killswitch of the Wi-Fi is the person's, i el que la pàgina ha
-      -- de dir és quina clau falta i no el nom d'un error (docs/30, docs/50).
-      said = 'the Wi-Fi key of the panel is off: the map is the one on the disk'
-    elseif code == 'E_NONET' or code == 'E_TIMEOUT' or code == 'E_TLS' then
-      said = string.format('no network (%s): the map is the one on the disk', code)
-    else
-      -- **A «no» that will not change**: the server refused the tile or the card refused the file, and asking again in this run would be
-      -- the same answer (docs/30, docs/70).
-      failed[key] = true
-      said = string.format('tile %s: %s', slot, code)
-      if why ~= nil and tostring(why) ~= '' then said = said .. ': ' .. tostring(why) end
-    end
-    console.print('map: ' .. said)
-    return false
-  end
-
-  local status = (type(answer) == 'table') and (answer.status or 0) or 0
-  if status == 403 or status == 429 then
-    -- **El servidor que diu «prou» es creu**: el que fa servir els trossos de l'OpenStreetMap té un tracte i el que no el respecta es queda
-    -- sense mapa per a tothom (docs/40).
-    network_until = (sys.time_ms() or 0) + kNetworkRetryMs
-    said = string.format('the tile server said %d: waiting before asking again', status)
-    console.print('map: ' .. said)
-    pcall(fs.remove, png)
-    return false
-  end
-  if status ~= 200 then
-    failed[key] = true
-    said = string.format('tile %s: the server said %d', slot, status)
-    pcall(fs.remove, png)
-    console.print('map: ' .. said)
-    return false
-  end
-
-  -- **El sistema el converteix i l'app no el toca** (`fs.pack`, 1.0.10): la foto surt de la targeta com el dibuix que el vidre ja pren i el
-  -- PNG se'n va, perquè el que s'ha de quedar al disc és el que es llegeix per pintar (docs/30, docs/46, docs/75).
-  local packed, why = fs.pack(png, ics, kTile, kTileGamma)
-  pcall(fs.remove, png)
-  if packed == nil then
-    failed[key] = true
-    said = string.format('tile %s did not convert: %s', slot, the_reason(why))
-    console.print('map: ' .. said)
-    return false
-  end
-  -- **El tros que acaba d'arribar ja és a la targeta**: the next draw of the map reads it from there, i el cau del sistema no en té cap
-  -- memòria (el fitxer és el que mana, i el que no s'hi ha pogut llegir no s'hi queda) (docs/30, docs/75).
-  said = ''
-  return true
+  said = (now < said_until) and said_word or ''
+  if progress.arrived then tiles_arrived = true end
 end
-
--- **El següent tros que cal**: el més a prop del mig dels que falten i que ningú no ha refusat encara. El que falla no s'insisteix dins
--- d'aquesta encesa, perquè un error de la targeta no s'ha de convertir en cent peticions.
-local function the_next_tile()
-  for i = 1, #missing do
-    local one = missing[i]
-    if not failed[string.format('%d/%d@%d', one.x, one.y, one.z)] then return one end
-  end
-  return nil
-end
-
 
 -- ------------------------------------------------------------------ moure el mapa
 -- **El zoom i el dit són del control i el mig es queda on la persona mira** (1.1.30): la pàgina només diu el número que vol.
@@ -797,8 +634,8 @@ end
 
 -- ------------------------------------------------------------------ la cerca: un nom, una llista i un lloc
 
--- **Un nom ha d'anar dins d'una adreça i no dins d'una altra**: `q=Carrer de Balmes` porta espais i accents, i el que no és ni lletra ni
--- número ni un dels quatre signes que l'adreça deixa passar-hi s'escriu amb el seu byte en hexadecimal (docs/40, docs/45).
+-- **Un nom ha d'anar dins d'una adreça i no dins d'una altra**: el que no és lletra, número ni un dels quatre signes que l'adreça deixa
+-- passar-hi s'escriu amb el seu byte en hexadecimal (docs/40, docs/45).
 local function enc(text)
   return (tostring(text or ''):gsub('[^%w%-%._~]', function(c) return string.format('%%%02X', string.byte(c)) end))
 end
@@ -817,10 +654,8 @@ local function the_bounding_box(text)
   return { south = numbers[1], north = numbers[2], west = numbers[3], east = numbers[4] }
 end
 
--- **El que la cerca ha trobat** (1.1.22): the answers are objects with the coordinates written as text, and with `addressdetails=1` each
--- one carries its address inside —so they are walked with `%b{}`, which takes a whole object with its nested one, and every field is read
--- by name with `json.get_string`, because this system has no JSON tree— (docs/40). The town of the address is the small line under the
--- name: a street name on its own does not say where it is, and two squares of two towns can have the same name (docs/30, docs/90).
+-- **El que la cerca ha trobat** (1.1.22): cada resposta porta l'adreça a dins i es camina amb `%b{}` (no hi ha arbre de JSON), camp a camp
+-- amb `json.get_string`; el poble és la línia petita de sota el nom, perquè dos llocs de dos pobles es poden dir igual (docs/30, docs/40).
 local function read_the_answers(body)
   local found = {}
   for one in tostring(body or ''):gmatch('(%b{})') do
@@ -940,12 +775,9 @@ local function read_the_shapes(body)
   return lines
 end
 
--- **Els trossos són un sol carrer i s'han de llegir seguits** (1.1.27): el Nominatim torna **una part** dels `way` que porten el nom
--- —vint de Balmes, que en té més— i les que falten són al mig, o sigui que la línia s'aturava a cada forat i semblava tallada (l'amo:
--- *«les linies no recorren tot el carrer... perqué?»*). El que es fa és **enganxar dos trossos quan la punta d'un és a prop de la de
--- l'altre i el forat va en la mateixa direcció que els dos** —dos-cents cinquanta metres i quaranta-cinc graus, que és una illa de
--- cases en una ciutat en reixa—: el que es dibuixa al forat és el carrer que hi ha sota i no una recta entre dos carrers qualsevol
--- (docs/30, docs/40).
+-- **Els trossos són un sol carrer i s'han de llegir seguits** (1.1.27, l'amo: *«les linies no recorren tot el carrer...»*): el Nominatim
+-- torna una part dels `way` i les que falten són al mig. S'enganxen dos trossos quan les puntes són a prop i el forat va en la mateixa
+-- direcció que els dos (250 m i 45 graus): al forat es dibuixa el carrer que hi ha sota (docs/30, docs/40).
 local kJoinMetres = 250
 local kJoinDegrees = 45
 
@@ -1200,22 +1032,27 @@ local looks_box = nil       -- on és el menú, perquè el dit que hi cau no mog
 local looks_list = nil      -- els controls del menú oberts
 local the_looks = nil       -- els noms de les carpetes, quan el menú és obert
 
--- **Les carpetes de `tiles/` i la que s'està mirant**, que hi és encara que la targeta no tingui res (docs/30, docs/70).
+-- **Les capes del servidor i les carpetes de `tiles/`, que és el que el menú ha d'ensenyar** (11/12): the styles of `map:layers()`
+-- are always there —they have an address and a folder is made for them the first time one is chosen— i les carpetes que hi ha a la
+-- targeta són les que van deixar versions anteriors, amb el seu to i el seu nom (docs/30, docs/40, docs/70).
 local function read_the_looks()
-  local out = {}
+  local out, seen = {}, {}
+  for i = 1, #the_styles do
+    out[#out + 1] = the_styles[i].name
+    seen[the_styles[i].name] = true
+  end
   local root = fs.list(fs.data('tiles'))
   if root ~= nil then
     for i = 1, #root do
       local one = root[i]
       -- **Una capa és un nom i no un número**: les carpetes són una mirada (`ink`) o la forma vella sense mirada (`15`, un zoom).
-      if one.type == 'dir' and one.name ~= nil and one.name:match('^%a[%w_%-]*$') ~= nil then out[#out + 1] = one.name end
+      if one.type == 'dir' and one.name ~= nil and one.name:match('^%a[%w_%-]*$') ~= nil and not seen[one.name] then
+        out[#out + 1] = one.name
+        seen[one.name] = true
+      end
     end
   end
-  local there = false
-  for i = 1, #out do
-    if out[i] == the_look then there = true end
-  end
-  if not there then out[#out + 1] = the_look end
+  if not seen[the_look] then out[#out + 1] = the_look end
   table.sort(out)
   return out
 end
@@ -1248,6 +1085,9 @@ local function show_the_looks()
     return
   end
   local names = read_the_looks()
+  -- **El que el menú ofereix es diu al registre** (11/12): a list of layers that a person cannot see and a page that says nothing
+  -- about it are the same picture, i aquesta línia és el que fa que una prova ho puga llegir sense un dit (docs/30, docs/85).
+  console.print('map: the layers are ' .. table.concat(names, ', '))
   local boxes = the_boxes()
   local row = a_result_height()
   if row <= 0 then return end
@@ -1360,11 +1200,9 @@ local function build_the_search()
   search_box = box
 end
 
--- **Els tocs**: els dos quadres del zoom, el de seguir, i qualsevol altre lloc del mapa que torna a posar la persona al mig —que és el que
--- fa un mapa quan el mous i et perds— (docs/30, docs/90).
--- **I la capçalera de la cerca no és del mapa** (1.1.22): the tap on the box is the system's —it gives it the focus and the band comes
--- up—, a tap on the list picks one of the answers in the entry that took it, and a tap anywhere else with the list open closes it and
--- does nothing more: the finger that closes a dropdown does not press what was under it (docs/30, docs/90).
+-- **Els tocs**: els quadres del zoom i de seguir, i qualsevol altre lloc del mapa que torna a posar la persona al mig (docs/30, docs/90).
+-- **I la capçalera de la cerca no és del mapa** (1.1.22): el toc de la caixa és del sistema, el de la llista tria una resposta, i el que
+-- tanca el desplegable no prem el que hi havia davall (docs/30, docs/90).
 local function over_the_search(x, y)
   local boxes = the_boxes()
   return inside(boxes.mark, x, y) or inside(boxes.search, x, y) or (results ~= nil and inside(boxes.results, x, y))
@@ -1538,6 +1376,9 @@ local function build()
   -- **El mapa és un control del sistema** (1.1.30): abans era un canvas que aquesta pàgina omplia de trossos des de Lua, i ara el dibuix
   -- —els trossos i tot el que hi va a sobre— és una crida de C++ (`kernel/mapview.cpp`, docs/30, docs/40, docs/90).
   the_map = ui.map(wid, hei - kNoteH)
+  -- **Les capes les sap el control** (12/12): el nom, l'adreça, el to i el crèdit dels estils del servidor surten de `map:layers()`, i
+  -- la pàgina només en fa el menú (docs/30, docs/40).
+  if the_map ~= nil then the_styles = the_map:layers() or {} end
   strip_canvas = ui.canvas(wid, kNoteH)
   layout()
   -- **La capçalera i el desplegable van al damunt del mapa**: es fan després dels canvases perquè un control es compon en l'ordre en
@@ -1709,7 +1550,6 @@ local function open_the_cache_page()
   paint_the_map()
   paint_the_strip()
   ui.present('gl16')
-  read_the_missing()
   was_typing = the_band_is_up()
   view.dirty = false
   console.print('map: back from the cache page')
@@ -1737,17 +1577,14 @@ read_the_sky()
 paint_the_map()
 paint_the_strip()
 ui.present('gl16')
-read_the_missing()
 save_state()
 
 last_fix_ms = sys.time_ms() or 0
 last_strip_ms = last_fix_ms
 
--- **Els ganxos es defineixen ABANS del bucle** (1.1.22, i això és el que va fer que la pàgina no s'encongís mai): an app is a chunk that
--- runs, and a `function on_resize` written **after** an endless loop is a function that is never defined —the chunk never gets there—.
--- A page that does not answer the resize keeps the height of the glass and its bottom rows go under the band of the keyboard, which is
--- drawn by the system **outside** the view (l'amo: *«el teclat està fora de la vista de l'app. No pot quedar solapat!!»*). It was never
--- seen before because this page had no box to type into (docs/30, docs/45, docs/90).
+-- **Els ganxos es defineixen ABANS del bucle** (1.1.22): a `function on_resize` written after an endless loop is never defined, i una
+-- pàgina que no contesta la mida es queda amb l'alçada del vidre i les files de baix sota la banda del teclat (l'amo: *«el teclat està
+-- fora de la vista de l'app. No pot quedar solapat!!»*) (docs/30, docs/45, docs/90).
 function on_resize(w, h)
   wid, hei = w, h
   -- **Amb la vista del cau oberta el que es torna a fer és el cau** (1.1.31): the map is not on the glass, and a `build` here would put
@@ -1813,6 +1650,7 @@ while true do
   -- **I el que la cerca havia dit no es queda a la franja per sempre** (docs/30, docs/85).
   if search_said ~= '' and now - last_search_ms > kSaidMs then search_said = '' end
 
+
   read_the_gestures()
 
   -- **La roda dentada deixa el mapa i el bucle se'n va amb la vista** (1.1.31): es fa aquí, quan el mapa ja ha rebut el dit, i la
@@ -1872,7 +1710,6 @@ while true do
     -- neteja és la passada sencera, com feia aquesta pàgina abans del control (docs/30, docs/50).
     ui.present(dragging and 'du' or 'gl16')
     draft_on = dragging
-    read_the_missing()
     -- **El mapa no es desa a cada pas del dit**: una escriptura a la targeta per cada frame d'un dit és el disc treballant per res, i el
     -- que s'ha de recordar és on la persona va deixar el mapa i no on era a mig camí (docs/30, docs/70).
     if not dragging then save_state() end
@@ -1885,40 +1722,27 @@ while true do
     end
   end
 
-  -- **Un tros per torn** i només quan el mapa ja és a la tinta: el que es baixa no ha de fer esperar el dibuix que la persona mira
-  -- (docs/30, docs/75). **L'espai es pregunta cada cinc segons i no a cada torn**: passejar per un FAT costa més que dibuixar el tros que
-  -- s'està decidint si hi cap (docs/70).
-  if now >= network_until then
-    local one = the_next_tile()
-    if one ~= nil then
-      if now - last_space_ms >= 5000 then
-        last_space_ms = now
-        local space = fs.space(fs.data())
-        space_free = (type(space) == 'table') and (space.free or 0) or nil
-      end
-      if space_free ~= nil and space_free < kFreeToStart then
-        said = string.format('the disk has %d KB free: the tiles are not kept', space_free // 1024)
-      elseif fetch(one) then
-        last_space_ms = 0
-        tiles_arrived = true
-      end
-    elseif now - last_ring_ms >= 500 then
-      -- **El que ja és a la targeta s'endú a la memòria de poc a poc**: a tile every half second, which is a read of the card in a moment
-      -- nobody is waiting and what makes a pan a copy of the PSRAM instead of twelve reads (docs/30, docs/75).
-      last_ring_ms = now
-      keep_the_ring()
-    end
-  end
+  -- **Un torn de la cua, i el fa el control** (12/12): the page says its view and reads the numbers of the band; the order, the ring,
+  -- the disk and one tile of the network are the control's, o siga que el que es baixa no ha de fer esperar el dibuix que la persona
+  -- mira (docs/30, docs/40, docs/75).
+  pump_the_tiles()
 
   -- **Un tros que arriba no repinta la pàgina a cada tros** (1.1.27, i es va veure amb la cerca: una vista nova són dotze trossos i cada
   -- un era un flaix de tot el vidre). El mapa es repinta **una vegada per segon com a molt**, i sempre quan ja no en queda cap per
   -- baixar: la persona veu el mapa omplir-se, i el panell pateix tres o quatre passades en comptes de dotze (docs/30, docs/50, docs/90).
-  -- **I el tros sol no es pot pintar**: les capes de sobre —la línia del carrer, la gota, la marca— es dibuixen retallades a la caixa
-  -- que s'ha marcat, o sigui que pintar un tros i prou deixava la línia a punts (mesurat a l'emulador).
-  if tiles_arrived and (now - last_tile_paint_ms >= kTilesPaintMs or the_next_tile() == nil) then
+  -- **I el tros sol no es pot pintar encara** (12/12, l'amo: *«no redibuixis mai de més… els altres dos tiles també parpellegen»*):
+  -- el control composa el canvas sencer —la línia del carrer, la gota i la marca van per damunt de les costures— i el dany que en
+  -- deixa és el mapa sencer, o sigui que aquesta pintada arrossega els trossos que ja hi eren. El que cal és que el control deixe com
+  -- a dany només la caixa de cada tros que ha arribat **més les caixes dels elements que es mouen** (la marca, la gota, el carrer i el
+  -- pin), que és el que no s'ha fet encara: pintar només el tros deixava la línia a punts i la marca vella al vidre (mesurat a
+  -- l'emulador) (docs/30, docs/50, docs/85).
+  if tiles_arrived and (now - last_tile_paint_ms >= kTilesPaintMs or map_pending == 0) then
     tiles_arrived = false
     last_tile_paint_ms = now
-    view.dirty = true
+    -- **El control ja ha pintat el tros quan ha arribat** (1.1.64, l'amo: *«continuo veient redibuixats estranys»*): it painted that
+    -- tile and the layers over it and left the box it owes as the damage, o sigui que el que la pàgina ha de fer és dir al vidre que
+    -- es pinte —i no demanar el mapa sencer, que era el que tornava a pintar els onze trossos que ja hi eren— (docs/30, docs/85).
+    if not view.dirty then ui.present('gl16') end
   end
 
   -- **Un pas de col·lector per torn**: every tile that arrives leaves ten kilobytes of answer and strings behind, and a step per turn

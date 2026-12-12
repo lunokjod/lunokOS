@@ -8,9 +8,11 @@
 // every map of every app reads the same thirty slots, so a map that was looked at once is a map that opens at once, and the
 // card is read only for what is not there (l'amo: *«TOTS els controls MapUI comparteixen el caché de l'SD»*) (docs/70, docs/75).
 //
-// **Un mapa no demana res a la xarxa**: it says which tiles it misses and the page is the one that downloads them, with the
-// policy of the service in one place —a name in the agent, one request a second, and the disk first— which is what the recipe
-// of the OpenStreetMap tiles asks of whoever uses them (docs/40, docs/70).
+// **La cua dels trossos és del control i no de la pàgina** (12/12, l'amo: *«això ho ha de fer el control, no lua, lua només mostra
+// un mapa i la barra d'abaix. La resta es tot el controlUI map (les dades de la barra d'abaix s'obtenen del control)»*): the queue,
+// the spiral priority, the ring of look-ahead, the disk and the network —with the policy of the service in one place: a name in the
+// agent, one request at a time, the disk first and a «later» that is not a «no»— are all here, and a page says its view and reads
+// the numbers it prints (docs/40, docs/70).
 #ifndef LUNOK_KERNEL_MAPVIEW_H
 #define LUNOK_KERNEL_MAPVIEW_H
 
@@ -65,7 +67,12 @@ void cache_forget();
 
 // **El mapa sencer en una crida.** Torna quants trossos de la vista s'han pogut pintar i quants en calien, i deixa la llista
 // dels que falten per a `missing` (docs/30).
-bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed);
+// **`one_tile` és el tros que ha canviat**: the canvas keeps what it had, only that tile and the layers over it are painted, and the
+// damage that the page owes is that tile's box —o sigui que un tros que arriba no repinta els onze que ja hi eren (docs/30, docs/50).
+bool draw(int16_t slot, const View& view, uint16_t& have, uint16_t& needed, bool one_tile, uint32_t one_x, uint32_t one_y);
+// **El mapa sencer, que és el que demana una pàgina amb `map:draw()`**: la vista ha canviat o hi ha alguna cosa nova damunt dels
+// trossos, i aleshores el que el vidre deu és el mapa i no un tros (docs/30).
+bool draw_all(int16_t slot, const View& view, uint16_t& have, uint16_t& needed);
 // Els trossos que el darrer dibuix d'aquest canvas ha trobat a faltar, el més a prop del mig primer (docs/30, docs/70).
 uint16_t missing(int16_t slot, Miss* out, uint16_t capacity);
 
@@ -80,6 +87,26 @@ void zoom(int16_t slot, const View& view, int8_t steps, double& lat, double& lon
 // reading one tile in a moment nobody is waiting for is what makes a drag a copy of the cache and not twelve reads of the disk.
 // One tile a call, and true when it loaded one (docs/30, docs/70, docs/75).
 bool warm(int16_t slot, const View& view);
+
+// ------------------------------------------------------------------ la cua dels trossos
+
+// **El que la cua ha fet en un torn**: els trossos que falten, si n'ha arribat un, i el que la franja ha de dir (docs/30, docs/40).
+using Progress = luabind::UIMapProgress;
+using Layer = luabind::UIMapLayer;
+
+// **Un torn de la cua i la feina sencera del mapa** (12/12): el que la vista troba a faltar, la corona del look-ahead quan la vista
+// ja està servida, **un tros de la xarxa com a molt** i, quan no hi ha res a baixar, una lectura de la targeta a la memòria. La
+// pàgina la crida una vegada per torn i llig `out` per a la franja; la resta del camí —l'ordre, el sostre, l'expulsió del pitjor, el
+// «més tard» que no és un «no», el back-off del servidor i el terra d'espai— és d'ací (docs/30, docs/40, docs/70).
+bool pump(int16_t slot, const View& view, Progress& out);
+
+// **Les capes del servidor**: quantes en sap el control i quina és la d'un nom. Una capa que el control no coneix és una carpeta que
+// algú ha deixat a la targeta, i la pàgina la llig amb el to i el crèdit de la capa corrent (docs/30, docs/40).
+uint8_t layers(Layer* out, uint8_t capacity);
+bool layer(const char* name, Layer& out);
+
+// **La cua es buida**: una pàgina que ha canviat de capa o de zoom no vol el que hi havia (docs/30).
+void queue_forget();
 
 }  // namespace mapview
 }  // namespace kernel

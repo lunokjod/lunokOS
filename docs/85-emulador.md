@@ -642,7 +642,7 @@ una barreja d'enters (`lib/hal_emulator/src/emu_ink.cpp`):
 |---|---|---|---|
 | `gc16` | **450 ms** | res: neteja, i la brutícia del píxel torna a zero | **quatre** (negre, blanc, negre, blanc) |
 | `gl16` | **450 ms** | res: neteja | **dues** (negre, blanc) |
-| `glr16`, `gld16` | **450 ms** | **dos setzens** del que hi havia, i deixa un punt de brutícia: no parpellegen i, per això mateix, no tornen la pàgina | cap |
+| `glr16`, `gld16` | **450 ms** | **un setzè** del que hi havia, i deixa un punt de brutícia: no parpellegen i, per això mateix, no tornen la pàgina | cap |
 | `du` | **120 ms** | **casi un terç** del que hi havia (cinc setzens), i deixa un punt de brutícia | cap |
 | `du4` | 120 ms | **set setzens**, i el doble de brutícia | cap |
 | `a2` | 290 ms | gairebé res | **dues** (blanc, negre) |
@@ -658,20 +658,23 @@ pàgina plana en deixa **zero**.
 - **La brutícia s'acumula, té sostre i no es guanya pintant el mateix** (0.200.59, l'amo: *«l'emulador exagera molt la
   brutícia»*): each quick paint adds a sixteenth of dirt to a pixel that **has moved** —a paint that writes the level the
   pixel already shows moves no pigment and leaves nothing, o sigui que una caixa repintada quatre vegades amb el mateix
-  paper no acumulava quatre setzens de foscor per res—, i el píxel en guarda com a molt **vuit**. Aquella brutícia compta
-  **tres setzens** en el rastre d'una passada i cap passada ràpida en conserva més de **deu**: abans en podia conservar
-  onze de setze —més de dos terços de la imatge de sota, que no és cap passada ràpida— i era el que feia que l'emulador
-  ensenyés una pàgina molt més bruta del que aquest vidre és. **No es congela**: una pàgina que es queda quieta no és una
-  pàgina, i el que fa el vidre és embrutar-se; una de `gc16` torna la brutícia a zero.- **No parpellejar té un preu, i és el que el sistema paga** (0.88.18): `glr16` i `gld16` són les
+  paper no acumulava quatre setzens de foscor per res—, i el píxel en guarda com a molt **quatre**. Aquella brutícia compta
+  **un setzè per cada quatre de brutícia** (`dirt >> 2`) en el rastre d'una passada i cap passada ràpida en conserva més de
+  **vuit**. Fins a l'11/12 comptava **tres setzens** de vuit possibles i en podia conservar **deu** de setze —més de mig
+  panell, que no és cap passada ràpida—, i era el que feia que l'emulador ensenyés una pàgina molt més bruta del que aquest
+  vidre és (l'amo: *«el refresc del panell de tinta exagera massa els redibuixats i la brutícia. Ha de ser realista»*).
+  **No es congela**: una pàgina que es queda quieta no és una pàgina, i el que fa el vidre és embrutar-se; una de `gc16`
+  torna la brutícia a zero.- **No parpellejar té un preu, i és el que el sistema paga** (0.88.18): `glr16` i `gld16` són les
   qualitats amb què una app presenta la seva pàgina, amb què la barra repinta una caixa de l'hora i amb
   què es renta la banda del teclat —**perquè no parpellegen**, que és la regla d'aquest projecte—, i una
   forma d'ona que no parpelleja tampoc no es recupera la pàgina: aterra a prop del nivell i no al nivell.
-  Deixa **dos setzens** del que hi havia —un vuitè, més clar que un `du` i molt més fosc que un `gc16`— i
+  Deixa **un setzè** del que hi havia —més clar que un `du` i molt més fosc que un `gc16`— i
   un setzè de brutícia per pintada, o sigui que una caixa que canvia cada minut acaba ensenyant el minut
   deabans. **Fins a la 0.88.18 l'emulador deia el contrari** («netegen sense ensordir la pàgina») i això feia
   gratis, aquí, l'única decisió que el sistema pren a tot arreu: una pàgina que no s'embruta mai.
-  La prova que ho separa és `test_a_gld16_leaves_a_trace_and_a_gc16_takes_it_away`.- **El gra**: **vuit de cada mil** píxels d'una pintada de `du` no arriben al nivell que se'ls va demanar
-(quinze de cada mil amb `du4`), i **una de cada quatre vegades la fallada és de dos nivells** i no d'un.
+  La prova que ho separa és `test_a_gld16_leaves_a_trace_and_a_gc16_takes_it_away`.- **El gra**: **cinc de cada mil** píxels d'una pintada de `du` no arriben al nivell que se'ls va demanar
+(dotze de cada mil amb `du4`), i **una de cada quatre vegades la fallada és de dos nivells** i no d'un. La qualitat de cada dia
+en té **un** de cada mil.
 El píxel s'hi queda fins que alguna cosa neteja la zona. És determinista —un hash del lloc i no un
 `random`— perquè una pàgina que canvia a cada tirada no es pot provar.
 - **I la pintada ocupa el seu temps**: `idle()` no diu que sí fins que el rellotge de l'emulador passa el bus
@@ -682,7 +685,9 @@ El píxel s'hi queda fins que alguna cosa neteja la zona. És determinista —un
   El panell no té color i la finestra no n'inventa cap.
 - **El parpelleig, en fases i en el seu temps**: els dos terços primers de la pintada són les **blincades**
   de la qualitat —quatre al `gc16`, dues al `gl16` i a l'`a2`, cap al `du`— i l'últim terç és **la imatge
-  arribant**, en sis trossos visibles que van del nivell de l'última blincada al que va demanar la pintada.
+  arribant**, en **dos** trossos visibles que van del nivell de l'última blincada al que va demanar la pintada. Eren sis
+  fins a l'11/12, i sis graons alentits són un redibuix que qualsevol mira: a mig metre del vidre el que es veu és el
+  parpelleig i la pàgina, i prou.
   `step_ink()` és el que ho mou, i el demanen les dues coses que miren el vidre: `idle()` —una app que
   espera la tinta espera el parpelleig i l'arribada— i la finestra, que per això redibuixa quan canvia el
   comptador de blincades (`ink_steps()`) i no només quan canvia el de pintades. Un parpelleig que no es
@@ -699,7 +704,7 @@ El píxel s'hi queda fins que alguna cosa neteja la zona. És determinista —un
   cada espera del vidre —el `wait_paint` de la pintada anterior i l'enviament pel bus— en trossos de
   **10 ms** i crida el *pump* de la finestra entre tros i tros, que és `pump_gui` i la mateixa
   `step_ink()` de sempre. Amb una gravació a 25 fotogrames per segon d'una pàgina de text al `--gui`: **dos
-  fotogrames negres, dos de blancs, dos de negres, dos de blancs** i després els sis trossos de l'arribada
+  fotogrames negres, dos de blancs, dos de negres, dos de blancs** i després els dos trossos de l'arribada
   —que són els 450 ms del `gc16`—, i la finestra respon al teclat durant tot el temps. El model no canvia
   cap número: només qui mira i quan.
 
@@ -765,7 +770,7 @@ proves**: `set_ink(true)` és el que diu una prova que vol mirar la tinta, i la 
 megabyte ni el mig segon d'una pàgina.
 
 **El que continua sense ser el panell**: la tinta es mou **a fases i no en una corba contínua** —quatre
-blincades i sis trossos d'arribada són deu fotogrames, no el pendent real d'un pigment—, el cost d'una fila
+blincades i dos trossos d'arribada són sis fotogrames, no el pendent real d'un pigment—, el cost d'una fila
 és **una mesura des del 15/11** (282 ms contra 229 per a les mateixes 540 files, o sigui cent microsegons per
 transacció) però no està descompon·gut: se sap quant costa, no per què costa això, i els
 temps de la tinta són els del full del fabricant i no s'han vist en aquesta unitat. Tot el que és model és
@@ -1281,7 +1286,7 @@ provava cadascuna ho diuen les taules de docs/50 i docs/92.
 | Cost d'un xip de la I2C | **Pels bytes que mou, a 100 kHz**: un byte són nou bits al fil —**90 µs**, el vuitè i l'acknowledge—, i la suma dels bytes de cada transacció és el que es paga. **Una mesura de l'aire** (SHT30, `env.read`) és el **tMEAS,m del full de dades, 4,5 ms típics i 6 de màxim**, més els deu bytes de la comanda i la resposta: **5,4 ms** mesurats a `stats`. **Una mesura del sensor de la Matrix** (MPU6886, `imu.read`) és l'adreça, el registre i els catorze bytes de la mesura, **1,5 ms**. **El rellotge** (BM8563) són deu bytes quan es llegeix a l'arrencada i quan s'hi escriu l'hora (`set_epoch`), **0,9 ms**. I el **FRAM** ja els pagava. La temperatura i la humitat triguen el que triguen perquè el xip mesura de debò; l'emulador no les inventa (docs/50, docs/85) | Unes desenes de mil·lisegons per mesura al xip de veritat (docs/95) |
 | Cost d'un llum | **El que tarda el RMT a escriure el fil**: vint-i-quatre bits per llum a 1,25 µs són **30 µs per llum** i **80 µs de tancament**, o sigui **110 µs** al botó de l'Atom i **830 µs** al panell de 25 del Matrix, amb les interrupcions parades mentre dura (`led.show`). Mesurat a `stats`: **906 µs** de mitjana al Matrix, que inclou la resolució del despertar del PC (docs/50, docs/85) | El mateix, i un fil que no torna fins que el RMT ha acabat |
 | Targeta (SD) | **Un directori del disc, i només si el model té ranura** (el Paper i el T-Koala): el mateix backend POSIX que la flash, o sigui que el que llegeix aquí llegeix a la placa. Es presenta com una targeta de **16 GB** amb el lliure del PC, i el que falta fins a 16 GB és l'ocupat | FATFS per SPI a la Paper: CS GPIO4, 10 MHz i el CS del panell (GPIO15) deseleccionat abans de tocar el bus. Al T-Koala: CS GPIO15, SCK GPIO14, MOSI GPIO13 i MISO GPIO12, a 10 MHz (docs/50) |
-| El vidre de l'emulador (`Model::glass`) | **Un buffer que és el panell** (`emu::MemorySurface`, 4 bits per píxel): recorda **el rectangle brut de cada pintat** —el mateix que el driver del panell envia, marcat per cada escriptura i buidat a `flush`— i la qualitat que es va demanar, i en guarda els **vuit últims**. Des de la 0.22.0 **la pintada mou tinta** —un `du` deixa una part del que hi havia i acumula brutícia, un `gc16` neteja, i vuit de cada mil píxels fallen un nivell o dos— i des de la 0.23.0 **paga el bus**: 0,8 µs per byte a 10 MHz i 100 µs per fila, i `idle()` no diu que sí fins que han passat el bus i la tinta (docs/85). Des de la 0.64.0 **el parpelleig arriba a la finestra**: les esperes del vidre es fan a trossos de 10 ms i `pump_gui` hi entra entremig, o sigui que un `gc16` són dos fotogrames negres, dos de blancs, dos de negres i dos de blancs abans de la imatge (gravat a 25 fps, 4/11). Les proves hi corren amb el model fora (`--no-ink`). **I el gir és diferent**: girar-lo torna a fer el buffer, o sigui que l'emulador s'oblida del que hi havia, cosa que un vidre de tinta no fa mai | El vidre de veritat: la tinta hi queda i un gir obliga a tornar a enviar la pàgina sencera. La mesura de l'1/11, amb la barra de 28 files, era la mateixa a les dues bandes (1 985 ms a la placa, 1 970 a l'emulador, 1 954 al model) perquè la fila era una **inferència** d'1 100 µs; el 15/11 el driver va comptar les transaccions i una fila és de **cent microsegons**, o sigui que la pàgina d'avui és de **902 ms** (docs/95, E-11) |
+| El vidre de l'emulador (`Model::glass`) | **Un buffer que és el panell** (`emu::MemorySurface`, 4 bits per píxel): recorda **el rectangle brut de cada pintat** —el mateix que el driver del panell envia, marcat per cada escriptura i buidat a `flush`— i la qualitat que es va demanar, i en guarda els **vuit últims**. Des de la 0.22.0 **la pintada mou tinta** —un `du` deixa una part del que hi havia i acumula brutícia, un `gc16` neteja, i cinc de cada mil píxels fallen un nivell o dos— i des de la 0.23.0 **paga el bus**: 0,8 µs per byte a 10 MHz i 100 µs per fila, i `idle()` no diu que sí fins que han passat el bus i la tinta (docs/85). Des de la 0.64.0 **el parpelleig arriba a la finestra**: les esperes del vidre es fan a trossos de 10 ms i `pump_gui` hi entra entremig, o sigui que un `gc16` són dos fotogrames negres, dos de blancs, dos de negres i dos de blancs abans de la imatge (gravat a 25 fps, 4/11). Les proves hi corren amb el model fora (`--no-ink`). **I el gir és diferent**: girar-lo torna a fer el buffer, o sigui que l'emulador s'oblida del que hi havia, cosa que un vidre de tinta no fa mai | El vidre de veritat: la tinta hi queda i un gir obliga a tornar a enviar la pàgina sencera. La mesura de l'1/11, amb la barra de 28 files, era la mateixa a les dues bandes (1 985 ms a la placa, 1 970 a l'emulador, 1 954 al model) perquè la fila era una **inferència** d'1 100 µs; el 15/11 el driver va comptar les transaccions i una fila és de **cent microsegons**, o sigui que la pàgina d'avui és de **902 ms** (docs/95, E-11) |
 | Desgast de la flash | No existeix | Existeix |
 | Consum | No existeix | Existeix |
 | Despertar de son | Simulat | Real o inexistent segons la placa |

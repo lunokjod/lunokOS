@@ -23,10 +23,20 @@ const uint8_t kZones = 2;
 const uint8_t kLetters = 0;
 const uint8_t kSymbols = 1;
 
-// **Quantes mostres hi caben per zona**: 192 × 67 bytes són dotze kilobytes i mig per zona —els dotze de més són la direcció dels
-// sis traços de cada mostra, 1.1.47—, i viuen a la memòria extra quan la primera lletra s'escriu i no abans (docs/75). Amb dues
-// zones són vint-i-cinc kilobytes, o sigui que un model que no s'ha entrenat no costa res.
+// **Quantes mostres hi caben per zona**: 192 × 162 bytes són **trenta kilobytes per zona** —les cent quaranta-quatre cel·les de la
+// quadrícula de dotze i el que les cel·les no diuen, amb la direcció dels sis traços—, i viuen a la memòria extra quan la primera
+// lletra s'escriu i no abans (docs/75). Amb dues zones són seixanta, o sigui que un model que no s'ha entrenat no costa res; al
+// fitxer hi van 53 bytes per mostra, que és el que el disc paga (docs/70).
 const uint16_t kCapacity = 192;
+
+// **L'alçada de la superfície on es dibuixa a la banda** (12/12, i és el número que fa que el model servisca): el model mesura **on**
+// cau el dibuix i **quant n'ocupa** en vuitens de l'alçada del camp, o sigui que el paper del trainer i la zona de la banda han de
+// fer la mateixa alçada o les mateixes fraccions volen dir dues coses. És la banda menys la línia del dalt, el peu i la franja del
+// sistema: 372 − 44 − 80 − 20 = 228 (`HandwriteKeyboard::kBandH`, `kLineH`, `kFootH` i `bar::strip_rows()`, docs/93). El número
+// estava escrit a mà amb la franja a vint-i-quatre i la superfície de debò fa quatre píxels més, o sigui que el trainer mesurava les
+// lletres amb un regle i la banda les llegia amb un altre; el cas `test_the_band_reads_the_letter_that_the_trainer_taught` compara
+// les dues alçades perquè no es tornen a separar (docs/30, docs/90).
+const uint16_t kZoneHeight = 228;
 
 // The name of a zone as the interpreter and the file say it: `letters` and `symbols`.
 bool zone_from_name(const char* name, uint8_t& out);
@@ -69,6 +79,9 @@ struct HandOps {
   void (*forget)(uint8_t zone);
   uint16_t (*forget_of)(uint8_t zone, char text);
   uint16_t (*capacity)();
+  // **L'alçada de la zona de la banda** (12/12): the trainer builds its paper this tall, perquè el lloc i la mida d'un dibuix es
+  // compten en vuitens d'ella i dos papers de dues alçades no es poden comparar (docs/30, docs/90).
+  uint16_t (*zone_height)();
 };
 
 void install();

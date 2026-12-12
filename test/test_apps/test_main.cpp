@@ -53,6 +53,7 @@
 #include "kernel/shell.h"
 #include "kernel/touch.h"
 #include "kernel/font.h"
+#include "ink/ink.h"
 #include "kernel/ui.h"
 #include "kernel/vfs.h"
 #include "kernel/version.h"
@@ -2230,6 +2231,191 @@ void test_the_handwrite_keeps_save_lit_for_a_stroke_the_model_already_had(void) 
   storage->remove("/apps/handwrite/manifest.json");
   storage->remove("/apps/handwrite");
   emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **LA PÀGINA DIU LA LLETRA I LA BANDA L'APRÉN** (1.1.69, l'amo: *«reorganitza l'app perquè use el teclat real… L'app handwrite
+// només habilita el mode learning o no»*): the training page used to have a paper of its own and the band had another one, o sigui
+// que el mateix traç es mesurava contra dos requadres. Ara el paper és **un de sol** —la banda— i la pàgina només diu quina lletra
+// toca (`kb.teach`) i encén el mode d'aprendre (`kb.learning`); el cas fa el que fa una persona: obri la pàgina, dibuixa a la banda
+// i mira que el que s'ha après siga eixa lletra i que el dibuix **no s'haja escrit enlloc**, que és el que vol dir aprendre
+// (docs/30, docs/70, docs/90).
+void test_the_band_learns_the_letter_the_page_is_teaching(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/handwrite");
+  storage->mkdir("/apps");
+  storage->mkdir("/apps/handwrite");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/handwrite.lua", "/apps/handwrite/handwrite.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/manifest.json", "/apps/handwrite/manifest.json"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/handwrite"));
+  storage->remove("/data/handwrite/letters");
+  storage->remove("/session/handwrite/state");
+
+  use_board_with_fingers("m5stack-paper");
+  close_any_app();
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  pump_captured(40, g_out, sizeof(g_out), "cfg keyboard handwrite");
+  pump_captured(120, g_out, sizeof(g_out), "run handwrite");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("handwrite", kernel::shell::app_id(), g_out);
+  // **La pàgina diu el mode i la lletra que toca**: `a` és la primera de la lliçó i el mode és aprendre (docs/30).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "handwrite: learn, the letter is a"), g_out);
+
+  // **El nas de la banda**: the band is the last three hundred and seventy-two pixels of the view and the paper is all of its width
+  // (1.1.65), o sigui que el dibuix va al mig d'eixa franja i no a una caixa de la pàgina (docs/30).
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const int32_t paper_top = static_cast<int32_t>(view.height) - 372 + 44;
+  capture_begin();
+  const int32_t x0 = static_cast<int32_t>(view.x) + 120;
+  const int32_t y0 = static_cast<int32_t>(view.y) + paper_top + 60;
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(x0), static_cast<uint16_t>(y0)));
+  pump_turns(40);
+  for (uint16_t step = 1; step <= 6; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(x0 + step * 14),
+                                        static_cast<uint16_t>(y0 + step * 12)));
+    pump_turns(40);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1600);
+  capture_end(g_out, sizeof(g_out));
+  // **S'ha après la lletra que la pàgina estava ensenyant, i no s'ha escrit**: the band answers `learns 'a' from the page` and the
+  // model says it has one example of it; el que no pot haver passat és que el dibuix s'haja escrit a la caixa del teclat (docs/30).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the hand band learns 'a' from the page"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HAND] 'a' learned in letters"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "the hand band reads 'a'"), g_out);
+
+  kernel::shell::close_app();
+  pump_turns(80);
+  hal::Stat info;
+  TEST_ASSERT_TRUE_MESSAGE(storage->stat("/data/handwrite/letters", info), "the model was not written");
+  TEST_ASSERT_TRUE_MESSAGE(info.size > 0, "the model of the letters is empty");
+
+  // **I el compte es llig del disc i no de la memòria d'un moment** (1.1.70): the page that says «a: 2 of 3» counted a block that
+  // starts empty and said zero for every letter; el que este tros mira és que una app nova, amb el nucli acabat d'arrencar i el
+  // model només al fitxer, compte el que s'ha après (docs/30, docs/70).
+  kernel::boot(hal::platform());
+  TEST_ASSERT_TRUE(add_app(storage, "counter",
+                           "{\"title\":\"Counter\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
+                           "\"boards\":[\"esp32\"],\"permissions\":[\"console\",\"hand\",\"sys\"]}",
+                           "hand.forget('letters')\n"
+                           "console.print('count ' .. tostring(hand.count('letters', 'a')))\n"
+                           "sys.delay(50):await()\n"));
+  pump_captured(80, g_out, sizeof(g_out), "run counter");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "count 1"), g_out);
+  storage->remove("/apps/counter/app.lua");
+  storage->remove("/apps/counter/manifest.json");
+  storage->remove("/apps/counter");
+
+  storage->remove("/data/handwrite/letters");
+  storage->remove("/session/handwrite/state");
+  storage->remove("/apps/handwrite/handwrite.lua");
+  storage->remove("/apps/handwrite/manifest.json");
+  storage->remove("/apps/handwrite");
+  pump_captured(20, nullptr, 0, "cfg keyboard qwerty");
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **La banda no deu cap pintada mentre el dit dibuixa** (1.1.76, l'amo: *«no has de dibuixar res mentre l'usuari fa el dibuix.
+// Es el mateix bus i perds precisió en la lectura del dit»*): the panel of the ink and the panel of the finger share one bus, so
+// a pass of the glass in the middle of a stroke is points of the finger the model never reads. El traç existeix quan es tanca i
+// el que s'ha de pintar és el que en surt: el cas pregunta a la banda, a cada punt del camí, si deu una pintada —i la resposta ha
+// de ser que no— i després mira que el vidre sí que en rebi una quan la lletra s'ha tancat.
+static void test_the_band_owes_no_paint_while_a_finger_is_drawing(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "noter",
+                           "{\"title\":\"Noter\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local one = ui.textbox(200, 48)\n"
+                           "one:place(20, 60)\n"
+                           "local kb = ui.keyboard()\n"
+                           "kb.target = one\n"
+                           "kb.keep = true\n"
+                           // Aprendre, perquè cada traç deixe una matriu al paper: és el que el segon dibuix trobaria a la vista.
+                           "kb.learning = true\n"
+                           "kb.teach = 'a'\n"
+                           "kb:show('alpha')\n"
+                           "ui.present('gc16')\n"
+                           "while true do sys.delay(20):await() end\n"));
+  pump_captured(20, g_out, sizeof(g_out), "cfg keyboard handwrite");
+  pump_captured(120, g_out, sizeof(g_out), "run noter");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the page did not bring the band of the hand");
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const int32_t paper_top = static_cast<int32_t>(view.height) - 372 + 44;
+  const int32_t x0 = static_cast<int32_t>(view.x) + 120;
+  const int32_t y0 = static_cast<int32_t>(view.y) + paper_top + 60;
+  const uint32_t before = kernel::ui::page_paints();
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(x0), static_cast<uint16_t>(y0)));
+  pump_turns(40);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_owes_paint(),
+                            "the band owes a paint with the finger down and no stroke");
+  for (uint16_t step = 1; step <= 6; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(x0 + step * 14),
+                                        static_cast<uint16_t>(y0 + step * 12)));
+    pump_turns(40);
+    TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_owes_paint(),
+                              "the band owes a paint in the middle of a stroke");
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1600);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_GREATER_THAN_MESSAGE(before, kernel::ui::page_paints(),
+                                   "nothing of the band reached the glass after the stroke");
+
+  // **I un segon dibuix damunt d'una matriu a la vista tampoc en pinta cap** (1.1.79): the first touch of a new stroke used to take the
+  // grid of the letter before away with a pass of the whole band, o sigui que els primers punts del dibuix nou es perdien i la lletra
+  // arribava al model tallada —és el que l'amo va vore com un redibuixat que ningú havia demanat— (docs/30, docs/50).
+  ink::Reading was_there;
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_last_ink(was_there), "the first stroke left no grid on the paper");
+  const uint32_t with_the_grid = kernel::ui::page_paints();
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(x0 + 60), static_cast<uint16_t>(y0)));
+  pump_turns(40);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_owes_paint(),
+                            "the band owes a paint on the first touch of a stroke over a grid");
+  for (uint16_t step = 1; step <= 4; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(x0 + 60 + step * 14),
+                                        static_cast<uint16_t>(y0 + step * 12)));
+    pump_turns(40);
+    TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_owes_paint(),
+                              "the band owes a paint in the middle of a stroke over a grid");
+  }
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(with_the_grid, kernel::ui::page_paints(),
+                                   "the band painted the glass while the finger was drawing over a grid");
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1600);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_GREATER_THAN_MESSAGE(with_the_grid, kernel::ui::page_paints(),
+                                   "the new grid never reached the glass");
+
+  kernel::shell::close_app();
+  pump_captured(20, nullptr, 0, "cfg keyboard qwerty");
+  storage->remove("/apps/noter/app.lua");
+  storage->remove("/apps/noter/manifest.json");
+  storage->remove("/apps/noter");
+  storage->remove("/data/handwrite/letters");
+  opts = emu::options();
   opts.board = nullptr;
   opts.display = false;
   opts.touch = false;
@@ -10720,6 +10906,123 @@ void test_a_swipe_on_a_box_that_takes_keys_does_not_bring_the_band(void) {
   kernel::boot(hal::platform());
 }
 
+// **LA TARGETA DEL CAMÍ FA LA MIDA QUE DIU docs/93, I `Open` NO HI ÉS** (1.1.67, l'amo: *«els modals de "New" i el de "Save
+// as" són petits, horribles i mal dibuixats… Cap aplicació ha de tenir "Open", es fa sempre a través de "Files"»*): the card
+// asked for a path with its title at scale 2 —which docs/93 calls a stain— and two keys of fifty-six pixels, o sigui sis
+// mil·límetres, per sota del mínim de set. El cas obri la targeta **pel menú de veritat** —un dit a `File` i un altre a la
+// tercera fila, que és `Save`— i mira el que l'app diu de les seues mides al log: el camp i les tecles de nou mil·límetres, el
+// títol a escala 5 i la targeta sencera dins de la vista. Que la tercera fila òbriga el camí i no una altra cosa és el que diu
+// que `Open` ja no és al menú (docs/93 §3 i §6).
+void test_the_card_of_the_editor_asks_for_a_path_at_the_size_of_the_glass(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/editor");
+  storage->mkdir("/apps");
+  storage->mkdir("/apps/editor");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/manifest.json", "/apps/editor/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/editor.lua", "/apps/editor/editor.lua"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/editor"));
+  // **Una pàgina nova i sense nom**, que és la que demana on va el primer `Save` (docs/30).
+  storage->remove("/data/editor/buffer");
+  storage->remove("/data/editor/note.txt");
+
+  pump_captured(40, g_out, sizeof(g_out), "run editor");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: a clean page"), g_out);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+
+  // **`File` és el primer títol de la barra**, a la seua cel·la de la fila de cinquanta-quatre píxels.
+  capture_begin();
+  press_finger(panel, static_cast<uint16_t>(view.x + 30), static_cast<uint16_t>(view.y + 26));
+  // **I `Save` és la tercera fila de la targeta**, que ix de sota la barra: `New`, la línia i `Save`.
+  press_finger(panel, static_cast<uint16_t>(view.x + 100), static_cast<uint16_t>(view.y + 187));
+  capture_end(g_out, sizeof(g_out));
+
+  // **El camp i les tecles de nou mil·límetres** (81 px a 9 px per mil·límetre) i el títol a escala 5 (35 px): the three
+  // numbers docs/93 asks for, o sigui que la targeta no torna a ser ni un text de taca ni una tecla de sis.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: the card is 480x277, field 81, keys 81, title 35"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: save as with /data/editor/note.txt"), g_out);
+
+  kernel::shell::close_app();
+  pump_turns(60);
+  storage->remove("/apps/editor/editor.lua");
+  storage->remove("/apps/editor/manifest.json");
+  storage->remove("/apps/editor");
+  storage->remove("/data/editor/buffer");
+  storage->remove("/data/editor/note.txt");
+
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **LA PÀGINA QUE UNA PERSONA VA DEIXAR ÉS LA QUE TORNA** (1.1.66, l'amo: *«L'app editor perd el context entre execucions i
+// amb la interrupció d'una alarma, el buffer torna a l'arxiu per defecte, perdent tot el que havia escrit… el buffer s'ha de
+// guardar en algun lloc si no s'ha guardat»*): the editor copies every document into its own ground while it is open —the
+// head of that copy says which file it is, whether it has changes and where the caret was, and the text comes after it—, i
+// el que este cas mira són les tres coses que això vol dir: una pàgina **sense cap còpia** comença neta i no obri cap
+// fitxer d'exemple, una còpia **amb canvis** torna a la pàgina que ningú va guardar, i la còpia **es torna a escriure en
+// deixar la pàgina** (docs/30, docs/70).
+void test_the_editor_comes_back_to_the_page_that_was_left(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/editor");
+  storage->mkdir("/apps");
+  storage->mkdir("/apps/editor");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/manifest.json", "/apps/editor/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/editor.lua", "/apps/editor/editor.lua"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/editor"));
+  storage->remove("/data/editor/notes.txt");
+  storage->remove("/data/editor/buffer");
+
+  // **El primer cop és una pàgina neta**: nothing to recover and no file named, o sigui que l'editor no obri `/res` ni
+  // copia res a `notes.txt` (l'amo: *«No usis arxiu per defecte… usa buffer net»*, docs/30).
+  pump_captured(40, g_out, sizeof(g_out), "run editor");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: a clean page"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "the sample page is"), g_out);
+  kernel::shell::close_app();
+  pump_turns(40);
+
+  // **Una pàgina sense nom i amb canvis, com la que deixa una alarma**: la còpia es posa al lloc que l'app llegiria i el que
+  // el cas mira és que torne sencera —el text i el `*` de la línia de baix vénen d'eixa còpia— (docs/30, docs/70).
+  TEST_ASSERT_TRUE(write_text(storage, "/data/editor/buffer",
+                              "editor-buffer v1\npath=\ndirty=1\ncursor=6\nhola, que tal\n"));
+  pump_captured(40, g_out, sizeof(g_out), "run editor");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: the buffer is a page with no name, 14 bytes, unsaved"), g_out);
+
+  // **I la còpia es torna a escriure en marxar**: the test takes the file away from under the page before closing it, o
+  // sigui que el que hi haja després del comiat només pot haver-lo escrit l'app —i eixa és la diferència entre mirar el que
+  // el cas havia posat i mirar el que la pàgina ha desat—; la pàgina té canvis i el comiat és l'últim moment en què el text
+  // encara és a la memòria (docs/30, docs/80).
+  storage->remove("/data/editor/buffer");
+  kernel::shell::close_app();
+  pump_turns(60);
+  char kept[256] = {};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/editor/buffer", kept, sizeof(kept)), "the buffer was not written");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(kept, "hola, que tal"), kept);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(kept, "dirty=1"), kept);
+
+  storage->remove("/apps/editor/editor.lua");
+  storage->remove("/apps/editor/manifest.json");
+  storage->remove("/apps/editor");
+  storage->remove("/data/editor/buffer");
+
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **The document of the editor scrolls with a finger** (0.113.0): the box of several lines is where the page of the
 // editor lives, and a finger that walks it upwards has to move the window and say the row a person is on. This is the
 // box the owner could not scroll on the board, and the test drives the app of the disk and not a stand-in
@@ -10748,9 +11051,15 @@ void test_the_document_of_the_editor_scrolls_with_a_finger(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/editor.lua", "/apps/editor/editor.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/res/notes.txt", "/apps/editor/res/notes.txt"));
 
-  // The editor opens its own sample page, which is long enough to scroll.
-  pump_captured(40, g_out, sizeof(g_out), "run editor");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the sample page is"), g_out);
+  // **The document goes in and the prompt names it** (1.1.66): the editor no longer copies a sample by itself —a page with
+  // nothing to recover starts clean—, o sigui que el Full llarg que este cas desplaça es posa al terreny de l'app i es diu
+  // al prompt, que és el camí que el nucli li concedeix (docs/30, docs/70).
+  storage->mkdir("/data");
+  storage->mkdir("/data/editor");
+  storage->remove("/data/editor/buffer");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/res/notes.txt", "/data/editor/notes.txt"));
+  pump_captured(40, g_out, sizeof(g_out), "run editor /data/editor/notes.txt");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: opened /data/editor/notes.txt"), g_out);
   const kernel::ui::Canvas& view = kernel::ui::canvas();
 
   // **A finger that walks up the box**: sixty pixels upwards, which is more than two rows of the document at the size
@@ -10777,6 +11086,10 @@ void test_the_document_of_the_editor_scrolls_with_a_finger(void) {
   storage->remove("/apps/editor/editor.lua");
   storage->remove("/apps/editor/manifest.json");
   storage->remove("/apps/editor/res/notes.txt");
+  // **El buffer del document també es neteja**: a copy that says which page a person left is a page the next case would
+  // open, and a case that leaves its ground behind is a case that makes the next one fail (docs/85).
+  storage->remove("/data/editor/buffer");
+  storage->remove("/data/editor/notes.txt");
 
   opts = emu::options();
   opts.board = nullptr;
@@ -15616,11 +15929,12 @@ void test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen(void) {
   pump_turns(300);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the menu of the layers closed the map");
 
-  // **La segona fila del menú és `osm`**: les carpetes s'ordenen, la que es mira (`ink`) va primer i la marcada és la que hi és.
-  // El menú comença a la vora del quadre i quatre píxels més avall, i cada fila fa el que fa una fila de la llista de respostes.
+  // **La tercera fila del menú és `osm`** (1.1.52): the menu is the three styles of the page —`hot`, `ink` and `topo`— and the
+  // folders the card has, all sorted, o sigui que les quatre files són `hot`, `ink`, `osm` i `topo` i la carpeta de la targeta és la
+  // tercera. The menu starts at the edge of the box and four pixels under it, and a row is a row of the list of answers.
   const uint16_t row = static_cast<uint16_t>(kernel::ui::font_line_height(-1, 2) + kernel::ui::font_line_height(-1, 1) + 16);
   const uint16_t menu_x = static_cast<uint16_t>(view.x + view.width - 6 - 56 + 56 - 168 + 84);
-  const uint16_t menu_y = static_cast<uint16_t>(view.y + 6 + 2 * (56 + 8) + 56 + 4 + row + row / 2);
+  const uint16_t menu_y = static_cast<uint16_t>(view.y + 6 + 2 * (56 + 8) + 56 + 4 + 2 * row + row / 2);
   capture_begin();
   press_finger(panel, menu_x, menu_y);
   pump_turns(300);
@@ -20923,6 +21237,33 @@ void test_a_word_is_the_one_of_the_page_and_not_of_the_walk_of_the_count(void) {
 // of the model, and the position the app keeps in its own file as the proof of which page is on the glass. The pass that
 // turns a text page over a text page is a `du` —mode 1 of the panel— and a page that comes after one with a plate takes
 // the wash (docs/50).
+// **Un lector amb els mòduls a mitges ho diu i s'acaba** (1.1.50, l'amo: *«ara revisa el reader epub. no arrenca»*): a disk with the entry
+// and no module is what an update that copied one file leaves, i l'app moria dins del primer `require` —abans de la primera línia que
+// dibuixa res— amb l'splash al vidre per sempre i cap paraula de per què. El que s'afirma és el que una persona ha de poder llegir: el
+// nom dels fitxers que falten, cap `require:` a la consola, i l'app acabada en lloc d'una pàgina morta (docs/30, docs/46 D6, docs/70).
+void test_a_reader_without_its_modules_says_which_ones_and_ends(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/reader/reader.lua");
+  storage->remove("/apps/reader/manifest.json");
+  storage->remove("/apps/reader");
+  TEST_ASSERT_TRUE(storage->mkdir("/apps/reader"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/manifest.json", "/apps/reader/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/reader.lua", "/apps/reader/reader.lua"));
+  // **Els vuit segons del missatge són vuit segons de debò**: `pump_captured` gasta un mil·lisegon per torn, o sigui que el cas
+  // espera el `sys.delay(8000)` de la pàgina i després mira que l'app s'hagi acabat (docs/30, docs/85).
+  pump_captured(9000, g_out, sizeof(g_out), "run reader");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "require:"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: missing module(s)"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "library"), g_out);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the reader stayed up with no modules to read with");
+  storage->remove("/apps/reader/reader.lua");
+  storage->remove("/apps/reader/manifest.json");
+  storage->remove("/apps/reader");
+}
+
 void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -21145,11 +21486,14 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   press(2);  // Shelf -> Contents
   press(2);  // Contents -> Page
   press(0);  // the centre chooses Page
-  // **The list is a stop of the dial before its rows are** (docs/30, `ui.list` with entries: «una llista de sis files
-  // té sis parades a més de la pròpia llista»). The dial comes from the menu bar, which has just been released, so the
-  // first arrow falls on the list, the second walks into the first row and the third into the second —which is the
-  // row of page 2—. This case had two arrows and opened page 1, and nobody saw it because it stopped at a line the
-  // app has not printed since 0.151.11 (0.152.5).
+  // **La tecla de tornar és la primera parada del dial** (1.1.51, docs/93 §5): every page opened from another one wears the
+  // system's `back` key at the top left —l'amo: *«i perqué no hi ha botó de back standard?»*— i és un control de la pàgina com
+  // la llista, o sigui que el cercle la troba primer. El camí d'abans tenia una parada menys perquè la pàgina no tenia tecla.
+  press(2);  // the key of returning
+  // **I la llista és la parada següent** (docs/30, `ui.list` with entries: «una llista de sis files té sis parades a més de la
+  // pròpia llista»): the arrow after it falls on the list, the next walks into the first row and the last into the second
+  // —which is the row of page 2—. This case had two arrows and opened page 1, and nobody saw it because it stopped at a
+  // line the app has not printed since 0.151.11 (0.152.5).
   press(2);  // the dial falls on the list
   press(2);  // into the first row
   press(2);  // and this one to the second row
@@ -26160,6 +26504,8 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_button_is_navigated_and_touched);
   RUN_TEST(test_a_swipe_on_a_box_of_lines_moves_the_window_and_ends_with_its_page);
   RUN_TEST(test_a_swipe_on_a_box_that_takes_keys_does_not_bring_the_band);
+  RUN_TEST(test_the_card_of_the_editor_asks_for_a_path_at_the_size_of_the_glass);
+  RUN_TEST(test_the_editor_comes_back_to_the_page_that_was_left);
   RUN_TEST(test_the_document_of_the_editor_scrolls_with_a_finger);
   RUN_TEST(test_a_swipe_only_moves_the_box_that_has_the_dial);
   RUN_TEST(test_a_swipe_that_leaves_the_box_stops_where_it_left_it);
@@ -26200,6 +26546,8 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_restored_game_never_puts_the_piece_that_falls_in_the_box);
   RUN_TEST(test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new);
   RUN_TEST(test_the_handwrite_keeps_save_lit_for_a_stroke_the_model_already_had);
+  RUN_TEST(test_the_band_learns_the_letter_the_page_is_teaching);
+  RUN_TEST(test_the_band_owes_no_paint_while_a_finger_is_drawing);
   RUN_TEST(test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born);
   RUN_TEST(test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside);
   RUN_TEST(test_the_snake_turns_where_the_finger_points_and_not_back);
@@ -26286,6 +26634,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_about_app_lists_the_libraries_of_the_project);
   RUN_TEST(test_the_timeclock_of_the_paper_project_keeps_the_day);
   RUN_TEST(test_a_word_is_the_one_of_the_page_and_not_of_the_walk_of_the_count);
+  RUN_TEST(test_a_reader_without_its_modules_says_which_ones_and_ends);
   RUN_TEST(test_the_reader_turns_its_page_with_a_finger_and_with_the_keys);
   RUN_TEST(test_the_shelf_has_a_foot_of_its_own);
   RUN_TEST(test_the_three_taps_do_not_close_the_book);

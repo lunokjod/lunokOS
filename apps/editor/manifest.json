@@ -1,7 +1,7 @@
 {
   "title": "Editor",
   "author": "@lunokjod",
-  "version": "0.1.6",
+  "version": "0.1.8",
   "entry": "editor.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["app", "console", "fs", "sys", "ui"],
@@ -9,5 +9,5 @@
   "icon": "res/icon.png",
   "opens": "txt md lua json csv ini cfg log",
   "opensArgs": "-ro",
-  "description": "A graphical text editor on the glass, with the menu bar of the system: File opens, saves, saves as and closes a page, and View turns it read-only and turns word wrap on and off, the two of them with a tick in the menu. A long file carries a scroll bar on the right of the box, and the gesture that moves it is the app’s to register."
+  "description": "A graphical text editor on the glass, with the menu bar of the system: File makes a new page, saves it, saves it as and closes it —a file is opened from Files—, and View turns it read-only and turns word wrap on and off, the two of them with a tick in the menu. A long file carries a scroll bar on the right of the box, and the gesture that moves it is the app’s to register. The page a person left comes back —saved or not— because every document is copied into the ground of the app while it is open, and a page with no buffer starts clean and nameless."
 }

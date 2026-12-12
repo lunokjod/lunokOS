@@ -71,7 +71,12 @@ local function release_card()
 end
 
 local function a_card(items, on_what)
-  local one = ui.menu(ctx.width() - 2 * ctx.margin(), 170)
+  -- **La targeta és tan alta com les seues portes** (11/12, trobat al vidre): a hundred and seventy pixels were two rows, so the
+  -- three doors of a selection came out in two columns with `Highl…` cut. The row is the system's own arithmetic —a line of the
+  -- face plus twenty, never under fifty-two, which is what a fingertip needs— and the card keeps sixteen pixels of paper above
+  -- the rows and below them (docs/90).
+  local row = math.max(ui.line_height(4) + 20, 52)
+  local one = ui.menu(ctx.width() - 2 * ctx.margin(), #items * row + 36)
   if one == nil then return nil end
   one.items = items
   one.index = 1

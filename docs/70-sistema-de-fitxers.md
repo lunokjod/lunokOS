@@ -403,7 +403,7 @@ respon `E_INVAL`, perquè l'app ha de saber que ha demanat una cosa que no és s
 
 | Camí | Llegir | Escriure |
 |---|---|---|
-| `/data/<id>/` | sí | **sí**, i el límit és el disc. **És on viuen els models del teclat de la lletra escrita a mà** (0.192.71): `/data/handwrite/letters` i `/data/handwrite/symbols`, que escriu l'app d'entrenament —el seu racó— i llegeix la banda del nucli com a sistema, amb el format de `lib/ink` al capdavant de tot (`INK3` des de la 1.1.47 —trenta-un bytes per mostra, els dotze últims la direcció de cada traç—, i `INK2` des de la 0.195.0, amb la mida de la quadrícula i la de cada mostra. **Un `INK2` encara es llegeix** —els dinou bytes que porta són els dinou primers d'un `INK3`—, o sigui que el que una persona havia après no es perd: les mostres velles no tenen direcció i no compten en aquesta part de la distància, i les que s'hi afegeixen després ja la porten) |
+| `/data/<id>/` | sí | **sí**, i el límit és el disc. **És on viuen els models del teclat de la lletra escrita a mà** (0.192.71): `/data/handwrite/letters` i `/data/handwrite/symbols`, que escriu l'app d'entrenament —el seu racó— i llegeix la banda del nucli com a sistema, amb el format de `lib/ink` al capdavant de tot (`INK5` des de la 1.1.78 —cinquanta-cinc bytes per mostra, l'últim la volta que fa el camí en octants—, `INK4` i `INK3` des de la 1.1.47 —trenta-un bytes per mostra, els dotze últims la direcció de cada traç— i `INK2` des de la 0.195.0, amb la mida de la quadrícula i la de cada mostra. **Un `INK4` encara es llegeix** —els seus cinquanta-quatre bytes són els cinquanta-quatre primers d'un `INK5`—, o sigui que el que una persona havia après no es perd: les mostres velles no saben la volta i no compten en aquesta part de la distància, i les que s'hi afegeixen després ja la porten. `INK3` i `INK2` es refusen, perquè una mostra d'abans llegida amb els bytes d'ara és un dibuix de res) |
 | `/cfg/` | sí, el seu `cfg/<id>/` | **sí**, el seu `cfg/<id>/` |
 | `/rtc` | sí | **sí**: és memòria crua i **qui hi escriu decideix el format** |
 | `/fram` | sí | **sí**, pel mateix motiu: memòria crua i el format el decideix l'app |
@@ -1162,3 +1162,28 @@ deia `network: none` amb `state: up` (mesurat a la placa, 31/10). Ara la firma �
 `get(ns, key, buf, cap, len)` — dues xifres, la capacitat i el que s'ha llegit — i el compilador no
 deixa confondre-les. La prova `test_the_key_value_store_keeps_bytes` comprova també que un buffer
 sense lloc diu que no.
+
+## Els accents dels noms, a la targeta (1.1.71)
+
+> *«Hi ha problemes de codificació en el nom dels arxius… accents mal interpretats, veig que passa amb l'SD.»* — l'amo.
+
+Les pàgines d'aquest sistema escriuen **Latin-1**: una lletra amb accent és **un byte** (à 0xE0, é 0xE9, í 0xED, ó 0xF3, ú 0xFA,
+ç 0xE7, è 0xE8, ò 0xF2). La targeta no: es llig pel VFS de l'IDF, i l'API d'eixa capa estava en **ANSI/OEM amb la code page 437**
+(`CONFIG_FATFS_API_ENCODING_ANSI_OEM=y` i `CONFIG_FATFS_CODEPAGE_437`), o sigui que cada byte del sistema es convertia al caràcter
+d'una altra taula: el `à` (0xE0) arribava a la targeta com a **α**, el `é` (0xE9) com a **Θ**, el `í` (0xED) com a **φ**, el `ó`
+(0xF3) com a **≤**, el `ç` (0xE7) com a **τ**; i un nom escrit a l'ordinador tornava com el byte de la 437 que li tocava.
+
+El que s'ha fet:
+
+- **L'API del disc és UTF-8** (`CONFIG_FATFS_API_ENCODING_UTF_8=y`, a `sdkconfig.defaults` i al `sdkconfig` de cada entorn): és el
+  que fa que el nom que un ordinador escriu a la targeta arribe bé.
+- **I el backend del SD converteix el nom en els dos sentits** ([lib/hal/include/hal/encoding.h], `hal::to_utf8` i `hal::to_latin`):
+  el camí que una pàgina dona es diu en UTF-8 a la targeta, i el nom que la targeta torna es torna a dir en els bytes de la casa.
+  **Un sol punt** per on passen tots els noms del SD (`SdCard::full_path`, i el nom de cada entrada del llistat).
+- **`/littlefs` no canvia**: littlefs desa els noms byte a byte, o sigui que el que el sistema escriu i el que el sistema llig ja
+  eren el mateix.
+- **El que no cap en un byte és un `?`**, i no un nom trencat: un caràcter de quatre bytes (un emoji) és un sol caràcter i es menja
+  sencer. I un nom que no cap en el buffer no s'obre —la funció diu zero— en lloc d'obrir-se amb mig nom.
+
+La prova és `test_a_name_of_the_page_survives_the_card` (a `test_disk`): un nom amb tots els accents catalans fa el viatge sencer
+i torna byte a byte, el `à` és dos bytes a la targeta, un nom massa llarg no passa, i l'emoji és un `?` i no quatre.

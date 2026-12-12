@@ -425,6 +425,95 @@ una vegada, on cau el dit; una lletra necessita el camí sencer). La pausa de 1,
 nucli ja demana cada volta (`ui::keyboard_owes_paint`), el model és el del nucli (`hand.*`, docs/30) i el que el model dubta
 surt com a **tres candidats**, on el toc d'un d'ells és una mostra nova (docs/30, docs/45).
 
+**I el que fa que el model reconega de debò** (1.1.54, l'amo: *«el reconeixement del teclat a mà alçada és penós… no encerta ni una.
+Revisa bé el codi, haurem d'ampliar les dades que es guarden sobre els traços, el tamany de la quadrícula i l'algorisme»*): tres coses
+i totes tres mesureu. **La quadrícula és de dotze i no de set** (`ink::kSide`): amb set, una cel·la era el quinze per cent de la
+lletra i una `e` i una `c` queien a les mateixes quaranta-nou —cap classificador les separa—; amb dotze, sobre un centenar de glifs
+sintètics dibuixats amb escala, lloc i tremolor, l'encert del model puja del 89 al 95 per cent. **Els altres termes de la distància
+es doblen amb ella** (proporció 6, traços 18, direcció 8, lloc 4/24 i mida 20) i els tres llindars van amb ells (`kFar` 140,
+`kNear` 40, `kMargin` 20), i la mida del dibuix es compta **en vuitens de l'alçada del camp** i no del seu costat més llarg, perquè
+l'amplada del camp no és el que fa gran una lletra (i des de la 1.1.65 el camp és **un de sol** per a les dues zones, o siga que el
+que canvia de vuit en vuit és l'alçada i mai l'amplada). **I els traços estrenyen la llista abans de comparar** (1.1.61, l'amo: *«la lletra a es un sol traç… la i te dos… la k en te 3;
+amb això pots limitar la llista a comparar i ser més ràpid»*): `guess` compara primer només amb els exemples que tenen els **mateixos
+traços** que el dibuix —una mostra d'un traç no paga les cent quaranta-quatre cel·les de la distància per a un dibuix de tres— i, si
+amb eixos no n'hi ha prou per escriure sense preguntar, fa una segona passada amb un traç de més o de menys, perquè una mà dibuixa la
+mateixa `a` d'una manera o de dues.
+
+**I EL QUE NO ES LLIG ÉS UNA MOSTRA** (1.1.73, l'amo: *«quan no es detecti caràcter a l'app Handwrite s'ha d'usar el context (quina
+lletra estàvem provant) i usar el traç de l'usuari per entrenar. Així aprofitem també els "miss" del detector»*). Fins ara un dibuix
+que el model no reconeixia es deia a la línia de la banda i es llançava: mitja feina feta per a res. Ara la lletra que la pàgina
+demana viatja en tots dos modes (`kb.teach`), o sigui que **el traç que ningú ha llegit s'aprén com eixa lletra** i es desa a
+l'instant, amb la nota `nothing read: kept it as 'a'`. El que costa és el que ensenya: els intents fallits engreixen el model
+(docs/30, docs/90).
+
+**I LA BANDA DE LA MÀ HO FA TOT, I LA PÀGINA NOMÉS LI DIU QUÈ** (1.1.69, l'amo: *«reorganitza l'app perquè use el teclat real i a
+dalt la caixa de reconeixement integra-la al teclat… L'app handwrite només habilita el mode learning o no… El mode learning es podria
+enmascarar en una opció genèrica de tots els teclats, mode "Settings"»*). L'app d'entrenament tenia el seu propi paper, el seu propi
+bolígraf i la seua pròpia quadrícula, i la banda en tenia un altre: **dos requadres per a la mateixa lletra**. Ara el paper és un de
+sol —la banda— i l'app es queda en una fila de nou mil·límetres amb la lletra que toca, la caixa on el teclat escriu i tres botons:
+`Learn`, `Test` i `Next`. La pàgina diu la lletra (`kb.teach`) i encén el mode (`kb.learning`); el teclat reconeix, aprén, **pinta la
+matriu de dotze que ha llegit** i desa la mostra a l'instant. **El model es pregunta amb `hand.count`**, o sigui que la pàgina sap
+quantes mostres té cada lletra i passa a la següent quan en té tres, i `Test` apaga el mode i compta els encerts. **I el mode és una
+opció del teclat**: una roda dentada al peu de la banda obri el `Settings` d'eixe teclat —una porta per a tots—, on el handwrite
+té `Model: letters/numbers` i `Learning: on/off`; l'app la pot encendre igualment des de Lua, perquè una pàgina que ensenya no ha de
+demanar a la persona que vaja al menú del teclat.
+
+**I UNA LLETRA QUE AQUESTA MÀ ESCRIU AMB DOS TRAÇOS NO ÉS UN DIBUIX D'UN** (1.1.68, l'amo: *«escric una "c" que té un sol traç i el
+teclat reconeix "f" (IMPOSSIBLE, TÉ DOS TRAÇOS!) el mètode que uses per detectar es PATETIC… si l'app Handwrite i el teclat tenen
+tamany i posició diferent els traços no coincidiran!»*). El reconeixedor és un **k-NN sobre una quadrícula de 12×12 de tres nivells**
+(la cel·la compta passades del camí i no tinta), amb una distància de Manhattan de 3 punts per cel·la més la proporció de la caixa
+(6), el nombre de traços (18) i la direcció de cada traç (8 per pas de terç), i tres llindars: `kNear` 40 escriu sense preguntar,
+`kMargin` 20 trau el segon de la primera, i `kFar` 140 diu que el dibuix no és de cap lletra del model. La segona passada, que va
+nàixer perquè una mà compta micro-traços, **mirava també les lletres amb MÉS traços que el dibuix**, i eixa comparació és el que feia
+una `c` d'un traç com una `f` de dos: ara **una lletra de més traços no es compara mai** —la mà no l'ha escrita— i la segona passada
+només va cap avall. I **la mida del dibuix dins del camp ha eixit de la distància** (`size`): deia quant del camp ocupa el dibuix, i una
+mateixa `c` menuda al teclat i gran a l'app sumaven dos vuitens, quaranta punts, que és tot el marge de `kNear`; la quadrícula ja
+s'escala per la caixa del dibuix, o sigui que la lletra no depén de la mida amb què l'ha feta el dit ni d'on ha caigut dins del seu
+requadre. El que queda del lloc és `at_y` (24), que és el que separa un `-` del mig d'un `_` del peu, i les dues bandes del sistema
+fan la mateixa alçada de camp (`hand.caps().zone_h`, docs/30).
+
+**I la banda és un sol paper** (1.1.65, l'amo: *«No vull zones, vull botons "abc" "123" l'Space, back i enter són ridículs»*): la
+franja tenia dues caixes amb el nom de cada model a la cantonada i la zona la triava **on queia el dit**, o sigui que una lletra
+començada a l'esquerra i acabada a la dreta canviava de model a mig traç. Ara el paper és tot l'ample de la banda, el model el diu un
+botó `abc`/`123` del peu —que només ix quan no hi ha candidats, perquè un caràcter llegit ocupa eixe lloc—, i el peu fa vuitanta amb
+tecles de setanta-dos: vuit mil·límetres és el que aquest vidre demana per a una cosa que es toca (docs/93). Les tecles són la caixa
+rodona amb relleu de la casa i la icona del retorn i del retrocés va a **tres cinquens** de la tecla, que era el que feia que el
+pentàgon i la creu semblassen gargots.
+
+**I l'editor té tres portes i una targeta que es pot tocar** (1.1.67, l'amo: *«L'app Editor només ha de tenir "New", "Save" i
+"Save as". L'opció "Open" es fa des de l'app Files. Cap aplicació ha de tenir "Open", es fa sempre a través de "Files"… els
+modals de "New" i el de "Save as" són petits, horribles i mal dibuixats»*). `File → Open` obria la mateixa targeta de camí que
+el `Save as` i feia la feina del gestor de fitxers, o sigui que l'editor s'ha quedat amb **`New`, `Save`, `Save as` i `Close`**.
+I la targeta era de dues-centes huit píxels amb el títol a **escala 2** —una taca, diu docs/93— i dos botons de **56** (sis
+mil·límetres): ara es compta en mil·límetres com mana el full 93 —títol a escala 5, camp i botons de **nou** (81 px), marge de
+quatre, marc de dos píxels—, i quan la vista és curta (la banda de mà a la T5S3 deixa **136 px**) la targeta baixa graons: botons
+al mínim de set, sense títol, i marges de vuit i de dos. **`Save` no mostra res**: guarda i punt, i només la pàgina sense nom
+pregunta on va.
+
+**I l'editor no perd el que una persona ha escrit** (1.1.66, l'amo: *«L'app editor perd el context entre execucions i amb la
+interrupció d'una alarma, el buffer torna a l'arxiu per defecte, perdent tot el que havia escrit… el buffer s'ha de guardar en
+algun lloc si no s'ha guardat… No usis arxiu per defecte si inicies per primer cop en la sessió, usa buffer net»*). L'editor
+obria sempre el mateix document d'exemple copiat a `/res`, i tant un reinici com una alarma el tornaven a obrir damunt del que
+hi havia a mitges. Ara **tota pàgina oberta es copia a `/data/editor/buffer`** —quatre línies de capçalera amb el camí, si té
+canvis i on era el cursor, i el document després— i eixa còpia és el que s'obre quan no hi ha cap camí millor: el camí que el
+prompt nomena mana, tret que la còpia siga d'eixe mateix document i tinga canvis, que és exactament el cas d'una alarma. El
+desat va **cada dos segons mentre hi ha canvis** i a `on_pause`, `on_save` i `on_close`, perquè una escriptura és un fitxer
+temporal i un reanomenament i no es pot pagar a cada tecla. **I sense còpia la pàgina és neta i no té nom**: el document
+d'exemple continua a `/res` per a qui el vulga obrir, però l'editor ja no obri res per la seua compte (docs/30, docs/70).
+
+**I el paper del trainer fa la mateixa alçada que la zona de la banda**
+(`hand.caps().zone_h`): el model compta **on** cau el dibuix i **quant n'ocupa** en vuitens del camp, o sigui que un paper de 280 i
+una zona de 228 són dues regles per a la mateixa lletra i el mateix traç cau a un vuitè de distància en una i en l'altra. No arriba a
+fer que no es reconega res —el llindar per escriure sense preguntar és 40 i un vuitè de lloc en són 24—, però es menja més de mig
+marge de cada lletra, i quan la mida també canvia de vuitè (20 més) el dibuix ja no és prou clar per escriure'l sol. Amb el paper a
+l'alçada de la zona, ensenyar i reconèixer miren la mateixa regla. El fitxer del model canvia de marca (`INK4`) i els de la
+quadrícula d'abans es refusen sencers (docs/30, docs/70).
+
+**I el camí sencer té un cas** (1.1.57, l'amo: *«sembla que l'app no guarda els traços a les lletres… estic sempre a la "a"»*):
+`test_the_band_reads_the_letter_that_the_trainer_taught` ensenya una lletra amb el dit del vidre a l'app, desa el model, obri una
+caixa de text amb la banda d'escriure a mà i dibuixa el mateix traç a la zona de les lletres; el que s'afirma és el que la caixa té
+després, o sigui que el trainer i el teclat no poden dir dues coses distintes sense que la suite ho diga (docs/30, docs/45).
+
 **I la LilyGO T-Koala és una placa més** (0.94.0): l'ESP32-WROVER-B de 4 MB de flash i 8 MB de PSRAM
 —4 mapejats— entra com a entorn `tkoala`, amb una definició de placa pròpia perquè la plataforma no en
 porta cap amb `BOARD_HAS_PSRAM` i QSPI. El seu HAL només diu el que és seu: el **LED verd de GPIO5** és

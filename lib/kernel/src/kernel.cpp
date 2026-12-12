@@ -1478,7 +1478,11 @@ void poll() {
   // El que continua passant mentre la banda és a sobre: les tecles (que són del nucli i escriuen a la caixa), el bloc del
   // cursor que parpelleja, la caixa que es repinta amb el que hi ha escrit i `on_resize`, que és una crida del sistema amb
   // la coroutine suspesa i no un torn (docs/30, docs/90).
-  const bool the_band_is_up = ui::keyboard_visible();
+  // **Una banda que és el paper d'una pàgina no la posa en pausa** (1.1.79, l'amo: *«el botó next no fa res»*): the game of the band
+  // reads what the band has read and paints its own page between two letters, o sigui que una pàgina que ha dit `kb.keep` ha de
+  // seguir girant amb la banda a sobre —el que la pausa protegix és una app animant-se davall d'un teclat que algú està fent
+  // servir, i ací el teclat és el joc— (docs/30, docs/90).
+  const bool the_band_is_up = ui::keyboard_visible() && !ui::keyboard_kept();
 #else
   const bool the_card_is_out = false;
   const bool the_band_is_up = false;
