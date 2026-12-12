@@ -5,7 +5,7 @@
 
 namespace kernel {
 
-static const char kVersion[] = "1.1.80";
+static const char kVersion[] = "1.1.81";
 
 }  // namespace kernel
 

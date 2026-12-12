@@ -2326,6 +2326,98 @@ void test_the_band_learns_the_letter_the_page_is_teaching(void) {
   kernel::boot(hal::platform());
 }
 
+// **Una línia llarga es recorre amb el dit** (1.1.81, l'amo: *«les plaques sense botons no poden desplaçar-se per textos llargs… al
+// polsar ja es mou la posició del cursor, però només amb això no es pot recórrer el text sencer»*): the box of one line is a window
+// that follows the caret, o sigui que un dit que arrossega sobre la caixa mou el caret i, amb ell, el text: cap a l'esquerra es veu
+// el principi de la frase i cap a la dreta el final. El cas el que mira és el número del cursor que l'app diu, que és el que canvia.
+static void test_a_line_too_long_for_its_box_is_walked_with_a_finger(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(add_app(storage, "walker",
+                           "{\"title\":\"Walker\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "local one = ui.textbox(300, 48)\n"
+                           "one:place(20, 20)\n"
+                           "one.text = 'una frase prou llarga per a no cabre dins de la caixa del camp'\n"
+                           "one.cursor = #one.text\n"
+                           "one.scale = 3\n"
+                           "local kb = ui.keyboard()\n"
+                           "kb.target = one\n"
+                           "kb.keep = true\n"
+                           "kb:show('alpha')\n"
+                           "ui.present('gc16')\n"
+                           "local last = -1\n"
+                           "while true do\n"
+                           "  if one.cursor ~= last then\n"
+                           "    last = one.cursor\n"
+                           "    console.print('cursor ' .. one.cursor)\n"
+                           "  end\n"
+                           "  sys.delay(30):await()\n"
+                           "end\n"));
+  pump_captured(60, g_out, sizeof(g_out), "run walker");
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  // **El cursor comença al final de la frase**, que és el que diu l'app abans que cap dit la toque.
+  const auto the_cursor = [] {
+    int last = -1;
+    for (const char* at = strstr(g_out, "cursor "); at != nullptr; at = strstr(at + 1, "cursor ")) {
+      last = atoi(at + 7);
+    }
+    return last;
+  };
+  const int at_the_end = the_cursor();
+  TEST_ASSERT_GREATER_THAN_MESSAGE(30, at_the_end, g_out);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  // **El dit arrossega cent quaranta píxels a l'esquerra dins la caixa**: the box is at 20,20 of the view and the gravity of the
+  // gesture is the travel of the whole contact, o sigui que el que el cas mesura és el número i no la inèrcia del panell.
+  const uint16_t y = static_cast<uint16_t>(view.y + 20 + 24);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + 260), y));
+  pump_turns(20);
+  for (uint16_t step = 1; step <= 7; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(view.x + 260 - step * 20), y));
+    pump_turns(10);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(80);
+  capture_end(g_out, sizeof(g_out));
+  const int walked_back = the_cursor();
+  TEST_ASSERT_GREATER_OR_EQUAL_MESSAGE(0, walked_back, "the caret never moved through a line that does not fit its box");
+  TEST_ASSERT_LESS_THAN_MESSAGE(at_the_end, walked_back,
+                                "the caret did not walk back through a line that does not fit its box");
+  // **I el dit cap a la dreta el torna on era**: the sign is the finger's, o sigui que el mateix gest a l'altre costat desfà el camí.
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + 120), y));
+  pump_turns(20);
+  for (uint16_t step = 1; step <= 7; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(view.x + 120 + step * 20), y));
+    pump_turns(10);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(80);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_GREATER_THAN_MESSAGE(walked_back, the_cursor(), "the caret did not walk forward again");
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/apps/walker/app.lua");
+  storage->remove("/apps/walker/manifest.json");
+  storage->remove("/apps/walker");
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
 // **La banda no deu cap pintada mentre el dit dibuixa** (1.1.76, l'amo: *«no has de dibuixar res mentre l'usuari fa el dibuix.
 // Es el mateix bus i perds precisió en la lectura del dit»*): the panel of the ink and the panel of the finger share one bus, so
 // a pass of the glass in the middle of a stroke is points of the finger the model never reads. El traç existeix quan es tanca i
@@ -26548,6 +26640,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_handwrite_keeps_save_lit_for_a_stroke_the_model_already_had);
   RUN_TEST(test_the_band_learns_the_letter_the_page_is_teaching);
   RUN_TEST(test_the_band_owes_no_paint_while_a_finger_is_drawing);
+  RUN_TEST(test_a_line_too_long_for_its_box_is_walked_with_a_finger);
   RUN_TEST(test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born);
   RUN_TEST(test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside);
   RUN_TEST(test_the_snake_turns_where_the_finger_points_and_not_back);

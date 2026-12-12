@@ -20380,6 +20380,11 @@ bool ui_turn_the_page_of_a_travel(int objects, FocusTarget* targets, int capacit
 //    walked —the sign is the finger's, a finger that goes up shows what is further down—;
 //  - **i res**: a finger over the paper, over a row, over a button. A row is a place a person taps and a gesture is not
 //    a tap (docs/30, docs/90).
+// **Dotze píxels de camí per cada caràcter que es recorre** (1.1.81): a letter of the system's face at the scale of a field of one
+// line is fifteen pixels wide, i dotze és el que fa que un dit que arrossega cent píxels recórrega vuit lletres sense que calga
+// comptar res (docs/30, docs/90).
+const int32_t kAPieceOfTheLine = 12;
+
 void ui_gesture(uint16_t x, uint16_t y, int16_t dx, int16_t dy, bool long_press) {
   if (g_state == nullptr) return;
   FocusList list;
@@ -20408,6 +20413,33 @@ void ui_gesture(uint16_t x, uint16_t y, int16_t dx, int16_t dy, bool long_press)
   if (ui_turn_the_page_of_a_travel(objects, targets, list.capacity, count, index, dx, dy, top, x, y)) {
     lua_settop(g_state, top);
     return;
+  }
+  // **I una caixa d'una línia que no cap: el dit la recorre** (1.1.81, l'amo: *«les plaques sense botons no poden desplaçar-se per
+  // textos llargs… arrossegar sobre la caixa de text hauria de desplaçar el text per poder canviar el principi d'una frase
+  // llarga»*): a line longer than its box is a window that follows the caret, o sigui que moure el caret és desplaçar el text —dit
+  // a l'esquerra, el text es desplaça cap al final i es veu el principi de la frase— i el que es mou és **un caràcter per cada
+  // dotze píxels** de camí, que és el que fa un dit que no vol comptar (docs/30, docs/90).
+  if (index >= 0 && index < count && g_ui_ops.textbox_caret != nullptr) {
+    lua_rawgeti(g_state, objects, index + 1);
+    const int object = lua_gettop(g_state);
+    if (ui_field_bool(g_state, object, "__textbox", false) && !ui_swipeable(g_state, object)) {
+      LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_testudata(g_state, object, kCanvasMeta));
+      const lua_Integer cursor = ui_field_number(g_state, object, "cursor", 0);
+      const int16_t steps = static_cast<int16_t>(dx / kAPieceOfTheLine);
+      if (canvas != nullptr && steps != 0) {
+        lua_getiuservalue(g_state, object, 1);
+        lua_getfield(g_state, -1, "text");
+        const char* text = lua_isstring(g_state, -1) ? lua_tostring(g_state, -1) : "";
+        const uint16_t moved =
+            g_ui_ops.textbox_caret(canvas->slot, text, static_cast<uint16_t>((cursor < 0) ? 0 : cursor), steps);
+        lua_pop(g_state, 2);
+        if (ui_set_field_number(g_state, object, "cursor", moved)) {
+          ui_invalidate(g_state, object);
+          ui_draw_and_present("gld16");
+        }
+      }
+    }
+    lua_pop(g_state, 1);
   }
   // **I si no, una caixa de diverses línies amb el gest registrat**: the window moves by the rows the finger walked, which is
   // what the frame path did one frame at a time before this version (docs/30, docs/90).
