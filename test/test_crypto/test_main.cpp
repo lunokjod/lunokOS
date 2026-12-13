@@ -1,5 +1,5 @@
-// **L'aritmètica d'un secret, contra la seva pròpia norma**: SHA-256, HMAC-SHA256, PBKDF2-HMAC-SHA256 i ChaCha20, i el
-// bloc que `crypto.seal()` fa amb elles (0.190.258, docs/30, docs/45).
+// **The arithmetic of a secret, against its own standard**: SHA-256, HMAC-SHA256, PBKDF2-HMAC-SHA256 and ChaCha20, and the
+// block that `crypto.seal()` makes with them (0.190.258, docs/30, docs/45).
 //
 // A hash that only agrees with itself is a hash that disagrees with the rest of the world the day somebody reads the file
 // with a computer, and on the glass nobody notices. So every one of the four is walked with **the published test vector of

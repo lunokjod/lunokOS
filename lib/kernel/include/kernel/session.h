@@ -1,7 +1,7 @@
 // **The memory of a session, kept by the kernel and named by the app** (0.179.0): a cache an app builds once and finds
 // again, which is what makes the second page of a launcher cheaper than the first (docs/30, docs/75).
 //
-// **I des de la 0.189.7 no es perd en apagar la placa** (0.189.11): the block lives in the extra memory while the app is on
+// **And since 0.189.7 it is not lost when the board is turned off** (0.189.11): the block lives in the extra memory while the app is on
 // the glass and it has a file of its own in `/session/<app>/<key>`; the allocator takes the block when something else does
 // not fit —writing it first—, and a board that is restarted or switched off **parks every block before it goes**. The keys
 // are **of the app and not of the system**: `"apps"` is one block for `home_eink` and another for the app that comes after
@@ -15,8 +15,8 @@
 namespace kernel {
 namespace session {
 
-// **There is no ceiling on the number of blocks** (0.189.36, the owner: *«el número... ja haviem parlat que no vull límits
-// artificials. Les apps han de poder fer totes les sesions que vulguin. fins que la ram o el disc rebenti!»*): a block is a
+// **There is no ceiling on the number of blocks** (0.189.36, the owner: *«the number... we had already said that I don't want artificial
+// limits. The apps must be able to make as many sessions as they want. until the ram or the disk blows up!»*): a block is a
 // node of a list and not a row of a fixed table, so an app asks for one more and gets it while the extra memory has room —
 // the only limit is the memory itself, and a board that runs out says it once in its log instead of answering "the table is
 // full" with three megabytes free (docs/30, docs/75). A node costs 48 bytes of the board's own RAM, which is what eight rows
@@ -28,14 +28,14 @@ const size_t kNameBytes = 16;
 // **zeroed**, so an app can tell "nothing was cached" from "this is my cache" with a word of its own. `false` is "there
 // is no room", which is not an error of the app: it goes on without a cache (docs/30).
 //
-// **Aquest sí que torna un punter, i per això només val per als blocs que en tenen** (0.190.174): a block of
+// **This one does return a pointer, and that is why it is only good for the blocks that have one** (0.190.174): a block of
 // `kBankFromBytes` (32 KB, session.cpp) or more can go to the memory behind the chip's bank switcher, where a pointer does
 // not exist —only a window mapped at a time—, and then this door answers `nullptr` with the block made. `open_session` is
 // the one that says whether the block is there, and `read_at`/`write_at` are for its bytes; this one stays for the small
 // blocks, the tests and the code that copies a kilobyte at a time (docs/50, docs/75).
 void* acquire(const char* app, const char* key, size_t bytes, size_t& got);
 
-// **El bloc hi és o no hi és** (0.190.174, l'amo: *«usa himem per les sessions»*): the same block as `acquire`, without the
+// **The block is there or it is not** (0.190.174, the owner: *«use himem for the sessions»*): the same block as `acquire`, without the
 // promise of a pointer, which is what the interpreter asks because a cache of 32 KB or more is the memory the PSRAM should
 // keep for the faces, the fonts and the pictures. A board with no bank, or a bank that is already taken by another block,
 // keeps it in the PSRAM and answers the same (docs/50, docs/75).
@@ -78,7 +78,7 @@ void relieve(const char* current, void* keep, size_t asked);
 uint32_t count();
 size_t bytes_held();
 
-// **I la caché també viu al disc** (0.189.7): the block of a session is written to `/session/<app>/<key>` —the card's
+// **And the cache also lives on the disk** (0.189.7): the block of a session is written to `/session/<app>/<key>` —the card's
 // folder when there is a card and the flash's when there is not— and read back the next time the app asks for it. That is
 // what makes a cache outlive the board: the launcher of this system is the app that pays for a cold start, and a board
 // that is switched off once a day started cold every morning (docs/30, docs/75).
@@ -115,24 +115,24 @@ uint32_t each(RowSink visit, void* user);
 // that no block of the memory is holding —the cold sessions of the apps that have not run since the board came up—.
 uint32_t entries(Entry* out, uint32_t cap);
 
-// **Els bytes d'un bloc, per a qui no n'és l'amo** (0.189.14): the memory if it is there —it is the newest copy, because an
+// **The bytes of a block, for whoever is not its owner** (0.189.14): the memory if it is there —it is the newest copy, because an
 // app writes into it and only the disk gets the flushed one— and the file of `/session/<app>/<key>` when it is not. It is
 // what the prompt reads a page's `usage` with, so the order the text list shows and the order the grid draws come from the
 // same numbers, and not from two counts that drift apart (docs/30, docs/40, docs/75). Answers how many bytes were copied;
 // zero when there is no such block and no such file.
 size_t copy(const char* app, const char* key, char* out, size_t cap);
 
-// **El que un desament ha fet, i el que no ha calgut fer** (0.189.53): `written` is a file whose bytes went to the disk now
+// **What a save has done, and what did not need doing** (0.189.53): `written` is a file whose bytes went to the disk now
 // and `unchanged` is a block whose bytes the disk already has —the flash is what a session would wear out, and a park whose
-// content has not moved is a park that writes nothing (l'amo: *«Si es el mateix bloc, no cal gravar-lo, només farem malbé
-// abans la flash»*)—. The two numbers are apart because «no he escrit res» and «no hi havia res a escriure» are two things a
+// content has not moved is a park that writes nothing (the owner: *«If it is the same block, there is no need to write it, we will only damage
+// before the flash»*)—. The two numbers are apart because «I have written nothing» and «there was nothing to write» are two things a
 // person reads differently in a log (docs/30, docs/75).
 struct Parked {
   uint32_t written = 0;
   uint32_t unchanged = 0;
 };
 
-// **Les cachés d'una app van al disc quan la seva app s'acaba**: it is what a board does when an app ends —the cache that
+// **An app's caches go to the disk when its app ends**: it is what a board does when an app ends —the cache that
 // app built is written to `/session/<id>/<key>` so the next run of it starts warm even if the board was switched off in
 // between— and the block **stays in the memory**, because giving it back is the allocator's business and only when it is
 // short (docs/30, docs/75). A block whose bytes are the ones of its file is **not written again** (0.189.53).
@@ -145,8 +145,8 @@ Parked flush(const char* app);
 // files were written and how many were already on the disk (0.189.53).
 Parked park_all(const char* why);
 
-// **El que s'ha escrit, comptat al disc** (0.189.18, l'amo: *«Haurà donat temps a gravar-ho tot al SD?? s'ha apagat tot
-// molt ràpid»*): every block of the memory is looked for as a file of `/session/<app>/<key>` and its size compared with the
+// **What has been written, counted on the disk** (0.189.18, the owner: *«Will it have given time to write it all to the SD?? everything shut down
+// very fast»*): every block of the memory is looked for as a file of `/session/<app>/<key>` and its size compared with the
 // block's. A count and not a `bool`, because what a person wants to read is «2 of 2» and what a log has to show is the
 // number that did not land. It is a `stat` per block and it is asked once, on the way out (docs/75).
 struct Checked {
@@ -155,9 +155,9 @@ struct Checked {
 };
 Checked check_parked();
 
-// **`sessions destroy [<id> [<key>]]`**: les sessions d'una app —o de totes, o una de sola— van de la memòria **i** del disc,
-// i és l'única porta que llença una caché a posta. Buidar la memòria no n'hi ha prou: el fitxer de la propera arrencada
-// tornaria la mateixa caché que una persona ha demanat oblidar (docs/30, docs/75).
+// **`sessions destroy [<id> [<key>]]`**: an app's sessions —or all of them, or a single one— go from the memory **and** from the disk,
+// and it is the only door that throws a cache away on purpose. Emptying the memory is not enough: the file of the next boot
+// would bring back the same cache a person has asked to forget (docs/30, docs/75).
 struct Forgotten {
   uint32_t blocks = 0;
   uint32_t files = 0;
@@ -165,18 +165,18 @@ struct Forgotten {
 };
 Forgotten forget(const char* app);
 
-// **Una sola sessió: `<app> <clau>`** (0.189.16): the memory of that block and its file, and nothing else of that app. It
+// **A single session: `<app> <clau>`** (0.189.16): the memory of that block and its file, and nothing else of that app. It
 // is what `sessions destroy <id> <key>` asks and what `sys.session_destroy(key)` asks from Lua with its own id, because
 // an app that throws away one cache and keeps the others is a page a person can make start over without losing what it
 // learned about everything (docs/30, docs/75). A block that is not there is not an error: the answer says zero.
 Forgotten forget(const char* app, const char* key);
 
-// **Una clau, a totes les apps** (0.189.16): `sessions destroy <clau>` when no app is called like that. The keys of a
+// **One key, across all apps** (0.189.16): `sessions destroy <clau>` when no app is called like that. The keys of a
 // session are the app's, but a word like `apps` or `usage` is the name of a thing of the system and a person who types it
 // means that thing —a `destroy` that answers "0 block(s)" to a word that is on the screen of the listing is a command
 // that looks broken— (docs/30).
 //
-// **`say` és per a qui no vol les paraules de la comanda** (0.189.167): the boot throws `state` away on its own, and a line
+// **`say` is for whoever does not want the command's words** (0.189.167): the boot throws `state` away on its own, and a line
 // that says `sessions destroy 'state' (the session, of every app): 0 block(s) and 0 file(s), 0 B` at every start is a line
 // that reads as if a person had asked for it. False and the work is done in silence; the caller says its own sentence, and
 // only when there was something to forget (docs/30, docs/75).
@@ -186,7 +186,7 @@ Forgotten forget_key(const char* key, bool say = true);
 // whether the block is still the one it was given, or the relief of the allocator has taken it (docs/75, docs/90).
 uint32_t generation();
 
-// **El que el pin `EN` s'endú** (0.192.8, l'amo: *«vull el comportament del hardware exactament emulat a l'emulador»*): every block goes
+// **What the `EN` pin takes away** (0.192.8, the owner: *«I want the hardware behaviour exactly emulated in the emulator»*): every block goes
 // **and nothing is written**, which is what a chip loses when the reset pin takes it —there is no app left to ask, no goodbye to run
 // and no session to park—. It answers how many blocks were in the memory, and it is the emulator's reset and nobody else's: a board
 // writes its sessions down in every other way down it has (docs/30, docs/75, docs/85).

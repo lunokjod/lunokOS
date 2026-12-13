@@ -1,4 +1,4 @@
-// Options the emulator accepts on the command line. See docs/85-emulador.md.
+// Options the emulator accepts on the command line. See docs/85-emulator.md.
 #ifndef LUNOK_EMU_OPTIONS_H
 #define LUNOK_EMU_OPTIONS_H
 
@@ -54,7 +54,7 @@ struct Options {
   // board that is neither charging nor doing much — and it is the default, porque un corrent inventat seria un pendent inventat
   // (docs/50, docs/85).
   int32_t battery_ma = 0;
-  // **La temperatura de la cel·la, en dècimes de grau** (0.190.156, `--battery-temp-c`): the gauge of the T5 S3 Pro has a sensor on
+  // **The temperature of the cell, in tenths of a degree** (0.190.156, `--battery-temp-c`): the gauge of the T5 S3 Pro has a sensor on
   // the cell and the emulator had no way to say it. Zero is «this run does not say», which is what a board without the part would
   // answer too (docs/50, docs/85).
   int32_t battery_temp_c10 = 0;
@@ -62,21 +62,21 @@ struct Options {
   // of the board's cell, which is 1150 mAh and full at 4,2 V (docs/85). Off by default, because a test
   // that changed its answer with the hardware of whoever runs it is not a test.
   bool battery_from_host = false;
-  // **La placa endollada** (0.189.56, `--charging`): a board that is being fed says so with the bolt of the battery figure and
+  // **The board plugged in** (0.189.56, `--charging`): a board that is being fed says so with the bolt of the battery figure and
   // with the mark of the port, and there was no way to put the emulator on a cable —the real Paper cannot tell either, and
   // the field was a `false` written in the model—, so the two drawings had no case that could be looked at. It says nothing
   // about the charge: `battery_mv` is still the cell of the board (docs/50, docs/85).
   bool charging = false;
-  // **I el cable amb la cel·la plena** (0.192.12, `--charge-done`): the hardware has a third state that `--charging` cannot say —a cable in and
+  // **And the cable with the cell full** (0.192.12, `--charge-done`): the hardware has a third state that `--charging` cannot say —a cable in and
   // a cell that is full, which the BQ25896 answers as `done` and not as charging— and it is exactly the state in which the mark of the port
-  // of the bar used to go dark with the cable in (l'amo: *«I perqué no es veu l'icona del usb quan està endollat?»*). A cable is in, the cell
+  // of the bar used to go dark with the cable in (the owner: *«And why is the usb icon not seen when it is plugged in?»*). A cable is in, the cell
   // is not filling, and the two drawings of the strip have their case to look at (docs/50, docs/85).
   bool charge_done = false;
-  // **La franja d'una demostració** (0.189.57, `--signs`): les cinc icones de la barra enceses alhora. Les del senyal no es poden
-  // encendre totes de debò en un sol run —el provisioning vol el Bluetooth, l'NTP vol la xarxa i el temporitzador és una cua
+  // **The strip of a demonstration** (0.189.57, `--signs`): the five icons of the bar lit at once. The ones of the signal cannot all be
+  // lit for real in a single run —the provisioning wants the Bluetooth, the NTP wants the network and the timer is a queue
   // d'alarmes—, i mirar-se la franja sencera és el que es vol fer quan s'hi toca (docs/50, docs/85).
   bool signs = false;
-  // **Com s'envien els píxels al vidre** (0.189.66, `--flush rows|burst|2bit`): the three ways of the board, modelled with
+  // **How the pixels are sent to the screen** (0.189.66, `--flush rows|burst|2bit`): the three ways of the board, modelled with
   // their three prices, so a person can see what a burst buys before the driver of the Paper has been measured. It is the
   // setting the glass is born with; `panel flush` changes it while the run goes on (docs/50, docs/85).
   hal::FlushStyle flush = hal::FlushStyle::kRows;
@@ -128,15 +128,15 @@ struct Options {
   // a measurement the board still owes, docs/95 E-6). A larger number is a chip slower than the turn of
   // the kernel, which is the hardware problem a caller that polls too fast has to survive (docs/85).
   int32_t touch_scan_ms = 0;
-  // **La línia per la qual el panell avisa** (0.188.0): the GT911 of this board pulls INT down when a scan has a frame, and
+  // **The line through which the panel warns** (0.188.0): the GT911 of this board pulls INT down when a scan has a frame, and
   // a driver that listens to it reads nothing —not even the status— on a turn where nobody warned. On by default because
   // that is what the board has; `--no-touch-int` is the glass of a driver that has to ask, which is the model of 0.174.4 and
   // the one `--touch-scan` is about (docs/50, docs/85).
   bool touch_interrupt = true;
-  // **Un xip que no diu la seva mida** (0.192.33): la placa, en tornar d'un son profund, va ensenyar un tàctil que donava marcs i deia
-  // que el seu vidre feia `0x0` —la configuració encara no era al registre quan es va llegir—, i el gir del marc refusava cada dit: les
-  // dues targetes del sistema mortes i les pàgines funcionant. El model el pot imitar perquè aquesta és la reparació que s'ha de provar:
-  // el nucli no pot dependre del que digui el xip (docs/50, docs/85, docs/95).
+  // **A chip that does not say its size** (0.192.33): the board, on coming back from a deep sleep, showed a touch that gave frames and said
+  // that its screen was `0x0` —the configuration was not in the register yet when it was read—, and the turn of the frame refused every finger: the
+  // two cards of the system dead and the pages working. The model can imitate it because this is the repair that has to be tried:
+  // the kernel cannot depend on what the chip says (docs/50, docs/85, docs/95).
   bool touch_frame_zero = false;
   // **Whether the emulator pays the time the hardware takes.** On —the binary— a read of the disk sleeps
   // what the flash sleeps, a paint sleeps the bus and the ink, a read of the panel sleeps its three
@@ -144,7 +144,7 @@ struct Options {
   // `--gui` cost what the board costs. Off —`--no-delay`, and every test— the model is the same one and
   // only the clock is skipped, which is what a test that is not about time wants (docs/85).
   bool delays = false;
-  // **El monòton d'aquesta IDF no compta les becaines** (0.190.77): the model of the owner's board, where `esp_timer_get_time()`
+  // **The monotonic of this IDF does not count the naps** (0.190.77): the model of the owner's board, where `esp_timer_get_time()`
   // advances only by the cost of entering and leaving a light sleep. It is off by default —the clock of this band counts everything—
   // and a run that wants the board's arithmetic turns it on (docs/50, docs/85, docs/95).
   bool mono_skips_naps = false;
@@ -172,14 +172,14 @@ struct Options {
   int32_t wifi_ms = 0;
   bool wifi_absent = false;
   bool wifi_fail = false;
-  // **La càmera i el servei web del model** (1.1.0, docs/47, docs/85): el sensor de mentida es pot treure (`--no-camera`) i el
-  // servidor escolta en un port del host, perquè un `curl` de debò pugui parlar amb la càmera de debò que és aquesta app. El
-  // zero vol dir que no s'escolta enlloc.
+  // **The camera and the web service of the model** (1.1.0, docs/47, docs/85): the fake sensor can be taken out (`--no-camera`) and the
+  // server listens on a port of the host, so that a real `curl` can talk to the real camera that this app is. The
+  // zero means that it listens nowhere.
   bool camera_absent = false;
   int32_t web_port = 8080;
-  // **L'única xarxa que aquesta ràdio falsa coneix** (0.200.47): with a name, every other one is a network that is not there
-  // —`NO_AP_FOUND`— and the one named comes up. És el que fa possible provar la volta per la llista, que és el que no es pot
-  // veure amb una ràdio que sempre diu sí (docs/85).
+  // **The only network this fake radio knows** (0.200.47): with a name, every other one is a network that is not there
+  // —`NO_AP_FOUND`— and the one named comes up. It is what makes it possible to try the turn through the list, which is what cannot be
+  // seen with a radio that always says yes (docs/85).
   const char* wifi_only = nullptr;
   // **A radio that refuses and says why** (0.118.10): when it is not nullptr, a scan and a provisioning
   // are turned down and `last_error()` answers this sentence, which is what a real driver does with the
@@ -224,36 +224,36 @@ struct Options {
   bool env_fail = false;
   float env_celsius;
   float env_humidity;
-  // **El ràdio de Bluetooth d'aquesta banda** (0.190.200, l'amo: *«així podrem medir tot en detall i fer l'emulador més realista»*): el
-  // model que porta el ràdio al build (l'ATOM, i el Matrix, que és el mateix firmware) en té un aquí, amb aparells inventats a l'aire.
-  // `--no-bt` és una placa sense ràdio, `--bt-fail` una pila que no arrenca, `--bt-scan` quants aparells troba una exploració (quatre,
-  // i zero és una habitació buida), `--bt-connected` un mòbil a l'altre cap del nostre teclat i `--bt-type` el que aquest mòbil escriu
-  // quan el vincle es fa —el camí sencer del report fins a l'editor de línia, sense un teclat de debò a la mà— (docs/50, docs/85).
+  // **The Bluetooth radio of this band** (0.190.200, the owner: *«that way we can measure everything in detail and make the emulator more realistic»*): the
+  // model that carries the radio in the build (the ATOM, and the Matrix, which is the same firmware) has one here, with invented devices in the air.
+  // `--no-bt` is a board without a radio, `--bt-fail` a stack that does not start, `--bt-scan` how many devices a scan finds (four,
+  // and zero is an empty room), `--bt-connected` a phone at the other end of our keyboard and `--bt-type` what that phone writes
+  // when the link is made —the whole path of the report up to the line editor, without a real keyboard in hand— (docs/50, docs/85).
   bool bt_absent = false;
   bool bt_fail = false;
-  // **I una placa que no hi cap** (0.200.70): `--bt-nomem` refusa el primer intent dient que el que faltava era la memòria i deixa passar
-  // els següents, que és exactament el que fa el xip quan el nucli reinicia la placa amb el muntanyís buit —el primer intent no hi cap i
-  // el segon sí—. `--wifi-nomem` fa el mateix amb l'altra ràdio, i les dues són el que fa provable el reinici en silenci al PC (docs/50, docs/85).
+  // **And a board that does not fit** (0.200.70): `--bt-nomem` refuses the first attempt saying that what was missing was the memory and lets the
+  // following ones through, which is exactly what the chip does when the kernel restarts the board with the heap empty —the first attempt does not fit and
+  // the second one does—. `--wifi-nomem` does the same with the other radio, and the two are what make a silent restart provable on the PC (docs/50, docs/85).
   bool bt_nomem = false;
   bool wifi_nomem = false;
-  // **I una placa a la qual no li cap mai** (0.200.70): `--nomem-always` refusa tots els intents amb la memòria, que és la branca de «no es
-  // pot aixecar» —el sistema ha de dir-ho i deixar el sistema com era, sense reiniciar-se un altre cop— (docs/50, docs/85).
+  // **And a board where it never fits** (0.200.70): `--nomem-always` refuses every attempt with the memory, which is the branch of «it cannot
+  // be brought up» —the system has to say it and leave the system as it was, without restarting again— (docs/50, docs/85).
   bool nomem_always = false;
-  // **Una placa que no pot tallar-se el corrent** (0.191.9, l'amo: *«si no es pot apagar endollat, simplement no mostris el botó»*): the
+  // **A board that cannot cut its own current** (0.191.9, the owner: *«if it cannot be switched off while plugged in, simply do not show the button»*): the
   // emulator's models say whether the supply can be cut (`powers_off`), and the boards with a glass can all do it —which is why nothing
-  // could test the one thing that matters, a key that must not be painted—. Amb això, la T5S3 endollada es pot imitar: el carregador
-  // sosté la placa i el sistema no ha d'ensenyar cap apagada (docs/50, docs/85).
+  // could test the one thing that matters, a key that must not be painted—. With this, the T5S3 plugged in can be imitated: the charger
+  // holds the board and the system must not show any shutdown (docs/50, docs/85).
   bool cannot_power_off = false;
-  // **I una placa que refusa la baixada** (0.191.11): a deep sleep has three ways to say no —no door that could be armed, a chip that did
-  // not take them, an hour that went past—, i el que el nucli fa amb el que ja ha preparat depèn d'aquesta resposta: treure el dibuix del
-  // son i tornar la pàgina. Cap model d'aquesta banda podia dir que no, o sigui que aquell camí no es podia veure (docs/50, docs/85).
+  // **And a board that refuses the way down** (0.191.11): a deep sleep has three ways to say no —no door that could be armed, a chip that did
+  // not take them, an hour that went past—, and what the kernel does with what it has already prepared depends on this answer: take the drawing of the
+  // sleep away and give the page back. No model of this band could say no, so that path could not be seen (docs/50, docs/85).
   bool cannot_sleep = false;
   int32_t bt_peers = 0;
   bool bt_connected = false;
   const char* bt_type = nullptr;
 
-  // **La caixa amb el cercle de sota el vidre** (0.190.288): a case that answers yes to `a_button_under_the_glass`, which is what the T5S3
-  // does and what no model of this emulator has —el Paper no en té i l'ATOM no té vidre—. Without it, the false button of the front cannot be
+  // **The case with the circle under the screen** (0.190.288): a case that answers yes to `a_button_under_the_glass`, which is what the T5S3
+  // does and what no model of this emulator has —the Paper does not have one and the ATOM has no screen—. Without it, the false button of the front cannot be
   // tried on the PC at all (docs/50, docs/85).
   bool button_under_the_glass = false;
 
@@ -287,21 +287,21 @@ void http_canned_clear();
 void press_button(bool down);            // key 0
 void press_key(int key, bool down);      // 0, 1 or 2
 
-// **Els botons de la caixa que no són tecles del sistema** (0.192.7, l'amo: *«Defineix sempre els botons i mostra'ls a l'emulador. Tot i que
-// son botons que no serveixin per programar l'ESP32, son útils per emular el funcionament.»*):
+// **The buttons of the case that are not keys of the system** (0.192.7, the owner: *«Always define the buttons and show them in the emulator. Even if
+// they are buttons that do not serve to program the ESP32, they are useful to emulate the operation.»*):
 //
-//   - **`press_reset()`** és el `RESET`: el pin `EN` del xip. No passa pel sistema —ni comiats ni sessió desada, que és el que fa un reset
-//     de debò— i el fil principal el veu i torna a fer un `kernel::boot` (`take_reset()`).
-//   - **`press_boot()`** és el `BOOT` (GPIO0): el nucli no el llegeix com una tecla, però el xip **sí** que el veu quan dorm, o sigui que
-//     compta com una pulsació per a l'espera del son i per a res més (docs/50, docs/85).
+//   - **`press_reset()`** is the `RESET`: the `EN` pin of the chip. It does not go through the system —no goodbyes nor saved session, which is what a real reset
+//     does— and the main thread sees it and does a `kernel::boot` again (`take_reset()`).
+//   - **`press_boot()`** is the `BOOT` (GPIO0): the kernel does not read it as a key, but the chip **does** see it when it sleeps, so
+//     it counts as a press for the wait of the sleep and for nothing else (docs/50, docs/85).
 void press_reset();
 void press_boot();
 bool take_reset();
 bool button_down();                      // key 0
 bool key_down(int key);
-// **Quantes vegades s'ha premut una tecla en aquest run** (0.190.66): the state of a key is not enough for a chip that is asleep
-// —a press and a release inside one wait would leave the level where it was—, o sigui que el que compta és el nombre de baixades,
-// que és el que mira l'espera del son per saber si una tecla l'ha despertat (docs/85).
+// **How many times a key has been pressed in this run** (0.190.66): the state of a key is not enough for a chip that is asleep
+// —a press and a release inside one wait would leave the level where it was—, so what counts is the number of falls,
+// which is what the wait of the sleep looks at to know whether a key has woken it (docs/85).
 uint32_t key_presses();
 
 // What the fake light is showing. A test asks the band and not the kernel, so a
@@ -319,9 +319,9 @@ bool led_pixel(uint32_t index, uint8_t& r, uint8_t& g, uint8_t& b);
 // so the effect and the turn that paints it agree (docs/30, docs/85).
 void advance_ms(int64_t delta);
 
-// **Quantes vegades l'arrencada ha agafat el corrent de la placa** (0.189.24): un PC no té cap pin que aguanti la seva
-// pròpia alimentació, i el que sí que es pot mesurar és que el nucli ho demana **abans de qualsevol altra cosa** —que és
-// el que la placa Paper necessita i el que el seu firmware de fàbrica fa a la primera instrucció— (docs/50, docs/85).
+// **How many times the start has taken the current of the board** (0.189.24): a PC has no pin that holds its
+// own supply, and what can be measured is that the kernel asks for it **before anything else** —which is
+// what the Paper board needs and what its factory firmware does at the first instruction— (docs/50, docs/85).
 uint32_t held_the_power();
 
 }  // namespace emu

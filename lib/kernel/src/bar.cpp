@@ -35,8 +35,8 @@ namespace {
 // letters are the ones the paper project gives its bar (docs/50, docs/92): **a line of 33 px** —its `fontSmall`—
 // with six rows of air above, six below and the black line of two at the bottom, which is 6 + 33 + 7 + 2 = 48.
 const uint16_t kBarHeight = 48;
-// **La franja de baix** (0.190.287): vint files, que és prou perquè un dit la trobi i prou poc perquè la pàgina no se'n ressenti (la
-// vista d'un Paper apaïsat passa de 492 a 472 files). És del sistema i no d'una app (docs/30, docs/50).
+// **The bottom band** (0.190.287): twenty rows, which is enough for a finger to find it and little enough for the page not to suffer (the
+// view of a landscape Paper goes from 492 to 472 rows). It is the system's and not an app's (docs/30, docs/50).
 const uint16_t kBottomHeight = 20;
 
 // **`scale` 3 of the face of the system is a line of 33 px**, which is the line the paper project's bar has: `kOutlineLine`
@@ -47,7 +47,7 @@ const uint16_t kPaddingX = 12;
 // The air between the hour, the title and the charge: two things that touch are two things nobody can
 // tell apart (docs/30).
 const uint16_t kTitleGap = 8;
-// **L'aire entre les icones i la xifra** (0.189.56): the four icons and the battery figure come from the paper project at
+// **The air between the icons and the figure** (0.189.56): the four icons and the battery figure come from the paper project at
 // 40 × 28 and 46 × 26 —their own size, not scaled to a bar that is 48 rows— and they are separated by this, which is the
 // `gap` the paper project's right column has.
 const uint16_t kIconGap = 10;
@@ -64,17 +64,17 @@ const uint16_t kLineHeight = 2;
 // reading is an ADC conversion (docs/50). Half a minute is soon enough for a number that changes once
 // in an hour, and it keeps the reading off the turn a person is typing in.
 const int64_t kBatteryEveryMs = 30000;
-// El cable no és el càrrec: és un registre del carregador i es pregunta mig segon, que és el que triga una persona a veure que
-// l'endolla. Mig minut per a una icona d'un cable és una icona que no hi és quan toca.
+// The cable is not the charge: it is a register of the charger and it is asked every half second, which is what it takes a person to see that
+// they plug it in. Half a minute for a cable icon is an icon that is not there when it should be.
 const int64_t kCableEveryMs = 500;
-// **La finestra del reintent del càrrec** (0.189.112): the strip takes its first paint at the boot of the bar, and the bar boots
+// **The window of the charge retry** (0.189.112): the strip takes its first paint at the boot of the bar, and the bar boots
 // before the kernel does —before the power of the board, which is after the shell—, so the gauge may still be coming up and the
 // box of the charge comes out saying `--` with no figure under it. A bar that has **never** known the charge therefore asks
 // again during its first ten seconds, which is the boot of the board, and not for ever: after that a gauge that has not
 // answered is a gauge that is not there, and the strip goes back to the half minute of `kBatteryEveryMs` like a bar that knows
 // its cell (docs/50, docs/85).
 const int64_t kChargeTryForMs = 10000;
-// **I el reintent té un terra** (0.189.142): the window above is ten seconds, and a turn of the loop is not a millisecond —an app
+// **And the retry has a floor** (0.189.142): the window above is ten seconds, and a turn of the loop is not a millisecond —an app
 // draws a frame per turn and the console echoes a character per turn—, so asking the gauge "on every turn of the window" is
 // asking it thousands of times if the board's gauge never answers (an ATOM, or a Paper whose ADC reads nothing). A quarter of a
 // second is forty reads in the whole window, which catches a gauge that comes up late and does not turn the boot into a
@@ -99,16 +99,16 @@ struct Status {
   uint32_t minute = 0;
   bool has_battery = false;
   int percent = 0;
-  // **I si la placa s'està alimentant** (0.189.56): the bolt of the battery figure is drawn from this and the four bars are
+  // **And whether the board is being powered** (0.189.56): the bolt of the battery figure is drawn from this and the four bars are
   // not, which is the paper project's rule (docs/50).
   bool charging = false;
-  // **I si hi ha un cable a dins, que no és el mateix** (0.192.12, l'amo: *«I perqué no es veu l'icona del usb quan està endollat?»*): una
-  // cel·la plena en un cable contesta `done` i no carrega, i la marca del port s'apagava amb el cable posat. El signe és «hi ha un cable»,
-  // i el bolt de la figura continua sent «s'està omplint» (docs/30, docs/50).
+  // **And whether there is a cable in it, which is not the same** (0.192.12, the owner: *«And why is the usb icon not seen when it is plugged in?»*): a
+  // full cell on a cable answers `done` and does not charge, and the mark of the port went out with the cable plugged in. The sign is «there is a cable»,
+  // and the bolt of the figure is still «it is filling up» (docs/30, docs/50).
   bool cable = false;
 };
 
-// **Els estats de les icones** (0.189.56): the radio is on (the fan), a provisioning is running over Bluetooth (the rune),
+// **The states of the icons** (0.189.56): the radio is on (the fan), a provisioning is running over Bluetooth (the rune),
 // the cable is charging or an app has the port (the USB mark), something is counting down (the hourglass: the clock being
 // set from the network, or the timer somebody left) and an alarm is set (the alarm clock, 0.189.57). They are read every
 // turn —they are words of the kernel's own memory and not a device— and they are compared, because a bar that paints an
@@ -119,8 +119,8 @@ struct Signs {
   bool serial = false;
   bool hourglass = false;
   bool alarm = false;
-  // **I el receptor del cel** (1.0.12): el mòdul és encès i el sistema el llegeix, encara que no hi hagi cap app oberta —una placa
-  // que apunta el camí a la targeta ha de dir que ho està fent— (docs/30, docs/50).
+  // **And the sky receiver** (1.0.12): the module is on and the system reads it, even if there is no app open —a board
+  // that tracks the way to the card has to say that it is doing it— (docs/30, docs/50).
   bool gps = false;
 
   bool operator==(const Signs& other) const {
@@ -143,15 +143,15 @@ bool g_visible = true;
 // What is on the glass, and the last values read, which may be newer than it.
 Status g_shown;
 Status g_read;
-// **Les icones que hi ha al vidre** (0.189.56): the four signs of the last paint, which is what the turn compares with the
+// **The icons that are on the glass** (0.189.56): the four signs of the last paint, which is what the turn compares with the
 // four of now to know whether an icon has to go up or down (docs/50).
 Signs g_shown_signs;
 int64_t g_clock_read_ms = 0;
 int64_t g_battery_read_ms = 0;
-// L'última vegada que s'ha preguntat pel cable i què va contestar, perquè la icona del port no esperi el mig minut del càrrec.
+// The last time the cable was asked about and what it answered, so the port icon does not wait for the half minute of the charge.
 int64_t g_cable_read_ms = 0;
-// **La franja d'una demostració** (0.189.57): `--signs` de l'emulador posa aquesta bandera i les cinc icones s'encenen, que és
-// l'única manera de mirar-se la barra sencera d'un cop. A la placa no hi ha res que la posi a cert.
+// **The band of a demonstration** (0.189.57): the emulator's `--signs` sets this flag and the five icons light up, which is
+// the only way to look at the whole bar at once. On the board there is nothing that sets it to true.
 bool g_demo_signs = false;
 
 // The only place the bar asks the board anything, and **it asks only what is due**: reading the gauge
@@ -167,10 +167,10 @@ Status read_status(bool clock_due, bool battery_due) {
       meter::Scope scope(meter::kClockNow);
       epoch_ms = clock->epoch_ms();
     }
-    // **L'hora de la franja és la de la persona** (0.189.130): the epoch is UTC and the hour a person reads is the epoch plus the
+    // **The hour of the band is the person's** (0.189.130): the epoch is UTC and the hour a person reads is the epoch plus the
     // offset of the board —`cfg::offset_minutes()`, the map's hour and the hour of summer—, which is the same number
     // `time.date()` gives an app. The strip was showing UTC while every page showed the local hour, o sigui dues hores al mateix
-    // vidre amb una zona que no fos zero (l'amo: *«tot accés a l'hora ha de ser igual a tot arreu»*) (docs/30, docs/60).
+    // glass with a zone that was not zero (the owner: *«every access to the hour has to be the same everywhere»*) (docs/30, docs/60).
     const int64_t shift_ms = static_cast<int64_t>(cfg::offset_minutes()) * 60000;
     const int64_t local_ms = epoch_ms + shift_ms;
     status.minute = (local_ms < 0) ? 0 : static_cast<uint32_t>(local_ms / 60000);
@@ -197,41 +197,41 @@ Status read_status(bool clock_due, bool battery_due) {
     status.charging = charging;
     // **El cable, preguntat a part** (0.192.12): `on_a_cable()` is the board's own answer —the BQ25896's `VBUS_STAT` on the T5S3, which
     // is the state of the input and not a measurement of it (1.0.3)— and it is asked here, in the same half minute of the battery,
-    // perquè una transacció de bus per torn per una icona seria el torn sencer pagat per una marca (docs/30, docs/50).
+    // because a bus transaction per turn for an icon would be the whole turn paid for a mark (docs/30, docs/50).
     status.cable = (gauge != nullptr) && gauge->on_a_cable();
   }
   return status;
 }
 
-// **Els estats, llegits del nucli** (0.189.56): the fan says the radio is on —whatever it is doing—, the rune says a
+// **The states, read from the kernel** (0.189.56): the fan says the radio is on —whatever it is doing—, the rune says a
 // provisioning is running over Bluetooth, the mark of the port says there is a cable (the board is being fed or an app has
 // the wire), the hourglass says something is counting down and the alarm clock that an alarm is set (0.189.57). They are
 // words of the kernel's own memory and not a device, so asking them every turn costs nothing (docs/30, docs/50, docs/60).
 Signs read_signs(const Status& status) {
   Signs signs;
-  // **El ventall diu que la ràdio és encesa, sigui què estigui fent** (the paper project's rule): a scan, an association and
+  // **The fan says the radio is on, whatever it may be doing** (the paper project's rule): a scan, an association and
   // a page being downloaded are all the radio on, and the state of the station alone would leave the fan dark during a scan
   // (docs/30, docs/50).
   signs.wifi = net::available() && (net::state() != 0 || net::busy());
-  // **La runa és la ràdio encesa i no només un provisionament** (1.0.12): `net::over_bluetooth()` era la fase de provisió per BLE, o
-  // sigui que un teclat engegat, un ratolí o el beacon deixaven la barra sense la marca tot i tenir la ràdio treballant. El que diu la
-  // runa és el que diu el ventall del wifi: la ràdio pot treballar (docs/30, docs/50).
+  // **The rune is the radio on and not only a provisioning** (1.0.12): `net::over_bluetooth()` was the BLE provisioning phase, so
+  // a keyboard switched on, a mouse or the beacon left the bar without the mark even though the radio was working. What the
+  // rune says is what the wifi fan says: the radio can work (docs/30, docs/50).
   signs.bluetooth = bt::available() && bt::is_on();
-  // **I la mira del cel, només quan algú se'l mira** (1.0.12, i el 1.0.15 l'amo: *«l'icona de GPS a la barra només quan el GPS està en
-  // us»*): no n'hi ha prou que el mòdul tingui corrent —el rellotge del cel el deixa encès i un `gps on` a mà també—, o sigui que la
-  // marca diu que el receptor treballa per a algú: el commutador del segon pla o una pàgina que acaba de demanar la posició (docs/30, docs/50).
+  // **And the sight of the sky, only when someone is looking at it** (1.0.12, and 1.0.15 the owner: *«the GPS icon in the bar only when the GPS is in
+  // use»*): it is not enough for the module to have power —the sky clock leaves it on and a manual `gps on` too—, so the
+  // mark says that the receiver is working for someone: the background switch or a page that has just asked for the position (docs/30, docs/50).
   signs.gps = gps::in_use();
-  // **I la marca del port és un cable, no una càrrega** (0.192.12): `serial::claimed()` is an app that has the wire, `status.cable` is a
-  // charger that sees a supply, i `status.charging` es queda a la barreja per a una placa que només sap dir que s'està omplint (docs/30).
+  // **And the mark of the port is a cable, not a charge** (0.192.12): `serial::claimed()` is an app that has the wire, `status.cable` is a
+  // charger that sees a supply, and `status.charging` stays in the mix for a board that only knows how to say that it is filling up (docs/30).
   signs.serial = serial::claimed() || status.cable || status.charging;
-  // **El rellotge de sorra és una cosa que compta enrere** (0.189.57, l'amo: *«el rellotge de sorra per el temportizador»*):
+  // **The hourglass is a thing that counts down** (0.189.57, the owner: *«the hourglass for the timer»*):
   // the clock being set from the network and a timer somebody left are the same thing to a person looking at the bar, and
   // the drawing of the paper project says exactly that.
   signs.hourglass = net::syncing_clock() || alarms::has_once();
   // **I el despertador, una alarma posada**: a repeating alarm is the one a person set for a time of day, and it is the
   // alarm clock of the bar (docs/60).
   signs.alarm = alarms::has_repeating();
-  // **La demo**: `--signs` de l'emulador encén les cinc, que és l'única manera de mirar-se la franja sencera d'un cop.
+  // **The demo**: the emulator's `--signs` lights the five, which is the only way to look at the whole band at once.
   if (g_demo_signs) {
     signs.wifi = true;
     signs.bluetooth = true;
@@ -243,7 +243,7 @@ Signs read_signs(const Status& status) {
   return signs;
 }
 
-// **El nivell de la figura, de zero a quatre barres**, arrodonit al quart més proper: the paper project's `batteryLevelOf`,
+// **The level of the figure, from zero to four bars**, rounded to the nearest quarter: the paper project's `batteryLevelOf`,
 // and the number comes from the same reading as the percentage beside it (docs/50).
 int battery_level_of(int percent) {
   if (percent < 0) return 0;
@@ -272,7 +272,7 @@ void format_charge(bool has_battery, int percent, char* out, size_t cap) {
 // and one of them can be cleaned and drawn again on its own. The boxes do not touch, so a repaint of one is a repaint of
 // one (docs/50, docs/85).
 //
-// **I el dibuix és de dos nivells** (0.179.40): the paper of the strip, the line under it and every run of a letter are
+// **And the drawing has two levels** (0.179.40): the paper of the strip, the line under it and every run of a letter are
 // `fill_rect` of level fifteen or level zero —`font::draw` puts one level down and not four shades—, which is what lets
 // the wash that does not blink land **on** the level instead of close to it (docs/50).
 struct Box {
@@ -288,15 +288,15 @@ struct Layout {
   Box title;
   Box charge;
   Box figure;
-  // **Les caixes de les icones, indexades pel dibuix i de l'amplada de la seva tinta** (0.189.57): a box of 40 for a drawing
+  // **The boxes of the icons, indexed by the drawing and by the width of its ink** (0.189.57): a box of 40 for a drawing
   // of 18 is 22 pixels of air that the title cannot use, and with five icons on the strip that air is the title. **Una icona
-  // apagada no té caixa**: the box is born and dies with the sign, and the title takes the room back. The price is that the
+  // switched off has no box**: the box is born and dies with the sign, and the title takes the room back. The price is that the
   // title moves when an icon comes or goes —a whole strip repaint, which is what `poll()` does when the signs change—, and
   // the alternative was a title of 20 pixels with five boxes standing empty (docs/50).
   Box icons[6];
 };
 
-// **Una icona a la dreta del que ja hi ha**: the box is as wide as the ink of the drawing and one line tall, and it is where the
+// **An icon to the right of what is already there**: the box is as wide as the ink of the drawing and one line tall, and it is where the
 // drawing goes —the drawing itself is still measured on the paper project's 40 x 28—. A sign that is not lit gets no box.
 int32_t place_icon(const Signs& signs, bar_icons::Kind kind, int32_t edge, int32_t floor_x, Box* out) {
   out->x = 0;
@@ -339,7 +339,7 @@ Layout layout_of(uint16_t panel_w, const Signs& signs) {
   const int32_t charge_x = right - kIconGap - charge_w;
   out.charge = Box{static_cast<uint16_t>((charge_x > 0) ? charge_x : 0), kTextTop, charge_w, glyph_h};
   if (charge_x > 0) right = charge_x;
-  // **Les de la dreta, del marge cap endins** (0.189.56): the fan, the port and the rune, in the paper project's order, and
+  // **The ones on the right, from the margin inwards** (0.189.56): the fan, the port and the rune, in the paper project's order, and
   // each one only while it has something to say.
   static const bar_icons::Kind kRight[4] = {bar_icons::kWifi, bar_icons::kSerial, bar_icons::kBluetooth,
                                             bar_icons::kGps};
@@ -347,9 +347,9 @@ Layout layout_of(uint16_t panel_w, const Signs& signs) {
   for (uint8_t i = 0; i < 4; ++i) {
     right = place_icon(signs, kRight[i], right, floor_x, &out.icons[kRight[i]]);
   }
-  // **I les de l'esquerra, al costat del rellotge** (0.189.57, l'amo: *«Afegeix també al costat del rellotge l'alarma en plan
-  // despertador alarma i el rellotge de sorra per el temportizador»*): the alarm clock first and the hourglass after it, so
-  // the strip reads from the hour outwards. **Si no hi caben es queden fora de la franja abans que el títol**: a box that
+  // **And the ones on the left, next to the clock** (0.189.57, the owner: *«Also add the alarm next to the clock, like
+  // alarm clock and the hourglass for the timer»*): the alarm clock first and the hourglass after it, so
+  // the strip reads from the hour outwards. **If they do not fit they stay out of the strip before the title**: a box that
   // would leave the title with nothing is not drawn, and a person who wants to see one takes something else off the glass.
   const int32_t title_room = static_cast<int32_t>(font::width("MMMM", kScale));
   int32_t left = static_cast<int32_t>(kPaddingX + time_w);
@@ -387,7 +387,7 @@ void draw_title(hal::ISurface& surface, const Layout& at) {
   // what hangs off that box is not painted, so a long title loses its ends instead of running over the hour or under
   // the charge: the border is what cuts a text, not the caller counting margins (docs/30, docs/90).
   const uint16_t title_w = font::width(g_title, kScale);
-  // **El títol es centra a la SEVA caixa i no al vidre** (0.189.56): with the four icons of the paper project on the right the
+  // **The title is centred in ITS box and not on the glass** (0.189.56): with the four icons of the paper project on the right the
   // box between the hour and them is not the middle of the glass, and a title centred on the glass landed under the fan and
   // was cut whole —an empty middle is what the first dump of the port showed—. The box is the room the title has, so it is
   // the box the title is centred in.
@@ -408,7 +408,7 @@ void draw_charge(hal::ISurface& surface, const Layout& at, const Status& status)
   // The number is against the right padding and not against the left of its box: a charge of three digits and one of
   // two are the same number of the same corner (docs/30).
   const uint16_t text_w = font::width(text, kScale);
-  // **I la xifra s'arrepenja al final de la seva caixa**, que des de la 0.189.56 és on comença la figura de la bateria i no el
+  // **And the figure leans on the end of its box**, which since 0.189.56 is where the battery figure starts and not the
   // marge del vidre: a number against the margin would be painted over the figure (the first dump of the port cut the `98%`
   // down to an `8`).
   const int32_t x = static_cast<int32_t>(at.charge.x + at.charge.w) - static_cast<int32_t>(text_w);
@@ -417,8 +417,8 @@ void draw_charge(hal::ISurface& surface, const Layout& at, const Status& status)
   }
 }
 
-// **Les icones, cada una a la seva caixa i només si diu alguna cosa** (0.189.56): una icona que no s'encén no té caixa i no es
-// neteja res, perquè el paper d'aquell tros és el que el títol aprofita (0.189.57). **I el dibuix no s'escala**: the glyph is
+// **The icons, each one in its box and only if it says something** (0.189.56): an icon that is not on has no box and nothing is
+// cleaned, because the paper of that piece is what the title makes use of (0.189.57). **And the drawing is not scaled**: the glyph is
 // measured inside the paper project's 40 x 28 box and the bar hands it over moved by the air of its own ink, so the ink of a
 // drawing of 18 lands exactly on a box of 18 (docs/50, docs/92).
 void draw_icons(hal::ISurface& surface, const Layout& at, const Signs& signs) {
@@ -437,7 +437,7 @@ void draw_icons(hal::ISurface& surface, const Layout& at, const Signs& signs) {
   }
 }
 
-// **La figura de la bateria**, que és una lectura i no un estat: it is drawn whenever the board has a gauge, with its four
+// **The battery figure**, which is a reading and not a state: it is drawn whenever the board has a gauge, with its four
 // bars or with the bolt of a board that is being fed (0.189.56, docs/50).
 void draw_figure(hal::ISurface& surface, const Layout& at, const Status& status) {
   const Box& box = at.figure;
@@ -450,8 +450,8 @@ void draw_figure(hal::ISurface& surface, const Layout& at, const Status& status)
 // The paper of the strip, and the line under it, which belong to all three boxes and are painted with the strip.
 //
 // **I la franja de baix** (0.190.287): white like the one above and with its line at the top, which is the edge it shares with the
-// page of the app; it is painted in the same whole pass, o sigui que no costa ni una pintada més. Va amb la barra: una app que ha
-// demanat el vidre sencer no té cap de les dues (docs/30, docs/50).
+// page of the app; it is painted in the same whole pass, that is, it does not cost a single extra paint. It goes with the bar: an app that has
+// asked for the whole glass has neither of the two (docs/30, docs/50).
 void paint_ground(hal::ISurface& surface) {
   const uint16_t panel_w = surface.width();
   surface.fill_rect(0, 0, panel_w, kBarHeight, 15);
@@ -483,12 +483,12 @@ void paint(hal::UpdateMode mode, const Status& status) {
   g_drawn = true;
 }
 
-// **El rellotge de la franja va amb la tinta barata, i la que neteja hi torna cada deu minuts** (0.190.94, l'amo: *«vull que les
-// pintades a pantalla siguin les mínimes necessàries i a la qualitat adequada per cada zona… aprofitant tot el potencial del
-// hardware»*). Mesurat al vidre: una passada costa els **fotogrames de la tinta i no la superfície** —`gld16` són quaranta-sis
-// passades de 7 ms (427 ms) i `a2` en són dues (117 ms), tant si el rectangle és de 33×273 com si és el vidre sencer—. Un dígit no
-// val quaranta-sis fotogrames, i el preu del barat és el fantasma del dígit vell: **cada deu tics el rellotge es neteja** amb la tinta
-// que sí que neteja, o sigui que el fantasma no passa mai de nou dígits i el tic mitjà baixa de 427 a uns 160 ms (docs/50, docs/95).
+// **The clock of the strip goes with the cheap ink, and the one that cleans comes back every ten minutes** (0.190.94, the owner: *«I want the
+// paints on the screen to be the minimum necessary and at the quality suited to each zone… making the most of all the potential of the
+// hardware»*). Measured on the glass: a pass costs the **frames of the ink and not the surface** —`gld16` are forty-six
+// passes of 7 ms (427 ms) and `a2` are two (117 ms), whether the rectangle is 33×273 or the whole glass—. A digit does not
+// cost forty-six frames, and the price of the cheap ink is the ghost of the old digit: **every ten ticks the clock is cleaned** with the ink
+// that does clean, so the ghost never lasts more than nine digits and the average tick drops from 427 to about 160 ms (docs/50, docs/95).
 const uint8_t kQuickTicksBeforeAClean = 10;
 uint8_t g_quick_ticks = 0;
 
@@ -533,13 +533,13 @@ bool boot(hal::IPlatform& platform) {
   g_visible = true;
   // The first paint of the bar is **not `init`**: `init` is the two-second beginning of the glass, and while it runs the
   // controller holds its busy line low for two whole seconds — which is the ceiling of the driver, so an app that paints
-  // right after the boot found the panel refusing (measured on the board, 1/11). **I no és `gc16`** (0.179.40): two blinks
+  // right after the boot found the panel refusing (measured on the board, 1/11). **And it is not `gc16`** (0.179.40): two blinks
   // of the whole strip to erase what the picture of the boot left under it is a flash a person sees every time the board
   // comes up; the first paint is the whole strip's mode, `gl16`, which lands on the level with one blink (docs/50, docs/92).
   g_read = read_status(true, true);
-  // La franja **no es pinta aquí**: la lletra del disc encara no hi és i aquest primer traç sortia amb la taula de la flash, i als pocs
-  // mil·lisegons se'n pintava un altre amb la font del sistema — dos dibuixos diferents de la mateixa barra (0.192.23). Es deixa deguda
-  // i el primer torn la pinta sencera amb la font bona.
+  // The strip **is not painted here**: the typeface of the disk is not there yet and this first stroke came out with the table from the flash, and a few
+  // milliseconds later another one was painted with the system font — two different drawings of the same bar (0.192.23). It is left pending
+  // and the first turn paints it whole with the right font.
   g_drawn = true;
   g_whole_changed = true;
   hal::IClock* clock = platform.clock();
@@ -550,7 +550,7 @@ bool boot(hal::IPlatform& platform) {
   }
   g_clock_read_ms = mono;
   g_battery_read_ms = mono;
-  // **La finestra del reintent del càrrec s'obre a cada arrencada** (0.189.112): it is of the run and not of the object, like
+  // **The window of the charge retry opens on every boot** (0.189.112): it is of the run and not of the object, like
   // every other number this file starts again at the boot, and the paint of the boot, which is above this line, was made
   // with a gauge that may not have been up yet.
   g_boot_ms = mono;
@@ -574,13 +574,13 @@ void refresh() {
   g_whole_changed = true;
 }
 
-// **El mode d'una franja sencera** (0.200.42): una franja que es pinta tota ho fa perquè a sota seu hi ha la pàgina d'una altra
-// cosa —una app que arrenca, una pàgina que torna del vidre sencer, una mida nova—, o sigui que el que hi ha al vidre no és seu i
-// s'ha de netejar. `gl16` neteja els setze nivells amb **un sol parpelleig** i `gld16` no en fa cap però en deixa un terç del que hi
-// havia; el que es compra amb el parpelleig és que la barra no porti mai la lletra de la pàgina que hi havia a sota (docs/50, docs/85).
+// **The mode of a whole strip** (0.200.42): a strip that is painted whole does so because under it there is the page of another
+// thing —an app that starts, a page coming back from the whole glass, a new size—, so what is on the glass is not its own and
+// has to be cleaned. `gl16` cleans the sixteen levels with **a single blink** and `gld16` does none but leaves a third of what was
+// there; what the blink buys is that the bar never carries the typeface of the page that was under it (docs/50, docs/85).
 const hal::UpdateMode kWholeStripMode = hal::UpdateMode::kGl16;
 
-// **Lo que la barra deu, pintat aquí i no al final del torn** (0.179.27): the same two decisions `poll()` makes, taken
+// **What the bar owes, painted here and not at the end of the turn** (0.179.27): the same two decisions `poll()` makes, taken
 // without reading the clock, because a start that is waiting for its title does not want a read of the RTC on top. A
 // strip whose glass changed under it is painted whole; a strip that only changed its title is painted in the box of the
 // title, at the wash of two levels —the hour and the charge are not touched and the strip does not blink (docs/50).
@@ -614,12 +614,12 @@ void poll() {
     mono = clock->monotonic_ms();
   }
   const bool clock_due = (mono - g_clock_read_ms) >= kClockEveryMs;
-  // **Una barra que no sabia el càrrec el torna a preguntar** (0.189.112): the gauge of a board that has just come up may
+  // **A bar that did not know the charge asks for it again** (0.189.112): the gauge of a board that has just come up may
   // still answer nothing, and what a person read then was `--` and no figure **for the whole half minute of
   // `kBatteryEveryMs`** (found by the owner, 15/11). The retry lasts the boot of the board and not the life of the bar:
   // `kChargeTryForMs` is the window, and a gauge that has not answered by then is a gauge that is not there (docs/50, docs/85).
   hal::IPower* gauge = g_platform->power();
-  // **El cable, mig segon i no mig minut** (0.192.22): un registre del carregador, i la marca del port ha de seguir la ma que endolla.
+  // **The cable, half a second and not half a minute** (0.192.22): one register of the charger, and the mark of the port has to follow the hand that plugs it in.
   if (gauge != nullptr && (mono - g_cable_read_ms) >= kCableEveryMs) {
     g_cable_read_ms = mono;
     g_read.cable = gauge->on_a_cable();
@@ -627,12 +627,12 @@ void poll() {
   const bool charge_missing = (gauge != nullptr) && !g_shown.has_battery && (mono - g_boot_ms) < kChargeTryForMs &&
                               (mono - g_battery_read_ms) >= kChargeTryEveryMs;
   const bool battery_due = ((mono - g_battery_read_ms) >= kBatteryEveryMs) || charge_missing;
-  // **I les quatre icones es demanen a cada torn** (0.189.56): the fan goes up when the radio comes on, the rune while a
+  // **And the four icons are asked for on every turn** (0.189.56): the fan goes up when the radio comes on, the rune while a
   // provisioning runs, the mark of the port when the cable is in, the hourglass while the clock is being set and the alarm
-  // clock when a repeating alarm is armed. **Són paraules de la memòria del nucli** —`net::`, `serial::`, `alarms::`— i no
-  // una lectura del maquinari, o sigui que es poden comparar cada torn i no només quan toca llegir l'hora o el gauge, que és
-  // el que feia que una campana posada trigués fins a mig minut a sortir (el comentari d'aquestes línies ho deia i el codi
-  // no ho feia: es demanaven després del retorn de dalt, 0.189.112). What is not compared is an icon that stays on the glass
+  // clock when a repeating alarm is armed. **They are words from the kernel's memory** —`net::`, `serial::`, `alarms::`— and not
+  // a reading of the hardware, so they can be compared on every turn and not only when it is time to read the hour or the gauge, which is
+  // what made a bell that had been switched on take up to half a minute to show up (the comment of these lines said so and the code
+  // did not: they were asked after the return above, 0.189.112). What is not compared is an icon that stays on the glass
   // after the thing it says is over (docs/30, docs/50).
   const Signs signs = read_signs(g_read);
   const bool signs_changed = (signs != g_shown_signs);
@@ -647,9 +647,9 @@ void poll() {
   }
 
   const bool minute_changed = (g_read.minute != g_shown.minute);
-  // **I el llamp és un canvi de la figura** (0.192.12): una cel·la que s'omple i arriba a plena passa de `fast` a `done` amb el mateix
-  // percentatge —perquè el percentatge el compta l'altre xip i es mou a salts de dos, `kChargeDeadBand`—, o sigui que el llamp es quedava
-  // pintat sobre una cel·la que ja no carregava fins que el número es movia. El que diu la figura entra a la comparació (docs/30, docs/50).
+  // **And the bolt is a change of the figure** (0.192.12): a cell that fills up and reaches full goes from `fast` to `done` with the same
+  // percentage —because the percentage is counted by the other chip and moves in steps of two, `kChargeDeadBand`—, so the bolt stayed
+  // painted over a cell that was no longer charging until the number moved. What the figure says goes into the comparison (docs/30, docs/50).
   const bool charge_changed =
       (g_read.has_battery != g_shown.has_battery) || (g_read.cable != g_shown.cable) ||
       (g_read.charging != g_shown.charging) ||
@@ -658,23 +658,23 @@ void poll() {
   // **A bar with nothing new paints nothing.** Not on a turn, not every five seconds, not at all.
   if (!g_whole_changed && !g_title_changed && !minute_changed && !charge_changed && !signs_changed) return;
 
-  // **Una icona que apareix o s'apaga mou el títol, i per això la franja es pinta sencera** (0.189.57): the boxes of the icons
+  // **An icon that appears or goes out moves the title, and that is why the strip is painted whole** (0.189.57): the boxes of the icons
   // are as wide as their ink and they are born and die with the sign, so the title has more room or less at that very turn
   // and its old box has to be cleaned too. It happens when the radio comes on, when the cable goes in or when an alarm is
   // set —a handful of times an hour— (docs/50, docs/92).
   //
-  // **I amb la tinta que neteja** (1.0.16, l'amo: *«Al desactivar el bluetooth desde el panell desplegable l'icona no marxa»*): the
-  // pass was a `gld16`, which lands close to the level and not on it, o sigui que la icona que s'apagava hi quedava com un fantasma
-  // gris —i el títol, que s'havia mogut, deixava mitja lletra al seu lloc vell—. Una icona que marxa ha de marxar: la franja sencera
-  // es renta amb `gl16`, que és un parpelleig i queda neta, i no amb el règim barat que va bé per a un dígit que canvia (docs/50, docs/92).
+  // **And with the ink that cleans** (1.0.16, the owner: *«When I switch Bluetooth off from the drop-down panel the icon does not go away»*): the
+  // pass was a `gld16`, which lands close to the level and not on it, so the icon that was going out stayed there as a ghost
+  // in grey —and the title, which had moved, left half a letter in its old place—. An icon that leaves has to leave: the whole strip
+  // is washed with `gl16`, which is a blink and leaves it clean, and not with the cheap mode that is fine for a digit that changes (docs/50, docs/92).
   if (signs_changed) {
     paint(kWholeStripMode, g_read);
     return;
   }
 
   // **The strip is whole when the glass under it moved**, and only then: a page that turned took the bar with it and
-  // there is no box to clean, there is a strip to draw. **I el mode és el que neteja** (0.200.42, l'amo: *«neteja amb la
-  // qualitat que toqui»*): under the bar is somebody else's ink —the page of the app before, the title of the page that had
+  // there is no box to clean, there is a strip to draw. **And the mode is what cleans** (0.200.42, the owner: *«clean with the
+  // quality that applies»*): under the bar is somebody else's ink —the page of the app before, the title of the page that had
   // the whole glass— and `gld16` leaves a third of it as a level of grey, which is the ghost of a letter that stayed on the
   // strip every time an app changed. `gl16` is the one that lands on the level, with a single blink of the strip, and it is
   // what the file already says of the glass that a page of text is washed with (docs/50, docs/85).
@@ -684,10 +684,10 @@ void poll() {
   }
   // **And otherwise the boxes that changed, at the wash of two levels** (0.85.2): the hour is a digit and the title is
   // a word, and neither of them is worth two blinks of the whole strip (docs/50, docs/85).
-  // **I les caixes van amb `a2`, amb una passada que neteja cada deu** (0.190.94): un dígit o una paraula no paguen quaranta-sis
-  // fotogrames quan en costen dos; el que es paga és el fantasma del que hi havia, i per això la tinta que neteja hi torna cada
-  // `kQuickTicksBeforeAClean` canvis. Quan el que canvia és una icona, el títol té més o menys lloc i la franja es pinta sencera:
-  // això ja ha sortit abans per la porta de `signs_changed` (docs/50, docs/85).
+  // **And the boxes go with `a2`, with one pass that cleans every ten** (0.190.94): a digit or a word does not pay forty-six
+  // frames when it costs two; what is paid is the ghost of what was there, and that is why the ink that cleans comes back every
+  // `kQuickTicksBeforeAClean` changes. When what changes is an icon, the title has more or less room and the strip is painted whole:
+  // this has already come up before through the door of `signs_changed` (docs/50, docs/85).
   hal::UpdateMode ink = hal::UpdateMode::kGld16;
   if (g_quick_ticks + 1 < kQuickTicksBeforeAClean) {
     ink = hal::UpdateMode::kA2;

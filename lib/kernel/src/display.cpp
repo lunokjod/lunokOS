@@ -160,17 +160,17 @@ uint32_t bus_mhz() { return (g_surface != nullptr) ? g_surface->bus_mhz() : 0u; 
 
 bool set_bus_mhz(uint32_t mhz) { return (g_surface != nullptr) && g_surface->set_bus_mhz(mhz); }
 
-// **Enviar els píxels no és calcular** (0.190.26, l'amo: *«al enviar dades al eink usa 80»*): the burst is a DMA of the bus and
+// **Sending the pixels is not computing** (0.190.26, the owner: *«when sending data to the eink use 80»*): the burst is a DMA of the bus and
 // the ink of the panel is the panel's own time —a page costs 783 ms of `flush` of which a third is the wire and the rest is waiting
-// for the controller—, o sigui que el processador no hi té res a fer i el pas de baix és el que li toca. **El preu és el
-// `gather`**: les files que es llegeixen de la imatge són feina de debò i a 80 costen unes tres vegades més (99 ms contra ~300 en
-// una pàgina); el que mana és que el panell triga 783 ms igualment, i per això el que es guanya en corrent no es perd en temps
+// for the controller—, so the processor has nothing to do there and the low step is the one that falls to it. **The price is the
+// `gather`**: the rows read from the image are real work and at 80 they cost about three times more (99 ms against ~300 in
+// one page); what rules is that the panel takes 783 ms anyway, and that is why what is gained in current is not lost in time
 // (docs/50, docs/60, docs/95).
 //
-// **I la placa és qui ho diu** (0.190.39): el paràgraf de dalt és cert en una placa amb controlador, i aquest sistema ja en té una
-// sense —`a_paint_is_work` és la pregunta i la T5 E-Paper S3 Pro és la que contesta que sí—. **No ho decideix el driver del
-// vidre**: dues plaques poden portar el mateix panell i el mateix driver i no costar el mateix, o sigui que el que mana la
-// velocitat és la placa, i aquí només s'obre la porta que ella diu (docs/50, docs/95).
+// **And it is the board that says it** (0.190.39): the paragraph above is true on a board with a controller, and this system already has one
+// without —`a_paint_is_work` is the question and the T5 E-Paper S3 Pro is the one that answers yes—. **The driver of the
+// glass** does not decide it: two boards can carry the same panel and the same driver and not cost the same, so what rules the
+// speed is the board, and here only the door it names is opened (docs/50, docs/95).
 void hold_for_a_paint() {
   if (hal::platform().a_paint_is_work()) {
     power::work_cpu("a paint that computes");
@@ -179,8 +179,8 @@ void hold_for_a_paint() {
   power::wait_cpu("a paint");
 }
 
-// **El vidre que no s'ha de tocar** (0.190.19): the switch and its two doors. A paint that arrives while the glass is asleep is written into
-// the buffer and **not sent**: the damage stays marked, o sigui que el primer `present` després de despertar-lo hi posa el que hi hagi
+// **The screen that must not be touched** (0.190.19): the switch and its two doors. A paint that arrives while the screen is asleep is written into
+// the buffer and **not sent**: the damage stays marked, so the first `present` after waking it up puts in whatever there is
 // (docs/30, docs/50).
 bool g_the_glass_is_asleep = false;
 
@@ -190,7 +190,7 @@ bool the_glass_is_asleep() { return g_the_glass_is_asleep; }
 
 bool present(hal::UpdateMode mode) {
   if (g_surface == nullptr) return false;
-  // **Ningú no ha tocat la pantalla**: a wake for an alarm runs its windows and goes down again with the glass exactly as the sleep left it
+  // **Nobody has touched the screen**: a wake for an alarm runs its windows and goes down again with the glass exactly as the sleep left it
   // (docs/60).
   if (g_the_glass_is_asleep) return false;
   hold_for_a_paint();
@@ -200,7 +200,7 @@ bool present(hal::UpdateMode mode) {
   // difference between a page that flickers and one that does not, so they are two rows (docs/50, docs/95).
   const bool cleans = (mode == hal::UpdateMode::kGc16 || mode == hal::UpdateMode::kGl16 ||
                        mode == hal::UpdateMode::kGlr16 || mode == hal::UpdateMode::kGld16);
-  // **Què ha costat aquesta pintada, al log** (0.189.67, l'amo: *«ho testejem i recollim dades amb el log»*): the number a
+  // **What that paint cost, in the log** (0.189.67, the owner: *«we test it and collect data with the log»*): the number a
   // person comparing two ways of sending the pixels needs is **the milliseconds the call itself took** —the transfer of the
   // rectangle— and not the ink, which comes later and is asked for by `idle()`. It goes out on every paint: a frame of an
   // animation is one line and the three styles are three different numbers on the same page (docs/50, docs/95).

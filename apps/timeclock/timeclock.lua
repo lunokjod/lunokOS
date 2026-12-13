@@ -24,8 +24,8 @@
 --      2026-11-02|09:00:00|what it was           the notes, a second file, because a note is edited and an edit
 --                                                is a rewrite
 --
--- **The three keys are marks and not words**, which is what the owner asked for in the original (27/10, *«USA ICONES
--- PER ESTALVIAR ESPAI»*): a play, two bars, a square, the eye that opens the week and the arrow that comes back are
+-- **The three keys are marks and not words**, which is what the owner asked for in the original (27/10, *«USE ICONS
+-- TO SAVE SPACE»*): a play, two bars, a square, the eye that opens the week and the arrow that comes back are
 -- five glyphs of `res/keys.ttf`, a face of the app's own folder that `tools/make_keys.py` takes out of the same
 -- `FontAwesome.otf` the original's `keys.pof` was rasterised from.
 --
@@ -434,7 +434,7 @@ end
 
 local kDayNames = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'}
 
--- **Fins on es busquen les altres mostres d'un dia de la setmana**: four weeks of days, which is what the last eight
+-- **How far back the other samples of a weekday are looked for**: four weeks of days, which is what the last eight
 -- kilobytes of the marks file hold —a shift is six marks of twenty-four bytes— and a month is enough for a Monday to have
 -- three other Mondays to be compared with (docs/45).
 local kMeanDays = 28
@@ -513,8 +513,8 @@ local function week_of(key, today_key, now_sec)
     end
   end
 
-  -- **LA MITJANA DE CADA DIA DE LA SETMANA, DE LES ALTRES MOSTRES** (0.189.51, l'amo: *«al passar la setmana comença de nou, jo
-  -- vull que surti una línia de la mitjana de les altres mostres (mateix dia de la setmana)»*): a week that starts over is
+  -- **THE AVERAGE OF EACH WEEKDAY, FROM THE OTHER SAMPLES** (0.189.51, the owner: *«when the week passes it starts over, I
+  -- want a line to come out with the average of the other samples (same weekday)»*): a week that starts over is
   -- five empty columns and nothing to compare them with, so each column carries a tick at what **that weekday** was worth in
   -- the weeks before. It is the **work** and not the total, which is the number the line of the sheet already calls «avg»,
   -- and a day of those other weeks with no mark does not count —a Monday nobody worked is not a zero, the same rule the
@@ -551,14 +551,14 @@ end
 
 -- **A drawing and not five controls**: a chart does not take the focus, does not answer a key and is not touched. The
 -- work is ink (0), the rests grey (8), the grid 11 and the paper 15 (docs/45).
--- **I la tinta de la mitjana és una quarta** (0.189.51): the work is ink, the rests are the light grey and the grid is
+-- **And the ink of the average is a quarter** (0.189.51): the work is ink, the rests are the light grey and the grid is
 -- lighter still, so the tick of the mean is a grey between the work and the rest —six of sixteen, two rows high and only as
 -- long as the column— and it reads as a mark and not as a third bar (docs/45, docs/50).
 local kWorkInk, kRestInk, kGridInk, kMeanInk = 0, 8, 11, 6
 local kGutter, kUnder, kLegend, kPad = 56, 66, 34, 6
--- **L'aire entre dues coses de la llegenda** (0.189.51, l'amo: *«les llegendes de Work i Rest estan sobreposades»*): la
--- llegenda es mesura amb `ui.text_width` i cada cosa comença on acaba l'anterior més aquests divuit píxels, perquè una
--- col·locació a ull valia amb la taula de cinc per set del flaix i no amb els onze píxels de línia de la cara del disc.
+-- **The air between two things of the legend** (0.189.51, the owner: *«the legends of Work and Rest are on top of each other»*): the
+-- legend is measured with `ui.text_width` and each thing starts where the one before ends plus these eighteen pixels, because a
+-- placement by eye was fine with the five by seven table of the flash and not with the eleven pixels of line of the disk's face.
 local kLegendGap = 18
 
 local function paint_week(cv, w, h, week)
@@ -575,7 +575,7 @@ local function paint_week(cv, w, h, week)
 
   -- The top of the scale is the tallest day rounded up to half an hour, and never less than four hours: a bar that
   -- fills the whole page for a shift of one hour says "a long day" to anybody who looks at it.
-  -- **I la mitjana entra a l'escala** (0.189.51): a tick of a weekday that was worth more than any day of this week would be
+  -- **And the average goes into the scale** (0.189.51): a tick of a weekday that was worth more than any day of this week would be
   -- drawn over the top of the sheet, where nothing is; the scale is the tallest of the bars **and of the ticks**.
   local top = 0
   for i = 1, #rows do
@@ -644,7 +644,7 @@ local function paint_week(cv, w, h, week)
   legend(kRestInk, 'Rest', false)
   legend(kMeanInk, 'avg', true)
 
-  -- **I la ratlla de la mitjana de cada dia** (0.189.51): a tick across the column at the height of what that weekday has
+  -- **And the line of the average of each day** (0.189.51): a tick across the column at the height of what that weekday has
   -- been worth the weeks before, which is the one thing a sheet that starts over can be compared with (docs/45, docs/90).
   for i = 1, #rows do
     local row = rows[i]
@@ -664,13 +664,13 @@ local marked = 0            -- the mark the note box is writing, counted from on
 
 -- ========================================================================== the shape of the view (`state`, docs/30)
 
--- **ES QUEDA EL FULL QUE LA PERSONA MIRAVA I LA MARCA QUE TENIA OBERTA** (0.189.51, la norma de la sessió `state` de docs/30
--- i docs/45): turning the sheet and opening a row's note are the two things this app can come back with. The marks are the
+-- **THE SHEET THE PERSON WAS LOOKING AT AND THE MARK THEY HAD OPEN STAY** (0.189.51, the rule of the `state` session of docs/30
+-- and docs/45): turning the sheet and opening a row's note are the two things this app can come back with. The marks are the
 -- app's data and live in their file; nothing of the person —not the hour, not the battery— goes in this block, and a board
 -- whose memory is short answers `nil` and the page is built as if nobody had touched it (docs/75).
 --
--- **El codi és el mateix de totes les apps i es copia sencer** (docs/30): canviar-lo aquí seria una app amb un format que
--- ningú més llegeix.
+-- **The code is the same as in every app and it is copied whole** (docs/30): to change it here would be an app with a format that
+-- nobody else reads.
 local kStateBytes = 1024
 local kLayout = 'v1'       -- bumped when a control is renamed or the page changes shape
 local state_block = nil    -- the block: asked once and kept for the life of the app
@@ -692,7 +692,7 @@ local function unescape(text)
   return (text:gsub('\\(.)', function(c) return (c == 'n') and '\n' or c end))
 end
 
--- **Què és la pàgina ara**, una línia per cosa.
+-- **What the page is now**, one line per thing.
 local function save_state(now)
   local block = the_state()
   if block == nil then return false end
@@ -711,15 +711,15 @@ local function save_state(now)
   return true
 end
 
--- **Què era la pàgina**: `nil` quan no hi ha res a llegir, o quan el bloc és d'una altra forma —un estat que no és d'aquesta
--- pàgina és pitjor que cap estat, perquè posaria el full en una pàgina que ja no existeix (docs/30).
+-- **What the page was**: `nil` when there is nothing to read, or when the block is of another shape —a state that is not of this
+-- page is worse than no state, because it would put the sheet on a page that no longer exists (docs/30).
 local function load_state()
   local block = the_state()
   if block == nil then return nil end
   local body = block:read(0, kStateBytes) or ''
-  -- **El bloc és de mil vint-i-quatre bytes i el que s'hi escriu és més curt** (0.189.52): el que hi ha darrere és
-  -- el zero amb què el nucli va fer el bloc, i una línia amb zeros al darrere no és cap valor —`tonumber` en treu
-  -- `nil` i un nom deixa de ser el nom—, o sigui que el text s'acaba a la primera marca de zero (docs/30).
+  -- **The block is one thousand and twenty-four bytes and what is written in it is shorter** (0.189.52): what is behind is
+  -- the zero with which the kernel made the block, and a line with zeros behind it is no value —`tonumber` gets
+  -- `nil` out of it and a name stops being the name—, so the text ends at the first zero mark (docs/30).
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
   local now = { check = {}, text = {} }
@@ -743,8 +743,8 @@ local function load_state()
   return now
 end
 
--- **La forma d'aquest full, que és el full i la marca** (docs/45 §5 bis): `page` i `marked` i res més, perquè el que hi ha a
--- la llista és dada de l'app i viu al seu fitxer.
+-- **The shape of this sheet, which is the sheet and the mark** (docs/45 §5 bis): `page` and `marked` and nothing else, because what is in
+-- the list is the app's data and lives in its file.
 local function save_shape()
   return save_state({ page = page, marked = (marked > 0) and marked or nil })
 end
@@ -759,14 +759,14 @@ local rows_built = {}       -- the texts the list is showing, so a repaint costs
 
 local status_label, eye_btn, since_label, work_label, rest_label
 local hint_label, note_box, start_btn, pause_btn, end_btn
--- **El text que s'escriu no es descarta** (0.179.70): the page is built again on every focus and every size change —the band takes
+-- **The text that is written is not thrown away** (0.179.70): the page is built again on every focus and every size change —the band takes
 -- the bottom of the glass and the view is another one—, and a box that is created again with `text` untouched is a box that throws
 -- away what a person just typed. The note being written is kept here and put back every time.
 local pending_note = ''
--- **I el cursor on era** (0.179.71): the box is created again on every rebuild, and a new box starts at offset zero —a caret that
+-- **And the cursor where it was** (0.179.71): the box is created again on every rebuild, and a new box starts at offset zero —a caret that
 -- jumps to the beginning of the line the moment the band comes up, which is not where the person left it.
 local pending_cursor = 0
--- **I una caixa que acaba de néixer no mana** (0.179.80): `refresh()` takes the place from the living box, because a finger puts
+-- **And a box that has just been born does not command** (0.179.80): `refresh()` takes the place from the living box, because a finger puts
 -- one there and the app is told nothing; but the box built a moment before has `cursor = 0`, and writing that back would undo
 -- the place the page carried. This flag says which of the two boxes is the one that knows.
 local note_is_new = false
@@ -785,7 +785,7 @@ local spots = {}
 local list_y, list_height, max_rows = 0, 0, 0
 
 local function give_back()
-  -- **El lloc del cursor no es perd quan la pàgina es torna a fer** (0.179.80): the page is built again when the band takes the
+  -- **The place of the cursor is not lost when the page is built again** (0.179.80): the page is built again when the band takes the
   -- bottom of the glass and when the glass changes size, and the box that comes next is a new object at offset zero. The place a
   -- person put —with a finger or with the two keys— is taken from the box that is about to be released, which is the only one
   -- that knows it, and waits there for the box that will have the focus (docs/30, docs/50).
@@ -795,11 +795,11 @@ local function give_back()
     screen[i] = nil
   end
   screen = {}
-  -- **La llista no és a `screen` i el `give_back` la deixava viura** (0.179.83): `list` is made by `rebuild_list` and only replaced inside
+  -- **The list is not in `screen` and `give_back` left it alive** (0.179.83): `list` is made by `rebuild_list` and only replaced inside
   -- it, so a page built again —the band taking the bottom of the glass— nilled the name and **never gave the control back**: the list of
   -- the page before stayed in the tree, drawn at its old place and size over the note box and over the row of keys, and **its rows were
   -- still stops of the dial and targets of the finger** —a tap on the box landed on a row that was not even on the glass and the focus
-  -- went to it, which is *«el teclat ho entén com un blur»*— (measured on the emulator, 13/11: `the finger at 296,482 hit 4 of 15 targets`
+  -- went to it, which is *«the keyboard understands it as a blur»*— (measured on the emulator, 13/11: `the finger at 296,482 hit 4 of 15 targets`
   -- over a page whose list had two rows) (docs/30, docs/45).
   if list ~= nil then pcall(function() list:release() end) end
   if week_canvas ~= nil then pcall(function() week_canvas:release() end) end
@@ -952,7 +952,7 @@ local function is_today()
 end
 
 local function load_week()
-  -- **Un full sense dia és el d'avui** (0.189.51): `shown_day` is the day of the marks on the glass and at the first paint
+  -- **A sheet with no day is today's** (0.189.51): `shown_day` is the day of the marks on the glass and at the first paint
   -- there is none yet —the app can be opened on this sheet with `run timeclock week`, and the `state` session can bring a
   -- person back to it before anything has been read—, so the week of a sheet with no day is the week of today.
   local key = shown_day
@@ -1129,7 +1129,7 @@ refresh = function(t)
   local first_row = 1
   if n > max_rows then first_row = n - max_rows + 1 end
 
-  -- **La fila marcada mana la finestra de la llista** (0.179.83): when the band takes the bottom of the glass the list has fewer rows and
+  -- **The marked row commands the window of the list** (0.179.83): when the band takes the bottom of the glass the list has fewer rows and
   -- the window was the last ones; a mark above it was cleared —`marked = 0`— and the note box went dead with it, in the very moment the
   -- keyboard came up to write in it. The mark stays and the window moves to it (docs/30, docs/45).
   if marked > 0 and marked < first_row then first_row = marked end
@@ -1139,10 +1139,10 @@ refresh = function(t)
     save_shape()
   end
 
-  -- **La llista només rep les files que hi caben** (0.179.83): this handed the list **every** mark (`first_row, n`) and the control drew
+  -- **The list only gets the rows that fit** (0.179.83): this handed the list **every** mark (`first_row, n`) and the control drew
   -- them all, so a page whose window is two rows had five outside its own frame —over the hint and over the note box— and a finger on
   -- the box landed on a row that was not visible: the ring went to the row, the band went down and the field lost the focus. It read
-  -- as *«el teclat ho entén com un blur»* (measured on the emulator, 13/11: `the finger at 296,482 hit 4 of 14 targets`) (docs/30, docs/45).
+  -- as *«the keyboard understands it as a blur»* (measured on the emulator, 13/11: `the finger at 296,482 hit 4 of 14 targets`) (docs/30, docs/45).
   local last_row = math.min(n, first_row + max_rows - 1)
   rebuild_list(view.width - 2 * kMargin, list_height, first_row, last_row)
 
@@ -1151,13 +1151,13 @@ refresh = function(t)
   local chosen = marked > 0 and marks[marked] or nil
 
   loading = true
-  -- **El cursor que hi ha a la caixa és el que mana** (0.179.79), **mentre la caixa no sigui la que acaba de néixer** (0.179.80):
+  -- **The cursor that is in the box is the one that commands** (0.179.79), **as long as the box is not the one that has just been born** (0.179.80):
   -- a finger puts a place in the box and the app is told nothing, so the living box is the one that knows it; but the box built
   -- a moment before is at zero and reading it there was what put the block back at the beginning of the line on every rebuild.
   if note_box ~= nil and not note_is_new then pending_cursor = note_box.cursor or pending_cursor end
   note_is_new = false
   note_box.text = chosen and note_of(chosen) or pending_note
-  -- **I si el text és més curt, al final** (0.179.72): a place that is past the last letter is not a place, and the block
+  -- **And if the text is shorter, at the end** (0.179.72): a place that is past the last letter is not a place, and the block
   -- would sit where no letter is.
   if pending_cursor > #note_box.text then pending_cursor = #note_box.text end
   note_box.cursor = pending_cursor
@@ -1281,15 +1281,15 @@ end
 
 local function say_week()
   if week_data == nil then
-    -- **I el motiu amb la paraula** (0.189.51): a sheet that says nothing and a log that says why is the difference between
-    -- «aquesta setmana no té res» i «aquest rellotge no sap quin dia és» (docs/45, docs/85).
+    -- **And the reason in words** (0.189.51): a sheet that says nothing and a log that says why is the difference between
+    -- «this week has nothing» and «this clock does not know what day it is» (docs/45, docs/85).
     console.print('timeclock: week: no week to show' .. ((spoiled ~= '') and (' (' .. spoiled .. ')') or ''))
     return
   end
 
   console.print(string.format('timeclock: week %s, avg %s in %d day(s)', week_data.label,
                               duration(week_data.average), week_data.count))
-  -- **I les mitjanes del mateix dia de la setmana, una per columna** (0.189.51): they are the ticks of the sheet, and a day
+  -- **And the averages of the same weekday, one per column** (0.189.51): they are the ticks of the sheet, and a day
   -- with no other sample says `--` and not a zero, because there is nothing to compare it with.
   local parts = {}
   for i = 1, #week_data.rows do
@@ -1303,7 +1303,7 @@ end
 -- What is typed goes to the file at once: a note is a few hundred bytes, and holding it in memory until the app leaves
 -- would lose it on a flat battery, the one moment a time clock is asked about.
 local function on_note(text)
-  -- **I el que s'escriu es queda a la caixa, amb fila marcada o sense** (0.179.70).
+  -- **And what is written stays in the box, with a marked row or none** (0.179.70).
   pending_note = clean_note(text)
   pending_cursor = note_box and note_box.cursor or 0
   if loading then return end
@@ -1402,7 +1402,7 @@ build_day = function()
 
   note_box = ui.textbox(view.width - 2 * kMargin, kNoteH)
   note_box.caret = false
-  -- **La caixa nova no té res a dir sobre el lloc** (0.179.80): it is at offset zero, and the place that waits in `pending_cursor`
+  -- **The new box has nothing to say about the place** (0.179.80): it is at offset zero, and the place that waits in `pending_cursor`
   -- is the one `refresh()` writes into it.
   note_is_new = true
   note_box.scale = kBody
@@ -1484,7 +1484,7 @@ turn = function(_)
 
   if page == 2 then say_week() else say_day() end
 
-  -- **La qualitat de la pàgina és del sistema** (0.179.82): a whole page is washed, and a reduced pass does not land on the level —
+  -- **The quality of the page is the system's** (0.179.82): a whole page is washed, and a reduced pass does not land on the level —
   -- the words of the page before stay at two sixteenths and read as a second page under this one (measured on the emulator, 13/11).
   -- What `present` gets with no mode is `quality_of_the_page()`, which is the system's answer to "what does this page deserve"
   -- (docs/30, docs/50).
@@ -1543,13 +1543,13 @@ end
 
 local t = reload()
 
--- **El full i la marca tornen com els va deixar la persona** (0.189.51, docs/30): `page` abans de construir res, que és quan
--- no hi ha cap control col·locat encara, i la marca després d'haver llegit el dia, perquè un número que ja no és una fila
--- no és cap marca (el `refresh` l'acota igualment). **I `run timeclock week` obre l'app en el full de la setmana**, que és com
--- es mira des de l'emulador sense un dit a sobre.
+-- **The sheet and the mark come back as the person left them** (0.189.51, docs/30): `page` before building anything, which is when
+-- there is no control placed yet, and the mark after having read the day, because a number that is no longer a row
+-- is no mark (the `refresh` bounds it anyway). **And `run timeclock week` opens the app on the week sheet**, which is how
+-- it is looked at from the emulator without a finger on it.
 local shape = load_state()
 if shape ~= nil then
-  -- El que es llegeix és text i s'acota abans de fer-lo servir: una pàgina que el full no té és la del dia (docs/30).
+  -- What is read is text and it is bounded before being used: a page that the sheet does not have is the day's (docs/30).
   if tonumber(shape.page) == 2 then page = 2 end
   local mark = tonumber(shape.marked)
   if mark ~= nil and mark > 0 then marked = math.floor(mark) end
@@ -1576,7 +1576,7 @@ end
 
 ui.present()
 
--- **Les tres portes del comiat** (docs/30, docs/40): a shape is saved here as well, because an app does not always see the end
+-- **The three doors of goodbye** (docs/30, docs/40): a shape is saved here as well, because an app does not always see the end
 -- coming —a raise, the ESC, a `poweroff`— and a sheet that is only written when it turns is a sheet that loses the last turn of
 -- somebody who left in a hurry.
 function on_pause() save_shape() end

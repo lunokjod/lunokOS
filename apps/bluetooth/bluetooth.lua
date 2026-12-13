@@ -1,19 +1,19 @@
 -- bluetooth: what this board offers and what it listens to — the page of the radio (0.200.57).
 --
--- **El commutador del capdamunt és el mateix pany que la clau del Bluetooth del panell desplegable de la barra** (l'amo:
--- *«ara fes el mateix per a bluetooth, On/off activar i desactivar devs, i posar-se en mode host»*): aquesta pàgina no inventa cap
--- commutador, crida `cfg.bt(on)`, que és `cfg::set_bt_on`, el mateix que prem la clau de la targeta i el mateix que `cfg bt on|off`.
+-- **The switch at the top is the same lock as the Bluetooth key of the drop-down panel of the bar** (the owner:
+-- *«now do the same for bluetooth, On/off turning devs on and off, and putting itself in host mode»*): this page invents no
+-- switch, it calls `cfg.bt(on)`, which is `cfg::set_bt_on`, the same one the key of the card presses and the same one `cfg bt on|off`.
 --
--- **Què fa la pàgina**:
---   · **el costat dispositiu**: la placa s'ofereix com a teclat i ratolí (`cfg.bt`), i a més pot oferir el **nivell de la bateria**
---     (Battery Service) i la **consola del sistema** per BLE (Nordic UART Service), que són els dos serveis que `bt dev battery` i
---     `bt dev console` encenen al prompt;
---   · **el costat amfitrió** (l'amo: *«posar-se en mode host»*): la placa deixa de ser un teclat per als altres i es posa a
---     buscar-ne un —`bt.host_scan`, `bt.host_pair`, `bt.host_reconnect`, `bt.host_forget`—, i el que el teclat de l'altre escriu
---     entra al prompt com si vingués del cable (docs/50).
+-- **What the page does**:
+--   · **the device side**: the board offers itself as a keyboard and a mouse (`cfg.bt`), and it can also offer the **level of the battery**
+--     (Battery Service) and the **console of the system** over BLE (Nordic UART Service), which are the two services that `bt dev battery` and
+--     `bt dev console` turn on at the prompt;
+--   · **the host side** (the owner: *«putting itself in host mode»*): the board stops being a keyboard for the others and starts
+--     looking for one —`bt.host_scan`, `bt.host_pair`, `bt.host_reconnect`, `bt.host_forget`—, and what the keyboard of the other
+--     one writes goes into the prompt as if it came from the cable (docs/50).
 --
--- **Per què és una app i no una fila de Settings**: el mateix que el wifi —una llista d'aparells es mira dempeus i amb la ràdio a la
--- mà, i una fila que ha d'ensenyar un exploració no és una fila— (docs/45).
+-- **Why it is an app and not a row of Settings**: the same as the wifi —a list of devices is looked at standing up and with the radio at
+-- hand, and a row that has to show a scan is not a row— (docs/45).
 
 local view = ui.caps()
 
@@ -44,16 +44,16 @@ local kGap = 12
 
 local peers = {}      -- the last scan: {name, rssi, hid}
 local hint = ''       -- what just happened, on the line under the switch
-local hint_label = nil -- **on es diu** (0.200.59): an exploration of five seconds has to say so while it lasts, not after
+local hint_label = nil -- **where it is said** (0.200.59): an exploration of five seconds has to say so while it lasts, not after
 local host_view = false  -- which of the two pages is on the glass
 local screen = nil
 local pending = nil   -- the work a press leaves for the loop (the scan and the pair block)
 
 -- ============================================================== the shape of the view (`state`, docs/30)
 
--- **QUINA DE LES DUES PÀGINES ERA AL VIDRE TORNA COM LA VA DEIXAR LA PERSONA** (la norma de la sessió `state` de docs/30 i
--- docs/45 §5 bis). Res més no hi va: els aparells i les exploracions són de la ràdio, i una pàgina que els recordés tindria una
--- segona veritat (docs/30).
+-- **WHICH OF THE TWO PAGES WAS ON THE GLASS COMES BACK AS THE PERSON LEFT IT** (the rule of the `state` session of docs/30 and
+-- docs/45 §5 bis). Nothing else goes in: the devices and the explorations belong to the radio, and a page that remembered them would have a
+-- second truth (docs/30).
 local kStateBytes = 1024
 local kLayout = 'v1'
 local state_block = nil
@@ -102,14 +102,14 @@ local build_host
 local scan_the_air
 local pair_with
 
--- **Una porta que refusa no llança** (0.200.63): `bt.battery(true)`, `bt.console(true)` i `cfg.bt(true)` no aixequen cap error
--- quan la ràdio diu que no —tornen `nil` i la seva taula `{code, message}`, que és el que fa `push_nil_error`—. Aquesta pàgina
--- llegia el `pcall` com si un refús fos una excepció: `asked` era cert, `kept` era `nil`, i la línia deia **«The battery is off
--- the air»** per un servei que no havia arribat a engegar-se mai. O sigui que la persona premia el commutador, el commutador
--- tornava enrere i la pàgina li deia que el que havia passat era que estava apagat: el que l'amo va veure com *«no es pot
--- activar Battery level ni Console»* (docs/30, docs/50).
+-- **A door that refuses does not throw** (0.200.63): `bt.battery(true)`, `bt.console(true)` and `cfg.bt(true)` raise no error
+-- when the radio says no —they return `nil` and their table `{code, message}`, which is what `push_nil_error` does—. This page
+-- read the `pcall` as if a refusal were an exception: `asked` was true, `kept` was `nil`, and the line said **«The battery is off
+-- the air»** for a service that had never come to start. That is, the person pressed the switch, the switch
+-- went back and the page told them that what had happened was that it was off: what the owner saw as *«Battery level and Console cannot be
+-- turned on»* (docs/30, docs/50).
 --
--- Tres respostes i no dues: **cert**, **fals** (la porta ha anat i el que queda és això) i **el motiu** (la porta no ha anat).
+-- Three answers and not two: **true**, **false** (the door has gone and what is left is that) and **the reason** (the door has not gone).
 local function the_answer(ok, kept, why)
   if not ok then return false, tostring(kept) end
   if kept ~= nil then return kept == true, nil end
@@ -121,14 +121,14 @@ local function the_answer(ok, kept, why)
   return false, (why ~= nil) and tostring(why) or nil
 end
 
--- **I el que es diu arriba al vidre abans de l'espera** (0.200.59): the line used to be built only by `build_host`, o sigui que un
--- `say` just abans d'una exploració de cinc segons —o d'un vincle, que també espera— era un missatge que no veia ningú mentre la
--- pàgina es quedava quieta. L'etiqueta hi és a totes dues pàgines i això hi escriu; el `ui.present()` de qui crida és el que la
--- pinta (docs/30, docs/90).
--- **Una línia de la pàgina i no una frase de registre** (0.200.59): what a `say` writes is read on the glass, o sigui que els
--- missatges són curts —`ui.label` escurça el que no hi cap amb `...` i una frase que acaba en `f...` diu menys que una de curta—;
--- el detall ja el diu el registre (docs/30, docs/90). **I el motiu sencer hi va sempre** (0.200.63): the glass says `E_BUSY` and
--- the log says `E_BUSY: the battery service did not come up`, que és el que es pot enganxar en una llibreta (docs/30, docs/75).
+-- **And what is said reaches the glass before the wait** (0.200.59): the line used to be built only by `build_host`, that is, a
+-- `say` just before an exploration of five seconds —or of a bond, which also waits— was a message nobody saw while the
+-- page stayed still. The label is there on both pages and this writes into it; the `ui.present()` of whoever calls is what
+-- paints it (docs/30, docs/90).
+-- **A line of the page and not a sentence of the log** (0.200.59): what a `say` writes is read on the glass, that is, the
+-- messages are short —`ui.label` shortens what does not fit with `...` and a sentence that ends in `f...` says less than a short one—;
+-- the detail is already said by the log (docs/30, docs/90). **And the whole reason always goes in** (0.200.63): the glass says `E_BUSY` and
+-- the log says `E_BUSY: the battery service did not come up`, which is what can be stuck in a notebook (docs/30, docs/75).
 local function say(text, detail)
   hint = text or ''
   if hint_label ~= nil then hint_label.text = hint end
@@ -141,15 +141,15 @@ local function give_back()
     screen:release()
     screen = nil
   end
-  -- **Una etiqueta alliberada no es toca** (0.200.59): the page that held it is gone and the next `build_host`/`build_device` asks
+  -- **A label that has been released is not touched** (0.200.59): the page that held it is gone and the next `build_host`/`build_device` asks
   -- for a new one; until then a `say` only goes to the log (docs/30, docs/90).
   hint_label = nil
 end
 
--- **El que arriba de fora és UTF-8 i la cara d'aquest sistema és Latin-1** (docs/46 D3): the name of a device is not ours —a phone
+-- **What arrives from outside is UTF-8 and the face of this system is Latin-1** (docs/46 D3): the name of a device is not ours —a phone
 -- writes «Ratolí»— and a page that draws its bytes as they come says `RatolÃ-`. The two prefixes that carry U+0080 to U+00FF are
--- 0xC2 and 0xC3, o sigui que el que no és ASCII es pot tornar un byte i prou; el que no cap a la cara queda com una interrogació,
--- que és el que aquest sistema fa amb un glif que no té (docs/30, docs/46).
+-- 0xC2 and 0xC3, that is, what is not ASCII can be turned into one byte and no more; what does not fit the face stays as a question mark,
+-- which is what this system does with a glyph it does not have (docs/30, docs/46).
 local function on_the_page(text)
   local out = {}
   local i = 1
@@ -184,10 +184,10 @@ local function make_label(width, text, scale, align, valign)
   return label
 end
 
--- **La paraula la pinta el botó i no una etiqueta filla** (0.200.59): `title` is the word of a `ui.button` and the control draws
+-- **The word is painted by the button and not by a child label** (0.200.59): `title` is the word of a `ui.button` and the control draws
 -- it itself with the ink of each state —paper on ink when it has the ring or the finger—. A label inside is a second thing to
--- repaint, and a button that repaints (the ring arriving, a finger pressing) covers the pixels of the child; si la filla no torna
--- a dibuixar-se en aquell pass, el que queda és una barra de tinta sense paraula (vist a l'emulator, docs/30, docs/92).
+-- repaint, and a button that repaints (the ring arriving, a finger pressing) covers the pixels of the child; if the child is not drawn
+-- again on that pass, what is left is a bar of ink with no word (seen in the emulator, docs/30, docs/92).
 local function a_button(parent, width, height, text, on_click)
   local button = ui.button(width, height)
   if button == nil then return nil end
@@ -201,7 +201,7 @@ local function a_button(parent, width, height, text, on_click)
   return button
 end
 
--- **Una fila de casella**: el control del sistema amb la paraula a dins, que és com el Settings i el `life` el fan servir (docs/45).
+-- **A row of a checkbox**: the control of the system with the word inside, which is how Settings and `life` use it (docs/45).
 local function a_switch(parent, word, state, on_change)
   local box = ui.checkbox(view.width - 2 * kMargin, kRow)
   if box == nil then return nil end
@@ -245,7 +245,7 @@ build_device = function()
   local heading = make_label(view.width - 2 * kMargin, 'What this board offers', kBody, 'left', 'top')
   if heading ~= nil then page:add(heading) end
 
-  -- **El pany de la ràdio: el mateix que la clau de la barra** (docs/30, docs/50).
+  -- **The lock of the radio: the same one as the key of the bar** (docs/30, docs/50).
   local ok, on = pcall(cfg.bt)
   a_switch(page, 'Bluetooth on', ok and on == true, function(checked)
     local kept, why = the_answer(pcall(cfg.bt, checked))
@@ -253,8 +253,8 @@ build_device = function()
     return kept
   end)
 
-  -- **El teclat i el ratolí, un a un** (l'amo: *«i activar/desactivar teclat i mouse en mode dev»*): el mapa de reports que la placa
-  -- anuncia porta els dos i no canvia, o sigui que el commutador diu **si aquesta placa escriu per aquell costat** (docs/30, docs/50).
+  -- **The keyboard and the mouse, one by one** (the owner: *«and turning keyboard and mouse on/off in dev mode»*): the map of reports the board
+  -- announces carries the two and does not change, that is, the switch says **whether this board writes on that side** (docs/30, docs/50).
   local ok_k, keyboard = pcall(bt.keyboard)
   a_switch(page, 'Keyboard', ok_k and keyboard == true, function(checked)
     local kept, why = the_answer(pcall(bt.keyboard, checked))
@@ -269,12 +269,12 @@ build_device = function()
     return kept
   end)
 
-  -- **Els dos serveis de dalt**: el que torna és el que queda, i encendre'ls encén el dispositiu si cal (docs/30, docs/50).
+  -- **The two services above**: what comes back is what remains, and turning them on turns the device on if needed (docs/30, docs/50).
   local ok_b, battery = pcall(bt.battery)
   a_switch(page, 'Battery level', ok_b and battery == true, function(checked)
     local kept, why = the_answer(pcall(bt.battery, checked))
-    -- **I el que no ha anat es diu amb el seu codi** (0.200.63): `E_BUSY` és la ràdio que no ha pujat —el registre en té els
-    -- números— i `E_UNSUPPORTED` és una placa que no porta el servei, que són dues coses diferents (docs/30, docs/50).
+    -- **And what has not gone is said with its code** (0.200.63): `E_BUSY` is the radio that has not come up —the log has the
+    -- numbers— and `E_UNSUPPORTED` is a board that does not carry the service, which are two different things (docs/30, docs/50).
     if kept then say('The battery is on the air')
     elseif why ~= nil then say('It did not come up: ' .. tostring(why):match('^[%w_]+') , why)
     else say('The battery is off the air') end
@@ -290,7 +290,7 @@ build_device = function()
     return kept
   end)
 
-  -- **L'estat d'aquest costat, en una línia**: connectat no és escoltat, i una persona que escriu al buit ha de poder saber-ho.
+  -- **The state of this side, on one line**: connected is not heard, and a person who writes into the void has to be able to know it.
   local ok_c2, connected = pcall(bt.connected)
   local ok_r, ready = pcall(bt.ready)
   local state = 'nothing is connected'
@@ -300,8 +300,8 @@ build_device = function()
   local status = make_label(view.width - 2 * kMargin, state, kSmall, 'left', 'top')
   if status ~= nil then page:add(status) end
 
-  -- **La línia del que ha passat hi és sempre, encara que no digui res** (0.200.59): amb la caixa reservada un missatge no mou la
-  -- pàgina sencera cap avall —una passada de tinta per una línia— i hi ha on escriure abans d'esperar la ràdio (docs/30, docs/90).
+  -- **The line of what has happened is always there, even if it says nothing** (0.200.59): with the box reserved a message does not move the
+  -- whole page down —one pass of ink for one line— and there is somewhere to write before waiting for the radio (docs/30, docs/90).
   do
     local words = make_label(view.width - 2 * kMargin, hint, kSmall, 'left', 'top')
     if words ~= nil then
@@ -315,7 +315,7 @@ build_device = function()
     peers = {}
     save_state()
     build_host()
-    -- **La pàgina de l'amfitrió és una vista a sobre de la del dispositiu** (docs/30): the pinch from big to small gives the
+    -- **The host page is a view on top of the device one** (docs/30): the pinch from big to small gives the
     -- device page back and the app hears `on_back`; a page the system does not know is on top is a pinch that closes the app.
     app.view_push()
   end)
@@ -326,12 +326,12 @@ end
 
 -- ============================================================== the host side
 
--- **Una fila de la llista d'aparells és un control de l'app** (docs/30 § «`ui.list` amb entrades»): el nom a l'esquerra i el que
--- l'aire ha dit a la dreta, dins del paper, el separador i el cercle de la fila, i el dit la prem allà on és. **El vincle el fa el
--- toc de la fila** (docs/30, docs/90).
+-- **A row of the list of devices is a control of the app** (docs/30 § «`ui.list` with entries»): the name on the left and what the
+-- air has said on the right, inside the paper, the separator and the circle of the row, and the finger presses it where it is. **The bond is made by the
+-- touch of the row** (docs/30, docs/90).
 local function add_peer(the_list, one, index)
   local width = view.width - 2 * kMargin
-  -- **La nota cap sencera**: «-50 dBm  HID» és el text més llarg que aquesta columna ha de dir (docs/30, docs/85).
+  -- **The note fits whole**: «-50 dBm  HID» is the longest text this column has to say (docs/30, docs/85).
   local note_w = 205
 
   local row = ui.list_entry(width, kRow)
@@ -391,10 +391,10 @@ build_host = function()
     build_device()
   end)
 
-  -- **Els aparells de l'última exploració, en una llista de debò** (l'amo: *«scan wifi amb botons? FES UNA LLISTA UI»*, i aquesta
-  -- pàgina és la mateixa): a row is a `ui.list_entry` —paper, separador i cercle—, el dit el prem on és i la llista gira les pàgines
-  -- amb el peu del sistema. **El que fa el vincle és el toc de la fila** i no un botó amb cara de fila (docs/30 § «`ui.list` amb
-  -- entrades», docs/90).
+  -- **The devices of the last exploration, in a real list** (the owner: *«scan wifi with buttons? MAKE A UI LIST»*, and this
+  -- page is the same): a row is a `ui.list_entry` —paper, separator and circle—, the finger presses it where it is and the list turns the pages
+  -- with the foot of the system. **What makes the bond is the touch of the row** and not a button with the face of a row (docs/30 § «`ui.list` with
+  -- entries», docs/90).
   if #peers == 0 then
     local none = make_label(view.width - 2 * kMargin, 'Nobody yet: press Scan', kSmall, 'left', 'top')
     if none ~= nil then page:add(none) end
@@ -411,8 +411,8 @@ build_host = function()
         local row = add_peer(the_list, peers[i], i)
         if row ~= nil and first == nil then first = row end
       end
-      -- **El cercle comença a la primera fila del que s'ha explorat**: els aparells no es desen al bloc —una exploració és de la
-      -- ràdio i no una forma que la persona deixi enrere—, o sigui que la fila on era el cercle tampoc no torna (docs/30).
+      -- **The circle starts on the first row of what has been scanned**: the devices are not kept in the block —an exploration belongs to the
+      -- radio and is not a shape the person leaves behind—, that is, the row where the circle was does not come back either (docs/30).
       if first ~= nil then ui.focus(first) end
       local box = the_list:caps()
       console.print(string.format('bluetooth: list %d,%d %dx%d, row %d, %d row(s)', box.x, box.y, box.width, box.height,
@@ -424,8 +424,8 @@ build_host = function()
   ui.present()
 end
 
--- **L'exploració i el vincle bloquegen la ràdio**: es fan al torn del bucle i amb la pàgina ja dita, o sigui que el que la persona
--- llegeix mentre la ràdio escolta és «listening...» i no un vidre congelat (docs/30, docs/50).
+-- **The exploration and the bond block the radio**: they are done on the turn of the loop and with the page already said, that is, what the person
+-- reads while the radio listens is «listening...» and not a frozen glass (docs/30, docs/50).
 scan_the_air = function()
   say('Listening for five seconds...')
   ui.present()
@@ -457,7 +457,7 @@ pair_with = function(index)
   build_host()
 end
 
--- **Un pessic de gran a petit torna la pàgina del dispositiu** (docs/30): the system has already given the view back, so this only
+-- **A pinch from big to small gives the device page back** (docs/30): the system has already given the view back, so this only
 -- puts the device page on the glass again and stops saying the host side is the page.
 function on_back(depth)
   give_back()
@@ -468,8 +468,8 @@ function on_back(depth)
   build_device()
 end
 
--- **Una vista que canvia de mida es redimensiona i no es torna a fer** (0.200.56): this page has no keyboard band, but a turned
--- board is a view of another width, i llavors sí que es torna a fer (docs/30).
+-- **A view that changes its size is resized and not made again** (0.200.56): this page has no keyboard band, but a turned
+-- board is a view of another width, and then yes it is made again (docs/30).
 function on_resize(width, height)
   if width == nil or height == nil then return end
   local turned = (width ~= view.width)
@@ -482,7 +482,7 @@ function on_resize(width, height)
   ui.present()
 end
 
--- **Una feina que ha deixat un botó es fa al torn següent**, fora del callback del control (docs/30, docs/90).
+-- **A job a button has left is done on the next turn**, outside the callback of the control (docs/30, docs/90).
 local function settle()
   if pending == nil then return end
   local work = pending

@@ -1,25 +1,25 @@
-// **El receptor del cel d'aquesta placa** (0.192.63).
+// **The sky receiver of this board** (0.192.63).
 //
-// Pins del fabricant (`docs/pinmap.md` del repositori de la placa, §GPS, i el seu `docs/pin_define.md`):
+// Manufacturer pins (`docs/pinmap.md` of the board's repository, §GPS, and its `docs/pin_define.md`):
 //
-//   ESP32 TX (GPIO43, `U0TXD`) -> GPS_RX · ESP32 RX (GPIO44, `U0RXD`) <- GPS_TX · rail `LORA_EN` a l'expansor PCA9535 `IO0_0`
+//   ESP32 TX (GPIO43, `U0TXD`) -> GPS_RX · ESP32 RX (GPIO44, `U0RXD`) <- GPS_TX · rail `LORA_EN` on the PCA9535 expander `IO0_0`
 //
-// **I no hi ha cap línia d'interrupció**: el pinmap del fabricant només hi porta la UART, o sigui que el mòdul no avisa quan té una
-// frase i algú l'ha de llegir (l'amo: *«veurás qué no tenim interrupcions per el GPS, així que haurem de llegir-lo manualment»*).
-// Això és el que fa `poll()`: llegir el que hi hagi a la UART i tornar, sense esperar ningú (docs/50).
+// **And there is no interrupt line**: the manufacturer's pinmap only carries the UART there, so the module does not warn when it has a
+// sentence and somebody has to read it (the owner: *«you will see that we have no interrupts for the GPS, so we will have to read it manually»*).
+// That is what `poll()` does: read whatever is on the UART and come back, without waiting for anybody (docs/50).
 //
-// **Dos mòduls possibles i el mateix peu** (docs/pinmap.md): la `MIA-M10Q` i la `L76K`, i l'únic que els distingeix és preguntar-ho,
-// perquè parlen a bauds diferents —38 400 la u-blox i 9 600 la Quectel—. El driver prova la u-blox primer i, si no hi ha ni una
-// frase, canvia de ritme: una placa muntada amb l'altre mòdul no es queda muda (docs/50).
+// **Two possible modules and the same footprint** (docs/pinmap.md): the `MIA-M10Q` and the `L76K`, and the only thing that tells them apart is asking,
+// because they talk at different bauds —38 400 the u-blox and 9 600 the Quectel—. The driver tries the u-blox first and, if there is not a single
+// sentence, changes the rate: a board fitted with the other module does not stay mute (docs/50).
 //
-// **El que aquest fitxer no fa**: no configura el receptor. Un M10Q surt de fàbrica amb les frases NMEA que aquest driver llegeix
-// (RMC, GGA, GSA, GSV, VTG), o sigui que no cal cap missatge binari de configuració —UBX— i no se n'hi envia cap: escriure al mòdul
-// amb una trama que no s'ha pogut provar a la placa és la mena de cosa que deixa un receptor en un estat que ningú sap desfer
-// (docs/50, docs/95). **El que sí que fa el fabricant** (`examples/GPS/main/main.ino` del repositori de la placa) és parlar-hi: al
-// L76K li envia `$PCAS03`/`$PCAS04`/`$PCAS11` i al M10Q trames UBX de recuperació. O sigui que la comunicació **és de dues
-// direccions** i un receptor de fàbrica no la necessita (docs/50).
+// **What this file does not do**: it does not configure the receiver. An M10Q comes from the factory with the NMEA sentences that this driver reads
+// (RMC, GGA, GSA, GSV, VTG), so no binary configuration message —UBX— is needed and none is sent to it: writing to the module
+// with a frame that could not be tried on the board is the kind of thing that leaves a receiver in a state nobody knows how to undo
+// (docs/50, docs/95). **What the manufacturer does** (`examples/GPS/main/main.ino` of the board's repository) is talk to it: to the
+// L76K it sends `$PCAS03`/`$PCAS04`/`$PCAS11` and to the M10Q recovery UBX frames. So the communication **is two
+// way** and a receiver from the factory does not need it (docs/50).
 //
-// **I el que entén les frases no és aquí**: `hal::nmea` les llegeix, i aquest fitxer només porta el cable (docs/50, docs/85).
+// **And the one that understands the sentences is not here**: `hal::nmea` reads them, and this file only carries the cable (docs/50, docs/85).
 #ifndef LUNOK_T5S3_GPS_M10Q_H
 #define LUNOK_T5S3_GPS_M10Q_H
 
@@ -31,15 +31,15 @@
 
 namespace hal {
 
-// **Els pins, dits pel fabricant** (docs/pinmap.md de la placa): les dues de la UART del mòdul, que són les de la UART0 del xip i que
-// aquesta placa pot fer servir perquè la seva consola és el USB natiu i no la UART (docs/50).
+// **The pins, said by the manufacturer** (docs/pinmap.md of the board): the two of the module's UART, which are the ones of the chip's UART0 and which
+// this board can use because its console is the native USB and not the UART (docs/50).
 inline constexpr int kGpsTxPin = 43;
 inline constexpr int kGpsRxPin = 44;
 
 class GpsM10Q : public IGps {
  public:
-  // **El rail és de l'expansor i és compartit amb el LoRa** (docs/pinmap.md: `LORA_EN` encén els dos): el driver el rep en comptes de
-  // tocar el pin, i **no l'apaga mai**, perquè apagar-lo callaria també la ràdio (docs/50).
+  // **The rail is the expander's and it is shared with the LoRa** (docs/pinmap.md: `LORA_EN` turns both on): the driver receives it instead of
+  // touching the pin, and **it never turns it off**, because turning it off would also silence the radio (docs/50).
   explicit GpsM10Q(Pca9535* rail);
   ~GpsM10Q() override;
 
@@ -53,7 +53,7 @@ class GpsM10Q : public IGps {
  private:
   bool open_the_wire(uint32_t baud);
   void close_the_wire();
-  // **Una frase sencera del cable, i qui la mira és `hal::nmea`** (0.192.90): the driver reads bytes and hands them over; the
+  // **A whole sentence from the cable, and whoever looks at it is `hal::nmea`** (0.192.90): the driver reads bytes and hands them over; the
   // sentences, the checksum and the fix are in a file that knows nothing about a UART and can be tested on the PC (docs/50, docs/85).
   bool hear_a_sentence(uint32_t ms);
 
@@ -64,9 +64,9 @@ class GpsM10Q : public IGps {
   const char* error_ = "";
 };
 
-// **El receptor d'aquesta placa, una vegada** (0.192.63): the rail is the same object that opens the panel, and a board without it has
-// no receiver either. Nothing is opened here —asking a board what it has must not touch a pin—, o sigui que la UART i el sondeig
-// arriben amb el primer `on()` (docs/50).
+// **The receiver of this board, once** (0.192.63): the rail is the same object that opens the panel, and a board without it has
+// no receiver either. Nothing is opened here —asking a board what it has must not touch a pin—, so the UART and the probing
+// arrive with the first `on()` (docs/50).
 GpsM10Q* t5s3_gps(Pca9535* rail);
 
 }  // namespace hal

@@ -67,7 +67,7 @@ void test_a_repeating_alarm_moves_to_its_next_occurrence(void) {
   TEST_ASSERT_EQUAL_UINT32(1, alarms::count());
 }
 
-// **Un tick no és una alarma: no arma el despertar, no es desa i no compta les voltes perdudes** (0.192.60). The queue is one
+// **A tick is not an alarm: it does not arm the waking, it is not saved and it does not count the lost turns** (0.192.60). The queue is one
 // and the three promises are the difference: `next_due_mono_ms` is the next thing that has to be served —by the turn of the
 // loop— and `next_wake_mono_ms` is the next thing that can bring the board back, which a tick never is. `dump` writes it
 // nowhere (a tick is the app's, and the app asks again when it opens) and a night of sleep is not a tick that was lost.
@@ -78,31 +78,31 @@ void test_a_tick_is_served_by_the_loop_and_never_arms_the_wake(void) {
   TEST_ASSERT_TRUE(id != 0);
   TEST_ASSERT_EQUAL_UINT32(1, alarms::count());
 
-  // S'ha de servir, però no és cap hora a la qual despertar-se.
+  // It has to be served, but it is no time to wake up at.
   TEST_ASSERT_EQUAL_INT64(1000, alarms::next_due_mono_ms());
   TEST_ASSERT_EQUAL_INT64(-1, alarms::next_wake_mono_ms());
 
-  // Una alarma de debò al darrere és la que mana al despertar, i el tick encara no hi és.
+  // A real alarm behind it is the one that rules the waking, and the tick is not there yet.
   TEST_ASSERT_TRUE(alarms::add(make("clock", 5000)) != 0);
   TEST_ASSERT_EQUAL_INT64(1000, alarms::next_due_mono_ms());
   TEST_ASSERT_EQUAL_INT64(5000, alarms::next_wake_mono_ms());
 
-  // La volta que ha perdut la placa adormida no és una volta perduda, i la cua no ha canviat per a la NVS.
+  // The turn the sleeping board has missed is not a lost turn, and the queue has not changed for the NVS.
   const uint32_t revision = alarms::revision();
   alarms::Entry out;
   TEST_ASSERT_TRUE(alarms::take_due(1000 + 5 * 60000, out));
   TEST_ASSERT_TRUE(out.awake_only);
   TEST_ASSERT_EQUAL_UINT32(0, out.missed);
   TEST_ASSERT_EQUAL_UINT32(revision, alarms::revision());
-  // El tick ha tornat a la cua a la seva volta següent, i el que mana ara és l'alarma de debò, que és abans.
+  // The tick has gone back to the queue at its next occurrence, and what rules now is the real alarm, which comes first.
   TEST_ASSERT_EQUAL_INT64(5000, alarms::next_due_mono_ms());
   TEST_ASSERT_TRUE(alarms::take_due(1000 + 5 * 60000, out));
   TEST_ASSERT_FALSE(out.awake_only);
   TEST_ASSERT_EQUAL_INT64(1000 + 6 * 60000, alarms::next_due_mono_ms());
-  // I el que queda no pot despertar la placa: un tick no ho fa mai.
+  // And what is left cannot wake the board: a tick never does.
   TEST_ASSERT_EQUAL_INT64(-1, alarms::next_wake_mono_ms());
 
-  // I el desament no se l'emporta.
+  // And the saving does not take it with it.
   char blob[256];
   TEST_ASSERT_EQUAL_UINT32(0, static_cast<uint32_t>(alarms::dump(0, 1700000000000LL, blob, sizeof(blob))));
 }
@@ -219,8 +219,8 @@ void test_the_revision_moves_when_the_queue_changes(void) {
   (void)id;
 }
 
-// **Cada alarma, dita amb les paraules d'una persona** (0.189.149, l'amo: *«quan es programa una alarma també ho vull veure i a
-// quin dispositiu s'envia o quin métode»* / *«Vull que el sistema mostri la llista de alarmes que te i quina es la mes
+// **Every alarm, said in the words of a person** (0.189.149, the owner: *«when an alarm is set I also want to see it and on
+// which device it is sent or which method»* / *«I want the system to show the list of alarms it has and which one is the nearest
 // propera»*): the library formats the line because these are its fields —a caller that rebuilt it from `at()` would be a
 // second reader of the same struct— and the two clocks arrive as numbers, exactly as in `dump`. The tests are the three
 // shapes the log and the prompt show: an alarm that is armed, one that repeats every day, and one whose hour is not known
@@ -234,7 +234,7 @@ void test_an_alarm_describes_itself_with_a_person_s_words(void) {
   const uint32_t id = alarms::add(once);
   TEST_ASSERT_TRUE(id != 0);
 
-  // **Amb hora**: the monotonic deadline and the epoch are the two clocks, so the hour of the line is the one a person reads
+  // **With a time**: the monotonic deadline and the epoch are the two clocks, so the hour of the line is the one a person reads
   // on the glass —the offset of the system is the third number and it is the caller's, as everywhere (docs/30)—.
   char line[160];
   // 2026-11-16 14:00:00 UTC with five seconds left, in an hour of +01:00: 15:00:05.
@@ -253,7 +253,7 @@ void test_an_alarm_describes_itself_with_a_person_s_words(void) {
   TEST_ASSERT_NOT_NULL(strstr(line, "in 5 s"));
   TEST_ASSERT_NULL(strstr(line, " at "));
 
-  // **I una que es repeteix cada dia, amb el que li queda i el que fa quan sona**: the daily one names the day and not the
+  // **And one that repeats every day, with what is left of it and what it does when it rings**: the daily one names the day and not the
   // number of seconds, because that is how the page of the alarms says it (docs/60).
   alarms::reset();
   alarms::Spec daily = make("clock", 90000000, static_cast<int32_t>(alarms::kDailyMs));
@@ -265,14 +265,14 @@ void test_an_alarm_describes_itself_with_a_person_s_words(void) {
   TEST_ASSERT_NOT_NULL(strstr(line, "persist"));
   TEST_ASSERT_NOT_NULL(strstr(line, "raises the app"));
 
-  // **I una que ja era a punt de sonar diu quant tard arriba**, que és el que el registre escriu quan la lliura.
+  // **And one that was about to ring says how late it arrives**, which is what the log writes when it is delivered.
   alarms::reset();
   TEST_ASSERT_TRUE(alarms::add(make("clock", 1000)) != 0);
   TEST_ASSERT_TRUE(alarms::describe(0, 4000, 0, 0, line, sizeof(line)) > 0);
   TEST_ASSERT_NOT_NULL(strstr(line, "3 s late"));
 }
 
-// **El que no hi és no es descriu i el que no hi cap no es parteix** (0.189.149): an index past the queue and a buffer of four
+// **What is not there is not described and what does not fit is not split** (0.189.149): an index past the queue and a buffer of four
 // bytes are the two ways this formatter can be asked for something it cannot give, and both have to answer zero instead of
 // a line cut in the middle —the log reads the answer, and a half line is worse than no line (docs/30).
 void test_describe_refuses_what_it_cannot_say(void) {
@@ -286,8 +286,8 @@ void test_describe_refuses_what_it_cannot_say(void) {
   TEST_ASSERT_EQUAL_UINT8('\0', static_cast<uint8_t>(tiny[0]));
 }
 
-// **Una app desinstal·lada no deixa res armat** (0.189.157, l'amo: *«I ja que estem, que passa amb les alarmes que ha deixat
-// l'app al sistema si es desinstala?»*): `remove_of` takes the entries of that app —the one that is due first and the one far
+// **An uninstalled app leaves nothing armed** (0.189.157, the owner: *«And while we are at it, what happens to the alarms the
+// app has left in the system if it is uninstalled?»*): `remove_of` takes the entries of that app —the one that is due first and the one far
 // away, the single and the repeating— and leaves every other app's alarm where it was, in the order it was. An empty name is
 // not an app and takes nothing with it, because a bug that passed `NULL` would empty the queue of everyone (docs/60).
 void test_remove_of_takes_the_alarms_of_one_app(void) {
@@ -309,7 +309,7 @@ void test_remove_of_takes_the_alarms_of_one_app(void) {
   TEST_ASSERT_EQUAL_UINT32(1, alarms::count());
 }
 
-// **I el número de la cua canvia, perquè això és el que fa que el despertar es torni a armar**: a queue that lost an entry
+// **And the number of the queue changes, because that is what makes the waking be armed again**: a queue that lost an entry
 // without moving its revision is a clock still armed for an alarm nobody is waiting for (docs/60).
 void test_remove_of_moves_the_revision(void) {
   TEST_ASSERT_TRUE(alarms::add(make("gone", 5000)) != 0);
@@ -320,10 +320,10 @@ void test_remove_of_moves_the_revision(void) {
   TEST_ASSERT_TRUE(alarms::revision() != before);
 }
 
-// **Els ticks d'una app, tots fora i els dels altres quiets** (0.192.63, l'amo: *«Només un tick per app. Si una app en demana
-// unaltre, s'esborra l'anterior i es fa la que acaben de demanar»*): la porta de `tick.every` esborra els de la pròpia app abans
-// d'afegir-hi el nou, i el que no toca és una alarma de debò ni el tick d'una altra app. **La revisió no es mou**: un tick no
-// s'escriu a la NVS i treure'l no ha de fer escriure cap clau (docs/30, docs/60).
+// **The ticks of one app, all of them out, and the ones of the others quiet** (0.192.63, the owner: *«Only one tick per app. If an app
+// asks for another one, the previous one is erased and the one they have just asked for is done»*): the door of `tick.every` erases the ones of its own app before
+// adding the new one, and what it does not touch is a real alarm nor the tick of another app. **The revision does not move**: a tick is not
+// written to the NVS and taking it out must not make any key be written (docs/30, docs/60).
 void test_remove_awake_only_of_takes_the_ticks_of_one_app_and_nothing_else(void) {
   alarms::Spec a_tick = make("stats", 60000, 60000);
   a_tick.awake_only = true;
@@ -334,7 +334,7 @@ void test_remove_awake_only_of_takes_the_ticks_of_one_app_and_nothing_else(void)
   TEST_ASSERT_TRUE(alarms::add(a_tick) != 0);
   TEST_ASSERT_TRUE(alarms::add(another_tick) != 0);
   TEST_ASSERT_TRUE(alarms::add(other_tick) != 0);
-  // Una alarma de debò de la mateixa app: no és un tick i no se l'emporta.
+  // A real alarm of the same app: it is not a tick and it is not taken away.
   TEST_ASSERT_TRUE(alarms::add(make("stats", 90000)) != 0);
   const uint32_t before = alarms::revision();
 
@@ -342,7 +342,7 @@ void test_remove_awake_only_of_takes_the_ticks_of_one_app_and_nothing_else(void)
   TEST_ASSERT_EQUAL_UINT32(2, alarms::count());
   TEST_ASSERT_EQUAL_UINT32(before, alarms::revision());
 
-  // El que queda és l'alarma de debò i el tick de l'altra app.
+  // What is left is the real alarm and the tick of the other app.
   bool found_alarm = false;
   bool found_other = false;
   for (uint32_t i = 0; i < alarms::count(); ++i) {
@@ -357,14 +357,14 @@ void test_remove_awake_only_of_takes_the_ticks_of_one_app_and_nothing_else(void)
   TEST_ASSERT_TRUE(found_alarm);
   TEST_ASSERT_TRUE(found_other);
 
-  // I una app que no en té cap no mou res.
+  // And an app that has none moves nothing.
   TEST_ASSERT_EQUAL_UINT32(0, alarms::remove_awake_only_of("nobody"));
   TEST_ASSERT_EQUAL_UINT32(2, alarms::count());
 }
 
-// **La mateixa promesa no s'hi pot posar dues vegades** (0.189.172, l'amo: *«les alarmes de les apps es multipliquen»*): una
-// alarma que es repeteix no té hora pròpia —torna a la cua a la seva ocurrència següent—, o sigui que el seu període i el
-// seu payload són tota la configuració, i una altra app amb les mateixes paraules és una altra promesa (docs/30, docs/60).
+// **The same promise cannot be put there twice** (0.189.172, the owner: *«the alarms of the apps multiply»*): an
+// alarm that repeats has no time of its own —it goes back to the queue at its next occurrence—, so its period and
+// its payload are the whole configuration, and another app with the same words is another promise (docs/30, docs/60).
 void test_the_same_configuration_is_found_and_only_for_its_app(void) {
   alarms::Spec spec = make("mine", 5000, 600000);
   spec.payload_kind = alarms::Payload::kText;
@@ -393,7 +393,7 @@ void test_the_same_configuration_is_found_and_only_for_its_app(void) {
   TEST_ASSERT_EQUAL_UINT32(0, alarms::find_same(other_keep));
 }
 
-// **Una alarma d'un sol cop és la seva hora, comparada al segon**: two calls that ask for the same instant are one promise
+// **A one-shot alarm is its time, compared to the second**: two calls that ask for the same instant are one promise
 // and asking for another instant is another one, which is what keeps the next event of an agenda from being doubled by a
 // page that was opened twice (docs/30, docs/60).
 void test_a_one_shot_is_the_same_instant_to_the_second(void) {

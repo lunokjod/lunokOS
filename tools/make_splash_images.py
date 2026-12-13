@@ -15,7 +15,7 @@ paper needs the edge to be a letter. The same wordmark, read two ways, and that
 is the whole idea of the mark.
 
 **The two logos this script used to write are gone** (0.178.5, the owner: *«boot-alt.png i
-boot.png no han d'estar a la llista del boot»*): the picture of the boot is not one drawing
+boot.png must not be in the list of the boot»*): the picture of the boot is not one drawing
 but the drawings the disk carries —`boot-2.bmp`, `boot-3.bmp`, `boot-5.bmp`, which are
 pages of a wireframe and not this script's work— and one of them is drawn at random on
 every switch-on (`splash::picture_of`, docs/30, docs/50). The two PNGs were the Moon
@@ -253,8 +253,8 @@ def plain(title: str, subtitle: str) -> Image.Image:
 
 
 def the_drawing(picture: Image.Image) -> Image.Image:
-    """**El dibuix i no el paper que el volta** (0.183.4, the owner: *«per qué l'splash charging i lowbatt
-    són a pantalla completa? són blancs de fons!»*). A picture is drawn on the canvas the artist wanted —460 x 200
+    """**The drawing and not the paper that surrounds it** (0.183.4, the owner: *«why are the charging and lowbatt
+splash full screen? they are white on the background!»*). A picture is drawn on the canvas the artist wanted —460 x 200
     here— and the system drops its uniform border and centres what is left (`splash::drawing_of`), so the paper around
     the ink is a size the file does not need: it is written, read from the disk, decoded and thrown away. **The file is
     the ink it carries**, trimmed the same way the system trims it —a pixel two levels away from the paper is not part
@@ -285,14 +285,14 @@ def main(argv: list[str]) -> int:
     # is drawn with the drawings of the disk now (0.178.5), so a script of the owner that still carries it keeps running.
     del argv
     save(plain("reboot", "restarting"), "reboot.png")
-    # **Els moments que falten, tots amb la mateixa mà** (0.183.0): the way down, the cable and the three that arrived with
-    # the battery and the error. **`lowbatt.png` i `charging.png` no es fan aquí** (0.183.1): són les dues pàgines del
-    # projecte vell, copiades del seu codi, i les fa `tools/make_splash_from_paperos.py` (docs/50).
+    # **The moments that are missing, all of them with the same hand** (0.183.0): the way down, the cable and the three that arrived with
+    # the battery and the error. **`lowbatt.png` and `charging.png` are not made here** (0.183.1): they are the two pages of the
+    # old project, copied from its code, and they are made by `tools/make_splash_from_paperos.py` (docs/50).
     save(plain("poweroff", "it is safe to close the lid"), "poweroff.png")
-    # **El dibuix del son no és d'aquest script** (0.189.55): `sleep.png` és un os bru que dorm, una imatge que va portar
-    # l'amo amb el fons de quadres dibuixat a dins, i `tools/make_bear_sleep.py` és qui la treu d'allà i qui la desa. Escriure
-    # aquí la paraula tornaria a tapar el dibuix la propera vegada que aquesta comanda es tornés a passar, i un generador que
-    # es menja el que un altre va fer és pitjor que cap generador.
+    # **The drawing of the sleep is not this script's** (0.189.55): `sleep.png` is a brown bear that sleeps, an image the owner
+    # brought with the chequered background drawn into it, and `tools/make_bear_sleep.py` is what takes it out of there and what saves it. Writing
+    # the word here would cover the drawing again the next time this command is run, and a generator that
+    # eats what another one made is worse than no generator at all.
     save(plain("oops", "the system stopped"), "oops.png")
     return 0
 

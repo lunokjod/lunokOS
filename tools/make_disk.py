@@ -281,19 +281,19 @@ def rebuild():
         source = os.path.join(APPS_DIR, app)
         target = os.path.join(apps_dir, app)
         if COPY_APPS:
-            # **Les captures de pantalla no viatgen a la placa** (0.200.5, l'amo: *«L'upload d'apps ha de ser ignorant la carpeta
-            # res/shoots»*): `res/shots/` és una carpeta de retrats per a qui mira la botiga —nou megabytes en vint apps, mig
-            # LittleFS— i el que la placa ha de tenir és el codi i les seves icones. El que no hi és no es pot veure a la galeria
-            # de la botiga des de la placa, que és exactament el que la botiga demana al dipòsit quan algú obre una galeria
+            # **The screenshots do not travel to the board** (0.200.5, the owner: *«The upload of apps has to ignore the folder
+            # res/shoots»*): `res/shots/` is a folder of portraits for whoever looks at the shop —nine megabytes in twenty apps, half
+            # of LittleFS— and what the board has to have is the code and its icons. What is not there cannot be seen in the gallery
+            # of the shop from the board, which is exactly what the shop asks of the repository when somebody opens a gallery
             # (docs/30, docs/41, docs/70).
             shutil.copytree(source, target,
                             ignore=shutil.ignore_patterns("shots", "shoots"))
         elif os.path.isdir(os.path.join(source, "res", "shots")) or os.path.isdir(
                 os.path.join(source, "res", "shoots")):
-            # **Una app que porta captures es copia, i sense elles** (0.200.5): the disk links the apps to the repository so
+            # **An app that carries screenshots is copied, and without them** (0.200.5): the disk links the apps to the repository so
             # there is one source and no stale copy, and **a link is followed by the image tool**—the pictures would be packed
-            # anyway—. Una app amb `res/shots/` és l'única que es copia, i el que es copia no les té: la resta segueix
-            # enllaçada (docs/30, docs/41, docs/70).
+            # anyway—. An app with `res/shots/` is the only one that is copied, and what is copied does not have them: the rest stays
+            # linked (docs/30, docs/41, docs/70).
             shutil.copytree(source, target,
                             ignore=shutil.ignore_patterns("shots", "shoots"))
         else:
@@ -301,15 +301,15 @@ def rebuild():
             # nowhere if the disk ever gained a level —and a link that points nowhere leaves the app out of
             # the image without a word.
             os.symlink(source, target)
-    # **El fitxer de la persona que l'app del temps necessita, a `/data` i no dins de l'app** (0.197.5, l'amo: *«Fes que el
-    # script que munta la imatge del T5S3 i del M5Paper tinguin una copia de l'arxiu a /data/weather/openweather.txt i el
-    # .gitignore per si de cas»*): `apps/weather/res/openweather.txt` és el que una persona escriu i el que el repositori no
-    # guarda, i la imatge el porta **copiat** a `data/weather/`, que és `/data/weather/` a la placa quan no hi ha targeta
-    # (quan n'hi ha, `/data` és la targeta i el fitxer és cosa de qui la té a la mà).
+    # **The file of the person that the weather app needs, at `/data` and not inside the app** (0.197.5, the owner: *«Make the
+    # script that builds the image of the T5S3 and of the M5Paper have a copy of the file at /data/weather/openweather.txt and the
+    # .gitignore just in case»*): `apps/weather/res/openweather.txt` is what a person writes and what the repository does not
+    # keep, and the image carries it **copied** to `data/weather/`, which is `/data/weather/` on the board when there is no card
+    # (when there is one, `/data` is the card and the file is the business of whoever has it in their hand).
     #
-    # **Es copia i no s'enllaça**: una imatge amb un enllaç al repositori no és una imatge, i el que ha de sortir del build és
-    # un fitxer amb els bytes de dins. I **només va al disc que porta l'app**: la clau no viatja a una placa on no hi ha res
-    # que la llegeixi.
+    # **It is copied and not linked**: an image with a link to the repository is not an image, and what has to come out of the build is
+    # a file with the bytes inside. And **it only goes to the disk that carries the app**: the key does not travel to a board where there is nothing
+    # to read it.
     carried = 0
     if "weather" in apps:
         source_file = os.path.join(APPS_DIR, "weather", "res", "openweather.txt")
@@ -344,7 +344,7 @@ def rebuild():
         how += ", %d files of the boot, of the faces and of the sample book left out (no glass)" % left_out
     if planes:
         how += ", %d splash pictures as the plane of the glass (%d B smaller)" % (planes, saved)
-    # **I la clau del temps, dita sense dir-la**: the line says the file traveled and never what is inside it.
+    # **And the key of the weather, said without saying it**: the line says the file traveled and never what is inside it.
     if carried:
         how += ", the weather config at data/weather/openweather.txt"
     print("make_disk: %s is %d B in %d files, %s" % (os.path.relpath(DISK_DIR, PROJECT), payload, files, how))
@@ -357,7 +357,7 @@ def rebuild():
         print("make_disk: **%s comes up with '%s' and this disk carries it not**: the build is a board with a prompt "
               "and a boot nobody can obey (platformio.ini `custom_apps`, docs/85)" % (ENV_NAME, home))
     check_it_fits(files, apps)
-    # **The card is not this script's** (11/11, the owner: *«treu les apps del SD per ara»*): the apps of the
+    # **The card is not this script's** (11/11, the owner: *«take the apps off the SD for now»*): the apps of the
     # emulator are the disk's, and what the slot of a board carries is the person's —the emulator's card is a
     # directory of this machine and it is left as it is, with whatever `repo install` or a hand put there (docs/85).
 

@@ -22,20 +22,20 @@ void log_printf(pal::LogLevel level, const char* tag, const char* fmt, ...)
 #endif
     ;
 
-// **Una línia que una persona ha demanat i que no es filtra** (0.190.114, l'amo: *«Perqué no veig missatges d'NVS al log, sobretot a
+// **A line that a person asked for and that is not filtered** (0.190.114, the owner: *«Why don't I see NVS messages in the log, especially at
 // settings?»*). The level of the log is a person's choice about **traces**; it is not a choice about the answer to something that person has
-// just done. A setting that is saved is that answer, o sigui que la seva línia —`[I][NVS] cfg/sort = on`— **no passa pel filtre** i es veu
-// amb qualsevol nivell, com les frases de `log_say` però amb la forma de les traces perquè es pugui buscar la clau (docs/30, docs/70).
+// just done. A setting that is saved is that answer, so its line —`[I][NVS] cfg/sort = on`— **does not go through the filter** and is seen
+// at any level, like the phrases of `log_say` but with the shape of the traces so that the key can be searched (docs/30, docs/70).
 void log_markf(const char* tag, const char* fmt, ...)
 #if defined(__GNUC__)
     __attribute__((format(printf, 2, 3)))
 #endif
     ;
 
-// **Una línia de l'arrencada, al cable encara que el mirall sigui tancat** (0.190.292): the mirror that a wire no longer gets since
-// 0.190.185 is the right rule for a session —a line of the log in the middle of what a person writes is noise—, i no per a un moment que
-// passa una vegada: quan una persona escriu `log`, l'anella de dos kilobytes ja ha tirat fora el que va dir l'arrencada. La línia va a
-// l'anella com totes i surt al cable si el mirall no l'hi ha dut (docs/30, docs/75).
+// **A line from the start, on the wire even if the mirror is closed** (0.190.292): the mirror that a wire no longer gets since
+// 0.190.185 is the right rule for a session —a line of the log in the middle of what a person writes is noise—, and not for a moment that
+// happens once: when a person writes `log`, the two-kilobyte ring has already thrown away what the start said. The line goes to
+// the ring like all of them and comes out on the wire if the mirror has not carried it there (docs/30, docs/75).
 void log_bootf(pal::LogLevel level, const char* tag, const char* fmt, ...)
 #if defined(__GNUC__)
     __attribute__((format(printf, 3, 4)))
@@ -50,15 +50,15 @@ void log_bootf(pal::LogLevel level, const char* tag, const char* fmt, ...)
 // they use the port, and what they print is theirs (docs/30, docs/50).
 void log_say(const char* text);
 
-// **El llindar del registre** (0.190.89, l'amo: *«Afegeix "Log level" a Settings->System Amb els nivells de log, per defecte Debug (com la
-// comanda log)»*). Una línia per sota del llindar **no existeix**: no arriba al ring ni al mirall del port sèrie, perquè el que una persona
-// tria amb aquesta fila és quantes línies vol veure i no quines vol que existeixin. El de sèrie és `Debug`, que és el que el sistema ha
-// fet sempre —tot—; `Info` deixa fora les línies de feina (`[D]`), `Warn` les que diuen el que passa i `Error` només les que fallen. **El
-// filtre és a la porta única del registre** (`emit`), o sigui que val igual per a un driver, per a `log_printf` i per a una frase: els
-// tres camins arriben al mateix lloc (docs/30, docs/50).
+// **The log threshold** (0.190.89, the owner: *«Add "Log level" to Settings->System With the log levels, by default Debug (like the
+// log command)»*). A line below the threshold **does not exist**: it does not reach the ring or the serial port mirror, because what a person
+// chooses with this row is how many lines they want to see and not which ones they want to exist. The default is `Debug`, which is what the system has
+// always done —everything—; `Info` leaves out the work lines (`[D]`), `Warn` the ones that say what happens and `Error` only the ones that fail. **The
+// filter is at the single door of the log** (`emit`), so it is worth the same for a driver, for `log_printf` and for a phrase: the
+// three paths arrive at the same place (docs/30, docs/50).
 void log_set_level(pal::LogLevel level);
 pal::LogLevel log_level();
-// Les paraules de la fila, que són les del `nvs` i no els números del codi.
+// The words of the row, which are those of `nvs` and not the numbers of the code.
 const char* log_level_name(pal::LogLevel level);
 bool log_level_from_name(const char* name, pal::LogLevel* out);
 

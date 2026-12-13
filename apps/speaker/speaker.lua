@@ -1,18 +1,18 @@
--- speaker: **trobar un altaveu i lligar-s'hi, des del prompt i sense pàgina** (0.200.75).
+-- speaker: **finding a speaker and linking to it, from the prompt and with no page** (0.200.75).
 --
--- Aquesta app és la meitat que fa servir l'API d'A2DP que només té aquesta banda: la ràdio d'aquest xip amb Bluedroid en lloc de
--- NimBLE. No dibuixa res —l'ATOM Lite no té vidre i el que una persona llegeix és el port— i, com que no té pàgina, no té cap
--- forma a recordar: no demana sessió `state` (docs/30, docs/45).
+-- This app is the half that uses the A2DP API that only this side has: the radio of this chip with Bluedroid instead of
+-- NimBLE. It draws nothing —the ATOM Lite has no glass and what a person reads is the port— and, since it has no page, it has no
+-- shape to remember: it does not ask for a `state` session (docs/30, docs/45).
 --
--- **La gramàtica és la d'un guió** (l'amo: *«en aquesta app per shell (sense UI) hem de poder emparellar l'altaveu/cascs»*):
+-- **The grammar is a script's** (the owner: *«in this shell app (no UI) we have to be able to pair the speaker/headphones»*):
 --
---   run speaker                       mira qui hi ha i ho ensenya, sense lligar-se a res
---   run speaker -2                    es lliga al segon de la llista
---   run speaker -saló                 es lliga a l'aparell que es diu així
---   run speaker -aa:bb:cc:dd:ee:ff    es lliga a aquesta adreça, sense explorar
+--   run speaker                       looks at who is there and shows it, without linking to anything
+--   run speaker -2                    links to the second of the list
+--   run speaker -saló                 links to the device whose name is that
+--   run speaker -aa:bb:cc:dd:ee:ff    links to that address, without scanning
 --
--- I el que torna cada crida quan no pot és una taula `{ code, message }`: el que una persona ha de llegir és el `message`, i el
--- `code` és el que un guió mira (docs/30, docs/40 §1).
+-- And what every call returns when it cannot is a `{ code, message }` table: what a person has to read is the `message`, and the
+-- `code` is what a script looks at (docs/30, docs/40 §1).
 local function say(text) console.print('speaker: ' .. tostring(text)) end
 
 local function why_of(reason)
@@ -20,20 +20,20 @@ local function why_of(reason)
   return tostring(reason)
 end
 
--- **Una placa sense la font de so ho diu i s'ha acabat**: la taula `a2dp` no existeix a les altres bandes, i això és el que aquesta
--- comprovació mira —no una crida que falla— (docs/30, docs/50).
+-- **A board with no sound source says so and that is that**: the `a2dp` table does not exist on the other sides, and that is what this
+-- check looks at —not a call that fails— (docs/30, docs/50).
 if a2dp == nil then
   say('this board cannot send sound: it has no A2DP source')
   return
 end
 
--- **El que la persona ha escrit**, que arriba com `app.args.flags`: la resta de la línia del `run`, amb el guió al davant
+-- **What the person has written**, which arrives as `app.args.flags`: the rest of the `run` line, with the dash in front
 -- (docs/30, docs/40).
 local flags = (app.args ~= nil and app.args.flags ~= nil) and tostring(app.args.flags) or ''
 local wanted = flags:match('^%s*%-%s*(.-)%s*$') or ''
 
--- **Encendre la font primer**: explorar en una pila apagada és una crida que no pot funcionar. I si ja és encesa no es torna a
--- encendre, perquè encendre el que ja corre no és el que ningú vol (docs/30, docs/50).
+-- **Turn the source on first**: scanning on a stack that is off is a call that cannot work. And if it is already on it is not turned
+-- on again, because turning on what already runs is not what anybody wants (docs/30, docs/50).
 if not a2dp.on() then
   local ok, reason = a2dp.start()
   if not ok then
@@ -43,7 +43,7 @@ if not a2dp.on() then
   say('the source is up')
 end
 
--- **Una adreça, sense explorar**: el que un guió repeteix quan ja sap on va, i estalvia els cinc segons de l'aire (docs/30).
+-- **One address, without scanning**: what a script repeats when it already knows where it is going, and it saves the five seconds of the air (docs/30).
 local function looks_like_an_address(text)
   local digits = 0
   for _ in text:gmatch('%x') do digits = digits + 1 end
@@ -65,8 +65,8 @@ if wanted ~= '' and looks_like_an_address(wanted) then
   return
 end
 
--- **L'exploració dura i s'ha d'esperar**: `a2dp.scan` torna de seguida perquè el torn no es pot quedar cinc segons, i el que fa
--- aquesta app és esperar mirant l'estat —que és el que faria una pàgina amb un dibuix que gira— (docs/30, docs/50).
+-- **The scan lasts and has to be waited for**: `a2dp.scan` comes back at once because the turn cannot stay five seconds, and what this
+-- app does is wait looking at the state —which is what a page with a turning drawing would do— (docs/30, docs/50).
 say('looking around for five seconds...')
 local started, reason = a2dp.scan(5000)
 if not started then
@@ -94,7 +94,7 @@ if wanted == '' then
   return
 end
 
--- **El número de la llista** —el que una persona ha comptat al port— **o el nom**, que és el que recorda i no l'adreça: les dues
--- coses passen per la mateixa porta, i quina és ho diu el que s'ha escrit (docs/30).
+-- **The number of the list** —what a person has counted in the port— **or the name**, which is what they remember and not the address: both
+-- things go through the same door, and which one it is is said by what has been written (docs/30).
 local index = tonumber(wanted)
 link_to(index ~= nil and index or wanted)

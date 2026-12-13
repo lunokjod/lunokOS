@@ -3,44 +3,51 @@ description: "The mandatory `state` session of every app of this system — the 
 applyTo: "apps/**/*.lua"
 ---
 
-# La sessió `state` de les apps (norma, 0.189.12)
+# The `state` session of the apps (rule, 0.189.12)
 
-**I és d'una tirada, amb el son com a excepció** (0.189.167 i 0.189.176): el nucli **esborra el `state` de totes les apps a
-cada arrencada de debò**, però **no quan la placa torna d'un son profund** —allà la pàgina ha de ser exactament la que la persona
-va deixar, i el `state` és el que la fa tornar—. O sigui que una app que torna a la seva forma ho fa dins de la mateixa encesa o
-després d'un son, i mai a través d'un reinici. No hi posis res que hagis de trobar després d'un apagat: això és `fs.data`, no
-`state`.
+**And it holds for a single power-on, with sleep as the exception** (0.189.167 and 0.189.176): the
+kernel **clears the `state` of every app at every real boot**, but **not when the board comes back
+from a deep sleep** — there the page must be exactly the one the person left, and the `state` is
+what brings it back —. So an app that comes back to its shape does it within the same power-on or
+after a sleep, and never across a reboot. Do not put anything in it that you have to find after a
+shutdown: that is `fs.data`, not `state`.
 
-**Tota app amb pàgina té `sys.session('state', 1024)` i és el que fa que la vista torni exactament com la va deixar la
-persona**: el control que tenia el cercle, la pàgina d'una llista o d'una graella, la pestanya triada, les caselles
-marcades, el contingut de les caixes de text i fins on era desplaçada una caixa llarga. El contracte sencer —format,
-codi que es copia, quan es desa i quan es llegeix— és a **`docs/30-api-lua.md` § «La sessió `state`»**; la llista de què
-s'hi ha de mapejar en portar una app és a **`docs/45-portar-una-app-del-paper.md` § «5 bis»**.
+**Every app with a page has `sys.session('state', 1024)` and that is what makes the view come back
+exactly as the person left it**: the widget that had the circle, the page of a list or a grid, the
+tab that was chosen, the boxes that were checked, the content of the text boxes and how far a long
+box was scrolled. The whole contract — the format, the code that is copied, when it is saved and
+when it is read — is in **`docs/30-lua-api.md` § "The `state` session"**; the list of what has to be
+mapped into it when porting an app is in **`docs/45-porting-an-app-from-the-paper.md` § "5 bis"**.
 
-## El que has de fer sempre que toquis el codi d'una app
+## What you must do every time you touch the code of an app
 
-1. **Repassa la sessió `state`** encara que el canvi no hi sembli relacionat: llegeix el bloc a `build()` **abans** de
-   col·locar res, desa'l a cada canvi de forma i també a `on_pause`, `on_save` i `on_close`.
-2. **Valora el que llegeixes** abans de fer-lo servir: `tonumber` i acota la pàgina i la pestanya a les que existeixen, i
-   posa el focus en un control que hi sigui; un control que no existeix no és un focus, és una pàgina sense cercle.
-3. **Si un control canvia de nom, se'n treu un o n'arriba un de nou, puja `kLayout`** (`v1` → `v2`). No migris mai una
-   forma antiga cap a una de nova: un estat d'una altra forma es llença.
-4. **El bloc no pot fer res que no sigui recordar la forma**: si el que hi vols posar és una decisió de la persona (tema,
-   unitat, idioma, ordre), va a `/cfg` o a `fs.data`, no a `state`. La prova: si l'app ho pot decidir tota sola i la
-   persona no ho trobaria a faltar, és forma. **I el nom del document que l'app té obert tampoc no hi va** (0.192.56): el
-   nucli **esborra el `state` a cada arrencada de debò**, o sigui que una pàgina que el llegís tornaria al document per
-   defecte —el Paint, que desava el dibuix al seu fitxer i en tornar obria sempre l'esborrany d'un altre dibuix—. Un
-   document es recorda en una **sessió pròpia** (`sys.session('status', 256)`, amb el camí a dins), que és el que el nucli
-   desa a la targeta abans d'apagar la placa; i si l'app necessita desfer un pas, el que desa és una captura en una altra
-   sessió (`undo`) que es llença amb `sys.session_destroy` quan la pàgina marxa, perquè un bloc que viu s'escriu a la
-   targeta a cada pausa.
-5. **Mira que `sys.session` pugui tornar `nil`** (la memòria era curta): l'app ha de construir la pàgina com si fos el
-   primer cop, no petar.
-6. **I mira si el bloc que tens desat encara és teu** (0.192.55, i això mata apps): `alive()` és `false` des que l'allocator
-   l'ha donat per falta de memòria, i llavors `clear()`, `write()` i `read()` **aixequen `the session memory was given back`**
-   i l'app s'acaba. Ho va petar el Paint desant un dibuix —la captura dels píxels demana cent vuitanta kilobytes, o sigui que
-   la pressió arriba justament quan deses— i hi havia dotze apps més amb el mateix forat. El guardià és una línia, i va al
-   costat de la petició, no a cada crida:
+1. **Go over the `state` session** even if the change does not look related: read the block in
+   `build()` **before** placing anything, save it at every change of shape and also in `on_pause`,
+   `on_save` and `on_close`.
+2. **Judge what you read** before using it: `tonumber` it and clamp the page and the tab to the ones
+   that exist, and put the focus on a widget that is there; a widget that does not exist is not a
+   focus, it is a page without a circle.
+3. **If a widget changes its name, one is removed or a new one arrives, raise `kLayout`** (`v1` →
+   `v2`). Never migrate an old shape into a new one: a state of another shape is thrown away.
+4. **The block can do nothing but remember the shape**: if what you want to put in it is a decision
+   of the person (theme, unit, language, order), it goes to `/cfg` or to `fs.data`, not to `state`.
+   The test: if the app can decide it on its own and the person would not miss it, it is shape.
+   **And the name of the document the app has open does not go in it either** (0.192.56): the
+   kernel **clears the `state` at every real boot**, so a page that read it would come back to the
+   default document — Paint, which saved the drawing in its file, always opened the scratch of
+   another drawing when it came back —. A document is remembered in a **session of its own**
+   (`sys.session('status', 256)`, with the path inside), which is what the kernel saves on the card
+   before switching the board off; and if the app needs to undo a step, what it saves is a capture
+   in another session (`undo`) that is thrown away with `sys.session_destroy` when the page leaves,
+   because a live block is written to the card at every pause.
+5. **Check that `sys.session` can return `nil`** (the memory was short): the app must build the page
+   as if it were the first time, not crash.
+6. **And check that the block you have saved is still yours** (0.192.55, and this kills apps):
+   `alive()` is `false` from the moment the allocator has given it back for lack of memory, and then
+   `clear()`, `write()` and `read()` **raise `the session memory was given back`** and the app ends.
+   Paint crashed saving a drawing — the capture of the pixels asks for one hundred and eighty
+   kilobytes, so the pressure arrives exactly when you save — and there were twelve more apps with
+   the same hole. The guard is one line, and it goes next to the request, not at every call:
 
    ```lua
    local function the_state()
@@ -54,11 +61,13 @@ s'hi ha de mapejar en portar una app és a **`docs/45-portar-una-app-del-paper.m
    end
    ```
 
-   I una app que escriu molt de gust el torna a preguntar just abans d'escriure, perquè entre la petició i l'escriptura hi ha
-   la feina de la pàgina.
+   And an app that writes a lot asks for it again just before writing, because between the request
+   and the write there is the work of the page.
 
-## El que no s'hi posa mai
+## What never goes in it
 
-- Preferències de la persona. Documents, partides i notes (això és dada de l'app, amb el seu fitxer a `fs.data`).
-- Cachés que l'app torna a construir llegint el disc: tenen la seva pròpia clau (`apps`, `index`…) i no són `state`.
-- Res de maquinari ni de la persona: ni la bateria, ni l'hora, ni el nom.
+- Preferences of the person. Documents, games and notes (that is app data, with its file in
+  `fs.data`).
+- Caches that the app rebuilds by reading the disk: they have their own key (`apps`, `index`…) and
+  they are not `state`.
+- Nothing about the hardware or about the person: not the battery, not the time, not the name.

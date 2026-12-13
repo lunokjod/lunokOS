@@ -1,6 +1,6 @@
-// **L'mDNS de l'emulador** (1.1.0): un registre i no un protocol. El 5353 del host és de l'avahi, i dos mDNS alhora en una
-// màquina és una baralla que no ensenya res; el que aquest model sí que fa és **el que el nucli li demana**: quin nom s'anuncia,
-// quins serveis i amb quins TXT, i refusar el que la placa de debò refusa (la clau, que no s'anuncia mai) (docs/47, docs/85).
+// **The mDNS of the emulator** (1.1.0): a registry and not a protocol. Port 5353 of the host belongs to avahi, and two mDNS at once on one
+// machine is a fight that teaches nothing; what this model does do is **what the kernel asks of it**: which name is announced,
+// which services and with which TXT, and refusing what the real board refuses (the key, which is never announced) (docs/47, docs/85).
 #include "emu/web.h"
 
 #include <string.h>
@@ -38,7 +38,7 @@ class FakeMdns : public hal::IMdns {
     service.port = port;
     snprintf(service.txt, sizeof service.txt, "%s", "");
     for (uint32_t i = 0; i < count && keys[i] != nullptr && values[i] != nullptr; ++i) {
-      // **La clau no s'anuncia mai**, i el model ho refusa igual que la placa (docs/47).
+      // **The key is never announced**, and the model refuses it just like the board (docs/47).
       if (strcmp(keys[i], "key") == 0) return false;
       const size_t at = strlen(service.txt);
       snprintf(service.txt + at, sizeof service.txt - at, "%s%s=%s", (at > 0) ? ";" : "", keys[i], values[i]);
@@ -47,13 +47,13 @@ class FakeMdns : public hal::IMdns {
     return true;
   }
 
-  // **El que es pregunta no viatja enlloc**: el model contesta el que ja s'ha anunciat aquí mateix, que és el que fa possible
-  // provar la catalogació sense xarxa (docs/85).
+  // **What is asked does not travel anywhere**: the model answers what has already been announced right here, which is what makes
+  // trying the cataloguing without a network possible (docs/85).
   bool mdns_find(const char* type, const char* proto, uint32_t timeout_ms, int32_t& count) override {
     (void)timeout_ms;
     count = 0;
-    // **Preguntar no és anunciar-se, però la pila ha de ser dreta** (1.1.10): la placa puja l'mDNS per fer la pregunta i el
-    // model ha de dir el mateix, que era el que li faltava (docs/85).
+    // **Asking is not announcing yourself, but the stack has to be up** (1.1.10): the board brings the mDNS up to ask the question and the
+    // model has to say the same, which was what it was missing (docs/85).
     if (!on_ && proto != nullptr) {
       snprintf(host_, sizeof host_, "%s", "lunokos");
       on_ = true;

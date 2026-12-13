@@ -42,8 +42,8 @@
 --  ---------------------------------------------
 --
 --  **On the memory card and nowhere else** (the owner, 24/10, in the paper
---  project: *«l'app ha d'escollir la memoria mes duradora del sistma per
---  guardar el vault, en aquest cas es l' SD sempre»*). Here the card is not a
+--  project: *«the app has to pick the memory of the system that lasts the
+--  longest, in this case it is always the SD»*). Here the card is not a
 --  unit an app picks: it is `/data` — **the ground of this app, which follows the
 --  preferred disk** (`docs/70`: `cfg auto` is the card when there is one and the
 --  flash when there is not) — so the vault lives in

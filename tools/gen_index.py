@@ -1,11 +1,11 @@
-# **L'index del diposit** (1.0.6): the listing of the contents API of GitHub gives the **names** of the folders of
-# `apps/` and nothing else, o sigui que una botiga que vol dir «aquesta app no corre en aquesta placa» hauria de baixar
-# quaranta manifests. Aquest fitxer es el que ho fa possible en **una** descarrega: una linia per app amb el que el judici
-# necessita —les plaques, el maquinari i les taules— i prou, que es pot llegir a trossos des de la placa
+# **The index of the repository** (1.0.6): the listing of the contents API of GitHub gives the **names** of the folders of
+# `apps/` and nothing else, so a shop that wants to say «this app does not run on this board» would have to download
+# forty manifests. This file is what makes it possible in **one** download: a line per app with what the judgement
+# needs —the boards, the hardware and the tables— and that is it, which can be read in pieces from the board
 # (`apps/index.txt`, docs/40, docs/41).
 #
-# El format es un TSV i no un JSON de dos kilobytes perque el lector de la placa llegeix l'index amb `fs.read_at` i una
-# linia de cada cop, com fa amb el listing del diposit:
+# The format is a TSV and not a JSON of two kilobytes because the reader of the board reads the index with `fs.read_at` and one
+# line at a time, like it does with the listing of the repository:
 #
 #     id<TAB>title<TAB>version<TAB>boards (comes)<TAB>needs (comes)<TAB>permissions (comes)
 #
@@ -14,7 +14,7 @@
 #     python tools/gen_index.py --write    # write apps/index.txt
 #
 # And wired into the build as a `pre:` script, where it refuses a disk whose index disagrees with its manifests —un index
-# que digui el d'una app que ja no es aixi es una botiga que menteix— (docs/80).
+# that says the one of an app that is no longer like that is a shop that lies— (docs/80).
 
 import json
 import os
@@ -35,8 +35,8 @@ def row_of(folder, name):
         ", ".join(manifest.get("needs", [])),
         ", ".join(manifest.get("permissions", [])),
     ]
-    # **Un tabulador dins d'un titol trencaria la linia**: the cells are what the reader splits on, o sigui que el que hi
-    # hagi a dins no pot ser-ho (docs/40).
+    # **A tab inside a title would break the line**: the cells are what the reader splits on, so what there
+    # is inside cannot be one of them (docs/40).
     return "\t".join(cell.replace("\t", " ").replace("\n", " ") for cell in cells)
 
 
@@ -97,7 +97,7 @@ def main(argv):
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
 else:
-    # **I al build, com el validador dels manifests**: `pre:tools/gen_index.py` in every environment, where a disk whose
+    # **And at the build, like the validator of the manifests**: `pre:tools/gen_index.py` in every environment, where a disk whose
     # index disagrees with its manifests is a shop that lies about every app it lists (docs/41, docs/80).
     try:
         Import("env")  # noqa: F821 - SCons puts it here

@@ -43,8 +43,8 @@ SANS_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 W, H = 420, 520          # the card, not the glass
 ICON = 232               # how much room the icon gets
-# **L'aire que el dibuix es queda al voltant, i prou** (1.0.14, l'amo: *«l'imatge ha de ser el mes petita possible i sense
-# vores. splash ja centra la imatge i escull el color de fons automàticament. No malgastis espai en blanc de fons»*): the system
+# **The air that the drawing keeps around it, and that is it** (1.0.14, the owner: *«the image has to be as small as possible and without
+# edges. splash already centres the image and chooses the background colour automatically. Do not waste space on background white»*): the system
 # already trims the uniform border of a picture and centres what is left (`splash::show`, 0.179.39), so a margin of twelve was
 # twelve pixels of white to upload, decode and throw away in every splash of every app. **Two** is what is left: the border ring
 # is still all paper —which is what `background_of` reads to paint the page— and no anti-aliased edge of a drawing is cut.
@@ -61,8 +61,8 @@ def draw_splash(icon_path, title, loading, foot, subtitle=""):
 
     if icon_path:
         icon = Image.open(icon_path)
-        # **Un mestre amb alfa es compon sobre el paper** (1.0.14): `convert("L")` d'una imatge transparent dona negre on no hi
-        # ha res, o sigui que un dibuix de 448 amb el fons foradat sortia com una taca i no com la icona que la persona veu.
+        # **A master with alpha is composed over the paper** (1.0.14): `convert("L")` of a transparent image gives black where there
+        # is nothing, so a drawing of 448 with the background punched out came out as a blot and not as the icon the person sees.
         if icon.mode in ("RGBA", "LA", "P"):
             icon = icon.convert("RGBA")
             paper = Image.new("RGBA", icon.size, (255, 255, 255, 255))
@@ -84,9 +84,9 @@ def draw_splash(icon_path, title, loading, foot, subtitle=""):
     tw = d.textlength(title, font=big)
     d.text(((W - tw) / 2, 46 + ICON + 46), title, font=big, fill=0)
 
-    # **El que és l'app, dit a sota del nom** (1.0.14, l'amo: *«Afegeix una splash a Moonlight, que quedi clar que es un package
-    # manager»*): una línia espaiada com la del carregament i en la tinta del nom, o sigui que la pàgina diu **Moonlight** i
-    # **package manager** abans que res, i el *loading…* queda a sota i més fluix.
+    # **What the app is, said under the name** (1.0.14, the owner: *«Add a splash to Moonlight, so that it is clear that it is a package
+    # manager»*): a line spaced like the one of the loading and in the ink of the name, so the page says **Moonlight** and
+    # **package manager** before anything else, and the *loading…* stays below and fainter.
     if subtitle:
         small = ImageFont.truetype(SANS_BOLD, 17)
         text = spaced(subtitle)
@@ -108,15 +108,15 @@ def draw_splash(icon_path, title, loading, foot, subtitle=""):
 
 
 def crop_to_the_drawing(img, margin=MARGIN):
-    """**La imatge és el dibuix i prou** (0.179.39): el sistema centra el que li donen i pinta la pàgina del fons de la
-    imatge, o sigui que l'aire que envolta una targeta és bytes de pujar, píxels de descodificar i res de veure. Es retalla
-    al que hi ha dibuixat, amb `MARGIN` píxels de marge perquè una lletra de la vora no quedi enganxada a la pàgina."""
+    """**The image is the drawing and that is it** (0.179.39): the system centres what it is given and paints the page of the background of the
+    image, so the air that surrounds a card is bytes to upload, pixels to decode and nothing to see. It is cropped
+    to what is drawn, with `MARGIN` pixels of margin so that a letter at the edge does not stay stuck to the page."""
     box = ImageOps.invert(img).getbbox()
     if box is None:
         return img
-    # **El marge és el mateix als quatre costats, encara que el dibuix ompli la targeta** (1.0.14): cropping with the margin
-    # added to the box cut the two pixels off a title as wide as the card, o sigui que el que es fa és retallar la tinta i
-    # tornar-la a posar sobre el paper amb el marge escrit —la imatge de sortida és la tinta i el marge, i res més—.
+    # **The margin is the same on the four sides, even if the drawing fills the card** (1.0.14): cropping with the margin
+    # added to the box cut the two pixels off a title as wide as the card, so what is done is to crop the ink and
+    # put it back on the paper with the margin written —the output image is the ink and the margin, and nothing else—.
     ink = img.crop(box)
     out = Image.new("L", (ink.width + 2 * margin, ink.height + 2 * margin), 255)
     out.paste(ink, (margin, margin))

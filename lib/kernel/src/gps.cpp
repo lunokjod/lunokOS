@@ -1,5 +1,5 @@
-// **El cel, llegit i cregut** (0.192.63): el perquè és a la capçalera; aquí hi ha el torn que llegeix el receptor, el comptador
-// del que costa i les dues decisions que no són del driver —quan s'ha de llegir i si l'hora del cel mana— (docs/30, docs/50).
+// **The sky, read and believed** (0.192.63): the why is in the header; here is the turn that reads the receiver, the counter
+// of what it costs and the two decisions that are not the driver's —when it must be read and whether the sky's time rules— (docs/30, docs/50).
 #include "kernel/gps.h"
 
 #include <math.h>
@@ -20,64 +20,64 @@ namespace kernel {
 namespace gps {
 namespace {
 
-// **El vigilant del cable** (0.192.90, l'amo: *«L'app de GPS fa alguna cosa quan no troba senyal? per exemple, reintentar-ho a cada
-// pas amb una alarma o el torn? o el sistema ja s'en ocupa d'anar escoltant?»*). El que el sistema ja fa és **escoltar a cada torn**:
-// `poll` llegeix el que la UART tingui i no espera ningú. El que no feia era **tornar a lligar el cable**: si el mòdul no va contestar
-// quan es va encendre —el rail encara pujava, el ritme era l'altre, el cable s'havia mogut—, `g_on` es quedava fals per sempre i la
-// pàgina deia «the receiver is off» fins a reiniciar; i si contestava i després callava (una baixada del rail, un reset del mòdul), la
-// UART es quedava buida i ningú se n'adonava.
+// **The watchdog of the wire** (0.192.90, the owner: *«Does the GPS app do anything when it finds no signal? for example, retry at every
+// step with an alarm or the turn? or does the system already take care of listening?»*). What the system already does is **listen at every turn**:
+// `poll` reads whatever the UART has and waits for nobody. What it did not do was **tie the wire again**: if the module did not answer
+// when it was switched on —the rail was still rising, the baud was the other one, the wire had moved—, `g_on` stayed false forever and the
+// page said «the receiver is off» until a restart; and if it answered and then went quiet (a drop of the rail, a reset of the module), the
+// UART stayed empty and nobody noticed.
 //
-// Ara: si fa `kSilentMs` que no arriba cap frase i el mòdul és volgut, es tanca la UART i es torna a sondar; i si el mòdul no hi és,
-// es reintenta amb una espera que dobla, per no pagar un sondeig de dos segons i mig cada deu segons en una placa sense receptor
+// Now: if no sentence has arrived for `kSilentMs` and the module is wanted, the UART is closed and probed again; and if the module is not there,
+// it is retried with a wait that doubles, so as not to pay a probe of two and a half seconds every ten seconds on a board without a receiver
 // (docs/30, docs/50).
 const int64_t kSilentMs = 8000;
 const int64_t kRetryFirstMs = 30000;
 const int64_t kRetryMaxMs = 480000;
 
 hal::IGps* g_gps = nullptr;
-// **El que s'ha llegit l'última vegada**, i si el mòdul és encès (0.192.63). El capejament es recorda aquí i no al driver perquè
-// és una decisió del sistema: el mòdul es pot apagar quan la pàgina marxa i el driver no ha de saber qui el mira (docs/50).
+// **What was read last time**, and whether the module is on (0.192.63). The capping is remembered here and not in the driver because
+// it is a decision of the system: the module can be turned off when the page leaves and the driver must not know who is looking at it (docs/50).
 hal::GpsFix g_fix;
 bool g_on = false;
 bool g_begun = false;
-// **L'última hora que s'ha cregut i quant s'ha mogut el rellotge** (docs/30): `-1` vol dir mai.
+// **The last time that was believed and how much the clock moved** (docs/30): `-1` means never.
 int64_t g_sync_ms = -1;
-// **Quan es va veure una posició per última vegada** (0.192.63): és el que fa que una pàgina pugui dir «fa vint segons que no en
-// té» en comptes d'ensenyar l'última que va veure com si fos d'ara (docs/30).
+// **When a position was seen last** (0.192.63): it is what lets a page say «it is twenty seconds since it
+// has one» instead of showing the last one it saw as if it were now (docs/30).
 int64_t g_last_fix_ms = -1;
 int64_t g_shift_ms = 0;
-// **Quan algú ha mirat el cel per última vegada** (1.0.15, l'amo: *«l'icona de GPS a la barra només quan el GPS està en us»*): the
-// doors that hand a position or the sky out stamp this, i és el que fa que la icona de la franja digui **qui l'està fent servir** i no
-// només que el mòdul tingui corrent. `-1` vol dir que ningú no l'ha mirat en aquesta encesa (docs/30, docs/50).
+// **When someone looked at the sky last** (1.0.15, the owner: *«the GPS icon in the bar only when the GPS is in use»*): the
+// doors that hand a position or the sky out stamp this, and it is what makes the icon of the band say **who is using it** and not
+// just that the module has current. `-1` means nobody has looked at it in this boot (docs/30, docs/50).
 int64_t g_asked_ms = -1;
-// **I quant de temps compta com a «en ús»**: una pàgina demana la posició cada segon i la del cel cada sis, o sigui que cinc segons
-// cobreixen una pàgina que hi és i fan que la icona s'apagui sola mig segon després de tancar-la (docs/30, docs/50).
+// **And how long counts as «in use»**: a page asks for the position every second and for the one of the sky every six, so five seconds
+// cover a page that is there and make the icon turn itself off half a second after closing it (docs/30, docs/50).
 const int64_t kUseWindowMs = 5000;
-// **I quant de temps compta com «el cel està parlant»**: el receptor parla un cop per segon quan està bé i el vigilant el dona per mort
-// als vuit segons, o sigui que quatre segons són quatre frases seguides i cap ni una d'un mòdul que ha callat (docs/30, docs/50).
+// **And how long counts as «the sky is talking»**: the receiver talks once a second when it is fine and the watchdog gives it up for dead
+// at eight seconds, so four seconds are four sentences in a row and not a single one from a module that has gone quiet (docs/30, docs/50).
 const int64_t kHeardWindowMs = 4000;
-// **El vigilant** (0.192.90): quan es va sentir una frase per última vegada, quan toca tornar a provar i amb quina espera, i si algú
-// vol el mòdul (una pàgina l'ha demanat o el rellotge se'l creu). `wanted` no el toca el vigilant: apagar-lo és una decisió d'una
+// **The watchdog** (0.192.90): when a sentence was heard last, when it is time to try again and with what wait, and whether anyone
+// wants the module (a page has asked for it or the clock believes in it). `wanted` is not touched by the watchdog: turning it off is a decision of a
 // persona i tornar-lo a encendre sol seria desfer-la (docs/30, docs/50).
 bool g_wanted = false;
 int64_t g_heard_ms = -1;
 uint32_t g_heard_sentences = 0;
 int64_t g_next_try_ms = 0;
 int64_t g_retry_ms = kRetryFirstMs;
-// **Una sincronització per minut com a molt** (0.192.63): the sky says the time every second and the clock only needs to be told
-// once; a `set_epoch` is a write to the chip's RTC and to the wall clock, i fer-ho seixanta vegades per minut seria gastar el
-// rellotge per res (docs/50, docs/60).
+// **One sync per minute at most** (0.192.63): the sky says the time every second and the clock only needs to be told
+// once; a `set_epoch` is a write to the chip's RTC and to the wall clock, and doing it sixty times a minute would be gastar el
+// clock for nothing (docs/50, docs/60).
 const int64_t kSyncEveryMs = 60000;
-// **I el que ha de córrer el rellotge per creure-la**: a fix that says the same second as the clock is not news. Two seconds is
+// **And what the clock must have drifted to believe it**: a fix that says the same second as the clock is not news. Two seconds is
 // the resolution of the sentences (docs/50).
 const int64_t kSyncThresholdMs = 2000;
 
 int64_t mono_ms() { return static_cast<int64_t>(pal::system().millis()); }
 
-// **El desfasament que el cel proposa**: la longitud és l'hora del sol, i quinze graus són una hora. Un receptor no diu la zona
-// horària —NMEA no en porta—, o sigui que el que es pot fer és arrodonir la longitud a l'hora més propera, que és cert a gairebé
-// tot el món i no ho és a les zones que un país s'inventa (l'Índia, la Xina, l'Argentina). **Per això es diu al registre**: la
-// persona ha de saber que la zona que té és la del sol i no la del seu govern (docs/30, docs/60).
+// **The offset the sky proposes**: the longitude is the solar time, and fifteen degrees are one hour. A receiver does not say the time
+// zone —NMEA carries none—, so what can be done is to round the longitude to the nearest hour, which is right in almost
+// all the world and is not right in the zones a country invents (India, China, Argentina). **That is why it is said in the log**: the
+// person must know that the zone it has is the sun's and not the one of its government (docs/30, docs/60).
 int32_t the_offset_of_the_sun(int32_t lon_e7) {
   const double degrees = static_cast<double>(lon_e7) / 10000000.0;
   int32_t hours = static_cast<int32_t>(lround(degrees / 15.0));
@@ -86,10 +86,10 @@ int32_t the_offset_of_the_sun(int32_t lon_e7) {
   return hours * 60;
 }
 
-// **Creure el cel** (0.192.63, l'amo: *«En cas d'activa el GPS, es sincronitzarà el rellotge, tant intern com l'RTC»*). El que
-// s'escriu és l'època del rellotge, que és la mateixa que la de la RTC del xip —el HAL la hi desa—, i el desfasament de la zona
-// quan la persona ha demanat que el cel també la digui. Les dues coses es diuen al registre amb el número que s'han mogut, perquè
-// una placa que salta dos minuts cada minut és una cosa que s'ha de poder veure (docs/30, docs/60).
+// **Believing the sky** (0.192.63, the owner: *«If the GPS is enabled, the clock will be synced, both internal and the RTC»*). What
+// is written is the clock's epoch, which is the same as the one of the chip's RTC —the HAL saves it there—, and the offset of the zone
+// when the person has asked that the sky say it too. Both things are said in the log with the number they have moved, because
+// a board that jumps two minutes every minute is something that must be visible (docs/30, docs/60).
 void believe_the_sky(const hal::GpsFix& fix) {
   if (!fix.time.valid || fix.time.year < 2024) return;
   hal::IClock* clock = hal::platform().clock();
@@ -102,8 +102,8 @@ void believe_the_sky(const hal::GpsFix& fix) {
   if (epoch <= 0) return;
   const int64_t now = clock->epoch_ms();
   const int64_t shift = now - epoch;
-  // **Una diferència que no val la pena no es toca**: els centèsims i el segon de la frase fan que el rellotge i el cel mai no
-  // siguin iguals al mil·lisegon, i escriure la RTC per mig segon és desgastar-la per res (docs/50, docs/60).
+  // **A difference that is not worth it is not touched**: the hundredths and the second of the sentence mean that the clock and the sky are never
+  // equal to the millisecond, and writing the RTC for half a second is wearing it out for nothing (docs/50, docs/60).
   if (now > 0 && shift < kSyncThresholdMs && shift > -kSyncThresholdMs) {
     g_sync_ms = mono;
     g_shift_ms = 0;
@@ -120,8 +120,8 @@ void believe_the_sky(const hal::GpsFix& fix) {
        fix.time.month, fix.time.day, fix.time.hour, fix.time.minute, fix.time.second,
        static_cast<long long>(g_shift_ms));
 
-  // **I la zona, que el cel no diu**: NMEA no porta cap zona horària, o sigui que el que es fa és la del sol —la longitud
-  // arrodonida a l'hora— i es diu que és això i no el que un govern ha decidit (docs/30, docs/60).
+  // **And the zone, which the sky does not say**: NMEA carries no time zone, so what is done is the sun's —the longitude
+  // rounded to the hour— and it is said that this is it and not what a government has decided (docs/30, docs/60).
   if (!fix.valid) return;
   const int32_t minutes = the_offset_of_the_sun(fix.lon_e7);
   if (minutes == cfg::tz_minutes()) return;
@@ -132,15 +132,15 @@ void believe_the_sky(const hal::GpsFix& fix) {
   }
 }
 
-// **El vigilant, a cada torn** (0.192.90): el que el sistema ja fa és escoltar —aquest `poll` llegeix el que la UART tingui i no espera
-// ningú—, i el que faltava era tornar a lligar el cable quan no hi ha res a escoltar. Dues maneres de no tenir-lo lligat: el mòdul no
-// va contestar quan es va encendre, o va contestar i després ha callat (docs/30, docs/50).
+// **The watchdog, at every turn** (0.192.90): what the system already does is listen —this `poll` reads whatever the UART has and waits
+// for nobody—, and what was missing was tying the wire again when there is nothing to listen to. Two ways of not having it tied: the module did not
+// answer when it was switched on, or it answered and then went quiet (docs/30, docs/50).
 void watch_the_wire() {
   const int64_t now = mono_ms();
   if (g_on) {
     if (g_heard_ms < 0) g_heard_ms = now;
-    // **Un mòdul que parla cada segon i fa vuit que calla no parla**: es tanca la UART i es torna a sondar, i es diu una vegada perquè
-    // una línia cada vuit segons en un receptor mort és el registre que l'amo no vol (docs/50).
+    // **A module that talks every second and has been quiet for eight is not talking**: the UART is closed and probed again, and it is said once because
+    // a line every eight seconds on a dead receiver is the log the owner does not want (docs/50).
     if (now - g_heard_ms >= kSilentMs) {
       hal::logf(pal::kLogWarn, "GPS", "the receiver has said nothing for %d ms: looking for it again",
                 static_cast<int>(now - g_heard_ms));
@@ -151,7 +151,7 @@ void watch_the_wire() {
   }
   if (!g_wanted) return;
   if (now < g_next_try_ms) return;
-  // **Tornar-lo a provar**: si no hi és, l'espera dobla fins a vuit minuts, perquè una placa sense receptor no ha de pagar un sondeig de
+  // **Trying it again**: if it is not there, the wait doubles up to eight minutes, because a board without a receiver must not pay a probe of
   // dos segons i mig cada mig minut (docs/50).
   if (turn_on()) return;
   g_next_try_ms = now + g_retry_ms;
@@ -164,19 +164,19 @@ bool available() { return g_gps != nullptr; }
 
 bool powered() { return g_on; }
 
-// **«En ús» vol dir que el cel està parlant o que algú el mira** (1.0.15 i 1.0.16, l'amo: *«l'icona de GPS a la barra només quan el GPS
-// està en us»* i *«Quan el sistema llegeix nemea per guardar historic SI es mostra (mentre es reben linies, es un ús actiu)»*):
+// **«In use» means the sky is talking or someone is looking at it** (1.0.15 and 1.0.16, the owner: *«the GPS icon in the bar only when the GPS
+// is in use»* and *«When the system reads nmea to save history YES it is shown (while lines are being received, it is an active use)»*):
 // the icon of the strip is not a sign that the module has current —the clock of the sky turns it on at the boot and keeps it on—, it is
 // a sign that the receiver is **working for someone**:
 //
-//   · **les frases que arriben**: mentre el cable sent NMEA el receptor està fent la seva feina, i això és el que l'amo vol veure a la
-//     franja, tant si el que les llegeix és una pàgina com si és el registre de la targeta;
-//   · **una pàgina que ha demanat la posició o el cel fa menys de cinc segons**: el servei s'està fent servir encara que el cel estigui
-//     quiet, que és el que ha de veure una persona que acaba d'obrir la pàgina (docs/30, docs/50).
+//   · **the sentences that arrive**: while the wire hears NMEA the receiver is doing its job, and that is what the owner wants to see in the
+//     band, whether what reads them is a page or the log of the card;
+//   · **a page that has asked for the position or the sky less than five seconds ago**: the service is being used even if the sky is
+//     quiet, which is what a person who has just opened the page must see (docs/30, docs/50).
 //
-// **I la clau del panell mana sobre tot això** (1.0.16): amb el tallafoc tancat la marca és fosca encara que el mòdul tingui corrent pel
-// rellotge del cel i les frases segueixin arribant —el rellotge és del sistema i no és el servei que la clau obre, i una icona encesa amb
-// la clau apagada seria la mateixa mentida que l'amo va veure amb la runa del Bluetooth (docs/30, docs/50).
+// **And the key of the panel rules over all this** (1.0.16): with the firewall closed the mark is dark even if the module has current for the
+// clock of the sky and the sentences keep arriving —the clock is the system's and is not the service the key opens, and an icon lit with
+// the key off would be the same lie the owner saw with the rubble of Bluetooth (docs/30, docs/50).
 bool in_use() {
   if (!g_on || !cfg::gps_on()) return false;
   if (g_asked_ms >= 0 && (mono_ms() - g_asked_ms) <= kUseWindowMs) return true;
@@ -206,15 +206,15 @@ bool turn_on() {
   return true;
 }
 
-// **Una persona l'ha apagat** (0.192.90): `turn_off` és la porta de Lua i del commutador, o sigui que el vigilant no el torna a
-// encendre; el tancament que fa el vigilant és `the_wire_gone`, que deixa `wanted` com estava (docs/30, docs/50).
+// **A person has turned it off** (0.192.90): `turn_off` is the door of Lua and of the switch, so the watchdog does not turn it back
+// on; the close the watchdog makes is `the_wire_gone`, which leaves `wanted` as it was (docs/30, docs/50).
 bool turn_off() {
   if (g_gps == nullptr) return false;
   g_wanted = false;
   return the_wire_gone();
 }
 
-// **Tancar el cable i tornar-lo a provar després**: el que fa el vigilant quan el mòdul calla, sense dir que la persona l'hagi apagat
+// **Closing the wire and trying it again later**: what the watchdog does when the module goes quiet, without saying the person has turned it off
 // (docs/50).
 bool the_wire_gone() {
   if (g_gps == nullptr) return false;
@@ -226,13 +226,13 @@ bool the_wire_gone() {
   return was;
 }
 
-// **El registre de la posició** (1.0.9): la línia que va a la targeta s'escriu abaix, i el torn també la fa quan el receptor és encès
+// **The log of the position** (1.0.9): the line that goes to the card is written below, and the turn makes it too when the receiver is on
 // i no hi ha cap app preguntant (1.0.12, docs/30, docs/50).
 void note_the_position(const hal::GpsFix& fix);
 
-// **El torn**: llegir el que hi hagi i creure l'hora si la persona ho ha demanat. **No espera res del cel** —si no hi ha cap frase
-// nova, el que es queda és el que ja se sabia— i no diu res al registre a cada volta, perquè un receptor que parla cada segon
-// ompliria el registre de dues mil línies per hora (docs/30, docs/50).
+// **The turn**: read whatever there is and believe the time if the person has asked for it. **It waits for nothing from the sky** —if there is no new
+// sentence, what stays is what was already known— and it says nothing in the log at every round, because a receiver that talks every second
+// would fill the log with two thousand lines an hour (docs/30, docs/50).
 void poll() {
   if (g_gps == nullptr) return;
   watch_the_wire();
@@ -240,11 +240,11 @@ void poll() {
   meter::Scope scope(meter::kGpsPoll);
   hal::GpsFix fresh = g_fix;
   if (g_gps->poll(fresh)) {
-    // **Les frases i els errors els compta el driver** (0.192.63): qui llegeix el cable és qui sap què ha arribat i què s'ha
-    // perdut, i el nucli només hi afegeix el que sap ell —quant fa de l'última posició (docs/30, docs/50).
+    // **The sentences and the errors are counted by the driver** (0.192.63): who reads the wire is who knows what has arrived and what has been
+    // lost, and the kernel only adds what it knows —how long since the last position (docs/30, docs/50).
     g_fix = fresh;
-    // **Una frase que ha arribat és el cable lligat**: el comptador el porten les frases i no les preguntes, o sigui que si creix és que
-    // el mòdul parla (0.192.90, docs/50).
+    // **A sentence that has arrived is the wire tied**: the counter is kept by the sentences and not by the questions, so if it grows it is that
+    // the module speaks (0.192.90, docs/50).
     if (fresh.sentences != g_heard_sentences) {
       g_heard_sentences = fresh.sentences;
       g_heard_ms = mono_ms();
@@ -257,36 +257,36 @@ void poll() {
   } else if (g_last_fix_ms >= 0) {
     g_fix.ms_since_a_fix = static_cast<uint32_t>(mono_ms() - g_last_fix_ms);
   }
-  // **I la targeta s'escriu aquí, amb el mòdul encès i ningú preguntant** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en
-  // segon pla (el sistema rebent linies nemea i guardant-lo a l'SD)»*): el registre era la porta d'una app i ara és el del sistema, o
-  // sigui que una placa que va amb el mapa obert apunta el camí igual; el duplicat el treu la pròpia funció (docs/30, docs/50, docs/70).
+  // **And the card is written here, with the module on and nobody asking** (1.0.12, the owner: *«Make the GPS be able to keep working in
+  // the background (the system receiving nmea lines and saving it to the SD)»*): the log was the door of an app and now it is the system's, so
+  // a board that runs with the map open records the path just the same; the duplicate is removed by the function itself (docs/30, docs/50, docs/70).
   note_the_position(g_fix);
 }
 
-// **El registre de la posició, que és del sistema i no d'una app** (1.0.9, l'amo: *«Les coordenades obtingudes pel GPS s'han de
-// guardar al SD amb l'hora. Això ho ha de fer el sistema no una app. Es passiu, no fa crides al GPS, quan qualsevol app demana el
-// GPS el sistema aprofita per obtenir la posició i guardar-la junt amb l'hora en un log de text a l'SD, abans d'enviar-ho a l'app
-// lua»*): the line is written here —in the one door every app asks through— and **before the answer leaves**, o sigui que el que
-// una app llegeix i el que la targeta té no poden discrepar. **Una línia per posició i no una per pregunta**: the same place asked
+// **The log of the position, which is the system's and not an app's** (1.0.9, the owner: *«The coordinates obtained by the GPS have to
+// be saved to the SD with the time. The system has to do this, not an app. It is passive, it makes no calls to the GPS, when any app asks for the
+// GPS the system takes the chance to obtain the position and save it together with the time in a text log on the SD, before sending it to the app
+// lua»*): the line is written here —in the one door every app asks through— and **before the answer leaves**, so what
+// an app reads and what the card has cannot disagree. **One line per position and not one per question**: the same place asked
 // twice is the same place, and a log that grows with the clock instead of with the journey is a log nobody can read (docs/30,
 // docs/50, docs/70).
 const char kThePositionLog[] = "/sd/logs/gps.log";
-// **Una posició que no s'ha mogut no és una posició nova** (1.0.17, l'amo: *«el log del gps no pot tenir entrades repetides, si no
-// s'ha mogut la posició no es fa registre, només es grava quan la coordenada canvia»*). La igualtat exacta no n'hi havia prou: el
-// receptor té soroll propi —centímetres a l'aire lliure, metres en un carrer, i la placa quieta igual— i cada arrodoniment dona un
-// `*_e7` diferent, o sigui que una tarda quieta deixava set-centes línies del mateix lloc (mesurat a l'emulador: 739 línies per 207
-// posicions). El que es compara és **la distància i no la igualtat**: mil·lèsimes de mil·lèsima de grau, que són uns onze metres de
-// nord a sud i uns vuit d'est a oest per aquí, és el terra de soroll que no mereix una línia (docs/30, docs/50, docs/70).
+// **A position that has not moved is not a new position** (1.0.17, the owner: *«the gps log cannot have repeated entries, if it has not
+// moved the position is not logged, it is only saved when the coordinate changes»*). Exact equality was not enough: the
+// receiver has its own noise —centimetres in the open air, metres in a street, and the board still the same— and every rounding gives a
+// different `*_e7`, so a quiet afternoon left seven hundred lines of the same place (measured on the emulator: 739 lines for 207
+// positions). What is compared is **the distance and not the equality**: thousandths of a thousandth of a degree, which are about eleven metres from
+// north to south and about eight from east to west around here, is the noise floor that does not deserve a line (docs/30, docs/50, docs/70).
 const int32_t kMovedE7 = 1000;
-// L'última que s'ha desat, en la memòria i no al disc: el fitxer només es llegeix quan la placa arrenca, i el que es compara és
-// el que s'ha escrit en aquesta encesa (docs/75).
+// The last one saved, in memory and not on disk: the file is only read when the board boots, and what is compared is
+// what has been written in this boot (docs/75).
 bool g_position_saved = false;
 int32_t g_position_lat_e7 = 0;
 int32_t g_position_lon_e7 = 0;
 
-// **L'última línia del registre, llegida una vegada a l'arrencada** (1.0.9): after a restart the first fix of a place is the same place
-// the card already ends with, i una línia que ja hi era no s'hi torna a posar. Es llegeixen els últims noranta-sis bytes i no el fitxer:
-// un registre de mesos no s'ha de llegir sencer per una línia (docs/70, docs/75).
+// **The last line of the log, read once at boot** (1.0.9): after a restart the first fix of a place is the same place
+// the card already ends with, and a line that was already there is not put there again. The last ninety-six bytes are read and not the file:
+// a log of months must not be read whole for one line (docs/70, docs/75).
 void read_the_last_position(hal::IStorage* storage, const char* rel) {
   hal::Stat info;
   if (!storage->stat(rel, info) || info.size == 0) return;
@@ -308,7 +308,7 @@ void read_the_last_position(hal::IStorage* storage, const char* rel) {
   if (n == 0 || n >= sizeof(text)) return;
   memcpy(text, buf + start, n);
   text[n] = '\0';
-  // La línia es `<hora> <latitud> <longitud> <satellits>`: el que es compara son els dos numeros del mig.
+  // The line is `<hora> <latitud> <longitud> <satellits>`: what is compared are the two numbers in the middle.
   char* first = strchr(text, ' ');
   if (first == nullptr) return;
   char* after_lat = nullptr;
@@ -335,8 +335,8 @@ void note_the_position(const hal::GpsFix& fix) {
   if (!vfs::resolve(kThePositionLog, storage, rel, sizeof(rel)) || storage == nullptr) return;
   hal::FileSlot slot;
   if (!storage->open(rel, hal::OpenMode::kAppend, slot)) return;
-  // **L'hora és la de la placa**, que és la que el cel ha posat si la persona ho va demanar: una línia amb l'època en segons la
-  // converteix `time.date` d'una app, i una placa sense hora diu un guió abans que un zero que sembla el 1970 (docs/30, docs/60).
+  // **The time is the board's**, which is the one the sky has set if the person asked for it: a line with the epoch in seconds that
+  // `time.date` of an app converts, and a board without a time says a dash rather than a zero that looks like 1970 (docs/30, docs/60).
   int64_t epoch_s = 0;
   if (hal::IClock* clock = hal::platform().clock()) epoch_s = clock->epoch_ms() / 1000;
   char when[24];
@@ -345,9 +345,9 @@ void note_the_position(const hal::GpsFix& fix) {
   } else {
     snprintf(when, sizeof(when), "-");
   }
-  // **Els graus amb set decimals**, que és la precisió amb què el receptor els dona: `41.3874000 2.1700500`. **El signe va
-  // amb els graus i el valor absolut es fa una vegada**: `int32_t` és un `long` en aquest xip, o sigui que el format es diu amb
-  // el que és i no amb el que sembla (docs/50, docs/80).
+  // **The degrees with seven decimals**, which is the precision with which the receiver gives them: `41.3874000 2.1700500`. **The sign goes
+  // with the degrees and the absolute value is taken once**: `int32_t` is a `long` on this chip, so the format is named with
+  // what it is and not with what it looks like (docs/50, docs/80).
   const int32_t lat = (fix.lat_e7 < 0) ? -fix.lat_e7 : fix.lat_e7;
   const int32_t lon = (fix.lon_e7 < 0) ? -fix.lon_e7 : fix.lon_e7;
   char line[96];
@@ -366,16 +366,16 @@ void note_the_position(const hal::GpsFix& fix) {
 }
 
 bool fix(hal::GpsFix& out) {
-  // **El tallafoc del panell** (1.0.16, l'amo: *«Aquests botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»*):
-  // with the receiver's key off, no page reads the sky —not even when the module is powered for the clock of the sky—, i la resposta és
-  // «no hi ha res» i no una posició d'abans (docs/30, docs/50).
+  // **The firewall of the panel** (1.0.16, the owner: *«These buttons are firewalls, if they are not ON, no app can use the services»*):
+  // with the receiver's key off, no page reads the sky —not even when the module is powered for the clock of the sky—, and the answer is
+  // «there is nothing» and not a position from before (docs/30, docs/50).
   if (!cfg::gps_on()) {
     out = hal::GpsFix{};
     return false;
   }
-  // **Abans de la resposta i no després** (1.0.9): the card has the position the moment the app does, i una app que llegeix el
-  // registre tot seguit el troba al dia (docs/30, docs/50). **I queda dit que algú mira el cel** (1.0.15): aquesta és la porta que
-  // tota app fa servir, o sigui que és el moment de dir-ho (docs/30, docs/50).
+  // **Before the answer and not after** (1.0.9): the card has the position the moment the app does, and an app that reads the
+  // log straight away finds it up to date (docs/30, docs/50). **And it is left said that someone is looking at the sky** (1.0.15): this is the door that
+  // every app uses, so it is the moment to say it (docs/30, docs/50).
   g_asked_ms = mono_ms();
   note_the_position(g_fix);
   out = g_fix;
@@ -384,11 +384,11 @@ bool fix(hal::GpsFix& out) {
 
 const hal::GpsSatellite* satellites(uint8_t& count) {
   count = 0;
-  // **El tallafoc, igual que a `fix`** (1.0.16): el mapa del cel és una lectura del receptor i no una cosa que una pàgina pugui fer amb la
-  // clau apagada (docs/30, docs/50).
+  // **The firewall, just as in `fix`** (1.0.16): the sky map is a reading of the receiver and not something a page can do with the
+  // key off (docs/30, docs/50).
   if (!cfg::gps_on()) return nullptr;
-  // **El mapa del cel també és mirar-lo** (1.0.15): la pàgina del GPS demana els satèl·lits encara que la posició no canviï, o sigui que
-  // aquesta porta compta igual que la de `fix` (docs/30, docs/50).
+  // **The sky map is also looking at it** (1.0.15): the GPS page asks for the satellites even if the position does not change, so
+  // this door counts the same as the one of `fix` (docs/30, docs/50).
   g_asked_ms = mono_ms();
   if (g_gps == nullptr) return nullptr;
   return g_gps->satellites(count);
@@ -397,35 +397,35 @@ const hal::GpsSatellite* satellites(uint8_t& count) {
 bool caps(hal::GpsCaps& out) {
   if (g_gps == nullptr) return false;
   out = g_gps->caps();
-  // **El que una pàgina ha de saber és si el servei és obert a ella** (1.0.16): amb la clau del panell apagada, `powered` és fals encara que
-  // el mòdul tingui corrent pel rellotge del cel, perquè el que la pàgina llegeix és el tallafoc i no el rail (docs/30, docs/50).
+  // **What a page must know is whether the service is open to it** (1.0.16): with the key of the panel off, `powered` is false even if
+  // the module has current for the clock of the sky, because what the page reads is the firewall and not the rail (docs/30, docs/50).
   out.powered = g_on && cfg::gps_on();
   return true;
 }
 
 const char* last_error() { return (g_gps != nullptr) ? g_gps->last_error() : "this board does not look at the sky"; }
 
-// **Quan fa, i no quan**: el número que una pàgina ensenya és una edat —«fa vint segons»— i el que el sistema té a mà és una marca del
-// rellotge de funcionament, o sigui que la resta es fa aquí i la pàgina no ha de saber quan va arrencar la placa (docs/30, docs/60).
+// **How long ago, and not when**: the number a page shows is an age —«twenty seconds ago»— and what the system has at hand is a mark of the
+// uptime clock, so the subtraction is done here and the page must not know when the board booted (docs/30, docs/60).
 int64_t last_sync_ms() { return (g_sync_ms < 0) ? -1 : (mono_ms() - g_sync_ms); }
 
 int64_t last_shift_ms() { return g_shift_ms; }
 
-// **Les dues portes de Lua que el tallafoc obre i tanca** (1.0.16): són `cfg::set_gps_on`, o sigui el mateix commutador desat que el
-// botó de l'app, la clau del panell i `cfg gps on|off` —una sola porta per encendre el servei—, i contesten el que queda (docs/30, docs/50).
+// **The two doors of Lua that the firewall opens and closes** (1.0.16): they are `cfg::set_gps_on`, that is, the same saved switch as the
+// app's button, the key of the panel and `cfg gps on|off` —a single door to turn the service on—, and they answer what is left (docs/30, docs/50).
 bool open_the_service() { return cfg::set_gps_on(true); }
 bool close_the_service() { return cfg::set_gps_on(false); }
 
 bool boot(hal::IPlatform& platform) {
   g_gps = platform.gps();
-  // **El que Lua pot veure**: les portes i res més, i la taula absent quan la placa no té receptor —una crida que no hi és no és
-  // una crida que menteix (docs/30).
+  // **What Lua can see**: the doors and nothing else, and the table absent when the board has no receiver —a call that is not there is not
+  // a call that lies (docs/30).
   luabind::GpsOps ops = {};
   if (g_gps != nullptr) {
     ops.available = &available;
-    // **`gps.on` i `gps.off` són el tallafoc i no el rail** (1.0.16): una pàgina no pot encendre el receptor per sota de la clau del
-    // panell —això era el forat pel qual l'app del GPS s'encenia el mòdul tota sola—, o sigui que aquestes dues portes són `cfg::set_gps_on`
-    // com el botó i com la comanda, i el que contesten és el que queda (docs/30, docs/50).
+    // **`gps.on` and `gps.off` are the firewall and not the rail** (1.0.16): a page cannot turn the receiver on below the key of the
+    // panel —that was the hole through which the GPS app turned the module on by itself—, so these two doors are `cfg::set_gps_on`
+    // like the button and like the command, and what they answer is what is left (docs/30, docs/50).
     ops.on = &open_the_service;
     ops.off = &close_the_service;
     ops.powered = &powered;
@@ -438,9 +438,9 @@ bool boot(hal::IPlatform& platform) {
   }
   luabind::set_gps_ops(ops);
   if (g_gps == nullptr) return false;
-  // **I el que la targeta ja te es llegeix ara i no a cada pregunta** (1.0.9, l'amo: *«No guardis informacio duplicada. Si la posicio
-  // anterior es la mateix que ara, no la guardis»*): the last line of the log is the place the board left, o sigui que la primera
-  // posicio d'aquesta encesa no la torna a escriure si es la mateixa (docs/50, docs/70).
+  // **And what the card already has is read now and not at every question** (1.0.9, the owner: *«Do not save duplicated information. If the position
+  // from before is the same as now, do not save it»*): the last line of the log is the place the board left, so the first
+  // position of this boot is not written again if it is the same (docs/50, docs/70).
   {
     hal::IStorage* storage = nullptr;
     char rel[96];
@@ -448,9 +448,9 @@ bool boot(hal::IPlatform& platform) {
       read_the_last_position(storage, rel);
     }
   }
-  // **I si la persona va dir que el rellotge es creu el cel, el mòdul s'encén a l'arrencada** (0.192.63): una placa que ha de
-  // preguntar l'hora no ha d'esperar que algú obri una pàgina (docs/30, docs/60). **I el mateix si el commutador del receptor és
-  // encès** (1.0.12): el cel funciona en segon pla des del primer torn i no des que una app obre la pàgina (docs/30, docs/50).
+  // **And if the person said the clock believes the sky, the module is turned on at boot** (0.192.63): a board that has to
+  // ask the time must not wait for someone to open a page (docs/30, docs/60). **And the same if the switch of the receiver is
+  // on** (1.0.12): the sky works in the background from the first turn and not from when an app opens the page (docs/30, docs/50).
   if (cfg::gps_sync() || cfg::gps_on()) (void)turn_on();
   return true;
 }

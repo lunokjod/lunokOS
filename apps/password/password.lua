@@ -4,8 +4,8 @@
 --  A VAULT OF PASSWORDS: ONE ENCRYPTED FILE, ONE MASTER PASSWORD, AND FIVE
 --  FIELDS PER ENTRY —title, user, password, web and note—.
 --
---  **IT IS THE PASSWORD OF THE PAPER PROJECT (1.2.1) AND IT IS THE SAME APP** (the owner, 23/11: *«Farem la de password;
---  revisa el codi original a fons i fes-la igual»*): the same screens, the same words, the same five fields, the same file
+--  **IT IS THE PASSWORD OF THE PAPER PROJECT (1.2.1) AND IT IS THE SAME APP** (the owner, 23/11: *«We will do the password one;
+--  go through the original code in depth and make it the same»*): the same screens, the same words, the same five fields, the same file
 --  format —a vault written by the Paper opens here and the other way round— and the same four doors of the system, with
 --  `paperos.crypto` become `crypto` and `paperos.storage` become the one tree of `fs` (`docs/45`).
 --
@@ -278,8 +278,8 @@ local function apply()
 end
 
 -- **A screen is given back before the next one is built, and giving back the page gives back its whole tree**
--- (`ui::release_slot`: a child whose father is gone could never be composed), o sigui que les files de la llista, els botons
--- i les caixes se'n van d'una mà i aquesta app no ha de guardar cap llista de controls per tornar-los (docs/30, docs/90).
+-- (`ui::release_slot`: a child whose father is gone could never be composed), so the rows of the list, the buttons
+-- and the boxes go in one go and this app must keep no list of controls to give them back (docs/30, docs/90).
 local function clear_screen()
   if page ~= nil then page:release() end
   page = nil
@@ -301,10 +301,10 @@ local function new_page()
   content.padding = kMargin
   content.gap = 6
 
-  -- **La barra del sistema no es reserva** (0.190.258): `ui.caps()` diu que la vista d'una app comença a la fila 48
-  -- —`view y` és 48 i l'alçada és 912—, o sigui que el canvas de l'app ja és sota la barra i el marge de dotze és tot el
-  -- que hi ha d'haver a sobre del primer control. `files` hi posava una fila de barra sencera i quedava quaranta-set píxels
-  -- d'aire que ningú no havia demanat (mesurat a l'emulador, 23/11).
+  -- **The system bar is not reserved** (0.190.258): `ui.caps()` says that the view of an app starts at row 48
+  -- —`view y` is 48 and the height is 912—, so the canvas of the app is already under the bar and the margin of twelve is all
+  -- there has to be above the first control. `files` put a whole bar row there and forty-seven pixels of air were left
+  -- that nobody had asked for (measured on the emulator, 23/11).
   page:add(content)
   ui.root():add(page)
 
@@ -403,8 +403,8 @@ local function add_row(the_list, width, index)
 
   local mine = rows
 
-  -- **El retall el fa el label** (`docs/30`: una línia que no hi cap s'acaba amb `...`), o sigui que aquí no es torna a
-  -- tallar: dos talls són dos punts suspensius i un títol que semblava més llarg del que és.
+  -- **The cutting is done by the label** (`docs/30`: a line that does not fit ends with `...`), so here it is not cut
+  -- again: two cuts are two ellipses and a title that looked longer than it is.
   a_word(row, width - 12, vault.label(e), kTitleScale, 'left')
 
   local under = a_word(row, width - 12, vault.subtitle(e), kSmallScale, 'left')
@@ -497,9 +497,9 @@ show_entry = function()
     top.gap = kMargin
     content:add(top)
     local half = (inner - kMargin) // 2
-    -- **Aquestes dues funcions ja corren fora del `on_click` del botó** —`a_button` les posa a `pending`, que el bucle
-    -- executa al torn següent—, o sigui que poden tornar a fer la pàgina elles mateixes: un salt més seria una passada
-    -- sencera de pintura per una paraula (docs/30, docs/90).
+    -- **These two functions already run outside the `on_click` of the button** —`a_button` puts them in `pending`, which the
+    -- loop runs on the next turn—, so they can build the page again themselves: one more jump would be a whole pass
+    -- of paint for one word (docs/30, docs/90).
     a_button(top, half, 'Back', function() leave_to('list') end)
     a_button(top, half, reveal and 'Hide' or 'Show', function()
       reveal = not reveal
@@ -614,10 +614,10 @@ end
 --- The guard is HERE and in front of the three things that would write —New, Edit and Delete— because a vault that is not
 --- on the card must not be changed in any way, and a screen that hides a button is a screen whose rule lives in the button.
 local function can_change()
-  -- **La pregunta es fa al fitxer i no al número que es va llegir a l'obrir** (0.190.258): una targeta que surt del lector
-  -- a mig camí és `editable()` que ho diu, i la barra ho ha de dir també el cop següent. El vell comprovava el seu propi
-  -- `readOnly` i la targeta que marxava només es veia al `save()`, que refusava DESPRÉS que l'entrada hagués sortit de la
-  -- memòria (docs/45, docs/70).
+  -- **The question is asked to the file and not to the number that was read when opening** (0.190.258): a card that leaves the reader
+  -- halfway is `editable()` saying so, and the bar has to say it on the next copy too. The old one checked its own
+  -- `readOnly` and the card that went away was only seen in `save()`, which refused AFTER the entry had left the
+  -- memory (docs/45, docs/70).
   read_only = not vault.editable(state)
 
   if not read_only then return true end
@@ -656,9 +656,9 @@ submit_lock = function()
 
   if screen ~= 'new' then return end
 
-  -- **El botó `Create` no gasta la contrasenya mestra si el vault no pot existir** (the old `Password.md`: *«el botó `Create`
-  -- no fa res i diu el motiu»*): preguntar-la dues vegades per a un fitxer que no es pot escriure és un minut de la persona
-  -- i una frase que no espera. Les dues regles són les de `vault.create()`, i allà es tornen a comprovar (docs/45, docs/70).
+  -- **The `Create` button does not spend the master password if the vault cannot exist** (the old `Password.md`: *«the `Create`
+  -- button does nothing and says the reason»*): asking for it twice for a file that cannot be written is a minute of the person
+  -- and a sentence that is not expected. The two rules are those of `vault.create()`, and there they are checked again (docs/45, docs/70).
   if first == nil and not vault.card() then
     warn('a vault is kept on the memory card and nowhere else: put one in first')
     show_lock()
@@ -818,8 +818,8 @@ save_edit = function()
 
   if vault.is_empty(edit) then
     warn('an entry with nothing in it is not saved')
-    -- **La línia del motiu és un control de la pàgina**: una pàgina que no es torna a fer no la pot ensenyar, i el formulari
-    -- és l'únic que s'escriu sobre si mateix per no perdre el cursor (docs/30).
+    -- **The reason line is a control of the page**: a page that is not built again cannot show it, and the form
+    -- is the only one that writes over itself so as not to lose the cursor (docs/30).
     show_form(true)
     return
   end

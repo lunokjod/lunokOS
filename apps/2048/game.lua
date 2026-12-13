@@ -69,24 +69,24 @@ local kTitle = scale_for(57)
 -- shaky finger (docs/30).
 local kSwipePx = 30
 
--- **EL TAULELL NO ES REPINTA MAI** (0.189.7): a move touches **only the cells whose number changed** —the ones that
+-- **THE BOARD IS NEVER REPAINTED** (0.189.7): a move touches **only the cells whose number changed** —the ones that
 -- emptied are cleared first and the ones with a tile are painted after— and the rest of the board, its paper and its
 -- frames stay exactly where they are on the glass. The paper of a box travels with the box, which is what stops a cell
 -- that emptied from keeping the ink of the tile it had; there is no pass over the whole board and none over the air
 -- between the strip and the bottom (docs/30, docs/45).
---   - **`kPageMode`, la pàgina nada de zero**: the whole glass in **one** paint of sixteen greys, when an app opens or the
+--   - **`kPageMode`, the page made from zero**: the whole glass in **one** paint of sixteen greys, when an app opens or the
 --     system gives it another view. One paint and not seven: the page is marked as one box before anything is drawn on it,
 --     because sixteen cells, three labels and a button are disjoint boxes (measured on the board, seven passes for the
 --     first page of this game).
---   - **`kStripMode`, la tira d'un moviment, i NO parpelleja** (`gld16`): the score is two inks and the button is a face
+--   - **`kStripMode`, the strip of a move, and it does NOT blink** (`gld16`): the score is two inks and the button is a face
 --     with a word on it, and a pass that lands on the level and leaves two of sixteen is enough for both. `du` is faster
 --     and it is **too little**: it keeps five of sixteen of the ink it finds, so the digit that was there and the frame of
 --     the button that was pressed would stay on the paper (docs/50).
---   - **`kClearMode`, la casella que s'ha buidat, i és la que neteja** (`gl16`): a tile is fourteen steps of darkness and a
+--   - **`kClearMode`, the cell that has emptied, and it is the one that cleans** (`gl16`): a tile is fourteen steps of darkness and a
 --     cell that empties has to come out paper, which is what the sixteen levels of this pass do and what `gld16` does not
 --     (it leaves two of sixteen, and two of sixteen of a black tile is a grey square where a cell was). It is the pass of
 --     **that cell** and of no other.
---   - **`kTileMode`, el cuadrat que arriba, i NO parpelleja** (`gld16`): a tile is a filled box with a number on it over paper
+--   - **`kTileMode`, the square that arrives, and it does NOT blink** (`gld16`): a tile is a filled box with a number on it over paper
 --     or over the tile before it, and sixteen levels that land on the level are the whole of what it needs. The blink of
 --     `gl16` was for a cell that had to be emptied, and a tile that arrives has nothing to empty (docs/50).
 local kPageMode = 'gl16'
@@ -95,10 +95,10 @@ local kClearMode = 'gl16'
 local kTileMode = 'gld16'
 
 local board = {}                -- N*N exponents: 0 is an empty cell
--- **El tauler tal com és al vidre** (0.189.7): the cells that changed are the diff between this and `board`, and a cell
+-- **The board as it is on the glass** (0.189.7): the cells that changed are the diff between this and `board`, and a cell
 -- that is empty now and had a tile is one of them —the one that has to be cleared before the next tile is painted—.
 local before = {}
--- **Si la pàgina de l'app ja és al vidre** (0.189.7): until `paintPage` has put the interface up there is nothing to diff
+-- **Whether the page of the app is on the glass already** (0.189.7): until `paintPage` has put the interface up there is nothing to diff
 -- against, and a new game at boot would paint the cells of a board nobody has seen yet (docs/30).
 local pageUp = false
 local score = 0
@@ -300,7 +300,7 @@ local function save()
 
   if written == nil then
     canSave = false
-    -- **El codi i no la taula** (0.190.24): `fs.write` answers `nil, {code = ..., message = ...}` and this line said
+    -- **The code and not the table** (0.190.24): `fs.write` answers `nil, {code = ..., message = ...}` and this line said
     -- `Could not save: table 0x…`, which is what a person read on the glass: the error was in front of him and it said
     -- nothing (docs/30).
     local said = (type(reason) == 'table') and (reason.code or reason.message) or reason
@@ -423,7 +423,7 @@ local function stripText()
   return 'Score ' .. tostring(score)
 end
 
--- **La màxima, amb el dia que es va fer** (0.189.4), in the small size under the score: `Best 344 - 2026-11-14`. A day
+-- **The best, with the day it was made** (0.189.4), in the small size under the score: `Best 344 - 2026-11-14`. A day
 -- that is not known —the clock of a board that has never been set— is not written as a date, because a 1970 says
 -- nothing and a line of four digits says less than nothing.
 local function bestText()
@@ -444,7 +444,7 @@ local function paintStrip()
   -- **The New is a button of the system and not a frame this file paints** (the rule of the project: the control
   -- that exists is the one that is used, and the paper's hand-painted one was there because its launcher was the
   -- panel's). The system paints it, measures its word, takes the old ink away when the word changes and knows how a
-  -- button looks when a finger is on it (docs/30, docs/45). **I no pregunta res** (0.189.4): the word is «New» and
+  -- button looks when a finger is on it (docs/30, docs/45). **And it asks nothing** (0.189.4): the word is «New» and
   -- pressing it starts a game, because a game thrown away by accident is a game nobody gets back either way —the save
   -- of the move before is what comes back— and two taps for one wish is a button that doubts.
   if the_button ~= nil then the_button.title = 'New' end
@@ -487,7 +487,7 @@ end
 -- **THE PAGE IS BUILT FROM SCRATCH IN ONE PLACE** (0.186.0): the paper, the board, the digits and the line, and the
 -- system asks every control it covered to draw again when the paper is laid (that is what 0.186.0 put in
 -- `ui::clear`, and it is the rule of a hole in the page), so the New button and the score come back with the page
--- instead of staying off the glass when the view changes height and nothing of them moves —«el botó new desapareix»—.
+-- instead of staying off the glass when the view changes height and nothing of them moves —«the new button disappears»—.
 -- **And the page is ONE box** (0.189.4): `ui.clear` of a page the system has already handed white is free —it adds no
 -- box at all (0.168.0)— so the sixteen cells, the two labels and the button were **seven disjoint boxes and seven
 -- passes** for one page; the whole view is marked here, in the page's own quality, and everything drawn after it falls
@@ -500,7 +500,7 @@ local function paintPage()
   paintFooter()
   ui.present(kPageMode)
   waitForTheInk()
-  -- **I el vidre i el tauler són la mateixa cosa a partir d'aquí** (0.189.7): the diff of a move is measured against the
+  -- **And the glass and the board are the same thing from here on** (0.189.7): the diff of a move is measured against the
   -- board that is **on the glass**, and after a page the two are the same one —sixteen cells, a score, a best, a foot—, so
   -- no cell is painted twice and the page that has just gone up is not repainted by the first move (docs/30, docs/45).
   for i = 1, N * N do before[i] = board[i] end
@@ -508,12 +508,12 @@ local function paintPage()
 end
 
 local function markChanges(footerChanged)
-  -- **Res abans que la pàgina sigui al vidre** (0.189.7): a new game at boot builds the sixteen cells before `paintPage` is
+  -- **Nothing before the page is on the glass** (0.189.7): a new game at boot builds the sixteen cells before `paintPage` is
   -- called, and a diff there would be fourteen empty cells painted on a glass nobody has seen followed by the page itself.
   -- The page is what paints the first board, and it is one pass (docs/30, docs/50).
   if not pageUp then return end
 
-  -- **LA TIRA, I RES MÉS DE DALT** (0.189.5): the score, the best and the face of the button are three boxes that touch —the
+  -- **THE STRIP, AND NOTHING ELSE ABOVE** (0.189.5): the score, the best and the face of the button are three boxes that touch —the
   -- score's frame ends where the button begins— so they go up in **one** paint, without blinking, and the button is marked
   -- on every move because the pass of a press leaves its own ink behind and a frame that keeps it is a button that looks
   -- held down (docs/30, docs/50).
@@ -522,7 +522,7 @@ local function markChanges(footerChanged)
   ui.present(kStripMode)
   waitForTheInk()
 
-  -- **PRIMER LES CASELLES QUE ARA SÓN BUIES** (0.189.7): a cell that had a tile and has none is paper and its frame,
+  -- **FIRST THE CELLS THAT ARE EMPTY NOW** (0.189.7): a cell that had a tile and has none is paper and its frame,
   -- and it is cleared **before** anything else is painted —the tile that lands there next is a box of its own and the
   -- two are painted in that order—. That is the paper of the box travelling with the box, which is what stops the ink of
   -- the tile that left from staying inside the frame (docs/30, docs/45).
@@ -544,8 +544,8 @@ local function markChanges(footerChanged)
     waitForTheInk()
   end
 
-  -- **I DESPRÉS ELS CUADRATS AMB NÚMERO, NOMÉS ELS QUE HAN CANVIAT**: a cell whose number is the same one it had is on the
-  -- glass already, and asking for it is ink for nothing. **El tauler no es repinta mai**: no box of this file covers the
+  -- **AND THEN THE SQUARES WITH A NUMBER, ONLY THE ONES THAT HAVE CHANGED**: a cell whose number is the same one it had is on the
+  -- glass already, and asking for it is ink for nothing. **The board is never repainted**: no box of this file covers the
   -- sixteen cells, and the air between them does not travel (docs/30, docs/50).
   local painted = false
 
@@ -565,7 +565,7 @@ local function markChanges(footerChanged)
     waitForTheInk()
   end
 
-  -- **I la línia del peu, només quan diu una altra cosa**: one box, one pass, in the quality that **cleans**, because a
+  -- **And the line of the foot, only when it says something else**: one box, one pass, in the quality that **cleans**, because a
   -- message that changes is words that have to go away and not only arrive —`gld16` would leave two of sixteen of the
   -- sentence before (docs/30, docs/50).
   if footerChanged then
@@ -588,7 +588,7 @@ end
 local function play(dr, dc)
   if over then return false end
 
-  -- **El tauler tal com és al vidre, abans de moure'l**: the diff of this copy is what the move paints, and it is taken
+  -- **The board as it is on the glass, before moving it**: the diff of this copy is what the move paints, and it is taken
   -- here because `move` walks the board in place (0.189.7, docs/30).
   for i = 1, N * N do before[i] = board[i] end
 
@@ -599,7 +599,7 @@ local function play(dr, dc)
 
   score = score + earn
 
-  -- **LA MÀXIMA ES GUARDA AMB EL DIA QUE ES VA FER** (0.189.4): the day is the person's own clock (`time.date`, which
+  -- **THE BEST IS KEPT WITH THE DAY IT WAS MADE** (0.189.4): the day is the person's own clock (`time.date`, which
   -- carries the offset and the daylight saving of the settings), and it is written once —the move that passes the best—
   -- and not on every move, because a date that moves says nothing. A clock that has never been set gives a year of
   -- 1970, and a day that is not known is not written (docs/30, docs/45).
@@ -626,13 +626,13 @@ local function play(dr, dc)
 
   if over then console.print('[2048] no moves left, score=' .. score) end
 
-  -- **El marcador, les caselles que han canviat i el peu només si diu una altra cosa**: no passada pel tauler sencer.
+  -- **The score, the cells that have changed and the foot only if it says something else**: no pass over the whole board.
   markChanges((over ~= wasOver) or (won ~= wasWon))
 
   return true
 end
 
--- A NEW GAME: the score digits, the board and the button. **La màxima no es toca**: it is the best of this board and
+-- A NEW GAME: the score digits, the board and the button. **The best is not touched**: it is the best of this board and
 -- survives every new game, which is what it is for (0.189.4).
 local function newGame()
   -- **A new game is a board whose cells all changed**, so the copy is the one of the game before: the cells that had a
@@ -739,7 +739,7 @@ end
 
 -- ------------------------------------------------------------------------------- the input
 
--- **Un toc al New és una partida nova i prou** (0.189.4): there is no second question and no second word. The save of
+-- **A tap on New is a new game and that is it** (0.189.4): there is no second question and no second word. The save of
 -- the move before is what a person gets back if the tap was a mistake, and the best score survives the new game.
 local function tapAt(x, y)
   if (x >= btnX) and (x < btnX + btnW) and (y >= btnY) and (y < btnY + BtnH) then
@@ -761,16 +761,16 @@ local function swipe(dx, dy)
 end
 
 -- **LEFT AND RIGHT ARE ALSO ON THE TWO SIDE KEYS** (the paper's design): the panel has three keys and the game
--- has four directions, so the finger is the real input. **Les tecles es demanen a la cua** (0.181.2): `button.subscribe` is
+-- has four directions, so the finger is the real input. **The keys are asked from the queue** (0.181.2): `button.subscribe` is
 -- the queue of the system and the game hears the side keys **even though the page has a button** —the dial used to take them
 -- before the hook could see them—; the centre is left to the system on purpose, which is what the button of a new game is
 -- for (docs/30). The place in the queue is given back by the system when the app ends.
 button.subscribe(function(event)
   if event.kind ~= 'press' then return end
 
-  -- **La tecla lateral es diu `up` i `down` a la Paper** i `left`/`right` en una placa que les tingui al costat: el nom és
-  -- el lloc on és la tecla i no el número, i el joc dona el mateix a les dues parelles —la de dalt és la columna d'anar
-  -- enrere i la de baix la d'anar endavant, el mateix ordre que el dial— (docs/30, docs/50).
+  -- **The side key is called `up` and `down` on the Paper** and `left`/`right` on a board that has them on the side: the name is
+  -- the place where the key is and not the number, and the game gives the same to both pairs —the upper one is the column of going
+  -- back and the lower one the one of going forward, the same order as the dial— (docs/30, docs/50).
   if event.spot == 'left' or event.spot == 'up' then
     play(0, -1)
   elseif event.spot == 'right' or event.spot == 'down' then
@@ -782,16 +782,16 @@ end)
 
 -- **A board with no glass says so and leaves**: `ui.caps()` is `nil` there, and an app that indexes it is a Lua error
 -- in the console instead of a sentence a person can read (the same door `home_eink` uses, docs/40).
--- **AQUESTA APP NO TÉ SESSIÓ `state`, I ÉS UNA DECISIÓ I NO UN OBLIT** (0.189.52, docs/30 i docs/45 §5 bis): the sixteen cells
--- are the partida —**dada de l'app**, que la norma de docs/30 deixa fora del bloc—, and the only control of the page is the
+-- **THIS APP HAS NO `state` SESSION, AND IT IS A DECISION AND NOT AN OVERSIGHT** (0.189.52, docs/30 and docs/45 §5 bis): the sixteen cells
+-- are the game —**app data**, which the rule of docs/30 leaves out of the block—, and the only control of the page is the
 -- button of a new game, which is `focusable = false` on purpose (the centre of this panel is the way out of an app). Without
 -- a ring and without a page, a block would be a kilobyte saying nothing.
 
--- **Els tres tocs del vidre són d'aquest joc i no del sistema** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake
--- i qualsevol joc que no el tingui desactivat»*). Un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del sistema
--- que tanqui la partida al mig; el gest queda a la cua i aquest bucle el deixa caure, perquè només mira `tap` i `drag`. **I tornar
--- enrere no es perd**: les tres premsades de la tecla del mig són un altre camí i no les toca ningú, i quan l'app s'acaba el
--- sistema recupera els tres tocs sol (docs/30, docs/46).
+-- **The three taps of the glass belong to this game and not to the system** (0.190.254, the owner: *«disable the 3 taps on Tetris, Snake
+-- and any game that does not have them disabled»*). A game reads every tap, that is, the third cannot be a system order
+-- that closes the game in the middle; the gesture stays in the queue and this loop drops it, because it only looks at `tap` and `drag`. **And going
+-- back is not lost**: the three presses of the middle key are another road and nobody touches them, and when the app ends the
+-- system takes the three taps back by itself (docs/30, docs/46).
 if (touch.triple_tap_close ~= nil) then touch.triple_tap_close(false) end
 
 W, H = ui.caps().width, ui.caps().height

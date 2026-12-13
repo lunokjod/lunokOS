@@ -1,5 +1,5 @@
-// **La càmera del sistema** (1.1.0): qui la té oberta, quanta estona, i quan s'adorm. El HAL només sap fer un fotograma; el
-// que decideix quan es demana, qui pot demanar-lo i com no buidar la cel·la és d'aquí (docs/30, docs/47, docs/75).
+// **The system camera** (1.1.0): who has it open, for how long, and when it sleeps. The HAL only knows how to make a frame; the
+// one that decides when one is asked for, who can ask for it and how not to drain the cell is from here (docs/30, docs/47, docs/75).
 #ifndef LUNOK_KERNEL_CAMERA_H
 #define LUNOK_KERNEL_CAMERA_H
 
@@ -11,41 +11,41 @@
 namespace kernel {
 namespace camera {
 
-// Engega les portes de Lua i llegeix la placa una vegada. Idempotent.
+// Starts the Lua doors and reads the board once. Idempotent.
 void boot();
 
-// Si aquesta placa té càmera i el build la porta.
+// Whether this board has a camera and the build carries it.
 bool available();
 const char* sensor();
 bool ready();
 
-// **Obrir-la amb una mida i una qualitat** i deixar-la oberta. És el que fa el servei web abans del primer fotograma i el que
-// fa `camera.begin` des de Lua: el sensor triga i no s'obre a cada foto (docs/47).
+// **Open it with a size and a quality** and leave it open. It is what the web service does before the first frame and what
+// `camera.begin` does from Lua: the sensor takes time and does not open at every photo (docs/47).
 bool begin(hal::CameraSize size, uint8_t quality);
-// **Per què no s'ha obert**, quan no s'ha obert: el codi del driver i qui contesta al bus (1.1.5, docs/47). Buit si tot va bé.
+// **Why it did not open**, when it did not open: the driver code and who answers on the bus (1.1.5, docs/47). Empty if all is well.
 const char* why();
 bool is_open();
 hal::CameraSize size();
 uint8_t quality();
 
-// **Un fotograma cedit**, per al servei web: qui el demana l'ha de tornar amb `release()` encara que l'enviament falli.
+// **A handed-over frame**, for the web service: whoever asks for it has to give it back with `release()` even if the send fails.
 bool frame(hal::CameraFrame& out, uint32_t timeout_ms);
 void release();
 
 bool set(hal::CameraKnob knob, int32_t value);
 bool get(hal::CameraKnob knob, int32_t& value);
 bool flash(bool on);
-// Adormir el sensor ara (i no pas d'aquí a un minut).
+// Put the sensor to sleep now (and not in a minute).
 void sleep_now();
 
-// **El rellotge de la son** (1.1.0): el nucli ho crida a cada torn amb el mil·lisegon monotònic. Quan fa `idle_ms` que ningú
-// no demana res, el sensor s'apaga i la cel·la de 270 mAh no es buida mirant una paret (docs/47, docs/75).
+// **The sleep clock** (1.1.0): the kernel calls it at every turn with the monotonic millisecond. When nobody has asked
+// for anything for `idle_ms`, the sensor turns off and the 270 mAh cell does not drain staring at a wall (docs/47, docs/75).
 void tick(int64_t now_ms);
 void set_idle_ms(uint32_t ms);
 uint32_t idle_ms();
 bool asleep();
 
-// Quantes fotos s'han fet des del boot, que és el que `/status/` ensenya.
+// How many photos have been taken since boot, which is what `/status/` shows.
 uint32_t pictures();
 
 }  // namespace camera

@@ -1,5 +1,5 @@
 // Virtual filesystem: one root, a table of mounts, longest-prefix resolution.
-// See docs/70-sistema-de-fitxers.md.
+// See docs/70-file-system.md.
 #ifndef LUNOK_KERNEL_VFS_H
 #define LUNOK_KERNEL_VFS_H
 
@@ -20,11 +20,11 @@ uint32_t init(hal::IPlatform& platform);
 // (docs/70). A null storage takes the row away.
 void set_cfg_storage(hal::IStorage* storage, const char* kind);
 
-// **I `/data`, que és el terra de les apps, es mou de la mateixa manera** (0.190.8, l'amo: *«perqué es perden les dades
-// d'historic de Battery i TimeClock al pujar un firmware nou? … se suposa que a settings i cfg es pot escollir la unitat per
-// defecte i tinc SD»*): `/data/<id>/` era el flaix sempre, i `-t uploadfs` reescriu la partició sencera, o sigui que cada
-// firmwar nou s'enduia el registre de la bateria i les marques del rellotge. Amb això la fila es pot moure a la targeta, que
-// un flaix no toca. Igual que `/cfg`: la porta i no el disc, i `nullptr` la treu (docs/30, docs/70).
+// **And `/data`, which is the apps' ground, moves the same way** (0.190.8, the owner: *«why are the data lost
+// of Battery and TimeClock history when uploading a new firmware? … it is supposed that in settings and cfg the unit can be chosen
+// by default and I have an SD»*): `/data/<id>/` was always the flash, and `-t uploadfs` rewrites the whole partition, so every
+// new firmware took the battery log and the clock's marks away. With this the row can be moved to the card, which
+// a flash does not touch. Like `/cfg`: the door and not the disk, and `nullptr` takes it out (docs/30, docs/70).
 void set_data_storage(hal::IStorage* storage, const char* kind);
 
 uint32_t mount_count();
@@ -52,10 +52,10 @@ bool on_disk(const char* path, char* out, size_t cap);
 bool stat(const char* path, hal::Stat& out);
 bool list(const char* path, hal::ListSink& sink);
 
-// **Una carpeta i tot el que hi ha a dins, esborrat** (0.189.157): the shell's `apps remove`, the one an app's uninstall walks
-// and a folder that moves all throw away a tree, i la recursió és la mateixa per als tres. **Què s'hi ha trobat es compta** en
-// els tres números —fitxers, carpetes i bytes— perquè una esborrada que diu què ha deixat anar és una esborrada que una
-// persona pot comprovar, i un punter nul és un àmbit que no ho vol saber (docs/70).
+// **A folder and everything inside it, erased** (0.189.157): the shell's `apps remove`, the one an app's uninstall walks
+// and a folder that moves all throw away a tree, and the recursion is the same for the three. **What was found in it is counted** in
+// the three numbers —files, folders and bytes— because an erase that says what it has released is an erase that a
+// person can check, and a null pointer is a scope that does not want to know (docs/70).
 struct Dropped {
   uint32_t files = 0;
   uint32_t folders = 0;
@@ -65,8 +65,8 @@ struct Dropped {
 // when the disk would not take it away —a read-only mount, or one that was pulled out says the same as a success— (docs/70).
 bool drop_tree(const char* path, Dropped& gone);
 
-// **Què ocupa una carpeta, sense tocar-la** (0.189.160): the same walk as `drop_tree` with the removal taken out —the files,
-// the folders and the bytes of everything inside—, que és el que una pàgina que diu quant disc gasta una app necessita. A path
+// **What a folder takes up, without touching it** (0.189.160): the same walk as `drop_tree` with the removal taken out —the files,
+// the folders and the bytes of everything inside—, which is what a page that says how much disk an app spends needs. A path
 // that is not there answers zeros and true: a ground nobody has written is empty and not an error (docs/40, docs/70).
 bool measure(const char* path, Dropped& size);
 

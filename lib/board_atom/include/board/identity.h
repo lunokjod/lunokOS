@@ -52,18 +52,18 @@ inline constexpr uint32_t led_max() { return 255; }
 // False: the Lite has a light, a button and an infrared emitter, and no inertial
 // sensor (docs/50).
 // **Whether this board scales its own clock** (0.190.227): **no**, and it is the owner's decision —*«Desactiva el Dynamic Frequency
-// Scaling per l'M5 Atom Lite i l'M5 Atom Matrix. Només per aquests dos models. Que vagin sempre a 240Mhz»*—. En aquesta placa el que es
-// vol és el rellotge quiet al cim: el DFS baixa la CPU a 80 quan no hi ha feina, i el preu és un canvi de PLL i d'APB que aquí no es paga a
-// gust. **El son lleuger no s'hi toca**: el xip continua dormint entre torns; el que no fa és córrer a mitja marxa (docs/50, docs/60).
+// Scaling for the M5 Atom Lite and the M5 Atom Matrix. Only for these two models. May they always go at 240MHz»*—. On this board what is
+// wants the clock still at the top: DFS takes the CPU down to 80 when there is no work, and the price is a PLL and APB change that is not paid
+// gladly here. **Light sleep is not touched**: the chip keeps sleeping between turns; what it does not do is run at half throttle (docs/50, docs/60).
 inline constexpr bool scales_the_clock() { return false; }
 
 inline constexpr bool has_imu() { return false; }
 
-// **Si aquesta placa dorm** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat … El sistema i
-// els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): **no**, ni el son lleuger ni el profund ni la becaina
-// del torn. El xip en sap —és un ESP32—, però aquesta placa no el fa servir: el que hi ha penjat del cable és una ràdio i un llum,
-// no hi ha res a estalviar que valgui una placa que no torna, i el commutador dels ajustos, el `sleep` del prompt i el `power` de
-// Lua no han de prometre una cosa que no passa (docs/30, docs/50, docs/60).
+// **Whether this board sleeps** (0.200.75, the owner: *«the m5-atom models (all of them) have neither sleep nor light nor deep enabled … The system and
+// the settings of cfg have to agree with the lack of sleep of the esp32»*): **no**, neither light sleep nor deep sleep nor the nap
+// of the turn. The chip knows how —it is an ESP32—, but this board does not use it: what hangs from the cable is a radio and a light,
+// there is nothing to save that is worth a board that does not come back, and the switch of the settings, the `sleep` of the prompt and the `power` of
+// Lua must not promise a thing that does not happen (docs/30, docs/50, docs/60).
 inline constexpr bool sleeps() { return false; }
 
 }  // namespace board

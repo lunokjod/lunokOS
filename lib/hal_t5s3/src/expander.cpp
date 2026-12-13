@@ -30,16 +30,16 @@ bool Pca9535::configure(uint16_t inputs_mask) {
     return false;
   }
   // **The outputs first and then the configuration** (docs/50): a pin that becomes an output holding a stale `1`
-  // would raise a gate of the supply for a moment, o sigui que el que s'escriu abans és el nivell de repòs.
+  // would raise a gate of the supply for a moment, so what is written first is the rest level.
   if (!write_outputs()) return false;
   const uint8_t config[3] = {kConfigPort0, low_byte(inputs_mask), high_byte(inputs_mask)};
   if (!bus_->write(address_, config, sizeof(config))) {
     error_ = "the configuration did not go in";
     return false;
   }
-  // **I la lectura que diu que s'ha quedat** (0.190.34): a chip that answers and keeps its old configuration is a panel
+  // **And the read that says it has stayed** (0.190.34): a chip that answers and keeps its old configuration is a panel
   // whose gates are still inputs, and that failure is invisible from the outside —there is no error anywhere, only a
-  // supply that never wakes—, o sigui que es llegeix de tornada i es compara (docs/50).
+  // supply that never wakes—, so it is read back and compared (docs/50).
   uint8_t back[2] = {0, 0};
   if (!bus_->read(address_, kConfigPort0, back, sizeof(back))) {
     error_ = "the configuration did not come back";

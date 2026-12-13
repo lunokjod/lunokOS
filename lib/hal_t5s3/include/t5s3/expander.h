@@ -1,4 +1,4 @@
-// **L'expansor de ports d'aquesta placa** (docs/50): a PCA9535 (I2C 0x20) with sixteen pins, and it is not a
+// **The port expander of this board** (docs/50): a PCA9535 (I2C 0x20) with sixteen pins, and it is not a
 // convenience —the panel cannot be driven without it—. Its outputs are the panel's `EP_OE` and `EP_MODE`, the
 // four gates of the TPS65185 (`PWRUP`, `WAKEUP`, `VCOM_CTRL`) and the rail of the LoRa/GPS module; its inputs are
 // the TPS's `POWER_GOOD` and its interrupt, and the board's own function button.
@@ -7,7 +7,7 @@
 // outside and are not —the MCP has direction registers at 0x00 and its inputs at 0x12, the PCA has the inputs at
 // 0x00, the outputs at 0x02 and the configuration at 0x06—, and the vendor's own library talks to `0x20` as if it
 // were an MCP. Writing the wrong map is a panel that never gets its `OE` and a `POWER_GOOD` that reads as a `1`
-// for ever, o sigui que aquest fitxer diu el mapa que aquest xip té (docs/50, docs/95).
+// for ever, so this file says the map that this chip has (docs/50, docs/95).
 #ifndef LUNOK_T5S3_EXPANDER_H
 #define LUNOK_T5S3_EXPANDER_H
 

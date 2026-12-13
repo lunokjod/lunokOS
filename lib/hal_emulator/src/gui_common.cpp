@@ -233,8 +233,8 @@ int gui_key_at(int window_x, int window_y, uint8_t count, uint16_t window_width,
   return gui_key_of_slot(count, static_cast<uint8_t>(slot));
 }
 
-// **Un botó pertany a una cara, i la cara d'un botó de dalt o del davant és la fila de sota la pàgina** (0.192.7): the same rule the input's
-// descriptor already gave for the keys, per botó.
+// **A button belongs to a face, and the face of a top button or of the front one is the row under the page** (0.192.7): the same rule the input's
+// descriptor already gave for the keys, per button.
 namespace {
 
 KeySide side_of(const Button& one) {
@@ -243,8 +243,8 @@ KeySide side_of(const Button& one) {
   return KeySide::kBottom;
 }
 
-// **L'ordre dins d'una cara és el lloc, de dalt a baix** (0.192.7): `Up` primer, després el centre i després `Down`, que és l'ordre en què el
-// dial del Paper ja es dibuixava. Un botó de la fila de sota va d'esquerra a dreta amb la mateixa regla.
+// **The order inside a face is the place, from top to bottom** (0.192.7): `Up` first, then the centre and then `Down`, which is the order in which the
+// dial of the Paper was already drawn. A button of the row below goes from left to right with the same rule.
 uint8_t place_of(hal::Spot spot) {
   if (spot == hal::Spot::kUp) return 0;
   if (spot == hal::Spot::kCentre) return 1;
@@ -265,7 +265,7 @@ uint8_t gui_buttons_on(const Button* buttons, uint8_t count, KeySide side) {
 
 int gui_button_slot(const Button* buttons, uint8_t count, KeySide side, uint8_t slot) {
   if (buttons == nullptr) return -1;
-  // **Els botons d'aquesta cara, ordenats pel seu lloc**: the window draws them in that order and a click is answered with the same one, so a
+  // **The buttons of this face, sorted by their place**: the window draws them in that order and a click is answered with the same one, so a
   // button that is up on the board is up in the window (docs/85).
   const uint8_t most = kMostButtons;
   int order[most];
@@ -291,7 +291,7 @@ bool gui_button_rect(const Button* buttons, uint8_t count, uint8_t index, uint16
   const KeySide side = side_of(buttons[index]);
   const uint8_t on_the_side = gui_buttons_on(buttons, count, side);
   if (on_the_side == 0) return false;
-  // **On és aquest botó dins de la seva cara**: el lloc que li toca en l'ordre de dalt a baix d'aquella columna.
+  // **Where this button is inside its face**: the place due to it in the order from top to bottom of that column.
   uint8_t slot = 0xFF;
   for (uint8_t place = 0; place < on_the_side; ++place) {
     if (gui_button_slot(buttons, count, side, place) == static_cast<int>(index)) {
@@ -321,8 +321,8 @@ bool gui_button_rect(const Button* buttons, uint8_t count, uint8_t index, uint16
 
 int gui_button_at(int window_x, int window_y, const Button* buttons, uint8_t count, uint16_t window_width,
                   uint16_t window_height) {
-  // **El camí de tornada del rectangle**: el que es dibuixa i el que es prem són la mateixa caixa, que és la regla de tota la casa per als
-  // botons (0.179.26) i la raó per la qual aquesta porta no torna a calcular una columna a part (0.192.7).
+  // **The way back of the rectangle**: what is drawn and what is pressed are the same box, which is the rule of the whole house for
+  // buttons (0.179.26) and the reason why this door does not work out a column apart (0.192.7).
   for (uint8_t i = 0; i < count; ++i) {
     int x = 0;
     int y = 0;
@@ -341,7 +341,7 @@ int gui_button_at(int window_x, int window_y, const Button* buttons, uint8_t cou
 uint8_t gui_fit_scale_for(uint16_t page_width, uint16_t page_height, const Button* buttons, uint8_t count,
                           int screen_width, int screen_height, uint8_t requested) {
   if (requested >= 1 && requested <= 4) return requested;
-  // **Les dues columnes compten** (0.192.7): a board with a button on each side needs the room of both.
+  // **The two columns count** (0.192.7): a board with a button on each side needs the room of both.
   const bool left = gui_buttons_on(buttons, count, KeySide::kLeft) > 0;
   const bool right = gui_buttons_on(buttons, count, KeySide::kRight) > 0;
   const bool bottom = gui_buttons_on(buttons, count, KeySide::kBottom) > 0;

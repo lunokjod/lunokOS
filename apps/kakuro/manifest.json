@@ -8,5 +8,5 @@
   "needs": ["display"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
-  "description": "Les sumes encreuades: cada tirada de caselles blanques suma el número del seu bloc, i cap xifra no es repeteix.\nToca una casella i després la xifra. All with a finger, and the grid is kept when the app is closed."
+  "description": "The crossed sums: each run of white cells adds up to the number of its block, and no figure is repeated.\nTap a cell and then the figure. All with a finger, and the grid is kept when the app is closed."
 }

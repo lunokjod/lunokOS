@@ -1,23 +1,23 @@
--- lora: **el monitor de l'aire, que només mira** (0.192.49, l'amo: *«Fer una app Monitor/Sniffer LORA. Ha de buscar senyals»*).
+-- lora: **the monitor of the air, which only looks** (0.192.49, the owner: *«Make a Monitor/Sniffer LORA app. It has to look for signals»*).
 --
--- Aquesta pàgina fa dues coses i les fa en l'ordre en què un monitor les ha de fer:
+-- This page does two things and it does them in the order a monitor has to do them:
 --
---   · **escombra una banda** —de 863 a 870 MHz, de 433,05 a 434,79 o de 902 a 928— i mesura **quanta energia hi ha** a cada canal
---     amb l'RSSI instantani del SX1262 (`lora.sniff()` i `lora.rssi()`), que és el que un analitzador d'espectre ensenya. El que
---     es veu són les barres del canvas, el terra de soroll i el canal on hi ha més senyal;
---   · **escolta el canal més fort** que ha trobat l'escombrat, i hi prova els sis factors d'expansió (7 a 12) de dos en dos
---     segons, perquè un paquet de LoRa només arriba a qui l'escolta amb el SF amb què va sortir. El que arriba s'apunta amb la
---     seva hora, la seva potència, el seu SNR i les seves dades.
+--   · **it sweeps a band** —from 863 to 870 MHz, from 433.05 to 434.79 or from 902 to 928— and measures **how much energy is there** on every channel
+--     with the instant RSSI of the SX1262 (`lora.sniff()` and `lora.rssi()`), which is what a spectrum analyser shows. What
+--     is seen is the bars of the canvas, the noise floor and the channel where there is more signal;
+--   · **it listens to the strongest channel** the sweep found, and it tries the six spreading factors (7 to 12) there, two seconds
+--     each, because a LoRa packet only arrives at whoever listens to it with the SF it went out with. What arrives is written down with
+--     its hour, its power, its SNR and its data.
 --
--- **I no transmet mai** (l'amo: *«Ha de buscar senyals»*): la ràdio que aquest sistema exposa no té cap porta d'emetre, i això
--- no és una limitació de la pàgina sinó del servei sencer —una ràdio que només escolta es pot deixar encesa sense permís de
--- ningú i no pot tapar la veu de ningú altre (docs/30, docs/50).
+-- **And it never transmits** (the owner: *«It has to look for signals»*): the radio this system exposes has no door to transmit, and that
+-- is not a limitation of the page but of the whole service —a radio that only listens can be left on without permission of
+-- anybody and it cannot cover anybody else's voice (docs/30, docs/50).
 --
--- **Els números són els del xip i no una traducció**: l'RSSI arriba en dècimes de dB i l'SNR en quarts, i aquesta pàgina els
--- divideix en el moment d'escriure'ls. Una pàgina que arrodonís a l'entrada perdria el mig dB que distingeix un node d'un altre
+-- **The numbers are the ones of the chip and not a translation**: the RSSI arrives in tenths of a dB and the SNR in quarters, and this page
+-- divides them at the moment of writing them. A page that rounded them at the input would lose the half dB that tells one node from another
 -- (docs/30).
 
--- **`v1`**: la primera forma d'aquesta pàgina; una forma d'una altra versió es llença (docs/30, docs/45).
+-- **`v1`**: the first shape of this page; a shape of another version is thrown away (docs/30, docs/45).
 local kLayout = 'v1'
 local kStateBytes = 512
 
@@ -28,34 +28,34 @@ local TABS_H = 44
 local GAP = 10
 local NOTE_H = 22
 
--- **Les tres bandes que aquest monitor coneix**, amb el nom amb què les anomena una persona i no el número: la de 868 és la
--- d'Europa, la de 433 és la dels mandos i els sensors de casa, i la de 902 a 928 la d'Amèrica. **L'app no decideix què és legal
--- en cada país** —això és de qui la fa anar— i el que fa és dir en quina banda està escoltant (docs/30, docs/50).
+-- **The three bands this monitor knows**, with the name a person calls them by and not the number: the 868 one is the
+-- one of Europe, the 433 one is the one of the remotes and the sensors of the house, and the 902 to 928 one is the one of America. **The app does not decide what is legal
+-- in every country** —that is for whoever runs it— and what it does is say which band it is listening to (docs/30, docs/50).
 local BANDS = {
-  -- **El pas és el de mig amplada de banda**: un receptor de 125 kHz mira ±62,5 kHz al seu voltant, o sigui que dos canals
-  -- separats per 200 kHz deixen un forat de 75 kHz al mig on una portadora no la veu ningú (vist a l'emulador: els tres nodes
-  -- de 868,1, 868,3 i 868,5 no hi eren). Amb 100 kHz el que s'escombra es toca i el que hi ha entremig es veu (docs/50).
+  -- **The step is half the bandwidth**: a 125 kHz receiver looks at ±62.5 kHz around itself, that is, two channels
+  -- separated by 200 kHz leave a hole of 75 kHz in the middle where nobody sees a carrier (seen in the emulator: the three nodes
+  -- of 868.1, 868.3 and 868.5 were not there). With 100 kHz what is swept touches itself and what is in between is seen (docs/50).
   { name = 'EU 868', from = 863000000, to = 870000000, step = 100000 },
   { name = 'EU 433', from = 433050000, to = 434790000, step = 100000 },
   { name = 'US 915', from = 902000000, to = 928000000, step = 200000 },
 }
 
--- **El terra de soroll i el que un canal ha de pujar per sobre perquè valgui la pena escoltar-lo**: sis dB. Per sota d'això el
--- que hi ha és el mateix soroll de tots els canals, i triar-lo seria triar l'atzar (docs/30).
+-- **The noise floor and how much a channel has to rise above it for it to be worth listening to**: six dB. Below that what
+-- there is is the same noise of every channel, and choosing it would be choosing at random (docs/30).
 local kAboveTheFloorDb = 6
 
--- **Un escombrat reparteix els canals entre les voltes del bucle** (0.192.49): cada mesura és un canvi de mode del xip i el
--- temps d'assentament de l'AGC, o sigui que fer-ne quaranta dins una sola volta seria mig segon sense que el sistema respongui a
--- un dit. Sis canals per volta són un escombrat que es veu acabar i un vidre que no es queda sense mans (docs/30, docs/50).
+-- **A sweep shares the channels out among the turns of the loop** (0.192.49): every measure is a change of mode of the chip and the
+-- settling time of the AGC, that is, making forty of them inside a single turn would be half a second without the system answering
+-- a finger. Six channels per turn are a sweep that is seen to end and a glass that does not run out of hands (docs/30, docs/50).
 local kChannelsPerTurn = 6
 
--- **Els segons que es dediquen a cada factor d'expansió** quan s'escolta: dos, que és el que triga un paquet lent a arribar i el
--- que fa que els sis SF del recorregut costin dotze segons (docs/50).
+-- **The seconds given to every spreading factor** when listening: two, which is what a slow packet takes to arrive and what
+-- makes the six SF of the tour cost twelve seconds (docs/50).
 local kSfDwellMs = 2000
 local kSfs = { 7, 8, 9, 10, 11, 12 }
 
--- **La paraula de sincronisme que s'espera**: la pública (`0x34`, la de LoRaWAN), que és la que fa servir gairebé tot el que
--- parla LoRa a l'aire lliure (docs/50).
+-- **The sync word that is expected**: the public one (`0x34`, the one of LoRaWAN), which is the one almost everything that
+-- speaks LoRa in the open air uses (docs/50).
 local kSync = 0x34
 
 local TABS = { 'Spectrum', 'Packets' }
@@ -65,7 +65,7 @@ local the_tab = 1
 local state_block = nil
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -99,9 +99,9 @@ local function load_state()
   if band ~= nil and band >= 1 and band <= #BANDS then the_band = math.floor(band) end
 end
 
--- ------------------------------------------------------------------ els números, dits com els diu un monitor
+-- ------------------------------------------------------------------ the numbers, said as a monitor says them
 
--- **L'RSSI en dècimes de dB, escrit amb un decimal**: `-104.3 dBm`. Un enter perdria el mig dB que separa dos nodes (docs/30).
+-- **The RSSI in tenths of dB, written with one decimal**: `-104.3 dBm`. An integer would lose the half dB that separates two nodes (docs/30).
 local function dbm(tenths)
   local sign = ''
   local value = tenths
@@ -112,8 +112,8 @@ local function dbm(tenths)
   return string.format('%s%d.%d dBm', sign, value // 10, value % 10)
 end
 
--- **L'SNR en quarts de dB**: `6.5 dB`, i el signe hi és perquè un SNR negatiu és el que diu que la senyal és més fluixa que el
--- soroll, que és on LoRa encara treballa (docs/50).
+-- **The SNR in quarters of a dB**: `6.5 dB`, and the sign is there because a negative SNR is what says the signal is weaker than
+-- the noise, which is where LoRa still works (docs/50).
 local function snr(quarters)
   local sign = ''
   local value = quarters
@@ -124,8 +124,8 @@ local function snr(quarters)
   return string.format('%s%d.%d dB', sign, value // 4, (value % 4) * 25 // 10)
 end
 
--- **L'hora de la persona quan la placa en té, i l'uptime quan no** (docs/30, docs/60): un paquet sense hora no es pot creuar amb
--- res, i una placa sense pila no ha d'inventar-se'n cap.
+-- **The hour of the person when the board has it, and the uptime when it has not** (docs/30, docs/60): a packet without an hour cannot be crossed with
+-- anything, and a board without a battery must not invent one.
 local function the_clock()
   local ok, now = pcall(time.date)
   if ok and type(now) == 'table' and now.hour ~= nil then
@@ -145,9 +145,9 @@ local function human_bytes(n)
   return string.format('%.1f KB', n / 1024)
 end
 
--- **Un paquet, dit de dues maneres**: les dades tal com són si són text llegible —que és el que gairebé tots són— i en
--- hexadecimal si no ho són. Una pàgina que ensenyi bytes crus d'una frase no serveix a ningú, i una que amagui el que no entén
--- amaga el que hi ha (docs/30).
+-- **A packet, said in two ways**: the data as they are if they are readable text —which is what almost all of them are— and in
+-- hexadecimal if they are not. A page that shows raw bytes of a sentence serves nobody, and one that hides what it does not understand
+-- hides what there is (docs/30).
 local function words_of(data)
   local printable = true
   for i = 1, #data do
@@ -166,26 +166,26 @@ local function words_of(data)
   return table.concat(out, ' ')
 end
 
--- ------------------------------------------------------------------ el que la ràdio ha sentit
+-- ------------------------------------------------------------------ what the radio has heard
 
--- **La memòria d'aquesta pàgina**: el que ha mesurat l'escombrat i el que ha arribat escoltant. No va a `state` —una forma que
--- torna ha de dir on era la persona, i l'aire d'ara mateix és dada i no forma— i es perd en tancar, que és el que ha de fer un
--- monitor: el que s'emporta algú és una foto i no un registre (docs/30, docs/45).
-local spectrum = {}        -- una entrada per canal: { hz = ..., dbm = ... }
-local strongest = nil      -- l'índex del canal més fort, o nil
-local packets = {}         -- el més nou al principi
+-- **The memory of this page**: what the sweep has measured and what has arrived listening. It does not go to `state` —a shape that
+-- comes back has to say where the person was, and the air right now is data and not shape— and it is lost on closing, which is what a
+-- monitor has to do: what somebody takes away is a photograph and not a log (docs/30, docs/45).
+local spectrum = {}        -- one entry per channel: { hz = ..., dbm = ... }
+local strongest = nil      -- the index of the strongest channel, or nil
+local packets = {}         -- the newest first
 local kMaxPackets = 40
-local mode = 'stopped'     -- 'scanning', 'listening' o 'stopped'
+local mode = 'stopped'     -- 'scanning', 'listening' or 'stopped'
 local listen_band = 1
 local note = 'press Scan to look at the air'
-local sweeping = 0         -- el canal per on va l'escombrat
-local sweep_band = 1       -- la banda que s'està escombrant, que no és la triada si se'n canvia a mig camí
+local sweeping = 0         -- the channel the sweep goes through
+local sweep_band = 1       -- the band being swept, which is not the chosen one if it is changed on the way
 local sf_index = 1
 local dwell_from = 0
 local radio_ok = false
--- **El que fa que la pàgina marxi** (0.192.49): el `Close` del menú aixeca aquesta bandera i el bucle acaba, que és el camí que
--- passa pel final d'aquest fitxer —els controls es tornen, el paper es renta i la ràdio queda en repòs—. `app.exit()` també
--- funciona des d'un ganxo des de la 0.192.49, però marxaria sense passar per aquí (docs/30, docs/90).
+-- **What makes the page leave** (0.192.49): the `Close` of the menu raises this flag and the loop ends, which is the way that
+-- goes through the end of this file —the controls are given back, the paper is washed and the radio is left at rest—. `app.exit()` also
+-- works from a hook since 0.192.49, but it would leave without going through here (docs/30, docs/90).
 local quitting = false
 
 local function the_band_now() return BANDS[the_band] end
@@ -200,8 +200,8 @@ local function channels_of(band)
   return out
 end
 
--- **El terra de soroll és el més fluix de la banda i no una constant**: un receptor amb el seu soroll propi i una banda amb el
--- seu moviment, i l'única cosa honesta és comparar cada canal amb el que aquesta banda té a baix (docs/30).
+-- **The noise floor is the weakest of the band and not a constant**: a receiver with its own noise and a band with its
+-- own movement, and the only honest thing is to compare every channel with what this band has at the bottom (docs/30).
 local function the_floor()
   local lowest = nil
   for i = 1, #spectrum do
@@ -224,7 +224,7 @@ local function find_the_strongest()
   return best
 end
 
--- ------------------------------------------------------------------ la pàgina
+-- ------------------------------------------------------------------ the page
 
 local title, subtitle, tabs, bar, spectrum_view, packets_list, note_line
 local wid, hei = 0, 0
@@ -245,8 +245,8 @@ local function give_back_the_view()
   spectrum_view, packets_list = nil, nil
 end
 
--- **El dibuix de l'espectre**: una barra per canal, l'escala a l'esquerra i el terra de soroll com una línia. El que es pinta és
--- el que s'ha mesurat i no una interpolació: un canal que no s'ha mesurat no té barra (docs/30, docs/45).
+-- **The drawing of the spectrum**: one bar per channel, the scale on the left and the noise floor as a line. What is painted is
+-- what has been measured and not an interpolation: a channel that has not been measured has no bar (docs/30, docs/45).
 local function paint_the_spectrum(canvas)
   local box = canvas:caps()
   local scale = 2
@@ -261,8 +261,8 @@ local function paint_the_spectrum(canvas)
     return
   end
 
-  -- **L'escala és la de la finestra i el seu sostre és el rang del xip**: de −125 a −55 dBm, que és on cauen totes les senyals
-  -- que un SX1262 pot rebre. Una barra que arribi al sostre vol dir «més fort que això» i no un número inventat (docs/30).
+  -- **The scale is the one of the window and its ceiling is the range of the chip**: from −125 to −55 dBm, which is where all the signals
+  -- an SX1262 can receive fall. A bar that reaches the ceiling means «stronger than that» and not an invented number (docs/30).
   local low = -1250
   local high = -550
   local top = lh + 8
@@ -277,7 +277,7 @@ local function paint_the_spectrum(canvas)
     return top + plot_h - ((value - low) * plot_h) // (high - low)
   end
 
-  -- El terra de soroll: una línia que diu on és el que no és de ningú.
+  -- The noise floor: a line that says where what is nobody's is.
   local floor_y = row_of(floor)
   for x = 0, box.width - 1, 6 do
     canvas:pixel(x, floor_y, 10)
@@ -297,11 +297,11 @@ local function paint_the_spectrum(canvas)
     end
   end
 
-  -- **El sostre i el terra de l'escala, i la banda**: el que una persona ha de poder llegir és quant i on, i les dues coses
-  -- costen una línia de text cada una (docs/30).
+  -- **The ceiling and the floor of the scale, and the band**: what a person has to be able to read is how much and where, and the two things
+  -- cost one line of text each (docs/30).
   canvas:text(0, 0, string.format('%s  %s to %s MHz', band.name, mhz(band.from), mhz(band.to)), scale, 0)
-  -- **El sostre a dalt i el terra a baix, a la dreta del traç**: el que una persona ha de poder llegir és quant i on, i el
-  -- número del revés que no es toca (docs/30).
+  -- **The ceiling at the top and the floor at the bottom, to the right of the trace**: what a person has to be able to read is how much and where, and the
+  -- number upside down that is not touched (docs/30).
   local top_words = string.format('%d dBm', high // 10)
   canvas:text(box.width - ui.text_width(top_words, scale), lh + 6, top_words, scale, 8)
   local floor_words = string.format('floor %s', dbm(floor))
@@ -310,17 +310,17 @@ local function paint_the_spectrum(canvas)
   canvas:text(box.width - ui.text_width(low_words, scale), box.height - lh, low_words, scale, 8)
 end
 
--- **La llista de paquets**: l'hora, la freqüència, el SF, l'RSSI i el SNR a la fila, i les dades a sota. El més nou al
--- principi, perquè el que interessa és el que acaba d'arribar (docs/30).
+-- **The list of packets**: the hour, the frequency, the SF, the RSSI and the SNR on the row, and the data below. The newest at
+-- the beginning, because what matters is what has just arrived (docs/30).
 local function packet_rows()
   local out = {}
   for i = 1, #packets do
     local one = packets[i]
-    -- **La fila cap en una línia**: the hour is on the right, with the size, and the line carries the channel, the SF and
+    -- **The row fits in one line**: the hour is on the right, with the size, and the line carries the channel, the SF and
     -- the two measures —a row that says more than it fits is a row that loses its last number (docs/30).
-    -- **Què hi cap i què no**: la fila té dues línies i una columna a la dreta, i el que ha de quedar-se és el que un monitor
-    -- busca —l'hora, el canal, el SF, la potència i l'SNR— amb la mida del paquet al costat del seu text. Una línia que digui
-    -- més del que hi cap perd l'últim número i el que es llegeix és mitja mesura (docs/30).
+    -- **What fits and what does not**: the row has two lines and a column on the right, and what has to stay is what a monitor
+    -- looks for —the hour, the channel, the SF, the power and the SNR— with the size of the packet next to its text. A line that says
+    -- more than it fits loses the last number and what is read is half a measure (docs/30).
     local detail = string.format('%s  SF%d  %s  %s%s', mhz(one.hz), one.sf, dbm(one.rssi), snr(one.snr),
                                  one.crc and '' or '  CRC BAD')
     out[#out + 1] = { title = string.format('%s  ·  %s', words_of(one.data), human_bytes(one.length)),
@@ -338,7 +338,7 @@ local function say_the_note()
   end
 end
 
--- ------------------------------------------------------------------ la disposició i les vistes
+-- ------------------------------------------------------------------ the layout and the views
 
 local function geometry()
   local g = { wide = wid > hei, width = wid - 2 * MARGIN }
@@ -382,9 +382,9 @@ local function layout()
     note_line:resize(g.width, NOTE_H)
     note_line:place(MARGIN, hei - MARGIN - NOTE_H)
   end
-  -- **La pestanya triada es diu a cada disposició** (0.192.49): una vista que es torna a fer —una banda nova, una tornada d'un
-  -- son, un vidre que canvia de mida— ha de dir quina pestanya és la de debò, i el cercle el posa el sistema a la que es tria
-  -- quan el focus hi arriba (docs/30, docs/90).
+  -- **The chosen tab is said on every layout** (0.192.49): a view that is made again —a new band, a return from a
+  -- sleep, a glass that changes its size— has to say which tab is the real one, and the circle is put by the system on the one that is chosen
+  -- when the focus arrives there (docs/30, docs/90).
   if tabs ~= nil then tabs.index = the_tab end
 end
 
@@ -413,15 +413,15 @@ local function build_the_view()
   end
 end
 
--- **El que la pàgina ha de tornar a dir, sense pintar-lo** (0.192.49): `ui.present` és l'última cosa d'un canvi de vista, i la
--- tira de pestanyes s'ha de tornar a dir abans que el present compongui la pàgina —si es pinta abans, el que hi ha al vidre és
--- la tira de la vista anterior (vist a l'emulador, docs/30, docs/90).
+-- **What the page has to say again, without painting it** (0.192.49): `ui.present` is the last thing of a change of view, and the
+-- strip of tabs has to be said again before the present composes the page —if it is painted before, what is on the glass is
+-- the strip of the previous view (seen in the emulator, docs/30, docs/90).
 local function mark_the_page()
   if spectrum_view ~= nil then spectrum_view:invalidate() end
   if packets_list ~= nil then
     packets_list.items = packet_rows()
-    -- **El compte de la capçalera es diu cada vegada**: una pàgina que diu «2 packet(s) heard» amb quatre files a sota és una
-    -- pàgina que no ha mirat el que ensenya (docs/30).
+    -- **The count of the heading is said every time**: a page that says «2 packet(s) heard» with four rows below is a
+    -- page that has not looked at what it shows (docs/30).
     if subtitle ~= nil then subtitle.text = string.format('%d packet(s) heard', #packets) end
   end
   say_the_note()
@@ -432,7 +432,7 @@ local function repaint_the_page(quality)
   ui.present(quality or 'gl16')
 end
 
--- ------------------------------------------------------------------ el que la pàgina fa amb l'aire
+-- ------------------------------------------------------------------ what the page does with the air
 
 local function stop_the_radio()
   if radio_ok then pcall(lora.idle) end
@@ -454,8 +454,8 @@ local function start_scanning()
   mode = 'scanning'
   listen_band = the_band
   note = string.format('sweeping %s, %s to %s MHz', band.name, mhz(band.from), mhz(band.to))
-  -- **La modulació d'un escombrat és la de rebre i prou**: l'amplada de banda és el que decideix quants canals veu alhora, i
-  -- 125 kHz és la de LoRa i la que dona una barra per canal (docs/50).
+  -- **The modulation of a sweep is the one of receiving and no more**: the bandwidth is what decides how many channels it sees at once, and
+  -- 125 kHz is the one of LoRa and the one that gives one bar per channel (docs/50).
   pcall(lora.reception, { sf = 7, bw = 7, cr = 1, sync = kSync, preamble = 8 })
 end
 
@@ -478,16 +478,16 @@ local function start_listening()
   note = string.format('listening on %s, SF%d', mhz(spectrum[strongest].hz), kSfs[sf_index])
 end
 
--- **Una volta d'escombrat**: uns quants canals, i quan s'arriba al final es tria el més fort. El que es mesura és el nivell
--- instantani del canal amb l'antena posada a cada freqüència (docs/30, docs/50).
+-- **One turn of sweep**: a few channels, and when the end is reached the strongest is chosen. What is measured is the instant
+-- level of the channel with the antenna placed at every frequency (docs/30, docs/50).
 local function sweep_a_little()
   local band = BANDS[sweep_band] or the_band_now()
   local channels = channels_of(band)
   local from = sweeping
   local to = math.min(#channels, from + kChannelsPerTurn - 1)
   for i = from, to do
-    -- **L'antena primer i la mesura després** (0.192.49): `rssi()` és el nivell del canal on el xip està posat, i sense el canvi
-    -- de freqüència el que es mesuraria quaranta vegades és el mateix canal (vist a l'emulador: totes les barres iguals).
+    -- **The antenna first and the measure after** (0.192.49): `rssi()` is the level of the channel where the chip is placed, and without the change
+    -- of frequency what would be measured forty times is the same channel (seen in the emulator: all the bars equal).
     pcall(lora.frequency, channels[i])
     pcall(lora.sniff)
     local ok, level = pcall(lora.rssi)
@@ -510,8 +510,8 @@ local function sweep_a_little()
   end
 end
 
--- **Escoltar**: un paquet només arriba amb el seu SF, i el que fa aquest bucle és donar dos segons a cada un i mirar si n'ha
--- vingut algun. Quan arriba, s'apunta, es diu al peu i es repinta la pàgina (docs/50).
+-- **Listening**: a packet only arrives with its SF, and what this loop does is give two seconds to each one and look whether any
+-- has come. When one arrives, it is written down, it is said in the footnote and the page is repainted (docs/50).
 local function listen_a_little()
   local at = sys.time_ms() or 0
   if at - dwell_from >= kSfDwellMs then
@@ -543,7 +543,7 @@ local function listen_a_little()
   return true
 end
 
--- ------------------------------------------------------------------ el menú
+-- ------------------------------------------------------------------ the menu
 
 local function pick_the_band(index)
   the_band = index
@@ -556,9 +556,9 @@ local function pick_the_band(index)
   ui.clear(15)
   build_the_view()
   layout()
-  -- **La tira es torna a dir després del rentat i del focus** (0.192.49): `ui.clear` pinta blanc a tota la pàgina i el que el
-  -- sistema tenia marcat de la tira es perd amb ell, i el cercle només el torna a posar un `ui.focus` sobre la tira. Sense
-  -- això, canviar de banda deixava la pestanya triada sense la inversió i la pàgina no deia on era (vist a l'emulador).
+  -- **The strip is said again after the wash and the focus** (0.192.49): `ui.clear` paints white over the whole page and what the
+  -- system had marked of the strip is lost with it, and the circle is only put back by a `ui.focus` on the strip. Without
+  -- this, changing band left the chosen tab without the inversion and the page did not say where it was (seen in the emulator).
   if tabs ~= nil then ui.focus(tabs) end
   repaint_the_page('gl16')
 end
@@ -574,8 +574,8 @@ local function choose_entry(entry)
     stop_the_radio()
     repaint_the_page('gl16')
   elseif entry == 5 then
-    -- **El `Close` d'un menú d'aquesta casa**: la ràdio va a repòs abans que la pàgina marxi, perquè el que deixa d'escoltar
-    -- ha de ser el que apaga i no el nucli trobant-se una ràdio encesa d'una app que ja no hi és (docs/30, docs/50).
+    -- **The `Close` of a menu of this house**: the radio goes to rest before the page leaves, because what stops listening
+    -- has to be what turns it off and not the kernel finding a radio on, from an app that is no longer there (docs/30, docs/50).
     stop_the_radio()
     save_state()
     quitting = true
@@ -652,9 +652,9 @@ show_tab = function(index)
     the_tab = index
     save_state()
     give_back_the_view()
-    -- **El full es renta i la tira es torna a dir després** (0.192.49): `ui.clear` pinta blanc a tota la pàgina i el que el
-    -- sistema havia marcat de la tira de pestanyes es perd amb ell, o sigui que el número de la pestanya triada es torna a
-    -- escriure després del rentat i abans de compondre la pàgina (vist a l'emulador: la pestanya triada era la d'abans).
+    -- **The sheet is washed and the strip is said again afterwards** (0.192.49): `ui.clear` paints white over the whole page and what the
+    -- system had marked of the strip of tabs is lost with it, that is, the number of the chosen tab is written
+    -- again after the wash and before composing the page (seen in the emulator: the chosen tab was the one from before).
     if tabs ~= nil then tabs.index = 0 end
     ui.clear(15)
     build_the_view()
@@ -669,7 +669,7 @@ show_tab = function(index)
   ui.present('gl16')
 end
 
--- ------------------------------------------------------------------ l'app
+-- ------------------------------------------------------------------ the app
 
 load_state()
 build()
@@ -679,8 +679,8 @@ say_the_note()
 ui.focus(tabs)
 ui.present()
 
--- **La ràdio s'ha de poder demanar abans de res**: si aquesta placa no en té, la pàgina ho diu i no fingeix un aire buit. El
--- `begin` és idempotent i el nucli el pot haver fet ja (docs/30, docs/50).
+-- **The radio has to be asked for before anything else**: if this board has none, the page says so and does not fake an empty air. The
+-- `begin` is idempotent and the kernel may have done it already (docs/30, docs/50).
 if lora ~= nil then
   local ok, err = pcall(lora.begin)
   radio_ok = ok and (err ~= false)
@@ -710,8 +710,8 @@ function on_resize(w, h)
   repaint_the_page('gl16')
 end
 
--- **Una app que va a segon pla no deixa la ràdio encesa** (0.192.49): el xip en recepció gasta mil·liampers i el que hi ha
--- darrere d'una targeta no s'està mirant; el que torna a escoltar és el dit que torna a prémer `Listen` (docs/30, docs/50).
+-- **An app that goes to the background does not leave the radio on** (0.192.49): the chip in reception spends milliamps and what is
+-- behind a card is not being looked at; what listens again is the finger that presses `Listen` again (docs/30, docs/50).
 function on_pause()
   stop_the_radio()
   save_state()
@@ -722,25 +722,25 @@ function on_close()
   save_state()
 end
 
--- **El bucle**: un tros d'escombrat, dos segons d'escolta, i la resta a deixar girar el nucli. El que no es fa és tornar a
--- pintar una pàgina que no ha canviat: aquest vidre no anima res i cada passada paga la seva forma d'ona (docs/30, docs/85).
+-- **The loop**: a piece of sweep, two seconds of listening, and the rest letting the kernel turn. What is not done is painting again
+-- a page that has not changed: this glass animates nothing and every pass pays its own waveform (docs/30, docs/85).
 --
--- **I mentres un menú és desplegat no es mesura res** (0.192.49): la targeta del menú es pinta als píxels de la pàgina i un
--- escombrat que s'acabés ara la repintaria a sota, o sigui que la targeta desapareixeria amb el primer repàs. El que es fa és
--- esperar que es plegui —el sistema plega el menú quan una entrada es tria o quan el dit toca fora— i tornar-hi després.
+-- **And while a menu is unfolded nothing is measured** (0.192.49): the card of the menu is painted on the pixels of the page and a
+-- sweep that ended now would repaint it underneath, that is, the card would disappear with the first pass. What is done is
+-- waiting for it to fold —the system folds the menu when an entry is chosen or when the finger touches outside— and coming back afterwards.
 local open_was = 0
 while not quitting do
   ui.present()
-  -- **La inversió de la tira es torna a dir si algú l'ha moguda** (0.192.49): el cercle del sistema camina per les parades de la
-  -- pàgina i el menú el pot deixar en una altra, i una pestanya que diu una cosa mentres la pàgina n'ensenya una altra és el
-  -- pitjor que pot fer una tira. Escriure-hi el número que toca només quan difereix no costa cap píxel quan ja hi és.
+  -- **The inversion of the strip is said again if somebody has moved it** (0.192.49): the circle of the system walks along the stops of the
+  -- page and the menu can leave it on another one, and a tab that says one thing while the page shows another is the
+  -- worst a strip can do. Writing the number that belongs there only when it differs costs no pixel when it is already there.
   if quitting then break end
   local open = (bar ~= nil) and (bar.open or 0) or 0
   if open ~= open_was then
-    -- **Un menú que s'obre no es repinta a sota** (0.192.49): la targeta del sistema es pinta als píxels de la pàgina i el
-    -- sistema ja ha compost el que hi havia davant seu; tornar a dibuixar el canvas ara el posaria a sobre de la targeta i el
-    -- que es llegiria seria una targeta tallada per la meitat. El que cal fer és el contrari —reposar el canvas quan la targeta
-    -- s'ha plegat—, i mentrestant la barra té tota l'alçada perquè el desplegable hi càpiga (docs/30, docs/90).
+    -- **A menu that opens is not repainted underneath** (0.192.49): the card of the system is painted on the pixels of the page and the
+    -- system has already composed what was in front of it; drawing the canvas again now would put it over the card and what
+    -- would be read is a card cut in half. What has to be done is the opposite —putting the canvas back when the card
+    -- has folded—, and meanwhile the bar has the whole height so that the drop-down fits in it (docs/30, docs/90).
     open_was = open
     if bar ~= nil then bar:resize(wid - 2 * MARGIN, (open > 0) and hei or geometry().bar) end
     if open == 0 then repaint_the_page('gl16') end
@@ -754,8 +754,8 @@ while not quitting do
   sys.delay(50):await()
 end
 
--- **Una pàgina que marxa deixa paper net** (0.192.49): els controls primer, perquè una barra que encara deu píxels es pinta a sobre
--- del rentat, i la ràdio ja és en repòs des del `Close` (docs/30, docs/90).
+-- **A page that leaves leaves clean paper** (0.192.49): the controls first, because a bar that still owes pixels is painted over
+-- the wash, and the radio is at rest already since the `Close` (docs/30, docs/90).
 stop_the_radio()
 local kids = ui.root().children
 for i = #kids, 1, -1 do kids[i]:release() end

@@ -68,8 +68,8 @@ const char kRedirectMark = '*';
 const char* unit_word(bool on_card) { return on_card ? "SD" : "Littlefs"; }
 
 // **The word is read from the name and not only written into it** (0.166.2): the owner's rule is that an id with a mark
-// in front is resolved by looking at the last word behind a dash of the app's name —*«si l'id porta asterisc davant, has
-// de mirar l'última paraula amb guió del nom de l'app "Editor-SD"»*—, so a name that already says `SD` or `Littlefs`
+// in front is resolved by looking at the last word behind a dash of the app's name —*«if the id has an asterisk in front, you have
+// to look at the last word after a dash of the app's name "Editor-SD"»*—, so a name that already says `SD` or `Littlefs`
 // decides the unit by itself: it keeps that word and is not given a second one, and when it says one disk and the door
 // answered the other the two are named in the log instead of one of them being hidden (docs/40, docs/70).
 bool name_says_unit(const char* name, bool& on_card) {
@@ -151,10 +151,10 @@ void add_opens(Entry& out, const char* raw, const char* id) {
 // says why when the manifest is not usable; the walk then carries on.
 // **The manifest is asked for by the id the door presents** (0.88.20): `/apps/<id>/manifest.json`, which the filesystem
 // answers from the flash or from the card, so the caller does not have to know which one (docs/40, docs/70).
-// **El que aquesta placa no té, dit amb el nom que el manifest fa servir** (1.0.5): `nullptr` quan ho té i, quan no, la frase que
-// una persona llegeix. **El sabor del firmware és aquí**: no hi ha cap taula que digui «aquesta banda no porta la font de so», i el
-// que fa que una app d'A2DP no corri és que el build no porti la pila de Bluedroid. Dir-ho amb el nom de la banda és l'única cosa
-// que li diu a la persona què ha de gravar a la placa perquè allò funcioni (docs/40, docs/41, docs/50).
+// **What this board has not got, said with the name the manifest uses** (1.0.5): `nullptr` when it has it and, when not, the sentence that
+// a person reads. **The flavour of the firmware is here**: there is no table that says «this band does not carry the sound source», and what
+// makes an A2DP app not run is that the build does not carry the Bluedroid stack. Saying it with the name of the band is the only thing
+// that tells the person what they have to flash onto the board for that to work (docs/40, docs/41, docs/50).
 const char* missing_hardware(const char* what) {
   hal::IPlatform& board = hal::platform();
   if (strcmp(what, "a2dp") == 0) {
@@ -165,20 +165,20 @@ const char* missing_hardware(const char* what) {
   if (strcmp(what, "bluetooth") == 0) {
     return (board.bluetooth() != nullptr) ? nullptr : "needs Bluetooth and this board has no radio of its own";
   }
-  // **El servei web i l'anunci** (1.1.0, docs/47): no són maquinari i no són una `kCap*`, són el que el build sap fer amb la
-  // xarxa. El que ho diu és la taula de Lua que hi ha darrere, que és la mateixa pregunta que fa l'app (docs/40).
+  // **The web service and the announcement** (1.1.0, docs/47): they are not hardware and they are not a `kCap*`, they are what the build knows how to do with the
+  // network. What says so is the Lua table behind it, which is the same question the app asks (docs/40).
   if (strcmp(what, "net_web") == 0) {
     return luabind::offers("web") ? nullptr : "needs the web server, which this band does not carry (LUNOK_WEB)";
   }
   if (strcmp(what, "net_mdns") == 0) {
     return luabind::offers("mdns") ? nullptr : "needs the mDNS announcement, which this band does not carry (LUNOK_MDNS)";
   }
-  // **I la càmera**, que sí que és una capacitat de la taula del HAL i que cau pel camí de sempre (docs/50).
+  // **And the camera**, which is indeed a capability of the HAL table and which falls through the usual path (docs/50).
   if (strcmp(what, "camera") == 0) {
     return board.caps().has(hal::kCapCamera) ? nullptr : "needs a board with a camera and this one has not got it";
   }
-  // La resta són les capacitats de la taula del HAL, que és la que `sys.caps()` recorre: un nom que no hi és no és una capacitat
-  // d'aquest sistema i es tracta com a tal, amb la paraula que el manifest va escriure (docs/50).
+  // The rest are the capabilities of the HAL table, which is the one `sys.caps()` walks: a name that is not there is not a capability
+  // of this system and is treated as such, with the word the manifest wrote (docs/50).
   for (uint32_t i = 0; i < hal::cap_count(); ++i) {
     if (strcmp(what, hal::cap_name(i)) != 0) continue;
     return board.caps().has(static_cast<hal::Capability>(hal::cap_bit(i)))
@@ -189,11 +189,11 @@ const char* missing_hardware(const char* what) {
   return "asks for hardware this system does not know";
 }
 
-// **El manifest, llegit a un lloc i jutjat a un altre** (1.0.5): `parse` és el cos que fa l'entry d'un text de manifest, i el fan
-// servir dos camins —`load`, que és una app d'aquest disc, i `judge`, que és el manifest d'una app del dipòsit que encara no hi és.
-// El que canvia entre els dos és `on_disk`: un fitxer d'entrada que ha d'existir (una app del disc que no es pot arrencar és una
-// mentida) i que no pot existir encara (una app que Moonlight està mirant abans d'instal·lar-la). **La resta és el mateix codi**,
-// i això és deliberat: dues còpies del judici serien dues respostes (docs/40, docs/41).
+// **The manifest, read in one place and judged in another** (1.0.5): `parse` is the body that fills the entry from the text of a manifest, and it is used
+// by two paths —`load`, which is an app of this disk, and `judge`, which is the manifest of an app of the repository that is not there yet.
+// What changes between the two is `on_disk`: an input file that must exist (an app on the disk that cannot start is a
+// lie) and that cannot exist yet (an app that Moonlight is looking at before installing it). **The rest is the same code**,
+// and that is deliberate: two copies of the judgement would be two answers (docs/40, docs/41).
 bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_disk) {
   const size_t id_len = strlen(id);
   if (id_len == 0 || id_len >= sizeof(out.id)) return false;
@@ -293,8 +293,8 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
   hal::IPlatform& band = hal::platform();
   out.works_here = answers_here(out, band);
   // **What the app is allowed to reach** (1.0.0): `permissions` is the list, and an app that names none gets no table at
-  // all —it is a manifest that only writes Lua, which is a thing an app may be—. **`admin` no és una clau de si o no**: és un
-  // nom més d'aquesta llista, i el que fa el sistema és fer la taula o no fer-la, abans que l'app corrí una línia
+  // all —it is a manifest that only writes Lua, which is a thing an app may be—. **`admin` is not a yes or no key**: it is one
+  // more name of this list, and what the system does is build the table or not build it, before the app runs a line
   // (docs/30, docs/40).
   // **A name this build cannot make is the third reason an app cannot run here**: the board has no source of sound, no radio,
   // or the name is not one this system knows, and there is nothing a person could do about that on this disk, so the app is
@@ -327,8 +327,8 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
           out.tables_here = false;
           snprintf(out.lacks, sizeof(out.lacks), "%s", one);
           // **La font de so no es diu com una taula** (1.0.5): a person reading `needs the a2dp table and this build has none` does not learn
-          // the one thing they need, which is which band of the firmware carries it. El motiu és el mateix que el `needs` del manifest i ho diu
-          // amb el nom de la banda (docs/40, docs/41).
+          // the one thing they need, which is which band of the firmware carries it. The reason is the same as the `needs` of the manifest and it says it
+          // with the name of the board (docs/40, docs/41).
           const char* sound = (strcmp(one, "a2dp") == 0) ? missing_hardware("a2dp") : nullptr;
           if (sound != nullptr) {
             snprintf(out.why_not, sizeof(out.why_not), "%s", sound);
@@ -341,9 +341,9 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
       ++at;
     }
   }
-  // **I el maquinari que demana** (1.0.5): `needs` és la llista de capacitats —`led`, `touch`, `battery`, `imu`, `env`, `net_wifi`,
-  // `lora`, `gps`— i, pels serveis que no són una capacitat de la taula, `bluetooth` i `a2dp`. **Una llista que no s'ha pogut llegir
-  // sencera no és una llista buida**: una app a la qual li falta la meitat del que necessita arrenca i peta en un nil, que és el
+  // **And the hardware it asks for** (1.0.5): `needs` is the list of capabilities —`led`, `touch`, `battery`, `imu`, `env`, `net_wifi`,
+  // `lora`, `gps`— and, for the services that are not a capability of the table, `bluetooth` and `a2dp`. **A list that could not be read
+  // whole is not an empty list**: an app that lacks half of what it needs starts and crashes on a nil, which is the
   // mateix motiu pel qual `boards` i `permissions` es refusen sencers (docs/40, docs/75).
   out.needs[0][0] = '\0';
   out.needs_count = 0;
@@ -353,9 +353,9 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
     log_printf(pal::kLogWarn, "APPS", "%s has a list of needs that is not one", id);
     return false;
   }
-  // **I el que aprofita si hi és** (1.0.10): `optional` no decideix res d'aquest veredicte —una app que el declara corre igual sense
-  // aquest maquinari— però és el que fa que la fitxa digui que el mapa va sense receptor, i una llista trencada es refusa com les
-  // altres perquè mitja llista no és la llista (docs/40).
+  // **And what it takes advantage of if it is there** (1.0.10): `optional` decides nothing in this verdict —an app that declares it runs the same without
+  // this hardware— but it is what makes the card say that the map goes without a receiver, and a broken list is refused like the
+  // others because half a list is not the list (docs/40).
   out.optional[0][0] = '\0';
   out.optional_count = 0;
   const lunok::json::Strings optional_read =
@@ -372,9 +372,9 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
       if (why != nullptr) {
         out.needs_here = false;
         snprintf(out.lacks, sizeof(out.lacks), "%s", what);
-        // **El nom de la peça i no «maquinari»** (1.0.19): a page refused for a glass says `needs display and this board has not got it`,
-        // perquè una persona sàpiga què busca i no hagi d'endevinar-ho (docs/40, docs/50). Les dues que tenen la seva pròpia frase —el
-        // sabor del firmware i la ràdio— la conserven, que és la que diu quina banda cal gravar.
+        // **The name of the part and not «hardware»** (1.0.19): a page refused for a glass says `needs display and this board has not got it`,
+        // so that a person knows what to look for and does not have to guess it (docs/40, docs/50). The two that have their own sentence —the
+        // flavour of the firmware and the radio— keep it, which is the one that says which band has to be flashed.
         if (strcmp(what, "a2dp") == 0 || strcmp(what, "bluetooth") == 0) {
           snprintf(out.why_not, sizeof(out.why_not), "%s", why);
         } else {
@@ -447,14 +447,14 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
   return true;
 }
 
-// **Una app d'aquest disc** (0.88.20): the manifest is asked for by the id the door presents, `/apps/<id>/manifest.json`, which the
+// **An app of this disk** (0.88.20): the manifest is asked for by the id the door presents, `/apps/<id>/manifest.json`, which the
 // filesystem answers from the flash or from the card, so the caller does not have to know which one.
 //
-// **The manifest is read into a block of its own, and not into the `.bss`** (0.190.206, l'amo: *«aprofitar al màxim la PSRAM i fer
-// tot lo raonablement més dinàmic possible»*): it is not on the stack —a kilobyte on top of the entry it is filling in, of the
+// **The manifest is read into a block of its own, and not into the `.bss`** (0.190.206, the owner: *«make the most of the PSRAM and make
+// everything reasonably as dynamic as possible»*): it is not on the stack —a kilobyte on top of the entry it is filling in, of the
 // shell that asked for it and of the visitor of the walk was the deepest chain of the project— and it is not a static block of the
 // board's own RAM either, which is what it had become. `pal::Scratch` is the door of `extra_memory()` with the return inside it, o
-// sigui que les sortides d'aquesta funció no han de recordar-se de res (docs/40, docs/75).
+// so the outputs of this function do not have to remember anything (docs/40, docs/75).
 bool load(const char* id, Entry& out) {
   const size_t id_len = strlen(id);
   if (id_len == 0 || id_len >= sizeof(out.id)) return false;
@@ -525,9 +525,9 @@ bool compatible(const Entry& entry, const char* board_id, const char* family) {
 // for, and the tables of the system it asks for— asked in one place (docs/40).
 bool runs_here(const Entry& entry) { return entry.works_here && entry.tables_here && entry.needs_here; }
 
-// **El perquè, en una frase** (1.0.5): el que el lector va deixar a `why_not`, o la placa que l'app vol quan el que falla és la placa
-// —i aquesta no té entrada al `why_not` perquè no és una cosa de l'app sinó d'on ha anat a caure—. Les quatre portes que pregunten
-// ho fan amb aquesta funció i no amb les seves paraules, que és el que fa que `apps`, `apps info` i la botiga diguin el mateix
+// **The why, in one sentence** (1.0.5): what the reader left in `why_not`, or the board the app wants when what fails is the board
+// —and this one has no entry in the `why_not` because it is not a thing of the app but of where it has gone and fallen—. The four doors that ask
+// do it with this function and not with their own words, which is what makes `apps`, `apps info` and the shop say the same
 // (docs/40).
 const char* why_not(const Entry& entry) {
   if (entry.why_not[0] != '\0') return entry.why_not;
@@ -535,8 +535,8 @@ const char* why_not(const Entry& entry) {
   return "";
 }
 
-// **El nom que hi ha a la posició, i on continua la llista** (1.0.6): the index writes the three lists with the commas of a manifest, o
-// sigui que el lector és un de sol: un nom, la coma, el següent. `at` moves to the comma and the caller decides whether it is done
+// **The name at the position, and where the list goes on** (1.0.6): the index writes the three lists with the commas of a manifest, so
+// the reader is a single one: a name, the comma, the next. `at` moves to the comma and the caller decides whether it is done
 // (docs/40, docs/41).
 bool next_name(const char*& at, char* out, size_t cap) {
   while (*at == ' ' || *at == ',') ++at;
@@ -551,8 +551,8 @@ bool next_name(const char*& at, char* out, size_t cap) {
   return true;
 }
 
-// **El primer nom d'una llista que aquest build no fa** (1.0.6): la taula, dita com el lector d'un manifest la diu —amb la font de so
-// anomenant la banda i no la taula— i el que no és cap taula d'aquest sistema.
+// **The first name of a list that this build does not do** (1.0.6): the table, said as the reader of a manifest says it —with the sound source
+// naming the band and not the table— and what is not any table of this system.
 bool a_missing_table(const char* csv, char* why, size_t cap) {
   char one[24];
   for (; next_name(csv, one, sizeof(one));) {
@@ -570,7 +570,7 @@ bool a_missing_table(const char* csv, char* why, size_t cap) {
   return false;
 }
 
-// **I el primer maquinari que aquesta placa no té** (1.0.6).
+// **And the first hardware that this board has not got** (1.0.6).
 const char* a_missing_piece(const char* csv) {
   char one[24];
   for (; next_name(csv, one, sizeof(one));) {
@@ -580,9 +580,9 @@ const char* a_missing_piece(const char* csv) {
   return nullptr;
 }
 
-// **Els tres textos d'una fila de l'index, passats per les mateixes tres preguntes** (1.0.6): the same functions that judge an app of the
-// disk —the board with `board_name`, the tables with `offers` and the pieces with `missing_hardware`— o sigui que la botiga no decideix
-// res per ella mateixa, i `boards`, `needs` i `permissions` de l'index volen dir el mateix que al manifest (docs/40, docs/41).
+// **The three texts of a row of the index, passed through the same three questions** (1.0.6): the same functions that judge an app of the
+// disk —the board with `board_name`, the tables with `offers` and the pieces with `missing_hardware`— so the store decides
+// nothing by itself, and `boards`, `needs` and `permissions` of the index mean the same as in the manifest (docs/40, docs/41).
 bool verdict(const char* boards, const char* needs, const char* permissions_csv, char* why, size_t cap) {
   if (boards == nullptr || needs == nullptr || permissions_csv == nullptr) return false;
   if (why != nullptr && cap > 0) why[0] = '\0';
@@ -607,8 +607,8 @@ bool verdict(const char* boards, const char* needs, const char* permissions_csv,
   return true;
 }
 
-// **El judici d'un manifest que no és al disc** (1.0.5): the same reader, the same three questions and the same words as an app of
-// `/apps`, o sigui que Moonlight no ha de tornar a decidir si una app del dipòsit corre aquí (docs/40, docs/41).
+// **The judgement of a manifest that is not on the disk** (1.0.5): the same reader, the same three questions and the same words as an app of
+// `/apps`, so Moonlight does not have to decide again whether an app of the repository runs here (docs/40, docs/41).
 bool judge(const char* text, size_t len, const char* id, Entry& out) {
   if (text == nullptr || len == 0 || id == nullptr) return false;
   return parse(id, text, len, out, false);
@@ -780,23 +780,23 @@ uint8_t view_pop() {
 
 void reset_views() { g_views = 0; }
 
-// **El número de la llista i el canvi que espera el torn** (0.189.23): el número comença a zero a cada arrencada —no és cap
-// dada que s'hagi de desar: el que una pàgina en fa és comparar-lo amb el que tenia, i una arrencada torna a llegir la
-// llista de la porta— i el canvi és **un de sol**, perquè qui el rep no mira quin és: torna a preguntar la llista sencera i
-// el que necessita saber és que n'hi ha una de nova (docs/30, docs/40).
+// **The number of the list and the change the turn waits for** (0.189.23): the number starts at zero on every boot —it is no
+// piece of data that has to be stored: what a page does with it is compare it with the one it had, and a boot reads the
+// list of the door again— and the change is **a single one**, because whoever receives it does not look at which one it is: it asks for the whole list again and
+// what it needs to know is that there is a new one (docs/30, docs/40).
 namespace {
 uint32_t g_generation = 0;
-// **Zero és cap canvi** (0.189.23): one byte for the verb instead of a name, because the DRAM of the board is at the byte and
+// **Zero is no change** (0.189.23): one byte for the verb instead of a name, because the DRAM of the board is at the byte and
 // an app that hears this asks the door for the whole list anyway (docs/30, docs/75).
 uint8_t g_pending = 0;  // 0 none, 1 install, 2 remove
 }  // namespace
 
-// **Una app marxa, i només l'app** (0.189.157): the folder on the disk it came from, with everything inside it, **and what the
+// **An app leaves, and only the app** (0.189.157): the folder on the disk it came from, with everything inside it, **and what the
 // app had left in the system**: the alarms it armed —the queue is ordered and only the nearest one is given to the clock chip,
-// o sigui que una alarma d'una app esborrada despertava la placa per a res— and its session blocks, in the memory and on the
-// disk. **Els ajustos i la dada de la persona es queden** (`/cfg/<id>`, `/data/<id>`): treure una app no és treure el que la
-// persona va escriure amb ella (docs/30, docs/40, docs/70). És l'única porta: la comanda `apps remove` i el `admin.uninstall`
-// d'una app venen totes dues aquí, i per tant no hi ha dues esborrades que es puguin desdir (docs/30).
+// so an alarm of a deleted app woke the board for nothing— and its session blocks, in the memory and on the
+// disk. **The settings and the person's data stay** (`/cfg/<id>`, `/data/<id>`): removing an app is not removing what the
+// person wrote with it (docs/30, docs/40, docs/70). It is the only door: the `apps remove` command and the `admin.uninstall`
+// of an app both come here, and therefore there are not two deletions that can contradict each other (docs/30).
 bool remove(const char* id, Removing& out) {
   out = Removing();
   char root[96];
@@ -841,8 +841,8 @@ bool remove(const char* id, Removing& out) {
     log_printf(pal::kLogWarn, "APPS", "%s is still there after the delete", id);
     return false;
   }
-  // **I el que havia deixat al sistema se'n va amb ella**, que és la meitat que no es veia: una alarma que queda és una placa
-  // que es desperta per a res i un bloc de sessió que queda és una caché que ningú no tornarà a llegir (docs/30, docs/60, docs/75).
+  // **And what it had left in the system goes with it**, which is the half that was not seen: an alarm that stays is a board
+  // that wakes for nothing and a session block that stays is a cache nobody will read again (docs/30, docs/60, docs/75).
   out.alarms = alarms::remove_of(id);
   const session::Forgotten forgotten = session::forget(id);
   out.session_blocks = forgotten.blocks;

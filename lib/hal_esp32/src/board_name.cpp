@@ -1,4 +1,4 @@
-// **El nom d'aquesta placa, una vegada per a tothom** (0.190.215): the string the Bluetooth keyboard already used, here so that the mDNS
+// **The name of this board, once for everybody** (0.190.215): the string the Bluetooth keyboard already used, here so that the mDNS
 // name and whatever comes next do not invent a second one (docs/50).
 #include "esp32/board_name.h"
 
@@ -12,9 +12,9 @@ namespace hal {
 void the_board_name(char* out, size_t cap) {
   if (out == nullptr || cap == 0) return;
   out[0] = '\0';
-  // **L'adreça ve de l'eFuse i no de la pila** (0.190.197): `esp_read_mac` es pot preguntar abans que res no s'hagi sincronitzat —que és
-  // exactament quan es necessita, perquè el nom ha d'estar posat abans de l'anunci—, i és la del Bluetooth perquè és la que el nom fa
-  // servir des del primer dia (docs/50).
+  // **The address comes from the eFuse and not from the stack** (0.190.197): `esp_read_mac` can be asked before anything has been synchronised —which is
+  // exactly when it is needed, because the name has to be in place before the announcement—, and it is the Bluetooth one because it is the one the name has
+  // used since the first day (docs/50).
   uint8_t addr[6] = {};
   if (esp_read_mac(addr, ESP_MAC_BT) != ESP_OK) {
     snprintf(out, cap, "lunokOS");
@@ -22,8 +22,8 @@ void the_board_name(char* out, size_t cap) {
   }
   char long_name[32];
   snprintf(long_name, sizeof long_name, "lunokOS-%02X%02X", addr[4], addr[5]);
-  // **La resposta de l'escaneig d'un teclat són trenta-un bytes i el nom hi va amb dos de capçalera**: o sigui que vint-i-nou és el que hi
-  // cap de debò, i el curt és el que hi entra quan el lloc és aquest (docs/50).
+  // **The scan response of a keyboard is thirty-one bytes and the name goes there with two of header**: so twenty-nine is what
+  // really fits, and the short one is what fits when the place is this (docs/50).
   const size_t kMostInAScanResponse = 29;
   if (strlen(long_name) <= kMostInAScanResponse && strlen(long_name) < cap) {
     snprintf(out, cap, "%s", long_name);

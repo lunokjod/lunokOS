@@ -20,17 +20,17 @@ namespace hal {
 // much of that is there (docs/50, docs/75).
 ExtraMemory esp32_extra_memory();
 
-// **La mida que el xip diu que té**, que és la del datasheet i no la que el ESP32 pot adreçar: 8 MB on the Paper and
+// **The size the chip says it has**, which is the datasheet's and not the one the ESP32 can address: 8 MB on the Paper and
 // the Koala, of which only four fit in the window (docs/50, docs/75). Zero when there is no PSRAM at all.
 uint32_t esp32_chip_psram_bytes();
 
-// **Escriu i torna a llegir** `bytes` de dalt de tot, de bloc en bloc de 32 KB, i diu si el que torna és
-// el que hi va anar. `bytes` ha de ser un múltiple de `kExtraMemoryBlockBytes` i no passar-se del que hi ha
-// lliure; `false` vol dir que aquest xip no en té o que no n'hi ha prou —la mateixa resposta per a qui ho
-// pregunta (docs/75).
+// **Writes and reads back** `bytes` from the very top, block by block of 32 KB, and says whether what comes back is
+// what went in. `bytes` has to be a multiple of `kExtraMemoryBlockBytes` and not go past what is
+// free; `false` means that this chip has none or that there is not enough —the same answer for whoever
+// asks (docs/75).
 bool esp32_extra_memory_round_trip(uint32_t bytes);
 
-// **Una regió del banc per a qui la demani** (0.190.174): the kernel keeps the caches of the sessions there, and it needs a
+// **One region of the bank for whoever asks for it** (0.190.174): the kernel keeps the caches of the sessions there, and it needs a
 // door and not a pointer. **One at a time**, because the chip has one window and a second region would mean a second window
 // that the chip does not have; the ask that comes second answers `nullptr` and stays in the PSRAM, which is the right price
 // while one app is on the glass (docs/50, docs/75).

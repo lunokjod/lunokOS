@@ -1,5 +1,5 @@
-// **La pàgina d'una app que s'ha mort** (0.189.162, l'amo: *«Si peta una app, que menys que saber el perqué amb la pantalla i
-// els dits. Un modal amb el missatge d'error? vull detalls del perqué una app peta»*).
+// **The page of an app that has died** (0.189.162, the owner: *«If an app crashes, at the very least knowing why with the screen and
+// the fingers. A modal with the error message? I want details of why an app crashes»*).
 //
 // The error of an app used to be a line of the log and the console, and a person with the glass in front of them saw the page
 // under it —the launcher, the prompt— as if nothing had happened. This file paints the why: the glass washed whole, the name of
@@ -7,11 +7,11 @@
 // on. **The drawing is the system's own**: whatever `hal::ISurface` and the face of the system give, the same two things the bar
 // and the splash use, so a board with no disk still shows its error (docs/30, docs/50).
 //
-// **I el que la pàgina espera** (0.190.1, l'amo: *«ha de tenir un botó "Dismiss" i fins que no es polsi no se surt de l'app. Ara per
-// algun motiu no dona temps a llegir el missatge, ja que Home torna a arrencar-se de cop»*): **el botó i prou**. Abans qualsevol toc
-// al vidre la treia —i el dit que havia fet petar l'app encara era a la cua quan la pàgina es pintava, o sigui que la pàgina marxava
-// amb la mà que l'havia causada— i a més es tancava sola al cap de mig minut. Ara un toc fora del botó no és res, una tecla només
-// compta en una placa sense dit, i el número de segons és **zero**, que vol dir esperar tant com calgui (docs/30, docs/50, docs/90).
+// **And what the page waits for** (0.190.1, the owner: *«it must have a "Dismiss" button and until it is pressed you do not leave the app. Now for
+// some reason there is no time to read the message, since Home starts again all of a sudden»*): **the button and that is it**. Before, any touch
+// on the glass took it away —and the finger that had crashed the app was still in the queue when the page was painted, so the page left
+// with the hand that had caused it— and on top of that it closed itself after half a minute. Now a touch outside the button is nothing, a key only
+// counts on a board without a finger, and the number of seconds is **zero**, which means waiting as long as it takes (docs/30, docs/50, docs/90).
 #include "board/identity.h"
 
 #if LUNOK_GLASS
@@ -34,26 +34,26 @@ namespace kernel {
 namespace app_error {
 namespace {
 
-// **Les mides d'aquesta pàgina es trien en mil·límetres i no en píxels** (1.1.50, l'amo: *«sempre fas botons massa poc alts, els textos
-// massa petits i tens els nassos de posar text petit i gris clar... tingues sempre el tamany físic de la pantalla com a referència, mai la
-// resolució»*): the glass of this project is 540 x 960 at 4.7 inches, o sigui **9.2 píxels per mil·límetre** (1 px = 0.108 mm), i el que
-// una persona llegeix es mesura en mil·límetres: **una tecla que un polze ha de trobar fa nou**, un cos de lletra fa **tres o més**
-// d'alçada de caixa alta, i el gris clar no és per a cap paraula (docs/93).
+// **The sizes of this page are chosen in millimetres and not in pixels** (1.1.50, the owner: *«you always make buttons too short, the texts
+// too small and you have the nerve to put small light grey text... always take the physical size of the screen as the reference, never the
+// resolution»*): the glass of this project is 540 x 960 at 4.7 inches, that is **9.2 pixels per millimetre** (1 px = 0.108 mm), and what
+// a person reads is measured in millimetres: **a key a thumb has to find is nine**, a font size is **three or more**
+// of cap height, and light grey is not for any word (docs/93).
 const int32_t kPxPerMm = 9;       // 540 x 960 at 4.7 inches, which is 234 dpi
-// **I tot el que segueix és un número en mil·límetres multiplicat per aquest**: the air of the page is 2.6 mm, the frame is a hair.
+// **And everything that follows is a number in millimetres multiplied by it**: the air of the page is 2.6 mm, the frame is a hair.
 const uint16_t kMargin = static_cast<uint16_t>(8 * kPxPerMm / 3);
 const uint16_t kFrame = 2;
-// **Quant espera la pàgina: tot el que calgui** (0.190.1): zero is no limit —the page is the person's and it goes when the button
-// goes— and it is the system's number. A case of the suite that runs a page nobody is going to touch sets a short one, perquè una
-// suite amb una pàgina que no marxa no acaba mai (docs/80).
+// **How long the page waits: as long as it takes** (0.190.1): zero is no limit —the page is the person's and it goes when the button
+// goes— and it is the system's number. A case of the suite that runs a page nobody is going to touch sets a short one, because a
+// suite with a page that never goes never ends (docs/80).
 const int64_t kWaitMs = 0;
 int64_t g_wait_ms = kWaitMs;
-// **El botó**: the one door of the page. A word of the system's own —`Dismiss`— inside its frame, at the bottom and in the middle,
+// **The button**: the one door of the page. A word of the system's own —`Dismiss`— inside its frame, at the bottom and in the middle,
 // where a thumb reaches it (docs/30, docs/50).
-// **24 mm d'ample i 9 de alt**: el mot i l'aire del seu voltant a l'ample, i l'alçada que un polze troba sense mirar (docs/93).
+// **24 mm wide and 9 high**: the word and the air around it in the width, and the height a thumb finds without looking (docs/93).
 const uint16_t kButtonW = static_cast<uint16_t>(24 * kPxPerMm);
 const uint16_t kButtonH = static_cast<uint16_t>(9 * kPxPerMm);
-// **Les mides d'una tecla d'aquest sistema** (0.190.4): the fourteen pixels of corner of `ui`'s buttons —never more than a third of
+// **The sizes of a key of this system** (0.190.4): the fourteen pixels of corner of `ui`'s buttons —never more than a third of
 // the smaller side— and the four of face that stay off the bottom of the box, which is the shadow the button sinks into (docs/90).
 const int32_t kCorner = 14;
 const int32_t kLift = 4;
@@ -63,19 +63,19 @@ const int32_t kLift = 4;
 const uint16_t kLineBytes = 96;
 const uint8_t kLines = 24;
 
-// **El text en línies, dites a un destí** (0.189.162): the page splits the message by the same rules whether it is counting the
+// **The text in lines, said into a destination** (0.189.162): the page splits the message by the same rules whether it is counting the
 // lines or painting them, and it keeps none of them —the board with the least RAM of this project does not have the 2.3 kB a table
 // of twenty-four lines costs, and the link of the Paper said so (docs/50, docs/90)—.
 class Lines {
  public:
   virtual ~Lines() {}
-  // Torna fals quan ja no en vol cap més i el passeig s'atura.
+  // Returns false when it wants no more of them and the walk stops.
   virtual bool take(const char* line) = 0;
 };
 
 int64_t since(int64_t began) { return static_cast<int64_t>(pal::system().millis()) - began; }
 
-// **Una línia partida per l'amplada de la caixa**, word by word: the rule a label of this system follows, done here because a
+// **A line split by the width of the box**, word by word: the rule a label of this system follows, done here because a
 // surface has no labels (docs/30, docs/90).
 bool add_line(const char* text, size_t len, uint16_t width, uint8_t scale, Lines& out) {
   if (len == 0) return true;
@@ -87,7 +87,7 @@ bool add_line(const char* text, size_t len, uint16_t width, uint8_t scale, Lines
   // A line that fits is a line: the measuring is the face's and not an estimate of characters.
   if (font::width(line, scale) <= width) return out.take(line);
 
-  // **I la que no hi cap es parteix pels espais**: a word wider than the box on its own is cut where it has to be, because a
+  // **And the one that does not fit is split at the spaces**: a word wider than the box on its own is cut where it has to be, because a
   // traceback carries paths and names with no spaces in them (docs/30).
   size_t from = 0;
   while (from < len) {
@@ -110,7 +110,7 @@ bool add_line(const char* text, size_t len, uint16_t width, uint8_t scale, Lines
   return true;
 }
 
-// **El text, en les línies de la pàgina**: the newlines of the traceback are the paragraphs and the width is the box.
+// **The text, into the lines of the page**: the newlines of the traceback are the paragraphs and the width is the box.
 bool walk_text(const char* text, uint16_t width, uint8_t scale, Lines& out) {
   if (text == nullptr || text[0] == '\0') return out.take("(the interpreter said nothing)");
   const char* at = text;
@@ -124,7 +124,7 @@ bool walk_text(const char* text, uint16_t width, uint8_t scale, Lines& out) {
   return true;
 }
 
-// Quantes línies vol el text, aturades a les que la pàgina accepta.
+// How many lines the text wants, stopped at the ones the page accepts.
 class Count : public Lines {
  public:
   explicit Count(uint8_t stop_at) : limit(stop_at), lines(0) {}
@@ -136,10 +136,10 @@ class Count : public Lines {
   uint8_t lines;
 };
 
-// **Un títol que es parteix per l'amplada de la caixa** (1.1.50, vist a l'emulador amb la lletra nova): "An application has stopped" a
-// cinc passos fa nou-cents quaranta-cinc píxels i la caixa en té quatre-cents seixanta-vuit, o sigui que un títol dibuixat d'una tirada
-// surt del vidre per la dreta i el que una persona llegeix és mitja frase. Es parteix com el text i cada línia es diu dues vegades, un
-// píxel a la dreta, que és el negreta d'aquestes pàgines (docs/30, docs/93).
+// **A title that splits by the width of the box** (1.1.50, seen in the emulator with the new font): "An application has stopped" at
+// scale five is nine hundred and forty-five pixels and the box has four hundred and sixty-eight, so a title drawn in one go
+// leaves the glass on the right and what a person reads is half a sentence. It splits like the text and every line is said twice, one
+// pixel to the right, which is the bold of these pages (docs/30, docs/93).
 class Heading : public Lines {
  public:
   Heading(hal::ISurface& surface, uint16_t left, uint16_t& y, uint8_t scale, bool bold)
@@ -159,7 +159,7 @@ class Heading : public Lines {
   bool bold_;
 };
 
-// I les que es pinten, amb el que no hi cap dit a l'última.
+// And the ones that are painted, with what does not fit said on the last one.
 class Paint : public Lines {
  public:
   Paint(hal::ISurface& surface, uint16_t left, uint16_t& y, uint8_t scale, uint8_t take, uint8_t wanted)
@@ -186,7 +186,7 @@ class Paint : public Lines {
   uint8_t drawn_;
 };
 
-// **El vidre sencer, rentat i amb la targeta a sobre**: a wash of the whole panel so the ghost of the page that died goes with it,
+// **The whole glass, washed and with the card on top**: a wash of the whole panel so the ghost of the page that died goes with it,
 // a frame, the title and the lines.
 void paint(hal::ISurface& surface, const char* id, const char* title, const char* text, uint8_t scale,
            uint8_t title_scale) {
@@ -206,7 +206,7 @@ void paint(hal::ISurface& surface, const char* id, const char* title, const char
   const uint16_t line_h = static_cast<uint16_t>(font::system_face().height * scale);
   uint16_t y = static_cast<uint16_t>(kMargin + 14);
 
-  // **El títol, partit i dues vegades i un píxel a la dreta** (docs/30): the face of the system has one weight and this is the bold
+  // **The title, split and twice and one pixel to the right** (docs/30): the face of the system has one weight and this is the bold
   // of the pages, the same trick a book's bold uses.
   const char* heading = "An application has stopped";
   Heading title_lines(surface, left, y, title_scale, /*bold=*/true);
@@ -220,7 +220,7 @@ void paint(hal::ISurface& surface, const char* id, const char* title, const char
   walk_text(who, room_x, scale, who_lines);
   y = static_cast<uint16_t>(y + 6);
 
-  // **I les línies del perquè**, tallades a la caixa i amb el que no hi cap dit: a page that ends in a full stop nobody asked for
+  // **And the lines of the why**, cut to the box and with what does not fit said: a page that ends in a full stop nobody asked for
   // is a page that hides the end of the traceback (docs/30, docs/90).
   const uint8_t room = static_cast<uint8_t>((height - kMargin - kButtonH - 24 - y) / (line_h + 2));
   Count counter(kLines);
@@ -231,14 +231,14 @@ void paint(hal::ISurface& surface, const char* id, const char* title, const char
     walk_text(text, static_cast<uint16_t>(width - 2 * (kMargin + 12)), scale, painter);
   }
 
-  // **El botó, que és l'única cosa que treu la pàgina del vidre** (0.190.1), pintat com el botó que és (0.190.4): una tecla amb la
-  // cara aixecada damunt de la seva ombra, on arriba el polze i on el cas de `test_apps` busca la tinta (docs/30, docs/50, docs/80).
+  // **The button, which is the only thing that takes the page off the glass** (0.190.1), painted as the button it is (0.190.4): a key with the
+  // face raised above its shadow, where the thumb reaches and where the `test_apps` case looks for the ink (docs/30, docs/50, docs/80).
   paint_the_button(surface, dismiss_button(width, height), false, scale);
 }
 
-// **Qui mira el host mentre la pàgina espera** (0.190.3): the turn of the kernel is stopped here —the app that died was
+// **Who watches the host while the page waits** (0.190.3): the turn of the kernel is stopped here —the app that died was
 // inside it— and on a PC the window of the emulator is looked at by that turn, so a page that waits for ever was a window that
-// stopped answering its window manager and a mouse that never reached the glass (*«es veu l'error al log i després l'emulator
+// stopped answering its window manager and a mouse that never reached the glass (*«the error is seen in the log and then the emulator
 // es penja»*, docs/85). The host is asked once per turn of this page, and the answer that matters is the last one: **a person
 // who closes the window is asking the run to end**, and a page waiting for a button on a screen that is no longer there is a run
 // nobody can stop (docs/30).
@@ -275,7 +275,7 @@ void round_fill(hal::ISurface& surface, int32_t x, int32_t y, int32_t w, int32_t
   }
 }
 
-// **Si un punt és dins del botó**, which is the question of the wait and of every gesture of the glass (0.190.1).
+// **Whether a point is inside the button**, which is the question of the wait and of every gesture of the glass (0.190.1).
 bool inside_the_button(const Button& button, int32_t x, int32_t y) {
   return x >= button.x && x < static_cast<int32_t>(button.x) + button.w && y >= button.y &&
          y < static_cast<int32_t>(button.y) + button.h;
@@ -289,11 +289,11 @@ bool any_key_down() {
   return false;
 }
 
-// **El que s'espera: el botó** (0.190.1). The panel and the queue are read here because the kernel's turn is the one that is stopped
+// **What is waited for: the button** (0.190.1). The panel and the queue are read here because the kernel's turn is the one that is stopped
 // —the app that died was inside it— so nobody else is going to read them (docs/30, docs/50).
 void wait_for_the_person(hal::ISurface& surface, uint16_t width, uint16_t height, uint8_t scale) {
   const bool has_a_finger = touch::available();
-  // **El dit que va fer petar l'app no és la resposta**: the tap that pressed the button that died is still in the queue of a board
+  // **The finger that crashed the app is not the answer**: the tap that pressed the button that died is still in the queue of a board
   // that reads the glass slowly, and a page that goes away with the hand that caused it is a page nobody reads. Everything the finger
   // did before the page is thrown away, and **a finger that is still down is waited out**: the gesture of it comes when it lifts, and
   // by then this page is the one that is on the glass (docs/30, docs/50).
@@ -309,22 +309,22 @@ void wait_for_the_person(hal::ISurface& surface, uint16_t width, uint16_t height
     touch::forget_gestures();
   }
   bool was_down = any_key_down();
-  // **El botó respon mentre el dit hi és a sobre** (0.190.4): a key of this panel sinks and turns over the moment a finger lands on it,
-  // and a button that says nothing until the finger is lifted is a *drawing* of a button (*«El botó dismiss no es un botó, es un
-  // dibuix, PERQUE?»*, l'amo). The button is painted again only when the answer changes —a finger that stays is one paint— and the paint
+  // **The button answers while the finger is on it** (0.190.4): a key of this panel sinks and turns over the moment a finger lands on it,
+  // and a button that says nothing until the finger is lifted is a *drawing* of a button (*«The dismiss button is not a button, it is a
+  // drawing, WHY?»*, the owner). The button is painted again only when the answer changes —a finger that stays is one paint— and the paint
   // is the box of the button and nothing else, which is a `kA2` of a key and not a page (docs/30, docs/50).
   bool showing_the_press = false;
   const int64_t began = static_cast<int64_t>(pal::system().millis());
   for (;;) {
-    // **Zero vol dir sempre**: the page of an error is the person's, and a page that closes itself hides the reason (docs/30).
+    // **Zero means always**: the page of an error is the person's, and a page that closes itself hides the reason (docs/30).
     if (g_wait_ms > 0 && since(began) >= g_wait_ms) return;
-    // **I el host es manté viu mentre s'espera** (0.190.3): the window of a run is looked at here, because the turn that
+    // **And the host stays alive while waiting** (0.190.3): the window of a run is looked at here, because the turn that
     // would look at it is the one this page has stopped. Closing that window is leaving the page (docs/85).
     if (the_host_is_alive()) return;
     if (has_a_finger) {
       touch::poll();
       touch::Gesture gesture;
-      // **El gest arriba en el marc de la vista i la pàgina és el vidre** (0.190.4): the fingers and the gestures of the kernel are
+      // **The gesture arrives in the frame of the view and the page is the glass** (0.190.4): the fingers and the gestures of the kernel are
       // the view's —the bar of the system is not part of any app— and this page paints the whole glass, so the point of the answer
       // is the glass's. Without this the button answered a finger forty-eight pixels below the one it draws (docs/30, docs/50).
       while (touch::take_gesture(gesture)) {
@@ -350,7 +350,7 @@ void wait_for_the_person(hal::ISurface& surface, uint16_t width, uint16_t height
         surface.flush(hal::UpdateMode::kA2);
       }
     }
-    // **Una tecla, només en una placa que no té dit**: a board with no glass a person can touch —the ATOMs— would have no way out of
+    // **A key, only on a board with no finger**: a board with no glass a person can touch —the ATOMs— would have no way out of
     // this page at all, and the dial is what it has (docs/30, docs/50).
     const bool down = any_key_down();
     if (down && !was_down && !has_a_finger) return;
@@ -364,7 +364,7 @@ void wait_for_the_person(hal::ISurface& surface, uint16_t width, uint16_t height
 
 void set_wait_ms(int64_t ms) { g_wait_ms = (ms > 0) ? ms : kWaitMs; }
 
-// **On és el botó d'una pàgina d'aquesta mida** (0.190.1): centred at the bottom, with the frame above it and the air of the page
+// **Where the button of a page this size is** (0.190.1): centred at the bottom, with the frame above it and the air of the page
 // around it, and cut to the glass when the glass is narrower than the word (docs/30).
 Button dismiss_button(uint16_t width, uint16_t height) {
   Button button;
@@ -376,10 +376,10 @@ Button dismiss_button(uint16_t width, uint16_t height) {
   return button;
 }
 
-// **El botó, pintat com una tecla del sistema** (0.190.4). The box is the shadow —ink under the face while the button is up— and the face
-// is lifted off the bottom of it, so those four pixels are what a finger sees the button sink into. **Amb el dit a sobre la cara baixa
-// fins al fons i es gira sencera** —cara de tinta i paraula de paper—, que és el que fa tota tecla d'aquest sistema i el que fa que
-// sembli que la premsa ha arribat (docs/30, docs/50, docs/90). The face wears a one-pixel frame when it is the paper one: on a washed
+// **The button, painted as a key of the system** (0.190.4). The box is the shadow —ink under the face while the button is up— and the face
+// is lifted off the bottom of it, so those four pixels are what a finger sees the button sink into. **With the finger on it the face goes down
+// to the bottom and turns over entirely** —ink face and paper word—, which is what every key of this system does and what makes
+// it looks as if the press has landed (docs/30, docs/50, docs/90). The face wears a one-pixel frame when it is the paper one: on a washed
 // page that line is what says that this is a thing to press, and it is drawn **on the face** and not on the box, or it would stay
 // where it was while the button goes down.
 void paint_the_button(hal::ISurface& surface, Button button, bool pressed, uint8_t scale) {
@@ -400,7 +400,7 @@ void paint_the_button(hal::ISurface& surface, Button button, bool pressed, uint8
   const int32_t face_y = y + (pressed ? lift : 0);
   const int32_t face_h = h - lift;
   round_fill(surface, x, y, w, h, radius, pressed ? paper : ink);
-  // **La cara, amb el seu marc d'un píxel**: the face is filled in ink and its inside is the paper, so what is left is a frame of one
+  // **The face, with its frame of one pixel**: the face is filled in ink and its inside is the paper, so what is left is a frame of one
   // pixel —the rule of every button of this system—, and a pressed face stays in ink and is the frame that goes away with it (docs/92).
   round_fill(surface, x, face_y, w, face_h, radius, ink);
   if (!pressed) round_fill(surface, x + 1, face_y + 1, w - 2, face_h - 2, radius - 1, paper);
@@ -412,7 +412,7 @@ void paint_the_button(hal::ISurface& surface, Button button, bool pressed, uint8
              pressed ? paper : ink);
 }
 
-// **I què és la resposta** (0.190.1): a tap or a long press **on the button**, and nothing else. The wait asks this of every gesture of
+// **And what the answer is** (0.190.1): a tap or a long press **on the button**, and nothing else. The wait asks this of every gesture of
 // the glass —a tap in the middle of the message, a drag out of it or a tap on the bar of the system are gestures that have not read
 // the page— and a case asks it of the ones that matter without touching anything (docs/30, docs/80).
 bool it_is_an_answer(uint16_t width, uint16_t height, const char* kind, int32_t x, int32_t y) {
@@ -425,7 +425,7 @@ bool it_is_an_answer(uint16_t width, uint16_t height, const char* kind, int32_t 
 void show(const char* id, const char* text) {
   hal::ISurface* surface = display::surface();
   if (surface == nullptr) return;
-  // **Ningú no mira un vidre que dorm** (0.190.19): a wake for an alarm keeps the panel as it was —nobody in front, the glass not
+  // **Nobody looks at a glass that sleeps** (0.190.19): a wake for an alarm keeps the panel as it was —nobody in front, the glass not
   // touched— so a page that painted itself here would spend the picture and wait for a finger that is not coming. The crash is in
   // the log, which is where the why of a board with no glass lives too (docs/30, docs/50).
   if (display::the_glass_is_asleep()) {
@@ -436,9 +436,9 @@ void show(const char* id, const char* text) {
   const uint16_t width = surface->width();
   if (width <= 2 * (kMargin + 12)) return;
 
-  // **La lletra, en mil·límetres**: the body at four steps of the seven-pixel face —28 px of caps, 3 mm— and the title at five, o sigui
-  // que el que una persona llegeix en el moment en què alguna cosa s'ha trencat es llegeix de debò. Two steps was fourteen pixels and
-  // 1.5 mm, que al vidre d'aquest projecte és una lletra que ningú no llegeix (l'amo: *«els textos massa petits»*, docs/93).
+  // **The type, in millimetres**: the body at four steps of the seven-pixel face —28 px of caps, 3 mm— and the title at five, that is
+  // so that what a person reads at the moment something has broken is really read. Two steps was fourteen pixels and
+  // 1.5 mm, which on the glass of this project is a letter nobody reads (the owner: *«the texts too small»*, docs/93).
   const uint8_t scale = 4;
   const uint8_t title_scale = 5;
 

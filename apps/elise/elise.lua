@@ -1,16 +1,16 @@
--- elise: **Para Elisa, amb tons** (0.200.77).
+-- elise: **Für Elise, with tones** (0.200.77).
 --
--- L'amo: *«fes una app que toqui Para elisa amb tons... hi havía un exemple antic en QBasic fa anys que ho feia»*. The theme of the piece
--- —Beethoven, 1810, i per tant de domini públic— és una melodia d'una sola veu amb la mà esquerra intercalada, que és exactament el que
--- aquells programes de QBasic feien amb un `PLAY` darrere l'altre: **una nota alhora i prou**. Aquí la llista és meva, escrita a partir de
--- la partitura, i el que la fa sonar és `a2dp.tone`.
+-- The owner: *«make an app that plays Für Elise with tones... there was an old QBasic example years ago that did it»*. The theme of the piece
+-- —Beethoven, 1810, and therefore public domain— is a melody of a single voice with the left hand interleaved, which is exactly what
+-- those QBasic programs did with one `PLAY` after another: **one note at a time and that is it**. Here the list is mine, written from
+-- the score, and what makes it sound is `a2dp.tone`.
 --
---   run elise          la toca una vegada i es queda escoltant (Enter o `p` la torna a tocar)
---   run elise -2       la toca dues vegades seguides i s'acaba
---   run elise -f       una mica més de pressa, `-s` una mica més a poc a poc
+--   run elise          plays it once and stays listening (Enter or `p` plays it again)
+--   run elise -2       plays it twice in a row and ends
+--   run elise -f       a little faster, `-s` a little slower
 --
--- **Es queda escoltant després de tocar-la** perquè el que una persona vol sentir quan acaba és si la torna a fer, i el que la para és una
--- línia buida o `stop`, com a `tones` (docs/30, docs/40).
+-- **It stays listening after playing it** because what a person wants to hear when it ends is whether it plays it again, and what stops it is an
+-- empty line or `stop`, as in `tones` (docs/30, docs/40).
 local function say(text) console.print('elise: ' .. tostring(text)) end
 
 local function why_of(reason)
@@ -18,22 +18,22 @@ local function why_of(reason)
   return tostring(reason)
 end
 
--- **Una placa sense font de so ho diu i s'ha acabat** (docs/30, docs/50).
+-- **A board with no sound source says so and that is the end** (docs/30, docs/50).
 if a2dp == nil then
   say('this board cannot send sound: it has no A2DP source')
   return
 end
 
--- **El ganxo abans del primer `await`**: un cop el cos s'atura a esperar, el final del fitxer no s'executa mai més (docs/30, docs/45).
+-- **The hook before the first `await`**: once the body stops to wait, the end of the file never runs again (docs/30, docs/45).
 function on_close() a2dp.silence() end
 
--- **Un setzè a 150 ms** és el pols de la peça a un «poco moto» còmode; els temps de cada nota van en aquesta unitat i el tempo es mou
--- amb `-f` i `-s` (docs/30).
+-- **A sixteenth at 150 ms** is the pulse of the piece at a comfortable «poco moto»; the times of each note go in this unit and the tempo moves
+-- with `-f` and `-s` (docs/30).
 local kSixteenthMs = 150
--- **El forat entre dues notes**: una nota que dura tot el seu temps i la següent que hi entra a sobre sonen com una de sola (docs/30).
+-- **The gap between two notes**: a note that lasts its whole time and the next one that comes over it sound like a single one (docs/30).
 local kSounded = 0.9
 
--- **El nom d'una nota, en hertzs**: `a4` és el 440 i d'aquí surten les dotze de l'escala (docs/30).
+-- **The name of a note, in hertz**: `a4` is 440 and from there come the twelve of the scale (docs/30).
 local kSemitone = { c = 0, d = 2, e = 4, f = 5, g = 7, a = 9, b = 11 }
 local function hertz_of_note(name)
   local letter, accidental, octave = name:match('^([a-gA-G])([#b]?)(%-?%d+)$')
@@ -44,12 +44,12 @@ local function hertz_of_note(name)
   return 440 * 2 ^ ((midi - 69) / 12)
 end
 
--- **La melodia viu en un fitxer i no aquí** (0.200.77): `res/tune.txt` és la mateixa dada que llegeix `bt play elise` del prompt, o sigui
--- que hi ha una sola còpia i les dues portes no es poden desincronitzar. Cada fila és `<nota> <setzens>`, i la mà esquerra hi és
--- intercalada com en la reducció que tothom recorda —la de l'inici, la que es pot tocar amb un sol dit— (docs/30, docs/50).
+-- **The melody lives in a file and not here** (0.200.77): `res/tune.txt` is the same data that `bt play elise` from the prompt reads, that is
+-- there is a single copy and the two doors cannot get out of sync. Each row is `<note> <sixteenths>`, and the left hand is there
+-- interleaved as in the reduction everybody remembers —the one of the beginning, the one that can be played with a single finger— (docs/30, docs/50).
 local kTuneFile = '/apps/elise/res/tune.txt'
 
--- **El que no es pot llegir ho diu** i l'app s'acaba: una melodia que no hi és no és una melodia en silenci (docs/30, docs/40).
+-- **What cannot be read says so** and the app ends: a melody that is not there is not a melody in silence (docs/30, docs/40).
 local function read_the_tune()
   local text, why = fs.read(kTuneFile)
   if text == nil then
@@ -71,7 +71,7 @@ local function read_the_tune()
 end
 
 
--- **El que la persona ha escrit**, que és la resta de la línia del `run` (docs/30, docs/40).
+-- **What the person has written**, which is the rest of the `run` line (docs/30, docs/40).
 local flags = (app.args ~= nil and app.args.flags ~= nil) and tostring(app.args.flags) or ''
 local times = 0
 local tempo = 1.0
@@ -87,8 +87,8 @@ for word in flags:gmatch('%S+') do
   end
 end
 
--- **La font, si encara no hi és, la demana l'app** (0.200.77): `bt on` del prompt deixa la pila encesa però una placa amb poca memòria
--- pot preferir que sigui l'app qui la demani, i obrir-la dues vegades no fa res (docs/30, docs/50).
+-- **The source, if it is not there yet, is asked for by the app** (0.200.77): `bt on` from the prompt leaves the stack on but a board with little memory
+-- may prefer that the app asks for it, and opening it twice does nothing (docs/30, docs/50).
 if not a2dp.on() then
   local ok, reason = a2dp.start()
   if not ok then
@@ -97,14 +97,14 @@ if not a2dp.on() then
   end
 end
 
--- **Sense altaveu no hi ha res a fer sonar** (docs/30, docs/50).
+-- **Without a speaker there is nothing to play** (docs/30, docs/50).
 if not a2dp.connected() then
   say('no speaker is with us: run speaker first, or speaker -aa:bb:cc:dd:ee:ff')
   return
 end
 
--- **Una passada de la melodia**, i torna cert si s'ha acabat sencera: un to que la pila refusa és una negativa amb el seu motiu i no una
--- nota que s'ha de saltar en silenci (docs/30, docs/50).
+-- **One pass of the melody**, and it returns true if it has finished whole: a tone that the stack refuses is a refusal with its reason and not a
+-- note to be skipped in silence (docs/30, docs/50).
 local function play(the_tune)
   for _, one in ipairs(the_tune) do
     local name, sixteenths = one[1], one[2]
@@ -123,7 +123,7 @@ local function play(the_tune)
   return true
 end
 
--- **La melodia, llegida del fitxer una vegada**: la mateixa que toca `bt play elise` (docs/30, docs/50).
+-- **The melody, read from the file once**: the same one that `bt play elise` plays (docs/30, docs/50).
 local kTune = read_the_tune()
 if kTune == nil then return end
 
@@ -137,8 +137,8 @@ if times > 0 then
   return
 end
 
--- **I si no s'ha dit quantes vegades, la persona té la consola**: Enter o `p` la torna a tocar, i qualsevol altra cosa acaba l'app —i el
--- so amb ella, perquè qui el fa sonar ja no hi és— (docs/30, docs/50).
+-- **And if it was not said how many times, the person has the console**: Enter or `p` plays it again, and anything else ends the app —and the
+-- sound with it, because whoever makes it play is no longer there— (docs/30, docs/50).
 say('write p to play it again, or stop')
 while true do
   local line = console.read_line():await()

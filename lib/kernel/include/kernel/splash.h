@@ -33,7 +33,7 @@ namespace splash {
 //
 // **The words are the ones a person types** (0.114.0): `boot`, `poweroff`, `reboot`, `charging`, `sleep`, `lowbatt` and
 // `oops`, which are the ones of the command and the ones a manifest may name. **`boot-alt` is gone**
-// (0.178.5, the owner: *«boot-alt.png i boot.png no han d'estar a la llista del boot»*): the boot is not
+// (0.178.5, the owner: *«boot-alt.png and boot.png must not be in the boot list»*): the boot is not
 // one drawing but the drawings the disk carries —`boot-2.bmp`, `boot-3.bmp`, `boot-5.bmp`— and one of
 // them is drawn at every switch-on (`picture_of`), so a second word for a second logo is a switch of the
 // paint that the pictures themselves already make.
@@ -44,11 +44,11 @@ enum Kind : uint8_t {
   kReboot,     // the board is being restarted under a person's hand
   kCharging,   // on the cable, waiting
   kSleep,      // a light sleep, where the board keeps what it has
-  // **La bateria que s'ha acabat** (0.183.0): the picture of a board that has almost nothing left —it is the boot's when
+  // **The battery that has run out** (0.183.0): the picture of a board that has almost nothing left —it is the boot's when
   // the cell is under the mark, and the way down's when the battery is the reason— so a person finds `lowbatt` instead of
   // a board that went dark on its own (docs/50).
   kLowBattery,
-  // **El sistema que no pot donar cap pàgina** (0.183.0): the face of a board whose own home app did not come up. It is the
+  // **The system that cannot give any page** (0.183.0): the face of a board whose own home app did not come up. It is the
   // one error this system can show and go on living with —a panic cannot be painted, the chip that panics is not driving
   // the glass— and it is a picture and not a frozen logo (docs/50).
   kOops,
@@ -79,14 +79,14 @@ bool show(Kind kind);
 bool show(const char* path);
 // **Gives the glass back**: paper, washed whole and **in `gc16`**, and no picture of any moment.
 //
-// **I el `gc16` no és un gust: és la regla** (0.192.1, l'amo: *«tot splash ha de fer neteja completa del paper»*). Fins avui `hide()` feia
-// un `gld16` —el que va triar la 0.190.42 perquè el que s'esborrava era una foto i el parpelleig no es volia—, i sobre tinta fosca un
-// `gld16` deixa fantasma: el que s'ha vist és la imatge del son o la pàgina d'abans a mig esborrar. Un splash que no deixa el paper net no
-// és un splash, o sigui que **totes les portes d'aquest fitxer demanen setze nivells del vidre sencer** (docs/30, docs/50).
+// **And `gc16` is not a taste: it is the rule** (0.192.1, the owner: *«every splash must do a full clean of the paper»*). Until today `hide()` did
+// a `gld16` —which 0.190.42 chose because what was being erased was a picture and the flicker was not wanted—, and over dark ink a
+// `gld16` leaves a ghost: what is seen is the sleep picture or the previous page half erased. A splash that does not leave the paper clean
+// is not a splash, so **all the doors of this file ask for sixteen levels of the whole glass** (docs/30, docs/50).
 bool hide();
-// **El vidre sencer, a paper, i sempre amb setze nivells** (0.191.8, l'amo: *«al tornar de deepsleep ha de netejar la pantalla a fons»*): the
-// same pass as `hide()` —the whole panel, not the view—. Ja no té mode: l'únic que el cridava amb un `gld16` era `hide()`, i la regla d'aquest
-// fitxer és una de sola, o sigui que una porta que només sap dir una cosa no ha de preguntar-la (0.192.1, docs/30, docs/50).
+// **The whole glass, to paper, and always with sixteen levels** (0.191.8, the owner: *«on returning from deepsleep it must clean the screen thoroughly»*): the
+// same pass as `hide()` —the whole panel, not the view—. It no longer has a mode: the only one that called it with a `gld16` was `hide()`, and the rule of this
+// file is a single one, so a door that only knows how to say one thing must not ask it (0.192.1, docs/30, docs/50).
 bool wash();
 // **Waits until the ink of the last picture is over** (0.165.1): `show` waits for the ink that was moving **before** its
 // picture and then asks for a `gc16` of the whole glass, which is half a second of ink — and a caller that cuts the power

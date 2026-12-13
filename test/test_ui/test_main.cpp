@@ -171,9 +171,9 @@ static void test_present_sends_the_damage_with_its_quality() {
   TEST_ASSERT_EQUAL_UINT8(0, ui::damage_count());        // and nothing is pending now
 }
 
-// **La barra d'un arrencament damunt de la imatge de l'app** (0.189.38, l'amo: *«Fes que al arrencar l'app no refresqui la
-// seva vista (no comunicant damage al panell?) a la pantalla eink, així es queda l'splash amb la barra de progrés que creix
-// mentre l'app carrega completament … Un cop acabat, amaguem la barra de progrés i refresquem la vista sencera»*): the
+// **The bar of a start over the picture of the app** (0.189.38, the owner: *«Make it so that on starting the app it does not refresh its
+// view (not communicating damage to the panel?) on the eink screen, so the splash stays with the progress bar that grows
+// while the app loads completely … Once it is finished, let us hide the progress bar and refresh the whole view»*): the
 // picture an app names in its manifest washes the glass and the system **owes the whole page**, and that debt is what takes
 // the picture away —so the present that pays it is the page of the app and not the bar of its start—. What this case
 // measures is the door of a start: `present_over()` sends **the box** of what the app has drawn and leaves the debt, and the
@@ -184,7 +184,7 @@ static void test_the_boxes_of_a_start_go_up_over_the_picture_and_the_page_after(
   const uint32_t before = glass().paint_count();
   TEST_ASSERT_TRUE(ui::fill_rect(100, 50, 40, 20, 0, nullptr));
   TEST_ASSERT_TRUE(ui::present_over());
-  // **One paint i és la caixa del que l'app ha dibuixat**, no la pàgina: the splash of the manifest is still on the glass
+  // **One paint and it is the box of what the app has drawn**, not the page: the splash of the manifest is still on the screen
   // under it (docs/30, docs/50).
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
   const emu::MemorySurface::Paint* bar = glass().paint_at(before);
@@ -195,7 +195,7 @@ static void test_the_boxes_of_a_start_go_up_over_the_picture_and_the_page_after(
   TEST_ASSERT_EQUAL_UINT16(20, bar->h);
   TEST_ASSERT_EQUAL_UINT8(0, glass().level_at(100, 50));
 
-  // **I el deute segueix sencer**: the present an app makes when it is ready is the whole view with the cleaner, which is
+  // **And the debt is still whole**: the present an app makes when it is ready is the whole view with the cleaner, which is
   // the one that washes the picture away (docs/30, docs/50). The app has cleared its page by then —the box of a start is
   // ink over the picture and not part of the page it presents—, which is what the last assertion reads.
   TEST_ASSERT_TRUE(ui::clear(15, nullptr));
@@ -208,13 +208,13 @@ static void test_the_boxes_of_a_start_go_up_over_the_picture_and_the_page_after(
   TEST_ASSERT_EQUAL_UINT16(ui::width(), page->w);
   TEST_ASSERT_EQUAL_UINT16(ui::height(), page->h);
   TEST_ASSERT_EQUAL(hal::UpdateMode::kGc16, page->mode);
-  // **I la imatge ja no hi és**, que és el que la pàgina sencera fa: the rectangle of the start is paper in the buffer the
+  // **And the image is no longer there**, which is what the whole page does: the rectangle of the start is paper in the buffer the
   // whole view was painted from, because the app cleared its page before it presented (docs/30).
   TEST_ASSERT_EQUAL_UINT8(15, glass().level_at(100, 50));
 }
 
-// **Un arrencament amb imatge no paga el rentat entre dues apps** (0.189.39, l'amo: *«Revisa a veure quants refrescos es fan
-// desde que es tanca l'app que t'ha cridat, l'splash i després la nostra app»*): the app that comes with a picture in its
+// **A start with a picture does not pay the wash between two apps** (0.189.39, the owner: *«Check and see how many refreshes are made
+// since the app that has called you closes, the splash and then our app»*): the app that comes with a picture in its
 // manifest is about to wash the whole panel with it, so the clean page between two apps was a whole `gc16` painting a page
 // nobody sees. What this case measures is the two things at once: **`attach_under_a_picture()` asks the glass for nothing**,
 // and the page of the app that comes is still owed **whole and clean**, which is the pass that takes the picture away.
@@ -227,7 +227,7 @@ static void test_a_start_under_a_picture_does_not_clean_the_glass_first(void) {
   ui::attach_under_a_picture();
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(before, glass().paint_count(), "the clean page between two apps was asked for");
 
-  // **I la pàgina de l'app arriba sencera i neta**, que és la passada que fa fora la imatge i el fantasma d'abans.
+  // **And the page of the app arrives whole and clean**, which is the pass that takes the image and the ghost of before away.
   ui::owe_the_page();
   TEST_ASSERT_TRUE(ui::present());
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
@@ -291,11 +291,11 @@ static void test_present_with_a_quality_overrides_the_damage() {
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
   const emu::MemorySurface::Paint* paint = glass().paint_at(before);
   TEST_ASSERT_NOT_NULL(paint);
-  // La qualitat és la del present i no la de les caixes, que és el que aquest cas mesura.
+  // The quality is the one of the present and not the one of the boxes, which is what this case measures.
   TEST_ASSERT_EQUAL(hal::UpdateMode::kGc16, paint->mode);
   TEST_ASSERT_EQUAL_UINT16(0, paint->y);
   TEST_ASSERT_EQUAL_UINT16(220, paint->h);
-  // I el paper entre les dues va amb la qualitat del present, que és el que costa una pintada en lloc de dues.
+  // And the paper between the two goes with the quality of the present, which is what one paint costs instead of two.
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
 }
 
@@ -491,7 +491,7 @@ static void test_a_canvas_is_cut_at_its_border() {
 // **A page that clears itself asks its controls to draw again** (0.186.0): the paper of a `clear` takes the ink of
 // every control inside the box, and a control is composed into its father **only where it has damage of its own** —so
 // the page came back without the control that had not moved, and no present put it there again—. That is the 2048 with
-// no New button: «el botó new desapareix» (the paper's owner, 14/11). The rule is the one a hole in the page already
+// no New button: «the new button disappears» (the paper's owner, 14/11). The rule is the one a hole in the page already
 // follows, and this is the case that holds it (docs/30, docs/90).
 static void test_a_page_that_clears_itself_asks_its_controls_to_draw_again() {
   fresh_view();
@@ -938,8 +938,8 @@ static void test_a_father_that_goes_away_owes_one_rectangle_not_one_per_child() 
 }
 
 
-// **A page that paints itself keeps the hole for the app** (0.173.3, the owner: *«l'app hauria de repintar la seva area
-// dañada, no?»*). The case above is the page the system cannot draw again: the release fills the box with the paper of the
+// **A page that paints itself keeps the hole for the app** (0.173.3, the owner: *«the app should repaint its damaged
+// area, no?»*). The case above is the page the system cannot draw again: the release fills the box with the paper of the
 // page, which is the best it can do. A view with an `on_draw` is the other way round —the system marks the box, `ui.present`
 // calls that draw cut at it, and what the app paints is the page as it wants it—, so the wash is not painted at all: no
 // region of `gl16`, no pixel of the page touched behind the app's back, and one region of the app's own quality for the box
@@ -1125,15 +1125,15 @@ static void test_a_du_of_the_whole_glass_is_painted_as_a_wash(void) {
   TEST_ASSERT_TRUE(glass().set_ink(false));
 }
 
-// **La qualitat la diu la tinta, i la vista sencera és l'única excepció** (0.189.2, l'amo: *«és una puta llista de text blanc i
-// negre, la llista no decidirà a quina qualitat pintar-se, ho faran els elements de la llista un per un»*). La regla de la
-// 0.179.64 —una pàgina sempre a `gl16`— era una mesura del panell i no una política de la pàgina: el que el panell no va
-// acceptar va ser una passada de dos nivells **de la vista sencera** (`blit 0,48 540x912` i `LUTAFSR` sense llegir en
-// 3006 ms). Aquí es veuen les dues cares: la caixa d'un control de text puja amb `a2` —290 ms, un parpelleig— i la vista
-// sencera del mateix text puja amb `gl16` (docs/50).
+// **The quality is given by the ink, and the whole view is the only exception** (0.189.2, the owner: *«it is a fucking list of black and
+// white text, the list will not decide at which quality to paint itself, the elements of the list will do it one by one»*). The rule of
+// 0.179.64 —a page always at `gl16`— was a measure of the panel and not a policy of the page: what the panel did not
+// accept was a pass of two levels **of the whole view** (`blit 0,48 540x912` and `LUTAFSR` unread in
+// 3006 ms). Here both faces are seen: the box of a text control goes up with `a2` —290 ms, a blink— and the whole
+// view of the same text goes up with `gl16` (docs/50).
 static void test_the_ink_of_a_box_brings_two_levels_and_the_whole_view_does_not(void) {
   fresh_view();
-  // **Mitja pàgina de lletres**: level 0 and level 15 and nothing between them, which is what a list of text is.
+  // **Half a page of letters**: level 0 and level 15 and nothing between them, which is what a list of text is.
   TEST_ASSERT_TRUE(ui::fill_rect(0, 10, 400, 400, 0, nullptr));
   TEST_ASSERT_TRUE(ui::present());
   TEST_ASSERT_EQUAL_INT(static_cast<int>(hal::UpdateMode::kA2), static_cast<int>(glass().last_mode()));
@@ -1150,8 +1150,8 @@ static void test_the_ink_of_a_box_brings_two_levels_and_the_whole_view_does_not(
 // is not the app's. A region the app painted with a quality of its own says what its ink is, and writing the choice over
 // every region made the first touch of the editor's page paint its whole document box —most of the page— at `gl16`:
 // four hundred and fifty milliseconds and a blink where the app had asked for the hundred and twenty of a `du`. The owner
-// saw it on the board with these three lines of the log and asked *«Perqué l'editor fa tants refrescos i a aquesta
-// qulitat???»* (docs/30, docs/50).
+// saw it on the board with these three lines of the log and asked *«Why does the editor do so many refreshes and at that
+// quality???»* (docs/30, docs/50).
 static void test_a_present_of_the_system_keeps_the_quality_the_app_named(void) {
   fresh_view();
   // A box that is most of the page —seven hundred of the nine hundred and sixty wide— with the quick quality by name.
@@ -1263,9 +1263,9 @@ static void test_with_the_waits_off_a_paint_is_instant_and_still_leaves_ink() {
   emu::Options opts = emu::options();
   opts.delays = false;
   emu::set_options(opts);
-  // **Negre sobre el paper, que és una passada que mou el píxel** (0.200.60): a paint that writes the level the pixel
-  // already has moves no pigment and leaves no dirt —a `du` of white over a white page is nothing—, o sigui que el que es
-  // pinta aquí és el que el model ha de dirtiar (docs/85).
+  // **Black on paper, which is a pass that moves the pixel** (0.200.60): a paint that writes the level the pixel
+  // already has moves no pigment and leaves no dirt —a `du` of white over a white page is nothing—, so what is
+  // painted here is what the model has to dirty (docs/85).
   TEST_ASSERT_TRUE(ui::canvas_fill_rect(0, 10, 10, 40, 40, 0, "du"));
   TEST_ASSERT_TRUE(ui::present());
   // Nothing of the clock: no bus, no ink, and the glass is over at once.
@@ -1291,7 +1291,7 @@ static void test_a_page_costs_what_the_board_says_a_page_costs(void) {
   const uint32_t bus = emu::ink_transfer_us(540, 932, hal::FlushStyle::kRows) + emu::ink_transfer_us(528, 120, hal::FlushStyle::kRows);
   const uint32_t page = bus + (du_ms + gc16_ms) * 1000u;
   TEST_ASSERT_UINT32_WITHIN_MESSAGE(20000, 902000, page, "the page of run panel is not the page the emulator painted");
-  // **I la fila és la que va comptar el driver** (0.189.69, docs/95 E-11): the same page of five hundred and forty rows
+  // **And the row is the one the driver counted** (0.189.69, docs/95 E-11): the same page of five hundred and forty rows
   // spent **282 ms** on the wire, and a transaction of a row is a hundred microseconds and not a millisecond.
   TEST_ASSERT_UINT32_WITHIN_MESSAGE(15000, 282000, emu::ink_transfer_us(540, 932, hal::FlushStyle::kRows),
                                     "a row does not cost what the driver counted");
@@ -1539,10 +1539,10 @@ static void test_a_label_cuts_its_text_with_three_dots() {
   TEST_ASSERT_EQUAL_UINT16(0, ui::label_text(-1, "", 100, 1, shown, sizeof(shown)));
   TEST_ASSERT_EQUAL_STRING("", shown);
 
-  // **I un text que cap a la caixa però no al bloc del pintor també s'acaba amb tres punts** (0.189.164): the block a label
+  // **And a text that fits the box but not the block of the painter also ends in three dots** (0.189.164): the block a label
   // draws from is 256 B (it was 1 024 until the lock of the screen needed the bytes), and a text of three hundred characters
   // in a box of two thousand pixels used to be copied up to its last byte and shown as a sentence that ended in nothing. El
-  // que es mira és el senyal: la línia s'acaba amb els tres punts, i el que hi ha davant és un prefix del text (docs/30, docs/75).
+  // that is looked at is the signal: the line ends in the three dots, and what is in front is a prefix of the text (docs/30, docs/75).
   char wide[512];
   for (size_t i = 0; i < 300; ++i) wide[i] = 'a';
   wide[300] = '\0';
@@ -1823,8 +1823,8 @@ static void test_the_lights_of_the_board_have_their_face_in_the_window() {
                                    static_cast<uint16_t>(left + static_cast<int>(emu::gui_keys_width(1))));
 }
 
-// **A click of the mouse lasts at least one turn** (0.179.21, the owner: *«hi ha algun tipus de delay al torn? ... El
-// sistema ha de ser més responsiu. Tot triga massa en reaccionar»*). The kernel samples the keys once per turn and a click
+// **A click of the mouse lasts at least one turn** (0.179.21, the owner: *«is there some kind of delay in the turn? ... The
+// system has to be more responsive. Everything takes too long to react»*). The kernel samples the keys once per turn and a click
 // goes down and up inside the same pump of the window —a fast click, and a script's click is instantaneous—, so the window
 // keeps the key down for `kClickHoldMs` and lets it go when a pump asks after that. It is the arithmetic of the three
 // steps, tried without a window: a down, an up that comes too early, and the pump that owes the release (docs/85).
@@ -1891,8 +1891,8 @@ static void test_the_keyboard_is_a_qwerty_the_finger_and_the_glass_agree_on() {
   const uint32_t painted = glass().paint_count();
   TEST_ASSERT_TRUE(ui::present());
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(painted, glass().paint_count(), "a present with nothing pressed painted the band");
-  // **I el dial no hi és** (0.179.46): the band is a picture a finger presses —*«No vull selector amb botons físics al teclat
-  // per software, al teclat per software només vull tocs de dits»*—, so there is no chosen cell to walk and no key the centre
+  // **And the dial is not there** (0.179.46): the band is a picture a finger presses —*«I do not want a selector with physical buttons on the keyboard
+  // for software, on the keyboard for software I only want finger touches»*—, so there is no chosen cell to walk and no key the centre
   // of the board presses: the keys of the board walk the controls of the page, and a box a person has entered takes them as
   // the caret (docs/30, docs/90).
 
@@ -1904,7 +1904,7 @@ static void test_the_keyboard_is_a_qwerty_the_finger_and_the_glass_agree_on() {
   // **I la banda no canvia**: with no chosen cell, a finger that lands in the air of the stagger is a band that is exactly
   // as it was —paper and the line of the key beside it— (0.179.46).
   TEST_ASSERT_EQUAL_UINT8(15, view_level(20, static_cast<uint16_t>(top + row + 10)));
-  // **I un dit sobre una lletra escriu i no toca la banda** (0.179.36): the block of the dial is what the dial points
+  // **And a finger on a letter types and does not touch the band** (0.179.36): the block of the dial is what the dial points
   // with and a finger is its own pointer, so a key a finger presses leaves the picture of the band as it was —not one
   // pixel of it, which is what the glass would otherwise paint for every letter written— (docs/50, docs/90). It is the
   // cell of the `a`, the first of the second row, which starts at the twelve pixels of margin of the glass.
@@ -2018,14 +2018,14 @@ void test_a_checkbox_is_the_switch_of_the_clipart() {
   int16_t box = -1;
   TEST_ASSERT_TRUE(ui::create(80, 48, 0, false, box));
   TEST_ASSERT_TRUE(ui::place(box, 10, 10));
-  // **Seixanta-quatre píxels de casella en una fila de vuitanta**: the mark is the character `U+F204` of the clipart,
+  // **Sixty-four pixels of cell in a row of eighty**: the mark is the character `U+F204` of the clipart,
   // drawn by `tools/make_toggle_mark.py` at 60 by 40, and the four more are two pixels of air on each side for the ring
   // of the focus. The rest of the row is the room the child that names the setting needs, and the mark sits in the
   // middle of it: four rows of air above and four below.
   TEST_ASSERT_EQUAL_INT16(64, ui::checkbox_width(box));
 
-  // **Apagada, la càpsula és plena de blanc amb el botó de tinta a l'esquerra** (0.189.90, l'amo: *«enlloc d'un checkbox
-  // clàssic vull un en forma de càpsula, una banda buida i l'altre negre»*). The mark lives from (12, 14) to (71, 53) of
+  // **Off, the capsule is full of white with the button in ink on the left** (0.189.90, the owner: *«instead of a classic checkbox
+  // I want one in the shape of a capsule, one side empty and the other black»*). The mark lives from (12, 14) to (71, 53) of
   // the view and its middle row is 34: the column of a pixel of the character is the one the table has, and the table is
   // the clipart's and not this file's.
   TEST_ASSERT_TRUE(ui::checkbox_draw(box, 12, 0, 0, false, false, false));
@@ -2037,16 +2037,16 @@ void test_a_checkbox_is_the_switch_of_the_clipart() {
   TEST_ASSERT_EQUAL_UINT8(0, view_level(68, 34));   // the band at the other end of the capsule
   TEST_ASSERT_EQUAL_UINT8(15, view_level(9, 9));    // the page outside the row
 
-  // **Encesa, la banda és tota de tinta i el botó és un forat** —the picture is `U+F205`, and the white of the knob is a
-  // zero of the table, so what shows through is the paper of the row—. El botó ha viatjat a l'altre cap, que és la
-  // meitat d'un interruptor que es llegeix sense mirar els tons.
+  // **On, the band is all ink and the button is a hole** —the picture is `U+F205`, and the white of the knob is a
+  // zero of the table, so what shows through is the paper of the row—. The button has travelled to the other end, which is the
+  // half of a switch that is read without looking at the tones.
   TEST_ASSERT_TRUE(ui::checkbox_draw(box, 12, 0, 0, true, false, false));
   TEST_ASSERT_EQUAL_UINT8(0, view_level(12, 34));   // the band, ink from end to end
   TEST_ASSERT_EQUAL_UINT8(12, view_level(45, 34));  // the knob, which is paper now and at the right
   TEST_ASSERT_EQUAL_UINT8(0, view_level(65, 34));   // and the band again, past the knob
   TEST_ASSERT_EQUAL_UINT8(12, view_level(80, 34));  // the row did not move
 
-  // **El dit fa baixar la marca un píxel**: a key sinks under the finger, and a third picture of the switch for the
+  // **The finger takes the mark down one pixel**: a key sinks under the finger, and a third picture of the switch for the
   // finger would say a state that is not the finger's. The top row of the character is ink when it is up and the paper
   // of the row when it is held.
   TEST_ASSERT_TRUE(ui::checkbox_draw(box, 12, 0, 0, false, false, false));
@@ -2055,7 +2055,7 @@ void test_a_checkbox_is_the_switch_of_the_clipart() {
   TEST_ASSERT_EQUAL_UINT8(12, view_level(32, 14));  // the whole character went down one row
   TEST_ASSERT_EQUAL_UINT8(0, view_level(32, 54));   // and its last row is here now
 
-  // **El focus és l'anell de fora i no una inversió** (0.189.90): an inverted switch would say "on" while it is off —
+  // **The focus is the outer ring and not an inversion** (0.189.90): an inverted switch would say "on" while it is off —
   // the dial of the page would be standing on a capsule that lies—, so the state keeps its picture and the ring of the
   // system is drawn two pixels outside the mark, with a pixel of pause (docs/92).
   TEST_ASSERT_TRUE(ui::checkbox_draw(box, 12, 0, 0, false, false, false));
@@ -2370,10 +2370,10 @@ void test_the_table_of_canvases_is_what_the_memory_holds(void) {
   for (int i = 0; i < 150; ++i) ui::release(made[i]);
 }
 
-// **I creix quan s'omple, i torna a baixar quan la pàgina se'n va** (0.193.0, l'amo: *«ControlsUI ? no vull límit, que tot sigui
-// dinàmic»*): la taula neix amb `kFirstSlots` ranures i el que li demana una pàgina més gran el paga ella i no totes les altres; quan
-// l'app marxa, la taula torna al que va néixer. **El que no pot passar és que créixer perdi un control**: el bloc es mou, i els
-// canvas d'abans han de seguir essent els mateixos (docs/75, docs/90).
+// **And it grows when it fills, and goes down again when the page leaves** (0.193.0, the owner: *«ControlsUI? I do not want a limit, let everything be
+// dynamic»*): the table is born with `kFirstSlots` slots and what a bigger page asks of it is paid by that page and not by all the others; when
+// the app leaves, the table goes back to what it was born with. **What cannot happen is that growing loses a control**: the block moves, and the
+// canvases of before have to keep being the same (docs/75, docs/90).
 void test_the_table_of_canvases_grows_and_comes_back_down(void) {
   fresh_view();
   const uint16_t born = kernel::ui::canvas_count();
@@ -2387,7 +2387,7 @@ void test_the_table_of_canvases_grows_and_comes_back_down(void) {
     TEST_ASSERT_EQUAL_UINT16(i, made[i]);
   }
   TEST_ASSERT_GREATER_THAN_MESSAGE(born, kernel::ui::canvas_count(), "the table grew instead of refusing the last control");
-  // **I el que hi havia abans del canvi de mida segueix essent el que era**: the table moved, the slots did not.
+  // **And what there was before the change of size keeps being what it was**: the table moved, the slots did not.
   for (uint16_t i = 1; i < wanted; ++i) {
     TEST_ASSERT_NOT_NULL(ui::at(made[i]));
     TEST_ASSERT_EQUAL_INT(0, ui::parent_of(made[i]));
@@ -2588,7 +2588,7 @@ void test_the_dots_of_a_page_keep_the_open_one_inside_a_narrow_strip(void) {
 }
 
 // **A strip that cannot show every page closes its window with three balls that get smaller** (0.139.0): it is the
-// drawing of the paginator of the paper project —«una línia amb marques de nivell»—, and it is what says that there are
+// drawing of the paginator of the paper project —«a line with level marks»—, and it is what says that there are
 // many more pages than balls. Beside the ball of 25 the marks are **16, 12 and 8** pixels (2/3, 1/2 and 1/3 of it),
 // separated by **8** (a third) and **16** from the strip (two thirds), which is the foot of the paper (`FOOT_TRAIL`,
 // 8, 6 and 4 beside a ball of 12) with the ball of this strip. Forty pages in five hundred and forty pixels: seventeen
@@ -2695,7 +2695,7 @@ void test_a_list_measures_its_pages_with_one_arithmetic() {
 //
 // **And the band sits under the last row and not at the bottom of the box** (0.174.2): a box with more room than the
 // page uses left the air between the last row and its paginator, which is what the owner saw as a pager that takes a lot
-// of space —*«a la part d'abaix has posat un pager? perqué ocupa tant espai»*—. The row count of the page is what says
+// of space —*«in the lower part have you put a pager? why does it take so much space»*—. The row count of the page is what says
 // where the last row ends, and the paper that is left is under the foot, where a page ends (docs/30).
 void test_a_list_draws_one_page_and_says_which_one_it_is() {
   fresh_view();
@@ -2814,11 +2814,11 @@ void test_a_gld16_leaves_a_trace_and_a_gc16_takes_it_away(void) {
 // dial and the face; each child says its id and its rows. The list is what `cfg keyboard` prints, and a name that is not
 // one of the children is refused instead of silently selecting another (docs/30, docs/70, docs/90).
 void test_the_keyboards_are_children_of_one_parent_and_are_chosen_by_name() {
-  // **I el quart és la lletra escrita a mà** (0.192.71): la banda que no és una graella de tecles sinó dues superfícies i una línia.
+  // **And the fourth is the letter written by hand** (0.192.71): the band that is not a grid of keys but two surfaces and a line.
   TEST_ASSERT_EQUAL_UINT8(4, ui::keyboard_count());
   TEST_ASSERT_EQUAL_STRING("qwerty", ui::keyboard_at(0));
   TEST_ASSERT_EQUAL_STRING("azerty", ui::keyboard_at(1));
-  // **I el tercer és el cable** (0.189.21): una banda que no hi és i un port que es reclama.
+  // **And the third is the cable** (0.189.21): a band that is not there and a port that is claimed.
   TEST_ASSERT_EQUAL_STRING("serial", ui::keyboard_at(2));
   TEST_ASSERT_EQUAL_STRING("handwrite", ui::keyboard_at(3));
   TEST_ASSERT_NULL(ui::keyboard_at(4));
@@ -2829,7 +2829,7 @@ void test_the_keyboards_are_children_of_one_parent_and_are_chosen_by_name() {
   TEST_ASSERT_EQUAL_STRING("azerty", ui::keyboard_current());
   TEST_ASSERT_TRUE(ui::keyboard_select("qwerty"));
   TEST_ASSERT_EQUAL_STRING("qwerty", ui::keyboard_current());
-  // **El del cable es tria com els altres i no deixa res al vidre**: no és una banda, o sigui que no ocupa cap fila.
+  // **The one of the cable is chosen like the others and leaves nothing on the screen**: it is not a band, so it takes no row.
   TEST_ASSERT_TRUE(ui::keyboard_select("serial"));
   TEST_ASSERT_EQUAL_STRING("serial", ui::keyboard_current());
   TEST_ASSERT_FALSE(ui::keyboard_is_the_wire());
@@ -2872,7 +2872,7 @@ void test_a_textbox_keeps_the_caret_on_the_glass() {
   TEST_ASSERT_TRUE(ui::textbox_draw(box, "", 0, false, false, 0, 15, 0, 2));
   TEST_ASSERT_EQUAL_UINT8(15, view_level(9, 14));
 
-  // **I el cursor és la cel·la girada i no una taca pintada** (0.179.37): the same box with the block and without it has
+  // **And the cursor is the turned cell and not a painted blot** (0.179.37): the same box with the block and without it has
   // **exactly the opposite levels** in the cell of the caret, letter included, which is what `draw_invert` is —the
   // primitive the selected cells of this system already use— and what keeps the shape of the letter a person is about to
   // type over. A caret painted as a rectangle of ink with the letter in paper could not promise this, and its off phase
@@ -2882,7 +2882,7 @@ void test_a_textbox_keeps_the_caret_on_the_glass() {
   uint16_t caret_y = 0;
   uint16_t caret_w = 0;
   uint16_t caret_h = 0;
-  // **Cada dibuix surt del paper** (0.179.43): a blink of this system invalidates the box of the caret and the control paints
+  // **Every drawing comes out of the paper** (0.179.43): a blink of this system invalidates the box of the caret and the control paints
   // its paper again —a box drawn twice on the canvas of before would keep the ink of the block under the second paint, which
   // is not what the glass ever sees— (docs/30, docs/90).
   TEST_ASSERT_TRUE(ui::invalidate(box));
@@ -2977,7 +2977,7 @@ void test_a_textbox_keeps_the_caret_on_the_glass() {
 }
 
 // **The cross of a box goes away when the field is written into, and erasing it is the clean pass** (0.184.0, the owner:
-// *«no es possible pitjar-lo quan està en mode edició, així que millor ocultar-lo en aquest mode»*). A box hides its button
+// *«it is not possible to press it when it is in editing mode, so better to hide it in that mode»*). A box hides its button
 // while it is being written into, and hiding ink on this panel is **erasing** it: `du` paints and does not clean —it leaves
 // the cross at five sixteenths, a command a person sees and cannot press— so the frame where the cross goes away asks for
 // `gc16` once and the box is quick again from the next frame. The flag lives on the canvas, because it is that box's ink
@@ -3018,18 +3018,18 @@ void test_the_cross_of_a_text_box_goes_away_with_the_clean_pass(void) {
   ui::release(box);
 }
 
-// **Un botó sense vores és la seva marca, i s'enfonsa girant-se** (0.185.0, l'amo: *«vull que siguin UIButton, però sense
-// vores … i amb una imatge/icona com a contingut»*): a `framed` false key has no frame ring and no shadow —the paper of its page is
+// **A button with no edges is its mark, and it sinks by turning** (0.185.0, the owner: *«I want them to be UIButton, but without
+// edges … and with an image/icon as content»*): a `framed` false key has no frame ring and no shadow —the paper of its page is
 // its face— and its ink is the mark the kernel draws, so the corners of the box are paper and the middle of it is not. With the
 // finger on it the face turns over, which is the press this system already gives a selected button: the middle is paper and the
 // corners are ink. The six names are the set the panel of the bar uses —**and the house** of the page of the start,
 // 0.189.139—, and a name that is not one of them is no mark at all (docs/30, docs/92).
 void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   // **Onze marques des de la 0.190.219**: the padlock of the screen lock joined the seven of the system —the arrow, the cross, the
-  // wheel, the circle that starts again, the switch, the moon and the house— i les tres de la ràdio hi són des de la targeta que les
-  // encén, i el compte és el del joc i no un número d'aquest fitxer (docs/30, docs/45). **Tretze des de la 0.192.26** (la pausa i el
-  // play dels tres jocs) **i quinze des de la 0.192.47**: el cubell i el pinzell de l'app de dibuix són marques d'aquest set i no
-  // números d'aquest fitxer —**i setze des de la 1.1.46**, el més de l'agenda— (docs/30, docs/45, docs/92).
+  // wheel, the circle that starts again, the switch, the moon and the house— and the three of the radio are there since the card that switches them
+  // on, and the count is the one of the set and not a number of this file (docs/30, docs/45). **Thirteen since 0.192.26** (the pause and the
+  // play of the three games) **and fifteen since 0.192.47**: the bucket and the brush of the drawing app are marks of this set and not
+  // numbers of this file —**and sixteen since 1.1.46**, the plus of the agenda— (docs/30, docs/45, docs/92).
   TEST_ASSERT_EQUAL_UINT8(16, ui::icon_count());
   TEST_ASSERT_TRUE(ui::an_icon_named("back"));
   TEST_ASSERT_TRUE(ui::an_icon_named("close"));
@@ -3039,14 +3039,14 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   TEST_ASSERT_TRUE(ui::an_icon_named("home"));
   TEST_ASSERT_TRUE(ui::an_icon_named("deepsleep"));
   TEST_ASSERT_TRUE(ui::an_icon_named("lock"));
-  // **I les tres de la ràdio** (0.190.219): la runa, el ventall i la xarxa.
+  // **And the three of the radio** (0.190.219): the rune, the fan and the mesh.
   TEST_ASSERT_TRUE(ui::an_icon_named("bluetooth"));
   TEST_ASSERT_TRUE(ui::an_icon_named("wifi"));
   TEST_ASSERT_TRUE(ui::an_icon_named("gps"));
-  // **I la pausa i el play dels jocs** (0.192.26).
+  // **And the pause and the play of the games** (0.192.26).
   TEST_ASSERT_TRUE(ui::an_icon_named("pause"));
   TEST_ASSERT_TRUE(ui::an_icon_named("play"));
-  // **I el més del New de l'agenda** (1.1.46).
+  // **And the plus of the New of the agenda** (1.1.46).
   TEST_ASSERT_TRUE(ui::an_icon_named("plus"));
   TEST_ASSERT_FALSE(ui::an_icon_named("a-mark-that-is-not-one"));
   TEST_ASSERT_FALSE(ui::an_icon_named(nullptr));
@@ -3066,12 +3066,12 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
     }
   }
   TEST_ASSERT_GREATER_THAN_MESSAGE(40, ink, "the mark of the key is not there");
-  // **I amb el dit a sobre la cara es gira**: the press of a key of this system, which on a key of paper is the whole of what a
+  // **And with the finger on it the face turns**: the press of a key of this system, which on a key of paper is the whole of what a
   // person sees move.
   TEST_ASSERT_TRUE(ui::button_draw(key, 15, 0, /*pressed=*/true, false, false, nullptr, nullptr, 0, 1,
                                    /*framed=*/false, "poweroff"));
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, placed_level(key, 2, 2), "the pressed key is not turned over");
-  // **I la marca és el paper del damunt**: the face is ink and the mark is drawn in the paper of the page, so the middle
+  // **And the mark is the paper of on top**: the face is ink and the mark is drawn in the paper of the page, so the middle
   // of the key has paper where the rest had the ink of the mark (docs/30, docs/92).
   uint8_t paper = 0;
   for (uint16_t x = 8; x < 56; ++x) {
@@ -3080,7 +3080,7 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
     }
   }
   TEST_ASSERT_GREATER_THAN_MESSAGE(40, paper, "the mark of a pressed key is not paper");
-  // **Una icona que no és del joc no dibuixa res**: the key is its paper and nothing else, and not a picture of an accident.
+  // **An icon that is not of the set draws nothing**: the key is its paper and nothing else, and not a picture of an accident.
   TEST_ASSERT_TRUE(ui::button_draw(key, 15, 0, false, false, false, nullptr, nullptr, 0, 1, /*framed=*/false,
                                    "a-mark-that-is-not-one"));
   uint8_t nothing = 0;
@@ -3091,9 +3091,9 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   }
   TEST_ASSERT_EQUAL_UINT8(0, nothing);
 
-  // **I el més és una creu i no una taca** (1.1.46): the mark of the New of the agenda has a middle with the two strokes of it
-  // crossing, i els quatre cantons de la clau es queden de paper —una marca que hi arriba és una clau amb un requadre de
-  // tinta—, o sigui que el que es mesura és la forma i no que hi hagi tinta (docs/30, docs/92).
+  // **And the plus is a cross and not a blot** (1.1.46): the mark of the New of the agenda has a middle with the two strokes of it
+  // crossing, and the four corners of the key stay as paper —a mark that reaches there is a key with a frame of
+  // ink—, so what is measured is the shape and not that there is ink (docs/30, docs/92).
   TEST_ASSERT_TRUE(ui::button_draw(key, 15, 0, false, false, false, nullptr, nullptr, 0, 1, /*framed=*/false, "plus"));
   uint8_t across = 0;
   uint8_t down = 0;
@@ -3109,8 +3109,8 @@ void test_a_button_without_a_frame_is_its_mark_and_turns_over(void) {
   ui::release(key);
 }
 
-// **Una clau amb marca i paraula les reparteix** (0.185.3, l'amo: *«afegeix text per als botons; "Back" i "Close" al costat de la
-// icona … i als botons de Settings, Reboot i Powerdown posa text sota cada icona»*): the mark keeps a square of the face's height
+// **A key with a mark and a word shares them out** (0.185.3, the owner: *«add text for the buttons; "Back" and "Close" beside the
+// icon … and to the buttons of Settings, Reboot and Powerdown put text under each icon»*): the mark keeps a square of the face's height
 // and the word is centred in what is left, so a key that is wider than it is tall puts the two side by side and a key that is not
 // puts the word under the mark. The three sides are the ones the panel of the bar asks for —the arrow of the left corner, the cross
 // of the right one and the three of the middle— and a key with no word keeps the mark in the middle, which is what the case above
@@ -3137,7 +3137,7 @@ void test_a_key_with_a_word_puts_the_mark_where_it_says(void) {
   }
   TEST_ASSERT_GREATER_THAN_MESSAGE(20, left_ink, "there is no mark at the left of the key");
   TEST_ASSERT_GREATER_THAN_MESSAGE(20, right_ink, "there is no word at the right of the key");
-  // **I la creu de l'altra cantonada la té a la dreta**, amb la paraula abans.
+  // **And the cross of the other corner has it on the right**, with the word before it.
   TEST_ASSERT_TRUE(ui::button_draw(key, 15, 0, false, false, false, "Close", nullptr, 0, 3, /*framed=*/false,
                                    "close", ui::kMarkRight));
   uint8_t mark_right = 0;
@@ -3155,7 +3155,7 @@ void test_a_key_with_a_word_puts_the_mark_where_it_says(void) {
   TEST_ASSERT_GREATER_THAN_MESSAGE(20, mark_right, "the cross is not at the right of the key");
   TEST_ASSERT_GREATER_THAN_MESSAGE(20, word_left, "the word of the cross is not before it");
   ui::release(key);
-  // **I alta, la paraula va a sota.**
+  // **And high up, the word goes below.**
   int16_t tall = -1;
   TEST_ASSERT_TRUE(ui::create(150, 104, 0, false, tall));
   TEST_ASSERT_TRUE(ui::place(tall, 0, 120));
@@ -3176,8 +3176,8 @@ void test_a_key_with_a_word_puts_the_mark_where_it_says(void) {
   ui::release(tall);
 }
 
-// **The cross that empties a box takes its room from the text** (0.184.0, the owner: *«afegeix al control TextBox un
-// UIButton sense vores a la dreta del tot amb una X negra … respecta el botó si el text és molt llarg»*): a long line is
+// **The cross that empties a box takes its room from the text** (0.184.0, the owner: *«add to the TextBox control a
+// UIButton with no edges at the far right with a black X … respect the button if the text is very long»*): a long line is
 // cut where the cross begins —a letter under a command is a letter nobody reads— and the same line in a box without the
 // button reaches the end of the frame, which is what says the room it lost is the button's and not a wider margin. The
 // square is the kernel's arithmetic and the finger asks it (`textbox_clear_box`), so the box the paint draws the cross in
@@ -3200,7 +3200,7 @@ void test_the_cross_of_a_text_box_takes_its_room_from_the_text(void) {
   // The line of this case is longer than the box, so the window has to cut it and the cut is where the cross is.
   const char* long_line = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
   TEST_ASSERT_TRUE(ui::textbox_draw(with_cross, long_line, 32, false, false, 0, 15, 0, 2, true, 0));
-  // **On acaba la tinta del text** (0.184.0): the window stops where the square begins less the air of the paint, so the
+  // **Where the ink of the text ends** (0.184.0): the window stops where the square begins less the air of the paint, so the
   // last letter of the box with the button is left of the square; the same line without the button uses the room the
   // square had. The square's own ink is the command and not the text, so it is not counted here (docs/30, docs/90).
   int with_rightmost = -1;
@@ -3328,7 +3328,7 @@ void test_a_dialog_wraps_its_message_and_has_two_doors() {
     door_bottom = y;
   }
   TEST_ASSERT_GREATER_THAN_UINT16(200, door_top);
-  // **I la porta és alta com un dit** (1.0.12, l'amo: *«queden massa fins i dificils de pijar»*): the doors of a card are its
+  // **And the door is as tall as a finger** (1.0.12, the owner: *«they are too thin and difficult to press»*): the doors of a card are its
   // fifth —sixty pixels on a card of three hundred, which is what the card of a question is— and the floor is a row of a
   // list, so no card of this system has a door of thirty-two pixels to hit with a fingertip (docs/90).
   TEST_ASSERT_GREATER_OR_EQUAL_UINT16(56, static_cast<uint16_t>(door_bottom - door_top + 1));
@@ -3401,9 +3401,9 @@ void test_a_calendar_puts_the_first_day_where_the_weekday_says() {
   ui::release(grid);
 }
 
-// **Els dies que tenen alguna cosa porten un punt** (0.189.171): a three-pixel mark at the foot of the cell, in the ink tone
-// —i **del color del paper quan la cel·la és la triada**, que una marca de tinta sobre tinta és una marca que no hi és—, i un
-// dia sense res no en porta cap (docs/30, docs/45).
+// **The days that have something carry a dot** (0.189.171): a three-pixel mark at the foot of the cell, in the ink tone
+// —and **in the colour of the paper when the cell is the chosen one**, because a mark of ink over ink is a mark that is not there—, and a
+// day with nothing carries none (docs/30, docs/45).
 void test_a_day_with_something_wears_a_dot_under_its_number(void) {
   fresh_view();
   int16_t grid = -1;
@@ -3500,10 +3500,10 @@ void test_a_menu_hides_the_options_the_app_cannot_do() {
 // and a long word gets the whole card to itself. **The value the finger asks for is the value the paint put under it**, a
 // card of one page has no keys at all, and a page of 0 is the page the chosen value is on, which is what a card that opens
 // on its own value needs (docs/30, docs/90).
-// **Una targeta de poques tries les posa en una columna** (1.1.50, l'amo: *«els combobox no son així com els fas. Corretgeix el
-// control UI»*): the columns of a card were the width of the longest word and nothing else, o sigui que tres números curts
-// («12», «24», «36» d'un marge, d'un cos de lletra) sortien en una fila i un desplegable no podia ser una llista. El que mana
-// ara és l'altura: si totes les tries hi caben una sota l'altra, una columna.
+// **A card of few choices puts them in one column** (1.1.50, the owner: *«the combobox are not like that the way you do them. Correct the
+// control UI»*): the columns of a card were the width of the longest word and nothing else, so three short numbers
+// («12», «24», «36» of a margin, of a body of a letter) came out in one row and a drop-down could not be a list. What rules
+// now is the height: if all the choices fit one under the other, one column.
 void test_a_card_of_three_short_values_is_one_column() {
   fresh_view();
   int16_t card = -1;
@@ -3513,11 +3513,11 @@ void test_a_card_of_three_short_values_is_one_column() {
   const char* values[3] = {"12", "24", "36"};
   TEST_ASSERT_TRUE(ui::picker_draw(card, "Margin", values, 3, 2, 0, 0, 8, 15, 4, false));
   const ui::PickerPages pages = ui::picker_pages(card, "Margin", values, 3, 2, 0, 4);
-  // **Tres tries, tres files**: ni una columna de tres amunt ni dues de dues, que és el que feia abans.
+  // **Three choices, three rows**: neither a column of three going up nor two of two, which is what it did before.
   TEST_ASSERT_EQUAL_UINT8(3, pages.rows);
   TEST_ASSERT_EQUAL_UINT8(1, pages.pages);
 
-  // **I el dit arriba a cada fila, que és el que fa que el desplegable servisca**: the middle one is the value of the field.
+  // **And the finger reaches every row, which is what makes the drop-down work**: the middle one is the value of the field.
   const int32_t from = (240 - static_cast<int32_t>(pages.rows) * 52) / 2;
   (void)from;
   bool touched[3] = {false, false, false};
@@ -3530,10 +3530,10 @@ void test_a_card_of_three_short_values_is_one_column() {
   TEST_ASSERT_TRUE(touched[2]);
 }
 
-// **Una targeta neteja el paper que tapa** (11/12, trobat al vidre): a card is drawn over what the page had —a line of help,
-// the fields under it— and the pass it painted itself with was the quick one, o sigui que quasi un terç del que hi havia es
-// quedava: el cos de la targeta sortia gris i les paraules de sota s'hi llegien a través (vist al rellotge, a l'agenda i al
-// tauler de la vida). La targeta diu quina tinta és, i la seua passada és de les que deixen cada nivell on toca.
+// **A card cleans the paper it covers** (11/12, found on the screen): a card is drawn over what the page had —a line of help,
+// the fields under it— and the pass it painted itself with was the quick one, so almost a third of what was there was
+// left: the body of the card came out grey and the words underneath could be read through it (seen in the clock, in the agenda and in the
+// board of life). The card says which ink it is, and its pass is one of those that leave every level where it belongs.
 void test_a_card_wipes_the_paper_it_covers(void) {
   fresh_view();
   TEST_ASSERT_TRUE(glass().set_ink(true));
@@ -3550,7 +3550,7 @@ void test_a_card_wipes_the_paper_it_covers(void) {
   TEST_ASSERT_TRUE(ui::menu_draw(card, "", two, 2, 1, 0, 8, 15, 2, false));
   TEST_ASSERT_TRUE(ui::present());
   wait_ms(500);
-  // **La passada és de les que netegen**: a quick one would have kept the black bar at a third of its ink under the card.
+  // **The pass is one of those that clean**: a quick one would have kept the black bar at a third of its ink under the card.
   TEST_ASSERT_EQUAL_INT(static_cast<int>(hal::UpdateMode::kGl16), static_cast<int>(glass().last_mode()));
   TEST_ASSERT_EQUAL_UINT8(15, glass().level_at(250, 120));
   TEST_ASSERT_EQUAL_UINT8(15, glass().shown_at(250, 120));
@@ -3577,7 +3577,7 @@ void test_a_picker_lays_its_values_in_columns() {
   TEST_ASSERT_GREATER_THAN(4, pages.rows);
   TEST_ASSERT_EQUAL_UINT16(0, pages.rows % 4);
   TEST_ASSERT_GREATER_THAN(1, pages.pages);
-  // **I la pàgina que s'obre és la del valor triat**: 0 is "the page of the value that is on the card".
+  // **And the page that opens is the one of the chosen value**: 0 is "the page of the value that is on the card".
   const uint16_t wanted = static_cast<uint16_t>((54 - 1) / pages.rows + 1);
   TEST_ASSERT_EQUAL_UINT16(wanted, pages.page);
   TEST_ASSERT_GREATER_THAN(1, wanted);
@@ -3603,7 +3603,7 @@ void test_a_picker_lays_its_values_in_columns() {
   TEST_ASSERT_EQUAL_UINT16(static_cast<uint16_t>(pages.rows + 1),
                            static_cast<uint16_t>((second.page - 1) * second.rows + 1));
 
-  // **Les dues tecles del peu, als dos cantons**: the left key returns `kPickerBack` and the right one `kPickerForward`.
+  // **The two keys of the foot, at the two corners**: the left key returns `kPickerBack` and the right one `kPickerForward`.
   bool back = false;
   bool forward = false;
   for (uint16_t y = 399; y > 150 && !(back && forward); --y) {
@@ -3737,12 +3737,12 @@ void test_a_box_of_lines_that_overflows_carries_a_bar_on_its_right(void) {
   const char* text = "one\ntwo\nthree\nfour\nfive\nsix\nseven\neight\nnine\nten\neleven\ntwelve\nthirteen\n"
                      "fourteen\nfifteen";
 
-  // **Sense barra quan el text hi cap**: the five lines of the short text leave the right of the box in paper.
+  // **No bar when the text fits**: the five lines of the short text leave the right of the box in paper.
   TEST_ASSERT_TRUE(ui::textbox_multiline_draw(box, "one\ntwo", 0, false, false, 0, 15, 0, 2));
   TEST_ASSERT_EQUAL_UINT8(15, view_level(192, 40));
   TEST_ASSERT_EQUAL_UINT8(15, view_level(196, 40));
 
-  // **Amb barra**: the inner right of the box is the track —a frame of ink— and the thumb is a block of ink inside it.
+  // **With a bar**: the inner right of the box is the track —a frame of ink— and the thumb is a block of ink inside it.
   // The track goes from the air of the frame to the last row that fits, and it is the same for every row.
   TEST_ASSERT_TRUE(ui::textbox_multiline_draw(box, text, 0, false, false, 0, 15, 0, 2));
   int column = -1;
@@ -4235,20 +4235,20 @@ void test_a_band_of_notifications_puts_the_newest_at_the_bottom() {
   ui::release(band);
 }
 
-// **Una graella de més de quaranta-vuit cel·les col·loca les seves files** (1.1.43): `icon_grid_cells` indexa una taula de
-// mesures de `kMaxGridItems` i era l'única germana que no hi acotava el nombre de cel·les, o sigui que una llista més llarga
-// que la taula hi escrivia a sobre i el comptador de la pàgina quedava a zero: **cap cel·la es col·locava** i el llançador
-// d'una placa amb més de quaranta-vuit apps sortia en blanc (l'amo: *«es penja l'app»*). El que aquest cas mesura és el
-// símptoma: amb la llista del disc d'avui hi ha d'haver una pàgina, una cel·la amb caixa i un peu que giri. **El número el
-// guarda el cas de `test_apps`** que compara el sostre amb les apps del disc; aquest mesura que la pàgina es fa amb una
-// llista tan llarga com la de debò (docs/30, docs/75, docs/90).
+// **A grid of more than forty-eight cells places its rows** (1.1.43): `icon_grid_cells` indexes a table of
+// measures of `kMaxGridItems` and it was the only sister that did not cap the number of cells there, so a longer list
+// than the table wrote over it and the counter of the page was left at zero: **no cell was placed** and the launcher
+// of a board with more than forty-eight apps came out blank (the owner: *«the app hangs»*). What this case measures is the
+// symptom: with the list of today's disk there has to be a page, a cell with a box and a foot that turns. **The number is
+// kept by the case of `test_apps`** which compares the ceiling with the apps of the disk; this one measures that the page is made with a
+// list as long as the real one (docs/30, docs/75, docs/90).
 void test_a_grid_past_the_old_ceiling_still_places_its_cells() {
   fresh_view();
   int16_t grid = -1;
   TEST_ASSERT_TRUE(ui::create(300, 300, 0, false, grid));
   TEST_ASSERT_TRUE(ui::place(grid, 0, 0));
 
-  // **Cinquanta-cinc, que és el que té el disc avui**: set més que el sostre de quaranta-vuit que va fer sortir el defecte.
+  // **Fifty-five, which is what the disk has today**: seven more than the ceiling of forty-eight that made the defect come out.
   static ui::GridItem cells[ui::kMaxGridItems];
   static char names[ui::kMaxGridItems][12];
   const uint8_t total = 55;
@@ -4259,7 +4259,7 @@ void test_a_grid_past_the_old_ceiling_still_places_its_cells() {
   }
   TEST_ASSERT_TRUE(ui::icon_grid_draw(grid, cells, total, 1, 7, 3, 0, 8, 15, 2, true, true));
 
-  // **La primera cel·la de la pàgina té caixa**: with the counter at zero every cell was placed outside the frame and the
+  // **The first cell of the page has a box**: with the counter at zero every cell was placed outside the frame and the
   // answer was false, which is the blank page (docs/90).
   uint16_t x = 0;
   uint16_t y = 0;
@@ -4268,10 +4268,10 @@ void test_a_grid_past_the_old_ceiling_still_places_its_cells() {
   TEST_ASSERT_TRUE_MESSAGE(ui::icon_grid_cell(grid, total, 1, 3, 2, 1, x, y, w, h), "the first cell has no box");
   TEST_ASSERT_GREATER_THAN(0, w);
   TEST_ASSERT_GREATER_THAN(0, h);
-  // **I la pàgina es gira**: twelve cells of three columns with this box are one page of four rows, o sigui que la cel·la
-  // tretze és a la segona i la que dona el gir no és zero (docs/30).
+  // **And the page turns**: twelve cells of three columns with this box are one page of four rows, so the cell
+  // thirteen is in the second one and the one that gives the turn is not zero (docs/30).
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, ui::icon_grid_page_cell(grid, total, 1, 3, 2, 1), "there is no second page");
-  // **I la cel·la que el dit troba és la que el dibuix hi va posar**: the same arithmetic behind both (docs/30, docs/90).
+  // **And the cell the finger finds is the one the drawing put there**: the same arithmetic behind both (docs/30, docs/90).
   TEST_ASSERT_EQUAL_UINT8(1, ui::icon_grid_hit(grid, cells, total, 1, 3, 2, static_cast<uint16_t>(x + w / 2),
                                                static_cast<uint16_t>(y + h / 2)));
 
@@ -4317,7 +4317,7 @@ void test_a_grid_puts_the_page_where_the_cursor_is() {
   }
   TEST_ASSERT_GREATER_THAN(0, names);
 
-  // **The foot is the paginator of the system and its ink is the control's** (0.176.0, the owner: *«per qué és tant gris
+  // **The foot is the paginator of the system and its ink is the control's** (0.176.0, the owner: *«why is it so grey
   // el paginador?»*): it used to be the words `N / M` in the `dim` tone and now it is the strip of balls of `ui.dots`, in
   // black — the level of the words of the control (`color`) and not the one of a secondary word — in the band of the
   // design at the bottom of the grid. The page that is read is a solid ball and the other one is a ring.
@@ -4626,7 +4626,7 @@ void test_a_sparkline_scales_to_the_peak_of_its_window() {
   ui::release(chart);
 }
 
-// **Un gràfic diu els números i l'hora, i no només la forma** (0.189.144): the sparkline is a strip of bars and says
+// **A chart says the numbers and the time, and not only the shape** (0.189.144): the sparkline is a strip of bars and says
 // nothing about the values; the chart draws the frame, the three guides with their numbers in the band of the left, the line
 // through the samples, the mark of the last one and the two hours of the window. The scale is the window's —not a fixed 0 to
 // 100— and the air of one point never crosses the physical range of the series, which is the app's (docs/30, docs/90).
@@ -4659,7 +4659,7 @@ void test_a_chart_draws_the_scale_the_line_and_the_last_sample() {
   }
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(20, in_the_band, "the scale has no numbers");
 
-  // **La línia passa pels tres punts**: 90 % is one of eleven rows above the bottom, 95 % is in the middle and 100 % is the
+  // **The line goes through the three points**: 90 % is one of eleven rows above the bottom, 95 % is in the middle and 100 % is the
   // top of the plot, which is also where the guide of the highest value is.
   const int32_t row_90 = y1 - (1 * (y1 - y0)) / 11;
   const int32_t row_95 = y1 - (6 * (y1 - y0)) / 11;
@@ -4667,13 +4667,13 @@ void test_a_chart_draws_the_scale_the_line_and_the_last_sample() {
   TEST_ASSERT_EQUAL_UINT8(0, view_level(static_cast<uint16_t>((x0 + x1) / 2), static_cast<uint16_t>(row_95)));
   TEST_ASSERT_EQUAL_UINT8(15, view_level(static_cast<uint16_t>((x0 + x1) / 2), static_cast<uint16_t>(y0 + 10)));
 
-  // **I la finestra buida no té línia però sí escala**: with no samples the same middle row is paper and the frame is still
+  // **And the empty window has no line but it does have scale**: with no samples the same middle row is paper and the frame is still
   // drawn, which is what a page that has just been opened shows.
   TEST_ASSERT_TRUE(ui::chart_draw(chart, nullptr, nullptr, 0, 0, 15, 1, "%", 0, 100, 0, "", "", 60, 0));
   TEST_ASSERT_EQUAL_UINT8(15, view_level(static_cast<uint16_t>((x0 + x1) / 2), static_cast<uint16_t>(row_95)));
   TEST_ASSERT_EQUAL_UINT8(0, view_level(x0 - 4, y0 - 2));
 
-  // **El rang físic no el creua l'aire**: a series of 100 and 100 is drawn at the top of the plot and the number of the
+  // **The physical range is not crossed by the air**: a series of 100 and 100 is drawn at the top of the plot and the number of the
   // guide is 100, not 101.
   const int16_t full[2] = {100, 100};
   const int32_t when[2] = {600, 660};
@@ -4915,44 +4915,44 @@ static bool runs_now(const char* name) {
     }                                             \
   } while (0)
 
-// **La banda de la lletra escrita a mà** (0.192.71, l'amo: *«Has de crear un nou teclat per software: "Handwrite". El teclat te dos
-// panells a tota la seva superfície, una banda per números i simbols, l'altre per lletres … L'usuari fa el traç lletra a lletra»*):
-// la banda no és una graella de tecles sinó dues superfícies on un dit dibuixa: el que aquí es mira és que el contacte de les dues
-// superfícies és de la banda i no de la pàgina, i que el peu és de tecles i no de dibuix. El camí d'un traç —els marcs del xip i el
-// glif que en surt, amb la pausa de 1,2 segons que el tanca— es prova a `test_touch`, que té el panell de debò (0.192.88, docs/30).
+// **The band of the letter written by hand** (0.192.71, the owner: *«You have to create a new keyboard for software: "Handwrite". The keyboard has two
+// panels over its whole surface, one band for numbers and symbols, the other for letters … The user makes the stroke letter by letter»*):
+// the band is not a grid of keys but two surfaces where a finger draws: what is looked at here is that the contact of the two
+// surfaces belongs to the band and not to the page, and that the foot is of keys and not of drawing. The path of a stroke —the frames of the chip and the
+// glyph that comes out of it, with the pause of 1.2 seconds that closes it— is tried in `test_touch`, which has the real panel (0.192.88, docs/30).
 static void test_the_hand_band_keeps_the_finger_of_its_surfaces_and_the_foot_is_keys() {
   fresh_view();
   TEST_ASSERT_TRUE(ui::keyboard_select("handwrite"));
   TEST_ASSERT_TRUE(ui::keyboard_show(ui::kKeyboardAlpha));
   TEST_ASSERT_TRUE(ui::keyboard_visible());
-  // **La banda és alta i el que queda és de la pàgina**: three hundred and seventy-two pixels of two surfaces and a line.
+  // **The band is tall and what is left belongs to the page**: three hundred and seventy-two pixels of two surfaces and a line.
   TEST_ASSERT_EQUAL_UINT16(372, ui::keyboard_height());
   const uint16_t top = static_cast<uint16_t>(ui::canvas().height - ui::keyboard_height());
   TEST_ASSERT_EQUAL_UINT16(top, ui::height());
   TEST_ASSERT_TRUE(ui::present());
-  // **Els dos píxels de tinta que diuen on s'acaba la pàgina** i el paper a sota.
+  // **The two pixels of ink that say where the page ends** and the paper underneath.
   TEST_ASSERT_EQUAL_UINT8(0, view_level(4, top));
   TEST_ASSERT_EQUAL_UINT8(15, view_level(2, static_cast<uint16_t>(top + 60)));
-  // **Un dit a la pàgina de sobre no és de la banda**.
+  // **A finger on the page above does not belong to the band**.
   TEST_ASSERT_FALSE(ui::keyboard_touch(100, static_cast<uint16_t>(top - 2), true));
 
-  // **Un dit a les dues superfícies és de la banda i no de la pàgina** (0.192.88): the surfaces are the capture's —the kernel keeps
-  // the frames of the path and the band draws them in its turn—, i el que aquesta prova mira aquí és que el contacte es queda a la
-  // banda: la pàgina de sota no el veu. El camí sencer, amb el xip del vidre i el glif que en surt, es prova a `test_touch`, que és
-  // on hi ha un panell de debò (docs/30, docs/50, docs/90).
+  // **A finger on the two surfaces belongs to the band and not to the page** (0.192.88): the surfaces are the capture's —the kernel keeps
+  // the frames of the path and the band draws them in its turn—, and what this test looks at here is that the contact stays in the
+  // band: the page underneath does not see it. The whole path, with the chip of the screen and the glyph that comes out of it, is tried in `test_touch`, which is
+  // where there is a real panel (docs/30, docs/50, docs/90).
   TEST_ASSERT_TRUE(ui::keyboard_touch(100, static_cast<uint16_t>(top + 100), true));
   TEST_ASSERT_TRUE(ui::keyboard_touch(120, static_cast<uint16_t>(top + 120), true));
   TEST_ASSERT_TRUE(ui::keyboard_touch(140, static_cast<uint16_t>(top + 140), true));
   ui::keyboard_touch(0, 0, false);
 
-  // **I el peu és de tecles i no de dibuix**: a finger on the space bar types and does not add a point of a letter.
+  // **And the foot is of keys and not of drawing**: a finger on the space bar types and does not add a point of a letter.
   kernel::hand::glyph().clear();
   TEST_ASSERT_TRUE(ui::keyboard_touch(300, static_cast<uint16_t>(top + 340), true));
   TEST_ASSERT_EQUAL_UINT16(0, kernel::hand::glyph().count);
   ui::keyboard_touch(0, 0, false);
 
-  // **I el teclat torna a ser el de la resta de la casa** per a les proves que vénen: la banda baixa primer, perquè un teclat
-  // que es canvia sense baixar deixa el de després amb la seva altura i la pàgina de les proves que vénen no hi cabria.
+  // **And the keyboard goes back to being the one of the rest of the house** for the tests that come: the band goes down first, because a keyboard
+  // that is changed without going down leaves the one after it with its height and the page of the tests that come would not fit.
   TEST_ASSERT_TRUE(ui::keyboard_hide());
   TEST_ASSERT_TRUE(ui::keyboard_select("qwerty"));
 }

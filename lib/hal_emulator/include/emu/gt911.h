@@ -26,7 +26,7 @@ class Gt911Panel : public hal::ITouch {
   static const uint16_t kFrameHeight = 960;
 
   uint8_t max_points() const override { return kMaxFingers; }
-  // **I pot dir que no sap la seva mida** (0.192.33): the chip of the board, coming back from a deep sleep, answered `0x0` because its
+  // **And it can say it does not know its size** (0.192.33): the chip of the board, coming back from a deep sleep, answered `0x0` because its
   // configuration had not arrived yet, and `--touch-frame-zero` is that board: the kernel has to keep working without asking the chip
   // for a frame it cannot give (docs/50, docs/85, docs/95).
   uint16_t width() const override { return options().touch_frame_zero ? 0 : kFrameWidth; }
@@ -37,7 +37,7 @@ class Gt911Panel : public hal::ITouch {
   // **A frame the chip kept after the finger left says so**: the emulator knows if a finger is on the glass right now,
   // and it is what tells a tap that is over from a key held down (docs/50, docs/85).
   bool finger_still_down() const override { return fingers_down() > 0; }
-  // **La línia del panell està cablejada** (0.188.0): this model has the interrupt of the board unless `--no-touch-int` says
+  // **The line of the panel is wired** (0.188.0): this model has the interrupt of the board unless `--no-touch-int` says
   // otherwise, and a read that nobody warned about costs neither bus nor a miss (docs/50, docs/85).
   bool warns() const override { return options().touch_interrupt; }
 
@@ -57,8 +57,8 @@ class Gt911Panel : public hal::ITouch {
   // (docs/50).
   static uint32_t probe_us();
 
-  // **Quants contactes ha tingut el vidre en aquest run** (0.190.66): the line of this chip falls while a finger is on the glass
-  // and a chip that is asleep sees the edge and not the level, o sigui que el que compta és el nombre de contactes, que és el que
+  // **How many contacts the screen has had in this run** (0.190.66): the line of this chip falls while a finger is on the screen
+  // and a chip that is asleep sees the edge and not the level, so what counts is the number of contacts, which is what
   // mira l'espera del son per saber si un dit l'ha despertat (docs/50, docs/85).
   uint32_t contacts() const { return contacts_; }
 

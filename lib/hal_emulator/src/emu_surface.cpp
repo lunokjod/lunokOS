@@ -44,8 +44,8 @@ void write_pgm(const char* path, const uint8_t* bits, uint16_t width, uint16_t h
 
 MemorySurface::MemorySurface(uint16_t width, uint16_t height)
     : width_(width), height_(height), stride_(static_cast<uint16_t>(width / 2)) {
-  // **El vidre neix amb l'estil que el run ha demanat** (0.189.66): `--flush` i prou, i el que no digui res neix amb el camí
-  // de sempre.
+  // **The screen is born with the style the run has asked for** (0.189.66): `--flush` and that is it, and what says nothing is born with the path
+  // of always.
   style_ = emu::options().flush;
   const size_t bytes = static_cast<size_t>(stride_) * height_;
   bits_ = static_cast<uint8_t*>(calloc(bytes, 1));
@@ -252,9 +252,9 @@ void MemorySurface::wait_and_pump(uint32_t us) {
 bool MemorySurface::flush(hal::UpdateMode mode) {
   ++flushes_;
   last_mode_ = mode;
-  // **Un repòs que és la font es desfà sol** (0.192.4): al TPS65185 de la T5S3 `rest()` baixa els rails i la pintada següent els torna a
-  // pujar (`epd_poweron`), o sigui que el panell d'aquest model no refusa res: torna a estar encès i pinta. El controlador del Paper sí que
-  // s'adorm de debò i el que arriba després es refusa amb el seu motiu (0.183.0, docs/50, docs/85).
+  // **A rest that is the supply undoes itself** (0.192.4): on the TPS65185 of the T5S3 `rest()` takes the rails down and the next paint brings them
+  // up again (`epd_poweron`), so the panel of this model refuses nothing: it is on again and paints. The controller of the Paper does
+  // really fall asleep and what arrives afterwards is refused with its reason (0.183.0, docs/50, docs/85).
   if (resting_ && emu::model().rest_is_the_supply) {
     resting_ = false;
     hal::logf(pal::kLogDebug, "PANEL", "the panel's supply comes back for a paint");
@@ -405,15 +405,15 @@ void MemorySurface::step_ink() {
   }
 }
 
-// **Quanta brutícia deixa una passada, i per què** (0.200.59): three things decide it, i cap és un número de gust —
+// **How much dirt a pass leaves, and why** (0.200.59): three things decide it, and none is a number of taste —
 //   - a paint **that does not move the pixel** leaves nothing: the dirt is pigment that did not finish moving, and a pixel
 //     already at the level asked for has nothing to move. Without this, a box repainted with the same paper four times got
-//     four sixteenths of shadow (l'amo: *«l'emulador exagera molt la brutícia»*);
+//     four sixteenths of shadow (the owner: *«the emulator exaggerates the dirt a lot»*);
 //   - a paint **that moves it** adds what its waveform leaves: one sixteenth for a `du`, two for a `du4`;
-//   - a paint **that blinks** takes the dirt of the pixel back to zero: el parpelleig mou el pigment cap enrere i desfà
-//     l'engaxada, i és el que la pàgina fa servir per rentar-se (`gl16` i `gc16`);
-//   - i una passada que **no** parpelleja i que no deixa brutícia (`gld16`, el règim de cada dia) deixa la del píxel on era
-//     i no n'hi afegeix.
+//   - a paint **that blinks** takes the dirt of the pixel back to zero: the blinking moves the pigment backwards and undoes
+//     the paste, and it is what the page uses to wash itself (`gl16` and `gc16`);
+//   - and a pass that does **not** blink and that leaves no dirt (`gld16`, the regime of every day) leaves the one of the pixel where it was
+//     and adds nothing to it.
 uint8_t the_dirt_after(const InkMode& ink, uint8_t dirt, uint8_t from, uint8_t to) {
   if (ink.dirt_add_of_16 != 0) {
     if (from == to) return dirt;
@@ -471,7 +471,7 @@ void MemorySurface::settle_flash(uint8_t step, uint8_t steps) {
         level = static_cast<uint8_t>(static_cast<int16_t>(from) +
                                      (moved * static_cast<int16_t>(step + 1)) / static_cast<int16_t>(steps));
       }
-      // **La brutícia que queda, amb la regla de sempre i en un sol lloc** (0.200.59): `the_dirt_after` is what a paint
+      // **The dirt that is left, with the rule of always and in a single place** (0.200.59): `the_dirt_after` is what a paint
       // leaves behind, and the blink of this mode has already been taken into account by the level it lands on (docs/85).
       uint8_t next_dirt = dirt;
       if (last) next_dirt = the_dirt_after(ink, dirt, from, level);

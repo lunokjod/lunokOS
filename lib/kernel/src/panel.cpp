@@ -35,8 +35,8 @@ namespace {
 // and a movement nobody makes by accident, and forty up to put it away, which is less because the card is already out and
 // the person is telling the system something it is waiting to hear (docs/30).
 const int16_t kPullPx = 60;
-// **I quaranta cap amunt per tancar-la, amb una condició** (0.179.49): the owner asked for the swipe up *«desde fora del
-// panell»* and that condition is the whole of it. 0.179.42 took a drag up away because it was the gesture the page under the
+// **And forty up to put it away, with a condition** (0.179.49): the owner asked for the swipe up *«from outside the
+// panel»* and that condition is the whole of it. 0.179.42 took a drag up away because it was the gesture the page under the
 // card uses for its own scroll; since then **the page does not run while the card is out** (that same version), so a swipe
 // up below the card belongs to nobody and it is the person saying «this again». What still does not close it is a drag that
 // begins **on** the card: those rows are the card's (docs/30, docs/50).
@@ -52,57 +52,57 @@ const uint16_t kHandleH = 6;
 const uint16_t kHandleGap = 14;
 // The two rows that close the card, which are the same line the bar has under itself.
 const uint16_t kLineH = 2;
-// **L'aire entre l'última fila de claus i l'ansalada** (0.190.219): six rows, which is what keeps the handle from touching the box of a
-// key —the ink of a key is centred in its box and the box has air of its own, però un handle enganxat a la vora d'una clau es llegeix
-// com una clau més— (docs/30, docs/92).
+// **The air between the last row of keys and the handle** (0.190.219): six rows, which is what keeps the handle from touching the box of a
+// key —the ink of a key is centred in its box and the box has air of its own, but a handle stuck to the edge of a key reads
+// as one more key— (docs/30, docs/92).
 const uint16_t kAirUnderTheKeys = 6;
 
-// **Les set claus que queden a la targeta, en dues files** (0.192.24, l'amo: *«Tots els botons de fila de Settings han d'anar abaix:
-// Settings, Home, Close i Back al panell de sistema inferior»*): the three that stop the board —the power off, **the deep sleep** and
-// the restart— with the padlock, i **les tres ràdios** —the Bluetooth, the network and the sky— a sota d'elles. Les quatre que
-// naveguen —la roda, la casa, la creu i la fletxa— són a la targeta de baix (`panel_low`), que és on l'amo les ha demanades; el que
-// fan ho sap aquest mòdul, perquè el portal i el shell que ho contesten són aquí (`a_page_key_is_there`, `press_a_page_key`) (docs/30).
+// **The seven keys that are left on the card, in two rows** (0.192.24, the owner: *«All the row buttons of Settings have to go down:
+// Settings, Home, Close and Back in the bottom system panel»*): the three that stop the board —the power off, **the deep sleep** and
+// the restart— with the padlock, and **the three radios** —the Bluetooth, the network and the sky— below them. The four that
+// navigate —the gear, the house, the cross and the arrow— are on the bottom card (`panel_low`), which is where the owner asked for them; what they
+// do is known by this module, because the portal and the shell that answer it are here (`a_page_key_is_there`, `press_a_page_key`) (docs/30).
 //
-// **Cada clau és un `UIButton` d'aquest sistema sense vores ni ombra** (`framed` false) —el que es veu és la marca i la paraula—, i
-// s'enfonsa girant-se mentre el dit hi és, que és la premsa de tots els botons d'aquest vidre (l'amo: *«vull que siguin UIButton, però
-// sense vores (afegir propietat al botó si no la te ja) i amb una imatge/icona com a contingut»*) (docs/30, docs/45, docs/92).
-// **Cada clau porta la seva paraula** (0.185.3, l'amo: *«afegeix text per als botons; "Back" i "Close" al costat de la icona … als
-// botons de Settings, Reboot i Powerdown posa text sota cada icona»*): una clau del sistema no és un quadrat d'una icona sinó **una
-// icona amb el seu nom**, i el nom és dins del botó, o sigui que prémer el nom és prémer la clau.
+// **Every key is a `UIButton` of this system without edges or shadow** (`framed` false) —what is seen is the mark and the word—, and
+// it sinks turning over while the finger is on it, which is the press of every button of this glass (the owner: *«I want them to be UIButton, but
+// without edges (add the property to the button if it has not got it already) and with an image/icon as content»*) (docs/30, docs/45, docs/92).
+// **Every key carries its word** (0.185.3, the owner: *«add text for the buttons; "Back" and "Close" next to the icon … in the
+// buttons of Settings, Reboot and Powerdown put text under every icon»*): a key of the system is not a square of an icon but **an
+// icon with its name**, and the name is inside the button, that is, pressing the name is pressing the key.
 //
-//   - **les quatre de dalt són una mica més petites** (0.189.151, l'amo: *«A dalt de tot Poweroff, Sleep, Reboot una mica mes
-//     petits (lleugerament, no tant petits com es ara "Home") a la part de dalt del panell»*): 104 × 88, la marca a sobre i la
-//     paraula a sota;
-//   - **el candau va amb els que paren la placa** (0.189.152, l'amo: *«Posa el lock amb els de poweroff, sleep i reboot: Power off,
-//     Sleep, Reboot, Lock»*): la pàgina de `cfg lock` és una de les que paren la placa i no una de les que hi naveguen (docs/30, docs/60);
-//   - **i les tres de la ràdio al mig** (0.190.219, l'amo: *«Posa 3 icones noves al panell de sistema: Una icona de bluetooth per
-//     encendre/apagar, un de wifi i un de ble-mesh»*, i la tercera és el GPS des de la 1.0.13): tan amples com la paraula «Bluetooth» i no un píxel més, que el que diuen és
-//     una paraula i no una marca (docs/30, docs/92).
-const uint16_t kTopRowY = 20;      // la fila de les quatre que paren la placa
-const uint16_t kTopW = 104;        // una mica més ampla i més baixa que les de sota
+//   - **the four at the top are a bit smaller** (0.189.151, the owner: *«At the very top Poweroff, Sleep, Reboot a bit
+//     smaller (slightly, not as small as "Home" is now) in the top part of the panel»*): 104 × 88, the mark above and the
+//     word below;
+//   - **the padlock goes with the ones that stop the board** (0.189.152, the owner: *«Put the lock with the ones of poweroff, sleep and reboot: Power off,
+//     Sleep, Reboot, Lock»*): the page of `cfg lock` is one of the ones that stop the board and not one of the ones that navigate it (docs/30, docs/60);
+//   - **and the three of the radio in the middle** (0.190.219, the owner: *«Put 3 new icons in the system panel: A bluetooth icon to
+//     switch on/off, one of wifi and one of ble-mesh»*, and the third is the GPS since 1.0.13): as wide as the word «Bluetooth» and not a pixel more, because what they say is
+//     a word and not a mark (docs/30, docs/92).
+const uint16_t kTopRowY = 20;      // the row of the four that stop the board
+const uint16_t kTopW = 104;        // a bit wider and lower than the ones below
 const uint16_t kTopH = 88;
-const uint16_t kTopGap = 16;       // l'aire entre dues claus d'aquesta fila
-// **I la fila del mig, la de les tres ràdios** (0.190.219, l'amo: *«Posa 3 icones noves al panell de sistema: Una icona de bluetooth per
-// encendre/apagar, un de wifi i un de ble-mesh»*, i la tercera és el GPS des de la 1.0.13): three keys as wide as the word «Bluetooth» needs and not a pixel more, because what
+const uint16_t kTopGap = 16;       // the air between two keys of this row
+// **And the middle row, the one of the three radios** (0.190.219, the owner: *«Put 3 new icons in the system panel: A bluetooth icon to
+// switch on/off, one of wifi and one of ble-mesh»*, and the third is the GPS since 1.0.13): three keys as wide as the word «Bluetooth» needs and not a pixel more, because what
 // they say is a word and not a mark —the mark is above it, as in every key of this card (docs/30, docs/92).
 const uint16_t kSwitchW = 156;
-// **I una mica més altes des de la 0.192.46**: the circle of the state takes a band of three pixels off the square of the mark and the
-// drawing has to keep the size it had —the owner: *«Fes les icones una mica més grans»*—, o sigui que la clau creix el que el cercle
-// s'endú i uns píxels més: the mark of a key of 100 is a square of 78 and the drawing inside the ring is 68, against the 58 of before
+// **And a bit taller since 0.192.46**: the circle of the state takes a band of three pixels off the square of the mark and the
+// drawing has to keep the size it had —the owner: *«Make the icons a bit bigger»*—, that is, the key grows by what the circle
+// takes and a few pixels more: the mark of a key of 100 is a square of 78 and the drawing inside the ring is 68, against the 58 of before
 // (docs/30, docs/92).
 const uint16_t kSwitchH = 100;
 const uint16_t kSwitchGap = 16;
-// **L'aire entre les dues files** (0.192.24): the card kept the third of the glass it has always wanted, and with two rows instead of three the
+// **The air between the two rows** (0.192.24): the card kept the third of the glass it has always wanted, and with two rows instead of three the
 // switches hang from the handle at the bottom instead of leaving a band of paper under them (docs/30, docs/92).
 const uint16_t kRowsGap = 24;
-// **Una sola escala per a set paraules** (0.185.3, 0.189.25 i 0.189.151): a un pas fa onze píxels i no es llegeix —es va veure a
-// l'emulador—, i a dos la paraula més ampla, `Poweroff`, fa noranta-un píxels, que és el que una clau de noranta-sis aguanta.
+// **One single scale for seven words** (0.185.3, 0.189.25 and 0.189.151): at one step it is eleven pixels and it does not read —it was seen on
+// the emulator—, and at two the widest word, `Poweroff`, is ninety-one pixels, which is what a key of ninety-six holds.
 const uint8_t kWordScale = 2;
 
-// **Quin botó és quin** (0.185.0): les set de la targeta, en l'ordre en què les dues files es dibuixen —el corrent, **el son**, el
-// reinici i el candau a dalt, amb el son entre el corrent i el reinici, que és on l'amo el va demanar: com més a prop de l'apagat és
-// una manera de baixar, més a prop seu seu—, i **les tres de la ràdio** a sota, que són les tres coses d'aquesta placa que s'encenen i
-// s'apaguen i que fins ara només es podien canviar des del prompt o des d'una app (docs/30, docs/45).
+// **Which button is which** (0.185.0): the seven of the card, in the order in which the two rows are drawn —the current, **the sound**, the
+// restart and the padlock at the top, with the sound between the current and the restart, which is where the owner asked for it: the closer to the shutdown it is
+// a way down, the closer to it—, and **the three of the radio** below, which are the three things of this board that switch on and
+// off and that until now could only be changed from the prompt or from an app (docs/30, docs/45).
 enum class Key : uint8_t {
   kPowerOff = 0,
   kDeepSleep = 1,
@@ -110,22 +110,22 @@ enum class Key : uint8_t {
   kLock = 3,
   kBluetooth = 4,
   kWifi = 5,
-  // **El receptor del cel al lloc on era el mesh** (1.0.13, l'amo: *«Treu la funcionalitat de "Mesh", treu la icona del Mesh al
-  // panell desplegable i posa el GPS»*): the third switch of the row is the same one the GPS app presses and the one the icon of
-  // the bar reads (`cfg::set_gps_on`), perquè la targeta i la pàgina no encenguin dues coses que semblen la mateixa (docs/30, docs/50).
+  // **The receiver of the sky in the place where the mesh was** (1.0.13, the owner: *«Take the "Mesh" functionality out, take the Mesh icon out of the
+  // drop-down panel and put the GPS»*): the third switch of the row is the same one the GPS app presses and the one the icon of
+  // the bar reads (`cfg::set_gps_on`), so that the card and the page do not switch on two things that look the same (docs/30, docs/50).
   kGps = 6
 };
 const uint8_t kKeyCount = 7;
 
 bool g_open = false;
-// **Quina clau té el dit a sobre** (0.185.2): the card is painted on the glass and not by a page of controls, so a press is a
+// **Which key has the finger on it** (0.185.2): the card is painted on the glass and not by a page of controls, so a press is a
 // paint of that key and not a state kept somewhere: the finger arrives, the key is drawn sunken, and the lift runs its action.
 // The tap's own press used to be the only paint of it —at the lift, with the action on top of it— and a person never saw a key
 // go down (measured on the emulator: the gear was painted turned over and the settings took the glass on the same frame,
 // docs/30, docs/50).
 int16_t g_sunk = -1;
 
-// **On és el botó, en el marc de la vista** (0.179.23): the fingers arrive with the rows of the bar taken off and the card is
+// **Where the button is, in the frame of the view** (0.179.23): the fingers arrive with the rows of the bar taken off and the card is
 // painted with them put back, so a hit test that mixed the two frames would be a button a whole bar away from the thing the person
 // aimed at. The rectangle is the ink and the hit test both —**a key with a word in it is the whole word**— and the tall ones are
 // taller than wide so the word has rows of its own (docs/30, docs/92).
@@ -136,15 +136,15 @@ struct KeyBox {
   uint16_t h = 0;
   uint8_t mark = ui::kMarkAbove;
   const char* word = nullptr;
-  // **L'escala de la paraula és de la clau i no de la targeta** (0.189.25): the corners have room for the system's three steps and
+  // **The scale of the word is of the key and not of the card** (0.189.25): the corners have room for the system's three steps and
   // the four of the middle do not, so each key carries how big its word is drawn (docs/30, docs/92).
   uint8_t scale = kWordScale;
 };
 
 uint16_t card_height();
 
-// **La fila de les ràdios, penjada del mànec** (0.192.24): la targeta és el terç que sempre ha volgut, i amb dues files en lloc de tres les
-// ràdios pengen del mànec de baix en lloc de deixar una banda de paper buit sota d'elles (docs/30, docs/92).
+// **The row of the radios, hanging from the handle** (0.192.24): the card is the third it has always wanted, and with two rows instead of three the
+// radios hang from the bottom handle instead of leaving an empty band of paper under them (docs/30, docs/92).
 uint16_t switch_row_y() {
   const uint16_t below = static_cast<uint16_t>(kHandleGap + kHandleH + kLineH + kAirUnderTheKeys);
   return static_cast<uint16_t>(card_height() - below - kSwitchH);
@@ -155,9 +155,9 @@ KeyBox key_box(Key which) {
   KeyBox box;
   box.mark = ui::kMarkAbove;
   box.scale = kWordScale;
-  // **La fila de dalt: les quatre que paren la placa** (0.189.151, i el candau des de la 0.189.152): el corrent, la son, el
-  // reinici i **el bloqueig**, en l'ordre demanat —*«Posa el lock amb els de poweroff, sleep i reboot: Power off, Sleep, Reboot,
-  // Lock»*—, centrades i a la mateixa mida entre elles, que és el que fa que la fila es llegeixi com una fila (docs/30, docs/45).
+  // **The top row: the four that stop the board** (0.189.151, and the padlock since 0.189.152): the current, the sleep, the
+  // restart and **the lock**, in the order asked for —*«Put the lock with the ones of poweroff, sleep and reboot: Power off, Sleep, Reboot,
+  // Lock»*—, centred and of the same size among them, which is what makes the row read as a row (docs/30, docs/45).
   if (which == Key::kPowerOff || which == Key::kDeepSleep || which == Key::kReboot || which == Key::kLock) {
     const int16_t total = static_cast<int16_t>(4 * kTopW + 3 * kTopGap);
     const int16_t left = static_cast<int16_t>((width - total) / 2);
@@ -175,9 +175,9 @@ KeyBox key_box(Key which) {
                                          : "Lock";
     return box;
   }
-  // **I la fila de sota: les tres ràdios** (0.190.219): the Bluetooth, the network and the sky, centrades i de la mateixa mida, amb la
-  // paraula a sota de la marca com la resta de la targeta. **Són les úniques que diuen un estat** i per això són les úniques que poden estar
-  // apagades: la tinta de la seva marca i de la seva paraula és la que diu si la cosa és encesa (docs/30, docs/92).
+  // **And the row below: the three radios** (0.190.219): the Bluetooth, the network and the sky, centred and of the same size, with the
+  // word below the mark like the rest of the card. **They are the only ones that say a state** and that is why they are the only ones that can be
+  // off: the ink of their mark and of their word is what says whether the thing is on (docs/30, docs/92).
   const int16_t total = static_cast<int16_t>(3 * kSwitchW + 2 * kSwitchGap);
   const int16_t left = static_cast<int16_t>((width - total) / 2);
   uint8_t place = 0;
@@ -194,18 +194,18 @@ KeyBox key_box(Key which) {
 const char* key_icon(Key which) {
   switch (which) {
     case Key::kLock:
-      // **El candau** (0.189.150): `U+F023` of the clipart, drawn by `tools/iconart.py` into `data/res/icons/lock.png` —and a
-      // padlock of lines in `draw_icon` for a board whose disk has no `/res`—, perquè una clau del sistema que no es veu és una
-      // clau que no hi és (docs/45, docs/50).
+      // **The padlock** (0.189.150): `U+F023` of the clipart, drawn by `tools/iconart.py` into `data/res/icons/lock.png` —and a
+      // padlock of lines in `draw_icon` for a board whose disk has no `/res`—, because a key of the system that is not seen is a
+      // key that is not there (docs/45, docs/50).
       return "lock";
     case Key::kDeepSleep:
-      // **La lluna** (0.189.25): the system's marks are glyphs of the clipart it already carries, and the one of a board that
+      // **The moon** (0.189.25): the system's marks are glyphs of the clipart it already carries, and the one of a board that
       // sleeps with its keys awake is the moon of `tools/iconart.py` (`data/res/icons/deepsleep.png`) (docs/45, docs/50).
       return "deepsleep";
     case Key::kReboot:
       return "reboot";
-    // **Les tres de la ràdio** (0.190.219): the rune, the fan and the net, drawn by `ui::draw_icon` with the primitives of this tree
-    // perquè no depenen de cap fitxer del disc i hi són a qualsevol placa (docs/30, docs/45).
+    // **The three of the radio** (0.190.219): the rune, the fan and the net, drawn by `ui::draw_icon` with the primitives of this tree
+    // because they do not depend on any file on the disk and they are there on any board (docs/30, docs/45).
     case Key::kBluetooth:
       return "bluetooth";
     case Key::kWifi:
@@ -217,21 +217,21 @@ const char* key_icon(Key which) {
   }
 }
 
-// **La creu és un botó només quan hi ha una pàgina que es pugui deixar** (0.179.25): over a launcher —the one page that is not
+// **The cross is a button only when there is a page that can be left** (0.179.25): over a launcher —the one page that is not
 // left— and over no page at all, the corner of the card is paper, and a tap there is a tap on the card. A button that does nothing
-// is worse than no button: it says the system can do something it cannot (docs/30, docs/45). **La fletxa, quan hi ha una vista a
-// sota**: an app with one page has nowhere to go back to, and the same rule applies to it.
+// is worse than no button: it says the system can do something it cannot (docs/30, docs/45). **The arrow, when there is a view
+// below**: an app with one page has nowhere to go back to, and the same rule applies to it.
 //
-// **El reinici i l'apagat hi són sempre, i la roda quan té app** (0.189.150): the restart and the power off do not depend on
+// **The restart and the power off are always there, and the gear when it has an app** (0.189.150): the restart and the power off do not depend on
 // how many pages the app has on top —they are the system's, and the console that a close leaves behind has them too— and the
-// gear depends on `cfg settings` naming an app, perquè una roda que no obre res és una clau que diu el que no pot fer (docs/30,
+// gear depends on `cfg settings` naming an app, because a gear that opens nothing is a key that says what it cannot do (docs/30,
 // docs/45).
-// **Un nom a `cfg` no és una app** (0.190.81, l'amo: *«Al menú desplegable de sistema surt "Lock" quan no hi ha app de lock.
-// Settings tampoc ha d'apareixer si no està definida i "Home" tampoc»*). `cfg lock` i `cfg settings` guarden **un nom**, i els
-// noms de sèrie són `device_lock` i `settings`: si l'app no és al disc —o no és d'aquesta placa—, la targeta pintava una clau
-// que no obre res. La pregunta honesta la contesta el portal, que és qui sap què és una app d'aquí (`apps::read` diu fals per a
-// una carpeta sense manifest, una entrada que no hi és o una llista de plaques que no nomena aquesta), i **es fa una vegada cada
-// cop que la targeta s'obre** perquè el pintat i el test del dit no hagin de llegir manifests a cada volta (docs/30, docs/40).
+// **A name in `cfg` is not an app** (0.190.81, the owner: *«In the drop-down menu of the system "Lock" comes out when there is no lock app.
+// Settings must not appear either if it is not defined and "Home" neither»*). `cfg lock` and `cfg settings` keep **a name**, and the
+// stock names are `device_lock` and `settings`: if the app is not on the disk —or it is not of this board—, the card painted a key
+// that opens nothing. The honest question is answered by the portal, which is the one that knows what an app of this place is (`apps::read` says false for
+// a folder without a manifest, an entry that is not there or a list of boards that does not name this one), and **it is done once every
+// time the card opens** so that the painting and the test of the finger do not have to read manifests at every turn (docs/30, docs/40).
 struct Present {
   bool home = false;
   bool settings = false;
@@ -251,16 +251,16 @@ void read_what_is_present() {
   g_present.lock = app_is_there(cfg::lock_app());
 }
 
-// **Les quatre que naveguen no són d'aquesta targeta des de la 0.192.24**: `panel_low` les pinta i aquestes quatre preguntes són les
-// seves —la creu és un botó només quan hi ha una pàgina que es pugui deixar (0.179.25), la fletxa quan hi ha una vista a sota, la casa
-// quan no hi ets i la roda quan `cfg settings` nomena una app que hi és (0.189.150, 0.190.81)— (docs/30, docs/45).
+// **The four that navigate are not of this card since 0.192.24**: `panel_low` paints them and these four questions are
+// its own —the cross is a button only when there is a page that can be left (0.179.25), the arrow when there is a view below, the house
+// when you are not in it and the gear when `cfg settings` names an app that is there (0.189.150, 0.190.81)— (docs/30, docs/45).
 bool the_close_key_is_there() { return shell::the_page_in_front_can_be_left(); }
 
 bool the_back_key_is_there() { return apps::views() > 0; }
 
-// **I sobre la pàgina d'inici la casa no hi és** (0.189.153, l'amo: *«No, el home si estem a home no ha de sortir, igual que el
-// back no surt si no hi ha back o Close tampoc si estem al home»*): la clau de la casa és una manera **d'anar-hi**, i qui ja la mira
-// no li pot demanar res (docs/30, docs/45).
+// **And over the home page the house is not there** (0.189.153, the owner: *«No, the home if we are at home must not come out, just as the
+// back does not come out if there is no back or Close either if we are at home»*): the key of the house is a way **of going there**, and whoever is already looking at it
+// cannot ask it for anything (docs/30, docs/45).
 bool the_home_key_is_there() {
   if (!g_present.home) return false;
   const char* home = cfg::home_app();
@@ -269,25 +269,25 @@ bool the_home_key_is_there() {
 
 bool the_settings_key_is_there() { return g_present.settings; }
 
-// **I el que sempre hi és són les tres que paren la placa** (0.190.81): `Poweroff` i `Reboot` no depenen de cap app, i `Sleep`
-// depèn que la placa sàpiga dormir i prou; el candau depèn que `cfg lock` nomeni una app que hi sigui (docs/30, docs/45).
+// **And what is always there are the three that stop the board** (0.190.81): `Poweroff` and `Reboot` do not depend on any app, and `Sleep`
+// depends on the board knowing how to sleep and nothing more; the padlock depends on `cfg lock` naming an app that is there (docs/30, docs/45).
 bool key_is_there(Key which) {
-  // **I el candau, quan hi ha una app de bloqueig** (0.189.151): the same rule as the gear —`cfg lock none` is a padlock that
-  // covers nothing, and the key is not painted— i la clau no mira el commutador: el commutador decideix els tres moments en què el
-  // sistema es tapa sol, i aquesta clau és la persona demanant-ho ara (docs/30, docs/45, docs/60).
+  // **And the padlock, when there is a lock app** (0.189.151): the same rule as the gear —`cfg lock none` is a padlock that
+  // covers nothing, and the key is not painted— and the key does not look at the switch: the switch decides the three moments in which the
+  // system covers itself, and this key is the person asking for it now (docs/30, docs/45, docs/60).
   if (which == Key::kLock) return g_present.lock;
-  // **I el son amb les tecles vives, només si la placa en té una** (0.189.25): the same rule as the cross —a key that does
+  // **And the sleep with the keys alive, only if the board has one** (0.189.25): the same rule as the cross —a key that does
   // nothing says the system can do something it cannot— and it is asked of the board and not of the model of the glass
   // (docs/30, docs/45, docs/50).
   if (which == Key::kDeepSleep) return power::can_deep_sleep();
-  // **I l'apagat, només si la placa es pot apagar de debò** (0.191.9, l'amo: *«el poweroff no funciona? està endollat i es queda amb el botó
-  // poweroff activat»*). Era l'única clau de la targeta que no es preguntava a la placa: amb el cable a dins la T5S3 no pot tallar-se el
-  // corrent —el carregador la sosté, i és la regla del fabricant—, o sigui que el botó es pintava, la persona el premia i no passava res: ni
-  // una tinta ni una paraula. És exactament el que aquesta casa no fa amb la creu, la fletxa, la roda, la lluna ni les tres de la ràdio
+  // **And the power off, only if the board can really be switched off** (0.191.9, the owner: *«the poweroff does not work? it is plugged in and it stays with the button
+  // poweroff on»*). It was the only key of the card that was not asked of the board: with the cable in, the T5S3 cannot cut the
+  // current —the charger holds it, and it is the manufacturer's rule—, that is, the button was painted, the person pressed it and nothing happened: not
+  // an ink nor a word. It is exactly what this house does not do with the cross, the arrow, the gear, the moon nor the three of the radio
   // (docs/30, docs/45, docs/50).
   if (which == Key::kPowerOff) return power::can_power_off();
-  // **I les tres de la ràdio, quan la placa en té** (0.190.219): the same rule as the cross and the moon —a key that says it can turn a
-  // radio on, on a board whose build carries no radio, says something untrue—, i es pregunta al build i no al model del vidre (docs/30,
+  // **And the three of the radio, when the board has them** (0.190.219): the same rule as the cross and the moon —a key that says it can turn a
+  // radio on, on a board whose build carries no radio, says something untrue—, and it is asked of the build and not of the model of the glass (docs/30,
   // docs/45, docs/50).
   if (which == Key::kBluetooth) return bt::available();
   if (which == Key::kWifi) return net::available();
@@ -315,10 +315,10 @@ bool the_key_under(uint16_t x, uint16_t y, Key& which) {
   return false;
 }
 
-// **Les files que la targeta necessita, i prou** (0.192.25, l'amo: *«Ara els panells son molt grans per el contingut que tenen, no?»*): the card
+// **The rows that the card needs, and no more** (0.192.25, the owner: *«Now the panels are very big for the content they have, no?»*): the card
 // was a third of the glass from the 0.179.22, which was the shape of a panel with three rows of keys; with two, the third was a sheet of paper
-// with a band of white under it. El que mana és el contingut —la fila de dalt, l'aire del mig, la fila de les ràdios i el mànec amb la seva
-// línia—, i el terç només hi torna si el vidre és més baix que tot això (docs/30, docs/92).
+// with a band of white under it. What rules is the content —the top row, the air of the middle, the row of the radios and the handle with its
+// line—, and the third only comes back if the glass is lower than all that (docs/30, docs/92).
 uint16_t card_height() {
   const uint16_t glass = display::height();
   const uint16_t top = bar::height();
@@ -339,30 +339,30 @@ bool on_the_card(const touch::Gesture& gesture) {
   return gesture.y < card_height();
 }
 
-// **El botó, pintat pel sistema** (0.185.0): `ui::paint_a_button` is the drawing of every button of this tree and the panel only
-// says where it is, which mark it carries, which word says what it does and whether the finger is on it. **Sense vores i sense
-// ombra** (`framed` false): the card's paper is the key's paper, so the mark and its word are the whole of what a person sees, and
+// **The button, painted by the system** (0.185.0): `ui::paint_a_button` is the drawing of every button of this tree and the panel only
+// says where it is, which mark it carries, which word says what it does and whether the finger is on it. **Without edges and without
+// shadow** (`framed` false): the card's paper is the key's paper, so the mark and its word are the whole of what a person sees, and
 // the press turns the key over —ink face, paper mark and paper word— which is the same press every button of this system has
 // (docs/30, docs/92).
-// **Si la cosa d'aquesta clau és encesa** (0.190.219): the three of the radios are the only keys of the card that have a state, and the
+// **Whether the thing of this key is on** (0.190.219): the three of the radios are the only keys of the card that have a state, and the
 // state is not a second drawing: **the ink of the mark and of the word is the state**, black when the radio is on and grey when it is
-// off, que és el mateix dos tons de sempre i no un commutador nou (docs/30, docs/92).
+// off, which is the same two tones as always and not a new switch (docs/30, docs/92).
 bool key_is_lit(Key which) {
   if (which == Key::kBluetooth) return cfg::bt_on();
-  // **El wifi és encesa quan el commutador és encesa** (0.190.221, l'amo: *«de moment aquests botons son per apagar i encendre radios»*): és
-  // el `cfg/wifi` que la clau encén i apaga, i no l'estat d'una connexió —aquest sistema usa la xarxa i la deixa anar quan la feina s'acaba,
-  // i una clau que s'apagués tota sola cada cop que una tasca acaba seria una clau que no es pot llegir— (docs/30, docs/50).
+  // **The wifi is on when the switch is on** (0.190.221, the owner: *«for the moment these buttons are to turn radios off and on»*): it is
+  // the `cfg/wifi` that the key turns on and off, and not the state of a connection —this system uses the network and lets it go when the work is done,
+  // and a key that went off by itself every time a task ended would be a key that cannot be read— (docs/30, docs/50).
   if (which == Key::kWifi) return cfg::wifi_on();
-  // **I el GPS és encesa quan el commutador és encès** (1.0.13): és el mateix `cfg/gps` que el botó de l'app i el que fa que el
-  // sistema apunti la posició a la targeta, i no l'estat del mòdul —un receptor que triga a contestar no ha de fer parpellejar la clau
+  // **And the GPS is on when the switch is on** (1.0.13): it is the same `cfg/gps` as the button of the app and the one that makes the
+  // system aim the position at the card, and not the state of the module —a receiver that takes time to answer must not make the key blink
   // (docs/30, docs/50).
   if (which == Key::kGps) return cfg::gps_on();
   return true;
 }
 
-// **Les tres ràdios es veuen sempre, i el que diu l'estat és el cercle** (0.192.46, l'amo: *«Els botons del panell superior
-// desplegable del sistema: Bluetooth, Wifi i l'altre han de ser sempre visibles, color negre i un cercle negre al voltant (sense
-// farcit de negre) i en cas d'estar activat icona blanca amb cercle farcit negre»*). The ink of the mark and of the word used to be
+// **The three radios are always seen, and what says the state is the circle** (0.192.46, the owner: *«The buttons of the top
+// drop-down panel of the system: Bluetooth, Wifi and the other have to be always visible, black colour and a black circle around (without
+// black fill) and if it is active a white icon with a filled black circle»*). The ink of the mark and of the word used to be
 // the state —black on and grey off—, and a grey word on paper read as a key that cannot be pressed, which is the one thing this card
 // never draws. Now **the key is black whether the radio is on or off** and the circle says it: an empty circle around the mark is a
 // radio that is off, and a filled one with the mark in paper is a radio that is on (docs/30, docs/92).
@@ -388,7 +388,7 @@ void paint() {
   surface->fill_rect(0, static_cast<uint16_t>(top + rows - kLineH), width, kLineH, 0);
   surface->fill_rect(static_cast<uint16_t>((width - kHandleW) / 2),
                      static_cast<uint16_t>(top + rows - kLineH - kHandleGap - kHandleH), kHandleW, kHandleH, 0);
-  // **Els cinc botons de la targeta**, on the rows of the card and not of the view: the arrow of the way back in the left corner,
+  // **The five buttons of the card**, on the rows of the card and not of the view: the arrow of the way back in the left corner,
   // the cross of the way out in the right one and the three of the system in the row of the middle, each one drawn with the one
   // function every button of this system is drawn with (0.185.0, docs/30).
   for (uint8_t i = 0; i < kKeyCount; ++i) {
@@ -403,9 +403,9 @@ void paint() {
 
 void put_it_away();
 
-// **La targeta que hi sigui se'n va** (0.192.24): les quatre claus que naveguen ja no són d'aquesta targeta —són a la de baix—, o sigui
-// que qui les prem ha de tancar la que és fora, sigui quina sigui, i no només la que aquest fitxer recorda. El hold de la pàgina es deixa
-// anar sense pintar (`paint` fals) quan el que ve darrere pinta el vidre sencer, i amb la rentada de la pàgina quan no ve res més
+// **The card that is there goes away** (0.192.24): the four keys that navigate are no longer of this card —they are on the bottom one—, that is,
+// whoever presses them has to close the one that is out, whichever it is, and not only the one this file remembers. The hold of the page is let
+// go without painting (`paint` false) when what comes behind paints the whole glass, and with the wash of the page when nothing else comes
 // (docs/30, docs/50).
 void the_card_goes(bool paint) {
   if (panel_low::open()) panel_low::close_the_card();
@@ -418,11 +418,11 @@ void the_card_goes(bool paint) {
   ui::forget_the_page_hold();
 }
 
-// **La fletxa torna l'app a la vista de sota** (0.179.52): `shell::go_back_one_view` is the door the pinch and the three taps
+// **The arrow takes the app back to the view below** (0.179.52): `shell::go_back_one_view` is the door the pinch and the three taps
 // already use for «one page back» —the app gives the top page back, hears `on_back(depth)` and repaints the one below—, so the
 // button is a way of asking for the same thing and not a second behaviour (docs/30, docs/45).
 //
-// **I la targeta marxa abans que l'app pinti**: the hold of the page is dropped **without a paint** and the whole page is owed,
+// **And the card goes before the app paints**: the hold of the page is dropped **without a paint** and the whole page is owed,
 // so the present the app makes inside `on_back` is the page whole and the card goes with it. A paint here and another one there
 // would be two passes of this glass for one finger, and the second would be the app's own (docs/50, docs/92).
 void go_back_a_view() {
@@ -433,7 +433,7 @@ void go_back_a_view() {
   log_printf(pal::kLogInfo, "PANEL", "the arrow: the app went to the view below");
 }
 
-// **La creu tanca l'app i no una pàgina** (0.185.0, l'amo: *«"Close" ha de tancar l'app, no anar enrere, per aixó ja està
+// **The cross closes the app and not a page** (0.185.0, the owner: *«"Close" has to close the app, not go back, for that there is already
 // "Back"»*): the arrow of the left corner is the one page back and the cross is the whole app, pages on top and all, with the
 // page that asked for it taking the glass back —`shell::close_the_app` is that road, and it refuses a launcher the way the pinch
 // does— (docs/30, docs/45).
@@ -454,7 +454,7 @@ void close_the_app() {
   the_card_goes(/*paint=*/true);
 }
 
-// **El reinici i el tancament de la placa** (0.185.0): the card drops the hold of the page **sense pintar**, because the picture
+// **The restart and the shutdown of the board** (0.185.0): the card drops the hold of the page **without painting**, because the picture
 // of the moment washes the whole glass in `gc16` —which is the paint the card would have paid—, and asks the shell for the one
 // sequence the prompt asks for: two ways down of the same board are two things to keep in step (docs/30, docs/50).
 void restart_the_board() {
@@ -471,31 +471,31 @@ void power_the_board_off() {
   shell::power_off("the card of the bar");
 }
 
-// **La lluna: la placa s'adorm i torna amb una tecla** (0.189.25, l'amo: *«l'afegeixes al panell desplegable del sistema entre el
-// botó de poweroff i el de reboot»*): the card drops the hold of the page without painting —`power::deep_sleep_with_the_keys` paints
+// **The moon: the board sleeps and comes back with a key** (0.189.25, the owner: *«you add it to the drop-down panel of the system between the
+// poweroff button and the reboot one»*): the card drops the hold of the page without painting —`power::deep_sleep_with_the_keys` paints
 // the picture of the sleep, which is the paint the card would have paid— and asks the shell for the one sequence the prompt asks
 // for with `deepsleep`, so two ways down of the same board are two things kept in step (docs/30, docs/50).
 void sleep_with_the_keys() {
   g_open = false;
   ui::forget_the_page_hold();
   log_printf(pal::kLogInfo, "PANEL", "the moon key: the board sleeps with its keys awake");
-  // **I si la placa no baixa, es diu** (0.191.11): the picture of the sleep has already come off and the page is on its way back
-  // (`power::request_sleep`), o sigui que el que faltava era la paraula que lliga les dues coses al registre (docs/30, docs/50).
+  // **And if the board does not go down, it is said** (0.191.11): the picture of the sleep has already come off and the page is on its way back
+  // (`power::request_sleep`), that is, what was missing was the word that links the two things in the log (docs/30, docs/50).
   if (!shell::deep_sleep("the card of the bar")) {
     log_printf(pal::kLogWarn, "PANEL", "the moon key: the board did not go down");
   }
 }
 
-// **Els ajustos són una app, i quina és ho diu `cfg`** (0.185.0, 0.189.109, l'amo: *«Enllaça el botó de Settings del panell
-// desplegable de sistema amb l'app <id: settings> Si no està l'app no passsa res»*). The gear used to open the console —which is the
+// **The settings are an app, and which one it is `cfg` says** (0.185.0, 0.189.109, the owner: *«Link the Settings button of the drop-down
+// panel of the system with the app <id: settings> If the app is not there nothing happens»*). The gear used to open the console —which is the
 // app that speaks `cfg`— because there was no page of settings on the disk; now the page is there and the name is a choice of the
 // person (`cfg settings <id>`, and `none` for a gear that does nothing), like the app of the start.
 //
-// **Es mira abans de demanar-la**: the shell closes the page in front before it starts the one it was asked for, so a name that is
+// **It is looked at before asking for it**: the shell closes the page in front before it starts the one it was asked for, so a name that is
 // not on the disk would leave the board at the prompt —the app that asked gone and nothing in its place—. The door of the apps is
 // the one that knows whether the name is an app of this board, and a gear that finds nothing does nothing and says it in the log
 // (docs/30, docs/40).
-// **Una clau que obre una app que una persona ha triat** (0.189.109, compartida des de la 0.189.151): the gear of the settings
+// **A key that opens an app a person has chosen** (0.189.109, shared since 0.189.151): the gear of the settings
 // and the padlock of the lock take the same road —the name is `cfg`'s, the app is looked up on the disk **before** it is asked
 // for, and a board with nothing in front starts it instead of asking a page that is not there— and only the words of the log
 // are their own (docs/30, docs/40, docs/90).
@@ -510,14 +510,14 @@ void open_a_chosen_app(const char* id, const char* name, const char* command) {
     return;
   }
   char why[96] = {0};
-  // **Amb cap pàgina a sota, el rellotge la fa arrencar i no la demana** (0.189.139): `ask_run` is one app asking for another
+  // **With no page below, the clock makes it start and does not ask for it** (0.189.139): `ask_run` is one app asking for another
   // —it writes the name down, the page in front is closed and the new one starts at the next turn—, and a board that came back
   // from a sleep with nothing in front has no page to close: the key answered *«no app is in front to ask for another one»* and
   // a glass with no page kept no way to the settings at all. The system's own key starts the app the way the boot starts the
   // page of the start (docs/30, docs/40, docs/90).
   if (!shell::app_running()) {
     the_card_goes(/*paint=*/false);
-    // **La targeta sí**: la persona ha de veure quina pàgina arriba (0.179.33, docs/30, docs/40).
+    // **The card yes**: the person has to see which page arrives (0.179.33, docs/30, docs/40).
     shell::AStart start;
     start.id = entry.id;
     if (!shell::start_a_page(start)) {
@@ -527,7 +527,7 @@ void open_a_chosen_app(const char* id, const char* name, const char* command) {
     log_printf(pal::kLogInfo, "PANEL", "the %s key: %s comes up with no page under it", name, entry.id);
     return;
   }
-  // **I la pàgina que la demana queda darrere** (`back`): closing the page of settings comes back to where the person was, which is
+  // **And the page that asks for it stays behind** (`back`): closing the page of settings comes back to where the person was, which is
   // what a card that opens an app from the bar owes the page under it (docs/30, docs/40).
   if (!shell::ask_run(entry.id, /*back=*/true, nullptr, nullptr, why, sizeof(why))) {
     log_printf(pal::kLogWarn, "PANEL", "the %s app is not there: %s", name, why);
@@ -539,22 +539,22 @@ void open_a_chosen_app(const char* id, const char* name, const char* command) {
 
 void open_the_settings() { open_a_chosen_app(cfg::settings_app(), "settings", "cfg settings <id>"); }
 
-// **El candau: la pàgina que tapa el vidre** (0.189.151, l'amo: *«L'app "Lock" també ha de sortir, a la línia d'icones de Home,
-// Settings, Back i Close»*). It is the page `cfg lock` names and not a second idea of what a lock is: the three moments the
+// **The padlock: the page that covers the glass** (0.189.151, the owner: *«The app "Lock" also has to come out, in the line of icons of Home,
+// Settings, Back and Close»*). It is the page `cfg lock` names and not a second idea of what a lock is: the three moments the
 // system covers the glass by itself are `kernel::lock`'s, and this key is the person asking for the same page now (docs/30, docs/60).
 void open_the_lock() { open_a_chosen_app(cfg::lock_app(), "lock", "cfg lock <id>"); }
 
-// **La casa: la pàgina de casa, i cap altra cosa** (0.189.139, l'amo: *«Afegirem un nou botó al panell de sistema, un icona d'una
-// casa per arrencar HOME APP»*). It is the same door the system takes when the app in front goes and nobody asked for another one
+// **The house: the page of home, and nothing else** (0.189.139, the owner: *«We will add a new button to the system panel, an icon of a
+// house to start HOME APP»*). It is the same door the system takes when the app in front goes and nobody asked for another one
 // (`shell::start_the_home_app` asks nothing of the glass and starts the page of the start), so the key and the road out of a page
 // cannot disagree about which app is home —it is `cfg::home_app()`, the name a person chose (docs/30, docs/40, docs/90).
 //
-// **Amb una altra pàgina a sota es demana; sense cap, o sobre la de casa mateixa, s'arrenca**: the two cases are the two the gear
+// **With another page below it is asked for; with none, or over the house page itself, it is started**: the two cases are the two the gear
 // has, and the reason is the same —a name written down for the next turn needs a page to close (`shell::ask_run`), and a board with
-// nothing in front starts the app now— (docs/30, docs/40). **Sobre la de casa mateixa la clau no es pinta des de la 0.189.153**
-// (`key_is_there`), o sigui que el camí de tornar-la a arrencar només el demana el cas de cursa: la targeta es va pintar amb una
-// altra app al davant i el dit s'aixeca quan la pàgina d'inici ja hi és —i llavors el que la persona vol és el que ha demanat,
-// no un toc que no fa res (docs/30, docs/45).
+// nothing in front starts the app now— (docs/30, docs/40). **Over the house page itself the key is not painted since 0.189.153**
+// (`key_is_there`), that is, the road of starting it again is only asked for by the race case: the card was painted with another
+// app in front and the finger lifts when the home page is already there —and then what the person wants is what has been asked for,
+// not a tap that does nothing (docs/30, docs/45).
 void open_the_home() {
   const char* home = cfg::home_app();
   if (home == nullptr || home[0] == '\0') {
@@ -566,9 +566,9 @@ void open_the_home() {
     log_printf(pal::kLogWarn, "PANEL", "the house key: there is no app '%s' on this board", home);
     return;
   }
-  // **Sobre la pàgina que obriria, la torna a arrencar** (0.189.140): the same road as a board with nothing in front —close what
-  // there is and start it—, i des de la 0.189.153 això només ho demana la cursa de la targeta pintada abans que la pàgina canviïs,
-  // perquè sobre la pàgina d'inici la clau no hi és (docs/30, docs/45).
+  // **Over the page it would open, it starts it again** (0.189.140): the same road as a board with nothing in front —close what
+  // there is and start it—, and since 0.189.153 that is only asked for by the race of the card painted before the page changed,
+  // because over the home page the key is not there (docs/30, docs/45).
   const bool already = shell::app_running() && strcmp(shell::app_id(), entry.id) == 0;
   if (!shell::app_running() || already) {
     the_card_goes(/*paint=*/false);
@@ -591,17 +591,17 @@ void open_the_home() {
   log_printf(pal::kLogInfo, "PANEL", "the house key: %s comes up", entry.id);
 }
 
-// **Les tres claus de la ràdio, i el que fan** (0.190.219): each one is the road the prompt already has, not a second way of doing the same
+// **The three keys of the radio, and what they do** (0.190.219): each one is the road the prompt already has, not a second way of doing the same
 // thing —`cfg::set_bt_on` is what `cfg bt on` calls, `cfg::set_wifi_on` is what `cfg wifi on` calls, `cfg::set_gps_on` is what
 // `cfg gps on` calls— and the key only says it with a finger (docs/30, docs/45).
 //
-// **I la targeta es queda on és**: turning a radio on is not a page, o sigui que la clau es torna a pintar amb la tinta que li toca i la
-// targeta no es mou; el que ha passat és una línia del registre i, si no ha passat, també.
+// **And the card stays where it is**: turning a radio on is not a page, that is, the key is painted again with the ink that is its due and the
+// card does not move; what has happened is a line of the log and, if it has not happened, too.
 void toggle_the_bluetooth() {
   const bool want = !cfg::bt_on();
   (void)cfg::set_bt_on(want);
-  // **El que mana és el que la ràdio ha fet i no el que se li ha demanat** (0.190.183): `set_bt_on` desa la tria i, si la ràdio no arrenca,
-  // torna enrere; o sigui que el que es llegeix aquí és el resultat i no el desig (docs/30, docs/50).
+  // **What rules is what the radio has done and not what it was asked** (0.190.183): `set_bt_on` saves the choice and, if the radio does not come up,
+  // it goes back; that is, what is read here is the result and not the wish (docs/30, docs/50).
   if (cfg::bt_on() == want) {
     log_printf(pal::kLogInfo, "PANEL", "the bluetooth key: the radio is %s", want ? "on" : "off");
   } else {
@@ -610,10 +610,10 @@ void toggle_the_bluetooth() {
 }
 
 void toggle_the_network() {
-  // **Encendre i apagar la ràdio, i res més** (0.190.221, l'amo: *«de moment aquests botons son per apagar i encendre radios»*): el primer
-  // intent d'aquesta tecla connectava amb la xarxa desada, i el que l'amo volia és el commutador —el mateix que `cfg bt`—. `cfg::set_wifi_on`
-  // és la porta que el prompt fa servir igual (`cfg wifi on|off`), o sigui que la tecla no inventa cap camí: encendre instal·la el driver i
-  // arrenca l'estació, i apagar-la atura el driver i deixa anar el que hi hagués (docs/30, docs/45, docs/50).
+  // **Turning the radio on and off, and nothing more** (0.190.221, the owner: *«for the moment these buttons are to turn radios off and on»*): the first
+  // attempt of this key connected to the saved network, and what the owner wanted is the switch —the same as `cfg bt`—. `cfg::set_wifi_on`
+  // is the door the prompt uses the same way (`cfg wifi on|off`), that is, the key invents no road: turning it on installs the driver and
+  // starts the station, and turning it off stops the driver and lets go of whatever there was (docs/30, docs/45, docs/50).
   const bool want = !cfg::wifi_on();
   (void)cfg::set_wifi_on(want);
   if (cfg::wifi_on() == want) {
@@ -624,8 +624,8 @@ void toggle_the_network() {
 }
 
 void toggle_the_receiver() {
-  // **El mateix commutador que el botó de l'app i que `cfg gps on|off`** (1.0.13): encendre'l vol dir que el sistema llegeix el cel i
-  // apunta la posició a la targeta amb la pantalla en una altra pàgina, i apagar-lo deixa anar el mòdul (docs/30, docs/45, docs/50).
+  // **The same switch as the button of the app and as `cfg gps on|off`** (1.0.13): turning it on means the system reads the sky and
+  // aims the position at the card while the screen is on another page, and turning it off lets the module go (docs/30, docs/45, docs/50).
   const bool want = !cfg::gps_on();
   (void)cfg::set_gps_on(want);
   if (cfg::gps_on() == want) {
@@ -636,8 +636,8 @@ void toggle_the_receiver() {
   }
 }
 
-// **Tornar a pintar una clau que no tanca la targeta**: one box of the card and not the whole card, perquè el que ha canviat és la tinta
-// d'una clau i el vidre cobra cada passada (docs/30, docs/50).
+// **Repainting a key that does not close the card**: one box of the card and not the whole card, because what has changed is the ink
+// of a key and the glass charges for every pass (docs/30, docs/50).
 void paint_the_key_back(Key which) {
   hal::ISurface* surface = display::surface();
   if (surface == nullptr) return;
@@ -646,9 +646,9 @@ void paint_the_key_back(Key which) {
   display::present(hal::UpdateMode::kDu);
 }
 
-// **Un botó és la seva acció**: the seven of the card, one switch, so the paint, the hit test and the press cannot disagree about what
-// a key does (docs/30, docs/45). **Les quatre que naveguen tenen el seu commutador a `panel_low`** (0.192.24), i les accions són
-// aquestes de sota, compartides (docs/30).
+// **A button is its action**: the seven of the card, one switch, so the paint, the hit test and the press cannot disagree about what
+// a key does (docs/30, docs/45). **The four that navigate have their switch in `panel_low`** (0.192.24), and the actions are
+// these below, shared (docs/30).
 void run_the_key(Key which) {
   switch (which) {
     case Key::kLock:
@@ -662,8 +662,8 @@ void run_the_key(Key which) {
       return;
     case Key::kBluetooth:
       toggle_the_bluetooth();
-      // **I la clau es torna a pintar amb la tinta que li toca** (0.190.219): the press turned it over and the state it says may have
-      // changed, o sigui que el que hi ha al vidre s'ha de tornar a dir o la clau mentiria fins al pròxim toc (docs/30, docs/92).
+      // **And the key is painted again with the ink that is its due** (0.190.219): the press turned it over and the state it says may have
+      // changed, that is, what is on the glass has to be said again or the key would lie until the next touch (docs/30, docs/92).
       paint_the_key_back(which);
       return;
     case Key::kWifi:
@@ -680,7 +680,7 @@ void run_the_key(Key which) {
   }
 }
 
-// **El botó s'enfonsa mentre el dit hi és** (0.185.0, l'amo: *«com qualsevol botó s'enfonsa al pitjar»*): the card is ink on the
+// **The button sinks while the finger is on it** (0.185.0, the owner: *«like any button it sinks when pressed»*): the card is ink on the
 // glass and not a page of controls, so the press is a paint of that key with its face turned over, one box of sixty-four and not the
 // card, and only then does its action run (docs/30, docs/50).
 void press_the_key(Key which) {
@@ -696,8 +696,8 @@ void press_the_key(Key which) {
 void pull_it_out() {
   if (g_open) return;
   g_open = true;
-  // **Es torna a preguntar què hi ha** (0.190.81): una app es pot haver instal·lat o esborrat des de l'última vegada que la targeta
-  // va sortir, i el que es pinta és el que hi ha ara i no el que hi havia (docs/30, docs/40).
+  // **What is there is asked again** (0.190.81): an app may have been installed or deleted since the last time the card
+  // came out, and what is painted is what is there now and not what was there (docs/30, docs/40).
   read_what_is_present();
   // **The page is held before the card is painted** (0.179.22): a frame of the app that arrived between the two would be a
   // frame the card has to erase, and the e-ink would pay it twice (docs/30, docs/50).
@@ -710,7 +710,7 @@ void pull_it_out() {
 void put_it_away() {
   if (!g_open) return;
   g_open = false;
-  // **Una clau enfonsada no sobreviu a la targeta**: a key that was painted turned over and whose card goes away would be a
+  // **A sunk key does not outlive the card**: a key that was painted turned over and whose card goes away would be a
   // repaint of the page under it the next turn (docs/30, docs/50).
   g_sunk = -1;
   // **The page comes back whole** (0.179.22): the card left ink that is not the page's, and the frame the app drew while it
@@ -730,9 +730,9 @@ bool open() { return g_open; }
 
 uint16_t height() { return card_height(); }
 
-// **Les quatre claus que naveguen** (0.192.24): la targeta de baix les pinta i aquestes dues portes són el que saben i el que fan, amb
-// les mateixes preguntes de sempre —el portal, el shell i la pàgina que hi ha a sota— i cap segona idea de què és tornar enrere o
-// tancar (docs/30, docs/45).
+// **The four keys that navigate** (0.192.24): the bottom card paints them and these two doors are what knows and what they do, with
+// the same questions as always —the portal, the shell and the page that is below— and no second idea of what going back or
+// closing is (docs/30, docs/45).
 bool key_box_of(uint8_t key, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h) {
   if (key >= kKeyCount) return false;
   const Key which = static_cast<Key>(key);
@@ -745,8 +745,8 @@ bool key_box_of(uint8_t key, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h) {
   return true;
 }
 
-// **I les quatre de baix, que les sap `panel_low`**: aquest fitxer no en té la geometria des de la 0.192.24 —les pinta l'altra
-// targeta— i el que fa és preguntar-les (docs/30).
+// **And the four below, which `panel_low` knows**: this file has not got their geometry since 0.192.24 —the other card
+// paints them— and what it does is ask for it (docs/30).
 bool page_key_box(PageKey which, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h) {
   return panel_low::key_box_of(static_cast<uint8_t>(which), x, y, w, h);
 }
@@ -796,15 +796,15 @@ void poll() {
     return;
   }
   if (!g_open) {
-    // **I amb la targeta de baix a sobre no s'obre** (0.192.23): the drag that would pull this one out is the one that puts the
+    // **And with the bottom card over it, it does not open** (0.192.23): the drag that would pull this one out is the one that puts the
     // other away, and it belongs to the other.
     if (panel_low::open()) return;
-    // **La tirada que obre la targeta es mesura al VIDRE i no a la vista** (0.192.33, l'amo: *«PERQUE LES PUTES BARRES DE SISTEMA NO?»*).
+    // **The pull that opens the card is measured on the GLASS and not on the view** (0.192.33, the owner: *«BECAUSE THE FUCKING SYSTEM BARS NO?»*).
     // What opens the card is a drag that begins on the first rows of the glass and goes mostly down: `take_a_drag_down_from_the_bar`
     // asked it with `on_the_bar`, a conclusion of the turn of the frame that a view with no offset could leave at zero —and then
     // every finger of the bar was the page's and both cards were dead while the pages still worked—. The row of the glass cannot
     // say that. **And if the bar is not on the glass at all** —an app with the whole glass, docs/46 D1— the same gesture is the
-    // person asking for the bar: it comes back and the card hangs from it (el mateix camí que va obrir 0.192.32, docs/30).
+    // person asking for the bar: it comes back and the card hangs from it (the same road that opened 0.192.32, docs/30).
     touch::Gesture gesture;
     if (!touch::take_a_drag_down_from_the_system_rows(kPullPx, gesture)) return;
     if (!bar::visible() && !ui::full_screen(false)) {
@@ -812,7 +812,7 @@ void poll() {
       return;
     }
     pull_it_out();
-    // **I EL QUE HA PASSAT ABANS DE LA TARGETA NO LA POT TANCAR** (0.179.44): the gestures of the queue are the ones the
+    // **And WHAT HAS HAPPENED BEFORE THE CARD CANNOT CLOSE IT** (0.179.44): the gestures of the queue are the ones the
     // page was told about or nobody was, and a tap of a moment ago is a tap that happened **before** there was a card to
     // dismiss. It was the fault that made the card open and close on the same pull: the drag pulled it out, and the tap
     // that was waiting in the queue put it away on the very next turn, with no finger on the card at all —the board's log
@@ -820,9 +820,9 @@ void poll() {
     touch::forget_gestures();
     return;
   }
-  // **The ways out are the person's** (0.179.42, 0.179.49). The owner: *«Ningú ha de poder tancar el panell excepte l'usuari,
-  // picant fora de la zona desplegada»*, and then *«afegeix també el swipe up desde fora del panell, que fa que el tancament
-  // sigui molt més natural»*. So, while the card is out:
+  // **The ways out are the person's** (0.179.42, 0.179.49). The owner: *«Nobody must be able to close the panel except the user,
+  // tapping outside the drop-down zone»*, and then *«add also the swipe up from outside the panel, which makes the closing
+  // much more natural»*. So, while the card is out:
   //   - a **tap on one of the five keys** does what that key says —the arrow one page back, the cross the app closed, and the
   //     three of the middle the settings, the restart and the power off—, and they are the only things on the card that answer a
   //     finger (`key_is_there` is false for a key that would do nothing: the cross over a launcher, the arrow on the only page);
@@ -835,7 +835,7 @@ void poll() {
   // What is left is nobody's: the app hears none of it, and its turn is not run while the card is out (`kernel.cpp`), so
   // nothing but this function can close the card (docs/30).
   touch::Gesture gesture;
-  // **El dit que hi ha ara mateix**: the contact of the last turn is what sinks a key, because a tap is only a gesture when it
+  // **The finger that is on it right now**: the contact of the last turn is what sinks a key, because a tap is only a gesture when it
   // ends and a button that goes down on the way up is a button nobody sees move (docs/30, docs/50).
   {
     hal::TouchPoint live[touch::kMaxPoints];
@@ -848,7 +848,7 @@ void poll() {
     if (under != g_sunk) {
       hal::ISurface* surface = display::surface();
       if (surface != nullptr) {
-        // **Una tecla que ja no hi és no es repinta** (0.189.117): `g_sunk` is the key the finger is on, and it outlives the
+        // **A key that is no longer there is not repainted** (0.189.117): `g_sunk` is the key the finger is on, and it outlives the
         // card that had it —the arrow of a page that went back is not a key of the card of the page below, which has one page
         // and no way back—. Painting it here put the arrow of the page before on the card of the one after, with `views` at
         // zero and the loop of `paint()` skipping it, which is what a case of the panel found on the glass (docs/30, docs/45).
@@ -863,14 +863,14 @@ void poll() {
   }
   while (touch::take_gesture(gesture)) {
     if (gesture.kind == nullptr) continue;
-    // **Un dit que s'hi està també és un toc** (0.185.2): a key of the card is a button of this glass and a person who rests a
+    // **A finger that rests on it is a tap too** (0.185.2): a key of the card is a button of this glass and a person who rests a
     // finger on it for a second has pressed it —the gesture of a contact held that long is `long` and not `tap`, and the card
     // answered nothing at all: the gear stayed turned over and the settings never came (measured on the emulator)— (docs/30).
     if (strcmp(gesture.kind, "tap") == 0 || strcmp(gesture.kind, "long") == 0) {
       Key which = Key::kPowerOff;
       if (the_key_under(gesture.x, gesture.y, which)) {
         touch::forget_gestures();
-        // **El botó s'enfonsa i després fa el que diu**: the press is the paint of that key turned over, which is what a finger on a
+        // **The button sinks and then does what it says**: the press is the paint of that key turned over, which is what a finger on a
         // key of this system sees, and the action comes after it (docs/30, docs/50).
         press_the_key(which);
         run_the_key(which);
@@ -884,7 +884,7 @@ void poll() {
       continue;
     }
     if (strcmp(gesture.kind, "drag") != 0 || on_the_card(gesture)) continue;
-    // **Cap amunt i més amunt que de costat**, the same shape the pull has: a finger that walks the page sideways is not
+    // **Up and more up than sideways**, the same shape the pull has: a finger that walks the page sideways is not
     // asking for the card to go anywhere.
     const int32_t up = -static_cast<int32_t>(gesture.dy);
     const int32_t sideways = (gesture.dx < 0) ? -static_cast<int32_t>(gesture.dx) : gesture.dx;

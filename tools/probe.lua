@@ -1,11 +1,11 @@
--- **La bateria de la porta d'automatització** (0.200.5): totes les proves del control remot, en dues passades, perquè una
--- gravació de la flash i dues comandes ho han de dir tot (docs/30, docs/70).
+-- **The battery of the automation door** (0.200.5): all the tests of the remote control, in two passes, because one
+-- recording of the flash and two commands have to say everything (docs/30, docs/70).
 --
---   run moonlight          -- l'app que es vol mirar, sense `&` per provar la porta de dins
---   !!lua /sd/probe.lua    -- primera passada: l'arbre, els senyals, el gest, el dial
---   !!lua /sd/probe.lua    -- segona passada: la pàgina que el toc ha canviat, que passa un torn després
+--   run moonlight          -- the app to look at, without `&` to try the inner door
+--   !!lua /sd/probe.lua    -- first pass: the tree, the signals, the gesture, the dial
+--   !!lua /sd/probe.lua    -- second pass: the page the touch has changed, which happens one turn later
 --
--- El veredicte queda a `/sd/probe.txt` i es diu per la consola de l'app.
+-- The verdict stays in `/sd/probe.txt` and is said on the console of the app.
 
 local report = '/sd/probe.txt'
 local say = {}
@@ -31,11 +31,11 @@ local function check(name, ok, extra)
 end
 
 if phase_two ~= nil then
-  -- **Les passades següents**: cada línia és un torn de veritat de l'app, i n'hi ha dos perquè dues coses passen «al torn
-  -- següent»: el gest que la primera passada ha posat a la cua, i la pàgina que el toc de la segona demana.
+  -- **The following passes**: every line is a real turn of the app, and there are two because two things happen «on the next
+  -- turn»: the gesture the first pass has put in the queue, and the page the touch of the second one asks for.
   if phase_two == 1 then
-    -- La segona passada prem la fila, i prou: **l'app ha de poder sentir-la al seu torn** (el gest de la primera encara és a
-    -- la cua i el seu `asked = 'scroll'` s'emportaria el `'detail'`, que és una sola ranura).
+    -- The second pass presses the row, and that is it: **the app has to be able to hear it on its turn** (the gesture of the first one is still in
+    -- the queue and its `asked = 'scroll'` would take away the `'detail'`, which is a single slot).
     local row = nil
     for _, c in ipairs(ui.tree()) do
       if c.kind == 'entry' and c.control ~= nil and c.x ~= nil then row = c break end
@@ -51,7 +51,7 @@ if phase_two ~= nil then
     fs.write(report, table.concat(say, '\n') .. '\n')
     return
   end
-  -- **La tercera**: el torn que el toc ha demanat.
+  -- **The third one**: the turn the touch has asked for.
   local now = #ui.tree()
   check('the card opened', now ~= phase_two, phase_two .. ' -> ' .. now)
   local verdict = (failed == 0) and 'ALL PASS' or (failed .. ' FAILED')
@@ -89,7 +89,7 @@ else
   check('tap found a control', hit ~= nil, hit and hit.kind)
 end
 
--- El que no depèn de cap torn.
+-- What does not depend on any turn.
 check('swipe walks', ui.swipe(0, -200) == true)
 check('swipe back', ui.swipe(0, 200) == true)
 local keys = button.list() or {}
@@ -106,9 +106,9 @@ local caps = ui.caps()
 check('the view has a size', caps ~= nil and (caps.width or 0) > 0,
       caps and (tostring(caps.width) .. 'x' .. tostring(caps.height)))
 
--- **El toc de la fila no es fa aquí** (0.200.5, i era el que fallava): el gest que aquesta passada posa a la cua el llegeix
--- l'app **al seu torn**, i allà el seu `asked = 'scroll'` s'emporta el `'detail'` d'un toc fet en aquest mateix chunk. El toc va
--- a la passada següent, quan l'app ja ha digerit el gest (docs/30).
+-- **The touch of the row is not done here** (0.200.5, and it was what failed): the gesture this pass puts in the queue is read by
+-- the app **on its turn**, and there its `asked = 'scroll'` takes away the `'detail'` of a touch made in this same chunk. The touch goes
+-- to the next pass, when the app has digested the gesture (docs/30).
 local row = nil
 for _, c in ipairs(ui.tree()) do
   if c.kind == 'entry' and c.control ~= nil and c.x ~= nil then row = c break end

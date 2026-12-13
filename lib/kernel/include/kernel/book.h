@@ -62,9 +62,9 @@ struct Page {
   bool has_picture = false;
   int32_t next = 0;
   int32_t used = 0;
-  // **On començaria una pàgina que repeteix el final d'aquesta** (1.1.48, docs/46 C20): the byte of the first word of the last
-  // `Style::overlap` lines, o `-1` quan no se n'ha demanat cap. És el solapament del lector del paper: el fil d'un paràgraf no
-  // es perd perquè la pàgina hagi girat (docs/46).
+  // **Where a page that repeats the end of this one would start** (1.1.48, docs/46 C20): the byte of the first word of the last
+  // `Style::overlap` lines, or `-1` when none was asked for. It is the overlap of the paper reader: the thread of a paragraph is not
+  // lost because the page has turned (docs/46).
   int32_t overlap = -1;
   const epub::Item* items = nullptr;
   const char* words = nullptr;
@@ -96,20 +96,25 @@ int32_t first_chapter();
 const char* chapter(const char* name, int32_t& bytes);
 const char* chapter_at(int32_t index, int32_t& bytes);
 
-// **On és un nom dins d'un capítol** (1.1.48, docs/46 C14): the byte of the `<p id="cap3">` or the `<a name="nota7">` that
+// **Where a name is inside a chapter** (1.1.48, docs/46 C14): the byte of the `<p id="cap3">` or the `<a name="nota7">` that
 // `name` says, in the chapter `chapter`, or -1 when the chapter or the name is not there. The chapter is inflated into the
-// block of the book and walked once, o sigui que el que hi ha obert es queda obert i el lector pot preguntar-ho just abans de
-// saltar. És el que fa que un índex caigui on ha de caure i que una nota al peu tingui on anar (docs/46, docs/70).
+// block of the book and walked once, so what is open stays open and the reader can ask for it just before
+// jumping. It is what makes an index land where it has to land and a footnote have somewhere to go (docs/46, docs/70).
 int32_t anchor(const char* chapter, const char* name);
 
-// **El text que hi ha entre dos bytes del capítol obert** (1.1.48, docs/46 C17): the words of a highlight, cleaned of the tags and
+// **The text between two bytes of the open chapter** (1.1.48, docs/46 C17): the words of a highlight, cleaned of the tags and
 // joined by spaces, up to `cap` bytes —a quote of a mark is a line of a list and not the page—. The chapter is the one that is
-// open, o sigui que el lector no ha de dir quin és dues vegades. Zero when the range has no word (docs/46).
+// open, so the reader does not have to say which one it is twice. Zero when the range has no word (docs/46).
 int32_t text_of(int32_t from, int32_t to, char* out, int32_t cap);
 
-// **La paraula que hi ha sota un punt de la pàgina** (1.1.48): the last page composed says where every word is, and this walks it
-// to find the one a finger pressed. `at` is its first byte and `after` the byte of the word that comes next —o sigui que la
-// tria d'una paraula és `[at, after)` i la de tres és `[primera.at, última.after)`— (docs/46).
+// **Whether the words of the open chapter are text** (1.1.82, docs/46 C23): a chapter that is not UTF-8 is read as Latin-1, which is
+// what a nineties book does, and what is neither of the two is rubbish —a UTF-16 file, a chunk of binary—. The reader
+// asks it when it opens a chapter and says it in one sentence instead of leaving a page of signs (docs/46).
+bool garbled();
+
+// **The word under a point of the page** (1.1.48): the last page composed says where every word is, and this walks it
+// to find the one a finger pressed. `at` is its first byte and `after` the byte of the word that comes next —so the
+// choice of one word is `[at, after)` and the one of three is `[first.at, last.after)`— (docs/46).
 struct Word {
   int32_t at = -1;
   int32_t after = -1;
@@ -119,6 +124,9 @@ struct Word {
   int16_t h = 0;
   const char* text = nullptr;
   int32_t len = 0;
+  // **The door the word goes to** (1.1.82, docs/46 C22): the `href` of the `<a>` the word is inside —`#nota7`, or
+  // `cap2.xhtml#n3`— or nullptr when it is not a door. It is what a tap on a word asks before it decides to jump (docs/46, C22).
+  const char* link = nullptr;
 };
 bool word_at(int16_t x, int16_t y, Word& out);
 
@@ -159,7 +167,7 @@ const char* picture_why();
 // `epub/page.h`) and it is not painted here: whoever composes it walks the items.
 bool page(int32_t from, int32_t width, int32_t height, const epub::Style& style, const Fonts& fonts, Page& out);
 
-// **Una ratlla sota un tros de la pàgina que hi ha composta** (1.1.48, docs/46 C17): the marks of a book —a highlight and the
+// **A line under a piece of the page that is composed** (1.1.48, docs/46 C17): the marks of a book —a highlight and the
 // note that hangs on it— are a range of bytes, and the page knows which words those bytes are. This walks the items of the last
 // page and paints a line of two pixels under every word whose byte is in `[from, to)`, in the canvas the page was composed in.
 // False when that page has no word of the range, which is not a failure: the mark is on another page (docs/46, A3).

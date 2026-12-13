@@ -1,22 +1,22 @@
--- cameras: les càmeres d'aquesta casa i les seves fotos (1.1.7).
+-- cameras: the cameras of this house and their pictures (1.1.7).
 --
--- **Aquesta app no inventa cap protocol**: la càmera d'aquest sistema s'anuncia per mDNS com a `_lunokcam._tcp` i publica la
--- seva foto a `/take_picture/` amb la clau a la URL (docs/47). El que fa això és trobar-les, dir-ne els noms i **ensenyar el que
--- veuen**, que és l'única cosa que una persona vol fer amb una càmera.
+-- **This app invents no protocol**: the camera of this system announces itself over mDNS as `_lunokcam._tcp` and publishes its
+-- picture at `/take_picture/` with the key in the URL (docs/47). What this does is find them, say their names and **show what
+-- they see**, which is the only thing a person wants to do with a camera.
 --
--- **El certificat de la càmera és autosignat i la connexió va xifrada sense validar-lo** (1.2.5, docs/30, docs/47): la càmera es
--- fabrica el seu certificat al primer arrencada i cap autoritat l'avala, o sigui que el client **no en pot comprovar l'origen**. El
--- que sí que es pot fer, i és el que es fa, és **xifrar**: `insecure` deixa la sessió xifrada amb el certificat que el servidor
--- dona —la clau de la URL i la foto no viatgen en clar— i el que no es pot afirmar és que el servidor sigui qui diu ser. Fixar-lo
--- de debò demanaria tenir el PEM abans de parlar-hi, i això vol dir o una porta en clar a la càmera o acceptar-lo a cegues: cap
--- de les dues és millor que el xifrat sol. La petjada que la càmera anuncia per mDNS es continua mostrant, perquè una persona la
--- pugui comparar amb la del consola de la càmera.
+-- **The certificate of the camera is self-signed and the connection goes encrypted without validating it** (1.2.5, docs/30, docs/47): the camera
+-- makes its own certificate at the first start and no authority backs it, which means the client **cannot check its origin**. What
+-- can be done, and is what is done, is **encrypting**: `insecure` leaves the session encrypted with the certificate the server
+-- gives —the key of the URL and the picture do not travel in the clear— and what cannot be stated is that the server is who it says it is. Pinning it
+-- for real would ask for the PEM before talking to it, and that means either a clear port on the camera or accepting it blindly: neither
+-- of the two is better than encryption alone. The fingerprint that the camera announces over mDNS is still shown, so that a person
+-- can compare it with the one on the console of the camera.
 --
---   run cameras        la llista de càmeres, i un toc per veure-hi
+--   run cameras        the list of cameras, and a touch to look into one
 --
--- **La clau la dona la persona** (la càmera la treu pel consola quan arrenca): es demana una vegada per càmera, es desa a
--- `fs.data` i no torna a sortir. I la foto es **baixa a un fitxer** i es pinta des d'allà, que és el que fa que un JPEG de cent
--- kilobytes no passi pel heap de ningú (docs/30, docs/75).
+-- **The key is given by the person** (the camera prints it on the console when it starts): it is asked once per camera, it is kept in
+-- `fs.data` and it never comes out again. And the picture is **downloaded to a file** and painted from there, which is what makes a JPEG of a hundred
+-- kilobytes pass through nobody's heap (docs/30, docs/75).
 
 local view = ui.caps()
 
@@ -40,14 +40,14 @@ local kRow = ui.line_height(kBody) + 20
 local kButton = ui.line_height(kBody) + 20
 local kGap = 12
 local kNoteWidth = 240 -- the column of the right: the address of the camera, in the small face
--- **El mode de les pàgines és el barat i no el bonic** (0.3.5, i és el que va fer sortir el `Task watchdog` a la placa): una pàgina
--- sencera en setze grisos (`gl16`, el mode per defecte d'`ui.present()`) són segons de forma d'ona en aquest vidre —els dos fils
--- d'epdiy giren a la prioritat més alta i la tasca IDLE dels dos nuclis no corre mentre dura— i la llista i la pàgina d'una càmera
--- són lletra negra sobre blanc, que no necessiten cap gris. `du` és el mode que fan servir `settings`, `files` i el rellotge pel
--- mateix motiu: el que canvia és una fila i no una fotografia (docs/30, docs/50, docs/95).
+-- **The mode of the pages is the cheap one and not the pretty one** (0.3.5, and it is what made the `Task watchdog` come out on the board): a whole
+-- page in sixteen greys (`gl16`, the default mode of `ui.present()`) is seconds of waveform on this glass —the two wires
+-- of epdiy turn at the highest priority and the IDLE task of the two cores does not run while it lasts— and the list and the page of a camera
+-- are black letters on white, which need no grey at all. `du` is the mode that `settings`, `files` and the clock use for
+-- the same reason: what changes is a row and not a photograph (docs/30, docs/50, docs/95).
 local kCheapMode = 'du'
--- **La foto sí que vol els grisos, i `gl16` i prou**: `gc16` és la passada més neta i la més cara de totes, i el que guanya sobre
--- `gl16` en un JPEG no es veu a quinze centímetres (docs/30, docs/47).
+-- **The picture does want the greys, and `gl16` and that is all**: `gc16` is the cleanest pass and the most expensive of all, and what it wins over
+-- `gl16` in a JPEG is not seen at fifteen centimetres (docs/30, docs/47).
 local kPictureMode = 'gl16'
 
 local function line(scale)
@@ -57,8 +57,8 @@ end
 -- ------------------------------------------------------------------ what the page has
 
 local found = {}      -- the last find: {name, host, port, txt}
-local manual = {}     -- les que s'han donat a mà: `run cameras 192.168.1.41`
-local known = {}      -- la llibreta: les que ja s'han vist alguna vegada, amb el nom, l'adreça i (a part) la clau
+local manual = {}     -- the ones given by hand: `run cameras 192.168.1.41`
+local known = {}      -- the notebook: the ones already seen some time, with the name, the address and (apart) the key
 local open_name = nil -- the camera on the glass, or nil for the list
 local hint = ''       -- what just happened, on the line under the list
 local hint_label = nil
@@ -70,9 +70,9 @@ local picture_box = {x = 0, y = 0, w = 0, h = 0}
 
 -- ============================================================== the shape of the view (`state`, docs/30)
 
--- **Només quina càmera era al vidre** (docs/30, docs/45 § 5 bis): la llista és de la xarxa —una altra passada i pot ser una
--- altra— i el que la persona va deixar és **de quina càmera estava mirant la foto**. El nom i no l'índex: l'ordre de la xarxa
--- no és el de ningú.
+-- **Only which camera was on the glass** (docs/30, docs/45 § 5 bis): the list is of the network —another pass and it may be another
+-- one— and what the person left is **which camera the picture was being looked at from**. The name and not the index: the order of the network
+-- is nobody's.
 local kStateBytes = 256
 local kLayout = 'v1'
 local state_block = nil
@@ -179,14 +179,14 @@ end
 
 -- ------------------------------------------------------------------------ the small data
 
--- **El que es desa de cada càmera, pel seu nom**: la clau que la persona ha escrit, el certificat que es va fixar i l'última
--- foto. Són tres fitxers d'aquesta app i viuen a `/data/cameras/` (docs/70).
+-- **What is kept of each camera, by its name**: the key the person has written, the certificate that was pinned and the last
+-- picture. They are three files of this app and they live in `/data/cameras/` (docs/70).
 local function data_file(name, ext)
   return fs.data(name .. '.' .. ext)
 end
 
--- **Una porta que refusa torna una taula i no una excepció** (docs/30): `code` i `message` són el que una persona pot llegir,
--- i `tostring` d'una taula és una adreça de memòria que no diu res.
+-- **A door that refuses returns a table and not an exception** (docs/30): `code` and `message` are what a person can read,
+-- and `tostring` of a table is a memory address that says nothing.
 local function why_of(reason)
   if type(reason) == 'table' then
     local code = tostring(reason.code or 'E_?')
@@ -202,9 +202,9 @@ local function read_text(path)
   return (kept:gsub('%s+$', ''))
 end
 
--- **`fs.write` torna el nombre de bytes i no `true`** (1.2.0, i era el forat pel qual les claus no es quedaven): comparar-ho amb
--- `true` feia que tota escriptura semblés fallida —el fitxer s'escrivia i l'app deia «it could not be kept» i s'aturava—, o sigui
--- que una clau escrita a mà no arribava mai al disc. El que compta és que el número sigui el de la cadena que s'ha donat (docs/30).
+-- **`fs.write` returns the number of bytes and not `true`** (1.2.0, and it was the hole through which the keys did not stay): comparing it with
+-- `true` made every write look failed —the file was written and the app said «it could not be kept» and stopped—, which
+-- means that a key written by hand never reached the disk. What counts is that the number is the one of the string that was given (docs/30).
 local function write_text(path, text)
   local wrote, why = fs.write(path, text)
   if type(wrote) ~= 'number' or wrote <= 0 then
@@ -214,7 +214,7 @@ local function write_text(path, text)
   return true
 end
 
--- El TXT d'una troballa és `kind=camera;name=…;cert=…`, i el que compta és el nom i no la posició (docs/30).
+-- The TXT of a find is `kind=camera;name=…;cert=…`, and what counts is the name and not the position (docs/30).
 local function field_of(txt, wanted)
   if type(txt) ~= 'string' then return nil end
   for pair in txt:gmatch('[^;]+') do
@@ -224,13 +224,13 @@ local function field_of(txt, wanted)
   return nil
 end
 
--- **I la llibreta de les que ja s'han vist** (1.2.0, l'amo: *«guarda el nom mdns i la key, així la propera que veiem la càmera
--- no cal key»*): una línia per càmera amb `nom`, `host` i `port`, a `known.txt`. Serveix per a dues coses que el nom sol no fa:
---   · la càmera **apareix a la llista encara que l'mDNS no contesti** en aquell moment, que és el que passa el dia que el
---     multicast està tallat;
---   · i **el nom i l'adreça són la mateixa càmera**. Una càmera donada a mà es diu `192.168.1.41` i la mateixa, per mDNS, es diu
---     `lunokos-5346`: qui escriu la clau una vegada no l'ha d'escriure per cada nom amb què la càmera es presenti. La clau es busca
---     pel nom **i per l'adreça** (docs/47, docs/70).
+-- **And the notebook of the ones already seen** (1.2.0, the owner: *«keep the mdns name and the key, so the next time we see the camera
+-- no key is needed»*): one line per camera with `name`, `host` and `port`, in `known.txt`. It serves two things the name alone does not do:
+--   · the camera **appears in the list even if mDNS does not answer** at that moment, which is what happens the day the
+--     multicast is down;
+--   · and **the name and the address are the same camera**. A camera given by hand is called `192.168.1.41` and the same one, over mDNS, is called
+--     `lunokos-5346`: whoever writes the key once does not have to write it for every name the camera presents itself with. The key is looked for
+--     by the name **and by the address** (docs/47, docs/70).
 local function known_file() return fs.data('known.txt') end
 
 local function read_known()
@@ -240,28 +240,28 @@ local function read_known()
   for line in kept:gmatch('[^\n]+') do
     local name, host, port, tls = line:match('^([^\t]*)\t([^\t]*)\t(%d+)\t([01])$')
     if name ~= nil and name ~= '' and host ~= nil and host ~= '' then
-      -- **Un nom sense domini es demana com a `.local`** (0.3.4): l'mDNS de la càmera dona el host **sense** el `.local`, i la
-      -- llibreta d'una versió anterior va desar aquell nom tal qual. `getaddrinfo` amb `lunokos-5346` i prou torna `202` —no és
-      -- cap nom que el resoledor sàpiga buscar— i la foto no arriba mai (`E_HTTP: could not open the page`): el que es pregunta
-      -- és el nom mDNS sencer, que és el que la càmera anuncia (docs/47, docs/50).
+      -- **A name without a domain is asked as `.local`** (0.3.4): the mDNS of the camera gives the host **without** the `.local`, and the
+      -- notebook of an earlier version kept that name as it was. `getaddrinfo` with `lunokos-5346` and that is all returns `202` —it is not
+      -- any name the resolver knows how to look for— and the picture never arrives (`E_HTTP: could not open the page`): what is asked
+      -- is the whole mDNS name, which is what the camera announces (docs/47, docs/50).
       if not host:find('%.', 1) then host = host .. '.local' end
       known[#known + 1] = {
         name = name,
         host = host,
         port = tonumber(port) or 443,
-        -- **El xifrat es desa amb la càmera** (1.2.0): una que no xifra ha de continuar sense xifrar quan torna de la llibreta, i
-        -- abans s'hi escrivia sempre `tls=1`, o sigui que una donada amb `http://` es tornava a demanar per HTTPS i no hi havia
-        -- manera d'encertar-la (docs/47).
+        -- **The encryption is kept with the camera** (1.2.0): one that does not encrypt has to go on without encrypting when it comes back from the notebook, and
+        -- before, `tls=1` was always written there, which means that one given with `http://` was asked again over HTTPS and there was no
+        -- way of getting it right (docs/47).
         txt = 'kind=camera;tls=' .. tls .. ';path=/take_picture/;shot=vga',
       }
     end
   end
 end
 
--- **Recordar-ne una** (i no repetir-la): s'escriu la llibreta sencera, que són vuit línies i no costa res.
--- **La llibreta desa on és la càmera i no com es diu** (0.3.4): `host` hi era el nom de l'mDNS, i un nom només es resol mentre
--- l'mDNS contesta —justament el dia que la llibreta serveix és el dia que no contesta—. El que s'hi escriu és l'adreça que ha vingut
--- amb la resposta quan n'hi ha, i el nom només quan no hi ha hagut cap adreça (docs/47, docs/70).
+-- **Remembering one** (and not repeating it): the whole notebook is written, which is eight lines and costs nothing.
+-- **The notebook keeps where the camera is and not what it is called** (0.3.4): `host` used to be the mDNS name, and a name is only resolved while
+-- mDNS answers —precisely the day the notebook is useful is the day it does not answer—. What is written there is the address that has come
+-- with the answer when there is one, and the name only when there has been no address at all (docs/47, docs/70).
 local function where_to_keep(one)
   if one.address ~= nil and one.address ~= '' then return one.address end
   return one.host
@@ -281,8 +281,8 @@ local function remember(one)
   end
   for i = 1, #known do
     if known[i].name == one.name or known[i].host == one.host then
-      -- **El nom no es canvia** (1.2.0): si la càmera ja era a la llibreta amb el nom de l'mDNS i ara arriba amb l'adreça, el
-      -- que s'actualitza és on és i com hi parla, no com es diu. Canviar-lo deixaria la clau penjada d'un nom que ja no hi és.
+      -- **The name is not changed** (1.2.0): if the camera was already in the notebook with the mDNS name and now it arrives with the address, what
+      -- is updated is where it is and how it talks there, not what it is called. Changing it would leave the key hanging from a name that is no longer there.
       if known[i].name == nil or known[i].name == '' then known[i].name = one.name end
       known[i].host = one.host
       known[i].port = one.port or 443
@@ -298,13 +298,13 @@ local function remember(one)
   write_it()
 end
 
--- **La clau d'una càmera, pel nom o per l'adreça**: la segona meitat del que fa que dos noms siguin una sola càmera.
+-- **The key of a camera, by the name or by the address**: the second half of what makes two names a single camera.
 local function the_key_for(one)
   if one == nil then return nil end
   local kept = read_text(data_file(one.name, 'key'))
   if kept ~= nil and kept ~= '' then return kept end
-  -- **També pel nom de l'adreça**: una clau escrita mentre la càmera només era un número es diu `192.168.1.41.key`, i la mateixa
-  -- càmera per mDNS es diu `lunokos-5346`. Sense aquesta línia, haver escrit la clau una vegada no servia per al nom bonic.
+  -- **Also by the name of the address**: a key written while the camera was only a number is called `192.168.1.41.key`, and the same
+  -- camera over mDNS is called `lunokos-5346`. Without this line, having written the key once was of no use for the pretty name.
   if one.host ~= nil and one.host ~= one.name then
     local by_host = read_text(data_file(one.host, 'key'))
     if by_host ~= nil and by_host ~= '' then return by_host end
@@ -322,8 +322,8 @@ local function the_key_for(one)
   return nil
 end
 
--- **Una càmera donada a mà** (docs/47): l'mDNS és el camí bonic i no sempre arriba —una xarxa amb el multicast tallat, una
--- càmera en una altra subxarxa—, i una adreça que una persona escriu és una càmera que es pot mirar igualment.
+-- **A camera given by hand** (docs/47): mDNS is the pretty path and it does not always arrive —a network with the multicast down, a
+-- camera in another subnet—, and an address a person writes is a camera that can be looked at all the same.
 local function the_camera(name)
   for i = 1, #found do
     if found[i].name == name then return found[i] end
@@ -337,9 +337,9 @@ local function the_camera(name)
   return nil
 end
 
--- **Una càmera és una fila, no una per cada nom amb què s'ha presentat** (1.2.0): primer el que contesta l'mDNS —que és el nom
--- bo i fresc—, després el que s'ha donat a mà, i al final la llibreta. Una entrada de la llibreta amb la mateixa adreça que una de
--- trobada no es repeteix, i una donada a mà que l'mDNS també ha trobat tampoc.
+-- **A camera is one row, not one per name it has presented itself with** (1.2.0): first what mDNS answers —which is the
+-- good and fresh name—, then what has been given by hand, and at the end the notebook. An entry of the notebook with the same address as a
+-- found one is not repeated, and one given by hand that mDNS has also found is not either.
 local function every_camera()
   local all = {}
   local seen_name = {}
@@ -359,8 +359,8 @@ end
 
 local function short_fingerprint(print)
   if type(print) ~= 'string' or print == '' then return '' end
-  -- Les sis primeres parelles i les dues últimes: prou per veure que és una altra i no per comparar-la sencera, que és el que
-  -- es fa amb la del consola de la càmera.
+  -- The first six pairs and the last two: enough to see that it is another one and not to compare it whole, which is what
+  -- is done with the one of the console of the camera.
   local groups = {}
   for one in print:gmatch('[^:]+') do groups[#groups + 1] = one end
   if #groups <= 5 then return print end
@@ -369,8 +369,8 @@ end
 
 -- ------------------------------------------------------------------------ the network
 
--- **La xarxa, la que la placa ja té** (docs/30, docs/50): la clau del wifi del panell s'obre si cal —una càmera es mira amb la
--- ràdio a la mà— i es connecta a la xarxa desada. El que es diu és el que la persona ha de saber si no puja.
+-- **The network, the one the board already has** (docs/30, docs/50): the wifi key of the panel is opened if needed —a camera is looked at with the
+-- radio in hand— and it connects to the saved network. What is said is what the person has to know if it does not come up.
 local function the_network()
   if net.status() == 'up' then return true end
   if cfg.wifi() ~= true then
@@ -392,10 +392,10 @@ local function the_network()
   return true
 end
 
--- **Oblidar la clau d'una càmera** (1.2.4): esborra el fitxer de la clau i prou — el certificat és públic i la foto és una foto; el
--- que s'oblida és el secret. **S'esborren els dos noms possibles** (el de la càmera i el de la seva adreça), perquè si no la clau
--- tornaria a aparèixer per la via de l'altre nom, que és exactament la meitat del que fa que una càmera sigui una sola càmera. La
--- càmera es queda a la llibreta: el que s'ha oblidat és la clau, no la càmera.
+-- **Forgetting the key of a camera** (1.2.4): it erases the file of the key and that is all — the certificate is public and the picture is a picture; what
+-- is forgotten is the secret. **Both possible names are erased** (the one of the camera and the one of its address), because if not the key
+-- would come back by the way of the other name, which is exactly half of what makes a camera a single camera. The
+-- camera stays in the notebook: what has been forgotten is the key, not the camera.
 local function forget_the_key(one)
   if one == nil or one.name == nil then return false end
   local gone = false
@@ -419,38 +419,38 @@ end
 
 -- ------------------------------------------------------------------------ the picture
 
--- **On es parla amb la càmera**: l'adreça que ha vingut amb la resposta de l'mDNS, si n'hi ha, i el nom si no. El nom sol li falta
--- el `.local` que el resoledor necessita, i l'adreça sempre és una adreça (docs/30, docs/47).
+-- **Where the camera is spoken to**: the address that has come with the answer of mDNS, if there is one, and the name if not. The name alone is missing
+-- the `.local` that the resolver needs, and the address is always an address (docs/30, docs/47).
 local function where_it_is(one)
   if one == nil then return '' end
   if one.address ~= nil and one.address ~= '' then return one.address end
   return one.host or ''
 end
 
--- **Una foto, a un fitxer** (docs/30, docs/47): la URL porta la clau, la resposta és un JPEG i el que la pinta és el nucli des
--- del disc. Res d'això passa pel heap de Lua.
+-- **A picture, to a file** (docs/30, docs/47): the URL carries the key, the answer is a JPEG and what paints it is the kernel from
+-- the disk. None of that goes through the heap of Lua.
 local function fetch_picture(one)
   local key = the_key_for(one) or type_key
   if key == nil or key == '' then return nil, 'this camera needs its key' end
 
-  -- **El contracte és el de `camera_on_demand` i no un altre** (1.2.5): la càmera escolta a la 443 amb `web.start` i la seva
-  -- mateixa app imprimeix `https://<nom>.local/take_picture/?key=<clau>`. O sigui: **sempre HTTPS**, el camí del TXT (`path`) i la
-  -- clau a la query. Res més.
+  -- **The contract is the one of `camera_on_demand` and no other** (1.2.5): the camera listens on 443 with `web.start` and its own
+  -- app prints `https://<name>.local/take_picture/?key=<key>`. In other words: **always HTTPS**, the path of the TXT (`path`) and the
+  -- key in the query. Nothing more.
   --
-  -- **El certificat de la càmera és autosignat i el client no en pot comprovar l'origen** —el fabrica la pròpia placa al primer
-  -- arrencada— o sigui que la connexió es fa **xifrada i sense validar el certificat** (`insecure`): la clau i la foto no viatgen
-  -- en clar, que és el que aquest TLS ha de donar, i el que no es pot afirmar és que el servidor sigui qui diu ser. Per fixar-lo de
-  -- debò caldria el PEM, i per tenir el PEM caldria una porta en clar o acceptar-lo a cegues: les dues coses són pitjors que el
-  -- xifrat sol, i per això no hi són (docs/30, docs/47).
-  -- **I res més que la clau** (0.3.2): la URL és la que la càmera imprimeix pel consola quan arrenca, `?key=<clau>` i prou. La
-  -- mida **no es demana des d'aquí**: `size=` fa que el servidor tanqui el sensor i el torni a obrir a la mida demanada, o sigui
-  -- que el client li canviava la mida a cada foto i la càmera podia quedar-se sense sensor a mig camí (500 `E_CAMERA`). La mida
-  -- és de la càmera i ella la diu al TXT (`shot=svga`), que és el que la fila ensenya (docs/30, docs/47).
+  -- **The certificate of the camera is self-signed and the client cannot check its origin** —the board itself makes it at the first
+  -- start— which means the connection is made **encrypted and without validating the certificate** (`insecure`): the key and the picture do not travel
+  -- in the clear, which is what this TLS has to give, and what cannot be stated is that the server is who it says it is. To pin it for
+  -- real the PEM would be needed, and to have the PEM a clear port or accepting it blindly would be needed: the two things are worse than
+  -- encryption alone, and that is why they are not there (docs/30, docs/47).
+  -- **And nothing more than the key** (0.3.2): the URL is the one the camera prints on the console when it starts, `?key=<key>` and that is all. The
+  -- size **is not asked from here**: `size=` makes the server close the sensor and open it again at the size asked for, which
+  -- means the client was changing its size at every picture and the camera could be left without a sensor half way (500 `E_CAMERA`). The size
+  -- is the camera's and she says it in the TXT (`shot=svga`), which is what the row shows (docs/30, docs/47).
   local secure = field_of(one.txt, 'tls') ~= '0'
   local route = field_of(one.txt, 'path') or '/take_picture/'
-  -- **El que es diu quan falla, sense la clau** (0.3.4): una foto que no arriba és `E_HTTP` i prou, i amb dues càmeres a la llibreta i
-  -- una adreça vella —una càmera que ha canviat d'IP, o un mDNS que no ha contestat— el que falta és saber **on** s'ha trucat. La URL
-  -- sencera porta la clau i no va al consola; el que hi va és l'esquema, l'adreça i el port (docs/30, docs/47).
+  -- **What is said when it fails, without the key** (0.3.4): a picture that does not arrive is `E_HTTP` and that is all, and with two cameras in the notebook and
+  -- an old address —a camera that has changed IP, or an mDNS that has not answered— what is missing is knowing **where** it was called. The whole URL
+  -- carries the key and does not go to the console; what goes there is the scheme, the address and the port (docs/30, docs/47).
   local where = (secure and 'https://' or 'http://') .. where_it_is(one) .. ':' .. tostring(one.port or 443)
   local url = where .. route .. '?key=' .. key
   local to = data_file(one.name, 'jpg')
@@ -473,13 +473,13 @@ local function add_camera(the_list, one, index)
   if row == nil then return nil end
 
   local shot = field_of(one.txt, 'shot') or '?'
-  -- El que la fila diu a la dreta: la mida de la foto i, si la càmera la publica, la seva petjada curta —que és el que permet
-  -- comparar-la amb el que surt pel consola de la càmera quan algú vol comprovar que és la seva (docs/47).
+  -- What the row says on the right: the size of the picture and, if the camera publishes it, its short fingerprint —which is what allows
+  -- comparing it with what comes out of the console of the camera when somebody wants to check that it is theirs (docs/47).
   local note_text = shot
   local print = field_of(one.txt, 'cert')
   if print ~= nil and print ~= '' then note_text = shot .. '  ' .. short_fingerprint(print) end
-  -- **La columna de la dreta és del que hi ha dins** (docs/30): una adreça com `192.168.1.41` no pot quedar tallada per una
-  -- columna reservada a una petjada que aquesta càmera encara no té.
+  -- **The right column is the one of what is inside** (docs/30): an address like `192.168.1.41` cannot be left cut by a
+  -- column reserved for a fingerprint that this camera does not have yet.
   local note_w = math.min(kNoteWidth, ui.text_width(note_text, kSmall) + 16)
 
   local shown = (one.name ~= nil and one.name ~= '') and one.name or '(no name)'
@@ -489,17 +489,17 @@ local function add_camera(the_list, one, index)
     row:add(name)
   end
 
-  -- El que la càmera diu de si mateixa: la mida de la foto i la petjada, curta. Una càmera sense certificat fixat no és un
-  -- error: és una que encara no s'ha mirat.
+  -- What the camera says of itself: the size of the picture and the fingerprint, short. A camera without a pinned certificate is not an
+  -- error: it is one that has not been looked at yet.
   local note = make_label(note_w, note_text, kSmall, 'right', 'middle')
   if note ~= nil then
     note:place(width - note_w - 12, 2)
     row:add(note)
   end
 
-  -- **La fila obre la pàgina de la càmera** (1.2.4, i és el que fa que el botó d'oblidar la clau es pugui prémer): abans, una
-  -- càmera amb clau anava directa a la foto i la seva pàgina no s'arribava a veure mai, o sigui que tot el que hi ha a dins —fer
-  -- una foto, oblidar la clau, tornar— era invisible. Un toc més i tot és on es veu (docs/30, docs/45).
+  -- **The row opens the page of the camera** (1.2.4, and it is what makes the button to forget the key pressable): before, a
+  -- camera with a key went straight to the picture and its page was never seen, which means that all there is inside —taking
+  -- a picture, forgetting the key, coming back— was invisible. One touch more and everything is where it is seen (docs/30, docs/45).
   row.on_click = function()
     pending = function() open_camera(one.name) end
   end
@@ -554,8 +554,8 @@ end
 
 -- ------------------------------------------------------------------------ one camera
 
--- **La foto, sencera i escalada al que hi cap** (docs/30): el marc és el que deixa la pàgina a dalt i el peu a baix, i la imatge
--- hi entra sense deformar-se. El canvas és del sistema i la imatge es descodifica des del fitxer.
+-- **The picture, whole and scaled to what fits** (docs/30): the frame is what the page leaves at the top and the foot at the bottom, and the image
+-- goes in without deforming. The canvas is the system's and the image is decoded from the file.
 local function paint_picture()
   local info = ui.image_info(showing)
   if info == nil or info.width == nil or info.height == nil or info.width <= 0 or info.height <= 0 then
@@ -577,8 +577,8 @@ local function paint_picture()
   picture_box.x = math.floor((view.width - draw_w) / 2)
   picture_box.y = math.floor(kRow + 2 * kGap + (box_h - draw_h) / 2)
 
-  -- **A la vista i no en un canvas** (docs/30): el visor d'imatges del sistema fa el mateix, i un canvas de la mida del vidre
-  -- seria un altre bloc de píxels per a una imatge que ja en té els seus.
+  -- **In the view and not in a canvas** (docs/30): the image viewer of the system does the same, and a canvas of the size of the glass
+  -- would be another block of pixels for an image that already has its own.
   local ok, why = ui.image(picture_box.x, picture_box.y, showing, draw_w, draw_h, kPictureMode)
   if ok ~= true then
     say('the picture cannot be painted: ' .. tostring(why))
@@ -587,9 +587,9 @@ local function paint_picture()
                               draw_h, picture_box.x, picture_box.y))
 end
 
--- **Entrar-hi és empènyer una vista, i demanar la banda és una altra cosa** (docs/30, com el wifi): la banda del teclat canvia la
--- mida del vidre i el sistema torna a fer la pàgina; demanar-la en aquella reconstrucció seria dir-li que el vidre ha canviat una
--- altra vegada. `entering_camera` és cert només en la primera passada i `asking_band` governa el `band:show`.
+-- **Going in is pushing a view, and asking for the band is another thing** (docs/30, like the wifi): the band of the keyboard changes the
+-- size of the glass and the system makes the page again; asking for it in that rebuild would be telling it that the glass has changed one
+-- more time. `entering_camera` is true only in the first pass and `asking_band` governs the `band:show`.
 local entering_camera = false
 local asking_band = true
 
@@ -599,8 +599,8 @@ local function the_keyboard()
   return nil
 end
 
--- **Sortir de la pàgina d'una càmera és una sola cosa** (docs/30, i és el que fa el wifi): amagar la banda del teclat que la
--- pàgina havia demanat, baixar la vista que s'havia empès i deixar de dir que hi ha una càmera oberta.
+-- **Leaving the page of a camera is a single thing** (docs/30, and it is what the wifi does): hiding the band of the keyboard that the
+-- page had asked for, lowering the view that had been pushed and stopping saying that there is a camera open.
 local function leave_camera()
   local band = the_keyboard()
   if band ~= nil then band:hide() end
@@ -624,10 +624,10 @@ build_camera = function()
   local page = a_page()
   if page == nil then return end
 
-  -- **Amb el teclat a dalt el vidre és la meitat** (1.2.1, i és el que va deixar l'amo sense cap botó): la banda del teclat pren la
-  -- meitat de baix, i una pàgina feta per al vidre sencer deixa el botó de fer la foto **a sota la banda**, o sigui que l'única
-  -- cosa que es podia prémer era Tornar. El que es fa és mirar l'altura que hi ha i, si és curta, treure el títol i la línia del
-  -- que ha passat —que en aquest moment no diuen res que la caixa no digui— i deixar la caixa i els dos botons (docs/30, docs/90).
+  -- **With the keyboard up the glass is half** (1.2.1, and it is what left the owner with no button at all): the band of the keyboard takes the
+  -- bottom half, and a page made for the whole glass leaves the button to take the picture **under the band**, which means the only
+  -- thing that could be pressed was Back. What is done is looking at the height there is and, if it is short, taking the title and the line of
+  -- what has happened away —which at this moment say nothing the box does not say— and leaving the box and the two buttons (docs/30, docs/90).
   local compact = view.height < (kRow * 5)
 
   local key = the_key_for(one)
@@ -644,14 +644,14 @@ build_camera = function()
 
   page.gap = kGap / 2
 
-  -- **La clau, si no la té**: la càmera la treu pel consola quan arrenca i es demana una vegada. El quadre no l'amaga —una clau
-  -- de quaranta-tres caràcters escrita malament es veu o no es veu mai— però tampoc no la crida: el que queda desat és el que
-  -- hi ha quan es prem el botó (docs/30, docs/47).
+  -- **The key, if it does not have one**: the camera prints it on the console when it starts and it is asked once. The box does not hide it —a key
+  -- of forty-three characters written wrong is seen or never seen— but it does not shout about it either: what stays kept is what
+  -- there is when the button is pressed (docs/30, docs/47).
   local box = nil
   if key == nil then
     if not compact then
-      -- **La llegenda ha de capser-hi sencera** (0.3.1): «The key of this camera (it is on its console)» es tallava a mig mot, i
-      -- una meitat de frase no diu res. El que es desa i com s'escriu ja ho diu el botó (docs/30).
+      -- **The caption has to fit whole** (0.3.1): «The key of this camera (it is on its console)» was cut in the middle of a word, and
+      -- half a sentence says nothing. What is kept and how it is written is already said by the button (docs/30).
       local caption = make_label(view.width - 2 * kMargin, 'The key of this camera', kSmall, 'left', 'top')
       if caption ~= nil then page:add(caption) end
     end
@@ -662,20 +662,20 @@ build_camera = function()
       page:add(box)
     end
   else
-    -- **Res de caràcters que la font no tingui** (1.2.3, i és el que es veia com una clau esguerrada): els punts grossos `•` i
-    -- els punts suspensius no són a la cara d'aquest sistema, i a la pàgina hi sortien com a caixes o gargots. El que es diu és una
-    -- cosa que la font sap escriure: que la clau hi és i quantes lletres té, que és el que una persona necessita saber (docs/30).
+    -- **No characters the font does not have** (1.2.3, and it is what was seen as a mangled key): the fat dots `•` and
+    -- the ellipsis are not in the face of this system, and on the page they came out as boxes or scribbles. What is said is
+    -- something the font knows how to write: that the key is there and how many letters it has, which is what a person needs to know (docs/30).
     local kept = make_label(view.width - 2 * kMargin, string.format('the key is kept (%d characters)', #key), kSmall,
                              'left', 'top')
     if kept ~= nil then page:add(kept) end
   end
 
-  -- **El botó diu què fa de debò** quan falta la clau: desar-la i fer la foto és una sola acció per a qui la té a la mà.
-  -- **I el que s'ha escrit es llegeix de la caixa aquí i no de la còpia** (1.2.1, i és el que va fer que la clau no es desés):
-  -- `on_change` no arriba a cada tecla —un quadre el dispara quan li sembla—, o sigui que la còpia podia ser buida amb quaranta-tres
-  -- caràcters escrits a dins. El control és qui sap què hi ha; es pregunta ell (docs/30).
-  -- **Amb el vidre baix els botons són més prims** (1.2.4): amb la banda del teclat a dalt hi ha tres botons per encabir-hi, i
-  -- tres de gruixuts més el quadre no hi caben. La lletra és la mateixa; el que es retalla és el buit del voltant.
+  -- **The button says what it really does** when the key is missing: keeping it and taking the picture is a single action for whoever has it in hand.
+  -- **And what has been written is read from the box here and not from the copy** (1.2.1, and it is what made the key not be kept):
+  -- `on_change` does not arrive at every key —a box fires it when it feels like it—, which means the copy could be empty with forty-three
+  -- characters written inside. The control is the one that knows what is there; it is asked itself (docs/30).
+  -- **With the glass low the buttons are thinner** (1.2.4): with the band of the keyboard up there are three buttons to fit, and
+  -- three thick ones plus the box do not fit. The letter is the same; what is cut is the air around it.
   local button_height = compact and (line(kBody) + 8) or kButton
 
   local word = (key == nil) and 'Save the key' or 'Take a picture'
@@ -683,11 +683,11 @@ build_camera = function()
     if box ~= nil then type_key = box.text or type_key end
     pending = function() take_picture(one.name) end
   end)
-  -- **El botó d'oblidar-la només hi és quan n'hi ha una**: un botó que no pot fer res és una cosa que es prem per veure què passa.
+  -- **The button to forget it is only there when there is one**: a button that can do nothing is a thing that is pressed to see what happens.
   if key ~= nil then
     a_button(page, view.width - 2 * kMargin, button_height, 'Forget the key', function()
       forget_the_key(one)
-      -- **I la pàgina es torna a fer**: el quadre de la clau ha de tornar a ser-hi, que és el que diu que s'ha oblidat de debò.
+      -- **And the page is made again**: the box of the key has to be there again, which is what says that it has been forgotten for real.
       build_camera()
     end)
   end
@@ -695,8 +695,8 @@ build_camera = function()
 
   screen = page
 
-  -- **La caixa que s'escriu té el cercle i el teclat** (docs/30): la banda puja perquè hi ha una caixa que pren tecles, i se li diu
-  -- a qui escriu. Sense això la pàgina demanava una clau que no hi havia manera d'escriure.
+  -- **The box that is written has the ring and the keyboard** (docs/30): the band goes up because there is a box that takes keys, and it is told
+  -- to the one that writes. Without this the page asked for a key there was no way of writing.
   if box ~= nil then
     ui.focus(box)
     local band = the_keyboard()
@@ -713,8 +713,8 @@ build_camera = function()
   ui.present(kCheapMode)
 end
 
--- **Obrir la pàgina d'una càmera**: el nom que s'obre, la vista empentada i la pàgina feta. És el camí del toc de la fila i el de
--- `show_picture` quan falta la clau.
+-- **Opening the page of a camera**: the name that is opened, the view pushed and the page made. It is the path of the touch of the row and the one of
+-- `show_picture` when the key is missing.
 open_camera = function(name)
   local one = the_camera(name)
   if one == nil then
@@ -735,7 +735,7 @@ build = function()
   if open_name ~= nil and showing == nil then
     build_camera()
   elseif showing ~= nil then
-    -- **La foto, sola al vidre** (docs/30, docs/50): el que es pinta és la imatge i una línia, i el toc torna a demanar-ne una.
+    -- **The picture, alone on the glass** (docs/30, docs/50): what is painted is the image and a line, and the touch asks for another one.
     give_back()
     ui.clear(15)
     ui.title(open_name or 'Cameras')
@@ -761,8 +761,8 @@ look_around = function()
     return
   end
 
-  -- **Una porta que diu que no torna `nil` i el motiu, no una excepció** (docs/30): `pcall` dona cert igualment i el que cal
-  -- llegir és la segona resposta. Abans, un refús de l'mDNS es veia com una casa sense càmeres, que és una cosa molt diferent.
+  -- **A door that says no returns `nil` and the reason, not an exception** (docs/30): `pcall` gives true all the same and what has to
+  -- be read is the second answer. Before, a refusal of mDNS was seen as a house with no cameras, which is a very different thing.
   local ok, list, refused = pcall(function() return mdns.find('_lunokcam', '_tcp', 2000) end)
   if not ok then
     say('the question did not go out: ' .. why_of(list))
@@ -798,7 +798,7 @@ show_picture = function(name)
 
   local key = the_key_for(one) or type_key
   if key == nil or key == '' then
-    -- Sense clau no es demana res: el que es fa és demanar-la, que és una pàgina que la persona sap llegir.
+    -- Without a key nothing is asked: what is done is asking for it, which is a page the person knows how to read.
     open_name = name
     type_key = ''
     save_state()
@@ -838,19 +838,19 @@ take_picture = function(name)
     return
   end
 
-  -- **El que s'ha escrit es desa abans de res**: una clau que no es desa és una clau que s'ha de tornar a escriure (docs/47).
+  -- **What has been written is kept before anything else**: a key that is not kept is a key that has to be written again (docs/47).
   local typed = (type_key:gsub('%s+$', ''))
   if typed ~= '' then
     local where = data_file(one.name, 'key')
     if not write_text(where, typed) then return end
-    -- **Es diu on ha quedat, pel consola** (1.2.1): una clau que no se sap si s'ha desat és una clau que es torna a escriure, i
-    -- aquesta línia és el que fa que es pugui comprovar amb `fs.read` en lloc d'endevinar-ho. Va al registre i no a la línia de
-    -- la pàgina perquè aquella la substitueix de seguida el «taking a picture» (docs/30, docs/47).
+    -- **It is said where it has stayed, on the console** (1.2.1): a key nobody knows whether it has been kept is a key that is written again, and
+    -- this line is what makes it possible to check with `fs.read` instead of guessing. It goes to the log and not to the line of
+    -- the page because that one is replaced at once by the «taking a picture» (docs/30, docs/47).
     console.print('cameras: the key is kept at ' .. where)
     type_key = ''
   end
-  -- **I la càmera es recorda amb el seu nom i la seva adreça** (1.2.0): és el que fa que la propera vegada que aparegui per mDNS
-  -- amb un altre nom —o que no aparegui i la vulguis a la llista— la clau ja hi sigui (docs/47, docs/70).
+  -- **And the camera is remembered with its name and its address** (1.2.0): it is what makes the next time it appears over mDNS
+  -- with another name —or it does not appear and you want it in the list— the key already be there (docs/47, docs/70).
   remember(one)
 
   say('taking a picture')
@@ -872,8 +872,8 @@ take_picture = function(name)
   build()
 end
 
--- **Una vista que canvia de mida es torna a fer**: la banda del teclat pren la meitat de baix del vidre i en marxar la torna, i el
--- sistema ho diu aquí (docs/30, docs/90). Sense això la pàgina es quedava amb l'altura vella i els botons a sota la banda.
+-- **A view that changes size is made again**: the band of the keyboard takes the bottom half of the glass and gives it back when it goes, and the
+-- system says so here (docs/30, docs/90). Without this the page stayed with the old height and the buttons under the band.
 local resizing = false
 
 function on_resize(width, height)
@@ -895,8 +895,8 @@ function on_resize(width, height)
   resizing = false
 end
 
--- **El pessic de gran a petit torna la llista** (docs/30): el sistema ja ha baixat la vista, o sigui que aquí només es torna a
--- posar la pàgina de sota.
+-- **The pinch from big to small brings the list back** (docs/30): the system has already lowered the view, which means that here only
+-- the page below is put back.
 function on_back(depth)
   local band = the_keyboard()
   if band ~= nil then band:hide() end
@@ -909,18 +909,18 @@ end
 
 -- ------------------------------------------------------------------------ the start
 
--- **El terreny de l'app s'ha de fer abans d'escriure-hi** (docs/70): una placa que arrenca de nou no té el directori, i el
--- primer `fs.write` d'una clau cauria per una carpeta que no hi és.
+-- **The ground of the app has to be made before writing into it** (docs/70): a board that starts anew has no directory, and the
+-- first `fs.write` of a key would fall for a folder that is not there.
 do
   local ground = fs.data()
   if ground ~= nil then pcall(fs.mkdir, ground) end
 end
 
--- **`run cameras <adreça>`**: una càmera que es dona a mà, amb la 443 i el camí de sempre (docs/47).
+-- **`run cameras <address>`**: a camera that is given by hand, with 443 and the usual path (docs/47).
 do
   local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
   if asked ~= '' and not asked:find('^/') then
-    -- `https://` o `http://` al davant diuen si parla xifrat; sense esquema, la càmera d'aquesta casa és xifrada (docs/47).
+    -- `https://` or `http://` in front say whether it speaks encrypted; without a scheme, the camera of this house is encrypted (docs/47).
     local scheme, rest = asked:match('^(https?)://(.+)$')
     local secure = (scheme == nil) or (scheme == 'https')
     if rest == nil then rest = asked end
@@ -941,7 +941,7 @@ read_known()
 
 local restored = load_state()
 if restored and open_name ~= nil then
-  -- La càmera que era al vidre torna si encara hi és; si no, la llista (docs/30).
+  -- The camera that was on the glass comes back if it is still there; if not, the list (docs/30).
   local path = data_file(open_name, 'jpg')
   if fs.stat(path) ~= nil then showing = path end
 end
@@ -960,8 +960,8 @@ function on_close()
   save_state()
 end
 
--- **El bucle**: el torn de l'app és qui contesta els tocs. El que una premsa deixa fet és una feina llarga —una pàgina, una
--- foto— i es fa aquí perquè una pàgina que s'espera dins d'un `on_click` és una pàgina que no es pot pintar (docs/30).
+-- **The loop**: the turn of the app is the one that answers the touches. What a press leaves done is long work —a page, a
+-- picture— and it is done here because a page that waits inside an `on_click` is a page that cannot be painted (docs/30).
 while true do
   if pending ~= nil then
     local work = pending
@@ -974,7 +974,7 @@ while true do
   while gesture do
     if gesture.kind == 'tap' or gesture.kind == 'long' then
       if showing ~= nil then
-        -- El títol porta enrere i el resto de la foto en demana una altra.
+        -- The title carries back and the rest of the picture asks for another one.
         if gesture.y <= kRow then
           console.print('cameras: back to the list')
           showing = nil

@@ -1,352 +1,386 @@
-# Moonlight Installer: la botiga (0.200.0)
+# 41 · Moonlight Installer: the store (0.200.0)
 
-L'amo: *«Farem la botiga de descarregues de lunokOS. Li direm "Moonlight Installer". Mira la comanda "repo", hem de fer les
-mateixes funcions... Et baixes la llista d'arxius, et baixes el manifesto.json i vas baixant les icones. Mostraràs una llista
-d'apps amb la seva icona en una llista, sobre la llista una caixa de text de cerca, amb la seva lupa... Si toques una app de
-la llista vas a una vista de detalls on tens tota la info de l'app. I el botó "Install" si l'app no està al sistema,
-"Uninstall" si està i "Upgrade" si la versió es mes gran. En cas de tenir una app d'una versió mes avançada que la del repo
-haurás de marcar-la amb un fons diferent»*.
+The owner: *"We'll make the lunokOS download store. We'll call it 'Moonlight Installer'. Look at the 'repo' command, we
+have to do the same functions... You download the file list, you download the manifest.json and you keep downloading the
+icons. You'll show a list of apps with their icon in a list, above the list a search text box, with its magnifying
+glass... If you touch an app in the list you go to a detail view where you have all the app's info. And the "Install"
+button if the app is not in the system, "Uninstall" if it is and "Upgrade" if the version is greater. If you have an app
+with a more advanced version than the repository's you'll have to mark it with a different background"*.
 
-| Fitxer | Què hi ha |
+| File | What is in it |
 |---|---|
-| `apps/moonlight/moonlight.lua` | les dues pàgines: la llista amb la cerca i la fitxa amb el botó |
-| `apps/moonlight/store.lua` | el costat de github.com: el llistat, els manifests, les icones, instal·lar i treure, i `plain()` |
-| `apps/moonlight/json.lua` | el lector de JSON que el Jellyfin ja porta |
-| `apps/moonlight/res/` | `icon.png` (94) i `icon-source.png` (el mestre de 448); `res/icon/` té **cada versió del dibuix** i `passos.txt` |
+| `apps/moonlight/moonlight.lua` | the two pages: the list with the search and the sheet with the button |
+| `apps/moonlight/store.lua` | the github.com side: the listing, the manifests, the icons, installing and removing, and `plain()` |
+| `apps/moonlight/json.lua` | the JSON reader that Jellyfin already carries |
+| `apps/moonlight/res/` | `icon.png` (94) and `icon-source.png` (the 448 master); `res/icon/` has **every version of the drawing** and `passos.txt` |
 
-**És una app d'administrador** (`admin` als `permissions` del manifest) i no una comanda: la comanda `repo` fa aquest treball des del prompt amb el
-nucli a la mà, i aquí el fa una pàgina amb les portes que una app té —`http`, `fs` i la taula `admin`—. És el que fa que
-instal·lar i desinstal·lar es puguin fer des del vidre (docs/30, docs/70).
+**It is an administrator app** (`admin` in the manifest's `permissions`) and not a command: the `repo` command does that
+work from the prompt with the kernel in hand, and here a page with the doors an app has does it —`http`, `fs` and the
+`admin` table—. That is what makes installing and uninstalling possible from the screen (docs/30, docs/70).
 
-## El que una app necessita, i la botiga que ho diu (1.0.5)
+## What an app needs, and the store that says it (1.0.5)
 
-El manifest d'una app diu `boards` (les set plaques pel seu nom), `permissions` (les taules) i `needs` (el maquinari i el
-sabor) —docs/40—, i la botiga i la comanda `repo` **no decideixen res pel seu compte**: el manifest que arriba del dipòsit
-passa per `apps.judge(text)`, que és el mateix lector i les mateixes tres comprovacions que fa el nucli per una app del disc.
+An app's manifest says `boards` (the seven boards by name), `permissions` (the tables) and `needs` (the hardware and the
+flavour) —docs/40—, and the store and the `repo` command **decide nothing on their own**: the manifest that arrives from
+the repository goes through `apps.judge(text)`, which is the same reader and the same three checks the kernel does for
+an app on disk.
 
-- **La fitxa d'una app** ensenya `boards`, `needs` i, quan no hi corre, una línia `not here:` amb el motiu del sistema (que
-  per a l'A2DP diu la banda, `m5-atom-lite-bluedroid-idf`). **Una app que no corre aquí no ofereix la clau d'instal·lar.**
-- **`repo info <app>`** diu el mateix, amb la targeta del manifest.
-- **`repo install`** instal·la el que se li demana i, si el que ha caigut al disc no corre en aquesta placa, ho diu en
-  acabat amb el motiu —l'app queda al disc, `apps` la marca i `run` la refusa—. **La instal·lació no es refusa abans de
-  començar** perquè això demanaria baixar el manifest dues vegades, i el que no passa és que la persona no ho sàpiga.
-- **La llista s'amaga, i diu quantes ha deixat fora** (1.0.6): la botiga ja baixa **un manifest per torn** per omplir la llista, o
-  sigui que el judici és gratis i es fa amb `apps.judge` sobre el manifest que acaba d'arribar. El que no corre en aquesta placa no
-  entra a la llista, i la línia de sota diu `N app(s) in, M not for this board` — una botiga que amaga vint apps i no ho diu és una
-  botiga buida sense explicació (docs/30, docs/40).
-- **`repo apps`** és la mateixa criba al prompt: baixa `apps/index.txt` —l'índex que el dipòsit publica amb `tools/gen_index.py`,
-  una línia per app amb les plaques, el maquinari i les taules— i pinta només les que hi corren, amb el seu `needs` i el comptador
-  `N of M app(s) run here, K not for this board`. **Una sola descàrrega i no quaranta manifests**, i cada línia passa per
-  `apps::verdict`, que són les tres preguntes del nucli (docs/40).
+- **The sheet of an app** shows `boards`, `needs` and, when it does not run here, a `not here:` line with the system's
+  reason (which for A2DP names the build environment, `m5-atom-lite-bluedroid-idf`). **An app that does not run here does
+  not offer the install key.**
+- **`repo info <app>`** says the same, with the manifest card.
+- **`repo install`** installs what is asked of it and, if what landed on disk does not run on this board, says so when it
+  finishes with the reason —the app stays on disk, `apps` marks it and `run` refuses it—. **The installation is not
+  refused before it starts** because that would mean downloading the manifest twice, and what does not happen is the
+  person not knowing.
+- **The list hides them, and says how many it left out** (1.0.6): the store now downloads **one manifest per turn** to
+  fill the list, so the judgement is free and is done with `apps.judge` on the manifest that has just arrived. What does
+  not run on this board does not enter the list, and the line below says
+  `N app(s) in, M not for this board` — a store that hides twenty apps and does not say so is an empty store with no
+  explanation (docs/30, docs/40).
+- **`repo apps`** is the same sifting at the prompt: it downloads `apps/index.txt` —the index the repository publishes
+  with `tools/gen_index.py`, one line per app with the boards, the hardware and the tables— and draws only those that run
+  here, with their `needs` and the counter `N of M app(s) run here, K not for this board`. **A single download and not
+  forty manifests**, and each line goes through `apps::verdict`, which are the kernel's three questions (docs/40).
 
-## El que baixa i on ho deixa
+## What it downloads and where it leaves it
 
-- **El llistat** és `https://api.github.com/repos/lunokjod/lunokOS/contents/apps?ref=main`, trenta-un kilobytes per a
-  quaranta-una carpetes. `store.list_ids` el baixa **a un fitxer** (`http.download`, docs/75) i el llegeix **a trossos de dos
-  kilobytes** buscant `"path": "apps/<id>"`, amb quaranta-vuit bytes de solapament per a una carpeta que caigui a la frontera
-  de dos trossos. Una carpeta que porta un punt al nom és un fitxer i no una app. **La pàgina sencera no passa pel heap**, que
-  és el que fa possible mirar una resposta de trenta-un kilobytes en una placa amb onze kilobytes en un tros.
-- **El manifest de cada app** és `https://raw.githubusercontent.com/lunokjod/lunokOS/main/apps/<id>/manifest.json`, de dos
-  kilobytes i mig, i **la icona és la que el manifest nomena** (`res/icon.png`, amb el camí penjat de la mateixa arrel crua).
-- **Tot queda a `/data/moonlight/repo/`**: `listing.json` (l'última pàgina de la API), `m/<id>.json` (el manifest sencer, el
-  que la fitxa vol), `i/<id>.png` (la icona) i `index.txt`, **una línia per app** amb `id`, `version`, `icon` i `title` i un
-  tabulador entremig. L'índex és el que fa que la botiga **s'obri amb la llista que tenia l'última vegada**, sense tocar la
-  ràdio, i `Refresh` el torna a fer.
+- **The listing** is `https://api.github.com/repos/lunokjod/lunokOS/contents/apps?ref=main`, thirty-one kilobytes for
+  forty-one folders. `store.list_ids` downloads it **to a file** (`http.download`, docs/75) and reads it **in two-kilobyte
+  chunks** looking for `"path": "apps/<id>"`, with forty-eight bytes of overlap for a folder that falls on the boundary
+  of two chunks. A folder with a dot in its name is a file and not an app. **The whole page does not go through the
+  heap**, which is what makes it possible to look at a thirty-one-kilobyte response on a board with eleven kilobytes in
+  one chunk.
+- **The manifest of each app** is `https://raw.githubusercontent.com/lunokjod/lunokOS/main/apps/<id>/manifest.json`, two
+  and a half kilobytes, and **the icon is the one the manifest names** (`res/icon.png`, with the path hanging from the
+  same raw root).
+- **Everything stays in `/data/moonlight/repo/`**: `listing.json` (the last API page), `m/<id>.json` (the whole manifest,
+  the one the sheet wants), `i/<id>.png` (the icon) and `index.txt`, **one line per app** with `id`, `version`, `icon` and
+  `title` and a tab in between. The index is what makes the store **open with the list it had the last time**, without
+  touching the radio, and `Refresh` makes it again.
 
-## Dues versions es comparen número a número
+## Two versions are compared number by number
 
-`store.compare("1.10.0", "1.9.0")` és **positiu**: una comparació de textos diria el contrari i una app que s'ha d'actualitzar
-seria la que no s'ha de tocar. El que no és un número compta com un zero, `1.2` i `1.2.0` són la mateixa versió i el que sobra
-mana si tot el que hi ha abans és igual. És aquest número el que decideix què diu el botó de la fitxa.
+`store.compare("1.10.0", "1.9.0")` is **positive**: a comparison of texts would say the opposite and an app that has to
+be updated would be the one not to touch. What is not a number counts as a zero, `1.2` and `1.2.0` are the same version
+and what is left over rules if everything before it is equal. It is this number that decides what the sheet's button
+says.
 
-## La llista
+## The list
 
-- **És una `ui.list` del sistema** amb les files fetes per l'app: un `ui.canvas` amb la icona i dues línies de text —el nom a
-  `kBody` i, a sota, la versió i l'estat (docs/30 § `ui.list`).
-- **Una fila sí i una no al revés** (l'amo: *«Pots fer que cada fila vagi al revés de l'anterior?»*): les senars porten la icona
-  a l'esquerra i les paraules a la dreta, i les parelles són la mateixa fila girada —la icona a la dreta, el títol a
-  l'esquerra—, amb la versió i l'estat intercanviats amb ella:
+- **It is the system's `ui.list`** with the rows made by the app: a `ui.canvas` with the icon and two lines of text —the
+  name in `kBody` and, below, the version and the state (docs/30 § `ui.list`).
+- **One row one way and the next the other way round** (the owner: *"Can you make each row go the opposite way to the
+  previous one?"*): the odd ones carry the icon on the left and the words on the right, and the even ones are the same row
+  turned around —the icon on the right, the title on the left—, with the version and the state swapped with it:
 
   ```
-       [icona] [títol]                     [títol] [icona]
-       [versió] [estat]                    [estat] [versió]
+       [icon] [title]                     [title] [icon]
+       [version] [state]                    [state] [version]
   ```
 
-  El títol va **enganxat a la icona** i no a la vora de la fila (l'amo: *«el títol de l'app imparell hauría d'estar enganxada a
-  l'icona de la part dreta, com ja ho estàn a la esquerra»*): la caixa de les paraules és la mateixa a les dues files i el que
-  gira és contra quina vora toquen.
+  The title goes **stuck to the icon** and not to the row's border (the owner: *"the odd app's title should be stuck to
+  the icon on the right side, like they already are on the left"*): the box of the words is the same in both rows and what
+  flips is which border they touch.
 
-  La segona línia és **un grup i no dues columnes** (vegeu més avall): la versió a la vora del costat de la icona i l'estat
-  enganxat a ella.
-- **La fila és gairebé una fitxa: cent cinquanta-sis píxels i tres pisos** (l'amo: *«Les icones queden tallades a la llista! Has de
-  fer les files mes altes, quasi fitxes»*): la icona ocupa el pis de dalt i fa **noranta-sis píxels, la mida del dibuix que una app
-  porta** —no una imatge de noranta-quatre aixafada dins de seixanta, que és el que la feia semblar tallada—, el títol hi seu al
-  costat i la segona línia va **a sota de la icona** amb tota l'amplada de la fila. Hi caben quatre files per pàgina, i amb
-  setanta-sis la segona línia creuava la icona.
-- **La versió i el seu estat són un sol grup** (l'amo: *«l'«up to date» al costat de la versió (i en text petit)»*): la versió
-  toca la vora del costat de la icona i l'estat s'hi enganxa, una mida més baix (`kTiny`, vint-i-dos píxels de línia), o sigui
-  `0.2.4  up to date` i, a la fila girada, `up to date  0.5.301`. Les dues caixes es tornen a col·locar quan el text canvia,
-  perquè l'amplada d'un número no és sempre la mateixa.
-- **El fons d'una fila és gris (`kNewer = 13`) quan aquesta placa té una versió més avançada que la del dipòsit.** És l'única
-  manera que aquest vidre té de dir-ho sense una paraula més, i és el que l'amo ha demanat. La resta de files van amb el paper.
-- **L'estat de cada app és una de cinc paraules**: `not here`, `here only` (el dipòsit no la té), `upgrade to X.Y.Z`, `newer
-  here` i `up to date`.
-- **Les pàgines les fa la llista del sistema, i el dit les passa** (l'amo: *«Botons "next" i "back" son lo puto pitjor. Deixa el
-  recompte de pàgina i el conteig d'apps totals. Afegeix un "Slide for more!" (i registra els gestos a la llista)»*): totes les
-  files filtrades són fills de la `ui.list`, que compta les que hi caben (`list_page_of`), dibuixa la tira de boles al peu, les
-  passa amb el dit i amb les fletxes del dial i avisa l'app per `on_page`. **Els dos botons no hi són** i al seu lloc hi ha el
-  comptador a l'esquerra —`2 / 11 - 42 app(s)`— i **`Slide for more!`** a la dreta, que només surt quan hi ha més d'una pàgina.
-  La pàgina on era la persona es desa a `state` i es torna a demanar amb `list.page`.
-- **I el número de pàgines el compta l'app amb la mateixa aritmètica del nucli** (`pages_of_the_list`, que copia
-  `list_page_of`): la tira del peu es menja quaranta-un píxels —trenta-set del dibuix de les boles i quatre del filet—, i amb
-  una fila de cent cinquanta-sis aquesta banda costava una fila sencera: tres per pàgina en lloc de quatre. Amb cent quaranta-vuit
-  hi tornen a cabre quatre.
-- **Una app que ja hi és es llegeix en un to més clar** (l'amo: *«Les apps instal·lades han de tenir un color diferent (text una
-  mica mes clar)»*): el títol, la versió i l'estat d'una app que aquesta placa té van al nivell cinc i les que no hi són a la
-  tinta. La fila que té el fons gris (*newer here*) es queda amb la tinta, que gris sobre gris no el llegeix ningú.
-- **I el botó de refrescar és una fletxa circular, i està apagat** (l'amo: *«El botó refresh es massa retro, una fletxa circular
-  i deshabilitada per ara (ja es refresca al iniciar, i lo ideal seria eperar 2h per habilitat el refresc)»*): la marca del
-  sistema `reboot` —un cercle que torna a començar— sense marc, en tinta quan es pot demanar i en un gris mig (`kDim = 5`) quan
-  no, i sense cap `on_click` en aquest cas: una porta que no fa res és pitjor que una porta que no hi és.
-- **El termini són dues hores i el rellotge és el del disc**: `may_refresh()` mira el `mtime` de l'índex (el sistema el dona des
-  de la 0.199.0) i un zero —que vol dir «ningú no ho sap», no «molt vell»— o una placa sense hora contesten *pregunta*. A
-  l'arrencar es pregunta sol si el cau té més de dues hores, i amb el cau calent la botiga s'obre sense tocar la ràdio. Mentre
-  la pàgina és al vidre es mira cada vint segons, i la fletxa s'encén sola quan el termini venç. Quan el refresc s'acaba la
-  fletxa es torna a apagar i la línia de sota diu l'edat del cau (`asked just now`, `asked 40 min ago`).
-- **I l'amplada d'un botó es mesura en pintar la pàgina**: al vidre es va veure `R...`, `B...` i `N...` —una clau de cent
-  quatre píxels no hi porta set lletres— i, després de mesurar-la amb `ui.text_width`, encara `Refre...`, perquè la mesura
-  s'havia pres **en carregar l'app**, quan la cara del sistema encara no era la que dibuixa la pàgina, i perquè la clau d'un
-  botó es queda setze píxels de marge a cada banda i n'hi havia vint-i-vuit de sumats.
-- **La icona es dibuixa en el moment de pintar i no en el de fer la fila**: `on_draw` pregunta cada cop quin camí hi ha —el del
-  cau primer i el de l'app instal·lada si no—, o sigui que una icona que encara no ha arribat es veu quan arriba i no abans.
+  The second line is **one group and not two columns** (see below): the version at the border on the icon's side and the
+  state stuck to it.
+- **The row is almost a sheet: one hundred and fifty-six pixels and three floors** (the owner: *"The icons get cut off in
+  the list! You have to make the rows taller, almost sheets"*): the icon takes the top floor and is **ninety-six pixels,
+  the size of the drawing an app carries** —not a ninety-four image squeezed into sixty, which is what made it look cut
+  off—, the title sits beside it and the second line goes **below the icon** with the row's whole width. Four rows fit
+  per page, and with seventy-six the second line crossed the icon.
+- **The version and its state are a single group** (the owner: *"the 'up to date' next to the version (and in small
+  text)"*): the version touches the border on the icon's side and the state sticks to it, one size lower (`kTiny`,
+  twenty-two pixels of line), that is `0.2.4  up to date` and, in the turned row, `up to date  0.5.301`. The two boxes are
+  placed again when the text changes, because the width of a number is not always the same.
+- **The background of a row is grey (`kNewer = 13`) when this board has a more advanced version than the repository's.**
+  It is the only way this screen has of saying it without one more word, and it is what the owner asked for. The rest of
+  the rows go with the paper.
+- **The state of each app is one of five words**: `not here`, `here only` (the repository does not have it), `upgrade to
+  X.Y.Z`, `newer here` and `up to date`.
+- **The pages are made by the system's list, and the finger turns them** (the owner: *"Buttons "next" and "back" are the
+  fucking worst. Leave the page count and the total app count. Add a "Slide for more!" (and register the gestures on the
+  list)"*): all the filtered rows are children of the `ui.list`, which counts those that fit (`list_page_of`), draws the
+  strip of dots at the foot, turns them with the finger and with the dial's arrows and tells the app through `on_page`.
+  **The two buttons are not there** and in their place is the counter on the left —`2 / 11 - 42 app(s)`— and **`Slide for
+  more!`** on the right, which only appears when there is more than one page. The page where the person was is saved in
+  `state` and asked for again with `list.page`.
+- **And the number of pages is counted by the app with the same arithmetic as the kernel** (`pages_of_the_list`, which
+  copies `list_page_of`): the strip at the foot eats forty-one pixels —thirty-seven of the dots' drawing and four of the
+  hairline—, and with a row of one hundred and fifty-six that band cost a whole row: three per page instead of four. With
+  one hundred and forty-eight four fit again.
+- **An app that is already there is read in a lighter tone** (the owner: *"Installed apps must have a different colour
+  (text a bit lighter)"*): the title, the version and the state of an app this board has go to level five and those that
+  are not there go in ink. The row with the grey background (*newer here*) keeps the ink, because grey on grey nobody
+  reads.
+- **And the refresh button is a circular arrow, and it is off** (the owner: *"The refresh button is too retro, a circular
+  arrow and disabled for now (it does refresh on start, and the ideal would be to wait 2h to enable the refresh)"*): the
+  system mark `reboot` —a circle starting over— with no frame, in ink when it can be asked and in a mid grey (`kDim = 5`)
+  when not, and with no `on_click` in that case: a door that does nothing is worse than a door that is not there.
+- **The deadline is two hours and the clock is the disk's**: `may_refresh()` looks at the index's `mtime` (the system has
+  given it since 0.199.0) and a zero —which means "nobody knows", not "too old"— or a board with no hour answer *ask*. On
+  boot it asks by itself if the cache is older than two hours, and with a warm cache the store opens without touching the
+  radio. While the page is on the screen it is checked every twenty seconds, and the arrow lights up by itself when the
+  deadline expires. When the refresh ends the arrow goes off again and the line below says the age of the cache (`asked
+  just now`, `asked 40 min ago`).
+- **And the width of a button is measured when drawing the page**: on the screen `R...`, `B...` and `N...` were seen —a
+  key of one hundred and four pixels does not carry seven letters— and, after measuring it with `ui.text_width`, still
+  `Refre...`, because the measurement had been taken **when loading the app**, when the system's face was not yet the one
+  that draws the page, and because a button's key keeps sixteen pixels of margin on each side and there were twenty-eight
+  added up.
+- **The icon is drawn at the moment of painting and not when making the row**: `on_draw` asks every time which path
+  there is —the cache's first and that of the installed app if not—, so an icon that has not arrived yet is seen when it
+  arrives and not before.
 
-### Cada fila diu què és l'app en dues línies (0.200.4)
+### Each row says what the app is in two lines (0.200.4)
 
-L'amo: *«Hi ha una zona que queda buida es pot posar text entre el títol i el cartell de "newer here", queda molta tarjeta. Pots
-posar un trosset de l'inici de la descripció de l'app o si hi han captures de /res/shots/ uns retalls»*. La fitxa té tres pisos i
-el del mig era paper: **el títol ara va al capdamunt** de la columna de les paraules i sota seu hi caben **dues línies del
-començament de la descripció**, a `kTiny`, amb els punts suspensius només a l'última (`two_lines`) i alineades com el títol —a
-l'esquerra, i a la dreta a les files girades, on les paraules van enganxades a la icona.
+The owner: *"There is a zone that stays empty, you can put text between the title and the "newer here" sign, there is a
+lot of card left. You can put a bit of the beginning of the app's description or, if there are screenshots in
+/res/shots/, some crops"*. The sheet has three floors and the middle one was paper: **the title now goes at the top** of
+the column of words and under it fit **two lines of the beginning of the description**, in `kTiny`, with the ellipsis
+only on the last one (`two_lines`) and aligned like the title —on the left, and on the right in the turned rows, where
+the words are stuck to the icon.
 
-- **El que diu una app es demana una vegada**: el manifest ja és al cau després d'un Refresh, i `blurb_of` el llegeix el primer
-  cop que aquella app surt en una pàgina i no el torna a llegir en aquesta arrencada (un fitxer i un descodificador per cada
-  quatre files seria el que la llista no fa).
-- **Les captures encara no hi són**: cap app del repositori no porta `res/shots/`, i el retall amb `ui.canvas` no s'arribava ni a
-  fer en una fila que ja té la icona. El dia que una app en porti, el lloc és aquesta banda i el dibuix és un `cv:image` amb el
-  retall centrat (l'amo: *«en farem mes tard de captures»*).
+- **What an app says is asked for once**: the manifest is already in the cache after a Refresh, and `blurb_of` reads it
+  the first time that app comes out on a page and does not read it again in this boot (a file and a decoder for each four
+  rows would be what the list does not do).
+- **The screenshots are not there yet**: no app in the repository carries `res/shots/`, and the crop with `ui.canvas` was
+  not even done in a row that already has the icon. The day an app carries them, the place is this band and the drawing
+  is a `cv:image` with the crop centred (the owner: *"we'll do screenshots later"*).
 
-### La llista camina amunt i avall, i no té pàgines (0.200.2)
+### The list walks up and down, and has no pages (0.200.2)
 
-L'amo: *«Canviar el swipe dels costats per el d'amunt/avall dins del control de la llista d'aplicacions del repositori. Sense el
-paginador es el mes natural»*. La llista del sistema gira **una pàgina** amb un dit de costat i dibuixa la tira de boles al peu, i
-el que una botiga de quaranta-tres apps vol és caminar les files. Per això les files ja no són filles d'una `ui.list`:
+The owner: *"Change the swipe from the sides to up/down inside the repository app list control. Without the pager it is
+more natural"*. The system's list turns **one page** with one finger on the side and draws the strip of dots at the foot,
+and what a store of forty-three apps wants is to walk the rows. That is why the rows are no longer children of a
+`ui.list`:
 
-- l'app es queda **la primera fila visible** (`first_`, que és el que desa la sessió) i construeix **només les que hi caben**, com
-  a fills de la pàgina —cap fila no es pot veure tallada perquè cap no es fa fora de la caixa—;
-- el dit que va **amunt o avall** la mou les files que ha caminat (`|dy| / kRow`, amb un llindar de seixanta píxels), i el gest
-  es llegeix de `touch.gesture()` al bucle perquè **un gest no arriba mai a l'arbre dels controls** (docs/30, docs/90);
-- el peu diu la finestra i el total —`1-4 / 43 app(s)`— i `Slide for more!` surt només quan en queda alguna a sota. **Els punts
-  del paginador no hi són** perquè no hi ha pàgines.
+- the app keeps **the first visible row** (`first_`, which is what the session saves) and builds **only those that fit**,
+  as children of the page —no row can be seen cut off because none is made outside the box—;
+- the finger going **up or down** moves it the rows it has walked (`|dy| / kRow`, with a threshold of sixty pixels), and
+  the gesture is read from `touch.gesture()` in the loop because **a gesture never reaches the widget tree** (docs/30,
+  docs/90);
+- the foot says the window and the total —`1-4 / 43 app(s)`— and `Slide for more!` appears only when there is one left
+  below. **The pager's dots are not there** because there are no pages.
 
-**I dues coses es van aprendre mirant el vidre**:
+**And two things were learned looking at the screen**:
 
-- **una fila que no es dona es queda pintada**: les files viuen a la pàgina i no dins d'una llista, o sigui que ningú del sistema
-  les torna; ara es fan amb `keep` i `build_rows` allibera les d'abans. La primera versió d'aquest canvi ensenyava **la llista
-  sencera a sota de la fitxa**;
-- **una etiqueta pinta el seu paper**, i el requadre de l'estat —de l'ample de la fila sencera i dibuixat després— **esborrava el
-  número de versió de totes les files girades** (les que tenen les paraules enganxades a la icona de la dreta). L'amo ho va veure
-  de seguida: *«Clarament es el text que te fons blanc i tapa, perqué es tant llarg?»*. Ara cada etiqueta es mesura amb
-  `ui.text_width` i es torna a mesurar amb `cv:resize` quan el text canvia, i el paper d'una no arriba mai al de l'altra.
+- **a row that is not released stays painted**: the rows live on the page and not inside a list, so nobody in the system
+  releases them; now they are made with `keep` and `build_rows` frees the previous ones. The first version of this change
+  showed **the whole list below the sheet**;
+- **a label paints its paper**, and the state's frame —the width of the whole row and drawn afterwards— **erased the
+  version number of all the turned rows** (the ones with the words stuck to the icon on the right). The owner saw it at
+  once: *"Clearly it is the text that has a white background and covers, why is it so long?"*. Now each label is measured
+  with `ui.text_width` and is measured again with `cv:resize` when the text changes, and the paper of one never reaches
+  that of the other.
 
-### Les captures viuen al dipòsit i no a la placa (0.200.5)
+### The screenshots live in the repository and not on the board (0.200.5)
 
-`res/shots/` és el retrat d'una app per a qui la mira al dipòsit —**nou megabytes en vint apps**, mig LittleFS— i no una part
-del programa: no viatja a la imatge de la placa (`make_disk` copia sense ella les apps que en porten), no la baixa
-`repo install`, no la baixa una instal·lació de la botiga i **no compta al `size` d'una app**. Sense això el disc de la placa
-deixava dinou fitxers fora i `mklittlefs` deia SUCCESS igualment.
+`res/shots/` is the portrait of an app for whoever looks at it in the repository —**nine megabytes in twenty apps**, half
+a LittleFS— and not a part of the program: it does not travel to the board's image (`make_disk` copies the apps that
+carry it without it), `repo install` does not download it, a store installation does not download it and **it does not
+count in an app's `size`**. Without that the board's disk left nineteen files out and `mklittlefs` said SUCCESS anyway.
 
-La galeria, doncs, demana la llista al dipòsit (`res/shots` de l'API) i **es baixa només la foto que es mira**, al racó d'aquesta
-app (`fs.data('shots/<id>/…')`), una vegada: el bucle és qui espera la descàrrega i la pàgina diu `fetching it from the
-repository...` mentre passa. Una app que porta les seves fotos al disc —una que s'ha copiat a mà— es llegeix d'allà primer.
+The gallery, then, asks the repository for the list (`res/shots` of the API) and **downloads only the photo being looked
+at**, into this app's corner (`fs.data('shots/<id>/…')`), once: the loop is what waits for the download and the page says
+`fetching it from the repository...` while it happens. An app that carries its photos on disk —one that has been copied by
+hand— is read from there first.
 
-### La instal·lació és la del sistema, i no una segona (0.200.9)
+### The installation is the system's, and not a second one (0.200.9)
 
-L'amo: *«La comanda repo està actualitzada i funciona com l'app Moonlight? (el pas de la descarrega i instalació son comunes?)»*.
-Ara sí: `store.install(id)` crida **`admin.install(id)`** i espera la promesa, i la cadena —el llistat de l'API, les carpetes fins
-al fons, `res/shots` que no viatja, la carpeta de feina, el nom pres d'una vegada, el `.old` que torna l'app de abans si l'última
-passa falla i el `manifest.json` que diu que allò és una app— és la de `repo install` i prou.
+The owner: *"Is the repo command up to date and does it work like the Moonlight app? (are the download and installation
+steps common?)"*. Now yes: `store.install(id)` calls **`admin.install(id)`** and waits for the promise, and the chain —the
+API listing, the folders all the way down, `res/shots` which does not travel, the work folder, the name taken once, the
+`.old` that brings the previous app back if the last pass fails and the `manifest.json` that says that is an app— is
+`repo install`'s and nothing else.
 
-Dues cadenes eren dues regles que es podien desdir, i ho estaven: la del prompt **no demanava el manifest** (un nom del dipòsit que
-fos una carpeta de fitxers prenia el nom d'una app i deixava una carpeta que la porta no presenta i que `apps remove` no vol
-esborrar) i la de la botiga **no tenia el `.old`** (una actualització que moria a l'última passa deixava la placa sense l'app vella
-i sense la nova). I només la del prompt deia al llançador que la llista havia canviat.
+Two chains were two rules that could disagree, and they did: the prompt's **did not ask for the manifest** (a name from
+the repository that was a folder of files took an app's name and left a folder that the door does not present and that
+`apps remove` will not delete) and the store's **did not have the `.old`** (an update that died on the last pass left the
+board without the old app and without the new one). And only the prompt's told the launcher that the list had changed.
 
-- **El que es perd**: la línia de l'estat ja no diu cada fitxer que arriba. La pàgina queda suspesa a l'`await` i no pot pintar mentre
-  la cadena camina; diu `installing <id>…` i després els números del que ha arribat (`files`, `folders`, `bytes`).
-- **El camí de sota es queda** per a una placa amb un nucli més vell que aquesta app (una botiga es pot instal·lar del dipòsit i
-  arrencar en un sistema d'abans): és el recorregut en Lua, i també té el `.old` des d'aquesta versió.
+- **What is lost**: the state line no longer says each file that arrives. The page is suspended at the `await` and cannot
+  draw while the chain walks; it says `installing <id>…` and then the numbers of what has arrived (`files`, `folders`,
+  `bytes`).
+- **The path below stays** for a board with a kernel older than this app (a store can be installed from the repository
+  and boot on an earlier system): it is the Lua route, and it also has the `.old` since this version.
 
-### La barra de la feina, i les claus mortes mentre dura (0.200.2)
+### The work bar, and the dead keys while it lasts (0.200.2)
 
-L'amo: *«Tens una barra de progrés per la instalació/desinstalar/actualitzar oi que si??? I mentre esperem: botons deshabilitats
-(install/uninstall/update) fins acabar el procés»*. Mentre una feina és pel mig la pàgina té una **`ui.progress`** de deu píxels:
-al peu de la llista (amb la línia de l'estat pujant els catorze que ocupa) i a la fitxa, just a sobre de la clau, que li deixa
-catorze píxels a la descripció.
+The owner: *"You have a progress bar for the installation/uninstall/update right??? And while we wait: buttons disabled
+(install/uninstall/update) until the process ends"*. While a job is in progress the page has a ten-pixel
+**`ui.progress`**: at the list's foot (with the state line climbing the fourteen it occupies) and on the sheet, just
+above the key, which leaves fourteen pixels to the description.
 
-- **El número és el que se sap i prou**: la cua del dipòsit sap quantes apps falten (`fet / total`), i una baixada d'una app no
-  sap quants fitxers li queden fins que les llistes de les carpetes arriben —allà la barra va amb **−1**, que en aquest sistema vol
-  dir «encara no ho sé»—. Una barra que s'inventa un percentatge és pitjor que una barra que diu que no ho sap (docs/30).
-- **Les claus no es premien mentre dura**: un control d'aquest sistema no té `disabled`, o sigui que el que marxa és la tinta i el
-  clic (`color = kDim` i sense `on_click`, i fora del recorregut del dial), el mateix parell que ja portava la fletxa de refresc.
-- **La barra hi és abans que la feina comenci**: el torn que instal·la es queda dins la crida, i una barra que apareix quan ja ha
-  acabat no és cap barra; per això la pàgina es torna a pintar amb `progress_` posat i després es fa la feina.
+- **The number is what is known and nothing more**: the repository's queue knows how many apps are missing (`done /
+  total`), and a download of one app does not know how many files it has left until the folder lists arrive —there the
+  bar goes with **−1**, which in this system means "I don't know yet"—. A bar that invents a percentage is worse than a
+  bar that says it does not know (docs/30).
+- **The keys cannot be pressed while it lasts**: a widget of this system has no `disabled`, so what leaves is the ink and
+  the click (`color = kDim` and no `on_click`, and out of the dial's traversal), the same pair the refresh arrow already
+  carried.
+- **The bar is there before the job starts**: the turn that installs stays inside the call, and a bar that appears when
+  it is already over is not a bar; that is why the page is drawn again with `progress_` set and then the job is done.
 
-## La cerca: una caixa de text amb la seva lupa
+## The search: a text box with its magnifying glass
 
-**La lupa és el glif de FontAwesome** (l'amo: *«no es veu, es massa fina, busca una bon icona de lupa a la font que tenim
-d'awesome»*): `res/marks.ttf` és **un sol glif** —el de la lupa, U+F002— escrit amb `tools/make_keys.py` en el byte `\1`, que
-és el que una app pot escriure en un text d'aquest sistema (un codepoint de la zona d'ús privat no cap en una cadena d'un byte)
-i dibuixat per `ui.label` amb `:font(marks_face)`. Un anell de dos píxels dibuixat a mà amb `circle` i `line` era un gargot en
-aquest vidre; el glif té el gruix de la família i s'escala sol. La caixa és un `ui.textbox` del sistema al seu costat.
+**The magnifying glass is the FontAwesome glyph** (the owner: *"it can't be seen, it's too thin, look for a good
+magnifying glass icon in the awesome font we have"*): `res/marks.ttf` is **a single glyph** —the magnifying glass,
+U+F002— written with `tools/make_keys.py` in the byte `\1`, which is what an app can write in a text of this system (a
+codepoint from the private use zone does not fit in a one-byte string) and drawn by `ui.label` with `:font(marks_face)`.
+A two-pixel ring drawn by hand with `circle` and `line` was a scribble on this screen; the glyph has the family's
+thickness and scales by itself. The box is a system `ui.textbox` beside it.
 
     python3 tools/make_keys.py --marks search=0x01 --family "lunokOS marks" --out apps/moonlight/res/marks.ttf
 
-Escriure-hi **redueix la llista** pel nom o per l'id i **sense que comptin les majúscules** —qui escriu `jelly` vol trobar
-`Jellyfin`—, i hi ha dues coses que no es fan:
+Writing in it **reduces the list** by name or by id and **without counting capitals** —whoever types `jelly` wants to
+find `Jellyfin`—, and there are two things that are not done:
 
-1. **La pàgina no es torna a fer mentre es tecleja.** La caixa té el focus del teclat i el cursor, i alliberar-la a cada lletra
-   seria perdre'ls i tornar a demanar el teclat. El que es refà és **la llista** i prou (`refilter`), i la caixa es queda on és.
-2. **Una resposta que arriba no refà les files que ja hi són.** `update_rows` **toca les etiquetes** —el nom, la versió, el
-   fons— i només torna a fer la llista si el que ha arribat no hi cabia, i encara així no a cada arribada: cada quatre i sempre
-   l'última. Una fila és una icona i una icona és una descodificació de PNG; quaranta-una apps demanades d'una en una haurien
-   estat tres-centes seixanta-nou descodificacions per ensenyar la mateixa llista (docs/75).
+1. **The page is not made again while typing.** The box has the keyboard focus and the cursor, and releasing it on every
+   letter would be losing them and asking for the keyboard again. What is remade is **the list** and nothing else
+   (`refilter`), and the box stays where it is.
+2. **A response that arrives does not remake the rows that are already there.** `update_rows` **touches the labels** —the
+   name, the version, the background— and only makes the list again if what has arrived did not fit, and even then not on
+   every arrival: every four and always the last one. A row is an icon and an icon is a PNG decoding; forty-one apps asked
+   for one by one would have been three hundred and sixty-nine decodings to show the same list (docs/75).
 
-## La fitxa
+## The sheet
 
-La icona gran, el nom, l'id i l'autor, les tres dades (`here`, `in the repository`, `boards`), **la descripció sencera partida
-en línies per l'app** —un manifest porta salts de línia i un `ui.text` d'una línia no els sap portar— i **un sol botó**:
+The big icon, the name, the id and the author, the three data (`here`, `in the repository`, `boards`), **the whole
+description split into lines by the app** —a manifest carries line breaks and a one-line `ui.text` does not know how to
+carry them— and **a single button**:
 
-Cinc dades i no tres (0.200.3, l'amo: *«falta el tamany del programa sencer (Mb/Kb/b) i la data de publicació (ctime del arxiu
-manifest.json)»*): `here`, `in the repository`, `boards`, **`size`** i **`published`**. La mida és la carpeta de l'app **de debò**
-—`store.footprint` la camina i suma el que el disc gasta, que no és el que un manifest promet— i la data surt de l'`mtime` del
-seu `manifest.json`. Una app que no hi és no té ni mida ni data i les dues línies diuen `-`, i una placa sense rellotge tampoc no
-en té: un zero vol dir «no ho sé» i no l'u de gener (docs/30, docs/70).
+Five data and not three (0.200.3, the owner: *"the size of the whole program is missing (Mb/Kb/b) and the publication
+date (ctime of the manifest.json file)"*): `here`, `in the repository`, `boards`, **`size`** and **`published`**. The size
+is the app's folder **for real** —`store.footprint` walks it and adds up what the disk spends, which is not what a
+manifest promises— and the date comes from the `mtime` of its `manifest.json`. An app that is not there has neither size
+nor date and both lines say `-`, and a board with no clock does not have it either: a zero means "I don't know" and not
+the first of January (docs/30, docs/70).
 
-**I la carpeta es busca on és i no on s'instal·la** (es va veure a l'emulador: la fitxa deia `size: -`): `apps_root()` contesta el
-volum on va una app **nova** —la targeta primer i la flash després—, i en una placa amb targeta això no és on són les apps. Una
-pregunta que només llegeix ha de demanar el disc del qual l'app va sortir, provant els dos i quedant-se el que contesta el nom.
+**And the folder is looked for where it is and not where it installs** (it was seen in the emulator: the sheet said
+`size: -`): `apps_root()` answers the volume where a **new** app goes —the card first and the flash afterwards—, and on a
+board with a card that is not where the apps are. A question that only reads has to ask the disk the app came from,
+trying both and keeping the one that answers the name.
 
-| El que hi ha | El botó |
+| What there is | The button |
 |---|---|
-| l'app no hi és | `Install` |
-| hi és i la del dipòsit és més nova | `Upgrade` |
-| hi és i és la mateixa, o **la d'aquí és més nova** | `Uninstall` |
-| és la botiga mateixa | cap: una app no es treu a si mateixa mentre corre |
+| the app is not there | `Install` |
+| it is there and the repository's is newer | `Upgrade` |
+| it is there and it is the same, or **the one here is newer** | `Uninstall` |
+| it is the store itself | none: an app does not remove itself while it runs |
 
-El botó deixa el que ha de fer a `asked` i **ho fa el bucle**, que és l'única banda on es pot esperar una descàrrega (docs/30,
-docs/85). Mentre baixa, la línia de sota diu cada fitxer.
+The button leaves what it has to do to `asked` and **the loop does it**, which is the only side where a download can be
+waited for (docs/30, docs/85). While it downloads, the line below says each file.
 
-**`Upgrade` vol dir pujar i no baixar** (i es va veure al vidre): la fitxa d'una app que és *newer here* oferia `Upgrade` cap a la
-versió vella del dipòsit. El botó només és `Upgrade` quan l'estat és `upgrade to X.Y.Z`; quan la d'aquí és més nova el que hi ha
-per fer és treure-la, i diu `Uninstall`.
+**`Upgrade` means going up and not down** (and it was seen on the screen): the sheet of an app that is *newer here*
+offered `Upgrade` towards the repository's old version. The button is only `Upgrade` when the state is `upgrade to
+X.Y.Z`; when the one here is newer what there is to do is remove it, and it says `Uninstall`.
 
-**La clau de treure porta la paperera dins** (0.200.0, l'amo: *«Al botó "Uninstall" de la vista detalls afegeix al botó una icona
-de paperera (dins, amb el label) i el títol títol dins el botó»*): `button.icon = 'trash'` amb `icon_side = 'left'`, que és la
-marca del sistema que la targeta i la fitxa comparteixen —dinou glifs a `tools/iconart.py` des d'aquesta versió, i la paperera
-és l'`U+F1F8`—, i el nucli li deixa un quadrat de l'alçada de la cara al costat i centra la paraula a la resta (docs/30, docs/45).
-Un botó amb la marca dibuixada per l'app hauria de girar també la tinta de la marca quan el dial hi cau a sobre, i això només
-ho sap fer el nucli.
+**The remove key carries the bin inside** (0.200.0, the owner: *"To the "Uninstall" button in the detail view add a bin
+icon to the button (inside, with the label) and the title title inside the button"*): `button.icon = 'trash'` with
+`icon_side = 'left'`, which is the system mark that the card and the sheet share —nineteen glyphs in `tools/iconart.py`
+since this version, and the bin is `U+F1F8`—, and the kernel leaves it a square of the face's height on the side and
+centres the word on the rest (docs/30, docs/45). A button with the mark drawn by the app would also have to turn the
+mark's ink when the dial falls on it, and only the kernel knows how to do that.
 
-**I les tres claus de la fitxa són tres tons i tres marques** (0.200.1, l'amo: *«Al botó Uninstall posa el color del botó en un
-to mes fosc, no el mateix color que els altres. El botó d'install que sigui mes claret i amb una icona de polze amunt»* i *«El
-botó Actualitzar, amb una icona d'actualitzar (no sé, fletxes amunt?)»*): `Install` es queda el paper (15) i el polze
-(`thumb`, l'`U+F164`), `Upgrade` baixa un graó (13) i porta dos xevrons apilats (`upgrade`, l'`U+F102`, el mateix pes del xevró
-de tornar), i `Uninstall` baixa fins al mig (9) amb la paperera —el to que el dit troba sense buscar-lo i que el dial no ha de
-ser el primer a oferir—. **La clau és alta** (82 px i no 64): la marca d'una clau és un quadrat de l'alçada de la **cara** i el
-dibuix es queda un cinquè del quadrat d'aire, o sigui que en una cara de seixanta el dibuix tocava la vora del botó i el que es
-veia era el requadre de la icona; amb setanta-vuit de cara hi ha vuit píxels d'aire a dalt i a baix i la icona es llegeix sola
-(docs/30, docs/45).
+**And the sheet's three keys are three tones and three marks** (0.200.1, the owner: *"On the Uninstall button put the
+button's colour in a darker tone, not the same colour as the others. The install button should be lighter and with a
+thumbs-up icon"* and *"The Update button, with an update icon (I don't know, arrows up?)"*): `Install` keeps the paper
+(15) and the thumb (`thumb`, `U+F164`), `Upgrade` goes down one step (13) and carries two stacked chevrons (`upgrade`,
+`U+F102`, the same weight as the back chevron), and `Uninstall` goes down to the middle (9) with the bin —the tone the
+finger finds without looking for it and which the dial should not be the first to offer—. **The key is tall** (82 px and
+not 64): a key's mark is a square of the **face**'s height and the drawing keeps a fifth of the square free, so with a
+face of sixty the drawing touched the button's border and what was seen was the icon's frame; with seventy-eight of face
+there are eight pixels of air at the top and at the bottom and the icon reads by itself (docs/30, docs/45).
 
-**I la descripció és una caixa de només lectura** (0.200.1, l'amo: *«La vista detall, caldrà posar la descripció dins una caixa
-de text de només lectura»*): `ui.textbox_multiline` amb `readonly` i `wrap`, sense vores (`framed = false`) i amb la cara del
-sistema a `kSmall`; **rep el lloc que deixen les dades i el botó**, o sigui que la fitxa d'una descripció de tres línies i la
-d'una de vint fan el mateix dibuix, i quan el text no hi cap **el cantó dret és la barra del desplaçament** i el dit el mou
-(el gest el fa el sistema i n'hi ha prou amb registrar-hi `on_swipe`). Abans era una pila de `ui.label` partides per l'app amb
-`ui.text_width`, que es menjaven la mitja línia de sota i no es podien moure (docs/30, docs/90).
+**And the description is a read-only box** (0.200.1, the owner: *"The detail view, we'll have to put the description
+inside a read-only text box"*): `ui.textbox_multiline` with `readonly` and `wrap`, no borders (`framed = false`) and with
+the system's face at `kSmall`; **it takes the place the data and the button leave**, so the sheet of a three-line
+description and that of a twenty-line one make the same drawing, and when the text does not fit **the right side is the
+scroll bar** and the finger moves it (the gesture is done by the system and it is enough to register `on_swipe`). Before
+it was a stack of `ui.label` split by the app with `ui.text_width`, which ate the half line below and could not be moved
+(docs/30, docs/90).
 
-**I treure una app es pregunta abans** (0.200.0, l'amo: *«Espero que aquest botò tingui modal "Are you sure?" amb els botons ben
-amples»*): la clau no fa `asked = 'remove'`, obre una **targeta del sistema** (`ui.dialog`, l'ample de la pàgina i cinc-cents
-d'alçada) amb el nom de l'app, el que se'n va —la carpeta, la memòria cau i les alarmes que va deixar a la cua— i el que es queda
-—`/data/<id>` i `/cfg/<id>`—, la nota `it can be installed again` en to fluix i **dues portes de setanta-un píxels** que es
-reparteixen l'ample. El dial comença a `Keep it` i no a `Uninstall`: la vora de tres (`emphasis = 1`) i l'anell (`choice = 1`) diuen
-el mateix, perquè treure una app no és el camí fàcil. El que la targeta accepta no s'executa dins del ganxo: deixa `asked = 'remove'`
-i el bucle tanca la targeta pintant la fitxa i després treu l'app (docs/30, docs/90).
+**And removing an app is asked first** (0.200.0, the owner: *"I hope this button has an "Are you sure?" modal with wide
+buttons"*): the key does not do `asked = 'remove'`, it opens a **system card** (`ui.dialog`, the page's width and five
+hundred of height) with the app's name, what leaves —the folder, the cache and the alarms it left in the queue— and what
+stays —`/data/<id>` and `/cfg/<id>`—, the note `it can be installed again` in a faint tone and **two doors of
+seventy-one pixels** that share the width. The dial starts at `Keep it` and not at `Uninstall`: the edge of three
+(`emphasis = 1`) and the ring (`choice = 1`) say the same, because removing an app is not the easy path. What the card
+accepts is not executed inside the hook: it leaves `asked = 'remove'` and the loop closes the card drawing the sheet and
+then removes the app (docs/30, docs/90).
 
-**I el text del manifest es passa per `store.plain`**: un manifest és UTF-8 i la cara del sistema és Latin-1, i la descripció de
-l'`about` sortia al vidre com `Back â€”or a pinchâ€”`. El que es pot tornar a Latin-1 es torna (`C2`/`C3` més un byte és un byte
-Latin-1: `·` és `C2 B7` en UTF-8 i `B7` al vidre), la puntuació que un manifest fa servir de debò es converteix en ASCII (el guió
-llarg en `--`, les cometes llises en `"`, l'el·lipsi en `...`) i la resta es treu en lloc de dibuixar-hi tres caixes (docs/30,
-docs/45).
+**And the manifest's text goes through `store.plain`**: a manifest is UTF-8 and the system's face is Latin-1, and the
+`about` description came out on the screen as `Back â€”or a pinchâ€”`. What can be turned back to Latin-1 is turned
+(`C2`/`C3` plus a byte is one Latin-1 byte: `·` is `C2 B7` in UTF-8 and `B7` on the screen), the punctuation a manifest
+really uses is converted to ASCII (the long dash to `--`, the typographic quotes to `"`, the ellipsis to `...`) and the
+rest is removed instead of drawing three boxes (docs/30, docs/45).
+## An app arrives whole or it does not arrive
 
-## Una app arriba sencera o no arriba
+The same rule as `repo install`:
 
-La mateixa regla que `repo install`:
+1. the files go to **`<disk>/apps/.moonlight/<id>/`**, where `<disk>` is the volume where the apps live
+   (`sys.settings().unit`: `/sd/apps` or `/littlefs/apps`) —a folder that the launcher sees as a folder with no manifest
+   and therefore as nothing—;
+2. when the last file is there, **the manifest is the last door**: a folder of files with no `manifest.json` is not an app
+   and takes no name;
+3. the old folder leaves and the work one is renamed to `/apps/<id>`.
 
-1. els fitxers van a **`<disc>/apps/.moonlight/<id>/`**, on `<disc>` és el volum on viuen les apps (`sys.settings().unit`:
-   `/sd/apps` o `/littlefs/apps`) —una carpeta que el llançador veu com una carpeta sense manifest i per tant com res—;
-2. quan l'últim fitxer hi és, **el manifest és l'última porta**: una carpeta de fitxers sense `manifest.json` no és una app i no
-   pren cap nom;
-3. la carpeta vella marxa i la de feina es renombra a `/apps/<id>`.
+**And this took a while to find** (0.200.0, with the board's log saying `a file of the app did not come: banner.lua
+(E_UNAVAIL)`): `/apps` **is not a folder, it is a door** —`vfs::resolve` answers one of its names with the disk that
+already has that name—, and a folder that does not exist yet is answered by nobody. Writing there with `http.download`
+ends with `E_UNAVAIL` ("the place the page was to go is not on this board"), and it is not a permissions problem: the
+prompt's `repo install` command does not write there either, it writes to **`/sd/apps/.<id>.install`**. The store does
+the same, and that is why the work is done on the volume and the name is taken with an `fs.rename`. The same log, before,
+said only `a file of the app did not come` without saying why: now each failure carries the code (`HTTP 404`, `the file
+came empty`, `E_UNAVAIL`), and a file that was there is removed before downloading it (the owner: *"In case of
+installing or updating you have permission to delete pre-existing files"*).
 
-**I això va costar una estona de trobar** (0.200.0, amb el registre de la placa dient `a file of the app did not come:
-banner.lua (E_UNAVAIL)`): `/apps` **no és una carpeta, és una porta** —`vfs::resolve` contesta un nom seu amb el disc que ja
-té aquell nom—, i una carpeta que encara no existeix no la contesta ningú. Escriure-hi amb `http.download` acaba amb
-`E_UNAVAIL` («the place the page was to go is not on this board»), i no és cap problema de permisos: la comanda `repo install`
-del prompt tampoc no hi escriu, escriu a **`/sd/apps/.<id>.install`**. La botiga fa el mateix, i per això la feina es fa al
-volum i el nom es pren amb un `fs.rename`. El mateix registre, abans, deia només `a file of the app did not come` sense dir
-per què: ara cada fallada porta el codi (`HTTP 404`, `the file came empty`, `E_UNAVAIL`), i un fitxer que hi era es treu
-abans de baixar-lo (l'amo: *«En cas de instalar o actualitzar tens permís per esborrar fitxers preexistents»*).
+**And what is emptied is a short list of paths** (0.200.0): `store.drop` is the only function of the store that deletes
+files, and a path made with an empty name —`<disk>/apps/` **is the door** and not a folder— would have walked every app on
+the board and emptied them one by one. Now `drop` only accepts `<disk>/apps/<id>` and `<disk>/apps/.moonlight/<id>`, and
+refuses the rest of the paths with a `false` without touching anything.
 
-**I el que es buida és una llista curta de camins** (0.200.0): `store.drop` és l'única funció de la botiga que esborra fitxers,
-i un camí fet amb un nom buit —`<disc>/apps/` **és la porta** i no una carpeta— hauria recorregut cada app de la placa i les
-hauria buidades una per una. Ara `drop` només accepta `<disc>/apps/<id>` i `<disc>/apps/.moonlight/<id>`, i la resta de camins
-els refusa amb un `false` sense tocar res.
+A chain that dies halfway leaves **the previous app intact** and throws away the work folder. Removing an app is
+**`admin.uninstall`** —the folder, the alarms in the queue, the session cache and the list of apps' generation—, and what
+is not touched is `/data/<id>` and `/cfg/<id>`, which are the person's (docs/30, docs/70).
 
-Una cadena que mor a mig camí deixa **l'app de davant intacta** i llença la carpeta de feina. Treure una app és
-**`admin.uninstall`** —la carpeta, les alarmes de la cua, la memòria cau de sessions i la generació de la llista d'apps—, i el
-que no es toca són `/data/<id>` i `/cfg/<id>`, que són de la persona (docs/30, docs/70).
+## The queue: one app per turn
 
-## La cua: una app per torn
+A download is a wait and a wait inside a hook cannot be done: `Refresh` **asks for the listing, fills the queue and
+returns**, and each turn of the loop downloads **one** app (the manifest and its icon) and says what is left on the line
+below (`40 left · 2048`). Forty-one apps are forty-one one-second turns and the page can be touched while that happens.
+**The first time it opens, if nothing is known about the repository, the store asks by itself**: an empty page waiting for
+a button is a page that does not say what to do.
 
-Una descàrrega és una espera i una espera dins d'un ganxo no es pot fer: `Refresh` **demana el llistat, omple la cua i torna**,
-i cada torn del bucle baixa **una** app (el manifest i la seva icona) i diu què queda a la línia de sota (`40 left · 2048`).
-Quaranta-una apps són quaranta-un torns d'un segon i la pàgina es pot tocar mentre això passa. **La primera vegada que s'obre,
-si no se sap res del dipòsit, la botiga es pregunta tota sola**: una pàgina buida que espera un botó és una pàgina que no diu
-què fer.
+## The icon: the moon and its steps
 
-## La icona: la lluna i els seus passos
+**`tools/make_moonlight_icon.py` draws it**, which writes each version to `res/icon/` and the master to
+`res/icon-source.png`; `tools/make_icon.py` downloads it to the 94 icon that the manifest names. The master and the
+versions live in `res/` because the owner asked for it (*"Keep the master and if possible the steps you have done and all
+the versions we have made in res/"*) and because an icon without the recipe is an image that nobody can make again: the
+folder says the greys, the rotation, what was tried and why it was discarded (the detail is in `res/icon/passos.txt`, and
+the summary is here).
 
-**La dibuixa `tools/make_moonlight_icon.py`**, que escriu cada versió a `res/icon/` i el mestre a
-`res/icon-source.png`; `tools/make_icon.py` el baixa a la icona de 94 que el manifest nomena. El mestre i les versions
-viuen a `res/` perquè l'amo ho va demanar (*«Guarda el master i si pot ser els passos que has fet i totes les versions que
-hem fet a res/»*) i perquè una icona sense la recepta és una imatge que ningú no pot tornar a fer: la carpeta diu els
-grisos, el gir, què es va provar i per què es va descartar (el detall és a `res/icon/passos.txt`, i el resum és aquí).
+- **The four tones come from the project's drawings**, measured on their masters: 68 the ink, 170 the shadow, 221 the
+  light grey of the fills and 255 the paper. With these four a drawing has volume without any gradient (docs/45).
+- **Nothing pierced**: the craters are greys with their own shadow and not white holes —the owner: *"I meant using grey
+  colour and shadows.... Not that you pierced the drawing xD"*.
+- **The moon is turned 30 degrees and upwards**: with the turn downwards the lit side looks at the ground and the figure
+  seems to be falling (*"that way it seems to fall"*); upwards it seems to be rising.
+- **The clouds go in front**: six lobes, flat base, ink outline and two bands of shadow, covering the moon's belly. The
+  cloud the owner brought (`0-nuvol.png`) is in the folder as a piece of one of the tried versions, not as the final
+  drawing.
+- **The steps that travel with the app go at 224 and in `LA`**: they are a record and not the drawing that is edited, and
+  the whole folder is one hundred and forty kilobytes instead of three hundred.
 
-- **Els quatre tons surten dels dibuixos del projecte**, mesurats als seus mestres: 68 la tinta, 170 l'ombra, 221 el gris
-  clar dels farciments i 255 el paper. Amb aquests quatre un dibuix té volum sense cap degradat (docs/45).
-- **Res foradat**: els cràters són grisos amb la seva pròpia ombra i no forats blancs —l'amo: *«Em referia a usar color gris
-  i ombres.... No a que foradessis el dibuix xD»*.
-- **La lluna va girada 30 graus i cap amunt**: amb el gir cap avall el cantó de la llum mira a terra i la figura sembla que
-  caigui (*«així sembla que cau»*); cap amunt sembla que surti.
-- **Els núvols van davant**: sis lòbuls, base plana, contorn de tinta i dues bandes d'ombra, tapant la panxa de la lluna. El
-  núvol que l'amo va portar (`0-nuvol.png`) és a la carpeta com a peça d'una de les versions provades, no com a dibuix final.
-- **Els passos que viatgen amb l'app van a 224 i en `LA`**: són un record i no el dibuix que s'edita, i la carpeta sencera
-  fa cent quaranta kilobytes en lloc de tres-cents.
+## What it still does not do
 
-## El que encara no fa
-
-- **No mira les dependències ni les plaques**: instal·la el que el dipòsit té i prou, i una app que aquesta placa no pot córrer
-  es veu a la llista i s'hi instal·la igualment —el filtre de `works_here` és de la porta, no del manifest.
-- **No pot actualitzar-se a si mateixa**: una app que es renombra mentre corre és una pàgina que desapareix a mig dibuix, i per
-  això `install` i `uninstall` de `moonlight` es refusen. El dia que la botiga canviï, es copia des del prompt.
-- **No firma res**: el que arriba és el que hi ha a la branca `main` d'aquest dipòsit i la confiança és la de github.
+- **It does not look at the dependencies or the boards**: it installs what the repository has and nothing else, and an app
+  that this board cannot run is seen in the list and is installed anyway —the filter of `works_here` is the door's, not
+  the manifest's.
+- **It cannot update itself**: an app that is renamed while it runs is a page that disappears halfway through a drawing,
+  and that is why `install` and `uninstall` of `moonlight` are refused. The day the store changes, it is copied from the
+  prompt.
+- **It signs nothing**: what arrives is what is on the `main` branch of this repository and the trust is github's.

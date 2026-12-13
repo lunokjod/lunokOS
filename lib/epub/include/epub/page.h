@@ -73,6 +73,10 @@ struct Item {
   uint8_t face = kFaceBody;
   uint8_t scale = 0;
   uint8_t ink = 0;  // `InkBit`
+  // **The door this word goes to** (1.1.82, docs/46 C22): the href of the `<a>` it is inside, as an offset into the pool of
+  // the page's words —the same pool the words live in, so a link costs no memory of its own— and `-1` when it is nowhere. It is what
+  // makes a finger on a word of a note able to open it (docs/46, C22).
+  int16_t link = -1;
 };
 
 // **The blocks a caller gives the page** —the list of items and the pool of the words— and nothing else: the
@@ -93,10 +97,10 @@ struct Result {
   bool has_picture = false;
   int32_t next = 0;
   int32_t used = 0;
-  // **El començament de les últimes línies** (1.1.48, docs/46 C20): the byte of the first word of the last `Style::overlap`
+  // **The beginning of the last lines** (1.1.48, docs/46 C20): the byte of the first word of the last `Style::overlap`
   // lines of the page, which is where the page after this one starts when a reader repeats the tail of the one before it so
-  // the thread is not lost (`-1` when no overlap was asked for). És el solapament de la pàgina i no un número de pàgina: el
-  // que es repeteix és el tros de text i no una caixa de píxels (docs/46).
+  // the thread is not lost (`-1` when no overlap was asked for). It is the overlap of the page and not a page number: what
+  // repeats is the piece of text and not a box of pixels (docs/46).
   int32_t overlap = -1;
 };
 
@@ -108,8 +112,8 @@ struct Style {
   uint8_t small_scale = 3;
   // The inset of a `blockquote`, a `figure` and a `dd`, in pixels: one finger of air, which is the paper's.
   int16_t indent = 24;
-  // **Quantes línies del final es repeteixen a la pàgina següent** (1.1.48, docs/46 C20): zero és cap, i és el que fa una
-  // pàgina que només es mira. El número el tria el lector i la pàgina només diu on comencen (`Result::overlap`).
+  // **How many lines of the end repeat on the next page** (1.1.48, docs/46 C20): zero is none, and it is what a
+  // page that only looks makes. The number is chosen by the reader and the page only says where they begin (`Result::overlap`).
   int16_t overlap = 0;
 };
 
@@ -143,7 +147,7 @@ const int16_t kProbeTokens = 4000;
 // False only when a page cannot be composed at all —a sheet with no room, or a box of less than sixteen pixels
 // in either direction—: then the caller has nothing to show and must not paint.
 bool layout(Tokens& tokens, int32_t width, int32_t height, const Style& style, const Metrics& metrics,
-            const Pictures* pictures, const Sheet& sheet, Result& result);
+            const Pictures* pictures, const Css* css, const Sheet& sheet, Result& result);
 
 }  // namespace epub
 

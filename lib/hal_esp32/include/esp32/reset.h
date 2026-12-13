@@ -1,10 +1,10 @@
-// **Per què s'ha reiniciat el xip** (0.190.68), que només ell sap i que cap placa pot endevinar
-// amb una marca desada.
+// **Why the chip has restarted** (0.190.68), which only it knows and which no board can guess
+// with a saved mark.
 //
-// Un ESP32 arrenca de maneres molt diferents i no totes volen dir el mateix: el corrent que
-// arriba per primer cop, el despert d'un son profund, un reinici demanat pel sistema, un
-// pànic, una caiguda de tensió. `esp_reset_reason()` ho respon i el firmware no hauria
-// d'endevinar-ho: el que en surt és el que fa que una arrencada es pugui dir (docs/50,
+// An ESP32 boots in very different ways and not all of them mean the same thing: the current that
+// arrives for the first time, the wake from a deep sleep, a restart asked for by the system, a
+// panic, a voltage drop. `esp_reset_reason()` answers it and the firmware should not have
+// to guess it: what comes out of it is what makes a boot nameable (docs/50,
 // docs/60, docs/85).
 #ifndef LUNOK_ESP32_RESET_H
 #define LUNOK_ESP32_RESET_H

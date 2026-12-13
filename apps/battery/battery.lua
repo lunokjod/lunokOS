@@ -1,78 +1,78 @@
--- battery: **la bateria de les últimes hores, en un gràfic** (0.189.144, portada de `data/app/Battery` del projecte del
--- paper). The paper project wrote it with three decisions that this port keeps whole (its README §10.4): **the sample is
+-- battery: **the battery of the last hours, in a chart** (0.189.144, a port of `data/app/Battery` of the paper
+-- project). The paper project wrote it with three decisions that this port keeps whole (its README §10.4): **the sample is
 -- taken by an ALARM** —the only way the system calls an app that is not in front—, **the data is in a FILE** —the RAM goes
 -- off— and **no prediction is made**: the page says what the battery did and not what it will do.
 --
--- El que canvia respecte de l'original és el que el sistema ja té: la pàgina és un `ui.label` i tres `ui.button` i el
--- gràfic és **un control del sistema** (`ui.chart`, nou aquí perquè el gràfic del paper era un dibuix de l'app), i el
--- registre viu a la carpeta de l'app (`fs.data`) en lloc d'una unitat triada a mà.
+-- What changes from the original is what the system already has: the page is one `ui.label` and three `ui.button` and the
+-- chart is **a control of the system** (`ui.chart`, new here because the paper's chart was a drawing of the app), and the
+-- log lives in the folder of the app (`fs.data`) instead of a drive chosen by hand.
 --
--- **Les portes que fa servir**: `power.battery` (el número d'ara), `time.date` (l'hora de la mostra), `fs.data`/`fs.read`/
--- `fs.write` (el registre i la preferència), `alarm.at` (una mostra cada deu minuts), `sys.session` (la forma de la vista) i
--- `ui.*` (la pàgina). Cap d'elles no és nova.
+-- **The doors it uses**: `power.battery` (the number now), `time.date` (the hour of the sample), `fs.data`/`fs.read`/
+-- `fs.write` (the log and the preference), `alarm.at` (a sample every ten minutes), `sys.session` (the shape of the view) and
+-- `ui.*` (the page). None of them is new.
 --
--- **El que és una preferència i el que és forma**: la finestra triada (1, 6 o 24 hores) és una decisió de la persona i va al
--- fitxer de l'app; el cercle del dial, que és on era la persona, va a la sessió `state` (docs/30, docs/45 §5 bis).
+-- **What is a preference and what is shape**: the window chosen (1, 6 or 24 hours) is a decision of the person and goes to the
+-- file of the app; the ring of the dial, which is where the person was, goes to the `state` session (docs/30, docs/45 §5 bis).
 
-local kLayout = 'v1'          -- puja quan un control canvia de nom o la pàgina canvia de forma
--- **La pàgina es rentja amb setze nivells i sense parpelleig** (0.189.144): el gràfic és una línia que es torna a fer
--- sencera cada cop, i un `du` deixa el fantasma de la línia d'abans —la mateixa lliçó que el projecte del paper va apuntar
--- del seu gràfic: el dibuix es repinta amb setze grisos i no amb la passada barata— (docs/50, docs/90).
+local kLayout = 'v1'          -- raise it when a control changes its name or the page changes its shape
+-- **The page is washed with sixteen levels and without a blink** (0.189.144): the chart is a line that is made again
+-- whole every time, and a `du` leaves the ghost of the line before it —the same lesson the paper project wrote down
+-- about its chart: the drawing is repainted with sixteen greys and not with the cheap pass— (docs/50, docs/90).
 local kPageMode = 'gld16'
 
 local MARGIN = 20
 local GAP = 14
-local BIG_H = 96              -- el percentatge, que és el número de la pàgina
-local DETAIL_H = 32           -- els volts i el cable, a sota
-local LEGEND_H = 34           -- la frase de la finestra
-local NOTE_H = 66             -- dues ratlles: el peu i el que no s'ha pogut fer
-local ROW_H = 63              -- la fila dels tres botons
+local BIG_H = 96              -- the percentage, which is the number of the page
+local DETAIL_H = 32           -- the volts and the cable, below
+local LEGEND_H = 34           -- the sentence of the window
+local NOTE_H = 66             -- two lines: the foot and what could not be done
+local ROW_H = 63              -- the row of the three buttons
 
--- **Una mostra cada deu minuts**, que és el que el projecte del paper va triar (docs/60): the battery of a board moves
+-- **A sample every ten minutes**, which is what the paper project chose (docs/60): the battery of a board moves
 -- about a percent every half hour, and a sample a minute would be a log of paper.
 local kSampleMs = 10 * 60 * 1000
 local kSampleMinutes = 10
 
--- **Vint-i-quatre hores a deu minuts són cent quaranta-quatre mostres**, i el gràfic en dibuixa quaranta-vuit: el registre
--- guarda el dia sencer i la finestra que s'ensenya se'n queda una de cada tres quan cal. El sostre és el del registre i no
--- el del control, perquè una finestra de vint-i-quatre hores amb quaranta-vuit mostres és mitja hora per mostra.
+-- **Twenty-four hours at ten minutes are a hundred and forty-four samples**, and the chart draws forty-eight: the log
+-- keeps the whole day and the window shown takes one of every three when it has to. The ceiling is the log's and not
+-- the control's, because a window of twenty-four hours with forty-eight samples is half an hour a sample.
 local kMostSamples = 144
 local kChartSamples = 48
 
--- Les tres finestres, dites en hores, i el nom de cada botó.
+-- The three windows, said in hours, and the name of each button.
 local Ranges = { 1, 6, 24 }
 
--- **El llindar d'aquesta app és nou per cent** i no el del sistema: el que apaga la placa és un altre número (docs/60), i
--- l'avis d'aquí és el d'una pàgina que mira el que ha passat, no el d'un sistema que s'ha de protegir.
+-- **The threshold of this app is nine percent** and not the system's: what turns the board off is another number (docs/60), and
+-- the warning here is that of a page that looks at what happened, not that of a system that has to protect itself.
 local kLowPct = 9
 
-local kLog = 'samples.txt'    -- a `fs.data()`, que és la carpeta d'aquesta app
+local kLog = 'samples.txt'    -- in `fs.data()`, which is the folder of this app
 local kPrefs = 'settings.txt'
 
--- La finestra que s'ensenya, per índex de `Ranges`; la sisena hora és la de sortida, com a l'original.
+-- The window shown, by index of `Ranges`; the six hours is the one on open, as in the original.
 local range = 2
 
--- El registre, de la mostra més vella a la més nova: `{t=minuts del dia o -1, p=percentatge}`. Dues llistes de taules
--- serien el doble de memòria per als mateixos números, i una mostra és una taula de dues claus.
+-- The log, from the oldest sample to the newest: `{t=minutes of the day or -1, p=percentage}`. Two lists of tables
+-- would be twice the memory for the same numbers, and a sample is a table of two keys.
 local samples = {}
 
-local trouble = ''            -- el que no s'ha pogut llegir o desar
-local armed = nil             -- l'alarma que porta les mostres
+local trouble = ''            -- what could not be read or saved
+local armed = nil             -- the alarm that carries the samples
 
 local shape = { focus = nil }
 local session = nil
-local named = {}              -- el nom de cada botó, per la sessió
+local named = {}              -- the name of each button, for the session
 
 local wid, hei = 0, 0
 local big, detail, chart, legend, note, note2
 local buttons = {}
 
--- ---------------------------------------------------------------- la carpeta de l'app
+-- ---------------------------------------------------------------- the folder of the app
 
 local function my_folder()
   local ok, folder = pcall(fs.data)
   if not ok or type(folder) ~= 'string' or folder == '' then return nil end
-  pcall(fs.mkdir, folder)     -- ja hi és gairebé sempre, i un error d'aquí no és res
+  pcall(fs.mkdir, folder)     -- it is almost always there already, and an error from here is nothing
   return folder
 end
 
@@ -82,7 +82,7 @@ local function my_file(name)
   return folder .. '/' .. name
 end
 
--- ---------------------------------------------------------------- la sessió `state`
+-- ---------------------------------------------------------------- the `state` session
 
 local function the_state()
   if session == nil then
@@ -100,7 +100,7 @@ local function save_state()
   block:write(0, table.concat(lines, '\n'))
 end
 
--- **El bloc es llegeix sencer i s'acaba a la primera marca de zero** (0.189.52): the block is a kilobyte and what was
+-- **The block is read whole and it ends at the first zero mark** (0.189.52): the block is a kilobyte and what was
 -- written is shorter, so what comes after is the zero the kernel made it with —and the zero of the page that was longer
 -- before—, and a line with zeros behind it is not a value (docs/30, docs/45 §5 bis).
 local function load_state()
@@ -124,7 +124,7 @@ local function load_state()
   return was
 end
 
--- ---------------------------------------------------------------- la preferència
+-- ---------------------------------------------------------------- the preference
 
 local function read_range()
   local path = my_file(kPrefs)
@@ -138,20 +138,20 @@ end
 local function write_range()
   local path = my_file(kPrefs)
   if path == nil then return end
-  -- **`fs.write` torna els bytes i no un booleà** (docs/30): a `pcall` li és igual que la porta respongui `nil, error`, i
-  -- una preferència que no s'ha pogut desar no és cap drama; el que no es pot fer és dir que sí.
+  -- **`fs.write` returns the bytes and not a boolean** (docs/30): a `pcall` does not care whether the door answers `nil, error`, and
+  -- a preference that could not be saved is no drama; what must not be done is to say yes.
   fs.write(path, string.format('range=%d\n', range))
 end
 
--- ---------------------------------------------------------------- el registre
+-- ---------------------------------------------------------------- the log
 
--- **Una mostra és una línia `minuts,percentatge`**, i el minut és **-1 quan aquesta placa no té rellotge**: the paper
+-- **A sample is a line `minutes,percentage`**, and the minute is **-1 when this board has no clock**: the paper
 -- project wrote the same shape and this is the one a person can read with `cat` if the app ever goes wrong (docs/30).
 local function read_log()
   samples = {}
   local path = my_file(kLog)
   if path == nil then return end
-  -- **Un fitxer que no hi és no és un error**: és la primera vegada d'aquest registre (docs/30).
+  -- **A file that is not there is not an error**: it is the first time of this log (docs/30).
   local text, why = fs.read(path)
   if type(text) ~= 'string' then
     local code = type(why) == 'table' and why.code or nil
@@ -182,8 +182,8 @@ local function write_log()
   for _, one in ipairs(samples) do
     text = text .. one.t .. ',' .. one.p .. '\n'
   end
-  -- **La resposta és el que diu si s'ha escrit**: `fs.write` torna els bytes o `nil, error`, i un `pcall` sol no ho veu
-  -- (docs/30). Una pàgina que diu que ha desat quan no ho ha fet és pitjor que una que no desa.
+  -- **The answer is what says whether it was written**: `fs.write` returns the bytes or `nil, error`, and a lone `pcall` does not see it
+  -- (docs/30). A page that says it saved when it did not is worse than one that does not save.
   local written, why = fs.write(path, text)
   if type(written) ~= 'number' then
     trouble = 'The log could not be saved: ' .. tostring(why and why.code or why or 'no room')
@@ -193,38 +193,38 @@ local function write_log()
   return true
 end
 
--- ---------------------------------------------------------------- el que la placa diu d'ara
+-- ---------------------------------------------------------------- what the board says now
 
 local function now_of_the_board()
   local ok, battery = pcall(power.battery)
   if not ok or type(battery) ~= 'table' then return nil end
   if type(battery.pct) ~= 'number' or battery.pct < 0 then return nil end
-  -- **L'hora de la mostra és el minut del dia**, i **-1 si el rellotge no respon**: una placa sense hora no pot ordenar el
-  -- seu registre i la pàgina ho ha de dir en lloc d'inventar-se un eix (docs/60).
+  -- **The hour of the sample is the minute of the day**, and **-1 if the clock does not answer**: a board with no hour cannot order
+  -- its log and the page has to say so instead of inventing an axis (docs/60).
   local t = -1
   local today = time.date()
   if today ~= nil then t = today.hour * 60 + today.min end
-  -- **I el que el comptador de coulombs sap de més** (0.190.155, l'amo: *«Mira els exemples de batería (es el hardware que tenim?)
-  -- ... Si ens serveixen, afegeix la informació a l'app battery»*): the BQ27220 of this board counts coulombs, o sigui que també diu
-  -- el corrent que entra o surt de la cel·la i la càrrega que hi queda. Una placa amb un divisor en un ADC no té aquests camps i
-  -- la pàgina no els troba (`nil`), que és el que ha de fer una pàgina que no sap si el seu número és cert (docs/30, docs/50).
+  -- **And what the coulomb counter knows on top of that** (0.190.155, the owner: *«Look at the battery examples (is it the hardware we have?)
+  -- ... If they are of use, add the information to the battery app»*): the BQ27220 of this board counts coulombs, so it also says
+  -- the current that goes in or out of the cell and the charge that is left in it. A board with a divider on an ADC has no such fields and
+  -- the page does not find them (`nil`), which is what a page that does not know whether its number is true must do (docs/30, docs/50).
   return t, battery.pct, battery.mv, battery.charging, battery.ma, battery.mah, battery.mah_full
 end
 
--- **El rellotge que porta les mostres** (0.190.153, l'amo: *«Afegeix l'informació a l'app Battery»*). The alarm that takes a
+-- **The clock that carries the samples** (0.190.153, the owner: *«Add the information to the Battery app»*). The alarm that takes a
 -- sample every ten minutes is worth exactly what the clock that keeps it is worth: a board whose chip is holding the hour
 -- samples with the board powered off, and one whose chip lost its cell —or has none— only samples while somebody is using it.
--- `time.caps()` ja ho deia i no ho mirava ningú, o sigui que el gràfic podia quedar pla i semblar una bateria quieta.
--- **El model el dona la placa** (`chip`: "PCF8563" aquí, "BM8563" al Paper, buit on no n'hi ha) i **l'estat el xip** (`cell`:
--- "ok", "lost", "silent" o "none"), que és la diferència entre canviar una pila i buscar un cable (docs/30, docs/50, docs/60).
+-- `time.caps()` already said it and nobody looked at it, so the chart could stay flat and look like a quiet battery.
+-- **The model is given by the board** (`chip`: "PCF8563" here, "BM8563" on the Paper, empty where there is none) and **the state by the chip** (`cell`:
+-- "ok", "lost", "silent" or "none"), which is the difference between changing a cell and looking for a cable (docs/30, docs/50, docs/60).
 local function clock_of_the_board()
   local ok, one = pcall(time.caps)
   if not ok or type(one) ~= 'table' then return nil end
   return one
 end
 
--- **Una mostra per minut com a molt**: dues lectures dins del mateix minut són la mateixa mostra, i el rellotge és el que
--- ho diu. Sense rellotge, una de cada crida, que és el que l'original feia.
+-- **One sample a minute at most**: two readings inside the same minute are the same sample, and the clock is what
+-- says so. With no clock, one per call, which is what the original did.
 local function record()
   local t, percent = now_of_the_board()
   if percent == nil then return false end
@@ -234,16 +234,16 @@ local function record()
   while #samples > kMostSamples do table.remove(samples, 1) end
   trouble = ''
   write_log()
-  -- **Cada mostra deixa una línia al registre del sistema**: it is what a person reads when the page says something that does
+  -- **Every sample leaves a line in the log of the system**: it is what a person reads when the page says something that does
   -- not look right, and what a case of the suite measures (docs/30, docs/85).
   console.print(string.format('battery: sample %d%% at %s', percent,
                               (t >= 0) and string.format('%02d:%02d', t // 60, t % 60) or 'no clock'))
   return true
 end
 
--- ---------------------------------------------------------------- les finestres
+-- ---------------------------------------------------------------- the windows
 
--- **La finestra triada, en mostres**: the ones of the last N hours when the clock is known, and the last N times ten
+-- **The window chosen, in samples**: the ones of the last N hours when the clock is known, and the last N times ten
 -- minutes when it is not —a board with no clock still knows how often the alarm comes—.
 local function window_of(index)
   local n = #samples
@@ -259,7 +259,7 @@ local function window_of(index)
   return first, n
 end
 
--- **Una mostra de cada tantes quan la finestra no en cap**: the chart holds forty-eight and a day of samples is a hundred
+-- **One sample of every so many when the window does not hold them**: the chart holds forty-eight and a day of samples is a hundred
 -- and forty-four, so the window is thinned evenly and the last sample is always the last one. A chart that dropped the
 -- newest sample would say the battery stopped an hour ago (docs/90).
 local function thin(first, last)
@@ -268,7 +268,7 @@ local function thin(first, last)
   return first, last, math.ceil(count / kChartSamples)
 end
 
--- **Els minuts han de pujar perquè el registre sigui una línia del temps**: a clock that was set from the network or a page
+-- **The minutes have to go up for the log to be a timeline**: a clock that was set from the network or a page
 -- that crossed the hour of summer can put a sample behind the one before it, and a chart that draws that as a timeline is a
 -- chart that says the battery went backwards. From the first sample that breaks it the window has **no clock** and the page
 -- says so, which is the rule the paper project followed with a sample of its own (docs/60).
@@ -296,12 +296,12 @@ local function trend_of(first, last)
   return (b.p - a.p) * 60 / minutes
 end
 
--- **La frase de la finestra diu la finestra de debò**: with a log of two hours the page says "Last 2 h" and not "Last 6 h",
--- perquè un sostre que sembla una mesura és una mentida (the rule the paper project wrote for this line).
+-- **The sentence of the window says the window for real**: with a log of two hours the page says "Last 2 h" and not "Last 6 h",
+-- because a ceiling that looks like a measurement is a lie (the rule the paper project wrote for this line).
 local function legend_text(first, last)
   local n = last - first + 1
   if n <= 0 then return 'No samples yet.' end
-  -- **Una mostra no és una tendència**: one sample says where the battery is and nothing about where it goes, and a page
+  -- **One sample is not a trend**: one sample says where the battery is and nothing about where it goes, and a page
   -- that wrote "steady" would be inventing a measurement (the rule the paper project wrote for this line).
   if n < 2 then return 'One sample so far.' end
   local a, b = samples[first], samples[last]
@@ -311,7 +311,7 @@ local function legend_text(first, last)
   if trend ~= nil and trend > 0.2 then how = string.format('+%.1f %%/h', trend) end
   if trend ~= nil and trend < -0.2 then how = string.format('%.1f %%/h', trend) end
   if not with_clock then return string.format('%d samples, no clock, %s', n, how) end
-  -- **La finestra que es diu és la que hi ha**, no la que s'ha triat: a log of two hours says "Last 2 h" and not "Last 6 h"
+  -- **The window said is the one there is**, not the one chosen: a log of two hours says "Last 2 h" and not "Last 6 h"
   -- (the paper project's rule for this line).
   local minutes = b.t - a.t
   local window
@@ -325,11 +325,11 @@ local function legend_text(first, last)
   return string.format('%s: %d samples, %s', window, n, how)
 end
 
--- ---------------------------------------------------------------- la pàgina
+-- ---------------------------------------------------------------- the page
 
 local function collect()
   local first, last, every = thin(window_of(range))
-  -- **Sense línia del temps el gràfic no en dibuixa cap**: the samples go one after the other and the axis says "no clock",
+  -- **With no timeline the chart draws none**: the samples go one after the other and the axis says "no clock",
   -- which is what the control does when its minutes are negative (docs/30).
   local ordered = timeline(first, last)
   local values, times = {}, {}
@@ -337,7 +337,7 @@ local function collect()
     values[#values + 1] = samples[i].p
     times[#times + 1] = ordered and samples[i].t or -1
   end
-  -- **L'última mostra hi és sempre**: the thinning must not lose where the history arrives.
+  -- **The last sample is always there**: the thinning must not lose where the history arrives.
   if #values > 0 and (last - first) % every ~= 0 then
     values[#values + 1] = samples[last].p
     times[#times + 1] = ordered and samples[last].t or -1
@@ -353,9 +353,9 @@ local function refresh()
   if detail ~= nil then
     local words = ''
     if mv ~= nil and mv > 0 then words = string.format('%.3f V', mv / 1000) end
-    -- **El corrent, amb el seu signe** (0.190.155): el que entra i el que surt són el mateix número amb dos signes, i és el que
-    -- explica el pendent del gràfic. **Les capacitats només hi caben en un vidre ample**: en un de petit el que es perd seria el
-    -- cable, i el cable és el que una persona mira quan la placa no carrega (docs/30, docs/92).
+    -- **The current, with its sign** (0.190.155): what goes in and what goes out are the same number with two signs, and it is what
+    -- explains the slope of the chart. **The capacities only fit on a wide glass**: on a small one what would be lost is the
+    -- cable, and the cable is what a person looks at when the board does not charge (docs/30, docs/92).
     if ma ~= nil then words = words .. string.format('   %+d mA', ma) end
     local wide = (wid <= 0) or (wid >= 400)
     if wide and mah ~= nil and mah_full ~= nil and mah_full > 0 then
@@ -369,8 +369,8 @@ local function refresh()
     chart.values = values
     chart.times = times
     chart.suffix = '%'
-    -- **El rang físic d'una bateria és zero a cent**, i el gràfic no en surt ni amb l'aire d'un punt: una bateria plena
-    -- encara diu 100 (docs/90).
+    -- **The physical range of a battery is zero to a hundred**, and the chart does not leave it even with the look of a point: a full battery
+    -- still says 100 (docs/90).
     chart.min = 0
     chart.max = 100
   end
@@ -383,8 +383,8 @@ local function refresh()
       note.text = trouble
       if note2 ~= nil then note2.text = '' end
     else
-      -- **La frase del peu diu qui compta les mostres** (0.190.153): el xip amb pila les porta amb la placa apagada, i el que
-      -- no la té —o l'ha perduda— només mentre la placa és desperta. És el que explica un gràfic que s'acaba quan s'apaga.
+      -- **The sentence of the foot says who counts the samples** (0.190.153): the chip with a cell carries them with the board off, and the one
+      -- that has none —or has lost it— only while the board is awake. It is what explains a chart that ends when it goes off.
       local clock = clock_of_the_board()
       local chip = (clock ~= nil and type(clock.chip) == 'string') and clock.chip or ''
       local cell = (clock ~= nil and type(clock.cell) == 'string') and clock.cell or 'none'
@@ -404,14 +404,14 @@ local function refresh()
       end
     end
   end
-  -- **La finestra triada porta el marc gruixut**, que és el senyal que aquest sistema té per a «aquesta és la triada»: the
+  -- **The window chosen carries the thick frame**, which is the signal this system has for «this is the chosen one»: the
   -- primary frame is three pixels and the others one, and the ring of the dial is still the person's (docs/30, docs/92).
   for index, one in ipairs(buttons) do
     one.primary = (index == range) and true or false
   end
 end
 
--- **Una finestra nova es rentja sencera i una mostra nova no**: a range change draws a whole other line in the same box, and
+-- **A new window is washed whole and a new sample is not**: a range change draws a whole other line in the same box, and
 -- the sixteen-level pass of the paper project leaves the ghost of the one before it —which is what the emulator showed on
 -- the third tap—; a new sample moves the end of the line and the cheap wash is enough. The two blinks of a `gc16` are paid
 -- once, when a person asks for another window, and never on the ten-minute sample (docs/50, docs/90).
@@ -433,7 +433,7 @@ local function layout()
   end
   y = y + DETAIL_H + GAP
 
-  -- **El gràfic s'emporta el que queda**: the three buttons and the two lines are fixed, and the chart is the elastic one
+  -- **The chart takes what is left**: the three buttons and the two lines are fixed, and the chart is the elastic one
   -- (the rule the paper project wrote for this page, and the reason its own chart filled the middle).
   local bottom = hei - MARGIN - ROW_H
   local note_top = bottom - GAP - NOTE_H
@@ -456,7 +456,7 @@ local function layout()
     note2:place(MARGIN, note_top + NOTE_H / 2)
   end
 
-  -- **Els tres botons es reparteixen l'amplada a parts iguals**, i el que té la finestra triada es queda marcat.
+  -- **The three buttons share the width in equal parts**, and the one with the chosen window stays marked.
   local count = #buttons
   if count > 0 then
     local each = math.floor((width - (count - 1) * GAP) / count)
@@ -515,7 +515,7 @@ local function build()
   legend.text = ''
   legend.scale = 2
 
-  -- **El peu són dues línies i no una**: a label does not wrap (docs/30) and the sentence of this foot is longer than the
+  -- **The foot is two lines and not one**: a label does not wrap (docs/30) and the sentence of this foot is longer than the
   -- page at the size of a text, so the second line is its own label instead of a sentence cut with "..." —the rule the
   -- paper project wrote for its notice, which had two lines of room (docs/92).
   note, why = ui.label(2, 3)
@@ -534,7 +534,7 @@ local function build()
   note2.text = ''
   note2.scale = 2
 
-  -- **Tres botons i no un selector**: the window of a chart is a thing a person presses while looking at the picture, and a
+  -- **Three buttons and not a chooser**: the window of a chart is a thing a person presses while looking at the picture, and a
   -- card over the page would hide the picture it is choosing from (docs/30, docs/92).
   buttons = {}
   for index, hours in ipairs(Ranges) do
@@ -565,17 +565,17 @@ local function build()
   return true
 end
 
--- **El que ha sonat es fa dins del ganxo i no al bucle** (0.189.145): una alarma que venç amb l'app tancada obre una
--- **finestra**, i una finestra crida `on_alarm` i tot seguit tanca l'app — o sigui que una mostra deixada per al bucle de la
--- pàgina és una mostra que no es pren mai, que és exactament el que l'alarma havia de fer. El ganxo no pot esperar, i
--- apuntar una mostra no espera res: llegeix el que la placa diu, l'afegeix a la llista i escriu el fitxer (docs/30, docs/60).
+-- **What has rung is done inside the hook and not in the loop** (0.189.145): an alarm that comes due with the app closed opens a
+-- **window**, and a window calls `on_alarm` and right after closes the app — so a sample left for the loop of the
+-- page is a sample that is never taken, which is exactly what the alarm had to do. The hook cannot wait, and
+-- writing down a sample waits for nothing: it reads what the board says, adds it to the list and writes the file (docs/30, docs/60).
 local due = nil
 local loaded = false
 
 function on_alarm(id, payload, meta)
   local mine = (payload == 'sample') or (meta ~= nil and meta.missed ~= nil and meta.missed > 0)
   if not mine then return end
-  -- **En una finestra el bloc de dalt no ha llegit res**: the entry of a window runs only down to this point, so the log has to
+  -- **In a window the block above has read nothing**: the entry of a window runs only down to this point, so the log has to
   -- be read here or the sample would be saved over a day of samples with one line (docs/30, docs/60).
   if not loaded then
     read_log()
@@ -585,9 +585,9 @@ function on_alarm(id, payload, meta)
   due = true
 end
 
--- **Una finestra només porta la crida de l'alarma** (0.189.145): the system loads the entry to open the app and calls
+-- **A window only carries the call of the alarm** (0.189.145): the system loads the entry to open the app and calls
 -- `on_alarm` right away, and without this door every window would build a page nobody sees and arm an alarm that the system
--- would answer with another window, for ever (docs/30, provat a la placa).
+-- would answer with another window, for ever (docs/30, tried on the board).
 if not console.is_foreground() then return end
 
 read_range()
@@ -596,21 +596,21 @@ loaded = true
 if not build() then return end
 local was = load_state()
 if was ~= nil and was.focus ~= nil then shape.focus = was.focus end
--- **Un nom que no és cap dels botons no és un focus, és una pàgina sense cercle**: the name is valued before it is used
+-- **A name that is not one of the buttons is not a focus, it is a page with no ring**: the name is valued before it is used
 -- (docs/30, docs/45 §5 bis).
 if shape.focus ~= nil and named[shape.focus] ~= nil then ui.focus(named[shape.focus]) end
 
--- **Una mostra en obrir-se**, que és el que fa que la pàgina tingui un punt abans que passin deu minuts, i **una alarma
--- per a les altres**: the app records, and then the system calls it every ten minutes whether it is in front or not.
+-- **A sample on open**, which is what gives the page a point before ten minutes pass, and **an alarm
+-- for the others**: the app records, and then the system calls it every ten minutes whether it is in front or not.
 record()
 console.print(string.format('battery: %d h window, %d in the log', Ranges[range], #samples))
 layout()
 paint_page()
 
--- **Les promeses velles d'aquesta app es donen per acabades abans d'armar-ne una de nova**: the queue of the system survives
+-- **The old promises of this app are given as finished before arming a new one**: the queue of the system survives
 -- a restart and a copy of the board, and an app that comes back with six of its own cannot arm another one (docs/30).
--- **I només les seves**: fins a la 0.189.172 aquest bucle anul·lava la cua sencera —la del `meteo` i la de l'`agenda` també—
--- i obrir la `battery` esborrava els avisos de les altres apps, que els tornaven a armar a la càrrega següent (docs/30, docs/60).
+-- **And only its own**: until 0.189.172 this loop cancelled the whole queue —the `meteo` one and the `agenda` one too—
+-- and opening `battery` erased the notices of the other apps, which armed them again on the next load (docs/30, docs/60).
 local function forget_old_promises()
   local ok, mine = pcall(alarm.list)
   if not ok or type(mine) ~= 'table' then return end
@@ -620,8 +620,8 @@ local function forget_old_promises()
 end
 
 forget_old_promises()
--- **`repeat` és una paraula reservada de Lua** i una taula escrita `{repeat = 600}` no s'analitza: el camp s'escriu amb els
--- claudàtors i és el que la cua del sistema espera (docs/30, docs/60).
+-- **`repeat` is a reserved word of Lua** and a table written `{repeat = 600}` does not parse: the field is written with
+-- brackets and that is what the queue of the system expects (docs/30, docs/60).
 local armed_ok, id = pcall(alarm.at, { in_ms = kSampleMs, payload = 'sample',
                                        ["repeat"] = math.floor(kSampleMs / 1000), persist = true })
 if armed_ok then
@@ -631,7 +631,7 @@ else
 end
 save_state()
 
--- **El cercle i la finestra es desen quan la pàgina marxa**, que és el pacte de la sessió `state` (docs/30, docs/45).
+-- **The ring and the window are saved when the page leaves**, which is the pact of the `state` session (docs/30, docs/45).
 function on_pause() save_state() end
 function on_save() save_state() end
 function on_close() save_state() end
@@ -642,7 +642,7 @@ while true do
     paint_page()
   end
 
-  -- **Un canvi de mida torna a fer la pàgina sencera**: the system makes a new view for the whole glass or for the band of
+  -- **A change of size makes the whole page again**: the system makes a new view for the whole glass or for the band of
   -- the keyboard, and every canvas of the page comes back dead, so the page is built again in the box it has now.
   local c = ui.caps()
   if c.width ~= wid or c.height ~= hei then
@@ -656,7 +656,7 @@ while true do
     end
   end
 
-  -- **Un toc al paper pren una mostra d'ara**: a gesture no control has taken is the page's, and the foot of the page says
+  -- **A tap on the paper takes a sample now**: a gesture no control has taken is the page's, and the foot of the page says
   -- so (docs/30, docs/90).
   local gesture = touch.gesture()
   while gesture do

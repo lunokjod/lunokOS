@@ -16,7 +16,7 @@ namespace hal {
 class RtcClock : public IClock {
  public:
   // **`chip` may be the name the board gives its own part** (0.190.153): the driver speaks the registers of a PCF8563 and of a
-  // BM8563 alike, o sigui que el model no el pot dir el codi que els parla sinó la placa que els té soldats (docs/50).
+  // BM8563 alike, so the model cannot be said by the code that talks to them but by the board that has them soldered (docs/50).
   RtcClock(Bm8563* chip, IClock* inner, const char* chip_name = "")
       : chip_(chip), inner_(inner), chip_name_(chip_name) {}
 
@@ -63,8 +63,8 @@ class RtcClock : public IClock {
     keeper_ = "none";
   }
 
-  // **El chip o el temporitzador, i no tots dos** (0.189.149): this board has two ways of keeping a deadline and the one that
-  // took it is the answer to «on s'ha enviat l'alarma» —the BM8563's alarm reaches the power circuit and its quartz
+  // **The chip or the timer, and not both** (0.189.149): this board has two ways of keeping a deadline and the one that
+  // took it is the answer to «where the alarm was sent» —the BM8563's alarm reaches the power circuit and its quartz
   // counts, the SoC's timer is the fallback when the chip cannot be told (docs/50, docs/60).
   const char* wake_keeper() const override { return keeper_; }
   WakeCause last_wake() override {

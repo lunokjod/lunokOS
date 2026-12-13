@@ -63,7 +63,7 @@ int64_t micros() { return pal::system().micros(); }
 static void test_the_table_says_what_each_device_costs() {
   const emu::DiskTiming flash = emu::disk_timing(emu::Disk::kFlash);
   // **Mil vint-i-quatre i mil nou-cents** (0.192.62): the maker's 4 KB in 819 us is the wire alone; a window of 1 KB
-  // measured on the T5S3 costs 12-15 ms, i el model el posa aquí perquè una pàgina trigui el que triga a la butxaca.
+  // measured on the T5S3 costs 12-15 ms, and the model puts it here so that a page takes what it takes in the pocket.
   TEST_ASSERT_EQUAL_UINT32(1024, flash.block_bytes);
   TEST_ASSERT_EQUAL_UINT32(1900, flash.read_block_us);  // a window of 1 KB, with the controller on top of the wire
   TEST_ASSERT_EQUAL_UINT32(45000, flash.erase_us);      // a sector, the maker's typical
@@ -168,18 +168,18 @@ static void test_a_key_of_the_store_pays_a_page_and_the_sector_once_in_a_while()
     TEST_ASSERT_TRUE(kv->set("timing", "entry", value, sizeof(value)));
   }
   const int64_t total = micros() - before;
-  // **El terra és una esborrada i no la de quan el bloc era de quatre kilobytes**: amb el bloc d'un kilobyte (0.192.62) la
-  // pàgina del magatzem en travessa quatre, o sigui que el gir de la pàgina en paga quatre de sectors.
+  // **The floor is one erase and not the one of when the block was four kilobytes**: with the block of one kilobyte (0.192.62) the
+  // page of the store goes through four, so the turn of the page pays four sectors.
   TEST_ASSERT_TRUE_MESSAGE(total >= 4 * 44000, "the page turned over and nothing was erased");
-  // **El sostre té marge perquè el rellotge és el de la màquina i no el del model** (0.179.58): `delay_us` is a
+  // **The ceiling has margin because the clock is the machine's and not the model's** (0.179.58): `delay_us` is a
   // `sleep_for`, and a hundred and twenty-eight of them on a loaded runner overshoot by the scheduler's millisecond
   // or so —the nominal total is 134 600 (128 page programmes and one sector), and a ceiling of 200 000 needed an
   // average of half a millisecond of overshoot to go red, which is what the run of 13/11 on GitHub did—. What this
   // case exists for is the difference between **one** sector and one per key, and that is 5,7 s: half a second still
   // says it and a shared machine cannot fake it (docs/80, docs/85).
-  // **El sostre compta el que la placa hi posa de debò** (0.192.62): each of the hundred and twenty-eight writes pays the
-  // controller's nine milliseconds —7.2 to 8.5 measured on the T5S3, and more than the wire—, o sigui que el nominal és
-  // 1,15 s amb els quatre sectors, i el que aquest cas ha de separar és «un sector» de «un per clau», que són 6,8 s.
+  // **The ceiling counts what the board really puts into it** (0.192.62): each of the hundred and twenty-eight writes pays the
+  // controller's nine milliseconds —7.2 to 8.5 measured on the T5S3, and more than the wire—, so the nominal is
+  // 1.15 s with the four sectors, and what this case has to separate is «one sector» from «one per key», which are 6.8 s.
   TEST_ASSERT_TRUE_MESSAGE(total <= 2000000, "every key of the store paid a sector");
   pay_times(false);
 }
@@ -334,26 +334,26 @@ static void test_the_hour_a_board_keeps_survives_a_run() {
   TEST_ASSERT_TRUE(emu::load_clock_ms() >= saved);
 }
 
-// **EL NOM DEL DISC I EL NOM DE LA PÀGINA SÓN EL MATEIX NOM** (1.1.71, l'amo: *«problemes de codificació en el nom dels arxius…
-// accents mal interpretats, veig que passa amb l'SD»*): the pages of this system are Latin-1 and the card of the IDF speaks UTF-8, o
-// sigui que el que es guarda i el que es llig passa per `hal::to_utf8` i `hal::to_latin`. Este cas és el viatge sencer: un nom amb
-// tots els accents del català, a UTF-8 i de tornada, i el que ha de quedar és el mateix byte de cada lletra (docs/30, docs/70).
+// **THE NAME OF THE DISK AND THE NAME OF THE PAGE ARE THE SAME NAME** (1.1.71, the owner: *«encoding problems in the names of the files…
+// accents badly interpreted, I see that it happens with the SD»*): the pages of this system are Latin-1 and the card of the IDF speaks UTF-8, so
+// what is saved and what is read goes through `hal::to_utf8` and `hal::to_latin`. This case is the whole trip: a name with
+// all the accents of Catalan, to UTF-8 and back, and what has to be left is the same byte of every letter (docs/30, docs/70).
 void test_a_name_of_the_page_survives_the_card(void) {
-  // **Els bytes de la casa, escrits un a un**: este fitxer és UTF-8 —com tot el codi— i el que una pàgina escriu és Latin-1, o sigui
-  // que el nom de prova s'escriu amb els seus bytes (à 0xE0, è 0xE8, é 0xE9, í 0xED, ò 0xF2, ó 0xF3, ú 0xFA, ç 0xE7).
+  // **The bytes of the house, written one by one**: this file is UTF-8 —like all the code— and what a page writes is Latin-1, so
+  // the test name is written with its bytes (à 0xE0, è 0xE8, é 0xE9, í 0xED, ò 0xF2, ó 0xF3, ú 0xFA, ç 0xE7).
   const char* house = "Notes d'estiu: \xE0\xE8\xE9\xED\xF2\xF3\xFA\xE7.md";
   char on_card[128];
   TEST_ASSERT_TRUE(hal::to_utf8(house, on_card, sizeof(on_card)) > strlen(house));
-  // **Al disc el `à` és dos bytes** (0xC3 0xA0), que és el que un ordinador llig com a `à`: the card is written and read by machines
-  // that speak UTF-8, i el nom ha de viatjar sense perdre's (docs/70).
+  // **On the disk the `à` is two bytes** (0xC3 0xA0), which is what a computer reads as `à`: the card is written and read by machines
+  // that speak UTF-8, and the name has to travel without being lost (docs/70).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(on_card, "\xC3\xA0"), on_card);
   char back[128];
   TEST_ASSERT_EQUAL_size_t(strlen(house), hal::to_latin(on_card, back, sizeof(back)));
   TEST_ASSERT_EQUAL_STRING_MESSAGE(house, back, "the name came back as something else");
-  // **I un nom que no hi cap no és un nom tallat**: the function says zero and the file is not opened with half a name.
+  // **And a name that does not fit is not a cut name**: the function says zero and the file is not opened with half a name.
   char tiny[4];
   TEST_ASSERT_EQUAL_size_t(0, hal::to_utf8("àèé", tiny, sizeof(tiny)));
-  // **Un punt que no cap en un byte és un `?`**, i no un nom trencat que no es pot ni obrir (docs/70).
+  // **A dot that does not fit in one byte is a `?`**, and not a broken name that cannot even be opened (docs/70).
   char emoji[8] = {'a', '\xF0', '\x9F', '\x98', '\x80', 'b', '\0', '\0'};
   char latin[8];
   hal::to_latin(emoji, latin, sizeof(latin));

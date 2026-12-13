@@ -1,4 +1,4 @@
-// **Els camps d'una query, sense demanar memòria** (1.1.0): the server hands over "key=abc&size=vga" and this is the only
+// **The fields of a query, without asking for memory** (1.1.0): the server hands over "key=abc&size=vga" and this is the only
 // place that walks it. A request that allocates would leave the heap in the hands of whoever is calling, and the caller here
 // is a stranger on the network (docs/47, docs/75).
 #include "hal/web.h"
@@ -9,7 +9,7 @@
 namespace hal {
 namespace {
 
-// **`%41` és una `A`** (docs/47): the values of a form arrive escaped and a filename with a space is `%20`. Nothing here turns
+// **`%41` is an `A`** (docs/47): the values of a form arrive escaped and a filename with a space is `%20`. Nothing here turns
 // a `+` into a space on purpose: the key of the camera is base64url and a `+` in it would mean the key, not a blank.
 bool copy_unescaped(const char* from, size_t len, char* out, size_t cap) {
   if (cap == 0) return false;

@@ -1,76 +1,76 @@
--- weather: **les dues respostes d'OpenWeatherMap al disc, i el que hi diu, amb l'edat ben visible** (0.199.0). Fa això:
+-- weather: **both answers of OpenWeatherMap on the disk, and what they say, with the age in sight** (0.199.0). It does this:
 --
---   1. Mira si la placa té credencials a `/data/weather/openweather.txt` (`appid=`, `lat=`, `lon=`). Si no les té, s'ha
---      acabat: no es baixa res i la pàgina diu que es deixa escriure amb l'engranatge.
---   2. Si les té, mira `now.json` i `forecast.json` de `/data/weather/`: **l'hora del fitxer** diu si són més vells de
---      **tres hores**. Si ho són —o si no hi són— es baixen de nou les dues respostes de la 2.5. Quan el disc no en sap l'hora,
---      mana la marca de `kept.txt`, que és la del rellotge que no salta (0.200.73).
---   3. I **ensenya el que hi ha als fitxers**, sigui d'ara o de fa hores. El títol de la pàgina és **el lloc** —el `name` de
---      la resposta d'ara— i sota, més petit, l'avís de quan és: `Data from 3 h ago` o `Data from just now`. Una dada vella
---      dita com a vella és una dada que serveix; la mateixa dada sense dir-ho és una mentida. **Els dies i les hores són
---      gràfiques** —tres per pàgina, amb els dies a l'eix de sota— i la pàgina es pinta amb dues tintes —tinta i paper— (0.200.37).
+--   1. It looks whether the board has credentials in `/data/weather/openweather.txt` (`appid=`, `lat=`, `lon=`). If it has none, it is
+--      done: nothing is downloaded and the page says that it can be written with the gear.
+--   2. If it has them, it looks at `now.json` and `forecast.json` of `/data/weather/`: **the hour of the file** says whether they are older than
+--      **three hours**. If they are —or if they are not there— both answers of 2.5 are downloaded again. When the disk does not know the hour,
+--      the mark of `kept.txt` rules, which is that of the clock that does not jump (0.200.73).
+--   3. And it **shows what the files hold**, be it from now or from hours ago. The title of the page is **the place** —the `name` of
+--      the answer of now— and below, smaller, the notice of when it is: `Data from 3 h ago` or `Data from just now`. An old figure
+--      said as old is a figure that serves; the same figure without saying it is a lie. **The days and the hours are
+--      graphs** —three per page, with the days on the axis below— and the page is painted with two inks —ink and paper— (0.200.37).
 --
--- **L'edat és la del fitxer i no una marca a part** (0.199.0): littlefs desa l'hora de modificació i la targeta també, i
--- `fs.stat(...).mtime` la dona en segons de l'època. **Però això només és cert si la placa sap quina hora és**: `mtime` i
--- `time.now()` surten del mateix rellotge, i una placa que no ha estat mai posada a l'hora contesta zero a tots dos, o sigui que
--- l'edat no es pot calcular i l'app tornava a baixar **a cada obertura** —dues pàgines cada cop, fins que el munt no podia fer la
--- tasca de la descàrrega— (0.200.73). Des d'aleshores el que es pot provar és el que mana: si el disc no dona l'edat, mana la
--- marca de quan es va baixar amb el rellotge que no salta (`kept.txt`, `time.mono_ms()`), i allà on tampoc no se'n pot saber res
--- es baixa un cop per encesa i prou. **I un intent que no ha arribat es desa igualment**, i no es torna a provar fins passats deu
--- minuts dins de la mateixa encesa: una placa curta de memòria no ha de demanar dues pàgines cada cop que algú obre la pàgina
+-- **The age is the one of the file and not a mark apart** (0.199.0): littlefs keeps the hour of modification and the card too, and
+-- `fs.stat(...).mtime` gives it in seconds of the epoch. **But that is only true if the board knows which hour it is**: `mtime` and
+-- `time.now()` come from the same clock, and a board that has never been set to the hour answers zero to both, which means that
+-- the age cannot be worked out and the app came back to download **on every opening** —two pages every time, until the mount could not do the
+-- task of the download— (0.200.73). Since then what can be tried is what rules: if the disk does not give the age, the
+-- mark of when it was downloaded with the clock that does not jump (`kept.txt`, `time.mono_ms()`) rules, and where nothing can be known either
+-- it is downloaded once per power-on and that is it. **And an attempt that did not arrive is kept all the same**, and it is not tried again until after ten
+-- minutes inside the same power-on: a board short of memory must not ask for two pages every time somebody opens the page
 -- (docs/30, docs/70, docs/75).
 --
--- **I la clau i el lloc s'escriuen a la pàgina** (0.199.4, l'amo: *«Quan l'app falla no deixa accedir a Settings de l'app»*):
--- el botó d'engranatge obre la pàgina de `appid`, `lat` i `lon` i desa **el mateix fitxer que llegeix l'app**, o sigui que una
--- placa sense credencials —o amb una clau que el servei refusa— es pot arreglar des del vidre i no demanant un editor de text.
--- Una app que diu «escriu-ho en un fitxer» i no deixa escriure'l no és una app acabada.
+-- **And the key and the place are written on the page** (0.199.4, the owner: *«When the app fails it does not let you into the app's Settings»*):
+-- the gear button opens the page of `appid`, `lat` and `lon` and keeps **the same file that the app reads**, which means that a
+-- board without credentials —or with a key that the service refuses— can be fixed from the glass and not by asking for a text editor.
+-- An app that says «write it in a file» and does not let you write it is not a finished app.
 --
--- **I per això sí que té sessió `state`** (0.199.4): dues pàgines i tres caixes de text són una forma que ha de tornar com la
--- persona la va deixar —el text escrit i encara no desat també, perquè la banda del teclat canvia l'alçada de la vista i refà
--- la pàgina— (docs/30 § «La sessió `state`»). Es tanca amb el que tanca qualsevol pàgina d'aquesta casa: la creu de la targeta
--- de la barra i el pessic de gran a petit (docs/30, docs/45).
+-- **And that is why it does have a `state` session** (0.199.4): two pages and three text boxes are a shape that must come back as the
+-- person left it —the text written and not yet kept too, because the keyboard band changes the height of the view and remakes
+-- the page— (docs/30 § «The `state` session»). It closes with what closes any page of this house: the cross of the card
+-- of the bar and the pinch from big to small (docs/30, docs/45).
 
 local function say(t) console.print('weather: ' .. t) end
 
 local CONFIG = fs.data('openweather.txt')
 local NOW_JSON = fs.data('now.json')
 local FORECAST_JSON = fs.data('forecast.json')
--- **Quan es van baixar, per a les plaques que no saben quina hora és** (0.200.73): the age of the answers is read from the disk's
+-- **When they were downloaded, for the boards that do not know which hour it is** (0.200.73): the age of the answers is read from the disk's
 -- hour and that is the truth *only when the board has an hour*. A board whose clock was never set —no network time, no coin cell, a
--- cell that died— answers zero to `time.now()`, o sigui que `mtime` no es pot comparar amb res i l'app, abans, tornava a baixar
--- **a cada obertura**, que és el que l'amo veia com *«of an age this disk does not keep»* i, darrere, *«no room for download»*: dues
--- baixades per obertura fins que el munt es quedava sense lloc per a la tasca de la descàrrega. Aquest fitxer guarda dues coses en
--- una línia: `mono` (el rellotge que compta des que la placa s'ha encès, `time.mono_ms()`) i `at` (l'hora de debò, o zero si no n'hi
--- havia). Amb això l'edat es pot dir **dins d'una mateixa encesa** encara que la placa no sàpiga quina hora és (docs/30, docs/70).
+-- cell that died— answers zero to `time.now()`, which means that `mtime` cannot be compared with anything and the app, before, came back to download
+-- **on every opening**, which is what the owner saw as *«of an age this disk does not keep»* and, behind it, *«no room for download»*: two
+-- downloads per opening until the mount was left with no room for the task of the download. This file keeps two things in
+-- one line: `mono` (the clock that counts since the board was switched on, `time.mono_ms()`) and `at` (the real hour, or zero if there was
+-- none). With that the age can be said **inside one same power-on** even if the board does not know which hour it is (docs/30, docs/70).
 local KEPT = fs.data('kept.txt')
 
--- **Cada quant es torna a preguntar el servei** (0.200.46, l'amo: *«canvia a 3h enlloc de 24h»*): the forecast of the service
--- is a piece every three hours and never a new one inside a piece, o sigui que demanar-lo més sovint és demanar el mateix —i
--- un `forecast.json` de fa un dia ja ha perdut vuit de les quaranta peces—. Tres hores és el pas del propi fitxer, i el que
--- mana segueix essent el `mtime` i no un comptador (docs/30, docs/70).
+-- **How often the service is asked again** (0.200.46, the owner: *«change it to 3h instead of 24h»*): the forecast of the service
+-- is a piece every three hours and never a new one inside a piece, which means that asking for it more often is asking for the same —and
+-- a `forecast.json` of a day ago has already lost eight of the forty pieces—. Three hours is the step of the file itself, and what
+-- rules is still the `mtime` and not a counter (docs/30, docs/70).
 local kFresh = 3 * 60 * 60
 local kTimeoutMs = 22000
--- El que s'espera una pàgina que el sistema ha contestat `E_BUSY`: la ràdio és fent una altra cosa i el document diu que
--- això és un «més tard» —sis intents són set segons i mig d'espera, que és la volta de connexió o la finestra dels tres
+-- What a page that the system has answered `E_BUSY` waits: the radio is doing another thing and the document says that
+-- this is a «later» —six attempts are seven and a half seconds of wait, which is the connection round or the window of the three
 -- segons (docs/30).
 local kBusyTries, kBusyWaitMs = 6, 1500
--- **I quan una descàrrega no ha arribat, no es torna a demanar de seguida** (0.200.73): a board that answered «no room for the download
--- task» answers the same a minute later, i el que l'amo veia era l'app demanant dues pàgines cada cop que l'obria fins que el munt no
--- en podia fer la tasca. Deu minuts és el que es pot provar un altre cop sense que la pàgina sembli trencada, i la marca es desa amb el
--- rellotge que no salta, o sigui que una placa reiniciada torna a provar-ho de seguida, que és el que ha de fer (docs/30, docs/75).
+-- **And when a download has not arrived, it is not asked for again at once** (0.200.73): a board that answered «no room for the download
+-- task» answers the same a minute later, and what the owner saw was the app asking for two pages every time he opened it until the mount could not
+-- do the task. Ten minutes is what can be tried once more without the page looking broken, and the mark is kept with the
+-- clock that does not jump, which means that a board restarted tries it again at once, which is what it has to do (docs/30, docs/75).
 local kRetryAfterFailure = 10 * 60
--- **L'historial de les respostes** (0.200.53, l'amo: *«ha de guardar els arxius anteriors abans de descarregar els nous per fer
--- historial»*): every pair of answers that the service gives is a moment of the sky, i el moment següent no el substitueix sense
--- deixar rastre. Les vuit últimes parelles —un dia sencer de respostes de tres hores— viuen a `history/` del terreny de l'app, amb
--- el dia i l'hora de la resposta al nom, i la que marxa quan el prestatge és ple és la més vella (docs/30, docs/70).
+-- **The history of the answers** (0.200.53, the owner: *«it must keep the previous files before downloading the new ones to make
+-- history»*): every pair of answers that the service gives is a moment of the sky, and the next moment does not replace it without
+-- leaving a trace. The last eight pairs —a whole day of three-hour answers— live in `history/` of the ground of the app, with
+-- the day and the hour of the answer in the name, and the one that goes when the shelf is full is the oldest (docs/30, docs/70).
 local kHistory = 8
 local kHistoryDir = 'history'
 
 local DEG = string.char(176)
--- **Dues tintes i prou** (0.199.6, l'amo: *«NO USIS COLOR GRIS CLAR»*): la jerarquia d'aquesta pàgina la fa **la mida**, com a
--- `meteo` i a `agenda`, i un gris clar en aquest vidre no és un to més fluix sinó una lletra que es llegeix pitjor (docs/30).
+-- **Two inks and that is it** (0.199.6, the owner: *«DO NOT USE LIGHT GREY COLOUR»*): the hierarchy of this page is made by **the size**, as in
+-- `meteo` and in `agenda`, and a light grey on this glass is not a fainter tone but a letter that is read worse (docs/30).
 local INK, PAPER = 0, 15
--- **El punt volat del joc Latin-1** (0xB7) i no el caràcter UTF-8: el que es dibuixa és un byte (0.200.38).
+-- **The middle dot of the Latin-1 set** (0xB7) and not the UTF-8 character: what is drawn is one byte (0.200.38).
 local kDot = string.char(0xB7)
 
 -- The sizes of the paper project in pixels of line, asked of the face the system draws with: the same page at the same
@@ -96,35 +96,35 @@ local GearW, GearH = 56, 48
 local TabH = 63
 local Gap = 8
 
--- **No es pregunta si hi ha vidre**: el manifest diu `needs: display` i el sistema no deixa arrencar aquesta pàgina en una placa que
--- no en tingui (1.0.19, l'amo: *«ja que el manifest dona la llista de capacitats, no cal que les apps reguntin si hi ha vidre o no»*).
+-- **It is not asked whether there is glass**: the manifest says `needs: display` and the system does not let this page start on a board that
+-- has none (1.0.19, the owner: *«since the manifest gives the list of capabilities, the apps do not need to ask whether there is glass or not»*).
 local wid, hei = 0, 0
 do
   local c = ui.caps()
   wid, hei = c.width, c.height
 end
 
--- ---------------------------------------------------------------- la forma que es recorda
+-- ---------------------------------------------------------------- the shape that is remembered
 
--- **El text escrit i encara no desat és forma i no dada** (0.199.4): la banda del teclat canvia l'alçada de la vista i la
--- pàgina es torna a fer, i el que hi ha a les caixes ha de venir de l'app i no del control que se n'ha anat (docs/30).
+-- **The text written and not yet kept is shape and not data** (0.199.4): the keyboard band changes the height of the view and the
+-- page is made again, and what the boxes hold must come from the app and not from the control that has gone (docs/30).
 local kLayout = 'v2'
 local kStateBytes = 1024
 local state_block = nil
 
-local page = 'main'    -- 'main' (Now), 'days', 'hours' o 'settings'
-local focus_ = ''      -- el nom del control on era el cercle
-local typed = nil      -- el que s'està escrivint i no s'ha desat
-local asked = nil      -- el que ha demanat un ganxo i fa el bucle: 'gear', 'save' o 'tab'
-local asked_tab = 0    -- quina pestanya ha demanat el dit, quan `asked` és 'tab'
-local again = false    -- la feina sencera s'ha de tornar a fer (les credencials han canviat)
-local note = ''        -- l'única línia que la pàgina de Settings té per dir que una cosa no ha anat
-local current = { appid = '', lat = '', lon = '' }   -- el que diu el fitxer ara mateix
-local painted_ = ''    -- la pàgina que hi ha al vidre: canviar-la vol una passada neta
-local gear_from_ = ''  -- la pàgina on era la persona quan va prémer l'engranatge
+local page = 'main'    -- 'main' (Now), 'days', 'hours' or 'settings'
+local focus_ = ''      -- the name of the control where the circle was
+local typed = nil      -- what is being written and has not been kept
+local asked = nil      -- what a hook has asked for and the loop does: 'gear', 'save' or 'tab'
+local asked_tab = 0    -- which tab the finger has asked for, when `asked` is 'tab'
+local again = false    -- the whole work has to be done again (the credentials have changed)
+local note = ''        -- the only line that the Settings page has to say that a thing has not gone well
+local current = { appid = '', lat = '', lon = '' }   -- what the file says right now
+local painted_ = ''    -- the page that is on the glass: changing it wants a clean pass
+local gear_from_ = ''  -- the page where the person was when the gear was pressed
 
--- Una caixa diu el que s'està escrivint si n'hi ha, i el que diu el fitxer si no. I el que s'escriu es desa a l'app a cada
--- tecla, perquè la pàgina es tornarà a fer (la banda, un gir) i el control nou no en sap res del vell.
+-- A box says what is being written if there is any, and what the file says if not. And what is written is kept in the app on every
+-- key, because the page will be made again (the band, a turn) and the new control knows nothing of the old one.
 local function value_of(name)
   if typed ~= nil and typed[name] ~= nil then return typed[name] end
   return current[name] or ''
@@ -144,8 +144,8 @@ local function save_state()
   local block = the_state()
   if block == nil then return end
   block:clear()
-  -- **El que hi ha a les caixes** i no el que s'ha escrit aquesta estona: una caixa que no s'ha tocat val el que diu el
-  -- fitxer, i desar-la buida faria que la pàgina tornés amb un número esborrat que ningú no ha esborrat.
+  -- **What is in the boxes** and not what has been written this while: a box that has not been touched is worth what the
+  -- file says, and keeping it empty would make the page come back with a number erased that nobody has erased.
   block:write(0, string.format('layout=%s\npage=%s\nfocus=%s\nappid=%s\nlat=%s\nlon=%s\n', kLayout, page, focus_,
                                value_of('appid'), value_of('lat'), value_of('lon')))
 end
@@ -159,7 +159,7 @@ local function load_state()
     local k, v = line:match('^([%w_]+)=(.*)$')
     if k ~= nil then at[k] = v end
   end
-  -- Una forma d'una altra versió es llença i la pàgina es fa com si fos el primer cop.
+  -- A shape of another version is thrown away and the page is made as if it were the first time.
   if at.layout ~= kLayout then return end
   if at.page == 'days' or at.page == 'hours' or at.page == 'settings' then page = at.page end
   if at.focus ~= nil then focus_ = at.focus end
@@ -168,9 +168,9 @@ local function load_state()
   end
 end
 
--- ---------------------------------------------------------------- el que s'escriu a la pàgina de Settings
+-- ---------------------------------------------------------------- what is written on the Settings page
 
--- El que diu cada caixa i el que val ara: els tres números que l'app demana a la persona.
+-- What each box says and what it is worth now: the three numbers that the app asks the person for.
 local kFields = {
   { name = 'appid', says = 'API key (appid) from OpenWeatherMap' },
   { name = 'lat', says = 'Latitude, for example 41.4120' },
@@ -178,7 +178,7 @@ local kFields = {
 }
 
 local gear, strip, save_button = nil, nil, nil
-local lists = {}          -- el que la pàgina del vidre té de llistes (una)
+local lists = {}          -- what the page of the glass has of lists (one)
 local boxes, captions = {}, {}
 
 local Titles = { 'Now', 'Days', 'Hours' }
@@ -207,8 +207,8 @@ local function build_gear()
   gear:place(wid - Margin - GearW, Margin)
 end
 
--- **La tira de pestanyes és la del sistema** (0.199.7): tres pàgines —el que fa ara, els dies i les hores— i el dit i el dial
--- les giren com a qualsevol altra app d'aquesta casa (docs/30, docs/45).
+-- **The strip of tabs is the one of the system** (0.199.7): three pages —what it does now, the days and the hours— and the finger and the dial
+-- turn them like any other app of this house (docs/30, docs/45).
 local function build_strip()
   strip = ui.tabs(wid - 2 * Margin, TabH)
   if strip == nil then return end
@@ -224,9 +224,9 @@ end
 
 local function page_top() return Margin + GearH + Gap + TabH + Gap end
 
--- Una llista de la casa, amb les mides de la pàgina: el peu del paginador ve amb el control. **La lletra de les files és la
--- petita i no la del cos** (0.199.7): una fila té tres llocs d'una línia i el que no hi cap el control ho talla, o sigui que
--- com més petita és la lletra més dades hi entren (docs/30 § `ui.list`).
+-- A list of the house, with the sizes of the page: the foot of the pager comes with the control. **The letter of the rows is the
+-- small one and not the one of the body** (0.199.7): a row has three places of one line and what does not fit the control cuts it, which means that
+-- the smaller the letter the more data goes in (docs/30 § `ui.list`).
 local function a_list(y, items, lines, separate)
   if y >= hei - Margin then return nil end
   local list = ui.list(wid - 2 * Margin, hei - Margin - y)
@@ -239,17 +239,17 @@ local function a_list(y, items, lines, separate)
     list.row_height = ui.line_height(kSmall) + 8
   end
   list.separator = (separate == true)
-  -- **El detall d'una fila, en tinta i no en gris** (0.200.38, i és la regla de la 0.199.6 que aquesta pàgina havia perdut): the
-  -- list draws its `detail` —the number on the right— in `dim`, que neix en el vuit, i el vuit en aquest vidre no és un to més
-  -- fluix sinó una lletra que es llegeix pitjor (l'amo: *«NO USIS COLOR GRIS CLAR»*). La jerarquia la fa la mida (docs/30).
+  -- **The detail of a row, in ink and not in grey** (0.200.38, and it is the rule of 0.199.6 that this page had lost): the
+  -- list draws its `detail` —the number on the right— in `dim`, which is born in the eight, and the eight on this glass is not a fainter
+  -- tone but a letter that is read worse (the owner: *«DO NOT USE LIGHT GREY COLOUR»*). The hierarchy is made by the size (docs/30).
   list.dim = INK
   list:place(Margin, y)
   lists[#lists + 1] = list
   return list
 end
 
--- L'habitació d'una línia de fila: el títol i el subtítol comparteixen el que deixa el detall, i el sistema talla tots dos al
--- mateix lloc. El que es mesura aquí és el que hi cap de debò (docs/30 § `ui.list`).
+-- The room of a line of a row: the title and the subtitle share what the detail leaves, and the system cuts both at the
+-- same place. What is measured here is what fits for real (docs/30 § `ui.list`).
 local function row_room(detail, scale)
   local used = 0
   if detail ~= nil and detail ~= '' then used = ui.text_width(detail, scale) + 12 end
@@ -258,11 +258,11 @@ local function row_room(detail, scale)
   return room
 end
 
--- ---------------------------------------------------------------- la pàgina
+-- ---------------------------------------------------------------- the page
 
 local place, notice, problem = '', '', nil
 
--- **El JSON es llegeix sense arbre**: the two answers are small and the page wants six numbers and a list of days, and a
+-- **The JSON is read without a tree**: the two answers are small and the page wants six numbers and a list of days, and a
 -- parser of the whole document would be memory nobody needs (docs/30, docs/75).
 local function num(t, k)
   local v = t and t:match('"' .. k .. '"%s*:%s*(-?%d+%.?%d*)')
@@ -274,8 +274,8 @@ local function word(t, k)
 end
 
 local function box(t, k)
-  -- **Una clau que és un array també es troba** (0.199.4): `"weather":[{"description":…}]` és el que el servei dona, i amb
-  -- la clau demanada només com a objecte la descripció del cel no s'escrivia mai.
+  -- **A key that is an array is found too** (0.199.4): `"weather":[{"description":…}]` is what the service gives, and with
+  -- the key asked only as an object the description of the sky was never written.
   local at = t and t:find('"' .. k .. '"%s*:%s*%[?%s*{')
   if at == nil then return nil end
   local from = t:find('{', at)
@@ -292,7 +292,7 @@ local Months = { 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 local Weekdays = { 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun' }
 local Where = { 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW' }
 
--- **El primer dia de la setmana és del sistema** (`time.week`): el nom d'un dia no pot dir una cosa i el calendari una altra.
+-- **The first day of the week is the system's** (`time.week`): the name of a day cannot say one thing and the calendar another.
 local function weekday_word(wday)
   local first = 1
   if time.week ~= nil then
@@ -319,9 +319,9 @@ local function from_where(deg)
 end
 
 --[[
-**UNA PEÇA DE TRES HORES, AMB TOT EL QUE EL SERVEI EN DONA** (0.199.7, l'amo: *«forecast.json te varis dies d'informació, no em
-crec que només es diguin els dies i la temperatura. Usa tota la informació»*). Es llegeix una vegada i el que la pàgina no ensenya
-no és perquè no hi sigui (docs/30).
+**A PIECE OF THREE HOURS, WITH EVERYTHING THE SERVICE GIVES IN IT** (0.199.7, the owner: *«forecast.json has several days of information, I do not
+believe that only the days and the temperature are said. Use all the information»*). It is read once and what the page does not show
+is not because it is not there (docs/30).
 ]]
 local function a_piece(part)
   local mainp = box(part, 'main')
@@ -346,7 +346,7 @@ local function a_piece(part)
   }
 end
 
--- Les quaranta peces de tres hores del fitxer, de la primera a l'última.
+-- The forty pieces of three hours of the file, from the first to the last.
 local function pieces()
   local body = fs.read(FORECAST_JSON) or ''
   local out = {}
@@ -363,9 +363,9 @@ local function pieces()
 end
 
 --[[
-**Els dies surten de les seves peces** (0.199.7): el servei dona trenta-dues hores i mai un resum per dia, i el resum és el que
-una persona llegeix. La mínima és la de les peces, la màxima també, la pluja s'hi suma i el cel és el que més s'ha dit —una
-mitjana de paraules no vol dir res—, o sigui que cap número de la pàgina és inventat (docs/30).
+**The days come out of their pieces** (0.199.7): the service gives thirty-two hours and never a summary per day, and the summary is what
+a person reads. The low is the one of the pieces, the high too, the rain is added to it and the sky is what has been said most —an
+average of words means nothing—, which means that no number of the page is invented (docs/30).
 ]]
 local function days_of(ps)
   local out, by_day = {}, {}
@@ -412,9 +412,9 @@ local function days_of(ps)
   return out
 end
 
--- **El dibuix és el fitxer que el nom de la icona diu** (0.199.9): la resposta porta `icon` —`01d`, `10n`…— i els divuit
--- fitxers amb aquests noms viuen a `res/` de l'app, que és el que `ui.image` i `cv:image` poden llegir (docs/30, docs/70). O
--- sigui que per pintar el cel no cal cap taula: la taula dels codis és per dir-lo amb paraules quan el servei no ho diu.
+-- **The drawing is the file that the name of the icon says** (0.199.9): the answer carries `icon` —`01d`, `10n`…— and the eighteen
+-- files with these names live in `res/` of the app, which is what `ui.image` and `cv:image` can read (docs/30, docs/70). Which
+-- means that to paint the sky no table is needed: the table of the codes is to say it with words when the service does not.
 local kSkins = '/apps/weather/res/'
 
 local function skin_of(icon)
@@ -422,14 +422,14 @@ local function skin_of(icon)
   return kSkins .. icon .. '.png'
 end
 
--- **El que no hi cap no s'escriu a mitges** (docs/30): the parts are added while they fit, and the line stops at a word and
+-- **What does not fit is not written halfway** (docs/30): the parts are added while they fit, and the line stops at a word and
 -- not in the middle of a number.
 local function joined(parts, scale, room)
   local out = ''
   for _, one in ipairs(parts) do
     if one ~= nil and one ~= '' then
-      -- **El punt volat és un byte i no dos** (0.200.38): el fitxer és UTF-8 i el vidre dibuixa el joc Latin-1 byte a byte,
-      -- o sigui que un `·` escrit aquí sortia com dues lletres —`Â·`, un accent i un punt— a la fila de la pressió.
+      -- **The middle dot is one byte and not two** (0.200.38): the file is UTF-8 and the glass draws the Latin-1 set byte by byte,
+      -- which means a `·` written here came out as two letters —`Â·`, an accent and a dot— in the pressure row.
       local next_one = (out == '') and one or (out .. '  ' .. kDot .. '  ' .. one)
       if ui.text_width(next_one, scale) > room then return out end
       out = next_one
@@ -456,26 +456,26 @@ local function wrap_at(text, scale, room)
 end
 
 --[[
-LA PÀGINA DEL QUE FA ARA (0.199.7): el lloc i de quan és a dalt, el grau gran, i **totes les dades de `now.json` en una llista**
-del sistema —el que el servei no ha enviat no s'inventa i la seva fila no surt— (l'amo: *«now.json no te gaire chicha... pero
-forecast.json te varis dies d'informació»*, i la llista és el que fa que el que hi ha s'hi vegi).
+THE PAGE OF WHAT IT DOES NOW (0.199.7): the place and since when it is at the top, the big degree, and **every figure of `now.json` in a
+list of the system** —what the service has not sent is not invented and its row does not come out— (the owner: *«now.json does not have much meat... but
+forecast.json has several days of information»*, and the list is what makes what is there be seen).
 ]]
 --[[
-**EL SOL QUE SURT I EL QUE ES PON, EN DIBUIX I AL COSTAT DEL GRAU** (0.3.0, l'amo: *«A l'app Weather posa la informació de "sun rise" i el
-"sun set" d'una manera més gràfica: al costat on posa la localització en text gran junt a la icona del temps i la temperatura… a la dreta
-hi ha espai per l'icona de sunrise i sunset. Posa l'hora de sunrise sobre l'icona de sunrise i l'hora de sunset sota de l'icona de
-sunset. Serà més entenedor.»*). Abans era una fila de la llista —`Sun 07:14 / 17:52`— que s'havia de llegir per saber què deia.
+**THE SUN THAT RISES AND THE ONE THAT SETS, IN A DRAWING AND NEXT TO THE DEGREE** (0.3.0, the owner: *«In the Weather app put the information of "sun rise" and
+"sun set" in a more graphical way: next to where the location is in big text along with the weather icon and the temperature… on the right
+there is room for the sunrise and sunset icon. Put the sunrise hour over the sunrise icon and the sunset hour under the sunset
+icon. It will be easier to understand.»*). Before it was a row of the list —`Sun 07:14 / 17:52`— that had to be read to know what it said.
 
-**El dibuix és el que ell va demanar** (0.3.0, segona volta: *«les dues icones costat a costat. El sol es ridícul, hauries de mostrar un
-sol tallat per el terra i una fletxa amunt i l'altre el mateix dibuix amb una fletxa avall»*): un **disc travessat per la ratlla del
-terra** i, al seu costat, **la fletxa que diu quina de les dues coses és** —amunt el que surt, avall el que es pon—, amb les **dues
-icones una al costat de l'altra**. L'hora del que surt va **a sobre de la seva icona** i la del que es pon **a sota de la seva**, o
-sigui que el que es llegeix és el camí del sol: puja per l'esquerra, baixa per la dreta (docs/30, docs/45).
+**The drawing is what he asked for** (0.3.0, second round: *«the two icons side by side. The sun is ridiculous, you should show a
+sun cut by the ground and an arrow up and the other the same drawing with an arrow down»*): a **disc crossed by the line of the
+ground** and, next to it, **the arrow that says which of the two things it is** —up the one that rises, down the one that sets—, with the **two
+icons one next to the other**. The hour of the one that rises goes **over its icon** and the one of the set **under its own**, which
+means that what is read is the path of the sun: it goes up on the left, down on the right (docs/30, docs/45).
 ]]
 --[[
-**Una ratlla amb les puntes rodones** (1.9.5, l'amo: *«les vores de l'horitzó arrodonides»*): el vidre no té traços amb caps, o
-sigui que el que fa rodona una punta és **treure-li les cantonades** —les files de dalt i de baix entren dos píxels i les del mig
-no—. A quatre píxels de gruix es veu un bastó i no una caixa, que és el que fa que l'horitzó sembli dibuixat i no un rectangle
+**A line with round ends** (1.9.5, the owner: *«the edges of the horizon rounded»*): the glass has no strokes with caps, which
+means that what makes an end round is **taking its corners away** —the top and bottom rows come in two pixels and the middle ones
+do not—. At four pixels of thickness a stick is seen and not a box, which is what makes the horizon look drawn and not a rectangle
 (docs/30).
 ]]
 local function a_rounded_bar(x, y, w, thick)
@@ -486,9 +486,9 @@ local function a_rounded_bar(x, y, w, thick)
 end
 
 --[[
-**Una fletxa de debò** (1.9.5, l'amo: *«i la fletxa fes-la bé. mes gruixuda»*): un pal de quatre píxels i un **cap triangular ple**,
-que és el que es llegeix a aquesta mida. Abans eren tres línies primes —un pal i dues ales— i el que es veia era una agulla; ara el
-cap creix fila a fila des de la punta fins a l'amplada de la seva columna, amb el pal al mig (docs/30).
+**A real arrow** (1.9.5, the owner: *«and make the arrow well. thicker»*): a shaft of four pixels and a **solid triangular head**,
+which is what is read at this size. Before it was three thin lines —a shaft and two wings— and what was seen was a needle; now the
+head grows row by row from the tip to the width of its column, with the shaft in the middle (docs/30).
 ]]
 local function an_arrow(ax, top, bottom, half, thick, rising)
   local stem = thick
@@ -505,9 +505,9 @@ local function an_arrow(ax, top, bottom, half, thick, rising)
 end
 
 local function paint_sun(x, y, side, rising)
-  -- **El sol, tallat per l'horitzó** (1.9.4): es pinta el glif `sun` de Font Awesome sencer, **se'n borra tot el que queda sota la
-  -- ratlla** i la ratlla —de quatre píxels i amb les puntes rodones— passa pel damunt. El que es veu és mig sol, que és el dibuix
-  -- de la sortida i de la posta que fa tothom, i no un sol amb una línia a sobre (docs/45).
+  -- **The sun, cut by the horizon** (1.9.4): the `sun` glyph of Font Awesome is painted whole, **everything that stays under the
+  -- line is erased** and the line —four pixels thick and with round ends— passes over it. What is seen is half a sun, which is the drawing
+  -- of the rise and of the set that everybody makes, and not a sun with a line on top (docs/45).
   local arrow_w = math.max(13, math.floor(side / 4))
   local sun_side = side - arrow_w - 2
   local ground = y + math.floor(sun_side * 13 / 20)
@@ -517,20 +517,20 @@ local function paint_sun(x, y, side, rising)
     if below > 0 then ui.rect(x - 3, ground + thick, sun_side + 7, below, PAPER, 'du') end
   end
   a_rounded_bar(x - 3, ground, sun_side + 7, thick)
-  -- I la fletxa, grassa com l'horitzó i al seu carril de la dreta: amunt el que surt, avall el que es pon. Viu **al cel**, o sigui
-  -- que comença a dalt i s'acaba damunt de la ratlla.
+  -- And the arrow, as thick as the horizon and in its lane on the right: up the one that rises, down the one that sets. It lives **in the sky**, which
+  -- means it starts at the top and ends over the line.
   local ax = x + sun_side + 2 + math.floor(arrow_w / 2)
   local half = math.max(3, math.floor(arrow_w / 2) - 1)
   an_arrow(ax, y + 1, ground - 2, half, 4, rising)
 end
 
--- **Les dues icones costat a costat, i cada hora al costat de la seva** (0.3.0): la del que surt a sobre i la del que es pon a sota, que
--- és el que fa que el bloc es llegeixi com un dia i no com dues dades. El que no ha vingut no es dibuixa —el servei no envia el sol d'un
--- lloc on no n'hi ha— i el bloc queda amb el que hi hagi (docs/30).
+-- **The two icons side by side, and each hour next to its own** (0.3.0): the one of the rise on top and the one of the set below, which
+-- is what makes the block read as a day and not as two figures. What has not come is not drawn —the service does not send the sun of a
+-- place where there is none— and the block keeps what there is (docs/30).
 local function paint_the_sun(x, y, side, gap, rise_text, set_text)
   local small = ui.line_height(kSmall)
-  -- **Una icona o dues, i cada hora centrada damunt de la seva**: amb les dues hores hi ha dues columnes i amb una de sola el bloc es
-  -- queda amb una icona al mig (docs/30).
+  -- **One icon or two, and each hour centred over its own**: with the two hours there are two columns and with just one the block
+  -- keeps one icon in the middle (docs/30).
   local both = (rise_text ~= '' and set_text ~= '')
   local rise_x = x
   local set_x = both and (x + side + gap) or x
@@ -562,13 +562,13 @@ local function paint_now()
     return true
   end
 
-  -- **El títol és el lloc**, i **sota, més petit, de quan és el que es llegeix**: una dada vella dita com a vella serveix
-  -- (docs/30, docs/70). Sense fitxer encara no hi ha cap lloc i el que mana és el motiu.
+  -- **The title is the place**, and **below, smaller, since when what is read is**: an old figure said as old serves
+  -- (docs/30, docs/70). With no file there is no place yet and what rules is the reason.
   --
-  -- **I l'avís de quan és la dada baixa sota la temperatura, no sota el títol** (0.200.46, l'amo: *«a Now "Data form X h ago" podría
-  -- estar sota de la temperatura i icona i sobre del Feels like»*): el títol és el lloc i el número gran és la dada de qui parla, o
-  -- sigui que l'edat és del número i va a sota seu —entre la icona i la primera fila— i no entremig del títol i el grau, on el que
-  -- quedava era una pàgina amb tres coses encaixades a la mateixa banda.
+  -- **And the notice of when the figure is goes down under the temperature, not under the title** (0.200.46, the owner: *«in Now "Data form X h ago" could
+  -- be under the temperature and icon and over the Feels like»*): the title is the place and the big number is the figure of who speaks, which
+  -- means that the age is of the number and goes under it —between the icon and the first row— and not in between the title and the degree, where what
+  -- was left was a page with three things fitted in the same band.
   if place ~= '' then say_lines(place, kTitle, 4) end
   if place == '' and notice ~= '' then
     say_lines(notice, kBody, 6)
@@ -588,9 +588,9 @@ local function paint_now()
 
   if temp ~= nil then
     local big = degree(temp)
-    -- **El bloc del sol, a la dreta del grau** (0.3.0): el que ocupa és una columna de dues hores i dos dibuixos, i va **a la dreta
-    -- de la temperatura i abans de l'engranatge**, que és l'única cosa que la capçalera tenia buida. El que la frase del cel pot
-    -- fer servir és el que queda entre el grau i aquest bloc, o sigui que es calcula aquí i no allà (docs/30).
+    -- **The sun block, on the right of the degree** (0.3.0): what it takes is a column of two hours and two drawings, and it goes **on the right
+    -- of the temperature and before the gear**, which is the only thing the header had empty. What the sentence of the sky can
+    -- use is what is left between the degree and this block, which means it is worked out here and not there (docs/30).
     local rise_at = num(sysp, 'sunrise')
     local set_at = num(sysp, 'sunset')
     local sun_side = math.max(34, ui.line_height(kBody) + 16)
@@ -605,19 +605,19 @@ local function paint_now()
       sun_h = 2 * ui.line_height(kSmall) + sun_side + 4
     end
     local sun_x = wid - Margin - GearW - 12 - sun_w
-    -- **El cel és tinta sobre el paper, com la lletra** (1.0.12, l'amo: *«Les imatges de weather al costat esquerre de la
-    -- temperatura surten invertits de color? pots fer les icones tu? usa fonawesome per la base d'icones»*). Les divuit del
-    -- servei van arribar blanc-i-grisos, que sobre aquest paper no es veien, i la volta que es va donar (0.200.37) va ser
-    -- pintar-los damunt d'una **placa de tinta**: el dibuix hi era, però al revés del que fa tota la pàgina. Ara el fitxer és
-    -- **alfa**: tinta on el glif hi és i forat on no, o sigui que el paper de la pàgina passa pel núvol i no cal cap placa.
-    -- Els fa `tools/make_weather_icons.py` amb els glifs de Font Awesome 5.15.4, que és el que fa la resta d'icones de la casa
+    -- **The sky is ink over the paper, like the letter** (1.0.12, the owner: *«The weather images on the left side of the
+    -- temperature come out in inverted colour? can you make the icons yourself? use fontawesome for the icon base»*). The eighteen of the
+    -- service arrived white-and-grey, which on this paper could not be seen, and the turn that was given (0.200.37) was
+    -- to paint them over an **ink plate**: the drawing was there, but the other way round from what the whole page does. Now the file is
+    -- **alpha**: ink where the glyph is and a hole where it is not, which means the paper of the page goes through the cloud and no plate is needed.
+    -- They are made by `tools/make_weather_icons.py` with the glyphs of Font Awesome 5.15.4, which is what the rest of the icons of the house does
     -- (docs/40, docs/45).
     local left = Margin
     local skin = skin_of(word(skyp, 'icon'))
     local side = ui.line_height(kBig) + 6
     if skin ~= nil then
-      -- **Sense placa i sense marc**: el que hi ha és el dibuix, i la caixa que deixa és la mateixa que ocupava la placa perquè
-      -- el grau gran no es mogui de lloc entre una resposta i la següent (docs/30).
+      -- **No plate and no frame**: what is there is the drawing, and the box it leaves is the same that the plate took so that
+      -- the big degree does not move from its place between one answer and the next (docs/30).
       if ui.image(Margin, y + 4, skin, side - 10, side - 10, nil, true) then left = Margin + side + 6 end
     end
 
@@ -625,9 +625,9 @@ local function paint_now()
     local says = word(skyp, 'description') or ''
     local under_says = nil
     if says ~= '' then
-      -- **La paraula sencera o cap** (0.200.38): el que el servei diu del cel es dibuixava al costat del grau gran amb el que hi
-      -- cabés a la primera línia, i `broken clouds` hi arribava com un `broken` sol. Ara, si no hi cap sencer, la frase va sota
-      -- el número, on té tota l'amplada (docs/30).
+      -- **The whole word or none** (0.200.38): what the service says about the sky was drawn next to the big degree with what
+      -- fitted in the first line, and `broken clouds` arrived there as a lonely `broken`. Now, if it does not fit whole, the sentence goes under
+      -- the number, where it has the whole width (docs/30).
       local room_says = sun_x - 12 - (left + ui.text_width(big, kBig) + 20)
       local lines_says = wrap_at(says, kBody, room_says)
       local whole = (#lines_says == 1)
@@ -636,16 +636,16 @@ local function paint_now()
       end
       if not whole then under_says = wrap_at(says, kSmall, wid - 2 * Margin) end
     end
-    -- **I el sol es pinta aquí, amb l'alçada de la fila ja decidida**: el bloc pot ser una mica més alt que el grau gran, i el que
-    -- ve darrere no s'hi ha de posar a sobre (docs/30).
+    -- **And the sun is painted here, with the height of the row already decided**: the block can be a little taller than the big degree, and what
+    -- comes after it must not land on top (docs/30).
     if sun_w > 0 then
       paint_the_sun(sun_x, y, sun_side, sun_gap, rise_text, set_text)
     end
     y = y + math.max(ui.line_height(kBig), sun_h) + 4
-    -- **I el cel que no hi cap al costat va SOTA el número i la icona** (0.200.46): abans les seves línies es pintaven amb el
-    -- mateix `y` que el grau gran —el `broken clouds` queia damunt del número i de la icona— i, a més, el `y` tornava a avançar
-    -- per la línia gran, o sigui que quedava una banda buida abans de la primera dada (l'amo: *«l'app Weather te molts textos
-    -- solapats»*). Una cosa i no dues: el número, i el que no hi cap, just a sota.
+    -- **And the sky that does not fit at the side goes UNDER the number and the icon** (0.200.46): before its lines were painted with the
+    -- same `y` as the big degree —the `broken clouds` fell on the number and on the icon— and, on top of that, the `y` moved on again
+    -- by the big line, which means an empty band was left before the first figure (the owner: *«the Weather app has many overlapping
+    -- texts»*). One thing and not two: the number, and what does not fit, just under it.
     if under_says ~= nil then
       for _, line in ipairs(under_says) do
         if y + ui.line_height(kSmall) > hei - Margin then break end
@@ -655,7 +655,7 @@ local function paint_now()
     end
   end
 
-  -- **I de quan és, sota el número** (0.200.46): la frase que fa que una dada vella serveixi sense mentir.
+  -- **And since when, under the number** (0.200.46): the sentence that makes an old figure serve without lying.
   if notice ~= '' then
     y = y + 6
     say_lines(notice, kSmall, 4)
@@ -665,8 +665,8 @@ local function paint_now()
   end
 
   --[[
-  **Cada número que el servei ha enviat, amb el seu nom** (0.199.7): una fila de la llista té tres llocs —el nom, el número i
-  una línia de sota per al que no hi cap— i el que el servei no ha enviat no s'inventa: la seva fila no surt (docs/30).
+  **Every number the service has sent, with its name** (0.199.7): a row of the list has three places —the name, the number and
+  a line below for what does not fit— and what the service has not sent is not invented: its row does not come out (docs/30).
   ]]
   local facts = {}
   local room_line = wid - 2 * Margin - 24
@@ -703,8 +703,8 @@ local function paint_now()
   if num(rainp, '3h') ~= nil then fact('Rain, 3 hours', string.format('%.1f mm', num(rainp, '3h'))) end
   if num(snowp, '1h') ~= nil then fact('Snow, an hour', string.format('%.1f mm', num(snowp, '1h'))) end
   if num(snowp, '3h') ~= nil then fact('Snow, 3 hours', string.format('%.1f mm', num(snowp, '3h'))) end
-  -- **El sol ja no és una fila** (0.3.0): el que era `Sun 07:14 / 17:52` es llegeix ara al dibuix de la capçalera, al costat de la
-  -- temperatura, i una dada dues vegades a la mateixa pàgina és una pàgina que en té una de més (docs/30).
+  -- **The sun is no longer a row** (0.3.0): what was `Sun 07:14 / 17:52` is read now in the drawing of the header, next to the
+  -- temperature, and a figure twice on the same page is a page that has one too many (docs/30).
   if num(coordp, 'lat') ~= nil then
     fact('Coordinates', nil, string.format('%.4f, %.4f', num(coordp, 'lat'), num(coordp, 'lon')))
   end
@@ -725,16 +725,16 @@ local function paint_now()
 end
 
 --[[
-**UNA GRÀFICA ÉS EL QUE AQUESTA PÀGINA SAP DIBUIXAR** (0.200.37, l'amo: *«Mostra "Days" amb gráfiques, no com una llista»* i
-*«La pestanya "Hours" es horrible, un simple log, mostra-ho gràficament»*). Una gràfica és el títol, el número més alt i el més
-baix de l'escala a l'esquerra, la ratlla del terra, i cada sèrie com **una línia amb els seus punts i els seus números**.
+**A GRAPH IS WHAT THIS PAGE KNOWS HOW TO DRAW** (0.200.37, the owner: *«Show "Days" with graphs, not as a list»* and
+*«The "Hours" tab is horrible, a simple log, show it graphically»*). A graph is the title, the highest and the lowest
+number of the scale on the left, the ground line, and each series as **a line with its points and its numbers**.
 
-**Res de graella i res de gris clar** (0.199.6, l'amo: *«NO USIS COLOR GRIS CLAR»*): el que fa llegir una gràfica en aquest
-vidre és la forma de la línia i el número de sobre, i un fons ratllat de setze tons és una pàgina que es llegeix pitjor i que
-gasta una passada neta per res (docs/30, docs/50). Dues tintes: la tinta del que es llegeix i el paper.
+**No grid and no light grey** (0.199.6, the owner: *«DO NOT USE LIGHT GREY COLOUR»*): what makes a graph readable on this
+glass is the shape of the line and the number over it, and a striped background of sixteen shades is a page that reads worse and that
+wastes a clean pass for nothing (docs/30, docs/50). Two inks: the ink of what is read and the paper.
 
-**La sèrie no inventa cap punt**: el que el servei no ha enviat no es dibuixa i la línia salta la forquilla, perquè un número
-inventat en una gràfica és pitjor que un forat (docs/30).
+**The series does not invent a point**: what the service has not sent is not drawn and the line jumps the gap, because an invented
+number in a graph is worse than a hole (docs/30).
 ]]
 local function a_segment(xa, ya, xb, yb, level)
   if xa > xb then xa, xb, ya, yb = xb, xa, yb, ya end
@@ -743,8 +743,8 @@ local function a_segment(xa, ya, xb, yb, level)
     ui.rect(xa, math.min(ya, yb), 1, math.abs(yb - ya) + 1, level)
     return
   end
-  -- **Una columna cada vegada** (docs/30): el vidre no té línies, i una recta que baixa tres píxels en deu columnes és deu
-  -- rectangles curts i no una pila de píxels solts.
+  -- **One column at a time** (docs/30): the glass has no lines, and a straight line that goes down three pixels in ten columns is ten
+  -- short rectangles and not a pile of loose pixels.
   local last = ya
   for x = xa, xb do
     local t = (x - xa) / span
@@ -755,19 +755,19 @@ local function a_segment(xa, ya, xb, yb, level)
 end
 
 --[[
-**Una gràfica dins una caixa** (0.200.37). El que rep:
+**A graph inside a box** (0.200.37). What it receives:
 
-  - `top` i `h`: on comença i quant fa, en píxels de la vista;
-  - `title`: la línia de dalt, que diu de què és;
-  - `series`: una llista de `{ values = {…}, where = 'above' | 'below', every = 1, format = '%d' }`;
-  - `under`: una llista de noms per a l'eix horitzontal, un per punt (el que sigui `nil` no s'escriu);
-  - `bands`: els trossos de l'eix que són un dia —una ratlla vertical i el seu nom a dalt a l'esquerra— o `nil`.
+  - `top` and `h`: where it starts and how big it is, in pixels of the view;
+  - `title`: the top line, which says what it is about;
+  - `series`: a list of `{ values = {…}, where = 'above' | 'below', every = 1, format = '%d' }`;
+  - `under`: a list of names for the horizontal axis, one per point (the one that is `nil` is not written);
+  - `bands`: the pieces of the axis that are a day —a vertical line and its name at the top left— or `nil`.
 
-El que torna és l'alçada que ha fet servir, perquè tres gràfiques s'apilen sense comptar-ho dues vegades.
+What it returns is the height it has used, so that three graphs pile up without counting it twice.
 ]]
--- **Un `%d` vol un enter** (0.200.37): the service sends `14.6`, and a format that asks for an integer raises and ends the app —
--- which is what happened the first time this page was drawn. El que es dibuixa és rodó, i el número que s'escriu és el mateix
--- que el que s'ha escalat (docs/30).
+-- **A `%d` wants an integer** (0.200.37): the service sends `14.6`, and a format that asks for an integer raises and ends the app —
+-- which is what happened the first time this page was drawn. What is drawn is round, and the number that is written is the same
+-- as the one that has been scaled (docs/30).
 local function label_of(fmt, v)
   if fmt:find('%d', 1, true) ~= nil then v = math.floor(v + 0.5) end
   return string.format(fmt, v)
@@ -793,32 +793,32 @@ local function a_graph(opt)
     end
   end
   if lo == nil then return 0 end
-  -- **Una escala d'un sol valor no és una escala** (docs/30): un dia amb la mateixa humitat a totes les peces s'ha de poder
-  -- dibuixar, i sense un parell de números de marge la línia cauria fora de la caixa.
+  -- **A scale of a single value is not a scale** (docs/30): a day with the same humidity in every piece has to be able to be
+  -- drawn, and without a couple of margin numbers the line would fall out of the box.
   if hi - lo < 0.51 then hi, lo = hi + 1, lo - 1 end
 
   local top, box_h = opt.top, opt.h
   local said_hi = label_of(opt.format or '%.0f', hi)
   local said_lo = label_of(opt.format or '%.0f', lo)
-  -- **L'escala i el primer número no es toquen** (0.200.46): el número d'un punt que cau a la vora s'enganxa a `x0`, i amb vuit
-  -- píxels de marge el `57%` de l'escala i el `57%` del primer punt quedaven un al costat de l'altre com una sola paraula
-  -- (l'amo: *«molts textos solapats»*).
+  -- **The scale and the first number do not touch** (0.200.46): the number of a point that falls on the edge sticks to `x0`, and with eight
+  -- pixels of margin the `57%` of the scale and the `57%` of the first point were left one next to the other like a single word
+  -- (the owner: *«many overlapping texts»*).
   local gutter = math.max(ui.text_width(said_hi, kSmall), ui.text_width(said_lo, kSmall)) + 14
   local x0 = Margin + gutter
   local x1 = wid - Margin - 6
-  -- **L'aire de cada cosa es compta abans de dibuixar-la** (docs/30): una línia a sobre del títol per al número del punt més
-  -- alt, una a sota del terra per als números de la sèrie de baix —la mínima— i una altra per als noms de l'eix. Sense el
-  -- compte, el número del primer dia queia damunt del número de l'escala i el de l'últim dia damunt del nom de l'eix.
+  -- **The air of each thing is counted before drawing it** (docs/30): a line over the title for the number of the highest
+  -- point, one under the ground for the numbers of the lower series —the minimum— and another one for the names of the axis. Without the
+  -- count, the number of the first day fell on the scale number and the one of the last day on the name of the axis.
   local reserve_below = 0
   for _, one in ipairs(series) do
     if one.where == 'below' then reserve_below = line_h + 4 end
   end
-  -- **Els noms de l'eix són files DINS de la caixa de la gràfica** (0.200.46): abans se'n comptava una (`line_h + 6`) i es
-  -- pintaven una línia sencera més avall de la vora (`y1 + line_h + 8`), o sigui que sortien per sota de la caixa i queien
-  -- damunt del títol de la gràfica de sota —el `THU SAT MON` de la humitat i el `Pressure, hPa` al mateix rengle, i els noms
-  -- de l'última gràfica tallats per la vora del vidre— (l'amo: *«l'app Weather te molts textos solapats»*). El que es compta i
-  -- el que es pinta és ara el mateix número, i el número de la sèrie de baix té la seva banda comptada (`reserve_below`), que
-  -- és el que fa que el `9°` del mínim no caigui damunt del `THU`.
+  -- **The names of the axis are rows INSIDE the box of the graph** (0.200.46): before one was counted (`line_h + 6`) and they were
+  -- painted a whole line below the edge (`y1 + line_h + 8`), which means they came out under the box and fell
+  -- on the title of the graph below —the `THU SAT MON` of the humidity and the `Pressure, hPa` on the same row, and the names
+  -- of the last graph cut by the edge of the glass— (the owner: *«the Weather app has many overlapping texts»*). What is counted and
+  -- what is painted is now the same number, and the number of the lower series has its band counted (`reserve_below`), which
+  -- is what makes the `9°` of the minimum not fall on the `THU`.
   local rows_under = (opt.under2 ~= nil) and 2 or 1
   local names_below = rows_under * (line_h + 3) + 8
   local y_title = top
@@ -827,10 +827,10 @@ local function a_graph(opt)
   local y_names = y1 + reserve_below + 4
   if y1 - y0 < 12 then return 0 end
 
-  -- **Quants números i quants noms hi caben, comptat i no escrit a mà** (0.200.38): the names under the axis and the numbers of
-  -- the points were drawn for every point with a step the caller chose (`every = 8`, `every = 2`), i en una gràfica de vuit
-  -- punts les tres primeres paraules del calendari es dibuixaven una damunt de l'altra —`THUFRISA`— i dos números de dues
-  -- xifres quedaven tocant-se (`57%57%`). El pas es mesura amb la lletra de debò i el que mana el que és més ample (docs/30, docs/90).
+  -- **How many numbers and how many names fit, counted and not written by hand** (0.200.38): the names under the axis and the numbers of
+  -- the points were drawn for every point with a step the caller chose (`every = 8`, `every = 2`), and in a graph of eight
+  -- points the first three words of the calendar were drawn one over the other —`THUFRISA`— and two two-digit
+  -- numbers ended up touching (`57%57%`). The step is measured with the real letter and the widest one decides (docs/30, docs/90).
   local usable = x1 - x0
   if usable < 1 then usable = 1 end
   local function a_step_of(widest, pad)
@@ -858,9 +858,9 @@ local function a_graph(opt)
     return math.floor(y1 - (v - lo) / (hi - lo) * (y1 - y0) + 0.5)
   end
 
-  -- **I el pas dels noms, comptat sobre els noms que hi ha** (0.200.46): a graph of forty points can carry ten names —one at the
+  -- **And the step of the names, counted over the names that are there** (0.200.46): a graph of forty points can carry ten names —one at the
   -- start of a day and one in its middle—, and counting the step over the forty (as `a_step_of` does) threw away four of the
-  -- five days of the hours page. Aquí el que es mesura és l'aire de debò entre dos noms seguits.
+  -- five days of the hours page. Here what is measured is the real air between two names in a row.
   local function a_step_over(at, widest, pad)
     local count = #at
     if count <= 1 or widest <= 0 then return 1 end
@@ -872,20 +872,20 @@ local function a_graph(opt)
   end
 
   ui.text(Margin, y_title, opt.title or '', kSmall, INK)
-  -- **Una gràfica curta no diu dues vegades el mateix número** (0.200.46): the top of the scale is written at `y0` and the floor at
-  -- `y1 - line_h`, and in a box of two lines the two of them land on the same row —`84%` damunt de `35%`, `1016` damunt de
-  -- `1008`— (l'amo: *«molts textos solapats»*). The floor of a short graph is not written: la línia del terra i el número de dalt
-  -- ja diuen què és el que es mira.
+  -- **A short graph does not say the same number twice** (0.200.46): the top of the scale is written at `y0` and the floor at
+  -- `y1 - line_h`, and in a box of two lines the two of them land on the same row —`84%` over `35%`, `1016` over
+  -- `1008`— (the owner: *«many overlapping texts»*). The floor of a short graph is not written: the floor line and the number at the top
+  -- already say what is being looked at.
   local short = (y1 - y0) < 2 * line_h
   ui.text(Margin, y0, said_hi, kSmall, INK)
-  -- **I el número del terra només quan hi cap** (0.200.46): dues línies de gràfica volen dir que el número de dalt i el del terra
-  -- cauen a la mateixa fila. En una gràfica de dues línies i mitja el terra encara s'hi diu.
+  -- **And the number at the floor only when it fits** (0.200.46): two lines of graph mean that the number at the top and the one at the floor
+  -- fall on the same row. In a graph of two and a half lines the floor is still said.
   if (y1 - y0) >= 2 * line_h + 4 then ui.text(Margin, y1 - line_h, said_lo, kSmall, INK) end
 
-  -- **Els números dels punts es compten ABANS de pintar les bandes** (0.200.46): the vertical line of a day crossed the number of
-  -- a point that fell on it —el `13°` amb la ratlla del dia a sobre— i l'única manera de no creuar-lo és saber on va abans de
-  -- pintar la ratlla. Es guarden, es pinten les bandes amb el forat de cada número i el número va al final, sobre el paper
-  -- (l'amo: *«l'app Weather te molts textos solapats»*).
+  -- **The numbers of the points are counted BEFORE painting the bands** (0.200.46): the vertical line of a day crossed the number of
+  -- a point that fell on it —the `13°` with the line of the day over it— and the only way not to cross it is to know where it goes before
+  -- painting the line. They are kept, the bands are painted with the hole of each number and the number goes at the end, over the paper
+  -- (the owner: *«the Weather app has many overlapping texts»*).
   local labels = {}
   for _, one in ipairs(series) do
     local values = one.values
@@ -894,8 +894,8 @@ local function a_graph(opt)
       if values[i] ~= nil then said[i] = label_of(one.format or opt.format or '%.0f', values[i]) end
     end
     local every = math.max(one.every or 1, a_step_of(widest_of(said), 10))
-    -- **I en una gràfica curta no hi caben els números dels punts** (0.200.46): with two lines of plot the number of a point is
-    -- written over the curve and over the names, i el que es veu és mitja paraula. El que mana és la corba i l'escala.
+    -- **And in a short graph the numbers of the points do not fit** (0.200.46): with two lines of plot the number of a point is
+    -- written over the curve and over the names, and what is seen is half a word. What rules is the curve and the scale.
     if short then every = n + 1 end
     for i = 1, n, every do
       local v = values[i]
@@ -903,9 +903,9 @@ local function a_graph(opt)
         local text = label_of(one.format or opt.format or '%.0f', v)
         local room = ui.text_width(text, kSmall)
         local x = at_x(i) - room // 2
-        -- **El primer número no es pinta si cau damunt de l'escala** (0.200.46): el primer punt és a `x0`, o sigui que el seu
-        -- número arriba a la banda de l'escala i el `57%` del mínim i el `57%` de l'escala es llegien com una sola paraula. El
-        -- que mana és l'escala, que és qui diu de què va la gràfica, i el que se salta és el número del punt (docs/30).
+        -- **The first number is not painted if it falls over the scale** (0.200.46): the first point is at `x0`, so its
+        -- number reaches the band of the scale and the `57%` of the low and the `57%` of the scale were read as a single word. What
+        -- rules is the scale, which is what says what the graph is about, and what is skipped is the number of the point (docs/30).
         if x < x0 then x = nil end
         if x ~= nil then
           if x + room > wid - Margin then x = wid - Margin - room end
@@ -916,8 +916,8 @@ local function a_graph(opt)
     end
   end
 
-  -- **Els trossos de l'eix que són un dia**: una ratlla de dalt a baix i el nom a la cantonada, que és el que fa que quaranta
-  -- punts segueixin essent cinc dies i no una corba sense calendari (docs/30). La ratlla s'atura on hi ha un número.
+  -- **The pieces of the axis that are a day**: a line from top to bottom and the name in the corner, which is what makes forty
+  -- points still be five days and not a curve without a calendar (docs/30). The line stops where there is a number.
   for _, band in ipairs(opt.bands or {}) do
     local x = at_x(band.at)
     if band.at > 1 then
@@ -933,16 +933,16 @@ local function a_graph(opt)
     if band.says ~= nil and band.says ~= '' then ui.text(x + 3, y0, band.says, kSmall, INK) end
   end
 
-  -- El terra i el nom de cada punt que en té.
+  -- The floor and the name of each point that has one.
   ui.rect(x0, y1, x1 - x0, 1, INK)
-  -- **`ipairs` s'atura al primer forat** (0.200.37): a quaranta punts els noms de l'eix són disset i no quaranta, i amb
-  -- `ipairs` només s'escrivia el primer —el `WED` de l'esquerra i res més—. El recorregut és per índex i el buit no s'escriu.
+  -- **`ipairs` stops at the first hole** (0.200.37): with forty points the names of the axis are seventeen and not forty, and with
+  -- `ipairs` only the first was written —the `WED` on the left and nothing else—. The walk is by index and the empty one is not written.
   local under = opt.under or {}
   local under2 = opt.under2 or {}
-  -- **Els noms es compten sobre els que hi són i no sobre els punts** (0.200.46): the step was counted over the forty points of
+  -- **The names are counted over the ones that are there and not over the points** (0.200.46): the step was counted over the forty points of
   -- the graph and applied to their index, so a list that has five names —the days of the hours page— kept only the first one
-  -- (`THU` and nothing else). I un nom que tocaria el de davant no es pinta: dues hores separades per un punt de la sèrie es
-  -- llegien com una sola paraula (`1001`).
+  -- (`THU` and nothing else). And a name that would touch the one in front is not painted: two hours separated by a point of the series were
+  -- read as a single word (`1001`).
   local function draw_under(list, row)
     local at = {}
     for i = 1, n do
@@ -978,13 +978,13 @@ local function a_graph(opt)
         ui.rect(x - 2, y - 2, 5, 5, level)
         before = { x = x, y = y }
       else
-        -- **Un forat talla la línia** i no la travessa (docs/30).
+        -- **A hole cuts the line** and does not cross it (docs/30).
         before = nil
       end
     end
   end
 
-  -- **I els números, al final i sobre el paper**: el d'una sèrie de baix va sota el seu punt i el de dalt a sobre (docs/30).
+  -- **And the numbers, at the end and over the paper**: the one of a series below goes under its point and the one above goes over it (docs/30).
   for _, mark in ipairs(labels) do
     ui.text(mark.x, mark.y, mark.text, kSmall, mark.level)
   end
@@ -992,7 +992,7 @@ local function a_graph(opt)
   return box_h
 end
 
--- **El nom del dia per a l'eix**, curt i en majúscules: cinc noms de tres lletres caben en cinc-centes setze columnes i un
+-- **The name of the day for the axis**, short and in capitals: five names of three letters fit in five hundred and sixteen columns and a
 -- «Wednesday 2 December» no (docs/30, docs/90).
 local function axis_day(epoch)
   local d = time.date(epoch or 0)
@@ -1000,10 +1000,10 @@ local function axis_day(epoch)
 end
 
 --[[
-ELS DIES (0.200.37): **tres gràfiques i els dies a l'eix**, que és el que l'amo va demanar amb aquestes paraules: la
-temperatura amb dues línies —la mínima i la màxima de cada dia—, la humitat i la pressió (l'amo: *«Mostra "Days" amb
-gráfiques... Amb els valors de temperatura (2 linies, min,max), humitat i presió atmosférica. Tres gráfiques en total, amb els
-dies a l'eix horitzontal»*). El resum de cada dia segueix sortint de les seves peces i no s'inventa (docs/30).
+THE DAYS (0.200.37): **three graphs and the days on the axis**, which is what the owner asked for with these words: the
+temperature with two lines —the low and the high of each day—, the humidity and the pressure (the owner: *«Show "Days" with
+graphs... With the temperature values (2 lines, min,max), humidity and atmospheric pressure. Three graphs in total, with the
+days on the horizontal axis»*). The summary of each day still comes out of its pieces and is not invented (docs/30).
 ]]
 local function paint_days()
   local y = page_top()
@@ -1024,8 +1024,8 @@ local function paint_days()
     if d.pressure ~= nil then press[i] = math.floor(d.pressure + 0.5) end
   end
 
-  -- **La temperatura mana i es queda dues cinquenes parts de la pàgina**: dues línies amb els seus números volen més aire que
-  -- una de sola, i les tres gràfiques han de capir-s'hi sense paginador (docs/30, docs/50).
+  -- **The temperature rules and keeps two fifths of the page**: two lines with their numbers want more air than
+  -- one alone, and the three graphs have to fit in there without a pager (docs/30, docs/50).
   local room = hei - Margin - y
   local gap = 16
   local temp_h = math.floor(room * 0.42)
@@ -1049,8 +1049,8 @@ local function paint_days()
   })
   y = y + other_h + gap
 
-  -- **Un número de quatre xifres cada noranta-dos píxels es toca amb el del costat** (0.200.37): la pressió s'escriu un dia
-  -- sí i un altre no, i la forma de la línia diu la resta (docs/30, docs/90).
+  -- **A number of four digits every ninety-two pixels touches the one next to it** (0.200.37): the pressure is written one day
+  -- yes and another no, and the shape of the line says the rest (docs/30, docs/90).
   a_graph({
     top = y, h = other_h, title = 'Pressure, hPa', format = '%.0f',
     series = { { values = press, where = 'above', every = 2, format = '%.0f' } },
@@ -1059,10 +1059,10 @@ local function paint_days()
 end
 
 --[[
-LES HORES (0.200.37): **les quaranta peces de tres hores, en gràfiques i no en un registre** (l'amo: *«La pestanya "Hours" es
-horrible, un simple log, mostra-ho gràficament. De forma entenible. Fes gráfiques com fas amb "Days"»*). Les mateixes tres
-dades que els dies —la temperatura, la humitat i la pressió— però amb cada peça al seu lloc, els dies marcats amb una ratlla i
-el seu nom a dalt, i un número cada quatre peces (mig dia) perquè quaranta números en cinc-centes columnes no es llegeixen.
+THE HOURS (0.200.37): **the forty three-hour pieces, in graphs and not in a log** (the owner: *«The "Hours" tab is
+horrible, a simple log, show it graphically. In an understandable way. Make graphs like you do with "Days"»*). The same three
+data as the days —the temperature, the humidity and the pressure— but with each piece in its place, the days marked with a line and
+their name at the top, and a number every four pieces (half a day) because forty numbers in five hundred columns are not read.
 ]]
 local function paint_hours()
   local y = page_top()
@@ -1074,9 +1074,9 @@ local function paint_hours()
   end
   if y >= hei - Margin then return end
 
-  -- **El dia a sota de la seva ratlla i l'hora al mig del dia** (0.200.37): forty points are five days and the reader has to
-  -- see which day a bump belongs to. El nom del dia va a l'eix i no a dalt de la gràfica perquè a dalt hi ha els números dels
-  -- punts (docs/30, docs/90).
+  -- **The day under its line and the hour in the middle of the day** (0.200.37): forty points are five days and the reader has to
+  -- see which day a bump belongs to. The name of the day goes on the axis and not at the top of the graph because at the top there are the numbers of the
+  -- points (docs/30, docs/90).
   local temp, hum, press, under, bands = {}, {}, {}, {}, {}
   local counts, firsts, order = {}, {}, {}
   for i, p in ipairs(ps) do
@@ -1092,9 +1092,9 @@ local function paint_hours()
     counts[key] = counts[key] + 1
   end
 
-  -- **El dia que només té una peça no s'escriu** (0.200.37): the forecast starts at the next three hours and the last day is
-  -- cut the same way, so the first and the last band are a corner of a day. El seu nom, a onze píxels del nom del dia de debò,
-  -- és dues paraules escrites una sobre l'altra; el que es dibuixa és el dia sencer, amb la seva hora al mig (docs/30, docs/90).
+  -- **The day that only has one piece is not written** (0.200.37): the forecast starts at the next three hours and the last day is
+  -- cut the same way, so the first and the last band are a corner of a day. Its name, eleven pixels from the name of the real day,
+  -- is two words written one over the other; what is drawn is the whole day, with its hour in the middle (docs/30, docs/90).
   local days_below = {}
   for _, key in ipairs(order) do
     local at = firsts[key]
@@ -1134,9 +1134,9 @@ local function paint_hours()
   })
 end
 
--- **La pàgina on s'escriuen la clau i el lloc** (0.199.4): tres caixes, una per cosa, i el botó que les desa. És l'única porta
--- que té una placa sense credencials —o amb una clau que el servei refusa— per deixar de no tenir-ne, i és la que falta quan
--- l'app es queixa i no deixa fer res més (l'amo: *«Quan l'app falla no deixa accedir a Settings de l'app»*).
+-- **The page where the key and the place are written** (0.199.4): three boxes, one per thing, and the button that keeps them. It is the only door
+-- that a board without credentials has —or with a key that the service refuses— to stop having none, and it is the one that is missing when
+-- the app complains and does not let anything else be done (the owner: *«When the app fails it does not let you into the app's Settings»*).
 local function paint_settings()
   local room = wid - 2 * Margin - GearW - 12
   local y = page_top()
@@ -1189,8 +1189,8 @@ local function paint_settings()
     y = y + ui.line_height(kBody) + 20 + 10
   end
 
-  -- **El que no s'ha pogut desar es diu aquí i no a la línia del temps**: la pàgina que ha de canviar alguna cosa és la que
-  -- n'ha de dir el motiu.
+  -- **What could not be kept is said here and not in the timeline**: the page that has to change something is the one that
+  -- has to say the reason.
   if #note > 0 then
     for _, line in ipairs(wrap_at(note, kSmall, wid - 2 * Margin)) do
       if y + ui.line_height(kSmall) > hei - Margin then break end
@@ -1216,8 +1216,8 @@ local function paint()
     paint_now()
   end
 
-  -- El cercle torna on era: la pàgina es torna a fer a cada tecla de la banda —que canvia l'alçada de la vista— i el dial no
-  -- ha de començar la volta pel primer control (docs/30, docs/45).
+  -- The circle goes back where it was: the page is rebuilt on every key of the strip —which changes the height of the view— and the dial must not
+  -- start its turn at the first control (docs/30, docs/45).
   local target = nil
   if focus_ == 'gear' then
     target = gear
@@ -1232,8 +1232,8 @@ local function paint()
   end
   if target ~= nil then ui.focus(target) end
 
-  -- **Una pàgina nova es pinta sencera i la mateixa només amb la passada ràpida**: canviar de pestanya deixa píxels de l'altra
-  -- a sota, i una descàrrega que arriba no ha de costar una passada neta de tres-cents mil·lisseconds (docs/30, docs/50).
+  -- **A new page is painted whole and the same one only with the quick pass**: changing tab leaves pixels of the other
+  -- underneath, and a download that arrives must not cost a clean pass of three hundred milliseconds (docs/30, docs/50).
   ui.present((page ~= painted_) and 'gc16' or 'gld16')
   painted_ = page
   save_state()
@@ -1244,10 +1244,10 @@ function on_resize(w, h)
   paint()
 end
 
--- ---------------------------------------------------------------- 1. les credencials
+-- ---------------------------------------------------------------- 1. the credentials
 
--- **De quan és el que es llegeix**, en la paraula que ho diu sense fer-hi pensar: el fitxer més vell dels dos és el que
--- mana, perquè una pàgina no pot ser més nova que la seva meitat més vella.
+-- **How old what is read is**, in the word that says it without making one think: the older of the two files is the one
+-- that rules, because a page cannot be newer than its older half.
 local function age_line(now_age, forecast_age)
   if now_age == nil or forecast_age == nil then return 'of an age this disk does not keep' end
   local older = math.max(now_age, forecast_age)
@@ -1256,9 +1256,9 @@ local function age_line(now_age, forecast_age)
   return string.format('from %d h ago', math.floor(older / 3600 + 0.5))
 end
 
--- L'edat en segons, o `nil` quan no es pot saber: el fitxer no hi és, el disc no en guarda l'hora, o el rellotge de la
--- placa encara no sap quina hora és. Tots tres casos volen dir el mateix per a aquesta app: no es pot provar que la
--- resposta sigui d'avui.
+-- The age in seconds, or `nil` when it cannot be known: the file is not there, the disk keeps no hour for it, or the clock of the
+-- board does not know yet what time it is. All three cases mean the same for this app: it cannot be proved that the
+-- answer is from today.
 local function age_of(path)
   local info = fs.stat(path)
   if info == nil or info.type ~= 'file' then return nil end
@@ -1269,17 +1269,17 @@ local function age_of(path)
   return now - when
 end
 
--- **Quan es van baixar les dues respostes, dit pel sistema** (0.200.73): `mono` és el rellotge que no salta i `at` és l'hora de
--- debò quan n'hi havia. El que es desa és el que es pot comparar després: un `mono` més gran que el d'ara vol dir que la placa s'ha
--- reiniciat i que d'aquest fitxer no se'n pot saber res (docs/30, docs/60).
+-- **When the two answers were downloaded, said by the system** (0.200.73): `mono` is the clock that does not jump and `at` is the real
+-- time when there was one. What is saved is what can be compared later: a `mono` bigger than the one of now means that the board has
+-- restarted and that nothing can be known from this file (docs/30, docs/60).
 local function read_kept()
   local text = fs.read(KEPT)
   if text == nil or text == '' then return nil end
   return {
     mono = tonumber(text:match('mono=(%d+)')),
     at = tonumber(text:match('at=(%d+)')),
-    -- **Si aquell intent va arribar o no**: `ok=1` vol dir que les respostes d'aquell moment són al disc i es poden datar; un
-    -- `ok=0` és un intent que va fallar i que no diu res de l'edat de res (docs/30, docs/70).
+    -- **Whether that attempt got through or not**: `ok=1` means that the answers of that moment are on the disk and can be dated; an
+    -- `ok=0` is an attempt that failed and that says nothing about the age of anything (docs/30, docs/70).
     ok = tonumber(text:match('ok=(%d+)')),
   }
 end
@@ -1291,10 +1291,10 @@ local function write_kept(got_through)
   fs.write(KEPT, string.format('mono=%d at=%d ok=%d\n', mono, at, got_through and 1 or 0))
 end
 
--- **L'edat de les dues respostes, amb la segona pregunta quan la primera no pot contestar**: the disk's hour is the answer when the
+-- **The age of the two answers, with the second question when the first cannot answer**: the disk's hour is the answer when the
 -- board has one; when it does not —or when that disk keeps no hour— the mark of the download is, and it is exact while the board has
--- not been restarted. Un `mono` que va enrere és una arrencada nova i allà no se sap res: es torna a baixar, que és el que es feia
--- sempre (docs/30, docs/70).
+-- not been restarted. A `mono` that goes backwards is a new start and there nothing is known: it is downloaded again, which is what was always
+-- done (docs/30, docs/70).
 local function the_ages()
   local now_age, forecast_age = age_of(NOW_JSON), age_of(FORECAST_JSON)
   if now_age ~= nil and forecast_age ~= nil then return now_age, forecast_age end
@@ -1305,15 +1305,15 @@ local function the_ages()
   return age, age
 end
 
--- ---------------------------------------------------------------- l'historial (docs/30, docs/70)
--- **El que hi havia, abans de demanar-ho de nou** (0.200.53, l'amo: *«ha de guardar els arxius anteriors abans de descarregar els
--- nous per fer historial»*): cada parella de respostes és un moment del cel i el moment següent no el substitueix sense deixar
--- rastre. El que es mou és **el fitxer sencer** (`fs.rename`) i no una còpia: setze kilobytes del pronòstic copiats per dins d'una
--- cadena de Lua serien setze kilobytes del pressupost de l'app per a una feina que el disc sap fer sol.
+-- ---------------------------------------------------------------- the history (docs/30, docs/70)
+-- **What was there, before asking for it again** (0.200.53, the owner: *«it must keep the previous files before downloading the
+-- new ones to make history»*): every pair of answers is a moment of the sky and the next moment does not replace it without leaving
+-- a trace. What is moved is **the whole file** (`fs.rename`) and not a copy: sixteen kilobytes of the forecast copied inside a
+-- Lua string would be sixteen kilobytes of the app's budget for a job that the disk knows how to do alone.
 --
--- **El nom diu quan és la resposta i no quan s'ha desat**: `now-20261203-2035.json` porta el `dt` de la resposta —l'hora del cel—,
--- i quan el fitxer no en té (o no es pot llegir) el que mana és l'hora del disc. O sigui que una pàgina que endevina el nom no ha
--- de saber res més: l'ordre alfabètic és l'ordre del temps.
+-- **The name says when the answer is and not when it was saved**: `now-20261203-2035.json` carries the `dt` of the answer —the hour of the sky—,
+-- and when the file has none (or it cannot be read) what rules is the hour of the disk. So a page that guesses the name has
+-- to know nothing more: the alphabetical order is the order of time.
 local function history_dir()
   local folder = fs.data()
   if folder == nil then return nil end
@@ -1325,7 +1325,7 @@ local function history_stamp(epoch)
   return string.format('%04d%02d%02d-%02d%02d', d.year or 1970, d.month or 1, d.day or 1, d.hour or 0, d.min or 0)
 end
 
--- **El nom d'un moment del cel**: el que la resposta diu que és, o l'hora del disc quan no ho diu.
+-- **The name of a moment of the sky**: what the answer says it is, or the hour of the disk when it does not say it.
 local function history_name(what, path)
   local said = num(fs.read(path) or '', 'dt')
   if said == nil then
@@ -1335,9 +1335,9 @@ local function history_name(what, path)
   return string.format('%s-%s.json', what, history_stamp(said))
 end
 
--- **Una resposta al prestatge** (docs/70): the answer of before is moved whole to `history/`, amb el nom del moment que diu, i
--- res més —el que marxa quan el prestatge és ple ho decideix `trim_the_history`, i només quan la parella nova s'ha quedat, perquè
--- una descàrrega que falla i torna el que hi havia no ha de fer envellir el record de ningú.
+-- **An answer on the shelf** (docs/70): the answer of before is moved whole to `history/`, with the name of the moment it says, and
+-- nothing more —what leaves when the shelf is full is decided by `trim_the_history`, and only when the new pair has stayed, because
+-- a download that fails and gives back what was there must not age anyone's memory.
 local function put_in_history(what, path)
   local folder = history_dir()
   if folder == nil then return nil end
@@ -1353,9 +1353,9 @@ local function put_in_history(what, path)
   return kept
 end
 
--- **El prestatge té `kHistory` lloc i prou**: the one that goes is the oldest by its name, que és l'ordre del temps. **I la que
--- s'acaba de desar no marxa mai**: un rellotge que va enrere —o un fitxer sense hora— no ha de fer que el moment d'ara esborri el
--- d'un altre (docs/70).
+-- **The shelf has `kHistory` places and no more**: the one that goes is the oldest by its name, which is the order of time. **And the one
+-- that has just been saved never leaves**: a clock that goes backwards —or a file with no hour— must not make the moment of now erase the
+-- one of another (docs/70).
 local function trim_the_history(what, kept)
   local folder = history_dir()
   if folder == nil then return end
@@ -1373,8 +1373,8 @@ local function trim_the_history(what, kept)
   end
 end
 
--- **I si el que arriba no arriba, el que hi havia torna** (docs/30): the old answer was moved out of the way to make room, o sigui
--- que una descàrrega que falla no pot deixar la pàgina sense res: es torna a posar on era i el que es perd és només el moment nou.
+-- **And if what arrives does not arrive, what was there comes back** (docs/30): the old answer was moved out of the way to make room, so
+-- a download that fails cannot leave the page with nothing: it is put back where it was and what is lost is only the new moment.
 local function put_it_back(kept, path)
   if kept == nil then return end
   fs.rename(kept, path)
@@ -1398,26 +1398,26 @@ local function the_work()
       if k ~= nil then cfg[k:lower()] = v end
     end
   end
-  -- El que diu el fitxer es queda a `current`: és el que la pàgina de Settings ensenya a les seves caixes quan no s'hi ha
-  -- escrit res encara.
+  -- What the file says stays in `current`: it is what the Settings page shows in its boxes when nothing has been
+  -- written there yet.
   current = { appid = cfg.appid or '', lat = cfg.lat or '', lon = cfg.lon or '' }
   local key, lat, lon = current.appid, tonumber(current.lat), tonumber(current.lon)
   if #key == 0 or lat == nil or lon == nil then
     say(string.format('no credentials in %s: the gear is the way in', CONFIG))
     place = ''
     notice = 'No credentials'
-    -- **La porta és l'engranatge** (0.199.4): l'app no demana un editor de text, deixa escriure la clau i el lloc aquí.
+    -- **The door is the gear** (0.199.4): the app does not ask for a text editor, it lets the key and the place be written here.
     problem = 'Tap the gear and type the appid, the latitude and the longitude. ' ..
               'Nothing is downloaded until the three are there.'
     paint()
     return
   end
 
-  -- **Una resposta d'un altre lloc no és una resposta nova** (0.200.52, l'amo: *«no sembla agafar correctament les dades»*): the age of
-  -- the file says when it was asked and not what it answers, o sigui que un fitxer de fa cinc minuts fet per a unes altres
-  -- coordenades és el temps d'un altre lloc posat al títol d'aquest. La resposta porta les seves coordenades (`coord`), i el que es
-  -- compara és allò amb el que el fitxer de la clau diu ara: dos mil·lèsims de grau són dos-cents metres, i el servei arrodoneix el
-  -- que li has demanat a tres decimals, o sigui que aquest marge és el de la resposta i no el de la pregunta (docs/30, docs/70).
+  -- **An answer from another place is not a new answer** (0.200.52, the owner: *«it does not seem to take the data correctly»*): the age of
+  -- the file says when it was asked and not what it answers, so a file of five minutes ago made for other
+  -- coordinates is the time of another place put at the title of this one. The answer carries its coordinates (`coord`), and what is
+  -- compared is that with what the key's file says now: two thousandths of a degree are two hundred metres, and the service rounds
+  -- what you asked it to three decimals, so this margin is the one of the answer and not the one of the question (docs/30, docs/70).
   local function the_answers_are_of_this_place()
     local said = box(fs.read(NOW_JSON) or '', 'coord')
     local flat, flon = num(said, 'lat'), num(said, 'lon')
@@ -1433,8 +1433,8 @@ local function the_work()
   end
   local downloaded = false
 
-  -- **I si l'últim intent no va arribar, no es torna a demanar dins de la mateixa encesa** (0.200.73): el que hi ha al disc es
-  -- pinta igual, i la pàgina diu quan es tornarà a provar en lloc de repetir dues baixades que no hi caben (docs/30, docs/75).
+  -- **And if the last attempt did not get through, it is not asked again within the same power-on** (0.200.73): what is on the disk is
+  -- painted the same, and the page says when it will be tried again instead of repeating two downloads that do not fit (docs/30, docs/75).
   local kept = read_kept()
   local mono_now = time.mono_ms and time.mono_ms() or 0
   if not fresh and kept ~= nil and kept.ok == 0 and kept.mono ~= nil and mono_now >= kept.mono then
@@ -1456,30 +1456,30 @@ local function the_work()
     say(string.format('downloading the two answers (now.json %s, forecast.json %s)',
                       now_age == nil and 'not there or undated' or 'older than 3 h',
                       forecast_age == nil and 'not there or undated' or 'older than 3 h'))
-    -- El lloc que ja es té es queda a dalt mentre es baixa: la pàgina no s'ha de buidar per anar a buscar dues respostes.
+    -- The place that is already had stays up while it is downloaded: the page must not empty itself to go and fetch two answers.
     place = word(fs.read(NOW_JSON) or '', 'name') or ''
     notice = 'Downloading'
     problem = nil
     paint()
 
-    -- **Les coordenades amb tota la precisió que el fitxer té** (0.200.52): the address was built with four decimals, i el fitxer en
-    -- guarda set —`41.4119996`, `2.1482719`—, o sigui que el servei responia per un punt a deu metres del que la persona havia
-    -- demanat: the nearest city of that point is **Barcelona** on one side and **Las Tres Torres** on the other, i el nom que surt al
-    -- títol és el que el servei diu d'aquell punt. Sis decimals són onze centímetres i el mateix nombre de caràcters (docs/30, docs/50).
+    -- **The coordinates with all the precision the file has** (0.200.52): the address was built with four decimals, and the file
+    -- keeps seven —`41.4119996`, `2.1482719`—, so the service answered for a point ten metres from the one the person had
+    -- asked for: the nearest city of that point is **Barcelona** on one side and **Las Tres Torres** on the other, and the name that comes out in
+    -- the title is what the service says of that point. Six decimals are eleven centimetres and the same number of characters (docs/30, docs/50).
     local function an_address(base)
       return string.format('%s?lat=%.6f&lon=%.6f&units=metric&lang=en&appid=%s', base, lat, lon, key)
     end
 
-    -- Una resposta que no arriba sencera es diu i no es dona per bona. **I la falta de memòria crida**: és el que l'amo va
-    -- demanar amb totes les paraules, i una línia en majúscules no es pot confondre amb un servei que ha dit que no
+    -- An answer that does not arrive whole is reported and is not taken as good. **And the lack of memory shouts**: it is what the owner
+    -- asked for in so many words, and a line in capitals cannot be confused with a service that has said no
     -- (docs/30, docs/75).
     --
-    -- **`E_BUSY` no és un no** (0.200.60): el sistema el contesta quan la ràdio és fent una altra cosa —una volta de
-    -- connexió, una exploració, una altra pàgina—, i el mateix document diu que és un «més tard» i no un «no» (docs/30).
-    -- Abans l'app ho donava per perdut al primer torn: dues baixades seguides queien amb aquest codi i la pàgina es
-    -- quedava dient `E_BUSY` sense haver-ho tornat a provar mai. Sis intents amb una espera curta, i després **el motiu
-    -- sencer**: el codi sol no deia si la ràdio era ocupada en el moment de demanar la pàgina —«the network is doing
-    -- something else»— o si s'havia demanat i no arribava —«the page did not come»—, que són dues avaries diferents
+    -- **`E_BUSY` is not a no** (0.200.60): the system answers it when the radio is doing something else —a round of
+    -- connection, a scan, another page—, and the same document says that it is a «later» and not a «no» (docs/30).
+    -- Before, the app took it for lost at the first turn: two downloads in a row fell with this code and the page
+    -- stayed saying `E_BUSY` without ever having tried again. Six attempts with a short wait, and then **the whole
+    -- reason**: the code alone did not say whether the radio was busy at the moment of asking for the page —«the network is doing
+    -- something else»— or whether it had been asked and was not arriving —«the page did not come»—, which are two different faults
     -- (docs/30, docs/50).
     local function fetch(base, path)
       local ok, answer = false, nil
@@ -1493,9 +1493,9 @@ local function the_work()
       if not ok then
         local code = (type(answer) == 'table') and answer.code or tostring(answer)
         local why = (type(answer) == 'table') and answer.message or nil
-        -- **El refús del killswitch té les seves paraules** (1.0.19, l'amo: *«Les apps sense admin només poden consultar si tenen
-        -- permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*): the radio is not broken and the server
-        -- is not down — the Wi-Fi key of the panel is off, i això no es cura reintentant (docs/30, docs/50).
+        -- **The refusal of the killswitch has its own words** (1.0.19, the owner: *«Apps without admin can only query if they have
+        -- permission and if they make any request the system lets them or not according to the state of the killswitch»*): the radio is not broken and the server
+        -- is not down — the Wi-Fi key of the panel is off, and that is not cured by retrying (docs/30, docs/50).
         if tostring(code) == 'E_NORADIO' then
           local said = 'the Wi-Fi key of the panel is off: turn it on and ask again'
           say(said)
@@ -1508,8 +1508,8 @@ local function the_work()
           local said = tostring(code)
           if why ~= nil and tostring(why) ~= '' then said = said .. ': ' .. tostring(why) end
           say(path .. ': ' .. said)
-          -- El primer motiu és el que compta: dues pàgines que fallen donen dos motius, i el segon no ha d'amagar el
-          -- primer, que és el que va passar abans (docs/30).
+          -- The first reason is the one that counts: two pages that fail give two reasons, and the second must not hide the
+          -- first, which is what happened before (docs/30).
           if problem == nil or #problem == 0 then problem = said end
         end
         return false
@@ -1525,8 +1525,8 @@ local function the_work()
       return true
     end
 
-    -- **El que hi havia es fa a un costat abans que arribi el que ve** (0.200.53): les dues respostes senceres van a `history/` i,
-    -- si la que arriba no arriba, tornen al seu lloc; o sigui que una descàrrega fallida no es menja el que ja es tenia.
+    -- **What was there is put aside before what comes arrives** (0.200.53): the two whole answers go to `history/` and,
+    -- if the one that arrives does not arrive, they go back to their place; so a failed download does not eat what was already had.
     local kept_now = put_in_history('now', NOW_JSON)
     local kept_forecast = put_in_history('forecast', FORECAST_JSON)
     local now_ok = fetch('https://api.openweathermap.org/data/2.5/weather', NOW_JSON)
@@ -1534,27 +1534,27 @@ local function the_work()
     if now_ok then trim_the_history('now', kept_now) else put_it_back(kept_now, NOW_JSON) end
     if forecast_ok then trim_the_history('forecast', kept_forecast) else put_it_back(kept_forecast, FORECAST_JSON) end
     downloaded = now_ok and forecast_ok
-    -- **La marca, escrita passi el que passi** (0.200.73): si les respostes han arribat diu quan i l'edat es pot calcular; si no
-    -- han arribat diu quan s'ha provat, i és el que fa que una placa curta de memòria no torni a demanar dues pàgines a cada
-    -- obertura (docs/30, docs/70, docs/75).
+    -- **The mark, written whatever happens** (0.200.73): if the answers have arrived it says when and the age can be calculated; if they have
+    -- not arrived it says when it was tried, and that is what makes a board short of memory not ask for two pages again at every
+    -- opening (docs/30, docs/70, docs/75).
     write_kept(downloaded)
     if downloaded then say('both answers are here: the next one is in 3 h') end
-    -- Les edats es tornen a preguntar sempre: el que ha arribat té l'hora d'ara i el que ha fallat segueix essent el vell.
+    -- The ages are always asked again: what has arrived has the hour of now and what has failed is still the old one.
     now_age, forecast_age = the_ages()
   end
 
-  -- **El títol i l'edat, amb els fitxers que hi ha al disc ara mateix**: el lloc surt del `name` de la resposta d'ara i
-  -- l'avís de l'hora del fitxer més vell dels dos, tant si s'acaba de baixar com si fa vint hores que hi és.
+  -- **The title and the age, with the files that are on the disk right now**: the place comes out of the `name` of the answer of now and
+  -- the notice from the hour of the oldest file of the two, whether it has just been downloaded or has been there twenty hours.
   place = word(fs.read(NOW_JSON) or '', 'name') or ''
   notice = 'Data ' .. age_line(now_age, forecast_age)
   paint()
 end
 
 --[[
-**EL QUE HA DEMANAT UN GANXO ES FA AQUÍ** (0.199.4): un `on_click` corre amb la coroutine de l'app aparcada, i a més el botó
-que s'ha premut és un dels controls que la pàgina nova ha de tornar —alliberar-lo mentre el sistema el té a la mà és demanar
-que la pàgina es desfaci sota els peus—. O sigui que el ganxo deixa un mot i la coroutine, que és qui pot esperar la xarxa i
-qui pinta, fa la feina (docs/30).
+**WHAT A HOOK HAS ASKED FOR IS DONE HERE** (0.199.4): an `on_click` runs with the app's coroutine parked, and moreover the button
+that has been pressed is one of the controls that the new page has to give back —releasing it while the system holds it in its hand is asking
+for the page to come apart under one's feet—. So the hook leaves a word and the coroutine, which is the one that can wait for the network and
+the one that paints, does the job (docs/30).
 ]]
 local function save_the_credentials()
   local function of(name)
@@ -1592,19 +1592,19 @@ local function save_the_credentials()
     return
   end
 
-  -- El que s'ha escrit és el que val: les caixes tornen a començar del fitxer i la feina sencera es fa un altre cop (la clau
-  -- nova pot fer que les dues respostes que hi ha siguin d'un altre lloc, i això es veu baixant-les). **I el que deia la
-  -- pàgina d'abans no es queda**: el motiu d'una fallada que ja no hi és seria una mentida en un lloc nou.
-  -- **I les dues respostes velles no serveixen per al lloc nou** (0.200.52): the two files were answers to another question, i el
-  -- que deia aquest comentari —que es tornarien a baixar— no passava: `the_work` mira l'hora dels fitxers i, si són més nous de tres
-  -- hores, no baixa res. O sigui que canviar el lloc al vidre deixava la pàgina amb el temps de l'altre lloc fins a tres hores
-  -- després, que és exactament el que l'amo va veure com *«no sembla agafar correctament les dades»* (docs/30, docs/70).
-  -- **I a l'historial no s'hi toca res** (0.200.53): el que hi ha al prestatge és el que el cel va dir en aquell moment, amb les
-  -- seves coordenades a dins, i esborrar-lo perquè el lloc ha canviat seria esborrar el passat perquè el present és un altre.
+  -- What has been written is what counts: the boxes start again from the file and the whole job is done once more (the new
+  -- key can make the two answers that are there be of another place, and that is seen by downloading them). **And what the
+  -- page of before said does not stay**: the reason of a failure that is no longer there would be a lie in a new place.
+  -- **And the two old answers are of no use for the new place** (0.200.52): the two files were answers to another question, and
+  -- what this comment said —that they would be downloaded again— did not happen: `the_work` looks at the hour of the files and, if they are newer than three
+  -- hours, downloads nothing. So changing the place on the glass left the page with the time of the other place for up to three hours
+  -- later, which is exactly what the owner saw as *«it does not seem to take the data correctly»* (docs/30, docs/70).
+  -- **And the history is not touched at all** (0.200.53): what is on the shelf is what the sky said at that moment, with its
+  -- own coordinates inside, and erasing it because the place has changed would be erasing the past because the present is another.
   pcall(fs.remove, NOW_JSON)
   pcall(fs.remove, FORECAST_JSON)
-  -- **I la marca, que diu quan era allò que s'ha esborrat** (0.200.73): un `kept.txt` sense els seus fitxers seria l'edat d'unes
-  -- respostes que no hi són (docs/30, docs/70).
+  -- **And the mark, which says when what has been erased was** (0.200.73): a `kept.txt` without its files would be the age of some
+  -- answers that are not there (docs/30, docs/70).
   pcall(fs.remove, KEPT)
   typed, note, focus_ = nil, '', ''
   place, notice, problem = '', 'Downloading', nil
@@ -1618,16 +1618,16 @@ end
 load_state()
 the_work()
 
--- **Els ganxos de la vida de l'app es defineixen abans del bucle** (0.199.4): el bucle no s'acaba mai, o sigui que una funció
--- que es declari després no existeix mai i la forma de la vista no es desaria en cap pausa.
+-- **The hooks of the app's life are defined before the loop** (0.199.4): the loop never ends, so a function
+-- that is declared after never exists and the shape of the view would not be saved in any pause.
 function on_pause() save_state() end
 function on_save() save_state() end
 function on_close() save_state() end
 
--- **La pàgina és de l'app, i una app que s'acaba torna el vidre** (`ui::give_back_the_glass`): quan el guió s'acaba, la pàgina
--- s'esborra i el que la persona estava llegint ja no hi és. Per això la coroutine es queda viva sense fer res: `sys.delay` torna
--- el torn, i el sistema continua pintant i rebent el dit. La pàgina la tanca el sistema —la creu de la barra o el pessic—, que
--- acaba l'app tant si és aquí com si no (docs/30, docs/80).
+-- **The page is the app's, and an app that ends gives the glass back** (`ui::give_back_the_glass`): when the script ends, the page
+-- is erased and what the person was reading is no longer there. That is why the coroutine stays alive doing nothing: `sys.delay` gives
+-- the turn back, and the system goes on painting and receiving the finger. The page is closed by the system —the cross of the bar or the pinch—, which
+-- ends the app whether it is here or not (docs/30, docs/80).
 while true do
   sys.delay(500):await()
 

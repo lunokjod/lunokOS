@@ -8,5 +8,5 @@
   "needs": ["display"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
-  "description": "Els nonogrames: els números diuen quantes caselles seguides van plenes, i el dibuix apareix sol.\nUn toc omple, el segon creua i el tercer ho deixa com era. All with a finger, and the drawing is kept when the app is closed."
+  "description": "The nonograms: the numbers say how many cells in a row are filled, and the drawing shows up on its own.\nOne tap fills, the second crosses and the third leaves it as it was. All with a finger, and the drawing is kept when the app is closed."
 }

@@ -38,14 +38,14 @@ bool set_rotation(uint16_t degrees);
 bool partial_from_the_box();
 bool set_partial_from_the_box(bool on);
 
-// **La forma d'ona del panell** (0.190.134): el nom de la taula que el driver consulta i el canvi, que és en calent perquè el que
-// decideix és un punter. `panel wave tc1|tc2` al prompt (docs/50, docs/95).
+// **The panel waveform** (0.190.134): the name of the table the driver consults and the change, which is at runtime because the one that
+// decides is a pointer. `panel wave tc1|tc2` at the prompt (docs/50, docs/95).
 const char* waveform();
 bool set_waveform(const char* name);
-// **El nom de la forma d'ona que hi ha en aquest índex, o res quan s'han acabat** (0.190.135): el prompt les llista amb això.
+// **The name of the waveform at this index, or nothing when they are finished** (0.190.135): the prompt lists them with it.
 const char* waveform_at(uint8_t index, uint8_t* modes = nullptr, uint8_t* ranges = nullptr);
 
-// **La temperatura del rang de la forma d'ona** (1.0.12): the table of a panel is split by temperature and epdiy asks for one on
+// **The temperature of the waveform range** (1.0.12): the table of a panel is split by temperature and epdiy asks for one on
 // every paint; `panel temp` says which one is in use, holds a number when a person wants to compare two ranges, and lets the glass
 // take the measurement back (docs/30, docs/50).
 int temperature();
@@ -54,8 +54,8 @@ bool temperature_is_held();
 bool set_temperature(int celsius);
 bool clear_temperature();
 
-// **Com s'envien els píxels al controlador** (0.189.66): tres maneres —una transacció per fila, bursts, o un bit per píxel— que
-// el vidre tria i que el prompt canvia amb `panel flush`. La que el vidre no sàpiga fer es refusa i es diu (docs/50).
+// **How the pixels are sent to the controller** (0.189.66): three ways —one transaction per row, bursts, or one bit per pixel— that
+// the glass chooses and the prompt changes with `panel flush`. The one the glass does not know how to do is refused and said (docs/50).
 hal::FlushStyle flush_style();
 bool set_flush_style(hal::FlushStyle style);
 // The word of a style and the style of a word, so the prompt and the log speak the same three names (docs/50).
@@ -66,7 +66,7 @@ bool flush_style_of(const char* name, hal::FlushStyle& out);
 // canvas and `ui::present` is what composes it here, which is the only way the glass changes
 // (docs/30).
 hal::ISurface* surface();
-// **Quant costaria pintar aquest rectangle, en mil·lisegons** (0.190.142): the question the UI asks before deciding whether the regions of a
+// **What it would cost to paint this rectangle, in milliseconds** (0.190.142): the question the UI asks before deciding whether the regions of a
 // torn go up as one paint or as several, and the answer comes from the glass because only the glass knows whether the area or the paint is
 // what costs (docs/50, docs/95). Zero is a glass that does not know.
 uint32_t paint_cost(uint16_t w, uint16_t h, hal::UpdateMode mode);
@@ -80,8 +80,8 @@ bool mode_from_name(const char* name, hal::UpdateMode& out);
 // for one region (docs/30).
 bool present(hal::UpdateMode mode);
 
-// **El vidre que no s'ha de tocar** (0.190.19, l'amo: *«Al despertar de DeepSleep, si es una alarma no has de tocar la pantalla per res …
-// el procés es realitza i tornem a deepsleep sense molestar ni gastar pantalla»*). While this switch is on, **every paint stays in memory
+// **The glass that must not be touched** (0.190.19, the owner: *«When waking up from DeepSleep, if it is an alarm you must not touch the screen at all …
+// the process is carried out and we go back to deepsleep without disturbing or spending screen»*). While this switch is on, **every paint stays in memory
 // and nothing goes to the panel**: the bar of the boot, the page of a window and anything else paint into the buffer they were given and
 // the glass keeps exactly the image the sleep left on it.
 //
@@ -90,18 +90,18 @@ bool present(hal::UpdateMode mode);
 void set_the_glass_asleep(bool on);
 bool the_glass_is_asleep();
 
-// **El rellotge de l'experiment** (0.189.74): sending the pixels to the panel is a page of work done at the resting step of
+// **The experiment clock** (0.189.74): sending the pixels to the panel is a page of work done at the resting step of
 // the processor —the board measures three hundred and twenty milliseconds of a page— and whether that time is the code or the
 // memory of the chip is a question only one variable answers: the speed. This asks for the top step for a window that covers
-// a paint of this panel and leaves it to the system's own clock to bring it down again (docs/50, docs/95). **És un
-// experiment i no una política**: a step that stays up is a board burning its battery, and the window below is generous on
+// a paint of this panel and leaves it to the system's own clock to bring it down again (docs/50, docs/95). **It is an
+// experiment and not a policy**: a step that stays up is a board burning its battery, and the window below is generous on
 // purpose so that no paint is left half way.
-// **I el rellotge del bus** (0.189.77): `panel bus <mhz>`, so the three numbers of the wire are measured in one session of the
+// **And the clock of the bus** (0.189.77): `panel bus <mhz>`, so the three numbers of the wire are measured in one session of the
 // board and not in three flashes. It is not remembered across a boot either (docs/50).
-// **La finestra de la porta de la fila** (0.190.57), en nanosegons: el número que parteix el camí de blanc a negre en esglaons, i
-// per tant quants grisos separa el vidre. Zero és un vidre que no en té (docs/50, docs/95).
-// **La VCOM del vidre** (0.190.60), en milivolts: el número elèctric que decideix quanta tensió arriba de debò a la tinta.
-// Zero és un vidre que no la sap dir (docs/50, docs/95).
+// **The row gate window** (0.190.57), in nanoseconds: the number that splits the path from white to black into steps, and
+// therefore how many greys the glass separates. Zero is a glass that has none (docs/50, docs/95).
+// **The VCOM of the glass** (0.190.60), in millivolts: the electrical number that decides how much voltage really reaches the ink.
+// Zero is a glass that does not know how to say it (docs/50, docs/95).
 uint16_t vcom_mv();
 bool set_vcom_mv(uint16_t mv);
 
@@ -112,13 +112,13 @@ uint32_t bus_mhz();
 bool set_bus_mhz(uint32_t mhz);
 // **Quatre-cents i no mil cinc-cents** (0.189.79): the window was sized by eye when a paint still cost six hundred and sixty
 // milliseconds of preparation; with the bands, the pointers and the bus at twenty-four the worst page the board measures is
-// **182 ms**, so four hundred is twice the work and not four times it. El que es paga de més és el processador a dalt durant
-// la tinta, que és quan no fa cap falta (docs/50, docs/95).
+// **182 ms**, so four hundred is twice the work and not four times it. What is paid extra is the processor up during
+// the ink, which is when it is not needed at all (docs/50, docs/95).
 const int32_t kPaintWindowMs = 400;
 void hold_for_a_paint();
 bool idle();
-// **El torn del panell** (0.190.140): el que un vidre ha de fer quan ningú no hi pinta —les tensions del TPS que es baixen quan fa estona que
-// calla—. El nucli la crida a cada volta, com la barra i el llum (docs/50).
+// **The panel turn** (0.190.140): what a glass has to do when nobody is painting on it —the TPS voltages that are lowered when it has been
+// quiet for a while—. The kernel calls it at every round, like the bar and the light (docs/50).
 void poll();
 // Why the last paint was refused, in the panel's own words (docs/50).
 const char* last_error();

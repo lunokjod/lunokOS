@@ -28,5 +28,5 @@
     "net_wifi"
   ],
   "icon": "res/icon.png",
-  "description": "Les càmeres d'aquesta casa i el que veuen: les troba per mDNS, en diu el nom i la mida de la foto, i un toc en baixa una i la posa sencera al vidre.\nLa clau de cada càmera es demana una vegada —és la que la càmera treu pel consola quan arrenca— i el certificat autosignat de la càmera es fixa la primera vegada, comparant la petjada que anuncia per mDNS amb la que dona: no es tracta d'anar sense xifrar."
+  "description": "The cameras of this house and what they see: it finds them over mDNS, says their name and the size of the picture, and a touch downloads one and puts it whole on the glass.\nThe key of each camera is asked once —it is the one the camera prints on the console when it starts— and the self-signed certificate of the camera is pinned the first time, comparing the fingerprint it announces over mDNS with the one it gives: this is not about going without encryption."
 }

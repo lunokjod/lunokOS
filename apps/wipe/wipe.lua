@@ -152,16 +152,16 @@ local ask
 -- system's, the frame is the system's, and turning the button off turns the words off with it (docs/30).
 -- ============================================================== the shape of the view (`state`, docs/30)
 
--- **LA PORTA AMB EL CERCLE TORNA COM LA VA DEIXAR LA PERSONA (0.189.52, la norma de la sessió `state` de docs/30 i docs/45 §5 bis): `focus` és el nom de la porta —`nvs`, `sd` o `lfs`— que tenia el cercle. **La targeta d'una pregunta no s'hi posa mai**: tornar a una app amb «segur que ho esborro?» a sobre és tornar amb una pregunta que la persona ja havia deixat, i el que fa aquesta pàgina en obrir-se és el que fa sense record, que és preguntar quan algú prem.**
+-- **THE DOOR WITH THE RING COMES BACK AS THE PERSON LEFT IT (0.189.52, the rule of the `state` session of docs/30 and docs/45 §5 bis): `focus` is the name of the door —`nvs`, `sd` or `lfs`— that had the ring. **The card of a question never goes into it**: coming back to an app with «am I sure I erase it?» on top is coming back with a question the person had already left, and what this page does when it opens is what it does with no memory, which is to ask when somebody presses.**
 --
--- **El codi és el mateix de totes les apps i es copia sencer** (docs/30): a format que només llegeix aquest fitxer és un
--- format que no llegeix ningú.
+-- **The code is the same in every app and is copied whole** (docs/30): a format that only this file reads is a
+-- format that nobody reads.
 local kStateBytes = 1024
 local kLayout = 'v1'       -- bumped when a control is renamed or the page changes shape
 local state_block = nil    -- the block: asked once and kept for the life of the app
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block that the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -204,9 +204,9 @@ local function load_state()
   local block = the_state()
   if block == nil then return nil end
   local body = block:read(0, kStateBytes) or ''
-  -- **El bloc és de mil vint-i-quatre bytes i el que s'hi escriu és més curt**: el que hi ha darrere és el zero amb què el
-  -- nucli va fer el bloc, i una línia amb zeros al darrere no és cap valor —`tonumber` en treu `nil` i un nom deixa de ser
-  -- el nom—, o sigui que el text s'acaba a la primera marca de zero (docs/30).
+  -- **The block is one thousand and twenty-four bytes and what is written into it is shorter**: what is behind it is the zero
+  -- with which the kernel made the block, and a line with zeros behind it is not a value —`tonumber` takes `nil` out of it and
+  -- a name stops being the name—, so the text ends at the first zero mark (docs/30).
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
   local now = { check = {}, text = {} }
@@ -230,7 +230,7 @@ local function load_state()
   return now
 end
 
--- **La forma d'aquest full**: el nom de la porta amb el cercle.
+-- **The shape of this sheet**: the name of the door with the ring.
 local shape = { focus = nil }
 
 local function remember_the_ring(on, kind)
@@ -387,7 +387,7 @@ end
 -- that had it (0.172.0), and this is the page's own wish for the case where the page was built again under the card and
 -- that control is not there any more (docs/30).
 local function after_card()
-  -- **I el cercle torna a la porta que la persona tenia** (0.189.52, docs/30): a door that this board cannot use is not a
+  -- **And the ring goes back to the door the person had** (0.189.52, docs/30): a door that this board cannot use is not a
   -- ring —the state names it and the page asks for it, and `disabled` takes it out of the walk—, so the first one of the
   -- page is the answer when the one of the block is not there.
   local wanted = (shape.focus ~= nil) and door[shape.focus] or nil
@@ -531,7 +531,7 @@ end
 
 -- ------------------------------------------------------------------ the app
 
--- **Les tres portes del comiat** (docs/30, docs/40): the door with the ring is saved here as well, because an app does not
+-- **The three doors of goodbye** (docs/30, docs/40): the door with the ring is saved here as well, because an app does not
 -- always see the end coming —a raise, the ESC, a `poweroff`—.
 function on_pause() save_state(shape) end
 function on_save() save_state(shape) end
@@ -540,7 +540,7 @@ function on_close() save_state(shape) end
 layout()
 dress_doors()
 say('Nothing has been touched yet.', 8)
--- **La forma que la persona va deixar, llegida abans del primer pintat** (0.189.52, docs/30): a name that is not one of
+-- **The shape the person left, read before the first paint** (0.189.52, docs/30): a name that is not one of
 -- the three doors is not a ring, it is the first door of the page.
 local was = load_state()
 if was ~= nil and was.focus ~= nil and was.focus ~= '' then shape.focus = was.focus end

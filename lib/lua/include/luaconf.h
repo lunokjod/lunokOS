@@ -16,7 +16,7 @@
 ** lunokOS: the xtensa/esp32 newlib does not expose the long long limits
 ** when it is included from C++ (LLONG_MAX is guarded by a C99 test that
 ** fails in C++ mode). The compiler does define its own limits, so use
-** them when the standard ones are missing. See docs/20-interpret-lua.md.
+** them when the standard ones are missing. See docs/20-lua-interpreter.md.
 */
 #if !defined(LLONG_MAX) && defined(__LONG_LONG_MAX__)
 #define LLONG_MAX		__LONG_LONG_MAX__

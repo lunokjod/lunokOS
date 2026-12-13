@@ -16,11 +16,11 @@
 -- week is the other way round —a list is a setting with an immediate effect on every calendar of the system, and a person
 -- who turns it is telling the system and not this page— (docs/60).
 --
--- **EL QUE COMPTA ÉS L'HORARI D'ESTIU I NO EL DIA DE TRASPÀS** (0.179.50). The owner, with the page on the emulator:
--- *«A l'app Time zone surt "Leap year" i aquesta dada no es important, l'important es el "Daylight time" (horari
--- d'estiu!)»*. The leap day is not a setting of this board at all any more (0.192.57, l'amo: *«sabem com calcular si es any
--- de taspàs o no ho es… no cal un toggle manual»*): es compta de la data, i el que una persona tria aquí és l'hora que té
--- de debò a l'estiu. **Checked, the offset of the map goes one hour east** (`kDaylightMinutes`), in the bands, in the label
+-- **WHAT COUNTS IS THE DAYLIGHT TIME AND NOT THE LEAP DAY** (0.179.50). The owner, with the page on the emulator:
+-- *«In the Time zone app "Leap year" comes up and that piece of data is not important, the important one is the "Daylight time" (summer
+-- time!)»*. The leap day is not a setting of this board at all any more (0.192.57, the owner: *«we know how to work out whether it is a leap
+-- year or not… there is no need for a manual toggle»*): it is counted from the date, and what a person chooses here is the hour that
+-- it really has in summer. **Checked, the offset of the map goes one hour east** (`kDaylightMinutes`), in the bands, in the label
 -- and in what the close saves. It is a shift and not a second setting: the system keeps one number, and a board that reads +02:00 in July and
 -- +01:00 in December has the same setting all year (docs/30, docs/60).
 --
@@ -38,7 +38,7 @@ local caps = sys.caps()
 -- on e-ink that is the difference between a settings page and a page that flashes (docs/50).
 local kPageMode = 'gc16'
 local kMoveMode = 'du'
--- **Una hora i no una regla**: the hour of summer is what a person asks for, and the system keeps offsets of minutes. A
+-- **One hour and not a rule**: the hour of summer is what a person asks for, and the system keeps offsets of minutes. A
 -- country that shifts by half an hour is a `time.tz` of its own, not a box of this page (docs/30, docs/60).
 local kDaylightMinutes = 60
 
@@ -131,28 +131,28 @@ end
 -- read them from the same place (0.179.50).
 local chosen = 0
 local chosen_hour = 0
--- **L'hora que el mapa ensenyava en obrir-se** (0.189.142): the map chooses whole hours and a board may be at a half one —`cfg tz
+-- **The hour the map showed when it opened** (0.189.142): the map chooses whole hours and a board may be at a half one —`cfg tz
 -- 90` is an hour and a half and the system takes it—, so a close that wrote what the map shows would move the clock of a board
 -- nobody touched. The question the close asks is "has the person moved the map?" and this is the number it asks it against
 -- (docs/30, docs/60).
 local opened = 0
--- **L'horari d'estiu és una hora de més sobre el que diu el mapa** and it is the page's until the close, like the
+-- **The daylight time is one hour more on top of what the map says** and it is the page's until the close, like the
 -- offset itself (docs/60).
 local dst = false
 local week = 1
 local status = ''
 -- ============================================================== the shape of the view (`state`, docs/30)
 
--- **EL CERCLE TORNA AL CONTROL QUE LA PERSONA MIRAVA (0.189.52, la norma de la sessió `state` de docs/30 i docs/45 §5 bis): the three settings of this page are the system's and their values live in `/cfg` —a preference, which is not the shape of the view—, so what is remembered here is **which of the three had the ring**, pel nom del control. L'hora triada al mapa ja es desa sola al tancar (`time.tz`), o sigui que el que faltava era això.**
+-- **THE RING RETURNS TO THE CONTROL THE PERSON WAS LOOKING AT (0.189.52, the rule of the `state` session of docs/30 and docs/45 §5 bis): the three settings of this page are the system's and their values live in `/cfg` —a preference, which is not the shape of the view—, so what is remembered here is **which of the three had the ring**, by the name of the control. The hour chosen on the map already saves itself on the close (`time.tz`), so what was missing was this.**
 --
--- **El codi és el mateix de totes les apps i es copia sencer** (docs/30): a format que només llegeix aquest fitxer és un
--- format que no llegeix ningú.
+-- **The code is the same one of every app and it is copied whole** (docs/30): a format that only this file reads is a
+-- format nobody reads.
 local kStateBytes = 1024
 local kLayout = 'v1'       -- bumped when a control is renamed or the page changes shape
 local state_block = nil    -- the block: asked once and kept for the life of the app
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -195,9 +195,9 @@ local function load_state()
   local block = the_state()
   if block == nil then return nil end
   local body = block:read(0, kStateBytes) or ''
-  -- **El bloc és de mil vint-i-quatre bytes i el que s'hi escriu és més curt**: el que hi ha darrere és el zero amb què el
-  -- nucli va fer el bloc, i una línia amb zeros al darrere no és cap valor —`tonumber` en treu `nil` i un nom deixa de ser
-  -- el nom—, o sigui que el text s'acaba a la primera marca de zero (docs/30).
+  -- **The block is a thousand and twenty-four bytes and what is written in it is shorter**: what is behind is the zero with which the
+  -- kernel made the block, and a line with zeros behind is no value —`tonumber` gets `nil` out of it and a name stops being
+  -- the name—, so the text ends at the first zero mark (docs/30).
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
   local now = { check = {}, text = {} }
@@ -225,10 +225,10 @@ end
 local want_sync = false
 local busy = false
 
--- **El que la pàgina ensenya i desa**: the offset the map says plus the hour of summer, and the hour of the band that is
+-- **What the page shows and saves**: the offset the map says plus the hour of summer, and the hour of the band that is
 -- filled. One place each, so a checked box cannot move the label and leave the bands behind (0.179.50, docs/30).
 local function shown_offset()
-  -- **L'offset efectiu el diu el sistema** (0.189.130): `time.offset()` is the map's hour plus the hour of summer, the same
+  -- **The effective offset is said by the system** (0.189.130): `time.offset()` is the map's hour plus the hour of summer, the same
   -- number the strip of the bar and the Settings page use; the page only adds the hour of the box when it is being changed.
   return chosen + (dst and kDaylightMinutes or 0)
 end
@@ -304,9 +304,9 @@ local function paint_hours()
 end
 
 -- **The three settings are the system's controls and not boxes painted by hand** (0.174.0). The owner, with the page on
--- the emulator: *«el desplegable ... no te cap estètica que mostri que es una llista desplegable? per altra banda, el botó
--- de sync NTP tampoc sembla un botó de sistema... son controls UI o uses alguna altra cosa? el focus sembla no funcionar
--- amb ells»*. He was right on all four: they were `ui.frame`, `ui.rect` and `ui.text` with a hit test of this app, so
+-- the emulator: *«the drop-down ... has no look that shows it is a drop-down list? on the other hand, the NTP sync
+-- button does not look like a system button either... are they UI controls or do you use something else? the focus does not seem to work
+-- with them»*. He was right on all four: they were `ui.frame`, `ui.rect` and `ui.text` with a hit test of this app, so
 -- there was nothing focusable and the dial had nowhere to land. A `ui.button` with its `title`, a `ui.checkbox` with a
 -- label inside it and a `ui.selector` are the look and the behaviour of every other page of this board, they are drawn
 -- by the kernel, and **the ring of the focus arrives at them by itself** (docs/30, docs/92).
@@ -321,7 +321,7 @@ local sync_clock
 local open_week_menu
 local close_week_menu
 local place_settings
--- **I la pàgina sencera**, because the box of the hour of summer paints it from its hook and a hook that runs before the
+-- **And the whole page**, because the box of the hour of summer paints it from its hook and a hook that runs before the
 -- page exists would be a nil (0.179.50, docs/30).
 local paint_page
 local paint_choice
@@ -334,7 +334,7 @@ end
 -- its boxes, and `resize` is what a page that can be turned needs —the glass says another measure and the same controls
 -- move—. A control with a buffer refuses a new size; a button, a checkbox, a selector and a label have none, which is why
 -- this page can lay itself out again (docs/30).
--- **El cercle, que és l'única cosa d'aquesta pàgina que no és ni una dada ni un ajust** (0.189.52, docs/30).
+-- **The ring, which is the only thing of this page that is neither a fact nor a setting** (0.189.52, docs/30).
 local shape = { focus = nil }
 
 local function remember_the_ring(on, name)
@@ -366,24 +366,24 @@ place_settings = function()
     dstwords.text = 'Daylight time'
     dstwords.valign = 'middle'
     dstbox:add(dstwords)
-    -- **La casella és de la pàgina i no del sistema** (0.179.50): the offset of the board is one number, and the hour of
+    -- **The box is the page's and not the system's** (0.179.50): the offset of the board is one number, and the hour of
     -- summer is the map's hour plus sixty minutes — a shift of this page, saved with it. What it moves is the band that is
     -- filled and the label, so the page is painted again whole: a box that turned and a band that stayed where it was is
     -- two answers to one finger (docs/30, docs/60).
     dstbox.on_focus = function(self, on) remember_the_ring(on, 'dst') end
     dstbox.on_change = function(self, on)
       dst = on
-      -- **I es desa en el moment** (0.182.0): the hour of summer is a setting of the system and not a shift of this page, so the
+      -- **And it is saved at the moment** (0.182.0): the hour of summer is a setting of the system and not a shift of this page, so the
       -- box writes it when it turns and the hour of the board moves with it —`time.date()` reads the offset of the map plus this
       -- hour—. What waits for the close is the offset of the map, which is a number a person walks the map to choose
       -- (docs/30, docs/60).
       time.dst(on)
       console.print('tz: dst ' .. (on and 'on' or 'off') .. ' ' .. tz_text(shown_offset()))
-      -- **La casella pinta el que mou, i no la pàgina sencera** (0.189.91): l'hora d'estiu mou la marca de les franges
-      -- i la frase de l'offset, que és exactament el que Mou quan el dit tria una hora al mapa —`paint_choice`, la que ja
-      -- hi era— i no el que costava 540 per 912 amb els grisos del mapa, 581 ms i un flaix de `gc16`. L'app tenia la
-      -- funció bona des de la 0.174.0 i la casella era l'única que encara cridava `paint_page` (l'amo, amb el log al
-      -- davant: *«al fer el toggle, refresca tota la pantalla a gc16???»*, docs/30, docs/50).
+      -- **The box paints what it moves, and not the whole page** (0.189.91): the hour of summer moves the mark of the bands
+      -- and the sentence of the offset, which is exactly what moves when the finger picks an hour on the map —`paint_choice`, the one that was already
+      -- there— and not what cost 540 by 912 with the greys of the map, 581 ms and a flash of `gc16`. The app had the
+      -- right function since 0.174.0 and the box was the only one that still called `paint_page` (the owner, with the log in
+      -- front: *«when the toggle is flipped, does it refresh the whole screen at gc16???»*, docs/30, docs/50).
       paint_choice()
     end
 
@@ -432,7 +432,7 @@ paint_page = function()
   -- **The three settings are not painted here**: they are children of the page, the system draws them, and this call is
   -- only the text of the page and the answer of the last synchronisation (0.174.0, docs/30).
   paint_status()
-  -- **I la pàgina que s'ha esborrat els demana que es tornin a dibuixar** (0.179.50): `ui.clear` paints the paper of the
+  -- **And the page that has been erased asks them to be drawn again** (0.179.50): `ui.clear` paints the paper of the
   -- page over what its children had there, and a control draws only when it is marked —placing it marks it, which is why
   -- the first page is whole—. A page painted whole after a sync or after the box of the hour of summer left the button and
   -- the list white until the next finger (found in the window, 13/11). `invalidate` of a parent asks its children, which is
@@ -465,11 +465,11 @@ chosen_hour = math.floor(chosen / kMinutesPerHour + (chosen >= 0 and 0.5 or -0.5
 if chosen_hour < kFirstHour then chosen_hour = kFirstHour end
 if chosen_hour > kLastHour then chosen_hour = kLastHour end
 chosen = chosen_hour * kMinutesPerHour
--- **El que el mapa ensenya en obrir-se, que és el que el comiat compara**: the board may be at a half hour and the map says whole
--- ones, o sigui que el que s'ha de mirar no és `time.tz()` sinó aquest número: una pàgina que no s'ha mogut no desa res, i una
--- que s'ha mogut desa el que el mapa diu (0.189.142, docs/30, docs/60).
+-- **What the map shows when it opens, which is what the goodbye compares**: the board may be at a half hour and the map says whole
+-- ones, so what has to be looked at is not `time.tz()` but this number: a page that has not moved saves nothing, and one
+-- that has moved saves what the map says (0.189.142, docs/30, docs/60).
 opened = chosen
--- **L'hora d'estiu és la del sistema i no la d'aquesta visita** (0.182.0): the box shows what the board has kept, so a person who
+-- **The daylight time is the system's and not this visit's** (0.182.0): the box shows what the board has kept, so a person who
 -- comes back finds it ticked and the hour they left (docs/30, docs/60).
 dst = time.dst() and true or false
 week = time.week()
@@ -500,7 +500,7 @@ if app.args ~= nil and app.args.path == 'zones' then
   ui.focus(sync)
 end
 
--- **I el cercle torna al control que la persona tenia** (0.189.52, docs/30): the shape is read after the three controls
+-- **And the ring returns to the control the person had** (0.189.52, docs/30): the shape is read after the three controls
 -- exist —they are placed by `place_settings`— and a name that is not one of them is not a ring, it is the button, which is
 -- where the page starts when nobody has touched it.
 local was = load_state()
@@ -518,18 +518,18 @@ ui.present(kPageMode)
 -- pinch of the glass is what closes it (docs/30).
 function on_close()
   save_state(shape)
-  -- **El que es desa és l'hora del mapa i prou** (0.182.0): the hour of summer has its own setting and it was written when the box
+  -- **What is saved is the hour of the map and nothing else** (0.182.0): the hour of summer has its own setting and it was written when the box
   -- turned, so folding it into the offset here would save summer twice —a board that reads +02:00 in December— and the box would
-  -- come up unticked on the next visit (docs/30, docs/60). **I només si el mapa s'ha mogut** (0.189.142): the map is whole hours
-  -- and a board set to `cfg tz 90` is not, o sigui que una pàgina que desés el que ensenya en tancar arrodoniria la mitja hora
-  -- de ningú; la comparació és amb el que el mapa va llegir en obrir-se (docs/30, docs/60).
+  -- come up unticked on the next visit (docs/30, docs/60). **And only if the map has moved** (0.189.142): the map is whole hours
+  -- and a board set to `cfg tz 90` is not, so a page that saved what it shows on the close would round the half hour
+  -- of nobody; the comparison is with what the map read when it opened (docs/30, docs/60).
   if chosen ~= opened then
     time.tz(chosen)
     console.print('tz: saved ' .. tz_text(chosen))
   end
 end
 
--- **Les tres portes del comiat** (docs/30, docs/40): `on_close` is the one that says the hour and it saves the shape with it;
+-- **The three doors of the goodbye** (docs/30, docs/40): `on_close` is the one that says the hour and it saves the shape with it;
 -- these two are for the end that a page does not see coming.
 function on_pause() save_state(shape) end
 function on_save() save_state(shape) end
@@ -563,8 +563,8 @@ sync_clock = function()
       if code == 'E_NONET' then
         why = 'no network saved'
       elseif code == 'E_NORADIO' then
-        -- **El killswitch, amb les paraules de la persona** (1.0.19): the radio is fine and the network may be fine too — the key of
-        -- the panel is the one that is off, i això es canvia des del panell (docs/30, docs/50).
+        -- **The killswitch, with the words of the person** (1.0.19): the radio is fine and the network may be fine too — the key of
+        -- the panel is the one that is off, and that is changed from the panel (docs/30, docs/50).
         why = 'the Wi-Fi key of the panel is off'
       elseif code == 'E_TIMEOUT' then
         why = 'the server did not answer'
@@ -581,9 +581,9 @@ sync_clock = function()
   sync.disabled = false
 
   if ok then
-    -- **Un rellotge que ve d'un servidor no mou el calendari**: the twenty-ninth of February is the Gregorian rule and it is
-    -- already there —a leap year is counted from the date—, o sigui que el que aquesta pàgina fa amb l'hora que ha rebut és
-    -- dir-la i prou (0.192.57, docs/60).
+    -- **A clock that comes from a server does not move the calendar**: the twenty-ninth of February is the Gregorian rule and it is
+    -- already there —a leap year is counted from the date—, so what this page does with the hour it has received is
+    -- to say it and nothing else (0.192.57, docs/60).
     local now = time.date()
     status = string.format('synced %04d-%02d-%02d %02d:%02d', now.year, now.month, now.day, now.hour, now.min)
     console.print('tz: ' .. status)
@@ -621,7 +621,7 @@ open_week_menu = function(field)
     console.print('tz: week ' .. ((week == 7) and 'sunday' or 'monday'))
     ui.present(kPageMode)
   end
-  -- **Un dit fora del menú el tanca el sistema** (0.192.39): the app hears `on_cancel` and forgets the object, which is what makes
+  -- **A finger outside the menu is closed by the system** (0.192.39): the app hears `on_cancel` and forgets the object, which is what makes
   -- the list open again the next time the field is pressed (docs/30, docs/90).
   menu.on_cancel = function() close_week_menu() end
   weekmenu = menu

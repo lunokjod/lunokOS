@@ -28,33 +28,33 @@ void boot();
 // with a call of its own (docs/30).
 bool open();
 
-// How many rows the card takes under the bar: **the rows its keys need and no more** (0.192.25, l'amo: *«Ara els panells son molt grans per el
-// contingut que tenen, no?»*). El terç del vidre que era la seva forma des de la 0.179.22 era la mida d'una targeta de tres files; amb dues, el
-// que mana és el contingut, i el terç només hi torna en un vidre més baix que les claus (docs/30, docs/92).
+// How many rows the card takes under the bar: **the rows its keys need and no more** (0.192.25, the owner: *«Now the panels are very big for the
+// content they have, no?»*). The third of the glass that had been its shape since 0.179.22 was the size of a three-row card; with two, what
+// rules is the content, and the third only comes back in a glass lower than the keys (docs/30, docs/92).
 uint16_t height();
 
-// **Les quatre claus que naveguen són a la targeta de baix** (0.192.24, l'amo: *«Tots els botons de fila de Settings han d'anar abaix:
-// Settings, Home, Close i Back al panell de sistema inferior»*): la roda dels ajustos, la casa, la creu del camí de sortida i la fletxa
-// d'una pàgina enrere les pinta `panel_low`, i **el que saben i el que fan continua sent d'aquí**, perquè les preguntes —quines apps hi
-// ha al disc, quina pàgina es pot deixar, quantes vistes té l'app— les contesta aquest mòdul amb el portal i el shell, i dues targetes no
-// poden tenir dues idees de la mateixa clau (docs/30, docs/45).
+// **The four keys that navigate are on the bottom card** (0.192.24, the owner: *«All the row buttons of Settings have to go down:
+// Settings, Home, Close and Back on the bottom system panel»*): the settings gear, the house, the cross of the exit path and the arrow
+// of a page back are painted by `panel_low`, and **what they know and what they do is still from here**, because the questions —which apps there
+// are on the disk, which page can be left, how many views the app has— are answered by this module with the portal and the shell, and two cards cannot
+// have two ideas of the same key (docs/30, docs/45).
 enum class PageKey : uint8_t { kSettings = 0, kHome = 1, kClose = 2, kBack = 3 };
 
-// Si la clau hi és: la creu sobre un llançador, la fletxa en una sola vista, la casa sobre la casa i la roda sense app no es pinten.
+// If the key is there: the cross over a launcher, the arrow in a single view, the house over the home and the gear with no app are not painted.
 bool a_page_key_is_there(PageKey which);
 
-// **On és cada clau, en el marc de la vista** (0.200.15): la targeta es pinta al vidre i no amb una pàgina de controls, o sigui que un dit
-// que la vol prémer ha de saber on és —i un cas de la suite no ho pot escriure a mà, que és com es van quedar vells els sis que hi havia—.
-// `key_box_of` compta les set de dalt en l'ordre en què es dibuixen (`poweroff`, `sleep`, `reboot`, `lock`, `bluetooth`, `wifi`, `gps`) i
-// `page_key_box` les quatre de baix, que són les de `PageKey`. La resposta és falsa si la clau no hi és en aquesta pàgina (docs/30, docs/85).
+// **Where each key is, in the frame of the view** (0.200.15): the card is painted on the glass and not with a page of controls, so a finger
+// that wants to press it has to know where it is —and a case of the suite cannot write it by hand, which is how the six that were there grew old—.
+// `key_box_of` counts the seven at the top in the order in which they are drawn (`poweroff`, `sleep`, `reboot`, `lock`, `bluetooth`, `wifi`, `gps`) and
+// `page_key_box` the four at the bottom, which are those of `PageKey`. The answer is false if the key is not there on this page (docs/30, docs/85).
 bool key_box_of(uint8_t key, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h);
 bool page_key_box(PageKey which, int16_t& x, int16_t& y, uint16_t& w, uint16_t& h);
 
-// I el que fa, amb la targeta que sigui a fora tancada i la pàgina tornada o demanada.
+// And what it does, with whichever card outside closed and the page returned or asked for.
 void press_a_page_key(PageKey which);
 
-// **El disc, preguntat una vegada per cada obertura**: la targeta de baix ha de saber quines apps de `cfg` hi són abans de pintar la
-// roda o la casa, i la resposta és la mateixa que la de dalt (docs/30, docs/40).
+// **The disk, asked once for each opening**: the bottom card has to know which `cfg` apps are there before painting the
+// gear or the house, and the answer is the same as the one from above (docs/30, docs/40).
 void look_at_what_is_there();
 
 // **The hand of the panel**, asked in every turn before the app's: a drag that comes down from the bar opens the card,
@@ -62,8 +62,8 @@ void look_at_what_is_there();
 // (docs/30).
 //
 // **And it is the only way out** (0.179.42): the card used to go with a drag up as well, and with a tap anywhere, and the
-// owner took both away —*«Ningú ha de poder tancar el panell excepte l'usuari, picant fora de la zona desplegada. Es deixa
-// com estava i es resumeix l'execució de l'app lua»*—. A drag up is the scroll of the page under it, and the rows of the
+// owner took both away —*«Nobody must be able to close the panel except the user, tapping outside the unfolded zone. It is left
+// as it was and the execution of the lua app is resumed»*—. A drag up is the scroll of the page under it, and the rows of the
 // card are the card's. **The app does not run while the card is out** (`kernel.cpp` skips its turn), which is what makes the
 // card unclosable by anything but a person.
 void poll();

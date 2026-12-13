@@ -65,11 +65,11 @@
 -- file (`/data/life/settings.txt`, `fs.data`) and the page comes back as the person left it, which is what docs/30 says of
 -- the things that go in `fs.data` and not in a `state` session (docs/30, docs/45 §5 bis).
 
--- **Els tres tocs del vidre són d'aquest joc i no del sistema** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake
--- i qualsevol joc que no el tingui desactivat»*). Un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del sistema
--- que tanqui la partida al mig; el gest queda a la cua i aquest bucle el deixa caure, perquè només mira `tap` i `drag`. **I tornar
--- enrere no es perd**: les tres premsades de la tecla del mig són un altre camí i no les toca ningú, i quan l'app s'acaba el
--- sistema recupera els tres tocs sol (docs/30, docs/46).
+-- **The three taps of the glass belong to this game and not to the system** (0.190.254, the owner: *«disable the 3 taps on Tetris, Snake
+-- and any game that does not have them disabled»*). A game reads every tap, that is, the third cannot be a system order
+-- that closes the game in the middle; the gesture stays in the queue and this loop drops it, because it only looks at `tap` and `drag`. **And going
+-- back is not lost**: the three presses of the middle key are another road and nobody touches them, and when the app ends the
+-- system takes the three taps back by itself (docs/30, docs/46).
 if (touch.triple_tap_close ~= nil) then touch.triple_tap_close(false) end
 
 local Cell = 30                        -- the size a cell aims for, in pixels
@@ -86,8 +86,8 @@ local BtnGap = 8                       -- the air between the two buttons and ag
 -- what a generation asks for; `gld16` is the house's clean —sixteen levels, 450 ms, no blink— and it is what a new world
 -- and the wash of every `kWashEvery` generations ask for (docs/50, docs/95).
 --
--- **And a CHANGE OF PAGE is the one thing that needs the clean that blinks** (0.189.48, l'amo: *«al canviar a settings
--- hauràs d'usar alguna cosa que netegi molt bé, ara queda brut»*): a page of paper over a board of black cells leaves a
+-- **And a CHANGE OF PAGE is the one thing that needs the clean that blinks** (0.189.48, the owner: *«when switching to settings
+-- you will have to use something that cleans very well, now it stays dirty»*): a page of paper over a board of black cells leaves a
 -- `gld16` at two sixteenths —level thirteen where a cell was, which is a bruise the person sees— and the only thing that
 -- takes it is a waveform that drives the glass to black and white and back. `gl16` is the gentlest of those: sixteen
 -- levels and **one** blink, against the two of `gc16`, which is the wash the system itself uses for its own card
@@ -128,7 +128,7 @@ local kMarkScale = 5
 
 -- **THE TWO PREFERENCES OF THIS APP, AND WHERE THEY LIVE** (docs/30, docs/45): what the settings page offers is a
 -- **preference** —the wash and the refresh time— and a preference is not the shape of a view, so it goes to the app's own
--- file and not to the `state` session, which is what the 2048 does with its game (docs/30, «el que no hi va»).
+-- file and not to the `state` session, which is what the 2048 does with its game (docs/30, «what is not in there»).
 local kSettingsFile = 'settings.txt'
 local washOn = true                    -- whether the page is washed every `kWashEvery` generations
 local setting = false                  -- true while the page of the settings is what the glass shows
@@ -360,7 +360,7 @@ end
 -- **TWO SHORT LINES AND NOT ONE LONG ONE** (measured on the emulator, where the face of the flash is the widest this page
 -- ever gets): `gen 16   86 alive` is seventeen characters and the strip has room for twenty, so the time of the refresh
 -- goes on a line of its own —it changes when a key is pressed and not with every generation— (docs/50).
--- **Les dues pàgines i els seus controls**, said before they are built because a button of the board opens the page of
+-- **The two pages and their controls**, said before they are built because a button of the board opens the page of
 -- the settings and the button of that page comes back (0.189.48).
 local board_ui = nil                   -- the two buttons of the board, made when the board is what the glass shows
 -- **And they are announced here and given below**, because a hook runs later and a hook that closes over a `local function`
@@ -368,13 +368,13 @@ local board_ui = nil                   -- the two buttons of the board, made whe
 -- happened (found by the owner, 15/11).
 -- ============================================================== the shape of the view (`state`, docs/30)
 
--- **LA PÀGINA DELS AJUSTOS I EL CERCLE TORNEN COM ELS VA DEIXAR LA PERSONA** (0.189.52, la norma de la sessió `state` de
--- docs/30 i docs/45 §5 bis): `page` diu si el vidre era el tauler o la pàgina dels ajustos i `focus` quin dels tres controls
--- del sistema tenia el cercle, pel nom del control. **Les dues preferències —el rentat i la velocitat— no hi són**: són
--- decisions de la persona i viuen a `/data/life/settings.txt` des de la 0.189.49 (docs/30), i el món tampoc, que és la partida.
+-- **THE PAGE OF THE SETTINGS AND THE RING COME BACK AS THE PERSON LEFT THEM** (0.189.52, the rule of the `state` session of
+-- docs/30 and docs/45 §5 bis): `page` says whether the glass was the board or the page of the settings and `focus` which of the three controls
+-- of the system had the ring, by the name of the control. **The two preferences —the wash and the speed— are not there**: they are
+-- decisions of the person and they live in `/data/life/settings.txt` since 0.189.49 (docs/30), and the world neither, which is the game.
 --
--- **El codi és el mateix de totes les apps i es copia sencer** (docs/30): a format que només llegeix aquest fitxer és un
--- format que no llegeix ningú.
+-- **The code is the same as every app's and it is copied whole** (docs/30): a format that only this file reads is a
+-- format that nobody reads.
 local kStateBytes = 1024
 local kLayout = 'v1'       -- bumped when a control is renamed or the page changes shape
 local state_block = nil    -- the block: asked once and kept for the life of the app
@@ -418,9 +418,9 @@ local function load_state()
   local block = the_state()
   if block == nil then return nil end
   local body = block:read(0, kStateBytes) or ''
-  -- **El bloc és de mil vint-i-quatre bytes i el que s'hi escriu és més curt**: el que hi ha darrere és el zero amb què el
-  -- nucli va fer el bloc, i una línia amb zeros al darrere no és cap valor —`tonumber` en treu `nil` i un nom deixa de ser
-  -- el nom—, o sigui que el text s'acaba a la primera marca de zero (docs/30).
+  -- **The block is one thousand and twenty-four bytes and what is written in it is shorter**: what is behind is the zero with which the
+  -- kernel made the block, and a line with zeros behind it is not a value —`tonumber` takes `nil` out of it and a name stops being
+  -- the name—, that is, the text ends at the first zero mark (docs/30).
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
   local now = { check = {}, text = {} }
@@ -444,7 +444,7 @@ local function load_state()
   return now
 end
 
--- **La forma**: `page` 1 és el tauler i 2 la pàgina dels ajustos, i `focus` el nom del control amb el cercle.
+-- **The shape**: `page` 1 is the board and 2 the page of the settings, and `focus` the name of the control with the ring.
 local shape = { page = 1, focus = nil }
 
 local function remember_the_ring(on, name)
@@ -482,7 +482,7 @@ local function paintSpeed()
 end
 
 -- **THE TWO BUTTONS LIVE IN THE STRIP**, at its right end: the world and the settings. They are **controls of the
--- system** and not frames painted by hand (0.189.48, l'amo: *«Et recordo que has d'usar els controls del sistema»*): a
+-- system** and not frames painted by hand (0.189.48, the owner: *«I remind you that you have to use the system's controls»*): a
 -- `ui.button` draws its frame, its shadow, the focus and the press, the ring of the dial lands on it and the finger is
 -- its own, which is the same road the page of the time zone took in 0.174.0 (docs/30, docs/92). The gear is the
 -- **`settings` mark of the kernel** and the world is the face of the app (`res/marks.ttf`, the `random` of the clipart),
@@ -602,10 +602,10 @@ end
 -- ---------------------------------------------------------------- the settings
 
 -- **WHAT THE SETTINGS OFFER, AND WHERE THEY LIVE.** Two preferences and nothing else: the wash of the page and the
--- refresh time. They are not the shape of a view, so they are not the `state` session (docs/30, «el que no hi va»): the
+-- refresh time. They are not the shape of a view, so they are not the `state` session (docs/30, «what is not in there»): the
 -- page opens on the board and a person who comes back finds the two choices they made, which is what a preference is.
 --
--- **AND THE PAGE IS THE SYSTEM'S CONTROLS** (l'amo: *«Et recordo que has d'usar els controls del sistema»*), which is the
+-- **AND THE PAGE IS THE SYSTEM'S CONTROLS** (the owner: *«I remind you that you have to use the system's controls»*), which is the
 -- same lesson the page of the time zone learned in 0.174.0: a `ui.checkbox` with its label inside, a `ui.selector` whose
 -- door opens a `ui.menu` —the drop-down of this board— and a `ui.button` for the way back. The kernel draws them, the ring
 -- of the focus reaches them and the finger is theirs; what this app paints on that page is the paper, the title and three
@@ -613,7 +613,7 @@ end
 local Marg = 24                        -- the paper the settings keep on the left and the right
 local kWashRowY, kWashH = 116, 48      -- the row of the wash, which is the control's own box
 local kTimeY, kTimeH = 240, 56         -- the field of the refresh time
--- **La targeta de la llista és petita de mica i té dues files de 52 com a mínim** (0.189.48): the card of a `ui.menu`
+-- **The card of the list is a little small and has two rows of 52 at least** (0.189.48): the card of a `ui.menu`
 -- keeps sixteen pixels of paper above and below its rows and a row is never under fifty-two, so a card of a hundred and
 -- twenty-eight pixels holds **one** row and lays the two options side by side —the finger fell in the gap between the
 -- two columns and the click picked the row the dial was on, which is the list that seemed dead (found in the suite,
@@ -630,19 +630,19 @@ local function menuRect() return kMenuX, kMenuY, kMenuW, kMenuH end
 
 local sett = nil                       -- the controls of the page, made when it opens and given back when it goes
 
--- **UNA TARGETA NO S'OBRE DINS DEL TOC QUE LA DEMA** (0.189.48): the click of the field arrives with the very finger that
+-- **A CARD DOES NOT OPEN INSIDE THE TAP THAT ASKS FOR IT** (0.189.48): the click of the field arrives with the very finger that
 -- pressed it still on the glass, and a card that comes up under that finger takes the same click as a choice of the row
 -- the dial was on —the list closed itself and the option never moved (found in the suite, 15/11)—. The field leaves the
 -- wish here and the loop opens the card when the glass is clear, which is the rule this project already has for a button
 -- that asks for something slow (docs/30, docs/90).
 local wantedMenu = nil
 
--- **Una caixa que ha girat es pinta a si mateixa** (0.179.5): the control marks its box when it draws and the present
+-- **A box that has turned paints itself** (0.179.5): the control marks its box when it draws and the present
 -- paints that box, which is what a page of paper that does not move costs.
 local function presentASmallBox() ui.present(kTapMode) end
 
--- **I el mateix amb el desat**: `buildSettings` engega els ganxos del full abans que la funció que escriu el fitxer
--- estigui dita, i un ganxo que tanca sobre un `local function` de més avall tanca sobre un global buit (provat, 15/11).
+-- **And the same with the save**: `buildSettings` starts the hooks of the sheet before the function that writes the file
+-- is said, and a hook that closes over a `local function` further down closes over an empty global (tried, 15/11).
 local saveSettings
 
 local function openTimeMenu(field)
@@ -670,7 +670,7 @@ local function openTimeMenu(field)
     ui.focus(field)
     presentASmallBox()
   end
-  -- **I el dit de fora el tanca el sistema** (0.192.39): the app forgets the card it was holding, and the field it came from is
+  -- **And the finger from outside is closed by the system** (0.192.39): the app forgets the card it was holding, and the field it came from is
   -- given back the ring, which is what the pick does (docs/30, docs/90).
   card.on_cancel = function()
     sett.menu = nil
@@ -772,7 +772,7 @@ local function buildSettings()
   back:resize(Btn, BtnH)
   back:place(bx, by)
 
-  -- **I el cercle torna al control que la persona tenia** (0.189.52, docs/30): a name that is not one of the three is not a
+  -- **And the ring goes back to the control the person had** (0.189.52, docs/30): a name that is not one of the three is not a
   -- ring, it is the box of the wash, which is where the page starts when nobody has touched it.
   local wanted = { wash = box, time = time, back = back }
   ui.focus(wanted[shape.focus] or box)
@@ -782,7 +782,7 @@ end
 -- **THE PAGE OF THE SETTINGS**, in one box and one pass: paper, title, three lines of help, and the controls the system
 -- draws —which are asked to draw again because the paper of the page went over what they had there (0.168.4, docs/90)—.
 -- The wash is the one that blinks: a page over a board of black cells is the one change on this glass that `gld16` cannot
--- take away (l'amo: *«al canviar a settings hauràs d'usar alguna cosa que netegi molt bé, ara queda brut»*).
+-- take away (the owner: *«when switching to settings you will have to use something that cleans very well, now it stays dirty»*).
 local function paintSettings()
   ui.rect(0, 0, PageW, PageH, 15)
   ui.text(Marg, 16, 'Settings', kTitle, 0)
@@ -961,8 +961,8 @@ if arg == 'keys' then
   console.print(string.format('Life speeds %d %d', Speeds[1], Speeds[2]))
 end
 
--- **`settings` obre l'app a la pàgina dels ajustos**, que és com es mira des de l'emulador sense un dit a sobre.
--- **La forma que la persona va deixar, llegida abans de la primera pàgina** (0.189.52, docs/30): `arg` is the prompt asking
+-- **`settings` opens the app at the page of the settings**, which is how it is looked at from the emulator with no finger on it.
+-- **The shape the person left, read before the first page** (0.189.52, docs/30): `arg` is the prompt asking
 -- for the settings page and it wins over the block, because a person who names a page is a person who wants it.
 local was = load_state()
 if was ~= nil then
@@ -979,7 +979,7 @@ else
   paintPage()
 end
 
--- **Les tres portes del comiat** (docs/30, docs/40): the shape is saved here as well, because an app does not always see the
+-- **The three doors of the goodbye** (docs/30, docs/40): the shape is saved here as well, because an app does not always see the
 -- end coming —a raise, the ESC, a `poweroff`— and a page that is only written when it changes loses the last change.
 function on_pause() save_state(shape) end
 function on_save() save_state(shape) end
@@ -1010,7 +1010,7 @@ while true do
     held = false
   end
 
-  -- **I la targeta s'obre amb el vidre buit** (0.189.48): the wish the field left is done here, where no finger can take the
+  -- **And the card opens with the glass clear** (0.189.48): the wish the field left is done here, where no finger can take the
   -- click of the row it lands on.
   if wantedMenu ~= nil and not held then
     local field = wantedMenu

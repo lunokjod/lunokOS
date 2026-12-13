@@ -13,10 +13,10 @@ namespace hal {
 struct BatteryPins {
   int pin;           // the ADC pin the divider comes to (GPIO35 on the Paper)
   uint32_t factor;   // the divider as a multiplier: 2 when it halves the voltage
-  // **I el divisor, quan el divisor no és rodó** (1.0.20): the TimerCamera-F reads its cell with the maker's own
-  // `raw_to_voltage(raw) / 0.661`, o sigui que el número de la placa és 1000/661 i no 2: una placa que multiplica
-  // per dos diu un terç més de tensió de la que hi ha (docs/50, docs/95). Zero vol dir u, i és el que deixa les
-  // plaques que ja hi eren exactament com eren (docs/50).
+  // **And the divider, when the divider is not round** (1.0.20): the TimerCamera-F reads its cell with the maker's own
+  // `raw_to_voltage(raw) / 0.661`, so the board's number is 1000/661 and not 2: a board that multiplies
+  // by two says a third more voltage than there is (docs/50, docs/95). Zero means one, and that is what leaves the
+  // boards that were already there exactly as they were (docs/50).
   uint32_t divide;
 };
 

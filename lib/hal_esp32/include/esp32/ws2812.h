@@ -13,9 +13,9 @@
 // WS2812 and the core's writer is 24 bits in 30 us. A strip is the same frame written
 // in one go, because a light at a time is a frame of its own and the strip would latch
 // every one of them (docs/50).
-// **I el DFS del xip no pot moure l'APB mentre una trama va al fil** (0.190.175): el divisor del RMT és el d'un APB de 80 MHz —vuit,
-// o sigui un tic de cent nanosegons— i amb el `esp_pm` engegat l'APB pot baixar, o sigui que la trama sortiria amb uns temps que no són
-// els del WS2812 i la tira faria pampallugues. El lock d'APB es té els set-cents cinquanta microsegons que dura un quadre i prou
+// **And the chip's DFS must not move the APB while a frame is going on the wire** (0.190.175): the RMT's divisor is the one of an APB at 80 MHz —eight,
+// that is, a tick of a hundred nanoseconds— and with `esp_pm` on the APB can drop, so the frame would come out with times that are not
+// the WS2812's and the strip would flicker. The APB lock is held for the seven hundred and fifty microseconds a frame lasts and no more
 // (docs/50, docs/60).
 #ifndef LUNOK_ESP32_WS2812_H
 #define LUNOK_ESP32_WS2812_H
@@ -25,13 +25,13 @@
 #include <stdint.h>
 
 #include <esp_heap_caps.h>
-// **El RMT de la IDF** (0.190.168, i l'únic des de la 0.190.176): l'escriptura d'un frame és
-// `rmt_write_items`; el que fa el mateix és el tic de cent nanosegons i els dos números de la trama, o sigui que el que canvia és la porta
-// i no el que s'hi escriu (docs/50, docs/80).
+// **The IDF's RMT** (0.190.168, and the only one since 0.190.176): writing a frame is
+// `rmt_write_items`; what does the same is the hundred-nanosecond tick and the frame's two numbers, so what changes is the door
+// and not what is written through it (docs/50, docs/80).
 #include <driver/rmt.h>
 
-// **El lock de l'APB, que és el que aguanta els temps del RMT amb el DFS del xip** (0.190.175): només existeix als builds que tenen el
-// power management encès; a la resta la trama surt com sempre (docs/50, docs/60).
+// **The APB lock, which is what holds the RMT's times with the chip's DFS** (0.190.175): it only exists in the builds that have
+// power management on; in the rest the frame goes out as always (docs/50, docs/60).
 #if defined(CONFIG_PM_ENABLE)
 #include <esp_pm.h>
 #endif
@@ -40,7 +40,7 @@
 
 namespace hal {
 
-// **L'ítem del RMT és el mateix a les dues bandes** —nivell i durada del primer mig tic i del segon— i el que canvia és el nom del tipus.
+// **The RMT item is the same in both boards** —level and duration of the first half tick and of the second— and what changes is the name of the type.
 using Ws2812Item = rmt_item32_t;
 
 constexpr float kWs2812TickNs = 100.0f;   // one RMT tick, the same the core sets
@@ -72,7 +72,7 @@ class Ws2812Strip : public ILed {
   // this board spends, and the kernel is what decides when it changes (docs/75).
   void show() override {
     if (kCount == 0) return;
-    // **La trama d'un sol llum passa pel mateix camí que la de vint-i-cinc**: there is no shortcut through the core any more, so one
+    // **The frame of a single light goes the same way as the one of twenty-five**: there is no shortcut through the core any more, so one
     // light and twenty-five are one loop (docs/50).
     if (!ensure_rmt()) return;
     if (!ensure_wire()) return;
@@ -129,8 +129,8 @@ class Ws2812Strip : public ILed {
   }
 
   bool ensure_rmt() {
-    // **El canal de la IDF, amb el mateix tic de cent nanosegons** (0.190.168): el rellotge del RMT és el de l'APB a 80 MHz i el divisor
-    // vuit el deixa a deu, o sigui que un tic és el que aquest fitxer ja compta (docs/50).
+    // **The IDF's channel, with the same hundred-nanosecond tick** (0.190.168): the RMT's clock is the APB's at 80 MHz and the divisor
+    // eight leaves it at ten, so a tick is what this file already counts (docs/50).
     if (ready_) return true;
     rmt_config_t config = RMT_DEFAULT_CONFIG_TX(static_cast<gpio_num_t>(kPin), channel_);
     config.clk_div = 8;
@@ -144,8 +144,8 @@ class Ws2812Strip : public ILed {
       return false;
     }
 #if defined(CONFIG_PM_ENABLE)
-    // **El mateix moment que el canal**: a lock that is not there is a frame at whatever the chip is running at, i el que el
-    // demana és que l'APB no es mogui mentre el RMT compta (docs/50).
+    // **The same moment as the channel**: a lock that is not there is a frame at whatever the chip is running at, and what it
+    // asks is that the APB does not move while the RMT counts (docs/50).
     esp_pm_lock_handle_t lock = nullptr;
     if (esp_pm_lock_create(ESP_PM_APB_FREQ_MAX, 0, "ws2812", &lock) == ESP_OK) apb_lock_ = lock;
 #endif

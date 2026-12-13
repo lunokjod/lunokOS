@@ -6,7 +6,9 @@ if hand == nil then
   return
 end
 
--- A page of training is only worth something with the band of the hand on the glass.
+-- A page of training is only worth something with the band of the hand on the glass, and **a page that closes itself is
+-- a page that does not open** (1.1.82, the owner: *«the Handwrite app does not open on the board»*): with another keyboard what it does is say it on
+-- paper, with the command that fixes it, and wait (docs/30, docs/93).
 do
   local wanted = nil
   if sys ~= nil and sys.settings ~= nil then
@@ -15,7 +17,43 @@ do
   end
   if wanted ~= nil and wanted ~= '' and wanted ~= 'handwrite' then
     console.print('handwrite: the keyboard of this system is ' .. wanted .. ', not handwrite: `cfg keyboard handwrite`')
-    return
+    if ui ~= nil then
+      -- **Five short lines and no cut**: a box of one line cuts what does not fit, so the warning is split by hand at twenty-four
+      -- characters and it has to be seen whole (docs/30, docs/93).
+      local width = ui.caps().width
+      local margin = 24
+      local line = ui.line_height(4)
+      local said = {
+        'the keyboard is ' .. string.sub(tostring(wanted), 1, 12),
+        'this page needs the',
+        'keyboard of the hand',
+        'run in the console:',
+        'cfg keyboard handwrite',
+      }
+      ui.clear(15)
+      local head = ui.label(width - 2 * margin, 2 * line)
+      if head ~= nil then
+        head.text = 'Handwrite'
+        head.scale = 5
+        head.color = 0
+        head.background = 15
+        head:place(margin, margin)
+      end
+      local top = margin + 2 * line + 24
+      for i = 1, #said do
+        local one = ui.label(width - 2 * margin, line)
+        if one ~= nil then
+          one.text = said[i]
+          one.scale = 4
+          one.color = 0
+          one.background = 15
+          one.align = 'left'
+          one:place(margin, top + (i - 1) * line)
+        end
+      end
+      ui.present('gc16')
+    end
+    while true do sys.delay(500):await() end
   end
 end
 
@@ -43,6 +81,10 @@ local at = 1
 local points, streak, best, right = 0, 0, 0, 0
 local tries = 0   -- attempts on the letter that is up: a page that never moves on is a page that looks broken
 local touched = false  -- a key was pressed: the loop of the page paints, which is where the page is safe to paint
+-- **A page that is leaving asks for nothing** (1.1.83): the band goes down when the page closes and that is a resize for
+-- this page, which puts its paper back; a band raised again by a page that is not there is a band over the next one
+-- (docs/30, docs/90).
+local leaving = false
 local kTries = 5  -- attempts before a letter is left for the next round
 local queue = {}
 local kb = ui.keyboard()
@@ -133,14 +175,14 @@ local function paint()
   prize.background = 15
   prize.align = 'center'
   prize.valign = 'middle'
-  -- **El que es marca és la línia del resultat**: és l'única que canvia de text d'un traç a l'altre amb una mida distinta —`draw below:
-  -- 0 of 3` i `a  again`—, i la seua passada és la que ha de netejar; la lletra i la paraula les pinta el canvi de text del sistema
+  -- **What is marked is the result line**: it is the only one that changes its text from one stroke to the next with a different size —`draw below:
+  -- 0 of 3` and `a  again`—, and its pass is the one that has to clean; the letter and the word are painted by the text change of the system
   -- (docs/30).
   heard:invalidate()
 end
 
--- **La lletra nova es pinta al seu lloc i no al bucle** (`go_on`), perquè el bucle pot arribar-hi un torn més tard; el que el bucle
--- pinta és el resultat d'un traç, que és l'única cosa que canvia mentre la banda té el dibuix.
+-- **The new letter is painted in its place and not in the loop** (`go_on`), because the loop can reach it a turn later; what the loop
+-- paints is the result of a stroke, which is the only thing that changes while the band has the drawing.
 local function ask_for_a_paint()
   touched = true
 end
@@ -154,11 +196,56 @@ local function tell_the_band()
   kb.write = (mode == 'learn')
 end
 
+-- **What a letter still needs** (1.1.84, the owner: *«the handwrite app always repeats from a to z; it should reinforce the ones
+-- it does not detect well. Change the order of the letters by need of samples»*): the examples it is still missing and the times
+-- it has been failed, which is the drawing the model has to be taught again (docs/30, docs/90).
+local misses = {}
+local function the_need(one)
+  local count = hand.count(kZone, string.sub(LETTERS, one, one)) or 0
+  local missing = kGoal - count
+  if missing < 0 then missing = 0 end
+  return missing + (misses[one] or 0)
+end
+
+-- **The alphabet ordered by need**: the letter with samples missing first, then the one that has failed most, and the alphabet
+-- only decides a tie, so a page that is being learned does not walk from `a` to `z` because that is the order of the letters
+-- (docs/30, docs/90).
+local function the_need_first(a, b)
+  local na, nb = the_need(a), the_need(b)
+  if na ~= nb then return na > nb end
+  return a < b
+end
+
+-- **The letter the page is showing now**, which the order may never put first again: a page that asks for the same letter twice
+-- in a row does not practise, it stands still (docs/30, docs/90).
+local on_the_page = 0
+
+-- **The order is asked again every time a letter is taken** (1.1.84): the model changes while the page lives —the keyboard
+-- learns with a tap, another page may teach it— and a queue ordered once is a queue that walks the alphabet to its end (docs/30).
+local function order_the_queue()
+  table.sort(queue, the_need_first)
+  if #queue > 1 and queue[1] == on_the_page then
+    queue[1], queue[2] = queue[2], queue[1]
+  end
+end
+
 local function fill_the_queue()
   queue = {}
   for i = 1, #LETTERS do queue[#queue + 1] = i end
+  order_the_queue()
 end
 fill_the_queue()
+
+-- **What the page is going to ask for, said**: a person who sees the band learn a letter wants to know why the next one is that
+-- one, and the number in brackets is the samples it still needs plus what it has failed (1.1.84, docs/30, docs/90).
+local function the_queue_said()
+  local parts = {}
+  for i = 1, math.min(4, #queue) do
+    local one = queue[i]
+    parts[#parts + 1] = string.sub(LETTERS, one, one) .. '(' .. the_need(one) .. ')'
+  end
+  return table.concat(parts, ' ')
+end
 
 -- Learning or testing is the app's call: the examples a letter has decide it.
 local function decide_the_mode()
@@ -169,22 +256,26 @@ end
 local function go_on()
   tries = 0
   if #queue == 0 then fill_the_queue() end
+  order_the_queue()
   at = table.remove(queue, 1)
+  on_the_page = at
   decide_the_mode()
   console.print('handwrite: ' .. mode .. ' ' .. the_letter() .. ' (' .. the_count() .. '/' .. kGoal .. ' learned)')
+  console.print('handwrite: the order is ' .. the_queue_said())
   tell_the_band()
   said = false
-  -- **La pàgina es renta i es torna a dibuixar ací i no al bucle** (1.1.79): a new letter is a new word in the same box and the old
-  -- one was wider, o sigui que el que hi havia sota s'ha de llevar amb el rentat complet; i el bucle del joc pot arribar a este
-  -- punt un torn més tard, quan la marca de rentar ja no hi és (docs/30, docs/50).
+  -- **The page is washed and drawn again here and not in the loop** (1.1.79): a new letter is a new word in the same box and the old
+  -- one was wider, so what was under it has to go with the full wash; and the loop of the game can reach this
+  -- point a turn later, when the mark of the wash is no longer there (docs/30, docs/50).
   ui.clear(15)
   paint()
   ui.present('gc16')
   save_state()
 end
 
--- A letter that costs goes back near the front, so the hard ones come round more often. The queue never holds the letter
--- that is up: a letter put back while it was still in there came out twice in a row.
+-- **A letter that costs comes back soon and not at once** (1.1.84): it is one more miss, the queue is put in the order of what
+-- each letter needs —which puts it first— and then it steps back one place, because the letter that is about to be taken is the
+-- one that comes now (docs/30, docs/90).
 local function leave_the_queue(one)
   for i = #queue, 1, -1 do
     if queue[i] == one then table.remove(queue, i) end
@@ -192,8 +283,10 @@ local function leave_the_queue(one)
 end
 
 local function bring_it_back()
+  misses[at] = (misses[at] or 0) + 1
   leave_the_queue(at)
-  table.insert(queue, math.min(#queue + 1, 2), at)
+  queue[#queue + 1] = at
+  order_the_queue()
 end
 
 local function say_heard(what, good)
@@ -213,9 +306,9 @@ function layout()
   local big = (height >= 340)
   local line = ui.line_height(1)
   local top = kMargin
-  -- **Sis mil·límetres de caixa alta i la seua caixa una mica més alta** (1.1.79): at scale ten the letter filled her own box to the pixel
-  -- and the pass that painted it after a letter changed cut it —the `b` of a new round never reached the glass—, o sigui que la
-  -- lletra és de huit graons en una caixa de seixanta-quatre (docs/93).
+  -- **Six millimetres of cap height and its box a little higher** (1.1.79): at scale ten the letter filled her own box to the pixel
+  -- and the pass that painted it after a letter changed cut it —the `b` of a new round never reached the glass—, so the
+  -- letter is eight steps in a box of sixty-four (docs/93).
   local letter_h = big and 64 or 40
   letter:resize(width - 2 * kMargin, letter_h)
   letter:place(kMargin, top)
@@ -251,10 +344,16 @@ function layout()
 end
 
 function on_resize(width, height)
+  -- **A page that is going does not put its band back** (1.1.83): the resize of the goodbye is the band leaving, and the band
+  -- of a page that is not there is a keyboard over the page that comes next (docs/30, docs/90).
+  if leaving then return end
   -- The band is this page's paper: if something took it down, the page puts it back before laying itself out, because the
   -- height it was given is the one without the band.
   if not kb:visible() then
     kb.target = target
+    -- **And what this page wants of the band is said again** (1.1.83): the words of a page do not outlive the band, so a page
+    -- that raises it again says again whether it learns and which letter it is teaching (docs/30, docs/90).
+    tell_the_band()
     kb:show('alpha')
   end
   layout()
@@ -338,13 +437,18 @@ local function a_glyph_was_closed(what)
   if tries > kTries then
     console.print('handwrite: ' .. the_letter() .. ' needs more practice, next one')
     streak = 0
+    -- **And it goes back to the queue with its miss**: a letter that is left because it is not coming is the one that needs
+    -- the most practice, and leaving it out of the round left it for ever (1.1.84, docs/30, docs/90).
+    bring_it_back()
     go_on()
     tries = 0
     return
   end
   if what == '\0' or what == '' then
     -- The band kept the drawing as a sample of the letter being asked (see README.md): it is not a right answer, but it is
-    -- not a loss either — the model has one more example of what the person meant.
+    -- not a loss either — the model has one more example of what the person meant. **And the letter counts as one that its
+    -- model does not read**, so the queue brings it back sooner (1.1.84).
+    misses[at] = (misses[at] or 0) + 1
     streak = 0
     say_heard('not read: kept it', false)
     ask_for_a_paint()
@@ -380,16 +484,26 @@ kb.keep = true
 kb:show('alpha')
 
 local was = load_state()
+local the_one_left = nil
 if was ~= nil then
   local row = tonumber(was.at)
-  if row ~= nil and row >= 1 and row <= #LETTERS then at = row end
+  if row ~= nil and row >= 1 and row <= #LETTERS then the_one_left = row end
   local kept = tonumber(was.points)
   if kept ~= nil and kept >= 0 then points = math.floor(kept) end
   local record = tonumber(was.best)
   if record ~= nil and record >= 0 then best = math.floor(record) end
 end
--- The letter the session left half done is not waiting in the queue as well.
-leave_the_queue(at)
+-- **The letter the session left half done is not waiting in the queue as well**, and on a page that has none the first one is the
+-- first of the queue —the letter that needs the samples most— and not `a` because it is the first of the alphabet (1.1.84,
+-- docs/30, docs/90).
+if the_one_left ~= nil then
+  at = the_one_left
+  leave_the_queue(at)
+else
+  order_the_queue()
+  at = table.remove(queue, 1)
+end
+on_the_page = at
 decide_the_mode()
 layout()
 paint()
@@ -400,11 +514,13 @@ ui.present('gld16')
 function on_pause() save_state() end
 function on_save() save_state() end
 function on_close()
+  leaving = true
   save_state()
   kb:hide()
 end
 
 console.print('handwrite: ' .. #LETTERS .. ' letters, ' .. kGoal .. ' examples to learn and ' .. kPass .. ' rights to pass')
+console.print('handwrite: the order is ' .. the_queue_said())
 console.print('handwrite: ' .. mode .. ', the letter is ' .. the_letter())
 
 -- The bar follows the model while learning, and a letter with enough examples moves on by itself.
@@ -414,8 +530,8 @@ while true do
   if touched then
     touched = false
     paint()
-    -- **El resultat es pinta amb el rentat**: `draw below: 0 of 3` and `a  again` are the same box and the second is wider, o sigui que
-    -- el que hi havia sota s'ha de llevar o es llig la suma de les dos (docs/30, docs/50).
+    -- **The result is painted with the wash**: `draw below: 0 of 3` and `a  again` are the same box and the second is wider,
+    -- so what was under it has to go or the sum of the two is read (docs/30, docs/50).
     ui.present('gc16')
   end
   local ink = kb:ink()

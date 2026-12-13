@@ -1,5 +1,5 @@
 // **El servei web de l'emulador** (1.1.0): un servidor de debò en un socket del host, sense TLS, perquè un `curl` d'aquest PC
-// pugui parlar amb la càmera de debò que és l'app. El que no modela és el xifrat (docs/47, docs/85).
+// can talk to the real camera that the app is. What it does not model is the encryption (docs/47, docs/85).
 #ifndef LUNOK_EMU_WEB_H
 #define LUNOK_EMU_WEB_H
 
@@ -7,11 +7,11 @@
 
 namespace emu {
 
-// nullptr quan el model no escolta enlloc (`--web-port 0`).
+// nullptr when the model listens nowhere (`--web-port 0`).
 hal::IWebServer* the_web_server();
 
-// **El registre fals de l'mDNS** (docs/85): el 5353 del host és de l'avahi i no s'hi toca, o sigui que el model apunta el que
-// s'anunciaria i el que es pregunta, sense cap paquet.
+// **The fake registry of the mDNS** (docs/85): port 5353 of the host belongs to avahi and is not touched, so the model records what
+// would be announced and what is asked, with no packet at all.
 hal::IMdns* the_mdns();
 
 }  // namespace emu

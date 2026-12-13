@@ -1,14 +1,14 @@
-// **La captura de pantalla, escrita mentre es llegeix** (0.192.59, l'amo: *«Una comanda per fer captura de la pantalla i escollir format
+// **The screenshot, written while it is read** (0.192.59, the owner: *«A command to take a screenshot and choose the format
 // de sortida (per defecte ics) "screenshoot /sd/capture.ics"»*).
 //
-// **El vidre té els píxels i aquesta porta no en fa cap còpia**: `hal::ISurface::read_row` dona una fila al marc de la pàgina —dos
-// píxels un byte, el de l'esquerra al nibble de dalt— i el fitxer s'escriu a mesura que les files arriben, o sigui que una captura de
+// **The glass has the pixels and this door makes no copy of them**: `hal::ISurface::read_row` gives a row in the page's frame —two
+// pixels to a byte, the left one in the top nibble— and the file is written as the rows arrive, so a screenshot of
 // 540 × 960 no demana ni un bloc de dos-cents seixanta kilobytes (docs/50, docs/75).
 //
-// **Els dos formats són els dos que aquesta casa sap escriure**: `ICS1` (les tres crides de `lib/img`, que és el format d'un cau i el
-// que `img::decode` llegeix) i un `PNG` de vuit bits de gris (`img::png_write_rows`). El format el diu l'extensió del camí, i el que
-// no és cap dels dos es diu amb una frase i no s'escriu: un fitxer amb l'extensió d'un format i els bytes d'un altre és pitjor que cap
-// fitxer (docs/30, docs/46, docs/70).
+// **The two formats are the two this house knows how to write**: `ICS1` (the three calls of `lib/img`, which is the format of a cache and the
+// one `img::decode` reads) and a `PNG` of eight bits of grey (`img::png_write_rows`). The format is said by the extension of the path, and what
+// is neither of the two is said with a sentence and is not written: a file with the extension of one format and the bytes of another is worse than no
+// file (docs/30, docs/46, docs/70).
 #include "kernel/screenshot.h"
 
 #include <stdio.h>
@@ -25,12 +25,12 @@ namespace kernel {
 namespace screenshot {
 namespace {
 
-// **Mitja pàgina de la placa més ampla que hi ha** (1 024 píxels): the row of a screenshot is read into this and no block of the
+// **Half a page of the widest board there is** (1 024 pixels): the row of a screenshot is read into this and no block of the
 // heap is asked for it. A glass wider than this says so instead of writing half a picture (docs/75).
 const uint32_t kRowBytes = 512;
 
-// **El destí**: el fitxer que el VFS ha resolt, i una escriptura que no hi cap és una captura que es queda a mitges i que el qui
-// l'ha demanada ha de saber (docs/70).
+// **The destination**: the file the VFS has resolved, and a write that does not fit is a screenshot left half done and that whoever
+// has asked for it has to know (docs/70).
 class FileSink : public img::PngSink {
  public:
   FileSink(hal::IStorage* storage, hal::FileSlot& slot) : storage_(storage), slot_(slot) {}
@@ -44,7 +44,7 @@ class FileSink : public img::PngSink {
   hal::FileSlot& slot_;
 };
 
-// **Les files del vidre com una font per a l'escriptor del PNG**: una fila a la vegada, sense cap bloc de la pàgina.
+// **The rows of the glass as a source for the PNG writer**: one row at a time, without any block of the page.
 class GlassSource : public img::RowSource {
  public:
   explicit GlassSource(hal::ISurface* surface) : surface_(surface) {}
@@ -60,7 +60,7 @@ class GlassSource : public img::RowSource {
   uint8_t row_[kRowBytes];
 };
 
-// **El format que diu el camí**: the last dot of the last name, and nothing when the name has none.
+// **The format the path says**: the last dot of the last name, and nothing when the name has none.
 bool format_of(const char* path, char* out, size_t cap) {
   out[0] = '\0';
   if (path == nullptr) return false;
@@ -75,7 +75,7 @@ bool format_of(const char* path, char* out, size_t cap) {
   return true;
 }
 
-// **El fitxer amb l'extensió posada**, que és el nom que la resposta diu.
+// **The file with the extension put on**, which is the name the answer says.
 bool with_the_extension(const char* path, const char* extension, char* out, size_t cap) {
   const int wrote = snprintf(out, cap, "%s.%s", path, extension);
   return wrote > 0 && static_cast<size_t>(wrote) < cap;
@@ -112,8 +112,8 @@ bool capture(const char* path, char* written, size_t cap, const char*& code, con
     return false;
   }
 
-  // **El format, i la foto que en surt**: `ics` quan el camí no en diu cap —el d'aquest sistema i el més barat—, `png` quan ho diu,
-  // i res més. Un camí que ja porta l'extensió no se li posa una segona vegada.
+  // **The format, and the picture that comes out**: `ics` when the path says none —this system's and the cheapest—, `png` when it says so,
+  // and nothing more. A path that already carries the extension does not get a second one.
   char format[8] = {0};
   char target[128];
   const bool named = format_of(path, format, sizeof(format));
@@ -132,8 +132,8 @@ bool capture(const char* path, char* written, size_t cap, const char*& code, con
   }
   const bool as_png = named && strcmp(format, "png") == 0;
 
-  // **El disc ha de tenir lloc abans d'escriure-hi**: a capture that fills the card in the middle leaves half a picture there and no way
-  // to tell it from a whole one, o sigui que el que no hi cap es diu abans i no es toca res (docs/70, docs/75).
+  // **The disk has to have room before writing to it**: a capture that fills the card in the middle leaves half a picture there and no way
+  // to tell it from a whole one, so what does not fit is said beforehand and nothing is touched (docs/70, docs/75).
   hal::IStorage* storage = nullptr;
   char rel[96];
   if (!vfs::resolve(target, storage, rel, sizeof(rel)) || storage == nullptr) {
@@ -168,7 +168,7 @@ bool capture(const char* path, char* written, size_t cap, const char*& code, con
     GlassSource source(surface);
     wrote = img::png_write_rows(width, height, source, sink);
   } else {
-    // **El capçal i una fila darrere l'altra**: the header of the `ICS1` and then the rows, with the odd picture's last nibble put to
+    // **The header and one row after another**: the header of the `ICS1` and then the rows, with the odd picture's last nibble put to
     // paper —the same three calls a cache of a book is written with, so the file this writes is one `img::decode` reads back (docs/46).
     uint8_t head[8];
     img::ics_header(width, height, head);
@@ -192,8 +192,8 @@ bool capture(const char* path, char* written, size_t cap, const char*& code, con
   storage->close(file);
   if (!wrote) {
     reason = "the picture did not finish";
-    // **Mig fitxer no és cap fitxer**: the row that did not go in leaves a picture that no reader opens, i el que s'ha escrit fins aquí
-    // s'esborra perquè no quedi per a ningú (docs/46, docs/70).
+    // **Half a file is no file**: the row that did not go in leaves a picture that no reader opens, and what has been written so far
+    // is erased so that it is left there for nobody (docs/46, docs/70).
     storage->remove(rel);
     return false;
   }

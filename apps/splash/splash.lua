@@ -101,16 +101,16 @@ end
 
 -- ============================================================== the shape of the view (`state`, docs/30)
 
--- **LA PÀGINA I LA FILA AMB EL CERCLE TORNEN COM LES VA DEIXAR LA PERSONA (0.189.52, la norma de la sessió `state` de docs/30 i docs/45 §5 bis): the page of the list of moments (`page`) and the row with the ring, **pel nom del moment** i no pel número de la fila. El dibuix que és al vidre no hi és: una pàgina que es tanca mentre un splash és al vidre torna al llistat, que és el seu estat natural.**
+-- **THE PAGE AND THE ROW WITH THE RING COME BACK AS THE PERSON LEFT THEM (0.189.52, the rule of the `state` session of docs/30 and docs/45 §5 bis): the page of the list of moments (`page`) and the row with the ring, **by the moment's name** and not by the number of the row. The picture that is on the glass is not there: a page that closes while a splash is on the glass comes back to the list, which is its natural state.**
 --
--- **El codi és el mateix de totes les apps i es copia sencer** (docs/30): a format que només llegeix aquest fitxer és un
--- format que no llegeix ningú.
+-- **The code is the same in every app and is copied whole** (docs/30): a format that only this file reads is a
+-- format that nobody reads.
 local kStateBytes = 1024
 local kLayout = 'v1'       -- bumped when a control is renamed or the page changes shape
 local state_block = nil    -- the block: asked once and kept for the life of the app
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block that the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -153,9 +153,9 @@ local function load_state()
   local block = the_state()
   if block == nil then return nil end
   local body = block:read(0, kStateBytes) or ''
-  -- **El bloc és de mil vint-i-quatre bytes i el que s'hi escriu és més curt**: el que hi ha darrere és el zero amb què el
-  -- nucli va fer el bloc, i una línia amb zeros al darrere no és cap valor —`tonumber` en treu `nil` i un nom deixa de ser
-  -- el nom—, o sigui que el text s'acaba a la primera marca de zero (docs/30).
+  -- **The block is one thousand and twenty-four bytes and what is written into it is shorter**: what is behind it is the zero
+  -- with which the kernel made the block, and a line with zeros behind it is not a value —`tonumber` takes `nil` out of it and
+  -- a name stops being the name—, so the text ends at the first zero mark (docs/30).
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
   local now = { check = {}, text = {} }
@@ -184,7 +184,7 @@ local screen = nil
 -- it and Lua only knows a local that has already been named (docs/30).
 local build
 
--- **La forma d'aquesta pàgina**: la pàgina del llistat i la fila amb el cercle.
+-- **The shape of this page**: the page of the list and the row with the ring.
 local shape = { page = 1, focus = nil }
 
 local function give_back()
@@ -260,7 +260,7 @@ build = function()
           entry:add(name)
         end
         entry.on_click = function() show(i) end
-        -- **El cercle diu quin moment mira la persona** (0.189.52, docs/30): the row takes the ring as the dial walks and
+        -- **The ring says which moment the person is looking at** (0.189.52, docs/30): the row takes the ring as the dial walks and
         -- the block keeps the **word** of the moment and not the number of the row.
         entry.on_focus = function(self, on)
           if not on then return end
@@ -273,7 +273,7 @@ build = function()
       end
     end
     -- The ring is on the first row, so the middle key opens something: the list takes the dial when it is built and the
-    -- rows are its stops (docs/30). **I si la persona tenia una altra pàgina o una altra fila, és allà on torna**: the page
+    -- rows are its stops (docs/30). **And if the person had another page or another row, that is where it comes back**: the page
     -- is put on the list once the rows are in —a list counts its pages from its rows and its box— and a word that this
     -- build does not carry any more is not a ring, it is the first row.
     if shape.page > 1 then the_list.page = shape.page end
@@ -284,7 +284,7 @@ build = function()
     if wanted ~= nil then ui.focus(wanted) elseif first ~= nil then ui.focus(first) end
     shape.page = the_list.page
     save_state(shape)
-    -- **La pàgina és del control** (0.179.4): a swipe or a key turns it and the list says so.
+    -- **The page is the control's** (0.179.4): a swipe or a key turns it and the list says so.
     the_list.on_page = function(self, page)
       shape.page = page
       save_state(shape)
@@ -305,7 +305,7 @@ end
 
 console.print(string.format('splash: %d moments on lunokOS %s', #words, sys.version))
 
--- **La forma que la persona va deixar, llegida abans de col·locar res** (0.189.52, docs/30): a number that is not a number
+-- **The shape the person left, read before placing anything** (0.189.52, docs/30): a number that is not a number
 -- and a word that this build does not carry are dropped here, and the page clamps them again.
 local was = load_state()
 if was ~= nil then
@@ -316,7 +316,7 @@ end
 
 build()
 
--- **Les tres portes del comiat** (docs/30, docs/40): the shape is saved here as well, because an app does not always see the
+-- **The three doors of goodbye** (docs/30, docs/40): the shape is saved here as well, because an app does not always see the
 -- end coming —a raise, the ESC, a `poweroff`— and a page that is only written when it changes loses the last change.
 function on_pause() save_state(shape) end
 function on_save() save_state(shape) end

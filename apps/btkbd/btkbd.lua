@@ -1,31 +1,31 @@
 -- btHID Keyboard: this board, as the keyboard of another device (0.190.267).
 --
--- **Què és aquesta pàgina** (l'amo: *«Ara fes la versió teclat de l'app “btHID Keyboard”, revisa els requisits
--- https://novelbits.io/bluetooth-hid-device-design-example-project/ . Te una dificultat afegida... Hauràs de posar un TextBox sota la
--- barra de sistema a dalt de tot... Si no hi ha focus, el teclat per software no surt ni es manté»*). Dues vistes i prou:
+-- **What this page is** (the owner: *«Now do the keyboard version of the app “btHID Keyboard”, check the requirements
+-- https://novelbits.io/bluetooth-hid-device-design-example-project/ . It has an added difficulty... You will have to put a TextBox under the
+-- system bar at the very top... If there is no focus, the software keyboard does not come out or stay»*). Two views and that is it:
 --
---   - **Esperant**: què és aquesta placa, el nom amb què s'anuncia i el que una persona ha de fer a l'altre aparell. El commutador del
---     ràdio és l'únic botó, i **no s'encén res tot sol**: obtenir el ràdio costa trenta kilobytes de heap i atura les becaines.
---   - **Viva**: una caixa de text a dalt de tot —sota la barra del sistema— i la banda del teclat a baix. **El que s'hi escriu marxa
---     com a tecles premudes**, lletra per lletra, i la caixa és el mirall del que ha sortit.
+--   - **Waiting**: what this board is, the name it announces itself with and what a person has to do on the other device. The switch of the
+--     radio is the only button, and **nothing turns on by itself**: getting the radio costs thirty kilobytes of heap and stops the scans.
+--   - **Alive**: a text box at the very top —under the system bar— and the keyboard band at the bottom. **What is typed there leaves
+--     as pressed keys**, letter by letter, and the box is the mirror of what has gone out.
 --
--- **La dificultat que l'amo va assenyalar, i per què la caixa va a dalt**: la banda del teclat és del sistema i **segueix el focus** —
--- surt quan una caixa que pren tecles el té i marxa quan el focus se'n va a un botó o a la pàgina buida (docs/30, docs/90). Una caixa
--- no enfocada és una pàgina on el teclat no surt, i una caixa a baix de tot és una caixa **tapada per la banda** que ella mateixa fa
--- sortir (256 px al Paper). O sigui que la caixa va **a dalt de la vista, a tocar de la barra**, i la pàgina li dona el focus i li
--- aixeca la banda tot just entrar (`kb.target` i `kb:show`) en comptes d'esperar que el dit la trobi.
+-- **The difficulty the owner pointed out, and why the box goes at the top**: the keyboard band is the system's and **follows the focus** —
+-- it comes out when a box that takes keys has it and goes when the focus leaves to a button or to the empty page (docs/30, docs/90). A box
+-- that is not focused is a page where the keyboard does not come out, and a box at the very bottom is a box **covered by the band** that it itself makes
+-- come out (256 px on the Paper). So the box goes **at the top of the view, touching the bar**, and the page gives it the focus and
+-- raises the band just as it enters (`kb.target` and `kb:show`) instead of waiting for the finger to find it.
 --
--- **El que aquesta pàgina no fa**: no és el ratolí. **I no ha de triar res** (0.191.0, l'amo: *«després que hi hagi una app de teclat o de
--- mouse és indiferent»*): la placa publica sempre el teclat i el ratolí —el mapa porta els dos reports amb els seus IDs, l'1 i el 2—, o
--- sigui que aquesta pàgina només encén la ràdio i escriu; el que l'altre aparell va llegir quan va aparellar és el mateix que llegiria
--- amb l'app del ratolí oberta, i **no s'ha de tornar a aparellar mai més** per canviar d'app (docs/50).
+-- **What this page does not do**: it is not the mouse. **And it must choose nothing** (0.191.0, the owner: *«after there is a keyboard app or a
+-- mouse one it is indifferent»*): the board always publishes the keyboard and the mouse —the map carries the two reports with their IDs, 1 and 2—, so
+-- this page only turns the radio on and writes; what the other device read when it paired is the same it would read
+-- with the mouse app open, and **it must never be paired again** to change app (docs/50).
 
--- **La pàgina apaïsada mentre aquesta app és oberta** (0.190.281, l'amo: *«que giri al iniciar per posar-se horitzontal
--- (teclat mes gran) i que la deixi com estava al sortir o tancar-se»*): les tecles de la banda són tan amples com la pàgina
--- dividida per deu, o sigui que una pàgina girada és un teclat pràcticament del doble. Es demana el gir que deixa el vidre al
--- seu propi marc —el zero, i el de cent vuitanta si el primer no es pot—, i el que hi havia es queda aquí per tornar-l'hi al
--- comiat. Una placa que no en vol cap es queda com era i la pàgina es dibuixa exactament igual.
-local turn_it_was = ui.rotation()
+-- **The page in landscape while this app is open** (0.190.281, the owner: *«it should turn on start to put itself horizontal
+-- (bigger keyboard) and it should leave it as it was on exit or close»*): the keys of the band are as wide as the page
+-- divided by ten, so a turned page is a keyboard of practically double. The turn that leaves the glass in
+-- its own frame is asked for —zero, and the hundred and eighty one if the first cannot—, and what was there stays here to give it back at the
+-- goodbye. A board that takes none stays as it was and the page is drawn exactly the same.
+local turn_before = ui.rotation()
 local turned = false
 local caps = ui.caps()
 if caps ~= nil and caps.width > 0 and caps.height > 0 and caps.width < caps.height then
@@ -39,7 +39,7 @@ if caps ~= nil and caps.width > 0 and caps.height > 0 and caps.width < caps.heig
     end
   end
   if not turned then
-    ui.rotation(turn_it_was)
+    ui.rotation(turn_before)
     caps = ui.caps()
   end
 end
@@ -48,7 +48,7 @@ local view = { width = caps.width, height = caps.height }
 local kMargin = 8
 local kRowH = 58
 
--- **El text es demana en píxels i la font respon amb els passos que té**: the size is what this page wants a line to take, and the same
+-- **The text is asked for in pixels and the font answers with the steps it has**: the size is what this page wants a line to take, and the same
 -- file stays readable on a small board and on a big one (docs/45).
 local function scale_for(line_px)
   local step = ui.line_height(1)
@@ -61,25 +61,25 @@ local function scale_for(line_px)
   return scale
 end
 
--- **Els dos números de cada mida, i no un de sol**: `draw_block` demana **píxels** i un control demana **passos** (`scale`), i
--- confondre'ls és una pàgina que es pinta a la mida més petita que té (docs/45).
+-- **The two numbers of each size, and not just one**: `draw_block` asks for **pixels** and a control asks for **steps** (`scale`), and
+-- confusing them is a page that paints itself at the smallest size it has (docs/45).
 local kSmallPx, kBodyPx, kBigPx = 20, 30, 52
 local kBody = scale_for(kBodyPx)
 
--- **La forma de la vista** (docs/30 § «La sessió `state`»): quina de les dues i què hi havia a la caixa. Res més —l'aparell connectat i
--- el ràdio són el món, no la forma—. El text **sí** que hi és: una caixa de text és part de la forma que una persona deixa, i el que
--- ha sortit no es torna a enviar (el `sent` d'aquesta pàgina comença on comença la caixa).
+-- **The shape of the view** (docs/30 § «The `state` session»): which of the two and what was in the box. Nothing else —the connected device and
+-- the radio are the world, not the shape—. The text **is** there: a text box is part of the shape a person leaves, and what
+-- has gone out is not sent again (this page's `sent` starts where the box starts).
 local kStateBytes = 1024
 local kLayout = 'v1'
 
--- **El que aquest fitxer declara abans de fer-lo servir**: Lua resol els noms en el moment de la crida i no de la definició.
-local page = 1          -- 1 esperant, 2 viva
-local note = ''         -- l'última cosa que ha passat, en una línia
+-- **What this file declares before using it**: Lua resolves the names at the moment of the call and not of the definition.
+local page = 1          -- 1 waiting, 2 alive
+local note = ''         -- the last thing that happened, in one line
 local state = nil
-local box = nil         -- la caixa que és el teclat
-local kb = nil          -- la banda del sistema
-local typed = ''        -- el que hi ha a la caixa
-local sent = ''         -- el que ja ha sortit cap a l'altre aparell
+local box = nil         -- the box that is the keyboard
+local kb = nil          -- the system band
+local typed = ''        -- what is in the box
+local sent = ''         -- what has already gone out to the other device
 local paint = nil
 local layout = nil
 
@@ -92,8 +92,8 @@ local function the_state()
   return state
 end
 
--- **La forma, en dues línies i prou**: `v1 <pàgina>` i el que hi havia a la caixa a sota. El text no es neteja de res, o sigui que el
--- que es llegeix és exactament el que una persona va deixar (docs/30).
+-- **The shape, in two lines and that is it**: `v1 <page>` and what was in the box under it. The text is not cleaned of anything, so
+-- what is read is exactly what a person left (docs/30).
 local function save_state()
   local block = the_state()
   if block == nil then return end
@@ -113,34 +113,34 @@ local function read_state()
   return which, text or ''
 end
 
--- **El que passa es diu als dos llocs**: la línia de la pàgina és per a qui mira la placa, i el log per a qui mira la consola.
+-- **What happens is said in both places**: the page's line is for whoever looks at the board, and the log for whoever looks at the console.
 local function announce(text)
   note = text
   console.print('bt kbd: ' .. text)
 end
 
--- I el que la pàgina ja diu tota sola —la línia d'estat— només va al log.
+-- And what the page already says on its own —the state line— only goes to the log.
 local function inform(text)
   console.print('bt kbd: ' .. text)
 end
 
 -- ================================================================ the radio
 
--- **La ràdio no l'encén aquesta pàgina** (0.190.209 i 1.0.18): obtenir-la costa trenta kilobytes i atura les becaines, o sigui que és
--- una decisió d'una persona. **I des de la 1.0.18 el Bluetooth és un killswitch** (l'amo: *«els botons del panell desplegable Wifi,
--- Bluetooth i GPS son killswitch. Les apps admin poden també activar i desactivar el killswitch. Les apps sense admin només poden
--- consultar si tenen permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*): aquesta pàgina no la gira
--- —el que fa és **demanar el servei** i dir què falta—, i la clau viu al panell de la barra i a l'app Bluetooth, que sí que la pot girar
+-- **The radio is not turned on by this page** (0.190.209 and 1.0.18): getting it costs thirty kilobytes and stops the scans, so it is
+-- a person's decision. **And since 1.0.18 Bluetooth is a killswitch** (the owner: *«the buttons of the Wifi, Bluetooth and GPS
+-- drop-down panel are killswitch. Admin apps can also turn the killswitch on and off. Apps without admin can only
+-- check whether they have permission and, if they make any request, the system lets them or not depending on the state of the killswitch»*): this page does not turn it
+-- —what it does is **ask for the service** and say what is missing—, and the key lives in the panel of the bar and in the Bluetooth app, which can turn it
 -- (docs/30, docs/50).
 
--- **Connectat i escoltat són dues coses** (0.190.208): `bt.connected()` diu que hi ha un aparell a l'altre costat; `bt.ready()` diu que
--- a més a més ha encès els reports. Entremig hi ha un moment en què la placa envia i l'altre cap encara no rep res, i aquesta línia és
--- la que ho diu (docs/30, docs/50).
+-- **Connected and listened are two things** (0.190.208): `bt.connected()` says there is a device on the other side; `bt.ready()` says
+-- that it has also turned the reports on. In between there is a moment when the board sends and the other end receives nothing yet, and this line is
+-- the one that says so (docs/30, docs/50).
 local function state_words()
   if not cfg.bt() then return 'Bluetooth is off: turn it on with the Bluetooth key of the bar.' end
   if not bt.connected() then return 'Waiting for a device...' end
-  -- **I el report del teclat, no el del ratolí** (0.191.0): la placa en publica dos i l'altre cap pot haver encès el del punter i no el
-  -- de les tecles, o sigui que la pregunta porta la paraula (docs/30, docs/50).
+  -- **And the report of the keyboard, not the mouse's** (0.191.0): the board publishes two and the other end may have turned the pointer's on and not
+  -- the one of the keys, so the question carries the word (docs/30, docs/50).
   if bt.ready ~= nil and not bt.ready('keyboard') then return 'Connected. The other device is switching the reports on.' end
   return 'A device is connected: what you type here goes to it.'
 end
@@ -197,8 +197,8 @@ paint = function(clean)
     y = draw_block(kMargin, y, state_words(), kBodyPx, 2, room, 0)
     if #note > 0 then draw_block(kMargin, y + 10, note, kSmallPx, 2, room, 0) end
   else
-    -- **El que hi ha sota la caixa és el que no s'ha de tapar**: la caixa és a dalt i la banda a baix, o sigui que aquestes dues línies
-    -- cauen al mig i es veuen sempre. El que no es repinta mai sol és la caixa: els controls es pinten ells (docs/30, docs/90).
+    -- **What is under the box is what must not be covered**: the box is at the top and the band at the bottom, so these two lines
+    -- fall in the middle and are always seen. What is never repainted on its own is the box: the controls paint themselves (docs/30, docs/90).
     local y = kRowH + kMargin
     y = draw_block(kMargin, y, 'Type here: every letter goes to the other device.', kSmallPx, 2, room, 0) + 10
     y = draw_block(kMargin, y, state_words(), kBodyPx, 2, room, 0) + 8
@@ -207,14 +207,14 @@ paint = function(clean)
   ui.present(clean and 'gc16' or 'du')
 end
 
--- **El que no toca no és a la pàgina**: off the glass the control is not drawn and the finger does not find it. La caixa només hi és a
--- la vista viva: a l'espera no hi ha res a escriure i una caixa buida que no envia res seria mentir. **I no hi ha cap commutador de la
--- ràdio** (1.0.18): el Bluetooth és un killswitch i el gira el panell o l'app Bluetooth, no aquesta pàgina (docs/30, docs/50).
+-- **What does not touch is not on the page**: off the glass the control is not drawn and the finger does not find it. The box is only there in
+-- the alive view: in the wait there is nothing to type and an empty box that sends nothing would be lying. **And there is no radio
+-- switch** (1.0.18): Bluetooth is a killswitch and the panel or the Bluetooth app turns it, not this page (docs/30, docs/50).
 layout = function()
   if box ~= nil then
     if page == 2 then
-      -- **A dalt de tot i de tota l'amplada**: l'amo ho va dir així —«un TextBox sota la barra de sistema a dalt de tot»— i no és un
-      -- gust: la banda ocupa els 256 px de baix, i una caixa allà seria una caixa tapada pel teclat que ella fa sortir (docs/30, docs/90).
+      -- **At the very top and the whole width**: the owner said it like that —«a TextBox under the system bar at the very top»— and it is not a
+      -- taste: the band takes the 256 px of the bottom, and a box there would be a box covered by the keyboard it makes come out (docs/30, docs/90).
       box:resize(view.width - kMargin * 2, kRowH)
       box:place(kMargin, 0)
     else
@@ -225,11 +225,11 @@ end
 
 -- ================================================================ the keys
 
--- **El que s'ha enviat i el que hi ha**: the box is the keyboard, o sigui que el que compta és la diferència amb el que ja ha sortit
--- —el que s'ha esborrat són retrocessos i el que s'ha afegit són les tecles, en aquest ordre— i no el text sencer un altre cop. Un text
--- que s'arregla pel mig torna a escriure la cua, que és el que fa qualsevol teclat de debò (docs/30).
+-- **What has been sent and what is there**: the box is the keyboard, so what counts is the difference with what has already gone out
+-- —what has been erased are backspaces and what has been added are the keys, in that order— and not the whole text once more. A text
+-- that is fixed in the middle rewrites the tail, which is what any real keyboard does (docs/30).
 local function send_the_difference(text)
-  if not bt.connected() then return end  -- el que no s'ha pogut enviar queda a la diferència i marxa quan algú es connecti
+  if not bt.connected() then return end  -- what could not be sent stays in the difference and leaves when someone connects
   if text == sent then return end
   local common = 0
   local shortest = math.min(#text, #sent)
@@ -240,15 +240,15 @@ local function send_the_difference(text)
   local went = 0
   if #added > 0 then went = bt.type(added) end
   sent = text
-  -- **El que ha sortit no es repinta**: la caixa ja ensenya el text i aquest vidre cobra cada passada; el que sí que no s'ha de callar és
-  -- un caràcter que no ha viatjat, perquè la caixa el tindria i l'altre aparell no (docs/30, docs/50).
+  -- **What has gone out is not repainted**: the box already shows the text and this glass charges for every pass; what must not be kept quiet is
+  -- a character that has not travelled, because the box would have it and the other device would not (docs/30, docs/50).
   if went < #added then inform('a character of what you typed does not travel on this keyboard') end
 end
 
 -- ================================================================ the page
 
--- **La caixa de dalt, que és el teclat sencer**: la creu de dins (el `clear` del sistema) buida la caixa i això és exactament el que ha
--- de passar —cada lletra que marxa és un retrocés a l'altre aparell, perquè la caixa és el mirall del que ha sortit— (docs/30).
+-- **The box at the top, which is the whole keyboard**: the cross inside (the system's `clear`) empties the box and that is exactly what has
+-- to happen —every letter that goes is a backspace on the other device, because the box is the mirror of what has gone out— (docs/30).
 box = ui.textbox(view.width, kRowH)
 if box == nil then
   console.print('bt kbd: there is no room for the box')
@@ -257,19 +257,19 @@ end
 box.scale = kBody
 box.keyboard = 'alpha'
 
--- **I l'<intro> de la banda és una tecla i no una lletra** (0.190.280, l'amo: *«no s'envía l' <intro>»*): a box of one line turns the
--- Enter into `on_enter` and writes **nothing** in its text —the enter ends the edition, it is not a letter (docs/30)—, o sigui que el
--- mirall de la caixa no el veia mai i l'altre aparell no rebia cap Enter.
+-- **And the band's <intro> is a key and not a letter** (0.190.280, the owner: *«the <intro> is not sent»*): a box of one line turns the
+-- Enter into `on_enter` and writes **nothing** in its text —the enter ends the edition, it is not a letter (docs/30)—, so the
+-- box's mirror never saw it and the other device received no Enter.
 --
--- **I la línia es tanca** (0.190.282, l'amo: *«no esborra el text del control al polsar <enter>»*): the box is the mirror of what has
--- gone out, i un teclat que acaba d'enviar l'enter té una línia nova al davant i cap al darrere, o sigui que la caixa s'ha de buidar i
--- **`sent` amb ella**: el que hi havia ja és a l'altre aparell i no s'hi deu res, i d'aquí surt que la lletra següent no enviï cap
--- retrocés. Una caixa que es buida amb el cable, doncs, només quan l'enter ha viatjat de debò: sense aparell a l'altre cap el que
--- s'escriu es queda a la caixa perquè marxi quan algú s'hi connecti (docs/30, docs/50).
--- **I EL FULL SEGUEIX ESCRIBINT DESPRÉS DE L'ENTER** (1.1.43): `on_enter` que torna `true` diu al sistema que la banda i
--- la caixa es queden on són —aquesta pàgina és un teclat, i un enter que la deixés sense tecles seria un teclat d'una línia—.
--- La regla del sistema, sense aquesta resposta, és la de la 1.1.42: el 13 acaba l'edició i baixa la banda, perquè l'app en
--- pausa no pot fer res amb el que li acaben de dir (docs/30, docs/50, docs/90).
+-- **And the line closes** (0.190.282, the owner: *«it does not clear the text of the control when <enter> is pressed»*): the box is the mirror of what has
+-- gone out, and a keyboard that has just sent the enter has a new line in front and none behind, so the box has to be emptied and
+-- **`sent` with it**: what was there is already on the other device and nothing is owed to it, and from there comes that the next letter sends no
+-- backspace. A box that empties itself with the wire, then, only when the enter has really travelled: with no device at the other end what
+-- is typed stays in the box so that it leaves when someone connects (docs/30, docs/50).
+-- **AND THE SHEET KEEPS WRITING AFTER THE ENTER** (1.1.43): `on_enter` that returns `true` tells the system that the band and
+-- the box stay where they are —this page is a keyboard, and an enter that left it without keys would be a keyboard of one line—.
+-- The system's rule, without this answer, is the 1.1.42 one: the 13 ends the edition and lowers the band, because the app in
+-- pause can do nothing with what it has just been told (docs/30, docs/50, docs/90).
 box.on_enter = function(self)
   typed = self.text or typed
   local went = 0
@@ -289,9 +289,9 @@ end
 
 box.on_change = function(self, text)
   local what = text or ''
-  -- **El retorn de carro de la banda és la tecla Enter** (docs/90): viatja com a tecla i la caixa no se'l queda, perquè una caixa d'una
-  -- línia amb un salt a dins no és el que una persona ha escrit. Es fa després d'enviar-lo, i la segona passada —la que entra aquí amb el
-  -- text net— no troba cap diferència i no envia res.
+  -- **The carriage return of the band is the Enter key** (docs/90): it travels as a key and the box does not keep it, because a box of one
+  -- line with a break inside is not what a person has written. It is done after sending it, and the second pass —the one that enters here with the
+  -- clean text— finds no difference and sends nothing.
   typed = what
   send_the_difference(what)
   local clean = (what:gsub('[\r\n]', ''))
@@ -305,7 +305,7 @@ end
 
 kb = ui.keyboard()
 
--- **El que s'ha deixat la persona**: la vista i el que hi havia a la caixa. L'aparell connectat no hi és —és el món i no la forma—.
+-- **What the person left**: the view and what was in the box. The connected device is not there —it is the world and not the shape—.
 local restored, restored_text = read_state()
 if restored == nil then restored = 1 end
 typed = restored_text or ''
@@ -315,9 +315,9 @@ page = (restored == 2 and bt.connected() and cfg.bt()) and 2 or 1
 if cfg.bt() then inform('the radio is already up, as it was left') end
 if page == 2 then inform('back to the box: a device is connected') end
 
--- **I la banda, si la vista viva és la que toca** (docs/30, docs/90): `kb:show` exigeix una caixa que prengui tecles i és el que fa que el
--- teclat del sistema surti sense que cap dit hagi de trobar la caixa. Sense això la pàgina seria una caixa morta en una placa que no té
--- tecles físiques.
+-- **And the band, if the alive view is the one that is due** (docs/30, docs/90): `kb:show` demands a box that takes keys and it is what makes the
+-- system keyboard come out without any finger having to find the box. Without that the page would be a dead box on a board that has no
+-- physical keys.
 local function show_or_hide_the_band()
   if kb == nil then return end
   if page == 2 then
@@ -328,13 +328,13 @@ local function show_or_hide_the_band()
   end
 end
 
--- **Obrir aquesta pàgina vol dir voler-hi escriure** (1.0.8, l'amo: *«Si l'app s'obre ha d'activar el bt dev keyboard on»*): the report of the
--- keyboard can be **off** from the Bluetooth page (`bt dev keyboard off`), i una pàgina que envia tecles amb el costat apagat no escriu res i
--- no ho diu enlloc —el que es veu és una app que no va—. Aquí s'encén, i **es torna a apagar en marxar només si l'hem encès nosaltres**:
--- l'aparell que una persona ha configurat a l'app Bluetooth ha de continuar sent el seu (docs/30, docs/50).
+-- **Opening this page means wanting to type in it** (1.0.8, the owner: *«If the app opens it has to activate the bt dev keyboard on»*): the report of the
+-- keyboard can be **off** from the Bluetooth page (`bt dev keyboard off`), and a page that sends keys with the side off writes nothing and
+-- does not say so anywhere —what is seen is an app that does not go—. Here it is turned on, and **it is turned off again on leaving only if we turned it on**:
+-- the device a person has configured in the Bluetooth app has to keep being theirs (docs/30, docs/50).
 --
--- **I torna a passar quan la pàgina torna** d'una finestra d'alarma, perquè el que es tanca i es torna a obrir és el cos d'aquest fitxer i
--- `on_close` hi ha deixat el costat com estava (docs/30, docs/60).
+-- **And it happens again when the page comes back** from an alarm window, because what is closed and opened again is the body of this file and
+-- `on_close` has left the side as it was there (docs/30, docs/60).
 local we_turned_the_keyboard_on = false
 do
   local asked, was = pcall(bt.keyboard)
@@ -349,8 +349,8 @@ layout()
 show_or_hide_the_band()
 paint(true)
 
--- **La vista canvia de mida quan la banda surt o marxa** (docs/30): la caixa torna a la seva plaça i la pàgina es pinta de nou, perquè un
--- control que es mou deixa la tinta d'on era.
+-- **The view changes size when the band comes out or goes** (docs/30): the box goes back to its place and the page is painted again, because a
+-- control that moves leaves the ink where it was.
 function on_resize(width, height)
   local fresh = ui.caps()
   view.width = fresh.width
@@ -363,16 +363,16 @@ function on_pause() save_state() end
 function on_save() save_state() end
 function on_close()
   save_state()
-  -- **I el costat del teclat torna com estava si el va encendre aquesta pàgina** (1.0.8): el que una persona ha apagat a l'app Bluetooth
-  -- no ho encén una altra pàgina i ho deixa encès (docs/30, docs/50).
+  -- **And the keyboard's side goes back as it was if this page turned it on** (1.0.8): what a person has turned off in the Bluetooth app
+  -- another page does not turn on and leave on (docs/30, docs/50).
   if we_turned_the_keyboard_on then pcall(bt.keyboard, false) end
-  -- **I el gir torna al sistema amb aquesta pàgina** (0.190.281): la que vingui després —la casa, una altra app— es troba el
-  -- vidre com era quan aquesta es va obrir, i no un teclat apaïsat que ningú no ha demanat.
-  if turned and ui.rotation() ~= turn_it_was then ui.rotation(turn_it_was) end
+  -- **And the turn goes back to the system with this page** (0.190.281): the one that comes after —the home, another app— finds the
+  -- glass as it was when this one opened, and not a landscape keyboard that nobody has asked for.
+  if turned and ui.rotation() ~= turn_before then ui.rotation(turn_before) end
 end
 
--- **El bucle de la pàgina**: el que mira cada volta és el món —la ràdio i l'aparell—, perquè les tecles les porta el sistema i no cal
--- preguntar res. Cent vint mil·lisegons és prou perquè una pàgina que espera algú es giri abans que una persona aixequi el dit.
+-- **The page's loop**: what it looks at each turn is the world —the radio and the device—, because the keys are carried by the system and there is no
+-- need to ask anything. A hundred and twenty milliseconds is enough for a page that waits for someone to turn before a person lifts the finger.
 local was_on = cfg.bt()
 local was_connected = bt.connected()
 while true do
@@ -396,7 +396,7 @@ while true do
       save_state()
     end
   elseif not now_connected then
-    -- **L'altre aparell ha marxat**: es torna a esperar i es diu. **I si el que s'ha apagat és el Bluetooth, també es torna enrere**.
+    -- **The other device has gone**: the wait starts again and it is said. **And if what has turned off is Bluetooth, it goes back too**.
     page = 1
     was_on = now_on
     was_connected = false

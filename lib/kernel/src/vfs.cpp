@@ -117,8 +117,8 @@ const char kRedirect[] = "*";
 const char kFlashApps[] = "/littlefs/apps";
 const char kCardApps[] = "/sd/apps";
 
-// **`/fonts` is a door of three places and not an alias** (0.174.1, the owner: *«/fonts ha de ser com /apps ha de juntar
-// /littlefs/fonts i /sd/fonts. En cas de el que veu l'app també suma el seu /apps/<id>/fonts»*). The faces of the system
+// **`/fonts` is a door of three places and not an alias** (0.174.1, the owner: *«/fonts has to be like /apps has to gathr
+// /littlefs/fonts and /sd/fonts. In the case of what the app sees it also adds its /apps/<id>/fonts»*). The faces of the system
 // stay where they are —`res/fonts/`, which is what `ui::boot` and every document name—, the card has its own `fonts/`,
 // and an app that ships faces puts them in `apps/<id>/fonts/`. The door joins the three: the app's first, because what an
 // app carries is its own, then the flash and then the card, and a name the flash also has is presented from the card with
@@ -355,9 +355,9 @@ uint32_t init(hal::IPlatform& platform) {
     }
     add("/res", "res", "littlefs", littlefs, false);
     add("/data", "data", "littlefs", littlefs, true);
-    // **La caché de les sessions quan no hi ha targeta** (0.189.7): `/session/<id>/<key>` is where the memory of a session
+    // **The session cache when there is no card** (0.189.7): `/session/<id>/<key>` is where the memory of a session
     // is written when the app that owns it ends, so the cache of a launcher outlives the board (docs/30, docs/75).
-    // **La targeta mana**: when there is one the door is `sd/session`, and the flash only has it on a board that has no
+    // **The card rules**: when there is one the door is `sd/session`, and the flash only has it on a board that has no
     // card at all —one door and not two, because two rows of the same path are a table nobody can read.
     if (platform.storage("/sd") == nullptr) {
       littlefs->mkdir("session");
@@ -417,7 +417,7 @@ const char* mount_sub(uint32_t index) {
   return (g_mounts[index].rel != nullptr) ? g_mounts[index].rel : "";
 }
 
-// **La fila de `/data`, que es mou com la de `/cfg`** (0.190.8): the ground of every app is `/data/<id>/`, and where that
+// **The `/data` row, which moves like the `/cfg` one** (0.190.8): the ground of every app is `/data/<id>/`, and where that
 // folder lives is a choice of the person —the flash, which a `-t uploadfs` rewrites whole, or the card, which it does not
 // touch—. It is the same shape as `set_cfg_storage` on purpose: a door of the mount table and not a second table.
 void set_data_storage(hal::IStorage* storage, const char* kind) {

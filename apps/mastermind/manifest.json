@@ -8,5 +8,5 @@
   "needs": ["display"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
-  "description": "Endevina el codi de quatre xifres: cada fila et diu quantes són al lloc i quantes hi són però fora de lloc, amb el mot escrit.\nToca una casella i després una fitxa. La roda dentada tria la cara de les fitxes: números, runes, símbols o tons."
+  "description": "Guess the code of four figures: each row tells you how many are in place and how many are there out of place, with the word written.\nTap a cell and then a token. The cog turns the face of the tokens: numbers, runes, symbols or tones."
 }

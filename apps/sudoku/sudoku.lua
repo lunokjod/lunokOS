@@ -1,26 +1,26 @@
--- sudoku: el nou per nou, amb el dit i prou (docs/45).
+-- sudoku: the nine by nine, with the finger and that is all (docs/45).
 --
--- **No hi ha teclat**: a cell is chosen with a tap and the digit with another one —a pad of ten keys under the board, the nine
--- and the eraser—, perquè aquesta pàgina és un joc en una placa on l'única entrada és un dit (docs/30, docs/45). El peu té les
--- tres portes de la partida: `New` (una altra graella del mateix nivell), el nom del nivell (que el canvia) i `Pencil` (les
--- marques de llapis a la casella triada).
+-- **There is no keyboard**: a cell is chosen with a tap and the digit with another one —a pad of ten keys under the board, the nine
+-- and the eraser—, because this page is a game on a board where the only input is a finger (docs/30, docs/45). The foot has the
+-- three doors of the game: `New` (another grid of the same level), the name of the level (which changes it) and `Pencil` (the
+-- pencil marks on the chosen cell).
 --
--- **El puzle és una graella resolta amb forats** (0.1.0): there is no generator with a uniqueness check —that is a book's work
--- and not a game's—, o sigui que cada partida treu les caselles d'una graella resolta que és la de sempre, i **el número de la
--- partida decideix quines**. És honest i és curt: una graella amb dues solucions és una graella que aquest joc accepta, perquè el
--- que valida és la regla —cap xifra repetida a la fila, a la columna ni al quadre— i no una solució que el joc tingui a la butxaca.
+-- **The puzzle is a solved grid with holes** (0.1.0): there is no generator with a uniqueness check —that is a book's work
+-- and not a game's—, so every game takes the cells out of a solved grid that is always the same, and **the number of the
+-- game decides which ones**. It is honest and it is short: a grid with two solutions is a grid that this game accepts, because what
+-- validates is the rule —no digit repeated in the row, in the column nor in the box— and not a solution that the game keeps in its pocket.
 --
--- **La partida és dada i la forma de la pàgina és `state`** (docs/30, docs/45): the board, the clues and the pencil marks live in
--- the app's own file (`fs.data('game.txt')`) and come back where they were —a partida is data and a restart keeps it—; the cell
+-- **The game is given and the shape of the page is `state`** (docs/30, docs/45): the board, the clues and the pencil marks live in
+-- the app's own file (`fs.data('game.txt')`) and come back where they were —a game is data and a restart keeps it—; the cell
 -- with the ring and the pencil switch are the shape of the page and go to `sys.session('state', 1024)`.
 
--- **Els tres tocs no tanquen una partida** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake i qualsevol joc que no
--- el tingui desactivat»*): the page reads every tap, so the gesture is hers and the ways out are the middle key and the card of the
+-- **The three taps do not close a game** (0.190.254, the owner: *«Disable the 3 taps on the Tetris, the Snake and any game that does not
+-- have it disabled»*): the page reads every tap, so the gesture is hers and the ways out are the middle key and the card of the
 -- system (docs/30).
 if touch ~= nil and touch.triple_tap_close ~= nil then touch.triple_tap_close(false) end
 
--- **La graella del llibre, una sola**: nine of each digit in every row, every column and every box, and the game takes cells out of
--- it. El número de la partida tria quines, o sigui que la mateixa partida torna a ser la mateixa graella.
+-- **The grid of the book, a single one**: nine of each digit in every row, every column and every box, and the game takes cells out of
+-- it. The number of the game chooses which ones, so the same game comes back as the same grid.
 local kSolved = '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
 local kLevels = { { name = 'Easy', taken = 40 }, { name = 'Medium', taken = 48 }, { name = 'Hard', taken = 54 } }
 
@@ -33,10 +33,10 @@ local kThin = 8
 local kMark = 12
 local kNotes = 6
 
--- **Dues files de cinc tecles i no una de deu** (0.200.36): a button keeps sixteen pixels on each side for its word —it is the
--- system's own margin, the one that stops a tag from cutting the word— o sigui que deu tecles en una fila de 540 píxels deixen
--- **catorze** per a la xifra i el botó la talla amb `...`. Amb cinc per fila la tecla fa noranta-set i la xifra hi cap a escala tres,
--- i de pas és un dit més còmode (docs/30, docs/90).
+-- **Two rows of five keys and not one of ten** (0.200.36): a button keeps sixteen pixels on each side for its word —it is the
+-- system's own margin, the one that stops a tag from cutting the word— so ten keys in a row of 540 pixels leave
+-- **fourteen** for the digit and the button cuts it with `...`. With five per row the key makes ninety-seven and the digit fits at scale three,
+-- and on top of that it is a more comfortable finger (docs/30, docs/90).
 local kPadKeyH = 64
 local kPadPerRow = 5
 local kPadRows = 2
@@ -51,13 +51,13 @@ local kFileName = 'game.txt'
 local game = nil          -- { level, number, given[81], value[81], notes[81] }
 local sel = 0             -- the cell with the ring, zero for none
 local pencil = false      -- the pad writes candidates and not digits
--- **Una pàgina que no diu res és una pàgina que no ha sentit el dit** (0.200.27, l'amo: *«no puc posar cap número al tauler»*):
--- a clue is not the person's and a digit with no cell under the ring has nowhere to go, i les dues coses passaven en silenci —el
--- pad no feia res i no hi havia manera de saber si el dit havia arribat—. El títol diu el que ha passat fins al toc següent.
+-- **A page that says nothing is a page that has not felt the finger** (0.200.27, the owner: *«I cannot put any number on the board»*):
+-- a clue is not the person's and a digit with no cell under the ring has nowhere to go, and both things happened in silence —the
+-- pad did nothing and there was no way to know whether the finger had arrived—. The title says what has happened until the next tap.
 local said = ''
 
--- **El mateix número, la mateixa graella** (docs/45): a linear congruential step per cell, and the `taken` lowest of them are the
--- holes. No `math.random`, que en una app que ha de tornar amb la partida a dins és una tirada que no es pot repetir.
+-- **The same number, the same grid** (docs/45): a linear congruential step per cell, and the `taken` lowest of them are the
+-- holes. No `math.random`, which in an app that has to come back with the game inside is a throw that cannot be repeated.
 local function step(seed)
   local s = (seed * 1664525 + 1013904223) % 4294967296
   return (s < 0) and (s + 4294967296) or s
@@ -90,8 +90,8 @@ local function make_a_game(level, number)
   return g
 end
 
--- **A digit answers to the three rules of the page**: the row, the column and the box, and nothing else. El que el joc no mira és
--- si la graella té una altra solució, que és el que deia la capçalera.
+-- **A digit answers to the three rules of the page**: the row, the column and the box, and nothing else. What the game does not look at is
+-- whether the grid has another solution, which is what the header said.
 local function twice(i)
   local v = game.value[i]
   if v == 0 then return false end
@@ -207,7 +207,7 @@ end
 local state_block = nil
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): `clear()`, `write()` i `read()` on a block that is gone
+  -- **A block that the system has taken back cannot be used** (0.192.55): `clear()`, `write()` and `read()` on a block that is gone
   -- raise `the session memory was given back` and end the app, so it is asked again and the page is built as if it were the first.
   if state_block ~= nil and not state_block:alive() then state_block = nil end
   if state_block == nil then
@@ -236,7 +236,7 @@ local function load_state()
   if layout ~= kLayout then return nil end
   cell, pen = tonumber(cell), tonumber(pen)
   if cell == nil then return nil end
-  -- **El que es llegeix es valora** (docs/30): a cell that the board does not have is not a ring, it is a page with none.
+  -- **What is read is valued** (docs/30): a cell that the board does not have is not a ring, it is a page with none.
   if cell < 0 or cell > 81 then cell = 0 end
   return { sel = cell, pencil = (pen or 0) ~= 0 }
 end
@@ -246,16 +246,16 @@ end
 local W, H = 0, 0
 local cell, side, bx, by, padY, keyW, footY = 0, 0, 0, 0, 0, 0, 0
 
--- **Els controls són controls i no dibuixos** (0.200.36, l'amo: *«les apps noves no usen UI, veig molts botons falsos fets manualment»*):
--- the pad, the three doors of the foot and the line of the title are `ui.button` and `ui.label`, o sigui que el sistema els pinta amb el
--- pes del marc, el relleu del premut i el doble marc del focus, els mesura amb la seva cara i els talla amb `...` —i la banda del títol
--- s'esborra sola quan la paraula canvia, perquè un label és opac i pinta el seu marc sencer—. **Es `focusable = false` com a l'Snake i al
--- Tetris**: aquesta pàgina llegeix el dit a `tap_at` i el dial no hi ha de fer res (docs/30, docs/45, docs/90).
+-- **The controls are controls and not drawings** (0.200.36, the owner: *«the new apps do not use UI, I see many fake buttons made by hand»*):
+-- the pad, the three doors of the foot and the line of the title are `ui.button` and `ui.label`, so the system paints them with the
+-- weight of the frame, the relief of the pressed and the double frame of the focus, measures them with their face and cuts them with `...` —and the band of the title
+-- erases itself when the word changes, because a label is opaque and paints its whole frame—. **It is `focusable = false` as in the Snake and in the
+-- Tetris**: this page reads the finger in `tap_at` and the dial has nothing to do there (docs/30, docs/45, docs/90).
 local title_ctl = nil
 local pad_ctl = {}
 local new_ctl, level_ctl, pencil_ctl = nil, nil, nil
--- **Les portes es col·loquen des de `measure` i es fan aquí baix** (i per això la declaració va davant): a Lua una `local function` que ve
--- després no existeix per a qui la crida abans, i el que sortiria és `attempt to call a nil value` a la primera pàgina (docs/30).
+-- **The doors are placed from `measure` and are made down here** (and that is why the declaration goes first): in Lua a `local function` that comes
+-- later does not exist for the one that calls it before, and what would come out is `attempt to call a nil value` on the first page (docs/30).
 local place_the_controls
 
 local function measure(w, h)
@@ -322,8 +322,8 @@ local function paint_board(mode)
   end
 end
 
--- **Les deu tecles i les tres portes, fetes i col·locades** (0.200.36): one call on the first page and another on every resize, i el
--- que el botó diu ho posa `say_the_title` i `say_the_pencil`. El sistema pinta el marc i el títol, i la premsa del dit és la seva
+-- **The ten keys and the three doors, made and placed** (0.200.36): one call on the first page and another on every resize, and
+-- what the button says is put by `say_the_title` and `say_the_pencil`. The system paints the frame and the title, and the press of the finger is its own
 -- (docs/30, docs/90).
 function place_the_controls()
   local m = math.max(6, W // 30)
@@ -400,11 +400,11 @@ function place_the_controls()
   if pencil_ctl ~= nil then pencil_ctl:place(m + 2 * third, footY) end
 end
 
--- **El que diu el títol, al label** (0.200.36): the words are the control's and the control paints its whole frame when they change,
--- o sigui que la paraula d'abans no queda a sota de la nova —que era el que passava dibuixant-la a mà (docs/30, docs/50).
--- **Una paraula més curta deixa la cua de l'anterior a la banda** (0.200.52): the label paints its whole frame but goes out with
--- the cheap pass, i `Sudoku - Pick a cell first` → `Sudoku - 39 to go` deixava `Pick a cell first` als costats del títol nou. La
--- funció diu si el mot ha canviat i qui la crida ho pinta amb `gl16`, que neteja la banda amb un sol parpelleig (docs/30, docs/50).
+-- **What the title says, in the label** (0.200.36): the words are the control's and the control paints its whole frame when they change,
+-- so the word from before does not stay under the new one —which is what happened drawing it by hand (docs/30, docs/50).
+-- **A shorter word leaves the tail of the previous one in the band** (0.200.52): the label paints its whole frame but goes out with
+-- the cheap pass, and `Sudoku - Pick a cell first` → `Sudoku - 39 to go` left `Pick a cell first` at the sides of the new title. The
+-- function says whether the word has changed and the one that calls it paints it with `gl16`, which cleans the band with a single blink (docs/30, docs/50).
 local title_said = ''
 local title_changed = false
 
@@ -419,8 +419,8 @@ local function say_the_title()
   return title_changed
 end
 
--- **I el commutador del llapis, dit al seu botó**: the word changes with the switch, i el to també, perquè un botó que està encès
--- s'ha de veure encès (docs/30, docs/90).
+-- **And the pencil switch, said in its button**: the word changes with the switch, and the tone too, because a button that is on
+-- has to be seen as on (docs/30, docs/90).
 local function say_the_pencil()
   if pencil_ctl == nil then return end
   pencil_ctl.title = pencil and 'Pencil on' or 'Pencil'
@@ -439,7 +439,7 @@ end
 
 local function enter(digit)
   if game == nil then return end
-  -- **El que la pàgina no pot fer, ho diu**: a clue belongs to the book and a digit without a cell has nowhere to land, and both
+  -- **What the page cannot do, it says**: a clue belongs to the book and a digit without a cell has nowhere to land, and both
   -- of them used to answer nothing at all (0.200.27).
   if sel == 0 then
     said = 'Pick a cell first'
@@ -467,8 +467,8 @@ local function enter(digit)
       end
     end
   else
-    -- **El mateix número dues vegades l'esborra**: un dit que torna a prémer el que ja hi és vol dir «res», i una pàgina sense
-    -- desfer i sense esborrar seria una pàgina d'un sol camí (docs/45).
+    -- **The same number twice erases it**: a finger that presses again what is already there means «nothing», and a page without
+    -- undo and without erasing would be a page with a single path (docs/45).
     if digit == 0 or game.value[i] == digit then
       game.value[i] = 0
     else
@@ -566,7 +566,7 @@ while true do
     paint_all('gc16')
   end
 
-  -- **Els gestos es prenen i la cua es buida**: a gesture nobody takes is a queue that grows, and the finger of this page is a
+  -- **The gestures are taken and the queue is emptied**: a gesture nobody takes is a queue that grows, and the finger of this page is a
   -- tap (docs/30).
   local gesture = touch.gesture()
   while gesture do

@@ -29,6 +29,11 @@ namespace book {
 
 namespace {
 
+// **How many rules of a book's style sheet are kept** (1.1.82): a book has two hundred and the ones that talk about what this
+// page knows how to do are a dozen; twenty-four is twice that and it is eight hundred and sixty bytes of the kernel's memory, which
+// is neither the chapter's block nor the words' (docs/46, C23).
+const uint8_t kCssRules = 24;
+
 // **The state of the one book**, and it is a static and not an object because there is one reader: the blocks are
 // half a megabyte each and they belong to the board, not to whoever asked (docs/46, A7).
 struct State {
@@ -67,6 +72,11 @@ struct State {
   uint32_t picture_pixels_bytes = 0;
   int32_t picture_width = 0;
   int32_t picture_height = 0;
+  // **The size of the file the pixels came from** (docs/46, C7 and C11): the box of a picture decides the size it is drawn at, so a
+  // cached picture answers only a box that asks for the same size — the cover of a book was decoded for its cache at
+  // sixty-four pixels and the page after it drew that same sixty-four (docs/46, C7 and C11).
+  int32_t picture_source_w = 0;
+  int32_t picture_source_h = 0;
   bool picture_ready = false;
 
   // **The face a book carries** (0.150.0, docs/46 D6): the file as it comes out of the zip and, when that file is a
@@ -76,16 +86,25 @@ struct State {
   uint8_t* font_sfnt = nullptr;
   uint32_t font_sfnt_bytes = 0;
 
-  // **La pàgina que hi ha al bloc** (1.1.48): how many items the last page composed has and the byte the page after it starts
-  // at, which is what a finger on a word needs to say «aquesta paraula, i fins aquí» (docs/46).
+  // **The page that is in the block** (1.1.48): how many items the last page composed has and the byte the page after it starts
+  // at, which is what a finger on a word needs to say «this word, and up to here» (docs/46).
   int16_t last_count = 0;
   int32_t last_next = 0;
 
-  // **La pàgina que el vidre té, i la que el comptador va trepitjant** (1.1.48): the walk of a chapter lays out every page of
-  // it in the same block of items as the page on the glass —that is what a `measure` page is—, o sigui que un dit que arriba
-  // mentre el comptador camina preguntaria per les paraules d'una pàgina que no és enlloc. El que es desa és el que cal per
-  // **tornar a fer** la pàgina del vidre quan algú la pregunta —el byte, la caixa, el pas de la lletra i les tres cares— i no
-  // una còpia dels ítems, que serien cinc kilobytes de memòria extra per una cosa que passa un cop per capítol (docs/46, docs/75).
+  // **The page the glass has, and the one the counter keeps treading on** (1.1.48): the walk of a chapter lays out every page of
+  // it in the same block of items as the page on the glass —that is what a `measure` page is—, so a finger that arrives
+  // while the counter walks would ask about the words of a page that is nowhere. What is saved is what is needed to
+  // **redo** the glass page when somebody asks for it —the byte, the box, the step of the typeface and the three faces— and not
+  // a copy of the items, which would be five kilobytes of extra memory for something that happens once per chapter (docs/46, docs/75).
+  // **The style sheet of the open chapter** (1.1.82): the six properties of the book that this reader can honour, read once per
+  // chapter and kept while it is the one that is open. A page asks by the block of the word and does not read the `<style>`
+  // again, so turning the page costs nothing (docs/46, C23).
+  epub::Rule rules[kCssRules];
+  epub::Css css;
+  // **And whether the chapter is text** (1.1.82): a chapter that is neither UTF-8 nor Latin-1 is a page of rubbish, and the reader has
+  // of being able to say it instead of drawing it (docs/46, C23).
+  bool garbled = false;
+
   int32_t glass_from = -1;
   int16_t glass_w = 0;
   int16_t glass_h = 0;
@@ -95,6 +114,21 @@ struct State {
 };
 
 State g;
+
+// **How many rules of a book's style sheet are kept** (1.1.82): a book has two hundred and the ones that talk about what this
+// page knows how to do are a dozen; twenty-four is twice that and it is eight hundred and sixty bytes of the kernel's memory, which
+// is neither the chapter's block nor the words' (docs/46, C23).
+// **The style sheet of the chapter that is open** (1.1.82): read when a chapter comes out of the zip and kept while it is the one
+// that is open, so turning the page does not walk the `<style>` at the top of the chapter again (docs/46, C23).
+void read_the_stylesheet() {
+  g.css.rules = g.rules;
+  g.css.cap = kCssRules;
+  g.css.count = 0;
+
+  if (g.chapter == nullptr || g.chapter_bytes <= 0) return;
+
+  g.css.count = epub::read_css(reinterpret_cast<const char*>(g.chapter), g.chapter_bytes, g.rules, kCssRules);
+}
 
 // **The file behind the zip**: the zip asks for its size and for bytes at an offset, and a file of a mount asks
 // to be seeked and read (docs/46, A1). A short read is a file that is not what its header said, and the zip reader
@@ -251,10 +285,10 @@ bool resolve_href(const char* href, char* out, int32_t cap) {
 // **The picture being decoded, and the box it is being put in**: the decoder hands the rows of the file and the page wants
 // rows of the box, so the sink takes **the average of the box** and not the pixel of its corner.
 //
-// **Un mostreig de l'angle es menja el dibuix** (0.200.41): the sample was the top-left pixel of each box, o sigui que una
-// caràtula de tres-cents píxels posada en setanta-dos no ensenyava ni el marc ni les ratlles primes —es quedaven entre dues
-// mostres i ningú no les demanava— i el prestatge ensenyava una marca petita en lloc de la portada del llibre (l'amo:
-// *«les caràtules del prestatge surten com una marca petita»*). Averaging keeps a line of one pixel as a line of grey, which
+// **A corner sample eats the drawing** (0.200.41): the sample was the top-left pixel of each box, so a
+// cover of three hundred pixels placed in seventy-two showed neither the frame nor the thin lines —they stayed between two
+// samples and nobody asked for them— and the shelf showed a small mark instead of the book's cover (the owner:
+// *«the covers of the shelf come out as a small mark»*). Averaging keeps a line of one pixel as a line of grey, which
 // is what a thumbnail of line art is; a photograph wins too, because a box of fifteen pixels down to one is one level and
 // not the level of a corner (docs/46, A5 and C16).
 struct Fit {
@@ -269,7 +303,42 @@ struct Fit {
   // of the extra memory and not of the stack: a plate of the whole glass is five hundred and forty columns of four bytes.
   uint32_t* sums;
   int32_t rows_in;
+  // **A picture that is made bigger instead of smaller** (docs/46, C7): no box of sums and no averaging, because a box of
+  // the file that becomes two of the picture is a copy and not a mean (docs/46, C7).
+  bool enlarge;
 };
+
+// **The box of a picture, keeping its sides** (docs/46, C7): the biggest it can be inside the box the page leaves, and with
+// `enlarge` a picture smaller than that box is made as big as it goes. A cover of three hundred pixels in a page of four
+// hundred and ninety-two was drawn at three hundred in the middle of the paper (the owner: *«the cover images are too
+// small in the book»*), and the page is the sheet a reader fills (docs/46, C7).
+void fit_size(int32_t source_w, int32_t source_h, int32_t max_w, int32_t max_h, bool enlarge, int32_t& width,
+              int32_t& height) {
+  width = source_w;
+  height = source_h;
+  if (source_w <= 0 || source_h <= 0) return;
+
+  if (enlarge && max_w > 0 && max_h > 0) {
+    // The smaller of the two scales that fill the box: the one that leaves no side outside it.
+    if (static_cast<int64_t>(max_w) * source_h <= static_cast<int64_t>(max_h) * source_w) {
+      height = static_cast<int32_t>(static_cast<int64_t>(source_h) * max_w / source_w);
+      width = max_w;
+    } else {
+      width = static_cast<int32_t>(static_cast<int64_t>(source_w) * max_h / source_h);
+      height = max_h;
+    }
+    return;
+  }
+
+  if (max_w > 0 && width > max_w) {
+    height = height * max_w / width;
+    width = max_w;
+  }
+  if (max_h > 0 && height > max_h) {
+    width = width * max_h / height;
+    height = max_h;
+  }
+}
 
 // **The row of the picture, averaged and written**: a column of the source that no longer exists —a picture of forty-eight
 // columns from one of three hundred— is the mean of the ones that became it, and the rows are counted so the mean is the one
@@ -298,8 +367,36 @@ void fit_flush(Fit* fit) {
   fit->rows_in = 0;
 }
 
+// **A row of a picture that is being made bigger**: one row of the file falls in one or more rows of the box —the ranges
+// of the rows tile the box whole— and each column of the box is the column of the file it covers. It is a copy and not a
+// mean, and the mean of a box that has a tenth of a pixel of the file is a picture nobody can write (docs/46, C7).
+void fit_row_enlarged(Fit* fit, uint16_t y, const uint8_t* packed) {
+  const int32_t first = static_cast<int32_t>(y) * fit->height / fit->source_height;
+  int32_t last = (static_cast<int32_t>(y) + 1) * fit->height / fit->source_height;
+  if (last <= first) last = first + 1;
+
+  for (int32_t row = first; row < last && row < fit->height; ++row) {
+    uint8_t* line = fit->target + row * fit->stride;
+    for (int32_t column = 0; column < fit->width; ++column) {
+      const int32_t x = static_cast<int32_t>(static_cast<int64_t>(column) * fit->source_width / fit->width);
+      const uint8_t byte = packed[x / 2];
+      const uint8_t level = static_cast<uint8_t>(((x & 1) == 0) ? (byte >> 4) : (byte & 0x0F));
+      uint8_t& target = line[column / 2];
+      if ((column & 1) == 0) {
+        target = static_cast<uint8_t>((target & 0x0F) | (level << 4));
+      } else {
+        target = static_cast<uint8_t>((target & 0xF0) | level);
+      }
+    }
+  }
+}
+
 void fit_row(void* ctx, uint16_t y, const uint8_t* packed) {
   Fit* fit = static_cast<Fit*>(ctx);
+  if (fit->enlarge) {
+    fit_row_enlarged(fit, y, packed);
+    return;
+  }
   const int32_t row = static_cast<int32_t>(y) * fit->height / fit->source_height;
   if (row < 0 || row >= fit->height) return;
   if (row != fit->last_row) {
@@ -316,7 +413,10 @@ void fit_row(void* ctx, uint16_t y, const uint8_t* packed) {
 
 // **And the last row of the picture is written when the decoder has given the last of the file**: the sink only knows that a
 // row is finished when the next one arrives, and the last one never does (docs/46, A5).
-void fit_finish(Fit* fit) { fit_flush(fit); }
+void fit_finish(Fit* fit) {
+  if (fit->enlarge) return;
+  fit_flush(fit);
+}
 
 // **One picture, in the cache** (0.144.0): the entry is already resolved —against the OPF for the cover of a book,
 // against the chapter that is open for a plate of a page— and this is the half the two callers share. The bytes of the
@@ -363,7 +463,7 @@ const char* zip_status_word(zip::Status status) {
 // **Room for a chapter** (0.152.2), the same way the picture file gets its own: the block grows to what the chapter needs
 // and is kept for the next one, and `kChapterBytes` is the most this reader will hold for a chapter.
 bool chapter_room(uint32_t bytes) {
-  // **Qui demana, per als llibres de la memòria**: the mark names the module and the app in front (0.190.0, docs/75).
+  // **Who asks, for the books in memory**: the mark names the module and the app in front (0.190.0, docs/75).
   pal::MemoryTag who_asks(pal::kMemoryBook, shell::app_id());
   if (g.chapter != nullptr && g.chapter_alloc >= bytes) return true;
   if (bytes > kChapterBytes) return false;
@@ -398,7 +498,7 @@ void picture_failed(const char* why) {
   g_picture_why[i] = '\0';
 }
 
-bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, int32_t& out_w, int32_t& out_h) {
+bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, bool enlarge, int32_t& out_w, int32_t& out_h) {
   pal::MemoryTag who_asks(pal::kMemoryBook, shell::app_id());
   out_w = 0;
   out_h = 0;
@@ -411,10 +511,20 @@ bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, int32_t&
     return false;
   }
 
+  // **The cache answers a box that asks for the same picture** (docs/46, C7 and C11): the size a picture comes out at is the box it
+  // was asked for, so the cache of the cover made for the shelf —sixty-four pixels— is not the cover of the page. What is
+  // looked at is the size and not the box, because a plate asked twice with two different boxes that give the same size is
+  // one decode and not two (docs/46, C7 and C11).
   if (g.picture_ready && strcmp(name, g.picture_name) == 0) {
-    out_w = g.picture_width;
-    out_h = g.picture_height;
-    return true;
+    int32_t want_w = 0;
+    int32_t want_h = 0;
+    fit_size(g.picture_source_w, g.picture_source_h, max_w, max_h, enlarge, want_w, want_h);
+    if ((want_w & 1) != 0) ++want_w;
+    if (want_w == g.picture_width && want_h == g.picture_height) {
+      out_w = g.picture_width;
+      out_h = g.picture_height;
+      return true;
+    }
   }
   g.picture_ready = false;
 
@@ -488,17 +598,10 @@ bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, int32_t&
     return false;
   }
 
-  int32_t width = info.width;
-  int32_t height = info.height;
-  if (max_w > 0 && width > max_w) {
-    height = height * max_w / width;
-    width = max_w;
-  }
-  if (max_h > 0 && height > max_h) {
-    width = width * max_h / height;
-    height = max_h;
-  }
-  // **Una amplada senar es fa parell i la pàgina guanya una columna** (0.200.41): two pixels share a byte and a cache says
+  int32_t width = 0;
+  int32_t height = 0;
+  fit_size(info.width, info.height, max_w, max_h, enlarge, width, height);
+  // **An odd width is made even and the page gains a column** (0.200.41): two pixels share a byte and a cache says
   // its width in its own header, so a picture of forty-seven columns is written one column wider and the last pixel of every
   // row is paper —which is the rule `img::ics_bytes` already writes down—. A cache whose header said forty-seven was refused
   // by the reader that measured it and the shelf of `The Time Machine` was a letter `T` in its cell, while the file beside it
@@ -537,16 +640,22 @@ bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, int32_t&
     return false;
   }
 
+  const bool bigger = (width > info.width) || (height > info.height);
+
   // **The box of the sums is the width of the picture and not of the file** (0.200.41): four bytes a column of what is being
-  // made —two kilobytes for a plate of the whole glass— and it goes back as soon as the picture is in the block.
+  // made —two kilobytes for a plate of the whole glass— and it goes back as soon as the picture is in the block. **A
+  // picture that is made bigger has no box of sums**: it copies the column of the file it covers.
   const uint32_t sums_bytes = static_cast<uint32_t>(width) * static_cast<uint32_t>(sizeof(uint32_t));
-  uint32_t* sums = static_cast<uint32_t*>(pal::extra_memory().allocate(sums_bytes, true));
-  if (sums == nullptr) {
-    snprintf(g_picture_why, sizeof(g_picture_why), "there is no room for the %lu B of the box of the picture",
-             static_cast<unsigned long>(sums_bytes));
-    return false;
+  uint32_t* sums = nullptr;
+  if (!bigger) {
+    sums = static_cast<uint32_t*>(pal::extra_memory().allocate(sums_bytes, true));
+    if (sums == nullptr) {
+      snprintf(g_picture_why, sizeof(g_picture_why), "there is no room for the %lu B of the box of the picture",
+               static_cast<unsigned long>(sums_bytes));
+      return false;
+    }
+    memset(sums, 0, sums_bytes);
   }
-  memset(sums, 0, sums_bytes);
 
   Fit fit;
   fit.target = g.picture_pixels;
@@ -558,21 +667,24 @@ bool load_picture_named(const char* name, int32_t max_w, int32_t max_h, int32_t&
   fit.last_row = -1;
   fit.sums = sums;
   fit.rows_in = 0;
+  fit.enlarge = bigger;
 
   const img::Status decoded = img::decode(g.picture_file, written, img::RowSink(fit_row, &fit), g.packed, g.packed_bytes);
   if (decoded != img::kOk) {
-    pal::extra_memory().release(sums);
+    if (sums != nullptr) pal::extra_memory().release(sums);
     return false;
   }
   // **And the last row of the picture, which only the end of the file can finish** (docs/46, A5).
   fit_finish(&fit);
-  pal::extra_memory().release(sums);
+  if (sums != nullptr) pal::extra_memory().release(sums);
 
   const size_t name_len = strlen(name);
   if (name_len >= sizeof(g.picture_name)) return false;
   memcpy(g.picture_name, name, name_len + 1);
   g.picture_width = width;
   g.picture_height = height;
+  g.picture_source_w = info.width;
+  g.picture_source_h = info.height;
   g.picture_ready = true;
 
   out_w = width;
@@ -590,7 +702,9 @@ bool load_picture(const char* href, int32_t max_w, int32_t max_h, int32_t& out_w
   char name[160];
   if (!resolve_href(href, name, sizeof(name))) return false;
 
-  return load_picture_named(name, max_w, max_h, out_w, out_h);
+  // **A plate of the text keeps its size**: the page lays it out in the box the paginator measured from the file, so a
+  // small plate is not blown up to the column (docs/46, A5).
+  return load_picture_named(name, max_w, max_h, false, out_w, out_h);
 }
 
 // **The shelf of the machine**: what a mount carries in its `/epub`, with the names of the books and nothing else.
@@ -694,7 +808,7 @@ void close() {
 
 const char* open(const char* path) {
   pal::MemoryTag who_asks(pal::kMemoryBook, shell::app_id());
-  // **Un epub s'obre amb el processador** (0.190.26, l'amo: *«al carregar un epub, 240»*): inflate of the container, the spine,
+  // **An epub is opened with the processor** (0.190.26, the owner: *«when loading an epub, 240»*): inflate of the container, the spine,
   // the stylesheet and the cover —the cover is a picture and the picture already asks for its own window— (docs/46, docs/60).
   power::work_cpu("a book");
   close();
@@ -827,6 +941,11 @@ const char* chapter_at(int32_t index, int32_t& bytes) {
   g.chapter_bytes = static_cast<int32_t>(written);
   bytes = g.chapter_bytes;
 
+  // **And the style sheet of what has just been opened** (1.1.82): a chapter is read once and its `<style>` with it, so what
+  // the page asks for afterwards is a table of twenty-four rules and not a walk through the chapter (docs/46, C23).
+  read_the_stylesheet();
+  g.garbled = epub::looks_like_junk(reinterpret_cast<const char*>(g.chapter), g.chapter_bytes);
+
   return reinterpret_cast<const char*>(g.chapter);
 }
 
@@ -837,10 +956,10 @@ const char* chapter(const char* name, int32_t& bytes) {
   return chapter_at(g.archive.find(name), bytes);
 }
 
-// **La pàgina del vidre, feta una altra vegada si el comptador l'ha trepitjada** (1.1.48): a page of a chapter is laid out by
+// **The glass page, made again if the counter has trodden on it** (1.1.48): a page of a chapter is laid out by
 // the walk that counts the chapter and by the paint that puts it on the glass, and the two write the same block of items. El
-// que el dit pregunta és sempre la del vidre, o sigui que si l'última que s'ha fet no és aquella, es torna a fer —una feina que
-// només passa mentre el comptador camina, i un dit triga un segon a arribar-hi— (docs/46).
+// that the finger asks for is always the glass one, so if the last one made is not that one, it is made again —a job that
+// only happens while the counter walks, and a finger takes a second to get there— (docs/46).
 static bool lay_the_page_of_the_glass_again() {
   if (g.glass_is_here || g.glass_from < 0) return true;
 
@@ -855,9 +974,9 @@ static bool lay_the_page_of_the_glass_again() {
   return true;
 }
 
-// **La ratlla d'una anotació, sota les paraules que són seves** (1.1.48): the boxes of the words are in the block of the last page
-// and the canvas is the one the page was painted in, o sigui que el que fa això és el mateix que fa el pintor de la pàgina amb una
-// sola cosa més: dos píxels de tinta a sota de cada paraula del tros marcat (docs/46, A3 i C17).
+// **The line of an annotation, under the words that are its own** (1.1.48): the boxes of the words are in the block of the last page
+// and the canvas is the one the page was painted in, so what this does is the same as what the page's painter does with one
+// single thing more: two pixels of ink under each word of the marked piece (docs/46, A3 and C17).
 bool mark(int16_t slot, int32_t from, int32_t to, uint8_t level) {
   if (!g.open || g.items == nullptr || to <= from) return false;
   if (!lay_the_page_of_the_glass_again() || g.last_count == 0) return false;
@@ -868,8 +987,8 @@ bool mark(int16_t slot, int32_t from, int32_t to, uint8_t level) {
     if (item.kind != epub::Item::kWord) continue;
     if (item.at < from || item.at >= to) continue;
 
-    // **Dos píxels i no u**: a one-pixel line on this glass is a line the panel eats (docs/50, docs/92), i la ratlla va sota el
-    // canto de baix de la línia perquè una paraula amb cua (`p`, `g`) no la travessi.
+    // **Two pixels and not one**: a one-pixel line on this glass is a line the panel eats (docs/50, docs/92), and the line goes under the
+    // bottom edge of the line so that a word with a tail (`p`, `g`) does not cross it.
     const int32_t y = static_cast<int32_t>(item.y) + static_cast<int32_t>(item.h) - 3;
     if (y < 0) continue;
     if (!ui::canvas_fill_rect(slot, static_cast<uint16_t>(item.x), static_cast<uint16_t>(y),
@@ -882,15 +1001,27 @@ bool mark(int16_t slot, int32_t from, int32_t to, uint8_t level) {
   return any;
 }
 
-// **El nom d'un lloc, buscat al capítol** (1.1.48): the tokenizer says every anchor with its byte, i el que es fa aquí és
-// inflar el capítol —si no és ja obert, que és el cas d'una nota al peu del mateix capítol— i caminar-lo fins que el nom surt.
-// Un capítol de llibre té vint o trenta àncores i el camí és el mateix que el d'una pàgina, o sigui que la resposta arriba en un
-// torn i no cal cap taula (docs/46, docs/70).
+// **Whether the open chapter is text** (1.1.82, docs/46 C23): the flag is read when a chapter comes out of the zip, and the reader
+// asks when it opens a chapter to say it in one sentence instead of leaving a page of signs (docs/46).
+bool garbled() { return g.garbled; }
+
+// **The name of a place, searched in the chapter** (1.1.48): the tokenizer says every anchor with its byte, and what is done here is
+// to inflate the chapter —if it is not already open, which is the case of a footnote in the same chapter— and to walk it until the name comes out.
+// A book chapter has twenty or thirty anchors and the path is the same as the one of a page, so the answer arrives in one
+// turn and no table is needed (docs/46, docs/70).
 int32_t anchor(const char* chapter_name, const char* name) {
   if (!g.open || chapter_name == nullptr || name == nullptr || name[0] == '\0') return -1;
 
+  // **The chapter that is already open is not inflated again** (1.1.82): `chapter()` overwrites the one buffer, i tornar-lo a
+  // reading for a note of the same sheet left the page's pointer aiming at a block that had just been filled again.
   int32_t bytes = 0;
-  const char* data = chapter(chapter_name, bytes);
+  const char* data = nullptr;
+  if (g.chapter != nullptr && g.chapter_name[0] != '\0' && strcmp(g.chapter_name, chapter_name) == 0) {
+    data = reinterpret_cast<const char*>(g.chapter);
+    bytes = g.chapter_bytes;
+  } else {
+    data = chapter(chapter_name, bytes);
+  }
   if (data == nullptr || bytes == 0) return -1;
 
   epub::Tokens tokens(data, bytes);
@@ -904,10 +1035,10 @@ int32_t anchor(const char* chapter_name, const char* name) {
   return -1;
 }
 
-// **El text d'un tros del capítol, amb els ulls d'una persona** (1.1.48): the tokenizer gives words and nothing else —no tags, no
-// entities, one byte per letter— i el que una anotació vol ensenyar a la llista és exactament això: les paraules del tros, amb un
-// espai entremig. S'atura al byte `to` o quan el buffer s'omple, que és el que fa que una nota d'una pàgina sencera no es mengi
-// la memòria de la targeta (docs/46, docs/70).
+// **The text of a piece of the chapter, with a person's eyes** (1.1.48): the tokenizer gives words and nothing else —no tags, no
+// entities, one byte per letter— and what an annotation wants to show in the list is exactly this: the words of the piece, with a
+// space in between. It stops at byte `to` or when the buffer fills, which is what keeps a note of a whole page from eating
+// the card's memory (docs/46, docs/70).
 int32_t text_of(int32_t from, int32_t to, char* out, int32_t cap) {
   if (out == nullptr || cap <= 1) return 0;
   out[0] = '\0';
@@ -928,10 +1059,10 @@ int32_t text_of(int32_t from, int32_t to, char* out, int32_t cap) {
   return used;
 }
 
-// **La paraula sota el dit** (1.1.48): the items of the last page are in the block of the book, in the order of the book, o
-// sigui que n'hi ha prou de buscar la caixa que conté el punt. `after` és el byte de la paraula següent **de la pàgina** —o el
-// byte on comença la pàgina següent si aquesta era l'última—, que és el que fa que la tria d'una paraula sigui un interval de
-// bytes i no una caixa (docs/46).
+// **The word under the finger** (1.1.48): the items of the last page are in the block of the book, in the order of the book, o
+// so it is enough to look for the box that contains the point. `after` is the byte of the next word **of the page** —or the
+// byte where the next page starts if this one was the last—, which is what makes the selection of a word an interval of
+// bytes and not a box (docs/46).
 bool word_at(int16_t x, int16_t y, Word& out) {
   out = Word();
   if (!g.open || g.items == nullptr) return false;
@@ -949,11 +1080,14 @@ bool word_at(int16_t x, int16_t y, Word& out) {
     out.h = item.h;
     out.text = g.words + item.text;
     out.len = static_cast<int32_t>(strlen(out.text));
-    // **El final és la paraula següent**, que és el byte on el lector deixarà de pintar el subratllat: the next word of the
+    // **And the door, if the word is one** (1.1.82): the href lives in the same pool as the words, so the word on the
+    // glass already carries it and the finger does not have to ask the chapter again (docs/46, C22).
+    out.link = (item.link >= 0) ? (g.words + item.link) : nullptr;
+    // **The end is the next word**, which is the byte where the reader will stop painting the underline: the next word of the
     // page, or the byte the next page starts at when this one was the last.
-    // **L'última paraula d'un capítol acaba on acaba el capítol** (1.1.48): `next` is the byte the page after this one starts at,
-    // and the page after the last one of a chapter starts at nothing —zero—, o sigui que la paraula d'aquella pàgina ha d'acabar
-    // al final del capítol i no al principi (docs/46, C17).
+    // **The last word of a chapter ends where the chapter ends** (1.1.48): `next` is the byte the page after this one starts at,
+    // and the page after the last one of a chapter starts at nothing —zero—, so the word of that page has to end
+    // at the end of the chapter and not at the beginning (docs/46, C17).
     out.after = (g.last_next > 0) ? g.last_next : g.chapter_bytes;
     for (int16_t k = static_cast<int16_t>(i + 1); k < g.last_count; ++k) {
       if (g.items[k].kind != epub::Item::kWord) continue;
@@ -1059,7 +1193,9 @@ bool thumbnail(const char* name, int32_t max) {
 
   int32_t width = 0;
   int32_t height = 0;
-  if (!load_picture_named(name, max, max, width, height)) {
+  // **The cache of a book is the cover made smaller and never bigger**: a thumbnail of a picture of forty pixels is forty
+  // pixels, and what a cell of the shelf does with it is the cell's business (docs/46, C11 and C16).
+  if (!load_picture_named(name, max, max, false, width, height)) {
     log_printf(pal::kLogWarn, "BOOK", "the picture %s of the book cannot be read (%s)", name, picture_why());
     return false;
   }
@@ -1186,7 +1322,7 @@ bool font(const char* name, const uint8_t** data, uint32_t& size, const char*& w
 }
 
 bool page(int32_t from, int32_t width, int32_t height, const epub::Style& style, const Fonts& fonts, Page& out) {
-  // **I una pàgina és la feina més grossa que fa aquest sistema** (0.190.26): the tokens of a chapter, the cascade, the line
+  // **And a page is the biggest job this system does** (0.190.26): the tokens of a chapter, the cascade, the line
   // breaking and the glyphs of every word —the drawing of them renews the window, and this is the one that covers the rest—
   // (docs/46, docs/60).
   power::work_cpu("a page of a book");
@@ -1219,7 +1355,7 @@ bool page(int32_t from, int32_t width, int32_t height, const epub::Style& style,
   pictures.measure = measure_picture;
 
   epub::Result result;
-  if (!epub::layout(tokens, width, height, style, metrics, &pictures, sheet, result)) return false;
+  if (!epub::layout(tokens, width, height, style, metrics, &pictures, &g.css, sheet, result)) return false;
 
   out.count = result.count;
   out.ended = result.ended;
@@ -1228,8 +1364,8 @@ bool page(int32_t from, int32_t width, int32_t height, const epub::Style& style,
   out.used = result.used;
   out.overlap = result.overlap;
 
-  // **El que la pàgina és, per al dit** (1.1.48): the items stay in the block until the next page, o sigui que el que es desa
-  // aquí és quantes n'hi ha i on comença la següent, que és el que `word_at` necessita per dir el final de l'última paraula.
+  // **What the page is, for the finger** (1.1.48): the items stay in the block until the next page, so what is saved
+  // here is how many there are and where the next one starts, which is what `word_at` needs to say the end of the last word.
   g.last_count = result.count;
   g.last_next = result.next;
 
@@ -1283,8 +1419,8 @@ bool page_into(int16_t slot, int32_t from, luabind::BookStyle& style) {
   if (!page(from, canvas->width, canvas->height, mine, faces, laid)) return false;
 
   if (style.measure) {
-    // **El comptador ha trepitjat la pàgina del vidre** (1.1.48): the items of the block are the ones of the page just laid out,
-    // o sigui que la del vidre s'haurà de tornar a fer quan un dit la pregunti (docs/46).
+    // **The counter has trodden on the glass page** (1.1.48): the items of the block are the ones of the page just laid out,
+    // so the glass one will have to be made again when a finger asks for it (docs/46).
     g.glass_is_here = false;
     style.count = laid.count;
     style.next = laid.next;
@@ -1304,11 +1440,11 @@ bool page_into(int16_t slot, int32_t from, luabind::BookStyle& style) {
   // black. The layout does not change at all: the same words in the same places, which is the whole point of a page of a
   // book in the dark (docs/46, A5).
   const uint8_t ink = style.dark ? 15 : 0;
-  // **La passada de la pàgina la tria el lector i no aquest dibuix** (0.200.33, docs/46 C10): the words of a book are
+  // **The pass of the page is chosen by the reader and not by this drawing** (0.200.33, docs/46 C10): the words of a book are
   // two tones and this canvas said `gc16`, so the `du` that `present_page` asks for a turn between two pages of text was
   // promoted to the wash by the strongest region and the two-level pass never happened —the case of the reader saw a
-  // whole page of `gc16` where the book asks for `du`—. El text demana `du` i el `ui.present('gc16')` del lector és qui
-  // puja la passada quan la pàgina no és de dos tons (docs/30, docs/46 C10, docs/50).
+  // whole page of `gc16` where the book asks for `du`—. The text asks for `du` and the reader's `ui.present('gc16')` is the one that
+  // raises the pass when the page is not two-tone (docs/30, docs/46 C10, docs/50).
   if (!ui::canvas_book_page(slot, laid.items, laid.words, laid.count, paint, ink, "du")) return false;
 
   // **And the pictures last**, because a page never puts a word on top of one: a floated picture makes the words
@@ -1327,8 +1463,8 @@ bool page_into(int16_t slot, int32_t from, luabind::BookStyle& style) {
                       static_cast<uint16_t>((w + 1) / 2), "gc16", style.dark);
   }
 
-  // **I aquesta és la pàgina que el vidre té** (1.1.48): what a finger asks for from now on is this one, i el que es desa és
-  // com tornar-la a fer si el comptador la trepitja abans que el dit arribi (docs/46).
+  // **And this is the page the glass has** (1.1.48): what a finger asks for from now on is this one, and what is saved is
+  // how to make it again if the counter treads on it before the finger arrives (docs/46).
   g.glass_from = from;
   g.glass_w = canvas->width;
   g.glass_h = canvas->height;
@@ -1358,7 +1494,9 @@ bool picture_into(int16_t slot, const char* name) {
 
   int32_t width = 0;
   int32_t height = 0;
-  if (!load_picture_named(name, canvas->width, canvas->height, width, height)) return false;
+  // **The page is the sheet the cover fills** (docs/46, C7): the picture is made as big as the canvas lets, and a book whose
+  // cover is smaller than the page is drawn at the page's size instead of at its own (docs/46, C7).
+  if (!load_picture_named(name, canvas->width, canvas->height, true, width, height)) return false;
 
   const int32_t x = (static_cast<int32_t>(canvas->width) - width) / 2;
   const int32_t y = (static_cast<int32_t>(canvas->height) - height) / 2;
@@ -1370,8 +1508,8 @@ bool picture_into(int16_t slot, const char* name) {
 
 }  // namespace
 
-// **La mateixa paraula, dita a la porta** (1.1.48): the kernel has its `Word` and the interpreter its `BookWord` —the two tables
-// cannot see each other— i el que es fa aquí és buidar una a l'altra, camp a camp i en un sol lloc.
+// **The same word, said at the door** (1.1.48): the kernel has its `Word` and the interpreter its `BookWord` —the two tables
+// cannot see each other— and what is done here is to pour one into the other, field by field and in a single place.
 bool word_at_of(int16_t x, int16_t y, luabind::BookWord& out) {
   Word one;
   out = luabind::BookWord();
@@ -1385,6 +1523,7 @@ bool word_at_of(int16_t x, int16_t y, luabind::BookWord& out) {
   out.h = one.h;
   out.text = one.text;
   out.len = one.len;
+  out.link = one.link;
   return true;
 }
 
@@ -1408,6 +1547,7 @@ void bind() {
   ops.mark = mark;
   ops.text_of = text_of;
   ops.word_at = word_at_of;
+  ops.garbled = garbled;
 
   luabind::set_book_ops(ops);
 }

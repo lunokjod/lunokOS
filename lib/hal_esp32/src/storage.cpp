@@ -3,9 +3,9 @@
 // The partition is found by the label the board's table gives, which is why begin()
 // gets the name explicitly. Handles come from a fixed pool: opening a file never
 // allocates (docs/75).
-// **El disc va pel component `esp_littlefs` i per les crides POSIX** (0.190.90, i l'únic camí des de la 0.190.176): the Arduino core
+// **The disk goes through the `esp_littlefs` component and through the POSIX calls** (0.190.90, and the only path since 0.190.176): the Arduino core
 // had its own `LittleFS` object and this file kept the two doors —one per build— while both existed; the object was a thin thing over
-// these same POSIX calls. El que no canvia és res de la casa: el sistema VFS, el nom de la partició i la regla de no formatar mai el
+// these same POSIX calls. What does not change is anything of the house: the VFS system, the name of the partition and the rule of never formatting the
 // disc (docs/50, docs/70).
 #include <dirent.h>
 #include <esp_heap_caps.h>
@@ -33,8 +33,8 @@ const size_t kPathCap = 160;
 // to it; POSIX calls (stat, mkdir, unlink, rename) need it in front.
 const char kMountPoint[] = "/littlefs";
 
-// **El mateix que `File` i només el que aquest fitxer li demana** (0.190.90): un descriptiu i quatre crides del sistema. Amb això la
-// piscina de vuit fitxers, el comptador i els missatges de plena es queden exactament com eren (docs/70, docs/75).
+// **The same as `File` and only what this file asks of it** (0.190.90): a file descriptor and four system calls. With that the
+// pool of eight files, the counter and the messages of full stay exactly as they were (docs/70, docs/75).
 struct LunokFile {
   int fd = -1;
 
@@ -55,15 +55,15 @@ struct LunokFile {
 };
 
 LunokFile g_files[kMaxFiles];
-// **El nom de la partició, que a l'entorn d'ESP-IDF també demana l'espai lliure** (0.190.90): el muntatge el rep com a paràmetre i el
-// deixa aquí, perquè `space` és una pregunta al mateix disc i no ha de tornar a endevinar-lo (docs/70).
+// **The name of the partition, which in the ESP-IDF environment also asks for the free space** (0.190.90): the mount receives it as a parameter and it
+// is left here, because `space` is a question to the same disk and must not guess it again (docs/70).
 const char* g_partition_label = nullptr;
 bool g_used[kMaxFiles] = {false};
 
-// **Un sol nom per a un camí** (0.190.92, el primer flaix amb disc): the VFS of the IDF wants the **whole** path
-// (`/littlefs/res/fonts/…`) and this is the function that makes it out of what the house keeps (`res/fonts/…`). Amb el nom curt al
-// camí POSIX, el disc es muntava i tots els fitxers deien `errno 2`: `ls` funcionava perquè fa servir `readdir` i les pàgines no,
-// perquè obren (docs/70).
+// **A single name for a path** (0.190.92, the first flash with a disk): the VFS of the IDF wants the **whole** path
+// (`/littlefs/res/fonts/…`) and this is the function that makes it out of what the house keeps (`res/fonts/…`). With the short name in the
+// POSIX path, the disk mounted and every file said `errno 2`: `ls` worked because it uses `readdir` and the pages did not,
+// because they open (docs/70).
 void whole_path(const char* rel, char* out, size_t cap) {
   size_t used = 0;
   for (const char* p = kMountPoint; *p != '\0' && used + 1 < cap; ++p) out[used++] = *p;
@@ -103,9 +103,9 @@ class Esp32Fs : public IStorage {
     const bool dir = S_ISDIR(info.st_mode);
     out.type = dir ? NodeType::kDir : NodeType::kFile;
     out.size = dir ? 0 : static_cast<uint32_t>(info.st_size);
-    // **L'hora de la flash sí que hi és** (0.199.0): littlefs desa la modificació de cada fitxer —el component porta
-    // `LITTLEFS_USE_MTIME` encès— i el VFS la torna a `st_mtime`, o sigui que una app pot preguntar l'edat d'un fitxer que
-    // ha baixat. Abans es posava a zero aquí i a zero al binding, i cap app podia saber si una resposta era d'ahir (docs/30, docs/70).
+    // **The time of the flash is there** (0.199.0): littlefs saves the modification of every file —the component carries
+    // `LITTLEFS_USE_MTIME` on— and the VFS gives it back as `st_mtime`, so an app can ask the age of a file it
+    // has downloaded. Before it was set to zero here and to zero in the binding, and no app could know whether an answer was from yesterday (docs/30, docs/70).
     out.mtime = dir ? 0 : static_cast<int64_t>(info.st_mtime);
     return true;
   }
@@ -113,8 +113,8 @@ class Esp32Fs : public IStorage {
   bool list(const char* rel, ListSink& sink) override {
     char path[kPathCap];
     whole_path(rel, path, sizeof(path));
-    // **El mateix recorregut amb les crides del sistema** (0.190.90): el VFS és el mateix i el que canvia és qui el llegeix. El nom
-    // surt sencer de `readdir` i el que la casa vol és l'últim tros, i el tipus i la mida són un `stat` de cada fill (docs/70).
+    // **The same walk with the system calls** (0.190.90): the VFS is the same and what changes is who reads it. The name
+    // comes out whole from `readdir` and what the house wants is the last piece, and the type and the size are a `stat` of every child (docs/70).
     DIR* dir = opendir(path);
     if (dir == nullptr) return false;
     bool keep = true;
@@ -259,9 +259,9 @@ class Esp32Fs : public IStorage {
 
   // **El flaix, rentat** (0.189.18): the filesystem writes the block of a file when the file is closed, and this system closes
   // every file inside the call that wrote it —`write_block` is the only writer of a session and it opens, writes and closes
-  // in one go— so there is nothing held open here. **L'ESP-IDF no té un `sync()` que es pugui enllaçar** (declarat a
-  // `unistd.h` i sense implementació, mesurat el 14/11): la resposta honesta és aquesta i no una crida que no fa res; el que
-  // queda per a la targeta és el repòs de `power::settle_before_leaving` (docs/70, docs/75).
+  // in one go— so there is nothing held open here. **The ESP-IDF has no `sync()` that can be linked** (declared in
+  // `unistd.h` and with no implementation, measured on 14/11): the honest answer is this one and not a call that does nothing; what
+  // is left for the card is the rest of `power::settle_before_leaving` (docs/70, docs/75).
   bool flush() override { return true; }
 
  private:
@@ -289,8 +289,8 @@ IStorage* esp32_storage(const char* mount, const char* partition) {
     // name_max 255, which the same core then refuses to mount (it wants 32), so it
     // turns "no disk" into "a disk that never mounts" and throws away whatever the
     // uploader had left there. A board without a disk says so and waits for the image.
-    // **`format_if_mount_failed` és fals i ho ha de ser** (0.190.90): la regla de la casa és que el firmware no formata mai el disc, i el
-    // component té aquesta porta oberta; el disc el fa `tools/make_disk.py` (docs/50, docs/70).
+    // **`format_if_mount_failed` is false and has to be** (0.190.90): the rule of the house is that the firmware never formats the disk, and the
+    // component has this door open; the disk is made by `tools/make_disk.py` (docs/50, docs/70).
     esp_vfs_littlefs_conf_t conf = {};
     conf.base_path = kMountPoint;
     conf.partition_label = partition;

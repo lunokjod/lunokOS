@@ -35,11 +35,11 @@ end
 Cuts a text to a number of BYTES without leaving half a character.
 
 The limits of the system are in bytes -the text of a box or a row of a list
-(`ListBox::BufLen` is 40 allà)- and a name cut in the middle of a UTF-8
-sequence is a row of rubbish on the glass. Aquí els textos poden ser més llargs
--el bloc de l'estat són 1 024 B i la fila d'una llista no té aquest sostre-,
-però el que es veu en una línia sí que té un sostre de píxels, i el número
-d'aquesta funció és el que diu quant en cap.
+(`ListBox::BufLen` is 40 there)- and a name cut in the middle of a UTF-8
+sequence is a row of rubbish on the glass. Here the texts can be longer
+-the block of the state is 1 024 B and a row of a list has no such ceiling-,
+but what is seen in one line does have a ceiling of pixels, and the number
+of this function is what says how much fits.
 ]]
 function M.fit(text, n)
   text = str(text)
@@ -109,10 +109,10 @@ A playback command of one session.
 
 The commands are the server's own names (`PlayPause`, `Stop`, `NextTrack`,
 `PreviousTrack`) and the route is `POST /Sessions/{id}/Playing/{command}`:
-a verb with no body. **AQUEST SISTEMA NOMÉS SAP FER GET** (`http.get` i
-`http.download`, i cap porta per a un `POST`), o sigui que el que l'app envia
-és el mateix camí amb un `GET` i un servidor de debò contesta **405**: es queda
-dit aquí perquè qui ho vegi no busqui el defecte a l'adreça.
+a verb with no body. **THIS SYSTEM ONLY KNOWS HOW TO DO GET** (`http.get` and
+`http.download`, and no door for a `POST`), so what the app sends
+is the same path with a `GET` and a real server answers **405**: it is left
+said here so that whoever sees it does not look for the defect in the address.
 
 Its address is the reason the ceiling of a URL is 192 and not 96 -a token and a
 session id are 32 characters each-.
@@ -412,13 +412,13 @@ function M.nowPlaying(item, play)
 
     -- WHETHER IT IS MOVING, which is what decides if the page's clock runs: the
     -- time of a paused session does not move, and neither does the one this app
-    -- paints (24/10, the owner: *«el temps corri segons si el video está en play
-    -- o pausa»*).
+    -- paints (24/10, the owner: *«the time should run according to whether the video is in play
+    -- or pause»*).
     out.paused = play.IsPaused == true
 
-    -- El silenci és un estat que el servidor ja diu, i és el que fa que el
-    -- botó digui Mute o Unmute en comptes de ser un botó que no se sap què
-    -- fa fins que es prem.
+    -- The silence is a state the server already says, and it is what makes the
+    -- button say Mute or Unmute instead of being a button nobody knows what
+    -- it does until it is pressed.
     out.muted = play.IsMuted == true
   end
 

@@ -1,11 +1,11 @@
-// **Els llibres de la memòria** (0.190.0): the one place that knows which block is whose. The door of `IExtraMemory` calls the
-// three doors of this file —taken, moved, released— and the prompt asks it what it has. Res és de cap mòdul: `lib/pal` no sap què
-// és un intèrpret de Lua ni un llibre, i per això el que hi diu qui demana és una marca (`MemoryTag`).
+// **The books of the memory** (0.190.0): the one place that knows which block is whose. The door of `IExtraMemory` calls the
+// three doors of this file —taken, moved, released— and the prompt asks it what it has. Nothing belongs to any module: `lib/pal` does not know what
+// a Lua interpreter is or a book is, and that is why what says who is asking here is a mark (`MemoryTag`).
 //
-// **I aquest fitxer no té ni una variable estàtica**: the table is the PAL's —it is given once, from the extra memory when the board
-// has one— and it arrives here in every call, o sigui que els llibres no costen ni un byte de la RAM del Paper, que ahir en tenia
-// tres de lliures (docs/75). El que hi ha és **una capçalera dins de la mateixa taula**, que és on viu l'amo d'ara, i les files que
-// la segueixen.
+// **And this file does not have a single static variable**: the table is the PAL's —it is given once, from the extra memory when the board
+// has one— and it arrives here in every call, so the books do not cost a single byte of the Paper's RAM, which yesterday had
+// three free (docs/75). What is there is **a header inside the same table**, which is where the current owner lives, and the rows that
+// follow it.
 #include <string.h>
 
 #include "pal/pal.h"
@@ -13,9 +13,9 @@
 namespace pal {
 namespace {
 
-// **Una fila del llibre**: the pointer the caller has, the bytes it asked for, who asked and the app that was in front. Sixteen
-// bytes of name and not a pointer to the app's, perquè el nom d'una app viu a l'intèrpret i un bloc el sobreviu —i el que es llegeix
-// aquí és una llista que ha de ser certa hores després, quan l'app que la va demanar ja no hi és— (docs/75).
+// **A row of the book**: the pointer the caller has, the bytes it asked for, who asked and the app that was in front. Sixteen
+// bytes of name and not a pointer to the app's, because an app's name lives in the interpreter and a block survives it —and what is read
+// here is a list that has to be true hours later, when the app that asked for it is no longer there— (docs/75).
 struct Row {
   void* block;
   uint32_t bytes;
@@ -23,13 +23,13 @@ struct Row {
   char app[16];
 };
 
-// **El cap dels llibres**, the first bytes of the table the PAL gives: how many rows there are, how many asks did not fit, and who
+// **The head of the books**, the first bytes of the table the PAL gives: how many rows there are, how many asks did not fit, and who
 // is asking right now —the head of the mark that `MemoryTag` pushes and pops— (docs/75).
 struct Head {
   uint32_t magic;
   uint32_t slots;
   uint32_t lost;
-  // **Les que no hi van cabre, per casa** (0.192.92): the two homes have two totals and a bar of the memory paints them apart, so a
+  // **The ones that did not fit, per home** (0.192.92): the two homes have two totals and a bar of the memory paints them apart, so a
   // row that was lost has to be counted where it was asked for. Zero and one are the RAM and the extra memory, as everywhere else
   // in this layer (docs/75).
   uint32_t lost_in[2];
@@ -39,7 +39,7 @@ struct Head {
 
 constexpr uint32_t kMagic = 0x424B4C4DU;  // "MLKB", so a table of somebody else is not taken for the books
 
-// **Un quart de la taula és dels blocs grans**: a Lua machine has thousands of small blocks alive and a few big ones, so a table
+// **A quarter of the table is for the big blocks**: a Lua machine has thousands of small blocks alive and a few big ones, so a table
 // that is first-fit fills up with the small ones and loses exactly what a person came to see. A block of `kBigBytes` or more may
 // use the reserved rows even when the rest is full; the small ones never touch them (docs/75).
 constexpr uint32_t kBigBytes = 4096;
@@ -87,8 +87,8 @@ Row* a_free_row(Head* head, bool big) {
   for (uint32_t i = 0; i < limit; ++i) {
     if (rows[i].block == nullptr) return &rows[i];
   }
-  // **I si la part dels petits és plena, un bloc gran encara hi cap**: a block of four kilobytes is worth a row of the small ones,
-  // que tornaran a preguntar de seguida (docs/75).
+  // **And if the part of the small ones is full, a big block still fits**: a block of four kilobytes is worth a row of the small ones,
+  // which will ask again at once (docs/75).
   if (big) {
     for (uint32_t i = limit; i < head->slots; ++i) {
       if (rows[i].block == nullptr) return &rows[i];
@@ -139,7 +139,7 @@ const char* memory_owner_word(MemoryOwner who) {
 }
 
 MemoryTag::MemoryTag(MemoryOwner who, const char* app) : books_(nullptr), was_owner_(kMemoryNobody), was_app_{} {
-  // **La taula abans que el nom** (0.190.0): the table is made here if this is the first tag of the run, or the owner would be
+  // **The table before the name** (0.190.0): the table is made here if this is the first tag of the run, or the owner would be
   // written into a head that does not exist yet and the first hundreds of blocks would be nobody's (docs/75).
   extra_memory().open_the_books();
   books_ = the_books();
@@ -209,9 +209,9 @@ void memory_book_taken(void* block, size_t bytes) {
 
 void memory_book_moved(void* was, void* block, size_t bytes) {
   if (block == nullptr) return;
-  // **Un `resize` d'un bloc que no hi era és un bloc nou** (0.190.0): `realloc(NULL, n)` is how the interpreter asks for a block it has
+  // **A `resize` of a block that was not there is a new block** (0.190.0): `realloc(NULL, n)` is how the interpreter asks for a block it has
   // never had, and looking for a row with a null pointer found **the first free one** —which is nobody's— and left the block without an
-  // owner for ever. Es va veure a l'emulador: dues-centes quaranta-nou files sense amo i totes les de Lua amb amo (docs/75).
+  // owner for ever. It was seen on the emulator: two hundred and forty-nine rows without an owner and all of Lua's with one (docs/75).
   if (was == nullptr) {
     memory_book_taken(block, bytes);
     return;
@@ -223,8 +223,8 @@ void memory_book_moved(void* was, void* block, size_t bytes) {
     memory_book_taken(block, bytes);
     return;
   }
-  // **Una fila que es mou no canvia d'amo**: the bytes are the new ones and the rest of the row is the block's history, perquè un
-  // `resize` no és una petició nova sinó el mateix bloc que ha canviat de mida (docs/75).
+  // **A row that moves does not change owner**: the bytes are the new ones and the rest of the row is the block's history, because a
+  // `resize` is not a new request but the same block that has changed size (docs/75).
   row->block = block;
   row->bytes = static_cast<uint32_t>(bytes);
 }
@@ -263,7 +263,7 @@ MemoryHeld memory_held(uint8_t home) {
   const Row* rows = rows_of(head);
   for (uint32_t i = 0; i < head->slots; ++i) {
     if (rows[i].block == nullptr) continue;
-    // **La casa es pregunta al punter i no es desa**: a block may move from one home to the other with a `resize`, and a row that
+    // **The home is asked to the pointer and is not kept**: a block may move from one home to the other with a `resize`, and a row that
     // kept the home it was born in would paint the PSRAM's bytes in the bar of the RAM (docs/75).
     if (extra_memory().in_the_extra(rows[i].block) != (home == 1)) continue;
     held.blocks += 1;
@@ -294,8 +294,8 @@ uint32_t memory_blocks(MemoryBlock* out, uint32_t cap) {
     ++total;
     if (out == nullptr || cap == 0) continue;
     // **The biggest first, placed where it goes**: the list a person reads is a few dozen rows and the table is a few hundred, so
-    // an insertion into the caller's array is cheaper than sorting the table and it does not need a second one (docs/75). **I una
-    // llista plena encara accepta el que és més gran que el seu últim**: without this a table whose big blocks are in the reserved
+    // an insertion into the caller's array is cheaper than sorting the table and it does not need a second one (docs/75). **And a
+    // full list still accepts what is bigger than its last one**: without this a table whose big blocks are in the reserved
     // rows at the end —which is where the canvases of the ui are— printed only the small ones of the front (found on the emulator,
     // 18/11: three blocks of 779 873 B in `mem` and not one of them in the list).
     if (kept >= cap && rows[i].bytes <= out[cap - 1].bytes) continue;
@@ -352,12 +352,12 @@ uint32_t memory_bills(MemoryBill* out, uint32_t cap) {
 }
 
 // ---------------------------------------------------------------------------
-// El comptador del heap sencer (0.200.72)
+// The counter of the whole heap (0.200.72)
 // ---------------------------------------------------------------------------
 //
-// **Aquests comptadors són els únics bytes estàtics d'aquest fitxer, i hi han de ser**: el ganxo del heap es crida abans que la taula
-// dels llibres existeixi —la taula mateixa es demana al heap— i el commutador ha de poder dir «no» des del primer byte. Són vuit bytes
-// del commutador i 13 × 8 + 2 × 8 + 12 de comptes, que és menys que una fila i mitja dels llibres (docs/75).
+// **These counters are the only static bytes of this file, and they have to be there**: the heap's hook is called before the table
+// of the books exists —the table itself is asked to the heap— and the switch has to be able to say «no» from the first byte. They are eight bytes
+// of the switch and 13 × 8 + 2 × 8 + 12 of counters, which is less than a row and a half of the books (docs/75).
 namespace {
 
 struct AskCount {
@@ -370,7 +370,7 @@ AskCount g_asks_in[2] = {};
 uint32_t g_asks_blocks = 0;
 uint32_t g_asks_bytes = 0;
 uint32_t g_releases = 0;
-// **Apagat de sèrie**: qui vol el número l'encén, i un sistema que no el vol no paga ni la suma (docs/75).
+// **Off from the factory**: whoever wants the number turns it on, and a system that does not want it does not even pay the addition (docs/75).
 uint8_t g_counting = 0;
 uint32_t g_counting_from = 1024;
 
@@ -386,8 +386,8 @@ uint32_t counting_from() { return g_counting_from; }
 
 uint32_t heap_releases() { return __atomic_load_n(&g_releases, __ATOMIC_RELAXED); }
 
-// **El ganxo parla aquí i no al revés**: the counters are `__atomic_fetch_add` because the radio, the interpreter and the shell ask
-// from three tasks, i el que no hi ha és cap pany: a lock inside the heap's own hook is a deadlock waiting for the first nested
+// **The hook speaks here and not the other way round**: the counters are `__atomic_fetch_add` because the radio, the interpreter and the shell ask
+// from three tasks, and what there is not is any lock: a lock inside the heap's own hook is a deadlock waiting for the first nested
 // allocation (docs/75).
 void note_an_allocation(uint32_t bytes, uint32_t in_extra) {
   const uint8_t mode = g_counting;
@@ -405,8 +405,8 @@ void note_an_allocation(uint32_t bytes, uint32_t in_extra) {
   __atomic_fetch_add(&g_asks_bytes, bytes, __ATOMIC_RELAXED);
 }
 
-// **Un alliberament no dona la mida** —el ganxo de l'IDF només porta el punter, i a més ve després de `multi_heap_free`—, o sigui que
-// l'únic que es compta és el fet, i només amb `all`: quants blocs han tornat. Els bytes vius són del cens (docs/75).
+// **A release does not give the size** —the IDF's hook only carries the pointer, and on top of that it comes after `multi_heap_free`—, so
+// the only thing that is counted is the fact, and only with `all`: how many blocks have come back. The live bytes are from the census (docs/75).
 void note_a_release() {
   if (g_counting != 2) return;
   __atomic_fetch_add(&g_releases, 1u, __ATOMIC_RELAXED);

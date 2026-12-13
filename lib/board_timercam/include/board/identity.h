@@ -51,7 +51,7 @@ inline constexpr uint32_t led_max() { return 255; }
 // False: the sensor of this board is a camera and there is no inertial sensor on it (docs/50).
 inline constexpr bool has_imu() { return false; }
 
-// **Si aquesta placa dorm**: sí. Deep sleep is not a sleep on this board but the supply going away —the latch of
+// **Whether this board sleeps**: yes. Deep sleep is not a sleep on this board but the supply going away —the latch of
 // GPIO33 is let go and the BM8563's interrupt is what turns it back on—, which is what the maker's own
 // `Power_Class::timerSleep` does and what `hal_timercam` implements (docs/50, docs/60).
 inline constexpr bool sleeps() { return true; }

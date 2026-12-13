@@ -8,5 +8,5 @@
   "needs": ["display", "net_wifi"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
-  "description": "Les xarxes que la placa sap i les que hi ha a prop: uneix-s'hi, afegeix-ne una escrivint la clau i treu-ne una que ja no vulguis.\nEl commutador del capdamunt és el mateix pany que la clau del Wi-Fi del panell desplegable de la barra: la ràdio no es queda encesa, s'obre quan hi ha feina i es torna a tancar."
+  "description": "The networks the board knows and the ones around it: join one, add one writing the key and drop one you no longer want.\nThe switch at the top is the same lock as the Wi-Fi key of the drop-down panel of the bar: the radio is not left on, it opens when there is work and it closes again."
 }

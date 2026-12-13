@@ -28,8 +28,8 @@
 #include "emu_storage.h"
 #include "pal/pal.h"
 
-// **Quantes vegades el nucli ha agafat el corrent de la placa** (0.189.24): un PC no en té cap que aguantar, i el que una
-// prova pot mesurar és que la crida hi és i que es fa abans de qualsevol altra cosa (docs/50, docs/85). It lives at the file's
+// **How many times the kernel has taken the current of the board** (0.189.24): a PC has none to hold, and what a
+// test can measure is that the call is there and that it is made before anything else (docs/50, docs/85). It lives at the file's
 // own scope because the platform is one namespace and the counter a test reads is another.
 static uint32_t g_held_the_power = 0;
 
@@ -157,8 +157,8 @@ Options::Options()
       // A room, which is the reading an app that starts must survive.
       env_celsius(25.0f),
       env_humidity(50.0f),
-      // **The radio the model carries is born on, with four devices in the air**: un emulador de l'ATOM sense la ràdio és una placa que
-      // no es ven, i una exploració buida no diu si el camí funciona (docs/50, docs/85).
+      // **The radio the model carries is born on, with four devices in the air**: an emulator of the ATOM without the radio is a board that
+      // does not sell itself, and an empty scan does not say whether the path works (docs/50, docs/85).
       bt_absent(false),
       bt_fail(false),
       bt_peers(4),
@@ -187,30 +187,30 @@ namespace {
 // middle one, and keys 1 and 2 are the Paper's sides (docs/50, docs/85).
 const int kEmuKeys = 3;
 bool g_key_down[kEmuKeys] = {false, false, false};
-// **Les baixades comptades** (0.190.66): l'estat d'una tecla no és prou per a un xip adormit, que el que veu és un flanc.
+// **The ways down counted** (0.190.66): the state of a key is not enough for a sleeping chip, which is what sees is an edge.
 uint32_t g_key_presses = 0;
-// **El RESET de la caixa demanat i encara no atès** (0.192.7): a flag and not a call, perquè el que l'ha demanat és la finestra i el que el
-// pot atendre és el fil que fa els torns.
+// **The RESET of the case asked for and not attended to yet** (0.192.7): a flag and not a call, because whoever has asked for it is the window and who
+// can attend to it is the thread that makes the turns.
 bool g_reset_requested = false;
 }  // namespace
 
-// **La tecla de sempre passa pel mateix camí**: si no, una premsa feta amb `press_button` no comptaria i un xip adormit no es
-// despertaria amb el botó de l'ATOM (0.190.66, docs/85).
+// **The usual key goes through the same path**: if not, a press made with `press_button` would not count and a sleeping chip would not
+// wake up with the button of the ATOM (0.190.66, docs/85).
 void press_button(bool down) { press_key(0, down); }
 
 void press_key(int key, bool down) {
   if (key < 0 || key >= kEmuKeys) return;
   // **Cada baixada compta** (0.190.66): a chip that is asleep does not see levels, it sees an edge, i una premsa i un alliberament
-  // dins d'una mateixa espera deixarien el nivell com era. El comptador és el que fa que aquella premsa existeixi (docs/85).
+  // inside one single wait would leave the level as it was. The counter is what makes that press exist (docs/85).
   if (down && !g_key_down[key]) ++g_key_presses;
   g_key_down[key] = down;
 }
 
 uint32_t key_presses() { return g_key_presses; }
 
-// **I els dos botons que no són tecles del nucli** (0.192.7): the RESET is the chip's `EN` —the fil principal el veu i torna a arrencar
-// (`take_reset`), i el sistema no en sap res perquè un reset de debò no dona comiat a ningú—, i el BOOT de GPIO0 **sí** que desperta un xip
-// adormit (l'espera del son compta pulsacions) però **no** és cap tecla quan la placa corre (docs/50, docs/85).
+// **And the two buttons that are not keys of the kernel** (0.192.7): the RESET is the chip's `EN` —the main thread sees it and starts again
+// (`take_reset`), and the system knows nothing of it because a real reset says goodbye to nobody—, and the BOOT of GPIO0 **does** wake a sleeping
+// chip (the wait of the sleep counts presses) but **is not** a key while the board runs (docs/50, docs/85).
 void press_reset() { g_reset_requested = true; }
 
 void press_boot() { ++g_key_presses; }
@@ -310,10 +310,10 @@ class HostClock : public IClock {
     }
     return known_ ? (epoch_base_ + elapsed_ms()) : 0;
   }
-  // **El monòton d'aquesta IDF no compta una becaina** (0.190.77): on the board `esp_timer_get_time()` advances only by what entering
+  // **The monotonic of this IDF does not count a nap** (0.190.77): on the board `esp_timer_get_time()` advances only by what entering
   // and leaving the sleep costs, and the `esp_timer_private_advance` that the IDF is supposed to do is not what this build of the core
   // does — the owner's board made 4 002 naps and its quiet counter had not reached half a minute (docs/50, docs/95). El model d'aquest
-  // banc ho pot dir, i llavors el comptador de la quietud només pot ser honest si mira **també** l'hora (docs/85).
+  // bench can say it, and then the counter of the quietness can only be honest if it looks **also** at the hour (docs/85).
   int64_t monotonic_ms() override { return elapsed_ms() - nap_skew_ms_; }
 
   bool set_epoch_ms(int64_t ms) override {
@@ -341,15 +341,15 @@ class HostClock : public IClock {
     keeper_ = "none";
   }
 
-  // **El model de la placa, que és el que la línia del registre ha de dir** (0.189.149): the Paper has a clock chip behind its
+  // **The model of the board, which is what the line of the log has to say** (0.189.149): the Paper has a clock chip behind its
   // power circuit and the ATOMs have only the SoC's timer, which is the same answer `last_wake()` gives and the same one
   // `source()` gives for the hour —the emulator of a board does not invent a keeper the board does not have (docs/85)—.
   const char* wake_keeper() const override { return keeper_; }
 
   WakeCause last_wake() override {
-    // **El que ha despertat el xip, dit per qui l'ha dormit** (0.190.66): quan la baixada ha estat el model de debò, la causa la
-    // sap l'espera —l'hora, una tecla, el vidre o el corrent que torna— i no s'ha de deduir del rellotge. Al model de salt (i a
-    // una baixada que es va tallar abans d'hora) no hi ha cap espera que ho digui, o sigui que es mira el rellotge com sempre.
+    // **What has woken the chip, said by whoever has put it to sleep** (0.190.66): when the way down has been the real model, the cause is
+    // known by the wait —the hour, a key, the screen or the current coming back— and must not be deduced from the clock. In the skip model (and in
+    // a way down that was cut early) there is no wait that says it, so the clock is looked at as always.
     if (slept_by_known_) {
       switch (slept_by_) {
         case emu::WakeBy::kTimer:
@@ -361,7 +361,7 @@ class HostClock : public IClock {
         case emu::WakeBy::kGlass:
           return WakeCause::kTouch;
         default:
-          // El corrent que torna, la finestra que es tanca o un run que no tenia porta: nothing says what ended it, which is
+          // The current coming back, the window closing or a run that had no door: nothing says what ended it, which is
           // exactly what a board whose supply blinked answers (docs/85).
           return WakeCause::kPowerOn;
       }
@@ -375,7 +375,7 @@ class HostClock : public IClock {
 
   // The sleep this band just did, told by the fake power: it is what makes the wake cause the timer's
   // when the hour was reached, and nothing's when it was not (docs/85).
-  // **I amb el xip adormit de debò també diu què l'ha tornat** (0.190.66): the wait knows, and guessing it from the clock would
+  // **And with the chip really asleep it says too what has brought it back** (0.190.66): the wait knows, and guessing it from the clock would
   // answer «the timer» for a key that arrived two seconds before the hour.
   void note_sleep(int64_t at_epoch_ms) {
     slept_ = at_epoch_ms;
@@ -387,28 +387,28 @@ class HostClock : public IClock {
     slept_by_known_ = true;
   }
 
-  // **I el comptador monòton torna a zero quan el xip s'ha reiniciat** (0.190.68): a la placa `esp_timer` arrenca amb el firmware, i
-  // `wake_error_ms` resta el temps des de l'arrencada precisament per això —el que es mesura d'un son és el rellotge i no el firmware—.
-  // Si aquest comptador seguís comptant, un son profund modelat mesuraria com a deriva tota l'estona que el procés ha viscut. **L'hora
-  // no es mou**: el que es desplaça és l'origen, i la base es recomposa perquè `epoch_ms()` no faci un salt enrere (docs/50, docs/60,
+  // **And the monotonic counter goes back to zero when the chip has restarted** (0.190.68): on the board `esp_timer` starts with the firmware, and
+  // `wake_error_ms` subtracts the time since the start precisely for that —what is measured of a sleep is the clock and not the firmware—.
+  // If this counter went on counting, a modelled deep sleep would measure as drift all the time the process has lived. **The hour
+  // does not move**: what moves is the origin, and the base is recomposed so that `epoch_ms()` does not make a jump backwards (docs/50, docs/60,
   // docs/85).
   void note_the_chip_restarted() {
     const int64_t epoch = known_ ? (epoch_base_ + elapsed_ms()) : 0;
     mono_start_ = mono_ms();
     epoch_base_ = known_ ? epoch : 0;
-    // **Un run nou té el comptador a zero**: el desplaçament de les becaines és d'aquest run i no del procés (docs/85).
+    // **A new run has the counter at zero**: the shift of the naps is this run's and not the process's (docs/85).
     nap_skew_ms_ = 0;
   }
 
-  // **El que una becaina no compta, quan el model ho diu** (0.190.77): el que s'ha estat dormit es resta del monòton i no de l'hora, que
-  // és exactament el que fa aquesta IDF a la placa (docs/50, docs/95).
+  // **What a nap does not count, when the model says so** (0.190.77): what has been slept is subtracted from the monotonic one and not from the hour, which
+  // is exactly what this IDF does on the board (docs/50, docs/95).
   void skip_the_nap(int64_t ms) {
     if (emu::options().mono_skips_naps && ms > 0) nap_skew_ms_ += ms;
   }
 
   bool can_wake() const override { return true; }
 
-  // **El xip del model, i que el guarda** (0.190.153): the emulator of a board with a clock chip answers with the part that board
+  // **The chip of the model, and which one keeps it** (0.190.153): the emulator of a board with a clock chip answers with the part that board
   // carries, so a page that says which clock keeps the samples says the truth on both sides of the cable (docs/50, docs/85).
   const char* chip_name() const override { return emu::model().clock_chip; }
   const char* chip_state() const override {
@@ -465,7 +465,7 @@ HostClock& host_clock() {
 // translation unit's secret and the anonymous namespace is not reachable from outside.
 void emulator_advance_clock(int64_t delta) { host_clock().advance_ms(delta); }
 
-// **I el comptador monòton que el pin `EN` torna a zero** (0.192.8): a reset is not a wake-up, and the chip's own counter starts again
+// **And the monotonic counter that the `EN` pin takes back to zero** (0.192.8): a reset is not a wake-up, and the chip's own counter starts again
 // with the firmware. The hour does not move —that is what `note_the_chip_restarted` says for a deep sleep too— and the pin takes the
 // same door (docs/50, docs/60).
 void emulator_the_chip_was_reset() { host_clock().note_the_chip_restarted(); }
@@ -500,13 +500,13 @@ const uint32_t kSht30MeasureUs = 4500;
 const uint32_t kSht30BusBytes = 10;
 class FakeLed : public ILed {
  public:
-  // **El paper de la llum és del model** (0.192.35): the light of the T5S3 is the panel's backlight —the HAL of that board says
-  // `kBacklight`— and the one of an ATOM is a strip that says things. L'emulador contestava `kLight` per a tothom, o sigui que la fila
-  // «Breathe while charging» de Settings sortia grisa a la seva pròpia placa, i el dim, el nivell i l'efecte del botó no hi eren
+  // **The paper of the light belongs to the model** (0.192.35): the light of the T5S3 is the panel's backlight —the HAL of that board says
+  // `kBacklight`— and the one of an ATOM is a strip that says things. The emulator answered `kLight` for everybody, so the row
+  // «Breathe while charging» of Settings came out grey on its own board, and the dim, the level and the effect of the button were not
   // (docs/50, docs/85).
   LedRole role() const override { return emu::model().backlight ? LedRole::kBacklight : LedRole::kLight; }
   uint32_t count() override { return emu::model().lights; }
-  // **El sostre és el del model** (0.192.35): twenty on the Matrix's panel —a PC that let 255 through would hide the limit the board
+  // **The ceiling belongs to the model** (0.192.35): twenty on the Matrix's panel —a PC that let 255 through would hide the limit the board
   // has— and 255 on a strip or on the PWM of a backlight. It was the Matrix's twenty for every board, which kept the T5S3's
   // illumination at eight per cent (docs/50, docs/85).
   uint32_t max_value() override { return emu::model().led_max; }
@@ -629,13 +629,13 @@ class FakeInput : public IInput {
     return mono_ms() - started_ms_[key];
   }
 
-  // **Cada model té la seva forma, i la diu el model** (0.192.6, l'amo: *«l'emulador de T5S3 te els botons malement, quina definició de
-  // botons té?»*): fins avui això era **la taula del dial del Paper** —tres tecles compostes a la cara dreta— per a qualsevol placa, o
-  // sigui que un model amb una sola tecla en sortia amb la cara, el lloc i la mena d'un dial que no té. El que es respon és el que la
-  // placa declara al seu descriptor (docs/50, docs/85).
+  // **Every model has its shape, and the model says it** (0.192.6, the owner: *«the T5S3 emulator shows the buttons badly, what definition of
+  // buttons does it have?»*): until today this was **the table of the dial of the Paper** —three composite keys on the right face— for any board, so
+  // a model with a single key came out with the face, the place and the kind of a dial it does not have. What is answered is what the
+  // board declares in its descriptor (docs/50, docs/85).
   Face face(uint32_t) override { return emu::model().key_face; }
   Spot spot(uint32_t key) override {
-    // **El dial del Paper és l'únic amb tres llocs**: les altres bandes tenen una tecla i el seu lloc és el del model (docs/85).
+    // **The dial of the Paper is the only one with three places**: the other bands have one key and its place is the model's (docs/85).
     if (emu::model().keys >= 3) {
       if (key == 1) return Spot::kUp;
       if (key == 2) return Spot::kDown;
@@ -685,38 +685,38 @@ class FakePower : public IPower {
     // **The cable, when the run says so** (0.189.56): `--charging` puts the board on a cable, which is the one thing of the
     // battery that the model could not say before and the mark of the port and the bolt of the figure are painted from
     // (docs/50, docs/85).
-    // **I la cel·la plena no és una càrrega** (0.192.12): `--charge-done` is a cable in and a BQ25896 answering `done`, o sigui que el llamp
-    // de la figura no hi és i la marca del port sí (docs/50, docs/85).
-    // **I una placa amb un divisor no sap si carrega** (0.192.35): the Paper's HAL says `charging = false` always, because a divider on
-    // an ADC sees a voltage and not a current. The emulator answered the run's `--charging` on every board with a gauge, o sigui que el
-    // Paper de mentida ensenyava un llamp que la placa no pot encendre (docs/50, docs/85).
+    // **And the full cell is not a charge** (0.192.12): `--charge-done` is a cable in and a BQ25896 answering `done`, so the bolt
+    // of the figure is not there and the mark of the port is (docs/50, docs/85).
+    // **And a board with a divider does not know whether it is charging** (0.192.35): the Paper's HAL says `charging = false` always, because a divider on
+    // an ADC sees a voltage and not a current. The emulator answered the run's `--charging` on every board with a gauge, so the
+    // fake Paper showed a bolt that the board cannot light (docs/50, docs/85).
     charging = emu::model().charger && emu::options().charging && !emu::options().charge_done;
     return true;
   }
 
-  // **I el cable, que el run diu amb `--charging`** (0.192.12): la marca del port de la barra surt d'aquí i no de `--battery-ma`, perquè un
-  // cable no és un corrent: el model no té l'estat `done` del BQ25896 i el que pot dir és el que sap (docs/85).
+  // **And the cable, which the run says with `--charging`** (0.192.12): the mark of the port of the bar comes out of here and not of `--battery-ma`, because a
+  // cable is not a current: the model does not have the `done` state of the BQ25896 and what it can say is what it knows (docs/85).
   bool on_a_cable() const override {
-    // **El cable el veu el carregador i no el divisor** (0.192.35): `on_a_cable` is the BQ25896's `VBUS_STAT` (des de la 1.0.3, que
-    // abans era el bit d'una mesura i s'hi quedava enganxat), and the Paper's HAL does not
-    // implement it (the interface answers false). Preguntar-ho a `gauge` feia que el Paper de l'emulador mentís la marca del port
+    // **The cable is seen by the charger and not by the divider** (0.192.35): `on_a_cable` is the BQ25896's `VBUS_STAT` (since 1.0.3, which
+    // before was the bit of a measurement and stayed stuck there), and the Paper's HAL does not
+    // implement it (the interface answers false). Asking `gauge` made the Paper of the emulator lie about the mark of the port
     // (docs/50, docs/85).
     return emu::model().charger && (emu::options().charging || emu::options().charge_done);
   }
 
-  // **El que el comptador de coulombs diria** (0.190.155): the emulator of a board whose battery is a BQ27220 answers the two
-  // numbers that a divider on an ADC cannot —the current and the capacity—, i els treu de la pila que el run ha demanat i de la
-  // capacitat del model, que és el que el maquinari hi té soldat. `--battery-ma` is the current; zero is a board that is not
+  // **What the coulomb counter would say** (0.190.155): the emulator of a board whose battery is a BQ27220 answers the two
+  // numbers that a divider on an ADC cannot —the current and the capacity—, and takes them out of the cell the run has asked for and of the
+  // capacity of the model, which is what the hardware has soldered there. `--battery-ma` is the current; zero is a board that is not
   // charging and not doing much, which is not the same as a gauge that cannot say (docs/50, docs/85).
   bool battery_detail(BatteryDetail& out) override {
-    // **El que només sap un comptador de coulombs** (0.192.35): a board with a divider answers the interface's no, i és el que fa el HAL
-    // del Paper. El model ho diu amb `counts_the_charge` i no amb `gauge`, que vol dir «una bateria que es pot llegir» (docs/50, docs/85).
+    // **What only a coulomb counter knows** (0.192.35): a board with a divider answers the interface's no, and it is what the HAL
+    // of the Paper does. The model says it with `counts_the_charge` and not with `gauge`, which means «a battery that can be read» (docs/50, docs/85).
     if (emu::options().battery_mv <= 0 || !emu::model().counts_the_charge) return false;
     out.current_ma = static_cast<int>(emu::options().battery_ma);
     out.full_mah = static_cast<int>(emu::model().cell_mah);
-    // **La cel·la és nova en un emulador** (0.190.156): the one thing a fake board can say without lying more than it has to is that
-    // its cell is whole and has never been cycled; la temperatura només es diu si el run la demana, perquè un número inventat al
-    // costat d'una mesura és el pitjor dels dos (docs/50, docs/85).
+    // **The cell is new in an emulator** (0.190.156): the one thing a fake board can say without lying more than it has to is that
+    // its cell is whole and has never been cycled; the temperature is only said if the run asks for it, because an invented number beside
+    // a measurement is the worst of the two (docs/50, docs/85).
     out.design_mah = out.full_mah;
     out.health = 100;
     out.cycles = 0;
@@ -726,12 +726,12 @@ class FakePower : public IPower {
     return true;
   }
 
-  // **I el carregador, que és el BQ25896 de la placa** (0.190.156): amb el cable, el que la placa veu és un adaptador carregant de
-  // pressa; sense, no hi ha entrada. El corrent que entra surt de `--battery-ma` quan és positiu, o sigui que el que el run demana
-  // per la cel·la i el que el carregador diu que hi posa són el mateix número (docs/50, docs/85).
+  // **And the charger, which is the BQ25896 of the board** (0.190.156): with the cable, what the board sees is an adapter charging in
+  // a hurry; without it, there is no input. The current that goes in comes out of `--battery-ma` when it is positive, so what the run asks
+  // for the cell and what the charger says it puts there are the same number (docs/50, docs/85).
   bool charger_detail(ChargerDetail& out) override {
-    // **I el carregador, si la placa en té** (0.192.35): the BQ25896 is a chip of the T5S3 and the Paper does not carry one, o sigui que
-    // el Paper contesta el «no» de la interfície com la placa de debò (docs/50, docs/85).
+    // **And the charger, if the board has one** (0.192.35): the BQ25896 is a chip of the T5S3 and the Paper does not carry one, so
+    // the Paper answers the «no» of the interface like the real board (docs/50, docs/85).
     if (emu::options().battery_mv <= 0 || !emu::model().charger) return false;
     if (!emu::options().charging) {
       out.input = "no input";
@@ -742,7 +742,7 @@ class FakePower : public IPower {
       return true;
     }
     out.input = "adapter";
-    // **L'estat que el carregador sap dir i el model no tenia** (0.192.12): `--charge-done` és la cel·la plena en un cable, que és `done` al
+    // **The state the charger knows how to say and the model did not have** (0.192.12): `--charge-done` is the full cell on a cable, which is `done` in the
     // `CHRG_STAT` del BQ25896 i no `fast` (docs/50, docs/85).
     out.charge = emu::options().charge_done ? "done" : "fast";
     out.power_good = true;
@@ -756,24 +756,24 @@ class FakePower : public IPower {
   bool sleep(SleepMode mode, int64_t at_epoch_ms, bool keep_the_panel = false) override {
     (void)keep_the_panel;
     const char* depth = (mode == SleepMode::kDeep) ? "deep" : "light";
-    // **Una placa que refusa la baixada** (0.191.11): the board is asked last, when the session is written, the rails are down and the
-    // picture of the sleep is on the glass, i el que el nucli ha de fer amb tot això és el que aquesta opció existeix per veure. Les
-    // bandes de debò hi tenen tres maneres de dir que no —cap porta que es pugui armar, un xip que no les pren, una hora que ja ha
-    // passat— i cap model d'aquest emulador en tenia cap (docs/50, docs/85).
+    // **A board that refuses the way down** (0.191.11): the board is asked last, when the session is written, the rails are down and the
+    // picture of the sleep is on the screen, and what the kernel has to do with all that is what this option exists to see. The
+    // real bands have three ways of saying no —no door that can be armed, a chip that does not take them, an hour that has already
+    // gone— and no model of this emulator had any of them (docs/50, docs/85).
     if (emu::options().cannot_sleep && mode == SleepMode::kDeep) {
       fprintf(stderr, "power: %s sleep refused by the board (this run stays awake)\n", depth);
       return false;
     }
-    // **I un model que no dorm no dorm mai** (0.200.75): the capacities of this band already say no and the kernel does not get here,
-    // però el model és qui mana i el que es diu és el mateix que una placa de debò amb `board::sleeps()` fals (docs/50, docs/85).
+    // **And a model that does not sleep never sleeps** (0.200.75): the capabilities of this band already say no and the kernel does not get here,
+    // but the model is what rules and what is said is the same as with a real board with `board::sleeps()` false (docs/50, docs/85).
     if (!emu::model().sleeps) {
       fprintf(stderr, "power: %s sleep refused by the board (this board does not sleep)\n", depth);
       return false;
     }
-    // **Dos models, i el que mana és si aquest run paga el temps del maquinari** (0.190.66). Amb `--no-delay` —i a tota la suite—
-    // el rellotge salta fins a l'hora i el xip no s'atura: és el model de sempre i el que fa que una prova de deu minuts costi un
-    // mil·lisegon. Amb els temps de debò el xip **dorm**: el nucli no fa cap volta fins que una interrupció el torna, i el que el
-    // torna és l'hora, una tecla o el vidre (docs/50, docs/85).
+    // **Two models, and what rules is whether this run pays for the time of the hardware** (0.190.66). With `--no-delay` —and in the whole suite—
+    // the clock jumps to the hour and the chip does not stop: it is the model of always and what makes a test of ten minutes cost one
+    // millisecond. With the real times the chip **sleeps**: the kernel makes no turn until an interrupt brings it back, and what brings it
+    // back is the hour, a key or the screen (docs/50, docs/85).
     if (!emu::options().delays) {
       host_clock().note_sleep(at_epoch_ms);
       if (at_epoch_ms > 0) {
@@ -788,7 +788,7 @@ class FakePower : public IPower {
       // To stderr and not to the console: it is this band talking about itself and
       // it must not be mixed with what the system says to a person (docs/85).
       if (at_epoch_ms > 0) {
-        // **La mateixa hora en paraules que la placa** (0.190.269): an epoch of milliseconds is a number for a machine, and the two
+        // **The same hour in words as the board** (0.190.269): an epoch of milliseconds is a number for a machine, and the two
         // bands say the same words so that two runs of the same script can be compared line by line (docs/50, docs/85).
         int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0;
         hal::epoch_ms_to_civil(at_epoch_ms, y, mo, d, h, mi, s);
@@ -802,13 +802,13 @@ class FakePower : public IPower {
         fprintf(stderr, "power: %s sleep until %02d:%02d UTC%s (%s) (the clock jumps; the PC does not sleep)\n", depth, h, mi,
                 other_day, wait);
       } else {
-        // **Zero no és una hora, és la tecla** (0.190.15): the same words as the board, so two runs can be compared line by line.
+        // **Zero is not an hour, it is the key** (0.190.15): the same words as the board, so two runs can be compared line by line.
         fprintf(stderr, "power: %s sleep until a key of the board (the PC does not sleep)\n", depth);
       }
       return true;
     }
 
-    // **El xip s'atura de debò**: la línia de la placa és la seva, i la de l'emulador diu què ha passat.
+    // **The chip really stops**: the line of the board is its own, and the one of the emulator says what has happened.
     if (at_epoch_ms > 0) {
       int y = 0, mo = 0, d = 0, h = 0, mi = 0, s = 0;
       hal::epoch_ms_to_civil(at_epoch_ms, y, mo, d, h, mi, s);
@@ -826,11 +826,11 @@ class FakePower : public IPower {
     }
     const emu::WakeBy why = emu::wait_while_asleep(at_epoch_ms, emu::options().wake_early_ms, wake_on_touch());
     host_clock().note_sleep(at_epoch_ms, why);
-    // **I un son profund és un reinici del xip** (0.190.68): a la placa la crida no torna —el xip s'arrenca i el nucli fa un boot
-    // sencer, amb la pàgina de la persona tornant de la sessió—, i aquí el que es pot fer és dir-ho perquè el torn acabi amb aquest
-    // `kernel::boot`. La RTC RAM es queda (és el que fa el xip), o sigui que la marca de l'arrencada i l'hora hi són (docs/60, docs/85).
-    // **I el RESET és el pin que atura el xip** (0.192.7): no és un despert d'un son, és una arrencada amb la causa del pin, i el que
-    // dormia no hi té res a dir (docs/50, docs/85).
+    // **And a deep sleep is a restart of the chip** (0.190.68): on the board the call does not come back —the chip starts and the kernel does a whole
+    // boot, with the page of the person coming back from the session—, and here what can be done is to say it so that the turn ends with that
+    // `kernel::boot`. The RTC RAM stays (it is what the chip does), so the mark of the start and the hour are there (docs/60, docs/85).
+    // **And the RESET is the pin that stops the chip** (0.192.7): it is not a waking from a sleep, it is a start with the cause of the pin, and what
+    // was sleeping has nothing to say about it (docs/50, docs/85).
     if (why == emu::WakeBy::kReset) {
       fprintf(stderr, "reset: the pin EN while the chip was asleep, and it starts again\n");
       emu::note_the_reset(hal::ResetCause::kExternal);
@@ -872,22 +872,22 @@ class FakePower : public IPower {
 
   // The Paper comes back on the chip's alarm when it is powered off, and on its own timer when it
   // is not; the ATOMs have no chip and only know the timer (docs/50).
-  // **Les portes, amb les paraules del model** (0.192.4): la frase llarga d'una placa és de la placa, i la d'aquest banc és el que imita
-  // de debò —el temporitzador, el rellotge, la tecla i el dit— (docs/50, docs/85).
-  // **Un model que no dorm no torna de cap lloc** (0.200.75): the same answer the board gives with `board::sleeps()` false, perquè una
-  // pàgina que llegeix `power.caps().wake` no prometi una alarma en una placa que no es despertarà (docs/50, docs/85).
+  // **The doors, with the words of the model** (0.192.4): the long sentence of a board belongs to the board, and the one of this bench is what it imitates
+  // really —the timer, the clock, the key and the finger— (docs/50, docs/85).
+  // **A model that does not sleep comes back from nowhere** (0.200.75): the same answer the board gives with `board::sleeps()` false, because a
+  // page that reads `power.caps().wake` does not promise an alarm on a board that will not wake (docs/50, docs/85).
   const char* wakes() override { return emu::model().sleeps ? emu::model().wakes : "none"; }
 
   // **I la son fonda d'aquesta placa és el corrent que se'n va** (0.189.182): the emulator of a board with a clock chip jumps the
   // hour to the alarm and the board comes back on the chip, which is a full power off and not a timer of the chip —so the idle
   // policy is allowed to take this board down to its next alarm, and a run can show the board sleeping and coming back for it—
   // (docs/50, docs/85). The ATOMs keep no hour and keep their own timer, which is not a power off (docs/50).
-  // **I el model ho diu, en lloc de deduir-ho del rellotge** (0.192.4): the Paper's deep sleep is the supply going away and the T5S3's is
-  // the chip's own with the cell still feeding the board, i les dues tenen un xip de rellotge amb pila (docs/50, docs/85).
+  // **And the model says it, instead of deducing it from the clock** (0.192.4): the Paper's deep sleep is the supply going away and the T5S3's is
+  // the chip's own with the cell still feeding the board, and both have a clock chip with a cell (docs/50, docs/85).
   bool deep_powers_off() const override { return emu::model().deep_sleep_is_a_power_off; }
 
-  // **I si el son és una manera d'estalvi quan no hi ha ningú** (0.192.4): la T5S3 hi baixa encara que no sigui cap apagada; els ATOM i el
-  // T-Koala no tenen cap porta per tornar-n'hi (docs/50, docs/60).
+  // **And whether the sleep is a way of saving when there is nobody** (0.192.4): the T5S3 goes down even if it is no shutdown; the ATOMs and the
+  // T-Koala have no door to come back (docs/50, docs/60).
   bool can_sleep_on_idle() const override { return emu::model().sleeps_on_idle; }
 
   // A board whose supply is cut stops being a board, and an emulator whose supply is cut stops being a
@@ -898,8 +898,8 @@ class FakePower : public IPower {
     // A board that cannot cut its own supply says no here as well: the emulator answers what the model
     // does and not what the PC could do (docs/85).
     if (!emu::model().powers_off || emu::options().cannot_power_off) return false;
-    // **I una placa amb el carregador donant VBUS no es pot tallar** (0.192.4): the T5S3's BQ25896 keeps it up through the cable and its own
-    // maker says so —`battery_25896_is_vbus_in()` before the bit—, o sigui que amb `--charging` el model diu que no (docs/50, docs/85).
+    // **And a board with the charger giving VBUS cannot be cut** (0.192.4): the T5S3's BQ25896 keeps it up through the cable and its own
+    // maker says so —`battery_25896_is_vbus_in()` before the bit—, so with `--charging` the model says no (docs/50, docs/85).
     if (emu::model().charger && emu::options().charging) {
       fprintf(stderr, "power: off refused (a cable is keeping the board up)\n");
       return false;
@@ -910,49 +910,49 @@ class FakePower : public IPower {
 
   // **I la mateixa resposta, preguntada** (0.189.18): the shutdown asks this before the margin, so that a board that cannot
   // be cut does not wait two seconds to be told so (docs/75).
-  // **I la mateixa resposta, amb el cable a dins inclòs** (0.192.4): `--cannot-power-off` és una placa sense pany i `--charging` és una placa
-  // amb el carregador sostenint-la, que és el cas de debò de la T5S3 (docs/50, docs/85).
+  // **And the same answer, with the cable in included** (0.192.4): `--cannot-power-off` is a board with no latch and `--charging` is a board
+  // with the charger holding it, which is the real case of the T5S3 (docs/50, docs/85).
   bool can_power_off() const override {
     if (!emu::model().powers_off || emu::options().cannot_power_off) return false;
     return !(emu::model().charger && emu::options().charging);
   }
   bool can_sleep_with_the_keys() const override { return emu::model().keys_wake; }
 
-  // **El dit com a porta, que aquest model sí que pot dir** (0.190.16): the PC has no touch controller to keep awake, so what is imitated is
+  // **The finger as a door, which this model can say** (0.190.16): the PC has no touch controller to keep awake, so what is imitated is
   // the capability of the model —a board with no glass cannot hear a finger— and the switch, which every board keeps (0.190.17, docs/50,
   // docs/85).
   bool can_wake_on_touch() const override { return emu::model().touch; }
 
-  // **La becaina no és cosa d'aquest banc** (0.190.63): the PC has no light sleep to take and a run that *stopped* for a few
+  // **The nap is not this bench's business** (0.190.63): the PC has no light sleep to take and a run that *stopped* for a few
   // milliseconds on purpose would only make every case slower than the model it is checking. The answer is the honest one —this
   // band cannot nap— and the system waits awake here exactly as it did before the setting existed (docs/50, docs/85).
-  // **I la becaina sí que es pot modelar** (0.190.66): with the hardware's times on, a nap is the chip stopped for those
-  // milliseconds and a key, the glass or the timer bringing it back; with the clock skipped there is no time to sleep, o sigui que
-  // la resposta és la de sempre i el sistema espera despert com abans (docs/50, docs/85).
-  // **I el model diu si aquesta placa en fa** (0.192.4): la T5S3 no, perquè la seva consola és el USB del xip i un son lleuger l'atura; el
-  // Paper i els ATOM sí (docs/50, docs/85).
+  // **And the nap can be modelled** (0.190.66): with the hardware's times on, a nap is the chip stopped for those
+  // milliseconds and a key, the screen or the timer bringing it back; with the clock skipped there is no time to sleep, so
+  // the answer is the usual one and the system waits awake as before (docs/50, docs/85).
+  // **And the model says whether this board does naps** (0.192.4): the T5S3 does not, because its console is the USB of the chip and a light sleep stops it; the
+  // Paper and the ATOMs do (docs/50, docs/85).
   bool can_nap() const override { return emu::options().delays && emu::model().naps; }
 
-  // **La consola com a porta** (0.192.4): la del Paper és un pont sèrie que segueix escoltant mentre el xip dorm; la de la T5S3 és el USB del
+  // **The console as a door** (0.192.4): the one of the Paper is a serial bridge that keeps listening while the chip sleeps; the one of the T5S3 is the USB of the
   // propi xip i una becaina la deixa sorda (docs/50, docs/85).
   bool the_console_can_wake() const override { return emu::model().console_wakes; }
 
 
-  // **La pregunta del reinici, que el nucli fa des del camí de la baixada** (0.190.68): true una vegada quan el darrer son profund
-  // ha estat una arrencada, i el fals quan el model és el de salt (el rellotge que salta, que és el de la suite) perquè allà el que
-  // el nucli espera és seguir el seu camí (docs/85).
+  // **The question of the restart, which the kernel makes from the path of the way down** (0.190.68): true once when the last deep sleep
+  // has been a start, and false when the model is the skip one (the clock that jumps, which is the one of the suite) because there what
+  // the kernel expects is to go on its way (docs/85).
   bool take_the_restart() override { return emu::options().delays && emu::take_the_restart(); }
 
   bool nap(int32_t max_ms) override {
     if (!emu::options().delays) return false;
     const int64_t was_mono = host_clock().monotonic_ms();
-    // **El vidre és una porta d'una becaina sempre que la placa en tingui** (0.190.66): the panel is powered while the board is
+    // **The screen is a door of a nap whenever the board has one** (0.190.66): the panel is powered while the board is
     // awake —listening to its line costs nothing— and it is the difference between a tap that feels instant and one that waits a
-    // second for the nap to end. El commutador del dit (`cfg touchwake`) és una altra cosa: és la porta d'un son profund, que és el
-    // que costa corrent tota la nit (docs/50, docs/60).
+    // second for the nap to end. The switch of the finger (`cfg touchwake`) is another thing: it is the door of a deep sleep, which is what
+    // costs current the whole night (docs/50, docs/60).
     const emu::WakeBy why = emu::wait_for_ms(max_ms, /*the_glass_is_a_door=*/true);
-    // **I el que ha durat es diu al rellotge, que és qui sap si el monòton l'ha de comptar** (0.190.77): `--mono-skips-naps` és el model
-    // de la IDF d'aquesta placa, i sense ell una prova de la quietud amb becaines no provaria res (docs/85).
+    // **And how long it has lasted is said in the log, which is what knows whether the monotonic one has to count it** (0.190.77): `--mono-skips-naps` is the model
+    // of the IDF of this board, and without it a test of the quietness with naps would prove nothing (docs/85).
     host_clock().skip_the_nap(host_clock().monotonic_ms() - was_mono);
     return why != emu::WakeBy::kNothing;
   }
@@ -964,14 +964,14 @@ class FakePower : public IPower {
   bool set_cpu_mhz(uint32_t mhz) override {
     if (mhz != 80 && mhz != 160 && mhz != 240) return false;
     cpu_mhz_ = mhz;
-    // **Un sol valor és un rang d'un sol valor** (0.190.175): the board's power management would answer the same, and a model of
+    // **A single value is a range of a single value** (0.190.175): the board's power management would answer the same, and a model of
     // the chip that does not keep the floor and the ceiling in step is a model that lies about the next lock (docs/85).
     low_mhz_ = mhz;
     high_mhz_ = mhz;
     return true;
   }
 
-  // **El rang i el lock del sostre, com el xip els tindria** (0.190.175): the model moves the number between the floor and the
+  // **The range and the lock of the ceiling, as the chip would have them** (0.190.175): the model moves the number between the floor and the
   // ceiling with the top-step lock, so the cases of the policy see the same board the Paper does. With no range set —a case that
   // never asks for one— the range is the step the model is on (docs/50, docs/85).
   bool set_cpu_range(uint32_t min_mhz, uint32_t max_mhz) override {
@@ -988,7 +988,7 @@ class FakePower : public IPower {
     return true;
   }
 
-  // **El model mana** (0.190.227): el dels dos ATOM no escala el rellotge i la resta sí, i les proves poden veure les dues bandes amb el
+  // **The model rules** (0.190.227): the one of the two ATOMs does not scale the clock and the rest do, and the tests can see both bands with the
   // mateix binari (docs/50, docs/85).
   bool scales_the_clock() const override { return emu::model().dfs; }
 
@@ -1014,7 +1014,7 @@ class HostNet : public INet {
     if (emu::options().wifi_absent) return false;
     if (ssid == nullptr || ssid[0] == '\0') return false;
     (void)pass;
-    // **La xarxa que aquesta ràdio no coneix no hi és** (0.200.47): with `--wifi-only`, every other name is an access point that
+    // **The network this radio does not know is not there** (0.200.47): with `--wifi-only`, every other name is an access point that
     // cannot be found, which is what a round of networks has to walk past (docs/85).
     const char* only = emu::options().wifi_only;
     no_ap_ = (only != nullptr) && (strcmp(only, ssid) != 0);
@@ -1031,14 +1031,14 @@ class HostNet : public INet {
     return state_;
   }
 
-  // **La ràdio d'aquest emulador** (0.190.221): el que el commutador de la targeta encén i apaga. `--wifi-absent` és una placa sense
-  // ràdio i contesta que no, com `wifi_start`; la resta és un interruptor que no menteix sobre l'estat, o sigui que apagar-la deixa la
+  // **The radio of this emulator** (0.190.221): what the switch of the card switches on and off. `--wifi-absent` is a board with no
+  // radio and answers no, like `wifi_start`; the rest is a switch that does not lie about the state, so switching it off leaves the
   // xarxa a `kOff` i encendre-la no connecta res (docs/50, docs/85).
   bool wifi_radio_on() override {
     refused_memory_ = false;
     if (emu::options().wifi_absent) return false;
-    // **La placa que no hi cap, un sol cop** (0.200.70): the same one-shot refusal the Bluetooth model has, per a poder veure el reinici en
-    // silenci per l'altra ràdio: el primer intent no hi cap, el de la placa que ha arrencat de nou sí (docs/50, docs/85).
+    // **The board that does not fit, a single time** (0.200.70): the same one-shot refusal the Bluetooth model has, so as to be able to see the restart in
+    // silence through the other radio: the first attempt does not fit, the one of the board that has started again does (docs/50, docs/85).
     const bool no_room = emu::options().wifi_nomem || emu::options().nomem_always;
     if (no_room && (emu::options().nomem_always || nomem_left_ > 0)) {
       if (!emu::options().nomem_always) --nomem_left_;
@@ -1048,8 +1048,8 @@ class HostNet : public INet {
     radio_on_ = true;
     return true;
   }
-  // **I si el que va faltar era la memòria** (0.200.70): el número del driver quan el que no hi cabia era la ràdio, que és el que el nucli
-  // pregunta per decidir si la placa ha d'arrencar de nou (docs/50, docs/85).
+  // **And whether what was missing was the memory** (0.200.70): the number of the driver when what did not fit was the radio, which is what the kernel
+  // asks to decide whether the board has to start again (docs/50, docs/85).
   bool last_refusal_was_memory() const override { return refused_memory_; }
 
   bool wifi_radio_off() override {
@@ -1062,8 +1062,8 @@ class HostNet : public INet {
 
   bool wifi_radio_is_on() const override { return radio_on_; }
 
-  // **On és aquesta placa** (1.1.0, docs/47): el model dona una adreça de casa quan la xarxa és a dalt, i el que això fa provar
-  // és el camí —el nucli la publica, la URL la porta i `/status/` l'ensenya— sense que cap paquet surti del procés (docs/85).
+  // **Where this board is** (1.1.0, docs/47): the model gives a home address when the network is up, and what this makes possible to try
+  // is the path —the kernel publishes it, the URL carries it and `/status/` shows it— without a single packet leaving the process (docs/85).
   bool wifi_ip(char* out, size_t cap) override {
     if (out == nullptr || cap == 0) return false;
     out[0] = '\0';
@@ -1076,8 +1076,8 @@ class HostNet : public INet {
     if (state_ != NetState::kUp) return 0;
     return -52;
   }
-  // **El model no té un número de desconnexió**: a failure here is `--wifi-fail` i prou, o sigui que la resposta és zero, que és «la ràdio
-  // no en sap res» i fa que la feina no es reintenti (docs/85).
+  // **The model has no disconnection number**: a failure here is `--wifi-fail` and that is it, so the answer is zero, which is «the radio
+  // knows nothing about it» and makes the job not be retried (docs/85).
   int32_t wifi_last_reason() const override { return no_ap_ ? 201 : 0; }
 
   bool wifi_disconnect() override {
@@ -1133,10 +1133,10 @@ class HostNet : public INet {
 
   bool wifi_stored_ssid(char* out, size_t cap) override {
     if (out == nullptr || cap == 0) return false;
-    // **Una placa sense ràdio no té cap xarxa guardada** (0.190.145): `--no-wifi` is a board with no radio at all, and this answered the
-    // network of the key-value store just the same —the one the fake provisioning left behind on an earlier run—, o sigui que una pàgina
-    // que preguntava si hi havia xarxa deia «casa» en una placa que no en pot tenir cap. Ho va trobar el botó de `Sync from the network`
-    // dels ajustos, que s'havia de veure deshabilitat i sortia ple (docs/30, docs/85).
+    // **A board with no radio has no network saved** (0.190.145): `--no-wifi` is a board with no radio at all, and this answered the
+    // network of the key-value store all the same —the one the fake provisioning left behind on an earlier run—, so a page
+    // that asked whether there was a network said «home» on a board that cannot have one. It was found by the `Sync from the network` button
+    // of the settings, which had to be seen disabled and came out full (docs/30, docs/85).
     if (emu::options().wifi_absent) return false;
     if (!provisioned_ && !recall()) return false;
     if (stored_ssid_[0] == '\0') return false;
@@ -1144,8 +1144,8 @@ class HostNet : public INet {
     return true;
   }
 
-  // **El parell sencer, com el de la placa** (0.200.48): the fake provisioning leaves the pair where a phone would, o sigui que
-  // el que el sistema en llegeix és el mateix que llegiria d'un driver de debò (docs/50, docs/85).
+  // **The whole pair, like the one of the board** (0.200.48): the fake provisioning leaves the pair where a phone would, so
+  // what the system reads from it is the same as it would read from a real driver (docs/50, docs/85).
   bool wifi_stored_pair(char* ssid, size_t ssid_cap, char* pass, size_t pass_cap) override {
     if (!provisioned_ && !recall()) return false;
     if (stored_ssid_[0] == '\0') return false;
@@ -1205,7 +1205,7 @@ class HostNet : public INet {
   }
 
   ProvState prov_state() override {
-    // **I una placa sense ràdio no es provisiona i no desa res** (0.190.145): the fake access point is a radio too, and with `--no-wifi`
+    // **And a board with no radio is not provisioned and saves nothing** (0.190.145): the fake access point is a radio too, and with `--no-wifi`
     // this wrote `casa` into the key-value store and answered `kDone`, which is how a board with no radio came back with a network in
     // its memory (docs/85).
     if (emu::options().wifi_absent) {
@@ -1388,7 +1388,7 @@ class HostNet : public INet {
   // What `curl` exits with when it is not on this machine at all.
   static const int kCurlMissing = 127;
 
-  // **El que va faltar a l'últim intent** (0.200.70): the wi-fi radio of a board that does not fit, said once so the system can start again
+  // **What was missing on the last attempt** (0.200.70): the wi-fi radio of a board that does not fit, said once so the system can start again
   // and try again, exactly like the Bluetooth model (docs/50, docs/85).
   bool refused_memory_ = false;
   int nomem_left_ = 1;
@@ -1415,7 +1415,7 @@ class HostNet : public INet {
   // `curl` writes the body to one file and the status code to another, so nothing of the download
   // has to fit in this process and the poll is a `waitpid` (docs/85).
   bool real_start(const char* url, const HttpOpts& opts) {
-    // El certificat, si qui demana el fixa: es desa abans de la forquilla i el fill només n'ha de llegir el camí.
+    // The certificate, if whoever asks fixes it: it is saved before the fork and the child only has to read the path.
     if (opts.cert_pem != nullptr && opts.cert_pem[0] != '\0') {
       if (!make_temp(http_cert_path_, sizeof(http_cert_path_))) return false;
       const int fd = open(http_cert_path_, O_WRONLY | O_TRUNC);
@@ -1486,7 +1486,7 @@ class HostNet : public INet {
       close(null_fd);
       // **The address goes in through `--url`**, so a string that begins with a dash is a page and
       // not an option of the tool (docs/85).
-      // **I el mètode és una opció i no un altre camí** (0.199.3): `-d ""` is a POST with `Content-Length: 0`, which is
+      // **And the method is an option and not another path** (0.199.3): `-d ""` is a POST with `Content-Length: 0`, which is
       // exactly what the board's client does with `esp_http_client_set_method` and no body (docs/30, docs/85).
       char* argv[24];
       int n = 0;
@@ -1501,7 +1501,7 @@ class HostNet : public INet {
       argv[n++] = seconds;
       argv[n++] = const_cast<char*>("--max-filesize");
       argv[n++] = ceiling;
-      // **Qui demana, dit amb el seu nom** (1.0.10): the tile server of the OpenStreetMap refuses —and it is right to— a client
+      // **Whoever asks, said with its name** (1.0.10): the tile server of the OpenStreetMap refuses —and it is right to— a client
       // that does not say who it is, and the emulator has to ask with the same name the board asks with or the run would pass
       // here and fail there (docs/40, docs/85).
       argv[n++] = const_cast<char*>("-A");
@@ -1510,10 +1510,10 @@ class HostNet : public INet {
         argv[n++] = const_cast<char*>("-d");
         argv[n++] = const_cast<char*>("");
       }
-      // **El certificat no es comprova si el qui demana ho diu** (1.2.5): `-k` és exactament el que fa la placa amb
-      // `CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`, ni més ni menys (docs/30, docs/85).
+      // **The certificate is not checked if whoever asks says so** (1.2.5): `-k` is exactly what the board does with
+      // `CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`, no more and no less (docs/30, docs/85).
       if (opts.insecure) argv[n++] = const_cast<char*>("-k");
-      // **El certificat esperat i cap altre**: el que fa `esp_http_client` amb `cert_pem` a la placa (docs/47).
+      // **The expected certificate and no other**: what `esp_http_client` does with `cert_pem` on the board (docs/47).
       if (http_cert_path_[0] != '\0') {
         argv[n++] = const_cast<char*>("--cacert");
         argv[n++] = http_cert_path_;
@@ -1649,8 +1649,8 @@ class HostNet : public INet {
   // the write that the volume's timing is charged for — and a close that says whether it all went in.
   // A write that fails removes the file, because half a page is a lie about what the server sent
   // (docs/30, docs/75).
-  // **El motiu de la pàgina que no s'ha escrit, dit com el diria la placa** (0.200.62): `E_IO` no diu si el volum
-  // no ha obert el fitxer o si s'ha quedat a mig escriure, i el driver de debò sí que ho diu (docs/30, docs/85).
+  // **The reason of the page that has not been written, said as the board would say it** (0.200.62): `E_IO` does not say whether the volume
+  // has not opened the file or whether it has been left half written, and the real driver does say it (docs/30, docs/85).
   bool sink_write(const char* data, uint32_t len, char* note, size_t cap) {
     hal::FileSlot slot;
     if (!http_sink_->open(http_sink_path_, hal::OpenMode::kWrite, slot)) {
@@ -1747,10 +1747,10 @@ class HostNet : public INet {
 
   NetState state_ = NetState::kOff;
   int64_t started_ms_ = 0;
-  // **Aquesta xarxa no hi és** (0.200.47): the name of the attempt that `--wifi-only` says cannot be found, so the failure and
+  // **This network is not there** (0.200.47): the name of the attempt that `--wifi-only` says cannot be found, so the failure and
   // its reason are the ones of a driver that looked for an access point and did not see it (docs/85).
   bool no_ap_ = false;
-  // **Si el commutador de la ràdio és encès** (0.190.221), que no és el mateix que estar connectat.
+  // **Whether the switch of the radio is on** (0.190.221), which is not the same as being connected.
   bool radio_on_ = false;
   bool scanning_ = false;
   int64_t scan_started_ms_ = 0;
@@ -1777,20 +1777,20 @@ class HostNet : public INet {
   pid_t http_pid_ = -1;
   char http_body_path_[256] = {0};
   char http_meta_path_[256] = {0};
-  // **El certificat que s'espera, en un fitxer perquè `curl` el pugui llegir** (1.1.7, docs/47): la placa el dona al client
-  // d'`esp_http_client` i aquí va amb `--cacert`, o sigui que el mateix que passa a la placa passa al PC i una càmera
-  // autosignada es pot provar de debò abans de tenir-la a la vora.
+  // **The certificate expected, in a file so that `curl` can read it** (1.1.7, docs/47): the board gives it to the client
+  // of `esp_http_client` and here it goes with `--cacert`, so the same thing that happens on the board happens on the PC and a self-signed
+  // camera can really be tried before having it at hand.
   char http_cert_path_[256] = {0};
 };
 
-// ---- el ràdio de mentida (0.190.200) ----
+// ---- the fake radio (0.190.200) ----
 //
-// **La ràdio que aquesta banda no té, feta de tres taules i un comptador.** NimBLE és una pila del xip i aquí no n'hi ha cap, o sigui
-// que al prompt no hi hauria ràdio i el teclat de l'aire no es podria mirar ni mesurar sense la placa a la mà (l'amo: *«així podrem
-// medir tot en detall i fer l'emulador més realista»*). El que aquesta mentida té d'honest: **qui decideix si hi ha ràdio és el build
-// del model** —l'ATOM la porta al seu `sdkconfig` i el Paper no, o sigui que un emulador del Paper segueix sense ràdio—, els aparells
-// de l'aire són una taula d'aquest fitxer i no una exploració de l'habitació de ningú, i les adreces són totes `C0:FF:EE:…` perquè qui
-// llegeixi la llista no es pensi que ha trobat un telèfon de debò (docs/50, docs/85).
+// **The radio this band does not have, made of three tables and a counter.** NimBLE is a stack of the chip and here there is none, so
+// at the prompt there would be no radio and the keyboard of the air could not be looked at or measured without the board in hand (the owner: *«that way we can
+// measure everything in detail and make the emulator more realistic»*). What this lie has of honest: **whoever decides whether there is a radio is the build
+// of the model** —the ATOM carries it in its `sdkconfig` and the Paper does not, so an emulator of the Paper still has no radio—, the devices
+// of the air are a table of this file and not a scan of anybody's room, and the addresses are all `C0:FF:EE:…` so that whoever
+// reads the list does not think they have found a real phone (docs/50, docs/85).
 namespace {
 struct FakePeer {
   const char* name;
@@ -1800,20 +1800,20 @@ struct FakePeer {
   uint8_t addr[6];
 };
 
-// **Un de cada cosa que un anunci pot dir** (0.190.196): un teclat amb el servei HID, un ratolí, un telèfon, una televisió que es diu
-// com les del saló i un que no diu com es diu —que és el cas que va fer veure que el nom viatja a la resposta de l'escaneig—. És la
-// llista que es mira quan es toca `bt host scan` i la que les proves d'aquest camí poden fer servir (docs/50, docs/85).
+// **One of each thing an announcement can say** (0.190.196): a keyboard with the HID service, a mouse, a phone, a television called
+// like the ones of the living room and one that does not say what it is called —which is the case that made it clear that the name travels in the response of the scan—. It is the
+// list that is looked at when `bt host scan` is touched and the one the tests of this path can use (docs/50, docs/85).
 const FakePeer kPeers[] = {
-    {"Teclat de la casa", 0x03C1, 0x1812, -58, {0xC0, 0xFF, 0xEE, 0x00, 0x00, 0x01}},
-    {"Ratolí de la tauleta", 0x03C2, 0x1812, -71, {0xC0, 0xFF, 0xEE, 0x00, 0x00, 0x02}},
-    {"Pixel de la Marta", 0x0040, 0x180F, -66, {0xC0, 0xFF, 0xEE, 0x00, 0x00, 0x03}},
+    {"Living room keyboard", 0x03C1, 0x1812, -58, {0xC0, 0xFF, 0xEE, 0x00, 0x00, 0x01}},
+    {"Tablet mouse", 0x03C2, 0x1812, -71, {0xC0, 0xFF, 0xEE, 0x00, 0x00, 0x02}},
+    {"Marta's Pixel", 0x0040, 0x180F, -66, {0xC0, 0xFF, 0xEE, 0x00, 0x00, 0x03}},
     {"[TV] Samsung AU7025", 0x0C41, 0, -83, {0xC0, 0xFF, 0xEE, 0x00, 0x00, 0x04}},
     {"", 0, 0, -90, {0xC0, 0xFF, 0xEE, 0x00, 0x00, 0x05}},
 };
 const uint8_t kPeerCount = static_cast<uint8_t>(sizeof(kPeers) / sizeof(kPeers[0]));
 
-// **Un caràcter i el seu Usage ID**: el report d'un teclat de boot són els modificadors, un byte que no s'usa i sis Usage IDs, i un
-// teclat de mentida que no sabés escriure seria un teclat que només es lliga (docs/50, docs/85).
+// **A character and its Usage ID**: the report of a boot keyboard is the modifiers, a byte that is not used and six Usage IDs, and a
+// fake keyboard that did not know how to write would be a keyboard that only links (docs/50, docs/85).
 bool usage_of(char c, uint8_t& usage, uint8_t& mods) {
   mods = 0;
   if (c >= 'a' && c <= 'z') {
@@ -1842,23 +1842,23 @@ bool usage_of(char c, uint8_t& usage, uint8_t& mods) {
 }
 }  // namespace
 
-// **El ràdio fals sencer, els dos costats alhora**: el nostre teclat (que aquí no té ningú a l'altre cap llevat que el run ho digui) i
-// l'amfitrió, que explora la taula de dalt, s'hi lliga i rep el que el teclat d'aquell cap escriu. El que **no** fa és mentir sobre
-// l'estat: `keyboard_connected` i `host_connected` són falsos fins que el run o una comanda els hi fa certs, i el `bt` del prompt diu
-// el mateix que diria a la placa (docs/50, docs/85).
+// **The whole fake radio, both sides at once**: our keyboard (which here has nobody at the other end unless the run says so) and
+// the host, which scans the table above, links to it and receives what the keyboard of that end writes. What it does **not** do is lie about
+// the state: `keyboard_connected` and `host_connected` are false until the run or a command makes them true, and the `bt` of the prompt says
+// the same as it would say on the board (docs/50, docs/85).
 class FakeBluetooth : public IBluetooth {
  public:
-  // **La ràdio hi és si el model la porta**: el platform només reparteix aquest objecte quan el build de la placa la té, i per això
-  // aquestes dues responen sempre que sí —l'única manera de no tenir-ne és no tenir l'objecte (docs/50).
+  // **The radio is there if the model carries it**: the platform only hands this object out when the build of the board has it, and that is why
+  // these two always answer yes —the only way of not having it is not having the object (docs/50).
   bool can_bluetooth() const override { return true; }
   bool can_host() const override { return true; }
 
   bool keyboard_start(const char* name) override {
     refused_memory_ = false;
     if (emu::options().bt_fail) return false;
-    // **La placa que no hi cap, un sol cop** (0.200.70): the first attempt is the one of a run that already has a page in front and does not
+    // **The board that does not fit, a single time** (0.200.70): the first attempt is the one of a run that already has a page in front and does not
     // fit; the ones after it are the attempts of a board that started again with its heap empty. El model recorda quants intents queden i
-    // no llegeix l'opció dues vegades, perquè el que ha de poder passar una vegada i prou (docs/50, docs/85).
+    // read the option twice, because what has to be able to happen once and that is it (docs/50, docs/85).
     const bool no_room = emu::options().bt_nomem || emu::options().nomem_always;
     if (no_room && (emu::options().nomem_always || nomem_left_ > 0)) {
       if (!emu::options().nomem_always) --nomem_left_;
@@ -1870,8 +1870,8 @@ class FakeBluetooth : public IBluetooth {
     return true;
   }
   void keyboard_stop() override { device_on_ = false; }
-  // **Un mòbil a l'altre cap només si el run el posa** (`--bt-connected`): un teclat que digués que hi ha algú quan no hi és enviaria
-  // caràcters al buit, que és el que aquesta pregunta existeix per impedir (docs/50).
+  // **A phone at the other end only if the run puts it there** (`--bt-connected`): a keyboard that said somebody is there when they are not would send
+  // characters into the void, which is what this question exists to prevent (docs/50).
   bool keyboard_connected() const override { return emu::options().bt_connected; }
   const char* device_name() const override { return name_; }
 
@@ -1880,12 +1880,12 @@ class FakeBluetooth : public IBluetooth {
     (void)usage;
     return device_on_ && emu::options().bt_connected;
   }
-  // **El pany del son, com el de la placa**: el ràdio vol el xip despert mentre el teclat és engegat o mentre hi ha algú lligat a
-  // l'altre costat (docs/50, docs/60).
+  // **The latch of the sleep, like the one of the board**: the radio wants the chip awake while the keyboard is on or while somebody is linked at
+  // the other end (docs/50, docs/60).
   bool wants_the_chip_awake() const override { return device_on_ || beacon_on_ || battery_on_ || console_on_ || paired_ >= 0; }
 
-  // **El beacon, com el de la placa** (0.194.0): the model keeps the four numbers and says it is on, o sigui que el prompt i les proves
-  // poden veure el que la placa veurà sense una ràdio de debò —que aquí no n'hi ha— (docs/50, docs/85).
+  // **The beacon, like the one of the board** (0.194.0): the model keeps the four numbers and says it is on, so the prompt and the tests
+  // can see what the board will see without a real radio —which there is not here— (docs/50, docs/85).
   bool beacon_start(const Beacon& beacon) override {
     if (emu::options().bt_fail) return false;
     beacon_ = beacon;
@@ -1895,8 +1895,8 @@ class FakeBluetooth : public IBluetooth {
   void beacon_stop() override { beacon_on_ = false; }
   bool beacon_on() const override { return beacon_on_; }
 
-  // **La bateria i la consola del model** (0.196.0): the emulator keeps the two switches and says so, i el que surt per la consola es
-  // **escriu al registre** —és el que una app de telèfon rebria, i així una prova pot veure que el mirall funciona— (docs/50, docs/85).
+  // **The battery and the console of the model** (0.196.0): the emulator keeps the two switches and says so, and what comes out through the console is
+  // **written in the log** —it is what a phone app would receive, and that way a test can see that the mirror works— (docs/50, docs/85).
   bool battery_on() override {
     if (emu::options().bt_fail) return false;
     battery_on_ = true;
@@ -1904,13 +1904,13 @@ class FakeBluetooth : public IBluetooth {
   }
   void battery_off() override { battery_on_ = false; }
   bool battery_is_on() const override { return battery_on_; }
-  // **El motiu del model** (0.200.63): the same sentence the board's driver gives when its radio does not come up, o sigui que
-  // una prova pot veure que el que arriba a la pàgina és el motiu i no el codi sol (docs/30, docs/85).
+  // **The reason of the model** (0.200.63): the same sentence the board's driver gives when its radio does not come up, so
+  // a test can see that what reaches the page is the reason and not the code alone (docs/30, docs/85).
   const char* last_error() const override {
     if (refused_memory_) return "not enough memory for the stack (--bt-nomem)";
     return emu::options().bt_fail ? "the radio of this model does not answer (--bt-fail)" : "";
   }
-  // **I la pregunta del nucli** (0.200.70): the driver is the only one that knows whether the radio was refused for memory or for a fault.
+  // **And the question of the kernel** (0.200.70): the driver is the only one that knows whether the radio was refused for memory or for a fault.
   bool last_refusal_was_memory() const override { return refused_memory_; }
   bool battery_level(uint8_t percent) override {
     level_ = percent;
@@ -1927,8 +1927,8 @@ class FakeBluetooth : public IBluetooth {
   bool console_is_on() const override { return console_on_; }
   bool console_send(const uint8_t* data, uint16_t len) override {
     if (!console_on_ || !emu::options().bt_connected) return false;
-    // **El que l'altre costat rebria, al registre del run**: the bytes of the console as a notification would carry them, que és el que fa
-    // que una prova pugui dir «la consola ha contestat» (docs/85).
+    // **What the other side would receive, in the log of the run**: the bytes of the console as a notification would carry them, which is what makes
+    // a test be able to say «the console has answered» (docs/85).
     hal::logf(pal::kLogDebug, "BT", "console out (%u B): %.*s", static_cast<unsigned>(len), static_cast<int>(len),
               reinterpret_cast<const char*>(data));
     return true;
@@ -1947,8 +1947,8 @@ class FakeBluetooth : public IBluetooth {
 
   uint8_t host_scan(uint32_t ms, Peer* out, uint8_t cap) override {
     if (emu::options().bt_fail || out == nullptr || cap == 0) return 0;
-    // La placa encén la pila per explorar, i l'exploració bloqueja qui la demana: aquí són els segons que el prompt ha demanat, i
-    // `--no-delay` és un emulador que no paga el rellotge (docs/50, docs/85).
+    // The board switches the stack on to scan, and the scan blocks whoever asks for it: here they are the seconds the prompt has asked for, and
+    // `--no-delay` is an emulator that does not pay the clock (docs/50, docs/85).
     host_on_ = true;
     if (emu::options().delays && ms > 0) usleep(static_cast<useconds_t>(ms) * 1000u);
     uint8_t seen = 0;
@@ -1976,23 +1976,23 @@ class FakeBluetooth : public IBluetooth {
     return true;
   }
   bool host_connected() const override { return paired_ >= 0; }
-  // **Tornar-hi sols si hi ha un vincle**: la placa pregunta la botiga de la NVS i aquí el vincle és `paired_`, o sigui que un
-  // emulador acabat de néixer no té res a què tornar i ho diu (docs/50, docs/85).
+  // **Coming back on their own if there is a link**: the board asks the store of the NVS and here the link is `paired_`, so a
+  // emulator just born has nothing to come back to and says so (docs/50, docs/85).
   bool host_reconnect() override {
     if (emu::options().bt_fail || paired_ < 0) return false;
     host_on_ = true;
     return true;
   }
   void host_forget() override { paired_ = -1; }
-  // **Els llums del teclat virtual**: aquí ningú no els demana, i un zero és el que la placa diu quan no n'ha arribat cap. El que sí
-  // que és cert és que la pregunta existeix i que es pot provar el camí que la llegeix (docs/50).
+  // **The lights of the virtual keyboard**: here nobody asks for them, and a zero is what the board says when none has arrived. What
+  // is true is that the question exists and that the path that reads it can be tried (docs/50).
   uint8_t keyboard_leds() const override { return leds_; }
 
-  // **La ràdio falsa escolta quan hi ha algú**: el que el model vol és que una pàgina es comporti igual que a la placa, i allà el CCCD
+  // **The fake radio listens when there is somebody**: what the model wants is for a page to behave the same as on the board, and there the CCCD
   // arriba de seguida (0.190.208).
   bool reports_enabled() const override { return keyboard_connected(); }
-  // **Les dues coses, i cap tria** (0.191.0): la placa publica sempre el teclat i el ratolí, o sigui que el model contesta el mateix que
-  // la placa de debò i no hi ha cap porta per canviar-ho (docs/50, docs/85).
+  // **The two things, and no choice** (0.191.0): the board always publishes the keyboard and the mouse, so the model answers the same as
+  // the real board and there is no door to change it (docs/50, docs/85).
   bool report_enabled(hal::IBluetooth::Report which) const override {
     (void)which;
     return keyboard_connected();
@@ -2017,10 +2017,10 @@ class FakeBluetooth : public IBluetooth {
   void host_sink(HostSink sink) override { sink_ = sink; }
 
  private:
-  // **El que el teclat de l'altre cap escriu quan es lliga** (`--bt-type`): els vuit bytes d'un report de boot, una tecla cada cop, i
-  // el camí és el de debò —`host_sink` és `kernel::bt::keys_arrived` i d'allà va a `shell::feed`—, que és el que fa que aquesta opció
-  // sigui una prova del report i no una frase escrita al prompt (docs/50, docs/85). **El retorn de línia no s'hi fingeix**: una tecla
-  // que executés una comanda des de dins d'una altra comanda tornaria a entrar al shell, i el que es vol mirar aquí és el report.
+  // **What the keyboard of the other end writes when it links** (`--bt-type`): the eight bytes of a boot report, one key at a time, and
+  // the path is the real one —`host_sink` is `kernel::bt::keys_arrived` and from there it goes to `shell::feed`—, which is what makes this option
+  // a test of the report and not a sentence written at the prompt (docs/50, docs/85). **The carriage return is not faked**: a key
+  // that ran a command from inside another command would go back into the shell, and what is wanted here is the report.
   void type_the_text_of_the_other_side() {
     const char* text = emu::options().bt_type;
     if (text == nullptr || sink_ == nullptr) return;
@@ -2039,14 +2039,14 @@ class FakeBluetooth : public IBluetooth {
   char name_[32] = "lunokOS";
   bool device_on_ = false;
   bool host_on_ = false;
-  // **El que va faltar a l'últim intent** (0.200.70) i quants intents sense memòria queden: un de sol, perquè el que s'imita és una placa
-  // que no hi cap fins que es reinicia (docs/50, docs/85).
+  // **What was missing on the last attempt** (0.200.70) and how many attempts without memory are left: a single one, because what is imitated is a board
+  // that does not fit until it restarts (docs/50, docs/85).
   bool refused_memory_ = false;
   int nomem_left_ = 1;
-  // **El beacon del model** (0.194.0): els quatre números a l'aire i si hi és.
+  // **The beacon of the model** (0.194.0): the four numbers in the air and whether it is there.
   bool beacon_on_ = false;
   Beacon beacon_ = {};
-  // **I els dos serveis de la 0.196.0**: the switches, the level that was sent and how many times.
+  // **And the two services of 0.196.0**: the switches, the level that was sent and how many times.
   bool battery_on_ = false;
   bool console_on_ = false;
   uint8_t level_ = 0;
@@ -2058,10 +2058,10 @@ class FakeBluetooth : public IBluetooth {
   HostSink sink_ = nullptr;
 };
 
-// **El nom d'aquesta placa a l'emulador** (1.1.0, docs/47): el de debò surt de l'eFuse del xip i un PC no en té, o sigui que el
-// model dona un `lunokOS-XXXX` estable i diferent per a cada model —el que fa que la URL d'una càmera emulada es pugui llegir i
-// que dues còpies del mateix model diguin el mateix nom, com la placa (docs/85)—. No és cap invent de la placa: el nom de debò
-// és el del teclat de Bluetooth i això és el substitut del que aquí no hi ha.
+// **The name of this board in the emulator** (1.1.0, docs/47): the real one comes out of the eFuse of the chip and a PC does not have one, so the
+// model gives a stable `lunokOS-XXXX` and different for every model —which is what makes the URL of an emulated camera readable and
+// what makes two copies of the same model say the same name, like the board (docs/85)—. It is no invention of the board: the real name
+// is the one of the Bluetooth keyboard and this is the substitute for what is not here.
 void emulator_name(char* out, size_t cap) {
   if (out == nullptr || cap == 0) return;
   uint32_t hash = 2166136261u;
@@ -2078,25 +2078,25 @@ class EmulatorPlatform : public IPlatform {
   const char* family() const override { return board::family(); }
   bool emulator() const override { return board::emulator(); }
 
-  // **L'estat de l'arrencada** (0.190.68, l'amo: *«recorda que l'esp32 te estats al arrencar»*): a la placa ho diu
-  // `esp_reset_reason()` i aquí ho diu el model del son —el corrent que arriba, un son profund o un reinici demanat—, o sigui que el
-  // nucli pot dir el mateix en un PC que a la placa (docs/50, docs/85).
+  // **The state of the start** (0.190.68, the owner: *«remember that the esp32 has states at start»*): on the board it is said by
+  // `esp_reset_reason()` and here it is said by the model of the sleep —the current arriving, a deep sleep or a restart asked for—, so the
+  // kernel can say the same on a PC as on the board (docs/50, docs/85).
   ResetCause reset_cause() const override { return emu::the_reset(); }
 
-  // **Un PC no té cap pin que aguanti la seva alimentació** (0.189.24): the call is counted so a case of this suite can say
+  // **A PC has no pin that holds its supply** (0.189.24): the call is counted so a case of this suite can say
   // that the boot asks for it, which is the half of the Paper's problem a host can check (docs/50, docs/85).
   void hold_the_power() override { ++g_held_the_power; }
 
-  // **El cercle de sota el vidre, si el run el posa** (0.190.288): no model of this emulator has the false button of the T5S3's front, o
-  // sigui que el commutador de la pestanya Input no tindria cap tecla on provar-se (docs/50, docs/85).
-  // **Si les tecles caminen la pàgina, que és una pregunta de la placa** (0.192.6): el dial del Paper mou l'anell; la tecla sola de la T5S3
-  // no, i el HAL de la placa ho diu. Aquí ho diu el model (docs/30, docs/50).
+  // **The circle under the screen, if the run puts it there** (0.190.288): no model of this emulator has the false button of the T5S3's front, so
+  // the switch of the Input tab would have no key to try itself on (docs/50, docs/85).
+  // **Whether the keys walk the page, which is a question of the board** (0.192.6): the dial of the Paper moves the ring; the single key of the T5S3
+  // does not, and the HAL of the board says it. Here the model says it (docs/30, docs/50).
   bool keys_are_for_the_page() const override { return emu::model().keys_for_the_page; }
 
-  // **El cercle del davant, que és del model o del run** (0.192.4): la T5S3 en té un de debò i `--swbutton` continua servant per posar-ne un
-  // a un model que no en té (docs/50, docs/85).
-  // **Si pintar és calcular, que és una pregunta de la placa** (0.192.4): a la T5S3 no hi ha controlador de panell i les files les ha de
-  // reunir el processador, o sigui que el rellotge no pot baixar enmig d'una pintada; el Paper té controlador i espera tinta
+  // **The circle of the front, which belongs to the model or to the run** (0.192.4): the T5S3 has a real one and `--swbutton` still serves to put one
+  // on a model that does not have it (docs/50, docs/85).
+  // **Whether painting is computing, which is a question of the board** (0.192.4): on the T5S3 there is no panel controller and the rows have to be
+  // gathered by the processor, so the clock cannot go down in the middle of a paint; the Paper has a controller and waits for ink
   // (docs/50, docs/95).
   bool a_paint_is_work() const override { return emu::model().paint_is_work; }
 
@@ -2141,10 +2141,10 @@ class EmulatorPlatform : public IPlatform {
       }
       // Both sleeps are a fake and they say so: the clock jumps instead of the PC
       // stopping (docs/85).
-      // **I només si el model dorm** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat … El
-      // sistema i els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): the model of an ATOM has no nap and no key
-      // that wakes it, o sigui que anunciar les dues fondàries era una taula que deia el contrari del model —i el `sleep` del prompt,
-      // la política d'oci i el commutador dels ajustos la llegeixen tots— (docs/50, docs/60, docs/85).
+      // **And only if the model sleeps** (0.200.75, the owner: *«the m5-atom models (all of them) have neither sleep nor light nor deep enabled … The
+      // system and the settings of cfg have to agree with the lack of sleep of the esp32»*): the model of an ATOM has no nap and no key
+      // that wakes it, so announcing the two depths was a table that said the opposite of the model —and the `sleep` of the prompt,
+      // the idle policy and the switch of the settings all read it— (docs/50, docs/60, docs/85).
       if (emu::model().sleeps) {
         caps_.add(kCapSleepLight);
         caps_.add(kCapSleepDeep);
@@ -2156,31 +2156,31 @@ class EmulatorPlatform : public IPlatform {
       // behind it was there and the boot line said so (found running `layers` on the emulator, 1/11).
       if (emu::model().glass && emu::options().display) {
         caps_.add(kCapDisplay);
-        // **I el vidre d'aquest model es renta sencer a cada arrencada** (0.192.10): the panel of the T5S3 keeps the ghost of what it
+        // **And the screen of this model is washed whole at every start** (0.192.10): the panel of the T5S3 keeps the ghost of what it
         // was showing, and the model says so with the same capability the board's HAL adds (docs/50, docs/85).
         if (emu::model().wash_at_boot) caps_.add(kCapWashAtBoot);
       }
       if (emu::model().touch && emu::options().touch) caps_.add(kCapTouch);
       // The light and the sensor are the hardware of the model and of nobody else (docs/50).
       if (emu::model().lights > 0) caps_.add(kCapLed);
-      // **Una tecla que el firmware pot llegir, i la diu el model** (1.1.23): era una línia fixa i la TimerCamera i el
-      // T-Koala —cap dels dos no té cap tecla que el HAL llegeixi— contestaven que sí, mentre la seva placa diu que no
+      // **A key the firmware can read, and the model says it** (1.1.23): it was a fixed line and the TimerCamera and the
+      // T-Koala —neither of the two has a key the HAL reads— answered yes, while their board says no
       // (docs/50, docs/85).
       if (emu::model().keys > 0) caps_.add(kCapInput);
       if (emu::model().imu) caps_.add(kCapImu);
       // The air: the model's, and only the model's (docs/50, docs/85).
       if (emu::model().env) caps_.add(kCapEnv);
-      // **I la ràdio de LoRa, si el model la porta** (0.192.49): la T5S3 és l'única placa d'aquest emulador amb un SX1262, i
-      // el model ho diu perquè una app d'escombrat pugui dir «aquesta placa no escolta» en comptes de dibuixar un aire buit
+      // **And the LoRa radio, if the model carries it** (0.192.49): the T5S3 is the only board of this emulator with an SX1262, and
+      // the model says it so that a sweeping app can say «this board does not listen» instead of drawing an empty air
       // (docs/30, docs/50, docs/85).
       if (emu::model().lora) caps_.add(kCapLora);
-      // **I el receptor del cel, si el model el porta** (0.192.63): la mateixa regra que la ràdio, perquè una pàgina del cel pugui
-      // dir «aquesta placa no mira el cel» en comptes de dibuixar un mapa amb el cel buit (docs/30, docs/50).
+      // **And the sky receiver, if the model carries it** (0.192.63): the same rule as the radio, so that a page of the sky can
+      // say «this board does not look at the sky» instead of drawing a map with the sky empty (docs/30, docs/50).
       if (emu::model().gps) caps_.add(kCapGps);
-      // **I el sensor de la imatge, si el model el porta** (1.1.0, docs/47): la TimerCamera-F és l'única placa d'aquest emulador
-      // amb una càmera, i el model ho diu perquè una app pugui dir «aquesta placa no fa fotos» abans de muntar res (docs/85).
+      // **And the image sensor, if the model carries it** (1.1.0, docs/47): the TimerCamera-F is the only board of this emulator
+      // with a camera, and the model says it so that an app can say «this board does not take photos» before setting anything up (docs/85).
       if (emu::model().camera && !emu::options().camera_absent) caps_.add(kCapCamera);
-      // **I el nom del model** (1.1.0): el que `sys.name()` i l'mDNS diuen, instal·lat aquí perquè es llegeix abans que res.
+      // **And the name of the model** (1.1.0): what `sys.name()` and the mDNS say, installed here because it is read before anything.
       hal::set_board_name(&emulator_name);
     }
     return caps_;
@@ -2213,7 +2213,7 @@ class EmulatorPlatform : public IPlatform {
     const uint32_t counted = static_cast<uint32_t>(left.free_bytes);
     out.free_bytes = left.counted ? ((counted > out.total_bytes) ? out.total_bytes : counted)
                                   : out.total_bytes;
-    // **El que el xip té i el CPU no pot direccionar** (0.200.68): the model says how big the chip is and how much of it this
+    // **What the chip has and the CPU cannot address** (0.200.68): the model says how big the chip is and how much of it this
     // board maps, and the rest is the memory a switcher of banks would have to reach —four megabytes on the Paper, none on the
     // T5S3, which maps all eight—. It is not a heap here either: the emulator has no switcher, and what it answers is what the
     // board would say about it (docs/50, docs/75, docs/85).
@@ -2232,16 +2232,16 @@ class EmulatorPlatform : public IPlatform {
     static HostNet instance;
     return &instance;
   }
-  // **La ràdio és del model i del seu build** (0.190.200): l'ATOM en porta i el Paper no, i una opció no pot fer aparèixer un maquinari
-  // que la placa no té —el que sí que pot és treure'l (`--no-bt`) o fer que la pila no arrenqui (`--bt-fail`)— (docs/50, docs/85).
+  // **The radio belongs to the model and to its build** (0.190.200): the ATOM carries one and the Paper does not, and an option cannot make a hardware appear
+  // that the board does not have —what it can do is take it out (`--no-bt`) or make the stack not start (`--bt-fail`)— (docs/50, docs/85).
   IBluetooth* bluetooth() override {
     if (!emu::model().bt || emu::options().bt_absent) return nullptr;
     static FakeBluetooth instance;
     return &instance;
   }
-  // **La càmera del model** (1.1.0): un sensor amb un JPEG de debò dins, o cap amb `--no-camera` (docs/47, docs/85).
+  // **The camera of the model** (1.1.0): a sensor with a real JPEG inside, or none with `--no-camera` (docs/47, docs/85).
   ICamera* camera() override { return emu::the_camera(); }
-  // **El servei web del model** (1.1.0): un socket de debò a 127.0.0.1, sense TLS, o nullptr amb `--web-port 0` (docs/85).
+  // **The web service of the model** (1.1.0): a real socket at 127.0.0.1, without TLS, or nullptr with `--web-port 0` (docs/85).
   IWebServer* web() override { return emu::the_web_server(); }
   IMdns* mdns() override { return emu::the_mdns(); }
   IPower* power() override {
@@ -2261,8 +2261,8 @@ class EmulatorPlatform : public IPlatform {
     static FakeLed instance;
     return &instance;
   }
-  // **La ràdio de LoRa** (0.192.49): només el model que la porta, i només per escoltar. El que dona és un aire inventat
-  // —tres nodes a 868 i un polsador a 433,92— que fa que una pàgina d'escombrat tingui què ensenyar (docs/50, docs/85).
+  // **The LoRa radio** (0.192.49): only the model that carries it, and only to listen. What it gives is an invented air
+  // —three nodes at 868 and a button at 433.92— that gives a page of sweeping something to show (docs/50, docs/85).
   ILora* lora() override { return emu::emu_lora(); }
   IGps* gps() override { return emu::emu_gps(); }
   IImu* imu() override {
@@ -2276,9 +2276,9 @@ class EmulatorPlatform : public IPlatform {
     return &instance;
   }
   IInput* input() override {
-    // **Una placa sense cap tecla que el firmware llegeixi no en dona cap** (1.1.23): la TimerCamera i el T-Koala
-    // tornaven un `FakeInput` aquí i el seu HAL torna `nullptr`, o sigui que `button.available()` deia una cosa i
-    // `sys.caps().input` una altra a la mateixa placa (docs/50, docs/85).
+    // **A board with no key the firmware reads gives none** (1.1.23): the TimerCamera and the T-Koala
+    // returned a `FakeInput` here and their HAL returns `nullptr`, so `button.available()` said one thing and
+    // `sys.caps().input` another on the same board (docs/50, docs/85).
     if (emu::model().keys == 0) return nullptr;
     static FakeInput instance;
     return &instance;
@@ -2354,9 +2354,9 @@ bool led_pixel(uint32_t index, uint8_t& r, uint8_t& g, uint8_t& b) {
 // five seconds for it (docs/30, docs/85).
 void advance_ms(int64_t delta) { hal::emulator_advance_clock(delta); }
 
-// **I el comptador monòton que el pin `EN` torna a zero** (0.192.8): a reset of the chip is not a wake-up —the `esp_timer` starts again
-// with the firmware—, o sigui que el que mesura un son no compta l'estona que el procés ha viscut abans del pin. **L'hora no es mou**,
-// que és el que `note_the_chip_restarted` ja diu per al son profund, i per això el pin entra per la mateixa porta (docs/50, docs/60).
+// **And the monotonic counter that the `EN` pin takes back to zero** (0.192.8): a reset of the chip is not a wake-up —the `esp_timer` starts again
+// with the firmware—, so what measures a sleep does not count the time the process has lived before the pin. **The hour does not move**,
+// which is what `note_the_chip_restarted` already says for the deep sleep, and that is why the pin comes in through the same door (docs/50, docs/60).
 void the_chip_was_reset() { hal::emulator_the_chip_was_reset(); }
 
 uint32_t held_the_power() { return g_held_the_power; }

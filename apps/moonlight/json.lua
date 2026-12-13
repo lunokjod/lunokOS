@@ -9,9 +9,9 @@
 --
 --  WHY IT IS WRITTEN HERE AND NOT ASKED TO THE SYSTEM: the `json` table of this
 --  system reads two fields out of a text (`get_string` and `get_int`) and is not
---  a parser, o sigui que una llista de sessions no en surt. El dia que dues apps
---  vulguin el mateix lector, el lector es farà una crida amb el seu contracte i
---  la seva prova; aquest fitxer és la mesura que diu que val la pena.
+--  a parser, so a list of sessions does not come out of it. The day two apps
+--  want the same reader, the reader will be a call of its own with its contract and
+--  its test; this file is the measure that says it is worth it.
 --
 --  WHAT IT READS: objects, arrays, strings (with `\"`, `\\`, `\/`, `\b`, `\f`,
 --  `\n`, `\r`, `\t` and `\uXXXX`), numbers, `true`, `false` and `null`. Nothing
@@ -19,9 +19,9 @@
 --
 --  AND IT KNOWS THAT THE ANSWER MAY BE CUT: `http.get` keeps **16 384 B** of a
 --  body and a list of sessions is easily longer than that —and the one that is
---  asked through a file can come short for a reason of the card—, o sigui que
---  `arrayPrefix()` és la porta que diu «dona'm els elements que s'han pogut
---  llegir SENCERS i digues si la llista s'ha acabat».
+--  asked through a file can come short for a reason of the card—, so
+--  `arrayPrefix()` is the door that says «give me the elements that could be
+--  read WHOLE and say whether the list has ended».
 -- ============================================================================
 
 local M = {}
@@ -131,7 +131,7 @@ decodeValue = function(text, i)
       if d == "}" then return out, i + 1 end
       if d ~= "," then return nil, "a comma or a closing brace was expected" end
 
-      -- **El blanc que ve després de la coma també es menja aquí** (0.199.1): the array below already did it and this loop
+      -- **The white that comes after the comma is eaten here too** (0.199.1): the array below already did it and this loop
       -- did not, so an answer written with a newline or a space between two members —a server that pretty-prints, a person's
       -- saved answer— was a `a key was expected` in the middle of a good object. Jellyfin answers compact and the bug was
       -- never seen there; the port is not going to keep it.

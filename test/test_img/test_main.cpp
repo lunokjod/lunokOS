@@ -34,7 +34,7 @@ namespace {
 // wrong (docs/30). The plan lives with the tests and not with the demo, because the demo shows one picture
 // per family —each format doing what it is good at— and a test needs them to be the same one.
 const char* const kPlan[] = {
-    // **I el mateix PNG amb les seves files en dos trossos de stream** (0.189.55): a drawing program writes the compressed
+    // **And the same PNG with its rows in two pieces of stream** (0.189.55): a drawing program writes the compressed
     // rows in pieces of 65 536 bytes, and a reader that does not join two `IDAT` that follow each other refuses every
     // picture bigger than that —which is what the splash of the sleep was, docs/30.
     "plan.png", "split.png", "plan.jpg", "plan.bmp", "plan8.bmp", "plan.gif", "plan.ico",
@@ -221,7 +221,7 @@ void test_the_pictures_this_board_does_not_read_say_so(void) {
   TEST_ASSERT_EQUAL(img::kUnsupported, img::read_info(file, size, info));
 }
 
-// **Un BMP comprimit amb RLE és una imatge d'una família que llegim i no una cosa desconeguda** (0.189.6): the format
+// **A BMP compressed with RLE is an image of a family we read and not an unknown thing** (0.189.6): the format
 // allows RLE8 and RLE4 and this reader does not do them —the stream of the format walks a row with its own escapes, which
 // is not the run-length of `lib/rle`— so the answer is `kUnsupported`, and a caller that hears it knows the file is fine
 // and the reader is not (docs/30).
@@ -241,7 +241,7 @@ void test_a_bmp_with_rle_says_it_is_not_read_and_not_that_it_is_unknown(void) {
   };
   img::Info info;
   TEST_ASSERT_EQUAL(img::kUnsupported, img::read_info(rle_bmp, sizeof(rle_bmp), info));
-  // **I el mateix fitxer sense el camp de la compressió és una imatge bona**: the same header with a zero reads, which is
+  // **And the same file without the compression field is a good image**: the same header with a zero reads, which is
   // what makes this a case about the compression and not about the rest of the header.
   static uint8_t plain[sizeof(rle_bmp)];
   memcpy(plain, rle_bmp, sizeof(rle_bmp));

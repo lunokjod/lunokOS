@@ -19,26 +19,26 @@ namespace {
 hal::IPlatform* g_platform = nullptr;
 hal::ILed* g_led = nullptr;
 
-// **El vidre que s'ha apagat sol** (0.190.118): cert vol dir que el negre que hi ha al vidre és d'aquest mòdul i no de ningú més, o sigui que el
-// primer dit només ha d'encendre i no ha de clicar (docs/30, docs/50).
+// **The glass that has switched itself off** (0.190.118): true means that the black there is on the glass is this module's and nobody else's, so the
+// first finger only has to turn it on and must not click (docs/30, docs/50).
 bool g_dimmed = false;
-// **Un llum que espera una pàgina** (0.190.161): the boot says it —a return for an alarm has nobody in front— and it goes down the
+// **A light that waits for a page** (0.190.161): the boot says it —a return for an alarm has nobody in front— and it goes down the
 // moment the board has something to show or a finger arrives (docs/30, docs/60).
 bool g_glass_waits = false;
-// **El vidre que respira amb el cable posat** (0.190.162): the switch of the Battery tab, the charge the gauge reports and the two moments
-// that decide it —when it was last asked and when the breath began—. The breath is the house's own (`EffectKind::kBreath`), o sigui que el
-// gest és el mateix que el de l'arrencada i el de la ràdio en una llum d'estat (docs/30, docs/50).
+// **The glass that breathes with the cable plugged in** (0.190.162): the switch of the Battery tab, the charge the gauge reports and the two moments
+// that decide it —when it was last asked and when the breath began—. The breath is the house's own (`EffectKind::kBreath`), so the
+// gesture is the same as the boot's and the radio's in a status light (docs/30, docs/50).
 bool g_breathe_on_a_cable = false;
 int64_t g_breathe_start = 0;
 int64_t g_cable_asked_ms = -1;
 const int64_t kCableEveryMs = 20000;   // how often the charger is asked, because a register per turn is a bus nobody else can use
-// **I cada quant mentre el vidre respira** (0.190.163, l'amo: *«El breathe ha de parar en quant la placa perdi el cable»*): a breath that goes
-// on for twenty seconds after the cable is out is the board saying a lie, o sigui que mentre el respir dura el carregador es pregunta cada
-// segon i el que costa és una lectura d'un registre i prou (docs/30, docs/50).
+// **And how often while the glass breathes** (0.190.163, the owner: *«The breathe has to stop as soon as the board loses the cable»): a breath that goes
+// on for twenty seconds after the cable is out is the board telling a lie, so while the breath lasts the charger is asked every
+// second and what it costs is one register read and nothing more (docs/30, docs/50).
 const int64_t kCableWhileBreathingMs = 1000;
-// **I el vidre no es toca** (0.190.234): aquest respir és el de la **retroil·luminació** i no el d'un LED, i el seu ritme és el que era —
-// quatre segons, que des de la 0.190.234 ja **no és** el de l'arrencada, que en fa quinze—. El gest és el mateix dibuix i la mida del pany
-// no: el que l'amo ha demanat és el dels leds (docs/30, docs/50).
+// **And the glass is not touched** (0.190.234): this breath is the **backlight**'s and not an LED's, and its rhythm is the one it was —
+// four seconds, which since 0.190.234 is **no longer** the boot's, which does fifteen—. The gesture is the same drawing and the size of the lock
+// is not: what the owner has asked for is the LEDs' (docs/30, docs/50).
 const uint32_t kBreathePeriodMs = 4000;
 
 // ---- the app layer -------------------------------------------------------
@@ -74,26 +74,26 @@ uint8_t g_fade_blue = 0;
 // moment that is happening.
 Effect g_system[kTriggerCount];
 
-// **Les dues cares del Bluetooth** (1.0.2): el blau quiet d'un dispositiu enllaçat i el parpelleig blau mentre passen dades. Es fan una vegada
-// al boot i no a cada frame, com els quatre moments (docs/30).
+// **The two faces of Bluetooth** (1.0.2): the still blue of a linked device and the blue blink while data passes. They are done once
+// at boot and not at every frame, like the four moments (docs/30).
 Effect g_linked;
 Effect g_traffic_light;
 bool g_radio = false;
 int64_t g_radio_start = 0;
 
-// **El Bluetooth, que no és la ràdio del `net`** (1.0.2, l'amo: *«Mentre el bluetooth funcioni a l'atom vull el led blau, si no te cap
-// dispositiu associat vull que el led faci l'efecte fade. Si hi ha dispositiu vull blau fix. I si s'envien dades m'agradaria que
-// parpallejés»*): `g_radio` és el Wi-Fi i el teclat que treballa; això és el Bluetooth, que té **tres** estats i no un. El que el llum
-// recorda d'un torn per l'altre és **l'últim número de dades vist** i fins quan ha de durar el parpelleig: el comptador el porta qui omple
-// el buffer de so, i el llum només mira si es mou (docs/30, docs/50).
+// **Bluetooth, which is not the radio of `net`** (1.0.2, the owner: *«While bluetooth works on the atom I want the blue led, if it has no
+// associated device I want the led to do the fade effect. If there is a device I want fixed blue. And if data is sent I would like it
+// to blink»*): `g_radio` is the Wi-Fi and the keyboard working; this is Bluetooth, which has **three** states and not one. What the light
+// remembers from one turn to the next is **the last data number seen** and how long the blink must last: the counter is kept by whoever fills
+// the sound buffer, and the light only looks at whether it moves (docs/30, docs/50).
 bool g_traffic = false;
 int64_t g_traffic_start = 0;
 int64_t g_traffic_until = 0;
 uint32_t g_traffic_calls = 0;
-// **El llum de repòs** (0.190.106, l'amo: *«Els leds es poden declarar com a "backlight", així el sistema pot identificar quin led usar-lo per
-// il·luminar la pantalla»*): what the board leaves when it has nothing to say. It is black on every board —a light that says nothing is a
-// light off— i en una placa amb retroil·luminació és el nivell que una persona ha triat a la pàgina dels ajustos. The effects and the app
-// keep winning over it while they last, i en acabar-se la llum torna aquí i no al negre (docs/30, docs/50).
+// **The light of rest** (0.190.106, the owner: *«The leds can be declared as "backlight", so the system can identify which led to use it to
+// light the screen»*): what the board leaves when it has nothing to say. It is black on every board —a light that says nothing is a
+// light off— and on a board with a backlight it is the level a person has chosen on the settings page. The effects and the app
+// keep winning over it while they last, and when they end the light comes back here and not to black (docs/30, docs/50).
 uint8_t g_rest_red = 0;
 uint8_t g_rest_green = 0;
 uint8_t g_rest_blue = 0;
@@ -140,13 +140,13 @@ bool g_dirty = false;
 // what the board spends its time on (docs/75).
 const uint32_t kFrameMs = 33;
 
-// **El Bluetooth no es pinta trenta cops per segon** (1.0.2): el respir és de nou mil sis-cents mil·lisegons i el parpelleig de quatre-cents,
-// o sigui que un frame cada cent el pinta igual de bé, i el que cal quan el llum està quiet és **veure si les dades es mouen** i no
-// il·luminar res. Cent és prou fi perquè una dada que arriba es vegi de seguida i prou gros perquè el LED no costi res (docs/30, docs/75).
+// **Bluetooth is not painted thirty times a second** (1.0.2): the breath is nine thousand six hundred milliseconds and the blink four hundred,
+// so a frame every hundred paints it just as well, and what is needed when the light is still is **to see whether the data moves** and not
+// to light anything. A hundred is fine enough for data that arrives to be seen at once and big enough for the LED to cost nothing (docs/30, docs/75).
 const uint32_t kBluetoothFrameMs = 100;
 
-// **Quant dura el parpelleig després de l'última dada** (1.0.2): el so omple un buffer cada vint o quaranta mil·lisegons mentre sona, i
-// quatre-cents és molt més que això —o sigui que el parpelleig no s'apaga entremig d'una cançó— i poc perquè, quan el so s'atura, el llum
+// **How long the blink lasts after the last data** (1.0.2): the sound fills a buffer every twenty or forty milliseconds while it plays, and
+// four hundred is much more than that —so the blink does not go out in the middle of a song— and little so that, when the sound stops, the light
 // torni al blau fix i no es quedi ballant (docs/30, docs/50).
 const uint32_t kTrafficHoldMs = 400;
 const uint32_t kTrafficPeriodMs = 400;
@@ -353,18 +353,18 @@ Effect default_effect(Trigger trigger) {
       e.red2 = 120;
       e.green2 = 180;
       e.blue2 = 255;
-      // **Un respir tres vegades més llarg** (0.190.234, l'amo: *«fes que l'animació dels leds de breath sigui el triple de llarga»*): cinc
-      // segons era el ritme d'una persona asseguda i ara en són quinze, o sigui un cicle de quinze segons per volta i quatre voltes —un minut
-      // d'arrencada—, i el gest és el mateix: el que canvia és el temps que triga a fer-se (docs/30, docs/50).
+      // **A breath three times longer** (0.190.234, the owner: *«make the breath leds animation three times longer»): five
+      // seconds was the rhythm of a person sitting and now it is fifteen, so a cycle of fifteen seconds per turn and four turns —a minute
+      // of boot—, and the gesture is the same: what changes is the time it takes to happen (docs/30, docs/50).
       e.period_ms = 15000;
       e.cycles = 4;
       break;
     case Trigger::kRadio:
-      // **Un respir blau i no un parpelleig** (0.190.182, l'amo: *«mentre el bluetooth estigui actiu al M5Atom, vull que el led sigui blau i amb
-      // la sequencia "breathe", si el bluetooth es para, el led s'apaga»*): the radio working is a **state** and not an event —it lasts as long
+      // **A blue breath and not a blink** (0.190.182, the owner: *«while bluetooth is active on the M5Atom, I want the led to be blue and with
+      // the "breathe" sequence, if the bluetooth stops, the led goes off»*): the radio working is a **state** and not an event —it lasts as long
       // as the keyboard does— and a state that lasts is said with a breath; the blink is for something that has to be noticed, and a light
-      // that blinks for hours is a light nobody looks at any more. **I és el moment de les dues ràdies**: el Wi-Fi i el teclat diuen el mateix
-      // amb el mateix dibuix, perquè el que una persona llegeix és «la ràdio treballa» i no quina de les dues (docs/30, docs/50).
+      // that blinks for hours is a light nobody looks at any more. **And it is the moment of the two radios**: the Wi-Fi and the keyboard say the same
+      // with the same drawing, because what a person reads is «the radio works» and not which of the two (docs/30, docs/50).
       e.kind = EffectKind::kBreathe;
       e.red = 0;
       e.green = 0;
@@ -372,13 +372,13 @@ Effect default_effect(Trigger trigger) {
       e.red2 = 0;
       e.green2 = 55;
       e.blue2 = 170;
-      // **I el de la ràdio, també** (0.190.234): tres mil dos-cents eren vuit segons de cicle amb la corba de desacceleració del respir, i
-      // ara són nou mil sis-cents —el triple— perquè el gest de la casa és un i no dos (docs/30, docs/50).
+      // **And the radio's, too** (0.190.234): three thousand two hundred were eight seconds of cycle with the deceleration curve of the breath, and
+      // now they are nine thousand six hundred —three times— because the gesture of the house is one and not two (docs/30, docs/50).
       e.period_ms = 9600;
       e.cycles = 0;  // as long as the radio is up
-      // **Una mica més que els altres i encara fluix**: aquest llum és l'única cosa que diu que el teclat és engegat —no hi ha pàgina ni
-      // consola que ho digui— i vint de dos-cents cinquanta-cinc no es veu en un LED de debò. Quaranta-vuit és una cinquena part de la
-      // brillantor i continua sent un llum de senyal i no una làmpada (docs/30, docs/75).
+      // **A little more than the others and still dim**: this light is the only thing that says the keyboard is on —there is no page or
+      // console that says it— and twenty out of two hundred and fifty-five cannot be seen on a real LED. Forty-eight is a fifth of the
+      // brightness and it is still a signal light and not a lamp (docs/30, docs/75).
       e.level = 48;
       break;
     case Trigger::kAlarm:
@@ -408,9 +408,9 @@ Effect default_effect(Trigger trigger) {
   return e;
 }
 
-// **El blau de la casa, dues vegades** (1.0.2): el mateix blau que el respir de la ràdio i el mateix nivell, perquè un dispositiu enllaçat i una
-// ràdio que treballa han de ser el mateix llum i no dos blaus que una persona hagi de comparar. `red2/green2/blue2` són el color i no un segon
-// color: el quiet no ha de rampadar enlloc (docs/30).
+// **The blue of the house, twice** (1.0.2): the same blue as the radio's breath and the same level, because a linked device and a
+// radio that works have to be the same light and not two blues a person has to compare. `red2/green2/blue2` are the colour and not a second
+// colour: the quiet must not crawl anywhere (docs/30).
 Effect bluetooth_effect(bool traffic) {
   Effect e;
   e.kind = traffic ? EffectKind::kBlink : EffectKind::kSteady;
@@ -442,8 +442,8 @@ void defaults() {
 // Giving the app its light back is **not** done here: `poll` does it before it paints anything, so
 // the frame of that turn is the app's and not black (docs/30).
 const Effect* system_now(int64_t now, uint32_t& elapsed) {
-  // **En una retroil·luminació el sistema no diu res** (0.190.112): it is one line in the one place that decides whether the board is saying
-  // something, o sigui que cap camí —el moment, el Bluetooth, la ràdio, el respir— no pot saltar-se-la (docs/30, docs/50).
+  // **On a backlight the system says nothing** (0.190.112): it is one line in the one place that decides whether the board is saying
+  // something, so no path —the moment, Bluetooth, the radio, the breath— can skip it (docs/30, docs/50).
   if (g_led != nullptr && g_led->role() == hal::LedRole::kBacklight) return nullptr;
   if (g_has_note) {
     if (now < g_note_end) {
@@ -454,13 +454,13 @@ const Effect* system_now(int64_t now, uint32_t& elapsed) {
       }
     }
   }
-  // **El Bluetooth té tres maneres de dir-se** (1.0.2, l'amo: *«Mentre el bluetooth funcioni a l'atom vull el led blau, si no te cap dispositiu
-  // associat vull que el led faci l'efecte fade. Si hi ha dispositiu vull blau fix. I si s'envien dades m'agradaria que parpallejés»*): sense
-  // ningú a l'altra banda, el respir de sempre; amb un dispositiu, quiet; amb dades passant, parpelleig mentre passen i **després sol** al quiet,
-  // que és el que fa que el parpelleig es torni quiet tot sol quan el so s'atura, i no que s'hi quedi (docs/30, docs/50).
+  // **Bluetooth has three ways of saying itself** (1.0.2, the owner: *«While bluetooth works on the atom I want the blue led, if it has no device
+  // associated I want the led to do the fade effect. If there is a device I want fixed blue. And if data is sent I would like it to blink»*): without
+  // anyone on the other side, the usual breath; with a device, still; with data passing, a blink while it passes and **then alone** to still,
+  // which is what makes the blink go still on its own when the sound stops, and not that it stays there (docs/30, docs/50).
   //
-  // Va **abans** del `g_radio` perquè els dos són la ràdio: si el Wi-Fi també treballa i hi ha un altaveu enllaçat, el que una persona mira és
-  // l'aparell que hi té, no la xarxa que li ha tocat (docs/30).
+  // It goes **before** `g_radio` because the two are the radio: if the Wi-Fi also works and there is a speaker linked, what a person looks at is
+  // the device they have there, not the network they got (docs/30).
   {
     const uint32_t calls = bt::data_calls();
     if (bt::radio_is_working()) {
@@ -478,12 +478,12 @@ const Effect* system_now(int64_t now, uint32_t& elapsed) {
         return &g_traffic_light;
       }
       if (bt::a_peer_is_there()) {
-        elapsed = 0;  // a light that is there has no time, i el quiet no mira el rellotge
+        elapsed = 0;  // a light that is there has no time, and the quiet does not look at the clock
         return &g_linked;
       }
     } else {
-      // **El que ha passat abans d'aquesta connexió no compta**: el comptador de la font de so torna a zero quan el stream es tanca, i un llum que
-      // recorda un número d'una connexió morta parpellegaria un cop a la primera cançó de la següent (docs/30).
+      // **What happened before this connection does not count**: the sound source counter goes back to zero when the stream closes, and a light that
+      // remembers a number from a dead connection would blink once on the first song of the next one (docs/30).
       g_traffic = false;
       g_traffic_calls = calls;
     }
@@ -495,14 +495,14 @@ const Effect* system_now(int64_t now, uint32_t& elapsed) {
       return &e;
     }
   }
-  // **I el Bluetooth és la mateixa ràdio que treballa** (0.190.182): the kernel asks the radio itself instead of the board telling it,
-  // o sigui que el `net` no ha de saber que el teclat existeix ni hi ha dos comptadors que puguin desquadrar-se. **Quan el Bluetooth es para
-  // aquesta capa desapareix i el llum s'apaga sol**, que és exactament el que l'amo ha demanat: cap crida d'apagada, cap color que quedi (docs/30,
+  // **And the Bluetooth is the same radio working** (0.190.182): the kernel asks the radio itself instead of the board telling it,
+  // so the `net` does not have to know that the keyboard exists nor are there two counters that can fall out of step. **When the Bluetooth stops
+  // this layer disappears and the light goes out on its own**, which is exactly what the owner has asked for: no call for a shutdown, no colour left (docs/30,
   // docs/50).
   //
-  // **I els dos costats compten** (0.190.195, l'amo: *«perquè només salta el led de kRadio si està dev on… kRadio ha de saltar amb bt on/off i
-  // prou»*): being a keyboard for somebody and listening to somebody are both the radio working, i el llum no ha de distingir qui dels dos ho
-  // va demanar (docs/30).
+  // **And the two sides count** (0.190.195, the owner: *«because the led of kRadio only jumps if it is dev on… kRadio has to jump with bt on/off and
+  // that is it»*): being a keyboard for somebody and listening to somebody are both the radio working, and the light must not tell which of the two
+  // asked for it (docs/30).
   if (bt::radio_is_working()) {
     const Effect& e = g_system[static_cast<uint32_t>(Trigger::kRadio)];
     if (e.kind != EffectKind::kNone) {
@@ -667,8 +667,8 @@ bool trigger_from_name(const char* name, Trigger& out) {
   return false;
 }
 
-// **El nom del paper de la llum, que el xip de la placa diu** (0.190.106): a board without a light answers `light` and not nothing, perquè
-// una pàgina que pregunta ho fa amb una resposta i no amb un nul (docs/30).
+// **The name of the light's role, which the board's chip says** (0.190.106): a board without a light answers `light` and not nothing, because
+// a page that asks does it with an answer and not with a null (docs/30).
 const char* role_name() { return (g_led != nullptr) ? hal::led_role_name(g_led->role()) : "light"; }
 
 bool boot(hal::IPlatform& platform, bool the_glass_waits) {
@@ -679,8 +679,8 @@ bool boot(hal::IPlatform& platform, bool the_glass_waits) {
   g_breathe_start = 0;
   g_cable_asked_ms = -1;
   if (the_glass_waits) {
-    // **Dit, perquè un vidre fosc que no s'explica és un vidre trencat** (0.190.161, l'amo: *«surt al log l'apagada i l'encesa del
-    // backlight?»*): a wake for an alarm has nobody in front, o sigui que la llum espera una pàgina i la línia ho diu (docs/30, docs/50).
+    // **Said, because a dark glass that is not explained is a broken glass** (0.190.161, the owner: *«does the shutdown and the switch-on of the
+    // backlight come out in the log?»*): a wake for an alarm has nobody in front, so the light waits for a page and the line says so (docs/30, docs/50).
     log_markf("LED", "the glass's light waits: this boot came back for an alarm and has nothing to show yet");
   }
   g_has_colour = false;
@@ -727,7 +727,7 @@ bool boot(hal::IPlatform& platform, bool the_glass_waits) {
     ops.effect_from_name = &op_effect_from_name;
     ops.trigger_name = &op_trigger_name;
     ops.trigger_from_name = &op_trigger_from_name;
-    // **I què és aquesta llum, dit per la placa** (0.190.106): `led.caps().role` i `.backlight` surten d'aquí (docs/30, docs/50).
+    // **And what this light is, said by the board** (0.190.106): `led.caps().role` and `.backlight` come out of here (docs/30, docs/50).
     ops.role = &role_name;
   }
   luabind::set_led_ops(ops);
@@ -736,21 +736,21 @@ bool boot(hal::IPlatform& platform, bool the_glass_waits) {
   // The light starts off: a chip that restarted with a lit light would be saying
   // something the new boot has not decided (docs/50). The white breath of the boot says
   // it on the turn after this one (docs/30).
-  // **I en una retroil·luminació aquesta passa no cal** (0.190.112): the driver of the glass's light is born at zero duty, o sigui que el negre
-  // ja hi és i el que ha de dir el primer frame és el nivell triat i no dues coses (docs/50, docs/75).
+  // **And on a backlight this pass is not needed** (0.190.112): the driver of the glass's light is born at zero duty, so the black
+  // is already there and what the first frame has to say is the chosen level and not two things (docs/50, docs/75).
   if (!is_a_backlight()) {
     // One frame of the wire, the same cost as any other (docs/75).
     meter::Scope scope(meter::kLedShow);
     g_led->fill(0, 0, 0);
     g_led->show();
   }
-  // **I en una retroil·luminació el respir de l'arrencada no es diu** (0.190.112): the light of the glass does not talk, o sigui que el que
-  // hi ha en encendre's és el nivell que una persona ha triat i res més (docs/30, docs/50).
+  // **And on a backlight the breath of the boot is not said** (0.190.112): the light of the glass does not talk, so what there
+  // is when it comes on is the level a person has chosen and nothing more (docs/30, docs/50).
   if (!is_a_backlight()) note(Trigger::kBoot);
-  // **I la llum del vidre, si la placa en té una** (0.190.106): the rest is the level a person chose, so the panel comes up lit when the
-  // switch says so (docs/30, docs/50). **I no s'encén si aquesta arrencada és una alarma** (0.190.161, l'amo: *«Quan es desperta d'un
-  // deepsleep per alarma no s'ha d'encendre el backlight i tornar a dormir»*): the board came back to take a sample and goes down
-  // again, o sigui que un llum que s'encén i s'apaga en dos segons és exactament el parpelleig que una alarma no ha de fer.
+  // **And the light of the glass, if the board has one** (0.190.106): the rest is the level a person chose, so the panel comes up lit when the
+  // switch says so (docs/30, docs/50). **And it does not come on if this boot is an alarm** (0.190.161, the owner: *«When it wakes from a
+  // deepsleep for an alarm the backlight must not come on and go back to sleep»*): the board came back to take a sample and goes down
+  // again, so a light that comes on and goes out in two seconds is exactly the blink that an alarm must not make.
   apply_the_backlight();
   return true;
 }
@@ -777,8 +777,8 @@ bool released() {
 }
 
 void set_state(State state) {
-  // **I la ràdio tampoc no parpelleja en una retroil·luminació** (0.190.112): the blink of the radio is the board saying something, and the
-  // light of the glass says nothing —el que fa és il·luminar el que hi ha pintat— (docs/30, docs/50).
+  // **And the radio does not blink on a backlight either** (0.190.112): the blink of the radio is the board saying something, and the
+  // light of the glass says nothing —what it does is light up what is painted there— (docs/30, docs/50).
   const bool radio = (state == State::kRadio) && g_led != nullptr && g_led->role() != hal::LedRole::kBacklight;
   if (radio && !g_radio) g_radio_start = now_ms();
   g_radio = radio;
@@ -946,11 +946,11 @@ void restore_system_effect(Trigger trigger) {
 
 void note(Trigger trigger) {
   if (g_led == nullptr) return;
-  // **Una llum de fons no diu coses** (0.190.112, l'amo: *«Al iniciar una placa amb led es fa lo del SOS per errors i la respiració... No la
-  // facis en aquesta placa, al declarar-se backlight no es toca a primeres»*). A light the board declares as a **backlight** is the glass's
+  // **A backlight does not say things** (0.190.112, the owner: *«When starting a board with led the SOS for errors and the breathing are done... Do not
+  // do it on this board, when it declares itself backlight it is not touched at first»*). A light the board declares as a **backlight** is the glass's
   // illumination: the breath of the boot and the SOS of a failure are a **language** and this one has no language to speak with —it would
-  // light the whole screen to say something nobody asked to read—. O sigui que cap moment del sistema la toca: ni el respir, ni l'SOS, ni la
-  // ràdio, ni l'alarma. El que sí que la governa és el nivell que una persona tria (*Use backlight*) i, si una app en demana un color, el color
+  // light the whole screen to say something nobody asked to read—. So no moment of the system touches it: neither the breath, nor the SOS, nor the
+  // radio, nor the alarm. What does govern it is the level a person chooses (*Use backlight*) and, if an app asks it for a colour, the colour
   // (docs/30, docs/50).
   if (g_led->role() == hal::LedRole::kBacklight) return;
   if (static_cast<uint32_t>(trigger) >= kTriggerCount) return;
@@ -1009,9 +1009,9 @@ int32_t next_frame_ms() {
   if (g_effect.kind != EffectKind::kNone || g_fading) return static_cast<int32_t>(kFrameMs);
   if (g_has_colour) return g_dirty ? 0 : -1;
   if (g_has_note || g_radio || g_idle || g_breathe_on_a_cable) return static_cast<int32_t>(kFrameMs);
-  // **El Bluetooth es mira, i per això demana torn** (1.0.2): sense això el respir només avançaria quan alguna altra cosa despertés la placa,
-  // o sigui que el fade no es veuria i les dades no es veurien passar. Cent mil·lisegons i no trenta-tres: el que cal aquí és mirar el
-  // comptador, no pintar (docs/30, docs/75).
+  // **The Bluetooth is looked at, and that is why it asks for a turn** (1.0.2): without this the breath would only advance when something else woke the board,
+  // so the fade would not be seen and the data would not be seen going by. A hundred milliseconds and not thirty-three: what is needed here is to look at the
+  // counter, not to paint (docs/30, docs/75).
   if (bt::radio_is_working()) return static_cast<int32_t>(kBluetoothFrameMs);
   return -1;
 }
@@ -1043,22 +1043,22 @@ void restore_saved(int64_t now) {
   g_dirty = true;
 }
 
-// **I el vidre torna on era quan el respir s'acaba** (0.190.164, l'amo: *«Al acabar el breathe, si l'usuari te backlight, anar al seu nivell de
-// llum escollit. Si no, apagues i llestos»*): the level a person chose or black, o sigui que el repòs es torna a calcular i es pinta aquí mateix
-// —el darrer frame del respir és una llum qualsevol i no el que la placa diu quan no diu res— (docs/30, docs/50).
+// **And the glass goes back where it was when the breath ends** (0.190.164, the owner: *«When the breathe ends, if the user has backlight, go to their chosen
+// light level. If not, turn it off and that is it»*): the level a person chose or black, so the rest is worked out again and painted right here
+// —the last frame of the breath is just any light and not what the board says when it says nothing— (docs/30, docs/50).
 bool no_one_is_talking();  // the app's colour, an effect, a fade, a note, the radio or a moment keep the light
 
 void back_to_the_rest() {
   apply_the_backlight();
-  // **I si l'app té la llum, no se li treu**: the breath was the system talking and it has stopped, o sigui que el que mana és el que hi havia
-  // abans del cable i el repòs només s'hi posa quan no hi ha ningú més (docs/30).
+  // **And if the app has the light, it is not taken from it**: the breath was the system talking and it has stopped, so what governs is what there was
+  // before the cable and the rest only comes in when there is nobody else (docs/30).
   if (!no_one_is_talking()) return;
   paint(g_rest_red, g_rest_green, g_rest_blue, -1);
 }
 
-// **El cable, preguntat pel seu compte** (0.190.162): only on a board whose light is the glass's, with the switch on **i amb el vidre il·luminat**,
-// o sigui que una placa sense retroil·luminació no toca el bus per res, un commutador apagat tampoc i un vidre que la persona ha deixat a zero encara
-// menys: un respir que encén el que ella ha apagat és el sistema fent el contrari del que li han dit (docs/30, docs/50).
+// **The cable, asked on its own account** (0.190.162): only on a board whose light is the glass's, with the switch on **and with the glass lit**,
+// so a board with no backlight does not touch the bus for nothing, a switch that is off neither and a glass a person has left at zero even
+// less: a breath that lights what she has turned off is the system doing the opposite of what it has been told (docs/30, docs/50).
 void ask_the_cable(int64_t now) {
   if (!is_a_backlight() || !cfg::breathe_while_charging() || !cfg::backlight()) {
     if (g_breathe_on_a_cable) {
@@ -1069,8 +1069,8 @@ void ask_the_cable(int64_t now) {
     }
     return;
   }
-  // **Un vidre que espera una pàgina no respira**: the alarm woke the board and there is nothing to show, o sigui que el cable espera que el
-  // vidre sigui el de la persona (docs/30, docs/60).
+  // **A glass that waits for a page does not breathe**: the alarm woke the board and there is nothing to show, so the cable waits for the
+  // glass to be the person's (docs/30, docs/60).
   if (g_glass_waits || g_dimmed) return;
   const int64_t every = g_breathe_on_a_cable ? kCableWhileBreathingMs : kCableEveryMs;
   if (g_cable_asked_ms >= 0 && (now - g_cable_asked_ms) < every) return;
@@ -1085,20 +1085,20 @@ void ask_the_cable(int64_t now) {
   g_breathe_start = now;
   g_dirty = true;
   log_markf("LED", on_a_cable ? "the glass breathes: the cell is on a cable" : "the glass stops breathing: no current into the cell");
-  // **I el nivell torna de seguida**: sinó el vidre es quedaria amb el mig del respir, que no és ni el nivell ni el negre (docs/30).
+  // **And the level comes back at once**: otherwise the glass would stay at the middle of the breath, which is neither the level nor the black (docs/30).
   if (!on_a_cable) back_to_the_rest();
 }
 
 void poll() {
   if (g_led == nullptr) return;
-  // **I el llum del vidre, que s'apaga sol** (0.190.118): the check is a comparison and it only paints on the turn it changes, o sigui que
-  // el preu de tenir-ho encès és una resta per torn i dos fotogrames per minut (docs/30, docs/50).
-  // **Qui pregunta pel cable, i cada quant** (0.190.162): a register of the charger is a call on the bus the touch panel and the clock also
-  // use, o sigui que es pregunta cada vint segons i no a cada torn; la resposta només pinta el torn que canvia (docs/30, docs/50).
+  // **And the light of the glass, which goes out on its own** (0.190.118): the check is a comparison and it only paints on the turn it changes, so
+  // the price of having it on is a subtraction per turn and two frames per minute (docs/30, docs/50).
+  // **Who asks about the cable, and how often** (0.190.162): a register of the charger is a call on the bus the touch panel and the clock also
+  // use, so it is asked every twenty seconds and not on every turn; the answer only paints the turn that changes (docs/30, docs/50).
   ask_the_cable(now_ms());
   dim_when_idle();
-  // **Mentre el negre és meu, cap altra cosa pinta** (0.190.118): the turn leaves without touching the glass, i el torn que hi hagi una
-  // pàgina que anima, un efecte o una nota el desfà `dim_when_idle` abans d'arribar aquí (docs/30, docs/50).
+  // **While the black is mine, nothing else paints** (0.190.118): the turn leaves without touching the glass, and the turn on which there is a
+  // page that animates, an effect or a note, `dim_when_idle` undoes it before getting here (docs/30, docs/50).
   if (g_dimmed) return;
   const int64_t now = now_ms();
 
@@ -1159,9 +1159,9 @@ void poll() {
     return;
   }
 
-  // **I el cable, que el fa respirar** (0.190.162, l'amo: *«vull el efecte "breathe" al backight fins que deixa de carregar»*): the light of the
-  // glass goes up and down while the charger says there is current into the cell, amb el nivell que la persona va triar, i s'atura quan el
-  // cable marxa o la cel·la diu que ja està plena —el carregador posa el seu estat a `done` i el respir s'acaba igual— (docs/30, docs/50).
+  // **And the cable, which makes it breathe** (0.190.162, the owner: *«I want the "breathe" effect on the backlight until it stops charging»*): the light of the
+  // glass goes up and down while the charger says there is current into the cell, with the level the person chose, and it stops when the
+  // cable goes away or the cell says it is full already —the charger puts its state at `done` and the breath ends anyway— (docs/30, docs/50).
   if (g_breathe_on_a_cable) {
     Effect breath;
     breath.kind = EffectKind::kBreathe;
@@ -1192,19 +1192,19 @@ void poll() {
   paint(scale(r, level), scale(g, level), scale(b, level), e->pixel);
 }
 
-// **Què és la llum d'aquesta placa, i què ha de fer el repòs** (0.190.106): the board answers the role and the setting answers the level; a
+// **What this board's light is, and what the rest has to do** (0.190.106): the board answers the role and the setting answers the level; a
 // board whose light is a light of the board never comes through here and keeps its black (docs/30, docs/50).
 bool is_a_backlight() { return g_led != nullptr && g_led->role() == hal::LedRole::kBacklight; }
 
-// **Un minut de quietud, i la llum baixa** (0.190.118): the second is the system's and the switch is the person's. The quietness is
-// `power::quiet_ms()` —el comptador únic d'aquesta casa, el mateix que fa saltar el bloqueig i el son—, o sigui que **qualsevol** cosa que
-// compti com una persona (un dit, una tecla, un byte de consola) torna a encendre el vidre sense haver-hi de dir res més (docs/30, docs/60).
+// **A minute of quiet, and the light goes down** (0.190.118): the second is the system's and the switch is the person's. The quietness is
+// `power::quiet_ms()` —the single counter of this house, the same one that makes the lock and the sleep jump—, so **anything** that
+// counts as a person (a finger, a key, a byte of the console) lights the glass again without having to say anything else (docs/30, docs/60).
 const int64_t kDimAfterMs = 60000;
 
 bool is_dimmed() { return g_dimmed; }
 
-// **Un vidre que espera no és un vidre encès**: the panel is dark because this boot has nothing to show yet and not because the
-// quiet took the light, i el tacte del panell no ha de córrer per un vidre que no il·lumina res (docs/30, docs/50).
+// **A glass that waits is not a glass that is lit**: the panel is dark because this boot has nothing to show yet and not because the
+// quiet took the light, and the touch of the panel must not run over a glass that lights nothing (docs/30, docs/50).
 bool glass_is_lit() {
   return is_a_backlight() && cfg::backlight() && cfg::backlight_level() > 0 && !g_dimmed && !g_glass_waits;
 }
@@ -1214,22 +1214,22 @@ bool the_glass_waits() { return g_glass_waits; }
 void the_glass_is_wanted() {
   if (!g_glass_waits) return;
   g_glass_waits = false;
-  // **I la quietud no té res a dir aquí**: the light was waiting and not dimmed, o sigui que el negre del comptador tampoc no hi és
-  // (un comptador que hi fos voldria dir que la placa s'ha estat un minut amb una pàgina i ningú, i aleshores el que mana és ell).
+  // **And the quiet has nothing to say here**: the light was waiting and not dimmed, so the black of the counter is not there either
+  // (a counter that was there would mean the board has been a minute with a page and nobody, and then it is the one that governs).
   g_dimmed = false;
   apply_the_backlight();
   log_markf("LED", "the glass's light is back at %u: the board has a page to show",
             static_cast<unsigned>(g_rest_red));
 }
 
-// **El negre passa pel comptable del que s'ha pintat** (0.190.122, l'amo: *«No veig que el backlight es recuperi al tornar a tocar la pantalla»*).
-// Això pintava el negre pel darrere —`fill` i `show` a pèl— i deixava `g_shown` dient el nivell d'abans: en tornar, `paint` veia el mateix color que
-// creia que hi havia, no veia res a fer i **no encenia res**, fins que una altra cosa del sistema posava el flamenc de brut —i això és el que trigava—.
-// El nivell triat continua sense tocar-se: el que es pinta és un zero que el comptable apunta (docs/30, docs/75).
+// **The black goes through the bookkeeper of what has been painted** (0.190.122, the owner: *«I do not see the backlight come back when I touch the screen again»*).
+// This painted the black behind its back —`fill` and `show` bare— and left `g_shown` saying the level of before: on coming back, `paint` saw the same colour it
+// thought was there, saw nothing to do and **lit nothing**, until something else of the system put the dirty flag —and that is what took so long—.
+// The chosen level is still not touched: what is painted is a zero that the bookkeeper notes down (docs/30, docs/75).
 void paint_the_dark() { paint(0, 0, 0, -1); }
 
-// **La llum és meva només quan ningú no la vol** (0.190.106): an app's colour, an effect, a fade, a note, the radio or a moment of the system
-// keep the light, i el que fa això és apartar-se'n —i deixar-la com era— fins que tornin a manar ells (docs/30).
+// **The light is mine only when nobody wants it** (0.190.106): an app's colour, an effect, a fade, a note, the radio or a moment of the system
+// keep the light, and what this does is step aside —and leave it as it was— until they govern again (docs/30).
 bool no_one_is_talking() {
   return !g_has_colour && g_effect.kind == EffectKind::kNone && !g_fading && !g_has_note && !g_radio && !g_idle;
 }
@@ -1238,38 +1238,38 @@ void dim_when_idle() {
   if (g_led == nullptr) return;
   const bool it_is_mine = is_a_backlight() && cfg::backlight();
   const int64_t quiet = power::quiet_ms();
-  // **I el cable no mana sobre el comptador** (0.190.272, l'amo: *«Tampoc sembla que els temporitzadors d'apagar backlight …
-  // quan hi ha inactivitat»*): el respir era una segona condició que el comptador no podia guanyar mai, i en una placa que sap
-  // dir que carrega —aquesta, amb el BQ25896— volia dir que **el vidre no s'apagava mai** mentre el cable fos a dins. A la M5Paper
-  // no es veia perquè el seu `battery()` no pot dir si carrega i respon sempre que no. El respir és una cosa que la placa diu
-  // mentre algú és a prop i el negre és la resposta a una hora sense ningú: **la quietud guanya**, i el respir es para quan el
-  // negre arriba i torna quan el vidre s'encén (docs/30, docs/50).
+  // **And the cable does not govern the counter** (0.190.272, the owner: *«It does not look like the backlight switch-off timers either …
+  // when there is inactivity»*): the breath was a second condition the counter could never win, and on a board that knows how to
+  // say it is charging —this one, with the BQ25896— it meant that **the glass never went out** while the cable was in. On the M5Paper
+  // it was not seen because its `battery()` cannot say whether it is charging and always answers that it is not. The breath is something the board says
+  // while somebody is near and the black is the answer to an hour with nobody: **the quiet wins**, and the breath stops when the
+  // black comes and comes back when the glass is lit (docs/30, docs/50).
   const bool dark = it_is_mine && cfg::dim_when_idle() && no_one_is_talking() && quiet >= kDimAfterMs;
   if (dark == g_dimmed) return;
   g_dimmed = dark;
   if (g_dimmed) {
     paint_the_dark();
-    // **I el respir s'atura amb el negre**: si seguís encès, el fotograma següent tornaria a encendre el vidre i, a més, el nucli
-    // veuria una llum que anima i no deixaria la placa adormir-se per inactivitat (`led::animating`). Es torna a preguntar quan la
-    // llum torna, perquè `ask_the_cable` no mira res mentre el vidre és fosc (docs/30, docs/50).
+    // **And the breath stops with the black**: if it stayed on, the next frame would light the glass again and, on top of that, the kernel
+    // would see a light that animates and would not let the board go to sleep through inactivity (`led::animating`). It is asked again when the
+    // light comes back, because `ask_the_cable` looks at nothing while the glass is dark (docs/30, docs/50).
     if (g_breathe_on_a_cable) {
       g_breathe_on_a_cable = false;
       g_cable_asked_ms = -1;
       log_markf("LED", "the glass stops breathing: the quiet took the light");
     }
-    // **L'apagada, dita** (0.190.122): és la resposta a «surt al log l'apagada i l'encesa del backlight?» —no hi sortia— i el número que fa falta per
-    // saber si el minut és el que una persona creu. Com les línies dels ajustos, és una marca i no una traça: no la filtra el nivell (docs/30, docs/75).
+    // **The shutdown, said** (0.190.122): it is the answer to «does the shutdown and the switch-on of the backlight come out in the log?» —it did not— and the number needed to
+    // know whether the minute is what a person believes. Like the lines of the settings, it is a mark and not a trace: the level does not filter it (docs/30, docs/75).
     log_markf("LED", "the glass's light is out: %lld s with nobody on the board", static_cast<long long>(quiet / 1000));
     return;
   }
-  // **Tornar a encendre és tornar al nivell que la persona va triar**, que el negre no havia tocat (docs/30).
+  // **Lighting it again is going back to the level the person chose**, which the black had not touched (docs/30).
   apply_the_backlight();
   log_markf("LED", "the glass's light is back at %u: the board is in use again", static_cast<unsigned>(g_rest_red));
 }
 
 bool wake_the_light() {
-  // **Un vidre que espera s'encén amb el primer dit i el dit no prem res** (0.190.161): the same rule as the glass the quiet took,
-  // perquè la persona que arriba a una placa que s'ha despertat per una alarma es troba el mateix vidre fosc (docs/30, docs/50).
+  // **A glass that waits comes on with the first finger and the finger presses nothing** (0.190.161): the same rule as the glass the quiet took,
+  // because the person who arrives at a board that has woken for an alarm finds the same dark glass (docs/30, docs/50).
   if (g_glass_waits) {
     the_glass_is_wanted();
     return true;
@@ -1277,23 +1277,23 @@ bool wake_the_light() {
   if (!g_dimmed) return false;
   g_dimmed = false;
   apply_the_backlight();
-  // **I el dit que l'ha encès, dit**: la línia d'abans diu l'hora de l'apagada i aquesta el que l'ha desfeta, que és el parell que es busca quan
-  // una persona diu que la llum no torna (docs/30, docs/50).
+  // **And the finger that has lit it, said**: the line before says the time of the shutdown and this one what has undone it, which is the pair that is looked for when
+  // a person says the light does not come back (docs/30, docs/50).
   log_markf("LED", "the glass's light is back at %u: a finger on the glass", static_cast<unsigned>(g_rest_red));
   return true;
 }
 
 void apply_the_backlight() {
   if (g_led == nullptr) return;
-  // **I una llum d'estat no s'encén per un ajust que no és seu**: a board that has a light and no backlight keeps the black of always, i el
-  // commutador de la pàgina no li fa res (0.190.17, docs/30).
+  // **And a status light does not come on for a setting that is not its own**: a board that has a light and no backlight keeps the black of always, and the
+  // switch of the page does nothing to it (0.190.17, docs/30).
   const uint8_t level =
       (is_a_backlight() && cfg::backlight() && !g_glass_waits) ? cfg::backlight_level() : 0;
   g_rest_red = level;
   g_rest_green = level;
   g_rest_blue = level;
-  // **Si el llum ja diu una altra cosa, no se li treu** (0.190.106): an effect that is playing, a moment of the system, a fade or a colour an
-  // app has taken keep the light; the new rest is what it goes back to, i el proper `poll` la hi deixa (docs/30).
+  // **If the light already says something else, it is not taken from it** (0.190.106): an effect that is playing, a moment of the system, a fade or a colour an
+  // app has taken keep the light; the new rest is what it goes back to, and the next `poll` puts it there (docs/30).
   const bool silent = !g_has_colour && g_effect.kind == EffectKind::kNone && !g_fading && !g_has_note && !g_radio && !g_idle;
   if (!silent) {
     g_dirty = true;

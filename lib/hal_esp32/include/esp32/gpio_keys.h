@@ -23,10 +23,10 @@ struct KeySpot {
   uint32_t group;
 };
 
-// **Una tecla que no és un pin del xip** (0.190.98): a board may wire a button to something that is not a GPIO —the T5 E-Paper S3
+// **A key that is not a pin of the chip** (0.190.98): a board may wire a button to something that is not a GPIO —the T5 E-Paper S3
 // Pro's own function button hangs from a PCA9535 over I²C—, and the debounce, the "a reading that does not hold is not a press"
 // and the place on the case are the same for both. The reader answers «is it pressed now»; it may be asked several times in one
-// turn, o sigui que qui el dona ha de portar la seva pròpia memòria si preguntar-li costa (docs/50).
+// turn, so whoever gives it has to carry its own memory if asking it costs (docs/50).
 struct KeyElsewhere {
   Face face;
   Spot spot;
@@ -45,7 +45,7 @@ class GpioKeys : public IInput {
   // is a constant of the board library.
   GpioKeys(const KeySpot* table, uint32_t count, uint32_t debounce_ms = 10);
 
-  // **I les que no són pins, després de la taula** (0.190.98): the order is the table's first and the others after it, so a board
+  // **And the ones that are not pins, after the table** (0.190.98): the order is the table's first and the others after it, so a board
   // that adds one keeps the numbers of the keys it already had (docs/50).
   bool add(const KeyElsewhere& key);
 

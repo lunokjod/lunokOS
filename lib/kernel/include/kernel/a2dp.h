@@ -1,8 +1,8 @@
-// **El servei d'A2DP del nucli** (0.200.75): el que una app pot demanar de la ràdio que envia so, i el que el sistema li dona.
+// **The kernel's A2DP service** (0.200.75): what an app may ask of the radio that sends sound, and what the system gives it.
 //
-// És prim a propòsit —el xip i la pila són del HAL i la política de quin to sona és de l'app— i té una feina que no és del driver:
-// **no deixar l'altaveu sonant quan l'app que el va fer sonar ja no hi és**. Una ràdio que envia xiu-xius a un saló buit és pitjor
-// que una ràdio encesa, i el torn del nucli ho atura (docs/30, docs/50).
+// It is thin on purpose —the chip and the stack are the HAL's and the policy of which tone sounds is the app's— and it has one job the driver does not:
+// **not leaving the speaker sounding when the app that made it sound is no longer there**. A radio sending whistles to an empty room is worse
+// than a radio that is on, and the kernel's turn stops it (docs/30, docs/50).
 #ifndef LUNOK_KERNEL_A2DP_H
 #define LUNOK_KERNEL_A2DP_H
 
@@ -13,28 +13,28 @@
 namespace kernel {
 namespace a2dp {
 
-// Installs what Lua may ask for. False on a board with no source, i llavors la taula `a2dp` no existeix i una app ho pot
-// preguntar sense demanar perdó (docs/30, docs/50).
+// Installs what Lua may ask for. False on a board with no source, and then the `a2dp` table does not exist and an app can
+// ask about it without having to apologise (docs/30, docs/50).
 bool boot(hal::IPlatform& platform);
 
-// Si aquesta placa porta la font de so.
+// Whether this board carries the sound source.
 bool available();
 
-// **Si la ràdio d'aquesta banda és aquesta i no el teclat** (0.200.75): the same chip is compiled with two radios, i aquesta és la pregunta
-// que fa el commutador dels ajustos, la segona oportunitat d'un reinici en silenci i el `bt` del prompt (docs/30, docs/50).
+// **Whether this board's radio is this one and not the keyboard** (0.200.75): the same chip is compiled with two radios, and this is the question
+// the settings switch asks, the second chance of a silent reboot and the `bt` of the prompt (docs/30, docs/50).
 bool is_the_bluetooth_radio();
 
-// **Si el que va refusar l'últim `start` va ser la memòria** (0.200.75): el que separa una placa que ha d'arrencar de nou d'una ràdio amb
-// una averia (docs/50, docs/75).
+// **Whether it was memory that refused the last `start`** (0.200.75): what tells apart a board that has to boot again from a radio with
+// a fault (docs/50, docs/75).
 bool last_refusal_was_memory();
-// **Quants cops la pila ha demanat mostres** (1.0.2): el que el llum de la placa llegeix per parpellejar mentre sona (docs/30, docs/50).
+// **How many times the stack has asked for samples** (1.0.2): what the board's light reads to blink while it sounds (docs/30, docs/50).
 uint32_t fed_calls();
 
-// **El repòs quan l'app que el va fer sonar ja no hi és**: the tone goes off and the link is left as it was —the speaker keeps
+// **The rest when the app that made it sound is no longer there**: the tone goes off and the link is left as it was —the speaker keeps
 // being paired, which is what a person expects— (docs/30, docs/50).
 void poll();
 
-// Les portes que el pont fa servir, amb el seu mesurador quan en tenen un.
+// The doors the bridge uses, with their meter when they have one.
 bool start(const char* name);
 void stop();
 bool is_on();
@@ -51,12 +51,12 @@ const char* peer_address();
 const char* state();
 bool tone(uint32_t hz, uint32_t ms);
 void silence();
-// **Una melodia, que camina la tasca del so** (0.200.77): the list is copied by the driver and the call returns at once, o sigui que el
-// prompt no s'espera vuit segons (docs/30, docs/50).
+// **A tune, which the sound task walks** (0.200.77): the list is copied by the driver and the call returns at once, so the
+// prompt does not wait eight seconds (docs/30, docs/50).
 bool tune(const hal::A2dpStep* steps, uint8_t count);
 bool tune_playing();
-// **El volum, en tants per cent** (0.200.80): desat al magatzem com el commutador del Bluetooth, perquè és una decisió de la persona i no
-// un número del driver. El que el driver refusa no es desa (docs/30, docs/50).
+// **The volume, in percent** (0.200.80): kept in the store like the Bluetooth switch, because it is a decision of the person and not
+// a number of the driver. What the driver refuses is not saved (docs/30, docs/50).
 uint8_t volume();
 bool set_volume(uint8_t percent);
 bool tone_playing();

@@ -21,22 +21,22 @@ namespace bar {
 // The rows the system keeps at the top of the glass. Everything an app can draw starts below them.
 uint16_t height();
 
-// **The rows the system keeps at the bottom** (0.190.287, l'amo: *«Afegirem unaltra barra de sistema a baix. Això fará la vista de les
-// aplicacions una mica mes petita»*). Vint files blanques amb la línia a sobre, i la vista de l'app s'acaba dos mil·límetres més amunt:
-// són del sistema i no de ningú, perquè el dit que hi cau no arribi a la pàgina (el botó fals de sota el vidre hi fa males passades) i
-// perquè el dia que hi hagi un segon panell lliscant, el gest de pujar es llegeixi aquí i no a l'app (docs/30, docs/50). Zero quan la
-// barra no és a la pàgina, que és el cas d'una app que ha demanat el vidre sencer.
+// **The rows the system keeps at the bottom** (0.190.287, the owner: *«We will add another system bar at the bottom. This will make the apps'
+// view a bit smaller»*). Twenty white rows with the line above them, and the app's view ends two millimetres further up:
+// they belong to the system and to nobody, so that the finger that falls there does not reach the page (the false button below the glass plays nasty tricks) and
+// so that the day there is a second sliding panel, the gesture of going up is read here and not by the app (docs/30, docs/50). Zero when the
+// bar is not on the page, which is the case of an app that has asked for the whole glass.
 uint16_t bottom_height();
 
-// **Les files de la franja quan la barra hi és, i tant si ara s'hi veu com si no** (0.192.28): `bottom_height` respon «què
-// ocupa la franja ara», i el que la vista vol saber quan es fa de nou és «què ocuparà quan la barra hi sigui» —la tornada
-// d'una pàgina de vidre sencer es fa amb la barra encara amagada, i preguntar-ho llavors donava zero i la vista es quedava
-// vint files que són del sistema— (docs/30, docs/50).
+// **The rows of the strip when the bar is there, whether it can be seen now or not** (0.192.28): `bottom_height` answers "what
+// the strip takes now", and what the view wants to know when it is made again is "what it will take when the bar is there" —the return
+// of a whole-glass page is done with the bar still hidden, and asking it then gave zero and the view was left with
+// twenty rows that belong to the system— (docs/30, docs/50).
 uint16_t strip_rows();
 
-// **La franja d'una demostració** (0.189.57): les cinc icones enceses alhora —el ventall, la runa, la marca del port, el
-// rellotge de sorra i el despertador— perquè es pugui mirar la barra sencera d'un cop. Només l'emulador la posa, amb `--signs`;
-// a la placa no hi ha res que la posi a cert i les icones diuen el que passa de debò (docs/50, docs/85).
+// **The strip of a demonstration** (0.189.57): the five icons lit at the same time —the fan, the rune, the mark of the port, the
+// hourglass and the alarm clock— so that the whole bar can be looked at in one go. Only the emulator sets it, with `--signs`;
+// on the board there is nothing that sets it for certain and the icons say what really happens (docs/50, docs/85).
 void demo(bool on);
 
 // Makes the bar and paints it once, white. Needs the panel: `display::boot` goes first (docs/50).
@@ -47,9 +47,9 @@ bool boot(hal::IPlatform& platform);
 // even read (0.179.27).
 void title(const char* text);
 
-// **El nom que la franja té a la mà** (0.200.71): the title the bar is holding, which is the one its next paint draws —and the one the
-// glass is showing when the flag is down—. És la porta del nucli (una pàgina que fa un pas a un costat per una finestra conserva el seu
-// nom) i la d'una prova; una app té `sys.title` i no això (docs/30, docs/60).
+// **The name the strip is holding** (0.200.71): the title the bar is holding, which is the one its next paint draws —and the one the
+// glass is showing when the flag is down—. It is the kernel's door (a page that steps aside for a window keeps its
+// name) and a test's; an app has `sys.title` and not this (docs/30, docs/60).
 const char* the_title();
 
 // **Whether the strip is on the glass at all** (0.136.0): an app that asked for the whole glass has it away, and the
@@ -61,7 +61,7 @@ bool visible();
 // The glass changed under the bar —a turn, a new size—: paint the strip again whole (docs/50).
 void refresh();
 
-// **Lo que la barra deu, ara i no al final del torn** (0.179.27): `title()` and `refresh()` only raise a flag, and the
+// **What the bar owes, now and not at the end of the turn** (0.179.27): `title()` and `refresh()` only raise a flag, and the
 // strip is painted by `poll()` —which the kernel calls **after** the app's turn—, so the title of a start used to reach
 // the glass after the app's first page and after the whole of the start (`malloc`, the read, the machine and the
 // compile). This paints it where it was asked for. It reads nothing: the hour and the charge are the last ones the

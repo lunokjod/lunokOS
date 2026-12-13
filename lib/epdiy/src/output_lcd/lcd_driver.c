@@ -567,12 +567,12 @@ void epd_lcd_init(const LcdEpdConfig_t* config, int display_width, int display_h
     esp_err_t ret = ESP_OK;
     assign_lcd_parameters_from_config(config, display_width, display_height);
 
-    // **CANVI LOCAL de lunokOS (0.190.84)**: aquí hi havia una segona crida a `check_cache_configuration()`, i la primera ja la fa
-    // `assign_lcd_parameters_from_config()` unes línies més amunt. Com que la funció **divideix el rellotge per dos cada cop que es
-    // crida**, el panell s'inicialitzava a la meitat del que tocava i després a la meitat d'això: 20 MHz → 10 → **5**, amb el log dient
-    // dues vegades «Reducing the pixel clock». Amb les dues crides, cada fila costava quatre vegades el que havia de costar i una
-    // finestra de 48x540 es pagava en 1661 ms. Es treu la duplicada i prou; la política de la llibreria (baixar el rellotge quan la
-    // línia de cau de 64 bytes) queda exactament com era (docs/50).
+    // **LOCAL CHANGE of lunokOS (0.190.84)**: here there was a second call to `check_cache_configuration()`, and the first one is already made by
+    // `assign_lcd_parameters_from_config()` a few lines above. Since the function **halves the clock every time it is
+    // called**, the panel was initialised at half of what it should be and then at half of that: 20 MHz → 10 → **5**, with the log saying
+    // «Reducing the pixel clock» twice. With the two calls, every row cost four times what it had to cost and a
+    // window of 48x540 was paid in 1661 ms. The duplicate is taken out and that is it; the policy of the library (taking the clock down when the
+    // cache line is 64 bytes) stays exactly as it was (docs/50).
     // check_cache_configuration();
 
     ret = allocate_lcd_buffers();
@@ -615,8 +615,8 @@ void epd_lcd_deinit() {
     ESP_LOGI(TAG, "LCD deinitialized.");
 }
 
-// **CANVI LOCAL de lunokOS (0.190.84)**: el rellotge que el driver té de debò, perquè el sistema el pugui dir en lloc d'endevinar-lo
-// (el de la configuració pot haver estat dividit per dos abans d'arribar aquí).
+// **LOCAL CHANGE of lunokOS (0.190.84)**: the clock the driver really has, so that the system can say it instead of guessing it
+// (the one of the configuration may have been divided by two before arriving here).
 int epd_lcd_pixel_clock_MHz() { return (int)(lcd.config.pixel_clock / 1000 / 1000); }
 
 void epd_lcd_set_pixel_clock_MHz(int frequency) {
@@ -625,7 +625,7 @@ void epd_lcd_set_pixel_clock_MHz(int frequency) {
     // set pclk
     int flags = 0;
     uint32_t freq = lcd_hal_cal_pclk_freq(&lcd.hal, 240000000, lcd.config.pixel_clock, flags);
-    // **`freq` és `uint32_t` i el format deia `%d`** (0.190.90, canvi local nostre): la IDF 5 mira els formats i la 4.4 d'Arduino no.
+    // **`freq` is `uint32_t` and the format said `%d`** (0.190.90, a local change of ours): IDF 5 looks at the formats and the Arduino 4.4 does not.
     ESP_LOGI(TAG, "pclk freq: %lu Hz", (unsigned long)freq);
     lcd.line_length_us =
         (lcd.lcd_res_h + lcd.config.le_high_time + lcd.config.line_front_porch - 1) * 1000000 /

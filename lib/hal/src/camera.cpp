@@ -1,4 +1,4 @@
-// **El vocabulari de la càmera, una vegada** (1.1.0): the words a URL carries and the words `camera.set` takes are the same
+// **The vocabulary of the camera, once** (1.1.0): the words a URL carries and the words `camera.set` takes are the same
 // words, and this is the only place they are written down (docs/30, docs/47).
 #include "hal/camera.h"
 
@@ -32,9 +32,9 @@ struct KnobEntry {
   int32_t high;
 };
 
-// **El rang de cada comandament és el que el driver accepta** (el `set_*` de `sensor_t` de l'esp32-camera i les taules del
-// full de la OV3660): el que aquí diu `low`/`high` és el que `/control/` deixa escriure, i **l'última paraula és del sensor**,
-// perquè `camera_set` contesta que no si el xip refusa el número (docs/47, docs/50).
+// **The range of each knob is the one the driver accepts** (the `set_*` of `sensor_t` of the esp32-camera and the tables of the
+// sheet of the OV3660): what `low`/`high` says here is what `/control/` lets be written, and **the last word is the sensor's**,
+// because `camera_set` answers no if the chip refuses the number (docs/47, docs/50).
 const KnobEntry kKnobs[] = {
     {CameraKnob::kQuality, "quality", 0, 63},
     {CameraKnob::kBrightness, "brightness", -2, 2},

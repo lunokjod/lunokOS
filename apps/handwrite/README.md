@@ -19,8 +19,14 @@ There is no *Learn* / *Test* button:
 - a letter with enough examples is **tested**: the band recognises, the reading lands in a one-pixel field that sits
   outside the page, and the page compares it with the letter it asked for.
 
-When a letter is failed it goes back into the queue a little behind, so what costs more is practised more. The queue is
-the whole alphabet and it is filled again when it runs out.
+When a letter is failed it goes back into the queue a little behind, so what costs more is practised more. **The queue is the
+whole alphabet ordered by need** (1.1.84, the owner: *«it always repeats from a to z; it should reinforce the ones it does not
+detect well. Change the order of the letters by need of samples»*): the letters with samples still missing come first, then the
+ones the model has failed —a wrong reading, a `next`, a letter left after `kTries`, a drawing it did not read—, and the alphabet
+only decides a tie. It is filled again when it runs out and **the order is asked again before every letter**, because the model
+changes while the page lives; the log says it with the need of each of the next four (`handwrite: the order is b(3) c(3) …`), so
+with a model that knows nothing yet —every letter at `3`— the first round is the alphabet, which is the only order a page without
+information can have.
 
 ## Reading without writing
 
@@ -43,7 +49,8 @@ example of what the person meant — the detector's misses pay for themselves.
 
 The page had no way of saying *that was not the letter*, and the drawing was the only thing a person could do. The band is
 the page's paper, so the page says `kb.keep = true`: a finger on one of its own keys does not take the band down, the page
-puts it back if something else did (`on_resize`), and —since the system pauses an app while the band is up— `keep` is also
+puts it back if something else did (`on_resize`) —but not on the way out: the resize of the goodbye is the band leaving, and a
+band raised by a page that is not there is a keyboard over the page that comes next—, and —since the system pauses an app while the band is up— `keep` is also
 what lets this page keep its loop running: it is how it reads `kb:ink()` and counts the examples.
 
 The new letter is painted where it changes (`go_on`) and not from the loop, because the loop may get to it a turn later,
@@ -75,6 +82,7 @@ rest itself. This page is never done with the keyboard, so it answers yes and do
 
 ## What it needs
 
-`cfg keyboard handwrite`: with any other keyboard of the software the page says so and does nothing, because there is no
-band of the hand to teach. The model lives in `/data/handwrite/letters` and belongs to the keyboard, so what this page
+`cfg keyboard handwrite`: with any other keyboard of the software there is no band of the hand to draw on, so the page
+does not draw the game — it draws the name of the keyboard it found and the command that fixes it, and stays there. A
+page that closes itself when it cannot work is a page a person reports as *it does not open*. The model lives in `/data/handwrite/letters` and belongs to the keyboard, so what this page
 teaches is what the band writes at the next character, without restarting anything.

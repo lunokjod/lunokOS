@@ -48,7 +48,7 @@ void test_the_week_begins_on_monday(void) {
   TEST_ASSERT_EQUAL_UINT8(0, weekday_of(2026, 4, 0));
 }
 
-// **El dia de traspàs no es pot apagar** (0.192.57, l'amo: *«sabem com calcular si es any de taspàs o no ho es… no cal un
+// **The leap day cannot be switched off** (0.192.57, the owner: *«we know how to work out whether it is a leap year or not… no manual
 // toggle manual»*): a leap year is a fact of the Gregorian calendar and there is no door that hides the twenty-ninth of
 // February any more —the two calls that did it are gone from `kernel/calendar.h`—, so what is proved here is that the
 // rule is the one of the sky for the years that matter and that a date that does not exist has no weekday (docs/60, docs/90).

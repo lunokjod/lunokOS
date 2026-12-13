@@ -1,4 +1,4 @@
-// **La càmera de l'emulador** (1.1.0): un sensor de mentida amb un JPEG de debò dins, perquè el camí sencer del servei web es
+// **The camera of the emulator** (1.1.0): a fake sensor with a real JPEG inside, so that the whole path of the web service is
 // pugui provar al PC (docs/47, docs/85).
 #ifndef LUNOK_EMU_CAMERA_H
 #define LUNOK_EMU_CAMERA_H
@@ -7,7 +7,7 @@
 
 namespace emu {
 
-// nullptr quan el model no en té o quan `--no-camera` ho diu, que és el que contesta la placa de debò.
+// nullptr when the model does not have one or when `--no-camera` says so, which is what the real board answers.
 hal::ICamera* the_camera();
 
 }  // namespace emu

@@ -27,8 +27,8 @@ void say(char* why, size_t cap, const char* text) {
   snprintf(why, cap, "%s", text);
 }
 
-// **Una llista de noms, escrita com la llegeix el manifest** (1.0.5): `a, b, c`, amb el que hi cap i sense deixar mitges comes, que és
-// la forma que `get_names` sap tornar a llegir i la que la fitxa d'una app ensenya (docs/40).
+// **A list of names, written as the manifest reads it** (1.0.5): `a, b, c`, with what fits and without leaving half commas, which is
+// the shape `get_names` knows how to read back and the one the card of an app shows (docs/40).
 template <size_t Rows, size_t Cols>
 void copy_the_list(char (&names)[Rows][Cols], uint32_t count, char* out, size_t cap) {
   if (out == nullptr || cap == 0) return;
@@ -83,10 +83,10 @@ bool lua_info(const char* id, luabind::AppInfo& out, char* why, size_t why_cap) 
   }
   // **The entry is not on the stack of the app's task**: a whole manifest is 1,1 KB and this call runs in the deepest
   // frame the interpreter has, which is the one docs/75 measures. One at a time is enough: the door loads one manifest
-  // and no visitor of this walk loads another (docs/40, docs/75). **I no és un `static`** (0.190.261, l'amo: *«cal
-  // estalviar memoria... Pero cosetes petites»*): 772 B que la placa pagava des de l'arrencada per a una crida que fa un
-  // visitant d'un llistat. La porta és la mateixa que la del text del manifest a `apps::load` —`pal::Scratch`, que el
-  // demana en entrar i el torna en sortir per qualsevol camí—.
+  // and no visitor of this walk loads another (docs/40, docs/75). **And it is not a `static`** (0.190.261, the owner: *«it is necessary
+  // to save memory... But little things»*): 772 B that the board paid from boot for a call that a
+  // visitor of a listing makes. The door is the same as the one of the manifest text in `apps::load` —`pal::Scratch`, which
+  // asks for it on entering and gives it back on leaving by any path—.
   pal::Scratch block(sizeof(Entry), pal::kMemoryKernel);
   if (!block) {
     say(why, why_cap, "there is no memory to read its manifest");
@@ -99,7 +99,7 @@ bool lua_info(const char* id, luabind::AppInfo& out, char* why, size_t why_cap) 
   }
   snprintf(out.id, sizeof(out.id), "%s", entry.id);
   snprintf(out.title, sizeof(out.title), "%s", entry.title);
-  // **I la versió, que és el que diu si una cel·la guardada és d'aquesta app o de l'anterior** (0.189.22, docs/30).
+  // **And the version, which is what says whether a saved cell belongs to this app or to the previous one** (0.189.22, docs/30).
   snprintf(out.version, sizeof(out.version), "%s", entry.version);
   // **The picture is a path the disk answers** —`/apps/<id>/res/icon.png`— and not the name the manifest writes: a
   // launcher hands it to `canvas:image` and the system is the one that knows where the app is (docs/30, docs/40).
@@ -108,16 +108,16 @@ bool lua_info(const char* id, luabind::AppInfo& out, char* why, size_t why_cap) 
   }
   out.launcher = entry.launcher;
   out.on_card = entry.on_card;
-  // **Whether this board can run it at all** (1.0.0, i amb el maquinari des de la 1.0.5): the boards it names, the tables it asks
+  // **Whether this board can run it at all** (1.0.0, and with the hardware since 1.0.5): the boards it names, the tables it asks
   // for and the hardware it wants, which is the question a launcher's grid asks of every row before it paints it (docs/30, docs/40).
   out.works_here = runs_here(entry);
-  // **I el perquè, quan no** (1.0.5): la mateixa frase que la llista i la botiga, i les tres llistes del manifest tal com són, perquè
-  // la pàgina del detall no hagi de tornar a llegir-lo (docs/30, docs/40).
+  // **And the why, when not** (1.0.5): the same sentence as the list and the shop, and the three lists of the manifest as they are, so that
+  // the detail page does not have to read it again (docs/30, docs/40).
   snprintf(out.why, sizeof(out.why), "%s", why_not(entry));
   copy_the_list(entry.boards, entry.board_count, out.boards, sizeof(out.boards));
   copy_the_list(entry.needs, entry.needs_count, out.needs, sizeof(out.needs));
-  // **I el que aprofita si hi és** (1.0.10): `optional` no nega res —la pàgina corre sense— i la fitxa ho diu amb la mateixa ratlla que
-  // la resta quan el manifest no en té (docs/30, docs/40).
+  // **And what it takes advantage of if it is there** (1.0.10): `optional` denies nothing —the page runs without it— and the card says so with the same dash as
+  // the rest when the manifest has none (docs/30, docs/40).
   copy_the_list(entry.optional, entry.optional_count, out.optional, sizeof(out.optional));
   snprintf(out.permissions, sizeof(out.permissions), "%s", entry.permissions);
   snprintf(out.author, sizeof(out.author), "%s", entry.author);
@@ -127,7 +127,7 @@ bool lua_info(const char* id, luabind::AppInfo& out, char* why, size_t why_cap) 
 }
 
 // **`apps.judge_fields(boards, needs, permissions)`** (1.0.6): the row of the index of the repository, judged with the three functions
-// that judge an app of the disk. Moonlight i `repo` són els que el fan servir, i el que no pot passar és que la botiga digui una cosa i la
+// that judge an app of the disk. Moonlight and `repo` are the ones that use it, and what cannot happen is that the shop says one thing and the
 // porteria una altra (docs/40, docs/41).
 bool lua_judge_fields(const char* boards, const char* needs, const char* permissions, bool& runs, char* why,
                       size_t why_cap) {
@@ -179,7 +179,7 @@ bool lua_run(const char* id, bool back, const char* flags, const char* path, cha
   // **The entry is not on the stack of the app's task**: a whole manifest is 1,1 KB and this call runs in the deepest
   // frame the interpreter has, which is the one docs/75 measures. It is one at a time —`app.run` is two hundred lines of
   // Lua away from being re-entered, and a second call in the same turn is refused by the shell— so one entry is enough.
-  // **I no és un `static`** (0.190.261): the block is asked when the call starts and given back when it ends, the same
+  // **And it is not a `static`** (0.190.261): the block is asked when the call starts and given back when it ends, the same
   // door `apps::load` uses for the text of the manifest (docs/40, docs/75).
   pal::Scratch block(sizeof(Entry), pal::kMemoryKernel);
   if (!block) {

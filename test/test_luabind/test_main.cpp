@@ -68,9 +68,9 @@ bool run(const char* source) {
 }  // namespace
 
 // **On viu l'intèrpret** (0.192.93, l'amo: *«De quin tipus de memoria parla? ... quina part es dram quina psram quina altres tipus?»*, i
-// 0.192.94: *«a partir d'ara tota memoria que demani lua ha de ser PSRAM exclusivament»*): **cada bloc de l'intèrpret surt de la memòria
-// extra** i la suma de les dues cases és exactament el que l'assignador diu que ha donat; i en una placa que no en té, la RAM del xip i
-// prou, perquè una app ha de poder córrer-hi igualment (docs/20, docs/75).
+// 0.192.94: *«from now on all the memory lua asks for has to be PSRAM and nothing else»*): **every block of the interpreter comes out of the extra
+// memory** and the sum of the two homes is exactly what the allocator says it has given; and on a board that has none, the RAM of the chip and
+// that is it, because an app has to be able to run there all the same (docs/20, docs/75).
 void test_the_homes_of_the_interpreter_add_up_to_what_it_asked_for(void) {
   pal::init();
   pal::set_memory_bytes(160 * 1024, 1024 * 1024);
@@ -87,20 +87,20 @@ void test_the_homes_of_the_interpreter_add_up_to_what_it_asked_for(void) {
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(static_cast<uint32_t>(luabind::used_bytes()),
                                    static_cast<uint32_t>(homes.ram_bytes + homes.extra_bytes),
                                    "the two homes do not add up to what the allocator gave");
-  // **Tots els blocs a la casa gran, i cap a la RAM del xip**: the interpreter asks for the extra memory and for nothing else, per petit
-  // que sigui el bloc (docs/20, docs/75).
+  // **All the blocks in the big home, and none in the RAM of the chip**: the interpreter asks for the extra memory and for nothing else, however small
+  // the block may be (docs/20, docs/75).
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, static_cast<uint32_t>(homes.ram_bytes),
                                    "the interpreter took a block from the board's RAM");
   TEST_ASSERT_EQUAL_UINT32(0, homes.ram_blocks);
   TEST_ASSERT_GREATER_THAN_UINT32(0, static_cast<uint32_t>(homes.extra_bytes));
   TEST_ASSERT_GREATER_THAN_UINT32(0, homes.extra_blocks);
-  // **I tancar-ho ho torna tot**: `lua_close` dona cada bloc per la porta per la qual va venir, i el compte torna a zero (docs/75).
+  // **And closing it gives everything back**: `lua_close` gives every block back by the door it came in, and the count goes back to zero (docs/75).
   luabind::stop();
   TEST_ASSERT_EQUAL_UINT32(0, static_cast<uint32_t>(luabind::used_bytes()));
   TEST_ASSERT_EQUAL_UINT32(0, static_cast<uint32_t>(luabind::homes().ram_bytes + luabind::homes().extra_bytes));
 
-  // **I una placa sense memòria extra no es queda sense intèrpret**: no PSRAM and no ceiling on the extra home, o sigui que la porta de
-  // només-extra no té on donar i el que mana és la de sempre —la RAM del xip—, que és el que fa que la mateixa app arrenqui en un ATOM
+  // **And a board with no extra memory does not run out of interpreter**: no PSRAM and no ceiling on the extra home, so the door of
+  // extra-only has nowhere to give and what rules is the usual one —the RAM of the chip—, which is what makes the same app start on an ATOM
   // (docs/50, docs/75).
   pal::set_memory_bytes(160 * 1024, 0);
   TEST_ASSERT_FALSE_MESSAGE(pal::extra_memory().has_the_extra(), "a run with no extra home says it has one");
@@ -163,7 +163,7 @@ void test_time_now_ms_moves_with_the_seconds(void) {
   luabind::stop();
 }
 
-// **El rellotge que no salta** (0.200.73): `time.now()` is zero on a board that has never been told the hour, and then no app can
+// **The clock that does not jump** (0.200.73): `time.now()` is zero on a board that has never been told the hour, and then no app can
 // know how long ago something happened —which is what left the Weather asking for two pages at every opening until the board had
 // no room for the download task—. `time.mono_ms()` is the other clock: it counts since the board came up, it moves on its own, and
 // **it does not care what a person sets the hour to** (docs/30, docs/60).
@@ -185,10 +185,10 @@ void test_time_mono_ms_counts_and_ignores_the_hour(void) {
   luabind::stop();
 }
 
-// **`time.epoch` és la inversa de `time.date`, i només accepta dies que existeixen** (0.189.142): the page of the settings
+// **`time.epoch` is the inverse of `time.date`, and it only accepts days that exist** (0.189.142): the page of the settings
 // offers the thirty-first of every month, and a call that turned the thirty-first of February into the second of March would
 // set the clock to a day nobody asked for and say the one they did. **El febrer el compta la regla del calendari i no un
-// ajust** (0.192.57): 2028 has a twenty-ninth and 2026 does not, i no hi ha res a encendre ni a apagar (docs/30, docs/60).
+// setting** (0.192.57): 2028 has a twenty-ninth and 2026 does not, and there is nothing to switch on or off (docs/30, docs/60).
 void test_time_epoch_is_the_inverse_of_date_and_refuses_a_day_that_does_not_exist(void) {
   pal::init();
   hal::IClock* clock = hal::platform().clock();
@@ -211,9 +211,9 @@ void test_time_epoch_is_the_inverse_of_date_and_refuses_a_day_that_does_not_exis
   luabind::stop();
 }
 
-// **`time.leap()` es calcula de la data i no s'escriu** (0.192.57, l'amo: *«sabem com calcular si es any de taspàs o no ho
-// es… no cal un toggle manual»*): the call answers whether the year of the clock has its twenty-ninth of February —2026 has
-// not— and it takes no argument, perquè un any de traspàs no és cap ajust que es giri (docs/30, docs/60).
+// **`time.leap()` is worked out from the date and not written** (0.192.57, the owner: *«we know how to work out whether it is a leap year or
+// not… no manual toggle is needed»*): the call answers whether the year of the clock has its twenty-ninth of February —2026 has
+// not— and it takes no argument, because a leap year is no setting that can be turned (docs/30, docs/60).
 void test_time_leap_is_counted_from_the_date_and_cannot_be_set(void) {
   pal::init();
   hal::IClock* clock = hal::platform().clock();
@@ -882,7 +882,7 @@ void test_the_heap_numbers_match_the_ceiling(void) {
   luabind::stop();
 }
 
-// **El mapa de la RAM ha de poder comptar tot el que la placa té** (0.200.68): the page that paints the memory of the board is
+// **The map of the RAM has to be able to count everything the board has** (0.200.68): the page that paints the memory of the board is
 // told what is behind the switcher of banks, how big the chip is and what the stacks cost —the emulator has no swapper and no
 // table of tasks, so both are zeros and the page has to say nothing rather than a lie— (docs/30, docs/75, docs/85).
 void test_the_heap_says_the_memory_the_board_has(void) {
@@ -1113,8 +1113,8 @@ void test_sys_caps_matches_the_platform(void) {
   luabind::stop();
 }
 
-// term: the size is the documented default and there is nothing that escapes (0.190.187, l'amo: *«Encara queden coses amb
-// ansi! Busca per tot el codi restes d'ansi i treu-lo»*). The six functions that wrote `ESC [ ... m`, and the colour names that
+// term: the size is the documented default and there is nothing that escapes (0.190.187, the owner: *«are there still things with
+// ansi! Search the whole code for remains of ansi and take them out»*). The six functions that wrote `ESC [ ... m`, and the colour names that
 // only they used, are gone: a page of text asks how wide it is and never how to colour itself.
 void test_term_measures_a_page_and_escapes_nothing(void) {
   pal::init();
@@ -1255,13 +1255,13 @@ void test_rle_packs_and_unpacks_a_text_of_lua(void) {
                        "assert(type(packed) == 'string', type(packed))\n"
                        "assert(#packed < #paper, #packed .. ' of ' .. #paper)\n"
                        "assert(rle.unpack(packed) == paper, 'the paper did not come back')\n"
-                       // **Un text que no repeteix res** també ha de tornar sencer, que és el cas en què el stream creix.
+                       // **A text that repeats nothing** also has to come back whole, which is the case in which the stream grows.
                        "local mixed = ''\n"
                        "for i = 0, 200 do mixed = mixed .. string.char(i % 251) end\n"
                        "assert(rle.unpack(rle.pack(mixed)) == mixed, 'the mixed text did not come back')\n"
-                       // **I el buit és el buit**: ni capçalera ni error.
+                       // **And empty is empty**: neither header nor error.
                        "assert(rle.pack('') == '', 'the empty text')\n"
-                       // **I el que no és un stream de tirades té la seva paraula** i no una imatge de brossa.
+                       // **And what is not a stream of shots has its own word** and not a picture of rubbish.
                        "local back, why = rle.unpack('this is not a stream of runs')\n"
                        "assert(back == nil, tostring(back))\n"
                        "assert(type(why) == 'table' and why.code == 'E_INVAL', tostring(why and why.code))"));
@@ -1287,7 +1287,7 @@ bool fake_read_settings(luabind::Settings& into) {
 
 }  // namespace
 
-// **`sys.settings()`: els ajustos del sistema, llegits per una app** (0.189.13, docs/30): the table is the one `cfg` prints at
+// **`sys.settings()`: the settings of the system, read by an app** (0.189.13, docs/30): the table is the one `cfg` prints at
 // the prompt —nine words and a number, with `sort_by_usage` among them— and an app reads it instead of inventing a default.
 // The check walks every field, because a table that answers nine of ten is a page that silently keeps a value the person
 // changed, which is the fault this door exists to avoid.
@@ -1312,14 +1312,14 @@ void test_sys_settings_answers_what_the_prompt_prints(void) {
   luabind::stop();
 }
 
-// **I un sistema que no en sap diu per què** (0.189.13): a launcher that reads this table has to be able to go on with the
+// **And a system that does not know says why** (0.189.13): a launcher that reads this table has to be able to go on with the
 // order the door gave it, so the answer is `nil` and a code and not a table of zeroes that would look like a setting of the
 // person (docs/30).
 namespace {
 
-// **La porta del ràdio, apuntada** (0.190.204): the doors a page of `bt` has on the device side record what they were told, perquè el
-// que es mira sigui que la paraula dels reports i els dos números arriben sencers i no que la pàgina s'ho inventi. **Des de la 0.191.0
-// no hi ha cap mode a triar**: la placa publica sempre el teclat i el ratolí, o sigui que la paraula que arriba és la de `bt.ready`.
+// **The door of the radio, noted down** (0.190.204): the doors a page of `bt` has on the device side record what they were told, so
+// what is looked at is that the word of the reports and the two numbers arrive whole and not that the page invents them. **Since 0.191.0
+// there is no mode to choose**: the board always publishes the keyboard and the mouse, so the word that arrives is the one of `bt.ready`.
 char g_bt_asked[16] = {};
 bool g_bt_mouse_heard = true;
 int g_bt_dx = 0;
@@ -1345,14 +1345,14 @@ bool fake_bt_click(const char* button) {
 
 }  // namespace
 
-// **`bt.ready`, `bt.name`, `bt.move` i `bt.click`** (0.190.204, i sense `bt.device` des de la 0.191.0, l'amo: *«i no podem anunciar els
-// dos dispositius sempre? després que hi hagi una app de teclat o de mouse és indiferent»*): the doors a page needs to be the two things
-// at once, i el que la prova guarda és l'acord sencer —la paraula dels reports que es pregunta, el nom amb què la placa s'anuncia i els
-// dos números del moviment— perquè una pàgina que arrossega un dit i rep un cursor quiet no té res més a preguntar (docs/30, docs/50).
+// **`bt.ready`, `bt.name`, `bt.move` and `bt.click`** (0.190.204, and with no `bt.device` since 0.191.0, the owner: *«and can we not announce the
+// two devices always? afterwards whether there is a keyboard or a mouse app is irrelevant»*): the doors a page needs to be the two things
+// at once, and what the test keeps is the whole agreement —the word of the reports that is asked for, the name the board announces itself with and the
+// two numbers of the movement— because a page that drags a finger and receives a still cursor has nothing else to ask (docs/30, docs/50).
 //
-// **I un moviment de quatre-cents píxels arriba sencer a la porta** (0.190.259): el report d'un ratolí en porta de −127 a 127 i el
-// qui el parteix és el nucli (`bt::move_for_a_page`), o sigui que el que la pàgina demana és el que el dit ha caminat i no el que cap
-// en un byte. Abans aquesta porta el refusava amb `E_INVAL`, i un dit que arrossegava es quedava a mig camí (docs/30, docs/50).
+// **And a movement of four hundred pixels arrives whole at the door** (0.190.259): the report of a mouse carries from −127 to 127 and
+// whoever splits it is the kernel (`bt::move_for_a_page`), so what the page asks for is what the finger has walked and not what fits
+// in a byte. Before, this door refused it with `E_INVAL`, and a finger that dragged stayed half way (docs/30, docs/50).
 void test_bt_ready_move_and_click_reach_the_radio(void) {
   pal::init();
   luabind::BtOps ops = {};
@@ -1377,10 +1377,10 @@ void test_bt_ready_move_and_click_reach_the_radio(void) {
                        "assert(bt.move(400, 0) == true)\n"
                        "local which, e2 = bt.click('toaster')\n"
                        "assert(which == nil and type(e2) == 'table' and e2.code == 'E_INVAL', tostring(e2 and e2.code))"));
-  // **El darrer que la porta de `ready` va veure és la paraula dolenta**, que la crida refusa abans d'arribar-hi; o sigui que el que
-  // queda és la del ratolí, que és l'última de debò (0.191.0).
+  // **The last thing the door of `ready` saw is the bad word**, which the call refuses before reaching it; so what
+  // is left is the one of the mouse, which is the last real one (0.191.0).
   TEST_ASSERT_EQUAL_STRING("mouse", g_bt_asked);
-  // **El darrer moviment és el que la porta va veure**, i és el de quatre-cents: la pàgina no l'ha de partir (0.190.259).
+  // **The last movement is the one the door saw**, and it is the one of four hundred: the page must not split it (0.190.259).
   TEST_ASSERT_EQUAL_INT(400, g_bt_dx);
   TEST_ASSERT_EQUAL_INT(0, g_bt_dy);
   TEST_ASSERT_EQUAL_STRING("right", g_bt_button);
@@ -1399,9 +1399,9 @@ void test_sys_settings_without_a_door_says_unsupported(void) {
 
 namespace {
 
-// **La porta que la prova deixa veure** (0.189.16): `sys.session_destroy` l'únic que fa aquí és passar la clau al nucli i
-// tornar-li els tres números, o sigui que el que es mira és que la clau hi arribi sencera i que la taula digui el que el
-// nucli ha dit —l'id de l'app el posa el kernel, que és l'únic que sap qui corre (docs/30, docs/75)—.
+// **The door the test lets be seen** (0.189.16): `sys.session_destroy` only does here is to pass the key to the kernel and
+// give it back the three numbers, so what is looked at is that the key arrives whole and that the table says what the
+// kernel has said —the id of the app is put there by the kernel, which is the only one that knows who is running (docs/30, docs/75)—.
 char g_destroyed_key[16] = {};
 uint32_t g_destroyed_blocks = 1;
 
@@ -1417,9 +1417,9 @@ uint32_t fake_session_generation() { return 7; }
 
 }  // namespace
 
-// **`sys.session_destroy(key)`: una app llença una sessió seva** (0.189.16, docs/30): la memòria i el fitxer, i el pont el
-// que fa és dir la clau i tornar el que el nucli diu que hi havia. La prova comprova les dues meitats de l'acord: que la
-// clau arriba tal com l'app l'ha escrita, i que la resposta té els tres números que una pàgina pot ensenyar.
+// **`sys.session_destroy(key)`: an app throws away a session of its own** (0.189.16, docs/30): the memory and the file, and the bridge
+// does is say the key and give back what the kernel says was there. The test checks the two halves of the agreement: that the
+// key arrives as the app wrote it, and that the answer has the three numbers a page can show.
 void test_sys_session_destroy_says_how_much_went(void) {
   pal::init();
   luabind::SessionOps ops = {};
@@ -1437,13 +1437,13 @@ void test_sys_session_destroy_says_how_much_went(void) {
                        "assert(gone.bytes == 32768, tostring(gone.bytes))"));
   TEST_ASSERT_EQUAL_STRING("apps", g_destroyed_key);
 
-  // **I una sessió que no hi era són zeros i no un error**: esborrar el que no hi ha és el que la persona ha demanat.
+  // **And a session that was not there is zeros and not an error**: erasing what is not there is what the person has asked for.
   g_destroyed_blocks = 0;
   TEST_ASSERT_TRUE(run("local gone = sys.session_destroy('usage')\n"
                        "assert(gone.blocks == 0, tostring(gone.blocks))"));
   TEST_ASSERT_EQUAL_STRING("usage", g_destroyed_key);
 
-  // **I un sistema sense memòria de sessió diu per què** en lloc de callar.
+  // **And a system with no memory of sessions says why** instead of keeping quiet.
   luabind::set_session_ops(luabind::SessionOps());
   TEST_ASSERT_TRUE(run("local gone, err = sys.session_destroy('apps')\n"
                        "assert(gone == nil, tostring(gone))\n"
@@ -1451,9 +1451,9 @@ void test_sys_session_destroy_says_how_much_went(void) {
   luabind::stop();
 }
 
-// **El que la cua ja té, dit a l'app** (0.189.172): `alarm.at` torna l'id i, quan la configuració ja hi és, un `true` al
-// costat —i no afegeix res—, i la que vol una hora nova esborra la vella i torna a preguntar. Una app que només llegeix el
-// primer valor no duplica la seva promesa, que és el que fa que les que ja hi ha no s'hagin de tocar (docs/30, docs/60).
+// **What the queue already has, said to the app** (0.189.172): `alarm.at` returns the id and, when the configuration is already there, a `true`
+// beside it —and adds nothing—, and the one that wants a new hour erases the old one and asks again. An app that only reads the
+// first value does not duplicate its promise, which is what makes the ones that are already there not have to be touched (docs/30, docs/60).
 void test_an_alarm_that_is_already_there_is_named_and_not_added(void) {
   pal::init();
   alarms::reset();
@@ -1478,11 +1478,11 @@ void test_an_alarm_that_is_already_there_is_named_and_not_added(void) {
   alarms::reset();
 }
 
-// **Un tick per app i no una col·lecció** (0.192.63, l'amo: *«es repeteixen els ticks a la cua? Només un tick per app. Si una app en
-// demana unaltre, s'esborra l'anterior i es fa la que acaben de demanar»*). `tick.every` amb la mateixa configuració torna el mateix
-// id i no afegeix res —una pàgina que s'obre demana el seu rellotge a cada arrencada i no n'ha de tenir dos—, i una configuració
-// diferent **substitueix** la que hi havia: la cua té vuit seients per a tot el sistema i una app que canvia el ritme no en demana dos.
-// I el que és de l'app no es toca: el tick d'una altra hi és igual abans i després (docs/30, docs/60).
+// **One tick per app and not a collection** (0.192.63, the owner: *«do the ticks repeat in the queue? Only one tick per app. If an app
+// asks for another one, the previous one is erased and the one they have just asked for is done»*). `tick.every` with the same configuration returns the same
+// id and adds nothing —a page that opens asks for its clock on every start and must not have two—, and a different configuration
+// **replaces** the one that was there: the queue has eight seats for the whole system and an app that changes the rhythm does not ask for two.
+// And what belongs to the app is not touched: the tick of another app is there the same before and after (docs/30, docs/60).
 void test_a_tick_replaces_the_one_that_the_other_app_had(void) {
   pal::init();
   alarms::reset();
@@ -1497,7 +1497,7 @@ void test_a_tick_replaces_the_one_that_the_other_app_had(void) {
       "local b, again = tick.every(60, 'mine')\n"
       "assert(b == a and again == true, tostring(b) .. ' ' .. tostring(again))\n"
       "assert(#tick.list() == 1, tostring(#tick.list()))\n"
-      // Un altre ritme: se'n va el vell i en ve un de nou, i l'app en té un de sol.
+      // Another rhythm: the old one goes and a new one comes, and the app has a single one.
       "local c = tick.every(10, 'mine')\n"
       "assert(type(c) == 'number' and c ~= a, tostring(c))\n"
       "local list = tick.list()\n"
@@ -1507,8 +1507,8 @@ void test_a_tick_replaces_the_one_that_the_other_app_had(void) {
   TEST_ASSERT_FALSE(luabind::failed());
   TEST_ASSERT_EQUAL_UINT32(1, alarms::count());
 
-  // **I el ganxo que diu que no hi havia res a fer no és una fallada** (0.192.65): `on_tick` returning `false` is an answer and
-  // not a refusal —the call went through—, i és el que distingeix l'app que ha fet la feina de la que no (docs/30, docs/60).
+  // **And the hook that says there was nothing to do is not a failure** (0.192.65): `on_tick` returning `false` is an answer and
+  // not a refusal —the call went through—, and it is what tells apart the app that has done the work from the one that has not (docs/30, docs/60).
   alarms::Entry entry;
   TEST_ASSERT_EQUAL_UINT32(1, alarms::count());
   TEST_ASSERT_TRUE(alarms::at(0) != nullptr);
@@ -1522,9 +1522,9 @@ void test_a_tick_replaces_the_one_that_the_other_app_had(void) {
   alarms::reset();
 }
 
-// **La porta de la lletra escrita a mà** (0.192.71): the model lives in the kernel and the interpreter sees it through `hand.*`, o
-// sigui que el que aquí es mira és el que la pàgina escriu de debò —un traç com una llista de punts `{x = , y = }`, un altre com
-// una llista de traços, i el caràcter d'un byte— i que la resposta porta el que la banda necessita: el primer, si és segur i els
+// **The door of the letter written by hand** (0.192.71): the model lives in the kernel and the interpreter sees it through `hand.*`, so
+// what is looked at here is what the page really writes —a stroke as a list of points `{x = , y = }`, another one as
+// a list of strokes, and the character of one byte— and that the answer carries what the band needs: the first one, whether it is sure and the
 // tres candidats (docs/30, docs/90).
 namespace {
 
@@ -1547,8 +1547,8 @@ bool fake_hand_zone(const char* name, uint8_t& out) {
 }
 const char* fake_hand_zone_name(uint8_t zone) { return (zone == 0) ? "letters" : "symbols"; }
 uint8_t fake_hand_zones() { return 2; }
-// **El camp on s'ha dibuixat** (0.195.0): the door carries where the ink fell, o sigui que el substitut també el rep i no en fa res
-// —aquest cas prova la porta i no el model— (docs/30, docs/90).
+// **The field it has been drawn on** (0.195.0): the door carries where the ink fell, so the substitute receives it too and does nothing with it
+// —this case tries the door and not the model— (docs/30, docs/90).
 bool fake_hand_add(uint8_t zone, char text, const ink::Field& where) {
   (void)zone;
   (void)where;
@@ -1605,14 +1605,14 @@ void test_the_hand_door_takes_a_drawing_and_answers_with_candidates(void) {
   luabind::set_hand_ops(the_hand_door());
   TEST_ASSERT_TRUE(luabind::start(test_boot(), kGenerousLimit));
 
-  // Les capacitats: la quadrícula, els tres números de la decisió i el nom de les dues zones.
+  // The capabilities: the grid, the three numbers of the decision and the name of the two areas.
   TEST_ASSERT_TRUE(run("local c = hand.caps()\n"
                        "assert(c.grid == 7 and c.cells == 49, tostring(c.grid) .. ' ' .. tostring(c.cells))\n"
                        "assert(c.far == 70 and c.near == 20 and c.margin == 10, 'the three numbers')\n"
                        "assert(c.candidates == 3, tostring(c.candidates))\n"
                        "assert(c.zones[1] == 'letters' and c.zones[2] == 'symbols', 'the two zones')"));
 
-  // **Un traç en la forma que una pàgina l'escriu** (punts amb nom): the glyph arrives in the system's block with its points.
+  // **A stroke in the shape a page writes it** (points with names): the glyph arrives in the system's block with its points.
   TEST_ASSERT_TRUE(run("local g = hand.grid({{x = 10, y = 20}, {x = 30, y = 40}, {x = 50, y = 20}})\n"
                        "assert(type(g.cells) == 'string' and #g.cells == 49, tostring(#g.cells))\n"
                        "assert(g.strokes == 1, tostring(g.strokes))\n"
@@ -1620,12 +1620,12 @@ void test_the_hand_door_takes_a_drawing_and_answers_with_candidates(void) {
   TEST_ASSERT_EQUAL_UINT16(3, g_hand_glyph.count);
   TEST_ASSERT_EQUAL_UINT8(1, g_hand_glyph.strokes);
 
-  // **I dos traços també**, que és la diferència entre una `o` i una `t`: la llista de llistes entra com dues.
+  // **And two strokes too**, which is the difference between an `o` and a `t`: the list of lists goes in as two.
   TEST_ASSERT_TRUE(run("local g = hand.grid({{{10, 10}, {10, 90}}, {{10, 60}, {80, 60}}})\n"
                        "assert(g.strokes == 2, tostring(g.strokes))"));
   TEST_ASSERT_EQUAL_UINT8(2, g_hand_glyph.strokes);
 
-  // **Ensenyar i preguntar**: la lletra és un byte i la resposta porta el primer, si és segur i els candidats.
+  // **Teaching and asking**: the letter is a byte and the answer carries the first one, whether it is sure and the candidates.
   TEST_ASSERT_TRUE(run("assert(hand.add('letters', 'o', {{10, 10}, {90, 10}, {90, 90}}))\n"
                        "local a = hand.guess('letters', {{10, 10}, {90, 10}, {90, 90}})\n"
                        "assert(a.text == 'o', tostring(a.text))\n"
@@ -1636,12 +1636,12 @@ void test_the_hand_door_takes_a_drawing_and_answers_with_candidates(void) {
   TEST_ASSERT_TRUE(g_hand_added);
   TEST_ASSERT_EQUAL_CHAR('o', g_hand_taught);
 
-  // **El fitxer i la memòria del model**.
+  // **The file and the memory of the model**.
   TEST_ASSERT_TRUE(run("assert(hand.save('letters') == true)\n"
                        "assert(hand.load('letters') == 7, tostring(hand.load('letters')))\n"
                        "assert(hand.forget('letters') == 0)"));
 
-  // **Una zona que no és cap de les dues es refusa amb el seu codi**, i un caràcter de dos bytes també.
+  // **An area that is neither of the two is refused with its code**, and a character of two bytes too.
   TEST_ASSERT_TRUE(run(
       "local v, e = hand.add('digits', '1', {{1, 1}, {9, 9}})\n"
       "assert(v == nil and e.code == 'E_INVAL', tostring(e and e.code))\n"
@@ -1655,7 +1655,7 @@ void test_the_hand_door_takes_a_drawing_and_answers_with_candidates(void) {
 }
 
 
-// **`admin.install` és la cadena del sistema i la pàgina només l'espera** (0.200.9, l'amo: *«el pas de la descarrega i instalació son
+// **`admin.install` is the chain of the system and the page only waits for it** (0.200.9, the owner: *«the step of the download and installation are
 // comunes?»*): the call gives back a promise, the app stays alive while the kernel walks the chain, and it is `install_progress`
 // that answers it between turns with the numbers of what arrived —the same road `net.connect` takes— (docs/30, docs/41).
 bool g_installed = false;
@@ -1669,8 +1669,8 @@ bool fake_install(const char* id, char* why, size_t cap) {
   return true;
 }
 
-// **`admin` és un nom de la llista de permisos i no una clau de si o no** (1.0.0): la taula `admin` hi és perquè el manifest la
-// demana, o sigui que el que aquest ajudant fa és dir la paraula i no aixecar cap senyal (docs/30, docs/40).
+// **`admin` is a name of the list of permissions and not a yes or no key** (1.0.0): the `admin` table is there because the manifest
+// asks for it, so what this helper does is say the word and not raise any signal (docs/30, docs/40).
 luabind::Boot admin_boot() {
   luabind::Boot boot = test_boot();
   boot.permissions = "admin,console,sys,ui";
@@ -1689,11 +1689,11 @@ void test_admin_install_waits_for_the_kernel_to_say_so(void) {
       "assert(a ~= nil, tostring(e and e.code))\n"
       "assert(a.files == 3 and a.folders == 1 and a.bytes == 900, a.files)\n";
   TEST_ASSERT_TRUE(luabind::run_source("test", chunk, strlen(chunk)));
-  // **El primer torn corre el chunk fins a l'`await`**: the app is alive and the chain has been asked for.
+  // **The first turn runs the chunk up to the `await`**: the app is alive and the chain has been asked for.
   TEST_ASSERT_TRUE(luabind::poll());
   TEST_ASSERT_TRUE(g_installed);
   TEST_ASSERT_EQUAL_STRING("probe", g_install_id);
-  // **I encara espera**: nothing has answered yet.
+  // **And it still waits**: nothing has answered yet.
   TEST_ASSERT_TRUE(luabind::poll());
   luabind::install_progress(true, nullptr, 3, 1, 900);
   TEST_ASSERT_TRUE(pump());
@@ -1702,8 +1702,8 @@ void test_admin_install_waits_for_the_kernel_to_say_so(void) {
   luabind::set_admin_ops(luabind::AdminOps());
 }
 
-// A chain that never starts is answered at once and with a code, perquè una pàgina que escriu `admin.install(x):await()` sense
-// comprovar-ho no s'ha de quedar penjada (docs/30, docs/41).
+// A chain that never starts is answered at once and with a code, because a page that writes `admin.install(x):await()` without
+// checking it must not be left hanging (docs/30, docs/41).
 char g_refused_why[64];
 
 bool fake_install_refused(const char* id, char* why, size_t cap) {
@@ -1731,8 +1731,8 @@ void test_admin_install_that_does_not_start_answers_the_app(void) {
   luabind::set_admin_ops(luabind::AdminOps());
 }
 
-// **Una cadena que mor a la primera baixada ja ha contestat quan la crida torna** (0.200.9): la promesa es registra abans de
-// començar, o sigui que la resposta no cau enlloc i la pàgina no es queda esperant per sempre. És el cas de la placa sense xarxa
+// **A chain that dies on the first download has already answered when the call comes back** (0.200.9): the promise is registered before
+// starting, so the answer falls nowhere and the page is not left waiting for ever. It is the case of the board with no network
 // (docs/30, docs/41).
 bool fake_install_dies_at_once(const char* id, char* why, size_t cap) {
   (void)id;

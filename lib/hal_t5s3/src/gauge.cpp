@@ -11,25 +11,25 @@
 namespace hal {
 namespace {
 
-// **Les dues adreces i les tres ordres d'aquest xip** (BQ27220, SLUUBE7): `Voltage()` a 0x08 i
-// `StateOfCharge()` a 0x2C, totes dues de dos bytes i el primer el més baix —little endian, com
-// tota la família—, i un byte d'ordre que es queda al registre del xip entre lectures.
+// **The two addresses and the three commands of this chip** (BQ27220, SLUUBE7): `Voltage()` at 0x08 and
+// `StateOfCharge()` at 0x2C, both of two bytes and the first one the lowest —little endian, like
+// the whole family—, and a command byte that stays in the chip's register between reads.
 const uint8_t kGaugeAddress = 0x55;
 const uint8_t kVoltage = 0x08;
 const uint8_t kStateOfCharge = 0x2C;
-// **El mapa del fabricant, llegit del seu propi fitxer i no deduït** (0.190.155, l'amo: *«Les adreces 0x0C/0x0E/0x10 les he
-// deduïdes del mapa del xip <- revisa els exemples del fabricant»*). `lib/BQ27220/bq27220_def.h` del repositori de la placa diu
-// `CommandCurrent 0x0C`, `CommandRemainingCapacity 0x10` i `CommandFullChargeCapacity 0x12`, o sigui que **les capacitats no són
-// on les vaig posar**: el mapa salta del corrent (0x0C, dos bytes) directament a la càrrega que queda, i el 0x0E que jo havia
-// suposat no existeix. Les unitats són les que el seu exemple imprimeix: mA amb signe, mAh i mAh (docs/50, docs/95).
+// **The manufacturer's map, read from its own file and not deduced** (0.190.155, the owner: *«The addresses 0x0C/0x0E/0x10 I have
+// deduced them from the chip's map <- check the manufacturer's examples»*). `lib/BQ27220/bq27220_def.h` of the board's repository says
+// `CommandCurrent 0x0C`, `CommandRemainingCapacity 0x10` and `CommandFullChargeCapacity 0x12`, so **the capacities are not
+// where I put them**: the map jumps from the current (0x0C, two bytes) straight to the charge that is left, and the 0x0E I had
+// supposed does not exist. The units are the ones its example prints: mA with sign, mAh and mAh (docs/50, docs/95).
 const uint8_t kCurrent = 0x0C;
 const uint8_t kRemainingCapacity = 0x10;
 const uint8_t kFullChargeCapacity = 0x12;
-// **I les quatre que diuen com és la cel·la** (0.190.156, el mateix `bq27220_def.h` del fabricant): `Temperature()` a 0x06
-// —**dècimes de kelvin**, que és el que el seu exemple imprimeix amb `getTemperature() / 10.0`—, `CycleCount()` a 0x2A,
-// `StateOfHealth()` a 0x2E i `DesignCapacity()` a 0x3C, que és la que la cel·la era de nova i contra la qual es llegeix la salut.
-// **El registre d'estat de la bateria** (0.192.16): `BatteryStatus` a `0x0A`, amb el bit 9 `FC` («full-charged is detected») i el bit 6
-// `TCA` («terminate charge alarm»), que és la paraula del comptador sobre si la cel·la és plena. El mapa és el del `bq27220.h` del fabricant.
+// **And the four that say how the cell is** (0.190.156, the same `bq27220_def.h` of the manufacturer): `Temperature()` at 0x06
+// —**tenths of kelvin**, which is what its example prints with `getTemperature() / 10.0`—, `CycleCount()` at 0x2A,
+// `StateOfHealth()` at 0x2E and `DesignCapacity()` at 0x3C, which is what the cell was when new and against which the health is read.
+// **The state register of the battery** (0.192.16): `BatteryStatus` at `0x0A`, with bit 9 `FC` («full-charged is detected») and bit 6
+// `TCA` («terminate charge alarm»), which is the counter's word on whether the cell is full. The map is the one of the manufacturer's `bq27220.h`.
 const uint8_t kBatteryStatus = 0x0A;
 const uint16_t kFullCharged = 1u << 9;
 const uint16_t kTerminateChargeAlarm = 1u << 6;
@@ -37,7 +37,7 @@ const uint8_t kTemperature = 0x06;
 const uint8_t kCycleCount = 0x2A;
 const uint8_t kStateOfHealth = 0x2E;
 const uint8_t kDesignCapacity = 0x3C;
-// **Kelvin a centígrads, en dècimes**: 273.15 K is zero, o sigui que 2731 is the offset of a tenth of a degree and the number the
+// **Kelvin to centigrade, in tenths**: 273.15 K is zero, so 2731 is the offset of a tenth of a degree and the number the
 // app shows is exact to the tenth the part measures (docs/50, docs/95).
 const int kKelvinToCelsius10 = 2731;
 
@@ -46,22 +46,22 @@ const int kKelvinToCelsius10 = 2731;
 // SLUSCQ1). What a person sees is the bolt: a cable that is feeding the cell.
 const uint8_t kChargerAddress = 0x6B;
 const uint8_t kChargerStatus = 0x0B;
-// **Els quatre registres de mesura del carregador** (0.190.156, `PowersBQ25896.tpp` del fabricant): VSYS a REG0F, el termistor a
-// REG10, VBUS a REG11 i el corrent de càrrega a REG12. Les escales també són les seves: 20 mV des de 2,304 V, 0,465 % des de 21,
-// 100 mV des de 2,6 V i 50 mA per pas amb els set bits de baix (docs/50, docs/95).
+// **The four measuring registers of the charger** (0.190.156, the manufacturer's `PowersBQ25896.tpp`): VSYS at REG0F, the thermistor at
+// REG10, VBUS at REG11 and the charge current at REG12. The scales are its own too: 20 mV from 2.304 V, 0.465 % from 21,
+// 100 mV from 2.6 V and 50 mA per step with the seven low bits (docs/50, docs/95).
 const uint8_t kChargerVsys = 0x0F;
 const uint8_t kChargerNtc = 0x10;
 const uint8_t kChargerVbus = 0x11;
 const uint8_t kChargerCurrent = 0x12;
-// **I el registre que apaga la placa** (0.190.33): REG09 bit 5 is `BATFET_DIS`, the transistor between the cell and the
+// **And the register that switches the board off** (0.190.33): REG09 bit 5 is `BATFET_DIS`, the transistor between the cell and the
 // board, and it is the maker's own way of switching this board off (`LilyGoT5_Shutdown` in its repository). It does
 // nothing while the cable is in (docs/50).
 const uint8_t kChargerControl = 0x09;
 const uint8_t kBatteryFetDisable = 0x20;
-// **Els set registres que configuren la càrrega** (0.192.13, el `bq25896_init` del firmware de fàbrica del fabricant i
-// `PowersBQ25896.tpp`): REG00 el límit d'entrada i el pin `ILIM`, REG02 l'ADC, REG03 el rail del sistema i la càrrega encesa, REG04 el
-// corrent de càrrega ràpida, REG05 el de pre-càrrega, REG06 la tensió objectiu i REG07 el watchdog. Les escales són les seves i estan
-// escrites a la vora de cada escriptura (docs/50, docs/95).
+// **The seven registers that configure the charge** (0.192.13, the `bq25896_init` of the manufacturer's factory firmware and
+// `PowersBQ25896.tpp`): REG00 the input limit and the `ILIM` pin, REG02 the ADC, REG03 the system rail and the charge on, REG04 the
+// fast charge current, REG05 the pre-charge one, REG06 the target voltage and REG07 the watchdog. The scales are its own and are
+// written at the edge of every write (docs/50, docs/95).
 const uint8_t kChargerInput = 0x00;
 const uint8_t kChargerAdc = 0x02;
 const uint8_t kChargerPowerPath = 0x03;
@@ -70,7 +70,7 @@ const uint8_t kChargerPreCurrent = 0x05;
 const uint8_t kChargerVoltage = 0x06;
 const uint8_t kChargerWatchdog = 0x07;
 
-// **El BQ27220 es desperta quan veu activitat al bus** (0.190.31, el log del 19/11): the gauge of this board answered
+// **The BQ27220 wakes up when it sees activity on the bus** (0.190.31, the log of 19/11): the gauge of this board answered
 // `ESP_ERR_TIMEOUT` on a bus where the touch controller (0x5D) and the clock chip (0x51) answered at once, and the
 // datasheet's own answer to that is that the chip leaves SHUTDOWN when something talks to it —the first transaction is
 // the one it can lose—. So a read that fails is asked again a couple of times with a few milliseconds between, and that
@@ -86,17 +86,17 @@ bool read_with_a_wake(II2c* bus, uint8_t command, uint8_t* out, size_t len) {
   return false;
 }
 
-// **Hi ha entrada, dit per l'estat i no per una mesura** (1.0.3, l'amo: *«La desconexió del USB no es veu reflectit a la barra del
-// T5S3 Pro, que sempre mostra l'icona del USB a la barra del sistema superior»*): `VBUS_STAT` és el camp 7:5 del REG0B —000 vol dir
-// cap entrada, 001 un amfitrió USB, 010 un adaptador i 011 l'OTG, que és el xip alimentant el port i no rebent-ne—, i és **un estat**:
-// cau sol quan el cable marxa. El bit 7 del REG11 (`VBUS_GD`) viu al registre de mesura de VBUS, i aquests registres **es queden amb
-// l'última conversió** quan l'entrada desapareix —el mateix fitxer ho diu del corrent—, o sigui que la marca del port s'encenia amb el
-// primer cable i no s'apagava mai. És el camp que `charger()` ja tradueix i el que el fabricant filtra per (docs/50, docs/95).
+// **There is input, said by the state and not by a measurement** (1.0.3, the owner: *«The disconnection of the USB is not reflected in the bar of the
+// T5S3 Pro, which always shows the USB icon in the bar of the top system»*): `VBUS_STAT` is field 7:5 of REG0B —000 means
+// no input, 001 a USB host, 010 an adapter and 011 OTG, which is the chip feeding the port and not receiving from it—, and it is **a state**:
+// it falls on its own when the cable leaves. Bit 7 of REG11 (`VBUS_GD`) lives in the measuring register of VBUS, and those registers **stay with
+// the last conversion** when the input disappears —the same file says so of the current—, so the mark of the port lit up with the
+// first cable and never went out. It is the field that `charger()` already translates and the one the manufacturer filters by (docs/50, docs/95).
 bool has_input(uint8_t status) {
   const uint8_t bus = static_cast<uint8_t>((status >> 5) & 0x07);
-  // **Només dos valors són una entrada** (1.0.3): 001 un amfitrió USB i 010 un adaptador. El 000 és cap entrada, el 011 l'OTG i la resta
-  // (100 a 111) no és cap estat del xip — i un bus que torna 0xFF, que és el que fa un fil que no té ningú a l'altra banda, cau aquí i
-  // no es confon amb un cable (docs/50, docs/95).
+  // **Only two values are an input** (1.0.3): 001 a USB host and 010 an adapter. 000 is no input, 011 OTG and the rest
+  // (100 to 111) is no state of the chip — and a bus that returns 0xFF, which is what a wire with nobody at the other end does, falls here and
+  // is not mistaken for a cable (docs/50, docs/95).
   return bus == 1 || bus == 2;
 }
 
@@ -108,21 +108,21 @@ uint16_t little_endian(const uint8_t* bytes, size_t len) {
 
 }  // namespace
 
-// **El carregador, posat com el fabricant el posa** (0.192.13): the numbers are the ones of its factory firmware and the register
-// arithmetic is the one of its own driver (`PowersBQ25896.tpp`), **excepte un defecte del seu driver que no copiem**: el seu
-// `setSysPowerDownVoltage` desplaça el registre sencer un bit a l'esquerra i acaba encenent l'OTG; aquí el camp del rail del sistema es
-// toca al seu lloc (bits 3:1). Cada escriptura és read-modify-write, perquè el registre porta altres bits que no són nostres (docs/50).
+// **The charger, set the way the manufacturer sets it** (0.192.13): the numbers are the ones of its factory firmware and the register
+// arithmetic is the one of its own driver (`PowersBQ25896.tpp`), **except one defect of its driver that we do not copy**: its
+// `setSysPowerDownVoltage` shifts the whole register one bit to the left and ends up turning OTG on; here the field of the system rail is
+// touched in its place (bits 3:1). Every write is read-modify-write, because the register carries other bits that are not ours (docs/50).
 //
-// **Per què això fa que la cel·la arribi al 100 %**: amb el valor de sèrie el límit d'entrada és **500 mA** i el pin `ILIM` mana sobre el
-// corrent de càrrega, o sigui que la fase de tensió constant s'arrossega i la caiguda de corrent que el comptador de coulombs necessita per
-// declarar la cel·la plena no arriba mai; amb els números del fabricant (3250 mA d'entrada, 1024 mA de càrrega, 4208 mV objectiu) la
-// càrrega acaba com ha d'acabar i el percentatge del BQ27220 puja fins al 100 (docs/50, docs/95).
+// **Why this makes the cell reach 100 %**: with the series value the input limit is **500 mA** and the `ILIM` pin rules over the
+// charge current, so the constant voltage phase drags on and the current drop that the coulomb counter needs to
+// declare the cell full never arrives; with the manufacturer's numbers (3250 mA of input, 1024 mA of charge, 4208 mV target) the
+// charge ends as it has to end and the percentage of the BQ27220 goes up to 100 (docs/50, docs/95).
 bool T5Gauge::set_the_charger_as_the_maker_does() {
   if (bus_ == nullptr) return false;
   bool ok = true;
   uint8_t value = 0;
-  // REG00: `EN_ILIM` fora (bit 6) i el límit d'entrada a 3250 mA —50 mA per pas des de 100 mA—, que és el sostre del xip i el que el
-  // fabricant posa (docs/95).
+  // REG00: `EN_ILIM` off (bit 6) and the input limit at 3250 mA —50 mA per step from 100 mA—, which is the ceiling of the chip and what the
+  // manufacturer sets (docs/95).
   if (bus_->read(kChargerAddress, kChargerInput, &value, 1)) {
     uint8_t next = static_cast<uint8_t>(value & 0xC0);
     next = static_cast<uint8_t>(next | ((3250 - 100) / 50));
@@ -131,7 +131,7 @@ bool T5Gauge::set_the_charger_as_the_maker_does() {
   } else {
     ok = false;
   }
-  // REG02 bit 6: l'ADC en mode continu. Sense això les mesures de VSYS, VBUS i IBAT no s'actualitzen i el que es llegeix és el que hi
+  // REG02 bit 6: the ADC in continuous mode. Without it the measurements of VSYS, VBUS and IBAT are not updated and what is read is what
   // havia (el comentari del fabricant: *«To obtain voltage data, the ADC must be enabled first»*) (docs/95).
   if (bus_->read(kChargerAddress, kChargerAdc, &value, 1)) {
     const uint8_t write_in[2] = {kChargerAdc, static_cast<uint8_t>(value | 0x40)};
@@ -139,7 +139,7 @@ bool T5Gauge::set_the_charger_as_the_maker_does() {
   } else {
     ok = false;
   }
-  // REG03: el rail del sistema no baixa de 3300 mV (bits 3:1, 100 mV per pas des de 3000) i la càrrega queda encesa (`CHG_CONFIG`, bit 4).
+  // REG03: the system rail does not go below 3300 mV (bits 3:1, 100 mV per step from 3000) and the charge stays on (`CHG_CONFIG`, bit 4).
   if (bus_->read(kChargerAddress, kChargerPowerPath, &value, 1)) {
     uint8_t next = static_cast<uint8_t>(value & ~0x0E);
     next = static_cast<uint8_t>(next | (((3300 - 3000) / 100) << 1));
@@ -149,7 +149,7 @@ bool T5Gauge::set_the_charger_as_the_maker_does() {
   } else {
     ok = false;
   }
-  // REG04: el corrent de càrrega ràpida, 64 mA per pas, fins a 1024 mA (el bit 7 és el de la limitació per temperatura i es queda com és).
+  // REG04: the fast charge current, 64 mA per step, up to 1024 mA (bit 7 is the one of the temperature limitation and stays as it is).
   if (bus_->read(kChargerAddress, kChargerFastCurrent, &value, 1)) {
     const uint8_t next = static_cast<uint8_t>((value & 0x80) | (1024 / 64));
     const uint8_t write_in[2] = {kChargerFastCurrent, next};
@@ -157,7 +157,7 @@ bool T5Gauge::set_the_charger_as_the_maker_does() {
   } else {
     ok = false;
   }
-  // REG05: la pre-càrrega, 64 mA per pas des de 64 mA, o sigui el primer esglaó (el de menys corrent) —el que el fabricant posa.
+  // REG05: the pre-charge, 64 mA per step from 64 mA, so the first rung (the one of least current) —what the manufacturer sets.
   if (bus_->read(kChargerAddress, kChargerPreCurrent, &value, 1)) {
     const uint8_t next = static_cast<uint8_t>((value & 0x0F) | (((64 - 64) / 64) << 4));
     const uint8_t write_in[2] = {kChargerPreCurrent, next};
@@ -165,7 +165,7 @@ bool T5Gauge::set_the_charger_as_the_maker_does() {
   } else {
     ok = false;
   }
-  // REG06: la tensió objectiu, 16 mV per pas des de 3840 mV, o sigui **4208 mV** —el número del fabricant i el d'aquesta cel·la.
+  // REG06: the target voltage, 16 mV per step from 3840 mV, so **4208 mV** —the manufacturer's number and the one of this cell.
   if (bus_->read(kChargerAddress, kChargerVoltage, &value, 1)) {
     const uint8_t next = static_cast<uint8_t>((value & 0x03) | (((4208 - 3840) / 16) << 2));
     const uint8_t write_in[2] = {kChargerVoltage, next};
@@ -173,8 +173,8 @@ bool T5Gauge::set_the_charger_as_the_maker_does() {
   } else {
     ok = false;
   }
-  // REG07 bits 5:4: el watchdog a zero, que és el que el seu `init()` fa abans de tocar res. Amb el watchdog armat i ningú que el
-  // pentini, el xip es reinicia sol a la meitat d'una càrrega (docs/95).
+  // REG07 bits 5:4: the watchdog at zero, which is what its `init()` does before touching anything. With the watchdog armed and nobody to
+  // pet it, the chip resets itself half way through a charge (docs/95).
   if (bus_->read(kChargerAddress, kChargerWatchdog, &value, 1)) {
     const uint8_t write_in[2] = {kChargerWatchdog, static_cast<uint8_t>(value & 0xCF)};
     ok = bus_->write(kChargerAddress, write_in, sizeof(write_in)) && ok;
@@ -191,7 +191,7 @@ bool T5Gauge::set_the_charger_as_the_maker_does() {
 }
 
 // **La temperatura de la cel·la, en graus sencers** (1.0.12): the same register the battery's detail reads —tenths of kelvin at
-// 0x06— rounded to the degree, que és el que la taula de la forma d'ona demana. The range check is the detail's: a lithium cell
+// 0x06— rounded to the degree, which is what the table of the waveform asks for. The range check is the detail's: a lithium cell
 // answers between 220 and 350 K, and anything else is a register that answered something else (docs/50, docs/95).
 bool T5Gauge::cell_celsius(int& celsius) {
   uint8_t raw[2] = {0, 0};
@@ -203,9 +203,9 @@ bool T5Gauge::cell_celsius(int& celsius) {
   return true;
 }
 
-// **El cable, preguntat sol** (0.190.272, corregit a la 1.0.3): `VBUS_STAT` del REG0B i no el bit 7 del REG11, perquè el primer és
-// un estat i el segon una mesura que es queda amb l'últim valor. Una lectura que no arriba contesta que no: una placa no es declara
-// endollada per un bus que calla (docs/50, docs/95).
+// **The cable, asked on its own** (0.190.272, fixed in 1.0.3): `VBUS_STAT` of REG0B and not bit 7 of REG11, because the first is
+// a state and the second a measurement that stays with the last value. A read that does not arrive answers no: a board does not declare
+// itself plugged in for a bus that keeps quiet (docs/50, docs/95).
 bool T5Gauge::on_a_cable() const {
   if (bus_ == nullptr) return false;
   uint8_t status = 0;
@@ -215,8 +215,8 @@ bool T5Gauge::on_a_cable() const {
 
 bool T5Gauge::shut_down() {
   if (bus_ == nullptr) return false;
-  // **Read, or, write**: the register has other bits in it and the maker's own example keeps them, o sigui que el que
-  // es gira és un sol bit i la resta queda com estava (docs/50).
+  // **Read, or, write**: the register has other bits in it and the maker's own example keeps them, so what
+  // is turned is a single bit and the rest stays as it was (docs/50).
   uint8_t value = 0;
   if (!bus_->read(kChargerAddress, kChargerControl, &value, 1)) return false;
   const uint8_t off[2] = {kChargerControl, static_cast<uint8_t>(value | kBatteryFetDisable)};
@@ -229,9 +229,9 @@ bool T5Gauge::detail(IPower::BatteryDetail& out) {
   uint8_t raw[2] = {0, 0};
   bool any = false;
 
-  // **El corrent, amb signe** (0.190.155): the gauge counts coulombs, o sigui que el signe és la direcció —positiu mentre la
-  // cel·la es carrega i negatiu mentre alimenta la placa— i és el número que explica el pendent del gràfic. Un valor fora de
-  // vuit amperes no és una mesura: és un bus que ha contestat una altra cosa (docs/50, docs/95).
+  // **The current, with sign** (0.190.155): the gauge counts coulombs, so the sign is the direction —positive while the
+  // cell is charging and negative while it feeds the board— and it is the number that explains the slope of the chart. A value outside
+  // eight amps is not a measurement: it is a bus that has answered something else (docs/50, docs/95).
   if (read_with_a_wake(bus_, kCurrent, raw, sizeof(raw))) {
     const int16_t ma = static_cast<int16_t>(little_endian(raw, sizeof(raw)));
     if (ma > -8000 && ma < 8000) {
@@ -240,8 +240,8 @@ bool T5Gauge::detail(IPower::BatteryDetail& out) {
     }
   }
 
-  // **Les capacitats, i l'una valida l'altra**: the full one is the cell this board was sold with (a thousand-odd mAh) and the
-  // remaining one can never be more than it; si no quadren no es diu cap de les dues, perquè un número sol no es pot desmentir
+  // **The capacities, and one validates the other**: the full one is the cell this board was sold with (a thousand-odd mAh) and the
+  // remaining one can never be more than it; if they do not add up neither is given, because a number alone cannot be contradicted
   // (docs/50, docs/95).
   int full = IPower::kUnknown;
   int left = IPower::kUnknown;
@@ -259,13 +259,13 @@ bool T5Gauge::detail(IPower::BatteryDetail& out) {
     any = true;
   }
 
-  // **La cel·la com és, no com estava** (0.190.156): the temperature in tenths of a degree Celsius, the health the gauge trusts,
-  // the cycles it has counted and the capacity the cell was sold with. Cada un amb el seu rang i independent: una cel·la que no diu
-  // la salut no ha de fer perdre el corrent (docs/50, docs/95).
+  // **The cell as it is, not as it was** (0.190.156): the temperature in tenths of a degree Celsius, the health the gauge trusts,
+  // the cycles it has counted and the capacity the cell was sold with. Each one with its range and independent: a cell that does not give
+  // the health must not make the current be lost (docs/50, docs/95).
   uint8_t raw2[2] = {0, 0};
   if (read_with_a_wake(bus_, kTemperature, raw2, sizeof(raw2))) {
     const int kelvin10 = static_cast<int>(little_endian(raw2, sizeof(raw2)));
-    // De 220 a 350 K és el que una cel·la de liti pot dir; fora d'això és un registre que ha contestat una altra cosa.
+    // From 220 to 350 K is what a lithium cell may say; outside that it is a register that has answered something else.
     if (kelvin10 > 2200 && kelvin10 < 3500) {
       out.temp_c10 = kelvin10 - kKelvinToCelsius10;
       any = true;
@@ -293,8 +293,8 @@ bool T5Gauge::detail(IPower::BatteryDetail& out) {
     }
   }
 
-  // **I el que el gauge diu del ple** (0.192.16): `FC` i `TCA` del `BatteryStatus`. És el que converteix un «38 %» en una frase: el comptador
-  // no considera la cel·la plena, i amb 4159 mV això vol dir que el que balla és el seu model (docs/50, docs/95).
+  // **And what the gauge says of the full one** (0.192.16): `FC` and `TCA` of `BatteryStatus`. It is what turns a «38 %» into a sentence: the counter
+  // does not consider the cell full, and with 4159 mV that means what is off is its model (docs/50, docs/95).
   uint8_t state[2] = {0, 0};
   if (read_with_a_wake(bus_, kBatteryStatus, state, sizeof(state))) {
     const uint16_t bits = little_endian(state, sizeof(state));
@@ -303,9 +303,9 @@ bool T5Gauge::detail(IPower::BatteryDetail& out) {
     any = true;
   }
 
-  // **Una línia, una vegada, perquè una prova de foc es pugui fer des del prompt** (0.190.155): the numbers of a gauge that has
-  // never been read on this hardware are worth what a person can check them against, i el registre és el lloc on es veuen al
-  // costat del voltatge i del percentatge que ja eren bons (docs/50, docs/95).
+  // **One line, once, so that a fire test can be done from the prompt** (0.190.155): the numbers of a gauge that has
+  // never been read on this hardware are worth what a person can check them against, and the log is the place where they are seen beside
+  // the voltage and the percentage that were already good (docs/50, docs/95).
   static bool said = false;
   if (!said && any) {
     said = true;
@@ -321,8 +321,8 @@ bool T5Gauge::charger(IPower::ChargerDetail& out) {
   if (bus_ == nullptr) return false;
   bool any = false;
 
-  // **L'estat en un sol registre** (0.190.156, `PowersBQ25896.tpp`): REG0B porta `BUS_STAT` als bits 7:5, `CHRG_STAT` als 4:3 i la
-  // bona alimentació al 2. El fabricant els tradueix amb les mateixes taules que hi ha aquí, i els mots són els seus (docs/50, docs/95).
+  // **The state in a single register** (0.190.156, `PowersBQ25896.tpp`): REG0B carries `BUS_STAT` in bits 7:5, `CHRG_STAT` in 4:3 and the
+  // good supply in 2. The manufacturer translates them with the same tables that are here, and the words are its own (docs/50, docs/95).
   uint8_t status = 0;
   if (bus_->read(kChargerAddress, kChargerStatus, &status, 1)) {
     static const char* const kInputs[8] = {"no input", "USB host", "adapter", "OTG", "?", "?", "?", "?"};
@@ -333,8 +333,8 @@ bool T5Gauge::charger(IPower::ChargerDetail& out) {
     any = true;
   }
 
-  // **El corrent que entra a la cel·la**: REG12, set bits i passos de 50 mA, i **zero quan no s'està carregant** —el registre es
-  // queda amb l'últim valor si el cable marxa, i el fabricant el filtra per l'estat igual que això (docs/50, docs/95).
+  // **The current that goes into the cell**: REG12, seven bits and steps of 50 mA, and **zero when it is not charging** —the register
+  // stays with the last value if the cable leaves, and the manufacturer filters it by the state just like this (docs/50, docs/95).
   uint8_t current = 0;
   if (bus_->read(kChargerAddress, kChargerCurrent, &current, 1)) {
     if (strcmp(out.charge, "not charging") == 0) {
@@ -349,10 +349,10 @@ bool T5Gauge::charger(IPower::ChargerDetail& out) {
     }
   }
 
-  // **I les dues tensions que el xip mesura sol**: VBUS a REG11 (els set bits de baix són 100 mV des de 2,6 V) i VSYS a REG0F (20 mV
-  // des de 2,304 V), que és el rail del qual viu la placa quan la cel·la no la pot alimentar. **Qui diu si hi ha cable és l'estat i no el
-  // bit 7 d'aquesta mesura** (1.0.3): sense entrada, el registre es queda amb l'última conversió i els mil·livolts d'un cable que ja no
-  // hi és es llegirien com si hi fos (docs/50, docs/95).
+  // **And the two voltages the chip measures on its own**: VBUS at REG11 (the seven low bits are 100 mV from 2.6 V) and VSYS at REG0F (20 mV
+  // from 2.304 V), which is the rail the board lives from when the cell cannot feed it. **What says whether there is a cable is the state and not
+  // bit 7 of this measurement** (1.0.3): with no input, the register stays with the last conversion and the millivolts of a cable that is no
+  // longer there would be read as if it were (docs/50, docs/95).
   uint8_t vbus = 0;
   if (bus_->read(kChargerAddress, kChargerVbus, &vbus, 1)) {
     if (has_input(status)) {
@@ -368,8 +368,8 @@ bool T5Gauge::charger(IPower::ChargerDetail& out) {
     }
   }
 
-  // **El termistor, en percentatge de REGN i no en graus**: the BQ25896 measures the NTC against its own rail, o sigui que el que
-  // en surt és un número de control del carregador i no una temperatura; la de la cel·la la diu el BQ27220 (docs/95).
+  // **The thermistor, in percentage of REGN and not in degrees**: the BQ25896 measures the NTC against its own rail, so what
+  // comes out of it is a control number of the charger and not a temperature; the one of the cell is given by the BQ27220 (docs/95).
   uint8_t ntc = 0;
   if (bus_->read(kChargerAddress, kChargerNtc, &ntc, 1)) {
     if ((ntc & 0x7F) != 0) {
@@ -400,9 +400,9 @@ bool T5Gauge::read(int& mv, int& pct, bool& charging) {
   uint8_t status = 0;
   if (bus_->read(kChargerAddress, kChargerStatus, &status, 1)) {
     const uint8_t charge_state = static_cast<uint8_t>((status >> 3) & 0x03);
-    // **I una cel·la que s'omple necessita una entrada** (1.0.3): `CHRG_STAT` pot quedar-se amb l'últim estat que el carregador va veure,
-    // o sigui que el llamp de la figura seguia encès amb el cable fora. El que mana és que hi hagi entrada i que el xip digui que omple,
-    // i no cap de les dues coses sola (docs/50).
+    // **And a cell that fills needs an input** (1.0.3): `CHRG_STAT` can stay with the last state the charger saw,
+    // so the lightning of the figure stayed on with the cable out. What rules is that there is input and that the chip says it fills,
+    // and neither of the two on its own (docs/50).
     charging = has_input(status) && (charge_state == 1 || charge_state == 2);
   }
   return true;

@@ -39,8 +39,8 @@ inline const char* family() { return "esp32"; }
 // This build is for a board and not for the PC emulator.
 inline bool emulator() { return false; }
 
-// **Whether this board scales its own clock** (0.190.227): **yes**. Els dos ATOM diuen que no i la resta que sí, o sigui que el DFS del
-// xip es queda com estava a tot arreu menys allà on l'amo l'ha tret (docs/50, docs/60).
+// **Whether this board scales its own clock** (0.190.227): **yes**. The two ATOMs say no and the rest say yes, so the DFS of the
+// chip stays as it was everywhere except where the owner has taken it out (docs/50, docs/60).
 inline constexpr bool scales_the_clock() { return true; }
 
 // The Paper has no light of its own: what it has is a screen, and a screen is
@@ -51,8 +51,8 @@ inline uint32_t led_max() { return 0; }
 // No inertial sensor on this board.
 inline bool has_imu() { return false; }
 
-// **Si aquesta placa dorm** (0.200.75): **sí**, i el seu son profund és una **apagada** de debò amb el rellotge de tornada, o sigui
-// que aquesta identitat respon el que respon tota placa que no és un ATOM (docs/30, docs/50, docs/60).
+// **Whether this board sleeps** (0.200.75): **yes**, and its deep sleep is a real **shutdown** with the clock on the way back, so
+// this identity answers what every board that is not an ATOM answers (docs/30, docs/50, docs/60).
 inline constexpr bool sleeps() { return true; }
 
 }  // namespace board

@@ -2,8 +2,8 @@
 --   run editor [path]
 --
 -- **File** makes a new page, saves it where it is, saves it somewhere else and closes it —**there is no `Open`**: a file is
--- opened from `Files`, which is the page that has the list and the permission to walk the tree (1.1.67, l'amo: *«Cap
--- aplicació ha de tenir "Open", es fa sempre a través de "Files"»*)—; **View** turns the page read-only and turns the
+-- opened from `Files`, which is the page that has the list and the permission to walk the tree (1.1.67, the owner: *«No
+-- application may have "Open", it is always done through "Files"»*)—; **View** turns the page read-only and turns the
 -- wrapping of long lines on and off. The two entries of View wear a **box**, which is how this system draws a checkbox inside a menu:
 -- filled when the setting is on, because the glass has ink and paper and no third tone for "on", and empty when it is
 -- off —an entry with a `checked` is a switch and an entry without one is a command— (docs/30).
@@ -32,30 +32,30 @@ local kBarHeight = 52
 local kBarRow = 54
 -- **The two lines under the page are a caption and not a title** (0.108.0): they were at the size of the glass —nine
 -- hundred and twelve pixels of page with a footer of a hundred and eight— and the owner read what it does on the
--- board: *«l'app editor lua te al peu un text massa gros»*. At two steps the same words take a line of fourteen pixels
+-- board: *«the lua editor app has a text too big at the foot»*. At two steps the same words take a line of fourteen pixels
 -- and the page keeps the room (docs/30, docs/92).
 local kSmall = 2
 local kStatusH = 28
 local kNoteH = 24
--- **Un `du` per tecla i un sol rentat net cada quatre** (0.179.35): every key used to ask the glass for a `gld16` —four
--- hundred and fifty milliseconds of a page painted for one letter, which is what a person writing felt as *«va tot molt
--- lent»*—. The quick pass is a hundred and twenty and keeps five sixteenths of what it finds, so four of them cost less
+-- **One `du` per key and a single clean wash every four** (0.179.35): every key used to ask the glass for a `gld16` —four
+-- hundred and fifty milliseconds of a page painted for one letter, which is what a person writing felt as *«it all goes very
+-- slow»*—. The quick pass is a hundred and twenty and keeps five sixteenths of what it finds, so four of them cost less
 -- than one clean pass and the fifth key pays it: a letter costs a hundred and sixty on average and the page is washed
 -- clean often enough that the ghost of the letters before is not read (docs/50, docs/92).
 local kWashEvery = 4
--- **EL BUFFER, QUE ÉS EL QUE FA QUE UNA PÀGINA NO ES PERDA** (1.1.66, l'amo: *«L'app editor perd el context entre
--- execucions i amb la interrupció d'una alarma, el buffer torna a l'arxiu per defecte… el buffer s'ha de guardar en algun
--- lloc si no s'ha guardat»*): the text a person is writing —saved or not, named or not— is copied into the ground of the
--- app, and that copy is what the next run opens. Una app que no pot perdre la feina d'una persona la desa ella mateixa,
--- perquè el `state` del nucli no és capaç de dur un document (docs/30, docs/70).
+-- **THE BUFFER, WHICH IS WHAT KEEPS A PAGE FROM BEING LOST** (1.1.66, the owner: *«The editor app loses the context between
+-- runs and with the interruption of an alarm, the buffer goes back to the default file… the buffer has to be saved somewhere
+-- if it was not saved»*): the text a person is writing —saved or not, named or not— is copied into the ground of the
+-- app, and that copy is what the next run opens. An app that cannot lose a person's work saves it itself,
+-- because the kernel's `state` is not able to carry a document (docs/30, docs/70).
 local kBufferName = 'buffer'
--- **Cada dos segons mentre hi ha canvis**: a write is a temporary file and a rename, o sigui que no es pot pagar a cada
--- tecla; el que no pot esperar és un apagat, i eixe el cobreixen `on_pause`, `on_save` i `on_close`, que el nucli crida
--- abans de deixar la pàgina (docs/30, docs/50).
+-- **Every two seconds while there are changes**: a write is a temporary file and a rename, so it cannot be paid at every
+-- key; what cannot wait is a power-off, and that is covered by `on_pause`, `on_save` and `on_close`, which the kernel calls
+-- before leaving the page (docs/30, docs/50).
 local kBufferMs = 2000
--- **I una pàgina nova no és la d'exemple**: obrir sempre `notes.txt` era obrir el document d'un altre damunt del que la
--- persona havia deixat a mitges (1.1.66, l'amo: *«No usis arxiu per defecte si inicies per primer cop en la sessió, usa
--- buffer net»*). El document d'exemple continua a `/res` per a qui el vulga obrir (docs/30, docs/70).
+-- **And a new page is not the example one**: opening `notes.txt` always was opening somebody else's document on top of
+-- what the person had left half done (1.1.66, the owner: *«Do not use a default file if you start for the first time in the session, use
+-- a clean buffer»*). The example document is still in `/res` for whoever wants to open it (docs/30, docs/70).
 -- **A file the person has to name** starts in the app's own ground, which is the one place it may write without the
 -- prompt having named a path (docs/70).
 local kNewPath = '/data/editor/note.txt'
@@ -78,7 +78,7 @@ local doc = {
   readonly = false,
   wrap = true,
   note = '',
-  -- **Els comptes de tecles des de l'últim rentat net** (0.179.35): `on_change` pays a `du` and every `kWashEvery` keys
+  -- **The counts of keys since the last clean wash** (0.179.35): `on_change` pays a `du` and every `kWashEvery` keys
   -- the `gld16` that takes the ghost away (docs/50, docs/92).
   keys = 0,
 }
@@ -203,8 +203,8 @@ local function save(path)
   doc.dirty = false
   doc.note = 'saved ' .. path
   console.print('editor: saved ' .. path .. ', ' .. written .. ' bytes')
-  -- **El buffer queda amb el que s'ha guardat**: the page is no longer unsaved, and the copy in the ground of the app says
-  -- so, o sigui que el proper arrencament obri este document net i no una versió de hui (docs/30).
+  -- **The buffer keeps what has been saved**: the page is no longer unsaved, and the copy in the ground of the app says
+  -- so, that is, the next start opens this document clean and not a version of today (docs/30).
   write_buffer()
   return true
 end
@@ -213,8 +213,8 @@ end
 -- tick of View is written here because the state of the document is the app's (docs/30, docs/90).
 local menus = {
   {title = 'File', items = {
-    -- **`New` és el primer, com a tot arreu** (0.192.84, l'amo: *«L'editor no té File -> New ????»*): a page with nothing in it
-    -- and no name, i el primer `Save` demana on va (el camp de la targeta) en lloc d'inventar-se un fitxer (docs/30, docs/45).
+    -- **`New` is the first, as everywhere** (0.192.84, the owner: *«The editor has no File -> New ????»*): a page with nothing in it
+    -- and no name, and the first `Save` asks where it goes (the field of the card) instead of inventing a file (docs/30, docs/45).
     {label = 'New'},
     '-',
     {label = 'Save'},
@@ -228,29 +228,29 @@ local menus = {
   }},
 }
 
--- ---- la targeta que demana el camí (docs/30, docs/93) ----
+-- ---- the card that asks for the path (docs/30, docs/93) ----
 
--- **LES MIDES DE LA TARGETA, EN MIL·LÍMETRES** (1.1.67, l'amo: *«els modals de "New" i el de "Save as" són petits, horribles i
--- mal dibuixats»*): the card was two hundred and eight pixels tall, its title at scale 2 —which docs/93 says is a stain and not
--- a word— and two keys of fifty-six, o sigui sis mil·límetres, per sota del mínim de set que este vidre demana. El que una
--- targeta ha de tindre és el que diu la taula: **títol a escala 5** (35 px, 3,8 mm), **camp i botons de nou mil·límetres** (81
--- px), **marge de quatre** i **un píxel de línia** per al marc. I cap d'aquestes xifres és un píxel de la pantalla: el que es
--- tria és el mil·límetre i el que es pinta és la conversió (docs/93 §2 i §3).
+-- **THE SIZES OF THE CARD, IN MILLIMETRES** (1.1.67, the owner: *«the modals of "New" and the one of "Save as" are small, horrible and
+-- badly drawn»*): the card was two hundred and eight pixels tall, its title at scale 2 —which docs/93 says is a stain and not
+-- a word— and two keys of fifty-six, that is six millimetres, below the minimum of seven that this glass asks for. What a
+-- card has to have is what the table says: **title at scale 5** (35 px, 3.8 mm), **field and buttons of nine millimetres** (81
+-- px), **margin of four** and **one pixel of line** for the frame. And none of these figures is a pixel of the screen: what is
+-- chosen is the millimetre and what is painted is the conversion (docs/93 §2 and §3).
 local kPxMm = 9
-local kTouchPx = 9 * kPxMm   -- el que un dit troba sense mirar
-local kLeastPx = 7 * kPxMm   -- i el que no pot baixar mai
-local kCardGap = 16          -- dos mil·límetres d'aire entre dues coses
-local kCardMaxW = 480        -- cinc-centes quaranta menys quaranta de marge, o el màxim de llegir d'una línia
+local kTouchPx = 9 * kPxMm   -- what a finger finds without looking
+local kLeastPx = 7 * kPxMm   -- and what it can never go below
+local kCardGap = 16          -- two millimetres of air between two things
+local kCardMaxW = 480        -- five hundred and forty less forty of margin, or the maximum of reading of a line
 
 local card_w, card_h = 0, 0
 local card_title_h, card_field_h, card_key_h = 0, 0, 0
 local card_margin, card_gap = 24, kCardGap
 local card_cancel_label, card_ok_label
 
--- **L'espai que hi ha de debò** (docs/30, docs/93): `ui.caps()` és la vista de l'app, que ja no té la banda del teclat a dins, o
--- sigui que estos números són el que queda entre la barra i el peu del vidre. Amb el teclat de la banda de mà a la T5S3 queden
--- **cent trenta-sis píxels**, i eixa és la raó perquè la targeta tinga graons en lloc d'una alçada fixa: el que no pot passar és
--- que el camp o els botons queden fora del vidre.
+-- **The space there really is** (docs/30, docs/93): `ui.caps()` is the app's view, which no longer has the band of the keyboard inside it, so
+-- these numbers are what is left between the bar and the foot of the glass. With the keyboard of the hand band on the T5S3 there are
+-- **one hundred and thirty-six pixels**, and that is the reason the card has steps instead of a fixed height: what cannot happen is
+-- that the field or the buttons are left outside the glass.
 local function measure_card()
   local now = ui.caps()
   local title = ui.line_height(5)
@@ -260,8 +260,8 @@ local function measure_card()
   local function total(t, m, g)
     return m + t + ((t > 0) and g or 0) + field + g + key + m
   end
-  -- **Els quatre graons**: la targeta sencera; els botons al mínim de set; sense títol; i els marges de dos píxels, que és el
-  -- que fa que una targeta càpia en una vista de cent trenta-sis píxels (docs/93 §3).
+  -- **The four steps**: the whole card; the buttons at the minimum of seven; without a title; and the margins of two pixels, which is
+  -- what makes a card fit in a view of one hundred and thirty-six pixels (docs/93 §3).
   if total(title, margin, gap) > room then field, key = kLeastPx, kLeastPx end
   if total(title, margin, gap) > room then title = 0 end
   if total(title, margin, gap) > room then margin, gap = 8, 8 end
@@ -292,7 +292,7 @@ local function place_card()
   card_field:resize(inner, card_field_h)
   card_field:place(card_margin, at)
   at = at + card_field_h + card_gap
-  -- **Els dos botons es reparteixen l'amplada i cap dels dos baixa del mínim**: a card where `Cancel` is a slip of forty pixels
+  -- **The two buttons share the width and neither goes below the minimum**: a card where `Cancel` is a slip of forty pixels
   -- is a card a finger cannot cancel (docs/93 §3).
   local half = (inner - card_gap) // 2
   card_cancel:resize(half, card_key_h)
@@ -322,8 +322,8 @@ function layout()
   status:place(6, now.height - kStatusH)
   bar:resize(now.width, bar_tall and now.height or kBarRow)
   bar:place(0, 0)
-  -- **I la targeta es torna a mesurar amb la pàgina nova**: un teclat que puja lleva centenars de píxels a la vista, i una
-  -- targeta que no es torna a col·locar es queda mig fora (docs/30, docs/93).
+  -- **And the card is measured again with the new page**: a keyboard that goes up takes hundreds of pixels from the view, and a
+  -- card that is not placed again is left half outside (docs/30, docs/93).
   place_card()
 end
 
@@ -342,8 +342,8 @@ local function close_card()
   asking = nil
 end
 
--- **Un botó amb la seua paraula a escala 4**: the label of a key is centred in it and reads at the size docs/93 asks for —the
--- text of a page at scale 3 and a stain at 2—, i el que es toca és el botó sencer i no la paraula (docs/30, docs/93).
+-- **A button with its word at scale 4**: the label of a key is centred in it and reads at the size docs/93 asks for —the
+-- text of a page at scale 3 and a stain at 2—, and what is touched is the whole button and not the word (docs/30, docs/93).
 local function a_buttons_word(parent, text)
   local label = ui.label(10, 10)
   label.text = text
@@ -354,14 +354,14 @@ local function a_buttons_word(parent, text)
   return label
 end
 
--- **La targeta del camí, i només eixa** (1.1.67): the app used to have two cards behind the same function —one for `Open` and
--- one for `Save as`—, i obrir un fitxer és feina del `Files`; el que queda és **on va la pàgina** quan no té nom o quan es vol
--- una altra banda, i el camp arriba amb el camí posat perquè el cas normal siga prémer una tecla (docs/40, docs/93).
+-- **The card of the path, and only that one** (1.1.67): the app used to have two cards behind the same function —one for `Open` and
+-- one for `Save as`—, and opening a file is the work of `Files`; what is left is **where the page goes** when it has no name or when
+-- another place is wanted, and the field arrives with the path already in it so that the normal case is pressing one key (docs/40, docs/93).
 function ask_path()
   close_card()
   asking = 'save as'
-  -- **El camí de la targeta es mesura abans de crear-la**: un canvas neix amb la seua mida i després només pot créixer amb
-  -- `resize`, o sigui que el que es fa és mesurar, fer-la i col·locar-la (docs/30).
+  -- **The path of the card is measured before it is made**: a canvas is born with its size and after that it can only grow with
+  -- `resize`, so what is done is measure, make it and place it (docs/30).
   measure_card()
   card = ui.canvas(card_w, card_h)
   if card == nil then
@@ -369,11 +369,11 @@ function ask_path()
     redraw()
     return
   end
-  -- **El paper de la targeta i el seu marc d'un píxel**: the card is the two tones of this glass —ink around, paper inside—
-  -- and the frame is one line of the thickness docs/93 gives a decorative line, o sigui dos píxels i no quatre (docs/93 §3).
+  -- **The paper of the card and its frame of one pixel**: the card is the two tones of this glass —ink around, paper inside—
+  -- and the frame is one line of the thickness docs/93 gives a decorative line, that is two pixels and not four (docs/93 §3).
   card.on_draw = function(self)
-    -- **La mida es pregunta i no es recorda**: the card grows and shrinks with the room of the page —the keyboard takes the
-    -- bottom away and the card goes down a step—, o sigui que el marc s'ha de pintar amb la caixa que el control té ara
+    -- **The size is asked for and not remembered**: the card grows and shrinks with the room of the page —the keyboard takes the
+    -- bottom away and the card goes down a step—, so the frame has to be painted with the box the control has now
     -- (docs/30, docs/93).
     local at = self:box()
     local w, h = card_w, card_h
@@ -382,16 +382,16 @@ function ask_path()
     self:rect(2, 2, w - 4, h - 4, 15)
   end
 
-  -- **`Save as` i no una frase**: a card that says `Save the page as` at scale 5 is a title of sixteen letters in a line of
-  -- four hundred and thirty pixels, o sigui que el vidre el talla amb punts suspensius —vist a l'emulador, 12/12—; la paraula
-  -- del menú és la mateixa i cap en un títol de 3,8 mm (docs/93 §3).
+  -- **`Save as` and not a sentence**: a card that says `Save the page as` at scale 5 is a title of sixteen letters in a line of
+  -- four hundred and thirty pixels, so the glass cuts it with ellipsis —seen on the emulator, 12/12—; the
+  -- word of the menu is the same one and fits in a title of 3.8 mm (docs/93 §3).
   card_title = ui.label(card_w, ui.line_height(5))
   card_title.text = 'Save as'
   card_title.scale = 5
   card:add(card_title)
 
-  -- **El camí es tecleja amb el teclat del sistema**: the card says where it will write and the person edits that line, i el
-  -- text va a escala 4 perquè es puga llegir (docs/30, docs/93).
+  -- **The path is typed with the keyboard of the system**: the card says where it will write and the person edits that line, and the
+  -- text goes at scale 4 so that it can be read (docs/30, docs/93).
   card_field = ui.textbox(card_w - 48, card_field_h)
   card_field.scale = 4
   card_field.text = path_or_new()
@@ -404,7 +404,7 @@ function ask_path()
     close_card()
     resume()
   end
-  -- **Cancel és l'esquerra i Save la dreta**, que és l'ordre de la casa: el que no fa res, lluny del polze que ve de la vora.
+  -- **Cancel is the left and Save the right**, which is the order of the house: what does nothing, far from the thumb that comes from the edge.
   card_cancel_label = a_buttons_word(card_cancel, 'Cancel')
   card:add(card_cancel)
 
@@ -419,11 +419,11 @@ function ask_path()
   kb:show('alpha')
   place_card()
   say()
-  -- **El paper darrere la targeta el neteja el control i no l'app** (docs/93 §4.1): the canvas has a view of its own and it is
-  -- composed over the page, o sigui que el rectangle de paper que esta app pintava darrere seu era una segona veritat que el
-  -- control ja diu.
+  -- **The paper behind the card is cleaned by the control and not by the app** (docs/93 §4.1): the canvas has a view of its own and it is
+  -- composed over the page, so the rectangle of paper that this app painted behind it was a second truth that the
+  -- control already says.
   ui.present('gl16')
-  -- **Les mides de la targeta al log**: the sizes are the ones docs/93 asks for —nine millimetres of field and of key, a title
+  -- **The sizes of the card in the log**: the sizes are the ones docs/93 asks for —nine millimetres of field and of key, a title
   -- at scale 5 and a margin of four— and a case of the suite reads them instead of guessing them from the picture (docs/93 §6).
   console.print('editor: the card is ' .. card_w .. 'x' .. card_h .. ', field ' .. card_field_h .. ', keys ' ..
                 card_key_h .. ', title ' .. card_title_h)
@@ -446,19 +446,19 @@ end
 
 -- ============================================================== the shape of the view (`state`, docs/30)
 
--- **EL LLOC ON ERA LA PERSONA AL DOCUMENT TORNA AMB L'APP** (0.189.52, la norma de la sessió `state` de docs/30 i
--- docs/45 §5 bis): `scroll` és la primera fila visible de la caixa de línies i `focus` quin dels dos controls tenia el cercle,
--- pel nom del control. **El document no hi és**: és dada de l'app i té el seu fitxer —`/data/editor/notes.txt` o el camí que
--- el prompt va dir—, i una caixa de mil vint-i-quatre bytes no és cap llibre (docs/30).
+-- **THE PLACE WHERE THE PERSON WAS IN THE DOCUMENT COMES BACK WITH THE APP** (0.189.52, the rule of the `state` session of docs/30 and
+-- docs/45 §5 bis): `scroll` is the first visible row of the box of lines and `focus` which of the two controls had the ring,
+-- by the name of the control. **The document is not in it**: it is the app's data and it has its file —`/data/editor/notes.txt` or the path that
+-- the prompt gave—, and a box of one thousand and twenty-four bytes is not a book (docs/30).
 --
--- **El codi és el mateix de totes les apps i es copia sencer** (docs/30): a format que només llegeix aquest fitxer és un
--- format que no llegeix ningú.
+-- **The code is the same in every app and is copied whole** (docs/30): a format that only this file reads is a
+-- format that nobody reads.
 local kStateBytes = 1024
 local kLayout = 'v1'       -- bumped when a control is renamed or the page changes shape
 local state_block = nil    -- the block: asked once and kept for the life of the app
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block that the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -501,9 +501,9 @@ local function load_state()
   local block = the_state()
   if block == nil then return nil end
   local body = block:read(0, kStateBytes) or ''
-  -- **El bloc és de mil vint-i-quatre bytes i el que s'hi escriu és més curt**: el que hi ha darrere és el zero amb què el
-  -- nucli va fer el bloc, i una línia amb zeros al darrere no és cap valor —`tonumber` en treu `nil` i un nom deixa de ser
-  -- el nom—, o sigui que el text s'acaba a la primera marca de zero (docs/30).
+  -- **The block is one thousand and twenty-four bytes and what is written into it is shorter**: what is behind it is the zero
+  -- with which the kernel made the block, and a line with zeros behind it is not a value —`tonumber` takes `nil` out of it and
+  -- a name stops being the name—, so the text ends at the first zero mark (docs/30).
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
   local now = { check = {}, text = {} }
@@ -533,13 +533,13 @@ local function the_buffer_path()
   return fs.data(kBufferName)
 end
 
--- **El document sencer cap en un fitxer i no en un bloc de memòria**: four lines of head and the text after them, o sigui que
--- el que no pot fer-se és buscar-hi una marca dins del text —un document pot contindre qualsevol cosa— i per això la
--- capçalera es compta en línies i el que ve després és el document tal qual (docs/30, docs/70).
+-- **The whole document fits in a file and not in a block of memory**: four lines of head and the text after them, so
+-- what cannot be done is to look for a mark inside the text —a document can contain anything— and that is why the
+-- head is counted in lines and what comes after is the document as it is (docs/30, docs/70).
 write_buffer = function()
   local path = the_buffer_path()
   if path == nil then return false end
-  -- **El terreny de l'app ha d'existir abans d'escriure-hi**: a write is a temporary file and a rename in the folder that
+  -- **The ground of the app has to exist before writing into it**: a write is a temporary file and a rename in the folder that
   -- holds it, and the folder of an app that has never written is not made by itself (docs/70).
   local ground = fs.data()
   if ground ~= nil then pcall(fs.mkdir, ground) end
@@ -557,8 +557,8 @@ write_buffer = function()
   return true
 end
 
--- **La pàgina que la persona va deixar**: `nil` quan no n'hi ha cap (el primer cop), i si el fitxer és d'una altra forma
--- —una versió vella o un tros tallat per un apagat— tampoc no és cap pàgina i es torna a començar de net (docs/30).
+-- **The page the person left**: `nil` when there is none (the first time), and if the file is of another shape
+-- —an old version or a piece cut by a power-off— it is not a page either and it starts clean again (docs/30).
 local function read_buffer()
   local path = the_buffer_path()
   if path == nil then return nil end
@@ -575,10 +575,10 @@ local function read_buffer()
   }
 end
 
--- **El que s'obre en arrencar** (1.1.66): el camí que el prompt ha nomenat mana, tret que el buffer siga d'eixe mateix camí
--- i tinga canvis sense guardar —que és el cas d'una alarma o d'un tancament sobtat: la persona hi tornava i el document era
--- el seu, no el del disc—. Sense camí i sense buffer, **una pàgina neta i sense nom**, i el primer `Save` pregunta on va
--- (l'amo: *«No usis arxiu per defecte… usa buffer net»*, docs/30, docs/70).
+-- **What opens when the board starts** (1.1.66): the path the prompt has named rules, unless the buffer is of that same path
+-- and has changes not saved —which is the case of an alarm or of a sudden close: the person came back and the document was
+-- theirs, not the one of the disk—. Without a path and without a buffer, **a clean page with no name**, and the first `Save` asks where it goes
+-- (the owner: *«Do not use a default file… use a clean buffer»*, docs/30, docs/70).
 local function open_what_was_left()
   local asked = nil
   if app.args ~= nil and app.args.path ~= nil and app.args.path ~= '' then asked = app.args.path end
@@ -605,13 +605,13 @@ end
 
 -- ---- the page ----
 
--- **La forma d'aquest full**: la primera fila visible i el control amb el cercle (docs/30).
+-- **The shape of this sheet**: the first visible row and the control with the ring (docs/30).
 local shape = { focus = nil, scroll = 0 }
 
 local function keep_the_place()
   if box ~= nil then
     local top = tonumber(box.top)
-    -- **`-1` és «segueix el cursor»** (0.88.0): no és una fila i no és el que la persona va deixar, o sigui que no es desa.
+    -- **`-1` is «follows the caret»** (0.88.0): it is not a row and it is not what the person left, so it is not saved.
     if top ~= nil and top >= 0 then shape.scroll = math.floor(top) end
   end
   save_state(shape)
@@ -647,7 +647,7 @@ box.on_swipe = function(self, rows)
     console.print('editor: ' .. doc.note)
   end
   say()
-  -- **La fila on és la persona és forma i es desa** (0.189.52, docs/30): a swipe is a kilobyte copied to the PSRAM.
+  -- **The row where the person is is shape and it is saved** (0.189.52, docs/30): a swipe is a kilobyte copied to the PSRAM.
   keep_the_place()
 end
 -- **The keys of the board move the caret once the box has been entered** (0.116.0): the centre enters the field and then
@@ -732,9 +732,9 @@ end
 local function on_choice(title, entry)
   if title == 1 then
     if entry == 1 then
-      -- **Una pàgina nova**: the text goes, the name goes with it, i la pàgina es torna a escriure amb el teclat demunt. Una
-      -- pàgina que es obre per escriure no és de només lectura, o sigui que el commutador de `View` també es torna a apagar i el
-      -- seu tic es diu (docs/30, docs/45).
+      -- **A new page**: the text goes, the name goes with it, and the page is written again with the keyboard on top. A
+      -- page that opens to be written is not read only, so the switch of `View` goes off too and its
+      -- tick says so (docs/30, docs/45).
       doc.path, doc.text, doc.cursor = nil, '', 0
       doc.dirty, doc.pending, doc.keys = false, true, 0
       doc.readonly = false
@@ -742,15 +742,15 @@ local function on_choice(title, entry)
       bar.items = menus
       doc.note = 'a new page: Save asks where it goes'
       console.print('editor: a new page')
-      -- **La pàgina vella no es queda al buffer**: el que es recupera la propera volta és esta, i el document de abans ja
-      -- no és el que la persona té davant (1.1.66, docs/30).
+      -- **The old page does not stay in the buffer**: what is recovered the next time is this one, and the document from before is
+      -- no longer what the person has in front (1.1.66, docs/30).
       write_buffer()
       resume()
       return
     elseif entry == 3 then
-      -- **`Save` amb un camí guarda i punt** (1.1.67, l'amo: *«Save no mostra res, guarda i punt»*): the page is written where it
-      -- came from and the line under it says so; només la pàgina que no té nom pregunta on va, perquè no hi ha cap lloc on
-      -- escriure-la (docs/30, docs/93).
+      -- **`Save` with a path saves and that is it** (1.1.67, the owner: *«Save shows nothing, saves and that is it»*): the page is written where it
+      -- came from and the line under it says so; only the page that has no name asks where it goes, because there is no place where
+      -- to write it (docs/30, docs/93).
       if doc.path == nil then
         ask_path()
       else
@@ -803,7 +803,7 @@ end
 layout()
 resume()
 
--- **El lloc que la persona tenia al document, llegit abans del primer pintat** (0.189.52, docs/30): a row that is not a
+-- **The place the person had in the document, read before the first paint** (0.189.52, docs/30): a row that is not a
 -- row of this document is not a place —the box clamps what it is given— and a focus that names no control is no focus.
 local was = load_state()
 if was ~= nil then
@@ -813,10 +813,10 @@ if was ~= nil then
 end
 if box ~= nil and shape.scroll > 0 then box.top = shape.scroll end
 
--- **Les tres portes del comiat** (docs/30, docs/40): the row the window is on is read from the box at the end, because the
+-- **The three doors of goodbye** (docs/30, docs/40): the row the window is on is read from the box at the end, because the
 -- box is the one that knows it —a swipe writes `top` and the app is told nothing else—.
--- **El comiat desa el document i no només la fila** (1.1.66): `on_pause` és el que el nucli crida abans d'apagar la placa o
--- de deixar la pàgina per una alarma, o sigui que és l'últim moment en què el text encara és a la memòria (docs/30, docs/50).
+-- **The goodbye saves the document and not only the row** (1.1.66): `on_pause` is what the kernel calls before switching the board off or
+-- leaving the page for an alarm, so it is the last moment in which the text is still in memory (docs/30, docs/50).
 local function keep_the_page()
   keep_the_place()
   if doc.dirty then write_buffer() end
@@ -833,12 +833,12 @@ console.print('editor: File makes a new page, saves it, saves it as and closes i
 -- takes the first card away. The room the bar needs is the other thing this loop keeps: as tall as the page while
 -- something hangs from it, a row while nothing does (docs/30, docs/90).
 local open_was = bar.open or 0
--- **El rellotge del buffer**: una pàgina que s'escriu no pot esperar que la persona guarde, i el que costa dos segons de
--- text és un fitxer de pocs kilobytes (1.1.66, docs/30, docs/50).
+-- **The clock of the buffer**: a page that is being written cannot wait for the person to save, and what two seconds of
+-- text costs is a file of a few kilobytes (1.1.66, docs/30, docs/50).
 local buffer_was = sys.time_ms()
 while not quits do
-  -- **El text que s'escriu va al buffer cada dos segons**: an alarm or a dead battery does not say goodbye, o sigui que el
-  -- que la persona ha escrit té una còpia al disc i no només a la memòria (docs/30, docs/70).
+  -- **The text that is written goes to the buffer every two seconds**: an alarm or a dead battery does not say goodbye, so what
+  -- the person has written has a copy on the disk and not only in the memory (docs/30, docs/70).
   if doc.dirty then
     local now_ms = sys.time_ms()
     if now_ms - buffer_was >= kBufferMs then

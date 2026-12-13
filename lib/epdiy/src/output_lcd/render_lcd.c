@@ -81,9 +81,9 @@ void lcd_do_update(RenderContext_t *ctx) {
         xTaskNotifyGive(ctx->feed_tasks[xPortGetCoreID()]);
 
         // transmission is started in renderer threads, now wait util it's done
-        // **Amb termini** (1.1.21): si el perifèric LCD s'ha parat, el `frame_done` no arriba mai i aquesta espera morta deixa el torn
-        // del nucli bloquejat per sempre —la placa no es reinicia i tampoc no fa res—. Vuit segons és molt més del que dura qualsevol
-        // fase d'aquesta forma d'ona, i el que queda és un fotograma perdut que es diu al registre (docs/50, docs/95).
+        // **With a deadline** (1.1.21): if the LCD peripheral has stopped, `frame_done` never arrives and this dead wait leaves the turn
+        // of the kernel blocked for ever —the board does not restart and does nothing either—. Eight seconds is a lot more than any
+        // phase of this waveform lasts, and what is left is a lost frame that is said in the log (docs/50, docs/95).
         if (xSemaphoreTake(ctx->frame_done, pdMS_TO_TICKS(8000)) != pdTRUE) {
             printf("epd_lcd: the frame did not finish, and the glass stops here\n");
             ctx->error |= EPD_DRAW_EMPTY_LINE_QUEUE;
@@ -124,8 +124,8 @@ void epd_push_pixels_lcd(RenderContext_t *ctx, short time, int color) {
 
 #define int_min(a, b) (((a) < (b)) ? (a) : (b))
 
-// **Quant pot trigar una línia a tenir el seu torn** (1.1.21): una fase d'aquesta forma d'ona són mil·lisegons, no segons, i dos segons
-// volen dir que el perifèric LCD ha deixat de buidar la cua. És el termini que converteix un `Task watchdog` etern en un fotograma
+// **How long a row can take to have its turn** (1.1.21): a phase of this waveform is milliseconds, not seconds, and two seconds
+// mean that the LCD peripheral has stopped emptying the queue. It is the deadline that turns an eternal `Task watchdog` into a lost
 // perdut (docs/50, docs/95).
 #define kStuckFrameUs (5000 * 1000)
 __attribute__((optimize("O3")))
@@ -177,10 +177,10 @@ void IRAM_ATTR lcd_calculate_frame(RenderContext_t *ctx, int thread_id) {
             (ctx->drawn_lines != NULL &&
              !ctx->drawn_lines[l - area.y])) {
             uint8_t *buf = NULL;
-            // **Un fotograma encallat no pot girar per sempre** (1.1.21): aquest bucle espera que el ISR del LCD buidi la cua i, si el
-            // perifèric s'ha parat, no hi ha res que el desperti —el fil gira a la prioritat màxima, la IDLE no corre i la placa entra
-            // en `Task watchdog` cada cinc segons fins que es reinicia a mà—. Amb un termini, el que passa és que el fotograma es dóna
-            // per perdut i la placa segueix (docs/50, docs/95).
+            // **A stuck frame cannot turn for ever** (1.1.21): this loop waits for the ISR of the LCD to empty the queue and, if the
+            // peripheral has stopped, there is nothing that wakes it —the thread turns at the highest priority, IDLE does not run and the board enters
+            // `Task watchdog` every five seconds until it is restarted by hand—. With a deadline, what happens is that the frame is given
+            // up for lost and the board goes on (docs/50, docs/95).
             int64_t spins_from = esp_timer_get_time();
             while (buf == NULL) {
                 // break in case of errors

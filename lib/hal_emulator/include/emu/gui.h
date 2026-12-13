@@ -70,7 +70,7 @@ void gui_pump();
 // True once the person closed the window: the run ends as if three ESC had been typed.
 bool gui_close_requested();
 
-// **Hi ha una finestra oberta i algú que la pugui clicar** (0.190.66): it is the question a sleeping chip asks before it waits for
+// **There is an open window and somebody who can click it** (0.190.66): it is the question a sleeping chip asks before it waits for
 // a key —a run with no window has nobody to press anything, and waiting for ever is not a model of the hardware but a hung
 // process— (docs/85).
 bool gui_showing();
@@ -92,14 +92,14 @@ enum class KeySide : uint8_t { kLeft = 0, kRight = 1, kBottom = 2 };
 uint8_t gui_fit_scale(uint16_t page_width, uint16_t page_height, uint8_t keys, KeySide side,
                       int screen_width, int screen_height, uint8_t requested);
 
-// **Els botons de la caixa, i no un comptador** (0.192.7, l'amo: *«les definicions de botons son: Part dreta: RESET, POWER … part esquerra:
-// BOOT, IO48 … Defineix sempre els botons i mostra'ls a l'emulador»*): a board can have buttons on **both** faces and some of them are not
+// **The buttons of the case, and not a counter** (0.192.7, the owner: *«the definitions of buttons are: Right part: RESET, POWER … left part:
+// BOOT, IO48 … Always define the buttons and show them in the emulator»*): a board can have buttons on **both** faces and some of them are not
 // keys of the system at all, so the window takes the model's table (`emu::Button`) and draws one box per button with its name. `keys` and
 // `side` above stay as the shape of **one** strip, which is what a board with its keys on one face has.
 uint8_t gui_buttons_on(const Button* buttons, uint8_t count, KeySide side);
-// L'índex, dins la taula, del botó `slot`-èsim de la cara `side`, comptant de dalt a baix (o d'esquerra a dreta): el lloc diu l'ordre.
+// The index, inside the table, of the button number `slot` of the face `side`, counting from top to bottom (or from left to right): the place gives the order.
 int gui_button_slot(const Button* buttons, uint8_t count, KeySide side, uint8_t slot);
-// El rectangle d'aquest botó a la finestra, i `gui_button_at` per al camí de tornada: `-1` és cap botó.
+// The rectangle of this button in the window, and `gui_button_at` for the way back: `-1` is no button.
 bool gui_button_rect(const Button* buttons, uint8_t count, uint8_t index, uint16_t window_width,
                      uint16_t window_height, int& x, int& y, int& w, int& h);
 int gui_button_at(int window_x, int window_y, const Button* buttons, uint8_t count, uint16_t window_width,

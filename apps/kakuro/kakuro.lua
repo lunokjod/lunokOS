@@ -1,18 +1,18 @@
--- kakuro: les sumes encreuades, amb el dit i prou (docs/45).
+-- kakuro: the crossed sums, with the finger and that is all (docs/45).
 --
--- **La regla en dues línies**: cada tirada de caselles blanques —de dalt a baix o d'esquerra a dreta— suma exactament el número que
--- porta el bloc que té a sobre o a l'esquerra, **sense repetir cap xifra** dins de la tirada. Un bloc porta dos números: el de dalt
--- a la dreta és la columna que baixa, i el de baix a l'esquerra és la fila que va (docs/45).
+-- **The rule in two lines**: every run of white cells —from top to bottom or from left to right— sums exactly the number that
+-- the block above it or to its left carries, **without repeating any digit** inside the run. A block carries two numbers: the top
+-- right one is the column that goes down, and the bottom left one is the row that goes (docs/45).
 --
--- **El taulell i les sumes no s'escriuen a mà**: the layout is a `#` and a `.` grid, the digits come from a formula that never
--- repeats inside a run —`((row + col) % 9) + 1`, o sigui que una tirada de costat o de dalt a baix camina de número en número— i
--- les sumes **es compten** d'aquella graella. És el mateix pacte que el picross: el que valida la pàgina és la regla (suma i cap
--- repetició) i no una solució que el joc tingui a la butxaca.
+-- **The board and the sums are not written by hand**: the layout is a `#` and a `.` grid, the digits come from a formula that never
+-- repeats inside a run —`((row + col) % 9) + 1`, so a run across or down walks from number to number— and
+-- the sums **are counted** from that grid. It is the same pact as the picross: what validates the page is the rule (sum and no
+-- repetition) and not a solution that the game keeps in its pocket.
 --
--- **La partida és dada i la casella triada és la forma** (docs/30, docs/45): the digits live in `fs.data('game.txt')` and come back
+-- **The game is given and the chosen cell is the shape** (docs/30, docs/45): the digits live in `fs.data('game.txt')` and come back
 -- where they were; the cell with the ring goes to `sys.session('state', 1024)`.
 
--- **Els tres tocs no tanquen una partida** (0.190.254): the page reads every tap, so the gesture is hers.
+-- **The three taps do not close a game** (0.190.254): the page reads every tap, so the gesture is hers.
 if touch ~= nil and touch.triple_tap_close ~= nil then touch.triple_tap_close(false) end
 
 local kSide = 9
@@ -22,9 +22,9 @@ local kOurs = 4
 local kThin = 8
 local kMark = 12
 local kNotes = 6
--- **Dues files de cinc tecles i no una de deu** (0.200.36): a button keeps sixteen pixels on each side for its word, o sigui que deu
--- tecles en una fila de 540 píxels deixen catorze per a la xifra i el botó la talla amb `...`. Amb cinc per fila la xifra hi cap i
--- de pas és un dit més còmode (docs/30, docs/90).
+-- **Two rows of five keys and not one of ten** (0.200.36): a button keeps sixteen pixels on each side for its word, so ten
+-- keys in a row of 540 pixels leave fourteen for the digit and the button cuts it with `...`. With five per row the digit fits and
+-- on top of that it is a more comfortable finger (docs/30, docs/90).
 local kPadKeyH = 64
 local kPadPerRow = 5
 local kPadRows = 2
@@ -34,10 +34,10 @@ local kStateBytes = 1024
 local kLayout = 'v2'
 local kFileName = 'game.txt'
 
--- **El taulell**: la vora sencera és bloc —cada tirada ha de començar en un bloc que porti la seva suma— i quatre blocs més dins,
--- o sigui que les tirades són de dues caselles i la suma es pot comptar de cap (docs/45). Canviar-ne un és canviar una lletra.
+-- **The board**: the whole border is block —every run has to start in a block that carries its sum— and four more blocks inside,
+-- so the runs are two cells long and the sum can be counted at a glance (docs/45). Changing one is changing a letter.
 local kBoards = {
-  -- **Les tirades de dues caselles**: el taulell amb què es comença, que és el que s'aprèn.
+  -- **The runs of two cells**: the board it starts with, which is the one that is learned.
   {
     '#########',
     '#..#..###',
@@ -49,7 +49,7 @@ local kBoards = {
     '#########',
     '#########',
   },
-  -- **Les de tres**: el mateix dibuix amb una casella més a cada banda, i la suma ja no es compta de cap.
+  -- **The ones of three**: the same drawing with one more cell on each side, and the sum is no longer counted at a glance.
   {
     '#########',
     '#...#...#',
@@ -61,8 +61,8 @@ local kBoards = {
     '#...#...#',
     '#########',
   },
-  -- **I un de barrejat**: dues tirades de tres a dalt i un bloc de quatre files de set a baix, que és el que fa que el taulell
-  -- s'hagi de mirar de dues maneres i no d'una (docs/45).
+  -- **And a mixed one**: two runs of three above and a block of four rows of seven below, which is what makes the board
+  -- have to be looked at in two ways and not in one (docs/45).
   {
     '#########',
     '#...#...#',
@@ -87,13 +87,13 @@ local function is_block(row, col)
   return kBoards[board][row]:sub(col, col) == '#'
 end
 
--- **La graella que les sumes descriuen**: two cells of a run never carry the same digit, perquè el número camina amb la fila i amb
--- la columna alhora.
+-- **The grid that the sums describe**: two cells of a run never carry the same digit, because the number walks with the row and with
+-- the column at the same time.
 local function the_answer(row, col)
   return ((row + col) % 9) + 1
 end
 
--- **Una tirada**: the cells that go from `row,col` in a direction until a block or the edge, as a list of `{row, col}`.
+-- **A run**: the cells that go from `row,col` in a direction until a block or the edge, as a list of `{row, col}`.
 local function a_run(row, col, drow, dcol)
   local run = {}
   local r, c = row + drow, col + dcol
@@ -104,8 +104,8 @@ local function a_run(row, col, drow, dcol)
   return run
 end
 
--- **Les dues sumes d'un bloc**: the sum of the run it opens to the right and the sum of the run it opens downwards, and the zero
--- of a run that is not there —un bloc de la vora no obre res cap a fora—.
+-- **The two sums of a block**: the sum of the run it opens to the right and the sum of the run it opens downwards, and the zero
+-- of a run that is not there —a block of the border opens nothing outwards—.
 local function sums_of(row, col)
   local across, down = 0, 0
   for _, one in ipairs(a_run(row, col, 0, 1)) do across = across + the_answer(one.row, one.col) end
@@ -113,7 +113,7 @@ local function sums_of(row, col)
   return across, down
 end
 
--- **La suma d'una tirada, comptada a la graella de la persona**: what the run adds up to as it is now, and how many of its cells are
+-- **The sum of a run, counted on the person's grid**: what the run adds up to as it is now, and how many of its cells are
 -- filled, which is what says whether it is done.
 local function run_now(run)
   local total, filled, seen = 0, 0, {}
@@ -130,7 +130,7 @@ local function run_now(run)
   return total, filled, twice
 end
 
--- **Si la casella no pot ser el que hi ha**: a run that already adds more than its clue, or that repeats a digit, is a run the page
+-- **If the cell cannot be what is there**: a run that already adds more than its clue, or that repeats a digit, is a run the page
 -- says is wrong —the grey of the cell— and not a verse that a person has to find out by counting (docs/45).
 local function wrong(entry)
   if entry == nil then return false end
@@ -180,8 +180,8 @@ local function ground()
   return folder
 end
 
--- **Aquestes tres van aquí dalt i no a sota de `load`** (0.200.36): a Lua una `local function` que ve després no existeix per a qui
--- la crida abans, i `load()` les cridava o sigui que la segona obertura de l'app queia amb `attempt to call a nil value` (docs/30).
+-- **These three go up here and not below `load`** (0.200.36): in Lua a `local function` that comes later does not exist for the one that
+-- calls it before, and `load()` called them, so the second opening of the app fell with `attempt to call a nil value` (docs/30).
 local function empty_grid()
   local one = {}
   for row = 1, kSide do
@@ -223,8 +223,8 @@ local function load()
   if type(text) ~= 'string' or text == '' then return false end
   local lines = {}
   for line in (text .. '\n'):gmatch('([^\n]*)\n') do lines[#lines + 1] = line end
-  -- **La forma vella es llença i no es migra** (docs/30): un fitxer `v1` és d'una pàgina d'un sol taulell, i el que fa aquesta
-  -- versió és començar de zero amb els tres.
+  -- **The old shape is thrown away and not migrated** (docs/30): a file `v1` is from a page of a single board, and what this
+  -- version does is start from zero with the three.
   if lines[1] ~= 'v2' then return false end
   local n = tonumber(lines[2])
   if n == nil or n < 1 or n > #kBoards then n = 1 end
@@ -282,13 +282,13 @@ end
 local W, H = 0, 0
 local cell, bx, by, padY, keyW, footY = 0, 0, 0, 0, 0, 0
 
--- **Les deu tecles, les tres portes del peu i la línia del títol són controls i no dibuixos** (0.200.36, l'amo: *«les apps noves no
--- usen UI, veig molts botons falsos fets manualment»*): `ui.button` i `ui.label`, o sigui que el sistema els dona el pes del marc, el
--- relleu del premut i la seva cara, i la banda del títol s'esborra sola quan la paraula canvia. **Es `focusable = false`** com a
--- l'Snake i al Tetris: la pàgina llegeix el dit a `tap_at` i el dial no hi ha de fer res (docs/30, docs/45, docs/90).
+-- **The ten keys, the three doors of the foot and the title line are controls and not drawings** (0.200.36, the owner: *«the new apps do not
+-- use UI, I see many fake buttons made by hand»*): `ui.button` and `ui.label`, so the system gives them the weight of the frame, the
+-- relief of the pressed and its face, and the band of the title erases itself when the word changes. **It is `focusable = false`** as in
+-- the Snake and in the Tetris: the page reads the finger in `tap_at` and the dial has nothing to do there (docs/30, docs/45, docs/90).
 local title_ctl, pad_ctl, clear_ctl, check_ctl, next_ctl = nil, {}, nil, nil, nil
--- **La col·locació va aquí dalt i el cos aquí baix** (i per això la declaració va davant): a Lua una `local function` que ve després
--- no existeix per a qui la crida abans, i el que sortiria és `attempt to call a nil value` a la primera pàgina (docs/30).
+-- **The placement goes up here and the body down here** (and that is why the declaration goes first): in Lua a `local function` that comes later
+-- does not exist for the one that calls it before, and what would come out is `attempt to call a nil value` on the first page (docs/30).
 local place_the_controls
 
 local function say(x, y, w, text, scale, level, mode)
@@ -323,7 +323,7 @@ local function how_many_left()
   return n
 end
 
--- **Quantes caselles no poden ser el que són** (docs/45): a run that already adds more than its clue or that repeats a digit, and
+-- **How many cells cannot be what they are** (docs/45): a run that already adds more than its clue or that repeats a digit, and
 -- the count is what the `Check` of the foot says instead of a `Not yet` that says nothing.
 local function how_many_wrong()
   local n = 0
@@ -335,11 +335,11 @@ local function how_many_wrong()
   return n
 end
 
--- **El que diu el títol, al label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, o
--- sigui que la paraula d'abans no queda sota la nova —que era el que passava dibuixant-la (docs/30, docs/50, docs/92).
--- **Una paraula més curta deixa la cua de l'anterior a la banda** (0.200.52): the label paints its whole frame but goes out with
--- the cheap pass, i `Kakuro - Pick a cell first` → `Kakuro - 72 to go` deixava la cua del primer als costats del segon. La funció
--- diu si el mot ha canviat i qui la crida ho pinta amb `gl16`, que neteja la banda amb un sol parpelleig (docs/30, docs/50).
+-- **What the title says, in the label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, so
+-- the word from before does not stay under the new one —which is what happened drawing it (docs/30, docs/50, docs/92).
+-- **A shorter word leaves the tail of the previous one in the band** (0.200.52): the label paints its whole frame but goes out with
+-- the cheap pass, and `Kakuro - Pick a cell first` → `Kakuro - 72 to go` left the tail of the first at the sides of the second. The function
+-- says whether the word has changed and the one that calls it paints it with `gl16`, which cleans the band with a single blink (docs/30, docs/50).
 local title_said = ''
 local title_changed = false
 
@@ -354,8 +354,8 @@ local function say_the_title()
   return title_changed
 end
 
--- **I el número del taulell, dit al seu botó**: the foot's third door is the board that is open, and it is the control that says it
--- —un botó que diu una cosa i fa una altra és un botó que enganya— (docs/30, docs/90).
+-- **And the number of the board, said in its own button**: the foot's third door is the board that is open, and it is the control that says it
+-- —a button that says one thing and does another is a button that deceives— (docs/30, docs/90).
 local function say_the_boards()
   if next_ctl == nil then return end
   next_ctl.title = string.format('Next %d/%d', board, #kBoards)
@@ -365,15 +365,15 @@ local function paint_block(row, col, mode)
   local x, y = cell_at(row, col)
   ui.rect(x, y, cell, cell, kInk, mode)
   local across, down = sums_of(row, col)
-  -- **Les pistes són el joc i es llegeixen a la primera** (0.200.33, l'amo: *«no es veuen bé els numeros»*): at escala 1 els
-  -- números del bloc feien set píxels i dues sumes en una casella de cinquanta-sis no s'hi veien. La xifra del bloc va a escala 2
-  -- i la línia de la diagonal s'aprima perquè les dues meitats tinguin el seu lloc (docs/45, docs/92).
+  -- **The clues are the game and they are read at first sight** (0.200.33, the owner: *«the numbers cannot be seen well»*): at scale 1 the
+  -- numbers of the block were seven pixels and two sums in a cell of fifty-six could not be seen. The digit of the block goes at scale 2
+  -- and the diagonal line is thinned so that both halves have their place (docs/45, docs/92).
   local scale = math.max(2, cell // 30)
   local line = ui.line_height(scale)
-  -- **La diagonal i la meitat de cada suma** (0.200.32, i això és el que la regla diu de debò): la barra va de la cantonada de
-  -- dalt a l'esquerra a la de baix a la dreta, **la suma de la fila va a la meitat de dalt a la dreta** —la que toca la casella
-  -- blanca que té al costat— i **la de la columna a la de baix a l'esquerra**, la que toca la casella de sota. La primera versió
-  -- les tenia canviades i la barra girada, o sigui que cada número era a la meitat de l'entrada que no era (docs/45).
+  -- **The diagonal and the half of each sum** (0.200.32, and this is what the rule really says): the bar goes from the top left corner
+  -- to the bottom right one, **the sum of the row goes in the top right half** —the one that touches the white cell
+  -- it has next to it— and **the one of the column in the bottom left one**, the one that touches the cell below. The first version
+  -- had them swapped and the bar turned, so every number was in the half of the entry that it was not (docs/45).
   for n = 0, cell - 2 do
     ui.rect(x + n, y + n, 1, 1, kPaper, mode)
   end
@@ -391,8 +391,8 @@ end
 local function paint_cell(row, col, mode)
   local x, y = cell_at(row, col)
   local chosen = (sel == row * 100 + col)
-  -- **La casella triada s'inverteix** (0.200.33): a grey background among white cells is a cell a person has to look for; amb la
-  -- tinta sencera i la xifra en paper, el cercle es veu des de lluny i el número hi és igual (docs/45, docs/92).
+  -- **The chosen cell is inverted** (0.200.33): a grey background among white cells is a cell a person has to look for; with the
+  -- whole ink and the digit in paper, the ring is seen from afar and the number is there all the same (docs/45, docs/92).
   ui.rect(x, y, cell, cell, chosen and kInk or kPaper, mode)
   local v = digits[row * 100 + col] or 0
   if v ~= 0 then
@@ -425,8 +425,8 @@ local function paint_board(mode)
   end
 end
 
--- **Les deu tecles i les tres portes, fetes i col·locades** (0.200.36): one call on the first page and another on every resize, i el
--- que diu el botó del taulell el posa `say_the_boards`. El sistema pinta el marc, el títol i la premsa del dit (docs/30, docs/90).
+-- **The ten keys and the three doors, made and placed** (0.200.36): one call on the first page and another on every resize, and the
+-- one that the board button says is put by `say_the_boards`. The system paints the frame, the title and the press of the finger (docs/30, docs/90).
 function place_the_controls()
   local m = math.max(6, W // 30)
   if title_ctl == nil then
@@ -520,7 +520,7 @@ local function enter(digit)
   end
   local row, col = sel // 100, sel % 100
   if is_block(row, col) then return end
-  -- **El mateix número dues vegades l'esborra**: a finger that presses what is already there means «nothing».
+  -- **The same number twice erases it**: a finger that presses what is already there means «nothing».
   if digit == 0 or (digits[sel] or 0) == digit then
     digits[sel] = 0
   else
@@ -606,8 +606,8 @@ function on_resize(width, height)
   paint_all('gc16')
 end
 
--- **L'app diu on són les seves caixes i què ha fet el dit** (docs/45, docs/85): a case of the suite reads this line instead of
--- guessing where a cell of a board it did not lay out is, i el mateix fa el snake amb el seu camp.
+-- **The app says where its boxes are and what the finger has done** (docs/45, docs/85): a case of the suite reads this line instead of
+-- guessing where a cell of a board it did not lay out is, and the snake does the same with its field.
 local function say_where()
   local m = math.max(6, W // 30)
   console.print(string.format('[kakuro] cell %d at %d,%d, pad %d key %d gap %d m %d rows %d', cell, bx, by, padY, keyW,

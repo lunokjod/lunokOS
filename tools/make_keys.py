@@ -23,13 +23,13 @@ mark instead of five:
 
 **And `--drop` when the mark has to sit in the middle of a button** (0.190.160): the line that a page centres a text against
 is `face.height * scale`, which for these faces is eleven pixels a step, while the glyphs are drawn at nine
-(`font::kOutlineBody`) — o sigui que tota marca d'aquestes surt dos píxels per pas de cos **per sobre** del mig de la seva
-caixa. Un desplaçament del dibuix cap avall, en unitats de la font, la torna al mig sense tocar el lector ni el nucli:
+(`font::kOutlineBody`) — so every mark of these comes out two pixels per step of the body **above** the middle of its
+box. A shift of the drawing downwards, in units of the font, puts it back in the middle without touching the reader or the kernel:
 
     python3 tools/make_keys.py --marks refresh=0x01 --drop 350 --out apps/energy/res/keys.ttf
 
-El número depèn del cos amb què l'app dibuixa la marca (aquí un cos de quatre), i per això va escrit a la comanda i no
-amagat al fitxer.
+The number depends on the body with which the app draws the mark (here a body of four), and that is why it is written in the command and not
+hidden in the file.
 """
 
 import argparse
@@ -87,8 +87,8 @@ def build(source, out_path, marks=GLYPHS, family=DEFAULT_FAMILY, drop=0):
         glyph_set[source_name].draw(Cu2QuPen(pen, MAX_ERROR, reverse_direction=True))
         glyph = pen.glyph()
         if drop:
-            # **The drawing goes down and its box with it**: the box is what the reader puts the ink against, o sigui que
-            # moure els punts i deixar el box vell seria moure la tinta i dir que no s'ha mogut (docs/30).
+            # **The drawing goes down and its box with it**: the box is what the reader puts the ink against, so
+            # moving the points and leaving the old box would be moving the ink and saying it has not moved (docs/30).
             glyph.coordinates = GlyphCoordinates([(x, y - drop) for x, y in glyph.coordinates])
             xs = [x for x, _y in glyph.coordinates]
             ys = [y for _x, y in glyph.coordinates]

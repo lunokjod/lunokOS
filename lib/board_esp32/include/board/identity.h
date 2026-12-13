@@ -42,8 +42,8 @@ inline const char* family() { return "esp32"; }
 // False: there is real hardware under this build.
 inline bool emulator() { return false; }
 
-// **Whether this board scales its own clock** (0.190.227): **yes**. Els dos ATOM diuen que no i la resta que sí, o sigui que el DFS del
-// xip es queda com estava a tot arreu menys allà on l'amo l'ha tret (docs/50, docs/60).
+// **Whether this board scales its own clock** (0.190.227): **yes**. The two ATOMs say no and the rest say yes, so the DFS of the
+// chip stays as it was everywhere except where the owner has taken it out (docs/50, docs/60).
 inline constexpr bool scales_the_clock() { return true; }
 
 // **One light because the driver's frame is a template on this number**: there is no addressable chip on a
@@ -56,7 +56,7 @@ inline constexpr uint32_t led_max() { return 255; }
 // False: a DevKit has no inertial sensor on its bus (docs/50).
 inline constexpr bool has_imu() { return false; }
 
-// **Si aquesta placa dorm** (0.200.75): **sí**: el devkit és el xip sol i les seves dues fondàries són les del fabricant
+// **Whether this board sleeps** (0.200.75): **yes**: the devkit is the chip alone and its two depths are the manufacturer's
 // (docs/30, docs/50, docs/60).
 inline constexpr bool sleeps() { return true; }
 

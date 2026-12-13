@@ -8,5 +8,5 @@
   "needs": ["bluetooth", "display"],
   "icon": "res/icon.png",
   "splash": "res/splash.png",
-  "description": "El que aquesta placa ofereix i el que escolta: el teclat i el ratolí, el nivell de la bateria i la consola del sistema per BLE, i el costat amfitrió que es posa a buscar un teclat dels altres.\nEl commutador del capdamunt és el mateix pany que la clau del Bluetooth del panell desplegable de la barra."
+  "description": "What this board offers and what it listens to: the keyboard and the mouse, the battery level and the system console over BLE, and the host side that starts looking for a keyboard of the others.\nThe switch at the top is the same lock as the Bluetooth key of the drop-down panel of the bar."
 }

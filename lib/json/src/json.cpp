@@ -76,7 +76,7 @@ bool get_string(const char* text, size_t len, const char* key, char* out, size_t
   return true;
 }
 
-// **Un element d'una llista, llegit d'un lloc** (1.0.0): the two readers of this file —the one that fills a table of names
+// **An element of a list, read from one place** (1.0.0): the two readers of this file —the one that fills a table of names
 // and the one that joins them into a word— walk the same items, so the escapes are read here and once. `i` comes in at the
 // opening quote and comes out past the closing one; `cut` says the item did not fit, which refuses the whole list because a
 // name cut in half never matches. False when the list ended before the quote did.

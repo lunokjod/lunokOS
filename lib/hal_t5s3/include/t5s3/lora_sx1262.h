@@ -1,18 +1,18 @@
-// **El SX1262 d'aquesta placa, i només per escoltar** (0.192.49).
+// **The SX1262 of this board, and only to listen** (0.192.49).
 //
-// Pins del fabricant (`docs/pinmap.md` del repositori de la placa, branca `H752-01`, i el seu
+// Manufacturer pins (`docs/pinmap.md` of the board's repository, branch `H752-01`, and its
 // `examples/lora_recv/main/utilities.h`):
 //
-//   CS 46 · IRQ (DIO1) 10 · RST 1 · BUSY 47 · rail `LORA_EN` a l'expansor PCA9535 `IO0_0`
+//   CS 46 · IRQ (DIO1) 10 · RST 1 · BUSY 47 · rail `LORA_EN` on the PCA9535 expander `IO0_0`
 //
-// **I el bus és el de la targeta**: SCK 14, MOSI 13 i MISO 21, o sigui SPI2, el mateix que la ranura SD. El seu exemple ho diu
+// **And the bus is the card's**: SCK 14, MOSI 13 and MISO 21, so SPI2, the same one as the SD slot. Its example says so
 // —*«LORA、SD use the same spi, in order to avoid mutual influence; before powering on, all CS signals should be pulled high
-// and in an unselected state»*— i per això aquest driver **afegeix un dispositiu** a un bus que potser ja és a dalt en comptes
-// d'inicialitzar-lo a la seva manera (docs/50, docs/70).
+// and in an unselected state»*— and that is why this driver **adds a device** to a bus that may already be up instead
+// of initialising it its own way (docs/50, docs/70).
 //
-// **El que aquest fitxer no té**: cap `SetTx`. Ni `SetTx`, ni `SetPaConfig`, ni `SetTxParams`, ni un `SetPacketType` que
-// deixi el xip a punt de parlar. Un monitor escolta, i una ràdio que no pot parlar és una ràdio que no pot fer malbé el
-// que hi ha a l'aire (docs/30, docs/50).
+// **What this file does not have**: no `SetTx`. Neither `SetTx`, nor `SetPaConfig`, nor `SetTxParams`, nor a `SetPacketType` that
+// leaves the chip ready to talk. A monitor listens, and a radio that cannot talk is a radio that cannot damage
+// what is in the air (docs/30, docs/50).
 #ifndef LUNOK_T5S3_LORA_SX1262_H
 #define LUNOK_T5S3_LORA_SX1262_H
 
@@ -24,9 +24,9 @@
 
 namespace hal {
 
-// **Els pins, dits pel fabricant** (docs/pinmap.md de la placa): el CS del mòdul, la seva interrupció, el seu reset i la
-// línia amb què diu que està ocupat. Són els mateixos que el HAL ja subjecta quan la placa baixa, i el comentari és aquí
-// perquè qui llegeixi el driver no hagi d'anar a buscar-los (docs/50).
+// **The pins, said by the manufacturer** (docs/pinmap.md of the board): the CS of the module, its interrupt, its reset and the
+// line it says it is busy with. They are the same ones the HAL already holds when the board goes down, and the comment is here
+// so that whoever reads the driver does not have to go looking for them (docs/50).
 inline constexpr int kLoraCsPin = 46;
 inline constexpr int kLoraIrqPin = 10;
 inline constexpr int kLoraResetPin = 1;
@@ -34,8 +34,8 @@ inline constexpr int kLoraBusyPin = 47;
 
 class Sx1262 : public ILora {
  public:
-  // **El rail és de l'expansor** i per això el driver el rep en comptes de tocar els pins: encendre `LORA_EN` encén el
-  // LoRa i el GPS alhora, que és el que el fabricant diu al seu `io_extend_lora_gps_power_on` (docs/50).
+  // **The rail is the expander's** and that is why the driver receives it instead of touching the pins: turning `LORA_EN` on turns the
+  // LoRa and the GPS on at once, which is what the manufacturer says in its `io_extend_lora_gps_power_on` (docs/50).
   explicit Sx1262(Pca9535* rail);
   ~Sx1262() override;
 
@@ -54,26 +54,26 @@ class Sx1262 : public ILora {
   const char* last_error() const override { return error_; }
 
  private:
-  // **Una comanda i una resposta**, en una sola transacció: el primer byte és l'opcode i els altres les dades, i el xip
-  // contesta pel mateix MISO. El que torna és el que hi ha després de l'opcode, o sigui que un `Get` llegeix el que hi ha
-  // a `out` i una comanda sense resposta no llegeix res (docs/50).
+  // **A command and an answer**, in a single transaction: the first byte is the opcode and the others the data, and the chip
+  // answers on the same MISO. What comes back is what is after the opcode, so a `Get` reads what is
+  // in `out` and a command with no answer reads nothing (docs/50).
   bool command(uint8_t opcode, const uint8_t* params, size_t count);
   bool query(uint8_t opcode, uint8_t* out, size_t count);
   bool write_register(uint16_t address, const uint8_t* bytes, size_t count);
-  // La línia BUSY del xip: alta mentre pensa. **Cada comanda del SX1262 ha d'esperar que baixi**, i una que no ho faci
-  // arriba a un xip que encara no ha acabat l'anterior i es perd (docs/50).
+  // The BUSY line of the chip: high while it thinks. **Every command of the SX1262 has to wait for it to go down**, and one that does not
+  // arrives at a chip that has not finished the previous one yet and is lost (docs/50).
   bool wait_busy(uint32_t timeout_ms);
   bool reset_the_chip();
-  // La calibració de la imatge, que el fabricant dona per cinc bandes i que només cal repetir quan se'n canvia (docs/50).
+  // The calibration of the image, which the manufacturer gives for five bands and which only has to be repeated when one of them is changed (docs/50).
   bool calibrate_the_image(uint32_t hz);
-  // El mode de repòs del xip (`STDBY_RC`), que és on ha de ser abans de rebre qualsevol cosa (docs/50).
+  // The rest mode of the chip (`STDBY_RC`), which is where it has to be before receiving anything (docs/50).
   bool standby();
   bool add_the_device();
   void say(const char* text);
   void fail(const char* text);
 
   Pca9535* rail_;
-  // **El lloc del xip al bus**, opac aquí perquè aquesta capçalera no ha de portar el driver d'SPI del xip a dins (docs/50).
+  // **The place of the chip on the bus**, opaque here because this header must not carry the chip's SPI driver inside (docs/50).
   void* device_ = nullptr;
   LoraConfig config_;
   const char* error_ = "";
@@ -81,8 +81,8 @@ class Sx1262 : public ILora {
   bool bus_ready_ = false;
 };
 
-// **El SX1262 d'aquesta placa**, construït la primera vegada que algú el demana. `nullptr` si el bus o el rail no hi són:
-// una placa que no pot parlar amb el xip no ha de fer veure que l'escolta (docs/50).
+// **The SX1262 of this board**, built the first time somebody asks for it. `nullptr` if the bus or the rail is not there:
+// a board that cannot talk to the chip must not pretend to be listening to it (docs/50).
 Sx1262* t5s3_lora(Pca9535* rail);
 
 }  // namespace hal

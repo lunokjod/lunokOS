@@ -2,14 +2,14 @@
 //
 // Two rules live here and nowhere else: how to queue events (FreeRTOS) and how
 // to talk to the serial port (Arduino Serial). The kernel sees neither.
-// **Dues consoles i una sola casa** (0.190.90): amb el nucli d'Arduino la consola és `Serial`; sense el nucli és el perifèric que la
-// placa hi té connectat —el USB-Serial-JTAG a la T5 E-Paper S3 Pro, la UART0 a la resta— i el que aquest fitxer li demana són cinc
-// respostes: escriure, buidar, quants bytes hi ha, llegir-ne un i començar. La resta del fitxer no sap quina de les dues té a sota
+// **Two consoles and a single home** (0.190.90): with the Arduino core the console is `Serial`; without the core it is the peripheral the
+// board has it connected to —the USB-Serial-JTAG on the T5 E-Paper S3 Pro, the UART0 on the rest— and what this file asks of it is five
+// answers: write, flush, how many bytes there are, read one and start. The rest of the file does not know which of the two it has underneath
 // (docs/30, docs/50).
 #include <driver/uart.h>
 #include <esp_intr_alloc.h>
-// **El USB-Serial-JTAG només existeix al xip que en té** (0.190.166): a l'ESP32 de tota la vida la consola és la UART0 i la capçalera
-// d'aquell perifèric no hi és, o sigui que s'inclou només quan l'entorn diu que la consola és el USB (docs/50).
+// **The USB-Serial-JTAG only exists on the chip that has it** (0.190.166): on the ESP32 of always the console is the UART0 and the header
+// of that peripheral is not there, so it is included only when the environment says the console is the USB (docs/50).
 #if defined(LUNOK_CONSOLE_USB) && LUNOK_CONSOLE_USB
 #include <hal/usb_serial_jtag_ll.h>
 #endif
@@ -26,7 +26,7 @@
 #include <esp_idf_version.h>
 #include <esp_attr.h>
 #include <esp_heap_caps.h>
-// **`esp_ptr_external_ram` és el que diu si un punter és a la PSRAM** (0.192.92): the map of the memory separates the two homes by the
+// **`esp_ptr_external_ram` is what says whether a pointer is in the PSRAM** (0.192.92): the map of the memory separates the two homes by the
 // address and not by a flag, and the chip is the one that knows where its RAM ends (docs/50, docs/75).
 #include <esp_memory_utils.h>
 #include <esp_wifi.h>
@@ -40,77 +40,77 @@
 #include <esp_system.h>
 #include <esp_timer.h>
 #include <freertos/FreeRTOS.h>
-// **`xTaskCreateWithCaps` és el que sap fer una tasca amb la pila a la PSRAM** (0.192.95): the TCB stays internal —the port demands it— and
+// **`xTaskCreateWithCaps` is what knows how to make a task with its stack in the PSRAM** (0.192.95): the TCB stays internal —the port demands it— and
 // the stack goes where the caller says (docs/50, docs/75).
 #include <freertos/idf_additions.h>
 #include <freertos/queue.h>
 #include <freertos/task.h>
 
-// **I el registre, que és de la HAL i no d'aquesta casa**: el fil del filferro diu si arrenca o no, i aquesta banda ja en parla des del
+// **And the log, which belongs to the HAL and not to this house**: the wire's thread says whether it starts or not, and this side already speaks of it from the
 // terminal (0.190.243, and `console_line.cpp` in this same library does the same) (docs/50).
 #include "hal/log.h"
-#include "esp32/stack.h"  // on pot viure la pila d'una tasca, segons el xip (0.200.35)
+#include "esp32/stack.h"  // where a task's stack can live, according to the chip (0.200.35)
 #include <hal/uart_ll.h>
-// **`sdkconfig.h` explícit**: en una llibreria del projecte no arriba sol, i el que hi ha aquí a sota és un `#if` sobre un símbol seu
-// (docs/45). **El de la consola**, que diu si aquesta banda parla per la UART o pel USB-Serial-JTAG (docs/50).
+// **`sdkconfig.h` explicit**: in a library of the project it does not arrive on its own, and what is down here is an `#if` about a symbol of its own
+// (docs/45). **The console's**, which says whether this side speaks through the UART or through the USB-Serial-JTAG (docs/50).
 #include "sdkconfig.h"
 
 #include "esp32/console_line.h"
 #include "pal/pal.h"
 
-// **El color de la IDF i el color d'aquest sistema són dues coses, i el guardià d'abans ja no hi és** (0.190.227). Fins ahir hi havia un
-// `#error` aquí que aturava la compilació si `CONFIG_LOG_COLORS` era encesa (l'amo: *«et vaig demanar desactivar l'ANSI de la configuració
-// d'esp_idf… pots trobar-la i treure-ho?»*), perquè una línia de la IDF amb codis arribava al port sense que ningú els pogués treure. **Des
-// de la 0.190.226 el color d'aquest sistema passa per un filtre** (`shell::filter_ansi`, `ansi on|off`) i l'amo ha encès `CONFIG_LOG_COLORS`
-// a totes les bandes amb un `-D` a `platformio.ini`: el que queda del guardià és aquesta nota, perquè **el que la IDF escriu ella mateixa no
-// passa pel filtre** —són les seves línies, no les del registre d'aquesta casa— i qui encén aquest símbol en una sessió sense terminal veurà
-// els codis escrits. El `# CONFIG_LOG_COLORS is not set` dels `sdkconfig.defaults` s'hi queda: és el defecte de la placa, i el `-D` és la
-// tria de la sessió (docs/50, docs/80, docs/85).
+// **The IDF's colour and this system's colour are two things, and the guardian of before is no longer there** (0.190.227). Until yesterday there was an
+// `#error` here that stopped the compilation if `CONFIG_LOG_COLORS` was on (the owner: *«I asked you to disable the ANSI of the esp_idf
+// configuration… can you find it and remove it?»*), because a line of the IDF with codes arrived at the port with nobody able to remove them. **Since
+// 0.190.226 this system's colour goes through a filter** (`shell::filter_ansi`, `ansi on|off`) and the owner has turned `CONFIG_LOG_COLORS`
+// on in every side with a `-D` in `platformio.ini`: what is left of the guardian is this note, because **what the IDF writes itself does not
+// go through the filter** —they are its lines, not this house's log's— and whoever turns this symbol on in a session with no terminal will see
+// the codes written. The `# CONFIG_LOG_COLORS is not set` of the `sdkconfig.defaults` stays there: it is the board's default, and the `-D` is the
+// session's choice (docs/50, docs/80, docs/85).
 
-// **La consola de la placa quan no hi ha el nucli d'Arduino** (0.190.90): les cinc respostes que aquest fitxer demana, sobre el
-// perifèric que la placa té. Els bytes que arriben es guarden en un anell petit perquè `available()` i `read()` —que és com aquest
-// fitxer llegeix— preguntin sense perdre res (docs/30, docs/50).
-// La consola és el USB quan l'entorn ho demana (`LUNOK_CONSOLE_USB`) i és la UART0 en tots els altres casos (docs/50).
-// **I des de la 0.190.176 no hi ha cap altra veu**: `ARDUINO_USB_CDC_ON_BOOT` era la del nucli d'Arduino que aquest projecte ja no
-// compila (docs/50).
+// **The board's console when there is no Arduino core** (0.190.90): the five answers this file asks for, on the
+// peripheral the board has. The bytes that arrive are kept in a small ring so that `available()` and `read()` —which is how this
+// file reads— ask without losing anything (docs/30, docs/50).
+// The console is the USB when the environment asks for it (`LUNOK_CONSOLE_USB`) and it is the UART0 in all the other cases (docs/50).
+// **And since 0.190.176 there is no other voice**: `ARDUINO_USB_CDC_ON_BOOT` was the Arduino core's, which this project no longer
+// compiles (docs/50).
 #if defined(LUNOK_CONSOLE_USB) && LUNOK_CONSOLE_USB
 #define LUNOK_HAVE_USB_CONSOLE 1
 #else
 #define LUNOK_HAVE_USB_CONSOLE 0
 #endif
 
-// **La cua d'esdeveniments del UART** (0.190.190): la ISR del driver hi deixa un event per ràfega de bytes, i el fil lector del PAL
-// s'hi bloqueja. És d'aquí i no d'`EspSystem` perquè qui la crea és `LunokSerial::begin` —`uart_driver_install` vol la cua en mà— i qui
-// l'espera és el fil, o sigui que ha de viure entre tots dos (docs/50).
-// **Quants events del UART es poden acumular**: the reader empties it as fast as it can and the bytes stay in the driver's ring either
-// way, o sigui que vuit és molt més del que cal i prou perquè una ràfega no en perdi cap (docs/50).
+// **The UART's event queue** (0.190.190): the driver's ISR leaves one event per burst of bytes there, and the PAL's reader thread
+// blocks on it. It is from here and not from `EspSystem` because whoever creates it is `LunokSerial::begin` —`uart_driver_install` wants the queue in its hand— and whoever
+// waits for it is the thread, so it has to live between the two (docs/50).
+// **How many UART events can pile up**: the reader empties it as fast as it can and the bytes stay in the driver's ring either
+// way, so eight is much more than what is needed and enough for a burst not to lose any (docs/50).
 //
-// **I en una placa que parla per l'USB del xip no hi ha cua de la UART**: the two names were compiled everywhere and this board kept a
-// pointer to nothing, que és un avís de compilació a cada build (0.192.97). Ara són al ramal que els fa servir (docs/50).
+// **And on a board that speaks through the chip's USB there is no UART queue**: the two names were compiled everywhere and this board kept a
+// pointer to nothing, which is a compilation warning on every build (0.192.97). Now they are in the branch that uses them (docs/50).
 #if !LUNOK_HAVE_USB_CONSOLE
 const int kUartEvents = 8;
 static QueueHandle_t g_uart_events = nullptr;
 #endif
 
-// **Els dos rellotges d'aquest fitxer, abans de qui els fa servir** (0.190.243): the queue of the wire waits with a ceiling and needs the
-// millisecond clock and a delay, i una funció que es declara després del seu lector no existeix per a ell (docs/45).
+// **This file's two clocks, before whoever uses them** (0.190.243): the queue of the wire waits with a ceiling and needs the
+// millisecond clock and a delay, and a function declared after its reader does not exist for it (docs/45).
 inline void lunok_delay_ms(uint32_t ms) { vTaskDelay(pdMS_TO_TICKS(ms > 0 ? ms : 1)); }
 inline uint32_t lunok_now_ms() { return static_cast<uint32_t>(esp_timer_get_time() / 1000); }
 
 class LunokSerial {
  public:
-  // **La ploma del filferro, feta amb l'objecte** (0.190.247): four tasks write here and asking for it later would be a lock that two of
-  // them could make at once. Recursive, perquè qui té la ploma la torna a demanar quan baixa a `put_on_the_wire` (docs/50).
+  // **The wire's pen, made with the object** (0.190.247): four tasks write here and asking for it later would be a lock that two of
+  // them could make at once. Recursive, because whoever has the pen asks for it again when it goes down to `put_on_the_wire` (docs/50).
   LunokSerial() { pen_ = xSemaphoreCreateRecursiveMutex(); }
 
-  // **Al USB, ni el driver de la IDF ni una interrupció pròpia: la FIFO es buida quan es pregunta** (0.190.91, el primer flaix que no
-  // deixava teclejar). Amb el driver d'`esp_driver_usb_serial_jtag` la sortida hi era i l'entrada no —la placa parlava i no sentia—, i una
-  // interrupció pròpia xoca amb l'enllaçador de l'xtensa quan el nostre `lib/` la posa a IRAM (`l32r: literal placed after use`). El que
-  // sí que encaixa amb aquesta casa és el que fa: el lector del PAL pregunta cada **mil·lisegon** (0.190.190), i a 115 200 bauds això són
-  // onze bytes en una FIFO de seixanta-quatre. Es buida sencera a l'anell i el torn llegeix d'allà (docs/30, docs/50).
+  // **On the USB, neither the IDF's driver nor an interrupt of its own: the FIFO is emptied when it is asked** (0.190.91, the first flash that did not
+  // let you type). With the `esp_driver_usb_serial_jtag` driver the output was there and the input was not —the board spoke and did not hear—, and an
+  // interrupt of its own crashes with the xtensa's linker when our `lib/` puts it in IRAM (`l32r: literal placed after use`). What
+  // does fit with this house is what it does: the PAL's reader asks every **millisecond** (0.190.190), and at 115 200 baud that is
+  // eleven bytes in a FIFO of sixty-four. It is emptied whole into the ring and the turn reads from there (docs/30, docs/50).
   //
-  // **I a l'UART, la cua del driver** (0.190.190): la ISR del perifèric hi deixa un event i el fil lector s'hi bloqueja, o sigui que
-  // aquesta banda no pregunta res i la tecla no espera cap sondeig (docs/50).
+  // **And on the UART, the driver's queue** (0.190.190): the peripheral's ISR leaves an event there and the reader thread blocks on it, so
+  // this side asks nothing and the key does not wait for any polling (docs/50).
   bool begin(uint32_t baud) {
 #if LUNOK_HAVE_USB_CONSOLE
     (void)baud;
@@ -130,7 +130,7 @@ class LunokSerial {
     config.parity = UART_PARITY_DISABLE;
     config.stop_bits = UART_STOP_BITS_1;
     config.flow_ctrl = UART_HW_FLOWCTRL_DISABLE;
-    // **El baud no pot sortir de l'APB** (0.190.177, la brossa al port de l'ATOM el 21/11): the UART takes its baud from its source
+    // **The baud cannot come from the APB** (0.190.177, the rubbish at the ATOM's port on 21/11): the UART takes its baud from its source
     // clock, and `UART_SCLK_DEFAULT` is the **APB** — so the moment the chip's power management moved the APB the console printed
     // rubbish until it moved back (`cpu 80 to 240 MHz` and the rest of the run garbled, seen on the board). **REF_TICK** is one
     // megahertz derived from the APB and held there when the APB changes, which is exactly what a console wants, and the S3 has the
@@ -142,28 +142,28 @@ class LunokSerial {
 #else
     config.source_clk = UART_SCLK_DEFAULT;
 #endif
-    // **La cua d'esdeveniments del driver és la interrupció** (0.190.190): with a queue, the UART's ISR posts `UART_DATA` and the
-    // reader thread waits on it instead of asking `available()` every few milliseconds; els bytes no es toquen, perquè l'event només diu
-    // que n'hi ha i qui els llegeix és el torn (docs/50).
+    // **The driver's event queue is the interrupt** (0.190.190): with a queue, the UART's ISR posts `UART_DATA` and the
+    // reader thread waits on it instead of asking `available()` every few milliseconds; the bytes are not touched, because the event only says
+    // that there are some and whoever reads them is the turn (docs/50).
     //
-    // **I el nivell d'aquesta interrupció no és un detall** (0.200.65, el `Interrupt wdt timeout on CPU0` de la Paper): without a
-    // level in the flags the IDF picks **any of levels 1, 2 or 3** (`ESP_INTR_FLAG_LOWMED`, `intr_alloc.c`), i el nivell 1 d'aquesta
-    // placa és ple —Wi-Fi, Bluetooth, SPI, el tàctil—, o sigui que el port sèrie va caure a **nivell 2/3**. Dues coses van amb
-    // això i totes dues són dolentes: una interrupció de nivell 2/3 **emmudeix el tick** (nivell 1) mentre corre, i `portYIELD_FROM_ISR`
-    // deixa de ser legal en un gestor que no és de nivell 1. Amb el tick emmudit vuit-cents mil·lisegons el watchdog d'interrupcions
-    // mata la placa, i la traça ensenya justament el vector dels nivells 2/3 (`_xt_medint2`) amb el port sèrie a dalt (docs/50, docs/95).
-    // **Nivell 1, doncs, i a la IRAM si el build ho permet**: el gestor del port sèrie ha de poder córrer encara que la memòria cau
-    // de la flash estigui apagada, que és el que fa una escriptura al disc o una pintada grossa.
+    // **And the level of this interrupt is not a detail** (0.200.65, the `Interrupt wdt timeout on CPU0` of the Paper): without a
+    // level in the flags the IDF picks **any of levels 1, 2 or 3** (`ESP_INTR_FLAG_LOWMED`, `intr_alloc.c`), and level 1 of this
+    // board is full —Wi-Fi, Bluetooth, SPI, the touch—, so the serial port fell to **level 2/3**. Two things go with
+    // that and both are bad: an interrupt of level 2/3 **mutes the tick** (level 1) while it runs, and `portYIELD_FROM_ISR`
+    // stops being legal in a handler that is not level 1. With the tick muted for eight hundred milliseconds the interrupt watchdog
+    // kills the board, and the trace shows precisely the vector of levels 2/3 (`_xt_medint2`) with the serial port on top (docs/50, docs/95).
+    // **Level 1, then, and in the IRAM if the build allows it**: the serial port's handler has to be able to run even if the flash's cache
+    // is off, which is what a write to the disc or a big paint does.
 #if CONFIG_UART_ISR_IN_IRAM
     const int wire_flags = ESP_INTR_FLAG_LEVEL1 | ESP_INTR_FLAG_IRAM;
 #else
-    // **La bandera de la IRAM només es diu si el build la pot complir**: amb `CONFIG_UART_ISR_IN_IRAM` apagat la IDF la treu i ho
-    // avisa per la consola, i un avís que el build ja se sabia és una línia que no diu res (docs/50).
+    // **The IRAM flag is only said if the build can meet it**: with `CONFIG_UART_ISR_IN_IRAM` off the IDF removes it and
+    // warns about it on the console, and a warning the build already knew about is a line that says nothing (docs/50).
     const int wire_flags = ESP_INTR_FLAG_LEVEL1;
 #endif
-    // **I si el nivell 1 és ple, la consola mana** (0.200.65): una interrupció de nivell 2/3 pot tornar a fer caure el tick, però una
-    // placa sense port sèrie no es pot ni diagnosticar. Es prova el nivell 1 i, si no hi ha lloc, es queda el que hi hagi —el camí de
-    // sempre— i el que queda es diu quan el registre ja pot escriure-hi (docs/50, docs/95).
+    // **And if level 1 is full, the console rules** (0.200.65): an interrupt of level 2/3 can make the tick fall again, but a
+    // board with no serial port cannot even be diagnosed. Level 1 is tried and, if there is no room, whatever there is stays —the usual
+    // path— and what is left is said when the log can already write to it (docs/50, docs/95).
     esp_err_t wired_up = uart_driver_install(UART_NUM_0, 1024, 0, kUartEvents, &g_uart_events, wire_flags);
     const bool at_level_one = (wired_up == ESP_OK);
     if (!at_level_one) {
@@ -175,7 +175,7 @@ class LunokSerial {
                 "the wire has no level-1 interrupt of its own: it keeps the first free one, which mutes the tick while it runs");
     }
     if (uart_param_config(UART_NUM_0, &config) != ESP_OK) return false;
-    // **I el fil del filferro, aquí** (0.190.243): the terminal has to be up and waiting before the first line of the system, and a
+    // **And the wire's thread, here** (0.190.243): the terminal has to be up and waiting before the first line of the system, and a
     // serial that did not come up writes from the caller as it always did (docs/50).
     (void)start_the_wire();
     return true;
@@ -184,29 +184,29 @@ class LunokSerial {
 
   void setDebugOutput(bool) {}
 
-  // **El filferro té el seu propi fil** (0.190.243, l'amo: *«el terminal serie ha de ser multitasca. El terminal s'ha d'inicialitzar i
-  // quedar-se a l'espera. Anirà a una tasca del sistema per poder seguir atenent al usuari encara que la pantalla estigui robant molt
-  // temps de torns»*).
+  // **The wire has its own thread** (0.190.243, the owner: *«the serial terminal has to be multitasking. The terminal has to be initialised and
+  // stay waiting. It will go to a system task so it can keep serving the user even if the screen is stealing a lot of
+  // turn time»*).
   //
-  // **Què passava sense això**: `write()` posava els bytes al UART *des del torn*, i el driver d'aquesta casa no té anella de sortida
-  // —`uart_driver_install(…, 1024, 0, …)`—, o sigui que una línia de registre, una taula de `help` o el dibuix de l'entrada **esperaven
-  // el filferro dins del torn**: mil cent bytes a 115 200 bauds són noranta mil·lisegons que el nucli no pot mirar ni el tàctil ni el
-  // panell. Amb el fil del filferro, el torn només **deixa els bytes a la cua** i torna de seguida; qui espera la línia és una tasca.
+  // **What happened without this**: `write()` put the bytes into the UART *from the turn*, and this house's driver has no output ring
+  // —`uart_driver_install(…, 1024, 0, …)`—, so a log line, a `help` table or the drawing of the login **waited for
+  // the wire inside the turn**: a thousand one hundred bytes at 115 200 baud are ninety milliseconds in which the kernel can look at neither the touch nor the
+  // panel. With the wire's thread, the turn only **leaves the bytes in the queue** and comes back at once; whoever waits for the line is a task.
   //
-  // **I és una cua i no una escriptura directa quan hi ha editor**: el dibuix del prompt i l'eco de `linenoise` passen per `::write(1)`
-  // —són del component i no es poden interceptar sense posar-hi un driver de VFS propi—, o sigui que abans de tocar el filferro per
-  // aquesta banda es buida la cua (`flush`), i el torn no pot deixar res entremig d'un redibuix (docs/30, docs/50).
+  // **And it is a queue and not a direct write when there is an editor**: the drawing of the prompt and `linenoise`'s echo go through `::write(1)`
+  // —they are the component's and cannot be intercepted without putting a VFS driver of their own there—, so before touching the wire through
+  // this side the queue is emptied (`flush`), and the turn cannot leave anything in the middle of a redraw (docs/30, docs/50).
   //
-  // **La mida és de dos kilobytes i surt del munt**: una cua fixa d'aquestes és DRAM que la Paper no té (docs/75) i un `malloc` d'aquest
-  // munt acaba a la PSRAM quan n'hi ha. Si el munt no en dona, `write` segueix essent el de sempre i ho diu al registre: una placa sense
-  // fil del filferro ha d'escriure igualment.
+  // **The size is two kilobytes and comes from the heap**: a fixed queue of these is DRAM the Paper does not have (docs/75) and a `malloc` from this
+  // heap ends up in the PSRAM when there is one. If the heap does not give it, `write` is still the usual one and it says so in the log: a board without
+  // the wire's thread has to write anyway.
   static const size_t kWireBytes = 2048;
-  // **El que un que escriu espera per lloc a la cua, i des de la 1.0.0 molt més** (l'amo: *«als m5-atom passen coses rares amb
-  // el serial»*): the old ceiling was two hundred milliseconds, and the drawing of the login is **1 991 bytes of ANSI —173 ms at
-  // 115 200 bauds— that arrive in thirty small writes**, o sigui que el que quedava a mig encuar s'abandonava en silenci i el
-  // terminal rebia un dibuix sense els seus codis (`\x1b[58D` perdut és el dibuix desplaçat a la dreta, `\x1b[0;34m` tallat és el
-  // `4m` imprès al mig). **Ara la cua no es llença**: qui escriu espera el filferro fins que hi càpiga, amb el cable com a únic
-  // límit i el comptador de sota per a la resta (docs/30, docs/50, docs/75).
+  // **What one that writes waits per place in the queue, and since 1.0.0 a lot more** (the owner: *«on the m5-atom strange things happen with
+  // the serial»*): the old ceiling was two hundred milliseconds, and the drawing of the login is **1 991 bytes of ANSI —173 ms at
+  // 115 200 bauds— that arrive in thirty small writes**, so what was left half-queued was abandoned in silence and the
+  // terminal received a drawing without its codes (`\x1b[58D` lost is the drawing shifted to the right, `\x1b[0;34m` cut is the
+  // `4m` printed in the middle). **Now the queue is not thrown away**: whoever writes waits for the wire until it fits, with the cable as the only
+  // limit and the counter below for the rest (docs/30, docs/50, docs/75).
   static const uint32_t kFullMostMs = 2000;
 
   bool start_the_wire() {
@@ -218,11 +218,11 @@ class LunokSerial {
       hal::logf(pal::kLogWarn, "CONSOLE", "no memory for the queue of the wire: the console writes from the caller as it always did");
       return false;
     }
-    // **I les dues tasques del cable, també** (0.192.95): three and two kilobytes que la RAM del xip no ha de pagar, perquè no són codi ni
-    // res que un DMA hagi de llegir; si la PSRAM no en té, es fan de la de sempre (docs/50, docs/75).
-    // **I només on el xip ho permet** (0.200.35): a l'ESP32 `CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` és `n` de sèrie i
-    // `xTaskCreateStaticPinnedToCore` crida `abort()` si la pila no és interna —la Paper no arrencava per això mateix, amb aquesta
-    // tasca a la traça—; a l'S3 és `y` i la pila va a la memòria extra com sempre (docs/50, docs/75).
+    // **And the cable's two tasks, too** (0.192.95): three and two kilobytes that the chip's RAM does not have to pay, because they are not code or
+    // anything a DMA has to read; if the PSRAM has no room, they are made from the usual one (docs/50, docs/75).
+    // **And only where the chip allows it** (0.200.35): on the ESP32 `CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` is `n` by default and
+    // `xTaskCreateStaticPinnedToCore` calls `abort()` if the stack is not internal —the Paper did not boot because of that very thing, with this
+    // task in the trace—; on the S3 it is `y` and the stack goes to the extra memory as always (docs/50, docs/75).
     bool wired = false;
     if (hal::the_stack_can_be_in_the_extra()) {
       wired = xTaskCreateWithCaps(&LunokSerial::wire_trampoline, "pal_tx", kWireStack, this, kWirePriority, nullptr,
@@ -238,16 +238,16 @@ class LunokSerial {
     }
     wire_on_ = true;
     hal::logf(pal::kLogInfo, "CONSOLE", "the wire is its own task (%u bytes of queue)", static_cast<unsigned>(kWireBytes));
-    // **I on viu la seva pila, dit sempre** (0.192.98): the same reason as the line editor's — a silent fallback is a save that never
+    // **And where its stack lives, always said** (0.192.98): the same reason as the line editor's — a silent fallback is a save that never
     // happened and nobody knows (docs/50, docs/75).
     hal::logf(in_the_extra ? pal::kLogInfo : pal::kLogWarn, "CONSOLE", "the wire's %u B of stack are %s",
               static_cast<unsigned>(kWireStack), in_the_extra ? "in the extra memory" : "in the board's RAM (the extra memory said no)");
     return true;
   }
 
-  // **El mirall, a la porta i abans de la cua** (0.196.0): the bytes a person reads on the wire are the bytes a second reader gets, i
-  // el que no es fa és esperar-lo —un mirall que bloquegés la consola seria una segona cosa per la qual la placa ha d'esperar— ni
-  // cridar-lo amb la ploma a la mà, perquè el mirall pot escriure al registre i el registre escriu aquí (docs/50).
+  // **The mirror, at the door and before the queue** (0.196.0): the bytes a person reads on the wire are the bytes a second reader gets, and
+  // what is not done is waiting for it —a mirror that blocked the console would be a second thing the board has to wait for— nor
+  // calling it with the pen in hand, because the mirror can write to the log and the log writes here (docs/50).
   void mirror(pal::IConsole::Mirror sink) { mirror_ = sink; }
 
   size_t write(const uint8_t* data, size_t len) {
@@ -259,39 +259,39 @@ class LunokSerial {
     }
     if (!wire_on_) return put_on_the_wire(data, len);
 
-    // **El torn deixa els bytes i se'n va**: what makes this a queue and not a wait is that only a full queue makes the caller wait,
+    // **The turn leaves the bytes and goes away**: what makes this a queue and not a wait is that only a full queue makes the caller wait,
     // and then with a ceiling. A line of the log is forty bytes and a screen is a couple of thousand, so the ceiling is the wire and
     // not the queue.
     //
-    // **I cada escriptura és sencera o no és** (0.190.247): el tros que aquesta crida deixa a la cua es copia amb la ploma a la mà, o sigui
-    // que dues escriptures de tasques diferents mai no es barregen dins de la cua. **La ploma no s'espera amb la cua plena**: qui la buida és
-    // `pal_tx`, i si qui espera tingués la ploma, el filferro no avançaria mai — el que es fa és deixar-la anar, esperar un mil·lisegon i
-    // tornar-ho a provar, que és exactament el que aquesta cua ha fet sempre (docs/50).
+    // **And every write is whole or is not** (0.190.247): the piece this call leaves in the queue is copied with the pen in hand, so
+    // two writes from different tasks never mix inside the queue. **The pen is not waited for with the queue full**: whoever empties it is
+    // `pal_tx`, and if whoever waits had the pen, the wire would never advance — what is done is letting it go, waiting a millisecond and
+    // trying again, which is exactly what this queue has always done (docs/50).
     size_t done = 0;
     const uint32_t started = lunok_now_ms();
     while (done < len) {
       const size_t piece = put_in_the_queue(data + done, len - done);
       done += piece;
       if (done < len) {
-        // **I el sostre no és temps sinó el filferro**: només s'abandona si el fil no hi és (una cua sense tasca no s buidaria mai),
-        // que és l'única cosa que justifica llençar res. El temps que es mira és el del cable: 11 520 bytes per segon (docs/50).
+        // **And the ceiling is not time but the wire**: it is only abandoned if the thread is not there (a queue with no task would never
+        // be emptied), which is the only thing that justifies throwing anything away. The time looked at is the cable's: 11 520 bytes per second (docs/50).
         if (!wire_on_ || lunok_now_ms() - started >= kFullMostMs) break;
         lunok_delay_ms(1);
       }
     }
-    // **Fora del `+=`** (0.190.248 i 1.0.0): `left_behind_bytes_` és `volatile` perquè `mem` el llegeix sense el pany, i una
-    // assignació composta sobre un `volatile` és un avís del compilador —i amb `-Werror` d'aquesta casa, un error— (docs/75).
+    // **Outside the `+=`** (0.190.248 and 1.0.0): `left_behind_bytes_` is `volatile` because `mem` reads it without the lock, and a
+    // compound assignment on a `volatile` is a compiler warning —and with this house's `-Werror`, an error— (docs/75).
     if (done < len) left_behind_bytes_ = left_behind_bytes_ + static_cast<uint32_t>(len - done);
     return done;
   }
 
-  // **Els bytes que no han arribat al filferro** (1.0.0): what a console that gives up has to be able to say. Fora de la cua
-  // no hi ha res que compti, o sigui que el número és el de tota la vida de la placa i `mem` el pot ensenyar (docs/30, docs/75).
+  // **The bytes that have not reached the wire** (1.0.0): what a console that gives up has to be able to say. Outside the queue
+  // there is nothing to count, so the number is the whole life of the board's and `mem` can show it (docs/30, docs/75).
   uint32_t the_bytes_left_behind() const { return left_behind_bytes_; }
 
-  // **El tros que es deixa a la cua, amb la ploma a la mà** (0.190.247): what fits goes in whole and nothing else can be written between its
-  // first and its last byte. When the whole write does not fit, what fits goes in anyway —una escriptura gran s'escriu a trossos i el que no
-  // pot passar és que s'hi colin *dins*— i el que queda espera que el filferro buidi (docs/50).
+  // **The piece left in the queue, with the pen in hand** (0.190.247): what fits goes in whole and nothing else can be written between its
+  // first and its last byte. When the whole write does not fit, what fits goes in anyway —a big write is written in pieces and what cannot
+  // happen is that they get mixed *inside*— and what is left waits for the wire to empty (docs/50).
   size_t put_in_the_queue(const uint8_t* data, size_t len) {
     Pen pen(pen_);
     size_t piece = 0;
@@ -310,16 +310,16 @@ class LunokSerial {
     return piece;
   }
 
-  // **I el buidatge espera la cua abans que el registre del perifèric**: what a caller wants from `flush` is that the words are on the
-  // wire, and they are not while the queue still holds them (docs/50, docs/60). **La ploma no es té mentre s'espera la cua** (0.190.247):
-  // qui la buida és `pal_tx` i un pany a la mà de qui espera seria un pany mort; es pren després, per esperar el perifèric, que és l'últim
-  // tros del camí.
+  // **And the flush waits for the queue before the peripheral's register**: what a caller wants from `flush` is that the words are on the
+  // wire, and they are not while the queue still holds them (docs/50, docs/60). **The pen is not held while the queue is waited for** (0.190.247):
+  // whoever empties it is `pal_tx` and a lock in the hand of whoever waits would be a dead lock; it is taken afterwards, to wait for the peripheral, which is the last
+  // stretch of the path.
   void flush() {
     if (wire_on_) {
-      // **El sostre és el del cable i no cent mil·lisegons** (1.0.0): two kilobytes at 11 520 bytes per second are a hundred and
-      // seventy-eight milliseconds, o sigui que el sostre de cent es va menjar el dibuix del login i va deixar l'editor escrivint el
-      // prompt damunt d'un dibuix que encara sortia. What is waited for is the queue **and** the piece that the wire task has
-      // already taken but not yet put down — sense això, una cua buida no vol dir un filferro quiet— (docs/30, docs/50, docs/75).
+      // **The ceiling is the cable's and not a hundred milliseconds** (1.0.0): two kilobytes at 11 520 bytes per second are a hundred and
+      // seventy-eight milliseconds, so the hundred's ceiling ate the drawing of the login and left the editor writing the
+      // prompt on top of a drawing that was still coming out. What is waited for is the queue **and** the piece that the wire task has
+      // already taken but not yet put down — without that, an empty queue does not mean a quiet wire— (docs/30, docs/50, docs/75).
       const uint32_t started = lunok_now_ms();
       while (true) {
         (void)xSemaphoreTake(wire_lock_, portMAX_DELAY);
@@ -336,9 +336,9 @@ class LunokSerial {
   void flush(bool) { flush(); }
 
  private:
-  // **Una sola ploma al filferro** (0.190.247, l'amo: *«escriptura a port serie ha de ser exclusiva (shell, vs tota la resta del codi)»*):
-  // the guard takes the lock at the door and gives it back on every way out, o sigui que el que no es barreja és l'escriptura sencera i no
-  // el tros. És recursiu perquè `write` la té i baixa a `put_on_the_wire` (docs/30, docs/50).
+  // **A single pen on the wire** (0.190.247, the owner: *«writing to the serial port has to be exclusive (shell, vs all the rest of the code)»*):
+  // the guard takes the lock at the door and gives it back on every way out, so what does not get mixed is the whole write and not
+  // the piece. It is recursive because `write` holds it and goes down to `put_on_the_wire` (docs/30, docs/50).
   struct Pen {
     explicit Pen(SemaphoreHandle_t lock) : pen(lock) {
       if (pen != nullptr) (void)xSemaphoreTakeRecursive(pen, portMAX_DELAY);
@@ -354,18 +354,18 @@ class LunokSerial {
   SemaphoreHandle_t pen_ = nullptr;
   static const size_t kWireStack = 3072;
   static const uint8_t kWirePriority = 2;   // above the turn and the reader, below the radios
-  // **El sostre d'un buidatge, i el que costen dos kilobytes al cable**: 2 048 bytes a 115 200 8N1 són 178 ms, i el que es mira
-  // aquí és buidar-los, no esperar un fil que no s'acaba —un segon és cinc vegades el pitjor cas d'una cua plena i prou curt perquè
-  // un cable encallat no es mengi el sistema— (docs/50).
+  // **The ceiling of a flush, and what two kilobytes cost on the cable**: 2 048 bytes at 115 200 8N1 are 178 ms, and what is looked at
+  // here is emptying them, not waiting for a thread that does not end —one second is five times the worst case of a full queue and short enough for
+  // a stuck cable not to eat the system— (docs/50).
   static const uint32_t kFlushMostMs = 1000;
 
   static void wire_trampoline(void* self) {
     static_cast<LunokSerial*>(self)->wire_loop();
   }
 
-  // **La tasca del filferro**: waits for the turn to leave something and puts it on the wire, chunk by chunk. What it takes out of the
-  // queue is contiguous —a ring gives a run up to its end— and a write of a run is one `put_on_the_wire`, o sigui que dues línies de
-  // registre mai no es barregen encara que vinguin de tasques diferents.
+  // **The wire's task**: waits for the turn to leave something and puts it on the wire, chunk by chunk. What it takes out of the
+  // queue is contiguous —a ring gives a run up to its end— and a write of a run is one `put_on_the_wire`, so two lines of
+  // log never mix even if they come from different tasks.
   void wire_loop() {
     static const size_t kChunk = 512;   // a run at a time: the stack of this task is three kilobytes and not eight
     uint8_t chunk[kChunk];
@@ -379,13 +379,13 @@ class LunokSerial {
           took = (kWireBytes - tail < wire_used_) ? (kWireBytes - tail) : wire_used_;
           if (took > kChunk) took = kChunk;
           for (size_t i = 0; i < took; ++i) chunk[i] = wire_[tail + i];
-          // **Fora del `-=`** (0.190.248): `wire_used_` és `volatile` perquè `flush` el llegeix sense el pany, i una assignació composta sobre un
-          // `volatile` està desaconsellada pel compilador —i amb `-Werror` d'aquesta casa, que és un error— (docs/50).
+          // **Outside the `-=`** (0.190.248): `wire_used_` is `volatile` because `flush` reads it without the lock, and a compound assignment on a
+          // `volatile` is discouraged by the compiler —and with this house's `-Werror`, that is an error— (docs/50).
           wire_used_ = wire_used_ - took;
         }
-        // **El tros que surt de la cua encara no és al cable** (1.0.0): `wire_used_` baixa abans d'escriure, i un `flush` que
-        // només miri la cua es pensaria que el filferro és buit mentre aquest tros encara hi va. És el forat que feia que l'editor
-        // comencés a dibuixar el prompt a sobre del dibuix del login (docs/50).
+        // **The piece that leaves the queue is not on the cable yet** (1.0.0): `wire_used_` goes down before writing, and a `flush` that
+        // only looked at the queue would think the wire is empty while this piece is still going out. It is the hole that made the editor
+        // start drawing the prompt on top of the login's drawing (docs/50).
         if (took > 0) wire_in_flight_ = wire_in_flight_ + took;
         (void)xSemaphoreGive(wire_lock_);
         if (took == 0) break;
@@ -397,15 +397,15 @@ class LunokSerial {
     }
   }
 
-  // **El que posa els bytes al perifèric**, i el de sempre: la ploma única del terminal, la FIFO del USB o l'`uart_write_bytes`.
+  // **The one that puts the bytes on the peripheral**, and the usual one: the terminal's single pen, the USB's FIFO or `uart_write_bytes`.
   size_t put_on_the_wire(const uint8_t* data, size_t len) {
     if (data == nullptr || len == 0) return 0;
     Pen pen(pen_);
 #if LUNOK_HAVE_USB_CONSOLE
-    // **El camí especial que queda, i és només per a aquesta banda** (1.0.1): al USB-Serial-JTAG el filferro és del driver de la IDF —té
-    // el seu pany, el seu buffer i les seves interrupcions—, i el que aquesta casa pot fer és escriure-hi pel descriptor com fa l'editor
-    // quan el terminal és enlaire. **A la UART no hi és**: allà el descriptor és la cua d'aquest fitxer (`wire_write_from_the_descriptor`)
-    // i el `::write(1)` tornaria a obrir la segona porta que haviem tancat (docs/50).
+    // **The special path that is left, and it is only for this side** (1.0.1): on the USB-Serial-JTAG the wire is the IDF driver's —it has
+    // its own lock, its buffer and its interrupts—, and what this house can do is write to it through the descriptor as the editor does
+    // when the terminal is up. **On the UART it is not there**: there the descriptor is this file's queue (`wire_write_from_the_descriptor`)
+    // and the `::write(1)` would open again the second door we had closed (docs/50).
     if (pal::the_line_editor_owns_the_console()) {
       size_t done = 0;
       while (done < len) {
@@ -417,8 +417,8 @@ class LunokSerial {
     }
 #endif
 #if LUNOK_HAVE_USB_CONSOLE
-    // La FIFO del perifèric és de seixanta-quatre bytes i el xip la buida sol; s'escriu el que hi cap i s'espera el torn. **El sostre de
-    // voltes és el mateix criteri que el del buidatge**: una línia perduda és pitjor que res, però la placa no es pot quedar aquí (docs/50).
+    // The peripheral's FIFO is sixty-four bytes and the chip empties it by itself; what fits is written and the turn is waited for. **The ceiling of
+    // passes is the same criterion as the flush's**: a lost line is worse than nothing, but the board cannot stay here (docs/50).
     size_t done = 0;
     while (done < len) {
       int spins = 0;
@@ -433,9 +433,9 @@ class LunokSerial {
     }
     return done;
 #else
-    // **I fins que no hi càpiga tot** (1.0.0): `uart_write_bytes` answers how many bytes it took and the caller had already
-    // taken them out of the queue, o sigui que un tros que no hi cabia era un tros perdut per sempre — mitja seqüència de color o
-    // mig caràcter d'UTF-8, que és el que es veia al port de l'ATOM. El bucle és el del camí USB i per la mateixa raó (docs/50).
+    // **And until it all fits** (1.0.0): `uart_write_bytes` answers how many bytes it took and the caller had already
+    // taken them out of the queue, so a piece that did not fit was a piece lost for ever — half a colour sequence or
+    // half a UTF-8 character, which is what was seen at the ATOM's port. The loop is the USB path's and for the same reason (docs/50).
     size_t done = 0;
     while (done < len) {
       const int sent = uart_write_bytes(UART_NUM_0, data + done, len - done);
@@ -446,21 +446,21 @@ class LunokSerial {
 #endif
   }
 
-  // **El sostre de cent mil·lisegons és el de sempre** (0.190.69): una placa que ha de tallar el corrent no pot esperar un fil que no
-  // s'acaba; el que es perd si el fil no s'acaba és mitja línia del registre i el que es perdia sense el sostre era la placa. **I des de
-  // la 0.190.243 això és el segon pas del buidatge**: primer la cua del fil i després el registre del perifèric, o el que es quedés a la
-  // cua no arribaria mai (docs/50, docs/60).
+  // **The hundred-millisecond ceiling is the usual one** (0.190.69): a board that has to cut the power cannot wait for a thread that does not
+  // end; what is lost if the thread does not end is half a line of the log and what was lost without the ceiling was the board. **And since
+  // 0.190.243 this is the second step of the flush**: first the thread's queue and then the peripheral's register, or what stayed in the
+  // queue would never arrive (docs/50, docs/60).
   void wait_the_wire() {
 #if LUNOK_HAVE_USB_CONSOLE
-    // **Amb el terminal, la FIFO no és nostra** (0.190.222): el driver del USB-Serial-JTAG té el perifèric i el seu anella, i empènyer
-    // la FIFO amb les crides de baix nivell seria ficar-hi la mà a mitges —el que s'ha escrit pel VFS ja surt sol—. Es deixa passar el
-    // mateix mil·lisegon de sempre i prou (docs/50).
+    // **With the terminal, the FIFO is not ours** (0.190.222): the USB-Serial-JTAG driver has the peripheral and its ring, and pushing
+    // the FIFO with the low-level calls would be putting a hand in it half way —what has been written through the VFS already goes out on its own—. The
+    // same millisecond as always is let pass and that is it (docs/50).
     if (pal::the_line_editor_owns_the_console()) {
       vTaskDelay(pdMS_TO_TICKS(1));
       return;
     }
-    // **El que hi ha a la FIFO surt ara** (0.190.91): el perifèric no té registre de desplaçament que esperar, i el que queda per
-    // enviar el porta la línia USB; això empeny el que ja és dins (docs/50).
+    // **What is in the FIFO comes out now** (0.190.91): the peripheral has no shift register to wait for, and what is left to
+    // send is carried by the USB line; this pushes out what is already inside (docs/50).
     usb_serial_jtag_ll_txfifo_flush();
     vTaskDelay(pdMS_TO_TICKS(1));
 #else
@@ -495,29 +495,29 @@ class LunokSerial {
   }
 
  private:
-  // **La cua del filferro i la seva tasca** (0.190.243): the bytes the turn has handed over and the task that puts them on the wire. The
+  // **The wire's queue and its task** (0.190.243): the bytes the turn has handed over and the task that puts them on the wire. The
   // ring is a `malloc` of two kilobytes —DRAM is what the Paper does not have— and the two semaphores are the lock of the ring and the
   // shout that says there is work.
   uint8_t* wire_ = nullptr;
   size_t wire_head_ = 0;            // where the next byte of the queue goes
   volatile size_t wire_used_ = 0;   // how many are waiting, and read by `flush` without the lock
-  // **El tros que ja ha sortit de la cua i encara va al cable** (1.0.0), i **el que s'ha quedat pel camí**: the first is what
+  // **The piece that has already left the queue and is still going to the cable** (1.0.0), and **what has been left along the way**: the first is what
   // makes a flush honest —a queue with zero in it is not a quiet wire— and the second is what a console that gives up owes a
-  // person, que és el que `mem` ensenya (docs/30, docs/50).
+  // person, which is what `mem` shows (docs/30, docs/50).
   volatile size_t wire_in_flight_ = 0;
   volatile uint32_t left_behind_bytes_ = 0;
   SemaphoreHandle_t wire_lock_ = nullptr;
   SemaphoreHandle_t wire_wake_ = nullptr;
   volatile bool wire_on_ = false;
-  // **La segona boca** (0.196.0): the mirror of the console and whether it is already inside, que és el que impedeix que una línia del
-  // registre escrita pel mirall torni al mirall (docs/50).
+  // **The second mouth** (0.196.0): the mirror of the console and whether it is already inside, which is what stops a line of the
+  // log written by the mirror from going back to the mirror (docs/50).
   pal::IConsole::Mirror mirror_ = nullptr;
   bool in_the_mirror_ = false;
 
 #if LUNOK_HAVE_USB_CONSOLE
-  // **El que el perifèric té, cap a l'anell** (0.190.91): la FIFO és de seixanta-quatre bytes i l'anell de dos-cents cinquanta-sis, o
-  // sigui que una ràfega curta hi cap sencera i la llegeix el torn del nucli. L'anell ple deixa caure el byte, que és el mateix que fa
-  // la FIFO del xip quan ningú no la buida (docs/50).
+  // **What the peripheral has, towards the ring** (0.190.91): the FIFO is sixty-four bytes and the ring two hundred and fifty-six, so
+  // a short burst fits whole and the kernel's turn reads it. A full ring drops the byte, which is the same as what the
+  // chip's FIFO does when nobody empties it (docs/50).
   void take_what_the_fifo_has() {
     uint8_t chunk[64];
     while (count_ < sizeof(ring_) && usb_serial_jtag_ll_rxfifo_data_available() > 0) {
@@ -543,22 +543,22 @@ LunokSerial g_lunok_serial;
 inline void lunok_reboot() { esp_restart(); }
 inline bool lunok_serial_begin() { return g_lunok_serial.begin(115200); }
 
-// **El descriptor de sortida és nostre** (1.0.1, l'amo: *«no serà una qüestió de temps d'enviament? … es trenquen codis ansi o
-// apareix el prompt entremig d'una comanda»*). **No era el temps: eren dos escriptors.** `linenoise` dibuixa el prompt i l'eco amb
-// `fwrite(stdout)` —és codi del component i no se li pot dir que escrigui enlloc més—, i fins ara el fd 1 anava al `_write` de la
-// IDF, que és **una altra via cap al mateix UART** que la cua d'aquest fitxer: dues tasques, cap ordre entre elles i cap manera
-// d'esperar-les. Amb aquest VFS, fd 1 i 2 són la cua del filferro —la mateixa ploma, el mateix ordre i el mateix `flush`—, i el
-// prompt no pot caure mai al mig d'una comanda perquè la comanda i el prompt són a la mateixa cua, un darrere l'altre (docs/30, docs/50).
+// **The output descriptor is ours** (1.0.1, the owner: *«will it not be a matter of sending time? … ansi codes get broken or
+// the prompt appears in the middle of a command»*). **It was not the time: it was two descriptors.** `linenoise` draws the prompt and the echo with
+// `fwrite(stdout)` —it is the component's code and it cannot be told to write anywhere else—, and until now fd 1 went to the IDF's
+// `_write`, which is **another way to the same UART** as this file's queue: two tasks, no order between them and no way
+// to wait for them. With this VFS, fd 1 and 2 are the wire's queue —the same pen, the same order and the same `flush`—, and the
+// prompt can never fall in the middle of a command because the command and the prompt are in the same queue, one after the other (docs/30, docs/50).
 //
-// **I la mida dels bytes que s'escriuen pel descriptor és la de la cua**: `fwrite` d'una línia de l'editor és una escriptura sencera
-// aquí, que és el que fa que el prompt no es pugui partir (docs/75).
+// **And the size of the bytes written through the descriptor is the queue's**: `fwrite` of one line of the editor is one whole write
+// here, which is what makes the prompt impossible to split (docs/75).
 ssize_t wire_write_from_the_descriptor(int fd, const void* data, size_t size) {
   (void)fd;
   return static_cast<ssize_t>(LUNOK_SERIAL.write(static_cast<const uint8_t*>(data), size));
 }
 
-// **Un terminal de caràcters, i prou**: `isatty(1)` ha de dir que sí —`linenoise` i `newlib` ho pregunten— i el que newlib no ha de fer
-// és guardar-se una línia perquè el descriptor «no és interactiu» (docs/50).
+// **A character terminal, and that is it**: `isatty(1)` has to say yes —`linenoise` and `newlib` ask it— and what newlib must not do
+// is keep a line because the descriptor «is not interactive» (docs/50).
 int wire_stat_from_the_descriptor(int fd, struct stat* info) {
   (void)fd;
   if (info == nullptr) {
@@ -572,15 +572,15 @@ int wire_stat_from_the_descriptor(int fd, struct stat* info) {
 
 namespace pal {
 namespace {
-// **Tantes files com tasques pot tenir aquesta placa** (0.200.51): the turn, the three of the console, the event loop of the IDF,
-// the timer, the two of the IPC, lwIP, the host of NimBLE and the few the radio makes for itself, with room to spare. Una tasca
-// que no hi cap no es perd en silenci: `mem stacks` diu quantes n'hi ha i quantes s'han pogut escriure (docs/50, docs/75).
+// **As many rows as tasks this board can have** (0.200.51): the turn, the three of the console, the IDF's event loop,
+// the timer, the two of the IPC, lwIP, the host of NimBLE and the few the radio makes for itself, with room to spare. A task
+// that does not fit is not lost in silence: `mem stacks` says how many there are and how many have been able to be written (docs/50, docs/75).
 constexpr uint8_t kStackRowsMost = 24;
 
 
 const uint16_t kQueueLength = 16;
-// **El que queda de sondeig** (0.190.190): la banda del UART ja no en té (la cua del driver la desperta), i la del USB-Serial-JTAG
-// —que es llegeix a mà— mira la FIFO d'un en un. Cinc mil·lisegons eren un quart de dècima de segon de latència per tecla que no calia.
+// **What is left of polling** (0.190.190): the UART side has none any more (the driver's queue wakes it up), and the USB-Serial-JTAG's
+// —which is read by hand— looks at the FIFO one by one. Five milliseconds were a quarter of a tenth of a second of latency per key that was not needed.
 const uint32_t kReaderPeriodMs = 1;
 
 // **The noise of this boot, taken once** (0.174.8). The chip's hardware RNG is a true one only while the radio is on
@@ -694,8 +694,8 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     if (q_ == nullptr) return false;
     // The reader only looks at how many bytes are waiting and posts an event.
     // It never reads them: only the kernel reads the console.
-    // **I el lector, per la mateixa porta** (0.200.35): dues d'un sol tipus de tasca amb el mateix defecte serien dues maneres de no
-    // arrencar, o sigui que la pregunta és la mateixa (docs/50, docs/75).
+    // **And the reader, through the same door** (0.200.35): two of a single type of task with the same defect would be two ways of not
+    // starting, so the question is the same (docs/50, docs/75).
     bool reading = false;
     if (hal::the_stack_can_be_in_the_extra()) {
       reading = xTaskCreateWithCaps(&EspSystem::reader_trampoline, "pal_rx", 2048, this, 1, nullptr,
@@ -731,7 +731,7 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
 
   uint32_t random() override { return g_random.next(); }
 
-  // **I els bytes que han de valer per a un secret** (0.190.258). The chip's generator is a true one only while the radio
+  // **And the bytes that have to be good for a secret** (0.190.258). The chip's generator is a true one only while the radio
   // is up —the entropy is the noise of the RF stage— and this system keeps the radio off until something asks for it, so
   // the other case is the documented one: **open the chip's internal source for the bytes and close it again**. What the
   // documentation says about that window is why it is a window and not a switch: it is the SAR ADC's noise, so it has to
@@ -773,7 +773,7 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     // biggest one (docs/75).
     info.largest_free_bytes =
         static_cast<uint32_t>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
-    // **I el que aquesta casa pot donar quan no té res a dins** (0.192.92): the total of the same capability the two numbers above
+    // **And what this home can give when it has nothing inside** (0.192.92): the total of the same capability the two numbers above
     // are read from, so `free` has something to be read against —a block of 160 KB is a lot of a heap of 380 and half of one of
     // 320, and the board is the only one that knows which of the two it has— (docs/75).
     info.total_bytes = static_cast<uint32_t>(heap_caps_get_total_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
@@ -788,13 +788,13 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     return static_cast<int32_t>(words * sizeof(StackType_t));
   }
 
-  // **Totes les tasques i el forat de cadascuna** (0.200.51, l'amo: *«tinc la sensació que hi ha un forat enorme desaprofitat»*):
-  // `uxTaskGetSystemState` és la porta que dona la llista sencera —les nostres i les de la IDF, la ràdio i el NimBLE—, i el que
-  // en surt per a cada una és el que se li ha donat (`ulStackDepth`) i el que no ha tocat mai
-  // (`uxTaskGetStackHighWaterMark`). **Sense això només es pot preguntar per la tasca que pregunta**, que és el que fa `mem`, i
-  // decidir quina pila sobra mirant-ne una de soles és endevinar (docs/50, docs/75).
+  // **Every task and each one's hole** (0.200.51, the owner: *«I have the feeling that there is a huge wasted hole»*):
+  // `uxTaskGetSystemState` is the door that gives the whole list —ours and the IDF's, the radio and NimBLE—, and what
+  // comes out for each one is what it has been given (`ulStackDepth`) and what it has never touched
+  // (`uxTaskGetStackHighWaterMark`). **Without that only the task that asks can be asked about**, which is what `mem` does, and
+  // deciding which stack is spare by looking at one alone is guessing (docs/50, docs/75).
   //
-  // **La taula no viu a la pila** (i seria un retret que una mesura de piles es mengés la pila): the rows are a scratch of the
+  // **The table does not live on the stack** (and measuring stacks with the stack would be a reproach): the rows are a scratch of the
   // extra memory, which is where a diagnostic of a few hundred bytes can live without taking anything from the board.
   uint8_t stack_rows(StackRow* out, uint8_t cap) const override {
     if (out == nullptr || cap == 0) return 0;
@@ -808,10 +808,10 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
       if (rows[i].pxStackBase == nullptr) continue;
       StackRow& one = out[written];
       snprintf(one.name, sizeof(one.name), "%s", (rows[i].pcTaskName != nullptr) ? rows[i].pcTaskName : "?");
-      // **El que la tasca costa, i no el que se li ha demanat** (0.200.51): FreeRTOS d'aquesta IDF no diu la profunditat de la pila
-      // a `TaskStatus_t` (`ulStackDepth` no hi és), o sigui que el número es pregunta al munt: la pila i el seu bloc de control es
-      // demanen **junts** (`prvAllocateTCBAndStack`), i `heap_caps_get_allocated_size` del principi del bloc dona els dos. És el
-      // número honest per a la pregunta d'aquesta taula —què costa una tasca— i és una mica més gran que la pila sola (docs/50, docs/75).
+      // **What the task costs, and not what it has been asked for** (0.200.51): this IDF's FreeRTOS does not say the depth of the stack
+      // in `TaskStatus_t` (`ulStackDepth` is not there), so the number is asked to the heap: the stack and its control block are
+      // asked for **together** (`prvAllocateTCBAndStack`), and `heap_caps_get_allocated_size` of the start of the block gives both. It is the
+      // honest number for this table's question —what a task costs— and it is a bit bigger than the stack alone (docs/50, docs/75).
       one.allocated = static_cast<uint32_t>(heap_caps_get_allocated_size(rows[i].pxStackBase));
       if (one.allocated == 0) continue;
       const UBaseType_t left = uxTaskGetStackHighWaterMark(rows[i].xHandle);
@@ -822,7 +822,7 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     return written;
   }
 
-  // **Les piles de la placa sumades** (0.200.68): the same `uxTaskGetSystemState` walk as the table above, adding up what each
+  // **The board's stacks added up** (0.200.68): the same `uxTaskGetSystemState` walk as the table above, adding up what each
   // task costs and what none of them has touched. It is what a page that paints the memory wants —how much of the RAM taken is
   // stacks— and it needs no names, so the table it walks lives in the extra memory and nobody lends it a kilobyte of a stack
   // to measure the stack (docs/50, docs/75).
@@ -853,11 +853,11 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     return xQueueSend(q_, &ev, pdMS_TO_TICKS(timeout_ms)) == pdTRUE;
   }
 
-  // **L'empenta d'una interrupció, i aquesta sí que és una interrupció de debò** (0.190.206): all of it in IRAM —the object is reached
+  // **An interrupt's push, and this one is a real interrupt** (0.190.206): all of it in IRAM —the object is reached
   // through the global and not through a virtual table, and what is left (`xQueueSendFromISR`, `xTaskGetSchedulerState`) is already
-  // there in this IDF. **No virtual calls and no flash**: el gestor del tàctil és a la IRAM perquè pot arribar mentre la memòria cau
-  // de flash està apagada, i una crida a la flash en aquell moment no espera — executa brossa, i el xip acaba en un
-  // `Interrupt wdt timeout` amb la traça dins d'aquest mateix camí (docs/50, docs/95).
+  // there in this IDF. **No virtual calls and no flash**: the touch handler is in the IRAM because it can arrive while the flash's
+  // cache is off, and a call to the flash at that moment does not wait — it runs rubbish, and the chip ends in an
+  // `Interrupt wdt timeout` with the trace inside this very path (docs/50, docs/95).
   IRAM_ATTR bool wake_from_isr() override { return wake_an_isr_here(); }
 
   // Non-virtual on purpose: the door below calls this one, so no table and no thunk can be reached from an interrupt (0.190.206).
@@ -867,14 +867,14 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     ev.type = kEventTouch;
     BaseType_t woken = pdFALSE;
     const bool ok = xQueueSendFromISR(q_, &ev, &woken) == pdTRUE;
-    // **I el relleu només si el planificador el pot prendre**: una escriptura a la flash suspèn el planificador i tot seguit tanca les
-    // interrupcions que no són a la IRAM, i demanar-hi un canvi de context és demanar-lo dins d'una secció crítica. No es perd res: la
-    // tasca ja és a punt dins la cua i `xTaskResumeAll` fa el canvi que toca.
+    // **And the hand-over only if the scheduler can take it**: a write to the flash suspends the scheduler and right after closes the
+    // interrupts that are not in the IRAM, and asking it for a context change is asking for it inside a critical section. Nothing is lost: the
+    // task is already ready inside the queue and `xTaskResumeAll` makes the change it should.
     if (woken == pdTRUE && xTaskGetSchedulerState() != taskSCHEDULER_SUSPENDED) portYIELD_FROM_ISR();
     return ok;
   }
 
-  // **L'antiga porta, que és la de les proves i la de qui no és una interrupció**: does the same and goes through the table, which is
+  // **The old door, which is the tests' and the one of whoever is not an interrupt**: does the same and goes through the table, which is
   // exactly what an interrupt must not do (docs/50).
   bool push_from_isr(const Event& ev) override {
     (void)ev;
@@ -900,31 +900,31 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     return LUNOK_SERIAL.write(static_cast<const uint8_t*>(data), len);
   }
 
-  // **El que el filferro s'ha deixat** (1.0.0): el número el porta el port i el pregunta `mem` (docs/50, docs/75).
+  // **What the wire has left behind** (1.0.0): the number is carried by the port and `mem` asks for it (docs/50, docs/75).
   uint32_t the_bytes_left_behind() const override { return LUNOK_SERIAL.the_bytes_left_behind(); }
 
-  // **La segona boca del filferro** (0.196.0): the console of the board is the wire and its mirror is what the radio sends, o sigui que
-  // la porta és aquí i el mirall viu on viu l'escriptura (docs/50).
+  // **The wire's second mouth** (0.196.0): the board's console is the wire and its mirror is what the radio sends, so
+  // the door is here and the mirror lives where the write lives (docs/50).
   void mirror(Mirror sink) override { LUNOK_SERIAL.mirror(sink); }
 
   // The UART keeps a FIFO and a shift register after write() returns, and both stop when
   // the chip sleeps: without this wait the last line before a sleep arrives cut in half
   // (docs/50, docs/60).
   //
-  // **I amb un sostre, perquè una placa que s'ha d'adormir no es pot quedar esperant un fil** (0.190.69): `Serial.flush()` espera
-  // que l'FSM del UART estigui idle en un bucle sense temps límit, i la nit del 20/11 la placa es va quedar penjada exactament aquí
-  // —sense consola, sense tàctil i sense anar-se'n a dormir, perquè el camí de la baixada no torna mai i el torn no avança—. El que
-  // es perd si el fil no s'acaba és mitja línia del registre; el que es perdia sense el sostre era la placa (docs/50, docs/60).
+  // **And with a ceiling, because a board that has to go to sleep cannot stay waiting for a thread** (0.190.69): `Serial.flush()` waits
+  // for the UART's FSM to be idle in a loop with no time limit, and on the night of 20/11 the board hung exactly here
+  // —no console, no touch and no going to sleep, because the way down never comes back and the turn does not advance—. What
+  // is lost if the thread does not end is half a line of the log; what was lost without the ceiling was the board (docs/50, docs/60).
   void flush() override {
 #if LUNOK_HAVE_USB_CONSOLE
-    // **Amb la consola al USB no hi ha cap UART del xip a esperar** (0.190.30): the bytes go out through the USB peripheral and its
+    // **With the console on the USB there is no chip UART to wait for** (0.190.30): the bytes go out through the USB peripheral and its
     // own stack, so the bound below is about a wire this board does not have —and UART0 here is the GPS of that board and the
     // interrupt line of its touch (docs/50).
     LUNOK_SERIAL.flush();
 #else
-    // **Cent mil·lisegons és el sostre d'aquesta espera**: a 115200 bauds una línia del registre són nou mil·lisegons, i una placa que
-    // ha de tallar el corrent no pot esperar més que això per una línia de text. És un sostre i no una espera: un UART sa el compleix
-    // en microsegons (docs/50, docs/60).
+    // **A hundred milliseconds is the ceiling of this wait**: at 115200 baud a line of the log is nine milliseconds, and a board that
+    // has to cut the power cannot wait for more than that for a line of text. It is a ceiling and not a wait: a healthy UART meets it
+    // in microseconds (docs/50, docs/60).
     const uint32_t kFlushMostMs = 100;
     const uint32_t started = lunok_now_ms();
     while (!uart_ll_is_tx_idle(UART_LL_GET_HW(0))) {
@@ -934,19 +934,19 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
 #endif
   }
 
-  // **El terminal del cable** (0.190.222): mentre edita la línia, aquesta consola no llegeix ni escriu pels camins de sempre —l'editor
-  // té el `stdin`/`stdout` i el que arriba és una línia sencera, no bytes—, i el nucli ho pregunta abans de tocar res (docs/30, docs/50).
+  // **The wire's terminal** (0.190.222): while it edits the line, this console does not read or write through the usual paths —the editor
+  // has `stdin`/`stdout` and what arrives is a whole line, not bytes—, and the kernel asks it before touching anything (docs/30, docs/50).
   bool has_a_line_editor() const override { return pal::the_line_editor_is_on(); }
 
-  // **Qui ho sap és la sonda, i prou** (0.200.14, l'amo: *«l'ansi sembla haver-se trencat, fes ansi off per defecte a menys que el sensor
-  // detecti ansi»*): des de la 0.190.231 aquesta porta deia **sempre sí**, amb el raonament que un cable pot portar codis encara que el
-  // monitor no contesti —el de `pio` pinta i es menja les respostes—, i això deixava la placa enviant colors i esborrats a qualsevol cosa que
-  // hi hagués a l'altre cap. Ara contesta el que va contestar `ESC [ 6n` al model de terminal (`the_terminal_speaks_ansi`, que neix fals), i qui
-  // vol els codis en un monitor que calla ho diu amb `ansi on`, que és una ordre i no una endevinalla (docs/30, docs/50, docs/85).
+  // **Who knows it is the probe, and that is it** (0.200.14, the owner: *«ansi seems to have broken, make ansi off by default unless the sensor
+  // detects ansi»*): since 0.190.231 this door said **always yes**, reasoning that a cable can carry codes even if the
+  // monitor does not answer —the `pio` one paints and eats the answers—, and that left the board sending colours and erases to anything
+  // that was at the other end. Now it answers what `ESC [ 6n` answered to the terminal's model (`the_terminal_speaks_ansi`, which is born false), and whoever
+  // wants the codes on a monitor that says nothing says it with `ansi on`, which is a command and not a guess (docs/30, docs/50, docs/85).
   bool speaks_ansi() const override { return the_terminal_speaks_ansi(); }
 
-  // **I la mida de la vista** (0.190.234): la pregunta la fa el mòdul del terminal un sol cop, quan s'encén, i aquí només es diu el que ha
-  // contestat. Un terminal que no ho ha dit contesta que no, i qui dibuixa aleshores no pot alinear res a la dreta (docs/50, docs/85).
+  // **And the size of the view** (0.190.234): the question is asked by the terminal's module a single time, when it turns on, and here only what it has
+  // answered is said. A terminal that has not said it answers no, and whoever draws then cannot align anything to the right (docs/50, docs/85).
   bool the_size(int& rows, int& columns) const override { return pal::the_terminal_size(rows, columns); }
 
   bool start_the_terminal(const char* const* names, uint8_t count) override {
@@ -960,13 +960,13 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     return pal::take_a_finished_line(out, capacity, timeout_ms);
   }
 
-  // **I l'historial, que pot sobreviure al reinici** (0.190.236): `linenoise` el té a la memòria i el desa en un fitxer del VFS; quin disc
-  // és el que mana ho ha decidit el nucli abans de cridar aquí (docs/30, docs/50, docs/70).
+  // **And the history, which can survive the reboot** (0.190.236): `linenoise` has it in memory and saves it in a VFS file; which disc
+  // is the one that rules has been decided by the kernel before calling here (docs/30, docs/50, docs/70).
   bool load_the_history(const char* path) override { return pal::load_the_line_history(path); }
   bool save_the_history(const char* path) override { return pal::keep_the_line_history(path); }
 
   size_t read(void* data, size_t len) override {
-    // **Amb l'editor a sobre, qui llegeix és ell**: un segon lector es menjaria les tecles que la persona escriu (docs/50).
+    // **With the editor on top, it is the one that reads**: a second reader would eat the keys the person writes (docs/50).
     if (pal::the_line_editor_owns_the_console()) return 0;
     uint8_t* out = static_cast<uint8_t*>(data);
     size_t n = 0;
@@ -978,17 +978,17 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     return n;
   }
 
-  // **La línia diu quan ha callat** (0.190.21): the UART counts the edges of its RX pin, shows the level of
+  // **The line says when it has gone quiet** (0.190.21): the UART counts the edges of its RX pin, shows the level of
   // the line and holds the bytes that have not been read; a byte in flight is an edge, a break is a low line,
   // and a byte in the FIFO or in the driver's ring is a byte. The chip's RX timeout is this same fact
   // (`UART_RXFIFO_TOUT_INT`, at most 126 symbols, ~12 ms at 115200); reading the counter here costs no event
   // task and no second consumer of UART0 (docs/50).
   bool wait_quiet(uint32_t quiet_ms, uint32_t cap_ms) override {
-    // **Amb la consola al USB no hi ha cap línia a vigilar** (0.190.30): a board whose chip puts its console on the
+    // **With the console on the USB there is no line to watch** (0.190.30): a board whose chip puts its console on the
     // USB CDC —the T5 E-Paper S3 Pro does, it has no bridge chip— has no UART to watch, and reading UART0 anyway is
     // doubly wrong there: its RX pin is somebody else's (the GPS of that board) and the pull-up this used to put on
     // GPIO3 is the interrupt line of its touch controller. The bytes of a CDC arrive when the host writes them and
-    // there is no line to settle, o sigui que la resposta honesta és que ja ha callat (docs/50).
+    // there is no line to settle, so the honest answer is that it has already gone quiet (docs/50).
 #if LUNOK_HAVE_USB_CONSOLE
     (void)quiet_ms;
     (void)cap_ms;
@@ -1028,22 +1028,22 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     static_cast<EspSystem*>(self)->reader_loop();
   }
 
-  // **El fil que avisa que hi ha una tecla** (0.190.190): it never reads a byte —the turn does—, it only says that there is something
-  // waiting. On the UART that means blocking on the driver's queue, which an interrupt fills; a banda del USB, que no en té, mira la
-  // FIFO cada mil·lisegon (docs/50).
+  // **The thread that warns there is a key** (0.190.190): it never reads a byte —the turn does—, it only says that there is something
+  // waiting. On the UART that means blocking on the driver's queue, which an interrupt fills; on the USB side, which has none, it looks at the
+  // FIFO every millisecond (docs/50).
   void reader_loop() {
     for (;;) {
-      // **El sondeig, que és el de sempre** (0.190.225, l'amo: *«recordes que em vas dir que tornesim al pooling? … va doncs, provem-ho (no
-      // esborris el codi actual de la interrupció, comenta'l)»*): aquest fil mira el port cada mil·lisegon i diu al torn què hi ha. És el
-      // camí que aquesta casa tenia abans de la 0.190.190, quan la cua del driver va substituir el sondeig.
+      // **The polling, which is the usual one** (0.190.225, the owner: *«do you remember that I told you to go back to polling? … well then, let us try it (do not
+      // delete the current interrupt code, comment it out)»*): this thread looks at the port every millisecond and tells the turn what there is. It is the
+      // path this house had before 0.190.190, when the driver's queue replaced the polling.
       //
-      // **I la cua del driver es buida a cada volta, tota**: amb el sondeig ningú més no la llegeix, i una cua plena fa que la ISR de la
-      // UART cridi des de la interrupció (`event queue full`), que és una avaria al registre que no és cap avaria i que es paga amb temps
-      // de filferro dins d'una ISR (docs/50).
+      // **And the driver's queue is emptied on every pass, all of it**: with the polling nobody else reads it, and a full queue makes the
+      // UART's ISR call from the interrupt (`event queue full`), which is a fault in the log that is no fault and that is paid for with wire
+      // time inside an ISR (docs/50).
       drain_the_events();
       vTaskDelay(pdMS_TO_TICKS(kReaderPeriodMs));
-      // **Amb el terminal enlaire aquest fil no té més feina**: qui espera les tecles és l'editor, i despertar el torn per dir-li que hi ha
-      // bytes que no llegirà seria gastar el torn dues vegades (docs/30, docs/50).
+      // **With the terminal up this thread has no more work**: whoever waits for the keys is the editor, and waking the turn to tell it that there are
+      // bytes it will not read would be spending the turn twice (docs/30, docs/50).
       if (pal::the_line_editor_owns_the_console()) continue;
       const int waiting = LUNOK_SERIAL.available();
       if (waiting <= 0) continue;
@@ -1055,11 +1055,11 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
     }
   }
 
-#if 0  // **La interrupció, apagada per la 0.190.225 — no esborrada**: això és exactament el que aquest fil feia des de la 0.190.190 i fins a la
-       // 0.190.224, quan la cua del driver despertava el fil en lloc del sondeig. **Per tornar-hi**: es lleva el `#if 0` d'aquí i el bloc de
-       // `drain_the_events()` + `vTaskDelay` del bucle de dalt, que és el que fa la feina mentre això està apagat. **I la diferència que
-       // compta**: amb la interrupció hi ha *un sol* consumidor de la cua —el fil que s'hi adorm, per cada ràfega— i amb el sondeig la cua
-       // es buida sencera a cada volta, perquè la ISR no ha de cridar mai (docs/50).
+#if 0  // **The interrupt, switched off by 0.190.225 — not deleted**: this is exactly what this thread did from 0.190.190 until
+       // 0.190.224, when the driver's queue woke the thread instead of the polling. **To go back**: the `#if 0` is removed from here and the block of
+       // `drain_the_events()` + `vTaskDelay` from the loop above, which is what does the work while this is off. **And the difference that
+       // counts**: with the interrupt there is *a single* consumer of the queue —the thread that sleeps on it, per burst— and with the polling the queue
+       // is emptied whole on every pass, because the ISR must never call (docs/50).
   void reader_loop_by_interrupt() {
     for (;;) {
       if (pal::the_line_editor_owns_the_console()) {
@@ -1086,11 +1086,11 @@ class EspSystem : public ISystem, public IQueue, public IConsole {
       push(ev, 0);
     }
   }
-#endif  // la interrupció
+#endif  // the interrupt
 
-  // **Buidar la cua d'esdeveniments del driver** (0.190.225): la ISR hi deixa un event per ràfega de bytes i, si ningú no la llegeix, la cua
-  // s'omple i el driver crida des de la interrupció. No es mira què diu cap event: el sondeig ja pregunta si hi ha bytes, i el que la cua
-  // diu només era útil quan despertava aquest fil (docs/50).
+  // **Emptying the driver's event queue** (0.190.225): the ISR leaves one event per burst of bytes there and, if nobody reads it, the queue
+  // fills up and the driver calls from the interrupt. It is not looked at what any event says: the polling already asks whether there are bytes, and what the queue
+  // says was only useful when it woke this thread (docs/50).
   void drain_the_events() {
 #if !LUNOK_HAVE_USB_CONSOLE
     if (g_uart_events == nullptr) return;
@@ -1128,11 +1128,11 @@ void relieve(void* keep, size_t bytes) {
   g_relieving = false;
 }
 
-// **Els canaris** (0.190.101, l'amo: *«millor fem les proves que volies fer amb els canaris i tota la pesca»*): every block that leaves
-// this door carries a head and a tail with a magic and the size that was asked for, o sigui que una escriptura més enllà del que es va
-// demanar deixa un rastre que es llegeix **al primer `release` o `resize` d'aquell bloc** —que és exactament el moment en què el `tlsf`
-// del xip cau amb un `StoreProhibited` i no diu res més—. La capçalera no toca la memòria del qui la demana: el punter que torna és
-// `raw + 32`, que segueix alineat a trenta-dos.
+// **The canaries** (0.190.101, the owner: *«let us rather do the tests you wanted to do with the canaries and the whole catch»*): every block that leaves
+// this door carries a head and a tail with a magic and the size that was asked for, so a write past what was
+// asked for leaves a trace that is read **at the first `release` or `resize` of that block** —which is exactly the moment when the `tlsf`
+// of the chip falls with a `StoreProhibited` and says nothing more—. The header does not touch the memory of whoever asks: the pointer that comes back is
+// `raw + 32`, which is still aligned to thirty-two.
 #if LUNOK_MEMORY_GUARDS
 constexpr size_t kGuardHead = 32;
 constexpr size_t kGuardTail = 16;
@@ -1148,16 +1148,16 @@ struct GuardHead {
   uint32_t pad;
 };
 
-// **Quin bloc es vol veure morir** (0.190.101): zero vol dir cap. El watchpoint va damunt de la primera paraula de la cua del bloc
-// d'aquesta mida, i només se n'arma un.
+// **Which block is to be watched dying** (0.190.101): zero means none. The watchpoint goes on the first word of the tail of the block
+// of that size, and only one is armed.
 size_t g_watch_bytes = 0;
 uint32_t g_guard_breaks = 0;
 
 char* raw_of(void* block) { return static_cast<char*>(block) - kGuardHead; }
 void* user_of(char* raw) { return raw + kGuardHead; }
-// **La cua va alineada, o el xip cau per una altra cosa** (0.190.101): Xtensa no llegeix una paraula a mitges sense una excepció, i els
-// blocs de Lua són de mides senars (una cadena de set caràcters), o sigui que el farciment no és un luxe: és el que fa que aquests
-// canaris no canviïn el xoc d'adreça (docs/95).
+// **The tail is aligned, or the chip falls for another reason** (0.190.101): Xtensa does not read a word half way without an exception, and
+// Lua's blocks are of odd sizes (a string of seven characters), so the padding is not a luxury: it is what makes these
+// canaries not change the address of the crash (docs/95).
 size_t padded(size_t bytes) { return (bytes + 3u) & ~static_cast<size_t>(3u); }
 
 void write_guards(char* raw, size_t bytes) {
@@ -1173,8 +1173,8 @@ void write_guards(char* raw, size_t bytes) {
   tail[3] = ~static_cast<uint32_t>(bytes);
 }
 
-// **La cua, mirada i dita** (0.190.101): returns true when the four words are the ones that were written, and says by how much and
-// where the first one that is not is, perquè «s'ha corromput» no és una resposta que serveixi per trobar qui ho ha fet.
+// **The tail, looked at and said** (0.190.101): returns true when the four words are the ones that were written, and says by how much and
+// where the first one that is not is, because «it has been corrupted» is not an answer that serves to find who has done it.
 bool the_tail_is_whole(void* block, const char* when) {
   GuardHead* head = reinterpret_cast<GuardHead*>(raw_of(block));
   if (head->magic != kHeadWord || head->marker != kHeadSizeWord) {
@@ -1198,8 +1198,8 @@ bool the_tail_is_whole(void* block, const char* when) {
   return true;
 }
 
-// **El nom del watchpoint canvia de la IDF 4.4 a la 5** (0.190.101): la 5 en fa un `enum` (`ESP_CPU_WATCHPOINT_STORE`) i la 4.4 un
-// `#define` (`ESP_WATCHPOINT_STORE`), i el nucli d'Arduino porta la 4.4. És una línia i val per als dos entorns (docs/50).
+// **The watchpoint's name changes from IDF 4.4 to 5** (0.190.101): 5 makes it an `enum` (`ESP_CPU_WATCHPOINT_STORE`) and 4.4 a
+// `#define` (`ESP_WATCHPOINT_STORE`), and the Arduino core carries 4.4. It is one line and it serves both environments (docs/50).
 esp_err_t watch_a_store(void* where) {
 #if ESP_IDF_VERSION_MAJOR >= 5
   return esp_cpu_set_watchpoint(0, where, 4, ESP_CPU_WATCHPOINT_STORE);
@@ -1220,9 +1220,9 @@ void arm_the_watchpoint(void* block, size_t bytes) {
 
 class EspExtraMemory : public IExtraMemory {
  public:
-  // **Els llibres de la memòria** (0.190.0): the table is a block of the **extra memory** and not a static of the binary —the Paper
-  // has no sixteen bytes of its own RAM to give—, i si la placa no en té, de la RAM que li queda; una placa que no pot donar vuit
-  // kilobytes es queda sense llibres i `mem` ho diu en comptes de mentir (docs/75).
+  // **The books of the memory** (0.190.0): the table is a block of the **extra memory** and not a static of the binary —the Paper
+  // has no sixteen bytes of its own RAM to give—, and if the board does not have it, from the RAM it has left; a board that cannot give eight
+  // kilobytes is left without books and `mem` says so instead of lying (docs/75).
   void begin_the_books_once() {
     if (books_ != nullptr) return;
     void* table = heap_caps_malloc(pal::kMemoryBookBytes, kExtraCaps);
@@ -1234,7 +1234,7 @@ class EspExtraMemory : public IExtraMemory {
 
   void* books() const override { return books_; }
 
-  // **La casa d'un bloc, pel seu punter** (0.192.92): `esp_ptr_external_ram` answers whether the address is in the PSRAM this chip
+  // **A block's home, by its pointer** (0.192.92): `esp_ptr_external_ram` answers whether the address is in the PSRAM this chip
   // maps, so a block that a `resize` moved to the other home is counted where it is now and not where it was born (docs/50, docs/75).
   bool in_the_extra(const void* block) const override {
     return block != nullptr && esp_ptr_external_ram(block);
@@ -1242,13 +1242,13 @@ class EspExtraMemory : public IExtraMemory {
 
   void open_the_books() override { begin_the_books_once(); }
 
-  // **Aquesta placa té la casa gran?** (0.192.94): the question the interpreter asks before choosing the door, i la resposta és la del
-  // xip —si la PSRAM existeix i quant en té— i no la d'un ajust que algú pugui deixar mal posat (docs/50, docs/75).
+  // **Does this board have the big home?** (0.192.94): the question the interpreter asks before choosing the door, and the answer is the
+  // chip's —whether the PSRAM exists and how much it has— and not that of a setting somebody could leave wrong (docs/50, docs/75).
   bool has_the_extra() const override { return heap_caps_get_total_size(kExtraCaps) > 0; }
 
   void* allocate(size_t bytes, bool prefer_extra) override { return take_and_book(bytes, prefer_extra, false); }
 
-  // **Només la memòria extra** (0.192.94): same guards, same books, and no fallback to the board's RAM —a block that does not fit there
+  // **Only the extra memory** (0.192.94): same guards, same books, and no fallback to the board's RAM —a block that does not fit there
   // is a refusal, which is what the interpreter asked for (docs/75).
   void* allocate_in_the_extra(size_t bytes) override { return take_and_book(bytes, true, true); }
 
@@ -1265,7 +1265,7 @@ class EspExtraMemory : public IExtraMemory {
   }
 
  private:
-  // **Una petició i la seva fila als llibres, d'una manera o de l'altra** (0.192.94): the four doors above are two wishes —where the block
+  // **A request and its row in the books, one way or the other** (0.192.94): the four doors above are two wishes —where the block
   // may live and whether the other home is allowed— and the books are written in one place so that no door can forget them (docs/75).
   void* take_and_book(size_t bytes, bool prefer_extra, bool only_extra) {
     void* block = take_guarded(bytes, prefer_extra, only_extra);
@@ -1283,8 +1283,8 @@ class EspExtraMemory : public IExtraMemory {
     return moved;
   }
 
-  // **Les tres portes amb canaris** (0.190.101): a build without `LUNOK_MEMORY_GUARDS` les tres són les de sempre, sense ni una crida
-  // de més (docs/75, docs/95).
+  // **The three doors with canaries** (0.190.101): on a build without `LUNOK_MEMORY_GUARDS` the three are the usual ones, without a single extra
+  // call (docs/75, docs/95).
   void* take_guarded(size_t bytes, bool prefer_extra, bool only_extra) {
 #if LUNOK_MEMORY_GUARDS
     if (bytes == 0) return nullptr;
@@ -1306,9 +1306,9 @@ class EspExtraMemory : public IExtraMemory {
       give_guarded(block);
       return nullptr;
     }
-    // **Un bloc amb la cua trencada no es mou i no es torna** (0.190.101): moving it would die inside the `tlsf` with no explanation,
-    // and giving it back would poison the heap; es deixa anar (el build de diagnòstic es pot permetre el forat) i el registre diu
-    // quina mida i on, que és el que es venia a saber (docs/95).
+    // **A block with a broken tail is not moved and is not given back** (0.190.101): moving it would die inside the `tlsf` with no explanation,
+    // and giving it back would poison the heap; it is let go (the diagnostic build can afford the hole) and the log says
+    // which size and where, which is what was wanted to know (docs/95).
     if (!the_tail_is_whole(block, "a resize")) return nullptr;
     const uint32_t was = reinterpret_cast<GuardHead*>(raw_of(block))->bytes;
     void* moved = take_guarded(bytes, prefer_extra, only_extra);
@@ -1334,8 +1334,8 @@ class EspExtraMemory : public IExtraMemory {
 
   void* allocate_raw(size_t bytes, bool prefer_extra, bool only_extra) {
     if (bytes == 0) return nullptr;
-    // **Només la casa gran** (0.192.94): a door that cannot fall back, i el que fa quan la PSRAM és plena és el mateix que fa qualsevol
-    // altra porta quan no hi ha lloc —les memòries de sessió de les apps es donen una vegada i s'hi torna a provar— i res més (docs/75).
+    // **Only the big home** (0.192.94): a door that cannot fall back, and what it does when the PSRAM is full is the same as any other
+    // door does when there is no room —the session memories of the apps are given once and it is tried again— and nothing more (docs/75).
     if (only_extra) {
       if (void* block = heap_caps_malloc(bytes, kExtraCaps)) return block;
       relieve(nullptr, bytes);
@@ -1366,8 +1366,8 @@ class EspExtraMemory : public IExtraMemory {
       release_raw(block);
       return nullptr;
     }
-    // **I créixer sense canviar de casa** (0.192.94): a block of the extra memory that grows stays there, i el que no hi cap és una
-    // negativa que deixa el bloc com era (docs/75).
+    // **And growing without changing home** (0.192.94): a block of the extra memory that grows stays there, and what does not fit is a
+    // refusal that leaves the block as it was (docs/75).
     if (only_extra) {
       if (void* moved = heap_caps_realloc(block, bytes, kExtraCaps)) return moved;
       relieve(block, bytes);
@@ -1399,14 +1399,14 @@ class EspExtraMemory : public IExtraMemory {
     return home_free_;
   }
 
-  // **Un comptador que només mira el byte de sota, i prou** (0.190.0): it reads the home heap once every 256 asks, so a byte is all
-  // it needs —and those four bytes are the four of the pointer below, or sigui que els llibres no fan créixer l'objecte d'aquesta
-  // plataforma (docs/75).
+  // **A counter that only looks at the byte underneath, and that is it** (0.190.0): it reads the home heap once every 256 asks, so a byte is all
+  // it needs —and those four bytes are the four of the pointer below, so the books do not make this platform's object
+  // grow (docs/75).
   uint8_t asked_ = 0;
   // Nothing has been read yet: the first blocks go to the extra memory, which is the safe answer when
   // the board has one and the only answer when it does not.
   size_t home_free_ = 0;
-  // **La taula dels llibres, que és d'aquesta plataforma** (0.190.0): given once, on the first block, and it lives as long as the
+  // **The books' table, which belongs to this platform** (0.190.0): given once, on the first block, and it lives as long as the
   // board is up (docs/75).
   void* books_ = nullptr;
 };
@@ -1416,20 +1416,20 @@ EspExtraMemory g_extra;
 }  // namespace
 
 namespace {
-// **Les línies de la IDF passen a ser d'aquesta casa** (0.190.247, l'amo: *«Les repintades de l'epdiy es veuen al canal sèrie!! no havíem
-// quedat que tot anava al log circular del kernel?»*). The components of the chip and of the libraries —`epdiy` between them— write with
+// **The IDF's lines become this house's** (0.190.247, the owner: *«The epdiy repaints are seen on the serial channel!! had we not
+// agreed that everything went to the kernel's circular log?»*). The components of the chip and of the libraries —`epdiy` between them— write with
 // `ESP_LOGx`, and that goes by `vprintf` straight to the descriptor of the console: neither the ring of the kernel nor the rule that says the
-// wire only carries errors applied to them, o sigui que una repintada del panell sortia pel port al mig del que una persona escrivia. With this
-// hook every one of those lines comes through `hal::say_a_line`, which is the same door as ours: el registre circular, el mirall de la consola
-// i la cua del filferro amb la seva ploma (docs/30, docs/50, docs/85).
+// wire only carries errors applied to them, so a repaint of the panel went out on the port in the middle of what a person was writing. With this
+// hook every one of those lines comes through `hal::say_a_line`, which is the same door as ours: the circular log, the console's mirror
+// and the wire's queue with its pen (docs/30, docs/50, docs/85).
 int the_line_of_the_idf(const char* fmt, va_list args) {
   char line[192];
   const int written = vsnprintf(line, sizeof(line), fmt, args);
   if (written <= 0) return written;
   size_t len = static_cast<size_t>(written);
   if (len >= sizeof(line)) len = sizeof(line) - 1;
-  // The IDF puts the newline at the end and a line of this house carries its own: es treu i es torna a posar, perquè una línia del registre
-  // acabi en un salt de línia i en un de sol.
+  // The IDF puts the newline at the end and a line of this house carries its own: it is taken out and put back, so that a line of the log
+  // ends in a line jump and in a single one.
   while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) --len;
   if (len == 0) return written;
   line[len++] = '\n';
@@ -1439,7 +1439,7 @@ int the_line_of_the_idf(const char* fmt, va_list args) {
 }  // namespace
 
 bool init() {
-  // **I el ganxo, abans de la primera línia de ningú** (0.190.247).
+  // **And the hook, before anybody's first line** (0.190.247).
   esp_log_set_vprintf(&the_line_of_the_idf);
   // **The noise of this boot, taken before anything else of the board exists**: the window of `Random::seed` leaves the
   // entropy source off, and the documents of the chip are clear that it has to be off before the ADC is initialised
@@ -1447,9 +1447,9 @@ bool init() {
   // `random()` is what makes that a fact of the boot instead of a fact of whoever asks first (docs/20).
   g_random.seed();
   if (!lunok_serial_begin()) return false;
-  // **I el descriptor de sortida, que a partir d'aquí és la cua del filferro** (1.0.1): sense això, `linenoise` i el nucli escriuen
-  // pel mateix UART per dues portes diferents i el prompt cau al mig del que s'està dient (docs/30, docs/50). **Només a la UART**:
-  // on el filferro és del driver de la IDF (el USB-Serial-JTAG) el descriptor ja té el seu camí i el que mana és el d'ell.
+  // **And the output descriptor, which from here on is the wire's queue** (1.0.1): without that, `linenoise` and the kernel write
+  // through the same UART by two different doors and the prompt falls in the middle of what is being said (docs/30, docs/50). **Only on the UART**:
+  // where the wire is the IDF driver's (the USB-Serial-JTAG) the descriptor already has its path and what rules is its own.
 #if !LUNOK_HAVE_USB_CONSOLE
   {
     static esp_vfs_t the_wire = {};
@@ -1462,8 +1462,8 @@ bool init() {
                 "the descriptor is somebody else's (0x%x): what the editor writes goes by another road and can pass a line",
                 static_cast<unsigned>(taken));
     }
-    // **I `stdout` sense buffer**: a line that waits in the buffer of `stdio` is a prompt that comes out late, que és exactament el
-    // que es veia (docs/50).
+    // **And `stdout` with no buffer**: a line that waits in the buffer of `stdio` is a prompt that comes out late, which is exactly what
+    // was seen (docs/50).
     setvbuf(stdout, nullptr, _IONBF, 0);
   }
 #endif
@@ -1476,7 +1476,7 @@ bool init() {
 
 void shutdown() {}
 
-// **Una placa no té finestra que mirar** (0.190.3): the page of an error waits on the panel itself —the finger on the glass
+// **A board has no window to look at** (0.190.3): the page of an error waits on the panel itself —the finger on the glass
 // and the dial of a board with no glass— and the turn of the kernel is not what keeps it alive, so the hook exists here and
 // does nothing. It is defined and not only declared because the page calls it on every board (docs/30, docs/50).
 void set_pump(bool (*fn)(void*), void* ctx) {
@@ -1486,16 +1486,16 @@ void set_pump(bool (*fn)(void*), void* ctx) {
 
 bool pump() { return false; }
 
-// **La porta de la interrupció, i tota a la IRAM** (0.190.206): `g_system` és un global —o sigui que no hi ha crida a `system()`— i el
-// que es crida a sota és un mètode no virtual. El que hi ha entre aquesta funció i `xQueueSendFromISR` no toca la flash.
+// **The interrupt's door, and all of it in the IRAM** (0.190.206): `g_system` is a global —so there is no call to `system()`— and what
+// is called underneath is a non-virtual method. What is between this function and `xQueueSendFromISR` does not touch the flash.
 IRAM_ATTR void wake_the_kernel_from_isr() { g_system.wake_an_isr_here(); }
 
 ISystem& system() { return g_system; }
 
 IExtraMemory& extra_memory() { return g_extra; }
 
-// **Les eines de la memòria, dites al prompt** (0.190.101): el build de diagnòstic les té, i un build de vida contesta que no i no fa
-// res més (docs/95).
+// **The memory tools, said at the prompt** (0.190.101): the diagnostic build has them, and a life build answers no and does
+// nothing more (docs/95).
 void debug_watch_a_block_of(size_t bytes) {
 #if LUNOK_MEMORY_GUARDS
   g_watch_bytes = bytes;
@@ -1523,7 +1523,7 @@ uint32_t debug_guards_on() {
 }
 
 bool debug_heap_check() {
-  // **Els dos munts, un darrere l'altre** (0.190.101): the walk says which heap and where; the return value is what it found.
+  // **The two mounds, one after the other** (0.190.101): the walk says which heap and where; the return value is what it found.
   const bool home = heap_caps_check_integrity(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT, true);
   const bool extra = heap_caps_check_integrity(MALLOC_CAP_SPIRAM, true);
   printf("\n[MEMORY] heap: home %s, extra %s\n", home ? "whole" : "BROKEN", extra ? "whole" : "BROKEN");
@@ -1583,21 +1583,21 @@ void delay_us(uint32_t us) {
 }
 
 void delay_ms(uint32_t ms) {
-  // **I aquesta espera sí que deixa córrer el que toca** (0.190.137): és el que fa que una comanda llarga no es mengi el watchdog de tasca
+  // **And this wait does let the right thing run** (0.190.137): it is what keeps a long command from eating the task watchdog
   // (docs/50, docs/95).
   //
-  // **I compta mil·lisegons de debò des de la 0.190.244**: la versió anterior comptava deu mil·lisegons per tick (`(ms + 9) / 10`), que era
-  // cert quan el tick era de deu; amb el tick d'un mil·lisegon que aquesta IDF té (`CONFIG_FREERTOS_HZ=1000`), una espera de mil
-  // mil·lisegons en feia cent. No hi havia cap crida que ho patís —la primera és la tasca de la shell—, o sigui que s'arregla amb la primera
-  // que en depèn i no abans (docs/95). Zero continua essent **un** tick i no cap.
+  // **And it counts real milliseconds since 0.190.244**: the previous version counted ten milliseconds per tick (`(ms + 9) / 10`), which was
+  // right when the tick was ten; with the one-millisecond tick this IDF has (`CONFIG_FREERTOS_HZ=1000`), a wait of a thousand
+  // milliseconds made a hundred. There was no call that suffered it —the first is the shell's task—, so it is fixed with the first
+  // one that depends on it and not before (docs/95). Zero is still **one** tick and not none.
   lunok_delay_ms(ms);
 }
 
-// **El pany de debò** (0.190.244): the queues that cross a task need one, and here it is a recursive mutex, perquè la shell pot prendre el pany
-// i cridar una cosa que el torna a prendre sense penjar-se. Un pany que no s'ha pogut fer es contesta nul i la cua queda sense pany, que en una
-// placa amb memòria lliure no passa mai (docs/50).
+// **The real lock** (0.190.244): the queues that cross a task need one, and here it is a recursive mutex, because the shell can take the lock
+// and call something that takes it again without hanging. A lock that could not be made answers null and the queue is left with no lock, which on a
+// board with free memory never happens (docs/50).
 pal::Lock make_lock() {
-  static_assert(sizeof(SemaphoreHandle_t) <= sizeof(pal::Lock), "un pany no cap en un punter");
+  static_assert(sizeof(SemaphoreHandle_t) <= sizeof(pal::Lock), "a lock does not fit in a pointer");
   return static_cast<pal::Lock>(xSemaphoreCreateRecursiveMutex());
 }
 
@@ -1609,13 +1609,13 @@ void give_lock(pal::Lock lock) {
   if (lock != nullptr) xSemaphoreGiveRecursive(static_cast<SemaphoreHandle_t>(lock));
 }
 
-// **Aquesta banda sí que té tasques** (0.190.244): the shell runs in its own task here, because the glass takes turns away from everything
+// **This side does have tasks** (0.190.244): the shell runs in its own task here, because the glass takes turns away from everything
 // else and a prompt that only reads between paints is not a terminal (docs/30, docs/50).
 bool tasks_are_here() { return true; }
 
 namespace {
-// **El que la tasca ha de saber quan arrenca** (0.190.244): FreeRTOS passes one pointer, so the entry and its argument travel together and
-// the trampoline frees the parcel before it lets go, o sigui que la tasca que no torna mai no deixa res a deure.
+// **What the task has to know when it starts** (0.190.244): FreeRTOS passes one pointer, so the entry and its argument travel together and
+// the trampoline frees the parcel before letting go, so the task that never comes back leaves nothing owed.
 struct Start {
   void (*entry)(void*);
   void* argument;
@@ -1631,21 +1631,21 @@ void run_a_start(void* parcel) {
 
 bool start_a_task(const char* name, uint32_t stack_bytes, uint8_t priority, void (*entry)(void*), void* argument) {
   if (entry == nullptr) return false;
-  // **I una pila sense número no en té** (0.190.244): a FreeRTOS task with zero bytes is a task with the idle stack, o sigui que es demana el
-  // mínim honest i no es deixa la decisió a un zero (docs/50).
+  // **And a stack with no number does not have one** (0.190.244): a FreeRTOS task with zero bytes is a task with the idle stack, so the
+  // honest minimum is asked for and the decision is not left to a zero (docs/50).
   const uint32_t bytes = (stack_bytes == 0) ? 4096u : stack_bytes;
   Start* parcel = static_cast<Start*>(pvPortMalloc(sizeof(Start)));
   if (parcel == nullptr) return false;
   parcel->entry = entry;
   parcel->argument = argument;
-  // **I la pila va en bytes i no en paraules** (0.190.244): aquesta IDF compta la profunditat de la pila en bytes (`StackType_t` és un
-  // `uint8_t`), al revés que el FreeRTOS de sempre, o sigui que el número que demana el nucli és el que arriba tal qual (docs/50).
-  static_assert(sizeof(StackType_t) == 1, "aquesta IDF compta la pila en bytes");
-  // **I la pila, a la RAM del xip** (0.192.97): aquesta porta la fa servir la tasca de la shell, que **pot acabar corrent codi d'una app**
-  // (`feed` → `luabind::feed_console` → una promesa que es liquida → el `then` de l'app), i una app pot escriure un fitxer. Escriure la
-  // flaix apaga la cau i la IDF **afirma** que la pila del corrent és a la DRAM (`cache_utils.c:154`), o sigui que una pila a la PSRAM aquí
-  // és un `assert failed` el dia que una tecla acaba en un `fs.write`. Les piles que sí que poden viure a la casa gran són les que no
-  // executen res de ningú: l'editor de línia (`console_line.cpp`), `pal_tx` i `pal_rx` (docs/50, docs/75).
+  // **And the stack goes in bytes and not in words** (0.190.244): this IDF counts the depth of the stack in bytes (`StackType_t` is a
+  // `uint8_t`), unlike the FreeRTOS of always, so the number the kernel asks for arrives as it is (docs/50).
+  static_assert(sizeof(StackType_t) == 1, "this IDF counts the stack in bytes");
+  // **And the stack, in the chip's RAM** (0.192.97): this door is used by the shell's task, which **can end up running an app's code**
+  // (`feed` → `luabind::feed_console` → a promise that is settled → the app's `then`), and an app can write a file. Writing to the
+  // flash turns the cache off and the IDF **asserts** that the current stack is in the DRAM (`cache_utils.c:154`), so a stack in the PSRAM here
+  // is an `assert failed` on the day a key ends in an `fs.write`. The stacks that can live in the big home are the ones that do not
+  // run anybody's code: the line editor (`console_line.cpp`), `pal_tx` and `pal_rx` (docs/50, docs/75).
   const BaseType_t made = xTaskCreate(&run_a_start, (name == nullptr) ? "lunok" : name, bytes, parcel, priority, nullptr);
   if (made != pdPASS) {
     vPortFree(parcel);
@@ -1654,20 +1654,20 @@ bool start_a_task(const char* name, uint32_t stack_bytes, uint8_t priority, void
   return true;
 }
 
-// **Els dos ganxos del heap de l'IDF** (0.200.72): `CONFIG_HEAP_USE_HOOKS` fa que `heap_caps_malloc`/`calloc`/`realloc`/
-// `aligned_alloc` i `heap_caps_free` cridin aquestes dues funcions després de cada operació bona, **abans** que hi hagi cap taula dels
-// llibres i des de la primera reserva de l'arrencada —són `weak` i es resolen a l'enllaç, no s'hi instal·la res—. El camí hi passa
-// sencer: `malloc` de newlib → `_malloc_r` → `heap_caps_malloc_default` → `heap_caps_malloc`, o sigui que es veuen també les reserves
-// de mbedTLS, d'epdiy, de l'IT8951, de NVS i les piles i les cues de FreeRTOS.
+// **The IDF's two heap hooks** (0.200.72): `CONFIG_HEAP_USE_HOOKS` makes `heap_caps_malloc`/`calloc`/`realloc`/
+// `aligned_alloc` and `heap_caps_free` call these two functions after every good operation, **before** there is any table of the
+// books and from the first reservation of the boot —they are `weak` and are resolved at the link, nothing is installed—. The whole path
+// goes through them: newlib's `malloc` → `_malloc_r` → `heap_caps_malloc_default` → `heap_caps_malloc`, so the reservations
+// of mbedTLS, of epdiy, of the IT8951, of NVS and the stacks and queues of FreeRTOS are seen too.
 //
-// **Viuen aquí i no en un fitxer propi** per una raó d'enllaç que val la pena tenir escrita: la crida de l'IDF és una referència
-// **feble** (`CALL_HOOK` mira si el punter és NULL), i una referència feble **no treu cap objecte d'un arxiu** —o sigui que un
-// `pal_heap_hooks.cpp` dins de `libpal_esp32.a` es compilava i el linker el llençava, i els comptadors es quedaven a zero sense dir
-// res—. Aquest fitxer sí que hi és sempre, perquè `pal::init` hi viu (docs/75, docs/80).
+// **They live here and not in a file of their own** for a linking reason that is worth having written down: the IDF's call is a **weak**
+// reference (`CALL_HOOK` looks whether the pointer is NULL), and a weak reference **does not pull any object out of a file** —so a
+// `pal_heap_hooks.cpp` inside `libpal_esp32.a` was compiled and the linker threw it away, and the counters stayed at zero without saying
+// anything—. This file is always there, because `pal::init` lives in it (docs/75, docs/80).
 //
-// **Res de logs ni de panys aquí dins**, com diu la documentació de l'IDF: dues sumes atòmiques i tornar. El cos és a la flash perquè
-// `pal::note_an_allocation` hi és, i això no és pitjor que el propi `heap_caps_malloc`, que també hi és: una reserva amb la cau de
-// flash apagada ja és un error abans d'arribar aquí (docs/75).
+// **No logs and no locks in here**, as the IDF's documentation says: two atomic additions and back. The body is in the flash because
+// `pal::note_an_allocation` is there, and that is no worse than `heap_caps_malloc` itself, which is there too: a reservation with the flash's
+// cache off is already an error before arriving here (docs/75).
 #if defined(CONFIG_HEAP_USE_HOOKS)
 extern "C" void esp_heap_trace_alloc_hook(void* ptr, size_t size, uint32_t caps) {
   if (ptr == nullptr) return;

@@ -15,7 +15,7 @@ namespace {
 
 namespace line = kernel::line;
 
-// **El bloc de l'històric** (0.190.262): the editor keeps no bytes of its own any more, so every editor that is proved with
+// **The history block** (0.190.262): the editor keeps no bytes of its own any more, so every editor that is proved with
 // a history gets the same block lent, which is what the shell does with two kilobytes of the extra memory.
 char g_history[line::kHistoryBytes];
 

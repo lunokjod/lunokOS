@@ -23,9 +23,9 @@ enum EventType : uint16_t {
   kEventAppExit = 6,
   kEventPower = 7,
   kEventSystem = 8,
-  // **El dit ha trucat** (0.190.119): the line of the panel fell, which is the only moment this board has news a person is waiting for.
-  // No hi ha res a llegir a l'event —el marc el pren `touch::poll` del torn— i el que fa és **despertar la cua**, perquè el torn que
-  // dormia els seus deu mil·lisegons (o els quaranta d'una becaina) no és un torn que arriba tard (docs/50, docs/95).
+  // **The finger has knocked** (0.190.119): the line of the panel fell, which is the only moment this board has news a person is waiting for.
+  // There is nothing to read in the event —the frame takes it from the turn's `touch::poll`— and what it does is **wake the queue**, because the turn that
+  // was sleeping its ten milliseconds (or the forty of a nap) is not a turn that arrives late (docs/50, docs/95).
   kEventTouch = 9,
   kEventTypeCount = 10
 };
@@ -50,17 +50,17 @@ class IQueue {
   virtual bool push(const Event& ev, uint32_t timeout_ms) = 0;
   // Blocks until an event or the timeout. timeout_ms < 0 means forever.
   virtual bool pop(Event& out, int32_t timeout_ms) = 0;
-  // **Des d'una interrupció** (0.190.119): the same push without the right to block, for the one caller that cannot —the line of the
+  // **From an interrupt** (0.190.119): the same push without the right to block, for the one caller that cannot —the line of the
   // glass—. A platform whose queue is not an interrupt's business answers false and the world is as it was (docs/50).
   virtual bool push_from_isr(const Event& ev) {
     (void)ev;
     return false;
   }
-  // **I la porta que sí que serveix per a una interrupció de debò** (0.190.206): `push_from_isr` és virtual, i una crida virtual des
-  // d'una interrupció passa per una taula i per un thunk que viuen a la flash —el gestor del tàctil és a la IRAM justament perquè pot
-  // arribar mentre la memòria cau de flash està apagada, i amb la cau apagada una crida a la flash executa brossa (era el
-  // `Interrupt wdt timeout` de la Paper: vegeu `wake_the_kernel_from_isr`)—. Aquesta funció lliure és tota a la IRAM i no passa per
-  // cap taula de mètodes virtuals.
+  // **And the door that does work for a real interrupt** (0.190.206): `push_from_isr` is virtual, and a virtual call from
+  // an interrupt goes through a table and through a thunk that live in the flash —the touch handler is in the IRAM precisely because it can
+  // arrive while the flash cache is off, and with the cache off a call to the flash runs rubbish (it was the
+  // `Interrupt wdt timeout` of the Paper: see `wake_the_kernel_from_isr`)—. This free function is all in the IRAM and does not go through
+  // any virtual method table.
   virtual bool wake_from_isr() { return false; }
   virtual uint16_t size() const = 0;
   virtual uint16_t capacity() const = 0;
@@ -72,7 +72,7 @@ class IConsole {
   virtual size_t write(const void* data, size_t len) = 0;
   // Returns what is available right now, 0 if nothing. Never blocks.
   virtual size_t read(void* data, size_t len) = 0;
-  // **Quan la línia ha callat** (0.190.21): the boot throws away what the UART had before the system
+  // **When the line has gone quiet** (0.190.21): the boot throws away what the UART had before the system
   // existed, and a fixed quarter of a second is a wait that a quiet line does not owe. This says when
   // there have been no edges, no bytes and a high line for `quiet_ms`; `cap_ms` is the ceiling of a
   // line that does not go quiet. A console that cannot see its own line (the host's pipe) returns at
@@ -92,73 +92,73 @@ class IConsole {
   // after write() returns, so the last thing a person reads before the board stops has to
   // be pushed out first or it is a word cut in half (docs/50).
   virtual void flush() = 0;
-  // **Els bytes que aquesta consola ha deixat pel camí** (1.0.0): a board whose wire is a real UART can give up on a piece of a
+  // **The bytes this console has left along the way** (1.0.0): a board whose wire is a real UART can give up on a piece of a
   // write when the line does not move —the queue it hands bytes to has a ceiling— and what it owes a person is the number. A zero
   // here is the truth for the consoles that cannot lose anything: the host's pipe and the glass (docs/30, docs/50, docs/75).
   virtual uint32_t the_bytes_left_behind() const { return 0; }
-  // **Una segona boca per al mateix que surt pel filferro** (0.196.0, l'amo: *«bt dev console on/off per exposar la shell de sistema (el
-  // mateix que es veu via serial, però per ble)»*): the mirror is called with every piece that goes to the console —the prompt, the
-  // answer of a command and the log when `verbose` puts it there—, o sigui que qui el rep veu exactament el que veu el sèrie. **No
-  // s'espera i no s'atura**: a mirror that blocks the console would make the console the second thing the board has to wait for, i el
-  // mirall d'aquesta casa (la ràdio) és el que ha de poder perdre's una línia (docs/30, docs/50).
+  // **A second mouth for the same thing that goes out on the wire** (0.196.0, the owner: *«bt dev console on/off to expose the system shell (the
+  // same thing that is seen via serial, but over ble)»*): the mirror is called with every piece that goes to the console —the prompt, the
+  // answer of a command and the log when `verbose` puts it there—, so whoever receives it sees exactly what the serial sees. **It does not
+  // wait and it does not stop**: a mirror that blocks the console would make the console the second thing the board has to wait for, and the
+  // mirror of this house (the radio) is the one that has to be able to lose a line (docs/30, docs/50).
   typedef void (*Mirror)(const uint8_t* data, size_t len);
   virtual void mirror(Mirror sink) { (void)sink; }
 
-  // ---- el terminal que edita la línia (0.190.222) ----
+  // ---- the terminal that edits the line (0.190.222) ----
   //
-  // **El cable d'una placa té un terminal de debò, i el d'aquest sistema és el `console` de la IDF** (l'amo: *«Vull una migració
-  // completa de la shell a aquest terminal serie. Poder moure el cursor, fer efectes, i colors dona molta vidilla»*). El que canvia
-  // és **com s'escriu la línia**: el cursor, les fletxes, l'historial, el tabulador i les pistes els porta `linenoise`, i el que la
-  // línia diu quan s'acaba va al mateix `shell` de sempre (docs/30, docs/50).
+  // **The wire of a board has a real terminal, and the one of this system is the IDF's `console`** (the owner: *«I want a complete
+  // migration of the shell to this serial terminal. Being able to move the cursor, do effects, and colours gives a lot of life»*). What changes
+  // is **how the line is written**: the cursor, the arrows, the history, the tab and the hints are carried by `linenoise`, and what the
+  // line says when it ends goes to the same `shell` as always (docs/30, docs/50).
   //
-  // **Una consola que no edita línies contesta que no i prou**: la de l'emulador i la del vidre reben bytes i el shell té el seu
-  // editor, que és el que fa que una prova no depengui d'un terminal. Amb aquestes quatre portes, el nucli no ha de saber quina de les
-  // dues té a sota (docs/45, docs/85).
+  // **A console that does not edit lines answers no and that is it**: the emulator's and the glass's receive bytes and the shell has its own
+  // editor, which is what makes a test not depend on a terminal. With these four doors, the kernel does not have to know which of the
+  // two it has underneath (docs/45, docs/85).
   virtual bool has_a_line_editor() const { return false; }
-  // **Si el que hi ha a l'altre cap entén els codis d'escapament** (0.190.223): un terminal de debò —el del cable, quan contesta la
-  // sonda— sí; una canonada, un fitxer o el monitor d'un `pio` que no és terminal, no. **Són dues preguntes i no una**: qui edita la línia
-  // és l'editor i qui entén el cursor és el terminal, i una banda pot tenir-ne un sense l'altre (el driver del USB que no arrenca deixa
-  // el terminal sense editor i amb els codis). El que escriu codis ho pregunta aquí; el que llegeix tecles, a `has_a_line_editor`
+  // **Whether what is at the other end understands the escape codes** (0.190.223): a real terminal —the wire's, when it answers the
+  // probe— yes; a pipe, a file or the monitor of a `pio` that is not a terminal, no. **They are two questions and not one**: who edits the line
+  // is the editor and who understands the cursor is the terminal, and one side can have one without the other (the USB driver that does not start leaves
+  // the terminal with no editor and with the codes). What writes codes asks here; what reads keys, at `has_a_line_editor`
   // (docs/30, docs/50, docs/85).
   virtual bool speaks_ansi() const { return false; }
-  // **I quina mida té la vista, quan el terminal la diu** (0.190.234): files i columnes, preguntades a l'altre cap un sol cop a l'arrencada.
-  // **False vol dir que aquesta consola no ho sap** —l'emulador, el vidre, una canonada, o un terminal que no entén la pregunta de la
-  // mida—, i qui vulgui col·locar res a la pantalla ho ha de poder dir en lloc d'endevinar-ho (docs/50, docs/85).
+  // **And what size the view has, when the terminal says it** (0.190.234): rows and columns, asked to the other end a single time at boot.
+  // **False means this console does not know** —the emulator, the glass, a pipe, or a terminal that does not understand the question of the
+  // size—, and whoever wants to place anything on the screen has to be able to say it instead of guessing it (docs/50, docs/85).
   virtual bool the_size(int& rows, int& columns) const {
     (void)rows;
     (void)columns;
     return false;
   }
-  // **El prompt és del shell i el dibuixa el terminal**: el shell diu la paraula i qui la posa a la pantalla és qui edita la línia, o
-  // sigui que no s'escriu dues vegades (docs/30).
+  // **The prompt belongs to the shell and the terminal draws it**: the shell says the word and whoever puts it on the screen is whoever edits the line, so
+  // it is not written twice (docs/30).
   virtual void set_the_prompt(const char* text) { (void)text; }
-  // **Encén el terminal, amb els noms que el tabulador completa**, i contesta si hi és: la taula de comandes viu al nucli i el
-  // terminal només la necessita per oferir-la. **False vol dir que aquesta consola no en pot tenir** —l'emulador, una placa on el
-  // controlador no arrenca— i llavors el shell es queda amb el seu editor de sempre, que és el que fa que una placa que no pot tenir
-  // el terminal segueixi tenint un prompt (docs/30, docs/45, docs/85).
+  // **Turns the terminal on, with the names the tab completes**, and answers whether it is there: the command table lives in the kernel and the
+  // terminal only needs it to offer it. **False means this console cannot have one** —the emulator, a board where the
+  // driver does not start— and then the shell keeps its usual editor, which is what makes a board that cannot have
+  // the terminal still have a prompt (docs/30, docs/45, docs/85).
   virtual bool start_the_terminal(const char* const* names, uint8_t count) {
     (void)names;
     (void)count;
     return false;
   }
-  // **I la mateixa línia, esperant-la** (0.190.244): a shell that is a task of its own cannot spin, o sigui que espera aquí el que l'editor
-  // de línia deixi, amb un sostre. False quan no n'hi ha cap dins del temps —que és el que aquesta banda contesta sempre en un PC, on la
-  // shell la porta el torn (docs/30, docs/50).
+  // **And the same line, waiting for it** (0.190.244): a shell that is a task of its own cannot spin, so it waits here for what the line
+  // editor leaves, with a ceiling. False when there is none within the time —which is what this side always answers on a PC, where the
+  // shell is carried by the turn (docs/30, docs/50).
   virtual bool wait_for_a_line(char* out, size_t capacity, int32_t timeout_ms) {
     (void)out;
     (void)capacity;
     (void)timeout_ms;
     return false;
   }
-  // **Una línia que una persona ha acabat**, sense el salt i sense bloquejar. False quan no n'hi ha cap d'espera.
+  // **A line that a person has finished**, without the newline and without blocking. False when there is none waiting.
   virtual bool take_a_line(char* out, size_t capacity) {
     (void)out;
     (void)capacity;
     return false;
   }
-  // **L'historial de la sessió, que pot sobreviure a un reinici** (0.190.236): el camí el decideix el nucli —el **disc preferit** de la
-  // persona, o sigui la targeta quan n'hi ha— i qui escriu el fitxer és el terminal, que és qui té la llista a la memòria. False quan
-  // aquesta consola no té editor de línia i, per tant, no té cap historial ni cap fitxer a tocar (docs/30, docs/50, docs/70).
+  // **The session history, which can survive a reboot** (0.190.236): the path is decided by the kernel —the person's **preferred
+  // disc**, that is the card when there is one— and whoever writes the file is the terminal, which is the one that has the list in memory. False when
+  // this console has no line editor and, therefore, has no history and no file to touch (docs/30, docs/50, docs/70).
   virtual bool load_the_history(const char* path) {
     (void)path;
     return false;
@@ -196,7 +196,7 @@ class ISystem {
   virtual void reboot() = 0;
   // True once reboot() has been called on systems that cannot reboot in place.
   virtual bool reboot_requested() const = 0;
-  // **I la petició que ja s'ha atès** (0.192.7): a board the `reboot()` never comes back —the chip is gone before the next
+  // **And the request that has already been served** (0.192.7): a board the `reboot()` never comes back —the chip is gone before the next
   // instruction—, but a host that keeps the process alive has to be told when the restart it asked for has happened, or the
   // flag would stop the run it just started again (docs/75, docs/85). A band that reboots in place does nothing here.
   virtual void the_restart_is_done() {}
@@ -205,7 +205,7 @@ class ISystem {
   // mixer the run seeded. It is what the interpreter starts its own generator with, and what an app that needs a seed
   // asks for (docs/20, docs/75).
   virtual uint32_t random() = 0;
-  // **I l'atzar que ha de valer per a un secret** (0.190.258): `random()` is a word of the band's *mixer* —a xorshift on
+  // **And the chance that has to be good for a secret** (0.190.258): `random()` is a word of the band's *mixer* —a xorshift on
   // the PC and on the board too, seeded once from the noise of its own boot— and that is what a seed or a simulation
   // wants. A salt and a nonce are the other question: a stream of them has to be unguessable, and a mixer read a few times
   // can be followed from its own output. So this one **asks the band for entropy every time** —the board opens the chip's
@@ -229,8 +229,8 @@ class ISystem {
   virtual int32_t stack_free() const = 0;
   // **One row of `mem stacks`**: the name of a task, the bytes it was given and the bytes it has never
   // touched. `stack_free` answers for the task that asks; this one answers for **every** task of the band,
-  // que és l'única manera de decidir quina pila es pot aprimar i quina no —una pila que es queda curta no
-  // avisa, trenca una traça i reinicia la placa— (docs/50, docs/75).
+  // which is the only way to decide which stack can be slimmed and which cannot —a stack that falls short does not
+  // warn, it breaks a backtrace and reboots the board— (docs/50, docs/75).
   struct StackRow {
     char name[17];
     uint32_t allocated;
@@ -302,8 +302,8 @@ void set_wait_slice_ms(uint32_t ms);
 // **Keep the host alive while the kernel waits for a person** (0.190.3). The turn of the kernel is what looks at the window of
 // the emulator and at the finger on its glass, and a page that waits for a person —the page of an app that has died, which waits
 // for its `Dismiss` with no end (docs/30)— stops that turn: the window stops answering the window manager, the mouse stops
-// reaching the panel and the button nobody can press is a run that never ends (found on the window: *«es veu l'error al log i
-// després l'emulator es penja»*, docs/85). A host that has something to look at while it waits registers it here, and the second
+// reaching the panel and the button nobody can press is a run that never ends (found on the window: *«the error is seen in the log and
+// then the emulator hangs»*, docs/85). A host that has something to look at while it waits registers it here, and the second
 // rule is the important one: **a wait of the queue that expires with nothing to read is a look at the window too**, so a wait
 // inside a paint or a page is kept alive by the same function as a wait in a turn.
 //
@@ -344,7 +344,7 @@ void set_memory_bytes(uint32_t home_bytes, uint32_t extra_bytes);
 // the board it is the chip's own busy wait and nothing calls it with a number.
 void delay_us(uint32_t us);
 
-// **Un pany per a les cues que creuen tasques** (0.190.244, l'amo: *«Aquestes cues han de ser protegides amb mutex»*): the kernel runs on the
+// **A lock for the queues that cross tasks** (0.190.244, the owner: *«These queues have to be protected with a mutex»*): the kernel runs on the
 // board in more than one task and on the PC in one, so what two of them touch needs a lock, and the PAL is the only layer that knows how to
 // make one in both. A null lock is the PC's, and taking it is doing nothing (docs/50, docs/85).
 using Lock = void*;
@@ -352,15 +352,15 @@ Lock make_lock();
 void take_lock(Lock lock);
 void give_lock(Lock lock);
 
-// **Una tasca que el nucli demana** (0.190.244): the shell of the board is its own task and the shell of the PC is the turn itself, o sigui que
-// això ho contesta la PAL i no el nucli. `start_a_task` contesta si la tasca existeix; `tasks_are_here` diu si aquest build en té (docs/50, docs/85).
+// **A task that the kernel asks for** (0.190.244): the shell of the board is its own task and the shell of the PC is the turn itself, so
+// this is answered by the PAL and not by the kernel. `start_a_task` answers whether the task exists; `tasks_are_here` says whether this build has them (docs/50, docs/85).
 bool tasks_are_here();
 bool start_a_task(const char* name, uint32_t stack_bytes, uint8_t priority, void (*entry)(void*), void* argument);
 
-// **Esperar deixant córrer els altres** (0.190.137, l'amo: *«panel bench peta la màquina... el wathdog continua desactivat? no el desacivis»*). A
+// **Waiting while letting the others run** (0.190.137, the owner: *«panel bench kills the machine... is the wathdog still disabled? do not disable it»*). A
 // wait that gives the processor back, which is what the task watchdog of this board watches: `delay_us` is a busy wait and a command that
-// spends fourteen seconds painting inside the shell never lets the idle task run, o sigui que el watchdog fa el que ha de fer i mata la placa.
-// Un tick com a mínim, perquè és el que el sistema sap comptar (docs/50, docs/95).
+// spends fourteen seconds painting inside the shell never lets the idle task run, so the watchdog does what it has to do and kills the board.
+// One tick at the least, because it is what the system knows how to count (docs/50, docs/95).
 void delay_ms(uint32_t ms);
 
 // The extra memory of the board (PSRAM on the M5Paper) as a place to allocate from.
@@ -401,15 +401,15 @@ class IExtraMemory {
   // it is when it does not. On failure the block is untouched and nullptr is returned.
   virtual void* resize(void* block, size_t bytes, bool prefer_extra) = 0;
   virtual void release(void* block) = 0;
-  // **La taula dels llibres d'aquesta plataforma** (0.190.0): nullptr until the first block has been asked for —the table is the
+  // **The table of this platform's books** (0.190.0): nullptr until the first block has been asked for —the table is the
   // PAL's to give and it is given once— and nullptr for ever on a platform whose books are off. The books of `lib/pal` find their
   // way back here instead of keeping a pointer of their own (docs/75).
   virtual void* books() const { return nullptr; }
-  // **I és la marca qui la demana primer** (0.190.0): a tag that arrives before the table exists would write its owner into nothing and
+  // **And it is the tag that asks for it first** (0.190.0): a tag that arrives before the table exists would write its owner into nothing and
   // the first hundreds of blocks of the run —the VM of the launcher, which is the first thing that asks— would have no owner at all.
-  // El constructor de `MemoryTag` crida aquesta porta i la taula hi és abans que la primera petició (docs/75).
+  // The constructor of `MemoryTag` calls this door and the table is there before the first request (docs/75).
   virtual void open_the_books() {}
-  // **De quina casa és un bloc** (0.192.92): the books write down the pointer, the bytes and who asked, and a map of the memory needs
+  // **Which home a block is from** (0.192.92): the books write down the pointer, the bytes and who asked, and a map of the memory needs
   // one more thing —whether those bytes are the board's own RAM or its extra memory—. The platform is the one that can tell, and it
   // tells it **from the pointer** and not from a flag kept per block, so a block that moved between the two homes is never counted
   // in the wrong one (docs/75).
@@ -418,43 +418,43 @@ class IExtraMemory {
     return false;
   }
 
-  // **Un bloc que només pot viure a la memòria extra** (0.192.94, l'amo: *«a partir d'ara tota memoria que demani lua ha de ser PSRAM
-  // exclusivament»*). El que demana per aquesta porta no accepta la RAM del xip com a segona opció: o hi ha el bloc a la casa gran, o
-  // la petició falla. És el que fa l'intèrpret de Lua, perquè **una màquina de Lua és la cosa més gran que aquest sistema demana** i la
-  // RAM interna és la que es discuteixen els drivers, la pila i el sistema de fitxers (docs/20, docs/50, docs/75).
+  // **A block that can only live in the extra memory** (0.192.94, the owner: *«from now on all the memory Lua asks for has to be PSRAM
+  // exclusively»*). What asks through this door does not accept the chip's RAM as a second option: either the block is in the big home, or
+  // the request fails. It is what the Lua interpreter does, because **a Lua machine is the biggest thing this system asks for** and the
+  // internal RAM is where the drivers, the stack and the file system are argued over (docs/20, docs/50, docs/75).
   //
-  // **I la placa sense memòria extra segueix corrent una app**: `has_the_extra()` és la pregunta que es fa abans de triar la porta, i en
-  // una placa que no en té es va per la de sempre —l'única que hi ha—, perquè el que no pot ser és que la mateixa app no arrenqui en una
-  // placa només per no tenir PSRAM (docs/50, docs/75).
+  // **And the board with no extra memory still runs an app**: `has_the_extra()` is the question asked before choosing the door, and on
+  // a board that does not have it, the usual one is taken —the only one there is—, because what cannot be is that the same app does not start on a
+  // board just for not having PSRAM (docs/50, docs/75).
   virtual bool has_the_extra() const { return false; }
-  // Les dues portes de només-extra: el que no hi cap **no** cau a l'altra casa (el que sí que fa `prefer_extra`). La implementació de
-  // sèrie és la de sempre, perquè una plataforma que no en digui res no ha de deixar de funcionar (docs/75, docs/85).
+  // The two extra-only doors: what does not fit **does not** fall back to the other home (what `prefer_extra` does). The stock
+  // implementation is the usual one, because a platform that says nothing about it must not stop working (docs/75, docs/85).
   virtual void* allocate_in_the_extra(size_t bytes) { return allocate(bytes, true); }
   virtual void* resize_in_the_extra(void* block, size_t bytes) { return resize(block, bytes, true); }
 };
 
-// **Despertar el nucli des d'una interrupció, i res més** (0.190.206). El que hi ha a sota d'aquesta crida és **tot a la IRAM**: la
-// plataforma és un global i no una crida, la cua es toca per un mètode no virtual, i el que queda (`xQueueSendFromISR`,
-// `xTaskGetSchedulerState`) la IDF ja ho té a la IRAM. El motiu és el que es va veure a la Paper: un gestor de la IRAM que crida codi
-// de la flash queda a mitges quan la cau s'apaga, i el xip se'n va a un `Interrupt wdt timeout` sense dir per què (docs/50, docs/95).
+// **Waking the kernel from an interrupt, and nothing more** (0.190.206). What is underneath this call is **all in the IRAM**: the
+// platform is a global and not a call, the queue is touched by a non-virtual method, and what is left (`xQueueSendFromISR`,
+// `xTaskGetSchedulerState`) the IDF already has in the IRAM. The reason is what was seen on the Paper: an IRAM handler that calls flash code
+// stays half done when the cache goes off, and the chip goes to an `Interrupt wdt timeout` without saying why (docs/50, docs/95).
 void wake_the_kernel_from_isr();
 
 // Valid before and after init(): the object is a static of the platform, because the interpreter may
 // allocate before anybody brought the layer up.
 IExtraMemory& extra_memory();
 
-// **ELS LLIBRES DE LA MEMÒRIA** (0.190.0, l'amo: *«El sistema fa un seguiment de memoria que es demana i s'allibera? podríem fer una
-// llista de punter, tamany i qui l'ha demanat?»*): every block that leaves the door of `IExtraMemory` is written down —the pointer,
-// the bytes and **who asked**—, and `mem blocks` lists them and adds them up per owner. La pregunta no tenia resposta: `mem` deia
-// els totals de cada casa i el pic de l'app del vidre, i **cap bloc sabia de qui era** (docs/75).
+// **THE BOOKS OF THE MEMORY** (0.190.0, the owner: *«Does the system keep track of the memory that is asked for and released? could we make a
+// list of pointer, size and who asked for it?»*): every block that leaves the door of `IExtraMemory` is written down —the pointer,
+// the bytes and **who asked**—, and `mem blocks` lists them and adds them up per owner. The question had no answer: `mem` said
+// the totals of each home and the peak of the glass app, and **no block knew whose it was** (docs/75).
 //
 // **The books are of the system and not of the app**: a Lua machine asks for tens of thousands of blocks in a second, and what a
-// person needs to know is which module is eating the memory and not which string of a table it was (mesurat a l'emulador: 24 000
-// peticions de menys de 256 B en dotze segons, 478 de mitjanes i 28 de grans).
+// person needs to know is which module is eating the memory and not which string of a table it was (measured on the emulator: 24 000
+// requests of less than 256 B in twelve seconds, 478 medium ones and 28 big ones).
 //
 // **The table is small on purpose and says what it has lost**, and the big blocks have a part of it for themselves: a block of
-// four kilobytes or more can always be written down while the small ones fill the rest, perquè el que s'ha de veure primer és el
-// bloc que no hi cap i no la cadena que hi sobra (docs/75).
+// four kilobytes or more can always be written down while the small ones fill the rest, because what has to be seen first is the
+// block that does not fit and not the string that is left over (docs/75).
 
 // **Who is asking.** The word is the module —the app in front is the second half of the answer and it comes from `set_app_now`—,
 // and the words live in the flash like the names of the counters of the port (docs/75, docs/95).
@@ -465,7 +465,7 @@ enum MemoryOwner : uint8_t {
   kMemoryUi,
   kMemorySession,
   kMemoryBook,
-  // **La cara d'una foto** (0.192.38): the block of the picture being scaled into a cache, which is neither the page
+  // **The face of a photo** (0.192.38): the block of the picture being scaled into a cache, which is neither the page
   // nor the book and is worth its own word in `mem blocks` (docs/75).
   kMemoryThumb,
   kMemorySplash,
@@ -480,11 +480,11 @@ const char* memory_owner_word(MemoryOwner who);
 // **The mark of what is being asked now**: a stack, so a module that calls another one and the other one that asks for memory ends
 // with the block under the innermost mark —`pal::MemoryTag who_asks(pal::kMemoryUi, shell::app_id());` at the top of the function
 // that asks— (docs/75). An object and not a call to remember and another to forget, because the way out of a function has to be the
-// way out of the mark. **L'app és la del moment de la marca** i no la de cada petició: una funció que demana vint blocs ja sap de qui
-// són, i preguntar-ho a cada bloc seria un `strncpy` per bloc per a la mateixa resposta.
+// way out of the mark. **The app is the one of the moment of the mark** and not the one of every request: a function that asks for twenty blocks already knows whose
+// they are, and asking it for every block would be a `strncpy` per block for the same answer.
 //
-// **Zero bytes estàtics**: the mark lives in the table of the books, which is the platform's —the PAL object is already in RAM—, o
-// sigui que aquesta capçalera no afegeix ni un byte al Paper, que no en té ni un de lliure (docs/75).
+// **Zero static bytes**: the mark lives in the table of the books, which is the platform's —the PAL object is already in RAM—, so
+// this header does not add a single byte to the Paper, which does not have one free (docs/75).
 class MemoryTag {
  public:
   MemoryTag(MemoryOwner who, const char* app = nullptr);
@@ -498,10 +498,10 @@ class MemoryTag {
   char was_app_[16];
 };
 
-// **Un bloc que es torna sol** (0.190.206): the same door as `extra_memory()` with the way out of a function built in, perquè una
-// funció que té nou sortides i un kilobyte a la mà no n'ha de recordar de nou. Demana amb una marca —així el bloc surt amb amo a
-// `mem blocks` i no com «other»— i el torna al destructor. Un bloc que no s'ha pogut prendre és `false` i `get()` torna `nullptr`, o
-// sigui que el que el demana ho ha de mirar abans de fer-lo servir.
+// **A block that is given back by itself** (0.190.206): the same door as `extra_memory()` with the way out of a function built in, because a
+// function that has nine exits and a kilobyte in its hand does not have to remember it nine times. It asks with a mark —that is how the block comes out with an owner in
+// `mem blocks` and not as «other»— and gives it back in the destructor. A block that could not be taken is `false` and `get()` returns `nullptr`, so
+// whoever asks for it has to look before using it.
 class Scratch {
  public:
   explicit Scratch(size_t bytes, MemoryOwner who = kMemoryOther, bool prefer_extra = true);
@@ -544,7 +544,7 @@ uint32_t memory_lost();
 uint32_t memory_slots();
 uint32_t memory_live();
 
-// **El que els llibres tenen en una casa** (0.192.92, l'amo: *«Estem segurs que estem obtenint la memoria ocupada real?»*): the two
+// **What the books hold in one home** (0.192.92, the owner: *«Are we sure we are getting the real occupied memory?»*): the two
 // homes are two heaps with two totals —the board's RAM and its extra memory—, and a bar that paints the occupied bytes needs the
 // books split the same way. `home` is 0 for the RAM and 1 for the extra memory; the blocks are counted by the pointer, which is
 // the only thing that says where a block really lives (docs/75).
@@ -553,40 +553,40 @@ struct MemoryHeld {
   uint32_t bytes = 0;
 };
 MemoryHeld memory_held(uint8_t home);
-// **I les peticions que no hi van cabre, per casa**: a table that lost rows lost them in one home or the other, and a bar that says
+// **And the requests that did not fit, per home**: a table that lost rows lost them in one home or the other, and a bar that says
 // «and this much is unknown» has to know which part of the picture it is not painting (docs/75).
 uint32_t memory_lost_in(uint8_t home);
 
-// **EL COMPTADOR DEL HEAP SENCER** (0.200.72): els llibres escriuen les files dels blocs que passen per la porta del PAL, i una placa
-// també demana memòria per portes que aquesta capa no veu —els dos blocs de setze kilobytes de mbedTLS, la taula d'epdiy, les piles de
-// FreeRTOS—. Un ganxo a baix de tot del heap compta cada reserva (bloc i bytes) **sense escriure'n una fila**: una fila per reserva és
-// exactament el que fa que una traça de heap costi el que mesura, i el que aquí es vol és un número per amo, per casa i per fase.
+// **THE COUNTER OF THE WHOLE HEAP** (0.200.72): the books write the rows of the blocks that pass through the PAL's door, and a board
+// also asks for memory through doors this layer does not see —the two sixteen-kilobyte blocks of mbedTLS, the epdiy table, the FreeRTOS
+// stacks—. A hook at the very bottom of the heap counts every reservation (block and bytes) **without writing a row in it**: a row per reservation is
+// exactly what makes a heap trace cost what it measures, and what is wanted here is one number per owner, per home and per phase.
 //
-// **Els bytes vius no surten d'aquí**: surten del cens del xip (`heap_caps_get_info`), que sí que és exacte. Això compta el que es demana.
+// **The live bytes do not come from here**: they come from the chip's census (`heap_caps_get_info`), which is exact. This counts what is asked.
 struct HeapAsks {
   uint32_t blocks = 0;
   uint32_t bytes = 0;
-  // **Fals vol dir «no s'ha comptat», i no vol dir zero**: un número que no s'ha mesurat no es pot imprimir com un zero, que és el
-  // pecat que aquesta casa ja va cometre amb el `0 KB of 158.9 KB` del Stats (docs/30, docs/75).
+  // **False means «it was not counted», and it does not mean zero**: a number that was not measured cannot be printed as a zero, which is the
+  // sin this house already committed with the `0 KB of 158.9 KB` of the Stats (docs/30, docs/75).
   bool counted = false;
 };
 
-// **Els tres nivells del comptador** (l'amo: *«busca una forma de poder-ho desactivar fàcilment per si tot va massa lent»*): `kBig`
-// compta només els blocs de `counting_from()` bytes o més, que és el 99 % dels bytes amb un grapat de crides —mesurat a docs/75: 24 000
-// peticions de menys de 256 B, 478 mitjanes i 28 grans en dotze segons— (docs/75, docs/85).
+// **The three levels of the counter** (the owner: *«find a way to be able to disable it easily in case everything is too slow»*): `kBig`
+// counts only the blocks of `counting_from()` bytes or more, which is 99 % of the bytes with a handful of calls —measured in docs/75: 24 000
+// requests of less than 256 B, 478 medium ones and 28 big ones in twelve seconds— (docs/75, docs/85).
 enum class Counting : uint8_t { kOff = 0, kBig = 1, kAll = 2 };
 void set_the_counting(Counting how);
 Counting the_counting();
 void set_the_counting_from(uint32_t bytes);
 uint32_t counting_from();
 
-// **Una reserva i un alliberament, com els veu la banda**: la placa els rep dels ganxos de l'IDF i l'amfitrió del seu repartidor —mai
-// tots dos, o es comptaria doble— (docs/75).
+// **A reservation and a release, as the side sees them**: the board receives them from the IDF's hooks and the host from its allocator —never
+// both, or it would be counted twice— (docs/75).
 void note_an_allocation(uint32_t bytes, uint32_t in_extra);
 void note_a_release();
 uint32_t heap_releases();
 
-// **Una marca: què s'ha demanat entre dos instants**, que és la mesura d'una fase —«què ha costat encendre la ràdio»— (docs/75).
+// **A mark: what has been asked between two instants**, which is the measure of a phase —«what did turning the radio on cost»— (docs/75).
 class HeapMark {
  public:
   HeapMark();
@@ -604,15 +604,15 @@ HeapAsks heap_asks_in(uint8_t home);
 // books cannot see the heap and the heap cannot book itself—. `memory_books_begin` is the table, which the PAL gives from the
 // extra memory when the board has one and from home when it does not; a table of zero bytes is a build with no books, and then
 // every ask is lost and `mem` says it (docs/75, docs/85). The table stays the PAL's and `IExtraMemory::books()` is how the books
-// find it again, que és el que fa que `lib/pal` no tingui ni un punter estàtic.
+// find it again, which is what makes `lib/pal` have not a single static pointer.
 constexpr uint32_t kMemoryBookBytes = 8 * 1024;
 void memory_books_begin(void* table, size_t bytes);
 void memory_book_taken(void* block, size_t bytes);
 void memory_book_moved(void* was, void* block, size_t bytes);
 void memory_book_released(void* block);
 
-// **What to give up when an allocation fails** (0.179.0, and the rule said by the owner in 0.179.6: *«Només s'ha de fer
-// si falla una alocació de memoria d'una app o sistema. (s'esborra i es reintenta de forma transparent per l'app)»*): the
+// **What to give up when an allocation fails** (0.179.0, and the rule said by the owner in 0.179.6: *«It only has to be done
+// if an allocation of memory of an app or the system fails. (it is erased and retried transparently for the app)»*): the
 // kernel installs a function that frees what can be made again —the session memories of the apps (docs/30)—, and **it is
 // called from the one place where an ask has already failed in every home and nowhere else**: never by a threshold of free
 // bytes and never before trying. What comes after it is the same ask again, so the app that asked never learns that its
@@ -627,19 +627,19 @@ void memory_book_released(void* block);
 // relief that frees through `release()` cannot recurse.
 void set_memory_relief(void (*relief)(void* keep, size_t bytes));
 
-// **Els canaris de la memòria** (0.190.101, l'amo: *«millor fem les proves que volies fer amb els canaris i tota la pesca»*). Un
-// bloc que surt de la porta d'`IExtraMemory` pot portar una **capçalera i una cua** amb una marca i la seva mida, i llavors qui
-// escriu més enllà del que va demanar deixa un rastre que es veu **al primer `release` o `resize` d'aquell bloc** —que és
-// exactament el moment en què el `tlsf` del xip cau amb un `StoreProhibited` sense dir per què—. És un build de diagnòstic i no de
-// vida: `LUNOK_MEMORY_GUARDS` l'encén, i el preu són trenta-dos bytes per bloc i una còpia a cada `resize` (docs/75, docs/95).
+// **The canaries of the memory** (0.190.101, the owner: *«let us rather do the tests you wanted to do with the canaries and the whole catch»*). A
+// block that comes out of the door of `IExtraMemory` can carry a **header and a tail** with a mark and its size, and then whoever
+// writes past what it asked for leaves a trace that is seen **at the first `release` or `resize` of that block** —which is
+// exactly the moment when the chip's `tlsf` falls with a `StoreProhibited` without saying why—. It is a diagnostic build and not a
+// life one: `LUNOK_MEMORY_GUARDS` turns it on, and the price is thirty-two bytes per block and a copy at every `resize` (docs/75, docs/95).
 //
-// **I `debug_watch_a_block_of` és la segona meitat**: quan els canaris ja han dit de quin bloc es tracta, aquesta porta arma un
-// **watchpoint de maquinari** damunt de la cua del següent bloc d'aquella mida, i el xoc deixa de ser al lloc on el mort es troba i
-// passa a ser al lloc on el mata —amb el seu `PC` i la seva pila— (docs/95).
+// **And `debug_watch_a_block_of` is the second half**: when the canaries have already said which block it is about, this door arms a
+// **hardware watchpoint** on the tail of the next block of that size, and the crash stops being at the place where the dead is found and
+// becomes the place where it is killed —with its `PC` and its stack— (docs/95).
 void debug_watch_a_block_of(size_t bytes);
 void debug_watch_off();
 uint32_t debug_guards_on();
-// La integritat dels dos munts de memòria, dita per qui els administra: la camina i diu **on** és el forat (docs/95).
+// The integrity of the two memory mounds, said by whoever manages them: it walks them and says **where** the hole is (docs/95).
 bool debug_heap_check();
 
 }  // namespace pal

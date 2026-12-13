@@ -36,13 +36,14 @@ uint8_t ink_of(const Token& token) {
 class Page {
  public:
   Page(Tokens& tokens, int32_t width, int32_t height, const Style& style, const Metrics& metrics,
-       const Pictures* pictures, const Sheet& sheet)
+       const Pictures* pictures, const Css* css, const Sheet& sheet)
       : tokens_(tokens),
         width_(width),
         height_(height),
         style_(style),
         metrics_(metrics),
         pictures_(pictures),
+        css_(css),
         sheet_(sheet) {}
 
   bool run(Result& out);
@@ -70,7 +71,9 @@ class Page {
 
   void box_at(int32_t top, int32_t h, int32_t& x0, int32_t& x1) const;
   bool open_line(int32_t at);
-  void flush_line();
+  // **`full` is what says whether the line closes because nothing else fits** or because the book closes it (the block, a break, a
+  // table): only the first is justified to both margins (docs/46, C23).
+  void flush_line(bool full = false);
   int32_t gap_for(const Token& token) const;
   bool add_word(Token& token);
 
@@ -87,6 +90,7 @@ class Page {
   const Style& style_;
   const Metrics& metrics_;
   const Pictures* pictures_;
+  const Css* css_;
   const Sheet& sheet_;
 
   int32_t words_len_ = 0;
@@ -100,10 +104,27 @@ class Page {
   int16_t line_first_ = 0;
   int16_t line_words_ = 0;
   bool line_open_ = false;
+  bool line_is_first_of_block_ = true;
   uint8_t face_ = kFaceBody;
   uint8_t scale_ = 0;
   int16_t indent_ = 0;
   bool centre_ = false;
+  // **What the book's stylesheet says** (1.1.82): the air above and below the block it just opened, the alignment of its
+  // lines, the ink its class asks for and the indent of its first line, which is the one that makes a paragraph a paragraph
+  // (docs/46, C23).
+  int16_t first_indent_ = 0;
+  int16_t after_ = 0;
+  int16_t before_ = 0;
+  uint8_t align_ = 0;
+  uint8_t block_ink_ = 0;
+  int16_t owed_after_ = 0;
+
+  // **The door of the links** (1.1.82): the offset in the pool of the href that is open, or -1. A word inside it carries it.
+  int16_t link_at_ = -1;
+
+  // **A number of the stylesheet to pixels**: a line of the body for the `em` and the number as it is for the px.
+  int32_t in_pixels(const Length& length) const;
+  bool in_a_link() const { return link_at_ >= 0; }
 
   int32_t nbands_ = 0;
   Band bands_[kMaxBands];
@@ -180,6 +201,22 @@ int32_t Page::line_of(uint8_t face, uint8_t scale) const {
 }
 
 // **The box the words of a line have**, which is the page and whatever a floated picture takes from it.
+// **A length of the book, in pixels of this page**: `em` is a line of the body, which is the em of a book of this system,
+// and pixels are pixels. Zero when the rule says nothing, which is what makes the page fall back to what it knows as always.
+int32_t Page::in_pixels(const Length& length) const {
+  if (length.unit == 0 || length.value == 0) return 0;
+  // **A pixel also comes in hundredths**: `9px` is stored as 900 and what reaches the page is the whole pixel (docs/46, C23).
+  if (length.unit == 2) return static_cast<int32_t>(length.value) / 100;
+  if (length.unit == 3) {
+    // **The millimetres of this glass** (docs/93 §2): 540 px in 4.7 inches are 9.2 pixels per millimetre, and the value comes
+    // in hundredths of a millimetre —a six-millimetre indent is fifty-five pixels and not six (docs/46, C23).
+    return (static_cast<int32_t>(length.value) * 92) / 1000;
+  }
+
+  // A `%`, an `em` or a measure without a unit are a part of the body of the letter, which is the relative of a book.
+  return (body_line() * static_cast<int32_t>(length.value)) / 100;
+}
+
 void Page::box_at(int32_t top, int32_t h, int32_t& x0, int32_t& x1) const {
   int32_t left = indent_;
   int32_t right = width_;
@@ -216,7 +253,11 @@ bool Page::open_line(int32_t at) {
 
   if (!in_table_) box_at(y_, line, x0_, x1_);
 
-  line_x_ = x0_;
+  // **The indent of the first line** (1.1.82): `text-indent` is paid once per block and not on every line, which is the
+  // difference between a paragraph and a list of lines; a page that starts in the middle of a paragraph pays nothing, because
+  // the block of this paragraph already went by on another page (docs/46, C23).
+  line_x_ = x0_ + ((line_is_first_of_block_ && !in_table_) ? first_indent_ : 0);
+  line_is_first_of_block_ = false;
   line_w_ = 0;
   line_words_ = 0;
   line_first_ = count_;
@@ -227,15 +268,41 @@ bool Page::open_line(int32_t at) {
 
 // **A line is closed and the pen goes down one line.** A caption is the only block that goes in the middle: it
 // belongs to a picture and a picture is centred too, and the items of the line are the ones that move.
-void Page::flush_line() {
+void Page::flush_line(bool full) {
   if (!line_open_) return;
 
-  if (centre_ && line_words_ > 0) {
-    const int32_t centred = indent_ + (width_ - indent_ - line_w_) / 2;
-    const int32_t shift = (centred > line_x_) ? (centred - line_x_) : 0;
+  // **Where the line ends is said by the book** (1.1.82): a title in the middle and a caption are `text-align: center`, and a line
+  // against the right margin is `right`. The shift moves the items of the line and nothing else, so a line does not touch
+  // la de davall (docs/46, C23).
+  if (line_words_ > 0 && (centre_ || align_ == 3) && line_w_ < x1_ - line_x_) {
+    int32_t shift = 0;
+    if (centre_ || align_ == 2) {
+      const int32_t centred = indent_ + (width_ - indent_ - line_w_) / 2;
+      shift = (centred > line_x_) ? (centred - line_x_) : 0;
+    } else {
+      shift = x1_ - (line_x_ + line_w_);
+    }
 
     for (int16_t i = line_first_; i < count_; ++i) {
       sheet_.items[i].x = static_cast<int16_t>(sheet_.items[i].x + shift);
+    }
+  } else if (align_ == 4 && full && line_words_ > 1 && !in_table_) {
+    // **And a full line is justified to both margins** (1.1.82, docs/46 C23): `text-align: justify` is the air that is left
+    // spread over the gaps between the words —not inside them—, and what is not touched is the line the block closes, because what
+    // is left over is a space and not a measure (docs/46, C23).
+    const int32_t free = x1_ - (line_x_ + line_w_);
+    if (free > 0) {
+      const int32_t gaps = line_words_ - 1;
+      int16_t word = 0;
+      for (int16_t i = line_first_; i < count_; ++i) {
+        // A picture in the line is not a word and is not stretched: the line is left alone instead.
+        if (sheet_.items[i].kind != Item::kWord) {
+          word = -1;
+          break;
+        }
+        if (word > 0) sheet_.items[i].x = static_cast<int16_t>(sheet_.items[i].x + (free * word) / gaps);
+        ++word;
+      }
     }
   }
 
@@ -293,7 +360,8 @@ bool Page::add_word(Token& token) {
   if (!line_open_) {
     if (!open_line(token.at)) return false;
   } else if (line_words_ > 0 && line_x_ + line_w_ + space + w > x1_) {
-    flush_line();
+    // **The line that closes because nothing else fits is the one that is justified** (docs/46, C23).
+    flush_line(true);
     if (!open_line(token.at)) return false;
   }
 
@@ -309,7 +377,9 @@ bool Page::add_word(Token& token) {
   // down a fifth, and the line does not grow for it (docs/46, A4).
   const int32_t line = line_of(face, scale);
   int32_t off = 0;
-  if ((item->ink = ink_of(token)) != 0) {
+  // **What the stylesheet says rules over what the tag says** (1.1.82): a book that writes `.title { font-weight: bold }`
+  // is saying the same thing a `<b>` says, and what says nothing stays with the ink of the token (docs/46, C23).
+  if ((item->ink = static_cast<uint8_t>(ink_of(token) | block_ink_)) != 0) {
     if ((item->ink & kInkRiseMask) == kInkRiseUp) {
       off = -(line / 3);
     } else if ((item->ink & kInkRiseMask) == kInkRiseDown) {
@@ -323,15 +393,18 @@ bool Page::add_word(Token& token) {
   item->text = at_text;
   item->x = static_cast<int16_t>(x);
   item->y = static_cast<int16_t>(y_ + off);
-  // **I l'amplada, que tampoc no hi era**: the page needed the width to break the line and threw it away, o sigui que una paraula
-  // del pla no deia ni on s'acaba ni quant n'ocupa. És el que li falta a un subratllat i a un dit que tria (docs/46, docs/70).
+  // **And the width, which was not there either**: the page needed the width to break the line and threw it away, so a word
+  // of the plan said neither where it ends nor how much it takes. It is what an underline and a finger that chooses lack (docs/46, docs/70).
   item->w = static_cast<int16_t>(w);
-  // **L'alçada de la línia, que és el que fa que una paraula sigui una caixa** (1.1.48): a word had no height —the painter only
-  // needed the face— i el que la pregunta «quina paraula hi ha sota aquest dit» i el subratllat d'una anotació necessiten és la
-  // caixa sencera, no el seu canto de dalt (docs/46, docs/70).
+  // **The height of the line, which is what makes a word a box** (1.1.48): a word had no height —the painter only
+  // needed the face— and what the question «which word is under this finger» and the underline of an annotation need is the
+  // whole box, not its top edge (docs/46, docs/70).
   item->h = static_cast<int16_t>(line);
   item->face = face;
   item->scale = scale;
+  // **And the door** (1.1.82): a word inside an `<a href>` carries the href of the pool, which is what the finger must be able to press
+  // afterwards (docs/46, C22).
+  item->link = in_a_link() ? link_at_ : static_cast<int16_t>(-1);
 
   line_w_ += between + w;
   ++line_words_;
@@ -345,8 +418,14 @@ bool Page::add_word(Token& token) {
 bool Page::place_picture(const Token& token) {
   flush_line();
 
-  const int32_t box_w = token.floats ? (width_ * kFloatShare) / 100 : width_;
+  // **The box the picture has to fit in** (1.1.82): the width of the page, or the share of it a floated picture may take, i
+  // what the book says at the tag rules while it fits —a chapter ornament the book writes as one hundred and twenty pixels must not
+  // take half a page— (docs/46, A3).
+  int32_t box_w = token.floats ? (width_ * kFloatShare) / 100 : width_;
   int32_t box_h = token.floats ? (height_ / 2) : (height_ - 2 * body_line());
+
+  if (token.want_w > 0 && token.want_w < box_w) box_w = token.want_w;
+  if (token.want_h > 0 && token.want_h < box_h) box_h = token.want_h;
 
   if (box_h < 32) box_h = 32;
   if (box_w < 8) return true;  // no room for a picture: nothing to place
@@ -379,6 +458,7 @@ bool Page::place_picture(const Token& token) {
   item->w = static_cast<int16_t>(w);
   item->h = static_cast<int16_t>(h);
   item->y = static_cast<int16_t>(y_);
+  item->link = in_a_link() ? link_at_ : static_cast<int16_t>(-1);
 
   if (token.floats) {
     const int32_t left = token.right_side ? (width_ - w) : 0;
@@ -624,10 +704,22 @@ bool Page::run(Result& out) {
       continue;
     }
 
-    // **Una àncora no és res que es pinti** (1.1.48): it is a name and a byte, and the page only says whether it is there
+    // **An anchor is nothing that is painted** (1.1.48): it is a name and a byte, and the page only says whether it is there
     // —the index, the note and the link ask the book, not the page—. Without this the name would fall on the word path and a
     // `cap3` of four letters would be a word of the page (docs/46, docs/70).
     if (token.kind == Token::kAnchor) continue;
+
+    // **A door** (1.1.82, docs/46 C22): the href is copied into the pool —a word of the page is a slice of a buffer and a
+    // link is a text of the chapter that the token does not keep— and what stays open is where the piece begins. A `</a>`
+    // closes it, and what has not opened anything does not close it (docs/46, C22).
+    if (token.kind == Token::kLink) {
+      if (token.closing) {
+        link_at_ = -1;
+      } else if (token.href != nullptr && token.href_len > 0) {
+        link_at_ = static_cast<int16_t>(put_text(token.href, token.href_len));
+      }
+      continue;
+    }
 
     // **A new block brings its face, its air and —for a quotation, a figure or a definition— its inset.** A
     // caption keeps the inset of its figure and goes to the middle.
@@ -645,12 +737,38 @@ bool Page::run(Result& out) {
       indent_ = token.inset ? style_.indent : 0;
 
       centre_ = block_is(token, "figcaption");
+      // **And the book's rule, if it has one** (1.1.82): the book's stylesheet speaks of the indent of its paragraphs, the air
+      // around them, the middle of its titles and the ink of its classes, so what the rule says rules over what
+      // this page knows as always and what says nothing stays as it was (docs/46, C23).
+      first_indent_ = 0;
+      before_ = 0;
+      after_ = 0;
+      align_ = 0;
+      block_ink_ = 0;
+      line_is_first_of_block_ = true;
+      if (css_ != nullptr && css_->count > 0) {
+        const Rule* rule = rule_for(*css_, token.block, token.block_len, token.klass, token.klass_len);
+        if (rule != nullptr) {
+          first_indent_ = static_cast<int16_t>(in_pixels(rule->indent));
+          before_ = static_cast<int16_t>(in_pixels(rule->before));
+          after_ = static_cast<int16_t>(in_pixels(rule->after));
+          align_ = rule->align;
+          block_ink_ = rule->ink;
+          if (align_ == 1) align_ = 0;
+        }
+      }
+      if (align_ == 2) centre_ = true;
 
       // The air before a block is never paid at the top of a page: there the block starts at the edge.
+      //
+      // **And the air the previous block left below** (1.1.82): `margin-bottom` is paid when the next block opens and not when
+      // the one before closes, because what is below a paragraph is not known until it arrives —and a page that ends on
+      // this paragraph must not pay it on the next sheet— (docs/46, C23).
       if (y_ > 0) {
-        const int32_t gap = gap_for(token);
+        const int32_t gap = ((before_ > 0) ? before_ : gap_for(token)) + owed_after_;
         if (y_ + gap + line_of(face_, scale_) <= height_) y_ += gap;
       }
+      owed_after_ = after_;
     }
 
     if (!add_word(token)) break;
@@ -666,11 +784,11 @@ bool Page::run(Result& out) {
   return true;
 }
 
-// **El byte de la primera paraula de les últimes línies** (1.1.48, docs/46 C20): the page says where a page that repeats the
-// tail of this one has to start, i el que compta són les línies i no les paraules: a word carries the `y` of its line, o sigui
-// que el que es camina és la llista d'ítems cap enrere i el que es desa és el byte del primer mot de la línia que es vol. Si la
-// pàgina té menys línies que les demanades, el que torna és el començament de la primera que hi ha, que és el de la pàgina: la
-// pàgina que la fa servir mira que el número la mogui i no es queda mai al mateix lloc (docs/46).
+// **The byte of the first word of the last lines** (1.1.48, docs/46 C20): the page says where a page that repeats the
+// tail of this one has to start, and what counts is the lines and not the words: a word carries the `y` of its line, so
+// what is walked is the list of items backwards and what is stored is the byte of the first word of the line wanted. If the
+// page has fewer lines than the ones asked for, what comes back is the beginning of the first that is there, which is the one of the page: the
+// page that uses it checks that the number moves it and never stays in the same place (docs/46).
 int32_t Page::the_overlap_of_the_last_lines() const {
   if (style_.overlap <= 0) return -1;
 
@@ -694,13 +812,13 @@ int32_t Page::the_overlap_of_the_last_lines() const {
 }  // namespace
 
 bool layout(Tokens& tokens, int32_t width, int32_t height, const Style& style, const Metrics& metrics,
-            const Pictures* pictures, const Sheet& sheet, Result& result) {
+            const Pictures* pictures, const Css* css, const Sheet& sheet, Result& result) {
   if (width < 16 || height < 16) return false;
   if (metrics.text_width == nullptr || metrics.line_height == nullptr) return false;
   if (sheet.items == nullptr || sheet.items_cap <= 0) return false;
   if (sheet.words == nullptr || sheet.words_cap <= 0) return false;
 
-  Page page(tokens, width, height, style, metrics, pictures, sheet);
+  Page page(tokens, width, height, style, metrics, pictures, css, sheet);
 
   return page.run(result);
 }

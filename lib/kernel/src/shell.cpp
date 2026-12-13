@@ -57,9 +57,9 @@
 namespace kernel {
 namespace shell {
 
-// **Els colors d'una resposta** (0.190.238): les sis que aquesta casa fa servir per a una taula, i són aquí i no dins de l'anonimat perquè les
-// taules que no escriuen pel shell —el `stats`, que va per `meter.cpp`— han de poder dir el mateix. La paleta és la de sempre: el cian clar
-// del prompt, el gris del mig del vidre, el verd i el vermell del registre (docs/30, docs/50).
+// **The colours of an answer** (0.190.238): the six this house uses for a table, and they are here and not inside the anonymity because the
+// tables that do not write through the shell —the `stats`, which goes through `meter.cpp`— must be able to say the same. The palette is the usual one: the light cyan
+// of the prompt, the grey of the middle of the glass, the green and the red of the log (docs/30, docs/50).
 const char* const kStyleTitle = "\033[1;4;38;5;51m";   // bold + underline + the light cyan of the system
 const char* const kStyleHead = "\033[1;38;5;51m";      // bold, for the head of a table
 const char* const kStyleKey = "\033[38;5;250m";        // what a row of a table is about
@@ -72,15 +72,15 @@ const char* const kStyleOn = "\033[0m";
 // **The page that asked for the one that is ending** (0.153.0), said here because a start that ends in its own first turn
 // asks for it from inside `run_app` (0.179.48) and its body is with the rest of the ways out, further down (docs/30).
 bool start_the_one_that_asked();
-// **El que es fa amb una línia acabada** (0.190.251): defined further down with the console service, i el torn la crida des de
-// `carry_out_the_orders`, que és abans (docs/30, docs/50).
+// **What is done with a finished line** (0.190.251): defined further down with the console service, and the turn the call from
+// `carry_out_the_orders`, which is before (docs/30, docs/50).
 void run_a_line(const char* text);
 
 namespace {
 
 const size_t kPrintCap = 1024;
-// **El nom amb què el prompt té el port sèrie** (0.192.61): `serial claim` el posa i `serial send` mira si el que hi ha és seu
-// per aprofitar-lo i no tornar un bloqueig que no havia demanat (docs/30, docs/50).
+// **The name under which the prompt has the serial port** (0.192.61): `serial claim` sets it and `serial send` checks whether what is there is its own
+// to use it and not return a lock it had not asked for (docs/30, docs/50).
 const char kPromptOwner[] = "the prompt";
 // Largest entry chunk that will be run. It was 4 096 B and the `matrix` app grew past it; it was 8 192 B and
 // the `buttons` example grew past it at 9 329 B, which is a limit saying no to an app that fits the board. It
@@ -109,11 +109,11 @@ const char kPromptOwner[] = "the prompt";
 // to carry it is the one with the smallest heap: on the ATOM the free heap is **338 864 B** measured (docs/95), so the
 // block is a quarter of it while an app starts. The whole app is now **4 files / 64 411 B** (docs/75, docs/46 D6).
 //
-// **I des de la 0.200.75 aquest número és el sostre i no el que es demana**: `read_source` reserves the size of the file and refuses one
+// **And since 0.200.75 this number is the ceiling and not what is asked for**: `read_source` reserves the size of the file and refuses one
 // that fills this block, so an app of four kilobytes costs four kilobytes —the ceiling is a limit and not a price— (docs/30, docs/75).
 const size_t kSourceCap = 98304;
-// **El sostre d'un guió que s'executa amb `lua --attach`** (0.200.5): vint-i-quatre kilobytes, tres vegades el fitxer de codi més
-// gran d'aquest sistema, i el que no hi cap ho diu en lloc de menjar-se la memòria de la pàgina (docs/30).
+// **The ceiling of a script run with `lua --attach`** (0.200.5): twenty-four kilobytes, three times the largest code file
+// of this system, and what does not fit says so instead of eating the page's memory (docs/30).
 const size_t kAttachCap = 24576;
 // **The ceiling of an app's interpreter when the board does not say one**: 131 072 B since 4/11, and it was
 // 65 536 B. The number is measured and not chosen: on an ATOM the interpreter is **29 842 B** before the app
@@ -125,11 +125,11 @@ const size_t kAttachCap = 24576;
 // PSRAM) and never reaches this line (docs/75, docs/85).
 const size_t kDefaultHeapBytes = 128 * 1024;  // used until the board ceiling is measured
 
-// **El sostre que se li dona a l'intèrpret, que és el que una app pot prendre** (0.192.94): the board says how much it has —the PSRAM of
-// this chip— and the half of that is what an app may take, perquè **la casa gran la comparteixen el sistema i l'app**: els llenços de la
-// pàgina (523 616 B la vista i el llenç, mesurats), les miniatures, les fotos i les memòries de sessió són allà mateix, i una app que
-// creixi fins a l'últim byte deixa el sistema sense pàgina. `cfg mem <kb>` ho canvia i `cfg mem auto` ho torna a la meitat. **Una placa que
-// no diu quant en té** —l'ATOM, sense PSRAM— no té meitat i el que mana és el de sèrie d'aquesta línia (docs/20, docs/75).
+// **The ceiling given to the interpreter, which is what an app may take** (0.192.94): the board says how much it has —the PSRAM of
+// this chip— and the half of that is what an app may take, because **the big house is shared by the system and the app**: the canvases of the
+// page (523 616 B the view and the canvas, measured), the thumbnails, the photos and the session memories are right there, and an app that
+// grows to the last byte leaves the system without a page. `cfg mem <kb>` changes it and `cfg mem auto` puts it back to the half. **A board that
+// does not say how much it has** —the ATOM, without PSRAM— has no half and what rules is the default of this line (docs/20, docs/75).
 size_t the_ceiling_of_the_interpreter() {
   const uint32_t board_kb = platform().heap_limit_kb();
   uint32_t kb = cfg::interpreter_mem_kb();
@@ -140,7 +140,7 @@ size_t the_ceiling_of_the_interpreter() {
   }
   return (kb > 0) ? (static_cast<size_t>(kb) * 1024) : kDefaultHeapBytes;
 }
-// **Els torns que es donen a una pàgina pujada per una alarma abans de dir-li què ha sonat** (0.190.7): they are turns
+// **The turns given to a page raised by an alarm before telling it what has rung** (0.190.7): they are turns
 // until the app waits on a timer —one or two for every page of this tree— and the ceiling is for a page that never
 // settles, which must not stop a start (docs/30, docs/60).
 const uint8_t kSettlingTurns = 12;
@@ -154,7 +154,7 @@ line::Editor g_editor;
 // the `lua` session and the question of the app selector are not the same line (docs/30, docs/85).
 char g_prompt[40] = "lunok> ";
 size_t g_prompt_len = 7;
-// **I quants bytes fa el text del prompt**, codis inclosos: `g_prompt_len` són les lletres que es veuen i això és el que s'escriu (0.190.231).
+// **And how many bytes the prompt text takes**, codes included: `g_prompt_len` are the letters that are seen and that is what is written (0.190.231).
 size_t g_prompt_bytes = 7;
 size_t g_visible = 0;  // characters of the prompt and the line that are on the terminal
 bool g_last_was_cr = false;
@@ -177,33 +177,33 @@ bool g_lua = false;
 // does (docs/30, docs/50).
 bool g_session_open = true;
 
-// **`log follow` és un mode del prompt** (0.190.185, l'amo: *«Afegeix a log el paràmetre "follow". log follow mostra el log a temps
-// real fins que es polsa <Control>+<C> o <esc> (un sol cop)»*): while it lasts the wire is the log's and not the line editor's, which
+// **`log follow` is a mode of the prompt** (0.190.185, the owner: *«Add to log the parameter "follow". log follow shows the log in real
+// time until <Control>+<C> or <esc> is pressed (a single time)»*): while it lasts the wire is the log's and not the line editor's, which
 // is why the flag is here and not in the editor: the prompt has to stop asking for a line and the two stop keys have to be caught
 // before the escape parser sees them (docs/30).
 bool g_log_follow = false;
-// **El color d'aquesta línia** (0.190.226): el que hi ha desat a `cfg/ansi` i el que el terminal contesta, junts. És el que llegeix el
-// filtre de la consola, i **no** el que hi ha desat: un monitor que no contesta la sonda deixa la sessió sense codis encara que la
-// preferència digui que sí, i això no ha de tocar el que la persona va triar (docs/30, docs/50).
+// **The colour of this line** (0.190.226): what is stored in `cfg/ansi` and what the terminal answers, together. It is what the
+// filter of the console reads, and **not** what is stored: a monitor that does not answer the probe leaves the session without codes even if the
+// preference says yes, and that must not touch what the person chose (docs/30, docs/50).
 bool g_ansi = true;
 
-// **La sessió del cable tanca sola, i mentre és oberta el xip no dorm** (0.190.184, l'amo: *«La shell del lunokOS te un temporitzador
-// d'inactivitat. Si fa 5 minuts que no teclejes res o es reb igna cosa la sessió es tanca […] En aquest moment s'allibera el pany o el que
-// sigui perquè idf pugui seguir fent lightsleeps. Si l'usuari vol entrar, polsa <enter> i es torna a obtenir el bloqueig de lightsleep»*).
-// Les dues meitats ja hi eren —`close_console_session()` és de la 0.158.0 i una sessió tancada es reobre amb un Enter— i el que faltava era
-// **el temps i el pany**: mentre hi ha una sessió oberta en un cable el xip no fa becaines, perquè un son lleuger es menja els caràcters que
-// arriben i fa esperar el despertar (l'amo: *«es perden tecles perqué l'esp32 està mig adormida o tornant»*) (docs/30, docs/50, docs/60).
-const int64_t kConsoleSessionIdleMs = 300000;  // cinc minuts
+// **The wire session closes by itself, and while it is open the chip does not sleep** (0.190.184, the owner: *«The shell of lunokOS has an inactivity
+// timer. If 5 minutes go by without typing anything or receiving anything the session closes […] At that moment the lock is released or whatever
+// it is so that idf can go on doing lightsleeps. If the user wants to come in, press <enter> and the lightsleep lock is taken again»*).
+// Both halves were already there —`close_console_session()` is from 0.158.0 and a closed session is reopened with an Enter— and what was missing was
+// **the time and the lock**: while a session is open on a wire the chip takes no naps, because a light sleep eats the characters that
+// arrive and makes the wake wait (the owner: *«keys are lost because the esp32 is half asleep or coming back»*) (docs/30, docs/50, docs/60).
+const int64_t kConsoleSessionIdleMs = 300000;  // five minutes
 int64_t g_last_wire_activity_ms = 0;
 
-// **Només el cable**: `virtual_terminal()` és cert a l'emulador i a la consola del vidre, que guarden els bytes en una cua i no en perden cap;
-// i el port sèrie d'una placa no és cap d'aquestes dues coses (docs/50).
+// **Only the wire**: `virtual_terminal()` is true in the emulator and in the console of the glass, which keep the bytes in a queue and lose none of them;
+// and the serial port of a board is neither of these two things (docs/50).
 bool a_wire_console() {
   pal::IConsole* console = pal::system().console();
   return console != nullptr && !console->virtual_terminal();
 }
 
-// El pany, agafat o deixat en un sol lloc, o hi hauria dos camins que el toquen i un que se n'oblidaria.
+// The lock, taken or left in a single place, or there would be two paths that touch it and one that would forget it.
 void sync_the_wire_lock() {
   hal::IPower* power = hal::platform().power();
   if (power == nullptr) return;
@@ -259,8 +259,8 @@ struct Session {
   char line[kSessionLineBytes];
   uint16_t line_used = 0;
   bool close_asked = false;
-  // **Cada terminal té el seu commutador de color** (0.192.45, l'amo: *«Treu l'ansi dels terminals de l'app lua Shell, el valor d'ansi
-  // (si/no) ha de ser per terminal, no global del sistema»*): a session's answer is a pipe an app paints in its own glass, and an
+  // **Every terminal has its own colour switch** (0.192.45, the owner: *«Take the ansi out of the terminals of the lua Shell app, the value of ansi
+  // (yes/no) has to be per terminal, not global to the system»*): a session's answer is a pipe an app paints in its own glass, and an
   // escape code there is a row of letters nobody asked for —so a session is born **plain** and says otherwise only if the person
   // writes `ansi on` in that tab—. The console keeps its own `g_ansi`, which is the wire and the saved preference (docs/30, docs/50).
   bool ansi = false;
@@ -324,9 +324,9 @@ void session_put(uint8_t id, Pipe pipe, const void* data, size_t len) {
   ((pipe == Pipe::kErr) ? session->err : session->out).put(data, len);
 }
 
-// **El commutador del color és del terminal on s'escriu** (0.192.45, l'amo: *«Treu l'ansi dels terminals de l'app lua Shell, el valor
-// d'ansi (si/no) ha de ser per terminal, no global del sistema»*): la consola té el seu (`g_ansi`, que és el cable i la preferència
-// desada) i cada sessió el seu, i una línia es decideix per **on va** i no per com està el sistema. Without this the answer of a
+// **The colour switch belongs to the terminal it is written to** (0.192.45, the owner: *«Take the ansi out of the terminals of the lua Shell app, the value
+// of ansi (yes/no) has to be per terminal, not global to the system»*): the console has its own (`g_ansi`, which is the wire and the saved
+// preference) and every session has its own, and a line is decided by **where it goes** and not by how the system is. Without this the answer of a
 // session carried the codes of the tables and of the prompt into a page an app paints with letters (docs/30, docs/50).
 bool ansi_here() {
   if (g_sink != 0) {
@@ -358,9 +358,9 @@ void put_without_the_escapes(Put put, const void* data, size_t len) {
 }
 
 void out_bytes(const void* data, size_t len) {
-  // **I el filtre, aquí i enlloc més** (0.190.226): aquesta és l'única porta del nucli cap a la consola —la taula, l'avís, el prompt i el
-  // que una comanda respon—, o sigui que filtrar aquí vol dir que cap línia s'escapa del color que el terminal no vol. **Des de la
-  // 0.192.45 també les sessions**, que són l'altre cap de la mateixa decisió (docs/30, docs/50, docs/75).
+  // **And the filter, here and nowhere else** (0.190.226): this is the only door of the kernel to the console —the table, the warning, the prompt and the
+  // one a command answers—, that is, filtering here means that no line escapes the colour the terminal does not want. **Since
+  // 0.192.45 the sessions too**, which are the other end of the same decision (docs/30, docs/50, docs/75).
   if (g_sink != 0) {
     const Pipe pipe = g_to_error ? Pipe::kErr : Pipe::kOut;
     if (ansi_here()) {
@@ -371,7 +371,7 @@ void out_bytes(const void* data, size_t len) {
     put_without_the_escapes([id, pipe](const void* block, size_t used) { session_put(id, pipe, block, used); }, data, len);
     return;
   }
-  // **Mentre el port és cedit a una app, el sistema no hi escriu** (0.189.20): `serial::console()` answers nullptr and
+  // **While the port is lent to an app, the system does not write on it** (0.189.20): `serial::console()` answers nullptr and
   // every line of the prompt, of an error and of a table goes nowhere. The app's own words do not come through here —they
   // go through the interpreter's console— and that is why the app that has the port keeps it (docs/30, docs/50).
   pal::IConsole* console = serial::console();
@@ -397,28 +397,28 @@ void spaces(size_t count) {
   }
 }
 
-// **Ni color ni detecció** (0.190.92, l'amo: *«esborra la comanda "ansi" i treu els textos ANSI del codi»*): el que escriu aquesta casa
-// és text pla, i el mòdul `term` de Lua es queda amb l'amplada i l'alçada (0.190.187). **Des de la 0.190.222 hi ha dues excepcions i són
-// del terminal, no del registre**: el prompt amb el seu color i el `clear` que neteja la pantalla, i només quan la consola té **editor de
-// línia** —el `console` de la IDF al cable—; sense terminal (l'emulador, la consola del vidre) el que s'escriu és exactament el que hi havia
-// abans, lletra a lletra. **I la sonda**: el `␛[6n` que la 0.190.92 va fer treure del codi d'aquesta casa el pregunta ara el component, un
-// sol cop i abans d'encendre res, i només si el monitor de l'altre cap és un terminal de debò que hi contesta (docs/30, docs/50, docs/85).
+// **Neither colour nor detection** (0.190.92, the owner: *«delete the "ansi" command and take the ANSI texts out of the code»*): what this house writes
+// is plain text, and the `term` module of Lua keeps the width and the height (0.190.187). **Since 0.190.222 there are two exceptions and they are
+// of the terminal, not of the log**: the prompt with its colour and the `clear` that cleans the screen, and only when the console has a **line
+// editor** —the `console` of the IDF on the wire—; without a terminal (the emulator, the console of the glass) what is written is exactly what there was
+// before, letter by letter. **And the probe**: the `␛[6n` that 0.190.92 had taken out of the code of this house is now asked by the component, a
+// single time and before turning anything on, and only if the monitor at the other end is a real terminal that answers it (docs/30, docs/50, docs/85).
 
-// **Netejar és fer pujar el paper** (0.190.188, l'amo: *«igual que amb "clear" passes unes linies (passa'n mes!) fes el mateix amb
-// logout/exit»*): quaranta salts de línia són més que la pantalla de qualsevol terminal —24 és el que aquest sistema promet i 40 el
-// que en té un de debò— i el que hi havia a dalt marxa sol, sense cap codi que només entengui un emulador. Una constant i no dos números,
-// perquè `clear` i el comiat no poden netejar amb mesures diferents (docs/30, docs/85).
+// **Cleaning is pushing the paper up** (0.190.188, the owner: *«just like with "clear" you pass some lines (pass more!) do the same with
+// logout/exit»*): forty line jumps are more than the screen of any terminal —24 is what this system promises and 40 what
+// a real one has— and what was above goes away by itself, without any code that only an emulator understands. One constant and not two numbers,
+// because `clear` and the goodbye cannot clean with different measures (docs/30, docs/85).
 const int kWipeLines = 40;
 
 void wipe_the_paper() {
-  // **I amb el terminal a sobre, netejar és netejar** (0.190.222): `clear` pujava quaranta línies perquè el prompt no parlava codis i el
-  // paper era l'única manera de fer marxar el que hi havia a dalt. Un terminal que mou el cursor sí que en parla, o sigui que el que es
-  // demana és el que demana qualsevol terminal —`ESC [ 2 J` i el cursor a dalt de tot— i la pantalla queda neta de debò. Sense terminal,
-  // quaranta salts de línia segueixen essent el camí (docs/30, docs/85).
-  // **Netejar amb codis depèn del color i no de l'editor** (0.190.223, i des de la 0.190.226 el color és el commutador): el que ha
-  // d'entendre `ESC [ 2 J` és el que hi ha a l'altre cap de la línia, i qui edita la línia no hi té res a veure. **Quan el filtre treu els
-  // codis, la pantalla no es pot netejar amb ells** —el filtre se'ls menjaria i el `clear` no faria res—, o sigui que el paper puja amb
-  // quaranta salts de línia, que és el que entén tothom (docs/30, docs/50, docs/85).
+  // **And with the terminal on top, cleaning is cleaning** (0.190.222): `clear` pushed forty lines because the prompt did not speak codes and the
+  // paper was the only way to make what was above go away. A terminal that moves the cursor does speak them, that is, what is
+  // asked for is what any terminal asks for —`ESC [ 2 J` and the cursor at the very top— and the screen is really clean. Without a terminal,
+  // forty line jumps are still the way (docs/30, docs/85).
+  // **Cleaning with codes depends on the colour and not on the editor** (0.190.223, and since 0.190.226 the colour is the switch): what has
+  // to understand `ESC [ 2 J` is what is at the other end of the line, and whoever edits the line has nothing to do with it. **When the filter takes the
+  // codes out, the screen cannot be cleaned with them** —the filter would eat them and `clear` would do nothing—, that is, the paper goes up with
+  // forty line jumps, which is what everybody understands (docs/30, docs/50, docs/85).
   if (ansi_here()) {
     out("\033[2J\033[H");
     g_visible = 0;
@@ -450,9 +450,9 @@ void usage_out(const char* text) {
   g_to_error = was;
 }
 
-// **El prompt és el text i prou** (0.190.92): el nom en verd i el `>` en gris eren codis d'escapament, i aquesta casa ja no n'escriu cap.
-// Els bytes de `g_prompt` sempre van ser el text visible —un redibuix compta caràcters i no codis—, o sigui que el que marxa és només el
-// color (docs/30).
+// **The prompt is the text and nothing more** (0.190.92): the name in green and the `>` in grey were escape codes, and this house writes none any more.
+// The bytes of `g_prompt` were always the visible text —a redraw counts characters and not codes—, so what goes away is only the
+// colour (docs/30).
 void write_prompt() { out_bytes(g_prompt, g_prompt_bytes); }
 
 const size_t kWordsBad = static_cast<size_t>(-1);
@@ -498,18 +498,18 @@ bool read_words(const char* argument, char words[][kWordCap], size_t max_words, 
 
 void out_num(uint32_t value);
 
-// **Les respostes d'aquesta casa també es poden llegir** (0.190.238, l'amo: *«fes la sortida de les comandes mes agradable amb colors, format de
-// text, espais, columnes, negretes, subratllats... help podría ser ben bonic de consultar. O stats. mem necessita que arrodonim els valors a
+// **The answers of this house can also be read** (0.190.238, the owner: *«make the output of the commands nicer with colours, text
+// format, spaces, columns, bold, underlining... help could be quite nice to consult. Or stats. mem needs us to round the values to
 // bytes,Kilobytes, Megabytes....»*).
 //
-// **Els codis els porta el codi i qui decideix si surten és la porta única d'escriptura** (`out`): amb `ansi off` el filtre els treu i el que
-// queda és el mateix text, alineat igual, sense color. O sigui que una resposta no ha de tenir dues cares: n'hi ha prou que els codis no
-// comptin com a caràcters —i no compten, perquè el filtre i el terminal els mengen— (docs/30, docs/85).
+// **The codes are carried by the code and who decides whether they come out is the single writing door** (`out`): with `ansi off` the filter takes them out and what
+// is left is the same text, aligned the same, without colour. That is, an answer must not have two faces: it is enough that the codes do not
+// count as characters —and they do not count, because the filter and the terminal eat them— (docs/30, docs/85).
 //
-// **La paleta és la de la casa i no una de nova**: el cian clar (51) del prompt per als títols, el gris del mig del vidre (244) per al que
-// no és el que una persona ha vingut a llegir —unitats, guions, avisos—, el blanc de sempre per als valors, i el verd i el vermell que el
-// registre ja fa servir per a un sí i un no (41 i 196, `log.cpp`). El subratllat és per als títols i prou: una columna subratllada sencera és
-// una regla i la regla ja la fan les columnes (docs/30, docs/50).
+// **The palette is the house's and not a new one**: the light cyan (51) of the prompt for the titles, the grey of the middle of the glass (244) for what
+// is not what a person came to read —units, dashes, warnings—, the usual white for the values, and the green and the red that the
+// log already uses for a yes and a no (41 and 196, `log.cpp`). The underline is for the titles and no more: a whole underlined column is
+// a rule and the rule is already made by the columns (docs/30, docs/50).
 // **A title says what the table below is, and it is one line**: a blank line before it, the words in bold and underlined, and nothing
 // after it. The blank line is there because a table glued to the command that asked for it reads as if the command had answered with a
 // word of its own (docs/30).
@@ -537,8 +537,8 @@ void row(const char* key, const char* value) {
   newline();
 }
 
-// **La meitat d'una fila, quan la part de l'esquerra la dibuixa qui crida**: `mounts` ja ha escrit el camí i el tipus amb el seu color, i el
-// que queda és alinear el número a la columna de sempre. `label` hi va en el color del que la fila és, i buit vol dir que només hi ha valor
+// **Half of a row, when the left part is drawn by the caller**: `mounts` has already written the path and the type with its colour, and what
+// is left is to align the number to the usual column. `label` goes there in the colour of what the row is, and empty means that there is only a value
 // (0.190.238, docs/30).
 void row_inline(const char* label, const char* measure, const char* value) {
   out(kStyleQuiet);
@@ -552,8 +552,8 @@ void row_inline(const char* label, const char* measure, const char* value) {
   out(value);
 }
 
-// **Un camp d'una taula amb la seva amplària** (0.190.289): `%6u` pads on the left and a code of the palette is not a letter, o sigui
-// que el farcit es compta aquí i el text va sol. És el que fa que `ansi off` deixi la taula exactament com era (docs/30).
+// **A field of a table with its width** (0.190.289): `%6u` pads on the left and a code of the palette is not a letter, that is
+// the padding is counted here and the text goes alone. It is what makes `ansi off` leave the table exactly as it was (docs/30).
 void field_left(const char* text, size_t width, const char* style) {
   out(style);
   out(text);
@@ -571,12 +571,12 @@ void field_right(const char* text, size_t width, const char* style) {
 }
 
 // **A number of bytes that a person can read** (0.190.238): bytes below a kilobyte, and one decimal above it —kilobytes, megabytes,
-// gigabytes— because `917504 B` is a number nobody counts and what the eye wants is `896.0 KB`. **La rodonesa és a la unitat que es diu**:
-// el número es parteix en dècimes i s'arrodoneix a la dècima més propera, i el que una persona llegeix és el que hi ha, no el que hi havia
+// gigabytes— because `917504 B` is a number nobody counts and what the eye wants is `896.0 KB`. **The roundness is in the unit that is said**:
+// the number is split into tenths and rounded to the nearest tenth, and what a person reads is what there is, not what there was
 // (docs/30, docs/75).
 //
-// **Sense comes flotants**: `%f` pot no existir en aquest build (`CONFIG_NEWLIB_NANO_FORMAT`) i el càlcul de les dècimes és una divisió
-// entera; un número per a una persona no ha de costar una llibreria de coma flotant (docs/45, docs/75).
+// **Without floating commas**: `%f` may not exist in this build (`CONFIG_NEWLIB_NANO_FORMAT`) and the calculation of the tenths is an integer
+// division; a number for a person must not cost a floating point library (docs/45, docs/75).
 void human_bytes(uint64_t bytes, char* out_text, size_t capacity) {
   const uint64_t kilo = 1024ULL;
   const uint64_t mega = 1024ULL * 1024ULL;
@@ -615,9 +615,9 @@ void out_num(uint32_t value) {
   out(&buf[i]);
 }
 
-// **Quantes lletres es veuen d'un text amb codis** (0.190.231): el prompt pot portar color —i des d'avui el porta també quan l'editor és el
-// d'aquesta casa—, i el dibuix de la línia compta caràcters visibles mentre que el que s'escriu és el text sencer. `filter_ansi` no serveix per
-// a això perquè respecta el commutador: aquí els codis es treuen sempre, que és el que fa el terminal en pintar-los (docs/30, docs/50).
+// **How many letters of a text with codes are seen** (0.190.231): the prompt may carry colour —and since today it carries it too when the editor is
+// this house's—, and the drawing of the line counts visible characters while what is written is the whole text. `filter_ansi` is no good for
+// this because it respects the switch: here the codes are always taken out, which is what the terminal does when it paints them (docs/30, docs/50).
 size_t visible_bytes(const char* text, size_t len) {
   size_t seen = 0;
   size_t at = 0;
@@ -639,13 +639,13 @@ void set_prompt_text(const char* text, bool write) {
   if (len >= sizeof(g_prompt)) len = sizeof(g_prompt) - 1;
   memcpy(g_prompt, text, len);
   g_prompt[len] = '\0';
-  // **Els bytes que s'escriuen i les lletres que es veuen són dos números** (0.190.231): el prompt es desa amb els seus codis —és el que
-  // s'envia a la línia i el que es dona a l'editor— i `g_prompt_len` és el que compta el cursor del dibuix d'aquesta casa (docs/30).
+  // **The bytes that are written and the letters that are seen are two numbers** (0.190.231): the prompt is stored with its codes —it is what
+  // is sent to the line and what is given to the editor— and `g_prompt_len` is what the cursor of this house's drawing counts (docs/30).
   g_prompt_bytes = len;
   g_prompt_len = visible_bytes(g_prompt, len);
-  // **Qui dibuixa el prompt és qui edita la línia** (0.190.222): amb el terminal del cable, el text se li deixa a ell —que el posa amb el
-  // cursor al darrere i amb el color del sistema— i no s'escriu aquí, o n'hi hauria dos i el que escrivís el nucli quedaria a sota de la
-  // línia que s'està editant. Sense terminal, aquesta és la línia de sempre (docs/30, docs/50).
+  // **Who draws the prompt is who edits the line** (0.190.222): with the wire terminal, the text is left to it —which puts it with the
+  // cursor behind it and with the colour of the system— and it is not written here, or there would be two and what the kernel wrote would stay under the
+  // line that is being edited. Without a terminal, this is the usual line (docs/30, docs/50).
   pal::IConsole* console = serial::console();
   if (console != nullptr && console->has_a_line_editor()) {
     console->set_the_prompt(g_prompt);
@@ -657,8 +657,8 @@ void set_prompt_text(const char* text, bool write) {
 }
 
 // **The line is redrawn from the prompt and the cursor is put back where it belongs**, with spaces to wash the old tail and backspaces
-// to reach the cursor: that is the picture the shell has always drawn for a terminal that does not speak ANSI, i des de la 0.190.92 és
-// l'única que dibuixa. The line is short, so a redraw per key is cheaper than keeping a second copy of the screen (docs/30).
+// to reach the cursor: that is the picture the shell has always drawn for a terminal that does not speak ANSI, and since 0.190.92 it is
+// the only one it draws. The line is short, so a redraw per key is cheaper than keeping a second copy of the screen (docs/30).
 void redraw_line() {
   const size_t len = g_editor.length();
   const size_t cursor = g_editor.cursor();
@@ -709,11 +709,11 @@ uint8_t g_help_written = 0;
 // sentence ended in a comma— (found by reading the list, 9/11, docs/30).
 bool g_help_previous = false;
 
-// **La sintaxi d'una comanda, amb les dues coses que una persona ha de saber distingir** (0.190.240, l'amo: *«Decora mes el help, les
-// [opcionals] i les <requereides>»*): el nom en el cian de la casa, **el que s'ha d'escriure** (`<app>`, `<path>`) en blanc i negreta, i **el
-// que es pot afegir** (`[on|off]`, `[<ms>]`) en el gris del mig del vidre. Els claudàtors es llegeixen un a un perquè n'hi ha de niuats
-// —`sessions destroy [<id> [<key>]]`—, i el que mana és el que s'ha obert més a dins: un `<>` dins d'un `[]` és obligatori **si vols
-// l'opció**, i pintar-lo gris com el parèntesi seria dir que es pot no escriure (docs/30).
+// **The syntax of a command, with the two things a person has to be able to tell apart** (0.190.240, the owner: *«Decorate the help more, the
+// [optional] and the <required>»*): the name in the cyan of the house, **what has to be written** (`<app>`, `<path>`) in white and bold, and **what
+// may be added** (`[on|off]`, `[<ms>]`) in the grey of the middle of the glass. The brackets are read one by one because there are nested ones
+// —`sessions destroy [<id> [<key>]]`—, and what rules is what has been opened furthest inside: a `<>` inside a `[]` is required **if you want
+// the option**, and painting it grey like the bracket would be saying that it may not be written (docs/30).
 const char* const kStyleRequired = "\033[1;97m";   // bold bright white: what has to be written
 
 void help_syntax_styled(const char* text, size_t len) {
@@ -755,7 +755,7 @@ void help_syntax_styled(const char* text, size_t len) {
 
 // **One line of the list, or nothing when the person asked for another command.** The syntax goes in bold and in the colour of the
 // system —it is the part a person copies— and the description stays plain, which is what makes a list of ninety lines readable at a
-// glance (0.190.238, l'amo: *«help podría ser ben bonic de consultar»*). The advice lines at the end have no syntax and they go quiet:
+// glance (0.190.238, the owner: *«help could be quite nice to consult»*). The advice lines at the end have no syntax and they go quiet:
 // they are not a command and they do not have to look like one (docs/30).
 void help_line(const char* text, const char* only) {
   const size_t len = help_syntax_len(text);
@@ -786,8 +786,8 @@ void help_continuation(const char* text, const char* only) {
 
 void print_help(const char* only) {
   g_help_written = 0;
-  // **I un títol quan el que s'ha demanat és la llista sencera**: una persona que ha escrit `help` vol saber què hi ha, i el que hi ha és
-  // una taula de comandes amb el nom a l'esquerra i el que fa a la dreta (0.190.238, docs/30).
+  // **And a title when what has been asked for is the whole list**: a person who has written `help` wants to know what there is, and what there is is
+  // a table of commands with the name on the left and what it does on the right (0.190.238, docs/30).
   if (only == nullptr) title("the commands of this shell");
   help_line("  help [command]    this list, or the lines of one command (`?` is the same word)", only);
   help_line("  version           version and board", only);
@@ -811,9 +811,9 @@ void print_help(const char* only) {
   help_continuation("                    poweroff, reboot, charging, sleep, or the path of a file)", only);
   help_line("  screenshot [<path>]  the glass as a picture: .ics (four bits a pixel, the", only);
   help_continuation("                    default) or .png, at /sd/capture.ics with no path)", only);
-  // **El que la comanda té de debò** (0.200.49, i la vuitena forma a la 1.0.12): the line said two shapes of a command that has
-  // eight —`bars`, `bench`, `wave` and `temp` are the measurements of the glass and `flush` the way a picture goes out—, o sigui
-  // que la meitat de la comanda no sortia a l'ajuda (docs/30, docs/50).
+  // **What the command really has** (0.200.49, and the eighth shape in 1.0.12): the line said two shapes of a command that has
+  // eight —`bars`, `bench`, `wave` and `temp` are the measurements of the glass and `flush` the way a picture goes out—, that is
+  // half of the command did not come out in the help (docs/30, docs/50).
   help_line("  panel [edge|box|bus [mhz]]  where a partial paint starts: the edge of the image or the change,", only);
   help_continuation("                    and the bus of the glass; `panel bars` draws the sixteen levels, `panel bench`", only);
   help_continuation("                    measures an area, `panel wave [name]` and `panel vcom [mv]` are the waveform", only);
@@ -839,8 +839,8 @@ void print_help(const char* only) {
   help_continuation("                    and `run <id> -switch ...` gives the app the flags of `app.args.flags`", only);
   help_line("  kill              close the app that is in front of the glass", only);
   help_line("  home              bring the page of the start (cfg home) with no card, and keep the prompt", only);
-  // **La llista, el parell i el punter** (0.200.49): the words said one stored network while the system keeps eight and a
-  // pointer, o sigui que una ajuda que digués el de sempre manaria una persona a buscar una comanda que ja no diu el mateix
+  // **The list, the pair and the pointer** (0.200.49): the words said one stored network while the system keeps eight and a
+  // pointer, that is, a help that said the usual thing would send a person to look for a command that no longer says the same
   // (docs/30).
   help_line("  wifi              the networks of the board, their keys and the one that worked last", only);
   help_line("  wifi scan         the networks the radio sees", only);
@@ -873,9 +873,9 @@ void print_help(const char* only) {
   help_continuation("                    and turning it on starts the radio if it was off", only);
   help_line("  cfg gps on|off    the receiver of the sky, on or off: on, the system reads it and", only);
   help_continuation("                    writes every place to /sd/logs/gps.log with no app asking", only);
-  // **La cua d'una línia que ja no hi és** (0.200.49): this one was the second line of `cfg btmode [keyboard|mouse|both]`, que
-  // va marxar a la 0.191.0 quan la placa va publicar sempre les dues coses. El que quedava era mitja frase solta al bloc del
-  // final —`kept: a mouse makes the glass the pointer of the other one`—, que és una ajuda que diu una comanda que no existeix
+  // **The tail of a line that is no longer there** (0.200.49): this one was the second line of `cfg btmode [keyboard|mouse|both]`, which
+  // went away in 0.191.0 when the board always published both things. What was left was half a loose sentence in the block of the
+  // end —`kept: a mouse makes the glass the pointer of the other one`—, which is a help that says a command that does not exist
   // (docs/30).
   help_line("  load              how busy the processor is, in a word and a percentage", only);
 #if LUNOK_MEMORY_GUARDS
@@ -937,8 +937,8 @@ void print_help(const char* only) {
     newline();
     return;
   }
-  // **I el peu, quan la llista és tota**: quantes comandes hi ha i com es pregunta per una, que és el que una persona que ha arribat fins
-  // aquí necessita saber (0.190.238, docs/30).
+  // **And the foot, when the list is all of it**: how many commands there are and how to ask for one, which is what a person who has come
+  // this far needs to know (0.190.238, docs/30).
   if (only == nullptr) {
     out("\r\n");
     out(kStyleQuiet);
@@ -948,8 +948,8 @@ void print_help(const char* only) {
   }
 }
 
-// **La versió, amb els colors de la casa** (0.190.289): el nom i la xifra són el que una persona ha vingut a llegir (el cian del títol), i
-// la placa és el context (el gris del mig) —el text és exactament el de sempre i `ansi off` el deixa igual (docs/30).
+// **The version, with the colours of the house** (0.190.289): the name and the figure are what a person came to read (the cyan of the title), and
+// the board is the context (the grey of the middle) —the text is exactly the usual one and `ansi off` leaves it the same (docs/30).
 void print_version() {
   out(kStyleKey);
   out("lunokOS ");
@@ -974,8 +974,8 @@ void print_caps() {
   const hal::Caps& caps = platform().caps();
   for (uint32_t i = 0; i < hal::cap_count(); ++i) {
     const bool has = caps.has(static_cast<hal::Capability>(hal::cap_bit(i)));
-    // **El sí i el no amb el color del registre** (0.190.238): el verd i el vermell que `log.cpp` fa servir per a un nivell, o sigui que
-    // una persona el llegeix sense comptar les lletres (docs/30, docs/50).
+    // **The yes and the no with the colour of the log** (0.190.238): the green and the red that `log.cpp` uses for a level, that is
+    // a person reads it without counting the letters (docs/30, docs/50).
     out("  ");
     out(kStyleKey);
     out(hal::cap_name(i));
@@ -990,7 +990,7 @@ void print_caps() {
   }
 }
 
-// **`sessions`: les memòries de sessió que hi ha a la PSRAM ara mateix, i les que només són un fitxer al disc** (0.189.7):
+// **`sessions`: the session memories that are in the PSRAM right now, and the ones that are only a file on the disk** (0.189.7):
 // who holds one, under which key, how many bytes, and **the path of the VFS of the cold copy** —which is the difference
 // between a cache this board has today and a cache it will still have after a restart, and the thing a person needs to see
 // to know that a session was parked— (docs/30, docs/70, docs/75). The rows come from the same table the allocator gives back
@@ -1009,7 +1009,7 @@ bool print_one_session(const session::Entry& row, void* user) {
   ++mine->rows;
   if (row.in_memory) ++mine->in_memory;
   const char* place = row.in_memory ? (row.on_disk ? "memory+disk" : "memory    ") : "disk only  ";
-  // **Les cometes van enganxades al nom** (0.189.16): it was `'%-12s'`, so a key of four letters came out as `'apps        '`
+  // **The quotes are stuck to the name** (0.189.16): it was `'%-12s'`, so a key of four letters came out as `'apps        '`
   // and the column that a person reads was padded inside the quotes; the padding is now outside them.
   char quoted[24];
   snprintf(quoted, sizeof(quoted), "'%s'", row.key);
@@ -1037,7 +1037,7 @@ void print_sessions() {
     out(session::kDoor);
     out("\r\n");
   }
-  // **I quants viuen a la memòria del banc** (0.190.174): two rooms and not one —the PSRAM of the board and the four
+  // **And how many live in the banked memory** (0.190.174): two rooms and not one —the PSRAM of the board and the four
   // megabytes behind the chip's switcher—, and a person looking at a board that is short of memory needs to know which one
   // is full (docs/30, docs/75).
   if (session::banked() > 0) {
@@ -1062,8 +1062,8 @@ void print_mem() {
     // (docs/75, docs/85).
     human_bytes(heap.largest_free_bytes, value, sizeof value);
     row("largest block", value);
-    // **I el que la casa té per donar, amb el que se n'ha menjat algú** (0.192.92, l'amo: *«Estem segurs que estem obtenint la memoria
-    // ocupada real?»*): the three lines above are what is left; this one is what is left **against what there was**, which is the
+    // **And what the house has to give, with what somebody has eaten of it** (0.192.92, the owner: *«Are we sure we are getting the memory
+    // really used?»*): the three lines above are what is left; this one is what is left **against what there was**, which is the
     // question —a board with 158 KB free of 380 is a healthy board and one with 158 KB free of 8 000 was comparing the RAM with the
     // PSRAM (docs/75).
     if (heap.total_bytes > 0) {
@@ -1101,7 +1101,7 @@ void print_mem() {
   } else {
     row("extra memory", "none on this board");
   }
-  // **Els megabytes que el xip té darrere el banc de commutació** (0.190.173): the other half of the
+  // **The megabytes the chip has behind the bank switcher** (0.190.173): the other half of the
   // Paper's and the Koala's 8 MB, which cannot be handed to an app as a pointer —the chip moves them
   // in and out of a window— and for that reason they were not in the line above. `mem himem` proves
   // that they hold what is written there (docs/50, docs/75).
@@ -1114,11 +1114,11 @@ void print_mem() {
     snprintf(value, sizeof value, "%s of window (bank switching)", other);
     row("", value);
   }
-  // **La màquina virtual, si n'hi ha una en aquest moment** (0.192.91, l'amo: *«la comanda mem ha d'incloure el cost de la màquina
-  // virtual lua en aquell moment (si està activa)»*): the interpreter of an app is the biggest single thing this system asks for and
-  // it lives between two turns, o sigui que una taula de memòria que no el compta està dient quin heap queda **sense dir qui se
-  // l'ha menjat**. El número és el del seu assignador, que és el que té el sostre, i `mem lua` el desglossa per casa —RAM del xip i
-  // PSRAM— perquè aquestes dues no són el mateix (0.192.93, docs/20, docs/75).
+  // **The virtual machine, if there is one at this moment** (0.192.91, the owner: *«the mem command has to include the cost of the lua
+  // virtual machine at that moment (if it is active)»*): the interpreter of an app is the biggest single thing this system asks for and
+  // it lives between two turns, that is, a memory table that does not count it is saying which heap is left **without saying who has
+  // eaten it**. The number is the one of its allocator, which is the one that has the ceiling, and `mem lua` breaks it down by house —RAM of the chip and
+  // PSRAM— because these two are not the same (0.192.93, docs/20, docs/75).
   if (luabind::running()) {
     human_bytes(static_cast<uint64_t>(luabind::used_bytes()), value, sizeof value);
     human_bytes(static_cast<uint64_t>(luabind::limit_bytes()), other, sizeof other);
@@ -1145,17 +1145,17 @@ void print_mem() {
   row("event queue", value);
   human_bytes(static_cast<uint64_t>(log_bytes()), value, sizeof value);
   row("log ring", value);
-  // **I el que el filferro s'ha deixat pel camí** (1.0.0): a board whose console is a UART de debò pot abandonar un tros
-  // d'escriptura quan la línia no es mou, i el que una persona ha de poder veure és el número —si no és zero, allò que falta al
-  // port és del sistema i no del terminal, que és la diferència que costa una tarda de buscar— (docs/30, docs/50, docs/75).
+  // **And what the wire has left behind on the way** (1.0.0): a board whose console is a real UART may abandon a piece
+  // of a write when the line does not move, and what a person has to be able to see is the number —if it is not zero, what is missing on the
+  // port is the system's and not the terminal's, which is the difference that costs an afternoon of looking— (docs/30, docs/50, docs/75).
   pal::IConsole* console = serial::console();
   const uint32_t left = (console != nullptr) ? console->the_bytes_left_behind() : 0;
   if (left > 0) {
     snprintf(value, sizeof value, "%u B", static_cast<unsigned>(left));
     row("wire left behind", value);
   }
-  // **I els llibres, en una línia** (0.190.0): `mem blocks` els ensenya un a un; aquí n'hi ha prou de saber que hi són i **què no
-  // hi és**, perquè una llista que no és tota ho ha de dir on es mira (docs/75).
+  // **And the books, in one line** (0.190.0): `mem blocks` shows them one by one; here it is enough to know that they are there and **what is not
+  // there**, because a list that is not all of it has to say so where it is looked at (docs/75).
   if (pal::memory_slots() == 0) {
     row("memory books", "none on this build");
   } else {
@@ -1166,9 +1166,9 @@ void print_mem() {
   }
 }
 
-// **La prova del banc de commutació** (0.190.173): un bloc de 32 KB —la unitat que el banc mapeja— escrit i tornat a
-// llegir a la memòria que queda darrere el commutador del xip, que és la meitat de la PSRAM de la Paper i del Koala que no
-// es pot donar a ningú com un punter. Si el que torna no és el que hi va anar, el que falla és el maquinari i no la comanda
+// **The test of the bank switcher** (0.190.173): a block of 32 KB —the unit the bank maps— written and read
+// back in the memory that is left behind the switcher of the chip, which is the half of the PSRAM of the Paper and of the Koala that
+// cannot be given to anybody as a pointer. If what comes back is not what went there, what fails is the hardware and not the command
 // (docs/30, docs/50, docs/75).
 void print_mem_himem() {
   const hal::ExtraMemory extra = platform().extra_memory();
@@ -1186,23 +1186,23 @@ void print_mem_himem() {
   out(platform().extra_memory_round_trip(hal::kExtraMemoryBlockBytes) ? "yes\r\n" : "no\r\n");
 }
 
-// **`mem lua`: el cost de la màquina virtual, desglossat** (0.192.91, l'amo: *«i mem lua (aquest vull que el facis ara)»*), i **on
-// viu** (0.192.93, l'amo: *«De quin tipus de memoria parla? 384.1Kb es molta... d'on la treu? quina part es dram quina psram quina
-// altres tipus?»*). Cada fila respon una pregunta diferent i cap no és la suma d'una altra:
+// **`mem lua`: the cost of the virtual machine, broken down** (0.192.91, the owner: *«and mem lua (this one I want you to do now)»*), and **where
+// it lives** (0.192.93, the owner: *«What kind of memory is it talking about? 384.1Kb is a lot... where does it get it from? which part is dram which psram which
+// other kinds?»*). Every row answers a different question and none is the sum of another:
 //
-//   · **asked for** és el que el seu assignador ha demanat: la suma dels bytes de cada valor de Lua viu (una cadena, una taula, una
-//     closura, l'estat), que és el número que ha de quadrar amb el sostre;
-//   · **in the board's RAM** i **in the PSRAM** són els mateixos bytes repartits per les dues cases de la placa, amb els trossos de
-//     cadascuna: una màquina de Lua demana **un bloc al PAL per cada valor**, i el PAL en dona de la RAM del xip als petits i de la PSRAM
-//     als grans —i als petits també quan la RAM baixa del seu terra—, o sigui que el repartiment no es pot deduir de la mida;
-//   · **worst** és el pitjor moment (el número que diu si l'app va estar a punt de no cabre) i **how full** el tros del sostre que és ple;
-//   · **outside it** són les memòries de sessió, que viuen fora de l'assignador de l'intèrpret (docs/30, docs/20, docs/75).
+//   · **asked for** is what its allocator has asked for: the sum of the bytes of every live Lua value (a string, a table, a
+//     closure, the state), which is the number that has to square with the ceiling;
+//   · **in the board's RAM** and **in the PSRAM** are the same bytes spread over the two houses of the board, with the pieces of
+//     each one: a Lua machine asks the PAL for **one block per value**, and the PAL gives blocks of the chip's RAM to the small ones and of the PSRAM
+//     to the big ones —and to the small ones too when the RAM goes below its floor—, so the distribution cannot be deduced from the size;
+//   · **worst** is the worst moment (the number that says whether the app was about not to fit) and **how full** the piece of the ceiling that is full;
+//   · **outside it** are the session memories, which live outside the allocator of the interpreter (docs/30, docs/20, docs/75).
 //
-// **No hi ha cap fila del recol·lector** i és a propòsit: `lua_gc(LUA_GCCOUNT)` en aquest Lua torna exactament la mateixa suma
-// (`totalbytes + GCdebt`, que és el que l'assignador ha donat i llevat), o sigui que una fila que la copiï és el mateix número dues
-// vegades amb dos noms. El que no se sabia era a quina casa anava cada tros, i això és el que hi ha ara (0.192.93).
+// **There is no row of the collector** and it is on purpose: `lua_gc(LUA_GCCOUNT)` in this Lua returns exactly the same sum
+// (`totalbytes + GCdebt`, which is what the allocator has given and taken away), so a row that copies it is the same number two
+// times with two names. What was not known was which house each piece went to, and that is what there is now (0.192.93).
 //
-// Sense intèrpret la comanda ho diu en comptes d'escriure zeros, perquè zero bytes i «no hi és» no són el mateix (docs/30).
+// Without an interpreter the command says so instead of writing zeros, because zero bytes and «it is not there» are not the same (docs/30).
 void print_mem_lua() {
   if (!luabind::running()) {
     out("  ");
@@ -1242,8 +1242,8 @@ void print_mem_lua() {
     snprintf(value, sizeof value, "%u%% of the ceiling", used);
     row("how full", value);
   }
-  // **I el que l'intèrpret no compta**: les memòries de sessió que l'app té demanades al nucli, que viuen fora del seu assignador i
-  // són les primeres que es donen quan un bloc no hi cap (docs/30, docs/75).
+  // **And what the interpreter does not count**: the session memories the app has asked the kernel for, which live outside its allocator and
+  // are the first ones given when a block does not fit (docs/30, docs/75).
   if (session::count() > 0) {
     human_bytes(static_cast<uint64_t>(session::bytes_held()), value, sizeof value);
     snprintf(value + strlen(value), sizeof value - strlen(value), " in %u block(s) of session memory",
@@ -1252,16 +1252,16 @@ void print_mem_lua() {
   }
 }
 
-// **Què és un aparell de Bluetooth, pel que ell mateix declara** (0.190.196, l'amo: *«No em crec que no pesqui ni un sol nom! ni identificar
-// el tipus, ni cap info adicional (senyal batería… no sé alguna dada mes)»*). L'anunci porta l'**aparença** —una paraula de setze bits del
-// registre del Bluetooth— i els **serveis** que ofereix, i són la resposta a «què és això» quan l'aparell no diu com es diu. Les taules són
-// curtes a propòsit: el que no hi és no s'inventa (docs/50, docs/85).
-// **Què és aquesta placa, en una frase** (0.190.204, i la mateixa des de la 0.191.0): era la paraula del mode escrita en una frase perquè
-// «on, a both» no ho és; ara el mode no existeix i la frase tampoc no canvia —el que una persona llegeix al prompt és el que la placa és
-// per a l'altre cap, i és sempre el mateix— (docs/30, docs/50).
-// **Els tres serveis, amb el que està apagat també** (0.200.14, l'amo: *«vull un bt dev que digui quins estan actius i quins no»*): the line
-// used to come out only when one of the two was open, o sigui que «no hi és» i «està tancat» es llegien igual i el beacon no hi sortia mai.
-// Ara són tres línies sempre, cada una amb el seu on o el seu off, i la del beacon diu els quatre números amb què és a l'aire (docs/30, docs/50).
+// **What a Bluetooth device is, by what it declares itself** (0.190.196, the owner: *«I don't believe it does not catch a single name! nor identify
+// the type, nor any extra info (battery signal… I don't know some more data)»*). The advertisement carries the **appearance** —a sixteen bit word of the
+// register of Bluetooth— and the **services** it offers, and they are the answer to «what is this» when the device does not say what it is called. The tables are
+// short on purpose: what is not there is not invented (docs/50, docs/85).
+// **What this board is, in one sentence** (0.190.204, and the same since 0.191.0): it was the word of the mode written in a sentence because
+// «on, a both» is not; now the mode does not exist and the sentence does not change either —what a person reads at the prompt is what the board is
+// to the other end, and it is always the same— (docs/30, docs/50).
+// **The three services, with what is off too** (0.200.14, the owner: *«I want a bt dev that says which ones are active and which are not»*): the line
+// used to come out only when one of the two was open, so «it is not there» and «it is closed» read the same and the beacon never came out.
+// Now there are always three lines, each one with its on or its off, and the beacon one says the four numbers it is on the air with (docs/30, docs/50).
 void say_the_bt_services() {
   char line[kPrintCap];
   out("  beacon: ");
@@ -1284,8 +1284,8 @@ void say_the_bt_services() {
   newline();
 }
 
-// **Si els codis d'escapament surten cap a l'altre cap** (0.200.14): what a person chose —`ansi on` or `ansi off`— wins, and when nobody has
-// chosen anything the answer is the probe's, que neix en fals i només s'encén si el terminal ha contestat que entén el cursor i el color
+// **Whether the escape codes go out to the other end** (0.200.14): what a person chose —`ansi on` or `ansi off`— wins, and when nobody has
+// chosen anything the answer is the probe's, which is born false and only turns on if the terminal has answered that it understands the cursor and the colour
 // (docs/30, docs/50, docs/85).
 bool the_codes_go_out() {
   pal::IConsole* console = pal::system().console();
@@ -1295,18 +1295,18 @@ bool the_codes_go_out() {
 }
 
 const char* device_phrase() {
-  // **La paraula del que la placa és diu el que està dient a l'aire** (0.194.0): with the beacon on the device end is not offering a
-  // keyboard, i una línia que digués «a keyboard and a mouse» seria mitja veritat a la inversa de la de la 0.191.0 (docs/30, docs/50).
+  // **The word of what the board is says what it is saying on the air** (0.194.0): with the beacon on the device end is not offering a
+  // keyboard, and a line that said «a keyboard and a mouse» would be half a truth the other way round from the one of 0.191.0 (docs/30, docs/50).
   return bt::beacon_on() ? "a beacon" : "a keyboard and a mouse";
 }
 
-// **L'estat de la ràdio, sencer i amb el que està apagat també** (0.200.14, l'amo: *«els missatges de cfg i bt donen lloc a error... vull un
-// bt dev que digui quins estan actius i quins no»*): the radio, the two ends and the three services, cada un amb el seu on o el seu off,
-// perquè una llista que només ensenya el que està encès deixa el que no hi és com una endevinalla. `bt` i `bt dev` el demanen tots dos
+// **The state of the radio, whole and with what is off too** (0.200.14, the owner: *«the messages of cfg and bt give room for error... I want a
+// bt dev that says which ones are active and which are not»*): the radio, the two ends and the three services, each one with its on or its off,
+// because a list that only shows what is on leaves what is not there as a riddle. `bt` and `bt dev` both ask for it
 // (docs/30, docs/50).
-// **L'estat d'una ràdio que no és un teclat** (0.200.75): in this band Bluetooth is an A2DP source —the board makes the sound and a
-// speaker receives it—, o sigui que el que `bt` ha de dir no és quants reports ha demanat l'altre cap sinó **qui escolta i què
-// sona**. I el costat que no hi és es diu: una comanda que promet un sink que aquest build no porta és pitjor que una que calla
+// **The state of a radio that is not a keyboard** (0.200.75): in this band Bluetooth is an A2DP source —the board makes the sound and a
+// speaker receives it—, so what `bt` has to say is not how many reports the other end has asked for but **who is listening and what
+// is playing**. And the side that is not there is said: a command that promises a sink this build does not carry is worse than one that keeps quiet
 // (docs/30, docs/50).
 void say_the_a2dp_status() {
   char buf[kPrintCap];
@@ -1364,10 +1364,10 @@ void say_the_a2dp_status() {
   newline();
 }
 
-// **Les paraules d'aquesta banda** (0.200.75): the source has its own verbs and they are not the keyboard's, o sigui que es
-// despatxen aquí i no barrejades amb `bt dev` i `bt host` (docs/30, docs/50).
-// **El nom d'una nota, en hertzs** (0.200.77): the same twelve names Lua uses —a letter, an optional `#` or `b`, and the octave—, i el
-// que no és cap nota ho diu i no s'endevina. Una taula de dotze semitons i la fórmula del 440, que és la mateixa de l'app (docs/30).
+// **The words of this band** (0.200.75): the source has its own verbs and they are not the keyboard's, so they are
+// dispatched here and not mixed with `bt dev` and `bt host` (docs/30, docs/50).
+// **The name of a note, in hertz** (0.200.77): the same twelve names Lua uses —a letter, an optional `#` or `b`, and the octave—, and
+// what is not a note says so and is not guessed. A table of twelve semitones and the formula of 440, which is the same one of the app (docs/30).
 bool note_hz(const char* text, uint16_t& out) {
   if (text == nullptr) return false;
   size_t len = strlen(text);
@@ -1403,15 +1403,15 @@ bool note_hz(const char* text, uint16_t& out) {
   return true;
 }
 
-// **`bt play [name] [tempo]`** (0.200.77, l'amo: *«fes una app que toqui Para elisa amb tons»*, i l'app no cap amb la font encesa): the
+// **`bt play [name] [tempo]`** (0.200.77, the owner: *«make an app that plays Für Elise with tones»*, and the app does not fit with the font on): the
 // melody lives in **one file** —`/apps/<name>/res/tune.txt`, one `<note> <sixteenths>` a line— and this command reads it, turns it into
-// steps and hands it to the driver, que la camina la tasca del so. O sigui que el prompt no s'espera vuit segons i l'app `elise`
-// llegeix el mateix fitxer: una sola còpia de la melodia (docs/30, docs/50, docs/75).
+// steps and hands it to the driver, which the sound task walks. So the prompt does not wait eight seconds and the app `elise`
+// reads the same file: a single copy of the melody (docs/30, docs/50, docs/75).
 bool play_a_tune(const char* name, long tempo_percent) {
   static hal::A2dpStep steps[64];
   char path[80];
   snprintf(path, sizeof(path), "/apps/%s/res/tune.txt", name);
-  // **El fitxer sencer en un bloc de la pila del prompt i no del heap**: una melodia és un kilobyte i el que no hi cap ho diu (docs/30).
+  // **The whole file in a block of the prompt's stack and not of the heap**: a melody is a kilobyte and what does not fit says so (docs/30).
   static char text[1536];
   size_t len = 0;
   if (!vfs::read_file(path, text, sizeof(text) - 1, len)) {
@@ -1450,7 +1450,7 @@ bool play_a_tune(const char* name, long tempo_percent) {
     out(" has no note this build can read\r\n");
     return true;
   }
-  // **El que s'ha entès, al registre**: the count and the slot of a sixteenth are what tell a melody that was read wrong from one that
+  // **What has been understood, in the log**: the count and the slot of a sixteenth are what tell a melody that was read wrong from one that
   // could not sound (docs/30, docs/50).
   log_printf(pal::kLogInfo, "SHELL", "the tune of %s: %u note(s), a sixteenth of %u ms", name,
              static_cast<unsigned>(count), static_cast<unsigned>(sixteenth));
@@ -1486,11 +1486,11 @@ bool the_a2dp_words(char words[][kWordCap], size_t count) {
       newline();
       return true;
     }
-    // **El nom és el de la font i no el del teclat** (0.200.75): en aquesta banda el servei del teclat no hi és i el seu nom no
-    // vol dir res; el que veurà l'altaveu és el que la font ha anunciat (docs/30, docs/50).
-    // **I l'avís que aquesta placa necessita** (0.200.77, després de veure-hi `lua: not enough memory`): the source of this band holds
-    // the memory an interpreter needs —measured: 54 KB free with it up and 205 KB at the boot—, o sigui que una font encesa a mà i una
-    // app no hi caben alhora. El que s'ha de fer és deixar que l'app la demani ella mateixa, que és el que fan `speaker`, `tones` i
+    // **The name is the source's and not the keyboard's** (0.200.75): in this band the keyboard service is not there and its name does not
+    // mean anything; what the speaker will see is what the source has announced (docs/30, docs/50).
+    // **And the warning this board needs** (0.200.77, after seeing `lua: not enough memory` in it): the source of this band holds
+    // the memory an interpreter needs —measured: 54 KB free with it up and 205 KB at the boot—, so a source turned on by hand and an
+    // app do not fit at the same time. What has to be done is to let the app ask for it itself, which is what `speaker`, `tones` and
     // `elise` (docs/30, docs/50, docs/75).
     out("bluetooth: the source is up, and it is called ");
     out((a2dp::local_name()[0] != '\0') ? a2dp::local_name() : "(no name)");
@@ -1503,7 +1503,7 @@ bool the_a2dp_words(char words[][kWordCap], size_t count) {
     out("bluetooth: off\r\n");
     return true;
   }
-  // **El costat que aquest build no porta, dit amb el motiu** (0.200.75): a receiver would need the sink half of A2DP, and the
+  // **The side this build does not carry, said with the reason** (0.200.75): a receiver would need the sink half of A2DP, and the
   // sound would go the other way (docs/30, docs/50).
   if (strcmp(words[0], "sink") == 0) {
     out("bluetooth: this build carries the source only: it makes the sound and a speaker receives it\r\n");
@@ -1600,8 +1600,8 @@ bool the_a2dp_words(char words[][kWordCap], size_t count) {
     out("bluetooth: silent\r\n");
     return true;
   }
-  // **`bt volume [0-100]`** (0.200.80): el nivell que hi ha dins les mostres, desat al magatzem com el commutador del Bluetooth. Sense
-  // número contesta el que hi ha, que és el que fa tota porta d'aquesta casa (docs/30, docs/50).
+  // **`bt volume [0-100]`** (0.200.80): the level that is inside the samples, stored in the store like the switch of Bluetooth. Without a
+  // number it answers with what there is, which is what every door of this house does (docs/30, docs/50).
   if (strcmp(words[0], "volume") == 0) {
     if (count > 2) {
       usage_out("usage: bt volume [0-100]\r\n");
@@ -1623,7 +1623,7 @@ bool the_a2dp_words(char words[][kWordCap], size_t count) {
     out(buf);
     return true;
   }
-  // **`bt play [name] [tempo]`** (0.200.77): la melodia del fitxer, que es toca sola i no bloqueja el prompt (docs/30, docs/50).
+  // **`bt play [name] [tempo]`** (0.200.77): the melody of the file, which plays by itself and does not block the prompt (docs/30, docs/50).
   if (strcmp(words[0], "play") == 0) {
     const char* name = (count > 1) ? words[1] : "elise";
     const long tempo = (count > 2) ? strtol(words[2], nullptr, 10) : 0;
@@ -1635,9 +1635,9 @@ bool the_a2dp_words(char words[][kWordCap], size_t count) {
 
 void say_the_bt_status() {
   char buf[kPrintCap];
-  // **Tres línies i prou** (0.190.195, l'amo: *«Podries ser mes clar: bluetooth: on/off, device: on/off, host: on/off»*): the whole
-  // radio first and then each end, que és el que una persona vol saber d'un cop d'ull; el detall de cadascun va darrere de la seva
-  // paraula, i no en una frase que barreja els dos costats (docs/30, docs/50).
+  // **Three lines and no more** (0.190.195, the owner: *«You could be clearer: bluetooth: on/off, device: on/off, host: on/off»*): the whole
+  // radio first and then each end, which is what a person wants to know at a glance; the detail of each one goes behind its
+  // word, and not in a sentence that mixes the two sides (docs/30, docs/50).
   if (!bt::available()) {
     out("bluetooth: this board has no radio\r\n");
     out("  device: off\r\n");
@@ -1647,19 +1647,19 @@ void say_the_bt_status() {
   const bool device = bt::is_on();
   const bool host = bt::host_is_up();
   out(device || host ? "bluetooth: on\r\n" : "bluetooth: off\r\n");
-  // **L'adreça d'aquesta placa, que és la meitat de debò del beacon** (0.200.14, l'amo: *«que la comanda bt mostri la mac del beacon»*): it is the
-  // radio's own address, the one the other side sees in its list and the one the UUID of the beacon ends in, o sigui que amb les dues línies
-  // juntes es pot saber de quina placa és el beacon que algú altre està mirant (docs/30, docs/50).
+  // **The address of this board, which is the real half of the beacon** (0.200.14, the owner: *«may the bt command show the mac of the beacon»*): it is the
+  // radio's own address, the one the other side sees in its list and the one the UUID of the beacon ends in, so with the two lines
+  // together one can know which board the beacon that somebody else is looking at belongs to (docs/30, docs/50).
   out("  address: ");
   out(bt::address_text());
   newline();
   out("  device: ");
   out(device ? "on" : "off");
-  // **Un beacon no s'ofereix a ningú: es diu** (0.194.0): the lines of a link —connected, asked for the reports— do not apply to a
-  // device that does not accept one, i el que una persona vol saber és amb quins números està a l'aire (docs/30, docs/50).
+  // **A beacon is not offered to anybody: it is said** (0.194.0): the lines of a link —connected, asked for the reports— do not apply to a
+  // device that does not accept one, and what a person wants to know is with which numbers it is on the air (docs/30, docs/50).
   if (bt::beacon_on()) {
-    // **Els números són a la línia del beacon i no dues vegades** (0.200.14): the device line says *what* this board is on the air and the
-    // beacon line says with which four numbers, o sigui que repetir-los aquí era dir la meitat de la feina dues vegades (docs/30, docs/50).
+    // **The numbers are on the beacon line and not twice** (0.200.14): the device line says *what* this board is on the air and the
+    // beacon line says with which four numbers, so repeating them here was saying half of the job twice (docs/30, docs/50).
     out(", a beacon\r\n");
     out("  host: ");
     out(host ? "on" : "off");
@@ -1675,15 +1675,15 @@ void say_the_bt_status() {
   if (device) {
     out(", ");
     out(device_phrase());
-    // **Connectat i escoltat són dues coses, i `bt status` només en deia una** (0.190.295, l'amo: *«connecta, pero no sembla enviar les
-    // senyals del mouse»*): a link where the other side has not written the CCCD yet is a link where nothing travels, o sigui que la
-    // línia diu les dues coses —`bt::reports_enabled()` és el mateix número que la pàgina llegeix amb `bt.ready()`— (docs/30, docs/50).
+    // **Connected and listened to are two things, and `bt status` only said one** (0.190.295, the owner: *«it connects, but it does not seem to send the
+    // signals of the mouse»*): a link where the other side has not written the CCCD yet is a link where nothing travels, so the
+    // line says both things —`bt::reports_enabled()` is the same number the page reads with `bt.ready()`— (docs/30, docs/50).
     if (!bt::connected()) {
       out(", offered");
     } else {
       out(", a device is connected");
-      // **I quin dels dos reports** (0.191.0): la placa en publica dos, i l'altre cap pot haver encès un i no l'altre —o sigui que
-      // «ha demanat els reports» es quedava curt i el que una persona vol saber és si el punter té porta (docs/30, docs/50).
+      // **And which of the two reports** (0.191.0): the board publishes two, and the other end may have turned one on and not the other —so
+      // «it asked for the reports» fell short and what a person wants to know is whether the pointer has a door (docs/30, docs/50).
       if (!bt::reports_enabled()) {
       out(" and it has not asked for the reports yet");
       } else if (bt::reports_enabled("keyboard") && bt::reports_enabled("mouse")) {
@@ -1702,7 +1702,7 @@ void say_the_bt_status() {
     out(bt::host_connected() ? ", a keyboard is writing into this console" : ", free (bt host scan)");
   }
   newline();
-  // **Els detalls del que hi ha a l'altre cap**: the lights the host asked for and the mouse that is moving, which are two things a
+  // **The details of what is at the other end**: the lights the host asked for and the mouse that is moving, which are two things a
   // person cannot see any other way (docs/30, docs/50).
   if (host && bt::host_connected()) {
     if (bt::leds() != 0) {
@@ -1762,18 +1762,18 @@ const char* service_name(uint16_t service) {
   }
 }
 
-// **Els llibres de la memòria** (0.190.0, l'amo: *«podríem fer una llista de punter, tamany i qui l'ha demanat?»*): the blocks of the
-// books, **the biggest first**, with the module and the app that asked for each one and the sum per owner —perquè una fuita és un
-// nom i un número i no una xifra sola— (docs/75). The two arrays are of the call and not of the system: the shell runs at the prompt,
+// **The books of the memory** (0.190.0, the owner: *«could we make a list of pointer, size and who asked for it?»*): the blocks of the
+// books, **the biggest first**, with the module and the app that asked for each one and the sum per owner —because a leak is a
+// name and a number and not a figure alone— (docs/75). The two arrays are of the call and not of the system: the shell runs at the prompt,
 // where the stack is the only thing that is free, and a person who wants more runs the command again after freeing something.
 const uint32_t kShownBlocks = 12;
 const uint32_t kShownOwners = 8;
 
-// **`mem stacks`: el forat de cada pila** (0.200.51, l'amo: *«tinc la sensació que hi ha un forat enorme desaprofitat»*). `mem` diu
-// quanta pila queda a la tasca que pregunta, i això no basta per decidir res: the seventeen kilobytes of the turn, the eight of the
+// **`mem stacks`: the hole of each stack** (0.200.51, the owner: *«I have the feeling that there is a huge hole wasted»*). `mem` says
+// how much stack is left in the task that asks, and that is not enough to decide anything: the seventeen kilobytes of the turn, the eight of the
 // line editor and the five that the NimBLE host is given are all holes of a different size, and the one that matters is the one
-// nobody walks in. La taula diu, per a cada tasca, **què se li ha donat i què no ha tocat mai**, i al final el número que respon la
-// pregunta: quants kilobytes s'han donat a piles i quants no s'han fet servir (docs/50, docs/75).
+// nobody walks in. The table says, for every task, **what it has been given and what it has never touched**, and at the end the number that answers the
+// question: how many kilobytes have been given to stacks and how many have not been used (docs/50, docs/75).
 void print_mem_stacks() {
   pal::ISystem::StackRow rows[24] = {};
   const uint8_t count = pal::system().stack_rows(rows, 24);
@@ -1788,8 +1788,8 @@ void print_mem_stacks() {
     return;
   }
   title("the stacks of the tasks");
-  // **El més gras primer**: the row that takes the most bytes is the one a person came to look at, o sigui que la taula es
-  // ordena pel que la tasca **s'ha menjat** i no pel que se li ha donat (docs/30).
+  // **The fattest first**: the row that takes the most bytes is the one a person came to look at, so the table is
+  // sorted by what the task **has eaten** and not by what it has been given (docs/30).
   for (uint8_t i = 1; i < count; ++i) {
     pal::ISystem::StackRow one = rows[i];
     uint8_t j = i;
@@ -1834,8 +1834,8 @@ void print_mem_stacks() {
     snprintf(line, sizeof(line), "%6u B", static_cast<unsigned>(used));
     out(line);
     snprintf(line, sizeof(line), "%7u B", static_cast<unsigned>(one.free_bytes));
-    // **El que no s'ha tocat, en ambre quan és més de la meitat**: a stack that is half empty is the number a person is looking
-    // for, i un número que ho diu amb el color no obliga a dividir de cap (docs/30).
+    // **What has not been touched, in amber when it is more than the half**: a stack that is half empty is the number a person is looking
+    // for, and a number that says it with the colour does not force anybody to divide anything (docs/30).
     out((one.free_bytes * 2u > one.allocated) ? kStyleWarn : kStyleOn);
     out(line);
     out(kStyleOn);
@@ -1855,9 +1855,9 @@ void print_mem_stacks() {
   out(" B never touched\r\n");
 }
 
-// **La taula dels llibres, amb la paleta de la casa** (0.190.289, l'amo: *«la comanda "mem blocks" no te colors»*): the same numbers and
+// **The table of the books, with the palette of the house** (0.190.289, the owner: *«the "mem blocks" command has no colours»*): the same numbers and
 // the same columns as before —`ansi off` leaves every line exactly as it was— with the who of a row in the grey of a subject, the counts in
-// the cyan of what matters and the units in the grey of what nobody came to read. **Els que no hi caben, en ambre**: a row that did not fit
+// the cyan of what matters and the units in the grey of what nobody came to read. **The ones that do not fit, in amber**: a row that did not fit
 // is the number that says the books are losing something (docs/30, docs/75).
 void print_mem_blocks() {
   if (pal::memory_slots() == 0) {
@@ -1891,10 +1891,10 @@ void print_mem_blocks() {
   out(kStyleOn);
   out(" ask(s) did not fit");
   newline();
-  // **I de què són els llibres** (0.192.99, l'amo: *«perqué no veig millora de ram?»* mirant aquesta mateixa taula): un llibre només pot
-  // comptar el que passa per la porta d'aquesta casa (`pal::extra_memory()`); les piles que fa FreeRTOS, el que demana la IDF, el
-  // controlador de la ràdio i el LittleFS van per `pvPortMalloc` i **no hi són**, o sigui que una taula plena de blocs de la PSRAM no diu
-  // res dels kilobytes de la RAM del xip que `mem` compte a `ram in use` (docs/50, docs/75).
+  // **And what the books are of** (0.192.99, the owner: *«why don't I see an improvement in ram?»* looking at this same table): a book can only
+  // count what passes through the door of this house (`pal::extra_memory()`); the stacks FreeRTOS makes, what the IDF asks for, the
+  // radio driver and the LittleFS go through `pvPortMalloc` and **are not there**, so a table full of blocks of the PSRAM does not say
+  // anything about the kilobytes of the chip's RAM that `mem` counts in `ram in use` (docs/50, docs/75).
   out("  ");
   out(kStyleQuiet);
   out("this house's door only: the stacks FreeRTOS makes, the IDF and the radio do not pass through it");
@@ -1953,7 +1953,7 @@ void print_mem_blocks() {
     out(kStyleQuiet);
     out("B");
     out(kStyleOn);
-    // **I de quina memòria és** (0.192.99): the pointer alone does not say it to a person —`0x3c37…` is the extra memory on this chip and
+    // **And which memory it is of** (0.192.99): the pointer alone does not say it to a person —`0x3c37…` is the extra memory on this chip and
     // nothing on another—, and it is the first thing a person reading the table wants to know when the question is where the memory
     // went (docs/50, docs/75).
     const bool in_the_extra = pal::extra_memory().in_the_extra(rows[i].block);
@@ -2000,19 +2000,19 @@ struct PrintApps {
 };
 
 bool print_app(const apps::Entry& entry, void* context) {
-    // **La llista és tot el que hi ha al disc** (1.0.5, l'amo: *«La comanda apps ha de mostrar totes les apps, però senyalant les no
-  // compatibles»*): an app of another board was already listed with the boards it wants, and the one that wants a table or a piece of
-  // hardware this build has not got was **hidden** —que deixava una app al disc d'una persona i cap rastre d'on era—. Ara hi és amb el
-  // seu senyal i el motiu llarg el diu `apps info` (docs/40).
+    // **The list is everything there is on the disk** (1.0.5, the owner: *«The apps command has to show all the apps, but marking the not
+  // compatible ones»*): an app of another board was already listed with the boards it wants, and the one that wants a table or a piece of
+  // hardware this build has not got was **hidden** —which left an app on a person's disk and no trace of where it was—. Now it is there with its
+  // mark and the long reason is said by `apps info` (docs/40).
   PrintApps* print = static_cast<PrintApps*>(context);
   const uint32_t opened = (print != nullptr && print->uses != nullptr) ? usage::count_of(*print->uses, entry.id) : 0;
   if (print != nullptr && print->skip_used && opened > 0) return true;
   const size_t id_len = strlen(entry.id);
   const size_t version_len = strlen(entry.version);
-  // **El nom mana i el que l'envolta és el marc** (0.190.277, l'amo: *«a la comanda apps li falten colors»*): the listing was the
+  // **The name rules and what surrounds it is the frame** (0.190.277, the owner: *«the apps command is missing colours»*): the listing was the
   // only one of this house that printed without the palette —`ls`, `mounts`, `caps` and `help` have had it since the 0.190.238 and
   // this table was left plain—, so the id takes the cyan of a name that matters (the folder of `ls`, the mount of `mounts`), the
-  // version the grey of what nobody came to read, and the title stays the white of a value. **Els codis no compten com a caràcters**:
+  // version the grey of what nobody came to read, and the title stays the white of a value. **The codes do not count as characters**:
   // the padding is the same and `ansi off` leaves this line exactly as it was, letter for letter (docs/30, docs/85).
   out("  ");
   out(kStyleHead);
@@ -2025,7 +2025,7 @@ bool print_app(const apps::Entry& entry, void* context) {
   out(entry.title);
   // **The app of the card says so** (0.87.1): the same id may sit on the flash and on the card, and the two are presented
   // apart —`<id>` and `<id>-SD`— so a person who is trying a version can read which of the two copies each line is
-  // (0.88.20, docs/40, docs/70). **En el gris d'allò que no és el que s'ha vingut a llegir** (0.190.277): it is an aside, not a
+  // (0.88.20, docs/40, docs/70). **In the grey of what is not what one came to read** (0.190.277): it is an aside, not a
   // warning and not a value (docs/30).
   if (entry.on_card) {
     out("  ");
@@ -2033,9 +2033,9 @@ bool print_app(const apps::Entry& entry, void* context) {
     out("[card]");
     out(kStyleOn);
   }
-  // **El senyal, en el ambre de l'avís** (0.190.277, i el mateix per a les tres coses que poden faltar des de la 1.0.5): an app of
+  // **The mark, in the amber of the warning** (0.190.277, and the same for the three things that may be missing since 1.0.5): an app of
   // another board says the boards it wants, and one that is short of a table or of a piece of hardware says which one —`[needs a2dp]`
-  // és el sabor, i la frase sencera («needs the A2DP source, which only the `m5-atom-lite-bluedroid-idf` band carries») és a `apps
+  // is the flavour, and the whole sentence («needs the A2DP source, which only the `m5-atom-lite-bluedroid-idf` band carries») is in `apps
   // info`— (docs/40).
   if (!apps::runs_here(entry)) {
     out("  ");
@@ -2099,8 +2099,8 @@ void print_apps() {
 
   (void)apps::for_each(nullptr, &print_app, &print);
   if (print.printed == 0) {
-    // **Una taula buida ho diu en el gris de la casa** (0.190.277), com el `(nothing here)` d'`ls`: no és un error i no ha de cridar
-    // més que el que hi hauria hagut (docs/30).
+    // **An empty table says so in the grey of the house** (0.190.277), like the `(nothing here)` of `ls`: it is not an error and it must not shout
+    // more than what would have been there (docs/30).
     out("  ");
     out(kStyleQuiet);
     out("no apps");
@@ -2115,10 +2115,10 @@ void print_apps() {
 // partial paint —**the whole height of the page for a cell at the bottom of a launcher**— and it was decided on a night
 // where the panel was never selected again after the splash (0.118.9), so it is a question a person can put to the
 // glass and read in the log: `paint 24,60 108x242` instead of `paint 0,274 168x242` (docs/30, docs/50).
-// **Les vuit formes del `panel` en una línia** (0.200.49, la vuitena a la 1.0.12): the shapes of this command are the measure of
+// **The eight shapes of `panel` in one line** (0.200.49, the eighth in 1.0.12): the shapes of this command are the measure of
 // the glass —the edge of a partial paint, the bus, the sixteen levels, an area benched, the waveform, its bias, the temperature its
-// range is chosen by and the way a picture goes out—, i una ajuda que n'anomena la meitat és una persona que no sap que l'altra
-// meitat hi és (docs/30, docs/50).
+// range is chosen by and the way a picture goes out—, and a help that names half of them is a person who does not know that the other
+// half is there (docs/30, docs/50).
 const char kPanelUsage[] =
     "panel [edge|box] | panel bus [mhz] | panel bars | panel bench | panel wave [name] | panel vcom [mv] | "
     "panel temp [c|auto] | panel flush [rows|burst|2bit]\r\n";
@@ -2137,16 +2137,16 @@ bool command_panel(const char* rest) {
     out("panel: the pixels go out as ");
     out(display::flush_style_name(display::flush_style()));
     out("\r\n");
-    // **Una sola línia d'ús per a tota la comanda** (0.200.49): the two doors of `panel` said two different halves of it —one
-    // without `bars` and `vcom`, the other without `bus` and `flush`—, o sigui que cap de les dues deia com és la comanda
+    // **A single usage line for the whole command** (0.200.49): the two doors of `panel` said two different halves of it —one
+    // without `bars` and `vcom`, the other without `bus` and `flush`—, so neither of the two said how the command is
     // (docs/30).
     out(kPanelUsage);
     return true;
   }
   // **`panel bars`** (0.190.45): the sixteen levels of the glass, drawn as sixteen vertical bars, black on the left and white
-  // on the right. **No és una comanda per a una persona que llegeix un manual: és la mesura** —a panel whose mid greys are
-  // missing looks like a handful of wide bars, i el que diu si el driver, la forma d'ona o la VCOM són on toca és comptar
-  // quants esglaons es veuen— (docs/50, docs/95).
+  // on the right. **It is not a command for a person reading a manual: it is the measure** —a panel whose mid greys are
+  // missing looks like a handful of wide bars, and what says whether the driver, the waveform or the VCOM are where they belong is counting
+  // how many steps are seen— (docs/50, docs/95).
   if (strcmp(both[0], "bars") == 0) {
     hal::ISurface* glass = display::surface();
     if (glass == nullptr) {
@@ -2167,11 +2167,11 @@ bool command_panel(const char* rest) {
     out("panel: sixteen bars, black on the left\r\n");
     return true;
   }
-  // **`panel wave`** (0.190.134 → 0.190.136, l'amo: *«pots canviar `epdiy_ED047TC2.h` i si provem la C1? Els colors a la C2 no semblen
-  // correctes del tot... els 2,4 i 8 colors es veuen bé, pero els 16 no tant»*, i després *«podries afegir tots els waveforms?»* i *«que al
-  // posar "panel wave" digui l'actual i doni la llista»*). Sense argument diu quina es fa servir i **llista les vuit que el build porta**, amb
-  // els modes i els rangs de temperatura de cada taula; amb un nom la canvia. El que decideix quina es fa servir és un punter de l'estat
-  // d'epdiy, o sigui que el canvi és en calent i la pintada següent consulta la taula nova (docs/50, docs/95).
+  // **`panel wave`** (0.190.134 → 0.190.136, the owner: *«can you change `epdiy_ED047TC2.h` and we try the C1? The colours in the C2 do not seem
+  // quite right... the 2, 4 and 8 colours look fine, but the 16 not so much»*, and then *«could you add all the waveforms?»* and *«that on
+  // putting "panel wave" it says the current one and gives the list»*). With no argument it says which one is used and **lists the eight the build carries**, with
+  // the modes and the temperature ranges of each table; with a name it changes it. What decides which one is used is a pointer of the state
+  // of epdiy, so the change is hot and the next paint consults the new table (docs/50, docs/95).
   if (strcmp(both[0], "wave") == 0) {
     if (many < 2) {
       out("panel: the waveform is ");
@@ -2200,22 +2200,22 @@ bool command_panel(const char* rest) {
     out("\r\n");
     return true;
   }
-  // **`panel temp [c|auto]`** (1.0.12, l'amo: *«el rang de temperatura es manual?»*): la taula del panell té set rangs de tres
-  // graus i epdiy en tria un a **cada pintada**, però la placa que li donàvem contestava sempre vint graus; ara contesta el termòmetre
-  // del xip. Aquest número és el que decideix quin rang es pinta, i el que una persona pot fer amb aquesta comanda és **posar-lo a
-  // mà** per comparar dos rangs a la mateixa imatge i tornar-lo al xip amb `auto` (docs/30, docs/50, docs/95).
+  // **`panel temp [c|auto]`** (1.0.12, the owner: *«is the temperature range manual?»*): the panel's table has seven ranges of three
+  // degrees and epdiy chooses one at **every paint**, but the board we gave it always answered twenty degrees; now the thermometer
+  // of the chip answers. This number is what decides which range is painted, and what a person can do with this command is **put it
+  // by hand** to compare two ranges on the same picture and give it back to the chip with `auto` (docs/30, docs/50, docs/95).
   if (strcmp(both[0], "temp") == 0) {
-    // **Una placa sense vidre no té cap rang a triar** (1.0.12): the five boards without a panel answer `panel` with
-    // a sentence and not with a zero, o sigui que aquesta forma de la comanda fa el mateix abans de dir cap número
+    // **A board without glass has no range to choose** (1.0.12): the five boards without a panel answer `panel` with
+    // a sentence and not with a zero, so this shape of the command does the same before saying any number
     // (docs/30, docs/50).
     if (!display::available()) {
       out("panel: no glass on this board\r\n");
       return true;
     }
     if (many < 2) {
-      // **D'on surt el número, dit sencer** (1.0.12): three answers and not two —the chip's thermometer, a number a person held, or
-      // the constant the board has always given—, perquè qui llegeix el prompt ha de saber si el que hi ha és un mesurament o un
-      // número que no ha mesurat ningú (docs/30, docs/50).
+      // **Where the number comes from, said whole** (1.0.12): three answers and not two —the chip's thermometer, a number a person held, or
+      // the constant the board has always given—, because whoever reads the prompt has to know whether what is there is a measurement or a
+      // number nobody has measured (docs/30, docs/50).
       const char* from = display::temperature_is_held() ? "a number a person held, `panel temp auto` gives it back"
                            : display::temperature_is_measured() ? "the chip's own thermometer"
                                                                 : "the board's own number, which measures nothing";
@@ -2236,7 +2236,7 @@ bool command_panel(const char* rest) {
       return true;
     }
     const int celsius = atoi(both[1]);
-    // **Els límits són els del xip i no els de la taula**: a number a person holds may be outside the seven ranges on purpose —to see
+    // **The limits are the chip's and not the table's**: a number a person holds may be outside the seven ranges on purpose —to see
     // what epdiy does when no range covers it—, but ‑40 and 85 are where the sensor of this chip stops meaning anything (docs/50).
     if (celsius < -40 || celsius > 85) {
       out("panel: a temperature is between -40 and 85 C\r\n");
@@ -2251,19 +2251,19 @@ bool command_panel(const char* rest) {
     out(said);
     return true;
   }
-  // **`panel bench`** (0.190.123, l'amo: *«Vull que facis possible això dels 60hz»*). Tres qualitats i tres àrees, i el que costa cada una de debò:
-  // el que triga una pintada d'aquest panell és **l'àrea i el mode** —la forma d'ona d'aquest vidre té vint-i-dues fases pel `du` i trenta-vuit pel
-  // `gc16`— o sigui que el número que decideix si una animació és possible és aquest, i no un de memòria. La pintada de mesura **gira l'àrea** perquè
-  // epdiy hi vegi un canvi de debò i la gira un nombre parell de vegades, o sigui que la imatge acaba on era; el primer cop es descarta perquè no és el
-  // règim, i es dona la mitjana de tres. L'últim número és el sostre d'imatges per segon que aquell mode permet a aquella àrea (docs/50, docs/95).
+  // **`panel bench`** (0.190.123, the owner: *«I want you to make that 60hz thing possible»*). Three qualities and three areas, and what each one really costs:
+  // what a paint of this panel takes is **the area and the mode** —the waveform of this glass has twenty-two phases for `du` and thirty-eight for
+  // `gc16`— so the number that decides whether an animation is possible is this one, and not one of memory. The measuring paint **turns the area** so that
+  // epdiy sees a real change in it and it turns it an even number of times, so the picture ends where it was; the first time is discarded because it is not the
+  // steady state, and the mean of three is given. The last number is the ceiling of pictures per second that mode allows at that area (docs/50, docs/95).
   if (strcmp(both[0], "bench") == 0) {
     hal::ISurface* glass = display::surface();
     if (glass == nullptr) {
       out("panel: this board has no glass\r\n");
       return true;
     }
-    // **Les mides del vidre i no les de la pàgina** (0.190.124): the page of this glass is 540×960 and the glass is 960×540, o sigui que preguntar-ho
-    // amb `width()` demanava una àrea que no hi cap i la pàgina sencera es descartava en silenci —que és el que va passar la primera vegada— (docs/50).
+    // **The sizes of the glass and not the ones of the page** (0.190.124): the page of this glass is 540×960 and the glass is 960×540, so asking for it
+    // with `width()` asked for an area that does not fit and the whole page was discarded in silence —which is what happened the first time— (docs/50).
     const uint16_t wide = glass->glass_width();
     const uint16_t tall = glass->glass_height();
     struct Shape {
@@ -2273,7 +2273,7 @@ bool command_panel(const char* rest) {
       uint16_t w;
       uint16_t h;
     };
-    // **Les tres àrees que aquesta casa pinta de debò**: la pàgina sencera, la franja de la barra i una cel·la del llançador amb el seu nom (docs/50).
+    // **The three areas this house really paints**: the whole page, the strip of the bar and a cell of the launcher with its name (docs/50).
     const Shape shapes[3] = {
         {"the whole page", 0, 0, wide, tall},
         {"a strip of 48 rows", 0, 0, wide, static_cast<uint16_t>((tall > 48) ? 48 : tall)},
@@ -2287,10 +2287,10 @@ bool command_panel(const char* rest) {
                static_cast<unsigned>(display::bus_mhz()));
       out(said);
     }
-    // **I el processador al cim mentre dura** (0.190.138, el registre de l'amo: `error flag is set: 400` i `line buffer underrun occurred!`): the
-    // render of epdiy prepares the lines in two tasks while the DMA eats them, o sigui que **necessita el processador sencer**: a vuitanta
-    // megahertz les cues s'esgoten i la pintada surt a mitges. El nucli ja ho demana quan pinta una pàgina; una comanda que pinta trenta-sis cops
-    // sense passar pel nucli ho ha de demanar ella (docs/50, docs/95).
+    // **And the processor at the top while it lasts** (0.190.138, the owner's log: `error flag is set: 400` and `line buffer underrun occurred!`): the
+    // render of epdiy prepares the lines in two tasks while the DMA eats them, so it **needs the whole processor**: at eighty
+    // megahertz the queues run out and the paint comes out half done. The kernel already asks for it when it paints a page; a command that paints thirty-six times
+    // without going through the kernel has to ask for it itself (docs/50, docs/95).
     power::hold_cpu(power::kBusyMhz, 0, "a bench of the panel");
     bool any = false;
     for (const hal::UpdateMode mode : modes) {
@@ -2299,8 +2299,8 @@ bool command_panel(const char* rest) {
         uint32_t least = 0xFFFFFFFFu;
         uint32_t total = 0;
         bool took = true;
-        // **Un nombre parell de pintades deixa el vidre com era** (0.190.124): cada crida gira l'àrea i la següent la desgira —és el seu propi
-        // desfer—, o sigui que una de més i la imatge que mira la persona es queda girada fins que una altra cosa la repinta (docs/50).
+        // **An even number of paints leaves the glass as it was** (0.190.124): every call turns the area and the next one turns it back —it is its own
+        // undo—, so one too many and the picture the person is looking at stays turned until something else repaints it (docs/50).
         int calls = 0;
         int measures = 0;
         for (int turn = 0; turn < 4; ++turn) {
@@ -2360,9 +2360,9 @@ bool command_panel(const char* rest) {
     return true;
   }
   // **`panel gate <us>`** (0.190.57): the time the gate of a line is open, which is what cuts the road from white to black into
-  // steps and therefore decides how many greys the glass separates. **Es demana en microsegons i s'admet la coma** (`panel gate
-  // 0.9`) perquè el pas d'aquest vidre és més fi que un microsegon; endins es compta en nanosegons. Canviar-ho és una pintada de
-  // prova, i un flaish per valor és una sessió per valor (docs/50, docs/95).
+  // steps and therefore decides how many greys the glass separates. **It is asked in microseconds and the comma is allowed** (`panel gate
+  // 0.9`) because the step of this glass is finer than a microsecond; inside it is counted in nanoseconds. Changing it is a test
+  // paint, and a flash per value is a session per value (docs/50, docs/95).
   if (strcmp(both[0], "gate") == 0) {
     if (many < 2) {
       if (display::gate_ns() == 0) {
@@ -2395,8 +2395,8 @@ bool command_panel(const char* rest) {
     return true;
   }
   // **`panel vcom [mv]`** (0.190.60): the common voltage of the ink in millivolts, which is the only electrical number a driver can
-  // turn and the one the factory firmware lets a person calibrate. Un valor heretat d'una altra unitat és una pàgina cremada: si la
-  // tinta satura de seguida, aquest és el número que s'ha de moure (docs/50, docs/95).
+  // turn and the one the factory firmware lets a person calibrate. A value inherited from another unit is a burnt page: if the
+  // ink saturates at once, this is the number that has to be moved (docs/50, docs/95).
   if (strcmp(both[0], "vcom") == 0) {
     if (many < 2) {
       if (display::vcom_mv() == 0) {
@@ -2455,12 +2455,12 @@ bool command_panel(const char* rest) {
   return true;
 }
 
-// **`screenshot [<path>]`**: la pantalla, desada com una foto (0.192.59, l'amo: *«Una comanda per fer captura de la pantalla i escollir
-// format de sortida (per defecte ics) "screenshoot /sd/capture.ics"»*). **El format el diu l'extensió**: `.ics` —quatre bits per píxel,
-// el fitxer més barat que aquest sistema té i el que ell mateix llegeix com qualsevol foto— i `.png`, que és el que obre qualsevol
-// programa; un camí sense extensió és un `ICS1` i la comanda diu el nom que ha escrit. **Sense camí va a `/sd/capture.ics`**, que és
-// on una targeta el fa trobar des de qualsevol ordinador. Els píxels es llegeixen del vidre una fila a la vegada i no passen per cap
-// bloc de dos-cents seixanta kilobytes (docs/30, docs/50, docs/70).
+// **`screenshot [<path>]`**: the screen, saved as a picture (0.192.59, the owner: *«A command to take a capture of the screen and choose
+// output format (ics by default) "screenshoot /sd/capture.ics"»*). **The format is said by the extension**: `.ics` —four bits per pixel,
+// the cheapest file this system has and the one it reads itself like any picture— and `.png`, which is what any program
+// opens; a path with no extension is an `ICS1` and the command says the name it has written. **With no path it goes to `/sd/capture.ics`**, which is
+// where a card makes it findable from any computer. The pixels are read from the glass one row at a time and do not go through any
+// block of two hundred and sixty kilobytes (docs/30, docs/50, docs/70).
 bool command_screenshot(const char* rest) {
   char words[1][kWordCap];
   size_t count = 0;
@@ -2576,7 +2576,7 @@ void print_mounts() {
     out(kind);
     spaces((strlen(kind) < 10) ? (10 - strlen(kind)) : 1);
     out(kStyleOn);
-    // **Escrivible o no, amb el color del registre**: `rw` verd i `ro` vermell, perquè és el que una persona mira abans de desar-hi res
+    // **Writable or not, with the colour of the log**: `rw` green and `ro` red, because it is what a person looks at before saving anything there
     // (0.190.238, docs/70).
     const bool writable = vfs::mount_writable(i);
     out(writable ? kStyleYes : kStyleNo);
@@ -2587,8 +2587,8 @@ void print_mounts() {
     uint64_t total = 0;
     uint64_t free_bytes = 0;
     if (vfs::space(path, total, free_bytes)) {
-      // **Els bytes que es poden llegir** (0.190.238): `free 11.9 MB of 15.8 MB` és el que el codi ja feia a mà per sobre del megabyte i
-      // ara ho fa per a les tres unitats, també per a una targeta de setze gigabytes, que en bytes és un número que ningú compta
+      // **The bytes that can be read** (0.190.238): `free 11.9 MB of 15.8 MB` is what the code already did by hand above the megabyte and
+      // now it does it for the three units, also for a card of sixteen gigabytes, which in bytes is a number nobody counts
       // (docs/70).
       char free_text[24];
       human_bytes(free_bytes, free_text, sizeof free_text);
@@ -2620,10 +2620,10 @@ void print_mounts() {
 
 class ListPrinter : public hal::ListSink {
  public:
-  // **A name is the answer and the rest is the frame round it** (0.190.240, l'amo: *«ls està igual, li cal una mica d'estil»*): el tipus i la
-  // mida en el gris del mig del vidre, **el nom d'una carpeta en el cian de la casa i el d'un fitxer en el blanc de sempre**, i la mida en les
-  // unitats que es llegeixen (`1.4 KB` i no `1433`). És el primer ús del color que hi ha —un nom que mana sobre el que l'envolta— i el
-  // comentari de sempre ja ho deia; el que faltava era fer-ho (docs/30, docs/85).
+  // **A name is the answer and the rest is the frame round it** (0.190.240, the owner: *«ls is the same, it needs a bit of style»*): the type and the
+  // size in the grey of the middle of the glass, **the name of a folder in the cyan of the house and the one of a file in the usual white**, and the size in the
+  // units that are read (`1.4 KB` and not `1433`). It is the first use of colour there is —a name that rules over what surrounds it— and the
+  // usual comment already said it; what was missing was doing it (docs/30, docs/85).
   bool on_entry(const hal::ListEntry& entry) override {
     const bool folder = (entry.type == hal::NodeType::kDir);
     char size[24];
@@ -2646,7 +2646,7 @@ class ListPrinter : public hal::ListSink {
     return true;
   }
 
-  // **I quantes coses hi ha**, que és el que una persona compta quan la llista és llarga i el que li diu si la carpeta és buida (docs/30).
+  // **And how many things there are**, which is what a person counts when the list is long and what tells them whether the folder is empty (docs/30).
   void summary() {
     out("  ");
     out(kStyleQuiet);
@@ -2752,8 +2752,8 @@ void list_at(const char* path) {
     printer.on_entry(one);
     return;
   }
-  // **El camí, a dalt, i quantes coses hi ha, a baix** (0.190.240): una llista de trenta noms sense dir de quina carpeta són és una llista
-  // que una persona ha de reconstruir de memòria, i una carpeta buida i una carpeta que no s'ha pogut llegir es veuen igual (docs/30, docs/70).
+  // **The path, at the top, and how many things there are, at the bottom** (0.190.240): a list of thirty names without saying which folder they are of is a list
+  // that a person has to rebuild from memory, and an empty folder and a folder that could not be read look the same (docs/30, docs/70).
   title(path);
   ListPrinter printer;
   if (!vfs::list(path, printer)) {
@@ -2843,15 +2843,15 @@ bool print_file(const char* path) {
   return true;
 }
 
-// **Un fitxer pel cable, amb el port cedit** (0.192.61, l'amo: *«Crea una subcomanda a serial anomenada "send" "serial [send]
-// [/path/filename]" que permeti enviar un arxiu per port serie, usant el bloqueig de serial per evitar soroll.»*). El bloqueig és
-// el que fa la feina: mentre el port és cedit el sistema **no hi escriu res** —ni el prompt, ni el mirall del registre, ni la
-// taula d'una comanda—, o sigui que el que arriba a l'altre cap del cable és el fitxer i prou (docs/30, docs/50).
+// **A file over the wire, with the port handed over** (0.192.61, the owner: *«Create a subcommand in serial called "send" "serial [send]
+// [/path/filename]" that allows sending a file over the serial port, using the serial lock to avoid noise.»*). The lock is
+// what does the work: while the port is handed over the system **writes nothing into it** —not the prompt, not the log mirror, not the
+// table of a command—, so what reaches the other end of the cable is the file and nothing more (docs/30, docs/50).
 //
-// **I els bytes hi van sense el filtre dels codis** (0.192.61): `out_bytes` treu les seqüències d'escapament perquè qui escriu
-// una pàgina vol dir un color, i un fitxer no és una pàgina —un binari amb un `0x1b` a dins arribaria canviat i ni el tamany
-// quadraría—. Per això aquest camí agafa la consola del PAL directament; el que aquesta comanda **diu** sí que passa per `out`,
-// que és el que fa que una sessió del Shell llegeixi la resposta a la seva pàgina.
+// **And the bytes go in without the filter of the codes** (0.192.61): `out_bytes` strips the escape sequences because whoever writes
+// a page means a colour, and a file is not a page —a binary with a `0x1b` inside would arrive changed and not even the size
+// would match—. That is why this path takes the PAL console directly; what this command **says** does go through `out`,
+// which is what makes a session of the Shell read the answer on its page.
 const size_t kSendCap = 1024;
 
 bool send_file_to_the_wire(const char* path) {
@@ -2877,8 +2877,8 @@ bool send_file_to_the_wire(const char* path) {
     newline();
     return false;
   }
-  // **El fitxer s'obre abans de demanar el port** (0.192.61): un bloqueig que envolta un fitxer que no es pot llegir és un
-  // silenci per a res, i la persona es quedaria amb el port cedit i sense saber per què.
+  // **The file is opened before asking for the port** (0.192.61): a lock that wraps a file that cannot be read is a
+  // silence for nothing, and the person would be left with the port handed over and without knowing why.
   hal::FileSlot slot;
   StorageReadClock clock(storage);
   clock.begin();
@@ -2899,9 +2899,9 @@ bool send_file_to_the_wire(const char* path) {
     clock.end();
     return false;
   }
-  // **I si el port és d'una app, el fitxer no hi passa** (0.192.61): dues coses escrivint al mateix cable és exactament el que
-  // el bloqueig existeix per evitar, o sigui que es diu de qui és i no s'hi envia res. Si qui el té és **la persona** (`serial
-  // claim`), el bloqueig ja hi és: s'aprofita i no es torna en acabar, perquè no era d'aquesta comanda.
+  // **And if the port belongs to an app, the file does not go through it** (0.192.61): two things writing to the same cable is exactly what
+  // the lock exists to prevent, so it is said whose it is and nothing is sent there. If the one holding it is **the person** (`serial
+  // claim`), the lock is already there: it is used and it is not returned at the end, because it was not this command's.
   const bool already = serial::claimed();
   if (already && strcmp(serial::owner(), kPromptOwner) != 0) {
     error_out("serial: the port is ");
@@ -2929,9 +2929,9 @@ bool send_file_to_the_wire(const char* path) {
     const int32_t got = storage->read(slot, buf, static_cast<uint32_t>(sizeof(buf)));
     clock.end();
     if (got <= 0) break;
-    // **Un tros que la línia no s'emporta sencer es torna a demanar** (0.192.61): a 115 200 bauds el que hi ha a la cua del
-    // xip és més petit que la finestra, i donar la transferència per bona quan el `write` torna curt és un fitxer tallat que
-    // ningú veu fins que l'altre cap l'obre.
+    // **A chunk the line does not take whole is asked for again** (0.192.61): at 115 200 bauds what is in the queue of the
+    // chip is smaller than the window, and taking the transfer as good when the `write` returns short is a cut file that
+    // nobody sees until the other end opens it.
     size_t at = 0;
     while (at < static_cast<size_t>(got)) {
       const size_t went = wire->write(buf + at, static_cast<size_t>(got) - at);
@@ -2943,9 +2943,9 @@ bool send_file_to_the_wire(const char* path) {
     }
     total += static_cast<uint32_t>(at);
     if (stuck || at < static_cast<size_t>(got)) break;
-    // **I es pot aturar**: un fitxer d'un mega a 115 200 bauds són dos minuts, i la tecla que atura el registre en directe
-    // (`log follow`) és la mateixa que atura això —Control+C—; el que arribi mentres no sigui això es descarta, que és el preu
-    // de mirar-hi (docs/30).
+    // **And it can be stopped**: a file of one mega at 115 200 bauds is two minutes, and the key that stops the live log
+    // (`log follow`) is the same one that stops this —Control+C—; whatever arrives meanwhile that is not this is dropped, which is the price
+    // of looking into it (docs/30).
     char key = 0;
     if (wire->read(&key, 1) > 0 && key == 0x03) {
       aborted = true;
@@ -2955,18 +2955,18 @@ bool send_file_to_the_wire(const char* path) {
   clock.begin();
   storage->close(slot);
   clock.end();
-  // **El que queda a dins del port s'empeny abans de tornar-lo** (0.192.61): una línia sèrie guarda bytes en vol després del
-  // `write`, o sigui que tornar el port abans del `flush` faria que la cua del registre i la del sistema s'hi barregessin.
+  // **What is left inside the port is pushed before returning it** (0.192.61): a serial line keeps bytes in flight after the
+  // `write`, so returning the port before the `flush` would make the queue of the log and the queue of the system mix.
   wire->flush();
   if (!already) (void)serial::release("the file went out");
   const uint32_t took = pal::system().millis() - started;
 
-  // **I el que ha passat s'escriu quan el port ja no és cedit**: mentres ho era, `out` no tenia on escriure. Si el port era de la
-  // persona i encara és seu, la resposta no arriba al cable —el silenci és el contracte de `serial claim`— i la línia del
-  // registre és l'única que ho diu, i es llegeix amb `serial release` i un `log` al darrere (docs/30, docs/50).
-  // **Els dos números, amb el tipus que el `printf` demana** (0.192.97): en aquesta eina `uint32_t` és `unsigned long`, i un `%u` amb un
-  // `unsigned long` és un avís que la placa escup a cada compilació; el que mana el tipus de debò és el `static_cast`, i és el que fa la
-  // resta del fitxer (docs/80, docs/95).
+  // **And what happened is written when the port is no longer handed over**: while it was, `out` had nowhere to write. If the port was the
+  // person's and it is still theirs, the answer does not reach the cable —the silence is the contract of `serial claim`— and the line of the
+  // log is the only one that says it, and it is read with `serial release` and a `log` behind it (docs/30, docs/50).
+  // **The two numbers, with the type the `printf` asks for** (0.192.97): in this tool `uint32_t` is `unsigned long`, and a `%u` with an
+  // `unsigned long` is a warning the board spits out on every build; what rules the true type is the `static_cast`, and that is what the
+  // rest of the file does (docs/80, docs/95).
   log_printf(aborted ? pal::kLogWarn : pal::kLogInfo, "SERIAL", "sent %u B of %s to the wire in %u ms%s",
              static_cast<unsigned>(total), path, static_cast<unsigned>(took),
              aborted ? " (stopped with Control+C)" : (stuck ? " (the port took nothing more)" : ""));
@@ -3142,18 +3142,18 @@ bool hexdump_file(const char* path) {
 }
 
 
-// ---------------------------------------------------------------- mkdir, cp, mv: traginar fitxers (0.197.3)
+// ---------------------------------------------------------------- mkdir, cp, mv: carrying files around (0.197.3)
 
-// **Tres comandes i una sola mena de feina** (l'amo: *«implementa "mv" i "cp" a la shell per poder traginar arxius»*, i tot
-// seguit *«i el mkdir»*): fins avui el prompt sabia llegir —`cat`, `hexdump`, `ls`— i no sabia moure res, o sigui que canviar un
-// fitxer de carpeta demanava una app o el cable. **Els permisos són els de sempre i no uns altres** (docs/70): es llegeix d'on
-// es pot llegir —el racó d'una altra app no— i s'escriu només on el disc és escrivible, que és el que `vfs::is_writable`
-// pregunta amb el camí de debò i no amb l'àlies.
+// **Three commands and a single kind of work** (the owner: *«implement "mv" and "cp" in the shell to be able to carry files around»*, and right
+// after *«and the mkdir»*): until today the prompt knew how to read —`cat`, `hexdump`, `ls`— and did not know how to move anything, so changing a
+// file from one folder demanded an app or the cable. **The permissions are the usual ones and not some others** (docs/70): it is read from where
+// it can be read —another app's corner, no— and it is written only where the disk is writable, which is what `vfs::is_writable`
+// asks with the real path and not with the alias.
 
 namespace {
 
-// Una finestra i prou: un fitxer d'aquest sistema pot ser un epub de dos megabytes, i una còpia que els demanés tots seria una
-// còpia que falla a la placa que els ha de desar.
+// One window and no more: a file of this system can be an epub of two megabytes, and a copy that asked for all of them would be a
+// copy that fails on the board that has to store them.
 const size_t kCopyWindow = 512;
 
 struct Copied {
@@ -3162,7 +3162,7 @@ struct Copied {
   uint32_t bytes = 0;
 };
 
-// **Una peça més a un camí**, i sense doble barra quan el camí ja en porta una.
+// **One more piece onto a path**, and without a double slash when the path already carries one.
 bool join_a_name(const char* dir, const char* name, char* out, size_t cap) {
   const size_t used = strlen(dir);
   const bool slash = (used > 0 && dir[used - 1] == '/');
@@ -3170,7 +3170,7 @@ bool join_a_name(const char* dir, const char* name, char* out, size_t cap) {
   return written > 0 && static_cast<size_t>(written) < cap;
 }
 
-// L'última peça d'un camí: el nom que una còpia s'emporta quan el destí és una carpeta.
+// The last piece of a path: the name a copy takes with it when the destination is a folder.
 const char* the_last_name(const char* path) {
   const char* base = path;
   for (const char* at = path; *at != '\0'; ++at) {
@@ -3179,8 +3179,8 @@ const char* the_last_name(const char* path) {
   return base;
 }
 
-// **Una còpia és una lectura i una escriptura**, i mitja còpia no es queda: el destí s'esborra quan la lectura o l'escriptura
-// fallen. La carpeta del destí es fa com la fa una escriptura, o sigui que `cp /sd/x /sd/a/b/c` és una comanda i no tres
+// **A copy is a read and a write**, and half a copy is not left behind: the destination is erased when the read or the write
+// fails. The folder of the destination is made the way a write makes it, so `cp /sd/x /sd/a/b/c` is one command and not three
 // (docs/70).
 bool copy_a_file(const char* from, const char* to, uint32_t& bytes) {
   bytes = 0;
@@ -3225,8 +3225,8 @@ bool copy_a_file(const char* from, const char* to, uint32_t& bytes) {
 
 bool copy_a_tree(const char* from, const char* to, Copied& done);
 
-// **Una carpeta és la mateixa còpia, camí a dins**: les carpetes es fan abans que els fitxers que hi van i un nom que no hi cap
-// atura el camí sencer en lloc de deixar mitja carpeta feta, que és el que una persona no pot desfer mirant el disc.
+// **A folder is the same copy, path inside**: folders are made before the files that go in them and a name that does not fit
+// stops the whole path instead of leaving half a folder done, which is what a person cannot undo by looking at the disk.
 class CopySink : public hal::ListSink {
  public:
   CopySink(const char* from, const char* to, Copied& done) : from_(from), to_(to), done_(done) {}
@@ -3273,8 +3273,8 @@ bool copy_a_tree(const char* from, const char* to, Copied& done) {
   return !sink.too_long();
 }
 
-// **El destí d'una còpia o d'un moviment**: una carpeta vol dir «a dins, amb el nom que portava» i qualsevol altra cosa és el
-// camí que s'ha escrit, que és la regla de tota la vida (docs/30).
+// **The destination of a copy or of a move**: a folder means «inside it, with the name it carried» and anything else is the
+// path that has been written, which is the rule of a lifetime (docs/30).
 bool the_target_of(const char* from, const char* to, char* out, size_t cap) {
   hal::Stat about;
   if (vfs::stat(to, about) && about.type == hal::NodeType::kDir) {
@@ -3308,7 +3308,7 @@ bool make_a_folder(const char* path) {
     newline();
     return false;
   }
-  // **El camí sencer i no la fulla**: `mkdir /sd/a/b` fa `a` i `b`, que és el que fa una escriptura amb les carpetes de dalt.
+  // **The whole path and not the leaf**: `mkdir /sd/a/b` makes `a` and `b`, which is what a write with the folders above does.
   app_make_way(path);
   if (!storage->mkdir(rel)) {
     error_out("mkdir: the disk did not take it: ");
@@ -3343,8 +3343,8 @@ bool copy_it(const char* from, const char* to, bool recursive) {
     return false;
   }
   if (about.type == hal::NodeType::kDir) {
-    // **Una carpeta demana `-r`** i ho diu: una còpia que s'endugués una carpeta sencera sense preguntar seria una còpia que
-    // una persona no ha demanat, i la paraula és la de tota la vida (docs/30).
+    // **A folder asks for `-r`** and it says so: a copy that took a whole folder without asking would be a copy that
+    // a person has not asked for, and the word is the one of a lifetime (docs/30).
     if (!recursive) {
       error_out("cp: that is a folder, and a folder is `cp -r`: ");
       out(from);
@@ -3405,8 +3405,8 @@ bool move_it(const char* from, const char* to) {
     return false;
   }
   if (!vfs::is_writable(from)) {
-    // **Una cosa que no es pot esborrar no es mou**: el disc de l'origen és de només lectura, i dir-ho estalvia una còpia que
-    // deixa dues coses iguals en dos discs i una persona que no sap quina és quina (docs/70).
+    // **A thing that cannot be erased is not moved**: the disk of the source is read only, and saying so saves a copy that
+    // leaves two identical things on two disks and a person who does not know which is which (docs/70).
     error_out("mv: that disk is read only, so the source cannot be taken away; `cp` copies it: ");
     out(from);
     newline();
@@ -3432,9 +3432,9 @@ bool move_it(const char* from, const char* to) {
   app_make_way(target);
   if (source_storage == target_storage) {
     if (!target_storage->rename(source_rel, target_rel)) {
-      // **El renombrat d'aquesta targeta no reemplaça** (0.190.25): POSIX's `rename` overwrites the destination and FatFs
-      // answers `FR_EXIST` when the name is taken, o sigui que el destí s'esborra abans —que és el que POSIX fa tot sol— i el
-      // moviment es torna a provar una vegada.
+      // **The rename of this card does not replace** (0.190.25): POSIX's `rename` overwrites the destination and FatFs
+      // answers `FR_EXIST` when the name is taken, so the destination is erased before —which is what POSIX does on its own— and the
+      // move is tried again once.
       const char* name = the_last_name(target);
       if (name[0] != '\0') target_storage->remove(target_rel);
       if (!target_storage->rename(source_rel, target_rel)) {
@@ -3452,8 +3452,8 @@ bool move_it(const char* from, const char* to) {
     return true;
   }
 
-  // **Dues unitats diferents no es renombren**: es copia i s'esborra l'origen, i si l'esborrada no va el que queda és una còpia
-  // feta i un original, que és el que la línia diu en lloc de dir que el moviment va bé (docs/70).
+  // **Two different units are not renamed**: the source is copied and erased, and if the erasing does not go what is left is a copy
+  // made and an original, which is what the line says instead of saying that the move went well (docs/70).
   if (about.type == hal::NodeType::kDir) {
     Copied done;
     if (!copy_a_tree(from, target, done)) {
@@ -3488,7 +3488,7 @@ bool move_it(const char* from, const char* to) {
   return true;
 }
 
-// **Un comptador de carpetes per a `rmdir`** (0.197.3): an empty folder is a folder whose listing has no entry, and the walk
+// **A counter of folders for `rmdir`** (0.197.3): an empty folder is a folder whose listing has no entry, and the walk
 // stops at the first one because a folder with something in it is not empty however many things it has.
 struct IsThereAnything : public hal::ListSink {
   bool on_entry(const hal::ListEntry& entry) override {
@@ -3515,7 +3515,7 @@ bool remove_it(const char* path, bool recursive) {
     return false;
   }
   if (about.type == hal::NodeType::kDir) {
-    // **Una carpeta demana `-r` i la negativa diu què fer**: `rm /sd/fotos` that emptied a folder of somebody's photographs
+    // **A folder asks for `-r` and the refusal says what to do**: `rm /sd/fotos` that emptied a folder of somebody's photographs
     // without asking is the one mistake this prompt must not make easy (docs/30, docs/70).
     if (!recursive) {
       error_out("rm: that is a folder, and a folder is `rm -r` (or `rmdir` if it is empty): ");
@@ -3578,7 +3578,7 @@ bool remove_a_folder(const char* path) {
   }
   IsThereAnything anything;
   if (vfs::list(path, anything) && anything.anything) {
-    // **Una carpeta amb coses a dins no es buida per accident**: the word that does it is `rm -r`, and a person who typed
+    // **A folder with things inside is not emptied by accident**: the word that does it is `rm -r`, and a person who typed
     // `rmdir` meant the empty one (docs/30, docs/70).
     error_out("rmdir: the folder is not empty, and `rm -r` is the word that takes it with what is inside: ");
     out(path);
@@ -3635,11 +3635,11 @@ struct RunTarget {
   char boards[apps::Entry::kMaxBoards][24];
   uint32_t board_count;
   bool works_here;
-  // **I si el maquinari que demana hi és** (1.0.19): `needs` —el vidre, el tàctil, el sensor, el cel—, que és la tercera pregunta del
-  // veredicte i la que faltava aquí: una pàgina que demanava un vidre arrencava en una placa de llums i es moria a la primera línia
-  // que el tocava, quan el manifest ja ho deia i la resposta és una frase abans de fer cap VM (docs/30, docs/40, docs/50).
+  // **And whether the hardware it asks for is there** (1.0.19): `needs` —the glass, the touch panel, the sensor, the sky—, which is the third question of the
+  // verdict and the one missing here: a page that asked for a glass started on a board of lights and died at the first line
+  // that touched it, when the manifest already said so and the answer is a sentence before making any VM (docs/30, docs/40, docs/50).
   bool needs_here;
-  // **El que l'app pot tocar** (1.0.0): the `permissions` of its manifest, which is what `Boot.permissions` carries to the
+  // **What the app may touch** (1.0.0): the `permissions` of its manifest, which is what `Boot.permissions` carries to the
   // machine —a list and not a table, because the machine is going to ask "is this one in it" once per table— and whether this
   // build can make all of them (docs/30, docs/40).
   char permissions[apps::Entry::kMaxPermissionsBytes];
@@ -3719,8 +3719,8 @@ bool find_app(const char* id, RunTarget& target) {
     newline();
     return false;
   }
-  // **I el maquinari, que és la tercera pregunta del mateix veredicte** (1.0.19): a page that needs the glass on a board of lights is
-  // refused here with the piece it is missing, abans de fer cap VM i amb les mateixes paraules que la llista i la botiga (docs/40).
+  // **And the hardware, which is the third question of the same verdict** (1.0.19): a page that needs the glass on a board of lights is
+  // refused here with the piece it is missing, before making any VM and with the same words as the listing and the shop (docs/40).
   if (!target.needs_here) {
     out(id);
     out(" ");
@@ -3736,11 +3736,11 @@ bool find_app(const char* id, RunTarget& target) {
 // apart from the lookup so that a start can put its picture on the glass first
 // (docs/30, docs/40).
 bool read_source(const RunTarget& target, size_t& len) {
-  // **El bloc que es demana és el de l'app i no el sostre** (0.200.75): `kSourceCap` is the biggest file an app may have, and this
+  // **The block asked for is the app's and not the ceiling** (0.200.75): `kSourceCap` is the biggest file an app may have, and this
   // block used to be asked **at that ceiling for every app** —98 304 B— before anybody knew how big the file was. That was the quarter
   // of the heap an app paid to start on the ATOM, and on the band of Bluedroid, whose `.bss` is fifteen kilobytes bigger, the ceiling no
-  // longer fits in one piece: `run speaker` said **`no memory for the source`** with an app of four kilobytes (l'amo, 6/12). El que un
-  // arrencada costa ha de ser el que la seva mida diu, i el sostre es queda com a sostre (docs/30, docs/40, docs/75).
+  // longer fits in one piece: `run speaker` said **`no memory for the source`** with an app of four kilobytes (the owner, 6/12). What a
+  // start costs has to be what its size says, and the ceiling stays as a ceiling (docs/30, docs/40, docs/75).
   hal::Stat info;
   if (!vfs::stat(target.path, info) || info.type != hal::NodeType::kFile) {
     error_out("cannot read: ");
@@ -3748,7 +3748,7 @@ bool read_source(const RunTarget& target, size_t& len) {
     newline();
     return false;
   }
-  // **Un fitxer que omple el bloc es refusa, com sempre**: the ceiling is the block and not one byte less, and the question is asked of
+  // **A file that fills the block is refused, as always**: the ceiling is the block and not one byte less, and the question is asked of
   // the size before the read so that a big file is refused without ever being taken into the memory (docs/30, docs/46 D6).
   if (info.size + 1 >= kSourceCap) {
     out("too big to run: ");
@@ -3756,7 +3756,7 @@ bool read_source(const RunTarget& target, size_t& len) {
     newline();
     return false;
   }
-  // **Un byte de més per saber si el fitxer ha crescut entre la pregunta i la lectura**: the block is the file's size and the spare byte
+  // **One byte more to know whether the file grew between the question and the read**: the block is the file's size and the spare byte
   // is what makes a file that grew in between a refusal and not a cut in the middle of a line (docs/70).
   g_source = static_cast<char*>(malloc(info.size + 1));
   if (g_source == nullptr) {
@@ -3791,21 +3791,21 @@ bool load_source(const char* id, RunTarget& target, size_t& len) {
 // not a queue: a launcher starts one app per press, and a second wish in the same turn is refused where it is asked, in
 // the words a person reads (docs/30, docs/90).
 char g_run_wanted[40] = {0};
-// **Els commutadors del desig** (0.189.161): the switches the app that asked carried, given to the next start as `app.args.flags`
+// **The switches of the wish** (0.189.161): the switches the app that asked carried, given to the next start as `app.args.flags`
 // and spent with the wish —a string of the wish and not of the manifest, which is what `run appinfo -d battery` says (docs/30).
 char g_run_flags[48] = {0};
-// **El fitxer que el desig dona a l'app** (0.190.257): `app.run(id, back, flags, path)` is the browser handing a file to
+// **The file the wish gives to the app** (0.190.257): `app.run(id, back, flags, path)` is the browser handing a file to
 // whoever opens it, and a path is as long as the drive lets it be —the same ceiling the virtual file system uses, so a
 // path that fits there fits here— (docs/30, docs/70).
 char g_run_path[128] = {0};
-// **Els commutadors que el proper arrencada ha de rebre** (0.189.161): filled by the consumer of the wish —or by the prompt— and
+// **The switches the next start has to receive** (0.189.161): filled by the consumer of the wish —or by the prompt— and
 // read by the start that follows, which is the one the wish was about.
 char g_start_flags[48] = {0};
 // **The app to come back to** (0.153.0): the launcher that asked for another one and wants it back when that one ends,
 // which is what makes a launcher usable on a board whose only way out of an app is three presses of a key. Empty when
 // the app that asked handed the glass over for good (docs/30, docs/90).
 char g_run_back[40] = {0};
-// **La consola que tenia la pàgina que se n'ha anat** (0.190.276, i el nom diu el que és des de la 0.190.278): the launcher that asked
+// **The console the page that has gone away had** (0.190.276, and the name says what it is since 0.190.278): the launcher that asked
 // for an app was in the background (the boot's page is), and a page that comes after it —the one that asked, or the home page that takes
 // the glass back— has to come the way it was. It is taken by `close_app`, which is the only moment the state still exists, and it is the
 // value every start inherits (`Wire::kOfThePageBefore`, docs/30).
@@ -3813,10 +3813,10 @@ bool g_was_detached = false;
 // Whether the app that asked wants the glass back when the other one ends.
 bool g_run_wanted_back = false;
 
-// **Els commutadors d'aquest arrencada, copiats d'una vegada** (0.189.163, i el parany trobat en el repàs del 17/11): the
-// string of a wish or of a `run` is taken here and the global is cleared **before anything can go wrong**, perquè un
-// arrencada que falla —una app que no és al disc— deixava els commutadors posats i el següent app, triada d'on fos, els
-// rebia (vist amb `run appinfo -d battery` en una placa sense `appinfo`). It is a static and not the stack because the
+// **The switches of this start, copied in one go** (0.189.163, and the trap found in the review of 17/11): the
+// string of a wish or of a `run` is taken here and the global is cleared **before anything can go wrong**, because a
+// start that fails —an app that is not on the disk— left the switches set and the next app, chosen from wherever, received
+// them (seen with `run appinfo -d battery` on a board without `appinfo`). It is a static and not the stack because the
 // machine is built further down and the text has to be there when it is (docs/30, docs/40).
 static char g_switches_of_this_start[48] = {0};
 
@@ -3837,32 +3837,32 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // and a string copy— and it is also what refuses an app of another board.
   if (!find_app(id, target)) return false;
 
-  // **Els commutadors es prenen aquí i es gasten amb l'arrencada**: the wish's own string, or the manifest's `opensArgs`
+  // **The switches are taken here and spent with the start**: the wish's own string, or the manifest's `opensArgs`
   // when there is none; a switch of a wish is not a switch of the app, and the next start of it —from the launcher, from the
   // prompt— is a start without them (docs/30, docs/40).
   //
-  // **I els del manifest només quan se li dona un fitxer** (0.192.85, l'amo: *«activo el teclat a settings, vaig a l'editor i …
-  // NO SURT CAP TECLAT»*): `opensArgs` és `-ro` a l'editor —un commutador per a **una pàgina que el sistema obre per algú**— i
-  // s'aplicava a tots els arrencaments, també al de la pàgina d'inici, o sigui que l'editor s'obria **de només lectura** sempre i
-  // sense teclat, i el que semblava un teclat trencat era una pàgina que no s'havia d'escriure. Ara el manifest només mana quan
-  // l'arrencament porta un camí (`open_path`), que és el cas per al qual el camp existeix (docs/30, docs/40).
+  // **And those of the manifest only when it is handed a file** (0.192.85, the owner: *«I turn on the keyboard in settings, go to the editor and …
+  // NO KEYBOARD COMES OUT»*): `opensArgs` is `-ro` in the editor —a switch for **a page the system opens for somebody**— and
+  // it applied to all starts, also to the start of the home page, so the editor opened **read only** always and
+  // without a keyboard, and what looked like a broken keyboard was a page that should not be written to. Now the manifest rules only when
+  // the start carries a path (`open_path`), which is the case the field exists for (docs/30, docs/40).
   //
-  // **I no quan la pàgina torna** (0.200.45): un retorn porta el camí que tenia la pàgina i no és el sistema obrint un fitxer per
-  // algú, o sigui que l'editor tornaria de només lectura i la persona hi trobaria el document que estava escrivint tancat a la
-  // ploma. El commutador és de la porta i no del fitxer (docs/30, docs/40, docs/60).
+  // **And not when the page comes back** (0.200.45): a return carries the path the page had and it is not the system opening a file for
+  // somebody, so the editor would come back read only and the person would find the document they were writing closed at the
+  // pen. The switch belongs to the door and not to the file (docs/30, docs/40, docs/60).
   snprintf(g_switches_of_this_start, sizeof(g_switches_of_this_start), "%s",
            (g_start_flags[0] != '\0')
                ? g_start_flags
                : (((open_path != nullptr) && !restore) ? target.opens_arg : ""));
   g_start_flags[0] = '\0';
 
-  // **Una app que arrenca demana el topall una estona** (0.179.38): reading its source, building an interpreter and laying
+  // **An app that starts asks for the top step for a while** (0.179.38): reading its source, building an interpreter and laying
   // its first page out is the heaviest thing this system does on purpose and it is foreseeable, so the processor is at
   // the top step **before** any of it begins and the window ends alone —`power::poll` sees it, not the app— (docs/50,
   // docs/60). A step that were never given back is a battery burnt on a page that is already on the glass.
   power::hold_cpu(power::kBusyMhz, power::kStartBusyMs, "an app is starting");
 
-  // **EL TÍTOL PRIMER, ABANS DE NETEJAR RES** (0.179.27): the name of the app that is coming goes to the middle of the
+  // **THE TITLE FIRST, BEFORE CLEANING ANYTHING** (0.179.27): the name of the app that is coming goes to the middle of the
   // bar of the system —which is the system's and not the app's— and it is painted **here**, with the page of the app
   // before still on the glass and before the clean that comes next. A person who presses an app sees which one it is
   // while the glass is being cleaned and not after, and the clean does not take the name away: the wash of `ui::attach`
@@ -3872,28 +3872,28 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // bar with it—, so a name painted before it is a name nobody sees (the rule of 0.118.1, docs/40). That one gets the
   // title again after the picture, below, and `flush()` there paints only what the splash took.
   //
-  // **I LA PINTURA ÉS DEL QUI ARRENCA I NO DE L'APP** (0.179.33): `splash` is the caller's word. The boot of a home app
+  // **AND THE PAINTING IS THE STARTER'S AND NOT THE APP'S** (0.179.33): `splash` is the caller's word. The boot of a home app
   // does not want it —the glass already has the picture of the boot— and the way back to a launcher does (docs/30,
   // docs/40).
   const bool shows_a_picture = splash && (target.splash[0] != '\0') && !restore;
-  // **I una app que puja demana el vidre** (0.190.19): a wake for an alarm keeps the glass exactly as the sleep left it, i el que el
-  // desperta de debò és una pàgina que algú ha de veure —un `raise` d'una alarma, o la pàgina de la persona—.
+  // **And an app that raises asks for the glass** (0.190.19): a wake for an alarm keeps the glass exactly as the sleep left it, and what
+  // truly wakes it is a page somebody has to see —a `raise` of an alarm, or the person's page—.
   //
-  // **I el que el vidre ha de fer abans de continuar amb l'app és el `splash hide`** (0.192.2, l'amo: *«al tornar de deep sleep has de fer
-  // splash hide abans de continuar amb l'app»*). Fins avui aquí només es marcava **el deute de la pàgina**, i un deute es paga amb **la
-  // vista** (540×892 a 0,48) i amb **el mode que demani l'app**: el dibuix del son es quedava a les dues franges del sistema —que no són de
-  // cap app— i a tots els forats on la pàgina no té res, i un `du` o un `gl16` sobre aquella tinta la deixava a mig esborrar. Ara el vidre
-  // sencer torna a paper amb un `gc16` (`splash::hide`) i **després** l'app dibuixa: el que queda sota la seva primera pàgina és paper.
+  // **And what the glass has to do before carrying on with the app is the `splash hide`** (0.192.2, the owner: *«when coming back from deep sleep you have to do
+  // splash hide before carrying on with the app»*). Until today only **the page's debt** was marked here, and a debt is paid with **the
+  // view** (540×892 at 0.48) and with **the mode the app asks for**: the drawing of the sleep stayed on the two bands of the system —which are not of
+  // any app— and on all the holes where the page has nothing, and a `du` or a `gl16` over that ink left it half erased. Now the whole
+  // glass goes back to paper with a `gc16` (`splash::hide`) and **then** the app draws: what is left under its first page is paper.
   //
-  // **I una sola passada per retorn**: quan hi ha algú al davant, el que fa aquesta feina és `kernel::boot` (que renta abans de demanar la
-  // pàgina de casa) i aquí el vidre ja no dorm; aquest camí és el del despert que desperta **una app** —l'alarma que aixeca el Clock— i
-  // el d'una pàgina que torna quan el vidre encara té el dibuix del son. Si l'app porta una imatge pròpia no es paga: la imatge renta el
-  // vidre sencer unes línies més avall (docs/30, docs/50, docs/60).
+  // **And a single pass for a return**: when there is somebody in front, the one that does this work is `kernel::boot` (which washes before asking for the
+  // home page) and here the glass no longer sleeps; this path is the one of the wake that wakes **an app** —the alarm that raises the Clock— and
+  // the one of a page that comes back when the glass still has the drawing of the sleep. If the app brings a picture of its own it is not paid: the picture washes the
+  // whole glass a few lines below (docs/30, docs/50, docs/60).
 #if LUNOK_GLASS
   if (display::the_glass_is_asleep()) {
     display::set_the_glass_asleep(false);
-    // **I es diu quina de les dues coses ha passat** (0.192.3): the line the boot wrote says the glass was left asleep, o sigui que
-    // aquesta és la que diu qui l'ha netejat —la imatge pròpia de l'app o el `splash hide`— i si no ho ha pogut fer, amb el motiu
+    // **And it says which of the two things has happened** (0.192.3): the line the boot wrote says the glass was left asleep, so
+    // this one is the one that says who has cleaned it —the app's own picture or the `splash hide`— and, if it could not, with the reason
     // (docs/30, docs/60).
     if (shows_a_picture) {
       log_printf(pal::kLogInfo, "UI", "the page of %s wakes the glass, and its own picture washes it whole", id);
@@ -3907,22 +3907,22 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   }
 #endif
   // **And a page that comes back in silence does not paint the strip** (0.200.54): the glass already says the name of the page —the
-  // window does not announce itself and it does not touch the strip—, o sigui que el que `quiet` estalvia és **la passada de tinta** i no
+  // window does not announce itself and it does not touch the strip—, that is, what `quiet` saves is **the ink pass** and not
   // el nom (docs/30, docs/50, docs/60).
   //
-  // **I el nom, sempre** (0.200.71, l'amo: *«la barra de títol perd el titol de l'app en execució en algun moment»*): the title of the strip
+  // **And the name, always** (0.200.71, the owner: *«the title bar loses the running app's title at some point»*): the title of the strip
   // is the name of the page in front and this line is the one that keeps it true. `quiet` says nothing is painted now, not that the bar may
-  // forget whose the glass is: **un retorn d'un son** deixava la barra amb el nom de ningú a la mà (`bar::boot` la buida) i el vidre amb el
-  // nom a la tinta, i el primer minut netejava la caixa i el nom desapareixia sol. Amb el nom escrit i sense `flush`, la pintada següent de
-  // la franja hi posa el nom si la tinta no el tenia i no paga res si ja hi era, perquè `title()` no canvia res quan és el mateix.
+  // forget whose the glass is: **a return from sleep** left the strip with nobody's name at hand (`bar::boot` empties it) and the glass with the
+  // name in the ink, and the first minute cleared the box and the name vanished on its own. With the name written and without `flush`, the next paint of
+  // the strip puts the name there if the ink did not have it and pays nothing if it was already there, because `title()` changes nothing when it is the same.
   bar::title(target.title);
   if (!quiet && !shows_a_picture) bar::flush();
 
   // The app gets a view of its own, white and with nothing pending; the glass is
   // not touched until it presents (docs/30).
   //
-  // **I QUAN HI HA UNA IMATGE AL DARRERE, EL RENTAT ENTRE DUES APPS NO ES PAGA** (0.189.39, l'amo: *«Revisa a veure quants
-  // refrescos es fan desde que es tanca l'app que t'ha cridat, l'splash i després la nostra app»*): the picture washes the
+  // **AND WHEN THERE IS A PICTURE BEHIND, THE WASH BETWEEN TWO APPS IS NOT PAID** (0.189.39, the owner: *«Check how many
+  // refreshes happen from the moment the app that called you closes, the splash and then our app»*): the picture washes the
   // whole panel a few lines below, so the clean page of the app that has just gone was a whole `gc16` and its 290 to 450 ms
   // painting a page that nobody was going to see. The view is the same white one and the page the app draws is owed whole
   // and clean by `owe_the_page()`, which is the pass that takes the picture away (docs/30, docs/50).
@@ -3934,11 +3934,11 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   } else {
     ui::attach();
   }
-  // **I la pàgina que torna paga el deute del vidre abans de dibuixar-hi res** (0.190.294): with `wash` the view goes to the glass
-  // **whole and clean now**, which is the pass that takes the picture of the sleep away. Sense això el deute el pagava la primera
-  // pàgina de l'app **amb el mode que ella demanava** —un `du` o un `gl16` sobre la tinta d'una imatge que no és seva— i el dibuix del
-  // son s'hi quedava a sota, que és el que l'amo va veure en tornar a casa (docs/30, docs/50). Una pàgina amb la imatge del seu manifest
-  // no en paga cap: la imatge renta el vidre sencer unes línies més avall.
+  // **And the page that comes back pays the glass's debt before drawing anything on it** (0.190.294): with `wash` the view goes to the glass
+  // **whole and clean now**, which is the pass that takes the picture of the sleep away. Without that, the first
+  // page of the app paid the debt **with the mode it asked for** —a `du` or a `gl16` over the ink of a picture that is not its own— and the drawing of the
+  // sleep stayed underneath, which is what the owner saw on coming home (docs/30, docs/50). A page with the picture of its manifest
+  // pays none: the picture washes the whole glass a few lines further down.
   if (wash && !shows_a_picture) ui::present();
   // **The app's own picture, before the app is loaded and before the Lua machine
   // exists** (0.151.17, and 0.114.0 before it): a manifest that names one gets
@@ -3961,7 +3961,7 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
     if (made > 0 && static_cast<size_t>(made) < sizeof(picture)) {
       if (!splash::show(picture)) {
         log_printf(pal::kLogDebug, "SPLASH", "%s: %s", id, splash::last_error());
-        // **La pàgina es deu igualment** (0.189.39): the clean page between two apps was not paid and the picture that was
+        // **The page is owed all the same** (0.189.39): the clean page between two apps was not paid and the picture that was
         // going to cover it is not on the glass, so the first page of this app is the one that has to arrive whole and clean
         // or it lands on the ink of the app before (docs/30, docs/50).
         ui::owe_the_page();
@@ -3979,7 +3979,7 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
       }
     }
   }
-  // **I el nom una altra vegada, per al que no ha pogut tenir-lo abans** (0.179.27): with a picture the strip was washed
+  // **And the name once more, for what could not have it before** (0.179.27): with a picture the strip was washed
   // under the title, so it is painted whole here —which is what `bar::refresh()` asked for—; without one the title is
   // already on the glass and this paints nothing at all, because the flag went with the paint above.
   if (shows_a_picture) {
@@ -4008,7 +4008,7 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   boot.app_opens = target.opens;
   // **The app's own switches, never the system's** (0.120.0): `opensArgs` of the manifest goes to the app as
   // `app.args.flags` and nowhere else —the system does not read it, does not split it and does not act on it— (docs/30).
-  // **Els commutadors són els que es van copiar en entrar** (0.189.163): a start that is not a wish has the manifest's own,
+  // **The switches are the ones copied on entry** (0.189.163): a start that is not a wish has the manifest's own,
   // and the start that asked for them took them away already (docs/30, docs/40).
   boot.args_flags = g_switches_of_this_start;
   // True when the app is being brought back from a sleep: it is how an app knows
@@ -4018,10 +4018,10 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // app that knows it must not present anything —the reader does not say `Opening book` again, nor composes the page— (docs/30,
   // docs/60).
   boot.args_quiet = quiet;
-  // **I el que l'app pot tocar, que és seu i de ningú més** (1.0.0): the machine is built with what the manifest allows and
+  // **And what the app may touch, which is its own and nobody else's** (1.0.0): the machine is built with what the manifest allows and
   // no more, so an app that does not ask for `a2dp` does not get a table that refuses the calls —it gets a nil, and its page can
-  // ask (docs/30, docs/40). **`admin` és un d'aquests permisos** i es diu una vegada al registre, que és com una app que
-  // canvia el sistema es troba sense llegir la seva pàgina.
+  // ask (docs/30, docs/40). **`admin` is one of those permissions** and it is said once in the log, which is how an app that
+  // changes the system is found without reading its page.
   boot.permissions = target.permissions;
   if (strstr(target.permissions, "admin") != nullptr) log_printf(pal::kLogInfo, "APPS", "%s is an administrator", id);
   char extension[16];
@@ -4036,17 +4036,17 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // **A breadcrumb before the interpreter takes over the task**: a page of controls, a font of outlines and
   // Lua share one stack, and when that stack dies the only thing left is what was said before it did
   // (measured on the Paper with `run buttons`, 2/11, docs/75).
-  // **I la línia diu què es fa i no només un nom** (0.190.252, l'amo: *«Canvia la linia per una cosa més entenedora»*): `[I][APPS]
-  // Launch app 'home_eink'` és una frase que es llegeix sola al registre; `[I][APPS] home_eink` era un nom solt que, entre el pa de pessic i
-  // la nota del fons, semblava una app arrencada dues vegades (docs/30, docs/50).
+  // **And the line says what is done and not just a name** (0.190.252, the owner: *«Change the line for something easier to understand»*): `[I][APPS]
+  // Launch app 'home_eink'` is a sentence that reads on its own in the log; `[I][APPS] home_eink` was a bare name that, between the breadcrumb and
+  // the note of the background, looked like an app started twice (docs/30, docs/50).
   const int32_t stack_left = pal::system().stack_free();
   if (stack_left >= 0) {
     log_printf(pal::kLogInfo, "APPS", "Launch app '%s', stack %d B free", boot.app_id, static_cast<int>(stack_left));
   } else {
     log_printf(pal::kLogInfo, "APPS", "Launch app '%s'", boot.app_id);
   }
-  // **Obrir una app, mesurada**: the interpreter comes up and the chunk is compiled here, o sigui que el que una persona espera
-  // després de prémer una cel·la és aquesta fila i no el metre de l'app, que encara no corre (docs/30, docs/75).
+  // **Opening an app, measured**: the interpreter comes up and the chunk is compiled here, that is, what a person waits for
+  // after pressing a cell is this row and not the app's meter, which is not running yet (docs/30, docs/75).
   bool the_interpreter;
   {
     meter::Scope metering(meter::kAppStart);
@@ -4082,8 +4082,8 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // ones that come after, and an app that asks for another one from its own first lines —`app.run` in the start of a
   // launcher is exactly that— must not be answered "no app is in front" by a system that is running it.
   g_app_alive = true;
-  // **I el tàctil de la pàgina que hi havia no és d'aquesta** (0.189.100, l'amo: *«en tornar al Home se m'han obert apps totes
-  // soles … és simplement que un event de la vista anterior arriba a la vista nova?»*): the finger that was down when the app
+  // **And the touch of the page that was there is not this one's** (0.189.100, the owner: *«on coming back to Home apps opened on their own
+  // … is it simply that an event of the previous view reaches the new view?»*): the finger that was down when the app
   // changed clicked the control of the new page under the pixel it landed on —a cell of the launcher, which starts an app—,
   // and the tap that the queue still owed (a tap is said three hundred and fifty milliseconds after the finger leaves) was
   // read by an app that did not exist when it happened. An app hears only the contacts that begin after it is here
@@ -4100,12 +4100,12 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   g_start_detached = false;
   luabind::set_console_attached(!g_app_detached);
   if (g_app_detached) {
-    // **I el fons és una elecció de qui l'ha demanat, no un accident** (0.190.252, l'amo: *«goes to the background (user choice)»*): `&` al
-    // prompt o `app.run` des d'una app; el que cal saber en llegir-ho és que la consola no és d'aquesta app i que va al registre (docs/30).
+    // **And the background is a choice of whoever asked for it, not an accident** (0.190.252, the owner: *«goes to the background (user choice)»*): `&` at the
+    // prompt or `app.run` from an app; what needs to be known on reading it is that the console is not this app's and that it goes to the log (docs/30).
     log_printf(pal::kLogInfo, "APPS", "%s goes to the background (user choice)", id);
   }
   if (!luabind::poll()) {  // it never waited: it is already over
-    // **Una app que es mor al primer torn també té el seu perquè** (0.189.162): an app whose first line is an error —which is what a
+    // **An app that dies in its first turn also has its why** (0.189.162): an app whose first line is an error —which is what a
     // page that was never tested looks like— ended here and not in `poll_app`, so the page of the error had to be asked for in this
     // path too, or the owner's example app would have died in silence (docs/30, docs/50).
     char who[40];
@@ -4127,7 +4127,7 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
       bar::title("");
       app_error::show(who, why);
     }
-    // **I la pàgina que el va demanar torna a agafar el vidre** (0.179.48): an app that ends in its first turn is an app
+    // **And the page that asked for it takes the glass back** (0.179.48): an app that ends in its first turn is an app
     // that ended, and the promise of `app.run` is the same one for both halves —the ended path of `poll_app` is the other
     // half—: the page that asked for this one comes back, with the card its manifest names. Without this the wish stayed
     // in `g_run_back` and **the next app that ended went back to a page nobody had asked for**, while the launcher whose
@@ -4153,16 +4153,16 @@ bool run_app(const char* id, const char* open_path, bool restore = false, bool s
   // The light says nothing about an app being in front: it is on the console, and a
   // light that is on costs milliamps (docs/30, docs/75).
   //
-  // **I el que ha fet pujar l'app se li diu quan la pàgina és dempeus** (0.190.7): a raise is a window that stays —the same
+  // **And what made the app come up is told when the page is standing** (0.190.7): a raise is a window that stays —the same
   // entry, the same hook, the same `meta`— and the only difference is that the machine is not thrown away when the hook
   // returns.
   //
-  // **Però no al primer torn**: el primer torn corre el bloc fins al primer `await`, que pot ser al mig del `build()`
-  // —l'`Agenda` i el `Clock` en tenen—, i un ganxo que hi arriba escriu en una pàgina que encara no ha acabat de fer-se i
-  // després el propi bloc li esborra la bandera: vist a l'emulador el 18/11, el rellotge pujat per una alarma ensenyava
-  // l'esfera. El que s'espera és el que el sistema ja sap d'una app que és al davant: **que esperi un temporitzador**, o
-  // sigui que el seu bucle ha demanat el torn següent. `until_next_ms() > 0` és exactament això; el sostre de torns és per
-  // a una pàgina que no s'atura mai, que no ha de penjar l'arrencada (docs/30, docs/60).
+  // **But not in the first turn**: the first turn runs the block up to the first `await`, which may be in the middle of `build()`
+  // —the `Agenda` and the `Clock` have them—, and a hook that gets there writes on a page that has not finished being made and
+  // then the block itself erases the flag: seen on the emulator on 18/11, the clock raised by an alarm was showing
+  // the face. What is waited for is what the system already knows of an app that is in front: **that it waits for a timer**, or
+  // that is, that its loop has asked for the next turn. `until_next_ms() > 0` is exactly that; the ceiling of turns is for
+  // a page that never stops, which must not hang the start (docs/30, docs/60).
   if (alarm != nullptr && g_app_alive) {
     for (uint8_t turn = 0; turn < kSettlingTurns; ++turn) {
       const int32_t wait = luabind::until_next_ms();
@@ -4272,7 +4272,7 @@ bool answer_choice(const char* line) {
   AStart start;
   start.id = g_choice_ids[chosen - 1];
   start.path = g_choice_path;
-  // **La resposta s'escriu al prompt** (0.190.278): l'app que es tria es queda el cable, que és el que la persona està fent servir per
+  // **The answer is written at the prompt** (0.190.278): the app that is chosen keeps the cable, which is what the person is using to
   // triar-la (docs/30).
   start.wire = Wire::kAttached;
   return start_a_page(start);
@@ -4280,7 +4280,7 @@ bool answer_choice(const char* line) {
 
 // open [app] <path>: the file's extension picks the app, unless the app is named.
 //
-// **`background` és el `&` de la línia** (0.190.278): the console this start takes is the prompt's, and the only thing that changes
+// **`background` is the `&` of the line** (0.190.278): the console this start takes is the prompt's, and the only thing that changes
 // it is the `&`—which `execute` has already taken out of the line— (docs/30).
 bool open_file(const char* argument, bool background) {
   // One word is a path; two are an app and a path. The words come from the one
@@ -4385,7 +4385,7 @@ char g_repo_name[64];
 // work and folds, and the one that carries on when the radio has finished is `radio_done` (docs/30).
 bool g_repo_info = false;
 char g_repo_app[32];
-// **Si el que ha arribat es l'index del diposit i no la llista de carpetes** (1.0.6).
+// **If what has arrived is the repository's index and not the list of folders** (1.0.6).
 bool g_repo_index = false;
 
 // **`repo install` is a chain and not a call** (0.86.0): the listing of a folder is one download and every file is
@@ -4422,8 +4422,8 @@ uint16_t g_install_files = 0;
 uint32_t g_install_bytes = 0;
 bool g_install_listing = false;  // what is in flight: a listing or a file
 bool g_install_pending = false;  // the next step waits for the turn after
-// **Qui va demanar aquesta cadena** (0.200.9): `repo install` la llegeix al prompt i la printa, i `admin.install` la llegeix en una
-// promesa i la pinta a la seva pàgina — i el que es printa al mig d'una pàgina és una línia al filferro que ningú no ha demanat
+// **Who asked for this chain** (0.200.9): `repo install` reads it at the prompt and prints it, and `admin.install` reads it in a
+// promise and paints it on its page — and what is printed in the middle of a page is a line on the wire that nobody asked for
 // (docs/30, docs/41).
 bool g_install_from_a_page = false;
 
@@ -4447,9 +4447,9 @@ void print_stored() {
   }
 }
 
-// **La llista sencera, amb la que va anar bé marcada** (0.200.47): the pointer is the whole memory of the round, o sigui que una
-// persona ha de poder veure per on començarà el proper intent. `*` és la que va contestar l'última vegada i el que no porta
-// marca és una que es provarà darrere seu (docs/30, docs/50).
+// **The whole list, with the one that worked marked** (0.200.47): the pointer is the whole memory of the round, that is, a
+// person must be able to see where the next attempt will start. `*` is the one that answered last time and the one that carries no
+// mark is one that will be tried behind it (docs/30, docs/50).
 void print_the_networks() {
   const uint8_t count = net::network_count();
   if (count == 0) {
@@ -4460,9 +4460,9 @@ void print_the_networks() {
   out_num(count);
   newline();
   const int8_t last = net::network_last();
-  // **El nom i la clau, en dues columnes** (0.200.49, l'amo: *«jo la vull amb la resta de les wifis i com unaltre qualsevol. Vull
-  // també la clau»*): the key is a field of a network like its name, o sigui que el que les ensenya les diu totes dues — una
-  // xarxa de la qual no es pot veure la clau és una xarxa que no es pot comprovar (docs/30, docs/50).
+  // **The name and the key, in two columns** (0.200.49, the owner: *«I want it with the rest of the wifis and like any other. I want
+  // the key too»*): the key is a field of a network like its name, that is, what shows them tells both — a
+  // network whose key cannot be seen is a network that cannot be checked (docs/30, docs/50).
   size_t widest = 0;
   for (uint8_t i = 0; i < count; ++i) {
     char ssid[33];
@@ -4527,9 +4527,9 @@ const uint32_t kManifestBytes = 2048;
 // **The listing is painted when the radio has finished**, and this function is further down because it is long: what
 // `radio_done` needs is the name (docs/30).
 void print_listing(const char* path, const char* repo, uint32_t bytes);
-// **`repo apps`, la taula de l'index del diposit** (1.0.6): the listing of the API gives the names of the folders and nothing else, o
-// sigui que la taula que diu el que cada app demana i la que en treu les que no corren aqui surt de `apps/index.txt`, que el diposit
-// publica amb `tools/gen_index.py` (docs/40, docs/41).
+// **`repo apps`, the table of the repository's index** (1.0.6): the listing of the API gives the names of the folders and nothing else, that
+// is, the table that says what each app asks for and the one that leaves out the ones that do not run here comes from `apps/index.txt`, which the repository
+// publishes with `tools/gen_index.py` (docs/40, docs/41).
 bool print_index(const char* path, const char* repo, uint32_t bytes);
 void print_manifest(const char* text, size_t len, const char* app, const char* label, const char* where);
 // **The install, started by the command and carried on in `radio_done`**: it returns true while steps are left, and
@@ -4548,15 +4548,15 @@ void radio_done(bool ok, const char* code, uint32_t count) {
     }
   } else if (job == RadioJob::kAdd) {
     if (ok) {
-      // **La que ha contestat i no la que s'ha donat** (0.200.47): amb una llista, `wifi add` pot acabar en una altra —la nova
-      // no hi és i la de sempre sí—, i dir el nom que s'ha escrit seria dir que s'ha connectat a una xarxa que no ha respost.
+      // **The one that answered and not the one that was given** (0.200.47): with a list, `wifi add` may end up in another one —the new
+      // one is not there and the usual one is—, and saying the name that was written would be saying it connected to a network that did not answer.
       char on[33] = {0};
       good_out("wifi: on the network ");
       out(net::stored_ssid(on, sizeof(on)) ? on : g_job_ssid);
       newline();
     } else {
       // **La volta sencera ha fallat** (0.200.47): saying how many were tried is what tells a person whether the board found
-      // nothing or the list is wrong (docs/30, docs/50). The count goes on the same line, o sigui que s'escriu abans del salt.
+      // nothing or the list is wrong (docs/30, docs/50). The count goes on the same line, that is, it is written before the line break.
       error_out("wifi: no network came up (");
       out_num(net::network_count());
       out(" tried), ");
@@ -4764,8 +4764,8 @@ bool command_wifi(const char* argument) {
       error_out("wifi: no radio in this build: the HAL of this board does not provide one\r\n");
       return false;
     }
-    // **La llista i l'estat** (0.200.47): with more than one network stored, `network: casa` was the whole answer and there
-    // was no way to know what else the board would try. La llista porta el punter marcat i l'estat diu si la ràdio hi és
+    // **The list and the state** (0.200.47): with more than one network stored, `network: casa` was the whole answer and there
+    // was no way to know what else the board would try. The list carries the pointer marked and the state says whether the radio is there
     // (docs/30, docs/50).
     print_the_networks();
     print_stored();
@@ -4799,14 +4799,14 @@ bool command_wifi(const char* argument) {
       usage_out("usage: wifi connect [ssid]\r\n");
       return false;
     }
-    // **La llista o el que el driver té** (0.200.47): a board set up by a phone has no list and still knows a network, o sigui
-    // que la pregunta és si hi ha alguna cosa a què connectar-se i no si la llista és plena (docs/50).
+    // **The list or what the driver has** (0.200.47): a board set up by a phone has no list and still knows a network, that is
+    // the question is whether there is anything to connect to and not whether the list is full (docs/50).
     char any[33];
     if (net::network_count() == 0 && !net::stored_ssid(any, sizeof(any))) {
       error_out("wifi: the board has no network to connect to\r\n");
       return false;
     }
-    // **Amb un nom, la volta comença per aquell** (0.200.47): `wifi connect feina` is a person saying where to start, and the
+    // **With a name, the round starts with that one** (0.200.47): `wifi connect feina` is a person saying where to start, and the
     // rest of the circle is still tried if it does not answer (docs/30, docs/50).
     const char* from = (count == 2) ? words[1] : nullptr;
     if (from != nullptr) {
@@ -4853,8 +4853,8 @@ bool command_wifi(const char* argument) {
       usage_out("usage: wifi forget [ssid]\r\n");
       return false;
     }
-    // **Una xarxa o totes** (0.200.47): with a name it goes out of the list and the others stay, que és el que fa falta quan
-    // la d'un veí ja no hi és. Sense nom és el de sempre: la llista i la còpia del driver (docs/30, docs/50).
+    // **One network or all of them** (0.200.47): with a name it goes out of the list and the others stay, which is what is needed when
+    // the neighbour's is no longer there. With no name it is the usual one: the list and the driver's copy (docs/30, docs/50).
     const char* which = (count == 2) ? words[1] : nullptr;
     if (which == nullptr) {
       // Forgetting is the person's decision over the radio, so whatever was
@@ -4877,8 +4877,8 @@ bool command_wifi(const char* argument) {
       error_out("wifi: that network is not in the list, see `wifi`\r\n");
       return false;
     }
-    // **La que s'esborra pot ser la que està connectada**: si ho és, la ràdio se'n va abans, perquè una placa connectada a una
-    // xarxa que ja no coneix és una placa que no es pot desconnectar (docs/50).
+    // **The one that is erased may be the one that is connected**: if it is, the radio goes first, because a board connected to a
+    // network it no longer knows is a board that cannot be disconnected (docs/50).
     char up[33];
     if (net::stored_ssid(up, sizeof(up)) && strcmp(up, which) == 0) {
       if (stop_radio_now()) out("radio: stopped\r\n");
@@ -5058,21 +5058,21 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
   lunok::json::get_string(text, len, "opensArgs", opens_arg, sizeof(opens_arg));
   lunok::json::get_string(text, len, "icon", icon, sizeof(icon));
   lunok::json::get_string(text, len, "description", description, sizeof(description));
-  // **El que un manifest porta i la targeta no deia** (0.189.99): `launcher`, que és un sí o un no, i des de la 1.0.0 la
-  // llista de permisos, que és el que decideix quines taules tindrà la màquina —i `admin` és un d'ells i no un senyal a part—.
-  // La ratlla vol dir el mateix que a la resta de la targeta: que el manifest no ho diu (docs/30, docs/40).
+  // **What a manifest carries and the card did not say** (0.189.99): `launcher`, which is a yes or a no, and since 1.0.0 the
+  // list of permissions, which is what decides which tables the machine will have —and `admin` is one of them and not a separate sign—.
+  // The dash means the same as in the rest of the card: that the manifest does not say it (docs/30, docs/40).
   bool launcher = false;
   const bool has_launcher = lunok::json::get_bool(text, len, "launcher", launcher);
   char permissions[apps::Entry::kMaxPermissionsBytes];
   const bool has_permissions =
       lunok::json::get_names(text, len, "permissions", permissions, sizeof(permissions)) == lunok::json::Strings::kOk;
-  // **I el maquinari que demana** (1.0.5): `needs`, que és el que diu el sabor —una app d'A2DP només cap a la banda de Bluedroid— i
-  // que fins ara el manifest podia escriure i la targeta no sabia llegir (docs/30, docs/40).
+  // **And the hardware it asks for** (1.0.5): `needs`, which is what says the flavour —an A2DP app only fits in the Bluedroid side— and
+  // that until now the manifest could write and the card did not know how to read (docs/30, docs/40).
   char needs[96];
   const bool has_needs =
       lunok::json::get_names(text, len, "needs", needs, sizeof(needs)) == lunok::json::Strings::kOk;
-  // **I el que aprofita si hi és** (1.0.10): `optional` és el maquinari que la pàgina fa servir quan la placa el té i de què no depèn —el
-  // receptor del mapa és el primer—, o sigui que la fitxa ho diu a part del que demana (docs/30, docs/40).
+  // **And what it takes advantage of if it is there** (1.0.10): `optional` is the hardware the page uses when the board has it and on which it does not depend —the
+  // map receiver is the first—, that is, the sheet says it apart from what it asks for (docs/30, docs/40).
   char optional[96];
   const bool has_optional =
       lunok::json::get_names(text, len, "optional", optional, sizeof(optional)) == lunok::json::Strings::kOk;
@@ -5165,8 +5165,8 @@ void print_manifest(const char* text, size_t len, const char* app, const char* l
     out(!has_title ? "no title" : "no entry");
     newline();
   }
-  // **I la pregunta que de debò es fa una persona** (1.0.5): pot córrer aquí o no, i per què. Passa pel mateix jutge que la llista,
-  // la porteria de `run` i la botiga —`apps::judge`— perquè aquesta targeta i la botiga no puguin donar dues respostes (docs/40, docs/41).
+  // **And the question a person really asks** (1.0.5): can it run here or not, and why. It goes through the same judge as the list,
+  // the gate of `run` and the shop —`apps::judge`— so that this card and the shop cannot give two answers (docs/40, docs/41).
   if (usable) {
     apps::Entry entry;
     if (apps::judge(text, len, app, entry)) {
@@ -5204,9 +5204,9 @@ bool apps_info(const char* id) {
   // **The buffer is the command's and not the stack's** (0.120.0): a whole manifest is a kilobyte, `apps info` is
   // inlined into `execute` —measured with `-fstack-usage`: 2 272 B became 2 640 B—, and one command runs at a time on
   // the task of the console, so a block of its own is better than a kilobyte of the stack that an app shares with
-  // everything else. **I no és un bloc estàtic** (0.190.206): was a `.bss` kilobyte of the board for a command a person
-  // types once; now it is `pal::Scratch`, que el pren de la memòria extra i el torna al sortir, amb una sola sortida per
-  // camí i sense res a recordar (docs/75).
+  // everything else. **And it is not a static block** (0.190.206): was a `.bss` kilobyte of the board for a command a person
+  // types once; now it is `pal::Scratch`, which takes it from the extra memory and returns it on exit, with a single exit per
+  // path and nothing to remember (docs/75).
   pal::Scratch manifest(1024, pal::kMemoryShell);
   char* text = static_cast<char*>(manifest.get());
   if (text == nullptr) {
@@ -5298,14 +5298,14 @@ void print_listing(const char* path, const char* repo, uint32_t bytes) {
   listing.close();
 }
 
-// **`repo apps`: les apps del dipòsit, amb el que demanen i només les que hi corren** (1.0.6, l'amo: *«La comanda repo ha de ser
-// actualitzada per informar dels permisos de les apps descrites al manifest.json»* i *«han de cribar les apps no compatibles»*): the
-// file is the index the repository publishes (`apps/index.txt`, one line per app with its boards, its needs and its tables), o sigui que
+// **`repo apps`: the repository's apps, with what they ask for and only the ones that run here** (1.0.6, the owner: *«The repo command must be
+// updated to report the permissions of the apps described in manifest.json»* and *«they must filter out the incompatible apps»*): the
+// file is the index the repository publishes (`apps/index.txt`, one line per app with its boards, its needs and its tables), so
 // this is one download and not forty manifests. Each line goes through `apps::verdict` —the same three questions the kernel asks of an
-// app of the disk— and **the ones this board cannot run are not printed**: the count at the top says how many were left out, perquè una
-// llista que amaga coses i no ho diu és una llista buida (docs/30, docs/40, docs/41).
+// app of the disk— and **the ones this board cannot run are not printed**: the count at the top says how many were left out, because a
+// list that hides things and does not say so is an empty list (docs/30, docs/40, docs/41).
 bool print_index(const char* path, const char* repo, uint32_t bytes) {
-  // **El fitxer sencer cap en un bloc i no a la pila**: the index of fifty-one apps is seven and a half kilobytes, and the reader of the
+  // **The whole file fits in a block and not on the stack**: the index of fifty-one apps is seven and a half kilobytes, and the reader of the
   // disk keeps a kilobyte (docs/75).
   const size_t kIndexCap = 12288;
   pal::Scratch block(kIndexCap, pal::kMemoryShell);
@@ -5433,8 +5433,8 @@ bool install_file_path(char* out, size_t cap, const char* name) {
 // **What was thrown away is counted** (0.89.0): the same three numbers `repo install` says when it puts an app in, so an
 // app that is deleted says how much room came back. A caller that does not care passes nothing.
 //
-// **I la recursió és una de sola** (0.189.157): `vfs::drop_tree` és la que fa servir l'esborrada d'una app i la que mou una
-// carpeta, o sigui que aquesta shell només hi passa el compte (docs/70).
+// **And the recursion is only one** (0.189.157): `vfs::drop_tree` is the one the erasing of an app uses and the one that moves a
+// folder, that is, this shell only passes it the count (docs/70).
 struct Dropped {
   uint32_t files;
   uint32_t folders;
@@ -5457,8 +5457,8 @@ void drop_tree(const char* path, uint8_t depth, Dropped* counted = nullptr) {
 // `/data/<id>`): those are what the app left behind and not the app, and a person who wants them gone says so with
 // another path, not with this one (docs/30, docs/40, docs/70).
 bool apps_remove(const char* id) {
-  // **La mateixa porta que `admin.uninstall`** (0.189.157): the folder, the alarms the app had armed and the sessions it had
-  // written, all in `apps::remove`; the prompt only says what went. **Els seus ajustos i la seva dada es queden** (docs/30,
+  // **The same door as `admin.uninstall`** (0.189.157): the folder, the alarms the app had armed and the sessions it had
+  // written, all in `apps::remove`; the prompt only says what went. **Its settings and its data stay** (docs/30,
   // docs/40, docs/70).
   if (id == nullptr || id[0] == '\0') {
     usage_out("usage: apps remove <id>\r\n");
@@ -5466,7 +5466,7 @@ bool apps_remove(const char* id) {
   }
   apps::Removing gone;
   if (!apps::remove(id, gone)) {
-    // **Els dos errors són dos i es diuen diferent** (docs/40): a folder that is not there and a folder that is there but
+    // **The two errors are two and they are worded differently** (docs/40): a folder that is not there and a folder that is there but
     // carries no manifest are not the same mistake, and a person typing a name has to know which one they made.
     if (gone.missing == apps::Removing::Missing::kNotDropped) {
       error_out("apps: ");
@@ -5642,10 +5642,10 @@ void install_report(bool ok, const char* why) {
     ok = false;
     why = "nothing came: is that an app of that repository?";
   }
-  // **I el manifest és el que diu que allò és una app** (0.200.9): the shop has had this door since 0.200.0 and the prompt's chain
-  // did not, o sigui que un nom del dipòsit que fos una carpeta de fitxers sense manifest prenia el nom d'una app i deixava una
-  // carpeta que la porta no presenta i que `apps remove` no vol esborrar (no és cap app). És la mateixa regla a les dues bandes
-  // perquè ara és el mateix codi (docs/30, docs/40, docs/41).
+  // **And the manifest is what says that that is an app** (0.200.9): the shop has had this door since 0.200.0 and the prompt's chain
+  // did not, that is, a repository name that was a folder of files without a manifest took an app's name and left a
+  // folder that the door does not show and that `apps remove` will not erase (it is not an app). It is the same rule on both sides
+  // because now it is the same code (docs/30, docs/40, docs/41).
   if (ok && g_install_work[0] != '\0') {
     char manifest[160];
     const int made = snprintf(manifest, sizeof(manifest), "%s/manifest.json", g_install_work);
@@ -5666,13 +5666,13 @@ void install_report(bool ok, const char* why) {
   // **What the work folder has of the app goes with the failure**: half an app of files is not a folder a person has to
   // clean up by hand (docs/70).
   if (!ok && g_install_work[0] != '\0') drop_tree(g_install_work, 0);
-  // **I el llançador ho ha de saber** (0.189.23): the list of apps changed in this very chain, and the app that draws it —the one
-  // `cfg home` names— is told between two turns. **Sigui qui sigui qui la va demanar**: a shop that installs and does not say so leaves
+  // **And the launcher has to know it** (0.189.23): the list of apps changed in this very chain, and the app that draws it —the one
+  // `cfg home` names— is told between two turns. **Whoever asked for it**: a shop that installs and does not say so leaves
   // the grid of the home with one app less than the disk (docs/30, docs/40).
   if (ok) apps::note_a_change("install", g_install_app);
-  // **I si el que s'ha instal·lat no corre en aquesta placa, es diu ara** (1.0.5): the app is on the disk and the listing will mark it and
-  // `run` will refuse it with the same sentence, però una persona que acaba de baixar vint-i-cinc kilobytes mereix sentir-ho en aquest
-  // moment i no quan la busca a la llista. El judici és el del nucli i no el d'aquesta línia (docs/40, docs/41).
+  // **And if what has been installed does not run on this board, it is said now** (1.0.5): the app is on the disk and the listing will mark it and
+  // `run` will refuse it with the same sentence, but a person who has just downloaded twenty-five kilobytes deserves to hear it at that
+  // moment and not when they look for it in the list. The judgement is the kernel's and not this line's (docs/40, docs/41).
   if (ok) {
     apps::Entry installed;
     if (apps::read(g_install_app, installed) && !apps::runs_here(installed)) {
@@ -5686,8 +5686,8 @@ void install_report(bool ok, const char* why) {
       }
     }
   }
-  // **Qui llegeix la resposta** (0.200.9): a page waits for it in a promise and paints it on its own page, o sigui que aquí no es
-  // printa res —el filferro no és la pàgina d'algú (docs/30, docs/41).
+  // **Who reads the answer** (0.200.9): a page waits for it in a promise and paints it on its own page, that is, here nothing is
+  // printed —the wire is not somebody's page (docs/30, docs/41).
   if (g_install_from_a_page) {
     log_printf(ok ? pal::kLogInfo : pal::kLogWarn, "REPO", "%s: %s", g_install_app,
                ok ? "installed for a page" : ((why != nullptr) ? why : "the install did not finish"));
@@ -5814,10 +5814,10 @@ bool install_step() {
       return install_fetch(g_install_url, g_install_list, true, true);
     }
     if (kind == repository::Kind::kDir) {
-      // **La carpeta de les captures no es baixa** (0.200.5, l'amo: *«Les descarregues de Moonlight han d'ignorar el directoi
-      // res/shoots de les apps (no es descarreguen ni computen per el tamany de l'app)»*): `res/shots` són retrats per a qui mira
-      // la botiga i no codi de l'app —nou megabytes en vint apps—, i una instal·lació que se'ls endú omple mitja LittleFS amb
-      // fotos que la placa no llegeix per a res. La galeria les demana al dipòsit quan algú les vol (docs/30, docs/41, docs/70).
+      // **The screenshots folder is not downloaded** (0.200.5, the owner: *«The Moonlight downloads must ignore the directo
+      // ry res/shots of the apps (they are not downloaded nor counted for the app's size)»*): `res/shots` are portraits for whoever looks at
+      // the shop and not app code —nine megabytes in twenty apps—, and an install that takes them fills half of LittleFS with
+      // photos the board does not read for anything. The gallery asks the repository for them when somebody wants them (docs/30, docs/41, docs/70).
       if (strcmp(name, "shots") == 0 || strcmp(name, "shoots") == 0) continue;
       if (!install_queue_dir(name)) {
         drop_radio();
@@ -5877,11 +5877,11 @@ bool install_done(bool ok, const char* code) {
   return true;
 }
 
-// **Una instal·lació del dipòsit, sigui qui la demani** (0.200.9, l'amo: *«el pas de la descarrega i instalació son comunes?»*):
-// `repo install` i `admin.install` són la mateixa cadena —el llistat de l'API, les carpetes, les captures que no són part de l'app, la
-// carpeta de feina, el nom pres d'una vegada i el manifest que diu que allò és una app— i l'única diferència és **qui llegeix la
-// resposta**: el prompt la printa i una pàgina l'espera en una promesa i la pinta (docs/30, docs/41). `from_a_page` és aquesta
-// diferència, i `why` és on va una negativa que la pàgina ha d'ensenyar —la del prompt la diu aquí mateix (docs/30).
+// **A repository install, whoever asks for it** (0.200.9, the owner: *«are the download and install steps common?»*):
+// `repo install` and `admin.install` are the same chain —the API listing, the folders, the screenshots that are not part of the app, the
+// working folder, the name taken once and the manifest that says that that is an app— and the only difference is **who reads the
+// answer**: the prompt prints it and a page waits for it in a promise and paints it (docs/30, docs/41). `from_a_page` is this
+// difference, and `why` is where a refusal the page has to show goes —the prompt's says it right here (docs/30).
 bool start_an_install(const char* app, const char* where, bool from_a_page, char* why, size_t cap) {
   auto refuse = [&](const char* text) -> bool {
     if (from_a_page) {
@@ -5905,7 +5905,7 @@ bool start_an_install(const char* app, const char* where, bool from_a_page, char
   if (from_a_page && app_running() && strcmp(app_id(), app) == 0) {
     return refuse("a page does not install itself while it runs");
   }
-  // **Una cadena alhora**: the plan of a chain is the state of this file, o sigui que dues alhora es trepitjarien (docs/70).
+  // **One chain at a time**: the plan of a chain is the state of this file, so two at a time would tread on each other (docs/70).
   if (g_job != RadioJob::kNone || g_install_pending) return refuse("the radio is busy with something else");
   const char* unit = cfg::unit();
   if (unit == nullptr || unit[0] == '\0') {
@@ -5955,7 +5955,7 @@ bool command_repo(const char* argument) {
   // it carries in `res/`, onto the disk the person chose with `cfg` —the card when there is one with `auto`, the
   // flash when not—. The listing of the API says which files every folder has and the raw address to download them
   // from, and each one is a download of the queue: the command starts the first and folds, and `radio_done` carries
-  // on (docs/30, docs/70). **La cadena és la mateixa que la d'una pàgina** (0.200.9): `start_an_install` is the one body,
+  // on (docs/30, docs/70). **The chain is the same as a page's** (0.200.9): `start_an_install` is the one body,
   // and the only difference is who reads the answer (docs/30, docs/41).
   if (count > 0 && strcmp(words[0], "install") == 0) {
     if (count < 2) {
@@ -5999,7 +5999,7 @@ bool command_repo(const char* argument) {
     return true;
   }
   g_repo_info = false;
-  // **`repo apps`**: l'index del diposit, amb el que cada app demana i només les que aquesta placa pot correr (1.0.6).
+  // **`repo apps`**: the repository's index, with what each app asks for and only the ones this board can run (1.0.6).
   if (count > 0 && strcmp(words[0], "apps") == 0) {
     const char* where = (count > 1) ? words[1] : "lunokjod/lunokOS";
     char url[192];
@@ -6066,11 +6066,11 @@ bool command_repo(const char* argument) {
 
 // power: what this board can do about energy, with the numbers and not with
 // adjectives (docs/30, docs/90).
-// **`alarm`: la cua de les alarmes, la més propera al davant** (0.189.149, l'amo: *«Vull que el sistema mostri la llista
-// d'alarmes que te i quina es la mes propera quan s'afegeixi o tregui una alarma»*). The name was in the list of `help` and
+// **`alarm`: the queue of alarms, the nearest one at the front** (0.189.149, the owner: *«I want the system to show the list
+// of alarms it has and which one is the nearest when an alarm is added or removed»*). The name was in the list of `help` and
 // it had no body: a person who typed it got the usage of nothing. The words of each line are the library's
-// (`alarms::describe`), which is the same formatter the log uses, i el que aquesta comanda afegeix és **on és el despertar**,
-// que és la meitat de la pregunta que el registre contesta quan arma (docs/30, docs/60).
+// (`alarms::describe`), which is the same formatter the log uses, and what this command adds is **where the wake-up is**,
+// which is half of the question the log answers when it arms (docs/30, docs/60).
 bool command_alarm(const char* argument) {
   char words[2][kWordCap];
   size_t count = 0;
@@ -6099,8 +6099,8 @@ bool command_alarm(const char* argument) {
       out("\r\n");
     }
   }
-  // **On és el despertar, que és el que la cua no pot dir de si mateixa**: la cua sap quina alarma és la propera i no
-  // sap en quin xip s'ha quedat, perquè allò és del rellotge de la placa (docs/50, docs/60).
+  // **Where the wake-up is, which is what the queue cannot say by itself**: the queue knows which alarm is the next one and does not
+  // know on which chip it has been left, because that belongs to the board's clock (docs/50, docs/60).
   if (clock == nullptr) {
     out("wake: this board has no clock to arm\r\n");
     return true;
@@ -6147,7 +6147,7 @@ bool command_power(const char* argument) {
     if (!power::set_cpu_mhz(static_cast<uint32_t>(asked))) {
       // The number is said back: a speed that is not one of the board's steps is
       // refused and not rounded, and the person has to know which ones there are.
-      // **I en una placa que no escala només n'hi ha un** (0.190.227).
+      // **And on a board that does not scale there is only one** (0.190.227).
       out("cpu: this board does not run at ");
       out_int(asked);
       if (power::scales_the_clock()) {
@@ -6163,15 +6163,15 @@ bool command_power(const char* argument) {
     return true;
   }
 
-  // **`power auto [on|off]`**: la política automàtica de la velocitat (0.189.94). `power cpu <mhz>` la para i la deixa
-  // parada; aquesta la torna a encendre i el board es posa al pas que diu la càrrega en la mateixa línia (docs/50, docs/60).
+  // **`power auto [on|off]`**: the automatic policy of the speed (0.189.94). `power cpu <mhz>` stops it and leaves it
+  // stopped; this one turns it back on and the board sets itself to the step the load says on the same line (docs/50, docs/60).
   if (count > 0 && strcmp(words[0], "auto") == 0) {
     if (count == 1) {
       out("cpu: the automatic scaling is ");
       out(power::cpu_auto() ? "on" : "off");
       out("\r\n");
-      // **I en una placa que no escala no hi ha res a engegar** (0.190.227): el rellotge hi és sempre al cim, i això s'ha de dir quan es
-      // pregunta i no quan es prem (docs/50, docs/60).
+      // **And on a board that does not scale there is nothing to start** (0.190.227): the clock is always at the top, and that has to be said when it
+      // is asked and not when it is pressed (docs/50, docs/60).
       if (!power::scales_the_clock()) {
         out("cpu: this board does not scale its clock; it runs at ");
         out_num(power::cpu_mhz());
@@ -6186,8 +6186,8 @@ bool command_power(const char* argument) {
     const bool on = strcmp(words[1], "on") == 0;
     power::set_cpu_auto(on);
     if (!power::scales_the_clock()) {
-      // **El commutador no canvia res aquí, i el que es diu és la veritat de la placa** (0.190.227): no que s'hagi apagat el que s'ha
-      // demanat, sinó que aquest xip no té escala (docs/50, docs/60).
+      // **The switch changes nothing here, and what is said is the board's truth** (0.190.227): not that what was asked for has been turned off,
+      // but that this chip has no scale (docs/50, docs/60).
       out("cpu: this board does not scale its clock; it runs at ");
       out_num(power::cpu_mhz());
       out(" MHz always\r\n");
@@ -6201,10 +6201,10 @@ bool command_power(const char* argument) {
     return true;
   }
 
-  // **`power nap [ms]`**: una becaina i el que l'ha tornada (0.190.71). És l'instrument que diu si aquesta placa pot dormir de debò: es
-  // demana un son lleuger d'un segon, es toca el vidre o es prem una tecla, i el registre diu quina porta s'ha obert i quants mil·lisegons
-  // ha durat —o que el xip no l'ha presa— (docs/50, docs/95).
-  // **`power last`**: **què va fer la darrera dormida** (0.190.151, l'amo: *«posa tot el que necessiti en aquesta prova, no en vull fer més»*).
+  // **`power nap [ms]`**: a nap and what has come back from it (0.190.71). It is the instrument that says whether this board can really sleep: a
+  // one-second light sleep is asked for, the glass is touched or a key is pressed, and the log says which door opened and how many milliseconds
+  // it lasted —or that the chip did not take it— (docs/50, docs/95).
+  // **`power last`**: **what the last sleep did** (0.190.151, the owner: *«put everything it needs in this test, I do not want to do any more»*).
   // A deep sleep is a reset and the console does not wait for it: this is the one question that answers the whole thing after the cable is
   // back —which doors were armed, which were already open, and the raw level of the three lines (docs/50, docs/60, docs/95).
   if (count > 0 && strcmp(words[0], "last") == 0) {
@@ -6267,10 +6267,10 @@ bool command_power(const char* argument) {
     out("idle sleep: ");
     out(power::idle_sleep_allowed() ? "on" : "off");
     out(" (only with an alarm pending and a board that keeps the hour in a chip)\r\n");
-    // **I la quietud, que és el número de debò** (0.190.77): the switch says whether the policy may sleep and this says whether it
-    // is about to: quants segons fa que ningú no toca la placa, quants en vol la política i qui va ser l'última mà. És la línia que
-    // converteix «no s'adorm» en un subjecte, i el que l'amo va haver de preguntar el 20/11 amb dues mil sis-centes becaines al
-    // registre i cap son profund (docs/30, docs/60).
+    // **And the stillness, which is the real number** (0.190.77): the switch says whether the policy may sleep and this says whether it
+    // is about to: how many seconds nobody has touched the board, how many the policy wants and who the last hand was. It is the line that
+    // turns «it does not fall asleep» into a subject, and what the owner had to ask on 20/11 with two thousand six hundred naps on the
+    // log and no deep sleep at all (docs/30, docs/60).
     char report[128];
     if (power::idle_report(report, sizeof(report))) {
       out(report);
@@ -6283,7 +6283,7 @@ bool command_power(const char* argument) {
     usage_out("usage: power | power cpu [mhz] | power idle [on|off] | power last\r\n");
     return false;
   }
-  // **`power` a seques diu també la quietud** (0.190.77): the first thing a person asks when the board does not go to sleep is how
+  // **`power` on its own also says the stillness** (0.190.77): the first thing a person asks when the board does not go to sleep is how
   // long it has been quiet, and the answer has to be one word away (docs/30, docs/60).
   {
     char report[128];
@@ -6312,10 +6312,10 @@ bool command_power(const char* argument) {
     out(" mV (");
     out_int(pct);
     out(charging ? " %, charging)" : " %)");
-    // **I les tres respostes que un «38 %» no diu** (0.192.16, l'amo: *«perqué si la batt està al 38% no està carregant?»*): la cel·la és la del
-    // gauge, el **cable** és del carregador (`VBUS_STAT` des de la 1.0.3), l'**estat de càrrega** és un altre camp del mateix registre (`CHRG_STAT`: `done` vol dir
-    // que la cel·la és plena per a ell) i el **ple** és del comptador (`FC` del seu `BatteryStatus`). Amb les quatre coses en una línia, un 38 %
-    // amb 4159 mV deixa de ser un misteri: es veu quina de les quatre discrepa (docs/30, docs/50).
+    // **And the three answers a «38 %» does not give** (0.192.16, the owner: *«why if the batt is at 38% is it not charging?»*): the cell is the one of the
+    // gauge, the **cable** is the charger's (`VBUS_STAT` since 1.0.3), the **charge state** is another field of the same register (`CHRG_STAT`: `done` means
+    // that the cell is full for it) and the **full** is the counter's (`FC` of its `BatteryStatus`). With the four things on one line, a 38 %
+    // with 4159 mV stops being a mystery: it is seen which of the four disagrees (docs/30, docs/50).
     hal::IPower* gauge = platform().power();
     if (gauge != nullptr && gauge->on_a_cable()) out(", on a cable");
     hal::IPower::ChargerDetail charger;
@@ -6367,9 +6367,9 @@ bool command_sleep(const char* argument) {
     usage_out("usage: sleep [light|deep] <ms> | at <epoch seconds>\r\n");
     return false;
   }
-  // **Una placa que no dorm ho diu aquí i no després d'haver-ho intentat** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep
-  // ni light ni deep habilitat … El sistema i els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): the two depths are
-  // the chip's and the board says whether it uses them, o sigui que la resposta és la seva i no un fracàs d'un camí que no existeix
+  // **A board that does not sleep says so here and not after having tried it** (0.200.75, the owner: *«the m5-atom models (all of them) have no sleep
+  // neither light nor deep enabled … The system and the cfg settings must be in agreement with the lack of sleep of the esp32»*): the two depths are
+  // the chip's and the board says whether it uses them, that is, the answer is its own and not a failure of a path that does not exist
   // (docs/30, docs/50, docs/60).
   if (!power::can_sleep(mode)) {
     const bool the_other = power::can_sleep((mode == hal::SleepMode::kDeep) ? hal::SleepMode::kLight
@@ -6465,12 +6465,12 @@ void print_colour(uint8_t r, uint8_t g, uint8_t b) {
 // led [rrggbb|off]: the light of the board, by hand. It is the colour an app takes,
 // so `led off` gives it back to the system and the shell says which one is showing
 // (docs/30, docs/50).
-// **`gps [on|off]`** (0.192.63, l'amo: *«Crea una comanda /gps [on|off]»*): the receiver of the sky as a person's command —it is on
-// or off, what it sees, and what the clock has believed—, i el mateix que fa la pàgina de l'app quan prem un botó (docs/30, docs/50).
+// **`gps [on|off]`** (0.192.63, the owner: *«Create a /gps [on|off] command»*): the receiver of the sky as a person's command —it is on
+// or off, what it sees, and what the clock has believed—, and the same as the app's page does when a button is pressed (docs/30, docs/50).
 //
-// **No hi ha cap «gps fix» ni cap «gps status»**: with no word the command already says what there is —the module, whether it is on,
-// the position or the reason there is none, the sky and the last time the clock was set—, i una segona paraula per dir el mateix amb
-// un altre nom seria una comanda que una persona ha de recordar sense cap motiu (docs/30).
+// **There is no «gps fix» and no «gps status»**: with no word the command already says what there is —the module, whether it is on,
+// the position or the reason there is none, the sky and the last time the clock was set—, and a second word to say the same with
+// another name would be a command a person has to remember for no reason (docs/30).
 bool command_gps(const char* argument) {
   char words[1][kWordCap];
   size_t count = 0;
@@ -6521,7 +6521,7 @@ bool command_gps(const char* argument) {
   const bool has = gps::fix(info);
   char line[224];
   if (!has) {
-    // **La diferència que importa**, dita amb les dues cares: el receptor parla i encara no té posició, o el cable és mort (docs/30).
+    // **The difference that matters**, said with both faces: the receiver talks and has no position yet, or the cable is dead (docs/30).
     if (info.sentences == 0) {
       out("  no sentences: the module has not said anything yet\r\n");
     } else {
@@ -6532,8 +6532,8 @@ bool command_gps(const char* argument) {
       newline();
     }
   } else {
-    // **Els graus amb set decimals i el costat del món amb una lletra**: 10⁻⁷ de grau és un centímetre damunt del terra, o sigui que
-    // els decimals que el receptor dona es veuen tots (docs/30, docs/50).
+    // **The degrees with seven decimals and the side of the world with one letter**: 10⁻⁷ of a degree is one centimetre on the ground, that is,
+    // all the decimals the receiver gives are seen (docs/30, docs/50).
     snprintf(line, sizeof(line), "  %0.7f %c, %0.7f %c", static_cast<double>(info.lat_e7) / 10000000.0, (info.lat_e7 < 0) ? 'S' : 'N',
              static_cast<double>(info.lon_e7) / 10000000.0, (info.lon_e7 < 0) ? 'W' : 'E');
     out(line);
@@ -6581,7 +6581,7 @@ bool command_led(const char* argument) {
     led::current(r, g, b);
     out("led: ");
     out_num(led::count());
-    // **I què és aquesta llum, dit** (0.192.35): a board whose light is the panel's is not a board with a light that says things, and
+    // **And what this light is, said** (0.192.35): a board whose light is the panel's is not a board with a light that says things, and
     // the two are governed by different settings —the level of the glass against the colour an app asked for—. A line that said only
     // «one light» left the person without the one word that explains why the colour of an app goes nowhere (docs/30, docs/50).
     out(led::is_a_backlight() ? " backlight, showing " : " light, showing ");
@@ -6621,10 +6621,10 @@ bool command_led(const char* argument) {
   return true;
 }
 
-// **`mem check`, la salut dels dos munts** (0.193.1, l'amo preguntant si `heapguard` feia falta): the walking of both heaps with
-// `heap_caps_check_integrity` was inside the command of the guards, i no hi té res a veure —un munt trencat es mira igual amb canaris
-// que sense—, o sigui que ara viu a `mem`, al costat de `ram in use` i de `largest block`. El que diu és quin dels dos munts és trencat
-// i no pas qui l'ha trencat: per a això hi ha els canaris, que no són a totes les bandes (docs/30, docs/75, docs/95).
+// **`mem check`, the health of both heaps** (0.193.1, the owner asking whether `heapguard` was needed): the walking of both heaps with
+// `heap_caps_check_integrity` was inside the command of the guards, and it has nothing to do with that —a broken heap is looked at the same with canaries
+// as without—, that is, now it lives in `mem`, next to `ram in use` and `largest block`. What it says is which of the two heaps is broken
+// and not who broke it: for that there are the canaries, which are not on all boards (docs/30, docs/75, docs/95).
 void print_mem_check() {
   title("the two heaps, walked");
   const bool whole = pal::debug_heap_check();
@@ -6639,8 +6639,8 @@ void print_mem_check() {
     out(kStyleOn);
     newline();
   }
-  // **I el que el munt té per donar en aquest moment**, perquè una comprovació sense els números al costat no diu si el forat és de
-  // memòria o de trossos (docs/75).
+  // **And what the heap has to give at this moment**, because a check without the numbers next to it does not say whether the hole is of
+  // memory or of chunks (docs/75).
   const pal::HeapInfo heap = pal::system().heap();
   if (heap.valid) {
     human_bytes(heap.free_bytes, value, sizeof value);
@@ -6651,12 +6651,12 @@ void print_mem_check() {
 }
 
 #if LUNOK_MEMORY_GUARDS
-// **heapguard [bytes|off]**: els canaris de la memòria, dits al prompt (0.190.101, l'amo: *«millor fem les proves que volies fer amb els
-// canaris i tota la pesca»*). This is the tool of a build that fell inside the `tlsf` with a `StoreProhibited` and no name: the guards
+// **heapguard [bytes|off]**: the memory canaries, said at the prompt (0.190.101, the owner: *«better we do the tests you wanted to do with the
+// canaries and all the rest»*). This is the tool of a build that fell inside the `tlsf` with a `StoreProhibited` and no name: the guards
 // of the extra memory say **which block and how big** the moment it is given back, and the watchpoint says **who** wrote past it, with
 // its own `PC` and stack (docs/75, docs/95).
 //
-// **I la comanda només existeix on els canaris existeixen** (0.193.1): the guards left the board's build —the RAM is for the radios— and
+// **And the command only exists where the canaries exist** (0.193.1): the guards left the board's build —the RAM is for the radios— and
 // a command that could only answer "this build has no guards" is gone with them: not in `help`, not in the tabulador (docs/30).
 bool command_heapguard(const char* argument) {
   char words[1][kWordCap];
@@ -6767,8 +6767,8 @@ bool leave_lua() {
   led::clear_colour();
   led::set_state(led::State::kOff);
   luabind::stop();
-  // **I la botiga, escrita quan la sessió de Lua es tanca** (0.190.116): `cfg.sort(true)` from a session is the same as the row of a page,
-  // o sigui que tancar la sessió és el mateix moment d'escriure-ho a la flash (docs/30, docs/70).
+  // **And the store, written when the Lua session closes** (0.190.116): `cfg.sort(true)` from a session is the same as the row of a page,
+  // that is, closing the session is the same moment of writing it to the flash (docs/30, docs/70).
   if (hal::IKeyValue* store = platform().nvs()) store->commit();
   g_lua = false;
   out("lua: session closed\r\n");
@@ -6784,10 +6784,10 @@ bool leave_lua() {
 // (docs/30, docs/50, docs/85).
 //
 // **The session of the console and the session of an app are two doors of the same shell** (0.159.0), which is why
-// **On viu l'historial del terminal** (0.190.236): el disc preferit de la persona, i no un altre. `/data` és la porta que ja el segueix
-// (0.190.8), però `linenoise` escriu amb `fopen` i el que `fopen` entén és el camí del VFS de la IDF —`/littlefs` i `/sd`, els dos discs
-// que hi són muntats—, o sigui que aquí es tradueix la porta al camí: `/<unitat>/data/history.txt`. Amb una targeta el fitxer neix a la
-// targeta i el flaix no s'escriu; sense targeta, al flaix, que és l'únic que hi ha (docs/30, docs/50, docs/70).
+// **Where the terminal's history lives** (0.190.236): the person's preferred disk, and not another one. `/data` is the door that already follows it
+// (0.190.8), but `linenoise` writes with `fopen` and what `fopen` understands is the IDF's VFS path —`/littlefs` and `/sd`, the two disks
+// that are mounted there—, that is, here the door is translated into the path: `/<unitat>/data/history.txt`. With a card the file is born on the
+// card and the flash is not written; without a card, to the flash, which is the only one there is (docs/30, docs/50, docs/70).
 bool history_path(char* out, size_t cap) {
   const char* unit = cfg::unit();
   if (unit == nullptr || unit[0] == '\0' || out == nullptr || cap < 24) return false;
@@ -6797,22 +6797,22 @@ bool history_path(char* out, size_t cap) {
 
 // this is `close_console_session` and the other one is `close_session` of `kernel/shell.h`.
 bool close_console_session() {
-  // **I el que s'ha escrit es desa abans de tancar** (0.190.236): una sessió que marxa no s'endú les comandes que la persona ha escrit; es
-  // fa aquí i no a cada línia, perquè una escriptura de disc per tecla premuda no és un preu que una placa hagi de pagar (docs/30, docs/70).
+  // **And what has been written is saved before closing** (0.190.236): a session that leaves does not take the commands the person has written; it is
+  // done here and not on every line, because a disk write per key pressed is not a price a board has to pay (docs/30, docs/70).
   keep_the_history();
   g_editor.reset();
-  // **I el follow no sobreviu a la sessió** (0.190.185): a mirror left open is a wire that starts getting the log again after the
+  // **And the follow does not outlive the session** (0.190.185): a mirror left open is a wire that starts getting the log again after the
   // logout, which is the very thing this console stopped doing. The mirror goes back to what the console is, not to zero.
   g_log_follow = false;
   log_echo(!a_wire_console());
-  // **I el comiat deixa la pantalla com la deixa el `clear`** (0.190.188, l'amo: *«igual que amb "clear" passes unes linies (passa'n
-  // mes!) fes el mateix amb logout/exit»*): el paper puja abans del missatge, o sigui que l'últim que una persona llegeix és que la
-  // sessió s'ha tancat i com tornar-hi, i no el que hi havia a sota. Passa igual a les dues consoles —la del cable i la que es penja—
-  // perquè totes dues entenen els salts de línia (docs/30, docs/85).
+  // **And the farewell leaves the screen as `clear` leaves it** (0.190.188, the owner: *«just like with "clear" you pass some lines (pass
+  // more!) do the same with logout/exit»*): the paper goes up before the message, that is, the last thing a person reads is that the
+  // session has closed and how to come back, and not what was underneath. It happens the same on both consoles —the cable one and the one that hangs—
+  // because both understand line breaks (docs/30, docs/85).
   wipe_the_paper();
   pal::IConsole* console = pal::system().console();
   if (console != nullptr && console->virtual_terminal()) {
-    // **La sessió de consola s'acaba i les cachés es desen abans** (0.189.11): the run goes away with the program, and a
+    // **The console session ends and the caches are saved before** (0.189.11): the run goes away with the program, and a
     // cache that was in the memory and not on the card would go with it. The lines of what is parked are the ones of
     // `park_all`, one per block, with the app, the key, the bytes and the path (docs/30, docs/75).
     session::park_all("the session of the console was closed");
@@ -6824,14 +6824,14 @@ bool close_console_session() {
 
   g_session_open = false;
   out("logout: the session is closed; press Enter to open a new one\r\n");
-  // **I el terminal es queda sense prompt** (0.190.222): una sessió tancada que encara ensenya `lunok> ` és un prompt que demana una cosa
-  // que no es pot fer. El que demana és un Enter, i és el que el missatge de dalt diu (docs/30).
+  // **And the terminal is left without a prompt** (0.190.222): a closed session that still shows `lunok> ` is a prompt asking for something
+  // that cannot be done. What it asks for is an Enter, and that is what the message above says (docs/30).
   if (console != nullptr) {
     if (console->has_a_line_editor()) console->set_the_prompt("");
     console->flush();
   }
-  // **I el pany es deixa anar aquí** (0.190.184): la sessió tancada és el que permet que el xip torni a fer becaines, i el despertar per la
-  // consola el torna a agafar quan una persona prem Enter (docs/60).
+  // **And the lock is released here** (0.190.184): the closed session is what allows the chip to nap again, and the wake-up by the
+  // console takes it back when a person presses Enter (docs/60).
   sync_the_wire_lock();
   return true;
 }
@@ -6853,9 +6853,9 @@ void console_away(const char* text, size_t len) {
 
 }  // namespace
 
-// **I les dues portes de l'historial, fora de l'anonimat** (0.190.236): les declara `kernel/shell.h` i les crida el nucli, i una funció dins
-// de l'anonimat té enllaç intern i el que queda és un `undefined reference` a l'enllaç — que és exactament el que va passar quan aquesta
-// casa va escriure per primer cop una funció així dins d'un bloc anònim (docs/30).
+// **And the two history doors, outside the anonymous namespace** (0.190.236): `kernel/shell.h` declares them and the kernel calls them, and a function inside
+// the anonymous namespace has internal linkage and what remains is an `undefined reference` at link time — which is exactly what happened when this
+// house wrote such a function inside an anonymous block for the first time (docs/30).
 void load_the_history() {
   pal::IConsole* console = serial::console();
   char path[48];
@@ -6870,16 +6870,16 @@ void keep_the_history() {
   (void)console->save_the_history(path);
 }
 
-// **El color del prompt** (0.190.222, l'amo: *«Poder moure el cursor, fer efectes, i colors dona molta vidilla»*): el terminal del cable
-// entén codis d'escapament i és el que posa el prompt a la pantalla, o sigui que la paraula del shell hi va amb el seu color —el cian
-// del que aquesta casa fa servir per al que és del sistema— i la resta del port continua essent text pla (docs/30, docs/50).
-// **I amb la paleta de 256 colors, que és el que un terminal de debò té** (0.190.229, l'amo: *«vull un terminal monitor ANSI de 256 colors i
-// que es vegi dins del puto vscode»*): `38;5;N` és el color N de la taula de 256 —no els vuit de sempre— i el 51 és el cian clar, el 220
-// l'ambre i el 45 el cian del rellotge. **Una sola forma per a tots els colors d'aquesta casa**: el prompt, el registre i el que vingui
-// després surten de la mateixa taula (docs/30, docs/50, docs/85).
+// **The colour of the prompt** (0.190.222, the owner: *«Being able to move the cursor, do effects, and colours give a lot of life»*): the cable terminal
+// understands escape codes and is what puts the prompt on the screen, that is, the shell's word goes there with its colour —the cyan
+// of what this house uses for what is the system's— and the rest of the port continues to be plain text (docs/30, docs/50).
+// **And with the 256-colour palette, which is what a real terminal has** (0.190.229, the owner: *«I want a 256-colour ANSI monitor terminal and
+// that it is visible inside the fucking vscode»*): `38;5;N` is colour N of the 256 table —not the usual eight— and 51 is the light cyan, 220
+// the amber and 45 the clock's cyan. **A single form for all the colours of this house**: the prompt, the log and whatever comes
+// next come out of the same table (docs/30, docs/50, docs/85).
 //
-// Cada un és `ESC [ 38 ; 5 ; N m` … `ESC [ 0 m` i prou: el filtre (`ansi off`) els treu sencers, i l'amplada visible del prompt la mesura
-// el terminal quan contesta (`ESC[6n`), o sigui que els codis no compten com a caràcters ni descol·loquen el cursor (docs/30).
+// Each one is `ESC [ 38 ; 5 ; N m` … `ESC [ 0 m` and that is it: the filter (`ansi off`) takes them out whole, and the visible width of the prompt is measured
+// by the terminal when it answers (`ESC[6n`), that is, the codes do not count as characters and do not misplace the cursor (docs/30).
 const char* const kTerminalPrompt = "\033[38;5;51mlunok>\033[0m ";
 const char* const kTerminalLuaPrompt = "\033[38;5;220mlua>\033[0m ";
 
@@ -6892,15 +6892,15 @@ void prompt() {
   if (g_sink != 0) return;
   g_esc = 0;
   g_escape = Escape::kNone;
-  // **La paraula del prompt la diu el terminal, no el camí** (0.190.222, i són dues preguntes des de la 0.190.223): **el color** depèn que
-  // l'altre cap entengui els codis (`speaks_ansi`) i **qui l'escriu** depèn que hi hagi editor de línia (`has_a_line_editor`). Amb el cable
-  // solen venir junts i no sempre: un driver del USB que no arrenca deixa el terminal sense editor i amb els codis, i aleshores el prompt
-  // l'ha d'escriure aquesta casa —amb el color igualment, que per això el terminal els entén—. I un monitor que no és terminal no en parla,
-  // o sigui que el prompt hi arriba amb lletres i prou (docs/30, docs/50, docs/85).
-  // **I el color el decideix el commutador i prou** (0.190.226, i des de la 0.190.231 sense preguntar res més): la paraula del prompt porta els
-  // codis sempre que `g_ansi` sigui encès, i qui la dibuixa és l'editor si n'hi ha i aquesta casa si no n'hi ha. **Són dues preguntes i no se
-  // separen per gust**: l'editor necessita que el terminal contesti (mesura l'amplada i el prompt), el color només necessita que el terminal
-  // pinti el que li arriba — i el de dins del VS Code pinta i no contesta (docs/30, docs/50, docs/85).
+  // **The prompt's word is said by the terminal, not by the path** (0.190.222, and they are two questions since 0.190.223): **the colour** depends on
+  // the other end understanding the codes (`speaks_ansi`) and **who writes it** depends on there being a line editor (`has_a_line_editor`). With the cable
+  // they usually come together and not always: a USB driver that does not start leaves the terminal without an editor and with the codes, and then the prompt
+  // has to be written by this house —with the colour anyway, because that is why the terminal understands them—. And a monitor that is not a terminal does not speak it,
+  // that is, the prompt arrives there with letters and nothing more (docs/30, docs/50, docs/85).
+  // **And the colour is decided by the switch and nothing more** (0.190.226, and since 0.190.231 without asking anything else): the prompt's word carries the
+  // codes whenever `g_ansi` is on, and who draws it is the editor if there is one and this house if there is not. **They are two questions and they are not
+  // separated by taste**: the editor needs the terminal to answer (it measures the width and the prompt), the colour only needs the terminal
+  // paints what arrives — and the one inside VS Code paints and does not answer (docs/30, docs/50, docs/85).
   pal::IConsole* console = serial::console();
   const bool terminal = console != nullptr && console->has_a_line_editor();
   const char* const word = g_lua ? (g_ansi ? kTerminalLuaPrompt : "lua> ") : (g_ansi ? kTerminalPrompt : "lunok> ");
@@ -6909,14 +6909,14 @@ void prompt() {
 
 bool app_running() { return g_app_alive; }
 
-// **La meitat de la pàgina de la cadena del dipòsit** (0.200.9): `admin.install(id)` ve aquí i és la mateixa cadena que `repo
-// install`, amb una pàgina esperant-la en una promesa en lloc d'un prompt que la printa (docs/30, docs/41). És fora del namespace
-// anònim perquè el nucli la demana des de la taula d'un administrador i no des d'aquest fitxer.
+// **Half of the page of the repository chain** (0.200.9): `admin.install(id)` comes here and is the same chain as `repo
+// install`, with a page waiting for it in a promise instead of a prompt that prints it (docs/30, docs/41). It is outside the
+// anonymous namespace because the kernel asks for it from an administrator's table and not from this file.
 bool install_from_the_repository(const char* id, char* why, size_t cap) {
   return start_an_install(id, "lunokjod/lunokOS", true, why, cap);
 }
 
-// **I si la que hi ha al davant és del fons** (0.190.278): the parking of a session writes this down with the name of the app, so a board
+// **And if the one in front belongs to the background** (0.190.278): the parking of a session writes this down with the name of the app, so a board
 // that wakes with an app in front comes back with the console where the person left it —the app on the wire, or the prompt— (docs/30, docs/90).
 bool app_detached() { return g_app_detached; }
 
@@ -6926,10 +6926,10 @@ bool app_detached() { return g_app_detached; }
 // on the glass, which is exactly what a person saw — the picture opened too late and was never seen—. The line is
 // written first and the ink is waited on after it, so the wire and the glass say the same thing.
 #if LUNOK_GLASS
-// **El cartell del mig del vidre** (0.200.70): a box of paper with a frame and one line of ink, painted **over** what is on the glass and
+// **The sign in the middle of the glass** (0.200.70): a box of paper with a frame and one line of ink, painted **over** what is on the glass and
 // without washing anything —the page of the person has to be under it when the board comes back, and the sign is what tells a hand that
-// the wait is the system's—. The panel only sends the rectangle that changed (`ISurface::flush` is the damaged box), o sigui que el que
-// es paga és el cartell i no el full. False on a board with no glass or with the glass asleep, which is the whole of the answer for the
+// the wait is the system's—. The panel only sends the rectangle that changed (`ISurface::flush` is the damaged box), so what
+// is paid for is the sign and not the sheet. False on a board with no glass or with the glass asleep, which is the whole of the answer for the
 // boards that answer false (docs/30, docs/50).
 bool say_in_the_middle(const char* text) {
   hal::ISurface* surface = display::surface();
@@ -6950,7 +6950,7 @@ bool say_in_the_middle(const char* text) {
   surface->fill_rect(x, y, 2, box_h, 0);
   surface->fill_rect(static_cast<uint16_t>(x + box_w - 2), y, 2, box_h, 0);
   font::draw(*surface, static_cast<uint16_t>(x + pad), static_cast<uint16_t>(y + pad), text, scale, 0);
-  // **`gc16` i no `du`**: the box is ink under paper and a quick mode leaves it grey; and it is the box's own rectangle, because the
+  // **`gc16` and not `du`**: the box is ink under paper and a quick mode leaves it grey; and it is the box's own rectangle, because the
   // surface sends what changed (docs/50, docs/92).
   return surface->flush(hal::UpdateMode::kGc16);
 }
@@ -6961,28 +6961,28 @@ bool say_in_the_middle(const char* text) {
 }
 #endif
 
-// **Un reinici que no s'ha de notar** (0.200.70, l'amo: *«Que es reinicii el sistema sense tocar la pantalla en cap moment... i que no es
-// noti que s'ha reiniciat»*): a radio did not fit in the memory and the board has to start again with its heap empty. What makes this a
+// **A restart that must not be noticed** (0.200.70, the owner: *«May the system restart without touching the screen at any moment... and may it not
+// be noticed that it has restarted»*): a radio did not fit in the memory and the board has to start again with its heap empty. What makes this a
 // different thing from `reboot` is everything it does **not** do: no splash, no wash, no goodbye, and the page and its `state` come back
 // on the other side —which is why the session is written and the boot is told, with a word, that this is a silent one— (docs/30, docs/50).
 bool reboot_silently(power::Radio which) {
   const char* name = (which == power::Radio::kBluetooth) ? "bluetooth" : "wifi";
   log_printf(pal::kLogInfo, "APPS", "the radio of %s did not fit in the memory: the board starts again with its heap empty", name);
-  // **El cartell, primer i amb la pàgina encara a sota**: it is the only thing a person sees of a restart that is not one (docs/30).
+  // **The sign, first and with the page still underneath**: it is the only thing a person sees of a restart that is not one (docs/30).
   const bool said = say_in_the_middle("Please wait");
   if (said) {
     log_printf(pal::kLogInfo, "UI", "the sign of the wait is on the glass: 'Please wait', and it stays until the page comes back");
   } else {
     log_printf(pal::kLogDebug, "UI", "the sign of the wait is not on the glass (no glass, or asleep)");
   }
-  // **La pàgina i el seu estat, al disc** (0.189.11): the same two calls the way down makes, so the app comes back where it was: the
+  // **The page and its state, on the disk** (0.189.11): the same two calls the way down makes, so the app comes back where it was: the
   // session of the app in front, and every block of every app parked (docs/30, docs/75).
   power::remember_the_page();
   const session::Parked parked = session::park_all("the board restarts silently for the radio");
   log_printf(pal::kLogInfo, "MEMORY", "%u session block(s) written, %u already there",
              static_cast<unsigned>(parked.written), static_cast<unsigned>(parked.unchanged));
   power::settle_before_leaving("the board restarts silently");
-  // **I la marca que el pròxim arrencada llegeix**: that this is a silent one and which radio it owes a second chance (docs/50, docs/60).
+  // **And the mark that the next boot reads**: that this is a silent one and which radio it owes a second chance (docs/50, docs/60).
   if (!power::mark_the_silent_restart(which)) {
     log_printf(pal::kLogWarn, "MEMORY",
                "the mark of the silent restart is not in the store: this boot will be an ordinary one and the pages start over");
@@ -6996,18 +6996,18 @@ bool reboot(const char* reason) {
   if (reason != nullptr && reason[0] != '\0') {
     log_printf(pal::kLogInfo, "APPS", "%s restarts the board: %s", luabind::app_id(), reason);
   }
-  // **I el reinici també tanca l'app abans** (0.189.54): the same hole as the way off and the same reason —a restart swaps the
+  // **And a restart also closes the app first** (0.189.54): the same hole as the way off and the same reason —a restart swaps the
   // PSRAM for a boot and an app that was not closed never said goodbye—, and the picture of the restart is painted after it
   // so the glass ends on the picture (docs/30, docs/40, docs/75).
   if (g_app_alive) close_app();
   splash::show(splash::kReboot);
   out("restarting...\r\n");
   splash::wait();
-  // **I les cachés, al disc abans que la PSRAM desaparegui** (0.189.11): a restart is the same loss of memory as a power
+  // **And the caches, on the disk before the PSRAM goes away** (0.189.11): a restart is the same loss of memory as a power
   // off, and the picture is already on the glass, so the card is written while a person looks at it. One line per block
   // with the app, the key, the bytes and the path of the file (docs/30, docs/75).
   session::park_all("the board is restarting");
-  // **I el mateix que a l'apagada** (0.189.18): the file that is really on the disk, the console, the volumes, the store
+  // **And the same as on the way off** (0.189.18): the file that is really on the disk, the console, the volumes, the store
   // and the rest of the card —a restart also cuts the boards of the volumes for a moment, and a card that is written and
   // then restarted without its pause is a card that loses the folder it was writing— (docs/70, docs/75).
   const session::Checked parked = session::check_parked();
@@ -7043,7 +7043,7 @@ bool ask_run(const char* id, bool back, const char* flags, const char* path, cha
     snprintf(why, why_cap, "%s", "switches longer than an app of this system takes");
     return false;
   }
-  // **El fitxer viatja amb el desig** (0.190.257): a path that does not fit is refused here and said, because a cut path
+  // **The file travels with the wish** (0.190.257): a path that does not fit is refused here and said, because a cut path
   // would start the app on a file nobody asked for —the lesson of the book with spaces in its name— (docs/30, docs/45).
   if (path != nullptr && strlen(path) >= sizeof(g_run_path)) {
     snprintf(why, why_cap, "%s", "a path longer than this system keeps while an app starts");
@@ -7064,16 +7064,16 @@ bool start_the_one_that_asked() {
   char back_to[sizeof(g_run_back)];
   snprintf(back_to, sizeof(back_to), "%s", g_run_back);
   g_run_back[0] = '\0';
-  // **I la pàgina que torna porta la seva targeta** (0.179.33): the launcher arrives with the card of its manifest, because
+  // **And the page that comes back carries its card** (0.179.33): the launcher arrives with the card of its manifest, because
   // this is the moment it was drawn for —an app just ended and the person is going back to it— and not a boot the board has
   // already shown a picture for (docs/30, docs/40).
   AStart start;
   start.id = back_to;
-  // **I la consola, que és el que faltava** (0.190.276, l'amo: *«si tanco l'app desde el panell desplegable i uso el botó "Home" tot
-  // va bé, però si uso "Close" o el gest de pinch per tancar l'app, el shell perd el control del serial i es veu el log del programa»*):
-  // the return came attached whatever it was before, o sigui que el llaçador del boot —que és del fons— tornava amb la consola a la mà i
-  // el prompt deixava de veure-hi. Des de la 0.190.278 no ho diu aquesta funció i ho diu la porta: `kOfThePageBefore` és la consola de la
-  // pàgina que se n'acaba d'anar, que és exactament la que tenia aquesta quan va preguntar per l'altra (docs/30).
+  // **And the console, which was what was missing** (0.190.276, the owner: *«if I close the app from the drop-down panel and use the "Home" button all
+  // is fine, but if I use "Close" or the pinch gesture to close the app, the shell loses control of the serial and the program's log is seen»*):
+  // the return came attached whatever it was before, so the boot's launcher —which belongs to the background— came back holding the console and
+  // the prompt stopped being able to see. Since 0.190.278 this function does not say it and the door does: `kOfThePageBefore` is the console of the
+  // page that has just left, which is exactly the one this one had when it asked for the other (docs/30).
   return start_a_page(start);
 }
 
@@ -7106,12 +7106,12 @@ bool go_back_one_view() {
 
 void close_app(bool say, bool the_page_comes_back) {
   if (!g_app_alive) return;
-  // **I el que la línia del prompt diu, que és el que aquest paràmetre vol dir** (0.189.175): a page that steps aside for an alarm window
-  // is not gone, and the window's line is the one the log gets, o sigui que `say == false` és el camí de l'alarma. **La línia és callada des
-  // del 22/11** (l'amo la va deixar comentada perseguint d'on sortia `app closed`), i el paràmetre es queda perquè el camí de l'alarma el
-  // passa i el dia que la línia torni ha de tornar amb el mateix significat (docs/30, docs/50).
+  // **And what the prompt's line says, which is what this parameter means** (0.189.175): a page that steps aside for an alarm window
+  // is not gone, and the window's line is the one the log gets, so `say == false` is the alarm's road. **The line has been quiet since
+  // 22/11** (the owner left it commented out chasing where `app closed` came from), and the parameter stays because the alarm's road
+  // takes it and the day the line comes back it must come back with the same meaning (docs/30, docs/50).
   (void)say;
-  // **I el port sèrie que l'app tenia torna al sistema** (0.189.20, la mateixa regla que el llum): a wire ceded to an app that
+  // **And the serial port the app had goes back to the system** (0.189.20, the same rule as the light): a wire ceded to an app that
   // is not there any more is a port a person cannot get back, and giving it back here —before anything is written— is what
   // makes `app closed` readable at the prompt (docs/30, docs/50).
   (void)serial::release_owner(app_id(), "the app that had it is gone");
@@ -7126,19 +7126,19 @@ void close_app(bool say, bool the_page_comes_back) {
   luabind::call_hook("on_pause");
   luabind::call_hook("on_save");
   luabind::call_hook("on_close");
-  // **La caché de l'app va al disc abans que la memòria es torni** (0.189.7): the app id is read **before** the interpreter
+  // **The app's cache goes to the disk before the memory goes back** (0.189.7): the app id is read **before** the interpreter
   // goes, because the id is the interpreter's, and the blocks of this app are written to `/session/<id>/<key>` so the next
   // run of the app starts warm. **The block stays in the memory**: what a person sees in `sessions` after this is the
   // cache the app built, and the allocator takes it away only when something else does not fit (docs/30, docs/75).
   char parked_id[24];
   snprintf(parked_id, sizeof(parked_id), "%s", app_id());
-  // **I el teclat baixa amb la pàgina que el va aixecar** (0.189.21): the band's object is the system's and does not outlive the page
+  // **And the keyboard goes down with the page that raised it** (0.189.21): the band's object is the system's and does not outlive the page
   // that asked for it (`ui::attach` already says it for the next app); with the `serial` keyboard it is not a picture but **a
   // claim on the port**, and one left behind would make the prompt that comes after it deaf. It goes with a live interpreter,
   // so the box it was typing into is forgotten the way it should be (docs/30, docs/50).
   ui::keyboard_hide();
   luabind::stop();
-  // **I les dues xifres del desament, separades** (0.189.53): a block whose bytes the disk already has is not written again
+  // **And the two figures of the saving, separate** (0.189.53): a block whose bytes the disk already has is not written again
   // —the flash is what a session would wear out—, so a close that changed nothing says zero written and a close that saved
   // something says what it saved. Without the second number, «0 block(s)» would read as a failure (docs/30, docs/75).
   const session::Parked flushed = session::flush(parked_id);
@@ -7147,13 +7147,13 @@ void close_app(bool say, bool the_page_comes_back) {
                static_cast<unsigned>(flushed.written), static_cast<unsigned>(flushed.unchanged));
   }
   g_app_alive = false;
-  // **I la botiga de claus s'escriu quan una app s'acaba** (0.190.116, l'amo: *«[I][NVS] the store was read at the boot: 0 setting(s)»*).
-  // Des de la 0.190.109 els ajustos s'aguanten a la RAM i baixen a la flash a la baixada —que és el que estalvia les pàgines de 4 KB—, però
-  // això deixava el cas dolent: canviar mitja dotzena de coses a Settings, reiniciar la placa amb el botó i trobar-se la botiga buida. Tancar
-  // una app és el moment en què una persona ha acabat el que feia amb aquella pàgina, o sigui que és **aquí** on el que s'ha canviat passa a la
-  // flash: una escriptura per sessió d'ajustos i no una per toc, i res perdut per un reinici (docs/30, docs/70, docs/75).
+  // **And the key store is written when an app ends** (0.190.116, the owner: *«[I][NVS] the store was read at the boot: 0 setting(s)»*).
+  // Since 0.190.109 the settings are held in the RAM and go down to the flash on the way down —which is what saves the 4 KB pages—, but
+  // that left the bad case: changing half a dozen things in Settings, restarting the board with the button and finding the store empty. Closing
+  // an app is the moment a person has finished what they were doing with that page, so it is **here** that what has changed goes to the
+  // flash: one write per settings session and not one per touch, and nothing lost to a restart (docs/30, docs/70, docs/75).
   if (hal::IKeyValue* store = platform().nvs()) store->commit();
-  // **I el dit que hi havia al vidre, o el toc que la cua encara devia, no és de la pàgina que ve** (0.189.100): the same
+  // **And the finger that was on the glass, or the tap the queue still owed, is not the coming page's** (0.189.100): the same
   // rule as a start, said at the other end —the page that is gone leaves nothing of its own behind for the one that comes,
   // not a finger and not a tap (docs/30, docs/50).
   touch::forget_the_page_before();
@@ -7161,10 +7161,10 @@ void close_app(bool say, bool the_page_comes_back) {
   // open with pages on top of its first one, which are pages nobody pushed (docs/30).
   apps::reset_views();
   // **The console is the shell's again** (0.160.0): an app that goes takes its detachment with it, so the prompt
-  // that comes after it is a prompt that answers (docs/30). **I qui ve després se'l queda com era** (0.190.276, i el nom de la
-  // variable ho diu des de la 0.190.278): the state is copied here because here is the last moment it exists —two lines below it is
-  // gone—, and every start that replaces this page inherits it (`Wire::kOfThePageBefore`), que és el que fa que una cadena de pàgines
-  // sigui una sola sessió i no dues (docs/30).
+  // that comes after it is a prompt that answers (docs/30). **And whoever comes next inherits it as it was** (0.190.276, and the name of the
+  // variable says it since 0.190.278): the state is copied here because here is the last moment it exists —two lines below it is
+  // gone—, and every start that replaces this page inherits it (`Wire::kOfThePageBefore`), which is what makes a chain of pages
+  // a single session and not two (docs/30).
   g_was_detached = g_app_detached;
   g_app_detached = false;
   luabind::set_console_attached(true);
@@ -7178,26 +7178,26 @@ void close_app(bool say, bool the_page_comes_back) {
   // system is not left with a view nobody asked for (docs/30).
   ui::give_back_the_glass();
   // The bar goes back to nobody's title: the app that was in front is not any more (docs/30).
-  // **I una pàgina que només fa un pas a un costat conserva el seu** (0.200.71, l'amo: *«la barra de títol perd el titol de l'app en
-  // execució en algun moment»*): a page that steps aside for the window of an alarm comes back to the drawing it left, and the window
-  // **does not touch the strip at all** —it is not a page and its name would be two passes of ink (0.200.54)—. Buidar el títol aquí
-  // era el que deixava la franja sense nom: la finestra no el tornava a posar i la pàgina que retorna tampoc no el demanava, perquè
-  // `run_app` amb `quiet` no toca la franja. El que es queda sense nom és la pàgina que se'n va de debò (docs/30, docs/60).
+  // **And a page that only steps aside keeps its own** (0.200.71, the owner: *«the title bar loses the running app's title at
+  // some point»*): a page that steps aside for the window of an alarm comes back to the drawing it left, and the window
+  // **does not touch the strip at all** —it is not a page and its name would be two passes of ink (0.200.54)—. Emptying the title here
+  // was what left the strip with no name: the window did not put it back and the page that returns did not ask for it either, because
+  // `run_app` with `quiet` does not touch the strip. What is left with no name is the page that really goes (docs/30, docs/60).
   if (!the_page_comes_back) bar::title("");
-  // **I la línia del prompt és només per a la pàgina que se'n va de debò** (0.189.175): a page that steps aside for an alarm
+  // **And the prompt's line is only for the page that really goes** (0.189.175): a page that steps aside for an alarm
   // window is not gone, and the window's line is the one the log gets (docs/30, docs/60).
   //if (say) out("app closed\r\n");
 }
 
-// **El pin `EN`** (0.192.8, l'amo: *«vull el comportament del hardware exactament emulat a l'emulador»*): on a board this is not a
+// **The `EN` pin** (0.192.8, the owner: *«I want the hardware's behaviour exactly emulated in the emulator»*): on a board this is not a
 // function and not a way down —the pin pulls `EN`, the chip stops between two instructions and the memory is gone before anybody can
 // say anything—. What the emulator needs is the other half of that sentence: its process does not stop, so the page, its interpreter and
 // its claims have to be let go here or the next boot would find a run that nobody closed. **Nothing is written**: no `on_close`, no
 // session parked, no store committed and not one pixel painted, and the blocks of the session memory go with the RAM (docs/30, docs/50).
-// **I el reinici que el sistema es demana a ell mateix és la mateixa pèrdua de RAM** (0.200.70): on a board `reboot()` never comes back and
+// **And the restart the system asks itself for is the same loss of RAM** (0.200.70): on a board `reboot()` never comes back and
 // the next thing is a chip with nothing in it; in a host that keeps the process the page has to be let go here, or the boot that follows
-// would find a run nobody closed. El que canvia respecte del pin és **què s'havia escrit**: el reinici en silenci ja ha desat la sessió i la
-// botiga abans de demanar-lo, i el pin no ha escrit mai res (docs/30, docs/50, docs/85).
+// would find a run nobody closed. What changes with respect to the pin is **what had been written**: the silent restart has already parked the session and the
+// store before asking for it, and the pin has never written anything (docs/30, docs/50, docs/85).
 //
 // Nothing is painted, no `on_close` is run and no store is committed here: the blocks of the session memory go with the RAM, which is what
 // the chip would do (docs/30, docs/75).
@@ -7235,21 +7235,21 @@ void lose_the_page_to_the_pin() { let_the_page_go("the pin EN"); }
 
 void lose_the_page_to_the_restart() { let_the_page_go("the restart the radio asked for"); }
 
-// **La porta única, i prou** (0.190.251): the six positional arguments of `run_app` are turned into fields with names here and nowhere else,
-// o sigui que les portes de fora diuen què volen i no una combinació de booleans. Les tres que hi havia (`start_app`, `restore_app`,
-// `raise_app`) eren exactament això i han marxat; **`raise_app` tancava la pàgina del davant dues vegades** perquè `run_app` ja ho fa
+// **The single door, and that is it** (0.190.251): the six positional arguments of `run_app` are turned into fields with names here and nowhere else,
+// so the outer doors say what they want and not a combination of booleans. The three that were there (`start_app`, `restore_app`,
+// `raise_app`) were exactly that and are gone; **`raise_app` closed the page in front twice** because `run_app` already does it
 // (docs/30, docs/40).
 //
-// **La regla de la consola és aquí i prou** (0.190.278, l'amo: *«vull que les apps heretin l'estat del terminal. Si tanco o vaig a home o
-// faig back… Si he arrencat amb una app a primer plà de terminal tot a primer plà. Si ho faig amb una app desenganxada els seus fills també
-// ho han de ser. L'app home s'arrenca com a detached el primer cop»*). La 0.190.276 va fer que la pàgina de casa fos sempre del fons i això
-// deixava l'amo sense cap manera de veure el log de la seva pròpia pàgina al cable; el que vol és que la consola **viatgi amb la cadena** i
-// que l'única cosa que la decideixi sigui qui ha arrencat el primer graó: `start.wire` diu qui parla, i les portes que no ho diuen reben
-// l'estat de la pàgina que se n'acaba d'anar (`g_was_detached`, pres a `close_app`) —o sigui que heretar és la sèrie i no l'excepció— (docs/30).
+// **The console's rule is here and that is it** (0.190.278, the owner: *«I want the apps to inherit the terminal's state. If I close or go home or
+// go back… If I started with an app in the terminal's foreground, everything in the foreground. If I do it with a detached app its children
+// must be too. The home app starts as detached the first time»*). 0.190.276 made the home page always belong to the background and that
+// left the owner with no way to see his own page's log on the wire; what he wants is the console to **travel with the chain** and
+// the only thing that decides it to be who started the first step: `start.wire` says who talks, and the doors that do not say it get
+// the state of the page that has just left (`g_was_detached`, taken in `close_app`) —so inheriting is the series and not the exception— (docs/30).
 bool start_a_page(const AStart& start) {
   if (start.id == nullptr || start.id[0] == '\0') return false;
-  // **La consola de la cadena**: la de la pàgina que hi ha al davant, i si no n'hi ha cap, la de l'última que se'n va anar —que és el
-  // mateix valor, perquè és el que `close_app` hi va deixar—. Es mira **abans** de `run_app`, que és qui tanca la del davant (docs/30).
+  // **The console of the chain**: the one of the page in front, and if there is none, the one of the last that left —which is the
+  // same value, because it is what `close_app` left there—. It is looked at **before** `run_app`, which is the one that closes the one in front (docs/30).
   const bool of_the_chain = g_app_alive ? g_app_detached : g_was_detached;
   const bool was = g_start_detached;
   switch (start.wire) {
@@ -7268,13 +7268,13 @@ bool start_a_page(const AStart& start) {
 // away. It never runs on top of another app, and its console writes are at the
 // foreground prompt because there is no separate log console yet.
 bool run_window(const char* id, const alarms::Entry& entry, int64_t late_ms) {
-  // **La finestra diu què l'ha oberta** (0.192.69): a tick and an alarm share the road and the queue, o sigui que les seves
-  // línies han de dir quina de les dues coses és (docs/30, docs/60).
+  // **The window says what opened it** (0.192.69): a tick and an alarm share the road and the queue, so their
+  // lines have to say which of the two things it is (docs/30, docs/60).
   const char* tag = entry.awake_only ? "TICK" : "ALARM";
   const char* what = entry.awake_only ? "tick" : "alarm";
-  // **El perquè no s'ha pogut, dit de veritat** (0.189.175): the single sentence `no window (app gone or no on_alarm)` said two
+  // **The why it could not be done, said truthfully** (0.189.175): the single sentence `no window (app gone or no on_alarm)` said two
   // things and neither of them was the one that happened —the owner's log of the 18th had the page of the launcher in front
-  // and the app well and truly on the disk—, o sigui que cada porta diu la seva i el qui la demana no hi afegeix res
+  // and the app well and truly on the disk—, so each door says its own and the one that asks for it adds nothing
   // (docs/30, docs/60).
   if (g_app_alive) {
     log_printf(pal::kLogWarn, tag, "%u for %s: no window (the page of %s is in front)",
@@ -7299,21 +7299,21 @@ bool run_window(const char* id, const alarms::Entry& entry, int64_t late_ms) {
   boot.app_version = target.version;
   boot.app_opens = target.opens;
   boot.args_flags = target.opens_arg;
-  // **Una finestra d'alarma també sap si l'app és d'administrador** (0.189.99): the machine is built the same way whatever
+  // **An alarm window also knows whether the app is an administrator's** (0.189.99): the machine is built the same way whatever
   // the window is for, and a manifest that lists `admin` says it in a window too (docs/30, docs/40, docs/60).
   // **A window gets the same permissions as the page it stands for** (1.0.0): the manifest is the same file and the machine
   // is built the same way, so a hook that asks for `battery` and `alarm` finds them in a window too (docs/30, docs/40, docs/60).
   boot.permissions = target.permissions;
 
   const size_t limit = the_ceiling_of_the_interpreter();
-  // **I la finestra diu que s'obre** (0.190.65, l'amo: *«Perqué no es veu l'app? l'app no hauría de dir alguna cosa? (lua
-  // carregant-lo, la crida, el tancament…) No veig que l'app sigui avisada de res!»*). A window ran a whole app —loaded the text,
-  // built the machine, called the hook and destroyed it— and the log only said `1 delivered to battery in a window`: el que la
-  // persona necessita és veure **la vida de la finestra** i el que l'app hi diu, i les dues coses es diuen aquí (docs/30, docs/60).
+  // **And the window says that it opens** (0.190.65, the owner: *«Why isn't the app seen? shouldn't the app say something? (lua
+  // loading it, the call, the closing…) I don't see the app being told anything!»*). A window ran a whole app —loaded the text,
+  // built the machine, called the hook and destroyed it— and the log only said `1 delivered to battery in a window`: what a
+  // person needs is to see **the life of the window** and what the app says in it, and both things are said here (docs/30, docs/60).
   log_printf(pal::kLogInfo, tag, "a window opens for %s (%lld ms late): loading it", id,
              static_cast<long long>(late_ms));
-  // **Obrir una app, mesurada**: the interpreter comes up and the chunk is compiled here, o sigui que el que una persona espera
-  // després de prémer una cel·la és aquesta fila i no el metre de l'app, que encara no corre (docs/30, docs/75).
+  // **Opening an app, measured**: the interpreter comes up and the chunk is compiled here, so what a person waits for
+  // after pressing a cell is this row and not the app's meter, which is not running yet (docs/30, docs/75).
   bool the_interpreter;
   {
     meter::Scope metering(meter::kAppStart);
@@ -7326,22 +7326,22 @@ bool run_window(const char* id, const alarms::Entry& entry, int64_t late_ms) {
     return false;
   }
   meter::note_app_start(boot.app_id);
-  // **Una finestra no renta el vidre** (0.189.175): the page of the app that stepped aside is still on the glass, and a window
+  // **A window does not wash the glass** (0.189.175): the page of the app that stepped aside is still on the glass, and a window
   // that asks for a clean page pays a whole wash —the `a2` the emulator showed— to paint nothing on it. The view is the same
   // and the glass is not touched, which is the rule the window already has: what the hook does not do is draw (docs/30, docs/60).
   ui::attach_under_a_picture();
-  // **I la finestra no hereta el tàctil de la pàgina de sota** (0.189.100): the same rule as a start —a finger that is down
+  // **And the window does not inherit the touch of the page underneath** (0.189.100): the same rule as a start —a finger that is down
   // and the tap the queue still owed are the page's that is being covered, not this one's (docs/30, docs/50).
   touch::forget_the_page_before();
-  // **And the strip does not say whose the window is** (0.200.54, the owner: *«l'usuari no notaria res»*): the strip used to
+  // **And the strip does not say whose the window is** (0.200.54, the owner: *«the user would not notice anything»*): the strip used to
   // carry the name of the app of the alarm while the window lasted, and that is **a whole pass of ink twice** —the name of the
   // window and, on the way back, the name of the page— at a moment when the glass has to say nothing about anybody: a window is
   // not a page, what is on the glass is the page that stepped aside and its name is already there. A `raise` does say the name,
   // because that one is a page (docs/30, docs/50, docs/60).
 
-  // **I el que l'app diu va al registre i no al prompt** (0.190.65): dins una finestra no hi ha ningú llegint la consola —el
-  // prompt és de la persona i el que hi hagués s'hi barrejaria—, i tirar les seves paraules és pitjor que portar-les al registre
-  // del sistema, que és el que aquesta casa fa amb una app que no és al davant des de la 0.160.0 (`console_away`, docs/30).
+  // **And what the app says goes to the log and not to the prompt** (0.190.65): inside a window nobody is reading the console —the
+  // prompt is the person's and what was there would get mixed in—, and throwing its words away is worse than taking them to the system's
+  // log, which is what this house does with an app that is not in front since 0.160.0 (`console_away`, docs/30).
   luabind::set_console_attached(false);
   bool ok = luabind::run_source(target.path, g_source, len);
   // **The text is the interpreter's now**, which has compiled it into its own state: the block goes back before
@@ -7352,10 +7352,10 @@ bool run_window(const char* id, const alarms::Entry& entry, int64_t late_ms) {
     // session, and it does not get the keyboard.
     luabind::poll();
     ok = luabind::call_alarm(entry, late_ms);
-    // **I la finestra ha pintat el vidre** (0.190.18): the page of an app that is not there any more is what a person would find when the
-    // board goes back down to wait, o sigui que el sistema ho apunta per tornar-hi la imatge del son. **Amb el vidre dormit no ha pintat
-    // res** (0.190.19): un despert per una alarma de fons deixa la pantalla exactament com era, i apuntar-hi una pàgina faria que la
-    // baixada hi tornés a pintar una imatge per res (docs/30, docs/60).
+    // **And the window has painted the glass** (0.190.18): the page of an app that is not there any more is what a person would find when the
+    // board goes back down to wait, so the system notes it down to put the picture of sleep back. **With the glass asleep it has painted
+    // nothing** (0.190.19): a wake for a background alarm leaves the screen exactly as it was, and noting a page down would make the
+    // way down paint a picture there again for nothing (docs/30, docs/60).
     if (ok && !display::the_glass_is_asleep()) power::note_a_page_on_the_glass();
     log_printf(ok ? pal::kLogInfo : pal::kLogWarn, tag, "%s %s the %s", id,
                ok ? "answered" : "did not answer", what);
@@ -7363,20 +7363,20 @@ bool run_window(const char* id, const alarms::Entry& entry, int64_t late_ms) {
     log_printf(pal::kLogWarn, tag, "%s did not load: the window has no hook to call", id);
   }
   luabind::stop();
-  // **I el que la finestra ha escrit a la seva caché baixa al disc** (0.192.70): a page flushes its blocks when it closes
-  // (`close_app`), i una finestra que només ve a prendre una mostra no tenia cap moment per fer-ho, o sigui que la mostra es
-  // quedava a la memòria i s'esvaïa amb l'intèrpret. És el que fa que un tick amb la pàgina tancada serveixi d'alguna cosa
+  // **And what the window has written to its cache goes down to the disk** (0.192.70): a page flushes its blocks when it closes
+  // (`close_app`), and a window that only comes to take a sample had no moment to do it, so the sample
+  // stayed in the memory and faded with the interpreter. It is what makes a tick with the page closed be of some use
   // (docs/30, docs/60, docs/75).
   const session::Parked flushed = session::flush(id);
   if (flushed.written > 0) {
     log_printf(pal::kLogInfo, tag, "%s: %u session block(s) written to /session", id,
                static_cast<unsigned>(flushed.written));
   }
-  // **I la consola torna a ser del prompt**: the next thing that writes to it is the person (docs/30).
+  // **And the console is the prompt's again**: the next thing that writes to it is the person (docs/30).
   luabind::set_console_attached(true);
   // **A window is an app too, for the glass** (0.136.0, docs/46 D1): whatever it asked for is given back when it goes,
-  // because the page of a window is not a page anybody asked for and the bar is not its (docs/30, docs/60). **I el vidre no
-  // es toca**: the page under it is the one of the app that stepped aside, and `give_back` frees the view without painting
+  // because the page of a window is not a page anybody asked for and the bar is not its (docs/30, docs/60). **And the glass is not
+  // touched**: the page under it is the one of the app that stepped aside, and `give_back` frees the view without painting
   // (0.189.175).
   ui::give_back_the_glass();
   log_printf(pal::kLogInfo, tag, "the window of %s closes", id);
@@ -7409,27 +7409,27 @@ static bool app_in_front_is_a_launcher() {
 // docs/45).
 bool the_page_in_front_can_be_left() { return g_app_alive && !app_in_front_is_a_launcher(); }
 
-// **Una placa amb pàgina de casa no es queda mai sense pàgina** (0.189.139): l'amo, amb la placa a la mà —*«al tornar del Sleep
-// amb una app en primer pla que no sigui Home, al polsar Back del panell no torna al home, i el sistema es queda sense app al
-// foreground i sense possibilitat de continuar fent res, només el reset»*—. The two roads out (○) closed the app, found that nobody had
+// **A board with a home page never ends up with no page** (0.189.139): the owner, with the board in his hand —*«when coming back from Sleep
+// with an app in the foreground that is not Home, pressing Back on the panel does not go back to home, and the system is left with no app in the
+// foreground and no possibility of going on doing anything, only the reset»*—. The two roads out (○) closed the app, found that nobody had
 // asked for another one and left the **console prompt** in front, which on a board with no cable is a glass with a page nobody
 // painted: the bar still answers, the card still opens, and every key of it says there is no app to ask —and the only way back was
 // the reset. A board that has a page of the start comes back to it, exactly as the boot does (docs/30, docs/40, docs/90).
-// **La pàgina de casa, amb les dues maneres de demanar-la en un sol cos** (0.190.251): `card` és l'única diferència entre la tornada a una
-// pàgina —una app s'ha acabat i la persona ha de veure quina arriba (0.179.33)— i la comanda `home` de l'arrencada, on el vidre ja té la imatge
-// del boot. Abans eren dos cossos amb les mateixes tres línies i una d'elles es va quedar sense la comprovació de l'app (docs/30, docs/40).
+// **The home page, with the two ways of asking for it in a single body** (0.190.251): `card` is the only difference between the return to a
+// page —an app has ended and the person has to see which one arrives (0.179.33)— and the `home` command of the start, where the glass already has the picture
+// of the boot. Before they were two bodies with the same three lines and one of them was left without the app's check (docs/30, docs/40).
 //
-// **I quina consola se la queda, que és el que va canviar dues vegades** (0.190.276 i 0.190.278): la 0.190.276 li va treure el paràmetre i
-// la va fer sempre del fons —l'amo: *«si uso "Close" o el gest de pinch per tancar l'app, el shell perd el control del serial»*—, i allò va
-// deixar-lo sense cap manera de veure la seva pròpia pàgina al cable (*«com la depuro llavors?»*). Ara `wire` torna a ser un paràmetre i diu
-// el que és: **la tornada hereta** la consola de la pàgina que ha marxat (una cadena de pàgines és una sola sessió) i **l'arrencada la deixa
-// al prompt** (una placa que acaba d'engegar no té ningú escrivint-hi). Les dues coses es diuen aquí perquè aquesta funció és l'única que sap
-// quina de les dues portes és (docs/30, docs/50).
-// **La pàgina de casa que aquesta placa pot obrir de debò** (1.1.19): la memòria guarda el nom que una persona va triar, i una
-// placa que canvia de feina —o una targeta fora del seu lloc— deixa aquell nom apuntant a res: el boot es quedava amb una línia al
-// registre i el prompt, que en una placa sense cable és un vidre sense pàgina. **El nom de sèrie del build és el que aquesta placa
-// ha de fer**, o sigui que és ell qui respon; **la memòria no es reescriu** (el nom de la persona torna a manar el dia que la
-// seva app hi torni a ser), i una placa que no té ni el seu nom de sèrie es queda sense pàgina com sempre (docs/30, docs/40).
+// **And which console keeps it, which is what changed twice** (0.190.276 and 0.190.278): 0.190.276 took the parameter away and
+// made it always belong to the background —the owner: *«if I use "Close" or the pinch gesture to close the app, the shell loses control of the serial»*—, and that
+// left him with no way to see his own page on the wire (*«how do I debug it then?»*). Now `wire` is a parameter again and says
+// what it is: **the return inherits** the console of the page that has left (a chain of pages is a single session) and **the start leaves it
+// at the prompt** (a board that has just started has nobody typing in it). Both things are said here because this function is the only one that knows
+// which of the two doors it is (docs/30, docs/50).
+// **The home page this board can really open** (1.1.19): the memory keeps the name a person chose, and a
+// board that changes job —or a card out of its place— leaves that name pointing at nothing: the boot was left with a line in the
+// log and the prompt, which on a board with no cable is a glass with no page. **The build's serial name is what this board
+// has to run**, so it is the one that answers; **the memory is not rewritten** (the person's name rules again the day that
+// its app is there again), and a board that does not even have its serial name is left with no page as always (docs/30, docs/40).
 const char* the_home_that_opens() {
   static char said[40] = {0};
   const char* home = cfg::home_app();
@@ -7439,8 +7439,8 @@ const char* the_home_that_opens() {
   const char* fallback = cfg::home_default();
   if (fallback == nullptr || fallback[0] == '\0' || strcmp(fallback, home) == 0) return nullptr;
   if (!apps::read(fallback, entry)) return nullptr;
-  // **Es diu una vegada i prou**: l'arrencada pregunta el mateix nom dues vegades —la línia de la cua i la pàgina— i dues línies
-  // d'avis per la mateixa cosa semblen dues averies (docs/30).
+  // **It is said once and that is it**: the start asks the same name twice —the queue's line and the page— and two warning
+  // lines for the same thing look like two failures (docs/30).
   if (strcmp(said, home) != 0) {
     snprintf(said, sizeof said, "%s", home);
     log_printf(pal::kLogWarn, "HOME", "%s is not on this board; the page of the start is %s", home, fallback);
@@ -7449,11 +7449,11 @@ const char* the_home_that_opens() {
 }
 
 bool start_the_home_page(bool card, Wire wire) {
-  // **Un pany al vidre no vol cap pàgina de casa a sobre** (1.1.23, docs/46 D1): the wish for the page of the start is a line
+  // **A lock on the glass wants no home page on top of it** (1.1.23, docs/46 D1): the wish for the page of the start is a line
   // in the queue —`ask_for_the_home_app`, posted by the boot—, and the lock of the boot gets there first, so the queue used to
-  // carry the launcher out **after** the lock had taken the glass: the pany es tancava i la casa li passava per damunt, i la
-  // pàgina que obre la placa era `home_eink` i no el candau (mesurat a l'emulador i a la suite, 9/12). El camí legítim de
-  // tornada és el de la pròpia pàgina: el pany obre i és ell qui demana la casa amb `app.run` (docs/30, docs/46, docs/90).
+  // carry the launcher out **after** the lock had taken the glass: the padlock closed and the home ran over it, and the
+  // page the board opened was `home_eink` and not the padlock (measured in the emulator and in the suite, 9/12). The legitimate
+  // way back is the page's own: the padlock opens and it is the one that asks for the home with `app.run` (docs/30, docs/46, docs/90).
   if (lock::locked()) {
     log_printf(pal::kLogInfo, "HOME", "the glass is locked: no page of the start comes up behind it");
     return false;
@@ -7504,7 +7504,7 @@ LeaveOutcome leave_one_page() {
   return LeaveOutcome::kClosed;
 }
 
-// **Tancar l'app de debò** (0.185.0, l'amo: *«"Close" ha de tancar l'app, no anar enrere, per aixó ja està "Back"»*): the road out
+// **Really closing the app** (0.185.0, the owner: *«"Close" has to close the app, not go back, that is what "Back" is for»*): the road out
 // of a page gives **one page** back and the app stays in front, which is what a pinch means. The cross of the card says «close»
 // and closes the **app**, whatever pages it has on top: the views go with it and the page that asked for it takes the glass
 // back, which is the return the last page already has. A launcher is refused, because a board with no page at all is a board a
@@ -7524,17 +7524,17 @@ LeaveOutcome close_the_app() {
   return LeaveOutcome::kClosed;
 }
 
-// **La baixada del sistema, una vegada** (0.185.0): the `poweroff` line of the prompt did this in its own body and the card of
+// **The system's way down, once** (0.185.0): the `poweroff` line of the prompt did this in its own body and the card of
 // the panel needs the same four steps —the picture of the moment, the line out, the wait for the glass, and the supply—, so it is
 // a function and not a second copy: a power off that skips the wait leaves the last page of somebody's app on the glass (docs/50).
 bool power_off(const char* reason) {
   if (reason != nullptr && reason[0] != '\0') log_printf(pal::kLogInfo, "POWER", "power off: %s", reason);
-  // **Una placa que no es pot tallar ho diu abans de tocar res** (0.189.18, i mogut aquí a la 0.191.9): the picture, the wait and the
+  // **A board that cannot be cut says so before touching anything** (0.189.18, and moved here in 0.191.9): the picture, the wait and the
   // margin are for a board that is really going to lose its supply; one that is powered by its cable says so and goes on running.
   //
-  // **I ara sí que és el primer**, and this is what the owner found: demanar `poweroff` amb el cable posat **tancava l'app** —els seus
-  // comiats, la pàgina perduda— i tot seguit deia que no, o sigui que la placa es quedava encesa a la pàgina del prompt havent fet la
-  // meitat de la feina. El que no pot passar no ha de tocar res: ni una app, ni una tinta, ni un repòs de dos segons (docs/30, docs/50).
+  // **And now it really is first**, and this is what the owner found: asking for `poweroff` with the cable plugged in **closed the app** —its
+  // goodbyes, the page lost— and right after it said no, so the board stayed on at the prompt's page having done
+  // half the work. What cannot happen must not touch anything: not an app, not a drop of ink, not a two second rest (docs/30, docs/50).
   const bool can_go = platform().power() != nullptr && platform().power()->can_power_off();
   pal::IConsole* console = pal::system().console();
   if (!can_go) {
@@ -7542,7 +7542,7 @@ bool power_off(const char* reason) {
     if (console != nullptr) console->flush();
     return false;
   }
-  // **L'app que és al vidre es tanca amb els seus comiats abans que el corrent es talli** (0.189.54): the way off parked the
+  // **The app that is on the glass is closed with its goodbyes before the current is cut** (0.189.54): the way off parked the
   // sessions and cut the supply **without closing the app**, so an `on_pause`/`on_save`/`on_close` never ran —the hour of
   // `tz` is written there, and the shape of a page and whatever a page wants to write are too— while
   // `power::deep_sleep_with_the_keys` did close it (0.189.25). The prompt that says `poweroff` has no app in front and this
@@ -7552,11 +7552,11 @@ bool power_off(const char* reason) {
   splash::show(power::going_down_picture(/*deep=*/false));
   if (console != nullptr) console->flush();  // the line has to be out before the supply goes
   splash::wait();
-  // **I totes les sessions van al disc abans que el corrent es talli** (0.189.11): this is the last moment the memory of the
+  // **And every session goes to the disk before the current is cut** (0.189.11): this is the last moment the memory of the
   // board can be read, and a cache that is not written here is a cache lost for ever. The picture is up, so the card is
   // written while a person sees that the board is going down (docs/30, docs/75).
   session::park_all("the board is going off");
-  // **I es comprova, i es renta tot el que es pugui rentar, i es reposa** (0.189.18): the number of session files that are
+  // **And it is checked, and everything that can be flushed is flushed, and it rests** (0.189.18): the number of session files that are
   // really on the disk, the console and the two volumes, the store, and the two seconds a card needs after the last sector
   // —which is the part no call of the filesystem can do for it—. All of it before the supply goes, and only if the supply
   // can go (docs/70, docs/75).
@@ -7565,16 +7565,16 @@ bool power_off(const char* reason) {
     log_printf(parked.ok == parked.files ? pal::kLogInfo : pal::kLogWarn, "MEMORY",
                "%u of %u session file(s) are on the disk", static_cast<unsigned>(parked.ok),
                static_cast<unsigned>(parked.files));
-    // **I el que porta la cel·la i l'hora, abans del repòs** (0.192.0, l'amo: *«Vull que el sistema posi al log la carrega de la batería i
-    // l'hora abans d'entrar en poweroff o DeepSleep»*): the same two lines the deep sleep leaves, o sigui que una apagada i una dormida
-    // es poden comparar, i l'arrencada que ve després diu quant ha durat i quant ha costat (docs/50, docs/60).
+    // **And what the battery holds and the time, before the rest** (0.192.0, the owner: *«I want the system to put the battery's load in the log and
+    // the time before entering poweroff or DeepSleep»*): the same two lines the deep sleep leaves, so a power off and a sleep
+    // can be compared, and the start that comes after says how long it lasted and how much it cost (docs/50, docs/60).
     power::note_the_load_before_the_way_down(power::WayDown::kPowerOff);
     power::settle_before_leaving("the board is going off");
   }
-  // **I si el corrent no marxa, el vidre no es queda dient que sí** (0.191.9): the write of the supply's own bit can fail —a bus that
+  // **And if the current does not go, the glass is not left saying yes** (0.191.9): the write of the supply's own bit can fail —a bus that
   // does not answer, a charger that refuses— and until now the board painted «powering off», parked everything and then returned with the
-  // picture of the way down still on the glass and nobody to repaint it. El que es fa és treure la imatge i tornar la pàgina de casa, i
-  // dir-ho: una placa que es queda encesa dient «apagant-me» és pitjor que una que no ha intentat res (docs/30, docs/50).
+  // picture of the way down still on the glass and nobody to repaint it. What is done is to take the picture away and bring the home page back, and
+  // to say it: a board that stays on saying «powering off» is worse than one that has tried nothing (docs/30, docs/50).
   if (platform().power() == nullptr || !platform().power()->power_off()) {
     log_printf(pal::kLogWarn, "POWER", "the supply did not go: the board stays on and its page comes back");
     splash::hide();
@@ -7586,8 +7586,8 @@ bool power_off(const char* reason) {
   return true;
 }
 
-// **El son que deixa la placa encesa i les tecles vives** (0.189.25, l'amo: *«Fes la B … l'afegeixes al panell desplegable del
-// sistema entre el botó de poweroff i el de reboot»*): what a person asks for when they want the page to stay on the glass and
+// **The sleep that leaves the board on and the keys alive** (0.189.25, the owner: *«Do the B … you add it to the drop-down panel of
+// the system between the poweroff button and the reboot one»*): what a person asks for when they want the page to stay on the glass and
 // the board to be there when a key is pressed —no `poweroff`, which leaves a board that only a key of the supply brings back,
 // and no `sleep`, which on this board is the same thing with an hour—. The way down is `power::deep_sleep_with_the_keys`, which
 // closes the app with its goodbye hooks, writes the sessions, paints the picture of the sleep and puts the chip down with the
@@ -7595,42 +7595,42 @@ bool power_off(const char* reason) {
 // docs/90).
 bool deep_sleep(const char* reason) {
   if (reason != nullptr && reason[0] != '\0') log_printf(pal::kLogInfo, "POWER", "deep sleep: %s", reason);
-  // **Una placa que no pot despertar-se amb una tecla ho diu abans de gastar la imatge i el repòs** (0.189.25): the same rule
+  // **A board that cannot wake on a key says so before spending the picture and the rest** (0.189.25): the same rule
   // the way off follows with `can_power_off` (0.189.18), so a board without a key of the RTC domain answers now and not after
   // two seconds of a picture that promised a sleep nobody can leave (docs/50, docs/75).
   if (!power::can_deep_sleep()) return false;
   if (!power::deep_sleep_with_the_keys()) return false;
-  // **Un xip que ha reiniciat no s'apaga** (0.192.4): a la placa la crida del son no torna i aquesta línia no es llegeix mai; a l'emulador
-  // amb els temps del maquinari el son **sí** que torna —el procés no es pot reiniciar— i el que ha de passar és el que passa a la placa:
-  // un `kernel::boot` sencer, amb el seu `power::boot`, la seva marca i el seu rentat. `power::the_chip_restarted()` és qui ho diu, i
-  // sense això tot el camí del retorn era l'única cosa que l'emulador no podia ensenyar (docs/60, docs/85).
+  // **A chip that has restarted does not switch off** (0.192.4): on the board the sleep call does not come back and this line is never read; in the emulator
+  // with the hardware's timings the sleep **does** come back —the process cannot be restarted— and what has to happen is what happens on the board:
+  // a whole `kernel::boot`, with its `power::boot`, its mark and its wash. `power::the_chip_restarted()` is the one that says it, and
+  // without that the whole way back was the only thing the emulator could not show (docs/60, docs/85).
   if (power::the_chip_restarted()) return true;
   shutdown();  // on the emulator it is a process that ends; on the glass the line below is never read
   return true;
 }
 
-// **Les comandes es fan aquí i no a la tasca de la shell** (0.190.245, l'amo: *«l'app va per el seu fil d'execució i la shell terminal al port
-// serie va en un altre. Per això tota execució amb "run ...." o "comanda" ha d'executar-se al fil de sistema»*): the shell of the board only
-// reads and echoes, o sigui que el que una persona ha escrit és una línia en una cua i el que la fa és el torn, on viuen el vidre,
-// l'intèrpret i l'app. Es buida sencera cada volta i abans de res: una comanda que espera un torn més és una tecla que sembla no haver fet
-// res (docs/30, docs/50). `take_a_line` és exactament el camí d'una línia del terminal, o sigui que el que es fa aquí és el que sempre s'hi
-// ha fet —inclòs el prompt del final— i no una segona manera de fer comandes.
-// **La pàgina de casa és una comanda com qualsevol altra** (0.190.247, l'amo: *«Mira que és fàcil tu!, shell fa "run home_eink &" només entrar i
-// santes pàsques!»*): fins avui la començava l'arrencada mateixa (`shell::start_app`), o sigui que la pàgina del sistema i el seu primer dibuix
-// passaven dins del `boot` i el cable es quedava sense prompt fins que el vidre havia acabat —segons, en una T5S3—. Ara s'escriu a la cua de
-// comandes i el torn la fa: el camí d'una línia escrita a mà, amb el mateix `run_app` i els mateixos comiats.
+// **Commands are done here and not in the shell's task** (0.190.245, the owner: *«the app runs on its own execution thread and the shell terminal on the serial
+// port goes on another. That is why every execution with "run ...." or "command" has to run on the system thread»*): the shell of the board only
+// reads and echoes, so what a person has written is a line in a queue and what runs it is the turn, where the glass lives,
+// the interpreter and the app. It is emptied whole every time and before anything else: a command that waits one more turn is a key that seems to have done
+// nothing (docs/30, docs/50). `take_a_line` is exactly the road of a line of the terminal, so what is done here is what has always been
+// done in there —the prompt at the end included— and not a second way of doing commands.
+// **The home page is a command like any other** (0.190.247, the owner: *«Look how easy you are!, the shell does "run home_eink &" on entering and
+// that is that!»*): until today the start itself began it (`shell::start_app`), so the system's page and its first drawing
+// happened inside the `boot` and the wire was left with no prompt until the glass had finished —seconds, on a T5S3—. Now it is written in the queue of
+// commands and the turn does it: the road of a line written by hand, with the same `run_app` and the same goodbyes.
 //
-// **I no és `run <id> &`, és `home`** (0.190.249): `run` no té cap manera de dir «sense targeta» i la pàgina de l'arrencada no en vol —el vidre
-// ja té la imatge del boot (0.179.33)—, o sigui que la comanda `home` és la que arrenca l'app de `cfg home` **sense targeta i al darrere del
-// prompt**, que és exactament el que l'arrencada feia amb `start_app(home, /*splash=*/false)` i el que un `run … &` no sabia dir (docs/30, docs/40).
+// **And it is not `run <id> &`, it is `home`** (0.190.249): `run` has no way of saying «without a card» and the page of the start does not want one —the glass
+// already has the boot's picture (0.179.33)—, so the `home` command is the one that starts the app of `cfg home` **without a card and behind the
+// prompt**, which is exactly what the start did with `start_app(home, /*splash=*/false)` and what a `run … &` did not know how to say (docs/30, docs/40).
 bool ask_for_the_home_app() {
-  // **El nom que respon és el que aquesta placa pot obrir** (1.1.19): `the_home_that_opens` és l'única porta que decideix entre el
-  // nom desat i el de sèrie del build, i la diu dues vegades el mateix dia —aquí, per a la línia de la cua, i a `start_the_home_page`,
-  // per a la pàgina— (docs/30, docs/40, docs/50).
+  // **The name that answers is the one this board can open** (1.1.19): `the_home_that_opens` is the only door that decides between the
+  // saved name and the build's serial one, and it says it twice the same day —here, for the queue's line, and in `start_the_home_page`,
+  // for the page— (docs/30, docs/40, docs/50).
   if (the_home_that_opens() == nullptr) return false;
-  // **I prou**: el que queda és una línia a la cua. **No hi ha camí de tornada** (0.190.250): la 0.190.249 tenia un `run_app` directe per si
-  // la cua refusava, i era codi mort —a l'arrencada la cua és buida i la fan abans que la shell—, o sigui que una porta que no pot passar mai
-  // i que, si passés, arrencaria l'app **dins del `boot`**, que és exactament el que aquesta funció existeix per no fer (docs/30, docs/50).
+  // **And that is it**: what is left is a line in the queue. **There is no way back** (0.190.250): 0.190.249 had a direct `run_app` in case
+  // the queue refused it, and it was dead code —at the start the queue is empty and they run it before the shell—, so a door that can never happen
+  // and that, if it happened, would start the app **inside the `boot`**, which is exactly what this function exists not to do (docs/30, docs/50).
   return orders::post_a_line("home", orders::kTheSystem);
 }
 
@@ -7638,7 +7638,7 @@ void carry_out_the_orders() {
   char line[orders::kLineBytes];
   orders::Who who = orders::kPerson;
   while (orders::take_a_line(line, sizeof(line), who)) {
-    // **Una ordre del sistema no obre cap sessió** (0.190.251): it runs and says what it has to say, and the login of the wire stays where it
+    // **An order of the system opens no session** (0.190.251): it runs and says what it has to say, and the login of the wire stays where it
     // was —waiting for a person to press Enter— (docs/30, docs/50).
     if (who == orders::kTheSystem) {
       run_a_line(line);
@@ -7664,9 +7664,9 @@ bool poll_app() {
   // the glass —it hears `on_back(depth)` and puts the page below it back—; an app on its only page is closed, and the
   // page that asked for it comes back the way it does for the three taps; and **a launcher is the one page that cannot
   // be closed**, because a board with no page at all is a board a person has to reach with a cable (docs/30, docs/45).
-  // **I una pàgina que fa zoom amb el pessic el pot demanar per a ella** (1.1.28, l'amo: *«pots afegir dos gestos al mapa? pinch in
-  // i out, per fer zoom in zoom out»*): `ui::set_pinch_close(false)` deixa el gest a la cua i la pàgina el llegeix, que és el
-  // mateix tracte que els tres tocs (docs/30, docs/50).
+  // **And a page that zooms with the pinch can ask for it for itself** (1.1.28, the owner: *«can you add two gestures to the map? pinch in
+  // and out, to zoom in zoom out»*): `ui::set_pinch_close(false)` leaves the gesture in the queue and the page reads it, which is the
+  // same deal as the three taps (docs/30, docs/50).
   if (ui::pinch_closes()) {
     touch::Gesture pinch{};
     if (touch::take_pinch_in(kPinchClosePx, pinch)) {
@@ -7678,12 +7678,12 @@ bool poll_app() {
   // **And three taps on the glass are the same way out** (0.167.0): the gesture is taken out of the queue here, as the
   // pinch is, so an app cannot swallow the one gesture that means «leave this page» in every app of this system. It used
   // to be the way back from a page that covers the whole glass and nothing else (docs/30).
-  // **Amb la banda a la pantalla no es pren** (0.181.4): the owner: *«es segueix tancant als 3 tocs sobre el teclat desplegat»* —
+  // **With the band on the screen it is not taken** (0.181.4): the owner: *«it still closes on 3 taps on the unfolded keyboard»* —
   // three taps of a finger on the keyboard are three letters and not a way out, and the gesture was leaving the app in the middle
   // of a note. The band is the system's own keyboard, so this is the system not taking its way out while it is there; a page with
   // no band keeps it, and the three taps of the middle **key** are a different road and untouched by this one (docs/30).
-  // **I una app d'administrador els pot demanar per a ella** (0.189.101, l'amo: *«admin.triple_tap_close(false) — desactiva els 3
-  // tocs perque el sistema no li envii app.exit()»*): with the gesture left in the queue the page's `touch.gesture()` gives it
+  // **And an administrator's app can ask for them for itself** (0.189.101, the owner: *«admin.triple_tap_close(false) — turns off the 3
+  // taps so the system does not send it app.exit()»*): with the gesture left in the queue the page's `touch.gesture()` gives it
   // a `triple`, which is what a lock screen counts to open; the road out of that page is then its own, and the three presses
   // of the key are still the system's (docs/30, docs/46 D1).
   if (ui::three_taps_close()) {
@@ -7726,7 +7726,7 @@ bool poll_app() {
     bool back = false;
     if (app_run_wanted(wanted, sizeof(wanted), back, switches, sizeof(switches), wanted_path,
                        sizeof(wanted_path))) {
-      // **Els commutadors del desig, i només d'aquest arrencada** (0.189.161): the start of the app that was asked for reads
+      // **The switches of the wish, and only of this start** (0.189.161): the start of the app that was asked for reads
       // them where the manifest's `opensArgs` go, and a wish without any leaves the manifest's own in place (docs/30).
       snprintf(g_start_flags, sizeof(g_start_flags), "%s", switches);
       // The app that asked is the one that goes away, and **it leaves its name behind when it wants the glass back**:
@@ -7735,13 +7735,13 @@ bool poll_app() {
       snprintf(asked_by, sizeof(asked_by), "%s", app_id());
       // **A detached app that asks for another one stays detached** (0.160.0): `close_app` gives the console back
       // and the one that comes in its place is the continuation of the same wish and not a new page in front of a
-      // prompt somebody is typing at (docs/30). **I això ja no es copia a mà** (0.190.278): `close_app` deixa l'estat a
-      // `g_was_detached` i la porta el torna a posar, que és la mateixa regla per a aquesta arrencada i per a la tornada.
+      // prompt somebody is typing at (docs/30). **And this is no longer copied by hand** (0.190.278): `close_app` leaves the state in
+      // `g_was_detached` and the door puts it back, which is the same rule for this start and for the return.
       close_app();
       if (back) snprintf(g_run_back, sizeof(g_run_back), "%s", asked_by);
       AStart start_of_the_wish;
       start_of_the_wish.id = wanted;
-      // **I el fitxer del desig, si en porta** (0.190.257): the app that asked was a browser, and what it resolved is the
+      // **And the wish's file, if it carries one** (0.190.257): the app that asked was a browser, and what it resolved is the
       // file the new page opens with —`app.args.path`, the same door the prompt's `run` uses— (docs/30, docs/45).
       if (wanted_path[0] != '\0') start_of_the_wish.path = wanted_path;
       if (!start_a_page(start_of_the_wish)) prompt();
@@ -7751,7 +7751,7 @@ bool poll_app() {
   }
   const int code = luabind::exit_code();
   const bool died = luabind::failed();
-  // **El perquè, copiat abans que la màquina desaparegui** (0.189.162): the interpreter that said the error is destroyed two lines
+  // **The why, copied before the machine goes away** (0.189.162): the interpreter that said the error is destroyed two lines
   // below, so the words and the traceback are taken here —and the name of the app with them, because `app_id()` answers nothing
   // once the app is no longer in front— (docs/30, docs/50).
   char who[40];
@@ -7773,8 +7773,8 @@ bool poll_app() {
   }
   luabind::stop();
   g_app_alive = false;
-  // **I el perquè al vidre, que és el que una persona té davant** (0.189.162, l'amo: *«Si peta una app, que menys que saber el
-  // perqué amb la pantalla i els dits»*): a board with a glass paints the page of the error —the app, the message and the
+  // **And the why on the glass, which is what a person has in front** (0.189.162, the owner: *«If an app crashes, the least is to know the
+  // why with the screen and the fingers»*): a board with a glass paints the page of the error —the app, the message and the
   // traceback— and waits for a finger or a key; a board with no glass says the line and goes on, which is all it ever had
   // (docs/30, docs/50).
   if (died && why[0] != '\0') {
@@ -7791,7 +7791,7 @@ bool poll_app() {
   if (g_run_back[0] != '\0') {
     ui::give_back_the_glass();
     bar::title("");
-    // **I la consola torna com era** (0.190.276): the page the person comes back to is the one that sent this app to run, so
+    // **And the console comes back as it was** (0.190.276): the page the person comes back to is the one that sent this app to run, so
     // it comes back the way it was —the state is in `g_was_detached`, captured when this app replaced it— and the `was_detached`
     // of this path is only what the line above says (docs/30).
     if (start_the_one_that_asked()) return g_app_alive;
@@ -7817,9 +7817,9 @@ bool poll_app() {
   return false;
 }
 
-// **El temporitzador de la sessió** (0.190.184, l'amo: *«si no s'utilitza durant 5 minuts el shell es tanca (logout/exit) i si volen el shell
-// haurán de polsar <enter>»*): el torn la mira, i només al cable. Una app al davant no compta com a inactivitat —el prompt no és el que la
-// persona està fent servir—, i una sessió que ja és tancada no té res a tancar (docs/30, docs/60).
+// **The session's timer** (0.190.184, the owner: *«if it is not used for 5 minutes the shell closes (logout/exit) and if they want the shell
+// they will have to press <enter>»*): the turn watches it, and only on the wire. An app in front does not count as inactivity —the prompt is not what the
+// person is using—, and a session that is already closed has nothing to close (docs/30, docs/60).
 void poll_idle() {
   if (!g_session_open || !a_wire_console() || g_app_alive) return;
   if (g_last_wire_activity_ms == 0) {
@@ -7837,17 +7837,17 @@ void start() {
   // **A start is a session** (0.158.0): a board that has just booted has its console open, whatever a session
   // before it did —an emulator that re-boots in a test would otherwise stay closed— (docs/30, docs/85).
   //
-  // **I en un cable no, i això és el que fa que el pany serveixi** (0.190.184, l'amo: *«El parany: «sessió oberta» és sempre <- Fes que al
-  // iniciar faci lo del <enter>»*). Si una placa arrenca amb la sessió oberta, el prompt existeix des del primer segon i el xip no podria fer
-  // mai una becaina: el pany es quedaria agafat per sempre i el temporitzador de cinc minuts només s'encendria per tornar-lo a agafar. O sigui
-  // que **el cable arrenca tancat** —el xip pot dormir de seguida, que és el que una placa amb el cable posat i ningú al davant ha de fer— i
-  // qui vol el prompt prem Enter. A l'emulador i a la consola del vidre no: no hi ha cable, no es perd cap caràcter i un run de prova no ha de
-  // començar prement Enter (docs/30, docs/50, docs/85).
+  // **And on a wire no, and that is what makes the padlock work** (0.190.184, the owner: *«The trap: "session open" is always <- Make it so that on
+  // starting it does the <enter> thing»*). If a board starts with the session open, the prompt exists from the first second and the chip could never
+  // take a nap: the padlock would stay taken for ever and the five minute timer would only turn on to take it again. So
+  // **the wire starts closed** —the chip can sleep straight away, which is what a board with the cable plugged in and nobody in front has to do— and
+  // whoever wants the prompt presses Enter. In the emulator and in the glass console no: there is no wire, no character is lost and a test run must not
+  // start by pressing Enter (docs/30, docs/50, docs/85).
   g_session_open = !a_wire_console();
-  // **El color el decideix la persona si l'ha triat, i si no el terminal** (0.200.14, l'amo: *«l'ansi sembla haver-se trencat, fes ansi off
-  // per defecte a menys que el sensor detecti ansi»*). La 0.190.231 el va fer dependre només de `cfg/ansi` encès de sèrie, i amb això una placa
-  // nova enviava colors i esborrats a qualsevol cosa que hi hagués a l'altre cap. Ara: si `cfg/ansi` hi és, mana; si no hi és, mana la sonda del
-  // terminal —i `ansi on` és la porta per a un monitor que calla però pinta (docs/30, docs/50, docs/85).
+  // **The colour is decided by the person if they chose it, and by the terminal if not** (0.200.14, the owner: *«ansi seems to have broken, make ansi off
+  // by default unless the sensor detects ansi»*). 0.190.231 made it depend only on `cfg/ansi` being on by default, and with that a
+  // new board sent colours and erases to whatever was at the other end. Now: if `cfg/ansi` is there, it rules; if it is not, the terminal's probe
+  // rules —and `ansi on` is the door for a monitor that is silent but paints (docs/30, docs/50, docs/85).
   {
     pal::IConsole* console = pal::system().console();
     g_ansi = the_codes_go_out();
@@ -7856,9 +7856,9 @@ void start() {
                  "the other end does not answer as a terminal (no cursor, no history); the codes still go out -- `ansi off` filters them");
     }
   }
-  // **I el mirall del registre, al que és la consola i no al que és el cable** (0.190.185, l'amo: *«fes que el log no s'envii al serie»*).
-  // Es decideix aquí i no a `log_init()` perquè aquest és el moment en què hi ha consola de debò —un run de prova de l'emulador en té i una
-  // placa també— i perquè un `start()` que no deixés el mirall com toca el deixaria encès d'un run anterior (docs/30, docs/50).
+  // **And the log's mirror, to what is the console and not to what is the wire** (0.190.185, the owner: *«make the log not be sent to the serial»*).
+  // It is decided here and not in `log_init()` because this is the moment there is a console for real —a test run of the emulator has one and a
+  // board too— and because a `start()` that did not leave the mirror right would leave it on from a previous run (docs/30, docs/50).
   g_log_follow = false;
   log_echo(!a_wire_console());
   g_last_wire_activity_ms = pal::system().millis();
@@ -7873,14 +7873,14 @@ void start() {
   g_esc = 0;
   g_escape = Escape::kNone;
   g_visible = 0;
-  // **No es pregunta res al terminal** (0.190.92): la línia es redibuixa amb espais i retrocessos i el registre va en text pla, o sigui
-  // que el que hi hagi a l'altra banda no canvia el que aquesta casa escriu (docs/85).
+  // **Nothing is asked of the terminal** (0.190.92): the line is redrawn with spaces and backspaces and the log goes as plain text, so
+  // what is at the other end does not change what this house writes (docs/85).
   newline();
   if (g_session_open) {
     prompt();
   } else {
-    // **I es diu com s'entra** (0.190.184): the same sentence as a logout, perquè una consola en silenci que no contesta és el pitjor que li
-    // pot passar a una placa que només es pot fer servir per aquest cable (docs/30, docs/50).
+    // **And it says how to get in** (0.190.184): the same sentence as a logout, because a silent console that does not answer is the worst that can
+    // happen to a board that can only be used through this cable (docs/30, docs/50).
     out("the session is closed: press Enter to open one\r\n");
   }
 }
@@ -7935,9 +7935,9 @@ void say_boot_pictures() {
 }
 
 bool command_cfg(const char* argument) {
-  // **Una llista d'ús i no dues** (0.190.186): the settings door had two, and the one that answers a line too long had lost `idle` and `tz`
-  // while the other kept them — una llista que es contradiu amb ella mateixa i que la persona llegeix precisament quan la comanda no ha
-  // entès el que li han dit (docs/30).
+  // **One usage list and not two** (0.190.186): the settings door had two, and the one that answers a line too long had lost `idle` and `tz`
+  // while the other kept them — a list that contradicts itself and that the person reads precisely when the command has not
+  // understood what it was told (docs/30).
   static const char* const kUsage =
       "usage: cfg [auto|sd|littlefs|keyboard [<id>]|boot [<word>]|home [<id>|none]|tz [<offset>]|lock [<id>|none]|"
       "dst [on|off]|week [monday|sunday]|sort [on|off]|turn [<instructions>]|freq [<mhz> on|off]|"
@@ -7950,8 +7950,8 @@ bool command_cfg(const char* argument) {
     usage_out(kUsage);
     return false;
   }
-  // **El parpalleig del cursor** (0.189.34, l'amo: *«Crea una opcio nova de cfg anomenada "cursor delay"… Aquest valor es
-  // comú a tots els cursors del sistema»*): the option is two words and the number is a third, so it is asked before the
+  // **The cursor's blinking** (0.189.34, the owner: *«Create a new cfg option called "cursor delay"… This value is
+  // common to all the cursors of the system»*): the option is two words and the number is a third, so it is asked before the
   // rest of the door and with the whole argument in hand —`cfg cursor delay` says what it is, `cfg cursor delay 850` writes
   // it, and a number that is not a blink is refused with the two ends of the range— (docs/30, docs/90).
   if (strcmp(words[0], "cursor") == 0) {
@@ -7986,8 +7986,8 @@ bool command_cfg(const char* argument) {
     return true;
   }
 
-  // **`cfg camera idle [<s>]`** (1.1.1, docs/47): quan s'adorm el sensor de la càmera. Zero és «mai», i els altres són segons de
-  // quietud: és el que la cel·la de la TimerCamera paga quan una càmera es queda encesa mirant una paret (docs/30, docs/75).
+  // **`cfg camera idle [<s>]`** (1.1.1, docs/47): when the camera's sensor falls asleep. Zero is «never», and the others are seconds of
+  // quiet: it is what the TimerCamera's cell pays when a camera stays on looking at a wall (docs/30, docs/75).
   if (strcmp(words[0], "camera") == 0) {
     if (count >= 2 && strcmp(words[1], "idle") != 0) {
       usage_out("usage: cfg camera idle [0|30|60|120|300]\r\n");
@@ -8027,8 +8027,8 @@ bool command_cfg(const char* argument) {
     // knows whether there is such an app on this board, so a typo is refused here and not discovered at the next
     // restart. `none` is the word that puts the prompt back (docs/30, docs/40).
     if (strcmp(words[0], "home") == 0) {
-      // **Una banda amb el nom fixat no accepta el canvi, i el que es diu és el motiu** (1.1.22): el que la persona demana no es
-      // farà a la propera arrencada, i una comanda que diu «fet» quan no ho està és pitjor que una que no toca res (docs/30, docs/40).
+      // **A band with the name fixed accepts no change, and what is said is the reason** (1.1.22): what the person asks for will not be
+      // done at the next start, and a command that says «done» when it is not is worse than one that touches nothing (docs/30, docs/40).
       if (cfg::home_app_is_the_builds()) {
         out("cfg: this board starts ");
         out(cfg::home_default());
@@ -8057,8 +8057,8 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **L'app que obre el botó dels ajustos del panell** (0.189.109, l'amo: *«Enllaça el botó de Settings del panell desplegable de
-    // sistema amb l'app <id: settings> Si no està l'app no passsa res»*): the same door as the app of the start —the name is checked
+    // **The app the panel's settings button opens** (0.189.109, the owner: *«Link the Settings button of the system's drop-down panel
+    // with the app <id: settings> If the app is not there nothing happens»*): the same door as the app of the start —the name is checked
     // against the apps of this board, so a typo is refused here and not discovered by a gear that opens nothing— and `none` is the
     // word that says the gear does nothing at all (docs/30, docs/40).
     if (strcmp(words[0], "settings") == 0) {
@@ -8082,7 +8082,7 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **La pàgina que tapa el vidre** (0.189.150): the same door as the app of the start and the gear —the name is checked
+    // **The page that covers the glass** (0.189.150): the same door as the app of the start and the gear —the name is checked
     // against the apps of this board, so a typo is refused where it is typed— and `none` is the word that leaves the screen
     // with no lock at all, which is also what the panel key of Settings does when nothing is chosen (docs/30, docs/40).
     if (strcmp(words[0], "lock") == 0) {
@@ -8123,9 +8123,9 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg gpssync on|off`** (0.192.63): el commutador de Settings→Clock, que és si el rellotge es creu el cel. Encendre'l encén
-    // també el receptor —un commutador que diu que sí i no pregunta mai l'hora seria una promesa que no es compleix— i apagar-lo no
-    // l'apaga, perquè el mòdul és una altra cosa i una pàgina el pot estar mirant (docs/30, docs/50).
+    // **`cfg gpssync on|off`** (0.192.63): the switch of Settings→Clock, which is whether the clock believes the sky. Turning it on also turns
+    // the receiver on —a switch that says yes and never asks the time would be a promise not kept— and turning it off does not
+    // turn it off, because the module is another thing and a page may be looking at it (docs/30, docs/50).
     if (strcmp(words[0], "gpssync") == 0) {
       if (!gps::available()) {
         out("cfg: this board does not look at the sky\r\n");
@@ -8147,7 +8147,7 @@ bool command_cfg(const char* argument) {
       return true;
     }
     // **`cfg sleep on|off`**: the switch of the System tab, which is whether the board powers itself off until its next alarm when
-    // nobody has touched it (0.190.5, l'amo: *«On es l'opció a Settings per desactivar-ho?»*). It is kept, or the answer would not
+    // nobody has touched it (0.190.5, the owner: *«Where is the option in Settings to turn it off?»*). It is kept, or the answer would not
     // survive the boot that the same policy is about, and `power idle` (a switch of the run) is the other door: this one is what a
     // board remembers (docs/30, docs/60).
     if (strcmp(words[0], "sleep") == 0) {
@@ -8179,15 +8179,15 @@ bool command_cfg(const char* argument) {
       out("settings: touch to wake ");
       out(cfg::wake_on_touch() ? "on" : "off");
       newline();
-      // **I si aquesta placa no hi sent, es diu una vegada i no és cap error** (0.190.17): the setting is kept like on any other board and the
+      // **And if this board cannot hear it, it is said once and it is not an error** (0.190.17): the setting is kept like on any other board and the
       // board does nothing with it, which is the difference between ignoring a switch and refusing it (docs/30, docs/50).
       if (!power::can_wake_on_touch()) out("cfg: this board has no glass to wake it, and the setting is kept all the same\r\n");
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg loglevel debug|info|warn|error`** (0.190.89, l'amo: *«Afegeix "Log level" a Settings->System Amb els nivells de log, per
-    // defecte Debug (com la comanda log)»*): the same setting as the row of the System tab, said by the prompt i aplicada en el mateix
-    // moment; el que no és cap de les quatre paraules es refusa i el registre es queda com era (docs/30, docs/50).
+    // **`cfg loglevel debug|info|warn|error`** (0.190.89, the owner: *«Add "Log level" to Settings->System With the log levels, by
+    // default Debug (like the log command)»*): the same setting as the row of the System tab, said by the prompt and applied in the same
+    // moment; what is not one of the four words is refused and the log stays as it was (docs/30, docs/50).
     if (strcmp(words[0], "loglevel") == 0) {
       pal::LogLevel at = pal::kLogDebug;
       if (!log_level_from_name(words[1], &at)) {
@@ -8201,8 +8201,8 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg swbutton on|off`** (0.190.110, l'amo: *«Afegeix a Settings->Input un Toggle per habilitar-lo o deshabilitar-lo "Use software
-    // button"»*): el botó de sota el vidre, dit pel prompt. Encès, el tàctil en fa una tecla més; apagat, aquella zona torna a ser de la pàgina
+    // **`cfg swbutton on|off`** (0.190.110, the owner: *«Add to Settings->Input a Toggle to enable or disable it "Use software
+    // button"»*): the button under the glass, said by the prompt. On, the touch makes one more key of it; off, that area is the page's again
     // (docs/30, docs/50).
     if (strcmp(words[0], "swbutton") == 0) {
       bool on = false;
@@ -8220,9 +8220,9 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg dimidle on|off`** (0.190.118, l'amo: *«Aquest en 1 minut que no es toqui l apantalla el backlight s'apaga i es torna a encendre quan
-    // toquen el panell»*): the switch of the System tab, said by the prompt. El minut no es toca des d'aquí —és del sistema— i apagar el
-    // commutador amb el vidre fosc el torna a encendre a l'instant (docs/30, docs/50).
+    // **`cfg dimidle on|off`** (0.190.118, the owner: *«This one in 1 minute without touching it the screen the backlight goes off and comes back on when
+    // they touch the panel»*): the switch of the System tab, said by the prompt. The minute is not touched from here —it is the system's— and turning the
+    // switch off with the glass dark turns it back on at once (docs/30, docs/50).
     if (strcmp(words[0], "dimidle") == 0) {
       bool on = false;
       if (strcmp(words[1], "on") == 0) {
@@ -8240,9 +8240,9 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg breathe on|off`** (0.190.162, l'amo: *«Afegeix un Toggle a l'app Settings->Battery que digui "Breathe while charging"»*): el
-    // mateix ajust que la fila de la pestanya Battery, dit pel prompt. El respir mateix no es toca des d'aquí —el carregador és qui diu si hi
-    // ha corrent i el nucli qui el fa—, o sigui que el que aquesta línia canvia és si el vidre el fa o no (docs/30, docs/50).
+    // **`cfg breathe on|off`** (0.190.162, the owner: *«Add a Toggle to the Settings->Battery app that says "Breathe while charging"»*): the
+    // same setting as the row of the Battery tab, said by the prompt. The breathing itself is not touched from here —the charger is what says whether there
+    // is current and the kernel the one that does it—, so what this line changes is whether the glass does it or not (docs/30, docs/50).
     if (strcmp(words[0], "breathe") == 0) {
       bool on = false;
       if (strcmp(words[1], "on") == 0) {
@@ -8259,8 +8259,8 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg announce on|off`** (0.190.165, l'amo: *«un toggle a Settings->System "Announce charge"»*): la imatge del cable quan s'endolla, dita
-    // pel prompt. El flanc el mira el nucli cada dos segons i el que aquesta línia canvia és si la placa l'ensenya (docs/30, docs/50).
+    // **`cfg announce on|off`** (0.190.165, the owner: *«a toggle in Settings->System "Announce charge"»*): the picture of the cable when it is plugged in, said
+    // by the prompt. The edge is watched by the kernel every two seconds and what this line changes is whether the board shows it (docs/30, docs/50).
     if (strcmp(words[0], "announce") == 0) {
       bool on = false;
       if (strcmp(words[1], "on") == 0) {
@@ -8276,9 +8276,9 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg touchscan on|off`** (0.190.107, l'amo: *«afegeix a Settings->Input un toggle que posi "Adaptative touch scan"»*): el mateix
-    // ajust que la fila de la pestanya Input, dit pel prompt i aplicat al vidre en el mateix moment. Una placa sense vidre ho diu i el valor
-    // es queda desat igualment (docs/30, docs/50).
+    // **`cfg touchscan on|off`** (0.190.107, the owner: *«add to Settings->Input a toggle that says "Adaptative touch scan"»*): the same
+    // setting as the row of the Input tab, said by the prompt and applied to the glass at the same moment. A board with no glass says so and the value
+    // is kept all the same (docs/30, docs/50).
     if (strcmp(words[0], "touchscan") == 0) {
       bool on = false;
       if (strcmp(words[1], "on") == 0) {
@@ -8296,10 +8296,10 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg backlight on|off` i `cfg backlight <1..max>`** (0.190.106, l'amo: *«Afegeix a Settings->System un toggle amb "Use backlight" i un
-    // selector desplegable amb tots els valors possibles del backlight»*): the same two settings as the rows of the System tab, said by the
-    // prompt and applied on the spot —the level goes to the light of the glass and not to a light that says things—. Una placa sense cap
-    // llum declarada com a retroil·luminació ho diu i el valor es queda desat igualment (docs/30, docs/50).
+    // **`cfg backlight on|off` and `cfg backlight <1..max>`** (0.190.106, the owner: *«Add to Settings->System a toggle with "Use backlight" and a
+    // drop-down selector with all the possible values of the backlight»*): the same two settings as the rows of the System tab, said by the
+    // prompt and applied on the spot —the level goes to the light of the glass and not to a light that says things—. A board with no
+    // light declared as a backlight says so and the value is kept all the same (docs/30, docs/50).
     if (strcmp(words[0], "backlight") == 0) {
       if (strcmp(words[1], "on") == 0 || strcmp(words[1], "off") == 0) {
         const bool kept = cfg::set_backlight(strcmp(words[1], "on") == 0);
@@ -8312,9 +8312,9 @@ bool command_cfg(const char* argument) {
         return true;
       }
       const long asked = strtol(words[1], nullptr, 10);
-      // **El sostre d'una placa sense llum és dos-cents cinquanta-cinc** (0.190.111): the setting is kept on every board —it is a preference and
-      // not a promise—, o sigui que una placa que no té cap llum no ha de refusar el número que una persona escriu; el que ha de dir és que no
-      // hi ha res a il·luminar, i això es diu a sota (docs/30, docs/50).
+      // **The ceiling of a board with no light is two hundred and fifty-five** (0.190.111): the setting is kept on every board —it is a preference and
+      // not a promise—, so a board that has no light must not refuse the number a person writes; what it has to say is that there is
+      // nothing to light, and that is said below (docs/30, docs/50).
       const long ceiling = (led::max_value() > 0) ? static_cast<long>(led::max_value()) : 255;
       if (asked < 1 || asked > ceiling) {
         out("cfg: the light of the glass is a level from 1 to ");
@@ -8331,9 +8331,9 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg nap on|off`**: les esperes del sistema, passades dormint o despert (0.190.63, l'amo: *«[X] Light sleep instead of wait. Aplica
-    // lightSleep allá on puguis»*). És el mateix ajust que la fila de la pestanya Battery, i la resposta diu també què en fa aquesta placa:
-    // una que no en sap espera com sempre (docs/30, docs/50).
+    // **`cfg nap on|off`**: the waits of the system, spent sleeping or awake (0.190.63, the owner: *«[X] Light sleep instead of wait. Apply
+    // lightSleep wherever you can»*). It is the same setting as the row of the Battery tab, and the answer also says what this board does with it:
+    // one that does not know how waits as always (docs/30, docs/50).
     if (strcmp(words[0], "nap") == 0) {
       bool on = false;
       if (strcmp(words[1], "on") == 0) {
@@ -8350,8 +8350,8 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg bt on|off`**: el teclat de Bluetooth (0.190.180). És el mateix ajust que la fila de Settings, i el que fa és obrir o tancar el
-    // ràdio de debò; **mentre és encès la placa no fa becaines**, o sigui que la resposta ho diu (docs/30, docs/50, docs/60).
+    // **`cfg bt on|off`**: the Bluetooth keyboard (0.190.180). It is the same setting as the row of Settings, and what it does is open or close the
+    // radio for real; **while it is on the board takes no naps**, so the answer says so (docs/30, docs/50, docs/60).
     if (strcmp(words[0], "bt") == 0) {
       bool on = false;
       if (strcmp(words[1], "on") == 0) {
@@ -8361,9 +8361,9 @@ bool command_cfg(const char* argument) {
         return false;
       }
       const bool kept = cfg::set_bt_on(on);
-      // **`bluetooth` i no `bluetooth keyboard`** (0.200.14, l'amo: *«els missatges de cfg i bt donen lloc a error»*): the switch is of the
-      // radio, and since 0.200.10 the radio is also the battery, the console and the beacon —una línia que diu teclat fa pensar que això és
-      // tot el que hi ha—. I en una placa sense vidre es diu què vol dir, perquè el teclat no hi serà (docs/30, docs/50).
+      // **`bluetooth` and not `bluetooth keyboard`** (0.200.14, the owner: *«the messages of cfg and bt give rise to error»*): the switch is of the
+      // radio, and since 0.200.10 the radio is also the battery, the console and the beacon —a line that says keyboard makes one think that this is
+      // all there is—. And on a board with no glass what it means is said, because the keyboard will not be there (docs/30, docs/50).
       out("settings: bluetooth ");
       out(cfg::bt_on() ? "on" : "off");
       newline();
@@ -8374,10 +8374,10 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg wifi on|off`** (0.190.221, l'amo: *«Es ben senzill... igual que el cfg/bt cfg/wifi on/off. Si actives la wifi (passes a "on") està
-    // apagada en aquell moment, s'inicialitza»*): el commutador de la ràdio del wifi, el mateix que la clau de la targeta de la barra. Encendre
-    // vol dir el driver enlaire i l'estació començada —no connectat: aquest sistema usa la xarxa i la deixa anar quan la feina s'acaba— i el
-    // que es diu és el que la ràdio ha fet i no el que se li ha demanat (docs/30, docs/50).
+    // **`cfg wifi on|off`** (0.190.221, the owner: *«It is quite simple... the same as the cfg/bt cfg/wifi on/off. If you turn the wifi on (you go to "on") it is
+    // off at that moment, it is initialised»*): the switch of the wifi radio, the same one as the key of the bar's card. Turning it on
+    // means the driver up and the station started —not connected: this system uses the network and lets it go when the work is over— and what
+    // is said is what the radio has done and not what it was asked (docs/30, docs/50).
     if (strcmp(words[0], "wifi") == 0) {
       bool on = false;
       if (strcmp(words[1], "on") == 0) {
@@ -8394,9 +8394,9 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg gps on|off`** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla … un botó com el del bluetooth i wifi es
-    // el camí»*): the switch of the receiver, the same one the GPS app and the icon of the bar read. Encès vol dir que el sistema
-    // llegeix el cel i escriu la posició a la targeta encara que cap app ho demani, i es desa com les altres claus (docs/30, docs/50).
+    // **`cfg gps on|off`** (1.0.12, the owner: *«Make the GPS able to keep working in the background … a button like the one of bluetooth and wifi is
+    // the way»*): the switch of the receiver, the same one the GPS app and the icon of the bar read. On means that the system
+    // reads the sky and writes the position to the card even if no app asks for it, and it is saved like the other keys (docs/30, docs/50).
     if (strcmp(words[0], "gps") == 0) {
       bool on = false;
       if (strcmp(words[1], "on") == 0) {
@@ -8416,8 +8416,8 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg uartwake on|off`**: si la consola del darrere desperta la becaina (0.190.147). És el mateix ajust que la fila `Wake from
-    // UART` de la pestanya Battery, i la resposta diu també què en fa aquesta placa (docs/30, docs/50).
+    // **`cfg uartwake on|off`**: whether the console at the back wakes the board from its nap (0.190.147). It is the same setting as the `Wake from
+    // UART` row of the Battery page, and the answer also says what this board does with it (docs/30, docs/50).
     if (strcmp(words[0], "uartwake") == 0) {
       bool on = false;
       if (strcmp(words[1], "on") == 0) {
@@ -8433,8 +8433,8 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **`cfg lockafter <5|10|15>`**: the minutes without a hand on the board. The three of the list and nothing else, perquè
-    // és una tria d'una pàgina i no un número que es pugui inventar (0.189.150, docs/30, docs/60).
+    // **`cfg lockafter <5|10|15>`**: the minutes without a hand on the board. The three of the list and nothing else, because
+    // it is a choice of one page and not a number a person can make up (0.189.150, docs/30, docs/60).
     if (strcmp(words[0], "lockafter") == 0) {
       const int minutes = atoi(words[1]);
       if (!cfg::set_lock_after_minutes(static_cast<uint8_t>(minutes))) {
@@ -8467,7 +8467,7 @@ bool command_cfg(const char* argument) {
     }
     // **El calendari de la persona** (0.170.0): the first day of the week, the setting the app of the time zone writes from
     // Lua with the same words —`monday`/`sunday`— so that a person and an app never disagree about what a calendar is
-    // (docs/30, docs/60). **El dia de traspàs ja no és cap d'ells** (0.192.57): es compta de la data (docs/60).
+    // (docs/30, docs/60). **The leap day is no longer one of them** (0.192.57): it is counted from the date (docs/60).
     // **I l'hora d'estiu** (0.182.0): the box of the Time zone page has the same setting and the same two words, so the prompt and
     // the app never disagree about whether the board is in summer (docs/30, docs/60).
     if (strcmp(words[0], "dst") == 0) {
@@ -8502,7 +8502,7 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **L'ordre de les apps d'una pàgina d'inici** (0.189.13): the launcher draws the apps in the order the door gives
+    // **The order of the apps of a home page** (0.189.13): the launcher draws the apps in the order the door gives
     // them, and this switch is the person's word for it to draw them by how many times they have been opened. The setting
     // is read by the page (`sys.settings()`, docs/30) and the counting is the page's own session (docs/75); here it is
     // only the switch, and `cfg` stays the one door that writes a setting of the system.
@@ -8519,7 +8519,7 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **Les velocitats que la política pot fer servir** (0.189.107, l'amo: *«[X] Frequency scaling allowed: [X] 80Mhz
+    // **The speeds the policy may use** (0.189.107, the owner: *«[X] Frequency scaling allowed: [X] 80Mhz
     // [X] 160Mhz [X] 240Mhz»*): the three steps of this chip and the person's choice of which ones the governor may move
     // between. `cfg freq` says them, `cfg freq 240 off` takes the ceiling down to 160 and `cfg freq all` gives it back; the
     // step that is not allowed is refused here, so a `power cpu 240` that lands on 160 is not a mystery (docs/50, docs/60).
@@ -8552,7 +8552,7 @@ bool command_cfg(const char* argument) {
           out("cfg: the steps of this board are 80, 160 and 240 MHz, or `all`\r\n");
           return false;
         }
-        // **Una llista el lleva tots i deixa aquests**, que és el que una persona vol dir amb `cfg freq 160` (docs/50).
+        // **A list takes them all away and leaves these**, which is what a person means with `cfg freq 160` (docs/50).
         for (uint8_t step = 0; step < 3; ++step) {
           const uint32_t mhz = (step == 0) ? power::kIdleMhz : ((step == 1) ? power::kRestingMhz : power::kBusyMhz);
           cfg::set_freq_allowed(mhz, (mask & (1u << step)) != 0);
@@ -8574,7 +8574,7 @@ bool command_cfg(const char* argument) {
         out("cfg: the steps of this board are 80, 160 and 240 MHz\r\n");
         return false;
       }
-      // **Una llista de dues paraules és un sol pas**: `cfg freq 80 240 on` no vol dir res, i es refusa en lloc d'endevinar-ho.
+      // **A list of two words is a single step**: `cfg freq 80 240 on` means nothing, and it is refused instead of guessing it.
       uint32_t mhz = 0;
       for (uint8_t step = 0; step < 3; ++step) {
         if ((mask & (1u << step)) == 0) continue;
@@ -8616,10 +8616,10 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **El sostre de memòria de l'intèrpret** (0.192.94): the number an app may take of the extra memory, which from the 0.192.94 is the only
-    // house the interpreter uses —the pages, the sessions and the pictures are there too—. `cfg mem` sense res llegeix, `cfg mem auto` torna
-    // a la meitat del que la placa dona i `cfg mem 3072` en posa tres megabytes; el valor nou mana a la propera app que arrenqui, perquè el
-    // sostre es decideix en arrencar-la (docs/20, docs/30, docs/75).
+    // **The memory ceiling of the interpreter** (0.192.94): the number an app may take of the extra memory, which from the 0.192.94 is the only
+    // house the interpreter uses —the pages, the sessions and the pictures are there too—. `cfg mem` with nothing reads, `cfg mem auto` goes back
+    // to half of what the board gives and `cfg mem 3072` puts three megabytes; the new value rules the next app that starts, because the
+    // ceiling is decided when it starts (docs/20, docs/30, docs/75).
     if (strcmp(words[0], "mem") == 0) {
       const uint32_t board_kb = platform().heap_limit_kb();
       uint32_t kb = 0;
@@ -8643,10 +8643,10 @@ bool command_cfg(const char* argument) {
       if (!kept) out("cfg: the choice lives until the board restarts (there is no key-value store)\r\n");
       return true;
     }
-    // **Els tres temps, en minuts i sense traducció** (0.190.186, l'amo: el help deia *«in seconds: five minutes»*, o sigui que la porta demanava
-    // una cosa i el text n'explicava una altra): the three are the five, ten and fifteen of the row of Battery and the same three of `cfg
-    // lockafter`, and a person says them in minutes. **Els segons encara s'hi accepten** perquè són el que escriu `cfg.idle` des de Lua i
-    // el que ja tenen als dits qui van llegir el help vell (docs/30, docs/60).
+    // **The three times, in minutes and with no translation** (0.190.186, the owner: the help said *«in seconds: five minutes»*, so the door asked for
+    // one thing and the text explained another): the three are the five, ten and fifteen of the row of Battery and the same three of `cfg
+    // lockafter`, and a person says them in minutes. **The seconds are still accepted** because they are what `cfg.idle` writes from Lua and
+    // what those who read the old help already have at their fingertips (docs/30, docs/60).
     if (strcmp(words[0], "idle") == 0) {
       const int asked = atoi(words[1]);
       const int seconds = (asked == 5 || asked == 10 || asked == 15) ? asked * 60 : asked;
@@ -8702,10 +8702,10 @@ bool command_cfg(const char* argument) {
   }
 
   if (count == 1) {
-    // **`cfg bt` sol diu el commutador, que és el que pregunta qualsevol** (0.200.14, l'amo: *«els missatges de cfg i bt donen lloc a
-    // error»*): sense aquesta branca la paraula cau al bloc de la unitat i el que sortia era `cfg: auto, sd or littlefs` i una línia del
-    // teclat — dues respostes que no tenen res a veure amb el que s'ha preguntat. Les altres claus ja tenien la seva (~`cfg tz`, `cfg
-    // keyboard`, `cfg nap`), i aquesta no (docs/30, docs/50).
+    // **`cfg bt` alone says the switch, which is what anybody asks** (0.200.14, the owner: *«the messages of cfg and bt give room for
+    // error»*): without this branch the word falls into the block of the unit and what came out was `cfg: auto, sd or littlefs` and a line of the
+    // keyboard — two answers that have nothing to do with what was asked. The other keys already had theirs (~`cfg tz`, `cfg
+    // keyboard`, `cfg nap`), and this one did not (docs/30, docs/50).
     if (strcmp(words[0], "bt") == 0) {
       out("settings: bluetooth ");
       out(cfg::bt_on() ? "on" : "off");
@@ -8745,7 +8745,7 @@ bool command_cfg(const char* argument) {
       out(")\r\n");
       return true;
     }
-    // **L'app del botó dels ajustos, i què diu aquest build** (0.189.109): the two answers a person wants to tell apart, like the
+    // **The app of the gear button of the settings, and what this build says** (0.189.109): the two answers a person wants to tell apart, like the
     // app of the start (docs/30, docs/40).
     if (strcmp(words[0], "settings") == 0) {
       out("settings: the gear of the panel opens ");
@@ -8755,9 +8755,9 @@ bool command_cfg(const char* argument) {
       out(")\r\n");
       return true;
     }
-    // **Quanta quietud abans del son** (0.190.9, l'amo: *«afegir selector de temps per l'idle de settings->battery (per fer el
-    // DeepSleep)»*): the seconds of the three the page offers, with the one that stands marked, i el número que la política llegeix
-    // abans d'apagar la placa (docs/30, docs/60).
+    // **How much stillness before the sleep** (0.190.9, the owner: *«add a time selector for the idle of settings->battery (to do the
+    // DeepSleep)»*): the seconds of the three the page offers, with the one that stands marked, and the number the policy reads
+    // before turning the board off (docs/30, docs/60).
     if (strcmp(words[0], "idle") == 0) {
       out("settings: idle sleep after ");
       out_num(cfg::idle_seconds());
@@ -8766,7 +8766,7 @@ bool command_cfg(const char* argument) {
       out(")\r\n");
       return true;
     }
-    // **El bloqueig de la pantalla, les tres coses** (0.189.150): the page, the switch and the minutes, with the default of
+    // **The lock of the screen, the three things** (0.189.150): the page, the switch and the minutes, with the default of
     // this build beside the page for the reason `cfg home` says it (docs/30, docs/40).
     if (strcmp(words[0], "lock") == 0) {
       out("settings: the screen locks with ");
@@ -8846,8 +8846,8 @@ bool command_cfg(const char* argument) {
       newline();
       return true;
     }
-    // **El dia de traspàs no és cap ajust** (0.192.57): un dit que encara el demani —o una app d'abans— es troba una frase
-    // que ho diu, i no el «auto, sd o littlefs» de la porta de sota, que seria una resposta a una altra pregunta (docs/30).
+    // **The leap day is not a setting** (0.192.57): a finger that still asks for it —or an app from before— finds a sentence
+    // that says so, and not the «auto, sd or littlefs» of the door below, which would be an answer to another question (docs/30).
     if (strcmp(words[0], "leap") == 0) {
       out("cfg: the leap day is not a setting; it is counted from the date\r\n");
       return false;
@@ -8888,7 +8888,7 @@ bool command_cfg(const char* argument) {
   out(" (asked for ");
   out(cfg::preference());
   out(")\r\n");
-  // **I el terra de les apps, que és aquesta mateixa tria** (0.190.8): one setting and one line, because two rows for the same
+  // **And the floor of the apps, which is this same choice** (0.190.8): one setting and one line, because two rows for the same
   // question are two answers that can disagree —and a flash is where the data of the apps is lost— (docs/30, docs/70).
   out("  the data of the apps: ");
   out((cfg::unit()[0] != '\0') ? (strcmp(cfg::unit(), "sd") == 0 ? "the card (/sd/data)\r\n" : "the flash (/littlefs/data)\r\n")
@@ -8911,7 +8911,7 @@ bool command_cfg(const char* argument) {
   out("  turn: ");
   out_num(cfg::turn_instructions());
   out(" instructions of Lua\r\n");
-  // **I el parpalleig del cursor, que és de tots els cursors del sistema** (0.189.34): one number for the box of one line,
+  // **And the blinking of the cursor, which belongs to every cursor of the system** (0.189.34): one number for the box of one line,
   // the box of several lines and the terminal of the shell, said here so a person sees the one the board is using (docs/30).
   out("  cursor delay: ");
   out_num(cfg::cursor_delay());
@@ -8936,19 +8936,19 @@ bool command_cfg(const char* argument) {
 // alarms keep working while somebody programs (docs/30).
 // **`lua --attach <code | file>`** (0.200.5): the chunk runs **inside the VM of the app that is in front**, which is the state
 // the prompt would only get by starting one of its own —and the page of an app is only in that one—. Un app arrencada i el
-// que s'hi escriu és el que li faria un dit: `ui.tree()` per veure què hi ha, `ui.tap(x, y)` i `ui.poke(c, 'click')` per
-// prémer-ho (docs/30).
+// what is written there is what a finger would do: `ui.tree()` to see what is there, `ui.tap(x, y)` and `ui.poke(c, 'click')` to
+// press it (docs/30).
 //
-// **El codi és un camí si comença per `/` o s'acaba en `.lua`**, i si no és codi. Un camí es llegeix i el que s'executa és el
-// fitxer sencer, que és el que fa falta per a un guió de deu línies (docs/30, docs/70).
+// **The code is a path if it starts with `/` or ends in `.lua`**, and if not it is code. A path is read and what runs is the
+// whole file, which is what a script of ten lines needs (docs/30, docs/70).
 bool attach_and_run(const char* rest) {
   while (*rest == ' ') ++rest;
   if (*rest == '\0') {
     error_out("usage: lua --attach <code | file>\r\n");
     return false;
   }
-  // **L'app ha d'haver-se enviat al fons** (`run <id> &`), que és el que deixa la consola en aquest prompt: una app amb la
-  // consola enganxada s'endú les línies i la d'aquí no arribaria mai (docs/30).
+  // **The app must have been sent to the back** (`run <id> &`), which is what leaves the console at this prompt: an app with the
+  // console hooked takes the lines and the one from here would never arrive (docs/30).
   if (!app_running()) {
     error_out("lua --attach needs an app in front: `run <id> &` (docs/30)\r\n");
     return false;
@@ -8957,10 +8957,10 @@ bool attach_and_run(const char* rest) {
     error_out("that app has this console: `run <id> &` keeps the prompt (docs/30)\r\n");
     return false;
   }
-  // **El que el chunk diu va a aquesta consola** (0.200.5): an app sent to the back sends its `print` to the log —which is right
-  // for an app and wrong for a person who has just typed a line and is waiting for the answer—, o sigui que mentre dura el
-  // chunk la sortida de l'app és la del prompt i tot el que no sigui visible del joc va al paper. Es torna com era en sortir,
-  // i si el chunk falla el motiu també es llegeix aquí (docs/30).
+  // **What the chunk says goes to this console** (0.200.5): an app sent to the back sends its `print` to the log —which is right
+  // for an app and wrong for a person who has just typed a line and is waiting for the answer—, so while the
+  // chunk lasts the output of the app is that of the prompt and everything that is not visible from the game goes to paper. It comes back as it was on the way out,
+  // and if the chunk fails the reason is also read here (docs/30).
   struct Console {
     Console() { luabind::set_console_attached(true); }
     ~Console() { luabind::set_console_attached(!app_detached()); }
@@ -8970,12 +8970,12 @@ bool attach_and_run(const char* rest) {
   const bool a_file = (*rest == '/') || (len > 4 && strcmp(rest + len - 4, ".lua") == 0);
   if (!a_file) {
     const bool ok = luabind::eval(rest, len);
-    newline();  // el prompt comença en una línia nova i no es menja el que el chunk ha dit (docs/30)
+    newline();  // the prompt starts on a new line and does not eat what the chunk has said (docs/30)
     return ok;
   }
-  // **El fitxer es demana de la seva mida** (0.200.5, l'amo: *«si es memòria dinàmica tens l'espai que et calgui»*): a guió que
-  // algú escriu a la targeta no té per què cap en el bloc del `run` —que és el d'un app—, o sigui que el que es reserva és el
-  // que el fitxer diu i prou, amb un sostre perquè un camí d'una targeta estranya no es mengi la memòria de la pàgina (docs/30,
+  // **The file is asked for its size** (0.200.5, the owner: *«if it is dynamic memory you have the space you need»*): a script
+  // someone writes to the card has no reason to fit in the block of `run` —which is that of an app—, so what is reserved is the
+  // what the file says and no more, with a ceiling so a path of a strange card does not eat the memory of the page (docs/30,
   // docs/70).
   hal::Stat info;
   if (!vfs::stat(rest, info) || info.type != hal::NodeType::kFile || info.size == 0) {
@@ -9009,7 +9009,7 @@ bool attach_and_run(const char* rest) {
 }
 
 bool command_lua(const char* rest = nullptr) {
-  // **La porta de l'app** (0.200.5): `--attach` no arrenca cap intèrpret, entra al que ja hi és.
+  // **The door of the app** (0.200.5): `--attach` does not start any interpreter, it enters the one that is already there.
   if (rest != nullptr) {
     while (*rest == ' ') ++rest;
     if (strncmp(rest, "--attach", 8) == 0) return attach_and_run(rest + 8);
@@ -9030,8 +9030,8 @@ bool command_lua(const char* rest = nullptr) {
   boot.app_title = "lua";
   boot.app_version = kVersion;
   const size_t limit = the_ceiling_of_the_interpreter();
-  // **Obrir una app, mesurada**: the interpreter comes up and the chunk is compiled here, o sigui que el que una persona espera
-  // després de prémer una cel·la és aquesta fila i no el metre de l'app, que encara no corre (docs/30, docs/75).
+  // **Opening an app, measured**: the interpreter comes up and the chunk is compiled here, so what a person expects
+  // after pressing a cell is this row and not the meter of the app, which is not running yet (docs/30, docs/75).
   bool the_interpreter;
   {
     meter::Scope metering(meter::kAppStart);
@@ -9150,7 +9150,7 @@ bool execute(char* line) {
     print_mem();
     return true;
   }
-  // **El teclat de Bluetooth, des del prompt** (0.190.179, l'amo: *«afegeix bluetooth al projecte, anem a fer un experiment»*): the
+  // **The Bluetooth keyboard, from the prompt** (0.190.179, the owner: *«add bluetooth to the project, let's do an experiment»*): the
   // radio is the one part of this system that has no page and no app, and the prompt is the way to turn it on, see whether a phone has
   // found it, and write into it without a keyboard that works yet (docs/30, docs/50).
   //
@@ -9158,11 +9158,11 @@ bool execute(char* line) {
   //   bt on [name]       offer the keyboard under that name (lunokOS by default)
   //   bt off             stop offering it and give the memory back
   //   bt type <text>     write that text into the device on the other end
-  // **El Bluetooth, amb els seus dos costats separats** (0.190.192, l'amo: *«si poso bt on només veig el teclat … Fem-ho bé: bt dev on/off,
+  // **Bluetooth, with its two ends apart** (0.190.192, the owner: *«if I set bt on I only see the keyboard … Let's do it right: bt dev on/off,
   // bt dev keyboard on/off, bt dev mouse on/off, bt host on/off, bt host pair <num>»*). The radio of this board has two ends and they are
   // not the same thing: **`dev`** is what this board *is* for somebody else —a keyboard— and **`host`** is what it *listens to*
-  // —somebody else's keyboard and mouse—. Abans hi havia un sol `bt on` que ho barrejava, i el que sortia era un teclat que no deia res
-  // de l'altra meitat (docs/30, docs/50).
+  // —somebody else's keyboard and mouse—. Before there was a single `bt on` that mixed them, and what came out was a keyboard that said nothing
+  // about the other half (docs/30, docs/50).
   //
   //   bt                       the two ends, in a few lines
   //   bt dev [on|off]          this board as a device, whatever it offers
@@ -9180,28 +9180,28 @@ bool execute(char* line) {
     if (!read_words(line + 2, words, 5, count)) return false;
     char buf[kPrintCap];
 
-    // **En aquesta banda la ràdio no és un teclat: és una font de so** (0.200.75): Bluedroid i l'A2DP no tenen res a veure amb el
-    // NimBLE del teclat, o sigui que les paraules d'aquesta comanda són unes altres i es despatxen a part (docs/30, docs/50).
+    // **On this end the radio is not a keyboard: it is a source of sound** (0.200.75): Bluedroid and the A2DP have nothing to do with the
+    // NimBLE of the keyboard, so the words of this command are different ones and they are dispatched apart (docs/30, docs/50).
     if (a2dp::is_the_bluetooth_radio()) {
       return the_a2dp_words(words, count);
     }
 
-    // ---- l'estat dels dos costats, que és el que `bt` sol demana ----
+    // ---- the state of the two ends, which is what `bt` alone asks for ----
     if (count == 0 || strcmp(words[0], "status") == 0) {
       say_the_bt_status();
       return true;
     }
 
-    // **`bt on` no encén res** (0.190.194, l'amo: *«bt on no encén ni dev ni host, que s'han d'activar a ma cadascun»*): the radio has
-    // two ends and turning it on is a decision of each one —sigues un teclat per a algú, o escolta algú—, o sigui que aquesta paraula el
-    // que fa és dir les dues que hi ha (docs/30).
+    // **`bt on` turns nothing on** (0.190.194, the owner: *«bt on turns on neither dev nor host, they have to be enabled by hand each one»*): the radio has
+    // two ends and turning it on is a decision of each one —be a keyboard for somebody, or listen to somebody—, so what this word
+    // does is say the two there are (docs/30).
     if (strcmp(words[0], "on") == 0) {
       out("bluetooth: this board has two ends and each one is asked for itself:\r\n");
       out("  bt dev on    offer this board as a keyboard and a mouse\r\n");
       out("  bt host on   listen to somebody else's keyboard or mouse\r\n");
       return true;
     }
-    // **I `bt off` els apaga tots dos** (l'amo: *«bt off ho apaga tot … Si es posen a off tant dev com host, bt ha de ser off»*).
+    // **And `bt off` turns both off** (the owner: *«bt off turns it all off … If both dev and host are set to off, bt has to be off»*).
     if (strcmp(words[0], "off") == 0) {
       bt::stop();
       bt::host_off();
@@ -9209,29 +9209,29 @@ bool execute(char* line) {
       return true;
     }
 
-    // ---- el dispositiu: el que aquesta placa és per a un altre ----
+    // ---- the device: what this board is for somebody else ----
     //
-    // **Una paraula per encendre'l i una per apagar-lo** (0.191.0, l'amo: *«treu del bt dev <device> on/off fes-lo bt dev on/off i es
-    // publiquen sempre ambdós»*): hi havia hagut `bt dev keyboard|mouse|both on|off` perquè la placa triava què publicava, i ara publica
-    // sempre el teclat i el ratolí —un sol mapa, el dels dos reports amb els seus IDs—, o sigui que el que quedava era una tria que no
-    // canviava res i que, a més, es pagava esborrant el vincle de l'altre cap (docs/30, docs/50). El que sí que queda és el punter, que
-    // són les dues comandes que diuen si un report surt de debò.
+    // **One word to turn it on and one to turn it off** (0.191.0, the owner: *«take `bt dev <device> on/off` out, make it bt dev on/off and they are
+    // always published both»*): there used to be `bt dev keyboard|mouse|both on|off` because the board chose what it published, and now it publishes
+    // always the keyboard and the mouse —a single map, the one of the two reports with their IDs—, so what was left was a choice that
+    // changed nothing and that, on top, was paid for by erasing the bond of the other end (docs/30, docs/50). What does stay is the pointer, which
+    // are the two commands that say whether a report really comes out.
     if (strcmp(words[0], "dev") == 0) {
       const char* which = (count > 1) ? words[1] : nullptr;
       if (which == nullptr) {
-        // **La taula dels estats, i les comandes a sota** (0.200.14, l'amo: *«vull un bt dev que digui quins estan actius i quins no»*): what
-        // a person wants from `bt dev` is what this board has *now*, i el que està apagat també hi és; la llista del que es pot fer ja no
-        // ha de fer d'inventari (docs/30, docs/50).
+        // **The table of the states, and the commands below** (0.200.14, the owner: *«I want a bt dev that says which are active and which are not»*): what
+        // a person wants from `bt dev` is what this board has *now*, and what is off is there too; the list of what can be done no longer
+        // has to act as an inventory (docs/30, docs/50).
         say_the_bt_status();
-        // **El que aquest costat pot ser, sencer** (0.196.1, l'amo: *«el help està sense actualitzar sobre els bt dev i el propi bt també»*):
-        // the list was two lines that named the pointer and nothing else, o sigui que el beacon, la bateria i la consola existien i no
-        // sortien enlloc. It is the same list `help bt` gives, in one line each (docs/30, docs/50).
+        // **What this end can be, whole** (0.196.1, the owner: *«the help is out of date about the bt dev and bt itself too»*):
+        // the list was two lines that named the pointer and nothing else, so the beacon, the battery and the console existed and did not
+        // appear anywhere. It is the same list `help bt` gives, in one line each (docs/30, docs/50).
 #if LUNOK_GLASS
         out("  bt dev on|off                 offer this board (a keyboard and a mouse), or take it away\r\n");
 #else
-        // **Sense vidre no hi ha teclat ni ratolí que oferir** (0.200.14): the device end still comes up —and the pointer commands still
-        // move the other side's cursor, que és una ordre de consola i no una pàgina—, però dir «a keyboard and a mouse» en una placa que
-        // no en té seria l'altra mitja veritat (docs/30, docs/50).
+        // **Without glass there is no keyboard or mouse to offer** (0.200.14): the device end still comes up —and the pointer commands still
+        // move the other side's cursor, which is a console order and not a page—, but saying «a keyboard and a mouse» on a board that
+        // has none would be the other half truth (docs/30, docs/50).
         out("  bt dev on|off                 bring this board's device end up (no glass here: no keyboard and no mouse)\r\n");
 #endif
         out("  bt dev move <dx> <dy>|click   try the pointer on the other side\r\n");
@@ -9246,8 +9246,8 @@ bool execute(char* line) {
           out("bluetooth: this board has no radio\r\n");
           return true;
         }
-        // **Una advertise de llegat és un sol contingut** (0.194.0): the beacon and the keyboard cannot be in the air at once, i el que
-        // no es fa és treure el beacon sense dir-ho (docs/30, docs/50).
+        // **A legacy advertise is a single content** (0.194.0): the beacon and the keyboard cannot be in the air at once, and what
+        // is not done is take the beacon away without saying it (docs/30, docs/50).
         if (bt::beacon_on()) {
           out("bluetooth: the beacon holds the air (bt dev beacon off puts the keyboard back)\r\n");
           return true;
@@ -9266,9 +9266,9 @@ bool execute(char* line) {
         out("bluetooth: this board offers nothing\r\n");
         return true;
       }
-      // **Oblidar l'altre cap** (0.191.2): un amfitrió es queda el report map que va llegir quan va aparellar, o sigui que el mapa que aquesta
-      // placa publica des de la 0.191.0 només li arriba si el vincle es torna a fer. Això esborra els vincles d'aquesta banda i tanca
-      // l'enllaç; **la meitat de l'altre costat és d'una persona** —treure l'aparell de la llista— i la resposta ho diu (docs/50).
+      // **Forgetting the other end** (0.191.2): a host keeps the report map it read when it paired, so the map this
+      // board publishes since 0.191.0 only reaches it if the bond is made again. This erases the bonds of this end and closes
+      // the link; **the half of the other end belongs to a person** —taking the device off the list— and the answer says it (docs/50).
       if (strcmp(which, "forget") == 0) {
         if (!bt::available()) {
           out("bluetooth: this board has no radio\r\n");
@@ -9279,16 +9279,16 @@ bool execute(char* line) {
         out("  remove it from the other side's list too, or it keeps the map it read when it paired\r\n");
         return true;
       }
-      // ---- la bateria i la consola, per BLE (0.196.0) ----
+      // ---- the battery and the console, over BLE (0.196.0) ----
       //
-      // **Dos serveis de la ràdio que es poden obrir i tancar** (l'amo: *«Afegeix al bt dev battery on/off per notificar la batería»* i
-      // *«bt dev console on/off per exposar la shell de sistema (el mateix que es veu via serial, però per ble)»*). El de la bateria és
-      // el Battery Service del Bluetooth i el de la consola el Nordic UART Service, que és el que parlen les apps de terminal de BLE per
-      // telèfon. **Els dos necessiten que aquesta placa es pugui aparellar**, o sigui que si el dispositiu és apagat s'encén i es diu
+      // **Two services of the radio that can be opened and closed** (the owner: *«Add to bt dev battery on/off to notify the battery»* and
+      // *«bt dev console on/off to expose the system shell (the same that is seen via serial, but over ble)»*). The one of the battery is
+      // the Battery Service of Bluetooth and the one of the console the Nordic UART Service, which is what the BLE terminal apps of a
+      // phone speak. **Both need this board to be pairable**, so if the device is off it is turned on and it is said
       // (docs/30, docs/50).
       //
-      //   bt dev battery [on|off]    el nivell, llegible i notificat
-      //   bt dev console [on|off]    la shell del sistema per BLE: hi escrius i contesta
+      //   bt dev battery [on|off]    the level, readable and notified
+      //   bt dev console [on|off]    the shell of the system over BLE: you write there and it answers
       if (strcmp(which, "battery") == 0) {
         if (!bt::available()) {
           out("bluetooth: this board has no radio\r\n");
@@ -9300,8 +9300,8 @@ bool execute(char* line) {
           return true;
         }
         if (strcmp(words[2], "on") == 0) {
-          // **Sense dispositiu no hi ha res a què connectar-se**: a service that nobody can reach is a switch that does nothing, o sigui
-          // que s'encén el costat dispositiu com fa `bt dev on` (docs/30, docs/50).
+          // **Without a device there is nothing to connect to**: a service that nobody can reach is a switch that does nothing, so
+          // the device end is turned on as `bt dev on` does (docs/30, docs/50).
           if (!bt::is_on() && !bt::beacon_on()) {
             if (!bt::start(nullptr)) {
               out("bluetooth: the radio did not come up, and the reason is in the log\r\n");
@@ -9362,11 +9362,11 @@ bool execute(char* line) {
         usage_out("usage: bt dev console [on|off]\r\n");
         return false;
       }
-      // ---- l'iBeacon (0.194.0) ----
+      // ---- the iBeacon (0.194.0) ----
       //
-      // **Un altre contingut per al mateix anunci** (l'amo: *«pots integrar això (iBeacon) al ble dev? `ble dev beacon on`»*): el que
-      // el telèfon busca per situar la placa a l'espai. Els quatre números són els de sempre —UUID de proximitat, `major`, `minor` i el
-      // senyal calibrat a un metre— i el format és el de Apple, que és el que fa `ble_ibeacon_set_adv_data` a la banda del xip
+      // **Another content for the same announce** (the owner: *«can you integrate this (iBeacon) into ble dev? `ble dev beacon on`»*): what
+      // the phone looks for to place the board in space. The four numbers are the usual ones —proximity UUID, `major`, `minor` and the
+      // signal calibrated at one metre— and the format is Apple's, which is what `ble_ibeacon_set_adv_data` does on the side of the chip
       // (docs/50).
       //
       //   bt dev beacon                       what is in the air right now, and with which numbers
@@ -9396,14 +9396,14 @@ bool execute(char* line) {
           out(bt::is_on() ? ", and the keyboard and the mouse are back\r\n" : "\r\n");
           return true;
         }
-        // **La identitat nova es prova abans de tocar res**: a UUID that is not one leaves the beacon as it was, veí de la lliçó de la
-        // 0.193.1 —una comanda que diu que sí i no fa res és pitjor que una que diu que no (docs/30).
+        // **The new identity is tried before touching anything**: a UUID that is not one leaves the beacon as it was, close to the lesson of
+        // 0.193.1 —a command that says yes and does nothing is worse than one that says no (docs/30).
         uint8_t uuid[16];
         memcpy(uuid, bt::beacon_uuid(), sizeof uuid);
         uint16_t major = bt::beacon_major();
         uint16_t minor = bt::beacon_minor();
         int8_t power = bt::beacon_power();
-        // **`on` no canvia cap número: engega els que ja hi ha** (0.194.0).
+        // **`on` changes no number: it starts the ones there already are** (0.194.0).
         if (strcmp(words[2], "power") == 0) {
           if (count < 4) {
             usage_out("usage: bt dev beacon power <dbm>\r\n");
@@ -9435,8 +9435,8 @@ bool execute(char* line) {
         out(" (a phone reads it as a place, and nothing connects to it)\r\n");
         return true;
       }
-      // **El punter, provat des del prompt**: un moviment i un clic són les dues coses que una persona pot veure a l'altre aparell, o sigui
-      // que són la prova que separa un enllaç d'un pad que no envia (docs/30, docs/50).
+      // **The pointer, tried from the prompt**: a movement and a click are the two things a person can see on the other device, so
+      // they are the proof that tells a link apart from a pad that sends nothing (docs/30, docs/50).
       if (strcmp(which, "move") == 0) {
         if (count < 4) {
           out("bluetooth: bt dev move <dx> <dy>\r\n");
@@ -9448,8 +9448,8 @@ bool execute(char* line) {
         }
         const int dx = atoi(words[2]);
         const int dy = atoi(words[3]);
-        // **El report d'un ratolí és de cent vint-i-set ençà**: un moviment més gran s'ha de fer a trossos, i el que es fa aquí és dir-ho
-        // en lloc de deixar que el signe es desbordi (docs/50).
+        // **The report of a mouse is a hundred and twenty-seven either way**: a larger movement has to be done in pieces, and what is done here is to say it
+        // instead of letting the sign overflow (docs/50).
         if (dx < -127 || dx > 127 || dy < -127 || dy > 127) {
           out("bluetooth: a report carries -127 to 127; ask for it in more than one move\r\n");
           return true;
@@ -9493,7 +9493,7 @@ bool execute(char* line) {
       return true;
     }
 
-    // ---- l'amfitrió: el que aquesta placa escolta ----
+    // ---- the host: what this board listens to ----
     if (strcmp(words[0], "host") == 0) {
       if (!bt::can_host()) {
         out("bluetooth: this board cannot be a host: no radio, or no central role in this build\r\n");
@@ -9517,9 +9517,9 @@ bool execute(char* line) {
         out("bluetooth: the host side is down\r\n");
         return true;
       }
-      // **Quants segons, i tres per defecte** (0.190.191, l'amo: *«Fes que l'scan bluetooth sigui una mica mes llarg afegeix un paràmetre
-      // a bt scan [segons]»*): three seconds is enough for a device that is advertising and not for one that is asleep, o sigui que el
-      // número és de la persona. Seixanta és el sostre (docs/30, docs/50).
+      // **How many seconds, and three by default** (0.190.191, the owner: *«Make the bluetooth scan a bit longer, add a parameter
+      // to bt scan [seconds]»*): three seconds is enough for a device that is advertising and not for one that is asleep, so the
+      // number is the person's. Sixty is the ceiling (docs/30, docs/50).
       if (strcmp(which, "scan") == 0) {
         uint32_t seconds = 5;
         if (count > 2) {
@@ -9540,8 +9540,8 @@ bool execute(char* line) {
         }
         for (uint8_t i = 0; i < found; ++i) {
           const bt::Peer& peer = peers[i];
-          // **Què és i amb quin senyal** (0.190.196): the appearance if it declared one, the service if not, and the signal always —una
-          // llista d'adreces no diu si el teclat és a mig metre o a l'altra punta de la casa, i el que no es diu no s'inventa (docs/50).
+          // **What it is and with what signal** (0.190.196): the appearance if it declared one, the service if not, and the signal always —a
+          // list of addresses does not say whether the keyboard is half a metre away or at the other end of the house, and what is not said is not made up (docs/50).
           const char* what = (peer.appearance != 0) ? appearance_name(peer.appearance) : nullptr;
           if (what == nullptr) what = (peer.service != 0) ? service_name(peer.service) : nullptr;
           if (what == nullptr && peer.hid) what = "HID";
@@ -9551,8 +9551,8 @@ bool execute(char* line) {
                    (what != nullptr) ? what : "other");
           out(buf);
           newline();
-          // **I el que l'anunci no diu amb paraules**: the appearance and the service are printed as numbers when the tables above do not
-          // know them, perquè una dada que no s'entén és pitjor que una que no hi és (docs/50).
+          // **And what the announce does not say in words**: the appearance and the service are printed as numbers when the tables above do not
+          // know them, because a piece of data that is not understood is worse than one that is not there (docs/50).
           if ((peer.appearance != 0 && appearance_name(peer.appearance) == nullptr) || peer.service != 0) {
             snprintf(buf, sizeof(buf), "     appearance 0x%04X, service 0x%04X%s", static_cast<unsigned>(peer.appearance),
                      static_cast<unsigned>(peer.service), peer.hid ? ", and it announces HID" : "");
@@ -9598,7 +9598,7 @@ bool execute(char* line) {
       return true;
     }
 
-    // ---- el teclat virtual escrivint a l'altre aparell ----
+    // ---- the virtual keyboard writing into the other device ----
     if (strcmp(words[0], "type") == 0) {
       // Everything after the verb, spaces included, is the text: a person writing into a keyboard writes a line, not a word.
       const char* text = line + 2;
@@ -9622,8 +9622,8 @@ bool execute(char* line) {
     out("           | host [on|off|scan [seconds]|pair <n>|reconnect|forget] | type <text>]\r\n");
     return true;
   }
-  // **I els blocs, un a un** (0.190.0): `mem` diu els totals de cada casa i qui té quant; `mem blocks` baixa a la llista de
-  // punters, tamanys i amos, que és la pregunta que es fa quan una xifra no quadra (docs/30, docs/75).
+  // **And the blocks, one by one** (0.190.0): `mem` says the totals of each house and who has how much; `mem blocks` goes down to the list of
+  // pointers, sizes and owners, which is the question asked when a figure does not add up (docs/30, docs/75).
   if (strncmp(line, "mem stacks", 10) == 0 && (line[10] == '\0' || line[10] == ' ')) {
     print_mem_stacks();
     return true;
@@ -9632,9 +9632,9 @@ bool execute(char* line) {
     print_mem_blocks();
     return true;
   }
-  // **El comptador del heap sencer i els seus tres nivells** (0.200.72, l'amo: *«busca una forma de poder-ho desactivar fàcilment per
-  // si tot va massa lent»*): `off` no toca res, `big` compta els blocs de 1 KiB o més i `all` tots. És l'apagada que no demana
-  // recompilar, i la que demana el compilador és treure la línia del `sdkconfig` (docs/30, docs/75).
+  // **The counter of the whole heap and its three levels** (0.200.72, the owner: *«find a way to be able to switch it off easily
+  // in case everything is too slow»*): `off` touches nothing, `big` counts the blocks of 1 KiB or more and `all` all of them. It is the switch-off that does not ask for
+  // a recompile, and the one the compiler asks for is taking the line out of the `sdkconfig` (docs/30, docs/75).
   if (strncmp(line, "mem count", 9) == 0 && (line[9] == '\0' || line[9] == ' ')) {
     const char* what = line + 9;
     while (*what == ' ') ++what;
@@ -9682,11 +9682,11 @@ bool execute(char* line) {
     out("  a block that comes back is counted only with `all`: the free hook gives no size\r\n");
     return true;
   }
-  // **`mem himem`, la prova del banc de commutació** (0.190.173, l'amo: *«Anem a activar el himem»*): the IDF's own
+  // **`mem himem`, the proof of the bank switcher** (0.190.173, the owner: *«Let's enable the himem»*): the IDF's own
   // `system/himem` example writes and reads back the memory that the chip keeps behind its bank switcher, and this is the
   // same question asked from the prompt (docs/30, docs/50).
-  // **`mem lua`, el cost de la màquina virtual** (0.192.91): el que l'intèrpret d'una app té demanat en aquest moment, el pitjor que ha
-  // estat i el sostre que se li va donar, perquè la línia de `mem` diu el número i el desglossament és una altra pregunta (docs/30,
+  // **`mem lua`, the cost of the virtual machine** (0.192.91): what the interpreter of an app has asked for at this moment, the worst it has
+  // been and the ceiling it was given, because the line of `mem` gives the number and the breakdown is another question (docs/30,
   // docs/75).
   if (strncmp(line, "mem lua", 7) == 0 && (line[7] == '\0' || line[7] == ' ')) {
     print_mem_lua();
@@ -9696,7 +9696,7 @@ bool execute(char* line) {
     print_mem_himem();
     return true;
   }
-  // **`mem check`, els dos munts caminats** (0.193.1): the walk was in `heapguard check`, and it is not the guards' business —a broken
+  // **`mem check`, the two heaps walked** (0.193.1): the walk was in `heapguard check`, and it is not the guards' business —a broken
   // heap is looked at the same with canaris and without them— (docs/30, docs/75, docs/95).
   if (strncmp(line, "mem check", 9) == 0 && (line[9] == '\0' || line[9] == ' ')) {
     print_mem_check();
@@ -9715,10 +9715,10 @@ bool execute(char* line) {
     // session—. It has to do it in the memory **and** on the disk: a file that stays is the very cache a person asked to
     // forget, and the next run of the app would read it back (docs/30, docs/75).
     //
-    // **El mot d'un sol argument pot ser una app o una clau** (0.189.16): la llista de `sessions` ensenya les dues coses,
-    // `home_eink` **i** `apps`, i un mot que és a la pantalla no es pot quedar sense efecte. Es prova com a app —totes les
-    // sessions d'aquella pàgina— i, si no hi ha cap app amb aquell nom, com a clau —aquella sessió, de l'app que la
-    // tingui—; la línia diu quina de les dues ha estat.
+    // **The word of a single argument can be an app or a key** (0.189.16): the list of `sessions` shows both things,
+    // `home_eink` **and** `apps`, and a word that is on the screen cannot be left without effect. It is tried as an app —all the
+    // sessions of that page— and, if there is no app with that name, as a key —that session, of the app that
+    // has it—; the line says which of the two it has been.
     if (strcmp(words[0], "destroy") == 0 && count <= 3) {
       session::Forgotten gone;
       bool by_key = false;
@@ -9760,8 +9760,8 @@ bool execute(char* line) {
       out(" file(s) forgotten, ");
       out_num(static_cast<uint32_t>(gone.bytes));
       out(" B of memory\r\n");
-      // **I un mot que no és res es diu**, amb la llista a sota: un destroy que contesta zeros a seques deixa una persona
-      // preguntant-se si ha escrit malament el nom o si la comanda no fa res (docs/30).
+      // **And a word that is nothing is said**, with the list below: a destroy that answers plain zeros leaves a person
+      // wondering whether the name was mistyped or the command does nothing (docs/30).
       if (count == 2 && !by_key && gone.blocks == 0 && gone.files == 0) {
         out("sessions: nothing is called '");
         out(words[1]);
@@ -9792,7 +9792,7 @@ bool execute(char* line) {
     }
     return apps_remove(words[1]);
   }
-  // **`lua` i `lua --attach <codi>`** (0.200.5): the first makes the prompt the interpreter; the second runs a chunk inside the
+  // **`lua` and `lua --attach <code>`** (0.200.5): the first makes the prompt the interpreter; the second runs a chunk inside the
   // VM of the app that is in front, which is the door a person with a console needs to look at a page and press it (docs/30).
   if (strncmp(line, "lua", 3) == 0 && (line[3] == '\0' || line[3] == ' ')) {
     // **The interpreter is the console's and a session cannot take it** (0.159.0): `lua` makes the prompt of the
@@ -9817,13 +9817,13 @@ bool execute(char* line) {
   if (strncmp(line, "panel", 5) == 0 && (line[5] == '\0' || line[5] == ' ')) {
     return command_panel(line + 5);
   }
-  // **`rotate [0|90|180|270]`** (0.190.281, l'amo: *«Afegeix comanda»*): the turn of the glass, the one the page, the bar and the
-  // fingers share —a quarter turn gives the portrait page of 540 × 960 and no turn gives the glass frame, 960 × 540— i el que es
-  // decideix aquí **es desa**, perquè un gust del vidre que s'esborra a cada reinici no és cap gust: la pàgina del dia neix amb
-  // aquest gir (docs/30, docs/50).
+  // **`rotate [0|90|180|270]`** (0.190.281, the owner: *«Add command»*): the turn of the glass, the one the page, the bar and the
+  // fingers share —a quarter turn gives the portrait page of 540 × 960 and no turn gives the glass frame, 960 × 540— and what is
+  // decided here **is saved**, because a taste of the glass that is erased at every restart is no taste: the page of the day is born with
+  // this turn (docs/30, docs/50).
   if (strncmp(line, "rotate", 6) == 0 && (line[6] == '\0' || line[6] == ' ')) {
-    // **Una placa sense vidre no gira res i ho diu**: the command exists on every build —la llista de paraules del prompt és una
-    // sola— i el que canvia és la resposta (docs/30, docs/50).
+    // **A board without glass turns nothing and says so**: the command exists on every build —the list of words of the prompt is a
+    // single one— and what changes is the answer (docs/30, docs/50).
 #if LUNOK_GLASS
     char word[kWordCap];
     size_t count = 0;
@@ -9853,7 +9853,7 @@ bool execute(char* line) {
     out("x");
     out_num(display::height());
     newline();
-    // **I el prompt es torna a dibuixar amb la pàgina nova** (0.190.231): changing the turn and not seeing it until the next line
+    // **And the prompt is drawn again with the new page** (0.190.231): changing the turn and not seeing it until the next line
     // is guessing whether it worked (docs/30).
     prompt();
     return true;
@@ -9868,19 +9868,19 @@ bool execute(char* line) {
     // `app.args.path` and nothing else changes (docs/30, docs/40).
     char words[2][kWordCap];
     size_t count = 0;
-    // **Els commutadors no són mots que es comptin** (0.189.163, trobat en el repàs del 17/11): `read_words` amb dos mots
-    // refusava `run appinfo -d battery` —tres mots— amb «too many words», o sigui que la comanda que docs/40 ensenya no
-    // arrencava res. El primer mot es llegeix sol i, si el segon comença per guió, **la resta de la línia és el que l'app
-    // rep** i no es parteix (docs/30, docs/40).
+    // **The switches are not words that are counted** (0.189.163, found in the review of 17/11): `read_words` with two words
+    // refused `run appinfo -d battery` —three words— with «too many words», so the command that docs/40 shows did not
+    // start anything. The first word is read alone and, if the second starts with a dash, **the rest of the line is what the app
+    // receives** and it is not split (docs/30, docs/40).
     const char* rest = line + 3;
     while (*rest == ' ') ++rest;
     const char* after_id = rest;
     while (*after_id != '\0' && *after_id != ' ') ++after_id;
     const char* tail = after_id;
     while (*tail == ' ') ++tail;
-    // **Un segon mot que comença per `-` són commutadors i no un camí** (0.189.161, l'amo: *«run <id_app_info> -d <id_app>»*): el
-    // que es passa a l'app és `app.args.flags`, que és on va l'`opensArgs` d'un manifest, i un camí que comenci per guió curt
-    // no existeix en aquest sistema.
+    // **A second word that starts with `-` are switches and not a path** (0.189.161, the owner: *«run <id_app_info> -d <id_app>»*): what
+    // is passed to the app is `app.args.flags`, which is where the `opensArgs` of a manifest goes, and a path that starts with a short dash
+    // does not exist in this system.
     const bool switches_here = (*tail == '-');
     if (switches_here) {
       const size_t id_len = static_cast<size_t>(after_id - rest);
@@ -9898,7 +9898,7 @@ bool execute(char* line) {
       usage_out("usage: run <id> [path | -switch ...]\r\n");
       return false;
     }
-    // **Els commutadors d'un arrencada no són els de la següent**: the string is set on every `run`, empty when the command
+    // **The switches of one start are not those of the next**: the string is set on every `run`, empty when the command
     // has none, so a start that fails half way cannot leave the switches of another one behind (docs/30).
     snprintf(g_start_flags, sizeof(g_start_flags), "%s", switches_here ? tail : "");
     const char* open_path = (count > 1) ? words[1] : nullptr;
@@ -9907,8 +9907,8 @@ bool execute(char* line) {
     AStart start;
     start.id = words[0];
     start.path = open_path;
-    // **El cable és del prompt i prou** (0.190.278): `run` només es pot escriure amb el prompt viu, o sigui que el que arrenca es queda
-    // la consola que la persona està fent servir —llevat del `&`, que vol dir exactament el contrari— (docs/30).
+    // **The wire belongs to the prompt and no further** (0.190.278): `run` can only be written with the prompt alive, so what starts keeps
+    // the console the person is using —except for `&`, which means exactly the opposite— (docs/30).
     start.wire = background ? Wire::kDetached : Wire::kAttached;
     return start_a_page(start);
   }
@@ -9916,9 +9916,9 @@ bool execute(char* line) {
     return open_file(line + 4, background);
   }
   if (strncmp(line, "kill", 4) == 0 && (line[4] == '\0' || line[4] == ' ')) {
-    // **Matar una app des del prompt** (0.190.245, l'amo: *«Per matar una app el mateix. S'envía a la tasca del torn i allà es mata o s'arrenca
-    // l'app»*): the command itself runs in the turn —tota comanda hi corre des de la 0.190.245—, o sigui que aquí no hi ha cap cua i el que
-    // hi ha és la veritat del moment: si no hi ha cap app, es diu (docs/30, docs/50).
+    // **Killing an app from the prompt** (0.190.245, the owner: *«To kill an app the same. It is sent to the task of the turn and there it kills or starts
+    // the app»*): the command itself runs in the turn —every command runs there since 0.190.245—, so here there is no queue and what
+    // there is is the truth of the moment: if no app is there, it is said (docs/30, docs/50).
     if (!app_running()) {
       out("no app is running\r\n");
       return false;
@@ -9928,16 +9928,16 @@ bool execute(char* line) {
     return true;
   }
   if (strncmp(line, "home", 4) == 0 && (line[4] == '\0' || line[4] == ' ')) {
-    // **La pàgina de casa, com l'arrencada la vol** (0.190.249): the boot used to start it with `start_app(home, /*splash=*/false)` —the glass
-    // already has the picture of the boot, so the app's own card is a card nobody asked for (0.179.33)— and as a command that was lost: un
-    // `run <id> &` ensenya la targeta de l'app, perquè `run` no té cap manera de dir «sense targeta». Aquesta és la porta que sí, i és la que
-    // fa servir `ask_for_the_home_app` per demanar la pàgina de l'arrencada (docs/30, docs/40).
+    // **The home page, as the boot wants it** (0.190.249): the boot used to start it with `start_app(home, /*splash=*/false)` —the glass
+    // already has the picture of the boot, so the app's own card is a card nobody asked for (0.179.33)— and as a command that was lost: a
+    // `run <id> &` shows the card of the app, because `run` has no way to say «without card». This is the door that does, and it is the one
+    // `ask_for_the_home_app` uses to ask for the page of the boot (docs/30, docs/40).
     const char* home = cfg::home_app();
     if (home == nullptr || home[0] == '\0') {
       out("home: this board has no page of the start (cfg home)\r\n");
       return false;
     }
-    // **I al darrere del prompt, com el `&`**: la persona que escriu això vol la pàgina al vidre, no perdre el cable (docs/30).
+    // **And behind the prompt, like the `&`**: the person who types this wants the page on the screen, not to lose the cable (docs/30).
     const bool started = start_the_home_page(/*card=*/false, Wire::kDetached);
     if (!started) out("home: it did not come up\r\n");
     return started;
@@ -9967,7 +9967,7 @@ bool execute(char* line) {
     char words[1][kWordCap];
     size_t count = 0;
     if (!read_words(line + 7, words, 1, count)) return false;
-    // **A command that opens a file says which file** (0.164.4; the owner: *«si cat demana <path> perqué hexdump te
+    // **A command that opens a file says which file** (0.164.4; the owner: *«if cat asks for <path> why does hexdump
     // <path> per defecte?»*): `hexdump` answered with the 7 168 B of `/rtc` and nobody had asked for them, which is the
     // one path a person is most likely to want and the one thing this prompt must not guess. Same line as `cat`
     // (docs/30, docs/70).
@@ -10051,24 +10051,24 @@ bool execute(char* line) {
     log_dump();
     return true;
   }
-  // **El registre en directe, i només quan es demana** (0.190.185, l'amo: *«fes que el log no s'envii al serie. per això está la comanda
-  // log»*, i *«log follow mostra el log a temps real»*): the mirror that a wire no longer gets is opened by hand, and the prompt stops
+  // **The live log, and only when it is asked for** (0.190.185, the owner: *«make the log not be sent to the serial. that is what the command
+  // log is for»*, and *«log follow shows the log in real time»*): the mirror that a wire no longer gets is opened by hand, and the prompt stops
   // taking lines until the two keys that stop anything here stop this —Control+C and one Escape— because a line typed in the middle
   // of a stream is a line lost to the stream (docs/30).
   if (strcmp(line, "log follow") == 0) {
     log_echo(true);
     g_log_follow = true;
-    // **Qui atura el registre depèn de qui llegeix les tecles** (0.190.226, l'amo: *«la comanda "log follow" està trencada degut a console»*):
-    // amb el terminal del cable, `Control+C` i `Escape` els menja l'editor —són seus— i el que arriba és **una línia**, o sigui que allò que
-    // atura el registre és Enter; sense terminal, els bytes arriben al shell i és la tecla de sempre. **I el prompt marxa mentre dura**: el
-    // registre s'escriu a sobre d'una línia que ningú no està escrivint, i un `lunok> ` al davant de cada línia seria el registre amb brossa
+    // **Who stops the log depends on who reads the keys** (0.190.226, the owner: *«the "log follow" command is broken because of console»*):
+    // with the cable's terminal, `Control+C` and `Escape` are eaten by the line editor —they are its own— and what arrives is **a line**, so what
+    // stops the log is Enter; without a terminal, the bytes arrive at the shell and it is the usual key. **And the prompt leaves while it lasts**: the
+    // log is written over a line nobody is typing, and a `lunok> ` in front of every line would be the log with rubbish in it
     // (docs/30, docs/50).
     pal::IConsole* console = serial::console();
     const bool terminal = console != nullptr && console->has_a_line_editor();
     if (terminal) {
       set_prompt_text("", false);
-      // **I el cursor a l'inici de la línia**: l'editor ja ha dibuixat el prompt d'abans i no el pot esborrar; el primer log hi cauria al
-      // darrere. Un retorn de carro i prou (docs/30, docs/50).
+      // **And the cursor at the start of the line**: the editor has already drawn the previous prompt and cannot erase it; the first log would fall
+      // behind it. One carriage return and that is it (docs/30, docs/50).
       out("\r");
     }
     out(terminal ? "log: following. Enter (a line) stops it\r\n" : "log: following. Control+C or Escape stops it\r\n");
@@ -10086,10 +10086,10 @@ bool execute(char* line) {
     out("meters: back to zero\r\n");
     return true;
   }
-  // **`terminal`: tornar a preguntar si l'altre cap és un terminal** (0.190.230, l'amo amb el registre a la mà: *«the other end of the cable
-  // does not answer escape codes (no terminal)»* i el monitor obert dins del VS Code). La sonda es fa **un cop, al segon d'arrencar la placa**,
-  // i si el monitor encara no hi era la sessió es quedava sense cursor per sempre més. Aquesta és la porta: es torna a preguntar ara, amb el
-  // monitor ja escoltant, i si contesta s'encén l'editor i el color de la sessió (docs/30, docs/50, docs/85).
+  // **`terminal`: asking again whether the other end is a terminal** (0.190.230, the owner with the log in his hand: *«the other end of the cable
+  // does not answer escape codes (no terminal)»* and the monitor opened inside VS Code). The probe is done **once, in the second the board boots**,
+  // and if the monitor was not there yet the session went without a cursor for ever. This is the door: it is asked again now, with the
+  // monitor already listening, and if it answers the editor and the colour of the session turn on (docs/30, docs/50, docs/85).
   if (strcmp(line, "terminal") == 0) {
     pal::IConsole* console = serial::console();
     if (console == nullptr) {
@@ -10103,15 +10103,15 @@ bool execute(char* line) {
     uint8_t names_count = 0;
     const char* const* names = command_names(names_count);
     if (!console->start_the_terminal(names, names_count)) {
-      // **I es diu què ha fallat**, que és el mateix que diu el registre a l'arrencada: el que no contesta no és un terminal, i el que no
-      // contesta és el monitor, no la placa (docs/30, docs/85).
+      // **And what failed is said**, which is the same thing the log says at boot: what does not answer is not a terminal, and what does not
+      // answer is the monitor, not the board (docs/30, docs/85).
       out("terminal: the other end of the cable did not answer (the monitor is not a terminal, or it is filtered)\r\n");
       out("terminal: the shell keeps its own line editor\r\n");
       return false;
     }
-    // **I el color es torna a decidir, com a l'arrencada**: la preferència és la mateixa (`cfg/ansi`) i el que ha canviat és que ara el
+    // **And the colour is decided again, as at boot**: the preference is the same (`cfg/ansi`) and what has changed is that now the
     // terminal contesta (docs/30, docs/50).
-    g_ansi = the_codes_go_out();  // la sonda acaba de contestar, i `cfg/ansi` mana si una persona el va triar
+    g_ansi = the_codes_go_out();  // the probe has just answered, and `cfg/ansi` rules if a person chose it
     out("terminal: the line is edited by the console component");
     if (g_ansi) {
       out(", with cursor, colour and history");
@@ -10121,12 +10121,12 @@ bool execute(char* line) {
     prompt();
     return true;
   }
-  // **`ansi on|off` és del terminal i no del sistema** (0.190.226, l'amo: *«afegeix la comanda ansi on/off (totes les sortides tenen ansi,
-  // però amb aquesta opció es filtra abans d'enviar a la línia)»*, i des de la 0.192.45 *«el valor d'ansi (si/no) ha de ser per terminal, no
-  // global del sistema»*): el codi porta els codis sempre i aquest commutador diu si el filtre els deixa passar. **A la consola és `g_ansi`
-  // i es desa** (`cfg/ansi`), perquè la línia del cable és una sola i una sessió de text pla ho ha de ser a cada arrencada; **dins d'una
-  // sessió és el commutador d'aquella sessió i no toca res més** —ni el de la consola, ni la preferència, ni les altres pestanyes—, i una
-  // sessió neix de text pla (docs/30, docs/50, docs/85).
+  // **`ansi on|off` belongs to the terminal and not to the system** (0.190.226, the owner: *«add the ansi on/off command (all the outputs have ansi,
+  // but with this option it is filtered before being sent to the line)»*, and since 0.192.45 *«the ansi value (yes/no) must be per terminal, not
+  // global to the system»*): the code always carries the codes and this switch says whether the filter lets them through. **On the console it is `g_ansi`
+  // and it is saved** (`cfg/ansi`), because the wire line is only one and a plain-text session must be so on every boot; **inside a
+  // session it is that session's switch and it touches nothing else** —not the console's, not the preference, not the other tabs—, and a
+  // session is born of plain text (docs/30, docs/50, docs/85).
   if (strncmp(line, "ansi", 4) == 0 && (line[4] == '\0' || line[4] == ' ')) {
     Session* session = session_of(g_sink);
     const char* word = line + 4;
@@ -10160,11 +10160,11 @@ bool execute(char* line) {
     out("ansi: ");
     out(on ? "on" : "off");
     newline();
-    // **I el prompt es torna a dibuixar amb el color nou** (0.190.231): canviar el commutador i no veure'n l'efecte fins a la propera línia
+    // **And the prompt is redrawn with the new colour** (0.190.231): changing the switch and not seeing its effect until the next line
     // seria endevinar si ha funcionat (docs/30).
     prompt();
-    // **I si el terminal no els entén, es diu**: un `on` en un monitor que no contesta no és cap error —el filtre fa el que se li demana—,
-    // però el que una persona veurà seran els codis escrits, i això no és cap sorpresa que s'hagi d'endevinar (docs/30, docs/85).
+    // **And if the terminal does not understand them, it is said**: an `on` on a monitor that does not answer is not an error —the filter does what it is asked—,
+    // but what a person will see are the written codes, and that is not a surprise to be guessed (docs/30, docs/85).
     pal::IConsole* console = serial::console();
     if (on && (console == nullptr || !console->has_a_line_editor())) {
       out("ansi: the codes go out, but this console does not answer as a terminal (no cursor, no history);"
@@ -10173,9 +10173,9 @@ bool execute(char* line) {
     return true;
   }
   if (strcmp(line, "clear") == 0) {
-    // **Un terminal sense codis es neteja fent pujar el paper** (0.190.187, l'amo: *«Encara queden coses amb ansi! Busca per tot el codi
-    // restes d'ansi i treu-lo»*): `ESC [ 2 J` només ho entén un terminal i és brossa a qualsevol altre lloc, i el que entén tothom —el
-    // cable, el vidre, una canonada— són els salts de línia (docs/30, docs/85).
+    // **A terminal without codes is cleared by pushing the paper up** (0.190.187, the owner: *«There are still things with ansi! Search the whole code
+    // for ansi leftovers and remove it»*): `ESC [ 2 J` is only understood by a terminal and is rubbish anywhere else, and what everyone understands —the
+    // wire, the glass, a pipe— are the line feeds (docs/30, docs/85).
     wipe_the_paper();
     return true;
   }
@@ -10186,13 +10186,13 @@ bool execute(char* line) {
     }
     return true;
   }
-  // **El son amb les tecles vives** (0.189.25): the board keeps its power and the chip sleeps until a key is pressed; the page
+  // **Sleep with the keys alive** (0.189.25): the board keeps its power and the chip sleeps until a key is pressed; the page
   // stays on the glass and the app comes back at the next boot. It is the middle way between `sleep` —which waits for an hour—
   // and `poweroff`, which leaves a board nothing but the key of the supply brings back (docs/30, docs/50).
-  // **I la promesa només es diu si la placa hi pot anar** (0.191.11, el mateix que la 0.191.9 va fer amb `poweroff`): el motiu de la
-  // negativa era aquí una sola frase —«no key of it can wake the chip»— i des de la 0.191.11 una placa també pot dir que no **quan ja
-  // s'ha preparat tot** (cap porta que es pugui armar, un `ext1` que el xip no pren, l'hora que ha passat), i en aquest cas la frase era
-  // una mentida sobre una placa que sí que té tecles. Es pregunta primer, i el que queda després és el que la placa ha dit (docs/50).
+  // **And the promise is only made if the board can go there** (0.191.11, the same as 0.191.9 did with `poweroff`): the reason for the
+  // refusal was here a single sentence —«no key of it can wake the chip»— and since 0.191.11 a board can also say no **when everything
+  // is already prepared** (no gate that can be armed, an `ext1` the chip does not take, the hour that has passed), and in that case the sentence was
+  // a lie about a board that does have keys. It is asked first, and what remains afterwards is what the board said (docs/50).
   if (strcmp(line, "deepsleep") == 0) {
     if (!power::can_deep_sleep()) {
       error_out("this board cannot sleep with its keys awake: no key of it can wake the chip\r\n");
@@ -10213,10 +10213,10 @@ bool execute(char* line) {
     // **The picture of the moment, and then the supply**: the sequence is `power_off`, the same one the card of the panel
     // asks for, so the prompt and a finger do exactly the same thing to the glass (0.185.0, docs/50).
     //
-    // **I la promesa només es diu si hi ha apagada** (0.191.9, l'amo amb el cable posat: *«lunok> poweroff / powering off... / this board
-    // cannot cut its own power…»*): the line that promises the way off was written **before** asking, o sigui que la placa deia dues
-    // coses contràries en dues línies seguides i la persona es quedava mirant el vidre esperant una imatge que no arribava mai. Ara es
-    // pregunta primer i en surt una de les dues: la promesa, o el motiu (docs/30, docs/50).
+    // **And the promise is only made if there is a switch-off** (0.191.9, the owner with the wire plugged in: *«lunok> poweroff / powering off... / this board
+    // cannot cut its own power…»*): the line that promises the way off was written **before** asking, that is, the board was saying two
+    // contradictory things in two consecutive lines and the person was left staring at the glass waiting for an image that never arrived. Now it is
+    // asks first and one of the two comes out: the promise, or the reason (docs/30, docs/50).
     if (!power::can_power_off()) {
       error_out("this board cannot cut its own power: it holds nothing to switch off, or the cable is keeping it up\r\n");
       return false;
@@ -10266,11 +10266,11 @@ bool execute(char* line) {
   if (strncmp(line, "power", 5) == 0 && (line[5] == '\0' || line[5] == ' ')) {
     return command_power(line + 5);
   }
-  // **`load`**: la càrrega del sistema en tres paraules (0.189.93, docs/60). It is the share of the last quarter of a second
+  // **`load`**: the load of the system in three words (0.189.93, docs/60). It is the share of the last quarter of a second
   // that the kernel spent working and not waiting, and it is the number the policy of the speed of the processor will be
   // built on: **low, normal or high**, with a band between them so a clock does not move at every turn. The percentage goes
-  // beside the word because a word with no number under it is a word nobody can tune (l'amo: *«fes una comanda que doni el
-  // valor low, normal o high i usarem aquest valor per ajustar les 3 velocitats de la CPU 80, 160, 240»*, docs/50).
+  // beside the word because a word with no number under it is a word nobody can tune (the owner: *«make a command that gives the
+  // low, normal or high value and we will use this value to tune the 3 CPU speeds 80, 160, 240»*, docs/50).
   if (strncmp(line, "load", 4) == 0 && (line[4] == '\0' || line[4] == ' ')) {
     const power::Load value = power::load();
     out(power::load_name(value));
@@ -10292,11 +10292,11 @@ bool execute(char* line) {
     return command_heapguard(line + 9);
   }
 #endif
-  // **`serial`**: el port sèrie cedit a una app —o a una persona— i el silenci del sistema mentre ho és (0.189.20). With no word
+  // **`serial`**: the serial port ceded to an app —or to a person— and the silence of the system while it is so (0.189.20). With no word
   // it says who has the port, `claim` takes it and `release` gives it back, and the one who took it is the one who can give it
-  // back. **I `send` hi entra amb un camí** (0.192.61, l'amo: *«Crea una subcomanda a serial anomenada "send" "serial [send]
-  // [/path/filename]" que permeti enviar un arxiu per port serie, usant el bloqueig de serial per evitar soroll.»*), o sigui que
-  // la llista de paraules és de dues i no d'una (docs/30, docs/50).
+  // back. **And `send` enters there with a path** (0.192.61, the owner: *«Create a subcommand in serial called "send" "serial [send]
+  // [/path/filename]" that allows sending a file over the serial port, using the serial lock to avoid noise.»*), that is,
+  // the list of words has two and not one (docs/30, docs/50).
   if (strncmp(line, "gps", 3) == 0 && (line[3] == '\0' || line[3] == ' ')) {
     return command_gps(line + 3);
   }
@@ -10306,7 +10306,7 @@ bool execute(char* line) {
     if (!read_words(line + 6, words, 2, count)) return false;
     if (count == 0) {
       if (serial::claimed()) {
-        // **I mentre és cedit no es pot contestar**: the system writes nothing to the port, so this line goes nowhere and
+        // **And while it is ceded nothing can answer**: the system writes nothing to the port, so this line goes nowhere and
         // is written anyway —it costs nothing and it is the log that keeps it (docs/30).
         out("serial: ceded to ");
         out(serial::owner());
@@ -10316,9 +10316,9 @@ bool execute(char* line) {
       }
       return true;
     }
-    // **`serial send <path>`** (0.192.61): the file goes out of the port with the port ceded, o sigui que el que l'altre cap
-    // rep és el fitxer i prou (docs/30, docs/50). Va abans que el claim i el release perquè és l'única de les tres que menja una
-    // segona paraula; i el camí pot anar entre cometes, que és com aquesta casa diu una ruta amb espais (`read_words`).
+    // **`serial send <path>`** (0.192.61): the file goes out of the port with the port ceded, that is, what the other end
+    // receives is the file and nothing else (docs/30, docs/50). It comes before claim and release because it is the only one of the three that eats a
+    // second word; and the path can go in quotes, which is how this house writes a path with spaces (`read_words`).
     if (strcmp(words[0], "send") == 0) {
       if (count < 2) {
         usage_out("usage: serial send <path>\r\n");
@@ -10326,7 +10326,7 @@ bool execute(char* line) {
       }
       return send_file_to_the_wire(words[1]);
     }
-    // **I les altres dues no en volen cap més**: `serial claim foo` es refusa amb la línia d'ús en lloc d'endevinar-se.
+    // **And the other two want no more**: `serial claim foo` is refused with the usage line instead of being guessed.
     if (count > 1) {
       error_out("usage: serial [claim|release] | serial send <path>\r\n");
       return false;
@@ -10338,12 +10338,12 @@ bool execute(char* line) {
         error_out("'s\r\n");
         return false;
       }
-      // **La resposta s'escriu abans de tancar el port**, perquè si no el silenci s'enduria la pròpia confirmació.
+      // **The answer is written before closing the port**, because otherwise the silence would swallow its own confirmation.
       out("serial: the port is the prompt's, and the system writes nothing to it until `serial release`\r\n");
       return serial::claim(kPromptOwner, "a person asked for it");
     }
     if (strcmp(words[0], "release") == 0) {
-      // **I el retorn s'anuncia després de recuperar-lo**, que és quan es pot llegir: mentres era cedit la línia hauria
+      // **And the return is announced after recovering it**, which is when it can be read: while it was ceded the line would have
       // anat al no-res igualment.
       const bool had = serial::release("a person asked for it");
       out(had ? "serial: the port is the system's again\r\n" : "serial: nothing was ceded\r\n");
@@ -10370,21 +10370,21 @@ bool execute(char* line) {
   return false;
 }
 
-// **El banner d'una sessió són les lletres de l'amo, i sóc aquí dins** (0.190.232, l'amo: *«El text que tinc seleccionat es el banner que has
-// de mostrar després d'iniciar una sessió a la placa per serie»*, i tot seguit *«Canvia l'ansi per el que tinc seleccionat a l'editor»*).
-// L'art és el seu `data/res/logo2.ans` —té les provatures al costat, `logo1.ans` i `logo3.ans`, i aquesta és la que va triar—, i **el que hi
-// ha aquí són els seus bytes, escapatge a escapatge**: els codis de color (`ESC[0;97m`, `ESC[0;94m`, `ESC[0;34m`) i les caixes de dibuix
-// (UTF-8) són del fitxer i no d'aquesta casa, que només els ensenya (docs/30, docs/50).
+// **The banner of a session is the owner's letters, and I am in here** (0.190.232, the owner: *«The text I have selected is the banner you have
+// to show after starting a session on the board over serial»*, and right after *«Change the ansi for what I have selected in the editor»*).
+// The art is its `data/res/logo2.ans` —it has the trials beside it, `logo1.ans` and `logo3.ans`, and this is the one it chose—, and **what
+// is here are its bytes, escape by escape**: the colour codes (`ESC[0;97m`, `ESC[0;94m`, `ESC[0;34m`) and the drawing boxes
+// (UTF-8) are from the file and not from this house, which only shows them (docs/30, docs/50).
 //
-// **Per què els bytes i no el fitxer** (i no és gust): `data/res` viu a la partició `littlefs`, i canviar-hi una lletra vol dir
-// `pio run -t uploadfs`, que **reescriu la partició sencera** — i al ATOM, que no té targeta, això s'endú `/data` amb el que hi hagi (el
-// registre de la bateria, les marques del rellotge). El que es veu amb **un sol flaix de firmware** és aquest literal, i el `.ans` és
-// l'original des d'on es torna a copiar si l'art canvia (docs/30, docs/50, docs/70).
+// **Why the bytes and not the file** (and it is not taste): `data/res` lives in the `littlefs` partition, and changing one letter there means
+// `pio run -t uploadfs`, which **rewrites the whole partition** — and on the ATOM, which has no card, that takes `/data` with whatever is there (the
+// battery log, the clock marks). What is seen with **a single firmware flash** is this literal, and the `.ans` is
+// the original from which it is copied again if the art changes (docs/30, docs/50, docs/70).
 //
-// **I el salt de línia ja hi és fet**: un `.ans` porta el salt sol (`LF`), i aquí cada línia acaba en `CRLF` com tota la resta del que aquest
-// sistema escriu a la consola, perquè **és el que el terminal necessita per baixar de línia** (la documentació de la IDF ho diu a *Console →
-// Configuring UART*: el terminal envia CR en prémer Enter i espera CR LF per tornar al principi de la línia següent). El driver del VFS, en
-// mode `LF`, **no toca el que s'escriu** (0.190.237, `vfs_uart.c`), i el camí de bytes l'escriu tal qual (docs/30, docs/50).
+// **And the line feed is already there**: an `.ans` carries the feed alone (`LF`), and here every line ends in `CRLF` like all the rest of what this
+// system writes to the console, because **that is what the terminal needs to go down a line** (the IDF documentation says so at *Console →
+// Configuring UART*: the terminal sends CR when Enter is pressed and expects CR LF to return to the start of the next line). The VFS driver, in
+// `LF` mode, **does not touch what is written** (0.190.237, `vfs_uart.c`), and the byte path writes it as it is (docs/30, docs/50).
 const char* const kBanner[] = {
     "\x1b[0;97m┌─\x1b[0;94m──\x1b[0;97m┐\x1b[0;94m \x1b[0;97m┌─\x1b[0;94m──\x1b[0;34m┐\x1b[0;94m───\x1b[0;34m┐\x1b[0;97m┌─\x1b[0;94m─┐ ┌──\x1b[0;34m┐\x1b[0;97m┌─\x1b[0;94m──────\x1b[0;34m┐\x1b[0;97m┌─\x1b[0;94m─┐┌──\x1b[0;34m┐\x1b[0;97m┌─\x1b[0;94m──────\x1b[0;34m┐\x1b[0;97m┌─\x1b[0;94m─────\x1b[0;34m┐\x1b[0;94m \x1b[0m",
     "\x1b[0;94m│   \x1b[0;34m│\x1b[0;94m │   │   \x1b[0;34m│\x1b[0;94m│  └\x1b[0;34m┐\x1b[0;94m│  \x1b[0;34m│\x1b[0;94m│   \x1b[0;34m┬\x1b[0;94m   \x1b[0;34m│\x1b[0;94m│  └\x1b[0;97m┘\x1b[0;94m  \x1b[0;34m│\x1b[0;94m│   \x1b[0;34m┬\x1b[0;94m   \x1b[0;34m│\x1b[0;94m│   \x1b[0;97m──\x1b[0;94m─┴\x1b[0;34m┐\x1b[0m",
@@ -10393,40 +10393,40 @@ const char* const kBanner[] = {
     "\x1b[0;34m└────┘└───────┘└─\x1b[0;94m─┘ └\x1b[0;34m──┘└───────┘└──┘\x1b[0;97m└\x1b[0;34m──┘└───────┘└───────┘\x1b[0m",
 };
 const size_t kBannerLines = sizeof(kBanner) / sizeof(kBanner[0]);
-// **El banner és del cable i no de qualsevol consola**: la consola que es penja (el vidre, l'emulador del PC) té la seva línia i la seva
-// mida, i cinc línies d'art allà són soroll. `a_wire_console()` és la mateixa resposta que fa servir el pany del son (docs/50).
+// **The banner is for the wire and not for just any console**: the console that is attached (the glass, the PC emulator) has its own line and its own
+// size, and five lines of art there are noise. `a_wire_console()` is the same answer the sleep lock uses (docs/50).
 //
-// **L'art va alineat a la dreta, i va a la línia de la sessió** (0.190.234, l'amo: *«posala alinada a la dreta a dalt, el més alt possible i
-// el més a la dreta possible»*, i després, amb la placa a la mà: *«massa alt, es perd amunt amb el retorn de carro i també veig com salta de
-// la dreta a l'esquerra abans de pujar»*).
+// **The art goes aligned to the right, and it goes on the session's line** (0.190.234, the owner: *«put it aligned to the right at the top, as high as possible and
+// as far right as possible»*, and later, with the board in hand: *«too high, it gets lost upwards with the carriage return and I also see how it jumps from
+// the right to the left before going up»*).
 //
-// **Per què no es fixa a la primera fila de la pantalla**: un terminal que fa scroll no té cantonada. Posar el cursor a `ESC[1;1H` i pintar-hi
-// el dibuix el deixa a la fila u **de la vista**, i el primer salt de línia de la sessió —el de la línia en blanc que hi havia darrere— fa
-// pujar el paper i se n'endú la primera línia de l'art, i el segon se n'endú la segona. O sigui que l'art **va amb la sessió i no a la
-// cantonada**: es pinta en el seu lloc, línia a línia, i puja amb el que escriu la persona com qualsevol altra línia, que és el que fa que no
-// es perdi mai (docs/30, docs/50).
+// **Why it is not fixed to the first row of the screen**: a terminal that scrolls has no corner. Putting the cursor at `ESC[1;1H` and painting
+// the drawing there leaves it at row one **of the view**, and the first line feed of the session —the one of the blank line that was behind— makes
+// the paper go up and takes the first line of the art with it, and the second takes the second. That is, the art **goes with the session and not in the
+// corner**: it is painted in its place, line by line, and it goes up with what the person writes like any other line, which is what makes it not
+// is never lost (docs/30, docs/50).
 //
-// **I la dreta es troba amb el cursor, sense preguntar la mida**: a cada línia, `ESC[999C` deixa el cursor **clavat al marge dret** —el
-// terminal no el deixa passar, sigui quina sigui l'amplada— i `ESC[58D` el torna enrere l'amplada del dibuix menys un (les cinc línies fan
-// cinquanta-nou columnes), o sigui que l'última caixa cau a l'última columna. És el mètode amb què `linenoise` mesura l'amplada (`ESC[999C`
-// i preguntar on ha quedat), però aquí no es pregunta on ha quedat: n'hi ha prou amb tornar enrere. **I no depèn de cap resposta**: el primer
-// intent posava el cursor amb la columna que el terminal havia contestat, i amb `pio device monitor` al mig aquesta resposta no arriba mai —
-// el monitor es menja el que el terminal contesta, com amb la sonda de la 0.190.223 (docs/50, docs/85).
+// **And the right is found with the cursor, without asking the size**: on every line, `ESC[999C` leaves the cursor **stuck to the right margin** —the
+// terminal does not let it go past, whatever the width— and `ESC[58D` brings it back the width of the drawing minus one (the five lines make
+// fifty-nine columns), so the last box falls in the last column. It is the method with which `linenoise` measures the width (`ESC[999C`
+// and asking where it ended up), but here it is not asked where it ended up: it is enough to go back. **And it depends on no answer**: the first
+// attempt put the cursor with the column the terminal had answered, and with `pio device monitor` in the middle that answer never arrives —
+// the monitor eats what the terminal answers, as with the probe of 0.190.223 (docs/50, docs/85).
 //
-// **I el cursor s'amaga mentre es col·loca**: els salts al marge i enrere es veurien com un cursor que corre per la pantalla abans de pujar,
-// que és exactament el que l'amo va veure. `ESC[?25l` abans i `ESC[?25h` després, i el que es veu és el dibuix, no el camí (docs/30, docs/85).
+// **And the cursor hides while it is placed**: the jumps to the margin and back would be seen as a cursor running across the screen before going up,
+// which is exactly what the owner saw. `ESC[?25l` before and `ESC[?25h` after, and what is seen is the drawing, not the path (docs/30, docs/85).
 //
-// **La mida, quan la diu, només serveix per no dibuixar de més**: un terminal que declara menys de 59 columnes o menys de 5 files no rep
-// l'art, perquè el que quedaria seria el dibuix doblegat i trencat. Si no la diu, es dibuixa igualment — la dreta no en depèn (docs/50).
+// **The size, when it says it, only serves not to draw too much**: a terminal that declares fewer than 59 columns or fewer than 5 rows does not get
+// the art, because what would be left is the drawing folded and broken. If it does not say it, it is drawn anyway — the right does not depend on it (docs/50).
 //
-// **I sense ANSI no hi ha art** (l'amo: *«Si no hi ha ansii, no mostris l'art»*): el dibuix són codis de color i de cursor, i amb el
-// commutador apagat el filtre els trauria i el que quedaria seria un garbuix de caixes sense cap sentit (docs/30, docs/85).
-// **I sota el dibuix, centrat, qui és aquesta placa i quina versió hi corre** (0.190.239, l'amo: *«Sota el banner de l'entrada posa centrat
-// (sota el banner) en text blanc i negreta el numero de versiò i la placa..»*). El blanc i la negreta són el que fa que es llegeixi com una
-// llegenda i no com una línia més de la sessió —`ESC [ 1 ; 9 7 m`, el blanc clar—, i **el centrat és dins de les cinquanta-nou columnes del
-// dibuix i no de la pantalla**: la llegenda és del dibuix, i un text centrat a la pantalla es veuria desplaçat respecte del que té a sobre.
-// La columna es troba amb el mateix truc que les línies de l'art —el marge dret, que és el que el terminal sap, menys el que sobra del
-// dibuix— o sigui que **tampoc aquí es pregunta cap mida** (docs/30, docs/50).
+// **And without ANSI there is no art** (the owner: *«If there is no ansii, do not show the art»*): the drawing is colour and cursor codes, and with the
+// switch off the filter would strip them and what would be left would be a jumble of boxes with no meaning (docs/30, docs/85).
+// **And under the drawing, centred, who this board is and which version runs on it** (0.190.239, the owner: *«Under the entry banner put centred
+// (under the banner) in white bold text the version number and the board..»*). The white and the bold are what make it read as a
+// legend and not as one more line of the session —`ESC [ 1 ; 9 7 m`, the bright white—, and **the centring is inside the fifty-nine columns of the
+// drawing and not of the screen**: the legend belongs to the drawing, and a text centred on the screen would look shifted with respect to what it has above.
+// The column is found with the same trick as the lines of the art —the right margin, which is what the terminal knows, minus what is left over from the
+// drawing— that is, **no size is asked here either** (docs/30, docs/50).
 const char* const kStyleLegend = "\033[1;97m";
 
 void say_the_banner() {
@@ -10446,8 +10446,8 @@ void say_the_banner() {
     out(kBanner[i]);
     out("\r\n");
   }
-  // **La llegenda, centrada sota el dibuix**: el número i la placa, que és el que una persona mira quan la sessió s'obre i no li cal
-  // preguntar-ho amb `version` (docs/30).
+  // **The legend, centred under the drawing**: the number and the board, which is what a person looks at when the session opens and does not need
+  // ask for it with `version` (docs/30).
   char legend[64];
   const int written = snprintf(legend, sizeof legend, "%s  %s", kVersion, platform().id());
   if (written > 0) {
@@ -10466,14 +10466,14 @@ void say_the_banner() {
   out("\x1b[?25h");
 }
 
-// **Una línia sencera, que és el que arriba quan el cable té terminal** (0.190.222, l'amo: *«Vull una migració completa de la shell a aquest
-// terminal serie»*). El camí de bytes i aquest fan la mateixa feina i per això el que mana és el mateix `execute`: el que canvia és **qui
-// ha dibuixat la línia** —l'editor del `console`, amb el cursor i els colors— i per això aquí no s'escriu ni la línia ni el salt, que ja
-// són a la pantalla. El que sí que es fa és tot el que el camí de bytes fa abans d'executar: la sessió, el registre seguit i una app amb
+// **A whole line, which is what arrives when the wire has a terminal** (0.190.222, the owner: *«I want a complete migration of the shell to this
+// serial terminal»*). The byte path and this one do the same job and that is why what rules is the same `execute`: what changes is **who
+// has drawn the line** —the `console` editor, with the cursor and the colours— and that is why neither the line nor the feed is written here, which are already
+// on the screen. What is done is everything the byte path does before executing: the session, the continuous log and an app with
 // la consola (docs/30, docs/50).
-// **Una línia que s'ha acabat va a la cua i no a `execute`** (0.190.245): the shell reads and echoes; the command is the turn's. Quan la cua és
-// plena es diu aquí mateix —una tecla que desapareix en silenci és pitjor que una tecla refusada— i la persona pot tornar a prémer Enter, que
-// tornarà a enviar la mateixa línia (docs/30, docs/50).
+// **A line that has finished goes to the queue and not to `execute`** (0.190.245): the shell reads and echoes; the command is the turn's. When the queue is
+// full it is said right here —a key that disappears in silence is worse than a refused key— and the person can press Enter again, which
+// will send the same line again (docs/30, docs/50).
 namespace {
 void hand_the_line_over(const char* text) {
   lock::note_activity(power::Hand::kConsole);
@@ -10482,19 +10482,19 @@ void hand_the_line_over(const char* text) {
 }
 }  // namespace
 
-// **El servei de la consola, que és el que la tasca de la shell fa** (0.190.244): look at the console once —a line if the terminal has an
+// **The console service, which is what the shell task does** (0.190.244): look at the console once —a line if the terminal has an
 // editor, bytes if it does not— and execute what came. `wait_ms` is how long the wait for a line may last, and zero is the turn asking
 // whether there is one and going on with its work, which is the PC and the emulator (docs/30, docs/50, docs/85).
 void serve_once(int32_t wait_ms) {
-  // **El port es demana a `serial::port()` i no a `serial::console()`** (0.199.2): la cessió calla el que el sistema **escriu**,
-  // i el lector no és un escriptor. Amb `console()` per a les dues coses, una caixa amb el focus que aixecava el teclat del
-  // cable es quedava sense cap tecla —el port era cedit, `console()` deia `nullptr` i ningú no llegia el cable— (docs/30, docs/50).
+  // **The port is asked from `serial::port()` and not from `serial::console()`** (0.199.2): the cession silences what the system **writes**,
+  // and the reader is not a writer. With `console()` for both things, a box with the focus that raised the keyboard of the
+  // wire was left with no key at all —the port was ceded, `console()` said `nullptr` and nobody read the wire— (docs/30, docs/50).
   pal::IConsole* port = serial::port();
   if (port == nullptr) return;
 
-  // **Amb el teclat del cable aixecat, el que arriba és de la caixa i no del prompt** (0.189.21): l'editor de línia del
-  // terminal se'l menjaria —la lletra aniria a la línia del prompt, que no és on la persona escriu—, o sigui que el camí és el
-  // dels bytes i prou: `feed` és qui els dona a la caixa amb el focus, i és el mateix camí que la banda del teclat (docs/30).
+  // **With the wire keyboard raised, what arrives belongs to the box and not to the prompt** (0.189.21): the line editor of the
+  // terminal would eat it —the letter would go to the prompt line, which is not where the person writes—, so the path is the
+  // byte one and nothing else: `feed` is the one that gives them to the box with the focus, and it is the same path as the keyboard band (docs/30).
   take_the_turn();
   const bool wire_keyboard = ui::keyboard_is_the_wire();
   give_the_turn();
@@ -10512,10 +10512,10 @@ void serve_once(int32_t wait_ms) {
     return;
   }
 
-  // **Dues maneres d'arribar una línia i un sol shell** (0.190.222): amb el terminal del cable, el que arriba és la línia que l'editor ha
-  // acabat —amb els colors i el cursor ja dibuixats— i el que se'n fa és el mateix; sense terminal (l'emulador, la consola del vidre,
-  // una placa on el controlador no arrenca) arriben bytes i el shell té el seu editor. **Un sol camí per volta** i mai tots dos, o la
-  // meitat de les tecles anirien a un editor i l'altra meitat a l'altre (docs/30, docs/50).
+  // **Two ways for a line to arrive and a single shell** (0.190.222): with the wire terminal, what arrives is the line the editor has
+  // finished —with the colours and the cursor already drawn— and what is done with it is the same; without a terminal (the emulator, the glass console,
+  // a board where the driver does not start) bytes arrive and the shell has its own editor. **A single path at a time** and never both, or
+  // half the keys would go to one editor and the other half to the other (docs/30, docs/50).
   if (port->has_a_line_editor()) {
     char line[orders::kLineBytes];
     if (wait_ms > 0) {
@@ -10529,11 +10529,11 @@ void serve_once(int32_t wait_ms) {
   size_t n = port->read(buf, sizeof(buf));
   while (n > 0) {
     // A person is at the keyboard: the board is being used and does not put itself to sleep until the prompt has been quiet for a while
-    // (docs/60). **Un comptador i prou**: `lock::note_activity` mou el de `power` des de la 0.190.9 (docs/30, docs/60).
+    // (docs/60). **A counter and nothing else**: `lock::note_activity` moves the one of `power` since 0.190.9 (docs/30, docs/60).
     lock::note_activity(power::Hand::kConsole);
-    // **L'eco sí que és d'aquesta tasca, i per això el pany del torn** (0.190.245): `feed` escriu la lletra que s'ha premut i, si l'app és al
-    // davant, la dona al seu intèrpret —que viu al torn—, o sigui que aquest tros és l'únic d'aquesta tasca que toca el que és del torn. La
-    // comanda que en surti no es fa aquí: va a la cua com la del terminal (docs/30, docs/50).
+    // **The echo does belong to this task, and that is why the turn lock** (0.190.245): `feed` writes the letter that has been pressed and, if the app is in
+    // front, gives it to its interpreter —which lives in the turn—, so this piece is the only one of this task that touches what belongs to the turn. The
+    // command that comes out of it is not done here: it goes to the queue like the one from the terminal (docs/30, docs/50).
     take_the_turn();
     feed(buf, n);
     give_the_turn();
@@ -10542,14 +10542,14 @@ void serve_once(int32_t wait_ms) {
 }
 
 void serve() {
-  // **Una tasca que espera i no gira** (0.190.244): with a line editor the wait is the queue's and twenty milliseconds is the pause of a
-  // person between two keypresses, o sigui que la tecla es llegeix de seguida i la tasca dorm. **I sense editor no hi ha res que esperi**
-  // —el camí de bytes llegeix el que hi ha i torna—, i una tasca a prioritat de la shell que girés sense parar es menjaria el torn sencer;
-  // aleshores la volta és la de sempre, deu mil·lisegons, que és el que el torn feia amb la consola abans de la 0.190.244 i el que deixa
-  // que la placa segueixi fent becaines (docs/30, docs/50, docs/60, docs/95).
+  // **A task that waits and does not spin** (0.190.244): with a line editor the wait is the queue's and twenty milliseconds is the pause of a
+  // person between two keypresses, so the key is read at once and the task sleeps. **And without an editor there is nothing to wait for**
+  // —the byte path reads what is there and returns—, and a task at shell priority that spun without stopping would eat the whole turn;
+  // then the loop is the usual one, ten milliseconds, which is what the turn did with the console before 0.190.244 and what lets
+  // the board keep doing other work (docs/30, docs/50, docs/60, docs/95).
   for (;;) {
-    // **I la pregunta és la del port i no la del sistema** (0.199.2): amb el teclat del cable aixecat el port és cedit i la
-    // consola del sistema no hi és, però el que espera el cable és una tecla d'una caixa i el camí és el dels bytes (docs/30).
+    // **And the question is the port's and not the system's** (0.199.2): with the wire keyboard raised the port is ceded and the
+    // system console is not there, but what the wire waits for is a key of a box and the path is the byte one (docs/30).
     pal::IConsole* port = serial::port();
     const bool editor = port != nullptr && port->has_a_line_editor() && !ui::keyboard_is_the_wire();
     serve_once(editor ? 20 : 0);
@@ -10562,19 +10562,19 @@ void serve_task(void*) { serve(); }
 }  // namespace
 
 bool start_the_task() {
-  // **Sis kilobytes, perquè aquesta tasca ja no executa cap comanda** (0.190.245): it reads a line, echoes the bytes and leaves the line to
-  // the turn, o sigui que el que necessita és el que costen la línia, l'eco i el conductor del port —`splash`, `panel` i `wipe` es tornen a
-  // fer a la pila del torn, que és on es feien abans de la 0.190.244—. La prioritat és per damunt del torn perquè una tecla no esperi un
-  // quadre, i la tasca passa la vida esperant, o sigui que no li lleva res (docs/30, docs/50, docs/75).
+  // **Six kilobytes, because this task no longer executes any command** (0.190.245): it reads a line, echoes the bytes and leaves the line to
+  // the turn, so what it needs is what the line, the echo and the port driver cost —`splash`, `panel` and `wipe` are done again
+  // on the turn's stack, which is where they were done before 0.190.244—. The priority is above the turn so that a key does not wait for a
+  // frame, and the task spends its life waiting, so it takes nothing from it (docs/30, docs/50, docs/75).
   return pal::start_a_task("lunok_shell", 6 * 1024, 3, &serve_task, nullptr);
 }
 
-// **El que es fa amb una línia acabada, sigui de qui sigui** (0.190.251): `log follow`, la consola d'una app que viu al cable, `execute` i el
-// prompt. La sessió no hi és: obrir-la és de la persona i no d'una ordre del sistema, i barrejar-ho va ser el defecte que menjava la primera
-// comanda de cada arrencada (docs/30, docs/50).
+// **What is done with a finished line, whoever it comes from** (0.190.251): `log follow`, the console of an app that lives on the wire, `execute` and the
+// prompt. The session is not there: opening it belongs to the person and not to a system order, and mixing it was the fault that ate the first
+// command of every boot (docs/30, docs/50).
 void run_a_line(const char* text) {
   const size_t len = (text != nullptr) ? strlen(text) : 0;
-  // **`log follow` té el teclat mentre dura**: qualsevol línia l'atura, que és el mateix que feia qualsevol tecla (docs/30).
+  // **`log follow` has the keyboard while it lasts**: any line stops it, which is the same as any key did (docs/30).
   if (g_log_follow) {
     g_log_follow = false;
     log_echo(!a_wire_console());
@@ -10582,9 +10582,9 @@ void run_a_line(const char* text) {
     prompt();
     return;
   }
-  // **Una app que viu al cable rep les línies**, i la seva consola és qui ha de dir què en fa (docs/30). **Però només si les llegeix**
-  // (1.1.20): una app que no té cap `console.read()` esperant no se les queda —el camí de `finish_console_line` les llençava i el port
-  // quedava ecos sense comandes, que és el que passava amb la càmera corrent—, o sigui que el que la persona escriu torna a ser del
+  // **An app that lives on the wire receives the lines**, and its console is the one that must say what to do with them (docs/30). **But only if it reads them**
+  // (1.1.20): an app that has no `console.read()` waiting does not keep them —the `finish_console_line` path threw them away and the port
+  // was left echoing without commands, which is what happened with the camera running—, so what the person writes belongs again to the
   // sistema (docs/30, docs/50).
   if (g_app_alive && !g_app_detached && luabind::console_takes_lines()) {
     luabind::feed_console(text, len);
@@ -10592,21 +10592,21 @@ void run_a_line(const char* text) {
     prompt();
     return;
   }
-  // **La línia es copia i s'executa**: `execute` la talla i l'escriu, i el que arriba del terminal és d'ell i no es toca (docs/45).
+  // **The line is copied and executed**: `execute` cuts it and writes it, and what arrives from the terminal belongs to it and is not touched (docs/45).
   char line[128];
   snprintf(line, sizeof line, "%s", (text != nullptr) ? text : "");
   if (line[0] != '\0') execute(line);
-  // **El prompt torna si el port és de la persona** (1.1.20): una app enganxada que llegeix el consola el té ella, i una que no el
-  // llegeix no pot deixar la línia sense resposta (docs/30, docs/50).
+  // **The prompt returns if the port is the person's** (1.1.20): an attached app that reads the console has it, and one that does not
+  // read it cannot leave the line without an answer (docs/30, docs/50).
   const bool the_wire_is_the_persons = !g_app_alive || g_app_detached || !luabind::console_takes_lines();
   if (the_wire_is_the_persons && !g_choosing && !native_running() && !g_log_follow) prompt();
 }
 
 void take_a_line(const char* text) {
   g_last_wire_activity_ms = pal::system().millis();
-  // **Una sessió tancada s'obre amb el primer Enter**, com al cable: el terminal no pot fer-hi res més, i la línia que s'hi escriu no és
-  // la primera lletra de res (docs/30). **I això només passa amb una línia d'una persona**: una ordre del sistema arrenca la pàgina de casa
-  // amb la sessió tancada, i el que no pot és que el seu primer torn se'l mengi un `login` (0.190.251, docs/30, docs/50).
+  // **A closed session is opened with the first Enter**, as on the wire: the terminal can do nothing else there, and the line written there is not
+  // the first letter of anything (docs/30). **And this only happens with a line from a person**: a system order starts the home page
+  // with the session closed, and what cannot happen is that its first turn is eaten by a `login` (0.190.251, docs/30, docs/50).
   if (!g_session_open) {
     g_session_open = true;
     g_editor.reset();
@@ -10619,20 +10619,20 @@ void take_a_line(const char* text) {
   run_a_line(text);
 }
 
-// **L'històric del prompt viu en un bloc propi i no en la `.bss`** (0.190.262, l'amo: *«si l'històric de les comandes ocupa massa
-// és perquè és una llista fixa, no? no trobes que és millor que es guardin lletra per lletra en el seu propi psmalloc»*): eight
+// **The prompt history lives in its own block and not in the `.bss`** (0.190.262, the owner: *«if the command history takes up too much
+// it is because it is a fixed list, no? don't you think it is better that they are stored letter by letter in their own psmalloc»*): eight
 // slots of a hundred and twenty-eight bytes were 1 024 B of internal RAM for eight commands, and a command of three letters
 // wasted a hundred and twenty-four of its slot. Now the letters go back to back in **two kilobytes asked once** from
 // `pal::extra_memory()` —PSRAM when the board has it— and some hundred and twenty commands of sixteen letters fit.
 //
-// **Es demana al primer byte que una persona escriu i no a l'arrencada**: a board nobody ever types a command at does not pay
+// **It is asked at the first byte a person writes and not at boot**: a board nobody ever types a command at does not pay
 // for it, and by the time a key arrives the books of the memory are open, so the block is in `mem blocks` with its owner. A
 // block that cannot be had is a prompt with no history —the line and the arrows of the line still work— and the log says it.
 void ensure_the_history() {
   static bool asked = false;
   if (asked) return;
   asked = true;
-  // **La marca és el que fa que el bloc surti amb amo a `mem blocks`** i no com «nobody»: it is the shell's two kilobytes,
+  // **The mark is what makes the block come out with an owner in `mem blocks`** and not as «nobody»: it is the shell's two kilobytes,
   // and a person looking at the books has to see whose they are (docs/75).
   pal::MemoryTag mine(pal::kMemoryShell);
   char* block = static_cast<char*>(pal::extra_memory().allocate(line::kHistoryBytes, true));
@@ -10643,10 +10643,10 @@ void ensure_the_history() {
 }
 
 void feed(const char* data, size_t len) {
-  // **Un byte és una persona al cable** (0.190.184): the clock of the session starts again with every byte, and what the turn asks is whether
+  // **A byte is a person on the wire** (0.190.184): the clock of the session starts again with every byte, and what the turn asks is whether
   // five minutes have gone by since this one (docs/60).
   g_last_wire_activity_ms = pal::system().millis();
-  // **Amb el teclat del cable, el que arriba pel port és de la caixa amb el focus** (0.189.21): the `serial` keyboard is a
+  // **With the wire keyboard, what arrives through the port belongs to the box with the focus** (0.189.21): the `serial` keyboard is a
   // claim on the wire and nothing on the glass, and every byte that arrives while a box that takes keys has the focus is a
   // key of that box —the same door the band uses—. Neither the prompt nor the console of the app sees it, which is the whole
   // point: `cat /dev/ttyUSB0` and type (docs/30, docs/50, docs/90).
@@ -10655,15 +10655,15 @@ void feed(const char* data, size_t len) {
   // the one that gets the lines (docs/30). The shell sees nothing of this.
   // **Unless the app is detached** (0.160.0): `run x &` gave the console back to the shell, so the lines are the
   // shell's and the app never sees them (docs/30).
-  // **I si l'app no llegeix el consola, tampoc** (1.1.20, i és el que deixava el port mort amb la càmera corrent): unes lletres que
-  // `finish_console_line` no té a qui donar es perdien —el port feia l'eco i res més, ni un `ls` ni un `reboot`—, o sigui que la
-  // línia és de la persona quan l'app no hi està llegint, i torna a ser de l'app el moment que en demani una (docs/30, docs/50).
+  // **And if the app does not read the console, neither** (1.1.20, and it is what left the port dead with the camera running): some letters that
+  // `finish_console_line` has nobody to give to were lost —the port echoed and nothing more, not an `ls` nor a `reboot`—, so the
+  // line belongs to the person when the app is not reading there, and it belongs to the app again the moment it asks for one (docs/30, docs/50).
   if (g_app_alive && !g_app_detached) {
     if (luabind::console_takes_lines()) {
       luabind::feed_console(data, len);
       return;
     }
-    // **I les tres ESC són del sistema encara que l'app no llegeixi** (1.1.23): the emergency exit of an app that stopped
+    // **And the three ESC belong to the system even if the app does not read** (1.1.23): the emergency exit of an app that stopped
     // listening was lost the day a line that nobody reads started going to the shell —the 1.1.20 above—, and the app that
     // needs it most is the one that never asks for a line: five million steps in a turn is an app with no console at all
     // (measured, 9/12: the case of docs/80 was red and the loop could not be closed). The bytes that are not an escape are
@@ -10671,7 +10671,7 @@ void feed(const char* data, size_t len) {
     if (luabind::count_the_escapes(data, len)) return;
   }
 
-  // **Els dos kilobytes de l'històric, aquí i un sol cop**: the first byte a person types at the prompt is the moment the
+  // **The two kilobytes of history, here and only once**: the first byte a person types at the prompt is the moment the
   // history is worth having, and every path below this line may use it (docs/30, docs/75).
   ensure_the_history();
 
@@ -10697,13 +10697,13 @@ void feed(const char* data, size_t len) {
       out("login: a new session\r\n");
       say_the_banner();
       prompt();
-      // **I el pany torna** (0.190.184): el despertar per la consola i aquest Enter són el mateix moment, o sigui que el xip no ha de poder
-      // tornar a adormir-se mentre la persona és al prompt (docs/60).
+      // **And the lock returns** (0.190.184): the wake by the console and this Enter are the same moment, so the chip must not be able to
+      // fall asleep again while the person is at the prompt (docs/60).
       sync_the_wire_lock();
       continue;
     }
 
-    // **`log follow` té el teclat mentre dura** (0.190.185): the bytes of a person who is watching a stream are not the first
+    // **`log follow` has the keyboard while it lasts** (0.190.185): the bytes of a person who is watching a stream are not the first
     // letters of a line —the prompt is not asking for one—, so the only two that mean anything are the two that stop it:
     // Control+C and **one** Escape, caught here before the escape parser turns them into a key of a sequence (docs/30).
     if (g_log_follow) {
@@ -10825,9 +10825,9 @@ void feed(const char* data, size_t len) {
 
     if (c == '\r' || c == '\n') {
       newline();
-      // **La comanda la fa el torn i aquí només es llegeix** (0.190.245): the line goes to the queue the same way the one the terminal edits
-      // does, i el prompt del final el posa qui l'executa. Una línia buida també hi va: és com s'obre una sessió tancada i com torna el
-      // prompt, o sigui que no és res a fer aquí (docs/30, docs/50).
+      // **The command is done by the turn and here it is only read** (0.190.245): the line goes to the queue the same way the one the terminal edits
+      // does, and the prompt at the end is put by whoever executes it. An empty line goes there too: it is how a closed session is opened and how the
+      // prompt comes back, so it is nothing to do here (docs/30, docs/50).
       if (!g_editor.empty()) {
         hand_the_line_over(g_editor.data());
         g_editor.remember();
@@ -10836,10 +10836,10 @@ void feed(const char* data, size_t len) {
         hand_the_line_over("");
       }
     } else if (c == 0x7f || c == 0x08) {
-      // **Al final de la línia només marxa el caràcter** (0.190.190, l'amo: *«podem fer mes responsiu el teclat al port serie? … a vegades
-      // costa de teclejar»*): reescrivint la línia sencera per cada tecla, escriure una ordre llarga costa set bytes de prompt més tota la
-      // línia **a cada tecla**, i això creix amb el que has escrit. Amb el cursor a la dreta de tot, un `\b \b` és el mateix dibuix i
-      // tres bytes. Quan el cursor és al mig —o hi ha espais a esborrar— es reescriu, que és quan el redibuix és el que cal (docs/30, docs/85).
+      // **At the end of the line only the character goes** (0.190.190, the owner: *«can we make the keyboard on the serial port more responsive? … sometimes
+      // typing is hard»*): rewriting the whole line for every key, writing a long command costs seven bytes of prompt plus the whole
+      // line **on every key**, and that grows with what you have written. With the cursor at the far right, a `\b \b` is the same drawing and
+      // three bytes. When the cursor is in the middle —or there are spaces to erase— it is rewritten, which is when the redraw is what is needed (docs/30, docs/85).
       const bool at_the_end = (g_editor.cursor() == g_editor.length());
       if (g_editor.backspace()) {
         if (at_the_end) {
@@ -10854,8 +10854,8 @@ void feed(const char* data, size_t len) {
       const bool at_the_end = (g_editor.cursor() == g_editor.length());
       if (g_editor.insert(c)) {
         if (at_the_end) {
-          // **Un byte i prou**: the line grows to the right and the terminal already has the rest, o sigui que el que s'escriu és el
-          // caràcter que s'ha premut i no la línia (docs/30, docs/85).
+          // **A byte and nothing else**: the line grows to the right and the terminal already has the rest, so what is written is the
+          // character that has been pressed and not the line (docs/30, docs/85).
           out_bytes(&c, 1);
           ++g_visible;
         } else {
@@ -10880,7 +10880,7 @@ uint8_t open_session(char* why, size_t why_cap) {
     session.in_use = true;
     session.line_used = 0;
     session.close_asked = false;
-    // **Una sessió neix de text pla** (0.192.45): the glass of an app is not a terminal and a code there is a row of letters.
+    // **A session is born of plain text** (0.192.45): the glass of an app is not a terminal and a code there is a row of letters.
     session.ansi = false;
     session.out = Ring();
     session.err = Ring();
@@ -10976,15 +10976,15 @@ uint32_t session_dropped(uint8_t id) {
   return (session == nullptr) ? 0 : (session->out.dropped + session->err.dropped);
 }
 
-// **Les comandes del prompt, en una sola llista** (0.189.9): the words a person can type, in the order `help` says them.
+// **The prompt commands, in a single list** (0.189.9): the words a person can type, in the order `help` says them.
 // It is the list the app of the shell offers in its menu (`sys.commands()`), so a person picks a command instead of typing
 // it, and it is the same list `help` walks for its lines —one list and not two, because two lists of the same commands is
 // one list that will disagree with itself (docs/30).
 const char* const kCommandNames[] = {
-    // **En l'ordre de `help`, i amb el que hi ha de debò** (0.192.91): the list had eighteen words that no hand of this shell
-    // answered —`battery`, `touch`, `imu`, `cd`, `rm`, `date`, `tz`, `fonts`…, que són **apps** i no comandes— i li'n faltaven nou de
-    // les que sí (`bt`, `power`, `gps`, `open`, `http`, `verbose`, `button`, `exit`, `logout`): el tabulador oferia el que no existeix
-    // i amagava el que existeix. Ara la llista és la de `help`, en el seu ordre, i la prova és que les dues es poden comparar
+    // **In the order of `help`, and with what really exists** (0.192.91): the list had eighteen words that no hand of this shell
+    // answered —`battery`, `touch`, `imu`, `cd`, `rm`, `date`, `tz`, `fonts`…, which are **apps** and not commands— and it was missing nine of
+    // the ones that do (`bt`, `power`, `gps`, `open`, `http`, `verbose`, `button`, `exit`, `logout`): the tab offered what does not exist
+    // and hid what does exist. Now the list is the one of `help`, in its order, and the proof is that the two can be compared
     // (docs/30, docs/45).
     "help",     "version",  "caps",     "mem",      "sessions",
     "apps",     "mounts",   "cfg",      "splash",   "screenshot",
@@ -11002,8 +11002,8 @@ const char* const kCommandNames[] = {
     "exit",     "logout",   "?",
 };
 
-// **Els noms de les comandes per al tabulador del terminal** (0.190.222): la taula de dalt és la de sempre i no se'n fa una còpia, perquè el
-// que el terminal completa i el que `help` llista no poden discrepar mai (docs/30, docs/45).
+// **The command names for the terminal's tab** (0.190.222): the table above is the usual one and a copy of it is not made, because what
+// the terminal completes and what `help` lists can never disagree (docs/30, docs/45).
 const char* const* command_names(uint8_t& count) {
   count = static_cast<uint8_t>(sizeof(kCommandNames) / sizeof(kCommandNames[0]));
   return kCommandNames;
@@ -11029,14 +11029,14 @@ void install_shell_ops() {
 
 
 
-// **`filtra_ansi`: el codi porta els codis i aquest filtre decideix si arriben a la línia** (0.190.226, l'amo: *«totes les sortides tenen
-// ansi, però amb aquesta opció es filtra abans d'enviar a la línia»*). Amb el color encès, el text passa tal com és; amb el color apagat,
-// cada seqüència `ESC [ … <lletra final>` marxa sencera —i un `ESC` sol també—, i el que queda és el mateix text sense format. És l'única
-// manera que una sessió sense terminal rebi el que s'ha de llegir i no el que s'ha de dibuixar (docs/30, docs/50, docs/85).
+// **`filtra_ansi`: the code carries the codes and this filter decides whether they reach the line** (0.190.226, the owner: *«all the outputs have
+// ansi, but with this option it is filtered before being sent to the line»*). With the colour on, the text passes as it is; with the colour off,
+// every sequence `ESC [ … <final letter>` goes whole —and a lone `ESC` too—, and what is left is the same text without formatting. It is the only
+// way for a session without a terminal to receive what has to be read and not what has to be drawn (docs/30, docs/50, docs/85).
 //
-// **I la mesura de la seqüència viu en una sola funció**, perquè el filtre sencer i el que escriu a trossos han de comptar-la igual: una
-// `ESC [` sense final es pren la resta —una línia trencada no pot deixar mitja seqüència a la pantalla d'algú que no la pot llegir— i el
-// que aquest codi no fa servir (`ESC ] … BEL`, els jocs de caràcters) també marxa (docs/30, docs/50).
+// **And the measurement of the sequence lives in a single function**, because the whole filter and the one that writes in pieces must count it the same: an
+// `ESC [` without a final takes the rest —a broken line cannot leave half a sequence on the screen of someone who cannot read it— and what
+// this code does not use (`ESC ] … BEL`, the character sets) goes too (docs/30, docs/50).
 size_t skip_the_escape(const char* text, size_t len, size_t at) {
   ++at;
   if (at >= len) return at;

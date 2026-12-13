@@ -10,16 +10,16 @@
 -- of the level are there —`PointsPerLevel * (level + 1)`—, so the bar of the strip and the number of the level are the same
 -- number and neither of them can lie (the rule the old project wrote for its own Snake and for the Tetris before it).
 --
--- **AND THERE IS NO GAMEPAD** (the owner, 22/11: *«Fes el port de l'snake, però no posis el comandament de joc. Usarem la
--- pantalla per orientar el cuc. Tocs.»*). The old app steered with the cross, the dial and two capsules of the system's pad;
+-- **AND THERE IS NO GAMEPAD** (the owner, 22/11: *«Do the port of the snake, but do not put the game gamepad. We will use the
+-- screen to steer the worm. Taps.»*). The old app steered with the cross, the dial and two capsules of the system's pad;
 -- this one has the field and nothing else: **a tap says which way the head has to go from where it is**, the axis with more
 -- travel decides, and a tap that points straight back is read as the sideways half of it —a finger that means «turn» and
 -- pushes back is not a finger asking for a wall—. A turn that would reverse the snake does not happen at all (the rule the
--- old project's Tetris wrote: *a turn that does not fit DOES NOT HAPPEN, and the finger gets nothing*). **I un toc durant una
--- demostració del CPU la pren**: the finger stops being a direction and starts being the person again.
+-- old project's Tetris wrote: *a turn that does not fit DOES NOT HAPPEN, and the finger gets nothing*). **And a tap during a
+-- demonstration of the CPU takes it**: the finger stops being a direction and starts being the person again.
 --
--- **THE REDRAW IS THE WHOLE POINT OF THIS APP** (the owner: *«Aquesta app es especialment complexa perquè el redibuixat està
--- milimetrat per no fer parpallejos i anar el més ràpid possible»*). Three policies, and none of them is «paint the page»:
+-- **THE REDRAW IS THE WHOLE POINT OF THIS APP** (the owner: *«This app is especially complex because the redraw is
+-- measured in millimetres so as not to make flickers and go as fast as possible»*). Three policies, and none of them is «paint the page»:
 --
 --   - **A step paints the cells it changed and nothing else**: the cell the head has arrived at, the cell the tail has left,
 --     the food that is eaten and the food that arrives. That is two to four boxes in **one** present, and a present of a box
@@ -107,7 +107,7 @@ local kBody = scale_for(43)
 
 -- ---------------------------------------------------------------- what two functions share
 
--- **Tot el que dues funcions comparteixen es declara aquí**, and not next to the first one that wants it: a `local` after a
+-- **Everything that two functions share is declared here**, and not next to the first one that wants it: a `local` after a
 -- function is a global inside it, and this file learned it the way every Lua file does (docs/30, docs/45).
 
 local state = nil                -- the `state` block: asked once and kept for the life of the app
@@ -133,9 +133,9 @@ local scoreW = 0                  -- and how much of it is left between the two 
 local barY = 0                    -- where the level's bar sits, which follows the two rows above it
 local W, H = 0, 0
 
--- **La línia d'estat es declara aquí i s'escriu més avall** (the house's own rule, docs/45): `tapAt` l'ha de poder dir —un botó
--- que comença una demostració ho ha de dir, o una prova ha d'endevinar-ho mirant la pàgina— i una funció que es declara després
--- del seu lector és un global dins d'ell.
+-- **The status line is declared here and written further down** (the house's own rule, docs/45): `tapAt` has to be able to say it —a button
+-- that starts a demonstration has to say it, or a test has to guess it looking at the page— and a function that is declared after
+-- its reader is a global inside it.
 local stateLine
 
 local the_score, the_speed, the_foot, the_pause, the_new, the_demo
@@ -158,11 +158,11 @@ local function the_state()
 end
 
 -- **What the page is now**: whether it is stopped, and —since 1.0.7— the demonstration that is running. The worm of a person is
--- the game and it lives in `fs.data`, because a game is data and a pause is the shape of the page; **the demonstration is not**, i
--- fins ara una alarma que apartava la pàgina la matava: `save()` la salta a posta (el fitxer és la partida d'una persona i no una
--- que no ha jugat ningú), i el que tornava era una partida nova (l'amo: *«L'app snake interromp la partida de demo quan es
--- interrumpuda per una alarma del sistema? guarda bé l'estat per poder seguir»*). Així que el CPU juga dins la **sessió `state`**,
--- que és el que fa tornar la pàgina com era i s'esborra a cada arrencada de debò (docs/30, docs/45).
+-- the game and it lives in `fs.data`, because a game is data and a pause is the shape of the page; **the demonstration is not**, and
+-- until now an alarm that put the page aside killed it: `save()` skips it on purpose (the file is a person's game and not one
+-- that nobody has played), and what came back was a new game (the owner: *«Does the snake app interrupt the demo game when it is
+-- interrupted by a system alarm? save the state well to be able to carry on»*). So the CPU plays inside the **`state` session**,
+-- which is what makes the page come back as it was and is erased at every real start (docs/30, docs/45).
 local function save_state()
   local block = the_state()
   if block == nil then return false end
@@ -178,7 +178,7 @@ local function save_state()
     lines[#lines + 1] = 'score=' .. tostring(score)
     lines[#lines + 1] = 'cpu=' .. tostring(cpuLevel) .. ' ' .. tostring(cpuPointsBase)
     lines[#lines + 1] = 'over=' .. (over and '1' or '0')
-    -- **El motiu d'un final pot tenir salts de línia i el bloc es llegeix per línies**: el que n'hi ha és el primer tros (docs/45).
+    -- **The reason of an ending can have line breaks and the block is read by lines**: what there is of it is the first piece (docs/45).
     lines[#lines + 1] = 'why=' .. ((why or ''):gsub('[\r\n]', ' '))
   end
 
@@ -380,8 +380,8 @@ end
 -- **The level goes up when the pieces of the level are there**, and the pace comes out of it: it is not a piece of food that
 -- makes the worm faster, it is a step of the ladder —which is what the bar of the strip says.
 local function raiseLevel()
-  -- **I el CPU té la seva pròpia escala** (`cpuLevel` i la seva base): el mateix joc, el mateix rellotge i la mateixa regla, i el
-  -- que canvia és qui tria el camí —una demostració que pugés amb el nivell de la persona seria una demostració del joc d'ella—.
+  -- **And the CPU has its own ladder** (`cpuLevel` and its base): the same game, the same clock and the same rule, and what
+  -- changes is who chooses the path —a demonstration that went up with the level of the person would be a demonstration of her game—.
   if demo then
     while (score - cpuPointsBase) >= levelPointsFor(cpuLevel) do
       cpuPointsBase = cpuPointsBase + levelPointsFor(cpuLevel)
@@ -451,7 +451,7 @@ local changed = {}
 local function step()
   changed = {}
 
-  -- **El CPU tria el camí del pas, i el mateix `step` el segueix**: the demo is not a second game and not a second step — it is
+  -- **The CPU chooses the path of the step, and the same `step` follows it**: the demo is not a second game and not a second step — it is
   -- this one with the direction chosen by `cpuChoose` (the old app's `DEMO`, docs/45).
   if demo then
     local pick = cpuChoose()
@@ -518,7 +518,7 @@ end
 -- **One line per thing**, the same shape as the save of every app (docs/45): the game first and then the numbers, and a file
 -- of another field —another build, another game— is a new game and not a page with the wrong worm on it.
 local function save()
-  -- **Una demostració no es desa**: the worm that the CPU is playing is not the game a person left behind, and a save of it would
+  -- **A demonstration is not saved**: the worm that the CPU is playing is not the game a person left behind, and a save of it would
   -- come back as a game nobody played (docs/30, docs/45).
   if demo then return false end
 
@@ -644,8 +644,8 @@ end
 -- **The worm and the food, all of them**: what the page does once and what a step does to the cells it touched, with the
 -- same two functions and not two drawings that can drift apart (docs/30).
 local function paintWorm(mode)
-  -- **El camp ja és paper** (`paintField`) i el que hi ha a sobre és el cuc i el menjar: una cel·la del cuc és tinta sencera i
-  -- el menjar és més petit que una cel·la, i no cal preguntar-ho cel·la a cel·la en pintar la pàgina (docs/30).
+  -- **The field is already paper** (`paintField`) and what is on top is the worm and the food: a cell of the worm is whole ink and
+  -- the food is smaller than a cell, and there is no need to ask it cell by cell when painting the page (docs/30).
   for i = 1, #body do
     ui.rect(cellX(colOf(body[i])), cellY(rowOf(body[i])), cell, cell, Ink, mode)
   end
@@ -675,15 +675,15 @@ local function paintBand(mode)
 end
 
 -- **The strip: the score, the best, the level and its bar**, which is what a person reads while playing. The old app's own line
--- and its own bar, with the two doors this port has instead of its card. **Dues files** (0.192.26): `Score 12   Best 30   L 3` en
--- una de sola no hi cap a la franja que deixen els botons, i el marcador i el que l'acompanya es reparteixen les dues que hi ha.
+-- and its own bar, with the two doors this port has instead of its card. **Two rows** (0.192.26): `Score 12   Best 30   L 3` in
+-- a single one does not fit in the strip the buttons leave, and the scoreboard and what goes with it share the two there are.
 local function scoreText()
   return string.format('Score %d', score)
 end
 
 local function bestText()
-  -- **I de qui és la partida es diu aquí**: `L 3` és el nivell de la persona i `CPU 3` el de la demostració, que són dues escales
-  -- i no una (the old app's `paintStatus` and its `tag`, docs/45).
+  -- **And whose the game is is said here**: `L 3` is the level of the person and `CPU 3` the one of the demonstration, which are two ladders
+  -- and not one (the old app's `paintStatus` and its `tag`, docs/45).
   return string.format('Best %d   %s %d', best, demo and 'CPU' or 'L', demo and cpuLevel or level)
 end
 
@@ -692,8 +692,8 @@ local function paintStatus(mode)
   if the_speed ~= nil then the_speed.text = bestText() end
 
   -- **The bar of the level is a frame and its ink**: a bar of no progress is a frame with nothing in it, and a bar of the
-  -- whole level is a frame full of ink (the old app's `paintStatus`). **I és tan ampla com la columna del marcador** i no com
-  -- la pàgina: els dos botons són a la dreta i una barra que els travessa és una barra que tapa el que es pot tocar.
+  -- whole level is a frame full of ink (the old app's `paintStatus`). **And it is as wide as the column of the scoreboard** and not as
+  -- the page: the two buttons are on the right and a bar that crosses them is a bar that covers what can be touched.
   local barW = scoreW
   ui.rect(Margin, barY, barW, BarH, Paper, mode)
   ui.frame(Margin, barY, barW, BarH, Ink, mode)
@@ -775,9 +775,9 @@ end
 -- ---------------------------------------------------------------- the geometry
 
 local function measure(w, h)
-  -- **L'alçada de la franja es mesura i no s'endevina** (docs/30, docs/45): dues files de text —el marcador i el pas del joc—,
-  -- la barra del nivell i l'aire de tot plegat. Una franja d'un número fix és una fila de text que tapa el camp a la primera
-  -- cara que no és la d'aquesta placa.
+  -- **The height of the strip is measured and not guessed** (docs/30, docs/45): two rows of text —the scoreboard and the step of the game—,
+  -- the bar of the level and the air of the whole thing. A strip of a fixed number is a row of text that covers the field on the first
+  -- face that is not the one of this board.
   local lineS = ui.line_height(kSmall)
   stripH = 6 + 2 * lineS + 2 + 8 + BarH + 6
   if stripH < Strip then stripH = Strip end
@@ -792,9 +792,9 @@ local function measure(w, h)
   fieldX = math.floor((w - fieldW) / 2)
   fieldY = stripH + math.max(0, math.floor((h - stripH - Footer - fieldW) / 2))
 
-  -- **Els dos botons del joc són quadrats i porten una marca** (0.192.26, l'amo: *«Substitueix els botons de New i Pause per icones
-  -- corresponents»*): `reboot` per a una partida nova i `pause`/`play` per a aturar-la i reprendre-la, i el marcador es queda amb la
-  -- meitat de la franja que abans es menjaven dues paraules (docs/30, docs/45).
+  -- **The two buttons of the game are square and carry a mark** (0.192.26, the owner: *«Replace the New and Pause buttons with the corresponding
+  -- icons»*): `reboot` for a new game and `pause`/`play` to stop it and resume it, and the scoreboard keeps the
+  -- half of the strip that two words used to eat (docs/30, docs/45).
   newW = BtnH + 2
   newX = w - Margin - newW
   newY = 6
@@ -804,8 +804,8 @@ local function measure(w, h)
   if pauseX < Margin then pauseX = Margin end
   pauseY = 6
 
-  -- **I la tercera porta: la demostració** (the old app's `DEMO` of its card, which here is a button because this page has no
-  -- card, docs/45). El botó diu `Demo` i prou: el que fa és començar una partida que juga el CPU, i un toc al camp la torna.
+  -- **And the third door: the demonstration** (the old app's `DEMO` of its card, which here is a button because this page has no
+  -- card, docs/45). The button says `Demo` and that is all: what it does is start a game that the CPU plays, and a tap on the field turns it back.
   demoW = ui.text_width('Demo', kSmall) + 2 * BtnPad + 2
   if demoW < BtnMinW then demoW = BtnMinW end
   demoX = pauseX - 8 - demoW
@@ -847,7 +847,7 @@ local function measure(w, h)
   end
   if the_demo ~= nil then the_demo:place(demoX, pauseY) end
 
-  -- **La línia del marcador té el que deixen els dos botons**, i la de baix tota l'amplada de la pàgina.
+  -- **The scoreboard line has what the two buttons leave**, and the bottom one the whole width of the page.
   scoreW = demoX - Margin - 8
   if scoreW < 40 then scoreW = 40 end
   barY = stripH - 6 - BarH
@@ -864,8 +864,8 @@ local function measure(w, h)
   end
   if the_score ~= nil then the_score:place(Margin, 6) end
 
-  -- **La velocitat és a sota del marcador i no al costat**, perquè el número que diu el pas del joc és el que explica la barra
-  -- de sobre (docs/30).
+  -- **The speed is below the scoreboard and not beside it**, because the number that says the step of the game is what explains the bar
+  -- above (docs/30).
   local speedW = scoreW
   if the_speed == nil then
     the_speed = ui.label(speedW, lineS)
@@ -916,7 +916,7 @@ end
 
 local function turnToward(x, y)
   if over then return false end
-  -- **Un toc al camp durant una demostració la pren**: the old app's rule was «any key of the person hands it over», and here the
+  -- **A tap on the field during a demonstration takes it**: the old app's rule was «any key of the person hands it over», and here the
   -- key is the finger —a demo that could not be taken back would be a page a person has to leave to stop (docs/30, docs/45).
   if demo and not paused then
     demo = false
@@ -961,7 +961,7 @@ local function turnToward(x, y)
   return false
 end
 
--- **Els dos botons es miren aquí i no al sistema** (they are `focusable = false`, so the finger arrives at this file), which is
+-- **The two buttons are looked at here and not in the system** (they are `focusable = false`, so the finger arrives at this file), which is
 -- what leaves the centre of the dial to the system —the three presses that close an app (docs/30).
 local function tapAt(x, y)
   if (x >= newX) and (x < newX + newW) and (y >= newY) and (y < newY + BtnH) then
@@ -979,7 +979,7 @@ local function tapAt(x, y)
   end
 
   if (x >= demoX) and (x < demoX + demoW) and (y >= pauseY) and (y < pauseY + BtnH) then
-    -- **La demostració comença on és la persona**: the CPU's own ladder starts at the level of the game that was being played and
+    -- **The demonstration starts where the person is**: the CPU's own ladder starts at the level of the game that was being played and
     -- climbs on its own from there, which is what makes a demo worth watching (docs/45).
     newGame()
     demo = true
@@ -1007,23 +1007,23 @@ end
 
 -- ---------------------------------------------------------------- the app
 
--- **Els tres tocs del vidre són d'aquest joc i no del sistema** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake
--- i qualsevol joc que no el tingui desactivat»*). Un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del sistema
--- que tanqui la partida al mig; el gest queda a la cua i aquest bucle el deixa caure, perquè només mira `tap` i `drag`. **I tornar
--- enrere no es perd**: les tres premsades de la tecla del mig són un altre camí i no les toca ningú, i quan l'app s'acaba el
--- sistema recupera els tres tocs sol (docs/30, docs/46).
+-- **The three taps of the glass are of this game and not of the system** (0.190.254, the owner: *«Disable the 3 taps on the Tetris, the Snake
+-- and any game that does not have it disabled»*). A game reads every tap, so the third one cannot be an order of the system
+-- that closes the game in the middle; the gesture stays in the queue and this loop lets it fall, because it only looks at `tap` and `drag`. **And going
+-- back is not lost**: the three presses of the middle key are another path and nobody touches them, and when the app ends the
+-- system gets the three taps back on its own (docs/30, docs/46).
 if (touch.triple_tap_close ~= nil) then touch.triple_tap_close(false) end
 
 W, H = ui.caps().width, ui.caps().height
 
--- **La forma de la vista, abans de col·locar res** (docs/30): whether the page was stopped is read here and the page is built
+-- **The shape of the view, before placing anything** (docs/30): whether the page was stopped is read here and the page is built
 -- with it, and a block of a shape this build does not know is thrown away.
 local shape = load_state()
 if (shape ~= nil) and (shape.paused ~= nil) then paused = (shape.paused == '1') end
 
--- **I el joc torna on era**, i una placa sense partida desada és una partida nova —no un error— (docs/45). **I si el que hi havia
--- era una demostració, torna la demostració**: the CPU stopped mid-game when the page stepped aside for an alarm, i això és el que es
--- va desar a `save_state` (1.0.7, docs/30, docs/45).
+-- **And the game comes back where it was**, and a board without a saved game is a new game —not an error— (docs/45). **And if what there was
+-- was a demonstration, the demonstration comes back**: the CPU stopped mid-game when the page stepped aside for an alarm, and that is what
+-- was saved in `save_state` (1.0.7, docs/30, docs/45).
 loadBest()
 local came_back_as_a_demo = false
 if (shape ~= nil) and (shape.demo == '1') and (shape.cells ~= nil) and (shape.over ~= '1') then
@@ -1046,16 +1046,16 @@ if not came_back_as_a_demo and not load() then newGame() end
 
 measure(W, H)
 
--- **`run snake keys` diu la geometria** so a test asks instead of guessing a corner, and `seed=N` fixes the machine's numbers,
+-- **`run snake keys` says the geometry** so a test asks instead of guessing a corner, and `seed=N` fixes the machine's numbers,
 -- which is what a test that reads the cell of the food needs (docs/45).
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
--- **El verb és el primer mot** (0.200.33): `run snake "full still"` arriba com un sol camí amb dos mots, o sigui que les
--- proves es demanen pel primer i la resta són el que afegeixen —el `seed=` de sempre i el `still` d'un cas que mesura el dit
--- i no el rellotge del joc— (docs/30, docs/45).
+-- **The verb is the first word** (0.200.33): `run snake "full still"` arrives as a single path with two words, so the
+-- tests ask by the first and the rest is what they add —the `seed=` of always and the `still` of a case that measures the finger
+-- and not the clock of the game— (docs/30, docs/45).
 local verb = asked:match('^%S*') or ''
--- **`still` atura el pas del cuc**: the tap of this glass is said three hundred and fifty milliseconds after the finger
--- leaves and the step of level zero is two hundred and twenty, o sigui que un cas que mira un gir abans del següent veuria
--- el cuc menjant i canviant de fila entre dues mesures (docs/30, docs/45).
+-- **`still` stops the step of the worm**: the tap of this glass is said three hundred and fifty milliseconds after the finger
+-- leaves and the step of level zero is two hundred and twenty, so a case that looks at a turn before the next would see
+-- the worm eating and changing row between two measurements (docs/30, docs/45).
 local still = asked:find('still') ~= nil
 
 local seed = asked:match('seed=(%d+)')
@@ -1066,7 +1066,7 @@ if verb == 'keys' then
     fieldX, fieldY, fieldW, fieldW, newX, newY, newW, BtnH, pauseX, pauseY, pauseW, BtnH, demoX, pauseY, demoW, BtnH))
 end
 
--- **`full` és una partida en un estat conegut**: a worm of six cells going right, the food four cells in front of it and a
+-- **`full` is a game in a known state**: a worm of six cells going right, the food four cells in front of it and a
 -- score of four, which is one under the pieces the first level asks for —a page to read without playing a game, and the only
 -- way a test can see the worm, the food and the strip together (docs/45).
 if verb == 'full' then
@@ -1082,7 +1082,7 @@ if verb == 'full' then
   paused = false
 end
 
--- **`demo` és el CPU jugant**, que és l'única manera que una prova el vegi: the CPU chooses every direction of a game with a random
+-- **`demo` is the CPU playing**, which is the only way a test sees it: the CPU chooses every direction of a game with a random
 -- food, and a case that read a person's game would be measuring the dice (docs/45).
 if verb == 'demo' then
   newGame()
@@ -1111,7 +1111,7 @@ function on_close() save(); save_state() end
 -- step of level zero is 220, so the next step is counted from the last one and not from the end of the paint.
 local nextStep = sys.time_ms() + stepMs()
 
--- **El banc diu el que fa a cada pas** (the old app's `-probe`): a test of the CPU has to read the score of a game that lasts,
+-- **The bench says what it does at every step** (the old app's `-probe`): a test of the CPU has to read the score of a game that lasts,
 -- and this one lasts longer than the clock of a case (docs/45).
 local bench = (verb == 'demo')
 
@@ -1123,7 +1123,7 @@ while true do
     paintPage()
   end
 
-  -- **Els gestos es prenen i la cua es buida**: a gesture nobody takes is a queue that grows, and the finger of this page is
+  -- **The gestures are taken and the queue is emptied**: a gesture nobody takes is a queue that grows, and the finger of this page is
   -- a tap (and a drag so short it is a tap that moved) (docs/30).
   local gesture = touch.gesture()
   while gesture do
@@ -1147,7 +1147,7 @@ while true do
     lastScore, lastLevel = score, level
   end
 
-  -- **I la línia de baix, quan diu una altra cosa**: one box and one pass.
+  -- **And the bottom line, when it says something else**: one box and one pass.
   local foot = footerText()
   if foot ~= lastFoot then
     paintFooter(kTextMode)
@@ -1162,12 +1162,12 @@ while true do
     if now >= nextStep then
       if step() then
         paintChanged()
-        -- **Una demostració diu el que fa a cada pas**: `demo` és un banc i no una partida d'una persona —una prova que llegís
-        -- només el començament mesuraria el rellotge i no el CPU, i aquest CPU aguanta molt més que el rellotge d'un cas— (the
+        -- **A demonstration says what it does at every step**: `demo` is a bench and not a person's game —a test that read
+        -- only the beginning would be measuring the clock and not the CPU, and this CPU holds much more than the clock of a case— (the
         -- old app's `-probe`, docs/45).
         if bench then console.print(stateLine()) end
       else
-        -- **A game that ends is desada i la pàgina ho diu**: the cells of the last step first —a worm that ate the last free
+        -- **A game that ends is saved and the page says it**: the cells of the last step first —a worm that ate the last free
         -- cell has moved even if the game is over—, and then the words of the middle and the line of the bottom, in the quality
         -- of text, and no page: a gl16 for a game over is a blink nobody asked for (docs/50).
         paintChanged()
@@ -1180,7 +1180,7 @@ while true do
         lastFoot = footerText()
       end
 
-      -- **El compàs és el de la llista i no el del quadre**: the next step counts from this one, and a paint that took longer
+      -- **The beat is the list's and not the box's**: the next step counts from this one, and a paint that took longer
       -- than a step does not make the worm jump two cells —the panel cannot go faster than a present, and that is said here
       -- instead of being discovered by a person losing a game they could not see (docs/50, docs/95).
       nextStep = nextStep + stepMs()

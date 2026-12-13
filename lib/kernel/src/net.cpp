@@ -45,7 +45,7 @@ enum Phase : uint8_t {
 };
 
 Phase g_phase = kIdle;
-// **Per on va la provisió que s'està fent** (0.189.56): the bar's Bluetooth rune is lit while a provisioning is running over
+// **Where the provisioning in progress stands** (0.189.56): the bar's Bluetooth rune is lit while a provisioning is running over
 // the Bluetooth radio and not over the access point, and that is a fact of the request and not of the state of the radio.
 hal::ProvTransport g_prov_transport = hal::ProvTransport::kBle;
 int64_t g_deadline_ms = 0;
@@ -74,13 +74,13 @@ enum RequestKind : uint8_t {
   kReqHttp,
 };
 
-// **El registre de la cua** (0.197.7, l'amo: *«Vull logs quan la wifi o el ble s'activen o s'apaguen. Vull Saber quina app ha
-// ficat que a la cua de peticions. VUll saber quan es resol la petició»*): three preguntes i tres línies, totes amb el mateix
-// prefix i amb el nom de la feina, perquè un `log` expliqui sol qui ha encès la ràdio, qui ha demanat què i com ha acabat
+// **The log of the queue** (0.197.7, the owner: *«I want logs when wifi or ble turn on or off. I want to know which app has
+// put what in the request queue. I want to know when the request is resolved»*): three questions and three lines, all with the same
+// prefix and with the name of the job, so that a `log` explains on its own who turned the radio on, who asked for what and how it ended
 // (docs/30, docs/50, docs/75).
 //
-// **I el que mai no s'hi escriu és l'adreça**: `kReqHttp` porta `appid=` a `url` quan la petició és d'una app que parla amb un
-// servei amb clau, i una línia de registre és una línia que algú llegeix després (docs/50, docs/70).
+// **And what is never written there is the address**: `kReqHttp` carries `appid=` in `url` when the request is from an app that talks to a
+// service with a key, and a line in the log is a line somebody reads later (docs/50, docs/70).
 const char* kind_name(RequestKind kind) {
   switch (kind) {
     case kReqConnect:
@@ -104,7 +104,7 @@ const char* kind_name(RequestKind kind) {
   }
 }
 
-// **Qui demana**: l'app que hi ha al davant, o el prompt. Una feina del sistema que no ve de cap app —l'NTP de l'arrencada, per
+// **Who asks**: the app in front, or the prompt. A system job that does not come from any app —the NTP of the boot, for
 // posar un cas— diu «the system».
 const char* who_is_asking() {
   const char* id = shell::app_id();
@@ -113,16 +113,16 @@ const char* who_is_asking() {
 }
 
 // ---------------------------------------------------------- the networks the board knows
-// **Una llista i no una xarxa** (0.200.47, l'amo: *«vull que es puguin guardar varies i que connecti a la primera que li
-// funcioni, la llista ha de tenir un "punter" que apunti a l'ultima que ha funcionat»*): the board keeps a handful of networks
-// and remembers **which one worked last**, i el punter és el que fa que la segona vegada no es comenci per la que no hi és.
+// **One list and not one network** (0.200.47, the owner: *«I want several to be saved and for it to connect to the first one that
+// works, the list has to have a "pointer" that points to the last one that worked»*): the board keeps a handful of networks
+// and remembers **which one worked last**, and the pointer is what keeps the second time from starting with the one that is not there.
 //
-// **A la NVS i no a un fitxer** (docs/70): és la mateixa caixa on el sistema ja desa la xarxa que té (`lunoknet/ssid`) i el
-// que `nvs` ensenya a una persona. Dues claus i prou: `list` amb les xarxes i `last` amb el nom de l'última que va anar.
+// **In the NVS and not in a file** (docs/70): it is the same box where the system already saves the network it has (`lunoknet/ssid`) and what
+// `nvs` shows a person. Two keys and that is it: `list` with the networks and `last` with the name of the last one that worked.
 //
-// **I el format és text d'una línia per xarxa** —`ssid`, un tabulador, la clau— perquè es pugui llegir amb `nvs` sense cap
-// eina. Un ssid amb un tabulador o un salt de línia no s'hi pot escriure: es refusa i es diu, que és millor que desar una
-// cosa que després es llegiria partida en dues (docs/50).
+// **And the format is text of one line per network** —`ssid`, a tab, the key— so that it can be read with `nvs` without any
+// tool. An ssid with a tab or a line break cannot be written there: it is refused and said, which is better than saving a
+// thing that would later be read split in two (docs/50).
 const uint8_t kNetworksMost = 8;
 const char kListNamespace[] = "lunoknet";
 const char kListKey[] = "list";
@@ -232,7 +232,7 @@ int8_t find_net(const char* ssid) {
   return -1;
 }
 
-// **Una xarxa que no es pot escriure es diu i no es desa** (docs/50): a tab or a line break in an SSID would come back as two
+// **A network that cannot be written is said and not saved** (docs/50): a tab or a line break in an SSID would come back as two
 // networks the next boot, and a name that changes its meaning is worse than a name that was refused.
 bool a_name_that_fits(const char* ssid) {
   if (ssid == nullptr || ssid[0] == '\0') return false;
@@ -253,8 +253,8 @@ const uint32_t kNetUrlCap = 192;
 // board has and not in the PC's (docs/75).
 const uint32_t kSinkPathCap = 96;
 
-// **La ranura del certificat esperat** (1.1.7, docs/47): una pàgina és d'una en una, i el que aquesta porta no ho ha de portar
-// cada node de la cua (docs/75).
+// **The slot for the expected certificate** (1.1.7, docs/47): a page is one at a time, and what this one carries must not be carried by
+// every node of the queue (docs/75).
 const size_t kNetCertCap = 1024;
 char g_cert_pem[kNetCertCap] = {0};
 
@@ -274,12 +274,12 @@ struct Request {
   char sink_rel[kSinkPathCap] = {0};
   hal::ProvTransport transport = hal::ProvTransport::kBle;
   uint32_t timeout_ms = 0;
-  // **Un POST i no un GET** (0.199.3): the orders of a media server are a verb with no body, and this is the flag that
+  // **A POST and not a GET** (0.199.3): the orders of a media server are a verb with no body, and this is the flag that
   // carries it down to the client of the board (docs/30).
   bool post = false;
-  // **El xifrat sense validar l'origen és d'aquesta petició i de cap més** (1.2.5): viatja dins la feina, no en un global, o sigui
-  // que una pàgina que demana `insecure` no pot fer que la següent —la meteo, el mapa, un tuit— es connecti a cegues. És el que
-  // pregunta l'amo amb tot el dret: *«uses https però ignorant l'autofirmat només en aquesta petició?»* (docs/30, docs/47).
+  // **The encryption without validating the origin belongs to this request and to no other** (1.2.5): it travels inside the job, not in a global, that is
+  // a page that asks for `insecure` cannot make the next one —the weather, the map, a tweet— connect blindly. It is what
+  // the owner asks with every right: *«you use https but ignoring the self-signed only in this request?»* (docs/30, docs/47).
   bool insecure = false;
   // Who is waiting for the answer: the shell's callback, or `nullptr` when it is
   // an app and the answer is a promise. They cannot both be waiting, because a
@@ -294,11 +294,11 @@ struct Request {
   bool on_the_network = false;
 };
 
-// **La cua és una llista de blocs i no vuit llocs fixos** (0.197.0, l'amo: *«que la cua sigui dinàmica a PSRAM»*): vuit llocs de mig
-// quilobyte demanats a l'arrencada per a una cua que en la pràctica en porta una —`push` refusa mentre una altra corre, perquè una promesa
-// de Lua només té un lloc on arribar—, o sigui que el que es pagava era un bloc de quatre kilobytes per a una feina. Ara cada feina
-// demana el seu tros quan arriba i el torna quan s'ha contestat, i el sostre és la memòria (amb un número de seguretat, perquè una app
-// no pugui omplir la PSRAM de peticions) (docs/30, docs/75).
+// **The queue is a list of blocks and not eight fixed places** (0.197.0, the owner: *«make the queue dynamic in PSRAM»*): eight places of half
+// a kilobyte asked for at boot for a queue that in practice carries one —`push` refuses while another one runs, because a promise
+// of Lua has only one place to arrive—, that is, what was paid for was a block of four kilobytes for a job. Now every job
+// asks for its piece when it arrives and gives it back when it has been answered, and the ceiling is the memory (with a safety number, so that an app
+// cannot fill the PSRAM with requests) (docs/30, docs/75).
 const uint8_t kQueueMost = 16;
 
 struct Queued {
@@ -306,41 +306,41 @@ struct Queued {
   Request request;
 };
 
-// **Un bloc d'aquesta porta no arriba a zero** i la `.bss` sí, o sigui que cada node es construeix al seu bloc amb placement new i no
-// amb un `memset`: `Request` té valors de sèrie i el compilador té raó a refusar l'escombrat (docs/30, docs/75).
+// **A block of this port does not arrive at zero** and the `.bss` does, that is each node is built in its block with placement new and not
+// with a `memset`: `Request` has default values and the compiler is right to refuse the sweep (docs/30, docs/75).
 Queued* g_front = nullptr;
 Queued* g_back = nullptr;
 uint8_t g_count = 0;
 
-// **Els tres segons de marge** (0.197.0, l'amo: *«Espera uns 3 de marge, si no reb mes tasques, tanca la wifi»*): la finestra era al
-// disseny del primer dia i el codi tancava la ràdio **al primer torn buit**, que és el que li va fer veure que `wifi connect` es
-// desconnectava «quasi inmediatament». Ara es tanca quan fa tres segons que no hi ha feina, i no abans (docs/30, docs/75).
+// **The three seconds of margin** (0.197.0, the owner: *«wait some 3 of margin, if it receives no more tasks, close the wifi»*): the window was in the
+// design of the first day and the code closed the radio **on the first empty turn**, which is what made him see that `wifi connect` was
+// disconnecting «almost immediately». Now it closes when there have been three seconds with no work, and not before (docs/30, docs/75).
 int64_t g_quiet_ms = 3000;
 // When the last job was answered, or -1 while there is work (or the radio is somebody else's).
 int64_t g_empty_at_ms = -1;
-// **Els intents d'associació** (0.197.0, l'amo: *«Si l'ultima va fallat no es cancela, es reintenta 3 cops i si no llavors es tira
-// enrere»*): three tries before the answer is that there is no network, dins del termini de la feina —no tres terminis—, i prou.
+// **The association attempts** (0.197.0, the owner: *«If the last one failed it is not cancelled, it retries 3 times and if not then it goes
+// back»*): three tries before the answer is that there is no network, inside the deadline of the job —not three deadlines—, and that is it.
 const uint8_t kAttempts = 3;
 uint8_t g_attempts = 0;
 
-// **La volta per la llista de xarxes** (0.200.47): l'estat viu aquí perquè `finish` —que és qui la tanca— és molt més amunt que
-// el codi que la fa anar. Són quatre números i un parell de noms, i cap d'ells sobreviu a la petició (docs/30, docs/50).
+// **The round over the list of networks** (0.200.47): the state lives here because `finish` —which is the one that closes it— is far above
+// the code that makes it run. They are four numbers and a pair of names, and none of them survives the request (docs/30, docs/50).
 int8_t g_round_at = -1;     // the network being tried
 uint8_t g_round_seen = 0;   // how many of them this round has already asked the radio for
 bool g_round_open = false;  // the request that is running is a round of networks
-// The pair of the attempt in hand: `poll` looks at the state three turns later, o sigui que no pot viure a la pila de qui la
-// va començar (docs/30, docs/75).
+// The pair of the attempt in hand: `poll` looks at the state three turns later, that is it cannot live on the stack of the one that
+// began it (docs/30, docs/75).
 char g_round_ssid[33];
 char g_round_pass[65];
 Request g_current;               // the one that is running
-// **Aquest és el flag de les feines i no el commutador** (0.190.221): diu que aquest nucli va encendre la ràdio per fer una cosa i que encara
-// no l'ha deixada anar, i `poll` la tanca quan la cua és buida. El commutador de la persona és una altra cosa i viu a `kernel::net::radio_on/
-// off/is_on` i a `cfg/wifi` (docs/30, docs/50).
+// **This is the flag of the jobs and not the switch** (0.190.221): it says that this kernel turned the radio on to do something and that it has not
+// let it go yet, and `poll` closes it when the queue is empty. The switch of the person is another thing and lives in `kernel::net::radio_on/
+// off/is_on` and in `cfg/wifi` (docs/30, docs/50).
 bool g_radio_on = false;         // the radio was used and has not been switched off
-// **Si la ràdio la va encendre una persona** (0.200.15): `radio_on()` és el commutador de debò —el del prompt i el de la targeta— i no
-// escrivia enlloc, o sigui que la finestra de quietud el tornava a tancar quan la cua quedava buida i la ràdio que una persona havia
-// demanat s'apagava tota sola. `cfg::wifi_on()` no serveix per a això: la paraula la posa `cfg::set_wifi_on`, que és un altre camí, i
-// el que aquest fitxer ha de recordar és **qui la va demanar** (docs/30, docs/50).
+// **If a person turned the radio on** (0.200.15): `radio_on()` is the real switch —the one of the prompt and the one of the card— and it did not
+// write anywhere, that is the quiet window closed it again when the queue became empty and the radio that a person had
+// asked for switched itself off. `cfg::wifi_on()` is no use for this: the word is put by `cfg::set_wifi_on`, which is another path, and
+// what this file has to remember is **who asked for it** (docs/30, docs/50).
 bool g_asked_by_a_person = false;
 Done g_pending_done = nullptr;   // the waiter of the next request the shell pushes
 
@@ -356,7 +356,7 @@ uint32_t g_http_body_len = 0;
 // the queue lives in the board's RAM (docs/30, docs/75).
 bool g_http_saved = false;
 char g_http_saved_path[kSinkPathCap] = {0};
-// **El que la placa ha dit de la pàgina que no ha arribat** (0.200.62): the driver answers `E_IO` and knows
+// **What the board said about the page that did not arrive** (0.200.62): the driver answers `E_IO` and knows
 // whether the volume was full, refused the file or stopped in the middle; this is that sentence on its way to
 // the app's error table (docs/30, docs/70, docs/75).
 char g_http_note[128] = {0};
@@ -379,8 +379,8 @@ const int64_t kProvConnectMs = 20000;
 int64_t g_started_ms = 0;
 
 void finish(bool up, const char* code, int32_t count = -1) {
-  // **Una volta no sobreviu a la seva petició** (0.200.47): the next request that asks for the network has to start its own
-  // round, i una ronda oberta d'una feina que ja s'ha contestat faria que la propera connexió es mirés les xarxes d'una altra.
+  // **A round does not survive its request** (0.200.47): the next request that asks for the network has to start its own
+  // round, and an open round of a job that has already been answered would make the next connection look at the networks of another one.
   g_round_open = false;
   // A request that needs the network has two steps: get on it, then do the work.
   // This is the end of the first one, so the second begins here and the answer is
@@ -402,13 +402,13 @@ void finish(bool up, const char* code, int32_t count = -1) {
 
   const Done waiter = g_current.done;
   const RequestKind kind = g_current.kind;
-  // **I quan es resol** (0.197.7): the answer, its code and how long it took —the three numbers that tell a slow line from a
+  // **And when it is resolved** (0.197.7): the answer, its code and how long it took —the three numbers that tell a slow line from a
   // refusal without reading anything else— (docs/30, docs/75).
   log_printf(pal::kLogInfo, "NET", "%s answered %s%s%s in %d ms (%d left)", kind_name(kind), up ? "yes" : "no",
              (code != nullptr) ? ": " : "", (code != nullptr) ? code : "",
              static_cast<int>((g_started_ms > 0) ? (now_ms() - g_started_ms) : 0), static_cast<int>(g_count));
-  // **I si no queda res a la cua, la finestra dels tres segons comença aquí** (0.197.0): what closes the radio is not the end of a job but
-  // three seconds without another one, o sigui que dues feines seguides paguen una sola associació (docs/30, docs/75).
+  // **And if nothing is left in the queue, the window of the three seconds begins here** (0.197.0): what closes the radio is not the end of a job but
+  // three seconds without another one, that is two jobs in a row pay a single association (docs/30, docs/75).
   if (g_count == 0) g_empty_at_ms = now_ms();
   g_phase = kIdle;
   // Done with the radio: the light goes back to what it was saying before
@@ -457,8 +457,8 @@ uint32_t features() {
   if ((g_caps & static_cast<uint32_t>(hal::kCapHttp)) != 0) {
     bits |= luabind::kNetHttp | luabind::kNetTls;
   }
-  // **I el que aquest build pot escoltar i anunciar** (1.1.0, docs/47): no és una capacitat del maquinari sinó del build, i per
-  // això es pregunta a les taules que el nucli ha instal·lat i no a la taula del HAL.
+  // **And what this build can listen for and announce** (1.1.0, docs/47): it is not a capability of the hardware but of the build, and that is
+  // why it is asked to the tables the kernel has installed and not to the table of the HAL.
   if (luabind::offers("web")) bits |= luabind::kNetWeb;
   if (luabind::offers("mdns")) bits |= luabind::kNetMdns;
   return bits;
@@ -496,10 +496,10 @@ void build_payload(const char* pop, const char* service, hal::ProvTransport tran
 // a symbol of version 20 would take from a board with 320 KB (docs/75).
 const uint32_t kQrSide = 45;
 
-// **Els 2 025 bytes del símbol es demanen quan es dibuixa i es tornen en acabar** (0.190.202, l'amo: *«busca coses allotjades
-// estàticament i fes-les dinàmiques, passa a psram tot el que puguis»*). Era una taula fixa a la `.bss` d'una placa de 320 KB per a
-// una funció que s'ha cridat una vegada a la vida —quan el provisioning ensenya el codi—, o sigui que el que es paga sempre és el que
-// no es fa servir mai. La porta és la de sempre, `pal::extra_memory()`, que dona PSRAM quan la placa en té i la memòria de casa quan no.
+// **The 2 025 bytes of the symbol are asked for when it is drawn and given back at the end** (0.190.202, the owner: *«look for things kept
+// statically and make them dynamic, move to psram everything you can»*). It was a fixed table in the `.bss` of a board of 320 KB for
+// a function that has been called once in its life —when provisioning shows the code—, that is what is always paid for is what
+// is never used. The door is the usual one, `pal::extra_memory()`, which gives PSRAM when the board has it and the memory at home when not.
 void print_qr(const char* payload) {
   pal::IConsole* console = serial::console();
   if (console == nullptr) return;
@@ -581,8 +581,8 @@ bool begin_provision(const Request& request) {
   char service[32];
   service[0] = '\0';
   g_deadline_ms = now_ms() + static_cast<int64_t>(request.timeout_ms);
-  // **Tenir xarxa és tenir la llista plena** (0.200.47): la provisió d'un telèfon ja no és l'única porta que deixa una xarxa
-  // desada, o sigui que la pregunta és si el sistema en coneix cap i no si el driver en té una de sola (docs/50).
+  // **To have a network is to have the list full** (0.200.47): the provisioning of a phone is no longer the only door that leaves a network
+  // saved, that is the question is whether the system knows any and not whether the driver has a single one (docs/50).
   if (network_count() > 0 || g_net->prov_provisioned()) {
     if (network_count() > 0) return begin_a_round(-1);
     if (!g_net->wifi_start_stored()) {
@@ -629,7 +629,7 @@ void stop_all() {
   const Phase was = g_phase;
   g_phase = kIdle;
   g_deadline_ms = 0;
-  // **I el que esperava, tornat** (0.197.0): a queue that is dropped is every block of the list given back to the extra memory.
+  // **And what was waiting, given back** (0.197.0): a queue that is dropped is every block of the list given back to the extra memory.
   while (g_front != nullptr) {
     Queued* node = g_front;
     g_front = node->next;
@@ -674,8 +674,8 @@ bool is_provisioned() {
 
 // Forgetting is a request like the rest, but it has nothing to wait for: it is
 // done the moment it starts (docs/30).
-// **I ara pot ser una xarxa o totes** (0.200.47): with a name it goes out of the list and the radio keeps whatever else there
-// is; without one it is the old `wifi forget`, que buida la llista i la còpia que el driver té a la flash (docs/50).
+// **And now it can be one network or all of them** (0.200.47): with a name it goes out of the list and the radio keeps whatever else there
+// is; without one it is the old `wifi forget`, which empties the list and the copy the driver has in the flash (docs/50).
 void begin_forget(const char* ssid) {
   if (ssid != nullptr && ssid[0] != '\0') {
     const bool gone = network_forget(ssid);
@@ -716,7 +716,7 @@ bool push(const Request& request) {
   ++g_count;
   log_printf(pal::kLogInfo, "NET", "%s asks for %s: %d in the queue", who_is_asking(), kind_name(request.kind),
              static_cast<int>(g_count));
-  // **La finestra es cancel·la quan arriba feina** (0.197.0): a job that lands inside the three seconds is a radio that does not have to
+  // **The window is cancelled when work arrives** (0.197.0): a job that lands inside the three seconds is a radio that does not have to
   // be closed and opened again (docs/75).
   g_empty_at_ms = -1;
   // It begins now and not in the next turn: a caller that asks how the radio is
@@ -761,13 +761,13 @@ uint8_t request_meter(uint8_t kind) {
 }
 
 // ---------------------------------------------------------------- the round of networks
-// **Una volta sencera i prou** (0.200.47, l'amo: *«que connecti a la primera que li funcioni ... Una llista circular, que es
-// recorre un sol cop a cada intent ... Si es proven totes i no troba cap es deixa d'intentar»*): the round starts at the
+// **One whole round and that is it** (0.200.47, the owner: *«make it connect to the first one that works for it ... A circular list, that is
+// gone over a single time on each attempt ... If they are all tried and it finds none it stops trying»*): the round starts at the
 // network that worked last, tries each one **once**, stops at the first that comes up, and gives up when it has been all the
-// way round. El punter es mou quan una contesta, i és l'única memòria que cal —no hi ha comptador de vegades ni de temps—.
+// way round. The pointer moves when one answers, and it is the only memory needed —there is no counter of times or of time—.
 
-// **El següent de la rotllana**, i prou: it is the one place that decides which network is asked for, the first one included —
-// `g_round_at` starts one place *before* the one the round has to begin at, i la resta és el mateix camí (docs/50).
+// **The next one of the circle**, and that is it: it is the one place that decides which network is asked for, the first one included —
+// `g_round_at` starts one place *before* the one the round has to begin at, and the rest is the same path (docs/50).
 bool ask_the_next() {
   while (g_round_seen < g_nets_count) {
     const int8_t at = static_cast<int8_t>((g_round_at + 1) % g_nets_count);
@@ -777,8 +777,8 @@ bool ask_the_next() {
     snprintf(g_round_pass, sizeof(g_round_pass), "%s", g_nets[at].pass);
     log_printf(pal::kLogInfo, "NET", "trying %s (%u of %u)", g_round_ssid, static_cast<unsigned>(g_round_seen),
                static_cast<unsigned>(g_nets_count));
-    // **La ràdio que diu que no de seguida no gasta el torn de ningú**: es passa a la següent xarxa, i la volta s'acaba quan
-    // s'han demanat totes les que hi ha (docs/50).
+    // **The radio that says no at once does not waste anybody's turn**: it moves on to the next network, and the round ends when
+    // all the ones there are have been asked for (docs/50).
     if (!g_net->wifi_start(g_round_ssid, g_round_pass)) continue;
     g_deadline_ms = now_ms() + g_current.timeout_ms;
     g_phase = kConnecting;
@@ -787,9 +787,9 @@ bool ask_the_next() {
   return false;
 }
 
-// **El parell que la ràdio té també és una xarxa del sistema** (0.200.48): a network that came in by provisioning lives in the
-// driver's copy and nowhere else, o sigui que el primer cop que el sistema el necessita el passa a la llista i a partir d'aquí
-// tot és u —una sola llista, un sol punter i `wifi forget` que esborra el que es veu (docs/50).
+// **The pair the radio has is also a network of the system** (0.200.48): a network that came in by provisioning lives in the
+// driver's copy and nowhere else, that is the first time the system needs it it moves it to the list and from there on
+// everything is one —a single list, a single pointer and `wifi forget` that erases what is seen (docs/50).
 int8_t take_the_driver_pair() {
   if (g_net == nullptr) return -1;
   char who[33] = {0};
@@ -800,18 +800,18 @@ int8_t take_the_driver_pair() {
   return at;
 }
 
-// **On comença la volta**: al punter, o a la xarxa que una persona ha dit. `from` és -1 per al punter (docs/50).
+// **Where the round begins**: at the pointer, or at the network a person has named. `from` is -1 for the pointer (docs/50).
 bool begin_a_round(int8_t from) {
   load_nets();
-  // **Una llista buida i una xarxa al driver és una xarxa que encara no s'ha escrit**: és el cas d'una placa que acaba de rebre
-  // el parell d'un telèfon, i el que fa el sistema és prendre'l abans de decidir que no en té cap (docs/50).
+  // **An empty list and a network in the driver is a network that has not been written yet**: it is the case of a board that has just received
+  // the pair of a phone, and what the system does is take it before deciding that it has none (docs/50).
   if (g_nets_count == 0) {
     const int8_t taken = take_the_driver_pair();
     if (taken >= 0 && from < 0) from = taken;
   }
   if (g_nets_count == 0) {
-    // **Una placa que només té la xarxa d'un telèfon segueix connectant** (0.200.47): a network that came in by provisioning
-    // lives in the radio's own copy and not in the list, o sigui que la volta d'una llista buida és la porta de sempre. Without
+    // **A board that only has the network of a phone keeps connecting** (0.200.47): a network that came in by provisioning
+    // lives in the radio's own copy and not in the list, that is the round of an empty list is the usual door. Without
     // this, a board set up with a phone and a reboot could not be connected any more (docs/50).
     if (!g_net->wifi_start_stored()) return false;
     g_phase = kConnecting;
@@ -839,16 +839,16 @@ bool advance_the_round() {
 
 bool begin(Request& request) {
   meter::Scope scope(request_meter(request.kind));
-  // **El tallafoc de la ràdio** (1.0.16, l'amo: *«Aquests botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»*):
-  // with the key of the panel off no job of any page raises the radio —not a scan, not a download, not the hour—, perquè el commutador
-  // sigui de debò el que diu. El refús té nom propi (`E_NORADIO`) perquè una pàgina pugui dir «obre el Wi-Fi» en lloc de «la ràdio no
-  // respon», que és el que es llegia quan la ràdio estava bé i el que faltava era el permís (docs/30, docs/50).
+  // **The firewall of the radio** (1.0.16, the owner: *«These buttons are firewalls, if these are not ON, no app can use the services»*):
+  // with the key of the panel off no job of any page raises the radio —not a scan, not a download, not the hour—, because the switch
+  // must really be what it says. The refusal has a name of its own (`E_NORADIO`) so that a page can say «open the Wi-Fi» instead of «the radio does not
+  // answer», which is what was read when the radio was fine and what was missing was the permission (docs/30, docs/50).
   if (!cfg::wifi_on()) {
     log_printf(pal::kLogInfo, "NET", "the wifi key of the panel is off, and nothing of the radio may work");
     g_refuse = "E_NORADIO";
     return false;
   }
-  // **La ràdio s'aixeca i es diu per qui** (0.197.7): the first line a person needs when the board "does nothing" is whether the
+  // **The radio goes up and it is said for whom** (0.197.7): the first line a person needs when the board "does nothing" is whether the
   // radio was brought up at all and on whose behalf (docs/30, docs/50).
   if (!g_radio_on) {
     log_printf(pal::kLogInfo, "NET", "the radio goes up for %s (%s)", kind_name(request.kind), who_is_asking());
@@ -864,8 +864,8 @@ bool begin(Request& request) {
   // busy (measured on the PC, 31/10).
   if (request.needs_network && !request.on_the_network) {
     if (!is_up()) {
-      // **Una feina que vol la xarxa també fa la volta** (0.200.47): abans demanava la xarxa desada al driver i prou, o sigui
-      // que una baixada es quedava sense xarxa si la que hi havia no era la bona. La volta és la mateixa per a tothom
+      // **A job that wants the network also goes round the round** (0.200.47): before it asked for the network stored in the driver and that was it, that is
+      // a download was left with no network if the one there was not the good one. The round is the same for everybody
       // (docs/30, docs/50).
       if (!begin_a_round(-1)) {
         // No stored network to get on with, so this task cannot be done at all.
@@ -882,7 +882,7 @@ bool begin(Request& request) {
       g_phase = kConnecting;
       return true;
     case kReqConnectStored: {
-      // **`wifi connect <ssid>` comença la volta per aquella** i `wifi connect` pel punter (docs/30, docs/50).
+      // **`wifi connect <ssid>` begins the round for that one** and `wifi connect` for the pointer (docs/30, docs/50).
       int8_t from = -1;
       if (request.ssid[0] != '\0') {
         load_nets();
@@ -895,8 +895,8 @@ bool begin(Request& request) {
       return begin_a_round(from);
     }
     case kReqAdd: {
-      // **Desar-la i provar-la és la mateixa comanda**, i la volta comença per la que s'acaba de donar: si funciona, el punter
-      // hi va i la propera vegada es comença per ella; si no, la resta de la llista té la seva oportunitat (docs/30, docs/50).
+      // **Saving it and trying it is the same command**, and the round begins with the one just given: if it works, the pointer
+      // goes there and the next time it is begun with it; if not, the rest of the list has its chance (docs/30, docs/50).
       const int8_t at = network_add(request.ssid, request.pass);
       if (at < 0) {
         g_refuse = "E_INVAL";
@@ -947,8 +947,8 @@ void start_next() {
     g_front = node->next;
     if (g_front == nullptr) g_back = nullptr;
     --g_count;
-    // **El bloc de la feina es torna de seguida**: el que corre és la còpia de `g_current`, o sigui que la cua només té viu el que encara no
-    // ha començat (docs/75).
+    // **The block of the job is given back at once**: what runs is the copy of `g_current`, that is the queue only holds alive what has not
+    // begun yet (docs/75).
     pal::extra_memory().release(node);
     g_attempts = 0;
     g_empty_at_ms = -1;
@@ -984,7 +984,7 @@ bool network_at(uint8_t index, char* ssid, size_t cap) {
   return network_at(index, ssid, cap, nullptr, 0);
 }
 
-// **Les dues meitats d'una xarxa** (0.200.49): la clau és un camp com el nom, i el que les llista les ha de poder dir totes dues.
+// **The two halves of a network** (0.200.49): the key is a field like the name, and the one that lists them has to be able to say both.
 bool network_at(uint8_t index, char* ssid, size_t cap, char* pass, size_t pass_cap) {
   load_nets();
   if (ssid == nullptr || cap == 0 || index >= g_nets_count) return false;
@@ -998,9 +998,9 @@ int8_t network_last() {
   return g_nets_last;
 }
 
-// **Desar una xarxa no esborra les altres** (0.200.47): the name is the key, o sigui that adding one that is already there
-// changes its passphrase and nothing else. **I la llista és rodona**: quan és plena, la que marxa és la més vella que no sigui
-// la que va anar bé, perquè la que funciona no es perd mai per donar lloc a una de nova (docs/50).
+// **Saving a network does not erase the others** (0.200.47): the name is the key, that is adding one that is already there
+// changes its passphrase and nothing else. **And the list is round**: when it is full, the one that leaves is the oldest that is not
+// the one that worked, because the one that works is never lost to give room to a new one (docs/50).
 int8_t network_add(const char* ssid, const char* pass) {
   load_nets();
   if (!a_name_that_fits(ssid)) return -1;
@@ -1033,7 +1033,7 @@ void network_worked(const char* ssid) {
   }
 }
 
-// **Una xarxa, o totes** (docs/30): a name forgets that one and the pointer moves to another if it was the one; no name forgets
+// **One network, or all of them** (docs/30): a name forgets that one and the pointer moves to another if it was the one; no name forgets
 // the list and the radio's own copy of it, which is what `wifi forget` has always done.
 bool network_forget(const char* ssid) {
   load_nets();
@@ -1126,7 +1126,7 @@ bool ntp(const char* server, uint32_t timeout_ms) {
 // (docs/30, docs/75).
 bool page_pending() {
   if (g_phase != kIdle && g_current.kind == kReqHttp) return true;
-  // **I les que esperen a la llista** (0.197.0): the queue is a list of blocks now, so the walk is the list and not eight indices.
+  // **And the ones waiting in the list** (0.197.0): the queue is a list of blocks now, so the walk is the list and not eight indices.
   for (const Queued* node = g_front; node != nullptr; node = node->next) {
     if (node->request.kind == kReqHttp) return true;
   }
@@ -1151,9 +1151,9 @@ luabind::NetRefuse http_request(const char* url, uint32_t max_bytes, const char*
   if (url == nullptr || url[0] == '\0') return luabind::NetRefuse::kInval;
   if (max_bytes == 0 && spill_path == nullptr) return luabind::NetRefuse::kInval;
   if (strlen(url) >= kNetUrlCap) return luabind::NetRefuse::kTooBig;
-  // **El certificat esperat viu en una ranura i no a la cua** (1.1.7, docs/47): les pàgines són d'una en una —una altra es
-  // refusa amb `E_BUSY` unes línies més avall—, o sigui que n'hi ha prou amb un, i mil bytes per node de cua serien mil bytes
-  // per a cada petició que no els vol (docs/75). El que no hi cap es diu i no es talla: mig certificat no verifica res.
+  // **The expected certificate lives in a slot and not in the queue** (1.1.7, docs/47): the pages are one at a time —another one is
+  // refused with `E_BUSY` a few lines below—, that is one is enough, and a thousand bytes per queue node would be a thousand bytes
+  // for every request that does not want them (docs/75). What does not fit is said and not cut: half a certificate verifies nothing.
   if (cert_pem != nullptr && strlen(cert_pem) >= kNetCertCap) return luabind::NetRefuse::kTooBig;
   hal::IStorage* storage = nullptr;
   char rel[kSinkPathCap] = {0};
@@ -1171,9 +1171,9 @@ luabind::NetRefuse http_request(const char* url, uint32_t max_bytes, const char*
     if (!write_allowed(place, person, fs_err)) return luabind::NetRefuse::kInval;
     if (!app_make_way(place)) return luabind::NetRefuse::kNoVolume;
   }
-  // **Qui té la ràdio es diu a la línia** (0.200.60): `E_BUSY` sol no diu si la ràdio és fent una volta de connexió, una
-  // exploració o una altra pàgina, i la línia d'aquell moment és el que l'amo necessita per saber per què la seva app no
-  // baixa res (docs/30, docs/50).
+  // **Who has the radio is said on the line** (0.200.60): `E_BUSY` alone does not say whether the radio is doing a round of connection, a
+  // scan or another page, and the line of that moment is what the owner needs to know why his app does not
+  // download anything (docs/30, docs/50).
   if (page_pending()) {
     log_printf(pal::kLogWarn, "NET", "a page was refused: %s", busy_with());
     return luabind::NetRefuse::kBusy;
@@ -1202,7 +1202,7 @@ luabind::NetRefuse http_get(const char* url, uint32_t max_bytes, uint32_t timeou
   return http_request(url, max_bytes, nullptr, timeout_ms, true, false, cert_pem, insecure);
 }
 
-// El prompt tampoc no en té, de certificat (docs/30).
+// The prompt has no certificate either (docs/30).
 luabind::NetRefuse http_get(const char* url, uint32_t max_bytes, uint32_t timeout_ms) {
   return http_get(url, max_bytes, timeout_ms, nullptr, false);
 }
@@ -1222,14 +1222,14 @@ luabind::NetRefuse http_download(const char* url, const char* path, uint32_t tim
   return http_request(url, 0, path, timeout_ms, true, false, cert_pem, insecure);
 }
 
-// La comanda del prompt no fixa cap certificat i no n'ha de saber res: les autoritats del build, com sempre (docs/30).
+// The command of the prompt fixes no certificate and has to know nothing about it: the authorities of the build, as always (docs/30).
 luabind::NetRefuse http_download(const char* url, const char* path, uint32_t timeout_ms) {
   return http_download(url, path, timeout_ms, nullptr, false);
 }
 
-// **Una ordre, que és un POST sense cos** (0.199.3, l'amo, amb el `405` de Jellyfin al registre: *«This system cannot POST:
-// the command did not go»*): el mateix camí que una pàgina, amb el verb canviat i una mica de cos per rebre el codi —una
-// ordre contesta `204` i el que importa és el número— (docs/30).
+// **One order, which is a POST with no body** (0.199.3, the owner, with the `405` of Jellyfin in the log: *«This system cannot POST:
+// the command did not go»*): the same path as a page, with the verb changed and a bit of body to receive the code —an
+// order answers `204` and what matters is the number— (docs/30).
 luabind::NetRefuse http_post(const char* url, uint32_t timeout_ms, bool person) {
   return http_request(url, 512, nullptr, timeout_ms, person, true, nullptr, false);
 }
@@ -1241,8 +1241,8 @@ luabind::NetRefuse download_from_app(const char* url, const char* path, uint32_t
   return http_request(url, 0, path, timeout_ms, false, false, cert_pem, insecure);
 }
 
-// **I l'ordre d'una app** (0.199.3): the same POST, asked by the interpreter, o sigui que el que hi respon és la promesa de
-// l'app i no la consola de ningú (docs/30).
+// **And the order of an app** (0.199.3): the same POST, asked by the interpreter, that is what answers it is the promise of
+// the app and not anybody's console (docs/30).
 luabind::NetRefuse http_post_app(const char* url, uint32_t timeout_ms) {
   return http_post(url, timeout_ms, false);
 }
@@ -1288,9 +1288,9 @@ void boot(hal::IPlatform& platform) {
   g_caps = platform.caps().bits;
   g_phase = kIdle;
   g_deadline_ms = 0;
-  // **La llista es torna a llegir d'aquesta placa** (0.200.47): the store is read once and kept, i un kernel que torna a
-  // arrencar sobre el mateix objecte —les proves— heretaria la llista del run anterior, que és el que fa que una prova digui
-  // el que va dir la de davant (docs/50, docs/85).
+  // **The list is read again from this board** (0.200.47): the store is read once and kept, and a kernel that starts
+  // again over the same object —the tests— would inherit the list of the previous run, which is what makes a test say
+  // what the one before said (docs/50, docs/85).
   g_nets_loaded = false;
   g_nets_count = 0;
   g_nets_last = -1;
@@ -1308,8 +1308,8 @@ void boot(hal::IPlatform& platform) {
   ops.stored_ssid = &stored_ssid;
   ops.scan_record = &scan_record;
   ops.forget = &forget;
-  // **La llista, per a l'app del wifi** (0.200.56): the names it shows and the one that worked last, i el que en treu una de la llista i
-  // de la còpia del driver (`forget_named`, que és el camí del `wifi forget <nom>`) (docs/30, docs/50).
+  // **The list, for the wifi app** (0.200.56): the names it shows and the one that worked last, and what takes one out of the list and
+  // out of the driver's copy (`forget_named`, which is the path of `wifi forget <name>`) (docs/30, docs/50).
   ops.known_count = &network_count;
   ops.known_at = &network_at;
   ops.known_last = &network_last;
@@ -1322,14 +1322,14 @@ void boot(hal::IPlatform& platform) {
   ops.disconnect = &drop;
   ops.state = &state_code;
   ops.features = &features;
-  // **On és la placa i amb quin senyal** (1.1.0, docs/47): el que la càmera publica quan l'mDNS no arriba.
+  // **Where the board is and with what signal** (1.1.0, docs/47): what the camera publishes when the mDNS does not arrive.
   ops.ip = &ip_address;
   ops.rssi = &signal;
   luabind::set_net_ops(ops);
 
-  // **I la ràdio, si la persona la va deixar encesa** (0.190.221): el commutador de la targeta desa la paraula a `cfg/wifi`, i això és el
-  // que la torna a engegar quan la placa arrenca —el mateix que fa `cfg bt` amb el teclat—. Si la ràdio no arrenca, la paraula no es queda
-  // dient una cosa que no és: el commutador torna a apagat i el registre diu per què (docs/30, docs/50).
+  // **And the radio, if the person left it on** (0.190.221): the switch of the card saves the word in `cfg/wifi`, and that is what
+  // turns it on again when the board boots —the same as `cfg bt` does with the keyboard—. If the radio does not come up, the word is not left
+  // saying something that is not true: the switch goes back to off and the log says why (docs/30, docs/50).
   if (cfg::wifi_on() && !radio_on()) {
     cfg::set_wifi_on(false);
     log_printf(pal::kLogWarn, "WIFI", "the radio was left on and it did not come up, so the switch is off again");
@@ -1359,32 +1359,32 @@ void cancel_public() { cancel(); }
 
 void stop() { stop_all(); }
 
-// **El commutador de la ràdio** (0.190.221): `stop_all` primer, perquè una feina que s'està fent sobre una ràdio que s'apaga és una feina
-// que es quedaria esperant una resposta que no arribarà (docs/30, docs/50).
+// **The switch of the radio** (0.190.221): `stop_all` first, because a job that is being done over a radio that is switched off is a job
+// that would be left waiting for an answer that will not come (docs/30, docs/50).
 bool radio_on() {
   if (g_net == nullptr) return false;
-  // **La clau del panell mana** (1.0.16): amb el tallafoc tancat la ràdio no s'aixeca ni a mà; qui obre la porta és `cfg::set_wifi_on`, que
-  // desa la paraula abans de cridar això (docs/30, docs/50).
+  // **The key of the panel rules** (1.0.16): with the firewall closed the radio does not come up even by hand; the one that opens the door is `cfg::set_wifi_on`, which
+  // saves the word before calling this (docs/30, docs/50).
   if (!cfg::wifi_on()) {
     log_printf(pal::kLogInfo, "NET", "the wifi key of the panel is off, and the radio stays down");
     return false;
   }
   const bool up = g_net->wifi_radio_on();
-  // **I la pregunta queda apuntada**: una ràdio que algú ha engegat a mà no és una ràdio que una feina va aixecar i pot tornar a
-  // deixar, i la finestra de quietud ho ha de saber (docs/30, docs/50).
+  // **And the question is written down**: a radio that somebody has turned on by hand is not a radio that a job brought up and may switch off
+  // again, and the quiet window has to know it (docs/30, docs/50).
   if (up) g_asked_by_a_person = true;
   if (up) {
     log_printf(pal::kLogInfo, "NET", "the switch: the radio is on");
   } else {
-    // **I el perquè, en el número del driver quan en té un** (0.197.0): the same reason that decides the three retries.
+    // **And the why, in the driver's number when it has one** (0.197.0): the same reason that decides the three retries.
     const int32_t why = g_net->wifi_last_reason();
     log_printf(pal::kLogWarn, "NET", "the switch: the radio did not come up%s (%s)",
                (why != 0) ? " because the driver said" : "", (why != 0) ? g_net->last_error() : "no reason given");
     if (why != 0) log_printf(pal::kLogWarn, "NET", "the driver's number is %d", static_cast<int>(why));
-    // **I si el que li faltava era la memòria, es demana un reinici en silenci** (0.200.70, l'amo: *«Si al encendre bluetooth o wifi el
-    // sistema es queda sense memoria ... Que es torni a intentar arrencar la radio dessitjada»*): el driver distingeix `ESP_ERR_NO_MEM`
-    // de qualsevol altre no, i aquest costat és el que pot reiniciar la placa —però no des d'aquí dins, que potser hi ha el torn d'una
-    // pàgina a mitges—, o sigui que el que es fa és deixar-ho dit al torn (docs/30, docs/50, docs/75).
+    // **And if what it was missing was memory, a silent restart is asked for** (0.200.70, the owner: *«If when turning on bluetooth or wifi the
+    // system is left with no memory ... Let the desired radio be started again»*): the driver tells `ESP_ERR_NO_MEM`
+    // from any other no, and this side is the one that can restart the board —but not from in here, because there may be the turn of a
+    // page half done—, that is what is done is to leave it said for the turn (docs/30, docs/50, docs/75).
     if (g_net->last_refusal_was_memory()) {
       power::ask_for_a_silent_restart(power::Radio::kWifi);
       log_printf(pal::kLogWarn, "NET", "what it was missing is memory: the board is asked to start again and try once more");
@@ -1413,7 +1413,7 @@ bool busy() { return g_phase != kIdle || g_count > 0; }
 void set_the_quiet_ms(uint32_t ms) { g_quiet_ms = static_cast<int64_t>(ms); }
 uint32_t the_quiet_ms() { return static_cast<uint32_t>(g_quiet_ms); }
 
-// **Les dues preguntes de la barra** (0.189.56): the hourglass is lit while the clock is being set from the network and the
+// **The two questions of the bar** (0.189.56): the hourglass is lit while the clock is being set from the network and the
 // Bluetooth rune while a provisioning is running over that radio. They are asked of the phase that is already there and not
 // of a second copy of it (docs/30, docs/50).
 bool syncing_clock() { return g_phase == kNtp; }
@@ -1452,21 +1452,21 @@ void poll() {
     return;
   }
   if (g_phase == kIdle) {
-    // **La ràdio es tanca tres segons després de l'última feina, i no al primer torn buit** (0.197.0, l'amo: *«Espera uns 3 de marge, si no
-    // reb mes tasques, tanca la wifi»*): the margin was in the design from the first day; el codi que hi havia tancava de seguida, i això
-    // és el que feia que `wifi connect` es desconnectés «quasi inmediatament».
+    // **The radio closes three seconds after the last job, and not on the first empty turn** (0.197.0, the owner: *«Wait some 3 of margin, if it receives no
+    // more tasks, close the wifi»*): the margin was in the design from the first day; the code that was there closed at once, and that
+    // is what made `wifi connect` disconnect «almost immediately».
     if (!g_radio_on || g_count > 0) {
       g_empty_at_ms = -1;
       return;
     }
-    // **I el commutador de la persona mana** (l'amo: *«si la wifi està ON perquè l'han activat manualment, fas la tasca i pares, sense
-    // tancar la wifi»*): a board that was asked to be on the network with `cfg wifi on` is not closed by a job ending —ni per la finestra,
-    // ni mai—, i el que fa el comando és la feina i prou (docs/30, docs/50).
+    // **And the switch of the person rules** (the owner: *«if the wifi is ON because they have turned it on by hand, you do the task and stop, without
+    // closing the wifi»*): a board that was asked to be on the network with `cfg wifi on` is not closed by a job ending —neither by the window,
+    // nor ever—, and what the command does is the job and that is it (docs/30, docs/50).
     //
-    // **I la pregunta és el commutador i no el maquinari** (0.197.8, l'amo: *«I la wifi no s'apaga!!!»*): això deia `radio_is_on()`,
-    // que és el HAL responent «la ràdio és encesa?» — i la ràdio és encesa precisament perquè l'hem aixecada nosaltres per fer la feina.
-    // O sigui que la resposta era sempre sí, el comptador es reiniciava a cada torn i **la ràdio no es tancava mai**. El que vol dir
-    // «l'ha encesa la persona» és la paraula que es desa a la targeta, no un estat que el nucli mateix ha provocat (docs/30, docs/50).
+    // **And the question is the switch and not the hardware** (0.197.8, the owner: *«And the wifi does not switch off!!!»*): that is what `radio_is_on()` said,
+    // which is the HAL answering «is the radio on?» — and the radio is on precisely because we have brought it up to do the job.
+    // That is the answer was always yes, the counter restarted on every turn and **the radio was never closed**. What
+    // «the person has turned it on» means is the word saved in the card, not a state that the kernel itself has caused (docs/30, docs/50).
     if (cfg::wifi_on() || g_asked_by_a_person) {
       g_empty_at_ms = -1;
       return;
@@ -1571,9 +1571,9 @@ void poll() {
       return;
     }
     if (prov == hal::ProvState::kDone) {
-      // **La clau del telèfon s'ha pogut llegir** (0.200.48, l'amo: *«no podem obtenir la clau durant l'aprovisionament?»*): the
-      // provisioning manager hands the pair to the driver and not to us, o sigui que es pregunta al driver i la xarxa entra a
-      // la llista com qualsevol altra —i la volta comença per ella, que és la que el telèfon acaba de donar (docs/50).
+      // **The key of the phone could be read** (0.200.48, the owner: *«can we not get the key during provisioning?»*): the
+      // provisioning manager hands the pair to the driver and not to us, that is it is asked to the driver and the network enters
+      // the list like any other —and the round begins with it, which is the one the phone has just given (docs/50).
       const int8_t taken = take_the_driver_pair();
       if (taken >= 0) {
         g_deadline_ms = now_ms() + kProvConnectMs;
@@ -1605,9 +1605,9 @@ void poll() {
 
   const hal::NetState state = g_net->wifi_state();
   if (state == hal::NetState::kUp) {
-    // **La que contesta és la que mana** (0.200.47): el punter es mou aquí i no quan es demana la connexió, perquè el que ha de
-    // recordar el sistema és la que va anar bé i no la que es va provar. I el driver en té la còpia, que és el que fa que
-    // `wifi_start_stored` —la porta de siempre— segueixi dient la veritat (docs/30, docs/50).
+    // **The one that answers is the one that rules** (0.200.47): the pointer moves here and not when the connection is asked for, because what the system
+    // has to remember is the one that worked and not the one that was tried. And the driver has the copy, which is what makes
+    // `wifi_start_stored` —the usual door— still tell the truth (docs/30, docs/50).
     if (g_round_open) {
       network_worked(g_round_ssid);
       char driver_ssid[33] = {0};
@@ -1620,17 +1620,17 @@ void poll() {
     return;
   }
   if (state == hal::NetState::kFailed) {
-    // **Un intent que falla es reintenta, i tres cops** (0.197.0, l'amo: *«Si l'ultima va fallat no es cancela, es reintenta 3 cops i si no
-    // llavors es tira enrere»*): a radio that did not associate is worth another try —l'AP pot haver trigat, o el canal pot haver
-    // canviat—, i `wifi_start_stored` torna a començar perquè la banda del xip ja ha marcat l'intent com a acabat.
+    // **An attempt that fails is retried, and three times** (0.197.0, the owner: *«If the last one failed it is not cancelled, it retries 3 times and if not
+    // then it goes back»*): a radio that did not associate is worth another try —the AP may have taken long, or the channel may have
+    // changed—, and `wifi_start_stored` begins again because the band of the chip has already marked the attempt as finished.
     //
-    // **El que no es reintenta és una contrasenya dolenta**: `15` és `AUTH_FAIL` i `204` un handshake que no acaba, i tres cops el mateix
-    // número són quaranta segons d'espera per a una resposta que ja se sap. El que sí: `201` (`NO_AP_FOUND`) pot ser un encaminador que
-    // tot just s'encén, i per això es prova (docs/30, docs/50).
+    // **What is not retried is a bad password**: `15` is `AUTH_FAIL` and `204` a handshake that does not end, and three times the same
+    // number are forty seconds of waiting for an answer that is already known. What is: `201` (`NO_AP_FOUND`) may be a router that
+    // is just being switched on, and that is why it is tried (docs/30, docs/50).
     const int32_t why_dropped = g_net->wifi_last_reason();
-    // **Una xarxa de la llista es prova un sol cop** (0.200.47, l'amo: *«que es recorre un sol cop a cada intent»*): el que
-    // abans era tres intents amb la mateixa xarxa ara és una volta per la llista, que és el que dona una oportunitat a cada
-    // xarxa en lloc de tres a la que potser no hi és (docs/30, docs/50).
+    // **A network of the list is tried a single time** (0.200.47, the owner: *«let it be gone over a single time on each attempt»*): what
+    // before was three attempts with the same network is now one round over the list, which is what gives a chance to each
+    // network instead of three to the one that may not be there (docs/30, docs/50).
     if (g_round_open) {
       log_printf(pal::kLogWarn, "NET", "%s did not answer (%d), and the round goes on", g_round_ssid,
                  static_cast<int>(why_dropped));
@@ -1654,7 +1654,7 @@ void poll() {
     // The attempt is dropped, not left running: an association that nobody waits
     // for would keep the radio on for nothing (docs/75).
     g_net->wifi_disconnect();
-    // **I la que no ha contestat a temps també passa el torn** (0.200.47): a list where the first one never answers is a list
+    // **And the one that has not answered in time also passes its turn** (0.200.47): a list where the first one never answers is a list
     // that would never reach the second (docs/30, docs/50).
     if (g_round_open) {
       log_printf(pal::kLogWarn, "NET", "%s took too long, and the round goes on", g_round_ssid);

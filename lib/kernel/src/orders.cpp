@@ -10,11 +10,11 @@ namespace orders {
 
 namespace {
 
-// **La cua, la seva protecció i res més** (0.190.245): a ring of lines and the lock that makes it safe to touch from two tasks. The lock is made
+// **The queue, its protection and nothing else** (0.190.245): a ring of lines and the lock that makes it safe to touch from two tasks. The lock is made
 // once, because a lock made per line would be a lock nobody shares (docs/50, docs/85).
 struct Queue {
-  // **Si la cua existeix és una pregunta i el pany n'és una altra**: on the PC the lock is the null one and this flag is what says that the
-  // queue was made anyway, o sigui que les comandes es poden provar a la suite i no només a la placa (docs/85).
+  // **Whether the queue exists is one question and the lock is another**: on the PC the lock is the null one and this flag is what says that the
+  // queue was made anyway, so the commands can be tried in the suite and not only on the board (docs/85).
   bool made = false;
   pal::Lock lock = nullptr;
   char lines[kWaiting][kLineBytes];

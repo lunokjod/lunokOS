@@ -1,26 +1,26 @@
--- brokenapp: una app que peta de set maneres diferents, per mirar la pàgina d'error del sistema (0.189.162).
+-- brokenapp: an app that breaks in seven different ways, to look at the error page of the system (0.189.162).
 --
--- L'amo: *«Si peta una app, que menys que saber el perqué amb la pantalla i els dits. Un modal amb el missatge d'error? vull
--- detalls del perqué una app peta. Fes una app d'exemple que peti de diferents maneres al polsar uns botons. Diga-li "Broken App
+-- The owner: *«If an app crashes, the least would be to know why, with the screen and the fingers. A modal with the error message? I want
+-- details of why an app crashes. Make a sample app that crashes in different ways when pressing some buttons. Call it "Broken App
 -- Test"»*.
 --
--- **Cada botó és una manera de trencar-se i el perquè és diferent**: a nil that is indexed, a global that is not a function, a
+-- **Every button is a way of breaking and the reason is different**: a nil that is indexed, a global that is not a function, a
 -- message of the app's own, an error thrown as a table, two tables compared, a recursion with no end and a string that does not fit
 -- in the memory. The system paints the page of the error with what it said and the traceback of where, and it waits for its button
 -- —the page is `kernel::app_error` and this app is only the way to call it— (docs/30, docs/50).
 --
--- **I un bucle sense fi no és una d'aquestes set maneres** (0.190.2, l'amo: *«Perqué l'app de test no peta?»*): the turn budget of
+-- **And a loop with no end is not one of these seven ways** (0.190.2, the owner: *«Why does the test app not crash?»*): the turn budget of
 -- the interpreter is **a slice and not a kill** (`docs/20`: «an app that never yields keeps running, but the console, the alarms, the
--- button, the glass and the radio get a turn between slices»), o sigui que una app dins d'un `while true` **no es mor**: el sistema
--- recupera el torn, la pàgina segueix congelada i la pàgina de l'error no arriba mai. Hi era com a setena manera de petar des de la
--- 0.189.162 i no podia petar; ara el setè botó compara dues taules, que sí que és un error, i el pressupost del torn queda explicat
--- on toca.
+-- button, the glass and the radio get a turn between slices»), so an app inside a `while true` **does not die**: the system
+-- takes the turn back, the page stays frozen and the error page never arrives. It was there as the seventh way of breaking since
+-- 0.189.162 and it could not break; now the seventh button compares two tables, which is an error, and the budget of the turn is explained
+-- where it belongs.
 --
--- **El botó no peta, i això és la lliçó**: an error thrown inside `on_click` is a hook of the system and it is called in a protected
--- call of its own, so the app would go on as if nothing had happened. **El que sí que travessa el ganxo és `app.exit()`** des de la
--- 0.192.49 —el comiat és una intenció i no un error, i el torn del nucli el compleix quan el ganxo ha tornat—, però un error de
--- debò no: el botó escriu un desig i **el torn de la pàgina** és el que peta, que és el camí que un control d'aquest sistema fa per
--- a qualsevol cosa que acaba l'app (docs/30, docs/90).
+-- **The button does not break, and that is the lesson**: an error thrown inside `on_click` is a hook of the system and it is called in a protected
+-- call of its own, so the app would go on as if nothing had happened. **What does cross the hook is `app.exit()`** since
+-- 0.192.49 —the goodbye is an intention and not an error, and the turn of the kernel fulfils it when the hook has returned—, but a real
+-- error does not: the button writes a wish and **the turn of the page** is what breaks, which is the path a control of this system takes for
+-- anything that ends the app (docs/30, docs/90).
 
 local kTitle = 4
 local kBody = 2
@@ -30,7 +30,7 @@ local kGap = 8
 local view = ui.caps()
 local width, height = view.width, view.height
 
--- **El que el dit ha demanat**, que la pàgina executa al seu torn.
+-- **What the finger has asked for**, which the page carries out in its turn.
 local wanted = nil
 
 local function label(text, scale, y)
@@ -46,9 +46,9 @@ local function label(text, scale, y)
   return words
 end
 
--- **Les set maneres de petar**, amb el nom de la que és en el registre de l'app: una línia que digui què s'ha demanat és el que fa
--- que una pàgina d'error es pugui reproduir. **I el que es veu al vidre va en anglès**, com els botons i les files de tota
--- pàgina d'aquest sistema —el codi i els comentaris són una altra cosa— (docs/45).
+-- **The seven ways of breaking**, with the name of the one it is in the log of the app: a line that says what has been asked for is what makes
+-- an error page reproducible. **And what is seen on the glass goes in English**, like the buttons and the rows of every
+-- page of this system —the code and the comments are another thing— (docs/45).
 local crashes = {
   { id = 'nil-index', text = 'An index into a nil',
     run = function()
@@ -121,7 +121,7 @@ while true do
     build()
   end
 
-  -- **I aquí es peta**: the wish of the button is carried out in the app's own turn, which is the only place an error of this app
+  -- **And here it breaks**: the wish of the button is carried out in the app's own turn, which is the only place an error of this app
   -- is an error of the app and not of a hook of the system (docs/30, docs/90).
   if wanted ~= nil then
     local which = wanted

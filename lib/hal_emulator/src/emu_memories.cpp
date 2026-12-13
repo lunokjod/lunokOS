@@ -109,9 +109,9 @@ void power_cycle() {
   // that has none never gets the file. **`--persist` is a board that was not unplugged**: a reset
   // leaves the RTC domain powered, so the memory is there whatever the model has behind it (docs/85).
   //
-  // **I el corrent és el que se n'emporta la RAM del RTC, no el rellotge** (0.189.180): the coin cell behind the BM8563 keeps the
-  // hour, and that hour is a file of its own; la RAM del RTC és del xip i mor quan la placa es desendolla, o sigui que un run que
-  // no és `--persist` comença amb la memòria a zero —que és el que fa que l'arrencada sàpiga que el corrent ha marxat— (docs/85).
+  // **And the current is what takes the RAM of the RTC away, not the clock** (0.189.180): the coin cell behind the BM8563 keeps the
+  // hour, and that hour is a file of its own; the RAM of the RTC belongs to the chip and dies when the board is unplugged, so a run that
+  // is not `--persist` starts with the memory at zero —which is what makes the start know that the current has gone— (docs/85).
   if (!options().persist) memset(g_rtc, 0, sizeof(g_rtc));
   flush_memories();
 }

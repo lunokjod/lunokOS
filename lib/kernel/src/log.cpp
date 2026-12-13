@@ -12,7 +12,7 @@
 
 #include "pal/pal.h"
 
-// **Si aquesta banda té memòria extra** (0.192.95): the board's build says so (the three boards with PSRAM), and on a board that has none the
+// **Whether this board has extra memory** (0.192.95): the board's build says so (the three boards with PSRAM), and on a board that has none the
 // reserve ring of the `.bss` is the only one there will be. `LUNOK_EXTRA_MEMORY` is 1 in the builds of a board with PSRAM and 0 here
 // (docs/50, docs/75, docs/80).
 #ifndef LUNOK_EXTRA_MEMORY
@@ -22,14 +22,14 @@
 namespace kernel {
 namespace {
 
-// **Quatre kilobytes des de la 0.192.95** (l'amo: *«Amplia el log a 4Kb»*): el doble de línies al mateix bloc, que en una PSRAM de set
-// megabytes no és res i en un diagnòstic és mitja tarda (docs/30, docs/75).
+// **Four kilobytes since 0.192.95** (the owner: *«Widen the log to 4Kb»*): twice the lines in the same block, which on a PSRAM of seven
+// megabytes is nothing and in a diagnosis is half an afternoon (docs/30, docs/75).
 //
-// **I un kilobyte a les tres bandes de l'ATOM** (0.200.75, l'amo: *«el log ring en la serie m5-atom(lite/bluedroid/matrix) ha de ser
-// d'1kb no 4»*): four kilobytes are free on a board with PSRAM —they are not even DRAM, they come from `extra_memory()`— i en un xip de
-// 327 KB sense memòria extra són un bloc que el registre es queda per sempre. El número el diu l'entorn (`-DLUNOK_LOG_RING_BYTES`) i no
-// un `#ifdef` de placa: la meitat que decideix és la mateixa que decideix si hi ha memòria extra, i una banda nova només ha de dir la
-// seva xifra a `platformio.ini` (docs/30, docs/75, docs/80).
+// **And one kilobyte on the three boards of the ATOM** (0.200.75, the owner: *«the log ring on the m5-atom series(lite/bluedroid/matrix) has to be
+// 1kb not 4»*): four kilobytes are free on a board with PSRAM —they are not even DRAM, they come from `extra_memory()`— and on a chip of
+// 327 KB with no extra memory they are a block the log keeps forever. The number is said by the environment (`-DLUNOK_LOG_RING_BYTES`) and not
+// by a `#ifdef` of a board: the half that decides is the same one that decides whether there is extra memory, and a new board only has to say
+// its figure in `platformio.ini` (docs/30, docs/75, docs/80).
 #ifndef LUNOK_LOG_RING_BYTES
 #define LUNOK_LOG_RING_BYTES 4096
 #endif
@@ -38,40 +38,40 @@ const size_t kRingBytes = LUNOK_LOG_RING_BYTES;
 // that fits there would be cut here a second time (docs/30).
 const size_t kLineBytes = 192;
 
-// **El registre viu a la memòria extra i no a la de tota la vida** (0.190.166, l'amo: *«segur coses estàtiques que no necessitem perqué ho podem
-// fer dinàmic amb psram»*): deux kilobytes de DRAM per a un text que una persona llegeix i que ningú recorre amb presses, o sigui que el bloc
-// es demana al mateix `pal::extra_memory()` que les cares i les imatges —PSRAM a les plaques que en tenen— i el que queda aquí és un anella de
-// reserva per a una placa sense memòria extra. El que la placa guanya és **1536 bytes de DRAM** i el que no perd és cap línia: on hi ha PSRAM
-// l'anella és la de sempre (docs/30, docs/75).
-// **La reserva estàtica només hi és a les bandes que no tenen memòria extra** (0.192.95, l'amo: *«que es g_fallback? es nostre? reserva de
-// que? Si es estatic no vull que es compili en les plaques amb PSRAM»*). Sí que és nostre: és l'anella de 512 bytes del `.bss` que es fa
-// servir quan el bloc gran no es pot tenir. En una placa amb PSRAM aquests cinc-cents bytes són un bloc que ningú no vol i **no es
-// compilen** (`LUNOK_EXTRA_MEMORY`); en una placa sense (els ATOM), són l'única anella que hi haurà, perquè allà la RAM és el que és
+// **The log lives in the extra memory and not in the one for life** (0.190.166, the owner: *«sure static things we do not need because we can
+// make it dynamic with psram»*): two kilobytes of DRAM for a text a person reads and nobody goes through in a hurry, so the block
+// is asked of the same `pal::extra_memory()` as the faces and the images —PSRAM on the boards that have it— and what is left here is a reserve
+// ring for a board with no extra memory. What the board gains is **1536 bytes of DRAM** and what it does not lose is a single line: where there is PSRAM
+// the ring is the usual one (docs/30, docs/75).
+// **The static reserve is only there on the boards with no extra memory** (0.192.95, the owner: *«what is g_fallback? is it ours? a reserve of
+// what? If it is static I do not want it compiled on the boards with PSRAM»*). It is ours: it is the ring of 512 bytes in `.bss` that is used
+// when the big block cannot be had. On a board with PSRAM those five hundred bytes are a block nobody wants and they are **not
+// compiled** (`LUNOK_EXTRA_MEMORY`); on a board without (the ATOMs), they are the only ring there will be, because there the RAM is what it is
 // (docs/30, docs/75, docs/80).
 #if !LUNOK_EXTRA_MEMORY
 const size_t kRingFallbackBytes = 512;
 char g_fallback[kRingFallbackBytes];
 #endif
-// **L'anella pot no existir** (0.192.95): en una placa amb memòria extra el bloc es demana i, si no es pot tenir, el registre **no té
-// anella** —les línies van al mirall i prou— en comptes de tenir-ne una de petita que mentiria sobre quantes línies hi ha. `mem` ho diu
-// amb un zero (docs/30, docs/75).
+// **The ring may not exist** (0.192.95): on a board with extra memory the block is asked for and, if it cannot be had, the log **has no
+// ring** —the lines go to the mirror and that is it— instead of having a small one that would lie about how many lines there are. `mem` says so
+// with a zero (docs/30, docs/75).
 char* g_ring = nullptr;
 size_t g_ring_bytes = 0;
 size_t g_head = 0;   // next byte to write
 size_t g_count = 0;  // bytes currently stored
 bool g_echo = false;
-// **El llindar, i el de sèrie és el de sempre** (0.190.89): `Debug`, o sigui tot el que el sistema ha escrit mai.
+// **The threshold, and the one by default is the usual one** (0.190.89): `Debug`, that is everything the system has ever written.
 pal::LogLevel g_level = pal::kLogDebug;
 
-// **El registre és text pla** (0.190.92, l'amo: *«treu els textos ANSI del codi»*): la línia va al port tal com l'ha formatada el
-// formatter, sense cap codi d'escapament. El nivell hi és —`[E]`, `[W]`, `[I]`, `[D]`—, que és el que una persona llegeix i el que una
-// cerca troba (docs/30).
-// **El color del nivell, de la taula de 256** (0.190.229, l'amo: *«vull un terminal monitor ANSI de 256 colors i que es vegi dins del puto
-// vscode»*): el `[E]`, el `[W]` i el `[I]` són el que una persona busca amb els ulls en una pila de línies, i pintar-los és el que fa que el
-// registre es llegeixi. Els números són de la paleta de 256: **196** el vermell de fallada, **214** l'ambre d'avís, **41** el verd d'informació
-// i **244** el gris de depuració; el `[D]` no es pinta mai quan la línia és una traça d'un nivell que ja se sol filtrar. **I el color és una
-// capa i no una escriptura**: primer es filtra la línia (que treu el que porti quan `ansi off`) i després es posa el color de la casa, i
-// per això el filtre i el color no es barallen mai (docs/30, docs/50, docs/85).
+// **The log is plain text** (0.190.92, the owner: *«take the ANSI texts out of the code»*): the line goes to the port as the
+// formatter has formatted it, with no escape code. The level is there —`[E]`, `[W]`, `[I]`, `[D]`—, which is what a person reads and what a
+// search finds (docs/30).
+// **The colour of the level, from the 256 table** (0.190.229, the owner: *«I want an ANSI monitor terminal of 256 colours and that it shows inside the fucking
+// vscode»*): the `[E]`, the `[W]` and the `[I]` are what a person looks for with the eyes in a pile of lines, and painting them is what makes the
+// log readable. The numbers are from the 256 palette: **196** the red of failure, **214** the amber of warning, **41** the green of information
+// and **244** the grey of debug; the `[D]` is never painted when the line is a trace of a level that is already usually filtered. **And the colour is a
+// layer and not a write**: first the line is filtered (which takes out whatever it carries when `ansi off`) and then the house colour is put, and
+// that is why the filter and the colour never fight (docs/30, docs/50, docs/85).
 const char* level_colour(char letter) {
   switch (letter) {
     case 'E': return "\033[38;5;196m";
@@ -84,13 +84,13 @@ const char* level_colour(char letter) {
 
 void write_line(pal::IConsole* console, const char* line, size_t len) {
   if (console == nullptr) return;
-  // **I la línia del registre passa pel mateix filtre que la resta** (0.190.226, l'amo: *«tota línia que hagi d'anar al client a través del
-  // terminal serà filtrada»*): el registre és text pla des de la 0.190.92 i el que el filtre treu és el que algú hi hagi posat de més. El
-  // buffer és el de la línia del formatter (docs/30, docs/50).
+  // **And the line of the log goes through the same filter as the rest** (0.190.226, the owner: *«every line that has to go to the client through the
+  // terminal will be filtered»*): the log is plain text since 0.190.92 and what the filter takes out is what somebody has put there on top. The
+  // buffer is the one of the line of the formatter (docs/30, docs/50).
   char text[kLineBytes];
   const size_t used = shell::filter_ansi(line, len, text, sizeof(text));
-  // **El nivell, pintat només si la sessió parla codis**: `[E]` i prou, tres caràcters, que la resta de la línia és el que una persona llegeix
-  // i el color no l'ha de tenyir tota (docs/30, docs/85).
+  // **The level, painted only if the session speaks codes**: `[E]` and that is it, three characters, because the rest of the line is what a person reads
+  // and the colour must not dye it all (docs/30, docs/85).
   const char* const colour = (used >= 3 && text[0] == '[' && text[2] == ']' && shell::ansi_on()) ? level_colour(text[1]) : nullptr;
   if (colour == nullptr) {
     console->write(text, used);
@@ -115,13 +115,13 @@ void append(const char* data, size_t len) {
 // **The ring is where a line from a driver lands too.** The drivers do not depend on the kernel —they
 // cannot, the arrow goes the other way— so they format their line and hand it to this sink, installed
 // when the log comes up (docs/30, docs/50).
-// **La línia va al ring i, si el mirall és obert, al port sèrie** (0.179.55): un sol lloc per a les tres portes —el
-// driver, el `log_printf` i la frase—, perquè el port sèrie és una còpia del log i no una segona sortida. L'ordre és
-// aquest i no el contrari: primer el ring i després la còpia, així una pàgina que el port refusa no deixa el log sense
-// la línia (docs/50).
-// **Una línia per sota del llindar no arriba ni al ring** (0.190.89): the level is the second byte of the line (`[D]`, `[I]`, `[W]`,
-// `[E]`), que és la forma que `vformat_log` dóna a totes les línies del sistema; una línia que no té aquesta forma és una frase de
-// `log_say` i passa sempre, perquè una frase és una resposta a una persona i no una traça (docs/30, docs/50).
+// **The line goes to the ring and, if the mirror is open, to the serial port** (0.179.55): a single place for the three doors —the
+// driver, the `log_printf` and the sentence—, because the serial port is a copy of the log and not a second output. The order is
+// this one and not the other way round: first the ring and then the copy, so a page the port refuses does not leave the log without
+// the line (docs/50).
+// **A line below the threshold does not even reach the ring** (0.190.89): the level is the second byte of the line (`[D]`, `[I]`, `[W]`,
+// `[E]`), which is the shape `vformat_log` gives to every line of the system; a line that does not have this shape is a sentence of
+// `log_say` and always passes, because a sentence is an answer to a person and not a trace (docs/30, docs/50).
 bool below_the_level(const char* line, size_t len) {
   if (line == nullptr || len < 3 || line[0] != '[' || line[2] != ']') return false;
   uint8_t at = 0;
@@ -135,8 +135,8 @@ bool below_the_level(const char* line, size_t len) {
   return at < static_cast<uint8_t>(g_level);
 }
 
-// **El cable només rep el que és una fallada** (0.190.185, l'amo: *«fes que el log no s'envii al serie. per això está la
-// comanda log»*): the mirror is shut on the wire, so the lines of a session are read with `log` or followed with `log
+// **The wire only receives what is a failure** (0.190.185, the owner: *«make the log not be sent to the serial. that is what the
+// log command is for»*): the mirror is shut on the wire, so the lines of a session are read with `log` or followed with `log
 // follow`. A `[E]` still goes out, and out of turn: the board that cannot reach its prompt has no shell to ask, and the
 // wire is the only window left (docs/30, docs/60).
 bool a_failure(const char* line, size_t len) {
@@ -146,14 +146,14 @@ bool a_failure(const char* line, size_t len) {
 void emit(const char* line, size_t len) {
   if (below_the_level(line, len)) return;
   append(line, len);
-  // **I mentre el port és cedit, el mirall calla** (0.189.20): `serial::console()` is nullptr and `write_line` already knows
+  // **And while the port is lent, the mirror keeps quiet** (0.189.20): `serial::console()` is nullptr and `write_line` already knows
   // what to do with a console that is not there; the ring keeps the line, so `log` still has it when the port comes back
   // (docs/30, docs/50).
   if (g_echo || a_failure(line, len)) write_line(serial::console(), line, len);
 }
 
-// **I la porta de les línies que no es filtren** (0.190.114): the ring and the mirror, without the level in the middle —el que una persona
-// acaba de demanar no és una traça (docs/30, docs/50).
+// **And the door of the lines that are not filtered** (0.190.114): the ring and the mirror, without the level in the middle —what a person
+// has just asked for is not a trace (docs/30, docs/50).
 void emit_anyway(const char* line, size_t len) {
   append(line, len);
   if (g_echo) write_line(serial::console(), line, len);
@@ -164,11 +164,11 @@ void sink(const char* line, size_t len) { emit(line, len); }
 }  // namespace
 
 void log_init() {
-  // **I l'anella gran, si la placa en té** (0.190.166): the block is asked once, o sigui que una placa sense PSRAM es queda amb la de reserva i
-  // no ho diu dues vegades; la que en té, la de sempre (docs/30, docs/75).
+  // **And the big ring, if the board has it** (0.190.166): the block is asked once, so that a board with no PSRAM keeps the reserve one and
+  // does not say it twice; the one that has it, the usual one (docs/30, docs/75).
   //
-  // **I es demana amb marca** (0.192.95, l'amo: *«Demana'l amb marca»*): the ring is the system's and the books have to say so —fins ara la
-  // fila deia `nobody`— (docs/30, docs/75).
+  // **And it is asked for with a mark** (0.192.95, the owner: *«Ask for it with a mark»*): the ring is the system's and the books have to say so —until now the
+  // row said `nobody`— (docs/30, docs/75).
   if (g_ring == nullptr) {
     pal::MemoryTag who_asks(pal::kMemoryKernel);
     if (void* block = pal::extra_memory().allocate(kRingBytes, true)) {
@@ -177,7 +177,7 @@ void log_init() {
     }
 #if !LUNOK_EXTRA_MEMORY
     else {
-      // **La reserva, on no hi ha casa gran**: a board with no extra memory has no big block to ask for, i el que queda és l'anella del
+      // **The reserve, where there is no big house**: a board with no extra memory has no big block to ask for, and what is left is the ring of the
       // `.bss` (docs/30, docs/75).
       g_ring = g_fallback;
       g_ring_bytes = sizeof(g_fallback);
@@ -186,10 +186,10 @@ void log_init() {
   }
   g_head = 0;
   g_count = 0;
-  // **El mirall és de la consola que no és el cable** (0.190.185, l'amo: *«fes que el log no s'envii al serie»*): on la consola
-  // és un emulador o el vidre, les línies que diuen què ha trobat la placa són el diagnòstic i s'hi veuen soles; al port sèrie
-  // són soroll al mig del que una persona escriu i es demanen (`log`, `log follow`). El filtre és el de sempre —el que la
-  // consola diu d'ella mateixa— i no una llista de plaques (docs/30, docs/60).
+  // **The mirror is of the console that is not the wire** (0.190.185, the owner: *«make the log not be sent to the serial»*): when the console
+  // is an emulator or the glass, the lines that say what the board has found are the diagnosis and are seen on their own; on the serial port
+  // they are noise in the middle of what a person writes and asks for (`log`, `log follow`). The filter is the usual one —what the
+  // console says of itself— and not a list of boards (docs/30, docs/60).
   pal::IConsole* console = pal::system().console();
   g_echo = console != nullptr && console->virtual_terminal();
   hal::set_log_sink(&sink);
@@ -199,8 +199,8 @@ void log_echo(bool on) { g_echo = on; }
 
 bool log_echo_enabled() { return g_echo; }
 
-// **Les quatre paraules del llindar** (0.190.89): les del `nvs`, les de la fila de Settings i les del prompt, que són les mateixes perquè
-// una persona no ha de traduir res. El que no és cap de les quatre no canvia res i ho diu (docs/30, docs/50).
+// **The four words of the threshold** (0.190.89): the ones of the `nvs`, the ones of the Settings row and the ones of the prompt, which are the same because
+// a person must not translate anything. What is none of the four changes nothing and says so (docs/30, docs/50).
 void log_set_level(pal::LogLevel level) { g_level = level; }
 
 pal::LogLevel log_level() { return g_level; }
@@ -267,11 +267,11 @@ void log_printf(pal::LogLevel level, const char* tag, const char* fmt, ...) {
   emit(line, used);
 }
 
-// **Una línia de l'arrencada que surt al cable encara que el mirall sigui tancat** (0.190.292, l'amo: *«el codi del M5 no ho te!»* — i el
-// codi hi era, però el mirall del registre cap al port sèrie està tancat des de la 0.190.185 a posta: el cable només rep el que és una
-// fallada, i la resta es llegeix amb `log`, `log follow` o `verbose on`). **L'arrencada és l'excepció que té sentit**: el que diu passa
-// una vegada, i quan una persona arriba a escriure `log` l'anella de dos kilobytes ja ho ha tirat fora. La línia va a l'anella com totes
-// i, si el mirall no la hi ha dut ell, es queda al cable amb el mateix filtre i el mateix color de nivell (docs/30, docs/75).
+// **A line of the boot that goes out on the wire even if the mirror is shut** (0.190.292, the owner: *«the code of the M5 does not have it!»* — and the
+// code was there, but the mirror of the log to the serial port has been shut since 0.190.185 on purpose: the wire only receives what is a
+// failure, and the rest is read with `log`, `log follow` or `verbose on`). **The boot is the exception that makes sense**: what it says happens
+// once, and when a person gets to type `log` the ring of two kilobytes has already thrown it away. The line goes to the ring like all of them
+// and, if the mirror has not taken it there, it stays on the wire with the same filter and the same level colour (docs/30, docs/75).
 void log_bootf(pal::LogLevel level, const char* tag, const char* fmt, ...) {
   char line[kLineBytes];
   va_list args;
@@ -299,8 +299,8 @@ void log_dump() {
   if (console == nullptr) return;
 
   if (g_ring == nullptr || g_ring_bytes == 0) {
-    // **Un registre sense anella ho diu**: on no hi ha hagut lloc per a ella, el que una persona llegeix és això i no un `(empty log)` que
-    // semblaria un registre buit de debò (docs/30, docs/75).
+    // **A log with no ring says so**: where there has been no room for it, what a person reads is this and not an `(empty log)` that
+    // would look like a truly empty log (docs/30, docs/75).
     static const char kNone[] = "(no log ring: there was no room for it)\r\n";
     console->write(kNone, sizeof(kNone) - 1);
     return;

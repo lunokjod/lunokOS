@@ -1,19 +1,19 @@
 -- images: a picture on the whole glass, and the ones beside it (0.192.27).
 --
--- **Aquesta app no navega pel disc** (l'amo: *«No facis un explorador dins de l'app visor d'imatges! ja tenim "Files" per això»*):
--- l'arbre és de `Files` i aquí només hi ha el vidre que una imatge es mereix. S'obre **amb un fitxer** —`open png /sd/foto.png`,
--- `run images /sd/foto.png` o una fila de `Files`— i el que fa és ensenyar-lo sencer, al més gran que mantingui la seva forma, i
--- **els costats del vidre passen a la del costat de la mateixa carpeta**, que és el que feia el visor del PaperOS obert amb un
--- camí (docs/45):
+-- **This app does not walk the disk** (the owner: *«Do not make an explorer inside the image viewer app! we already have "Files" for that»*):
+-- the tree is `Files`'s and here there is only the glass a picture deserves. It opens **with a file** —`open png /sd/foto.png`,
+-- `run images /sd/foto.png` or a row of `Files`— and what it does is show it whole, at the biggest size that keeps its shape, and
+-- **the sides of the glass pass to the one at the side of the same folder**, which is what the PaperOS viewer did when it opened
+-- with a path (docs/45):
 --
---   - un toc a la tercera part de l'esquerra o de la dreta, o un arròs de seixanta píxels cap a un costat, passa a l'anterior o
---     a la següent;
---   - el mig del vidre amaga i torna a ensenyar el peu, que és el que deixa la foto sola;
---   - i el camí de sortida és el del sistema: la creu de la targeta de la barra, el pessic de gran a petit i les tres tecles.
+--   - a tap on the third part of the left or of the right, or a drag of sixty pixels to one side, passes to the one before or
+--     to the next one;
+--   - the middle of the glass hides and shows again the foot, which is what leaves the photo alone;
+--   - and the way out is the system's: the cross of the card of the bar, the pinch from big to small and the three keys.
 --
--- **Els formats són els del nucli i no una llista meva** (docs/30): `ui.image` llegeix PNG, JPEG, BMP, GIF (la primera imatge),
--- ICO, la família netpbm i el cau `ICS1` del sistema, i el que no llegeix ho diu amb el motiu a la pàgina en lloc de deixar-la
--- en blanc. Un format que arribi al sistema arriba aquí sol.
+-- **The formats are the kernel's and not a list of mine** (docs/30): `ui.image` reads PNG, JPEG, BMP, GIF (the first picture),
+-- ICO, the netpbm family and the system's `ICS1` cache, and what it does not read is said with the reason on the page instead of leaving it
+-- blank. A format that reaches the system arrives here by itself.
 
 local view = ui.caps()
 
@@ -35,7 +35,7 @@ local kMargin = 12
 local kFootH = 2 * 30 + 10 -- the two lines of the bottom, which is the room the picture does not have
 local kPictureMode = 'gc16' -- a photograph is sixteen tones and a clean: `du` is text and menus (docs/50)
 local kTextMode = 'gld16'
-local kSwipe = 60           -- el mateix número del visor del paper: menys que això és un dit que s'ha mogut
+local kSwipe = 60           -- the same number as the paper's viewer: less than this is a finger that has moved
 
 -- ---------------------------------------------------------------- the shape of the view (`state`, docs/30)
 
@@ -44,7 +44,7 @@ local kLayout = 'v1'
 local state_block = nil
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -81,8 +81,8 @@ local function load_state()
   local block = the_state()
   if block == nil then return nil end
   local body = block:read(0, kStateBytes) or ''
-  -- **El bloc és més gran que el que s'hi escriu**: el que hi ha darrere és el zero amb què el nucli el va fer, i una línia
-  -- amb zeros al darrere no és cap valor (docs/30).
+  -- **The block is bigger than what is written into it**: what is behind is the zero the kernel made it with, and a line
+  -- with zeros at the back is not a value (docs/30).
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
   local now = {}
@@ -105,8 +105,8 @@ local shape = { folder = saved.folder or '', picture = saved.picture or '' }
 
 -- ---------------------------------------------------------------- the pictures of a folder
 
-local pictures = {}   -- les imatges de la carpeta, per nom: {name, path, format, w, h}
-local at_index = 0    -- quina és al vidre (0 = cap)
+local pictures = {}   -- the pictures of the folder, by name: {name, path, format, w, h}
+local at_index = 0    -- which one is on the glass (0 = none)
 local showing_the_foot = true
 
 local function name_of(path)
@@ -124,7 +124,7 @@ local function join(folder, name)
   return folder .. '/' .. name
 end
 
--- **Un fitxer és una imatge si el sistema en sap dir el format**: that is the whole test, and it is why this app carries no
+-- **A file is a picture if the system can tell its format**: that is the whole test, and it is why this app carries no
 -- table of extensions that could fall behind the decoders (docs/30).
 local function picture_of(path)
   local info = ui.image_info(path)
@@ -139,7 +139,7 @@ local function by_name(a, b)
   return left < right
 end
 
--- **Les imatges de la carpeta, i prou** (docs/45): the folders are not read and the names that begin with a dot are not
+-- **The pictures of the folder, and that is that** (docs/45): the folders are not read and the names that begin with a dot are not
 -- listed —the `.cache.ics` of a thumbnail beside the picture it belongs to is not a picture a person asked for.
 local function read_the_neighbours(folder)
   pictures = {}
@@ -164,14 +164,14 @@ end
 local show_picture, step_picture
 
 local function say_the_page()
-  -- **La pàgina es renta abans de posar-hi res** (docs/30, docs/50): the picture covers the glass and the ink of the page
+  -- **The page is washed before anything is put on it** (docs/30, docs/50): the picture covers the glass and the ink of the page
   -- before it has to go away whole.
   ui.clear(15)
 end
 
--- **Una frase en lloc d'una pàgina en blanc** quan l'app s'obre sense cap fitxer: this app does not walk the disk —`Files`
--- does that— so what it says is how to get here with one (docs/30, docs/40). Dues línies, perquè una de sola sobrepassa
--- l'amplada del vidre a la cara del sistema.
+-- **A sentence instead of a blank page** when the app opens with no file: this app does not walk the disk —`Files`
+-- does that— so what it says is how to get here with one (docs/30, docs/40). Two lines, because a single one oversteps
+-- the width of the glass in the system's face.
 local function build_nothing()
   say_the_page()
   pictures = {}
@@ -191,9 +191,9 @@ local function build_nothing()
   console.print('images: no file, nothing to show')
 end
 
--- **La imatge, sencera i escalada al que hi cap**: the box is the page above the line of the bottom and the picture keeps its
--- shape —a photograph stretched to the glass is a photograph nobody recognises—. **Un factor enter quan creix** (les icones
--- del paper) **i el més proper quan encongeix**: `ui.image` no interpola i no n'hi ha per a què amb setze tons (docs/30).
+-- **The picture, whole and scaled to what fits**: the box is the page above the line of the bottom and the picture keeps its
+-- shape —a photograph stretched to the glass is a photograph nobody recognises—. **A whole factor when it grows** (the paper's
+-- icons) **and the nearest one when it shrinks**: `ui.image` does not interpolate and there is no need for it with sixteen tones (docs/30).
 show_picture = function(path)
   if path == nil or path == '' then
     build_nothing()
@@ -211,7 +211,7 @@ show_picture = function(path)
     if pictures[i].path == path then at_index = i end
   end
   if at_index == 0 then
-    -- **Un fitxer que la carpeta no té és un fitxer que no hi és**: the list of the neighbours is the folder's, and a path
+    -- **A file the folder does not have is a file that is not there**: the list of the neighbours is the folder's, and a path
     -- that came from outside has to be one of them or there is nothing to pass to (docs/30).
     local info = picture_of(path)
     if info == nil then
@@ -241,14 +241,14 @@ show_picture = function(path)
 
   local ok, why = ui.image(left, top, one.path, draw_w, draw_h, kPictureMode)
   if ok == nil then
-    -- **El que el sistema ha dit es diu a la pàgina**: a picture that this build does not read is a sentence and not a blank
+    -- **What the system has said is said on the page**: a picture that this build does not read is a sentence and not a blank
     -- page (an interlaced PNG, a progressive JPEG, a file that is not a picture at all) (docs/30).
     console.print('images: ' .. one.path .. ' did not come out: ' .. tostring(why))
     ui.text(kMargin, top, tostring(why), kSmall, 0, kTextMode)
   end
 
-  -- **Dues línies al peu**: el format amb les dues mides i quin lloc fa la imatge a la carpeta, i sota el que el dit pot fer
-  -- amb ella —un costat passa d'una a l'altra i el mig amaga el peu—, que és el que una foto sola no diu (docs/30).
+  -- **Two lines at the foot**: the format with the two sizes and which place the picture makes in the folder, and below what the finger can do
+  -- with it —a side passes from one to the other and the middle hides the foot—, which is what a photo alone does not say (docs/30).
   if showing_the_foot then
     local said = string.format('%s  %dx%d  ->  %dx%d    %d/%d', one.format, one.w, one.h, draw_w, draw_h, at_index,
                                #pictures)
@@ -266,7 +266,7 @@ show_picture = function(path)
                               draw_h, at_index, #pictures))
 end
 
--- **Els costats passen d'una imatge a l'altra**, i la que arriba a la fi torna a la primera: a folder of three pictures that
+-- **The sides pass from one picture to the other**, and the one that arrives at the end goes back to the first: a folder of three pictures that
 -- stops at the third is a folder a person has to leave and enter again (the paper's viewer wraps, docs/45).
 step_picture = function(delta)
   if #pictures == 0 or at_index == 0 then return end
@@ -277,7 +277,7 @@ step_picture = function(delta)
   show_picture(pictures[next_index].path)
 end
 
--- **Les tres portes del comiat**: the shape is saved here as well, because an app does not always see the end coming
+-- **The three doors of the goodbye**: the shape is saved here as well, because an app does not always see the end coming
 -- (docs/30, docs/40).
 function on_pause() save_state(shape) end
 function on_save() save_state(shape) end
@@ -285,14 +285,14 @@ function on_close() save_state(shape) end
 
 -- --------------------------------------------------------------------- the app
 
--- **Un camí que arriba per la porta s'obre** (0.65.0): `open png /sd/foto.png` i una fila de `Files` donen a aquesta app el
--- fitxer que li demanen, que és l'única manera d'entrar-hi (docs/30, docs/40).
+-- **A path that arrives by the door opens** (0.65.0): `open png /sd/foto.png` and a row of `Files` give this app the
+-- file they ask it for, which is the only way in (docs/30, docs/40).
 local asked = (app.args ~= nil) and (app.args.path or '') or ''
 if asked ~= '' then
   console.print('images: asked for ' .. asked)
   show_picture(asked)
 elseif shape.picture ~= '' then
-  -- **I tornant d'un son profund, la imatge que era al vidre**: the shape is the folder and the name, and a picture that is no
+  -- **And coming back from a deep sleep, the picture that was on the glass**: the shape is the folder and the name, and a picture that is no
   -- longer there is the page that says how to open one (docs/30).
   show_picture(join(shape.folder, shape.picture))
 else
@@ -307,7 +307,7 @@ while true do
   if at_index > 0 then
     local gesture = touch.gesture()
     while gesture do
-      -- **Els costats de la imatge**: a tap on the left third is the one before and the right third the one after.
+      -- **The sides of the picture**: a tap on the left third is the one before and the right third the one after.
       if gesture.kind == 'tap' or gesture.kind == 'long' then
         if gesture.x < view.width / 3 then
           console.print('images: the left of the picture')
@@ -316,14 +316,14 @@ while true do
           console.print('images: the right of the picture')
           step_picture(1)
         else
-          -- **El mig amaga el peu i el torna a ensenyar**: the picture alone is what a person asked for, and the numbers are
+          -- **The middle hides the foot and shows it again**: the picture alone is what a person asked for, and the numbers are
           -- there when they are wanted (docs/30).
           showing_the_foot = not showing_the_foot
           show_picture(pictures[at_index].path)
         end
       elseif gesture.kind == 'drag' and math.abs(gesture.dx) >= kSwipe and math.abs(gesture.dx) > math.abs(gesture.dy) then
-        -- **I l'arròs cap a un costat també**, que és el gest que el visor del paper ja tenia: cap a l'esquerra la següent i
-        -- cap a la dreta l'anterior, o sigui que el dit va cap on va la pàgina (docs/45).
+        -- **And the drag to one side too**, which is the gesture the paper's viewer already had: to the left the next one and
+        -- to the right the one before, so the finger goes where the page goes (docs/45).
         console.print(string.format('images: a swipe of %d px', gesture.dx))
         step_picture((gesture.dx < 0) and 1 or -1)
       end

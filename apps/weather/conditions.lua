@@ -1,34 +1,34 @@
 --[[
-weather: **els codis del cel d'OpenWeatherMap, desats aquí** (0.199.8, l'amo: *«Guarda la llista de codis... vaig a buscar-te
-icones»*, amb https://openweathermap.org/api/weather-conditions#Weather-Condition-Codes-2 a la mà).
+weather: **the sky codes of OpenWeatherMap, kept here** (0.199.8, the owner: *«Keep the list of codes... I will go and find you
+the icons»*, with https://openweathermap.org/api/weather-conditions#Weather-Condition-Codes-2 in hand).
 
-La llista és la que publica el servei i es llegeix **sense xarxa**: cada `weather[].id` que pot arribar en una resposta, el seu
-grup —el `main` que el servei hi posa—, les paraules que el servei mateix fa servir per a ell, i **la icona a què pertany**.
+The list is the one the service publishes and it is read **without a network**: every `weather[].id` that can arrive in a response, its
+group —the `main` the service puts there—, the words the service itself uses for it, and **the icon it belongs to**.
 
-Les icones són **divuit** —nou dibuixos i la seva versió de nit— i són **a `res/` de l'app** amb el nom del codi: `01d.png`,
+The icons are **eighteen** —nine drawings and their night version— and they are **in the app's `res/`** with the name of the code: `01d.png`,
 `01n.png`, `02d.png`, `02n.png`, `03d.png`, `03n.png`, `04d.png`, `04n.png`, `09d.png`, `09n.png`, `10d.png`, `10n.png`,
-`11d.png`, `11n.png`, `13d.png`, `13n.png`, `50d.png` i `50n.png`. Són les del servei (100 × 100, amb alfa) i `file()` en dóna el
-camí que `ui.image` vol. Res d'aquest fitxer no dibuixa res encara: diu què vol dir un número i a quin dibuix pertany, i prou.
+`11d.png`, `11n.png`, `13d.png`, `13n.png`, `50d.png` and `50n.png`. They are the service's (100 × 100, with alpha) and `file()` gives
+the path `ui.image` wants. Nothing in this file draws anything yet: it says what a number means and which drawing it belongs to, and that is it.
 
-**Un codi que la taula no coneix no és cap error**: la resposta sempre porta el `main`, la `description` i la `icon`, i l'app diu
-els que hi ha. Aquesta taula és per poder dir el cel **sense** dependre del que el servei hagi escrit.
+**A code the table does not know is not an error**: the response always carries the `main`, the `description` and the `icon`, and the app says
+the ones there are. This table is to be able to say the sky **without** depending on what the service has written.
 
-| Codi | Grup | Paraules del servei | Icona |
+| Code | Group | Words of the service | Icon |
 |---|---|---|---|
-| 200–232 | Thunderstorm | thunderstorm, amb pluges i plugims de tota mena | 11d |
-| 300–321 | Drizzle | drizzle, de fluixa a forta, i les seves barreges amb ruixats | 09d |
+| 200–232 | Thunderstorm | thunderstorm, with rain and drizzle of every kind | 11d |
+| 300–321 | Drizzle | drizzle, from light to heavy, and its mixes with showers | 09d |
 | 500–504 | Rain | light, moderate, heavy, very heavy i extreme rain | 10d |
 | 511 | Rain | freezing rain | 13d |
-| 520–531 | Rain | ruixats de pluja, de fluixos a esqueixats | 09d |
-| 600–622 | Snow | neu, aiguaneu i les seves barreges amb pluja | 13d |
+| 520–531 | Rain | rain showers, from light to ragged | 09d |
+| 600–622 | Snow | snow, sleet and its mixes with rain | 13d |
 | 701–781 | Atmosphere | mist, smoke, haze, dust, fog, sand, ash, squalls i tornado | 50d |
 | 800 | Clear | clear sky | 01d / 01n |
-| 801–804 | Clouds | few, scattered, broken i overcast clouds | 02d / 03d / 04d |
+| 801–804 | Clouds | few, scattered, broken and overcast clouds | 02d / 03d / 04d |
 ]]
 
 local M = {}
 
--- El codi, el grup, les paraules del servei i la icona del dia. La de la nit és la mateixa amb la `n` al darrere.
+-- The code, the group, the service's words and the icon of the day. The night one is the same with `n` after it.
 M.codes = {
   [200] = { 'Thunderstorm', 'thunderstorm with light rain', '11d' },
   [201] = { 'Thunderstorm', 'thunderstorm with rain', '11d' },
@@ -92,7 +92,7 @@ M.codes = {
   [804] = { 'Clouds', 'overcast clouds', '04d' },
 }
 
--- **Els divuit dibuixos i què volen dir**, amb el nom del fitxer que els toca a `res/` de l'app.
+-- **The eighteen drawings and what they mean**, with the name of the file each one gets in the app's `res/`.
 M.icons = {
   ['01d'] = 'clear sky', ['01n'] = 'clear sky',
   ['02d'] = 'few clouds', ['02n'] = 'few clouds',
@@ -105,11 +105,11 @@ M.icons = {
   ['50d'] = 'mist', ['50n'] = 'mist',
 }
 
--- El grup d'un codi que la taula no porta: la numeració del servei és per centenes i el 80x és el núvol.
+-- The group of a code the table does not carry: the service's numbering is by hundreds and 80x is the cloud.
 local Group = { [2] = 'Thunderstorm', [3] = 'Drizzle', [5] = 'Rain', [6] = 'Snow', [7] = 'Atmosphere',
                 [8] = 'Clouds' }
 
--- El dia o la nit d'una icona: `11d` a les onze del matí i `11n` a les onze de la nit.
+-- The day or the night of an icon: `11d` at eleven in the morning and `11n` at eleven at night.
 function M.at_night(icon)
   if icon == nil or #icon < 3 then return icon end
   return icon:sub(1, 2) .. 'n'
@@ -120,7 +120,7 @@ function M.at_day(icon)
   return icon:sub(1, 2) .. 'd'
 end
 
--- El que se sap d'un codi: el grup, les paraules i la icona. `nil` només quan el codi no és ni un número.
+-- What is known about a code: the group, the words and the icon. `nil` only when the code is not even a number.
 function M.of(id)
   local code = tonumber(id)
   if code == nil then return nil end
@@ -133,7 +133,7 @@ function M.of(id)
   return { main = group, description = nil, icon = nil }
 end
 
--- La icona d'un codi posada al dia o a la nit que la resposta diu (`sys.pod`, `d` o `n`).
+-- The icon of a code set to the day or the night the response says (`sys.pod`, `d` or `n`).
 function M.icon_of(id, pod)
   local what = M.of(id)
   if what == nil or what.icon == nil then return nil end
@@ -141,8 +141,8 @@ function M.icon_of(id, pod)
   return what.icon
 end
 
--- **El camí del dibuix**: el `res/` d'una app és `/apps/<id>/res/` i el manifest és públic, o sigui que `ui.image` el pot
--- llegir (docs/30, docs/70). El dibuixos són de cent per cent i amb alfa: `ui.image` amb `mask` deixa el paper de sota.
+-- **The path of the drawing**: an app's `res/` is `/apps/<id>/res/` and the manifest is public, so `ui.image` can
+-- read it (docs/30, docs/70). The drawings are one hundred percent and with alpha: `ui.image` with a `mask` leaves the paper below.
 M.folder = '/apps/weather/res/'
 
 function M.file(icon)

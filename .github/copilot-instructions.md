@@ -1,106 +1,246 @@
-# Regles permanents d'aquest projecte (llegir abans de res)
+# Permanent rules of this project (read this first)
 
-## Inviolables
+## Untouchable
 
-1. **Mínim còmput**: es compila i es prova només el que el canvi toca. Mai «a saco».
-2. **Xvfb sempre**: cap prova al PC ni amb l'emulador sense un Xvfb propi.
-3. **Port sèrie intocable**: no s'obre `/dev/ttyACM*` ni `/dev/ttyUSB*`.
-4. **Res de commit, secret ni `DevelNotes.md`** sense permís explícit.
+1. **Minimum compute**: only what the change touches is built and tested. Never "all in".
+2. **Always Xvfb**: no test on the PC and no run of the emulator without our own Xvfb.
+3. **The serial port is off limits**: `/dev/ttyACM*` and `/dev/ttyUSB*` are never opened.
+4. **No commit, no secret and no `DevelNotes.md`** without explicit permission.
+5. **English, always**: the documentation, the code and the comments are in English. The
+   conversation with the owner is in Catalan — Barcelona standard, never Valencian.
 
-Aquestes quatre no es negocien ni es pregunten. Tota acció concreta (test, build, escriptura) sí que es justifica i es demana abans.
+These five are not negotiated and not asked about. Every concrete action (a test, a build, a write)
+is justified and asked for beforehand.
 
-## Llengua
+## Language
 
-Es parla i s'escriu **en català**. El codi i els comentaris al codi són en anglès. Tot lo referent a codi es anglés. Tot lo referent en interacció amb el programador es en català.
+**All documentation is in English, always**: `README.md`, everything under `docs/`, the
+`apps/<id>/README.md` of every app, the comments in the code, the identifiers, the UI strings, the
+commit messages and the names of the tests. This file is documentation and is in English too.
 
-## Mínim còmput: res «a saco»
+**The conversation with the owner is in Catalan (Barcelona standard, not Valencian)**, and every
+technical word is the English word the code uses. The rest of this section is about that
+conversation.
+
+### Barcelona Catalan, not Valencian
+
+*«demane no es una paraula correcta. NO PARLIS VALENCIÀ. VULL CATALÀ DE BARCELONA.»* / *«a catalunya diem "això" no desviis idioma»* / *«"eixe"»* is not Barcelona Catalan. / *«prohibit usar els subjuntius valencians»* / *«pose? POSI»* / *«CLARAMENT NO FOTS NI PUTO CAS DEL IDIOMA»*.
+
+I write **Barcelona Catalan** (the central variety), not Valencian, and this section rules over any
+habit.
+
+#### 1 · The subjunctive ends in -i, and that is that
+
+**Valencian makes the subjunctive in -e (verbs in -ar) or in -a (verbs in -er/-ir); the central
+variety makes it in -i, for all of them.** It is not a list of words: it is the conjugation. Any
+subjunctive form that ends in **-e** or in **-a** where the central variety puts **-i** is
+misspelled.
+
+| verb | wrong (Valencian) | right (central) |
+|---|---|---|
+| posar | pose | **posi** |
+| tornar | torne | **torni** |
+| donar | done | **doni** |
+| cantar | cante | **canti** |
+| passar | passe | **passi** |
+| quedar | quede | **quedi** |
+| deixar | deixe | **deixi** |
+| mirar | mire | **miri** |
+| començar | comence | **comenci** |
+| acabar | acabe | **acabi** |
+| tocar | toque | **toqui** |
+| pagar | pague | **pagui** |
+| arribar | arribe | **arribi** |
+| entrar | entre | **entri** |
+| dir | diga, digue | **digui** |
+| fer | faça, face | **faci** |
+| anar | vaja, vage | **vagi** |
+| sortir | isca, ixca | **surti** |
+| prendre | prenga, prengue | **prengui** |
+| venir | vinga, vingue | **vingui** |
+| ser | siga | **sigui** |
+| tenir | tinga | **tingui** |
+| poder | puga | **pugui** |
+| haver | haja | **hagi** |
+| voler | vulga | **vulgui** |
+| veure | veja, vega | **vegi** |
+| (third person plural) | puguen, tinguen, vagen | **puguin, tinguin, vagin** |
+
+**The test, before writing a verb:** if the sentence asks for a subjunctive («que…», «perquè…»,
+«quan…», «si…», «abans que…», «per tal que…», «mentre…») and the form comes out with a final **-e**
+or **-a**, **it is Valencian**. Change the vowel for **-i**; if the form is not known, say the
+sentence another way («cal que vingui» → «ha de venir»). **A badly built sentence is worth more
+than a Valencian word.**
+
+#### 2 · The first person of the present does not end in -e
+
+| wrong | right |
+|---|---|
+| demane, pose, torne, cride, mene, mire, deixe | **demano, poso, torno, crido, meno, miro, deixo** |
+| fac, dic, venc | **faig, dic, vinc** |
+
+#### 3 · The words
+
+| no | yes |
+|---|---|
+| eixe, eixa, eixes, eixe pes | **aquest, aquesta, aquests, aquest pes** |
+| este, esta, estos, estes | **aquest, aquesta, aquests, aquestes** |
+| açò | **això** |
+| hui, hui dia | **avui, avui dia** |
+| huit, huitanta | **vuit, vuitanta** |
+| vore | **veure** |
+| traure | **treure** |
+| eixir | **sortir** |
+| ací | **aquí** |
+| seua, meua, teua | **seva, meva, teva** |
+| comparança | **comparació** |
+| dins de (when it means «d'aquí a») | **d'aquí a** |
+| a lo millor | **potser** |
+| tinc que, tens que | **he de, has de** |
+| lo, los | **el, els** |
+
+#### 4 · The words of the system are the English ones, as in the code
+
+*«Parles estrany, USA LES PARAULES EN ANGLÉS»*: `shelf` and not «prestatge», `glass`/`pantalla` and
+not «vidre», `page`, `band`, `card`, `foot`, `box`, `sheet`… **No Catalan word is invented for a
+concept the code already names in English**: the sentence is in Catalan and the name goes in as it
+is in the code, with its `code` if needed. «Prestatge» is a real Catalan word, but the list of books
+in the code is the `shelf`, and calling it «prestatge» is what the owner calls «speaking strange».
+
+#### 5 · Other
+
+- **«bé» and «bo» are not interchangeable**: «és bo» (and not «és bé»); «està bé» is correct.
+- **«font» and not «cara»** (typography).
+- **«pantalla» instead of «vidre»** (e-ink); the touch panel the same, with no strange names.
+- **The rule holds for everything**: the reply to the programmer, the comments in the code, the
+  documentation under `docs/`, the commit messages and the names of the tests.
+- **Before sending a long reply, the verbs are read again**: the mistakes the owner has caught have
+  always been a subjunctive (pose, torne, digue, faça, vaja, isca, siga, tinga, vinga, puga) or a
+  Valencian word (eixe, este, açò, comparança).
+
+## Minimum compute: nothing "all in"
 
 *«SEMPRE FARÀS EL MINIM COMPUT POSSIBLE. ACOTARÀS ELS TESTS I LES PROVES I COMPILACIONS A LES PARTS IMPLICADES. MAI A SACO AMB TOT.»*
 
-- **Cada comanda cara es justifica pel que toca**: si el canvi és d'una app, es prova el cas d'aquella app; si és d'un fitxer del nucli, la suite que el cobrix; la suite sencera només quan el canvi travessa el sistema i no té un cas propi.
-- **Cap eixamplament per comoditat**: ni `pio test` sense filtre per a un canvi local, ni dos builds per veure si un arregla l'altre, ni tornar a executar el mateix a veure si canvia.
-- **Cap bucle**: es mesura una vegada, es llig el resultat, i si falla es diu què s'ha après **abans** de tornar-hi.
+- **Every expensive command is justified by what it touches**: if the change is in an app, the case
+  of that app is run; if it is in a kernel file, the suite that covers it; the whole suite only when
+  the change crosses the system and has no case of its own.
+- **No widening for convenience**: no `pio test` without a filter for a local change, no two builds
+  to see whether one fixes the other, no running the same thing again to see whether it changes.
+- **No loops**: it is measured once, the result is read, and if it fails, what has been learned is
+  said **before** going back to it.
 
-## Permisos: cada test i cada compilació, demanats abans
+## Permissions: every test and every build, asked for beforehand
 
-*«A PARTIR D'ARA m'hauràs de JUSTIFICAR TOT TEST I COMPILACIÓ»* i *«I EVIDENTMENT; DEMANAR PERMIS EXPLICIT»*.
+*«A PARTIR D'ARA m'hauràs de JUSTIFICAR TOT TEST I COMPILACIÓ»* and *«I EVIDENTMENT; DEMANAR PERMIS EXPLICIT»*.
 
-- **Permís explícit, demanat abans**: ni un test ni una compilació sense un sí de l'amo. Un cop dit, es fa **una vegada**; si en cal una altra, es torna a preguntar.
-- **La justificació, en una línia**: què es prova, per què, i **per què no n'hi ha prou amb una cosa més petita**.
-- **El cas que toca, no la suite**: si el canvi és d'una app, es corre el cas d'aquella app (`LUNOK_TEST=<nom> pio test -e test -f test_apps`), no la suite sencera. *«perqué passes els test complets? NOMES UNA APP USA MAPES JODER»*
-- **Res en paral·lel**: no es compila mentre un test corre, ni es llancen dos builds alhora. *«NO EM FACIS PERDRE EL TEMPS ... TORNES A COMPILAR? PERQUE??? ESTAS AMB TESTS»*
-- **Res en segon pla**: ni `&`, ni `nohup`, ni serveis oberts entre torns. *«PROHIBIT. NI & ni nohub ni cap truc»*
+- **Explicit permission, asked for beforehand**: not a test and not a build without a yes from the
+  owner. Once given, it is done **once**; if another one is needed, it is asked again.
+- **The justification, in one line**: what is tested, why, and **why something smaller is not
+  enough**.
+- **The case that applies, not the suite**: if the change is in an app, the case of that app is run
+  (`LUNOK_TEST=<name> pio test -e test -f test_apps`), not the whole suite. *«perqué passes els test complets? NOMES UNA APP USA MAPES JODER»*
+- **Nothing in parallel**: no compiling while a test runs, no two builds at the same time. *«NO EM FACIS PERDRE EL TEMPS ... TORNES A COMPILAR? PERQUE??? ESTAS AMB TESTS»*
+- **Nothing in the background**: no `&`, no `nohup`, no services left open between turns. *«PROHIBIT. NI & ni nohub ni cap truc»*
 
-## Compilar: `lilygo-t5s3-idf` i prou, de moment
+## Building: `lilygo-t5s3-idf` and that is it, for now
 
-El que es compila per defecte és **`pio run -e lilygo-t5s3-idf`**. *«De moment amb que compili a t5s3-idf fem eh?»*
+What is built by default is **`pio run -e lilygo-t5s3-idf`**. *«De moment amb que compili a t5s3-idf fem eh?»*
 
-**L'excepció, i s'ha de dir**: si el canvi toca una cosa que només compilen algunes bandes —`lib/kernel/src/no_glass.cpp` (les quatre sense vidre), qualsevol `lib/hal_<placa>/`, `lib/board_*/`, qualsevol cosa dins `#if LUNOK_GLASS`—, aleshores es compila també la banda afectada (o totes) abans de dir que està fet, perquè una porta nova al nucli sense la seva resposta al *stub* és un enllaç trencat que l'IDF no ensenya.
+**The exception, and it must be said**: if the change touches something only some boards build —
+`lib/kernel/src/no_glass.cpp` (the four without a screen), any `lib/hal_<board>/`, `lib/board_*/`,
+anything inside `#if LUNOK_GLASS` — then the affected board (or all of them) is built too before
+saying it is done, because a new door in the kernel without its answer in the *stub* is a broken
+link that the IDF does not show.
 
-## L'entorn gràfic és SEU: tota prova del PC va amb el meu Xvfb
+## The graphical environment is HIS: every PC test runs on my own Xvfb
 
-**Mai no executo res que obri una finestra al seu escriptori.** Ni l'emulador amb `--gui`, ni cap eina amb X11/SDL/Wayland, ni `pio device monitor` en una terminal seva.
+**I never run anything that opens a window on his desktop.** Not the emulator with `--gui`, not any
+tool with X11/SDL/Wayland, not `pio device monitor` in one of his terminals.
 
-**I la regla és més ampla que «no obrir finestres»**: qualsevol prova al PC o amb l'emulador —amb finestra o sense, amb captures o sense— es fa amb un Xvfb propi, encara que la comanda no dibuixi res.
+**And the rule is wider than "do not open windows"**: any test on the PC or with the emulator —
+with a window or without, with captures or without — runs on our own Xvfb, even if the command
+draws nothing.
 
 ```sh
-# sempre: el meu servidor, el meu número de pantalla, i mort en acabar
+# always: our server, our display number, and dead at the end
 Xvfb :99 -screen 0 1600x1200x24 >/tmp/xvfb.log 2>&1 &
 XPID=$!
 sleep 2
 DISPLAY=:99 .pio/build/emulator/program --board … > /tmp/run.log 2>&1 &
 EPID=$!
-# … la prova …
+# … the test …
 kill $EPID; kill $XPID
 ```
 
-- **Res s'executa amb el `DISPLAY` heretat.** Si una comanda no ha de tocar cap pantalla, `env -u DISPLAY …` o `--no-gui`; si n'ha de tocar una, `DISPLAY=:99`. **En aquesta màquina l'entorn porta `DISPLAY=:0`, que és la pantalla de l'amo**: tota comanda que no sigui `env -u DISPLAY` hi ha de portar el `DISPLAY` escrit.
-- **Les captures també**: `DISPLAY=:99 import -window root`, `xwd`, `xdotool`… sempre contra el meu servidor.
-- **El número de pantalla és meu** i es tria lliure (`:99` si és lliure); si ja hi ha un `Xvfb` meu corrent es pot reutilitzar, però **no s'agafa mai el de l'amo**.
-- **Es mata en acabar**, amb els PID concrets (`kill <pid>`, mai `pkill` per nom), i es diu que no queda res obert.
-- **Sense `DISPLAY` propi no es fa la prova**: es diu que no es pot fer així i es demana permís. *«t'he dit molts cops que no usis les meves X per proves, USA LES TEVES AMB Xvfb.»* / *«Has d'usar sempre Xvfb per fer proves en el pc i l'emulador.»*
+- **Nothing runs with the inherited `DISPLAY`.** If a command must not touch any screen,
+  `env -u DISPLAY …` or `--no-gui`; if it must touch one, `DISPLAY=:99`. **On this machine the
+  environment carries `DISPLAY=:0`, which is the owner's screen**: every command that is not
+  `env -u DISPLAY` must carry the `DISPLAY` written out.
+- **Captures too**: `DISPLAY=:99 import -window root`, `xwd`, `xdotool`… always against our server.
+- **The display number is ours** and is chosen freely (`:99` if it is free); if an Xvfb of ours is
+  already running it can be reused, but **the owner's is never taken**.
+- **It is killed at the end**, with the exact PIDs (`kill <pid>`, never `pkill` by name), and it is
+  said that nothing is left open.
+- **Without our own `DISPLAY` the test is not done**: it is said that it cannot be done that way and
+  permission is asked for. *«t'he dit molts cops que no usis les meves X per proves, USA LES TEVES AMB Xvfb.»* / *«Has d'usar sempre Xvfb per fer proves en el pc i l'emulador.»*
 
-## El port sèrie és seu
+## The serial port is his
 
-No obrir `/dev/ttyACM*` ni `/dev/ttyUSB*` (obrir-lo amb pyserial reinicia la placa). Gravar i llegir el port ho fa l'amo quan diu que sí.
+`/dev/ttyACM*` and `/dev/ttyUSB*` are not opened (opening it with pyserial resets the board).
+Flashing and reading the port is done by the owner when he says yes.
 
-## La interfície es mesura en MIL·LÍMETRES, mai en píxels
+## The interface is measured in MILLIMETRES, never in pixels
 
 *«tot en general ho fas amb text molt petit perqué mires la resolució de pantalla i no tens en compte el tamany... **tingues sempre el tamany físic de la pantalla com a referència, mai la resolució**.»*
 
-La norma sencera és a **`docs/93-disseny-de-la-interficie.md`**. El que no es torna a fallar:
+The whole rule is in **`docs/93-interface-design.md`**. What is not failed again:
 
-- **La pantalla del projecte és de 540 × 960 px i 4,7"**, o sigui **9,2 píxels per mil·límetre** (234 ppp). Cada mida es tria en **mil·límetres** i després es converteix; mai «el que hi cap a l'amplada».
-- **Una cosa que es toca fa 9 mm d'alt (83 px) i no menys de 7 mm (65 px).**
-- **Un text que es llegeix té la caixa alta de 2,5 mm com a mínim**: amb la font 5×7 és **escala 4** (28 px). L'escala 2 (14 px) **no és text**; l'escala 3 només per a una línia secundària. Un títol, escala 5.
-- **Cap paraula en gris.** Tinta 0 sobre paper 15; els nivells entremitjos són per a línies, vores i fons, i per a res que s'hagi de llegir.
-- **No es jutja una mida amb una captura reduïda**: la captura de l'emulador és a 1:1 i es mira com un paper de 5,8 cm d'ample.
-- **Tota pàgina que s'obre des d'una altra porta la tecla `back` del sistema a dalt a l'esquerra** (9 mm, `ui.button` amb `icon = 'back'`, el títol al costat a escala 4); un gest o una icona dibuixada a mà no és una porta. I si la pàgina no cobreix tota la superfície, la renta (`ui.clear`).
-- Si es toca una pàgina, una targeta o un control, **es mira la taula de `docs/93` i es diu en el comentari quin mil·límetre és**.
+- **The screen of the project is 540 × 960 px and 4.7"**, that is **9.2 pixels per millimetre**
+  (234 ppi). Every size is chosen in **millimetres** and then converted; never "what fits in the
+  width".
+- **Something that is touched is 9 mm high (83 px) and no less than 7 mm (65 px).**
+- **A text that is read has a cap height of 2.5 mm at least**: with the 5×7 font that is **scale 4**
+  (28 px). Scale 2 (14 px) **is not text**; scale 3 only for a secondary line. A title, scale 5.
+- **No word in grey.** Ink 0 on paper 15; the levels in between are for lines, borders and
+  backgrounds, and for nothing that has to be read.
+- **A size is not judged from a reduced capture**: the capture of the emulator is 1:1 and is looked
+  at as a sheet of paper 5.8 cm wide.
+- **Every page that opens from another one carries the system `back` key at the top left** (9 mm,
+  `ui.button` with `icon = 'back'`, the title next to it at scale 4); a gesture or a hand-drawn icon
+  is not a door. And if the page does not cover the whole surface, it washes it (`ui.clear`).
+- If a page, a card or a widget is touched, **the table in `docs/93` is looked at and the comment
+  says which millimetre it is**.
 
-## Les apps: en anglès, i el perquè al `README.md`, no al codi
+## The apps: in English, and the why in the `README.md`, not in the code
 
-**Res de parrafades de comentaris dins del codi.** Un comentari diu **per què** una línia és com és, en una o dues línies; el que és una explicació llarga —el perquè d'una decisió, el que s'ha après, com es fa servir l'app, què s'ha provat— va al **`apps/<id>/README.md`** de l'app, en anglès. El codi es llig per a canviar-lo i ha de cabre en una pantalla.
+**No paragraphs of comments inside the code.** A comment says **why** a line is the way it is, in
+one or two lines; what is a long explanation — the reason for a decision, what was learned, how the
+app is used, what has been tested — goes in the app's **`apps/<id>/README.md`**, in English. The
+code is read to be changed and must fit on one screen.
 
 *«les apps han de ser en anglès i procurar no tenir textos llargs de comentaris al codi, això millor en un README.md»*
 
-El que ja està escrit amb parrafades es va aprimant **quan es toca aquest fitxer**, no en una passada per totes les apps.
+What is already written in paragraphs is trimmed **when that file is touched**, not in a pass over
+every app.
 
-## No s'inventa res del maquinari
+## Nothing about the hardware is invented
 
-Els pins, els registres i les seqüències es copien del **fabricant** (fulls de dades, exemples, `docs/pinmap.md` de la placa) o es mesuren a la placa. Si no hi és, es diu que no hi és. Abans d'implementar cap controlador s'ha d'obtendre totsa la informació possible sobre el component i les seves capacitats, i sobretot, el que diu el fabricant de la placa, que normalment fan xapusses o deixen pins sense connectar que poden afectar a com hem d'interactuar amb el hardware.
+Pins, registers and sequences are copied from the **manufacturer** (datasheets, examples, the
+board's `docs/pinmap.md`) or measured on the board. If it is not there, it is said that it is not
+there. Before implementing any driver, all the possible information about the component and its
+capabilities must be obtained, and above all what the board's manufacturer says, because they
+usually make a mess or leave pins unconnected that can affect how we have to interact with the
+hardware.
 
-
-## Vocabulari
-
-- «font» i no «cara» (tipografia).
-- «pantalla» enlloc de «vidre» (eink). el panell táctil igual, no posis noms estranys.
-
-## `DevelNotes.md`: prohibit de mirar-lo
+## `DevelNotes.md`: forbidden to look at it
 
 *«grava't a foc que DevelNotes.md NO TENS PERMIS NI PER MIRAR EL CONTINGUT»*
 
-- **No s'obre, no es llegeix, no es busca-hi res**: ni `cat`, ni `view`, ni `grep`, ni un `python` que en tregui cap línia, ni tan sols per comprovar si existeix.
-- **No se'n cita ni se'n descriu el contingut**, encara que l'amo hi faci referència.
-- **Cap urgència no ho aixeca**: si la solució d'alguna cosa sembla que és allà dins, es diu que no s'hi pot mirar i s'espera que sigui l'amo qui ho llegeixi i ho doni.
-- **La mateixa regla val per a qualsevol secret seu** —claus, contrasenyes, notes personals—: no es llegeixen ni s'envien enlloc sense un permís explícit demanat abans i donat amb paraules.
+- **It is not opened, not read, not searched**: not with `cat`, not with `view`, not with `grep`,
+  not with a `python` that pulls a line out of it, not even to check whether it exists.
+- **Its content is not quoted and not described**, even if the owner refers to it.
+- **No emergency lifts this**: if the solution to something seems to be in there, it is said that it
+  cannot be looked at and the owner is waited for, so that he reads it and gives it.
+- **The same rule holds for any secret of his** — keys, passwords, personal notes: they are not read
+  and not sent anywhere without an explicit permission asked for beforehand and given in words.

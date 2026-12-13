@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""La imatge del moment `sleep`: **un os bru que dorm**, i el fons de quadres que se li ha de treure.
+"""The image of the `sleep` moment: **a brown bear that sleeps**, and the chequered background it has to be given.
 
 The owner brought the drawing as a WebP **without an alpha channel but with the checkerboard drawn into its
 pixels** —the grey and white squares that a PNG viewer shows as "transparent" and that a photograph of a
-file does not have—: *«te un fons de falsa transparencia, fa la senefa de blanc i gris, com si fos un png i
+file does not have—: *«it has a fake transparency background, it makes the seam of white and grey, as if it were a png and
 no… m'han enganyat»*. An e-ink glass has no transparency at all: what the system paints is the picture in the
 middle of a page, and the page is the colour of the picture's own border (`splash::background_of`,
 docs/50, docs/75). So "transparent" here means **the drawing and nothing else**, on the paper the page will
@@ -36,7 +36,7 @@ SOURCE = os.path.join(HERE, "splash-sources", "bear-sleeping-clipart-14.webp")
 OUT = os.path.join(HERE, "..", "data", "res", "splash", "sleep.png")
 
 PAPER = 255
-# **Com de gran el dibuix al vidre** (the glass of the Paper is 540 x 960 and the picture is centred): 500 leaves twenty
+# **How big the drawing on the screen** (the screen of the Paper is 540 x 960 and the picture is centred): 500 leaves twenty
 # pixels of paper on each side, which is the air of a picture that is the page —the other moments are words on 460.
 WIDTH = 500
 # The two greys of the fake transparency, and how far a pixel can be from the paper and still be the board.
@@ -44,7 +44,7 @@ WIDTH = 500
 # the board are 255 and 239: forty-eight apart, and not twenty. Brown is two hundred away, so a threshold of sixty
 # takes the board whole and stops dead at the drawing.
 TOLERANCE = 60
-# **El peu de la imatge no és el dibuix**: under the bear's grass the file carries `by cleanpng.com` in dark grey,
+# **The foot of the image is not the drawing**: under the bear's grass the file carries `by cleanpng.com` in dark grey,
 # which the fill does not take (it is not the board) and which would come out as ink at the bottom of the picture.
 # The bear's last row of ink is 819 and the line starts at 912, so the source is cut at 880.
 SOURCE_BOTTOM = 880

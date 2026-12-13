@@ -49,16 +49,16 @@ const int32_t kLongMs = 1000;
 const int32_t kSlopPx = 20;
 
 bool g_down = false;
-// **L'AMO DEL CONTACTE** (0.179.34): who the finger that is on the glass belongs to, decided on the frame it landed and
+// **THE CONTACT'S OWNER** (0.179.34): who the finger that is on the glass belongs to, decided on the frame it landed and
 // not asked again. The three that exist are the page (its controls), the band of the keyboard, and the system —the strip of
 // the bar and a card over the page, which deliver to nobody here because the panel and the bar read the queue—. It is what
 // makes a swipe that ends on a button nobody's: the owner was decided where the finger began (docs/30, docs/90).
-// **I un quart que no és ningú** (0.189.100): the contact that was on the glass when the page went away. What it would have
+// **And a quarter that is nobody** (0.189.100): the contact that was on the glass when the page went away. What it would have
 // said —a press and a release at the point it landed, or a gesture— belongs to a page that is not here any more, and the
 // page that is here now has not seen a finger at all (docs/30, docs/50).
 enum : uint8_t { kNoContact = 0, kThePage = 1, kTheKeyboard = 2, kTheSystem = 3, kNobodys = 4, kTheButton = 5 };
 uint8_t g_contact = kNoContact;
-// **I la pàgina nova encara no ha vist el vidre buit** (0.189.100): the chip scans by itself and **keeps the frame of the last
+// **And the new page has not seen the empty glass yet** (0.189.100): the chip scans by itself and **keeps the frame of the last
 // scan that found somebody until a read takes it**, and the kernel is not turning while an app is read and compiled. A tap a
 // person made over an empty glass —impatience, or the hand that was already there— is therefore handed over **after** the new
 // page is on it, and the whole press and release of it is a click on the cell of the launcher that happens to be under the
@@ -73,19 +73,19 @@ uint16_t g_start_y = 0;
 // frame cannot say and this flag is what the drag of the shade reads (docs/30).
 bool g_on_the_bar = false;
 bool g_start_on_the_bar = false;
-// **I la franja de baix** (0.190.287): the rows under the view are the system's the same way the bar is, i el dit que hi cau no és
-// de cap app. És el que fa que el botó fals de sota el vidre no hi actuï i el que el segon panell lliscant podrà llegir sense que el
-// gest arribi a la pàgina (docs/30, docs/50).
+// **And the bottom strip** (0.190.287): the rows under the view are the system's the same way the bar is, and the finger that lands there is not
+// any app's. It is what makes the fake button under the glass not act there and what the second sliding panel will be able to read without the
+// gesture reaching the page (docs/30, docs/50).
 bool g_on_the_strip = false;
 bool g_start_on_the_strip = false;
-// **La fila on el dit ha caigut, en números de la pàgina** (0.190.288): the frames the kernel keeps are the view's —the strips' rows are
-// taken off them— i el botó de sota el vidre viu a la franja de baix, o sigui que la pregunta del botó necessita el número de debò.
+// **The row where the finger has landed, in the page's numbers** (0.190.288): the frames the kernel keeps are the view's —the strips' rows are
+// taken off them— and the button under the glass lives in the bottom strip, so the question of the button needs the real number.
 uint16_t g_landing_page_y = 0;
-// **I la fila del VIDRE on ha caigut, que és una altra cosa** (0.192.33): the page point has the bar's rows taken out of it, so a
+// **And the row of the GLASS where it has landed, which is another thing** (0.192.33): the page point has the bar's rows taken out of it, so a
 // finger of the bar and a finger of the first rows of the page arrive here as the same number and only `g_start_on_the_bar` told
 // them apart —a flag that depends on the offset of the view—. This one is the row of the glass **before** any offset, kept for the
 // contact that is alive, and it is what the two cards of the system read: the first `bar::height()` rows and the last
-// `bar::strip_rows()` rows are the system's whatever the view says it has (l'amo: *«PERQUE LES PUTES BARRES DE SISTEMA NO?»*,
+// `bar::strip_rows()` rows are the system's whatever the view says it has (the owner: *«WHY NOT THE FUCKING SYSTEM BARS?»*,
 // docs/30, docs/50).
 uint16_t g_landing_glass_x = 0;
 uint16_t g_landing_glass_y = 0;
@@ -95,8 +95,8 @@ uint16_t g_last_x = 0;
 uint16_t g_last_y = 0;
 bool g_moved = false;
 bool g_long_said = false;
-// **El contacte que una targeta s'ha quedat** (0.192.24): set by `forget_gestures` while a finger is still on the glass, and cleared when
-// the next one lands. Un arròs lent és un `long` i un `drag` del mateix contacte, i el segon no ha de fer el que el primer ha desfet
+// **The contact a card has kept** (0.192.24): set by `forget_gestures` while a finger is still on the glass, and cleared when
+// the next one lands. A slow drag is a `long` and a `drag` of the same contact, and the second must not do what the first has undone
 // (docs/30).
 bool g_contact_spent = false;
 
@@ -139,17 +139,17 @@ int32_t now_ms() {
   return (g_clock != nullptr) ? static_cast<int32_t>(g_clock->monotonic_ms()) : 0;
 }
 
-// **Els tocs que esperen la finestra, dits d'una vegada** (0.179.29): it is the same sentence `settle_taps` says when the
+// **The taps that wait for the window, said all at once** (0.179.29): it is the same sentence `settle_taps` says when the
 // window closes, and `emit` asks for it as well when **another gesture** arrives, because a drag between two taps is not a
 // double.
 void say_the_taps();
 
 void emit(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int16_t spread,
           int32_t held_ms, uint8_t fingers) {
-  // **El camí s'acumula i no s'encua** (1.1.30): a finger that moves seventy times a second fills the four slots of this queue in
+  // **The path builds up and is not queued** (1.1.30): a finger that moves seventy times a second fills the four slots of this queue in
   // sixty milliseconds, and a page that reads it once a turn would get four frames of travel and lose the rest —a map that lags
-  // behind the finger and never catches it—. A `move` that is still waiting takes the step into it, o sigui que la pàgina llegeix
-  // sempre tot el camí que encara no ha vist (docs/30, docs/50).
+  // behind the finger and never catches it—. A `move` that is still waiting takes the step into it, so the page reads
+  // always the whole path it has not seen yet (docs/30, docs/50).
   const bool is_a_move = (kind != nullptr) && strcmp(kind, "move") == 0;
   if (is_a_move && g_queue_count > 0) {
     Gesture& waiting = g_queue[g_queue_count - 1];
@@ -162,7 +162,7 @@ void emit(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int1
       return;
     }
   }
-  // **Un altre gest tanca la finestra dels tocs** (0.179.29): a tap waits three hundred and fifty milliseconds to know
+  // **Another gesture closes the window of the taps** (0.179.29): a tap waits three hundred and fifty milliseconds to know
   // whether it is alone, and a person who does something else in that time has answered for it —a tap, a short drag and
   // another tap were said as a `drag` and a `double`, and the page heard two taps where there were two taps but also a
   // drag between them—. What was waiting goes in the queue **before** the gesture that closed the window, which is the
@@ -171,8 +171,8 @@ void emit(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int1
       strcmp(kind, "triple") != 0) {
     say_the_taps();
   }
-  // **El que queda d'un contacte gastat no arriba a ningú** (0.192.24): the card that took the `long` has already said what that contact
-  // meant, i un `drag` que ve després no pot obrir l'altra targeta (docs/30).
+  // **What is left of a worn contact reaches nobody** (0.192.24): the card that took the `long` has already said what that contact
+  // meant, and a `drag` that comes after cannot open the other card (docs/30).
   if (g_contact_spent) return;
   if (g_queue_count == kQueueLength) {
     // Full: the oldest goes. Losing a gesture is bad; losing the **newest** is worse, because the last
@@ -192,13 +192,13 @@ void emit(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int1
   // **A gesture made by one finger also says where it landed** (0.179.22): a pair's middle is not on the bar, and the
   // gestures of one finger are the ones the shade is made of (docs/30).
   slot.on_the_bar = (fingers < 2) && g_start_on_the_bar;
-  // I la franja de baix, que és la mateixa pregunta a l'altre cantó: el dit que hi va caure és del sistema tot el gest.
+  // And the bottom strip, which is the same question at the other corner: the finger that landed there is the system's for the whole gesture.
   slot.on_the_strip = (fingers < 2) && g_start_on_the_strip;
-  // **I la fila del vidre on va caure, que no depèn de res del que hagi dit la vista** (0.192.33): the two cards of the system read
-  // this number instead of a flag that a broken offset can leave at zero, que és el que va deixar-les mortes després d'un son.
+  // **And the row of the glass where it landed, which depends on nothing the view has said** (0.192.33): the two cards of the system read
+  // this number instead of a flag that a broken offset can leave at zero, which is what left them dead after a sleep.
   slot.glass_x = (fingers < 2) ? g_start_glass_x : 0;
   slot.glass_y = (fingers < 2) ? g_start_glass_y : 0;
-  // **I cada gest diu què és, on i amb quants dits** (0.179.28): every gesture of this system is made here and nowhere
+  // **And every gesture says what it is, where and with how many fingers** (0.179.28): every gesture of this system is made here and nowhere
   // else, so this one line is the whole of what a person with the board in their hand cannot see —the chip gives points
   // and the names are the kernel's—. It is `kLogInfo` and not a debug line because a gesture is **one event and not a
   // frame**: a drag is said once, on the lift, and so is a tap when the window of the multi-tap closes, so a panel moved
@@ -251,26 +251,26 @@ uint32_t isqrt(uint32_t value) {
 // the page the app asks for.
 const uint16_t kChipPage = 270;
 
-// **La zona del botó de sota el vidre** (0.190.110, l'amo: *«sota el panell hi ha un cercle que sembla ser un botó tàctil, i es fals... es al
-// frontal, just sota la pantalla eink, centrat horitzontalment, com un botó d'iphone»*). The circle is under the visible glass, so the finger
-// that presses it lands on the last rows of the panel, i el que es mesura a la placa ho diu —un toc a `270,905` d'una vista de 540×912—
+// **The area of the button under the glass** (0.190.110, the owner: *«under the panel there is a circle that looks like a touch button, and it is fake... it is on
+// the front, just under the eink screen, centred horizontally, like an iphone button»*). The circle is under the visible glass, so the finger
+// that presses it lands on the last rows of the panel, and what is measured on the board says so —a tap at `270,905` of a view of 540×912—
 // (docs/30, docs/50).
 //
-// **I des de la 0.190.288 té l'alçada de la franja de baix, i només el centre** (l'amo: *«ara fes que el software button tingui l'alçada
-// d'aquella barra, però només el centre»*): the strip of the system is nineteen rows of nothing and two of line, and the button is the band
-// those rows are —un dit a la franja que no és al mig és de la franja i prou—. When the page has the whole glass there is no strip and the
-// band is the last rows of it, que és el mateix cantó del vidre; the height is the strip's and not eighty rows, o sigui que el botó no es
-// menja cap control de la pàgina.
+// **And since 0.190.288 it has the height of the bottom strip, and only the centre** (the owner: *«now make the software button have the height
+// of that bar, but only the centre»*): the strip of the system is nineteen rows of nothing and two of line, and the button is the band
+// those rows are —a finger on the strip that is not in the middle is the strip's and nothing more—. When the page has the whole glass there is no strip and the
+// band is the last rows of it, which is the same corner of the glass; the height is the strip's and not eighty rows, so the button does not
+// eat any control of the page.
 //
-// **S'estira i no s'apunta**: the circle is small and a thumb is not, so the band is a hundred and twenty pixels wide, which is the smallest
+// **It stretches and does not aim**: the circle is small and a thumb is not, so the band is a hundred and twenty pixels wide, which is the smallest
 // zone that a person can hit without looking; a zone of the size of the circle would be a button that works sometimes (docs/30).
 const uint16_t kButtonHalfWidth = 60;
 // The height of the strip at the bottom of the glass (`bar::kBottomHeight`), which is the band of the false circle.
 const uint16_t kButtonRows = 20;
 
 // **It is asked with the real row of the finger** (0.190.288): a finger in the strip arrives at the view clamped to its last row, and that
-// row is the one of the last control of the page, o sigui que el botó i un control de la pàgina no es podien distingir. El número que compta
-// és el de la pàgina.
+// row is the one of the last control of the page, so the button and a control of the page could not be told apart. The number that counts
+// is the page's.
 bool a_finger_on_the_button(uint16_t x, uint16_t page_y) {
   if (button::software_button_key() < 0) return false;
   const ui::Canvas& view = ui::canvas();
@@ -295,12 +295,12 @@ void turn_frame() {
   // chip are the same frame and the turn is nothing.
   const uint16_t page_turn =
       static_cast<uint16_t>((kChipPage + 360 - (display::rotation() % 360)) % 360);
-  // **Un xip que diu que fa zero per zero no deixa el vidre sense dits** (0.192.33, l'amo: *«el log es diferent d'abans de dormir»*).
+  // **A chip that says it does zero by zero does not leave the glass without fingers** (0.192.33, the owner: *«the log is different from the one before sleeping»*).
   // This is the bug behind a whole night of dead panels: the registry of the board after a deep sleep said
-  // `the frame at 258,6 is outside the glass of 0x0`, o sigui que el controlador no havia pogut llegir la seva configuració en
-  // tornar i la mida que donava era zero —la línia d'arrencada del tàctil és diferent de la d'abans de dormir, que és exactament
-  // el que l'amo va dir—. `orientation::turn` refusa qualsevol punt d'un marc de zero, i llavors **cap dit no era de la barra**:
-  // les dues targetes mortes i les pàgines funcionant, que és el que es veia. The frame of the points is the chip's, and the page's
+  // `the frame at 258,6 is outside the glass of 0x0`, so the driver had not been able to read its configuration on
+  // coming back and the size it gave was zero —the boot line of the touch is different from the one before sleeping, which is exactly
+  // what the owner said—. `orientation::turn` refuses any point of a zero frame, and then **no finger was the bar's**:
+  // the two cards dead and the pages working, which is what could be seen. The frame of the points is the chip's, and the page's
   // frame is the same one turned by `page_turn`; a chip that says nothing is therefore **the page turned back**, which is a number
   // this system has without asking anybody (docs/30, docs/50).
   if (chip.width == 0 || chip.height == 0) {
@@ -317,35 +317,35 @@ void turn_frame() {
     orientation::Point page = {g_frame[i].x, g_frame[i].y};
     const orientation::Point raw = page;
     const bool placed = orientation::turn(raw, chip, page_turn, turned, page);
-    // **Un marc que no es pot girar es diu** (0.192.32): a point outside the glass's own frame is a frame the turn refuses, and the
+    // **A frame that cannot be turned is said** (0.192.32): a point outside the glass's own frame is a frame the turn refuses, and the
     // flags of the bar and of the strip keep the value of the turn before —which is how a whole board's worth of contacts could be
-    // read as the page's with nothing in the log to say why (the owner: *«ES EL CODI QUE NO REACCIONA»*, docs/30, docs/50).
+    // read as the page's with nothing in the log to say why (the owner: *«IT IS THE CODE THAT DOES NOT REACT»*, docs/30, docs/50).
     if (!placed && i == 0) {
       log_printf(pal::kLogWarn, "TOUCH", "the frame at %u,%u is outside the glass of %ux%u: the bar and the strip are not asked",
                  static_cast<unsigned>(raw.x), static_cast<unsigned>(raw.y), static_cast<unsigned>(chip.width),
                  static_cast<unsigned>(chip.height));
     }
     if (placed) {
-      // **Les files de la barra són les del VIDRE i no les de la vista** (0.192.32, l'amo: *«ES EL CODI QUE NO REACCIONA… consulta
-      // com estàn després de tornar d'sleep»*): the first rows of the glass are the bar's while the bar is on the glass, and an
+      // **The rows of the bar are the GLASS's and not the view's** (0.192.32, the owner: *«IT IS THE CODE THAT DOES NOT REACT… check
+      // how they are after coming back from sleep»*): the first rows of the glass are the bar's while the bar is on the glass, and an
       // app's view starts below them *because* the bar is there —`ui::canvas().y` was the same number said the other way round—.
-      // Amb una vista que deia que començava a la fila zero, cada dit de la barra era de la pàgina i les dues targetes del sistema
-      // penjaven d'una barra que ningú no podia tocar: el registre ho deia (`the contact at 286,6 is the page's`) i el gest que
-      // arribava no duia `on the bar`. El número que decideix és el de la barra i no el de la vista (docs/30, docs/50).
+      // With a view that said it started at row zero, every finger of the bar was the page's and the two cards of the system
+      // hung from a bar nobody could touch: the log said so (`the contact at 286,6 is the page's`) and the gesture that
+      // arrived did not carry `on the bar`. The number that decides is the bar's and not the view's (docs/30, docs/50).
       const uint16_t bar_rows = bar::visible() ? bar::height() : 0;
       const bool landed = (i == 0) && (page.y < bar_rows);
       if (i == 0) g_on_the_bar = landed;
       // **The strip at the bottom is the same question at the other edge** (0.190.287): the page row where the view ends is the
-      // first one of the system's, i el dit que hi cau es queda a la franja tot el gest com el de dalt (docs/30). **I també és una
-      // fila del vidre**: the strip is the last rows of the glass while it is the system's, i no el final d'una vista que potser
-      // és més alta del que hauria (0.192.32).
+      // first one of the system's, and the finger that lands there stays with the strip for the whole gesture like the one above (docs/30). **And it is also a
+      // row of the glass**: the strip is the last rows of the glass while it is the system's, and not the end of a view that maybe
+      // is taller than it should be (0.192.32).
       const uint16_t strip_top = bar::visible() ? static_cast<uint16_t>(display::height() - bar::strip_rows()) : display::height();
       const bool below = (i == 0) && (page.y >= strip_top);
       if (i == 0) g_on_the_strip = below;
       if (i == 0) g_landing_page_y = page.y;
-      // **I la fila del vidre, presa abans que cap offset la toqui** (0.192.33): this is the number the two cards of the system
+      // **And the row of the glass, taken before any offset touches it** (0.192.33): this is the number the two cards of the system
       // ask for. `page.y` here is the glass's own row —the turn has placed it and the view has not taken anything out yet—, i
-      // és el mateix número que mira la barra quan pinta el rellotge (docs/30, docs/50).
+      // is the same number the bar looks at when it paints the clock (docs/30, docs/50).
       if (i == 0) {
         g_landing_glass_x = page.x;
         g_landing_glass_y = page.y;
@@ -399,9 +399,9 @@ void the_capture_follows_the_frame() {
       g_capture_following = true;
       ++g_capture_line;
     }
-    // **Un dit quiet no omple el buffer** (0.192.88): a finger that rests on the glass reports the same point once per scan, and
-    // a hundred of them are a hundred points of nothing. El rellotge de la pausa el porta qui dibuixa, que ja té el seu i no ha
-    // de llegir un rellotge de setze bits (docs/30, docs/50).
+    // **A still finger does not fill the buffer** (0.192.88): a finger that rests on the glass reports the same point once per scan, and
+    // a hundred of them are a hundred points of nothing. The clock of the pause is carried by whoever draws, who already has his own and does not have
+    // to read a sixteen-bit clock (docs/30, docs/50).
     if (g_capture_used > 0) {
       const uint16_t at = static_cast<uint16_t>((g_capture_first + g_capture_used - 1) % kCapturePoints);
       const CapturedPoint& last = g_capture_ring[at];
@@ -419,16 +419,16 @@ void the_capture_follows_the_frame() {
     ++g_capture_used;
     return;
   }
-  // **El dit ha sortit del quadre o s'ha aixecat, i la línia s'ha acabat aquí**: it is the kernel that says it and not the page,
-  // perquè el marc que una pàgina llegeix és sempre l'últim i un dit que s'aixeca entre dos torns no s'hi veu (docs/30, docs/50).
+  // **The finger has left the box or has been lifted, and the line has ended here**: it is the kernel that says it and not the page,
+  // because the frame a page reads is always the last one and a finger that lifts between two turns is not seen there (docs/30, docs/50).
   if (g_capture_following) {
     g_capture_following = false;
     ++g_capture_ended;
   }
 }
 
-// **La captura, tal com la demana una pàgina** (0.192.88): the box is in the view's frame —the one every finger an app reads is
-// given in— i un quadre que no toca el vidre es refusa en comptes d'armar una captura que no pot donar cap punt (docs/30,
+// **The capture, as a page asks for it** (0.192.88): the box is in the view's frame —the one every finger an app reads is
+// given in— and a box that does not touch the glass is refused instead of arming a capture that cannot give any point (docs/30,
 // docs/50).
 bool capture_for_lua(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
   if (g_glass == nullptr) return false;
@@ -444,8 +444,8 @@ bool capturing_for_lua() { return capturing(CaptureOwner::kThePage); }
 
 uint16_t take_captured_for_lua(luabind::CapturedPointInfo* out, uint16_t capacity, uint16_t& lines_ended, bool& finger,
                                uint32_t& lost) {
-  // **De mica en mica, que la pila d'aquest bucle és petita** (0.192.88): the ring is drained in chunks of a few points and copied
-  // into the interpreter's own struct, en comptes de copiar tres-cents punts a la pila per tornar-los a copiar (docs/30).
+  // **Little by little, because the stack of this loop is small** (0.192.88): the ring is drained in chunks of a few points and copied
+  // into the interpreter's own struct, instead of copying three hundred points to the stack to copy them again (docs/30).
   const uint16_t kChunk = 24;
   CapturedPoint chunk[kChunk];
   if (out == nullptr) return 0;
@@ -514,22 +514,22 @@ const int32_t kQuietMs = 30;
 // When a frame was last handed over. `-1` is a glass that has said nothing since the app started or since the last
 // finger left.
 int32_t g_seen_ms = -1;
-// **I quantes becaines havia fet la placa quan es va mirar el vidre per última vegada** (0.192.31): a counter that only goes up is
-// the one thing that says «the board has slept since that turn», que és quan el contacte que hi havia viu s'ha acabat sense que
-// ningú el vegi (docs/50, docs/95).
+// **And how many naps the board had taken when the glass was looked at for the last time** (0.192.31): a counter that only goes up is
+// the one thing that says «the board has slept since that turn», which is when the contact that was alive ended without
+// nobody seeing it (docs/50, docs/95).
 uint32_t g_naps_seen = 0;
-// **Quants marcs ha lliurat el vidre des que el dit va caure, i quan va caure** (0.188.8): the two numbers that tell a swipe
+// **How many frames the glass has delivered since the finger landed, and when it landed** (0.188.8): the two numbers that tell a swipe
 // the driver measured nothing from a glass that said nothing —and the owner asked the question in those words:
-// *«segur que no estem perdent events del tàctil?»*— (docs/50, docs/95).
+// *«are we sure we are not losing touch events?»*— (docs/50, docs/95).
 uint16_t g_contact_frames = 0;
 int32_t g_contact_ms = 0;
-// **El que la pàgina ha sentit de l'últim contacte** (0.189.0): filled once, when the finger leaves, and left as it is while no
+// **What the page has heard of the last contact** (0.189.0): filled once, when the finger leaves, and left as it is while no
 // finger is down —so a page that asks reads the decision of the contact that just ended— (docs/30, docs/50).
 LastContact g_last_contact;
 // When the chip was last asked. `-1` is a glass nobody has asked yet, and the gate below is what keeps a turn of a
 // millisecond from asking a chip that scans every ten (0.174.4, docs/50, docs/95).
 int32_t g_asked_ms = -1;
-// **El règim dels escombrats que hi ha posat** (0.190.107): the glass answers it, i aquesta còpia és el que contesta quan el vidre no hi és.
+// **The regime of the sweeps that have been set** (0.190.107): the glass answers it, and this copy is what answers when the glass is not there.
 bool g_adaptive_scan = true;
 
 // **The chip is asked once per scan and not once per turn** (0.174.4): the glass scans the panel by itself and keeps
@@ -547,7 +547,7 @@ bool ask_the_chip(int32_t now) {
   return true;
 }
 
-// **Quan s'acaba un contacte: quan el vidre diu que no hi ha dit, o quan ha callat tres escaneigs seus** (0.183.2). The
+// **When a contact ends: when the glass says there is no finger, or when it has been silent for three of its scans** (0.183.2). The
 // window was thirty milliseconds flat, which was three scans of a chip that reports every ten —the number this build
 // assumes for the GT911— and it is a window **of the glass that is there**: a panel that reports every twenty or thirty,
 // with the same thirty assumed, splits one finger into a run of contacts, and a contact that ends under a finger is a
@@ -573,8 +573,8 @@ bool boot(hal::IPlatform& platform) {
   g_seen_ms = -1;
   g_asked_ms = -1;
   if (g_glass == nullptr) return false;
-  // **I el règim que la persona ha triat** (0.190.107): the switch of the Input tab decides whether the glass drops its scans when nobody is
-  // on it; el vidre ho aplica ara, i el son ja el configurarà a cada mode (docs/30, docs/50, docs/60).
+  // **And the regime the person has chosen** (0.190.107): the switch of the Input tab decides whether the glass drops its scans when nobody is
+  // on it; the glass applies it now, and the sleep will set it per mode (docs/30, docs/50, docs/60).
   g_adaptive_scan = cfg::touch_adaptive();
   g_glass->set_adaptive_scan(g_adaptive_scan);
   luabind::set_touch_ops(luabind::TouchOps{caps_for_lua, points_for_lua, gesture_for_lua, capture_for_lua,
@@ -585,7 +585,7 @@ bool boot(hal::IPlatform& platform) {
 
 bool available() { return g_glass != nullptr; }
 
-// **El règim del vidre, dit i aplicat** (0.190.107): `cfg` el desa i aquesta porta el posa al controlador, que és l'únic que sap com canviar-lo
+// **The regime of the glass, said and applied** (0.190.107): `cfg` saves it and this door puts it on the driver, which is the only one that knows how to change it
 // (docs/30, docs/50).
 void set_adaptive_scan(bool on) {
   g_adaptive_scan = on;
@@ -605,7 +605,7 @@ void counters(uint32_t& asks, uint32_t& frames, uint32_t& false_warnings) {
   false_warnings = (g_glass != nullptr) ? g_glass->false_warnings() : 0;
 }
 
-// **I després d'una becaina, la línia del panell es torna a posar** (0.190.74): the chip arms that pin as a level wake and leaves it that way;
+// **And after a nap, the line of the panel is set again** (0.190.74): the chip arms that pin as a level wake and leaves it that way;
 // the glass is asked to put its own falling edge back, which is what keeps a touch alive across a light sleep (docs/50, docs/95).
 void rearm() {
   if (g_glass != nullptr) g_glass->rearm();
@@ -614,11 +614,11 @@ void rearm() {
 void poll() {
   if (g_glass == nullptr) return;
   const int32_t now = now_ms();
-  // **Un contacte que ve d'abans d'una dormida no és d'aquest món** (0.192.31): a light sleep stops the chip, the line and the scan, and
+  // **A contact that comes from before a sleep is not of this world** (0.192.31): a light sleep stops the chip, the line and the scan, and
   // a finger that was on the glass when it stopped leaves a live contact behind with **the position it landed on** and the mark of «already
   // answered» (`g_contact_spent`). The first gesture after the wake inherited that beginning —so a drag of the bar was not `on the bar`, and
   // a spent contact dropped every gesture there was— and the board looked like a touch panel that had stopped answering while its keys still
-  // worked. **El senyal és la becaina i no el rellotge**: a paint that holds the turns leaves a gap just as big, and a gap is not a sleep
+  // worked. **The signal is the nap and not the clock**: a paint that holds the turns leaves a gap just as big, and a gap is not a sleep
   // (found by the suite: a still press of six hundred milliseconds said nothing). `power::naps_seen` only goes up, so one comparison says
   // whether the board has slept since the last turn (docs/30, docs/50, docs/95).
   const uint32_t naps = power::naps_seen();
@@ -641,12 +641,12 @@ void poll() {
   // a whole scan (docs/30, docs/50). And the chip is asked at the rate it can have news and not at the rate the kernel
   // turns (0.174.4): what is measured as `touch.read` is the reads of the chip and not the turns that had nothing to
   // ask it (docs/30, docs/95).
-  // **I el panell va al ritme de la llum** (0.190.119, l'amo: *«triga tant en respondre? sembla polling»*): with the backlight on somebody is
+  // **And the panel goes at the pace of the light** (0.190.119, the owner: *«does it take so long to answer? it looks like polling»*): with the backlight on somebody is
   // looking at the glass, so the chip scans at its top speed and a tap pays half a scan instead of a whole one; when the dim puts the light
-  // out —or the board has no light at all— the floor of the panel is enough. El driver només escriu al xip quan el règim canvia (docs/30, docs/50).
+  // out —or the board has no light at all— the floor of the panel is enough. The driver only writes to the chip when the regime changes (docs/30, docs/50).
   g_glass->set_brisk(led::glass_is_lit());
   uint8_t taken = 0;
-  // **Un vidre que avisa es pregunta a cada torn** (0.188.0): a glass with its interrupt line wired answers a turn that has
+  // **A glass that gives notice is asked on every turn** (0.188.0): a glass with its interrupt line wired answers a turn that has
   // nothing to hand over without touching the bus, so asking it is free and the frame is taken on the turn the line says it
   // is there —instead of up to a scan later, which is what the gate of 0.174.4 costs—. A glass that has to be asked pays the
   // status of the chip on every read, and that one is asked at the rate it can have news (docs/50, docs/95).
@@ -657,24 +657,24 @@ void poll() {
     if (taken > 0) ++g_frames;
   }
   if (taken > 0) {
-    // **Un dit al vidre és una mà a la placa** (0.189.150): every frame with a contact on it starts the counter of the lock
-    // again, perquè el que la persona fa amb el dit és el que la pàgina de bloqueig ha d'esperar, i un dit que s'hi està
-    // quiet també és un dit (docs/30, docs/60).
+    // **A finger on the glass is a hand on the board** (0.189.150): every frame with a contact on it starts the counter of the lock
+    // again, because what the person does with the finger is what the lock page has to wait for, and a finger that stays
+    // still there is also a finger (docs/30, docs/60).
     //
-    // **I és la placa en ús, que és una altra cosa** (0.190.5, l'amo: *«sembla que s'adorm sola quasi d'inmediat... perqué?»*):
+    // **And it is the board in use, which is another thing** (0.190.5, the owner: *«it seems to fall asleep on its own almost immediately... why?»*):
     // the idle policy measured "nobody is using it" by the console only, so a person who spent the policy's time touching the
     // glass —the panel of the system, a page of the launcher, the band of the keyboard— was a person the board could not see,
-    // and the board powered off under the finger. **El comptador és un i el té `power`** (0.190.9): `lock::note_activity` ja el
-    // mou, o sigui que aquí no s'ha de dir dues vegades (docs/30, docs/60).
+    // and the board powered off under the finger. **The counter is one and `power` has it** (0.190.9): `lock::note_activity` already
+    // moves it, so here it must not be said twice (docs/30, docs/60).
     lock::note_activity(power::Hand::kGlass);
-    // **Un dit damunt del vidre ho mana tot** (0.190.87, l'amo: *«Si el dit està tocant la pantalla i hi ha cpu scaling => 240mhz. En
-    // quaslevol cas: mentre el dit toqui la pantalla també has de desactivar temporalment el LightSleep per evitar tenir problemes amb
-    // les lectures fins que el dit aixequi»*). Un sol fet i dues respostes: **la velocitat al cim** —a finger on the glass is the one
+    // **A finger on the glass commands everything** (0.190.87, the owner: *«If the finger is touching the screen and there is cpu scaling => 240mhz. In
+    // any case: while the finger touches the screen you must also temporarily disable LightSleep to avoid having problems with
+    // the readings until the finger is lifted»*). A single fact and two answers: **the top speed** —a finger on the glass is the one
     // moment this board has work that a person is waiting for: the frame has to reach a control, the control has to answer and the
     // page has to be painted, and at eighty megahertz that wait is the one a hand can feel— i **cap becaina** —a light sleep stops the
-    // chip, the line of the panel and the scan with it, o sigui que una lectura perduda amb un dit a sobre és un toc que no arriba o
-    // que arriba dos cops—. Passa per `power`, que és qui té les dues decisions, i **no és una finestra de rellotge**: el que ho lleva
-    // és el dit quan s'aixeca, i amb l'escala apagada no mou la velocitat (docs/30, docs/50, docs/60).
+    // chip, the line of the panel and the scan with it, so a lost reading with a finger on it is a tap that does not arrive or
+    // that arrives twice—. It goes through `power`, which is the one that has the two decisions, and **it is not a window of the clock**: what removes it
+    // is the finger when it lifts, and with the scaling off it does not touch the speed (docs/30, docs/50, docs/60).
     power::note_a_finger(true);
     // **A frame of a finger that is already gone is a tap that is over**, and it carries its own release: the chip
     // hands over the frame of its last scan and a finger that came and went between two reads is not on the glass any
@@ -692,15 +692,15 @@ void poll() {
   } else if (g_seen_ms < 0 || !g_glass->finger_still_down() || (now - g_seen_ms) >= quiet_window_ms()) {
     g_count = 0;
     g_seen_ms = -1;
-    // **I el dit s'ha aixecat** (0.190.87): the glass has been quiet for a whole scan, which is what "no finger" means here; the
-    // frame of the release has already been handed over, o sigui que la becaina i el pas de repòs tornen a ser possibles
+    // **And the finger has lifted** (0.190.87): the glass has been quiet for a whole scan, which is what "no finger" means here; the
+    // frame of the release has already been handed over, so the nap and the rest step are possible again
     // (docs/30, docs/50).
     power::note_a_finger(false);
   }
-  // **QUI REP L'EVENT ES DECIDEIX EN COMENÇAR I NO ES TORNA A MIRAR** (0.179.34): a contact has **one owner** from its
+  // **WHO GETS THE EVENT IS DECIDED AT THE START AND IS NOT LOOKED AT AGAIN** (0.179.34): a contact has **one owner** from its
   // first frame —the strip of the system, the band of the keyboard, or the page— and every frame that comes after goes to
-  // that one. It is the rule the owner wrote down: *«l'event, tant gest com toc(s) l'ha de rebre l'objecte UI que hi ha
-  // sota quan comença l'acció»*, and both of its halves are needed: a swipe that begins on the bar is the bar's, **and a
+  // that one. It is the rule the owner wrote down: *«the event, both gesture and tap(s), must be received by the UI object that is
+  // under it when the action begins»*, and both of its halves are needed: a swipe that begins on the bar is the bar's, **and a
   // swipe that ENDS on a button is nobody's**, because the finger began somewhere else and a button that answers the end
   // of a gesture is a button acting on something it never heard (docs/30, docs/90).
   //
@@ -708,14 +708,14 @@ void poll() {
   // point of the finger, so a drag that began on the page and crossed the band used to type the key it happened to pass
   // over —the band taking a contact that was never its own—. With one owner the band is asked **once**, with the point
   // the finger landed on (docs/90).
-  // **I si aquest contacte ve d'una pàgina que ja no hi és, no és de ningú** (0.189.100): the finger that was on the glass
+  // **And if this contact comes from a page that is no longer there, it is nobody's** (0.189.100): the finger that was on the glass
   // when the app changed is remembered as nobody's (`forget_the_page_before`) and it says nothing at all until the glass
   // says it is gone: no tap, no drag, no pair, and nothing in the queue of the app that came in its place.
-  // **I la primera cosa que es llegeixi del vidre després canviar la pàgina no és d'aquesta** (0.189.100): an empty frame is
+  // **And the first thing read from the glass after changing the page is not this one's** (0.189.100): an empty frame is
   // what says that the contact that comes after it began under this page; anything already on the glass —or already gone from
   // it— is what the page before left behind.
-  // **I la captura, aquí**: every frame the kernel has in its hand becomes a point of a line, sigui qui sigui l'amo del
-  // contacte (la banda i la pàgina dibuixen lletres i totes dues volen el camí sencer), i abans que res no el pugui aturar
+  // **And the capture, here**: every frame the kernel has in its hand becomes a point of a line, whoever the owner of the
+  // contact is (the band and the page draw letters and both want the whole path), and before anything can stop it
   // (docs/30, docs/50, docs/90).
   the_capture_follows_the_frame();
   if (g_page_wants_an_empty_glass) {
@@ -724,9 +724,9 @@ void poll() {
   }
   const bool nobody_s_contact = (g_contact == kNobodys);
   if (g_count == 0) {
-    // **El contacte s'ha acabat**: the owner hears the lift, and the next contact decides its own.
+    // **The contact is over**: the owner hears the lift, and the next contact decides its own.
     if (g_contact != kNoContact) {
-      // **Quants marcs ha vist aquest contacte** (0.188.8): the question *«segur que no estem perdent events del tàctil?»*
+      // **How many frames this contact has seen** (0.188.8): the question *«are we sure we are not losing touch events?»*
       // cannot be answered from a log that says the travel was zero: a contact of twelve hundred milliseconds over a glass
       // of twenty hertz is **twenty-four frames** and a contact of one is a lost line. The count is said here, with the time
       // it lasted, so a swipe that measured nothing says whether the glass was silent or the driver was (docs/50, docs/95).
@@ -735,7 +735,7 @@ void poll() {
                  static_cast<int>(now_ms() - g_contact_ms));
     }
     if (g_contact == kTheKeyboard) ui::keyboard_touch(0, 0, false);
-    // **El contacte d'una pàgina que ja no hi és es diu i no es lliura a ningú** (0.189.100): the numbers are the contact's,
+    // **The contact of a page that is no longer there is said and is delivered to nobody** (0.189.100): the numbers are the contact's,
     // so the log and the tests can see it, and `told` stays `kNothing` because the page that is here now has not heard a
     // finger of its own (docs/30, docs/50).
     if (nobody_s_contact) {
@@ -745,11 +745,11 @@ void poll() {
       g_last_contact.frames = static_cast<uint8_t>((g_contact_frames > 255) ? 255 : g_contact_frames);
       g_last_contact.ms = static_cast<uint16_t>((now_ms() - g_contact_ms > 65535) ? 65535 : (now_ms() - g_contact_ms));
     }
-    // **I la pàgina que hi ha ara no rep el contacte d'una que ja no hi és** (0.189.100): the press of this point is the
+    // **And the page that is there now does not receive the contact of one that is no longer there** (0.189.100): the press of this point is the
     // click on the control of the page before, and delivered here it clicked the control of the new page that happened to
     // be under the same pixel —the launcher opening an app nobody asked for— (docs/30, docs/50).
     if (g_contact == kTheButton) {
-      // **Què ha estat aquest contacte** (0.190.110): the walk and the time decide between a press —the system's back—, a `long` —the key saying
+      // **What this contact has been** (0.190.110): the walk and the time decide between a press —the system's back—, a `long` —the key saying
       // something to the app— and a swipe that happened to start there, which is nothing (docs/30, docs/90).
       const int32_t walked_x = static_cast<int32_t>(g_last_x) - static_cast<int32_t>(g_start_x);
       const int32_t walked_y = static_cast<int32_t>(g_last_y) - static_cast<int32_t>(g_start_y);
@@ -765,18 +765,18 @@ void poll() {
       g_last_contact.ms = static_cast<uint16_t>((held > 65535) ? 65535 : held);
     }
     if (g_contact == kThePage && !nobody_s_contact) {
-      // **I el contacte es decideix aquí i només aquí** (0.189.0, l'amo: *«fes un mètode per retardar els events que s'envien
-      // als UIControl. Si es decideix que és un gest no s'envien mai els events i s'envia el gest»*). The page has heard
+      // **And the contact is decided here and only here** (0.189.0, the owner: *«make a method to delay the events that are sent
+      // to the UIControls. If it is decided that it is a gesture the events are never sent and the gesture is sent»*). The page has heard
       // **nothing** of this contact —no frame went to it— and it hears one thing now:
       //
-      //  - **un toc**: the press and the release of the point the finger landed on, in the same turn, which is what a still
+      //  - **a tap**: the press and the release of the point the finger landed on, in the same turn, which is what a still
       //    finger of any length did before this version;
-      //  - **un gest**: `ui_gesture` with the landing point and the travel of the whole contact, and **no press at all** —so a
+      //  - **a gesture**: `ui_gesture` with the landing point and the travel of the whole contact, and **no press at all** —so a
       //    swipe paints nothing, focuses nothing and clicks nothing, which is what the row of a list was doing wrong—.
       //
-      // A long press is a gesture here and not a tap: an app hears it at `touch.gesture()` as it always did, i **el control que
-      // el vol el senta a `on_long`** (0.189.161) —el dit llarg sobre una cel·la del llançador és el que obre la fitxa d'aquella
-      // app—, i un control que no el porta no fa res amb ell (docs/30, docs/50, docs/90).
+      // A long press is a gesture here and not a tap: an app hears it at `touch.gesture()` as it always did, and **the control that
+      // wants it sets it on `on_long`** (0.189.161) —the long finger on a cell of the launcher is what opens the card of that
+      // app—, and a control that does not carry it does nothing with it (docs/30, docs/50, docs/90).
       const int16_t walked_x = static_cast<int16_t>(static_cast<int32_t>(g_last_x) - static_cast<int32_t>(g_start_x));
       const int16_t walked_y = static_cast<int16_t>(static_cast<int32_t>(g_last_y) - static_cast<int32_t>(g_start_y));
       g_last_contact = LastContact();
@@ -795,37 +795,37 @@ void poll() {
         luabind::ui_gesture(g_start_x, g_start_y, walked_x, walked_y, g_long_said);
       }
     }
-    // **El compte es buida quan el contacte s'ha acabat i no abans** (0.189.43): clearing it before the line above copied
+    // **The count is emptied when the contact has ended and not before** (0.189.43): clearing it before the line above copied
     // it into `last_contact` made every contact say `frames 0` —the number the owner asked for to tell a lost line from a
     // still finger— (docs/50, docs/95).
     g_contact_frames = 0;
     g_contact = kNoContact;
   } else if (g_contact == kNoContact) {
-    // **El contacte comença aquí, i el seu compte arrenca de zero** (0.188.8): the same two numbers, so the line at the end
+    // **The contact begins here, and its count starts from zero** (0.188.8): the same two numbers, so the line at the end
     // says how many frames this contact was and how long it took. **The count is cleared when the last one ended and not
     // here**, because the first frame of a contact is counted before this branch is reached and clearing it now would take
     // that frame away from the account (docs/50, docs/95).
     g_contact_ms = now_ms();
-    // **Un contacte nou vol dir que el dit de la banda de abans ja no hi és** (0.179.45): the band keeps `held_` between
+    // **A new contact means the band's finger from before is no longer there** (0.179.45): the band keeps `held_` between
     // frames so a finger that stays on a key types once, and a lift that the glass never reported —a frame lost while a
     // paint held the turns, which this panel does by the hundred— left it set for ever; from that moment the band answered
     // `true` to every finger and typed **none** of them, and the dial was refused with the same word (`held_`). A contact
     // that begins is a contact that is not the one before, so the band is told its finger is over before it is asked whose
     // this one is (docs/30, docs/90).
     ui::keyboard_touch(0, 0, false);
-    // **El primer dit sobre un vidre apagat només l'encén** (0.190.118, l'amo: *«el backlight s'apaga i es torna a encendre quan toquen el panell»*).
-    // El contacte és de ningú: ni la barra, ni la pàgina, ni el botó de sota el vidre el senten, perquè el que hi ha sota un vidre fosc no s'ha vist i
-    // prémer a cegues no és prémer (docs/30, docs/50). **Sense `dimidle` això no passa mai**: el llum no era apagat i `wake_the_light` diu que no.
+    // **The first finger on a dark glass only turns it on** (0.190.118, the owner: *«the backlight goes off and comes back on when they touch the panel»*).
+    // The contact is nobody's: neither the bar, nor the page, nor the button under the glass hear it, because what is under a dark glass has not been seen and
+    // pressing blind is not pressing (docs/30, docs/50). **Without `dimidle` this never happens**: the light was not off and `wake_the_light` says no.
     if (led::wake_the_light()) {
       g_contact = kNobodys;
       log_printf(pal::kLogDebug, "TOUCH", "the contact at %u,%u lit the glass and clicks nothing",
                  static_cast<unsigned>(g_frame[0].x), static_cast<unsigned>(g_frame[0].y));
       return;
     }
-    // **La primera passada del contacte, i el propietari es decideix aquí**: `on_the_bar` is the strip of the system,
-    // which is not part of any view —the first rows of the bar and the first rows of the page are the same numbers—; **la
-    // franja de baix és la mateixa cosa a l'altre cantó** (0.190.287), i va abans que tot perquè el dit que hi cau no ha
-    // d'escriure cap lletra ni prémer el botó fals; després la banda del teclat, asked with the row the finger landed on, so a
+    // **The first pass of the contact, and the owner is decided here**: `on_the_bar` is the strip of the system,
+    // which is not part of any view —the first rows of the bar and the first rows of the page are the same numbers—; **the
+    // the bottom strip is the same thing at the other corner** (0.190.287), and it goes before everything because the finger that lands there must not
+    // write any letter or press the fake button; then the band of the keyboard, asked with the row the finger landed on, so a
     // page under it cannot be pressed through it; and everything else is the page. **A card of the system over the page** (0.179.22) is the system's too: a button
     // under a card that acts is a button acting on a page nobody is looking at (docs/30, docs/50).
     if (g_on_the_bar || ui::page_held()) {
@@ -834,11 +834,11 @@ void poll() {
                  static_cast<unsigned>(g_frame[0].x), static_cast<unsigned>(g_frame[0].y), g_on_the_bar ? 1 : 0,
                  ui::page_held() ? 1 : 0);
     } else if (a_finger_on_the_button(g_frame[0].x, g_landing_page_y)) {
-      // **The button of the false circle goes before the strip** (0.190.288): it lives in the middle of the strip, o sigui que el mig de
-      // la franja és la tecla i la resta de la franja és de la franja. Un dit a la franja que no és al mig no arriba enlloc.
+      // **The button of the false circle goes before the strip** (0.190.288): it lives in the middle of the strip, which means that the middle of
+      // the strip is the key and the rest of the strip is the strip's. A finger on the strip that is not in the middle reaches nowhere.
       g_contact = kTheButton;
-      // **Els números del contacte, presos aquí perquè el camí del gest no els prendrà** (0.190.110): the button's contact leaves `poll` before
-      // the machine that records where a finger landed, o sigui que la primera i l'última posició es guarden amb el propietari (docs/30).
+      // **The numbers of the contact, taken here because the path of the gesture will not take them** (0.190.110): the button's contact leaves `poll` before
+      // the machine that records where a finger landed, so the first and the last position are saved with the owner (docs/30).
       g_start_x = g_frame[0].x;
       g_start_y = g_frame[0].y;
       g_last_x = g_start_x;
@@ -848,9 +848,9 @@ void poll() {
                  static_cast<unsigned>(g_frame[0].x), static_cast<unsigned>(g_frame[0].y),
                  static_cast<unsigned>(g_landing_page_y));
     } else if (g_on_the_strip) {
-      // **I la franja de baix és del sistema abans que de ningú** (0.190.287): the flag is read from the row the finger landed on
-      // and not from the one an app is given —that one is clamped into the view, i la fila on cau el clam és la de sota del
-      // teclat—, o sigui que un dit a la franja no escriu cap lletra, no prem el botó fals de sota el vidre i no tanca res
+      // **And the bottom strip is the system's before anybody's** (0.190.287): the flag is read from the row the finger landed on
+      // and not from the one an app is given —that one is clamped into the view, and the row where the clamp lands is the one under the
+      // keyboard—, so a finger on the strip writes no letter, does not press the fake button under the glass and closes nothing
       // (docs/30, docs/50).
       g_contact = kTheSystem;
       log_printf(pal::kLogDebug, "TOUCH", "the contact at %u,%u is the system's: the strip at the bottom",
@@ -859,13 +859,13 @@ void poll() {
       g_contact = kTheKeyboard;
     } else {
       g_contact = kThePage;
-      // **I el gir amb què s'ha llegit, a la mateixa línia** (0.188.5): the page turn between the chip's frame and the page's
+      // **And the turn with which it has been read, on the same line** (0.188.5): the page turn between the chip's frame and the page's
       // is the number that says whether a hand that goes sideways will be read as sideways, and the owner asked for the
-      // sides only — *«recorda que la pantalla està girada»* —, so the number that decides it is said with the first contact
+      // sides only — *«remember that the screen is turned»* —, so the number that decides it is said with the first contact
       // of a run instead of being guessed (docs/50, docs/95).
-      // **I amb quines files comptava el sistema** (0.192.32): a contact that lands on the page says the rows of the bar it was
+      // **And which rows the system counted with** (0.192.32): a contact that lands on the page says the rows of the bar it was
       // measured against, whether the bar is on the glass at all, and where the view says it starts —the three numbers that
-      // say why a finger of the first rows was the page's, i que l'amo pogués llegir-ho sense endevinar (docs/30, docs/50).
+      // say why a finger of the first rows was the page's, and so that the owner could read it without guessing (docs/30, docs/50).
       log_printf(pal::kLogDebug, "TOUCH",
                  "the contact at %u,%u is the page's (page turn %u, bar %d of %u rows, view at %u)",
                  static_cast<unsigned>(g_frame[0].x), static_cast<unsigned>(g_frame[0].y),
@@ -873,20 +873,20 @@ void poll() {
                  static_cast<unsigned>(bar::visible() ? bar::height() : 0), static_cast<unsigned>(ui::canvas().y));
     }
   } else if (g_contact == kThePage) {
-    // **La pàgina no rep res mentre el contacte és viu** (0.189.0): the decision is taken when the finger leaves (see above),
+    // **The page receives nothing while the contact is alive** (0.189.0): the decision is taken when the finger leaves (see above),
     // so a frame that arrives here is kept by the gesture machine and told to nobody. This is what makes a swipe cost no ink
     // and a tap cost one press and one release (docs/30, docs/50).
   } else if (g_contact == kTheKeyboard) {
     ui::keyboard_touch(g_frame[0].x, g_frame[0].y, true);
   } else if (g_contact == kTheButton) {
-    // **I on és ara el dit, que és el que decideix si ha caminat** (0.190.110): a finger that slides away from the circle is not a press.
+    // **And where the finger is now, which is what decides whether it has walked** (0.190.110): a finger that slides away from the circle is not a press.
     g_last_x = g_frame[0].x;
     g_last_y = g_frame[0].y;
   }
-  // **El botó de sota el vidre tampoc no és cap gest** (0.190.110): while the contact is its, the machine of taps and pairs does not run —un
-  // dit que es queda quiet sobre el cercle no ha de comptar tocs per a la pàgina, que ni tan sols el veu— (docs/30).
+  // **The button under the glass is not a gesture either** (0.190.110): while the contact is its, the machine of taps and pairs does not run —a
+  // finger that stays still over the circle must not count taps for the page, which does not even see it— (docs/30).
   if (g_contact == kTheButton) {
-    // I si la tecla deixa d'existir a mig contacte (el commutador s'apaga), el dit es deixa anar i el contacte s'acaba en aquest torn.
+    // And if the key stops existing in the middle of a contact (the switch goes off), the finger is let go and the contact ends in this turn.
     if (button::software_button_key() < 0) {
       button::software_button_held(false);
       g_contact = kNoContact;
@@ -895,7 +895,7 @@ void poll() {
   }
   // `kTheSystem` goes to nobody here: the panel and the bar read the gestures of the queue and the page hears neither the
   // press nor the click (docs/30, docs/50).
-  // **I el contacte d'una pàgina que ja no hi és tampoc** (0.189.100): the finger is not a tap, not a drag and not a pair
+  // **And neither is the contact of a page that is no longer there** (0.189.100): the finger is not a tap, not a drag and not a pair
   // for the page that is here now, and the taps it was counting are not the beginning of a double of this one (docs/30).
   if (nobody_s_contact) return;
 
@@ -966,7 +966,7 @@ void poll() {
                                 static_cast<int32_t>(g_start_y)),
            0, held, 1);
     } else if (!g_long_said) {
-      // **Un dit quiet que s'aixeca és un toc, encara que s'hagi pres amb calma** (0.179.29): the ceiling of four hundred
+      // **A still finger that lifts is a tap, even if it has been taken calmly** (0.179.29): the ceiling of four hundred
       // milliseconds this file had (`kTapMs`, now gone) was the definition of a tap, and a finger pressed for six hundred
       // and lifted without moving was **neither a tap nor a long**: the control under it clicked —because the controls work
       // on the frame and not on the name— and the app heard nothing at all, so a page of Lua that reads `touch.gesture()`
@@ -1004,13 +1004,13 @@ void poll() {
     g_last_y = g_start_y;
     g_moved = false;
     g_long_said = false;
-    // **Un dit nou és un contacte nou** (0.192.24): el que una targeta s'havia quedat era l'anterior.
+    // **A new finger is a new contact** (0.192.24): what a card had kept was the previous one.
     g_contact_spent = false;
     return;
   }
-  // **El camí d'un dit, frame a frame** (1.1.30, l'amo: *«l'usuari no te feedback fins que treu el dit i tot es redibuixa»*): the
-  // machine said a `drag` only when the finger left, with the whole travel in it, o sigui que una pàgina que mou el que hi ha sota el
-  // dit no rebia res fins que el dit marxava. **`move` és el camí i `drag` és el final**, with the total travel of the contact in it,
+  // **The path of a finger, frame by frame** (1.1.30, the owner: *«the user gets no feedback until he takes the finger off and everything is redrawn»*): the
+  // machine said a `drag` only when the finger left, with the whole travel in it, so a page that moves what is under the
+  // finger received nothing until the finger went away. **`move` is the path and `drag` is the end**, with the total travel of the contact in it,
   // which is the same event a page that only wants the swipe already had (docs/30, docs/50).
   {
     const int32_t step_x = static_cast<int32_t>(g_frame[0].x) - static_cast<int32_t>(g_last_x);
@@ -1030,10 +1030,10 @@ void poll() {
   }
 }
 
-// **El camí de tornada de `turn_frame`** (0.190.4): the offsets it takes out of the chip's frame are the view's and they go back on
+// **The way back of `turn_frame`** (0.190.4): the offsets it takes out of the chip's frame are the view's and they go back on
 // the point of a caller that draws on the glass. The bar is the one place where the subtraction had a branch and a finger that
 // lands on it keeps its y, so the point of a finger on the bar comes back low by the bar's height —and the bar is not a control of
-// any page, o sigui que cap botó no es pot polsar 48 píxels més avall del que es veu— (docs/30, docs/50).
+// any page, so no button can be pressed 48 pixels lower than what is seen— (docs/30, docs/50).
 void on_the_glass(uint16_t& x, uint16_t& y) {
   const uint16_t off_x = ui::canvas().x;
   const uint16_t off_y = ui::canvas().y;
@@ -1041,7 +1041,7 @@ void on_the_glass(uint16_t& x, uint16_t& y) {
   if (off_y > 0) y = static_cast<uint16_t>(y + off_y);
 }
 
-// **La captura d'un tros del vidre** (0.192.88): what a page or the band asks for when it draws with the finger. The box is in
+// **The capture of a piece of the glass** (0.192.88): what a page or the band asks for when it draws with the finger. The box is in
 // the frame of the view, the ring starts empty, and the lines are counted from one (docs/30, docs/50, docs/90).
 void capture(CaptureOwner owner, uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
   if (owner == CaptureOwner::kNone || w == 0 || h == 0) {
@@ -1059,9 +1059,9 @@ void capture(CaptureOwner owner, uint16_t x, uint16_t y, uint16_t w, uint16_t h)
   g_capture_ended = 0;
   g_capture_following = false;
   g_capture_lost = 0;
-  // **Un dit que ja hi és quan s'arma la captura és el començament d'una línia** (0.192.88): the band arms its capture when it
-  // comes up, which is a turn after the finger that opened it, o sigui que mirar el marc d'ara mateix al mateix instant li dona
-  // el primer punt en comptes d'esperar el següent (docs/30, docs/50).
+  // **A finger that is already there when the capture is armed is the beginning of a line** (0.192.88): the band arms its capture when it
+  // comes up, which is a turn after the finger that opened it, so looking at the frame of right now at the same instant gives it
+  // the first point instead of waiting for the next one (docs/30, docs/50).
   the_capture_follows_the_frame();
 }
 
@@ -1104,7 +1104,7 @@ const LastContact& last_contact() { return g_last_contact; }
 
 void inject(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int32_t held_ms) {
   if (kind == nullptr || kind[0] == '\0') return;
-  // El nom s'ha de quedar: la cua guarda punters i un text d'una pila que ja no hi és seria una lectura de memòria morta.
+  // The name must stay: the queue keeps pointers and a text of a stack that is no longer there would be a read of dead memory.
   static const char* const kNames[] = {"tap", "double", "triple", "long", "drag", "two", "pinch", "move"};
   const char* kept = nullptr;
   for (const char* one : kNames) {
@@ -1157,13 +1157,13 @@ bool take_gesture_of(const char* kind, Gesture& out) {
 
 void forget_gestures() {
   g_queue_count = 0;
-  // **I el contacte que hi hagi ara mateix queda gastat**: a finger that is still on the glass will lift, and what it says at the lift
+  // **And the contact there is right now is spent**: a finger that is still on the glass will lift, and what it says at the lift
   // belongs to the thing that has already answered it (0.192.24, docs/30).
   g_contact_spent = g_down || g_count > 0;
 }
 
-// **Els dos cantons del vidre són del sistema, i es pregunten pel número del vidre** (0.192.33, l'amo: *«PERQUE LES PUTES BARRES
-// DE SISTEMA NO? … QUE FAS DIFERENT AL BOOT JODER?»*). The flags `on_the_bar`/`on_the_strip` are a **conclusion** of `turn_frame`,
+// **The two corners of the glass are the system's, and they are asked by the number of the glass** (0.192.33, the owner: *«WHY THE FUCKING BARS
+// SYSTEM BARS? … WHAT DO YOU DO DIFFERENT AT BOOT, DAMN IT?»*). The flags `on_the_bar`/`on_the_strip` are a **conclusion** of `turn_frame`,
 // and a conclusion that depends on the view's offset and on the turn of the frame: a board that comes back from a sleep with
 // anything of that off says «the page's» for every finger of the first rows and both cards of the system are dead while the
 // pages still work —exactly what the owner saw. **These two read the row of the glass where the finger landed** (`glass_y`, kept
@@ -1187,7 +1187,7 @@ bool take_a_drag_down_from_the_system_rows(int16_t min_px, Gesture& out) {
   return false;
 }
 
-// **I el bessó de baix** (0.192.33): the same rows at the other edge, going up, per a la targeta que penja de la franja.
+// **And the bottom twin** (0.192.33): the same rows at the other edge, going up, for the card that hangs from the strip.
 bool take_a_drag_up_from_the_system_rows(int16_t min_px, Gesture& out) {
   if (min_px <= 0) return false;
   const uint16_t first_row = static_cast<uint16_t>(display::height() - bar::strip_rows());
@@ -1206,21 +1206,21 @@ bool take_a_drag_up_from_the_system_rows(int16_t min_px, Gesture& out) {
   return false;
 }
 
-// **I tot el que la pàgina de abans no havia acabat de dir, quan n'arriba una de nova** (0.189.100, l'amo: *«en tornar al Home
-// se m'han obert apps totes soles … és simplement que un event de la vista anterior arriba a la vista nova?»* — i ho és, per
-// tres camins, i aquest els tanca tots tres):
+// **And all that the page before had not finished saying, when a new one arrives** (0.189.100, the owner: *«on coming back to the Home
+// apps have opened by themselves … is it simply that an event of the previous view arrives at the new view?»* — and it is, by
+// three paths, and this closes all three):
 //
-//  - **el dit que hi ha al vidre**: the owner of a contact is decided on the frame it lands and the click of a control is
+//  - **the finger that is on the glass**: the owner of a contact is decided on the frame it lands and the click of a control is
 //    delivered when the finger leaves, **at the point it landed**. A finger that was on the glass when the app changed
 //    clicked whatever control of the new page was under that pixel, which in a launcher is a cell and a cell starts an app;
-//  - **el que la cua encara no havia dit**: a tap is said three hundred and fifty milliseconds after the finger leaves, so
+//  - **what the queue had not said yet**: a tap is said three hundred and fifty milliseconds after the finger leaves, so
 //    the tap of the page before arrived to an app that did not exist when it happened —and the second tap of a double that
 //    the page before was counting was not the first of a double of this one— (docs/30, docs/50);
-//  - **el que el xip encara té a dins**: it scans by itself and keeps the frame of the last scan that found somebody until a
+//  - **what the chip still has inside**: it scans by itself and keeps the frame of the last scan that found somebody until a
 //    read takes it, and nothing is read while an app is loaded and compiled, so a tap over an empty glass is handed over
 //    after the new page is on it —and it clicked the cell of the launcher under the finger—.
 void forget_the_page_before() {
-  // **I la captura del paper se'n va amb la pàgina** (0.192.88): a box the page before asked for is not the box of the page that
+  // **And the capture of the paper goes away with the page** (0.192.88): a box the page before asked for is not the box of the page that
   // arrives —a finger of the new one would be drawn into a ring nobody reads, and the page that does draw would find the ring
   // full of somebody else's points— (docs/30, docs/50).
   uncapture(CaptureOwner::kThePage);
@@ -1232,13 +1232,13 @@ void forget_the_page_before() {
   g_last_tap_ms = 0;
   // A pair of fingers that was pinching the page before has nothing to say to this one either.
   g_pair = false;
-  // **I el dit que hi és és de ningú fins que s'aixequi**: it is not a press of the new page and it is not a tap —no tap, no
+  // **And the finger that is there belongs to nobody until it lifts**: it is not a press of the new page and it is not a tap —no tap, no
   // drag and nothing in the queue— the moment it lifts (`poll` reads `kNobodys` and returns before all of it).
   if (g_contact != kNoContact) g_contact = kNobodys;
   g_down = false;
   g_moved = false;
   g_long_said = true;
-  // **I la pàgina nova ha de veure el vidre buit abans que res sigui seu** (0.189.100): everything the chip still has from
+  // **And the new page has to see an empty glass before anything is its own** (0.189.100): everything the chip still has from
   // before the change —a tap that came and went over an empty glass, a finger that was already resting on it— is read after
   // the page is here, and none of it is this page's (docs/30, docs/50).
   g_page_wants_an_empty_glass = true;

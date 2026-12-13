@@ -27,9 +27,9 @@ int64_t esp32_wall_ms();
 // it. `esp32_arm_timer_wake` returns false when the chip refuses the deadline.
 bool esp32_arm_timer_wake(int64_t at_epoch_ms);
 void esp32_disarm_timer_wake();
-// **I quan algú altre ha esborrat els despertars** (0.190.63): una becaina arma les seves portes i les desfà totes en sortir, i el
-// temporitzador del son profund que hi havia abans ja no hi és. Això ho diu aquí, on es porta el compte, perquè el `disarm` de
-// després no demani a l'IDF que tregui una cosa que ja no hi és —que és un error que el xip escriu al registre— (docs/50).
+// **And when somebody else has wiped the wakes** (0.190.63): a nap arms its doors and takes them all down on the way out, and the
+// deep sleep timer that was there before is no longer there. This says so here, where the count is kept, so that the later
+// `disarm` does not ask the IDF to take down a thing that is no longer there —which is an error the chip writes to the register— (docs/50).
 void esp32_note_wake_cleared();
 
 // The one clock of the board: the epoch, the monotonic counter, the armed wake and

@@ -1,9 +1,9 @@
-// **El servei web de l'emulador** (1.1.0): un socket de debò a 127.0.0.1, una tasca del host que escolta i el porter del nucli
-// cridat des d'allà mateix. És el mateix camí que fa la placa —tasca del servidor, rutes de dins contestades allà, rutes de
-// l'app aparcades fins al torn de l'app— i per això el que es prova aquí és el que es grava allà (docs/47, docs/85).
+// **The web service of the emulator** (1.1.0): a real socket at 127.0.0.1, a task of the host that listens and the doorman of the kernel
+// called from there. It is the same path the board does —task of the server, routes of inside answered there, routes of
+// the app parked until the turn of the app— and that is why what is tried here is what is flashed there (docs/47, docs/85).
 //
-// **El que no hi és és el TLS**: el certificat i el xifrat es validen a la placa amb `openssl s_client`, i el model ho diu amb
-// una petjada buida i amb `web.caps().web` cert però `tls` fals (docs/85).
+// **What is not there is the TLS**: the certificate and the encryption are validated on the board with `openssl s_client`, and the model says so with
+// an empty fingerprint and with `web.caps().web` true but `tls` false (docs/85).
 #include "emu/web.h"
 
 #include <arpa/inet.h>
@@ -17,7 +17,7 @@
 
 #include <string>
 
-// **`MSG_NOSIGNAL`** perquè un client que penja no mati el procés amb un senyal (docs/85).
+// **`MSG_NOSIGNAL`** so that a client that hangs up does not kill the process with a signal (docs/85).
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0
 #endif
@@ -114,7 +114,7 @@ class HostWebServer : public hal::IWebServer {
     return true;
   }
 
-  // **Aparcar**: el fil del servidor espera aquí el torn de l'app, que és qui té la pàgina (docs/47).
+  // **Parking**: the thread of the server waits here for the turn of the app, which is the one with the page (docs/47).
   bool web_park(const hal::WebRequest& req, hal::WebReply& reply, uint32_t timeout_ms) override {
     pthread_mutex_lock(&lock_);
     if (parked_) {
@@ -276,8 +276,8 @@ class HostWebServer : public hal::IWebServer {
       written += snprintf(head + written, sizeof head - static_cast<size_t>(written), "%s: %s\r\n", reply.header_name,
                           reply.header_value);
     }
-    // **Un cos amb funció d'escorriment no porta `Content-Length`**: és un MJPEG i el que el tanca és la fi del que envia la
-    // funció (docs/47).
+    // **A body with a streaming function does not carry `Content-Length`**: it is an MJPEG and what closes it is the end of what the
+    // function sends (docs/47).
     if (reply.stream == nullptr) {
       written += snprintf(head + written, sizeof head - static_cast<size_t>(written), "Content-Length: %u\r\n",
                           reply.len);
@@ -303,7 +303,7 @@ class HostWebServer : public hal::IWebServer {
   pthread_mutex_t lock_ = PTHREAD_MUTEX_INITIALIZER;
   pthread_cond_t wake_ = PTHREAD_COND_INITIALIZER;
   hal::WebPending pending_ = {};
-  // La resposta de l'app: el cos es **copia** perquè la string de Lua pot morir quan vulgui (docs/47).
+  // The response of the app: the body is **copied** because the string of Lua can die whenever it wants (docs/47).
   hal::WebReply answer_ = {};
   char answer_type_[64] = {0};
   char answer_body_[kBodyCap] = {0};

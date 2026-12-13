@@ -24,14 +24,14 @@ extern "C" {
 
 #include "pal/pal.h"
 #include "hal/hal.h"
-// **La traça del gest** (0.188.2): a swipe that does not turn a page has three reasons and none of them is visible on the
+// **The trace of the gesture** (0.188.2): a swipe that does not turn a page has three reasons and none of them is visible on the
 // board —a finger that landed on nothing, a travel that nobody asked, a control that is already on its last page—, and this
 // is the line that tells them apart without a flash per guess (docs/30, docs/90).
 #include "hal/log.h"
 
 namespace luabind {
 
-// **Els dos passos que una tecla pot fer** (0.181.0): declared before the unnamed namespace because the listener that holds the
+// **The two steps a key can take** (0.181.0): declared before the unnamed namespace because the listener that holds the
 // keys of a control lives with the queue, higher up than their definitions, and a key it cannot name is a key that does nothing
 // (docs/30, docs/90).
 bool ui_step_caret(lua_State* L, int objects, int index, int direction, bool letters_only);
@@ -46,11 +46,11 @@ struct Allocator {
   size_t used;
   size_t peak;
   size_t limit;
-  // **A quina casa va anar cada tros** (0.192.93, l'amo: *«De quin tipus de memoria parla? 384.1Kb es molta... d'on la treu? quina
-  // part es dram quina psram quina altres tipus?»*): `used` és una suma i no diu on viu, i les dues cases d'aquesta placa no són el
-  // mateix ni de bon tros —la RAM del xip és la que es discuteixen els drivers i la PSRAM és on cap una pàgina sencera—. Es compta
-  // **aquí** i no als llibres perquè aquí el punter és a la mà a cada petició, i la taula dels llibres (dues-centes cinquanta-quatre
-  // files) es queda curta amb els milers de blocs petits d'una màquina de Lua (docs/20, docs/75).
+  // **Which home each piece went to** (0.192.93, the owner: *«What kind of memory does it speak of? 384.1Kb is a lot... where
+  // does it take it from? which part is dram which psram which other kinds?»*): `used` is a sum and does not say where it lives, and the two homes of this board are not the
+  // same, not by far —the RAM of the chip is what the drivers argue about and the PSRAM is where a whole page fits—. It is counted
+  // **here** and not in the books because here the pointer is at hand on every request, and the table of the books (two hundred and fifty-four
+  // rows) falls short with the thousands of small blocks of a Lua machine (docs/20, docs/75).
   size_t in_ram;
   size_t in_extra;
   uint32_t blocks_in_ram;
@@ -60,14 +60,14 @@ struct Allocator {
 Allocator g_alloc = {0, 0, 0, 0, 0, 0, 0};
 lua_State* g_state = nullptr;  // the state; alive from start() to stop()
 
-// **L'intèrpret viu a la memòria extra i enlloc més** (0.192.94, l'amo: *«Canviem totalment aquesta política... a partir d'ara tota memoria
-// que demani lua ha de ser PSRAM exclusivament»*). Fins ara un bloc de quatre kilobytes o més anava a la PSRAM i els petits es quedaven a la
-// RAM del xip mentre en quedés; el que hi ha ara és una sola regla i no té mida: **cada bloc que demana Lua surt de la casa gran o la
-// petició falla**, perquè una màquina de Lua és la cosa més gran que aquest sistema demana i la RAM interna és la que es discuteixen els
-// drivers, la pila i el sistema de fitxers (docs/20, docs/50, docs/75).
+// **The interpreter lives in the extra memory and nowhere else** (0.192.94, the owner: *«We change this policy completely... from now on every memory
+// that lua asks for has to be PSRAM exclusively»*). Until now a block of four kilobytes or more went to the PSRAM and the small ones stayed in the
+// RAM of the chip while there was any left; what there is now is a single rule and it has no size: **every block Lua asks for comes out of the big home or the
+// request fails**, because a Lua machine is the biggest thing this system asks for and the internal RAM is what the
+// drivers, the stack and the file system argue about (docs/20, docs/50, docs/75).
 //
-// **I una placa que no té PSRAM segueix corrent una app**: `has_the_extra()` és la pregunta que es fa abans de triar la porta, i si la
-// resposta és no es va per la de sempre. El que no pot ser és que la mateixa app no arrenqui en una placa per no tenir memòria extra.
+// **And a board that has no PSRAM still runs an app**: `has_the_extra()` is the question asked before choosing the door, and if the
+// answer is no it goes by the usual one. What cannot be is that the same app does not start on a board for not having extra memory.
 lua_State* g_task = nullptr;   // the app's coroutine, null when it has none
 Boot g_boot;  // the default Boot says "?" and nothing else
 // A copy of the app id. g_boot.app_id points at the caller's text, which may be
@@ -102,10 +102,10 @@ const uint8_t kMaxNotifications = 3;
 // **Sixty-four cells in a grid**: a launcher of this glass shows twelve at a time and the app hands over the whole list —the page
 // follows the cursor— so this is the ceiling of five pages, and it is `kMaxGridItems` of the kernel and not a number of its own
 // (1.1.40: the two were forty-eight and a launcher of fifty apps fell off the end of the table, docs/30, docs/90).
-// **I el número és el del nucli i no un d'aquí** (1.1.43): the bridge cannot include `kernel/ui.h` —it is a thin layer over the
-// `UIOps` table— so the two numbers are written twice by hand, i el que els guarda junts és el cas de `test_apps`
-// `test_the_ceiling_of_the_grid_holds_every_app_of_the_disc`, que compta les apps del disc i demana que `kMaxGridItems` les
-// aguanti totes: el dia que el pont digui seixanta-quatre i el nucli quaranta-vuit, el primer que se'n recorda és el disc
+// **And the number is the kernel's and not one of its own here** (1.1.43): the bridge cannot include `kernel/ui.h` —it is a thin layer over the
+// `UIOps` table— so the two numbers are written twice by hand, and what keeps them together is the case of `test_apps`
+// `test_the_ceiling_of_the_grid_holds_every_app_of_the_disc`, which counts the apps of the disc and asks that `kMaxGridItems` hold
+// all of them: the day the bridge says sixty-four and the kernel forty-eight, the first one to remember is the disc
 // (docs/30, docs/75, docs/90).
 const uint8_t kMaxGridCells = 64;
 
@@ -118,18 +118,18 @@ const char kNetKey[] = "lunokOS.net";
 // The promise a page will settle. It is a place of its own because the answer is
 // a table and not a yes or a number (docs/30).
 const char kHttpKey[] = "lunokOS.http";
-// **La promesa d'una instal·lació del dipòsit** (0.200.9): one chain at a time, o sigui que one place is enough, com la de la pàgina
+// **The promise of an installation from the repository** (0.200.9): one chain at a time, that is, one place is enough, like the one of the page
 // (docs/30, docs/41).
 const char kInstallKey[] = "lunokOS.install";
 // The promise a sleep will settle, when the board is back (docs/30).
 const char kPowerKey[] = "lunokOS.power";
 // The promise a button press will settle (docs/30).
 const char kButtonKey[] = "lunokOS.button";
-// **La funció de l'app a la cua dels botons** (0.180.0): one function per app —an app has one place in the queue— kept
+// **The app's function in the queue of the buttons** (0.180.0): one function per app —an app has one place in the queue— kept
 // by a reference of the registry, and the handle the kernel gave back to give it up with (docs/30, docs/75).
 const char kButtonListenerKey[] = "lunokOS.button.listener";
 uint16_t g_app_button_handle = 0;
-// **Qui té les tecles mentre s'edita** (0.181.0): the control that a person has entered —a box of text, a box of several
+// **Who holds the keys while editing** (0.181.0): the control that a person has entered —a box of text, a box of several
 // lines, a slider— takes one **exclusive** place in the queue of the kernel while it says `editing` and gives it back the
 // moment it does not. It is the one road for the three of them, and it is why the page is not walked while a person is
 // writing or dragging (docs/30, docs/90). The slot and the generation are kept with it because that is what says WHICH
@@ -148,10 +148,10 @@ int g_waiting_ref = LUA_NOREF;
 bool g_failed = false;
 int g_exit_code = 0;
 bool g_exited_by_app = false;  // app.exit() was called: the error is not one
-// **Una app que s'acomiada des d'un ganxo** (0.192.49): `app.exit()` llança un error, i dins d'un `on_pick` o un `on_change`
-// aquest error el recull el `pcall` del ganxo i la pàgina segueix viva —el sistema deia `on_pick: app.exit` al registre i no
-// tancava res—. El comiat és una intenció i no un error, o sigui que es desa aquí i el torn la compleix: **qualsevol porta de
-// l'API es pot fer servir des de qualsevol lloc**, que és el que una app espera d'ella (trobat a `apps/lora`, docs/30, docs/90).
+// **An app that says goodbye from a hook** (0.192.49): `app.exit()` throws an error, and inside an `on_pick` or an `on_change`
+// this error is caught by the `pcall` of the hook and the page stays alive —the system said `on_pick: app.exit` in the log and
+// closed nothing—. The goodbye is an intention and not an error, so it is saved here and the turn fulfils it: **any door of
+// the API can be used from anywhere**, which is what an app expects of it (found in `apps/lora`, docs/30, docs/90).
 bool g_app_wants_to_stop = false;
 
 // The keyboard of the app. A line is assembled here and handed to whoever is
@@ -191,14 +191,14 @@ bool g_exit_requested = false;
 
 // The escape hatch without the escape key, as a whole line.
 const char kExitLine[] = "!!exit";
-// **`!!lua <codi>`: el chunk corre dins la VM de l'app que té la consola** (0.200.5). `lua --attach` del prompt només arriba a
-// una app enviada al fons —amb la consola enganxada és l'app qui llegeix les línies i el prompt no en veu cap—, o sigui que la
-// porta de dins de l'app és aquesta: una línia que comença per `!!` la llegeix el sistema i no l'app, i el que hi ha darrere es
-// compila al torn següent de la mateixa coroutine, que és on el dit cridaria un ganxo (docs/30).
+// **`!!lua <code>`: the chunk runs inside the VM of the app that holds the console** (0.200.5). `lua --attach` of the prompt only reaches
+// an app sent to the back —with the console hooked it is the app that reads the lines and the prompt sees none of them—, so the
+// door from inside the app is this one: a line that starts with `!!` is read by the system and not by the app, and what lies behind it
+// is compiled in the next turn of the same coroutine, which is where the finger would call a hook (docs/30).
 const char kAttachLine[] = "!!lua ";
 const size_t kAttachBytes = 512;
-// **El bit de dalt de tot diu que el que hi ha a `g_attach` és un camí** (0.200.5): una línia de codi no arriba ni de bon tros a
-// aquest número, o sigui que el senyal no es pot confondre amb una llargada (docs/30, docs/75).
+// **The topmost bit says that what is in `g_attach` is a path** (0.200.5): a line of code does not come even close to
+// this number, so the signal cannot be confused with a length (docs/30, docs/75).
 const size_t kAttachIsAFile = static_cast<size_t>(1) << (sizeof(size_t) * 8 - 1);
 char g_attach[kAttachBytes];
 size_t g_attach_len = 0;
@@ -211,7 +211,7 @@ enum PromiseState { kPending = 0, kOk = 1, kErr = 2 };
 // (value, jobs, watch). Nothing is allocated outside Lua: see docs/75.
 // Where the kernel puts what a call costs; empty until it does, and the hook then does nothing.
 MeterOps g_meter_ops = {};
-// **I la taula de comptadors que una pàgina llegeix** (0.189.108): the numbers of `stats`, empty until the kernel hands them
+// **And the table of counters that a page reads** (0.189.108): the numbers of `stats`, empty until the kernel hands them
 // over, and `sys.stats()` answers `E_UNSUPPORTED` until then (docs/30).
 StatsOps g_stats_ops = {};
 
@@ -241,7 +241,7 @@ void con_write(const char* text, size_t len) {
 
 void con_text(const char* text) { con_write(text, strlen(text)); }
 
-// **Un número a la consola** (0.190.187): it was next to the escape codes and it is not one —`lua: the interpreter does not fit in
+// **A number on the console** (0.190.187): it was next to the escape codes and it is not one —`lua: the interpreter does not fit in
 // 8192 bytes` is a sentence and the number is part of it—, so it stays while the codes went (docs/30).
 void con_num(int value) {
   char text[12];
@@ -261,8 +261,8 @@ int64_t now_ms() { return static_cast<int64_t>(pal::system().millis()); }
 // **The room a memory error is written in**, which is kept out of what an app may take (0.156.0).
 constexpr size_t kErrorReserve = 256;
 
-// **Un tros que arriba o que se'n va, comptat a la seva casa** (0.192.93): the home is asked of the pointer and it is not kept
-// anywhere else, perquè un `resize` pot moure el tros de la RAM a la PSRAM (o al revés) i el que mana és on és ara (docs/75).
+// **A piece that arrives or leaves, counted in its home** (0.192.93): the home is asked of the pointer and it is not kept
+// anywhere else, because a `resize` can move the piece from the RAM to the PSRAM (or the other way round) and what rules is where it is now (docs/75).
 void forget_a_home(Allocator* alloc, bool extra, size_t bytes) {
   if (extra) {
     alloc->in_extra = (alloc->in_extra > bytes) ? (alloc->in_extra - bytes) : 0;
@@ -284,12 +284,12 @@ void enter_a_home(Allocator* alloc, bool extra, size_t bytes) {
 }
 
 void* counting_alloc(void* ud, void* ptr, size_t osize, size_t nsize) {
-  // **Qui demana, per als llibres de la memòria**: every block of the interpreter is filed under `lua` and under the app in front
+  // **Who asks, for the books of the memory**: every block of the interpreter is filed under `lua` and under the app in front
   // (0.190.0, docs/75).
   pal::MemoryTag who_asks(pal::kMemoryLua, app_id());
   Allocator* alloc = static_cast<Allocator*>(ud);
   pal::IExtraMemory& memory = pal::extra_memory();
-  // **La casa vella es pregunta abans de tocar el tros**: a pointer that is about to be given back or moved is the only thing that
+  // **The old house is asked before touching the piece**: a pointer that is about to be given back or moved is the only thing that
   // says where its bytes were, and after the release it is not ours to ask (docs/75).
   const bool was_extra = (ptr != nullptr) && memory.in_the_extra(ptr);
 
@@ -317,8 +317,8 @@ void* counting_alloc(void* ud, void* ptr, size_t osize, size_t nsize) {
   void* block = memory.has_the_extra() ? memory.resize_in_the_extra(ptr, nsize) : memory.resize(ptr, nsize, false);
   if (block == nullptr) return nullptr;
 
-  // **I el tros canvia de casa quan el PAL el mou**: the old bytes leave the home they were in and the new ones enter the one the
-  // pointer is in now, o sigui que les dues sumes diuen sempre el que hi ha i no el que hi havia (docs/75).
+  // **And the piece changes home when the PAL moves it**: the old bytes leave the home they were in and the new ones enter the one the
+  // pointer is in now, so the two sums always say what there is and not what there was (docs/75).
   if (ptr != nullptr) forget_a_home(alloc, was_extra, osize);
   enter_a_home(alloc, memory.in_the_extra(block), nsize);
   alloc->used = next;
@@ -745,9 +745,9 @@ void open_promises(lua_State* L) {
   lua_setfield(L, -2, "__name");
   lua_pop(L, 1);
 
-  // **El global `Promise` és de l'app i només si el demana** (1.0.0): la metataula hi és sempre —qualsevol crida que torna una
-  // promesa la necessita, i una promesa no és una taula que l'app demani—, però el paquet d'utilitats (`Promise.resolve`,
-  // `Promise.reject`, `Promise.is`) no es fa si el manifest no en diu res (docs/30, docs/40).
+  // **The `Promise` global is the app's and only if it asks for it** (1.0.0): the metatable is always there —any call that returns a
+  // promise needs it, and a promise is not a table the app asks for—, but the package of utilities (`Promise.resolve`,
+  // `Promise.reject`, `Promise.is`) is not made if the manifest says nothing about it (docs/30, docs/40).
   if (!asked_for("Promise")) return;
   lua_createtable(L, 0, 3);
   lua_pushcfunction(L, &l_promise_resolve);
@@ -1031,20 +1031,20 @@ void finish_console_line() {
     g_exit_requested = true;
   } else if (g_console_len > sizeof(kAttachLine) - 1 &&
              memcmp(g_console_line, kAttachLine, sizeof(kAttachLine) - 1) == 0) {
-    // **`!!lua <codi>`** (0.200.5): el que hi ha darrere la paraula es guarda i es compila al torn següent, quan la coroutine de
-    // l'app està suspesa i la pila és la de sempre —fer-ho aquí, a mig alimentar la consola, seria compilar dins del camí que
-    // llegeix els bytes— (docs/30, docs/90).
+    // **`!!lua <code>`** (0.200.5): what lies behind the word is kept and compiled in the next turn, when the coroutine of
+    // the app is suspended and the stack is the usual one —doing it here, halfway through feeding the console, would be compiling inside the path that
+    // reads the bytes— (docs/30, docs/90).
     size_t room = g_console_len - (sizeof(kAttachLine) - 1);
     if (room >= kAttachBytes) room = kAttachBytes - 1;
-    // **Un camí és un fitxer i no codi** (0.200.5): `!!lua /sd/probe.lua` és el que fa possible una bateria de proves en una
-    // sola línia, que és el que aquesta porta vol: una gravació de la flash i una comanda. **El fitxer el llegeix el nucli i no
-    // l'app**: `load`, `loadfile` i `dofile` són segellats a propòsit (una app no obre un fitxer i el crida), i la porta és del
-    // sistema, o sigui que es queda aquí: el camí es copia, i al torn el llegeix `g_file_ops` i el compila aquest fitxer
+    // **A path is a file and not code** (0.200.5): `!!lua /sd/probe.lua` is what makes a battery of tests possible in a single
+    // line, which is what this door wants: one flash and one command. **The file is read by the kernel and not by
+    // the app**: `load`, `loadfile` and `dofile` are sealed on purpose (an app does not open a file and call it), and the door belongs to the
+    // system, so it stays here: the path is copied, and in the turn `g_file_ops` reads it and this file compiles it
     // (docs/30, docs/70).
     const char* text = g_console_line + sizeof(kAttachLine) - 1;
     if (text[0] == '/') {
-      // **Per llargada i no fins al zero** (0.200.5): la línia anterior pot ser més llarga i el buffer en conserva la cua, o
-      // sigui que el camí es copia amb els bytes d'aquesta línia i prou (vist a l'emulador: `/sd/probe.luals", #ui.tree())`).
+      // **By length and not up to the zero** (0.200.5): the previous line may be longer and the buffer keeps its tail, so
+      // the path is copied with the bytes of this line and no more (seen in the emulator: `/sd/probe.luals", #ui.tree())`).
       snprintf(g_attach, kAttachBytes, "%.*s", static_cast<int>(room), text);
       g_attach_len = strlen(g_attach) | kAttachIsAFile;
     } else {
@@ -1085,19 +1085,19 @@ int l_sys_heap(lua_State* L) {
   lua_setfield(L, -2, "ram_free");
   lua_pushinteger(L, static_cast<lua_Integer>(board.largest_free_bytes));
   lua_setfield(L, -2, "ram_largest");
-  // **I el que la RAM té per donar, i el que se n'ha pres** (0.192.92, l'amo: *«Estem segurs que estem obtenint la memoria ocupada
-  // real?»*): `used` arriba de `limit`, que és el sostre de l'intèrpret i no la memòria de la placa —una pàgina que llegia `170 KB of
-  // 8192 KB` estava comparant la RAM amb la PSRAM—. Aquests dos són el heap de debò: el total de la casa i el que hi ha pres, que és
-  // el total menys el lliure (docs/75).
+  // **And what the RAM has to give, and what has been taken from it** (0.192.92, the owner: *«Are we sure we are getting the real
+  // used memory?»*): `used` comes from `limit`, which is the ceiling of the interpreter and not the memory of the board —a page that read `170 KB of
+  // 8192 KB` was comparing the RAM with the PSRAM—. These two are the real heap: the total of the home and what it has taken, which is
+  // the total minus the free (docs/75).
   const uint32_t ram_total = board.total_bytes;
   const uint32_t ram_used = (ram_total > board.free_bytes) ? (ram_total - board.free_bytes) : 0;
   lua_pushinteger(L, static_cast<lua_Integer>(ram_total));
   lua_setfield(L, -2, "ram_total");
   lua_pushinteger(L, static_cast<lua_Integer>(ram_used));
   lua_setfield(L, -2, "ram_used");
-  // **I quant d'això té nom** (0.192.92): els llibres desen qui ha demanat cada bloc, o sigui que la barra de la memòria pot pintar el
-  // que se sap i dir a part el que el heap té pres i cap fila no explica —les estàtiques del binari, i les peticions que la taula dels
-  // llibres no va poder escriure— (docs/75).
+  // **And how much of that has a name** (0.192.92): the books keep who asked for each block, so the bar of the memory can paint
+  // what is known and say apart what the heap has taken and no row explains —the statics of the binary, and the requests that the table of the
+  // books could not write— (docs/75).
   const pal::MemoryHeld ram_held = pal::memory_held(0);
   const pal::MemoryHeld extra_held = pal::memory_held(1);
   lua_pushinteger(L, static_cast<lua_Integer>(ram_held.bytes));
@@ -1108,7 +1108,7 @@ int l_sys_heap(lua_State* L) {
   lua_setfield(L, -2, "extra_booked");
   lua_pushinteger(L, static_cast<lua_Integer>(pal::memory_lost()));
   lua_setfield(L, -2, "books_lost");
-  // **I el que el xip té darrere del commutador de bancs** (0.200.68): the Paper's other four megabytes are not a heap —the CPU
+  // **And what the chip has behind the bank switcher** (0.200.68): the Paper's other four megabytes are not a heap —the CPU
   // only sees a window of them at a time, so there is no pointer to give— but they are memory of this board, and a map that
   // leaves them out is a map of half a chip. `himem_window` is the pages the switcher itself needs, which are a hole and not
   // memory anybody can have (docs/50, docs/75).
@@ -1118,11 +1118,11 @@ int l_sys_heap(lua_State* L) {
   lua_setfield(L, -2, "himem_free");
   lua_pushinteger(L, static_cast<lua_Integer>(extra.himem_window_bytes));
   lua_setfield(L, -2, "himem_window");
-  // **La mida del xip, que és més que el que el CPU pot direccionar** (0.200.68): eight megabytes with four of them mapped is a
+  // **The size of the chip, which is more than the CPU can address** (0.200.68): eight megabytes with four of them mapped is a
   // board of eight, and the page that counts memory says which of the two numbers it is counting (docs/75).
   lua_pushinteger(L, static_cast<lua_Integer>(extra.chip_bytes));
   lua_setfield(L, -2, "extra_chip");
-  // **I les piles de les tasques** (0.200.68): what the stacks of this band cost, which is part of what the board's RAM has
+  // **And the stacks of the tasks** (0.200.68): what the stacks of this band cost, which is part of what the board's RAM has
   // taken —the page that paints the memory wants to say how much of that grey is a stack and not a buffer— (docs/50, docs/75).
   const auto stacks = pal::system().stack_totals();
   lua_pushinteger(L, static_cast<lua_Integer>(stacks.allocated));
@@ -1201,10 +1201,10 @@ int l_time_now_ms(lua_State* L) {
   return 1;
 }
 
-// **El rellotge que no salta, en mil·lisegons** (0.200.73): `time.now()` is the hour and it is zero on a board that has never been
+// **The clock that does not jump, in milliseconds** (0.200.73): `time.now()` is the hour and it is zero on a board that has never been
 // told one —and then there is no way to know how long ago something happened—. This is the other clock: `monotonic_ms` counts since
-// the board came up, never goes back, and is not affected by a person setting the hour. **Es declara en mil·lisegons** perquè és el
-// que `time.now_ms()` fa i perquè una espera de tres hores mesurada en segons perd la xifra que una app vol veure (docs/30, docs/60).
+// the board came up, never goes back, and is not affected by a person setting the hour. **It is declared in milliseconds** because that is what
+// `time.now_ms()` does and because a wait of three hours measured in seconds loses the figure an app wants to see (docs/30, docs/60).
 //
 // **What it cannot do, and has to be said**: it starts again at zero at every boot. A caller that keeps one of these values on the
 // disk has to treat a smaller number as "the board restarted, I know nothing", which is what the Weather app does with the hour it
@@ -1218,7 +1218,7 @@ int l_time_mono_ms(lua_State* L) {
 // time.caps(): where the epoch comes from, and whether it can be trusted to
 // survive the power going away (docs/60). `synced` is false and stays false: nothing in the kernel
 // remembers a sync, and NTP, which is there since 0.5.0, does not set it (docs/90).
-// **`time.set(epoch)`: posar l'hora de la placa** (0.189.106). The RTC of the board is the one that makes `time.now()` an
+// **`time.set(epoch)`: setting the hour of the board** (0.189.106). The RTC of the board is the one that makes `time.now()` an
 // hour instead of a counter, and the page that owns it is the panel of Settings —a person who has no network and a board that
 // came back from the shop with 1970 has to be able to say what day it is—. The argument is **seconds since the epoch**, the
 // same number `time.now()` answers, and the answer is the epoch the clock kept after trying: a board with no battery behind
@@ -1244,10 +1244,10 @@ int l_time_caps(lua_State* L) {
   lua_setfield(L, -2, "synced");
   lua_pushstring(L, (clock != nullptr && clock->can_wake()) ? "yes" : "no");
   lua_setfield(L, -2, "wake");
-  // **Quin xip és i si el pot portar** (0.190.153, l'amo: *«Afegeix l'informació a l'app Battery»*): `chip` és el model del
-  // rellotge amb pila —"PCF8563" a la T5 S3 Pro, "BM8563" al Paper, buit on no n'hi ha cap— i `cell` és el que aquell xip diu
-  // de si mateix: `"ok"` la guarda, `"lost"` la seva pila el va deixar (el bit VL), `"silent"` no contesta i `"none"` no hi és.
-  // Una app que viu d'una alarma ho necessita: una mostra que depèn d'un rellotge sense pila només arriba amb la placa encesa
+  // **Which chip it is and whether it can keep it** (0.190.153, the owner: *«Add the information to the Battery app»*): `chip` is the model of the
+  // clock with a cell —"PCF8563" on the T5 S3 Pro, "BM8563" on the Paper, empty where there is none— and `cell` is what that chip says
+  // of itself: `"ok"` it keeps it, `"lost"` its cell left it (the VL bit), `"silent"` it does not answer and `"none"` it is not there.
+  // An app that lives off an alarm needs it: a sample that depends on a clock without a cell only arrives with the board switched on
   // (docs/30, docs/50, docs/60).
   lua_pushstring(L, (clock != nullptr) ? clock->chip_name() : "");
   lua_setfield(L, -2, "chip");
@@ -1317,7 +1317,7 @@ int l_time_utc(lua_State* L) {
 // **It is `date` and not `local`** because `local` is a word of Lua and `time.local()` does not even parse —the same
 // wall the `in` of an alarm hit (docs/30)—, and `date` is the name the paper project gave this call, which is one more
 // row of the equivalence table of docs/45 with nothing to explain.
-// **L'offset efectiu i l'època d'una hora local** (0.189.130): the one number and the one inverse that every page needs and
+// **The effective offset and the epoch of a local hour** (0.189.130): the one number and the one inverse that every page needs and
 // that each of them was writing for itself —the Time zone page summed the hour of summer by hand and the Settings page did not,
 // so the same board showed +03:00 in one and +04:00 in the other, and a clock set from one of them landed an hour away—. The
 // arithmetic is the kernel's (`cfg::offset_minutes`), the caller only says which hour of the wall it means (docs/30, docs/60).
@@ -1339,11 +1339,11 @@ int l_time_epoch(lua_State* L) {
   if (month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59) {
     return push_nil_error(L, "E_INVAL", "that is not a day of the calendar");
   }
-  // **El trenta-u de febrer no és un dia i no s'ha de convertir en el dos de març** (0.189.142): `days_from_civil` is a count of
+  // **The thirty-first of February is not a day and must not become the second of March** (0.189.142): `days_from_civil` is a count of
   // days and not a calendar —it will hand back the two of March for a day that does not exist—, and the page of the settings
   // offers the day thirty-one of every month, so a person who chose it would have set the clock to a day they never asked for
   // and the page would have said the one they did. The month's length is the calendar's and **the leap year is counted and not
-  // set** (0.192.57): `hal::is_leap_year` is the one copy of the rule, la mateixa que compta el febrer de `time.date`
+  // set** (0.192.57): `hal::is_leap_year` is the one copy of the rule, the same one that counts the February of `time.date`
   // (docs/30, docs/50, docs/60).
   int last = 31;
   if (month == 4 || month == 6 || month == 9 || month == 11) {
@@ -1405,7 +1405,7 @@ int l_time_tz(lua_State* L) {
 }
 
 
-// time.dst([on]): **l'hora d'estiu** (0.182.0). With no argument it answers the setting; with one it writes it and answers the
+// time.dst([on]): **summer time** (0.182.0). With no argument it answers the setting; with one it writes it and answers the
 // new one, and a boolean or the two words of the prompt (`on`/`off`) are the same. It is a setting of the system and it is kept
 // in the store, so the hour a person reads is the same after a reboot —the RTC counts seconds and knows nothing of summer— and
 // `time.date()` moves the moment this is written (docs/30, docs/60).
@@ -1435,16 +1435,16 @@ int l_time_dst(lua_State* L) {
   return 1;
 }
 
-// time.leap(): **si el febrer de l'any que és al rellotge té el vint-i-nou** (0.170.0, i des de la 0.192.57 només es
-// pregunta). A leap year is a fact of the Gregorian calendar and not a setting of the board —l'amo: *«sabem com calcular si
-// es any de taspàs o no ho es… no cal un toggle manual»*—, so the answer is counted from the date and nothing is written:
-// the rule is `hal::is_leap_year`, one copy for the whole system, i el que una pàgina fa amb el número és comptar el febrer
-// del mes que dibuixa (docs/30, docs/50, docs/60).
+// time.leap(): **whether the February of the year on the clock has the twenty-ninth** (0.170.0, and since 0.192.57 it is only
+// asked). A leap year is a fact of the Gregorian calendar and not a setting of the board —the owner: *«we know how to calculate whether
+// it is a leap year or not... there is no need for a manual toggle»*—, so the answer is counted from the date and nothing is written:
+// the rule is `hal::is_leap_year`, one copy for the whole system, and what a page does with the number is count the February
+// of the month it draws (docs/30, docs/50, docs/60).
 int l_time_leap(lua_State* L) {
   if (!lua_isnoneornil(L, 1)) {
     return push_nil_error(L, "E_INVAL", "the leap day is counted from the date and not set");
   }
-  // **L'any que compta és el de l'hora de la persona**, el mateix que `time.date()` dona: the offset of the map and the
+  // **The year it counts is the one of the person's hour**, the same one `time.date()` gives: the offset of the map and the
   // hour of summer are the two numbers that decide which day is now, and a leap year is asked about that day (docs/30).
   const int32_t shift = (g_time_ops.offset_minutes != nullptr) ? g_time_ops.offset_minutes()
                                                                : ((g_time_ops.tz_minutes != nullptr) ? g_time_ops.tz_minutes() : 0);
@@ -1507,10 +1507,10 @@ const char* alarm_owner() { return g_app_id; }
 
 // A payload is a string or a number until there is a JSON encoder (docs/30).
 //
-// **I tota alarma en porta un** (0.190.7, l'amo: *«tota alarma porta un payload que se li dona a l'app quan reb l'alarma»*):
-// el payload és l'única cosa que l'app sabrà del que ha sonat quan el ganxo corri —una finestra i un `raise` obren la pàgina de
-// zero i no hi ha cap estat propi que ho recordi—, o sigui que una alarma que no en porta no és una alarma sinó un despertar
-// sense res a dir, i es refusa aquí amb una frase que diu què hi falta (docs/30, docs/60).
+// **And every alarm carries one** (0.190.7, the owner: *«every alarm carries a payload that is given to the app when it receives the alarm»*):
+// the payload is the only thing the app will know about what rang when the hook runs —a window and a `raise` open the page from
+// zero and there is no state of its own that remembers it—, so an alarm that carries none is not an alarm but a waking
+// with nothing to say, and it is refused here with a sentence that says what is missing (docs/30, docs/60).
 bool read_payload(lua_State* L, int idx, alarms::Spec& spec, char* store, size_t cap) {
   idx = lua_absindex(L, idx);
   if (lua_isnoneornil(L, idx)) {
@@ -1536,8 +1536,8 @@ bool read_payload(lua_State* L, int idx, alarms::Spec& spec, char* store, size_t
   return false;
 }
 
-// **La cua de les alarmes, al registre cada cop que canvia** (0.189.149, l'amo: *«Vull que quan una app afegeixi, tregui o rebi
-// una alarma surti al log»* i *«Vull que el sistema mostri la llista de alarmes que te i quina es la mes propera»*). One line
+// **The queue of the alarms, in the log every time it changes** (0.189.149, the owner: *«I want that when an app adds, removes or receives
+// an alarm it shows in the log»* and *«I want the system to show the list of alarms it has and which one is the nearest»*). One line
 // says what happened and how many there are with the nearest first; then one line per alarm, which is `alarms::describe`
 // and not a second reader of the struct. The library of the alarm never writes to a console —that is its first rule— so
 // the words are here, where the app's door is, and in the kernel for what only the kernel sees (the fire and the arming).
@@ -1563,12 +1563,12 @@ void note_the_queue(const char* why) {
   }
 }
 
-// **El que la cua ja té amb aquesta configuració, si ho té** (0.189.172, l'amo: *«les alarmes de les apps es multipliquen,
-// fes que el sistema pugui avisar a l'app de que ja te una alarma amb aquesta configuració. L'app podrà decidir si
-// esborrar-la i crear una nova o no fer res»*). The call answers **two values**: the id of the alarm that is in the queue
-// with this configuration, and `true` when there was already one and nothing was added. O sigui que una app que només llegeix
-// el primer valor —totes les que hi ha avui— no arma la mateixa promesa dues vegades, i la que vol una hora nova diu
-// `alarm.cancel(id)` i torna a preguntar (docs/30, docs/60).
+// **What the queue already has with this configuration, if it has it** (0.189.172, the owner: *«the alarms of the apps multiply,
+// make the system able to warn the app that it already has an alarm with this configuration. The app will be able to decide whether
+// to delete it and create a new one or do nothing»*). The call answers **two values**: the id of the alarm that is in the queue
+// with this configuration, and `true` when there was already one and nothing was added. So an app that only reads
+// the first value —all of the ones there are today— does not arm the same promise twice, and the one that wants a new hour says
+// `alarm.cancel(id)` and asks again (docs/30, docs/60).
 //
 // Returns how many values it pushed —0 when there is nothing to say— so the caller has one line to answer with.
 int answer_the_same_alarm(lua_State* L, const alarms::Spec& spec) {
@@ -1651,7 +1651,7 @@ int l_alarm_at(lua_State* L) {
     return raise_coded(L, "E_INVAL", "an alarm carries a payload: it is what the app is told when it rings");
   }
 
-  // **La promesa que ja hi és es diu i no es torna a armar**: the app decides what to do with the answer (docs/30).
+  // **A promise that is already there is told and not armed again**: the app decides what to do with the answer (docs/30).
   const int answered = answer_the_same_alarm(L, spec);
   if (answered > 0) return answered;
 
@@ -1685,7 +1685,7 @@ int l_alarm_after(lua_State* L) {
     return raise_coded(L, "E_INVAL", "an alarm carries a payload: it is what the app is told when it rings");
   }
 
-  // **La promesa que ja hi és es diu i no es torna a armar**: the app decides what to do with the answer (docs/30).
+  // **A promise that is already there is told and not armed again**: the app decides what to do with the answer (docs/30).
   const int answered = answer_the_same_alarm(L, spec);
   if (answered > 0) return answered;
 
@@ -1701,7 +1701,7 @@ int l_alarm_after(lua_State* L) {
 int l_alarm_cancel(lua_State* L) {
   const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
   const bool gone = alarms::cancel(alarm_owner(), id);
-  // **Una baixa que no es pot fer tambe es diu** (0.189.149): an alarm of another app and an id that is not there are two
+  // **A cancellation that cannot be done is said as well** (0.189.149): an alarm of another app and an id that is not there are two
   // different mistakes and a `false` alone does not tell them apart in a log (docs/30, docs/60).
   if (!gone) {
     hal::logf(pal::kLogWarn, "ALARM", "%s cannot cancel #%u: it is not one of its alarms", alarm_owner(),
@@ -1735,7 +1735,7 @@ int l_alarm_list(lua_State* L) {
     lua_setfield(L, -2, "persist");
     lua_pushboolean(L, entry->raise_to_front ? 1 : 0);
     lua_setfield(L, -2, "raise");
-    // **I de qui és** (0.189.157): the queue is of the system and an app may look at it, so the name of the app that set the
+    // **And whose it is** (0.189.157): the queue is of the system and an app may look at it, so the name of the app that set the
     // alarm travels with it — it is what `admin.uninstall` takes away and what a page of apps has to be able to count
     // (docs/30, docs/60).
     lua_pushstring(L, entry->app);
@@ -1754,31 +1754,31 @@ int l_alarm_caps(lua_State* L) {
   lua_setfield(L, -2, "min_period_ms");
   lua_pushstring(L, (clock != nullptr && clock->can_wake()) ? "yes" : "no");
   lua_setfield(L, -2, "wake");
-  // **I on ha quedat el despertar** (0.189.149): `"chip"` és el rellotge amb pila de la placa, `"timer"` és el comptador del
-  // SoC i `"none"` és que no hi ha res armat —la mateixa resposta que el registre escriu quan arma una alarma, o sigui que
-  // una app pot dir per què el seu avís s'ha de creure i una altra no (docs/30, docs/60).
+  // **And where the waking has been left** (0.189.149): `"chip"` is the clock with a cell of the board, `"timer"` is the counter of the
+  // SoC and `"none"` is that there is nothing armed —the same answer that the log writes when it arms an alarm, so
+  // an app can say why its warning has to be believed and another one does not (docs/30, docs/60).
   lua_pushstring(L, (clock != nullptr) ? clock->wake_keeper() : "none");
   lua_setfield(L, -2, "keeper");
   return 1;
 }
 
 // ---------------------------------------------------------------------------
-// tick: la rellotgeria d'una app mentre la placa és desperta (0.192.60)
+// tick: the clockwork of an app while the board is awake (0.192.60)
 // ---------------------------------------------------------------------------
 
-// **El mínim d'un tick** (0.192.60): a `tick` is the app's own clock and not a `sys.delay` loop —the system looks for it between
-// two turns of the kernel, which is what lets a page take a sample while its own loop is idle—, o sigui que una crida cada segon
-// només gastaria voltes per a res i faria que una app que no vol res escrigués al disc tot el dia. Five seconds is the shortest
+// **The minimum of a tick** (0.192.60): a `tick` is the app's own clock and not a `sys.delay` loop —the system looks for it between
+// two turns of the kernel, which is what lets a page take a sample while its own loop is idle—, so a call every second
+// would only spend turns for nothing and would make an app that wants nothing write to the disc all day. Five seconds is the shortest
 // interval that still means something to a sensor of this house (docs/30, docs/60).
 const int64_t kMinTickMs = 5000;
 
-// **`tick.every(segons, payload[, opcions])`** (0.192.60, l'amo: *«M'agradaría que l'app Stats rebés una crida cada minut, però
-// només si la placa està desperta. No vull que vaigi a l'RTC i desperti la placa. Una crida periódica, demanada per l'app i que el
-// sistema cridi sempre que estigui despert (deixant-ho de fer si cau en sleeep, i tornant quan es desperta)»*). It goes into the
+// **`tick.every(seconds, payload[, options])`** (0.192.60, the owner: *«I would like the Stats app to receive a call every minute, but
+// only if the board is awake. I do not want it to go to the RTC and wake the board. A periodic call, asked for by the app and that the
+// system calls whenever it is awake (not doing it if it falls into sleeep, and coming back when it wakes)»*). It goes into the
 // same queue as the alarms —so an idle kernel looks at nothing new— with the three marks that make it a tick and not a promise:
 // `awake_only` (it never arms the wake of the chip), not `persist` (nobody writes it down: the app asks again when it opens) and,
 // by default, **no window**: a tick only happens while the app is already in front, unless the options ask for `raise`
-// (l'amo: *«Però només si l'app demana primer plà. Per defecte no obre finestra.»*). Answers the id, and `true` as a second value
+// (the owner: *«But only if the app asks for full screen first. By default it opens no window.»*). Answers the id, and `true` as a second value
 // when there was already a tick with this very configuration (docs/30, docs/60).
 int l_tick_every(lua_State* L) {
   const lua_Number seconds = luaL_checknumber(L, 1);
@@ -1803,7 +1803,7 @@ int l_tick_every(lua_State* L) {
       return raise_coded(L, "E_INVAL", "the payload of a tick is a string or a number");
     }
   }
-  // **I si vol el davant** (0.192.60): `raise = true` means the app wants to be brought to the glass when the tick fires and the
+  // **And whether it wants the front** (0.192.60): `raise = true` means the app wants to be brought to the glass when the tick fires and the
   // page in front is not it —the one case where a tick is allowed to open something— (docs/30, docs/60).
   if (lua_gettop(L) >= 3 && lua_istable(L, 3)) {
     lua_getfield(L, 3, "raise");
@@ -1811,7 +1811,7 @@ int l_tick_every(lua_State* L) {
     lua_pop(L, 1);
   }
 
-  // **El mateix tick que ja hi és no es toca** (0.192.60): the app asks again every time it opens, and a tick that started its
+  // **The same tick that is already there is not touched** (0.192.60): the app asks again every time it opens, and a tick that started its
   // minute again at every page would never fire (docs/30).
   const uint32_t same = alarms::find_same(spec);
   if (same != 0) {
@@ -1821,8 +1821,8 @@ int l_tick_every(lua_State* L) {
     lua_pushboolean(L, 1);
     return 2;
   }
-  // **I un tick per app, no una col·lecció** (0.192.63, l'amo: *«es repeteixen els ticks a la cua? Només un tick per app. Si una app
-  // en demana unaltre, s'esborra l'anterior i es fa la que acaben de demanar»*): the queue has eight seats for the whole system and an
+  // **And one tick per app, not a collection** (0.192.63, the owner: *«are the ticks repeated in the queue? only one tick per app. If an app
+  // asks for another one, the previous one is deleted and the one they have just asked for is made»*): the queue has eight seats for the whole system and an
   // app that changes its rhythm is not asking for two clocks. The old one goes **before** the new one arrives, so a page that asks for
   // a shorter period does not lose a turn in between (docs/30, docs/60).
   const uint32_t replaced = alarms::remove_awake_only_of(alarm_owner());
@@ -1833,7 +1833,7 @@ int l_tick_every(lua_State* L) {
 
   const uint32_t id = alarms::add(spec);
   if (id == 0) return raise_coded(L, "E_NOMEM", "no room for another tick");
-  // **I la línia diu que és un tick** (0.192.60): the queue is one and the log has to tell which of the two things it is looking
+  // **And the line says that it is a tick** (0.192.60): the queue is one and the log has to tell which of the two things it is looking
   // at, or every line of the Stats app would be read as an alarm (docs/30, docs/60).
   hal::logf(pal::kLogInfo, "TICK", "%s ticks every %lld s as #%u%s%s", alarm_owner(),
             static_cast<long long>(period_ms / 1000), static_cast<unsigned>(id),
@@ -1845,8 +1845,8 @@ int l_tick_every(lua_State* L) {
 
 int l_tick_cancel(lua_State* L) {
   const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
-  // **Una app només pot treure's les seves** (0.192.60): `alarms::cancel` ja ho mira, i aquí la línia del registre ho diu amb el
-  // nom del tick i no amb el d'una alarma (docs/30, docs/60).
+  // **An app can only remove its own** (0.192.60): `alarms::cancel` already looks at it, and here the line of the log says it with the
+  // name of the tick and not with the one of an alarm (docs/30, docs/60).
   const bool gone = alarms::cancel(alarm_owner(), id);
   if (!gone) {
     hal::logf(pal::kLogWarn, "TICK", "%s cannot cancel #%u: it is not one of its ticks", alarm_owner(),
@@ -1897,8 +1897,8 @@ int l_tick_caps(lua_State* L) {
   lua_setfield(L, -2, "max");
   lua_pushinteger(L, static_cast<lua_Integer>(kMinTickMs));
   lua_setfield(L, -2, "min_period_ms");
-  // **I que un tick no despertarà res, digui el que digui la placa** (0.192.60): it is the one promise the API makes, o sigui que
-  // ha de viatjar amb les capacitats i no deixar-se llegir d'un `alarm.caps().wake` que parla d'una altra cosa (docs/30, docs/60).
+  // **And that a tick will wake nothing, whatever the board says** (0.192.60): it is the one promise the API makes, so
+  // it has to travel with the capabilities and not let itself be read from an `alarm.caps().wake` that speaks of another thing (docs/30, docs/60).
   lua_pushboolean(L, 0);
   lua_setfield(L, -2, "wake");
   return 1;
@@ -1921,9 +1921,9 @@ SessionOps g_session_ops = {};  // the memory of a session, per app and per key,
 // launcher and `sort apps by usage`— asks here, and the prompt's `cfg` is the only door that changes one (docs/30).
 SettingsOps g_settings_ops = {};
 
-// **Els ajustos que es poden escriure** (0.189.106): les portes de `cfg`, que és de què està fet el panell de Settings.
+// **The settings that can be written** (0.189.106): the doors of `cfg`, which is what the panel of Settings is made of.
 CfgOps g_cfg_ops = {};
-// **Les portes del teclat de Bluetooth** (0.190.180): available, connected and type, i res més (docs/30, docs/50).
+// **The doors of the Bluetooth keyboard** (0.190.180): available, connected and type, and nothing more (docs/30, docs/50).
 BtOps g_bt_ops = {};
 // **A session of the shell for an app** (0.159.0), filled by the kernel: the shell is the system's, and this library
 // never includes the kernel (docs/20, docs/30).
@@ -1940,7 +1940,7 @@ LoraOps g_lora_ops = {};    // and lora.* — the radio that only listens (0.192
 A2dpOps g_a2dp_ops = {};    // and a2dp.* — the radio that sends sound (0.200.75)
 GpsOps g_gps_ops = {};      // and gps.* — the receiver of the sky (0.192.63)
 HandOps g_hand_ops = {};    // and hand.* — the letter written by hand and its two models (0.192.71)
-// **La càmera, el servei web i l'mDNS** (1.1.0): les tres taules de la placa que mira i és mirada (docs/30, docs/47).
+// **The camera, the web service and mDNS** (1.1.0): the three tables of the board that looks and is looked at (docs/30, docs/47).
 CameraOps g_camera_ops = {};
 WebOps g_web_ops = {};
 MdnsOps g_mdns_ops = {};
@@ -1953,15 +1953,15 @@ int push_nil_error(lua_State* L, const char* code, const char* message) {
   return 2;
 }
 
-// ---- la càmera, el servei web i l'mDNS (1.1.0, docs/30, docs/47) ----
+// ---- the camera, the web service and mDNS (1.1.0, docs/30, docs/47) ----
 //
-// **Tres taules que només existeixen on hi ha la peça**: una càmera (`CameraOps`), una pila de servidor (`WebOps`) i un anunci
-// a la xarxa (`MdnsOps`). Com `gps` i `lora`, el que no hi és no és una taula buida sinó una taula que no existeix, i per això
-// `wants("camera")` i el kernel només les instal·la quan hi ha de què.
+// **Three tables that only exist where the piece is**: a camera (`CameraOps`), a server stack (`WebOps`) and an announcement
+// on the network (`MdnsOps`). Like `gps` and `lora`, what is not there is not an empty table but a table that does not exist, and that is why
+// `wants("camera")` and the kernel only installs them when there is something to put in them.
 
-// **Les rutes que l'app ha pres** (1.1.0): quatre com a molt, amb el seu mètode i el seu camí, i la funció de Lua que les
-// contesta. El nucli en sap els camins (per aparcar-los) i la funció és d'aquest estat, o sigui que quan l'app s'acaba se
-// n'emporta les referències (docs/30, docs/47).
+// **The routes the app has taken** (1.1.0): four at most, with their method and their path, and the Lua function that answers
+// them. The kernel knows the paths (to park them) and the function is of this state, so when the app ends it takes
+// the references away with it (docs/30, docs/47).
 const uint32_t kAppRouteMax = 4;
 
 struct AppRoute {
@@ -1982,8 +1982,8 @@ int find_app_route(const char* method, const char* path) {
   return 0;
 }
 
-// `sys.name()`: **el nom d'aquesta placa, el mateix que fa servir el teclat de Bluetooth** i sense cap Bluetooth pel mig: el
-// nom surt de l'eFuse del xip (`lunokOS-A1B2`) i el HAL de cada banda el sap dir (docs/47, docs/50).
+// `sys.name()`: **the name of this board, the same one the Bluetooth keyboard uses** and with no Bluetooth in the middle: the
+// name comes out of the eFuse of the chip (`lunokOS-A1B2`) and the HAL of each band knows how to say it (docs/47, docs/50).
 int l_sys_name(lua_State* L) {
   char name[32] = {0};
   hal::board_name(name, sizeof name);
@@ -2191,8 +2191,8 @@ int l_web_route(lua_State* L) {
     return push_nil_error(L, "E_INVAL", "that path is too long");
   }
   if (g_route_count >= kAppRouteMax) return push_nil_error(L, "E_FULL", "four pages is all an app gets");
-  // **La funció de l'app viu aquí i no al nucli**: el nucli només ha de saber que aquest camí és d'ella per aparcar-lo, i qui el
-  // contesta és aquesta referència quan el torn de l'app crida `web.poll()` (docs/30, docs/47).
+  // **The app's function lives here and not in the kernel**: the kernel only has to know that this path is its own to park it, and who answers
+  // it is this reference when the app's turn calls `web.poll()` (docs/30, docs/47).
   AppRoute& route = g_routes[g_route_count];
   lua_pushvalue(L, 3);
   route.ref = luaL_ref(L, LUA_REGISTRYINDEX);
@@ -2204,9 +2204,9 @@ int l_web_route(lua_State* L) {
   return 1;
 }
 
-// `web.poll()`: **el torn de l'app**. La tasca del servidor ha deixat una petició aparcada i aquí es contesta cridant la funció
-// que l'app va registrar amb `web.route`. Sense aquesta crida les rutes de l'app no contesten mai i el servidor els dona 503
-// quan venç l'espera, que és el preu de no cridar Lua des de dues tasques (docs/30, docs/47).
+// `web.poll()`: **the app's turn**. The task of the server has left a request parked and here it is answered by calling the function
+// that the app registered with `web.route`. Without this call the routes of the app never answer and the server gives them 503
+// when the wait expires, which is the price of not calling Lua from two tasks (docs/30, docs/47).
 int l_web_poll(lua_State* L) {
   if (g_web_ops.take == nullptr || g_web_ops.answer == nullptr) {
     lua_pushinteger(L, 0);
@@ -2279,7 +2279,7 @@ int l_mdns_stop(lua_State* L) {
   return 1;
 }
 
-// `mdns.service("_lunokcam", "_tcp", 443, {kind = "camera", name = ...})`: el que aquesta placa diu de si mateixa (docs/47).
+// `mdns.service("_lunokcam", "_tcp", 443, {kind = "camera", name = ...})`: what this board says of itself (docs/47).
 int l_mdns_service(lua_State* L) {
   if (g_mdns_ops.service == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build announces nothing");
   const char* type = luaL_checkstring(L, 1);
@@ -2308,7 +2308,7 @@ int l_mdns_service(lua_State* L) {
   return 1;
 }
 
-// `mdns.find("_lunokcam", "_tcp", 1500)`: qui hi ha, que és el que farà servir l'app que cataloga (docs/47).
+// `mdns.find("_lunokcam", "_tcp", 1500)`: who is there, which is what the app that catalogues will use (docs/47).
 int l_mdns_find(lua_State* L) {
   if (g_mdns_ops.find == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build announces nothing");
   const char* type = luaL_checkstring(L, 1);
@@ -2338,9 +2338,9 @@ int l_mdns_find(lua_State* L) {
   return 1;
 }
 
-// **`crypto.b64`** (1.1.0): the key of the camera is thirty-two bytes and has to travel in a URL, o sigui que el que cal aquí
-// és base64url i sense `=` —el `+` i el `/` del base64 normal es trenquen a una query i l'ampolla que els desfà és el servidor
-// i no el client— (docs/30, docs/47).
+// **`crypto.b64`** (1.1.0): the key of the camera is thirty-two bytes and has to travel in a URL, so what is needed here
+// is base64url and without `=` —the `+` and the `/` of normal base64 break in a query and the bottle that undoes them is the server
+// and not the client— (docs/30, docs/47).
 static const char kB64Url[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 static const char kB64Std[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -2602,9 +2602,9 @@ int l_sys_session(lua_State* L) {
   return 1;
 }
 
-// **`sys.session_destroy(key)`** (0.189.16): una app llença una sessió seva —la memòria i el fitxer—, i és l'única porta
-// que ho fa de debò: `release()` dóna el bloc i el desa al disc, i `clear()` posa els bytes a zero i la propera arrencada
-// el torna a llegir del fitxer. The answer is the three numbers of what went, so a page a person pressed can say
+// **`sys.session_destroy(key)`** (0.189.16): an app throws away a session of its own —the memory and the file—, and it is the only door
+// that does it for good: `release()` gives the block and stores it on the disk, and `clear()` puts the bytes at zero and the next start
+// reads it from the file again. The answer is the three numbers of what went, so a page a person pressed can say
 // "32768 B forgotten" instead of guessing; an object of the app that still holds the block answers `alive() == false` from
 // then on, because the kernel counts that memory as given back (docs/30, docs/75).
 int l_sys_session_destroy(lua_State* L) {
@@ -2768,7 +2768,7 @@ int l_fs_stat(lua_State* L) {
   lua_setfield(L, -2, "type");
   lua_pushinteger(L, static_cast<lua_Integer>(size));
   lua_setfield(L, -2, "size");
-  // **L'hora que diu el disc** (0.199.0): the modification time of the file as its backend keeps it, and 0 when the
+  // **The hour the disk says** (0.199.0): the modification time of the file as its backend keeps it, and 0 when the
   // backend has none —a memory that has no clock of its own says 0, and an app reads that as "nobody knows".
   FsError when_err = FsError::kOk;
   const int64_t when = (g_file_ops.mtime != nullptr) ? g_file_ops.mtime(path, when_err) : 0;
@@ -2899,7 +2899,7 @@ void push_the_tree(lua_State* L, uint32_t files, uint32_t folders, uint64_t byte
   lua_setfield(L, -2, "bytes");
 }
 
-// fs.measure(path): **què hi ha dins d'una carpeta, sense tocar-la** (1.0.12) — how many files, how many folders and how
+// fs.measure(path): **what there is inside a folder, without touching it** (1.0.12) — how many files, how many folders and how
 // many bytes, which is what a page asks before it says what a delete is about to take. The walk is the kernel's own (the
 // one `rm -r` makes with the removal taken out) and it stops at six floors, the depth every tree of this system stops at
 // (docs/30, docs/70). A folder that is not there is `{0, 0, 0}` and not an error.
@@ -2997,11 +2997,11 @@ int l_fs_space(lua_State* L) {
   return 1;
 }
 
-// **`fs.thumbnail(path[, max])`: la cara d'un fitxer, feta pel sistema** (0.192.38, l'amo: *«no han de ser les apps qui facin els
-// thumbnails, sinó el sistema. Que revisi si hi ha thumbnail i si no hi ha, el genera. Les apps no tenen que fer res»*). Answers
+// **`fs.thumbnail(path[, max])`: the face of a file, made by the system** (0.192.38, the owner: *«it must not be the apps that make the
+// thumbnails, but the system. Let it check whether there is a thumbnail and if there is none, it generates it. The apps do not have to do anything»*). Answers
 // the path of the cache beside the picture —`.<name>.cache.ics`— and writes it if it is not there, or the path of the picture
-// itself when it is already as small as a face. **L'app no escala, no codifica i no escriu res**: diu quin fitxer dibuixa i rep
-// una foto que sap pintar, que és el que fa que la icona d'un fitxer sigui el fitxer i no un dibuix del seu tipus (docs/30,
+// itself when it is already as small as a face. **The app does not scale, does not encode and writes nothing**: it says which file it draws and gets
+// a picture it knows how to paint, which is what makes the icon of a file be the file and not a drawing of its type (docs/30,
 // docs/46). `max` is the longest side of the cache, 64 if it is not said (docs/46, C11).
 int l_fs_thumbnail(lua_State* L) {
   const char* path = luaL_checkstring(L, 1);
@@ -3032,10 +3032,10 @@ int l_fs_pack(lua_State* L) {
   if (side <= 0 || side > 256) {
     return push_nil_error(L, "E_INVAL", "a packed picture is one to two hundred and fifty-six pixels a side");
   }
-  // **El to, que és una corba i no un color** (1.0.12, l'amo: *«L'app Maps mostra els tiles molt clarets i poc definits... es pot
-  // demanar al servidor de tiles que mostri altres colors?»*): a tile of OpenStreetMap is paper at 242 of 255 and a building at 213,
-  // o sigui catorze i tretze dels setze nivells d'aquest vidre, i el dibuix es llegeix com un rentat. `gamma` és el que l'app diu i el
-  // que el sistema fa: 1,0 (el defecte) és la línia de sempre, i 2,5 o 3 endreça un mapa sense tocar-li el paper ni la tinta
+  // **The tone, which is a curve and not a colour** (1.0.12, the owner: *«The Maps app shows the tiles very washed out and poorly defined... can the
+  // tile server be asked to show other colours?»*): a tile of OpenStreetMap is paper at 242 of 255 and a building at 213,
+  // which means fourteen and thirteen of the sixteen levels of this glass, and the drawing reads like a wash. `gamma` is what the app says and what
+  // system does: 1.0 (the default) is the line of always, and 2.5 or 3 tidies a map without touching its paper or its ink
   // (docs/30, docs/46).
   const lua_Number gamma = luaL_optnumber(L, 4, 1.0);
   if (!(gamma >= 0.1) || gamma > 10.0) {
@@ -3423,8 +3423,8 @@ int l_apps_info(lua_State* L) {
   lua_setfield(L, -2, "title");
   lua_pushstring(L, info.icon);
   lua_setfield(L, -2, "icon");
-  // **I la versió** (0.189.22): el número que l'app diu que és, perquè una pàgina que guarda una cel·la pugui saber si el que té
-  // guardat és de l'app d'abans (docs/30, docs/40).
+  // **And the version** (0.189.22): the number the app says it is, so a page that stores a cell can know whether what it has
+  // stored belongs to the app of before (docs/30, docs/40).
   lua_pushstring(L, info.version);
   lua_setfield(L, -2, "version");
   lua_pushboolean(L, info.launcher ? 1 : 0);
@@ -3433,7 +3433,7 @@ int l_apps_info(lua_State* L) {
   lua_setfield(L, -2, "card");
   lua_pushboolean(L, info.works_here ? 1 : 0);
   lua_setfield(L, -2, "works_here");
-  // **I el que demana, i el perquè quan no hi corre** (1.0.5): the three lists of the manifest as it writes them and the sentence of
+  // **And what it asks for, and the why when it does not run here** (1.0.5): the three lists of the manifest as it writes them and the sentence of
   // the system when the answer is no, so that a page of details says exactly what `apps info` says (docs/30, docs/40).
   lua_pushstring(L, info.why);
   lua_setfield(L, -2, "why");
@@ -3454,8 +3454,8 @@ int l_apps_info(lua_State* L) {
   return 1;
 }
 
-// **`apps.judge_fields(boards, needs, permissions)`** (1.0.6): una fila de l'index del dipòsit —les tres llistes amb les comes d'un
-// manifest— jutjada pel sistema. És el que fa que la botiga pugui triar les quaranta carpetes del dipòsit amb **una** descàrrega
+// **`apps.judge_fields(boards, needs, permissions)`** (1.0.6): a row of the index of the repository —the three lists with the commas of a
+// manifest— judged by the system. It is what makes the shop able to choose the forty folders of the repository with **one** download
 // (`apps/index.txt`) i sense baixar quaranta manifests (docs/40, docs/41).
 int l_apps_judge_fields(lua_State* L) {
   const char* boards = luaL_checkstring(L, 1);
@@ -3477,8 +3477,8 @@ int l_apps_judge_fields(lua_State* L) {
 }
 
 // **`apps.judge(text)`** (1.0.5): the manifest of an app that is not on this disk, judged by the system. **Moonlight is the one that
-// asks**: the manifest of the repository arrives as a file and nothing of it is on the disks, i el que la botiga no pot fer és
-// decidir-ho amb les seves paraules —una segona còpia del judici és una segona resposta— (docs/30, docs/40, docs/41).
+// asks**: the manifest of the repository arrives as a file and nothing of it is on the disks, and what the shop cannot do is
+// decide it with its own words —a second copy of the judgement is a second answer— (docs/30, docs/40, docs/41).
 // Answers `true` when this board can run it, and `false, why` when it cannot or when the text is not a manifest of this system.
 int l_apps_judge(lua_State* L) {
   size_t len = 0;
@@ -3545,8 +3545,8 @@ int l_sys_reboot(lua_State* L) {
   return 0;
 }
 
-// **sys.deepsleep([reason])** (0.189.25): la lluna de la targeta de la barra, per a una app que és una pàgina i vol la placa
-// adormida amb una tecla per tornar —un lector, un rellotge—. It is not `power.sleep('deep')`, which on this board is a power
+// **sys.deepsleep([reason])** (0.189.25): the moon of the card of the bar, for an app that is a page and wants the board
+// asleep with one key to come back —a reader, a clock—. It is not `power.sleep('deep')`, which on this board is a power
 // off waiting for an hour, and it is not `sys.reboot`, which comes back by itself: here the board **keeps its supply** and the
 // chip sleeps until a person presses a key, so what stays on the glass is the page and what comes back is this app, at the
 // next boot (a deep sleep is a reset). The reason is the app's and goes to the log with the name of who asked; with none, it
@@ -3566,9 +3566,9 @@ int l_app_run(lua_State* L) {
   const char* id = luaL_checkstring(L, 1);
   // **`app.run(id[, back[, flags]])`**: `back` is true unless the app says otherwise, because an app that opens another one is
   // the page the person expects to come back to —a launcher, a menu, a shelf— and a handover with no way back is the
-  // one that needs to be asked for (docs/30, docs/90). **`flags` són els commutadors de l'app que s'arrenca** (0.189.161): they
-  // reach it as `app.args.flags`, the same door `opensArgs` of a manifest uses, i una segona cadena vol dir els commutadors amb la
-  // tornada de sèrie —`app.run('appinfo', '-d battery')` és el que el llançador demana al dit llarg d'una cel·la— (docs/30, docs/40).
+  // one that needs to be asked for (docs/30, docs/90). **`flags` are the switches of the app that starts** (0.189.161): they
+  // reach it as `app.args.flags`, the same door `opensArgs` of a manifest uses, and a second chain means the switches with the
+  // default return —`app.run('appinfo', '-d battery')` is what the launcher asks for on the long tap of a cell— (docs/30, docs/40).
   bool back = true;
   const char* flags = nullptr;
   if (lua_gettop(L) >= 2) {
@@ -3579,7 +3579,7 @@ int l_app_run(lua_State* L) {
     }
   }
   if (lua_gettop(L) >= 3 && lua_type(L, 3) == LUA_TSTRING) flags = lua_tostring(L, 3);
-  // **I el quart argument és el fitxer** (0.190.257): `app.run('editor', true, nil, '/sd/notes.txt')` hands the file the way
+  // **And the fourth argument is the file** (0.190.257): `app.run('editor', true, nil, '/sd/notes.txt')` hands the file the way
   // the prompt does, and the app that arrives reads it at `app.args.path`. A browser that has resolved who opens a file
   // needs this second half or it cannot open anything at all (docs/30, docs/45).
   const char* path = nullptr;
@@ -3629,10 +3629,10 @@ int l_app_view_pop(lua_State* L) {
 // term: the size of the page, and no escape codes at all
 // ---------------------------------------------------------------------------
 //
-// **Aquest sistema no parla codis d'escapament** (0.190.187, l'amo: *«Encara queden coses amb ansi! Busca per tot el codi restes
-// d'ansi i treu-lo»*): `term.clear`, `reset`, `color`, `move` i els dos del cursor escrivien `ESC [ … m` al port, que és text que una
-// persona no ha escrit i que el registre no ha de portar; fora ells, i amb ells les constants de color, que només tenien sentit per a
-// `term.color` (docs/30). El que queda és el que una app necessita saber d'una pàgina de text: quantes columnes i quantes línies.
+// **This system does not speak escape codes** (0.190.187, the owner: *«Are there still things with ansi! Search the whole code for ansi
+// remains and take it out»*): `term.clear`, `reset`, `color`, `move` and the two of the cursor wrote `ESC [ … m` to the port, which is text that a
+// person has not written and that the log must not carry; out they go, and with them the colour constants, which only made sense for
+// `term.color` (docs/30). What stays is what an app needs to know about a page of text: how many columns and how many lines.
 
 // The size a plain terminal has. cfg/console.json will be read when the config
 // layer exists; until then this is the default the contract promises (docs/30).
@@ -3987,17 +3987,17 @@ void refuse_page(lua_State* L, NetRefuse refused, const int p, const char* addre
 // http.get(url[, max_bytes[, ms]]): a promise of `{status, body, bytes}`. It goes
 // through the same queue as the rest and brings the network up by itself, so an
 // app does not have to connect first (docs/30, docs/75).
-// **Les opcions d'una pàgina, en una taula o com sempre** (1.1.7, docs/30, docs/47): `http.get(url, 16384, 20000)` segueix
-// valent —hi ha apps escrites així i no s'han de tocar—, i una taula al mateix lloc diu el mateix amb noms i a més el
-// **certificat** que s'espera del servidor. El certificat és el que fa que una càmera d'aquesta casa es pugui llegir sense
-// saltar-se la comprovació: es dona el seu PEM i la sessió es verifica contra ell i contra cap altre (docs/30, docs/50).
+// **The options of a page, in a table or as always** (1.1.7, docs/30, docs/47): `http.get(url, 16384, 20000)` still
+// counts —there are apps written that way and they must not be touched—, and a table in the same place says the same with names and also the
+// **certificate** that is expected from the server. The certificate is what makes a camera of this house readable without
+// skipping the check: its PEM is given and the session is verified against it and against no other (docs/30, docs/50).
 struct PageOptions {
   lua_Integer max_bytes = kHttpBytesDefault;
   lua_Integer timeout = kNetTimeoutDefaultMs;
   const char* cert = nullptr;
-  // **El xifrat sense validar l'origen** (1.2.5): `insecure = true` accepta el certificat que el servidor doni. Serveix per a un
-  // aparell amb certificat autosignat —la càmera d'aquest sistema— quan no es té el PEM per fixar-lo: la connexió va xifrada i el
-  // que no es pot afirmar és que el servidor sigui qui diu ser. No és el mateix que `cert`, i si tots dos hi són mana `cert`.
+  // **The cipher without validating the origin** (1.2.5): `insecure = true` accepts whatever certificate the server gives. It serves a
+  // device with a self-signed certificate —the camera of this system— when there is no PEM to pin it with: the connection goes ciphered and what
+  // cannot be claimed is that the server is who it says it is. It is not the same as `cert`, and if both are there `cert` wins.
   bool insecure = false;
 };
 
@@ -4011,8 +4011,8 @@ PageOptions the_page_options(lua_State* L, int at, lua_Integer max_default) {
     lua_getfield(L, at, "ms");
     if (lua_isnumber(L, -1)) out.timeout = lua_tointeger(L, -1);
     lua_pop(L, 1);
-    // **La cadena es queda a la pila** (i qui crida la treu): un punter a una cadena que Lua ja no té referenciada és un punter
-    // que el recolector pot deixar penjat entre aquesta línia i la crida que la fa servir.
+    // **The string stays on the stack** (and the caller takes it out): a pointer to a string Lua no longer references is a pointer
+    // that the collector may leave hanging between this line and the call that uses it.
     lua_getfield(L, at, "insecure");
     out.insecure = lua_toboolean(L, -1) == 1;
     lua_pop(L, 1);
@@ -4063,7 +4063,7 @@ int l_http_get(lua_State* L) {
 int l_http_download(lua_State* L) {
   const char* url = luaL_checkstring(L, 1);
   const char* path = luaL_checkstring(L, 2);
-  // El mateix que una pàgina: `ms` com sempre o una taula amb `ms` i el `cert` que s'espera (1.1.7, docs/30, docs/47).
+  // The same as a page: `ms` as always or a table with `ms` and the `cert` that is expected (1.1.7, docs/30, docs/47).
   const PageOptions opts = the_page_options(L, 3, 0);
   lua_Integer timeout = opts.timeout;
   if (timeout < 0) timeout = 0;
@@ -4120,9 +4120,9 @@ int l_net_provisioned(lua_State* L) {
   return 1;
 }
 
-// **`net.known()`: les xarxes que la placa sap** (0.200.56). Una taula `{ssid, pass, last}` per xarxa, en l'ordre de la llista, amb `last`
-// cert a la que va funcionar l'última —el punter de la volta—. **La clau hi és** perquè és el que la comanda `wifi` ja ensenya i una xarxa de
-// la qual no es pot veure la clau és una xarxa que no es pot comprovar; el que la ensenya la pot tapar (docs/30, docs/50).
+// **`net.known()`: the networks the board knows** (0.200.56). One table `{ssid, pass, last}` per network, in the order of the list, with `last`
+// true on the one that worked last —the pointer of the turn—. **The key is there** because it is what the `wifi` command already shows and a network of
+// which the key cannot be seen is a network that cannot be checked; the one that shows it can hide it (docs/30, docs/50).
 int l_net_known(lua_State* L) {
   if (g_net_ops.known_count == nullptr || g_net_ops.known_at == nullptr) {
     lua_createtable(L, 0, 0);
@@ -4150,9 +4150,9 @@ int l_net_known(lua_State* L) {
 // net.forget(): the stored network goes away, and the next boot is a board with
 // no network at all. This is the person's decision, so it is a call and not a
 // side effect (docs/50).
-// **I `net.forget(ssid)` treu una de la llista** (0.200.56): the app of the wifi shows them one by one, i apagar-ne una de vuit no és el
-// que demana una persona que vol treure la del veí. Va per la cua com la resta, perquè el que ha de quedar net és la llista **i la còpia del
-// driver** (`begin_forget`), i no demana la ràdio (docs/30, docs/50).
+// **And `net.forget(ssid)` takes one out of the list** (0.200.56): the app of the wifi shows them one by one, and turning one off out of eight is not
+// what a person who wants to take the neighbour's one out asks for. It goes through the queue like the rest, because what has to stay clean is the list **and the copy of the
+// driver** (`begin_forget`), and it does not ask for the radio (docs/30, docs/50).
 int l_net_forget(lua_State* L) {
   if (g_net_ops.forget == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board cannot be provisioned");
@@ -4196,7 +4196,7 @@ int l_net_status(lua_State* L) {
 }
 
 // net.caps(): a bit is true only when the board really has it (docs/50).
-// `net.ip()`: **on és aquesta placa** (1.1.0): l'adreça que el DHCP li ha donat, o nil quan encara no n'hi ha (docs/30, docs/47).
+// `net.ip()`: **where this board is** (1.1.0): the address the DHCP has given it, or nil when there is none yet (docs/30, docs/47).
 int l_net_ip(lua_State* L) {
   if (g_net_ops.ip == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no radio");
   char address[24] = {0};
@@ -4224,7 +4224,7 @@ int l_net_caps(lua_State* L) {
   lua_setfield(L, -2, "tls");
   lua_pushboolean(L, (bits & kNetProv) != 0 ? 1 : 0);
   lua_setfield(L, -2, "prov");
-  // **El que aquesta placa pot escoltar i anunciar** (1.1.0, docs/47).
+  // **What this board can listen on and announce** (1.1.0, docs/47).
   lua_pushboolean(L, (bits & kNetWeb) != 0 ? 1 : 0);
   lua_setfield(L, -2, "web");
   lua_pushboolean(L, (bits & kNetMdns) != 0 ? 1 : 0);
@@ -4304,9 +4304,9 @@ int l_qr_encode(lua_State* L) {
     return push_nil_error(L, "E_TOOBIG", "that symbol is bigger than an app may hold");
   }
 
-  // **Els quatre kilobytes del símbol es demanen per a aquesta crida i es tornen en sortir** (0.190.202, l'amo: *«busca coses
-  // allotjades estàticament i fes-les dinàmiques, passa a psram tot el que puguis»*): una taula fixa per a una funció que una app
-  // pot no cridar mai és memòria que es paga sempre. La porta és la de la PSRAM quan la placa en té.
+  // **The four kilobytes of the symbol are asked for for this call and given back on the way out** (0.190.202, the owner: *«look for things
+  // allocated statically and make them dynamic, move to psram everything you can»*): a fixed table for a function that an app
+  // may never call is memory that is paid for always. The door is the one of the PSRAM when the board has it.
   uint8_t* modules = static_cast<uint8_t*>(pal::extra_memory().allocate(kQrLuaLimit, true));
   if (modules == nullptr) return push_nil_error(L, "E_NOMEM", "there is no memory for the symbol");
   qr::Info info;
@@ -4465,8 +4465,8 @@ int l_led_caps(lua_State* L) {
   lua_setfield(L, -2, "max");
   lua_pushboolean(L, (g_led_ops.has_colour != nullptr && g_led_ops.has_colour()) ? 1 : 0);
   lua_setfield(L, -2, "taken");
-  // **Què és la llum d'aquesta placa** (0.190.106): `role` és `light` o `backlight`, i `backlight` és cert quan ho és —una pàgina que vol
-  // ensenyar el commutador del vidre pregunta això i no el nom de la placa— (docs/30, docs/50).
+  // **What the light of this board is** (0.190.106): `role` is `light` or `backlight`, and `backlight` is true when it is —a page that wants
+  // to show the switch of the glass asks this and not the name of the board— (docs/30, docs/50).
   const char* role = (g_led_ops.role != nullptr) ? g_led_ops.role() : "light";
   lua_pushstring(L, role);
   lua_setfield(L, -2, "role");
@@ -4535,7 +4535,7 @@ int l_led_pixel(lua_State* L) {
 }
 
 // led.off(): black, which is the same as set(0, 0, 0) and reads better.
-// **`serial.claim()`: el port passa a ser de l'app** (0.189.20, docs/30, docs/50): while it is ceded the system writes nothing
+// **`serial.claim()`: the port becomes the app's** (0.189.20, docs/30, docs/50): while it is ceded the system writes nothing
 // to the wire —no prompt, no log echo, no table of `stats`— and the app's own words still go there, because the app is who
 // has it. The answer is `true`, or `nil, E_BUSY` when somebody else has it: two owners of one wire is the mess this door
 // exists to avoid. The id of the app is the kernel's to put, and the kernel is also the one that gives it back when the app
@@ -4552,7 +4552,7 @@ int l_serial_claim(lua_State* L) {
   return 1;
 }
 
-// **`serial.release()`: i torna al sistema**, which is also what the kernel does when the app that asked ends.
+// **`serial.release()`: and it goes back to the system**, which is also what the kernel does when the app that asked ends.
 int l_serial_release(lua_State* L) {
   (void)L;
   if (g_serial_ops.release == nullptr) {
@@ -4565,7 +4565,7 @@ int l_serial_release(lua_State* L) {
   return 1;
 }
 
-// **`serial.claimed()`: si el port és d'algú**, which is the question a page asks before it says "the port is mine" on the
+// **`serial.claimed()`: whether the port belongs to somebody**, which is the question a page asks before it says "the port is mine" on the
 // glass (docs/30).
 int l_serial_claimed(lua_State* L) {
   (void)L;
@@ -4576,7 +4576,7 @@ int l_serial_claimed(lua_State* L) {
   return 1;
 }
 
-// ---- crypto: **l'aritmètica que un secret necessita** (0.190.258) ----
+// ---- crypto: **the arithmetic a secret needs** (0.190.258) ----
 //
 // **Four calls and not one more**, because a file of passwords needs exactly four things —entropy, a key, a seal and an
 // open— and everything else (the format of the file, the screens, what is written around the block) is the app's. It is
@@ -4744,9 +4744,9 @@ int l_led_off(lua_State* L) {
 
 // The period an effect has when the app does not give one. They are tastes with a reason:
 // a blink at 800 ms is seen without being a strobe, and a dot of 200 ms is the Morse that a
-// person sends (docs/30). **I el respir fa quinze segons i no cinc** (0.190.234, l'amo: *«fes
-// que l'animació dels leds de breath sigui el triple de llarga»*): és el mateix número que el
-// respir de l'arrencada i el de la ràdio, perquè el gest de la casa és un.
+// person sends (docs/30). **And the breath is fifteen seconds and not five** (0.190.234, the owner: *«make
+// the animation of the breath leds three times as long»*): it is the same number as the
+// breath of the boot and the one of the radio, because the gesture of the house is one.
 // The names come from the kernel, so this switch cannot list an effect the light does not
 // have.
 uint32_t default_period(uint8_t kind) {
@@ -5058,20 +5058,20 @@ int l_env_read(lua_State* L) {
 }
 
 // ---------------------------------------------------------------------------
-// a2dp: la ràdio que envia so (0.200.75)
+// a2dp: the radio that sends sound (0.200.75)
 // ---------------------------------------------------------------------------
 //
-// **Aquesta és l'API exclusiva d'aquest dispositiu** (l'amo: *«l'api exclusiva exposada a lua (que per ara només te aquest
-// dispositiu)»*): la taula `a2dp` només hi és quan el nucli ha trobat un dispositiu que en porta, o sigui que a la resta de bandes
-// `a2dp == nil` i una app ho pot preguntar sense demanar perdó. Les tres coses que sap fer són les tres d'una font de so: buscar
-// l'altaveu, lligar-s'hi, i fer-lo sonar (docs/30, docs/50).
+// **This is the API exclusive to this device** (the owner: *«the API exposed to lua exclusively (which for now only this
+// device has)»*): the `a2dp` table is only there when the kernel has found a device that carries it, which means on the rest of the boards
+// `a2dp == nil` and an app can ask it without apologising. The three things it knows how to do are the three of a source of sound: find
+// the speaker, tie to it, and make it sound (docs/30, docs/50).
 
 int l_a2dp_available(lua_State* L) {
   lua_pushboolean(L, (g_a2dp_ops.available != nullptr && g_a2dp_ops.available()) ? 1 : 0);
   return 1;
 }
 
-// **`a2dp.start([name])`**: encén la pila amb el nom que veurà l'altre aparell, o amb el d'aquesta placa si no se'n diu cap.
+// **`a2dp.start([name])`**: turns the stack on with the name the other device will see, or with the one of this board if none is given.
 int l_a2dp_start(lua_State* L) {
   if (g_a2dp_ops.start == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
   const char* name = luaL_optstring(L, 1, nullptr);
@@ -5094,8 +5094,8 @@ int l_a2dp_on(lua_State* L) {
   return 1;
 }
 
-// **`a2dp.scan([ms])`**: llança l'exploració del Classic. Torna de seguida —una exploració és de segons i el torn no s'hi pot
-// quedar— i qui vulgui saber què ha trobat mira `a2dp.devices()` quan l'estat ja no és `searching` (docs/30, docs/50).
+// **`a2dp.scan([ms])`**: throws the exploration of the Classic. It comes back at once —an exploration lasts seconds and the turn cannot
+// stay there— and whoever wants to know what it has found looks at `a2dp.devices()` when the state is no longer `searching` (docs/30, docs/50).
 int l_a2dp_scan(lua_State* L) {
   if (g_a2dp_ops.discover == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
   const int ms = static_cast<int>(luaL_optinteger(L, 1, 5000));
@@ -5108,8 +5108,8 @@ int l_a2dp_scan(lua_State* L) {
   return 1;
 }
 
-// **`a2dp.devices()`**: una fila per aparell, amb l'adreça, el nom i el senyal. L'índex de la fila és el que es passa a
-// `a2dp.connect`, o sigui que la llista i la tria no poden discrepar (docs/30).
+// **`a2dp.devices()`**: one row per device, with the address, the name and the signal. The index of the row is what is passed to
+// `a2dp.connect`, which means the list and the choice cannot disagree (docs/30).
 int l_a2dp_devices(lua_State* L) {
   if (g_a2dp_ops.peer_count == nullptr || g_a2dp_ops.peer == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
@@ -5134,8 +5134,8 @@ int l_a2dp_devices(lua_State* L) {
   return 1;
 }
 
-// **`a2dp.connect(what)`**: l'índex d'una fila de `a2dp.devices()`, el nom d'un aparell o la seva adreça. Tres maneres i una
-// sola porta, perquè el que escriu un guió no és el que tria una fila (docs/30).
+// **`a2dp.connect(what)`**: the index of a row of `a2dp.devices()`, the name of a device or its address. Three ways and one
+// only door, because the one that writes a script is not the one that chooses a row (docs/30).
 int l_a2dp_connect(lua_State* L) {
   if (g_a2dp_ops.connect == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
   bool ok = false;
@@ -5170,8 +5170,8 @@ int l_a2dp_connected(lua_State* L) {
   return 2;
 }
 
-// **`a2dp.state()`**: la paraula de l'estat —`off`, `idle`, `searching`, `connecting`, `ready` o `sending`—, que és el que una
-// pàgina de text pot ensenyar sense traduir res (docs/30).
+// **`a2dp.state()`**: the word of the state —`off`, `idle`, `searching`, `connecting`, `ready` or `sending`—, which is what a
+// page of text can show without translating anything (docs/30).
 int l_a2dp_state(lua_State* L) {
   lua_pushstring(L, (g_a2dp_ops.state != nullptr) ? g_a2dp_ops.state() : "off");
   if (g_a2dp_ops.peer_address == nullptr || !((g_a2dp_ops.connected != nullptr) && g_a2dp_ops.connected())) return 1;
@@ -5179,8 +5179,8 @@ int l_a2dp_state(lua_State* L) {
   return 2;
 }
 
-// **`a2dp.tone(hz[, ms])`**: un to a l'altaveu, que el compon la pila i no l'intèrpret. Sense `ms` el to no s'acaba sol i qui l'ha
-// de parar és `a2dp.silence()` (docs/30, docs/50).
+// **`a2dp.tone(hz[, ms])`**: a tone on the speaker, which the stack composes and not the interpreter. Without `ms` the tone does not end by itself and who has
+// to stop it is `a2dp.silence()` (docs/30, docs/50).
 int l_a2dp_tone(lua_State* L) {
   if (g_a2dp_ops.tone == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board cannot send sound");
   const int hz = static_cast<int>(luaL_checkinteger(L, 1));
@@ -5206,8 +5206,8 @@ int l_a2dp_playing(lua_State* L) {
   return 1;
 }
 
-// **`a2dp.volume([percent])`** (0.200.80): sense argument contesta el volum i amb un el posa —de 0 a 100—. És el nivell que hi ha dins les
-// mostres i no el botó de l'altaveu, que aquesta placa no pot moure (no hi ha AVRCP), i el que es desa és el que el driver ha acceptat
+// **`a2dp.volume([percent])`** (0.200.80): without an argument it answers the volume and with one it sets it —from 0 to 100—. It is the level inside the
+// samples and not the button of the speaker, which this board cannot move (there is no AVRCP), and what is stored is what the driver has accepted
 // (docs/30, docs/50).
 int l_a2dp_volume(lua_State* L) {
   if (g_a2dp_ops.volume == nullptr || g_a2dp_ops.set_volume == nullptr) {
@@ -5225,16 +5225,16 @@ int l_a2dp_volume(lua_State* L) {
 }
 
 // ---------------------------------------------------------------------------
-// lora: **l'aire, i només mirar-lo** (0.192.49)
+// lora: **the air, and only looking at it** (0.192.49)
 // ---------------------------------------------------------------------------
 //
-// **Un monitor i no un transmissor** (l'amo: *«Fer una app Monitor/Sniffer LORA. Ha de buscar senyals»*): les set portes
-// d'aquí són les d'un receptor —on s'escolta, amb quina modulació, quanta energia hi ha i què ha arribat— i **no hi ha cap
-// `send`**, ni n'hi haurà: una ràdio que només escolta es pot deixar encesa sense demanar permís a ningú i no pot tapar la veu
-// de ningú altre (docs/30, docs/50).
+// **A monitor and not a transmitter** (the owner: *«Make a Monitor/Sniffer LORA app. It has to look for signals»*): the seven doors
+// here are the ones of a receiver —where it listens, with which modulation, how much energy there is and what has arrived— and **there is no
+// `send`**, nor will there be: a radio that only listens can be left on without asking anybody's permission and cannot cover anybody's
+// voice (docs/30, docs/50).
 //
-// **Tots els números són enters i en les unitats del xip** perquè una pàgina no ha de fer aritmètica de coma flotant per pintar
-// una barra: l'RSSI arriba en dècimes de dB (`-1043` és −104,3 dBm), l'SNR en quarts de dB, i la freqüència en hertz (docs/30).
+// **All the numbers are integers and in the units of the chip** because a page must not do floating-point arithmetic to paint
+// a bar: the RSSI arrives in tenths of a dB (`-1043` is −104.3 dBm), the SNR in quarters of a dB, and the frequency in hertz (docs/30).
 int l_lora_caps(lua_State* L) {
   hal::LoraCaps caps;
   if (g_lora_ops.caps == nullptr || !g_lora_ops.caps(caps)) {
@@ -5268,9 +5268,9 @@ int l_lora_begin(lua_State* L) {
   return 1;
 }
 
-// **`lora.frequency([hz])`: on s'escolta** (0.192.49). Sense argument contesta on és; amb un, hi va i torna el que el xip ha
-// acceptat, que és el mateix o un error: una freqüència fora del rang del xip es refusa i no s'aproxima, perquè un espectre
-// que diu 433 i escolta 470 és una pàgina que menteix (docs/30).
+// **`lora.frequency([hz])`: where it listens** (0.192.49). Without an argument it answers where it is; with one, it goes there and returns what the chip has
+// accepted, which is the same value or an error: a frequency outside the range of the chip is refused and not approximated, because a spectrum
+// that says 433 and listens on 470 is a page that lies (docs/30).
 int l_lora_frequency(lua_State* L) {
   if (g_lora_ops.frequency_get == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no LoRa radio");
@@ -5291,8 +5291,8 @@ int l_lora_frequency(lua_State* L) {
   return 1;
 }
 
-// **`lora.reception{...}`: amb què s'escolta** (0.192.49). Els camps són els del xip i tots són opcionals: el que no es diu es
-// queda com estava, o sigui que una pàgina pot canviar l'SF sense repetir la freqüència (docs/30).
+// **`lora.reception{...}`: with what it listens** (0.192.49). The fields are the ones of the chip and all of them are optional: what is not said
+// stays as it was, which means a page can change the SF without repeating the frequency (docs/30).
 int l_lora_reception(lua_State* L) {
   if (g_lora_ops.reception_set == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no LoRa radio");
@@ -5365,8 +5365,8 @@ int l_lora_sniff(lua_State* L) {
   return 1;
 }
 
-// **`lora.rssi()`: quanta energia hi ha al canal** (0.192.49), en dècimes de dB. És la lectura d'un escombrat i no una mitjana:
-// qui vulgui una mitjana la fa amb les mostres que vulgui (docs/30).
+// **`lora.rssi()`: how much energy there is in the channel** (0.192.49), in tenths of a dB. It is the reading of a sweep and not an average:
+// whoever wants an average makes it with as many samples as they like (docs/30).
 int l_lora_rssi(lua_State* L) {
   if (g_lora_ops.rssi == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no LoRa radio");
@@ -5375,9 +5375,9 @@ int l_lora_rssi(lua_State* L) {
   return 1;
 }
 
-// **`lora.poll()`: hi ha un paquet?** (0.192.49). `nil` vol dir «encara no» i no un error, i el que torna quan n'hi ha un és la
-// taula del paquet amb el que el xip n'ha mesurat. **Un paquet amb el CRC malament també arriba** (`crc = false`), perquè una
-// senyal que hi és i que no s'ha pogut llegir és informació i no un silenci (docs/30).
+// **`lora.poll()`: is there a packet?** (0.192.49). `nil` means «not yet» and not an error, and what it returns when there is one is the
+// table of the packet with what the chip has measured of it. **A packet with a bad CRC arrives too** (`crc = false`), because a
+// signal that is there and could not be read is information and not a silence (docs/30).
 int l_lora_poll(lua_State* L) {
   if (g_lora_ops.poll == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no LoRa radio");
@@ -5424,14 +5424,14 @@ int l_lora_sleep(lua_State* L) {
 }
 
 // ---------------------------------------------------------------------------
-// sensors: **el maquinari dit en magnituds i no en xips** (0.190.157)
+// sensors: **the hardware said in magnitudes and not in chips** (0.190.157)
 // ---------------------------------------------------------------------------
 
-// **L'àmbit mana el mòdul i el xip no surt enlloc** (0.190.158, l'amo: *«el que vull es que sigui així precisament! no son àlies,
-// son la base de com llistar i obtenir tots els dispositius ... env.temperature[0].read ... imu ... power»*). `env`, `power` i `imu`
-// no són xips: són **l'aire, l'energia i el moviment**, o sigui que una app que diu `power.temperature[0]` no sap de maquinari — sap
-// de què va el número. I `sensors` és l'agregador: els mateixos objectes, ordenats per magnitud i sense àmbit, per a la pàgina que
-// vol «tot el que aquesta placa mesura» (docs/30, docs/50).
+// **The scope rules the module and the chip appears nowhere** (0.190.158, the owner: *«what I want is for it to be like this precisely! they are not aliases,
+// they are the basis of how to list and obtain all the devices ... env.temperature[0].read ... imu ... power»*). `env`, `power` and `imu`
+// are not chips: they are **the air, the energy and the movement**, which means an app that says `power.temperature[0]` knows nothing of hardware — it knows
+// what the number is about. And `sensors` is the aggregator: the same objects, ordered by magnitude and without a scope, for the page that
+// wants «everything this board measures» (docs/30, docs/50).
 enum class SensorSource : uint8_t {
   kEnvAir,
   kEnvHumidity,
@@ -5454,9 +5454,9 @@ struct SensorDef {
   SensorSource source;
 };
 
-// **L'adreça d'un sensor no depèn de la placa** (0.190.157, l'amo: *«sempre es passa un <id> (imagina que tenim 3 termòmetres, un
-// ambiental, un de la batería de la placa i l'altre de la cpu)»*): the three thermometers of a Paper are 0, 1 and 2 whatever chip is
-// under each one; el que canvia entre plaques és **quins hi són**, no on són (docs/30, docs/50).
+// **The address of a sensor does not depend on the board** (0.190.157, the owner: *«an <id> is always passed (imagine we have 3 thermometers, one
+// ambient, one of the battery of the board and the other of the cpu)»*): the three thermometers of a Paper are 0, 1 and 2 whatever chip is
+// under each one; what changes between boards is **which ones are there**, not where they are (docs/30, docs/50).
 const SensorDef kSensorDefs[] = {
     {0, "env", "temperature", "air", "C", SensorSource::kEnvAir},
     {1, "power", "temperature", "cell", "C", SensorSource::kBatteryTemperature},
@@ -5472,8 +5472,8 @@ const SensorDef kSensorDefs[] = {
 
 const uint32_t kSensorCount = sizeof(kSensorDefs) / sizeof(kSensorDefs[0]);
 
-// **Les magnituds que tenen taula encara que estiguin buides**: `env.pressure` és una llista de zero sensors en aquesta placa i no
-// un `nil`, o sigui que `#env.pressure` contesta sense haver de preguntar abans si existeix (docs/30).
+// **The magnitudes that have a table even when they are empty**: `env.pressure` is a list of zero sensors on this board and not
+// a `nil`, which means `#env.pressure` answers without having to ask first whether it exists (docs/30).
 const char* const kSensorKinds[] = {"temperature", "humidity", "pressure", "voltage", "current", "charge"};
 const uint32_t kSensorKindCount = sizeof(kSensorKinds) / sizeof(kSensorKinds[0]);
 
@@ -5501,8 +5501,8 @@ bool a_sensor_exists(uint8_t id) {
   }
 }
 
-// **El valor, en la unitat que la taula diu**: volts, graus i mil·liamperes creuen la frontera ja convertits, i el que el xip no
-// diu no es converteix en un zero. False vol dir «aquest sensor no contesta ara» (docs/30, docs/50).
+// **The value, in the unit the table says**: volts, degrees and milliamperes cross the border already converted, and what the chip does not
+// say is not turned into a zero. False means «this sensor does not answer right now» (docs/30, docs/50).
 bool read_a_sensor(uint8_t id, double& value) {
   switch (kSensorDefs[id].source) {
     case SensorSource::kEnvAir:
@@ -5563,9 +5563,9 @@ bool read_a_sensor(uint8_t id, double& value) {
   }
 }
 
-// **Un sensor és una cosa amb un `read`** (0.190.158): `env.temperature[0].read()` llegeix ara i no guarda res —el que vulgui
-// desar el número el desa ell—, i l'id viatja a l'upvalue perquè la crida valgui igual amb punt i amb dos punts, que és com ho
-// escriu l'amo (docs/30).
+// **A sensor is a thing with a `read`** (0.190.158): `env.temperature[0].read()` reads now and stores nothing —whoever wants
+// to store the number stores it themselves—, and the id travels in the upvalue so the call works the same with a dot and with a colon, which is how
+// the owner writes it (docs/30).
 int l_sensor_read(lua_State* L) {
   const uint8_t id = static_cast<uint8_t>(lua_tointeger(L, lua_upvalueindex(1)));
   double value = 0;
@@ -5614,9 +5614,9 @@ int l_sensors_count(lua_State* L) {
   return 1;
 }
 
-// **I això és el que fa que env, power i imu tinguin els seus** (0.190.158): each sensor appears **twice** —in the table of its
+// **And this is what makes env, power and imu have their own** (0.190.158): each sensor appears **twice** —in the table of its
 // magnitude inside its scope (`power.temperature[0]`) and in the aggregator (`sensors.temperature[1]`)— and the object is the same
-// one, o sigui que una app no ha de triar quina de les dues portes fer servir (docs/30).
+// one, which means an app does not have to choose which of the two doors to use (docs/30).
 void install_sensors(lua_State* L) {
   lua_newtable(L);
   for (uint32_t k = 0; k < kSensorKindCount; ++k) {
@@ -5677,8 +5677,8 @@ const lua_Integer kButtonWaitDefaultMs = 20000;
 // (docs/30).
 // button.count(): how many keys this board has. Zero is a board with none, and
 // it is not an error: an app asks before it shows three of them (docs/30).
-// **`button.software()`**: si la caixa té un botó de sota el vidre (0.190.110). Cert vol dir que el sistema en fa una tecla —la darrera de
-// `button.list()`— quan *Use software button* és encès, i una pàgina ho pregunta abans d'ensenyar-ne la fila (docs/30, docs/50).
+// **`button.software()`**: whether the box has a button under the glass (0.190.110). True means the system makes a key of it —the last of
+// `button.list()`— when *Use software button* is on, and a page asks it before showing its row (docs/30, docs/50).
 int l_button_software(lua_State* L) {
   lua_pushboolean(L, (g_button_ops.software_button != nullptr && g_button_ops.software_button()) ? 1 : 0);
   return 1;
@@ -5818,7 +5818,7 @@ void app_button_listener(const char* kind, uint32_t key, int64_t held_ms, void* 
   lua_settop(L, top);
 }
 
-// button.subscribe(fn, [mode]): **l'app entra a la cua dels botons** (0.180.0). `fn` hears every event as a table and
+// button.subscribe(fn, [mode]): **the app enters the queue of the buttons** (0.180.0). `fn` hears every event as a table and
 // the mode is `'cascade'` —the default, called with the others— or `'exclusive'`, which means **the others do not hear
 // the event until this one is given back** (docs/30). It answers a handle, or nil and an error; an app has **one** place
 // in the queue and a second call replaces the function and answers the same handle.
@@ -5852,7 +5852,7 @@ int l_button_subscribe(lua_State* L) {
   return 1;
 }
 
-// button.unsubscribe([handle]): **l'app surt de la cua**. With no argument it gives back its own place, and the number
+// button.unsubscribe([handle]): **the app leaves the queue**. With no argument it gives back its own place, and the number
 // is checked so an app cannot take another owner's subscription away (docs/30).
 int l_button_unsubscribe(lua_State* L) {
   if (g_button_ops.unsubscribe == nullptr) {
@@ -5888,7 +5888,7 @@ const uint8_t kTouchPointsInFrame = 5;
 
 UIOps g_ui_ops = {};  // and ui.*
 BookOps g_book_ops = {};  // and epub.*
-// **Les imatges dels moments del sistema** (0.183.0): the interpreter does not know the kernel, so the four calls it needs
+// **The pictures of the moments of the system** (0.183.0): the interpreter does not know the kernel, so the four calls it needs
 // to put one on the glass —how many moments, their words, the picture and its failure— come in through this table
 // (docs/20, docs/30, docs/50).
 SplashOps g_splash_ops = {};
@@ -5947,7 +5947,7 @@ int l_touch_read(lua_State* L) {
 // asking twice about one tap would make a loop act on it twice (docs/30).
 // **`touch.feed(kind, x, y, dx, dy)`** (0.200.5): a gesture put into the queue of the glass, which is where the fingers of the
 // chip end. It is what a script uses to move a page that only reads `touch.gesture()` —the shop's list that walks up and down,
-// the calendar that changes month—, i no toca el vidre ni els comptadors: la pàgina el llegeix com qualsevol altre (docs/30).
+// the calendar that changes month—, and it does not touch the glass nor the counters: the page reads it like any other (docs/30).
 int l_touch_feed(lua_State* L) {
   const char* kind = luaL_checkstring(L, 1);
   const lua_Integer x = luaL_optinteger(L, 2, 270);
@@ -5997,11 +5997,11 @@ int l_touch_gesture(lua_State* L) {
   return 1;
 }
 
-// **`touch.capture(x, y, w, h)` i `touch.capture()`** (0.192.88, l'amo: *«Captura tots els gestos al panell d'entrenament i
-// converteix-lo en línia … El teclat també haurà de fer el mateix: convertir els gestos que li succeeixin a la seva àrea
-// convertits en events de dits (per no perdre línies, per exemple, sense això els accents semblen un punt sobre el símbol)»*):
+// **`touch.capture(x, y, w, h)` and `touch.capture()`** (0.192.88, the owner: *«Capture all the gestures on the training panel and
+// turn it into a line … The keyboard will also have to do the same: turn the gestures that happen to it in its area
+// into finger events (to avoid losing lines, for example, without that the accents look like a dot over the symbol)»*):
 // the page asks for a box **in its own frame** and stops asking with the same call and no numbers. It is the box of the paper a
-// letter is drawn on, i el que torna és si la captura és seva (docs/30, docs/50, docs/90).
+// letter is drawn on, and what it returns is whether the capture is its own (docs/30, docs/50, docs/90).
 int l_touch_capture(lua_State* L) {
   if (g_touch_ops.capture == nullptr || g_touch_ops.uncapture == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no touch");
@@ -6031,15 +6031,15 @@ int l_touch_capture(lua_State* L) {
   return 1;
 }
 
-// **`touch.captured()`**: the points of the lines since the last call —taken, o sigui que llegir dues vegades no dibuixa el
-// mateix punt dues vegades—, quantes línies s'han acabat, si hi ha un dit al quadre ara mateix i quants punts no hi cabien.
-// Una llista buida i no `nil` quan no hi ha res, perquè un bucle la pugui recórrer sense preguntar abans (docs/30, docs/50).
+// **`touch.captured()`**: the points of the lines since the last call —taken, which means reading twice does not draw the
+// same point twice—, how many lines have ended, whether there is a finger in the box right now and how many points did not fit.
+// An empty list and not `nil` when there is nothing, so a loop can walk it without asking first (docs/30, docs/50).
 int l_touch_captured(lua_State* L) {
   if (g_touch_ops.take_captured == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no touch");
   }
-  // The ceiling of one drain: a turn that reads this many points is a page that has been busy, i el que en queda es queda al
-  // buffer per al torn següent (docs/30).
+  // The ceiling of one drain: a turn that reads this many points is a page that has been busy, and what is left stays in the
+  // buffer for the next turn (docs/30).
   const uint16_t kMost = 192;
   luabind::CapturedPointInfo points[kMost] = {};
   uint16_t lines_ended = 0;
@@ -6063,16 +6063,16 @@ int l_touch_captured(lua_State* L) {
   return 4;
 }
 
-// **El número del parpelleig és un ajust i no un cursor** (0.189.34, i el forat de la 0.189.112): vuit-cents cinquanta
-// mil·lisegons per parpelleig, el període del bloc de tinta que diu on escriu una persona. **Viu fora del guard de la
-// pàgina** perquè el que hi ha aquí és el número i no el dibuix: `cfg cursor delay` el llegeix, l'escriu i el desa a la
-// memòria de claus de **qualsevol** placa —la comanda és del nucli i no de la pàgina—, i una placa sense vidre no té cap
-// cursor que parpellegi (el bloc, el rellotge i `caret_start` són dins `#if LUNOK_GLASS`, unes línies més avall). Quatre
-// paraules i catorze bytes de `.bss` en una placa que no els fa servir, contra una comanda que hauria de desaparèixer o
-// dir una mentida; i el valor de sèrie i els límits són un sol lloc, que és el que fa que el prompt i la pàgina no puguin
-// dir números diferents (docs/30, docs/50, docs/75). **El va trencar** `c8cb220`, que va deixar els cinc accessors
-// fora del guard amb les seves variables a dins: les cinc plaques sense vidre no enllaçaven —`'g_caret_blink_ms' was
-// not declared in this scope`— i el CI no ho va veure perquè s'aturava abans, als tests.
+// **The number of the blink is a setting and not a cursor** (0.189.34, and the hole of 0.189.112): eight hundred and fifty
+// milliseconds per blink, the period of the block of ink that says where a person writes. **It lives outside the guard of the
+// page** because what is here is the number and not the drawing: `cfg cursor delay` reads it, writes it and stores it in the
+// memory of keys of **any** board —the command is the kernel's and not the page's—, and a board with no glass has no
+// cursor to blink (the block, the clock and `caret_start` are inside `#if LUNOK_GLASS`, a few lines below). Four
+// words and fourteen bytes of `.bss` on a board that does not use them, against a command that would have to disappear or
+// say a lie; and the default value and the limits are one single place, which is what makes the prompt and the page unable to
+// say different numbers (docs/30, docs/50, docs/75). **It was broken by** `c8cb220`, which left the five accessors
+// outside the guard with their variables inside: the five boards without a glass did not link —`'g_caret_blink_ms' was
+// not declared in this scope`— and the CI did not see it because it stopped before, at the tests.
 const int64_t kCaretBlinkDefaultMs = 850;
 const int64_t kCaretBlinkMinMs = 100;
 const int64_t kCaretBlinkMaxMs = 5000;
@@ -6247,11 +6247,11 @@ int l_ui_tree(lua_State* L);
 uint32_t g_ui_present_count = 0;
 uint32_t g_caret_present_mark = 0;
 
-// **Si aquesta màquina té `ui`, i per tant una pàgina amb quadres i cursor** (1.0.0): the metatables of a canvas, of a box
-// of text and of a font are opened with the table, o sigui que una app que no demana `ui` no en té cap. El nucli, però, mira el
-// cursor cada volta —`caret_poll`— i pregunta si hi ha un quadre sota el dit, i això és C++ que entra a Lua i que es trobava una
-// metataula que no existeix: `luaL_checkudata` cridat fora d'una crida protegida, que en aquesta llengua és un `abort` i no un
-// error (docs/30, docs/75). El senyal és aquest, i el posa el bloc de `ui` del pròleg (docs/40).
+// **Whether this machine has `ui`, and therefore a page with boxes and a caret** (1.0.0): the metatables of a canvas, of a box
+// of text and of a font are opened with the table, which means an app that does not ask for `ui` has none of them. The kernel, though, looks at the
+// caret every pass —`caret_poll`— and asks whether there is a box under the finger, and that is C++ entering Lua that found a
+// metatable that does not exist: `luaL_checkudata` called outside a protected call, which in this language is an `abort` and not an
+// error (docs/30, docs/75). The signal is this one, and the `ui` block of the prologue sets it (docs/40).
 bool g_ui_open = false;
 
 // ui.present([mode]): the system composes what the app drew onto the board's surface and asks for it to
@@ -6322,9 +6322,9 @@ int l_ui_present(lua_State* L) {
   return 1;
 }
 
-// **Les caixes de la pàgina damunt de la imatge de l'arrencada** (0.189.38, l'amo: *«Fes que al arrencar l'app no refresqui la
-// seva vista … així es queda l'splash amb la barra de progrés que creix mentre l'app carrega completament … Un cop acabat,
-// amaguem la barra de progrés i refresquem la vista sencera»*): the app names a picture in its manifest, the system washes
+// **The boxes of the page over the picture of the boot** (0.189.38, the owner: *«Make it so that when the app starts it does not refresh
+// its view … that way the splash stays with the progress bar that grows while the app loads completely … Once it is done,
+// we hide the progress bar and refresh the whole view»*): the app names a picture in its manifest, the system washes
 // the glass with it and **owes the whole page**, and that debt is what takes the picture away. This present puts what the app
 // has drawn since on the glass **in its own box** and leaves the debt for the present that comes after —the page of the app
 // whole and clean—, which is what makes a bar of progress grow over the splash of a start (docs/30, docs/50).
@@ -6363,8 +6363,8 @@ int l_ui_present_over(lua_State* L) {
   return 1;
 }
 
-// **El vidre es queda amb el que té mentre l'app acaba una pàgina** (0.189.42, l'amo: *«veig que l'splash s'envà just abans de
-// que les fonts es posin a la vista.. podriem treure l'splash després?»*): `ui.hold_page(true)` makes every present of the app
+// **The glass keeps what it has while the app finishes a page** (0.189.42, the owner: *«I see the splash goes away just before
+// the fonts are put in the view.. could we take the splash away afterwards?»*): `ui.hold_page(true)` makes every present of the app
 // compose its page and **not reach the glass** —the picture of the start stays on it—, and `ui.hold_page(false)` paints the
 // page **whole and clean** in one pass, which is the moment the picture goes and the page arrives complete (docs/30, docs/50).
 int l_ui_hold_page(lua_State* L) {
@@ -6386,7 +6386,7 @@ int l_ui_idle(lua_State* L) {  if (g_ui_ops.idle == nullptr) {
   return 1;
 }
 
-// **La imatge d'un moment del sistema, pintada pel sistema** (0.183.0): `ui.splash('sleep')` washes the glass whole and
+// **A picture of a moment of the system, painted by the system** (0.183.0): `ui.splash('sleep')` washes the screen whole and
 // puts the picture of a moment on it —the same thing the prompt's `splash` does—, `ui.splash('/res/x.png')` puts any
 // picture the file carries, and `ui.splash('hide')` gives the glass back to paper. It is the one call of this system
 // that paints outside a page, and what the glass has afterwards is the picture and not the page: an app that uses it
@@ -6407,7 +6407,7 @@ int l_ui_splash(lua_State* L) {
   return 1;
 }
 
-// **Els moments que aquest build té** (0.183.0): the words in the order of the system, for a page that offers them.
+// **The moments this build has** (0.183.0): the words in the order of the system, for a page that offers them.
 // It is the list and not a copy of it, so a page cannot name a moment this system does not know (docs/30, docs/50).
 int l_ui_splashes(lua_State* L) {
   if (g_splash_ops.count == nullptr || g_splash_ops.word == nullptr) {
@@ -6508,7 +6508,7 @@ int l_ui_full_screen(lua_State* L) {
   }
   const bool on = lua_toboolean(L, 1) != 0;
   if (!g_ui_ops.full_screen(on)) {
-    // **Una pantalla bloquejada no és una pàgina sense memòria** (0.189.99): a refused `full_screen(false)` while an
+    // **A locked screen is not a page without memory** (0.189.99): a refused `full_screen(false)` while an
     // administrator holds the lock said `E_NOMEM`, which is a lie that sends a person to look at the heap. The two
     // refusals are said apart, and the one of the lock names the lock —with `E_PERM`, the code of a permission that this
     // manifest does not have, which is what the table of errors has kept a line for since the first version— (docs/30).
@@ -6550,20 +6550,20 @@ int16_t g_ui_focus_slot = -1;
 // Which tab of the strip has the ring, 0 when the ring is on a control of its own.
 uint8_t g_ui_focus_item = 0;
 uint16_t g_ui_focus_generation = 0;
-// **El focus no es perd quan la pàgina es torna a fer sota el teclat** (0.179.81): the band takes the bottom of the glass, the
+// **The focus is not lost when the page is made again under the keyboard** (0.179.81): the band takes the bottom of the glass, the
 // app hears `on_resize` and builds its page again, and the box that had the dial is released —which left the walk pointing at a
 // dead slot, and **the first control the rebuild created took the empty focus**: the eye of the clock's page, a row after the box
 // a person had just entered—. While the band is up the box it types into is the one entered, so the place waits for that box and
 // the first control that becomes focusable does not take it (docs/30, docs/90).
 bool g_ui_focus_back_to_the_band = false;
-// **Una targeta que apareix es queda el dial en el mateix moment** (0.200.33): the walk gives the first door of a card the ring
+// **A card that appears keeps the dial at the same moment** (0.200.33): the walk gives the first door of a card the ring
 // when a key or a finger asks for the stops, but the control of the page below kept saying it had it until then —an app that
-// only waits after putting a question up never heard `on_focus(false)`—, i el creador de la targeta és el moment en què una
-// persona la veu (docs/30, docs/90).
+// only waits after putting a question up never heard `on_focus(false)`—, and the creator of the card is the moment in which a
+// person sees it (docs/30, docs/90).
 void ui_a_card_takes_the_walk(lua_State* L);
-// **Whether the selector of the focus is on the glass** (0.179.7, the owner: *«Si s'usa el dit el selector del focus ha
-// d'amagar-se. Si es tornen a usar els botons físics ha de tornar. Per defecte el selector de focus ha d'estar desactivat
-// fins que s'usen els botons»*). It is **off until a key of the board arrives** and it goes off again with the first finger:
+// **Whether the selector of the focus is on the glass** (0.179.7, the owner: *«If the finger is used the selector of the focus has
+// to hide itself. If the physical buttons are used again it has to come back. By default the focus selector has to be disabled
+// until the buttons are used»*). It is **off until a key of the board arrives** and it goes off again with the first finger:
 // a control keeps saying `focused` —the dial is there and the app hears `on_focus`— and what it paints is that **and** this
 // flag, so a page used with a finger has no ring drawn anywhere and the first physical key brings it back where the dial is
 // (docs/30, docs/90).
@@ -6573,14 +6573,14 @@ uint16_t g_ui_touch_generation = 0;
 // Which tab of a strip the finger went down on, 0 for a control of its own.
 uint8_t g_ui_touch_item = 0;
 bool g_ui_touch_inside = false;
-// **On ha caigut el contacte i si ha caminat des d'aleshores** (0.179.29): a press is a tap or it is a gesture, and the
+// **Where the contact has fallen and whether it has walked since** (0.179.29): a press is a tap or it is a gesture, and the
 // system knows which one by the pixels the finger travels —not by the name the gesture layer gives it later, which arrives
 // when the finger is already gone—. A control the finger walked away from is not pressed and does not click on the way up,
 // even if the finger ends inside its box: an app opened by a swipe is an app nobody asked for, and the same rule already
 // stopped a text box from putting a caret (docs/30, docs/90).
 uint16_t g_ui_touch_x0 = 0;
 uint16_t g_ui_touch_y0 = 0;
-// **Quan va caure el dit** (0.188.9): a row of a list is activated by a **tap** and by nothing else —touch and lift without
+// **When the finger has fallen** (0.188.9): a row of a list is activated by a **tap** and by nothing else —touch and lift without
 // moving—, and the travel alone cannot say it: the frames it is measured with are the ones a paint can swallow (a touch of a
 // list froze the loop for four seconds on the board and the travel measured was zero). A contact of more than four hundred
 // milliseconds is a long press, and a long press on a row does nothing (docs/30, docs/90).
@@ -6591,9 +6591,9 @@ const int32_t kRowTapMs = 400;
 // gesture, is measured from the landing to this point and not to the zero the lift carries (docs/30, docs/90).
 uint16_t g_ui_touch_x = 0;
 uint16_t g_ui_touch_y = 0;
-// **I qui tenia el focus quan el dit va caure** (0.186.1): a finger lands the ring on the control it touched, and a contact
+// **And who had the focus when the finger fell** (0.186.1): a finger lands the ring on the control it touched, and a contact
 // that turns out to be a gesture has to give the page back the way it found it —otherwise the row the swipe stopped over is
-// left wearing the ring, which is the *«es seleccionen items»* of the owner's report— (docs/30, docs/90).
+// left wearing the ring, which is the *«items get selected»* of the owner's report— (docs/30, docs/90).
 int16_t g_ui_touch_focus_slot = -1;
 uint16_t g_ui_touch_focus_generation = 0;
 uint8_t g_ui_touch_focus_item = 0;
@@ -6626,13 +6626,13 @@ const int32_t kSwipeSlop = 12;
 // when it leaves (docs/30, docs/90).
 const int32_t kPageSwipeSlop = 40;
 bool g_ui_swipe_page = false;
-// **La llista on el gest va començar** (0.183.2, l'amo: *«Se suposa que quan un gest acaba no s'envien els tocs per no
-// confondre el control, que es precisament el que passa»*): the page a finger turns is the page of the **control it landed
+// **The list where the gesture began** (0.183.2, the owner: *«It is supposed that when a gesture ends the taps are not sent so as not to
+// confuse the control, which is precisely what happens»*): the page a finger turns is the page of the **control it landed
 // on** —the rule the whole system follows for a contact, «the event goes to the control that is under it when the action
 // begins»— and not of the control it happens to be over in the frame that travelled far enough. A finger that slides off
 // the row it started on, which is what a swipe of a hand does, was a gesture that found no list and turned nothing.
 int16_t g_ui_swipe_list = -1;
-// **Un toc que arriba just després d'un gest no és un toc** (0.183.2): a contact that ends having travelled is a page or a
+// **A tap that arrives right after a gesture is not a tap** (0.183.2): a contact that ends having travelled is a page or a
 // window that moved, and the finger's next landing —the same finger of the same hand, or the contact the panel split in
 // two— must not click what it lands on. Two hundred and fifty milliseconds are longer than any split and shorter than a
 // person's second gesture (docs/30, docs/90).
@@ -6641,25 +6641,25 @@ int64_t g_ui_tap_swallowed_until_ms = 0;
 // already a chip that reports every thirty— and shorter than the flight of a hand from the end of a swipe to the next tap
 // (docs/30, docs/90).
 const int64_t kAfterGestureMs = 150;
-// **Si el contacte que hi ha ara va néixer mut** (0.183.2): a tap that landed inside the window is born travelled and its lift
+// **Whether the contact there is now was born mute** (0.183.2): a tap that landed inside the window is born travelled and its lift
 // must not open a new window —that is how a chain of swallowed taps is made, and the person is left with a list that answers
 // every other touch (measured on the emulator: the tap after the swipe did not open, and the one a second later did not
 // either)— (docs/30, docs/90).
 bool g_ui_tap_swallowed = false;
-// **El control que el contacte té premut** (0.183.3): a press belongs to the control that took the finger —it is set when the
+// **The control the contact has pressed** (0.183.3): a press belongs to the control that took the finger —it is set when the
 // contact lands and let go when the finger leaves that same control— and the release used to be aimed at the control under
-// the finger, which after a walk is another one: the row of a swipe stayed pressed on the glass (the owner: *«al acabar el
-// gest, l'item sota el dit queda seleccionat»*). Minus one means the contact is holding nothing down (docs/30, docs/90).
+// the finger, which after a walk is another one: the row of a swipe stayed pressed on the glass (the owner: *«when the gesture
+// ends, the item under the finger is left selected»*). Minus one means the contact is holding nothing down (docs/30, docs/90).
 int16_t g_ui_touch_pressed = -1;
-// **Un lliscament d'una caixa deu una passada neta** (0.179.35): the rows go up with a `du` while the finger walks and the
+// **A slide of a box owes a clean pass** (0.179.35): the rows go up with a `du` while the finger walks and the
 // `gld16` that takes the blur away is the one at the lift, paid once (docs/30, docs/50).
 bool g_ui_swipe_clean = false;
-// **El rellotge de l'últim `du` d'un lliscament**: a quick finger walks several rows between two paints of the glass, and a
+// **The clock of the last `du` of a slide**: a quick finger walks several rows between two paints of the glass, and a
 // paint per row is a queue that outlives the gesture. Zero means nothing has been painted for this contact yet (docs/50).
 int64_t g_ui_swipe_painted_ms = 0;
 const int64_t kSwipePaintMs = 60;
 
-// **Quan un contacte deixa de ser un toc per a un control** (0.179.29): the same twenty pixels `touch.cpp` uses to call a
+// **When a contact stops being a tap for a control** (0.179.29): the same twenty pixels `touch.cpp` uses to call a
 // contact a `drag` and not a `tap` (`kSlopPx`), said once here so a button and an app cannot disagree about what a finger
 // did. Under it a control behaves as it always has; over it the finger is a gesture and the control is nobody's
 // (docs/30, docs/90).
@@ -6677,7 +6677,7 @@ uint8_t g_keyboard_kind = 0;  // 0 is alpha, 1 is numeric, the two of `ui.keyboa
 // it every six hundred milliseconds in the kernel loop and asks for the cell to be redrawn. `dirty` means the block has
 // just come back —a focus, a key— and the next turn has to show it before the clock starts again.
 //
-// **I parpelleja mentre la caixa té el focus i no s'atura** (0.179.61): it stood still after six blinks, which was ink saved
+// **And it blinks while the box has the focus and does not stop** (0.179.61): it stood still after six blinks, which was ink saved
 // on a panel that keeps the ghost of a quick pass and read on the glass as a cursor that had died while a person was looking
 // at it. The block goes on; what it costs is one cell of a hundred and twenty milliseconds every six hundred, and the count
 // of the settle starts again at every key and every focus.
@@ -6751,7 +6751,7 @@ bool label_field_valid(lua_State* L, const char* key, int value) {
 
 // **The fields of a button** (docs/30, docs/90): the two colours of its frame, whether it is held and
 // whether the walk of the dial and the finger can land on it. The child of a button is a control of its
-// own: the button does not keep a copy of it and does not need a field for it. **`framed` i `icon`** són les dues de la
+// own: the button does not keep a copy of it and does not need a field for it. **`framed` and `icon`** are the two of
 // 0.185.0: the key without a frame and the mark of the system it carries (docs/30, docs/92).
 bool is_button_field(const char* key) {
   return strcmp(key, "background") == 0 || strcmp(key, "border") == 0 ||
@@ -6877,10 +6877,10 @@ bool panel_field_valid(lua_State* L, const char* key, int value) {
 bool is_tabs_field(const char* key) {
   return strcmp(key, "items") == 0 || strcmp(key, "index") == 0 || strcmp(key, "text") == 0 ||
          strcmp(key, "background") == 0 || strcmp(key, "scale") == 0 || strcmp(key, "closeable") == 0 ||
-         // **On és la inversió de la tira** (0.192.49): the dial writes it when it walks the strip, i una app que la vulgui en una
-         // altra pestanya que la triada també l'ha de poder escriure. **El que una app no ha de fer és escriure-la perquè la
-         // pestanya segueixi**: això ho fa `ui.focus` sobre una tira, que posa el cercle a l'`index` i no a la primera parada
-         // (trobat a l'app `lora`, docs/30, docs/90).
+         // **Where the inversion of the strip is** (0.192.49): the dial writes it when it walks the strip, and an app that wants it on a
+         // other tab than the chosen one must be able to write it too. **What an app must not do is write it so that the
+         // tab follows**: that is what `ui.focus` does on a strip, which puts the circle on the `index` and not on the first stop
+         // (found in the `lora` app, docs/30, docs/90).
          strcmp(key, "focus_index") == 0;
 }
 
@@ -6949,9 +6949,9 @@ bool spark_field_valid(lua_State* L, const char* key, int value) {
   return number >= 0 && number <= 15;
 }
 
-// **La cara d'una text, vista des d'aquí** (0.200.38): `face` és un camp d'un gràfic i el que hi va és el mateix objecte que
-// torna `ui.load_font`, o sigui que la metataula i el número de dins es demanen amb les mateixes dues portes que `cv:font` —i
-// les dues viuen més avall, amb les cares— (docs/30).
+// **The face of a text, seen from here** (0.200.38): `face` is a field of a chart and what goes in it is the same object that
+// `ui.load_font` returns, which means the metatable and the number inside it are asked with the same two doors as `cv:font` —and
+// both of them live further down, with the faces— (docs/30).
 extern const char kFontMeta[];
 int8_t font_handle_of(lua_State* L, int index);
 
@@ -6963,9 +6963,9 @@ bool is_chart_field(const char* key) {
          strcmp(key, "min") == 0 || strcmp(key, "max") == 0 || strcmp(key, "decimals") == 0 ||
          strcmp(key, "left") == 0 || strcmp(key, "right") == 0 || strcmp(key, "gap") == 0 ||
          strcmp(key, "span") == 0 ||
-         // **I la cara del número** (0.200.38, l'amo: *«Fes que el control de gráfiques pugui canviar el tipus de lletra i
-         // tamany per fer-ho mes llegible»*): `scale` ja hi era i diu la mida; el que faltava era dir la lletra, que fins avui
-         // només es podia demanar amb `chart:font(f)` i no com un camp més (docs/30, docs/90).
+         // **And the face of the number** (0.200.38, the owner: *«Make the charts control able to change the type of letter and
+         // size to make it more readable»*): `scale` was already there and says the size; what was missing was saying the letter, which until today
+         // could only be asked for with `chart:font(f)` and not as one more field (docs/30, docs/90).
          strcmp(key, "face") == 0;
 }
 
@@ -6974,30 +6974,30 @@ bool chart_field_valid(lua_State* L, const char* key, int value) {
     return lua_istable(L, value) || lua_isnil(L, value);
   }
   if (strcmp(key, "suffix") == 0) return lua_isstring(L, value) || lua_isnil(L, value);
-  // **La cara és un número de `ui.load_font` o `nil`** (0.200.38): the board holds three faces (`kernel::kMaxFaces`), i el que
-  // no és cap d'elles es refusa aquí i no es queda escrit a la taula sense fer res. `nil` vol dir la cara del sistema, que és
-  // el que `cv:font(nil)` ja deia (docs/30).
-  // **La cara és l'objecte que torna `ui.load_font`, com a `cv:font(f)`** (0.200.38): un número de dins del pont no el pot
-  // tenyir ningú des de Lua —`ui.load_font` dona un objecte i no un enter—, o sigui que el camp accepta el mateix que la
-  // crida i `nil` per tornar a la cara del sistema. Un número, doncs, es refusa aquí i no es queda a la taula sense fer res.
+  // **The face is a number of `ui.load_font` or `nil`** (0.200.38): the board holds three faces (`kernel::kMaxFaces`), and what
+  // is not one of them is refused here and is not left written in the table doing nothing. `nil` means the face of the system, which is
+  // what `cv:font(nil)` already said (docs/30).
+  // **The face is the object `ui.load_font` returns, as in `cv:font(f)`** (0.200.38): a number from inside the bridge cannot be
+  // tinted by anybody from Lua —`ui.load_font` gives an object and not an integer—, which means the field accepts the same as the
+  // call and `nil` to go back to the face of the system. A number, then, is refused here and is not left in the table doing nothing.
   if (strcmp(key, "face") == 0) {
     return lua_isnoneornil(L, value) || luaL_testudata(L, value, kFontMeta) != nullptr;
   }
-  // **Els dos caps de l'eix són els de l'app** (0.189.169): the window of a day says an hour and the window of a quarter
-  // says a date, i això no ho pot saber un control que només rep minuts (docs/30, docs/90).
+  // **The two ends of the axis are the app's** (0.189.169): the window of a day says an hour and the window of a quarter
+  // says a date, and that cannot be known by a control that only receives minutes (docs/30, docs/90).
   if (strcmp(key, "left") == 0 || strcmp(key, "right") == 0) return lua_isstring(L, value) || lua_isnil(L, value);
   if (!lua_isnumber(L, value)) return false;
   const lua_Integer number = lua_tointeger(L, value);
   if (strcmp(key, "scale") == 0) return number >= 1 && number <= 8;
-  // **Els decimals del número** (0.189.169): zero (una bateria), un (un termòmetre) o dos, i el valor arriba multiplicat
-  // per la potència de deu que diu aquest camp.
+  // **The decimals of the number** (0.189.169): zero (a battery), one (a thermometer) or two, and the value arrives multiplied
+  // by the power of ten this field says.
   if (strcmp(key, "decimals") == 0) return number >= 0 && number <= 2;
-  // **El forat, en minuts** (0.189.169): zero és «no hi ha forat possible», que és el que demana una sèrie ja aprimada.
+  // **The gap, in minutes** (0.189.169): zero is «there is no possible gap», which is what a series already thinned asks for.
   if (strcmp(key, "gap") == 0) return number >= 0 && number <= 255;
-  // **La finestra que no es mou** (0.192.50): zero és la de les mostres, i un número són les unitats de l'eix que la finestra
-  // cobreix —els segons d'aquesta pàgina, els minuts d'un registre— amb l'última mostra a la dreta (docs/30, docs/90).
+  // **The window that does not move** (0.192.50): zero is the one of the samples, and a number is the units of the axis that the window
+  // covers —the seconds of this page, the minutes of a log— with the last sample on the right (docs/30, docs/90).
   if (strcmp(key, "span") == 0) return number >= 0 && number <= 86400;
-  // **Els dos caps de l'escala són números qualssevol**: a chart of temperatures goes under zero and one of a battery goes to
+  // **The two ends of the scale are any numbers**: a chart of temperatures goes under zero and one of a battery goes to
   // a hundred, so the range is not the range of a tone (docs/90).
   if (strcmp(key, "min") == 0 || strcmp(key, "max") == 0) {
     return number >= -32768 && number <= 32767;
@@ -7013,7 +7013,7 @@ bool is_month_field(const char* key) {
   return strcmp(key, "year") == 0 || strcmp(key, "month") == 0 || strcmp(key, "selected") == 0 ||
          strcmp(key, "today") == 0 || strcmp(key, "weekdays") == 0 || strcmp(key, "color") == 0 ||
          strcmp(key, "dim") == 0 || strcmp(key, "scale") == 0 ||
-         // **Els dies que tenen alguna cosa** (0.189.171): a list of day numbers, which is the dot an agenda's calendar
+         // **The days that have something** (0.189.171): a list of day numbers, which is the dot an agenda's calendar
          // has under the days that are not empty (docs/30, docs/45).
          strcmp(key, "marks") == 0;
 }
@@ -7139,8 +7139,8 @@ bool notifications_field_valid(lua_State* L, const char* key, int value) {
 
 // **The fields of a grid of cells**: the cells, the one the dial is on, the one that is chosen, the columns, the three tones and
 // the size (docs/30, docs/90).
-// **Els camps d'un mapa** (1.1.30): el cos és més avall, amb el control, i el `__newindex` d'un canvas els ha de conèixer aquí
-// perquè és ell qui valida el que una pàgina hi escriu (docs/30, docs/90).
+// **The fields of a map** (1.1.30): the body is further down, with the control, and the `__newindex` of a canvas has to know them here
+// because it is the one that validates what a page writes in them (docs/30, docs/90).
 bool is_map_field(const char* key);
 bool map_field_valid(lua_State* L, const char* key, int value);
 
@@ -7599,10 +7599,10 @@ int l_canvas_newindex(lua_State* L) {
   if (key != nullptr && strcmp(key, "disabled") == 0) {
     redraw = true;
     const bool off = lua_toboolean(L, 3) != 0;
-    // **I el control se'l queda** (0.190.144): `disabled` was handed to the **children** and never written into the state table of the
-    // control itself —where `ui_disabled_ink` and `ui_field_bool` both read it—, o sigui que un `ui.button`, que porta el títol a dins i
-    // no té cap fill, es pintava ple i no es podia prémer: una pàgina que diu que una cosa està disponible quan no ho està. Ho va trobar
-    // el botó de `Sync from the network` dels ajustos (docs/30, docs/45).
+    // **And the control keeps it** (0.190.144): `disabled` was handed to the **children** and never written into the state table of the
+    // control itself —where `ui_disabled_ink` and `ui_field_bool` both read it—, so a `ui.button`, which carries the title inside and
+    // has no fill, painted itself full and could not be pressed: a page that says a thing is available when it is not. It was found
+    // by the `Sync from the network` button of the settings (docs/30, docs/45).
     ui_set_field_bool(L, 1, "disabled", off);
     ui_set_disabled_below(L, 1, off, 0);
     if (off && g_ui_focus_slot == canvas->slot && g_ui_focus_generation == canvas->generation) {
@@ -7635,7 +7635,7 @@ int l_canvas_newindex(lua_State* L) {
       lua_setfield(L, -2, "focused");
       redraw = true;
     } else if (wanted && focus_gone && !g_ui_focus_back_to_the_band) {
-      // **Excepte quan el focus és de la caixa que el teclat escriu** (0.179.81): the empty focus of a page built again under a
+      // **Except when the focus is the box the keyboard writes into** (0.179.81): the empty focus of a page built again under a
       // band is not a choice —the band says which box a person is typing into— and the first focusable control of the rebuild
       // took it, which is why entering the clock's note left the dial on the eye (docs/30, docs/90).
       g_ui_focus_slot = canvas->slot;
@@ -7896,11 +7896,11 @@ int l_label_draw(lua_State* L) {
   const int valign = (strcmp(valign_text, "bottom") == 0) ? 2 : ((strcmp(valign_text, "middle") == 0) ? 1 : 0);
   lua_pop(L, 1);
   lua_getfield(L, -1, "lines");
-  // **Una label que no diu res és d'una línia** (1.0.4): `lua_tointeger` d'un camp que no hi és dona zero, i al kernel zero vol dir
-  // «tantes files com en calguin» —o sigui que tota label d'aquest sistema feia wrap sense que ningú ho hagués demanat, quan el
-  // kernel diu que **una és el default** i que zero és el que una app demana a posta (`home_eink` és l'única que ho fa). El que es
-  // veia era un nom de xarxa partit en dues línies dins d'una fila d'una (l'amo: *«el text es massa gran per el tamany de les
-  // cel.les»*, docs/30, docs/90).
+  // **A label that says nothing is one line** (1.0.4): `lua_tointeger` of a field that is not there gives zero, and in the kernel zero means
+  // «as many rows as needed» —so every label of this system wrapped without anybody asking for it, when the
+  // kernel says that **one is the default** and that zero is what an app asks on purpose (`home_eink` is the only one that does it). What was
+  // seen was a network name split in two lines inside a row of one (the owner: *«the text is too big for the size of the
+  // cells»*, docs/30, docs/90).
   int lines = lua_isnumber(L, -1) ? static_cast<int>(lua_tointeger(L, -1)) : 1;
   if (lines < 0) lines = 0;
   if (lines > 8) lines = 8;
@@ -8005,8 +8005,8 @@ int l_button_draw(lua_State* L) {
     tag[used] = '\0';
   }
   lua_pop(L, 1);
-  // **Sense vores i amb una icona** (0.185.0, l'amo: *«vull que siguin UIButton, però sense vores … i amb una imatge/icona com a
-  // contingut»*): `framed` false is a key that is its mark and nothing else, and `icon` names a mark of the system —the five of
+  // **Without borders and with an icon** (0.185.0, the owner: *«I want them to be UIButton, but without borders … and with an image/icon as the
+  // content»*): `framed` false is a key that is its mark and nothing else, and `icon` names a mark of the system —the five of
   // `ui.icons()`— that is drawn in the place of the word. An icon that is not a name of the set draws nothing, which is a key
   // with no content and not a picture of an accident (docs/30, docs/92).
   lua_getfield(L, -1, "framed");
@@ -8022,7 +8022,7 @@ int l_button_draw(lua_State* L) {
     icon[used] = '\0';
   }
   lua_pop(L, 1);
-  // **On va la marca quan el botó també té paraula** (0.185.3): `icon_side` is `'above'` (the default), `'left'` or `'right'`,
+  // **Where the mark goes when the button also has a word** (0.185.3): `icon_side` is `'above'` (the default), `'left'` or `'right'`,
   // and the panel of the bar is what showed why it is needed: the two corners of its card carry the mark on the outer side and a
   // key that always put it in the same place would be a card with two corners that look the same (docs/30, docs/92).
   uint8_t mark_side = 0;
@@ -8043,7 +8043,7 @@ int l_button_draw(lua_State* L) {
                          ink_or_dim(off, (color >= 0 && color <= 15) ? color : 0),
                          static_cast<uint8_t>((scale >= 1 && scale <= 16) ? scale : 1), framed_field,
                          (icon[0] != '\0') ? icon : nullptr, mark_side,
-                         // **Un botó d'una app no porta cercle** (0.192.46): the ring is the system's way of saying the state of a
+                         // **A button of an app carries no circle** (0.192.46): the ring is the system's way of saying the state of a
                          // radio on its own panel, and a page that wants a circle draws one (docs/30, docs/92).
                          /*ring=*/0);
   }
@@ -8118,7 +8118,7 @@ lua_Integer ui_field_number(lua_State* L, int object, const char* key, lua_Integ
 bool ui_set_field_number(lua_State* L, int object, const char* key, lua_Integer value);
 bool ui_call_hook(lua_State* L, int object, const char* name, bool with_flag, bool flag);
 bool ui_call_hook_text(lua_State* L, int object, const char* name, const char* text);
-// **Un ganxo que contesta sí o no** (1.1.43): the hook is called and its own return value is read, which is what an app needs
+// **A hook that answers yes or no** (1.1.43): the hook is called and its own return value is read, which is what an app needs
 // when the system is about to do something it may not want —the enter of a box of one line takes the band down, and the page
 // of the Bluetooth keyboard is a box that goes on typing (docs/30, docs/90).
 bool ui_call_hook_says_yes(lua_State* L, int object, const char* name);
@@ -8573,8 +8573,8 @@ int l_ui_slider(lua_State* L) {
   lua_setfield(L, -2, "scale");
   lua_pushstring(L, "");
   lua_setfield(L, -2, "suffix");
-  // **El rang físic de la sèrie**: zero i cent per defecte, que és el d'una bateria, i el que l'app digui per a qualsevol
-  // altra cosa —l'aire d'un punt no el pot creuar— (docs/90).
+  // **The physical range of the series**: zero and one hundred by default, which is that of a battery, and what the app says for any
+  // other thing —the air of a point cannot cross it— (docs/90).
   lua_pushinteger(L, 0);
   lua_setfield(L, -2, "min");
   lua_pushinteger(L, 100);
@@ -9383,8 +9383,8 @@ int l_month_draw(lua_State* L) {
       lua_pop(L, 1);
     }
   }
-  // **Els dies marcats, en un bit cada un** (0.189.171): the app hands a list of days (`{ 3, 8, 21 }`) and the kernel turns
-  // it into the mask the drawing reads, perquè el control no haja de recórrer una taula de Lua a cada píxel.
+  // **The marked days, one bit each** (0.189.171): the app hands a list of days (`{ 3, 8, 21 }`) and the kernel turns
+  // it into the mask the drawing reads, so the control does not have to walk a Lua table at every pixel.
   uint32_t marks = 0;
   lua_getfield(L, fields, "marks");
   if (lua_istable(L, -1)) {
@@ -9477,9 +9477,9 @@ int l_ui_month(lua_State* L) {
 // here once and the document is what keeps them together (docs/30, docs/90).
 const uint8_t kMaxSparkSamples = 24;
 const uint8_t kMaxPieSlices = 4;
-// **I quaranta-vuit mostres per al gràfic** (0.189.144): the same number the kernel holds, written here once because the
+// **And forty-eight samples for the chart** (0.189.144): the same number the kernel holds, written here once because the
 // bridge cannot include the kernel to read it (docs/30, docs/75).
-// **El mateix sostre que el dibuix** (0.192.60): the copy has to follow `ui.h`, or a page that gives a hundred and eighty samples
+// **The same ceiling as the drawing** (0.192.60): the copy has to follow `ui.h`, or a page that gives a hundred and eighty samples
 // would be cut at forty-eight on the way in and the chart would say the window is shorter than it is (docs/30).
 const uint8_t kMaxChartSamples = 192;
 
@@ -9567,10 +9567,10 @@ int l_ui_sparkline(lua_State* L) {
   return 1;
 }
 
-// **El rang físic amb què neix un gràfic** (0.189.148): the two numbers docs/30 promises as a default —zero and a hundred,
-// which is what a percentage is—, **in one place**, perquè la fàbrica que sembra els camps i el dibuix que els llegeix no
-// poden dir-ne dos de diferents: quan ho van fer, el gràfic va néixer amb un rang de zero a zero i la sèrie es va dibuixar
-// com una ratlla plana sota la guia de dalt (docs/30, docs/90).
+// **The physical range a chart is born with** (0.189.148): the two numbers docs/30 promises as a default —zero and a hundred,
+// which is what a percentage is—, **in one place**, so the factory that seeds the fields and the drawing that reads them do not
+// say two different ones: when they did, the chart was born with a range of zero to zero and the series was drawn
+// as a flat line under the top guide (docs/30, docs/90).
 const int kChartLow = 0;
 const int kChartHigh = 100;
 
@@ -9628,7 +9628,7 @@ int l_chart_draw(lua_State* L) {
   int high = kChartHigh;
   const char* suffix = "";
   char unit[8] = {0};
-  // **Un camp que no és un número no és un zero** (0.189.148): `lua_tointeger` answers 0 for a `nil` —a field the factory
+  // **A field that is not a number is not a zero** (0.189.148): `lua_tointeger` answers 0 for a `nil` —a field the factory
   // never seeded, or one an app set to nil— and that is how the range of a chart became 0..1: `chart_draw` saw `high` at
   // zero, turned it into one so as not to divide by zero, and a series of ninety, ninety-five and a hundred came out as a
   // flat line under the top guide with the scale saying 90 % and 89 %. The default the document promises is kept instead,
@@ -9674,7 +9674,7 @@ int l_chart_draw(lua_State* L) {
   // **A sample with no minute is a sample with no clock**: the array of minutes is the values' or it is not there at
   // all, and the second case is the samples one after the other and the axis saying so (docs/90).
   for (uint8_t i = when; i < count; ++i) times[i] = -1;
-  // **Els decimals i els dos textos de l'eix** (0.189.169): unobtrusive defaults —zero decimals and the chart's own hour—
+  // **The decimals and the two texts of the axis** (0.189.169): unobtrusive defaults —zero decimals and the chart's own hour—
   // so that an app that does not say anything keeps the drawing of the 0.189.144 (docs/30, docs/90).
   int decimals = 0;
   lua_getfield(L, fields, "decimals");
@@ -9692,20 +9692,20 @@ int l_chart_draw(lua_State* L) {
   lua_getfield(L, fields, "gap");
   if (lua_isnumber(L, -1)) gap = static_cast<int>(lua_tointeger(L, -1));
   lua_pop(L, 1);
-  // **La finestra fixa** (0.192.50): zero vol dir la de les mostres, que és el dibuix de sempre.
+  // **The fixed window** (0.192.50): zero means the one of the samples, which is the drawing of always.
   int span = 0;
   lua_getfield(L, fields, "span");
   if (lua_isnumber(L, -1)) span = static_cast<int>(lua_tointeger(L, -1));
   lua_pop(L, 1);
-  // **La lletra del gràfic** (0.200.38): the field is the same number `ui.load_font` gives and the canvas is the one that
-  // knows faces (`cv:font`), o sigui que el camp es posa al canvas abans de dibuixar i el dibuix ja el llegeix. Un número que
-  // aquesta placa no té el refusa `canvas_set_font` i el gràfic es queda amb la cara que tenia; `nil` és la del sistema.
+  // **The type of the chart** (0.200.38): the field is the same number `ui.load_font` gives and the canvas is the one that
+  // knows faces (`cv:font`), so the field is put on the canvas before drawing and the drawing already reads it. A number that
+  // this board does not have is refused by `canvas_set_font` and the chart keeps the face it had; `nil` is the system's.
   int face = -1;
   lua_getfield(L, fields, "face");
   if (luaL_testudata(L, -1, kFontMeta) != nullptr) {
     const int8_t handle = font_handle_of(L, -1);
-    // **Una cara que ja s'ha tornat al sistema no és cap cara** (`-2`): the font object outlives the face it named, i el que
-    // queda és la del sistema i no un número de fa dues pantalles (docs/30).
+    // **A face that has already been given back to the system is no face** (`-2`): the font object outlives the face it named, and what
+    // is left is the system's and not a number from two screens ago (docs/30).
     face = (handle == -2) ? -1 : handle;
   }
   lua_pop(L, 1);
@@ -9721,8 +9721,8 @@ int l_chart_draw(lua_State* L) {
 
 // ui.chart(width, height): **the series of a page against its time**. The fields are `values` —a Lua array of numbers,
 // the oldest first—, `times` —the minute of the day of each one, negative when this board has no clock—, `suffix` —the
-// unit written after the three numbers of the scale—, `scale` —the step of those numbers—, `face` —la lletra d'aquells
-// números— i els dos tons. It takes no focus: it is a drawing of numbers the app already has (docs/30, docs/90).
+// unit written after the three numbers of the scale—, `scale` —the step of those numbers—, `face` —the type of those
+// numbers— and the two tones. It takes no focus: it is a drawing of numbers the app already has (docs/30, docs/90).
 int l_ui_chart(lua_State* L) {
   const int results = create_control(L, false);
   if (results != 1 || !lua_isuserdata(L, -1)) return results;
@@ -9733,14 +9733,14 @@ int l_ui_chart(lua_State* L) {
   lua_setfield(L, -2, "values");
   lua_pushnil(L);
   lua_setfield(L, -2, "times");
-  // **I el rang físic hi és des del primer dia** (0.189.148): the fields are seeded the way `color`, `background` and `scale`
+  // **And the physical range is there from the first day** (0.189.148): the fields are seeded the way `color`, `background` and `scale`
   // already were, so an app that reads `chart.max` before setting it reads the hundred the document promises instead of a
   // `nil` the control was quietly drawing with (docs/30, docs/90).
   lua_pushinteger(L, kChartLow);
   lua_setfield(L, -2, "min");
   lua_pushinteger(L, kChartHigh);
   lua_setfield(L, -2, "max");
-  // **I els tres camps que el dibuix llegeix sempre** (0.189.169): zero decimals i cap text d'eix són el dibuix de sempre.
+  // **And the three fields the drawing always reads** (0.189.169): zero decimals and no axis text are the drawing of always.
   lua_pushinteger(L, 0);
   lua_setfield(L, -2, "decimals");
   lua_pushstring(L, "");
@@ -9935,8 +9935,8 @@ int l_ui_dialog(lua_State* L) {
     LuaCanvas* made = static_cast<LuaCanvas*>(luaL_checkudata(L, -1, kCanvasMeta));
     if (g_ui_ops.canvas_card != nullptr) g_ui_ops.canvas_card(made->slot);
   }
-  // **I la targeta es queda el dial ara mateix** (0.200.33): the control of the page below hears `on_focus(self, false)` in the
-  // turn the question appears, i la primera porta de la targeta el pren aquí baix (docs/30, docs/90).
+  // **And the card keeps the dial right now** (0.200.33): the control of the page below hears `on_focus(self, false)` in the
+  // turn the question appears, and the first door of the card takes it down here (docs/30, docs/90).
   ui_a_card_takes_the_walk(L);
 
   // The first pressable control is focused when it appears, the same rule a button follows (docs/30, docs/90).
@@ -10037,8 +10037,8 @@ int l_ui_menu(lua_State* L) {
   lua_setfield(L, -2, "on_draw");
   lua_pop(L, 1);  // the table
 
-  // **I el menú es queda el dial en aparèixer** (0.200.33): the row of the page that had the ring hears `on_focus(false)`, que
-  // és el mateix que fa una targeta, i el primer lloc del menú el pren quan una tecla demana les parades (docs/30, docs/90).
+  // **And the menu keeps the dial when it appears** (0.200.33): the row of the page that had the ring hears `on_focus(false)`, which
+  // is what a card does, and the first place of the menu takes it when a key asks for the stops (docs/30, docs/90).
   ui_a_card_takes_the_walk(L);
 
   // The first pressable control is focused when it appears, the same rule a button follows (docs/30, docs/90).
@@ -10112,8 +10112,8 @@ int l_picker_draw(lua_State* L) {
   const char* labels[kMaxPickerWords];
   const uint16_t count = ui_picker_items(L, 1, labels, kMaxPickerWords);
   // **A card with no words is a card that is still drawn** (0.189.102): a control that returns here without painting leaves the
-  // page under it as it was and a card the app put up becomes a hole nobody can see —and the fault looked like «els
-  // desplegables no tenen contingut» instead of a table of values that the app never gave— (docs/30, docs/90).
+  // page under it as it was and a card the app put up becomes a hole nobody can see —and the fault looked like «the
+  // drop-downs have no content» instead of a table of values that the app never gave— (docs/30, docs/90).
   const bool has_words = (lua_gettop(L) >= base + 2);
   if (has_words) {
     lua_getfield(L, -2, "title");
@@ -10136,7 +10136,7 @@ int l_picker_draw(lua_State* L) {
   return 0;
 }
 
-// ui.picker(width, height): **la targeta d'una tria** (0.189.102), the `OptionPicker` of the paper project, which is the card
+// ui.picker(width, height): **the card of a choice** (0.189.102), the `OptionPicker` of the paper project, which is the card
 // the alarm form of the Clock opens when a person touches a field. The fields are `title` —the name of the field—, `items`
 // —the words, or tables with `label`—, `index` —the chosen one, 1..n, and 0 is "nothing chosen"—, `page` —which page is on
 // the glass, 1..n, and 0 for the page of the chosen one—, `color`, `dim`, `background` and `scale`.
@@ -10182,8 +10182,8 @@ int l_ui_picker(lua_State* L) {
   lua_pop(L, 1);  // the table
 
   // **The card is the one that has the ring while it is up**: it is the only stop of the walk and the value the two keys of
-  // the dial walk is the band of ink inside it (docs/30, docs/90). **I el control del darrere ho sent** (0.200.33): the selector
-  // that opened the card hears `on_focus(false)` abans que el picker es quedi el cercle (docs/30, docs/90).
+  // the dial walk is the band of ink inside it (docs/30, docs/90). **And the control behind hears it** (0.200.33): the selector
+  // that opened the card hears `on_focus(false)` before the picker keeps the ring (docs/30, docs/90).
   ui_a_card_takes_the_walk(L);
   LuaCanvas* created = static_cast<LuaCanvas*>(luaL_checkudata(L, -1, kCanvasMeta));
   g_ui_focus_slot = created->slot;
@@ -10353,8 +10353,8 @@ int l_ui_textbox_multiline(lua_State* L) {
   lua_setfield(L, -2, "text");
   lua_pushinteger(L, 0);
   lua_setfield(L, -2, "cursor");
-  // **I la de diverses línies tampoc** (0.189.181): the same rule as the box of one line, i la caixa que una app vol amb
-  // bloc perquè és una pàgina que es llegeix ho diu ella (`caret = true`, com fa `fonts`) (docs/30, docs/90).
+  // **And the one of several lines neither** (0.189.181): the same rule as the box of one line, and the box an app wants with
+  // a block because it is a page that is read says so itself (`caret = true`, as `fonts` does) (docs/30, docs/90).
   lua_pushboolean(L, 0);
   lua_setfield(L, -2, "caret");
   lua_pushboolean(L, 0);
@@ -10733,7 +10733,7 @@ int l_icon_grid_draw(lua_State* L) {
   lua_getiuservalue(L, 1, 1);
   lua_getfield(L, -1, "children");
   const lua_Integer entries = lua_istable(L, -1) ? static_cast<lua_Integer>(lua_rawlen(L, -1)) : 0;
-  // **Quantes línies pot fer un nom, amb zero per al text sencer** (0.200.67): the geometry and the paint are told the same
+  // **How many lines a name can make, with zero for the whole text** (0.200.67): the geometry and the paint are told the same
   // number, or the cell a finger hits is not the cell that was drawn (docs/30, docs/90).
   const lua_Integer lines = ui_field_number(L, 1, "lines", 1);
   bool cells_of_the_kernel = true;
@@ -10884,10 +10884,10 @@ int l_textbox_draw(lua_State* L) {
   lua_getfield(L, -1, "mask");
   const bool mask = lua_toboolean(L, -1) != 0;
   lua_pop(L, 1);
-  // **El botó que buida la caixa** (0.184.0): it belongs to the control and an app turns it off with `clear = false`. **La
-  // creu d'una caixa d'una línia hi és sempre** —the owner asked for it, and this is that ask answered: *«El botó de "X" de la
-  // caixa de text funciona? pico i no esborra el contingut!»*. It used to be hidden while the box was being written into, on his
-  // own words (*«no es possible pitjar-lo quan està en mode edició, així que millor ocultar-lo en aquest mode»*), and what a
+  // **The button that empties the box** (0.184.0): it belongs to the control and an app turns it off with `clear = false`. **The
+  // cross of a box of one line is always there** —the owner asked for it, and this is that ask answered: *«Does the "X" button of the
+  // text box work? I press it and it does not erase the content!»*. It used to be hidden while the box was being written into, on his
+  // own words (*«it is not possible to press it when it is in edit mode, so better to hide it in that mode»*), and what a
   // person who types a name and then presses the cross where it was sees is a command that does nothing at all. The button is
   // pressable in both modes now, so hiding it has no reason left, and the room of the text window keeps it covered by paper
   // instead of letters (docs/30, docs/90). **A box of several lines keeps the old rule**: a cross that empties a whole document
@@ -10904,7 +10904,7 @@ int l_textbox_draw(lua_State* L) {
   lua_getfield(L, -1, "__textbox_multiline");
   const bool lines = lua_toboolean(L, -1) != 0;
   lua_pop(L, 1);
-  // **La creu va en la tinta de les paraules** (0.184.0, l'amo: *«una X negra»*): the button of a box is a command of the control
+  // **The cross goes in the ink of the words** (0.184.0, the owner: *«a black X»*): the button of a box is a command of the control
   // and not a picture of its own, so it is drawn with the colour the text is and it dims with it when the page is not the one
   // that answers (docs/30).
   const uint8_t cross = ink_or_dim(off, color);
@@ -10936,18 +10936,18 @@ int l_ui_textbox(lua_State* L) {
   lua_setfield(L, -2, "text");
   lua_pushinteger(L, 0);
   lua_setfield(L, -2, "cursor");
-  // **Una caixa neix sense bloc** (0.189.181, l'amo: *«En una vista no pot haver dos cursors... Al afegir un event a
-  // l'agenda veig que com hi ha 2 controls textbox, tots dos tenen cursor. això no te sentit. De fet, no entenc perquè el
-  // TextBox te cursor mentre no te focus! El cursor ha d'apareixer quan el control te el focus»*): the block is the focused
+  // **A box is born without a block** (0.189.181, the owner: *«In a view there cannot be two cursors... When adding an event to
+  // the agenda I see that since there are 2 textbox controls, both have a cursor. that makes no sense. In fact, I do not understand why the
+  // TextBox has a cursor while it has no focus! The cursor has to appear when the control has the focus»*): the block is the focused
   // box's and the system gives it —`caret_start` when a box takes the focus, a finger or a band, and `caret_stop` when it
-  // loses it—, o sigui que una caixa que ningú no ha tocat no en té cap. Born with it, the second box of a form drew a
+  // loses it—, which means a box nobody has touched has none. Born with it, the second box of a form drew a
   // cursor nobody could type into (docs/30, docs/90).
   lua_pushboolean(L, 0);
   lua_setfield(L, -2, "caret");
   lua_pushboolean(L, 0);
   lua_setfield(L, -2, "mask");
-  // **El botó que buida la caixa ve posat** (0.184.0, l'amo: *«afegeix al control TextBox un UIButton sense vores a la dreta
-  // del tot amb una X negra»*): a box a person writes into has somewhere to be emptied with one finger, and an app that does
+  // **The button that empties the box comes set** (0.184.0, the owner: *«add to the TextBox control a UIButton without borders on the right
+  // all the way with a black X»*): a box a person writes into has somewhere to be emptied with one finger, and an app that does
   // not want it says `clear = false` (docs/30, docs/90).
   lua_pushboolean(L, 1);
   lua_setfield(L, -2, "clear");
@@ -11000,32 +11000,32 @@ int l_ui_textbox(lua_State* L) {
 // ui.map: **el mapa, un control del sistema** (1.1.30)
 // ---------------------------------------------------------------------------
 //
-// **Per què és un control i no una pàgina que dibuixa** (l'amo: *«Convert the map into a UI control ... Així el redibuixat podrà
-// fer-se en C++ més ràpidament»*): a drag asked the card for twelve tiles —thirty-two kilobytes each— and drew the street, the
+// **Why it is a control and not a page that draws** (the owner: *«Convert the map into a UI control ... That way the redraw can
+// be done in C++ more quickly»*): a drag asked the card for twelve tiles —thirty-two kilobytes each— and drew the street, the
 // drop, the destination, the person, the scale, three boxes, the capsule and the credit, and every one of those was a call of
 // this bridge with a table walked before it: a finger that moves paid a second per frame and the map answered when it was let
 // go. The drawing is the kernel's now (`kernel/mapview.cpp`), the tiles are decoded once in a cache the whole system shares, and
 // a frame of the finger is one call and the pixels (docs/30, docs/40, docs/90).
 //
-// **El control no té estat propi**: what it is —the centre, the zoom, the layer, what is drawn over it— is what the fields of
+// **The control has no state of its own**: what it is —the centre, the zoom, the layer, what is drawn over it— is what the fields of
 // the page say, and `on_draw` reads them. A page that moves its map writes two numbers and presents, and the map it gets is the
 // map those numbers say (docs/30).
 
-// **Els punts d'un carrer**: the bridge copies the polylines of the page into one block of its own with a break between them, so
+// **The points of a street**: the bridge copies the polylines of the page into one block of its own with a break between them, so
 // the drawing never walks a table of Lua and a street of two hundred points costs no turns of the interpreter (docs/30, docs/75).
 const uint16_t kMapMostWay = 256;
 const double kMapBreak = 200.0;
-// **El bloc dels punts del carrer és un i no un per funció**: el dibuix, el dit i el zoom no es criden mai l'un dins de l'altre,
-// i quatre blocs de quatre kilobytes serien setze kilobytes de `.bss` per a una cosa que es fa servir d'una en una (docs/75).
+// **The block of the street points is one and not one per function**: the drawing, the finger and the zoom are never called one inside
+// and four blocks of four kilobytes would be sixteen kilobytes of `.bss` for a thing that is used one at a time (docs/75).
 //
-// **I és de la memòria que no és el heap, demanat el primer cop que un mapa té un carrer** (1.1.33): four kilobytes of
+// **And it is from the memory that is not the heap, asked for the first time a map has a street** (1.1.33): four kilobytes of
 // `.bss` on a board whose DRAM is full to sixteen bytes is what made the band of the Paper stop linking when the map
 // arrived (docs/75, docs/85). A page without a street never pays it.
-luabind::UIMapPoint* g_map_way = nullptr;  // un punt amb aquesta latitud és un salt entre dues línies i no un punt del món
+luabind::UIMapPoint* g_map_way = nullptr;  // a point with this latitude is a jump between two lines and not a point of the world
 
 luabind::UIMapPoint* the_map_way() {
   if (g_map_way == nullptr) {
-    // **El que demana el bloc és el mapa i no una app**: the tag is the one the allocator uses for a block of the system
+    // **What asks for the block is the map and not an app**: the tag is the one the allocator uses for a block of the system
     // (docs/75).
     pal::MemoryTag who_asks(pal::kMemoryUi);
     g_map_way = static_cast<luabind::UIMapPoint*>(
@@ -11055,8 +11055,8 @@ bool map_field_valid(lua_State* L, const char* key, int value) {
     return lua_type(L, value) == LUA_TBOOLEAN;
   }
   if (strcmp(key, "way") == 0) return lua_isnoneornil(L, value) || lua_istable(L, value);
-  // **Un número que no hi és esborra el que hi havia**: la gota, la destinació i la persona es treuen posant el seu número a `nil`, que és
-  // com una pàgina diu que ja no hi són (docs/30).
+  // **A number that is not there erases what was there**: the drop, the destination and the person are taken out by putting their number at `nil`, which is
+  // how a page says they are no longer there (docs/30).
   if (lua_isnoneornil(L, value)) return true;
   if (!lua_isnumber(L, value)) return false;
   const lua_Number number = lua_tonumber(L, value);
@@ -11072,13 +11072,13 @@ bool map_field_valid(lua_State* L, const char* key, int value) {
       strcmp(key, "needed") == 0) {
     return number >= 0 && number <= 65535;
   }
-  // El rumb: graus des del nord, i el que no hi és vol dir que no camina.
+  // The heading: degrees from the north, and a value that is not there means it does not walk.
   return number >= -720 && number <= 720;
 }
 
-// **Els camps del mapa, llegits de la taula del control** (1.1.30): els lectors dels altres controls prenen l'objecte de Lua i en
-// busquen la taula de dins, i aquí la taula ja és a la mà —és la que s'ha obert per llegir el carrer de cop—, o sigui que es llegeix
-// de la taula i no es torna a obrir per cada camp (docs/30, docs/75).
+// **The fields of the map, read from the table of the control** (1.1.30): the readers of the other controls take the Lua object and
+// look for the table inside it, and here the table is already at hand —it is the one opened to read the street in one go—, which means it is read
+// from the table and it is not opened again for every field (docs/30, docs/75).
 lua_Integer map_field_int(lua_State* L, int table, const char* key, lua_Integer fallback) {
   lua_getfield(L, table, key);
   const lua_Integer number = lua_isnumber(L, -1) ? lua_tointeger(L, -1) : fallback;
@@ -11086,7 +11086,7 @@ lua_Integer map_field_int(lua_State* L, int table, const char* key, lua_Integer 
   return number;
 }
 
-// **Un número amb decimals**: el mig d'un mapa és un grau amb set xifres i no un enter (docs/30).
+// **A number with decimals**: the middle of a map is a degree with seven digits and not an integer (docs/30).
 double map_field_double(lua_State* L, int table, const char* key, double fallback) {
   lua_getfield(L, table, key);
   const double number = lua_isnumber(L, -1) ? static_cast<double>(lua_tonumber(L, -1)) : fallback;
@@ -11101,8 +11101,8 @@ bool map_field_flag(lua_State* L, int table, const char* key, bool fallback) {
   return value;
 }
 
-// **La vista que la pàgina diu ara**: el dibuix, el dit i el zoom la llegeixen d'aquí i el control no en guarda res. El bloc del
-// carrer és del pont i viu fins al final de la crida (docs/30, docs/75).
+// **The view the page says right now**: the drawing, the finger and the zoom read it from here and the control keeps nothing of it. The block of
+// street is the bridge's and lives until the end of the call (docs/30, docs/75).
 void map_view_of(lua_State* L, int object, luabind::UIMapView& view, luabind::UIMapPoint* way, uint16_t& way_count) {
   object = lua_absindex(L, object);
   way_count = 0;
@@ -11127,11 +11127,11 @@ void map_view_of(lua_State* L, int object, luabind::UIMapView& view, luabind::UI
   view.tiles = lua_isstring(L, -1) ? lua_tostring(L, -1) : nullptr;
   lua_getfield(L, fields, "look");
   view.look = lua_isstring(L, -1) ? lua_tostring(L, -1) : "ink";
-  // **El text del crèdit viu a la pila mentre el dibuix dura**: a string nobody holds is a string the collector may take, the
+  // **The text of the credit lives on the stack while the drawing lasts**: a string nobody holds is a string the collector may take, the
   // same rule the title of a card follows (docs/30, docs/75, docs/90).
   lua_getfield(L, fields, "credit_text");
   view.credit_text = lua_isstring(L, -1) ? lua_tostring(L, -1) : nullptr;
-  // La gota, la destinació i la persona són tres parells de números i el que els fa ser-hi és la primera de les dues claus.
+  // The drop, the destination and the person are three pairs of numbers and what makes them be there is the first of the two keys.
   lua_getfield(L, fields, "pin_lat");
   view.has_pin = lua_isnumber(L, -1) != 0;
   view.pin_lat = view.has_pin ? static_cast<double>(lua_tonumber(L, -1)) : 0.0;
@@ -11150,8 +11150,8 @@ void map_view_of(lua_State* L, int object, luabind::UIMapView& view, luabind::UI
   view.mark_course = map_field_double(L, fields, "mark_course", 0);
   view.mark_moves = map_field_flag(L, fields, "mark_moves", false);
 
-  // **El carrer**: una llista de punts `{lat=, lon=}` o una llista de llistes, i entre dues llistes hi ha un salt —que és el
-  // que fa que dos trossos del mateix carrer no es pintin units per un camí que no existeix— (docs/40, docs/90).
+  // **The street**: a list of points `{lat=, lon=}` or a list of lists, and between two lists there is a jump —which is what
+  // makes two pieces of the same street not be painted joined by a way that does not exist— (docs/40, docs/90).
   lua_getfield(L, fields, "way");
   if (lua_istable(L, -1) && way != nullptr) {
     const int list = lua_gettop(L);
@@ -11179,7 +11179,7 @@ void map_view_of(lua_State* L, int object, luabind::UIMapView& view, luabind::UI
         lua_pop(L, 1);
         continue;
       }
-      // Una llista de punts: el salt entre aquesta i la que hi havia abans.
+      // A list of points: the jump between this one and the one before it.
       if (way_count > 0 && way_count < kMapMostWay) {
         way[way_count].lat = kMapBreak;
         way[way_count].lon = 0;
@@ -11215,8 +11215,8 @@ int l_map_draw(lua_State* L) {
   uint16_t have = 0;
   uint16_t needed = 0;
   g_ui_ops.map_draw(canvas->slot, view, have, needed);
-  // **El que el dibuix ha pogut pintar i el que calia**, als camps del control: és el número de la franja de sota i el que una
-  // prova llegeix per dir que el mapa és sencer (docs/30).
+  // **What the drawing has been able to paint and what was needed**, in the fields of the control: it is the number of the band below and what a
+  // test reads to say the map is whole (docs/30).
   lua_getiuservalue(L, 1, 1);
   if (lua_istable(L, -1)) {
     lua_pushinteger(L, static_cast<lua_Integer>(have));
@@ -11228,8 +11228,8 @@ int l_map_draw(lua_State* L) {
   return 0;
 }
 
-// ui.map(width, height): **el mapa com a control** (1.1.30). Neix amb el mig de la plaça de Catalunya i el zoom de quinze, que
-// és el que la pàgina del mapa fa servir quan no hi ha res, i tot el que se li pot dir és el que el dibuix llegeix (docs/30).
+// ui.map(width, height): **the map as a control** (1.1.30). It is born with the middle of the square of Catalunya and the zoom of fifteen, which
+// is what the page of the map uses when there is nothing, and everything that can be said to it is what the drawing reads (docs/30).
 int l_ui_map(lua_State* L) {
   const int results = create_control(L, true);
   if (results != 1 || !lua_isuserdata(L, -1)) return results;
@@ -11270,7 +11270,7 @@ int l_ui_map(lua_State* L) {
   return 1;
 }
 
-// **Els mètodes del mapa**, tots ells preguntant si el canvas és un mapa i dient quina cosa és quan no ho és.
+// **The methods of the map**, all of them asking whether the canvas is a map and saying what it is when it is not.
 bool map_ready(lua_State* L, int index) {
   if (!canvas_ready(L, index)) return false;
   return ui_field_bool(L, index, "__map", false);
@@ -11288,7 +11288,7 @@ int l_map_pan(lua_State* L) {
   double lat = view.lat;
   double lon = view.lon;
   g_ui_ops.map_pan(canvas->slot, view, static_cast<int16_t>(dx), static_cast<int16_t>(dy), lat, lon);
-  // **El que el mapa ha après es queda als camps del control**: el dit mou el mapa i la pàgina només ho ha de saber per desar-ho.
+  // **What the map has learned stays in the fields of the control**: the finger moves the map and the page only has to know it to store it.
   lua_getiuservalue(L, 1, 1);
   if (lua_istable(L, -1)) {
     lua_pushnumber(L, lat);
@@ -11331,7 +11331,7 @@ int l_map_zoom(lua_State* L) {
   return 1;
 }
 
-// **`map:hit(x, y)`**: el que hi ha sota el dit i, quan és el mapa, el lloc del món que hi ha en aquell píxel (docs/30).
+// **`map:hit(x, y)`**: what there is under the finger and, when it is the map, the place in the world that is in that pixel (docs/30).
 int l_map_hit(lua_State* L) {
   if (!map_ready(L, 1)) return refuse_canvas(L);
   if (g_ui_ops.map_tap == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
@@ -11366,8 +11366,8 @@ int l_map_hit(lua_State* L) {
   return 1;
 }
 
-// **`map:missing()`**: els trossos que el dibuix ha trobat a faltar, el més a prop del mig primer, com una llista de taules
-// `{z=, x=, y=}`: és el que la pàgina ha de baixar i el que fa que el control no demani res a la xarxa (docs/40, docs/70).
+// **`map:missing()`**: the tiles the drawing has found missing, the nearest to the middle first, as a list of tables
+// `{z=, x=, y=}`: it is what the page has to download and what makes the control ask the network for nothing (docs/40, docs/70).
 int l_map_missing(lua_State* L) {
   if (!map_ready(L, 1)) return refuse_canvas(L);
   if (g_ui_ops.map_missing == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
@@ -11388,8 +11388,8 @@ int l_map_missing(lua_State* L) {
   return 1;
 }
 
-// **On cau un punt del món en el mapa**, en trossos (el que la pàgina multiplica per 256) i amb el zoom que es demani; sense
-// zoom és el del control (docs/30).
+// **Where a point of the world falls on the map**, in tiles (what the page multiplies by 256) and with the zoom asked for; without
+// zoom it is the one of the control (docs/30).
 int l_map_project(lua_State* L) {
   if (g_ui_ops.map_project == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
   const double lat = static_cast<double>(luaL_checknumber(L, 2));
@@ -11419,7 +11419,7 @@ int l_map_unproject(lua_State* L) {
   return 2;
 }
 
-// **Quants metres té un píxel** a aquesta latitud i aquest zoom: és el número del requadre d'escala (docs/30).
+// **How many metres a pixel has** at this latitude and this zoom: it is the number of the box of the scale (docs/30).
 int l_map_metres(lua_State* L) {
   if (g_ui_ops.map_metres_per_pixel == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
   const double lat = static_cast<double>(luaL_checknumber(L, 2));
@@ -11429,7 +11429,7 @@ int l_map_metres(lua_State* L) {
   return 1;
 }
 
-// **`map:warm()`**: un tros de la tira de fora, a la memòria abans que el dit hi arribi, i `true` quan n'ha carregat un
+// **`map:warm()`**: one tile of the outer strip, in the memory before the finger reaches it, and `true` when it has loaded one
 // (1.1.30, docs/70, docs/75).
 int l_map_warm(lua_State* L) {
   if (!map_ready(L, 1)) return refuse_canvas(L);
@@ -11442,10 +11442,10 @@ int l_map_warm(lua_State* L) {
   return 1;
 }
 
-// **`map:pump()`**: el torn de la cua dels trossos, que és del control (12/12, l'amo: *«això ho ha de fer el control, no lua, lua
-// només mostra un mapa i la barra d'abaix. La resta es tot el controlUI map (les dades de la barra d'abaix s'obtenen del control)»*).
-// Torna els números que la franja de sota diu —els trossos que falten, si n'ha arribat un, si n'ha pujat un a la memòria i què ha
-// passat— i la pàgina no ha de saber ni d'ordre ni de xarxa (docs/30, docs/40, docs/70).
+// **`map:pump()`**: the turn of the queue of the tiles, which belongs to the control (12/12, the owner: *«this has to be done by the control, not lua, lua
+// only shows a map and the bar below. The rest is all the controlUI map (the data of the bar below is obtained from the control)»*).
+// It returns the numbers the band below says —the tiles that are missing, whether one has arrived, whether one has gone up to the memory and what has
+// happened— and the page has to know neither of order nor of network (docs/30, docs/40, docs/70).
 int l_map_pump(lua_State* L) {
   if (!map_ready(L, 1)) return refuse_canvas(L);
   if (g_ui_ops.map_pump == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
@@ -11479,8 +11479,8 @@ int l_map_pump(lua_State* L) {
   return 1;
 }
 
-// **`map:layers()`**: les capes del servidor, amb el nom, la seua adreça, el seu to i el seu crèdit. La pàgina en fa el menú i no ha
-// de saber on es demanen els trossos (12/12, docs/30, docs/40).
+// **`map:layers()`**: the layers of the server, with the name, its address, its tone and its credit. The page makes the menu and does not have
+// to know where the tiles are asked for (12/12, docs/30, docs/40).
 int l_map_layers(lua_State* L) {
   lua_settop(L, 1);
   if (g_ui_ops.map_layers == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
@@ -11502,10 +11502,10 @@ int l_map_layers(lua_State* L) {
   return 1;
 }
 
-// **El cau dels trossos**: quants n'hi ha, i llençar-lo quan la capa canvia (docs/30, docs/75).
+// **The cache of the tiles**: how many there are, and throwing it away when the layer changes (docs/30, docs/75).
 int l_map_cache(lua_State* L) {
   if (g_ui_ops.map_cache_tiles == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no map");
-  // **El primer argument és el control** i el segon és si es llença: `map:cache()` diu quants trossos hi ha i `map:cache(true)` el buida.
+  // **The first argument is the control** and the second is whether it is thrown away: `map:cache()` says how many tiles there are and `map:cache(true)` empties it.
   const bool forget = lua_toboolean(L, 2) != 0;
   if (forget && g_ui_ops.map_cache_forget != nullptr) g_ui_ops.map_cache_forget();
   lua_pushinteger(L, static_cast<lua_Integer>(g_ui_ops.map_cache_tiles()));
@@ -11547,7 +11547,7 @@ void caret_start(lua_State* L, int object, bool whole = true) {
   if (whole && canvas != nullptr && g_ui_ops.canvas_invalidate != nullptr) g_ui_ops.canvas_invalidate(canvas->slot);
   g_caret_on = true;
   g_caret_dirty = true;
-  // **Un focus o una tecla tornen a guanyar els sis parpellejos** (0.179.35): the count of the settle is of this block and
+  // **A focus or a key win the six blinks back** (0.179.35): the count of the settle is of this block and
   // of nothing else, so it starts again here (docs/30, docs/90).
   g_caret_blinks = 0;
   g_caret_present_mark = g_ui_present_count;
@@ -11572,8 +11572,8 @@ void caret_stop(lua_State* L) {
 // **What a text box says about the keyboard** (0.91.0): a box of one line or of several, and the field `keyboard` says
 // **which alphabet** —`'alpha'` by default, `'numeric'` for digits—. It is the one question the system asks before a band comes
 // up, and the answer to "is there a band at all" is not here: **a text box is for writing in, and the band is the system's**
-// (l'amo: *«no trobo que l'app hagi d'escollir si un control te teclat o no… això ho fa el sistema»*, 16/11).
-// **I qui ho diu que no és `readonly`** (0.116.0): a document a person reads has no keys to press, and an app that had to write
+// (the owner: *«I do not find that the app should choose whether a control has a keyboard or not… that is done by the system»*, 16/11).
+// **And what says it is not `readonly`** (0.116.0): a document a person reads has no keys to press, and an app that had to write
 // `keyboard = false` to say "this box is not to be written in" was an app that threw the caret away with the keyboard. A
 // read-only box keeps its block and never brings the band (docs/30, docs/92).
 // **`keyboard = false` es va quedar sense feina i ja no la fa** (0.189.118): the third value of this field said the same as
@@ -11629,7 +11629,7 @@ void ui_keyboard_follow_object(lua_State* L, int object) {
   bool wants = false;
   uint8_t kind = 0;
   if (canvas == nullptr || !canvas_ready(L, object) || !ui_box_keyboard(L, object, wants, kind)) {
-    // **Una caixa morta no s'emporta la banda que ja té un destí** (0.179.75): the page is built again every time the band takes
+    // **A dead box does not take down the band that already has a destination** (0.179.75): the page is built again every time the band takes
     // the bottom of the glass, so the box a tap resolves to can be a dead object while the band is still the one a person is
     // typing into. Nothing is taken down in that case: the target the band already has is the box, and the caret is drawn in it.
     // With no target at all there is nothing to keep, and the band goes (docs/30, docs/90).
@@ -11642,7 +11642,7 @@ void ui_keyboard_follow_object(lua_State* L, int object) {
   // the caret where it landed —that is a place in the text— and the band is the only thing it does not get (docs/30).
   ui_keyboard_target_set(L, object);
   if (!wants) {
-    // **Una caixa que no vol tecles no amaga el teclat** (0.179.74): a tap on a text box must not take the focus, the band, the
+    // **A box that does not want keys does not hide the keyboard** (0.179.74): a tap on a text box must not take the focus, the band, the
     // edit mode or the cursor away from what a person is writing —the box that takes no keys gets the block and nothing else—,
     // and the band goes when the finger lands **outside** the box, which is another path. Hiding it here meant that a tap on
     // the field could take the keyboard down with the caret alive behind it (docs/30, docs/90).
@@ -11656,7 +11656,7 @@ void ui_keyboard_follow_object(lua_State* L, int object) {
   if (!visible || before != kind) g_ui_ops.keyboard_show(kind);
 }
 
-// **L'app que aixeca la banda diu que escriu en aquella caixa** (0.182.1): the rule of who owns the two keys while a person
+// **The app that raises the band says that it writes in that box** (0.182.1): the rule of who owns the two keys while a person
 // edits lives further down, after the listener that answers them, and here the show only needs the name of the place it takes
 // (docs/30, docs/90).
 void ui_keys_follow_the_control(lua_State* L, int object);
@@ -11711,7 +11711,7 @@ int l_keyboard_show(lua_State* L) {
   lua_pop(L, 1);
   g_keyboard_kind = wanted;
   const bool shown = g_ui_ops.keyboard_show(wanted);
-  // **I la caixa que la banda té de destí queda entrada i es queda les dues tecles** (0.182.1): the editor opens its page with
+  // **And the box the band has as a destination is left entered and keeps the two keys** (0.182.1): the editor opens its page with
   // `kb:show` and no finger has landed on the box, so nothing had marked it `editing` and the keys went to the place that does
   // nothing with them —the centre could not even enter the field, and the two keys never walked the text—. A band with a box
   // under it is a box a person is writing in: the state says it, the queue follows it, and the three taps stay away because the
@@ -11760,9 +11760,9 @@ int l_keyboard_visible(lua_State* L) {
 // **`kb.target = box`**: the one field of the keyboard and the reason it is not a control. The reference is the
 // app's object kept alive by the registry, so a page made again does not leave the keyboard typing into a box
 // that is not on the glass any more (docs/30, docs/90).
-// **`kb.learning` i `kb.teach`** (1.1.69): the two things a page that teaches the hand band says. `learning` is the band's own
-// option —the same one the user turns from `Settings`— i una app que l'encén està dient que el que es dibuixa és una mostra i no
-// una lletra; `teach` és quina lletra és, i `nil` torna a deixar que la banda pregunte amb la tira de candidats (docs/30, docs/93).
+// **`kb.learning` and `kb.teach`** (1.1.69): the two things a page that teaches the hand band says. `learning` is the band's own
+// option —the same one the user turns from `Settings`— and an app that turns it on is saying that what is drawn is a sample and not
+// a letter; `teach` is which letter it is, and `nil` lets the band ask again with the strip of candidates (docs/30, docs/93).
 int l_keyboard_newindex(lua_State* L) {
   const char* key = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : nullptr;
   if (key == nullptr) return luaL_error(L, "a keyboard takes a target, learning and teach");
@@ -11799,11 +11799,11 @@ int l_keyboard_newindex(lua_State* L) {
   return 0;
 }
 
-// **`kb:ink()`**: el que la banda ha llegit de l'últim dibuix (1.1.69). La taula porta els números i la quadrícula sencera, que és
-// el que el model compara; `cells` és una llista de `side * side` nivells (0 res, 1 creuat una vegada, 2 creuat o girat dins),
-// per files. Una pàgina que ensenya pot desar el dibuix d'una lletra que el model no coneix i una altra pot pintar la matriu.
-// **`kb:clear()`** (1.1.75): una pàgina que ha vist que el traç no era la lletra que demanava el tira abans de jutjar-lo, i el
-// que queda és un paper net: the box of the ink, the line of the band, the strip of candidates and the reading a page was
+// **`kb:ink()`**: what the band has read of the last drawing (1.1.69). The table carries the numbers and the whole grid, which is
+// what the model compares; `cells` is a list of `side * side` levels (0 nothing, 1 crossed once, 2 crossed or turned inside),
+// by rows. A page that teaches can store the drawing of a letter the model does not know and another one can paint the matrix.
+// **`kb:clear()`** (1.1.75): a page that has seen that the stroke was not the letter it asked for throws it away before judging it, and what
+// is left is a clean paper: the box of the ink, the line of the band, the strip of candidates and the reading a page was
 // waiting for (docs/30, docs/70).
 int l_keyboard_clear(lua_State* L) {
   if (g_ui_ops.keyboard_clear_ink != nullptr) g_ui_ops.keyboard_clear_ink();
@@ -11858,8 +11858,8 @@ int l_ui_keyboard(lua_State* L) {
 // `kb.target` is the one field it has (docs/90).
 int l_keyboard_index(lua_State* L) {
   if (lua_type(L, 2) != LUA_TSTRING) return 0;
-  // **Un camp es pot llegir**: `kb.learning` diu si la banda està aprenent, que és el que una pàgina d'entrenament mira abans de
-  // decidir si encara calen mostres (1.1.69, docs/30).
+  // **A field can be read**: `kb.learning` says whether the band is learning, which is what a training page looks at before
+  // deciding whether samples are still needed (1.1.69, docs/30).
   if (strcmp(lua_tostring(L, 2), "learning") == 0) {
     lua_pushboolean(L, (g_ui_ops.keyboard_learning != nullptr && g_ui_ops.keyboard_learning()) ? 1 : 0);
     return 1;
@@ -11940,7 +11940,7 @@ int l_canvas_image(lua_State* L) {
   return 1;
 }
 
-// **Un tros d'un bloc, portat on el pintor el vol** (0.190.174): a canvas captures into a buffer and paints from one, and a
+// **A piece of a block, carried where the painter wants it** (0.190.174): a canvas captures into a buffer and paints from one, and a
 // session of 32 KB or more may live behind the bank switcher of the chip, where a pointer only exists while a window is
 // mapped. So the piece is copied to the extra memory, used and given back —the copy is the picture and never the whole cache
 // (docs/30, docs/50, docs/75).
@@ -11963,10 +11963,10 @@ uint8_t* piece_lent(uint32_t bytes) {
 // **`cv:capture(session [, offset])`** (0.179.0): the pixels of this canvas into the memory of a session, which is how an
 // app keeps a picture it has already decoded —the file and the decoder are paid once and not at every paint—. The block
 // is four bits a pixel with the left one in the high nibble, exactly what `cv:blit` takes back (docs/30, docs/75).
-// **`cv:export(path)`: el canvas, guardat com a PNG pel sistema** (0.192.51, l'amo: *«Si exportar la imatge a png es massa feixuc per
-// l'app lua, que ho faci el sistema (li passes el canvas i ell guarda)»*). The app gives the path and nothing else: the pixels are
-// already in the kernel, and turning them into a file is one call instead of half a million steps of Lua. El que torna és el camí o
-// `nil` i el perquè —`E_NOSPC` si al disc no hi cap, `E_IO` si no s'ha pogut escriure— (docs/30, docs/70).
+// **`cv:export(path)`: the canvas, stored as a PNG by the system** (0.192.51, the owner: *«If exporting the picture to png is too heavy for
+// the lua app, let the system do it (you pass it the canvas and it stores it)»*). The app gives the path and nothing else: the pixels are
+// already in the kernel, and turning them into a file is one call instead of half a million steps of Lua. What it returns is the path or
+// `nil` and the why —`E_NOSPC` if it does not fit on the disk, `E_IO` if it could not be written— (docs/30, docs/70).
 int l_canvas_export(lua_State* L) {
   if (!canvas_ready(L, 1)) return refuse_canvas(L);
   const char* path = luaL_checkstring(L, 2);
@@ -12119,7 +12119,7 @@ int l_canvas_invert(lua_State* L) {
 // **`cv:fill(x, y, level [, mode])`**: the bucket (0.192.47). The region of the level under the point —and not of the shape the app
 // thinks it drew— becomes `level`, which is what a person expects of a bucket: the ink that is on the glass is the truth, and a
 // fill that reads a model of the drawing would leave the seams a thick stroke left. The walk is the kernel's (`canvas_flood`),
-// perquè la pàgina d'un dibuix són centenars de kilobytes i el bucle de Lua els pagaria en torns (docs/30, docs/50).
+// because the page of a drawing is hundreds of kilobytes and the loop of Lua would pay for them in turns (docs/30, docs/50).
 int l_canvas_fill(lua_State* L) {
   if (!canvas_ready(L, 1)) return refuse_canvas(L);
   LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
@@ -12576,7 +12576,7 @@ int l_canvas_draw(lua_State* L) {
     }
     lua_pop(L, 1);
     if (g_ui_ops.canvas_end_draw != nullptr) g_ui_ops.canvas_end_draw(canvas->slot);
-    // **I el que ha pintat va al pare en aquest mateix moment** (0.189.9): the layers of a page are the order of its
+    // **And what it has painted goes to the parent at that very moment** (0.189.9): the layers of a page are the order of its
     // children, and a control without a buffer —the bar of a menu, which paints its card straight into the page— is
     // painted before the buffers of the controls made before it are composed: the card of the menu reached the page and
     // the box of the terminal took it away, so `File` unfolded with nothing hanging from it (the editor and the shell,
@@ -12738,7 +12738,7 @@ void ui_gesture_forget_if(LuaCanvas* canvas) {
     LuaCanvas* typed = static_cast<LuaCanvas*>(luaL_testudata(g_state, -1, kCanvasMeta));
     const bool mine = typed != nullptr && typed->slot == canvas->slot && typed->generation == canvas->generation;
     lua_pop(g_state, 1);
-    // **Una caixa que es dona amb la banda a la pantalla no s'emporta el destí** (0.179.82): the page is built again when the band
+    // **A box that is given away with the band on the screen does not take the destination with it** (0.179.82): the page is built again when the band
     // takes the bottom of the glass, and that rebuild happens **inside the very tap that brought the band up** —`keyboard_show`
     // tells the app, the app gives every control back and builds its page again—. Forgetting the target here left the band with
     // nothing to type into, and the next thing the same tap does —`ui_keyboard_follow_object` with the box that is gone— found no
@@ -12748,7 +12748,7 @@ void ui_gesture_forget_if(LuaCanvas* canvas) {
     // finger (docs/30, docs/90).
     if (mine && !band_up) ui_keyboard_forget_target(g_state);
   }
-  // **La caixa que tenia el focus i el dona l'ha de tornar a rebre** (0.179.81): a page that is built again under the band
+  // **The box that had the focus and gives it away has to receive it again** (0.179.81): a page that is built again under the band
   // releases the box a person is typing into, and the walk cannot find a slot that is gone; the place is kept here —and the
   // focus is cleared so no dead slot is left behind— for the box the band types into, which `caret_poll` puts it back on in the
   // same turn (docs/30, docs/90).
@@ -12782,12 +12782,12 @@ void ui_gesture_forget_if(LuaCanvas* canvas) {
 // needs it to reach its father in the app's table (docs/30, docs/90).
 bool ui_push_slot_from(lua_State* L, int object, int16_t slot, int depth);
 
-// **Un control que marxa també surt de l'arbre que veu l'app** (0.190.257): a released child stayed in its father's
-// `children` table until that father was drawn again —the draw is what compacts the table—, i un control que **compta** els
-// seus fills ho pagava: una `ui.list` diu quantes pàgines té i on va cada fila comptant els fills que té, o sigui que deu files
-// mortes i deu de noves la feien dir dues pàgines, posar les noves **fora del seu marc** i pintar un peu seu. El que es veia al
-// vidre era una pàgina que no canviava quan s'entrava en una carpeta i dos paginadors l'un sobre l'altre (l'app `files`,
-// 22/11). Una baixa és un control que ja no hi és, i l'arbre és de l'app: es treu aquí i no s'espera un dibuix.
+// **A control that goes out also leaves the tree the app sees** (0.190.257): a released child stayed in its father's
+// `children` table until that father was drawn again —the draw is what compacts the table—, and a control that **counts** its
+// children paid for it: a `ui.list` says how many pages it has and where every row goes by counting the children it has, which means ten dead rows
+// and ten new ones made it say two pages, put the new ones **outside its frame** and paint a foot of its own. What was seen on the
+// glass was a page that did not change when a folder was entered and two paginators one over the other (the `files` app,
+// 22/11). A release is a control that is no longer there, and the tree is the app's: it is taken out here and no draw is waited for.
 void ui_take_out_of_the_father(lua_State* L, int object, int8_t father_slot) {
   const int top = lua_gettop(L);
   object = lua_absindex(L, object);
@@ -12829,7 +12829,7 @@ void ui_take_out_of_the_father(lua_State* L, int object, int8_t father_slot) {
 int l_canvas_release(lua_State* L) {
   if (!canvas_ready(L, 1)) return refuse_canvas(L);
   LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
-  // **Qui el tenia, preguntat abans que el seu número se'n vagi**: the slot of the father is what the tree of the app needs to
+  // **Who had it, asked before its number goes away**: the slot of the father is what the tree of the app needs to
   // forget the row that is being given back, and a released canvas has no slot any more.
   int8_t father = -1;
   if (g_ui_ops.canvas_parent != nullptr) father = g_ui_ops.canvas_parent(canvas->slot);
@@ -12988,6 +12988,159 @@ int l_canvas_tostring(lua_State* L) {
   return 1;
 }
 
+// ---------------------------------------------------------------------------
+// ui.view3d: **the 3D view, a control of the system** (1.1.83)
+// ---------------------------------------------------------------------------
+//
+// **Why it is a control and not a page that draws** (the owner: *«make the 3D control a UI control and the die a model loaded with
+// its textures … the app can create a View3D UI … this control has to serve every kind of 3D view»*): a page that drew a cube paid the
+// projection, the sample of six textures and every pixel through this bridge, in the loop of a finger. The drawing is the kernel's
+// now (`kernel/view3d.cpp`) and the page says three things: which model, from where it looks at it and how the model is turned
+// (docs/30, docs/90).
+//
+// **The pose is not the control's**: what happens inside the view —a die that rolls, a model that stands still, a planet that
+// turns— is the page's, and the control paints what the fields say. That is why the same control is a game and a viewer (docs/30).
+
+// A number with decimals of the table of the control, which is where the zoom and the camera live (docs/30).
+double view3d_field_double(lua_State* L, int table, const char* key, double fallback) {
+  lua_getfield(L, table, key);
+  const double number = lua_isnumber(L, -1) ? static_cast<double>(lua_tonumber(L, -1)) : fallback;
+  lua_pop(L, 1);
+  return number;
+}
+
+// **The fields of the view, read from the table of the control**: the model, the nine numbers of the turn, the camera, the fit and
+// the two inks. The control keeps nothing of it, so the view on the glass is always what the page says (docs/30).
+void view3d_of(lua_State* L, int object, luabind::UIView3D& view) {
+  object = lua_absindex(L, object);
+  view.model = nullptr;
+  lua_getiuservalue(L, object, 1);
+  if (!lua_istable(L, -1)) {
+    lua_pop(L, 1);
+    return;
+  }
+  const int fields = lua_gettop(L);
+  lua_getfield(L, fields, "model");
+  if (lua_isstring(L, -1)) view.model = lua_tostring(L, -1);
+  lua_pop(L, 1);
+  lua_getfield(L, fields, "rotation");
+  if (lua_istable(L, -1)) {
+    const int list = lua_gettop(L);
+    for (int i = 0; i < 9; ++i) {
+      lua_rawgeti(L, list, i + 1);
+      if (lua_isnumber(L, -1)) view.rotation[i] = static_cast<double>(lua_tonumber(L, -1));
+      lua_pop(L, 1);
+    }
+  }
+  lua_pop(L, 1);
+  view.zoom = view3d_field_double(L, fields, "zoom", 1.0);
+  view.camera = view3d_field_double(L, fields, "camera", 3.5);
+  const lua_Integer shift_x = ui_field_number(L, object, "shift_x", 0);
+  const lua_Integer shift_y = ui_field_number(L, object, "shift_y", 0);
+  view.shift_x = static_cast<int16_t>((shift_x < -4096) ? -4096 : ((shift_x > 4096) ? 4096 : shift_x));
+  view.shift_y = static_cast<int16_t>((shift_y < -4096) ? -4096 : ((shift_y > 4096) ? 4096 : shift_y));
+  const lua_Integer block = ui_field_number(L, object, "block", 3);
+  view.block = static_cast<uint16_t>((block < 1) ? 1 : ((block > 64) ? 64 : block));
+  const lua_Integer paper = ui_field_number(L, object, "paper", 15);
+  const lua_Integer ink = ui_field_number(L, object, "ink", 0);
+  view.paper = static_cast<uint8_t>((paper < 0) ? 0 : ((paper > 15) ? 15 : paper));
+  view.ink = static_cast<uint8_t>((ink < 0) ? 0 : ((ink > 15) ? 15 : ink));
+  view.edges = ui_field_bool(L, object, "edges", true);
+  lua_settop(L, fields);
+  lua_pop(L, 1);  // the fields table
+}
+
+// `view:draw()` and the `on_draw` of the system are the same painting: the first is a page that knows what it wants, the second is
+// the system asking a control to paint the hole a card has left (docs/30).
+int l_view3d_paint(lua_State* L, const char* mode) {
+  if (g_ui_ops.view3d_draw == nullptr) return 0;
+  if (!canvas_ready(L, 1)) return 0;
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  luabind::UIView3D view;
+  view3d_of(L, 1, view);
+  g_ui_ops.view3d_draw(canvas->slot, view, mode);
+  return 0;
+}
+
+int l_view3d_on_draw(lua_State* L) { return l_view3d_paint(L, nullptr); }
+
+// ui.view3d(width, height): **the 3D view as a control**, born with the identity turn, the camera of a model that is looked at from
+// three and a half radii and the two inks of the glass (docs/30, docs/90).
+int l_ui_view3d(lua_State* L) {
+  const int results = create_control(L, true);
+  if (results != 1 || !lua_isuserdata(L, -1)) return results;
+  lua_getiuservalue(L, -1, 1);
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "__view3d");
+  lua_createtable(L, 9, 0);
+  for (int i = 0; i < 9; ++i) {
+    lua_pushnumber(L, (i % 4 == 0) ? 1.0 : 0.0);
+    lua_rawseti(L, -2, i + 1);
+  }
+  lua_setfield(L, -2, "rotation");
+  lua_pushnumber(L, 1.0);
+  lua_setfield(L, -2, "zoom");
+  lua_pushnumber(L, 3.5);
+  lua_setfield(L, -2, "camera");
+  lua_pushinteger(L, 0);
+  lua_setfield(L, -2, "shift_x");
+  lua_pushinteger(L, 0);
+  lua_setfield(L, -2, "shift_y");
+  lua_pushinteger(L, 3);
+  lua_setfield(L, -2, "block");
+  lua_pushinteger(L, 15);
+  lua_setfield(L, -2, "paper");
+  lua_pushinteger(L, 0);
+  lua_setfield(L, -2, "ink");
+  lua_pushboolean(L, 1);
+  lua_setfield(L, -2, "edges");
+  lua_pushboolean(L, 0);
+  lua_setfield(L, -2, "ready");
+  lua_pushcfunction(L, &l_view3d_on_draw);
+  lua_setfield(L, -2, "on_draw");
+  lua_pop(L, 1);  // the table
+  return 1;
+}
+
+// **The model is loaded without drawing it** (1.1.83): a page that wants to know whether its file is there, or how many vertices it
+// has, asks once and reads the fields — and the error, when there is one, is the word of the kernel and not a guess (docs/30).
+int l_view3d_load(lua_State* L) {
+  if (!canvas_ready(L, 1)) return refuse_canvas(L);
+  if (g_ui_ops.view3d_load == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board has no display");
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  lua_getiuservalue(L, 1, 1);
+  const int fields = lua_gettop(L);
+  lua_getfield(L, fields, "model");
+  const char* path = lua_isstring(L, -1) ? lua_tostring(L, -1) : nullptr;
+  luabind::UIView3DInfo info;
+  const bool ok = g_ui_ops.view3d_load(canvas->slot, path, info);
+  lua_pushboolean(L, ok ? 1 : 0);
+  lua_setfield(L, fields, "ready");
+  lua_pushinteger(L, static_cast<lua_Integer>(info.vertices));
+  lua_setfield(L, fields, "vertices");
+  lua_pushinteger(L, static_cast<lua_Integer>(info.faces));
+  lua_setfield(L, fields, "faces");
+  lua_pushinteger(L, static_cast<lua_Integer>(info.textures));
+  lua_setfield(L, fields, "textures");
+  if (info.error != nullptr) {
+    lua_pushstring(L, info.error);
+  } else {
+    lua_pushnil(L);
+  }
+  lua_setfield(L, fields, "error");
+  lua_pop(L, 1);  // the table
+  lua_pushboolean(L, ok ? 1 : 0);
+  return 1;
+}
+
+// The model is let go: the block of the memory that is not the heap goes back (docs/75).
+int l_view3d_forget(lua_State* L) {
+  if (!canvas_ready(L, 1)) return refuse_canvas(L);
+  LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
+  if (g_ui_ops.view3d_forget != nullptr) g_ui_ops.view3d_forget(canvas->slot);
+  return 0;
+}
+
 void open_canvas_library(lua_State* L) {
   luaL_newmetatable(L, kCanvasMeta);
   lua_createtable(L, 0, 14);
@@ -13018,10 +13171,10 @@ void open_canvas_library(lua_State* L) {
   set_function(L, "parent", l_canvas_parent);
   set_function(L, "damage", l_canvas_damage);
   set_function(L, "caps", l_canvas_caps);
-  // **El mapa** (1.1.30): el dit, el zoom, el que hi ha sota un punt, els trossos que falten i el càlcul del món (docs/30).
+  // **The map** (1.1.30): the finger, the zoom, what there is under a point, the tiles that are missing and the calculation of the world (docs/30).
   set_function(L, "pan", l_map_pan);
-  // **`zoom_by` i no `zoom`** (1.1.30): `zoom` és el camp del nivell —el que la pàgina llegeix i escriu— i un camp guanya el mètode
-  // a la taula del control, o sigui que `m:zoom(2)` era llegir un número i cridar-lo (docs/30).
+  // **`zoom_by` and not `zoom`** (1.1.30): `zoom` is the field of the level —what the page reads and writes— and a field beats the method
+  // in the table of the control, which means `m:zoom(2)` was reading a number and calling it (docs/30).
   set_function(L, "zoom_by", l_map_zoom);
   set_function(L, "hit", l_map_hit);
   set_function(L, "missing", l_map_missing);
@@ -13030,9 +13183,13 @@ void open_canvas_library(lua_State* L) {
   set_function(L, "metres", l_map_metres);
   set_function(L, "cache", l_map_cache);
   set_function(L, "warm", l_map_warm);
-  // **La cua i les capes, que són del control** (12/12): un torn de la cua i la llista dels estils del servidor (docs/30, docs/40).
+  // **The queue and the layers, which belong to the control** (12/12): one turn of the queue and the list of the styles of the server (docs/30, docs/40).
   set_function(L, "pump", l_map_pump);
   set_function(L, "layers", l_map_layers);
+  // **The 3D view** (1.1.83): the model is loaded without drawing it and let go when it is not wanted, and `draw` —the one every
+  // control has— paints it, because what the system asks a control for is its own `on_draw` (docs/30).
+  set_function(L, "load", l_view3d_load);
+  set_function(L, "forget", l_view3d_forget);
   set_function(L, "release", l_canvas_release);
   lua_setfield(L, -2, "__methods");
   lua_pushcfunction(L, &l_canvas_index);
@@ -13079,16 +13236,16 @@ int l_ui_root(lua_State* L) {
 
 
 // ---------------------------------------------------------------------------
-// **La pàgina, mirada de fora** (0.200.5): `ui.tree`, `ui.tap` i `ui.poke` (docs/30)
+// **The page, seen from outside** (0.200.5): `ui.tree`, `ui.tap` and `ui.poke` (docs/30)
 // ---------------------------------------------------------------------------
 //
-// **Per què existeixen**: the page of an app is a tree of controls, and until now only the app itself could see it —a person
-// with the console in hand could send a `screenshot` and nothing more—. Un vídeo d'una app, una prova que prem la tercera fila
-// d'una llista, o algú que ensenya una pàgina pel sèrie sense tocar el vidre, tot demana el mateix: **saber què hi ha al
-// vidre i poder-ho prémer**. Tres funcions i prou, i totes tres diuen el que fan (docs/30).
+// **Why they exist**: the page of an app is a tree of controls, and until now only the app itself could see it —a person
+// with the console in hand could send a `screenshot` and nothing more—. A video of an app, a test that presses the third row
+// of a list, or somebody showing a page over the wire without touching the glass, all ask the same: **knowing what there is on thel
+// glass and being able to press it**. Three functions and that is it, and all three say what they do (docs/30).
 
-// El nom d'un control, preguntat pels senyals que el seu constructor va deixar al seu camp. L'ordre és el de més concret
-// (una fila d'una llista és una `entry` i no una `label`) a més general, i el que no respon cap és un `canvas` si pinta sol.
+// The name of a control, asked from the flags its constructor left in its field. The order goes from the most specific
+// (a row of a list is an `entry` and not a `label`) to the most general, and the one nothing answers for is a `canvas` if it paints alone.
 const char* control_kind(lua_State* L, int object) {
   static const struct {
     const char* flag;
@@ -13111,7 +13268,7 @@ const char* control_kind(lua_State* L, int object) {
   return "control";
 }
 
-// L'índex de la taula de camps d'un control, empès a la pila: `text`, `title`, `children` i la resta viuen aquí.
+// The index of the field table of a control, pushed on the stack: `text`, `title`, `children` and the rest live here.
 void push_fields(lua_State* L, int object) {
   object = lua_absindex(L, object);
   lua_getiuservalue(L, object, 1);
@@ -13121,8 +13278,8 @@ void push_fields(lua_State* L, int object) {
   }
 }
 
-// Una entrada de `ui.tree` a `result[n]`, i els seus fills després: **l'ordre és el de l'arbre** i el pare hi és abans que el
-// fill, que és el que deixa dir «aquesta fila és d'aquesta llista» amb un número (docs/30).
+// One entry of `ui.tree` in `result[n]`, and its children after it: **the order is the one of the tree** and the father is there before the
+// child, which is what lets a number say «this row belongs to this list» (docs/30).
 int walk_the_page(lua_State* L, int result, int node, int parent_index, int depth);
 
 int push_one_control(lua_State* L, int result, int node, int parent_index) {
@@ -13176,7 +13333,7 @@ int push_one_control(lua_State* L, int result, int node, int parent_index) {
     lua_pop(L, 1);
   }
   lua_pop(L, 1);  // the fields
-  // **El control mateix**, perquè una app pugui fer-lo servir després: `ui.poke(ui.tree()[3].control, 'click')` (docs/30).
+  // **The control itself**, so an app can use it later: `ui.poke(ui.tree()[3].control, 'click')` (docs/30).
   lua_pushvalue(L, node);
   lua_setfield(L, -2, "control");
   lua_rawseti(L, result, index);
@@ -13186,9 +13343,9 @@ int push_one_control(lua_State* L, int result, int node, int parent_index) {
 int walk_the_page(lua_State* L, int result, int node, int parent_index, int depth) {
   if (depth > 12) return 0;
   node = lua_absindex(L, node);
-  // **Un node que no és un control no es passeja** (0.200.15, i això era un `SIGSEGV`): the tree is Lua and the caller can hand
-  // anything —a number, a string, a table—; `control_kind` hi demana l'user-value i `lua_getiuservalue` sobre un valor que no és un
-  // *userdata* llegeix un punter que no hi és, perquè l'API de Lua només ho comprova amb `APICHECK` (docs/30).
+  // **A node that is not a control is not walked** (0.200.15, and this was a `SIGSEGV`): the tree is Lua and the caller can hand
+  // anything —a number, a string, a table—; `control_kind` asks it for the user-value and `lua_getiuservalue` on a value that is not a
+  // *userdata* reads a pointer that is not there, because the API of Lua only checks it with `APICHECK` (docs/30).
   if (luaL_testudata(L, node, kCanvasMeta) == nullptr) return 0;
   const int me = push_one_control(L, result, node, parent_index);
   push_fields(L, node);
@@ -13207,12 +13364,12 @@ int walk_the_page(lua_State* L, int result, int node, int parent_index, int dept
 }
 
 // **`ui.tree()`**: every control of the page, `{n, kind, slot, x, y, w, h, text, title, focused, focusable, parent, control}`,
-// del pare als fills. És el que un vídeo o una prova volen llegir abans de prémer res (docs/30).
+// from the father to the children. It is what a video or a test want to read before pressing anything (docs/30).
 int l_ui_tree(lua_State* L) {
   if (l_ui_root(L) != 1) return 0;
-  // **L'arrel és el que ha empès `l_ui_root` i no el primer argument del cridador** (0.200.15): `walk_the_page(L, result, 1, …)`
-  // passejava l'índex 1, que sense arguments és l'arrel per casualitat i amb un argument és el que hagi passat l'app. El preu era un
-  // `SIGSEGV` des de qualsevol pàgina: `ui.tree(1)` i la placa a terra (docs/30, docs/85).
+  // **The root is what `l_ui_root` has pushed and not the first argument of the caller** (0.200.15): `walk_the_page(L, result, 1, …)`
+  // walked index 1, which with no arguments is the root by chance and with an argument is what the app has passed. The price was a
+  // `SIGSEGV` from any page: `ui.tree(1)` and the board on the floor (docs/30, docs/85).
   const int root = lua_gettop(L);
   if (luaL_testudata(L, root, kCanvasMeta) == nullptr) {
     lua_pop(L, 1);
@@ -13700,7 +13857,7 @@ int ui_tabs_items(lua_State* L, int object) {
 // **A grid with the app's own cells in it is a box and not a stop** (0.156.1): the stops are the cells it holds, and the
 // grid as a stop of its own was a phantom the dial could land on —the ring was the whole box of the grid, which the
 // control does not paint, so it looked like the ring had left the page and the walk went on from there in the order of
-// the tree instead of round the page (the owner: *«sembla que et pots sortir per l'esquerra i per la dreta amb el
+// the tree instead of round the page (the owner: *«it looks like you can get out on the left and on the right with the
 // focus»*, 8/11)—. A grid of its own items is still a stop, because there the cells are the control's and `index`
 // walks them (docs/90, docs/92).
 bool ui_grid_has_cells(lua_State* L, int object) {
@@ -13799,7 +13956,7 @@ void ui_walk_targets(lua_State* L, int object, int32_t base_x, int32_t base_y, i
       // the paper project never did —there the tabs are buttons and the navigator walks them (docs/90, docs/92).
       const int items = ui_tabs_items(L, -1);
       if (items > 0) {
-        // **Les pestanyes poden caure en més d'una fila** (0.189.106): the cells are the strip's own grid —the one the paint
+        // **The tabs can fall in more than one row** (0.189.106): the cells are the strip's own grid —the one the paint
         // uses— so a finger on the second row chooses a tab of the second row and the arrows walk the tabs in the order the
         // glass shows them (docs/30, docs/90).
         uint8_t grid_rows = 1;
@@ -13851,7 +14008,7 @@ void ui_walk_targets(lua_State* L, int object, int32_t base_x, int32_t base_y, i
         lua_rawseti(L, objects, count + 1);
         ++count;
       } else {
-        // **La pàgina no hi cap i ho diu** (0.189.10): the block of stops was full, so this control is not a stop of this
+        // **The page does not fit and says so** (0.189.10): the block of stops was full, so this control is not a stop of this
         // walk and the page would answer everything else and not it. The next walk of the same page asks for twice as much
         // (docs/30, docs/90).
         ui_stops_more_room(capacity);
@@ -13868,21 +14025,21 @@ void ui_walk_targets(lua_State* L, int object, int32_t base_x, int32_t base_y, i
 // the thing the event changes live in Lua, and finding a slot again after a callback is a search that
 // can hit a released control. The caller pops the table.
 // **The card that is over the page** (0.172.0): while a `ui.dialog` is up, the dial, the finger and the middle key belong to
-// it and to nothing else. The owner saw the failure on the eraser: *«els botons físics continuen amb el focus de l'app quan hi
-// ha un diàleg modal obert»*, which is a page where a key press can start something **under** a question nobody answered. The
+// it and to nothing else. The owner saw the failure on the eraser: *«the physical buttons keep the focus of the app when there
+// is a modal dialog open»*, which is a page where a key press can start something **under** a question nobody answered. The
 // app does not have to hide its controls while a card is up —an app that had to would be an app that forgets— because the walk
 // of the focus is the system's and the system is what knows there is a card (docs/30, docs/90).
 int16_t g_modal_slot = -1;
-// **Quina mena de targeta és** (0.192.39, l'amo: *«El menú contextual de Files no reacciona gaire bé i passa l'event a la vista … El
-// menú contextual es comporta com un modal, sempre sobre el resta de la vista i s'ha de tancar per tornar a enviar events a la
-// vista. Es tanca com el teclat virtual o un modal: tocant fora»*): a question of the app closes when the app says so, and a **menu**
+// **What kind of card it is** (0.192.39, the owner: *«The context menu of Files does not react very well and passes the event to the view … The
+// context menu behaves like a modal, always over the rest of the view and it has to be closed to send events back to the
+// view. It closes like the virtual keyboard or a modal: touching outside»*): a question of the app closes when the app says so, and a **menu**
 // is the system's to fold —the finger that lands outside it is not an answer to anything, and a menu that stays because the app
 // forgot to close it is a page nobody can press—. The kind is what the press asks before it decides who closes what (docs/30, docs/90).
 enum ModalKind : uint8_t { kModalCard = 0, kModalMenu, kModalBar };
 ModalKind g_modal_kind = kModalCard;
 // **Who had the ring when the card came up** (0.172.0): a card is a question and the ring goes to its first door; when the card
-// goes the ring goes back to the control it was on, which is what the owner asked for —*«quan el modal desapareix, tornen els
-// focus de l'app»*—. The three numbers are the three of a stop, because a slot alone is a number a released control forgets
+// goes the ring goes back to the control it was on, which is what the owner asked for —*«when the modal disappears, the
+// focus of the app come back»*—. The three numbers are the three of a stop, because a slot alone is a number a released control forgets
 // (docs/30, docs/90).
 // **The card that was up, with its generation** (0.172.1): a present asks whether it is still alive before it does anything, and
 // a slot alone cannot answer that —a released control gives its slot to the next one— (docs/90).
@@ -13963,7 +14120,7 @@ bool ui_push_modal_from(lua_State* L, int object, int depth, bool with_the_apps_
   object = lua_absindex(L, object);
   LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_testudata(L, object, kCanvasMeta));
   if (!ui_control_alive(canvas)) return false;
-  // **I una pàgina que una app aixeca com una pregunta, també** (0.192.40, l'amo: *«Fes-lo en una vista nova i menys problema»*):
+  // **And a page an app raises as a question, too** (0.192.40, the owner: *«Do it in a new view and less trouble»*):
   // a `ui.panel` that covers the glass and carries the question is a card in everything but its name, and the field an app
   // writes —`modal = true`— is the one this walk reads. Without it the finger of a button of the question went to the row of
   // the list that was under it —the list is deeper in the tree and `ui_hit` takes the deepest— and `Create` created nothing and
@@ -13973,14 +14130,14 @@ bool ui_push_modal_from(lua_State* L, int object, int depth, bool with_the_apps_
     lua_pushvalue(L, object);
     return true;
   }
-  // **Un menú és una targeta mentre és a la pàgina** (0.192.39): a `ui.menu` is open for as long as it exists —the app makes it
-  // when the question is asked and gives it back when the answer arrives— o sigui que mentre hi és, el que hi ha sota no és el
-  // que el dit toca. És el que fa que un menú contextual sigui el mateix cas que una targeta i no un control de més (docs/30, docs/90).
+  // **A menu is a card while it is on the page** (0.192.39): a `ui.menu` is open for as long as it exists —the app makes it
+  // when the question is asked and gives it back when the answer arrives— which means that while it is there, what is under it is not what
+  // the finger touches. It is what makes a context menu the same case as a card and not one more control (docs/30, docs/90).
   if (ui_field_bool(L, object, "__menu", false)) {
     lua_pushvalue(L, object);
     return true;
   }
-  // **I una barra de menús amb un desplegable obert, també**: the rest of the page is not the page while a menu is down, and the
+  // **And a menu bar with a drop-down open, too**: the rest of the page is not the page while a menu is down, and the
   // bar is the one that gives the finger its entries and its titles (docs/30, docs/90).
   if (ui_field_bool(L, object, "__menu_bar", false) && ui_field_number(L, object, "open", 0) > 0) {
     lua_pushvalue(L, object);
@@ -14042,7 +14199,7 @@ int ui_collect_targets(lua_State* L, FocusTarget* targets, int capacity) {
   // no stops at all —the walk adds a control after its children, so starting at the card asked for the doors of a card that
   // has none in the tree—, and every box of the walk has to be in the page's own pixels anyway. So the tree is walked whole
   // and every control that is not the card, or inside it, is not a stop (docs/30, docs/90).
-  // **Les targetes del sistema primer, i la de l'app després** (0.192.40): a menu or a dialog that an app has put up over its own
+  // **The cards of the system first, and the app's one after** (0.192.40): a menu or a dialog that an app has put up over its own
   // page of a question is the one that answers —the dropdown of the `Kind` of `Files` was unreachable because the page under it
   // was found first—, and the app's own card is the answer only when the system has nothing over it (docs/30, docs/90).
   int modal_up = 0;
@@ -14066,7 +14223,7 @@ int ui_collect_targets(lua_State* L, FocusTarget* targets, int capacity) {
   }
   ui_walk_targets(L, root_at, 0, 0, 0, 0, info.width, info.height, 0, targets, capacity, count, order, objects);
   lua_pop(L, 1);  // the root
-  // **A card que apareix es queda el dial** (0.189.136): while a card is up the stops are its own doors and nothing else, so a
+  // **A card that appears keeps the dial** (0.189.136): while a card is up the stops are its own doors and nothing else, so a
   // control of the page that had the focus is not a stop any more — and the key pressed then found no place (`which < 0`), gave
   // the keys back and did nothing at all: a card that cannot be answered until the page's control lets go of the ring. A finger
   // on a door of the page leaves exactly that focus, and the warning it opens was asking *Format the SD card?* with nobody able
@@ -14205,20 +14362,20 @@ bool ui_ring_shown(bool on) {
   return true;
 }
 
-// ---- qui té les tecles mentre una persona edita (0.181.0) ----
+// ---- who has the keys while a person edits (0.181.0) ----
 //
-// **El listener és més avall**, after `ui_activate`: it is the middle key that enters and leaves a control, so the
+// **The listener is further down**, after `ui_activate`: it is the middle key that enters and leaves a control, so the
 // listener that answers the centre needs it already defined, and here it is only named for the place it takes in the queue
 // (docs/30, docs/90).
 void ui_keys_listener(const char* kind, uint32_t key, int64_t held_ms, void* owner);
 
-// **Deixa la plaça** is defined below, after the listener that can need it on the road out (docs/30).
+// **Leaves the place** is defined below, after the listener that can need it on the road out (docs/30).
 void ui_release_the_keys(lua_State* L, int object);
 
-// ---- qui té les tecles mentre una persona edita (0.181.0) ----
+// ---- who has the keys while a person edits (0.181.0) ----
 //
 
-// **La plaça de la banda** (0.181.3): a band with no field entered takes the keys and does nothing with them —there is nothing to
+// **The place of the band** (0.181.3): a band with no field entered takes the keys and does nothing with them —there is nothing to
 // type into—, and what it buys is that the system's own delivery does not hear the press at all: the three taps cannot close the
 // app while a person has the keyboard on the glass (docs/30, docs/90).
 void ui_band_listener(const char* kind, uint32_t key, int64_t held_ms, void* owner) {
@@ -14228,7 +14385,7 @@ void ui_band_listener(const char* kind, uint32_t key, int64_t held_ms, void* own
   (void)owner;
 }
 
-// **Deixa la plaça, i només si és seva**: a control that leaves gives the keys back, and a control that was never the one
+// **It leaves the place, and only if it is its own**: a control that leaves gives the keys back, and a control that was never the one
 // holding them does not take them away from the one that is (docs/30, docs/90).
 void ui_release_the_keys(lua_State* L, int object) {
   if (g_keys_handle == 0) return;
@@ -14242,7 +14399,7 @@ void ui_release_the_keys(lua_State* L, int object) {
   g_keys_generation = 0;
 }
 
-// **El control entrat es queda les tecles**: one exclusive place in the queue, taken with the slot of the control so the
+// **The entered control keeps the keys**: one exclusive place in the queue, taken with the slot of the control so the
 // listener knows whose keys they are. A second call for the same control does nothing —`editing` is read once per key and
 // not once per turn— (docs/30, docs/90).
 void ui_hold_the_keys(lua_State* L, int object) {
@@ -14258,7 +14415,7 @@ void ui_hold_the_keys(lua_State* L, int object) {
   }
 }
 
-// **Una sola regla per a la caixa, la multilínia i l'slider**: the state of the control is the truth. While it says
+// **One single rule for the box, the multi-line one and the slider**: the state of the control is the truth. While it says
 // `editing` a person is inside it and the keys are its own; when it stops saying it —the centre, the dial, a page that took
 // the focus away— the place goes back and the dial is the page's again (docs/30, docs/90).
 void ui_keys_follow_the_control(lua_State* L, int object) {
@@ -14289,7 +14446,7 @@ void ui_take_the_focus_from(lua_State* L, int object) {
   // control has the ring, and a person who comes back has to say "enter" again (docs/30, docs/92).
   if (ui_set_field_bool(L, object, "editing", false)) {
     ui_invalidate(L, object);
-    // **I deixa les tecles si les tenia** (0.181.0): the focus going away is one of the roads out of an edition, and it is the
+    // **And it leaves the keys if it had them** (0.181.0): the focus going away is one of the roads out of an edition, and it is the
     // one the dial takes —the ring is on another control and the two keys are the page's again— (docs/30, docs/90).
     ui_keys_follow_the_control(L, object);
   }
@@ -14298,10 +14455,10 @@ void ui_take_the_focus_from(lua_State* L, int object) {
   if (ui_set_field_number(L, object, "focus_index", 0)) ui_invalidate(L, object);
 }
 
-// **El cercle de la pàgina marxa quan la targeta apareix** (0.189.136, 0.200.33): the card takes the walk, and the control that
-// had the ring is told so in the same turn the card is made —not on the next key— with the field and the hook, que és el que
-// l'app escolta (`on_focus(self, false)`). The card's own first door takes the dial on the next walk, i el bloc que torna el
-// cercle a la pàgina quan la targeta marxa ja hi era (docs/30, docs/90).
+// **The ring of the page goes away when the card appears** (0.189.136, 0.200.33): the card takes the walk, and the control that
+// had the ring is told so in the same turn the card is made —not on the next key— with the field and the hook, which is what
+// the app listens to (`on_focus(self, false)`). The card's own first door takes the dial on the next walk, and the block that gives the
+// ring back to the page when the card goes was already there (docs/30, docs/90).
 void ui_a_card_takes_the_walk(lua_State* L) {
   if (g_ui_focus_slot < 0) return;
   const int base = lua_gettop(L);
@@ -14382,8 +14539,8 @@ void ui_apply_focus(lua_State* L, const FocusTarget* targets, int count, int obj
     // box and the letters go with the box that takes them (docs/30, docs/92).
     if (ui_field_bool(L, -1, "readonly", false)) ui_keyboard_hide();
   } else if (g_ui_ops.keyboard_kept == nullptr || !g_ui_ops.keyboard_kept()) {
-    // **Una pàgina que viu amb la banda no la perd per un dels seus botons** (1.1.75): `kb.keep` says the band is where the
-    // work happens, o sigui que el focus que se'n va a una tecla de la pàgina no tanca la banda ni oblida la caixa (docs/30).
+    // **A page that lives with the band does not lose it for one of its buttons** (1.1.75): `kb.keep` says the band is where the
+    // work happens, which means the focus that goes away to a key of the page does not close the band nor forget the box (docs/30).
     ui_keyboard_forget_target(L);
     ui_keyboard_hide();
   }
@@ -14490,10 +14647,10 @@ int l_ui_focus(lua_State* L) {
   for (int i = 0; i < count; ++i) {
     if (targets[i].slot == canvas->slot) {
       ui_apply_focus(L, targets, count, objects, i);
-      // **Una tira que rep el cercle el posa a la pestanya triada i no a la primera** (0.192.49): the walk gives a strip one
-      // stop per tab, and the stop the walk lands on is the first one; una app que diu «el focus és d'aquest control» vol dir
-      // la pestanya que té, i el vidre ha d'ensenyar la que la pàgina diu. El dial no passa per aquí —camina amb
-      // `ui_apply_focus` i prou—, o sigui que el cercle de la tira encara es pot moure per triar-ne una altra (docs/30, docs/90).
+      // **A strip that receives the ring puts it on the chosen tab and not on the first one** (0.192.49): the walk gives a strip one
+      // stop per tab, and the stop the walk lands on is the first one; an app that says «the focus is this control's» means
+      // the tab it has, and the glass has to show the one the page says. The dial does not go through here —it walks with
+      // `ui_apply_focus` and that is it—, which means the ring of the strip can still be moved to choose another one (docs/30, docs/90).
       lua_rawgeti(L, objects, i + 1);
       if (ui_field_bool(L, -1, "__tabs", false)) {
         const lua_Integer chosen = ui_field_number(L, -1, "index", 0);
@@ -14542,7 +14699,7 @@ bool ui_activate(lua_State* L, int count, int objects, int index, bool by_finger
     const lua_Integer choice = ui_field_number(L, object, "choice", 2);
     ui_call_hook(L, object, (choice == 1) ? "on_cancel" : "on_accept", false, false);
   } else if (ui_field_bool(L, object, "__picker", false)) {
-    // **El centre tria el valor on és el cercle, i una premuda a una clau del peu no tria res** (0.189.102): a page turn is not
+    // **The centre chooses the value where the ring is, and a press on a key of the foot chooses nothing** (0.189.102): a page turn is not
     // a choice, and the release of the finger that pressed a key arrives here as an activation —`__stepped` is what the press
     // of the card wrote and what this spends (docs/30, docs/90).
     if (ui_field_bool(L, object, "__stepped", false)) {
@@ -14572,9 +14729,9 @@ bool ui_activate(lua_State* L, int count, int objects, int index, bool by_finger
         lua_setfield(L, -2, "open");
       }
       lua_pop(L, 1);
-      // **I el rectangle del desplegable torna a paper** (0.192.39): a pick folds the menu, and the bar has no buffer of its own —
-      // the card it painted went straight into the page—, o sigui que sense això el menú triat es quedava pintat sobre la pàgina
-      // amb les files de sota a trossos. És el mateix forat que fa una targeta que marxa (docs/30, docs/90).
+      // **And the rectangle of the drop-down goes back to paper** (0.192.39): a pick folds the menu, and the bar has no buffer of its own —
+      // the card it painted went straight into the page—, which means that without this the chosen menu stayed painted over the page
+      // with the rows below in pieces. It is the same hole a card that goes makes (docs/30, docs/90).
       LuaCanvas* bar = static_cast<LuaCanvas*>(luaL_testudata(L, object, kCanvasMeta));
       if (bar != nullptr && g_ui_ops.menu_bar_hole != nullptr) g_ui_ops.menu_bar_hole(bar->slot);
       ui_invalidate(L, object);
@@ -14615,8 +14772,8 @@ bool ui_activate(lua_State* L, int count, int objects, int index, bool by_finger
       ui_call_hook_number(L, object, "on_change", which);
     }
   } else if (ui_field_bool(L, object, "__slider", false)) {
-    // **Un dit al tub posa el número on ha caigut** (0.192.34, l'amo: *«L'slider de l'app banner es un control UI? … I el més
-    // important… ha de funcionar xD»*). A slider was only moved by the two keys of the dial, and a board that has a glass and one
+    // **A finger on the tube puts the number where it has fallen** (0.192.34, the owner: *«Is the slider of the banner app a UI control? … And the most
+    // important… it has to work xD»*). A slider was only moved by the two keys of the dial, and a board that has a glass and one
     // key has no dial at all: the control was there and nothing could move it. A finger that lands on the track asks the kernel
     // for the number under it —`slider_value_at`, the same geometry the knob is drawn with— and the app hears `on_change` with
     // the field already written, which is the rule every value control follows. **No entra en `editing`**: entering is what gives
@@ -14656,7 +14813,7 @@ bool ui_activate(lua_State* L, int count, int objects, int index, bool by_finger
     // docs/92).
     const bool editing = ui_field_bool(L, object, "editing", false);
     if (ui_set_field_bool(L, object, "editing", !editing)) ui_invalidate(L, object);
-    // **L'slider entrat es queda les dues tecles** (0.181.0): inside it the two keys are the number and not the walk, and it is a
+    // **The entered slider keeps the two keys** (0.181.0): inside it the two keys are the number and not the walk, and it is a
     // place of the queue and not a branch of the dial, so a page that is built again under the finger keeps them (docs/30, docs/92).
     ui_keys_follow_the_control(L, object);
     ui_call_hook(L, object, "on_click", false, false);
@@ -14678,7 +14835,7 @@ bool ui_activate(lua_State* L, int count, int objects, int index, bool by_finger
     const bool stays = editing && by_finger;
     if (!stays && ui_set_field_bool(L, object, "editing", !editing)) {
       ui_invalidate(L, object);
-      // **La caixa que entra o surt es pinta de seguida, i no amb la passada ràpida** (0.184.0): the cross that empties the box
+      // **The box that goes in or out is painted at once, and not with the quick pass** (0.184.0): the cross that empties the box
       // is drawn while the box is not being written into and it is not drawn while it is, so entering the field **erases ink**
       // —and a `du` paints and does not clean: the emulator showed the cross at level ten of sixteen left behind, which is a
       // command a person sees and cannot press—. `ui_feedback` is the present of the system and it goes with `a2`, which lands
@@ -14686,7 +14843,7 @@ bool ui_activate(lua_State* L, int count, int objects, int index, bool by_finger
       ui_feedback();
     }
     if (stays) {
-      // **Un dit dins la caixa que s'escriu torna a ser el destí de la banda i el bloc** (0.179.73): the tap focuses the
+      // **A finger inside the box being written into becomes the destination of the band and the block again** (0.179.73): the tap focuses the
       // control first (`ui_apply_focus`) and a focus that changes **stops the block** of the one it leaves, so a second tap
       // inside the same field left it entered, with the band up and **no cursor at all** —the field looked like it had lost
       // the focus, and the pointer of the keyboard had been written off behind the scenes—. Nothing else changes: the band
@@ -14703,7 +14860,7 @@ bool ui_activate(lua_State* L, int count, int objects, int index, bool by_finger
         g_ui_ops.keyboard_show(kind);
       }
     }
-    // **La caixa que s'ha entrat es queda les tecles, i la que s'ha deixat les dona** (0.181.0): one line for the three roads
+    // **The box that has been entered keeps the keys, and the one that has been left gives them** (0.181.0): one line for the three roads
     // because the state of the control is the truth —`editing` says whether a person is inside it— and the queue follows it, the
     // same line the slider and the block of the band use (docs/30, docs/90).
     ui_keys_follow_the_control(L, object);
@@ -14724,12 +14881,12 @@ bool ui_activate(lua_State* L, int count, int objects, int index, bool by_finger
   return true;
 }
 
-// **El control entrat té les tecles, i les tres menes de control passen per aquí**: a box of one line and a box of several
+// **The entered control has the keys, and the three kinds of control go through here**: a box of one line and a box of several
 // take the two keys as the caret, a slider takes them as its value, and the centre is what enters and leaves the control —so
 // an exclusive place must still answer the centre, or the only way out of an edition would be gone—. A key that does not move
 // anything is **consumed all the same**: a caret at the first letter has nowhere to go back to, and it used to fall through to
 // the walk and take the focus away from the field a person was writing in (docs/30, docs/90, docs/92).
-// **El control entrat té les tecles, i les tres menes de control passen per aquí**: a box of one line and a box of several
+// **The entered control has the keys, and the three kinds of control go through here**: a box of one line and a box of several
 // take the two keys as the caret, a slider takes them as its value, and the centre is what enters and leaves the control —so
 // an exclusive place must still answer the centre, or the only way out of an edition would be gone—. A key that does not move
 // anything is **consumed all the same**: a caret at the first letter has nowhere to go back to, and it used to fall through to
@@ -14742,8 +14899,8 @@ void ui_keys_listener(const char* kind, uint32_t key, int64_t held_ms, void* own
   bool centre = false;
   KeyInfo info = {};
   if (g_button_ops.info != nullptr && g_button_ops.info(key, info) && info.spot != nullptr) {
-    // **Amunt és la lletra següent i avall la d'abans** (0.182.1): the owner: *«amb el mapa al revés, per mi avall és esquerra, amunt
-    // dreta»*. It is the opposite of the dial, which walks the page with `up` as the control before it, and it is on purpose: inside a
+    // **Up is the next letter and down the one before** (0.182.1): the owner: *«with the map upside down, for me down is left, up
+    // right»*. It is the opposite of the dial, which walks the page with `up` as the control before it, and it is on purpose: inside a
     // box the two keys are the line a person is writing and not the walk (docs/30, docs/90).
     if (strcmp(info.spot, "up") == 0 || strcmp(info.spot, "right") == 0) {
       direction = 1;
@@ -14765,26 +14922,26 @@ void ui_keys_listener(const char* kind, uint32_t key, int64_t held_ms, void* own
     break;
   }
   if (which < 0) {
-    // **El control ja no és a la pàgina**: the place goes back and the keys with it (docs/30).
+    // **The control is no longer on the page**: the place goes back and the keys with it (docs/30).
     ui_release_the_keys(g_state, 0);
     lua_settop(g_state, top);
     return;
   }
   if (centre) {
-    // **El centre és del control**, not of the dial: it is what enters a box and leaves it, and what leaves a slider (docs/30).
+    // **The centre is the control's**, not of the dial: it is what enters a box and leaves it, and what leaves a slider (docs/30).
     ui_activate(g_state, count, objects, which);
   } else {
     lua_rawgeti(g_state, objects, which + 1);
     const bool box = ui_field_bool(g_state, -1, "__textbox", false) || ui_field_bool(g_state, -1, "__textbox_multiline", false);
     lua_pop(g_state, 1);
     if (box) {
-      // **La lletra i no la fila** (0.182.1), la mateixa caixa d'una línia que la de diverses (docs/30, docs/90).
+      // **The letter and not the row** (0.182.1), the same in the box of one line as in the one of several (docs/30, docs/90).
       ui_step_caret(g_state, objects, which, direction, /*letters_only=*/true);
     } else {
       ui_step_value(g_state, objects, which, direction);
     }
   }
-  // **I la plaça es queda mentre el control digui que està entrat**: the centre may have left it, and a page built again by the
+  // **And the place stays while the control says it is entered**: the centre may have left it, and a page built again by the
   // band has already taken the old object with it (docs/30, docs/90).
   lua_rawgeti(g_state, objects, which + 1);
   const bool still = ui_field_bool(g_state, -1, "editing", false);
@@ -14836,10 +14993,10 @@ int l_button_wait(lua_State* L) {
 // bit is only true when the board really has it, and `wake` says where it comes
 // back from so an app does not promise a person an alarm on a board that cannot
 // wake (docs/30).
-// **`sys.idle_ms()`** (0.190.9, l'amo: *«el sistema exposa aquest valor a les apps lua que ho vulguin saber. es el comptador d'idle
-// del usuari»*): how many milliseconds since a person last did anything on the board. It is **the same counter** the deep sleep
+// **`sys.idle_ms()`** (0.190.9, the owner: *«the system exposes this value to the lua apps that want to know it. it is the idle counter
+// of the user»*): how many milliseconds since a person last did anything on the board. It is **the same counter** the deep sleep
 // and the lock of the screen read —one counter and not three—, and the three things that move it are a byte of console, a finger
-// on the glass and a key of the dial. Zero is a boot that has just stamped itself (docs/30, docs/60).
+// on the screen and a key of the dial. Zero is a boot that has just stamped itself (docs/30, docs/60).
 int l_sys_idle_ms(lua_State* L) {
   if (g_power_ops.idle_ms == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no counter of the hand");
@@ -14885,10 +15042,10 @@ int l_power_battery(lua_State* L) {
   lua_setfield(L, -2, "pct");
   lua_pushboolean(L, charging ? 1 : 0);
   lua_setfield(L, -2, "charging");
-  // **I el que el comptador de coulombs sap de més** (0.190.155, l'amo: *«Mira els exemples de batería (es el hardware que tenim?)
-  // ... Si ens serveixen, afegeix la informació a l'app battery»*): `ma` és el corrent que entra o surt de la cel·la —negatiu
-  // mentre alimenta la placa— i `mah`/`mah_full` són la càrrega que queda i la que cap. **El camp que el xip no diu no hi és**,
-  // en lloc de ser un zero, perquè un zero és una mesura i una absència no (docs/30, docs/50).
+  // **And what the coulomb counter knows beyond that** (0.190.155, the owner: *«Look at the battery examples (is that the hardware we have?)
+  // ... If they are of use to us, add the information to the battery app»*): `ma` is the current that goes in or out of the cell —negative
+  // while it feeds the board— and `mah`/`mah_full` are the charge that is left and the one that fits. **The field the chip does not say is not there**,
+  // instead of being a zero, because a zero is a measurement and an absence is not (docs/30, docs/50).
   hal::IPower::BatteryDetail detail;
   if (g_power_ops.battery_detail != nullptr && g_power_ops.battery_detail(detail)) {
     if (detail.current_ma != hal::IPower::kUnknown) {
@@ -14901,9 +15058,9 @@ int l_power_battery(lua_State* L) {
       lua_pushinteger(L, static_cast<lua_Integer>(detail.full_mah));
       lua_setfield(L, -2, "mah_full");
     }
-    // **Com és la cel·la i no com està** (0.190.156): the temperature its own sensor reads, the health the gauge trusts, the
-    // cycles it has counted and the capacity it was sold with. La temperatura va en dècimes de grau perquè no es perdi res pel
-    // camí; l'app la divideix (docs/30, docs/50).
+    // **What the cell is like and not how it is** (0.190.156): the temperature its own sensor reads, the health the gauge trusts, the
+    // cycles it has counted and the capacity it was sold with. The temperature goes in tenths of a degree so nothing is lost on the
+    // way; the app divides it (docs/30, docs/50).
     if (detail.temp_c10 != hal::IPower::kUnknown) {
       lua_pushinteger(L, static_cast<lua_Integer>(detail.temp_c10));
       lua_setfield(L, -2, "temp_c10");
@@ -14924,10 +15081,10 @@ int l_power_battery(lua_State* L) {
   return 1;
 }
 
-// power.charger(): **l'altre xip de la bateria** (0.190.156, l'amo: *«Tenim el PMU molt abandonat ... Busca quin model tenim al
-// T5S3 Pro i implementa'l»*). The cable, what kind of supply it is, how much of it is going into the cell and what the rails are
-// doing. `nil` on a board without one; every field the part does not answer is absent from the table and never a zero, que és la
-// diferència entre «no carrega» i «no ho sé» (docs/30, docs/50, docs/60).
+// **`sys.idle_ms()`** (0.190.9, the owner: *«the system exposes this value to the lua apps that want to know it. it is the user's idle
+// counter»*): how many milliseconds since a person last did anything on the board. It is **the same counter** the deep sleep
+// and the lock of the screen read —one counter and not three—, and the three things that move it are a byte of console, a finger
+// on the screen and a key of the dial. Zero is a boot that has just stamped itself (docs/30, docs/60).
 int l_power_charger(lua_State* L) {
   hal::IPower::ChargerDetail detail;
   if (g_power_ops.charger_detail == nullptr || !g_power_ops.charger_detail(detail)) {
@@ -14988,10 +15145,10 @@ int l_power_cpu(lua_State* L) {
   return 1;
 }
 
-// **`power.cpu_auto([on])`: la política automàtica de la velocitat** (0.189.107): whether the load decides the step of the
-// processor. `power.cpu(<mhz>)` fixes one and stops the policy —a person who fixed a step did it to measure something—, and
-// this is the door that says where the switch is and turns it back on, which is the pair the prompt has with `power auto`
-// (docs/30, docs/50).
+// power.charger(): **the other chip of the battery** (0.190.156, the owner: *«We have the PMU very abandoned ... Find what model we have on
+// the T5S3 Pro and implement it»*). The cable, what kind of supply it is, how much of it is going into the cell and what the rails are
+// doing. `nil` on a board without one; every field the part does not answer is absent from the table and never a zero, which is the
+// difference between «not charging» and «I do not know» (docs/30, docs/50, docs/60).
 int l_power_cpu_auto(lua_State* L) {
   if (g_power_ops.cpu_auto == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board does not decide its own speed");
@@ -15008,11 +15165,11 @@ int l_power_cpu_auto(lua_State* L) {
   return 1;
 }
 
-// **`power.load()`: com va la màquina** (0.192.48, l'amo: *«A l'app d'Stats: afegir una pestanya nova: "Load", i anar monitoritzant la
-// cárrega del sistema (comanda load) fent una gráfica»*): the share of the last window —a quarter of a second, or the time since
+// **`power.load()`: how the machine is doing** (0.192.48, the owner: *«In the Stats app: add a new tab: "Load", and keep monitoring the
+// system load (the load command) making a chart»*): the share of the last window —a quarter of a second, or the time since
 // somebody last asked if that is longer— that the kernel spent working and not waiting, **in tenths of a point** so that a chart of
 // a hundred lines does not lose the decimal, and the word of the speed policy beside it. Two values and not one because they are two readers: a graph wants the number and a person wants `normal`
-// (docs/30, docs/60). The window belongs to the kernel —the same one `load` at the prompt prints— i una app no en pot inventar cap.
+// (docs/30, docs/60). The window belongs to the kernel —the same one `load` at the prompt prints— and an app cannot invent one of its own.
 int l_power_load(lua_State* L) {
   if (g_power_ops.load == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build does not measure its own load");
@@ -15071,10 +15228,10 @@ int l_power_sleep(lua_State* L) {
   if (g_power_ops.sleep == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board cannot sleep");
   }
-  // **I una placa que no dorm ho diu amb el seu motiu, abans de demanar-li l'hora** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen
-  // sleep ni light ni deep habilitat … les crides lua retornen false»*): without this the answer was about the hour or about a sleep that
-  // was already on its way —«this board cannot sleep like that, or a sleep is already on its way»—, que és el que una placa que no dorm
-  // mai no ha de dir (docs/30, docs/50, docs/60).
+  // **And a board that does not sleep says so with its reason, before being asked the time** (0.200.75, the owner: *«the m5-atom models (all) have no
+// **`power.cpu_auto([on])`: the automatic policy of the speed** (0.189.107): whether the load decides the step of the
+  // was already on its way —«this board cannot sleep like that, or a sleep is already on its way»—, which is what a board that never sleeps
+  // must never say (docs/30, docs/50, docs/60).
   if (g_power_ops.can_sleep == nullptr || !g_power_ops.can_sleep(mode)) {
     return push_nil_error(L, "E_UNSUPPORTED", (mode == 1) ? "this board has no deep sleep: it does not sleep at all"
                                                           : "this board has no light sleep: it does not sleep at all");
@@ -15328,8 +15485,8 @@ int l_epub_page(lua_State* L) {
   // **The dark page** (0.137.0, docs/46 C9): `dark = true` paints the same page with the ink and the paper swapped, and it
   // is the app that clears its canvas to black — the level it passes here is the ink (docs/46, A5).
   style.dark = epub_opt_number(L, 3, "dark", 0) != 0;
-  // **El solapament** (1.1.48, docs/46 C20): `overlap = n` asks where a page that repeats the last `n` lines of this one has
-  // to start, i la resposta és el cinquè número que torna aquesta porta (docs/46).
+  // **The overlap** (1.1.48, docs/46 C20): `overlap = n` asks where a page that repeats the last `n` lines of this one has
+  // to start, and the answer is the fifth number this door returns (docs/46).
   style.overlap_lines = static_cast<int16_t>(epub_opt_number(L, 3, "overlap", style.overlap_lines));
 
   if (!g_book_ops.page(slot, from, style)) {
@@ -15340,15 +15497,15 @@ int l_epub_page(lua_State* L) {
   lua_pushboolean(L, style.ended ? 1 : 0);
   lua_pushinteger(L, style.used);
   lua_pushboolean(L, style.has_picture ? 1 : 0);
-  // **On comença la pàgina que repeteix el final d'aquesta** (1.1.48): -1 quan no se n'ha demanat cap, o sigui que una app que
-  // no en demana no ha de canviar res (docs/46, C20).
+  // **Where the page that repeats the end of this one starts** (1.1.48): -1 when none was asked for, so an app that
+  // does not ask for one does not have to change anything (docs/46, C20).
   lua_pushinteger(L, style.overlap);
   return 5;
 }
 
-// **`epub.anchor(capítol, nom)`** (1.1.48, docs/46 C14): el byte on és el `id="cap3"` o l'`<a name="nota7">` d'un capítol, o
-// `nil` quan el capítol no hi és o el nom no hi és. És el que fa que `Book > Contents` caigui al lloc exacte i que una nota al peu
-// tingui on anar (docs/46, docs/70).
+// **`epub.anchor(chapter, name)`** (1.1.48, docs/46 C14): the byte where the `id="cap3"` or the `<a name="nota7">` of a chapter is, or
+// `nil` when the chapter is not there or the name is not there. It is what makes `Book > Contents` land in the exact place and a footnote
+// have somewhere to go (docs/46, docs/70).
 int l_epub_anchor(lua_State* L) {
   if (g_book_ops.anchor == nullptr) return push_nil_error(L, "E_STATE", "this build carries no reader");
   const char* chapter = luaL_checkstring(L, 1);
@@ -15359,9 +15516,9 @@ int l_epub_anchor(lua_State* L) {
   return 1;
 }
 
-// **`epub.word(x, y)`** (1.1.48): la paraula de la pàgina que hi ha al vidre sota un punt del **paper de la pàgina** —no de la
-// vista—, amb els seus dos bytes i la seva caixa: `{at, after, text, x, y, w, h}`. És el que una mà necessita per triar una
-// paraula i per fer-ne un subratllat, i el que el lector pregunta quan el dit s'atura sobre el text (docs/46).
+// **`epub.word(x, y)`** (1.1.48): the word of the page that is on the screen under a point of the **page paper** —not of the
+// view—, with its two bytes and its box: `{at, after, text, x, y, w, h}`. It is what a hand needs to pick a
+// word and to underline it, and what the reader asks when the finger stops on the text (docs/46).
 int l_epub_word(lua_State* L) {
   if (g_book_ops.word_at == nullptr) return push_nil_error(L, "E_STATE", "this build carries no reader");
   const lua_Integer x = luaL_checkinteger(L, 1);
@@ -15385,13 +15542,30 @@ int l_epub_word(lua_State* L) {
   lua_setfield(L, -2, "w");
   lua_pushinteger(L, static_cast<lua_Integer>(word.h));
   lua_setfield(L, -2, "h");
+  // **And the door** (1.1.82, docs/46 C22): the `href` of the link the word is inside, or nothing when the word is not a door.
+  // It is what a page asks before deciding whether the finger that fell on the text opens a note or not (docs/46, C22).
+  if (word.link != nullptr) {
+    lua_pushstring(L, word.link);
+  } else {
+    lua_pushnil(L);
+  }
+  lua_setfield(L, -2, "link");
   return 1;
 }
 
-// **`epub.mark(canvas, from, to [, opts])`** (1.1.48, docs/46 C17): la ratlla d'una anotació sota les paraules de la pàgina que
-// hi ha composta que cauen dins del tros `[from, to)` —els bytes d'un subratllat o d'una nota—, amb la tinta que digui `level`
-// (que és el que una pàgina fosca necessita girar). Torna cert quan hi havia alguna paraula del tros en aquesta pàgina, o sigui
-// que fals vol dir que la marca és en una altra (docs/46, A3).
+// **`epub.garbled()`** (1.1.82, docs/46 C23): true when the words of the open chapter are neither UTF-8 nor Latin-1 —a file
+// UTF-16, a piece of binary—, so the page that is seen there is not the book. It is what the reader asks when it opens a
+// chapter, to say it in one sentence instead of leaving a page of signs (docs/46).
+int l_epub_garbled(lua_State* L) {
+  if (g_book_ops.garbled == nullptr) return push_nil_error(L, "E_STATE", "this build carries no reader");
+  lua_pushboolean(L, g_book_ops.garbled() ? 1 : 0);
+  return 1;
+}
+
+// **`epub.mark(canvas, from, to [, opts])`** (1.1.48, docs/46 C17): the line of an annotation under the words of the page that
+// is composed there that fall inside the span `[from, to)` —the bytes of an underline or of a note—, with the ink `level` says
+// (which is what a dark page needs turned over). It returns true when there was some word of the span on this page, so
+// false means the mark is on another one (docs/46, A3).
 int l_epub_mark(lua_State* L) {
   if (g_book_ops.mark == nullptr) return push_nil_error(L, "E_STATE", "this build carries no reader");
   int16_t slot = 0;
@@ -15409,8 +15583,8 @@ int l_epub_mark(lua_State* L) {
   return 1;
 }
 
-// **`epub.text_of(from, to)`** (1.1.48, docs/46 C17): les paraules del capítol obert entre dos bytes, amb un espai entremig i sense
-// cap etiqueta —el que una anotació ensenya a la llista quan diu «què he subratllat»—. Una cadena buida quan allà no hi ha res.
+// **`epub.text_of(from, to)`** (1.1.48, docs/46 C17): the words of the open chapter between two bytes, with a space in between and with no
+// tag —what an annotation shows in the list when it says «what have I underlined»—. An empty string when there is nothing there.
 int l_epub_text_of(lua_State* L) {
   if (g_book_ops.text_of == nullptr) return push_nil_error(L, "E_STATE", "this build carries no reader");
   const int32_t from = static_cast<int32_t>(luaL_checkinteger(L, 1));
@@ -15720,8 +15894,8 @@ int l_sys_commands(lua_State* L) {
   return 1;
 }
 
-// **`sys.stats([<word>])`: els comptadors del sistema** (0.189.108, l'amo: *«si pot ser agafa de les estadístiques els tempos
-// de les apps lua, així es pot valorar quin es el numero mágic i quins valors son segurs per ambdos sistemes»*). With no
+// **`sys.stats([<word>])`: the counters of the system** (0.189.108, the owner: *«if possible take from the statistics the timings
+// of the lua apps, so one can judge what the magic number is and which values are safe for both systems»*). With no
 // argument it answers **the meters this build has**, as words, so a page lists what exists and does not copy a list that will
 // disagree with the table. With one it answers **two numbers** —the calls and the microseconds— or `nil` for a word that is
 // not a meter here, and the page divides them: what a turn of the interpreter costs is `us / calls` of `kernel.loop`, what
@@ -15750,8 +15924,8 @@ int l_sys_stats(lua_State* L) {
     uint32_t shortest = 0;
     uint32_t longest = 0;
     uint32_t last_ms = 0;
-    // **Els dos números de sempre i, darrere, les tres columnes de la taula** (0.192.36): a caller that takes two values
-    // (`local calls, us = sys.stats(w)`) keeps working, perquè Lua llença el que ningú no recull (docs/30).
+    // **The usual two numbers and, behind them, the three columns of the table** (0.192.36): a caller that takes two values
+    // (`local calls, us = sys.stats(w)`) keeps working, because Lua throws away what nobody takes (docs/30).
     if (g_stats_ops.read_full != nullptr) {
       if (!g_stats_ops.read_full(i, &calls, &us, &shortest, &longest, &last_ms)) break;
     } else if (!g_stats_ops.read(i, &calls, &us)) {
@@ -15804,25 +15978,25 @@ int l_sys_settings(lua_State* L) {
   lua_setfield(L, -2, "turn");
   lua_pushinteger(L, static_cast<lua_Integer>(now.cursor_delay));
   lua_setfield(L, -2, "cursor");
-  // **L'app del botó dels ajustos** (0.189.109): the empty string is a gear that does nothing, which is a choice of the person and
+  // **The app of the settings button** (0.189.109): the empty string is a gear that does nothing, which is a choice of the person and
   // not a missing value (docs/30, docs/40).
   lua_pushstring(L, now.settings_app);
   lua_setfield(L, -2, "settings_app");
   return 1;
 }
 
-// ---- cfg: els ajustos del sistema, llegits i escrits (0.189.106) ----
+// ---- cfg: the settings of the system, read and written (0.189.106) ----
 //
-// **La mateixa porta que la comanda `cfg`** (l'amo: *«Lua app de Settings de sistema … Analitza totes les opcions de la
-// comanda cfg»*): each call takes an optional value —with none it reads, with one it writes— and **answers the value that is
+// **The same door as the `cfg` command** (the owner: *«System Settings Lua app … Analyse all the options of the
+// cfg command»*): each call takes an optional value —with none it reads, with one it writes— and **answers the value that is
 // in force after asking**, so a page that a keyboard does not exist for learns it from the answer and not from a guess. The
 // values are the words the prompt prints: a keyboard is its id, the boot is its word, the home app is its id (`"none"` for
 // no home app), and the three numbers are a slice of instructions, a blink in milliseconds and the hour of the map.
 //
-// **El que no és d'aquesta taula és el rellotge i el disc**, que ja tenen les seves portes de sempre: `time.tz`, `time.dst`,
-// `time.week` i `fs.cfg` (docs/30, docs/70).
+// **What is not in this table is the clock and the disk**, which already have their usual doors: `time.tz`, `time.dst`,
+// `time.week` and `fs.cfg` (docs/30, docs/70).
 
-// **Els sis mots d'un commutador** (0.189.13): the same six `cfg` takes —`on`, `true`, `yes` and `off`, `false`, `no`— and a
+// **The six words of a switch** (0.189.13): the same six `cfg` takes —`on`, `true`, `yes` and `off`, `false`, `no`— and a
 // Lua boolean, because a page writes `true` and not the word.
 bool cfg_switch(lua_State* L, int at, bool& on) {
   if (lua_isboolean(L, at)) {
@@ -15911,10 +16085,10 @@ int l_cfg_turn(lua_State* L) {
   return 1;
 }
 
-// **`cfg.mem([kb])`** (0.192.94): el sostre de l'intèrpret, que des de la 0.192.94 és el que separa una app que creix del sistema que ha de
-// continuar pintant, perquè la memòria extra és l'única casa on viu Lua i els llenços de la pàgina hi són també. **Zero vol dir automàtic**
-// (la meitat del que la placa dona) i un número són kilobytes; el número que ha de cabre ho mira la porta del nucli i una negativa és
-// `E_INVAL`, que és el que una pàgina ha de poder ensenyar (docs/20, docs/30, docs/75).
+// **`cfg.mem([kb])`** (0.192.94): the ceiling of the interpreter, which since 0.192.94 is what separates an app that grows from the system that has to
+// keep painting, because the extra memory is the only home where Lua lives and the canvases of the page are there too. **Zero means automatic**
+// (half of what the board gives) and a number is kilobytes; whether the number fits is the kernel's door that checks it and a refusal is
+// `E_INVAL`, which is what a page must be able to show (docs/20, docs/30, docs/75).
 int l_cfg_mem(lua_State* L) {
   if (g_cfg_ops.memory == nullptr || g_cfg_ops.set_memory == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no ceiling for the interpreter");
@@ -15943,8 +16117,8 @@ int l_cfg_cursor(lua_State* L) {
   return 1;
 }
 
-// **`cfg.settings([<id>])`: l'app que obre el botó dels ajustos** (0.189.109, l'amo: *«Enllaça el botó de Settings del panell
-// desplegable de sistema amb l'app <id: settings> … Aegeix un selector d'aplicació per gestionar els settings»*). With no argument
+// **`cfg.settings([<id>])`: the app the settings button opens** (0.189.109, the owner: *«Link the Settings button of the system
+// drop-down with the app <id: settings> … Add an app selector to manage the settings»*). With no argument
 // it answers the name, or **the empty string when a person chose `none`** —a gear that does nothing is a choice and not a missing
 // value—; with a name it writes it and answers the one that stands, like `cfg.home`. Which names are apps of this board is the
 // kernel's question: the door writes what it is given and `E_INVAL` is a name it cannot keep (docs/30, docs/40).
@@ -15962,10 +16136,10 @@ int l_cfg_settings_app(lua_State* L) {
   return 1;
 }
 
-// **`cfg.lock([<id>])`: la pàgina que tapa el vidre** (0.189.150): with no argument it answers the name —the empty string when a
+// **`cfg.lock([<id>])`: the page that covers the screen** (0.189.150): with no argument it answers the name —the empty string when a
 // person chose `none`—, and with a name it writes it and answers the one that stands, exactly like `cfg.home` and
-// `cfg.settings`. `cfg.lockon([on])` és el commutador de la pestanya Privacy i `cfg.lockafter([minutes])` els minuts sense
-// tocar res, amb els tres de la llista i res més (docs/30, docs/40, docs/60).
+// `cfg.settings`. `cfg.lockon([on])` is the switch of the Privacy tab and `cfg.lockafter([minutes])` the minutes without
+// touching anything, with the three of the list and nothing else (docs/30, docs/40, docs/60).
 int l_cfg_lock(lua_State* L) {
   if (g_cfg_ops.lock_app == nullptr || g_cfg_ops.set_lock_app == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no lock of the screen");
@@ -15980,14 +16154,14 @@ int l_cfg_lock(lua_State* L) {
   return 1;
 }
 
-// **`cfg.gps_sync([on])`** (0.192.63): el commutador de Settings→Clock, el mateix que `cfg gpssync on|off` del prompt. Una placa
-// que no mira el cel el refusa en lloc d'acceptar un sí que no vol dir res (docs/30, docs/60).
+// **`cfg.gps_sync([on])`** (0.192.63): the switch of Settings→Clock, the same one as `cfg gpssync on|off` of the prompt. A board
+// that does not look at the sky refuses it instead of accepting a yes that means nothing (docs/30, docs/60).
 int l_cfg_gps_sync(lua_State* L) {
   if (g_cfg_ops.gps_sync == nullptr || g_cfg_ops.set_gps_sync == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board does not look at the sky");
   }
   if (!lua_isnoneornil(L, 1)) {
-    // **Una placa que no mira el cel no pot acceptar un sí** (0.192.63): the switch of Settings is drawn dead on a board without a
+    // **A board that does not look at the sky cannot accept a yes** (0.192.63): the switch of Settings is drawn dead on a board without a
     // receiver, and a page that turned it on anyway would be storing a promise nothing can keep (docs/30, docs/50).
     if (!hal::platform().caps().has(hal::kCapGps)) {
       return push_nil_error(L, "E_UNSUPPORTED", "this board does not look at the sky");
@@ -16015,9 +16189,9 @@ int l_cfg_lock_on(lua_State* L) {
   return 1;
 }
 
-// **Si la placa s'adorm sola** (0.190.5, l'amo: *«On es l'opció a Settings per desactivar-ho?»*): the switch of the System tab asks the
-// board whether it powers itself off until its next alarm, and a person turns it off from there. The value answered is the one the
+// **Whether the board falls asleep on its own** (0.190.5, the owner: *«Where is the option in Settings to turn it off?»*): the switch of the System tab asks what
 // policy holds, so the page shows what the board is doing and not what the page asked (docs/30, docs/60).
+
 int l_cfg_sleep(lua_State* L) {
   if (g_cfg_ops.sleep_on == nullptr || g_cfg_ops.set_sleep_on == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no idle sleep");
@@ -16032,10 +16206,10 @@ int l_cfg_sleep(lua_State* L) {
   return 1;
 }
 
-// **`cfg.idle([<seconds>])`: quanta quietud abans del son profund** (0.190.9, l'amo: *«afegir selector de temps per l'idle de
-// settings->battery (per fer el DeepSleep)»*). With no argument it answers the seconds a person chose; with one it writes it and
-// answers what stands, exactly like the minutes of the lock: **ten, sixty or three hundred and nothing else**, perquè un número
-// que no és a la llista és un ajust que la pàgina no sap ensenyar ni desfer (docs/30, docs/60).
+// **`cfg.idle([<seconds>])`: how much stillness before the deep sleep** (0.190.9, the owner: *«add a time selector for the idle of
+// settings->battery (to do the DeepSleep)»*). With no argument it answers the seconds a person chose; with one it writes it and
+// answers what stands, exactly like the minutes of the lock: **ten, sixty or three hundred and nothing else**, because a number
+// that is not on the list is a setting the page does not know how to show or undo (docs/30, docs/60).
 int l_cfg_idle(lua_State* L) {
   if (g_cfg_ops.idle_seconds == nullptr || g_cfg_ops.set_idle_seconds == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no idle sleep");
@@ -16050,12 +16224,12 @@ int l_cfg_idle(lua_State* L) {
   return 1;
 }
 
-// **Si el vidre desperta el son profund** (0.190.16, l'amo: *«opcionalment el panell tàctil (per defecte false) així no cal mantenir
-// despert el panell»*): the third door of the way down, and the only one that costs current while the board sleeps. Off is what a board
-// that has not been told anything answers (docs/30, docs/60).
-// cfg.uart_wake([on]): **si la consola desperta la becaina** (0.190.147, l'amo: *«Posa un toggle a Settings->Battery que doni la opció a
-// "Wake from UART"»*). Sense argument pregunta, i amb un llegeix el de sempre (`on`, `off`, `true`, `false`). És la porta que no es pot
-// perdre en una placa sense teclat, i per això ve encesa: el que fa el commutador és deixar-la tancar a qui vulgui (docs/30, docs/50).
+// **Whether the screen wakes the deep sleep** (0.190.16, the owner: *«optionally the touch panel (false by default) so the panel does not have to be kept
+// awake»*): the third door of the way down, and the only one that costs current while the board sleeps. Off is what a board
+//
+// cfg.uart_wake([on]): **whether the console wakes the nap** (0.190.147, the owner: *«Put a toggle in Settings->Battery that gives the option to
+// "Wake from UART"»*). With no argument it asks, and with one it reads the usual (`on`, `off`, `true`, `false`). It is the door that cannot
+// be lost on a board with no keyboard, and that is why it comes on: what the switch does is let whoever wants close it (docs/30, docs/50).
 int l_cfg_uart_wake(lua_State* L) {
   if (g_cfg_ops.uart_wake == nullptr || g_cfg_ops.set_uart_wake == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no console as a door");
@@ -16084,9 +16258,9 @@ int l_cfg_touch_wake(lua_State* L) {
   return 1;
 }
 
-// **`cfg.nap([true|false])`: si les esperes es passen dormint** (0.190.63, l'amo: *«[X] Light sleep instead of wait. Aplica lightSleep allá on
-// puguis»*). With no argument it answers what the system does; with one it writes it and answers what stands, like every other switch of
-// the page. Una placa que no fa becaines accepta l'ajust i no en fa res, que és el que `power` diu de si mateixa (docs/30, docs/50).
+// **`cfg.nap([true|false])`: whether the waits are spent sleeping** (0.190.63, the owner: *«[X] Light sleep instead of wait. Apply lightSleep wherever
+// you can»*). With no argument it answers what the system does; with one it writes it and answers what stands, like every other switch of
+// the page. A board that does not nap accepts the setting and does nothing with it, which is what `power` says about itself (docs/30, docs/50).
 int l_cfg_nap(lua_State* L) {
   if (g_cfg_ops.nap_on == nullptr || g_cfg_ops.set_nap_on == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no nap");
@@ -16101,14 +16275,14 @@ int l_cfg_nap(lua_State* L) {
   return 1;
 }
 
-// **Els tres botons del panell són killswitch, i una pàgina no els gira si no és administradora** (1.0.18, l'amo: *«els botons del
-// panell desplegable Wifi, Bluetooth i GPS son killswitch. Les apps admin poden també activar i desactivar el killswitch. Les apps
-// sense admin només poden consultar si tenen permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*):
-// **llegir l'estat és el permís** (`cfg`/`gps`, que la màquina dona o no abans que la pàgina corri una línia), i **canviar-lo és la
-// clau de la persona**. El que una pàgina fa és **demanar el servei** —`bt.keyboard`, `net`, `gps.info`, `gps.sky`— i el sistema li
-// contesta el que la clau diu; una pàgina que pogués obrir la clau tota sola faria que la clau no fos res (docs/30, docs/40, docs/50).
-// Les quatre portes que la giren són aquestes de sota i `gps.on`/`gps.off`, i la resposta d'una que no hi té dret és `E_PERM` amb el
-// motiu escrit, que és el mateix codi que ja torna la pantalla bloquejada (docs/30).
+// **The three buttons of the panel are killswitches, and a page does not turn them if it is not an administrator** (1.0.18, the owner: *«the buttons of
+// the drop-down panel Wifi, Bluetooth and GPS are killswitch. The admin apps can also turn the killswitch on and off. The apps
+// without admin can only ask whether they have permission and if they make any request the system lets them or not depending on the state of the killswitch»*):
+// **reading the state is the permission** (`cfg`/`gps`, which the machine gives or not before the page runs a line), and **changing it is the
+// person's key**. What a page does is **ask for the service** —`bt.keyboard`, `net`, `gps.info`, `gps.sky`— and the system
+// answers what the key says; a page that could open the key on its own would make the key worth nothing (docs/30, docs/40, docs/50).
+// The four doors that turn it are the ones below and `gps.on`/`gps.off`, and the answer of one that has no right to it is `E_PERM` with the
+// reason written, which is the same code the locked screen already returns (docs/30).
 const char kTheKillswitchIsThePersons[] =
     "the killswitch of the board is the person's: only an administrator opens or closes it, and this page reads it";
 
@@ -16118,12 +16292,12 @@ bool may_turn_the_killswitch(lua_State* L) {
   return false;
 }
 
-// **`cfg.bt([true|false])`: el teclat de Bluetooth** (0.190.180). With no argument it answers whether the radio is offered; with one it
-// opens or closes it and answers what stands. **En aquesta placa la resposta no és només un gust**: mentre és encès el xip no fa becaines,
-// o sigui que la persona que l'encén canvia com es passa l'estona la placa (docs/30, docs/50, docs/60).
-// **`cfg.btmode` ja no hi és** (0.191.0): hi havia hagut tres modes i una paraula per triar-los, i el mode era el que obligava a
-// esborrar el vincle de l'altre cap cada cop que canviava. La placa publica sempre el teclat i el ratolí, o sigui que no hi ha res a
-// triar; el que queda és encendre-la o apagar-la, que és `cfg.bt` (docs/30, docs/50).
+// **`cfg.bt([true|false])`: the Bluetooth keyboard** (0.190.180). With no argument it answers whether the radio is offered; with one it
+// opens or closes it and answers what stands. **On this board the answer is not just a taste**: while it is on the chip does not nap,
+// so the person who turns it on changes how the board spends its time (docs/30, docs/50, docs/60).
+// **`cfg.btmode` is no longer there** (0.191.0): there used to be three modes and one word to choose them, and the mode was what forced
+// erasing the bond of the other end every time it changed. The board always publishes the keyboard and the mouse, so there is nothing to
+// choose; what is left is turning it on or off, which is `cfg.bt` (docs/30, docs/50).
 int l_cfg_bt(lua_State* L) {
   if (g_cfg_ops.bt_on == nullptr || g_cfg_ops.set_bt_on == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no keyboard");
@@ -16138,11 +16312,11 @@ int l_cfg_bt(lua_State* L) {
   return 1;
 }
 
-// **`cfg.wifi([true|false])`: el pany de la ràdio del wifi** (0.200.56), i és **el mateix candau que la clau del panell desplegable de la
-// barra**: `cfg::wifi_on`/`cfg::set_wifi_on`, el que `cfg wifi on|off` també fa. Sense argument contesta si la ràdio pot treballar; amb un,
-// l'encén o l'apaga i contesta el que **queda** i no el que s'ha demanat —una ràdio que no arrenca desfà la tria i deixa el pany apagat—.
-// **La ràdio no es queda encesa perquè sí**: aquest sistema la deixa anar quan la feina s'acaba, o sigui que aquest pany diu «pot
-// treballar» i no «connectat» (docs/30, docs/50).
+// **`cfg.wifi([true|false])`: the padlock of the wifi radio** (0.200.56), and it is **the same padlock as the key of the drop-down panel of the
+// bar**: `cfg::wifi_on`/`cfg::set_wifi_on`, which `cfg wifi on|off` also does. With no argument it answers whether the radio may work; with one,
+// it turns it on or off and answers what **stands** and not what was asked —a radio that does not start undoes the choice and leaves the padlock off—.
+// **The radio does not stay on for the sake of it**: this system lets it go when the job ends, so this padlock says «it may
+// work» and not «connected» (docs/30, docs/50).
 int l_cfg_wifi(lua_State* L) {
   if (g_cfg_ops.wifi_on == nullptr || g_cfg_ops.set_wifi_on == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no radio");
@@ -16157,10 +16331,10 @@ int l_cfg_wifi(lua_State* L) {
   return 1;
 }
 
-// **`cfg.gps([true|false])`: el commutador del receptor del cel** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla
-// … un botó com el del bluetooth i wifi es el camí»*). Sense argument contesta el que hi ha desat; amb un, l'encén o l'apaga i contesta
-// el que **queda**. **Encès vol dir que el sistema llegeix el cel i escriu la posició a la targeta encara que cap app ho demani**, o
-// sigui que el que aquesta porta desa és el que fa que el receptor segueixi viu quan la pàgina s'ha tancat (docs/30, docs/50).
+// **`cfg.gps([true|false])`: the switch of the sky receiver** (1.0.12, the owner: *«Make the GPS able to keep working in the background
+// … a button like the one of bluetooth and wifi is the way»*). With no argument it answers what is stored; with one, it turns it on or off and answers
+// what **stands**. **On means the system reads the sky and writes the position to the card even if no app asks for it**, so
+// what this door stores is what keeps the receiver alive once the page has closed (docs/30, docs/50).
 int l_cfg_gps(lua_State* L) {
   if (g_cfg_ops.gps_on == nullptr || g_cfg_ops.set_gps_on == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no receiver");
@@ -16175,8 +16349,8 @@ int l_cfg_gps(lua_State* L) {
   return 1;
 }
 
-// **`bt.available()`**: si aquesta placa té ràdio i el build la porta a dins. Una pàgina que ho pregunta no ha d'ensenyar un control que no
-// pot fer res (docs/30, docs/50).
+// **`bt.available()`**: whether this board has a radio and the build carries it inside. A page that asks this must not show a widget that cannot
+// do anything (docs/30, docs/50).
 int l_bt_available(lua_State* L) {
   if (g_bt_ops.available == nullptr) {
     lua_pushboolean(L, 0);
@@ -16186,7 +16360,7 @@ int l_bt_available(lua_State* L) {
   return 1;
 }
 
-// **`bt.connected()`**: si algú hi és a l'altre cap. Un teclat que no ho diu envia caràcters al buit (docs/30).
+// **`bt.connected()`**: whether somebody is at the other end. A keyboard that does not say so sends characters into the void (docs/30).
 int l_bt_connected(lua_State* L) {
   if (g_bt_ops.connected == nullptr) {
     lua_pushboolean(L, 0);
@@ -16196,8 +16370,8 @@ int l_bt_connected(lua_State* L) {
   return 1;
 }
 
-// **`bt.type(<text>)`: escriure a l'altre aparell**, i la resposta són quants caràcters han sortit. Un text que no hi cap o un teclat sense
-// ningú connectat tornen `0` i no un error: el que ha passat no és un problema de la crida, és que no hi havia on escriure (docs/30).
+// **`bt.type(<text>)`: writing to the other device**, and the answer is how many characters went out. A text that does not fit or a keyboard with
+// nobody connected return `0` and not an error: what happened is not a problem of the call, it is that there was nowhere to write (docs/30).
 int l_bt_type(lua_State* L) {
   if (g_bt_ops.type == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no keyboard");
@@ -16207,12 +16381,12 @@ int l_bt_type(lua_State* L) {
   return 1;
 }
 
-// **`bt.battery([on])` i `bt.console([on])`: els dos serveis del costat dispositiu** (0.200.57). Sense argument contesten si el
-// servei és a l'aire; amb un, l'encenen o l'apaguen i contesten el que **queda**. Un servei que ningú no pot veure perquè el
-// dispositiu és apagat és un commutador que no fa res: el nucli és qui encén el costat dispositiu quan un servei ho demana, i la
-// pàgina no ho ha de saber (docs/30, docs/50).
-// **El motiu del driver quan en té un** (0.200.63): the four letters of a code are not a reason, i el que la ràdio no ha pogut
-// fer ja ho sap el driver amb les seves xifres (docs/30, docs/50).
+// **`bt.battery([on])` and `bt.console([on])`: the two services of the device side** (0.200.57). With no argument they answer whether the
+// service is on the air; with one, they turn it on or off and answer what **stands**. A service nobody can see because the
+// device is off is a switch that does nothing: the kernel is the one that turns the device side on when a service asks for it, and the
+// page does not have to know (docs/30, docs/50).
+// **The driver's reason when it has one** (0.200.63): the four letters of a code are not a reason, and what the radio could not
+// do the driver already knows with its own figures (docs/30, docs/50).
 const char* the_radio_reason(const char* fallback) {
   const char* said = (g_bt_ops.last_error != nullptr) ? g_bt_ops.last_error() : nullptr;
   return (said != nullptr && said[0] != '\0') ? said : fallback;
@@ -16248,10 +16422,10 @@ int l_bt_console(lua_State* L) {
   return 1;
 }
 
-// **`bt.keyboard([on])` i `bt.mouse([on])`: els dos costats del dispositiu, un a un** (0.200.58, l'amo: *«i activar/desactivar teclat
-// i mouse en mode dev»*). El mapa de reports d'aquesta placa porta els dos i no canvia —un aparell que s'hi lliga el llegeix una
-// vegada—, o sigui que el commutador diu si la placa **escriu** per aquell costat. Sense argument contesta, amb un contesta el que
-// queda (docs/30, docs/50).
+// **`bt.keyboard([on])` and `bt.mouse([on])`: the two sides of the device, one by one** (0.200.58, the owner: *«and enable/disable keyboard
+// and mouse in dev mode»*). The report map of this board carries both and does not change —a device that bonds to it reads it
+// once—, so the switch says whether the board **writes** through that side. With no argument it answers; with one it answers what
+// stands (docs/30, docs/50).
 int l_bt_keyboard(lua_State* L) {
   if (g_bt_ops.keyboard_on == nullptr || g_bt_ops.set_keyboard_on == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no keyboard");
@@ -16278,9 +16452,9 @@ int l_bt_mouse(lua_State* L) {
   return 1;
 }
 
-// **`bt.host([on])`: el costat amfitrió** (0.200.57, l'amo: *«posar-se en mode host»*). És el mateix que `bt host on|off` del
-// prompt: la placa deixa de ser un teclat per a un altre i es posa a escoltar un teclat dels altres. Sense argument contesta si el
-// costat és a l'aire; amb un, el puja o el baixa i contesta el que queda (docs/30, docs/50).
+// **`bt.host([on])`: the host side** (0.200.57, the owner: *«put itself in host mode»*). It is the same as `bt host on|off` of the
+// prompt: the board stops being a keyboard for another one and starts listening for a keyboard of the others. With no argument it answers whether the
+// side is on the air; with one, it raises or lowers it and answers what stands (docs/30, docs/50).
 int l_bt_host(lua_State* L) {
   if (g_bt_ops.set_host_on == nullptr || g_bt_ops.host_is_up == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build has no central role");
@@ -16294,8 +16468,8 @@ int l_bt_host(lua_State* L) {
   return 1;
 }
 
-// **`bt.host_status()`**: una paraula i no dos booleans, perquè és el que una persona llegeix en una pàgina —`off`, `listening`,
-// `connected` o `paired`— (docs/30).
+// **`bt.host_status()`**: one word and not two booleans, because it is what a person reads on a page —`off`, `listening`,
+// `connected` or `paired`— (docs/30).
 int l_bt_host_status(lua_State* L) {
   const bool up = (g_bt_ops.host_is_up != nullptr) && g_bt_ops.host_is_up();
   const bool connected = (g_bt_ops.host_connected != nullptr) && g_bt_ops.host_connected();
@@ -16310,8 +16484,8 @@ int l_bt_host_status(lua_State* L) {
   return 1;
 }
 
-// **`bt.host_scan([ms])`: qui hi ha a prop** (0.200.57). Torna una taula de `{name, rssi, hid}` i **bloqueja** el que la demana —
-// la ràdio no pot explorar i atendre alhora—, o sigui que la pàgina ha de dir-ho abans i fer-ho al torn del bucle (docs/30, docs/50).
+// **`bt.host_scan([ms])`: who is nearby** (0.200.57). It returns a table of `{name, rssi, hid}` and **blocks** whoever asks for it —
+// the radio cannot scan and serve at the same time—, so the page has to say so beforehand and do it in the turn of the loop (docs/30, docs/50).
 int l_bt_host_scan(lua_State* L) {
   if (g_bt_ops.host_scan == nullptr || g_bt_ops.can_host == nullptr || !g_bt_ops.can_host()) {
     lua_pushnil(L);
@@ -16336,7 +16510,7 @@ int l_bt_host_scan(lua_State* L) {
   return 1;
 }
 
-// **`bt.host_pair(n)` i `bt.host_reconnect()`**: lligar-se a un dels de la llista, o tornar al que ja hi era (docs/30, docs/50).
+// **`bt.host_pair(n)` and `bt.host_reconnect()`**: bonding to one of the ones in the list, or going back to the one that was already there (docs/30, docs/50).
 int l_bt_host_pair(lua_State* L) {
   if (g_bt_ops.host_pair == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no central role");
   const lua_Integer index = luaL_checkinteger(L, 1);
@@ -16355,8 +16529,8 @@ int l_bt_host_reconnect(lua_State* L) {
   return 1;
 }
 
-// **`bt.host_forget()`**: esborra els vincles d'aquesta banda. **La meitat de l'altre costat és d'una persona** —treure l'aparell de
-// la seva llista—, i això és el que la resposta fa impossible d'oblidar (docs/50).
+// **`bt.host_forget()`**: erases the bonds of this board. **Half of the other side belongs to a person** —taking the device off
+// their list—, and that is what the answer makes impossible to forget (docs/50).
 int l_bt_host_forget(lua_State* L) {
   if (g_bt_ops.host_forget == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no central role");
   g_bt_ops.host_forget();
@@ -16364,13 +16538,13 @@ int l_bt_host_forget(lua_State* L) {
   return 1;
 }
 
-// **`bt.ready([<which>])`**: si l'altre cap ha encès els reports (0.190.208). `bt.connected()` diu que hi ha un aparell a l'altre
-// costat; això diu que a més a més escolta, que és el que fa que una tecla hi arribi. És la diferència que una pàgina ha de poder
-// ensenyar, perquè entremig les notificacions es descarten i sembla que la placa no enviï (docs/30, docs/50).
+// **`bt.ready([<which>])`**: whether the other end has turned the reports on (0.190.208). `bt.connected()` says there is a device at the other
+// side; this says that it is also listening, which is what makes a key arrive there. It is the difference a page has to be able to
+// show, because in between the notifications are dropped and it looks as if the board were not sending (docs/30, docs/50).
 //
-// **I des de la 0.191.0 la placa en publica dos i es poden preguntar un a un** (l'amo: *«i no podem anunciar els dos dispositius sempre?»*):
-// una pàgina que mou un punter vol saber del report del ratolí, i prendre el del teclat per bo és una pàgina que es creu viva mentre el dit
-// no mou res. Sense argument contesta el «algun» de sempre, que és el que una persona vol saber d'un cop d'ull (docs/30, docs/50).
+// **And since 0.191.0 the board publishes two and they can be asked one by one** (the owner: *«and can we not announce the two devices always?»*):
+// a page that moves a pointer wants to know about the mouse report, and taking the keyboard's as good is a page that believes itself alive while the finger
+// moves nothing. With no argument it answers the usual «any», which is what a person wants to know at a glance (docs/30, docs/50).
 int l_bt_ready(lua_State* L) {
   if (g_bt_ops.ready == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no keyboard");
   const char* which = luaL_optstring(L, 1, nullptr);
@@ -16381,30 +16555,30 @@ int l_bt_ready(lua_State* L) {
   return 1;
 }
 
-// **`bt.name()`**: el nom amb què aquesta placa s'anuncia, que és el que una persona busca a la llista del telèfon.
+// **`bt.name()`**: the name this board announces itself with, which is what a person looks for in the phone's list.
 int l_bt_name(lua_State* L) {
   if (g_bt_ops.name == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no keyboard");
   lua_pushstring(L, g_bt_ops.name());
   return 1;
 }
 
-// **`bt.move(dx, dy)`**: un moviment relatiu del ratolí, i el report torna a zero de seguida. El que no hi cap és del report i no de
-// la crida: un moviment més gran de cent vint-i-set s'ha de fer a trossos, i una pàgina que arrossega un dit de sis-cents píxels ho ha
-// de saber (docs/30, docs/50).
+// **`bt.move(dx, dy)`**: a relative movement of the mouse, and the report goes back to zero at once. What does not fit is the report's and not
+// the call's: a movement bigger than one hundred and twenty-seven has to be done in pieces, and a page that drags a finger of six hundred pixels has to
+// know it (docs/30, docs/50).
 int l_bt_move(lua_State* L) {
   if (g_bt_ops.move == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no mouse");
   const int dx = static_cast<int>(luaL_checkinteger(L, 1));
   const int dy = static_cast<int>(luaL_checkinteger(L, 2));
-  // **Un dit pot saltar més de 127 píxels en un fotograma i el report no els hi cap** (0.190.259, i la pàgina ho va ensenyar a l'amo:
-  // *«la idea es usar el panell com a mouse»*): a HID report carries −127 to 127, i el que fa el sistema és **partir el moviment en
-  // tants reports com calgui** (`bt::move_for_a_page`, que és qui ho sap) en lloc de refusar-lo, perquè un moviment refusat és un dit
-  // que arrossega i un punter que es queda a mig camí. La pàgina no ha de saber res del signe d'un byte (docs/30, docs/50).
+  // **A finger can jump more than 127 pixels in one frame and the report does not hold them** (0.190.259, and the page showed it to the owner:
+  // *«the idea is to use the panel as a mouse»*): a HID report carries −127 to 127, and what the system does is **split the movement into
+  // as many reports as needed** (`bt::move_for_a_page`, which is the one that knows) instead of refusing it, because a refused movement is a finger
+  // that drags and a pointer that stops halfway. The page does not have to know anything about the sign of a byte (docs/30, docs/50).
   lua_pushboolean(L, g_bt_ops.move(dx, dy) ? 1 : 0);
   return 1;
 }
 
-// **`bt.click([<button>])`**: `left` per defecte, i `right` o `middle`. Prem, espera el que un dit hi posa i deixa anar: un botó premut
-// per sempre és el que l'altre cap veu si no es deixa anar (docs/30, docs/50).
+// **`bt.click([<button>])`**: `left` by default, and `right` or `middle`. It presses, waits what a finger puts there and lets go: a button pressed
+// forever is what the other end sees if it is not released (docs/30, docs/50).
 int l_bt_click(lua_State* L) {
   if (g_bt_ops.click == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no mouse");
   const char* button = luaL_optstring(L, 1, "left");
@@ -16415,9 +16589,9 @@ int l_bt_click(lua_State* L) {
   return 1;
 }
 
-// **`cfg.loglevel([<word>])`: quantes línies vol veure una persona** (0.190.89, l'amo: *«Afegeix "Log level" a Settings->System Amb els
-// nivells de log, per defecte Debug (com la comanda log)»*). With no argument it answers the word the ring obeys; with one it writes it and
-// answers what stands, like `cfg.keyboard`. Una paraula que no és cap de les quatre es refusa amb `E_INVAL` i no canvia res (docs/30, docs/50).
+// **`cfg.loglevel([<word>])`: how many lines a person wants to see** (0.190.89, the owner: *«Add "Log level" to Settings->System With the
+// log levels, by default Debug (like the log command)»*). With no argument it answers the word the ring obeys; with one it writes it and
+// answers what stands, like `cfg.keyboard`. A word that is not one of the four is refused with `E_INVAL` and changes nothing (docs/30, docs/50).
 int l_cfg_loglevel(lua_State* L) {
   if (g_cfg_ops.log_level == nullptr || g_cfg_ops.set_log_level == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no level for the log");
@@ -16432,10 +16606,10 @@ int l_cfg_loglevel(lua_State* L) {
   return 1;
 }
 
-// **`cfg.backlight([on])` i `cfg.backlight_level([v])`**: la llum del vidre (0.190.106, l'amo: *«Afegeix a Settings->System un toggle amb "Use
-// backlight" i un selector desplegable amb tots els valors possibles del backlight»*). Sense argument contesten el que hi ha; amb un, ho
-// escriuen i contesten el que queda, com la resta de ports. El nivell es tanca entre u i el sostre de la llum de la placa, perquè una llum
-// encesa a zero és una llum apagada i per a això ja hi ha el commutador (docs/30, docs/50).
+// **`cfg.backlight([on])` and `cfg.backlight_level([v])`**: the light of the screen (0.190.106, the owner: *«Add to Settings->System a toggle with "Use
+// backlight" and a drop-down selector with all the possible values of the backlight»*). With no argument they answer what is there; with one, they
+// write it and answer what stands, like the rest of the doors. The level is closed between one and the ceiling of the board's light, because a light
+// turned on at zero is a light that is off and there is already the switch for that (docs/30, docs/50).
 int l_cfg_backlight(lua_State* L) {
   if (g_cfg_ops.backlight == nullptr || g_cfg_ops.set_backlight == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no light for the glass");
@@ -16460,9 +16634,9 @@ int l_cfg_backlight_level(lua_State* L) {
   return 1;
 }
 
-// **`cfg.software_button([on])`**: el botó de sota el vidre (0.190.110, l'amo: *«Afegeix a Settings->Input un Toggle per habilitar-lo o
-// deshabilitar-lo "Use software button"»*). Sense argument contesta el que hi ha; amb un, ho escriu i el sistema deixa de fer-ne una tecla —o
-// torna a fer-ne— al torn següent, perquè qui la llegeix és el tàctil i no una còpia (docs/30, docs/50).
+  // **The state is said with the setting and not with the lamp**: a board that lights up because somebody set a value has not yet
+  // proved that the lamp works, and the answer to the write is what stands in the store (docs/30, docs/50).
+
 int l_cfg_software_button(lua_State* L) {
   if (g_cfg_ops.software_button == nullptr || g_cfg_ops.set_software_button == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no button under the glass");
@@ -16472,9 +16646,9 @@ int l_cfg_software_button(lua_State* L) {
   return 1;
 }
 
-// **`cfg.dim_when_idle([on])`**: the light that goes out when nobody looks (0.190.118, l'amo: *«Aquest en 1 minut que no es toqui l apantalla el
-// backlight s'apaga i es torna a encendre quan toquen el panell»*). Sense argument contesta el que hi ha; amb un, ho escriu, i el minut i el
-// tornar a encendre són del nucli i no de la pàgina (docs/30, docs/50).
+// **`cfg.dim_when_idle([on])`**: the light that goes out when nobody looks (0.190.118, the owner: *«This one, after 1 minute without touching it, the
+// backlight goes out and comes back on when they touch the panel»*). With no argument it answers what is there; with one, it writes it, and the minute and
+// coming back on are the kernel's and not the page's (docs/30, docs/50).
 int l_cfg_dim_when_idle(lua_State* L) {
   if (g_cfg_ops.dim_when_idle == nullptr || g_cfg_ops.set_dim_when_idle == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no light for the glass");
@@ -16484,9 +16658,9 @@ int l_cfg_dim_when_idle(lua_State* L) {
   return 1;
 }
 
-// **`cfg.breathe_while_charging([on])`**: el vidre que respira amb el cable posat (0.190.162, l'amo: *«Si el T5S3 està carregant batería vull el
-// efecte "breathe" al backight fins que deixa de carregar»*). Sense argument contesta el que hi ha; amb un, ho escriu, i el respir i l'aturar-se
-// són del nucli —el carregador és qui diu si hi ha corrent— i no de la pàgina (docs/30, docs/50).
+// **`cfg.breathe_while_charging([on])`**: the screen that breathes with the cable in (0.190.162, the owner: *«If the T5S3 is charging the battery I want the
+// "breathe" effect on the backlight until it stops charging»*). With no argument it answers what is there; with one, it writes it, and the breath and the stopping
+// are the kernel's —the charger is the one that says whether there is current— and not the page's (docs/30, docs/50).
 int l_cfg_breathe_while_charging(lua_State* L) {
   if (g_cfg_ops.breathe_while_charging == nullptr || g_cfg_ops.set_breathe_while_charging == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no light for the glass");
@@ -16496,9 +16670,9 @@ int l_cfg_breathe_while_charging(lua_State* L) {
   return 1;
 }
 
-// **`cfg.announce_charge([on])`**: la foto del cable (0.190.165, l'amo: *«un toggle a Settings->System "Announce charge" (per defecte true) que
-// mostrarà l' splash de "charging" quan es detecti que s'endolla»*). Sense argument contesta el que hi ha; amb un, ho escriu, i el flanc i la
-// imatge són del nucli i no de la pàgina (docs/30, docs/50).
+// **`cfg.announce_charge([on])`**: the photograph of the cable (0.190.165, the owner: *«a toggle in Settings->System "Announce charge" (true by default) that
+// will show the "charging" splash when it detects that the cable goes in»*). With no argument it answers what is there; with one, it writes it, and the edge and the
+// picture are the kernel's and not the page's (docs/30, docs/50).
 int l_cfg_announce_charge(lua_State* L) {
   if (g_cfg_ops.announce_charge == nullptr || g_cfg_ops.set_announce_charge == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no picture of the charge");
@@ -16508,10 +16682,10 @@ int l_cfg_announce_charge(lua_State* L) {
   return 1;
 }
 
-// **`cfg.touch_adaptive([on])`**: el règim dels escombrats del vidre (0.190.107, l'amo: *«afegeix a Settings->Input un toggle que posi
-// "Adaptative touch scan", aquesta opciò activa o desactiva el comportament del panell de baixar la sensibilitat i pujar-la quan hi ha dit.
-// Deixant el panell a máxima velocitat mentre estigui el dispositiu despert»*). Sense argument contesta el que hi ha; amb un, ho escriu i ho
-// aplica al vidre a l'instant, perquè el commutador es vegi al dit i no al proper boot (docs/30, docs/50).
+// **`cfg.touch_adaptive([on])`**: the regime of the scans of the screen (0.190.107, the owner: *«add to Settings->Input a toggle that puts
+// "Adaptative touch scan", this option turns on or off the panel's behaviour of lowering the sensitivity and raising it when there is a finger.
+// Leaving the panel at maximum speed while the device is awake»*). With no argument it answers what is there; with one, it writes it and
+// applies it to the screen at once, so the switch is seen by the finger and not at the next boot (docs/30, docs/50).
 int l_cfg_touch_adaptive(lua_State* L) {
   if (g_cfg_ops.touch_adaptive == nullptr || g_cfg_ops.set_touch_adaptive == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no scan of the glass");
@@ -16535,7 +16709,7 @@ int l_cfg_lock_after(lua_State* L) {
   return 1;
 }
 
-// **`cfg.freq([<mhz>, <on>])`: les velocitats del processador** (0.189.107, l'amo: *«[X] Frequency scaling allowed:
+// **`cfg.freq([<mhz>, <on>])`: the speeds of the processor** (0.189.107, the owner: *«[X] Frequency scaling allowed:
 // [X] 80Mhz [X] 160Mhz [X] 240Mhz»*). With no argument it answers **the list of the steps the policy may use**, in
 // ascending order; with a step and a boolean it turns that one on or off and answers the list it has now —which is the
 // door's rule of every other setting: what it answers is what stands, and a step that would leave the board with none is
@@ -16563,7 +16737,7 @@ int l_cfg_freq(lua_State* L) {
   return 1;
 }
 
-// **Les llistes d'un desplegable**: the keyboards this build carries and the pictures of the boot the disk has, as arrays of
+// **The lists of a drop-down**: the keyboards this build carries and the pictures of the boot the disk has, as arrays of
 // words, so a page that offers a choice offers the ones that exist (docs/30).
 int push_cfg_words(lua_State* L, uint8_t (*list)(const char**, uint8_t)) {
   if (list == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no list like that");
@@ -16610,24 +16784,24 @@ void open_shell_library(lua_State* L) {
 
 // Nothing here reaches the outside world: no files, no C modules, no way to load
 // a precompiled chunk (docs/20).
-// **La porta dels tres tocs viu amb el seu lector i no amb el `admin`** (0.190.254): es declara aquí perquè la taula de `touch` —que
-// es fa en aquesta funció— la crida abans que el cos sigui escrit més avall, i una funció que es declara després del seu lector no
-// existeix per a ell.
+// **The door of the three taps lives with its reader and not with `admin`** (0.190.254): it is declared here because the table of `touch` —which
+// is made in this function— calls it before the body is written further down, and a function declared after its reader does not
+// exist for it.
 int l_touch_triple_tap_close(lua_State* L);
-// **I la del pessic, pel mateix motiu** (1.1.28): the table of `touch` is built before the body of its reader is written.
+// **And the one of the pinch, for the same reason** (1.1.28): the table of `touch` is built before the body of its reader is written.
 int l_touch_pinch_close(lua_State* L);
 
 // ---------------------------------------------------------------------------
-// hand: la lletra escrita a mà i els seus dos models (0.192.71)
+// hand: the letter written by hand and its two models (0.192.71)
 // ---------------------------------------------------------------------------
 
 namespace {
 
-// **Un punt d'un traç**, com l'escriu una pàgina: `{x = , y = }` o `{x, y}` —the two ways are the two things an app naturally
+// **A point of a stroke**, the way a page writes it: `{x = , y = }` or `{x, y}` —the two ways are the two things an app naturally
 // writes, and a reader that only takes one of them would make every app learn the other one the hard way— (docs/30).
 bool read_a_point(lua_State* L, int index, ink::Point& out) {
-  // **L'índex es fa absolut abans de tocar la pila**: the fields of the point are read by pushing them, i un índex relatiu deixa
-  // de mirar la taula en el moment que hi ha una cosa a sobre —el parany de tota lectura de taules que demana dos camps— (docs/30).
+  // **The index is made absolute before touching the stack**: the fields of the point are read by pushing them, and a relative index stops
+  // looking at the table the moment there is something on top of it —the trap of every table read that asks for two fields— (docs/30).
   if (index < 0 && index > LUA_REGISTRYINDEX) index = lua_gettop(L) + index + 1;
   if (!lua_istable(L, index)) return false;
   lua_getfield(L, index, "x");
@@ -16657,8 +16831,8 @@ bool looks_like_a_point(lua_State* L, int index) {
   return read_a_point(L, index, p);
 }
 
-// **Els traços, tal com els dona l'app, al glif del sistema**: one stroke (`{{x,y},…}`) or a list of them (`{{{x,y},…},…}`), which
-// is the difference between an `o` and a `t`. Answers how many points went in, i zero vol dir que allò no era cap dibuix.
+// **The strokes, as the app gives them, to the system's glyph**: one stroke (`{{x,y},…}`) or a list of them (`{{{x,y},…},…}`), which
+// is the difference between an `o` and a `t`. Answers how many points went in, and zero means that was not a drawing.
 uint16_t read_the_strokes(lua_State* L, int index, ink::Glyph& g) {
   g.clear();
   if (!lua_istable(L, index)) return 0;
@@ -16716,7 +16890,7 @@ bool read_the_zone(lua_State* L, int index, uint8_t& zone, const char** error) {
 }  // namespace
 
 // **`hand.caps()`**: what this model is —the grid it was drawn on, how many examples fit and the three numbers of the decision—
-// i els noms de les zones, que és el que una pàgina necessita per ensenyar-les (docs/30, docs/90).
+// and the names of the zones, which is what a page needs to show them (docs/30, docs/90).
 int l_hand_caps(lua_State* L) {
   if (g_hand_ops.available == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no hand model");
   lua_createtable(L, 0, 10);
@@ -16734,12 +16908,12 @@ int l_hand_caps(lua_State* L) {
   lua_setfield(L, -2, "margin");
   lua_pushinteger(L, static_cast<lua_Integer>(ink::kCandidates));
   lua_setfield(L, -2, "candidates");
-  // **Quantes mostres hi caben** (0.192.86): a full model answers "no" to every new drawing, i una pàgina que no ho pot dir no
-  // pot avisar ningú de res (docs/30, docs/75).
+  // **How many samples fit** (0.192.86): a full model answers "no" to every new drawing, and a page that cannot say it
+  // cannot warn anybody of anything (docs/30, docs/75).
   lua_pushinteger(L, static_cast<lua_Integer>((g_hand_ops.capacity != nullptr) ? g_hand_ops.capacity() : 0));
   lua_setfield(L, -2, "capacity");
-  // **L'alçada de la zona on es dibuixa a la banda** (12/12): el paper del trainer ha de fer la mateixa, perquè el lloc i la mida del
-  // dibuix es compten en vuitens d'ella (docs/30, docs/90).
+  // **The height of the zone where the band is drawn** (12/12): the paper of the trainer has to be the same, because the place and the size of the
+  // drawing are counted in eighths of it (docs/30, docs/90).
   lua_pushinteger(L, static_cast<lua_Integer>((g_hand_ops.zone_height != nullptr) ? g_hand_ops.zone_height() : 0));
   lua_setfield(L, -2, "zone_h");
   const uint8_t zones = (g_hand_ops.zones != nullptr) ? g_hand_ops.zones() : 0;
@@ -16752,13 +16926,13 @@ int l_hand_caps(lua_State* L) {
   return 1;
 }
 
-// **El camp on la persona dibuixa, si l'app el diu** (0.195.0): dos números opcionals al final de `hand.grid`, `hand.add` i
-// `hand.guess` —l'amplada i l'alçada del paper—, i el que fan és que la quadrícula sàpiga **on** cau el dibuix i **quant n'ocupa**.
-// Sense ells tot segueix com abans: no hi ha lloc ni mida a comparar (docs/30, docs/90).
+// **The field where the person draws, if the app says it** (0.195.0): two optional numbers at the end of `hand.grid`, `hand.add` and
+// `hand.guess` —the width and the height of the paper—, and what they do is make the grid know **where** the drawing falls and **how much of it it takes**.
+// Without them everything stays as before: there is no place and no size to compare (docs/30, docs/90).
 void read_the_field(lua_State* L, int first, ink::Field& where) {
-  // **Dos números són el camp des de zero, i quatre són el camp amb el seu origen**: the page of the trainer draws at the corner of
-  // its paper and the band draws its zones somewhere else on the glass, o sigui que les dues formes existeixen i la curta és la que
-  // una app escriu normalment (docs/30, docs/90).
+  // **Two numbers are the field from zero, and four are the field with its origin**: the page of the trainer draws at the corner of
+  // its paper and the band draws its zones somewhere else on the screen, so both shapes exist and the short one is the one
+  // an app normally writes (docs/30, docs/90).
   const bool with_origin = lua_isnumber(L, first + 2) && lua_isnumber(L, first + 3);
   const int offset = with_origin ? 2 : 0;
   if (with_origin) {
@@ -16775,9 +16949,9 @@ void read_the_field(lua_State* L, int first, ink::Field& where) {
   }
 }
 
-// **`hand.grid(strokes [, w, h])`**: el dibuix posat a la quadrícula, dit com una cadena d'una xifra per cel·la (0, 1 o 2) i els
-// números que la quadrícula no pot dir de les cel·les. És el que l'app d'entrenament ensenya a la persona: el que el model veu i no
-// el que ella creu que ha dibuixat (docs/30, docs/90).
+// **`hand.grid(strokes [, w, h])`**: the drawing placed on the grid, said as a string of one digit per cell (0, 1 or 2) and the
+// numbers the grid cannot say of the cells. It is what the training app shows the person: what the model sees and not
+// what she believes she has drawn (docs/30, docs/90).
 int l_hand_grid(lua_State* L) {
   if (g_hand_ops.glyph == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no hand model");
   ink::Glyph* glyph = g_hand_ops.glyph();
@@ -16798,7 +16972,7 @@ int l_hand_grid(lua_State* L) {
   lua_setfield(L, -2, "aspect");
   lua_pushinteger(L, static_cast<lua_Integer>(grid.inked()));
   lua_setfield(L, -2, "inked");
-  // **On i quant, quan hi ha camp**: el que l'app pot ensenyar a la persona perquè vegi per què el model dubta (0.195.0).
+  // **Where and how much, when there is a field**: what the app can show the person so they see why the model doubts (0.195.0).
   if (grid.size != ink::kWhereUnknown) {
     lua_pushinteger(L, static_cast<lua_Integer>(grid.at_x));
     lua_setfield(L, -2, "at_x");
@@ -16810,9 +16984,9 @@ int l_hand_grid(lua_State* L) {
   return 1;
 }
 
-// **`hand.add(zone, text, strokes)`**: una mostra nova, amb la lletra que la persona ha dit (un caràcter, que aquest sistema
-// escriu d'un byte) i el dibuix que acaba de fer. Fals vol dir que ja hi era o que el bloc és ple, i cap de les dues coses és una
-// fallada (docs/30, docs/90).
+// **`hand.add(zone, text, strokes)`**: a new sample, with the letter the person said (one character, which this system
+// writes in one byte) and the drawing they have just made. False means it was already there or the block is full, and neither of the two is
+// a fault (docs/30, docs/90).
 int l_hand_add(lua_State* L) {
   if (g_hand_ops.add == nullptr || g_hand_ops.glyph == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build has no hand model");
@@ -16831,9 +17005,9 @@ int l_hand_add(lua_State* L) {
   return 1;
 }
 
-// **`hand.guess(zone, strokes)`**: quina lletra és, amb la distància del seu exemple més a prop, si es pot escriure sense
-// preguntar i **els tres candidats** —que és el que la banda ensenya quan dubta, i el que fa que un toc sobre un d'ells sigui una
-// mostra nova (docs/30, docs/90).
+// **`hand.guess(zone, strokes)`**: which letter it is, with the distance of its nearest example, whether it can be written without
+// asking and **the three candidates** —which is what the band shows when it doubts, and what makes a tap on one of them a
+// new sample (docs/30, docs/90).
 int l_hand_guess(lua_State* L) {
   if (g_hand_ops.guess == nullptr || g_hand_ops.glyph == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build has no hand model");
@@ -16870,8 +17044,8 @@ int l_hand_guess(lua_State* L) {
   return 1;
 }
 
-// **`hand.count(zone, text)`**: quantes vegades l'app ha ensenyat aquell caràcter, que és el que fa que una pàgina pugui dir
-// «`e`: 2 de 5» i saber quan ha acabat (docs/30).
+// **`hand.count(zone, text)`**: how many times the app has taught that character, which is what lets a page say
+// «`e`: 2 of 5» and know when it has finished (docs/30).
 int l_hand_count(lua_State* L) {
   if (g_hand_ops.examples_of == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no hand model");
   uint8_t zone = 0;
@@ -16885,8 +17059,8 @@ int l_hand_count(lua_State* L) {
   return 1;
 }
 
-// **`hand.save(zone)` / `hand.load(zone)` / `hand.forget(zone)`**: el fitxer de `/data/handwrite` i la memòria del model. `load`
-// torna quantes mostres ha trobat (zero no és una fallada: vol dir que encara no hi ha model) (docs/30, docs/70).
+// **`hand.save(zone)` / `hand.load(zone)` / `hand.forget(zone)`**: the file of `/data/handwrite` and the memory of the model. `load`
+// answers how many samples it found (zero is not a fault: it means there is no model yet) (docs/30, docs/70).
 int l_hand_save(lua_State* L) {
   if (g_hand_ops.save == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no hand model");
   uint8_t zone = 0;
@@ -16909,7 +17083,7 @@ int l_hand_load(lua_State* L) {
   return 1;
 }
 
-// **`hand.forget(zone)` buida la zona, i `hand.forget(zone, 'a')` les d'un caràcter** (0.192.86): the page that trains a hand
+// **`hand.forget(zone)` empties the zone, and `hand.forget(zone, 'a')` the ones of one character** (0.192.86): the page that trains a hand
 // needs the second one —a sample drawn wrong is the only thing a person cannot take back—, i la primera ja hi era (docs/30).
 int l_hand_forget(lua_State* L) {
   if (g_hand_ops.forget == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this build has no hand model");
@@ -16931,7 +17105,7 @@ int l_hand_forget(lua_State* L) {
 }
 
 // ---------------------------------------------------------------------------
-// gps: el cel, i el que un receptor en diu (0.192.63)
+// gps: the sky, and what a receiver says about it (0.192.63)
 // ---------------------------------------------------------------------------
 
 // **`gps.caps()`**: what this board's receiver is —the name of the module, its bauds and whether the rail is on—, or
@@ -16954,9 +17128,9 @@ int l_gps_caps(lua_State* L) {
   return 1;
 }
 
-// **`gps.on()` / `gps.off()`**: el rail i el cable, i el que ja hi havia es llegeix a la crida següent (docs/30). **I des de la 1.0.18
-// són la clau del panell i no una porta de la pàgina**: el receptor és un killswitch, i una app que no és d'administrador només el pot
-// mirar —el que demana (`gps.info`, `gps.sky`) és el que el sistema li deixa segons la clau— (docs/30, docs/50).
+// **`gps.on()` / `gps.off()`**: the rail and the cable, and what was already there is read on the next call (docs/30). **And since 1.0.18
+// they are the key of the panel and not a door of the page**: the receiver is a killswitch, and an app that is not an administrator can only
+// look at it —what it asks for (`gps.info`, `gps.sky`) is what the system allows it according to the key— (docs/30, docs/50).
 int l_gps_on(lua_State* L) {
   if (g_gps_ops.on == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board does not look at the sky");
   if (!may_turn_the_killswitch(L)) return 2;
@@ -16972,11 +17146,11 @@ int l_gps_off(lua_State* L) {
   return 1;
 }
 
-// **`gps.info()`: tot el que el receptor diu, en una taula** (0.192.63, l'amo: *«Mostrar tota l'info que aquest MIA-M10Q GNSS ens
-// pugui donar»*): the position in degrees —and in degrees times ten million, which is what the receiver gave and what a page does
+// **`gps.info()`: everything the receiver says, in one table** (0.192.63, the owner: *«Show all the info that this MIA-M10Q GNSS can
+// give us»*): the position in degrees —and in degrees times ten million, which is what the receiver gave and what a page does
 // not have to lose to a float—, the height, the movement, the dilution, the time of the sky and the health of the wire. `fix` is
-// false when there is no position: **una taula amb zeros no és el mateix que no tenir posició**, i una pàgina que les confongui
-// ensenya el punt zero de l'Atlàntic (docs/30, docs/50).
+// false when there is no position: **a table with zeros is not the same as having no position**, and a page that confuses them
+// shows the zero point of the Atlantic (docs/30, docs/50).
 int l_gps_info(lua_State* L) {
   if (g_gps_ops.fix == nullptr) return push_nil_error(L, "E_UNSUPPORTED", "this board does not look at the sky");
   hal::GpsFix fix;
@@ -17000,7 +17174,7 @@ int l_gps_info(lua_State* L) {
   lua_setfield(L, -2, "geoid");
   lua_pushnumber(L, static_cast<lua_Number>(fix.speed_cm_s) / 100.0);
   lua_setfield(L, -2, "speed");
-  // **El rumb en dècimes de grau i la seva paraula**: 45,0° és un número i `NE` és el que una persona llegeix d'un cop (docs/30).
+  // **The course in tenths of a degree and its word**: 45.0° is a number and `NE` is what a person reads at a glance (docs/30).
   lua_pushnumber(L, static_cast<lua_Number>(fix.course_deg10) / 10.0);
   lua_setfield(L, -2, "course");
   static const char* const kPoints[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
@@ -17019,7 +17193,7 @@ int l_gps_info(lua_State* L) {
   lua_setfield(L, -2, "vdop");
   lua_pushnumber(L, static_cast<lua_Number>(fix.pdop_x10) / 10.0);
   lua_setfield(L, -2, "pdop");
-  // **L'hora del cel, que és UTC i no la de la persona**: la pàgina l'ha de poder ensenyar tal com arriba (docs/30, docs/60).
+  // **The time of the sky, which is UTC and not the person's**: the page has to be able to show it just as it arrives (docs/30, docs/60).
   lua_createtable(L, 0, 8);
   lua_pushboolean(L, fix.time.valid ? 1 : 0);
   lua_setfield(L, -2, "valid");
@@ -17044,8 +17218,8 @@ int l_gps_info(lua_State* L) {
   lua_setfield(L, -2, "bad_sentences");
   lua_pushboolean(L, (g_gps_ops.powered != nullptr && g_gps_ops.powered()) ? 1 : 0);
   lua_setfield(L, -2, "powered");
-  // **I el que el sistema ha cregut del cel**: quan va ser l'última vegada i quant es va moure el rellotge, que és el que diu si la
-  // sincronització ha fet res (docs/30, docs/60).
+  // **And what the system has believed of the sky**: when it was the last time and how much the clock moved, which is what says whether the
+  // synchronisation has done anything (docs/30, docs/60).
   if (g_gps_ops.last_sync != nullptr) {
     const int64_t ms = g_gps_ops.last_sync();
     if (ms >= 0) {
@@ -17058,8 +17232,8 @@ int l_gps_info(lua_State* L) {
   return 1;
 }
 
-// **`gps.sky()`: els satèl·lits de l'últim GSV**, amb l'elevació, l'azimut i la força de cada un, que és el que es dibuixa en un
-// mapa del cel (docs/30, docs/50).
+// **`gps.sky()`: the satellites of the last GSV**, with the elevation, the azimuth and the strength of each one, which is what is drawn on a
+// sky map (docs/30, docs/50).
 int l_gps_sky(lua_State* L) {
   if (g_gps_ops.satellites == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board does not look at the sky");
@@ -17106,11 +17280,11 @@ void seal_globals(lua_State* L) {
   lua_setglobal(L, "print");
 
   if (wants("sys")) {
-    // **The memory of a session, que és una porta de `sys` i no de `fs`** (1.0.0): `sys.session(key, bytes)` answers a block
-    // the kernel keeps for this app until the board goes off or the memory runs short, i el que fa que el bloc tingui
-    // `read`/`write`/`size` és aquesta metataula. Va néixer amb `fs` perquè va néixer el mateix dia que ell, i una app que demana
-    // `sys` i no `fs` —el llançador, que no toca cap fitxer i guarda la seva llista en un bloc de sessió— es trobava un userdata
-    // sense res a dins (docs/30, docs/75).
+    // **The memory of a session, which is a door of `sys` and not of `fs`** (1.0.0): `sys.session(key, bytes)` answers a block
+    // the kernel keeps for this app until the board goes off or the memory runs short, and what makes the block have
+    // `read`/`write`/`size` is this metatable. It was born with `fs` because it was born the same day as it, and an app that asks for
+    // `sys` and not `fs` —the launcher, which touches no file and keeps its list in a session block— found a userdata
+    // with nothing inside (docs/30, docs/75).
     open_session_library(L);
     // ---- a session of the shell (0.159.0, docs/30) ----
     //
@@ -17136,7 +17310,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "turn", l_sys_turn);
     set_function(L, "gc", l_sys_gc);
     set_function(L, "caps", l_sys_caps);
-    // **El nom d'aquesta placa** (1.1.0): el del teclat de Bluetooth, sense Bluetooth (docs/30, docs/47).
+    // **The name of this board** (1.1.0): the one of the Bluetooth keyboard, without Bluetooth (docs/30, docs/47).
     set_function(L, "name", l_sys_name);
     set_function(L, "delay", l_sys_delay);
     set_function(L, "shell", l_sys_shell);
@@ -17151,8 +17325,8 @@ void seal_globals(lua_State* L) {
   }
 
   if (wants("cfg")) {
-    // cfg: **els ajustos del sistema**, la mateixa porta que la comanda del prompt (0.189.106). Llegir és cridar-la sense
-    // argument i escriure és cridar-la amb el valor, i la resposta és sempre el que queda dempeus (docs/30, docs/70).
+    // cfg: **the settings of the system**, the same door as the command of the prompt (0.189.106). Reading is calling it with no
+    // argument and writing is calling it with the value, and the answer is always what stands (docs/30, docs/70).
     lua_createtable(L, 0, 8);
     set_function(L, "keyboard", l_cfg_keyboard);
     set_function(L, "boot", l_cfg_boot);
@@ -17189,8 +17363,8 @@ void seal_globals(lua_State* L) {
   }
 
   if (wants("bt")) {
-    // **`bt`: el teclat de Bluetooth, que és una porta** (0.190.180). It is a table of its own and not a corner of `cfg` perquè no és un
-    // ajust: és una cosa que una pàgina fa —escriure en un altre aparell— i el commutador que l'encén viu a `cfg.bt`, que és on viuen tots
+    // **`bt`: the Bluetooth keyboard, which is a door** (0.190.180). It is a table of its own and not a corner of `cfg` because it is not a
+    // setting: it is something a page does —writing to another device— and the switch that turns it on lives in `cfg.bt`, which is where all of them live
     // (docs/30, docs/50).
     lua_createtable(L, 0, 3);
     set_function(L, "available", l_bt_available);
@@ -17229,7 +17403,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "offset", l_time_offset);
     set_function(L, "epoch", l_time_epoch);
     set_function(L, "tz", l_time_tz);
-    // **L'hora d'estiu** (0.182.0): the setting the Time zone page ticks, kept in the store and applied to `time.date` (docs/30).
+    // **Summer time** (0.182.0): the setting the Time zone page ticks, kept in the store and applied to `time.date` (docs/30).
     set_function(L, "dst", l_time_dst);
     set_function(L, "leap", l_time_leap);
     set_function(L, "week", l_time_week);
@@ -17248,7 +17422,7 @@ void seal_globals(lua_State* L) {
   }
 
   if (wants("tick")) {
-    // **tick: el rellotge d'una app mentre la placa és desperta** (0.192.60): the same queue as the alarms and none of their
+    // **tick: the clock of an app while the board is awake** (0.192.60): the same queue as the alarms and none of their
     // promises —it never wakes the board, it is not written down, and by default it does not open a window— (docs/30, docs/60).
     lua_createtable(L, 0, 4);
     set_function(L, "every", l_tick_every);
@@ -17284,6 +17458,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "word", l_epub_word);
     set_function(L, "mark", l_epub_mark);
     set_function(L, "text_of", l_epub_text_of);
+    set_function(L, "garbled", l_epub_garbled);
     set_function(L, "chapter", l_epub_chapter);
     set_function(L, "read", l_epub_read);
     set_function(L, "picture", l_epub_picture);
@@ -17327,7 +17502,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "disconnect", l_net_disconnect);
     set_function(L, "status", l_net_status);
     set_function(L, "caps", l_net_caps);
-    // **On és la placa i amb quin senyal** (1.1.0): el que una camara publica quan l'mDNS no arriba (docs/30, docs/47).
+    // **Where the board is and with what signal** (1.1.0): what a camera publishes when mDNS does not arrive (docs/30, docs/47).
     set_function(L, "ip", l_net_ip);
     set_function(L, "rssi", l_net_rssi);
     lua_setglobal(L, "net");
@@ -17361,7 +17536,7 @@ void seal_globals(lua_State* L) {
   }
 
   if (wants("serial")) {
-    // **serial: el port de la placa cedit a qui el vol** (0.189.20): the wire that is the way in and can be a channel instead.
+    // **serial: the port of the board ceded to whoever wants it** (0.189.20): the wire that is the way in and can be a channel instead.
     // While it is ceded the system writes nothing to it and the app's own words still go there (docs/30, docs/50).
     lua_createtable(L, 0, 3);
     set_function(L, "claim", l_serial_claim);
@@ -17371,7 +17546,7 @@ void seal_globals(lua_State* L) {
   }
 
   if (wants("crypto")) {
-    // **crypto: l'aritmètica d'un secret** (0.190.258): the entropy, the derivation of a key, the seal of a block and the
+    // **crypto: the arithmetic of a secret** (0.190.258): the entropy, the derivation of a key, the seal of a block and the
     // open of one. Four calls, because a file of passwords needs exactly four things and everything else is the app's
     // (docs/30, docs/45).
     lua_createtable(L, 0, 6);
@@ -17379,14 +17554,14 @@ void seal_globals(lua_State* L) {
     set_function(L, "key", l_crypto_key);
     set_function(L, "seal", l_crypto_seal);
     set_function(L, "open", l_crypto_open);
-    // **La clau d'una URL** (1.1.0): `crypto.b64` i `crypto.unb64`, amb l'alfabet d'URL per defecte perquè el `+` i el `/` del
-    // base64 normal es trenquen a una query (docs/30, docs/47).
+    // **The key of a URL** (1.1.0): `crypto.b64` and `crypto.unb64`, with the URL alphabet by default because the `+` and the `/` of
+    // normal base64 break in a query (docs/30, docs/47).
     set_function(L, "b64", l_crypto_b64);
     set_function(L, "unb64", l_crypto_unb64);
     lua_setglobal(L, "crypto");
   }
 
-  // **La càmera** (1.1.0): només on hi ha el sensor, i amb els comandaments pel seu nom (docs/30, docs/47).
+  // **The camera** (1.1.0): only where the sensor is, and with the controls by their name (docs/30, docs/47).
   if (wants("camera") && g_camera_ops.available != nullptr && g_camera_ops.available()) {
     lua_newtable(L);
     set_function(L, "caps", l_camera_caps);
@@ -17400,8 +17575,8 @@ void seal_globals(lua_State* L) {
     lua_setglobal(L, "camera");
   }
 
-  // **El servei web** (1.1.0): el que aquest build pot escoltar. Sense la pila, la taula no hi és i `web.start` no existeix en
-  // lloc d'existir i dir que no (docs/30, docs/47).
+  // **The web service** (1.1.0): what this build can listen on. Without the stack the table is not there and `web.start` does not exist in
+  // place of existing and saying no (docs/30, docs/47).
   if (wants("web") && g_web_ops.available != nullptr && g_web_ops.available()) {
     lua_newtable(L);
     set_function(L, "start", l_web_start);
@@ -17414,7 +17589,7 @@ void seal_globals(lua_State* L) {
     lua_setglobal(L, "web");
   }
 
-  // **I l'anunci** (1.1.0): el nom d'aquesta placa a la xarxa local i els serveis que diu que té (docs/30, docs/47).
+  // **And the announcement** (1.1.0): the name of this board on the local network and the services it says it has (docs/30, docs/47).
   if (wants("mdns") && g_mdns_ops.available != nullptr && g_mdns_ops.available()) {
     lua_newtable(L);
     set_function(L, "start", l_mdns_start);
@@ -17438,8 +17613,8 @@ void seal_globals(lua_State* L) {
     lua_setglobal(L, "env");
   }
 
-  // **La ràdio que només escolta** (0.192.49): només on el xip hi és, o sigui que una placa sense LoRa no té cap taula `lora`
-  // i una app ho pot preguntar abans de dibuixar un espectre (docs/30, docs/50).
+  // **The radio that only listens** (0.192.49): only where the chip is, so a board without LoRa has no `lora` table
+  // and an app can ask before drawing a spectrum (docs/30, docs/50).
   if (wants("lora")) {
     lua_newtable(L);
     set_function(L, "caps", l_lora_caps);
@@ -17455,8 +17630,8 @@ void seal_globals(lua_State* L) {
     lua_setglobal(L, "lora");
   }
 
-  // **I la ràdio que envia so** (0.200.75): només hi és quan el dispositiu en porta, i llavors una app la troba i la resta de
-  // bandes no la troben pas (docs/30, docs/50, docs/80).
+  // **And the radio that sends sound** (0.200.75): it is only there when the device carries it, and then an app finds it and the rest of
+  // the boards do not find it at all (docs/30, docs/50, docs/80).
   if (wants("a2dp")) {
     lua_newtable(L);
     set_function(L, "available", l_a2dp_available);
@@ -17476,16 +17651,16 @@ void seal_globals(lua_State* L) {
     lua_setglobal(L, "a2dp");
   }
 
-  // **I la lletra escrita a mà** (0.192.71): la taula hi és quan el nucli ha instal·lat el servei, que és sempre —el model és
-  // del sistema i no d'una placa—, i si no hi fos les crides contestarien `E_UNSUPPORTED` en lloc de no existir (docs/30).
+  // **And the letter written by hand** (0.192.71): the table is there when the kernel has installed the service, which is always —the model is
+  // the system's and not a board's—, and if it were not there the calls would answer `E_UNSUPPORTED` instead of not existing (docs/30).
   if (wants("hand")) {
     lua_newtable(L);
     set_function(L, "caps", l_hand_caps);
     set_function(L, "grid", l_hand_grid);
     set_function(L, "add", l_hand_add);
     set_function(L, "guess", l_hand_guess);
-    // **`hand.count(zone, char)`** (1.1.69): the door existed and was never opened, o sigui que una pàgina d'entrenament no podia
-    // saber quantes mostres té una lletra i `hand.count` era nil. És el número que fa que la lliçó avance quan toca (docs/30).
+    // **`hand.count(zone, char)`** (1.1.69): the door existed and was never opened, so a training page could not
+    // know how many samples a letter has and `hand.count` was nil. It is the number that makes the lesson advance when it should (docs/30).
     set_function(L, "count", l_hand_count);
     set_function(L, "save", l_hand_save);
     set_function(L, "load", l_hand_load);
@@ -17493,8 +17668,8 @@ void seal_globals(lua_State* L) {
     lua_setglobal(L, "hand");
   }
 
-  // **I el cel, quan la placa el mira** (0.192.63): la taula només hi és amb un receptor, o sigui que una app que comprova
-  // `sys.caps().gps` i després crida `gps.on()` no es pot trobar mai una funció que contesta una mentida (docs/30).
+  // **And the sky, when the board looks at it** (0.192.63): the table is only there with a receiver, so an app that checks
+  // `sys.caps().gps` and then calls `gps.on()` can never find a function that answers a lie (docs/30).
   if (wants("gps")) {
     lua_newtable(L);
     set_function(L, "caps", l_gps_caps);
@@ -17514,9 +17689,9 @@ void seal_globals(lua_State* L) {
     set_function(L, "held", l_button_held);
     set_function(L, "info", l_button_info);
     set_function(L, "list", l_button_list);
-    // **Una tecla que no ha premut ningú** (0.200.5): pel mateix camí que la vora de la placa (docs/30).
+    // **A key nobody has pressed** (0.200.5): along the same path as the edge of the board (docs/30).
     set_function(L, "press", l_button_press);
-    // **La cua** (0.180.0): an app can be one of the listeners of the keys, or it can take them for itself (docs/30).
+    // **The queue** (0.180.0): an app can be one of the listeners of the keys, or it can take them for itself (docs/30).
     set_function(L, "subscribe", l_button_subscribe);
     set_function(L, "unsubscribe", l_button_unsubscribe);
     set_function(L, "handle", l_button_mode);
@@ -17532,13 +17707,13 @@ void seal_globals(lua_State* L) {
     set_function(L, "capture", l_touch_capture);
     set_function(L, "captured", l_touch_captured);
     set_function(L, "gesture", l_touch_gesture);
-    // **Un dit que no hi és** (0.200.5): el gest entra a la mateixa cua que els de debò (docs/30).
+    // **A finger that is not there** (0.200.5): the gesture goes into the same queue as the real ones (docs/30).
     set_function(L, "feed", l_touch_feed);
-    // **I de qui és el gest dels tres tocs** (0.190.254): un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del
-    // sistema que li tanca la partida. `touch.triple_tap_close(false)` els deixa a la cua de la pàgina i torna l'estat nou
+    // **And whose is the gesture of the three taps** (0.190.254): a game reads every tap, so the third one cannot be an order of the
+    // system that closes its game. `touch.triple_tap_close(false)` leaves them in the page's queue and answers the new state
     // (docs/30, docs/46).
     set_function(L, "triple_tap_close", l_touch_triple_tap_close);
-    // **I el pessic de tancar, que una pàgina que fa zoom vol per a ella** (1.1.28, docs/30).
+    // **And the closing pinch, which a page that zooms wants for itself** (1.1.28, docs/30).
     set_function(L, "pinch_close", l_touch_pinch_close);
     lua_setglobal(L, "touch");
   }
@@ -17557,13 +17732,13 @@ void seal_globals(lua_State* L) {
     set_function(L, "pixel", l_ui_pixel);
     set_function(L, "invert", l_ui_invert);
     set_function(L, "focus", l_ui_focus);
-    // **La pàgina mirada de fora** (0.200.5): el que hi ha al vidre, amb el tipus i la caixa de cada control (docs/30).
+    // **The page seen from outside** (0.200.5): what is on the screen, with the type and the box of every widget (docs/30).
     set_function(L, "tree", l_ui_tree);
     set_function(L, "present", l_ui_present);
     set_function(L, "forget_damage", l_ui_forget_damage);
-    // **I el present d'un arrencament, sobre la imatge que el manifest demana** (0.189.38, docs/30).
+    // **And the present of a boot, over the picture the manifest asks for** (0.189.38, docs/30).
     set_function(L, "present_over", l_ui_present_over);
-    // **I aguantar la pàgina perquè el vidre es quedi amb la imatge fins que sigui tota** (0.189.42, docs/30).
+    // **And holding the page so the screen keeps the picture until it is all there** (0.189.42, docs/30).
     set_function(L, "hold_page", l_ui_hold_page);
     set_function(L, "idle", l_ui_idle);
     set_function(L, "resize", l_ui_resize);
@@ -17571,7 +17746,7 @@ void seal_globals(lua_State* L) {
     set_function(L, "title", l_ui_title);
     set_function(L, "rotation", l_ui_rotation);
     set_function(L, "full_screen", l_ui_full_screen);
-    // **Les imatges dels moments** (0.183.0): `ui.splashes()` is the list and `ui.splash(word)` the picture (docs/30).
+    // **The pictures of the moments** (0.183.0): `ui.splashes()` is the list and `ui.splash(word)` the picture (docs/30).
     set_function(L, "splashes", l_ui_splashes);
     set_function(L, "splash", l_ui_splash);
     set_function(L, "canvas", l_ui_canvas);
@@ -17590,6 +17765,8 @@ void seal_globals(lua_State* L) {
     set_function(L, "grid_entry", l_ui_grid_entry);
     set_function(L, "textbox", l_ui_textbox);
   set_function(L, "map", l_ui_map);
+  // **The 3D view** (1.1.83): a control that paints a model of the disk with the turn, the camera and the inks the page says (docs/30).
+  set_function(L, "view3d", l_ui_view3d);
     set_function(L, "dialog", l_ui_dialog);
     set_function(L, "menu", l_ui_menu);
     set_function(L, "picker", l_ui_picker);
@@ -17615,13 +17792,13 @@ void seal_globals(lua_State* L) {
     set_function(L, "load_font", l_ui_load_font);
     set_function(L, "font", l_ui_font);
     lua_setglobal(L, "ui");
-    // **Els senyals cap als controls, en Lua i no en C++** (0.200.5): `ui.tap` i `ui.poke` are written on top of `ui.tree()`, que
-    // ja sap el que hi ha al vidre, i el que fan és cridar el `on_click` del control **des de dins de la VM de l'app**, que és
-    // exactament on el crida el dit. Fer-ho des d'una funció de C++ era tornar a entrar a la pila d'una app que estava suspesa
-    // a mig ganxo, i el que passava era una placa morta; unes línies de Lua no demanen res a la pila (docs/30).
+    // **The signals to the widgets, in Lua and not in C++** (0.200.5): `ui.tap` and `ui.poke` are written on top of `ui.tree()`, which
+    // already knows what is on the screen, and what they do is call the widget's `on_click` **from inside the app's VM**, which is
+    // exactly where the finger calls it. Doing it from a C++ function was re-entering the stack of an app that was suspended
+    // halfway through a hook, and what happened was a dead board; a few lines of Lua ask the stack for nothing (docs/30).
     //
-    // **El de més a sobre mana**: a point can be inside a row and inside the cell of it, i el que una persona prem és el que
-    // dibuixa a sobre, que és el darrer de l'arbre (docs/90).
+    // **The topmost one rules**: a point can be inside a row and inside the cell of it, and what a person presses is what is
+    // drawn on top, which is the last one in the tree (docs/90).
     static const char kSignals[] =
       "function ui.tap(x, y)\n"
       "  local best, area = nil, -1\n"
@@ -17650,9 +17827,9 @@ void seal_globals(lua_State* L) {
       "  end\n"
       "  return nil, \"a signal is 'click', 'press', 'release' or 'focus'\"\n"
       "end\n"
-        // **El dit que camina i el dial** (0.200.5): `ui.swipe` posa un `drag` a la cua del vidre i `ui.key` prem una tecla de la
-        // placa, que és el que una pàgina que només llegeix `touch.gesture()` o `on_button` necessita per moure's del cable. El
-        // punt on cau el dit és el mig de la pàgina, que és el que totes dues llegeixen només per saber si va ser un gest (docs/30).
+        // **The finger that walks and the dial** (0.200.5): `ui.swipe` puts a `drag` in the queue of the screen and `ui.key` presses a key of the
+        // board, which is what a page that only reads `touch.gesture()` or `on_button` needs to move off the cable. The
+        // point where the finger falls is the middle of the page, which is what both read only to know whether it was a gesture (docs/30).
       "function ui.swipe(dx, dy)\n"
       "  if (dx or 0) == 0 and (dy or 0) == 0 then return nil, 'a swipe walks somewhere' end\n"
       "  local caps = ui.caps()\n"
@@ -17694,8 +17871,8 @@ void seal_globals(lua_State* L) {
   }
 
   if (wants("sensors")) {
-    // **I els sensors, quan els tres àmbits ja existeixen** (0.190.158): `env`, `power` i `imu` són taules globals i les de cada
-    // magnitud s'hi pengen aquí, amb l'agregador `sensors` al costat (docs/30, docs/50).
+    // **And the sensors, when the three scopes already exist** (0.190.158): `env`, `power` and `imu` are global tables and the ones of each
+    // magnitude hang here, with the aggregator `sensors` next to them (docs/30, docs/50).
     install_sensors(L);
   }
 
@@ -17751,7 +17928,7 @@ void seal_globals(lua_State* L) {
     lua_createtable(L, 0, 3);
     lua_pushstring(L, g_boot.app_id);
     lua_setfield(L, -2, "id");
-    // **`app.args` hi és quan l'app té alguna cosa a llegir**: a file of the prompt, a session that comes back **or the switches a
+    // **`app.args` is there when the app has something to read**: a file of the prompt, a session that comes back **or the switches a
     // wish carried** (0.189.161) —the launcher's `app.run('appinfo', '-d battery')` arrives here with no path at all, and a table
     // that did not exist for it was a page that opened on the list instead of on the app that was asked for (docs/30, docs/40).
     if (g_boot.args_path != nullptr || g_boot.args_restore || (g_boot.args_flags != nullptr && g_boot.args_flags[0] != '\0')) {
@@ -17807,28 +17984,28 @@ void seal_globals(lua_State* L) {
   }
 }
 
-// **L'últim error, copiat** (0.189.162): the text the console gets, kept for the page the system paints when an app stops. The
+// **The last error, copied** (0.189.162): the text the console gets, kept for the page the system paints when an app stops. The
 // text is one and the errors are one at a time —the machine that said it is destroyed right after—, and it is cleared at every
 // start so a page of an error never shows the mistake of the app before (docs/30, docs/50).
 //
-// **I el text és demanat, no estàtic** (0.190.8, l'amo: *«has fet moltes parts estàtiques, llistes i limitacions enlloc d'usar
-// psram… VULL QUE LA MEMORIA SIGUI EL MÉS DINÀMICA POSSIBLE A TOT ARREU»*): the 512 bytes this was born with were 512 bytes of
+// **And the text is asked for, not static** (0.190.8, the owner: *«you have made many static parts, lists and limitations instead of using
+// psram… I WANT THE MEMORY TO BE AS DYNAMIC AS POSSIBLE EVERYWHERE»*): the 512 bytes this was born with were 512 bytes of
 // `dram0_0_seg` —the Paper said so with `overflowed by 128 bytes` when it was 640— and the buffer is now a block that is asked
 // for **the first time an app fails** and grows while a message and a traceback do not fit, in the extra memory when the board
-// has one and in the heap when it does not (`IExtraMemory::allocate`, docs/75). Between two errors the block is given back, o
-// sigui que una placa que no ha fallat no paga res (docs/30, docs/75).
+// has one and in the heap when it does not (`IExtraMemory::allocate`, docs/75). Between two errors the block is given back, so
+// a board that has not failed pays nothing (docs/30, docs/75).
 char* g_last_error = nullptr;
 size_t g_last_error_len = 0;
 size_t g_last_error_cap = 0;
 
-// **I el perquè sobreviu a l'intèrpret que el va dir** (0.200.34): the page of an error takes its copy before `stop()` —the kernel does,
-// and it has to—, però el text que el sistema guarda s'esborrava amb l'estat, o sigui que qui preguntava **després** (una ordre del
-// shell, un cas de la suite, la pàgina que es torna a mirar) rebia una cadena buida i el perquè d'una app morta només era al registre.
-// El bloc de dalt és de la memòria extra, que l'emulador torna a fer entre dues proves (0.192.93), i per això no es pot quedar: el que
-// es queda és una còpia al munt del C, que cap PAL no refà, i viu **d'una mort fins al començament de l'app següent** (docs/30, docs/75).
+// **And why it survives the interpreter that said it** (0.200.34): the page of an error takes its copy before `stop()` —the kernel does,
+// and it has to—, but the text the system kept was erased with the state, so whoever asked **afterwards** (an order of the
+// shell, a case of the suite, the page looked at again) received an empty string and the reason of a dead app was only in the log.
+// The block above is of the extra memory, which the emulator makes again between two tests (0.192.93), and that is why it cannot stay: what
+// stays is a copy in the C heap, which no PAL makes again, and it lives **from a death to the start of the next app** (docs/30, docs/75).
 char* g_error_kept = nullptr;
 
-// **El sostre d'un traceback** (0.190.8): a page of an error shows a dozen lines and the ones that matter are the first; a
+// **The ceiling of a traceback** (0.190.8): a page of an error shows a dozen lines and the ones that matter are the first; a
 // message that asks for more than this is cut, which is what a fixed buffer did to every message (docs/30, docs/50).
 const size_t kLastErrorCap = 2048;
 
@@ -17846,7 +18023,7 @@ bool room_for_the_error(size_t need) {
     g_last_error_cap = cap;
     return need + 1 <= g_last_error_cap;
   }
-  // **I la primera petició, cada cop més petita** (0.190.14): the error that matters most is the one that says the board has no memory,
+  // **And the first request, smaller each time** (0.190.14): the error that matters most is the one that says the board has no memory,
   // and that is exactly the moment when a hundred and twenty-eight bytes may be too many. Asking for half —down to thirty-two— is the
   // difference between a page that says nothing and a page that says the first line of the why (docs/30, docs/75).
   for (;;) {
@@ -17880,7 +18057,7 @@ void note_the_error(const char* text, size_t len) {
   g_last_error[g_last_error_len] = '\0';
 }
 
-// **I el bloc es torna quan l'app comença** (0.190.8): the page of an error asks for the text once, and a board that has not
+// **And the block goes back when the app starts** (0.190.8): the page of an error asks for the text once, and a board that has not
 // failed keeps no bytes for a buffer that says nothing (docs/30, docs/75).
 void forget_the_error() {
   g_last_error_len = 0;
@@ -17890,9 +18067,9 @@ void forget_the_error() {
   g_last_error_cap = 0;
 }
 
-// **La còpia que sobreviu a l'estat** (0.200.34): el bloc de la memòria extra és a punt de tornar-se amb l'intèrpret, i el perquè que
-// una persona llegeix al registre —i que un cas pregunta— és el mateix text, o sigui que es copia abans que desaparegui. Una còpia que
-// no cap no és una còpia a mitges: si el munt no en dona, es queda la que hi havia, que és el perquè d'una altra app i no aquest (docs/30).
+// **The copy that survives the state** (0.200.34): the block of the extra memory is about to be given back with the interpreter, and the reason that
+// a person reads in the log —and that a case asks for— is the same text, so it is copied before it disappears. A copy that
+// does not fit is not a half copy: if the heap does not give it, the one that was there stays, which is another app's reason and not this one (docs/30).
 void keep_the_error() {
   if (g_last_error == nullptr || g_last_error_len == 0) return;
   char* copy = static_cast<char*>(malloc(g_last_error_len + 1));
@@ -17902,7 +18079,7 @@ void keep_the_error() {
   g_error_kept = copy;
 }
 
-// **I la còpia marxa quan comença l'app següent** (0.200.34): the why of the app before is not the why of this one, and a block that
+// **And the copy leaves when the next app starts** (0.200.34): the why of the app before is not the why of this one, and a block that
 // nobody is going to read is a block that a board does not pay for (docs/30, docs/75).
 void drop_the_kept_error() {
   free(g_error_kept);
@@ -17917,10 +18094,10 @@ void print_error_value(lua_State* L, int idx) {
     const char* text = lua_tolstring(L, idx, &len);
     if (len > kErrorTextCap) len = kErrorTextCap;
     note_the_error(text, len);
-    // **«not enough memory» i prou no diu res** (0.200.77, vist a la placa): the sentence is Lua's own and it arrives from four very
+    // **«not enough memory» and that is it says nothing** (0.200.77, seen on the board): the sentence is Lua's own and it arrives from four very
     // different places —the arena of the app, the heap of the board, a single block that does not fit in one piece—, so the line
     // carries the three numbers that tell them apart. Without them the only way to find out was to guess (docs/20, docs/75).
-    // **El text és el de la llibreria i no s'inclou el seu capçal aquí** (docs/20): the sentence is written once, in `lstring.h`, and
+    // **The text is the library's and its header is not included here** (docs/20): the sentence is written once, in `lstring.h`, and
     // this is the same string. A copy is cheaper than a header that brings the whole garbage collector's internals to this file.
     static const char kNoMemory[] = "not enough memory";
     if (len == sizeof(kNoMemory) - 1 && strncmp(text, kNoMemory, len) == 0) {
@@ -18006,14 +18183,14 @@ void finish_task() {
 
 
 // ---------------------------------------------------------------------------
-// admin.LockScreen: el paquet d'un administrador (0.189.99)
+// admin.LockScreen: the package of an administrator (0.189.99)
 // ---------------------------------------------------------------------------
 
-// **`admin.LockScreen([on])`**: sense argument diu si la pantalla és bloquejada, amb un booleà la bloqueja o la deixa
-// anar, i sempre torna el que hi ha ara. És el paquet sencer d'aquesta versió: una app d'administrador —`admin` a `permissions`— al
-// manifest— i la porta que treu la barra del sistema i, amb ella, la targeta que en penja, que és l'única cosa d'aquest
-// vidre que pot tancar l'app de sota. **I no és el mateix que `ui.full_screen`**: aquella la desfà el sistema amb tres
-// tocs, i aquesta no, perquè una pantalla de bloqueig que es desbloqueja amb tres tocs a qualsevol lloc no és una porta
+// **`admin.LockScreen([on])`**: with no argument it says whether the screen is locked, with a boolean it locks it or lets it
+// go, and it always returns what is there now. It is the whole package of this version: an app of administrator —`admin` in `permissions`— in the
+// manifest— and the door that takes the system bar away and, with it, the card that hangs from it, which is the only thing of this
+// screen that can close the app underneath. **And it is not the same as `ui.full_screen`**: that one is undone by the system with three
+// taps, and this one is not, because a lock screen that unlocks with three taps anywhere is not a door
 // (docs/30, docs/46 D1).
 int l_admin_lock_screen(lua_State* L) {
   if (g_admin_ops.lock_screen == nullptr || g_admin_ops.is_locked == nullptr) {
@@ -18029,7 +18206,7 @@ int l_admin_lock_screen(lua_State* L) {
   return 1;
 }
 
-// **Els tres tocs del vidre, cedits a la pàgina que els demana** (0.189.101): `admin.triple_tap_close(false)` leaves the gesture
+// **The three taps of the screen, ceded to the page that asks for them** (0.189.101): `admin.triple_tap_close(false)` leaves the gesture
 // in the queue, so the page's `touch.gesture()` hands it a `triple` and the system closes nothing. The answer is the state
 // after the call —`true` when the three taps still close the app— and it is asked even when the page only wants to know
 // (docs/30, docs/46 D1).
@@ -18044,12 +18221,12 @@ int l_admin_triple_tap_close(lua_State* L) {
   return 1;
 }
 
-// **Els tres tocs, per a qualsevol pàgina que els vulgui** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake i
-// qualsevol joc que no el tingui desactivat»*). Fins avui aquesta porta només existia dins del paquet `admin` —el candau la va
-// demanar a la 0.189.101— i un joc no pot ser administrador per una cosa que és del seu dit: un joc que llegeix cada toc no pot
-// tenir el sistema tancant-li la partida al tercer, i donar-li `admin` sencer per això seria donar-li `uninstall` i el candau.
-// És el mateix gest, la mateixa resposta (`true` vol dir que els tres tocs tanquen encara) i la mateixa mà que els torna quan
-// l'app s'acaba (`ui::give_back_the_glass`), o sigui que cap pàgina no pot deixar la placa sense aquesta porta (docs/30, docs/46).
+// **The three taps, for any page that wants them** (0.190.254, the owner: *«Turn off the 3 taps on Tetris, Snake and
+// any game that does not have it turned off»*). Until today this door only existed inside the `admin` package —the lock asked for it
+// at 0.189.101— and a game cannot be an administrator for something that belongs to its finger: a game that reads every tap cannot
+// have the system closing its game on the third, and giving it the whole `admin` for that would be giving it `uninstall` and the lock.
+// It is the same gesture, the same answer (`true` means the three taps still close) and the same hand that gives them back when
+// the app ends (`ui::give_back_the_glass`), so no page can leave the board without this door (docs/30, docs/46).
 int l_touch_triple_tap_close(lua_State* L) {
   if (g_admin_ops.three_taps_close == nullptr || g_admin_ops.set_three_taps_close == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build has no three taps to give");
@@ -18061,12 +18238,12 @@ int l_touch_triple_tap_close(lua_State* L) {
   return 1;
 }
 
-// **El pessic de gran a petit, cedit a la pàgina que el demana** (1.1.28, l'amo: *«pots afegir dos gestos al mapa? pinch in i out,
-// per fer zoom in zoom out»*). Fins aquí el gest era només del sistema i volia dir «tanca l'app», o sigui que **una pàgina que fa
-// zoom amb el pessic no el rebia mai**: el mapa s'allunyava amb els quadres i es tancava amb els dits. Amb `touch.pinch_close(false)`
-// el gest queda a la cua i la pàgina el llegeix a `touch.gesture()` com un `pinch` amb el seu `spread`; la resposta és l'estat que
-// queda (`true` vol dir que el pessic encara tanca), i el vidre el torna quan l'app s'acaba (`ui::give_back_the_glass`) com els tres
-// tocs (docs/30, docs/50).
+// **The pinch from big to small, ceded to the page that asks for it** (1.1.28, the owner: *«can you add two gestures to the map? pinch in and out,
+// to do zoom in zoom out»*). Until here the gesture was only the system's and it meant «close the app», so **a page that zooms
+// with the pinch never received it**: the map zoomed out with the boxes and closed with the fingers. With `touch.pinch_close(false)`
+// the gesture stays in the queue and the page reads it in `touch.gesture()` as a `pinch` with its `spread`; the answer is the state that
+// stands (`true` means the pinch still closes), and the screen gets it back when the app ends (`ui::give_back_the_glass`) like the three
+// taps (docs/30, docs/50).
 int l_touch_pinch_close(lua_State* L) {
   if (g_admin_ops.pinch_closes == nullptr || g_admin_ops.set_pinch_close == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build has no pinch to give");
@@ -18078,12 +18255,12 @@ int l_touch_pinch_close(lua_State* L) {
   return 1;
 }
 
-// **`admin.uninstall(id)`: l'app marxa, i amb ella el que havia deixat al sistema** (0.189.157, l'amo: *«Permet
-// desinstalarla (esborrarla)»* i *«i que passa amb les alarmes que ha deixat l'app al sistema si es desinstala?»*). La
-// carpeta de l'app al seu disc, **les alarmes que havia armat** i la cau de sessions que havia escrit; els ajustos i la dada
-// de la persona es queden. Torna una taula amb el que ha deixat anar —«files», «bytes», «alarms», «cache_blocks» i
-// «cache_files»— perquè una pàgina pugui dir-ho, i `nil, error` quan no hi ha cap app amb aquell nom o quan és la pàgina
-// mateixa (docs/30, docs/40).
+// **`admin.uninstall(id)`: the app leaves, and with it what it had left in the system** (0.189.157, the owner: *«Allow
+// uninstalling it (erasing it)»* and *«and what happens to the alarms the app left in the system if it is uninstalled?»*). The
+// folder of the app on its disk, **the alarms it had armed** and the session cache it had written; the settings and the person's
+// data stay. It returns a table with what it has let go —«files», «bytes», «alarms», «cache_blocks» and
+// «cache_files»— so a page can say it, and `nil, error` when there is no app with that name or when it is the page
+// itself (docs/30, docs/40).
 int l_admin_uninstall(lua_State* L) {
   if (g_admin_ops.uninstall == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build cannot remove an app");
@@ -18100,8 +18277,8 @@ int l_admin_uninstall(lua_State* L) {
   lua_setfield(L, -2, "bytes");
   lua_pushinteger(L, static_cast<lua_Integer>(gone.alarms));
   lua_setfield(L, -2, "alarms");
-  // **Les dues meitats de la cau i no la seva suma** (0.189.164): a block of the memory and its file are one session, o sigui
-  // que el número sol deia el doble del que hi havia (docs/30, docs/75).
+  // **The two halves of the cache and not their sum** (0.189.164): a block of the memory and its file are one session, so
+  // the single number said twice what there was (docs/30, docs/75).
   lua_pushinteger(L, static_cast<lua_Integer>(gone.cache_blocks));
   lua_setfield(L, -2, "cache_blocks");
   lua_pushinteger(L, static_cast<lua_Integer>(gone.cache_files));
@@ -18109,10 +18286,10 @@ int l_admin_uninstall(lua_State* L) {
   return 1;
 }
 
-// **`admin.forget_cache(id)`: la caché d'una app, i només la caché** (0.189.157): els blocs de sessió d'aquella app, **de la
-// memòria i del disc**, que és la mateixa porta que `sessions destroy <id>` al prompt. L'app es queda, la seva dada es queda i
-// la persona la torna a obrir amb la caché freda. Torna «blocks», «files» i «bytes» —zero no és cap error: no hi havia res a
-// oblidar— (docs/30, docs/75).
+// **`admin.forget_cache(id)`: the cache of an app, and only the cache** (0.189.157): the session blocks of that app, **from the
+// memory and from the disk**, which is the same door as `sessions destroy <id>` at the prompt. The app stays, its data stays and
+// the person opens it again with a cold cache. It returns «blocks», «files» and «bytes» —zero is not an error: there was nothing to
+// forget— (docs/30, docs/75).
 int l_admin_forget_cache(lua_State* L) {
   if (g_admin_ops.forget_cache == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build keeps no cache");
@@ -18132,10 +18309,10 @@ int l_admin_forget_cache(lua_State* L) {
   return 1;
 }
 
-// **`admin.space_of(id, ground)`: el que una app ocupa fora de la seva carpeta** (0.189.160, l'amo: *«A l'app Aplication Info no
-// surt mai el tamany de caché, sempre diu 0B 0 files»*). `ground` és `"data"`, `"cfg"` o `"cache"` i la resposta és la mateixa
-// forma que la del prompt: fitxers, carpetes, bytes i blocs de memòria. Les carpetes de les apps les llegeix qualsevol app; les
-// dades, els ajustos i la cau són d'una app i el terreny dels fitxers les refusa a tothom més (docs/30, docs/70).
+// **`admin.space_of(id, ground)`: what an app takes outside its folder** (0.189.160, the owner: *«In the Aplication Info app the
+// cache size never comes out, it always says 0B 0 files»*). `ground` is `"data"`, `"cfg"` or `"cache"` and the answer is the same
+// shape as the prompt's: files, folders, bytes and memory blocks. Any app reads the folders of the apps; the
+// data, the settings and the cache belong to one app and the file ground refuses them to everybody else (docs/30, docs/70).
 int l_admin_space_of(lua_State* L) {
   if (g_admin_ops.space_of == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build cannot measure an app");
@@ -18158,19 +18335,19 @@ int l_admin_space_of(lua_State* L) {
   return 1;
 }
 
-// **`admin.install(id)`: el dipòsit, amb la cadena del sistema** (0.200.9, l'amo: *«La comanda repo està actualitzada i funciona
-// com l'app Moonlight? (el pas de la descarrega i instalació son comunes?)»*). La cadena —el llistat de l'API, les carpetes, les
-// captures que no són part de l'app, la carpeta de feina, el nom pres d'una vegada, el manifest i el `.old` que torna l'app de
-// abans si l'última passa falla— és la del nucli, i la botiga només l'espera: la crida torna una **promesa** que es desfà amb
-// `{files, folders, bytes}` o amb una taula d'error, exactament com una baixada. O sigui que no hi ha dues instal·lacions que es
-// puguin desdir (docs/30, docs/41).
+// **`admin.install(id)`: the repository, with the system's chain** (0.200.9, the owner: *«Is the repo command up to date and does it work
+// like the Moonlight app? (are the download and install steps common?)»*). The chain —the listing of the API, the folders, the
+// captures that are not part of the app, the working folder, the name taken once, the manifest and the `.old` that brings back the app of
+// before if the last step fails— is the kernel's, and the store only waits for it: the call returns a **promise** that is undone with
+// `{files, folders, bytes}` or with an error table, exactly like a download. So there are not two installations that can
+// contradict each other (docs/30, docs/41).
 int l_admin_install(lua_State* L) {
   if (g_admin_ops.install == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this build cannot install an app");
   }
   const char* id = luaL_checkstring(L, 1);
-  // **Una alhora**: the chain is a state of the kernel and a second one would walk over the first, o sigui que es diu i no
-  // s'espera (docs/30).
+  // **One at a time**: the chain is a state of the kernel and a second one would walk over the first, so it is said and not
+  // waited for (docs/30).
   lua_getfield(L, LUA_REGISTRYINDEX, kInstallKey);
   const bool busy = lua_isuserdata(L, -1);
   lua_pop(L, 1);
@@ -18178,15 +18355,15 @@ int l_admin_install(lua_State* L) {
   char why[128];
   why[0] = '\0';
   const int p = push_promise(L, 0);
-  // **La promesa es registra abans de començar** (0.200.9): a chain that dies on its very first download is answered from inside the
-  // call —`install_fetch` → `install_report` → `install_progress`—, o sigui que si la promesa no hi fos encara, la resposta cauria
-  // enlloc i la pàgina es quedaria esperant per sempre (docs/30, docs/41).
+  // **The promise is registered before starting** (0.200.9): a chain that dies on its very first download is answered from inside the
+  // call —`install_fetch` → `install_report` → `install_progress`—, so if the promise were not there yet, the answer would fall
+  // nowhere and the page would stay waiting forever (docs/30, docs/41).
   pending_add(L, p);
   lua_pushvalue(L, p);
   lua_setfield(L, LUA_REGISTRYINDEX, kInstallKey);
   if (!g_admin_ops.install(id, why, sizeof(why))) {
-    // **O no ha començat, o ha mort a la primera baixada**: in the second case `install_progress` has already answered it and taken
-    // it out of the registry, o sigui que aquí només es contesta el primer (docs/30).
+    // **Either it has not started, or it has died on the first download**: in the second case `install_progress` has already answered it and taken
+    // it out of the registry, so here only the first one is answered (docs/30).
     lua_getfield(L, LUA_REGISTRYINDEX, kInstallKey);
     const bool still_waiting = lua_isuserdata(L, -1);
     lua_pushnil(L);
@@ -18207,8 +18384,8 @@ int l_admin_install(lua_State* L) {
 // whole answer. The pack is registered here and not with `ui` because it is not a control and it is not a page's business
 // (docs/30, docs/40).
 void open_admin(lua_State* L) {
-  // **`admin` és un permís més** (1.0.0): the pack is a table of the machine like any other, o sigui que el que la fa
-  // existir és el mateix `asked_for` que les altres vint-i-nou i no una clau de si o no al manifest (docs/30, docs/40).
+  // **`admin` is one more permission** (1.0.0): the pack is a table of the machine like any other, so what makes it
+  // exist is the same `asked_for` as the other twenty-nine and not a yes-or-no key in the manifest (docs/30, docs/40).
   if (!asked_for("admin")) return;
   lua_createtable(L, 0, 4);
   set_function(L, "LockScreen", l_admin_lock_screen);
@@ -18229,7 +18406,7 @@ int open_everything(lua_State* L) {
   // **The metatable of a session of the shell** (0.159.0): its pipes are made with the session and its verbs live
   // here, so the handle of `sys.shell()` is an object with `stdin`, `stdout`, `stderr` and `close` (docs/30).
   open_shell_library(L);
-  // **I el paquet d'administrador, només si el manifest el va demanar**: the table is built here, before the globals are
+  // **And the administrator package, only if the manifest asked for it**: the table is built here, before the globals are
   // sealed, or it is not built at all (docs/30, docs/40).
   open_admin(L);
   seal_globals(L);
@@ -18262,7 +18439,7 @@ bool offers(const char* name) {
   if (strcmp(name, "a2dp") == 0) return g_a2dp_ops.available != nullptr;
   if (strcmp(name, "hand") == 0) return g_hand_ops.available != nullptr;
   if (strcmp(name, "gps") == 0) return g_gps_ops.caps != nullptr;
-  // **Les tres de la càmera** (1.1.0): les taules que només té la banda que porta la peça, i que una app demana al seu manifest
+  // **The three of the camera** (1.1.0): the tables that only the board carrying the part has, and that an app asks for in its manifest
   // (docs/40, docs/47).
   if (strcmp(name, "camera") == 0) return g_camera_ops.available != nullptr && g_camera_ops.available();
   if (strcmp(name, "web") == 0) return g_web_ops.available != nullptr && g_web_ops.available();
@@ -18388,7 +18565,7 @@ bool start(const Boot& boot, size_t limit_bytes) {
   // **Every machine starts with no ring** (0.179.7): the selector is off until a key of the board is used, and an app that
   // has just opened has not seen one (docs/30).
   g_ui_ring_shown = false;
-  // **I el lloc del focus no sobreviu a la pàgina** (0.179.81): the box it waits for is a control of an app that is not here.
+  // **And the place of the focus does not survive the page** (0.179.81): the box it waits for is a widget of an app that is not here.
   g_ui_focus_back_to_the_band = false;
   g_ui_touch_slot = -1;
   g_ui_touch_generation = 0;
@@ -18431,8 +18608,8 @@ void stop() {
   g_waiting_ref = LUA_NOREF;
   g_read_ref = LUA_NOREF;
   g_byte_ref = LUA_NOREF;
-  // **Una app que s'acaba surt de la cua dels botons** (0.180.0): the owner: *«si una app tanca de forma prematura, s'ha de
-  // desregistrar automàticament»*. Every road out of an app comes through here —its own end, an error, the three taps, the
+  // **An app that ends leaves the queue of the buttons** (0.180.0): the owner: *«if an app closes prematurely, it has to
+  // unregister itself automatically»*. Every road out of an app comes through here —its own end, an error, the three taps, the
   // system taking the page away— so this is the one place that has to remember it, with the handle the kernel gave back
   // (docs/30, docs/75).
   if (g_app_button_handle != 0 && g_button_ops.unsubscribe != nullptr) {
@@ -18462,7 +18639,7 @@ void stop() {
   // **And a machine that goes away leaves no ring for the next one** (0.179.7): the next app opens as the owner asked,
   // with the selector off until it sees a key (docs/30).
   g_ui_ring_shown = false;
-  // **I el lloc del focus no sobreviu a la pàgina** (0.179.81): the box it waits for is a control of an app that is going.
+  // **And the place of the focus does not survive the page** (0.179.81): the box it waits for is a widget of an app that is going.
   g_ui_focus_back_to_the_band = false;
   g_ui_touch_slot = -1;
   g_ui_touch_generation = 0;
@@ -18486,15 +18663,15 @@ void stop() {
   // **And the block of stops goes with it** (0.189.10): it is the page's scratch and not the system's, so an app that
   // ends gives it back and the next one asks for the size its own page needs (docs/75, docs/90).
   ui_stops_release();
-  // **La pàgina de l'error també** (0.192.93): the block of the last error is a block of the PAL that outlives the state, i un
-  // emulador que torna a fer les seves cases entre dues proves —o un run que canvia els sostres— el deixava apuntant a memòria que ja
-  // no és de ningú i `forget_the_error` el tornava a donar (un SIGSEGV a la suite de `test_luabind`, trobat fent aquesta feina). Es
-  // dona aquí, que és l'últim moment en què el bloc és viu i de qui el va demanar (docs/30, docs/75, docs/85).
+  // **The page of the error as well** (0.192.93): the block of the last error is a block of the PAL that outlives the state, and an
+  // emulator that makes its houses again between two tests —or a run that changes the ceilings— left it pointing at memory that no
+  // longer belongs to anybody and `forget_the_error` gave it back again (a SIGSEGV in the `test_luabind` suite, found doing this job). It is
+  // given here, which is the last moment the block is alive and belongs to whoever asked for it (docs/30, docs/75, docs/85).
   keep_the_error();
   forget_the_error();
   lua_close(g_state);
   g_state = nullptr;
-  // **I la llista de taules no sobreviu a la màquina** (1.0.0): the next app says its own, and a list left here would
+  // **And the list of tables does not survive the machine** (1.0.0): the next app says its own, and a list left here would
   // answer for an app that has not started (docs/40).
   g_the_app_asked = false;
   g_the_permissions[0] = '\0';
@@ -18503,7 +18680,7 @@ void stop() {
 
 bool running() { return g_state != nullptr; }
 
-// **L'últim error que el intèrpret ha dit** (0.189.162): the message and the traceback, kept for the page the system puts on the
+// **The last error that the interpreter has said** (0.189.162): the message and the traceback, kept for the page the system puts on the
 // glass when an app stops. The buffer is filled where the console gets the words (`print_error_value` and the traceback of a
 // task) so the page and the log never say two different things (docs/30, docs/50).
 const char* last_error_text() {
@@ -18656,16 +18833,16 @@ void feed_console(const char* data, size_t len) {
 
 bool exit_requested() { return g_exit_requested; }
 
-// **Si l'app del cable vol la línia** (1.1.20): `g_read_ref` és una `console.read()` esperant i `g_console_raw` és una app que rep les
-// tecles una a una; fora d'aquests dos casos l'app no llegeix el consola i una línia que se li doni es perd pel camí de
-// `finish_console_line` —el que deixava el port sense comandes mentre una càmera corria (docs/30, docs/50).
+// **Whether the app of the wire wants the line** (1.1.20): `g_read_ref` is a `console.read()` waiting and `g_console_raw` is an app that receives the
+// keys one by one; outside those two cases the app does not read the console and a line given to it is lost along the path of
+// `finish_console_line` —which is what left the port without commands while a camera was running (docs/30, docs/50).
 bool console_takes_lines() { return g_state != nullptr && (g_console_raw || g_read_ref != LUA_NOREF); }
 
 void clear_exit_request() { g_exit_requested = false; }
 
 const char* app_id() { return g_app_id; }
 
-// **I si l'app que hi ha és administradora** (0.190.257): the key of its manifest, read by `apps::read` before the machine
+// **And whether the app that is there is an administrator** (0.190.257): the key of its manifest, read by `apps::read` before the machine
 // was made. The filesystem asks it —an administrator holds the prompt's authority over the disk— and the page still gets
 // no call it did not have (docs/30, docs/70).
 // **Whether this app asked for `admin`** (1.0.0): the question the file system asks before it lets a page walk the whole
@@ -18731,15 +18908,15 @@ void set_splash_ops(const SplashOps& ops) { g_splash_ops = ops; }
 void set_admin_ops(const AdminOps& ops) { g_admin_ops = ops; }
 void set_book_ops(const BookOps& ops) { g_book_ops = ops; }
 
-// **I el pont és el mateix a totes les plaques** (0.190.183, l'amo: *«Deixa lua com està, simplement retorna que no es possible. L'API
-// hauría ser igual per tots, si no quina gracia té?»*). Fins aquí hi havia un `#if LUNOK_GLASS` al voltant de tot el pont de la pàgina —les
-// taules, les 61 funcions dels controls i el lector— i una placa sense vidre **no tenia** `ui`, `canvas`, `epub` ni `term`: una app que hi
-// preguntava rebia «això no existeix» en lloc de «aquesta placa no ho pot fer», que són dues respostes diferents i la primera és una mentida
-// sobre l'API. El codi ja estava escrit per contestar bé quan no hi ha vidre —`create_control` diu `this board has no display` i els camins
-// que no creen cap control miren el punter abans de cridar-lo—, o sigui que el guard només amagava la resposta (docs/30, docs/50).
+// **And the bridge is the same on every board** (0.190.183, the owner: *«Leave lua as it is, just return that it is not possible. The API
+// should be the same for all, otherwise what is the point?»*). Until here there was a `#if LUNOK_GLASS` around the whole bridge of the page —the
+// tables, the 61 functions of the widgets and the reader— and a board without a screen **did not have** `ui`, `canvas`, `epub` or `term`: an app that
+// asked there received «that does not exist» instead of «this board cannot do that», which are two different answers and the first one is a lie
+// about the API. The code was already written to answer well when there is no screen —`create_control` says `this board has no display` and the paths
+// that create no widget look at the pointer before calling it—, so the guard only hid the answer (docs/30, docs/50).
 //
-// **El que sí que s'atura és el maquinari**: `no_glass.cpp` respon els mateixos símbols del nucli que el vidre respon a la Paper, i allà no
-// hi ha res a pintar (docs/50).
+// **What does stop is the hardware**: `no_glass.cpp` answers the same symbols of the kernel that the screen answers on the Paper, and there
+// is nothing to draw (docs/50).
 
 // The answer of a sleep: `true` when the board came back. A board that went to a
 // deep sleep never gets here, because the app was closed before it went and the
@@ -18797,7 +18974,7 @@ void net_progress(bool up, const char* code, int32_t count) {
 // the board lent: the kernel hands the buffer back the moment this returns
 // (docs/75). A body is bytes and not necessarily text, so it goes in with its
 // length (docs/30).
-// **I la resposta, quan la cadena acaba** (0.200.9): the kernel says it here and the page gets it at its `await`, which is the same
+// **And the answer, when the chain ends** (0.200.9): the kernel says it here and the page gets it at its `await`, which is the same
 // road `http_progress` takes for a download. It is the kernel's half because the last download of the chain is the one that knows
 // that there is nothing left to ask for (docs/30, docs/41).
 void install_progress(bool ok, const char* why, uint32_t files, uint32_t folders, uint32_t bytes) {
@@ -18949,8 +19126,8 @@ void ui_draw_and_present(const char* mode);
 // box of one line, one row up or down in a box of several. The arithmetic is the kernel's —a letter is a code point and
 // a row is the one the glass shows, wrapped or not— and what is here is the field, the paint and the hook, the same
 // three things every other move of a control does (docs/30, docs/90, docs/92).
-// **`letters_only` és el cursor d'una lletra i no d'una fila** (0.182.1): the owner: *«el TextBox Multiline ha de fer el mateix que el
-// TextBox, recórrer la fila endavant i endarrera»*. A box of several lines used to walk its **rows**, and the two keys of the board
+// **`letters_only` is the cursor of a letter and not of a row** (0.182.1): the owner: *«the Multiline TextBox has to do the same as the
+// TextBox, walk the row forwards and backwards»*. A box of several lines used to walk its **rows**, and the two keys of the board
 // inside it are the line a person is writing, one letter at a time —the same arithmetic `textbox_caret` does for a box of one line,
 // which is pure text and needs no geometry— (docs/30, docs/90).
 bool ui_step_caret(lua_State* L, int objects, int index, int direction, bool letters_only) {
@@ -19042,9 +19219,9 @@ bool ui_step_value(lua_State* L, int objects, int index, int direction) {
     return false;
   }
   // **A control whose keys move a value is entered with the centre before its keys are its own** (0.117.0, and the
-  // owner asked for it with the slider in his hand): *«Al rebre el focus, els botons continuarán com sempre (canviant
-  // focus) s'ha de polsar el botó central per "entrar" al slider i llavors si escollir el valor amb els mateixos dos
-  // botons»*. A slider has no centre of its own —its value is the whole control— and that is the one shape this gate is
+  // owner asked for it with the slider in his hand): *«When it receives the focus, the buttons will keep working as always (changing
+  // focus); the centre button has to be pressed to "enter" the slider and then choose the value with the same two
+  // buttons»*. A slider has no centre of its own —its value is the whole widget— and that is the one shape this gate is
   // for: the menu, the card, the calendar, the grid and the list have a centre that means "choose", and taking that
   // away would be two changes in one (docs/30, docs/92).
   if (ui_enters_to_move(L, object) && !ui_field_bool(L, object, "editing", false)) {
@@ -19054,7 +19231,7 @@ bool ui_step_value(lua_State* L, int objects, int index, int direction) {
   // **The menu is the one control whose step is not an arithmetic on a number**: it walks a list of options and skips
   // the ones that are not on the card, so it answers on its own (docs/90).
   if (picker) {
-    // **Les dues tecles del dial caminen els valors i la pàgina segueix el triat** (0.189.102): a card of sixty values is one
+    // **The two keys of the dial walk the values and the page follows the chosen one** (0.189.102): a card of sixty values is one
     // stop of the dial and the band of ink walks the list, which is the same rule a calendar's days follow. At the first and
     // the last value the key goes back to the walk, so the page is never a dead end (docs/30, docs/90).
     lua_Integer total = 0;
@@ -19075,7 +19252,7 @@ bool ui_step_value(lua_State* L, int objects, int index, int direction) {
       if (lua_istable(L, -1)) {
         lua_pushinteger(L, next);
         lua_setfield(L, -2, "index");
-        // **La pàgina es torna a decidir**: the page the card was on was a page a finger turned, and the value that walked out
+        // **The page is decided again**: the page the card was on was a page a finger turned, and the value that walked out
         // of it brings the card with it (docs/90).
         lua_pushinteger(L, 0);
         lua_setfield(L, -2, "page");
@@ -19218,9 +19395,9 @@ bool ui_step_value(lua_State* L, int objects, int index, int direction) {
 
 // ---- the page a finger or a key turns, and the control that owns it (0.179.4) ----
 //
-// **The paginator is a part of the list and of the grid, not a control an app builds** (the owner: *«El Paginador ha
-// d'anar integrat amb les llistes o grids … s'ha de mostrar per si sol a la part d'abaix del control … i s'ha de
-// gestionar el swipe i també si el focus sobrepassa l'últim o el primer item visible per canviar de pàgina»*). The
+// **The paginator is a part of the list and of the grid, not a widget an app builds** (the owner: *«The Paginator has
+// to go integrated with the lists or grids … it has to be shown by itself at the bottom of the widget … and it has to
+// handle the swipe and also whether the focus goes past the last or the first visible item to change page»*). The
 // control paints it at its own foot, it counts its pages with the arithmetic it draws with (`list_page_of`,
 // `icon_grid_page_cell`) and it is the one that turns: the app hears `on_page(self, page)` and keeps no page of its own,
 // because a page kept twice is a paginator that says one number and rows that are another (docs/30, docs/90).
@@ -19263,8 +19440,8 @@ int16_t ui_list_of_the_stop(lua_State* L, int objects, int index) {
 // gesture of the control like any other—. It used to be the strip of the dots (0.186.3) and then the bottom third of the
 // box (0.186.4), and both were a guess about where a finger lands: the rule of 0.186.1 already says that **a contact that
 // has walked is a gesture and not a tap**, so a swipe over a row picks nothing and the list has nothing to protect. The
-// owner: *«pots fer que tot el control clami el swipe? si després es fa a la part del paginador continuarà sent dins del
-// control llista o grid, oi?»* (docs/30, docs/90).
+// owner: *«can you make the whole widget claim the swipe? if it is then done in the part of the paginator it will still be inside the
+// list or grid widget, right?»* (docs/30, docs/90).
 bool ui_turn_the_page_of_the_list(lua_State* L, int16_t list_slot, int8_t delta) {
   if (g_ui_ops.list_page_of == nullptr || g_ui_ops.canvas_caps == nullptr || delta == 0) return false;
   const int base = lua_gettop(L);
@@ -19310,7 +19487,7 @@ bool ui_turn_the_page_of_the_list(lua_State* L, int16_t list_slot, int8_t delta)
   if (next < 1) next = 1;
   if (next > last) next = last;
   const bool moved = next != page;
-  // **I la pàgina, dita** (0.188.2): which list, which page and how many it has, when it moves and when it is already at the
+  // **And the page, said** (0.188.2): which list, which page and how many it has, when it moves and when it is already at the
   // end —the third reason a swipe does nothing— (docs/30, docs/90).
   hal::logf(pal::kLogDebug, "UI", "list %d: page %d of %d%s\r\n", static_cast<int>(list_slot),
             static_cast<int>(next), static_cast<int>(last), moved ? "" : " (already there)");
@@ -19356,12 +19533,12 @@ bool ui_at_the_edge_of_the_list(const FocusTarget* targets, int count, int16_t l
 // the box's state, and an app that had to insert a letter in a callback could insert the wrong one at the wrong
 // place. `on_change(self, text)` arrives with the field already written, and 13 is the enter, which a box of one
 // line does not type: it tells the app with `on_enter(self)` and nothing changes (docs/30, docs/90).
-// **On escriu la banda** (0.179.45 i 0.179.46): the object the app named with `kb.target` and, when there is none or it is
+// **Where the band writes** (0.179.45 and 0.179.46): the object the app named with `kb.target` and, when there is none or it is
 // **not on the screen any more**, the **text box that has the focus**. Two faults of one shape: a page that does not say
 // `kb.target` —the clock's note is one, and the system brings the band up for a box a finger touches— and a page the system
 // made again, which leaves the registry pointing at a slot that went back to the table. In both the band typed **into
 // nothing at all**, with the band painted and no letter anywhere, which is what the owner had in the editor and in the
-// clock —*«el táctil tampoc funciona … el dial no escriu, però els tocs sobre les lletres tampoc»*—. The focus is the
+// clock —*«the touch does not work either … the dial does not write, but the taps on the letters do not either»*—. The focus is the
 // control the person is looking at and the one the block of the caret is on, so it is the honest second answer, and it is
 // said on the console because a box the band could not find is a fault of the page and not of the person (docs/30,
 // docs/90).
@@ -19377,7 +19554,7 @@ int keyboard_object(lua_State* L, bool say) {
     if (canvas_ready(L, lua_gettop(L))) return lua_gettop(L);
     lua_pop(L, 1);
   }
-  // **I quan l'app no n'ha nomenat cap, la caixa que ha pres el focus és la que escriu** (0.179.46): a box that a person
+  // **And when the app has not named one, the box that took the focus is the one that writes** (0.179.46): a box that a person
   // touches is focused and the system brings the band up for it, and an app that does not say `kb.target` —the clock's note
   // is one— is an app the band could not type into at all: the finger and the dial both, with the band painted and the
   // letter going nowhere. The focus is the control the person is looking at, so it is the answer when the app gave none
@@ -19396,7 +19573,7 @@ int keyboard_object(lua_State* L, bool say) {
     }
     lua_settop(L, base);
   }
-  // **I si no hi ha cap focus, la caixa de la pàgina quan n'hi ha una de sola** (0.179.63): the band takes the bottom of
+  // **And if there is no focus, the box of the page when there is only one** (0.179.63): the band takes the bottom of
   // the glass and the page is built again —`on_resize`—, so the box the system knew is a new object and the old one is
   // gone. An app that writes `kb.target` points it again (the editor does); the clock's note does not, and its page has
   // **one** text box: one box is no choice at all, so it is the answer. The band types into it and the block blinks in
@@ -19437,16 +19614,16 @@ bool ui_keyboard_has_target() {
   return any;
 }
 
-// **La tecla danya la fila del cursor i no el quadre sencer** (0.179.57): the owner: *«Fes que el refresc només afecti a la zona
-// on està el cursor, al proper refresc del multiline ja es veurá correctament. Al fer keystrokes nomeś has de modificar la part
-// del cursor»*. A box of several lines was marking **all of itself** for one letter —measured on the emulator, 13/11: `paint
+// **The key damages the row of the cursor and not the whole box** (0.179.57): the owner: *«Make the refresh only affect the area
+// where the cursor is; at the next refresh of the multiline it will already be seen correctly. When doing keystrokes you only have to modify the part
+// of the cursor»*. A box of several lines was marking **all of itself** for one letter —measured on the emulator, 13/11: `paint
 // 0,54 540x602 mode 1 du` for every key on the editor's page, and the reflow of a wrapped document under that `du` left the
 // ghost of the text below—. Here the box of the caret the last draw put down says where the letter goes, and the damage is
 // the rest of that row from the caret to the right edge: the line under the person's finger reads right and the rows below
 // keep what they had until the next draw of the whole box, which is the trade the owner asked for (docs/30, docs/50, docs/90).
 //
-// **I una caixa d'una línia són les dues cel·les de la lletra** (the owner: *«també observo que a cada tecla es redibuixa la caixa
-// sencera?? només s'hauría de redibuixar la part afectada (la nova lletra i el cursor, no?)»*). The caret the last draw put down
+// **And a box of one line is the two cells of the letter** (the owner: *«I also notice that at every key the whole box is redrawn
+// ?? only the affected part should be redrawn (the new letter and the cursor, no?)»*). The caret the last draw put down
 // is where the letter goes **and** where the block lands after it, so the box marked is the three cells from one before it to one
 // after —the cell a backspace takes away goes in the same window—: on the map's search, a key asked for the whole `346x40` of the
 // box and now asks for about forty pixels of its line (docs/30, docs/50, docs/90).
@@ -19471,7 +19648,7 @@ bool ui_invalidate_the_key(lua_State* L, int object, bool lines) {
           g_ui_ops.canvas_caps(canvas->slot, box_w, box_h, box_x, box_y) && caret_x < box_w && caret_y < box_h) {
         if (lines) {
           const uint16_t right = static_cast<uint16_t>(box_w - caret_x);
-          // **La fila del cursor i les dues del costat**: the row of the caret and the two a letter can reach —an enter puts
+          // **The row of the cursor and the two on the side**: the row of the caret and the two a letter can reach —an enter puts
           // the block on the row below and a backspace at the start of a row joins it to the one above—, so the band is from
           // one row up to one row down and never the whole box (docs/30, docs/90).
           const int32_t from = (static_cast<int32_t>(caret_y) > static_cast<int32_t>(caret_h))
@@ -19485,7 +19662,7 @@ bool ui_invalidate_the_key(lua_State* L, int object, bool lines) {
             return true;
           }
         } else {
-          // **El que hi ha darrere el cursor**: a box of one line has its own arithmetic, and the length of the text is the
+          // **What is behind the cursor**: a box of one line has its own arithmetic, and the length of the text is the
           // fact it needs —with nothing after the caret the letter takes no room from anyone— (docs/30, docs/90).
           int length = 0;
           {
@@ -19502,15 +19679,15 @@ bool ui_invalidate_the_key(lua_State* L, int object, bool lines) {
             lua_settop(L, mark);
           }
           const lua_Integer cursor = ui_field_number(L, object, "cursor", 0);
-          // **La darrera cel·la del finestró**: two cells of the caret is the room the next block and the frame need, i un
-          // cursor més a prop de la vora que això vol dir que la línia és plena i la lletra següent s'endú el davant del text.
+          // **The last cell of the window**: two cells of the caret is the room the next block and the frame need, and a
+          // cursor closer to the edge than that means the line is full and the next letter takes the front of the text.
           const int32_t full = static_cast<int32_t>(box_w) - 2 * static_cast<int32_t>(caret_w);
           if (cursor >= length && static_cast<int32_t>(caret_x) < full) {
             int32_t from_x = static_cast<int32_t>(caret_x) - 2 * static_cast<int32_t>(caret_w);
             if (from_x < 0) from_x = 0;
             int32_t to_x = static_cast<int32_t>(caret_x) + 2 * static_cast<int32_t>(caret_w);
             if (to_x > static_cast<int32_t>(box_w)) to_x = static_cast<int32_t>(box_w);
-            // **La línia i no el quadre**: the row of the block with a pixel of air on each side, because a glyph of an
+            // **The line and not the box**: the row of the block with a pixel of air on each side, because a glyph of an
             // outline face can land one pixel above or below the cell it is drawn in (docs/30, docs/90).
             int32_t from_y = static_cast<int32_t>(caret_y) - 2;
             if (from_y < 0) from_y = 0;
@@ -19552,10 +19729,10 @@ void ui_keyboard_typed(int code) {
   }
   const int fields = lua_gettop(g_state);
   lua_getfield(g_state, fields, "text");
-  // **El text de la caixa no cap en un buffer i no s'hi ha de ficar** (0.179.56): this function copied the whole field into a
+  // **The text of the box does not fit in a buffer and must not be put there** (0.179.56): this function copied the whole field into a
   // `char word[256]` and refused the key when it did not fit (`length + 1 < sizeof(word)`), so **a box with 255 bytes or more
   // could not be typed into at all** — and said nothing: the band painted the key, the letter went nowhere, `on_change` was
-  // never called. It is the owner's editor, whose document is 1 423 bytes: *«el teclat no envia keystrokes al multiline»*.
+  // never called. It is the owner's editor, whose document is 1 423 bytes: *«the keyboard does not send keystrokes to the multiline»*.
   // The text stays where it is —a string of the interpreter— and the new one is built from three pieces of it with
   // `lua_concat`, so a page of any size is typed into and nothing is copied but the letter.
   const int text_index = lua_gettop(g_state);
@@ -19570,23 +19747,23 @@ void ui_keyboard_typed(int code) {
   int at = (cursor < 0) ? 0 : ((cursor > length) ? length : static_cast<int>(cursor));
   const bool lines = ui_field_bool(g_state, object, "__textbox_multiline", false);
   if (code == 13 && !lines) {
-    // **The enter key of a box of several lines is a line break and not the end of the edition**: the control says which
+    // **The enter key of a box of several lines is a line break and not the end of the edition**: the widget says which
     // one it is by its marker, and the key means in the text what the letter `\n` means. A box of one line still ends the
     // edition with it, which is what the app hears at `on_enter` (docs/30, docs/90).
-    // **I EL GANXO POT DIR QUE LA BANDA ES QUEDI** (1.1.43): `on_enter` que torna `true` vol dir «el que ve després ho
-    // escriuré jo mateix en aquesta caixa», que és el que fa la pàgina del teclat de Bluetooth —envia l'enter a l'altre
-    // aparell, buida la caixa i segueix escrivint-hi—. Abans d'això la baixada era incondicional i aquell full es quedava
-    // sense tecles al primer enter (i el teclat del cable perdia la resta d'un tros enganxat). Un ganxo que no hi és, que no
-    // torna res o que torna un fals deixa la regla del sistema (docs/30, docs/90).
+    // **AND THE HOOK CAN SAY THAT THE BAND STAYS** (1.1.43): an `on_enter` that returns `true` means «what comes next I
+    // will write it myself in this box», which is what the page of the Bluetooth keyboard does —it sends the enter to the other
+    // device, empties the box and keeps writing in it—. Before this the lowering was unconditional and that sheet was left
+    // without keys at the first enter (and the cable's keyboard lost the rest of a piece pasted in). A hook that is not there, that returns
+    // nothing or that returns a false leaves the system's rule (docs/30, docs/90).
     if (ui_call_hook_says_yes(g_state, object, "on_enter")) {
       lua_settop(g_state, top);
       return;
     }
-    // **I acabar l'edició vol dir que la banda baixa** (1.1.42): the app does not run its turns while the band is up —the owner
-    // asked for that pause with those words, *«quan el teclat o un panell desplegable del sistema estan funcionant, l'app està en
-    // pausa»*—, so an enter that left the band standing left what `on_enter` had just kept in the app's hand **with no turn to do
+    // **And ending the edition means the band goes down** (1.1.42): the app does not run its turns while the band is up —the owner
+    // asked for that pause with those words, *«when the keyboard or a drop-down panel of the system is working, the app is on
+    // pause»*—, so an enter that left the band standing left what `on_enter` had just kept in the app's hand **with no turn to do
     // anything with it**: the box of the map typed the name, the app heard it inside a call and the search only ran when a finger
-    // happened to close the band. L'amo: *«la caixa de text del mapa no es pot utilitzar... escric i <enter> no sembla fer res»*.
+    // happened to close the band. The owner: *«the text box of the map cannot be used... I type and <enter> does not seem to do anything»*.
     // The band goes, the page gets its height back and the next turn of the app is its own (docs/30, docs/50, docs/90).
     ui_take_the_focus_from(g_state, object);
     ui_keyboard_forget_target(g_state);
@@ -19693,14 +19870,14 @@ bool ui_button_event(const char* kind, uint32_t key) {
     if (current < 0) ui_apply_focus(g_state, targets, count, objects, target);
     ui_activate(g_state, count, objects, target);
   } else {
-    // **Les tecles amb la banda a la pantalla ja no arriben aqui** (0.180.0): while the band is up the box the band types into
+    // **The keys with the band on the screen no longer arrive here** (0.180.0): while the band is up the box the band types into
     // is an **exclusive subscriber** of the kernel's queue (`ui_caret_listener`), so the system's own delivery —this
     // function among it— is not called at all and the page is not walked. What is left here is the dial's own caret: a box a
     // person entered with the middle key on a page with no band (a read-only document) (docs/30, docs/90).
     // **A box a person has entered takes the arrows first** (0.116.0): inside a field the two keys are the caret, and a
     // box that is not entered gives them back to the walk, which is the same rule the slider follows with its value.
-    // **I el mateix mapa dins del camp** (0.182.1): `-direction` perquè el dial compta `up` com el control d'abans i dins d'una caixa
-    // `up` és la lletra següent; la lletra i no la fila, com la caixa d'una línia (docs/30, docs/90).
+    // **And the same map inside the field** (0.182.1): `-direction` because the dial counts `up` as the widget's before and inside a box
+    // `up` is the next letter; the letter and not the row, like the box of one line (docs/30, docs/90).
     bool stepped = (current >= 0) && ui_step_caret(g_state, objects, current, -direction, /*letters_only=*/true);
     if (stepped) {
       lua_settop(g_state, top);
@@ -19736,11 +19913,11 @@ bool ui_button_event(const char* kind, uint32_t key) {
         const int again = ui_collect_targets(g_state, targets, list.capacity);
         const int stop = ui_stop_of_the_list(targets, again, list_slot, direction < 0);
         if (stop >= 0) ui_apply_focus(g_state, targets, again, top + 1, stop);
-        // **La qualitat no és del gir, és del que hi ha a la pàgina** (0.189.2, l'amo: *«és una puta llista de text blanc i
-        // negre, la llista no decidirà a quina qualitat pintar-se, ho faran els elements de la llista un per un»*). Un gir
-        // que nomena el mode pinta la caixa sencera amb aquest i trepitja el que cada fila havia demanat; sense mode, el
-        // sistema pren **la més forta de les que les files han nomenat** —`a2`, dos nivells i un parpelleig de 290 ms, per a
-        // una fila de text— i només cau a la de la pàgina (`gl16`) quan cap no n'ha nomenada cap (docs/30, docs/50).
+        // **The quality is not the turn's, it is the page's** (0.189.2, the owner: *«it is a bloody list of black and white
+        // text, the list will not decide at what quality to paint itself, the elements of the list will do it one by one»*). A turn
+        // that names the mode paints the whole box with it and steps on what each row had asked for; without a mode, the
+        // system takes **the strongest of the ones the rows have named** —`a2`, two levels and one flash of 290 ms, for
+        // a row of text— and only falls back to the page's (`gl16`) when none has named any (docs/30, docs/50).
         ui_draw_and_present(nullptr);
         lua_settop(g_state, top);
         return true;
@@ -19776,7 +19953,7 @@ bool ui_has_focusable() {
   return count > 0;
 }
 
-// **El feedback d'un dit amb la tinta barata** (0.188.3): the same draw and present as `ui_feedback`, with `du` instead of
+// **The feedback of a finger with the cheap ink** (0.188.3): the same draw and present as `ui_feedback`, with `du` instead of
 // the two-level pass, for the ring of a contact that is still on the glass. `ui_feedback` is written further up inside the
 // private namespace of this file and cannot reach `ui_draw_and_present`, which is declared below it —that is why this one
 // lives here, with the page— (docs/30, docs/50).
@@ -19812,7 +19989,7 @@ void ui_draw_and_present(const char* mode) {
 // clock and not the app's: a page that only waits still has a cursor, and a page that types does not have to keep a
 // second loop for it. A focus or a key marked the caret dirty, and that turn shows the block before the clock restarts
 // (docs/30, docs/90).
-// **Hi ha una targeta a sobre de la pàgina** (0.192.40): the same question the finger asks —a `ui.dialog`, a `ui.menu` that
+// **There is a card on top of the page** (0.192.40): the same question the finger asks —a `ui.dialog`, a `ui.menu` that
 // exists, or a bar of menus with its dropdown down is the card of the page while it is up—  asked by whoever needs to know it
 // without a touch. A control released mid-question is not alive, so the answer is read from the tree and the stack is left as
 // it was found (docs/30, docs/90).
@@ -19828,8 +20005,8 @@ bool ui_a_card_is_up() {
 void caret_poll() {
   if (g_state == nullptr || !g_ui_open) return;
   const int64_t now = now_ms();
-  // **El cursor calla mentre hi ha una targeta a sobre** (0.192.40, l'amo: *«Recorda que durant els modals o menús contextuals o
-  // desplegables el cursor calla per evitar problemes de redibuixat»*): the block of a box is a paint of one cell every six hundred
+  // **The cursor keeps quiet while there is a card on top** (0.192.40, the owner: *«Remember that during modals or contextual menus or
+  // drop-downs the cursor keeps quiet to avoid redraw problems»*): the block of a box is a paint of one cell every six hundred
   // milliseconds, and under a card it is a paint nobody sees that the card's paper has to cover again —and the queued redraw of a
   // box that the card took the focus from is a page asking to be drawn in the middle of a question—. The clock is restarted so
   // the block does not jump the moment the card goes (docs/30, docs/50, docs/90).
@@ -19838,20 +20015,20 @@ void caret_poll() {
     g_caret_next_ms = now + caret_blink_ms();
     return;
   }
-  // **Per què no es pinta el bloc** (0.179.65): the caret is asked every turn and one of its four exits says nothing, so
+  // **Why the block is not painted** (0.179.65): the caret is asked every turn and one of its four exits says nothing, so
   // a glass with no cursor and no `paint … du` line in the log cannot be told apart from a caret that was never started.
   // One debug line per reason, only when the turn does not paint (docs/30, docs/90).
-  // **La banda a la pantalla vol un bloc** (0.179.67): a band with a field under it and no block is a field nobody can type
+  // **The band on the screen wants a block** (0.179.67): a band with a field under it and no block is a field nobody can type
   // into, and it does not matter which path raised the band —a tap that landed on the box, an app that shows it, a page
   // built again under it—. The block is started here, in the same turn that draws it, and from then on it blinks. Before
   // this, every one of those paths had to remember to call `caret_start` and a band could reach the glass with no cursor
   // at all (measured on the board: the clock's note, `caret: nothing to blink`, and not one paint of a cell) (docs/30).
   const bool band_up = (g_ui_ops.keyboard_visible != nullptr) && g_ui_ops.keyboard_visible();
-  // **Les tecles les té el control entrat, i no la banda** (0.181.0): the queue is taken and given where `editing` changes
+  // **The keys belong to the entered widget, and not to the band** (0.181.0): the queue is taken and given where `editing` changes
   // —`ui_activate` for the centre, `ui_take_the_focus_from` for the dial, the block of the band for the box the keyboard types
   // into— so this turn has nothing to guess and a box that takes no keys keeps its two keys with no band on the glass
   // (docs/30, docs/90).
-  // **I el focus del dial torna a la caixa de la banda** (0.179.81): when the page is built again under the band —`on_resize`, the
+  // **And the focus of the dial goes back to the box of the band** (0.179.81): when the page is built again under the band —`on_resize`, the
   // box released— the place that was the box waits here, and the box the band types into is the one that gets it: the ring, the
   // `on_focus` of the app, the keyboard's target (so a letter goes where it is written) and the entry, because a box a person has
   // entered is a box whose two keys are its caret. It is done once and not every turn, and the flag falls with the band or when
@@ -19888,14 +20065,14 @@ void caret_poll() {
       }
       if (which >= 0) {
         ui_apply_focus(g_state, list.items, count, objects, which);
-        // **I la caixa queda entrada**: a box whose band is up is a box a person is writing in, and `ui_step_caret` gives the two
+        // **And the box is left entered**: a box whose band is up is a box a person is writing in, and `ui_step_caret` gives the two
         // keys to a box that says `editing` and to no other (0.179.81, docs/30, docs/90).
         lua_rawgeti(g_state, objects, which + 1);
         if (ui_set_field_bool(g_state, -1, "editing", true) && g_ui_ops.canvas_invalidate != nullptr) {
           LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_testudata(g_state, -1, kCanvasMeta));
           if (canvas != nullptr) g_ui_ops.canvas_invalidate(canvas->slot);
         }
-        // **I la caixa nova es queda les tecles de la vella** (0.181.0): the box that was being written into went with the page, and
+        // **And the new box keeps the keys of the old one** (0.181.0): the box that was being written into went with the page, and
         // the place of the queue is the new box's, which is what the person has been typing into all along (docs/30, docs/90).
         ui_keys_follow_the_control(g_state, -1);
         lua_settop(g_state, top);
@@ -19906,12 +20083,12 @@ void caret_poll() {
       }
     }
   }
-  // **La banda pren les tecles mentre és a la pantalla, i les dona quan marxa** (0.181.3): the owner: *«el teclat al sortir registra
-  // el triple tap com a exclusiu i el desregistra al sortir, així el sistema no rep l'event i no tanca l'app»*. A box that is being
+  // **The band takes the keys while it is on the screen, and gives them back when it leaves** (0.181.3): the owner: *«the keyboard on exiting registers
+  // the triple tap as exclusive and unregisters it on exiting, so the system does not receive the event and does not close the app»*. A box that is being
   // edited has a place of its own —taken above— and this one is for a band with **no field entered** (an app that raised it with
   // `kb:show`): the keys have nowhere to go, and they must not reach the dial or the gesture either. The place is marked with no
   // slot (`g_keys_slot < 0`) so the band's one and a control's one never get confused (docs/30, docs/90).
-  // **I una banda que té caixa té la caixa entrada** (0.182.1): an app that raises the band before any finger lands on the box —the
+  // **And a band that has a box has the box entered** (0.182.1): an app that raises the band before any finger lands on the box —the
   // editor opens its page with the keyboard already up— leaves the queue here only when the target it named takes no keys; `l_keyboard_show`
   // writes `editing` on the box it types into, so the box's own place is taken by then (docs/30, docs/90).
   if (band_up && g_keys_handle == 0 && g_button_ops.subscribe != nullptr) {
@@ -19923,7 +20100,7 @@ void caret_poll() {
   }
   if (!g_caret_dirty && g_caret_next_ms <= 0) {
     if (!band_up) {
-      // **Una caixa que vol cursor el té sense la banda** (0.189.9): a terminal of this system is read with the keyboard
+      // **A box that wants a cursor has it without the band** (0.189.9): a terminal of this system is read with the keyboard
       // down, and a terminal with no cursor is a page that looks dead. A box that asks with `blink` keeps its block —the
       // block of the cell the caret is in, which is a `du` of one letter every seven hundred milliseconds— and everything
       // else waits for the band, which is the rule this layer had (docs/30, docs/50, docs/90).
@@ -19945,7 +20122,7 @@ void caret_poll() {
     // The app painted the box after the focus or the key: the block is already there, and the clock starts from now.
     g_caret_dirty = false;
     g_caret_next_ms = now + caret_blink_ms();
-    // **I el comptador torna a començar**: a page that was painted is a person writing or moving the caret, and the block
+    // **And the counter starts again**: a page that was painted is a person writing or moving the caret, and the block
     // has earned its blinks again (0.179.35).
     g_caret_blinks = 0;
     return;
@@ -19969,7 +20146,7 @@ void caret_poll() {
     return;
   }
   if (!g_caret_dirty) {
-    // **I no para de parpellejar mentre la caixa té el focus** (0.179.61): six blinks and then a block that stood still was
+    // **And it does not stop blinking while the box has the focus** (0.179.61): six blinks and then a block that stood still was
     // a rule against the ghost of the panel that a person reads as a cursor that died, and the ink it saves is one cell of a
     // hundred and twenty milliseconds every six hundred. `caret_start` still restarts the count at every key and every
     // focus, which is what the number was for (docs/30, docs/90).
@@ -20031,13 +20208,13 @@ void ui_swipe_by(int object, int rows) {
       canvas->slot, text, static_cast<uint16_t>((cursor < 0) ? 0 : cursor), wrap, box_scale,
       static_cast<int16_t>((top < -1) ? -1 : ((top > 4096) ? 4096 : top)), static_cast<int16_t>(rows));
   if (ui_set_field_number(g_state, object, "top", first)) ui_invalidate(g_state, object);
-  // **Un `du` mentre el dit camina i un sol `gld16` quan marxa** (0.179.35): a swipe of a page was a `gld16` for **every
+  // **A `du` while the finger walks and a single `gld16` when it leaves** (0.179.35): a swipe of a page was a `gld16` for **every
   // row** the finger walked —four hundred and fifty milliseconds a step, so a swipe of ten rows took four and a half
   // seconds and read as a page that does not move—. The quick pass puts the rows up while the hand is moving and the clean
-  // one is waited for at the lift, where nobody is looking at the blur (the owner: *«el swipe (amunt i avall) no va per
-  // desplaçar-se per l'arxiu»*, docs/30, docs/50, docs/90).
+  // one is waited for at the lift, where nobody is looking at the blur (the owner: *«the swipe (up and down) does not work to
+  // move through the file»*, docs/30, docs/50, docs/90).
   //
-  // **I el `du` no es demana dues vegades en seixanta mil·lisegons**: a quick hand crosses several rows between two frames
+  // **And the `du` is not asked twice in sixty milliseconds**: a quick hand crosses several rows between two frames
   // of the glass, and a paint per row is a queue that outlives the gesture. The window is already written —the next pass
   // shows it whether or not this one was asked— and the `gld16` of the lift is what makes the page true (docs/30, docs/50).
   const int64_t now = now_ms();
@@ -20062,8 +20239,8 @@ int ui_stop_of_slot(lua_State* L, int objects, int count, int16_t slot) {
   return -1;
 }
 
-// **A finger that walks sideways over a grid turns the page** (0.175.0, the owner: *«usa … el gest swipe left/right per
-// canviar de pàgina»*). The page is the grid's and its arithmetic is the grid's —`icon_grid_page_cell`— and the one thing
+// **A finger that walks sideways over a grid turns the page** (0.175.0, the owner: *«use … the swipe left/right gesture to
+// change page»*). The page is the grid's and its arithmetic is the grid's —`icon_grid_page_cell`— and the one thing
 // the system adds is where a page begins: **the cursor goes to the first cell of it**, because the page of a grid follows
 // the cursor and a page turned with the ring left behind is a page whose dial is nowhere. The control under the finger may
 // be the grid itself or one of its cells —the cells of a grid of entries are controls of the app— and a cell's grid is its
@@ -20071,8 +20248,8 @@ int ui_stop_of_slot(lua_State* L, int objects, int count, int16_t slot) {
 //
 // False when the finger is not on a grid, when that page does not exist —the first one back, the last one forward— or
 // when it is already the page the grid is on, and then the finger goes on being whatever it was.
-// **La graella que hi ha sota un punt de la pàgina** (0.189.155, l'amo: *«el control UI Grid ha de respondre al swipe també a la
-// part blanca sense icones»*): the walk of the stops knows the cells of a grid and not the paper between them, and a finger that
+// **The grid that is under a point of the page** (0.189.155, the owner: *«the UI Grid widget has to answer the swipe also on the
+// white part without icons»*): the walk of the stops knows the cells of a grid and not the paper between them, and a finger that
 // lands on the paper of a grid is a finger **on the grid** —its whole box is where its page turns since the 0.187.0—. The deepest
 // grid whose box holds the point is the answer, and a card over the page still wins: nothing of the page behind it is asked
 // for anything (docs/30, docs/90).
@@ -20142,8 +20319,8 @@ bool ui_grid_turn_the_page(lua_State* L, const FocusTarget* targets, int count, 
                           int32_t x, int32_t y) {
   if (g_ui_ops.icon_grid_page_cell == nullptr || g_ui_ops.canvas_parent == nullptr) return false;
   if (delta == 0) return false;
-  // **I si el dit va caure al paper, la graella d'aquell punt** (0.189.155): a grid whose cells are the app's controls is not a
-  // stop of the dial, o sigui que una estona damunt del paper no trobava cap control i la pàgina no girava mai (docs/30, docs/90).
+  // **And if the finger fell on the paper, the grid of that point** (0.189.155): a grid whose cells are the app's widgets is not a
+  // stop of the dial, so a while on the paper found no widget and the page never turned (docs/30, docs/90).
   const int16_t under = (index >= 0 && index < count) ? -1 : ui_grid_under(L, x, y);
   const int base = lua_gettop(L);
 
@@ -20167,10 +20344,10 @@ bool ui_grid_turn_the_page(lua_State* L, const FocusTarget* targets, int count, 
     lua_settop(L, base);
     return false;
   }
-  // **I la graella sencera demana la seva pàgina, de dalt a baix de la seva caixa** (0.187.0): the strip of the dots was the
+  // **And the whole grid asks for its page, from top to bottom of its box** (0.187.0): the strip of the dots was the
   // only place a grid heard «another page» (0.186.3) and then a third of its box (0.186.4), and both were a guess about where
   // a finger would land: **a contact that has walked is a gesture and not a tap** (`kTapSlop`, 0.186.1), so a swipe over a
-  // cell cannot pick it and the box has nothing to protect. The owner: *«pots fer que tot el control clami el swipe?»*
+  // cell cannot pick it and the box has nothing to protect. The owner: *«can you make the whole widget claim the swipe?»*
   // (docs/30, docs/90).
   // The tree, from the root down: the object that has this slot, and nothing else left on the stack.
   l_ui_root(L);
@@ -20226,7 +20403,7 @@ bool ui_grid_turn_the_page(lua_State* L, const FocusTarget* targets, int count, 
       break;
     }
   }
-  // **I la graella tampoc no tria la seva tinta** (0.189.2): the cells of the page name the quality they were drawn with —a
+  // **And the grid does not choose its ink either** (0.189.2): the cells of the page name the quality they were drawn with —a
   // word is `a2`, a photograph is `gc16`— and a turn that named one would paint all of them with it (docs/30, docs/50).
   ui_draw_and_present(nullptr);
   lua_settop(L, base);
@@ -20234,18 +20411,18 @@ bool ui_grid_turn_the_page(lua_State* L, const FocusTarget* targets, int count, 
 }
 
 // **A finger that has walked asks for a page, and that is above the tap that would come after it** (0.186.1). The owner,
-// with the list of the faces and the one of the libraries on the board: *«estic fent swipe esquerra/dreta i es
-// seleccionen items de la llista… és impossible passar pàgina, es selecciona un element i s'acaba obrint; el gest no
-// deixa tocs»*. The page turn belongs to the **travel** and not to a frame: a slow swipe is answered on the way, one
+// with the list of the faces and the one of the libraries on the board: *«I am doing swipe left/right and items of the list
+// get selected… it is impossible to change page, an element gets selected and it ends up opening; the gesture does not
+// leave taps»*. The page turn belongs to the **travel** and not to a frame: a slow swipe is answered on the way, one
 // frame at a time, and a flick the panel reported as one jump arrives here with its whole travel and no frame in
 // between —so it is asked twice, and the contact is spent either way— (docs/30, docs/90).
-// **I el control sencer és el lloc del gest** (0.187.0, el mateix amo: *«pots fer que tot el control clami el swipe?»*): the
+// **And the whole widget is the place of the gesture** (0.187.0, the same owner: *«can you make the whole widget claim the swipe?»*): the
 // bottom of a list or a grid was the only place it heard «another page» (0.186.3) and then a third of its box (0.186.4), and
 // **a contact that has walked is already a gesture and not a tap** (0.186.1), so a swipe over a row picks nothing and there is
 // no zone to guess. Every box of one page is a box of the same quality, so the page is drawn and one present puts it on the
 // glass.
-// **La pàgina d'una targeta de tria, girada per un costat** (0.189.107, l'amo: *«El paginador del desplegable que hi ha a
-// System > app at start no respon al drag, si al focus amb els botons gpio»*). A picker with more values than a page holds is a
+// **The page of a picker card, turned by one side** (0.189.107, the owner: *«The paginator of the drop-down that is in
+// System > app at start does not respond to the drag, only to the focus with the gpio buttons»*). A picker with more values than a page holds is a
 // list of values by pages, and the hand that turns a list is the same hand: **the sideways travel turns the card one page**,
 // clamped at its two ends and written in the card's own field, which is the same write the two keys of the foot and the two
 // arrows of the dial do. At the first or the last page there is no page to turn and the gesture is not this card's
@@ -20287,31 +20464,31 @@ bool ui_step_the_picker(lua_State* L, int object, int16_t slot, int8_t delta) {
 
 bool ui_turn_the_page_of_a_travel(int objects, FocusTarget* targets, int capacity, int count, int index, int dx,
                                   int dy, int top, int32_t x, int32_t y) {
-  // **Només els costats passen pàgina** (0.188.5, l'amo: *«per passar pàgina vull dreta/esquerra no amunt/avall… recorda
-  // que la pantalla està girada, el touch està llegint verticals on són horizontals»*). A page of a list turns with the
+  // **Only the sides turn the page** (0.188.5, the owner: *«to change page I want right/left not up/down… remember
+  // that the screen is rotated, the touch is reading verticals where they are horizontals»*). A page of a list turns with the
   // hand going **left or right** —right is the page before this one, left the page after, since the 0.189.1— and a finger
   // that goes up or down asks for nothing: the vertical was a second way in (0.179.51) and it was the one that stole the
   // gesture when the glass reported the two axes differently from the page, which is what the owner saw (docs/30, docs/90).
-  // **I el costat mana en cas de dubte**: a hand that swipes sideways **always** drifts, so up to forty pixels of drift are
+  // **And the side rules in case of doubt**: a hand that swipes sideways **always** drifts, so up to forty pixels of drift are
   // forgiven and the sides win while their travel is at least the threshold; past that the finger was really going up or
   // down, and up or down is not a page any more (0.188.5).
   const int walked_x = (dx < 0) ? -dx : dx;
   const int walked_y = (dy < 0) ? -dy : dy;
   const int kDriftPx = kPageSwipeSlop;
   const bool sideways = (walked_x >= kPageSwipeSlop) && ((walked_x + kDriftPx) >= walked_y);
-  // **Es diu què ha caminat el dit i què hi havia sota** (0.188.2): the numbers a person cannot see on the glass —the
+  // **It is said what the finger has walked and what was underneath** (0.188.2): the numbers a person cannot see on the screen —the
   // travel, the control of the walk and the list of the landing— are the ones that say why a page did not turn (docs/30).
   if (walked_x >= kTapSlop || walked_y >= kTapSlop) {
     hal::logf(pal::kLogDebug, "UI", "swipe %d,%d: %s, index %d, list %d, %d stops\r\n", dx, dy,
               sideways ? "sideways" : "not a page (the sides turn a page)", index, g_ui_swipe_list, count);
   }
   if (!sideways) return false;
-  // **Dreta enrere i esquerra endavant** (0.189.1, l'amo: *«gira els eixos dreta-esquerra, que abans estava bé»*). A finger
+  // **Right backwards and left forwards** (0.189.1, the owner: *«turn the right-left axes, which used to be fine»*). A finger
   // that walks to the **right** asks for the page before this one and one that walks to the left for the page after it,
-  // which is the way this read until the 0.188.6 —where the two were swapped, *«pel meu gust gira al revés, esquerra-dreta
-  // intercanviats»*— and the way the owner has now asked it back (docs/30, docs/90).
+  // which is the way this read until the 0.188.6 —where the two were swapped, *«to my taste it turns backwards, left-right
+  // swapped»*— and the way the owner has now asked it back (docs/30, docs/90).
   const int8_t delta = static_cast<int8_t>((dx > 0) ? -1 : 1);
-  // **I la targeta d'una tria gira les seves pàgines amb el mateix gest** (0.189.107): the card is the only control under the
+  // **And the card of a picker turns its pages with the same gesture** (0.189.107): the card is the only widget under the
   // finger while it is up, so the travel reaches it like it reaches a list, and the contact is spent —the release must not
   // pick the value the finger happens to be over— (docs/30, docs/90).
   if (index >= 0 && index < count) {
@@ -20331,7 +20508,7 @@ bool ui_turn_the_page_of_a_travel(int objects, FocusTarget* targets, int capacit
   int16_t list_slot = -1;
   bool turned = ui_grid_turn_the_page(g_state, targets, count, objects, index, delta, x, y);
   if (!turned) {
-    // **La llista és la del lloc on el gest va començar** (0.183.2): `index` is the control under the finger in this frame
+    // **The list is the one of the place where the gesture began** (0.183.2): `index` is the widget under the finger in this frame
     // and a swipe of a hand leaves the row it began on, so the list the gesture belongs to is the one the landing found
     // —the same rule as the bar and the page, which hear a contact because it began on them and not because it passed over
     // them— (docs/30, docs/90).
@@ -20361,28 +20538,28 @@ bool ui_turn_the_page_of_a_travel(int objects, FocusTarget* targets, int capacit
   const int again = ui_collect_targets(g_state, targets, capacity);
   const int stop = ui_stop_of_the_list(targets, again, list_slot, false);
   if (stop >= 0) ui_apply_focus(g_state, targets, again, top + 1, stop);
-  // **I el gir no tria la tinta de la llista** (0.189.2, l'amo: *«la llista no decidirà a quina qualitat pintar-se, ho faran
-  // els elements de la llista un per un»*): the rows of the new page have named their own —`a2` for a row of text, `gl16`
+  // **And the turn does not choose the ink of the list** (0.189.2, the owner: *«the list will not decide at what quality to paint itself, the
+  // elements of the list will do it one by one»*): the rows of the new page have named their own —`a2` for a row of text, `gl16`
   // for one with a photograph on it— and the page goes up with **the strongest of those**, which is the only way a list of
   // letters stops paying 450 ms and a flash per swipe (docs/30, docs/50).
   ui_draw_and_present(nullptr);
   return true;
 }
 
-// **El gest, un cop decidit** (0.189.0, l'amo: *«fes un mètode per retardar els events que s'envien als UIControl. Si es
-// decideix que és un gest no s'envien mai els events i s'envia el gest»*). The kernel decides what a contact was **before**
+// **The gesture, once decided** (0.189.0, the owner: *«make a method to delay the events that are sent to the UIControl. If it is
+// decided that it is a gesture the events are never sent and the gesture is sent»*). The kernel decides what a contact was **before**
 // the page hears anything: a contact that walked is never a press, so the controls never see its frames and this is the only
 // thing they hear —once, at the end—. It can mean three things on a page and nothing else; the rest of the gestures are the
 // app's and they reach it through `touch.gesture()`:
 //
-//  - **una pàgina girada**: the list or the grid the finger landed on, by the travel of the whole contact (`dx`, `dy`);
-//  - **una caixa desplaçada**: a box of several lines that registered the gesture moves its window by the rows the finger
+//  - **a page turned**: the list or the grid the finger landed on, by the travel of the whole contact (`dx`, `dy`);
+//  - **a box scrolled**: a box of several lines that registered the gesture moves its window by the rows the finger
 //    walked —the sign is the finger's, a finger that goes up shows what is further down—;
-//  - **i res**: a finger over the paper, over a row, over a button. A row is a place a person taps and a gesture is not
+//  - **and nothing**: a finger over the paper, over a row, over a button. A row is a place a person taps and a gesture is not
 //    a tap (docs/30, docs/90).
-// **Dotze píxels de camí per cada caràcter que es recorre** (1.1.81): a letter of the system's face at the scale of a field of one
-// line is fifteen pixels wide, i dotze és el que fa que un dit que arrossega cent píxels recórrega vuit lletres sense que calga
-// comptar res (docs/30, docs/90).
+// **Twelve pixels of travel for every character walked** (1.1.81): a letter of the system's face at the scale of a field of one
+// line is fifteen pixels wide, and twelve is what makes a finger that drags a hundred pixels walk eight letters without having to
+// count anything (docs/30, docs/90).
 const int32_t kAPieceOfTheLine = 12;
 
 void ui_gesture(uint16_t x, uint16_t y, int16_t dx, int16_t dy, bool long_press) {
@@ -20393,11 +20570,11 @@ void ui_gesture(uint16_t x, uint16_t y, int16_t dx, int16_t dy, bool long_press)
   const int count = ui_collect_targets(g_state, targets, list.capacity);
   const int objects = top + 1;
   const int index = ui_hit(targets, count, x, y);
-  // **Una premuda llarga és del control que la vol** (0.189.161, l'amo: *«al fer polsació llarga a Home sobre una app: Inicia l'app
-  // App Info amb l'app de paràmetre perquè mostri la finestra detalls directament»*). El kernel ja distingeix un dit llarg d'un toc i
-  // d'un lliscament, i el dit llarg arriba aquí amb el punt on va caure: el control d'aquell punt que porta `on_long` el sent i **el
-  // contacte s'acaba aquí** —no hi ha clic, no hi ha gir de pàgina i no hi ha anell—; un control que no el porta no canvia gens i el
-  // gest segueix el seu camí de sempre (docs/30, docs/90).
+  // **A long press belongs to the widget that wants it** (0.189.161, the owner: *«on a long press on Home over an app: Start the app
+  // App Info with the app as a parameter so it shows the details window directly»*). The kernel already tells a long finger from a tap and
+  // from a slide, and the long finger arrives here with the point where it fell: the widget of that point that carries `on_long` hears it and **the
+  // contact ends here** —there is no click, no page turn and no ring—; a widget that does not carry it changes nothing and the
+  // gesture follows its usual path (docs/30, docs/90).
   if (long_press && index >= 0 && index < count) {
     lua_rawgeti(g_state, objects, index + 1);
     const int object = lua_gettop(g_state);
@@ -20408,17 +20585,17 @@ void ui_gesture(uint16_t x, uint16_t y, int16_t dx, int16_t dy, bool long_press)
     }
     lua_pop(g_state, 1);
   }
-  // **La pàgina és la primera pregunta**: a list and a grid answer for themselves and the page turn takes the whole gesture
+  // **The page is the first question**: a list and a grid answer for themselves and the page turn takes the whole gesture
   // when it happens, the same road the frames used to take (docs/30, docs/90).
   if (ui_turn_the_page_of_a_travel(objects, targets, list.capacity, count, index, dx, dy, top, x, y)) {
     lua_settop(g_state, top);
     return;
   }
-  // **I una caixa d'una línia que no cap: el dit la recorre** (1.1.81, l'amo: *«les plaques sense botons no poden desplaçar-se per
-  // textos llargs… arrossegar sobre la caixa de text hauria de desplaçar el text per poder canviar el principi d'una frase
-  // llarga»*): a line longer than its box is a window that follows the caret, o sigui que moure el caret és desplaçar el text —dit
-  // a l'esquerra, el text es desplaça cap al final i es veu el principi de la frase— i el que es mou és **un caràcter per cada
-  // dotze píxels** de camí, que és el que fa un dit que no vol comptar (docs/30, docs/90).
+  // **And a box of one line that does not fit: the finger walks it** (1.1.81, the owner: *«the boards with no buttons cannot move through
+  // long texts… dragging over the text box should move the text to be able to change the beginning of a long
+  // sentence»*): a line longer than its box is a window that follows the caret, so moving the caret is moving the text —finger
+  // to the left, the text slides to the end and the beginning of the sentence is seen— and what moves is **one character for every
+  // twelve pixels** of travel, which is what a finger that does not want to count does (docs/30, docs/90).
   if (index >= 0 && index < count && g_ui_ops.textbox_caret != nullptr) {
     lua_rawgeti(g_state, objects, index + 1);
     const int object = lua_gettop(g_state);
@@ -20441,7 +20618,7 @@ void ui_gesture(uint16_t x, uint16_t y, int16_t dx, int16_t dy, bool long_press)
     }
     lua_pop(g_state, 1);
   }
-  // **I si no, una caixa de diverses línies amb el gest registrat**: the window moves by the rows the finger walked, which is
+  // **And if not, a box of several lines with the gesture registered**: the window moves by the rows the finger walked, which is
   // what the frame path did one frame at a time before this version (docs/30, docs/90).
   if (index >= 0 && index < count && g_ui_ops.textbox_multiline_line != nullptr) {
     lua_rawgeti(g_state, objects, index + 1);
@@ -20454,7 +20631,7 @@ void ui_gesture(uint16_t x, uint16_t y, int16_t dx, int16_t dy, bool long_press)
                                                                  static_cast<uint8_t>((scale < 1) ? 1 : scale))
                                : 0;
       if (line > 0) {
-        // **El signe és del dit**: a finger that goes up shows what is further down, which is what a sheet of paper does.
+        // **The sign is the finger's**: a finger that goes up shows what is further down, which is what a sheet of paper does.
         const int32_t rows = -static_cast<int32_t>(dy) / line;
         if (rows != 0) ui_swipe_by(-1, static_cast<int>(rows));
       }
@@ -20474,7 +20651,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
   if (down) {
     g_ui_touch_x = x;
     g_ui_touch_y = y;
-    // **El primer dit apaga el selector** (0.179.7, i el forat que el cas va trobar): the ring is the dial's and a hand on the
+    // **The first finger turns the selector off** (0.179.7, and the hole the case found): the ring is the dial's and a hand on the
     // glass is a person pointing with the finger, so it goes with the landing. **The rule was written and nobody called it**:
     // `ui_ring_shown` only had its `true`, from the key, and an app that touched its page kept the ring of a dial it was not
     // using until a key brought it back. The box that has the dial is the only ink that changed, and it is painted here
@@ -20497,7 +20674,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
           ui_target_index(targets, count, g_ui_touch_slot, g_ui_touch_generation, g_ui_touch_item);
       // **A contact that travelled is a gesture and not a tap** (0.187.0): the finger that swiped a list ended over a row,
       // and the release used to click that row —the page never turned and the item opened, which is the owner's report:
-      // *«es selecciona un element i s'acaba obrint (rep el toc i no hauria, el gest no deixa tocs)»*. The travel is the one
+      // *«an element gets selected and it ends up opening (it receives the tap and should not, the gesture does not leave taps)»*. The travel is the one
       // of the whole contact, from the landing to this point, so it is known even when the panel reported the walk as one
       // jump; the threshold is the twenty pixels a contact stops being a tap at, the same number `touch.cpp` uses to call it
       // a `drag` (docs/30, docs/90).
@@ -20510,10 +20687,10 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
         g_ui_touch_moved = true;
         g_ui_touch_inside = false;
       }
-      // **La passada neta d'un lliscament, un cop, en aixecar el dit** (0.179.35): the rows of a box went up with `du`
+      // **The clean pass of a slide, once, when the finger is lifted** (0.179.35): the rows of a box went up with `du`
       // while the finger walked and this is the one `gld16` that takes the blur away —one at the lift, and not one for each
       // row as it was: four hundred and fifty milliseconds a step, four and a half seconds for a swipe of ten rows, which
-      // read as a page that does not move (the owner: *«el swipe (amunt i avall) no va per desplaçar-se per l'arxiu»*)—.
+      // read as a page that does not move (the owner: *«the swipe (up and down) does not work to move through the file»*)—.
       // It is paid even when the box the finger was in has gone, or the blur would stay on the glass (docs/30, docs/50).
       if (g_ui_swipe_clean) {
         g_ui_swipe_clean = false;
@@ -20532,12 +20709,12 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
         }
         lua_pop(g_state, 1);
         if (g_ui_touch_inside) {
-          // **El dit és el mateix esdeveniment que el dial, també pel focus** (0.179.62): a tap lands the ring on the control
+          // **The finger is the same event as the dial, also for the focus** (0.179.62): a tap lands the ring on the widget
           // it touched. Without it a finger could enter a box that **never had the focus**, and the two things that ask the
           // focus when the target an app named is gone —the band that types and the block of the caret— had nothing to go
           // to: the page was built again when the band took the bottom of the glass, the `kb.target` pointed at an object
           // that went with it, and from then on a letter went nowhere and no cursor was ever drawn (docs/30, docs/90).
-          // **El dit sobre el control que ja té el focus del teclat no toca res** (0.179.76): "which control had the keyboard's
+          // **The finger on the widget that already has the keyboard's focus touches nothing** (0.179.76): "which widget had the keyboard's
           // focus? is it this one?" — if it is, the band stays, the focus stays, the edit mode stays and the block stays; the
           // caret went where the finger asked on the way up and that is the whole of the change. A button and a checkbox are
           // happy being pressed again because pressing them is their job; a text box was re-focused, its block stopped and the
@@ -20550,8 +20727,8 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
                 ui_field_bool(g_state, -1, "__textbox", false) || ui_field_bool(g_state, -1, "__textbox_multiline", false);
             lua_pop(g_state, 1);
           }
-          // **Una fila només s'activa amb un toc de debò** (0.188.9, l'amo: *«els elements de la llista no han de ser sensibles
-          // a res que no sigui TAP directe, un tap és tocar i aixecar sense moure»*): a row is activated by a contact that
+          // **A row is only activated with a real tap** (0.188.9, the owner: *«the elements of the list must not be sensitive
+          // to anything that is not a direct TAP, a tap is touching and lifting without moving»*): a row is activated by a contact that
           // **did not walk** and **lasted less than a long press**. The travel is not enough on its own, because the frames
           // it is measured with are the ones a paint can swallow: on the board a touch of a list froze the loop for four
           // seconds, the lift found the same two points it had at the landing, and the row under the finger was activated by
@@ -20569,7 +20746,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
             ui_activate(g_state, count, objects, index, /*by_finger=*/true);
           }
         }
-        // **I la banda arriba quan el contacte és un toc, no quan el dit cau** (0.179.35): the keyboard followed the finger
+        // **And the band arrives when the contact is a tap, not when the finger falls** (0.179.35): the keyboard followed the finger
         // that landed on a box (0.91.0), and the band **resizes the page** —the view loses the bottom of the glass and the
         // box measures its rows again—, so a swipe that began on that box lost its target and the rest of the drag scrolled
         // nothing (found by the owner in the editor, 12/11). It arrives **after** the activation and not before, because a
@@ -20579,7 +20756,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
           lua_rawgeti(g_state, objects, index + 1);
           bool keys_wanted = false;
           uint8_t keys_kind = 0;
-          // **Només una caixa de text té banda a qui seguir** (0.179.35): a button, a card or a picture has nothing to
+          // **Only a text box has a band to follow** (0.179.35): a button, a card or a picture has nothing to
           // follow, and asking would take the band away from the box that has it in the lift of the wrong control.
           if (ui_box_keyboard(g_state, lua_gettop(g_state), keys_wanted, keys_kind)) {
             ui_keyboard_follow_object(g_state, lua_gettop(g_state));
@@ -20590,7 +20767,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       // **A press does not survive the finger that made it** (0.183.3): a control is pressed on the way **down** and let go
       // on the way **up of that same control**, and a finger that walks —the landing pressed one row, the lift lands on
       // another— leaves the first one pressed on the glass: the dark row under the finger after a swipe over a list, which
-      // is the visible half of the owner's report *«al acabar el gest, l'item sota el dit queda seleccionat»*. Every control
+      // is the visible half of the owner's report *«when the gesture ends, the item under the finger stays selected»*. Every widget
       // of the page that is still pressed when the contact ends is let go here, and the page is painted only if one of them
       // was —a gesture that pressed nothing costs nothing— (docs/30, docs/90).
       if (g_ui_touch_moved || g_ui_swipe_page) {
@@ -20614,9 +20791,9 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       if (walked && !g_ui_swipe_page && (index >= 0 || g_ui_swipe_list >= 0)) {
         ui_turn_the_page_of_a_travel(objects, targets, list.capacity, count, index, walked_x, walked_y, top, -1, -1);
       }
-      // **I el focus, si el gest no va girar cap pàgina** (0.186.1): the ring goes back where it was when the finger landed —or
+      // **And the focus, if the gesture did not turn any page** (0.186.1): the ring goes back where it was when the finger landed —or
       // nowhere, if it was nowhere, which is what a page used with a finger looks like— and the row the swipe stopped over is
-      // not left looking chosen. **I només es pinta si el focus era un altre** (0.186.4): a swipe over a page that was already
+      // not left looking chosen. **And it is only painted if the focus was another one** (0.186.4): a swipe over a page that was already
       // as it found it used to present the whole list again, which is ink for nothing and reads as a page that redraws itself
       // (docs/30, docs/90).
       if (walked && !g_ui_swipe_page) {
@@ -20635,9 +20812,9 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       g_ui_touch_inside = false;
       // **A contact that ends after travelling leaves the next one deaf** (0.183.2): the finger of a gesture is not a tap, and
       // a panel that splits one contact in two —or a hand that lands again at once— would click the row it stopped over, which
-      // is the whole of the owner's report: *«al acabar el gest, l'item sota el dit queda seleccionat»*. **Un contacte que ja va
-      // néixer mut no torna a armar la finestra**: si ho fes, el primer toc engolit faria mut el següent i la llista no respondria
-      // mai més (docs/30, docs/90).
+      // is the whole of the owner's report: *«when the gesture ends, the item under the finger stays selected»*. **A contact that was already
+      // born mute does not arm the window again**: if it did, the first swallowed tap would make the next one mute and the list would never
+      // answer again (docs/30, docs/90).
       if ((g_ui_touch_moved || g_ui_swipe_page) && !g_ui_tap_swallowed) {
         g_ui_tap_swallowed_until_ms = now_ms() + kAfterGestureMs;
       }
@@ -20660,7 +20837,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
     return;
   }
 
-  // **I un dit ja no s'endú el cercle en caure** (0.188.8): taking the ring away on the landing was ink **before the gesture
+  // **And a finger no longer takes the circle away when it falls** (0.188.8): taking the ring away on the landing was ink **before the gesture
   // had begun** —the row of the ring was repainted on every touch of the glass, four hundred and fifty milliseconds of
   // `gl16` on this board and the canvas of the list when the ring was the list—, and the 2048 does not pay it because a touch
   // there paints one cell. The ring goes away **at the lift**, which is where a tap moves it to the row that was tapped and
@@ -20677,8 +20854,8 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
   if (g_ui_touch_slot >= 0) {
     const int index =
         ui_target_index(targets, count, g_ui_touch_slot, g_ui_touch_generation, g_ui_touch_item);
-    // **A finger that walks sideways over a grid turns its page** (0.175.0, the owner: *«usa … el gest swipe left/right
-    // per canviar de pàgina»*). It is the grid's own page and the grid's own arithmetic —`icon_grid_page_cell`— and what the
+    // **A finger that walks sideways over a grid turns its page** (0.175.0, the owner: *«use … the swipe left/right gesture
+    // to change page»*). It is the grid's own page and the grid's own arithmetic —`icon_grid_page_cell`— and what the
     // system does is move the **cursor** to the first cell of that page, because the page of a grid follows the cursor: the
     // ring lands where a person is now looking, and the page comes with it. A page turned with the cursor left behind would
     // be a page whose dial is nowhere (docs/30, docs/90).
@@ -20761,7 +20938,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
         !g_ui_touch_moved && index >= 0 && x >= targets[index].x && y >= targets[index].y &&
         x < targets[index].x + targets[index].w && y < targets[index].y + targets[index].h;
     if (inside != g_ui_touch_inside) {
-      // **La premuda és d'un control i es deixa anar on és** (0.183.3): the press is set on the control the finger landed on
+      // **The press belongs to one widget and it is released where it is** (0.183.3): the press is set on the widget the finger landed on
       // and the release belongs to **that** control; `index` is the one under the finger in this frame, so a finger that
       // walked away left its row pressed on the glass —the dark row of a swipe over a list—. The slot the contact is holding
       // down is remembered in `g_ui_touch_pressed` and let go here, which is also the cheap way: a row of sixty-four pixels
@@ -20785,9 +20962,9 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
   }
 
   int hit = ui_hit(targets, count, x, y);
-  // **Un contenidor no és una cosa que un dit triï** (0.188.4, l'amo: *«per qué es refresca una llista que no ha tocat ningú?…
-  // refrescar la llista sencera no té sentit a menys que canviïs de pàgina. El focus o similar seria només una entrada de la
-  // llista»*). A `ui.list` and a `ui.icon_grid` are boxes: their ring is a frame around every row, and taking it costs **the
+  // **A container is not something a finger picks** (0.188.4, the owner: *«why does a list get refreshed that nobody has touched?…
+  // refreshing the whole list makes no sense unless you change page. The focus or similar would be just one entry of the
+  // list»*). A `ui.list` and a `ui.icon_grid` are boxes: their ring is a frame around every row, and taking it costs **the
   // whole canvas of ink** —`paint 22,114 496x776`, four hundred and fifty milliseconds of `gl16` to say what a row already
   // says—. A finger on the dots or on the paper between two rows is not choosing anything, so the container keeps the ring
   // and the contact is only a **page gesture**: the list is remembered here and the page is asked for at the lift
@@ -20800,9 +20977,9 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
     const int16_t container_slot = targets[hit].slot;
     lua_pop(g_state, 1);
     if (container) {
-      // **El contacte és només el gest de la pàgina**: the travel is measured from here and the lift will ask this list, the
+      // **The contact is only the gesture of the page**: the travel is measured from here and the lift will ask this list, the
       // same rule the row of a list follows (0.183.2), so a swipe that begins on the paper turns the page as one that begins on
-      // a row (docs/30, docs/90). **Res no es prem i el cercle no es mou**: the ring the app put on a row is the app's, and a
+      // a row (docs/30, docs/90). **Nothing is pressed and the circle does not move**: the ring the app put on a row is the app's, and a
       // finger on the dots is not a way of taking it away.
       g_ui_touch_focus_slot = g_ui_focus_slot;
       g_ui_touch_focus_generation = g_ui_focus_generation;
@@ -20820,7 +20997,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       g_ui_touch_moved = false;
       g_ui_touch_orphan = false;
       g_ui_touch_pressed = -1;
-      // **Les cel·les d'una graella SÍ que es trien amb un dit** (0.200.18): the cells of a `ui.icon_grid` that the kernel
+      // **The cells of a grid ARE chosen with a finger** (0.200.18): the cells of a `ui.icon_grid` that the kernel
       // paints are not controls —there is nothing under the finger but the box of the grid—, so the contact above is the
       // whole of it and the cell it fell on was never asked: the branch below this one that walks the cells with
       // `icon_grid_hit` could not be reached, and a grid of `items` answered the dial and nothing else. What a finger
@@ -20846,7 +21023,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
         if (which > 0) {
           if (ui_set_field_number(g_state, -1, "index", which)) ui_invalidate_grid_ring(
               g_state, -1, static_cast<uint8_t>((index >= 1) ? index : 0), which, true);
-          // **I el contacte és dins del control**: the lift of a contact that did not walk is what calls `on_pick`, and
+          // **And the contact is inside the widget**: the lift of a contact that did not walk is what calls `on_pick`, and
           // `inside` is the flag that says it —a finger that walks turns the page and picks nothing— (docs/30, docs/90).
           g_ui_touch_inside = true;
         }
@@ -20874,17 +21051,17 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       lua_rawgeti(g_state, objects, i + 1);
       const int card = lua_gettop(g_state);
       ui_call_hook(g_state, card, "on_cancel", false, false);
-      // **I el que és del sistema el tanca el sistema** (0.192.39): a context menu and the dropdown of a bar of menus are folded
-      // here, after the app has heard `on_cancel` (which is where it forgets the object it was holding). **Un menú que es queda
-      // perquè l'app no l'ha tancat és una pàgina que no respon a res**, i un desplegable obert la mateixa cosa: el que l'amo
-      // demana és que el dit de fora tanqui i prou, com el teclat o una targeta (docs/30, docs/90).
+      // **And what belongs to the system is closed by the system** (0.192.39): a context menu and the dropdown of a bar of menus are folded
+      // here, after the app has heard `on_cancel` (which is where it forgets the object it was holding). **A menu that stays
+      // because the app has not closed it is a page that answers nothing**, and a drop-down open the same thing: what the owner
+      // asks is that the finger outside closes it and that is it, like the keyboard or a card (docs/30, docs/90).
       LuaCanvas* menu = static_cast<LuaCanvas*>(luaL_testudata(g_state, card, kCanvasMeta));
       if (g_modal_kind == kModalMenu && ui_control_alive(menu) && g_ui_ops.canvas_release != nullptr) {
         g_ui_ops.canvas_release(menu->slot);
       } else if (g_modal_kind == kModalBar && ui_control_alive(menu)) {
-        // **I el rectangle que el desplegable havia pintat torna a paper abans que la barra es torni a pintar** (0.192.39): the
-        // bar has no buffer of its own, o sigui que sense això el que quedava era el fantasma del menú sobre la pàgina, amb les
-        // files de sota a trossos (docs/30, docs/90).
+        // **And the rectangle the drop-down had painted goes back to paper before the bar is painted again** (0.192.39): the
+        // bar has no buffer of its own, so without this what was left was the ghost of the menu over the page, with the
+        // rows underneath in pieces (docs/30, docs/90).
         if (g_ui_ops.menu_bar_hole != nullptr) g_ui_ops.menu_bar_hole(menu->slot);
         if (ui_set_field_number(g_state, card, "open", 0)) {
           ui_set_field_number(g_state, card, "index", 0);
@@ -20904,13 +21081,13 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
     return;
   }
   if (hit >= 0) {
-    // **Qui tenia el focus abans que el dit hi caigués** (0.186.1): a gesture gives the ring back to it, because a swipe that
+    // **Who had the focus before the finger fell on it** (0.186.1): a gesture gives the ring back to it, because a swipe that
     // leaves the row under the finger wearing the ring is a page that looks like somebody picked something.
     g_ui_touch_focus_slot = g_ui_focus_slot;
     g_ui_touch_focus_generation = g_ui_focus_generation;
     g_ui_touch_focus_item = g_ui_focus_item;
-    // **El cercle es mou en aixecar el dit, no en caure-hi** (0.188.8, l'amo: *«si el swipe no va bé, per què el panell
-    // desplegable de la barra de títol sí que funciona, i el joc 2048 fa swipe en totes direccions?»*). The ring of the row
+    // **The circle moves when the finger is lifted, not when it falls** (0.188.8, the owner: *«if the swipe does not work, why does the
+    // drop-down panel of the title bar work, and the 2048 game swipes in all directions?»*). The ring of the row
     // under the finger used to move **on the landing**, and a row lives inside the canvas of its list: moving it invalidated
     // the whole box and the app painted `500x580` at the quality of a page —four hundred and fifty milliseconds of ink, and
     // on this board the panel held the engine **4745 ms**— **before the gesture had begun**. The 2048 and the shade of the
@@ -20920,9 +21097,9 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
     // the ring back (docs/30, docs/50, docs/90).
     // **Where the finger landed**, for the gesture that is a page turn: the sideways travel of a finger over a grid is
     // measured from here and not from the last frame, so a page does not turn twice for one swipe (0.175.0, docs/90).
-    // **And it is the point every control measures its own tap from** (0.179.29): the same landing, for the same reason.
+    // **And it is the point every widget measures its own tap from** (0.179.29): the same landing, for the same reason.
     g_ui_swipe_x0 = x;
-    // **I el mateix punt per al camí de dalt a baix** (0.179.51): a page of a list is not a scroll, so a finger that goes up
+    // **And the same point for the top-to-bottom path** (0.179.51): a page of a list is not a scroll, so a finger that goes up
     // is asking for the page after this one and the travel to measure it starts here, where the finger landed.
     g_ui_swipe_y0 = y;
     g_ui_touch_x0 = x;
@@ -20934,11 +21111,11 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
     g_ui_touch_item = targets[hit].item;
     g_ui_touch_inside = true;
     g_ui_touch_orphan = false;
-    // **I la llista on ha caigut, per al gest que ve** (0.183.2): the row is a control of the app's and the page that a finger
+    // **And the list where it fell, for the coming gesture** (0.183.2): the row is a control of the app's and the page that a finger
     // turns belongs to the list it is inside; asking it here, once per contact, is also what stops a swipe from having to find
     // the row in every frame it travels (docs/30, docs/90).
     g_ui_swipe_list = ui_list_of_the_stop(g_state, objects, hit);
-    // **Un toc just després d'un gest no és cap toc** (0.183.2): the landing is the one that decides, so the window is read
+    // **A tap just after a gesture is no tap** (0.183.2): the landing is the one that decides, so the window is read
     // here and the contact is born travelled —nothing is pressed and nothing is clicked when it ends— which is the only way a
     // tap that the panel split in two does not pick the row it stopped over (docs/30, docs/90).
     if (now_ms() < g_ui_tap_swallowed_until_ms) {
@@ -20951,7 +21128,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
     // **A finger on a dialog picks the button it is on and not the one the dial was on**: the two boxes of a card
     // are its own, and a person who presses Cancel must get Cancel even if the ring was on the other one. **And a
     // finger on a calendar picks the day it is on** (docs/30, docs/90).
-    // **Una targeta de tria no és el diàleg de dos botons** (0.189.102): it is `__dialog` so that the page under it answers
+    // **A picker card is not the dialog of two buttons** (0.189.102): it is `__dialog` so that the page under it answers
     // nothing, but its finger is `picker_hit`'s and reading it here drew a «choice» a card of one value does not have and
     // threw away the pick (found on the emulator) (docs/30, docs/90).
     if (!ui_field_bool(g_state, -1, "__picker", false) && ui_field_bool(g_state, -1, "__dialog", false) &&
@@ -21014,7 +21191,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       }
     } else if (ui_field_bool(g_state, -1, "__picker", false) && g_ui_ops.picker_hit != nullptr &&
                g_ui_ops.picker_pages != nullptr) {
-      // **Un dit a la targeta d'una tria** (0.189.102): a row is chosen where it is pressed —the band of ink goes there and
+      // **A finger on the card of a picker** (0.189.102): a row is chosen where it is pressed —the band of ink goes there and
       // the release picks it— and **a finger on one of the two keys of the foot turns the page and chooses nothing** (the
       // release of that same finger finds `__stepped` written and spends it, see `ui_activate`). A press on the title or on
       // the air between the rows is nobody's and does not become a pick either (docs/30, docs/90).
@@ -21027,7 +21204,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
         lua_pop(g_state, 1);
       }
       lua_pop(g_state, 1);
-      // **Les paraules sí que es llegeixen aquí, i és la diferència amb un menú**: the card lays its values in as many columns
+      // **The words are read here, and that is the difference from a menu**: the card lays its values in as many columns
       // as the widest of them allows, so which value a finger touched is a fact of the words —and a card answered as if it had
       // one column picks the wrong one— (docs/30, docs/90).
       const char* words[kMaxPickerWords];
@@ -21120,9 +21297,9 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
             lua_setfield(g_state, -2, "index");
           } else {
             // The title that was down folds, another one switches, and the entry the dial was on is forgotten.
-            // **El desplegable que hi havia es plega abans que el nou es pinti** (0.192.44, l'amo: *«Quan un menú contextual
-            // s'obre, tanca els demés oberts … al passar de menú en menú horitzontalment es van desplegant i no estanquen fins
-            // sortir del menú»*): the bar paints its card **into the page** and it has no buffer, so a title that switched from
+            // **The drop-down that was there folds before the new one is painted** (0.192.44, the owner: *«When a context menu
+            // opens, close the others open … when moving from menu to menu horizontally they keep opening and do not stop until
+            // leaving the menu»*): the bar paints its card **into the page** and it has no buffer, so a title that switched from
             // `File` to `Edit` left the card of `File` on the glass and painted `Edit` over it —two menus on the page, one of
             // them nobody could press (docs/30, docs/90).
             if (open > 0 && g_ui_ops.menu_bar_hole != nullptr) g_ui_ops.menu_bar_hole(targets[hit].slot);
@@ -21135,8 +21312,8 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
         lua_pop(g_state, 1);
         ui_invalidate(g_state, base);
       } else if (open > 0) {
-        // **Un dit fora del desplegable el plega, i no pren res més** (0.192.39, l'amo: *«El menú contextual … s'ha de tancar per
-        // tornar a enviar events a la vista. Es tanca com el teclat virtual o un modal: tocant fora»*). A bar with a menu down is
+        // **A finger outside the drop-down folds it, and takes nothing else** (0.192.39, the owner: *«The context menu … has to be closed to
+        // send events to the view again. It closes like the virtual keyboard or a modal: by touching outside»*). A bar with a menu down is
         // the card of this run (`g_modal_kind == kModalBar`), so a finger that is neither on a title nor on an entry asks for the
         // menu to go —and **it does not run the entry the dial was left on**, which is what the release would have done with the
         // old `index` still written: a page that answers a tap nobody meant. The contact is spent, so the lift activates nothing
@@ -21149,7 +21326,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
           lua_setfield(g_state, -2, "index");
         }
         lua_pop(g_state, 1);
-        // **I el paper que hi havia sota el desplegable torna abans**, o el menú plegat es quedaria pintat (0.192.39, docs/90).
+        // **And the paper that was under the drop-down comes back first**, or the folded menu would stay painted (0.192.39, docs/90).
         if (g_ui_ops.menu_bar_hole != nullptr) g_ui_ops.menu_bar_hole(targets[hit].slot);
         ui_invalidate(g_state, base);
         ui_draw_and_present(nullptr);
@@ -21171,13 +21348,13 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       lua_pop(g_state, 1);
       const lua_Integer scale = ui_field_number(g_state, base, "scale", 3);
       const uint8_t box_scale = static_cast<uint8_t>((scale < 1) ? 1 : ((scale > 16) ? 16 : scale));
-      // **La creu del botó buida la caixa i la deixa en mode edició** (0.184.0, l'amo: *«polsar aquest botó esborra el buffer i
-      // activa el mode edició amb el cursor a 0 i el buffer buit del control»*). It is asked **first**, before the caret, because
+      // **The cross of the button empties the box and leaves it in edit mode** (0.184.0, the owner: *«pressing this button erases the buffer and
+      // turns on edit mode with the cursor at 0 and the box's buffer empty»*). It is asked **first**, before the caret, because
       // the square is the button's and not a place in the text: a finger that lands on the cross would otherwise put the caret at
       // the end of the words it is about to erase. **A box that is being written into has no button** —its `editing` field is its
       // edit mode, and the paint hides the cross on that same field—, so the rule is one and not two (docs/30, docs/90).
-      // **La creu d'una caixa d'una línia es prem sempre, també mentre s'hi escriu** (l'amo: *«El botó de "X" de la caixa de text
-      // funciona? pico i no esborra el contingut!»*): the button is on the glass in both modes —the paint asks the same two fields,
+      // **The cross of a box of one line is always pressed, also while writing in it** (the owner: *«The "X" button of the text box
+      // works? I click and it does not erase the content!»*): the button is on the screen in both modes —the paint asks the same two fields,
       // see `l_textbox_draw`— and a person who presses a button they can see gets it. **A box of several lines is the one that
       // hides it while `editing`**, because a document erased by one finger has no way back (docs/30, docs/90).
       const bool one_line = ui_field_bool(g_state, base, "__textbox", false) &&
@@ -21203,13 +21380,13 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
           }
           lua_pop(g_state, 1);
           ui_invalidate(g_state, base);
-          // **L'app ho sab abans que la banda torni** (0.184.0): the box is empty and the page is about to be built again —a band
+          // **The app knows it before the band comes back** (0.184.0): the box is empty and the page is about to be built again —a band
           // that arrives resizes the view and an app that keeps its own copy of the words builds its page from that copy—, so
           // `on_change` with the empty text goes **first**. It used to go last, after the band: the timer's note box was emptied,
           // the band came, the app rebuilt the page from its own note —still the old words— and the empty box a person had just
           // asked for came back with the text it had (measured on the emulator, docs/30, docs/90).
           ui_call_hook_text(g_state, base, "on_change", "");
-          // **El focus, la banda i el mode edició són del sistema**: the box the finger emptied is the one a person is writing
+          // **The focus, the band and the edit mode are the system's**: the box the finger emptied is the one a person is writing
           // into from now on, so the ring goes to it, `editing` says it, the band comes for it —the same three things a tap on
           // the box does— (docs/30, docs/90).
           ui_apply_focus(g_state, targets, count, objects, hit);
@@ -21225,7 +21402,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
           return;
         }
       }
-      // **El dit dins una caixa d'una línia posa el cursor on toca** (0.179.77, i el camí que hi porta, 0.179.81): a box of one
+      // **The finger inside a box of one line puts the cursor where it touches** (0.179.77, and the road that leads there, 0.179.81): a box of one
       // line has no page to scroll, so there is no gesture to wait for and the column goes in on the way down —only the column,
       // because a box of one line has no rows—. **The gate of this branch asked for `__textbox_multiline`**, so the road written
       // for the box of one line was behind a door it could not open and the finger put nothing (docs/30, docs/90).
@@ -21238,7 +21415,7 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
       }
       const lua_Integer cursor = ui_field_number(g_state, base, "cursor", 0);
       const bool wrap = ui_field_bool(g_state, base, "wrap", false);
-      // **El camp `top` de la caixa no és la pila** (0.179.81): this was `const lua_Integer top`, and the `lua_settop` of the way
+      // **The `top` field of the box is not the stack** (0.179.81): this was `const lua_Integer top`, and the `lua_settop` of the way
       // out of the branch read a row of the box where it wanted the number of values on the stack.
       const lua_Integer first_row = ui_field_number(g_state, base, "top", -1);
       const uint16_t at = g_ui_ops.textbox_multiline_hit(
@@ -21342,18 +21519,18 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
         ui_invalidate(g_state, base);
       }
     }
-    // **Una fila d'una llista no es prem: només s'activa amb un toc** (0.188.4, l'amo: *«les entrades de la llista
-    // només haurien de ser sensibles al tap simple, ni al long, ni al drag ni al leave ni al down ni al swipe… només un toc
-    // directe els activa amb el focus»*). The press is ink a row does not owe: it made the landing of a finger paint the row
+    // **A row of a list is not pressed: it is only activated with a tap** (0.188.4, the owner: *«the entries of the list
+    // should only be sensitive to the simple tap, not to long, nor drag nor leave nor down nor swipe… only a direct
+    // tap activates them with the focus»*). The press is ink a row does not owe: it made the landing of a finger paint the row
     // —four hundred and fifty milliseconds of `gl16` **before the gesture had begun**, and on the board the loop froze
     // there—. A row is a place a person taps; what the finger does on the way down is not the row's business, and the click
     // itself does not read this field: it is the release inside the same box that activates it (docs/30, docs/90).
-    // **La fila es mira per l'índex absolut de l'objecte** (0.188.8): `-1` is not the control after a branch of the chain above
+    // **The row is looked at by the absolute index of the object** (0.188.8): `-1` is not the widget after a branch of the chain above
     // has put the stack back, and asking the wrong value whether it is a row is a press that a row pays for anyway (measured:
     // `paint 20,376 500x64 gl16` on the landing of a finger over a row of `about`) (docs/30, docs/90).
     const bool a_row = ui_field_bool(g_state, hit_object, "__row", false);
     if (!a_row && ui_set_field_bool(g_state, hit_object, "pressed", true)) ui_invalidate(g_state, hit_object);
-    // **Which control the contact is holding down** (0.183.3): the release of a press belongs to the control that took the
+    // **Which widget the contact is holding down** (0.183.3): the release of a press belongs to the widget that took the
     // finger and not to the one under it when the finger comes up, so the slot is written here and let go in
     // `ui_touch_progress` (docs/30, docs/90).
     g_ui_touch_pressed = static_cast<int16_t>(hit);
@@ -21365,14 +21542,14 @@ void ui_touch_progress(uint16_t x, uint16_t y, bool down) {
     // **A finger outside every control ends the edition** (0.91.0): the ring goes and the keyboard with it. The page
     // under the band was never given this finger —the keyboard took it first— so this is the empty page or a label,
     // and a person who taps there is not typing any more (docs/30, docs/90).
-    // **Però un dit dins la caixa que el teclat escriu no és un dit sobre la pàgina** (0.179.83): the box of the band is not
+    // **But a finger inside the box the keyboard writes into is not a finger on the page** (0.179.83): the box of the band is not
     // always a stop of the walk —an app that turns it off for a moment, a page built again under the finger— and a tap on the
     // field a person is writing into was read as a tap on the page: the band went down and the focus with it, which is
-    // *«al polsar sobre el TextBox quan ja està amb focus i el teclat està desplegat, el teclat ho entén com un blur»*. The
+    // *«when pressing on the TextBox when it already has focus and the keyboard is deployed, the keyboard understands it as a blur»*. The
     // frame is the box's and what a finger inside it means is a caret or nothing; the empty page is elsewhere (docs/30, docs/90).
     bool on_the_band_box = false;
     if (g_ui_ops.keyboard_visible != nullptr && g_ui_ops.keyboard_visible() && g_ui_ops.canvas_caps != nullptr) {
-      // **La marca és `top + 1` i no `top`** (0.179.84): the stops live in the table at `objects` = `top + 1`, and this block asked
+      // **The mark is `top + 1` and not `top`** (0.179.84): the stops live in the table at `objects` = `top + 1`, and this block asked
       // `keyboard_object` for the box —which pushes what it finds— and then put the stack back to `top`, **taking the table of the stops
       // with it**. The `ui_apply_focus` of the line below then read a stack slot that no longer existed, and the Paper panicked with
       // `LoadProhibited` at `0x8` —`luaH_getint` ← `lua_rawgeti` ← `ui_apply_focus` ← `ui_touch_progress`, read from the backtrace of
@@ -21459,8 +21636,8 @@ bool call_button(const char* kind, int64_t held_ms, uint32_t key) {
   // declares on_button(kind) or on_button(kind, held) and keeps working (docs/30).
   lua_pushinteger(L, static_cast<lua_Integer>(key));
   if (lua_pcall(L, 3, 0, 0) != LUA_OK) {
-    // **`app.exit()` des d'un ganxo no és una fallada** (0.192.49): el comiat és una intenció i el torn del nucli el
-    // compleix, o sigui que el ganxo no ha de dir res i l'app s'acaba igual (docs/30, docs/90).
+    // **`app.exit()` from a hook is not a failure** (0.192.49): the goodbye is an intention and the kernel's turn
+    // carries it out, so the hook must say nothing and the app ends all the same (docs/30, docs/90).
     if (!g_exited_by_app) {
       con_text("on_button: ");
       const char* message = lua_tostring(L, -1);
@@ -21493,8 +21670,8 @@ bool call_resize(uint16_t width, uint16_t height) {
   lua_pushinteger(L, static_cast<lua_Integer>(width));
   lua_pushinteger(L, static_cast<lua_Integer>(height));
   if (lua_pcall(L, 2, 0, 0) != LUA_OK) {
-    // **`app.exit()` des d'un ganxo no és una fallada** (0.192.49): el comiat és una intenció i el torn del nucli el
-    // compleix, o sigui que el ganxo no ha de dir res i l'app s'acaba igual (docs/30, docs/90).
+    // **`app.exit()` from a hook is not a failure** (0.192.49): the goodbye is an intention and the kernel's turn
+    // carries it out, so the hook must say nothing and the app ends all the same (docs/30, docs/90).
     if (!g_exited_by_app) {
       con_text("on_resize: ");
       const char* message = lua_tostring(L, -1);
@@ -21524,8 +21701,8 @@ bool call_back(uint8_t depth) {
   }
   lua_pushinteger(L, static_cast<lua_Integer>(depth));
   if (lua_pcall(L, 1, 0, 0) != LUA_OK) {
-    // **`app.exit()` des d'un ganxo no és una fallada** (0.192.49): el comiat és una intenció i el torn del nucli el
-    // compleix, o sigui que el ganxo no ha de dir res i l'app s'acaba igual (docs/30, docs/90).
+    // **`app.exit()` from a hook is not a failure** (0.192.49): the goodbye is an intention and the kernel's turn
+    // carries it out, so the hook must say nothing and the app ends all the same (docs/30, docs/90).
     if (!g_exited_by_app) {
       con_text("on_back: ");
       const char* message = lua_tostring(L, -1);
@@ -21567,11 +21744,11 @@ bool call_hook(const char* name) {
 // An alarm arrives between two turns, with the app's coroutine suspended: the
 // function runs in the main thread, so it cannot await. That is a limit of the
 // delivery, not of the app, and docs/60 says so.
-// **El ganxo d'un tick** (`on_tick(payload, meta)`, 0.192.60): it is not `on_alarm` because the two are not the same thing —an
+// **The hook of a tick** (`on_tick(payload, meta)`, 0.192.60): it is not `on_alarm` because the two are not the same thing —an
 // alarm is a promise the system keeps for an app that is not running, and a tick is the app's own clock while the board is
-// awake—, o sigui que una pàgina que rep les dues coses les ha de poder distingir pel nom del ganxo i no per un camp (docs/30).
-// `meta` porta `id` (el que va tornar `tick.every`), `period_ms` i `late_ms`; **no hi ha `missed`**: un tick que s'ha perdut
-// mentre la placa dormia no s'ha perdut, no s'havia de fer (docs/60).
+// awake—, so a page that receives both has to be able to tell them apart by the name of the hook and not by a field (docs/30).
+// `meta` carries `id` (what `tick.every` returned), `period_ms` and `late_ms`; **there is no `missed`**: a tick that was lost
+// while the board was asleep was not lost, it did not have to happen (docs/60).
 bool call_tick(const alarms::Entry& entry, int64_t late_ms) {
   if (g_state == nullptr) return false;
   lua_State* L = g_state;
@@ -21597,7 +21774,7 @@ bool call_tick(const alarms::Entry& entry, int64_t late_ms) {
   lua_pushinteger(L, static_cast<lua_Integer>(late_ms));
   lua_setfield(L, -2, "late_ms");
 
-  // **I el ganxo pot dir que no hi havia res a fer** (0.192.65): `on_tick` returning `false` means "I had nothing to add with this
+  // **And the hook can say that there was nothing to do** (0.192.65): `on_tick` returning `false` means "I had nothing to add with this
   // one" —the app's loop is already sampling, or the moment was not worth a point—, and the line says so instead of leaving the
   // person with a tick that fired and silence after it. A hook that returns nothing took it, which is what every app written
   // before this did (docs/30, docs/60).
@@ -21620,8 +21797,8 @@ bool call_tick(const alarms::Entry& entry, int64_t late_ms) {
 
 bool call_alarm(const alarms::Entry& entry, int64_t late_ms) {
   if (g_state == nullptr) return false;
-  // **Un tick i una alarma no es criden igual** (0.192.60): the same queue, o sigui que la porta d'entrada és la mateixa i el que
-  // canvia és el ganxo (docs/30, docs/60). It also covers the rare window of a raising tick, that goes through `run_window`.
+  // **A tick and an alarm are not called the same way** (0.192.60): the same queue, so the door in is the same and what
+  // changes is the hook (docs/30, docs/60). It also covers the rare window of a raising tick, that goes through `run_window`.
   if (entry.awake_only) return call_tick(entry, late_ms);
 
   lua_State* L = g_state;
@@ -21647,8 +21824,8 @@ bool call_alarm(const alarms::Entry& entry, int64_t late_ms) {
   lua_setfield(L, -2, "missed");
 
   if (lua_pcall(L, 3, 0, 0) != LUA_OK) {
-    // **`app.exit()` des d'un ganxo no és una fallada** (0.192.49): el comiat és una intenció i el torn del nucli el
-    // compleix, o sigui que el ganxo no ha de dir res i l'app s'acaba igual (docs/30, docs/90).
+    // **`app.exit()` from a hook is not a failure** (0.192.49): the goodbye is an intention and the kernel's turn
+    // carries it out, so the hook must say nothing and the app ends all the same (docs/30, docs/90).
     if (!g_exited_by_app) {
       con_text("on_alarm: ");
       const char* message = lua_tostring(L, -1);
@@ -21662,8 +21839,8 @@ bool call_alarm(const alarms::Entry& entry, int64_t late_ms) {
   return true;
 }
 
-// **La trucada a la porta de l'app quan la llista d'apps canvia** (0.189.23, l'amo: *«el sistema ha d'avisar al launcher
-// registrat a la variable cfg home per fer-li refescar la seva llista d'apps»*): the table it gets is the vocabulary of the
+// **The call to the app's door when the list of apps changes** (0.189.23, the owner: *«the system has to warn the launcher
+// registered in the cfg home variable to make it refresh its list of apps»*): the table it gets is the vocabulary of the
 // system and not a string an app has to parse —`kind` says what the door is talking about, `what` is the verb, `id` is the
 // app of the change and `generation` is the number of the list, so a page that has already answered a later change does not
 // answer an older one— (docs/30, docs/40). It runs in the main thread with the app suspended, like every hook: it cannot
@@ -21688,8 +21865,8 @@ bool call_apps_event(const char* what, uint32_t generation) {
   lua_setfield(L, -2, "generation");
 
   if (lua_pcall(L, 1, 0, 0) != LUA_OK) {
-    // **`app.exit()` des d'un ganxo no és una fallada** (0.192.49): el comiat és una intenció i el torn del nucli el
-    // compleix, o sigui que el ganxo no ha de dir res i l'app s'acaba igual (docs/30, docs/90).
+    // **`app.exit()` from a hook is not a failure** (0.192.49): the goodbye is an intention and the kernel's turn
+    // carries it out, so the hook must say nothing and the app ends all the same (docs/30, docs/90).
     if (!g_exited_by_app) {
       con_text("on_event: ");
       const char* message = lua_tostring(L, -1);
@@ -21707,7 +21884,7 @@ bool run_source(const char* name, const char* source, size_t len) {
   if (g_state == nullptr) return false;
   if (g_task != nullptr) return false;  // one app at a time, always
 
-  // **El nom amb què el tros es presenta, que és el que surt a la pàgina d'un error** (0.189.162): `/apps/brokenapp/brokenapp.lua`
+  // **The name the chunk presents itself with, which is what comes out on the page of an error** (0.189.162): `/apps/brokenapp/brokenapp.lua`
   // is a path a person has to read twice, and the page of the error already says which app it is: the chunk is named after the file
   // alone, which is what the person wrote and what the line of the error has to point at (docs/30, docs/50).
   const char* chunk = name;
@@ -21717,8 +21894,8 @@ bool run_source(const char* name, const char* source, size_t len) {
   }
 
   g_failed = false;  // how this app ends is what failed() will answer
-  // **I el perquè de l'app d'abans no és el d'aquesta** (0.189.162), i el bloc del text torna quan l'app comença (0.190.8):
-  // una placa que no ha fallat no paga els bytes d'una pàgina d'error (docs/30, docs/75).
+  // **And the why of the app before is not this one's** (0.189.162), and the block of the text goes back when the app starts (0.190.8):
+  // a board that has not failed does not pay the bytes of a page of an error (docs/30, docs/75).
   forget_the_error();
   drop_the_kept_error();
   g_exit_code = 0;
@@ -21756,9 +21933,9 @@ bool run_source(const char* name, const char* source, size_t len) {
   return true;
 }
 
-// **Un fitxer de la placa, compilat com el faria un `lua /sd/x.lua` del prompt** (0.200.5): the bytes come from the file ops and
-// the chunk is compiled with its own name, so an error says which line of which file it was. **La memòria del chunk és de l'app**
-// —un bloc de la seva VM— perquè el que s'hi compila és seu (docs/30, docs/70, docs/75).
+// **A file of the board, compiled the way a `lua /sd/x.lua` of the prompt would** (0.200.5): the bytes come from the file ops and
+// the chunk is compiled with its own name, so an error says which line of which file it was. **The memory of the chunk is the app's**
+// —a block of its VM— because what is compiled there is its own (docs/30, docs/70, docs/75).
 const int64_t kAttachFileBytes = 24576;
 
 void eval_a_file(const char* path) {
@@ -21800,15 +21977,15 @@ void eval_a_file(const char* path) {
   lua_settop(L, top);
 }
 
-// **Compilar un tros i oblidar-lo** (0.200.53): the chunk goes into the state that is open and is popped straight after, o
-// sigui que no corre ni una línia d'ell. És la mateixa pregunta que es fa el nucli abans d'arrencar una app, i la fa qui no
-// té cap app per arrencar: una prova que llegeix tots els guions del repositori, o un editor que vol saber-ho abans
-// d'escriure a sobre de l'única còpia d'una pàgina (docs/30, docs/80).
+// **Compiling a piece and forgetting it** (0.200.53): the chunk goes into the state that is open and is popped straight after, so
+// not one line of it runs. It is the same question the kernel asks before starting an app, and it is asked by whoever has no
+// app to start: a test that reads every script of the repository, or an editor that wants to know it before
+// writing over the only copy of a page (docs/30, docs/80).
 //
-// **I sense estat obert se'n fa un de pas**: un diagnòstic que només vol analitzar un fitxer no ha de muntar una app per
-// tenir on compilar-lo. Aquest estat és de `luaL_newstate` —el de sempre, amb el `malloc` del sistema i sense el sostre de
-// l'app— perquè neix i mor dins d'aquesta crida i no compta contra el pressupost de ningú: el que hi cap és un tros, no una
-// pàgina corrent. Amb un estat obert, en canvi, el tros va al de l'app i paga el seu sostre com qualsevol altra cosa seva.
+// **And with no state open, one is made for the occasion**: a diagnosis that only wants to parse a file must not set up an app to
+// have somewhere to compile it. This state is `luaL_newstate`'s —the usual one, with the system's `malloc` and without the app's
+// ceiling— because it is born and dies inside this call and does not count against anybody's budget: what fits is a piece, not a
+// running page. With a state open, on the other hand, the piece goes to the app's and pays its ceiling like anything else of its own.
 bool compiles(const char* name, const char* source, size_t len, char* why, size_t cap) {
   if (why != nullptr && cap > 0) why[0] = '\0';
   if (source == nullptr) return false;
@@ -21833,9 +22010,9 @@ bool compiles(const char* name, const char* source, size_t len, char* why, size_
 bool poll() {
   if (g_state == nullptr || g_task == nullptr) return true;
 
-  // **La línia `!!lua` d'aquest torn** (0.200.5): el chunk corre aquí, amb la coroutine de l'app suspesa i la pila buida, que és
-  // el mateix lloc on el prompt del shell compila un `lua --attach`; i la seva sortida va a la consola de l'app, que és la que
-  // la persona està mirant (docs/30).
+  // **The `!!lua` line of this turn** (0.200.5): the chunk runs here, with the app's coroutine suspended and the stack empty, which is
+  // the same place where the shell's prompt compiles a `lua --attach`; and its output goes to the app's console, which is the one
+  // the person is looking at (docs/30).
   if (g_attach_wanted) {
     g_attach_wanted = false;
     const bool a_file = (g_attach_len & kAttachIsAFile) != 0;
@@ -21851,8 +22028,8 @@ bool poll() {
     con_write("\r\n", 2);
   }
 
-  // **Un comiat demanat des d'un ganxo es compleix aquí** (0.192.49): el ganxo ja ha tornat, la pàgina no ha de córrer ni una
-  // línia més, i el que queda és tancar el task com qualsevol sortida neta (docs/30, docs/90).
+  // **A goodbye asked for from a hook is carried out here** (0.192.49): the hook has already returned, the page must not run one
+  // line more, and what is left is closing the task like any clean exit (docs/30, docs/90).
   if (g_app_wants_to_stop) {
     g_app_wants_to_stop = false;
     finish_task();
@@ -21977,9 +22154,9 @@ int32_t until_next_ms() {
 
 size_t used_bytes() { return g_alloc.used; }
 
-// **On viu l'intèrpret** (0.192.93): les dues cases de la placa, amb els bytes i els trossos de cadascuna. Un estat que no hi és no
-// té res a comptar i les quatre respostes són zero, que és el que el prompt ha de poder ensenyar sense preguntar abans si hi ha
-// intèrpret (docs/20, docs/75).
+// **Where the interpreter lives** (0.192.93): the two boxes of the board, with the bytes and the pieces of each one. A state that is not there has
+// nothing to count and the four answers are zero, which is what the prompt has to be able to show without asking first whether there is an
+// interpreter (docs/20, docs/75).
 Homes homes() {
   Homes out;
   out.ram_bytes = g_alloc.in_ram;
@@ -22011,7 +22188,7 @@ bool set_turn_budget(uint32_t instructions) {
   return true;
 }
 
-// **El parpalleig del cursor, llegit i escrit de fora** (0.189.34): the value is the anonymous namespace's, like the slice
+// **The blink of the cursor, read and written from outside** (0.189.34): the value is the anonymous namespace's, like the slice
 // of a turn, and these four are the ones `cfg` and the boot are allowed to see. What a blink may be is bounded here and
 // not in the door: a cursor of ten milliseconds is a page painted for nobody and one of a minute is a cursor that looks
 // dead (docs/30, docs/90).

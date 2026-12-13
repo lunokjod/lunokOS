@@ -48,9 +48,9 @@ inline const char* family() { return "esp32"; }
 // this name are a fake.
 inline bool emulator() { return true; }
 
-// **El sostre del llum ja no és una constant d'aquest fitxer** (0.192.35): it was the Matrix's twenty for every model, o sigui que la
-// retroil·luminació de la T5S3 —que arriba a 255— s'hi quedava al vuit per cent, i el panell del Matrix hi era igual. El número és del
-// model (`emu::Model::led_max`), que és qui sap quina placa s'està emulant, i el demana `FakeLed::max_value()` i la finestra (docs/85).
+// **The ceiling of the light is no longer a constant of this file** (0.192.35): it was the Matrix's twenty for every model, so the
+// backlight of the T5S3 —which goes up to 255— stayed there at eight per cent, and the Matrix's panel was the same. The number is the
+// model's (`emu::Model::led_max`), which is the one that knows which board is being emulated, and `FakeLed::max_value()` and the window ask it (docs/85).
 
 // True: the fake board also imitates the Matrix's MPU6886, so an app that reads the
 // sensor can be tried on the PC (docs/85).
@@ -67,15 +67,15 @@ inline const char* model(uint32_t index) {
   if (index == 1) return "m5stack-atom-matrix";
   if (index == 2) return "m5stack-paper";
   if (index == 3) return "ttgo-t-koala";
-  // **La placa on s'han trobat la meitat dels defectes d'aquest sistema** (0.192.4, l'amo: *«Afegeix a l'emulador la placa T5S3 dels
-  // collons i parem de fer l'imbécil, no confío en tu amb els canvis»*): `--board lilygo-t5s3-epaper-pro` fa aquest emulador la T5 E-Paper
-  // S3 Pro —el vidre de 960x540 amb el GT911, el BQ27220 i el BQ25896, el PCF8563 i el son profund de tres portes— i el nom és el de la
-  // seva banda, lletra per lletra, perquè `sys.board` digui el mateix que a la placa (docs/50, docs/85).
+  // **The board where half the defects of this system were found** (0.192.4, the owner: *«Add the T5S3 board to the emulator, for
+  // fuck's sake, and let us stop acting the idiot, I do not trust you with the changes»*): `--board lilygo-t5s3-epaper-pro` makes this emulator the T5 E-Paper
+  // S3 Pro —the 960x540 screen with the GT911, the BQ27220 and the BQ25896, the PCF8563 and the deep sleep of three doors— and the name is the one of its
+  // band, letter by letter, so that `sys.board` says the same as on the board (docs/50, docs/85).
   if (index == 4) return "lilygo-t5s3-epaper-pro";
-  // **I la primera placa amb càmera** (1.0.20, i la càmera des de la 1.1.0): the M5Stack TimerCamera-F, amb el
-  // mateix nom que la seva banda, perquè `sys.board` digui el mateix al PC que a la placa. El model dona el llum,
-  // la cel·la, el rellotge, el pany del corrent i **una càmera de mentida** (`emu::the_camera`), que és el que fa
-  // provable el servei HTTPS i l'app `camera_on_demand` sense el sensor (docs/47, docs/50, docs/85).
+  // **And the first board with a camera** (1.0.20, and the camera since 1.1.0): the M5Stack TimerCamera-F, with the
+  // same name as its band, so that `sys.board` says the same on the PC as on the board. The model gives the light,
+  // the cell, the clock, the current latch and **a fake camera** (`emu::the_camera`), which is what makes
+  // the HTTPS service and the `camera_on_demand` app provable without the sensor (docs/47, docs/50, docs/85).
   if (index == 5) return "m5-timer-camera-f";
   return nullptr;
 }

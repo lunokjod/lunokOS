@@ -35,6 +35,7 @@
 #include "kernel/calendar.h"
 #include "kernel/cfg.h"
 #include "kernel/fs_ops.h"
+#include "kernel/hand.h"
 #include "kernel/kernel.h"
 #include "kernel/net.h"
 #include "kernel/led.h"
@@ -157,28 +158,28 @@ void tearDown(void) {
   // fails has not cleared it, so the next boot of the emulator starts that app —an app running before the case has asked for
   // one, and every "cannot start the interpreter" after it—. The empty name is no home app, which is the emulator's.
   kernel::cfg::set_home_app(nullptr);
-  // **I el que fa que la placa s'adormi a mig cas** (0.200.15): `set_idle_quiet_ms`, `set_console_in_use_ms`,
-  // `set_idle_sleep_allowed`, el temps de quietud de la xarxa i el pany són globals de la política, i un cas que els baixa a zero
-  // i després peta deixa la placa dormint a cada torn per als altres — així és com el vermell d'un cas es converteix en cinc minuts
-  // després: els casos de les alarmes i de les finestres passen sols i fallen enmig de la resta (docs/60, docs/80).
+  // **And what makes the board fall asleep mid-case** (0.200.15): `set_idle_quiet_ms`, `set_console_in_use_ms`,
+  // `set_idle_sleep_allowed`, the network's quiet time and the lock are globals of the policy, and a case that drops them to zero
+  // and then crashes leaves the board sleeping every turn for the others — that is how one case's red becomes five minutes
+  // later: the alarm and window cases pass alone and fail in the middle of the rest (docs/60, docs/80).
   kernel::power::set_idle_quiet_ms(static_cast<int64_t>(kernel::cfg::idle_default()) * 1000);
   kernel::power::set_console_in_use_ms(10000);
   kernel::power::set_idle_sleep_allowed(true);
   kernel::net::set_the_quiet_ms(3000);
   kernel::cfg::set_lock_on(false);
-  // **I el govern del processador i el torn** (0.200.15): `the board did not take its resting step back` és el que diu un cas
-  // quan el d'abans li ha deixat la velocitat o la política automàtica girada, i els dos passen sols (docs/50, docs/80).
+  // **And the processor governor and the turn** (0.200.15): `the board did not take its resting step back` is what a case says
+  // when the one before left its speed or the automatic policy turned, and both pass alone (docs/50, docs/80).
   kernel::power::set_cpu_auto(true);
   kernel::power::set_cpu_mhz(160);
   kernel::cfg::set_idle_seconds(kernel::cfg::idle_default());
   kernel::led::set_state(kernel::led::State::kOff);
-  // **I tot el que és del run i no del cas** (0.200.15): la cua d'alarmes, les sessions a la memòria, el torn de l'intèrpret, el
-  // títol de la franja i el que la pàgina tingui retingut. Un cas que deixa una alarma armada canvia la política del següent, i un
-  // que deixa `turn` baix fa que el del darrere no acabi la feina dins del pressupost: **els quaranta-quatre vermells d'aquesta
-  // suite passen tots sols**, o sigui que el defecte és l'estat que queden, no el que proven (docs/60, docs/80).
-  // **El que és del run i no del cas, i només el que no depèn d'un subsistema que el cas hagi pogut tombar** (0.200.15): la cua
-  // d'alarmes i el títol de la franja. El torn de l'intèrpret i la pàgina retinguda toquen el Lua i la UI, i cridar-los a la cua d'un
-  // cas que acaba de tombar la placa el feia caure a ell (trobat aquí mateix: `test_apps` es va quedar en setanta-cinc casos) (docs/80).
+  // **And all that is of the run and not of the case** (0.200.15): the alarm queue, the sessions in memory, the interpreter's
+  // turn, the band title and whatever the page has retained. A case that leaves an alarm armed changes the next one's policy, and
+  // one that leaves `turn` low makes the one behind fail to finish the work within budget: **the forty-four reds of this
+  // suite all pass alone**, meaning the fault is the state they leave, not what they test (docs/60, docs/80).
+  // **What is of the run and not of the case, and only what does not rest on a subsystem the case could bring down** (0.200.15):
+  // the alarm queue and the band title. The interpreter turn and the retained page touch Lua and the UI, and calling them in the
+  // of a case that just felled the board made it fall too (found right here: `test_apps` stopped at seventy-five cases) (docs/80).
   alarms::reset();
   kernel::bar::title("");
   // And the emulator goes back to the ATOM: one binary is one emulator, and a test that was
@@ -216,9 +217,9 @@ namespace {
 const char kRoot[] = "/tmp/lunok-app-tests";
 const int kTurnBudget = 2000;  // turns of 1 ms an app may take in a test
 
-// **El que l'app `words` ha de dir, preguntat a la taula** (0.193.1): the count of the commands is what `kCommandNames` holds, and that
-// table has a word more or a word less depending on the build —`heapguard` only exists where the canaris do—; o sigui que un número
-// escrit aquí seria un cas que cau el dia que canvia una bandera de compilació sense que res estigui trencat (docs/30, docs/40).
+// **What the `words` app has to say, asked from the table** (0.193.1): the count of the commands is what `kCommandNames` holds, and that
+// table has a word more or a word less depending on the build —`heapguard` only exists where the canaries do—; so a number
+// written here would be a case that falls the day a build flag changes with nothing broken (docs/30, docs/40).
 const char* words_said() {
   static char said[24];
   uint8_t count = 0;
@@ -263,11 +264,11 @@ bool write_text(hal::IStorage* storage, const char* path, const char* text) {
   return ok;
 }
 
-// **Un tros de la targeta com el que la pàgina baixa** (docs/46, docs/70): la capçalera del format de la casa —`ICS1` i les
-// dues paraules de la mida— i els píxels a zero, que és un tros de tinta. El que el mapa mira és la capçalera i la mida; el
-// contingut és el que pinta el vidre i aquí no es mira.
-// **`mkdir` d'un disc és una carpeta i no els seus pares**: la pàgina els fa amb `fs.mkdir`, que sí que els fa, i aquí es fan
-// un a un perquè el camí que el cas escriu és fondo (docs/70).
+// **A slice of the card as the page paints it** (docs/46, docs/70): the header of the house format —`ICS1` and the
+// two words of the size— and the pixels at zero, which is a slice of ink. What the map looks at is the header and the size; the
+// content is what the glass paints and here it is not looked at.
+// **`mkdir` on a disk is a folder and not its parents**: the page makes them with `fs.mkdir`, which does make them, and here they
+// are made one by one because the path the case writes is deep (docs/70).
 bool make_the_folders(hal::IStorage* storage, const char* path) {
   char walk[96];
   snprintf(walk, sizeof(walk), "%s", path);
@@ -372,7 +373,7 @@ int count_of(const char* text, const char* word) {
 // **A face of the repository, in the disk of this emulator** (4/11): the suite keeps its own volume, so what it
 // lists has to be written here — `data/res/fonts/` is the disk's `/res/fonts` and the emulator does not read the
 // disk of the build (docs/70, docs/85). Binary and not text: a `.ttf` is outlines with zero bytes inside.
-// **Un fitxer del repositori al disc de l'emulador, en trossos** (0.189.48): the buffer here was 65 536 bytes and
+// **A repository file on the emulator's disk, in pieces** (0.189.48): the buffer here was 65 536 bytes and
 // `apps/fonts/fonts.lua` is 67 852, so the shelf of the faces was loaded from a **truncated** file and the case measured a
 // Lua syntax error instead of a page —«`<name>` expected near `<eof>`» out of a file that parses on the host—. An app of
 // the repository that grows past the buffer was an app the suite could not test at all (found here, 15/11). It streams:
@@ -413,7 +414,7 @@ bool copy_a_face(hal::IStorage* storage, const char* name) {
   storage->mkdir("/res");
   storage->mkdir("/res/fonts");
   if (!copy_a_host_file(storage, host, path)) return false;
-  // **I el fitxer ha d'existir de debò**: a host file that is not there and an empty one both used to come back as a
+  // **And the file has to really exist**: a host file that is not there and an empty one both used to come back as a
   // refusal, and a case that asks for a face it forgot to copy has to fail and not measure a disk with no face.
   hal::Stat info;
   return storage->stat(path, info) && info.type == hal::NodeType::kFile && info.size > 0;
@@ -478,7 +479,7 @@ bool boot_once() {
     return false;
   if (!write_text(storage, "/res/hola.txt", "una linia\n")) return false;
 
-  // **La llista de comandes del prompt, vista des d'una app** (0.189.9): `sys.commands()` is the kernel's own
+  // **The prompt's list of commands, seen from an app** (0.189.9): `sys.commands()` is the kernel's own
   // table —the same one `help` and the prompt answer from— so the page of the shell and what a person can type
   // cannot disagree, and this app is what says the list really arrives (docs/30, docs/40).
   if (!add_app(storage, "words",
@@ -535,7 +536,7 @@ void use_board(const char* model) {
   kernel::boot(hal::platform());
 }
 
-// **On es prem la tecla d'un dit** (0.179.46): the band is at the bottom of the view it was given —the page's height of
+// **Where a finger's key is pressed** (0.179.46): the band is at the bottom of the view it was given —the page's height of
 // `canvas()` minus what the keyboard takes of it, which is `band_top`'s own sum— and its first row is a key deep below its
 // margin, so the centre of the first cells is thirty pixels into the band and fifty-two apart in a view of five hundred
 // and forty. A case that types with a finger says where it presses with this and not with a pixel written by hand,
@@ -550,7 +551,7 @@ uint16_t band_finger_x(int8_t cell) {
   return static_cast<uint16_t>(view.x + 30 + (static_cast<uint16_t>(cell) * 52));
 }
 
-// **La placa amb el panell tàctil**: `use_board` gives the glass alone, and a case whose fingers type needs the panel of the
+// **The board with the touch panel**: `use_board` gives the glass alone, and a case whose fingers type needs the panel of the
 // emulator as well (docs/85).
 // **I sense xarxa**: the switch of the fake server is one of the options of the run and a case inherited it from the one
 // before —the map's pinch asked the real internet for its twelve tiles, the twelfths of a second it waited left the frames of
@@ -592,8 +593,8 @@ bool feed_captured(const char* line, bool through_console, char* out, size_t cap
     kernel::execute(line);
   }
   bool ended = true;
-  // **La línia que entra pel port es cua i la volta la fa córrer** (0.200.x): sense això el que es llegeix és el que hi havia
-  // abans de la comanda, i el cas mira el món d'abans.
+  // **The line coming in from the port is queued and the turn makes it run** (0.200.x): without this what is read is what was there
+  // before the command, and the case looks at the world from before.
   for (int i = 0; i < kTurnBudget && kernel::orders::waiting() > 0; ++i) {
     kernel::poll();
     sleep_one_ms();
@@ -658,9 +659,9 @@ void pump_captured(int turns, char* out, size_t cap, const char* line = nullptr,
   }
 }
 
-// **La clau del panell és de la persona, i aquests casos en són** (1.0.16, 1.0.19): no job of the radio starts with the key of the
-// panel closed —the refusal is `E_NORADIO` and not a radio that seems broken—, o sigui que una prova que parla amb la xarxa obre la
-// clau primer, which is the first thing a person does at the panel. It is a setting of the board and it stays open for the whole
+// **The panel's key is the person's, and these cases are it** (1.0.16, 1.0.19): no job of the radio starts with the key of the
+// panel closed —the refusal is `E_NORADIO` and not a radio that seems broken—, so a test that talks with the network opens the
+// key first, which is the first thing a person does at the panel. It is a setting of the board and it stays open for the whole
 // case, which is what the key means (docs/30, docs/50).
 void open_the_wifi_key() {
   char said[512];
@@ -702,7 +703,7 @@ int32_t painted_pixels(const char* log) {
   return total;
 }
 
-// **El que costa una pàgina és la tinta de cada pintada i el cable de cada píxel** (0.190.142): `ISurface::paint_cost_ms` is the number
+// **What a page costs is the ink of every paint and the wire of every pixel** (0.190.142): `ISurface::paint_cost_ms` is the number
 // that decides whether the regions of a turn go up as one or as several, so the ceiling of these cases is in **milliseconds** and not
 // in pixels —a `gl16` of the whole glass costs one ink and a `gl16` of a cell costs the same one, and the pixel count says the opposite
 // (docs/50, docs/95).
@@ -734,7 +735,7 @@ void capture_begin() {
 }
 
 void capture_end(char* out, size_t cap) {
-  // **Un capture_end sense capture_begin llegeix una pàgina que ningú ha escrit** (0.179.47): `console_take_away` truncates the file
+  // **A capture_end with no capture_begin reads a page nobody wrote** (0.179.47): `console_take_away` truncates the file
   // and `console_give_back` closes it, so the second `capture_end` of a case —the one that forgot to open the capture around the
   // thing it was about— answers with the console of the first one and the line it looks for is never there. It is the fault that
   // made the case of the band that types read as a keyboard that types nothing, and a case that fails here is a case that has to
@@ -776,7 +777,7 @@ void pump_turns(int turns) {
   }
 }
 
-// **Un dit que prem, i el paper lliure perquè el llegeixi** (0.179.46): the emulator's panel reports the finger that is
+// **A finger that presses, and the paper free so it can read it** (0.179.46): the emulator's panel reports the finger that is
 // there at the moment it is asked and the ink of a paint blocks the turns for its four hundred and fifty milliseconds, so
 // a press that happens inside a paint is a press nobody reads —the case says "the band typed nothing" when the truth is
 // that the band was never asked—. This waits the paint out, presses, and lets the lift be seen as well (docs/85).
@@ -788,7 +789,7 @@ void press_finger(emu::Gt911Panel* panel, uint16_t x, uint16_t y) {
            static_cast<unsigned>(kernel::ui::keyboard_height()), static_cast<unsigned>(kernel::ui::canvas().y),
            static_cast<unsigned>(kernel::ui::canvas().height));
   TEST_ASSERT_TRUE_MESSAGE(panel->finger_down(0, x, y), why);
-  // **El dit s'hi està una estona**: the chip is asked at the rate it can have news —`scan_ms`— and a press that lasts a
+  // **The finger stays there a while**: the chip is asked at the rate it can have news —`scan_ms`— and a press that lasts a
   // couple of turns can fall between two reads of it, which is a press the kernel never saw. A thumb rests on a key for
   // a tenth of a second and this one does the same (docs/50, docs/85).
   pump_turns(120);
@@ -819,7 +820,7 @@ bool read_text(hal::IStorage* storage, const char* path, char* out, size_t cap) 
 
 void close_any_app() {
   if (!g_booted) return;
-  // **Una app que el nucli no diu que hi és també es tanca** (0.189.113): the early return that was here asked
+  // **An app the kernel does not say is there is closed too** (0.189.113): the early return that was here asked
   // `kernel::app_running()` first, so a case that died with the interpreter alive but the app's flag down left both for the
   // next case. The taps and the goodbyes are only for an app the kernel knows about; the interpreter is checked below
   // whatever the flag says.
@@ -835,7 +836,7 @@ void close_any_app() {
     kernel::shell::close_app();
     pump_turns(10);
   }
-  // **I l'intèrpret, si encara hi és** (0.189.113): a case that dies with a promise in the air —or in the middle of a start—
+  // **And the interpreter, if it is still there** (0.189.113): a case that dies with a promise in the air —or in the middle of a start—
   // leaves the interpreter of Lua alive while the kernel does not say an app is running, and `close_app` answers at its
   // first line for exactly that reason (`if (!g_app_alive) return;`). The case after it then reads "cannot start the
   // interpreter" and blames code that is fine: it is the leak that hid twenty-five cases of this suite, and the first one
@@ -848,8 +849,8 @@ void close_any_app() {
 }
 
 
-// **La porta del disc d'una app d'administrador** (0.190.257, l'amo: *«reaprofitar "admin": true, el paquet de
-// l'administrador»*): the file manager of this system walks the tree the prompt walks —every mount, every folder, read and
+// **The disk door of an administrator app** (0.190.257, the owner: *«reuse "admin": true, the package of
+// the administrator»*): the file manager of this system walks the tree the prompt walks —every mount, every folder, read and
 // write— and that is a door no other app has. The case is the difference between two manifests over the same six lines of
 // Lua: a folder of the flash that is nobody's ground is listed and written by the administrator and refused to the other.
 void test_an_administrator_walks_the_disk_and_an_app_does_not(void) {
@@ -899,7 +900,7 @@ void test_an_administrator_walks_the_disk_and_an_app_does_not(void) {
   storage->remove("/apps/xadmin");
 }
 
-// **Una carpeta se'n va amb tot el que té, i un muntatge no és una carpeta** (1.0.12): `fs.measure` is the walk of `rm -r`
+// **A folder goes with everything it has, and a mount is not a folder** (1.0.12): `fs.measure` is the walk of `rm -r`
 // with the removal taken out and `fs.remove_all` is that same walk, which is what the page of Files asks before a delete and
 // what it calls when the person says yes. The case says three things: the two numbers agree —what was there is what went—, a
 // file is not a folder to this door, and **the root of a mount is not one either**, or choosing the row of the card at the
@@ -918,7 +919,7 @@ void test_a_folder_goes_with_what_it_has_and_a_mount_is_not_a_folder(void) {
   TEST_ASSERT_TRUE(write_text(storage, "/prueba/uno.txt", "1"));
   TEST_ASSERT_TRUE(write_text(storage, "/prueba/sub/dos.txt", "22"));
 
-  // **El terreny de l'app comença net**: a case that died in the middle leaves a file of its own in `/data/xgone`, and the
+  // **The app's ground starts clean**: a case that died in the middle leaves a file of its own in `/data/xgone`, and the
   // numbers this case reads would be about that run and not about this one (docs/85).
   storage->remove("/data/xgone/fotos/sub/b.txt");
   storage->remove("/data/xgone/fotos/sub");
@@ -948,18 +949,18 @@ void test_a_folder_goes_with_what_it_has_and_a_mount_is_not_a_folder(void) {
                            "{\"title\":\"Gone\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            source));
 
-  // **Els dos comptes són el mateix número**: el que hi havia és el que ha anat, i el que queda al terreny és un fitxer
+  // **Both counts are the same number**: what was there is what has gone, and what is left on the ground is a file
   // —el `keep.txt`— i no la carpeta.
   TEST_ASSERT_TRUE(run_captured("run xgone", g_out, sizeof(g_out)));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "before 2 1 5"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gone 2 1 5"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "left 0"), g_out);
-  // **I un fitxer no és aquesta porta**: `fs.remove` el pren, i aquí contesta `E_INVAL` sense tocar-lo.
+  // **And a file is not this door**: `fs.remove` takes it, and here it answers `E_INVAL` without touching it.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "file nil E_INVAL"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "kept kk"), g_out);
 
-  // **L'administrador sí que camina l'arbre**: la carpeta que no és de ningú se'n va amb el que té, i el **muntatge** de la
-  // flash es refusa amb `E_INVAL` i la flash hi és després —la prova és la manifest d'una app, que no s'hauria pogut llegir.
+  // **The administrator does walk the tree**: the folder that belongs to nobody goes with what it has, and the **mount** of the
+  // flash is refused with `E_INVAL` and the flash is there afterwards —the proof is an app's manifest, which could not be read.
   const char* admins =
       "local tree = fs.remove_all('/littlefs/prueba')\n"
       "console.print('tree ' .. tree.files .. ' ' .. tree.folders .. ' ' .. tree.bytes)\n"
@@ -990,7 +991,7 @@ void test_a_folder_goes_with_what_it_has_and_a_mount_is_not_a_folder(void) {
   storage->remove("/apps/xmount");
 }
 
-// **Qui obre un fitxer, preguntat als manifests** (0.190.257): the browser of this system does not keep a table of extensions
+// **Who opens a file, asked from the manifests** (0.190.257): the browser of this system does not keep a table of extensions
 // —that table was three `if`s in the paper project and every new app meant touching the browser—; each app says in its
 // manifest what it opens and with which switches, and the door answers the two things or the sentence that names the
 // extension nobody claims. The case is that sentence, which is what the foot of the browser says.
@@ -1011,7 +1012,7 @@ void test_the_disk_says_who_opens_a_file(void) {
                            "console.print('opens ' .. tostring(who) .. ' ' .. tostring(flags))\n"
                            "local none, why = apps.opener('/sd/notes.zzz')\n"
                            "console.print('nobody ' .. tostring(none) .. ' ' .. tostring(why and why.message))\n"
-                           // **Un nom amagat no té obridor a posta**: the cache beside a picture is not the picture.
+                           // **A hidden name has no opener on purpose**: the cache beside a picture is not the picture.
                            "local hidden = apps.opener('/sd/.foto.png.cache')\n"
                            "console.print('hidden ' .. tostring(hidden))\n"));
 
@@ -1028,7 +1029,7 @@ void test_the_disk_says_who_opens_a_file(void) {
   storage->remove("/apps/xasks");
 }
 
-// **I el fitxer viatja amb el desig** (0.190.257): `app.run(id, back, flags, path)` is the second half of the opener —a
+// **And the file travels with the wish** (0.190.257): `app.run(id, back, flags, path)` is the second half of the opener —a
 // browser that has just asked who opens a file hands it that file— and the app that arrives reads it where the prompt's `run`
 // puts it (`app.args.path`). Without this half the browser could only start an app with no file in it.
 void test_an_app_hands_a_file_to_the_app_it_asked_for(void) {
@@ -1059,7 +1060,7 @@ void test_an_app_hands_a_file_to_the_app_it_asked_for(void) {
   storage->remove("/apps/xgives");
 }
 
-// **El Files: l'arbre del disc i el dit** (0.190.257, l'amo: *«Doncs anem a portar "Files", es una app complexa i gran»*).
+// **The Files: the tree of the disk and the finger** (0.190.257, the owner: *«So let's bring "Files", it is a complex and big app»*).
 // The case is the one thing that cannot be seen without a board: the app of the repository starts on the real disk of the
 // suite, says where it is, and a finger on the first row of the root opens a folder. What the rows say is the disk's own
 // answer, so the folder it opens is the first mount `/` has.
@@ -1090,7 +1091,7 @@ void test_the_files_walks_the_tree_with_a_finger(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
 
-  // **On és la llista i quant fa una fila, dit per l'app** (`run files keys`): a test that guessed a corner would be
+  // **Where the list is and how tall a row is, said by the app** (`run files keys`): a test that guessed a corner would be
   // measuring the layout of the day it was written.
   pump_captured(80, g_out, sizeof(g_out), "run files keys");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("files", kernel::shell::app_id(), g_out);
@@ -1108,9 +1109,9 @@ void test_the_files_walks_the_tree_with_a_finger(void) {
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(row, lh, geometry);
 
   // **Un dit sobre la primera fila entra a la carpeta**: the root of the tree is the mounts, and the first one is the flash.
-  // **El número de l'app és el de la vista i el dit del vidre compta des de la barra** (0.192.28): `caps()` answers in the rows
+  // **The app's number is the view's and the glass finger counts from the bar** (0.192.28): `caps()` answers in the rows
   // of the app's canvas, and the panel of the emulator is the glass: the forty-eight rows of the bar come off a finger that
-  // lands on the page, o sigui que el cas les suma abans de prémer (docs/30, docs/50).
+  // lands on the page, so the case adds them before pressing (docs/30, docs/50).
   const uint16_t bar_rows = static_cast<uint16_t>(kernel::ui::canvas().y);
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(lx + 80),
@@ -1121,8 +1122,8 @@ void test_the_files_walks_the_tree_with_a_finger(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[FILES] /littlefs: "), g_out);
 
-  // **I enlaire torna al nivell de dalt**: a swipe up is the same door as `File → Up` (the paper project's finger).
-  // **El xip ha de veure el dit on cau abans que camini** (docs/50): a `finger_down` and a `finger_move` in the same read are
+  // **And upwards returns to the level above**: a swipe up is the same door as `File → Up` (the paper project's finger).
+  // **The chip has to see the finger where it falls before it walks** (docs/50): a `finger_down` and a `finger_move` in the same
   // one contact that appears where it stopped, which is a tap and not a drag —the app opened the row under the finger instead
   // of hearing the swipe—.
   capture_begin();
@@ -1152,13 +1153,13 @@ void test_the_files_walks_the_tree_with_a_finger(void) {
   kernel::boot(hal::platform());
 }
 
-// **Els detalls del que està triat, amb els números del disc** (l'amo: *«A l'app Files, afegeix al menú contextual de
-// File -> Details. Obre un popup amb l'info de l'arxiu o directori seleccionat (o mes d'un!) (amb el tamany total i numero
+// **The details of what is selected, with the numbers of the disk** (the owner: *«In the Files app, add to the context menu of
+// File -> Details. Open a popup with the info of the selected file or directory (or more than one!) (with the total size and number
 // d'elements dins ...»*). The card is the app's and its numbers are the disk's, so this case writes folders of a known weight
 // —a hundred bytes in a file, forty in another one inside a folder— and reads back what the card says: the door is in the
-// menu, un fitxer diu la seva mida i quan es va escriure, una carpeta diu què té a dins, i una tria de dues files diu el
-// mateix de totes juntes. **Tres carpetes i no una** perquè la primera fila d'una llista és la que la targeta llegeix, i el
-// que cada cas vol mirar és una fila coneguda (docs/30, docs/45, docs/70).
+// menu, a file says its size and when it was written, a folder says what it has inside, and a selection of two rows says the
+// same of all of them together. **Three folders and not one** because the first row of a list is the one the card reads, and what
+// each case wants to look at is a known row (docs/30, docs/45, docs/70).
 void test_the_files_details_card_says_the_size_and_what_is_inside(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -1170,16 +1171,16 @@ void test_the_files_details_card_says_the_size_and_what_is_inside(void) {
   memset(forty, 'y', 40);
   forty[40] = '\0';
 
-  // **Una carpeta amb un fitxer i prou**: la primera fila és el fitxer, i la targeta diu la seva mida.
+  // **A folder with one file and no more**: the first row is the file, and the card says its size.
   storage->remove("/pruebafile");
   storage->mkdir("/pruebafile");
   TEST_ASSERT_TRUE(write_text(storage, "/pruebafile/solo.txt", hundred));
-  // **Una carpeta amb una carpeta i prou**: la primera fila és la carpeta, i la targeta diu què té a dins.
+  // **A folder with one folder and no more**: the first row is the folder, and the card says what it has inside.
   storage->remove("/pruebadir");
   storage->mkdir("/pruebadir");
   storage->mkdir("/pruebadir/dentro");
   TEST_ASSERT_TRUE(write_text(storage, "/pruebadir/dentro/dos.txt", forty));
-  // **I una de dues files**, per als números de tota una tria.
+  // **And one with two rows**, for the numbers of a whole selection.
   storage->remove("/pruebados");
   storage->mkdir("/pruebados");
   storage->mkdir("/pruebados/dentro");
@@ -1204,11 +1205,11 @@ void test_the_files_details_card_says_the_size_and_what_is_inside(void) {
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   close_any_app();
 
-  // **Un fitxer**: la porta hi és al menú, el verb entra pel mateix cos que el dit (docs/45) i la targeta diu la mida del
-  // disc i quan es va escriure.
+  // **A file**: the door is in the menu, the verb takes the same body as the finger (docs/45) and the card says the size of the
+  // disk and when it was written.
   pump_captured(80, g_out, sizeof(g_out), "run files \"/littlefs/pruebafile keys details\"");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("files", kernel::shell::app_id(), g_out);
-  // **La porta és a la llista del menú encara que en arribar no hi hagi cap fila marcada**, que és el que el dit trobaria.
+  // **The door is in the menu's list even if on arrival no row is marked**, which is what the finger would find.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[FILES] keys menu File Up,New...,Rename...:off,-,Details:off"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[FILES] keys menu File Up,New...,Rename...:off,-,Details\r"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[MENU] Details"), g_out);
@@ -1217,7 +1218,7 @@ void test_the_files_details_card_says_the_size_and_what_is_inside(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "| Path: /littlefs/pruebafile/solo.txt"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the card closed the app instead of waiting for a finger");
 
-  // **I es tanca amb la seva porta**: the centre of the dial presses the only door the card has, the page is built again
+  // **And it closes with its own door**: the centre of the dial presses the only door the card has, the page is built again
   // and the list says where it is —which is what a card of this system does: it is read and it is put away.
   capture_begin();
   emu::press_button(true);
@@ -1230,7 +1231,7 @@ void test_the_files_details_card_says_the_size_and_what_is_inside(void) {
   kernel::shell::close_app();
   pump_turns(20);
 
-  // **Una carpeta diu el que té a dins i el que pesa**: the walk of the disk counts one file and no folder inside, and the
+  // **A folder says what it has inside and what it weighs**: the walk of the disk counts one file and no folder inside, and the
   // bytes are that file's.
   pump_captured(80, g_out, sizeof(g_out), "run files \"/littlefs/pruebadir keys details\"");
   TEST_ASSERT_NOT_NULL_MESSAGE(
@@ -1238,7 +1239,7 @@ void test_the_files_details_card_says_the_size_and_what_is_inside(void) {
   kernel::shell::close_app();
   pump_turns(20);
 
-  // **I dues files triades diuen el mateix de totes juntes**: the folder and the file, with what the folder holds counted in
+  // **And two selected rows say the same of all together**: the folder and the file, with what the folder holds counted in
   // its own line and the bytes of the two added up.
   pump_captured(80, g_out, sizeof(g_out), "run files \"/littlefs/pruebados keys details all\"");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[MENU] Details"), g_out);
@@ -1268,15 +1269,15 @@ void test_the_files_details_card_says_the_size_and_what_is_inside(void) {
   kernel::boot(hal::platform());
 }
 
-// **El sostre de la graella ha de cabre tots els apps del disc** (1.1.43): `ui.icon_grid` dona la llista sencera i la pàgina
-// segueix el cursor, o sigui que el nombre de cel·les que el control té és el sostre del que un llançador pot ensenyar. Era
-// **quaranta-vuit** i el disc en va arribar a tenir cinquanta-cinc, i el que l'amo va veure va ser un llançador en blanc
-// (*«es penja l'app»*). El cas no diu el número: compta les apps del disc i demana que el sostre les aguanti totes, que és el
-// que fa que la cinquant-sisena no la trobi ningú (docs/30, docs/75, docs/90).
+// **The grid's ceiling has to fit every app on the disk** (1.1.43): `ui.icon_grid` gives the whole list and the page
+// follows the cursor, so the number of cells the control has is the ceiling of what a launcher can show. It was
+// **forty-eight** and the disk came to have fifty-five, and what the owner saw was a blank launcher
+// (*«the app hangs»*). The case does not say the number: it counts the apps on the disk and asks that the ceiling hold them all,
+// which is what makes the fifty-sixth one found by nobody (docs/30, docs/75, docs/90).
 void test_the_ceiling_of_the_grid_holds_every_app_of_the_disc(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **Les apps del disc, comptades on són**: `apps/index.txt` és el que el sistema llegeix i el que la imatge porta, o sigui
-  // que una llista escrita al cas seria una segona veritat que es queda vella (docs/40).
+  // **The disk's apps, counted where they are**: `apps/index.txt` is what the system reads and what the image carries, so
+  // a list written in the case would be a second truth that grows old (docs/40).
   static const char* const kParents[] = {"", "../", "../../", "../../../"};
   FILE* file = nullptr;
   for (size_t i = 0; i < sizeof(kParents) / sizeof(kParents[0]) && file == nullptr; ++i) {
@@ -1299,14 +1300,14 @@ void test_the_ceiling_of_the_grid_holds_every_app_of_the_disc(void) {
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(apps, static_cast<int>(kernel::ui::kMaxGridItems), why);
 }
 
-// **Els contactes: les etiquetes són carpetes i la fitxa es desa com a JSON** (l'amo, 10/12: *«Fer una app per guardar
-// contactes ... les etiquetes son una llista separada per comes, cada element crea una carpeta a la llista de contactes»*,
-// *«Les dades s'han de guardar a data de l'app (que acaba a l'SD) en format json. Un arxiu per contacte i el nom de l'arxiu
-// ha de ser el "[nom_complet]" + "_" + "[telefon]"+".json" (substitueix caràcters especials al nom del fitxer)»* i *«Al
-// arrencar l'app llegeix tots els contactes i els organitza en carpetes ... Usa una pantalla de càrrega»*). The case writes
+// **The contacts: the tags are folders and the card is saved as JSON** (the owner, 10/12: *«Make an app to keep
+// contacts ... the tags are a list separated by commas, each element creates a folder in the contacts list»*,
+// *«The data has to be saved in the app's data (which ends on the SD) in json format. One file per contact and the file's name
+// has to be the "[nom_complet]" + "_" + "[telefon]"+".json" (replace special characters in the name of the file)»* and *«On
+// starting the app it reads all the contacts and organises them in folders ... Use a loading screen»*). The case writes
 // three people on the disk of the suite —one with two tags and two phones, one with none, one whose name carries an accent—
-// and reads the page back: the folders of the list are the tags, the person without tags is at the root, una fitxa amb dos
-// telèfons en dibuixa un de buit a sota, i `Save` torna a escriure el fitxer amb el nom que l'amo va demanar.
+// and reads the page back: the folders of the list are the tags, the person without tags is at the root, a card with two
+// phones draws an empty one below, and `Save` writes the file again with the name the owner asked for.
 void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -1335,8 +1336,8 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   TEST_ASSERT_TRUE(write_text(storage, "/data/contacts/Anna_Roca.json",
                               "{\n  \"name\": \"Anna Roca\",\n  \"email\": \"\",\n  \"address\": \"\",\n"
                               "  \"town\": \"Barcelona\",\n  \"tags\": [],\n  \"phones\": []\n}\n"));
-  // **Un nom amb un accent i un espai, en un fitxer que s'ha anomenat a mà**: el que el cas mira és el nom que l'app li
-  // torna a posar quan el desa (docs/70).
+  // **A name with an accent and a space, in a file that was named by hand**: what the case looks at is the name the app
+  // puts back when it saves it (docs/70).
   TEST_ASSERT_TRUE(write_text(storage, "/data/contacts/Pere.json",
                               "{\n  \"name\": \"Pere Juli\u00e0\",\n  \"email\": \"\",\n  \"address\": \"\",\n"
                               "  \"town\": \"Girona\",\n  \"tags\": [],\n  \"phones\": []\n}\n"));
@@ -1347,7 +1348,7 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   TEST_ASSERT_NOT_NULL(panel);
   const uint16_t bar_rows = static_cast<uint16_t>(kernel::ui::canvas().y);
 
-  // **La pantalla de càrrega ha llegit els tres fitxers** i la llista diu on és.
+  // **The loading screen has read the three files** and the list says where it is.
   pump_captured(120, g_out, sizeof(g_out), "run contacts \"keys\"");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("contacts", kernel::shell::app_id(), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "contacts: 3 file(s) in /data/contacts"), g_out);
@@ -1360,9 +1361,9 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(list_at, "[CONTACTS] keys list %d,%d %dx%d", &lx, &ly, &lw, &lh), list_at);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, lh, list_at);
 
-  // **I les cantonades de dalt són del sistema** (0.1.1, l'amo: *«a l'app Contacts també li cal donar-li estil»*): the key that
+  // **And the top corners are the system's** (0.1.1, the owner: *«the Contacts app also needs to be given style»*): the key that
   // makes a card is a mark and not a word, and it is a square at the right end of the head —where the page of the agenda puts
-  // its own—, o sigui que el cas mira on és i no com es diu: **a l'arrel no hi ha fletxa**, perquè no hi ha cap carpeta de la
+  // its own—, so the case looks at where it is and not what it is called: **at the root there is no arrow**, as no folder
   // qual sortir (docs/30, docs/92).
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   const char* new_at = strstr(g_out, "[CONTACTS] keys new ");
@@ -1373,13 +1374,13 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   int nh = 0;
   TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(new_at, "[CONTACTS] keys new %d,%d %dx%d", &nx, &ny, &nw, &nh), new_at);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(view.width / 2, nx, new_at);
-  // **Una tecla amb una marca és un quadrat**: the canvas of a key is its box and the pixel of the shadow it sinks into, o
-  // sigui que el que es demana és que les dues bandes no es separin més d'aquest píxel (docs/30, docs/92).
+  // **A key with a mark is a square**: the canvas of a key is its box and the pixel of the shadow it sinks into, so
+  // what is asked is that the two bands do not separate by more than that pixel (docs/30, docs/92).
   TEST_ASSERT_INT_WITHIN_MESSAGE(2, nw, nh, "the key of the new card is not a square");
   TEST_ASSERT_LESS_THAN_INT_MESSAGE(lh, nh, "the key of the new card is taller than a row");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[CONTACTS] keys back "), g_out);
 
-  // **La primera fila és una carpeta d'etiqueta i el centre l'obre** (`Provider` va abans que `Work`): the ring is on it, so
+  // **The first row is a tag folder and the centre opens it** (`Provider` goes before `Work`): the ring is on it, so
   // the dial of the board is the finger of this case (docs/30, docs/85).
   capture_begin();
   emu::press_button(true);
@@ -1388,8 +1389,8 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   pump_turns(200);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "contacts: folder Provider"), g_out);
-  // **I a dins d'una carpeta la fletxa hi és, a l'altra cantonada**: the way out is the chevron of the system at the left end of
-  // the head, que és on era la paraula `Back` (docs/30, docs/92).
+  // **And inside a folder the arrow is there, at the other corner**: the way out is the chevron of the system at the left end of
+  // the head, which is where the word `Back` was (docs/30, docs/92).
   const char* back_at = strstr(g_out, "[CONTACTS] keys back ");
   TEST_ASSERT_NOT_NULL_MESSAGE(back_at, g_out);
   int bx = 0;
@@ -1400,8 +1401,8 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   TEST_ASSERT_LESS_THAN_INT_MESSAGE(view.width / 2, bx, back_at);
   TEST_ASSERT_INT_WITHIN_MESSAGE(2, bw, bh, "the key of the way out is not a square");
 
-  // **I dins hi ha el contacte amb aquesta etiqueta**: el cercle és a la primera fila i el centre obre la seva fitxa. **Una
-  // fitxa amb dos telèfons en dibuixa un tercer de buit** (l'amo: *«cada cop que s'omple un telefon en posa unaltre buit»*).
+  // **And inside is the contact with that tag**: the ring is on the first row and the centre opens its card. **A
+  // card with two phones draws a third one empty** (the owner: *«every time a phone is filled it puts another one empty»*).
   static char form_out[16384];
   capture_begin();
   emu::press_button(true);
@@ -1422,9 +1423,9 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   int sh = 0;
   TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(save_at, "[CONTACTS] keys save %d,%d %dx%d", &sx, &sy, &sw, &sh), save_at);
 
-  // **`Save` torna a escriure el fitxer sencer**, amb els dos telèfons que hi eren (el que s'ha llegit i el que s'ha escrit
-  // són el mateix document) i amb el nom de l'arxiu que l'amo va demanar. El verb obre la fitxa pel nom i prem la mateixa
-  // porta que el dit (`run contacts "keys form=Joan save"`, docs/45): the button itself is the one every page of this system
+  // **`Save` writes the whole file again**, with the two phones that were there (the one that was read and the one that was written
+  // are the same document) and with the file name the owner asked for. The verb opens the card by name and presses the same
+  // door as the finger (`run contacts "keys form=Joan save"`, docs/45): the button itself is the one every page of this system
   // has, and a case that pressed it would be measuring where the panel put it (docs/30).
   kernel::shell::close_app();
   pump_turns(20);
@@ -1439,8 +1440,8 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "\"type\": \"Home\", \"number\": \"555 9999\""), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "\"tags\": [\"Work\", \"Provider\"]"), saved);
 
-  // **I un nom amb accent es torna un nom de fitxer que el disc accepta** (l'amo: *«substitueix caràcters especials al nom
-  // del fitxer»*): `Pere Julià` és `Pere_Juli.json`, i el fitxer que hi havia amb un altre nom no es queda.
+  // **And a name with an accent becomes a file name the disk accepts** (the owner: *«replace special characters in the name
+  // of the file»*): `Pere Julià` is `Pere_Juli.json`, and the file that was there with another name does not stay.
   kernel::shell::close_app();
   pump_turns(20);
   pump_captured(300, form_out, sizeof(form_out), "run contacts \"keys form=Pere save\"");
@@ -1472,9 +1473,9 @@ void test_the_contacts_makes_folders_of_the_tags_and_saves_the_card(void) {
   kernel::boot(hal::platform());
 }
 
-// **La llista de xarxes i el dit** (0.200.58, l'amo: *«scan wifi amb botons? FES UNA LLISTA UI»*): the rows of the wifi page are
+// **The list of networks and the finger** (0.200.58, the owner: *«scan wifi with buttons? MAKE A LIST UI»*): the rows of the wifi page are
 // **entries of a `ui.list`** —controls the app builds— and not buttons with the face of a list, which was what the first
-// version of the page had, and not rows of data either, because a row of data takes no tap at all (docs/30 § «`ui.list` amb
+// version of the page had, and not rows of data either, because a row of data takes no tap at all (docs/30 § «`ui.list` with
 // entrades»). The case is the one thing that cannot be seen without a board: the box the app says (`wifi: list x,y wxh, row
 // n`), a finger in the middle of the first row, and the page of that network on the glass as a view on top of the list.
 void test_the_list_of_networks_takes_the_finger_on_its_rows(void) {
@@ -1489,8 +1490,8 @@ void test_the_list_of_networks_takes_the_finger_on_its_rows(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/wifi/wifi.lua", "/apps/wifi/wifi.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/wifi/manifest.json", "/apps/wifi/manifest.json"));
 
-  // **La placa amb el panell i amb la ràdio**: the list is the networks the board knows, i la que sap arriba pel `wifi add`
-  // del prompt, que és una porta que la persona té de debò (docs/30, docs/85).
+  // **The board with the panel and with the radio**: the list is the networks the board knows, and the one it knows comes with `wifi add`
+  // from the prompt, which is a door the person really has (docs/30, docs/85).
   emu::Options opts = emu::options();
   opts.board = "m5stack-paper";
   opts.display = true;
@@ -1509,7 +1510,7 @@ void test_the_list_of_networks_takes_the_finger_on_its_rows(void) {
   pump_captured(40, g_out, sizeof(g_out), "wifi forget");
   pump_captured(80, g_out, sizeof(g_out), "wifi add casa secret");
 
-  // **On és la llista i quant fa una fila, dit per l'app** (docs/85): a case that guessed a corner would be measuring the
+  // **Where the list is and how tall a row is, said by the app** (docs/85): a case that guessed a corner would be measuring the
   // layout of the day it was written.
   pump_captured(120, g_out, sizeof(g_out), "run wifi");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("wifi", kernel::shell::app_id(), g_out);
@@ -1526,9 +1527,9 @@ void test_the_list_of_networks_takes_the_finger_on_its_rows(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, rows, geometry);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(row, lh, geometry);
 
-  // **Un dit al mig de la fila obre la pàgina d'aquella xarxa, i és una vista a sobre de la llista**: the name of the row is
+  // **A finger in the middle of the row opens that network's page, and it is a view on top of the list**: the name of the row is
   // `casa`, the page says which network it is, and the app counts one view, which is what a pinch can give back (docs/30).
-  // **El número de l'app és el de la vista i el dit del vidre compta des de la barra** (0.192.28): the forty-eight rows of the
+  // **The app's number is the view's and the glass finger counts from the bar** (0.192.28): the forty-eight rows of the
   // bar come off a finger that lands on the page.
   const uint16_t bar_rows = static_cast<uint16_t>(kernel::ui::canvas().y);
   capture_begin();
@@ -1553,11 +1554,11 @@ void test_the_list_of_networks_takes_the_finger_on_its_rows(void) {
   kernel::boot(hal::platform());
 }
 
-// **La porta d'un secret, des de Lua** (0.190.258): `crypto.random`, `crypto.key`, `crypto.seal` i `crypto.open`, que és el
-// que l'app `password` demana al sistema i l'única cosa que li demana. El cas aguanta el contracte i els motius: la clau és
-// de 64 bytes, un bloc torna amb la seva clau, el mateix text segellat dues vegades són dos blocs (el nonce és nou), un byte
-// canviat es refusa amb la seva frase i les mides i els preus que no són una derivació diuen que no. L'aritmètica no es prova
-// aquí —això és `test_crypto`, contra la norma de cada primitiva— sinó la porta i el que diu quan diu no (docs/30).
+// **The door of a secret, from Lua** (0.190.258): `crypto.random`, `crypto.key`, `crypto.seal` and `crypto.open`, which is what
+// the `password` app asks the system for and the only thing it asks it. The case holds the contract and the reasons: the key is
+// 64 bytes, a block comes back with its key, the same text sealed twice are two blocks (the nonce is new), a byte
+// changed is refused with its sentence and the sizes and prices that are not a derivation say no. The arithmetic is not tested
+// here —that is `test_crypto`, against the standard of each primitive— but the door and what it says when it says no (docs/30).
 void test_the_crypto_door_seals_opens_and_says_why_not(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -1644,7 +1645,7 @@ void test_the_options_of_the_emulator_start_empty(void) {
 // **The camera board of the emulator, in the numbers that are its own** (1.0.20): the M5Stack TimerCamera-F is a board of
 // this family with **no glass, no key and no card slot**, one status LED, a cell behind the maker's divider and a BM8563
 // with a coin cell behind it —and its deep sleep is a power off, because the latch of its supply is what keeps it alive—.
-// El que es prova aquí és el model i no l'arrencada: una estructura, com el cas de les opcions (docs/50, docs/85).
+// What is tested here is the model and not the boot: a structure, like the case of the options (docs/50, docs/85).
 void test_the_camera_board_is_a_model_with_a_light_a_cell_and_no_glass(void) {
   const emu::Model hw = emu::model_of("m5-timer-camera-f");
   TEST_ASSERT_EQUAL_STRING("m5-timer-camera-f", hw.name);
@@ -1655,29 +1656,29 @@ void test_the_camera_board_is_a_model_with_a_light_a_cell_and_no_glass(void) {
   TEST_ASSERT_FALSE(hw.slot);
   TEST_ASSERT_FALSE(hw.imu);
   TEST_ASSERT_FALSE(hw.env);
-  // **La cel·la darrere el divisor i no un comptador de coulombs**, i el xip del rellotge amb el nom que la placa diu: és la
+  // **The cell behind the divider and not a coulomb counter**, and the clock chip with the name the board says: it is the
   // BM8563 de la fitxa i no la PCF8563 de la T5S3 (docs/50).
   TEST_ASSERT_TRUE(hw.gauge);
   TEST_ASSERT_FALSE(hw.counts_the_charge);
   TEST_ASSERT_TRUE(hw.keeps_the_hour);
   TEST_ASSERT_EQUAL_STRING("BM8563", hw.clock_chip);
   TEST_ASSERT_EQUAL_INT(270, hw.cell_mah);
-  // **I el corrent a la mà**: el pany del GPIO33 és l'alimentació, o sigui que la baixada és una apagada de debò i el que
-  // torna la placa és el rellotge (docs/50, docs/60).
+  // **And the current in the hand**: the GPIO33 latch is the power, so the drop is a real shutdown and what
+  // the board brings back is the clock (docs/50, docs/60).
   TEST_ASSERT_TRUE(hw.powers_off);
   TEST_ASSERT_TRUE(hw.deep_sleep_is_a_power_off);
-  // **Escala el rellotge i dorm**, com tota placa que no sigui un ATOM, i la finestra de PSRAM és la del Paper: 8 MB al xip
-  // i els 4 que l'ESP32 pot adreçar (docs/50, docs/75).
+  // **It scales the clock and sleeps**, like every board that is not an ATOM, and the PSRAM window is the Paper's: 8 MB on the
+  // chip and the 4 the ESP32 can address (docs/50, docs/75).
   TEST_ASSERT_TRUE(hw.dfs);
   TEST_ASSERT_TRUE(hw.sleeps);
   TEST_ASSERT_EQUAL_UINT32(8192, hw.psram_chip_kb);
   TEST_ASSERT_EQUAL_UINT32(4096, hw.psram_kb);
 }
 
-// **Els commutadors de `run` comencen on comença el seu mot** (0.189.163, trobat en el repàs del 17/11): la cerca era un
-// `strstr` del mot solt dins de l'ordre sencera, i una app el nom de la qual contingui el text del commutador —`x-d` amb
-// `-d`— rebia els commutadors començats **dins del seu propi nom** (`-d -d battery` en lloc de `-d battery`). El que es
-// prova és la comanda sencera, que és el camí d'una persona i el que `app.run` no passa (docs/30, docs/40).
+// **The switches of `run` begin where their word begins** (0.189.163, found in the review of 17/11): the search was a
+// `strstr` of the lone word inside the whole order, and an app whose name contains the text of the switch —`x-d` with
+// `-d`— got the switches started **inside its own name** (`-d -d battery` instead of `-d battery`). What is
+// tested is the whole command, which is a person's path and what `app.run` does not go through (docs/30, docs/40).
 void test_the_switches_of_run_begin_at_the_word_that_is_one(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -1687,15 +1688,15 @@ void test_the_switches_of_run_begin_at_the_word_that_is_one(void) {
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            "console.print('flags [' .. (app.args and app.args.flags or '') .. ']')\n"));
 
-  // **Un nom amb el commutador a dins, i el commutador de debò després**: the first `-d` of the line is inside the id.
+  // **A name with the switch inside, and the real switch after**: the first `-d` of the line is inside the id.
   TEST_ASSERT_TRUE(run_captured("run x-d -d battery", g_out, sizeof(g_out)));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "flags [-d battery]"), g_out);
-  // I la comanda sense commutadors no en dona cap, que és el que fa el camí de sempre.
+  // And the command with no switches gives none, which is what the usual path does.
   TEST_ASSERT_TRUE(run_captured("run x-d", g_out, sizeof(g_out)));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "flags []"), g_out);
 
-  // **I els d'un arrencada que no ha arrencat no els rep la següent** (0.189.163): the switches were taken after the source
-  // was read, o sigui que `run` d'una app que no és al disc els deixava posats i la pàgina que vingués després els rebia
+  // **And those of a start that has not started are not taken by the next** (0.189.163): the switches were taken after the
+  // source was read, so a `run` of an app that is not on the disk left them set and the page that came after got them
   // (docs/30, docs/40).
   TEST_ASSERT_TRUE(run_captured("run nope -d battery", g_out, sizeof(g_out)));  // nothing starts, so nothing stays up
   TEST_ASSERT_TRUE(run_captured("run x-d", g_out, sizeof(g_out)));
@@ -1714,9 +1715,9 @@ void test_an_app_runs_and_writes(void) {
   TEST_ASSERT_FALSE(kernel::app_running());
 }
 
-// **El Tetris: el pou de deu per divuit, en dues tintes, i el dit és el comandament** (0.190.253, l'amo: *«El Tetris, com amb
-// l'snake, molta cura al fer el port. Fixa't que el tauler dibuixa el menys possible i tot es blanc i negre. No facis el gamePad.
-// Usarem els dits per girar la peça (polsant a sobre) o moure-la a esquerra, dreta o avall»*). The case measures the three
+// **The Tetris: the well of ten by eighteen, in two inks, and the finger is the controller** (0.190.253, the owner: *«The Tetris, as
+// with the snake, a lot of care when doing the port. Note that the board draws as little as possible and all is black and white.
+// We will use the fingers to rotate the piece (pressing on it) or move it left, right or down»*). The case measures the three
 // things that can be wrong without a person seeing it: **the geometry** (a corner a finger cannot reach), **the finger** (a tap
 // on the piece turns it and a tap beside it moves it, and a turn that does not fit does not happen) and **the clear** (four rows
 // take four rows away and pay the 1 200 points of the original, with the level going up where the points are).
@@ -1778,7 +1779,7 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
                                        &ph, &mx, &my, &mw, &mh),
                                 geometry);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, cell, geometry);
-  // **El pou és de deu per divuit**: the well is taller than wide, which is the playfield of the original and the thing that
+  // **The well is ten by eighteen**: the well is taller than wide, which is the playfield of the original and the thing that
   // tells a well from a square field.
   TEST_ASSERT_TRUE_MESSAGE(wh > ww, geometry);
   TEST_ASSERT_TRUE_MESSAGE(wx >= 0 && wy >= 0 && wx + ww <= view.width && wy + wh <= view.height, geometry);
@@ -1790,8 +1791,8 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
   // **A page to read**: a pile, a piece in the air and a score that is not zero (`run tetris full`, the old app's `-probe`).
   pump_captured(5, nullptr, 0);
   // **`still` deixa la gravetat quieta** (0.200.33): the taps of this case are read three hundred and fifty milliseconds
-  // after the finger leaves, o sigui que la peça queia entre dues mesures i cada número del cas era el del rellotge i no el
-  // del dit; amb el joc quiet el que es mesura és el gest (docs/45, docs/30).
+  // after the finger leaves, so the piece fell between two measures and each number of the case was the clock's and not the
+  // finger's; with the game still what is measured is the gesture (docs/45, docs/30).
   pump_captured(40, g_out, sizeof(g_out), "run tetris \"full still\"");
   const char* line = strstr(g_out, "[tetris] x=");
   TEST_ASSERT_NOT_NULL_MESSAGE(line, g_out);
@@ -1826,23 +1827,23 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + cx), static_cast<uint16_t>(view.y + cy)));
   pump_turns(10);
   TEST_ASSERT_TRUE(panel->finger_up(0));
-  // **El toc es diu quan la finestra del doble s'ha tancat** (docs/30): a tap is held back for the window of the double, so
-  // the case has to let it pass before it reads what the app said —trenta mil·lisegons eren un toc que no havia arribat—.
+  // **The tap is said when the window of the double has closed** (docs/30): a tap is held back for the window of the double, so
+  // the case has to let it pass before it reads what the app said —thirty milliseconds were a tap that had not arrived—.
   pump_turns(400);
   capture_end(g_out, sizeof(g_out));
   const char* turned = strstr(g_out, "[tetris] x=");
   TEST_ASSERT_NOT_NULL_MESSAGE(turned, g_out);
   int turn_rot = 0;
-  // **`sscanf` no compta els camps que descarta** (C99, 7.19.6.2): `%*d` suppresses the assignment and does not add to
-  // the answer, o sigui que tres conversions amb dues estrelles tornen u i el cas en demanava tres.
+  // **`sscanf` does not count the fields it discards** (C99, 7.19.6.2): `%*d` suppresses the assignment and does not add to
+  // the answer, so three conversions with two stars return one and the case asked for three.
   TEST_ASSERT_EQUAL_INT_MESSAGE(1,
                                 sscanf(turned, "[tetris] x=%*d y=%*d rot=%d", &turn_rot),
                                 turned);
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, turn_rot, turned);   // the second state of the `T`
 
-  // **I el dibuix segueix la taula, cel·la a cel·la** (0.190.255, l'amo amb el joc a la mà: *«al girar la peça canvia de forma!»*).
+  // **And the drawing follows the table, cell by cell** (0.190.255, the owner with the game in hand: *«when rotating the piece it
   // A turn paints the cells the piece leaves in paper and the ones it takes in ink, and **a rotation keeps some where they are**:
-  // the painter used to let the first mark of a cell win, o sigui que la marca de paper guanyava i el que es veia era la peça amb
+  // the painter used to let the first mark of a cell win, so the paper mark won and what was seen was the piece with
   // forats. It is read from the view of the app, which is the page a person sees: ink is 0 and paper is 15 (docs/30, docs/50).
   const kernel::ui::Canvas& page = kernel::ui::canvas();
   auto tone_at = [&page](int px, int py) -> int {
@@ -1855,14 +1856,14 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
     return tone_at(wx + (col - 1) * cell + cell / 2, wy + (row - 1) * cell + cell / 2);
   };
   // The `T` of the known state, turned to its second state: it keeps the cell above the middle, takes the one under it and
-  // leaves the one on its left, which is the `T` pointing right instead of up. **`x` and `y` són la cantonada de la caixa
+  // leaves the one on its left, which is the `T` pointing right instead of up. **`x` and `y` are the corner of the box
   // de quatre per quatre** (docs/45): the `T` of the first state is the stem on column two and the bar on row two —`x+1` is
-  // the stem— o sigui que les tres cel·les es compten des d'aquí i no des de la cantonada.
+  // the stem— so the three cells are counted from here and not from the corner.
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, tone_of(start_x + 1, start_y), "the cell a turn keeps must stay ink");
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, tone_of(start_x + 1, start_y + 2), "the cell a turn takes must be ink");
   TEST_ASSERT_EQUAL_INT_MESSAGE(15, tone_of(start_x, start_y + 1), "the cell a turn leaves must be paper");
 
-  // **I un toc al costat la mou una columna, i un altre la torna**: the tap's direction from the middle of the piece is what
+  // **And a tap on the side moves it one column, and another brings it back**: the tap's direction from the middle of the piece
   // says the way, so the two of them are the same gesture and the piece comes back where it was.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + cx - 3 * cell), static_cast<uint16_t>(view.y + cy)));
@@ -1888,7 +1889,7 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(back, "[tetris] x=%d y=%*d", &right_x), back);
   TEST_ASSERT_EQUAL_INT_MESSAGE(start_x, right_x, back);
 
-  // **I un toc a sota la baixa una fila**, que és el `soft drop` de l'original amb el dit.
+  // **And a tap below lowers it one row**, which is the `soft drop` of the original with the finger.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + cx),
                                       static_cast<uint16_t>(view.y + wy + wh - cell / 2)));
@@ -1902,10 +1903,10 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(down, "[tetris] x=%*d y=%d", &down_y), down);
   TEST_ASSERT_EQUAL_INT_MESSAGE(start_y + 1, down_y, down);
 
-  // **I el lliscament també juga** (0.192.58, l'amo: *«El drop(swipe) esquerra-dreta al joc Tetris … el drop/swipe en una
-  // direcció mou la peça … Que sigui detecció de les dues maneres (toc i drop) aixì l'usuari aconseguirà el moviment que
-  // busca»*): a finger that walks sideways is a move of the piece —one column per cell it crossed— and not a gesture that
-  // the queue eats, que és el que passava abans: the drag went nowhere and the game lost the time it took (docs/30, docs/45).
+  // **And the slide plays too** (0.192.58, the owner: *«The drop(swipe) left-right in the Tetris game … the drop/swipe in one
+  // direction moves the piece … Let it be detection of both ways (tap and drop) so the user will get the movement it
+  // looks for»*): a finger that walks sideways is a move of the piece —one column per cell it crossed— and not a gesture that
+  // the queue eats, which is what happened before: the drag went nowhere and the game lost the time it took (docs/30, docs/45).
   auto drag = [&](int from_x, int from_y, int to_x, int to_y) -> bool {
     if (!panel->finger_down(0, static_cast<uint16_t>(view.x + from_x), static_cast<uint16_t>(view.y + from_y))) return false;
     pump_turns(4);
@@ -1930,7 +1931,7 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(slid, "[tetris] x=%d y=%*d", &slid_x), slid);
   TEST_ASSERT_EQUAL_INT_MESSAGE(start_x - 2, slid_x, slid);
 
-  // **I avall és deixar-la caure al terra del pou** (l'amo: *«El swipe(drop) cap avall a l'app Tetris significa baixar la peça
+  // **And down is letting it fall to the floor of the well** (the owner: *«The swipe(drop) downwards in the Tetris app means
   // inmediatament»*): the piece lands and the one that comes enters at the top with its highest block on the first row, which
   // is what a hard drop is and what a soft drop (the tap below) is not (docs/45).
   capture_begin();
@@ -1944,9 +1945,9 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(dropped, "[tetris] x=%*d y=%d", &drop_y), dropped);
   TEST_ASSERT_TRUE_MESSAGE(drop_y <= 1, dropped);   // the next piece is the one at the top: the other one has landed
 
-  // **I els tres tocs són del joc mentre el joc és al vidre** (0.190.254): the app asks for them with
+  // **And the three taps are the game's while the game is on the glass** (0.190.254): the app asks for them with
   // `touch.triple_tap_close(false)` and the system stops taking the gesture; a game that reads every tap cannot be closed by the
-  // third one. **I quan l'app s'acaba els torna**, que és la mà del sistema i no una promesa de la pàgina (docs/30, docs/46).
+  // third one. **And when the app ends it gives them back**, the system's hand and not a promise of the page (docs/30, docs/46).
   TEST_ASSERT_FALSE_MESSAGE(kernel::ui::three_taps_close(), "a game must keep the three taps");
   kernel::shell::close_app();
   pump_captured(10, nullptr, 0);
@@ -1958,12 +1959,12 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   storage->remove("/data/tetris/game.txt");
-  // **La captura és la de `pump_captured` i prou** (docs/80): it takes the console away and gives it back when its turns are
-  // done, o sigui que un `capture_begin` de fora el tanca ell i el `capture_end` de després no té cap fitxer a llegir —el que va
-  // fer caure aquest cas amb «capture_end with no capture_begin»—. Els torns del rellotge van dins del mateix `pump_captured`.
-  // **El rellotge del joc**: a row is 1 774 ms at level zero (the table of the original scaled by two) and the piece needs
-  // two of them, plus the two passes of the blink and the pass of the whole well —four presents of 120 ms—, o sigui que els
-  // torns que es bombejen són els del rellotge i els de la tinta (docs/45, docs/95).
+  // **The capture is `pump_captured`'s and no other** (docs/80): it takes the console away and gives it back when its turns are
+  // done, so an outside `capture_begin` closes it and the `capture_end` after has no file to read —what
+  // brought this case down with «capture_end with no capture_begin»—. The turns of the clock go inside the same `pump_captured`.
+  // **The clock of the game**: a row is 1 774 ms at level zero (the table of the original scaled by two) and the piece needs
+  // two of them, plus the two passes of the blink and the pass of the whole well —four presents of 120 ms—, so the
+  // turns that are pumped are the clock's and the ink's (docs/45, docs/95).
   pump_captured(6040, g_out, sizeof(g_out), "run tetris stack=4");
   const char* landed = nullptr;
   for (const char* at = g_out; (at = strstr(at, "[tetris] x=")) != nullptr; ++at) landed = at;
@@ -1979,17 +1980,17 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(1200, points, landed);
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, at_level, landed);   // 1 200 points are the 500 of the first level and a bit of the second
 
-  // **I el final d'una partida es veu, amb els seus números** (0.192.58, l'amo: *«Quan el jugador-CPU perd, a l'Snake es veu
-  // "Game over" i els punts que ha fet i com tenía la partida. Però al Tetris no passa igual? vull que es faci el mateix»*):
-  // `lose` és un pou ple tret d'una columna i una `O` a la primera fila, o sigui que la baixada la deixa allà i la peça que ve
-  // no neix —el camí de `lock` que no fa cap línia, que és el que no pintava la banda—. El que es mira és el **paper** de la
-  // banda al mig del pou: amb el pou ple aquella columna és tinta de dalt a baix, i una banda pintada hi deixa més de quaranta
-  // píxels de paper (docs/30, docs/45).
+  // **And the end of a game is seen, with its numbers** (0.192.58, the owner: *«When the CPU-player loses, in the Snake you see
+  // "Game over" and the points it made and how the game was. But in the Tetris is it not the same? I want the same done»*):
+  // `lose` is a full well minus one column and an `O` on the first row, so the drop leaves it there and the piece that comes
+  // does not spawn —the `lock` path that makes no line, which is what did not paint the band—. What is looked at is the **paper** of
+  // the band in the middle of the well: with the well full that column is ink from top to bottom, and a painted band leaves more
+  // than forty pixels of paper there (docs/30, docs/45).
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   storage->remove("/data/tetris/game.txt");
-  // **Els torns de la caiguda, dins de la mateixa captura** (docs/80): `pump_captured` obre i tanca la consola ell sol, i el
-  // final de la partida és el que el cas llegeix de la darrera línia de l'estat.
+  // **The turns of the fall, inside the same capture** (docs/80): `pump_captured` opens and closes the console on its own, and
+  // the end of the game is what the case reads from the last line of the state.
   pump_captured(4040, g_out, sizeof(g_out), "run tetris lose");
   const char* finished = nullptr;
   for (const char* at = g_out; (at = strstr(at, "[tetris] x=")) != nullptr; ++at) finished = at;
@@ -2016,9 +2017,163 @@ void test_the_tetris_turns_with_the_finger_and_clears_the_rows(void) {
   pump_captured(5, nullptr, 0);
 }
 
-// **La tinta de la caixa de la peça que ve, resumida en un número** (1.1.44): the box is paper and the piece is ink, so a sum
-// of where the ink is says whether the picture changed. It is a hash and not a count, perquè dues peces de quatre cel·les tenen
-// la mateixa tinta i el que canvia és la forma (docs/45, docs/85).
+// **A die of board games that turns with the finger** (0.1.0): the cube carries the six faces of a die
+// in two inks, a drag changes the corner that is seen, and the swipe leaves a speed behind that ends
+// with the value in front and the cube tipped a little. The app says its geometry with `probe` so the
+// case presses the middle of the cube and not a guessed pixel.
+void test_the_dungeon_dice_turns_with_the_finger(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/dungeon_dice");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_dice/dungeon_dice.lua",
+                                    "/apps/dungeon_dice/dungeon_dice.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_dice/manifest.json",
+                                    "/apps/dungeon_dice/manifest.json"));
+  // **The model and its six textures are the app's resources**, and the case wants the landing to carry them: the control reads the
+  // model and the textures itself (docs/30).
+  storage->mkdir("/apps/dungeon_dice/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_dice/res/die.mesh", "/apps/dungeon_dice/res/die.mesh"));
+  for (int value = 1; value <= 6; ++value) {
+    char host[80];
+    char disk[96];
+    snprintf(host, sizeof(host), "apps/dungeon_dice/res/face%d.ics", value);
+    snprintf(disk, sizeof(disk), "/apps/dungeon_dice/res/face%d.ics", value);
+    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
+  }
+  storage->remove("/session/dungeon_dice/state");
+
+  pump_captured(160, g_out, sizeof(g_out), "run dungeon_dice probe");
+  const char* geometry = strstr(g_out, "[dungeon_dice] cube ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(geometry, g_out);
+  int cx = 0;
+  int cy = 0;
+  int side = 0;
+  char visible[32] = {0};
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4,
+                                sscanf(geometry, "[dungeon_dice] cube x=%d y=%d side=%d visible=%31s", &cx, &cy, &side,
+                                       visible),
+                                geometry);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(100, side, geometry);
+  TEST_ASSERT_TRUE_MESSAGE(cx >= 0 && cy >= 0 && cx + side <= view.width && cy + side <= view.height, geometry);
+  // **The starting corner is 1, 2 and 3**, the three faces the default matrix turns to the glass.
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("1,2,3", visible, geometry);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  // **The cube is on the glass and not only in the model**: paper and ink, and nothing else. The
+  // faces are two-ink textures, so the whole box carries exactly the two levels of the glass.
+  pump_turns(1200);
+  int tones[16] = {0};
+  for (int y = cy; y < cy + side; y += 4) {
+    for (int x = cx; x < cx + side; x += 4) {
+      tones[page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y))] += 1;
+    }
+  }
+  int distinct = 0;
+  for (int level = 0; level < 16; ++level) {
+    if (tones[level] > 0) ++distinct;
+  }
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, distinct, "the die must be paper and ink and nothing in between");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, tones[0], "the pips, the frame and the edges must be ink");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, tones[15], "the page around the die must be paper");
+  int32_t ink_before = 0;
+  for (int y = cy; y < cy + side; y += 2) {
+    for (int x = cx; x < cx + side; x += 2) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ink_before += x * 3 + y * 7;
+    }
+  }
+
+  // **A finger that walks sideways** gives the die a speed: the `move` frames are the path, the
+  // `drag` starts the roll, and the decay brings it to rest. The die falls to the floor, rolls there
+  // smaller, and rises to the tilted pose of the value; the case waits for it and reads what the app
+  // says it landed on.
+  capture_begin();
+  const uint16_t middle_x = static_cast<uint16_t>(view.x + cx + side / 2);
+  const uint16_t middle_y = static_cast<uint16_t>(view.y + cy + side / 2);
+  TEST_ASSERT_TRUE(panel->finger_down(0, middle_x, middle_y));
+  pump_turns(40);
+  for (int step = 1; step <= 7; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(middle_x + step * 20), middle_y));
+    pump_turns(20);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  // The drag is said 350 ms after the lift and the roll then decays for about a second.
+  pump_turns(4000);
+  capture_end(g_out, sizeof(g_out));
+
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_dice] spin "), g_out);
+  const char* turned = strstr(g_out, "[dungeon_dice] cube ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(turned, g_out);
+  char after[32] = {0};
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(turned, "[dungeon_dice] cube x=%*d y=%*d side=%*d visible=%31s", after), turned);
+  const char* result_at = strstr(turned, " result=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(result_at, turned);
+  const int result = atoi(result_at + strlen(" result="));
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, result, turned);
+  // **The die is left flat on the value**, and the result must be one of the faces the page has on it:
+  // the probe says which ones are, and the page is not allowed to claim a face it is not showing.
+  bool shows_result = false;
+  {
+    char list[32];
+    snprintf(list, sizeof(list), "%s", after);
+    for (char* part = strtok(list, ","); part != nullptr; part = strtok(nullptr, ",")) {
+      if (atoi(part) == result) shows_result = true;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(shows_result, "the result must be one of the faces on the page");
+  // **The picture is not the one the page started with**: the roll took the die somewhere else.
+  int32_t ink_after = 0;
+  for (int y = cy; y < cy + side; y += 2) {
+    for (int x = cx; x < cx + side; x += 2) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ink_after += x * 3 + y * 7;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(ink_before != ink_after, "the roll must change the picture");
+  // **The roll is the fast two-ink pass and the pose that stays is a `gl16`**: no `gc16` flash in the
+  // middle, and no `gld16` either — the tilt is drawn over the trace of the roll and would ghost.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mode 1 du"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mode 3 gl16"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "mode 2 gc16"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  // **The landing pose is two-ink texture**: paper and ink only, with the pips of the face and its
+  // frame in black. A shaded or flat fallback would put grey levels on the page.
+  int final_tones[16] = {0};
+  for (int y = cy; y < cy + side; y += 4) {
+    for (int x = cx; x < cx + side; x += 4) {
+      final_tones[page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y))] += 1;
+    }
+  }
+  int final_levels = 0;
+  for (int level = 0; level < 16; ++level) {
+    if (final_tones[level] > 0) ++final_levels;
+  }
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, final_levels, "the landing pose must be paper and ink and nothing else");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, final_tones[0], "the pips and the frame of the value must be ink");
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  for (int value = 1; value <= 6; ++value) {
+    char disk[96];
+    snprintf(disk, sizeof(disk), "/apps/dungeon_dice/res/face%d.ics", value);
+    storage->remove(disk);
+  }
+  storage->remove("/apps/dungeon_dice/res/die.mesh");
+  storage->remove("/apps/dungeon_dice/res");
+  storage->remove("/apps/dungeon_dice/dungeon_dice.lua");
+  storage->remove("/apps/dungeon_dice/manifest.json");
+  storage->remove("/apps/dungeon_dice");
+}
+
+// **The ink of the box of the piece that comes, summed up in one number** (1.1.44): the box is paper and the piece is ink, so a
+// sum of where the ink is says whether the picture changed. It is a hash and not a count, because two pieces of four cells have
+// the same ink and what changes is the shape (docs/45, docs/85).
 int32_t the_box_of_the_next_piece(int nx, int ny, int nw, int nh) {
   int32_t sum = 0;
   for (int y = ny; y < ny + nh; ++y) {
@@ -2029,12 +2184,12 @@ int32_t the_box_of_the_next_piece(int nx, int ny, int nw, int nh) {
   return sum;
 }
 
-// **LA CAIXA I LA PEÇA QUE CAU NO SÓN MAI LA MATEIXA, NI DESPRÉS DE RESTAURAR UNA PARTIDA** (1.1.45, i és la meitat del
-// *«no coincideixen»* de l'amo que la 1.1.44 no podia provar). `takePiece` no repeteix **l'última peça que ha tret**, i les dues
-// restauracions deien `lastPiece = nil`: el primer naixement després de tornar podia tornar a treure la peça que la caixa
-// ensenyava, i el vidre deia el mateix a la caixa i al pou. **El cas és determinista gràcies a `seed=3`**: el primer número
-// d'aquest generador és una `O` —la tercera de la taula— i el joc de proves porta el Lua del repositori, o sigui que la tirada
-// és la mateixa a qualsevol màquina (docs/45, docs/85).
+// **THE BOX AND THE FALLING PIECE ARE NEVER THE SAME, NOT EVEN AFTER RESTORING A GAME** (1.1.45, and it is half of the
+// *«they do not match»* of the owner that 1.1.44 could not test). `takePiece` does not repeat **the last piece it took**, and the
+// two restores said `lastPiece = nil`: the first spawn after coming back could take again the piece the box
+// was showing, and the glass said the same in the box and in the well. **The case is deterministic thanks to `seed=3`**: the first
+// number of this generator is an `O` —the third of the table— and the test game carries the repository's Lua, so the roll
+// it is the same on any machine (docs/45, docs/85).
 void test_a_restored_game_never_puts_the_piece_that_falls_in_the_box(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -2046,7 +2201,7 @@ void test_a_restored_game_never_puts_the_piece_that_falls_in_the_box(void) {
 
   use_board("m5stack-paper");
 
-  // **Una partida desada amb la `O` a la caixa**: the file the app writes is a line of numbers and then the well, and `O` is the
+  // **A game saved with `O` in the box**: the file the app writes is a line of numbers and then the well, and `O` is the
   // piece that was coming when the person left it (docs/45).
   static char game[512];
   game[0] = '\0';
@@ -2056,7 +2211,7 @@ void test_a_restored_game_never_puts_the_piece_that_falls_in_the_box(void) {
   }
   storage->remove("/data/tetris/game.txt");
   storage->remove("/session/tetris/state");
-  // **La carpeta de l'app és el seu `data/`** i una escriptura en una carpeta que no hi és diu que no (docs/70).
+  // **The app's folder is its `data/`** and a write into a folder that is not there says no (docs/70).
   storage->mkdir("/data");
   storage->mkdir("/data/tetris");
   TEST_ASSERT_TRUE(write_text(storage, "/data/tetris/game.txt", game));
@@ -2073,7 +2228,7 @@ void test_a_restored_game_never_puts_the_piece_that_falls_in_the_box(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(next_at, first);
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(piece_at, "piece=%7s", piece), piece_at);
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(next_at, "next=%7s", next), next_at);
-  // **La partida ha tornat i la peça que cau és la de la caixa d'abans** (`O`), no una de nova.
+  // **The game has come back and the piece that falls is the one of the box before** (`O`), not a new one.
   TEST_ASSERT_EQUAL_STRING_MESSAGE("O", piece, first);
   char why[160];
   snprintf(why, sizeof(why), "the box says %s and the piece that falls is %s", next, piece);
@@ -2081,26 +2236,26 @@ void test_a_restored_game_never_puts_the_piece_that_falls_in_the_box(void) {
   kernel::shell::close_app();
   pump_turns(20);
 
-  // **I la demostració que torna fa el mateix**: `state` amb `demo=1` i el joc a la línia, que és el camí d'una pàgina que una
-  // alarma va apartar (1.0.7) i el segon lloc on es deia `lastPiece = nil` (docs/30, docs/45).
+  // **And the demo that comes back does the same**: `state` with `demo=1` and the game in the line, which is the way of a page that an
+  // alarm put aside (1.0.7) and the second place where `lastPiece = nil` was said (docs/30, docs/45).
   static char state[2048];
-  // **La forma del bloc és la del Tetris i no la d'una altra app**: the first line is the layout (`v1`) and a block of a shape
-  // this build does not know is thrown away, o sigui que el cas ha d'escriure el bloc que l'app desa i no un d'inventat (docs/30).
+  // **The shape of the block is Tetris's and not another app's**: the first line is the layout (`v1`) and a block of a shape
+  // this build does not know is thrown away, so the case has to write the block the app saves and not an invented one (docs/30).
   snprintf(state, sizeof(state), "v1\npaused=0\ndemo=1\ngame=0 0 0 0 O\nwell=");
   for (int r = 0; r < 18; ++r) strncat(state, "0000000000", sizeof(state) - strlen(state) - 1);
   strncat(state, "\n", sizeof(state) - strlen(state) - 1);
-  // **El bloc de la sessió que hi ha a la memòria també ha de marxar abans d'escriure el fitxer**: the kernel keeps the block of
-  // an app it has already given, i `release_all` el desa **a la targeta** abans de deixar-lo anar —o sigui que el que es fa
-  // primer és buidar la memòria i després escriure el bloc que aquest cas vol— (docs/30, docs/75).
+  // **The session block that is in memory also has to go before writing the file**: the kernel keeps the block of
+  // an app it has already given, and `release_all` saves it **to the card** before letting it go — so what is done
+  // first is to flush memory and then write the block this case wants— (docs/30, docs/75).
   kernel::session::release_all();
   storage->remove("/data/tetris/game.txt");
   storage->remove("/session/tetris/state");
   storage->mkdir("/session/tetris");
   TEST_ASSERT_TRUE(write_text(storage, "/session/tetris/state", state));
 
-  // **I la placa ha de tornar d'un son**: el `state` de les apps s'esborra a cada arrencada de debò i es queda quan el que hi
-  // ha és una tornada (docs/30) —la nota del son al magatzem és la que ho diu, i es consumeix amb la que la llegeix—, o sigui que
-  // aquesta meitat del cas és una arrencada de son i no una de nova (docs/60).
+  // **And the board has to come back from a sleep**: the `state` of the apps is erased on every real boot and stays when what is
+  // there is a return (docs/30) —the sleep note in the store is what says it, and it is consumed by the one that reads it—, so
+  // this half of the case is a boot from sleep and not a new one (docs/60).
   hal::IKeyValue* nvs = hal::platform().nvs();
   TEST_ASSERT_NOT_NULL(nvs);
   TEST_ASSERT_TRUE(nvs->set("power", "slept", "1", 2));
@@ -2141,108 +2296,12 @@ void test_a_restored_game_never_puts_the_piece_that_falls_in_the_box(void) {
   kernel::boot(hal::platform());
 }
 
-// **UN DIBUIX QUE EL MODEL JA TÉ NO DEIXA LA PÀGINA SENSE `Save`** (1.1.47, l'amo: *«l'app Handwrite no deixa gravar, "save" està
-// gris»*). The key that writes the model used to go off when the zone already had the drawing that had just been made, i una mostra
-// **repetida** no n'és una de nova: the person was left with the letter alive on the paper, a grey `Save` and no way to close that
-// attempt other than `Skip`. What the case draws is what a hand does —a stroke inside the paper and the pause of 1,2 seconds—, i el
-// que mira és el que la pàgina diu: `Save` encès amb la lletra al paper, encara que el model ja la tingués (docs/30, docs/45).
-void test_the_handwrite_keeps_save_lit_for_a_stroke_the_model_already_had(void) {
-  TEST_ASSERT_TRUE(boot_once());
-  hal::IStorage* storage = hal::platform().storage("/littlefs");
-  TEST_ASSERT_NOT_NULL(storage);
-  storage->remove("/apps/handwrite/handwrite.lua");
-  storage->remove("/apps/handwrite/manifest.json");
-  storage->remove("/apps/handwrite");
-  storage->mkdir("/apps/handwrite");
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/handwrite.lua", "/apps/handwrite/handwrite.lua"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/manifest.json", "/apps/handwrite/manifest.json"));
-  // **El model de la suite és el de tots els casos**: the hand model of the disk is one and it survives a run, o sigui que aquest
-  // cas comença amb el de les lletres esborrat i mira el fitxer que la pàgina escriu (docs/70, docs/80).
-  storage->remove("/data/handwrite/letters");
-  storage->remove("/session/handwrite/state");
 
-  use_board_with_fingers("m5stack-paper");
-  close_any_app();
-  emu::Gt911Panel* panel = emu::touch_panel();
-  TEST_ASSERT_NOT_NULL(panel);
-  const uint16_t bar_rows = static_cast<uint16_t>(kernel::ui::canvas().y);
-
-  pump_captured(120, g_out, sizeof(g_out), "run handwrite \"keys\"");
-  TEST_ASSERT_EQUAL_STRING_MESSAGE("handwrite", kernel::shell::app_id(), g_out);
-  const char* paper_at = strstr(g_out, "[HANDWRITE] keys paper ");
-  TEST_ASSERT_NOT_NULL_MESSAGE(paper_at, g_out);
-  int px = 0;
-  int py = 0;
-  int pw = 0;
-  int ph = 0;
-  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(paper_at, "[HANDWRITE] keys paper %d,%d %dx%d", &px, &py, &pw, &ph), paper_at);
-  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, ph, paper_at);
-  // **La pàgina comença sense res a la mà**, i el que ho diu és el botó: no hi ha res a desar.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HANDWRITE] buttons retry=0 save=0"), g_out);
-
-  // **Una lletra de debò, amb el dit del vidre**: a diagonal from the top left of the paper to the bottom right, que és el que
-  // qualsevol mà dibuixa; **el xip ha de veure el dit on cau abans que camini** (docs/50) i la pausa de 1,2 segons és la que tanca
-  // la lletra (docs/30).
-  const auto draw_a_stroke = [&](char* out, size_t cap) {
-    capture_begin();
-    const uint16_t x0 = static_cast<uint16_t>(px + pw / 3);
-    const uint16_t y0 = static_cast<uint16_t>(bar_rows + py + ph / 3);
-    TEST_ASSERT_TRUE(panel->finger_down(0, x0, y0));
-    pump_turns(40);
-    for (uint16_t step = 1; step <= 6; ++step) {
-      TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(x0 + step * 12),
-                                          static_cast<uint16_t>(y0 + step * 12)));
-      pump_turns(40);
-    }
-    TEST_ASSERT_TRUE(panel->finger_up(0));
-    pump_turns(1500);
-    capture_end(out, cap);
-  };
-
-  draw_a_stroke(g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HAND] 'a' learned in letters"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HANDWRITE] buttons retry=1 save=1"), g_out);
-
-  // **I es desa i es torna a obrir**, que és el camí d'una persona que torna l'endemà: `on_close` escriu el model i el fitxer és el
-  // que la pàgina llegeix al següent engegament (docs/30, docs/70).
-  kernel::shell::close_app();
-  pump_turns(60);
-  hal::Stat info;
-  TEST_ASSERT_TRUE_MESSAGE(storage->stat("/data/handwrite/letters", info), "the model was not written");
-  TEST_ASSERT_TRUE_MESSAGE(info.size > 0, "the model file is empty");
-
-  pump_captured(120, g_out, sizeof(g_out), "run handwrite \"keys\"");
-  TEST_ASSERT_EQUAL_STRING_MESSAGE("handwrite", kernel::shell::app_id(), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HANDWRITE] buttons retry=0 save=0"), g_out);
-
-  // **El mateix traç, i el model el refusa perquè ja el té**: el que la pàgina no pot fer és quedar-se sense `Save`, perquè el que
-  // hi ha al paper és una lletra que la persona vol tancar (l'amo: *«no deixa gravar»*).
-  draw_a_stroke(g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "that drawing is already one of its examples"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HANDWRITE] buttons retry=1 save=1"), g_out);
-
-  kernel::shell::close_app();
-  pump_turns(60);
-  storage->remove("/data/handwrite/letters");
-  storage->remove("/data/handwrite");
-  storage->remove("/session/handwrite/state");
-  storage->remove("/session/handwrite");
-  storage->remove("/apps/handwrite/handwrite.lua");
-  storage->remove("/apps/handwrite/manifest.json");
-  storage->remove("/apps/handwrite");
-  emu::Options opts = emu::options();
-  opts.board = nullptr;
-  opts.display = false;
-  opts.touch = false;
-  emu::set_options(opts);
-  kernel::boot(hal::platform());
-}
-
-// **LA PÀGINA DIU LA LLETRA I LA BANDA L'APRÉN** (1.1.69, l'amo: *«reorganitza l'app perquè use el teclat real… L'app handwrite
-// només habilita el mode learning o no»*): the training page used to have a paper of its own and the band had another one, o sigui
-// que el mateix traç es mesurava contra dos requadres. Ara el paper és **un de sol** —la banda— i la pàgina només diu quina lletra
-// toca (`kb.teach`) i encén el mode d'aprendre (`kb.learning`); el cas fa el que fa una persona: obri la pàgina, dibuixa a la banda
-// i mira que el que s'ha après siga eixa lletra i que el dibuix **no s'haja escrit enlloc**, que és el que vol dir aprendre
+// **THE PAGE SAYS THE LETTER AND THE BAND LEARNS IT** (1.1.69, the owner: *«reorganise the app so that it uses the real keyboard… The handwrite app
+// only enables learning mode or not»*): the training page used to have a paper of its own and the band had another one, so
+// the same stroke was measured against two frames. Now the paper is **only one** —the band— and the page only says which letter
+// is due (`kb.teach`) and turns the learning mode on (`kb.learning`); the case does what a person does: opens the page, draws on the band
+// and checks that what has been learned is that letter and that the drawing **has not been written anywhere**, which is what learning means
 // (docs/30, docs/70, docs/90).
 void test_the_band_learns_the_letter_the_page_is_teaching(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -2264,11 +2323,11 @@ void test_the_band_learns_the_letter_the_page_is_teaching(void) {
   pump_captured(40, g_out, sizeof(g_out), "cfg keyboard handwrite");
   pump_captured(120, g_out, sizeof(g_out), "run handwrite");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("handwrite", kernel::shell::app_id(), g_out);
-  // **La pàgina diu el mode i la lletra que toca**: `a` és la primera de la lliçó i el mode és aprendre (docs/30).
+  // **The page says the mode and the letter that is due**: `a` is the first of the lesson and the mode is learning (docs/30).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "handwrite: learn, the letter is a"), g_out);
 
   // **El nas de la banda**: the band is the last three hundred and seventy-two pixels of the view and the paper is all of its width
-  // (1.1.65), o sigui que el dibuix va al mig d'eixa franja i no a una caixa de la pàgina (docs/30).
+  // (1.1.65), so the drawing goes in the middle of that strip and not into a box of the page (docs/30).
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   const int32_t paper_top = static_cast<int32_t>(view.height) - 372 + 44;
   capture_begin();
@@ -2285,7 +2344,7 @@ void test_the_band_learns_the_letter_the_page_is_teaching(void) {
   pump_turns(1600);
   capture_end(g_out, sizeof(g_out));
   // **S'ha après la lletra que la pàgina estava ensenyant, i no s'ha escrit**: the band answers `learns 'a' from the page` and the
-  // model says it has one example of it; el que no pot haver passat és que el dibuix s'haja escrit a la caixa del teclat (docs/30).
+  // model says it has one example of it; what cannot have happened is that the drawing has been written to the keyboard's box (docs/30).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the hand band learns 'a' from the page"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[HAND] 'a' learned in letters"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "the hand band reads 'a'"), g_out);
@@ -2296,9 +2355,9 @@ void test_the_band_learns_the_letter_the_page_is_teaching(void) {
   TEST_ASSERT_TRUE_MESSAGE(storage->stat("/data/handwrite/letters", info), "the model was not written");
   TEST_ASSERT_TRUE_MESSAGE(info.size > 0, "the model of the letters is empty");
 
-  // **I el compte es llig del disc i no de la memòria d'un moment** (1.1.70): the page that says «a: 2 of 3» counted a block that
-  // starts empty and said zero for every letter; el que este tros mira és que una app nova, amb el nucli acabat d'arrencar i el
-  // model només al fitxer, compte el que s'ha après (docs/30, docs/70).
+  // **And the count is read from the disk and not from a moment's memory** (1.1.70): the page that says «a: 2 of 3» counted a block that
+  // starts empty and said zero for every letter; what this piece checks is that a new app, with the kernel just booted and the
+  // model only in the file, counts what has been learned (docs/30, docs/70).
   kernel::boot(hal::platform());
   TEST_ASSERT_TRUE(add_app(storage, "counter",
                            "{\"title\":\"Counter\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
@@ -2326,10 +2385,10 @@ void test_the_band_learns_the_letter_the_page_is_teaching(void) {
   kernel::boot(hal::platform());
 }
 
-// **Una línia llarga es recorre amb el dit** (1.1.81, l'amo: *«les plaques sense botons no poden desplaçar-se per textos llargs… al
-// polsar ja es mou la posició del cursor, però només amb això no es pot recórrer el text sencer»*): the box of one line is a window
-// that follows the caret, o sigui que un dit que arrossega sobre la caixa mou el caret i, amb ell, el text: cap a l'esquerra es veu
-// el principi de la frase i cap a la dreta el final. El cas el que mira és el número del cursor que l'app diu, que és el que canvia.
+// **A long line is walked with the finger** (1.1.81, the owner: *«boards without buttons cannot scroll through long texts… on
+// pressing, the caret position already moves, but with that alone the whole text cannot be walked»*): the box of one line is a window
+// that follows the caret, so a finger that drags over the box moves the caret and, with it, the text: to the left one sees
+// the beginning of the sentence and to the right the end. What the case checks is the caret number the app says, which is what changes.
 static void test_a_line_too_long_for_its_box_is_walked_with_a_finger(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -2360,11 +2419,12 @@ static void test_a_line_too_long_for_its_box_is_walked_with_a_finger(void) {
                            "  end\n"
                            "  sys.delay(30):await()\n"
                            "end\n"));
+  pump_captured(20, g_out, sizeof(g_out), "cfg keyboard qwerty");
   pump_captured(60, g_out, sizeof(g_out), "run walker");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
-  // **El cursor comença al final de la frase**, que és el que diu l'app abans que cap dit la toque.
+  // **The caret starts at the end of the sentence**, which is what the app says before any finger touches it.
   const auto the_cursor = [] {
     int last = -1;
     for (const char* at = strstr(g_out, "cursor "); at != nullptr; at = strstr(at + 1, "cursor ")) {
@@ -2375,8 +2435,8 @@ static void test_a_line_too_long_for_its_box_is_walked_with_a_finger(void) {
   const int at_the_end = the_cursor();
   TEST_ASSERT_GREATER_THAN_MESSAGE(30, at_the_end, g_out);
   const kernel::ui::Canvas& view = kernel::ui::canvas();
-  // **El dit arrossega cent quaranta píxels a l'esquerra dins la caixa**: the box is at 20,20 of the view and the gravity of the
-  // gesture is the travel of the whole contact, o sigui que el que el cas mesura és el número i no la inèrcia del panell.
+  // **The finger drags one hundred and forty pixels to the left inside the box**: the box is at 20,20 of the view and the gravity of the
+  // gesture is the travel of the whole contact, so what the case measures is the number and not the inertia of the panel.
   const uint16_t y = static_cast<uint16_t>(view.y + 20 + 24);
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + 260), y));
@@ -2392,7 +2452,7 @@ static void test_a_line_too_long_for_its_box_is_walked_with_a_finger(void) {
   TEST_ASSERT_GREATER_OR_EQUAL_MESSAGE(0, walked_back, "the caret never moved through a line that does not fit its box");
   TEST_ASSERT_LESS_THAN_MESSAGE(at_the_end, walked_back,
                                 "the caret did not walk back through a line that does not fit its box");
-  // **I el dit cap a la dreta el torna on era**: the sign is the finger's, o sigui que el mateix gest a l'altre costat desfà el camí.
+  // **And the finger to the right takes it back where it was**: the sign is the finger's, so the same gesture on the other side undoes the way.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + 120), y));
   pump_turns(20);
@@ -2407,6 +2467,7 @@ static void test_a_line_too_long_for_its_box_is_walked_with_a_finger(void) {
 
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
+  pump_captured(20, nullptr, 0, "cfg keyboard qwerty");
   storage->remove("/apps/walker/app.lua");
   storage->remove("/apps/walker/manifest.json");
   storage->remove("/apps/walker");
@@ -2418,11 +2479,11 @@ static void test_a_line_too_long_for_its_box_is_walked_with_a_finger(void) {
   kernel::boot(hal::platform());
 }
 
-// **La banda no deu cap pintada mentre el dit dibuixa** (1.1.76, l'amo: *«no has de dibuixar res mentre l'usuari fa el dibuix.
-// Es el mateix bus i perds precisió en la lectura del dit»*): the panel of the ink and the panel of the finger share one bus, so
-// a pass of the glass in the middle of a stroke is points of the finger the model never reads. El traç existeix quan es tanca i
-// el que s'ha de pintar és el que en surt: el cas pregunta a la banda, a cada punt del camí, si deu una pintada —i la resposta ha
-// de ser que no— i després mira que el vidre sí que en rebi una quan la lletra s'ha tancat.
+// **The band owes no painting while the finger draws** (1.1.76, the owner: *«you must not draw anything while the user makes the drawing.
+// It is the same bus and you lose precision reading the finger»*): the panel of the ink and the panel of the finger share one bus, so
+// a pass of the glass in the middle of a stroke is points of the finger the model never reads. The stroke exists when it closes and
+// what must be painted is what comes out of it: the case asks the band, at every point of the way, whether it owes a painting —and the answer has
+// to be no— and then checks that the glass does receive one when the letter has closed.
 static void test_the_band_owes_no_paint_while_a_finger_is_drawing(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -2440,7 +2501,7 @@ static void test_the_band_owes_no_paint_while_a_finger_is_drawing(void) {
                            "local kb = ui.keyboard()\n"
                            "kb.target = one\n"
                            "kb.keep = true\n"
-                           // Aprendre, perquè cada traç deixe una matriu al paper: és el que el segon dibuix trobaria a la vista.
+                           // Learning, so that every stroke leaves a grid on the paper: that is what the second drawing would find in view.
                            "kb.learning = true\n"
                            "kb.teach = 'a'\n"
                            "kb:show('alpha')\n"
@@ -2475,9 +2536,9 @@ static void test_the_band_owes_no_paint_while_a_finger_is_drawing(void) {
   TEST_ASSERT_GREATER_THAN_MESSAGE(before, kernel::ui::page_paints(),
                                    "nothing of the band reached the glass after the stroke");
 
-  // **I un segon dibuix damunt d'una matriu a la vista tampoc en pinta cap** (1.1.79): the first touch of a new stroke used to take the
-  // grid of the letter before away with a pass of the whole band, o sigui que els primers punts del dibuix nou es perdien i la lletra
-  // arribava al model tallada —és el que l'amo va vore com un redibuixat que ningú havia demanat— (docs/30, docs/50).
+  // **And a second drawing over a grid in view paints none either** (1.1.79): the first touch of a new stroke used to take the
+  // grid of the letter before away with a pass of the whole band, so the first points of the new drawing were lost and the letter
+  // reached the model cut —it is what the owner saw as a repaint nobody had asked for— (docs/30, docs/50).
   ink::Reading was_there;
   TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_last_ink(was_there), "the first stroke left no grid on the paper");
   const uint32_t with_the_grid = kernel::ui::page_paints();
@@ -2493,8 +2554,10 @@ static void test_the_band_owes_no_paint_while_a_finger_is_drawing(void) {
     TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_owes_paint(),
                               "the band owes a paint in the middle of a stroke over a grid");
   }
-  TEST_ASSERT_EQUAL_UINT32_MESSAGE(with_the_grid, kernel::ui::page_paints(),
-                                   "the band painted the glass while the finger was drawing over a grid");
+  // **And what is checked is what the band owes, and not what the page paints**: the page has a caret and a clock of its own, so
+  // counting the passes of the glass of a turn makes red a case that has nothing to do with the finger (docs/30, docs/50).
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_owes_paint(),
+                            "the band painted the glass while the finger was drawing over a grid");
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(1600);
   capture_end(g_out, sizeof(g_out));
@@ -2515,15 +2578,239 @@ static void test_the_band_owes_no_paint_while_a_finger_is_drawing(void) {
   kernel::boot(hal::platform());
 }
 
-// **LA FLETXA DE TORNAR I EL MÉS, A DALT DEL DIA** (1.1.46, l'amo: *«el botò Back ha de ser una fletxa, com en altres apps i
-// estar a dalt no abaix. El botó New també ha de ser una icona com la que hem usat a altres apps»*). The day page of the agenda
+// **THE BAND OF THE HAND WRITES INSIDE ANOTHER PAGE** (1.1.83, the owner: *«the handwrite keyboard does not emit keys? the
+// Editor app does not compose texts with this keyboard»*): the band is the system's and what it reads goes to the box with
+// `ui_keyboard_typed`, the same door a key of the grid takes, so a page does nothing special to be typed into. **And the
+// words a page says to the band are that page's**: `learning`, `write` and `teach` were read by the next page, so the Editor
+// opened after the training page —which learns, and says so— learned the drawings of the person and wrote nothing at all.
+// The case follows the owner's steps: the letter is taught, the training page is opened and closed, and then the same stroke
+// is drawn in the Editor, where the band has to type it and the document has to keep it (docs/30, docs/85, docs/90).
+static void test_the_band_of_the_hand_types_into_the_editor(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/editor");
+  storage->mkdir("/apps/editor");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/manifest.json", "/apps/editor/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/editor.lua", "/apps/editor/editor.lua"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/editor"));
+  storage->remove("/data/editor/buffer");
+  storage->remove("/data/editor/note.txt");
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/handwrite"));
+  storage->remove("/data/handwrite/letters");
+  storage->remove("/apps/handwrite");
+  storage->mkdir("/apps/handwrite");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/handwrite.lua", "/apps/handwrite/handwrite.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/manifest.json", "/apps/handwrite/manifest.json"));
+  storage->remove("/session/handwrite/state");
+
+  use_board_with_fingers("m5stack-paper");
+  close_any_app();
+  pump_captured(40, g_out, sizeof(g_out), "cfg keyboard handwrite");
+
+  // **The stroke is one list of points and not two drawings**: the model is given the same list the finger will make, so what
+  // is taught and what is read are the same grid and the band does not have to guess (docs/30, docs/90).
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  const int32_t top = static_cast<int32_t>(view.height) - 372;
+  const int32_t paper_top = top + 44;
+  const int32_t strip = static_cast<int32_t>(kernel::bar::strip_rows());
+  ink::Field paper;
+  paper.x = 0;
+  paper.y = static_cast<uint16_t>(paper_top);
+  paper.w = view.width;
+  paper.h = static_cast<uint16_t>(top + 372 - 80 - strip - paper_top);
+  const int32_t x0 = 120;
+  const int32_t y0 = paper_top + 60;
+  static const int16_t kStroke[][2] = {{0, 0},    {14, 12},  {28, 24},  {42, 36},  {56, 48},
+                                       {70, 60}, {84, 72}, {98, 84},  {112, 96}};
+  kernel::hand::forget(kernel::hand::kLetters);
+  kernel::hand::glyph().clear();
+  for (const auto& point : kStroke) {
+    TEST_ASSERT_TRUE(kernel::hand::glyph().add(static_cast<int16_t>(x0 + point[0]),
+                                              static_cast<int16_t>(y0 + point[1])));
+  }
+  TEST_ASSERT_TRUE_MESSAGE(kernel::hand::add(kernel::hand::kLetters, 'a', paper),
+                           "the model did not take the letter of the case");
+  TEST_ASSERT_TRUE(kernel::hand::save(kernel::hand::kLetters));
+
+  const auto draw_it = [&](const char* why) {
+    emu::Gt911Panel* panel = emu::touch_panel();
+    TEST_ASSERT_NOT_NULL(panel);
+    TEST_ASSERT_TRUE_MESSAGE(panel->finger_down(0, static_cast<uint16_t>(x0), static_cast<uint16_t>(y0)), why);
+    pump_turns(40);
+    for (size_t i = 1; i < sizeof(kStroke) / sizeof(kStroke[0]); ++i) {
+      TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(x0 + kStroke[i][0]),
+                                          static_cast<uint16_t>(y0 + kStroke[i][1])));
+      pump_turns(40);
+    }
+    TEST_ASSERT_TRUE(panel->finger_up(0));
+    pump_turns(1600);
+  };
+
+  // **A stroke the model cannot read at all**: a closed shape where the taught letter is a line, which is not one of its
+  // examples —the band says it drew nothing and writes nothing— (docs/30, docs/90).
+  const auto draw_a_circle = [&](const char* why) {
+    emu::Gt911Panel* panel = emu::touch_panel();
+    TEST_ASSERT_NOT_NULL(panel);
+    static const int16_t kRing[][2] = {{40, 0},  {68, 20},  {80, 48},  {68, 76}, {40, 96},
+                                       {12, 76}, {0, 48},   {12, 20},  {40, 0}};
+    const int32_t cx = x0 + 40;
+    const int32_t cy = y0 + 40;
+    TEST_ASSERT_TRUE_MESSAGE(panel->finger_down(0, static_cast<uint16_t>(cx), static_cast<uint16_t>(cy)), why);
+    pump_turns(40);
+    for (size_t i = 1; i < sizeof(kRing) / sizeof(kRing[0]); ++i) {
+      TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(cx + kRing[i][0]),
+                                          static_cast<uint16_t>(cy + kRing[i][1])));
+      pump_turns(40);
+    }
+    TEST_ASSERT_TRUE(panel->finger_up(0));
+    pump_turns(1600);
+  };
+
+  // **The training page is opened and closed, which is what a person does before writing**: in the learning mode the band
+  // takes the drawing as a sample and says which letter it is, and that is the state the Editor must not inherit.
+  pump_captured(120, g_out, sizeof(g_out), "run handwrite");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("handwrite", kernel::shell::app_id(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "handwrite: learn, the letter is a"), g_out);
+  kernel::shell::close_app();
+  pump_turns(80);
+  TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the training page did not go");
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(), "the band stayed after the page that asked for it");
+  TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_learning(), "the Editor inherits the learning mode of the page before it");
+
+  pump_captured(120, g_out, sizeof(g_out), "run editor");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("editor", kernel::shell::app_id(), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the Editor did not bring the band of the hand");
+  capture_begin();
+  // **A letter the model knows is typed**: the band reads it, is sure, and what it reads goes to the box of the page (docs/30).
+  draw_it("the panel did not take the stroke drawn in the Editor");
+
+  // **A model that cannot choose still writes in a page that is only written into** (1.1.83, the owner: *«it worked until it did
+  // not detect which letter it was, and from then on the keyboard stopped emitting keys»*): a second letter with the same drawing
+  // makes the answer a tie, and the band types the nearest one instead of waiting for a finger that may never come —the three
+  // candidates are a question for a page that is training the band, and this page is writing— (docs/30, docs/90).
+  kernel::hand::glyph().clear();
+  for (const auto& point : kStroke) {
+    TEST_ASSERT_TRUE(kernel::hand::glyph().add(static_cast<int16_t>(x0 + point[0]),
+                                              static_cast<int16_t>(y0 + point[1])));
+  }
+  TEST_ASSERT_TRUE(kernel::hand::add(kernel::hand::kLetters, 'b', paper));
+  draw_it("the panel did not take the stroke the band has to doubt");
+  // **And a drawing that is none of the letters does not stop the next one**: the band says it drew nothing, and the stroke
+  // that comes after it is read and typed (docs/30, docs/90).
+  draw_a_circle("the panel did not take the drawing the model does not know");
+  draw_it("the panel did not take the stroke after the one nobody read");
+  capture_end(g_out, sizeof(g_out));
+  // **What the band says in the whole run**: three letters written —the first one sure, the two after the tie as its best—, one
+  // drawing nobody read, and not one question, because this page does not teach the band (docs/30, docs/90).
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, count_of(g_out, "as its best"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, count_of(g_out, "the hand band reads 'a'"), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, count_of(g_out, "the hand band is not sure"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the hand band drew nothing the letters model knows"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "from the page"), g_out);
+
+  // **And the letters are in the page and not only in the line of the band**: the Editor writes its document into its buffer
+  // on the close, so the file is what the person has typed and not what the keyboard has painted (docs/30, docs/70).
+  kernel::shell::close_app();
+  pump_turns(40);
+  char buffer[4096] = {};
+  size_t bytes = 0;
+  TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::read_file("/data/editor/buffer", buffer, sizeof(buffer) - 1, bytes),
+                           "the Editor wrote no buffer");
+  buffer[bytes] = '\0';
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(buffer, "editor-buffer v1\npath=\ndirty=1\ncursor=3\n"), buffer);
+  TEST_ASSERT_EQUAL_INT_MESSAGE('a', static_cast<unsigned char>(buffer[bytes - 1]), buffer);
+
+  storage->remove("/apps/editor/editor.lua");
+  storage->remove("/apps/editor/manifest.json");
+  storage->remove("/apps/editor");
+  storage->remove("/data/editor/buffer");
+  storage->remove("/data/handwrite/letters");
+  storage->remove("/session/handwrite/state");
+  storage->remove("/apps/handwrite/handwrite.lua");
+  storage->remove("/apps/handwrite/manifest.json");
+  storage->remove("/apps/handwrite");
+  pump_captured(20, nullptr, 0, "cfg keyboard qwerty");
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **THE PAGE ASKS FOR THE LETTER THAT NEEDS THE SAMPLES** (1.1.84, the owner: *«the handwrite app always repeats from a to z; it
+// should reinforce the ones it does not detect well. Change the order of the letters by need of samples»*): the page walked the
+// alphabet, so a letter the model did not read came back only when its turn arrived. The model is given the three `a` that the
+// page asks for before it is learned, and the page has to open on `b` —the next one with samples missing— and not on `a`
+// (docs/30, docs/90).
+static void test_the_page_asks_for_the_letter_that_needs_samples(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->remove("/apps/handwrite");
+  storage->mkdir("/apps/handwrite");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/handwrite.lua", "/apps/handwrite/handwrite.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/handwrite/manifest.json", "/apps/handwrite/manifest.json"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/handwrite"));
+  storage->remove("/data/handwrite/letters");
+  storage->remove("/session/handwrite/state");
+
+  // **Three drawings of `a` and not the same one three times**: the model refuses a sample that is already there, so each one is
+  // moved a little (docs/30, docs/90).
+  ink::Field paper;
+  paper.x = 0;
+  paper.y = 0;
+  paper.w = 540;
+  paper.h = kernel::hand::kZoneHeight;
+  kernel::hand::forget(kernel::hand::kLetters);
+  // **Three drawings of `a` and not the same one three times**: the model refuses a sample that is already there, so each one is
+  // a different size and a different place —a shift smaller than an eighth of the field is the same cell in the grid— (docs/30).
+  static const int kLength[3] = {6, 8, 10};
+  for (int one = 0; one < 3; ++one) {
+    kernel::hand::glyph().clear();
+    for (int step = 0; step < kLength[one]; ++step) {
+      TEST_ASSERT_TRUE(kernel::hand::glyph().add(static_cast<int16_t>(60 + one * 40 + step * 12),
+                                                static_cast<int16_t>(40 + one * 30 + step * 10)));
+    }
+    TEST_ASSERT_TRUE(kernel::hand::add(kernel::hand::kLetters, 'a', paper));
+  }
+  TEST_ASSERT_EQUAL_UINT16(3, kernel::hand::examples(kernel::hand::kLetters));
+  TEST_ASSERT_TRUE(kernel::hand::save(kernel::hand::kLetters));
+
+  use_board_with_fingers("m5stack-paper");
+  close_any_app();
+  pump_captured(40, g_out, sizeof(g_out), "cfg keyboard handwrite");
+  pump_captured(120, g_out, sizeof(g_out), "run handwrite");
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("handwrite", kernel::shell::app_id(), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "handwrite: learn, the letter is b"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "handwrite: learn, the letter is a"), g_out);
+
+  kernel::shell::close_app();
+  pump_turns(80);
+  storage->remove("/data/handwrite/letters");
+  storage->remove("/session/handwrite/state");
+  storage->remove("/apps/handwrite/handwrite.lua");
+  storage->remove("/apps/handwrite/manifest.json");
+  storage->remove("/apps/handwrite");
+  pump_captured(20, nullptr, 0, "cfg keyboard qwerty");
+  emu::Options opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **THE BACK ARROW AND THE PLUS, AT THE TOP OF THE DAY** (1.1.46, the owner: *«the Back button has to be an arrow, as in other apps and
+// be at the top and not at the bottom. The New button also has to be an icon like the one we have used in other apps»*). The day page of the agenda
 // ended in a `Back` key with a word and the New was a second worded key of the same column; now the head of the page is the
-// chevron of the system at the left, the date in the middle and the plus at the right, i el que el cas mira és el vidre i no
-// els noms dels controls: el mànec del xevró és una ratlla de tinta d'un cap a l'altre de la tecla i el més és una creu amb els
-// cantons de paper, que és una forma que cap de les dues tecles tenia abans (docs/30, docs/92).
+// chevron of the system at the left, the date in the middle and the plus at the right, and what the case checks is the glass and not
+// the names of the controls: the shaft of the chevron is a line of ink from one end of the key to the other and the plus is a cross with the
+// corners of paper, which is a shape that neither of the two keys had before (docs/30, docs/92).
 //
 // **El dia s'obre pel camí d'una persona**: the page comes back from a deep sleep with the day of the month it pointed at
-// (`sel=12`, docs/30) i el polsador del mig del dial tria el dia que el calendari té triat, o sigui que el cas no endevina cap
+// (`sel=12`, docs/30) and the button in the middle of the dial picks the day the calendar has picked, so the case does not guess any
 // cantonada del calendari.
 void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -2547,14 +2834,14 @@ void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   close_any_app();
 
-  // **El dia que la pàgina assenyala, desat com el desa l'app**: `v1` és la forma d'aquesta versió i un bloc d'una forma que
-  // aquest build no coneix es llença (docs/30). **El bloc viu a la memòria entre dos runs**, i `release_all` el desa a la
-  // targeta abans de deixar-lo anar: primer es buida i després s'escriu (docs/75, docs/80).
+  // **The day the page points at, saved as the app saves it**: `v1` is the shape of this version and a block of a shape that
+  // this build does not know is thrown away (docs/30). **The block lives in memory between two runs**, and `release_all` saves it to the
+  // card before letting it go: first it is flushed and then it is written (docs/75, docs/80).
   kernel::session::release_all();
   storage->remove("/session/agenda/state");
   storage->mkdir("/session/agenda");
   TEST_ASSERT_TRUE(write_text(storage, "/session/agenda/state", "v1\npage=1\nsel=12\n"));
-  // **I la placa ha de tornar d'un son**, que és l'única arrencada que no esborra el `state` de les apps (docs/30, docs/60).
+  // **And the board has to come back from a sleep**, which is the only boot that does not erase the `state` of the apps (docs/30, docs/60).
   hal::IKeyValue* nvs = hal::platform().nvs();
   TEST_ASSERT_NOT_NULL(nvs);
   TEST_ASSERT_TRUE(nvs->set("power", "slept", "1", 2));
@@ -2569,8 +2856,8 @@ void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "agenda: 0 event(s)"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "came back to the month screen"), g_out);
 
-  // **El centre del dial tria el dia que el calendari té triat**, que és el dotze que ha tornat amb la pàgina, i la pàgina del
-  // dia s'obre a sobre del mes (docs/30, docs/90).
+  // **The centre of the dial picks the day the calendar has picked**, which is the twelve that has come back with the page, and the page of the
+  // day opens on top of the month (docs/30, docs/90).
   capture_begin();
   emu::press_button(true);
   pump_turns(10);
@@ -2580,17 +2867,17 @@ void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "agenda: no "), g_out);
 
-  // **Les dues tecles del cap de la pàgina**: la fila de dalt és de quaranta-vuit píxels —l'alçada de `line(kBody)` o els
-  // quaranta-vuit de la tecla, el que sigui més gran— i el marge de la pàgina és de vint, que són els dos números amb què
-  // aquesta pàgina es col·loca (docs/30, docs/92).
+  // **The two keys at the head of the page**: the top row is forty-eight pixels —the height of `line(kBody)` or the
+  // forty-eight of the key, whichever is bigger— and the margin of the page is twenty, which are the two numbers with which
+  // this page places itself (docs/30, docs/92).
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   const uint16_t key = 48;
   const uint16_t margin = 20;
   TEST_ASSERT_GREATER_THAN_UINT16_MESSAGE(key + 2 * margin, view.height, "the page is too short for the head of the day");
 
-  // **Les dues tecles són tecles**: the top of a key of this system is a line of ink —the frame, which is what says a thing is
-  // pressable—, i **de trenta píxels i no de quaranta-vuit** perquè les cantonades d'una tecla són rodones: el que hi havia
-  // abans d'aquesta versió en aquesta cantonada era la data escrita, que no fa cap ratlla de més de dotze (docs/30, docs/92).
+  // **The two keys are keys**: the top of a key of this system is a line of ink —the frame, which is what says a thing is
+  // pressable—, and **thirty pixels and not forty-eight** because the corners of a key are round: what there was
+  // before this version in this corner was the written date, which makes no line longer than twelve (docs/30, docs/92).
   const auto run_of_ink = [](uint16_t x0, uint16_t y0, uint16_t steps, int16_t step_x) {
     int32_t longest = 0;
     int32_t run = 0;
@@ -2607,8 +2894,8 @@ void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void
   };
   TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(20, run_of_ink(margin, margin, key, 1),
                                         "the left corner of the head of the day is not a key");
-  // **I la tecla té una marca a dins**: the middle third of the key has the ink of a drawing and not the paper of a key that
-  // carries nothing —la cara va quatre píxels amunt per l'ombra de la premuda, o sigui que el mig de la tecla no és el mig de
+  // **And the key has a mark inside**: the middle third of the key has the ink of a drawing and not the paper of a key that
+  // carries nothing —the face goes four pixels up for the shadow of the press, so the middle of the key is not the middle of
   // la cara— (docs/30, docs/92).
   int32_t in_the_middle = 0;
   for (uint16_t y = static_cast<uint16_t>(margin + key / 3); y < margin + 2 * key / 3; ++y) {
@@ -2619,8 +2906,8 @@ void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void
   TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(10, in_the_middle, "the key of the arrow of the head of the day has no mark");
   TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(20, run_of_ink(static_cast<uint16_t>(view.width - margin - key), margin, key, 1),
                                         "the right corner of the head of the day is not a key");
-  // **I el més, al cap de la dreta**: the mark is the crossing of two strokes, o sigui que el mig de la tecla és tinta i els
-  // quatre cantons de dins són el paper de la cara —una clau amb la marca a tot el quadre seria una tecla negra— (docs/30).
+  // **And the plus, at the right end**: the mark is the crossing of two strokes, so the middle of the key is ink and the
+  // four inner corners are the paper of the face —a key with the mark all over the square would be a black key— (docs/30).
   const uint16_t plus_x = static_cast<uint16_t>(view.width - margin - key + key / 2);
   const uint16_t plus_y = static_cast<uint16_t>(margin + key / 2);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(plus_x, plus_y), "there is no mark in the right key of the head of the day");
@@ -2645,11 +2932,11 @@ void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void
   kernel::boot(hal::platform());
 }
 
-// **LA CAIXA DE LA PEÇA QUE VE CANVIA QUAN UNA PEÇA NEIX** (1.1.44, l'amo: *«tetris: següent peça no canvia? no
-// coincideixen»*). `paintNext` només es cridava des de `paintPage`, o sigui que la caixa ensenyava la peça del primer
-// naixement tota la partida: el que una persona veia era una caixa que no canviava i que no coincidia amb el que queia.
-// El cas mesura les dues meitats: **la peça que neix és la que la caixa deia** (la línia de l'estat porta `next=`) i **la
-// caixa es torna a pintar** (la tinta del seu rectangle és una altra) (docs/30, docs/45).
+// **THE BOX OF THE COMING PIECE CHANGES WHEN A PIECE IS BORN** (1.1.44, the owner: *«tetris: next piece does not change? they do not
+// match»*). `paintNext` was only called from `paintPage`, so the box showed the piece of the first
+// birth for the whole game: what a person saw was a box that did not change and that did not match the one that fell.
+// The case measures both halves: **the piece that is born is the one the box said** (the line of the state carries `next=`) and **the
+// box is painted again** (the ink of its rectangle is another one) (docs/30, docs/45).
 void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -2659,7 +2946,7 @@ void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/tetris/tetris.lua", "/apps/tetris/tetris.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/tetris/manifest.json", "/apps/tetris/manifest.json"));
   storage->remove("/data/tetris/game.txt");
-  // **La sessió de la vista també se'n va**: this suite is one board, and a `state` that a case before this one left with a
+  // **The session of the view goes as well**: this suite is one board, and a `state` that a case before this one left with a
   // demonstration in it comes back as a demonstration —the app restores it in `build()`— and the CPU would be the one moving
   // the piece (found on the 11/12). La forma d'una pàgina no és d'un cas (docs/30, docs/85).
   storage->remove("/session/tetris/state");
@@ -2668,10 +2955,10 @@ void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
 
-  // **`stack=1` deixa el pou amb una fila plena tret de la columna de la `I`**, que hi és dreta i una fila per sobre del terra:
-  // la gravetat la baixa aquella fila, tanca la línia i en fa néixer una altra. **La caiguda i no un dit**: la geometria d'un
-  // toc depèn de quin costat de la peça cau el dit —un toc a la dreta la mou, un de damunt la gira—, i el que aquest cas mira
-  // és el naixement (docs/45, docs/85).
+  // **`stack=1` leaves the well with a full row except for the column of the `I`**, which is there upright and one row above the floor:
+  // gravity lowers that row, closes the line and makes another one be born. **The fall and not a finger**: the geometry of a
+  // touch depends on which side of the piece the finger falls —a touch on the right moves it, one on top turns it—, and what this case checks
+  // is the birth (docs/45, docs/85).
   pump_captured(60, g_out, sizeof(g_out), "run tetris \"keys stack=1\"");
   const char* geometry = strstr(g_out, "[tetris] cell ");
   TEST_ASSERT_NOT_NULL_MESSAGE(geometry, g_out);
@@ -2684,8 +2971,8 @@ void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
   int ny = 0;
   int nw = 0;
   int nh = 0;
-  // **Nou i no vint-i-un**: els camps que es salten amb `%*d` no compten, i aquest cas només llegeix la cel·la, el pou i la
-  // caixa de la peça que ve (docs/85).
+  // **Nine and not twenty-one**: the fields that are skipped with `%*d` do not count, and this case only reads the cell, the well and the
+  // box of the coming piece (docs/85).
   TEST_ASSERT_EQUAL_INT_MESSAGE(9,
                                 sscanf(geometry,
                                        "[tetris] cell %d, well %d,%d %dx%d, next %d,%d %dx%d, new %*d,%*d %*dx%*d, "
@@ -2695,14 +2982,14 @@ void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, nw, geometry);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, nh, geometry);
 
-  // **El que la caixa diu abans que la peça caigui**, i la seva tinta.
+  // **What the box says before the piece falls**, and its ink.
   const char* first = nullptr;
   for (const char* at = g_out; (at = strstr(at, "[tetris] x=")) != nullptr; ++at) first = at;
   TEST_ASSERT_NOT_NULL_MESSAGE(first, g_out);
   char was_piece[8] = {0};
   char was_next[8] = {0};
-  // **Els dos camps es busquen pel seu nom**: a line with ten fields in between is a format that breaks the day a field is added,
-  // i aquesta línia és una eina i no una promesa (docs/45, docs/85).
+  // **The two fields are looked up by their name**: a line with ten fields in between is a format that breaks the day a field is added,
+  // and this line is a tool and not a promise (docs/45, docs/85).
   const char* was_piece_at = strstr(first, "piece=");
   const char* was_next_at = strstr(first, "next=");
   TEST_ASSERT_NOT_NULL_MESSAGE(was_piece_at, first);
@@ -2712,7 +2999,7 @@ void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
   const int32_t before = the_box_of_the_next_piece(nx, ny, nw, nh);
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, before, "the box of the next piece is empty");
 
-  // **I la peça aterra pel seu compte**: una fila de caiguda, la línia es fa i en neix una altra de la caixa (docs/45).
+  // **And the piece lands on its own**: one row of fall, the line is made and another one of the box is born (docs/45).
   TEST_ASSERT_NOT_NULL(panel);
   pump_captured(4000, g_out, sizeof(g_out));
   const char* last = nullptr;
@@ -2726,13 +3013,13 @@ void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(now_next_at, last);
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(now_piece_at, "piece=%7s", now_piece), now_piece_at);
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(now_next_at, "next=%7s", now_next), now_next_at);
-  // **La peça que cau és la que la caixa deia**: la promesa de la caixa (docs/45).
+  // **The piece that falls is the one the box said**: the promise of the box (docs/45).
   TEST_ASSERT_EQUAL_STRING_MESSAGE(was_next, now_piece, last);
-  // **I la caixa ja parla d'una altra**: la següent no es repeteix mai (el joc no dona la mateixa peça dues vegades seguides).
-  // **Aquesta línia diu la promesa i no és la que caça el defecte**: `takePiece` tria a l'atzar i una repetició només surt una
-  // vegada de cada set —el que aguanta la caixa és la tinta d'aquí baix—, però amb el joc bé aquesta línia no pot fallar mai.
+  // **And the box already talks about another one**: the next one never repeats (the game does not give the same piece twice in a row).
+  // **This line says the promise and is not the one that hunts the defect**: `takePiece` picks at random and a repetition only comes out once
+  // in seven —what holds the box is the ink down here—, but with the game well this line can never fail.
   TEST_ASSERT_TRUE_MESSAGE(strcmp(was_next, now_next) != 0, last);
-  // **I el seu rectangle té una altra tinta**, que és el que una persona veu (docs/30).
+  // **And its rectangle has another ink**, which is what a person sees (docs/30).
   const int32_t after = the_box_of_the_next_piece(nx, ny, nw, nh);
   TEST_ASSERT_TRUE_MESSAGE(before != after, "the box of the next piece was not painted again");
 
@@ -2750,13 +3037,13 @@ void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
   kernel::boot(hal::platform());
 }
 
-// **La demostració que el sistema aparta torna com era** (1.0.7, i el forat que la deixava morir, 0.1.11): the demo is
+// **The demo that the system puts aside comes back as it was** (1.0.7, and the hole that let it die, 0.1.11): the demo is
 // nobody's game —`save` skips it on purpose— but it goes to the `state`, the well and the CPU's numbers with it, so a page
-// that an alarm or the button of pause takes away comes back as the demo it was. El desament d'aquesta forma demanava el
-// pou amb un nom que no era a l'abast de la funció: es compilava com un **global** que no existeix i l'app moria amb
-// «attempt to call a nil value (global 'cellAt')» al mateix camí que la 1.0.7 havia obert. El que aquest cas mira és que
-// apartar la pàgina amb una demostració en marxa no la mati, i que la forma que queda al disc digui que era una demostració
-// i porti el pou sencer, que és el que fa que torni com era.
+// that an alarm or the button of pause takes away comes back as the demo it was. The saving of that shape asked the
+// well with a name that was not within the reach of the function: it compiled as a **global** that does not exist and the app died with
+// «attempt to call a nil value (global 'cellAt')» on the same way that 1.0.7 had opened. What this case checks is that
+// putting the page aside with a demo running does not kill it, and that the shape that stays on the disk says it was a demo
+// and carries the whole well, which is what makes it come back as it was.
 void test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -2776,8 +3063,8 @@ void test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside(void) {
   kernel::boot(hal::platform());
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
 
-  // **La demostració la demana el verb de l'app** (`run tetris demo`, que existeix justament perquè una prova la pugui
-  // veure): el que aquest cas mesura és el desament de la forma, no el botó, i el botó seria mesurar la pàgina del dia que
+  // **The demo is asked by the verb of the app** (`run tetris demo`, which exists precisely so that a test can
+  // see it): what this case measures is the saving of the shape, not the button, and the button would be measuring the day page that
   // es va escriure el cas.
   pump_captured(20, g_out, sizeof(g_out), "apps");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tetris"), g_out);
@@ -2785,9 +3072,9 @@ void test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the demo did not start");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "demo=1"), g_out);
 
-  // **I la pàgina s'aparta, que és el que fa una alarma**: `close_app` crida `on_pause`, `on_save` i `on_close`, i els tres
-  // desen la forma, o sigui que el camí que petava es prova tres cops en una línia (docs/30, docs/50). El bloc de la sessió
-  // va al disc just després, i és d'on aquest cas el llegeix.
+  // **And the page is put aside, which is what an alarm does**: `close_app` calls `on_pause`, `on_save` and `on_close`, and the three
+  // save the shape, so the way that crashed is tested three times in one line (docs/30, docs/50). The session block
+  // goes to the disk just after, and it is where this case reads it from.
   kernel::app_error::set_wait_ms(20);
   kernel::shell::close_app();
   pump_turns(20);
@@ -2799,7 +3086,7 @@ void test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside(void) {
                            "the demo saved no shape of the page");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "demo=1"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "well="), saved);
-  // **I el pou que s'ha desat és el de deu per divuit**: una forma sense el pou sencer no és una demostració que torni.
+  // **And the well that has been saved is the ten by eighteen one**: a shape without the whole well is not a demo that comes back.
   const char* well = strstr(saved, "well=");
   TEST_ASSERT_NOT_NULL(well);
   const char* end_of_well = strchr(well, '\n');
@@ -2807,11 +3094,11 @@ void test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(180, static_cast<int>(cells), saved);
 }
 
-// **La cua de les comandes: quatre places, per torn, i és el torn qui les executa** (0.190.245, l'amo: *«l'app va per el seu fil d'execució i la
-// shell terminal al port serie va en un altre. Per això tota execució amb "run ...." o "comanda" ha d'executar-se al fil de sistema»*). Al PC no
-// hi ha tasca i la shell segueix essent el torn (`pal::tasks_are_here` diu que no), o sigui que el que aquest cas mesura és la cua ella
-// mateixa —l'ordre, el sostre, el que es refusa i com es talla una línia massa llarga— i el camí del torn, que és el que a la placa fa la
-// feina: una comanda escrita a la cua es respon al torn següent, amb el mateix `execute` de sempre.
+// **The queue of the commands: four places, per turn, and the turn is the one that runs them** (0.190.245, the owner: *«the app goes on its own execution thread and the
+// shell terminal on the serial port goes on another. That is why every run with "run ...." or "command" has to run on the system thread»*). On the PC there is no
+// task and the shell is still the turn (`pal::tasks_are_here` says no), so what this case measures is the queue itself
+// —the order, the ceiling, what is refused and how a too long line is cut— and the way of the turn, which is what on the board does the
+// work: a command written to the queue is answered on the next turn, with the same `execute` as always.
 void test_the_queue_of_commands_holds_four_and_the_turn_runs_them(void) {
   TEST_ASSERT_TRUE(boot_once());
   char line[kernel::orders::kLineBytes];
@@ -2820,9 +3107,9 @@ void test_the_queue_of_commands_holds_four_and_the_turn_runs_them(void) {
   }
   TEST_ASSERT_EQUAL_UINT32(0u, static_cast<uint32_t>(kernel::orders::waiting()));
 
-  // Four fit and the fifth is refused in the face of whoever asked: una comanda perduda seria una tecla que no ha fet res.
+  // Four fit and the fifth is refused in the face of whoever asked: a lost command would be a key that has done nothing.
   TEST_ASSERT_TRUE(kernel::orders::post_a_line("version"));
-  TEST_ASSERT_TRUE(kernel::orders::post_a_line(""));  // una línia buida és una línia
+  TEST_ASSERT_TRUE(kernel::orders::post_a_line(""));  // a line that is empty is still a line
   TEST_ASSERT_TRUE(kernel::orders::post_a_line("run words &"));
   TEST_ASSERT_TRUE(kernel::orders::post_a_line("kill"));
   TEST_ASSERT_EQUAL_UINT32(4u, static_cast<uint32_t>(kernel::orders::waiting()));
@@ -2842,8 +3129,8 @@ void test_the_queue_of_commands_holds_four_and_the_turn_runs_them(void) {
   TEST_ASSERT_FALSE(kernel::orders::take_a_line(line, sizeof(line), who));
   TEST_ASSERT_EQUAL_UINT32(0u, static_cast<uint32_t>(kernel::orders::waiting()));
 
-  // **Una línia massa llarga es talla i no emprenya la següent**: the queue's line is the shell's own, o sigui que el que arriba més enllà no
-  // existeix per a ningú (docs/30).
+  // **A too long line is cut and does not bother the next one**: the queue's line is the shell's own, so what arrives beyond it does not
+  // exist for anybody (docs/30).
   char longer[kernel::orders::kLineBytes * 2];
   for (size_t i = 0; i < sizeof(longer) - 1; ++i) longer[i] = 'x';
   longer[sizeof(longer) - 1] = '\0';
@@ -2851,14 +3138,14 @@ void test_the_queue_of_commands_holds_four_and_the_turn_runs_them(void) {
   TEST_ASSERT_TRUE(kernel::orders::take_a_line(line, sizeof(line), who));
   TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(kernel::orders::kLineBytes - 1), static_cast<uint32_t>(strlen(line)));
 
-  // **I el torn les executa**: una comanda a la cua és la resposta d'aquella comanda al torn següent, que és el que la shell d'una altra tasca
-  // necessita perquè `run` i companyia passin pel fil de sistema (docs/30, docs/50).
+  // **And the turn runs them**: a command in the queue is the answer of that command on the next turn, which is what the shell of another task
+  // needs so that `run` and company go through the system thread (docs/30, docs/50).
   TEST_ASSERT_TRUE(kernel::orders::post_a_line("kill"));
   pump_captured(2, g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "no app is running"), g_out);
   TEST_ASSERT_EQUAL_UINT32(0u, static_cast<uint32_t>(kernel::orders::waiting()));
 
-  // **I `run` des de la cua arrenca l'app de debò**: la captura és el que l'app de les comandes imprimeix; si la línia no s'hagués executat,
+  // **And `run` from the queue starts the app for real**: the capture is what the app of the commands prints; if the line had not been run,
   // seria buida (docs/30, docs/40).
   TEST_ASSERT_TRUE(kernel::orders::post_a_line("run words"));
   pump_captured(3, g_out, sizeof(g_out));
@@ -2866,10 +3153,10 @@ void test_the_queue_of_commands_holds_four_and_the_turn_runs_them(void) {
   TEST_ASSERT_EQUAL_UINT32(0u, static_cast<uint32_t>(kernel::orders::waiting()));
 }
 
-// **La clau del panell és la porta, i el marge és per a una ràdio que algú altre va encendre** (1.0.16, 1.0.19, l'amo: *«Aquests
-// botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»* i *«si la wifi està ON perquè l'han activat
-// manualment, fas la tasca i pares, sense tancar la wifi»*): amb la clau tancada el refús té el seu nom i la ràdio no s'aixeca ni
-// per una feina ni a mà; amb la clau oberta la feina es fa i la ràdio es queda, que és el que la persona ha dit; i en tancar-la,
+// **The key of the panel is the door, and the margin is for a radio that somebody else turned on** (1.0.16, 1.0.19, the owner: *«These
+// buttons are firewalls, if these are not ON, no app can use the services»* and *«if the wifi is ON because it has been turned on
+// by hand, you do the job and stop, without closing the wifi»*): with the key closed the refusal has its name and the radio does not rise even
+// for a job nor by hand; with the key open the job is done and the radio stays, which is what the person has said; and on closing it,
 // se'n va (docs/30, docs/50, docs/75).
 void test_the_key_of_the_panel_opens_the_radio_and_closing_it_lets_it_go(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -2880,21 +3167,21 @@ void test_the_key_of_the_panel_opens_the_radio_and_closing_it_lets_it_go(void) {
   kernel::net::set_the_quiet_ms(300);
   pump_captured(40, g_out, sizeof(g_out), "wifi forget");
 
-  // **Amb la clau tancada no hi ha ràdio per a ningú**: el refús és `E_NORADIO` i no una ràdio que no respon.
+  // **With the key closed there is no radio for anybody**: the refusal is `E_NORADIO` and not a radio that does not answer.
   TEST_ASSERT_FALSE(kernel::cfg::wifi_on());
   pump_captured(80, g_out, sizeof(g_out), "wifi add casa secret");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "E_NORADIO"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::net::is_up(), "the key is closed, so the board is on no network");
   TEST_ASSERT_FALSE_MESSAGE(kernel::net::radio_on(), "the key is closed, so the radio does not come up even by hand");
 
-  // **I amb la clau oberta, la feina es fa i la ràdio es queda mentre la finestra de quietud passa**: és el que la persona ha dit.
+  // **And with the key open, the job is done and the radio stays while the quiet window passes**: it is what the person has said.
   open_the_wifi_key();
   pump_captured(80, g_out, sizeof(g_out), "wifi add casa secret");
   TEST_ASSERT_TRUE_MESSAGE(kernel::net::is_up(), "the board is on the network the add gave it");
   pump_captured(500, g_out, sizeof(g_out));
   TEST_ASSERT_TRUE_MESSAGE(kernel::net::is_up(), "a job that ends does not close a radio the person asked for");
 
-  // **I en tancar-la, se'n va**: la clau mana en els dos sentits.
+  // **And on closing it, it goes**: the key rules in both senses.
   pump_captured(20, g_out, sizeof(g_out), "cfg wifi off");
   pump_captured(500, g_out, sizeof(g_out));
   TEST_ASSERT_FALSE_MESSAGE(kernel::net::is_up(), "the key is closed, so the radio is gone");
@@ -2902,7 +3189,7 @@ void test_the_key_of_the_panel_opens_the_radio_and_closing_it_lets_it_go(void) {
   pump_captured(40, g_out, sizeof(g_out), "wifi forget");
 }
 
-// **La llista de comandes arriba a una app sencera** (0.189.9): the page of the commands of the app `shell` is
+// **The list of commands reaches a whole app** (0.189.9): the page of the commands of the app `shell` is
 // the kernel's own table —`sys.commands()` answers the same `kCommandNames` that `help` and the prompt read—,
 // so the count, the first word, the last one and a word that is in the middle are what says the list is the
 // list and not a copy that drifted (docs/30, docs/40).
@@ -2912,10 +3199,10 @@ void test_the_key_of_the_panel_opens_the_radio_and_closing_it_lets_it_go(void) {
 void test_the_commands_of_the_prompt_reach_an_app(void) {
   TEST_ASSERT_TRUE(boot_once());
   TEST_ASSERT_TRUE(run_captured("run words", g_out, sizeof(g_out)));
-  // **Quaranta-set o quaranta-vuit, i dona igual** (0.192.91, i 0.193.1): the table had fifty-four words and eighteen of them were apps
-  // that no hand of the shell answers —`battery`, `touch`, `imu`, `cd`, `rm`, `date`, `fonts`…—, o sigui que el tabulador oferia el que
-  // no existeix; ara és **cada paraula que `execute` contesta** i cap que no. **El número no s'escriu aquí**: `heapguard` hi és només a
-  // les bandes amb canaris, i un cas que defensa la llista no pot dependre d'una bandera de compilació —es pregunta a la taula— (docs/30,
+  // **Forty-seven or forty-eight, and it does not matter** (0.192.91, and 0.193.1): the table had fifty-four words and eighteen of them were apps
+  // that no hand of the shell answers —`battery`, `touch`, `imu`, `cd`, `rm`, `date`, `fonts`…—, so the tab offered what
+  // does not exist; now it is **every word that `execute` answers** and none that it does not. **The number is not written here**: `heapguard` is there only in
+  // the boards with canaries, and a case that defends the list cannot depend on a compile flag —it asks the table— (docs/30,
   // docs/40).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, words_said()), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "first help"), g_out);
@@ -3098,12 +3385,12 @@ void test_an_alarm_reaches_the_app_that_owns_it(void) {
   storage->remove("/apps/clocked");
 }
 
-// **La cua de les alarmes es al registre, i el sistema diu on ha quedat el despertar** (0.189.149, l'amo: *«Vull que quan una
-// app afegeixi, tregui o rebi una alarma surti al log»*, *«quan es programa una alarma també ho vull veure i a quin
-// dispositiu s'envia o quin métode (si es un comptador intern o un RTC...)»* i *«Vull que el sistema mostri la llista
-// d'alarmes que te i quina es la mes propera»*). Four lines and the order matters: the app adds, the queue says what it has
+// **The queue of the alarms goes to the log, and the system says where the wake-up has ended up** (0.189.149, the owner: *«I want that when an
+// app adds, removes or receives an alarm it comes out in the log»*, *«when an alarm is programmed I also want to see it and to which
+// device it is sent or which method (if it is an internal counter or an RTC...)»* and *«I want the system to show the list
+// of alarms that it has and which is the closest one»*). Four lines and the order matters: the app adds, the queue says what it has
 // with the nearest first, the kernel says which device keeps the deadline, the alarm fires and says so —which is the line
-// that did not exist for the commonest case, an app that is in front with its hook—, i l'app el treu (docs/30, docs/60).
+// that did not exist for the commonest case, an app that is in front with its hook—, and the app removes it (docs/30, docs/60).
 void test_the_queue_of_alarms_is_said_in_the_log(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -3122,12 +3409,12 @@ void test_the_queue_of_alarms_is_said_in_the_log(void) {
                             "console.print('noisy gone ' .. tostring(alarm.cancel(two)))\n"
                             "console.print('noisy done')\n"));
 
-  // **La captura és la de `pump_captured`** (0.189.157): un `capture_begin` davant d'un `pump_captured` deixa el capture
-  // tancat pel mateix pump i el `capture_end` que el segueix llegeix una pàgina que ningú ha escrit. El que cal és el mirall
-  // del registre a la consola, que és el que fa que les línies de la cua arribin al fitxer que es llegeix (docs/80).
+  // **The capture is the one of `pump_captured`** (0.189.157): a `capture_begin` before a `pump_captured` leaves the capture
+  // closed by the same pump and the `capture_end` that follows reads a page nobody has written. What is needed is the mirror
+  // of the log to the console, which is what makes the lines of the queue reach the file that is read (docs/80).
   kernel::log_echo(true);
   pump_captured(900, g_out, sizeof(g_out), "run noisy");
-  // **El que l'app demana, i amb quanta cua es queda**: the line names the app and the id, counts the queue and puts the
+  // **What the app asks for, and with how much queue it stays**: the line names the app and the id, counts the queue and puts the
   // nearest one by name, which is the question a person has when something goes off (docs/60).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "noisy adds #"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the nearest is #"), g_out);
@@ -3136,10 +3423,10 @@ void test_the_queue_of_alarms_is_said_in_the_log(void) {
   const bool chip = hal::platform().clock() != nullptr &&
                     strcmp(hal::platform().clock()->wake_keeper(), "chip") == 0;
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, chip ? "armed on the clock chip" : "armed on the RTC timer of the SoC"), g_out);
-  // **I quan sona**: the id, whose it is, how late, and how much is left in the queue.
+  // **And when it rings**: the id, whose it is, how late, and how much is left in the queue.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fired for noisy"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "left in the queue"), g_out);
-  // **I quan la treu**: the cancel writes the queue again and there is nothing left in it.
+  // **And when it removes it**: the cancel writes the queue again and there is nothing left in it.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "noisy cancels #"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the queue is empty"), g_out);
   // The three of the app happened, which is what says the lines are not the whole of it.
@@ -3153,7 +3440,7 @@ void test_the_queue_of_alarms_is_said_in_the_log(void) {
   storage->remove("/apps/noisy");
 }
 
-// **`alarm` al prompt: la cua sencera i el dispositiu que la guarda** (0.189.149). The name was in the list of `help` and it
+// **`alarm` at the prompt: the whole queue and the device that keeps it** (0.189.149). The name was in the list of `help` and it
 // had no body —a person who typed it was answered by nothing— so this is the command and the case that says it exists:
 // an empty queue, then a queue of two with the nearest first, and the `wake:` line that only the prompt can give because
 // it is the clock of the board and not the queue (docs/30, docs/50, docs/60).
@@ -3179,14 +3466,14 @@ void test_the_prompt_shows_the_queue_of_alarms(void) {
 
   TEST_ASSERT_TRUE(run_captured("alarm", g_out, sizeof(g_out)));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "alarms: 2 of 8"), g_out);
-  // **La més propera al davant**: the queue is ordered and the command prints it in that order, which is the whole point of
+  // **The closest one in front**: the queue is ordered and the command prints it in that order, which is the whole point of
   // the order (docs/60).
   const char* first = strstr(g_out, "in 60 s");
   const char* second = strstr(g_out, "in 120 s");
   TEST_ASSERT_NOT_NULL_MESSAGE(first, g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(second, g_out);
   TEST_ASSERT_TRUE_MESSAGE(first < second, g_out);
-  // **I on és el despertar**, que és la meitat de la pregunta que la cua no pot contestar de si mateixa.
+  // **And where the wake-up is**, which is the half of the question that the queue cannot answer by itself.
   const bool chip = hal::platform().clock() != nullptr &&
                     strcmp(hal::platform().clock()->wake_keeper(), "chip") == 0;
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, chip ? "wake: the clock chip" : "wake: the RTC timer of the SoC"), g_out);
@@ -3292,18 +3579,18 @@ void test_an_alarm_for_an_app_that_is_not_loaded_runs_in_a_window(void) {
   storage->remove("/apps/inback");
 }
 
-// **La pàgina del davant s'aparta per la finestra i torna com la va deixar** (0.189.175, l'amo: *«la gràcia de les alarmes és
-// avisar a les apps quan toca»*). Amb un sol intèrpret una finestra no es pot obrir a sobre d'una pàgina, i la placa d'aquest
-// sistema en té una sempre que `cfg home` nomena una app —el llançador—: o sigui que l'alarma d'una app de segon pla venia,
-// la seva feina no es feia, i el registre deia `app gone or no on_alarm` d'una app que era al disc (el de l'amo, 18/11). La
-// pàgina es tanca amb els seus comiats, la finestra corre amb el vidre buit, i la pàgina torna amb `restore` o sigui amb el
-// `state` que havia desat (docs/30, docs/60).
+// **The page in front is put aside by the window and comes back as it was left** (0.189.175, the owner: *«the beauty of the alarms is
+// warning the apps when it is time»*). With a single interpreter a window cannot open on top of a page, and the board of this
+// system has one whenever `cfg home` names an app —the launcher—: so the alarm of a background app came,
+// its job was not done, and the log said `app gone or no on_alarm` of an app that was on the disk (the owner's, 18/11). The
+// page closes with its goodbyes, the window runs with the glass empty, and the page comes back with `restore` that is with the
+// `state` that it had saved (docs/30, docs/60).
 void test_a_window_moves_the_page_in_front_aside_and_brings_it_back(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  // La pàgina del davant: una app que deixa la seva forma al `state` quan es tanca, que és el que distingeix una pàgina que
-  // ha tornat d'una que comença de zero. **I la que es va obrir amb un fitxer diu quin és a cada arrencada** (0.200.45).
+  // The page in front: an app that leaves its shape in the `state` when it closes, which is what distinguishes a page that
+  // has come back from one that starts from zero. **And the one that was opened with a file says which one it is on every boot** (0.200.45).
   TEST_ASSERT_TRUE(add_app(storage, "holder",
                            "{\"title\":\"Holder\",\"version\":\"0.1.0\","
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
@@ -3331,7 +3618,7 @@ void test_a_window_moves_the_page_in_front_aside_and_brings_it_back(void) {
                            "sys.delay(5000):await()\n"));
 
   pump_captured(40, g_out, sizeof(g_out), "run holder /res/note.txt");
-  // **La porta dona el commutador del manifest**, que és el que l'app espera quan el sistema li obre un fitxer per algú.
+  // **The door gives the switch of the manifest**, which is what the app expects when the system opens a file for somebody.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "holder up at /res/note.txt flags -ro"), g_out);
   TEST_ASSERT_TRUE(kernel::app_running());
   TEST_ASSERT_EQUAL_STRING("holder", kernel::shell::app_id());
@@ -3347,9 +3634,9 @@ void test_a_window_moves_the_page_in_front_aside_and_brings_it_back(void) {
 
   pump_captured(600, g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "window ring fg false"), g_out);
-  // **I la pàgina ha tornat amb el que havia desat**, no de zero — i **amb el fitxer que tenia obert**, que és el que fa que el
-  // lector torni al seu llibre i no al prestatge (0.200.45). **I sense els commutadors del manifest**: un retorn no és el
-  // sistema obrint un fitxer per algú, o sigui que l'editor no ha de tornar de només lectura.
+  // **And the page has come back with what it had saved**, not from zero — and **with the file it had open**, which is what makes the
+  // reader come back to its book and not to the shelf (0.200.45). **And without the switches of the manifest**: a return is not the
+  // system opening a file for somebody, so the editor does not have to come back read-only.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "holder back at /res/note.txt flags no flags"), g_out);
   TEST_ASSERT_TRUE(kernel::app_running());
   TEST_ASSERT_EQUAL_STRING("holder", kernel::shell::app_id());
@@ -3688,8 +3975,8 @@ void test_an_app_writes_inside_its_own_ground(void) {
 // **A save is there for the run after it** (0.186.0): the 2048 keeps its board in `fs.data('game.txt')` —the ground of
 // the app, `/data/2048` on the disk a person can write— and asks for it every time it starts, and what makes that a save
 // and not a page of memory is that **the run that comes later finds it**. The case runs one app twice: «no save» the
-// first time and the file it wrote the second, which is the whole of what «el joc ha de guardar la partida al seu
-// directori de dades d'aplicació» asks (docs/30, docs/40, docs/70).
+// first time and the file it wrote the second, which is the whole of what «the game has to save the game in its
+// application data directory» asks (docs/30, docs/40, docs/70).
 void test_a_save_is_there_for_the_run_after_it(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -4167,8 +4454,8 @@ void test_the_door_of_the_apps_puts_the_card_and_the_flash_together(void) {
   storage->remove("/apps/both");
 }
 
-// **`/fonts` is the two disks and the app in one directory** (0.174.1, the owner: *«/fonts ha de ser com /apps ha de
-// juntar /littlefs/fonts i /sd/fonts. En cas de el que veu l'app també suma el seu /apps/<id>/fonts»*). The flash's
+// **`/fonts` is the two disks and the app in one directory** (0.174.1, the owner: *«/fonts has to be like /apps has to
+// join /littlefs/fonts and /sd/fonts. In the case of what the app sees it also adds its /apps/<id>/fonts»*). The flash's
 // `res/fonts/` —the system's faces, where `ui::boot` looks for them— and the card's `fonts/` are listed together, a name
 // the flash also has is presented from the card with the `*` mark of `/apps`, and a path of the door reads the copy its
 // name says. **The app's own folder is not in the shell's door**: it is the app's, and a person listing `/fonts` from the
@@ -4963,8 +5250,8 @@ void test_a_long_loop_gives_the_turn_back(void) {
   storage->remove("/apps/spinner");
 }
 
-// **A turn does not sleep past the hand** (0.179.21, the owner: *«hi ha algun tipus de delay al torn? per esperar dades
-// serie o llegir tecles? El sistema ha de ser més responsiu. Tot triga massa en reaccionar»*). The keys and the glass are
+// **A turn does not sleep past the hand** (0.179.21, the owner: *«is there any kind of delay in the turn? to wait for serial
+// data or read keys? The system has to be more responsive. Everything takes too long to react»*). The keys and the glass are
 // read **in the turn** and neither of them pushes an event into the queue, so the wait of the queue is exactly what a
 // press has to wait for. It was a second at the prompt and, with an app awaiting a promise, **the deadline of that
 // promise**: `button.wait()` is twenty seconds by default and `net.connect` is eight, which was a page that does not feel
@@ -5234,16 +5521,16 @@ void test_the_wifi_command_adds_and_forgets_a_network(void) {
 
   pump_captured(20, g_out, sizeof(g_out), "wifi");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "network: casa"), g_out);
-  // **I el que tanca la ràdio és la clau del panell i no una finestra de quietud** (1.0.16): with the key open the radio is the
-  // person's and a job that ends does not close it; amb la clau tancada se'n va. El marge de 0.197 queda per a una ràdio que una
-  // feina va aixecar tota sola, que avui no existeix (docs/30, docs/75).
+  // **And what closes the radio is the key of the panel and not a quiet window** (1.0.16): with the key open the radio is the
+  // person's and a job that ends does not close it; with the key closed it goes. The margin of 0.197 remains for a radio that a
+  // job raised all on its own, which today does not exist (docs/30, docs/75).
   pump_captured(20, g_out, sizeof(g_out), "cfg wifi off");
   pump_captured(250, g_out, sizeof(g_out));
   pump_captured(20, g_out, sizeof(g_out), "wifi");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "state: off"), g_out);
 
-  // **I la llista es buida amb la clau oberta**: `wifi forget` és una feina de la ràdio —esborra també la còpia del driver— i amb la
-  // clau tancada es refusa com qualsevol altra (1.0.16, docs/30).
+  // **And the list is emptied with the key open**: `wifi forget` is a job of the radio —it also erases the copy of the driver— and with the
+  // key closed it is refused like any other (1.0.16, docs/30).
   open_the_wifi_key();
   pump_captured(20, g_out, sizeof(g_out), "wifi forget");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "network: none"), g_out);
@@ -5372,9 +5659,9 @@ void test_a_scan_with_the_key_of_the_panel_closed_never_raises_the_radio(void) {
   opts.scan_count = 1;
   emu::set_options(opts);
 
-  // **La clau tancada no aixeca res**: the scan is refused with the name of the key i la ràdio es queda baixa, que és el que una
-  // persona ha dit en tancar-la al panell (docs/30, docs/50). La clau és una paraula desada i pot venir oberta d'un cas abans,
-  // o sigui que aquest el tanca i no ho suposa.
+  // **The closed key does not raise anything**: the scan is refused with the name of the key and the radio stays low, which is what a
+  // person has said on closing it in the panel (docs/30, docs/50). The key is a saved word and can come open from a case before,
+  // so this one closes it and does not assume it.
   pump_captured(20, g_out, sizeof(g_out), "cfg wifi off");
   TEST_ASSERT_FALSE(kernel::cfg::wifi_on());
   pump_captured(300, g_out, sizeof(g_out), "wifi scan");
@@ -5406,7 +5693,7 @@ void test_ntp_sets_the_clock(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "time: "), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "time: 0 "), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::shell::native_running(), "the command never ended");
-  // **I l'hora que dona el servidor és l'aquesta màquina** (0.189.142): the fake radio answered the fixed epoch `1700000000` —the
+  // **And the time the server gives is this machine's** (0.189.142): the fake radio answered the fixed epoch `1700000000` —the
   // fourteenth of November of 2023, the anchor of the paper project— and the owner pressed Sync in the page of the time zone and
   // read *«tz: synced 2023-11-14 22:13»* with his own hour in 2026. A server that answers a date nobody has is worse than one
   // that refuses, and `--now` is the option that pins it for a run that says what day it is (docs/85).
@@ -5981,7 +6268,7 @@ void test_ui_focus_puts_the_dial_where_the_app_says(void) {
   storage->remove("/apps/focuser");
 }
 
-// **Una pàgina llarga respon a l'últim dels seus controls** (0.189.10): the list of stops that a finger walks used to be
+// **A long page answers to the last of its controls** (0.189.10): the list of stops that a finger walks used to be
 // **one entry per slot of the table of canvases, asked and given back on every event** —`2 849 × 32 B = 91 168 B`—, and
 // when the memory could not give it the list stayed at zero and the page answered nothing at all: the launcher's twelve
 // cells were walked, none of them became a stop, and a tap opened nothing (found on the emulator, 14/11). It is
@@ -7105,9 +7392,9 @@ void test_a_page_on_a_radio_that_is_still_up(void) {
 // (docs/30, docs/50).
 void test_the_power_command_says_what_the_board_can_do(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La placa d'aquest cas és la que dorm** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
+  // **The board of this case is the one that sleeps** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
   // says, `board::sleeps()`— and this case is about the machinery of a sleep (l'hora, el motiu del despertar, el desament de la
-  // pàgina), o sigui que es prova amb la placa que sí que en fa, que és el Paper (docs/50, docs/60, docs/85).
+  // page), so it is tested with the board that does do it, which is the Paper (docs/50, docs/60, docs/85).
   use_board("m5stack-paper");
   pump_captured(20, g_out, sizeof(g_out), "power");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sleep: light deep"), g_out);
@@ -7121,8 +7408,8 @@ void test_the_power_command_says_what_the_board_can_do(void) {
 // the band and not the policy (docs/30, docs/50).
 void test_the_led_command_paints_and_gives_it_back(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **Aquest cas és el del sostre del Matrix** (0.192.35): the case says «this board stops at 20» and 20 is the ceiling of that
-  // panel —the strip of an ATOM lets 255 through—, o sigui que la placa del cas és la que té el sostre baix (docs/30, docs/85).
+  // **This case is the one of the ceiling of the Matrix** (0.192.35): the case says «this board stops at 20» and 20 is the ceiling of that
+  // panel —the strip of an ATOM lets 255 through—, so the board of the case is the one that has the low ceiling (docs/30, docs/85).
   use_board("m5stack-atom-matrix");
   const uint32_t before = emu::led_frames();
 
@@ -7192,8 +7479,8 @@ void test_the_light_goes_off_when_its_app_goes(void) {
   pump_captured(60, g_out, sizeof(g_out), "run stuck");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "stuck with the light"), g_out);
   pump_captured(20, g_out, sizeof(g_out));
-  // **El sostre és el de la placa** (0.192.35): the app asks for 255 and what reaches the light is the board's ceiling —twenty on the
-  // Matrix's panel and 255 on a strip—, i el cas hi tenia el vint del Matrix escrit a mà i corria en un ATOM (docs/30, docs/85).
+  // **The ceiling is the board's** (0.192.35): the app asks for 255 and what reaches the light is the board's ceiling —twenty on the
+  // Matrix's panel and 255 on a strip—, and the case had the twenty of the Matrix written by hand and ran on an ATOM (docs/30, docs/85).
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(emu::model().led_max), emu::led_red());
 
   capture_begin();
@@ -7444,9 +7731,9 @@ void test_the_lua_command_opens_the_interpreter(void) {
   pump_captured(20, nullptr, 0);
   TEST_ASSERT_EQUAL_UINT8(0, emu::led_red());
   TEST_ASSERT_EQUAL_UINT8(0, emu::led_green());
-  // **El sostre és el de la placa i no el d'una altra** (0.192.35, i aquest cas va quedar-se amb el vint del Matrix): el panell
-  // del Matrix acota a vint i la tira d'un ATOM deixa passar el 255, o sigui que el que es mira aquí és que la llum **no passi del
-  // sostre que la placa declara**, no un número escrit a mà. El que va fer caure aquesta línia era el vint del Matrix en un ATOM
+  // **The ceiling is the board's and not another one's** (0.192.35, and this case was left with the twenty of the Matrix): the panel
+  // of the Matrix caps at twenty and the strip of an ATOM lets the 255 through, so what is looked at here is that the light **does not
+  // go past the ceiling the board declares**, not a number written by hand. What sank this line was the twenty of the Matrix on an ATOM
   // (docs/30, docs/50, docs/85).
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(emu::model().led_max), emu::led_blue());
 
@@ -7505,7 +7792,7 @@ void test_an_app_for_another_board_is_listed_and_refused(void) {
   storage->remove("/apps/elsewhere");
 }
 
-// **Una app que demana una taula que aquesta banda no pot fer no és una app d'aquí** (1.0.0): the source of sound is
+// **An app that asks for a table this board cannot do is not an app from here** (1.0.0): the source of sound is
 // `nullptr` on a board without one, so an app that says `a2dp` in its manifest cannot run —and it is not listed, because there
 // is nothing a person could do about it on this disk—. It is not the same answer as an app of another board, which stays in
 // the listing with its warning (docs/40, docs/30).
@@ -7519,14 +7806,14 @@ void test_an_app_that_asks_for_a_table_this_build_cannot_make_is_not_listed(void
                            "\"permissions\":[\"a2dp\",\"console\",\"sys\"]}",
                            "console.print('loud here')\n"));
 
-  // **Surt a la llista amb el seu senyal** (1.0.5, l'amo: *«La comanda apps ha de mostrar totes les apps, però senyalant les no
-  // compatibles»*): the app is on the disk of a person and hiding it was leaving no trace of where it was; el que diu la línia és
-  // què li falta, i la frase sencera és a `apps info` (docs/40).
+  // **It comes out in the list with its signal** (1.0.5, the owner: *«The apps command has to show every app, but flagging the non-
+  // compatible ones»*): the app is on the disk of a person and hiding it was leaving no trace of where it was; what the line says is
+  // what it is missing, and the whole sentence is in `apps info` (docs/40).
   pump_captured(20, g_out, sizeof(g_out), "apps");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "loud"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[needs a2dp]"), g_out);
 
-  // **I el `run` diu quina taula li falta**, que és l'única cosa que una persona pot llegir d'aquest no.
+  // **And the `run` says which table it is missing**, which is the only thing a person can read out of this no.
   capture_begin();
   const bool refused = kernel::execute("run loud");
   pump_turns(20);
@@ -7541,7 +7828,7 @@ void test_an_app_that_asks_for_a_table_this_build_cannot_make_is_not_listed(void
   storage->remove("/apps/loud");
 }
 
-// **La màquina es fa amb les taules que el manifest diu i cap més** (1.0.0): an app that asks for `console` alone finds a
+// **The machine is made with the tables the manifest says and no more** (1.0.0): an app that asks for `console` alone finds a
 // `nil` where `sys` and `ui` used to be —the whole point of the list is that the table is not built, not that it refuses a
 // call— and the `console` it did ask for is there (docs/30, docs/40).
 void test_a_machine_has_the_tables_the_app_asked_for_and_no_others(void) {
@@ -7617,16 +7904,16 @@ void test_the_emulator_is_the_board_it_was_told_to_be(void) {
   storage->remove("/apps/panelish");
 }
 
-// **La placa amb càmera, vista per una app** (1.0.20): the emulator is told to be the M5Stack TimerCamera-F and what a page
-// finds is the contract of that board —`sys.board` answers its name, `sys.emulator` is still true, i el que la placa té i no té
-// és el que diu `sys.caps()`: cap vidre, cap dit, cap tecla i cap targeta; un llum, una cel·la i el rellotge del xip—. I el que
-// se'n segueix: una app escrita per a aquesta placa hi corre, i una pàgina que demana el vidre es refusa **abans de fer cap VM**
-// amb la peça que li falta (docs/40, docs/50, docs/85).
+// **The board with a camera, seen by an app** (1.0.20): the emulator is told to be the M5Stack TimerCamera-F and what a page
+// finds is the contract of that board —`sys.board` answers its name, `sys.emulator` is still true, and what the board has and
+// has not is what `sys.caps()` says: no glass, no finger, no key and no card; a light, a cell and the clock of the chip—. And what
+// follows from it: an app written for this board runs there, and a page that asks for the glass is refused **before making any VM**
+// with the piece it is missing (docs/40, docs/50, docs/85).
 void test_the_camera_board_answers_as_one_and_refuses_a_page_that_needs_a_glass(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La cel·la d'aquesta placa, posada per aquest cas** (1.1.23): the emulator says a board has a battery when there is
-  // a cell to read —the rule of `hal_emulator::caps` and of the board's own `esp32_battery`— i un run de proves no en té
-  // cap fins que algú la hi dona, o sigui que `battery` era fals i aquesta línia deia `true` d'una placa sense pila
+  // **The cell of this board, put there by this case** (1.1.23): the emulator says a board has a battery when there is
+  // a cell to read —the rule of `hal_emulator::caps` and of the board's own `esp32_battery`— and a test run has
+  // none until someone gives it one, so `battery` was false and this line said `true` of a board with no battery
   // (docs/50, docs/85).
   emu::Options cell = emu::options();
   cell.battery_mv = 3700;
@@ -7649,15 +7936,15 @@ void test_the_camera_board_answers_as_one_and_refuses_a_page_that_needs_a_glass(
                            "\"needs\":[\"display\"]}",
                            "console.print('a page')\n"));
 
-  // **La placa que és, dita per ella mateixa**: el nom del model i, a sota, el maquinari que té i el que no.
+  // **The board it is, said by itself**: the name of the model and, below it, the hardware it has and what it has not.
   pump_captured(60, g_out, sizeof(g_out), "run camapp");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "board m5-timer-camera-f emulator true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "display false touch false input false sd false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "led true battery true rtc true"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");
 
-  // **I el que demana el vidre no hi arrenca**: la resposta és la frase de la peça que falta, i és la de la porta del `run`
-  // —la mateixa que la llista i la botiga— o sigui que la pàgina no existeix i no hi ha cap VM (docs/40, docs/50).
+  // **And what asks for the glass does not start there**: the answer is the sentence of the piece it misses, and it is the door of the `run`
+  // —the same as the list and the store— so the page does not exist and there is no VM (docs/40, docs/50).
   capture_begin();
   const bool refused = kernel::execute("run pageonly");
   pump_turns(20);
@@ -7672,14 +7959,14 @@ void test_the_camera_board_answers_as_one_and_refuses_a_page_that_needs_a_glass(
   storage->remove("/apps/pageonly/app.lua");
   storage->remove("/apps/pageonly/manifest.json");
   storage->remove("/apps/pageonly");
-  // **I la suite torna a la placa amb què va néixer**, que és l'ATOM del model per defecte: un cas que deixa l'emulador essent
-  // una altra placa és un cas que fa fallar el següent per un motiu que no és el seu (docs/85).
+  // **And the suite goes back to the board it was born with**, which is the ATOM of the default model: a case that leaves the emulator as
+  // another board is a case that makes the next one fail for a reason that is not its own (docs/85).
   use_board("m5stack-atom");
 }
 
-// **La càmera, el servei web i l'anunci, dits per la placa mateixa** (1.1.0, docs/47): la placa de la càmera té la taula
-// `camera` i el sensor que el model diu, i l'ATOM no en té cap. Una placa que digués que sí en una banda sense el sensor seria
-// una app que arrenca i peta en un nil (docs/30, docs/50).
+// **The camera, the web service and the announcement, said by the board itself** (1.1.0, docs/47): the camera board has the table
+// `camera` and the sensor the model says, and the ATOM has none. A board that said yes on a board without the sensor would be
+// an app that starts and crashes on a nil (docs/30, docs/50).
 void test_the_camera_board_has_a_camera_and_an_atom_has_not(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5-timer-camera-f");
@@ -7699,13 +7986,13 @@ void test_the_camera_board_has_a_camera_and_an_atom_has_not(void) {
   pump_captured(60, g_out, sizeof(g_out), "run camcaps");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "camera true web true mdns true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sensor OV3660"), g_out);
-  // **El nom és el de la placa** i no el d'un build que no en sap res: a l'emulador és un `lunokOS-XXXX` estable (docs/47, docs/85).
+  // **The name is the board's** and not a build's that knows nothing of it: in the emulator it is a stable `lunokOS-XXXX` (docs/47, docs/85).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "name lunokOS-"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app never ended");
 
-  // **I a l'ATOM no hi és**: la mateixa app no arrenca, i el motiu és la taula que falta i no una taula buida (docs/40).
-  // **L'app ha de nomenar l'ATOM per arribar a aquesta resposta** (1.1.23): `run` diu primer el que diu el manifest —«runs
-  // on m5-timer-camera-f and this board is m5stack-atom»— i el que aquí es prova és la segona porta, la del permís.
+  // **And on the ATOM it is not there**: the same app does not start, and the reason is the missing table and not an empty table (docs/40).
+  // **The app has to name the ATOM to reach this answer** (1.1.23): `run` says first what the manifest says —«runs
+  // on m5-timer-camera-f and this board is m5stack-atom»— and what is tested here is the second door, the one of the permission.
   use_board("m5stack-atom");
   capture_begin();
   TEST_ASSERT_FALSE(kernel::execute("run camcaps"));
@@ -7720,9 +8007,9 @@ void test_the_camera_board_has_a_camera_and_an_atom_has_not(void) {
   use_board("m5stack-atom");
 }
 
-// **La clau d'una càmera: trenta-dos bytes que han de viatjar en una URL** (1.1.0, docs/47): base64url i sense `=`, que són
-// quaranta-tres caràcters de `[A-Za-z0-9_-]` —el `+` i el `/` del base64 normal es trenquen a una query— i que es desfan sense
-// pèrdua. És el que fa que `?key=…` sigui una cosa que es pot enganxar i no una que s'ha de tornar a escriure (docs/30, docs/47).
+// **The key of a camera: thirty-two bytes that have to travel in a URL** (1.1.0, docs/47): base64url and with no `=`, which are
+// forty-three characters of `[A-Za-z0-9_-]` —the `+` and the `/` of normal base64 break in a query— and which undo without
+// loss. It is what makes `?key=…` something that can be pasted and not something that has to be written again (docs/30, docs/47).
 void test_a_key_of_thirty_two_bytes_is_forty_three_characters_of_url(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -7745,9 +8032,9 @@ void test_a_key_of_thirty_two_bytes_is_forty_three_characters_of_url(void) {
   storage->remove("/apps/keytest");
 }
 
-// **L'anunci diu que és una càmera i no diu mai la clau** (1.1.0, docs/47): el que viatja en un TXT el llegeix qualsevol de la
-// xarxa, o sigui que una clau anunciada és una clau que ja no protegeix res. El refusen les dues portes —la del nucli i la del
-// HAL— i aquí es prova la del nucli, que és la que una app pot cridar (docs/30, docs/47).
+// **The announcement says it is a camera and never says the key** (1.1.0, docs/47): what travels in a TXT is read by anyone on the
+// network, so a key that is announced is a key that protects nothing any more. Both doors refuse it —the one of the kernel and the
+// one of the HAL— and here the one of the kernel is tested, which is the one an app can call (docs/30, docs/47).
 void test_the_announcement_says_camera_and_never_the_key(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5-timer-camera-f");
@@ -7776,14 +8063,14 @@ void test_the_announcement_says_camera_and_never_the_key(void) {
   use_board("m5stack-atom");
 }
 
-// **El servidor s'obre, diu on és i es tanca** (1.1.0, docs/47): l'emulador escolta en un socket de debò a 127.0.0.1, i el que
-// això prova és el que la placa fa passant pel mateix camí —la clau per paràmetre, el port, el «sí» i el «no» del commutador—.
-// Una petició de debò (clau bona → JPEG, clau dolenta → 401) es fa amb `curl` a la recepta de docs/47 §9: aquí el que no es pot
-// fer és esperar una connexió sense aturar el torn del nucli.
+// **The server opens, says where it is and closes** (1.1.0, docs/47): the emulator listens on a real socket at 127.0.0.1, and what
+// this tests is what the board does going through the same path —the key as a parameter, the port, the «yes» and the «no» of the switch—.
+// A real request (good key → JPEG, bad key → 401) is done with `curl` in the recipe of docs/47 §9: here what cannot
+// be done is waiting for a connection without stopping the turn of the kernel.
 void test_the_web_server_opens_says_where_and_closes(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5-timer-camera-f");
-  // **El port de la prova és seu i no el de la casa** (1.1.25): the emulated board listens on the `--web-port` of its options, which
+  // **The port of the test is its own and not the house's** (1.1.25): the emulated board listens on the `--web-port` of its options, which
   // is 8080 by default, and **a machine with something on 8080** —a backup, a proxy, a sync— makes the bind fail and this case go
   // red while the code is fine (measured on the owner's machine, 9/12: syncthing holds 127.0.0.1:8080). A case that needs a host
   // port asks for one nobody uses, and says which one it is (docs/47, docs/80, docs/85).
@@ -7809,9 +8096,9 @@ void test_the_web_server_opens_says_where_and_closes(void) {
   pump_captured(120, g_out, sizeof(g_out), "run webtest");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "before false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "start true nil"), g_out);
-  // **El port que el servidor diu és el que ha obert, i la clau que guarda és la de l'app** (quaranta-tres caràcters). A la placa
-  // el port és el 443 que demana l'app; a l'emulador és el seu `--web-port` (8080), perquè el 443 és un port privilegiat del host
-  // i el model no fa TLS (docs/47, docs/85): el que es prova és que el número que contesta és el que escolta i que la clau és
+  // **The port the server says is the one it has opened, and the key it keeps is the app's** (forty-three characters). On the board
+  // the port is the 443 the app asks for; in the emulator it is its `--web-port` (8080), because 443 is a privileged port of the host
+  // and the model does no TLS (docs/47, docs/85): what is tested is that the number it answers is the one it listens on and that the key is
   // la de la URL, no un 443 escrit al test.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "keys 43"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "port 8791"), g_out);
@@ -7824,10 +8111,10 @@ void test_the_web_server_opens_says_where_and_closes(void) {
   use_board("m5stack-atom");
 }
 
-// **El port sèrie cedit per una app, i tornat quan l'app s'acaba** (0.189.20): una app que parla amb el que hi ha a l'altre
-// costat del cable demana el port i el sistema calla —ni prompt, ni eco del registre, ni taula de `stats`— mentres les
-// paraules de l'app hi segueixen anant, perquè és ella qui el té. Quan s'acaba el dóna, com fa el llum del M5Atom: un port
-// cedit a una app que no hi és és un port que una persona no pot recuperar (docs/30, docs/50).
+// **The serial port lent to an app, and given back when the app ends** (0.189.20): an app that talks with what is on the other
+// side of the cable asks for the port and the system goes quiet —no prompt, no echo of the log, no table of `stats`— while the
+// words of the app keep going there, because it is the one that has it. When it ends it gives it back, as the M5Atom light does: a port
+// lent to an app that is not there is a port a person cannot get back (docs/30, docs/50).
 void test_the_serial_port_is_ceded_by_an_app_and_comes_back_when_it_ends(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -7843,16 +8130,16 @@ void test_the_serial_port_is_ceded_by_an_app_and_comes_back_when_it_ends(void) {
 
   TEST_ASSERT_FALSE(kernel::serial::claimed());
   pump_captured(600, g_out, sizeof(g_out), "run talker");
-  // **L'app té el port** i el seu nom és el que queda dit.
+  // **The app has the port** and its name is the one that has been said.
   TEST_ASSERT_TRUE_MESSAGE(kernel::serial::claimed(), g_out);
   TEST_ASSERT_EQUAL_STRING("talker", kernel::serial::owner());
-  // **La consola del sistema no hi és i el port físic sí**: és el que fa que el silenci sigui una línia i no una còpia.
+  // **The console of the system is not there and the physical port is**: it is what makes the silence one line and not a copy.
   TEST_ASSERT_NULL(kernel::serial::console());
   TEST_ASSERT_NOT_NULL(pal::system().console());
-  // **I les paraules de l'app hi són**, que és el que vol dir «la té ella».
+  // **And the words of the app are there**, which is what «it has it» means.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the wire is mine"), g_out);
 
-  // **En tancar-se, com el llum.**
+  // **When it closes, like the light.**
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
   TEST_ASSERT_FALSE(kernel::serial::claimed());
@@ -7864,11 +8151,11 @@ void test_the_serial_port_is_ceded_by_an_app_and_comes_back_when_it_ends(void) {
   storage->remove("/apps/talker");
 }
 
-// **El teclat del cable: el que es tecleja al port va a la caixa amb el focus** (0.189.21, l'amo: *«Afegir teclat alternatiu
-// als dos que ja tenim: \"USBSerial\" … Tot el que es tecleja al port serie es passa al control amb focus»*). Amb `cfg
-// keyboard serial` no hi ha cap banda al vidre (`height` és zero), el port queda reclamat mientras la caixa el té, i els
-// bytes que arriben pel port entren a la caixa per la mateixa porta que fa servir la banda —o sigui que `on_change` els veu
-// i el prompt no en veu cap—. Quan la caixa el deixa anar, el port torna al sistema (docs/30, docs/50, docs/90).
+// **The keyboard of the cable: what is typed on the port goes to the focused box** (0.189.21, the owner: *«Add an alternative keyboard
+// to the two we already have: \"USBSerial\" … Everything typed on the serial port goes to the control with the focus»*). With `cfg
+// keyboard serial` there is no band on the glass (`height` is zero), the port is claimed while the box has it, and the
+// bytes that arrive on the port go into the box through the same door the band uses —so `on_change` sees them
+// and the prompt sees none—. When the box lets it go, the port goes back to the system (docs/30, docs/50, docs/90).
 void test_the_serial_keyboard_types_in_the_box_with_the_focus(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -7891,7 +8178,7 @@ void test_the_serial_keyboard_types_in_the_box_with_the_focus(void) {
                            "console.print('shown ' .. tostring(kb:show('alpha')) .. ' height ' .. tostring(kb:height()))\n"
                            "while true do sys.delay(20):await() end\n"));
 
-  // **El teclat és el del cable** i el que aixeca la caixa no deixa res al vidre.
+  // **The keyboard is the one of the cable** and what raises the box leaves nothing on the glass.
   pump_captured(20, g_out, sizeof(g_out), "cfg keyboard serial");
   TEST_ASSERT_TRUE_MESSAGE(kernel::serial::claimed() == false, g_out);
   pump_captured(900, g_out, sizeof(g_out), "run typist");
@@ -7900,16 +8187,16 @@ void test_the_serial_keyboard_types_in_the_box_with_the_focus(void) {
   TEST_ASSERT_EQUAL_STRING("typist", kernel::serial::owner());
   TEST_ASSERT_NULL(kernel::serial::console());
 
-  // **El que arriba pel port és de la caixa**: dues lletres i el seu `on_change`.
+  // **What arrives on the port is the box's**: two letters and their `on_change`.
   capture_begin();
   kernel::shell::feed("hi", 2);
   pump_turns(60);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "text hi"), g_out);
 
-  // **I el 13 d'una caixa d'una línia tanca l'edició, i el tros s'acaba allà** (1.1.43): aquesta app no té cap `on_enter`
-  // que es quedi la banda, o sigui que l'enter del cable acaba l'edició i el port torna al sistema; el que venia darrere en
-  // el mateix tros no és de cap caixa i no s'entrega en silenci a ningú (docs/30, docs/50, docs/90).
+  // **And the 13 of a one-line box closes the editing, and the piece ends there** (1.1.43): this app has no `on_enter`
+  // that keeps the band, so the enter of the cable ends the editing and the port goes back to the system; what came behind it in
+  // the same piece is of no box and is not handed silently to anyone (docs/30, docs/50, docs/90).
   capture_begin();
   kernel::shell::feed("!\rno", 4);
   pump_turns(60);
@@ -7918,7 +8205,7 @@ void test_the_serial_keyboard_types_in_the_box_with_the_focus(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "text hi!no"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::serial::claimed(), "the port stayed with a box that had ended its edition");
 
-  // **I en tancar-se l'app el port torna al sistema** (el teclat baixa amb la pàgina que el va aixecar).
+  // **And when the app closes the port goes back to the system** (the keyboard goes down with the page that raised it).
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
   TEST_ASSERT_FALSE(kernel::serial::claimed());
@@ -7936,13 +8223,13 @@ void test_the_serial_keyboard_types_in_the_box_with_the_focus(void) {
   kernel::boot(hal::platform());
 }
 
-// **La caché del llançador porta la versió, i una app que canvia de versió es torna a llegir** (0.189.22, l'amo: *«L'app
-// home_eink guarda l'id d'aplicació i la versió amb les dades de la sessió? … Si tens una app en una versió anterior has de
-// descartar l'entrada d'aquesta app del caché de la sessió \"apps\" per refrescar l'icona i el numero de versió»*). El bloc
-// desa `id`, títol, icona, slot, si el dibuix hi és i **la versió**; en tornar, cada app del bloc es pregunta al disc **una
-// per torn** i quan el número ha canviat la cel·la es torna a pintar amb l'icona de debò i el títol nou. I la llista de la
-// porta mana: una app que hi entra i una que en surt canvien el grid (docs/30, docs/40, docs/75).
-// **El nombre de cel·les que el launcher ha dit en últim lloc** (0.189.x): the disk of this suite carries every app of
+// **The launcher's cache carries the version, and an app that changes version is read again** (0.189.22, the owner: *«Does the
+// home_eink app keep the app id and the version with the session data? … If you have an app in a previous version you have to
+// drop this app's entry from the cache of the \"apps\" session to refresh the icon and the version number»*). The block
+// keeps `id`, title, icon, slot, whether the drawing is there and **the version**; on coming back, each app asks the disk **one
+// at a time** and when the number has changed the cell is painted again with the real icon and the new title. And the list of the
+// door rules: an app that comes in and one that goes out change the grid (docs/30, docs/40, docs/75).
+// **The number of cells the launcher has said last** (0.189.x): the disk of this suite carries every app of
 // `apps/`, so the grid of a case is not a number of its own and what a case can hold is how the number moves.
 static int cells_of(const char* said) {
   int cells = -1;
@@ -7959,10 +8246,10 @@ static int cells_of(const char* said) {
   return cells;
 }
 
-// **Una carpeta que ja hi és no és un error** (0.200.16): the disk of this suite carries every app of `apps/` —the launcher
+// **A folder that is already there is not an error** (0.200.16): the disk of this suite carries every app of `apps/` —the launcher
 // among them—, so a folder a case wants for itself may be there before the case and `mkdir` answers no for it. What the case
 // is asking for is the folder, and the three files it copies over it are what it really wants (docs/45, docs/80).
-// **On és el text del bloc del llançador** (0.190.279): the records are at the **end** of the block —the pictures keep the
+// **Where the text of the launcher's block is** (0.190.279): the records are at the **end** of the block —the pictures keep the
 // places they had so a list that grows does not make them cold— and the head says how many bytes they take in [4..5]. A case
 // that looks for an app's line from the eighth byte walks into the pictures, which are four bits a pixel and hold no words at
 // all; the empty space of a picture is 0xFF and that is what the dump of a failing case showed (docs/30, docs/75).
@@ -7990,9 +8277,9 @@ void test_the_launcher_refreshes_the_version_it_has_cached(void) {
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
-  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
-  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  // **The disk of the suite already carries the apps of the repository** (0.200.16): `home_eink` is the launcher of the system and its
+  // folder is there by default, and `mkdir` of a folder that is already there says no. What the case wants is that the three
+  // files of the repository are there, and it leaves them (docs/45, docs/80).
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
@@ -8012,32 +8299,32 @@ void test_the_launcher_refreshes_the_version_it_has_cached(void) {
                            "\"boards\":[\"m5stack-atom-matrix\"]}",
                            "console.print('elsewhere here')\n"));
 
-  // **La primera volta omple el bloc**, i el bloc diu la versió que ha llegit.
+  // **The first time fills the block**, and the block says the version it has read.
   pump_captured(1500, g_out, sizeof(g_out), "run home_eink");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: cache kept"), g_out);
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
-    // **El bloc del llançador pot fer trenta-dos quilobytes** (0.190.279): the records are at its end and the launcher asks for a
+    // **The block of the launcher can be thirty-two kilobytes** (0.190.279): the records are at its end and the launcher asks for a
   // bigger block when the list does not fit —32 768 is the biggest step it takes—, so a window of two thousand bytes holds the
   // pictures of the head and never the words, which is why the search of a name came back as 0xFF (docs/30, docs/75).
   static char block[131136];
-  // **El bloc del launcher té una capçalera de vuit bytes** (0.189.x): `HEC2`, la mida de la seva icona i tres de buit, i
-  // el text és del vuitè cap enllà —el nucli zeroa el bloc i el buit de la capçalera és el primer zero, o sigui que una
-  // cerca del bloc com a cadena s'atura a la capçalera i no arriba mai al text—.
+  // **The block of the launcher has a header of eight bytes** (0.189.x): `HEC2`, the size of its icon and three of empty, and
+  // the text is from the eighth byte on —the kernel zeroes the block and the empty of the header is the first zero, so a
+  // search of the block as a string stops at the header and never reaches the text—.
   const size_t kept_one = kernel::session::copy("home_eink", "apps", block, sizeof(block) - 1);
   block[kept_one] = '\0';
-  // **El bloc del llançador és `HEC3`** (0.200.16): the third layout of the block puts the size of the records in [4..5], the
+  // **The block of the launcher is `HEC3`** (0.200.16): the third layout of the block puts the size of the records in [4..5], the
   // side of a picture in [6] and how many pictures in [7], and the case read the mark of the second one (docs/30, docs/75).
   TEST_ASSERT_EQUAL_MEMORY_MESSAGE("HEC3", block, 4, "the block of the launcher does not carry its mark");
   const char* records_one = the_records_of(block, kept_one);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(records_one, "\t0.1.0\n"), records_one);
 
-  // **La segona, amb l'app en una altra versió i un altre títol**: es pregunta al disc i la cel·la es refà.
+  // **The second, with the app in another version and another title**: the disk is asked and the cell is made again.
   TEST_ASSERT_TRUE(write_text(storage, "/apps/alpha/manifest.json", kAlphaTwo));
   pump_captured(1500, g_out, sizeof(g_out), "run home_eink");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: cache warm"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: alpha is 0.2.0 (was 0.1.0), the picture is read again"), g_out);
-  // **I el bloc es torna a desar amb el número nou i el títol nou.**
+  // **And the block is saved again with the new number and the new title.**
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
   const size_t kept_two = kernel::session::copy("home_eink", "apps", block, sizeof(block) - 1);
@@ -8045,7 +8332,7 @@ void test_the_launcher_refreshes_the_version_it_has_cached(void) {
   const char* records_two = the_records_of(block, kept_two);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(records_two, "\t0.2.0\n"), records_two);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(records_two, "Alpha two"), records_two);
-  // **I la cel·la d'alpha no diu el número de abans**: the block lists every app of the disk and seven of them are at 0.1.0,
+  // **And the cell of alpha does not say the number of before**: the block lists every app of the disk and seven of them are at 0.1.0,
   // so what is asked here is the line of `alpha` and not the whole block — the assertion was on every app and could never
   // hold with a disk that carries the tools of the suite (docs/30, docs/80).
   const char* alpha_line = strstr(records_two, "alpha\t");
@@ -8060,8 +8347,8 @@ void test_the_launcher_refreshes_the_version_it_has_cached(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(cell, "0.2.0"), cell);
   TEST_ASSERT_NULL_MESSAGE(strstr(cell, "0.1.0"), cell);
 
-  // **I la llista de la porta mana**: una app que hi entra i una que en surt canvien el grid. **El número és el de
-  // la seva cel·la i no dos** (0.189.x): the disk of this suite carries every app of `apps/`, so the case reads the count
+  // **And the list of the door rules**: an app that comes in and one that goes out change the grid. **The number is the one of
+  // its cell and not two** (0.189.x): the disk of this suite carries every app of `apps/`, so the case reads the count
   // before and asks for one more and then for it back — the two and the one of before were the grid of a disk with a single
   // app in it, which this run no longer has (docs/30, docs/80).
   pump_captured(1500, g_out, sizeof(g_out), "run home_eink");
@@ -8105,11 +8392,11 @@ void test_the_launcher_refreshes_the_version_it_has_cached(void) {
   kernel::boot(hal::platform());
 }
 
-// **Una app esborrada diu que la llista ha canviat** (0.189.23, l'amo: *«quan s'instali una app ("repo install <id>") o
-// s'elimini ("apps remove <id>") el sistema ha d'avisar al launcher registrat a la variable cfg home per fer-li refescar la
-// seva llista d'apps»*): la comanda deixa el canvi a la porta de les apps (`apps::note_a_change`), el número de la llista
-// puja i una línia el diu; el bucle del nucli és qui el porta a l'app que toca, entre dos torns (docs/30, docs/40).
-// **Una comanda que no ha canviat res no mou el número**: `apps remove nadie` és un error i no un avís.
+// **A deleted app says the list has changed** (0.189.23, the owner: *«when an app is installed ("repo install <id>") or
+// removed ("apps remove <id>") the system has to warn the launcher registered in the cfg home variable to make it refresh its
+// list of apps»*): the command leaves the change at the door of the apps (`apps::note_a_change`), the number of the list
+// goes up and a line says it; the kernel loop is the one that takes it to the app that is due, between two turns (docs/30, docs/40).
+// **A command that has changed nothing does not move the number**: `apps remove nadie` is an error and not a warning.
 void test_removing_an_app_says_the_list_changed(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -8125,14 +8412,14 @@ void test_removing_an_app_says_the_list_changed(void) {
   TEST_ASSERT_EQUAL_UINT32(before + 1, kernel::apps::generation());
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the list changed (remove alpha), generation"), g_out);
 
-  // **I una app que no hi és no és cap canvi**: el número es queda on era i el prompt diu què ha passat.
+  // **And an app that is not there is no change**: the number stays where it was and the prompt says what has happened.
   const uint32_t after = kernel::apps::generation();
   TEST_ASSERT_TRUE(run_captured("apps remove nadie", g_out, sizeof(g_out)));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "no such app: nadie"), g_out);
   TEST_ASSERT_EQUAL_UINT32(after, kernel::apps::generation());
 }
 
-// **I el llançador que `cfg home` nomena el sent** (0.189.23): the app that draws the list is the one the setting names, and
+// **And the launcher that `cfg home` names feels it** (0.189.23): the app that draws the list is the one the setting names, and
 // the change is delivered **between two turns** as `on_event({kind = 'apps', …})` —the only way the system has of telling an
 // app something that is not a key—. The hook does not draw: it marks, and the turn after it asks the door again, adds the
 // cell that has arrived and writes the block with it (docs/30, docs/40, docs/75).
@@ -8147,9 +8434,9 @@ void test_the_launcher_hears_the_list_changed(void) {
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
-  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
-  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  // **The disk of the suite already carries the apps of the repository** (0.200.16): `home_eink` is the launcher of the system and its
+  // folder is there by default, and `mkdir` of a folder that is already there says no. What the case wants is that the three
+  // files of the repository are there, and it leaves them (docs/45, docs/80).
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
@@ -8159,14 +8446,14 @@ void test_the_launcher_hears_the_list_changed(void) {
                            "{\"title\":\"Alpha\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            "console.print('alpha here')\n"));
 
-  // **La pàgina i el bloc desat**: the grid of this run is the disk's —every app of `apps/` is on it since 8/11—, so the case
+  // **The page and the block saved**: the grid of this run is the disk's —every app of `apps/` is on it since 8/11—, so the case
   // reads the count before the change and asks for one more after it, and not for the one and the two of a disk that carried
   // a single app (docs/30, docs/80).
   pump_captured(1500, g_out, sizeof(g_out), "run home_eink");
   const int cells_before = cells_of(g_out);
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(1, cells_before, g_out);
 
-  // **Una app arriba amb la pàgina al vidre i el sistema ho diu.**
+  // **An app arrives with the page on the glass and the system says it.**
   TEST_ASSERT_TRUE(add_app(storage, "charlie",
                            "{\"title\":\"Charlie\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            "console.print('charlie here')\n"));
@@ -8174,20 +8461,20 @@ void test_the_launcher_hears_the_list_changed(void) {
   kernel::apps::note_a_change("install", "charlie");
   TEST_ASSERT_EQUAL_UINT32(was + 1, kernel::apps::generation());
   pump_captured(400, g_out, sizeof(g_out));
-  // **El ganxo ha corregut a l'app** i la pàgina s'ha refet amb la llista de la porta.
+  // **The hook has run in the app** and the page has been made again with the list of the door.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: the list changed (install), generation"), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(cells_before + 1, cells_of(g_out), g_out);
 
-  // **I la nova es queda al bloc**, que és el que fa que la propera arrencada no la torni a demanar.
+  // **And the new one stays in the block**, which is what makes the next boot not ask for it again.
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
-    // **El bloc del llançador pot fer trenta-dos quilobytes** (0.190.279): the records are at its end and the launcher asks for a
+    // **The block of the launcher can be thirty-two kilobytes** (0.190.279): the records are at its end and the launcher asks for a
   // bigger block when the list does not fit —32 768 is the biggest step it takes—, so a window of two thousand bytes holds the
   // pictures of the head and never the words, which is why the search of a name came back as 0xFF (docs/30, docs/75).
   static char block[131136];
   const size_t kept = kernel::session::copy("home_eink", "apps", block, sizeof(block) - 1);
   block[kept] = '\0';
-  // **El text és del vuitè cap enllà**: the block of the launcher carries its header —`HEC2`, the size of its icon and three
+  // **The text is from the eighth byte on**: the block of the launcher carries its header —`HEC2`, the size of its icon and three
   // of air, all zeroed by the kernel—, so a search of the block as a string stops at the head and never reaches the words
   // (docs/30, docs/75).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(the_records_of(block, kept), "charlie"), the_records_of(block, kept));
@@ -8212,7 +8499,7 @@ void test_the_launcher_hears_the_list_changed(void) {
   kernel::boot(hal::platform());
 }
 
-// **Una pàgina calenta es pinta una vegada i no tres** (0.189.19, l'amo: *«perqué home_eink refresca 3 vegades la seva vista
+// **A warm page is painted once and not three times** (0.189.19, the owner: *«why does home_eink refresh its view 3 times
 // recent obert?»*): the page that comes back from the block is one paint; the door's list came one app longer than the block
 // —the app of another board that the page never draws— and that made the page be laid out again, and then `step` found the
 // same app and laid it out a third time. The case runs the launcher **twice** on the same disk and counts the paints of the
@@ -8229,9 +8516,9 @@ void test_the_warm_page_of_the_launcher_is_painted_once(void) {
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
-  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
-  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  // **The disk of the suite already carries the apps of the repository** (0.200.16): `home_eink` is the launcher of the system and its
+  // folder is there by default, and `mkdir` of a folder that is already there says no. What the case wants is that the three
+  // files of the repository are there, and it leaves them (docs/45, docs/80).
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
@@ -8243,13 +8530,13 @@ void test_the_warm_page_of_the_launcher_is_painted_once(void) {
                            "console.print('alpha here')\n"));
   TEST_ASSERT_TRUE(storage->mkdir("/apps/alpha/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/res/icon.png", "/apps/alpha/res/icon.png"));
-  // **I l'app d'una altra placa**, que és la que feia que la pàgina es tornés a fer a cada arrencada.
+  // **And the app of another board**, which is the one that made the page be made again at every boot.
   TEST_ASSERT_TRUE(add_app(storage, "elsewhere",
                            "{\"title\":\"Elsewhere\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"m5stack-atom-matrix\"]}",
                            "console.print('elsewhere here')\n"));
 
-  // La primera volta: la pàgina es fa del disc i el bloc queda escrit al final de la cua.
+  // The first time: the page is made from the disk and the block is left written at the end of the queue.
   pump_captured(1500, g_out, sizeof(g_out), "run home_eink");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: cache kept"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: elsewhere needs another board"), g_out);
@@ -8257,15 +8544,15 @@ void test_the_warm_page_of_the_launcher_is_painted_once(void) {
   pump_captured(20, nullptr, 0);
   TEST_ASSERT_FALSE(kernel::app_running());
 
-  // **La segona, que és la que una persona ve cada cop que una app s'acaba**: una sola pintada de tota la pàgina.
+  // **The second, which is the one a person sees every time an app ends**: a single painting of the whole page.
   pump_captured(1500, g_out, sizeof(g_out), "run home_eink");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: cache warm"), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, count_of(g_out, "paint 0,0 540x892"), g_out);
-  // **I l'app de l'altra placa es diu igualment**, i cap manifest es torna a llegir: el filtre és de la porta i no de la cua.
+  // **And the app of the other board is said all the same**, and no manifest is read again: the filter is the door's and not the queue's.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: elsewhere needs another board"), g_out);
-  // **I la cel·la que el bloc tenia segueix a la pàgina** (0.189.28, i aquestes dues línies són les que faltaven): el registre
-  // del bloc no és un manifest —porta títol, icona i versió i no `works_here`—, i una pàgina que hi llegeix `works_here` deixa
-  // anar **totes** les cel·les que tenia: l'amo ho va veure a la placa com `12 ids`, dotze «needs another board» i `0 cells`.
+  // **And the cell the block had is still on the page** (0.189.28, and these two lines are the ones that were missing): the record
+  // of the block is not a manifest —it carries title, icon and version and no `works_here`—, and a page that reads `works_here` in it lets
+  // go **all** the cells it had: the owner saw it on the board as `12 ids`, twelve «needs another board» and `0 cells`.
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "home: alpha needs another board"),
                            "the row of the cache was read as a manifest");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "home: 0 cells"), "the warm page went down to no cells");
@@ -8320,7 +8607,7 @@ void test_the_launcher_lists_the_apps_and_starts_the_one_that_is_pressed(void) {
 
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  // **I la sessió aparcada és a la targeta** (0.189.137): the blocks are parked in `/session` when an app ends and
+  // **And the parked session is on the card** (0.189.137): the blocks are parked in `/session` when an app ends and
   // `kernel::boot` restores them, so the memory alone is not the cold start this case is about —the disk is.
   storage->remove("/session/home_eink/apps");
   storage->remove("/session/home_eink/usage");
@@ -8328,9 +8615,9 @@ void test_the_launcher_lists_the_apps_and_starts_the_one_that_is_pressed(void) {
   storage->remove("/session/home_eink");
   // **The launcher of the repository and not a copy of it**: its manifest, its script and its picture, because what is
   // under test is the file that ships (docs/45).
-  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
-  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
-  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  // **The disk of the suite already carries the apps of the repository** (0.200.16): `home_eink` is the launcher of the system and its
+  // folder is there by default, and `mkdir` of a folder that is already there says no. What the case wants is that the three
+  // files of the repository are there, and it leaves them (docs/45, docs/80).
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
@@ -8473,9 +8760,9 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   // **The launcher of the repository and not a copy of it**: what is under test is the file that ships (docs/45).
-  // **El disc de la suite ja porta les apps del repositori** (0.200.16): `home_eink` és el llançador del sistema i la seva
-  // carpeta hi és de sèrie, i `mkdir` d'una carpeta que ja hi és diu que no. El cas el que vol és que hi siguin els tres
-  // fitxers del repositori, i els deixa (docs/45, docs/80).
+  // **The disk of the suite already carries the apps of the repository** (0.200.16): `home_eink` is the launcher of the system and its
+  // folder is there by default, and `mkdir` of a folder that is already there says no. What the case wants is that the three
+  // files of the repository are there, and it leaves them (docs/45, docs/80).
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink") || a_folder(storage, "/apps/home_eink"));
   TEST_ASSERT_TRUE(storage->mkdir("/apps/home_eink/res") || a_folder(storage, "/apps/home_eink/res"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/home_eink/home_eink.lua", "/apps/home_eink/home_eink.lua"));
@@ -8493,7 +8780,7 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
     TEST_ASSERT_TRUE(add_app(storage, id, manifest, "while true do sys.delay(20):await() end\n"));
     char dir[32];
     snprintf(dir, sizeof(dir), "/apps/%s/res", id);
-    // **Una carpeta que ja hi és no és un fracàs** (0.189.134): a case before this one may have left the folder of the same app
+    // **A folder that is already there is not a failure** (0.189.134): a case before this one may have left the folder of the same app
     // on the disk of the run —the disk is one per process and the tools of the suite live on it—, and the case is about the
     // cache of the launcher and not about making the same folder twice (docs/80).
     (void)storage->mkdir(dir);
@@ -8505,10 +8792,10 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
   pump_captured(1500, g_out, sizeof(g_out), "run home_eink");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " cells"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "home: cache kept"), g_out);
-  // **Quatre i no tres** (0.19x, el bloc de les apps amagades): the launcher keeps its cells in `apps`, the count of the uses in
+  // **Four and not three** (0.19x, the block of the hidden apps): the launcher keeps its cells in `apps`, the count of the uses in
   // `usage` **and the page a person left it on in `state`**, which is the block every app of this system has, and the three
-  // are sessions of the same app. El cas demanava les dues de la 0.189.13, quan el `state` encara no hi era (docs/30, docs/75).
-  // `usage`, `state` **i les apps amagades** (`hidden`, 0.19x): a fourth block that the page of the launcher opens for
+  // are sessions of the same app. The case asked for the two of 0.189.13, when the `state` was not there yet (docs/30, docs/75).
+  // `usage`, `state` **and the hidden apps** (`hidden`, 0.19x): a fourth block that the page of the launcher opens for
   // what a person has put away, and the case was written when there were three (docs/30, docs/75).
   TEST_ASSERT_EQUAL_UINT32(4, kernel::session::count());
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
@@ -8542,17 +8829,17 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
   const char* kept = strstr(g_out, "home: cache kept");
   TEST_ASSERT_NOT_NULL_MESSAGE(taken, g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(kept, g_out);
-  // **I el que hi havia és al disc**: the block of the launcher was written before the relief took it.
+  // **And what was there is on the disk**: the block of the launcher was written before the relief took it.
   hal::Stat parked;
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/session/home_eink/apps", parked), g_out);
-  // **El bloc és el de la pàgina sencera** (0.200.23): the launcher asks for 128 KB because the twelve pictures of the 32 KB
+  // **The block is the one of the whole page** (0.200.23): the launcher asks for 128 KB because the twelve pictures of the 32 KB
   // block were the two and a half seconds of every return —the rest were read and decoded from the disk again—, i el cas
-  // demanava la mida de quan el bloc era només el text i dotze imatges (docs/30, docs/75).
+  // asked for the size of when the block was only the text and twelve pictures (docs/30, docs/75).
   TEST_ASSERT_EQUAL_UINT32(131072, parked.size);
   TEST_ASSERT_TRUE_MESSAGE(taken < kept, g_out);
   // **Dos blocs i no un** (0.189.127): the cache is asked again when it finds it gone, and so is the state —the two are the
-  // launcher's and the relief took both—; el que el cas demanava era el compte de quan el `state` no es tornava a demanar i
-  // l'app moria amb el bloc a la mà (docs/30, docs/75).
+  // launcher's and the relief took both—; what the case asked for was the count of when the `state` was not asked for again and
+  // the app died with the block in its hand (docs/30, docs/75).
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(2, kernel::session::count(), g_out);
 
   kernel::shell::close_app();
@@ -8585,7 +8872,7 @@ void test_a_cache_of_the_session_the_memory_takes_does_not_kill_the_page(void) {
   kernel::boot(hal::platform());
 }
 
-// **La caché d'una sessió viu al disc i torna** (0.189.7): a block is written to `/session/<id>/<key>` when the app gives
+// **The cache of a session lives on the disk and comes back** (0.189.7): a block is written to `/session/<id>/<key>` when the app gives
 // it back or when the allocator takes it, and the ask that comes after finds the bytes it wrote instead of a block of
 // zeros. What this case measures is the round trip, the two ways a block leaves the memory, and the rows the prompt
 // prints with `sessions` —who, which key, what size and whether the card has it— (docs/30, docs/75).
@@ -8602,7 +8889,7 @@ void test_a_session_goes_to_the_disk_and_comes_back(void) {
   TEST_ASSERT_EQUAL_UINT32(512, static_cast<uint32_t>(got));
   memcpy(block, "a warm cache", 12);
 
-  // **Les files que imprimeix la comanda**: the id of the app, the key of its session, the size, and whether the card has
+  // **The rows the command prints**: the id of the app, the key of its session, the size, and whether the card has
   // the file already, which is the difference between a cache this board has and one it will still have tomorrow.
   kernel::session::Entry rows[kSessionRows];
   TEST_ASSERT_EQUAL_UINT8(1, kernel::session::entries(rows, kSessionRows));
@@ -8618,7 +8905,7 @@ void test_a_session_goes_to_the_disk_and_comes_back(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/session/probe/cache", info), "the card has no file of that session");
   TEST_ASSERT_EQUAL_UINT32(512, info.size);
 
-  // **I la petició de després és la caché que hi havia** i no un bloc de zeros: that is the whole point of the card.
+  // **And the request after is the cache that was there** and not a block of zeroes: that is the whole point of the card.
   block = kernel::session::acquire("probe", "cache", 512, got);
   TEST_ASSERT_NOT_NULL(block);
   TEST_ASSERT_EQUAL_STRING_LEN("a warm cache", static_cast<const char*>(block), 12);
@@ -8634,7 +8921,7 @@ void test_a_session_goes_to_the_disk_and_comes_back(void) {
   TEST_ASSERT_NOT_NULL(block);
   TEST_ASSERT_EQUAL_STRING_LEN("taken by the memory", static_cast<const char*>(block), 19);
 
-  // **I el que queda al disc és el que sobreviu**: the block goes and the file stays, which is what a restart reads.
+  // **And what is left on the disk is what survives**: the block goes and the file stays, which is what a restart reads.
   kernel::session::release_all();
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::count());
   TEST_ASSERT_TRUE(kernel::vfs::stat("/session/probe/cache", info));
@@ -8647,7 +8934,7 @@ void test_a_session_goes_to_the_disk_and_comes_back(void) {
   kernel::boot(hal::platform());
 }
 
-// **Abans que la placa plega, tot el que és a la memòria va al disc** (0.189.11): a board that is restarted or switched off
+// **Before the board folds, everything in memory goes to the disk** (0.189.11): a board that is restarted or switched off
 // loses the PSRAM and keeps the card, so `park_all` is the last thing the system does with a session. The case measures the
 // three things that make it useful: **the file is there and it is whole**, the block **stays in the memory** —a park is not
 // a release and the run may still be reading it— and the listing says where the file is, which is what a person needs to
@@ -8669,7 +8956,7 @@ void test_the_sessions_are_parked_before_the_board_goes_down(void) {
   hal::Stat info;
   TEST_ASSERT_FALSE_MESSAGE(kernel::vfs::stat("/session/launcher/apps", info), "the card already had that file");
 
-  // **Els dos blocs no s'han desat mai, o sigui que els dos fitxers s'escriuen** (0.189.53): `unchanged` is zero because
+  // **The two blocks have never been saved, so the two files are written** (0.189.53): `unchanged` is zero because
   // there is nothing on the disk to be the same as.
   const kernel::session::Parked first = kernel::session::park_all("a test goes down");
   TEST_ASSERT_EQUAL_UINT32(2, first.written);
@@ -8679,7 +8966,7 @@ void test_the_sessions_are_parked_before_the_board_goes_down(void) {
   TEST_ASSERT_EQUAL_UINT32(256, info.size);
   TEST_ASSERT_TRUE(kernel::vfs::stat("/session/reader/index", info));
   TEST_ASSERT_EQUAL_UINT32(128, info.size);
-  // **I la memòria no s'ha tocat**: what is parked is still the app's while the run lasts.
+  // **And the memory has not been touched**: what is parked is still the app's while the run lasts.
   TEST_ASSERT_EQUAL_UINT32(2, kernel::session::count());
   TEST_ASSERT_EQUAL_UINT32(384, static_cast<uint32_t>(kernel::session::bytes_held()));
 
@@ -8687,21 +8974,21 @@ void test_the_sessions_are_parked_before_the_board_goes_down(void) {
   TEST_ASSERT_EQUAL_UINT8(2, kernel::session::entries(rows, kSessionRows));
   TEST_ASSERT_TRUE(rows[0].in_memory);
   TEST_ASSERT_TRUE_MESSAGE(rows[0].on_disk, "the block and the file it has just written are the same session");
-  // **El prestatge és del més nou al més vell** (0.189.7): the blocks are a list that grows at its head (`node->next = g_blocks`
+  // **The shelf runs from the newest to the oldest** (0.189.7): the blocks are a list that grows at its head (`node->next = g_blocks`
   // a session.cpp), so the row a person reads first is the block that was made last —the launcher's, which came after the
-  // reader's in this case—. El cas demanava l'ordre de creació, que és el que tenia la taula de vuit files que la llista va
+  // reader's in this case—. The case asked for the creation order, which is what the table of eight rows that the list replaced had.
   // substituir (docs/30, docs/75).
   TEST_ASSERT_EQUAL_STRING("/session/reader/index", rows[0].path);
   TEST_ASSERT_EQUAL_STRING("/session/launcher/apps", rows[1].path);
 
-  // **I el mateix desament dues vegades no escriu dues vegades** (0.189.53, l'amo: *«Si es el mateix bloc, no cal gravar-lo,
-  // només farem malbé abans la flash»*): the bytes of the two blocks have not moved, so the second park finds the files and
+  // **And the same save twice does not write twice** (0.189.53, the owner: *«If it is the same block, there is no need to write it,
+  // we will only wear out the flash sooner»*): the bytes of the two blocks have not moved, so the second park finds the files and
   // writes nothing at all.
   const kernel::session::Parked again = kernel::session::park_all("a test goes down twice");
   TEST_ASSERT_EQUAL_UINT32(0, again.written);
   TEST_ASSERT_EQUAL_UINT32(2, again.unchanged);
 
-  // **I una lletra que es mou torna a escriure el bloc que l'ha rebuda, i només aquell**: the other one is still the disk's.
+  // **And a letter that moves writes again the block that received it, and only that one**: the other one is still the disk's.
   static_cast<char*>(launcher)[0] = 'L';
   const kernel::session::Parked moved = kernel::session::park_all("a test with a byte moved");
   TEST_ASSERT_EQUAL_UINT32(1, moved.written);
@@ -8721,12 +9008,12 @@ void test_the_sessions_are_parked_before_the_board_goes_down(void) {
   kernel::boot(hal::platform());
 }
 
-// **Quan falta memòria, les cachés de les altres apps van primer** (0.189.11, i és el que va demanar l'amo): the caches of
+// **When memory runs out, the caches of the other apps go first** (0.189.11, and it is what the owner asked for): the caches of
 // the apps that are not on the glass are the ones nobody is looking at, so they pay first; the cache of the app in front is
 // the one that would have to build its page again, and it is taken only when parking the others did not cover the ask. The
 // case is the order and nothing else —the bytes, the two passes and the block the ask is about staying where it is— because
 // that is what the allocator's relief does with the answer (docs/30, docs/75).
-// **Un bloc gran en una placa sense banc** (0.190.174): the launcher's `apps` is 32 KB, and from there up a block can live
+// **A big block on a board with no bank** (0.190.174): the launcher's `apps` is 32 KB, and from there up a block can live
 // in the memory behind the chip's bank switcher —where no pointer exists—, so `acquire` answers null and `open_session`
 // answers the block. A board with no bank (this emulator, the ATOM, the S3) makes it in the PSRAM as it always did, and the
 // bytes still go in and come out by offset: that is the path every cache of the system takes when the bank is not there or
@@ -8744,16 +9031,16 @@ void test_a_big_session_block_has_no_pointer_and_still_works(void) {
   TEST_ASSERT_EQUAL_UINT32(1, kernel::session::count());
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::banked());
 
-  // **Els bytes entren i surten per offset**, que és el que l'app fa amb `block:write` i `block:read`.
+  // **The bytes go in and out by offset**, which is what the app does with `block:write` and `block:read`.
   TEST_ASSERT_EQUAL_UINT32(5, kernel::session::write_at("probe", "big", 1000, "hello", 5));
   char text[8] = {};
   TEST_ASSERT_EQUAL_UINT32(5, kernel::session::read_at("probe", "big", 1000, text, 5));
   TEST_ASSERT_EQUAL_STRING_LEN("hello", text, 5);
-  // **I el que no hi ha és zero i no el passat del heap**: the block was zeroed when it was made.
+  // **And what is not there is zero and not the past of the heap**: the block was zeroed when it was made.
   char beyond[4] = {7, 7, 7, 7};
   TEST_ASSERT_EQUAL_UINT32(4, kernel::session::read_at("probe", "big", 39000, beyond, 4));
   TEST_ASSERT_EQUAL_UINT8(0, static_cast<uint8_t>(beyond[0]));
-  // **I un desament el torna sencer**, que és el que fa que el bloc gran sobrevisqui a un reinici.
+  // **And a save gives it back whole**, which is what makes the big block survive a restart.
   TEST_ASSERT_TRUE(kernel::session::release("probe", "big"));
   TEST_ASSERT_TRUE(kernel::session::open_session("probe", "big", 40000, got));
   TEST_ASSERT_EQUAL_UINT32(5, kernel::session::read_at("probe", "big", 1000, text, 5));
@@ -8783,7 +9070,7 @@ void test_the_memory_is_short_and_the_other_apps_go_before_the_one_in_front(void
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/session/other/cache", info), "the cache of the other app is not on the card");
   TEST_ASSERT_TRUE(kernel::vfs::stat("/session/other/picture", info));
   TEST_ASSERT_FALSE_MESSAGE(kernel::vfs::stat("/session/front/cache", info), "the app in front paid for a small ask");
-  // **I el que s'ha donat no s'ha perdut**: the block of the front app is the same one it had, with its bytes.
+  // **And what has been given is not lost**: the block of the front app is the same one it had, with its bytes.
   size_t again = 0;
   TEST_ASSERT_EQUAL_PTR(front, kernel::session::acquire("front", "cache", 1024, again));
   TEST_ASSERT_EQUAL_STRING_LEN("the page in front", static_cast<const char*>(front), 17);
@@ -8813,7 +9100,7 @@ void test_the_memory_is_short_and_the_other_apps_go_before_the_one_in_front(void
   kernel::boot(hal::platform());
 }
 
-// **`sessions destroy [<id> [<key>]]` esborra la memòria i el disc** (0.189.11): the only door that throws a cache away on
+// **`sessions destroy [<id> [<key>]]` erases the memory and the disk** (0.189.11): the only door that throws a cache away on
 // purpose, and the one that has to be honest —a destroy that empties the memory and leaves the file is a destroy that comes
 // back at the next run of the app—. The case also measures the listing of a **cold** session: a file with no block is a row
 // of its own, with its path, which is what a person reads after a restart and before any app has asked for anything
@@ -8921,8 +9208,8 @@ void test_a_step_of_the_dial_in_the_launcher_paints_the_cells_it_crosses(void) {
   // **The cost of the three steps**: six cells of two hundred and fifty by a hundred and twenty-three are six inks of `gl16`
   // and six boxes of rows, **two thousand nine hundred and seventy milliseconds**, and the band of two rows is one paint of
   // two rows with one ink: **1 632 ms** with the same number of rows on the wire (measured, `test/test_apps`, 21/11).
-  // **I es compara amb el que costaven les sis cel·les per separat**, que és el que aquest cas va veure abans: el número no és un
-  // llindar inventat sinó el preu de sis pintades del vidre d'aquest entorn (docs/50, docs/95).
+  // **And it is compared with what the six cells cost separately**, which is what this case saw before: the number is not an
+  // invented threshold but the price of six paintings of the glass of this environment (docs/50, docs/95).
   const int32_t ink = painted_ms(g_out);
   const int32_t six_cells =
       6 * (static_cast<int32_t>(hal::ink_ms_of(hal::UpdateMode::kGl16)) +
@@ -8931,10 +9218,10 @@ void test_a_step_of_the_dial_in_the_launcher_paints_the_cells_it_crosses(void) {
   snprintf(numbers, sizeof(numbers), "the dial cost %d ms and six cells %d ms", static_cast<int>(ink),
            static_cast<int>(six_cells));
   TEST_ASSERT_TRUE_MESSAGE(ink < six_cells, numbers);
-  // **I la banda que travessa dues files hi és**, perquè el cable de l'aire entre les dues cel.les ja es paga i la tinta de la
-  // segona passada no: el que abans era una línia vermella és ara el que fa que el dial costi menys (docs/50, docs/95).
+  // **And the band that crosses two rows is there**, because the air wire between the two cells is already paid for and the ink of the
+  // second pass is not: what used to be a red line is now what makes the dial cost less (docs/50, docs/95).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "500x246"), g_out);
-  // **Les dues cel·les del pas són una sola pintada** (0.190.142): the two cells of the dial go up together because one ink of
+  // **The two cells of the step are a single painting** (0.190.142): the two cells of the dial go up together because one ink of
   // `gl16` is paid once and the rows between them were going to be sent anyway —the row cost is the same, so the second ink is
   // what the join saves (docs/50, docs/95).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 20,8 500x123"), g_out);
@@ -9151,8 +9438,8 @@ void test_the_ring_that_comes_back_costs_the_cell_it_is_on(void) {
 // **The page is a ring and every stop of it is a control a person can see** (0.156.1): the dial goes from the last
 // control of the glass to the first and from the first back to the last, and **a grid with the app's own cells in it
 // is a box and not a stop** —it was a phantom the ring could land on, where nothing was ringed and the walk went on in
-// the order of the tree, which the owner read as the focus leaving the page (his words of 8/11: *«sembla que et pots
-// sortir per l'esquerra i per la dreta amb el focus»*)—.
+// the order of the tree, which the owner read as the focus leaving the page (his words of 8/11: *«it seems you can
+// get out to the left and to the right with the focus»*)—.
 void test_the_dial_walks_the_controls_of_the_page_in_a_ring(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -9398,7 +9685,7 @@ void test_the_cursor_of_a_grid_follows_the_ring_without_the_app(void) {
 }
 
 // **A finger that walks sideways over a grid turns its page** (0.175.0, the owner: *«usa el paginador Dots i el gest swipe
-// left/right per canviar de pàgina»*). The cells are the app's controls and the page is the grid's, and the system joins
+// left/right to change page»*). The cells are the app's controls and the page is the grid's, and the system joins
 // them the way a person does: the cell's father is the grid, the grid says which cell opens the page the finger asked for,
 // and the cursor goes there —because the page of a grid follows the cursor— so the ring lands on the page a person is
 // looking at and the page comes with it. **A gesture is not a press**: the cell it ends over is not picked.
@@ -9478,7 +9765,7 @@ void test_a_finger_that_walks_sideways_over_a_grid_turns_the_page(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "focus cell1"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "pick cell"), g_out);
 
-  // **I un dit que va cap amunt o avall no gira res** (0.188.5, l'amo: *«per passar pàgina vull dreta/esquerra no
+  // **And a finger that goes up or down turns nothing** (0.188.5, the owner: *«to pass the page I want right/left not
   // amunt/avall»*): the vertical was a second way in (0.179.51) and it stole the gesture when the glass reported the two
   // axes differently from the page, so the sides are the only way now and a finger that walks up says so in the log
   // (docs/30, docs/90).
@@ -9506,9 +9793,9 @@ void test_a_finger_that_walks_sideways_over_a_grid_turns_the_page(void) {
   kernel::boot(hal::platform());
 }
 
-// **A finger that walks sideways over a list of entries turns its page, and picks nothing** (0.183.2, the owner: *«La llista
-// de l'app Fonts no es pot utilitzar, tot i fer swipe a l'esquerra o la dreta, la llista no pagina i al acabar el gest,
-// l'item sota el dit al acabar el gest queda seleccionat!»*). The grid had this case and the list did not, which is the gap
+// **A finger that walks sideways over a list of entries turns its page, and picks nothing** (0.183.2, the owner: *«The list
+// of the Fonts app cannot be used, even swiping to the left or the right, the list does not page and when the gesture ends,
+// the item under the finger when the gesture ends is left selected!»*). The grid had this case and the list did not, which is the gap
 // the owner found with his hand: the rows of a list are controls of the app and the page is the list's, so the system has to
 // join them —and a gesture is not a press, so the row the finger stopped over is not clicked (docs/30, docs/90).
 void test_a_finger_that_walks_sideways_over_a_list_turns_the_page(void) {
@@ -9579,8 +9866,8 @@ void test_a_finger_that_walks_sideways_over_a_list_turns_the_page(void) {
   kernel::boot(hal::platform());
 }
 
-// **A dial step past the last row of a page turns it** (0.179.4, the owner: *«si el focus sobrepassa l'últim o el primer
-// item visible per canviar de pàgina»*). A list of entries places the rows of the other pages out of its frame, where the
+// **A dial step past the last row of a page turns it** (0.179.4, the owner: *«if the focus goes past the last or the first
+// visible item to change page»*). A list of entries places the rows of the other pages out of its frame, where the
 // walk does not reach them: without the rule the down key on the last visible row left the list and the rows behind the
 // page could only be reached with a finger. The page is the control's —the footer of the list says which one it is— and
 // the app hears `on_page` as it does when the arrows of a list of data turn it (docs/30, docs/90).
@@ -9640,8 +9927,8 @@ void test_a_dial_step_past_the_last_row_of_a_page_turns_it(void) {
   storage->remove("/apps/rows");
 }
 
-// **The cross of a text box empties it, opens the edit mode and tells the app first** (0.184.0, the owner: *«polsar aquest
-// botó esborra el buffer i activa el mode edició amb el cursor a 0 i el buffer buit del control»*). The order is the half of
+// **The cross of a text box empties it, opens the edit mode and tells the app first** (0.184.0, the owner: *«pressing this
+// button erases the buffer and turns on the edit mode with the cursor at 0 and the control's buffer empty»*). The order is the half of
 // this that a person feels: a band that arrives resizes the view and an app that keeps its own copy of the words builds its
 // page from that copy, so `on_change('')` has to reach it **before** the band —the timer's note box came back with the words
 // it had just had cleared, because the app rebuilt the page first and heard the empty text afterwards— (measured on the
@@ -9677,11 +9964,11 @@ void test_the_cross_of_a_text_box_empties_it_and_tells_the_app_first(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
   const kernel::ui::Canvas& view = kernel::ui::canvas();
-  // **El quadrat de la creu, amb l'aritmètica del sistema** (0.189.120): `clear_square_of` (ui.cpp) gives a side of the
+  // **The square of the cross, with the system's arithmetic** (0.189.120): `clear_square_of` (ui.cpp) gives a side of the
   // face's line height —seven rows at scale two, so fourteen— and puts it at `width - pad - side` with `pad = thickness + 6 =
   // 8`, o sigui a 378..392 d'aquest quadre de 400. El cas tocava a 400 − 24 = 376, dos píxels a l'esquerra del quadrat: era un
-  // toc al text i no a la creu, i per això la caixa no es buidava i la banda pujava com amb qualsevol toc. El mig del quadrat
-  // és 378 + 7 = 385.
+  // touch went to the text and not to the cross, so the box did not empty and the band rose as with any touch. The middle of the square
+  // is 378 + 7 = 385.
   const uint16_t at_x = static_cast<uint16_t>(view.x + 20 + 385);
   const uint16_t at_y = static_cast<uint16_t>(view.y + 20 + 30);
   capture_begin();
@@ -9716,7 +10003,7 @@ void test_the_cross_of_a_text_box_empties_it_and_tells_the_app_first(void) {
 
 // **A press does not survive the finger that made it** (0.183.3): a row is pressed on the way down and let go on the way up
 // of **that same row**, and the finger of a swipe leaves the row it fell on and stops over another one —so the first stayed
-// pressed on the glass, which is the dark row the owner saw after a gesture (*«al acabar el gest, l'item sota el dit queda
+// pressed on the glass, which is the dark row the owner saw after a gesture (*«when the gesture ends, the item under the finger is left
 // seleccionat»*)—. The app of this case watches its own rows and says `stuck` when one is still pressed after a second, which
 // a press of a finger can never be: the finger is on the glass for a few hundred milliseconds and the system lets go of every
 // press when the contact ends (docs/30, docs/90).
@@ -9808,12 +10095,12 @@ void test_a_swipe_over_a_list_does_not_leave_a_row_pressed(void) {
   kernel::boot(hal::platform());
 }
 
-// **A list turns its page from the strip of the dots and from nowhere else** (0.186.3): the owner — *«farem que el swipe
-// del control List i Grid serà només a la zona d'abaix on està el paginador de boletes… farem que el swipe no interfereixi
-// amb la llista/grid per error»* —. The strip is the kernel's band (`list_footer`: thirty-seven of dots and the four rows
-// of the rule above them). **I des de la 0.187.0 la zona ja no existeix i aquest cas queda com el del paginador mateix**
-// (`list_page_zone` va fora): el paginador és **dins** del control, o sigui que el gest hi val com a qualsevol altre lloc de
-// la caixa, i un dit que cau damunt d'una fila també (el cas del mig, a sota).
+// **A list turns its page from the strip of the dots and from nowhere else** (0.186.3): the owner — *«we will make the swipe
+// of the List and Grid control be only in the zone below where the pager of little balls is… we will make the swipe not interfere
+// with the list/grid by mistake»* —. The strip is the kernel's band (`list_footer`: thirty-seven of dots and the four rows
+// of the rule above them). **And since 0.187.0 the zone no longer exists and this case stays like the one of the pager itself**
+// (`list_page_zone` is out): the pager is **inside** the control, so the gesture counts there like anywhere else in
+// the box, and a finger that lands on a row too (the middle case, below).
 void test_a_swipe_in_the_strip_of_dots_turns_the_page_of_a_list(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -9874,9 +10161,9 @@ void test_a_swipe_in_the_strip_of_dots_turns_the_page_of_a_list(void) {
   kernel::boot(hal::platform());
 }
 
-// **La zona del gest és tot el control** (0.187.0): the owner, with the lists of the libraries and of the faces on the board
-// — *«pots fer que tot el control clami el swipe? si després es fa a la part del paginador continuarà sent dins del control
-// llista o grid, oi?»* —. The strip of the dots (0.186.3) and then the bottom third (0.186.4) were a guess about where a
+// **The gesture zone is the whole control** (0.187.0): the owner, with the lists of the libraries and of the faces on the board
+// — *«can you make the whole control claim the swipe? if it is then done on the pager part it will still be inside the control
+// list or grid, right?»* —. The strip of the dots (0.186.3) and then the bottom third (0.186.4) were a guess about where a
 // finger lands, and **the rule of 0.186.1 already says that a contact that has walked is a gesture and not a tap**: a swipe
 // over a row of the middle picks nothing, so the list has nothing to protect and the whole box may ask for the page.
 void test_a_swipe_in_the_middle_of_a_list_turns_the_page(void) {
@@ -9913,7 +10200,7 @@ void test_a_swipe_in_the_middle_of_a_list_turns_the_page(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
   const kernel::ui::Canvas& view = kernel::ui::canvas();
-  // **Al mig de la caixa**: the box is 400 high at y = 20, so a finger at 20 + 200 is over the fourth of its six rows of the
+  // **In the middle of the box**: the box is 400 high at y = 20, so a finger at 20 + 200 is over the fourth of its six rows of the
   // page —nowhere near the dots, which begin at 20 + 400 - 41 = 379— and it is still asking for a page.
   const uint16_t start_x = static_cast<uint16_t>(view.x + 20 + 150);
   const uint16_t middle_y = static_cast<uint16_t>(view.y + 20 + 200);
@@ -9940,11 +10227,11 @@ void test_a_swipe_in_the_middle_of_a_list_turns_the_page(void) {
   kernel::boot(hal::platform());
 }
 
-// **El gir d'una llista de text puja amb dos nivells i no amb setze** (0.189.2, l'amo: *«és una puta llista de text blanc i
-// negre, la llista no decidirà a quina qualitat pintar-se, ho faran els elements de la llista un per un»*). El que es mira és
-// la conseqüència al vidre: la caixa de la llista es pinta **una vegada** en aixecar el dit i el mode és `a2` —290 ms i un
-// parpelleig— perquè el que hi ha dibuixat és negre i blanc i res entremig. Abans era `gl16` perquè el gir ho deia, i la
-// llista de l'`about` pagava 450 ms per cada swipe (docs/30, docs/50).
+// **The flip of a text list goes up with two levels and not with sixteen** (0.189.2, the owner: *«it is a fucking list of black and
+// white text, the list will not decide at which quality to paint itself, the items of the list will do it one by one»*). What is looked at is
+// the consequence on the glass: the box of the list is painted **once** on lifting the finger and the mode is `a2` —290 ms and a
+// flash— because what is drawn is black and white and nothing in between. Before it was `gl16` because the flip said so, and the
+// list of the `about` paid 450 ms for every swipe (docs/30, docs/50).
 static void test_a_turn_of_a_text_list_goes_up_in_two_levels(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -9983,7 +10270,7 @@ static void test_a_turn_of_a_text_list_goes_up_in_two_levels(void) {
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, start_x, middle_y));
   pump_turns(20);
-  // **Cap a l'esquerra, que és la pàgina següent** (0.189.1).
+  // **To the left, which is the next page** (0.189.1).
   TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(start_x - 100), middle_y));
   pump_turns(20);
   TEST_ASSERT_TRUE(panel->finger_up(0));
@@ -10019,10 +10306,10 @@ static void test_a_turn_of_a_text_list_goes_up_in_two_levels(void) {
   kernel::boot(hal::platform());
 }
 
-// **Un swipe de costat que arrossega cap avall segueix essent de costat** (0.188.1, l'amo: *«no detecta bé el swipe
-// esquerra/dreta per les llistes»*): una mà no camina recta, i abans l'eix amb més viatge s'emportava la paret —seixanta
-// píxels a l'esquerra amb vuitanta cap avall sortien com «avall», la pàgina **anterior**, i el contacte quedava gastat—.
-// Ara **fins a quaranta píxels d'arrossegament es perdonen** i la pàgina va endavant (docs/30).
+// **A sideways swipe that drags downwards is still sideways** (0.188.1, the owner: *«it does not detect the left/right
+// swipe for the lists well»*): a hand does not walk straight, and before the axis with the most travel took the wall —sixty
+// pixels to the left with eighty downwards came out as «downwards», the **previous** page, and the contact was spent—.
+// Now **up to forty pixels of drag are forgiven** and the page goes forward (docs/30).
 static void test_a_sideways_swipe_that_drifts_down_still_turns_the_page() {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -10062,8 +10349,8 @@ static void test_a_sideways_swipe_that_drifts_down_still_turns_the_page() {
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, start_x, start_y));
   pump_turns(20);
-  // **Seixanta a l'esquerra i vuitanta avall** (el costat que passa endavant des de la 0.189.1): més avall que no pas de
-  // costat, i tot i així és un swipe de pàgina.
+  // **Sixty to the left and eighty downwards** (the side that passes forward since 0.189.1): further down than sideways,
+  // and still a page swipe.
   TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(start_x - 60), static_cast<uint16_t>(start_y + 80)));
   pump_turns(20);
   TEST_ASSERT_TRUE(panel->finger_up(0));
@@ -10085,8 +10372,8 @@ static void test_a_sideways_swipe_that_drifts_down_still_turns_the_page() {
 }
 
 // **A gesture that turns no page picks nothing** (0.186.1): the owner, with the lists of the faces and of the libraries on
-// the board — *«estic fent swipe esquerra/dreta i es seleccionen items de la llista… és impossible passar pàgina, es
-// selecciona un element i s'acaba obrint (rep el toc i no hauria, el gest no deixa tocs)»* —. A finger that has walked is
+// the board — *«I am doing left/right swipe and items of the list get selected… it is impossible to pass page, an
+// item gets selected and it ends up opening (it receives the tap and it should not, the gesture leaves no taps)»* —. A finger that has walked is
 // a gesture, and a gesture that finds no page to turn —going back from the first one— is still a gesture: the row it
 // stops over is not picked. It used to be, because the click of the lift never looked at the travel, so every swipe
 // against the first page opened the item under the finger. **And the list answers the next tap**, which is the half that
@@ -10140,7 +10427,7 @@ void test_a_swipe_that_turns_no_page_picks_nothing(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(80);
   capture_end(g_out, sizeof(g_out));
-  // **La línia de l'app i no la del registre** (0.189.114): the kernel writes `list 1: page 1 of 6 (already there)` on every
+  // **The line of the app and not the one of the log** (0.189.114): the kernel writes `list 1: page 1 of 6 (already there)` on every
   // swipe, so a search of "page " finds the log and not what the app printed, which is `page <n>` and nothing else.
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "page 1\r\n"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "page 2\r\n"), g_out);
@@ -10357,7 +10644,7 @@ void test_every_app_of_the_repository_declares_its_boards(void) {
   }
 }
 
-// **Every app of this repository carries a picture** (0.170.1, the owner: *«totes les apps han de tenir icona»*): the
+// **Every app of this repository carries a picture** (0.170.1, the owner: *«all the apps must have an icon»*): the
 // manifest says it and the file is beside it, because a launcher that has to write the first letter of a name in a box
 // is a launcher saying that the app has no picture — and the rule is a rule of this project, so the suite is where it
 // is checked and not a document nobody opens (docs/40, docs/85).
@@ -10416,13 +10703,13 @@ void test_every_app_of_the_repository_carries_an_icon(void) {
 
 // **Every Lua file of every app compiles** (0.200.53): the suite runs the apps a case knows how to drive —`files`,
 // `tetris`, `holder`, the ones with a card and a page— i la resta (el temps, el Jellyfin, el Moonlight, el GPS, el LoRa,
-// la pintura, el rellotge…) **no s'analitza enlloc** abans d'arribar a la placa: un `end` que falta en una app que cap cas
-// obre és un vermell que es veu al vidre i no aquí. El que fa aquest cas és el que fa el nucli abans d'arrencar una app —
-// compilar el tros i **no executar-ne ni una línia**— amb el mateix `luaL_loadbuffer`, i sense `boot_once`: un estat de
-// Lua per fitxer i a córrer, que és el que el fa costar mil·lisegons i no minuts (docs/80, docs/85).
+// the painting, the clock…) **is not analysed anywhere** before reaching the board: an `end` missing in an app that no case
+// opens is a red seen on the glass and not here. What this case does is what the kernel does before starting an app —
+// compile the chunk and **not run a single line of it**— with the same `luaL_loadbuffer`, and without `boot_once`: one state of
+// Lua per file and run it, which is what makes it cost milliseconds and not minutes (docs/80, docs/85).
 void test_every_lua_file_of_every_app_compiles(void) {
-  // Sense arrencada: `luabind::compiles` compila a l'estat que hi hagi obert i, si no n'hi ha cap, se'n fa un de pas que
-  // tanca ell mateix — o sigui que aquest cas no munta cap app i costa el que costa analitzar cinquanta-sis fitxers.
+  // No boot: `luabind::compiles` compiles into the state that is open and, if there is none, a passing one is made that
+  // closes itself — so this case mounts no app and costs what analysing fifty-six files costs.
   static const char* const kParents[] = {"", "../", "../../", "../../../"};
   bool found_the_folder = false;
   uint32_t seen = 0;
@@ -10448,8 +10735,8 @@ void test_every_lua_file_of_every_app_compiles(void) {
         // silent cut would compile the wrong file.
         char source_path[832];
         snprintf(source_path, sizeof(source_path), "%s/%s", app_path, one->d_name);
-        // **El fitxer sencer**: `weather.lua` són setanta-quatre kilobytes i una memòria fixa de quatre hauria compilat el
-        // començament i n'hauria dit verd —el mateix tall que el 15/11 va fer d'un prestatge de cares un error de sintaxi
+        // **The whole file**: `weather.lua` is seventy-four kilobytes and a fixed memory of four would have compiled the
+        // beginning and would have called it green —the same cut that on 15/11 turned a shelf of faces into a syntax error
         // d'un fitxer que al PC s'analitzava (docs/85).
         FILE* file = fopen(source_path, "rb");
         TEST_ASSERT_NOT_NULL_MESSAGE(file, source_path);
@@ -10474,12 +10761,12 @@ void test_every_lua_file_of_every_app_compiles(void) {
     closedir(dir);
     break;
   }
-  // Una carpeta que no s'ha trobat passaria tot el que hi ha a dalt per no haver corregut res.
+  // A folder that was not found would pass everything above for having run nothing.
   TEST_ASSERT_TRUE_MESSAGE(found_the_folder, "the apps of the repository were not found");
   TEST_ASSERT_TRUE_MESSAGE(seen > 0, "the folder of the apps of the repository has no Lua in it");
 
-  // **I el comprovador ha de saber dir que no** (0.200.53): un tros amb un forat no compila i la línia del forat es diu, i
-  // si això passés per bo el cas sencer seria verd per no haver mirat res.
+  // **And the checker must know how to say no** (0.200.53): a chunk with a hole does not compile and the line of the hole is said, and
+  // if that passed as good the whole case would be green for having looked at nothing.
   static const char kBroken[] = "local x = ";
   char why[256];
   TEST_ASSERT_FALSE(luabind::compiles("=broken", kBroken, sizeof(kBroken) - 1, why, sizeof(why)));
@@ -10547,12 +10834,12 @@ void test_an_app_that_names_a_splash_carries_it(void) {
   }
   TEST_ASSERT_TRUE_MESSAGE(found_the_folder, "the apps of the repository were not found");
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, named, "no app of the repository names a splash at all");
-  // **El llançador és un dels que en porta**, i la seva targeta no és una pàgina.
+  // **The launcher is one of those that carries one**, and its card is not a page.
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, launcher_bytes, "the launcher names no splash");
   TEST_ASSERT_LESS_THAN_MESSAGE(20000, launcher_bytes, launcher_path);
 }
 
-// **Les vuit marques de la targeta viuen al disc i són dibuixos** (0.185.1, la sisena des de la 0.189.25, **la casa des de la
+// **The eight marks of the card live on the disk and are drawings** (0.185.1, the sixth since 0.189.25, **the house since the
 // 0.189.139** i **el candau des de la 0.189.151**): the keys of the card of the bar carry the marks of `tools/iconart.py` —the
 // arrow, the cross, **the house**, the wheel, **the padlock**, the switch, **the moon** and the circle that starts again— and the kernel
 // reads them from `/res/icons`, so the eight of them have to be in the repository and be a PNG with something in it (a key of the
@@ -10964,7 +11251,7 @@ void test_a_swipe_on_a_box_that_takes_keys_does_not_bring_the_band(void) {
   pump_captured(20, g_out, sizeof(g_out), "run swipekeys");
   const kernel::ui::Canvas& view = kernel::ui::canvas();
 
-  // **El dit puja seixanta píxels, que són quatre files** at the two steps the box is drawn in.
+  // **The finger goes up sixty pixels, which are four rows** at the two steps the box is drawn in.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + 100),
                                       static_cast<uint16_t>(view.y + 200)));
@@ -10998,13 +11285,13 @@ void test_a_swipe_on_a_box_that_takes_keys_does_not_bring_the_band(void) {
   kernel::boot(hal::platform());
 }
 
-// **LA TARGETA DEL CAMÍ FA LA MIDA QUE DIU docs/93, I `Open` NO HI ÉS** (1.1.67, l'amo: *«els modals de "New" i el de "Save
+// **THE CARD OF THE PATH IS THE SIZE docs/93 SAYS, AND `Open` IS NOT THERE** (1.1.67, the owner: *«the modals of "New" and the one of "Save"
 // as" són petits, horribles i mal dibuixats… Cap aplicació ha de tenir "Open", es fa sempre a través de "Files"»*): the card
 // asked for a path with its title at scale 2 —which docs/93 calls a stain— and two keys of fifty-six pixels, o sigui sis
-// mil·límetres, per sota del mínim de set. El cas obri la targeta **pel menú de veritat** —un dit a `File` i un altre a la
-// tercera fila, que és `Save`— i mira el que l'app diu de les seues mides al log: el camp i les tecles de nou mil·límetres, el
-// títol a escala 5 i la targeta sencera dins de la vista. Que la tercera fila òbriga el camí i no una altra cosa és el que diu
-// que `Open` ja no és al menú (docs/93 §3 i §6).
+// millimetres, below the minimum of seven. The case opens the card **through the real menu** —a finger on `File` and another on the
+// third row, which is `Save`— and looks at what the app says of its sizes in the log: the field and the keys of nine millimetres, the
+// title at scale 5 and the whole card inside the view. That the third row opens the path and not something else is what says
+// that `Open` is no longer in the menu (docs/93 §3 and §6).
 void test_the_card_of_the_editor_asks_for_a_path_at_the_size_of_the_glass(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board_with_fingers("m5stack-paper");
@@ -11016,7 +11303,7 @@ void test_the_card_of_the_editor_asks_for_a_path_at_the_size_of_the_glass(void) 
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/manifest.json", "/apps/editor/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/editor.lua", "/apps/editor/editor.lua"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/editor"));
-  // **Una pàgina nova i sense nom**, que és la que demana on va el primer `Save` (docs/30).
+  // **A new page and without a name**, which is the one that asks where the first `Save` goes (docs/30).
   storage->remove("/data/editor/buffer");
   storage->remove("/data/editor/note.txt");
 
@@ -11026,15 +11313,15 @@ void test_the_card_of_the_editor_asks_for_a_path_at_the_size_of_the_glass(void) 
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
 
-  // **`File` és el primer títol de la barra**, a la seua cel·la de la fila de cinquanta-quatre píxels.
+  // **`File` is the first title of the bar**, in its cell of the row of fifty-four pixels.
   capture_begin();
   press_finger(panel, static_cast<uint16_t>(view.x + 30), static_cast<uint16_t>(view.y + 26));
-  // **I `Save` és la tercera fila de la targeta**, que ix de sota la barra: `New`, la línia i `Save`.
+  // **And `Save` is the third row of the card**, which comes out below the bar: `New`, the line and `Save`.
   press_finger(panel, static_cast<uint16_t>(view.x + 100), static_cast<uint16_t>(view.y + 187));
   capture_end(g_out, sizeof(g_out));
 
-  // **El camp i les tecles de nou mil·límetres** (81 px a 9 px per mil·límetre) i el títol a escala 5 (35 px): the three
-  // numbers docs/93 asks for, o sigui que la targeta no torna a ser ni un text de taca ni una tecla de sis.
+  // **The field and the keys of nine millimetres** (81 px at 9 px per millimetre) and the title at scale 5 (35 px): the three
+  // numbers docs/93 asks for, so the card is no longer either a blot of text or a key of six.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: the card is 480x277, field 81, keys 81, title 35"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: save as with /data/editor/note.txt"), g_out);
 
@@ -11054,13 +11341,13 @@ void test_the_card_of_the_editor_asks_for_a_path_at_the_size_of_the_glass(void) 
   kernel::boot(hal::platform());
 }
 
-// **LA PÀGINA QUE UNA PERSONA VA DEIXAR ÉS LA QUE TORNA** (1.1.66, l'amo: *«L'app editor perd el context entre execucions i
-// amb la interrupció d'una alarma, el buffer torna a l'arxiu per defecte, perdent tot el que havia escrit… el buffer s'ha de
-// guardar en algun lloc si no s'ha guardat»*): the editor copies every document into its own ground while it is open —the
+// **THE PAGE A PERSON LEFT IS THE ONE THAT COMES BACK** (1.1.66, the owner: *«The editor app loses the context between runs and
+// with the interruption of an alarm, the buffer goes back to the default file, losing all it had written… the buffer must be
+// saved somewhere if it has not been saved»*): the editor copies every document into its own ground while it is open —the
 // head of that copy says which file it is, whether it has changes and where the caret was, and the text comes after it—, i
-// el que este cas mira són les tres coses que això vol dir: una pàgina **sense cap còpia** comença neta i no obri cap
-// fitxer d'exemple, una còpia **amb canvis** torna a la pàgina que ningú va guardar, i la còpia **es torna a escriure en
-// deixar la pàgina** (docs/30, docs/70).
+// what this case looks at is the three things that means: a page **with no copy** starts clean and opens no
+// example file, a copy **with changes** comes back to the page nobody saved, and the copy **is written again on
+// leaving the page** (docs/30, docs/70).
 void test_the_editor_comes_back_to_the_page_that_was_left(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board_with_fingers("m5stack-paper");
@@ -11075,25 +11362,25 @@ void test_the_editor_comes_back_to_the_page_that_was_left(void) {
   storage->remove("/data/editor/notes.txt");
   storage->remove("/data/editor/buffer");
 
-  // **El primer cop és una pàgina neta**: nothing to recover and no file named, o sigui que l'editor no obri `/res` ni
-  // copia res a `notes.txt` (l'amo: *«No usis arxiu per defecte… usa buffer net»*, docs/30).
+  // **The first time is a clean page**: nothing to recover and no file named, so the editor opens no `/res` and
+  // copies nothing to `notes.txt` (the owner: *«Do not use a default file… use a clean buffer»*, docs/30).
   pump_captured(40, g_out, sizeof(g_out), "run editor");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: a clean page"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "the sample page is"), g_out);
   kernel::shell::close_app();
   pump_turns(40);
 
-  // **Una pàgina sense nom i amb canvis, com la que deixa una alarma**: la còpia es posa al lloc que l'app llegiria i el que
-  // el cas mira és que torne sencera —el text i el `*` de la línia de baix vénen d'eixa còpia— (docs/30, docs/70).
+  // **A page without a name and with changes, like the one an alarm leaves**: the copy is put where the app would read it and what
+  // the case looks at is that it comes back whole —the text and the `*` of the bottom line come from this copy— (docs/30, docs/70).
   TEST_ASSERT_TRUE(write_text(storage, "/data/editor/buffer",
                               "editor-buffer v1\npath=\ndirty=1\ncursor=6\nhola, que tal\n"));
   pump_captured(40, g_out, sizeof(g_out), "run editor");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "editor: the buffer is a page with no name, 14 bytes, unsaved"), g_out);
 
-  // **I la còpia es torna a escriure en marxar**: the test takes the file away from under the page before closing it, o
-  // sigui que el que hi haja després del comiat només pot haver-lo escrit l'app —i eixa és la diferència entre mirar el que
-  // el cas havia posat i mirar el que la pàgina ha desat—; la pàgina té canvis i el comiat és l'últim moment en què el text
-  // encara és a la memòria (docs/30, docs/80).
+  // **And the copy is written again on leaving**: the test takes the file away from under the page before closing it, so
+  // what is there after the goodbye can only have been written by the app —and that is the difference between looking at what
+  // the case had put and looking at what the page has saved—; the page has changes and the goodbye is the last moment in which the text
+  // is still in memory (docs/30, docs/80).
   storage->remove("/data/editor/buffer");
   kernel::shell::close_app();
   pump_turns(60);
@@ -11144,8 +11431,8 @@ void test_the_document_of_the_editor_scrolls_with_a_finger(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/editor/res/notes.txt", "/apps/editor/res/notes.txt"));
 
   // **The document goes in and the prompt names it** (1.1.66): the editor no longer copies a sample by itself —a page with
-  // nothing to recover starts clean—, o sigui que el Full llarg que este cas desplaça es posa al terreny de l'app i es diu
-  // al prompt, que és el camí que el nucli li concedeix (docs/30, docs/70).
+  // nothing to recover starts clean—, so the long sheet this case scrolls is put in the app's ground and is said
+  // at the prompt, which is the path the kernel grants it (docs/30, docs/70).
   storage->mkdir("/data");
   storage->mkdir("/data/editor");
   storage->remove("/data/editor/buffer");
@@ -11178,7 +11465,7 @@ void test_the_document_of_the_editor_scrolls_with_a_finger(void) {
   storage->remove("/apps/editor/editor.lua");
   storage->remove("/apps/editor/manifest.json");
   storage->remove("/apps/editor/res/notes.txt");
-  // **El buffer del document també es neteja**: a copy that says which page a person left is a page the next case would
+  // **The buffer of the document is cleaned too**: a copy that says which page a person left is a page the next case would
   // open, and a case that leaves its ground behind is a case that makes the next one fail (docs/85).
   storage->remove("/data/editor/buffer");
   storage->remove("/data/editor/notes.txt");
@@ -11429,7 +11716,7 @@ void test_a_box_that_is_given_back_leaves_no_swipe_to_the_one_that_follows(void)
   pump_captured(20, g_out, sizeof(g_out), "run giver");
   const kernel::ui::Canvas& view = kernel::ui::canvas();
 
-  // **El gest és un sol contacte i el quadre es dona dins d'ell** (0.189.115): the app gives the box back at the **first**
+  // **The gesture is a single contact and the box is given inside it** (0.189.115): the app gives the box back at the **first**
   // thing the swipe says, whatever number of rows it says, and the finger that is still down walks on over the box it has
   // just built. What was asked before was a give back at the *second* notice —one per fifteen pixels— and since 0.185.0
   // the system counts whole rows and hands them over in one piece (`ui_swipe_by`, luabind.cpp), so that drag was a single
@@ -11449,13 +11736,13 @@ void test_a_box_that_is_given_back_leaves_no_swipe_to_the_one_that_follows(void)
   capture_end(g_out, sizeof(g_out));
   const char* gave_back = strstr(g_out, "given back");
   TEST_ASSERT_NOT_NULL_MESSAGE(gave_back, g_out);
-  // **I amb el dit encara a baix**: the line of the lift is `[I][TOUCH] drag ...`, written when the contact ends, so the give
+  // **And with the finger still down**: the line of the lift is `[I][TOUCH] drag ...`, written when the contact ends, so the give
   // back before it is a give back in the middle of the gesture and not one at the end of it, where there is nothing left to
   // walk (0.189.115, docs/90). Without this the case would pass with a hand over that never happened while it mattered.
   const char* lift = strstr(g_out, "[I][TOUCH] drag ");
   TEST_ASSERT_NOT_NULL_MESSAGE(lift, g_out);
   TEST_ASSERT_TRUE_MESSAGE(gave_back < lift, g_out);
-  // **I el quadre nou no ha sentit res del contacte que va començar a l'altre**: the contact belongs to the slot the finger
+  // **And the new box has felt nothing of the contact that began on the other one**: the contact belongs to the slot the finger
   // landed on, and the box the app built in its place is a control that no finger has touched yet (docs/30, docs/90).
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "fresh "), g_out);
 
@@ -11495,10 +11782,10 @@ void test_a_present_with_a_mode_paints_with_that_mode(void) {
                             // eighths of the panel is promoted to `gc16` by the system (docs/50), which is a rule of its
                             // own and would hide the mode this case is about (0.152.4).
                             //
-                            // **I el primer present paga el deute de la pàgina i prou** (0.179.53): the page an app is
+                            // **And the first present pays the debt of the page and that is it** (0.179.53): the page an app is
                             // given is owed whole, so a first present with a mode is the whole view and the size rule turns
                             // its `du4` into a `gc16` —the mode under test never reached the glass—; the debt is paid by a
-                            // present of its own i el quadre que canvia va després (docs/30, docs/50).
+                            // present of its own and the box that changes goes after (docs/30, docs/50).
                             "ui.present()\n"
                             "ui.rect(20, 20, 40, 40, 0)\n"
                             "local ok = ui.present('du4')\n"
@@ -11535,9 +11822,9 @@ void test_a_present_with_a_mode_paints_with_that_mode(void) {
   kernel::boot(hal::platform());
 }
 
-// **A present with no quality of its own goes up with the one the ink asks for** (0.179.5, the owner: *«Perqué totes
-// refresquen amb tanta qualitat quan no fa falta? usa sempre el mode necessari adequat per els canvis del buffer que es volen
-// pujar a l'eink»*). A page of words and controls is one paint of sixteen levels and no flash —`gl16`— and not the four
+// **A present with no quality of its own goes up with the one the ink asks for** (0.179.5, the owner: *«Why do all
+// of them refresh with so much quality when it is not needed? always use the proper mode needed for the changes of the buffer you want
+// to push to the eink»*). A page of words and controls is one paint of sixteen levels and no flash —`gl16`— and not the four
 // blinks of `gc16` that every app of this tree was asking for; a box that changed afterwards is that box and no more. The
 // page the glass had before is the system's business: it washes it between two apps, so a page does not have to burn away a
 // paper that is already white (docs/30, docs/50).
@@ -11553,7 +11840,7 @@ void test_a_page_goes_up_with_the_quality_its_ink_asks_for(void) {
   TEST_ASSERT_NOT_NULL(storage);
   TEST_ASSERT_TRUE(add_app(storage, "quiet",
                            "{\"title\":\"Quiet\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
-                           // **El primer present paga el deute de la pàgina** (0.179.53): the page an app is given is owed
+                           // **The first present pays the debt of the page** (0.179.53): the page an app is given is owed
                            // whole and that pass is a `gc16` of the view; sense ell, the seven controls of this case would go
                            // up in that wash and the test would be measuring the debt and not the ink of a page (docs/30, docs/50).
                            "ui.present()\n"
@@ -11589,7 +11876,7 @@ void test_a_page_goes_up_with_the_quality_its_ink_asks_for(void) {
     if (paint != nullptr && paint->w == 300 && paint->h > 300) page = paint;
   }
   TEST_ASSERT_NOT_NULL_MESSAGE(page, "the page was painted as one box of 300 wide");
-  // **Dos nivells i un parpelleig, que és el que demana una pàgina de lletres** (0.189.2, docs/50).
+  // **Two levels and a flash, which is what a page of letters asks for** (0.189.2, docs/50).
   TEST_ASSERT_EQUAL(hal::UpdateMode::kA2, page->mode);
   TEST_ASSERT_EQUAL_UINT16(kernel::ui::canvas().y + 20, page->y);
 
@@ -11856,14 +12143,14 @@ void test_three_taps_close_the_app(void) {
 // The speed of the processor is part of the same decision as the sleep: it is read,
 // it moves between the steps the board has, and a step it does not have is refused
 // instead of rounded (docs/50).
-// **I el cas comença a la velocitat de repòs** (0.179.38): a window of the start of an app of a case before this one may
+// **And the case starts at the resting speed** (0.179.38): a window of the start of an app of a case before this one may
 // still be open —three seconds of turns is a lot of pumping for a suite that runs one case after another— and what this
 // measures is the command and not what the case before left behind.
 void test_the_power_command_moves_the_cpu(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La placa que escala el rellotge** (0.190.227, l'amo: *«Que vagin sempre a 240Mhz»*): els dos ATOM van sempre al cim i
-  // `set_cpu_mhz(160)` hi és una cosa que no existeix —la refuse i diu per què—, o sigui que aquest cas ha de córrer en una placa que
-  // tingui els tres passos (docs/50, docs/85).
+  // **The board that scales the clock** (0.190.227, the owner: *«May they always go at 240Mhz»*): the two ATOM always go at the top and
+  // `set_cpu_mhz(160)` there is a thing that does not exist —it refuses it and says why—, so this case has to run on a board that
+  // has the three steps (docs/50, docs/85).
   use_board("m5stack-paper");
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::set_cpu_mhz(160), "the board did not take its resting step back");
   pump_captured(20, g_out, sizeof(g_out), "power");
@@ -11884,35 +12171,35 @@ void test_the_power_command_moves_the_cpu(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cpu: 160 MHz"), g_out);
 }
 
-// **Una estona a 240 i el sistema torna sol a 160** (0.179.38): the boot and the start of an app are the two moments whose
+// **A while at 240 and the system goes back alone to 160** (0.179.38): the boot and the start of an app are the two moments whose
 // work is known to be heavy, and the step back is the system's —a window of a few seconds that `poll` closes, with no app
 // keeping a clock for its own burst—. **And every move is a line of the register**, which is the only thing that makes a
 // policy of energy measurable after the fact (docs/50, docs/60).
 void test_a_burst_of_the_processor_gives_its_step_back(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **I el mateix que el cas de dalt**: el rellotge d'un ATOM no té passos (0.190.227), o sigui que l'empenta i el repòs es miren
-  // en una placa que en té (docs/50, docs/85).
+  // **And the same as the case above**: the clock of an ATOM has no steps (0.190.227), so the push and the rest are looked at
+  // on a board that has them (docs/50, docs/85).
   use_board("m5stack-paper");
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::set_cpu_mhz(160), "the board did not take its resting step back");
   TEST_ASSERT_EQUAL_UINT32(160, kernel::power::resting_cpu_mhz());
 
-  // **I amb l'escala apagada una empenta no mou res** (0.190.85, l'amo: *«Tot ha de passar per l'scaling»*): `set_cpu_mhz` apaga
-  // l'escala automàtica a propòsit, o sigui que el que acaba de passar és el cas que l'amo va veure —una pàgina de text pujant la
-  // CPU a 240 quan la persona havia fixat la velocitat— i aquí es mira que no passi.
+  // **And with the scaling off a push moves nothing** (0.190.85, the owner: *«Everything has to go through the scaling»*): `set_cpu_mhz` turns off
+  // the automatic scaling on purpose, so what has just happened is the case the owner saw —a page of text raising the
+  // CPU to 240 when the person had fixed the speed— and here it is checked that it does not happen.
   kernel::power::hold_cpu(kernel::power::kBusyMhz, 120, "a case that is heavy");
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(160, kernel::power::cpu_mhz(),
                                    "a hold moved the processor with the automatic scaling off");
 
-  // **I amb l'escala encesa sí**, que és el que el lock del sostre vol dir: la feina que ve, al cim del rang (0.190.175).
+  // **And with the scaling on it does**, which is what the ceiling lock means: the work that comes, at the top of the range (0.190.175).
   kernel::power::set_cpu_auto(true);
   capture_begin();
   kernel::power::hold_cpu(kernel::power::kBusyMhz, 120, "a case that is heavy");
-  // **El lock no mou la velocitat de repòs**: what a person chose is still there for when the automatic scaling goes off.
+  // **The lock does not move the resting speed**: what a person chose is still there for when the automatic scaling goes off.
   TEST_ASSERT_EQUAL_UINT32(240, kernel::power::cpu_mhz());
   TEST_ASSERT_EQUAL_UINT32(160, kernel::power::resting_cpu_mhz());
-  // **El cim dura fins a la primera espera** (0.200.16): `hold_cpu` no té finestra des de la 0.190.175 —el pany compta les preses i
-  // el `wait_cpu` d'un torn el deixa anar—, o sigui que quaranta torns de nucli baixen la placa i el que aquest cas ha de dir és que
-  // el cim es torna a prendre quan hi ha feina i que el repòs de la persona no s'ha mogut (docs/50, docs/60).
+  // **The top lasts until the first wait** (0.200.16): `hold_cpu` has no window since 0.190.175 —the lock counts the takes and
+  // the `wait_cpu` of a turn lets it go—, so forty kernel turns bring the board down and what this case has to say is that
+  // the top is taken again when there is work and that the person's rest has not moved (docs/50, docs/60).
   pump_turns(40);
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(160, kernel::power::resting_cpu_mhz(),
                                    "a wait between turns moved the step a person chose");
@@ -11921,23 +12208,23 @@ void test_a_burst_of_the_processor_gives_its_step_back(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cpu 240 MHz"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "(a case that is heavy)"), g_out);
-  // **I deixar-lo anar baixa al terra del rang**, que és el que el xip fa sol: with the locks gone the processor goes to
-  // `min_freq_mhz`, i el terra és el pas més baix que la persona permet. **El «repòs» de 160 ja no existeix amb l'escala encesa**:
-  // el xip tria entre el terra i el sostre i el número del mig no és cap ajust (docs/50, docs/60).
+  // **And letting it go brings it down to the floor of the range**, which is what the chip does alone: with the locks gone the processor goes to
+  // `min_freq_mhz`, and the floor is the lowest step the person allows. **The «rest» of 160 no longer exists with the scaling on**:
+  // the chip chooses between the floor and the ceiling and the number in the middle is no setting (docs/50, docs/60).
   capture_begin();
   kernel::power::rest_cpu("the load is over");
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(kernel::power::kIdleMhz, kernel::power::cpu_mhz(), "the lock never gave its top back");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "(the load is over)"), g_out);
-  // **I amb l'escala apagada el que queda és el que la persona va triar** (0.190.85), i el log ho diu pel seu nom.
+  // **And with the scaling off what remains is what the person chose** (0.190.85), and the log says it by its name.
   capture_begin();
   kernel::power::set_cpu_auto(false);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(160, kernel::power::cpu_mhz(), "the speed a person chose was not taken back");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "(the automatic scaling is off)"), g_out);
-  // **I el cas deixa la placa com la va trobar** (0.190.87, trobat al run sencer): la política i el pas **es desen a la NVS**, o sigui
-  // que un cas que els deixa girats fa caure el següent per una raó que no és seva —`test_an_app_asks_for_the_processor_speed` llegia
-  // `cpu 160` en lloc de `cpu 240` perquè l'escala era apagada des d'aquí— (docs/80, docs/85).
+  // **And the case leaves the board as it found it** (0.190.87, found in the whole run): the policy and the step **are saved to the NVS**, so
+  // a case that leaves them turned makes the next one fall for a reason that is not its own —`test_an_app_asks_for_the_processor_speed` read
+  // `cpu 160` instead of `cpu 240` because the scaling was off from here— (docs/80, docs/85).
   TEST_ASSERT_TRUE(kernel::power::set_cpu_mhz(kernel::power::kIdleMhz));
   kernel::power::set_cpu_auto(true);
 }
@@ -12133,9 +12420,9 @@ void test_the_dial_flips_a_checkbox(void) {
   pump_captured(20, g_out, sizeof(g_out), "run tickbox");
   // **These lines are printed before the capture opens**, so they are read from the output of the run itself
   // (`pump_captured`) and not from the window the rest of the test reads (docs/85).
-  // **La mida de la marca és la del clipart** (0.189.90): `toggle_mark::art::kToggleW` té seixanta píxels i la caixa els dona
-  // dos d'aire a cada costat, o sigui seixanta-quatre, i no els trenta-dos d'una caixa quadrada que el control calculava. El cas
-  // demanava els trenta-dos de la 0.117.0 (docs/30, docs/50, docs/90).
+  // **The size of the mark is the one of the clipart** (0.189.90): `toggle_mark::art::kToggleW` is sixty pixels and the box gives them
+  // two of air on each side, so sixty-four, and not the thirty-two of a square box that the control calculated. The case
+  // asked for the thirty-two of 0.117.0 (docs/30, docs/50, docs/90).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "box 64"), g_out);
   capture_begin();
   pump_turns(20);
@@ -12201,9 +12488,9 @@ void test_the_dial_moves_the_value_of_a_slider(void) {
   emu::press_key(2, false);
   pump_turns(20);
   // The centre enters it, and then **the top key twice and the bottom one once** are +10, +20 and back to 10, which is what
-  // proves both directions and not only that a number changed. L'emulador té el dial de la Paper —la tecla 1 a dalt, la 2 a
-  // baix— i la 0.182.1 va deixar la de dalt com la que apuja (l'amo: *«amunt dreta»*); el cas premia la de baix esperant el
-  // mateix, i amb el valor a zero el número no es movia (docs/30, docs/90, docs/85).
+  // proves both directions and not only that a number changed. The emulator has the dial of the Paper —key 1 at the top, 2 at
+  // the bottom— and 0.182.1 left the top one as the one that raises (the owner: *«up right»*); the case pressed the bottom one expecting the
+  // same, and with the value at zero the number did not move (docs/30, docs/90, docs/85).
   emu::press_button(true);
   pump_turns(20);
   emu::press_button(false);
@@ -12504,7 +12791,7 @@ void test_the_splash_paints_a_picture_in_the_middle_of_the_glass(void) {
   kernel::boot(hal::platform());
 }
 
-// **La bateria i el motiu decideixen la imatge, i la regla és una sola funció** (0.183.0): the boot's picture is the one the
+// **The battery and the reason decide the picture, and the rule is a single function** (0.183.0): the boot's picture is the one the
 // person chose, unless the gauge says the cell is at or under the mark and there is no cable; the way down is `sleep` for a
 // deep sleep, `poweroff` for a board that is being asked to stop, and `lowbatt` when the battery is what is over. The two
 // functions are the whole of the rule, so this case is the rule and not the wiring (docs/50).
@@ -12515,13 +12802,13 @@ void test_the_battery_and_the_reason_decide_the_picture(void) {
   TEST_ASSERT_EQUAL_UINT8(kernel::splash::kBoot, kernel::power::boot_picture("boot", /*known=*/false, 0, false));
   TEST_ASSERT_EQUAL_UINT8(kernel::splash::kBoot, kernel::power::boot_picture("nope", /*known=*/true, 90, false));
   TEST_ASSERT_EQUAL_UINT8(kernel::splash::kReboot, kernel::power::boot_picture("reboot", /*known=*/true, 90, false));
-  // **Al llindar i per sota és la bateria**, and one point over it is the drawing again.
+  // **At the threshold and below it is the battery**, and one point over it is the drawing again.
   TEST_ASSERT_EQUAL_UINT8(kernel::splash::kLowBattery,
                           kernel::power::boot_picture("boot", /*known=*/true, mark, false));
   TEST_ASSERT_EQUAL_UINT8(kernel::splash::kLowBattery,
                           kernel::power::boot_picture("boot", /*known=*/true, 0, false));
   TEST_ASSERT_EQUAL_UINT8(kernel::splash::kBoot, kernel::power::boot_picture("boot", /*known=*/true, mark + 1, false));
-  // **I amb el cable no**: a board charging at three percent is a board coming back and not a board that is over.
+  // **And with the cable not**: a board charging at three percent is a board coming back and not a board that is over.
   TEST_ASSERT_EQUAL_UINT8(kernel::splash::kBoot,
                           kernel::power::boot_picture("boot", /*known=*/true, mark, /*charging=*/true));
 
@@ -12538,7 +12825,7 @@ void test_the_battery_and_the_reason_decide_the_picture(void) {
   TEST_ASSERT_EQUAL_UINT8(kernel::splash::kSleep, kernel::power::going_down_picture(/*deep=*/true));
   TEST_ASSERT_EQUAL_UINT8(kernel::splash::kPowerOff, kernel::power::going_down_picture(/*deep=*/false));
 
-  // **I el panell reposa abans que el rail baixi, que és el pas del fabricant** (0.183.0): the glass takes the sleep once,
+  // **And the panel rests before the rail goes down, which is the manufacturer's step** (0.183.0): the glass takes the sleep once,
   // and a paint asked after it is refused with the reason instead of a page that goes nowhere (docs/50).
   hal::ISurface* glass = hal::platform().display();
   TEST_ASSERT_NOT_NULL(glass);
@@ -12547,7 +12834,7 @@ void test_the_battery_and_the_reason_decide_the_picture(void) {
   glass->clear(0);
   TEST_ASSERT_FALSE(glass->flush(hal::UpdateMode::kDu));
   TEST_ASSERT_EQUAL_STRING("the panel has gone to sleep", glass->last_error());
-  // **I el vidre es torna a despertar** (0.189.43): the sleep was this case's and the surface is one object for the whole
+  // **And the glass wakes up again** (0.189.43): the sleep was this case's and the surface is one object for the whole
   // run, so leaving it down refused every page of the cases after it (docs/85).
   TEST_ASSERT_TRUE(emu::memory_surface()->wake());
 
@@ -12559,7 +12846,7 @@ void test_the_battery_and_the_reason_decide_the_picture(void) {
   kernel::boot(hal::platform());
 }
 
-// **El dibuix es retalla de l'aire que el volta i la pàgina és la del seu marge** (0.179.39): a splash is the drawing and
+// **The drawing is cut from the air around it and the page is the one of its margin** (0.179.39): a splash is the drawing and
 // nothing else —the bytes of the file, the pixels decoded and the surface the panel moves— so the air around a mark is
 // dropped and the mark lands in the middle of the glass wherever it was in its canvas. **And the page is the colour of the
 // picture's border**: paper for a drawing on paper, ink for one drawn for a dark page, with the stamp in the opposite
@@ -12597,7 +12884,7 @@ void test_the_drawing_of_a_splash_is_cut_from_its_air_and_its_page(void) {
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, bytes, "the second picture of the case was not built");
   TEST_ASSERT_TRUE(write_picture("/res/splash/dark.bmp", bmp, static_cast<uint32_t>(bytes)));
 
-  // **El dibuix sobre paper**: the page is paper and the mark —six pixels of ink that were at four and six in its file—
+  // **The drawing on paper**: the page is paper and the mark —six pixels of ink that were at four and six in its file—
   // is in the middle of the glass, with paper around it and not the 40 by 40 of air it came in.
   capture_begin();
   TEST_ASSERT_TRUE(kernel::splash::show("/res/splash/light.bmp"));
@@ -12609,7 +12896,7 @@ void test_the_drawing_of_a_splash_is_cut_from_its_air_and_its_page(void) {
   TEST_ASSERT_EQUAL_UINT8(15, glass->level_at(static_cast<uint16_t>(cx + 3), cy));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the page is paper"), g_out);
 
-  // **I el dibuix sobre tinta**: the page is ink because the border of the picture is, and the stamp of the build is
+  // **And the drawing on ink**: the page is ink because the border of the picture is, and the stamp of the build is
   // paper —the opposite level— so it reads on the dark page.
   capture_begin();
   TEST_ASSERT_TRUE(kernel::splash::show("/res/splash/dark.bmp"));
@@ -12861,7 +13148,7 @@ void test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game(void) {
                                           after_text, &after_score, &best, &over, &after_sum),
                                 after_line);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(sum, after_sum, after_line);
-  // **I la màxima ha pujat amb la puntuació** (0.189.4): the best is the highest score this board has ever reached, so
+  // **And the maximum has gone up with the score** (0.189.4): the best is the highest score this board has ever reached, so
   // after a move that added to the score it can never be under it.
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(after_score, best, after_line);
   TEST_ASSERT_TRUE_MESSAGE(after_sum - sum == 2 || after_sum - sum == 4, after_line);
@@ -12888,7 +13175,7 @@ void test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game(void) {
                                 again_line);
   TEST_ASSERT_EQUAL_STRING_MESSAGE(after_text, again_text, "the game came back as it was");
   TEST_ASSERT_EQUAL_INT_MESSAGE(after_sum, again_sum, again_line);
-  // **I la màxima torna amb la partida**: it is the fourth line of the save, so a game that comes back carries the best
+  // **And the maximum comes back with the game**: it is the fourth line of the save, so a game that comes back carries the best
   // and its day with it (docs/30, docs/45).
   TEST_ASSERT_EQUAL_INT_MESSAGE(best, again_best, again_line);
 
@@ -12909,7 +13196,7 @@ void test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game(void) {
 // pass that carries that one cell is the two-level one of 290 ms and not a wash, **the New button fills the world** with the
 // twenty-eight percent of the paper, and **the centre key stops the clock** —a paused game does not ask the panel for
 // anything, which is what being stopped means— (docs/30, docs/45, docs/50).
-// **El joc de la serp, portat amb la pantalla com a comandament** (0.190.241, docs/45). The case runs the app of the
+// **The snake game, ported with the screen as a controller** (0.190.241, docs/45). The case runs the app of the
 // repository —the one the build copies onto the disk of the suite— and reads what it says through the console: a known
 // game is **six cells, four pieces and the step of level zero**, a tap above the head turns the worm up, and **a tap that
 // points straight back does not turn it at all** —the rule the old project wrote for its Tetris, and the one a person would
@@ -12966,14 +13253,14 @@ void test_the_snake_turns_where_the_finger_points_and_not_back(void) {
                                        &my, &mw, &mh),
                                 geometry);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, cell, geometry);
-  // **I el camp i els dos botons són dins la vista**: the box the app says it paints is the box it hit-tests, and one that
+  // **And the field and the two buttons are inside the view**: the box the app says it paints is the box it hit-tests, and one that
   // hung off the page would be a corner a finger cannot reach.
   TEST_ASSERT_TRUE_MESSAGE(field_x >= 0 && field_y >= 0 && field_x + field_w <= view.width && field_y + field_h <= view.height,
                            geometry);
   TEST_ASSERT_TRUE_MESSAGE(bx >= 0 && by >= 0 && bx + bw <= view.width && by + bh <= view.height, geometry);
   TEST_ASSERT_TRUE_MESSAGE(px >= 0 && py >= 0 && px + pw <= view.width && py + ph <= view.height, geometry);
   TEST_ASSERT_TRUE_MESSAGE(mx >= 0 && my >= 0 && mx + mw <= view.width && my + mh <= view.height, geometry);
-  // **I els tres botons no es trepitgen**: three doors of the strip that overlap are a corner a finger cannot choose, and the
+  // **And the three buttons do not step on each other**: three doors of the strip that overlap are a corner a finger cannot choose, and the
   // demo of the CPU is the third of them (0.190.242).
   TEST_ASSERT_TRUE_MESSAGE(mx + mw <= px && px + pw <= bx, geometry);
 
@@ -12984,8 +13271,8 @@ void test_the_snake_turns_where_the_finger_points_and_not_back(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   // **`still` deixa el cuc quiet** (0.200.33): the tap is said three hundred and fifty milliseconds after the lift and the
-  // step of level zero is two hundred and twenty, o sigui que entre dos tocs el cuc menjava i canviava de fila i el cas
-  // mesurava el rellotge del joc i no el dit (docs/30, docs/45).
+  // step of level zero is two hundred and twenty, so between two taps the worm ate and changed row and the case
+  // was measuring the clock of the game and not the finger (docs/30, docs/45).
   pump_captured(40, g_out, sizeof(g_out), "run snake \"full still\"");
   const char* line = strstr(g_out, "[snake] len=");
   TEST_ASSERT_NOT_NULL_MESSAGE(line, g_out);
@@ -12996,8 +13283,8 @@ void test_the_snake_turns_where_the_finger_points_and_not_back(void) {
   int over = 1;
   int paused = 1;
   char why[16] = {0};
-  // **I `demo` és el camp que l'app va afegir a la 0.200.5** (`lua --attach` i `ui.tap`): the format has eight of them and the case
-  // was reading seven, o sigui que `sscanf` s'aturava al setè i deia que la línia no era la de l'app (docs/30, docs/85).
+  // **And `demo` is the field the app added in 0.200.5** (`lua --attach` and `ui.tap`): the format has eight of them and the case
+  // was reading seven, so `sscanf` stopped at the seventh and said that the line was not the one of the app (docs/30, docs/85).
   int demo = -1;
   TEST_ASSERT_EQUAL_INT_MESSAGE(8,
                                 sscanf(line, "[snake] len=%d score=%d level=%d step=%d over=%d paused=%d demo=%d why=%15s",
@@ -13017,8 +13304,8 @@ void test_the_snake_turns_where_the_finger_points_and_not_back(void) {
   // **A tap above the head turns it up**: the head is the sixth cell of the middle row and the tap lands three cells above it,
   // which is a finger saying «that way» and not a finger on a cell.
   const int head_x = field_x + 5 * cell + cell / 2;   // the head is the first cell of the body, on the left of the six
-  // **El cap és a la fila deu de vint, i el camp compta des d'u** (docs/45): `full` puts the worm on the middle row of the
-  // field, which is the tenth of twenty, o sigui que la seva fila és la novena cel·la sota la primera —the eleven of this
+  // **The head is on row ten of twenty, and the field counts from one** (docs/45): `full` puts the worm on the middle row of the
+  // field, which is the tenth of twenty, so its row is the ninth cell below the first —the eleven of this
   // line put the finger a row under the head, and that row turned the tap into the sideways half of a backwards one—.
   const int head_y = field_y + 9 * cell + cell / 2;
   capture_begin();
@@ -13026,17 +13313,17 @@ void test_the_snake_turns_where_the_finger_points_and_not_back(void) {
                                       static_cast<uint16_t>(view.y + head_y - 3 * cell)));
   pump_turns(10);
   TEST_ASSERT_TRUE(panel->finger_up(0));
-  // **El toc es diu quan la finestra del doble s'ha tancat** (docs/30): three hundred and fifty milliseconds after the lift,
-  // o sigui que vint torns eren un toc que la serp no havia sentit (docs/30, docs/85).
+  // **The tap is said when the window of the double has closed** (docs/30): three hundred and fifty milliseconds after the lift,
+  // so twenty turns were a tap that the snake had not felt (docs/30, docs/85).
   pump_turns(400);
   capture_end(g_out, sizeof(g_out));
   const char* turned = strstr(g_out, "[snake] turn=up ");
   TEST_ASSERT_NOT_NULL_MESSAGE(turned, g_out);
 
-  // **I un toc que apunta cap enrere no la gira**: the worm is still going right —the step is `still`— so a tap straight to
-  // its left is the cell it is leaving, and the finger is not a wall it asked for. **El toc és exactament darrere i no
-  // mig de costat**: the app reads a backwards tap as the sideways half of it, o sigui que una punta que caigués una cel·la
-  // més avall seria un gir cap avall i no una pregunta pel mur (docs/30, docs/45).
+  // **And a tap that points backwards does not turn it**: the worm is still going right —the step is `still`— so a tap straight to
+  // its left is the cell it is leaving, and the finger is not a wall it asked for. **The tap is exactly behind and not
+  // half to the side**: the app reads a backwards tap as the sideways half of it, so a tip that fell one cell
+  // further down would be a turn downwards and not a question about the wall (docs/30, docs/45).
   pump_turns(1200);
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + head_x - 4 * cell),
@@ -13047,17 +13334,17 @@ void test_the_snake_turns_where_the_finger_points_and_not_back(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[snake] turn="), g_out);
 
-  // **I el CPU juga** (0.190.242): `run snake demo` diu l'estat a cada pas, i el que la prova mira és que mengi —un CPU que
-  // va en cercles, que és el que el vell va haver de pagar amb dues peces en quatre-cents passos, no menja mai—. The clock of
+  // **And the CPU plays** (0.190.242): `run snake demo` says the state at every step, and what the test looks at is that it eats —a CPU that
+  // goes in circles, which is what the old one had to pay with two pieces in four hundred steps, never eats—. The clock of
   // the case is a few seconds of emulator, which is a few steps at the pace of level zero, so what is asked of it is that it
   // walks and eats and that the state line says the demo is on.
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   // **Mil sis-cents torns i no seixanta** (0.190.242): a turn costs one millisecond and the step of level zero is 220, so sixty
   // turns is a demo that has not walked yet —and a case that read it would be measuring the paint of the first page—.
-  // **`demo` és el verb i prou** (0.189.163): `run` takes the id and **one** word after it, i l'app compara aquesta paraula
-  // sencera amb `demo`, o sigui que `run snake demo seed=3` era un `seed` que el parser del prompt rebutjava i una demostració
-  // que no arrencava (docs/30, docs/40, docs/45).
+  // **`demo` is the verb and that is it** (0.189.163): `run` takes the id and **one** word after it, and the app compares that word
+  // whole with `demo`, so `run snake demo seed=3` was a `seed` that the prompt parser rejected and a demonstration
+  // that did not start (docs/30, docs/40, docs/45).
   pump_captured(1600, g_out, sizeof(g_out), "run snake demo");
   int demo_lines = 0;
   int pieces = 0;
@@ -13284,7 +13571,7 @@ void test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops(void) {
   // **The clock is running, and a generation is the cheapest pass of the panel over the band of rows it moved**: no wash,
   // nothing that blinks, and **no box that is the whole glass** —which is the thing this case is here to keep away, because
   // a `gc16` of the view is 450 ms of ink and two blinks for one generation of a game— (docs/50).
-  // **Una generació dura set-cents mil·lisegons** (0.189.135): `Speeds` is `{1200, 700}` in the app and the page comes up with the
+  // **One generation lasts seven hundred milliseconds** (0.189.135): `Speeds` is `{1200, 700}` in the app and the page comes up with the
   // fast one, so six hundred turns of a millisecond stopped just short of the first generation and the capture had no paint at
   // all. Two thousand four hundred are three of them, and the ink of each lands on the turn after it (docs/30, docs/50).
   capture_begin();
@@ -13296,17 +13583,17 @@ void test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops(void) {
   // two boxes of 524 and 448 pixels of line —what a soup costs here is the rows of the board and not a page of sixteen
   // levels with two blinks— (measured on this emulator: 1 415 ms a generation against the 1 770 ms of the whole view,
   // and a tenth of both once the world has settled).
-  // **I la rentada de cada sis generacions, que és de l'app i no del sistema** (0.189.135): `kWashEvery` és sis, i una
-  // captura de dos mil quatre-cents torns —la que es va allargar perquè amb sis-cents la primera generació no hi era— creua
-  // la sisena i la pàgina es renta sencera amb `gld16`, quatre-cents cinquanta mil·lisegons i cap parpelleig, que és
-  // exactament el que l'app diu que fa. El que aquest cas ha de vigilar no és «cap pàgina sencera» sinó **«una generació no
-  // és una pàgina»**: una rentada com a molt dins de la captura, i el `du` del tauler a cada generació (docs/50, docs/95).
+  // **And the wash of every six generations, which is the app's and not the system's** (0.189.135): `kWashEvery` is six, and a
+  // capture of two thousand four hundred turns —the one that was lengthened because with six hundred the first generation was not there— crosses
+  // the sixth and the page washes whole with `gld16`, four hundred and fifty milliseconds and no flash, which is
+  // exactly what the app says it does. What this case has to watch is not «no whole page» but **«a generation is not
+  // a page»**: one wash at most inside the capture, and the `du` of the board at every generation (docs/50, docs/95).
   TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(1, times_in(g_out, "paint 0,0 540x892"), g_out);
-  // **I la caixa d'una generació es compta per l'amplada i no per l'altura** (0.190.63, revisat): a generation of this game is
-  // `8,141 524x763`, the next one `8,110 524x794` —the world's bounding box follows the cells that die—, o sigui que comptar una
-  // caixa exacta era comptar com van morir les cèl·lules en dos segons del rellotge de l'amfitrió, i el cas es va posar vermell en
-  // una màquina carregada amb tres caixes de 524 i cap d'elles repetida. El que aquest cas vigila és que **una generació sigui la
-  // caixa del tauler i no la pàgina**, i això és l'amplada de 524 i el mode `du` (docs/50, docs/85).
+  // **And the box of a generation is counted by the width and not by the height** (0.190.63, revised): a generation of this game is
+  // `8,141 524x763`, the next one `8,110 524x794` —the world's bounding box follows the cells that die—, so counting an
+  // exact box was counting how the cells died in two seconds of the host's clock, and the case turned red on
+  // a loaded machine with three boxes of 524 and none of them repeated. What this case watches is that **a generation is the
+  // box of the board and not the page**, and that is the width of 524 and the `du` mode (docs/50, docs/85).
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(1, times_in(g_out, " 524x"), g_out);
   TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(0, painted_pixels(g_out), g_out);
 
@@ -13323,11 +13610,11 @@ void test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(1200);
   capture_end(g_out, sizeof(g_out));
-  // **La passada de setze nivells i no la dels dos parpelleigs** (0.189.43): el cas demanava `mode 3 gl16` i el vidre rep
-  // `gld16` quan la pàgina la pinta la rentada de l'app (`kPageMode`) i `gl16` quan la pinta la seva pàgina de settings
-  // (`kSettMode`) —les dues de setze nivells, i la segona és la que l'app tria a posta perquè la pàgina del tauler no es torni
-  // a rentar—, o sigui que quin dels dos surti depèn de quants `du` porti el tauler quan el dit cau a l'engranatge. El que
-  // aquest cas ha de dir és el que no pot passar: **la pàgina sencera amb els dos parpelleigs del `gc16`** (docs/50, docs/90).
+  // **The pass of sixteen levels and not the one of the two flashes** (0.189.43): the case asked for `mode 3 gl16` and the glass receives
+  // `gld16` when the page is painted by the wash of the app (`kPageMode`) and `gl16` when it is painted by its settings page
+  // (`kSettMode`) —both of sixteen levels, and the second one is the one the app chooses on purpose so that the page of the board
+  // does not wash again—, so which of the two comes out depends on how many `du` the board carries when the finger falls on the gear. What
+  // this case has to say is what cannot happen: **the whole page with the two flashes of `gc16`** (docs/50, docs/90).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x892"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "gc16"), g_out);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(grid_x + 2), static_cast<uint16_t>(grid_y + 2)),
@@ -13414,7 +13701,7 @@ void test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops(void) {
   storage->remove("/apps/life");
 }
 
-// **The rainbow of the panel** (0.179.18, the owner: *«leds multicolor com l'arc iris i amb canvis de to suaus i
+// **The rainbow of the panel** (0.179.18, the owner: *«multicolour leds like the rainbow and with smooth changes of tone and
 // moviment»*). The case runs the app of the repository on a model of the Matrix and reads **the panel** and not the
 // app's intentions: the twenty-five lights are lit, they are not one colour, they are different from one frame to the
 // next with nobody pressing anything, a press of the one button takes the next field, and the panel goes dark when the
@@ -13473,7 +13760,7 @@ void test_the_rainbow_app_paints_the_panel_of_the_matrix(void) {
 
   // **And it says hello before it moves**: a quarter of a second of the whole panel at the ceiling, which is what tells a
   // person that the app took the light —the first version went straight into a soft field and on the board it read as an
-  // app that did nothing (0.179.20, the owner: *«no veig que l'app rainbow funcioni»*)— (docs/30).
+  // app that did nothing (0.179.20, the owner: *«I do not see that the rainbow app works»*)— (docs/30).
   for (uint32_t light = 0; light < 25; ++light) {
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(20, frame[light][0], "the hello is not at the ceiling");
     TEST_ASSERT_EQUAL_UINT8_MESSAGE(20, frame[light][1], "the hello is not at the ceiling");
@@ -13553,12 +13840,12 @@ void test_the_rainbow_app_paints_the_panel_of_the_matrix(void) {
   kernel::boot(hal::platform());
 }
 
-// **El títol d'una arrencada és a la barra abans que la pàgina de l'app que nomena** (0.179.27): `bar::title()` només
-// aixeca una bandera i qui pintava la franja era `bar::poll()`, que el nucli crida **després** del torn de l'app —o sigui
-// que el nom de l'app era l'última tinta de l'arrencada, darrere la primera pàgina, i damunt d'un vidre que encara deia el
-// nom de l'anterior—. `run_app` el demana i el pinta **abans de netejar res**, just després de trobar l'app i abans del
-// `ui::attach` que renta la vista, i aquest cas llegeix **l'ordre de les pintades del vidre** i no la intenció: no hi ha
-// cap paraula a la consola que digui l'ordre, perquè el vidre de l'emulador no registra les seves passades (docs/30,
+// **The title of a boot is on the bar before the page of the app it names** (0.179.27): `bar::title()` only
+// raises a flag and the one that painted the strip was `bar::poll()`, which the kernel calls **after** the turn of the app —so
+// the name of the app was the last ink of the boot, behind the first page, and on top of a glass that still said the
+// name of the previous one—. `run_app` asks for it and paints it **before clearing anything**, right after finding the app and before the
+// `ui::attach` that washes the view, and this case reads **the order of the paints of the glass** and not the intention: there is no
+// word on the console that says the order, because the glass of the emulator does not record its passes (docs/30,
 // docs/50, docs/85).
 void test_the_title_of_a_start_is_painted_before_the_page_of_the_app(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -13603,12 +13890,12 @@ void test_the_title_of_a_start_is_painted_before_the_page_of_the_app(void) {
   storage->remove("/apps/painter/manifest.json");
 }
 
-// **El nom de la pàgina no es perd quan la pàgina fa un pas a un costat** (0.200.71, l'amo: *«la barra de títol perd el titol de
-// l'app en execució en algun moment»*): the window of an alarm parks the page with `close_app`, which is the door of an app that is
-// over and which empties the title of the strip — and the window does not touch the strip at all (0.200.54), o sigui que el nom no
-// tornava mai: ni la finestra el deia, ni la pàgina que torna el demanava (amb `quiet` `run_app` no toca la franja). La prova mira
-// les dues meitats: la porta de l'alarma **conserva** el nom i la de debò el buida, i una tornada en silenci deixa la barra amb el
-// nom de la pàgina i no amb el de ningú (docs/30, docs/60).
+// **The name of the page is not lost when the page takes a step to one side** (0.200.71, the owner: *«the title bar loses the title of
+// the running app at some point»*): the window of an alarm parks the page with `close_app`, which is the door of an app that is
+// over and which empties the title of the strip — and the window does not touch the strip at all (0.200.54), so the name did
+// not come back again: neither the window said it, nor the return page asked it (with `quiet` `run_app` leaves it). The test sees
+// both halves: the door of the alarm **keeps** the name and the real one empties it, and a silent return leaves the bar with the
+// name of the page and not with nobody's (docs/30, docs/60).
 void test_a_page_that_steps_aside_keeps_its_name_on_the_strip(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -13627,13 +13914,13 @@ void test_a_page_that_steps_aside_keeps_its_name_on_the_strip(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING_MESSAGE("Painter", kernel::bar::the_title(), "the strip never had the name of the page");
 
-  // **La finestra d'una alarma**: la pàgina s'aparta i el seu nom es queda a la franja, que és el que la finestra no toca.
+  // **The window of an alarm**: the page steps aside and its name stays on the strip, which is what the window does not touch.
   kernel::shell::close_app(/*say=*/false, /*the_page_comes_back=*/true);
   TEST_ASSERT_EQUAL_STRING_MESSAGE("Painter", kernel::bar::the_title(),
                                    "the page stepped aside and the strip forgot whose glass it is");
 
-  // **I una tornada en silenci** (el vidre té el dibuix de la pàgina): the bar is told the name even though nothing is painted,
-  // perquè el nom és el que la pintada següent de la franja ha de dir i un son que torna no el pot esborrar (docs/60).
+  // **And a silent return** (the glass has the drawing of the page): the bar is told the name even though nothing is painted,
+  // because the name is what the next paint of the strip has to say and a sound that comes back cannot erase it (docs/60).
   kernel::bar::title("");
   kernel::shell::AStart back;
   back.id = "painter";
@@ -13643,7 +13930,7 @@ void test_a_page_that_steps_aside_keeps_its_name_on_the_strip(void) {
   pump_captured(5, nullptr, 0);
   TEST_ASSERT_EQUAL_STRING_MESSAGE("Painter", kernel::bar::the_title(), "a page that comes back in silence has no name");
 
-  // **I la porta que sí que se'n va**: an app that ends leaves nobody's title, que és el que la franja ha de dir quan torna el prompt.
+  // **And the door that does go away**: an app that ends leaves nobody's title, which is what the strip has to say when the prompt comes back.
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   TEST_ASSERT_EQUAL_STRING("", kernel::bar::the_title());
@@ -13789,14 +14076,14 @@ void test_an_app_that_names_a_picture_has_it_painted_before_it_starts(void) {
   kernel::boot(hal::platform());
 }
 
-// **La targeta d'un llançador és per a la tornada i no per a l'arrencada** (0.179.33). L'amo: *«en launcher no ha de mostrar
+// **The card of a launcher is for the return and not for the boot** (0.179.33). The owner: *«in the launcher it must not show
 // l'splash rera el boot, tenim l'splash del sistema. L'splash del home s'ha de mostrar al tancar una app lua i tornar al
 // home»*. The boot has already painted its own picture on that glass, so a second one is a wash and a card for something a
 // person has just seen; the card of the launcher is what a person sees when a Lua app ends and the page they came from
 // comes back (docs/30, docs/40).
 //
-// **La prova són les dues meitats del mateix fitxer**, i el camí de la imatge al registre és el que les separa: a
-// l'arrencada no hi és, a la tornada hi és.
+// **The test is the two halves of the same file**, and the path of the picture in the registry is what separates them: at
+// the boot it is not there, at the return it is.
 void test_the_card_of_a_launcher_is_for_the_way_back_and_not_for_the_boot(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -13811,8 +14098,8 @@ void test_the_card_of_a_launcher_is_for_the_way_back_and_not_for_the_boot(void) 
   storage->mkdir("/apps/homish");
   storage->mkdir("/apps/homish/res");
   TEST_ASSERT_TRUE(write_picture("/apps/homish/res/start.bmp", kTwoByTwoBmp, sizeof(kTwoByTwoBmp)));
-  // **Un llançador que obre una app al cap de mig segon**, que és el que deixa l'arrencada sola a la primera captura, i una
-  // app que s'acaba de seguida, que és el que fa tornar el llançador (docs/30, docs/90).
+  // **A launcher that opens an app after half a second**, which is what leaves the boot alone in the first capture, and an
+  // app that ends right away, which is what makes the launcher come back (docs/30, docs/90).
   TEST_ASSERT_TRUE(add_app(storage, "homish",
                            "{\"title\":\"Homish\",\"version\":\"0.1.0\","
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
@@ -13832,7 +14119,7 @@ void test_the_card_of_a_launcher_is_for_the_way_back_and_not_for_the_boot(void) 
   emu::set_options(opts);
   kernel::cfg::set_home_app("homish");
 
-  // **Fase 1: l'arrencada.** El llançador arrenca i no pinta la seva targeta.
+  // **Phase 1: the boot.** The launcher starts and does not paint its card.
   capture_begin();
   kernel::boot(hal::platform());
   pump_turns(400);
@@ -13842,7 +14129,7 @@ void test_the_card_of_a_launcher_is_for_the_way_back_and_not_for_the_boot(void) 
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "/apps/homish/res/start.bmp"),
                            "the launcher's card was painted on a boot, which has a picture of its own");
 
-  // **Fase 2: l'app lua s'acaba i el llançador torna amb la targeta del seu manifest.**
+  // **Phase 2: the lua app ends and the launcher comes back with the card of its manifest.**
   capture_begin();
   pump_turns(900);
   capture_end(g_out, sizeof(g_out));
@@ -14022,7 +14309,7 @@ void test_the_memory_of_a_session_is_the_apps_and_not_the_systems(void) {
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::count());
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::bytes_held());
   TEST_ASSERT_TRUE(kernel::session::generation() > first_generation);
-  // **I el bloc torna del disc amb el que hi havia** (0.189.7): the relief parks the cache before giving it back, so the
+  // **And the block comes back from disk with what was there** (0.189.7): the relief parks the cache before giving it back, so the
   // next ask finds the file and its size —512 and not the 256 asked for— with the byte the app left in it. What is zeroed
   // is a block no file covers (docs/30, docs/75).
   size_t fresh = 0;
@@ -14159,7 +14446,7 @@ void test_the_splash_waits_for_the_ink_of_the_page_before(void) {
   storage->remove("/res/splash/boot-2.bmp");
   storage->remove("/res/splash/boot-alt.bmp");
   TEST_ASSERT_TRUE(write_picture("/res/splash/boot-1.bmp", kTwoByTwoBmp, sizeof(kTwoByTwoBmp)));
-  // **I la segona imatge és per a una pàgina fosca** (0.179.39): since a splash is cut to its drawing, the two rows of the
+  // **And the second image is for a dark page** (0.179.39): since a splash is cut to its drawing, the two rows of the
   // picture of before would land as the same bar in both cases and the case would not know which of the two files the glass
   // is showing. The page is the colour of the picture's border, and only one of the two is drawn for ink.
   static uint8_t charging[8192];
@@ -14207,8 +14494,8 @@ void test_the_splash_waits_for_the_ink_of_the_page_before(void) {
 // **A page the panel refused is painted anyway** (0.118.2): the glass of the Paper says no to a paint that arrives while
 // another one is moving its ink, and until now the page was dropped together with the no —the list of what was waiting
 // was emptied whatever happened—, so an app that presents once and then waits ran with the screen of the boot still on
-// the glass. That is what the owner saw on the board with the firmware of 0.118.1: *«les apps s'executen però no
-// mostren res a pantalla»*. What did not go up is kept now, and the turn of the kernel asks for it again as soon as the
+// the glass. That is what the owner saw on the board with the firmware of 0.118.1: *«the apps run but do not
+// show anything on screen»*. What did not go up is kept now, and the turn of the kernel asks for it again as soon as the
 // panel can take it (`ui::owes_paint()` and `ui::idle()`, docs/30, docs/50, docs/92 §33).
 void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -14239,12 +14526,12 @@ void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
 
   // **The glass is left with the ink of the boot moving**, which is the state the app found on the board.
   TEST_ASSERT_TRUE(kernel::splash::show(kernel::splash::kBoot));
-  // **I la tinta del boot s'acaba abans que l'app arrenqui** (0.200.75): this case was green while starting an app cost more wall
-  // time than the ink of the splash —the source of every app was read into a block of **98 304 B**—, i el dia que el bloc va ser
-  // la mida del fitxer una app de tres línies arrenca abans que el panell hagi acabat de moure la tinta i el seu primer `present`
-  // es refusa. El que el cas mira és la pàgina de l'app i que la tinta no se l'empassa, o sigui que **la tinta es camina primer**,
-  // que és el que fa la mà d'una persona en aquesta placa (docs/50, docs/85).
-  // **I la tinta del boot s'acaba abans que l'app arrenqui**: the kernel's own wait for a picture's ink (`splash::wait`, the
+  // **And the ink of the boot runs out before the app starts** (0.200.75): this case was green while starting an app cost more wall
+  // time than the ink of the splash —the source of every app was read into a block of **98 304 B**—, and the day the block became
+  // the size of the file a three-line app starts before the panel has finished moving the ink and its first `present`
+  // is refused. What the case looks at is the page of the app and that the ink does not swallow it, that is, **the ink is walked first**,
+  // which is what a person's hand does on this board (docs/50, docs/85).
+  // **And the ink of the boot runs out before the app starts**: the kernel's own wait for a picture's ink (`splash::wait`, the
   // one `reboot` uses), not a loop of this case — the case is about the page of the app and not about how fast an app starts.
   kernel::splash::wait();
   TEST_ASSERT_TRUE_MESSAGE(kernel::display::idle(), "the ink of the boot never finished");
@@ -14258,7 +14545,7 @@ void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
                            "ui.rect(20, 20, 200, 200, 0)\n"
                            "local ok, err = ui.present('gc16')\n"
                            "console.print('present ' .. tostring(ok) .. ' ' .. tostring(err and err.reason))\n"
-                           // **Un segon pintat sense esperar el primer és el que el panell refusa** (0.200.16): the door of the app
+                           // **A second paint without waiting for the first is what the panel refuses** (0.200.16): the door of the app
                            // waits for the paint before it —that is the emulator's loop with `delays`—, so a single present never
                            // meets a bus that is busy and the refusal of the panel shows to the second one, which is the same
                            // caller that forgets to wait (docs/50, docs/85).
@@ -14266,12 +14553,12 @@ void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
                            "console.print('twice ' .. tostring(ok2) .. ' ' .. tostring(err2 and err2.reason))\n"
                            "while true do sys.delay(20):await() end\n"));
   pump_captured(40, g_out, sizeof(g_out), "run once");
-  // **El que l'app diu dels seus presents, i el que compta és el vidre** (0.200.75): the 0.200.16 note here held that a present
-  // coming from an app never meets a busy bus, i era cert mentre arrencar una app costava més temps que la tinta del rentat que
-  // `run_app` demana —el codi de tota app es llegia en un bloc de **98 304 B**—. Des que el bloc és la mida del fitxer, una app de
-  // tres línies arrenca en mil·lisegons, el seu primer `present` troba el `gl16` del sistema i el panell el refusa: **és exactament
-  // el defecte d'aquest cas** (l'amo: *«les apps s'executen però no mostren res a pantalla»*), i el que es manté és que l'app hi és
-  // i que el torn torna a demanar el que es va refusar, que és el que les línies de sota del vidre comproven (docs/50, docs/85).
+  // **What the app says about its presents, and what counts is the glass** (0.200.75): the 0.200.16 note here held that a present
+  // coming from an app never meets a busy bus, and it was true while starting an app cost more time than the ink of the wash that
+  // `run_app` asks for —the code of every app was read into a block of **98 304 B**—. Since the block is the size of the file, an app of
+  // three lines starts in milliseconds, its first `present` finds the system's `gl16` and the panel refuses it: **it is exactly
+  // the defect of this case** (the owner: *«the apps run but do not show anything on screen»*), and what holds is that the app is there
+  // and that the turn asks again for what was refused, which is what the lines below the glass check (docs/50, docs/85).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "present "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "twice "), g_out);
   emu::MemorySurface* glass = emu::memory_surface();
@@ -14289,7 +14576,7 @@ void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
   const auto on_the_glass = [glass, &view](uint16_t x, uint16_t y) {
     return glass->shown_at(static_cast<uint16_t>(view.x + x), static_cast<uint16_t>(view.y + y));
   };
-  // **El quadre de l'app és al vidre, que és el que el cas vol dir** (0.200.16): the page went up and the black of the square is
+  // **The frame of the app is on the glass, which is what the case means** (0.200.16): the page went up and the black of the square is
   // there when the ink of the paint has walked to it, with nobody presenting again. What the case used to read here —the white of
   // the boot because the page had been refused— cannot happen from an app any more (docs/50, docs/85).
   TEST_ASSERT_EQUAL_UINT8(0, drawn(60, 60));
@@ -14317,11 +14604,11 @@ void test_a_page_the_panel_refused_is_painted_when_it_can(void) {
   TEST_ASSERT_TRUE(emu::memory_surface()->set_ink(false));
 }
 
-// **La captura de pantalla, en els dos formats que aquest sistema escriu** (0.192.59, l'amo: *«Una comanda per fer captura de la
-// pantalla i escollir format de sortida (per defecte ics) "screenshoot /sd/capture.ics"»*): el vidre deixa els seus propis píxels
-// una fila a la vegada (`hal::ISurface::read_row`), o sigui que el que s'escriu és el que hi ha pintat —no una còpia que el nucli
-// hagués de recordar— i el format el diu l'extensió: `ICS1` quan no en diu cap, perquè és el fitxer més barat d'aquesta casa i el
-// que ella mateixa llegeix com qualsevol foto, i `PNG` quan ho diu, perquè és el que obre qualsevol programa (docs/30, docs/46).
+// **The screenshot, in the two formats that this system writes** (0.192.59, the owner: *«A command to take a capture of the
+// screen and choose the output format (ics by default) "screenshoot /sd/capture.ics"»*): the glass leaves its own pixels
+// one row at a time (`hal::ISurface::read_row`), that is, what is written is what is painted —not a copy that the kernel
+// would have to remember— and the extension says the format: `ICS1` when it gives none, because it is the cheapest file of this house and the
+// one it itself reads like any photo, and `PNG` when it says so, because it is the one any program opens (docs/30, docs/46).
 void test_the_screenshot_writes_the_glass_as_ics_and_as_png(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -14330,8 +14617,8 @@ void test_the_screenshot_writes_the_glass_as_ics_and_as_png(void) {
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
 
-  // **Una pàgina pintada a mà**: two rows with known levels, o sigui que una fila del fitxer es pot comparar amb el vidre píxel a
-  // píxel en lloc d'endevinar-se d'una imatge.
+  // **A page painted by hand**: two rows with known levels, that is, a row of the file can be compared with the glass pixel by
+  // pixel instead of being guessed from an image.
   const uint16_t w = surface->width();
   const uint16_t h = surface->height();
   for (uint16_t x = 0; x < w; ++x) {
@@ -14342,8 +14629,8 @@ void test_the_screenshot_writes_the_glass_as_ics_and_as_png(void) {
   char written[160];
   const char* code = "";
   const char* reason = "";
-  // **Un camí sense extensió és un `ICS1` i l'extensió s'hi posa**: the answer says the file that is there and not the one that was
-  // asked for, que és el que una persona ha de poder obrir.
+  // **A path with no extension is an `ICS1` and the extension is added**: the answer says the file that is there and not the one that was
+  // asked for, which is what a person has to be able to open.
   TEST_ASSERT_TRUE_MESSAGE(kernel::screenshot::capture("/littlefs/shot", written, sizeof(written), code, reason), reason);
   TEST_ASSERT_EQUAL_STRING("/littlefs/shot.ics", written);
 
@@ -14366,8 +14653,8 @@ void test_the_screenshot_writes_the_glass_as_ics_and_as_png(void) {
   TEST_ASSERT_EQUAL_UINT8(0x45, row[2]);
   storage->close(slot);
 
-  // **I un `.png`**: the signature, the header of the image and the size the writer promises, que és el que fa que qualsevol
-  // programa l'obri.
+  // **And a `.png`**: the signature, the header of the image and the size the writer promises, which is what makes any
+  // program open it.
   TEST_ASSERT_TRUE_MESSAGE(kernel::screenshot::capture("/littlefs/shot.png", written, sizeof(written), code, reason), reason);
   TEST_ASSERT_EQUAL_STRING("/littlefs/shot.png", written);
   TEST_ASSERT_TRUE(storage->stat("shot.png", info));
@@ -14379,7 +14666,7 @@ void test_the_screenshot_writes_the_glass_as_ics_and_as_png(void) {
   TEST_ASSERT_EQUAL_UINT8(0x89, start[0]);
   TEST_ASSERT_EQUAL_STRING_LEN("PNG", start + 1, 3);
   TEST_ASSERT_EQUAL_STRING_LEN("IHDR", start + 12, 4);
-  // **Els dos números de l'IHDR són de quatre bytes** (RFC 2083, 11.2.2): the width is 16..19 and the height 20..23, big
+  // **The two numbers of the IHDR are four bytes** (RFC 2083, 11.2.2): the width is 16..19 and the height 20..23, big
   // endian, so a page of 540 × 960 says `00 00 02 1C` and `00 00 03 C0`; the case was reading them as two bytes and the two
   // zeros at the top of each were the answer it got.
   TEST_ASSERT_EQUAL_UINT32(0, start[16]);
@@ -14391,7 +14678,7 @@ void test_the_screenshot_writes_the_glass_as_ics_and_as_png(void) {
   TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(h >> 8), start[22]);
   TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(h & 0xFF), start[23]);
 
-  // **I el que no és cap dels dos formats es diu i no s'escriu**: a file with the name of one format and the bytes of another is
+  // **And what is neither of the two formats is said and not written**: a file with the name of one format and the bytes of another is
   // worse than no file at all.
   TEST_ASSERT_FALSE(kernel::screenshot::capture("/littlefs/shot.bmp", written, sizeof(written), code, reason));
   TEST_ASSERT_EQUAL_STRING("E_INVAL", code);
@@ -14434,8 +14721,8 @@ void test_the_glass_is_one_surface_however_often_it_is_asked(void) {
 }
 
 // **Una vista i un cursor** (0.189.181, l'amo: *«En una vista no pot haver dos cursors... Al afegir un event a l'agenda veig
-// que com hi ha 2 controls textbox, tots dos tenen cursor. això no te sentit. De fet, no entenc perquè el TextBox te cursor
-// mentre no te focus! El cursor ha d'apareixer quan el control te el focus»*): a box is born with no block and the block is
+// that since there are 2 textbox controls, both have a cursor. that makes no sense. In fact, I don't understand why the TextBox has a cursor
+// while it has no focus! The cursor has to appear when the control has the focus»*): a box is born with no block and the block is
 // the focus's —`caret_start` when a box takes the focus—, o sigui que el segon camp d'un formulari no en pot tenir un.
 void test_only_the_box_with_the_focus_has_a_caret(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -14458,9 +14745,9 @@ void test_only_the_box_with_the_focus_has_a_caret(void) {
                            "while true do sys.delay(20):await() end\n"));
 
   pump_captured(20, g_out, sizeof(g_out), "run formtwo");
-  // **Cap dels dos neix amb bloc**, que era el cursor que no es podia escriure.
+  // **Neither of them is born with a block**, which was the cursor that could not be typed.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "born false false"), g_out);
-  // **I el focus en dona un i només un.**
+  // **And the focus gives one and only one.**
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "focused false true"), g_out);
 
   kernel::shell::close_app();
@@ -14533,10 +14820,10 @@ void test_a_read_only_box_has_a_caret_and_never_a_band(void) {
 }
 
 // **The keys walk the caret of a box the centre has entered** (0.116.0, i la lletra des de la 0.182.1): the top key is the
-// letter after and the bottom one the letter before —**la lletra i no la fila**, la mateixa regla a la caixa d'una línia i a
-// la de diverses—, i l'app sent on ha anat el cursor. Abans del centre, les mateixes tecles caminen el dial i el cursor no es
-// mou: això és el que vol dir entrar-hi. **El cas demanava files** —`cursor 4` i `cursor 8`, que són els inicis de `one` i
-// `two`—, que és el que feien les tecles abans de la 0.182.1 (docs/30, docs/90, docs/92).
+// letter after and the bottom one the letter before —**the letter and not the row**, the same rule in the box of one line and in
+// the one of several—, and the app feels where the cursor has gone. Before the centre, the same keys walk the dial and the cursor does not
+// move: that is what entering it means. **The case asked for rows** —`cursor 4` and `cursor 8`, which are the beginnings of `one` and
+// `two`—, which is what the keys did before 0.182.1 (docs/30, docs/90, docs/92).
 void test_the_keys_walk_the_rows_of_a_box_the_centre_entered(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -14567,8 +14854,8 @@ void test_the_keys_walk_the_rows_of_a_box_the_centre_entered(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "cursor "), g_out);
 
-  // The centre enters the box, and then the **top** key is the row below and the bottom one the row above —l'amo, 0.182.1:
-  // *«amb el mapa al revés, per mi avall és esquerra, amunt dreta»*, i l'emulador té el dial de la Paper amb la tecla 1 a dalt i la
+  // The centre enters the box, and then the **top** key is the row below and the bottom one the row above —the owner, 0.182.1:
+  // *«with the map upside down, for me down is left, up right»*, and the emulator has the Paper dial with key 1 at the top and the
   // 2 a baix—, so the walk forward is key 1. The case pressed the bottom key and called it forward, which is the map of
   // before 0.182.1: the caret at zero could not move and no system would print the two rows (docs/30, docs/90, docs/85).
   // The app prints where the caret went, and the two presses are the two letters after it.
@@ -14627,7 +14914,7 @@ void test_the_keys_walk_the_letters_of_a_line(void) {
                            "while true do sys.delay(20):await() end\n"));
 
   pump_captured(20, g_out, sizeof(g_out), "run letters");
-  // **La tecla de dalt és la lletra següent i la de baix la d'abans** (0.182.1, l'amo: *«amb el mapa al revés, per mi avall és
+  // **The top key is the next letter and the bottom one the previous** (0.182.1, the owner: *«with the map upside down, for me down is
   // esquerra, amunt dreta»*): the emulator has the dial of the Paper —key 1 is the top, key 2 the bottom—, so the case walks
   // forward with key 1 and back with key 2. It pressed them the other way round, which is the map as it was before 0.182.1:
   // with the bottom key as "forward" the caret at zero could not move at all and the case asked for a `cursor 1` that no
@@ -14742,10 +15029,10 @@ void test_the_keyboard_types_into_the_box_it_was_given(void) {
                            "kb.target = box\n"
                            "kb:show('alpha')\n"
                            "console.print('band ' .. kb:height())\n"
-                           // **I el que llegeix la caixa ho diu el ganxo i no el bucle** (1.1.37): mentre la banda és a
-                           // sobre l'app està en pausa (l'amo: *«pausa dura, només s'actualitza la caixa de text»*), o sigui
-                           // que el torn que comptava els canvis ja no arriba i el que escriu és `on_change`, que el nucli
-                           // crida amb la coroutine suspesa (docs/30, docs/90).
+                           // **And what reads the box is said by the hook and not the loop** (1.1.37): while the band is
+                           // over the app it is paused (the owner: *«hard pause, only the text box is updated»*), that is
+                           // the turn that counted the changes no longer arrives and what writes is `on_change`, which the kernel
+                           // calls with the coroutine suspended (docs/30, docs/90).
                            "box.on_change = function(self, text)\n"
                            "  changes = changes + 1\n"
                            "  console.print('typed ' .. text .. ' at ' .. self.cursor)\n"
@@ -14760,9 +15047,9 @@ void test_the_keyboard_types_into_the_box_it_was_given(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "band 256"), g_out);
   capture_begin();
   pump_turns(20);
-  // **Els dits i no el dial** (0.179.46): the band is the fingers' —the keys are pressed where they are drawn, the first
+  // **The fingers and not the dial** (0.179.46): the band is the fingers' —the keys are pressed where they are drawn, the first
   // two of the first row, which are a `q` and a `w`— and the dial types nothing at all, which is the rule the owner gave
-  // with the board in his hand: *«al teclat per software només vull tocs de dits»*. **The keyboard is lowercase until the
+  // with the board in his hand: *«on the software keyboard I only want finger touches»*. **The keyboard is lowercase until the
   // shift says otherwise**, so the letters arrive as they are drawn (docs/30, docs/90).
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated Paper has no finger to type with");
@@ -14773,7 +15060,7 @@ void test_the_keyboard_types_into_the_box_it_was_given(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "typed q at 1"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "typed qw at 2"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "word qw"), g_out);
-  // **L'app segueix viva i aturada**, que és la pausa: el que s'ha mogut és la caixa i no la pàgina (docs/30, docs/90).
+  // **The app is still alive and stopped**, which is the pause: what has moved is the box and not the page (docs/30, docs/90).
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app went on turning under the band");
   kernel::shell::close_app();
   pump_turns(20);
@@ -14784,9 +15071,9 @@ void test_the_keyboard_types_into_the_box_it_was_given(void) {
   storage->remove("/apps/typer");
 }
 
-// **AMB LA BANDA A SOBRE L'APP ESTÀ EN PAUSA I NOMÉS S'ACTUALITZA LA CAIXA** (l'amo: *«Quan el teclat o un panell
-// desplegable del sistema estàn funcionant, l'app està en PAUSA»*, i el dia que es va fer: *«pausa dura, només s'actualitza la
-// caixa de text»*). This is the whole contract of the band and it has three halves: a page that turns by itself stops as soon
+// **WITH THE BAND OVER THE APP IT IS PAUSED AND ONLY THE BOX IS UPDATED** (the owner: *«When the keyboard or a panel
+// of the system are working, the app is PAUSED»*, and the day it was made: *«hard pause, only the
+// text box is updated»*). This is the whole contract of the band and it has three halves: a page that turns by itself stops as soon
 // as the band is up, a key still writes into the box and the box is still painted, and the page goes on where it was the
 // moment the band goes —a finger outside the band is the way out that does not need the app— (docs/30, docs/90).
 void test_the_app_is_paused_while_the_band_is_up_and_only_the_box_moves(void) {
@@ -14803,8 +15090,8 @@ void test_the_app_is_paused_while_the_band_is_up_and_only_the_box_moves(void) {
                            "local kb = ui.keyboard()\n"
                            "kb.target = box\n"
                            "kb:show('alpha')\n"
-                           // **La caixa és del nucli i el ganxo el crida ell**: mentre la banda escriu, el que es mou és la
-                           // caixa i no la pàgina (docs/30, docs/90).
+                           // **The box belongs to the kernel and the hook calls it**: while the band writes, what moves is the
+                           // box and not the page (docs/30, docs/90).
                            "box.on_change = function(self, text) console.print('pause typed ' .. text) end\n"
                            "ui.present('gc16')\n"
                            "local n = 0\n"
@@ -14814,7 +15101,7 @@ void test_the_app_is_paused_while_the_band_is_up_and_only_the_box_moves(void) {
                            "  sys.delay(100):await()\n"
                            "end\n"));
 
-  // **El primer torn sí i el segon no**: the app turns while it builds its page, and the turn after that is the one the
+  // **The first turn yes and the second no**: the app turns while it builds its page, and the turn after that is the one the
   // band owes nobody.
   pump_captured(20, g_out, sizeof(g_out), "run pauser");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pause turn 1"), g_out);
@@ -14824,16 +15111,16 @@ void test_the_app_is_paused_while_the_band_is_up_and_only_the_box_moves(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated Paper has no finger to type with");
   capture_begin();
   pump_turns(900);
-  // **Mig segon de torns i cap volta de l'app**: nou-cents torns són molts segons de rellotge de debò per a una pàgina que
-  // espera cent mil·lisegons entre voltes, i el comptador s'ha de quedar on era (docs/30).
+  // **Half a second of turns and no round of the app**: nine hundred turns are many real clock seconds for a page that
+  // waits a hundred milliseconds between rounds, and the counter has to stay where it was (docs/30).
   press_finger(panel, band_finger_x(0), band_finger_y());
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pause typed q"), g_out);
-  // **La caixa sí i la pàgina no**: the letter arrives (the band wrote it and the box painted itself) and the counter of the
+  // **The box yes and the page no**: the letter arrives (the band wrote it and the box painted itself) and the counter of the
   // app has not moved once in the whole window of the finger (docs/30, docs/90).
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, count_of(g_out, "pause turn "), g_out);
 
-  // **I un dit fora de la banda la tanca i l'app torna on era**, que és el camí de sort que no necessita la pàgina.
+  // **And a finger outside the band closes it and the app comes back where it was**, which is the way out that does not need the page.
   press_finger(panel, static_cast<uint16_t>(kernel::ui::canvas().x + 400),
                static_cast<uint16_t>(kernel::ui::canvas().y + 300));
   pump_captured(400, g_out, sizeof(g_out));
@@ -14848,10 +15135,10 @@ void test_the_app_is_paused_while_the_band_is_up_and_only_the_box_moves(void) {
   storage->remove("/apps/pauser");
 }
 
-// **UNA TECLA D'UNA CAIXA D'UNA LÍNIA DAMNA LA LLETRA I EL CURSOR** (l'amo: *«també observo que a cada tecla es redibuixa la caixa
-// sencera?? només s'hauría de redibuixar la part afectada (la nova lletra i el cursor, no?)»*). The box of the map's search is
+// **A KEY OF A BOX OF ONE LINE DAMAGES THE LETTER AND THE CURSOR** (the owner: *«I also notice that at every key the whole box
+// is redrawn?? only the affected part should be redrawn (the new letter and the cursor, no?)»*). The box of the map's search is
 // three hundred and forty-six by forty and every key asked for all of it —`paint 114,14 346x40`, thirteen thousand pixels of ink
-// for one letter—. What this case measures is the ink: a key marks the row of the caret and no more, o sigui que el quadre sencer
+// for one letter—. What this case measures is the ink: a key marks the row of the caret and no more, that is, the whole frame
 // no pot sortir a cap pintada (docs/30, docs/50).
 void test_a_key_of_a_box_of_one_line_damages_the_letter_and_the_caret(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -14888,10 +15175,10 @@ void test_a_key_of_a_box_of_one_line_damages_the_letter_and_the_caret(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "typed qwe"), g_out);
 
-  // **El quadre sencer no surt mai** (una tecla no és una pàgina): the three letters of the box are in the log as their own
+  // **The whole frame never goes out** (a key is not a page): the three letters of the box are in the log as their own
   // regions, and a `400x40` line would be the whole control marked for one of them.
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, " 400x40 "), g_out);
-  // **I la tinta és la de tres tecles i tres lletres**: the whole box three times is forty-eight thousand pixels, and the
+  // **And the ink is that of three keys and three letters**: the whole box three times is forty-eight thousand pixels, and the
   // band's keys are the only other thing a key repaints —a bound between the two says which of them happened.
   TEST_ASSERT_LESS_THAN_INT32_MESSAGE(24000, painted_pixels(g_out), g_out);
 
@@ -14933,7 +15220,7 @@ void test_the_keyboard_takes_its_band_out_of_the_view_the_app_is_given(void) {
   pump_captured(60, g_out, sizeof(g_out), "run resizer");
   // The page of the Paper is the glass under the bar of the system: five hundred and forty by nine hundred and twelve.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "view 892"), g_out);
-  // **La banda és de dues-centes cinquanta-sis files i la vista que queda és de sis-centes trenta-sis** (0.200.16): the
+  // **The band is two hundred and fifty-six rows and the view that remains is six hundred and thirty-six** (0.200.16): the
   // four rows of sixty-four are the system's out of the eight hundred and ninety-two of the page, and 892 - 256 is 636 —
   // the case carried a 656 that does not come out of any subtraction of this page (docs/30, docs/92).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "band 256, view 636"), g_out);
@@ -15009,7 +15296,7 @@ void test_the_keyboard_follows_the_box_that_takes_the_focus(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x636 kb true"), g_out);
 
-  // **Un dit sobre la primera tecla escriu dins la caixa que l'ha rebut** (0.179.46): the band is up for that box and the
+  // **A finger on the first key writes inside the box that received it** (0.179.46): the band is up for that box and the
   // first key of the first row types the `q` into it, which is the half the dial used to do and no longer does (docs/30,
   // docs/90).
   capture_begin();
@@ -15017,7 +15304,7 @@ void test_the_keyboard_follows_the_box_that_takes_the_focus(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "one q"), g_out);
 
-  // **La segona caixa pren el destí sense fer baixar la banda**, and the letter that goes into it is a `w` because the
+  // **The second box takes the destination without bringing the band down**, and the letter that goes into it is a `w` because the
   // finger presses the second key of the first row and not because the dial walked anywhere: the walk of the ring is the
   // page's and the band does not see it (0.179.46, docs/30, docs/90).
   capture_begin();
@@ -15056,9 +15343,9 @@ void test_the_keyboard_follows_the_box_that_takes_the_focus(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(60);
   capture_end(g_out, sizeof(g_out));
-  // **La vista que deixa la banda és de sis-centes trenta-sis files** (0.200.16): four rows of sixty-four out of the eight
-  // hundred and ninety-two of the page, que és el número que el cas de la banda ja diu (`band 256, view 636`); el 656 que hi
-  // havia no surt de cap resta d'aquesta pàgina (docs/30, docs/92).
+  // **The view that the band leaves is six hundred and thirty-six rows** (0.200.16): four rows of sixty-four out of the eight
+  // hundred and ninety-two of the page, which is the number that the case of the band already says (`band 256, view 636`); the 656 that
+  // was there does not come out of any subtraction of this page (docs/30, docs/92).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "resize 540x636 kb true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "one focus true"), g_out);
 
@@ -15090,9 +15377,9 @@ void test_the_keyboard_follows_the_box_that_takes_the_focus(void) {
   kernel::boot(hal::platform());
 }
 
-// **Un dit sobre una lletra escriu dins la caixa d'una línia** (0.179.45): the box of `ui.textbox` —the one the clock has
+// **A finger on a letter writes inside the box of one line** (0.179.45): the box of `ui.textbox` —the one the clock has
 // for its note— takes the finger on itself, brings the band of the system up and the band types into it, which is the whole
-// chain the owner asked for: *«l'app TimerClock te un Textbox per editar i prova teclat … Allá també hi ha cursor i lletres
+// chain the owner asked for: *«the TimerClock app has a Textbox to edit and test keyboard … There is also a cursor and letters
 // per escriure i teclat»*. The case is here and not in `test_ui` because the band types **through the interpreter**
 // (`ui_keyboard_typed` writes the field of the app's object and calls `on_change`), and only an app that is really running
 // has one (docs/30, docs/90).
@@ -15127,12 +15414,12 @@ static void test_a_finger_on_the_band_types_into_a_box_of_one_line(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(60);
   capture_end(g_out, sizeof(g_out));
-  // **I el que es mesura és la banda i no una línia de l'app**: the `resize` this case used to look for is printed by an
+  // **And what is measured is the band and not a line of the app**: the `resize` this case used to look for is printed by an
   // `on_resize` that this app does not have —it was copied from the case of the focus— and the page it was about is the
   // band, which `keyboard_visible` answers without a console in the middle (0.179.48, docs/30, docs/80).
   TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box did not bring the band of the system");
 
-  // **I un dit sobre la primera lletra de la primera fila escriu**: the keys start at the twelve pixels of margin of the
+  // **And a finger on the first letter of the first row writes**: the keys start at the twelve pixels of margin of the
   // band, which begins at the rows the view has minus the band —656 of 892— and the first row is a key deep.
   capture_begin();
   press_finger(panel, band_finger_x(0), band_finger_y());
@@ -15153,12 +15440,12 @@ static void test_a_finger_on_the_band_types_into_a_box_of_one_line(void) {
   kernel::boot(hal::platform());
 }
 
-// **LA PÀGINA S'ENCOGEIX QUAN EL TECLAT ARRIBA** (1.1.22). L'amo: *«el panell de sota interfereix amb el teclat? … el teclat està fora
-// de la vista de l'app. No pot quedar solapat!! … l'app queda reduida de tamany com ha de ser quan s'exposa un teclat?»*. La banda és
-// del sistema i el sistema la pinta **fora de la vista**, o sigui que una pàgina que no contesta `on_resize` es queda amb l'alçada del
-// vidre i les seves files de baix —la franja del mapa— passen sota les tecles. El `map` tenia els ganxos **després del seu bucle
-// infinit**, i un `function on_resize` que hi ha darrere no s'arriba a definir mai perquè el tros de codi no hi passa; el cas mesura la
-// línia que l'app diu de la seva pàgina contra la vista que deixa la banda (docs/30, docs/90).
+// **THE PAGE SHRINKS WHEN THE KEYBOARD ARRIVES** (1.1.22). The owner: *«does the panel below interfere with the keyboard? … the keyboard is outside
+// of the view of the app. It cannot stay overlapped!! … does the app stay reduced in size as it should when a keyboard is exposed?»*. The band is
+// of the system and the system paints it **outside the view**, that is, a page that does not answer `on_resize` keeps the height of the
+// glass and its bottom rows —the strip of the map— go under the keys. The `map` had the hooks **after its infinite
+// loop**, and a `function on_resize` that is behind is never defined because the piece of code does not go through it; the case measures the
+// line that the app says about its page against the view that the band leaves (docs/30, docs/90).
 static void test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -15173,7 +15460,7 @@ static void test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up(void) {
   use_board_with_fingers("lilygo-t5s3-epaper-pro");
   close_any_app();
 
-  // **La pàgina diu la seva mida en néixer**, que és la del vidre sense cap banda: la línia és de l'app i no una endivinalla del dibuix.
+  // **The page says its size when it is born**, which is that of the glass with no band: the line is from the app and not a guess of the drawing.
   char born[64];
   snprintf(born, sizeof(born), "map: the page is %ux%u", static_cast<unsigned>(kernel::ui::width()),
            static_cast<unsigned>(kernel::ui::height()));
@@ -15183,8 +15470,8 @@ static void test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up(void) {
   const uint16_t tall = kernel::ui::height();
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, static_cast<int>(tall), "the page is born with no height");
 
-  // **I un dit sobre la caixa de la cerca porta la banda**: la càpsula és a la capçalera, i la caixa de dins seu és l'única cosa on un
-  // dit pot escriure. El punt és la meitat de la capçalera i no una cantonada: la càpsula ocupa el buit entre la diana i el zoom.
+  // **And a finger on the search box brings the band**: the capsule is in the header, and the box inside it is the only thing where a
+  // finger can write. The point is the middle of the header and not a corner: the capsule occupies the gap between the target and the zoom.
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated T5S3 has no finger");
   const kernel::ui::Canvas& view = kernel::ui::canvas();
@@ -15196,8 +15483,8 @@ static void test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box of the search did not bring the band");
 
-  // **I la pàgina torna a dir la seva mida, i és més curta**: el que es mesura és l'alçada amb què l'app ha tornat a fer la pàgina, que
-  // és la vista menys la banda. Amb els ganxos morts, la segona línia no hi era i la franja del mapa quedava sota les tecles.
+  // **And the page says its size again, and it is shorter**: what is measured is the height with which the app has made the page again, which
+  // is the view minus the band. With the hooks dead, the second line was not there and the strip of the map stayed under the keys.
   const uint16_t shorter = kernel::ui::height();
   TEST_ASSERT_LESS_THAN_INT_MESSAGE(static_cast<int>(tall), static_cast<int>(shorter), "the band took no row of the view");
   char again[64];
@@ -15213,10 +15500,10 @@ static void test_the_map_shrinks_when_the_band_of_the_keyboard_comes_up(void) {
   storage->remove("/apps/map");
 }
 
-// **EL PESSIC ÉS DEL MAPA I FA EL ZOOM** (1.1.28). L'amo: *«pots afegir dos gestos al mapa? pinch in i out, per fer zoom in zoom
-// out»*. El pessic de gran a petit és del sistema i vol dir «tanca» (0.163.0), o sigui que el mapa **no el rebia mai**: s'allunyava
-// amb els quadres i es tancava amb els dits. La pàgina el demana amb `touch.pinch_close(false)` i el gest queda a la cua; el cas
-// mesura les tres coses: que la pàgina el té, que **tancar els dits no tanca l'app** i que els dits separats fan el zoom.
+// **THE PINCH IS THE MAP'S AND DOES THE ZOOM** (1.1.28). The owner: *«can you add two gestures to the map? pinch in and out, to zoom in zoom
+// out»*. The pinch from big to small is the system's and means «close» (0.163.0), that is, the map **never received it**: it moved away
+// with the squares and closed with the fingers. The page asks for it with `touch.pinch_close(false)` and the gesture stays in the queue; the case
+// measures the three things: that the page has it, that **closing the fingers does not close the app** and that the separated fingers do the zoom.
 static void test_the_map_keeps_the_pinch_and_zooms_with_it(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -15232,7 +15519,7 @@ static void test_the_map_keeps_the_pinch_and_zooms_with_it(void) {
   close_any_app();
   pump_captured(400, g_out, sizeof(g_out), "run map");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("map", kernel::shell::app_id(), g_out);
-  // **La pàgina ha demanat el gest**: la línia la deixa el vidre quan el pessic passa a ser de l'app.
+  // **The page has asked for the gesture**: the line is left by the glass when the pinch becomes the app's.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the pinch of the glass is the app's"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::ui::pinch_closes(), "the pinch is still the system's while the map runs");
 
@@ -15242,8 +15529,8 @@ static void test_the_map_keeps_the_pinch_and_zooms_with_it(void) {
   const uint16_t cx = static_cast<uint16_t>(view.x + view.width / 2);
   const uint16_t cy = static_cast<uint16_t>(view.y + view.height / 2);
 
-  // **Un pessic que tanca els dits no tanca l'app** (era exactament el que passava): dos dits a la meitat del mapa que s'ajunten
-  // cent quaranta píxels, que és més del llindar dels seixanta del sistema.
+  // **A pinch that closes the fingers does not close the app** (it was exactly what happened): two fingers in the middle of the map that come together
+  // a hundred and forty pixels, which is more than the threshold of sixty of the system.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(cx - 120), cy));
   TEST_ASSERT_TRUE(panel->finger_down(1, static_cast<uint16_t>(cx + 120), cy));
@@ -15257,10 +15544,10 @@ static void test_the_map_keeps_the_pinch_and_zooms_with_it(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the map closed itself on a pinch that comes together");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("map", kernel::shell::app_id(), g_out);
-  // **I el gest ha arribat a la pàgina**: el mapa diu el pas de zoom que ha fet, i aquí és cap enfora (el zoom baixa).
+  // **And the gesture has reached the page**: the map says the zoom step it has made, and here it is outwards (the zoom goes down).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "map: pinch -"), g_out);
 
-  // **I els dits que s'obren fan el zoom cap endins.**
+  // **And the fingers that open do the zoom inwards.**
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(cx - 50), cy));
   TEST_ASSERT_TRUE(panel->finger_down(1, static_cast<uint16_t>(cx + 50), cy));
@@ -15278,7 +15565,7 @@ static void test_the_map_keeps_the_pinch_and_zooms_with_it(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
-  // **I el vidre torna a tenir el seu pessic quan la pàgina se'n va.**
+  // **And the glass has its pinch again when the page goes away.**
   TEST_ASSERT_TRUE_MESSAGE(kernel::ui::pinch_closes(), "the glass kept a pinch that no page was using");
 
   storage->remove("/apps/map/map.lua");
@@ -15286,8 +15573,8 @@ static void test_the_map_keeps_the_pinch_and_zooms_with_it(void) {
   storage->remove("/apps/map");
 }
 
-// **EL MAPA ÉS UN CONTROL DEL SISTEMA** (1.1.30, l'amo: *«Converteix el mapa en un control UI, i l'app Map l'utilitza. Així el redibuixat
-// podrà fer-se en C++ més ràpidament»*). A page that draws tiles used to do it from Lua —twelve tiles of thirty-two kilobytes and the
+// **THE MAP IS A CONTROL OF THE SYSTEM** (1.1.30, the owner: *«Turn the map into a UI control, and the Map app uses it. That way the redrawing
+// can be done in C++ faster»*). A page that draws tiles used to do it from Lua —twelve tiles of thirty-two kilobytes and the
 // whole set of overlays through the bridge for each frame of a finger—, and the drawing is `kernel/mapview.cpp` now. What these cases
 // measure is the contract the page has with it: the tiles it has and the ones it misses (with the order to download them), the boxes a
 // finger finds, the maths of the world, and the ink of what is drawn over the map (docs/30, docs/40, docs/90).
@@ -15365,19 +15652,19 @@ void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
   unsigned have = 0;
   unsigned needed = 0;
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(tiles, "tiles %u of %u", &have, &needed), g_out);
-  // **El que el dibuix ha vist i el que li faltava són el mateix número**: la vista és de dues per tres trossos a quinze i el que hi ha
-  // és un de sol (docs/30, docs/70).
+  // **What the drawing has seen and what it was missing are the same number**: the view is two by three tiles at fifteen and what is there
+  // is only one (docs/30, docs/70).
   TEST_ASSERT_EQUAL_UINT_MESSAGE(1u, have, g_out);
   TEST_ASSERT_GREATER_THAN_UINT_MESSAGE(1u, needed, g_out);
   char waiting[32];
   snprintf(waiting, sizeof(waiting), "missing %u", needed - have);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, waiting), g_out);
-  // **I el cau del sistema té el que s'ha llegit**: és de tots els mapes i no d'aquesta pàgina (docs/75).
+  // **And the system's cache has what has been read**: it is of all the maps and not of this page (docs/75).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cache 1"), g_out);
-  // **El món i el mapa als dos sentits, amb la precisió d'aquest intèrpret**: `proj` i `unproj` són la mateixa projecció i el
-  // que torna és el lloc amb l'error del número de Lua —el pont fa `double` i **la pàgina treballa amb coma flotant de trenta-dos
-  // bits** (`LUA_FLOAT_FLOAT`, docs/20), o sigui que 41,3874 torna 41,3874016 i això és una desena de metres, no una pèrdua de
-  // camí (docs/30, docs/90).
+  // **The world and the map in both directions, with the precision of this interpreter**: `proj` and `unproj` are the same projection and the
+  // one that comes back is the place with the error of Lua's number —the bridge does `double` and **the page works with thirty-two-bit
+  // floating point** (`LUA_FLOAT_FLOAT`, docs/20), that is, 41,3874 returns 41,3874016 and that is a tenth of a metre, not a loss of
+  // path (docs/30, docs/90).
   const char* world = strstr(g_out, "world ");
   TEST_ASSERT_NOT_NULL_MESSAGE(world, g_out);
   double back_lat = 0;
@@ -15385,14 +15672,14 @@ void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(world, "world %lf %lf", &back_lat, &back_lon), g_out);
   TEST_ASSERT_TRUE_MESSAGE(back_lat > 41.3874 - 1e-4 && back_lat < 41.3874 + 1e-4, g_out);
   TEST_ASSERT_TRUE_MESSAGE(back_lon > 2.17005 - 1e-4 && back_lon < 2.17005 + 1e-4, g_out);
-  // **I un píxel fa el que diu la fórmula de Mercator en aquesta latitud** (156 543,03 × cos(41,3874°) / 2^15 = 3,59 m).
+  // **And one pixel does what the Mercator formula says at this latitude** (156 543,03 × cos(41,3874°) / 2^15 = 3,59 m).
   const char* metres = strstr(g_out, "metres ");
   TEST_ASSERT_NOT_NULL_MESSAGE(metres, g_out);
   double a_pixel = 0;
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(metres, "metres %lf", &a_pixel), g_out);
   TEST_ASSERT_TRUE_MESSAGE(a_pixel > 3.5 && a_pixel < 3.7, g_out);
-  // **El primer que falta és un veí del mig i no una cantonada**: la llista de `missing` va per la distància al mig del mapa,
-  // que és l'ordre en què s'han de baixar —els quatre veïns són a una passa i les cantonades a dues— (docs/30, docs/70).
+  // **The first that is missing is a middle neighbour and not a corner**: the list of `missing` goes by the distance to the middle of the map,
+  // which is the order in which they have to be downloaded —the four neighbours are one step away and the corners two— (docs/30, docs/70).
   const char* first = strstr(g_out, "first ");
   TEST_ASSERT_NOT_NULL_MESSAGE(first, g_out);
   int first_x = 0;
@@ -15400,15 +15687,15 @@ void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(first, "first %d %d", &first_x, &first_y), g_out);
   const int steps = (first_x < 0 ? -first_x : first_x) + (first_y < 0 ? -first_y : first_y);
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, steps, g_out);
-  // **Un tros de la vora, a la memòria abans que el dit hi arribi, i el cau que es pot llençar** (1.1.30): `warm` en llegeix
-  // un de sol i diu si n'ha carregat un, i `cache(true)` el buida i torna el que hi havia abans de buidar-lo (docs/30, docs/70).
+  // **A tile of the edge, in memory before the finger gets there, and the cache that can be thrown away** (1.1.30): `warm` reads
+  // only one and says whether it has loaded one, and `cache(true)` empties it and returns what was there before emptying it (docs/30, docs/70).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "warm true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "warm cache 2"), g_out);
-  // **`map:cache(true)` el buida i diu quants n'hi ha després** (el número és el del cau que queda, que és zero) (docs/30).
+  // **`map:cache(true)` empties it and says how many there are afterwards** (the number is that of the cache that remains, which is zero) (docs/30).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "forget 0"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "after 0"), g_out);
-  // **El tros és al vidre i el que falta és un forat clar**: el mig del control és la tinta del tros (nivell zero) i la cantonada el
-  // requadre tretze amb què un tros que no hi és es veu que vindrà (docs/30, docs/90).
+  // **The tile is on the glass and what is missing is a clear hole**: the middle of the control is the ink of the tile (level zero) and the corner the
+  // thirteen box with which a tile that is not there is seen to be coming (docs/30, docs/90).
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(view.width / 2), 200), "the centre is not the tile");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(13, page_level(100, 100), "a hole of a tile that is coming is not its grey box");
@@ -15417,11 +15704,11 @@ void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
   for (int i = 0; i < 3; ++i) storage->remove(leftover[i]);
 }
 
-// **L'app Energy no demana el sensor de l'aire** (1.1.35, l'amo: *«Perdona??? que te a veure l'app d'energia amb els sensors
-// d'env?»*): el manifest deia `needs: ["display", "env"]` i el que la pàgina fa amb `env` és **pintar la paraula** en una fila
-// —llegeix `sys.caps()` i en diu els noms—, o sigui que el que demanava era un maquinari que no fa servir i l'app quedava refusa
-// a totes les plaques sense SHT30 (cinc de les sis, i el T5S3 de l'amo). El cas la fa córrer en un T5S3, que té vidre i no té
-// sensor de l'aire, i el que subjecta és que **arribi a ser la pàgina del davant** i que la seva fitxa no demani `env`
+// **The Energy app does not ask for the air sensor** (1.1.35, the owner: *«Excuse me??? what does the energy app have to do with the sensors
+// of env?»*): the manifest said `needs: ["display", "env"]` and what the page does with `env` is **paint the word** in a row
+// —it reads `sys.caps()` and says the names—, that is, what it was asking for was hardware it does not use and the app was refused
+// on all the boards without an SHT30 (five of the six, and the owner's T5S3). The case runs it on a T5S3, which has glass and has no
+// air sensor, and what it holds is that **it gets to be the front page** and that its record does not ask for `env`
 // (docs/40, docs/50).
 void test_the_energy_app_does_not_ask_for_the_air_sensor(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -15439,13 +15726,13 @@ void test_the_energy_app_does_not_ask_for_the_air_sensor(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/energy/manifest.json", "/apps/energy/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/energy/res/icon.png", "/apps/energy/res/icon.png"));
 
-  // **La fitxa del disc diu el que demana**, i el que demana és el vidre i prou (docs/40).
+  // **The record on disk says what it asks for**, and what it asks for is the glass and nothing more (docs/40).
   kernel::apps::Entry entry{};
   TEST_ASSERT_TRUE(kernel::apps::read("energy", entry));
   TEST_ASSERT_TRUE_MESSAGE(entry.works_here, "energy does not run on a board with a glass and no air sensor");
   TEST_ASSERT_TRUE_MESSAGE(entry.tables_here, entry.why_not);
   TEST_ASSERT_TRUE_MESSAGE(entry.needs_here, entry.why_not);
-  // **I cap dels noms que demana és `env`**: la pàgina en diu el nom quan la placa en té, i això és `sys.caps()` i no un permís.
+  // **And none of the names it asks for is `env`**: the page says its name when the board has it, and that is `sys.caps()` and not a permission.
   for (uint32_t i = 0; i < entry.needs_count; ++i) {
     TEST_ASSERT_NOT_EQUAL_MESSAGE(0, strcmp(entry.needs[i], "env"), "energy still asks for the air sensor");
   }
@@ -15463,10 +15750,10 @@ void test_the_energy_app_does_not_ask_for_the_air_sensor(void) {
   use_board("m5stack-atom");
 }
 
-// **La pàgina del cel diu per què no té la posició** (1.1.26, l'amo: *«L'app GPS funciona correctament? no aconsegueixo mai la
-// posició»*): no tenir-ne pot ser el commutador, el cable, l'antena o el cel, i cada un es remeia d'una manera diferent. El que
-// aquest cas subjecta és el primer —el commutador tancat—, que és el que abans es llegia com un problema d'antena, i la línia
-// que la pàgina deixa al registre quan el motiu canvia, que és el que una placa amb un cable es pot llegir (docs/30, docs/50).
+// **The sky page says why it does not have the position** (1.1.26, the owner: *«Does the GPS app work correctly? I never get the
+// position»*): not having it can be the switch, the cable, the antenna or the sky, and each one is fixed in a different way. What
+// this case holds is the first —the switch closed—, which is what before was read as an antenna problem, and the line
+// that the page leaves in the log when the reason changes, which is what a board with a cable can read (docs/30, docs/50).
 void test_the_sky_page_says_why_it_has_no_position(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("lilygo-t5s3-epaper-pro");
@@ -15482,11 +15769,11 @@ void test_the_sky_page_says_why_it_has_no_position(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/gps/gps.lua", "/apps/gps/gps.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/gps/manifest.json", "/apps/gps/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/gps/res/icon.png", "/apps/gps/res/icon.png"));
-  // **La clau del panell tancada**: el receptor no treballa i la pàgina no pot llegir el cel (docs/30, docs/50).
+  // **The switch of the panel closed**: the receiver does not work and the page cannot read the sky (docs/30, docs/50).
   TEST_ASSERT_TRUE(kernel::cfg::set_gps_on(false));
   pump_captured(60, g_out, sizeof(g_out), "run gps");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gps: the receiver is off"), g_out);
-  // **I la pàgina és un instrument i no un full**: es queda al vidre fins que se la tanca (docs/30).
+  // **And the page is an instrument and not a sheet**: it stays on the glass until it is closed (docs/30).
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the page of the sky ended by itself");
   close_any_app();
   TEST_ASSERT_TRUE(kernel::cfg::set_gps_on(true));
@@ -15498,8 +15785,8 @@ void test_the_sky_page_says_why_it_has_no_position(void) {
   use_board("m5stack-atom");
 }
 
-// **Els quadres del cantó i el món**: la pàgina pregunta al control què hi ha sota un dit i no torna a mesurar la capçalera, i el mig i el
-// zoom els mou el control (docs/30).
+// **The squares of the corner and the world**: the page asks the control what is under a finger and does not measure the header again, and the middle and the
+// zoom are moved by the control (docs/30).
 void test_the_map_answers_what_a_finger_hits_and_moves_the_world(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -15527,8 +15814,8 @@ void test_the_map_answers_what_a_finger_hits_and_moves_the_world(void) {
                            "console.print('presented')\n"));
   pump_captured(60, g_out, sizeof(g_out), "run maphit");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "pan "), g_out);
-  // **El dit empenya el paper**: a finger that walks a hundred pixels to the right shows what is on the left, o sigui que el mig se'n va
-  // cap a l'oest (docs/30).
+  // **The finger pushes the paper**: a finger that walks a hundred pixels to the right shows what is on the left, that is, the middle goes
+  // towards the west (docs/30).
   double lat = 0;
   double lon = 0;
   const char* pan = strstr(g_out, "pan ");
@@ -15541,7 +15828,7 @@ void test_the_map_answers_what_a_finger_hits_and_moves_the_world(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "follow follow"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "lens lens"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "search search"), g_out);
-  // **A baix del mig és al sud**: el punt que el dit ha tocat és un lloc del món i és sota el mig de la vista (docs/30).
+  // **Below the middle is south**: the point that the finger has touched is a place of the world and it is under the middle of the view (docs/30).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "world map "), g_out);
   const char* world = strstr(g_out, "world map ");
   double touched_lat = 0;
@@ -15555,8 +15842,8 @@ void test_the_map_answers_what_a_finger_hits_and_moves_the_world(void) {
   storage->remove("/apps/maphit");
 }
 
-// **ELS DOS QUADRES DE SOTA DEL MAPA** (l'amo: *«un botó amb roda dentada que porta a una nova vista amb l'opció de purgar tot el caché del
-// mapa… i un altre botó a la dreta, sobre el mapa, sota els botons "+" i "-" amb el botó layers»*). What this case measures is the two
+// **THE TWO SQUARES BELOW THE MAP** (the owner: *«a button with a cog wheel that leads to a new view with the option to purge all the cache of the
+// map… and another button on the right, over the map, under the "+" and "-" buttons with the layers button»*). What this case measures is the two
 // boxes the control grew: the gear at the bottom left and the layers under the minus, that the finger is told which one it hit —the page
 // is the one that opens the view and the menu— and that the two icons are really ink on the paper and not two empty squares
 // (docs/30, docs/40, docs/92).
@@ -15583,10 +15870,10 @@ void test_the_map_has_the_gear_and_the_layers_boxes(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gear gear"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "layers layers"), g_out);
-  // **La roda dentada és un anell amb el forat de paper al mig**: el centre és paper i vuit píxels més amunt hi ha la tinta de l'anell.
+  // **The cog wheel is a ring with the paper hole in the middle**: the centre is paper and eight pixels above is the ink of the ring.
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(34, 366), "the middle of the gear is not its hole of paper");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(34, 358), "the ring of the gear is not ink");
-  // **I les capes són tres rombes**: el de dalt és ple i el del mig és buit, que és el que fa que es vegi que n'hi ha més d'un.
+  // **And the layers are three diamonds**: the top one is full and the middle one is empty, which is what makes it visible that there is more than one.
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(506, 152), "the top layer is not ink");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(506, 162), "the layer under it is not paper");
   close_any_app();
@@ -15595,18 +15882,18 @@ void test_the_map_has_the_gear_and_the_layers_boxes(void) {
   storage->remove("/apps/mapgear");
 }
 
-// **ELS TROSSOS ES TOCA I NO ES TREPITGEN** (1.1.41, l'amo: *«el mapa surt amb talls, com mal alineat»*). Two tiles of this control
+// **THE TILES TOUCH AND DO NOT STEP ON EACH OTHER** (1.1.41, the owner: *«the map comes out with cuts, like badly aligned»*). Two tiles of this control
 // are placed by the same arithmetic —`floor((tx - left) * 256 + 0.5)`— and, because the step between two of them is exactly 256 and
 // integer, the two land 256 pixels apart **whatever the fraction is**. What broke that was a snap to an even pixel that came from
 // a fast path of another primitive (`image_row`, which copies whole rows), and that rounds **toward zero**: `-101 % 2` is `-1` and
-// `155 % 2` is `1`, o sigui que el tros de l'esquerra es movia un píxel a la dreta i el de la dreta un a l'esquerra, i dos veïns
-// es trepitjaven dos píxels. La prova és aquesta: un tros de tinta a l'esquerra, un de paper a la dreta i la columna on es troben
-// **exactament** on diu l'aritmètica, amb una vora senar a posta, que és la que el snap movia (docs/30, docs/90).
-// **El tros de la vora es llegeix per la seva columna i per la seva fila** (1.1.42): the leftmost tile of a view begins at a negative
+// `155 % 2` is `1`, that is, the left tile moved one pixel to the right and the right one one to the left, and two neighbours
+// stepped on each other by two pixels. The test is this: a tile of ink on the left, one of paper on the right and the column where they meet
+// **exactly** where the arithmetic says, with an odd edge on purpose, which is the one the snap moved (docs/30, docs/90).
+// **The tile of the edge is read by its column and by its row** (1.1.42): the leftmost tile of a view begins at a negative
 // pixel and the top one at a negative row —the arithmetic says so—, and what the glass gets has to be the columns and the rows of the
 // file that fall inside it and not the first ones of it. A tile of plain ink with **one column of paper** and **one band of another
 // level at its bottom rows** says both things at once: the hole has to be fifty-six pixels left of the tile's right edge, and the band
-// has to be on the top rows of the page. L'amo ho va veure al vidre: *«el mapa surt amb talls, com mal alineat»* (docs/30, docs/90).
+// has to be on the top rows of the page. The owner saw it on the glass: *«the map comes out with cuts, like badly aligned»* (docs/30, docs/90).
 void test_the_tile_of_the_edge_is_drawn_from_its_own_column(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -15674,11 +15961,11 @@ void test_the_tile_of_the_edge_is_drawn_from_its_own_column(void) {
   snprintf(next_tile, sizeof(next_tile), "/data/mapedge/tiles/ink/15/%d/%d.ics", fx + 1, fy);
   TEST_ASSERT_TRUE_MESSAGE(fx > 0 && fy > 0, g_out);
   TEST_ASSERT_TRUE_MESSAGE(down <= -110 && down >= -250, g_out);
-  // La fila del to de dalt (les sis últimes del tros) i una de la tinta: totes dues dins del canvas amb aquesta vista.
+  // The row of the top tone (the last six of the tile) and one of the ink: both inside the canvas with this view.
   const int y_hi = down + 252;
   const int y_lo = 4;
   TEST_ASSERT_TRUE_MESSAGE(y_hi > 2 && y_hi < 396, g_out);
-  // **La vora del tros, mesurada al vidre** i no endevinada: l'últim píxel de tinta de la fila.
+  // **The edge of the tile, measured on the glass** and not guessed: the last pixel of ink of the row.
   int last_ink = -1;
   for (int x = 0; x < 540; ++x) {
     if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y_lo)) == 0) last_ink = x;
@@ -15687,21 +15974,21 @@ void test_the_tile_of_the_edge_is_drawn_from_its_own_column(void) {
   snprintf(line, sizeof(line), "no tile of the edge is on the glass: the arithmetic says its edge at %d and the last ink is %d",
            edge, last_ink);
   TEST_ASSERT_TRUE_MESSAGE(last_ink > 120, line);
-  // **El forat de paper de la columna 200**: 56 píxels a l'esquerra de la vora del tros, que és el que diu que el fitxer s'ha
-  // llegit per la seva columna i no per la primera.
+  // **The paper hole of column 200**: 56 pixels to the left of the edge of the tile, which is what says that the file has
+  // been read by its column and not by the first one.
   const int hole = last_ink + 1 - 56;
   snprintf(line, sizeof(line), "the column of paper of the edge tile is not 56 left of its edge (hole %d, measured edge %d, arithmetic edge %d)",
            hole, last_ink + 1, edge);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(hole), static_cast<uint16_t>(y_lo)), line);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(hole - 1), static_cast<uint16_t>(y_lo)), "the ink left of the hole is not ink");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(hole + 1), static_cast<uint16_t>(y_lo)), "the ink right of the hole is not ink");
-  // **I les sis últimes files del fitxer**, que són la tira de to 7 del damunt del canvas.
+  // **And the last six rows of the file**, which are the tone 7 strip above the canvas.
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(7, page_level(static_cast<uint16_t>(last_ink - 60), static_cast<uint16_t>(y_hi)),
                                   "the last rows of the edge tile are not the top rows of the page");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(last_ink + 40), static_cast<uint16_t>(y_lo)),
                                   "the next tile is not its own paper");
   close_any_app();
-  // **I els trossos se'n van amb el cas**: the suite is one disk for all of its cases, and two files of 32 776 B written here
+  // **And the tiles go away with the case**: the suite is one disk for all of its cases, and two files of 32 776 B written here
   // would be read by nothing and paid by every run after this one (docs/85).
   storage->remove(edge_tile);
   storage->remove(next_tile);
@@ -15766,13 +16053,13 @@ void test_the_tiles_of_a_map_are_joined_and_do_not_overlap(void) {
   int down = 0;
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(at, "edge %d down %d", &edge, &down), g_out);
   TEST_ASSERT_TRUE_MESSAGE(edge > 8 && edge < 532, g_out);
-  // **La fila que es mira és la del tros de debò** (1.1.41): the tile starts at `down` and it can begin above the canvas, so the
+  // **The row that is looked at is that of the real tile** (1.1.41): the tile starts at `down` and it can begin above the canvas, so the
   // line of the check is the middle of what a person would see of it.
   const int first = (down > 0) ? down : 0;
   const int last = (down + 255 < 399) ? down + 255 : 399;
   TEST_ASSERT_TRUE_MESSAGE(last - first > 8, g_out);
   const uint16_t y = static_cast<uint16_t>(first + (last - first) / 2);
-  // **L'última columna del tros de tinta és tinta i la primera del de paper és paper**: a seam of the old code moved the boundary
+  // **The last column of the ink tile is ink and the first of the paper one is paper**: a seam of the old code moved the boundary
   // one way or the other, and both of these lines say so (docs/30, docs/90).
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(edge - 1), y), "the ink tile does not reach the edge");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(edge), y), "the paper tile starts before its edge");
@@ -15787,8 +16074,8 @@ void test_the_tiles_of_a_map_are_joined_and_do_not_overlap(void) {
   storage->remove("/apps/maptiles");
 }
 
-// **El que va damunt dels trossos es pinta**: la gota del lloc que la cerca ha trobat i la línia del carrer, que són el que fa que el mapa
-// digui **on** i no només que hi és. Sense trossos el paper és blanc, o sigui que la tinta que es llegeix és la dels dibuixos de sobre
+// **What goes over the tiles is painted**: the drop of the place the search has found and the line of the street, which are what makes the map
+// say **where** and not only that it is there. Without tiles the paper is white, that is, the ink that is read is that of the drawings on top
 // (docs/30, docs/40, docs/90).
 void test_the_map_draws_the_drop_and_the_street_of_a_search(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -15816,12 +16103,12 @@ void test_the_map_draws_the_drop_and_the_street_of_a_search(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   const uint16_t cx = static_cast<uint16_t>(view.width / 2);
-  // **La gota és un disc de tinta amb un forat de paper**: the head is thirty pixels above the point —a ring of paper of fifteen, a body of
-  // ink of ten and a hole of paper of five— i la punta de la gota és el lloc que s'ha buscat (docs/30, docs/92).
+  // **The drop is a disc of ink with a paper hole**: the head is thirty pixels above the point —a ring of paper of fifteen, a body of
+  // ink of ten and a hole of paper of five— and the tip of the drop is the place that has been searched for (docs/30, docs/92).
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(cx, 175), "the middle of the drop is not its hole of paper");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(cx, 168), "the body of the drop is not ink");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(cx, 162), "the ring of the drop is not paper");
-  // **I el carrer, una línia de tinta que travessa la vista pel mig** (docs/40): the ink of the line is four pixels, and the paper of its
+  // **And the street, a line of ink that crosses the view through the middle** (docs/40): the ink of the line is four pixels, and the paper of its
   // halo is drawn under it.
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(cx - 120), 200), "the street is not a line of ink");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, page_level(static_cast<uint16_t>(cx + 120), 200), "the street stops before the edge");
@@ -15832,8 +16119,8 @@ void test_the_map_draws_the_drop_and_the_street_of_a_search(void) {
   storage->remove("/apps/mappin");
 }
 
-// **LA CREU DE LA CERCA DEL MAPA BUIDA EL QUE HI HA ESCRIT** (l'amo: *«El botó de "X" de la caixa de text funciona? pico i no
-// esborra el contingut!»*). The cross is the system's button and the box of the map is a box like any other, but the map draws
+// **THE CROSS OF THE MAP SEARCH EMPTIES WHAT IS WRITTEN** (the owner: *«Does the "X" button of the text box work? I press and it does not
+// erase the content!»*). The cross is the system's button and the box of the map is a box like any other, but the map draws
 // its own paper under it —the capsule— and the finger goes through the page before it: what this case measures is that a
 // person who writes a name, closes the band and presses the cross finds the box empty and the page without the name.
 static void test_the_cross_of_the_map_empties_the_search(void) {
@@ -15856,38 +16143,38 @@ static void test_the_cross_of_the_map_empties_the_search(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated T5S3 has no finger");
   const kernel::ui::Canvas& view = kernel::ui::canvas();
-  // **La caixa de la cerca és a la capçalera** (`the_boxes` de l'app): la càpsula comença al marge més el quadre de seguir i vuit
-  // píxels, i la caixa és dins seu, darrere la lupa de quaranta-quatre. El punt que es toca és la meitat i no una cantonada.
+  // **The search box is in the header** (`the_boxes` of the app): the capsule starts at the margin plus the follow box and eight
+  // pixels, and the box is inside it, behind the magnifier of forty-four. The point that is touched is the middle and not a corner.
   const uint16_t box_x = static_cast<uint16_t>(view.x + 300);
   const uint16_t box_y = static_cast<uint16_t>(view.y + 34);
   press_finger(panel, box_x, box_y);
   pump_turns(200);
   TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box of the search did not bring the band");
 
-  // **I dues lletres amb el dit, que és com hi arriba un nom**: la primera fila de la banda és `q`, `w`, …
+  // **And two letters with the finger, which is how a name gets there**: the first row of the band is `q`, `w`, …
   press_finger(panel, band_finger_x(0), band_finger_y());
   press_finger(panel, band_finger_x(1), band_finger_y());
   pump_turns(120);
 
-  // **El dit que tanca la banda és fora de la capçalera**: el mapa queda sense edició, que és quan la creu es torna a veure.
+  // **The finger that closes the band is outside the header**: the map is left without editing, which is when the cross is seen again.
   press_finger(panel, static_cast<uint16_t>(view.x + 20), static_cast<uint16_t>(view.y + 500));
   pump_turns(200);
   TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(), "the band stayed up after a finger far from the box");
 
-  // **El quadrat de la creu, amb l'aritmètica del sistema**: `clear_square_of` (ui.cpp) fa la vora de dos píxels en una caixa
-  // fonda com aquesta, l'aire de vuit i un quadre de l'alçada de la línia de la cara, tot dins la caixa de la cerca.
+  // **The square of the cross, with the arithmetic of the system**: `clear_square_of` (ui.cpp) makes the two-pixel edge in a box
+  // as deep as this one, the air of eight and a square of the height of the line of the face, all inside the search box.
   const uint16_t line = kernel::ui::font_line_height(-1, 2);
   const uint16_t side = static_cast<uint16_t>((line > 40 - 2 * 2 - 4) ? 40 - 2 * 2 - 4 : line);
   const uint16_t cross_x = static_cast<uint16_t>(view.x + 114 + 346 - 8 - side + side / 2);
   const uint16_t cross_y = static_cast<uint16_t>(view.y + 14 + (40 - side) / 2 + side / 2);
-  // **I el text hi és abans de prémer**: la caixa pinta les dues lletres, que és el que el dit ha de fer desaparèixer.
+  // **And the text is there before pressing**: the box paints the two letters, which is what the finger has to make disappear.
   press_finger(panel, cross_x, cross_y);
   pump_turns(240);
 
   kernel::shell::close_app();
   pump_captured(40, g_out, sizeof(g_out), "close the map");
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
-  // **El nom no hi és**: el bloc de la vista es desa en tancar i diu el que tenia la caixa, i sense cerca no hi ha línia.
+  // **The name is not there**: the block of the view is saved on closing and says what the box had, and without a search there is no line.
   char saved[256] = {0};
   const bool has_state = read_text(storage, "/session/map/state", saved, sizeof(saved));
   TEST_ASSERT_TRUE_MESSAGE(has_state, "the map saved no state of the view");
@@ -15900,10 +16187,10 @@ static void test_the_cross_of_the_map_empties_the_search(void) {
   storage->remove("/apps/map");
 }
 
-// **La roda dentada diu què té el cau i la seva fila esborra el que hi ha a la targeta** (1.1.31, l'amo: *«un botó amb roda
-// dentada que porta a una nova vista amb l'opció de purgar tot el caché del mapa»*): la vista diu quants trossos hi ha a la
-// targeta i quants al cau de la memòria, i la fila que purga **esborra els `.ics`** i buida el cau de la memòria. És l'única
-// porta que esborra trossos del mapa, o sigui que és la que més ha de tenir un cas (docs/30, docs/70).
+// **The cog wheel says what the cache has and its row erases what is on the card** (1.1.31, the owner: *«a button with a cog
+// wheel that leads to a new view with the option to purge all the cache of the map»*): the view says how many tiles are in the
+// card and how many in the memory cache, and the row that purges **erases the `.ics`** and empties the memory cache. It is the only
+// the door that erases pieces of the map, so it is the one that most needs a case (docs/30, docs/70).
 void test_the_gear_of_the_map_purges_the_tiles_of_the_card(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -15915,8 +16202,8 @@ void test_the_gear_of_the_map_purges_the_tiles_of_the_card(void) {
   storage->mkdir("/apps/map");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/map.lua", "/apps/map/map.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/manifest.json", "/apps/map/manifest.json"));
-  // **Dos trossos a la targeta de la pàgina i un en una altra capa**: la vista compta el que hi ha sota `tiles/`, i la capa no
-  // és una carpeta especial (docs/30, docs/70).
+  // **Two pieces in the card of the page and one in another layer**: the view counts what is under `tiles/`, and the layer is not
+  // a special folder (docs/30, docs/70).
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/map/tiles/ink/15/17860"));
   TEST_ASSERT_TRUE(put_a_tile(storage, "/data/map/tiles/ink/15/17860/12345.ics"));
   TEST_ASSERT_TRUE(put_a_tile(storage, "/data/map/tiles/ink/15/17860/12346.ics"));
@@ -15930,10 +16217,10 @@ void test_the_gear_of_the_map_purges_the_tiles_of_the_card(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated T5S3 has no finger");
   const kernel::ui::Canvas& view = kernel::ui::canvas();
-  const int32_t map_h = static_cast<int32_t>(view.height) - 104;  // la franja de sota és `kNoteH` (docs/40)
+  const int32_t map_h = static_cast<int32_t>(view.height) - 104;  // the strip below is `kNoteH` (docs/40)
 
-  // **La roda dentada és a baix a l'esquerra**, al mateix lloc que el motor li dibuixa: el marge i el quadre de cinquanta-sis
-  // (`the_boxes` de la pàgina i `boxes_of` del nucli diuen els mateixos números) (docs/30, docs/90).
+  // **The cog is at the bottom left**, in the same place where the engine draws it: the margin and the box of fifty-six
+  // (`the_boxes` of the page and `boxes_of` of the kernel say the same numbers) (docs/30, docs/90).
   const uint16_t gear_x = static_cast<uint16_t>(view.x + 6 + 28);
   const uint16_t gear_y = static_cast<uint16_t>(view.y + map_h - 6 - 56 + 28);
   capture_begin();
@@ -15943,7 +16230,7 @@ void test_the_gear_of_the_map_purges_the_tiles_of_the_card(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "map: the cache page, 3 tile(s) on the card"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the cache page closed the map");
 
-  // **La fila que purga**: el títol, el compte i la fila de la llista, amb les alçades de línia de la cara del sistema (docs/30).
+  // **The row that purges**: the title, the count and the row of the list, with the line heights of the system face (docs/30).
   const uint16_t line_two = kernel::ui::font_line_height(-1, 2);
   const uint16_t line_one = kernel::ui::font_line_height(-1, 1);
   const uint16_t row = static_cast<uint16_t>(line_two + line_one + 16);
@@ -15954,14 +16241,14 @@ void test_the_gear_of_the_map_purges_the_tiles_of_the_card(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "map: 3 tile(s) purged, 0 left on the card"), g_out);
 
-  // **I els fitxers no hi són**: el que la fila esborra és la targeta, i el cau de la memòria es buida amb ella (docs/70).
+  // **And the files are not there**: what the row erases is the card, and the memory cache is emptied with it (docs/70).
   hal::Stat info;
   TEST_ASSERT_FALSE_MESSAGE(storage->stat("/data/map/tiles/ink/15/17860/12345.ics", info),
                             "the tile of the card is still there after the purge");
   TEST_ASSERT_FALSE(storage->stat("/data/map/tiles/osm/15/17860/12345.ics", info));
   TEST_ASSERT_TRUE_MESSAGE(storage->stat("/data/map/tiles/ink/15/17860", info), "the purge took the folder");
 
-  // **I la fila de tornar**, que és l'altra porta de la vista: el mapa torna i es pot moure (docs/30).
+  // **And the row to come back**, which is the other door of the view: the map comes back and it can be moved (docs/30).
   const uint16_t back_y = static_cast<uint16_t>(view.y + 14 + (line_two + 8) + (line_one + 8) + 8 + row + 8 + 8 + row / 2);
   press_finger(panel, static_cast<uint16_t>(view.x + 200), back_y);
   pump_turns(400);
@@ -15984,9 +16271,9 @@ void test_the_gear_of_the_map_purges_the_tiles_of_the_card(void) {
   storage->remove("/data/map");
 }
 
-// **El quadre de les capes llista les carpetes que hi ha i la que es tria es desa amb la vista** (1.1.31, l'amo: *«un altre
-// botó... amb el botó layers... un menú contextual de text amb la llista de layers disponibles»*): la capa és la carpeta dels
-// trossos, o sigui que el menú és el que hi ha a la targeta; la que s'està mirant va marcada, i triar-ne una altra és canviar de
+// **The layers box lists the folders there are and the one chosen is saved with the view** (1.1.31, the owner: *«another
+// button... with the layers button... a text context menu with the list of available layers»*): the layer is the folder of the
+// pieces, so the menu is what the card holds; the one being looked at is marked, and choosing another one is changing the
 // carpeta i desar-ho (docs/30, docs/40, docs/45).
 void test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -15999,8 +16286,8 @@ void test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen(void) {
   storage->mkdir("/apps/map");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/map.lua", "/apps/map/map.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/map/manifest.json", "/apps/map/manifest.json"));
-  // **Dues capes i una carpeta que no és cap nom**: la forma vella de la targeta tenia un zoom al lloc de la capa (`15`), i un
-  // número no és una mirada i no ha de sortir al menú (docs/30, docs/70).
+  // **Two layers and a folder that is not a name**: the old shape of the card had a zoom in the place of the layer (`15`), and a
+  // number is not a look and it must not come out in the menu (docs/30, docs/70).
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/map/tiles/ink/15/17860"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/map/tiles/osm/15/17860"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/map/tiles/15/17860"));
@@ -16013,16 +16300,16 @@ void test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(panel, "the emulated T5S3 has no finger");
   const kernel::ui::Canvas& view = kernel::ui::canvas();
 
-  // **El quadre de les capes és sota el «menys»**, al mateix número que el dibuixa el nucli: el marge, el quadre de cinquanta-sis
-  // i vuit píxels d'aire entre els dos (docs/30, docs/90).
+  // **The box of the layers is under the «minus»**, at the same number the kernel draws it: the margin, the box of fifty-six
+  // and eight pixels of air between the two (docs/30, docs/90).
   const uint16_t layers_x = static_cast<uint16_t>(view.x + view.width - 6 - 56 + 28);
   const uint16_t layers_y = static_cast<uint16_t>(view.y + 6 + 2 * (56 + 8) + 28);
   press_finger(panel, layers_x, layers_y);
   pump_turns(300);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the menu of the layers closed the map");
 
-  // **La tercera fila del menú és `osm`** (1.1.52): the menu is the three styles of the page —`hot`, `ink` and `topo`— and the
-  // folders the card has, all sorted, o sigui que les quatre files són `hot`, `ink`, `osm` i `topo` i la carpeta de la targeta és la
+  // **The third row of the menu is `osm`** (1.1.52): the menu is the three styles of the page —`hot`, `ink` and `topo`— and the
+  // folders the card has, all sorted, so the four rows are `hot`, `ink`, `osm` and `topo` and the folder of the card is the
   // tercera. The menu starts at the edge of the box and four pixels under it, and a row is a row of the list of answers.
   const uint16_t row = static_cast<uint16_t>(kernel::ui::font_line_height(-1, 2) + kernel::ui::font_line_height(-1, 1) + 16);
   const uint16_t menu_x = static_cast<uint16_t>(view.x + view.width - 6 - 56 + 56 - 168 + 84);
@@ -16036,7 +16323,7 @@ void test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen(void) {
   kernel::shell::close_app();
   pump_captured(40, g_out, sizeof(g_out), "close the map");
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the map did not end when it was asked");
-  // **I la capa triada es desa amb la vista**: una persona la troba en tornar (docs/45).
+  // **And the chosen layer is saved with the view**: a person finds it when coming back (docs/45).
   char saved[256] = {0};
   const bool has_state = read_text(storage, "/session/map/state", saved, sizeof(saved));
   TEST_ASSERT_TRUE_MESSAGE(has_state, "the map saved no state of the view");
@@ -16059,7 +16346,7 @@ void test_the_layers_box_lists_the_folders_and_keeps_the_one_chosen(void) {
 }
 
 // **L'AMO DEL CONTACTE ES DECIDEIX EN COMENÇAR** (0.179.34). L'amo: *«l'event, tant gest com toc(s) l'ha de rebre
-// l'objecte UI que hi ha sota quan comença l'acció. […] Si un swipe acaba sobre un botó, el botó no rep cap event»*.
+// the UI object under it when the action starts. […] If a swipe ends over a button, the button receives no event»*.
 // The keyboard's band is the one that could not obey it before, because it was asked with the point of the finger **in
 // every frame**: a drag that began on the page and crossed the band typed the key it happened to pass over. With one owner
 // per contact the band is asked once, with the row the finger landed on, and a drag that began on a box of the page types
@@ -16094,7 +16381,7 @@ void test_a_drag_that_crosses_the_keyboard_types_nothing(void) {
   TEST_ASSERT_NOT_NULL(panel);
   const uint16_t bar = kernel::bar::height();
 
-  // **La caixa agafa el dit i porta la banda**: the box is at (20, 60) of the view and a finger on it takes the focus, so
+  // **The box takes the finger and carries the band**: the box is at (20, 60) of the view and a finger on it takes the focus, so
   // the keyboard comes and the view shrinks to leave it the bottom of the glass (docs/30, docs/90).
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 100, static_cast<uint16_t>(bar + 80)));
@@ -16102,12 +16389,12 @@ void test_a_drag_that_crosses_the_keyboard_types_nothing(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(60);
   capture_end(g_out, sizeof(g_out));
-  // **I el que es mesura és la banda i no una línia de l'app** (0.179.48): the `resize` this case looked for was copied
+  // **And what is measured is the band and not a line of the app** (0.179.48): the `resize` this case looked for was copied
   // from the case of the focus and this app has no `on_resize` to print it; a drag that types nothing only means
   // something with the band up, which is what `keyboard_visible` says (docs/30, docs/80).
   TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the box did not bring the band of the system");
 
-  // **I un lliscament que comença a la caixa i baixa cap a la banda no escriu res**: the contact is the box's —it is where
+  // **And a slide that starts on the box and goes down towards the band writes nothing**: the contact is the box's —it is where
   // the finger landed— and the band that the finger crosses is not its own. With the band asked in every frame this drag
   // typed the key it passed over, which is the fault this case exists for (docs/30, docs/90).
   capture_begin();
@@ -16122,7 +16409,7 @@ void test_a_drag_that_crosses_the_keyboard_types_nothing(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "box "), g_out);
 
-  // **I el dial no escriu cap lletra a la banda** (0.179.46): the centre of the board is the door of the control it is on
+  // **And the dial writes no letter on the band** (0.179.46): the centre of the board is the door of the control it is on
   // and it is no key of the band any more —the band is the fingers'—, so the press that used to type a `q` types nothing,
   // leaves the box as it was and is the page's to hear (docs/30, docs/90).
   TEST_ASSERT_TRUE_MESSAGE(kernel::button::available(), "the emulated board has no keys for the dial");
@@ -16294,7 +16581,7 @@ void test_the_keyboard_is_chosen_in_cfg_and_writes_its_letters(void) {
                            "while not done do sys.delay(50):await() end\n"));
 
   pump_captured(20, g_out, sizeof(g_out), "run aztype");
-  // **Un dit sobre la primera tecla escriu l'`a` d'AZERTY** (0.179.46): the band is the fingers' and it draws the layout
+  // **A finger on the first key writes the `a` of AZERTY** (0.179.46): the band is the fingers' and it draws the layout
   // the setting chose, so the first key of the first row is an `a` —a QWERTY would have typed a `q` here— and the dial
   // types nothing at all, which is why this presses the glass and not the board (docs/30, docs/90).
   emu::Gt911Panel* panel = emu::touch_panel();
@@ -16306,7 +16593,7 @@ void test_the_keyboard_is_chosen_in_cfg_and_writes_its_letters(void) {
   pump_turns(40);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "typed a"), g_out);
-  // **La lletra hi és i l'app no s'ha mogut**: la banda escriu a la caixa amb el nucli i la pàgina espera en pausa (docs/30).
+  // **The letter is there and the app has not moved**: the band writes to the box with the kernel and the page waits in pause (docs/30).
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app went on turning under the band");
   kernel::shell::close_app();
   pump_turns(20);
@@ -16354,18 +16641,18 @@ void test_the_home_app_comes_up_with_the_board(void) {
   TEST_ASSERT_EQUAL_STRING("comer", kernel::cfg::home_app());
   pump_captured(20, g_out, sizeof(g_out), "cfg home");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "settings: home comer"), g_out);
-  // **El default és el del build i no el d'aquest entorn** (0.179.54): `pio test` sense `-e` corre a l'entorn de
-  // l'emulador, on `LUNOK_HOME_APP` és `home_eink` i no buit, i aquesta línia deia `none` a la força: el cas mesurava
-  // l'entorn on s'havia compilat i no la configuració, i era vermell a `pio test` i verd a `pio test -e test` (13/11).
-  // El que la línia ha de dir és el default del build, sigui quin sigui, i qui el sap és `cfg::home_default()`.
+  // **The default is the one of the build and not the one of this environment** (0.179.54): `pio test` without `-e` runs in the environment of
+  // the emulator, where `LUNOK_HOME_APP` is `home_eink` and not empty, and this line said `none` by force: the case measured
+  // the environment it had been built in and not the configuration, and it was red on `pio test` and green on `pio test -e test` (13/11).
+  // What the line has to say is the default of the build, whichever it is, and the one who knows it is `cfg::home_default()`.
   char the_default[96];
   snprintf(the_default, sizeof(the_default), "this board's default is %s",
            (kernel::cfg::home_default()[0] != '\0') ? kernel::cfg::home_default() : "none");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, the_default), g_out);
 
-  // **The boot asks the queue and the turn starts it** (0.190.247, l'amo: *«shell fa "run home_eink &" només entrar»*):
-  // `kernel::boot` writes `run <home> &` a la cua d'ordres i és el torn qui la fa, o sigui que després de l'arrencada la
-  // pàgina encara no hi és i el cas ha de deixar córrer el torn —el camí de debò és aquest i no una crida directa (docs/30,
+  // **The boot asks the queue and the turn starts it** (0.190.247, the owner: *«shell does "run home_eink &" as soon as it enters»*):
+  // `kernel::boot` writes `run <home> &` to the command queue and it is the turn that runs it, so after the boot the
+  // page is not there yet and the case has to let the turn run —the real path is this one and not a direct call (docs/30,
   // docs/40).
   capture_begin();
   kernel::boot(hal::platform());
@@ -16429,13 +16716,13 @@ void test_the_caret_blinks_without_the_app(void) {
                            "kb:show('alpha')\n"
                            "ui.present('gc16')\n"
                            "console.print('caret page up')\n"
-                           // **Una pàgina que només espera** (1.1.37): mentre la banda és a sobre, l'app està en pausa i el
-                           // que parpelleja és el nucli (docs/30, docs/90).
+                           // **A page that only waits** (1.1.37): while the band is on top, the app is in pause and what
+                           // blinks is the kernel (docs/30, docs/90).
                            "while true do sys.delay(100):await() end\n"));
 
   pump_captured(2000, g_out, sizeof(g_out), "run blink");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "caret page up"), g_out);
-  // **I les dues meitats del parpelleig són al vidre amb l'app aturada**: each half is a `du` of the box of the caret, and
+  // **And the two halves of the blink are on the glass with the app stopped**: each half is a `du` of the box of the caret, and
   // the page of this app has no other `du` in it —the box and the page go up with the `gc16` of the present before— (docs/30).
   const int halves = count_of(g_out, "mode 1 du (page)");
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(2, halves, g_out);
@@ -16448,7 +16735,7 @@ void test_the_caret_blinks_without_the_app(void) {
   storage->remove("/apps/blink");
 }
 
-// **El bloc parpellegeja mentre la caixa té el focus i no s'atura** (0.179.61): it stood still after six blinks, and on the
+// **The block blinks while the box has the focus and it does not stop** (0.179.61): it stood still after six blinks, and on the
 // glass a person reads a cursor that stopped as a cursor that died. Five seconds and a bit at six hundred milliseconds is
 // eight blinks, and all eight have to be there (docs/30, docs/50, docs/90).
 void test_the_caret_keeps_blinking_while_the_box_has_the_focus(void) {
@@ -16466,25 +16753,25 @@ void test_the_caret_keeps_blinking_while_the_box_has_the_focus(void) {
                            "kb.target = box\n"
                            "kb:show('alpha')\n"
                            "ui.present('gc16')\n"
-                           // **La pàgina només espera** (1.1.37): el parpelleig és del nucli i l'app està en pausa mentre
-                           // la banda és a sobre, o sigui que el que el cas compta són els pintats del vidre (docs/30, docs/90).
+                           // **The page only waits** (1.1.37): the blink is the kernel's and the app is in pause while
+                           // the band is on top, so what the case counts are the paints of the glass (docs/30, docs/90).
                            "while true do sys.delay(100):await() end\n"));
 
-  // **Set segons de rellotge i no cinc i mig** (1.1.40): the blink is **eight hundred and fifty milliseconds** since 0.189.34
-  // —the number is a setting, `cfg cursor delay`, and not a cursor—, i el cas comptava les voltes d'una finestra de cinc mil
-  // quatre-cents que **depèn de quan cau la primera**: set hi caben si arrenca al primer terç de segon i sis si no, i la
-  // màquina decidia el resultat d'un cas sobre el nucli —aquí la primera volta hi cau i el cas era vermell sempre, sol i
-  // enmig de la suite—. Amb set segons les voltes són vuit o nou i **un cursor que s'atura a la sisena no hi arriba**, que és
-  // el que el cas va trobar el 0.179.61; i un període de sis-cents en donaria onze, o sigui que el número encara diu el que ha
+  // **Seven seconds of clock and not five and a half** (1.1.40): the blink is **eight hundred and fifty milliseconds** since 0.189.34
+  // —the number is a setting, `cfg cursor delay`, and not a cursor—, and the case counted the turns of a window of five thousand
+  // four hundred that **depends on when the first one falls**: seven fit if it starts in the first third of a second and six if not, and the
+  // machine decided the result of a case about the kernel —here the first turn falls in it and the case was red always, alone and
+  // in the middle of the suite—. With seven seconds the turns are eight or nine and **a cursor that stops at the sixth does not reach it**, which is
+  // what the case found on 0.179.61; and a period of six hundred would give eleven, so the number still says what it has
   // de dir (docs/30, docs/90).
   pump_captured(7000, g_out, sizeof(g_out), "run settle");
-  // **I es compta al vidre** (1.1.37): cada volta és un `du` de la caixa del cursor, i la pàgina d'aquesta app no en té cap
-  // altre —el que no parpelleja puja amb el `gc16` del present d'abans—.
+  // **And it is counted on the glass** (1.1.37): every turn is a `du` of the box of the cursor, and the page of this app has no other
+  // one —what does not blink goes up with the `gc16` of the present before it—.
   const int blinks = count_of(g_out, "mode 1 du (page)");
-  // **Vuit o més, i no un número exacte** (1.1.43): 7 000 ms són 8,24 períodes de 850, o sigui que la fase decideix si la
-  // vuitena volta hi cau just o no, i una màquina carregada pot ajuntar dues passades. El que el cas ha de dir és el que un
-  // cursor aturat no pot fer —el defecte de la 0.179.61 eren sis voltes i prou—, i el sostre només diu que el rellotge no
-  // s'ha accelerat (docs/30, docs/90).
+  // **Eight or more, and not an exact number** (1.1.43): 7 000 ms are 8.24 periods of 850, so the phase decides whether the
+  // eighth turn falls in it or not, and a loaded machine can join two passes. What the case has to say is what a
+  // stopped cursor cannot do —the defect of 0.179.61 was six turns and that is all—, and the ceiling only says that the clock has not
+  // sped up (docs/30, docs/90).
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(8, blinks, g_out);
   TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(10, blinks, g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app ended instead of waiting under the band");
@@ -16550,7 +16837,7 @@ void test_the_dial_stops_on_a_text_box_and_the_centre_enters_it(void) {
   pump_turns(20);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "enter box band true"), g_out);
-  // **El que escriu és un dit** (0.179.46): the band is the fingers', so the letter comes from the glass —the first key of
+  // **What writes is a finger** (0.179.46): the band is the fingers', so the letter comes from the glass —the first key of
   // the first row— and hiding the band from the app's `on_change` is how the page says it has finished typing. **The
   // centre is what leaves the field** (`editing` off), and only then do the arrows belong to the walk again: the up key
   // walks the dial to the button and its centre clicks it, which is what says the field did not eat the walk (docs/30,
@@ -16592,8 +16879,8 @@ void test_the_dial_stops_on_a_text_box_and_the_centre_enters_it(void) {
 }
 
 // **A slider is entered with the centre before its keys are its own** (0.117.0): the owner with the board in his hand,
-// *«Al rebre el focus, els botons continuarán com sempre (canviant focus) s'ha de polsar el botó central per "entrar" al
-// slider i llavors si escollir el valor amb els mateixos dos botons»*. Outside, the two keys walk the dial as always;
+// *«When it receives the focus, the buttons will go on as always (changing focus), the centre button has to be pressed to "enter" the
+// slider and then to choose the value with the same two buttons»*. Outside, the two keys walk the dial as always;
 // inside, they are the number; and the centre gives them back and means "leave" and nothing else (docs/30, docs/92).
 void test_a_slider_takes_the_keys_only_after_the_centre(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -16638,9 +16925,9 @@ void test_a_slider_takes_the_keys_only_after_the_centre(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "click slider true"), g_out);
 
-  // **Inside, the two keys are the number**, i la de dalt és la que apuja (0.182.1, l'amo: *«amunt dreta»*): el dial de
+  // **Inside, the two keys are the number**, and the top one is the one that raises it (0.182.1, the owner: *«up right»*): the dial of
   // l'emulador té la tecla 1 a dalt i la 2 a baix, i el cas premia la de baix esperant sis i set, o sigui el mapa d'abans de la
-  // 0.182.1 —el valor baixava a quatre i a tres, que és el que fa la tecla de baix— (docs/30, docs/90, docs/85).
+  // 0.182.1 —the value went down to four and to three, which is what the down key does— (docs/30, docs/90, docs/85).
   capture_begin();
   for (int i = 0; i < 2; ++i) {
     emu::press_key(1, true);
@@ -16679,12 +16966,12 @@ void test_a_slider_takes_the_keys_only_after_the_centre(void) {
 // **A dialog has two doors and the dial picks one before it presses it**: the chosen door moves with the arrows and
 // the centre fires `on_accept` or `on_cancel`, and closing the card is the app's —the old rule: read the action,
 // close, and then run it— (docs/30, docs/90).
-// **Un dit al tub del slider posa el número on ha caigut** (0.192.34, l'amo: *«L'slider de l'app banner es un control UI? Ha de ser un
-// control UI. I el mes important… ha de funcionar xD. Si moc l'slider no passa res de res»*). Fins ara un slider només el movien les
-// dues tecles del dial, i una placa amb vidre i una tecla no en té cap: el control hi era i no hi havia manera de canviar-lo. El dit
-// pregunta al nucli quin número hi ha sota seu —`slider_value_at`, la mateixa geometria amb què es dibuixa el botó del tub— i l'app
-// sent `on_change` amb el camp ja escrit; **no entra en `editing`**, perquè entrar és el que dona les tecles al número i un dit ja ha
-// dit quin número vol (docs/30, docs/90, docs/92).
+// **A finger on the tube of the slider puts the number where it has fallen** (0.192.34, the owner: *«Is the slider of the banner app a UI control? It has to be a
+// UI control. And the most important thing… it has to work xD. If I move the slider nothing happens at all»*). Until now a slider was only moved by the
+// two keys of the dial, and a board with a glass and one key has none: the control was there and there was no way to change it. The finger
+// asks the kernel which number is under it —`slider_value_at`, the same geometry the button of the tube is drawn with— and the app
+// sends `on_change` with the field already written; **it does not enter `editing`**, because entering is what gives the keys to the number and a finger has already
+// said which number it wants (docs/30, docs/90, docs/92).
 void test_a_finger_on_the_track_puts_the_number_where_it_landed(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board_with_fingers("m5stack-paper");
@@ -16707,13 +16994,13 @@ void test_a_finger_on_the_track_puts_the_number_where_it_landed(void) {
 
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
-  // **Aquesta suite ha deixat la política de son amb zero segons de quietud** en els casos del capítol de l'energia, i un
-  // `press_finger` espera mil dues-centes voltes: el cas mesuraria un aparell adormit i el que vingués darrere encara més. Es diu que
-  // aquest cas no és de la política i es torna a deixar com era (docs/60, docs/85).
+  // **This suite has left the sleep policy with zero seconds of stillness** in the cases of the energy chapter, and a
+  // `press_finger` waits a thousand two hundred turns: the case would measure a sleeping device and the one coming after even more. It says that
+  // this case is not about the policy and it is left as it was again (docs/60, docs/85).
   const bool the_policy_was_on = kernel::power::idle_sleep_allowed();
   kernel::power::set_idle_sleep_allowed(false);
   const kernel::ui::Canvas& view = kernel::ui::canvas();
-  // **Els dos caps del tub i el mig**, en píxels de la vista: the control is at 20,60 and is 400 wide, so the ends of its box are
+  // **The two ends of the tube and the middle**, in pixels of the view: the control is at 20,60 and is 400 wide, so the ends of its box are
   // the two ends of the tube's travel and the middle is the middle of the number (docs/90).
   const uint16_t y = static_cast<uint16_t>(view.y + 60 + 30);
   auto ask = [&](int px, int& value) -> bool {
@@ -16733,10 +17020,10 @@ void test_a_finger_on_the_track_puts_the_number_where_it_landed(void) {
   TEST_ASSERT_TRUE_MESSAGE(ask(220, middle), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(10, right, "the end of the tube is the top of the range");
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, left, "the other end is the bottom of the range");
-  // **I el mig és un número del mig**: the tube is walked from one end to the other and the three points are in order, que és el que
-  // una persona veu del botó quan hi posa el dit.
+  // **And the middle is a number of the middle**: the tube is walked from one end to the other and the three points are in order, which is what
+  // a person sees of the button when they put a finger on it.
   TEST_ASSERT_TRUE_MESSAGE(middle > left && middle < right, g_out);
-  // **Un dit no és el botó del mig**: the control was not entered, so the two keys are still the walk of the dial.
+  // **A finger is not the centre button**: the control was not entered, so the two keys are still the walk of the dial.
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "click slider"), "a finger entered the slider with the centre's door");
   kernel::power::set_idle_sleep_allowed(the_policy_was_on);
 
@@ -16807,8 +17094,8 @@ void test_a_dialog_answers_with_the_door_the_dial_is_on(void) {
   storage->remove("/apps/asker");
 }
 
-// **A card that goes away takes its ink with it** (0.173.2, the owner: *«sembla que els modals al tancar-se no netegen
-// correctament la pantalla»*). A card has no buffer of its own: it paints into the pixels of the page, so nothing keeps a
+// **A card that goes away takes its ink with it** (0.173.2, the owner: *«it seems that the modals, when they close, do not clean
+// the screen correctly»*). A card has no buffer of its own: it paints into the pixels of the page, so nothing keeps a
 // copy of what was underneath and a release that only marks the box leaves the frame and the words on the glass for ever.
 // The system fills the hole with the paper of the page and asks every control that was inside it to paint itself again —
 // with a buffer or without one—, and this case counts the pixels of the glass before the card and after it: the page of a
@@ -16928,7 +17215,7 @@ void test_a_card_that_goes_away_takes_its_ink_with_it(void) {
   kernel::boot(hal::platform());
 }
 
-// **The page that paints itself paints its own hole** (0.173.3, the owner: *«l'app hauria de repintar la seva area dañada,
+// **The page that paints itself paints its own hole** (0.173.3, the owner: *«the app should repaint its damaged area,
 // no?»*). The page of the case above has no draw of its own, so a primitive under the card is lost —the system can only
 // paint paper and ask the controls—. An app whose view has an `on_draw` is the other way round: the release leaves the box
 // owed to the page, `ui.present` calls the draw of the view **cut at that box**, and the dark square of the app comes back
@@ -17019,14 +17306,14 @@ void test_a_page_that_paints_itself_paints_its_own_hole(void) {
   kernel::boot(hal::platform());
 }
 
-// **La galeria de tipus de lletra comença amb el disc net** (0.189.48): the sample of a face and the shape of the view are
+// **The font gallery starts with a clean disk** (0.189.48): the sample of a face and the shape of the view are
 // sessions the app parks on the disk when it ends —`/session/fonts/<clau>`— and this suite has **one** disk for every case,
 // so a case that wanted the word `made` read the `kept` of the case before it, and a `state` block of another case opened a
 // specimen nobody had pressed. Every case of `fonts` says this before it starts the app, which is the moment the app asks
 // for its blocks (docs/30, docs/75, docs/85).
 void forget_the_gallery(void) {
   kernel::session::forget("fonts");
-  // **I el terreny de l'app, que una prova que peta a mitges deixa a mitges**: the folder of the app is made by the case and
+  // **And the ground of the app, which a test that crashes halfway leaves halfway**: the folder of the app is made by the case and
   // given back at its end, so a case that fails on the way leaves it and the next one dies in `mkdir` —which is a cascade
   // and not a failure—. A clean ground is a case that answers for itself (docs/85).
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -17036,7 +17323,7 @@ void forget_the_gallery(void) {
   storage->remove("/apps/fonts/fonts.lua");
   storage->remove("/apps/fonts/manifest.json");
   storage->remove("/apps/fonts");
-  // **I les cares que el cas d'abans hi va deixar**: `/res/fonts` is the door of the page and every case writes its own faces
+  // **And the faces that the case before left there**: `/res/fonts` is the door of the page and every case writes its own faces
   // into it —a `bdf`, a `pcf`, a licence—, so a case that leaves one is a shelf with a row too many for the next one (the
   // cases run alone and pass, which is how this was found, 15/11, docs/85).
   struct Names : public hal::ListSink {
@@ -17058,11 +17345,11 @@ void forget_the_gallery(void) {
   }
 }
 
-// **La galeria guarda la mostra de cada cara en una sessió i la torna a pintar com una còpia** (0.189.26, l'amo: *«l'app
-// Fonts … guarda una mostra del tipus de lletra amb el nom de la font … a una sessió de sistema. Quan s'obre l'app Fonts es
-// busquen aquestes sessions de sistema per recuperar la previsualització de la font, que s'usarà com a títol de l'entry»*):
-// el primer obre dibuixa el nom **amb la seva pròpia cara** i el desa (`made`), i el segon el troba i el copia (`kept`) sense
-// tornar a obrir la cara per a la mostra; el bloc queda a `/session/fonts/<clau>`, i `sessions` el llista (docs/30, docs/75).
+// **The gallery keeps the sample of every face in a session and paints it again as a copy** (0.189.26, the owner: *«the app
+// Fonts … keeps a sample of the typeface with the name of the font … in a system session. When the app Fonts is opened,
+// these system sessions are looked up to recover the preview of the font, which will be used as the title of the entry»*):
+// the first open draws the name **with its own face** and saves it (`made`), and the second finds it and copies it (`kept`) without
+// opening the face again for the sample; the block stays at `/session/fonts/<key>`, and `sessions` lists it (docs/30, docs/75).
 void test_the_gallery_keeps_the_preview_of_a_face_in_a_session(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -17080,21 +17367,21 @@ void test_the_gallery_keeps_the_preview_of_a_face_in_a_session(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/fonts/manifest.json", "/apps/fonts/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/fonts/res/icon.png", "/apps/fonts/res/icon.png"));
 
-  // **Dues cares, i la segona és la que fa una mostra d'amplada senar** (0.189.48): the width of a sample is the width of
+  // **Two faces, and the second one is the one that makes a sample of odd width** (0.189.48): the width of a sample is the width of
   // the name in its own face, and `dejavusans-latin1` lands on an odd one —four hundred and seventy-five pixels— while
   // `dejavusans-bold` lands on an even one. A canvas of this system is a whole number of bytes wide and rounds an odd width
   // **down**, so the block was written a byte a row narrower than `cv:blit` read it and the title came back as diagonal
   // stripes, with this case green because it only read the word `kept` (found on the emulator, 15/11, docs/30, docs/75).
   TEST_ASSERT_TRUE(copy_a_face(storage, "dejavusans-latin1.ttf"));
 
-  // **El primer obre dibuixa la mostra i la desa.**
+  // **The first open draws the sample and saves it.**
   kernel::log_echo(true);
   pump_captured(400, g_out, sizeof(g_out), "run fonts");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: sample dejavusans-bold.ttf made "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: sample dejavusans-latin1.ttf made "), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "fonts: sample dejavusans-bold.ttf kept "),
                            "the first open found a preview that it had not made yet");
-  // **I cap mostra és d'amplada senar**: the block of a sample says the width of its picture and `cv:blit` reads the rows
+  // **And no sample is of odd width**: the block of a sample says the width of its picture and `cv:blit` reads the rows
   // with that width, so an odd one is a picture that shifts two pixels a row.
   for (const char* at = strstr(g_out, "fonts: sample "); at != nullptr; at = strstr(at + 14, "fonts: sample ")) {
     int w = 0;
@@ -17104,7 +17391,7 @@ void test_the_gallery_keeps_the_preview_of_a_face_in_a_session(void) {
     TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, h, at);
   }
 
-  // **I la pàgina del primer obre, per comparar-la amb la del segon**: a copy is the same picture or it is not a copy.
+  // **And the page of the first open, to compare it with the one of the second**: a copy is the same picture or it is not a copy.
   static uint8_t the_page[600 * 1000];
   size_t page_bytes = 0;
   {
@@ -17115,14 +17402,14 @@ void test_the_gallery_keeps_the_preview_of_a_face_in_a_session(void) {
   }
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, static_cast<int>(page_bytes), g_out);
 
-  // **El segon la troba i la copia**: the block is the picture of the row, so the face does not have to draw it again.
+  // **The second one finds it and copies it**: the block is the picture of the row, so the face does not have to draw it again.
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
   pump_captured(400, g_out, sizeof(g_out), "run fonts");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: sample dejavusans-bold.ttf kept "), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "fonts: sample dejavusans-bold.ttf made "),
                            "the second open drew the preview again instead of copying it");
-  // **I el vidre és el mateix**: every pixel of the view is the one the first open left, which is the whole of what
+  // **And the glass is the same**: every pixel of the view is the one the first open left, which is the whole of what
   // `cv:capture` and `cv:blit` promise —a copy of the pixels and not a picture that comes back shifted— (docs/30).
   {
     const kernel::ui::Canvas& view = kernel::ui::canvas();
@@ -17150,7 +17437,7 @@ void test_the_gallery_keeps_the_preview_of_a_face_in_a_session(void) {
     TEST_ASSERT_EQUAL_INT_MESSAGE(0, different, said);
   }
 
-  // **I el bloc és una sessió de l'app**: the head of the block carries the file and its size, which is what makes an
+  // **And the block is a session of the app**: the head of the block carries the file and its size, which is what makes an
   // unchanged face a copy and a replaced one a new drawing.
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
@@ -17174,15 +17461,15 @@ void test_the_gallery_keeps_the_preview_of_a_face_in_a_session(void) {
 }
 
 // **The viewer of the faces opens every format the system reads** (0.174.1, the owner: *«fes una app visualitzadora de
-// fonts. Que obri tots els formats suportats per el sistema i mostri la font»*). The shelf asks the kernel to load each
+// fonts. That it opens all the formats supported by the system and shows the font»*). The shelf asks the kernel to load each
 // file of `/fonts` once and says what it is —a `.lfont`, a `.bdf`, a `.pcf` and a TrueType, which are the four readers of
 // `font::load_any`— and a file that is not a face says the reason instead of disappearing. Then a finger on a row opens
 // the specimen, the face draws its own words at its own sizes, and the way back is a button and the pinch. **The three
 // places of the door are in it**: the flash, the card and the app's own `apps/<id>/fonts` (docs/30, docs/70, docs/85).
-// **La galeria torna a l'exemplar que la persona tenia obert** (0.189.27, la norma 0.189.12 de docs/30): `state` desa la
-// pàgina del prestatge, la fila del cercle i **la fila que té l'exemplar obert**, i la pàgina el llegeix abans de col·locar
-// res. El cas obre un exemplar amb un dit, tanca l'app, la torna a obrir i el que ha de veure és el mateix exemplar i no el
-// prestatge: `fonts: came back to <fitxer>` i la pàgina oberta (docs/30, docs/45).
+// **The gallery comes back to the copy the person had open** (0.189.27, the 0.189.12 rule of docs/30): `state` saves the
+// page of the shelf, the row of the ring and **the row that has the copy open**, and the page reads it before placing
+// anything. The case opens a copy with a finger, closes the app, opens it again and what it has to see is the same copy and not the
+// shelf: `fonts: came back to <file>` and the page open (docs/30, docs/45).
 void test_the_gallery_comes_back_on_the_specimen_it_was_left_on(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -17206,7 +17493,7 @@ void test_the_gallery_comes_back_on_the_specimen_it_was_left_on(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/fonts/manifest.json", "/apps/fonts/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/fonts/res/icon.png", "/apps/fonts/res/icon.png"));
 
-  // **On és la fila, dit per l'app** (`run fonts shelf`): a case presses a name and not a coordinate it would have to know.
+  // **Where the row is, said by the app** (`run fonts shelf`): a case presses a name and not a coordinate it would have to know.
   kernel::log_echo(true);
   pump_captured(400, g_out, sizeof(g_out), "run fonts shelf");
   int row_x = -1;
@@ -17224,7 +17511,7 @@ void test_the_gallery_comes_back_on_the_specimen_it_was_left_on(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: open dejavusans-bold.ttf"), g_out);
 
-  // **La forma queda al bloc quan l'app es tanca**, i el segon obre torna a l'exemplar i no al prestatge.
+  // **The shape stays in the block when the app closes**, and the second open comes back to the copy and not to the shelf.
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
   pump_captured(400, g_out, sizeof(g_out), "run fonts");
@@ -17328,8 +17615,8 @@ void test_the_font_viewer_opens_every_format_the_system_reads(void) {
     pump_turns(400);
     return true;
   };
-  // **El dit que camina de costat i torna** (0.192.28): the specimen has no door of its own any more, o sigui que el camí que
-  // aquest cas prem és el gest —dos-cents quaranta píxels cap a un costat, al mig del vidre— (docs/30).
+  // **The finger that walks sideways and comes back** (0.192.28): the specimen has no door of its own any more, so the path that
+  // this case presses is the gesture —two hundred and forty pixels to one side, in the middle of the glass— (docs/30).
   auto swipe = [&](int x, int y, int walk) {
     if (!panel->finger_down(0, static_cast<uint16_t>(view.x + x), static_cast<uint16_t>(view.y + y))) return false;
     pump_turns(40);
@@ -17348,7 +17635,7 @@ void test_the_font_viewer_opens_every_format_the_system_reads(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: open bdf-sample.bdf BDF"), g_out);
 
-  // **I la manera de tornar és el gest** (0.192.28, l'amo: *«Treu el botó UI "back" de la vista detall de Fonts»*): the
+  // **And the way to come back is the gesture** (0.192.28, the owner: *«Take the UI "back" button out of the Fonts detail view»*): the
   // specimen is a view on top of the shelf, so the finger that walks sideways gives it back and the shelf is what is left
   // —the arrow of the card of the bar and the pinch are the other two roads, and they are the system's— (docs/30).
   capture_begin();
@@ -17499,9 +17786,9 @@ void test_a_card_over_the_page_takes_the_walk_and_gives_it_back(void) {
   pump_captured(60, g_out, sizeof(g_out), "run modaler");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "phase 1"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
-  // **I el botó del darrere ja sap que no té el dial** (0.189.136): a card over the page takes the walk, so the control that had
+  // **And the back button already knows it does not have the dial** (0.189.136): a card over the page takes the walk, so the control that had
   // the ring hears `on_focus(false)` when the card comes up —the ring is the card's— and hears `true` again when the card goes.
-  // El cas deia que no s'havia dit res encara, que és el que passava quan la targeta no prenia el dial fins que una tecla la
+  // The case said that nothing had been said yet, which is what happened when the card did not take the dial until a key
   // trobava (docs/30, docs/90).
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, times_in(g_out, "behind focus false"), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, times_in(g_out, "behind focus true"), g_out);
@@ -17520,12 +17807,12 @@ void test_a_card_over_the_page_takes_the_walk_and_gives_it_back(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "accept 2"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "behind clicked"), "the key went through the card");
-  // **I en aquesta fase no ha perdut res**: the card took the dial when it came up, which was the phase before this one, so the
+  // **And in this phase it has lost nothing**: the card took the dial when it came up, which was the phase before this one, so the
   // key of this capture only walks the card's doors and the page behind says nothing (0.173.1, 0.189.136).
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, times_in(g_out, "behind focus false"), g_out);
   // **I tampoc no l'ha recuperat**: the card closed and the app asked its second question from the same turn, so the page never
   // had an instant with no card on it and the button behind has not heard `on_focus(true)` yet. La tornada es veu a la fase del
-  // cancel, que és l'última pregunta (0.172.1, 0.189.136, docs/30, docs/90).
+  // cancel, which is the last question (0.172.1, 0.189.136, docs/30, docs/90).
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, times_in(g_out, "behind focus true"), g_out);
 
   // **And a finger outside the card is its cancel**: the app asks a second question from its loop, the card goes up, and
@@ -17543,12 +17830,12 @@ void test_a_card_over_the_page_takes_the_walk_and_gives_it_back(void) {
   // this phase begins with the card already on the glass (and its `phase 2` line went out in the one before).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cancel 2"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "behind clicked"), "the finger went through the card");
-  // **I el dit no li pren res al botó** (0.189.136): the card was already up with the dial, so the contact on the paper of the page
+  // **And the finger takes nothing from the button** (0.189.136): the card was already up with the dial, so the contact on the paper of the page
   // behind is not a press of anything and the button has nothing to lose; what it does hear is the ring coming back when the card
-  // of the cancel goes, que és la tornada que el cas demanava des de la 0.172.1 (docs/30, docs/90).
+  // of the cancel goes, which is the return the case has been asking for since 0.172.1 (docs/30, docs/90).
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, times_in(g_out, "behind focus false"), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, times_in(g_out, "behind focus true"), g_out);
-  // **I la tornada es veu quan algú torna a preguntar pel camí** (0.172.1, 0.189.136): the ring goes back to the page on the walk
+  // **And the return is seen when somebody asks for the path again** (0.172.1, 0.189.136): the ring goes back to the page on the walk
   // that finds no card any more, so this is the key that proves the give back and not a paint (docs/30, docs/90).
   capture_begin();
   emu::press_key(1, true);
@@ -17665,7 +17952,7 @@ void test_a_menu_skips_the_option_the_app_hid(void) {
   kernel::boot(hal::platform());
 }
 
-// **La targeta d'una tria és del sistema, i el dit i el dial que la responen també** (0.189.102): a picker is a card of the
+// **The card of a choice is the system's, and the finger and the dial that answer it too** (0.189.102): a picker is a card of the
 // system —`__dialog`, so the page under it answers nothing— and **the pick still has to reach the app**: the finger that
 // presses a value picks it, and the centre of the dial picks the value the band of ink is on. A finger on one of the two keys
 // of the foot turns the page and picks nothing at all, and the dial carries on from the value the finger left it on
@@ -17716,7 +18003,7 @@ void test_a_picker_picks_the_value_the_finger_pressed() {
   const uint16_t card_x = static_cast<uint16_t>(view.x + 80);
   const uint16_t card_y = static_cast<uint16_t>(view.y + 150);
 
-  // **Un dit a la tecla de la dreta del peu gira la pàgina i no tria res**: the key is square, the size of a finger, and it sits
+  // **A finger on the right key of the foot turns the page and chooses nothing**: the key is square, the size of a finger, and it sits
   // in the bottom corner of the card.
   capture_begin();
   pump_turns(20);
@@ -17728,7 +18015,7 @@ void test_a_picker_picks_the_value_the_finger_pressed() {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "page 2"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "pick"), g_out);
 
-  // **I un dit a la primera casella de la pàgina tria el primer valor d'aquella pàgina**, que és el primer de la segona: the
+  // **And a finger on the first cell of the page chooses the first value of that page**, which is the first of the second: the
   // card is the page while it is up and the pick reaches the app.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(card_x + 30), static_cast<uint16_t>(card_y + 137)));
@@ -17858,10 +18145,10 @@ void test_a_menu_bar_answers_with_the_title_and_the_entry(void) {
   kernel::boot(hal::platform());
 }
 
-// **El ganxo de l'enter pot dir que es queda la banda** (1.1.43): `on_enter` que torna `true` vol dir «el que ve després
-// ho escriuré jo en aquesta caixa», que és el que fa la pàgina del teclat de Bluetooth (envia l'enter, buida la caixa i
-// segueix escrivint-hi). Sense aquesta resposta el 13 acaba l'edició i baixa la banda —1.1.42—, i amb ella la caixa conserva
-// el focus, l'`editing`, el destí de la banda i les seves tecles (docs/30, docs/90).
+// **The enter hook can say that it keeps the band** (1.1.43): `on_enter` returning `true` means «what comes next
+// I will write it myself in this box», which is what the page of the Bluetooth keyboard does (it sends the enter, empties the box and
+// goes on writing in it). Without this answer the 13 ends the editing and takes the band down —1.1.42—, and with it the box keeps
+// the focus, the `editing`, the destination of the band and its keys (docs/30, docs/90).
 void test_the_enter_of_a_box_can_keep_the_band_when_the_app_says_so(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -17892,7 +18179,7 @@ void test_the_enter_of_a_box_can_keep_the_band_when_the_app_says_so(void) {
   pump_turns(40);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "enter a"), g_out);
-  // **La banda hi és i la lletra següent encara entra**: the box cleared its own text in the hook and the keys are still its
+  // **The band is there and the next letter still enters**: the box cleared its own text in the hook and the keys are still its
   // (docs/30, docs/90).
   TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the band went down although the hook said it stays");
   capture_begin();
@@ -17912,7 +18199,7 @@ void test_the_enter_of_a_box_can_keep_the_band_when_the_app_says_so(void) {
 // **The enter of a box of one line is the app's and it lets the app run** (1.1.42): `ui_keyboard_typed(13)` on a box that is not
 // multiline ends the edition in `on_enter(self)`, leaves the text alone **and takes the band down**, because while the band is up the
 // app does not get its turns —the owner asked for that pause— and an app that is told something with the band standing has nothing to do
-// it with. L'amo: *«la caixa de text del mapa no es pot utilitzar... escric i <enter> no sembla fer res»* (docs/30, docs/50, docs/90).
+// it with. The owner: *«the text box of the map cannot be used... I write and <enter> does not seem to do anything»* (docs/30, docs/50, docs/90).
 void test_the_enter_of_a_box_of_one_line_tells_the_app(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -17942,7 +18229,7 @@ void test_the_enter_of_a_box_of_one_line_tells_the_app(void) {
   pump_captured(200, g_out, sizeof(g_out), "run enterbox");
   capture_begin();
   pump_turns(40);
-  // **La banda és a sobre i l'app no gira**: the pause is the reason the enter has to take the band down, so the case says it too.
+  // **The band is on top and the app does not turn**: the pause is the reason the enter has to take the band down, so the case says it too.
   TEST_ASSERT_TRUE_MESSAGE(kernel::ui::keyboard_visible(), "the band did not come up for the box");
   const char* before = strstr(g_out, "ran after the enter");
   TEST_ASSERT_NULL_MESSAGE(before, "the app ran while the band was up");
@@ -17954,7 +18241,7 @@ void test_the_enter_of_a_box_of_one_line_tells_the_app(void) {
   pump_turns(60);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "enter ab"), g_out);
-  // **I el que ve després del 13 és un torn de l'app**: a band that stayed would leave the name in the app's hand for ever (docs/30).
+  // **And what comes after the 13 is a turn of the app**: a band that stayed would leave the name in the app's hand for ever (docs/30).
   TEST_ASSERT_FALSE_MESSAGE(kernel::ui::keyboard_visible(), "the band stayed up after the enter of a box of one line");
   const char* enter_at = strstr(g_out, "enter ab");
   TEST_ASSERT_NOT_NULL_MESSAGE(enter_at, g_out);
@@ -17988,13 +18275,13 @@ void test_a_box_of_lines_types_and_the_enter_writes_a_break(void) {
                            "ui.present('gc16')\n"
                            "sys.delay(3000):await()\n"));
 
-  // **Una arrencada d'app passa per la cua i no és un torn** (0.200.16): the twentieth turn is not enough for the app to be born
+  // **An app start goes through the queue and is not a turn** (0.200.16): the twentieth turn is not enough for the app to be born
   // and print its line —the launch is one of the four lines the kernel carries between turns—, so the window of this pump is the
   // same one the other runs of the suite use and the case reads what the app said (docs/30, docs/85).
   pump_captured(200, g_out, sizeof(g_out), "run writer");
   // **These lines are printed before the capture opens**, so they are read from the output of the run itself
   // (`pump_captured`) and not from the window the rest of the test reads (docs/85).
-  // **El nombre de files no és el que aquest cas ha de dir** (0.200.16): the line height is the one of the font the page has, and
+  // **The number of rows is not what this case has to say** (0.200.16): the line height is the one of the font the page has, and
   // this suite walks by the settings a case before it left —alone the same box of two hundred answers six rows and after another
   // case it answered four—, so what is asked here is that the box answers a number of rows of more than one and the case goes on
   // to the break of the enter, which is what it is about (docs/80, docs/92).
@@ -18060,7 +18347,7 @@ void test_a_selector_opens_the_list_the_app_puts_up(void) {
   capture_begin();
   pump_turns(20);
   // The centre opens the list and **the card is already the whole walk** (0.172.0 and 0.189.136): the dial does not have to
-  // leave the field first, o sigui que the first arrow walks the menu to its second option and the second one to the third;
+  // leave the field first, so the first arrow walks the menu to its second option and the second one to the third;
   // the centre chooses the one the band of ink is on. The case used to count one arrow for the transfer, which was the walk of
   // a page whose card did not take the dial (docs/30, docs/90).
   emu::press_button(true);
@@ -18157,11 +18444,11 @@ void test_the_cross_of_a_notice_dismisses_the_newest(void) {
 
 // **A grid walks its cells and pages itself**: the arrows walk the cells, the page follows the cursor so the app never turns
 // a page, and the centre picks the cell it is on with `on_pick(self, index)` (docs/30, docs/90).
-// **El bloqueig de la pantalla és una app i el sistema l'obre en tres moments** (0.189.150, l'amo: *«El Toggle de la pestanya
-// "Privacy" activa que es llenci l'app escollida com lock al inici del sistema i al despertar d'un sleep»*): l'arrencada de la
-// placa, el retorn d'un son i els minuts sense màns. Aquest cas prova els dos que no han d'esperar deu minuts —l'inici i el
-// despert— i la porta que refusa un número de minuts que la pàgina no sap ensenyar, amb una pàgina de la seva collita perquè
-// el que es mira és el nucli i no una app del disc (docs/30, docs/60).
+// **The lock of the screen is an app and the system opens it at three moments** (0.189.150, the owner: *«The Toggle of the tab
+// "Privacy" enables the app chosen as lock to be launched at the start of the system and on waking from a sleep»*): the boot of the
+// board, the return from a sleep and the minutes with no hands on it. This case tests the two that must not wait ten minutes —the start and the
+// wake— and the door that refuses a number of minutes the page cannot show, with a page of its own making because
+// what is looked at is the kernel and not an app of the disk (docs/30, docs/60).
 void test_the_lock_covers_the_glass_at_the_start_and_after_a_sleep(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -18178,14 +18465,14 @@ void test_the_lock_covers_the_glass_at_the_start_and_after_a_sleep(void) {
   emu::set_options(opts);
   TEST_ASSERT_NOT_NULL(hal::platform().display());
 
-  // **La porta dels minuts és la llista de la pàgina** (5, 10 i 15, amb deu de sèrie): a number the row cannot show would be a
+  // **The door of the minutes is the list of the page** (5, 10 and 15, with ten as the default): a number the row cannot show would be a
   // setting a person cannot change back, so the door says no and the store keeps what it had (docs/30).
   TEST_ASSERT_EQUAL_UINT8(10, kernel::cfg::lock_after_minutes());
   TEST_ASSERT_FALSE_MESSAGE(kernel::cfg::set_lock_after_minutes(7), "the door took seven minutes");
   TEST_ASSERT_EQUAL_UINT8(10, kernel::cfg::lock_after_minutes());
   TEST_ASSERT_TRUE(kernel::cfg::set_lock_after_minutes(5));
 
-  // **I amb el commutador cert, la pàgina del pany és la del començament** (0.189.159): the lock is started as the page of the
+  // **And with the switch on, the page of the lock is the one of the start** (0.189.159): the lock is started as the page of the
   // boot and **no home app is started behind it** —the page of the start is asked for by the lock itself when it opens—, which is
   // the order the owner asked for (docs/30, docs/60).
   TEST_ASSERT_TRUE(kernel::cfg::set_lock_app("lockpage"));
@@ -18202,7 +18489,7 @@ void test_the_lock_covers_the_glass_at_the_start_and_after_a_sleep(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[I][HOME]"),
                            "the home app was started behind the lock, and the lock is the one that asks for it");
 
-  // **El despert d'un son demana la pàgina una altra vegada**: a person who has opened it comes back to a covered glass, which is
+  // **The wake from a sleep asks for the page once again**: a person who has opened it comes back to a covered glass, which is
   // the whole point of the switch —`lock::note_a_wake` is what `power.cpp` calls when a light sleep returns— (docs/60).
   close_any_app();
   TEST_ASSERT_FALSE(kernel::lock::locked());
@@ -18210,8 +18497,8 @@ void test_the_lock_covers_the_glass_at_the_start_and_after_a_sleep(void) {
   pump_turns(60);
   TEST_ASSERT_TRUE_MESSAGE(kernel::lock::locked(), "the wake did not bring the lock back");
 
-  // **I amb el commutador apagat no hi ha cap pàgina**: the same wake and the same turns, and the board stays where the person
-  // left it —un bloqueig que no es pot apagar seria una placa que no es deixa fer servir (docs/30, docs/45).
+  // **And with the switch off there is no page**: the same wake and the same turns, and the board stays where the person
+  // left it —a lock that cannot be switched off would be a board that does not let itself be used (docs/30, docs/45).
   close_any_app();
   TEST_ASSERT_TRUE(kernel::cfg::set_lock_on(false));
   kernel::lock::note_a_wake();
@@ -18227,14 +18514,14 @@ void test_the_lock_covers_the_glass_at_the_start_and_after_a_sleep(void) {
   storage->remove("/apps/lockpage");
 }
 
-// **El paquet d'un administrador, el pany de la pantalla i els tres tocs** (0.189.99, 0.189.101): `admin` als `permissions`
-// és el que fa que la màquina de Lua d'una app es faci amb la taula `admin` a dins, i una app que no el porta no la té —`nil`
-// i no una taula que refusa—. El pany és el vidre sencer de la 0.136.0 amb **les portes de tornada tancades**:
-// `ui.full_screen(false)` és refusat amb `E_PERM` i els tres tocs que tornen la barra a qualsevol altra app no hi són. **I els
-// tres tocs que tanquen l'app del davant tampoc no són del sistema si l'app els demana** (`admin.triple_tap_close(false)`): el
-// gest queda a la cua i la pàgina el llegeix, que és el que necessita una pantalla de bloqueig per comptar-lo — i el que fa
-// que aquest cas sigui decisiu és que **sense la crida el sistema tanca l'app amb el mateix `triple`** i la pàgina no arriba a
-// dir mai que els ha sentit (docs/30, docs/40, docs/46 D1).
+// **The package of an administrator, the lock of the screen and the three taps** (0.189.99, 0.189.101): `admin` in the `permissions`
+// is what makes the Lua machine of an app be made with the `admin` table inside, and an app that does not carry it does not have it —`nil`
+// and not a table that refuses—. The lock is the whole glass of 0.136.0 with **the doors back closed**:
+// `ui.full_screen(false)` is refused with `E_PERM` and the three taps that give the bar back to any other app are not there. **And the
+// three taps that close the app in front are not the system's either if the app asks for them** (`admin.triple_tap_close(false)`): the
+// gesture stays in the queue and the page reads it, which is what a lock screen needs to count it — and what makes
+// this case decisive is that **without the call the system closes the app with the same `triple`** and the page does not get to
+// ever say that it has heard them (docs/30, docs/40, docs/46 D1).
 void test_only_an_administrator_gets_the_admin_table_and_a_lock(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -18256,7 +18543,7 @@ void test_only_an_administrator_gets_the_admin_table_and_a_lock(void) {
       "  console.print('whole ' .. tostring(ui.full_screen()))\n"
       "  local back, err = ui.full_screen(false)\n"
       "  console.print('back ' .. tostring(back) .. ' ' .. tostring(err and err.code))\n"
-      // **I els tres tocs queden per a la pàgina** (0.189.101): the answer is the state after the call, and `false` is «the
+      // **And the three taps stay for the page** (0.189.101): the answer is the state after the call, and `false` is «the
       // system does not close this app with three taps any more» (docs/30).
       "  console.print('taps close ' .. tostring(admin.triple_tap_close(false)))\n"
       "end\n"
@@ -18264,7 +18551,7 @@ void test_only_an_administrator_gets_the_admin_table_and_a_lock(void) {
       "while taps < 3 do\n"
       "  local gesture = touch.gesture()\n"
       "  while gesture do\n"
-      // **Un gest pot ser més d'un toc** (0.189.99): the glass counts taps and the third inside its window comes out as one
+      // **A gesture can be more than one tap** (0.189.99): the glass counts taps and the third inside its window comes out as one
       // `triple`, so a page that only reads `tap` counts two of the three a person made (docs/30).
       "    if gesture.kind == 'tap' then taps = taps + 1\n"
       "    elseif gesture.kind == 'double' then taps = taps + 2\n"
@@ -18289,19 +18576,19 @@ void test_only_an_administrator_gets_the_admin_table_and_a_lock(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "admin is table"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "locked true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "whole true"), g_out);
-  // **I el vidre és el panell amb la barra fora, dit pel sistema**: the page can lie about its own glass and the kernel cannot.
+  // **And the glass is the panel with the bar outside, said by the system**: the page can lie about its own glass and the kernel cannot.
   TEST_ASSERT_TRUE(kernel::ui::is_full_screen());
   TEST_ASSERT_FALSE(kernel::bar::visible());
-  // **I el vidre no torna per una crida de l'app**: the refusal names the lock and not the heap, because a page sent to look
+  // **And the glass does not come back through a call of the app**: the refusal names the lock and not the heap, because a page sent to look
   // at its memory by a door that is locked for another reason is a page that looks in the wrong place (docs/30, docs/50).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "back nil E_PERM"), g_out);
-  // **I els tres tocs del vidre queden per a la pàgina**: the call answers with the state after it, which is `false` —the system
+  // **And the three taps of the glass stay for the page**: the call answers with the state after it, which is `false` —the system
   // closes this app with three taps no more— and the gesture is not taken out of the queue any more (docs/30).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "taps close false"), g_out);
   TEST_ASSERT_FALSE(kernel::ui::three_taps_close());
   TEST_ASSERT_FALSE(kernel::bar::visible());
 
-  // **Els tres tocs, seguits** (0.189.99, 0.189.101): three taps inside the window of the glass —and not three taps waited out
+  // **The three taps, in a row** (0.189.99, 0.189.101): three taps inside the window of the glass —and not three taps waited out
   // of it—, which is **one `triple`** and the gesture the system used to keep for closing the app (docs/30, docs/92). The
   // console of the page is captured here: it holds what the app writes while the taps happen.
   capture_begin();
@@ -18316,13 +18603,13 @@ void test_only_an_administrator_gets_the_admin_table_and_a_lock(void) {
   // The `triple` is said three hundred and fifty milliseconds after the third lift, which is the window it waits for.
   pump_turns(400);
   capture_end(g_out, sizeof(g_out));
-  // **Els tres tocs són de l'app i no del sistema**: it heard the gesture and the glass is still the app's. **Aquesta línia és
+  // **The three taps are the app's and not the system's**: it heard the gesture and the glass is still the app's. **This line is
   // la prova**: with the gesture taken by the system the page is closed on the third tap and the loop that reads
   // `touch.gesture()` never runs again, so nothing else is said —the page ends after this and the app goes with it, which is
   // why there is no live app to ask about here— (docs/30, docs/46 D1).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "heard true whole true"), g_out);
 
-  // **I el pany obre la barra i prou**: the app gives it back and the strip of the system is where it belongs again.
+  // **And the lock opens the bar and that is all**: the app gives it back and the strip of the system is where it belongs again.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "opened false"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "whole at the end false"), g_out);
   TEST_ASSERT_FALSE(kernel::ui::screen_locked());
@@ -18333,7 +18620,7 @@ void test_only_an_administrator_gets_the_admin_table_and_a_lock(void) {
   storage->remove("/apps/boss/manifest.json");
   storage->remove("/apps/boss");
 
-  // **I una app sense la clau no té la taula**: the same page, one key less, and `admin` is a `nil` that the page reads as
+  // **And an app without the key does not have the table**: the same page, one key less, and `admin` is a `nil` that the page reads as
   // one —there is no table to refuse a call, because a refusal is an answer and this is not a question (docs/30, docs/40).
   TEST_ASSERT_TRUE(add_app(storage, "plain",
                            "{\"title\":\"Plain\",\"version\":\"0.1.0\","
@@ -18407,11 +18694,11 @@ void test_a_grid_walks_its_cells_and_pages_itself(void) {
   storage->remove("/apps/launcher");
 }
 
-// **La part blanca d'una graella també gira la pàgina** (0.189.155, l'amo: *«el control UI Grid ha de respondre al swipe també a
+// **The white part of a grid also turns the page** (0.189.155, the owner: *«the UI Grid control has to answer the swipe also on
 // la part blanca sense icones»*): a grid whose cells are the app's own controls **is not a stop of the dial** —its cells are,
 // one by one, and the box of the grid is not walked—, so a swipe that landed on the paper between them found no control at all
-// and the page never turned. The box of the grid is where its page has been turned from since the 0.187.0; el que faltava era
-// preguntar quina graella hi ha sota el punt on el dit va caure (docs/30, docs/90).
+// and the page never turned. The box of the grid is where its page has been turned from since the 0.187.0; what was missing was
+// to ask which grid is under the point where the finger fell (docs/30, docs/90).
 void test_a_grid_turns_its_page_from_the_paper_between_its_cells(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -18428,11 +18715,11 @@ void test_a_grid_turns_its_page_from_the_paper_between_its_cells(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
 
-  // **Vuit cel·les en una graella de tres columnes dins d'una caixa de tres-centes**: the page is what the box holds
+  // **Eight cells in a grid of three columns inside a box of three hundred**: the page is what the box holds
   // (`icon_grid_cells`: three columns by the two rows of a cell of a mark and a name), so it holds six cells —the first page
-  // is 1 to 6 and the second one is the last two—, **i la resta de la caixa és paper, que és on ha de caure el dit**. El
-  // número de cel·les que hi caben és de la graella i no d'aquest cas: el que el cas demana és que el gest arribi a la
-  // graella quan el dit no té cap cel·la a sota.
+  // is 1 to 6 and the second one is the last two—, **and the rest of the box is paper, which is where the finger has to fall**. The
+  // number of cells that fit in it is the grid's and not this case's: what the case asks is that the gesture reaches the
+  // grid when the finger has no cell under it.
   TEST_ASSERT_TRUE(add_app(storage, "shelf",
                            "{\"title\":\"Shelf\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            "local grid = ui.icon_grid(300, 300)\n"
@@ -18456,13 +18743,13 @@ void test_a_grid_turns_its_page_from_the_paper_between_its_cells(void) {
                            "end\n"));
 
   pump_captured(20, g_out, sizeof(g_out), "run shelf");
-  // **La primera pàgina és la que l'app ha dit en arrencar** (docs/80): the grid is put on the cell 7 before the page is
+  // **The first page is the one the app has said on starting** (docs/80): the grid is put on the cell 7 before the page is
   // presented, so the line of the boot is where the number 7 is read —the captures that follow do not have it—.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "grid at 7"), g_out);
   capture_begin();
   pump_turns(20);
   // **El dit cau al paper** (the second page has two cells at the top left and the rest of the box is paper) **i camina cap a la
-  // dreta**, que és la pàgina d'abans (0.189.1): the grid is at 20,60 of the view and the bar is forty-eight rows of the glass.
+  // right**, which is the page before (0.189.1): the grid is at 20,60 of the view and the bar is forty-eight rows of the glass.
   TEST_ASSERT_TRUE(panel->finger_down(0, 270, 358));
   pump_turns(10);
   for (int dx = 40; dx <= 160; dx += 40) {
@@ -18472,11 +18759,11 @@ void test_a_grid_turns_its_page_from_the_paper_between_its_cells(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(200);
   capture_end(g_out, sizeof(g_out));
-  // **El dit sobre el paper de la segona pàgina la porta a la primera** (0.189.155): the cursor goes to the first cell of the
+  // **The finger on the paper of the second page takes it to the first** (0.189.155): the cursor goes to the first cell of the
   // page that is now on the glass, which is 1 —six cells a page— and that is the whole of what the gesture asks for.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "grid at 1"), g_out);
-  // **I el mateix dit cap a l'altra banda torna a la pàgina que hi havia**: a finger to the left asks for the page after this one,
-  // i el paper de la segona també és seu (docs/30, docs/90).
+  // **And the same finger to the other side goes back to the page there was**: a finger to the left asks for the page after this one,
+  // and the paper of the second one is its too (docs/30, docs/90).
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 270, 358));
   pump_turns(10);
@@ -18502,11 +18789,11 @@ void test_a_grid_turns_its_page_from_the_paper_between_its_cells(void) {
   kernel::boot(hal::platform());
 }
 
-// **Un dit sobre una graella de cel·les del nucli tria la cel·la on cau** (0.200.18): the cells of a `ui.icon_grid` with
-// `items` are painted by the kernel and there is no control under the finger, o sigui que el contacte cau a la caixa de la
-// graella —i la graella és un contenidor, que fins avui només mesurava el camí per girar la pàgina i tornava abans de
-// preguntar quina cel·la era—. El dit hi és, la cel·la es tria i el rellevant crida `on_pick` amb el número, que és la
-// meitat que el dial ja tenia (docs/30, docs/90).
+// **A finger on a grid of kernel cells chooses the cell it falls on** (0.200.18): the cells of a `ui.icon_grid` with
+// `items` are painted by the kernel and there is no control under the finger, so the contact falls on the box of the
+// grid —and the grid is a container, which until today only measured the path to turn the page and returned before
+// asking which cell it was—. The finger is there, the cell is chosen and the relevant one calls `on_pick` with the number, which is the
+// half the dial already had (docs/30, docs/90).
 void test_a_finger_on_a_grid_picks_the_cell_it_lands_on(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -18605,9 +18892,9 @@ void test_the_board_says_where_its_keys_are(void) {
 
 void test_an_app_asks_for_the_processor_speed(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La placa que escala el rellotge** (0.190.227): the emulator's default model is the ATOM, and the two ATOMs of this
-  // project go always at 240 —`dfs` false in their model—, o sigui que `power.cpu(80)` és un número que aquella placa no
-  // té i el cas mesurava un refús amb el nom d'una velocitat. El Paper sí que escala (docs/50, docs/85).
+  // **The board that scales the clock** (0.190.227): the emulator's default model is the ATOM, and the two ATOMs of this
+  // project go always at 240 —`dfs` false in their model—, so `power.cpu(80)` is a number that board does not
+  // have and the case measured a refusal with the name of a speed. The Paper does scale (docs/50, docs/85).
   use_board("m5stack-paper");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -18622,7 +18909,7 @@ void test_an_app_asks_for_the_processor_speed(void) {
                             "power.cpu(160)\n"));
 
   TEST_ASSERT_TRUE_MESSAGE(run_captured("run fast", g_out, sizeof(g_out)), g_out);
-  // **Una app arrenca amb el processador a dalt** (0.179.38): a start is a foreseeable burst and the window is open while
+  // **An app starts with the processor up** (0.179.38): a start is a foreseeable burst and the window is open while
   // the app reads its source, builds an interpreter and lays its first page out, so the first thing an app reads about
   // the speed is the top step —and asking for one of its own is what makes it the step the system goes back to—.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cpu 240"), g_out);
@@ -18642,10 +18929,10 @@ void test_an_app_asks_for_the_processor_speed(void) {
 // glass the 31/10, which is where the number came from (docs/60).
 void test_a_sleep_cut_short_is_not_a_measurement(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La placa d'aquest cas és la que dorm i no té rellotge de debò** (0.200.75): the emulated ATOM does not sleep any more —it is what
+  // **The board of this case is the one that sleeps and has no real clock** (0.200.75): the emulated ATOM does not sleep any more —it is what
   // the board says, `board::sleeps()`— and this case is about the machinery of a sleep on a board whose RTC timer is the chip's. El Paper
-  // i la T5S3 també dormen, però tenen un xip de rellotge i el despertar arriba com a `woke on the clock`, o sigui que la placa que diu
-  // el que aquest cas mesura és el **T-Koala** (docs/50, docs/60, docs/85).
+  // and the T5S3 sleep too, but they have a clock chip and the wake arrives as `woke on the clock`, so the board that says
+  // what this case measures is the **T-Koala** (docs/50, docs/60, docs/85).
   use_board("ttgo-t-koala");
   hal::IKeyValue* nvs = hal::platform().nvs();
   TEST_ASSERT_NOT_NULL(nvs);
@@ -18673,16 +18960,16 @@ void test_a_sleep_cut_short_is_not_a_measurement(void) {
   // number is the one asked for and that it is said as early (31/10).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, ", 2435"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "ms before the hour it was given"), g_out);
-  // **I el número es desa al magatzem amb el seu nom** (0.190.152): `power last` va passar a contestar què va fer la darrera
-  // dormida —quines portes anava armades i quina ja era oberta—, i la mesura del rellotge és el que el nucli deixa a `power/drift`
-  // amb `power/cause`, o sigui que la pregunta d'aquest cas es fa on és el número (docs/50, docs/60).
+  // **And the number is saved in the store with its name** (0.190.152): `power last` went on to answer what the last one did
+  // nap —which doors it carried armed and which one was already open—, and the clock's measure is what the kernel leaves at `power/drift`
+  // with `power/cause`, that is, the question of this case is asked where the number is (docs/50, docs/60).
   char drift[24] = {0};
   size_t drift_len = 0;
   TEST_ASSERT_TRUE_MESSAGE(nvs->get("power", "drift", drift, sizeof(drift) - 1, drift_len),
                            "the number of the sleep was not kept at all");
   TEST_ASSERT_GREATER_THAN_UINT32(0, static_cast<uint32_t>(drift_len));
-  // **El número és el de la bestreta i no un zero** (0.190.152): la darrera xifra és cosa del rellotge, o sigui que es demana el
-  // començament del número i no el número sencer (docs/60, docs/80).
+  // **The number is the one of the advance and not a zero** (0.190.152): the last digit is the clock's business, so what is asked for is the
+  // beginning of the number and not the whole number (docs/60, docs/80).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(drift, "-2435"), drift);
   char cause[32] = {0};
   size_t cause_len = 0;
@@ -18707,10 +18994,10 @@ void test_a_sleep_cut_short_is_not_a_measurement(void) {
 // was given, and the board says how far from that hour it woke (docs/90).
 void test_a_light_sleep_comes_back_with_the_clock_moved(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La placa d'aquest cas és la que dorm i no té rellotge de debò** (0.200.75): the emulated ATOM does not sleep any more —it is what
+  // **The board of this case is the one that sleeps and has no real clock** (0.200.75): the emulated ATOM does not sleep any more —it is what
   // the board says, `board::sleeps()`— and this case is about the machinery of a sleep on a board whose RTC timer is the chip's. El Paper
-  // i la T5S3 també dormen, però tenen un xip de rellotge i el despertar arriba com a `woke on the clock`, o sigui que la placa que diu
-  // el que aquest cas mesura és el **T-Koala** (docs/50, docs/60, docs/85).
+  // and the T5S3 sleeps too, but it has a clock chip and the wake comes as `woke on the clock`, so the board that says
+  // what this case measures is the **T-Koala** (docs/50, docs/60, docs/85).
   use_board("ttgo-t-koala");
   hal::IClock* clock = hal::platform().clock();
   TEST_ASSERT_NOT_NULL(clock);
@@ -18726,8 +19013,8 @@ void test_a_light_sleep_comes_back_with_the_clock_moved(void) {
                            "the console was not flushed before the sleep");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sleep: light until"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sleep: awake"), g_out);
-  // **La consola és un mirall del registre** (0.19x): la línia del despertar surt com a `[I][POWER] woke on the timer, ...` i el
-  // prefix `power: ` no hi és des que el registre mana (docs/60, docs/80).
+  // **The console is a mirror of the register** (0.19x): the wake line comes out as `[I][POWER] woke on the timer, ...` and the
+  // prefix `power: ` is not there any more since the register rules (docs/60, docs/80).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "woke on the timer"), g_out);
   // The band's sleep is the clock jumping: it lands on the hour it was given, and
   // the few milliseconds after it are the turns the test itself keeps taking
@@ -18736,29 +19023,29 @@ void test_a_light_sleep_comes_back_with_the_clock_moved(void) {
   TEST_ASSERT_TRUE_MESSAGE(after >= epoch + 1000 && after < epoch + 1100, "the clock did not move as asked");
 }
 
-// **La becaina és un ajust i una escala** (0.190.63, l'amo: *«[X] Light sleep instead of wait. Aplica lightSleep allá on puguis»*): the
+// **The nap is a setting and a scale** (0.190.63, the owner: *«[X] Light sleep instead of wait. Apply lightSleep wherever you can»*): the
 // switch of the Battery tab is read and written from Lua (`cfg.nap`), it reaches the policy in the same moment, and the wait it buys
-// grows while nothing happens and goes back to the floor the moment a person touches the board. **El que no es pot provar aquí és el
-// son**: l'emulador no en fa —el PC no dorm— i el que aquest cas mira és que ho digui i que el sistema no hi confiï (docs/50, docs/85).
+// grows while nothing happens and goes back to the floor the moment a person touches the board. **What cannot be proved here is the
+// sleep**: the emulator does not take it —the PC does not sleep— and what this case looks at is that it says so and the system distrusts it (docs/50, docs/85).
 void test_the_nap_is_a_setting_and_a_ladder(void) {
   TEST_ASSERT_TRUE(boot_once());
   TEST_ASSERT_TRUE(kernel::cfg::nap_on());
   TEST_ASSERT_TRUE(kernel::power::nap_on());
   TEST_ASSERT_EQUAL_INT32(40, kernel::power::nap_ms());
 
-  // **L'escala només creix si el xip ha dormit, i això és una llei i no un detall** (0.190.79, revisat): una volta que no ha dormit no fa
-  // pujar el sostre, perquè el que creixeria seria el torn i la línia del sostre seria una mentida sobre una placa que no ha dormit mai.
-  // L'emulador **no pot dormir** sense els temps del maquinari, o sigui que el que aquest cas pot provar aquí és la llei en el seu costat
-  // fals —una volta sense son deixa l'escala al mínim— i la tornada, que és la resposta a una persona. El creixement de debò el prova
-  // `test_the_light_sleep_does_not_eat_the_idle_counter`, que sí que atura el xip (docs/60, docs/85, docs/95).
+  // **The scale only grows if the chip has slept, and that is a law and not a detail** (0.190.79, revised): a turn that has not slept does not
+  // raise the ceiling, because what would grow would be the turn and the ceiling line would be a lie about a board that has never slept.
+  // The emulator **cannot sleep** without the hardware's times, so what this case can prove here is the law on its false
+  // side —a turn without sleep leaves the scale at the minimum— and the way back, which is the answer to a person. The real growth is proved by
+  // `test_the_light_sleep_does_not_eat_the_idle_counter`, which does stop the chip (docs/60, docs/85, docs/95).
   TEST_ASSERT_FALSE_MESSAGE(kernel::power::nap(100), "the emulator slept without the times of the hardware");
   kernel::power::note_the_nap_end(false);
   TEST_ASSERT_EQUAL_INT32_MESSAGE(40, kernel::power::nap_ms(), "the ladder grew on a turn that did not sleep");
-  // **I una mà la torna al mínim** quan ja havia pujat: la resposta a una persona és la de sempre.
+  // **And a hand brings it back to the minimum** when it had already gone up: the answer to a person is the usual one.
   kernel::power::note_the_nap_end(true);
   TEST_ASSERT_EQUAL_INT32(40, kernel::power::nap_ms());
 
-  // **I el commutador, des del prompt i des de Lua**, que és el que la fila de la pestaña Battery fa servir.
+  // **And the switch, from the prompt and from Lua**, which is what the row of the Battery tab uses.
   pump_captured(20, g_out, sizeof(g_out), "cfg nap off");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "light sleep instead of wait off"), g_out);
   TEST_ASSERT_FALSE(kernel::cfg::nap_on());
@@ -18780,8 +19067,8 @@ void test_the_nap_is_a_setting_and_a_ladder(void) {
   storage->remove("/apps/napper/manifest.json");
   storage->remove("/apps/napper");
 
-  // **I aquesta placa no en fa**: l'emulador respon que no a `can_nap` i la becaina no dorm res, o sigui que el sistema espera
-  // despert exactament com abans que aquest ajust existís (docs/85).
+  // **And this board does not take one**: the emulator answers no to `can_nap` and the nap sleeps nothing, so the system waits
+  // awake exactly as before this setting existed (docs/85).
   TEST_ASSERT_FALSE_MESSAGE(kernel::power::can_nap(), "the emulator said it can take a light sleep");
   TEST_ASSERT_FALSE_MESSAGE(kernel::power::nap(100), "the emulator slept");
   pump_captured(10, g_out, sizeof(g_out), "cfg nap on");
@@ -18793,9 +19080,9 @@ void test_the_nap_is_a_setting_and_a_ladder(void) {
 // `app.args.restore` (docs/90).
 void test_an_app_sleeps_deeply_and_comes_back_where_it_was(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La placa d'aquest cas és la que dorm** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
+  // **The board of this case is the one that sleeps** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
   // says, `board::sleeps()`— and this case is about the machinery of a sleep (l'hora, el motiu del despertar, el desament de la
-  // pàgina), o sigui que es prova amb la placa que sí que en fa, que és el Paper (docs/50, docs/60, docs/85).
+  // page), so it is proved with the board that does take one, which is the Paper (docs/50, docs/60, docs/85).
   use_board("m5stack-paper");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -18962,8 +19249,8 @@ void test_the_fram_is_one_file_of_its_bytes(void) {
   // test looks for the name and for the number and not for the whole line (docs/70).
   pump_captured(20, g_out, sizeof(g_out), "mounts");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "/fram"), g_out);
-  // **El format de la taula és el de la casa i el número és el que mana** (0.19x): `mounts` diu `free 256 B  256 B in all`
-  // —el lliure i el total—, i el cas buscava un `free 256 of 256 B` que ja no hi és (docs/70).
+  // **The table's format is the house one and the number is what rules** (0.19x): `mounts` says `free 256 B  256 B in all`
+  // —the free and the total—, and the case looked for a `free 256 of 256 B` that is no longer there (docs/70).
   char line[64];
   snprintf(line, sizeof(line), "free %u B", static_cast<unsigned>(emu::kFramBytes));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, line), g_out);
@@ -18991,8 +19278,8 @@ void test_the_root_lists_the_memories_as_files(void) {
   TEST_ASSERT_NOT_NULL(hal::platform().storage("/fram"));
 
   pump_captured(20, g_out, sizeof(g_out), "ls");
-  // **El que la fila ha de dir és que allò és un fitxer i no un directori** (docs/70): the size comes after it and the listing
-  // writes it in the units of a person (`7.0 KB`), o sigui que el cas mira el que és la fila i no el número amb què l'escriu.
+  // **What the row has to say is that this is a file and not a directory** (docs/70): the size comes after it and the listing
+  // writes it in the units of a person (`7.0 KB`), so the case looks at what the row is and not the number it writes it with.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "  file    rtc"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "  file    fram"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "  <dir>   apps"), g_out);
@@ -19019,7 +19306,7 @@ void test_the_civil_calendar_round_trips(void) {
   TEST_ASSERT_EQUAL_INT(31, d);
 
   // **The leap year, in the one place the whole system asks** (0.192.57): four divides it, except the centuries, except
-  // every four hundred —i és una regla de la data i no un ajust, per això no hi ha res a apagar— (docs/50, docs/60).
+  // every four hundred —and it is a rule of the date and not a setting, that is why there is nothing to turn off— (docs/50, docs/60).
   TEST_ASSERT_TRUE(hal::is_leap_year(2024));
   TEST_ASSERT_TRUE(hal::is_leap_year(2000));
   TEST_ASSERT_FALSE(hal::is_leap_year(2026));
@@ -19195,10 +19482,10 @@ void test_the_rtc_memory_is_one_file_of_its_size(void) {
 // the restart (docs/60).
 void test_the_last_wake_is_measured_and_kept(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La placa d'aquest cas és la que dorm i no té rellotge de debò** (0.200.75): the emulated ATOM does not sleep any more —it is what
+  // **The board of this case is the one that sleeps and has no real clock** (0.200.75): the emulated ATOM does not sleep any more —it is what
   // the board says, `board::sleeps()`— and this case is about the machinery of a sleep on a board whose RTC timer is the chip's. El Paper
-  // i la T5S3 també dormen, però tenen un xip de rellotge i el despertar arriba com a `woke on the clock`, o sigui que la placa que diu
-  // el que aquest cas mesura és el **T-Koala** (docs/50, docs/60, docs/85).
+  // and the T5S3 sleeps too, but it has a clock chip and the wake comes as `woke on the clock`, so the board that says
+  // what this case measures is the **T-Koala** (docs/50, docs/60, docs/85).
   use_board("ttgo-t-koala");
   hal::IKeyValue* nvs = hal::platform().nvs();
   TEST_ASSERT_NOT_NULL(nvs);
@@ -19208,7 +19495,7 @@ void test_the_last_wake_is_measured_and_kept(void) {
   pump_captured(10, g_out, sizeof(g_out), "power last");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "no sleep has been recorded on this board yet"), g_out);
 
-  // **Una dormida sense hora no mesura res** (0.190.152): the number is the distance to the hour the board was given, so a board
+  // **A sleep without an hour measures nothing** (0.190.152): the number is the distance to the hour the board was given, so a board
   // that does not know the hour has nothing to be late for and the sleep says so —the case has to give it one, which is what the
   // other cases of this suite do— (docs/60, docs/80).
   hal::IClock* clock = hal::platform().clock();
@@ -19218,9 +19505,9 @@ void test_the_last_wake_is_measured_and_kept(void) {
   // is the timer that brought it back.
   pump_captured(20, g_out, sizeof(g_out), "sleep light 1000");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "woke on the timer"), g_out);
-  // **El número el desa el nucli i el desa al magatzem** (0.190.152): `power last` contesta què va fer la darrera dormida —les portes
-  // que anaven armades i la que ja era oberta— i la mesura del rellotge viu a `power/drift`, que és el que aquest cas pregunta i el
-  // que sobreviu a un reinici (docs/50, docs/60).
+  // **The kernel keeps the number and keeps it in the store** (0.190.152): `power last` answers what the last sleep did —the doors
+  // that went armed and the one that was already open— and the clock's measure lives at `power/drift`, which is what this case asks and what
+  // survives a reboot (docs/50, docs/60).
   char text[24] = {0};
   size_t len = 0;
   TEST_ASSERT_TRUE_MESSAGE(nvs->get("power", "drift", text, sizeof(text) - 1, len),
@@ -19235,15 +19522,15 @@ void test_the_last_wake_is_measured_and_kept(void) {
   nvs->erase("power", "cause");
 }
 
-// **Un son profund no és una arrencada** (0.189.176, l'amo: *«Al tornar d'un deep sleep no has d'esborrar les sessions
-// state»*): the board goes down with the page of a person and comes back to it, o sigui que el `state` que el son va deixar al
-// disc és el que fa que `restore_session` torni on era —i si el nucli l'esborra a l'arrencada, la pàgina torna de zero—. La
-// marca que el son deixa al magatzem és el que distingeix les dues arrencades, i es consumeix amb la que la llegeix (docs/60).
+// **A deep sleep is not a boot** (0.189.176, the owner: *«On coming back from a deep sleep you must not erase the sessions
+// state»*): the board goes down with the page of a person and comes back to it, so the `state` that the sleep left on
+// disk is what makes `restore_session` return where it was —and if the kernel erases it at boot, the page comes back from zero—. The
+// mark that the sleep leaves in the store is what tells the two boots apart, and it is consumed by the one that reads it (docs/60).
 void test_a_deep_sleep_wake_keeps_the_state_of_the_pages(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La placa d'aquest cas és la que dorm** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
+  // **The board of this case is the one that sleeps** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
   // says, `board::sleeps()`— and this case is about the machinery of a sleep (l'hora, el motiu del despertar, el desament de la
-  // pàgina), o sigui que es prova amb la placa que sí que en fa, que és el Paper (docs/50, docs/60, docs/85).
+  // page), so it is proved with the board that does take one, which is the Paper (docs/50, docs/60, docs/85).
   use_board("m5stack-paper");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -19259,20 +19546,20 @@ void test_a_deep_sleep_wake_keeps_the_state_of_the_pages(void) {
                            "  if b ~= nil then b:clear() b:write(0, 'here') end\n"
                            "end\n"
                            "while true do sys.delay(50):await() end\n"));
-  // La forma de la pàgina, al disc: la deixa el comiat de l'app quan es tanca.
+  // The shape of the page, on disk: the app's farewell leaves it when it closes.
   pump_captured(40, g_out, sizeof(g_out), "run keeper");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "keeper fresh"), g_out);
   kernel::shell::close_app();
   hal::Stat info;
   TEST_ASSERT_TRUE_MESSAGE(storage->stat("/session/keeper/state", info), "the shape of the page was never parked");
 
-  // **El son profund, i la tornada**: la marca que el son ha deixat és el que fa que aquesta arrencada no esborri res. L'hora
-  // s'ha de saber, o el sistema no pot prometre cap despertar.
+  // **The deep sleep, and the way back**: the mark the sleep has left is what makes this boot erase nothing. The hour
+  // has to be known, or the system cannot promise any wake.
   hal::IClock* clock = hal::platform().clock();
   TEST_ASSERT_NOT_NULL(clock);
   TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL));
   pump_captured(20, g_out, sizeof(g_out), "sleep deep 60000");
-  // **I el son ha deixat la seva marca**, que és el que aquesta arrencada ha de llegir.
+  // **And the sleep has left its mark**, which is what this boot has to read.
   hal::IKeyValue* nvs = hal::platform().nvs();
   TEST_ASSERT_NOT_NULL(nvs);
   char note[8];
@@ -19285,7 +19572,7 @@ void test_a_deep_sleep_wake_keeps_the_state_of_the_pages(void) {
   pump_captured(40, g_out, sizeof(g_out), "run keeper");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "keeper back"), g_out);
 
-  // **I la marca s'ha consumit**: un reinici torna a començar les pàgines de zero.
+  // **And the mark has been consumed**: a reboot starts the pages from zero again.
   kernel::shell::close_app();
   kernel::boot(hal::platform());
   TEST_ASSERT_FALSE_MESSAGE(storage->stat("/session/keeper/state", info),
@@ -19296,10 +19583,10 @@ void test_a_deep_sleep_wake_keeps_the_state_of_the_pages(void) {
   storage->remove("/apps/keeper");
 }
 
-// **Tres arrencades i no una** (0.189.180, l'amo: *«Abans de tocar la pantalla. s'ha de saber si es ve d'un deepsleep, una
+// **Three boots and not one** (0.189.180, the owner: *«Before touching the screen. you have to know whether it comes from a deepsleep, an
 // arrencada nova o un reinici. Segons d'on es vé es farà un arranc d'una manera o unaltre»*): the chip says nothing about a
 // power-on against a reset —both answer «no sleep»—, and what tells them apart is **the memory that only the power takes away**:
-// the four bytes the boot leaves at the front of `/rtc`. El son profund té la seva nota al magatzem i mana sobre tot el demés
+// the four bytes the boot leaves at the front of `/rtc`. The deep sleep has its note in the store and rules over all the rest
 // (docs/50, docs/60, docs/70).
 void test_the_boot_knows_where_it_comes_from(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -19317,7 +19604,7 @@ void test_the_boot_knows_where_it_comes_from(void) {
     return ok;
   };
 
-  // **El corrent que ha marxat**: a memory with nothing in it is a run that starts, and the boot leaves its mark behind.
+  // **The current that has gone**: a memory with nothing in it is a run that starts, and the boot leaves its mark behind.
   TEST_ASSERT_TRUE(wipe_the_memory());
   nvs->erase("power", "slept");
   kernel::boot(hal::platform());
@@ -19329,7 +19616,7 @@ void test_the_boot_knows_where_it_comes_from(void) {
   TEST_ASSERT_EQUAL_INT(static_cast<int>(kernel::power::BootKind::kRestart),
                         static_cast<int>(kernel::power::boot_kind()));
 
-  // **I un son profund**, que mana sobre la memòria perquè és el que el sistema sap de si mateix.
+  // **And a deep sleep**, which rules over the memory because it is what the system knows about itself.
   TEST_ASSERT_TRUE(nvs->set("power", "slept", "1", 2));
   kernel::boot(hal::platform());
   TEST_ASSERT_EQUAL_INT(static_cast<int>(kernel::power::BootKind::kSleep),
@@ -19341,17 +19628,17 @@ void test_the_boot_knows_where_it_comes_from(void) {
                         static_cast<int>(kernel::power::boot_kind()));
 }
 
-// **Un despertar per una alarma no posa ningú al vidre** (0.189.182, l'amo: *«Perqué no ha despertat la placa? … un gestor que
-// permeti arrencar sense canviar res de la pantalla, executar l'app amb les dades de l'alarma, esperar a que acabi i tornar al
+// **A wake for an alarm puts nobody on the glass** (0.189.182, the owner: *«Why has the board not woken up? … a manager that
+// allows booting without changing anything on the screen, running the app with the alarm's data, waiting for it to finish and going back to
 // deepsleep»*): the board comes up because of an alarm and not because of a person, so **the page of the person waits** —the
 // register of the session is neither consumed nor written over, no lock is asked and no home starts— and the first turn after
 // the windows takes the board back down (docs/60, docs/90). The two halves of the case are the two boots: the one that comes
 // back for the alarm, and the one that comes back for a person, which does bring the page.
 void test_a_wake_for_an_alarm_comes_up_with_nobody_in_front(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **La placa d'aquest cas és la que dorm** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
+  // **The board of this case is the one that sleeps** (0.200.75): the emulated ATOM does not sleep any more —it is what the board
   // says, `board::sleeps()`— and this case is about the machinery of a sleep (l'hora, el motiu del despertar, el desament de la
-  // pàgina), o sigui que es prova amb la placa que sí que en fa, que és el Paper (docs/50, docs/60, docs/85).
+  // page), so it is proved with the board that does take one, which is the Paper (docs/50, docs/60, docs/85).
   use_board("m5stack-paper");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -19378,7 +19665,7 @@ void test_a_wake_for_an_alarm_comes_up_with_nobody_in_front(void) {
                            "the deep sleep left no register of the page it closed");
   TEST_ASSERT_EQUAL_STRING("waiter", record);
 
-  // **La tornada per l'alarma**: the chip brought it back on its own, so nobody is in front of the glass and the register
+  // **The way back by the alarm**: the chip brought it back on its own, so nobody is in front of the glass and the register
   // has not been read.
   kernel::boot(hal::platform());
   TEST_ASSERT_EQUAL_INT(static_cast<int>(kernel::power::BootKind::kSleep),
@@ -19399,7 +19686,7 @@ void test_a_wake_for_an_alarm_comes_up_with_nobody_in_front(void) {
   TEST_ASSERT_TRUE_MESSAGE(nvs->get("session", "app", record, sizeof(record) - 1, record_len),
                            "the sleep of a wake for an alarm erased the page that waits");
 
-  // **I el despert d'una persona sí que la porta**: that boot is not a return from a sleep at all, and the register is
+  // **And a person's wake does carry it**: that boot is not a return from a sleep at all, and the register is
   // consumed by the page coming back (docs/90).
   nvs->erase("power", "slept");
   hal::IStorage* rtc = hal::platform().storage("/rtc");
@@ -19453,7 +19740,7 @@ void test_the_idle_sleep_is_a_switch(void) {
   TEST_ASSERT_FALSE(hal::platform().power()->deep_powers_off());
 }
 
-// **El que un cas de la becaina ha de deixar com era** (0.190.77): with the hardware's times on the emulator really stops the chip, and a
+// **What a nap case has to leave as it was** (0.190.77): with the hardware's times on the emulator really stops the chip, and a
 // deep sleep of that model leaves a reset cause and a restart behind: the case after this one would run on a board that thinks it came back
 // from a deep sleep, and the suite is one process with one board (docs/80, docs/85).
 static void restore_the_light_sleep() {
@@ -19468,11 +19755,11 @@ static void restore_the_light_sleep() {
   kernel::boot(hal::platform());
 }
 
-// **La becaina no es menja el comptador de la quietud** (0.190.77, l'amo del 20/11: *«Quan arriba el DeepSleep? Ho tinc marcat a 5 minuts
-// "Sleep when idle" i ja fa molt mes de 5 minuts! … el LightSleep fa que el bucle sigui molt mes lent i no compta les voltes o has fet
-// malament el conteig dels 5 minuts de timeout o esborres el idle counter del usuari quan entres en light Sleep?»*). El compteig és un
-// sol número i és l'única cosa que decideix el son profund: si una becaina el deixa quiet, la placa s'adorm cinc minuts després de
-// l'última becaina i no abans. Aquest cas fa tres voltes amb el xip aturat de debò i mira que el comptador les compti (docs/60, docs/95).
+// **The nap does not eat the idle counter** (0.190.77, the owner on 20/11: *«When does the DeepSleep come? I have it marked at 5 minutes
+// "Sleep when idle" and it has been well over 5 minutes! … the LightSleep makes the loop much slower and does not count the turns or you have done
+// the count of the 5 minute timeout wrong or do you erase the user's idle counter when you enter light Sleep?»*). The count is a
+// single number and it is the only thing that decides the deep sleep: if a nap leaves it still, the board falls asleep five minutes after
+// the last nap and not before. This case does three turns with the chip really stopped and looks at whether the counter counts them (docs/60, docs/95).
 void test_the_light_sleep_does_not_eat_the_idle_counter(void) {
   TEST_ASSERT_TRUE(boot_once());
   alarms::reset();
@@ -19480,16 +19767,16 @@ void test_the_light_sleep_does_not_eat_the_idle_counter(void) {
   emu::Options opts = emu::options();
   opts.board = "m5stack-paper";
   opts.display = true;
-  // **Els temps del maquinari**: amb `--no-delay` la becaina no existeix i el que es provaria seria el camí d'abans (docs/85).
+  // **The hardware's times**: with `--no-delay` the nap does not exist and what would be proved would be the way of before (docs/85).
   opts.delays = true;
-  // **I el rellotge d'aquesta IDF**, que és el que va fer que la placa de l'amo no arribés mai a la seva hora: una becaina mou l'hora i
-  // no el comptador del xip. Sense aquest model la prova no provaria res, perquè el rellotge d'aquest banc compta tot el que passa (docs/85).
+  // **And this IDF's clock**, which is what made the owner's board never reach its hour: a nap moves the hour and
+  // not the chip's counter. Without this model the test would prove nothing, because this bench's clock counts everything that happens (docs/85).
   opts.mono_skips_naps = true;
   emu::set_options(opts);
   kernel::boot(hal::platform());
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::can_nap(), "the paper does not take a nap with the times on");
   TEST_ASSERT_TRUE(kernel::power::nap_on());
-  // **I el cas només té sentit amb una hora**: la quietud que sobreviu a la becaina és la de l'hora, i una placa sense hora no en té cap.
+  // **And the case only makes sense with an hour**: the stillness that survives the nap is the hour's, and a board without an hour has none.
   TEST_ASSERT_TRUE_MESSAGE(hal::platform().clock()->set_epoch_ms(1767225600000LL), "the board has no hour to count with");
 
   const int64_t was_gate = kernel::power::console_in_use_ms();
@@ -19501,17 +19788,17 @@ void test_the_light_sleep_does_not_eat_the_idle_counter(void) {
   const int64_t mono_after = hal::platform().clock()->monotonic_ms();
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, static_cast<int32_t>(emu::sleep_turns()), "the three turns did not stop the chip");
   TEST_ASSERT_GREATER_THAN_MESSAGE(before + 100, after, "the naps did not move the counter of the quiet");
-  // **La prova de què s'està provant**: el comptador del xip sí que s'ha quedat quiet, o sigui que el que ha crescut és l'hora (docs/85).
-  // **I es mira el que ha passat entre les dues mirades i no el valor absolut** (0.190.79, revisat): el monòton d'aquest banc compta des
-  // que el procés va arrencar i no des d'aquest boot, o sigui que comparar-lo amb zero era comparar-lo amb el començament de la suite —
-  // passava per casualitat en un cas que arriba aviat i es va posar vermell quan un altre cas el va fer arribar més tard— (docs/85).
+  // **The proof of what is being proved**: the chip's counter has indeed stayed still, so what has grown is the hour (docs/85).
+  // **And it looks at what happened between the two looks and not the absolute value** (0.190.79, revised): this bench's monotonic counts from
+  // when the process started and not from this boot, so comparing it with zero was comparing it with the start of the suite —
+  // it passed by chance in a case that arrives early and it turned red when another case made it arrive later— (docs/85).
   TEST_ASSERT_LESS_THAN_MESSAGE(60, static_cast<int32_t>(mono_after - mono_before),
                                 "the SoC counter counted the naps, and this case proves nothing");
   kernel::power::set_console_in_use_ms(was_gate);
   restore_the_light_sleep();
 }
 
-// **I amb la becaina encesa la placa s'adorm igualment** (0.190.77): the case of before proves the counter moves; this one proves the
+// **And with the nap on the board falls asleep all the same** (0.190.77): the case of before proves the counter moves; this one proves the
 // policy arrives, which is the sentence the owner was asking about — a board that naps forever and never reaches its five minutes is a
 // board that has stopped having the feature (docs/60, docs/95).
 void test_the_idle_sleep_arrives_with_the_light_sleep_on(void) {
@@ -19530,14 +19817,14 @@ void test_the_idle_sleep_arrives_with_the_light_sleep_on(void) {
   kernel::power::set_idle_sleep_allowed(true);
   const int64_t was_quiet = kernel::power::idle_quiet_ms();
   const int64_t was_gate = kernel::power::console_in_use_ms();
-  // Cent cinquanta mil·lisegons de quietud i una porta de consola a zero: les voltes costen quaranta mil·lisegons cada una, o sigui que
-  // la vintena que ve és més de mig segon de placa quieta (docs/60, docs/80).
+  // A hundred and fifty milliseconds of stillness and a console door at zero: the turns cost forty milliseconds each, so
+  // the twentieth one is more than half a second of still board (docs/60, docs/80).
   kernel::power::set_idle_quiet_ms(150);
   kernel::power::set_console_in_use_ms(0);
   pump_captured(20, g_out, sizeof(g_out));
-  // **La línia del son és la del registre** (0.19x, la consola que és un mirall del registre): `nothing to do for …` s'ha
-  // quedat en `[I][POWER] nothing to do for …`, i el que aquest cas mira és que la política **arribi** a baixar, no la paraula amb
-  // què ho diu (docs/60, docs/80).
+  // **The sleep's line is the register's** (0.19x, the console that is a mirror of the register): `nothing to do for …` has
+  // stayed as `[I][POWER] nothing to do for …`, and what this case looks at is that the policy **gets** to go down, not the word with
+  // which it says it (docs/60, docs/80).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nothing to do for"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the board slept with a page in front");
   kernel::power::set_console_in_use_ms(was_gate);
@@ -19546,10 +19833,10 @@ void test_the_idle_sleep_arrives_with_the_light_sleep_on(void) {
   restore_the_light_sleep();
 }
 
-// **Un compte enrere que no porta enlloc no és informació** (0.190.88, l'amo: *«si la opció no està activada, perqué molestes amb
-// missatges irrellevants?»*). On la política no pot actuar de cap manera —el commutador apagat, o un vidre on un son profund no és una
-// baixada—, comptar els cent cinquanta segons de tres-cents és un número que no passa mai, i la línia es repetia cada minut. La
-// resposta es diu **una vegada** i diu el fet: aquesta placa no es baixarà sola (docs/30, docs/60).
+// **A countdown that leads nowhere is not information** (0.190.88, the owner: *«if the option is not on, why do you bother with
+// irrelevant messages?»*). Where the policy cannot act in any way —the switch off, or a glass where a deep sleep is not a
+// going down—, counting the hundred and fifty seconds of three hundred is a number that never happens, and the line repeated every minute. The
+// answer is said **once** and says the fact: this board will not go down on its own (docs/30, docs/60).
 void test_a_policy_that_cannot_act_does_not_count_down(void) {
   TEST_ASSERT_TRUE(boot_once());
   TEST_ASSERT_FALSE_MESSAGE(hal::platform().power()->deep_powers_off(), "this case needs a board whose deep sleep is not a power off");
@@ -19562,7 +19849,7 @@ void test_a_policy_that_cannot_act_does_not_count_down(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "of quiet (the policy asks"),
                            "the line counted down to a sleep that cannot happen");
 
-  // **I el commutador també ho diu així** (0.190.88): the switch is a fact of the same kind, o sigui que la línia no compta res.
+  // **And the switch says it that way too** (0.190.88): the switch is a fact of the same kind, so the line counts nothing.
   kernel::power::set_idle_sleep_allowed(false);
   capture_begin();
   pump_turns(40);
@@ -19572,8 +19859,8 @@ void test_a_policy_that_cannot_act_does_not_count_down(void) {
   kernel::power::set_idle_sleep_allowed(true);
 }
 
-// **Una mà que trenca el compteig diu el seu nom** (0.190.77): the counter is the whole decision, o sigui que la cosa que el torna a zero
-// s'ha de poder llegir. Un dit al vidre és el cas que no es veia enlloc (docs/30, docs/60).
+// **A hand that breaks the count says its name** (0.190.77): the counter is the whole decision, so the thing that brings it back to zero
+// has to be readable. A finger on the glass is the case that was nowhere to be seen (docs/30, docs/60).
 void test_a_finger_says_it_starts_the_quiet_again(void) {
   TEST_ASSERT_TRUE(boot_once());
   alarms::reset();
@@ -19602,12 +19889,12 @@ void test_a_finger_says_it_starts_the_quiet_again(void) {
   kernel::power::set_nap_on(true);
 }
 
-// **Un dit damunt del vidre: ni becaina, ni baixada de velocitat** (0.190.87, l'amo: *«Si el dit està tocant la pantalla i hi ha cpu
-// scaling => 240mhz. En quaslevol cas: mentre el dit toqui la pantalla també has de desactivar temporalment el LightSleep per evitar
-// tenir problemes amb les lectures fins que el dit aixequi»*). El fet és un —el vidre té un contacte— i les respostes són dues: la
-// placa no fa cap becaina mentre el dit hi és (un son lleuger atura el xip, la línia del tàctil i el marc, i una lectura perduda a
+// **A finger on the glass: no nap, no speed drop** (0.190.87, the owner: *«If the finger is touching the screen and there is cpu
+// scaling => 240mhz. In any case: while the finger touches the screen you must also disable the LightSleep temporarily to avoid
+// having problems with the readings until the finger lifts»*). The fact is one —the glass has a contact— and the answers are two: the
+// board takes no nap while the finger is there (a light sleep stops the chip, the touch line and the frame, and a reading lost at
 // sobre d'un dit és un toc que no arriba o que arriba dos cops) i la velocitat no baixa. **I amb l'escala apagada el dit no mou la
-// placa**: mana la velocitat que la persona ha triat (docs/30, docs/50, docs/85).
+// board**: the speed the person chose rules (docs/30, docs/50, docs/85).
 void test_a_finger_on_the_glass_keeps_the_nap_away(void) {
   TEST_ASSERT_TRUE(boot_once());
   alarms::reset();
@@ -19616,7 +19903,7 @@ void test_a_finger_on_the_glass_keeps_the_nap_away(void) {
   opts.board = "m5stack-paper";
   opts.display = true;
   opts.touch = true;
-  // **Els temps del maquinari**: sense becaina al banc no hi ha res a llevar i el cas passaria sense provar res (docs/85).
+  // **The hardware's times**: with no nap on the bench there is nothing to take away and the case would pass without proving anything (docs/85).
   opts.delays = true;
   emu::set_options(opts);
   kernel::boot(hal::platform());
@@ -19627,7 +19914,7 @@ void test_a_finger_on_the_glass_keeps_the_nap_away(void) {
   kernel::power::set_console_in_use_ms(0);
   kernel::power::set_nap_on(true);
 
-  // **Una feina per a cada meitat**: primer el cim amb l'escala encesa.
+  // **One job for each half**: first the top with the scale on.
   TEST_ASSERT_TRUE(kernel::power::set_cpu_mhz(80));
   kernel::power::set_cpu_auto(true);
   TEST_ASSERT_EQUAL_UINT32(80, kernel::power::cpu_mhz());
@@ -19637,7 +19924,7 @@ void test_a_finger_on_the_glass_keeps_the_nap_away(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::a_finger_is_down(), "the glass has a finger and the kernel did not notice");
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(kernel::power::kBusyMhz, kernel::power::cpu_mhz(), "a finger on the glass at the slow step");
   TEST_ASSERT_FALSE_MESSAGE(kernel::power::nap(40), "the board slept under a finger");
-  // **El dit marxa sense clicar res**: un moviment és un gest i no el toc d'una cel·la que no s'ha triat.
+  // **The finger leaves without clicking anything**: a movement is a gesture and not the touch of a cell that was not chosen.
   TEST_ASSERT_TRUE(panel->finger_move(0, 350, 400));
   pump_turns(6);
   TEST_ASSERT_TRUE(panel->finger_up(0));
@@ -19645,7 +19932,7 @@ void test_a_finger_on_the_glass_keeps_the_nap_away(void) {
   TEST_ASSERT_FALSE_MESSAGE(kernel::power::a_finger_is_down(), "the finger is up and the board still believes it is down");
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::nap(40), "the nap stayed forbidden with nobody on the glass");
 
-  // **I amb l'escala apagada el dit no mou res**: el pas que ha triat la persona és el pas i prou.
+  // **And with the scale off the finger moves nothing**: the step the person chose is the step and that is it.
   TEST_ASSERT_TRUE(kernel::power::set_cpu_mhz(160));
   TEST_ASSERT_FALSE_MESSAGE(kernel::power::cpu_auto(), "a step asked by hand left the automatic scaling on");
   TEST_ASSERT_TRUE(panel->finger_down(0, 270, 400));
@@ -19667,14 +19954,14 @@ void test_a_finger_on_the_glass_keeps_the_nap_away(void) {
   kernel::power::set_nap_on(true);
 }
 
-// **`power` diu la quietud, qui la va moure i quina alarma espera** (0.190.77): the owner's question was «quan arriba el DeepSleep?» and
+// **`power` says the stillness, who moved it and which alarm it waits for** (0.190.77): the owner's question was «when does the DeepSleep come?» and
 // the answer has to be one command away, no log and no five minutes (docs/30, docs/60).
 void test_the_power_command_says_the_quiet(void) {
   TEST_ASSERT_TRUE(boot_once());
   alarms::reset();
   use_board("m5stack-paper");
   const int64_t was_quiet = kernel::power::idle_quiet_ms();
-  // Tres-cents **segons**, que és el que la línia diu en segons: amb tres-cents mil·lisegons la resposta seria «0 s de 0» (docs/30).
+  // Three hundred **seconds**, which is what the line says in seconds: with three hundred milliseconds the answer would be «0 s of 0» (docs/30).
   kernel::power::set_idle_quiet_ms(300 * 1000);
   pump_captured(10, g_out, sizeof(g_out), "power idle");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle sleep: on"), g_out);
@@ -19686,18 +19973,18 @@ void test_the_power_command_says_the_quiet(void) {
   kernel::power::set_idle_quiet_ms(was_quiet);
 }
 
-// **La pàgina de casa no és ningú treballant** (0.189.182, l'amo: *«Perqué no ha despertat la placa? estava en deep sleep i ho
-// hauría d'haver fet»*): the idle policy refused to put the board down while *any* app was in front, and the board of this system
-// has its launcher there always —o sigui que una placa amb `cfg home` no dormia mai, i l'alarma que havia de despertar-la
-// s'esperava una son que no arribava—. La casa és la pàgina d'algú que no hi és: es tanca amb els seus comiats i la seva sessió
-// com qualsevol altra, i la placa se'n va a esperar la seva alarma (docs/60, docs/90).
+// **The home page is nobody working** (0.189.182, the owner: *«Why has the board not woken up? it was in deep sleep and it
+// should have done it»*): the idle policy refused to put the board down while *any* app was in front, and the board of this system
+// has its launcher there always —so a board with `cfg home` never slept, and the alarm that had to wake it
+// waited for a sleep that did not come—. The home is the page of somebody who is not there: it closes with its farewells and its session
+// like any other, and the board goes off to wait for its alarm (docs/60, docs/90).
 void test_the_home_page_does_not_keep_the_board_awake(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
   hal::IClock* clock = hal::platform().clock();
   TEST_ASSERT_NOT_NULL(clock);
-  // El Paper, que és la placa on el son profund és el corrent que se'n va (docs/50).
+  // The Paper, which is the board where the deep sleep is the current that goes away (docs/50).
   use_board("m5stack-paper");
   TEST_ASSERT_TRUE(hal::platform().power()->deep_powers_off());
   TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL));
@@ -19706,21 +19993,21 @@ void test_the_home_page_does_not_keep_the_board_awake(void) {
                            "{\"title\":\"Sleeper\",\"version\":\"0.1.0\","
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            "console.print('sleeper is home')\n"
-                           // **Una app que arma al seu tros principal ha de saber si és una finestra**, or every window it
+                           // **An app that arms on its main piece has to know whether it is a window**, or every window it
                            // gets in arms another alarm and the system calls itself for ever (docs/30, docs/60).
                            "if console.is_foreground() then\n"
                            "  alarm.at{in_ms = 120000, payload = 'tick', persist = true}\n"
                            "end\n"
                            "while true do sys.delay(200):await() end\n"));
-  // **La pàgina de casa d'aquesta placa**: the launcher is what is in front, and it is what the policy has to be able to tell
+  // **This board's home page**: the launcher is what is in front, and it is what the policy has to be able to tell
   // apart from somebody working.
   TEST_ASSERT_TRUE(kernel::cfg::set_home_app("sleeper"));
   pump_captured(30, g_out, sizeof(g_out), "run sleeper");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sleeper is home"), g_out);
   TEST_ASSERT_EQUAL_UINT32(1, alarms::count());
 
-  // **Els deu segons de silenci, a zero**: a case that waited them would be a suite ten seconds slower for a line of a log
-  // (docs/60, docs/80). La línia que ho diu és la del mateix torn que la placa aprofita.
+  // **The ten seconds of silence, at zero**: a case that waited them would be a suite ten seconds slower for a line of a log
+  // (docs/60, docs/80). The line that says it is the one of the same turn the board takes advantage of.
   TEST_ASSERT_TRUE_MESSAGE(kernel::shell::app_running(), "the house is not in front");
   TEST_ASSERT_EQUAL_STRING("sleeper", kernel::shell::app_id());
   const int64_t was_quiet = kernel::power::idle_quiet_ms();
@@ -19734,7 +20021,7 @@ void test_the_home_page_does_not_keep_the_board_awake(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nothing to do for"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::shell::app_running(), "the board slept with the house still open");
 
-  // I la casa que ha quedat escrita és la que la persona trobarà: el son la va escriure abans de tancar-la (docs/90).
+  // And the home that has been left written is the one the person will find: the sleep wrote it before closing it (docs/90).
   char record[32];
   size_t record_len = 0;
   TEST_ASSERT_TRUE_MESSAGE(hal::platform().nvs()->get("session", "app", record, sizeof(record) - 1, record_len),
@@ -19749,7 +20036,7 @@ void test_the_home_page_does_not_keep_the_board_awake(void) {
   storage->remove("/apps/sleeper");
 }
 
-// **Una hora que la baixada s'empassa no és una hora** (19/11): the idle policy looked at ten seconds, and the
+// **An hour that the going down swallows is not an hour** (19/11): the idle policy looked at ten seconds, and the
 // way down alone is the two seconds of the card plus the picture of the sleep —3.6 s in the board's log— and a boot. An alarm
 // fifteen seconds away was a sleep of a few seconds or, with the hour already gone, a timer of one millisecond. The board stays
 // awake and delivers it (docs/60).
@@ -19772,7 +20059,7 @@ void test_an_alarm_closer_than_the_way_down_keeps_the_board_awake(void) {
   TEST_ASSERT_TRUE(alarms::add(spec) != 0);
   const int64_t before = clock->monotonic_ms();
   pump_captured(5, g_out, sizeof(g_out));
-  // **El rellotge no ha saltat**: the emulator's deep sleep jumps the monotonic clock to the hour it was given, so a board
+  // **The clock has not jumped**: the emulator's deep sleep jumps the monotonic clock to the hour it was given, so a board
   // that had slept here would come back fifteen seconds later (docs/85).
   TEST_ASSERT_TRUE_MESSAGE(kernel::running(), "the board stopped at an alarm the way down would have eaten");
   TEST_ASSERT_TRUE_MESSAGE(clock->monotonic_ms() - before < 5000,
@@ -19785,7 +20072,7 @@ void test_an_alarm_closer_than_the_way_down_keeps_the_board_awake(void) {
   TEST_ASSERT_TRUE(kernel::running());
 }
 
-// **L'adormida mira el vidre i la targeta del sistema** (0.190.5, l'amo: *«sembla que s'adorm sola quasi d'inmediat... perqué?»*).
+// **The falling asleep looks at the glass and the system card** (0.190.5, the owner: *«it seems to fall asleep on its own almost at once... why?»*).
 // The idle policy measured "nobody is using it" by the **console** alone, so a finger on the glass —the card of the system, a page
 // of the launcher, the band of the keyboard— and a key of the dial were a person the board could not see, and it powered off under
 // the hand that was using it. **And the card of the panel out is the system being used**: the app does not even run while it is out
@@ -19797,7 +20084,7 @@ void test_a_finger_on_the_glass_and_the_card_of_the_panel_keep_the_board_awake(v
   TEST_ASSERT_NOT_NULL(storage);
   hal::IClock* clock = hal::platform().clock();
   TEST_ASSERT_NOT_NULL(clock);
-  // **La placa amb el panell tàctil**, que és la que té un dit que comptar (docs/85).
+  // **The board with the touch panel**, which is the one that has a finger to count (docs/85).
   use_board_with_fingers("m5stack-paper");
   TEST_ASSERT_TRUE(hal::platform().power()->deep_powers_off());
   TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL));
@@ -19814,13 +20101,13 @@ void test_a_finger_on_the_glass_and_the_card_of_the_panel_keep_the_board_awake(v
   TEST_ASSERT_TRUE(kernel::touch::available());
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
-  // **Els dos-cents mil·lisegons de silenci d'aquest cas** i no els deu segons de la placa, que farien la suite lenta per una línia
+  // **The two hundred milliseconds of silence of this case** and not the board's ten seconds, which would make the suite slow for a line
   // de registre (docs/60, docs/80).
   const int64_t was_quiet = kernel::power::idle_quiet_ms();
   kernel::power::set_idle_quiet_ms(200);
 
-  // **Un dit a sobre i la placa no se'n va**: 350 ms de rellotge amb el dit al vidre, que és molt més que el silenci que la placa
-  // accepta, i la casa segueix engegada.
+  // **A finger on it and the board does not go**: 350 ms of clock with the finger on the glass, which is much more than the silence the board
+  // accepts, and the home is still on.
   pump_captured(30, g_out, sizeof(g_out), "run sleeper");
   TEST_ASSERT_TRUE_MESSAGE(kernel::shell::app_running(), "the house is not in front");
   TEST_ASSERT_TRUE(panel->finger_down(0, 270, 500));
@@ -19828,14 +20115,14 @@ void test_a_finger_on_the_glass_and_the_card_of_the_panel_keep_the_board_awake(v
   while (pal::system().millis() - on_the_glass < 350) pump_turns(1);
   TEST_ASSERT_TRUE_MESSAGE(kernel::shell::app_running(), "the board slept under the finger that was using it");
 
-  // **I el dit que se'n va deixa el compte on toca**: l'última mà és l'últim marc amb el dit a sobre, i els 200 ms de silenci que
-  // li segueixen són la son —el dit era l'única raó per la qual la placa era desperta—.
+  // **And the finger that goes leaves the count where it should**: the last hand is the last frame with the finger on it, and the 200 ms of silence that
+  // follow it are the sleep —the finger was the only reason the board was awake—.
   TEST_ASSERT_TRUE(panel->finger_up(0));
   const int64_t left = pal::system().millis();
   while (pal::system().millis() - left < 300 && kernel::shell::app_running()) pump_turns(1);
   TEST_ASSERT_FALSE_MESSAGE(kernel::shell::app_running(), "the board stayed awake with nobody in front of it");
 
-  // **I la targeta del sistema**: the pull of the bar leaves the card out, the app does not run under it, and the board waits for
+  // **And the system card**: the pull of the bar leaves the card out, the app does not run under it, and the board waits for
   // the person instead of powering off with the card on the glass.
   pump_captured(30, g_out, sizeof(g_out), "run sleeper");
   TEST_ASSERT_TRUE_MESSAGE(kernel::shell::app_running(), "the house is not in front again");
@@ -19863,11 +20150,11 @@ void test_a_finger_on_the_glass_and_the_card_of_the_panel_keep_the_board_awake(v
   storage->remove("/apps/sleeper");
 }
 
-// **La tornada d'una alarma que ha corregut en una finestra** (0.190.18). A wake for an alarm comes back with the picture of the son on the
-// glass and goes down again without painting it —the glass already says it—; però una alarma que corre en una **finestra** pinta la pàgina
-// de l'app, i aquella app ja no hi és quan la placa baixa: el que una persona trobaria en prémer el dial és la pàgina d'una cosa que s'ha
-// acabat. **I el camí de tornada és el primer torn i no el comptador**: el que ha vingut a fer-ho ja està fet, o sigui que la placa baixa
-// de seguida —mentre ningú no l'hagi tocada— i la imatge del son torna al vidre (docs/30, docs/60, docs/85).
+// **The way back of an alarm that has run in a window** (0.190.18). A wake for an alarm comes back with the picture of the sleep on the
+// glass and goes down again without painting it —the glass already says it—; but an alarm that runs in a **window** paints the page
+// of the app, and that app is no longer there when the board goes down: what a person would find by pressing the dial is the page of something that has
+// finished. **And the way back is the first turn and not the counter**: what it came to do is already done, so the board goes down
+// at once —as long as nobody has touched it— and the picture of the sleep comes back to the glass (docs/30, docs/60, docs/85).
 void test_a_wake_for_an_alarm_that_ran_a_window_goes_down_with_the_picture_back(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -19880,8 +20167,8 @@ void test_a_wake_for_an_alarm_that_ran_a_window_goes_down_with_the_picture_back(
   alarms::reset();
   kernel::cfg::set_home_app("");
 
-  // **Una imatge del son de dues per dues** (docs/85): the wash of a picture is the whole glass and two of its pixels are black, que és el
-  // que aquest cas mira després de la baixada —una pàgina d'app no té cap píxel negre al mig del vidre— (docs/50).
+  // **A sleep picture of two by two** (docs/85): the wash of a picture is the whole glass and two of its pixels are black, which is what
+  // this case looks at after the going down —an app page has no black pixel in the middle of the glass— (docs/50).
   storage->mkdir("/res");
   storage->mkdir("/res/splash");
   {
@@ -19913,15 +20200,15 @@ void test_a_wake_for_an_alarm_that_ran_a_window_goes_down_with_the_picture_back(
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "winker armed"), g_out);
   TEST_ASSERT_EQUAL_UINT32(1, alarms::count());
   close_any_app();
-  // **La baixada i prou, sense cap torn després** (0.190.18): the emulator's fake sleep jumps the clock to the hour it was given, so a board
-  // that keeps running would deliver the alarm here and the queue would be empty at the boot this case is about. La cua desada és la que el
-  // boot ha de trobar (docs/60, docs/85).
+  // **The going down and nothing else, with no turn after** (0.190.18): the emulator's fake sleep jumps the clock to the hour it was given, so a board
+  // that keeps running would deliver the alarm here and the queue would be empty at the boot this case is about. The saved queue is what the
+  // boot has to find (docs/60, docs/85).
   TEST_ASSERT_TRUE(kernel::execute("sleep deep 60000"));
   emu::MemorySurface* glass = emu::memory_surface();
   TEST_ASSERT_NOT_NULL(glass);
   const uint32_t the_glass_before = glass->flushes();
 
-  // **La tornada pel rellotge del xip**, amb la cua que encara té l'alarma: the emulator's clock jumps to the hour and this whole run says it
+  // **The way back by the chip's clock**, with the queue that still has the alarm: the emulator's clock jumps to the hour and this whole run says it
   // came back for an alarm. **La captura envolta l'arrencada** perquè la finestra escriu al prompt del sistema i no a una consola d'app
   // (docs/60, docs/85).
   capture_begin();
@@ -19932,17 +20219,17 @@ void test_a_wake_for_an_alarm_that_ran_a_window_goes_down_with_the_picture_back(
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "winker heard tick"), g_out);
 
-  // **El comptador de la quietud és llarg a propòsit**: a board that waited for it would still be awake at the end of this case, o sigui que
-  // el que es mira és que no hi espera — ningú no ha tocat la placa des que ha tornat (docs/60). **I res no la toca abans dels torns**: una
-  // crida com `set_idle_sleep_allowed` compta com una mà i faria esperar la placa, que és el que aquesta mitja part no vol (docs/30).
+  // **The stillness counter is long on purpose**: a board that waited for it would still be awake at the end of this case, so
+  // what is looked at is that it does not wait there — nobody has touched the board since it came back (docs/60). **And nothing touches it before the turns**: a
+  // call like `set_idle_sleep_allowed` counts as a hand and would make the board wait, which is what this half does not want (docs/30).
   pump_captured(30, g_out, sizeof(g_out));
   kernel::power::set_idle_quiet_ms(was_quiet);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle deep sleep: no alarm to come back for"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::running(), "the board of a wake for an alarm waited for the counter instead of going down");
 
-  // **I el vidre no s'ha tocat ni una vegada** (0.190.19): la finestra pintava la seva pàgina i des de la 0.190.19 tot el que es pinta en un
-  // despert per una alarma es queda a la memòria —el panell conserva la imatge del son i el despert següent no ha de repintar res—, o sigui que
-  // el que es mira és que aquest run no hagi enviat cap pintada (docs/50, docs/85).
+  // **And the glass has not been touched a single time** (0.190.19): the window painted its page and since 0.190.19 all that is painted in a
+  // wake for an alarm stays in memory —the panel keeps the picture of the sleep and the next wake does not have to repaint anything—, so
+  // what is looked at is that this run has sent no paint at all (docs/50, docs/85).
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(the_glass_before, glass->flushes(),
                                    "a wake for an alarm painted the glass for a window that shows nothing");
 
@@ -19956,11 +20243,11 @@ void test_a_wake_for_an_alarm_that_ran_a_window_goes_down_with_the_picture_back(
   TEST_ASSERT_TRUE(kernel::running());
 }
 
-// **Un despert per una alarma no toca el vidre, i una app que demana el primer pla sí** (0.190.19, l'amo: *«Al despertar de DeepSleep, si
-// es una alarma no has de tocar la pantalla per res … Una app com Battery o Meteo que recolecti dades dels sensors no mostrarà res. Però un
-// temporizador o alarma de l'app Clock es posarà en primer pla amb l'avis d'alarma i no tornarà a dormir»*).
+// **A wake for an alarm does not touch the glass, and an app that asks for the foreground does** (0.190.19, the owner: *«On waking from DeepSleep, if
+// it is an alarm you must not touch the screen for anything … An app like Battery or Meteo that collects data from the sensors will show nothing. But a
+// timer or alarm of the Clock app will go to the foreground with the alarm notice and will not fall asleep again»*).
 //
-// **La meitat de fons**: a window runs, the panel is not touched —ni una flush, ni la barra del boot— and the board goes back down.
+// **The background half**: a window runs, the panel is not touched —not a flush, not the boot bar— and the board goes back down.
 // **La meitat del primer pla**: the same wake with a `raise` puts the app in front, the glass wakes up for it, and the board stays awake
 // (docs/30, docs/50, docs/60).
 void test_a_wake_for_an_alarm_leaves_the_glass_alone_unless_the_app_asks_for_it(void) {
@@ -19977,7 +20264,7 @@ void test_a_wake_for_an_alarm_leaves_the_glass_alone_unless_the_app_asks_for_it(
   emu::MemorySurface* glass = emu::memory_surface();
   TEST_ASSERT_NOT_NULL(glass);
 
-  // **Una app de fons**: it arms an alarm for itself and goes; when it rings nobody has it loaded, o sigui que corre en una finestra.
+  // **A background app**: it arms an alarm for itself and goes; when it rings nobody has it loaded, so it runs in a window.
   TEST_ASSERT_TRUE(add_app(storage, "sampler",
                            "{\"title\":\"Sampler\",\"version\":\"0.1.0\","
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
@@ -19998,7 +20285,7 @@ void test_a_wake_for_an_alarm_leaves_the_glass_alone_unless_the_app_asks_for_it(
   TEST_ASSERT_TRUE(kernel::execute("sleep deep 60000"));
 
   // **La tornada**: the clock jumps and this boot is a wake for an alarm. **Cap flush**: the paints of this run —la barra del boot i la
-  // pàgina de la finestra— es queden a la memòria (docs/50, docs/85).
+  // page of the window— stay in memory (docs/50, docs/85).
   const uint32_t the_glass_before = glass->flushes();
   capture_begin();
   kernel::boot(hal::platform());
@@ -20015,8 +20302,8 @@ void test_a_wake_for_an_alarm_leaves_the_glass_alone_unless_the_app_asks_for_it(
                                    "a wake for an alarm painted the glass of a person for a window");
   TEST_ASSERT_FALSE_MESSAGE(kernel::running(), "the board of a window did not go back down");
 
-  // **I ara la meitat del primer pla**: the same alarm with `raise`, que és el temporitzador o l'avís del Clock —l'app demana el vidre, la
-  // placa es queda desperta i el que s'hi veu és la seva pàgina (docs/30, docs/60).
+  // **And now the foreground half**: the same alarm with `raise`, which is the Clock's timer or notice —the app asks for the glass, the
+  // board stays awake and what is seen there is its page (docs/30, docs/60).
   use_board("m5stack-paper");
   TEST_ASSERT_TRUE(clock->set_epoch_ms(1767225600000LL));
   alarms::reset();
@@ -20062,18 +20349,18 @@ void test_a_wake_for_an_alarm_leaves_the_glass_alone_unless_the_app_asks_for_it(
   TEST_ASSERT_TRUE(kernel::running());
 }
 
-// **Les tres portes del son profund** (0.190.16, l'amo: *«del DeepSleep s'ha de poder tornar sempre a part de per les alarmes, també els
-// botons físics i opcionalment el panell tàctil (per defecte false) així no cal mantenir despert el panell»*). The hour and the key are
+// **The three doors of the deep sleep** (0.190.16, the owner: *«from DeepSleep you must always be able to come back apart from by the alarms, also the
+// physical buttons and optionally the touch panel (false by default) so the panel does not have to be kept awake»*). The hour and the key are
 // always armed where the board has them; **the glass is a door only when a person asks for it**, because hearing a finger means keeping
-// the panel's rail and its touch controller awake for the whole sleep. El que es mira aquí és la cadena sencera: l'ajust desat, la porta
-// del sistema i el que la placa contesta —**i que una placa sense tàctil desa el paràmetre i no en fa res**, que és el que l'amo va
-// demanar el 19/11: *«a koala, atom i matri[x] simplement s'ignora el paràmetre»*— (docs/30, docs/50, docs/60).
+// the panel's rail and its touch controller awake for the whole sleep. What is looked at here is the whole chain: the saved setting, the
+// system door and what the board answers —**and that a board without touch saves the parameter and does nothing with it**, which is what the owner
+// asked on 19/11: *«in koala, atom and matri[x] the parameter is simply ignored»*— (docs/30, docs/50, docs/60).
 void test_the_glass_is_a_door_of_the_sleep_only_when_asked(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board_with_fingers("m5stack-paper");
   TEST_ASSERT_TRUE(kernel::touch::available());
 
-  // **De sèrie, apagat**, i el commutador de la pàgina ensenya el que el sistema té (docs/30, docs/45).
+  // **Off by default**, and the page's switch shows what the system has (docs/30, docs/45).
   TEST_ASSERT_FALSE_MESSAGE(kernel::cfg::wake_on_touch(), "the glass was a door of the sleep without anybody asking for it");
   TEST_ASSERT_FALSE_MESSAGE(kernel::power::wake_on_touch(), "the board heard a finger while it slept by default");
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::can_wake_on_touch(), "the Paper has a glass and says it cannot hear it");
@@ -20089,8 +20376,8 @@ void test_the_glass_is_a_door_of_the_sleep_only_when_asked(void) {
   TEST_ASSERT_FALSE(kernel::cfg::wake_on_touch());
   TEST_ASSERT_FALSE(kernel::power::wake_on_touch());
 
-  // **I una placa sense tàctil ignora el paràmetre** (0.190.17): the setting is taken and kept like on any board —it is what a person asked for
-  // and the board has nothing to arm with it—, i la resposta de si aquesta placa hi sent és la del maquinari (docs/30, docs/50).
+  // **And a board without touch ignores the parameter** (0.190.17): the setting is taken and kept like on any board —it is what a person asked for
+  // and the board has nothing to arm with it—, and the answer to whether this board feels it is the hardware's (docs/30, docs/50).
   pump_captured(10, g_out, sizeof(g_out), "cfg touchwake on");
   TEST_ASSERT_TRUE(kernel::cfg::wake_on_touch());
   use_board("m5stack-atom");
@@ -20106,13 +20393,13 @@ void test_the_glass_is_a_door_of_the_sleep_only_when_asked(void) {
   use_board("m5stack-atom");
 }
 
-// **Una baixada és una de sola, i s'endú les alarmes** (0.190.15, l'amo: *«el codi d'apagada per deepsleep ha de ser el mateix a tot arreu,
-// tant si salta per timeout d'inactivitat com si l'usuari l'activa manualment… Veig que si inicio sleep manual no es setegen les
-// alarmes?»*). Abans hi havia dues baixades: la de la política, que li deia al xip l'hora de l'alarma, i la d'una persona, que anava per
-// una crida del HAL que **desarmava el rellotge** —o sigui que la placa només tornava amb el dit i l'alarma s'esperava el proper
-// engegament—. Ara totes dues passen pel mateix cos (`power::sleep(kDeep, …)`), la mateixa preparació i la mateixa crida, i l'hora que es
-// desa és **la més propera entre la que s'ha demanat i la propera alarma**: una persona que fa dormir la placa amb una alarma armada té
-// les dues portes, l'hora i la tecla (docs/50, docs/60).
+// **A going down is a single one, and it takes the alarms with it** (0.190.15, the owner: *«the shutdown code for deepsleep has to be the same everywhere,
+// both if it jumps by inactivity timeout and if the user turns it on manually… I see that if I start sleep manually the alarms are not set
+// alarms?»*). Before there were two goings down: the policy's, which told the chip the alarm's hour, and a person's, which went through
+// a HAL call that **disarmed the clock** —so the board only came back with the finger and the alarm waited for the next
+// start—. Now both go through the same body (`power::sleep(kDeep, …)`), the same preparation and the same call, and the hour that is
+// saved is **the nearest between the one asked for and the next alarm**: a person who puts the board to sleep with an alarm armed has
+// both doors, the hour and the key (docs/50, docs/60).
 void test_a_manual_deep_sleep_arms_the_nearest_alarm(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -20137,9 +20424,9 @@ void test_a_manual_deep_sleep_arms_the_nearest_alarm(void) {
   TEST_ASSERT_EQUAL_UINT32(1, alarms::count());
   close_any_app();
 
-  // **La baixada d'una persona, amb l'alarma armada**: the hour the board is told is the alarm's and not a zero, o sigui que la placa
-  // **torna a l'alarma** i no només al dit. El que es mira és el que una persona veu: el rellotge de l'emulació salta a l'hora que se li
-  // ha dit i l'alarma **sona**; amb la baixada de les tecles d'abans, que desarmava el rellotge, es quedava a la cua fins al proper
+  // **A person's going down, with the alarm armed**: the hour the board is told is the alarm's and not a zero, so the board
+  // **comes back to the alarm** and not only to the finger. What is looked at is what a person sees: the emulation's clock jumps to the hour it is
+  // told and the alarm **rings**; with the going down of the keys of before, which disarmed the clock, it stayed in the queue until the next
   // engegament (docs/50, docs/60).
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, alarms::count(), "the alarm of the page was not in the queue before the way down");
   kernel::power::set_idle_sleep_allowed(false);  // the policy is not what this case is about
@@ -20150,7 +20437,7 @@ void test_a_manual_deep_sleep_arms_the_nearest_alarm(void) {
                                    "the alarm was still waiting after a sleep that was told the hour of it");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fired for alarmist"), g_out);
 
-  // **I la porta de dalt també hi és**: on a board whose deep sleep keeps the supply and a key wakes it, the same call arms the key, and
+  // **And the upper door is there too**: on a board whose deep sleep keeps the supply and a key wakes it, the same call arms the key, and
   // the system refuses a deep sleep it cannot come back from before spending its picture (docs/50, docs/90).
   TEST_ASSERT_TRUE(kernel::power::can_deep_sleep());
 
@@ -20161,10 +20448,10 @@ void test_a_manual_deep_sleep_arms_the_nearest_alarm(void) {
   use_board("m5stack-atom");
 }
 
-// **El son a la tecla acaba la run** (0.190.14). La política, quan la cua d'alarmes és buida, baixa **fins a la tecla**; i el camí
-// d'aquell son és el del sistema (`shell::deep_sleep`), que és qui **tanca la run** quan el que baixa és un emulador
-// (`kernel::shutdown`). La crida directa al xip deixava l'emulador amb la imatge del son al vidre, l'app tancada i el procés viu, i la
-// potència de mentida fins i tot deia «the emulator ends» mentre no s'acabava (docs/60, docs/85).
+// **The sleep at the key ends the run** (0.190.14). The policy, when the alarm queue is empty, goes down **to the key**; and the way
+// of that sleep is the system's (`shell::deep_sleep`), which is what **closes the run** when what goes down is an emulator
+// (`kernel::shutdown`). The direct call to the chip left the emulator with the picture of the sleep on the glass, the app closed and the process alive, and the
+// fake power even said «the emulator ends» while it was not ending (docs/60, docs/85).
 void test_the_idle_sleep_to_the_key_ends_the_run(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IClock* clock = hal::platform().clock();
@@ -20178,14 +20465,14 @@ void test_the_idle_sleep_to_the_key_ends_the_run(void) {
   close_any_app();
   TEST_ASSERT_TRUE_MESSAGE(kernel::running(), "the run was already over before the case began");
 
-  // **Els zero segons de quietud del cas** i no els cinc minuts de la placa (docs/60, docs/80).
+  // **The case's zero seconds of stillness** and not the board's five minutes (docs/60, docs/80).
   const int64_t was_quiet = kernel::power::idle_quiet_ms();
   kernel::power::set_idle_quiet_ms(0);
   pump_captured(20, g_out, sizeof(g_out));
   kernel::power::set_idle_quiet_ms(was_quiet);
 
-  // **La línia diu la porta** i no la de l'alarma, i el run s'ha acabat: a la placa perquè el xip ha parat, i a l'emulador perquè el
-  // camí del sistema és el que tanca el procés (docs/60, docs/85).
+  // **The line says the door** and not the alarm's, and the run is over: on the board because the chip has stopped, and on the emulator because the
+  // system way is what closes the process (docs/60, docs/85).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle deep sleep: no alarm to come back for"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "s to the next alarm"), "the board with no alarm said it slept until one");
   TEST_ASSERT_FALSE_MESSAGE(kernel::running(), "the emulator was left alive with the picture of a sleep on the glass");
@@ -20194,10 +20481,10 @@ void test_the_idle_sleep_to_the_key_ends_the_run(void) {
   TEST_ASSERT_TRUE(kernel::running());
 }
 
-// **I el despert per una alarma amb la cua buida també baixa a la tecla** (0.190.14). `g_for_an_alarm` és certa per a **tota** la run
-// d'un despert per una alarma, o sigui que quan aquella alarma es gastava i la cua quedava buida el codi queia al camí de l'alarma amb
+// **And the wake for an alarm with the empty queue also goes down to the key** (0.190.14). `g_for_an_alarm` is true for the **whole** run
+// of a wake for an alarm, so when that alarm was used up and the queue was left empty the code fell into the alarm's way with
 // `deadline` zero: deia «-1767225 s to the next alarm», `power::sleep` el refusava (una son fonda sense hora no existeix) i el comptador
-// tornava a començar, o sigui que **una placa que havia despertat per una alarma no tornava a adormir-se mai** fins a reiniciar-se
+// started again, so **a board that had woken up for an alarm never fell asleep again** until it rebooted
 // (docs/50, docs/60).
 void test_a_wake_for_an_alarm_with_an_empty_queue_still_sleeps_to_the_key(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -20221,9 +20508,9 @@ void test_a_wake_for_an_alarm_with_an_empty_queue_still_sleeps_to_the_key(void) 
   TEST_ASSERT_TRUE(kernel::cfg::set_home_app("waiter"));
   pump_captured(40, g_out, sizeof(g_out), "run waiter");
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, alarms::count(), "the page did not arm the alarm the board waits for");
-  // **La política no hi ha de fer res en aquest tros** (0.190.15): the emulator's clock jumps to the hour it was given and the board would
-  // find itself idle in the same pumps, o sigui que la son a la tecla arribaria abans del `kernel::boot` d'aquest cas i el que es mira
-  // —una tornada per una alarma— ja no seria cert. Es tanca fins que el cas la vulgui (docs/60, docs/80).
+  // **The policy has nothing to do in this piece** (0.190.15): the emulator's clock jumps to the hour it was given and the board would
+  // find itself idle in the same pumps, so the sleep on the key would arrive before this case's `kernel::boot` and what is looked at
+  // —a return caused by an alarm— would no longer be true. It is closed until the case wants it (docs/60, docs/80).
   kernel::power::set_idle_sleep_allowed(false);
   pump_captured(20, g_out, sizeof(g_out), "sleep deep 60000");
   TEST_ASSERT_FALSE(kernel::shell::app_running());
@@ -20233,7 +20520,7 @@ void test_a_wake_for_an_alarm_with_an_empty_queue_still_sleeps_to_the_key(void) 
   kernel::power::set_idle_sleep_allowed(true);
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::came_back_for_an_alarm(), "this boot is not a return for an alarm");
 
-  // **I la cua es buida** —l'alarma s'ha gastat—, que és l'estat on la política s'embolicava.
+  // **And the queue is emptied** —the alarm has been spent—, which is the state where the policy got tangled.
   alarms::reset();
   TEST_ASSERT_EQUAL_UINT32(0, alarms::count());
   const int64_t was_quiet = kernel::power::idle_quiet_ms();
@@ -20241,7 +20528,7 @@ void test_a_wake_for_an_alarm_with_an_empty_queue_still_sleeps_to_the_key(void) 
   pump_captured(20, g_out, sizeof(g_out));
   kernel::power::set_idle_quiet_ms(was_quiet);
 
-  // **Baixa a la tecla i ho diu, i no diu la mentida**: the board waited for the counter like any other boot —the rule that a wake
+  // **It drops to the key and says so, and does not tell the lie**: the board waited for the counter like any other boot —the rule that a wake
   // for an alarm does not go straight back down lives at the first turn— and then it goes down to a key (docs/60).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "idle deep sleep: no alarm to come back for"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "s to the next alarm"), "the board with an empty queue said it slept until an alarm");
@@ -20261,15 +20548,15 @@ void test_a_wake_for_an_alarm_with_an_empty_queue_still_sleeps_to_the_key(void) 
 // ATOM has no hold on its supply; the Paper has one, and the model of the emulator says so.
 void test_poweroff_cuts_the_power_of_the_board_that_can(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **El repòs de la targeta no es paga en una prova** (0.189.18): el número és el que l'amo va demanar per a la placa —dos
-  // segons— i aquí es posa a zero perquè la suite no els esperi; es torna a deixar com era abans de sortir.
+  // **The card's rest is not paid in a test** (0.189.18): the number is the one the owner asked for the board —two
+  // seconds— and here it is set to zero so the suite does not wait for them; it is left as it was before leaving.
   kernel::power::set_leaving_ms(0);
 
   // The ATOM, which is the board a test starts on: no hold, so the line says why and the system
   // goes on running. A command that looked like it worked and left the board on is worse.
   TEST_ASSERT_TRUE(run_captured("poweroff", g_out, sizeof(g_out)));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cannot cut its own power"), g_out);
-  // **La promesa només es diu si hi ha apagada** (0.191.9): the line that promised the way off was written before asking, so the board
+  // **The promise is only said if there is a poweroff** (0.191.9): the line that promised the way off was written before asking, so the board
   // said two opposite things in two lines in a row; now one of the two comes out and never both (docs/30, docs/50).
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "powering off..."), "the board promised a way off it cannot take");
   TEST_ASSERT_TRUE(kernel::running());
@@ -20284,21 +20571,21 @@ void test_poweroff_cuts_the_power_of_the_board_that_can(void) {
   kernel::power::set_leaving_ms(kernel::power::kLeavingMs);
 }
 
-// **El que s'ha escrit es compta, i el que es pot rentar es renta abans que el corrent marxi** (0.189.18, l'amo: *«Haurà
-// donat temps a gravar-ho tot al SD?? s'ha apagat tot molt ràpid»*): `park_all` diu quantes escriptures ha fet i
-// `check_parked` demana al disc si hi són, fitxer a fitxer i amb la mida; `settle_before_leaving` passa per la consola, pels
-// volums i pel magatzem i després deixa el repòs que cap crida pot fer per una targeta. La prova mesura les dues coses i
-// també la que importa: que un fitxer que no hi és **es vegi** al compte (docs/70, docs/75).
-// **El corrent de la placa s'aguanta abans de qualsevol altra cosa** (0.189.24, l'amo: *«El poweroff deixa la placa tonta? no
+// **What has been written is counted, and what can be flushed is flushed before the power leaves** (0.189.18, the owner: *«Would it have
+// had time to save it all to the SD?? everything shut down very fast»*): `park_all` says how many writes it has done and
+// `check_parked` asks the disk whether they are there, file by file and with the size; `settle_before_leaving` goes through the console, the
+// volumes and the store and then leaves the rest that no call can do for a card. The test measures both things and
+// also the one that matters: that a file that is not there **is seen** in the count (docs/70, docs/75).
+// **The board's power is held before anything else** (0.189.24, the owner: *«Does the poweroff leave the board dumb? no
 // puc arrencar-la sense punxarla a un usb?!»*): the supply of the Paper is held by a pin and the switch gives up about a second
 // after the key, so a boot that spends that second in the console and in the splash never finishes on the battery —a cable
 // feeds the board, which is why the fault only showed when it was asked to start alone—. The call is the **first** thing a
 // boot does, twice is not an error, and it is the same first instruction the maker's own `M5EPD::begin()` runs (docs/50).
-// **Una placa que no pot despertar-se amb una tecla ho diu abans de gastar res** (0.189.25, l'amo: *«Fes la B … l'afegeixes al
-// panell desplegable del sistema entre el botó de poweroff i el de reboot»*): `sys.deepsleep()` és la lluna de la targeta, el
-// `deepsleep` del prompt i una sola cosa, i qui respon és la placa, que és l'única que sap si una tecla seva pot despertar un
-// xip adormit. L'ATOM té tres tecles i cap d'elles no és en un pin que el xip vigili mentre dorm, o sigui que la crida diu
-// `E_UNSUPPORTED` i l'app segueix; el Paper, amb la tecla del dial a GPIO38, és el que sí (docs/30, docs/50).
+// **A board that cannot wake up with a key says so before spending anything** (0.189.25, the owner: *«Do the B … you add it to the
+// system's drop-down panel between the poweroff button and the reboot one»*): `sys.deepsleep()` is the card's moon, the
+// prompt's `deepsleep` and one single thing, and the one that answers is the board, which is the only one that knows whether a key of its can wake a
+// sleeping chip. The ATOM has three keys and none of them is on a pin the chip watches while it sleeps, so the call says
+// `E_UNSUPPORTED` and the app goes on; the Paper, with the dial key on GPIO38, is the one that does (docs/30, docs/50).
 void test_a_board_without_a_waking_key_refuses_to_sleep_with_the_keys(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-atom");
@@ -20311,8 +20598,8 @@ void test_a_board_without_a_waking_key_refuses_to_sleep_with_the_keys(void) {
 
   TEST_ASSERT_TRUE(run_captured("run nap", g_out, sizeof(g_out)));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nap nil E_UNSUPPORTED"), g_out);
-  // **I la placa que sí que pot ho diu sense intentar-ho**, que és el que fa que el botó hi sigui a la targeta i que el
-  // prompt no gasti una imatge i dos segons per una cosa que no pot fer (docs/50, docs/75).
+  // **And the board that can does say so without trying it**, which is what makes the button be there on the card and the
+  // prompt not spend an image and two seconds on something it cannot do (docs/50, docs/75).
   TEST_ASSERT_FALSE_MESSAGE(hal::platform().power()->can_sleep_with_the_keys(),
                             "the ATOM says a key of it can wake a chip that sleeps");
   use_board("m5stack-paper");
@@ -20332,7 +20619,7 @@ void test_the_boot_holds_the_power_before_anything_else(void) {
   kernel::boot(hal::platform());
   TEST_ASSERT_GREATER_THAN_UINT32(before, emu::held_the_power());
 
-  // **I cada arrencada el torna a agafar**: the board that comes back from a poweroff has nothing held until it does, and the
+  // **And every boot takes it again**: the board that comes back from a poweroff has nothing held until it does, and the
   // call costs a pin that is already high when it is the same boot asking twice (docs/50).
   const uint32_t once = emu::held_the_power();
   kernel::boot(hal::platform());
@@ -20350,18 +20637,18 @@ void test_the_board_counts_what_it_wrote_and_rests_before_the_current_goes(void)
   TEST_ASSERT_NOT_NULL(kernel::session::acquire("hold", "two", 64, got));
   kernel::session::park_all("a test");
 
-  // **Dos de dos**: les dues cachés són al disc, amb la mida que tenen a la memòria.
+  // **Two of two**: both caches are on the disk, with the size they have in memory.
   const kernel::session::Checked both = kernel::session::check_parked();
   TEST_ASSERT_EQUAL_UINT32(2, both.files);
   TEST_ASSERT_EQUAL_UINT32(2, both.ok);
 
-  // **I un fitxer que no hi és es veu**: el compte baixa a un de dos i no menteix.
+  // **And a file that is not there is seen**: the count drops to one of two and does not lie.
   TEST_ASSERT_TRUE(storage->remove("/session/hold/two"));
   const kernel::session::Checked one = kernel::session::check_parked();
   TEST_ASSERT_EQUAL_UINT32(2, one.files);
   TEST_ASSERT_EQUAL_UINT32(1, one.ok);
 
-  // **El repòs és un número i es pot canviar**: la suite no espera dos segons i la placa sí.
+  // **The rest is a number and it can be changed**: the suite does not wait two seconds and the board does.
   TEST_ASSERT_EQUAL_UINT32(kernel::power::kLeavingMs, kernel::power::leaving_ms());
   kernel::power::set_leaving_ms(0);
   const kernel::power::Leaving done = kernel::power::settle_before_leaving("a test");
@@ -20372,7 +20659,7 @@ void test_the_board_counts_what_it_wrote_and_rests_before_the_current_goes(void)
   TEST_ASSERT_EQUAL_UINT32(0, done.margin_ms);
   kernel::power::set_leaving_ms(kernel::power::kLeavingMs);
 
-  // Neteja: les dues sessions i el seu fitxer.
+  // Cleanup: both sessions and their file.
   kernel::session::forget("hold");
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::count());
 }
@@ -20460,7 +20747,7 @@ void test_the_face_of_the_system_comes_from_the_disk(void) {
   // step of `scale`. The face is taken away first, because another case of the suite may have left one in `/res/fonts`
   // and this case is the one of a board whose disk carries none (docs/30, docs/92).
   (void)storage->remove("/res/fonts/dejavusans-bold.ttf");
-  // **I la cara que el vidre té carregada es torna a preguntar**: the face is one global of this layer and a case before
+  // **And the face the glass has loaded is asked again**: the face is one global of this layer and a case before
   // this one may have loaded the disk's, so the fallback is asked with the table put back (docs/30, docs/90).
   kernel::font::set_system_face(nullptr);
   kernel::boot(hal::platform());
@@ -21188,7 +21475,7 @@ void test_the_timeclock_of_the_paper_project_keeps_the_day(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "timeclock: day 2026-11-01, 3 marks"), g_out);
 
-  // **La setmana es queda com el full que la persona mirava** (0.189.51, la norma de la sessió `state` de docs/30): the app
+  // **The week stays as the sheet the person was looking at** (0.189.51, the rule of the `state` session in docs/30): the app
   // leaves on the week sheet and comes back on it without being told, because the sheet is the shape of the view and it
   // lives in the session of the app and not in a mark of the file (docs/45, docs/75).
   capture_begin();
@@ -21200,8 +21487,8 @@ void test_the_timeclock_of_the_paper_project_keeps_the_day(void) {
   pump_captured(10, nullptr, 0);
   TEST_ASSERT_FALSE(kernel::app_running());
 
-  // **I la mitjana del mateix dia de la setmana** (0.189.51, l'amo: *«al passar la setmana comença de nou, jo vull que surti
-  // una línia de la mitjana de les altres mostres (mateix dia de la setmana)»*): two Mondays of the weeks before, each one
+  // **And the average of the same day of the week** (0.189.51, the owner: *«when the week passes it starts again, I want a
+  // line of the average of the other samples (same day of the week)»*): two Mondays of the weeks before, each one
   // four hours and a half of work, are the sample of the Monday of this week —a week that starts over has five empty
   // columns and nothing to compare them with— and a weekday with no other sample says `--` and not a zero (docs/45).
   static const char kOlder[] =
@@ -21231,7 +21518,7 @@ void test_the_timeclock_of_the_paper_project_keeps_the_day(void) {
   storage->remove("/data/timeclock/marks.txt");
   storage->remove("/data/timeclock/notes.txt");
   storage->remove("/data/timeclock");
-  // **I la forma del full, que és una sessió i no un fitxer de l'app** (docs/30, docs/75): a leftover block would open the
+  // **And the shape of the sheet, which is a session and not a file of the app** (docs/30, docs/75): a leftover block would open the
   // next run of this app on the week of a test that is over.
   storage->remove("/session/timeclock/state");
   storage->remove("/session/timeclock");
@@ -21245,16 +21532,16 @@ void test_the_timeclock_of_the_paper_project_keeps_the_day(void) {
   kernel::boot(hal::platform());
 }
 
-// **El dit pregunta per la pàgina del vidre i no per la que el comptador acaba de fer** (1.1.48, docs/46 C5 i C17): the reader
+// **The finger asks for the glass page and not for the one the counter has just made** (1.1.48, docs/46 C5 and C17): the reader
 // counts the pages of a chapter a few per turn, and every one of those pages is laid out in the **same block of items** as the
-// page on the glass —that is what a `measure` page is—, o sigui que un dit que arriba mentre el comptador camina preguntava per
-// una paraula d'una pàgina que no és enlloc i obria el tros en el byte equivocat. El cas és una app perquè les dues portes són
-// les de l'app —`epub.page` i `epub.word`—, i el que mira és que el byte d'una paraula sigui el mateix abans i després d'una
-// passada del comptador, i que la pàgina que es torna a fer sigui la del vidre i no la de la passada.
+// page on the glass —that is what a `measure` page is—, so a finger that arrives while the counter walks was asking for
+// a word of a page that is nowhere and opened the range at the wrong byte. The case is an app because both doors are
+// the app's —`epub.page` and `epub.word`—, and what it looks at is that the byte of a word is the same before and after a
+// pass of the counter, and that the page made again is the glass's and not the pass's.
 void test_a_word_is_the_one_of_the_page_and_not_of_the_walk_of_the_count(void) {
   TEST_ASSERT_TRUE(boot_once());
-  // **Una pàgina necessita un vidre on cabre** (docs/46): `ui.canvas` is the app's own box and the box is the view the system
-  // gives it, o sigui que el cas és el d'una placa amb vidre.
+  // **A page needs a glass to fit in** (docs/46): `ui.canvas` is the app's own box and the box is the view the system
+  // gives it, so the case is that of a board with a glass.
   use_board("m5stack-paper");
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
@@ -21262,9 +21549,9 @@ void test_a_word_is_the_one_of_the_page_and_not_of_the_walk_of_the_count(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
   TEST_ASSERT_TRUE(copy_a_face(storage, "dejavuserif-latin1.ttf"));
 
-  // **L'app diu el byte d'una paraula, fa una passada del comptador com la del lector i el torna a dir** (docs/46): the second
-  // number is the one a `measure` page would have answered with before the fix, o sigui que el cas és vermell amb el bloc
-  // d'ítems compartit i verd amb la pàgina del vidre recordada.
+  // **The app says the byte of a word, makes a counter pass like the reader's and says it again** (docs/46): the second
+  // number is the one a `measure` page would have answered with before the fix, so the case is red with the block
+  // of items shared and green with the glass page remembered.
   TEST_ASSERT_TRUE(add_app(
       storage, "probe",
       "{\"title\":\"Probe\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"],"
@@ -21303,7 +21590,7 @@ void test_a_word_is_the_one_of_the_page_and_not_of_the_walk_of_the_count(void) {
 
   pump_captured(80, g_out, sizeof(g_out), "run probe");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "probe: open true"), g_out);
-  // **La paraula del vidre, i la mateixa després de la passada**: two numbers, one byte.
+  // **The word of the glass, and the same one after the pass**: two numbers, one byte.
   const char* before = strstr(g_out, "probe: the word on the glass is ");
   TEST_ASSERT_NOT_NULL_MESSAGE(before, g_out);
   const char* after = strstr(g_out, "probe: the word after the walk is ");
@@ -21329,10 +21616,10 @@ void test_a_word_is_the_one_of_the_page_and_not_of_the_walk_of_the_count(void) {
 // of the model, and the position the app keeps in its own file as the proof of which page is on the glass. The pass that
 // turns a text page over a text page is a `du` —mode 1 of the panel— and a page that comes after one with a plate takes
 // the wash (docs/50).
-// **Un lector amb els mòduls a mitges ho diu i s'acaba** (1.1.50, l'amo: *«ara revisa el reader epub. no arrenca»*): a disk with the entry
-// and no module is what an update that copied one file leaves, i l'app moria dins del primer `require` —abans de la primera línia que
-// dibuixa res— amb l'splash al vidre per sempre i cap paraula de per què. El que s'afirma és el que una persona ha de poder llegir: el
-// nom dels fitxers que falten, cap `require:` a la consola, i l'app acabada en lloc d'una pàgina morta (docs/30, docs/46 D6, docs/70).
+// **A reader with the modules half there says so and ends** (1.1.50, the owner: *«now review the epub reader. it does not start»*): a disk with the entry
+// and no module is what an update that copied one file leaves, and the app died inside the first `require` —before the first line that
+// draws anything— with the splash on the glass forever and no word of why. What is asserted is what a person has to be able to read: the
+// name of the missing files, no `require:` on the console, and the app ended instead of a dead page (docs/30, docs/46 D6, docs/70).
 void test_a_reader_without_its_modules_says_which_ones_and_ends(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -21344,8 +21631,8 @@ void test_a_reader_without_its_modules_says_which_ones_and_ends(void) {
   TEST_ASSERT_TRUE(storage->mkdir("/apps/reader"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/manifest.json", "/apps/reader/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/reader.lua", "/apps/reader/reader.lua"));
-  // **Els vuit segons del missatge són vuit segons de debò**: `pump_captured` gasta un mil·lisegon per torn, o sigui que el cas
-  // espera el `sys.delay(8000)` de la pàgina i després mira que l'app s'hagi acabat (docs/30, docs/85).
+  // **The eight seconds of the message are eight real seconds**: `pump_captured` spends a millisecond per turn, so the case
+  // waits for the page's `sys.delay(8000)` and then looks at whether the app has ended (docs/30, docs/85).
   pump_captured(9000, g_out, sizeof(g_out), "run reader");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "require:"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: missing module(s)"), g_out);
@@ -21379,14 +21666,16 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
-  // **I les quatre que el lector demana a més** (1.1.48, docs/46 C18, C20 i C21): `look` (the foot and the settings of the book),
-  // `lists` (the screens of a list) and `cells` (the shelf's cells and their covers), o sigui que un disc sense elles és un
-  // lector que arrenca amb un `require:` (docs/46, D6).
+  // **And the four the reader asks for as well** (1.1.48, docs/46 C18, C20 and C21): `look` (the foot and the settings of the book),
+  // `lists` (the screens of a list) and `cells` (the shelf's cells and their covers), so a disk without them is a
+  // reader that starts with a `require:` (docs/46, D6).
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
-  // **I les dues de les anotacions** (1.1.48, docs/46 C17): `marks` is the UI of a range and a note and `notes` is the file
-  // they live in, o sigui que un disc sense elles és un lector que arrenca amb un `require:` i no amb una pàgina.
+  // **And the door of a footnote** (1.1.82, docs/46 C22): the reader asks for `links` with the rest.
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/links.lua", "/apps/reader/links.lua"));
+  // **And the two of the annotations** (1.1.48, docs/46 C17): `marks` is the UI of a range and a note and `notes` is the file
+  // they live in, so a disk without them is a reader that starts with a `require:` and not with a page.
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
   // **The book and the two faces of the book are the ones of the repository** (docs/46, C13): a page that reads its
@@ -21436,7 +21725,7 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_EQUAL_STRING("ICS1", cache_info.format);
   TEST_ASSERT_EQUAL_UINT16(48, cache_info.width);
   TEST_ASSERT_EQUAL_UINT16(64, cache_info.height);
-  // **I el dibuix hi és sencer, que és el que la cantonada es menjava** (0.200.41, docs/46 C11): the cover of the sample is a
+  // **And the drawing is there whole, which is what the corner was eating** (0.200.41, docs/46 C11): the cover of the sample is a
   // frame with a circle and three rules, and a thin rule of one pixel of three hundred put in sixty-four was between two samples
   // of the old resampler —the top-left pixel of the box— and reached the cache as nothing at all. The bottom line of the frame
   // is the last row of the cache: with a mean of the box it is a level of grey and with a sample of a corner it is paper.
@@ -21470,9 +21759,9 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
     const char* last = strrchr(where, '\t');
     return (last == nullptr) ? -1 : atoi(last + 1);
   };
-  // **La pàgina es gira amb el dit i el toc no la gira** (0.200.21, l'amo: *«el toc a esquerra o dreta per passar pàgina es un
-  // error... treu-lo»*): the walk of the reader is a drag of sixty pixels or more, o sigui que el cas fa la fregada —baix, dos
-  // passos de costat i amunt— i no el toc que aquesta app ja no escolta (docs/46, C3).
+  // **The page turns with the finger and the tap does not turn it** (0.200.21, the owner: *«the tap on left or right to turn page is a
+  // mistake... remove it»*): the walk of the reader is a drag of sixty pixels or more, so the case does the swipe —down, two
+  // steps sideways and up— and not the tap this app no longer listens to (docs/46, C3).
   auto swipe = [&](int from_x, int to_x) {
     if (!panel->finger_down(0, static_cast<uint16_t>(from_x), 400)) return false;
     pump_turns(20);
@@ -21495,11 +21784,11 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   const int second = byte_of();
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, second, where);
 
-  // **I una pàgina de text sobre una pàgina de text és el `gl16`** (docs/46, C10): the first page of this chapter has the
+  // **And a page of text over a page of text is `gl16`** (docs/46, C10): the first page of this chapter has the
   // plate of the book, so the second takes the wash and the third —two pages of words— takes the `gl16`, which cleans the
-  // sixteen levels with a single blink and keeps the pages of the same 450 ms. **Era un `du`** i deixava la pàgina de sota a
-  // un terç de la seva tinta, o sigui que les paraules del full que marxava es veien sobre el que arribava, que és el que
-  // l'amo va dir *«no puc canviar de pàgina enlloc perquè fa coses rares»* (0.200.39).
+  // sixteen levels with a single blink and keeps the pages of the same 450 ms. **It was a `du`** and left the page below at
+  // a third of its ink, so the words of the sheet that left were seen over the one that arrived, which is what
+  // the owner said *«I cannot change page anywhere because it does strange things»* (0.200.39).
   capture_begin();
   TEST_ASSERT_TRUE(turn_forward());
   capture_end(g_out, sizeof(g_out));
@@ -21507,11 +21796,11 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(second, third, where);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mode 3 gl16"), g_out);
 
-  // **A finger to the right is the page before this one, sencera** (docs/46, C3 i C20): **el solapament fa que el byte d'una
-  // pàgina no sigui el del començament de la de després** — la pàgina que ve comença dues línies abans del final de la que es
-  // llegeix, o sigui que enrere torna al **començament** de la pàgina on era (`pages[n]`) i no al byte que el solapament li va
-  // deixar. El que el cas mira és el que una persona veu: enrere no torna a la pàgina d'abans de la d'abans, i la segona vegada
-  // sí que arriba al byte zero.
+  // **A finger to the right is the page before this one, whole** (docs/46, C3 and C20): **the overlap makes the byte of a
+  // page not be the one at the start of the next** — the page that comes starts two lines before the end of the one being
+  // read, so going back returns to the **start** of the page it was on (`pages[n]`) and not to the byte the overlap
+  // left it. What the case looks at is what a person sees: back does not return to the page before the one before, and the second time
+  // it does reach byte zero.
   TEST_ASSERT_TRUE(turn_back());
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(second, byte_of(), where);
   TEST_ASSERT_LESS_THAN_INT_MESSAGE(third, byte_of(), where);
@@ -21548,7 +21837,7 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   press(2);
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, byte_of(), where);
 
-  // **The console is captured from the centre**, perquè el que una tecla fa ho diu el lector i una fallada d'aquí vol la línia
+  // **The console is captured from the centre**, because what a key does is said by the reader and a failure here wants the line
   // sencera (docs/80).
   capture_begin();
   press(0);  // the centre enters the page
@@ -21578,12 +21867,12 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   press(2);  // Shelf -> Contents
   press(2);  // Contents -> Page
   press(0);  // the centre chooses Page
-  // **La tecla de tornar és la primera parada del dial** (1.1.51, docs/93 §5): every page opened from another one wears the
-  // system's `back` key at the top left —l'amo: *«i perqué no hi ha botó de back standard?»*— i és un control de la pàgina com
-  // la llista, o sigui que el cercle la troba primer. El camí d'abans tenia una parada menys perquè la pàgina no tenia tecla.
+  // **The back key is the first stop of the dial** (1.1.51, docs/93 §5): every page opened from another one wears the
+  // system's `back` key at the top left —the owner: *«and why is there no standard back button?»*— and it is a control of the page like
+  // the list, so the circle finds it first. The path before had one stop fewer because the page had no key.
   press(2);  // the key of returning
-  // **I la llista és la parada següent** (docs/30, `ui.list` with entries: «una llista de sis files té sis parades a més de la
-  // pròpia llista»): the arrow after it falls on the list, the next walks into the first row and the last into the second
+  // **And the list is the next stop** (docs/30, `ui.list` with entries: «a list of six rows has six stops besides the
+  // list itself»): the arrow after it falls on the list, the next walks into the first row and the last into the second
   // —which is the row of page 2—. This case had two arrows and opened page 1, and nobody saw it because it stopped at a
   // line the app has not printed since 0.151.11 (0.152.5).
   press(2);  // the dial falls on the list
@@ -21591,23 +21880,23 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   press(2);  // and this one to the second row
   press(0);  // the centre opens page 2
   capture_end(g_out, sizeof(g_out));
-  // **La pàgina que la llista obre és la dues del comptador i no el byte on va el solapament** (docs/46, C15 i C20): the row says
-  // «Page 2» i el que s'hi obre és el començament d'aquella pàgina, o sigui que el byte és el d'ella —més enllà del qual el
-  // solapament va deixar el lector— i abans de la tres.
+  // **The page the list opens is the counter's two and not the byte where the overlap goes** (docs/46, C15 and C20): the row says
+  // «Page 2» and what opens there is the start of that page, so the byte is the one of it —beyond which the
+  // overlap left the reader— and before three.
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(second, byte_of(), g_out);
   TEST_ASSERT_LESS_THAN_INT_MESSAGE(third, byte_of(), g_out);
 
-  // **Una pitjada llarga sobre el text obre un tros i la segona el tanca** (1.1.48, docs/46 C17). El cas no endevina cap píxel ni
-  // cap byte: la pàgina diu on és una paraula —`book::word_at`, la mateixa porta que l'app fa servir— i el punt on es prem és el
-  // centre del seu requadre; i **el que el lector diu que ha triat** és el que ha de ser al fitxer, que és el que fa que el cas
-  // provi el camí sencer —dit, targeta, fitxer, ratlla— i no una taula de bytes escrita a mà.
+  // **A long press on the text opens a range and the second one closes it** (1.1.48, docs/46 C17). The case guesses no pixel and no
+  // byte: the page says where a word is —`book::word_at`, the same door the app uses— and the point pressed is the
+  // centre of its box; and **what the reader says it has chosen** is what has to be in the file, which is what makes the case
+  // test the whole path —finger, card, file, line— and not a table of bytes written by hand.
   TEST_ASSERT_TRUE(turn_forward());  // a page of words: a word is a box of the page and not of a plate
   struct AWord {
     int16_t x, y;
   };
-  // **El punt on es prem és un píxel de tinta i no un número** (docs/80): the page of a book is a letter on paper, o sigui que el
-  // que el cas busca és una lletra —una fila del vidre amb un píxel fosc dins del full— i hi prem a sobre. Així el cas no ha de
-  // saber com està maquetada la pàgina, i el que la paraula és ho diu el lector, que és el que es prova (docs/46, C17).
+  // **The point pressed is a pixel of ink and not a number** (docs/80): the page of a book is a letter on paper, so the
+  // case looks for a letter —a row of the glass with a dark pixel inside the sheet— and presses on it. So the case has not to
+  // know how the page is laid out, and what the word is is said by the reader, which is what is tested (docs/46, C17).
   hal::ISurface* glass = hal::platform().display();
   TEST_ASSERT_NOT_NULL(glass);
   const uint16_t stride = static_cast<uint16_t>((glass->width() + 1) / 2);
@@ -21636,9 +21925,9 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
     pump_turns(300);
     return true;
   };
-  // **I el punt es torna a buscar just abans de prémer i no abans del repòs** (docs/80): the reader counts the pages of the
-  // chapter between two pages and every one of those passes is a page laid out —the glass is not touched—, o sigui que el píxel que
-  // es llegeix després del repòs és el de la pàgina que hi ha al vidre i no el d'abans (docs/46, C5 i C17).
+  // **And the point is looked for again just before pressing and not before the rest** (docs/80): the reader counts the pages of the
+  // chapter between two pages and every one of those passes is a page laid out —the glass is not touched—, so the pixel that
+  // is read after the rest is the one of the page on the glass and not the one before (docs/46, C5 and C17).
   auto press_on_a_word = [&](int16_t from_y, AWord& out) {
     pump_turns(1200);
     if (!a_point_of_ink(from_y, out)) return false;
@@ -21646,11 +21935,11 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   };
   AWord first_word = {0, 0};
 
-  // **La banda on caurà la ratlla, amb la tinta que hi ha abans** (docs/46 C17): the marks are under the words of the range, o
-  // sigui que la diferència entre la pàgina d'abans i la de després ha de ser de tinta i no de paper. Es llegeix el vidre per la
-  // seva porta (`ISurface::read_row`) en lloc de suposar què ha pintat. **On és la banda es pregunta abans de llegir-la** i el punt
-  // on es prem es torna a preguntar just abans de prémer: el repòs de 1200 torns deixa el comptador del capítol fer la seva passada
-  // i és el que la pàgina que es llegeix i la que es prem han de ser la mateixa (docs/80).
+  // **The band where the line will fall, with the ink that is there before** (docs/46 C17): the marks are under the words of the range, so
+  // the difference between the page before and the one after has to be of ink and not of paper. The glass is read through its
+  // own door (`ISurface::read_row`) instead of assuming what it has painted. **Where the band is is asked before reading it** and the point
+  // pressed is asked again just before pressing: the rest of 1200 turns lets the chapter counter make its pass
+  // and it is why the page being read and the one being pressed have to be the same (docs/80).
   pump_turns(1200);
   AWord probe = {0, 0};
   TEST_ASSERT_TRUE_MESSAGE(a_point_of_ink(120, probe), "the page of words has no ink on it");
@@ -21678,8 +21967,8 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
     return dark;
   };
 
-  // **La pàgina d'abans, sense cap marca** (docs/46 C17): what the page is before any long press is the paper the case has to
-  // compare with the one that comes after the mark is saved, i la pàgina ja està acabada de pintar perquè el repòs de dalt l'ha
+  // **The page before, with no mark at all** (docs/46 C17): what the page is before any long press is the paper the case has to
+  // compare with the one that comes after the mark is saved, and the page is already painted because the rest above has
   // esperat (docs/50).
   TEST_ASSERT_TRUE_MESSAGE(read_the_band(before), "the glass does not let its pixels out");
 
@@ -21689,8 +21978,8 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_TRUE_MESSAGE(press_on_a_word(static_cast<int16_t>(first_word.y + 60), last_word),
                            "the glass did not take the second long press");
   capture_end(g_out, sizeof(g_out));
-  // **I el que el lector ha vist ho diu**: the first press opens the range on the byte of the word under the finger and the
-  // second closes it on one further on: el tros és de paraules i no de píxels (docs/46, C17).
+  // **And what the reader has seen it says**: the first press opens the range on the byte of the word under the finger and the
+  // second closes it on one further on: the range is of words and not of pixels (docs/46, C17).
   const char* opened_at = strstr(g_out, "reader: the range opens at byte ");
   TEST_ASSERT_NOT_NULL_MESSAGE(opened_at, g_out);
   const int32_t opened = atoi(opened_at + strlen("reader: the range opens at byte "));
@@ -21704,8 +21993,8 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(from_byte, to_byte, g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "reader: no word under the finger"), g_out);
 
-  // **La targeta del tros la camina el dial i el centre tria la primera fila**, que és `Highlight` (docs/30, docs/46 C17).
-  // **Les tres del centre tanquen l'app**, o sigui que entre una i l'altra hi ha més d'un segon i mig de pausa.
+  // **The range card is walked by the dial and the centre chooses the first row**, which is `Highlight` (docs/30, docs/46 C17).
+  // **The three at the centre close the app**, so between one and the other there is more than a second and a half of pause.
   pump_turns(1600);
   capture_begin();
   emu::press_key(0, true);
@@ -21718,13 +22007,13 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, ", 1 in the book, file written"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
 
-  // **I la ratlla és al vidre**: the page is painted again with the marks of the file, o sigui que la banda que hi ha sota les
-  // paraules del tros té més tinta que abans —la ratlla de dos píxels de cada paraula— i la resta de la pàgina no s'ha mogut.
+  // **And the line is on the glass**: the page is painted again with the marks of the file, so the band that is under the
+  // words of the range has more ink than before —the two-pixel line of each word— and the rest of the page has not moved.
   TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(dark_in(before) + 40, dark_in(after), g_out);
 
-  // **I el fitxer és del llibre, a `data/`, i es llegeix amb els ulls** (docs/46 C17, docs/70): `v1`, el capítol, els dos bytes,
-  // el tipus, el segon, el text triat i la nota, separats per tabuladors. El nom del fitxer és el camí del llibre amb el que un
-  // sistema de fitxers no vol tornat un `_`, o sigui que dos llibres amb el mateix nom en dues carpetes són dos fitxers.
+  // **And the file belongs to the book, in `data/`, and it is read with the eyes** (docs/46 C17, docs/70): `v1`, the chapter, the two bytes,
+  // the type, the second, the chosen text and the note, separated by tabs. The file name is the book's path with what a
+  // file system does not want turned into a `_`, so two books with the same name in two folders are two files.
   char annotations[512] = {0};
   TEST_ASSERT_TRUE_MESSAGE(
       read_text(storage, "/data/reader/notes/littlefs_epub_la-vaca-cega.epub", annotations, sizeof(annotations)),
@@ -21756,6 +22045,118 @@ void test_the_reader_turns_its_page_with_a_finger_and_with_the_keys(void) {
   storage->remove("/data/reader");
 
   // The next test gets the default emulator back: the glass and the panel were this test's.
+  opts = emu::options();
+  opts.board = nullptr;
+  opts.display = false;
+  opts.touch = false;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+}
+
+// **The cover of a book fills the page** (docs/46, C7 and C11): a book left on its cover is opened on it, and the
+// page draws the picture as big as the sheet lets. The cover of the sample is 300 × 400 and the cache of the shelf decodes
+// it at 48 × 64 first; the page used to draw that same cache in the middle of the paper (the owner: *«the cover images
+// are too small in the book»*).
+void test_the_cover_of_the_book_fills_the_page(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  emu::Options opts = emu::options();
+  opts.board = "m5stack-paper";
+  opts.display = true;
+  opts.touch = true;
+  emu::set_options(opts);
+  kernel::boot(hal::platform());
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/reader");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/reader.lua", "/apps/reader/reader.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/manifest.json", "/apps/reader/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/links.lua", "/apps/reader/links.lua"));
+  storage->mkdir("/epub");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
+  TEST_ASSERT_TRUE(copy_a_face(storage, "dejavuserif-latin1.ttf"));
+  TEST_ASSERT_TRUE(copy_a_face(storage, "dejavusans-latin1.ttf"));
+  // **The book was left on its cover**: the fourth field of its position is the one that says so (docs/46, C7). **And the
+  // page is the default one**: a layout of a case before this one is not this case's (the margin moves the box of the picture).
+  storage->mkdir("/data");
+  storage->mkdir("/data/reader");
+  storage->remove("/data/reader/layout.txt");
+  storage->remove("/data/reader/books/littlefs_epub_la-vaca-cega.epub");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/reader/reading.txt",
+                              "/littlefs/epub/la-vaca-cega.epub\tOEBPS/ch01.xhtml\t0\t1\n"));
+
+  kernel::log_echo(true);
+  pump_captured(800, g_out, sizeof(g_out), "run reader /littlefs/epub/la-vaca-cega.epub");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: La vaca cega, 2 chapter(s)"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "reader: the cover cannot be read"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  // **The ink of the picture is the box it was drawn in**: the cover of the sample is a frame that touches the four sides
+  // of its file, so the box of the ink on the glass is the box the page gave it. The page is the view under the bar of the
+  // system (forty-eight rows), without the foot (eighty-four) and with a margin of twenty-four on each side; the cover —
+  // 300 × 400— is made as big as that box lets, and the cache of the shelf was 48 × 64 (docs/46, C5 and C7, docs/93).
+  const int32_t box_w = static_cast<int32_t>(kernel::ui::canvas().width) - 48;
+  const int32_t box_h = static_cast<int32_t>(kernel::ui::canvas().height) - 84;
+  int32_t want_w = box_w;
+  int32_t want_h = 400 * box_w / 300;
+  if (want_h > box_h) {
+    want_h = box_h;
+    want_w = 300 * box_h / 400;
+  }
+
+  emu::MemorySurface* glass = emu::memory_surface();
+  TEST_ASSERT_NOT_NULL(glass);
+  uint16_t left = glass->width();
+  uint16_t right = 0;
+  uint16_t top = glass->height();
+  uint16_t bottom = 0;
+  const uint16_t first = 48;                                  // the bar of the system is not the page
+  const uint16_t last = static_cast<uint16_t>(first + box_h);  // and the foot under it is not either
+  for (uint16_t y = first; y < last; ++y) {
+    for (uint16_t x = 0; x < glass->width(); ++x) {
+      if (glass->level_at(x, y) >= 14) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      if (y > bottom) bottom = y;
+    }
+  }
+  TEST_ASSERT_INT_WITHIN_MESSAGE(3, want_w, static_cast<int>(right) - static_cast<int>(left) + 1,
+                                 "the cover is not the width the page gives it");
+  TEST_ASSERT_INT_WITHIN_MESSAGE(3, want_h, static_cast<int>(bottom) - static_cast<int>(top) + 1,
+                                 "the cover is not the height the page gives it");
+
+  kernel::shell::close_app();
+  pump_captured(10, nullptr, 0);
+  TEST_ASSERT_FALSE(kernel::app_running());
+  kernel::log_echo(false);
+
+  storage->remove("/apps/reader/reader.lua");
+  storage->remove("/apps/reader/manifest.json");
+  storage->remove("/apps/reader/library.lua");
+  storage->remove("/apps/reader/chapters.lua");
+  storage->remove("/apps/reader/notice.lua");
+  storage->remove("/apps/reader/look.lua");
+  storage->remove("/apps/reader/lists.lua");
+  storage->remove("/apps/reader/cells.lua");
+  storage->remove("/apps/reader/marks.lua");
+  storage->remove("/apps/reader/notes.lua");
+  storage->remove("/apps/reader/links.lua");
+  storage->remove("/apps/reader");
+  storage->remove("/epub/.la-vaca-cega.epub.cache.ics");
+  storage->remove("/epub/la-vaca-cega.epub");
+  storage->remove("/epub");
+  storage->remove("/data/reader/reading.txt");
+  storage->remove("/data/reader");
+
   opts = emu::options();
   opts.board = nullptr;
   opts.display = false;
@@ -21804,11 +22205,11 @@ void test_an_app_reads_its_own_modules_and_no_one_elses(void) {
   storage->remove("/apps/other");
 }
 
-// **Una finestra d'alarma no tanca el llibre que s'està llegint** (0.200.45, l'amo: *«l'EPUB tanca el llibre actual quan salta una
-// alarma»*): una mostra de fons aparta la pàgina del davant i la torna a arrencar, i el que la persona ha de trobar és el seu
-// llibre a la pàgina on era i no el prestatge. La pàgina ho sap dir de dues maneres —el camí que el nucli li torna a donar
-// (`AStart::path`) i el bloc `status` que aquesta app desa quan obre un llibre—, i aquest cas mira el que es veu: la segona
-// arrencada de l'app diu un camí i mai no diu `the shelf` (docs/30, docs/46 C6 i C7, docs/60).
+// **An alarm window does not close the book being read** (0.200.45, the owner: *«the EPUB closes the current book when an
+// alarm goes off»*): a background sample sets the front page aside and starts it again, and what the person has to find is their
+// book at the page it was on and not the shelf. The page can say it in two ways —the path the kernel gives it again
+// (`AStart::path`) and the `status` block this app saves when it opens a book—, and this case looks at what is seen: the second
+// start of the app says a path and never says `the shelf` (docs/30, docs/46 C6 and C7, docs/60).
 void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -21828,16 +22229,18 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
-  // **I els seus mòduls de la 1.1.48** (docs/46 C17, C18, C20 i C21): the reader is `requires` of `marks`, `notes`, `look`,
-  // `lists` and `cells` before it draws anything, o sigui que un disc sense ells arrenca amb un `require:` (docs/46, D6).
+  // **And its modules of 1.1.48** (docs/46 C17, C18, C20 and C21): the reader is `requires` of `marks`, `notes`, `look`,
+  // `lists` and `cells` before it draws anything, so a disk without them starts with a `require:` (docs/46, D6).
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
+  // **And the door of a footnote** (1.1.82, docs/46 C22): the reader asks for `links` with the rest.
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/links.lua", "/apps/reader/links.lua"));
   storage->mkdir("/epub");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
-  // **I la mostra de fons**, que és el que aparta la pàgina: una alarma sense `raise`, com les de la `battery` i la `meteo`.
+  // **And the background sample**, which is what sets the page aside: an alarm without `raise`, like the ones of `battery` and `meteo`.
   TEST_ASSERT_TRUE(add_app(storage, "sample",
                            "{\"title\":\"Sample\",\"version\":\"0.1.0\","
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
@@ -21845,8 +22248,8 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
                            "  console.print('sample took the window')\n"
                            "end\n"
                            "sys.delay(5000):await()\n"));
-  // **Un bloc d'una altra run no és aquesta pàgina**: si un cas anterior va deixar un llibre desat, aquest cas començaria en
-  // un llibre i no a la porta que vol provar (docs/80, docs/85).
+  // **A block from another run is not this page**: if a case before left a book saved, this case would start on
+  // a book and not at the door it wants to test (docs/80, docs/85).
   kernel::session::forget("reader", "status");
 
   // **El llibre obert com l'obre una porta**, que és el camí que dona el camí a l'app (docs/46, B10).
@@ -21871,9 +22274,9 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   pump_captured(900, g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the page of reader steps aside for the window"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sample took the window"), g_out);
-  // **I la pàgina torna al llibre**: la segona arrencada és una tornada (`back=true`) i el llibre s'obre —la línia que diu el
-  // títol i els capítols és la del llibre obert—, i el prestatge no surt enlloc. **Es mira el que es veu i no d'on ve el camí**:
-  // el pot donar el nucli (`AStart::path`) o el bloc `status` d'aquesta app, i les dues coses són la mateixa pàgina (docs/30).
+  // **And the page returns to the book**: the second start is a return (`back=true`) and the book opens —the line that says the
+  // title and the chapters is the one of the open book—, and the shelf does not appear anywhere. **What is seen is looked at, not where the path comes from**:
+  // the kernel can give it (`AStart::path`) or this app's `status` block, and both things are the same page (docs/30).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "back=true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "reader: La vaca cega, 2 chapter(s)"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "reader: the shelf"), g_out);
@@ -21904,13 +22307,13 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   pump_turns(600);
   TEST_ASSERT_GREATER_THAN_UINT32_MESSAGE(paints_of_the_silence, kernel::ui::page_paints(), g_out);
 
-  // **I un vidre que s'havia adormit no té el dibuix de la pàgina** (0.200.59): the window of a background alarm does not touch
-  // the glass, so the count does not move and the page looked quiet —però el que hi ha al vidre no és el llibre, és el que s'hi
-  // va pintar abans d'adormir-se, i `run_app` el despertarà amb un rentat del panell sencer—. Amb `quiet` el lector componia i no
-  // presentava, i el que quedava era un vidre en paper fins que la persona el tocava. El que mana és el que el vidre ensenya:
-  // la tornada pinta, i la línia del registre no diu que el vidre encara sigui seu (docs/30, docs/46, docs/60).
-  // **La captura d'aquest cas és la del tros que s'acaba de córrer** (`pump_captured` comença un bloc nou), o sigui que el que
-  // es compta aquí és només el d'aquesta tornada.
+  // **And a glass that had fallen asleep does not have the drawing of the page** (0.200.59): the window of a background alarm does not touch
+  // the glass, so the count does not move and the page looked quiet —but what is on the glass is not the book, it is what
+  // was painted there before falling asleep, and `run_app` will wake it with a wash of the whole panel—. With `quiet` the reader composed and did not
+  // present, and what was left was a paper glass until the person touched it. What rules is what the glass shows:
+  // the return paints, and the log line does not say the glass is still its own (docs/30, docs/46, docs/60).
+  // **The capture of this case is the one of the range just run** (`pump_captured` starts a new block), so what
+  // is counted here is only the one of this return.
   kernel::display::set_the_glass_asleep(true);
   const uint32_t paints_before_the_sleep = kernel::ui::page_paints();
   alarms::Spec again;
@@ -21920,19 +22323,19 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   again.payload = "sample";
   TEST_ASSERT_TRUE(alarms::add(again) != 0);
   pump_captured(900, g_out, sizeof(g_out));
-  // **La pàgina ha tornat a pintar** —el número s'ha mogut— i **no ha tornat en silenci**: ni la línia del registre ni el camí del
-  // lector que compon i no presenta, que és el que deixava el vidre en paper (docs/30, docs/46 C8).
+  // **The page has painted again** —the number has moved— and **it has not come back in silence**: neither the log line nor the path of the
+  // reader that composes and does not present, which is what left the glass in paper (docs/30, docs/46 C8).
   TEST_ASSERT_GREATER_THAN_UINT32_MESSAGE(paints_before_the_sleep, kernel::ui::page_paints(), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, count_of(g_out, "and the glass is still its own"), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, count_of(g_out, "with nothing to paint"), g_out);
-  // **I el que ha despertat el vidre és el sistema i no la pàgina**: la línia del `splash hide` és la que diu que el panell s'ha
-  // rentat sencer abans que el lector dibuixés, que és el motiu pel qual aquesta tornada no pot ser silenciosa (docs/50, docs/60).
+  // **And what has woken the glass is the system and not the page**: the `splash hide` line is the one that says the panel has
+  // been washed whole before the reader drew, which is the reason why this return cannot be silent (docs/50, docs/60).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "wakes the glass: washed whole with gc16 before it draws"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
 
-  // **I una arrencada de després, sense cap finestra pel mig, també és el llibre** (0.200.45, l'amo: *«el llibre que estava
-  // obert a la pàgina»*): el que la persona va deixar obert és el que vol veure quan torna a l'app, i el prestatge és el que hi
-  // ha quan no n'hi ha cap (docs/46, B10).
+  // **And a later start, with no window in between, is the book too** (0.200.45, the owner: *«the book that was
+  // open at the page»*): what the person left open is what they want to see when they come back to the app, and the shelf is what is
+  // there when there is none (docs/46, B10).
   kernel::shell::close_app();
   pump_captured(400, g_out, sizeof(g_out), "run reader");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
@@ -21990,22 +22393,24 @@ void test_the_shelf_has_a_foot_of_its_own(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
-  // **I les dues de les anotacions** (1.1.48, docs/46 C17): the reader asks for `marks` and `notes` before
-  // it draws anything, o sigui que un disc sense elles és un lector que arrenca amb un `require:`.
+  // **And the two of the annotations** (1.1.48, docs/46 C17): the reader asks for `marks` and `notes` before
+  // it draws anything, so a disk without them is a reader that starts with a `require:`.
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
-  // **I les quatre que el lector demana a més** (1.1.48, docs/46 C18, C20 i C21): `look` (the foot and the settings of the book),
-  // `lists` (the screens of a list) and `cells` (the shelf's cells and their covers), o sigui que un disc sense elles és un
-  // lector que arrenca amb un `require:` (docs/46, D6).
+  // **And the four the reader asks for as well** (1.1.48, docs/46 C18, C20 and C21): `look` (the foot and the settings of the book),
+  // `lists` (the screens of a list) and `cells` (the shelf's cells and their covers), so a disk without them is a
+  // reader that starts with a `require:` (docs/46, D6).
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
+  // **And the door of a footnote** (1.1.82, docs/46 C22): the reader asks for `links` with the rest.
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/links.lua", "/apps/reader/links.lua"));
   storage->mkdir("/epub");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
 
   // **The shelf is where the reader starts when it has no book to come back to** (docs/46, B10): the block `status` of the
-  // reader that opened the book of the case before this one is not this page's, i un lector que en tornés obrir un seria un
-  // prestatge que no hi és (docs/80, docs/85).
+  // reader that opened the book of the case before this one is not this page's, and a reader that opened one again would be a
+  // shelf that is not there (docs/80, docs/85).
   kernel::session::forget("reader", "status");
   pump_captured(200, g_out, sizeof(g_out), "run reader");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
@@ -22016,7 +22421,7 @@ void test_the_shelf_has_a_foot_of_its_own(void) {
 
   // **The reader lives under the bar when it opens** (0.151.11, docs/46 D1): the whole glass is the `Full screen` of its menu
   // and not the start, so the view is 540 × 892 from row 48 and the band of 84 rows begins at 856 —not at 960 − 84—; its line
-  // is the second row of it, from x 16 to x 523, i les paraules vénen vuit files més avall (docs/46, C1).
+  // is the second row of it, from x 16 to x 523, and the words come eight rows further down (docs/46, C1).
   const uint16_t foot_top = static_cast<uint16_t>(kernel::ui::canvas().y + kernel::ui::canvas().height - 84);
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, glass->level_at(270, static_cast<uint16_t>(foot_top + 2)),
                                   "the line across the foot of the shelf is not there");
@@ -22036,7 +22441,7 @@ void test_the_shelf_has_a_foot_of_its_own(void) {
     }
     return ink;
   };
-  // **Les dues paraules són vuit files sota el començament de la banda** (docs/46 C1): the count on the left and the help on
+  // **The two words are eight rows below the start of the band** (docs/46 C1): the count on the left and the help on
   // the right, both in the ink of the page.
   const uint16_t words_top = static_cast<uint16_t>(foot_top + 8);
   TEST_ASSERT_GREATER_THAN_MESSAGE(20, ink_in(16, 324, words_top, static_cast<uint16_t>(words_top + 30)),
@@ -22070,11 +22475,11 @@ void test_the_shelf_has_a_foot_of_its_own(void) {
   kernel::boot(hal::platform());
 }
 
-// **Els tres tocs no tanquen el lector** (0.200.24, l'amo: *«desactiva els 3 tocs per tancar l'app de reader epub»*): the reader
+// **The three taps do not close the reader** (0.200.24, the owner: *«disable the 3 taps to close the epub reader app»*): the reader
 // asks for the gesture with `touch.triple_tap_close(false)` at the top of its file —the door the games and the lock screen already
 // use, and not the `admin` package, which this app does not carry—, so the three taps that are the way out of every other page
-// arrive as a `triple` and the book stays open. **La prova és la línia del final**: with the system keeping the gesture the app is
-// closed on the third tap and there is no page left to ask. I el gest torna al sistema quan la pàgina se'n va, que és el que deixa
+// arrive as a `triple` and the book stays open. **The proof is the line at the end**: with the system keeping the gesture the app is
+// closed on the third tap and there is no page left to ask. And the gesture returns to the system when the page goes away, which is what leaves
 // el llibre següent tancable (docs/30, docs/46 C3 and D1).
 void test_the_three_taps_do_not_close_the_book(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -22097,30 +22502,32 @@ void test_the_three_taps_do_not_close_the_book(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/library.lua", "/apps/reader/library.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/chapters.lua", "/apps/reader/chapters.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notice.lua", "/apps/reader/notice.lua"));
-  // **I les dues de les anotacions** (1.1.48, docs/46 C17): the reader asks for `marks` and `notes` before
-  // it draws anything, o sigui que un disc sense elles és un lector que arrenca amb un `require:`.
+  // **And the two of the annotations** (1.1.48, docs/46 C17): the reader asks for `marks` and `notes` before
+  // it draws anything, so a disk without them is a reader that starts with a `require:`.
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/marks.lua", "/apps/reader/marks.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/notes.lua", "/apps/reader/notes.lua"));
-  // **I les quatre que el lector demana a més** (1.1.48, docs/46 C18, C20 i C21): `look` (the foot and the settings of the book),
-  // `lists` (the screens of a list) and `cells` (the shelf's cells and their covers), o sigui que un disc sense elles és un
-  // lector que arrenca amb un `require:` (docs/46, D6).
+  // **And the four the reader asks for as well** (1.1.48, docs/46 C18, C20 and C21): `look` (the foot and the settings of the book),
+  // `lists` (the screens of a list) and `cells` (the shelf's cells and their covers), so a disk without them is a
+  // reader that starts with a `require:` (docs/46, D6).
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/look.lua", "/apps/reader/look.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/lists.lua", "/apps/reader/lists.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/cells.lua", "/apps/reader/cells.lua"));
+  // **And the door of a footnote** (1.1.82, docs/46 C22): the reader asks for `links` with the rest.
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/reader/links.lua", "/apps/reader/links.lua"));
   storage->mkdir("/epub");
   TEST_ASSERT_TRUE(a_folder(storage, "/epub"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/epub/la-vaca-cega.epub", "/epub/la-vaca-cega.epub"));
 
-  // **El prestatge, que és on el lector comença sense cap llibre** (docs/46, B10): the page the three taps used to close.
-  // El bloc `status` d'un cas de davant seria el llibre al qual aquest lector tornaria (docs/80, docs/85).
+  // **The shelf, which is where the reader starts with no book** (docs/46, B10): the page the three taps used to close.
+  // The `status` block of a case before would be the book this reader would return to (docs/80, docs/85).
   kernel::session::forget("reader", "status");
   pump_captured(200, g_out, sizeof(g_out), "run reader");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING("reader", kernel::shell::app_id());
-  // **I el gest és de la pàgina, dit pel sistema i no per l'app**: the app cannot lie about who owns the three taps.
+  // **And the gesture belongs to the page, said by the system and not by the app**: the app cannot lie about who owns the three taps.
   TEST_ASSERT_FALSE_MESSAGE(kernel::ui::three_taps_close(), g_out);
 
-  // **Els tres tocs, seguits**: three taps inside the window of the glass —three hundred and fifty milliseconds, docs/30— are
+  // **The three taps, in a row**: three taps inside the window of the glass —three hundred and fifty milliseconds, docs/30— are
   // one `triple`, which is the gesture the system used to keep for closing the app.
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
@@ -22137,7 +22544,7 @@ void test_the_three_taps_do_not_close_the_book(void) {
   kernel::shell::close_app();
   pump_captured(10, nullptr, 0);
   TEST_ASSERT_FALSE(kernel::app_running());
-  // **I els tres tocs tornen a ser del sistema quan la pàgina se'n va** (0.189.101): a page that does not give them back
+  // **And the three taps belong to the system again when the page goes away** (0.189.101): a page that does not give them back
   // leaves the next app with no way out and nobody knowing why.
   TEST_ASSERT_TRUE(kernel::ui::three_taps_close());
 
@@ -22159,10 +22566,10 @@ void test_the_three_taps_do_not_close_the_book(void) {
   kernel::boot(hal::platform());
 }
 
-// **El kakuro pren la xifra del coixí** (0.200.32): the app is a grid of blocks and white cells and its pad of ten keys, i el que
-// una persona fa és un toc a la casella i un altre a la xifra. El cas no endevina on són: l'app diu la seva geometria pel registre
-// (`[kakuro] cell … at …, pad …`), com fa el snake amb el seu camp, i el dit del panell va a parar exactament allà on l'app ha dit
-// que hi ha la casella i la tecla (docs/45, docs/85).
+// **The kakuro takes the digit from the pad** (0.200.32): the app is a grid of blocks and white cells and its pad of ten keys, and what
+// a person does is a tap on the cell and another on the digit. The case does not guess where they are: the app says its geometry in the log
+// (`[kakuro] cell … at …, pad …`), as the snake does with its field, and the finger of the panel lands exactly where the app has said
+// that the cell and the key are (docs/45, docs/85).
 void test_the_kakuro_takes_its_digit_from_the_pad(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -22182,8 +22589,8 @@ void test_the_kakuro_takes_its_digit_from_the_pad(void) {
   TEST_ASSERT_TRUE(a_folder(storage, "/apps/kakuro"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/kakuro/kakuro.lua", "/apps/kakuro/kakuro.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/kakuro/manifest.json", "/apps/kakuro/manifest.json"));
-  // **La partida d'abans no hi és**: el cas escriu a la casella que tria i una graella que torna de la run de davant podria tenir-la
-  // plena, que és el que faria que la línia del dit digués un número que aquest cas no ha posat (docs/85).
+  // **The game from before is not there**: the case writes in the cell it chooses and a grid that comes back from the run before could have it
+  // full, which is what would make the finger line say a number this case has not put (docs/85).
   storage->remove("/data/kakuro/game.txt");
 
   pump_captured(60, g_out, sizeof(g_out), "run kakuro");
@@ -22197,10 +22604,10 @@ void test_the_kakuro_takes_its_digit_from_the_pad(void) {
                                 where);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(6, cell, where);
 
-  // **El peu del taulell és a la vista** i la casella que es tria és la segona de la segona fila, que és blanca a tots els taulells
-  // d'aquesta app: la fila 1 i la columna 1 són sempre blocs (docs/45).
-  // **Els números de l'app són de la vista i el dit del panell parla del vidre** (docs/30): la vista comença quaranta-vuit files
-  // avall de la barra, o sigui que el toc hi afegeix on és la vista o cau quaranta-vuit files més avall del que vol.
+  // **The foot of the board is in sight** and the cell chosen is the second of the second row, which is white on all the boards
+  // of this app: row 1 and column 1 are always blocks (docs/45).
+  // **The app's numbers are of the view and the finger of the panel speaks of the glass** (docs/30): the view starts forty-eight rows
+  // below the bar, so the tap adds where the view is or falls forty-eight rows further down than it wants.
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   const uint16_t at_x = static_cast<uint16_t>(view.x + bx + cell + cell / 2);
   const uint16_t at_y = static_cast<uint16_t>(view.y + by + cell + cell / 2);
@@ -22209,7 +22616,7 @@ void test_the_kakuro_takes_its_digit_from_the_pad(void) {
   pump_turns(30);
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(300);
-  // **I la xifra del coixí**, que és la cinquena tecla: el primer toc només tria la casella i el segon escriu (docs/45).
+  // **And the digit of the pad**, which is the fifth key: the first tap only chooses the cell and the second writes (docs/45).
   const uint16_t key_x = static_cast<uint16_t>(view.x + m + 4 * (keyW + gap) + keyW / 2);
   const uint16_t key_y = static_cast<uint16_t>(view.y + padY + 16);
   TEST_ASSERT_TRUE(panel->finger_down(0, key_x, key_y));
@@ -22217,7 +22624,7 @@ void test_the_kakuro_takes_its_digit_from_the_pad(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(400);
   capture_end(g_out, sizeof(g_out));
-  // **La prova és la línia del dit**: l'app diu quina xifra ha posat i on, i una casella que no ha rebut res no ho diu mai.
+  // **The proof is the finger line**: the app says which digit it has put and where, and a cell that has received nothing never says it.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[kakuro] put 5 at 2,2"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
 
@@ -22238,9 +22645,9 @@ void test_the_kakuro_takes_its_digit_from_the_pad(void) {
   kernel::boot(hal::platform());
 }
 
-// **El mastermind pren la xifra del coixí** (0.200.33): the app is ten rows of four pegs and a pad of six digits, i el que una persona
-// fa és triar un forat i prémer una xifra. El cas no endevina on és res: l'app diu la seva geometria pel registre i el dit del panell
-// va a parar allà (docs/45, docs/85).
+// **The mastermind takes the digit from the pad** (0.200.33): the app is ten rows of four pegs and a pad of six digits, and what a person
+// does is choose a hole and press a digit. The case guesses nothing about where anything is: the app says its geometry in the log and the finger of the panel
+// lands there (docs/45, docs/85).
 void test_the_mastermind_takes_its_digit_from_the_pad(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -22273,7 +22680,7 @@ void test_the_mastermind_takes_its_digit_from_the_pad(void) {
                                 where);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(6, cell, where);
 
-  // **El primer forat de la fila de la mà**, que és la primera fila perquè no se n'ha jugat cap, i **la tercera tecla del coixí**.
+  // **The first hole of the hand's row**, which is the first row because none has been played, and **the third key of the pad**.
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   const uint16_t slot_x = static_cast<uint16_t>(view.x + bx + cell / 2);
   const uint16_t slot_y = static_cast<uint16_t>(view.y + by + cell / 2);
@@ -22290,7 +22697,7 @@ void test_the_mastermind_takes_its_digit_from_the_pad(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(400);
   capture_end(g_out, sizeof(g_out));
-  // **La línia del dit**: the app says which digit went in and in which hole, and a peg that took nothing never says it.
+  // **The finger line**: the app says which digit went in and in which hole, and a peg that took nothing never says it.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[mastermind] put 3 at 1"), g_out);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
 
@@ -22311,11 +22718,11 @@ void test_the_mastermind_takes_its_digit_from_the_pad(void) {
   kernel::boot(hal::platform());
 }
 
-// **La pàgina del shell es recorda: les pestanyes, els títols i la cua de cada terminal** (0.189.29, l'amo: *«ha d'usar la
-// sessió "state" per guardar els logs de les terminals oberts (últimes línies), els títols, quina pestanya estava activa…
-// per recuperar l'estat al arrencar l'app de nou»*): el bloc desa `tabs`, `tab` i un `text:t<n>`/`text:l<n>` per pestanya, i
-// el segon obre el llegeix i diu quantes n'ha recuperat. **La sessió no torna** —un tub d'una app que s'ha anat és un tub de
-// ningú— i el que torna és el que una persona llegeix: el títol i les últimes línies (docs/30, docs/45).
+// **The shell page is remembered: the tabs, the titles and the tail of every terminal** (0.189.29, the owner: *«it has to use the
+// "state" session to save the logs of the open terminals (last lines), the titles, which tab was active…
+// to recover the state when the app starts again»*): the block saves `tabs`, `tab` and a `text:t<n>`/`text:l<n>` per tab, and
+// the second one opens it, reads it and says how many it has recovered. **The session does not come back** —a pipe of an app that has gone is a pipe of
+// nobody— and what comes back is what a person reads: the title and the last lines (docs/30, docs/45).
 void test_the_shell_app_keeps_its_sessions_in_the_state(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -22329,13 +22736,13 @@ void test_the_shell_app_keeps_its_sessions_in_the_state(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/shell/shell.lua", "/apps/shell/shell.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/shell/manifest.json", "/apps/shell/manifest.json"));
 
-  // **Un obre una sessió i una línia que el shell contesta**, que és el que la pàgina ha de tenir a la pestanya.
+  // **One opens a session and a line that the shell answers**, which is what the page must have in the tab.
   pump_captured(120, g_out, sizeof(g_out), "run shell");
   TEST_ASSERT_EQUAL_STRING("shell", kernel::shell::app_id());
   TEST_ASSERT_TRUE_MESSAGE(kernel::shell::session_write(1, "echo hola del state\n", 22), "the session took the line");
   pump_captured(300, nullptr, 0);
 
-  // **I el bloc diu la forma**: una pestanya, el seu títol i la seva cua.
+  // **And the block says the shape**: one tab, its title and its tail.
   static char block[4096];
   kernel::shell::close_app();
   pump_captured(20, nullptr, 0);
@@ -22346,7 +22753,7 @@ void test_the_shell_app_keeps_its_sessions_in_the_state(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(block, "text:t1=Shell 1"), block);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(block, "text:l1="), block);
 
-  // **I el segon obre els llegeix**: la pàgina diu quantes sessions ha recuperat del bloc.
+  // **And the second one opens and reads them**: the page says how many sessions it recovered from the block.
   pump_captured(200, g_out, sizeof(g_out), "run shell");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "shell: 1 session(s) from the state, on 1"), g_out);
   kernel::shell::close_app();
@@ -22426,10 +22833,10 @@ void test_the_shell_app_is_a_page_with_a_session_of_the_shell(void) {
   kernel::boot(hal::platform());
 }
 
-// **Cada gest que fa el sistema va al registre, amb on i amb quants dits** (0.179.28): el xip dona punts i els noms són
-// del nucli, o sigui que una persona amb la placa a la mà no té manera de saber què n'ha tret el sistema —aquesta línia és
-// això—. Un gest és **un esdeveniment i no un fotograma**: un lliscament es diu una vegada, en aixecar el dit, i un toc
-// quan es tanca la finestra del multi-toc, i per això el registre no s'omple (docs/30, docs/85).
+// **Every gesture the system makes goes to the log, with where and with how many fingers** (0.179.28): the chip gives points and the names are
+// the kernel's, so a person with the board in hand has no way to know what the system got out of it —this line is
+// that—. A gesture is **an event and not a frame**: a swipe is said once, when the finger lifts, and a tap
+// when the multi-touch window closes, and that is why the log does not fill up (docs/30, docs/85).
 void test_every_gesture_says_what_it_is_and_how_many_fingers(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -22442,23 +22849,23 @@ void test_every_gesture_says_what_it_is_and_how_many_fingers(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
 
-  // **Un dit que cau i s'aixeca és un `tap` i diu un dit**: la finestra dels tocs d'aquest sistema és de tres-cents
-  // cinquanta mil·lisegons, i els torns de després de l'aixecament són els que diuen què era (docs/30).
+  // **A finger that falls and rises is a `tap` and says one finger**: the tap window of this system is three hundred
+  // and fifty milliseconds, and the turns after the lift are the ones that say what it was (docs/30).
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 200, 400));
   pump_turns(10);
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(400);
   capture_end(g_out, sizeof(g_out));
-  // **La forma de la línia i no uns números de la placa**: el marc dels punts ja el fixa `test_touch`, i el que aquest cas
-  // demana és que el gest surti al registre amb el seu nom, el seu lloc i el seu dit.
+  // **The shape of the line and not some numbers of the board**: the dot frame is already set by `test_touch`, and what this case
+  // asks is that the gesture comes out in the log with its name, its place and its finger.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[I][TOUCH] tap "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "1 finger(s)"), g_out);
   // The place and the movement are in it, and the chip's frame is the one it says.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dx 0 dy 0"), g_out);
 
-  // **Dos dits són un gest propi i diuen dos**: `two` surt així que es veu la parella, i el pessic que ve quan
-  // s'allunyen també diu dos (docs/30, docs/50).
+  // **Two fingers are a gesture of their own and say two**: `two` comes out as soon as the pair is seen, and the pinch that comes when
+  // they move apart also says two (docs/30, docs/50).
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 200, 400));
   TEST_ASSERT_TRUE(panel->finger_down(1, 300, 400));
@@ -22475,12 +22882,12 @@ void test_every_gesture_says_what_it_is_and_how_many_fingers(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "2 finger(s)"), g_out);
 }
 
-// **Un lliscament no clica el botó que travessa** (0.179.29). El propietari: *«els botons es polsen encara que estigui
-// fent un swipe»*. Un control rebia el frame del dit —la primera passada i totes les altres— i **la pujada decidia el
-// clic per si el dit era a dins del requadre**, o sigui que un dit que queia damunt d'un botó i s'aixecava a la vora de
-// dins el clicava encara que la persona estigués arrossegant el tauler. El sistema sap què és el contacte abans que el
-// control actuï: vint píxels des d'on va caure —el mateix número amb què el gest distingeix un `tap` d'un `drag`— i el
-// control no és de ningú, ni premut ni clicat. **El que no es pot trencar és l'altra meitat**: un dit quiet sí que clica
+// **A swipe does not click the button it crosses** (0.179.29). The owner: *«the buttons get pressed even when a
+// swipe is being made»*. A control received the finger's frame —the first pass and all the others— and **the lift decided the
+// click by whether the finger was inside the box**, so a finger that fell on a button and rose at the inner edge
+// clicked it even if the person was dragging the board. The system knows what the contact is before the
+// control acts: twenty pixels from where it fell —the same number with which the gesture tells a `tap` from a `drag`— and the
+// control is nobody's, neither pressed nor clicked. **What cannot be broken is the other half**: a still finger does click
 // (docs/30, docs/90).
 void test_a_slide_over_a_button_does_not_click_it(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -22509,7 +22916,7 @@ void test_a_slide_over_a_button_does_not_click_it(void) {
   pump_captured(40, g_out, sizeof(g_out), "run clickable");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
 
-  // **Un lliscament de trenta píxels que comença i acaba dins del botó**: es mou i no es clica.
+  // **A swipe of thirty pixels that starts and ends inside the button**: it moves and it is not clicked.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 240, 188));
   pump_turns(10);
@@ -22520,7 +22927,7 @@ void test_a_slide_over_a_button_does_not_click_it(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "clicked"), g_out);
 
-  // **I un dit quiet al mateix lloc sí que clica**: la meitat que no es pot trencar.
+  // **And a still finger in the same place does click**: the half that cannot be broken.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 240, 188));
   pump_turns(10);
@@ -22535,10 +22942,10 @@ void test_a_slide_over_a_button_does_not_click_it(void) {
   storage->remove("/apps/clickable/manifest.json");
 }
 
-// **Un toc a la barra del sistema no prem la pàgina** (0.179.29). La franja de dalt no és de cap app i el dit que hi cau
-// conserva la seva `y` —és el que diu `on_the_bar`—, o sigui que **les files de la barra i les primeres de la pàgina són
-// els mateixos números**: un toc a l'hora premia el control que hi hagués a dalt de tot de la pàgina, i una estirada per
-// obrir el desplegable el premia abans de moure's. Un contacte que comença a la barra és del sistema i la pàgina no el
+// **A tap on the system bar does not press the page** (0.179.29). The top strip is no app's and the finger that falls on it
+// keeps its `y` —that is what `on_the_bar` says—, so **the rows of the bar and the first ones of the page are
+// the same numbers**: a tap on the hour pressed the control that was at the very top of the page, and a pull to
+// open the dropdown pressed it before moving. A contact that starts on the bar is the system's and the page does not
 // sent (docs/30, docs/50).
 void test_a_touch_on_the_bar_does_not_press_the_page(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -22567,7 +22974,7 @@ void test_a_touch_on_the_bar_does_not_press_the_page(void) {
   pump_captured(40, g_out, sizeof(g_out), "run topmost");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
 
-  // **Un toc a la barra**, on hi ha l'hora, no és un toc a la pàgina.
+  // **A tap on the bar**, where the hour is, is not a tap on the page.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 200, 20));
   pump_turns(10);
@@ -22576,7 +22983,7 @@ void test_a_touch_on_the_bar_does_not_press_the_page(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "top clicked"), g_out);
 
-  // **I una estirada cap avall des de la barra tampoc**, que és el camí del desplegable del sistema.
+  // **And neither is a pull downwards from the bar**, which is the path of the system dropdown.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 200, 20));
   pump_turns(10);
@@ -22588,7 +22995,7 @@ void test_a_touch_on_the_bar_does_not_press_the_page(void) {
   pump_turns(400);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "top clicked"), g_out);
-  // **I la targeta del sistema que ha sortit es queda a sobre** (0.179.44): the pull is the card's and the page under it is
+  // **And the system card that came out stays on top** (0.179.44): the pull is the card's and the page under it is
   // paused, so the tap of the step below would land **on the card** —one row under the bar is inside its rows— and not on
   // the button. The card goes with a tap outside it, which is the only way out it has, and then the page is the page again.
   TEST_ASSERT_TRUE_MESSAGE(kernel::panel::open(), "a pull from the bar did not leave the card of the system out");
@@ -22598,7 +23005,7 @@ void test_a_touch_on_the_bar_does_not_press_the_page(void) {
   pump_turns(400);
   TEST_ASSERT_FALSE_MESSAGE(kernel::panel::open(), "a tap below the card did not put it away");
 
-  // **I el mateix dit una fila més avall sí que és de la pàgina**: el botó, tocat a dins, clica.
+  // **And the same finger one row lower does belong to the page**: the button, touched inside, clicks.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 200, 78));
   pump_turns(10);
@@ -22613,12 +23020,12 @@ void test_a_touch_on_the_bar_does_not_press_the_page(void) {
   storage->remove("/apps/topmost/manifest.json");
 }
 
-// **Una clau del sistema només hi és si la seva app hi és** (0.190.81, l'amo: *«Al menú desplegable de sistema surt "Lock" quan
-// no hi ha app de lock. Settings tampoc ha d'apareixer si no està definida i "Home" tampoc si no està definida. Suposo que les
-// úniques opcions que sempre hi seran són Power, Reboot i Sleep»*). `cfg lock`, `cfg settings` i `cfg home` guarden **un nom**, i
-// un nom no és una app: la clau es pregunta al portal (`apps::read`) cada cop que la targeta s'obre, i una clau d'una app que no
-// és al disc no es pinta. El que aquest cas mira és la tinta del quadre de la clau a la memòria del vidre, que és el que una
-// persona veu: amb l'app a la targeta hi ha tinta on va la clau, i amb l'app esborrada no n'hi ha cap.
+// **A system key is only there if its app is there** (0.190.81, the owner: *«The system dropdown shows "Lock" when
+// there is no lock app. Settings must not appear either if it is not defined and "Home" neither if it is not defined. I suppose the
+// only options that will always be there are Power, Reboot and Sleep»*). `cfg lock`, `cfg settings` and `cfg home` keep **a name**, and
+// a name is not an app: the key is asked to the portal (`apps::read`) every time the card opens, and a key of an app that is not
+// on the disk is not painted. What this case looks at is the ink of the key's box in the glass memory, which is what a
+// person sees: with the app in the card there is ink where the key goes, and with the app deleted there is none.
 void test_a_key_of_the_card_needs_its_app_to_be_there(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -22635,7 +23042,7 @@ void test_a_key_of_the_card_needs_its_app_to_be_there(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
 
-  // **Una pàgina a sota i les dues apps**: la que fa de pàgina i la que farà de candau.
+  // **A page underneath and the two apps**: the one that acts as the page and the one that will act as the padlock.
   TEST_ASSERT_TRUE(add_app(storage, "plate",
                            "{\"title\":\"Plate\",\"version\":\"0.1.0\","
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
@@ -22650,8 +23057,8 @@ void test_a_key_of_the_card_needs_its_app_to_be_there(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   pump_captured(10, nullptr, 0, "cfg lock aloof");
 
-  // **El quadre de la clau del candau** (0.190.81): la fila de dalt són quatre claus de 104×88 amb 16 d'aire, centrades a la
-  // vista de 540, i el candau és la quarta; les files de la vista comencen sota la barra (docs/30, docs/45).
+  // **The box of the padlock key** (0.190.81): the top row is four keys of 104×88 with 16 of air, centred in the
+  // 540 view, and the padlock is the fourth; the rows of the view start under the bar (docs/30, docs/45).
   const uint16_t lock_left = 398;
   const uint16_t lock_top = static_cast<uint16_t>(48 + 20);
   auto ink_in_the_lock = [&]() {
@@ -22665,7 +23072,7 @@ void test_a_key_of_the_card_needs_its_app_to_be_there(void) {
     }
     return ink;
   };
-  // **La targeta s'estira des de la barra i es tanca picant fora**, que són els dos gestos que té (docs/30).
+  // **The card is pulled from the bar and closes by tapping outside**, which are the two gestures it has (docs/30).
   auto pull_the_card = [&]() {
     TEST_ASSERT_TRUE(panel->finger_down(0, 200, 20));
     pump_turns(10);
@@ -22683,7 +23090,7 @@ void test_a_key_of_the_card_needs_its_app_to_be_there(void) {
     pump_turns(400);
   };
 
-  // **Amb l'app al disc la clau es pinta**: la tinta del quadre és el que una persona veu.
+  // **With the app on the disk the key is painted**: the ink of the box is what a person sees.
   pull_the_card();
   TEST_ASSERT_TRUE_MESSAGE(kernel::panel::open(), "the card did not come out");
   const int with_the_app = ink_in_the_lock();
@@ -22691,7 +23098,7 @@ void test_a_key_of_the_card_needs_its_app_to_be_there(void) {
   put_it_away();
   TEST_ASSERT_FALSE_MESSAGE(kernel::panel::open(), "a tap below the card did not put it away");
 
-  // **I amb l'app esborrada, el nom continua a `cfg` i la clau no hi és**: el quadre queda paper.
+  // **And with the app deleted, the name stays in `cfg` and the key is not there**: the box stays paper.
   storage->remove("/apps/aloof/app.lua");
   storage->remove("/apps/aloof/manifest.json");
   storage->remove("/apps/aloof");
@@ -22722,9 +23129,9 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  // **Les marques de la targeta són els PNG del disc** (0.185.1): the card reads `/res/icons/<name>.png` first and falls back
-  // to the lines of `draw_icon` on a disk with none, o sigui que el cas porta els dos dibuixos que mesura —la creu i la casa—
-  // perquè el que compta és la tinta de la marca de debò (docs/30, docs/45, docs/92).
+  // **The marks of the card are the PNGs of the disk** (0.185.1): the card reads `/res/icons/<name>.png` first and falls back
+  // to the lines of `draw_icon` on a disk with none, so the case carries the two drawings it measures —the cross and the house—
+  // because what counts is the ink of the real mark (docs/30, docs/45, docs/92).
   storage->mkdir("/res/icons");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/res/icons/close.png", "/res/icons/close.png"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "data/res/icons/home.png", "/res/icons/home.png"));
@@ -22764,7 +23171,7 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(40);
   };
-  // **La targeta de baix s'obre amb una pujada des de les últimes files del vidre** (0.192.24): the top card is pulled down from the
+  // **The card below opens with a pull up from the last rows of the glass** (0.192.24): the top card is pulled down from the
   // bar and this one is pushed up from the bottom, and since 0.192.24 the four keys that navigate —the wheel, the house, the cross and
   // the arrow— are this card's (docs/30, docs/46 D1).
   auto swipe_up = [&]() {
@@ -22784,9 +23191,9 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(500);
   };
-  // **On és la creu ho diu la targeta** (0.200.15): the four keys that navigate are on the **bottom** card since 0.192.24 —the top one
-  // is the four of the board and the three radios—, i el cas escrivia la fila a mà (seixanta-sis, noranta-sis, dos-cents quatre…) i es
-  // va quedar vell el dia que la targeta es va partir. Ara la geometria es **pregunta** i no es pot quedar vella (docs/30, docs/85).
+  // **Where the cross is, the card says it** (0.200.15): the four keys that navigate are on the **bottom** card since 0.192.24 —the top one
+  // is the four of the board and the three radios—, and the case wrote the row by hand (sixty-six, ninety-six, two hundred four…) and it
+  // went stale the day the card was split. Now the geometry is **asked** and it cannot go stale (docs/30, docs/85).
   int16_t cross_left = 0;
   int16_t cross_top = 0;
   uint16_t cross_w = 0;
@@ -22801,7 +23208,7 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
     emu::MemorySurface* glass = emu::memory_surface();
     return (glass == nullptr) ? static_cast<uint8_t>(0xFF) : glass->level_at(x, y);
   };
-  // **El botó és el del sistema i es llegeix com el que és** (0.179.31): the box of a button of this tree is the colour of
+  // **The button is the system one and it is read as what it is** (0.179.31): the box of a button of this tree is the colour of
   // its shadow with the face lifted four pixels off the bottom of it, so **the four rows under the face are ink** and the
   // face is paper with the word in it. The three readings below are that drawing and not a shape of the panel: the shadow,
   // a point of the face away from the word and the frame, and the ink the word puts in the middle. A card with no button
@@ -22815,12 +23222,12 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   const uint16_t shadow_y = static_cast<uint16_t>(box_top + 8);
   const uint16_t face_x = static_cast<uint16_t>(box_left + 3);   // inside the box, off the square of the mark
   const uint16_t face_y = static_cast<uint16_t>(box_top + 12);
-  // **La marca és la meitat de dalt de la clau i la paraula la de baix** (0.189.151): the box says how tall it is and the two halves
+  // **The mark is the top half of the key and the word the bottom one** (0.189.151): the box says how tall it is and the two halves
   // are the mark and the word, so the probe does not carry the old eighty-two and a hundred and four either (docs/30, docs/92).
   const uint16_t half = static_cast<uint16_t>(cross_h / 2);
-  // **La tinta de la marca és la del dibuix i no la del negre pur** (0.185.1): the PNG of a mark keeps the greys of the file
-  // (`icon_row` maps them between the face and the ink), o sigui que un píxel de la creu pot ser un quatre i no un zero; el que
-  // compta és que sigui fosc sobre el paper de la clau (docs/30, docs/92).
+  // **The ink of the mark is the drawing's and not pure black's** (0.185.1): the PNG of a mark keeps the greys of the file
+  // (`icon_row` maps them between the face and the ink), so a pixel of the cross can be a four and not a zero; what
+  // counts is that it is dark on the paper of the key (docs/30, docs/92).
   const auto is_ink = [](uint8_t level) { return level < 8; };
   auto ink_in_the_mark = [&]() {
     int ink = 0;
@@ -22845,7 +23252,7 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   pump_captured(40, g_out, sizeof(g_out), "run leaver");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "leaver up"), g_out);
   TEST_ASSERT_TRUE(kernel::app_running());
-  // **La creu és de la targeta de baix** (0.192.24): es puja des de la franja i el toc arriba a la seva fila (docs/30).
+  // **The cross is the bottom card's** (0.192.24): it is raised from the strip and the tap reaches its row (docs/30).
   swipe_up();
   TEST_ASSERT_TRUE_MESSAGE(kernel::panel_low::open(), "a swipe up from the strip did not pull the card of the bottom out");
   capture_begin();
@@ -22871,19 +23278,19 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   tap(cross_x, cross_y);
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "a launcher was closed by a tap on paper");
   // **And a tap on the card leaves it exactly where it is** (0.179.42): the rows of the card are its own, and the way out
-  // is a tap **outside** it —the page below, or the bar it hangs from—. The owner: *«Ningú ha de poder tancar el panell
-  // excepte l'usuari, picant fora de la zona desplegada»*.
+  // is a tap **outside** it —the page below, or the bar it hangs from—. The owner: *«Nobody must be able to close the panel
+  // except the user, by tapping outside the deployed area»*.
   TEST_ASSERT_TRUE_MESSAGE(kernel::panel_low::open(), "a tap on the paper of the card put it away");
   tap(270, 400);
   TEST_ASSERT_FALSE_MESSAGE(kernel::panel_low::open(), "a tap below the card did not put it away");
 
-  // **I la casa no hi és quan ja ets a casa** (0.189.153, l'amo: *«No, el home si estem a home no ha de sortir, igual que el
-  // back no surt si no hi ha back o Close tampoc si estem al home»*): `homey` és el llançador d'aquest cas i és la pàgina del
-  // davant, o sigui que el segon lloc de la fila de baix és paper; amb una altra app al davant la clau hi torna a ser i el toc
-  // obre la pàgina de casa, que és el que la clau diu (docs/30, docs/45).
+  // **And the house is not there when you are already home** (0.189.153, the owner: *«No, the home must not come out if we are at home, just like the
+  // back does not come out if there is no back or Close neither if we are at home»*): `homey` is the launcher of this case and it is the
+  // front page, so the second place of the bottom row is paper; with another app in front the key is there again and the tap
+  // opens the home page, which is what the key says (docs/30, docs/45).
   kernel::cfg::set_home_app("homey");
-  // **I la casa, com la roda, diu on és la targeta** (0.200.15): the second of the four keys of the bottom card, i el número
-  // dos-cents quatre era la fila de la targeta de dalt, que ja no té aquesta clau (docs/30, docs/85).
+  // **And the house, like the wheel, says where the card is** (0.200.15): the second of the four keys of the bottom card, and the number
+  // two hundred four was the row of the top card, which no longer has this key (docs/30, docs/85).
   kernel::panel::look_at_what_is_there();
   int16_t house_box_left = 0;
   int16_t house_box_top = 0;
@@ -22914,7 +23321,7 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   swipe_up();
   TEST_ASSERT_TRUE_MESSAGE(kernel::panel_low::open(), "the card did not come out over the app");
   TEST_ASSERT_GREATER_THAN_MESSAGE(200, ink_in_the_house(), "the key of the house is not on the card of an app");
-  // **I el toc hi porta**: the key asks for the page of the start like the gear asks for the page of the settings, and the card
+  // **And the tap leads there**: the key asks for the page of the start like the gear asks for the page of the settings, and the card
   // goes with the page it opened (docs/30, docs/40).
   capture_begin();
   tap(static_cast<uint16_t>(house_left + 48), static_cast<uint16_t>(house_top + 52));
@@ -22927,7 +23334,7 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   pump_captured(40, g_out, sizeof(g_out), "run leaver");
   swipe_up();
   TEST_ASSERT_TRUE_MESSAGE(kernel::panel_low::open(), "the card did not come out over the app");
-  // **El dibuix del botó, llegit al vidre** (0.179.31, i la 0.185.0 li treu l'ombra): the face is paper away from the word and
+  // **The drawing of the button, read on the glass** (0.179.31, and 0.185.0 takes the shadow away): the face is paper away from the word and
   // the middle has the ink of the word in it, and **there is no shadow under the face**: a key of the card is drawn without a
   // frame, and a key whose face is the paper of its page has no paper of its own to give — what it does when it is pressed is
   // take the ink, which is the other case of this card (`if (!framed) lift = 0` in `ui.cpp`, docs/30, docs/92).
@@ -22961,17 +23368,17 @@ void test_the_cross_of_the_panel_closes_the_app(void) {
   emu::set_options(opts);
   kernel::boot(hal::platform());
 }
-// **El botó dels ajustos del panell obre l'app que `cfg` diu** (0.189.109, l'amo: *«Enllaça el botó de Settings del panell
-// desplegable de sistema amb l'app <id: settings> Si no està l'app no passsa res»*). The gear used to open the console because there
+// **The settings button of the panel opens the app that `cfg` says** (0.189.109, the owner: *«Link the Settings button of the system
+// dropdown with the app <id: settings> If the app is not there nothing happens»*). The gear used to open the console because there
 // was no page of settings on the disk; now it opens the app of `cfg settings <id>` —the one a person chose in the System tab, with
 // the same selector as the app of the start— and **a gear that finds no app does nothing at all**: the page in front stays where it
 // is and the card stays out, which is the difference between a key that does nothing and a key that closes the board's page to
 // leave a prompt nobody asked for (docs/30, docs/40).
 //
-// **I el candau del costat és el mateix camí** (0.189.151, l'amo: *«L'app "Lock" també ha de sortir, a la línia d'icones de
+// **And the padlock next to it is the same path** (0.189.151, the owner: *«The "Lock" app must also come out, in the icons line of
 // Home, Settings, Back i Close»*): the padlock opens the page `cfg lock` names, with the same rule of a key that finds no app
-// —`cfg lock none` is a padlock that covers nothing and it is not painted at all—, i les dues claus comparteixen la porta
-// («open_a_chosen_app») perquè no hi hagi dues maneres d'obrir l'app d'una persona (docs/30, docs/40, docs/60).
+// —`cfg lock none` is a padlock that covers nothing and it is not painted at all—, and the two keys share the door
+// («open_a_chosen_app») so that there are not two ways to open a person's app (docs/30, docs/40, docs/60).
 void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -23015,7 +23422,7 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(40);
   };
-  // **I la targeta de baix, que és la de les quatre claus que naveguen, es puja des de les últimes files del vidre** (0.192.24):
+  // **And the bottom card, which is the one of the four keys that navigate, is raised from the last rows of the glass** (0.192.24):
   // the top card is the four of the board and the three radios; the wheel is this one's (docs/30).
   auto swipe_up = [&]() {
     const uint16_t glass_h = static_cast<uint16_t>(kernel::display::height());
@@ -23034,9 +23441,9 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(500);
   };
-  // **On és la roda ho diu la targeta** (0.200.15): the four keys that navigate are on the **bottom** card since 0.192.24, and this
+  // **Where the wheel is, the card says it** (0.200.15): the four keys that navigate are on the **bottom** card since 0.192.24, and this
   // case was pressing the numbers of the top one —sixty-six, ninety-six, two hundred and four— which is how it went stale the day
-  // the card was split. Ara la caixa es pregunta i no es pot quedar vella (docs/30, docs/85).
+  // the card was split. Now the box is asked and it cannot go stale (docs/30, docs/85).
   int16_t gear_left = 0;
   int16_t gear_top = 0;
   uint16_t gear_w = 0;
@@ -23060,7 +23467,7 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the settings key: settings comes up"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::panel_low::open(), "the card stayed out over the page it opened");
 
-  // **I un botó sense app no fa res**: `cfg settings none` is the person's word for a gear that does nothing, and then the card
+  // **And a button with no app does nothing**: `cfg settings none` is the person's word for a gear that does nothing, and then the card
   // stays out and the page in front is the one it was —a key that closed the page to leave a prompt nobody asked for would be a
   // key that does something it does not say— (docs/30, docs/40).
   close_any_app();
@@ -23076,22 +23483,22 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
   pump_turns(200);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_EQUAL_STRING_MESSAGE("pager", kernel::shell::app_id(), g_out);
-  // **I la roda d'una app que no hi és no es dibuixa** (0.189.150, l'amo: *«Si alguna de les opcions es buida, el botó del
-  // panell desplegable de sistema no mostrarà la icona corresponent»*): the key of the gear is not there at all, so the finger
+  // **And the wheel of an app that is not there is not drawn** (0.189.150, the owner: *«If any of the options is emptied, the button of the
+  // system dropdown will not show the corresponding icon»*): the key of the gear is not there at all, so the finger
   // that falls on the paper where it used to be is a finger on the card —nothing opens and the card stays out—. The line that
   // said «no app of settings is chosen» was the card of before, when the key was always painted (docs/30, docs/45).
   TEST_ASSERT_TRUE_MESSAGE(kernel::panel_low::open(), "the card of a gear with no app was put away");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "the settings key"), g_out);
-  // **I la targeta es tanca amb un toc fora d'ella**, que és la manera de sortir de sempre (docs/30).
+  // **And the card closes with a tap outside it**, which is the usual way out (docs/30).
   tap(270, 400);
   TEST_ASSERT_FALSE_MESSAGE(kernel::panel_low::open(), "a tap below the card of the bottom did not put it away");
 
-  // **I el candau obre la pàgina del bloqueig** (0.189.152, l'amo: *«Posa el lock amb els de poweroff, sleep i reboot: Power off,
+  // **And the padlock opens the lock page** (0.189.152, the owner: *«Put the lock with the poweroff, sleep and reboot ones: Power off,
   // Sleep, Reboot, Lock»*): the padlock is the fourth of the **top** row —a hundred and four wide with sixteen of air, from a hundred
-  // and four rows up— i obre la pàgina que una persona ha triat: la clau no decideix què és un bloqueig, `kernel::lock` ho fa, i
-  // aquesta clau demana la mateixa pàgina ara (docs/30, docs/60).
-  // **El candau és el quart de la fila de dalt, i la caixa la diu la targeta** (0.200.15): `key_box_of(3)` és el candau —l'ordre de
-  // la fila és `poweroff`, `sleep`, `reboot`, `lock`—, i la fila es demana en comptes d'escriure'n els números (docs/30, docs/85).
+  // and four rows up— and opens the page a person has chosen: the key does not decide what a lock is, `kernel::lock` does, and
+  // this key asks for the same page now (docs/30, docs/60).
+  // **The padlock is the fourth of the top row, and the card says the box** (0.200.15): `key_box_of(3)` is the padlock —the order of
+  // the row is `poweroff`, `sleep`, `reboot`, `lock`—, and the row is asked instead of writing its numbers (docs/30, docs/85).
   int16_t lock_left = 0;
   int16_t lock_top = 0;
   uint16_t lock_w = 0;
@@ -23102,8 +23509,8 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
   kernel::cfg::set_settings_app("settings");
   pump_captured(40, g_out, sizeof(g_out), "cfg lock locky");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the screen locks with locky"), g_out);
-  // **La clau hi és quan la targeta ha mirat què hi ha** (0.190.81): `key_box_of` pregunta si la clau faria alguna cosa, i la
-  // resposta és la del darrer cop que la targeta va sortir —o sigui que es pregunta ara, després de `cfg lock locky` (docs/30).
+  // **The key is there when the card has looked at what is there** (0.190.81): `key_box_of` asks whether the key would do anything, and the
+  // answer is the one of the last time the card came out —so it is asked now, after `cfg lock locky` (docs/30).
   kernel::panel::look_at_what_is_there();
   TEST_ASSERT_TRUE_MESSAGE(kernel::panel::key_box_of(3, lock_left, lock_top, lock_w, lock_h),
                            "the card of the top does not say where its padlock is");
@@ -23120,7 +23527,7 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
   TEST_ASSERT_EQUAL_STRING_MESSAGE("locky", kernel::shell::app_id(), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the lock key: locky comes up"), g_out);
 
-  // **I sense pàgina de bloqueig la clau no hi és**: `cfg lock none` is a padlock that covers nothing, and the card answers a tap
+  // **And with no lock page the key is not there**: `cfg lock none` is a padlock that covers nothing, and the card answers a tap
   // there with nothing at all —the page in front stays where it is and the card stays out— (docs/30, docs/45).
   close_any_app();
   pump_captured(40, g_out, sizeof(g_out), "cfg lock none");
@@ -23160,9 +23567,9 @@ void test_the_gear_of_the_panel_opens_the_app_of_the_settings(void) {
   kernel::boot(hal::platform());
 }
 
-// **La fletxa del panell torna l'app a la vista de sota** (0.179.52). L'amo: *«Afegir botó de "back" al panell lliscant de la
-// barra de sistema. Per tirar l'app a la vista anterior. A la part esquerra del panell, a la dreta el "close" com fins ara. El
-// back ha de ser una icona, com el close»*. So the card has a pair of keys on its top corners: the arrow at the left, which asks
+// **The arrow of the panel sends the app back to the view below** (0.179.52). The owner: *«Add a "back" button to the sliding panel of the
+// system bar. To throw the app to the previous view. On the left part of the panel, on the right the "close" as until now. The
+// back must be an icon, like the close»*. So the card has a pair of keys on its top corners: the arrow at the left, which asks
 // `shell::go_back_one_view` —the same door the pinch uses, so the same behaviour—, and the cross at the right, which asks the
 // way out. The arrow is there **only when there is a view to give back**, the same way the cross is there only when the page
 // can be left (0.179.25): a button that does nothing is worse than no button.
@@ -23221,7 +23628,7 @@ void test_the_arrow_of_the_panel_goes_back_one_view(void) {
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(40);
   };
-  // **La fletxa és de la targeta de baix** (0.192.24): quatre claus que naveguen, i la targeta es puja des de la franja (docs/30).
+  // **The arrow is the bottom card's** (0.192.24): four keys that navigate, and the card is raised from the strip (docs/30).
   auto swipe_up = [&]() {
     const uint16_t glass_h = static_cast<uint16_t>(kernel::display::height());
     TEST_ASSERT_TRUE(panel->finger_down(0, 400, static_cast<uint16_t>(glass_h - 6)));
@@ -23239,9 +23646,9 @@ void test_the_arrow_of_the_panel_goes_back_one_view(void) {
     TEST_ASSERT_TRUE(panel->finger_up(0));
     pump_turns(500);
   };
-  // **On és la fletxa ho diu la targeta** (0.200.15): the four keys that navigate are on the bottom card since 0.192.24 and the
+  // **Where the arrow is, the card says it** (0.200.15): the four keys that navigate are on the bottom card since 0.192.24 and the
   // place is asked of it —the sixty-six, the two hundred and four and the three gaps were the numbers of the card of the top,
-  // que ja no té aquesta clau (docs/30, docs/85).
+  // one that no longer has this key (docs/30, docs/85).
   int16_t order_left = 0;
   int16_t order_top = 0;
   uint16_t order_w = 0;
@@ -23261,7 +23668,7 @@ void test_the_arrow_of_the_panel_goes_back_one_view(void) {
   const uint16_t shadow_y = static_cast<uint16_t>(box_top + 8);
   const uint16_t face_x = static_cast<uint16_t>(box_left + 3);   // inside the box, off the square of the mark
   const uint16_t face_y = static_cast<uint16_t>(box_top + 12);
-  // **El que hi ha a la marca**: the number of pixels of ink of the square on the top of the key, and its box. The square is
+  // **What is on the mark**: the number of pixels of ink of the square on the top of the key, and its box. The square is
   // eighty-two and the word is the twenty-two rows under it, so the reading is the mark alone (0.189.151).
   auto ink_in_the_mark = [&]() {
     int ink = 0;
@@ -23281,12 +23688,12 @@ void test_the_arrow_of_the_panel_goes_back_one_view(void) {
     }
     return ink;
   };
-  // **I la marca és la del camí de tornada** (0.179.52, i 0.189.157 amb la clau de la mida de les quatre de baix): the mark
+  // **And the mark is the one of the way back** (0.179.52, and 0.189.157 with the key of the size of the four below): the mark
   // that a way back carries is read by where its ink is and not by which file drew it —the chevron of `/res/icons/back.png`
-  // when the disk carries the drawings and the arrow of `draw_icon` when it does not—, i les dues coses que fan una fletxa
-  // cap a l'esquerra són aquestes: **el seu tinta arriba a la vora esquerra** de la caixa (el cap de la fletxa) i **el seu
-  // centre vertical és el de la caixa** (una fletxa d'anar avall o una marca d'un UTF-8 trencat no hi són, i una clau premuda
-  // o una que no hi és no té tinta i respon zero).
+  // when the disk carries the drawings and the arrow of `draw_icon` when it does not—, and the two things that make an
+  // arrow to the left are these: **its ink reaches the left edge** of the box (the head of the arrow) and **its
+  // vertical centre is the box's** (a downward arrow or a mark from a broken UTF-8 are not there, and a pressed key
+  // or one that is not there has no ink and answers zero).
   auto the_arrow_points_left = [&]() {
     int32_t first_x = -1;
     int32_t last_x = -1;
@@ -23329,7 +23736,7 @@ void test_the_arrow_of_the_panel_goes_back_one_view(void) {
   TEST_ASSERT_TRUE_MESSAGE(the_arrow_points_left(), "the mark of the way back is not a chevron that points left");
   TEST_ASSERT_GREATER_THAN_MESSAGE(20, ink_in_the_word(), "the key of the arrow has no word in it");
 
-  // **I el dit, al mig de la fletxa, torna una vista i no tanca l'app** (docs/30, docs/45): the app is still the page in front,
+  // **And the finger, in the middle of the arrow, returns a view and does not close the app** (docs/30, docs/45): the app is still the page in front,
   // the view it pushed is given back, and the hook it wrote heard the depth that is left.
   capture_begin();
   tap(arrow_x, arrow_y);
@@ -23342,7 +23749,7 @@ void test_the_arrow_of_the_panel_goes_back_one_view(void) {
   // **And the page below is whole again**: the card's rows and the page under them are one wash and not two (docs/50).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x892 mode 2 gc16"), g_out);
 
-  // **Amb una sola pàgina no hi ha fletxa** (0.179.52): the app has one page and nowhere to go back to, so the corner of the
+  // **With a single page there is no arrow** (0.179.52): the app has one page and nowhere to go back to, so the corner of the
   // card is paper and a tap there is a tap on the card —which is how the panel is dismissed, the page below being the other
   // way—. What says so is the glass and the view count, the count staying at zero and the app still there.
   swipe_up();
@@ -23585,7 +23992,7 @@ static bool runs_now(const char* name) {
   return true;
 }
 
-// **Cada cas paga el seu propi món** (0.190.143): `boot_once` boots once for the whole run —`if (g_booted) return true`— and that is
+// **Every case pays for its own world** (0.190.143): `boot_once` boots once for the whole run —`if (g_booted) return true`— and that is
 // why the reds of this suite were order dependent: a case inherited the disk, the sessions and the settings of the one before it, and
 // asking for a single case with `LUNOK_TEST` meant asking for a case whose predecessor was missing. The world is put back to nothing
 // in front of every case **of a filtered run**: the board goes down (`pal::shutdown`), the disk the cases write in goes with it, and
@@ -23593,11 +24000,11 @@ static bool runs_now(const char* name) {
 // in a window, the page that comes back with its `state`, the alarm of the NVS, the cache of the session) went from red to green with
 // nothing changed but the reset— and it is a few seconds per case of `pal::init` and `kernel::boot`.
 //
-// **I val també per a una run sencera** (0.190.143): with the reset in front of every case the four reds of this suite that were order
+// **And it holds for a whole run too** (0.190.143): with the reset in front of every case the four reds of this suite that were order
 // dependent (`raise` in a window, the page that comes back with its `state`, the alarm of the NVS, the cache of the session) go green,
 // and the two cases of the prompt keep the world because a shell that `pal::shutdown` does not take down prints its prompt once per
 // letter. What is next is a shutdown of the kernel and not an exemption here (docs/80, docs/85).
-// **I cada cas paga el seu món també sense filtre** (0.200.24): the reset was only for a filtered run, so a full run —the one the CI
+// **And every case pays for its own world without a filter too** (0.200.24): the reset was only for a filtered run, so a full run —the one the CI
 // and a person do— handed every case the disk, the sessions and the settings of the case before it. The survey of 0.200.24 measured
 // what that cost: of the twenty-four reds of a full run, **three** were the world of the case before (`an alarm for an app that is
 // not loaded`, the window that moves the page aside, and the persistent alarm) and twenty-one were real —and a red that leaves the
@@ -23605,7 +24012,7 @@ static bool runs_now(const char* name) {
 // case the whole suite costs the same (four minutes forty-eight against four minutes fifty-one, measured), because `back_to_nothing`
 // does nothing when the world was never built and `boot_once` is a boot of the emulator (docs/80, docs/85).
 
-// **Els dos casos del prompt no conviuen amb el reset, encara** (0.190.143): they bring their own apps and their own file and need nothing
+// **The two prompt cases do not live with the reset, yet** (0.190.143): they bring their own apps and their own file and need nothing
 // from the case before, but a second `kernel::boot` over a shell that was not taken down leaves a prompt that answers once per letter
 // (`lunok> o`, `lunok> op`). They keep the world and pass, and the flag goes away the day `pal::shutdown` takes the shell with it
 // (docs/80, docs/85).
@@ -23640,7 +24047,7 @@ static void back_to_nothing() {
 // **The hour of the person, with a finger on a map of the world** (0.170.0): the app of the time zone reads the offset and
 // the first day of the week from the system, a finger on the map picks a band of fifteen degrees, and the offset is written
 // **when the app closes and not while it is used** —which is the owner's rule— because `time.tz` writes the setting at once
-// (docs/30, docs/60, docs/90). El dia de traspàs no hi és des de la 0.192.57: es compta de la data (docs/60).
+// (docs/30, docs/60, docs/90). The leap day is not there since 0.192.57: it is counted from the date (docs/60).
 void test_the_time_zone_app_picks_a_zone_and_saves_it_on_the_close(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -23729,7 +24136,7 @@ void test_the_time_zone_app_picks_a_zone_and_saves_it_on_the_close(void) {
     if (++seen == 16) hour_three = &places[i];
   }
   TEST_ASSERT_NOT_NULL_MESSAGE(place("sync"), g_out);
-  // **I la casella és la de l'hora d'estiu** (0.179.50): the page of the hour shows what makes the hour of summer, and the
+  // **And the box is the one of summer time** (0.179.50): the page of the hour shows what makes the hour of summer, and the
   // leap day has no box anywhere since 0.192.57 —it is counted from the date, not chosen— (docs/30, docs/60).
   TEST_ASSERT_NOT_NULL_MESSAGE(place("dst"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(place("week"), g_out);
@@ -23774,7 +24181,7 @@ void test_the_time_zone_app_picks_a_zone_and_saves_it_on_the_close(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(before, kernel::cfg::tz_minutes(), "the page saved the hour before the close");
 
   // **The button of the time server is a `ui.button` of the system and it hears the finger** (0.174.0, the owner: *«el
-  // botó de sync NTP tampoc sembla un botó de sistema»*): the click is a hook and a hook cannot wait, so the button leaves
+  // NTP sync button does not look like a system button either»*): the click is a hook and a hook cannot wait, so the button leaves
   // the wish and the loop of the page asks the server, which is the rule this project has for a card's accept.
   const Place* sync = place("sync");
   TEST_ASSERT_NOT_NULL(sync);
@@ -23823,30 +24230,30 @@ void test_the_time_zone_app_picks_a_zone_and_saves_it_on_the_close(void) {
   pump_turns(40);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app survived a close of the shell");
-  // **Es desa l'hora del mapa i prou** (0.182.0): the hour of summer has its own setting and it was written when the box was
+  // **Only the hour of the map is saved and that is it** (0.182.0): the hour of summer has its own setting and it was written when the box was
   // ticked —folding it into the offset here would save summer twice, a board that reads +04:00 in December—, so what the close
-  // writes is +03:00 and the hour of summer is the `cfg dst` the case reads below. El cas demanava +04:00, que és la regla de la
-  // 0.179.50 que la 0.182.0 va canviar (docs/30, docs/60).
+  // writes is +03:00 and the hour of summer is the `cfg dst` the case reads below. The case asked for +04:00, which is the rule of
+  // 0.179.50 that 0.182.0 changed (docs/30, docs/60).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tz: saved +03:00"), g_out);
   TEST_ASSERT_EQUAL_INT(180, kernel::cfg::tz_minutes());
   TEST_ASSERT_TRUE_MESSAGE(kernel::cfg::dst(), "the hour of summer went with the close");
 
   // And the prompt says the same thing the page said.
   pump_captured(20, g_out, sizeof(g_out), "cfg tz");
-  // **I el prompt diu el mateix que la pàgina**: l'hora del mapa, +03:00, amb l'hora d'estiu a part (0.182.0, docs/30, docs/60).
+  // **And the prompt says the same as the page**: the hour of the map, +03:00, with the hour of summer apart (0.182.0, docs/30, docs/60).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "settings: tz +03:00"), g_out);
   pump_captured(20, g_out, sizeof(g_out), "cfg dst");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "settings: dst on"), g_out);
   pump_captured(20, g_out, sizeof(g_out), "cfg week");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "settings: week sunday"), g_out);
-  // **I el dia de traspàs ja no és cap ajust** (0.192.57): the prompt does not print it among the settings and a person who
+  // **And the leap day is no longer a setting** (0.192.57): the prompt does not print it among the settings and a person who
   // still types it is told why, instead of being answered about a unit of the disk (docs/30, docs/60).
   pump_captured(20, g_out, sizeof(g_out), "cfg");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "leap"), g_out);
   pump_captured(20, g_out, sizeof(g_out), "cfg leap");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the leap day is not a setting"), g_out);
 
-  // ---- **una placa amb mitja hora no la perd per obrir i tancar aquesta pàgina** (0.189.142): the map is whole hours and the
+  // ---- **a board with half an hour does not lose it by opening and closing this page** (0.189.142): the map is whole hours and the
   // system takes any minute (`cfg tz 90` is an hour and a half), so the close compares against what the map showed when it
   // opened and not against the hour it would write: a page nobody touched gives nothing back. It is the same bug the row of the
   // settings had with the hour of summer —what a page shows and what it writes are two numbers and it has to know which is
@@ -23870,7 +24277,7 @@ void test_the_time_zone_app_picks_a_zone_and_saves_it_on_the_close(void) {
   storage->remove("/apps/tz/manifest.json");
 }
 
-// **La bateria de les últimes hores, amb la pàgina del projecte del paper i els controls d'aquí** (0.189.144): the app is
+// **The battery of the last hours, with the page of the project of the paper and the controls from here** (0.189.144): the app is
 // the repository's, it takes a sample when it opens, the chart is the `ui.chart` of the system and the three windows are
 // buttons —the chosen one with the heavy frame, because on this glass there is no colour for two things. A window is a
 // **preference** and lives in the app's own file; where the person was is the session `state` (docs/30, docs/45 §5 bis).
@@ -23891,11 +24298,11 @@ void test_the_battery_app_takes_a_sample_and_changes_its_window(void) {
   TEST_ASSERT_NOT_NULL(storage);
   TEST_ASSERT_TRUE(copy_a_face(storage, "dejavusans-bold.ttf"));
 
-  // **El que un run d'abans va deixar, fora**: the log and the window are the app's own files, and a case that read them
+  // **What a run from before left behind, out**: the log and the window are the app's own files, and a case that read them
   // would be measuring the finger of the case before it (the lesson of `life`, docs/80).
   storage->remove("/data/battery/samples.txt");
   storage->remove("/data/battery/settings.txt");
-  // **Una carpeta que ja hi és no és un fracàs**: the disk of the suite is one for the whole run and for the runs after it,
+  // **A folder that is already there is not a failure**: the disk of the suite is one for the whole run and for the runs after it,
   // so the second time this case opens the folders are there (the lesson of the settings case, docs/80).
   storage->mkdir("/data/battery");
   storage->mkdir("/apps/battery");
@@ -23906,8 +24313,8 @@ void test_the_battery_app_takes_a_sample_and_changes_its_window(void) {
 
   pump_captured(120, g_out, sizeof(g_out), "run battery");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
-  // **La primera mostra la pren en obrir-se**, i el registre és el fitxer de l'app. **L'hora no es fixa**: el desfasament de
-  // la placa és el que els casos d'abans hi hagin deixat, i el que aquest cas mesura és que la mostra hi sigui i que el
+  // **The first sample is taken when it opens**, and the log is the app's file. **The hour is not fixed**: the offset of
+  // the board is whatever the cases before have left there, and what this case measures is that the sample is there and that the
   // registre avanci de deu en deu minuts (docs/60, docs/80).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "battery: sample 90%"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "battery: 6 h window, 1 in the log"), g_out);
@@ -23918,7 +24325,7 @@ void test_the_battery_app_takes_a_sample_and_changes_its_window(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(log, "%d,%d", &first_minute, &first_percent), log);
   TEST_ASSERT_EQUAL_INT_MESSAGE(90, first_percent, log);
 
-  // **Els tres botons són d'aquest sistema i es trien amb el dit**: the left one is the hour, and the choice is written in
+  // **The three buttons are this system's and are chosen with the finger**: the left one is the hour, and the choice is written in
   // the app's file at once —a preference is not the shape of the view—.
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   const uint16_t button_y = static_cast<uint16_t>(view.y + view.height - 20 - 63 + 28);
@@ -23933,7 +24340,7 @@ void test_the_battery_app_takes_a_sample_and_changes_its_window(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(prefs, "range=2"), prefs);
   (void)each;
 
-  // **I un toc al paper pren una mostra d'ara**: ten minutes later, because two samples of the same minute are one (the app
+  // **And a tap on the paper takes a sample of now**: ten minutes later, because two samples of the same minute are one (the app
   // refuses the second, docs/60).
   emu::Options later = emu::options();
   later.now_epoch = 1794837600 + 600;
@@ -23965,7 +24372,7 @@ void test_the_battery_app_takes_a_sample_and_changes_its_window(void) {
   storage->remove("/apps/battery");
 }
 
-// **Una alarma que venç amb la Battery tancada també apunta la mostra** (0.189.145): the whole point of the alarm of the paper
+// **An alarm that expires with the Battery closed also records the sample** (0.189.145): the whole point of the alarm of the paper
 // project is that the sample is written **whether the page is in front or not**, and a window is a system that loads the
 // entry and calls `on_alarm` and closes the app right away —so a sample left for the loop of the page is a sample that is
 // never taken, which is exactly what the alarm was for. The other half of it: a window has read nothing, and it appends to
@@ -23985,7 +24392,7 @@ void test_the_battery_takes_its_sample_from_a_window(void) {
   TEST_ASSERT_TRUE(copy_a_face(storage, "dejavusans-bold.ttf"));
   storage->remove("/data/battery/samples.txt");
   storage->remove("/data/battery/settings.txt");
-  // **Una carpeta que ja hi és no és un fracàs**: the disk of the suite is one for the whole run (docs/80).
+  // **A folder that is already there is not a failure**: the disk of the suite is one for the whole run (docs/80).
   storage->mkdir("/data/battery");
   storage->mkdir("/apps/battery");
   storage->mkdir("/apps/battery/res");
@@ -23993,7 +24400,7 @@ void test_the_battery_takes_its_sample_from_a_window(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/battery/manifest.json", "/apps/battery/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/battery/res/icon.png", "/apps/battery/res/icon.png"));
 
-  // **La pàgina obre el registre del dia** i la tanca: one sample on the disk, and the app goes away.
+  // **The page opens the log of the day** and closes it: one sample on the disk, and the app goes away.
   pump_captured(120, g_out, sizeof(g_out), "run battery");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   char before[128] = {0};
@@ -24009,8 +24416,8 @@ void test_the_battery_takes_its_sample_from_a_window(void) {
   pump_captured(20, nullptr, 0);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the app is still in front");
 
-  // **I ara sona l'alarma amb l'app tancada**: deu minuts després, que és el que l'alarma de debò espera —i sense això la
-  // mostra de la finestra cauria al mateix minut que la de la pàgina, que és la que `record` no deixa repetir—.
+  // **And now the alarm rings with the app closed**: ten minutes later, which is what the real alarm waits —and without that the
+  // sample of the window would fall in the same minute as the page's, which is the one `record` does not let repeat—.
   opts.now_epoch += 610;
   emu::set_options(opts);
   hal::IClock* clock = hal::platform().clock();
@@ -24026,7 +24433,7 @@ void test_the_battery_takes_its_sample_from_a_window(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "battery: sample"), g_out);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the window left the app in front");
 
-  // **El registre té la mostra d'abans i la de la finestra**: the line of the page is still the first one.
+  // **The log has the sample from before and the window's**: the line of the page is still the first one.
   char after[128] = {0};
   {
     hal::FileSlot slot;
@@ -24037,8 +24444,8 @@ void test_the_battery_takes_its_sample_from_a_window(void) {
     after[got] = '\0';
   }
   TEST_ASSERT_EQUAL_UINT32(0, static_cast<uint32_t>(strncmp(after, before, before_len)));
-  // **El minut no es fixa**: el desfasament de la placa és el que els casos d'abans hi hagin deixat, i el que aquest cas
-  // mesura és que la finestra apunti la mostra deu minuts després de la de la pàgina (docs/60, docs/80).
+  // **The minute is not fixed**: the offset of the board is whatever the cases before have left there, and what this case
+  // measures is that the window records the sample ten minutes after the page's (docs/60, docs/80).
   TEST_ASSERT_EQUAL_INT_MESSAGE(atoi(before) + 10, atoi(after + before_len), after);
 
   storage->remove("/data/battery/samples.txt");
@@ -24048,11 +24455,11 @@ void test_the_battery_takes_its_sample_from_a_window(void) {
   storage->remove("/apps/battery/res/icon.png");
 }
 
-// **Un gràfic neix amb el rang que el document promet** (0.189.148): `ui.chart` sense `min` ni `max` arribava al control amb
-// un rang físic de **zero a zero** —`lua_tointeger` sobre el `nil` d'un camp que la fàbrica no hi posava és 0— i `chart_draw`
-// el convertia en zero a u per no dividir per zero: una sèrie de 90, 95 i 100 es dibuixava com una ratlla plana sota la guia de
-// dalt, amb l'escala dient 90 % i 89 %. docs/30 diu que el defecte és **zero i cent**, i aquest cas és la porta que ho ha de
-// dir: el camp hi és abans que l'app l'escrigui, i el que l'app hi escriu és el que el control llegeix (docs/30, docs/90).
+// **A chart is born with the range the document promises** (0.189.148): `ui.chart` without `min` or `max` reached the control with
+// a physical range of **zero to zero** —`lua_tointeger` on the `nil` of a field the factory did not put there is 0— and `chart_draw`
+// turned it into zero to one so as not to divide by zero: a series of 90, 95 and 100 was drawn as a flat line under the guide of
+// the top, with the scale saying 90 % and 89 %. docs/30 says that the default is **zero and one hundred**, and this case is the door that must
+// say it: the field is there before the app writes it, and what the app writes there is what the control reads (docs/30, docs/90).
 void test_a_chart_is_born_with_the_range_the_document_promises(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -24066,7 +24473,7 @@ void test_a_chart_is_born_with_the_range_the_document_promises(void) {
   TEST_ASSERT_TRUE(add_app(storage, "chartrange",
                            "{\"title\":\"Chart range\",\"version\":\"0.1.0\",\"entry\":\"app.lua\","
                            "\"boards\":[\"esp32\"]}",
-                           // El camp es llegeix **abans** d'escriure-hi res, que és el que una app fa per pintar l'escala.
+                           // The field is read **before** writing anything there, which is what an app does to paint the scale.
                            "local c, why = ui.chart(200, 120)\n"
                            "if c == nil then console.print('range: no chart ' .. tostring(why and why.code)) return end\n"
                            "console.print(string.format('range: min %s max %s', tostring(c.min), tostring(c.max)))\n"
@@ -24084,11 +24491,11 @@ void test_a_chart_is_born_with_the_range_the_document_promises(void) {
   storage->remove("/apps/chartrange");
 }
 
-// **La lletra d'un gràfic és un camp** (0.200.38, l'amo: *«Fes que el control de gráfiques pugui canviar el tipus de lletra i
-// tamany per fer-ho mes llegible»*): `scale` ja hi era i diu la mida dels números, i el que faltava era **dir la cara** —fins
-// avui només amb `chart:font(f)`, que és una crida i no un camp com els altres—. El cas és la porta: el camp neix buit (la cara
-// del sistema), el número que torna `ui.load_font` s'hi queda escrit, i un número que aquesta placa no té es **refusa aquí** i no
-// es queda a la taula sense fer res (docs/30, docs/90).
+// **The font of a chart is a field** (0.200.38, the owner: *«Make the chart control able to change the font type and
+// size to make it more readable»*): `scale` was already there and says the size of the numbers, and what was missing was **to say the face** —until
+// today only with `chart:font(f)`, which is a call and not a field like the others—. The case is the door: the field is born empty (the face
+// of the system), the number that `ui.load_font` returns stays written there, and a number this board does not have is **refused here** and does not
+// stay in the table doing nothing (docs/30, docs/90).
 void test_a_chart_takes_the_face_of_its_numbers(void) {
   TEST_ASSERT_TRUE(boot_once());
   emu::Options opts = emu::options();
@@ -24098,9 +24505,9 @@ void test_a_chart_takes_the_face_of_its_numbers(void) {
   kernel::boot(hal::platform());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  // **Una cara al disc d'aquest cas**, que és d'on la carrega l'app (docs/30, docs/45).
+  // **A face on the disk of this case**, which is where the app loads it from (docs/30, docs/45).
   TEST_ASSERT_TRUE(copy_a_face(storage, "dejavusans-bold.ttf"));
-  // **I cap alarma de la run de davant**: an alarm left armed by another case runs its app in a window on this boot and the
+  // **And no alarm from the run before**: an alarm left armed by another case runs its app in a window on this boot and the
   // case never gets to the glass —the suite is one process and the board's store outlives a case— (docs/80, docs/85).
   alarms::reset();
 
@@ -24123,10 +24530,10 @@ void test_a_chart_takes_the_face_of_its_numbers(void) {
 
   pump_captured(300, g_out, sizeof(g_out), "run chartface");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "face: born nil"), g_out);
-  // **El que s'hi ha escrit és el que hi ha**, i és l'objecte i no un número: el camp es queda la cara que se li dona.
+  // **What has been written there is what is there**, and it is the object and not a number: the field keeps the face it is given.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "face: set true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "face: still true"), g_out);
-  // **I un número es refusa aquí**: un camp que accepta qualsevol cosa és una taula que diu una cosa i un dibuix que en fa una altra.
+  // **And a number is refused here**: a field that accepts anything is a table that says one thing and a drawing that does another.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "face: nine refused true"), g_out);
 
   storage->remove("/apps/chartface/app.lua");
@@ -24134,9 +24541,9 @@ void test_a_chart_takes_the_face_of_its_numbers(void) {
   storage->remove("/apps/chartface");
 }
 
-// **El cronòmetre i el compte enrere del Clock són al disc i l'ancora és l'hora de la placa** (0.189.103, l'amo: *«Clock ->
-// Chronomether, no manté l'hora ni continua comptant rera tancar l'app o el reinici … se suposa que aquestes apps usaven el
-// disc i els rellotges que puguin haver»*). The run file says when the run started and what it already counted, so a
+// **The chronograph and the countdown of the Clock are on the disk and the anchor is the hour of the board** (0.189.103, the owner: *«Clock ->
+// Chronomether, it does not keep the time or keep counting after closing the app or the reboot … it is assumed that these apps used the
+// disk and the clocks there may be»*). The run file says when the run started and what it already counted, so a
 // chronograph that was counting when the board went down comes back running **with the time it ran while the app was not
 // there**, a countdown whose deadline went by comes back finished and says so in the log, and the minutes and seconds the
 // person had picked are the ones the fields show (docs/30, docs/45).
@@ -24166,8 +24573,8 @@ void test_the_clock_keeps_its_run_across_a_restart(void) {
   storage->remove("/apps/clock/clock.lua");
   storage->remove("/apps/clock/manifest.json");
   storage->remove("/apps/clock");
-  // **Els dos de dalt poden ser-hi** —la suite comparteix disc— i `mkdir` d'un que ja hi és diu que no: els que han de ser-hi
-  // segur són els de sota, que són els d'aquesta app.
+  // **The two at the top may be there** —the suite shares a disk— and `mkdir` of one that is already there says no: those that must be there
+  // for sure are the ones below, which are this app's.
   storage->mkdir("/data");
   storage->mkdir("/apps");
   TEST_ASSERT_TRUE(storage->mkdir("/data/clock"));
@@ -24177,7 +24584,7 @@ void test_the_clock_keeps_its_run_across_a_restart(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/clock/clock.lua", "/apps/clock/clock.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/clock/manifest.json", "/apps/clock/manifest.json"));
 
-  // **I el que la placa va deixar a mig fer**: a chronograph that has been counting for two minutes and five seconds, a
+  // **And what the board left half done**: a chronograph that has been counting for two minutes and five seconds, a
   // countdown of a minute that ran out ninety seconds ago, and the two fields as the person picked them.
   const int64_t now_ms = static_cast<int64_t>(opts.now_epoch) * 1000;
   char run[192];
@@ -24228,7 +24635,7 @@ void test_the_clock_keeps_its_run_across_a_restart(void) {
 }
 
 // **El panell d'ajustos del sistema, amb el dit i amb el dial** (0.189.106, l'amo: *«Lua app de Settings de sistema …
-// Farem un panell de configurció clàssic, amb pestanyes agrupant controls per temática, butons, textbox, togglebox,
+// We will make a classic settings panel, with tabs grouping controls by theme, buttons, textbox, togglebox,
 // desplegables…»*). The case drives the app of the repository and not a stand-in: a finger on the second row of the strip
 // chooses a tab of that row, the arrow of a `ui.selector` puts a `ui.picker` up, the dial picks a value of it, the button
 // writes the hour, a checkbox takes the bar away and gives it back, and the door of a format asks first (docs/30,
@@ -24268,7 +24675,7 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   const uint16_t kRowStep = 64;
   const uint16_t kArrow = 500;
 
-  // **El cas comença on el vol tenir** (0.200.16): the blink lives in the store of the board and a case before this one may have left
+  // **The case starts where it wants it** (0.200.16): the blink lives in the store of the board and a case before this one may have left
   // another step —the suite shares the store—, so the value is put where this case reads it from and the card is asked that it has
   // written nothing yet, which is what the case is about (docs/30, docs/80).
   TEST_ASSERT_TRUE(kernel::cfg::set_cursor_delay(850));
@@ -24285,14 +24692,14 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   press_finger(panel, 98, static_cast<uint16_t>(bar + 90));
   // the caret is the second row, and its column of the arrow is the door: the card comes up with the three times
   press_finger(panel, kArrow, static_cast<uint16_t>(bar + kRowOne + kRowStep + 28));
-  // **el que la targeta demana es fa al torn següent** (docs/45): the page asks for the card and the loop opens it after its
+  // **what the card asks is done in the next turn** (docs/45): the page asks for the card and the loop opens it after its
   // three hundred milliseconds, so the case waits them out before it reaches for the dial
   pump_turns(600);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_EQUAL_INT32_MESSAGE(was_delay, kernel::cfg::cursor_delay(), g_out);  // the card has written nothing yet
 
   // **the ring of a card is on the value the field had and the arrows walk it**: one press of the up key takes 850 to
-  // 600, and the centre picks the one the band of ink is on. **Les tres tecles del dial de la Paper són centre, amunt i
+  // 600, and the centre picks the one the band of ink is on. **The three keys of the dial of the Paper are centre, up and
   // avall** (key 0, 1 and 2), which is the shape `button.info` describes to the kernel (docs/85, docs/90).
   capture_begin();
   emu::press_key(1, true);
@@ -24304,53 +24711,53 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   emu::press_key(0, false);
   pump_turns(600);
   capture_end(g_out, sizeof(g_out));
-  // **El valor de sèrie és el de la casa i es pregunta, no s'escriu** (0.19x: el parpelleig del cursor va passar de sis-cents a
-  // vuit-cents cinquanta mil·lisegons, i el cas s'havia quedat amb el número vell): the keys of the page turned it round and the
+  // **The default value is the house one and it is asked, not written** (0.19x: the blink of the cursor went from six hundred to
+  // eight hundred and fifty milliseconds, and the case had stayed with the old number): the keys of the page turned it round and the
   // board is back to what it says its own default is (docs/30).
   TEST_ASSERT_EQUAL_INT32_MESSAGE(600, kernel::cfg::cursor_delay(), g_out);
 
   // ---- the clock: the hour of the picker, and the button that writes it into the board
   capture_begin();
   press_finger(panel, 98, static_cast<uint16_t>(bar + 38));
-  // **L'hora és la meitat esquerra de la primera fila** (0.190.144): the hour and the minute share it, so the door of the hour
+  // **The hour is the left half of the first row** (0.190.144): the hour and the minute share it, so the door of the hour
   // is the arrow of the left half and not the five hundred of a row that is no longer one field (docs/30, docs/45).
   press_finger(panel, 240, static_cast<uint16_t>(bar + kRowOne + 28));
   // the hours are four columns of six rows: 14 is the third column of the fourth row of the card
   press_finger(panel, 295, static_cast<uint16_t>(bar + 465));
-  // **El botó «Set» és la meitat de la dreta de la tercera fila** (0.190.144): the hour and the minute share the first row of the
+  // **The «Set» button is the right half of the third row** (0.190.144): the hour and the minute share the first row of the
   // tab, the day and the month the second, i l'any i el botó la tercera —les cinc files que el cas comptava són les d'abans de
-  // les parelles—, o sigui que el dit hi cau a la meitat dreta (docs/30, docs/45).
+  // the pairs—, so the finger falls on the right half (docs/30, docs/45).
   press_finger(panel, static_cast<uint16_t>(kArrow), static_cast<uint16_t>(bar + kRowOne + 2 * kRowStep + 28));
   // **the button asks for its work at the next turn** (docs/45): the page hands the write to the loop with its three
   // hundred milliseconds in front of it, so the case waits them out before it reads the hour
   pump_turns(600);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "settings: the clock is set to 14:00"), g_out);
-  // **Les 14:00 del vidre són les 14:00 menys la zona**, que és el que fa l'app (`epoch_of` resta `time.tz()`): the number of the
-  // case was the 14:00 of UTC, which is only the same hour on a board at +00:00, i la pàgina dels ajustos té la fila de la zona
-  // i aquest cas hi passa abans (docs/30, docs/60).
-  // **I l'offset és l'efectiu, no el del mapa** (0.189.130): `time.epoch` resta `offset_minutes()` —la zona més l'hora d'estiu—,
-  // que és el mateix número que fa servir la franja de la barra (docs/30, docs/60).
+  // **The 14:00 of the glass are 14:00 minus the zone**, which is what the app does (`epoch_of` subtracts `time.tz()`): the number of the
+  // case was the 14:00 of UTC, which is only the same hour on a board at +00:00, and the settings page has the row of the zone
+  // and this case goes through it before (docs/30, docs/60).
+  // **And the offset is the effective one, not the map's** (0.189.130): `time.epoch` subtracts `offset_minutes()` —the zone plus the summer time—,
+  // which is the same number the strip of the bar uses (docs/30, docs/60).
   const int expected_epoch = 1794837600 - static_cast<int>(kernel::cfg::offset_minutes()) * 60;
   TEST_ASSERT_INT_WITHIN_MESSAGE(4, expected_epoch, static_cast<int>(hal::platform().clock()->epoch_ms() / 1000), g_out);
 
   // ---- **l'hora d'estiu i la fila de la zona no compten la mateixa hora dues vegades** (0.189.141): the row shows the hour of
   // the board —`time.offset()`, the same number the strip of the bar and the page of the time zone show— and what it writes is
   // the map's hour, because the box of summer is a setting of its own and has already written its hour. Until this the row
-  // showed +04:00 and saved +04:00, o sigui que acceptar el valor que ja era al vidre movia el rellotge de la placa una hora
-  // més, i l'estiu es podia comptar dues vegades.
+  // showed +04:00 and saved +04:00, so accepting the value that was already on the glass moved the board clock one hour
+  // more, and summer time could be counted twice.
   const auto zone_text = [](int minutes, char* out, size_t cap) {
     const int m = (minutes < 0) ? -minutes : minutes;
     snprintf(out, cap, "%s%02d:%02d", (minutes < 0) ? "-" : "+", m / 60, m % 60);
   };
   // **La casella es deixa marcada i prou**: the case before this one may have left the hour of summer ticked, and the box of the
   // page was built with whatever the board said then —a tab that is already the one in front does not lay the page out again—,
-  // o sigui que el primer dit pot apagar-la. Es prem fins que és a cert, que és el que la fila ha de comptar (docs/30, docs/45).
+  // so the first finger can switch it off. It is pressed until it is on, which is what the row must count (docs/30, docs/45).
   const int zone_before = kernel::cfg::tz_minutes();
   capture_begin();
-  // **Les files de la pestanya són cinc des de les parelles** (0.190.144): hour+minute is the first, day+month the second,
+  // **The rows of the tab are five since the pairs** (0.190.144): hour+minute is the first, day+month the second,
   // year+the button the third, the box of summer the fourth and the zone the fifth —the six and the seven of this case were
-  // counted before the pairs, o sigui que el dit queia dues files més avall (docs/30, docs/45).
+  // counted before the pairs, so the finger fell two rows lower (docs/30, docs/45).
   press_finger(panel, 98, static_cast<uint16_t>(bar + kRowOne + 3 * kRowStep + 28));   // the box of summer
   pump_turns(600);
   if (!kernel::cfg::dst()) {
@@ -24360,7 +24767,7 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::cfg::dst(), g_out);
   press_finger(panel, 270, static_cast<uint16_t>(bar + kRowOne + 4 * kRowStep + 28));  // the row of the zone, and its card
   pump_turns(600);
-  // **El centre tria el valor on és el cercle** (0.189.102), which is the one the row was showing: a person who says yes to
+  // **The centre picks the value where the circle is** (0.189.102), which is the one the row was showing: a person who says yes to
   // what is already on the glass must not move the clock of the board.
   emu::press_key(0, true);
   pump_turns(60);
@@ -24379,31 +24786,31 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   // The board goes back to the winter hour it came with, or the cases after this one read an hour of summer.
   kernel::cfg::set_dst(false);
 
-  // ---- **el botó de l'hora espera la resposta, diu la veritat i ho ensenya** (0.189.143). Tres coses alhora, i totes tres
-  // eren trencades: `net.ntp` és una promesa i el botó la cridava sense `await` —`pcall` deia `true` amb la promesa a la mà i la
-  // pàgina deia «The hour comes from the network» en una placa sense cap xarxa desada—, i la línia de sota les files no es
-  // pintava mai perquè l'acció d'un botó no demanava la pàgina. Aquesta placa no té cap xarxa desada, o sigui que la resposta
-  // honesta és la que es llegeix (docs/30, docs/60).
+  // ---- **the hour button waits for the answer, says the truth and shows it** (0.189.143). Three things at once, and all three
+  // were broken: `net.ntp` is a promise and the button called it without `await` —`pcall` said `true` with the promise in hand and the
+  // page said «The hour comes from the network» on a board with no saved network—, and the line under the rows was not
+  // ever painted because the action of a button did not ask for the page. This board has no saved network, so the answer
+  // that is honest is the one read (docs/30, docs/60).
   capture_begin();
   // **La vuitena fila de la pestanya** (0.190.144): hour+minute, day+month, year+button, the box of summer, the zone, the first
-  // day of the week, the sky and the network; les nou files del cas eren abans de les parelles (docs/30, docs/45).
+  // day of the week, the sky and the network; the nine rows of the case were before the pairs (docs/30, docs/45).
   press_finger(panel, 270, static_cast<uint16_t>(bar + kRowOne + 7 * kRowStep + 28));  // Sync from the network
   pump_turns(600);
   capture_end(g_out, sizeof(g_out));
-  // **Sense cap xarxa desada el botó es veu i no es pot prémer** (0.190.145, l'amo: *«que surti deshabilitat el botó de "Sync
+  // **With no saved network the button is seen and cannot be pressed** (0.190.145, the owner: *«that the "Sync
   // from the network" si no hi ha cap wifi guardada»*): the honest sentence of 0.189.143 is the one a button that *can* be
-  // pressed says, and this one cannot —the tap answers nothing and paints nothing—, que és el que aquesta placa contesta
+  // pressed says, and this one cannot —the tap answers nothing and paints nothing—, which is what this board answers
   // (docs/30, docs/45).
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "settings: no clock"), "the disabled button answered a finger");
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "paint 0,0 540x892"), "the disabled button painted the page");
 
-  // ---- the processor: **la política i les tres velocitats que pot fer servir** (0.189.107), que és el que el sostre d'aquest
-  // ajust vol dir: apagar-ne una no és una suggerència i la governadora hi acota el que demana el sistema.
-  // **El disc de la suite és un per a tota la correguda i també per a les de després** (0.189.141): la màscara de les velocitats
-  // és una clau de la memòria de claus (`cfg freq`) i es desa al disc, o sigui que un cas que mor abans de tornar-la deixa la
-  // placa amb una velocitat prohibida i **el run següent falla aquí mateix, una altra vegada i per sempre**. La llei del `state`
-  // del llançador que es va escriure el 15/11 (`/data/life/settings.txt`, esborrat al principi del cas de la vida) és la mateixa:
-  // el que un cas necessita, el cas ho posa (docs/30, docs/80).
+  // ---- the processor: **the policy and the three speeds it can use** (0.189.107), which is what the ceiling of this
+  // setting means: turning one off is not a suggestion and the governor bounds there what the system asks for.
+  // **The disk of the suite is one for the whole run and also for the ones after it** (0.189.141): the mask of the speeds
+  // is a key of the key store (`cfg freq`) and is saved to the disk, so a case that dies before giving it back leaves the
+  // board with a forbidden speed and **the next run fails right here, again and for ever**. The law of the `state`
+  // of the launcher that was written on 15/11 (`/data/life/settings.txt`, erased at the start of the life case) is the same:
+  // what a case needs, the case puts there (docs/30, docs/80).
   kernel::power::set_cpu_auto(true);
   kernel::cfg::set_freq_allowed(80, true);
   kernel::cfg::set_freq_allowed(160, true);
@@ -24417,25 +24824,25 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::cfg::freq_allowed(240), g_out);
   // **I obrir el processador diu quant triga un torn de tot el sistema** (0.189.148): the tab reads `kernel.loop` for the whole
   // turn and `queue.wait` for the part of it the board spent waiting, and the line of the log says both with the number of
-  // turns they are a mean of —without the count, un torn mesurat sobre una sola volta sembla una mesura i és una curiositat—.
+  // turns they are a mean of —without the count, a turn measured over a single lap looks like a measurement and is a curiosity—.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "settings: a whole turn is"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "of it waiting"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " turn"), g_out);
 
-  // **Les caselles són dues i no tres des de la 0.190.175** (l'amo: *«el toggle del mig, fora»*): `esp_pm` decideix les
-  // freqüències del mig i el que una persona pot permetre o prohibir és el terra i el sostre —80 i 240—, o sigui que la fila
-  // tres és el sostre i no hi ha cap casella de 160 (docs/50, docs/60).
+  // **The boxes are two and not three since 0.190.175** (the owner: *«the toggle in the middle, out»*): `esp_pm` decides the
+  // middle frequencies and what a person can allow or forbid is the floor and the ceiling —80 and 240—, so the row
+  // three is the ceiling and there is no box of 160 (docs/50, docs/60).
   capture_begin();
   press_finger(panel, 270, static_cast<uint16_t>(bar + kRowOne + 2 * kRowStep + 28));  // Allow 240 MHz, off
   pump_turns(600);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_FALSE_MESSAGE(kernel::cfg::freq_allowed(240), g_out);
-  // **El sostre prohibit, el que queda és el terra** (0.190.175): the middle step is the chip's and not the mask's —`kAllowedMask`
-  // is 0x05, the floor and the ceiling— o sigui que una demanda de 240 cau a 80 i no a 160 (docs/50, docs/60).
+  // **The ceiling forbidden, what is left is the floor** (0.190.175): the middle step is the chip's and not the mask's —`kAllowedMask`
+  // is 0x05, the floor and the ceiling— so a request of 240 falls to 80 and not to 160 (docs/50, docs/60).
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(80, kernel::power::allowed_step(240), g_out);
 
-  // **I l'última no se'n pot anar**: the step before this one left the mask at the floor, o sigui que apagar-lo seria una placa
-  // sense cap velocitat i el commutador es queda encès —the page says it in its line and the store does not move— (docs/50, docs/60).
+  // **And the last one cannot go away**: the step before this one left the mask at the floor, so turning it off would be a board
+  // with no speed and the switch stays on —the page says it in its line and the store does not move— (docs/50, docs/60).
   capture_begin();
   press_finger(panel, 270, static_cast<uint16_t>(bar + kRowOne + kRowStep + 28));  // Allow 80 MHz, off: refused
   pump_turns(600);
@@ -24448,11 +24855,11 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   kernel::cfg::set_freq_allowed(80, true);
   kernel::cfg::set_freq_allowed(240, true);
 
-  // ---- **la privacitat és el commutador del bloqueig i els minuts, i no una barra que desapareix** (0.189.150, l'amo:
-  // *«El Toggle de la pestanya "Privacy" activa que es llenci l'app escollida com lock al inici del sistema i al despertar
-  // d'un sleep. Afegeix també un selector de temps al panell Privacy "Lock after:" 5, 10, 15 minutes, per defecte 10
-  // minutes»*): the switch writes `cfg.lock_on`, the bar stays where it is —a page that tapa el vidre és una app i no una
-  // barra que s'amaga— and the minutes of the row below are the three of the list with ten by default (docs/30, docs/45).
+  // ---- **privacy is the switch of the lock and the minutes, and not a bar that disappears** (0.189.150, the owner:
+  // *«The Toggle of the "Privacy" tab makes the app chosen as lock be launched at the start of the system and on waking
+  // from a sleep. Also add a time selector to the Privacy panel "Lock after:" 5, 10, 15 minutes, ten by default
+  // minutes»*): the switch writes `cfg.lock_on`, the bar stays where it is —a page that covers the glass is an app and not a
+  // bar that hides itself— and the minutes of the row below are the three of the list with ten by default (docs/30, docs/45).
   TEST_ASSERT_EQUAL_UINT8(10, kernel::cfg::lock_after_minutes());
   TEST_ASSERT_FALSE(kernel::cfg::lock_on());
   capture_begin();
@@ -24464,7 +24871,7 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   TEST_ASSERT_FALSE_MESSAGE(kernel::ui::screen_locked(), g_out);
   TEST_ASSERT_EQUAL_UINT16_MESSAGE(bar, kernel::ui::canvas().y, g_out);
   TEST_ASSERT_TRUE(kernel::app_running());
-  // **i el mateix commutador el torna a apagar**: the row reads `cfg.lock_on` again after every write, so the page cannot say
+  // **and the same switch turns it off again**: the row reads `cfg.lock_on` again after every write, so the page cannot say
   // one thing and the store another.
   capture_begin();
   press_finger(panel, 270, static_cast<uint16_t>(bar + kRowOne + 28));
@@ -24475,9 +24882,9 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
 
   // ---- the disk: a format asks first, and the yes is the door of the card
   //
-  // **I «Format the store» és la tercera fila des de la 0.190.8** (índex dos, i abans era la segona): la pestanya Disk té ara
-  // *Preferred disk* (`fs.cfg`), la fila que només es llegeix **Apps data** —on ha quedat `/data`, que segueix aquell disc— i
-  // després els tres botons de format (docs/30, docs/45, docs/70).
+  // **And «Format the store» is the third row since 0.190.8** (index two, and before it was the second): the Disk tab now has
+  // *Preferred disk* (`fs.cfg`), the row that is only read **Apps data** —where `/data` has stayed, which follows that disk— and
+  // then the three buttons of format (docs/30, docs/45, docs/70).
   capture_begin();
   press_finger(panel, 442, static_cast<uint16_t>(bar + 38));
   press_finger(panel, 270, static_cast<uint16_t>(bar + kRowOne + 2 * kRowStep + 28));
@@ -24489,7 +24896,7 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
 
   close_any_app();
 
-  // **`sys.stats` és la porta de la taula, i el panell la divideix per dir què costa un torn** (0.189.108): the calls and the
+  // **`sys.stats` is the door of the table, and the panel divides it to say what a turn costs** (0.189.108): the calls and the
   // microseconds of a meter, and `nil` for a word this build does not count —which is the whole contract a page needs to say
   // the mean of a turn of the system and the part of it that is Lua— (docs/30, docs/75). A page of this case's own says the
   // two numbers, because a door is proved by what an app reads and not by what it was asked.
@@ -24500,7 +24907,7 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   add_app(storage, "tally", "{\"title\":\"Tally\",\"version\":\"0.0.1\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
           kTally);
   pump_captured(400, g_out, sizeof(g_out), "run tally");
-  // **Els dos números hi són**: the calls and the microseconds of a meter this build counts, in the words the page printed.
+  // **The two numbers are there**: the calls and the microseconds of a meter this build counts, in the words the page printed.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "tally: "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " turns, "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " us in them"), g_out);
@@ -24875,8 +25282,8 @@ void test_the_faces_app_opens_more_specimens_than_the_board_keeps(void) {
     pump_turns(400);
     return true;
   };
-  // **El gest que torna d'un exemplar** (0.192.28): the door of the detail is gone, o sigui que el camí que aquest cas prem és
-  // el dit que camina de costat.
+  // **The gesture that comes back from a specimen** (0.192.28): the door of the detail is gone, so the road that this case presses is
+  // the finger that walks sideways.
   auto swipe = [&](int x, int y, int walk) {
     if (!panel->finger_down(0, static_cast<uint16_t>(view.x + x), static_cast<uint16_t>(view.y + y))) return false;
     pump_turns(40);
@@ -24890,17 +25297,17 @@ void test_the_faces_app_opens_more_specimens_than_the_board_keeps(void) {
     return true;
   };
 
-  // **Les files que un dit pot tocar són les de la pàgina** (0.179.51, 0.189.3): the shelf says where every row is, but the box of
+  // **The rows that a finger can touch are the ones of the page** (0.179.51, 0.189.3): the shelf says where every row is, but the box of
   // the list is 712 rows of glass and a row is `kRow` (181), so of a shelf of four the fourth lives on the next page —the app says
   // its y and it is past the bottom of the view—: a finger there presses nothing at all. The case opens the three of the first page
-  // and turns the shelf for the last one, que és el camí que una persona fa (docs/30, docs/90).
+  // and turns the shelf for the last one, which is the road a person takes (docs/30, docs/90).
   int on_the_page = 0;
   while (on_the_page < row_count && rows[on_the_page].y < static_cast<int>(view.height)) ++on_the_page;
   TEST_ASSERT_EQUAL_INT_MESSAGE(3, on_the_page, g_out);
 
-  // **El gest que passa la pàgina de la llista és el costat** (0.188.5, l'amo: *«per passar pàgina vull dreta/esquerra no
+  // **The gesture that turns the page of the list is the side** (0.188.5, the owner: *«to turn the page I want right/left not
   // amunt/avall…»*): a finger that goes **left** over the rows, three frames of forty pixels, and the page turns instead of
-  // picking a row —el contacte que ha caminat vint píxels és un gest i no una premsa— (docs/30, docs/90).
+  // picking a row —the contact that has walked twenty pixels is a gesture and not a press— (docs/30, docs/90).
   auto turn_the_page = [&](int from_x, int y, int to_x) {
     if (!panel->finger_down(0, static_cast<uint16_t>(view.x + from_x), static_cast<uint16_t>(view.y + y))) return false;
     pump_turns(40);
@@ -24913,7 +25320,7 @@ void test_the_faces_app_opens_more_specimens_than_the_board_keeps(void) {
     pump_turns(400);
     return true;
   };
-  // **Un exemplar s'obre i es torna** (0.189.3, 0.192.28): the row is pressed, the specimen paints its face and the finger that
+  // **A specimen is opened and comes back** (0.189.3, 0.192.28): the row is pressed, the specimen paints its face and the finger that
   // walks sideways is the road back —the door of the detail is gone and the card's arrow and the pinch are the system's— (docs/30).
   auto open_and_go_back = [&](const Row& row) {
     capture_begin();
@@ -24931,7 +25338,7 @@ void test_the_faces_app_opens_more_specimens_than_the_board_keeps(void) {
   // where the face has to be given back, because the board keeps three (docs/75).
   for (int i = 0; i < on_the_page; ++i) open_and_go_back(rows[i]);
 
-  // **I el quart, que és el que el panell no té lloc per guardar** (0.177.1): the page turns and the row that arrives is the first
+  // **And the fourth, which is the one the panel has no room to keep** (0.177.1): the page turns and the row that arrives is the first
   // one of the glass, with the name the app wrote for it.
   capture_begin();
   TEST_ASSERT_TRUE(turn_the_page(rows[1].x + 100, rows[1].y, rows[1].x - 100));
@@ -24953,7 +25360,7 @@ void test_the_faces_app_opens_more_specimens_than_the_board_keeps(void) {
   storage->remove("/apps/fonts");
 }
 
-// **Una pàgina de la llista es passa també amb un dit que va cap amunt** (0.179.51): the owner, with the shelf of the faces on
+// **A page of the list is also turned with a finger that goes upwards** (0.179.51): the owner, with the shelf of the faces on
 // the board: *«L'app fonts no passa pàgina de la llista amb swipe»*. The paginator is the list's own —the dots of its foot are
 // painted by the control and it is the control that turns— and what the system measured was the **sideways** travel only, so a
 // finger that goes up or down over a page that never scrolls did nothing. Left and up are the page after this one, right and
@@ -24969,7 +25376,7 @@ void test_a_swipe_up_or_down_is_not_a_page_of_a_list(void) {
   TEST_ASSERT_NOT_NULL(storage);
   forget_the_gallery();
 
-  // **`/fonts` és un directori virtual** (docs/70): the flash's `res/fonts`, the card's `fonts` and the app's own, so the
+  // **`/fonts` is a virtual directory** (docs/70): the flash's `res/fonts`, the card's `fonts` and the app's own, so the
   // files of this case go where the board's faces are and the app lists them through the door (0.179.51, docs/70).
   storage->mkdir("/res");        // the disk of the suite already has it, with the faces of the board
   storage->mkdir("/res/fonts");
@@ -25027,7 +25434,7 @@ void test_a_swipe_up_or_down_is_not_a_page_of_a_list(void) {
     return true;
   };
 
-  // **Cap amunt ja no és cap pàgina** (0.188.5, l'amo: *«per passar pàgina vull dreta/esquerra no amunt/avall»*): the same
+  // **Upwards is no longer any page** (0.188.5, the owner: *«to turn the page I want right/left not up/down»*): the same
   // vertical swipe that turned the page until this version is a contact that walks and asks for nothing, and the row it
   // ends over is not picked either.
   capture_begin();
@@ -25058,8 +25465,8 @@ void test_a_swipe_up_or_down_is_not_a_page_of_a_list(void) {
   storage->remove("/apps/fonts/manifest.json");
   storage->remove("/apps/fonts");
 }
-// **El paginador d'una targeta de tria es gira amb el dit** (0.189.107, l'amo: *«El paginador del desplegable que hi ha a
-// System > app at start no respon al drag, si al focus amb els botons gpio»*). A `ui.picker` with more values than a page holds
+// **The pager of a picker card is turned with the finger** (0.189.107, the owner: *«The pager of the drop-down that is in
+// System > app at start does not answer the drag, it answers the gpio focus»*). A `ui.picker` with more values than a page holds
 // is a list of values by pages, so the hand that turns a list turns the card: **the sideways travel of the finger turns it one
 // page**, the same road a list takes, and the contact is spent so the release picks nothing. The two keys of its foot and the
 // arrows of the dial were the other two ways in, and both are for a hand that is not on the glass (docs/30, docs/90).
@@ -25131,7 +25538,7 @@ void test_a_swipe_turns_the_page_of_a_card_of_values(void) {
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cards: picked 1 page 0"), g_out);
 
-  // **I el mateix dit que camina de costat gira la targeta**: the card is opened again and the finger walks a hundred pixels
+  // **And the same finger that walks sideways turns the card**: the card is opened again and the finger walks a hundred pixels
   // to the left over its rows, which is more than the slop of a page and still on the glass.
   const uint16_t start_x = static_cast<uint16_t>(view.x + 400);
   const uint16_t start_y = static_cast<uint16_t>(view.y + 300);
@@ -25147,7 +25554,7 @@ void test_a_swipe_turns_the_page_of_a_card_of_values(void) {
   // **El gest no tria res**: the release after a swipe is not the click of the value the finger stopped over.
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "cards: picked"), g_out);
 
-  // **I la targeta és a la segona pàgina**: one tap on the same first cell now answers a value of the second one, which is
+  // **And the card is on the second page**: one tap on the same first cell now answers a value of the second one, which is
   // the whole of what the swipe has to do.
   capture_begin();
   press_finger(panel, 84, static_cast<uint16_t>(view.y + 172));
@@ -25169,11 +25576,11 @@ void test_a_swipe_turns_the_page_of_a_card_of_values(void) {
   kernel::boot(hal::platform());
 }
 
-// **La lleixa és de cares i de res més** (0.189.32, l'amo: *«Treu els arxius que no son fonts reconegudes de la llista»*):
-// `/fonts` és una carpeta on una persona deixa una llicència, un readme o una cara d'un format que aquest nucli no llegeix, i
-// la fila d'un fitxer així era una fila grisa que no es podia prémer i prenia el lloc d'una cara. El cas escriu una cara i un
-// fitxer que no ho és, i mesura les dues meitats de la regla: **el motiu es diu a la consola** —que és el que respon «la meva
-// font no surt»— i **la fila no hi és** (docs/30, docs/85).
+// **The shelf is faces and nothing else** (0.189.32, the owner: *«Take out the files that are not recognised fonts from the list»*):
+// `/fonts` is a folder where a person leaves a licence, a readme or a face in a format this kernel does not read, and
+// the row of a file like that was a grey row that could not be pressed and took the place of a face. The case writes a face and a
+// file that is not one, and measures the two halves of the rule: **the reason is said on the console** —which is what answers «my
+// font does not show up»— and **the row is not there** (docs/30, docs/85).
 void test_the_shelf_lists_the_faces_and_leaves_the_other_files_out(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -25202,11 +25609,11 @@ void test_the_shelf_lists_the_faces_and_leaves_the_other_files_out(void) {
 
   // **El motiu, dit**: the file that is not a face says what it is and why it is not on the page, one line per file.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: a-licence.txt none "), g_out);
-  // **I la fila, fora**: no row of the list carries its name, which is the whole of what this case is about.
+  // **And the row, out**: no row of the list carries its name, which is the whole of what this case is about.
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "fonts: row a-licence.txt"), "a file that is not a face is not a row");
-  // **I la cara, dins**: a face of the door is a row, or the shelf would be empty for the wrong reason.
+  // **And the face, in**: a face of the door is a row, or the shelf would be empty for the wrong reason.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: row dejavuserif.ttf "), g_out);
-  // **I el recompte diu quants fitxers s'han deixat fora**: the line of the console says the count of the rows and the count
+  // **And the count says how many files have been left out**: the line of the console says the count of the rows and the count
   // of what the page does not show (docs/30).
   int rows = -1;
   int left_out = -1;
@@ -25216,7 +25623,7 @@ void test_the_shelf_lists_the_faces_and_leaves_the_other_files_out(void) {
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(1, rows, g_out);
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(1, left_out, g_out);
 
-  // **I la barra de l'arrencada hi era i ja no hi és** (0.189.33): the start raises a bar over the card of the app and lets it
+  // **And the bar of the start was there and is no longer** (0.189.33): the start raises a bar over the card of the app and lets it
   // go before the shelf, and the line is the only trace of it a console has —a page that kept it would be a shelf with a bar
   // in the middle of it for ever (docs/30)—.
   const char* bar = strstr(g_out, "fonts: the bar of the start is gone");
@@ -25234,9 +25641,9 @@ void test_the_shelf_lists_the_faces_and_leaves_the_other_files_out(void) {
   storage->remove("/res/fonts/a-licence.txt");
 }
 
-// **La pàgina de detall: tot el text més gran, els passatges d'un llibre i la manera de tornar a baix de tot** (0.189.31,
-// l'amo: *«A la vista detalls: Tot el text mes gran … Entre els detalls i el botó un TextBoxMultiline sense vores i read only
-// ple de text … El botó de "back to the shelf" abaix de tot amb una icona de "back" a l'esquerra i el text a la dreta»*):
+// **The detail page: all the text bigger, the passages of a book and the way to come back down to the bottom** (0.189.31,
+// the owner: *«In the detail view: All text bigger … Between the details and the button a TextBoxMultiline, no borders, read only
+// full of text … The "back to the shelf" button at the bottom with a "back" icon on the left and the text on the right»*):
 // the page is a column of the system's panel, the box of lines takes with a `weight` the room the details and the button
 // leave, and this case measures the three things a change of the layout moves —the box has a box of its own and more text
 // than the rows it shows, and the button is under the box and still on the glass— without a single pixel of a face
@@ -25271,8 +25678,8 @@ void test_the_specimen_gives_the_passages_their_room_and_the_way_back_below(void
     pump_turns(400);
     return true;
   };
-  // **El dit que camina de costat i torna** (0.192.28): a face has no door of its own any more, o sigui que el camí que aquest
-  // cas prem és el gest.
+  // **The finger that walks sideways and comes back** (0.192.28): a face has no door of its own any more, so the road that this
+  // case presses is the gesture.
   auto swipe = [&](int x, int y, int walk) {
     if (!panel->finger_down(0, static_cast<uint16_t>(view.x + x), static_cast<uint16_t>(view.y + y))) return false;
     pump_turns(40);
@@ -25286,7 +25693,7 @@ void test_the_specimen_gives_the_passages_their_room_and_the_way_back_below(void
     return true;
   };
 
-  // **La fila d'una cara, on l'app diu que és** (`run fonts shelf`, docs/85): a case presses a name and not a coordinate it
+  // **The row of a face, where the app says it is** (`run fonts shelf`, docs/85): a case presses a name and not a coordinate it
   // would have to know.
   kernel::log_echo(true);
   pump_captured(400, g_out, sizeof(g_out), "run fonts shelf");
@@ -25296,7 +25703,7 @@ void test_the_specimen_gives_the_passages_their_room_and_the_way_back_below(void
   int row_y = -1;
   TEST_ASSERT_EQUAL_INT(2, sscanf(row + strlen("fonts: row dejavusansmono.ttf "), "%d %d", &row_x, &row_y));
 
-  // **Un exemplar que ja era obert** (docs/30): the shape of the app is the one the case of before left, and a page that came
+  // **A specimen that was already open** (docs/30): the shape of the app is the one the case of before left, and a page that came
   // back on a specimen has to go back to the shelf before a row of it is pressed —which is the same gesture this case is
   // about (0.192.28: the button is gone and the finger that walks sideways is the road)—.
   if (strstr(g_out, "fonts: came back to ") != nullptr) {
@@ -25311,7 +25718,7 @@ void test_the_specimen_gives_the_passages_their_room_and_the_way_back_below(void
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: open dejavusansmono.ttf"), g_out);
 
-  // **El requadre dels passatges té una caixa de debò**: a box of no room is a column whose details grew past the page, and a
+  // **The frame of the passages has a real box**: a box of no room is a column whose details grew past the page, and a
   // box with room and nothing in it is the failure on the other side (docs/30).
   int box_x = 0;
   int box_y = 0;
@@ -25324,7 +25731,7 @@ void test_the_specimen_gives_the_passages_their_room_and_the_way_back_below(void
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, box_w, g_out);
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, box_h, g_out);
 
-  // **I més text que les files que s'hi veuen**: the passages of the book are five and a page of the glass shows some of them,
+  // **And more text than the rows that are seen there**: the passages of the book are five and a page of the glass shows some of them,
   // which is what the bar of the box and the swipe of the finger are for (docs/90).
   int rows_shown = 0;
   int lines_total = 0;
@@ -25335,11 +25742,11 @@ void test_the_specimen_gives_the_passages_their_room_and_the_way_back_below(void
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(3, rows_shown, g_out);
   TEST_ASSERT_GREATER_THAN_MESSAGE(rows_shown, lines_total, g_out);
 
-  // **I el peu de la pàgina és el requadre i prou** (0.192.28): with the door gone, what has to fit the glass is the box of
+  // **And the foot of the page is the frame and nothing else** (0.192.28): with the door gone, what must fit the glass is the box of
   // the passages —a box pushed off the bottom is a specimen whose paragraphs nobody can read— (docs/30, docs/90).
   TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(static_cast<int>(view.height), box_y + box_h, g_out);
 
-  // **I la manera de tornar és el gest**: a finger that walks sideways is the shelf again, which is the road the door was for.
+  // **And the way back is the gesture**: a finger that walks sideways is the shelf again, which is the road the door was for.
   capture_begin();
   TEST_ASSERT_TRUE(swipe(static_cast<int>(view.width) / 2 - 120, static_cast<int>(view.height) / 2, 240));
   capture_end(g_out, sizeof(g_out));
@@ -25356,11 +25763,11 @@ void test_the_specimen_gives_the_passages_their_room_and_the_way_back_below(void
 }
 
 // **La barra de l'arrencada és una línia sota el «loading...» i no hi ha res més** (0.189.40 i 0.189.41, l'amo: *«Fes la
-// barra mes fina, pósala mes avall, sota del "loading" i assota»* i *«el text queda horrible. Treu-lo. Amb la barra serà
-// suficient»*): el que el cas mesura són els números del vidre que `run fonts shelf` diu —la caixa de la barra, en **files del
-// vidre**—: fa **nou files** i no una placa del cos de la lletra; és a la fila **636**, que és sota el «loading...» de
-// `res/splash.png` (que ocupa 594..609) i **abans** de la seva marca «lunokOS» (que comença a 669); i **no hi ha cap nom a
-// sota**: el text que hi havia es va treure i el nom de la família només va al registre, una línia per passa de la barra
+// bar thinner, put it lower, under the "loading" and below»* and *«the text is horrible. Take it out. With the bar it will be
+// enough»*): what the case measures are the numbers of the glass that `run fonts shelf` says —the box of the bar, in **rows of the
+// glass**—: it is **nine rows** and not a slab of the type body; it is at row **636**, which is under the «loading...» of
+// `res/splash.png` (which takes up 594..609) and **before** its «lunokOS» mark (which starts at 669); and **there is no name
+// below**: the text that was there was taken out and the name of the family only goes to the log, one line per step of the bar
 // (docs/30, docs/85).
 void test_the_bar_of_the_start_is_a_line_under_the_loading_of_the_picture(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -25393,17 +25800,17 @@ void test_the_bar_of_the_start_is_a_line_under_the_loading_of_the_picture(void) 
   int bar_h = 0;
   TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(bar, "fonts: startbar %d %d %d %d", &bar_x, &bar_y, &bar_w, &bar_h), g_out);
 
-  // **Una línia i no una placa**: nine rows of ink —which is the thinnest a bar of this system has, because its frame is not
+  // **A line and not a slab**: nine rows of ink —which is the thinnest a bar of this system has, because its frame is not
   // drawn under eight— and the width of the door of this page (docs/30, docs/90).
   TEST_ASSERT_EQUAL_INT_MESSAGE(9, bar_h, g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(320, bar_w, g_out);
-  // **I a sota del «loading...» de la imatge i per sobre de la seva marca**: 616 is where the sentence of the picture ends
+  // **And under the «loading...» of the picture and above its mark**: 616 is where the sentence of the picture ends
   // and 669 where «lunokOS» begins, measured on the dump of a run (docs/30, docs/50).
   TEST_ASSERT_TRUE_MESSAGE(bar_y > 616, g_out);
   TEST_ASSERT_TRUE_MESSAGE(bar_y + bar_h < 669, g_out);
-  // **I cap nom a sota** (0.189.41): the label the start had is gone and the app does not even say its box (docs/30).
+  // **And no name below** (0.189.41): the label the start had is gone and the app does not even say its box (docs/30).
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "fonts: startname"), g_out);
-  // **El nom de la família només va al registre, i només quan el fitxer és una cara**: `OFL.txt` and `LICENCE.txt` are not
+  // **The name of the family only goes to the log, and only when the file is a face**: `OFL.txt` and `LICENCE.txt` are not
   // faces and the console never says them as what the bar is loading (docs/30, docs/85).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: loading "), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "fonts: loading OFL"), g_out);
@@ -25419,11 +25826,11 @@ void test_the_bar_of_the_start_is_a_line_under_the_loading_of_the_picture(void) 
   storage->remove("/apps/fonts");
 }
 
-// **El swipe a l'esquerra de l'exemplar és la porta de tornar** (0.189.35, l'amo: *«A la vista detall registra el swipe a
-// l'esquerra per fer "back"»*): this system has no gesture of the name `swipe` —a finger that slides is a `drag` with an
+// **The swipe to the left of the specimen is the door back** (0.189.35, the owner: *«In the detail view record the swipe to
+// the left to do "back"»*): this system has no gesture of the name `swipe` —a finger that slides is a `drag` with an
 // `dx` and a `dy` (docs/30)— so the case walks a finger to the left over the biggest thing of the page, the box of the
 // passages, and waits for the page of the face to go away and the shelf to come back (docs/30, docs/50, docs/85). **And
-// then it walks it to the right** (0.189.37, l'amo: *«com el faig cap a la dreta?»*), which is the same road: the side of
+// then it walks it to the right** (0.189.37, the owner: *«how do I do it to the right?»*), which is the same road: the side of
 // the finger is not a question this page asks.
 void test_the_swipe_to_the_left_of_the_specimen_is_the_way_back(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -25455,7 +25862,7 @@ void test_the_swipe_to_the_left_of_the_specimen_is_the_way_back(void) {
     pump_turns(400);
     return true;
   };
-  // **El dit que camina**: it goes down where the case says, walks the distance in four frames and leaves, which is the
+  // **The finger that walks**: it goes down where the case says, walks the distance in four frames and leaves, which is the
   // whole of what a swipe is to `touch.cpp` —a contact that moved is a `drag` and says how far (docs/30, docs/50). The
   // `walk` is signed: negative is a finger to the left and positive to the right, which is the two sides the page answers
   // to (0.189.37).
@@ -25480,9 +25887,9 @@ void test_the_swipe_to_the_left_of_the_specimen_is_the_way_back(void) {
   int row_y = -1;
   TEST_ASSERT_EQUAL_INT(2, sscanf(row + strlen("fonts: row dejavusansmono.ttf "), "%d %d", &row_x, &row_y));
 
-  // **Un exemplar que ja era obert** (docs/30): the shape of the app is the one the case of before left, and a page that
-  // came back on a specimen has to be left before a row of the shelf is pressed —amb el dit que camina, que des de la
-  // 0.192.28 és l'únic camí que té la pàgina a més de la fletxa i el pessic del sistema—.
+  // **A specimen that was already open** (docs/30): the shape of the app is the one the case of before left, and a page that came
+  // came back on a specimen has to be left before a row of the shelf is pressed —with the finger that walks, which since
+  // 0.192.28 is the only road the page has besides the arrow and the pinch of the system—.
   if (strstr(g_out, "fonts: came back to ") != nullptr) {
     capture_begin();
     TEST_ASSERT_TRUE(swipe_sideways(static_cast<int>(view.width) / 2 - 120, static_cast<int>(view.height) / 2, 240));
@@ -25503,7 +25910,7 @@ void test_the_swipe_to_the_left_of_the_specimen_is_the_way_back(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: back by the swipe, -240 px"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "fonts: back"), g_out);
 
-  // **I el mateix dit cap a l'altra banda** (0.189.37, l'amo: *«com el faig cap a la dreta?»*): a person does not know which
+  // **And the same finger to the other side** (0.189.37, the owner: *«how do I do it to the right?»*): a person does not know which
   // way this page expects, so the drag that goes back is the one that went sideways and not the one that went left. The
   // specimen is opened again —the row of the shelf is the same one— and the finger walks **to the right**: the page goes
   // and the log says the sign the finger had (docs/30, docs/50).
@@ -25527,10 +25934,10 @@ void test_the_swipe_to_the_left_of_the_specimen_is_the_way_back(void) {
   storage->remove("/apps/fonts");
 }
 
-// **Una pàgina pot desinstal·lar una altra app, i el nucli s'emporta el que és de l'app** (0.189.157, l'amo: *«I ja que estem,
-// que passa amb les alarmes que ha deixat l'app al sistema si es desinstala?»*). Tres coses marxen amb una app —la carpeta,
-// les alarmes que va deixar a la cua i la seva memòria cau de sessions— i dues es queden, perquè són de la persona i no de
-// l'app: `/data/<id>` i `/cfg/<id>`. Una app no s'esborra a si mateixa mentre corre, i la porta ho diu amb un `nil` i el seu
+// **A page can uninstall another app, and the kernel takes away what is the app's** (0.189.157, the owner: *«And while at it,
+// what happens with the alarms the app has left in the system if it is uninstalled?»*). Three things leave with an app —the folder,
+// the alarms it left in the queue and its cache of sessions— and two stay, because they are the person's and not the
+// app's: `/data/<id>` and `/cfg/<id>`. An app does not erase itself while it runs, and the door says it with a `nil` and its
 // motiu (docs/30, docs/40, docs/60).
 void test_a_page_uninstalls_an_app_with_its_alarms_and_its_cache(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -25553,7 +25960,7 @@ void test_a_page_uninstalls_an_app_with_its_alarms_and_its_cache(void) {
                            "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            "console.print('bystander here')\n"));
 
-  // **El que és de la persona i el que no**: a data file, a settings file and a cache file, each in its own ground.
+  // **What is the person's and what is not**: a data file, a settings file and a cache file, each in its own ground.
   storage->remove("/data/uninstallme/keep.txt");
   storage->mkdir("/data");
   storage->mkdir("/data/uninstallme");
@@ -25602,22 +26009,22 @@ void test_a_page_uninstalls_an_app_with_its_alarms_and_its_cache(void) {
                            "local three = admin.uninstall('')\n"
                            "console.print('empty ' .. tostring(three))\n"));
   pump_captured(250, g_out, sizeof(g_out), "run eraser");
-  // **La cau, amb les dues meitats i no la suma** (0.189.164): la d'aquesta app és **un fitxer al disc i cap bloc a la
-  // memòria**, o sigui que el número honest és `0 block(s) and 1 file(s)`; el compte de sempre hauria dit 1 i no s'hauria
-  // vist l'error fins que la sessió fos a les dues bandes (docs/30, docs/75).
+  // **The cache, with the two halves and not the sum** (0.189.164): this app's is **one file on the disk and no block of
+  // memory**, so the honest number is `0 block(s) and 1 file(s)`; the usual count would have said 1 and the error would not have
+  // been seen until the session were on both sides (docs/30, docs/75).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "gone 2 file(s), 1 alarm(s), 0 block(s) and 1 file(s)"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "self nil E_INVAL"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "empty nil"), g_out);
   close_any_app();
 
-  // **El que marxava, fora**: the folder of the app, its cache and the alarm it had left in the queue of the system.
+  // **What left, out**: the folder of the app, its cache and the alarm it had left in the queue of the system.
   hal::Stat info;
   TEST_ASSERT_FALSE_MESSAGE(kernel::vfs::stat("/apps/uninstallme/manifest.json", info), "the folder of the app is still there");
   TEST_ASSERT_FALSE_MESSAGE(kernel::vfs::stat("/session/uninstallme/state", info), "the cache of the app is still there");
   TEST_ASSERT_EQUAL_UINT32(1, alarms::count());
   TEST_ASSERT_EQUAL_STRING("keepme", alarms::at(0)->app);
 
-  // **I el que es queda, hi és**: the data and the settings of the person, the other app and the page that asked.
+  // **And what stays, is there**: the data and the settings of the person, the other app and the page that asked.
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/data/uninstallme/keep.txt", info), "the uninstall took the data of the person");
   char kept[32];
   TEST_ASSERT_TRUE(read_text(storage, "/data/uninstallme/keep.txt", kept, sizeof(kept)));
@@ -25626,7 +26033,7 @@ void test_a_page_uninstalls_an_app_with_its_alarms_and_its_cache(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/apps/keepme/manifest.json", info), "the uninstall took another app");
   TEST_ASSERT_TRUE_MESSAGE(kernel::vfs::stat("/apps/eraser/manifest.json", info), "the page erased itself");
 
-  // **I el llistat de les apps ho sap** (docs/40): the generation is what the launcher watches for a change.
+  // **And the listing of the apps knows it** (docs/40): the generation is what the launcher watches for a change.
   TEST_ASSERT_TRUE(kernel::apps::generation() != generation);
 
   // The next case gets the disk back as it found it.
@@ -25643,9 +26050,9 @@ void test_a_page_uninstalls_an_app_with_its_alarms_and_its_cache(void) {
   pump_turns(5);
 }
 
-// **La memòria cau d'una app es pot llençar sense tocar la resta** (0.189.157): `admin.forget_cache` és `sessions destroy <id>`
-// des d'una pàgina —els blocs de la memòria i els fitxers de `/session/<id>`— i no toca la carpeta, ni les dades, ni els
-// ajustos, ni les alarmes, perquè una cau és una còpia del que l'app sap tornar a fer (docs/30, docs/70).
+// **The cache of an app can be thrown away without touching the rest** (0.189.157): `admin.forget_cache` is `sessions destroy <id>`
+// from a page —the blocks of memory and the files of `/session/<id>`— and does not touch the folder, nor the data, nor the
+// settings, nor the alarms, because a cache is a copy of what the app knows how to do again (docs/30, docs/70).
 void test_a_page_clears_the_cache_of_an_app_and_nothing_else(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -25712,9 +26119,9 @@ void test_a_page_clears_the_cache_of_an_app_and_nothing_else(void) {
   pump_turns(5);
 }
 
-// **La pàgina de les apps que s'envia, llegida del repositori** (docs/85): `apps/appinfo` es copia al disc de la suite i
-// s'arrenca amb `run appinfo`; les dues línies que deixa al registre són la llista que ha llegit —una app per manifest de
-// `/apps`— i el llistat que ha col·locat, i que la porta `admin` hi era, perquè sense ella les dues esborrades serien un error
+// **The page of the apps that is shipped, read from the repository** (docs/85): `apps/appinfo` is copied to the suite disk and
+// is started with `run appinfo`; the two lines it leaves in the log are the list it has read —one app per manifest of
+// `/apps`— and the listing it has placed, and that the `admin` door was there, because without it the two deletions would be an error
 // de Lua i no dos botons (docs/30, docs/40).
 void test_the_page_of_the_apps_reads_the_manifests_of_the_folder(void) {
   emu::Options opts = emu::options();
@@ -25742,7 +26149,7 @@ void test_the_page_of_the_apps_reads_the_manifests_of_the_folder(void) {
   pump_captured(250, g_out, sizeof(g_out), "run appinfo");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "appinfo: "), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "apps in a list of"), g_out);
-  // **El que el manifest diu de l'app es llegeix de debò**: the title of the folder is what the row of the list carries, and
+  // **What the manifest says about the app is truly read**: the title of the folder is what the row of the list carries, and
   // the door of the admin table is there because the manifest lists `admin` in its permissions (docs/40).
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING("appinfo", kernel::shell::app_id());
@@ -25764,13 +26171,13 @@ void test_the_page_of_the_apps_reads_the_manifests_of_the_folder(void) {
   storage->remove("/apps/appinfo");
 }
 
-// **La casa del començament ve del pany, i no d'un arrencada que la deixi darrere** (0.189.159, l'amo: *«El Lock del arranc falla
-// al acabar amb el device_lock no arrenca home.... Es veu com s'arrenca home i després lock i al acabar lock no torna a home»*). The
+// **The home of the start comes from the lock, and not from a start leaving it behind** (0.189.159, the owner: *«The Lock of the start fails
+// at the end with the device_lock does not start home.... You see home start and then lock and at the end lock does not return home»*). The
 // app that ships is the app this case runs: the real `device_lock` from the repository, three taps on its padlock —the count of the
-// page— and a probe app as the page of the start. El que el cas demostra és que **el pany arrenca la casa quan s'obre**: sense
-// aquesta línia el que queda és el prompt, que és el que l'amo va veure a la placa (docs/30, docs/40, docs/60).
+// page— and a probe app as the page of the start. What the case shows is that **the lock starts the home when it opens**: without
+// this line what is left is the prompt, which is what the owner saw on the board (docs/30, docs/40, docs/60).
 //
-// **I l'app s'arrenca des del prompt i no dins d'un `kernel::boot`** (docs/85): the arena of the extra memory is not given back
+// **And the app is started from the prompt and not inside a `kernel::boot`** (docs/85): the arena of the extra memory is not given back
 // between two boots of one process, so an app started *by* the second boot has no room for its interpreter and the case would
 // measure the suite instead of the system —`run device_lock` is the same road a person takes (docs/75).
 void test_the_lock_starts_the_page_of_the_start_when_it_opens(void) {
@@ -25814,21 +26221,21 @@ void test_the_lock_starts_the_page_of_the_start_when_it_opens(void) {
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   close_any_app();
 
-  // **El pany, amb el commutador cert i la pàgina del començament triada**: the page covers the glass, and no page of the start is
+  // **The lock, with the switch right and the page of the start chosen**: the page covers the glass, and no page of the start is
   // started behind it.
   TEST_ASSERT_TRUE(kernel::cfg::set_lock_on(true));
-  // **La captura s'obre una vegada per a tot el camí** (docs/80): el pany, els tres tocs i la pàgina que ve darrere són la
-  // mateixa història i el que la llegeix és el registre que acompanya l'app; un `pump_captured` al mig la tancaria i es
-  // quedaria amb la pàgina de després (trobat aquí, 17/11).
+  // **The capture is opened once for the whole road** (docs/80): the lock, the three taps and the page that comes after are the
+  // same story and what reads it is the log that goes with the app; a `pump_captured` in the middle would close it and it
+  // would stay with the page after it (found here, 17/11).
   capture_begin();
   kernel::execute("run device_lock");
   pump_turns(300);
   TEST_ASSERT_TRUE_MESSAGE(kernel::lock::locked(), "the lock did not cover the glass");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("device_lock", kernel::shell::app_id(), "the app in front is not the lock");
 
-  // **I els tres tocs del candau obren la pàgina**, amb el dit posat on el candau és: la caixa del dibuix és el 34 % del costat
-  // curt (183 × 255 en aquest vidre de 540 × 960) i el bloc sencer —el candau, el títol, la frase i els punts— es centra, o
-  // sigui que el mig del candau és a (270, 382) (docs/30, docs/90).
+  // **And the three taps of the padlock open the page**, with the finger where the padlock is: the box of the drawing is 34 % of the side
+  // short (183 × 255 on this glass of 540 × 960) and the whole block —padlock, title, sentence and dots— is centred, so
+  // the middle of the padlock is at (270, 382) (docs/30, docs/90).
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
   for (int i = 0; i < 3; ++i) {
@@ -25864,11 +26271,11 @@ void test_the_lock_starts_the_page_of_the_start_when_it_opens(void) {
   kernel::boot(hal::platform());
 }
 
-// **El que una app ocupa en els seus terrenys, preguntat al sistema** (0.189.160, l'amo: *«A l'app Aplication Info no surt mai el
-// tamany de caché, sempre diu 0B 0 files»*). The folder of an app is `/apps/<id>`, which any app may read; its data, its settings
+// **What an app takes up in its grounds, asked to the system** (0.189.160, the owner: *«In the Aplication Info app the
+// cache size never shows, it always says 0B 0 files»*). The folder of an app is `/apps/<id>`, which any app may read; its data, its settings
 // and its cache are **of that app** and the file ground refuses them to everybody else, so a page that walked them read zeros —
 // which is what the page showed. `admin.space_of(id, ground)` is the door: the numbers of the data, the settings and the cache
-// of an app, contats amb el mateix recorregut que l'esborrada, i un terreny que no existeix és un error i no un disc buit
+// of an app, counted with the same walk as the deletion, and a ground that does not exist is an error and not an empty disk
 // (docs/30, docs/70).
 void test_a_page_asks_the_system_how_much_an_app_takes(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -25914,7 +26321,7 @@ void test_a_page_asks_the_system_how_much_an_app_takes(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cache 2 file(s) 20 B 0 block(s)"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "nope nil"), g_out);
 
-  // **I una carpeta que no hi és és zero i no un error**: a ground that the app has never written is the normal case of a new
+  // **And a folder that is not there is zero and not an error**: a ground that the app has never written is the normal case of a new
   // app, and the page has to say nothing of it instead of a failure.
   {
     kernel::vfs::Dropped empty;
@@ -25936,10 +26343,10 @@ void test_a_page_asks_the_system_how_much_an_app_takes(void) {
   storage->remove("/apps/sizes");
 }
 
-// **El dit llarg d'un control és un esdeveniment seu, i el del llançador arrenca l'app de la fitxa** (0.189.161, l'amo: *«al fer
-// polsació llarga a Home sobre una app: Inicia l'app App Info amb l'app de paràmetre perquè mostri la finestra detalls
+// **The long finger of a control is an event of its own, and the launcher's starts the tile's app** (0.189.161, the owner: *«when doing
+// a long press on Home on an app: It starts the App Info app with the app as parameter so that it shows the detail window
 // directament»*). A cell that carries `on_long` hears the contact of a second **instead of** its click, and the switches it asks
-// for with `app.run(id, flags)` reach the app that starts as `app.args.flags` —la mateixa porta que els `opensArgs` d'un manifest—
+// for with `app.run(id, flags)` reach the app that starts as `app.args.flags` —the same door as the `opensArgs` of a manifest—
 // (docs/30, docs/40).
 void test_a_long_press_opens_the_app_that_was_asked_for_with_its_switches(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -25994,7 +26401,7 @@ void test_a_long_press_opens_the_app_that_was_asked_for_with_its_switches(void) 
   pump_captured(50, g_out, sizeof(g_out), "run cell");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("cell", kernel::shell::app_id(), g_out);
 
-  // **Un dit que s'hi està un segon és una premuda llarga**: the finger goes down on the middle of the button and comes up more
+  // **A finger that stays there a second is a long press**: the finger goes down on the middle of the button and comes up more
   // than a second later, which is the `long` of the kernel (docs/30, docs/90).
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, 140, 168));
@@ -26004,7 +26411,7 @@ void test_a_long_press_opens_the_app_that_was_asked_for_with_its_switches(void) 
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "cell held"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "cell clicked"), g_out);
-  // **I la fitxa arrenca amb els seus commutadors**: `app.args.flags` és el que el control va demanar.
+  // **And the tile starts with its switches**: `app.args.flags` is what the control asked for.
   TEST_ASSERT_EQUAL_STRING_MESSAGE("details", kernel::shell::app_id(), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "details here with -d one"), g_out);
 
@@ -26023,11 +26430,11 @@ void test_a_long_press_opens_the_app_that_was_asked_for_with_its_switches(void) 
   kernel::boot(hal::platform());
 }
 
-// **Els set botons de l'app de prova peten tots** (0.190.2, l'amo: *«Perqué l'app de test no peta?»*): the seventh way of breaking
+// **The seven buttons of the test app all crash** (0.190.2, the owner: *«Why does the test app not crash?»*): the seventh way of breaking
 // was «a loop with no end», and in this system a loop with no end is **not** a way to break —the turn budget is a slice and not a
-// kill (docs/20: an app that never yields keeps running and the board keeps turning)—, o sigui que el botó deixava l'app viva i
-// penjada i la pàgina de l'error no arribava mai. Ara les set són errors de debò, i aquest cas **polsa cada botó** i mira que
-// l'app s'aturi i que la pàgina sigui al vidre (docs/30, docs/40, docs/80).
+// kill (docs/20: an app that never yields keeps running and the board keeps turning)—, so the button left the app alive and
+// hung and the page of the error never arrived. Now the seven are real errors, and this case **presses every button** and watches that
+// the app stops and that the page is on the glass (docs/30, docs/40, docs/80).
 void test_every_button_of_the_broken_app_ends_with_the_page_of_the_error(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -26035,8 +26442,8 @@ void test_every_button_of_the_broken_app_ends_with_the_page_of_the_error(void) {
   storage->remove("/apps/brokenapp/brokenapp.lua");
   storage->remove("/apps/brokenapp/manifest.json");
   storage->remove("/apps/brokenapp");
-  // **L'app del repositori i no una còpia** (0.189.62): una app d'exemple que deixa de funcionar és una ment a la documentació, i
-  // aquesta és la que ensenya què és la pàgina de l'error (docs/40, docs/80).
+  // **The app of the repository and not a copy** (0.189.62): an example app that stops working is a lie in the documentation, and
+  // this is the one that teaches what the page of the error is (docs/40, docs/80).
   TEST_ASSERT_TRUE(add_app_file(storage, "brokenapp",
                                 "{\"title\":\"Broken App Test\",\"version\":\"0.1.3\","
                                 "\"entry\":\"brokenapp.lua\",\"boards\":[\"esp32\"]}",
@@ -26057,14 +26464,14 @@ void test_every_button_of_the_broken_app_ends_with_the_page_of_the_error(void) {
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
 
-  // **On són els botons no es calcula: es troben amb el dit** (0.190.2): the page of an app is the app's, and the heights of its
+  // **Where the buttons are is not calculated: the finger finds them** (0.190.2): the page of an app is the app's, and the heights of its
   // lines are the face's and not the case's —a suite that copied the arithmetic of `brokenapp` was measuring its own copy of the
-  // layout and not the page—. Es passa el dit per tota l'alçada de la pàgina i el que contesta cada toc és el botó que hi era.
+  // layout and not the page—. The finger is passed over the whole height of the page and what each tap answers is the button there.
   static const char* const kIds[] = {"nil-index", "nil-call", "message", "table", "compare", "recursion", "memory"};
   static char all[512];
   all[0] = '\0';
   uint8_t seen = 0;
-  // **La pàgina espera vint mil·lisegons mentre duri el cas** (docs/80): a page that waits for ever in a suite is a suite that does
+  // **The page waits twenty milliseconds while the case lasts** (docs/80): a page that waits for ever in a suite is a suite that does
   // not end, and the number goes back to the system's own at the end.
   kernel::app_error::set_wait_ms(20);
   for (uint16_t y = 60; y < 560; y = static_cast<uint16_t>(y + 24)) {
@@ -26079,7 +26486,7 @@ void test_every_button_of_the_broken_app_ends_with_the_page_of_the_error(void) {
       char want[32];
       snprintf(want, sizeof(want), "brokenapp: %s", kIds[i]);
       if (strstr(g_out, want) == nullptr) continue;
-      // **Un botó que s'ha premut és una app que s'ha aturat i una pàgina al vidre**: the two halves of what this app exists for
+      // **A button that has been pressed is an app that has stopped and a page on the glass**: the two halves of what this app exists for
       // (docs/30, docs/50).
       TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), kIds[i]);
       TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the page of brokenapp is on the glass"), kIds[i]);
@@ -26101,8 +26508,8 @@ void test_every_button_of_the_broken_app_ends_with_the_page_of_the_error(void) {
   kernel::boot(hal::platform());
 }
 
-// **Una app que es mor deixa el perquè al vidre** (0.189.162, l'amo: *«Si peta una app, que menys que saber el perqué amb la pantalla
-// i els dits. Un modal amb el missatge d'error? vull detalls del perqué una app peta»*). The page of the error is the system's: the
+// **An app that dies leaves the why on the glass** (0.189.162, the owner: *«If an app crashes, the least is to know the why with the screen
+// and the fingers. A modal with the error message? I want details of why an app crashes»*). The page of the error is the system's: the
 // app's name, the message the interpreter said, the traceback of where and a line that says how to go on, and it waits for a finger
 // or a key before giving the glass back. What the case proves is that the page is **painted at all** and that the why the interpreter
 // keeps is the one the console got, with the file named and not a path (docs/30, docs/50).
@@ -26132,7 +26539,7 @@ void test_an_app_that_dies_says_why_on_the_glass(void) {
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   close_any_app();
 
-  // **La pàgina no espera ningú en un cas de prova** (docs/80): the wait of a page nobody is going to touch is the system's, and the
+  // **The page waits for nobody in a test case** (docs/80): the wait of a page nobody is going to touch is the system's, and the
   // suite asks for a short one or it would sit here for half a minute.
   kernel::app_error::set_wait_ms(40);
   emu::MemorySurface* glass = emu::memory_surface();
@@ -26141,15 +26548,15 @@ void test_an_app_that_dies_says_why_on_the_glass(void) {
   pump_captured(200, g_out, sizeof(g_out), "run dier");
   kernel::app_error::set_wait_ms(0);
 
-  // **El perquè és el que el intèrpret ha dit**, amb el fitxer sol i el rastre de la línia.
+  // **The why is what the interpreter has said**, with the file alone and the trace of the line.
   const char* why = luabind::last_error_text();
   TEST_ASSERT_NOT_NULL(why);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(why, "attempt to index a nil value"), why);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(why, "[string \"app.lua\"]:2"), why);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(why, "stack traceback"), why);
 
-  // **I la pàgina és al vidre amb les seves paraules**: the title at the top and the line of the way out at the bottom, que és el
-  // que una persona ve en lloc de la pàgina que s'ha mort (docs/50).
+  // **And the page is on the glass with its words**: the title at the top and the line of the way out at the bottom, which is what
+  // a person sees instead of the page that has died (docs/50).
   int title_ink = 0;
   for (uint16_t y = 24; y < 70; ++y) {
     for (uint16_t x = 28; x < width - 28; ++x) {
@@ -26165,7 +26572,7 @@ void test_an_app_that_dies_says_why_on_the_glass(void) {
   }
   TEST_ASSERT_GREATER_THAN_MESSAGE(300, foot_ink, "the page of the error does not say how to go on");
 
-  // **El botó hi és, i la seva paraula també** (0.190.1): the frame alone would pass the ink of the foot, so the word is looked for
+  // **The button is there, and its word too** (0.190.1): the frame alone would pass the ink of the foot, so the word is looked for
   // inside the frame and not at its edge (docs/30, docs/80).
   const uint16_t height = glass->height();
   const kernel::app_error::Button button = kernel::app_error::dismiss_button(width, height);
@@ -26179,7 +26586,7 @@ void test_an_app_that_dies_says_why_on_the_glass(void) {
   }
   TEST_ASSERT_GREATER_THAN_MESSAGE(120, word_ink, "the button of the page says no word");
 
-  // **I el botó és l'única porta** (0.190.1): a tap or a long press on it is the answer, and a tap on the message, a drag, a tap on
+  // **And the button is the only door** (0.190.1): a tap or a long press on it is the answer, and a tap on the message, a drag, a tap on
   // the bar of the system or any other gesture are not —the page has been read by then or it has not— (docs/30, docs/80).
   const int32_t middle_x = button.x + button.w / 2;
   const int32_t middle_y = button.y + button.h / 2;
@@ -26194,14 +26601,14 @@ void test_an_app_that_dies_says_why_on_the_glass(void) {
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_error::it_is_an_answer(width, height, nullptr, middle_x, middle_y),
                             "a gesture that is nothing is the answer");
 
-  // **I la pàgina no marxa ni amb un dit que no és al botó ni abans del seu temps** (0.190.1, l'amo: *«Ara per algun motiu no dona
-  // temps a llegir el missatge, ja que Home torna a arrencar-se de poc»*): a tap anywhere else is not an answer, and a page that
-  // closes itself in half a minute is a page that hides the reason. El número el posa el cas i el sistema el té a zero, que vol dir
+  // **And the page does not leave with a finger off the button or before its time** (0.190.1, the owner: *«Now for some reason it does not give
+  // time to read the message, since Home starts itself again soon»*): a tap anywhere else is not an answer, and a page that
+  // closes itself in half a minute is a page that hides the reason. The number is set by the case and the system has it at zero, which means
   // esperar tant com calgui (docs/30, docs/80).
   kernel::app_error::set_wait_ms(400);
   emu::Gt911Panel* panel = emu::touch_panel();
   TEST_ASSERT_NOT_NULL(panel);
-  TEST_ASSERT_TRUE(panel->finger_down(0, 40, 300));  // un toc al mig del missatge, abans que la pàgina hi sigui
+  TEST_ASSERT_TRUE(panel->finger_down(0, 40, 300));  // a tap in the middle of the message, before the page is there
   pump_turns(6);
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(6);
@@ -26262,7 +26669,7 @@ void test_the_page_of_a_dead_app_looks_at_its_host_while_it_waits(void) {
   TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
   close_any_app();
 
-  // **El host es mira mentre la pàgina espera**: the page has nobody to touch it in a case, so the wait is the short one of the
+  // **The host is looked at while the page waits**: the page has nobody to touch it in a case, so the wait is the short one of the
   // suite, and what the case counts is that the look happened at all (docs/80).
   g_pumps = 0;
   g_host_says_end = false;
@@ -26272,7 +26679,7 @@ void test_the_page_of_a_dead_app_looks_at_its_host_while_it_waits(void) {
   kernel::app_error::set_wait_ms(0);
   TEST_ASSERT_GREATER_THAN_MESSAGE(0, g_pumps, "the page waited without looking at its host");
 
-  // **I quan el host diu que el run s'acaba, la pàgina el deixa anar**: the wait is a long one and the answer of the pump arrives
+  // **And when the host says the run is over, the page lets it go**: the wait is a long one and the answer of the pump arrives
   // on the first look, so a page that does not ask its host spends the whole of it —which is the red this case is for— (docs/30).
   // The app of this half says a message of its own, so the case can tell that the page of **this** death is the one it timed.
   storage->remove("/apps/mor/app.lua");
@@ -26313,7 +26720,7 @@ void test_the_page_of_a_dead_app_looks_at_its_host_while_it_waits(void) {
   kernel::boot(hal::platform());
 }
 
-// **El botó de la pàgina és un botó** (0.190.4, l'amo: *«El botó dismiss no es un botó, es un dibuix, PERQUE?»*): a `ui.button` is a
+// **The button of the page is a button** (0.190.4, the owner: *«The dismiss button is not a button, it is a drawing, WHY?»*): a `ui.button` is a
 // control of an **app** —it lives in a slot of the app's canvas, its `ui.present` draws it and its `on_click` answers—, and this page
 // exists because the app is not there any more, so the system paints its own (docs/30, docs/90). What it must not be is a *drawing* of
 // a button: a key of this panel is a box of ink with the face lifted off the bottom of it —the four pixels left in sight under the face
@@ -26346,7 +26753,7 @@ void test_the_button_of_a_dead_app_is_a_key_and_not_a_drawing(void) {
   emu::MemorySurface* glass = emu::memory_surface();
   TEST_ASSERT_NOT_NULL(glass);
 
-  // **I el botó és un botó** (0.190.4, l'amo: *«El botó dismiss no es un botó, es un dibuix, PERQUE?»*): a key of this system is a box
+  // **And the button is a button** (0.190.4, the owner: *«The dismiss button is not a button, it is a drawing, WHY?»*): a key of the system is a box
   // of ink with the face lifted off the bottom of it —the four pixels that stay in sight are the shadow it sinks into—, the face
   // wears a frame of one pixel, and **a finger on it sinks it and turns it over**: ink face and paper word (docs/30, docs/50, docs/90).
   // The two looks are painted here on the glass of the case, one after the other, and what is looked at is the ink of the face and of
@@ -26355,7 +26762,7 @@ void test_the_button_of_a_dead_app_is_a_key_and_not_a_drawing(void) {
   const uint16_t glass_h = glass->height();
   const kernel::app_error::Button key = kernel::app_error::dismiss_button(glass_w, glass_h);
   TEST_ASSERT_GREATER_THAN_UINT16(8, key.h);
-  const uint16_t face_x = static_cast<uint16_t>(key.x + 4);              // dins de la cara i fora del marc
+  const uint16_t face_x = static_cast<uint16_t>(key.x + 4);              // inside the face and outside the frame
   const uint16_t face_y = static_cast<uint16_t>(key.y + key.h / 2 - 10);  // una fila del mig, lluny de la paraula
   const uint16_t shadow_x = static_cast<uint16_t>(key.x + key.w / 2);
 
@@ -26382,7 +26789,7 @@ void test_the_button_of_a_dead_app_is_a_key_and_not_a_drawing(void) {
   }
   TEST_ASSERT_GREATER_THAN_MESSAGE(60, word_ink_pressed, "the word of a pressed button is not the paper of the page");
 
-  // **I la pàgina respon al dit abans de deixar-lo anar**: a finger that lands on the key and stays there has to sink it —a button
+  // **And the page answers the finger before letting it go**: a finger that lands on the key and stays there has to sink it —a button
   // that says nothing until the lift is the drawing again—, which is what the wait of the page does on every turn of its glass
   // (docs/30, docs/85).
   glass->clear(15);
@@ -26635,11 +27042,15 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_plane_of_the_glass_is_painted_as_it_is);
   RUN_TEST(test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game);
   RUN_TEST(test_the_tetris_turns_with_the_finger_and_clears_the_rows);
+  RUN_TEST(test_the_dungeon_dice_turns_with_the_finger);
   RUN_TEST(test_a_restored_game_never_puts_the_piece_that_falls_in_the_box);
   RUN_TEST(test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new);
-  RUN_TEST(test_the_handwrite_keeps_save_lit_for_a_stroke_the_model_already_had);
+  // **And the case of the grey `Save` is gone** (1.1.82): the page of today has no `Save` nor `Skip` —the button is `discard` and the model
+  // writes itself on learning—, so what the case looked at is a page that does not exist (docs/30, docs/90).
   RUN_TEST(test_the_band_learns_the_letter_the_page_is_teaching);
   RUN_TEST(test_the_band_owes_no_paint_while_a_finger_is_drawing);
+  RUN_TEST(test_the_band_of_the_hand_types_into_the_editor);
+  RUN_TEST(test_the_page_asks_for_the_letter_that_needs_samples);
   RUN_TEST(test_a_line_too_long_for_its_box_is_walked_with_a_finger);
   RUN_TEST(test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born);
   RUN_TEST(test_the_demo_of_the_tetris_is_kept_when_the_page_steps_aside);
@@ -26729,6 +27140,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_a_word_is_the_one_of_the_page_and_not_of_the_walk_of_the_count);
   RUN_TEST(test_a_reader_without_its_modules_says_which_ones_and_ends);
   RUN_TEST(test_the_reader_turns_its_page_with_a_finger_and_with_the_keys);
+  RUN_TEST(test_the_cover_of_the_book_fills_the_page);
   RUN_TEST(test_the_shelf_has_a_foot_of_its_own);
   RUN_TEST(test_the_three_taps_do_not_close_the_book);
   RUN_TEST(test_the_kakuro_takes_its_digit_from_the_pad);

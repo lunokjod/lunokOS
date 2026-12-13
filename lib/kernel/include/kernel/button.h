@@ -48,24 +48,24 @@ bool waiting();
 // is the same gesture the console has with three ESC, and the same window (docs/30).
 uint32_t taps_to_close();
 
-// ---- **el botó de sota el vidre** (0.190.110) ----
+// ---- **the button under the glass** (0.190.110) ----
 //
-// **Un botó que és un tros de vidre** (l'amo: *«Farem un botó virtual (no s'ha de dibuxar res), per el sistema serà com un botó físic qualsevol
-// (definexi-lo com a tal) però en realitat serà un toc en aquesta zona del panell tàctil, sota el panell hi ha un cercle que sembla ser un botó
-// tàctil, i es fals... S'exposarà al sistema com a 2on botó, es al frontal, just sota la pantalla eink, centrat horitzontalment, com un botó
-// d'iphone. Farà de "back"»*). The board has a circle under the glass that is not a button, and pressing it lands a finger on the touch panel:
+// **A button that is a piece of glass** (the owner: *«We'll make a virtual button (nothing has to be drawn), for the system it will be like any physical button
+// (define it as such) but in reality it will be a touch on this area of the touch panel, under the panel there is a circle that seems to be a button
+// touch, and it is false... It will be exposed to the system as a 2nd button, it is on the front, just under the eink screen, horizontally centred, like a button
+// of an iphone. It will act as "back"»*). The board has a circle under the glass that is not a button, and pressing it lands a finger on the touch panel:
 // that zone is a key of the system and it is declared as one —`face` the front, `spot` the centre, `kind` simple— so an app gives it a
-// function with a position like any other, i la pàgina que hi ha a sota no en rep res (docs/30, docs/50).
+// function with a position like any other, and the page underneath receives nothing from it (docs/30, docs/50).
 //
-// **Qui la llegeix és el tàctil**, perquè el marc del vidre és seu: `touch` diu quan un contacte comença dins de la zona i quan s'aixeca, i
-// aquest mòdul el converteix en el que és una tecla —una premuda, un `long`, i el camí de tornada del sistema— (docs/30, docs/90).
+// **What reads it is the touch panel**, because the glass frame is its own: `touch` says when a contact starts inside the area and when it lifts, and
+// this module turns it into what a key is —a press, a `long`, and the system's return path— (docs/30, docs/90).
 void software_button_held(bool down);
-// **El dit s'ha aixecat**: `walked` és cert quan el contacte ha caminat més del que és un toc, i aleshores no és cap premuda (docs/30).
+// **The finger has lifted**: `walked` is true when the contact has walked more than a touch is, and then it is no press (docs/30).
 void software_button_went(uint32_t ms, bool walked);
 bool software_button_down();
-// **Si la caixa en té un de debò** (0.190.110): hardware i no commutador, que és la pregunta d'una pàgina que vol ensenyar-ne la fila (docs/30).
+// **Whether the box has a real one** (0.190.110): hardware and not a switch, which is the question of a page that wants to show its row (docs/30).
 bool software_button_exists();
-// **L'índex que tindria**, per a qui el llegeix des de fora: el de després de les tecles de la placa, o -1 quan el commutador el treu (docs/30).
+// **The index it would have**, for whoever reads it from outside: the one after the board's keys, or -1 when the switch removes it (docs/30).
 int32_t software_button_key();
 
 // ---- the queue of subscribers (0.180.0) ----
@@ -109,8 +109,8 @@ uint16_t subscribers();
 // **The event goes to the queue and not to a function of this module**: the board calls it once per edge and the shell
 // and the tests use it to put one through the same road (docs/30).
 void emit(const char* kind, uint32_t key, int64_t held_ms);
-// **Buida la cua i hi torna a deixar el sistema**: `boot` ho fa abans de llegir la placa i les proves ho fan entre cas, perquè
-// una prova que hereta la cua d'una altra no prova res (docs/30, docs/85).
+// **Empties the queue and puts the system back in it**: `boot` does it before reading the board and the tests do it between cases, because
+// a test that inherits the queue of another tests nothing (docs/30, docs/85).
 void reset();
 
 }  // namespace button

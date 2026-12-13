@@ -283,9 +283,9 @@ class PosixStorage : public IStorage {
     return true;
   }
 
-  // **El volum es renta al disc del PC** (0.189.18): a l'emulador el disc és una carpeta de veritat, i `sync()` és el que
-  // fa que el que s'ha escrit sigui al disc i no a la caché del sistema de fitxers. És el que la placa fa amb la targeta
-  // sense tenir-ne els seus marges: aquí no hi ha controlador que endrecini res després (docs/85).
+  // **The volume is washed to the disk of the PC** (0.189.18): in the emulator the disk is a real folder, and `sync()` is what
+  // makes what has been written be on the disk and not in the cache of the file system. It is what the board does with the card
+  // without having its margins: here there is no controller that tidies anything up afterwards (docs/85).
   bool flush() override {
     ::sync();
     return true;
@@ -414,8 +414,8 @@ IStorage* emu_storage(const char* mount) {
   // The RTC memory is a file of the chip and it is there on every board (docs/50).
   if (strcmp(mount, "/rtc") == 0) return rtc_storage();
   // The FRAM is only on the model that carries the chip: the board decides and not the emulator
-  // (docs/50, docs/85). **I ara ho mira de debò** (0.192.35): the comment said so and the line returned the chip on every board, o sigui
-  // que un ATOM i una T5S3 emulats oferien un `/fram` que la caixa no té —el Paper és l'únic amb l'FM24C02— (docs/50, docs/70).
+  // (docs/50, docs/85). **And now it really looks at it** (0.192.35): the comment said so and the line returned the chip on every board, so
+  // an emulated ATOM and a T5S3 offered a `/fram` that the case does not have —the Paper is the only one with the FM24C02— (docs/50, docs/70).
   if (strcmp(mount, "/fram") == 0) return emu::model().fram ? fram_storage() : nullptr;
   // A card is there only when the person put one, and a card is a **directory that exists**: the
   // slot is empty without `--sd`, and a directory that was never made is not a card either, which is

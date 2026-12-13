@@ -1,5 +1,5 @@
-// **Les frases del cel, enteses** (0.192.90): el perquè és a la capçalera; aquí hi ha el segell, els camps i les cinc frases que un
-// receptor dona de fàbrica (docs/50).
+// **The sentences of the sky, understood** (0.192.90): the why is in the header; here are the seal, the fields and the five sentences that a
+// receiver gives from the factory (docs/50).
 #include "hal/nmea.h"
 
 #include <stdio.h>
@@ -12,9 +12,9 @@ namespace {
 
 const size_t kLineBytes = sizeof(State::line);
 
-// **El següent camp d'una frase** (NMEA 0183: comes i un asterisc abans del segell): torna el tros i deixa el punter al següent, o
-// `nullptr` quan la frase s'ha acabat. Els camps buits són cadenes buides i no un salt, perquè un GGA sense altitud és un camp buit i
-// no una frase més curta (docs/50).
+// **The next field of a sentence** (NMEA 0183: commas and an asterisk before the seal): it returns the piece and leaves the pointer at the next one, or
+// `nullptr` when the sentence has ended. Empty fields are empty strings and not a skip, because a GGA without an altitude is an empty field and
+// not a shorter sentence (docs/50).
 char* next_field(char*& at) {
   if (at == nullptr) return nullptr;
   char* start = at;
@@ -30,8 +30,8 @@ char* next_field(char*& at) {
   return start;
 }
 
-// **El segell de la frase**: la XOR de tot el que hi ha entre el `$` i l'asterisc, en hexadecimal. Una frase que no quadra no es
-// llegeix: un caràcter perdut en un cable llarg dona un número que sembla una latitud (docs/50).
+// **The seal of the sentence**: the XOR of everything between the `$` and the asterisk, in hexadecimal. A sentence that does not add up is not
+// read: a character lost in a long cable gives a number that looks like a latitude (docs/50).
 bool checksum_ok(const char* sentence) {
   const char* star = strrchr(sentence, '*');
   if (star == nullptr || star[1] == '\0' || star[2] == '\0') return false;
@@ -41,7 +41,7 @@ bool checksum_ok(const char* sentence) {
   return static_cast<uint8_t>(strtoul(hex, nullptr, 16)) == sum;
 }
 
-// **Una coordenada NMEA** (`ddmm.mmmm` o `dddmm.mmmm`) a graus per deu milions, amb el seu quadrant.
+// **An NMEA coordinate** (`ddmm.mmmm` or `dddmm.mmmm`) to degrees per ten million, with its quadrant.
 int32_t degrees_e7(const char* text, char hemi) {
   if (text == nullptr || text[0] == '\0') return 0;
   const double raw = atof(text);
@@ -52,8 +52,8 @@ int32_t degrees_e7(const char* text, char hemi) {
   return static_cast<int32_t>(value * 10000000.0 + ((value < 0) ? -0.5 : 0.5));
 }
 
-// **L'hora d'una frase** (`hhmmss.ss`) i la data (`ddmmyy`), que van en frases diferents: el RMC les porta totes dues i el GGA només
-// l'hora (docs/50).
+// **The time of a sentence** (`hhmmss.ss`) and the date (`ddmmyy`), which go in different sentences: the RMC carries both and the GGA only
+// the time (docs/50).
 void read_time(const char* text, GpsTime& time) {
   if (text == nullptr || text[0] == '\0') return;
   const int value = atoi(text);
@@ -71,22 +71,22 @@ void read_date(const char* text, GpsTime& time) {
   }
   time.day = static_cast<uint8_t>((text[0] - '0') * 10 + (text[1] - '0'));
   time.month = static_cast<uint8_t>((text[2] - '0') * 10 + (text[3] - '0'));
-  // **El segle, que el receptor no diu** (0.192.90): NMEA porta dos dígits d'any i la convenció de tothom —la del `TinyGPS++` que el
-  // fabricant porta al seu exemple i la de qualsevol lector de NMEA— és que de vuitanta en amunt és el segle passat. Sense això una
-  // data de 1994 es llegia com a 2094 i el rellotge de la placa s'hauria posat un segle endavant (docs/50, docs/60).
+  // **The century, which the receiver does not say** (0.192.90): NMEA carries two digits of the year and the convention of everybody —the one of the `TinyGPS++` that the
+  // manufacturer carries in its example and the one of any NMEA reader— is that from eighty up it is the last century. Without this a
+  // date of 1994 was read as 2094 and the clock of the board would have been set a century ahead (docs/50, docs/60).
   const int year = (text[4] - '0') * 10 + (text[5] - '0');
   time.year = static_cast<uint16_t>((year >= 80) ? (1900 + year) : (2000 + year));
 }
 
-// Els décims d'una xifra de text (`0.9` → 9), que és com el receptor dona la dilució i la força del senyal.
+// The tenths of a textual number (`0.9` → 9), which is how the receiver gives the dilution and the force of the signal.
 uint16_t tenths_of(const char* text) {
   if (text == nullptr || text[0] == '\0') return 0;
   const double value = atof(text);
   return static_cast<uint16_t>(value * 10.0 + 0.5);
 }
 
-// **Si aquest número de satèl·lit és dels que la posició fa servir**: el GSA i el GSV arriben en moments diferents del cicle i el
-// que compta els compta el GSA (docs/50).
+// **If this satellite number is one of those the position uses**: the GSA and the GSV arrive at different moments of the cycle and the
+// one that counts them is the GSA (docs/50).
 bool is_a_used_id(const State& state, uint8_t id) {
   for (uint8_t i = 0; i < state.used_count; ++i) {
     if (state.used_ids[i] == id) return true;
@@ -107,7 +107,7 @@ bool parse_rmc(State& state, const char* body) {
   char work[kLineBytes];
   snprintf(work, sizeof(work), "%s", body);
   char* at = work;
-  // El primer camp és el tipus (`GNRMC`) i el segon l'hora.
+  // The first field is the type (`GNRMC`) and the second the time.
   (void)next_field(at);
   char* time = next_field(at);
   char* status = next_field(at);
@@ -121,17 +121,17 @@ bool parse_rmc(State& state, const char* body) {
   if (status == nullptr) return false;
   read_time(time, state.fix.time);
   read_date(date, state.fix.time);
-  // **L'estat és el que diu si la posició serveix**: `A` vol dir vàlida i `V` que el receptor encara no la té (docs/50).
+  // **The status is what says if the position serves**: `A` means valid and `V` that the receiver does not have it yet (docs/50).
   const bool ok = (status[0] == 'A');
   state.fix.valid = ok;
-  // **L'hora és vàlida si la frase la porta**, i si és d'aquest segle ho decideix qui se la creu: el nucli no posa el rellotge amb una
-  // data d'abans del 2024 (`believe_the_sky`), i una pàgina que ensenya el que diu el receptor ha de poder ensenyar una data vella
-  // d'un simulador sense que el parser la titlli de mentida (0.192.90, docs/30, docs/60).
+  // **The time is valid if the sentence carries it**, and whether it is of this century is decided by whoever believes it: the kernel does not set the clock with a
+  // date before 2024 (`believe_the_sky`), and a page that shows what the receiver says has to be able to show an old date
+  // from a simulator without the parser calling it a lie (0.192.90, docs/30, docs/60).
   state.fix.time.valid = ok && state.fix.time.year != 0;
   if (!ok) return true;
   state.fix.lat_e7 = degrees_e7(lat, (north != nullptr && north[0] != '\0') ? north[0] : 'N');
   state.fix.lon_e7 = degrees_e7(lon, (east != nullptr && east[0] != '\0') ? east[0] : 'E');
-  // **Els nusos a centímetres per segon**: un nus són 51,444 cm/s, i el receptor dona els nusos amb un decimal (docs/50).
+  // **The knots to centimetres per second**: a knot is 51,444 cm/s, and the receiver gives the knots with one decimal (docs/50).
   if (knots != nullptr && knots[0] != '\0') state.fix.speed_cm_s = static_cast<int32_t>(atof(knots) * 51.444 + 0.5);
   if (course != nullptr && course[0] != '\0') state.fix.course_deg10 = static_cast<int32_t>(atof(course) * 10.0 + 0.5);
   return true;
@@ -151,7 +151,7 @@ bool parse_gga(State& state, const char* body) {
   char* sats = next_field(at);
   char* hdop = next_field(at);
   char* altitude = next_field(at);
-  (void)next_field(at);  // la lletra de l'altitud (`M`)
+  (void)next_field(at);  // the letter of the altitude (`M`)
   char* geoid = next_field(at);
   if (quality == nullptr) return false;
   read_time(time, state.fix.time);
@@ -160,8 +160,8 @@ bool parse_gga(State& state, const char* body) {
   state.fix.hdop_x10 = tenths_of(hdop);
   if (altitude != nullptr && altitude[0] != '\0') state.fix.altitude_cm = static_cast<int32_t>(atof(altitude) * 100.0);
   if (geoid != nullptr && geoid[0] != '\0') state.fix.geoid_cm = static_cast<int32_t>(atof(geoid) * 100.0);
-  // **Un GGA amb qualitat zero no és una posició**: el receptor hi posa la latitud i la longitud de l'última que va tenir, o sigui que
-  // creure-se-la seria ensenyar un lloc on la placa no és (docs/50).
+  // **A GGA with quality zero is not a position**: the receiver puts there the latitude and the longitude of the last one it had, that is,
+  // believing it would be showing a place where the board is not (docs/50).
   if (state.fix.quality == 0) return true;
   if (lat != nullptr && lat[0] != '\0') {
     state.fix.lat_e7 = degrees_e7(lat, (north != nullptr && north[0] != '\0') ? north[0] : 'N');
@@ -174,19 +174,19 @@ bool parse_gsa(State& state, const char* body) {
   char work[kLineBytes];
   snprintf(work, sizeof(work), "%s", body);
   char* at = work;
-  (void)next_field(at);  // el tipus
-  (void)next_field(at);  // el mode (`A` automàtic o `M` manual)
+  (void)next_field(at);  // the type
+  (void)next_field(at);  // the mode (`A` automatic or `M` manual)
   char* fixtype = next_field(at);
   if (fixtype != nullptr && fixtype[0] != '\0') {
-    // **El tipus de posició** (1 cap, 2 de dues dimensions, 3 de tres dimensions): l'1 no és cap posició i el 2 i el 3 sí que ho són
-    // —el 2 no té altitud i la latitud i la longitud són tan bones com les del 3—. Abans això deia que el 2 i el 3 **no** eren una
-    // posició, o sigui que un receptor amb tres satèl·lits ensenyava «no position yet» amb la posició a la mà, i com que el GSA arriba
-    // després del RMC i del GGA dins del mateix cicle, el que ensenyava la pàgina depenia del moment del cicle en què es llegís
+    // **The type of position** (1 none, 2 two-dimensional, 3 three-dimensional): the 1 is not a position and the 2 and the 3 are
+    // —the 2 has no altitude and the latitude and the longitude are as good as the ones of the 3—. Before, this said that the 2 and the 3 **were not** a
+    // position, that is, a receiver with three satellites showed «no position yet» with the position in hand, and since the GSA arrives
+    // after the RMC and the GGA inside the same cycle, what the page showed depended on the moment of the cycle in which it was read
     // (0.192.90, docs/50).
     const int type = atoi(fixtype);
     if (type <= 1) state.fix.valid = false;
   }
-  // **Els satèl·lits que aquesta posició fa servir**, que és el que marca el cel: una llista nova per a cada GSA (docs/50).
+  // **The satellites that this position uses**, which is what marks the sky: a new list for each GSA (docs/50).
   state.used_count = 0;
   uint8_t used = 0;
   for (int i = 0; i < 12; ++i) {
@@ -211,19 +211,19 @@ bool parse_gsv(State& state, const char* body) {
   char work[kLineBytes];
   snprintf(work, sizeof(work), "%s", body);
   char* at = work;
-  (void)next_field(at);  // el tipus
+  (void)next_field(at);  // the type
   char* messages = next_field(at);
   char* number = next_field(at);
   char* in_view = next_field(at);
   if (messages == nullptr || number == nullptr) return false;
   const int total = atoi(messages);
   const int which = atoi(number);
-  // **Quants en veu el receptor**: el número de la frase i no el d'una llista que creix i no baixa mai, o sigui que quan un satèl·lit
-  // se'n va el número baixa (docs/50).
+  // **How many the receiver sees**: the number of the sentence and not the one of a list that grows and never goes down, that is, when a satellite
+  // goes away the number goes down (docs/50).
   if (in_view != nullptr && in_view[0] != '\0') state.fix.satellites_seen = static_cast<uint8_t>(atoi(in_view));
-  // **La primera frase d'una tanda escombra el cel**: les GSV venen en grups de fins a quatre satèl·lits i la primera diu quants n'hi
-  // ha en total. El que **no** s'escombra és la marca dels que compta la posició, que és del GSA i s'ha de tornar a posar a cada
-  // satèl·lit (abans s'esborrava amb la llista i el mapa del cel no ensenyava mai quins compten) (0.192.90, docs/50).
+  // **The first sentence of a batch sweeps the sky**: the GSV come in groups of up to four satellites and the first one says how many there
+  // are in total. What **is not** swept is the mark of the ones the position counts, which is of the GSA and has to be put back on each
+  // satellite (before it was erased with the list and the sky map never showed which ones count) (0.192.90, docs/50).
   if (which <= 1 || which > total) {
     state.sky_count = 0;
     state.filling = 0;
@@ -251,11 +251,11 @@ bool parse_vtg(State& state, const char* body) {
   char work[kLineBytes];
   snprintf(work, sizeof(work), "%s", body);
   char* at = work;
-  (void)next_field(at);  // el tipus
+  (void)next_field(at);  // the type
   char* course = next_field(at);
-  (void)next_field(at);  // la lletra del rumb (`T` de debò, `M` magnètic)
+  (void)next_field(at);  // the letter of the course (`T` true, `M` magnetic)
   (void)next_field(at);
-  (void)next_field(at);  // la lletra del rumb magnètic
+  (void)next_field(at);  // the letter of the magnetic course
   char* knots = next_field(at);
   (void)next_field(at);
   char* kmh = next_field(at);
@@ -273,8 +273,8 @@ bool parse_vtg(State& state, const char* body) {
 void reset(State& state) { state = State(); }
 
 bool take(State& state, const char* sentence, size_t length) {
-  // **Del `$` fins al final i res més**: el que arribi abans del `$` és el que quedava d'una frase trencada o el que el mòdul diu en
-  // arrencar (docs/50).
+  // **From the `$` to the end and nothing else**: what arrives before the `$` is what was left of a broken sentence or what the module says when
+  // it starts (docs/50).
   if (sentence == nullptr || length == 0) return false;
   const char* dollar = static_cast<const char*>(memchr(sentence, '$', length));
   if (dollar == nullptr) return false;
@@ -289,8 +289,8 @@ bool take(State& state, const char* sentence, size_t length) {
   }
   ++state.good;
   const char* body = dollar + 1;
-  // **Quina frase és**: les dues lletres del tipus van després del parladora (`GNRMC`, `GPRMC`, `GLGGA`…), o sigui que el que compta
-  // són les tres últimes lletres abans de la coma (docs/50).
+  // **Which sentence it is**: the two letters of the type go after the talker (`GNRMC`, `GPRMC`, `GLGGA`…), that is, what counts
+  // are the three last letters before the comma (docs/50).
   if (strlen(body) < 5) return false;
   char kind[4] = {0};
   kind[0] = body[2];
@@ -320,8 +320,8 @@ bool feed(State& state, char byte) {
     state.used = 0;
     return examined;
   }
-  // **Una frase que no cap és una frase que es llença sencera** i es compta, perquè una línia trencada que s'enganxa amb la següent és
-  // un segell que falla i una posició que no arriba mai sense que ningú sàpiga per què (docs/50).
+  // **A sentence that does not fit is a sentence that is thrown away whole** and is counted, because a broken line that sticks to the next one is
+  // a seal that fails and a position that never arrives without anyone knowing why (docs/50).
   if (state.used + 1 >= sizeof(state.line)) {
     state.used = 0;
     ++state.bad;

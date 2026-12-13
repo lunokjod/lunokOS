@@ -1,14 +1,14 @@
-// **La pantalla, desada com una foto** (0.192.59, l'amo: *«Una comanda per fer captura de la pantalla i escollir format de sortida (per
+// **The screen, saved as a picture** (0.192.59, the owner: *«A command to take a screenshot and choose the output format (for
 // defecte ics) "screenshoot /sd/capture.ics"»*).
 //
-// **Els píxels no passen per cap bloc**: la imatge la té el vidre i aquesta porta la llegeix **una fila a la vegada**
-// (`hal::ISurface::read_row`) i l'escriu mentre la llegeix, o sigui que una captura de la pàgina sencera no demana els
-// dos-cents seixanta kilobytes que faria una còpia (docs/50, docs/75).
+// **The pixels do not go through any block**: the glass has the image and this door reads it **one row at a time**
+// (`hal::ISurface::read_row`) and writes it while reading it, so a capture of the whole page does not ask for the
+// two hundred and sixty kilobytes a copy would take (docs/50, docs/75).
 //
-// **El format el diu l'extensió** i n'hi ha dos, que són els dos que aquest sistema sap escriure: **`ICS1`** —quatre bits per
-// píxel, el fitxer més barat que hi ha aquí i el que aquesta casa llegeix com qualsevol foto— i **`PNG`** de vuit bits de gris,
-// que és el que obre qualsevol programa. Un camí sense extensió és un `ICS1` i l'extensió s'hi afegeix; qualsevol altra cosa es
-// refusa amb el motiu i no s'endevina (docs/30, docs/46, docs/70).
+// **The extension says the format** and there are two, which are the two this system can write: **`ICS1`** —four bits per
+// pixel, the cheapest file there is here and the one this house reads as any other picture— and **`PNG`** at eight bits of grey,
+// which is what any program opens. A path with no extension is an `ICS1` and the extension is added; anything else is
+// refused with the reason and is not guessed (docs/30, docs/46, docs/70).
 #ifndef LUNOK_KERNEL_SCREENSHOT_H
 #define LUNOK_KERNEL_SCREENSHOT_H
 
@@ -17,10 +17,10 @@
 namespace kernel {
 namespace screenshot {
 
-// **Una captura del vidre a `path`**. `written` torna el camí de debò —amb l'extensió que s'hi ha posat— perquè la línia que una
-// persona llegeix digui el fitxer que hi ha i no el que es va demanar. Els dos textos són el motiu quan torna fals —un codi `E_*` i
-// una frase—, i una escriptura que falla a mig camí **esborra** el que ha deixat: un fitxer de dos megabytes a mitges és una foto
-// que ningú no pot obrir i que ningú no sap que és a mitges (docs/70, docs/75).
+// **A capture of the glass at `path`**. `written` returns the real path —with the extension that was added— so the line a
+// person reads says the file that is there and not the one that was asked for. The two texts are the reason when it returns false —an `E_*` code and
+// a sentence—, and a write that fails halfway **erases** what it left: a two-megabyte file half done is a picture
+// that nobody can open and nobody knows is half done (docs/70, docs/75).
 bool capture(const char* path, char* written, size_t cap, const char*& code, const char*& reason);
 
 }  // namespace screenshot

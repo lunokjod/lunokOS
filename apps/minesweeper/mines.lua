@@ -71,7 +71,7 @@ local kLongPx = 12
 
 -- ---------------------------------------------------------------- what two functions share
 
--- **Tot el que dues funcions comparteixen es declara aquí** and not next to the first one that wants it: a `local` declared
+-- **Everything two functions share is declared here** and not next to the first one that wants it: a `local` declared
 -- after a function is a **global** inside it, and this file learned it the way every Lua file does —a switch that came back
 -- off, a page that painted a nil— (docs/30, docs/45). It is one block and it is at the top on purpose.
 
@@ -131,7 +131,7 @@ local function load_state()
   if block == nil then return nil end
 
   local body = block:read(0, kStateBytes) or ''
-  -- **El text s'acaba a la primera marca de zero** (0.189.52): the block is a kilobyte and what is written is shorter, so
+  -- **The text ends at the first zero mark** (0.189.52): the block is a kilobyte and what is written is shorter, so
   -- what comes behind is the zero the block was made with, and a line with zeros behind it is not a value.
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
@@ -214,7 +214,7 @@ end
 
 local function mark(i) dirty[#dirty + 1] = i end
 
--- **Tot el que no és mina és obert** is the win, and a flag that is not on a mine does not count: a game that cannot be
+-- **Everything that is not a mine is open** is the win, and a flag that is not on a mine does not count: a game that cannot be
 -- finished because a flag is in the wrong cell is a game a person stops playing.
 local function checkWin()
   for i = 1, N * N do
@@ -242,7 +242,7 @@ local function openCell(i)
     open[i] = true
     mark(i)
     over = true
-    -- **I el camp sencer es veu quan es perd**: a board that says «boom» and hides where the mines were asks a person to
+    -- **And the whole field is seen when the game is lost**: a board that says «boom» and hides where the mines were asks a person to
     -- lose the same way twice.
     for j = 1, N * N do
       if mine[j] and not open[j] then
@@ -286,8 +286,8 @@ local function toggleFlag(i)
   return true
 end
 
--- **Tocar un número que ja és obert és obrir el que li falta** —the chord of every minesweeper— i només quan les banderes
--- del voltant són exactament el número: el que hi ha és el que la persona ja ha dit, i el que hi falta és el que vol obrir.
+-- **Tapping a number that is open already is opening what it is missing** —the chord of every minesweeper— and only when the flags
+-- around it are exactly the number: what is there is what the person has said already, and what is missing is what they want to open.
 local function chord(i)
   if over or not open[i] then return false end
 
@@ -334,7 +334,7 @@ local function save()
 
   local written, reason = fs.write(fs.data(FileName), table.concat(lines, '\n'))
   if written == nil then
-    -- **El codi i no la taula** (0.190.24): `fs.write` answers `nil, {code, message}` and a table printed on the glass
+    -- **The code and not the table** (0.190.24): `fs.write` answers `nil, {code, message}` and a table printed on the glass
     -- says nothing.
     local said = (type(reason) == 'table') and (reason.code or reason.message) or reason
     help = 'Could not save: ' .. tostring(said)
@@ -400,7 +400,7 @@ local function paintCell(i, mode)
     ui.frame(x, y, cell, cell, OpenEdge, mode)
 
     if mine[i] then
-      -- **La mina, dibuixada i no escrita**: a black square with four ticks, which at fifty pixels is a mine and not a
+      -- **The mine, drawn and not written**: a black square with four ticks, which at fifty pixels is a mine and not a
       -- blot. The same mark the paper's own minesweeper used (docs/45).
       ui.rect(cx - 7, cy - 7, 14, 14, 0, mode)
       ui.rect(cx - 1, cy - 13, 2, 4, 0, mode)
@@ -422,13 +422,13 @@ local function paintCell(i, mode)
     return
   end
 
-  -- **Una casella tancada és la que té relleu**: light grey with a darker frame, and a flag on it when somebody says there
+  -- **A closed cell is the one with relief**: light grey with a darker frame, and a flag on it when somebody says there
   -- is a mine (docs/92).
   ui.rect(x, y, cell, cell, HiddenFill, mode)
   ui.frame(x, y, cell, cell, HiddenEdge, mode)
 
   if flag[i] then
-    -- **La bandera són cinc rectangles i cap dibuix**: the pole, the cloth in three steps and the foot, in the ink of the
+    -- **The flag is five rectangles and no drawing**: the pole, the cloth in three steps and the foot, in the ink of the
     -- page, which is what a person reads as «here» on a grey cell.
     ui.rect(cx - 2, cy - 11, 2, 22, 0, mode)
     ui.rect(cx, cy - 11, 10, 3, 0, mode)
@@ -508,9 +508,9 @@ local function measure(w, h)
   boardX = math.floor((w - boardW) / 2)
   boardY = Strip + math.max(0, math.floor((availH - boardW) / 2))
 
-  -- **El botó de la partida nova és una marca i no una paraula** (0.192.26, l'amo: *«Substitueix els botons de New i Pause per icones
-  -- corresponents»*): `reboot`, el cercle que torna a començar, en un quadrat de la mateixa alçada que els altres botons del sistema,
-  -- i el comptador de mines es queda amb la franja que la paraula es menjava (docs/30, docs/45).
+  -- **The button of the new game is a mark and not a word** (0.192.26, the owner: *«replace the buttons of New and Pause with the
+  -- corresponding icons»*): `reboot`, the circle that starts again, in a square of the same height as the other buttons of the system,
+  -- and the counter of mines keeps the strip the word used to eat (docs/30, docs/45).
   btnW = BtnH + 2
 
   btnX = boardX + boardW - btnW
@@ -560,8 +560,8 @@ local function measure(w, h)
     else
       the_flag_words:resize(room, flagH)
     end
-    -- **El fill d'un control es col·loca DINS del control** (docs/30): `place` d'un fill compta des del marc del pare, i
-    -- posar-hi la x de la pàgina el treia fora i el tallava —la paraula del commutador no es veia—.
+    -- **The child of a control is placed INSIDE the control** (docs/30): `place` of a child counts from the frame of the parent, and
+    -- giving it the x of the page took it outside and cut it —the word of the switch was not seen—.
     if the_flag_words ~= nil then the_flag_words:place(SwitchBox + 4, 0) end
   end
 
@@ -581,8 +581,8 @@ local function measure(w, h)
 
   if the_left ~= nil then the_left:place(Margin, 6) end
 
-  -- **La línia del peu té tota l'amplada de la pàgina i no la del tauler**: una frase que no hi cap es queda amb punts
-  -- suspensius, i el que aquesta línia diu és l'única cosa que explica el joc (docs/30).
+  -- **The line of the foot has the whole width of the page and not the board's**: a sentence that does not fit is left with
+  -- suspension dots, and what this line says is the only thing that explains the game (docs/30).
   local foot_w = w - 2 * Margin
   if the_foot == nil then
     the_foot = ui.label(foot_w, 30)
@@ -615,7 +615,7 @@ local function cellAt(x, y)
 end
 
 local function tapAt(x, y)
-  -- **Els dos controls es miren aquí i no al sistema** (they are `focusable = false`, so the finger arrives at this file and
+  -- **The two controls are looked at here and not in the system** (they are `focusable = false`, so the finger arrives at this file and
   -- not at them) and that is what leaves the centre of the dial to the system —the three presses that close an app—.
   if (x >= btnX) and (x < btnX + btnW) and (y >= btnY) and (y < btnY + BtnH) then
     newGame()
@@ -641,7 +641,7 @@ local function tapAt(x, y)
     return true
   end
 
-  -- **Tocar un número obert és obrir el que li falta**: the cell is open already and the tap means its neighbours.
+  -- **Tapping an open number is opening what it is missing**: the cell is open already and the tap means its neighbours.
   if open[i] then
     if chord(i) then save() end
     return true
@@ -667,16 +667,16 @@ end
 
 -- ---------------------------------------------------------------- the app
 
--- **Els tres tocs del vidre són d'aquest joc i no del sistema** (0.190.254, l'amo: *«Desactiva els 3 tocs sobre el Tetris, l'Snake
--- i qualsevol joc que no el tingui desactivat»*). Un joc llegeix cada toc, o sigui que el tercer no pot ser una ordre del sistema
--- que tanqui la partida al mig; el gest queda a la cua i aquest bucle el deixa caure, perquè només mira `tap` i `drag`. **I tornar
--- enrere no es perd**: les tres premsades de la tecla del mig són un altre camí i no les toca ningú, i quan l'app s'acaba el
--- sistema recupera els tres tocs sol (docs/30, docs/46).
+-- **The three taps of the glass belong to this game and not to the system** (0.190.254, the owner: *«disable the 3 taps on Tetris, Snake
+-- and any game that does not have them disabled»*). A game reads every tap, that is, the third cannot be a system order
+-- that closes the game in the middle; the gesture stays in the queue and this loop drops it, because it only looks at `tap` and `drag`. **And going
+-- back is not lost**: the three presses of the middle key are another road and nobody touches them, and when the app ends the
+-- system takes the three taps back by itself (docs/30, docs/46).
 if (touch.triple_tap_close ~= nil) then touch.triple_tap_close(false) end
 
 W, H = ui.caps().width, ui.caps().height
 
--- **La forma de la vista, abans de col·locar res** (docs/30): the switch is read here and the page is built with it, and a
+-- **The shape of the view, before placing anything** (docs/30): the switch is read here and the page is built with it, and a
 -- block of a shape this build does not know is thrown away.
 local shape = load_state()
 if (shape ~= nil) and (shape.flag ~= nil) then flagMode = (shape.flag == '1') end
@@ -695,7 +695,7 @@ if asked == 'keys' then
     cell, boardX, boardY, boardW, boardW, btnX, btnY, btnW, BtnH, flagX, flagY, flagW, flagH))
 end
 
--- **`full` és un camp acabat**: the mines every eighth cell —ten of them, which is the field of this game— and every safe
+-- **`full` is a finished field**: the mines every eighth cell —ten of them, which is the field of this game— and every safe
 -- cell opened, which is the win: a page to look at without playing a game, and the only way a test can see the numbers, the
 -- flags and the mines of a whole field (docs/45).
 if asked == 'full' then
@@ -724,7 +724,7 @@ while true do
     paintPage()
   end
 
-  -- **Els gestos es prenen i la cua es buida**: a gesture nobody takes is a queue that grows, and the finger of this page is
+  -- **The gestures are taken and the queue is emptied**: a gesture nobody takes is a queue that grows, and the finger of this page is
   -- a tap and a long press (docs/30).
   local gesture = touch.gesture()
   while gesture do
@@ -743,8 +743,8 @@ while true do
 
   paintDirty()
 
-  -- **El comptador, quan ha canviat**: the strip is a label and not a cell, o sigui que no el torna a pintar `paintDirty`
-  -- —i un comptador que no baixa quan es posa una bandera és una pàgina que diu una altra cosa que el camp—.
+  -- **The counter, when it has changed**: the strip is a label and not a cell, that is, `paintDirty` does not paint it again
+  -- —and a counter that does not go down when a flag is put is a page that says something other than the field—.
   if left ~= lastLeft then
     paintStrip()
     ui.present(kCellMode)
@@ -752,7 +752,7 @@ while true do
     lastLeft = left
   end
 
-  -- **I la línia del peu, quan diu una altra cosa**: one box and one pass, in the quality that cleans.
+  -- **And the line of the foot, when it says something else**: one box and one pass, in the quality that cleans.
   local foot = footerText()
   if foot ~= lastFooter then
     paintFooter()

@@ -65,10 +65,10 @@ uint32_t max() { return kMaxAlarms; }
 
 uint32_t count() { return g_count; }
 
-// **I només les que sonen** (0.189.154, l'amo: *«Veig l'icona d'alarma a la barra de sistema, està activa per algun motiu?»*):
+// **And only the ones that sound** (0.189.154, the owner: *«I see the alarm icon in the system bar, is it active for some reason?»*):
 // the queue of the system is not only the alarms of a person —`battery` arms a repeating alarm every ten minutes to take a
-// sample, and it is a `persist` one, o sigui que era a la cua sempre i la campana de la barra deia que hi havia una alarma posada
-// quan no n'hi havia cap—. The mark of the strip is for the alarms that will **come to the glass**: `raise_to_front` is what the
+// sample, and it is a `persist` one, so it was in the queue always and the bell of the bar said there was an alarm set
+// when there was none—. The mark of the strip is for the alarms that will **come to the screen**: `raise_to_front` is what the
 // app asked for when it wants to be opened, and an alarm of a person asks for it (the clock's daily one, the countdown) while
 // the housekeeping of an app does not (docs/30, docs/60).
 bool has_repeating() {
@@ -149,11 +149,11 @@ bool cancel(const char* app, uint32_t id) {
   return false;
 }
 
-// **Les alarmes d'una app que marxa** (0.189.157, l'amo: *«i que passa amb les alarmes que ha deixat l'app al sistema si es
+// **The alarms of an app that leaves** (0.189.157, the owner: *«and what happens to the alarms that the app has left in the system if
 // desinstala?»*): a deleted app's alarms are no longer anybody's —the queue is ordered and only the nearest is armed, o sigui
-// que una alarma d'una app que ja no hi és **despertava la placa** per a res i el sistema la descartava amb una línia al
-// registre—. El que les ha de treure és qui esborra l'app (`apps::remove`) i no l'execució, perquè una alarma que es queda
-// és una alarma que encara farà sonar el xip del rellotge (docs/30, docs/40, docs/60).
+// that an alarm of an app that is no longer there **woke the board** for nothing and the system threw it away with a line in the
+// log—. What has to take them out is whoever erases the app (`apps::remove`) and not the run, because an alarm that stays
+// is an alarm that will still make the clock chip sound (docs/30, docs/40, docs/60).
 uint32_t remove_of(const char* app) {
   if (app == nullptr || app[0] == '\0') return 0;
   uint32_t gone = 0;
@@ -196,9 +196,9 @@ int64_t next_due_mono_ms() {
   return g_entries[0].on_mono_ms;
 }
 
-// **La que pot despertar la placa i no la que toca abans** (0.192.60): la llista va ordenada per hora, o sigui que la primera
-// que no és un `tick` és la resposta. Amb la cua plena de ticks i res més, no hi ha cap hora a la qual despertar-se —el que ha
-// de fer la placa és dormir fins que la mà la toqui— i això és el que diu el -1 (docs/30, docs/60).
+// **The one that can wake the board and not the one that falls due first** (0.192.60): the list is sorted by time, so the first
+// one that is not a `tick` is the answer. With the queue full of ticks and nothing else, there is no time to wake up at —what the
+// board has to do is sleep until the hand touches it— and that is what the -1 says (docs/30, docs/60).
 int64_t next_wake_mono_ms() {
   for (uint32_t i = 0; i < g_count; ++i) {
     if (!g_entries[i].awake_only) return g_entries[i].on_mono_ms;
@@ -222,15 +222,15 @@ bool take_due(int64_t now_mono_ms, Entry& out) {
       next += out.repeat_ms;
       ++missed;
     }
-    // **Un tick no compta les que ha perdut** (0.192.60): si la placa ha dormit mitja hora, no ha perdut res —el tick no era
-    // per a ningú— i dir-ho a l'app la faria tornar a passar per les mostres que no va prendre mai (docs/30, docs/60).
+    // **A tick does not count the ones it has missed** (0.192.60): if the board has slept half an hour, it has missed nothing —the tick was
+    // for nobody— and telling the app would make it go back over the samples it never took (docs/30, docs/60).
     out.missed = out.awake_only ? 0 : missed;
     Entry again = out;
     again.on_mono_ms = next;
     insert_at(insertion_point(again.on_mono_ms), again);
   }
-  // **I el que no es desa no fa escriure la flash** (0.192.60): la revisió és el que diu a `save_alarms` que la cua ha canviat,
-  // i un tick que es torna a posar cada minut no ha canviat res que s'hagi de recordar (docs/60).
+  // **And what is not saved does not make the flash write** (0.192.60): the revision is what tells `save_alarms` that the queue has changed,
+  // and a tick that is put back every minute has changed nothing that has to be remembered (docs/60).
   if (!out.awake_only) ++g_revision;
   return true;
 }
@@ -243,7 +243,7 @@ size_t describe(uint32_t index, int64_t mono_now_ms, int64_t epoch_now_ms, int32
   buf[0] = '\0';
   const Entry& entry = g_entries[index];
 
-  // **Quant li falta, i quan serà a l'hora de la persona**: the deadline is a monotonic one —it is what the board counts—
+  // **How long is left, and when it will be at the person's time**: the deadline is a monotonic one —it is what the board counts—
   // and a person reads an hour, so the epoch comes from the difference between the two clocks, with the offset the system
   // shows everywhere (docs/30, docs/60).
   char when[48] = {0};

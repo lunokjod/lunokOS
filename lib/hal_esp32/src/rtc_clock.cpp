@@ -24,7 +24,7 @@ void RtcClock::take_hour() {
   if (chip_ == nullptr || !chip_->read_epoch_ms(kept, &lost)) {
     // No chip, no answer, or a cell that died: the board keeps counting with what the SoC
     // has, and the source says that instead of promising a chip that is not there.
-    // **I el motiu es queda dit** (0.190.153): una pila que s'ha de canviar no és un cable que s'ha de mirar (docs/30).
+    // **And the reason is left said** (0.190.153): a cell that has to be changed is not a cable that has to be looked at (docs/30).
     chip_state_ = (chip_ == nullptr) ? "none" : (lost ? "lost" : "silent");
     source_ = (inner_->epoch_ms() > 0) ? "soc" : "none";
     return;

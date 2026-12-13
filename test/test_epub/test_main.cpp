@@ -40,6 +40,10 @@ struct Reading {
   epub::Token::Cell cell[kMax];
   bool header[kMax];
   bool inset[kMax];
+  char klass[kMax][24];
+  bool closing[kMax];
+  int16_t want_w[kMax];
+  int16_t want_h[kMax];
   int32_t count;
 };
 
@@ -72,10 +76,15 @@ void read_all(const char* chapter, Reading& out, int32_t from = 0) {
     out.cell[i] = token.cell;
     out.header[i] = token.header;
     out.inset[i] = token.inset;
+    out.closing[i] = token.closing;
+    out.want_w[i] = token.want_w;
+    out.want_h[i] = token.want_h;
 
     out.text[i][0] = 0;
     out.block[i][0] = 0;
     out.href[i][0] = 0;
+    out.klass[i][0] = 0;
+    if (token.klass != nullptr) copy_into(out.klass[i], sizeof(out.klass[i]), token.klass, token.klass_len);
     if (token.text != nullptr) copy_into(out.text[i], sizeof(out.text[i]), token.text, token.text_len);
     if (token.block != nullptr) copy_into(out.block[i], sizeof(out.block[i]), token.block, token.block_len);
     if (token.href != nullptr) copy_into(out.href[i], sizeof(out.href[i]), token.href, token.href_len);
@@ -113,9 +122,9 @@ static void test_a_paragraph_becomes_words_with_their_byte() {
   TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strlen(chapter)), reader.position());
 }
 
-// **Un nom de lloc és un senyal propi, amb el seu byte** (1.1.48, docs/46 C14): a `<p id="cap3">` i un `<a name="nota7">` són
-// l'àncora que un índex, una nota al peu i un enllaç intern necessiten, i el que han de dir és **el nom i el byte del `<`**, que
-// és on ha de començar la pàgina que hi salta. I el nom és el nom **sencer**: `data-valid="1"` no és un `id`, que és el parany
+// **The name of a place is a signal of its own, with its byte** (1.1.48, docs/46 C14): a `<p id="cap3">` and an `<a name="nota7">` are
+// the anchor that an index, a footnote and an internal link need, and what they have to say is **the name and the byte of the `<`**, which
+// is where the page that jumps there has to begin. And the name is the **whole** name: `data-valid="1"` is not an `id`, which is the trap
 // d'un llibre d'avui (docs/46, docs/70).
 static void test_a_name_of_a_place_is_a_token_with_its_byte() {
   Reading reading;
@@ -137,8 +146,8 @@ static void test_a_name_of_a_place_is_a_token_with_its_byte() {
   TEST_ASSERT_GREATER_THAN_INT32(0, at_the_name);
   TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(strlen("<p id=\"cap3\">Hola</p>")), at_the_name);
 
-  // **I `data-valid` no és cap `id`**: the four letters are the end of `valid` and the `=` comes after them, o sigui que la cerca
-  // del nom ha de començar on comença un atribut.
+  // **And `data-valid` is no `id`**: the four letters are the end of `valid` and the `=` comes after them, so the search
+  // for the name has to begin where an attribute begins.
   Reading other;
   read_all("<div data-valid=\"1\">Hola</div>", other);
   for (int32_t i = 0; i < other.count; ++i) {
@@ -148,6 +157,146 @@ static void test_a_name_of_a_place_is_a_token_with_its_byte() {
 
 // **Each block announces itself on its first word**: a title is not a paragraph, and a list item is not a
 // blockquote (docs/46, A2).
+// **The entities a book writes and that were left as a name** (1.1.82, docs/46 A2): a book of recipes writes
+// `&frac12;` and one of physics `&micro;`, and both are codes the face of this book carries —`0xBD` and `0xB5`— so what
+// this case looks at is that they are not printed as a name. **And the ones the face cannot paint** —a Greek letter— come out the same
+// way as any other code that does not fit: a `?` and not `&alpha;`, because a name is worse than a mark (docs/46, A2).
+static void test_the_entities_a_book_writes_are_not_printed_as_names(void) {
+  Reading reading;
+  read_all("<p>&frac12; &micro; &sup2; &iexcl; &thorn; &percnt; &lpar;x&rpar; &hellip; &rsquo;</p>", reading);
+
+  TEST_ASSERT_EQUAL_STRING_LEN("\xBD", reading.text[0], reading.text_len[0]);
+  TEST_ASSERT_EQUAL_STRING_LEN("\xB5", reading.text[1], reading.text_len[1]);
+  TEST_ASSERT_EQUAL_STRING_LEN("\xB2", reading.text[2], reading.text_len[2]);
+  TEST_ASSERT_EQUAL_STRING_LEN("\xA1", reading.text[3], reading.text_len[3]);
+  TEST_ASSERT_EQUAL_STRING_LEN("\xFE", reading.text[4], reading.text_len[4]);
+  TEST_ASSERT_EQUAL_STRING_LEN("%", reading.text[5], reading.text_len[5]);
+  // **And a bracket written with its name is a real bracket**, so `&lpar;x&rpar;` is one word and not a name
+  // with an `x` in the middle (docs/46, A2).
+  TEST_ASSERT_EQUAL_STRING_LEN("(x)", reading.text[6], reading.text_len[6]);
+  TEST_ASSERT_EQUAL_STRING_LEN(".", reading.text[7], reading.text_len[7]);
+  TEST_ASSERT_EQUAL_STRING_LEN("'", reading.text[8], reading.text_len[8]);
+
+  // **A Greek letter is what the face does not have**: one mark and not a name, so no `&` is left on the page.
+  Reading greek;
+  read_all("<p>&alpha;&beta;</p>", greek);
+  TEST_ASSERT_EQUAL_INT32(1, greek.count);
+  TEST_ASSERT_EQUAL_STRING_LEN("??", greek.text[0], greek.text_len[0]);
+}
+
+// **A chapter that is not UTF-8 says so** (1.1.82, docs/46 A2): a book labelled as UTF-8 and written in Latin-1 is what a book of
+// the nineties is, and the reader reads it as Latin-1 —what it cannot do is paint rubbish and say nothing—. What the case looks at is
+// that the reader says so, because it is what the page can show when somebody asks why the text comes out strange.
+static void test_a_chapter_that_is_not_utf8_says_so(void) {
+  const char* latin1 = "<p>caf\xE9</p>";
+  epub::Tokens one(latin1, static_cast<int32_t>(strlen(latin1)));
+  epub::Token token;
+  while (one.next(token)) {
+  }
+  TEST_ASSERT_TRUE_MESSAGE(one.not_utf8(), "a byte that is not UTF-8 is a chapter written in Latin-1");
+
+  // **And a chapter that is one** does not say so, and the accented `e` of the file is painted all the same.
+  const char* utf8 = "<p>caf\xC3\xA9</p>";
+  epub::Tokens two(utf8, static_cast<int32_t>(strlen(utf8)));
+  bool saw_the_letter = false;
+  while (two.next(token)) {
+    if (token.kind == epub::Token::kWord && token.text_len == 4 && token.text[3] == '\xE9') saw_the_letter = true;
+  }
+  TEST_ASSERT_TRUE(saw_the_letter);
+  TEST_ASSERT_FALSE(two.not_utf8());
+}
+
+// **A page of rubbish says so in one sentence** (1.1.82, docs/46 C23): a chapter that is neither UTF-8 nor Latin-1 —a file that is
+// UTF-16, a stretch of a binary— has bytes that neither of the two encodings uses for a letter, i el lector ho pregunta per
+// leave a sentence on the screen instead of signs. What is **not** rubbish is a book of the nineties: Latin-1 and the quotes of
+// Windows-1252 (`0x91`–`0x97`) are text and the engine reads them.
+static void test_a_page_of_signs_is_told_apart_from_a_book_of_the_nineties(void) {
+  // **A UTF-16 file is half a zero** and `strlen` does not walk it: what counts is the piece that has been read.
+  static const char utf16[] = "<\0p\0>\0h\0i\0<\0/\0p\0>\0";
+  TEST_ASSERT_TRUE_MESSAGE(epub::looks_like_junk(utf16, static_cast<int32_t>(sizeof(utf16) - 1)),
+                           "a UTF-16 chapter is half zeros");
+
+  const char* binary = "\x01\x02\x03\x7F\x0E\x0F\x10\x11";
+  TEST_ASSERT_TRUE(epub::looks_like_junk(binary, static_cast<int32_t>(strlen(binary))));
+
+  // **The literals are broken** because after a `\xE9` there cannot come a letter from `a` to `f`: the compiler eats it
+  // as one more piece of the number and the case would try a string that is not the one written.
+  const char* latin1 = "<p>caf\xE9" " amb \x91" "cometes\x92" " i un \x97" "gui\xF3" "</p>";
+  TEST_ASSERT_FALSE_MESSAGE(epub::looks_like_junk(latin1, static_cast<int32_t>(strlen(latin1))),
+                            "Latin-1 and cp1252 are text, and a book of the nineties reads right");
+
+  const char* utf8 = "<p>caf\xC3\xA9" " amb \xC2\xAB" "cometes\xC2\xBB" " i un \xE2\x80\x94" "gui\xC3\xB3" "</p>";
+  TEST_ASSERT_FALSE(epub::looks_like_junk(utf8, static_cast<int32_t>(strlen(utf8))));
+  TEST_ASSERT_FALSE(epub::looks_like_junk(nullptr, 10));
+}
+
+// **A door is a piece of words with a destination** (1.1.82, docs/46 C22): `<a href="#nota7">` does not paint anything and is not
+// a block: what a page needs to know is where the range of words begins and where it ends, so the reader gives a card
+// on opening, the words in the middle, and another one on closing. An `<a name="x">` is no door —it is a name, and it already comes out as an anchor—.
+static void test_a_link_opens_and_closes_with_its_href(void) {
+  Reading reading;
+  read_all("<p>see <a href=\"#nota7\">this one</a> now</p>", reading);
+
+  // **The outer word opens the paragraph and that is it**, and the door comes behind it.
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Token::kWord), static_cast<int>(reading.kind[0]));
+  TEST_ASSERT_EQUAL_STRING_LEN("see", reading.text[0], reading.text_len[0]);
+  // **The door that opens** carries its `href` and the byte of its `<`.
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Token::kLink), static_cast<int>(reading.kind[1]));
+  TEST_ASSERT_FALSE(reading.closing[1]);
+  TEST_ASSERT_EQUAL_STRING("#nota7", reading.href[1]);
+  TEST_ASSERT_EQUAL_INT32(7, reading.at[1]);
+  // **The two words in the middle are the ones inside**, and none of them opens a block.
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Token::kWord), static_cast<int>(reading.kind[2]));
+  TEST_ASSERT_EQUAL_STRING_LEN("this", reading.text[2], reading.text_len[2]);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Token::kWord), static_cast<int>(reading.kind[3]));
+  TEST_ASSERT_EQUAL_STRING_LEN("one", reading.text[3], reading.text_len[3]);
+  // **And the one that closes it** carries no destination.
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Token::kLink), static_cast<int>(reading.kind[4]));
+  TEST_ASSERT_TRUE(reading.closing[4]);
+  TEST_ASSERT_EQUAL_STRING("", reading.href[4]);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Token::kWord), static_cast<int>(reading.kind[5]));
+  TEST_ASSERT_EQUAL_STRING_LEN("now", reading.text[5], reading.text_len[5]);
+
+  // **A name opens no door**: `<a name="cap3">` already comes out as an anchor and that is it (docs/46, C14).
+  Reading named;
+  read_all("<a name=\"cap3\"></a><p>text</p>", named);
+  for (int32_t i = 0; i < named.count; ++i) {
+    TEST_ASSERT_NOT_EQUAL_MESSAGE(static_cast<int>(epub::Token::kLink), static_cast<int>(named.kind[i]),
+                                  "a name is not a door");
+  }
+}
+
+// **The class of the block, which is half a rule of the stylesheet** (1.1.82, docs/46 C23): `p class="para"` is what a book's
+// stylesheet selects on, and what the page needs is the class of the block that opens the word and of no other one.
+static void test_the_class_of_a_block_comes_with_it(void) {
+  Reading reading;
+  read_all("<p class=\"para first\">one two</p>", reading);
+
+  TEST_ASSERT_EQUAL_INT32(2, reading.count);
+  TEST_ASSERT_EQUAL_STRING("para first", reading.klass[0]);
+  // The second word is in the same paragraph and does not open it, so it does not give the class back.
+  TEST_ASSERT_EQUAL_STRING("", reading.klass[1]);
+}
+
+// **The size the book asks for a photo** (1.1.82, docs/46 A3): a chapter mark written as a hundred and twenty pixels
+// is that and not half a page, and what does not say it leaves the size of the file.
+static void test_a_picture_keeps_the_size_the_book_asks_for(void) {
+  Reading reading;
+  read_all("<p><img src=\"img/mark.png\" width=\"120\" height='40' /></p>", reading);
+
+  TEST_ASSERT_EQUAL_INT32(1, reading.count);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(epub::Token::kPicture), static_cast<int>(reading.kind[0]));
+  TEST_ASSERT_EQUAL_STRING("img/mark.png", reading.href[0]);
+  TEST_ASSERT_EQUAL_INT16(120, reading.want_w[0]);
+  TEST_ASSERT_EQUAL_INT16(40, reading.want_h[0]);
+
+  // **And a photo that does not say its size has none**, which is what makes it be measured from the file.
+  Reading plain;
+  read_all("<img src=\"a.png\" />", plain);
+  TEST_ASSERT_EQUAL_INT16(0, plain.want_w[0]);
+  TEST_ASSERT_EQUAL_INT16(0, plain.want_h[0]);
+}
+
 static void test_the_block_is_the_one_that_opens_the_word() {
   Reading reading;
   read_all("<h1>Titol</h1><blockquote><p>Dit</p></blockquote><ul><li>Un</li></ul>", reading);
@@ -285,7 +434,7 @@ static void test_a_line_end_and_a_rule_are_tokens_of_their_own() {
   TEST_ASSERT_EQUAL_STRING("p", reading.block[7]);
 }
 
-// **El byte d'un salt és el seu `<`** (0.200.17): `at` is what a page ends at when a rule does not fit, and the byte
+// **The byte of a jump is its `<`** (0.200.17): `at` is what a page ends at when a rule does not fit, and the byte
 // after the tag is a rule that is never painted again. A newline of a `<pre>` is the byte of the newline itself.
 static void test_a_break_knows_the_byte_of_its_own_tag() {
   const char* doc = "aa<hr>bb<br>cc<pre>dd\nee</pre>";
@@ -474,6 +623,12 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_paragraph_becomes_words_with_their_byte);
   RUN_TEST(test_a_name_of_a_place_is_a_token_with_its_byte);
   RUN_TEST(test_the_block_is_the_one_that_opens_the_word);
+  RUN_TEST(test_the_entities_a_book_writes_are_not_printed_as_names);
+  RUN_TEST(test_a_chapter_that_is_not_utf8_says_so);
+  RUN_TEST(test_a_page_of_signs_is_told_apart_from_a_book_of_the_nineties);
+  RUN_TEST(test_a_link_opens_and_closes_with_its_href);
+  RUN_TEST(test_the_class_of_a_block_comes_with_it);
+  RUN_TEST(test_a_picture_keeps_the_size_the_book_asks_for);
   RUN_TEST(test_the_entities_become_the_letters_of_latin1);
   RUN_TEST(test_the_utf8_of_the_file_becomes_one_byte);
   RUN_TEST(test_script_style_head_and_comments_are_skipped_whole);

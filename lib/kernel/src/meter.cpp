@@ -89,14 +89,14 @@ bool available(uint8_t id) {
       return caps.has(hal::kCapImu);
     case kEnvRead:
       return caps.has(hal::kCapEnv);
-    // **Les tres files de l'escolta, només on hi ha el xip**: una placa sense LoRa no ha d'ensenyar `lora.listen` amb un zero,
-    // que és una pregunta que aquella placa no pot respondre (docs/50).
+    // **The three rows of listening, only where the chip is**: a board without LoRa must not show `lora.listen` with a zero,
+    // which is a question that board cannot answer (docs/50).
     case kLoraListen:
     case kLoraSniff:
     case kLoraPoll:
       return caps.has(hal::kCapLora);
-    // **El cel només hi és a la placa que el mira** (0.192.63): les dues files del receptor surten al `stats` d'una T5S3 i no a les
-    // altres, com les de la ràdio (docs/30, docs/50).
+    // **The sky only exists on the board that looks at it** (0.192.63): the two rows of the receiver come out in the `stats` of a T5S3 and not in the
+    // others, like the ones of the radio (docs/30, docs/50).
     case kGpsOn:
     case kGpsPoll:
       return caps.has(hal::kCapGps);
@@ -105,8 +105,8 @@ bool available(uint8_t id) {
       return caps.has(hal::kCapWifi);
     case kNetHttp:
       return caps.has(hal::kCapHttp);
-    // **El ràdio només té les files del que pot fer**: un ATOM sense el Bluetooth al build no ha d'ensenyar `radio.up` amb un zero,
-    // i una placa sense el rol central no ha d'ensenyar l'exploració (docs/50).
+    // **The radio only has the rows of what it can do**: an ATOM without Bluetooth in the build must not show `radio.up` with a zero,
+    // and a board without the central role must not show scanning (docs/50).
     case kRadioUp:
     case kRadioTap: {
       hal::IBluetooth* radio = hal::platform().bluetooth();
@@ -293,12 +293,12 @@ size_t human_us(char* out, size_t cap, uint64_t us) {
                                       static_cast<unsigned long>((seconds % 3600ULL) / 60ULL)));
 }
 
-// **La taula de `stats` també es llegeix** (0.190.238, l'amo: *«O stats.»*): el cap de la taula en negreta, el nom de cada comptador en el
-// cian del sistema, els guions i les unitats en el gris del mig del vidre, i els números com eren —un número alineat és el que fa que una
+// **The `stats` table is read too** (0.190.238, the owner: *«O stats.»*): the head of the table in bold, the name of each counter in the
+// system cyan, the dashes and the units in the middle grey of the glass, and the numbers as they were —an aligned number is what makes a
 // taula es pugui mirar de dalt a baix (docs/30).
 //
-// **I aquesta taula no passa pel shell**: l'escriu `meter` directament a la consola, o sigui que el filtre del `ansi off` s'ha de fer aquí
-// o els codis arribarien a un monitor que no els entén. És el mateix filtre (`shell::filter_ansi`) i la mateixa decisió (`shell::ansi_on`),
+// **And this table does not go through the shell**: `meter` writes it straight to the console, so the `ansi off` filter has to be done here
+// or the codes would reach a monitor that does not understand them. It is the same filter (`shell::filter_ansi`) and the same decision (`shell::ansi_on`),
 // no una segona regla (docs/30, docs/85).
 void say(pal::IConsole* console, const char* text, size_t len) {
   if (shell::ansi_on()) {
@@ -347,10 +347,10 @@ void dump() {
     human_us(shortest, sizeof(shortest), entry.min_us);
     human_us(longest, sizeof(longest), entry.max_us);
     human_us(last, sizeof(last), static_cast<uint64_t>(entry.last_ms) * 1000ULL);
-    // **Els números, amb el color que diu què són** (0.190.240, l'amo: *«a stats molaría els valors alts i baixos en colors diferents, les
-    // mitjanes en blanc etc...»*): les crides en gris —són quantes, no quant costen—, el total i la mitjana en el blanc de sempre, **el
-    // més curt en verd i el més llarg en ambre**. No és un semàfor inventat: el verd és el que una casa vol veure i l'ambre el que ha de
-    // mirar, i és el mateix parell que el registre fa servir per a un nivell (docs/30, docs/95).
+    // **The numbers, in the colour that says what they are** (0.190.240, the owner: *«in stats I would like the high and low values in different colours, the
+    // means in white etc...»*): the calls in grey —they are how many, not how much they cost—, the total and the mean in the usual white, **the
+    // shortest in green and the longest in amber**. It is not an invented traffic light: green is what a house wants to see and amber what it has to
+    // watch, and it is the same pair the log uses for a level (docs/30, docs/95).
     used = snprintf(line, sizeof(line),
                     "%s%-14s%s %s%6lu%s %10s %10s %s%10s%s %s%10s%s %10s\r\n", shell::kStyleHead, kNames[i], shell::kStyleOn,
                     shell::kStyleQuiet, static_cast<unsigned long>(entry.calls), shell::kStyleOn, total, mean, shell::kStyleYes,
@@ -391,7 +391,7 @@ void dump() {
   human_us(own_time, sizeof(own_time), own_us);
   human_us(door_time, sizeof(door_time), doors);
   const uint64_t share = (up_us > 0) ? (doors * 1000ULL / up_us) : 0;
-  // **Què ha despertat les voltes i què ha preguntat el vidre** (0.189.85): the two counts on the same line, because a turn
+  // **What has woken the turns and what the glass has asked** (0.189.85): the two counts on the same line, because a turn
   // that cost eighteen milliseconds is only a number until somebody can see whether it came from an event or from a wait that
   // ran out, and whether the glass answered frames or was asked for nothing (docs/95).
   uint32_t with_event = 0;
@@ -418,7 +418,7 @@ void dump() {
   say(console, line, static_cast<size_t>(used));
 }
 
-// **La taula, per a una pàgina** (0.189.108, l'amo: *«si pot ser agafa de les estadístiques els tempos de les apps lua»*): the
+// **The table, for a page** (0.189.108, the owner: *«if possible take the timings of the lua apps from the statistics»*): the
 // three questions `sys.stats()` asks of this file and nothing else —how many meters there are, the word of one and the two
 // numbers of one— so a page says the mean of a turn instead of parsing the text of `stats` (docs/30, docs/75, docs/95).
 uint8_t stats_count() { return static_cast<uint8_t>(kCount); }
@@ -432,9 +432,9 @@ bool stats_read(uint8_t id, uint32_t* calls, uint64_t* us) {
   return true;
 }
 
-// **Les tres columnes que faltaven** (0.192.36): the same entry, read whole. A page of statistics shows the shortest and the longest
-// call because a mean that hides a hiccup of four hundred milliseconds is a mean that lies, i el moment de l'última diu si aquell
-// aparell encara es fa servir (docs/30, docs/95).
+// **The three columns that were missing** (0.192.36): the same entry, read whole. A page of statistics shows the shortest and the longest
+// call because a mean that hides a hiccup of four hundred milliseconds is a mean that lies, and the moment of the last one says whether that
+// device is still used (docs/30, docs/95).
 bool stats_read_full(uint8_t id, uint32_t* calls, uint64_t* us, uint32_t* min_us, uint32_t* max_us, uint32_t* last_ms) {
   if (id >= kCount) return false;
   if (calls != nullptr) *calls = g_entries[id].calls;

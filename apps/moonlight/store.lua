@@ -1,10 +1,10 @@
 --[[
-Moonlight Installer :: store.lua — **el costat del dipòsit** (0.200.0).
+Moonlight Installer :: store.lua — **the repository side** (0.200.0).
 
 The shop has two sides and this is the one that speaks to github.com: the list of apps of
 `lunokjod/lunokOS/apps`, the `manifest.json` of each one, the icon each manifest names, and the files an install
-downloads. **It repeats what the `repo` command does** —l'amo: *«Mira la comanda "repo", hem de fer les mateixes
-funcions»*— with the doors an app has: `http.download` for the pages that are big and `http.get` for the small ones,
+downloads. **It repeats what the `repo` command does** —the owner: *«Look at the "repo" command, we have to do the same
+functions»*— with the doors an app has: `http.download` for the pages that are big and `http.get` for the small ones,
 `fs` for its own ground, and the same order of steps: the listing is a download, every file of an app is a download,
 and an app is in place only when the last of its files is (docs/30, docs/40, docs/70).
 
@@ -21,15 +21,15 @@ M.owner = 'lunokjod/lunokOS'
 M.branch = 'main'
 M.timeout = 20000
 
--- **Les tres carpetes del cau, totes dins del racó de l'app**: l'índex (una línia per app, el que la llista vol
--- sense obrir res), els manifests sencers (el que la pàgina de detalls vol) i les icones. Res del que es baixa es torna
--- a baixar mentre el cau hi sigui; el `Refresh` el buida i el torna a omplir.
+-- **The three folders of the cache, all inside the app's corner**: the index (one line per app, what the list wants
+-- without opening anything), the whole manifests (what the details page wants) and the icons. Nothing that is downloaded is
+-- downloaded again while the cache is there; the `Refresh` empties it and fills it again.
 function M.index_path() return fs.data('repo/index.txt') end
 function M.list_path() return fs.data('repo/listing.json') end
 function M.manifest_path(id) return fs.data('repo/m/' .. id .. '.json') end
 function M.icon_path(id) return fs.data('repo/i/' .. id .. '.png') end
 --[[
-**ON VIUEN LES APPS DE DEBÒ** (0.200.0, i va caldre veure-ho al vidre): the `/apps` of the tree is a **door** and not a
+**WHERE THE APPS REALLY LIVE** (0.200.0, and it had to be seen on the glass): the `/apps` of the tree is a **door** and not a
 folder —`vfs::resolve` answers a name of it with the disk that already has that name, the flash first and the card after—, so
 a folder that does not exist yet is a name nobody answers: `http.download` into `/apps/.moonlight/…` settles with
 `E_UNAVAIL`, which is exactly what the log said (`a file of the app did not come: banner.lua (E_UNAVAIL)`).
@@ -53,14 +53,14 @@ local function apps_root()
   for _, one in ipairs(order) do
     if fs.stat(one) ~= nil then return one end
   end
-  return '/apps'      -- una placa que no diu res es queda amb la porta i el que hi hagi
+  return '/apps'      -- a board that says nothing keeps the door and whatever is there
 end
 
 function M.apps_root() return apps_root() end
 function M.work_path(id) return apps_root() .. '/.moonlight/' .. id end
 
--- El racó de l'app ja hi és (`fs.data()`), però les tres carpetes del cau no, i una escriptura en una carpeta que no hi
--- és no es fa (docs/70). Es demanen totes tres cada cop: repetir-ho val menys que endevinar quina falta.
+-- The corner of the app is already there (`fs.data()`), but the three folders of the cache are not, and a write into a folder
+-- that is not there is not done (docs/70). All three are asked for every time: repeating it costs less than guessing which is missing.
 function M.make_room()
   fs.mkdir(fs.data('repo'))
   fs.mkdir(fs.data('repo/m'))
@@ -72,18 +72,18 @@ function M.list_url()
   return string.format('https://api.github.com/repos/%s/contents/apps?ref=%s', M.owner, M.branch)
 end
 
--- **L'index del diposit, que es una descarrega i no quaranta** (1.0.6): el listing de l'API dona els noms de les carpetes i prou, o
--- sigui que saber si una app del diposit corre en aquesta placa demanaria quaranta manifests. El diposit publica `apps/index.txt`
--- —una linia per app amb les plaques, el maquinari i les taules—, i amb aixo la botiga pot triar abans de baixar res (docs/40, docs/41).
+-- **The index of the repository, which is one download and not forty** (1.0.6): the listing of the API gives the names of the folders and
+-- nothing more, so knowing whether an app runs on this board would ask for forty manifests. The repository publishes `apps/index.txt`
+-- —one line per app with the boards, the hardware and the tables—, and with that the shop can choose before downloading anything (docs/40, docs/41).
 function M.index_url()
   return string.format('https://raw.githubusercontent.com/%s/%s/apps/index.txt', M.owner, M.branch)
 end
 
 function M.index_path() return fs.data('repo/index.txt') end
 
--- **L'index, llegit i jutjat pel sistema**: `apps.judge_fields` es la mateixa pregunta que el nucli fa per una app del disc, o sigui
--- que la llista i la fitxa no poden dir coses diferents. El que torna és `id -> true` per a les que corren aqui, i les que no hi
--- corren no hi son —que es el que vol dir cribar— (docs/30, docs/40, docs/41).
+-- **The index, read and judged by the system**: `apps.judge_fields` is the same question the kernel asks for an app on the disk, so
+-- the list and the card cannot say different things. What it returns is `id -> true` for the ones that run here, and the ones that do not
+-- run are not there —which is what sifting means— (docs/30, docs/40, docs/41).
 function M.compatible(say)
   if apps == nil or apps.judge_fields == nil then return nil end
   M.make_room()
@@ -127,12 +127,12 @@ local function api_app(id, inside)
   return string.format('https://api.github.com/repos/%s/contents/apps/%s/%s?ref=%s', M.owner, id, inside, M.branch)
 end
 
--- ---------------------------------------------------------------- les versions
+-- ---------------------------------------------------------------- the versions
 
 --[[
-**DUES VERSIONS ES COMPAREN NÚMERO A NÚMERO I NO COM A CADENES** (0.200.0): `"1.10.0"` és més nova que `"1.9.0"` i una
-comparació de textos diria el contrari. El que no és un número compta com un zero, i el que sobra mana si tot el que hi ha
-abans és igual (`1.2` i `1.2.0` són la mateixa, i `1.2.1` és més nova que les dues).
+**TWO VERSIONS ARE COMPARED NUMBER BY NUMBER AND NOT AS STRINGS** (0.200.0): `"1.10.0"` is newer than `"1.9.0"` and a
+comparison of texts would say the opposite. What is not a number counts as a zero, and what is left over wins if all that is
+before it is equal (`1.2` and `1.2.0` are the same, and `1.2.1` is newer than both).
 ]]
 function M.compare(a, b)
   local left, right = tostring(a or ''), tostring(b or '')
@@ -154,10 +154,10 @@ function M.compare(a, b)
   return 0
 end
 
--- ---------------------------------------------------------------- el text del dipòsit
+-- ---------------------------------------------------------------- the text of the repository
 
 --[[
-**UN MANIFEST ÉS UTF-8 I LA CARA DEL SISTEMA ÉS LATIN-1** (0.200.0, i es va veure al vidre): the card of `about` said
+**A MANIFEST IS UTF-8 AND THE FACE OF THE SYSTEM IS LATIN-1** (0.200.0, and it was seen on the glass): the card of `about` said
 `Back â€”or a pinch, or three pressesâ€”` because the manifest's description is the JSON `\u2014` —an em dash in three
 UTF-8 bytes— and the face draws bytes. So the store folds what it can back to Latin-1 (`C2`/`C3` plus one byte is one
 Latin-1 byte: `·` is `C2 B7` in UTF-8 and `B7` on the glass), turns the punctuation a manifest really uses into ASCII,
@@ -184,10 +184,10 @@ function M.plain(text)
   return said
 end
 
--- ---------------------------------------------------------------- l'índex del cau
+-- ---------------------------------------------------------------- the index of the cache
 
--- Una línia per app i un tabulador entre els quatre camps: `id`, `version`, `icon` i `title`. El títol es neteja de
--- tabuladors i de salts perquè una línia és una app (docs/70).
+-- One line per app and a tab between the four fields: `id`, `version`, `icon` and `title`. The title is cleaned of
+-- tabs and of line breaks because one line is one app (docs/70).
 local function clean(text)
   local said = tostring(text or ''):gsub('[\t\r\n]', ' ')
   return said
@@ -216,8 +216,8 @@ function M.save_index(rows)
   return fs.write(M.index_path(), table.concat(lines, '\n') .. '\n') ~= nil
 end
 
--- **El manifest sencer també es desa**: la pàgina de detalls vol la descripció i les plaques, i tornar-lo a demanar per
--- ensenyar una fitxa seria una descàrrega per cada toc (docs/70).
+-- **The whole manifest is kept too**: the details page wants the description and the boards, and asking for it again to
+-- show a card would be one download for every touch (docs/70).
 function M.cached_manifest(id)
   local text = fs.read(M.manifest_path(id))
   if type(text) ~= 'string' then return nil end
@@ -238,10 +238,10 @@ function M.forget_all()
   return true
 end
 
--- ---------------------------------------------------------------- el llistat
+-- ---------------------------------------------------------------- the listing
 
 --[[
-**LA LLISTA DE CARPETES, SENSE TENIR-LA A LA MEMÒRIA** (0.200.0): the answer of the contents API is thirty-one
+**THE LIST OF FOLDERS, WITHOUT KEEPING IT IN MEMORY** (0.200.0): the answer of the contents API is thirty-one
 kilobytes for forty apps, and a Lua string of thirty-one kilobytes next to the table of it is memory this board counts.
 So the page goes to a file (`http.download` writes it as it arrives, docs/75) and the names are **scanned in pieces**: the
 path of a folder is `"path": "apps/<id>"` —with the space of a pretty-printed page, which is how github answers— and a
@@ -278,9 +278,9 @@ function M.list_ids(say)
   return ids
 end
 
--- ---------------------------------------------------------------- un manifest i una icona
+-- ---------------------------------------------------------------- a manifest and an icon
 
--- **El manifest va al cau i es llegeix d'allà** (0.200.0): a page of two kilobytes would fit in the heap, but the file is
+-- **The manifest goes to the cache and is read from there** (0.200.0): a page of two kilobytes would fit in the heap, but the file is
 -- the cache and the cache is the file —one download, no copy, and the second visit to a shop that has been visited
 -- before costs nothing (docs/70, docs/75).
 function M.fetch_manifest(id)
@@ -309,11 +309,11 @@ function M.fetch_icon(id, icon)
   return (type(answer) == 'table') and ((answer.status or 0) == 200) and ((answer.bytes or 0) > 0)
 end
 
--- ---------------------------------------------------------------- les carpetes d'una app
+-- ---------------------------------------------------------------- the folders of an app
 
--- Una carpeta del dipòsit, amb el camí que li toca dins de l'app: el que la llista de continguts diu, que és el mateix
--- que el `repo install` camina (docs/30). **La resposta va a un fitxer i d'allà es llegeix**: una carpeta de vint fitxers
--- són cinc kilobytes i el que no es fa és reservar setze per si de cas (docs/75).
+-- A folder of the repository, with the path it gets inside the app: what the contents listing says, which is the same
+-- thing `repo install` walks (docs/30). **The answer goes to a file and is read from there**: a folder of twenty files
+-- is five kilobytes and what is not done is reserving sixteen just in case (docs/75).
 local function a_folder(id, inside)
   local into = fs.data('repo/ask.json')
   fs.remove(into)
@@ -342,7 +342,7 @@ local function a_folder(id, inside)
 end
 
 --[[
-**UNA APP ARRIBA SENCERA O NO ARRIBA** (0.200.0, la mateixa regla que `repo install`): every file goes into a work folder
+**AN APP ARRIVES WHOLE OR IT DOES NOT ARRIVE** (0.200.0, the same rule as `repo install`): every file goes into a work folder
 under `/apps/.moonlight/<id>/` —which the launcher sees as a folder with no manifest and so as nothing—, and only when the
 last of them is in does it take the app's name: the old folder goes and the work folder is renamed. A chain that dies
 halfway leaves the app of before, untouched, and its folder of the work is thrown away (docs/30, docs/70).
@@ -351,14 +351,14 @@ function M.install(id, say)
   if id == nil or id == '' then return false, 'which app?' end
   if id == 'moonlight' then return false, 'the shop does not overwrite itself while it runs' end
   --[[
-  **LA CADENA ÉS LA DEL SISTEMA** (0.200.9, l'amo: *«La comanda repo està actualitzada i funciona com l'app Moonlight? (el pas de
-  la descarrega i instalació son comunes?)»*): `admin.install(id)` és exactament la cadena de `repo install` —el llistat de l'API,
-  les carpetes, les captures que no són part de l'app, la carpeta de feina, el nom pres d'una vegada, el manifest que diu que allò
-  és una app i el `.old` que torna la de abans si l'última passa falla— i la pàgina només l'espera, com espera una baixada. Dues
-  cadenes eren dues regles que es podien desdir: la del prompt no demanava el manifest i aquesta no tornava l'app de abans.
+  **THE CHAIN IS THE SYSTEM'S** (0.200.9, the owner: *«Is the repo command up to date and does it work like the Moonlight app? (the step of
+  the download and the install, are they shared?)»*): `admin.install(id)` is exactly the chain of `repo install` —the listing of the API,
+  the folders, the screenshots that are not part of the app, the work folder, the name taken in one go, the manifest that says that this
+  is an app and the `.old` that brings back the one of before if the last step fails— and the page only waits for it, as it waits for a download. Two
+  chains were two rules that could contradict each other: the prompt's did not ask for the manifest and this one did not bring back the app of before.
 
-  El camí de sota es queda per a una placa amb un nucli més vell que aquesta app —una botiga es pot instal·lar del dipòsit i
-  arrencar en un sistema d'abans— i diu el mateix que diria el nucli (docs/30, docs/41).
+  The path below stays for a board with a kernel older than this app —a shop can be installed from the repository and
+  start on a system of before— and it says the same thing the kernel would say (docs/30, docs/41).
   ]]
   if admin ~= nil and admin.install ~= nil then
     if say ~= nil then say('installing ' .. id) end
@@ -387,21 +387,21 @@ function M.install(id, say)
   local files, folders = 0, 0
 
   --[[
-  **UN FITXER QUE HI ERA ES TREU ABANS DE BAIXAR-LO** (0.200.0, i l'amo ho va permetre: *«En cas de instalar o actualitzar
-  tens permís per esborrar fitxers preexistents»*): a download that finds the name taken answers with a refusal and not with
-  a page, and a folder of work left half done by an attempt of before is exactly a name taken —the first fitxer that arrived
-  and the second one, which never did—. El que ha de quedar és el que arriba ara, i el que hi havia abans no val res.
+  **A FILE THAT WAS THERE IS TAKEN OUT BEFORE DOWNLOADING IT** (0.200.0, and the owner allowed it: *«In case of installing or updating
+  you have permission to erase preexisting files»*): a download that finds the name taken answers with a refusal and not with
+  a page, and a folder of work left half done by an attempt of before is exactly a name taken —the first file that arrived
+  and the second one, which never did—. What has to stay is what arrives now, and what was there before is worth nothing.
 
-  **I quan falla diu per què**: `HTTP 200, 0 B` i `HTTP 404, 0 B` són dues coses molt diferents i el registre de la placa
-  només en tenia una, «a file of the app did not come», que no diu si és la xarxa, el nom o el disc (docs/30, docs/85).
+  **And when it fails it says why**: `HTTP 200, 0 B` and `HTTP 404, 0 B` are two very different things and the log of the board
+  only had one of them, «a file of the app did not come», which does not say whether it is the network, the name or the disk (docs/30, docs/85).
   ]]
   local function save(url, into)
     if say ~= nil then say('...' .. into:match('([^/]+)$')) end
     fs.remove(into)
     local got, answer = pcall(function() return http.download(url, into, M.timeout):await() end)
     if not got then
-      -- **Una promesa que es trenca porta una taula i no una frase**: `tostring` d'una taula és `table: 0x…`, que no diu
-      -- res, i el que la porta hi posa és el codi (`E_PERM`, `E_NOVOLUME`) i el seu missatge (docs/30).
+      -- **A promise that breaks carries a table and not a sentence**: `tostring` of a table is `table: 0x…`, which says
+      -- nothing, and what the door puts there is the code (`E_PERM`, `E_NOVOLUME`) and its message (docs/30).
       if type(answer) == 'table' then return false, tostring(answer.code or answer.message or 'refused') end
       return false, tostring(answer)
     end
@@ -412,20 +412,20 @@ function M.install(id, say)
     return true
   end
 
-  -- **Les carpetes es caminen fins al fons** (0.200.0): cap app del dipòsit té avui més d'un nivell de carpeta, i una app
-  -- que en tingués dos s'instal·laria sense els fitxers del segon i ningú no ho veuria fins que s'arrenqués (docs/30).
+  -- **The folders are walked to the bottom** (0.200.0): no app of the repository has more than one level of folder today, and an app
+  -- that had two would install without the files of the second and nobody would see it until it started (docs/30).
   local function bring(inside)
     local listing, why_here = a_folder(id, inside)
     if listing == nil then return false, tostring(why_here) end
     for _, one in ipairs(listing) do
-      -- **Les captures de pantalla no es baixen** (0.200.5, l'amo: *«Les descarregues de Moonlight han d'ignorar el directoi
-      -- res/shoots de les apps (no es descarreguen ni computen per el tamany de l'app)»*): `res/shots/` és el retrat d'una app
-      -- per a qui la mira al dipòsit i no una part del programa; una instal·lació se l'enduu sencera o no arriba, i nou
-      -- megabytes de fotos dins d'una app de seixanta kilobytes no són una app. La galeria les demana al dipòsit quan algú obre
-      -- la seva pàgina (docs/30, docs/41, docs/70).
+      -- **The screenshots are not downloaded** (0.200.5, the owner: *«The downloads of Moonlight have to ignore the directoy
+      -- res/shoots of the apps (they are not downloaded nor counted for the size of the app)»*): `res/shots/` is the portrait of an app
+      -- for whoever looks at it in the repository and not a part of the program; an install takes it whole or does not arrive, and nine
+      -- megabytes of pictures inside an app of sixty kilobytes are not an app. The gallery asks the repository for them when somebody opens
+      -- its page (docs/30, docs/41, docs/70).
       local is_shots = (one.rel == 'res/shots') or (one.rel == 'res/shoots')
       if is_shots then
-        -- i no es fa res amb aquesta entrada
+        -- and nothing is done with this entry
       elseif one.dir then
         fs.mkdir(work .. '/' .. one.rel)
         folders = folders + 1
@@ -453,16 +453,16 @@ function M.install(id, say)
     return false, 'nothing came: is that an app of that repository?'
   end
 
-  -- **I el manifest és el que diu que allò és una app**: a folder of files with no manifest is a folder nobody can
+  -- **And the manifest is what says that this is an app**: a folder of files with no manifest is a folder nobody can
   -- start, and this is the last door before it takes the name of an app (docs/30, docs/40).
   if fs.read(work .. '/manifest.json') == nil then
     M.drop(work)
     return false, 'the app came with no manifest.json'
   end
 
-  -- **El nom es pren d'una vegada, com fa el nucli** (0.200.9): the app of before goes to a `.old` and comes back if the last move
-  -- fails, perquè una actualització que mor a l'última passa deixava la placa sense l'app vella i sense la nova. És el camí de sota
-  -- de la porta del sistema i diu el mateix que ella (docs/30, docs/70).
+  -- **The name is taken in one go, as the kernel does** (0.200.9): the app of before goes to a `.old` and comes back if the last move
+  -- fails, because an update that dies at the last step left the board without the old app and without the new one. It is the path below
+  -- the door of the system and it says the same thing the door would say (docs/30, docs/70).
   local old = root .. '/.old'
   local had = fs.stat(root .. '/' .. id) ~= nil
   if had then
@@ -482,13 +482,13 @@ function M.install(id, say)
   return true, nil, files, folders
 end
 
--- **Una carpeta sencera fora**: els fitxers primer i després les carpetes, que una carpeta amb coses a dins no se'n va
--- (docs/70). El `drop` del nucli fa el mateix des de la 0.189.157, i aquí es fa amb el que una app té.
+-- **A whole folder out**: the files first and then the folders, because a folder with things inside does not go
+-- (docs/70). The `drop` of the kernel does the same since 0.189.157, and here it is done with what an app has.
 --
--- **I la llista de camins que es poden buidar és curta** (0.200.1): `drop` is the one function of this app that removes
+-- **And the list of paths that can be emptied is short** (0.200.1): `drop` is the one function of this app that removes
 -- files, and a path built from an empty name —`<root>/apps/` is the **door** and not a folder— would walk every app of the
 -- board and empty them one by one (`/apps` answers nothing to `list` but the names a disk has, and each of those is a
--- folder). Només la carpeta de feina d'una app i la carpeta d'una app: `rest` is what is under the root of the apps.
+-- folder). Only the work folder of an app and the folder of an app: `rest` is what is under the root of the apps.
 local function droppable(path)
   if type(path) ~= 'string' then return false end
   local root = apps_root()
@@ -517,11 +517,11 @@ function M.drop(path)
 end
 
 --[[
-**TREURE UNA APP ÉS FEINA DE LA PORTA DEL SISTEMA** (0.200.0): `admin.uninstall` s'endú la carpeta, les alarmes que l'app
-havia deixat a la cua, la seva memòria cau de sessions i apuja la generació de la llista d'apps —que és com el llançador
-sap que la seva graella és d'una app que ja no hi és—, i la botiga és una app d'administrador justament per a això. El que
-no toca són `/data/<id>` i `/cfg/<id>`, que són de la persona (docs/30, docs/40, docs/70). El recorregut a mà es queda pel
-cas d'una placa on la porta no hi sigui, i diu el mateix que diria ella.
+**TAKING AN APP OUT IS THE WORK OF THE SYSTEM'S DOOR** (0.200.0): `admin.uninstall` takes the folder, the alarms the app
+had left in the queue, its session cache and raises the generation of the list of apps —which is how the launcher
+knows that its grid is of an app that is no longer there—, and the shop is an administrator app exactly for that. What
+it does not touch is `/data/<id>` and `/cfg/<id>`, which are the person's (docs/30, docs/40, docs/70). The walk by hand stays for
+the case of a board where the door is not there, and it says the same thing the door would say.
 ]]
 function M.uninstall(id, say)
   if id == nil or id == '' then return false, 'which app?' end
@@ -531,22 +531,22 @@ function M.uninstall(id, say)
   if admin ~= nil and admin.uninstall ~= nil then
     local taken, why = admin.uninstall(id)
     if taken == nil then return false, tostring((why ~= nil and (why.message or why)) or 'the system said no') end
-    -- **El que se n'ha endut, dit**: files, bytes, alarmes i sessions són el que la porta torna i el que una persona vol
-    -- saber quan una app no acaba de desaparèixer (docs/30).
+    -- **What it took away, said**: files, bytes, alarms and sessions are what the door returns and what a person wants
+    -- to know when an app does not quite disappear (docs/30).
     return true, nil, taken
   end
   if not M.drop(apps_root() .. '/' .. id) then return false, 'the disk would not let go of a file of it' end
   return true
 end
 
--- **Quant ocupa una app i quan es va publicar** (0.200.3, l'amo: *«falta el tamany del programa sencer (Mb/Kb/b) i la data de
--- publicació (ctime del arxiu manifest.json)»*): the folder of the app of this board walked once —the size a person sees is the
+-- **How much an app takes and when it was published** (0.200.3, the owner: *«the size of the whole program is missing (Mb/Kb/b) and the date of
+-- publication (ctime of the manifest.json file)»*): the folder of the app of this board walked once —the size a person sees is the
 -- one the disk is spending, and not what a manifest promises— and the `mtime` of its `manifest.json`, which is the file the date
--- comes from. **Un zero no és l'u de gener**: a memory that keeps no dates answers zero, and then there is no date to say
--- (docs/30, docs/70). Una app que no hi és no té mida ni data, i això és el que torna: `nil`.
--- **I la carpeta es busca on és i no on s'instal·la** (0.200.3, i es va veure a l'emulador: la fitxa deia `size: -`): `apps_root()`
+-- comes from. **A zero is not the first of January**: a memory that keeps no dates answers zero, and then there is no date to say
+-- (docs/30, docs/70). An app that is not here has no size and no date, and that is what it returns: `nil`.
+-- **And the folder is looked for where it is, not where it installs** (0.200.3, seen on the emulator: the card said `size: -`): `apps_root()`
 -- answers the volume a **new** app goes to —the card first, then the flash— and on a board with a card that is not where the apps
--- are; a query that only reads has to ask the disk the app came from, que és el que la porta diu de cada nom (docs/30, docs/70).
+-- are; a query that only reads has to ask the disk the app came from, which is what the door says of every name (docs/30, docs/70).
 local function the_folder_of(id)
   local order = { '/littlefs/apps', '/sd/apps' }
   if apps_root() == '/sd/apps' then order = { '/sd/apps', '/littlefs/apps' } end
@@ -557,14 +557,14 @@ local function the_folder_of(id)
   return apps_root() .. '/' .. id
 end
 
--- **Les captures d'una app** (0.200.5, l'amo: *«obre la galería de captures de pantalla. (Cada app te la seva)»*): the pictures of
+-- **The screenshots of an app** (0.200.5, the owner: *«open the gallery of screenshots. (Each app has its own)»*): the pictures of
 -- `res/shots/` of the app **on this board**, in name order, which is the only place where they can be read without a download.
--- Una app que no en porta no en té cap, i qui pregunta ho diu amb una taula buida (docs/30, docs/70).
+-- An app that brings none has none, and whoever asks says it with an empty table (docs/30, docs/70).
 function M.shots(id)
   local found = {}
   if id == nil or id == '' then return found end
-  -- **Les dues carpetes**: `res/shots` és el nom del manifest i `res/shoots` és on van anar a parar les captures de debò, i una
-  -- galeria que només en mira una és una galeria buida amb les fotos a la vora (docs/30, docs/70).
+  -- **The two folders**: `res/shots` is the name of the manifest and `res/shoots` is where the real screenshots ended up, and a
+  -- gallery that only looks at one of them is an empty gallery with the pictures at its edge (docs/30, docs/70).
   local names = {}
   for _, name in ipairs({ 'shots', 'shoots' }) do
     local entries = fs.list(the_folder_of(id) .. '/res/' .. name)
@@ -583,8 +583,8 @@ function M.footprint(id)
   if id == nil or id == '' then return nil end
   local root = the_folder_of(id)
   local bytes, files = 0, 0
-  -- **Les captures tampoc no compten** (0.200.5, l'amo: *«no es descarreguen ni computen per el tamany de l'app»*): `size` és el
-  -- que la placa gasta en l'app, i una carpeta de retrats que la instal·lació no baixa no n'és part (docs/41).
+  -- **The screenshots do not count either** (0.200.5, the owner: *«they are not downloaded nor counted for the size of the app»*): `size` is what
+  -- the board spends on the app, and a folder of portraits that the install does not download is not part of it (docs/41).
   local function walk(path, name)
     local entries = fs.list(path)
     if type(entries) ~= 'table' then return end
@@ -605,11 +605,11 @@ function M.footprint(id)
   return { bytes = bytes, files = files, mtime = when }
 end
 
--- **Les captures que el dipòsit té d'una app** (0.200.5): `res/shots/` viu al repositori i no viatja a la placa —ni a la imatge
--- ni amb una instal·lació—, o sigui que la galeria les ha de demanar quan algú les vol: la llista és una carpeta de l'API i cada
--- foto es baixa al racó d'aquesta app el primer cop que es mira (docs/30, docs/41, docs/70).
--- **I quan el dipòsit no contesta, ho diu** (1.0.12): the gallery has to tell "this app brings no pictures" from "the repository
--- did not answer", which are two very different things to read on the glass. **Un 404 no és una fallada**: `res/shots/` is a
+-- **The screenshots the repository has** (0.200.5): `res/shots/` lives in the repository and does not travel to the board —neither in the image
+-- nor with an install—, so the gallery has to ask for them when somebody wants them: the list is a folder of the API and each
+-- picture is downloaded to the corner of this app the first time it is looked at (docs/30, docs/41, docs/70).
+-- **And when the repository does not answer, it says so** (1.0.12): the gallery has to tell "this app brings no pictures" from "the repository
+-- did not answer", which are two very different things to read on the glass. **A 404 is not a failure**: `res/shots/` is a
 -- folder most apps do not have at all, and that is the empty gallery and not a broken one (docs/30, docs/41).
 function M.repo_shots(id)
   local found = {}
@@ -630,14 +630,14 @@ function M.repo_shots(id)
   return found, failed
 end
 
--- **El nom del cau és un número** (0.200.5): el nom d'una foto del dipòsit pot passar dels trenta-dos caràcters que un component
--- d'aquest disc accepta —i un nom que no es pot escriure és una captura que no es veu mai—, o sigui que el que es desa és
--- `<n>.png`, on `n` és el lloc de la foto a la galeria: curt, estable i sense res a escapar (docs/30, docs/70).
+-- **The name in the cache is a number** (0.200.5): the name of a picture of the repository can go over the thirty-two characters a component
+-- of this disk accepts —and a name that cannot be written is a screenshot that is never seen—, so what is kept is
+-- `<n>.png`, where `n` is the place of the picture in the gallery: short, stable and with nothing to escape (docs/30, docs/70).
 function M.shot_path(id, index)
   return fs.data('shots/' .. id .. '/' .. tostring(index) .. '.png')
 end
 
--- **Una foto del dipòsit al disc d'aquesta placa**, una vegada: el que torna és el camí o `nil` i el perquè (docs/70).
+-- **A picture of the repository on the disk of this board**, once: what it returns is the path or `nil` and the reason (docs/70).
 function M.fetch_shot(id, index, url)
   if url == nil or url == '' then return nil, 'that picture has no address' end
   fs.mkdir(fs.data('shots'))
@@ -656,10 +656,10 @@ function M.fetch_shot(id, index, url)
   return into
 end
 
--- ---------------------------------------------------------------- qui hi ha i qui no
+-- ---------------------------------------------------------------- who is here and who is not
 
--- El que aquesta placa té muntat, amb el nom i la versió que el manifest diu: `apps.info` és la porta del sistema i cap
--- manifest no es llegeix dues vegades (docs/30).
+-- What this board has installed, with the name and the version the manifest says: `apps.info` is the door of the system and no
+-- manifest is read twice (docs/30).
 function M.installed()
   local here = {}
   for _, id in ipairs(apps.list() or {}) do

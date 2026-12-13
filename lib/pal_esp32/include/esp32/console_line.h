@@ -4,51 +4,51 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// **El terminal del cable, amb el `console` de la IDF** (0.190.222, l'amo: *«Vull una migració completa de la shell a aquest terminal
-// serie. Poder moure el cursor, fer efectes, i colors dona molta vidilla»*). El que aquesta porta encén és **l'editor de línia**: el
-// cursor, les fletxes, l'historial, el tabulador i les pistes els porta `linenoise` —el que la documentació d'Espressif anomena *line
-// editing*—, i el que la línia diu quan s'acaba va al `shell` de sempre, que continua essent el terminal virtual d'aquest sistema
+// **The wire's terminal, with the IDF's `console`** (0.190.222, the owner: *«I want a complete migration of the shell to this serial
+// terminal. Being able to move the cursor, do effects, and colors gives a lot of life»*). What this door turns on is **the line editor**: the
+// cursor, the arrows, the history, the tab and the hints are carried by `linenoise` —what the Espressif documentation calls *line
+// editing*—, and what the line says when it is finished goes to the usual `shell`, which is still this system's virtual terminal
 // (docs/30, docs/50).
 //
-// **Aquest fitxer és la part de sota**: el que sap de la IDF i de FreeRTOS i res del shell. La taula de comandes li arriba com una llista
-// de noms perquè el `console` pugui completar-los, i les línies surten per una cua que el torn del nucli buida (docs/20, docs/45).
+// **This file is the bottom part**: what knows about the IDF and FreeRTOS and nothing about the shell. The command table arrives as a list
+// of names so the `console` can complete them, and the lines leave through a queue that the kernel's turn drains (docs/20, docs/45).
 namespace pal {
 
-// Encén el terminal amb els noms que el tabulador ha de completar. False si aquesta placa no el pot tenir: el controlador de la consola
-// no arrenca, o ja hi era. **Un false no és un error**: el shell té el seu editor i la placa es queda com estava (docs/50).
+// Turns the terminal on with the names the tab must complete. False if this board cannot have it: the console driver
+// does not start, or it was already there. **A false is not an error**: the shell has its own editor and the board stays as it was (docs/50).
 bool start_the_line_editor(const char* const* names, uint8_t count);
 
 bool the_line_editor_is_on();
 
-// **Si el terminal de l'altre cap entén els codis d'escapament** —cursor, color, esborrar pantalla— (0.190.223): ho contesta la sonda, un
-// sol cop i a l'arrencada, i **no és el mateix que «hi ha editor»**: el driver del USB pot no instal·lar-se i el terminal ser-hi igualment.
-// El que decideix escriure codis ho pregunta aquí; el que decideix qui dibuixa la línia ho pregunta a `the_line_editor_is_on`
+// **Whether the terminal at the other end understands the escape codes** —cursor, color, clearing the screen— (0.190.223): the probe answers it, a
+// single time and at boot, and **it is not the same as «there is an editor»**: the USB driver may not install and the terminal be there all the same.
+// What decides to write codes asks here; what decides who draws the line asks `the_line_editor_is_on`
 // (docs/30, docs/50).
 bool the_terminal_speaks_ansi();
 
-// **El prompt el diu el shell i el dibuixa el terminal**: qui edita la línia és qui sap on és el cursor, o sigui que el text es deixa
-// aquí i el proper `linenoise()` el posa (docs/30).
+// **The prompt is said by the shell and drawn by the terminal**: whoever edits the line is whoever knows where the cursor is, so the text is left
+// here and the next `linenoise()` puts it (docs/30).
 void set_the_line_prompt(const char* text);
 
-// Una línia acabada, sense el salt i sense bloquejar. False quan no n'hi ha cap d'espera.
+// A finished line, without the newline and without blocking. False when there is none waiting.
 bool take_a_finished_line(char* out, size_t capacity);
-// **I la mateixa esperant-la fins a `timeout_ms`** (0.190.244): zero vol dir no esperar (docs/30).
+// **And the same line waited for up to `timeout_ms`** (0.190.244): zero means do not wait (docs/30).
 bool take_a_finished_line(char* out, size_t capacity, int32_t timeout_ms);
 
-// **Si el terminal té la consola**: mentre la té, el camí de bytes del nucli no ha de llegir, o li robaria les tecles a l'editor
+// **Whether the terminal has the console**: while it does, the kernel's byte path must not read, or it would steal the keys from the editor
 // (docs/50).
 bool the_line_editor_owns_the_console();
 
-// **L'historial de la sessió, desat a un fitxer del VFS** (0.190.236): les llistes les té `linenoise` a la memòria i el que fa aquestes dues
-// és el que el component ja sap fer —`linenoiseHistoryLoad` i `linenoiseHistorySave`, que van amb `fopen` i per tant entenen tant `/littlefs`
-// com `/sd`, que són els dos discs que la IDF té muntats al VFS—. El camí no el tria aquest mòdul: el tria el nucli, que és qui sap quin
-// disc prefereix la persona (docs/30, docs/50, docs/70).
+// **The session's history, saved to a file of the VFS** (0.190.236): the lists are kept by `linenoise` in memory and what these two do
+// is what the component already knows how to do —`linenoiseHistoryLoad` and `linenoiseHistorySave`, which go with `fopen` and therefore understand both `/littlefs`
+// and `/sd`, which are the two disks the IDF has mounted on the VFS—. The path is not chosen by this module: it is chosen by the kernel, which is who knows which
+// disk the person prefers (docs/30, docs/50, docs/70).
 bool load_the_line_history(const char* path);
 bool keep_the_line_history(const char* path);
 
-// **La mida que el terminal ha contestat** (0.190.234, l'amo: *«al ser una sessió ansi, pots obtenir el tamany de la vista, oi?»*): files i
-// columnes, preguntades un sol cop quan l'editor s'encén. **Zero files vol dir «no ho ha dit»** —la pregunta de debò és una extensió d'xterm
-// i qui no la coneix calla—, i false vol dir que aquesta banda no té terminal i no té cap mida a dir (docs/50, docs/85).
+// **The size the terminal has answered** (0.190.234, the owner: *«being an ansi session, you can get the size of the view, right?»*): rows and
+// columns, asked a single time when the editor turns on. **Zero rows means «it has not said»** —the real question is an xterm extension
+// and whoever does not know it stays silent—, and false means this band has no terminal and has no size to tell (docs/50, docs/85).
 bool the_terminal_size(int& rows, int& columns);
 
 }  // namespace pal

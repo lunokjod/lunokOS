@@ -1,6 +1,6 @@
-// **L'anunci de la placa** (1.1.0): la porta de Lua i el nom de debò. El protocol és del HAL (`IMdns`, que és el component
-// d'Espressif a la placa i un registre fals a l'emulador); el que hi ha aquí és **quin nom** es diu i que no s'anunciï mai la
-// clau d'una càmera (docs/30, docs/47).
+// **The announcement of the board** (1.1.0): the Lua door and the real name. The protocol belongs to the HAL (`IMdns`, which is the component
+// of Espressif on the board and a fake register on the emulator); what is here is **which name** is said and that it never announces the
+// key of a camera (docs/30, docs/47).
 #include "kernel/mdns.h"
 
 #include <string.h>
@@ -13,12 +13,12 @@ namespace kernel {
 namespace mdns {
 namespace {
 
-// **La placa es pregunta cada cop**, com la càmera i el servidor (camera.cpp, web.cpp, docs/47).
+// **The board is asked every time**, like the camera and the server (camera.cpp, web.cpp, docs/47).
 hal::IMdns* the_mdns() { return hal::platform().mdns(); }
 
 bool op_available() { return available(); }
 
-// **El nom no s'inventa**: si l'app no en dona cap, és el d'aquesta placa (`sys.name()`, el del teclat de Bluetooth) i prou
+// **The name is not invented**: if the app does not give one, it is the one of this board (`sys.name()`, the one of the Bluetooth keyboard) and that is it
 // (docs/47).
 bool op_start(const char* host) {
   hal::IMdns* service = the_mdns();
@@ -52,8 +52,8 @@ bool op_service(const char* type, const char* proto, uint16_t port, const char* 
   hal::IMdns* service = the_mdns();
   if (service == nullptr) return false;
   if (count > hal::kMdnsTxtMax) count = hal::kMdnsTxtMax;
-  // **La clau no s'anuncia mai** (docs/47): el que viatja en un TXT el llegeix qualsevol que estigui a la mateixa xarxa, i una
-  // clau anunciada és una clau que ja no protegeix res.
+  // **The key is never announced** (docs/47): what travels in a TXT is read by anyone on the same network, and a
+  // key that has been announced is a key that no longer protects anything.
   for (uint32_t i = 0; i < count; ++i) {
     if (keys[i] == nullptr) continue;
     if (strcmp(keys[i], "key") == 0) return false;

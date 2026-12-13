@@ -246,9 +246,9 @@ void test_caps_command_is_known(void) {
   TEST_ASSERT_TRUE(kernel::execute("caps"));
 }
 
-// **`mem blocks` i els llibres de la memòria** (0.190.0, l'amo: *«podríem fer una llista de punter, tamany i qui l'ha demanat?»*): the
+// **`mem blocks` and the books of the memory** (0.190.0, the owner: *«could we make a list of pointer, size and who has asked for it?»*): the
 // command is a person's door to the table —the rows of the boot are already there, because the system asks for its canvases and its
-// caches before the prompt— i el que contesta ha de portar les tres coses que es van demanar: el punter, el tamany i l'amo (docs/30,
+// caches before the prompt— and what it answers has to carry the three things that were asked for: the pointer, the size and the owner (docs/30,
 // docs/75).
 void test_mem_blocks_lists_the_pointers_the_sizes_and_the_owners(void) {
   ensure_booted();
@@ -258,10 +258,10 @@ void test_mem_blocks_lists_the_pointers_the_sizes_and_the_owners(void) {
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "block(s) written down in"), said);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "who                 blocks        bytes"), said);
-  // **Les tres coses**: a row is a number of bytes, a pointer and a word of an owner (docs/75).
+  // **The three things**: a row is a number of bytes, a pointer and a word of an owner (docs/75).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "the blocks, the biggest first:"), said);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, " B  0x"), said);
-  // **I `mem` diu que hi són**, o una persona no sabria que la porta existeix.
+  // **And `mem` says they are there**, or a person would not know that the door exists.
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("mem"));
   capture_end(said, sizeof(said));
@@ -272,12 +272,12 @@ void test_mem_command_is_known(void) {  ensure_booted();
   TEST_ASSERT_TRUE(kernel::execute("mem"));
 }
 
-// **`mem` diu de què són lliures els lliures** (0.192.92, l'amo: *«Estem segurs que estem obtenint la memoria ocupada real?»*): un
-// `free heap` sol no diu si la placa està sana o ofegada —158 KB lliures són molt en un heap de 380 i no són res en un de 8 000—, i la
-// fila que ho diu és el pres contra el total del heap d'aquella casa (docs/30, docs/75).
-// **L'UUID d'un iBeacon, d'anada i de tornada** (0.194.0): the identity of a beacon is thirty-two hexadecimal digits that a person
-// types at the prompt, i un parser que accepta de més o de menys el que fa és anunciar una altra cosa que la que s'ha demanat —i això no
-// es veu enlloc fins que un telèfon es queixa—. Les dues portes són del nucli i no de la ràdio, o sigui que es poden provar aquí (docs/30,
+// **`mem` says what the free ones are free of** (0.192.92, the owner: *«Are we sure we are getting the real used memory?»*): a
+// `free heap` alone does not say whether the board is healthy or drowning —158 KB free are a lot in a heap of 380 and are nothing in one of 8 000—, and the
+// row that says it is the taken against the total of the heap of that home (docs/30, docs/75).
+// **The UUID of an iBeacon, there and back** (0.194.0): the identity of a beacon is thirty-two hexadecimal digits that a person
+// types at the prompt, and a parser that accepts more or less makes what it announces be another thing than the one asked for —and that is
+// not seen anywhere until a phone complains—. The two doors are the kernel's and not the radio's, so they can be tried here (docs/30,
 // docs/50).
 void test_a_beacon_uuid_goes_in_and_comes_back(void) {
   uint8_t uuid[16] = {};
@@ -286,50 +286,50 @@ void test_a_beacon_uuid_goes_in_and_comes_back(void) {
   TEST_ASSERT_EQUAL_HEX8(0x75, uuid[1]);   // 'u'
   TEST_ASSERT_EQUAL_HEX8(0x21, uuid[7]);   // '!'
   TEST_ASSERT_EQUAL_HEX8(0x01, uuid[15]);
-  // **I el text que torna és el mateix que hi va entrar**: the dashes come back where a person expects them, which is what makes the
+  // **And the text that comes back is the same that went in**: the dashes come back where a person expects them, which is what makes the
   // line of `bt dev beacon` a thing a person can copy and paste into the next command.
   TEST_ASSERT_EQUAL_STRING(kernel::bt::kBeaconUuid, kernel::bt::beacon_uuid_text(uuid));
-  // **Els trenta-dos dígits seguits són el mateix UUID**: the dashes are free, and a value pasted out of a scanner arrives without them.
+  // **The thirty-two digits in a row are the same UUID**: the dashes are free, and a value pasted out of a scanner arrives without them.
   uint8_t plain[16] = {};
   TEST_ASSERT_TRUE(kernel::bt::beacon_uuid_from_text("6c756e6f6b4f53210000000000000001", plain));
   TEST_ASSERT_EQUAL_UINT8_ARRAY(uuid, plain, 16);
-  // **I el que no és un UUID es diu que no**: a short one, a letter past `f` and a byte too many are the three ways a person gets it
+  // **And what is not a UUID is said not to be one**: a short one, a letter past `f` and a byte too many are the three ways a person gets it
   // wrong, and none of them may reach the radio.
   uint8_t kept[16] = {};
   TEST_ASSERT_FALSE(kernel::bt::beacon_uuid_from_text("6c756e6f", kept));
   TEST_ASSERT_FALSE(kernel::bt::beacon_uuid_from_text("6c756e6f-6b4f-5321-0000-00000000000g", kept));
   TEST_ASSERT_FALSE(kernel::bt::beacon_uuid_from_text("6c756e6f-6b4f-5321-0000-00000000000101", kept));
-  // **I que la memòria del que s'ha provat no s'ha tocat** quan la resposta és que no: the refusals leave the caller's buffer as it was,
+  // **And that the memory of what was tried has not been touched** when the answer is no: the refusals leave the caller's buffer as it was,
   // or a typo would be an announced UUID nobody chose.
   TEST_ASSERT_EQUAL_HEX8(0x00, kept[0]);
   TEST_ASSERT_EQUAL_HEX8(0x00, kept[15]);
 }
 
-// **Els dos serveis que es poden obrir amb una paraula** (0.196.0, l'amo: *«Afegeix al bt dev battery on/off per notificar la batería»* i
-// *«bt dev console on/off per exposar la shell de sistema»*): the emulator's radio keeps the two switches —que és el que la placa fa amb
-// `ble_gatts`— o sigui que aquí es prova el camí sencer de la comanda, i el que no es pot provar sense una placa és que un telèfon ho
+// **The two services that can be opened with one word** (0.196.0, the owner: *«Add to bt dev battery on/off to notify the battery»* and
+// *«bt dev console on/off to expose the shell of the system»*): the radio of the emulator keeps the two switches —which is what the board does with
+// `ble_gatts`— so what is tried here is the whole path of the command, and what cannot be tried without a board is that a phone does it
 // vegi (docs/30, docs/50).
 void test_the_battery_and_the_console_open_and_close(void) {
   ensure_booted();
-  // **La clau del Bluetooth és la porta** (1.0.16): amb el tallafoc tancat no s'obre cap servei del costat dispositiu, o sigui que
-  // aquest cas obre la clau primer, que és el que fa una persona al panell abans de demanar res (docs/30, docs/50).
+  // **The key of the Bluetooth is the door** (1.0.16): with the firewall closed no service on the device side opens, so
+  // this case opens the key first, which is what a person does in the panel before asking for anything (docs/30, docs/50).
   TEST_ASSERT_TRUE(kernel::execute("cfg bt on"));
   TEST_ASSERT_TRUE(kernel::cfg::bt_on());
   TEST_ASSERT_TRUE(kernel::execute("bt dev battery on"));
   TEST_ASSERT_TRUE(kernel::bt::battery_on_now());
-  // **I la línia de l'estat les diu**, que és com una persona sap què està oferint aquesta placa (docs/30).
+  // **And the line of the state says them**, which is how a person knows what this board is offering (docs/30).
   static char said[2048];
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("bt status"));
   capture_end(said, sizeof said);
-  // **Tres línies i no la de «services»** (0.200.14, l'amo: *«vull un bt dev que digui quins estan actius i quins no»*): the
-  // status names the beacon, the battery and the console each with its on or its off, o sigui que el que aquest cas demana és
-  // la línia de la bateria encesa i la de la consola apagada (docs/30, docs/50).
+  // **Three lines and not the one of «services»** (0.200.14, the owner: *«I want a bt dev that says which ones are active and which are not»*): the
+  // status names the beacon, the battery and the console each with its on or its off, so what this case asks is
+  // the line of the battery on and the one of the console off (docs/30, docs/50).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "battery: on (0x180F, the level is readable and notified)"), said);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "console: off"), said);
   TEST_ASSERT_TRUE(kernel::execute("bt dev battery off"));
   TEST_ASSERT_FALSE(kernel::bt::battery_on_now());
-  // **La consola és el mateix dibuix**: obrir-la és el que fa que el mirall del sèrie existeixi, i tancar-la el treu (docs/50).
+  // **The console is the same drawing**: opening it is what makes the mirror of the serial exist, and closing it takes it away (docs/50).
   TEST_ASSERT_TRUE(kernel::execute("bt dev console on"));
   TEST_ASSERT_TRUE(kernel::bt::console_on_now());
   TEST_ASSERT_TRUE(kernel::execute("bt dev console off"));
@@ -338,7 +338,7 @@ void test_the_battery_and_the_console_open_and_close(void) {
 
 void test_mem_says_how_big_the_heap_is(void) {
   ensure_booted();
-  // **Un heap amb un sostre i una cosa a dins**: the emulator is given a home of its own for this case, and a block is taken from it, so
+  // **A heap with a ceiling and something inside**: the emulator is given a home of its own for this case, and a block is taken from it, so
   // the row has a total to be read against and something taken from it (docs/85).
   pal::set_memory_bytes(65536, 65536);
   void* block = pal::extra_memory().allocate(4096, false);
@@ -505,40 +505,40 @@ void test_cfg_command_says_the_unit_and_refuses_a_missing_card(void) {
   TEST_ASSERT_FALSE(kernel::execute("cfg diskette"));
 }
 
-// **El sostre de memòria de l'intèrpret** (0.192.94): l'intèrpret de Lua viu només a la memòria extra, i aquell sostre és el que separa una
-// app que creix del sistema que ha de continuar pintant —els llenços de la pàgina són a la mateixa casa—. El que aquest cas defensa és que
-// el número que mana és el que la comanda deixa, que `auto` el torna a la meitat del que la placa dona, i que **una cosa que no és un
-// sostre no es desa**: per sota de seixanta-quatre kilobytes no hi cap ni l'intèrpret, i per sobre del que el xip té no és un sostre sinó una
+// **The memory ceiling of the interpreter** (0.192.94): the interpreter of Lua lives only in the extra memory, and that ceiling is what separates an
+// app that grows from the system that has to keep painting —the canvases of the page are in the same home—. What this case defends is that
+// the number that rules is the one the command leaves, that `auto` puts it back to half of what the board gives, and that **a thing that is not a
+// ceiling is not saved**: below sixty-four kilobytes not even the interpreter fits, and above what the chip has it is not a ceiling but an
 // promesa (docs/20, docs/30, docs/75).
 void test_cfg_mem_sets_the_ceiling_of_the_interpreter(void) {
   ensure_booted();
   const uint32_t board_kb = hal::platform().heap_limit_kb();
-  // **De sèrie, `auto`**, que és zero i vol dir la meitat del que la placa dona.
+  // **By default, `auto`**, which is zero and means half of what the board gives.
   TEST_ASSERT_TRUE(kernel::execute("cfg mem auto"));
   TEST_ASSERT_EQUAL_UINT32(0, kernel::cfg::interpreter_mem_kb());
-  // **I el número que s'escriu és el que mana**, fins i tot quan no hi ha botiga on desar-lo (aquesta placa de prova no en té, i la comanda
-  // ho diu i el valor es queda igualment per a aquest run) (docs/70).
+  // **And the number that is written is the one that rules**, even when there is no store to save it in (this test board has none, and the command
+  // says so and the value stays all the same for this run) (docs/70).
   TEST_ASSERT_TRUE(kernel::execute("cfg mem 2048"));
   TEST_ASSERT_EQUAL_UINT32(2048, kernel::cfg::interpreter_mem_kb());
   TEST_ASSERT_TRUE(kernel::execute("cfg mem"));
-  // **Una cosa que no és un sostre no es desa**: trenta-dos kilobytes no hi caben, i el número que hi havia no es mou.
+  // **A thing that is not a ceiling is not saved**: thirty-two kilobytes do not fit there, and the number that was there does not move.
   TEST_ASSERT_FALSE(kernel::execute("cfg mem 32"));
   TEST_ASSERT_EQUAL_UINT32(2048, kernel::cfg::interpreter_mem_kb());
   TEST_ASSERT_FALSE(kernel::execute("cfg mem quaranta"));
   TEST_ASSERT_EQUAL_UINT32(2048, kernel::cfg::interpreter_mem_kb());
-  // **I res per sobre del que el xip té**: with a board that says how much it has, one kilobyte more is not a ceiling.
+  // **And nothing above what the chip has**: with a board that says how much it has, one kilobyte more is not a ceiling.
   if (board_kb > 0) {
     char above[32];
     snprintf(above, sizeof above, "cfg mem %u", static_cast<unsigned>(board_kb + 1));
     TEST_ASSERT_FALSE(kernel::execute(above));
     TEST_ASSERT_EQUAL_UINT32(2048, kernel::cfg::interpreter_mem_kb());
-    // **I el que sí que hi cap, hi cap**: the board's own number is a ceiling like any other.
+    // **And what does fit, does fit**: the board's own number is a ceiling like any other.
     char fits[32];
     snprintf(fits, sizeof fits, "cfg mem %u", static_cast<unsigned>(board_kb));
     TEST_ASSERT_TRUE(kernel::execute(fits));
     TEST_ASSERT_EQUAL_UINT32(board_kb, kernel::cfg::interpreter_mem_kb());
   }
-  // **I es torna a `auto`**, que és el que aquest cas ha trobat i el que ha de deixar per als casos de després.
+  // **And it goes back to `auto`**, which is what this case found and what it has to leave for the cases after it.
   TEST_ASSERT_TRUE(kernel::execute("cfg mem auto"));
   TEST_ASSERT_EQUAL_UINT32(0, kernel::cfg::interpreter_mem_kb());
 }
@@ -548,7 +548,7 @@ void test_unknown_command_fails(void) {
   TEST_ASSERT_FALSE(kernel::execute("no_existeix"));
 }
 
-// **`cfg sort` és el commutador del llançador** (0.189.13, docs/40): a switch takes **six** words —`on`, `true` and `yes` are
+// **`cfg sort` is the switch of the launcher** (0.189.13, docs/40): a switch takes **six** words —`on`, `true` and `yes` are
 // one and the same and `off`, `false` and `no` are the other—, and the setting is the same one whichever of the three a person
 // writes. A word that is not one of the six is refused and **the setting does not move**: an app reads this number to decide
 // how to draw its grid, so a typo has to leave the page as it was and not half-changed (docs/30).
@@ -567,7 +567,7 @@ void test_cfg_sort_takes_the_six_words_of_a_switch(void) {
   TEST_ASSERT_FALSE(kernel::cfg::sort_by_usage());
   TEST_ASSERT_TRUE(kernel::execute("cfg sort false"));
   TEST_ASSERT_FALSE(kernel::cfg::sort_by_usage());
-  // **I la paraula que no és cap de les sis no mou res**: says `cfg: sort apps by usage is on or off` and the answer is the
+  // **And the word that is not any of the six moves nothing**: says `cfg: sort apps by usage is on or off` and the answer is the
   // word it had.
   TEST_ASSERT_TRUE(kernel::execute("cfg sort on"));
   TEST_ASSERT_FALSE(kernel::execute("cfg sort maybe"));
@@ -578,14 +578,14 @@ void test_cfg_sort_takes_the_six_words_of_a_switch(void) {
   TEST_ASSERT_FALSE(kernel::cfg::sort_by_usage());
 }
 
-// **El parpalleig del cursor és una preferència i no una constant** (0.189.34, l'amo: *«Crea una opcio nova de cfg anomenada
-// "cursor delay" Allarga el parpalleig del cursor a 850milis. Aquest valor es comú a tots els cursors del sistema»*): the
+// **The blink of the cursor is a preference and not a constant** (0.189.34, the owner: *«Create a new cfg option called
+// "cursor delay" Make the blink of the cursor longer to 850milis. This value is common to all the cursors of the system»*): the
 // option is two words and a number, the number is the one **every** cursor of the system blinks at —it lives in `luabind`,
 // which is the module that owns the clock of the caret— and a number that is not a blink is refused with the two ends of the
 // range and leaves the one in force alone (docs/30, docs/90).
 void test_cfg_cursor_delay_is_one_blink_for_every_cursor(void) {
   ensure_booted();
-  // **Vuit-cents cinquanta és el que aquest build porta**, i la porta ho diu sense que li demanin cap número.
+  // **Eight hundred and fifty is what this build carries**, and the door says so without being asked for any number.
   TEST_ASSERT_EQUAL_INT32(850, kernel::cfg::cursor_delay_default());
   TEST_ASSERT_EQUAL_INT32(850, static_cast<int32_t>(luabind::caret_blink_ms()));
   TEST_ASSERT_TRUE(kernel::execute("cfg cursor delay"));
@@ -593,23 +593,23 @@ void test_cfg_cursor_delay_is_one_blink_for_every_cursor(void) {
   TEST_ASSERT_TRUE(kernel::execute("cfg cursor delay 1200"));
   TEST_ASSERT_EQUAL_INT32(1200, kernel::cfg::cursor_delay());
   TEST_ASSERT_EQUAL_INT32(1200, static_cast<int32_t>(luabind::caret_blink_ms()));
-  // **Un número que no és un parpalleig no mou res**: ten milliseconds is a page painted for nobody and a minute is a cursor
+  // **A number that is not a blink moves nothing**: ten milliseconds is a page painted for nobody and a minute is a cursor
   // that looks dead, and the one in force stays where it was.
   TEST_ASSERT_FALSE(kernel::execute("cfg cursor delay 10"));
   TEST_ASSERT_FALSE(kernel::execute("cfg cursor delay 90000"));
   TEST_ASSERT_FALSE(kernel::execute("cfg cursor delay fast"));
   TEST_ASSERT_EQUAL_INT32(1200, kernel::cfg::cursor_delay());
-  // **I la segona paraula ha de ser `delay`**: `cfg cursor` tot sol és el que la diu, i `cfg cursor speed 300` no és una
-  // opció d'aquest prompt.
+  // **And the second word has to be `delay`**: `cfg cursor` alone is what says it, and `cfg cursor speed 300` is not an
+  // option of this prompt.
   TEST_ASSERT_TRUE(kernel::execute("cfg cursor"));
   TEST_ASSERT_FALSE(kernel::execute("cfg cursor speed 300"));
   TEST_ASSERT_EQUAL_INT32(1200, kernel::cfg::cursor_delay());
-  // I es torna al que el build porta, perquè la prova de després trobi el sistema com el va deixar.
+  // And it goes back to what the build carries, so that the test after it finds the system as it left it.
   TEST_ASSERT_TRUE(kernel::execute("cfg cursor delay 850"));
   TEST_ASSERT_EQUAL_INT32(850, kernel::cfg::cursor_delay());
 }
 
-// **El port sèrie cedit: mentres ho és, el prompt no hi escriu res** (0.189.20): `serial claim` gives the wire to the person
+// **The serial port given away: while it is, the prompt writes nothing to it** (0.189.20): `serial claim` gives the wire to the person
 // —or to an app— and the system stops writing to it: no answer, no version, no error; `serial release` gives it back and the
 // answer is read because the line is written **after** the port has come home. The second claim is refused, because two
 // owners of one wire is what this door exists to avoid (docs/30, docs/50).
@@ -617,33 +617,33 @@ void test_the_serial_port_is_ceded_and_the_system_goes_quiet(void) {
   ensure_booted();
   static char said[4096];
 
-  // **El port és del sistema de sortida** i ho diu.
+  // **The port belongs to the system of the output** and it says so.
   TEST_ASSERT_FALSE(kernel::serial::claimed());
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("serial"));
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "the system's"), said);
 
-  // **Es cedeix i la confirmació es llegeix** (s'escriu abans de tancar-lo).
+  // **It is given away and the confirmation is read** (it is written before closing it).
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("serial claim"));
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "the port is the prompt's"), said);
   TEST_ASSERT_TRUE(kernel::serial::claimed());
   TEST_ASSERT_EQUAL_STRING("the prompt", kernel::serial::owner());
-  // **I el port del sistema ja no hi és**, que és el que fan servir tots els escriptors del nucli.
+  // **And the port of the system is no longer there**, which is what all the file descriptors of the kernel use.
   TEST_ASSERT_NULL(kernel::serial::console());
   TEST_ASSERT_NOT_NULL(pal::system().console());
 
-  // **Mentres és cedit, `version` no diu res.**
+  // **While it is given away, `version` says nothing.**
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("version"));
   capture_end(said, sizeof(said));
   TEST_ASSERT_EQUAL_STRING("", said);
-  // **I un segon claim es refusa** amb la seva línia, que tampoc no es pot llegir.
+  // **And a second claim is refused** with its line, which cannot be read either.
   TEST_ASSERT_FALSE(kernel::execute("serial claim"));
 
-  // **Es torna, i la resposta sí que es llegeix** perquè el port ja és del sistema quan s'escriu.
+  // **It is given back, and the answer is read** because the port already belongs to the system when it is written.
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("serial release"));
   capture_end(said, sizeof(said));
@@ -651,7 +651,7 @@ void test_the_serial_port_is_ceded_and_the_system_goes_quiet(void) {
   TEST_ASSERT_FALSE(kernel::serial::claimed());
   TEST_ASSERT_NOT_NULL(kernel::serial::console());
 
-  // **I el prompt torna a parlar.**
+  // **And the prompt speaks again.**
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("version"));
   capture_end(said, sizeof(said));
@@ -664,7 +664,7 @@ void test_empty_line_is_not_an_error(void) {
 }
 
 
-// **El recompte d'usos que llegeix el prompt és el de la pàgina que els compta** (0.189.14, docs/30, docs/40, docs/75): the
+// **The count of uses that the prompt reads is the one of the page that counts them** (0.189.14, docs/30, docs/40, docs/75): the
 // count is a session named `usage` that the page writes —one `id<TAB>count` an app—, and this reads it from the same door: the
 // order is the most opened first and the name breaks a tie, and an app the count does not name comes after the ones it does.
 void test_the_count_of_the_uses_comes_back_in_the_order_of_the_page(void) {
@@ -685,15 +685,15 @@ void test_the_count_of_the_uses_comes_back_in_the_order_of_the_page(void) {
   TEST_ASSERT_EQUAL_UINT32(3, table.count[1]);
   TEST_ASSERT_EQUAL_STRING("gamma", table.ids[2]);
   TEST_ASSERT_EQUAL_UINT32(3, table.count[2]);
-  // **Una app que el recompte no nomena són zero vegades** i no un error, que és el que fa que una app nova surti a la
-  // llista igualment (docs/40).
+  // **An app the count does not name is zero times** and not an error, which is what makes a new app come out in the
+  // list all the same (docs/40).
   TEST_ASSERT_EQUAL_UINT32(0, kernel::usage::count_of(table, "delta"));
   TEST_ASSERT_EQUAL_UINT32(7, kernel::usage::count_of(table, "alpha"));
 
   TEST_ASSERT_TRUE(kernel::session::release("page", "usage"));
 }
 
-// **`apps` en l'ordre dels usos** (0.189.14, docs/30, docs/40): with `cfg sort on` the text list shows the apps the person has
+// **`apps` in the order of the uses** (0.189.14, docs/30, docs/40): with `cfg sort on` the text list shows the apps the person has
 // opened from the most to the least and then the ones nobody has opened yet —a new app has no count and it belongs on the list—,
 // and with the switch off the list is the door's, which is what it always was. The apps are written on the disk of the test and
 // the count in a session, so what is read here is the same pair of numbers the board reads.
@@ -715,7 +715,7 @@ void test_apps_lists_the_apps_in_the_order_of_the_uses(void) {
     TEST_ASSERT_TRUE(write_text(storage, path, "console.print('hi')"));
   }
 
-  // `zzz` s'ha obert dos cops, `aaa` un, i `mmm` cap: el recompte no en diu res.
+  // `zzz` has been opened twice, `aaa` once, and `mmm` not at all: the count says nothing about it.
   size_t got = 0;
   void* block = kernel::session::acquire("page", "usage", 256, got);
   TEST_ASSERT_NOT_NULL(block);
@@ -737,7 +737,7 @@ void test_apps_lists_the_apps_in_the_order_of_the_uses(void) {
   TEST_ASSERT_TRUE(used_most < used_once);
   TEST_ASSERT_TRUE(used_once < never);
 
-  // **I sense l'ajust mana l'ordre de la porta** (0.189.43): the order without the switch is the door's —a flash and a
+  // **And with the setting off the order of the door rules** (0.189.43): the order without the switch is the door's —a flash and a
   // card are read in the order the storage gives their folders, which on a host disk is not the name— so the case asks
   // the door for its order and compares the positions, instead of assuming an alphabetical sort nobody promised
   // (docs/40, docs/70).
@@ -784,38 +784,38 @@ void test_apps_lists_the_apps_in_the_order_of_the_uses(void) {
   }
 }
 
-// **`sessions destroy` té tres formes i una sola paraula** (0.189.17): el verb és `destroy` i prou —`destroy` tot, `destroy
-// <id>` tot el d'una app, i `destroy <id> <key>` una de sola— perquè dues comandes que fan el mateix són dues comandes que
-// s'han de recordar per separat. La llista de `sessions` ensenya l'id de l'app **i** la clau, i el 14/11 un mot que era a la
-// pantalla va contestar `0 block(s)`: per això la forma d'un sol mot prova primer com a app i, si no hi ha cap app amb aquell
-// nom, com a clau. El que es mesura és la conseqüència: quants blocs queden a la memòria, i que el que no s'havia de tocar hi
-// segueix (docs/30, docs/75).
+// **`sessions destroy` has three shapes and a single word** (0.189.17): the verb is `destroy` and that is it —`destroy` all, `destroy
+// <id>` all of one app, and `destroy <id> <key>` a single one— because two commands that do the same are two commands that
+// have to be remembered separately. The list of `sessions` shows the id of the app **and** the key, and on 14/11 a word that was on the
+// screen answered `0 block(s)`: that is why the shape of a single word tries first as an app and, if there is no app with that
+// name, as a key. What is measured is the consequence: how many blocks are left in the memory, and that what had not to be touched is
+// still there (docs/30, docs/75).
 void test_sessions_destroy_takes_all_an_app_or_one_session(void) {
   ensure_booted();
   const uint32_t before = kernel::session::count();
   size_t got = 0;
 
-  // Dues sessions d'una app i una d'una altra: `apps` i `usage`, com el llançador.
+  // Two sessions of one app and one of another: `apps` and `usage`, like the launcher.
   TEST_ASSERT_NOT_NULL(kernel::session::acquire("page", "apps", 256, got));
   TEST_ASSERT_NOT_NULL(kernel::session::acquire("page", "usage", 128, got));
   TEST_ASSERT_NOT_NULL(kernel::session::acquire("other", "apps", 64, got));
   TEST_ASSERT_EQUAL_UINT32(before + 3, kernel::session::count());
 
-  // **`destroy <id>` són totes les sessions d'aquella app** i només d'aquella.
+  // **`destroy <id>` is all the sessions of that app** and only of that one.
   TEST_ASSERT_TRUE(kernel::execute("sessions destroy page"));
   TEST_ASSERT_EQUAL_UINT32(before + 1, kernel::session::count());
   kernel::session::Entry rows[kSessionRows];
   TEST_ASSERT_EQUAL_UINT32(before + 1, kernel::session::entries(rows, kSessionRows));
   TEST_ASSERT_EQUAL_STRING("other", rows[before].app);
 
-  // **`destroy <id> <key>` és la parella exacta** i deixa la veïna de la mateixa app.
+  // **`destroy <id> <key>` is the exact pair** and leaves the neighbour of the same app.
   TEST_ASSERT_NOT_NULL(kernel::session::acquire("page", "apps", 256, got));
   TEST_ASSERT_NOT_NULL(kernel::session::acquire("page", "usage", 128, got));
   TEST_ASSERT_TRUE(kernel::execute("sessions destroy page usage"));
   TEST_ASSERT_EQUAL_UINT32(before + 2, kernel::session::count());
 
-  // **`destroy <clau>` és el nom que surt a la llista** quan no és cap app: cau la sessió d'aquell nom i no les altres.
-  // Es torna a demanar la `usage` de `page` perquè hi sigui i la caiguda es pugui mesurar.
+  // **`destroy <key>` is the name that comes out in the list** when it is no app: the session of that name falls and not the others.
+  // The `usage` of `page` is asked for again so that it is there and the fall can be measured.
   TEST_ASSERT_NOT_NULL(kernel::session::acquire("page", "usage", 128, got));
   TEST_ASSERT_EQUAL_UINT32(before + 3, kernel::session::count());
   TEST_ASSERT_TRUE(kernel::execute("sessions destroy usage"));
@@ -825,23 +825,23 @@ void test_sessions_destroy_takes_all_an_app_or_one_session(void) {
     TEST_ASSERT_TRUE_MESSAGE(strcmp(rows[i].key, "usage") != 0, "the session named 'usage' is still there");
   }
 
-  // **`destroy` a seques s'ho carrega tot**, la memòria i el disc.
+  // **`destroy` on its own takes everything away**, the memory and the disk.
   TEST_ASSERT_TRUE(kernel::execute("sessions destroy"));
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::count());
   TEST_ASSERT_EQUAL_UINT8(0, kernel::session::entries(rows, kSessionRows));
 
-  // **I un mot que no és res es diu i no peta**, en comptes de contestar zeros a seques; una parella que no hi és tampoc.
+  // **And a word that is nothing is said and does not crash**, instead of answering zeros on its own; a pair that is not there either.
   TEST_ASSERT_TRUE(kernel::execute("sessions destroy nosuchthing"));
   TEST_ASSERT_TRUE(kernel::execute("sessions destroy page nosuchkey"));
   TEST_ASSERT_EQUAL_UINT32(0, kernel::session::count());
 
-  // **I un verb que no és `destroy` és la línia d'ús**, no una sessió esborrada per accident.
+  // **And a verb that is not `destroy` is the usage line**, not a session erased by accident.
   TEST_ASSERT_FALSE(kernel::execute("sessions forget page"));
   TEST_ASSERT_FALSE(kernel::execute("sessions destroy a b c"));
 }
 
-// **Una app fa tantes sessions com vulgui** (0.189.36, the owner: *«el número... ja haviem parlat que no vull límits
-// artificials. Les apps han de poder fer totes les sesions que vulguin. fins que la ram o el disc rebenti!»*): the limit of
+// **An app makes as many sessions as it wants** (0.189.36, the owner: *«the number... we had already talked that I do not want artificial
+// limits. The apps have to be able to make all the sessions they want. until the ram or the disk bursts!»*): the limit of
 // eight blocks per board was a table of rows and not a memory, so a gallery that asks for one block per face answered
 // `and the table of 8 is full` with megabytes free. What this case measures is the consequence and not the field: **twenty
 // one sessions at once**, all of them alive, the last one keeping what was written into it, the listing saying twenty-one
@@ -865,7 +865,7 @@ void test_the_sessions_of_a_board_are_as_many_as_the_memory_gives(void) {
   TEST_ASSERT_EQUAL_UINT32(kAsks, kernel::session::count());
   TEST_ASSERT_EQUAL_UINT32(kAsks * 256, static_cast<uint32_t>(kernel::session::bytes_held()));
 
-  // **I la vint-i-unena sessió té el que s'hi va escriure**: a block that is there is a block and not a row that says it is.
+  // **And the twenty-first session has what was written in it**: a block that is there is a block and not a row that says it is.
   // **The answer is the bytes copied and not the length of the text**: the block is 256 and the room of the caller is 32,
   // so what comes back is those 32 bytes —the line and the zeroes after it— which is what `copy` promises (docs/30, docs/75).
   char text[32];
@@ -919,9 +919,9 @@ void test_an_ampersand_runs_an_app_in_the_background(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), "the app is alive");
   TEST_ASSERT_NULL_MESSAGE(strstr(said, "bg started"), said);
 
-  // **And the prompt is the shell's**: a line typed now runs in the shell and not in the app. **La línia la fa el torn**
-  // (0.190.245): `feed` reads the line and echoes it, i la comanda va a la cua d'ordres que el torn buida, o sigui que el
-  // cas ha de deixar córrer la cua abans de mirar què ha dit (docs/30, docs/50).
+  // **And the prompt is the shell's**: a line typed now runs in the shell and not in the app. **The line is made by the turn**
+  // (0.190.245): `feed` reads the line and echoes it, and the command goes to the queue of commands that the turn empties, so the
+  // case has to let the queue run before looking at what it has said (docs/30, docs/50).
   capture_begin();
   kernel::shell::feed("version\r", 9);
   kernel::shell::carry_out_the_orders();
@@ -974,9 +974,9 @@ void test_a_session_of_the_shell_is_a_shell_with_three_pipes(void) {
   TEST_ASSERT_TRUE_MESSAGE(kernel::shell::session_read_error(id, said, sizeof(said)) > 0, said);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "unknown command: no_existeix"), said);
 
-  // **Tres alhora, i la quarta es diu que no** (0.192.42, l'amo: *«kMaxSessions = 3»*): the door was written when one session
-  // filled the board, i el que diu la frase que la quarta rep és quantes n'hi caben —una sessió que espera una altra que potser no
-  // vindrà és el que la porta no fa (docs/30, docs/75).
+  // **Three at once, and the fourth is told no** (0.192.42, the owner: *«kMaxSessions = 3»*): the door was written when one session
+  // filled the board, and what the sentence the fourth one gets says is how many fit —a session that waits for another that may not
+  // come is what the door does not do (docs/30, docs/75).
   const uint8_t second = kernel::shell::open_session(why, sizeof(why));
   TEST_ASSERT_TRUE_MESSAGE(second > 0, why);
   TEST_ASSERT_TRUE_MESSAGE(second != id, "the second session is the first one");
@@ -1024,10 +1024,10 @@ void test_a_session_of_the_shell_is_a_shell_with_three_pipes(void) {
 // On a **serial port** nobody is at the other end to close the wire and it is the only way into a board with no
 // glass, so the session is not closed at all: the board says so, nothing that arrives is a line, and the **Enter** of
 // the terminal opens a new one. On a **virtual terminal** —the console of the emulator, a program on a PC that somebody
-// **Una ordre del sistema no obre cap sessio** (0.190.251): the page of the start is asked at a boot with a line in the queue, i al cable la
-// sessio arrenca **tancada** (0.190.184) —el xip ha de poder fer becaines—. Si la cua no distingís qui demana la línia, el primer `home` de
+// **A command of the system opens no session** (0.190.251): the page of the start is asked at a boot with a line in the queue, and on the cable the
+// session starts **closed** (0.190.184) —the chip has to be able to take naps—. If the queue did not tell apart who asks for the line, the first `home` of
 // cada arrencada se'l menjaria el `login` i la pàgina del sistema no sortiria mai: és exactament el que passava al T5S3 i no a l'emulador,
-// perquè allà la consola no és el cable (docs/30, docs/50).
+// because there the console is not the cable (docs/30, docs/50).
 void test_an_order_of_the_system_runs_with_the_session_closed(void) {
   ensure_booted();
   static char said[4096];
@@ -1038,9 +1038,9 @@ void test_an_order_of_the_system_runs_with_the_session_closed(void) {
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "press Enter to open a new one"), said);
 
-  // **La línia d'una persona tanca la sessió oberta i prou**: no s'executa. **I la versió es llegeix del nucli i no s'escriu a mà**
-  // (0.192.92): the case had `lunokOS 0.190` written in it, o sigui que va començar a fallar el dia que el nucli va pujar de versió i
-  // el que deia no era que `version` no s'hagués executat sinó que el número havia canviat (docs/85).
+  // **The line of a person closes the open session and that is it**: it does not run. **And the version is read from the kernel and not written by hand**
+  // (0.192.92): the case had `lunokOS 0.190` written in it, so it started to fail the day the kernel went up in version and
+  // what it said was not that `version` had not been run but that the number had changed (docs/85).
   char the_version[32];
   snprintf(the_version, sizeof the_version, "lunokOS %s", kernel::kVersion);
   TEST_ASSERT_TRUE(kernel::orders::post_a_line("version"));
@@ -1050,7 +1050,7 @@ void test_an_order_of_the_system_runs_with_the_session_closed(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "login: a new session"), said);
   TEST_ASSERT_NULL_MESSAGE(strstr(said, the_version), said);  // `version` did not run
 
-  // **I la del sistema sí que corre, amb la sessió com estigui**: aquesta és la que arrenca la pàgina de casa.
+  // **And the one of the system does run, with the session as it is**: this is the one that starts the home page.
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("logout"));
   capture_end(said, sizeof(said));
@@ -1091,8 +1091,8 @@ void test_the_session_of_the_console_closes_and_opens_again(void) {
   TEST_ASSERT_NULL_MESSAGE(strstr(said, "lunok> "), said);
 
   // **The Enter opens it**, and the line that arrives after it runs.
-  // **La línia es llegeix aquí i s'executa al torn** (0.190.245): `feed` deixa la comanda a la cua d'ordres, i el cas la
-  // buida perquè el que mesura és el que la consola diu —el prompt de la sessió nova i l'ajuda (docs/30, docs/50).
+  // **The line is read here and run on the turn** (0.190.245): `feed` leaves the command in the queue of commands, and the case
+  // empties it because what it measures is what the console says —the prompt of the new session and the help (docs/30, docs/50).
   capture_begin();
   kernel::shell::feed("\r", 1);
   kernel::shell::feed("help\r", 5);
@@ -1141,10 +1141,10 @@ void test_the_session_of_the_console_closes_and_opens_again(void) {
   pal::set_virtual_terminal(false);
 }
 
-// **Una línia que arriba del terminal del cable és una línia d'aquest mateix shell** (0.190.222, l'amo: *«Vull una migració completa de la
-// shell a aquest terminal serie»*): el que canvia és **qui ha dibuixat la línia** —l'editor del `console`, amb el cursor i els colors— i el
-// que es comprova aquí és que no se'n perd res: la línia s'executa, la sessió s'obre amb un Enter com al cable, i **la línia no es torna a
-// escriure**, perquè ja és a la pantalla (docs/30, docs/50, docs/80).
+// **A line that arrives from the terminal of the cable is a line of this same shell** (0.190.222, the owner: *«I want a complete migration of the
+// shell to this serial terminal»*): what changes is **who has drawn the line** —the editor of the `console`, with the cursor and the colours— and what
+// is checked here is that nothing of it is lost: the line runs, the session opens with an Enter like on the cable, and **the line is not written again**,
+// because it is already on the screen (docs/30, docs/50, docs/80).
 void test_a_line_from_the_terminal_runs_and_is_not_written_twice(void) {
   ensure_booted();
   static char said[4096];
@@ -1162,9 +1162,9 @@ void test_a_line_from_the_terminal_runs_and_is_not_written_twice(void) {
   pal::set_virtual_terminal(false);
 }
 
-// **I la consola d'aquesta banda no edita línies, i ho diu** (0.190.222): les quatre portes del terminal neixen responent que no, i és el
-// que fa que l'emulador —i la consola del vidre— segueixin tenint prompt sense cap terminal a l'altre cap. Una banda que hi digués que sí
-// sense tenir-lo deixaria el nucli esperant línies que no arriben mai (docs/45, docs/50, docs/85).
+// **And the console of this band does not edit lines, and it says so** (0.190.222): the four doors of the terminal are born answering no, and it is what
+// makes the emulator —and the console of the screen— keep having a prompt without any terminal at the other end. A band that said yes there
+// without having it would leave the kernel waiting for lines that never arrive (docs/45, docs/50, docs/85).
 void test_a_console_without_a_terminal_keeps_the_byte_path(void) {
   ensure_booted();
   pal::IConsole* console = pal::system().console();
@@ -1172,21 +1172,21 @@ void test_a_console_without_a_terminal_keeps_the_byte_path(void) {
   const char* const names[] = {"help", "version"};
   TEST_ASSERT_FALSE(console->start_the_terminal(names, 2));
   TEST_ASSERT_FALSE(console->has_a_line_editor());
-  // **I no parla codis**: és el que fa que les proves llegeixin text pla, i el que el prompt i el `clear` pregunten abans d'escriure'n
+  // **And it does not speak in codes**: it is what makes the tests read plain text, and what the prompt and the `clear` ask before writing any
   // (0.190.223, docs/50, docs/85).
   TEST_ASSERT_FALSE(console->speaks_ansi());
   char line[32];
   TEST_ASSERT_FALSE(console->take_a_line(line, sizeof(line)));
 }
 
-// **El color és un commutador i el filtre és qui el fa complir** (0.190.226, l'amo: *«totes les sortides tenen ansi, però amb aquesta opció es
-// filtra abans d'enviar a la línia»*): amb `ansi on` el text passa amb els seus codis i amb `ansi off` cada seqüència marxa sencera. És la
-// funció que el nucli crida a l'única porta que té cap a la consola, o sigui que el que es prova aquí és el que arriba a la línia
+// **The colour is a switch and the filter is what enforces it** (0.190.226, the owner: *«all the outputs have ansi, but with this option it is
+// filtered before sending it to the line»*): with `ansi on` the text goes through with its codes and with `ansi off` every sequence leaves whole. It is the
+// function the kernel calls at the only door it has towards the console, so what is tried here is what reaches the line
 // (docs/30, docs/50, docs/80).
 void test_ansi_on_keeps_the_codes_and_off_strips_them(void) {
   ensure_booted();
-  // **L'arrencada l'ha posat a `off` tota sola** (0.190.226): la consola d'aquesta banda no contesta com un terminal, i el que una persona
-  // va triar no es toca —el que es perd és el color d'aquesta sessió, no la preferència.
+  // **The start has set it to `off` on its own** (0.190.226): the console of this band does not answer like a terminal, and what a person
+  // chose is not touched —what is lost is the colour of this session, not the preference.
   static char said[4096];
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("ansi"));
@@ -1204,13 +1204,13 @@ void test_ansi_on_keeps_the_codes_and_off_strips_them(void) {
   TEST_ASSERT_EQUAL_STRING_MESSAGE(coloured, out, out);
   TEST_ASSERT_EQUAL_size_t(sizeof(coloured) - 1, used);
 
-  // **I una `ESC [` que no s'acaba no deixa mitja seqüència a la pantalla**: es pren la resta (docs/30).
+  // **And an `ESC [` that does not end leaves no half sequence on the screen**: the rest is taken (docs/30).
   TEST_ASSERT_TRUE(kernel::execute("ansi off"));
   used = kernel::shell::filter_ansi("a\033[1;3", 6, out, sizeof(out));
   TEST_ASSERT_EQUAL_STRING_MESSAGE("a", out, out);
   TEST_ASSERT_EQUAL_size_t(1, used);
 
-  // **El commutador es queda com estava**: les proves que vénen després llegeixen text pla (docs/80).
+  // **The switch stays as it was**: the tests that come after read plain text (docs/80).
   TEST_ASSERT_TRUE(kernel::execute("ansi off"));
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("ansi"));
@@ -1218,10 +1218,10 @@ void test_ansi_on_keeps_the_codes_and_off_strips_them(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "ansi: off"), said);
 }
 
-// **Els dos ATOM no escalen el rellotge i la resta sí** (0.190.227, l'amo: *«Desactiva el Dynamic Frequency Scaling per l'M5 Atom Lite i
-// l'M5 Atom Matrix. Només per aquests dos models. Que vagin sempre a 240Mhz»*). El que es guarda aquí és la diferència entre les dues
-// bandes amb el mateix binari: a l'ATOM el rang és un sol valor, el commutador de la pàgina no fa res i un pas més baix es refusa; al
-// Paper el DFS és el de sempre. **I el son lleuger no hi té res a veure** (docs/50, docs/60, docs/85).
+// **The two ATOMs do not scale the clock and the rest do** (0.190.227, the owner: *«Disable the Dynamic Frequency Scaling for the M5 Atom Lite and
+// the M5 Atom Matrix. Only for these two models. May they always go at 240MHz»*). What is kept here is the difference between the two
+// bands with the same binary: on the ATOM the range is a single value, the switch of the page does nothing and one step lower is refused; on the
+// Paper the DFS is the one of always. **And light sleep has nothing to do with it** (docs/50, docs/60, docs/85).
 void test_a_board_without_dfs_runs_at_the_top_and_the_paper_still_scales(void) {
   emu::Options opts = emu::options();
   opts.board = "m5stack-atom";
@@ -1231,7 +1231,7 @@ void test_a_board_without_dfs_runs_at_the_top_and_the_paper_still_scales(void) {
   TEST_ASSERT_FALSE_MESSAGE(power::scales_the_clock(), "the ATOM scales its clock");
   TEST_ASSERT_FALSE_MESSAGE(power::cpu_auto(), "the ATOM has a policy it cannot use");
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(240, power::cpu_mhz(), "the ATOM is not at its top");
-  // **I el que la pàgina demana no canvia res**, que és el que diu la comanda.
+  // **And what the page asks for changes nothing**, which is what the command says.
   static char said[4096];
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("power auto on"));
@@ -1246,7 +1246,7 @@ void test_a_board_without_dfs_runs_at_the_top_and_the_paper_still_scales(void) {
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "runs at 240 always"), said);
 
-  // **I el Paper, que és el mateix binari amb un altre model, escala com sempre.**
+  // **And the Paper, which is the same binary with another model, scales as always.**
   opts = emu::options();
   opts.board = "m5stack-paper";
   opts.display = true;
@@ -1255,7 +1255,7 @@ void test_a_board_without_dfs_runs_at_the_top_and_the_paper_still_scales(void) {
   TEST_ASSERT_TRUE_MESSAGE(power::scales_the_clock(), "the Paper stopped scaling");
   TEST_ASSERT_TRUE_MESSAGE(power::cpu_auto(), "the Paper lost its policy");
 
-  // **I l'emulador torna a quedar-se com aquesta suite el va trobar** (docs/85).
+  // **And the emulator goes back to being as this suite found it** (docs/85).
   opts = emu::options();
   opts.board = nullptr;
   opts.display = false;
@@ -1264,8 +1264,8 @@ void test_a_board_without_dfs_runs_at_the_top_and_the_paper_still_scales(void) {
 }
 
 // **El cartell del reinici en silenci** (0.200.70): `shell::say_in_middle` is the only thing a person sees of a board that starts again
-// because a radio did not fit in the memory, i el que aquesta prova fixa és el que el vidre ha de tenir després: **un quadre al mig, amb
-// marc i una línia de tinta, i la pàgina de sota sense tocar** —ni un rentat sencer, que esborraria el que la persona tenia davant— (docs/30,
+// because a radio did not fit in the memory, and what this test fixes is what the screen has to have afterwards: **a box in the middle, with
+// a frame and a line of ink, and the page underneath untouched** —not a whole wash, which would erase what the person had in front— (docs/30,
 // docs/50, docs/75).
 void test_the_sign_of_a_silent_restart_is_a_box_in_the_middle(void) {
   ensure_booted();
@@ -1278,7 +1278,7 @@ void test_the_sign_of_a_silent_restart_is_a_box_in_the_middle(void) {
   TEST_ASSERT_NOT_NULL(glass);
   emu::MemorySurface* surface = emu::memory_surface();
   TEST_ASSERT_NOT_NULL(surface);
-  // **Una pàgina amb una marca lluny del mig**: the box must not wash what is under it, so a black pixel of the corner has to be black
+  // **A page with a mark far from the middle**: the box must not wash what is under it, so a black pixel of the corner has to be black
   // after the sign.
   glass->clear(15);
   glass->fill_rect(4, 4, 8, 8, 0);
@@ -1302,7 +1302,7 @@ void test_the_sign_of_a_silent_restart_is_a_box_in_the_middle(void) {
                                   "no frame at the bottom");
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, surface->level_at(static_cast<uint16_t>(x + 2), static_cast<uint16_t>(y + 2)),
                                   "the inside of the sign is paper");
-  // **I la pàgina de sota hi és tota**: the corner is where it was and the ink of the words is not the whole box.
+  // **And the page underneath is all there**: the corner is where it was and the ink of the words is not the whole box.
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, surface->level_at(6, 6), "the sign washed the page under it");
   uint16_t ink = 0;
   for (uint16_t row = y; row < static_cast<uint16_t>(y + bh); ++row) {
@@ -1312,7 +1312,7 @@ void test_the_sign_of_a_silent_restart_is_a_box_in_the_middle(void) {
   }
   TEST_ASSERT_TRUE_MESSAGE(ink > bw && ink < static_cast<uint32_t>(bw) * bh / 4, "the sign is all ink or none");
 
-  // **I una placa sense vidre no té cartell, i ho diu**: the answer is the whole of what the caller needs to know.
+  // **And a board with no screen has no sign, and it says so**: the answer is the whole of what the caller needs to know.
   opts = emu::options();
   opts.board = nullptr;
   opts.display = false;
@@ -1434,10 +1434,10 @@ void test_the_extension_finder_counts_every_app_that_opens_it(void) {
   storage->remove("/apps/lunok-two");
 }
 
-// **`mkdir`, `cp` i `mv`** (0.197.3, l'amo: *«implementa "mv" i "cp" a la shell per poder traginar arxius»* i tot seguit *«i el
+// **`mkdir`, `cp` and `mv`** (0.197.3, the owner: *«implement "mv" and "cp" in the shell so I can carry files around»* and right after *«and the
 // mkdir»*): the three words a person needs to put a file where they want it, and the case walks what they are for —a folder and
 // the folders on the way to it, a copy of a file, a copy of a folder with `-r`, a rename, and the two refusals that matter (a
-// disk of only reading and a source that cannot be taken away)— i mira **el que queda al disc** i no només el que la línia diu
+// disk of only reading and a source that cannot be taken away)— and looks at **what is left on the disk** and not only what the line says
 // (docs/30, docs/70).
 void test_mkdir_cp_and_mv_take_a_file_and_a_folder_where_they_are_asked(void) {
   ensure_booted();
@@ -1457,7 +1457,7 @@ void test_mkdir_cp_and_mv_take_a_file_and_a_folder_where_they_are_asked(void) {
   TEST_ASSERT_TRUE(kernel::vfs::stat("/littlefs/tragina/una/dins", about));
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(hal::NodeType::kDir), static_cast<uint8_t>(about.type));
 
-  // **Una carpeta que ja hi és és una negativa i no una carpeta buida**: making it twice says so instead of pretending.
+  // **A folder that is already there is a refusal and not an empty folder**: making it twice says so instead of pretending.
   TEST_ASSERT_FALSE(kernel::execute("mkdir /littlefs/tragina/una/dins"));
 
   TEST_ASSERT_TRUE(write_text(storage, "/tragina/una/dins/nota.txt", "the note that travels"));
@@ -1485,7 +1485,7 @@ void test_mkdir_cp_and_mv_take_a_file_and_a_folder_where_they_are_asked(void) {
   TEST_ASSERT_TRUE(kernel::vfs::stat("/littlefs/tragina2/una/dins/nota.txt", about));
   TEST_ASSERT_EQUAL_UINT32(21, about.size);
 
-  // **Un moviment dins del mateix disc és un renombrat** and the old name is gone.
+  // **A move inside the same disk is a rename** and the old name is gone.
   capture_begin();
   const bool moved = kernel::execute("mv /littlefs/tragina2/una/dins/nota.txt /littlefs/tragina2/una/moguda.txt");
   capture_end(said, sizeof(said));
@@ -1493,13 +1493,13 @@ void test_mkdir_cp_and_mv_take_a_file_and_a_folder_where_they_are_asked(void) {
   TEST_ASSERT_TRUE(kernel::vfs::stat("/littlefs/tragina2/una/moguda.txt", about));
   TEST_ASSERT_FALSE(kernel::vfs::stat("/littlefs/tragina2/una/dins/nota.txt", about));
 
-  // **I el que no es pot escriure ho diu**: `/apps` is a mount of only reading.
+  // **And what cannot be written says so**: `/apps` is a mount of only reading.
   capture_begin();
   TEST_ASSERT_FALSE(kernel::execute("mkdir /apps/una-carpeta"));
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "read only"), said);
 
-  // **I un destí que no s'escriu es refusa abans de copiar res**: the file stays where it was, which is the half of a move
+  // **And a destination that does not write is refused before copying anything**: the file stays where it was, which is the half of a move
   // that a person can check by looking at the disk.
   capture_begin();
   TEST_ASSERT_FALSE(kernel::execute("mv /littlefs/tragina2/una/moguda.txt /apps/moguda.txt"));
@@ -1579,17 +1579,17 @@ void test_cat_prints_the_whole_file_and_not_its_first_screen(void) {
   storage->remove("/nonl.txt");
 }
 
-// **`serial send` posa el fitxer al cable i res més** (0.192.61, l'amo: *«Crea una subcomanda a serial anomenada "send"
-// "serial [send] [/path/filename]" que permeti enviar un arxiu per port serie, usant el bloqueig de serial per evitar
-// soroll.»*): el port es cedeix mentres el fitxer passa, o sigui que el que arriba a l'altre cap és el fitxer sencer i cap
-// línia del sistema pel mig, **byte a byte i sense el filtre dels codis** —un `0x1b` a dins hi arriba, que és el que separa
-// enviar un fitxer de pintar una pàgina—, i el port torna al sistema tot sol quan s'ha acabat (docs/30, docs/50).
+// **`serial send` puts the file on the cable and nothing else** (0.192.61, the owner: *«Create a subcommand in serial called "send"
+// "serial [send] [/path/filename]" that allows sending a file over the serial port, using the serial lock to avoid
+// noise.»*): the port is given away while the file goes through, so what arrives at the other end is the whole file and no
+// line of the system in between, **byte by byte and without the filter of the codes** —a `0x1b` inside gets there, which is what separates
+// sending a file from painting a page—, and the port goes back to the system on its own when it has finished (docs/30, docs/50).
 void test_serial_send_puts_the_file_on_the_wire_raw(void) {
   ensure_booted();
   hal::IStorage* storage = hal::platform().storage("/littlefs");
   TEST_ASSERT_NOT_NULL(storage);
-  // La consola d'aquesta banda no parla codis (`speaks_ansi` és fals), o sigui que un `0x1b` que arribi a la captura és un
-  // `0x1b` que ningú no ha filtrat.
+  // The console of this band does not speak in codes (`speaks_ansi` is false), so a `0x1b` that reaches the capture is a
+  // `0x1b` that nobody has filtered.
   const char kBytes[] = "hello\033[1mRAW\033[0m end\nsecond line\n";
   TEST_ASSERT_TRUE(write_text(storage, "/send-me.txt", kBytes));
 
@@ -1598,16 +1598,16 @@ void test_serial_send_puts_the_file_on_the_wire_raw(void) {
   TEST_ASSERT_TRUE(kernel::execute("serial send /littlefs/send-me.txt"));
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, kBytes), said);
-  // **I el bloqueig era d'aquesta comanda i no es queda posat**.
+  // **And the lock was this command's and is not left set**.
   TEST_ASSERT_FALSE(kernel::serial::claimed());
   TEST_ASSERT_EQUAL_STRING("", kernel::serial::owner());
 
   storage->remove("/send-me.txt");
 }
 
-// **I si el port és d'una app, el fitxer no hi passa** (0.192.61): dues coses al mateix cable és exactament el que el
-// bloqueig existeix per evitar, o sigui que `serial send` no envia res, no es queda el port i no li pren a qui el té: el
-// cable no rep ni un byte del fitxer i l'amo és qui era (docs/30, docs/50).
+// **And if the port is an app's, the file does not go through** (0.192.61): two things on the same cable is exactly what the
+// lock exists to prevent, so `serial send` sends nothing, does not take the port and does not take it from whoever has it: the
+// cable receives not one byte of the file and the owner is who it was (docs/30, docs/50).
 void test_serial_send_refuses_a_port_that_is_not_the_prompts(void) {
   ensure_booted();
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -2083,7 +2083,7 @@ void test_hexdump_of_a_missing_file_fails(void) {
   TEST_ASSERT_FALSE(kernel::execute("hexdump un cami de mes"));
 }
 
-// **A command that opens a file says which file** (0.164.4; the owner: *«si cat demana <path> perqué hexdump te <path>
+// **A command that opens a file says which file** (0.164.4; the owner: *«if cat asks for <path> why does hexdump have <path>
 // per defecte?»*): `hexdump` with nothing after it answered with the 7 168 B of `/rtc`, which nobody had asked for, and
 // `cat` said `usage: cat <path>`. The two say the same thing now and neither reads a file the person did not name
 // (docs/30, docs/70).
@@ -2169,8 +2169,8 @@ static void test_stats_prints_the_meters_that_were_never_called() {
   TEST_ASSERT_EQUAL(caps.has(hal::kCapSd) ? 1 : 0, strstr(said, "sd.read") != nullptr ? 1 : 0);
   TEST_ASSERT_EQUAL(caps.has(hal::kCapEnv) ? 1 : 0, strstr(said, "env.read") != nullptr ? 1 : 0);
   TEST_ASSERT_EQUAL(caps.has(hal::kCapImu) ? 1 : 0, strstr(said, "imu.read") != nullptr ? 1 : 0);
-  // **I el ràdio és una fila només si la placa en té** (0.190.199): el Bluetooth no és cap `kCap` —una placa pot ser un teclat i no
-  // un amfitrió—, o sigui que la pregunta es fa al HAL, que és la mateixa porta que pregunta `stats`.
+  // **And the radio is a row only if the board has one** (0.190.199): the Bluetooth is not a `kCap` —a board can be a keyboard and not
+  // a host—, so the question is asked to the HAL, which is the same door that asks `stats`.
   hal::IBluetooth* radio = hal::platform().bluetooth();
   const bool has_radio = radio != nullptr && (radio->can_bluetooth() || radio->can_host());
   const bool has_host = radio != nullptr && radio->can_host();
@@ -2178,7 +2178,7 @@ static void test_stats_prints_the_meters_that_were_never_called() {
   TEST_ASSERT_EQUAL(has_radio ? 1 : 0, strstr(said, "radio.tap") != nullptr ? 1 : 0);
   TEST_ASSERT_EQUAL(has_host ? 1 : 0, strstr(said, "radio.scan") != nullptr ? 1 : 0);
   TEST_ASSERT_EQUAL(has_host ? 1 : 0, strstr(said, "radio.pair") != nullptr ? 1 : 0);
-  // **I obrir una app ho és a tot arreu**: l'intèrpret no és cap dispositiu.
+  // **And opening an app is one everywhere**: the interpreter is no device.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "app.start"), said);
 }
 
@@ -2201,9 +2201,9 @@ void test_a_log_line_carries_its_level_and_its_tag(void) {
 }
 
 
-// **El registre és text pla i el nivell és el que es llegeix** (0.190.92, l'amo: *«treu els textos ANSI del codi»*): la línia va al port
-// tal com l'ha formatada el formatter, sense cap codi d'escapament, i el nivell hi és a la segona lletra (`[E]`, `[W]`, `[I]`) perquè és
-// el que una persona llegeix i el que una cerca troba (docs/30).
+// **The log is plain text and the level is what is read** (0.190.92, the owner: *«take the ANSI texts out of the code»*): the line goes to the port
+// just as the formatter has formatted it, without any escape code, and the level is there in the second letter (`[E]`, `[W]`, `[I]`) because it is
+// what a person reads and what a search finds (docs/30).
 static void test_the_log_is_plain_text_and_a_level() {
   ensure_booted();
   static char said[8192];
@@ -2216,7 +2216,7 @@ static void test_the_log_is_plain_text_and_a_level() {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "[E][TST] a failed line"), said);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "[W][TST] a warning"), said);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "[I][TST] a plain line"), said);
-  // **I ni un byte d'escapament a tota la sortida**: això és el que el cas guarda.
+  // **And not one escape byte in the whole output**: that is what the case keeps.
   TEST_ASSERT_NULL_MESSAGE(strstr(said, "\x1b"), said);
 }
 
@@ -2241,13 +2241,13 @@ static void test_a_burst_pays_the_wire_and_a_row_pays_the_row() {
   const uint32_t burst = emu::ink_transfer_us(64, 64, hal::FlushStyle::kBurst);
   const uint32_t bits = emu::ink_transfer_us(64, 64, hal::FlushStyle::kBits2);
   // A 64-wide row is thirty-two bytes, which is twenty-five microseconds of wire at the ten megahertz the bus goes at, and the
-  // transaction of the row itself is **a hundred** —mesurats a la placa el 15/11: 282 ms contra 229 per a la mateixa pàgina
+  // transaction of the row itself is **a hundred** —measured on the board on 15/11: 282 ms against 229 for the same page
   // (docs/95, E-11)—.
   TEST_ASSERT_EQUAL_UINT32(64u * 125u, rows);
-  // **Un esclat paga el cable de la regió sencera i una transacció per tros** (0.189.69): 2 048 bytes a deu megahertz són
-  // 1 638 µs i la regió cap en un tros dels del driver, o sigui 1 638 + 40. El que l'esclat no paga és el cent de cada
-  // fila —els 6 400 d'aquests 8 000—, i el cable és el mateix de les dues maneres; la proporció és la que el cas
-  // guarda i no un múltiple del total de les files, que es va endur la caiguda de la fila de 1 100 a 100 (docs/50, docs/95).
+  // **A burst pays the cable of the whole region and one transaction per piece** (0.189.69): 2 048 bytes at ten megahertz are
+  // 1 638 µs and the region fits in one piece of the driver's, so 1 638 + 40. What the burst does not pay is the hundred of every
+  // row —the 6 400 of those 8 000—, and the cable is the same both ways; the proportion is what the case
+  // keeps and not a multiple of the total of the rows, which took the fall of the row from 1 100 to 100 (docs/50, docs/95).
   TEST_ASSERT_EQUAL_UINT32(1638u + 40u, burst);
   TEST_ASSERT_TRUE_MESSAGE(burst * 4u < rows, "a burst is the wire of the region and not a row per line");
   // Two bits a pixel is four pixels a byte, o sigui 1 024 bytes on the wire for the same frame and one stretch instead of two:
@@ -2284,8 +2284,8 @@ static void test_the_panel_says_where_a_partial_paint_starts() {
   TEST_ASSERT_TRUE(kernel::execute("panel"));
   capture_end(said, sizeof(said));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "panel: a partial paint starts at the box of the change"), said);
-  // **Les paraules del panell creixen** (0.189.66, 0.189.93): `bus` i `flush` s'hi van afegir després d'aquest cas, i el que
-  // es guarda aqui és que la resposta digui les dues que canvien on comença una pintada parcial, no la llista sencera.
+  // **The words of the panel grow** (0.189.66, 0.189.93): `bus` and `flush` were added after this case, and what
+  // is kept here is that the answer says the two that change where a partial paint begins, not the whole list.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "panel [edge|box"), said);
 
   // **A third word is refused and changes nothing**: a command that guesses between two rectangles is a command that
@@ -2311,10 +2311,10 @@ static void test_the_panel_says_where_a_partial_paint_starts() {
   kernel::boot(hal::platform());
 }
 
-// **Els tres noms que el vidre parla** (0.189.67): `rows`, `burst` i `2bit`, i cap quart. El número de l'últim no és una
-// tria d'estil sinó el format que el controlador té de debò —`IT8951_2BPP`, el valor zero del camp de píxel— i per això el
-// nom antic, el d'un bit, s'ha de refusar: acceptar-lo seria tornar a enviar mig rectangle amb l'etiqueta d'una cosa que el
-// xip no sap fer (docs/50).
+// **The three names the screen speaks** (0.189.67): `rows`, `burst` and `2bit`, and no fourth. The number of the last one is not a
+// choice of style but the format the controller really has —`IT8951_2BPP`, the zero value of the pixel field— and that is why the
+// old name, the one of a bit, has to be refused: accepting it would mean sending half a rectangle again with the label of a thing the
+// chip does not know how to do (docs/50).
 static void test_the_three_ways_are_named_and_one_bit_is_not_one_of_them() {
   ensure_booted();
   static char said[1024];
@@ -2343,8 +2343,8 @@ static void test_the_three_ways_are_named_and_one_bit_is_not_one_of_them() {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(said, "usage: panel flush [rows|burst|2bit]"), said);
   TEST_ASSERT_TRUE_MESSAGE(kernel::display::flush_style() == hal::FlushStyle::kBits2, "a refused word changes nothing");
 
-  // **El rellotge del bus** (0.189.77): el vidre de l'emulador no en té —el preu del cable allà és un model i el rellotge que
-  // el canviaria és el de la màquina—, i ho diu en comptes d'inventar-se un número o de dir que sí.
+  // **The clock of the bus** (0.189.77): the screen of the emulator has none —the price of the cable there is a model and the clock that
+  // would change it is the machine's—, and it says so instead of inventing a number or saying yes.
   capture_begin();
   TEST_ASSERT_TRUE(kernel::execute("panel bus"));
   capture_end(said, sizeof(said));
@@ -2367,7 +2367,7 @@ static void test_the_three_ways_are_named_and_one_bit_is_not_one_of_them() {
   kernel::boot(hal::platform());
 }
 
-// **Una banda de files és les seves files, una darrere l'altra** (0.189.70): gathering a band reads the image in lines of the
+// **A band of rows is its rows, one behind the other** (0.189.70): gathering a band reads the image in lines of the
 // cache instead of a pixel at a time, and the only thing that may change with that is how long it takes — the page is the
 // same page, the same bytes in the same order—. The image below has a different nibble at every pixel, so a swapped pair, a
 // turned row or a band whose rows went back to front cannot pass this.
@@ -2409,7 +2409,7 @@ static void test_a_band_is_its_rows_one_after_another() {
 }
 
 
-// **La càrrega d'una finestra és una paraula amb una banda** (0.189.93, docs/50, docs/60): the shell command `load` answers
+// **The load of a window is one word with a band** (0.189.93, docs/50, docs/60): the shell command `load` answers
 // low, normal or high, and the boundaries have five points of band on each side so a board that sits on one of them does not
 // move the clock of its processor at every turn. The three words are the three steps the policy will use —80, 160, 240— and
 // this case holds the arithmetic and nothing about the board, because the arithmetic is what a board cannot be asked twice.

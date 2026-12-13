@@ -1,6 +1,6 @@
 -- ============================================================================
---  jellyfin: **el comandament d'un servidor Jellyfin de la xarxa local**
---  (portat de `PaperOS :: apps/Jellyfin`, versió 2.10.0).
+--  jellyfin: **the remote of a Jellyfin server of the local network**
+--  (ported from `PaperOS :: apps/Jellyfin`, version 2.10.0).
 -- ============================================================================
 --  THE REMOTE OF A JELLYFIN SERVER: who is connected, what is playing, the four
 --  commands a remote has (play/pause, previous, next, stop), a bar that moves the
@@ -16,17 +16,17 @@
 --  disk can command the server, and that is said in `Jellyfin.md` and not
 --  discovered later.
 --
---  HOW TO MOVE AROUND: the four screens are four TABS of the system's strip (l'amo
---  del paper, 20/10: *«no usis botons usa tabs»*), and the buttons left on each
+--  HOW TO MOVE AROUND: the four screens are four TABS of the system's strip (the owner
+--  of the paper, 20/10: *«do not use buttons use tabs»*), and the buttons left on each
 --  page are its ACTIONS and nothing else. The settings are not a tab: they are the
---  gear at the top right (21/10: *«Treu settings dels tabs, usa un botó amb una
---  icona de roda dentada a dalt a la dreta sobre les tabs»*).
+--  gear at the top right (21/10: *«Take settings out of the tabs, use a button with a
+--  gear icon at the top right above the tabs»*).
 --
 --  WHAT CHANGED IN THE PORT, said here and not discovered later:
 --    - the page is built with the controls of this system and not painted by hand
 --      —there is no `on_draw`, `on_tap` nor `on_gesture` here (docs/45, trap 7)—:
 --      the remote of the paper is a page of keys with the same seven of them and
---      the sizes the owner asked for (24/10: *«Els botons? una mica mes grans»*);
+--      the sizes the owner asked for (24/10: *«The buttons? a little bigger»*);
 --    - the pictures are the server's PNGs drawn with `ui.image`/`cv:image`, and the
 --      `.cache.ics` of the paper does not travel: here the cache of a picture is
 --      the system's `fs.thumbnail`, and it caps at 256 px (docs/30, docs/46);
@@ -70,13 +70,13 @@ local kTitle = scale_for(57)
 
 local Margin = 12
 local GearW, GearH = 56, 48   -- the floor of a finger this house gives everything a person presses
-local TabH = 63               -- 24/10, l'amo: *«Les tabs en mode vertical son massa estrets, no es poden pitjar bé?»*
+local TabH = 63               -- 24/10, the owner: *«The tabs in vertical mode are too narrow, can't they be pressed well?»*
 local Gap = 8
 
 local INK, GREY, PAPER = 0, 8, 15
 
--- The picture of the control page is the band of the glass (25/10, l'amo: *«Fes la imatge de portada del tamany de l'ample
--- de la pantalla»*) and the grid keeps the poster of 200 x 300, which is what a cell holds.
+-- The picture of the control page is the band of the glass (25/10, the owner: *«Make the cover picture the size of the width
+-- of the screen»*) and the grid keeps the poster of 200 x 300, which is what a cell holds.
 local ArtW, ArtH = 540, 360
 local PosterW, PosterH = 200, 300
 
@@ -86,12 +86,12 @@ local CardPad = 10
 local ColGap = 16
 local CardBarH = 14
 
--- The keys of the control page (25/10, l'amo: *«Els botons? una mica mes grans»*).
+-- The keys of the control page (25/10, the owner: *«The buttons? a little bigger»*).
 local CtlBig, CtlSmall = 96, 68
 
 -- The clock of the page: every PollMs the list is asked again QUIETLY so that the position on the glass is set back to the
--- server's word (24/10, l'amo: *«Fes que a "Control" el temps corri segons si el video está en play o pausa. De tant en tant
--- connecta per rectificar a quina part del vídeo estem»*).
+-- server's word (24/10, the owner: *«Make the time in "Control" run according to whether the video is in play or pause. From time to time
+-- connect to correct which part of the video we are in»*).
 local PollMs = 30000
 
 -- ---------------------------------------------------------------- the state of the app
@@ -157,10 +157,10 @@ local function give_back()
 end
 
 --[[
-**UN GANXO NO POT ESPERAR** (0.198.2 del temps, i docs/30): `:await()` dins d'un `on_click`, d'un `on_change` o d'un `on_page`
-respon **`E_NOTASK`**, perquè el ganxo es crida amb la coroutine de l'app aturada. O sigui que el que fa un ganxo és dir què
-vol —`want()`— i el bucle, que sí que espera, és qui ho fa: el mateix pacte que el botó de `Save` del temps (l'amo, amb
-l'app a la mà: *«send nothing?»* i la línia `E_NOTASK` al registre de la placa).
+**A HOOK CANNOT WAIT** (0.198.2 of the clock, and docs/30): `:await()` inside an `on_click`, an `on_change` or an `on_page`
+answers **`E_NOTASK`**, because the hook is called with the app's coroutine stopped. So what a hook does is say what it
+wants —`want()`— and the loop, which does wait, is the one that does it: the same pact as the `Save` button of the clock (the owner, with
+the app in his hand: *«send nothing?»* and the `E_NOTASK` line in the board's log).
 ]]
 local wish = nil
 
@@ -177,12 +177,12 @@ end
 
 --[[
 WHAT THE SCREEN SAYS, AND THE LOG SAYS IT TOO —and with no cut—: a reason cut in the middle is a reason nobody can act on,
-and the log has no such ceiling. The owner asked for it with the original app in his hand (20/10): *«Fes que els errors en
-pantalla es vegin al log també»*.
+and the log has no such ceiling. The owner asked for it with the original app in his hand (20/10): *«Make the errors on
+screen be seen in the log too»*.
 ]]
--- **Un text que canvia no arriba al vidre sol**: `ui.present` és l'única porta (docs/30), i una línia d'estat que es
--- queda a la memòria és una app que no diu res. El pass s'omet mentre la pàgina es construeix, que és quan els controls que
--- canvien el text encara no tenen lloc.
+-- **A text that changes does not reach the glass on its own**: `ui.present` is the only door (docs/30), and a line of state that
+-- stays in memory is an app that says nothing. The pass is skipped while the page is being built, which is when the controls that
+-- change the text have no place yet.
 local page_ready_ = false
 
 local function repaint()
@@ -286,10 +286,10 @@ local function write_settings()
 end
 
 --[[
-**UNA ORDRE ÉS UN POST** (0.199.3, i el `405` que va sortir al registre de la placa: *«jellyfin: This system cannot POST: the
-command did not go»*). `http.post` és la porta nova del nucli —un verb amb el cos buit—, i sense ella una mateixa adreça seria un
-`GET` que el servidor refusa. Si la porta no hi és (una placa amb un nucli més vell), es diu i no s'envia res: una ordre que no
-surt no és una ordre que ha anat bé.
+**AN ORDER IS A POST** (0.199.3, and the `405` that came out in the board's log: *«jellyfin: This system cannot POST: the
+command did not go»*). `http.post` is the new door of the kernel —a verb with an empty body—, and without it the same address would be a
+`GET` that the server refuses. If the door is not there (a board with an older kernel), it is said and nothing is sent: an order that does not
+go out is not an order that has gone well.
 ]]
 local function send(address)
   if http.post == nil then return false, 'E_UNSUPPORTED', nil end
@@ -304,9 +304,9 @@ end
 
 -- ---------------------------------------------------------------- the questions
 
--- **El refús del killswitch es diu amb les paraules de la persona** (1.0.19, l'amo: *«Les apps sense admin només poden consultar si
--- tenen permis i si fan cap petició el sistema els deixa o no segons l'estat del killswitch»*): the radio is not broken and the server
--- is not down — the Wi-Fi key of the panel is off, i això es canvia amb una clau i no amb un reintent (docs/30, docs/50).
+-- **The refusal of the killswitch is said with the person's words** (1.0.19, the owner: *«Apps without admin can only check whether
+-- they have permission and if they make any request the system lets them or not according to the state of the killswitch»*): the radio is not broken and the server
+-- is not down — the Wi-Fi key of the panel is off, and that is changed with a key and not with a retry (docs/30, docs/50).
 local kNoRadio = 'the Wi-Fi key of the panel is off: turn it on and ask again'
 
 local function why_not(problem)
@@ -464,7 +464,7 @@ ask_sessions = function(quiet)
     end
   end
 
-  -- ONE SESSION IS NOT A QUESTION (24/10, l'amo: *«Si només hi ha una sessió s'usa aquesta directament»*): in a house there
+  -- ONE SESSION IS NOT A QUESTION (24/10, the owner: *«If there is only one session, use that one directly»*): in a house there
   -- is one television, and the row that says "choose one" only exists for the day there are two.
   if chosen_ == 0 and #sessions_ == 1 then chosen_ = 1 end
 
@@ -580,7 +580,7 @@ ask_poster = function()
 end
 
 -- The pictures of the two cards of a page, one at a time: a cover that is already on the disk is not downloaded again
--- (24/10, l'amo: *«si esta a caché ja saps que no cal demanar-la»*).
+-- (24/10, the owner: *«if it is in the cache you already know it need not be asked for»*).
 local function fill_pictures(page)
   if not configured() then return end
   local first = (page - 1) * 2
@@ -865,9 +865,9 @@ local function build_gear()
   local gear = keep(ui.button(GearW, GearH))
   if gear == nil then return nil end
   gear.icon = 'settings'
-  -- **El clic deixa un `wish` i no fa la feina** (0.199.4): `show()` allibera tots els controls i en construeix de nous, i
-  -- fer-ho amb el botó que el sistema té a la mà és desfer la pàgina sota el seu propi clic. És la mateixa porta que la resta
-  -- de clics de l'app (`want`), i és el que faltava aquí (l'amo: *«Quan l'app falla no deixa accedir a Settings de l'app»*).
+  -- **The click leaves a `wish` and does not do the work** (0.199.4): `show()` releases all the controls and builds new ones, and
+  -- doing it with the button the system has in its hand is undoing the page under its own click. It is the same door as the rest
+  -- of the clicks of the app (`want`), and it is what was missing here (the owner: *«When the app fails it does not let you reach the Settings of the app»*).
   gear.on_click = function()
     want(function()
       if screen_ == 'settings' then
@@ -970,8 +970,8 @@ local function build_sessions(width, top, bottom)
   list:place(Margin, y)
 
   for i = 1, #sessions_ do
-    -- **UNA FILA ÉS UN CLIENT A COMANDAR**, i la pàgina que obre és el control d'aquella sessió. Un `ui.list_entry` és la fila
-    -- d'aquesta casa amb el seu `on_click` (docs/30 § `ui.list` amb entrades, apps/files i apps/fonts).
+    -- **A ROW IS A CLIENT TO COMMAND**, and the page it opens is the control of that session. A `ui.list_entry` is the row
+    -- of this house with its `on_click` (docs/30 § `ui.list` with entries, apps/files and apps/fonts).
     local entry = ui.list_entry(width - 2 * Margin, list.row_height)
     if entry ~= nil then
       local who = ui.label(width - 2 * Margin - 16, ui.line_height(kBody))
@@ -1015,9 +1015,9 @@ end
 -- ---------------------------------------------------------------- the page: Continue
 
 --[[
-A CARD OF WHAT IS HALF WATCHED: THE PICTURE ON THE LEFT AND THE STORY ON THE RIGHT (24/10, l'amo: *«La imatge de la caràtula
-a un bon tamany / A la dreta, el títol en gran / Sota el titol, la barra de % de vist / Sota la barra, el temps restant / Sota
-el temps restant: mes info del video»*).
+A CARD OF WHAT IS HALF WATCHED: THE PICTURE ON THE LEFT AND THE STORY ON THE RIGHT (24/10, the owner: *«The cover picture
+at a good size / On the right, the title big / Below the title, the % seen bar / Below the bar, the time left / Below
+the time left: more info of the video»*).
 
 The paper drew the card with its own pencil because it had no widget for it. Here the card is a row of the system's list (a
 `ui.list_entry`), the picture is a `ui.canvas` that paints the file, and the bar of what is seen is `ui.progress`: the same
@@ -1036,7 +1036,7 @@ local function add_card(list, index, r, width, height, n)
   local picture = keep(ui.canvas(poster_w, poster_h))
   if picture ~= nil then
     picture:place(pad, pad)
-    -- **El fitxer es mira en el moment de pintar i no quan es fa el control**: a picture that arrives after the card was
+    -- **The file is looked at at the moment of painting and not when the control is made**: a picture that arrives after the card was
     -- built —the page asks for its two covers when it is opened— is a picture that a canvas with a decision taken at build
     -- time would never show (docs/30, docs/50).
     picture.on_draw = function(self)
@@ -1114,8 +1114,8 @@ local function add_card(list, index, r, width, height, n)
 end
 
 local function build_continue(width, top, bottom)
-  -- Les caràtules de la pàgina que es veurà es demanen abans de fer els controls: un canvas que es dibuixa no pot anar a la
-  -- xarxa (docs/30, docs/50).
+  -- The covers of the page that will be seen are asked for before making the controls: a canvas that is drawn cannot go to the
+  -- network (docs/30, docs/50).
   fill_pictures(resume_page_)
 
   named.count = keep(ui.label(width - 2 * Margin, ui.line_height(kSmall)))
@@ -1143,9 +1143,9 @@ local function build_continue(width, top, bottom)
   list.on_page = function(self, page)
     resume_page_ = page
     save_state()
-    -- LES CARÀTULES DE LA PÀGINA NOVA es demanen al bucle i la pàgina no es refà: els canvas d'aquesta pàgina miren el fitxer
-    -- en el moment de pintar, o sigui que el que arriba es veu sense tornar a fer cap control (i tornar a fer-los des d'un
-    -- ganxo d'un control és el que la casa diu que no es fa, docs/30).
+    -- THE COVERS OF THE NEW PAGE are asked for in the loop and the page is not made again: the canvases of this page look at the file
+    -- at the moment of painting, so what arrives is seen without making any control again (and making them again from a
+    -- hook of a control is what the house says is not done, docs/30).
     want(function()
       fill_pictures(page)
       ui.present('gc16')
@@ -1251,7 +1251,7 @@ local function build_control(width, top, bottom)
   --[[
   THE BAR AND ITS THREE TIMES: the slider IS the bar —a finger on its tube puts the position where it fell, which is the
   draggable bar of the paper— and the line under it says how much has gone, how much there is and how much is left (24/10,
-  l'amo: *«posa també una barra de progrés amb el temps total i el temps transcorregut, també el temps perquè acabi»*). The
+  the owner: *«put also a progress bar with the total time and the elapsed time, also the time for it to end»*). The
   number of the slider is in minutes because a slider shows its value and a value in seconds is a number nobody reads.
   ]]
   named.bar = keep(ui.slider(col_w, 44))
@@ -1444,10 +1444,10 @@ show = function(which)
   give_back()
   screen_ = which
 
-  -- **El paper es neteja abans de fer-hi res** (trap 5 de docs/45): `release()` torna el control al sistema al proper
-  -- `present` i el que hi havia pintat es queda al vidre on la pàgina nova no hi pinta res —o sigui la pàgina que se'n va
-  -- sota la que arriba—, que és el que es veia com les pestanyes barrejades (l'amo: *«Les pestanyes "Server" i "Session"
-  -- estan barrejades»*). Un `ui.clear(15)` és tota la vista de paper i els controls es tornen a dibuixar a sobre.
+  -- **The paper is cleaned before doing anything on it** (trap 5 of docs/45): `release()` returns the control to the system at the next
+  -- `present` and what was painted stays on the glass where the new page paints nothing —so the page that leaves
+  -- under the one that arrives—, which is what was seen as the mixed-up tabs (the owner: *«The "Server" and "Session" tabs
+  -- are mixed up»*). A `ui.clear(15)` is the whole paper view and the controls are drawn again on top.
   ui.clear(PAPER)
 
   local width = view.width
@@ -1541,14 +1541,14 @@ THE CLOCK OF THE PAGE, AND NOTHING ELSE.
 
 Every `PollMs` the list is asked again QUIETLY, so that the position on the glass is set back to the server's word: the two
 clocks —the television's and this app's— were never promised to run at the same speed, and this is the only thing that fixes
-that. It paints nothing on its own (24/10, l'amo: *«No redibuixis el tab "Control" cada segon!»*): the time becomes pixels
+that. It paints nothing on its own (24/10, the owner: *«Do not redraw the "Control" tab every second!»*): the time becomes pixels
 when something else asks for a pass —an answer, a command, a finger on the bar—.
 ]]
 local last_poll = sys.time_ms()
 
 while true do
-  -- **El que un ganxo ha demanat es fa aquí**: aquesta és l'única coroutine que pot esperar una resposta de la xarxa, i el que
-  -- arriba d'un `on_click` és un `wish` i no una crida (docs/30).
+  -- **What a hook has asked for is done here**: this is the only coroutine that can wait for an answer from the network, and what
+  -- arrives from an `on_click` is a `wish` and not a call (docs/30).
   if wish ~= nil then
     local job = wish
     wish = nil

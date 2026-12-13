@@ -38,8 +38,8 @@ bool g_button_down = false;
 // page, one button per key, centred, and the one that is down filled in, so a click has an answer on the
 // screen and not only in the log (docs/85). It is the same window as the glass, which is what makes a click
 // here and a click on the page the same gesture with two meanings, told apart by where the pointer is.
-// **Els botons de la caixa, en una còpia** (0.192.7): `emu::model()` torna el model per valor, o sigui que un punter a la seva taula
-// quedaria penjat; el que es desa és la taula sencera.
+// **The buttons of the case, in a copy** (0.192.7): `emu::model()` returns the model by value, so a pointer to its table
+// would be left hanging; what is saved is the whole table.
 Button g_buttons[kMostButtons];
 uint8_t g_button_count = 0;
 uint16_t g_win_w = 0;    // the window, in window pixels
@@ -129,8 +129,8 @@ void draw_lights() {
 
 // **The release the pump owes** (0.179.21): a click is kept down for `kClickHoldMs` so that a turn of the kernel reads it,
 // and this is the pump that puts it back up —the mouse has already been lifted and no more events are coming— (docs/85).
-// **Un botó de la finestra, cadascun amb la seva feina** (0.192.7): només el que és una tecla del nucli passa pel camí de les tecles; el
-// `RESET` reinicia la placa, el `BOOT` compta com una pulsació (desperta un xip adormit) i el que no és res no fa res (docs/50, docs/85).
+// **A button of the window, each one with its job** (0.192.7): only the one that is a key of the kernel goes through the path of the keys; the
+// `RESET` restarts the board, the `BOOT` counts as a press (it wakes a sleeping chip) and what is nothing does nothing (docs/50, docs/85).
 void press_button_of(uint8_t at) {
   if (at >= g_button_count) return;
   const Button& one = g_buttons[at];
@@ -169,8 +169,8 @@ void draw_keys() {
     int h = 0;
     if (!gui_button_rect(g_buttons, g_button_count, i, g_win_w, g_win_h, x, y, w, h)) continue;
     const Button& one = g_buttons[i];
-    // **Un botó que no és una tecla no s'apaga mai** (0.192.7): el `RESET` reinicia, el `BOOT` no el llegeix ningú mentre la placa corre i
-    // l'`IO48` no és res; només el que és una tecla del nucli té un estat que ensenyar (docs/50, docs/85).
+    // **A button that is not a key never goes off** (0.192.7): `RESET` restarts, `BOOT` is read by nobody while the board runs and
+    // `IO48` is nothing; only what is a key of the kernel has a state to show (docs/50, docs/85).
     const bool down = (one.role == ButtonRole::kKey) && one.key != 0xFF && key_down(one.key);
     XSetForeground(g_display, g_gc, down ? g_key_pressed : g_key_face);
     XFillRectangle(g_display, g_window, g_gc, x, y, static_cast<unsigned>(kKeyButtonWidth),
@@ -178,8 +178,8 @@ void draw_keys() {
     XSetForeground(g_display, g_gc, down ? g_key_pressed : g_key_edge);
     XDrawRectangle(g_display, g_window, g_gc, x, y, static_cast<unsigned>(kKeyButtonWidth - 1),
                    static_cast<unsigned>(kKeyButtonHeight - 1));
-    // **El nom que hi ha escrit a la caixa** (0.192.7): `RESET`, `POWER`, `BOOT`, `IO48`, `PWR`, `UP`, `DOWN` o `BUTTON` — el nom del
-    // botó i no una paraula que el codi s'inventi, perquè qui mira la finestra ha de saber què prem (docs/85).
+    // **The name written on the case** (0.192.7): `RESET`, `POWER`, `BOOT`, `IO48`, `PWR`, `UP`, `DOWN` or `BUTTON` — the name of the
+    // button and not a word the code invents, because whoever looks at the window has to know what they are pressing (docs/85).
     if (g_font != nullptr) {
       const char* label = one.name;
       const int len = static_cast<int>(strlen(label));
@@ -283,8 +283,8 @@ bool gui_open(uint16_t width, uint16_t height, const Button* buttons, uint8_t co
   // **The keys go where the descriptor of the input says they are**: a dial on a side face is a column down
   // that side and a key on the top or the front is a row under the page. The window is the page plus that
   // strip: one window is one thing to place and one thing to look at, and two windows were two (docs/85).
-  // **Els botons de la caixa, i poden ser a les dues cares** (0.192.7): a strip on the left, a strip on the right and a row under the page,
-  // segons la cara de cada botó, i la pàgina es queda el que hi ha entremig (docs/50, docs/85).
+  // **The buttons of the case, and they can be on both faces** (0.192.7): a strip on the left, a strip on the right and a row under the page,
+  // according to the face of every button, and the page keeps what is in between (docs/50, docs/85).
   g_button_count = (count > kMostButtons) ? kMostButtons : count;
   for (uint8_t i = 0; i < g_button_count; ++i) g_buttons[i] = buttons[i];
   const bool has_left = gui_buttons_on(g_buttons, g_button_count, KeySide::kLeft) > 0;
@@ -381,8 +381,8 @@ bool gui_open(uint16_t width, uint16_t height, const Button* buttons, uint8_t co
   return true;
 }
 
-// Declared before the turn needs it and defined below, with `gui_close`: **el que és de la finestra i el que és de la connexió**
-// són dues coses des de la 0.190.282 (docs/85).
+// Declared before the turn needs it and defined below, with `gui_close`: **what belongs to the window and what belongs to the connection**
+// are two things since 0.190.282 (docs/85).
 namespace {
 void forget_the_window();
 }
@@ -428,8 +428,8 @@ void gui_pump() {
     } else if (event.type == ButtonPress && event.xbutton.button == Button1) {
       // **A click on a button is a key and a click on the page is a finger**: the same button of the mouse
       // and two meanings, told apart by where the pointer is (docs/85).
-      // **Cada botó fa el que fa a la placa** (0.192.7): el `POWER` és una tecla del nucli, el `RESET` reinicia la placa, el `BOOT` compta com
-      // una pulsació (desperta un xip adormit) i l'`IO48` no fa res (docs/50, docs/85).
+      // **Every button does what it does on the board** (0.192.7): `POWER` is a key of the kernel, `RESET` restarts the board, `BOOT` counts as
+      // a press (it wakes a sleeping chip) and `IO48` does nothing (docs/50, docs/85).
       const int at = gui_button_at(event.xbutton.x, event.xbutton.y, g_buttons, g_button_count, g_win_w, g_win_h);
       const bool on_the_page = static_cast<uint16_t>(event.xbutton.x) >= g_page_x &&
                                static_cast<uint16_t>(event.xbutton.x) < g_page_x + g_page_w &&
@@ -482,11 +482,11 @@ uint8_t gui_scale() { return (g_display != nullptr) ? g_scale : 0; }
 
 namespace {
 
-// **Una finestra que marxa, i la connexió que es queda** (0.190.282): a turn of the page is not the end of the run —the window
-// is made again for the new rectangle and the connection to the X server is the same one—, i tancar la connexió i tornar-la a
-// obrir al mig d'un gir deixava el vidre **sense finestra** de tant en tant: la segona `XOpenDisplay` podia dir que no i
-// `gui_open` tornava sense dir res (vist en un run amb `--gui`, l'1 de cada tres cops, amb la pàgina a 960 × 540 i sense cap
-// error a la sortida). El que s'ha de tornar quan canvia la mida és el que és de la finestra: el dibuix, el context, la lletra
+// **A window that leaves, and the connection that stays** (0.190.282): a turn of the page is not the end of the run —the window
+// is made again for the new rectangle and the connection to the X server is the same one—, and closing the connection and opening it
+// again in the middle of a turn left the screen **without a window** now and then: the second `XOpenDisplay` could say no and
+// `gui_open` came back saying nothing (seen in a run with `--gui`, one out of every three times, with the page at 960 × 540 and with no
+// error on the output). What has to be given back when the size changes is what belongs to the window: the drawing, the context, the font
 // i la finestra (docs/85).
 void forget_the_window() {
   if (g_display == nullptr) return;

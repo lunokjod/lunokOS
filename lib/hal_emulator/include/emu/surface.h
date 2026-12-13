@@ -38,7 +38,7 @@ class MemorySurface : public hal::ISurface {
     from_box_ = on;
     return true;
   }
-  // **Com s'envien els píxels** (0.189.66): the glass of the emulator has no controller, so all three styles paint the same
+  // **How the pixels are sent** (0.189.66): the screen of the emulator has no controller, so all three styles paint the same
   // page —**and cost what they cost on the board**, which is the whole reason to have them here: `rows` pays 1 100 µs per
   // row, a burst pays the wire, and two bits a pixel pay half of it. A run that asks for a burst and a run that does
   // not are two different waits with the same picture, which is what a person choosing between them needs to see
@@ -59,7 +59,7 @@ class MemorySurface : public hal::ISurface {
   // that come after, which is what the controller of the Paper does with the command. A test that asks the glass for a
   // picture after the way down would otherwise get a page, and the board gets nothing (docs/50, docs/85).
   bool rest() override;
-  // **I torna a despertar-se com el panell de debò** (0.189.43): the case that asks the glass to sleep is measuring the way
+  // **And it wakes up again like the real panel** (0.189.43): the case that asks the screen to sleep is measuring the way
   // down, and the cases after it are not —the surface is one object for the whole run, so a sleep that stays would leave
   // every page of the suite refused with `the panel has gone to sleep`—. Not part of `hal::ISurface`: it is the model's
   // own door and a test is the only caller (docs/85).
@@ -67,9 +67,9 @@ class MemorySurface : public hal::ISurface {
   // Whether the sleep has been asked for, which is what a test reads.
   bool resting() const { return resting_; }
 
-  // **La pàgina, tal com la té el vidre** (0.192.59): the same bytes `bits()` gives a test, a row at a time, i és el que la
-  // comanda `screenshot` desa. El que torna és **el que s'ha pintat** i no el que el model de tinta mostra: una foto no ha de
-  // portar-hi els fantasmes d'una passada `du`, que són del panell i no de la imatge (docs/50, docs/85).
+  // **The page, as the screen has it** (0.192.59): the same bytes `bits()` gives a test, a row at a time, and it is what the
+  // command `screenshot` saves. What comes back is **what has been painted** and not what the model of ink shows: a photo must not
+  // carry the ghosts of a `du` pass, which belong to the panel and not to the image (docs/50, docs/85).
   bool read_row(uint16_t y, uint8_t* packed, uint16_t stride) const override;
 
   // What a test asks: the pixels themselves, and how the panel was asked to work.
@@ -129,7 +129,7 @@ class MemorySurface : public hal::ISurface {
   };
   static const uint32_t kMaxPaints = 8;
   uint32_t paint_count() const { return paint_count_; }
-  // **El model d'aquest vidre, dit amb les seves dues meitats** (0.190.142): the ink of the quality —which is paid once, whatever the
+  // **The model of this screen, said with its two halves** (0.190.142): the ink of the quality —which is paid once, whatever the
   // rectangle— and the wire of the pixels, which is what `ink_transfer_us` already charges every paint (docs/50, docs/85).
   uint32_t paint_cost_ms(uint16_t w, uint16_t h, hal::UpdateMode mode) const override {
     return ink_mode(mode).ms + ink_transfer_us(w, h, style_) / 1000u;

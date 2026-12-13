@@ -53,8 +53,8 @@ uint32_t boot_us(const emu::Model& hw) {
 }
 
 // **The cell of the model** is `emu::model().cell_mah` —1150 mAh on the Paper, which is what its case says— and it is written
-// in the model and not here since 0.190.155, perquè el comptador de la placa i la línia de l'emulador han de dir el mateix
-// número (docs/50, docs/85). The voltage itself is the curve's business (`hal/battery.h`).
+// in the model and not here since 0.190.155, because the counter of the board and the line of the emulator have to say the same
+// number (docs/50, docs/85). The voltage itself is the curve's business (`hal/battery.h`).
 const int kCellFullMv = 4200;
 
 // **What one instruction of the interpreter costs at 160 MHz**, in nanoseconds: the model's number for
@@ -78,10 +78,10 @@ const uint32_t kGuiSliceMs = 20;
 // board costs (docs/85).
 int32_t g_turn_us = 0;
 
-// **I el que costa tornar a engegar el xip** (0.190.68): the image out of the flash and the PSRAM test, which is what the boot of
-// this emulator paid once at the top of the run. A son profund que ha estat una arrencada ha de costar el mateix que la primera,
-// perquè a la placa el xip fa exactament aquest camí —i un run que el saltés seria un emulador més ràpid que la placa en el moment
-// que més es nota— (docs/75, docs/85).
+// **And what it costs to switch the chip on again** (0.190.68): the image out of the flash and the PSRAM test, which is what the boot of
+// this emulator paid once at the top of the run. A deep sleep that has been a start has to cost the same as the first one,
+// because on the board the chip does exactly this path —and a run that skipped it would be an emulator faster than the board at the moment
+// it is most noticed— (docs/75, docs/85).
 uint32_t g_boot_us = 0;
 
 // The UART of the board, in baud: the console of the emulator is a terminal and not a wire, but the
@@ -265,7 +265,7 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
       no_delay = true;
       continue;
     }
-    // **El rellotge d'aquesta IDF, que no compta les becaines** (0.190.77): `esp_timer_get_time()` only advances by what the entry and
+    // **The clock of this IDF, which does not count the naps** (0.190.77): `esp_timer_get_time()` only advances by what the entry and
     // the exit of a light sleep cost, and that is what the owner's board measured —4 002 naps and the quiet counter under half a minute—.
     // With this the emulator does the same arithmetic, and the countdown of the idle sleep has to survive it (docs/50, docs/85, docs/95).
     if (strcmp(arg, "--mono-skips-naps") == 0) {
@@ -324,14 +324,14 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
       continue;
     }
     if (strcmp(arg, "--no-touch-int") == 0) {
-      // **Un vidre que no avisa** (0.188.0): the panel of the board pulls a line down when it has a frame, and the driver
+      // **A screen that does not warn** (0.188.0): the panel of the board pulls a line down when it has a frame, and the driver
       // reads nothing on the turns nobody warned. This is the glass of a driver that has to ask the status register instead,
       // which is the model where `--touch-scan` means something (docs/50, docs/85).
       opts.touch_interrupt = false;
       continue;
     }
     if (strcmp(arg, "--touch-frame-zero") == 0) {
-      // **El tàctil de la placa que torna d'un son** (0.192.33): a controller that hands frames over and says its glass is `0x0`, which is
+      // **The touch of the board that comes back from a sleep** (0.192.33): a controller that hands frames over and says its screen is `0x0`, which is
       // what the board did until the driver learned to wait for its configuration. The kernel must still find the bar (docs/50, docs/85).
       opts.touch_frame_zero = true;
       continue;
@@ -418,7 +418,7 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
     }
     if (strcmp(arg, "--battery-temp-c") == 0) {
       if (!next_value(i, argc, argv, value) || !parse_number(value, number)) return false;
-      // La opció es diu en graus i el camp en dècimes: el run diu «25» i el HAL rep «250» (docs/30, docs/85).
+      // The option is said in degrees and the field in tenths: the run says «25» and the HAL receives «250» (docs/30, docs/85).
       opts.battery_temp_c10 = static_cast<int32_t>(number * 10);
       continue;
     }
@@ -437,7 +437,7 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
     }
     if (strcmp(arg, "--flush") == 0) {
       if (!next_value(i, argc, argv, value)) return false;
-      // **Les tres maneres del vidre** (0.189.66): the name of each one is the one the log says and the one `panel flush`
+      // **The three ways of the screen** (0.189.66): the name of each one is the one the log says and the one `panel flush`
       // takes, so what a run is told and what the prompt is told are the same word (docs/50, docs/85).
       if (strcmp(value, "rows") == 0) {
         opts.flush = hal::FlushStyle::kRows;
@@ -517,7 +517,7 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
       opts.wifi_fail = true;
       continue;
     }
-    // **L'única xarxa que la ràdio falsa coneix** (0.200.47): every other name is an access point that is not there, which is
+    // **The only network the fake radio knows** (0.200.47): every other name is an access point that is not there, which is
     // what a list of networks has to walk past (docs/85).
     if (strcmp(arg, "--wifi-only") == 0) {
       if (!next_value(i, argc, argv, value)) return false;
@@ -609,9 +609,9 @@ bool parse(int argc, char** argv, emu::Options& opts, bool& want_help) {
     }
     // The air of this band, for a model with a sensor: the two numbers a person writes, because a
     // PC has no SHT30 and a room is not a test (docs/85).
-    // **El ràdio de Bluetooth d'aquesta banda** (0.190.200): el model que la porta al build en té un de fals, i aquestes quatre
-    // opcions són el que una persona en pot fer —treure-la, fer que no arrenqui, quants aparells hi ha a l'aire i si hi ha un mòbil a
-    // l'altre cap del nostre teclat—, més el text que aquell teclat escriu quan es lliga (docs/85).
+    // **The Bluetooth radio of this band** (0.190.200): the model that carries it in the build has a fake one, and these four
+    // options are what a person can do with it —take it out, make it not start, how many devices are in the air and whether there is a phone at
+    // the other end of our keyboard—, plus the text that keyboard writes when it is linked (docs/85).
     if (strcmp(arg, "--no-camera") == 0) {
       opts.camera_absent = true;
       continue;
@@ -881,10 +881,10 @@ void wait_pump(void*) {
   if (g_shown_frames != nullptr) pump_gui(*g_shown_frames);
 }
 
-// **El host que mira una pàgina mentre espera una persona** (0.190.3): the page of an app that has died waits for its `Dismiss`
+// **The host that looks at a page while it waits for a person** (0.190.3): the page of an app that has died waits for its `Dismiss`
 // with no end, and the turn that looks at the window of a run is the turn that page has stopped —so the window stopped
-// answering the window manager and the mouse never reached the glass of the emulator (*«es veu l'error al log i després
-// l'emulator es penja»*). This is the same pump of the window, with the answer the page needs: **a person who closes the
+// answering the window manager and the mouse never reached the screen of the emulator (*«the error is seen in the log and then
+// the emulator hangs»*). This is the same pump of the window, with the answer the page needs: **a person who closes the
 // window is asking the run to end**, and a page waiting for a button on a screen that is not there is a run nobody can stop
 // (docs/30, docs/85).
 bool host_pump(void*) {
@@ -892,40 +892,40 @@ bool host_pump(void*) {
   return emu::gui_close_requested();
 }
 
-// **I un son profund que ha estat una arrencada del xip és un boot** (0.190.68, l'amo: *«recorda que l'esp32 te estats al arrencar,
-// així el firmware sabrà si ha despertat normal o d'un deep sleep»*): a la placa el nucli no segueix després de dormir —el xip es
-// reinicia i el firmware arrenca de nou—, o sigui que el `kernel::boot` que li toca el fa **aquí**, que és el lloc que fa de xip en
-// aquest emulador. El que hi ha al disc (la marca del son, l'hora i la pàgina de la persona) és el que la baixada hi va deixar, i el
-// boot el llegeix com el llegiria a la placa: la marca li diu que aquesta arrencada és una tornada i `restore_session` torna a obrir
-// l'app on era (docs/50, docs/60, docs/85).
+// **And a deep sleep that has been a start of the chip is a boot** (0.190.68, the owner: *«remember that the esp32 has states at start,
+// so the firmware will know if it has woken normally or from a deep sleep»*): on the board the kernel does not go on after sleeping —the chip
+// restarts and the firmware starts again—, so the `kernel::boot` due to it is done **here**, which is the place that acts as the chip in
+// this emulator. What there is on the disk (the mark of the sleep, the hour and the page of the person) is what the way down left there, and the
+// boot reads it as it would read it on the board: the mark says that this start is a return and `restore_session` opens the
+// app again where it was (docs/50, docs/60, docs/85).
 //
-// **I un reinici demanat pel sistema també ho és** (0.192.7): `shell::reboot` tanca la pàgina, desa les sessions, pinta el quadre i
-// demana el reinici al PAL —i a la placa això és un `esp_restart()`, que no torna mai—. Aquí el xip és aquest procés, o sigui que
-// l'arrencada que la placa fa tota sola es fa en aquesta línia, i el `kernel::boot` és el que baixa la petició (docs/60, docs/85).
+// **And a restart asked for by the system is one too** (0.192.7): `shell::reboot` closes the page, saves the sessions, paints the frame and
+// asks the PAL for the restart —and on the board that is an `esp_restart()`, which never comes back—. Here the chip is this process, so
+// the start the board does all by itself is done in this line, and `kernel::boot` is what takes the request (docs/60, docs/85).
 void boot_again_if_the_chip_restarted(uint32_t& shown_frames) {
   if (!kernel::the_chip_restarted() && !pal::system().reboot_requested()) return;
-  // **I la pàgina que el xip s'emporta, quan el reinici l'ha demanat el sistema** (0.200.70): `reboot_silently` no tanca la pàgina a posta
-  // —l'amo: *«la sessió de l'app no s'ha d'esborrar»*—, o sigui que la RAM perduda s'ha de deixar anar aquí o l'arrencada de sota trobaria
-  // un run que ningú no ha tancat (docs/30, docs/85).
+  // **And the page the chip takes away with it, when the restart has been asked for by the system** (0.200.70): `reboot_silently` does not close the page on purpose
+  // —the owner: *«the session of the app must not be erased»*—, so the lost RAM has to be let go here or the start below would find
+  // a run nobody has closed (docs/30, docs/85).
   if (pal::system().reboot_requested() && kernel::shell::app_running()) kernel::shell::lose_the_page_to_the_restart();
   if (g_boot_us > 0) pal::delay_us(g_boot_us);
   kernel::boot(hal::platform());
   pump_gui(shown_frames);
 }
 
-// **El `RESET` de la carcassa és el pin `EN` i res més** (0.192.8, l'amo: *«vull el comportament del hardware exactament emulat a
-// l'emulador»*): a la placa el pin atura el xip entre dues instruccions —no hi ha comiats, no s'escriu cap sessió, no es comet la
-// botiga i **no es pinta ni un píxel**; el vidre es queda amb la tinta que tenia fins que el boot de l'execució nova el renti— i el
-// firmware arrenca de zero amb la causa del pin. Aquí no hi ha `shell::reboot`: el que hi ha és el que el process no pot fer tot sol
-// —deixar anar la pàgina, el seu intèrpret i els seus blocs (`lose_the_page_to_the_pin`)— i des d'allà el mateix `kernel::boot` de dalt,
-// que és el que la placa fa tota sola (docs/50, docs/85).
+// **The `RESET` of the case is the `EN` pin and nothing else** (0.192.8, the owner: *«I want the behaviour of the hardware exactly emulated in
+// the emulator»*): on the board the pin stops the chip between two instructions —there are no goodbyes, no session is written, the
+// store is not committed and **not one pixel is painted**; the screen stays with the ink it had until the boot of the new run washes it— and the
+// firmware starts from zero with the cause of the pin. Here there is no `shell::reboot`: what there is is what the process cannot do on its own
+// —let go of the page, its interpreter and its blocks (`lose_the_page_to_the_pin`)— and from there the same `kernel::boot` of above,
+// which is what the board does all by itself (docs/50, docs/85).
 void press_the_reset_pin(uint32_t& shown_frames) {
   if (!emu::take_reset()) return;
   emu::note_the_reset(hal::ResetCause::kExternal);
   fprintf(stderr, "reset: the pin EN of the case, and the chip starts again with nothing written\n");
   kernel::shell::lose_the_page_to_the_pin();
   emu::the_chip_was_reset();
-  // **I el xip arrenca**: the boot the board does by itself the moment it is let go of, with the wait of the power-on image that the
+  // **And the chip starts**: the boot the board does by itself the moment it is let go of, with the wait of the power-on image that the
   // pin does not skip —a chip that comes out of a reset takes the same milliseconds it takes from the switch— and the window pumped
   // so the card of the boot lands in it (docs/75, docs/85).
   if (g_boot_us > 0) pal::delay_us(g_boot_us);
@@ -965,9 +965,9 @@ int run_script(const char* path, uint32_t& shown_frames) {
     // went on would be a script running on a board that is not there (docs/85). **And a person who closed the window of the
     // run is a run that ends**, which is the same answer the loop of a run with no script gives (0.190.3).
     if (!kernel::running() || emu::gui_close_requested()) break;
-    // **I una línia que ha adormit el xip deixa el guió en un boot** (0.190.68): `deepsleep` des d'un guió és la mateixa crida que la
-    // del botó, i el que ve després no és la línia següent del guió sinó el sistema tornant a arrencar —amb la seva marca i la seva
-    // pàgina— (docs/50, docs/60, docs/85).
+    // **And a line that has put the chip to sleep leaves the script in a boot** (0.190.68): `deepsleep` from a script is the same call as the
+    // one of the button, and what comes next is not the next line of the script but the system starting again —with its mark and its
+    // page— (docs/50, docs/60, docs/85).
     boot_again_if_the_chip_restarted(shown_frames);
     // An app may be waiting for a promise, and a command may be waiting for the
     // radio: both have to finish before the next line, or the script would read
@@ -1101,7 +1101,7 @@ int main(int argc, char** argv) {
     // **Where the keys go is the descriptor's to say**, not this emulator's: the board's input names the face a
     // key is on and the spot it holds, and a dial on a side face is a column down that side while a key on
     // the top is a row under the page (docs/50, docs/85).
-    // **Els botons de la caixa, amb la cara de cadascun** (0.192.7): the window takes the model's own table —the `RESET` and the `POWER` on
+    // **The buttons of the case, with the face of each one** (0.192.7): the window takes the model's own table —the `RESET` and the `POWER` on
     // the right, the `BOOT` and the `IO48` on the left— and no longer a single side and a count (docs/50, docs/85).
     const emu::Model& the_board = hw;
     if (the_board.button_count > 0 && opts.verbose) {
@@ -1168,7 +1168,7 @@ int main(int argc, char** argv) {
     g_shown_frames = &shown_frames;
     glass->set_wait_pump(&wait_pump, nullptr);
   }
-  // **I la finestra es mira també quan el nucli no torna al seu torn** (0.190.3): a page that waits for a person keeps the
+  // **And the window is looked at too when the kernel does not come back on its turn** (0.190.3): a page that waits for a person keeps the
   // kernel inside it, so the wait itself is what looks at the window (docs/85).
   pal::set_pump(&host_pump, nullptr);
 
@@ -1179,7 +1179,7 @@ int main(int argc, char** argv) {
   g_boot_us = opts.delays ? boot_us(hw) : 0;
   if (g_boot_us > 0) pal::delay_us(g_boot_us);
 
-  // **La demo de la franja, abans del boot**: the strip is painted by `kernel::boot`, so the five icons have to be lit before it
+  // **The demo of the strip, before the boot**: the strip is painted by `kernel::boot`, so the five icons have to be lit before it
   // runs or the first frame of the demo would be a bar without them (docs/50, docs/85).
   if (opts.signs) kernel::bar::demo(true);
   kernel::boot(hal::platform());

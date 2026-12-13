@@ -2,8 +2,8 @@
 # =============================================================================
 #  lunokOS :: tools/make_moonlight_icon.py
 # =============================================================================
-#  **El dibuix de la icona de la botiga, i cada pas que hi va portar** (0.200.0, l'amo: *«Guarda el master i si pot
-#  ser els passos que has fet i totes les versions que hem fet a res/»*).
+#  **The drawing of the icon of the shop, and every step that led there** (0.200.0, the owner: *«Save the master and if you can
+#  be the steps you have taken and all the versions we have made in res/»*).
 #
 #  The icon is drawn here and not in an editor so that the recipe survives: each step of the conversation is a function
 #  and each one writes its master into `apps/moonlight/res/icon/`, numbered in the order it was tried. The last one is
@@ -12,9 +12,9 @@
 #
 #  The greys are the ones of every drawing of this project, measured on its masters (docs/45):
 #
-#      68   l'òxid de la tinta (el to dels contorns i del cos)
-#     170   l'ombra
-#     221   el gris clar dels farciments
+#      68   the rust of the ink (the tone of the outlines and of the body)
+#     170   the shadow
+#     221   the light grey of the fills
 #     255   el paper
 #
 #  Usage:
@@ -50,7 +50,7 @@ LIGHT = (221, 221, 221, 255)
 PAPER = (255, 255, 255, 255)
 NONE = (255, 255, 255, 0)
 
-TURN = 30                 # el gir de la lluna que l'amo va triar (*«tombada cap a l'altre banda»*)
+TURN = 30                 # the turn of the moon the owner chose (*«tipped over to the other side»*)
 
 
 def solid(colour):
@@ -95,7 +95,7 @@ def crescent(cx, cy, r, bite_off, bite_r):
 
 
 def two_stars(img):
-    """**Els estels de la versió que es queda** (la que l'amo va dir bona): a five-pointed one with a lit face, and the
+    """**The stars of the version that stays** (the one the owner called good): a five-pointed one with a lit face, and the
     four-pointed sparkle under it. The positions are part of the drawing and are not a parameter: they were moved three
     times until the moon was turned and the sky fitted."""
     draw = ImageDraw.Draw(img)
@@ -105,8 +105,8 @@ def two_stars(img):
 
 
 def black_moon(holes):
-    """**El primer dibuix** (l'amo: *«l'icona es massa básica»*). Amb `holes`, els cràters foradats, que és el que
-    l'amo va rebutjar: *«No a que foradessis el dibuix xD»*."""
+    """**The first drawing** (the owner: *«the icon is too basic»*). With `holes`, the craters punched through, which is what
+    the owner rejected: *«Not that you punch a hole in the drawing xD»*."""
     img = Image.new("RGBA", (W, W), NONE)
     body = crescent(215, 255, 150, 105, 140)
     img.paste(solid(INK), (0, 0), body)
@@ -122,7 +122,7 @@ def black_moon(holes):
 
 
 def metallic_moon(turn, rim=7):
-    """**La lluna metàl·lica** (l'amo: *«la que sembla metàl·lica anterior era millor, però l'has de tombar una mica»*):
+    """**The metallic moon** (the owner: *«the one that looks metallic before was better, but you have to tip it a bit»*):
     a light body, a dark rim painted as an inner stroke, two steps of shade on the side the light does not reach, and
     the craters in grey with their own shadow, which is what gives a flat drawing volume without one hole."""
     cx, cy, r, off, bite_r = 228, 246, 150, 105, 140
@@ -190,18 +190,18 @@ def with_clouds(img, big=(236, 348, 356, 128, 8), small=(396, 246, 128, 52, 7)):
     return img
 
 
-# **Els números del dibuix que l'app porta des de la 1.0.14** (l'amo: *«Aprofita per fer l'icona amb traços mes
+# **The numbers of the drawing that the app carries since 1.0.14** (the owner: *«Take the chance to make the icon with more
 # gruixuts, no es veu quasi per ser linies fines»*): the rim of the moon and of the cloud is measured in the 448 master,
 # and at 94 an outline of seven is a pixel and a half —a hair the panel eats—. **Setze** is three and a half at 94, which
-# is the weight the marks of the system have (`tools/iconart.py` strokes the clipart at the same order), i el núvol gros
-# i el petit el porten una mica més prim perquè el de darrere no es mengi el de davant.
+# is the weight the marks of the system have (`tools/iconart.py` strokes the clipart at the same order), and the big cloud
+# and the small one carry it a little thinner so that the one behind does not eat the one in front.
 THICK_RIM = 16
 THICK_BIG = (236, 348, 356, 128, 11)
 THICK_SMALL = (396, 246, 128, 52, 8)
 
 
 def the_owner_cloud(moon):
-    """**El núvol que l'amo va portar** (`0-nuvol.png`, 220 x 171 i amb alfa): the try that made him say *«aquestes dues
+    """**The cloud the owner brought** (`0-nuvol.png`, 220 x 171 and with alpha): the try that made him say *«these two
     no m'agraden»*, kept because a step that was refused is part of the recipe."""
     if not os.path.isfile(CLOUD):
         return None
@@ -256,9 +256,9 @@ def steps():
     two_stars(final)
     out.append(("8-final", "la metàl·lica tombada i els núvols davant, amb els contorns prims de la 0.200.0", final))
 
-    # **Els mateixos grisos i el mateix dibuix, amb el contorn del gruix d'una marca** (1.0.14): the thin lines were fine at
-    # 224 and a hair at 94, which is the size the launcher gives the icon —«no es veu quasi per ser linies fines»—, o sigui que
-    # el que canvia és el gruix i res més: la lluna, el gir, els estels, els núvols i els grisos són els de la 8-final.
+    # **The same greys and the same drawing, with the outline the thickness of a mark** (1.0.14): the thin lines were fine at
+    # 224 and a hair at 94, which is the size the launcher gives the icon —«it can hardly be seen for being thin lines»—, so
+    # what changes is the thickness and nothing else: the moon, the turn, the stars, the clouds and the greys are the ones of the 8-final.
     thick = Image.new("RGBA", (W, W), NONE)
     thick.alpha_composite(metallic_moon(TURN, rim=THICK_RIM))
     with_clouds(thick, big=THICK_BIG, small=THICK_SMALL)
@@ -276,14 +276,14 @@ def main():
     for name, what, img in steps():
         if args.only is not None and args.only != name:
             continue
-        # **El mestre va a 448 i els passos a 224** (0.200.0): el mestre és el que una persona obre en un editor i el que
-        # `tools/make_icon.py` baixa a 94, i els passos són un record que viatja a la placa amb l'app —dos canals en lloc
-        # de quatre i la meitat de píxels, que és un quart dels bytes— (docs/45, docs/70).
+        # **The master goes at 448 and the steps at 224** (0.200.0): the master is what a person opens in an editor and what
+        # `tools/make_icon.py` takes down to 94, and the steps are a record that travels to the board with the app —two channels instead
+        # of four and half the pixels, which is a quarter of the bytes— (docs/45, docs/70).
         full = img.resize((SIZE, SIZE), Image.LANCZOS)
         full.convert("LA").save(os.path.join(INTO, name + ".png"))
         print("%s.png  %s" % (name, what))
         if name == "9-gruixut":
-            full.save(MASTER)  # el mestre es queda amb alfa de color, que és el que llegeix `make_icon.py`
+            full.save(MASTER)  # the master stays with colour alpha, which is what `make_icon.py` reads
             print("master: apps/moonlight/res/icon-source.png")
     return 0
 

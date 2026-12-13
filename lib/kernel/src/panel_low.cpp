@@ -1,7 +1,7 @@
-// **La targeta de baix** (0.192.23): the mirror of the card of the bar. It hangs from the strip of the bottom, it comes out with a drag
+// **The bottom card** (0.192.23): the mirror of the card of the bar. It hangs from the strip of the bottom, it comes out with a drag
 // up and it goes away with a drag down that begins outside it or with a tap outside it —the two gestures of the card of the top, at the
-// other edge—. **Des de la 0.192.24 té les quatre claus que naveguen** (l'amo: *«Tots els botons de fila de Settings han d'anar abaix:
-// Settings, Home, Close i Back al panell de sistema inferior»*), amb el paper, la línia i el mànec de sempre.
+// other edge—. **Since 0.192.24 it has the four keys that navigate** (the owner: *«All the row buttons of Settings have to go down:
+// Settings, Home, Close and Back in the bottom system panel»*), with the paper, the line and the handle as always.
 #include "kernel/panel_low.h"
 
 #include <string.h>
@@ -23,15 +23,15 @@ namespace {
 // The same two numbers of the card of the top: a pull nobody makes by accident and a shorter push away.
 const int16_t kPullPx = 60;
 const int16_t kPushPx = 40;
-// The line that closes the card and the handle, the same shape as the one above —i el mànec a dalt de tot, perquè la targeta puja i el
-// de la de dalt és a la seva vora de baix: aquest és el mirall (docs/30).
+// The line that closes the card and the handle, the same shape as the one above —and the handle at the very top, because the card rises and the
+// one of the card above is at its bottom edge: this one is the mirror (docs/30).
 const uint16_t kHandleW = 96;
 const uint16_t kHandleH = 6;
 const uint16_t kHandleGap = 14;
 const uint16_t kLineH = 2;
 
-// **Les quatre claus que naveguen** (0.192.24): the size the four of the bottom row of the card of the top had —96 × 104, la marca a
-// sobre i la paraula a sota a dos passos de la cara del sistema—, i **a frec de la franja de baix**, que és on el dit hi és (docs/30).
+// **The four keys that navigate** (0.192.24): the size the four of the bottom row of the card of the top had —96 × 104, the mark
+// above and the word below at two steps of the face of the system—, and **right against the bottom strip**, which is where the finger is (docs/30).
 const uint16_t kKeyW = 96;
 const uint16_t kKeyH = 104;
 const uint16_t kKeyGap = 8;
@@ -39,22 +39,22 @@ const uint16_t kKeyTop = 20;
 const uint16_t kKeyAir = 10;
 const uint8_t kWordScale = 2;
 
-// **L'ordre és el de la fila que hi havia a l'altra targeta** (0.189.158, l'amo: *«posem-ho així: Settings, Home, Close, Back»*): the
-// two that go somewhere on the left —the gear and the house— and the two that end the page on the right, amb la sortida **abans** que
-// el camí enrere, perquè la creu tanca el que la fletxa ha deixat enrere (docs/30, docs/45).
+// **The order is the one of the row that was on the other card** (0.189.158, the owner: *«let us put it like this: Settings, Home, Close, Back»*): the
+// two that go somewhere on the left —the gear and the house— and the two that end the page on the right, with the exit **before** the
+// way back, because the cross closes what the arrow has left behind (docs/30, docs/45).
 enum class Key : uint8_t { kSettings = 0, kHome = 1, kClose = 2, kBack = 3 };
 const uint8_t kKeyCount = 4;
 
 bool g_open = false;
 
-// **Quina clau té el dit a sobre**: the card is painted on the glass and not by a page of controls, so the press is a paint of that key
+// **Which key has the finger on it**: the card is painted on the glass and not by a page of controls, so the press is a paint of that key
 // turned over and a lift that runs its action —a person has to see the key go down (docs/30, docs/50).
 int16_t g_sunk = -1;
 
-// **Les files que la targeta necessita, i prou** (0.192.25, l'amo: *«Ara els panells son molt grans per el contingut que tenen, no?»*): el mànec
-// amb la seva línia, l'aire i la fila de claus, i res més; el terç del vidre que era la forma d'abans deixava mitja targeta de paper buit. **En
-// files de la vista**: that is the frame the fingers arrive in (`touch` takes the rows of the bar off), i el pintat hi afegeix les files de la
-// barra perquè el vidre compta des de dalt de tot (docs/30, docs/50).
+// **The rows that the card needs, and no more** (0.192.25, the owner: *«Now the panels are very big for the content they have, no?»*): the handle
+// with its line, the air and the row of keys, and nothing else; the third of the glass that was the shape of before left half a card of empty paper. **In
+// rows of the view**: that is the frame the fingers arrive in (`touch` takes the rows of the bar off), and the painting adds the rows of the
+// bar to it because the glass counts from the very top (docs/30, docs/50).
 uint16_t card_height() {
   const uint16_t view = static_cast<uint16_t>(display::height() - bar::height());
   const uint16_t strip = bar::bottom_height();
@@ -71,8 +71,8 @@ uint16_t the_top() {
   return (view > strip + rows) ? static_cast<uint16_t>(view - strip - rows) : 0;
 }
 
-// **On és el botó, en el marc de la vista** (0.179.23): the ink and the hit test are the same rectangle, so what a person sees is what a
-// person presses —i la fila és a baix de la targeta, a deu files de la franja (docs/30, docs/92).
+// **Where the button is, in the frame of the view** (0.179.23): the ink and the hit test are the same rectangle, so what a person sees is what a
+// person presses —and the row is at the bottom of the card, ten rows from the strip (docs/30, docs/92).
 struct KeyBox {
   int16_t x = 0;
   int16_t y = 0;
@@ -106,7 +106,7 @@ const char* key_icon(Key which) {
     case Key::kSettings:
       return "settings";
     case Key::kHome:
-      // **La casa** (0.189.139): `U+F015` of the clipart, the mark of `data/res/icons/home.png` (docs/45, docs/50).
+      // **The house** (0.189.139): `U+F015` of the clipart, the mark of `data/res/icons/home.png` (docs/45, docs/50).
       return "home";
     case Key::kClose:
       return "close";
@@ -115,8 +115,8 @@ const char* key_icon(Key which) {
   }
 }
 
-// **La clau hi és si faria alguna cosa**: the question is `panel`'s —the portal knows which apps are on the disk and the shell knows which
-// page can be left—, o sigui que les dues targetes no tenen dues idees de les mateixes quatre claus (docs/30, docs/45).
+// **The key is there if it would do something**: the question is `panel`'s —the portal knows which apps are on the disk and the shell knows which
+// page can be left—, that is, the two cards do not have two ideas of the same four keys (docs/30, docs/45).
 bool key_is_there(Key which) { return panel::a_page_key_is_there(static_cast<panel::PageKey>(which)); }
 
 bool in_a_button(const KeyBox& box, uint16_t x, uint16_t y) {
@@ -137,16 +137,16 @@ bool the_key_under(uint16_t x, uint16_t y, Key& which) {
   return false;
 }
 
-// **Si el dit va caure damunt la targeta**: the rows between its first one and the strip, i la franja de baix és el seu mànec i no la
-// targeta —el dit que hi cau la tanca, que és el mateix que fa la barra de dalt (docs/30).
+// **Whether the finger fell on the card**: the rows between its first one and the strip, and the bottom strip is its handle and not the
+// card —the finger that falls on it closes it, which is the same the bar of the top does (docs/30).
 bool on_the_card(const touch::Gesture& gesture) {
   if (gesture.on_the_strip) return false;
   return gesture.y >= the_top();
 }
 
-// **El botó, pintat pel sistema** (0.185.0): `ui::paint_a_button` is the drawing of every button of this tree and this card only says
-// where it is, which mark it carries, which word says what it does and whether the finger is on it. **Sense vores i sense ombra**
-// (`framed` false): el paper de la targeta és el paper de la clau, i la premsa la gira (docs/30, docs/92).
+// **The button, painted by the system** (0.185.0): `ui::paint_a_button` is the drawing of every button of this tree and this card only says
+// where it is, which mark it carries, which word says what it does and whether the finger is on it. **Without edges and without shadow**
+// (`framed` false): the paper of the card is the paper of the key, and the press turns it over (docs/30, docs/92).
 void paint_the_key(hal::ISurface& surface, Key which, bool pressed) {
   const KeyBox box = key_box(which);
   ui::paint_a_button(surface, static_cast<uint16_t>(box.x), static_cast<uint16_t>(bar::height() + box.y), box.w,
@@ -172,8 +172,8 @@ void paint() {
   display::present(hal::UpdateMode::kGc16);
 }
 
-// **El botó s'enfonsa mentre el dit hi és** (0.185.0, l'amo: *«com qualsevol botó s'enfonsa al pitjar»*): one box of the card and not the
-// card, i després el que la clau diu (docs/30, docs/50).
+// **The button sinks while the finger is on it** (0.185.0, the owner: *«like any button it sinks when pressed»*): one box of the card and not the
+// card, and after that what the key says (docs/30, docs/50).
 void press_the_key(Key which) {
   hal::ISurface* surface = display::surface();
   if (surface == nullptr) return;
@@ -182,15 +182,15 @@ void press_the_key(Key which) {
   g_sunk = static_cast<int16_t>(which);
 }
 
-// **Un botó és la seva acció**: the four of this card, one switch, i les accions són les de `panel`, que és qui sap què és tornar
-// enrere, què és tancar i quina app és la de casa (docs/30, docs/45).
+// **A button is its action**: the four of this card, one switch, and the actions are `panel`'s, which is the one that knows what going
+// back is, what closing is and which app is the house one (docs/30, docs/45).
 void run_the_key(Key which) { panel::press_a_page_key(static_cast<panel::PageKey>(which)); }
 
 void pull_it_out() {
   if (g_open) return;
   g_open = true;
-  // **Es torna a preguntar què hi ha** (0.190.81): una app es pot haver instal·lat o esborrat des de l'última vegada que la targeta va
-  // sortir, i el que es pinta és el que hi ha ara i no el que hi havia (docs/30, docs/40).
+  // **What is there is asked again** (0.190.81): an app may have been installed or deleted since the last time the card
+  // came out, and what is painted is what is there now and not what was there (docs/30, docs/40).
   panel::look_at_what_is_there();
   ui::hold_the_page(true);
   paint();
@@ -240,12 +240,12 @@ void poll() {
     return;
   }
   if (!g_open) {
-    // **Obrir-la només quan no hi ha cap altra targeta**: amb la de dalt a sobre, l'arròs que puja és el gest que la tanca i no el que
-    // obre aquesta, i aquesta no se'l pot quedar (0.192.23).
+    // **Opening it only when there is no other card**: with the top one over it, the drag that goes up is the gesture that closes it and not the one that
+    // opens this one, and this one cannot take it (0.192.23).
     if (panel::open()) return;
-    // **I la pujada, mesurada a la darrera fila del VIDRE** (0.192.33): the mirror of the pull of the top card, and for the same
-    // reason —the flag was a conclusion of the frame and the number cannot lie—. Amb el vidre sencer, la mateixa pujada torna la
-    // barra i la targeta penja d'ella (docs/30, docs/46 D1).
+    // **And the rise, measured on the last row of the GLASS** (0.192.33): the mirror of the pull of the top card, and for the same
+    // reason —the flag was a conclusion of the frame and the number cannot lie—. With the whole glass, the same rise brings the
+    // bar back and the card hangs from it (docs/30, docs/46 D1).
     touch::Gesture gesture;
     if (!touch::take_a_drag_up_from_the_system_rows(kPullPx, gesture)) return;
     if (!bar::visible() && !ui::full_screen(false)) {
@@ -256,8 +256,8 @@ void poll() {
     touch::forget_gestures();
     return;
   }
-  // **El dit que hi ha ara mateix**: the contact of the last turn is what sinks a key, perquè un toc només és gest quan s'acaba i un
-  // botó que s'enfonsa en aixecar-se és un botó que ningú no veu moure (docs/30, docs/50).
+  // **The finger that is on it right now**: the contact of the last turn is what sinks a key, because a tap is only a gesture when it ends and a
+  // button that sinks on the way up is a button nobody sees move (docs/30, docs/50).
   {
     hal::TouchPoint live[touch::kMaxPoints];
     const uint8_t down = touch::points(live, touch::kMaxPoints);
@@ -269,8 +269,8 @@ void poll() {
     if (under != g_sunk) {
       hal::ISurface* surface = display::surface();
       if (surface != nullptr) {
-        // **Una clau que ja no hi és no es repinta** (0.189.117): `g_sunk` pot sobreviure a la targeta que la tenia, i la clau d'una
-        // pàgina que ha tornat enrere no és la de la targeta de la pàgina de sota (docs/30, docs/45).
+        // **A key that is no longer there is not repainted** (0.189.117): `g_sunk` may outlive the card that had it, and the key of a
+        // page that has gone back is not the one of the card of the page below (docs/30, docs/45).
         if (g_sunk >= 0 && key_is_there(static_cast<Key>(g_sunk))) {
           paint_the_key(*surface, static_cast<Key>(g_sunk), /*pressed=*/false);
         }
@@ -283,8 +283,8 @@ void poll() {
   touch::Gesture gesture;
   while (touch::take_gesture(gesture)) {
     if (gesture.kind == nullptr) continue;
-    // **Un toc a una clau fa el que la clau diu; fora de la targeta la tanca** (0.179.42, l'amo: *«Ningú ha de poder tancar el panell
-    // excepte l'usuari, picant fora de la zona desplegada»*) (docs/30).
+    // **A tap on a key does what the key says; outside the card it closes it** (0.179.42, the owner: *«Nobody must be able to close the panel
+    // except the user, tapping outside the drop-down zone»*) (docs/30).
     if (strcmp(gesture.kind, "tap") == 0 || strcmp(gesture.kind, "long") == 0) {
       Key which = Key::kSettings;
       if (the_key_under(gesture.x, gesture.y, which)) {

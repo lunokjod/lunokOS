@@ -20,17 +20,17 @@
 #error "board/identity.h has to say LUNOK_GLASS (0 or 1): whether this board carries a glass"
 #endif
 
-// **La ràdio de LoRa, que és una interfície i prou** (0.192.49): viu en un capçol seu perquè té el seu vocabulari —una
-// configuració de recepció, un paquet amb el que el xip ha mesurat— i perquè el `IPlatform` l'ha de poder nomenar.
+// **The LoRa radio, which is an interface and nothing more** (0.192.49): it lives in a header of its own because it has its own vocabulary —a
+// reception configuration, a packet with what the chip has measured— and because `IPlatform` has to be able to name it.
 #include "hal/lora.h"
-// **I el GNSS, que també té el seu vocabulari** (0.192.63): una frase del receptor, un satèl·lit, la data del cel; i el mateix
-// motiu que el LoRa, que `IPlatform` l'hagi de poder nomenar (docs/30, docs/50).
+// **And the GNSS, which also has its own vocabulary** (0.192.63): a sentence from the receiver, a satellite, the sky's date; and the same
+// reason as the LoRa, that `IPlatform` has to be able to name it (docs/30, docs/50).
 #include "hal/gps.h"
-// **I el so per ràdio, que també té el seu vocabulari** (0.200.75): un aparell a l'aire, un to que s'envia, i un estat que és
-// d'una connexió i no d'una xarxa (docs/30, docs/50).
+// **And the sound over the radio, which also has its own vocabulary** (0.200.75): a device in the air, a tone that is sent, and a state that is
+// of a connection and not of a network (docs/30, docs/50).
 #include "hal/a2dp.h"
-// **I la càmera, el servidor web i l'mDNS** (1.1.0): tres vocables seus, o sigui que viuen en capçaleres seves i aquí només
-// s'inclouen perquè `IPlatform` els ha de poder nomenar (docs/47, docs/50).
+// **And the camera, the web server and the mDNS** (1.1.0): three words of their own, so they live in headers of their own and here they are only
+// included because `IPlatform` has to be able to name them (docs/47, docs/50).
 #include "hal/camera.h"
 #include "hal/mdns.h"
 #include "hal/web.h"
@@ -39,8 +39,8 @@ namespace hal {
 
 enum Capability : uint32_t {
   kCapConsole = 1u << 0,
-  // **El bit 1 va ser `ansi` i no es torna a fer servir** (0.190.187): the system stopped speaking escape codes, i una
-  // capacitat que diu que el terminal en parla convida a escriure'ls. El número queda lliure i els altres no es mouen (docs/30, docs/50).
+  // **Bit 1 was `ansi` and it is not used again** (0.190.187): the system stopped speaking escape codes, and a
+  // capability that says the terminal speaks them invites writing them. The number stays free and the others do not move (docs/30, docs/50).
   kCapDisplay = 1u << 2,
   kCapInput = 1u << 3,
   kCapLed = 1u << 4,
@@ -62,24 +62,24 @@ enum Capability : uint32_t {
   // The glass: somebody can touch the board, and the kernel turns the fingers into taps, long
   // presses and drags (docs/30, docs/50).
   kCapTouch = 1u << 18,
-  // **Aquest vidre es renta sencer a cada arrencada** (0.192.10, l'amo: *«Que aquest model SEMPRE al boot netegi la pantalla amb
-  // splash hide (que neteja al màxim)»*): a panel that keeps a ghost of whatever it was showing —the T5S3's ED047TC1 does, and the
+  // **This glass washes itself whole on every boot** (0.192.10, the owner: *«that this model ALWAYS cleans the screen at boot
+  // with splash hide (which cleans as much as it can)»*): a panel that keeps a ghost of whatever it was showing —the T5S3's ED047TC1 does, and the
   // picture of a sleep left on it is ink nobody wrote— gets `splash::hide()` at the boot, a `gc16` of the whole glass, **whatever
   // the reason of the boot is**: a power-on, a restart, a return from a sleep or an alarm with nobody in front. It is the board
   // that says it because it is the panel's behaviour and not a preference of a run (docs/50, docs/60).
   kCapWashAtBoot = 1u << 19,
-  // **La ràdio de LoRa** (0.192.49): a board with a SX1262 soldered to it and a driver that can put it to listen. És una
-  // capacitat i no una suposició perquè el mòdul és opcional a la placa i perquè una app que ensenya un espectre ha de
-  // poder dir «aquesta placa no escolta» en comptes de dibuixar una línia plana que sembla un aire buit (docs/30, docs/50).
+  // **The LoRa radio** (0.192.49): a board with a SX1262 soldered to it and a driver that can put it to listen. It is a
+  // capability and not an assumption because the module is optional on the board and because an app that shows a spectrum has to
+  // be able to say «this board does not listen» instead of drawing a flat line that looks like empty air (docs/30, docs/50).
   kCapLora = 1u << 20,
-  // **El receptor GNSS** (0.192.63): una placa amb un mòdul de satèl·lits connectat a un cable sèrie i un driver que en sap treure
-  // la posició. És una capacitat i no una suposició pel mateix motiu que la ràdio —el mòdul és opcional i la mateixa placa en porta
-  // dos de possibles—, o sigui que una pàgina que ensenya el cel ha de poder dir «aquesta placa no mira el cel» en comptes de
-  // dibuixar un mapa buit que sembla una antena tancada (docs/30, docs/50).
+  // **The GNSS receiver** (0.192.63): a board with a satellite module wired to a serial cable and a driver that can get the
+  // position out of it. It is a capability and not an assumption for the same reason as the radio —the module is optional and the same board carries
+  // two of the possible ones—, so a page that shows the sky has to be able to say «this board does not look at the sky» instead of
+  // drawing an empty map that looks like a closed antenna (docs/30, docs/50).
   kCapGps = 1u << 21,
-  // **La càmera** (1.1.0): una placa amb un sensor DVP soldat i un driver que en sap treure un JPEG. És una capacitat i no una
-  // suposició pel mateix motiu que el GPS, i el dia que una altra placa porti càmera no ha de canviar res més que la seva
-  // resposta (docs/30, docs/47, docs/50).
+  // **The camera** (1.1.0): a board with a DVP sensor soldered on and a driver that can get a JPEG out of it. It is a capability and not an
+  // assumption for the same reason as the GPS, and the day another board carries a camera nothing but its answer has to change
+  // (docs/30, docs/47, docs/50).
   kCapCamera = 1u << 22
 };
 
@@ -102,10 +102,10 @@ uint32_t cap_bit(uint32_t index);
 // timer, `kConsole` a byte on the serial port, `kOther` anything else, and `kClock` is the
 // **clock chip's alarm**: a board that was powered off and that a quartz brought back, which
 // is not the same thing as a timer and is the strongest evidence of a good wake (docs/60).
-// **Què ha despertat la placa, i el dit és una cosa a part del botó** (0.190.19): a deep sleep of this system has three doors —the hour, a
+// **What has woken the board, and the finger is a thing apart from the button** (0.190.19): a deep sleep of this system has three doors —the hour, a
 // key and, if a person asked for it, the glass— and the board knows which one it was: the chip's `ext0` is the key of the dial and its
-// `ext1` is the line of the touch controller. Un sol `kOther` per a tots dos era una línia de registre que deia «un botó» quan havia estat
-// un dit (docs/50, docs/60).
+// `ext1` is the line of the touch controller. A single `kOther` for both was a log line that said «a button» when it had been
+// a finger (docs/50, docs/60).
 enum class WakeCause : uint8_t { kPowerOn = 0, kTimer = 1, kConsole = 2, kOther = 3, kClock = 4, kTouch = 5 };
 
 enum class OpenMode : uint8_t { kRead = 0, kWrite = 1, kAppend = 2, kReadWrite = 3 };
@@ -150,11 +150,11 @@ class IClock {
   virtual void disarm_wake() = 0;
   virtual WakeCause last_wake() = 0;
   virtual bool can_wake() const = 0;
-  // **Qui s'ha quedat el despertar** (0.189.149): on the last `arm_wake` went —`"chip"` is the battery-backed clock of the
+  // **Who has kept the wake** (0.189.149): on the last `arm_wake` went —`"chip"` is the battery-backed clock of the
   // board (the Paper's BM8563, whose alarm is wired to the power circuit and whose quartz counts the wait), `"timer"` is
   // the SoC's own RTC timer, and `"none"` is nothing armed—. A board with both keeps the deadline in one of them and never
-  // in the two (docs/50, docs/60), o sigui que «una alarma armada» sense dir on és una línia que no explica res, que és el
-  // que l'amo va demanar de veure al registre.
+  // in the two (docs/50, docs/60), that is, «an armed alarm» without saying where it is is a line that explains nothing, which is what
+  // the owner asked to see in the log.
   virtual const char* wake_keeper() const { return "none"; }
   // Takes the hour back from wherever this board keeps it properly. A board whose hour is a
   // chip with a battery behind it answers by reading it; one whose hour is the chip's own
@@ -165,12 +165,12 @@ class IClock {
   // "soc" when it is the SoC's own counter, "none" when nobody has set it yet
   // and the epoch is 0. docs/60 is the rule; time.caps() repeats it to apps.
   virtual const char* source() const = 0;
-  // **Quin rellotge és, i si el pot portar** (0.190.153, l'amo: *«Afegeix l'informació a l'app Battery»*). `chip_name()` és el
-  // model del xip amb pila que aquesta placa té a la vora —**el nom el dona la placa i no el driver**, perquè el mateix codi
-  // parla amb un PCF8563 i amb un BM8563 i són xips diferents amb els mateixos registres— i és buit on no n'hi ha cap.
-  // `chip_state()` és el que aquell xip diu de si mateix: `"none"` que la placa no en té, `"silent"` que no contesta o que el
-  // que contesta no és una hora, `"lost"` que la seva pila el va deixar (el bit VL) i `"ok"` que la guarda de debò. Una app
-  // que viu d'una alarma vol saber-ho: una mostra que depèn d'un rellotge sense pila només arriba mentre la placa és encesa
+  // **Which clock it is, and whether it can carry it** (0.190.153, the owner: *«Add the information to the Battery app»*). `chip_name()` is the
+  // model of the battery-backed chip that this board has at its edge —**the name is given by the board and not by the driver**, because the same code
+  // talks to a PCF8563 and to a BM8563 and they are different chips with the same registers— and it is empty where there is none.
+  // `chip_state()` is what that chip says of itself: `"none"` that the board does not have it, `"silent"` that it does not answer or that
+  // what answers is not a time, `"lost"` that its battery left it (the VL bit) and `"ok"` that it really keeps it. An app
+  // that lives on an alarm wants to know it: a sample that depends on a clock without a battery only arrives while the board is on
   // (docs/30, docs/50, docs/60).
   virtual const char* chip_name() const { return ""; }
   virtual const char* chip_state() const { return "none"; }
@@ -190,8 +190,8 @@ class IStorage {
   virtual bool mkdir(const char* rel) = 0;
   virtual bool rename(const char* from, const char* to) = 0;
   virtual bool space(uint64_t& total, uint64_t& free) = 0;
-  // **El que el volum tingui a mig fer, acabat** (0.189.18, l'amo: *«Haurà donat temps a gravar-ho tot al SD?? s'ha apagat
-  // tot molt ràpid. Fes flush a tots els dispositius que es puguin abans d'iniciar el procés d'apagada»*): every file of
+  // **What the volume has half done, finished** (0.189.18, the owner: *«Will it have had time to write it all to the SD?? it has powered off
+  // all very fast. Do a flush on every device you can before starting the shutdown process»*): every file of
   // this system is opened, written and closed inside one call —`write_block` is the only writer of a session— so the
   // medium has the bytes by the time `close` answers, and what this door adds is the half a backend may still be keeping
   // in its own buffers. **A backend that has nothing pending answers true and says so in its own comment** instead of
@@ -226,7 +226,7 @@ class IKeyValue {
   // The namespaces themselves, for the /nvs mount to list them as directories
   // (docs/70). Same convention: first = true starts again.
   virtual bool next_namespace(const char*& ns, bool& first) = 0;
-  // **El que el magatzem tingui a mig fer, acabat** (0.189.18): the board's `set` commits its namespace when it closes
+  // **What the store has half done, finished** (0.189.18): the board's `set` commits its namespace when it closes
   // it, and a backend that keeps its write in a buffer of its own says here that it has written it. What the caller does
   // with the answer is say it in the log before the current is cut (docs/75).
   virtual bool commit() { return true; }
@@ -253,7 +253,7 @@ enum class ProvState : uint8_t { kOff = 0, kRunning = 1, kDone = 2, kFailed = 3 
 // cannot open one is a board that cannot be provisioned (docs/50).
 enum class ProvTransport : uint8_t { kSoftAp = 0, kBle = 1 };
 
-// **Qui demana, dit amb el seu nom** (1.0.10): the tile server of the OpenStreetMap refuses —and it is right to— a client that
+// **Who asks, said with its name** (1.0.10): the tile server of the OpenStreetMap refuses —and it is right to— a client that
 // does not carry a name of its own, and every page of this system has to say the same one, on the board and on the PC (docs/40,
 // docs/50). It is a constant and not a setting: the name of the thing that asks is not a preference of the person using it.
 const char* const kWhoAsks = "lunokOS (ESP32; +https://github.com/lunokjod/lunokOS)";
@@ -271,21 +271,21 @@ struct HttpOpts {
   // the volume. `nullptr` is a page that only lives in memory (docs/30, docs/75).
   IStorage* sink = nullptr;
   const char* sink_path = nullptr;
-  // **El mètode, que fins ara era sempre GET** (0.199.3): a POST **sense cos** i prou, que és el que són totes les ordres
-  // d'un servidor de mitjans i el que un comandament necessita; una ordre amb cos no l'ha demanada ningú i no hi és
+  // **The method, which until now was always GET** (0.199.3): a POST **without a body** and that is it, which is what all the orders
+  // of a media server are and what a command needs; an order with a body has not been asked for by anyone and is not there
   // (docs/30, docs/50).
   bool post = false;
-  // **El certificat amb què s'ha de parlar, si qui demana el té** (1.1.7, docs/47): un servidor amb un certificat autosignat —la
-  // càmera d'aquest sistema— no és sota cap autoritat i el paquet del build el refusa, que és el que ha de fer. El que sí que es
-  // pot fer és dir quin certificat s'espera: el client verifica la sessió **contra aquest PEM i contra cap altre**, o sigui que
-  // el xifrat deixa de ser una promesa i el nom del servidor no cal ni comprovar-lo. `nullptr` és el camí de sempre, amb les
-  // autoritats del build (docs/30, docs/50).
+  // **The certificate with which it has to talk, if whoever asks has it** (1.1.7, docs/47): a server with a self-signed certificate —the
+  // camera of this system— is not under any authority and the bundle of the build refuses it, which is what it has to do. What it can
+  // do is say which certificate is expected: the client verifies the session **against this PEM and against no other**, that is,
+  // the encryption stops being a promise and the name of the server does not even need to be checked. `nullptr` is the usual path, with the
+  // authorities of the build (docs/30, docs/50).
   const char* cert_pem = nullptr;
-  // **O cap comprovació del certificat, i llavors el que queda és el xifrat** (1.2.5): la càmera d'aquest sistema té un certificat
-  // autosignat que cap autoritat avala, i el client no en pot validar l'origen. `insecure` diu que s'accepta el que el servidor
-  // doni —**la connexió segueix xifrada**, la clau i la foto no viatgen en clar— i el que es perd és saber que el servidor és qui
-  // diu ser. `cert_pem` és el contrari: el certificat que s'espera, i aleshores la sessió es verifica contra ell. Si tots dos hi
-  // són, mana `cert_pem` (docs/30, docs/47).
+  // **Or no check of the certificate, and then what is left is the encryption** (1.2.5): the camera of this system has a self-signed
+  // certificate that no authority backs, and the client cannot validate its origin. `insecure` says that what the server
+  // gives is accepted —**the connection stays encrypted**, the key and the photo do not travel in the clear— and what is lost is knowing that the server is who
+  // it says it is. `cert_pem` is the opposite: the certificate that is expected, and then the session is verified against it. If both are
+  // there, `cert_pem` commands (docs/30, docs/47).
   bool insecure = false;
 };
 
@@ -311,10 +311,10 @@ struct HttpResult {
   // file that was written, the whole page from its first byte (docs/30).
   bool saved = false;
   HttpError error = HttpError::kNone;
-  // **Les paraules de la placa per una pàgina que no ha arribat** (0.200.62): `E_IO` vol dir «el volum ha
-  // refusat la pàgina» i no diu si era que no hi cabia, que no s'ha pogut obrir o que s'ha quedat a mig
-  // escriure. El driver ho sap —té el número de bytes de la pàgina i els que queden al volum— i aquest camp
-  // és el que fa que l'app ho pugui dir a la persona en comptes d'endevinar-ho (docs/30, docs/70, docs/75).
+  // **The words of the board for a page that has not arrived** (0.200.62): `E_IO` means «the volume has
+  // refused the page» and does not say if it was that it did not fit, that it could not be opened or that it was left half
+  // written. The driver knows it —it has the number of bytes of the page and the ones left in the volume— and this field
+  // is what makes the app able to say it to the person instead of guessing it (docs/30, docs/70, docs/75).
   char note[128] = {0};
 };
 
@@ -333,9 +333,9 @@ class INet {
   virtual bool wifi_store(const char* ssid, const char* pass) = 0;
   // Which network the board has stored, so an app can say it out loud.
   virtual bool wifi_stored_ssid(char* out, size_t cap) = 0;
-  // **El parell sencer i no només el nom** (0.200.48): when a phone provisions the board the credentials go to the driver and
-  // not to us, o sigui que aquesta és l'única porta que pot llegir la clau i ficar-la a la llista del sistema. Té definició
-  // per defecte perquè una banda que no la sàpiga respondre no ha de canviar res: el que no es pot llegir es queda on era
+  // **The whole pair and not only the name** (0.200.48): when a phone provisions the board the credentials go to the driver and
+  // not to us, that is, this is the only door that can read the key and put it in the list of the system. It has a default definition
+  // because a band that does not know how to answer it does not have to change anything: what cannot be read stays where it was
   // (docs/50).
   virtual bool wifi_stored_pair(char* ssid, size_t ssid_cap, char* pass, size_t pass_cap) {
     (void)ssid;
@@ -347,27 +347,27 @@ class INet {
   virtual NetState wifi_state() = 0;
   virtual bool wifi_disconnect() = 0;
 
-  // **La ràdio del wifi, encesa i apagada de debò** (0.190.221, l'amo: *«de moment aquests botons son per apagar i encendre radios»*): fins
-  // ara aquesta banda només sabia **connectar-se** —`wifi_start` encén la ràdio i s'hi lliga—, i una persona que volia la ràdio encesa sense
-  // xarxa no tenia cap porta. Encendre vol dir el driver enlaire i l'estació començada; apagar vol dir el driver aturat, i la propera
-  // encesa el torna a començar sense tornar-lo a instal·lar (docs/50).
+  // **The wifi radio, really on and off** (0.190.221, the owner: *«for now these buttons are to turn radios off and on»*): until
+  // now this band only knew how to **connect** —`wifi_start` turns the radio on and binds to it—, and a person who wanted the radio on without a
+  // network had no door. Turning on means the driver up and the station started; turning off means the driver stopped, and the next
+  // turning on starts it again without installing it again (docs/50).
   //
-  // **I tenen definició per defecte** com la resta del HAL: una banda que no en sàpiga res contesta que no, i el commutador de la targeta
-  // no es pinta perquè `net::available()` ja ho diu abans (docs/45).
+  // **And they have a default definition** like the rest of the HAL: a band that knows nothing of it answers no, and the switch of the card
+  // is not painted because `net::available()` already says it before (docs/45).
   virtual bool wifi_radio_on() { return false; }
   virtual bool wifi_radio_off() { return false; }
   virtual bool wifi_radio_is_on() const { return false; }
 
-  // **L'adreça que la xarxa li ha donat** (1.1.0, docs/47): una placa connectada a una WiFi no la sap abans que el DHCP li digui, i una
-  // app que ha de publicar on és —una càmera que algú altre ha d'anar a buscar— la necessita en text, `192.168.1.42`. False quan no
-  // hi ha xarxa (docs/50).
+  // **The address that the network has given it** (1.1.0, docs/47): a board connected to a WiFi does not know it before the DHCP tells it, and an
+  // app that has to publish where it is —a camera that someone else has to go and find— needs it in text, `192.168.1.42`. False when there
+  // is no network (docs/50).
   virtual bool wifi_ip(char* out, size_t cap) {
     (void)out;
     (void)cap;
     return false;
   }
-  // El senyal de la xarxa on és, en dBm. Zero vol dir que no n'hi ha, i zero no és un número que una pàgina pugui ensenyar com si
-  // fos una mesura (docs/30, docs/47).
+  // The signal of the network it is on, in dBm. Zero means that there is none, and zero is not a number that a page can show as if
+  // it were a measurement (docs/30, docs/47).
   virtual int32_t wifi_rssi() const { return 0; }
 
   // Scanning the networks around, without waiting for the radio: start it, ask
@@ -379,11 +379,11 @@ class INet {
   // the chip turned down—: they are different faults with different fixes and the board answered the
   // same four letters to all of them (the ATOM, 8/11) (docs/30, docs/50).
   virtual const char* last_error() const { return ""; }
-  // **Per què va caure l'última associació**, en el número del driver (0.197.0): `15` és una contrasenya que no és i `201` un punt d'accés
-  // que no hi és, i la diferència és la que decideix si val la pena tornar-ho a provar —tres cops amb una contrasenya dolenta són tres
-  // cops la mateixa resposta— (docs/30, docs/50). Zero vol dir que la ràdio no en sap res.
+  // **Why the last association went down**, in the number of the driver (0.197.0): `15` is a password that is not and `201` an access point
+  // that is not there, and the difference is what decides whether it is worth trying again —three times with a bad password are three
+  // times the same answer— (docs/30, docs/50). Zero means that the radio knows nothing of it.
   virtual int32_t wifi_last_reason() const { return 0; }
-  // **Si el que va refusar la ràdio va ser la memòria** (0.200.70): the same question the Bluetooth answers, for the same reason —
+  // **If what refused the radio was memory** (0.200.70): the same question the Bluetooth answers, for the same reason —
   // `ESP_ERR_NO_MEM` from `esp_wifi_init` is a board that has to start again, and any other code is a radio with a fault— (docs/50).
   virtual bool last_refusal_was_memory() const { return false; }
   virtual bool wifi_scan_done() = 0;
@@ -429,62 +429,62 @@ class INet {
   virtual void http_release(uint32_t op) = 0;
 };
 
-// **El Bluetooth, que en aquest sistema és un teclat** (0.190.179, l'amo: *«afegeix bluetooth al projecte, anem a fer un experiment»*).
+// **The Bluetooth, which in this system is a keyboard** (0.190.179, the owner: *«add bluetooth to the project, let's do an experiment»*).
 // The radio of an ESP32 can be a keyboard for a phone or a computer, and that is the one use this system has for it: it is not a
-// network —there is nothing to connect to— and it is not a device of its own —it has no page, no session and nothing to store—, o
-// sigui que el que hi ha és una porta: **escrivre caràcters a un altre aparell**. Les lletres hi són per Usage ID del HID (`0x04` és
-// la `a`, `0x28` el retorn), que és el que entén el teclat de qualsevol sistema (docs/30, docs/50).
+// network —there is nothing to connect to— and it is not a device of its own —it has no page, no session and nothing to store—, that
+// is, what there is is a door: **writing characters to another device**. The letters are there by HID Usage ID (`0x04` is
+// the `a`, `0x28` the return), which is what the keyboard of any system understands (docs/30, docs/50).
 //
-// **I el ràdio mana sobre la son**: un son lleuger atura els rellotges que el link viu, o sigui que mentre això és engegat el xip no fa
-// becaines (`wants_the_chip_awake`). És el preu de ser un teclat i es diu, en lloc de deixar una connexió que cau sola (docs/50, docs/60).
+// **And the radio commands over sleep**: a light sleep stops the clocks that a live link needs, that is, while this is on the chip does not
+// nap (`wants_the_chip_awake`). It is the price of being a keyboard and it is said, instead of leaving a connection that falls by itself (docs/50, docs/60).
 class IBluetooth {
  public:
   virtual ~IBluetooth() {}
-  // Si aquesta placa té la ràdio i el build la porta a dins. Una placa que diu que no no ha de rebre cap crida i el sistema ho diu.
+  // If this board has the radio and the build carries it inside. A board that says no does not have to receive any call and the system says so.
   virtual bool can_bluetooth() const { return false; }
-  // **Encendre el teclat amb el nom que veurà l'altre aparell**, i apagar-lo. Encendre'l dues vegades no és un error.
+  // **Turning the keyboard on with the name the other device will see**, and turning it off. Turning it on twice is not an error.
   virtual bool keyboard_start(const char* name) {
     (void)name;
     return false;
   }
   virtual void keyboard_stop() {}
-  // Si algú hi és connectat: un teclat que no ho diu envia caràcters al buit.
+  // If someone is connected: a keyboard that does not say it sends characters into the void.
   virtual bool keyboard_connected() const { return false; }
-  // **L'adreça d'aquesta placa, la de la ràdio** (0.200.11): the six bytes that the eFuse carries and the name is made of, i el que fa
-  // que el beacon de sèrie sigui d'aquesta placa i no d'una de genèrica. Es pot preguntar abans que la pila no s'hagi sincronitzat. False
-  // en una placa que no en té (docs/50).
+  // **The address of this board, the one of the radio** (0.200.11): the six bytes that the eFuse carries and the name is made of, and what makes
+  // the serial beacon be of this board and not of a generic one. It can be asked before the stack has synchronised. False
+  // in a board that does not have it (docs/50).
   virtual bool address(uint8_t out[6]) const {
     (void)out;
     return false;
   }
-  // **Si aquesta ràdio pot anar amb el teclat i un beacon alhora** (0.200.11, l'amo: *«Perqué bt dev beacon no pot conviure amb el
-  // keyboard?»*): amb un anunci de llegat no pot —un sol contingut, i un iBeacon ha de ser no connectable— i amb els conjunts d'anunci
-  // múltiples del BLE 5 sí. El nucli ho pregunta abans d'encendre el beacon de sèrie, perquè en una placa que no pot el beacon de sèrie
-  // seria la placa sense teclat (docs/50).
+  // **If this radio can go with the keyboard and a beacon at the same time** (0.200.11, the owner: *«Why can't bt dev beacon coexist with the
+  // keyboard?»*): with a legacy advertisement it cannot —a single content, and an iBeacon has to be non-connectable— and with the multiple advertisement
+  // sets of BLE 5 it can. The kernel asks it before turning on the serial beacon, because in a board that cannot the serial beacon
+  // would be the board without a keyboard (docs/50).
   virtual bool beacon_can_live_with_the_keyboard() const { return false; }
-  // **El nom amb què aquesta placa s'anuncia**: el seu, amb els dos últims bytes de l'adreça del ràdio (`lunokOS-A1B2`), perquè dues
-  // plaques a prop no siguin dues vegades el mateix nom (0.190.197).
+  // **The name with which this board announces itself**: its own, with the last two bytes of the radio address (`lunokOS-A1B2`), so that two
+  // boards nearby are not twice the same name (0.190.197).
   virtual const char* device_name() const { return "lunokOS"; }
-  // Una tecla premuda i deixada anar, amb les de modificació del HID (`0x02` és Shift). Torna fals si no hi ha ningú a l'altre cap.
+  // A key pressed and released, with the HID modifiers (`0x02` is Shift). It returns false if there is nobody at the other end.
   virtual bool keyboard_tap(uint8_t mods, uint8_t usage) {
     (void)mods;
     (void)usage;
     return false;
   }
-  // **Si el ràdio vol el xip despert**: verdader mentre el teclat és engegat, o sigui que el torn no obre el pany de la becaina.
+  // **If the radio wants the chip awake**: true while the keyboard is on, that is, the turn does not open the lock of the nap.
   virtual bool wants_the_chip_awake() const { return false; }
 
-  // ---- l'iBeacon (0.194.0) ----
+  // ---- the iBeacon (0.194.0) ----
   //
-  // **El mateix anunci amb un altre contingut** (l'amo: *«pots integrar això (iBeacon) al ble dev? `ble dev beacon on`»*, amb el
-  // tutorial de Mynewt a la mà): a beacon does not want a link and does not carry a report map — it *is* four numbers said into the air
+  // **The same advertisement with another content** (the owner: *«can you integrate this (iBeacon) into ble dev? `ble dev beacon on`»*, with the
+  // Mynewt tutorial at hand): a beacon does not want a link and does not carry a report map — it *is* four numbers said into the air
   // (a proximity UUID, a major, a minor and the power it is expected to give at one metre) so a phone can place it. **A legacy
-  // advertisement is one payload and not two**, o sigui que mentre el beacon és ences el costat dispositiu anuncia això i no el teclat,
-  // i el teclat és apagat però no oblidat: `beacon_stop()` el torna a posar (docs/50).
+  // advertisement is one payload and not two**, that is, while the beacon is on the device side announces that and not the keyboard,
+  // and the keyboard is off but not forgotten: `beacon_stop()` puts it back (docs/50).
   //
-  // El format és el de Apple i el posa la pila de la IDF: `ble_ibeacon_set_adv_data` de NimBLE fa els vint-i-cinc bytes de dades de
-  // fabricant (`4C 00`, `02 15`, l'UUID, el major i el minor en big-endian, i el senyal calibrat) i les banderes, que és el tutorial de
-  // Mynewt sencer (docs/50).
+  // The format is Apple's and the stack of the IDF puts it: `ble_ibeacon_set_adv_data` of NimBLE makes the twenty-five bytes of manufacturer
+  // data (`4C 00`, `02 15`, the UUID, the major and the minor in big-endian, and the calibrated signal) and the flags, which is the whole
+  // Mynewt tutorial (docs/50).
   struct Beacon {
     uint8_t uuid[16];  // the proximity UUID, in the order the air carries it
     uint16_t major;
@@ -495,38 +495,38 @@ class IBluetooth {
     (void)beacon;
     return false;
   }
-  // ---- la bateria i la consola, per BLE (0.196.0) ----
+  // ---- the battery and the console, over BLE (0.196.0) ----
   //
-  // **Dos serveis de la taula de GATT que es poden obrir i tancar** (l'amo: *«Afegeix al bt dev battery on/off per notificar la batería»*
-  // i *«bt dev console on/off per exposar la shell de sistema (el mateix que es veu via serial, però per ble)»*): el de la bateria és el
-  // **Battery Service** del Bluetooth (0x180F) amb el nivell a 0x2A19, que és el que un telèfon o un rellotge ja sap llegir; el de la
-  // consola és el **Nordic UART Service** —dues característiques, una per escriure-hi i una per rebre'n notificacions—, que és el que
-  // parlen les apps de terminal de BLE que hi ha per telèfon (docs/50).
+  // **Two services of the GATT table that can be opened and closed** (the owner: *«Add to bt dev battery on/off to notify the battery»*
+  // and *«bt dev console on/off to expose the system shell (the same that is seen via serial, but over ble)»*): the battery one is the
+  // **Battery Service** of Bluetooth (0x180F) with the level at 0x2A19, which is what a phone or a watch already knows how to read; the console
+  // one is the **Nordic UART Service** —two characteristics, one to write to it and one to receive notifications from it—, which is what
+  // the BLE terminal apps that exist for phones speak (docs/50).
   //
-  // **Tancats vol dir que no contesten**: the services are in the table from the first pair and `on` is what makes them answer, o
-  // sigui que una escriptura al port de la consola amb el commutador apagat es refusa i no arriba a la shell de ningú (docs/30,
+  // **Closed means that they do not answer**: the services are in the table from the first pair and `on` is what makes them answer, that
+  // is, a write to the console port with the switch off is refused and does not reach anyone's shell (docs/30,
   // docs/50).
   typedef void (*ConsoleSink)(const uint8_t* data, uint16_t len);
   virtual bool battery_on() { return false; }
   virtual void battery_off() {}
   virtual bool battery_is_on() const { return false; }
-  // **Per què l'última cosa que s'ha demanat a la ràdio no s'ha pogut fer** (0.200.63): `battery_on` i `console_on` tornen fals i
-  // la pàgina només podia dir «no ha pujat», que és el nom del símptoma i no el motiu. El driver sap si el que ha fallat és la
-  // pila (i amb quants bytes lliures), el servei del teclat o el controlador, i això és el que contesta aquí; una ràdio que no té
-  // res a dir contesta la cadena buida i aleshores la pàgina diu el codi i prou (docs/30, docs/50, docs/75).
+  // **Why the last thing asked of the radio could not be done** (0.200.63): `battery_on` and `console_on` return false and
+  // the page could only say «it has not gone up», which is the name of the symptom and not the reason. The driver knows if what has failed is the
+  // stack (and with how many free bytes), the service of the keyboard or the controller, and that is what it answers here; a radio that has nothing
+  // to say answers the empty string and then the page says the code and that is it (docs/30, docs/50, docs/75).
   virtual const char* last_error() const { return ""; }
-  // **Si el que va refusar la ràdio va ser la memòria i no el maquinari** (0.200.70): a board that has no room for the radio and a
+  // **If what refused the radio was memory and not the hardware** (0.200.70): a board that has no room for the radio and a
   // radio with a fault say the same sentence from outside —`the radio did not come up`—, and they want opposite things: the first one
   // is a system that has to start again with its heap empty and try once more, and the second one is a board without a radio. The
   // driver is the only one that knows which of the two it was, so it says it here (docs/50, docs/75).
   virtual bool last_refusal_was_memory() const { return false; }
-  // **El nivell, quan canvia**: fals vol dir que no hi ha ningú escoltant o que el servei és tancat, i cap de les dues coses és un error.
+  // **The level, when it changes**: false means that there is nobody listening or that the service is closed, and neither of the two things is an error.
   virtual bool battery_level(uint8_t percent) {
     (void)percent;
     return false;
   }
-  // **On arriba el que s'escriu pel port de la consola**, i el que se n'envia: el ràdio no sap què és una comanda, només rep bytes i els
-  // dona al sistema, que és qui té la shell (docs/30, docs/50).
+  // **Where what is written through the console port arrives**, and what is sent from it: the radio does not know what a command is, it only receives bytes and
+  // gives them to the system, which is the one that has the shell (docs/30, docs/50).
   virtual void console_sink(ConsoleSink sink) { (void)sink; }
   virtual bool console_on() { return false; }
   virtual void console_off() {}
@@ -536,70 +536,70 @@ class IBluetooth {
     (void)len;
     return false;
   }
-  // Apagar-lo: si el costat dispositiu era engegut, el teclat i el ratolí tornen a anunciar-se.
+  // Turning it off: if the device side was on, the keyboard and the mouse announce themselves again.
   virtual void beacon_stop() {}
   virtual bool beacon_on() const { return false; }
 
-  // ---- el costat amfitrió (0.190.188) ----
+  // ---- the host side (0.190.188) ----
   //
-  // **La mateixa ràdio, l'altra direcció**: `bt scan` mira qui hi ha, `bt pair` es queda amb un i el que el teclat escriu arriba al
-  // sistema com si vingués del cable. The board is the **host** here and the keyboard is somebody else's, o sigui que les tres
-  // preguntes són les tres d'una connexió: qui hi ha, a qui ens hem lligat, i si la lligadura encara hi és (docs/30, docs/50).
+  // **The same radio, the other direction**: `bt scan` looks at who is there, `bt pair` keeps one and what the keyboard writes arrives at the
+  // system as if it came from the cable. The board is the **host** here and the keyboard is somebody else's, that is, the three
+  // questions are the three of a connection: who is there, who we have bound to, and if the binding is still there (docs/30, docs/50).
   //
-  // **La ràdio mana sobre la son igual que al device**: un link que dorm no és un link, i el pany del torn ja pregunta
-  // `wants_the_chip_awake` per als dos costats.
+  // **The radio commands over sleep the same as in the device**: a link that sleeps is not a link, and the lock of the turn already asks
+  // `wants_the_chip_awake` for both sides.
   virtual bool can_host() const { return false; }
-  // **La ràdio per a l'amfitrió, sense ser un teclat** (0.190.192): `bt host on` encén la pila i prou; `off` tanca el link i, si el
-  // dispositiu d'aquesta placa també és apagat, baixa la ràdio sencera. Sense això, l'amfitrió només s'encenia quan algú explorava, i
-  // l'estat no deia de qui era la ràdio (docs/50).
+  // **The radio for the host, without being a keyboard** (0.190.192): `bt host on` turns the stack on and that is it; `off` closes the link and, if the
+  // device of this board is also off, brings the whole radio down. Without this, the host only came on when someone scanned, and
+  // the state did not say whose radio it was (docs/50).
   virtual bool host_on() { return false; }
   virtual void host_off() {}
-  // **Si el costat amfitrió s'ha demanat**: la ràdio pot ser engegada pel dispositiu i això no vol dir que algú escolti. És el que fa
-  // que `bt` pugui dir `off` quan els dos costats ho són, i `on` quan un dels dos viu (docs/30, docs/50).
+  // **If the host side has been asked for**: the radio can be turned on by the device and that does not mean that anyone is listening. It is what makes
+  // `bt` able to say `off` when both sides are, and `on` when one of the two lives (docs/30, docs/50).
   virtual bool host_is_up() const { return false; }
-  // Un aparell que ha contestat a l'exploració, amb **tot** el que l'anunci porta (0.190.196, l'amo: *«No em crec que no pesqui ni un sol
-  // nom! ni identificar el tipus, ni cap info adicional (senyal batería… no sé alguna dada mes)»*): the signal it came with, the appearance
-  // the maker declared and the first service it announced, que és el que permet dir què és quan no diu com es diu (docs/50).
+  // A device that has answered the scan, with **everything** the advertisement carries (0.190.196, the owner: *«I don't believe it does not fish a single
+  // name! nor identify the type, nor any additional info (battery signal… I don't know some more data)»*): the signal it came with, the appearance
+  // the maker declared and the first service it announced, which is what allows saying what it is when it does not say how it is called (docs/50).
   struct Peer {
     uint8_t addr[6];
     uint8_t addr_type;
-    uint8_t name[24];  // buit si l'anunci no en duia
-    bool hid;          // anuncia el servei 0x1812
-    int8_t rssi;       // el senyal, en dBm: més a prop de zero és més a prop
-    uint16_t appearance;  // 0 si no en declara cap
-    uint16_t service;     // el primer servei de setze bits que anuncia, 0 si no n'anuncia cap
+    uint8_t name[24];  // empty if the advertisement did not carry one
+    bool hid;          // announces the service 0x1812
+    int8_t rssi;       // the signal, in dBm: closer to zero is closer
+    uint16_t appearance;  // 0 if it declares none
+    uint16_t service;     // the first sixteen-bit service it announces, 0 if it announces none
   };
-  // **Explorar i esperar**: omple `out` i torna quants n'hi ha. Bloqueja el que demana (uns segons), o sigui que el prompt ho diu
-  // abans de fer-ho; res del torn depèn d'això (docs/30).
+  // **Scan and wait**: it fills `out` and returns how many there are. It blocks whoever asks (a few seconds), that is, the prompt says so
+  // before doing it; nothing of the turn depends on this (docs/30).
   virtual uint8_t host_scan(uint32_t ms, Peer* out, uint8_t cap) {
     (void)ms;
     (void)out;
     (void)cap;
     return 0;
   }
-  // Lligar-se a un dels aparells de l'última exploració, per l'índex. Torna fals si l'aparell no hi és o si la ràdio no pot.
+  // Bind to one of the devices of the last scan, by index. It returns false if the device is not there or if the radio cannot.
   virtual bool host_pair(uint8_t index) {
     (void)index;
     return false;
   }
-  // Si hi ha algú lligat i escrivint.
+  // If there is someone bound and writing.
   virtual bool host_connected() const { return false; }
-  // **Si aquesta placa ha aparellat mai res** (0.190.203): preguntar-ho a la botiga del ràdio vol la pila a dalt, i engegar la pila
-  // d'una placa verge només perquè et digui que no hi ha res —amb la calibració del PHY que se'n va darrere la primera vegada— és el
-  // que aquesta pregunta estalvia. Un ràdio que no ho sap diu que sí: el defecte és l'antic comportament, i equivocar-se cap a
-  // «intenta-ho» no trenca res (docs/50, docs/60).
-  // **Si l'altre cap ha encès els reports** (0.190.208): un aparell es connecta i tot seguit escriu el CCCD de cada característica
-  // d'entrada que vol rebre, i fins que no ho fa una notificació no arriba enlloc. És la diferència entre «connectat» i «connectat i
-  // escoltat», i una pàgina que ho sap ho pot dir en comptes de deixar una persona prement tecles al buit (docs/50).
+  // **If this board has ever paired anything** (0.190.203): asking it to the store of the radio wants the stack up, and starting the stack
+  // of a blank board only so that it tells you there is nothing —with the calibration of the PHY that goes behind it the first time— is what
+  // this question saves. A radio that does not know it says yes: the default is the old behaviour, and being wrong towards
+  // «try it» breaks nothing (docs/50, docs/60).
+  // **If the other end has turned the reports on** (0.190.208): a device connects and right away writes the CCCD of each input
+  // characteristic it wants to receive, and until it does a notification arrives nowhere. It is the difference between «connected» and «connected and
+  // listening», and a page that knows it can say it instead of leaving a person pressing keys into the void (docs/50).
   //
-  // **I des de la 0.191.0 se'n pot preguntar un de sol** (l'amo: *«i no podem anunciar els dos dispositius sempre? després que hi hagi
-  // una app de teclat o de mouse és indiferent»*): la placa publica sempre el teclat i el ratolí, o sigui que l'altre cap pot encendre'n
-  // un i no l'altre —i una pàgina que mou un punter vol saber del ratolí, no del parell—. `reports_enabled()` és el «algun», que és el
-  // que una persona vol saber d'un cop d'ull (docs/50, docs/30).
-  // **Oblidar l'altre cap** (0.191.2): un amfitrió es queda **el report map que va llegir quan va aparellar** i no el torna a llegir mai, o
-  // sigui que un mapa que ha canviat —com el d'aquesta placa, que va passar de tres mapes a un— deixa un vincle que parseja els reports
-  // amb el mapa vell. El que la placa pot fer és oblidar el vincle per la seva banda i tancar l'enllaç, perquè l'altre cap hagi de tornar a
-  // aparellar; **el que no pot fer és esborrar la memòria de l'altre**: allà el que cal és treure l'aparell de la llista (docs/50).
+  // **And since 0.191.0 one of them can be asked** (the owner: *«and can't we announce the two devices always? afterwards whether there is
+  // a keyboard or mouse app is indifferent»*): the board always publishes the keyboard and the mouse, that is, the other end can turn one of them on
+  // and not the other —and a page that moves a pointer wants to know about the mouse, not about the pair—. `reports_enabled()` is the «any», which is the
+  // that a person wants to know at a glance (docs/50, docs/30).
+  // **Forgetting the other end** (0.191.2): a host keeps **the report map it read when it paired** and never reads it again, that
+  // is, a map that has changed —like the one of this board, which went from three maps to one— leaves a bond that parses the reports
+  // with the old map. What the board can do is forget the bond on its side and close the link, so that the other end has to
+  // pair again; **what it cannot do is erase the memory of the other one**: there what is needed is to take the device off the list (docs/50).
   virtual void device_forget() {}
 
   enum class Report : uint8_t { kKeyboard = 0, kMouse = 1 };
@@ -610,42 +610,42 @@ class IBluetooth {
   virtual bool reports_enabled() const { return false; }
 
   virtual bool host_remembers() const { return true; }
-  // **Tornar amb el teclat que ja hi era** (0.190.191): the bonds are in the store, so the board can go back to the keyboard it was
-  // paired with without a person scanning anything. Llança el link i torna; el que arribi després ja ho diu `host_connected` (docs/50).
+  // **Coming back with the keyboard that was already there** (0.190.191): the bonds are in the store, so the board can go back to the keyboard it was
+  // paired with without a person scanning anything. It throws the link and returns; what arrives after is already said by `host_connected` (docs/50).
   virtual bool host_reconnect() { return false; }
-  // **Els cinc llums del teclat virtual**, tal com els va deixar l'altre aparell (0.190.191). Zero en una placa sense ràdio.
+  // **The five lights of the virtual keyboard**, as the other device left them (0.190.191). Zero in a board without a radio.
   virtual uint8_t keyboard_leds() const { return 0; }
 
-  // ---- el que aquesta placa és, no el que escolta (0.190.193, i sempre les dues coses des de la 0.191.0) ----
+  // ---- what this board is, not what it listens to (0.190.193, and always both things since 0.191.0) ----
   //
-  // **El teclat i el ratolí, sempre i alhora** (0.191.0, l'amo: *«i no podem anunciar els dos dispositius sempre? després que hi hagi una
-  // app de teclat o de mouse és indiferent»*): hi havia hagut tres modes —teclat, ratolí i els dos— i el mode era una decisió que
-  // l'amfitrió pagava, perquè un mapa nou no cap en un vincle vell (un telèfon llegeix el mapa quan aparella i no el torna a llegir mai).
-  // Amb un sol mapa, amb **report IDs** (el teclat l'1 i el ratolí el 2), no hi ha res a canviar i no hi ha res a esborrar: el que una
-  // app faci amb la placa és cosa de l'app i no de l'anunci (docs/50). **El preu és el boot protocol**, que un aparell amb report IDs no
-  // pot servir; el que el vol era només el teclat d'un PC abans del sistema operatiu (docs/50).
-  // Un moviment relatiu, i el report torna a zero de seguida perquè el cursor no se'n vagi.
+  // **The keyboard and the mouse, always and at the same time** (0.191.0, the owner: *«and can't we announce the two devices always? afterwards whether there is a
+  // keyboard or mouse app is indifferent»*): there had been three modes —keyboard, mouse and both— and the mode was a decision that
+  // the host paid for, because a new map does not fit in an old bond (a phone reads the map when it pairs and never reads it again).
+  // With a single map, with **report IDs** (the keyboard 1 and the mouse 2), there is nothing to change and nothing to erase: what an
+  // app does with the board is a matter of the app and not of the advertisement (docs/50). **The price is the boot protocol**, which a device with report IDs
+  // cannot serve; whoever wanted it wanted only the keyboard of a PC before the operating system (docs/50).
+  // A relative movement, and the report goes back to zero at once so that the cursor does not run away.
   virtual bool mouse_move(int8_t dx, int8_t dy) {
     (void)dx;
     (void)dy;
     return false;
   }
-  // Els botons que queden premuts: bit 0 esquerre, 1 dret, 2 mig.
+  // The buttons that stay pressed: bit 0 left, 1 right, 2 middle.
   virtual bool mouse_press(uint8_t buttons) {
     (void)buttons;
     return false;
   }
   virtual uint8_t mouse_buttons() const { return 0; }
-  // Un clic sencer: es prem, s'espera un moment i es deixa anar.
+  // A whole click: it is pressed, a moment is waited and it is released.
   virtual bool mouse_click(uint8_t buttons) {
     (void)buttons;
     return false;
   }
-  // **Desfer la lligadura**: el que el teclat té desat a l'altra banda també s'ha de poder esborrar, o un aparell que ja no hi és es
-  // queda lligat per sempre (docs/50).
+  // **Undoing the binding**: what the keyboard has stored at the other end also has to be erasable, or a device that is no longer there
+  // stays bound forever (docs/50).
   virtual void host_forget() {}
-  // **On van les tecles**: el ràdio no sap què és un caràcter, només rep els bytes d'un report HID i els dona al sistema amb la seva
-  // mida —vuit per a un teclat, tres o quatre per a un ratolí—. El que en fa text és el nucli, que és qui sap de tecles (docs/30, docs/50).
+  // **Where the keys go**: the radio does not know what a character is, it only receives the bytes of a HID report and gives them to the system with its own
+  // size —eight for a keyboard, three or four for a mouse—. What turns them into text is the kernel, which is the one that knows about keys (docs/30, docs/50).
   typedef void (*HostSink)(const uint8_t* report, uint8_t len);
   virtual void host_sink(HostSink sink) { (void)sink; }
 };
@@ -656,21 +656,21 @@ class IBluetooth {
 // from the session record (docs/30).
 enum class SleepMode : uint8_t { kLight = 0, kDeep = 1 };
 
-// **Per què s'ha reiniciat el xip, que és una cosa que només ell sap** (0.190.68, l'amo: *«recorda que l'esp32 te estats al arrencar, així
-// el firmware sabrà si ha despertat normal o d'un deep sleep»*). L'ESP32 respon `esp_reset_reason()` i el que en surt no és opinable:
-// power-on, deep sleep, un reinici de programari, un pànic, una caiguda de tensió. És el que fa que una placa sàpiga si l'arrencada és
-// la primera o una tornada, i el que cap marca desada pot saber del cert —una marca es pot perdre, i una placa que ha quedat sense
-// corrent just després d'escriure-la diria que ha dormit quan el que ha passat és que l'han desendollada— (docs/50, docs/60).
+// **Why the chip has restarted, which is a thing only it knows** (0.190.68, the owner: *«remember that the esp32 has states at boot, so
+// the firmware will know if it has woken up normally or from a deep sleep»*). The ESP32 answers `esp_reset_reason()` and what comes out of it is not debatable:
+// power-on, deep sleep, a software restart, a panic, a drop in voltage. It is what makes a board know if the boot is
+// the first one or a return, and what no saved mark can know for sure —a mark can be lost, and a board that has been left without
+// current just after writing it would say it has slept when what has happened is that it has been unplugged— (docs/50, docs/60).
 enum class ResetCause : uint8_t {
-  kPowerOn = 0,    // el corrent ha tornat: el primer engegament, o la pila posada
-  kDeepSleep = 1,  // el xip s'ha despertat d'un son profund (ESP_RST_DEEPSLEEP)
-  kSoftware = 2,   // un reinici demanat pel sistema (ESP_RST_SW)
-  kPanic = 3,      // l'excepció, el gos o el watchdog del xip (ESP_RST_PANIC i companyia)
-  kBrownout = 4,   // la tensió ha caigut per sota del que el xip vol (ESP_RST_BROWNOUT)
-  kExternal = 5,   // el pin de reset (ESP_RST_EXT)
+  kPowerOn = 0,    // the current has come back: the first switch-on, or the battery put in
+  kDeepSleep = 1,  // the chip has woken from a deep sleep (ESP_RST_DEEPSLEEP)
+  kSoftware = 2,   // a restart asked for by the system (ESP_RST_SW)
+  kPanic = 3,      // the exception, the dog or the watchdog of the chip (ESP_RST_PANIC and company)
+  kBrownout = 4,   // the voltage has fallen below what the chip wants (ESP_RST_BROWNOUT)
+  kExternal = 5,   // the reset pin (ESP_RST_EXT)
 };
 
-// **El nom de la causa, en una paraula**, que és el que una línia del registre pot dir.
+// **The name of the cause, in one word**, which is what a line of the log can say.
 inline const char* reset_cause_word(ResetCause cause) {
   switch (cause) {
     case ResetCause::kDeepSleep:
@@ -694,17 +694,17 @@ class IPower {
   // The battery, when the board can tell. False is "this board has no gauge", not
   // "empty": the ATOM is powered by its cable and says it cannot tell (docs/50).
   virtual bool battery(int& mv, int& pct, bool& charging) = 0;
-  // **Si hi ha un cable a dins, que no és el mateix que estar carregant** (0.192.12, l'amo: *«I perqué no es veu l'icona del usb quan està
-  // endollat?»*): `charging` is a cell that is filling —the BQ25896's `CHRG_STAT` in pre-charge or fast—, and a board with a full cell on
+  // **If there is a cable inside, which is not the same as being charging** (0.192.12, the owner: *«And why is the usb icon not seen when it is
+  // plugged in?»*): `charging` is a cell that is filling —the BQ25896's `CHRG_STAT` in pre-charge or fast—, and a board with a full cell on
   // its cable says `done` and answers **no** there; the cable, though, is in. The mark of the port of the bar is «there is a cable»
   // (a feeding one or one an app has taken), so it asks this and not the other, and a board that cannot tell answers false and keeps the
   // figure of the bolt as its only word about the charge (docs/30, docs/50, docs/85).
   virtual bool on_a_cable() const { return false; }
-  // **El que un indicador de càrrega sap i un divisor en un ADC no** (0.190.155, l'amo: *«Mira els exemples de batería (es el hardware
-  // que tenim?) ... Si ens serveixen, afegeix la informació a l'app battery»*). The T5 E-Paper S3 Pro carries a **BQ27220** that
-  // counts coulombs —the maker's own example reads its current, its capacities and its health—, i una placa amb un divisor només té
-  // dos números. `kUnknown` is «this part does not say» and is not zero: zero mA is a board doing nothing and not a board that
-  // cannot measure. The defaults answer false, o sigui que una placa sense indicador no paga res (docs/30, docs/50, docs/60).
+  // **What a charge indicator knows and a divider on an ADC does not** (0.190.155, the owner: *«Look at the battery examples (is that the hardware
+  // we have?) ... If they serve us, add the information to the battery app»*). The T5 E-Paper S3 Pro carries a **BQ27220** that
+  // counts coulombs —the maker's own example reads its current, its capacities and its health—, and a board with a divider only has
+  // two numbers. `kUnknown` is «this part does not say» and is not zero: zero mA is a board doing nothing and not a board that
+  // cannot measure. The defaults answer false, that is, a board without an indicator pays nothing (docs/30, docs/50, docs/60).
   static const int kUnknown = -32768;
   struct BatteryDetail {
     int current_ma = kUnknown;   // negative while the cell feeds the board
@@ -714,10 +714,10 @@ class IPower {
     int temp_c10 = kUnknown;     // tenths of a degree Celsius, the cell's own sensor
     int health = kUnknown;       // percent of the design capacity the gauge still trusts
     int cycles = kUnknown;       // charge cycles it has counted
-    // **I el que el gauge diu del ple** (0.192.16, l'amo: *«perqué si la batt està al 38% no està carregant?»*): `FC` is the gauge's own
+    // **And what the gauge says of full** (0.192.16, the owner: *«why if the batt is at 38% is it not charging?»*): `FC` is the gauge's own
     // «full-charged is detected» —the bit it puts up when the charge current has tapered at the top of the cell— and `TCA` its terminate-charge
-    // alarm. No és el percentatge i no és el carregador: és el que el comptador pensa de la cel·la, i sense això un 38 % amb 4159 mV no es pot
-    // desfer (docs/50, docs/95).
+    // alarm. It is not the percentage and it is not the charger: it is what the counter thinks of the cell, and without it a 38 % with 4159 mV cannot be
+    // undone (docs/50, docs/95).
     bool declared_full = false;
     bool terminate_alarm = false;
   };
@@ -726,8 +726,8 @@ class IPower {
     return false;
   }
 
-  // **El carregador, que és l'altre xip de la bateria** (0.190.156, l'amo: *«Tenim el PMU molt abandonat ... Busca quin model
-  // tenim al T5S3 Pro i implementa'l»*). The T5 E-Paper S3 Pro carries a **BQ25896** at 0x6B —the maker's README says so and its
+  // **The charger, which is the other chip of the battery** (0.190.156, the owner: *«We have the PMU very abandoned ... Look for which model
+  // we have on the T5S3 Pro and implement it»*). The T5 E-Paper S3 Pro carries a **BQ25896** at 0x6B —the maker's README says so and its
   // own driver reads these same registers— and what it adds to the gauge is the other half of the picture: whether a cable is in,
   // what it is (a host or an adapter), how much current is going **into** the cell, the voltage of the input and the system rail.
   // A board without one answers false and the page says nothing about a charger it does not have (docs/30, docs/50, docs/60).
@@ -747,41 +747,41 @@ class IPower {
   // Sleeps until `at_epoch_ms` (0 = no deadline). **A deep sleep does not return**: the board restarts (docs/90). True when it came
   // back from a light sleep.
   //
-  // **És l'única crida d'una baixada** (0.190.15): the idle policy, the card of the system and the `deepsleep` of the prompt all come
+  // **It is the only call of a way down** (0.190.15): the idle policy, the card of the system and the `deepsleep` of the prompt all come
   // here, and a board that has **both** doors arms **both** —the hour it was told and the key a person presses— when it has them. Zero
   // is not an hour: it is a board that comes back on a key, and a board with no key and no hour is a board that did not answer this
   // call at all (`can_sleep_with_the_keys` and `deep_powers_off` are how the system knows before asking) (docs/50, docs/60).
-  // **`keep_the_panel`** (0.190.19, l'amo: *«No baixis els rails, així no es veuen canvis ni es gasta energia»*): a way down that has not
+  // **`keep_the_panel`** (0.190.19, the owner: *«Do not bring the rails down, that way no changes are seen and no energy is spent»*): a way down that has not
   // touched the glass leaves the panel's supply where it is, so the controller keeps its state and the image it is showing and the next
   // wake has nothing to re-initialise and nothing to repaint. It is the way down of an alarm that runs with nobody in front (docs/50,
   // docs/60).
   virtual bool sleep(SleepMode mode, int64_t at_epoch_ms, bool keep_the_panel = false) = 0;
 
-  // **Una becaina en lloc d'esperar** (0.190.63, l'amo: *«[X] Light sleep instead of wait. Aplica lightSleep allá on puguis»*): el
-  // sistema passa mitja vida esperant —el torn del nucli quan no hi ha res, la tinta del vidre, el marge de la targeta abans de tallar
-  // el corrent— i esperar amb el processador despert és el corrent més fàcil d'estalviar d'aquesta placa: el xip atura els rellotges,
-  // la RAM i l'estat no es perden (no és un reset), i el temporitzador del RTC el torna sol. `nap(max_ms)` dorm com a molt `max_ms` i
-  // **torna sempre** —a diferència de `sleep`—, o sigui que el que l'ha demanat segueix el seu camí quan torna.
+  // **A nap instead of waiting** (0.190.63, the owner: *«[X] Light sleep instead of wait. Apply lightSleep wherever you can»*): the
+  // system spends half its life waiting —the turn of the kernel when there is nothing, the ink of the glass, the margin of the card before cutting
+  // the current— and waiting with the processor awake is the easiest current to save on this board: the chip stops the clocks,
+  // the RAM and the state are not lost (it is not a reset), and the timer of the RTC brings it back alone. `nap(max_ms)` sleeps at most `max_ms` and
+  // **always returns** —unlike `sleep`—, that is, whoever asked for it goes on its way when it comes back.
   //
-  // **Les portes del despert són les de la placa**, i per això la resposta no és del nucli: una tecla, el dit al vidre (si és una
-  // porta) i la consola, perquè un prompt que no llegeix mentre dorm és un prompt que ha perdut el que s'hi ha escrit. `can_nap()` és
-  // la pregunta —una placa que no pot escoltar res mentre dorm diu que no, i llavors el sistema espera despert com sempre— i una placa
-  // que no en sap res no ha de fer res: la base respon que no i `nap` no dorm (docs/50, docs/60, docs/95).
+  // **The doors of the wake are the ones of the board**, and that is why the answer is not the kernel's: a key, the finger on the glass (if it is a
+  // door) and the console, because a prompt that does not read while asleep is a prompt that has lost what has been written to it. `can_nap()` is
+  // the question —a board that cannot listen to anything while asleep says no, and then the system waits awake as always— and a board
+  // that knows nothing of it does not have to do anything: the base answers no and `nap` does not sleep (docs/50, docs/60, docs/95).
   virtual bool can_nap() const { return false; }
 
-  // **Si la darrera baixada ha reiniciat el xip, i es pregunta una vegada** (0.190.68, docs/85): en una placa de debò un son profund no
-  // torna —el xip s'arrenca—, i el model de l'emulador sí que ha de tornar perquè el procés no pot reiniciar-se. El que fa aquesta
-  // pregunta és dir «aquest son ha estat una arrencada» i buidar-la, o sigui que el nucli que la llegeixi acabi el torn amb un
-  // `kernel::boot` i no segueixi amb el que hi havia a la RAM. False per a tota placa: allà la resposta no arriba mai perquè la crida
-  // no torna.
+  // **If the last way down has restarted the chip, and it is asked once** (0.190.68, docs/85): on a real board a deep sleep does not
+  // return —the chip boots—, and the model of the emulator does have to return because the process cannot restart. What this
+  // question does is say «this sleep has been a boot» and empty it, that is, the kernel that reads it ends the turn with a
+  // `kernel::boot` and does not go on with what was in the RAM. False for every board: there the answer never arrives because the call
+  // does not return.
   virtual bool take_the_restart() { return false; }
-  // **Quina porta ha despertat la placa** (0.191.5, i amb noms a la 0.191.11): `esp_sleep_get_wakeup_cause()` diu «ho ha fet una línia» i
-  // prou, i en una placa amb tres línies armades alhora això és el mateix que no dir res —la línia de l'arrencada deia «a finger on the
-  // glass» quan el que havia baixat era el BOOT, o al revés—. El que sap quines línies hi havia és la placa, i és ella qui ho contesta.
+  // **Which door has woken the board** (0.191.5, and with names in 0.191.11): `esp_sleep_get_wakeup_cause()` says «a line has done it» and
+  // that is it, and on a board with three lines armed at once that is the same as saying nothing —the boot line said «a finger on the
+  // glass» when what had gone down was the BOOT, or the other way round—. What knows which lines there were is the board, and it is she who answers it.
   //
-  // **I la diferència és de política, no de log**: una porta que és una persona (la tecla, el dit) vol dir que el vidre s'ha de despertar i
-  // pintar la pàgina; una que és el rellotge o el temporitzador vol dir que no hi ha ningú i que el vidre es queda com el son el va deixar
-  // (docs/30, docs/50, docs/60). Una placa que no ho sàpiga diu `kUnknown` i el nucli es queda amb el que digui el seu rellotge.
+  // **And the difference is of policy, not of log**: a door that is a person (the key, the finger) means that the glass has to wake up and
+  // paint the page; one that is the clock or the timer means that there is nobody and that the glass stays as the sleep left it
+  // (docs/30, docs/50, docs/60). A board that does not know it says `kUnknown` and the kernel stays with what its clock says.
   enum class Door : uint8_t { kUnknown = 0, kTimer, kKey, kGlass, kClock, kMore };
 
   virtual Door the_door_that_opened() const { return Door::kUnknown; }
@@ -791,29 +791,29 @@ class IPower {
     return false;
   }
 
-  // **El pany de la becaina que fa el xip sol** (0.190.178, l'amo: *«activem el lightsleep automàtic d'idf»*): `nap` és una dormida que
-  // el nucli demana i espera; aquest parell és la mateixa dormida **sense demanar-la** — obre les portes de la placa (una tecla, el vidre
-  // i la consola) i deixa que la gestió de potència del xip adormi mentre qui espera és a la cua. `open_the_nap_doors()` diu si les
-  // portes s'han pogut obrir; si diu que no, **no s'ha de dormir**, i el nucli espera despert com sempre. `close_the_nap_doors()` les
-  // tanca i torna la línia del panell al que era (docs/50, docs/60).
+  // **The lock of the nap that the chip does by itself** (0.190.178, the owner: *«let's activate the automatic lightsleep of idf»*): `nap` is a sleep that
+  // the kernel asks for and waits on; this pair is the same sleep **without asking for it** — it opens the doors of the board (a key, the glass
+  // and the console) and lets the power management of the chip put it to sleep while whoever waits is in the queue. `open_the_nap_doors()` says if the
+  // doors could be opened; if it says no, **it must not sleep**, and the kernel waits awake as always. `close_the_nap_doors()` closes them
+  // and puts the panel line back to what it was (docs/50, docs/60).
   //
-  // **I el que no s'obre no dorma** (0.190.178): there is no lock to take and no flag for the kernel to forget, because the chip asks
-  // the board before every automatic sleep, and a closed pany answers no. That is what keeps the ink of a paint —twenty-millisecond
+  // **And what does not open does not sleep** (0.190.178): there is no lock to take and no flag for the kernel to forget, because the chip asks
+  // the board before every automatic sleep, and a closed lock answers no. That is what keeps the ink of a paint —twenty-millisecond
   // slices the chip must not take (0.190.69)—, a console that has not been quiet, and a port lent to an app out of a light sleep,
   // without any of them having to know that the sleep exists (docs/50, docs/95).
   virtual bool open_the_nap_doors() { return false; }
   virtual void close_the_nap_doors() {}
-  // **El pany llarg: «mentre jo el tingui, no adormis el xip»** (0.190.184, l'amo: *«Es podia parar el lightsleep simplement amb un mutex o
-  // algo així oi?»* — i sí: és el lock `ESP_PM_NO_LIGHT_SLEEP` de la gestió de potència). És una cosa diferent del pany del torn: aquell obre
-  // les portes per a **una** espera, i aquest diu «no n'hi ha cap» mentre dura. **Compta**, o sigui que el poden agafar la consola, el teclat i
-  // una app alhora i el xip només dorma quan no el té ningú (docs/50, docs/60).
+  // **The long lock: «while I hold it, do not put the chip to sleep»** (0.190.184, the owner: *«Could the lightsleep simply be stopped with a mutex or
+  // something like that, right?»* — and yes: it is the `ESP_PM_NO_LIGHT_SLEEP` lock of the power management). It is a different thing from the lock of the turn: that one opens
+  // the doors for **one** wait, and this one says «there is none» while it lasts. **It counts**, that is, the console, the keyboard and
+  // an app can take it at once and the chip only sleeps when nobody has it (docs/50, docs/60).
   virtual bool hold_no_light_sleep(bool on) {
     (void)on;
     return false;
   }
-  // **Qui ha despertat la darrera becaina** (0.190.178): `nap` ho sap perquè és qui ha dormit; la becaina que fa el xip sola no torna per
-  // la mateixa crida, o sigui que la pregunta és a part i la contesta la placa quan en sap. Null és «el xip no sap per què s'ha despertat»,
-  // que vol dir que no ha dormit (docs/50, docs/95).
+  // **Who has woken from the last nap** (0.190.178): `nap` knows it because it is the one that has slept; the nap that the chip does by itself does not return through
+  // the same call, that is, the question is separate and the board answers it when it knows. Null is «the chip does not know why it has woken up»,
+  // which means that it has not slept (docs/50, docs/95).
   virtual const char* the_word_of_the_last_nap() { return nullptr; }
 
   // Whether this board's deep sleep is a **full power off**: the board does not sleep,
@@ -822,17 +822,17 @@ class IPower {
   // chip's own timer but from the clock, which is why the system says so at boot.
   virtual bool deep_powers_off() const { return false; }
 
-  // **Si la política d'oci pot posar aquesta placa a dormir** (0.190.272, l'amo: *«l'M5Paper funciona genial i s'apaga/deepsleep,
-  // aquesta versió no sembla fer-ho bé»*). És una pregunta diferent de la de dalt i la diferència va costar un forat: `deep_powers_off`
-  // diu **com** és la baixada —una apagada de debò, amb el rellotge del xip de rellotge que torna a engegar la placa— i el nucli la feia
-  // servir com a **si aquesta placa pot dormir quan no hi ha ningú**, o sigui que la T5 E-Paper S3 Pro, on el son profund és un son
-  // profund de l'ESP32 i no una apagada, no dormia mai per inactivitat: el temporitzador de `Sleep after` no disparava i la placa es
-  // quedava encesa amb el vidre il·luminat. **El que la política ha de saber és si baixar estalvia la placa i si hi ha una porta per
-  // tornar-ne**, i això és el que responen `can_sleep_with_the_keys`, `can_wake_on_touch` i la cua d'alarmes, que el nucli ja mira
-  // després (docs/50, docs/60).
+  // **If the idle policy can put this board to sleep** (0.190.272, the owner: *«the M5Paper works great and powers off/deepsleep,
+  // this version does not seem to do it well»*). It is a different question from the one above and the difference cost a hole: `deep_powers_off`
+  // says **how** the way down is —a real power off, with the chip's clock chip bringing the board back on— and the kernel used it
+  // as **if this board can sleep when there is nobody**, that is, the T5 E-Paper S3 Pro, where the deep sleep is a deep sleep
+  // of the ESP32 and not a power off, never slept for inactivity: the timer of `Sleep after` did not fire and the board stayed
+  // on with the glass lit. **What the policy has to know is whether going down saves the board and whether there is a door to
+  // come back**, and that is what `can_sleep_with_the_keys`, `can_wake_on_touch` and the alarm queue answer, which the kernel already looks at
+  // afterwards (docs/50, docs/60).
   //
-  // La resposta per defecte és la de sempre —una placa que no diu res només dorm si la seva baixada és una apagada—, o sigui que cap
-  // de les altres cinc bandes canvia de comportament per aquesta línia (docs/50, docs/60).
+  // The default answer is the usual one —a board that says nothing only sleeps if its way down is a power off—, that is, none
+  // of the other five bands changes behaviour for this line (docs/50, docs/60).
   virtual bool can_sleep_on_idle() const { return deep_powers_off(); }
   // Cuts the board's own supply, and **nothing comes back from it**: it is not a sleep, no alarm is
   // armed, and only the button —or the cable, on a board that cannot switch itself off while it is
@@ -840,46 +840,46 @@ class IPower {
   // loud instead of looking like it worked: the ATOMs have no hold on their supply and the Paper
   // does not drop while the cable is in.
   virtual bool power_off() { return false; }
-  // **Si aquesta placa sap tallar-se el corrent, preguntat sense intentar-ho** (0.189.18): `power_off()` is the act, and a
+  // **If this board knows how to cut its own current, asked without trying it** (0.189.18): `power_off()` is the act, and a
   // board that cannot do it only says so after the picture and the wait —so the shutdown sequence has to know **before** it
   // spends the margin of a card's rest on a board that was never going to be cut—. True is a board with a hold on its own
   // supply; the default is the honest «no» of the one that is powered by its cable (docs/50, docs/75).
   virtual bool can_power_off() const { return false; }
-  // **La tecla que desperta aquesta placa** (0.189.25): whether a key a person presses brings the chip back from a deep sleep. It is a
+  // **The key that wakes this board** (0.189.25): whether a key a person presses brings the chip back from a deep sleep. It is a
   // capability of the wiring and not a way down of its own: **a board with a key sleeps with `sleep(kDeep, 0)`**, the same call as
   // every other way down (0.190.15), and the board arms the key there along with the hour when it has one (docs/50).
   virtual bool can_sleep_with_the_keys() const { return false; }
 
-  // **Tornar d'un son profund amb el dit** (0.190.16, l'amo: *«del DeepSleep s'ha de poder tornar sempre a part de per les alarmes, també
-  // els botons físics i opcionalment el panell tàctil (per defecte false) així no cal mantenir despert el panell»*): whether this board
+  // **Coming back from a deep sleep with the finger** (0.190.16, the owner: *«from DeepSleep it has to be possible to come back always apart from by the alarms, also
+  // the physical buttons and optionally the touch panel (false by default) that way the panel does not have to be kept awake»*): whether this board
   // can hear a finger while the chip is asleep. **Off by default and off on every board that does not say otherwise**: hearing a finger
   // means keeping its touch controller awake —and scanning, at the quiet rate— for the whole sleep, which is exactly the current a deep
-  // sleep exists to stop. **I el rail del panell sí que baixa** (`ISurface::rest`, que és el que fa la imatge del son): el que es queda
-  // encès és el controlador, que és qui ha de veure el dit (0.192.0, docs/50, docs/60).
+  // sleep exists to stop. **And the rail of the panel does go down** (`ISurface::rest`, which is what makes the image of the sleep): what stays
+  // on is the controller, which is the one that has to see the finger (0.192.0, docs/50, docs/60).
   //
   // The key and the alarm are **not** this switch: a deep sleep always arms them where the board has them, and a board that says false
   // here is a board that comes back on its hour or on a key, never on the glass (docs/30, docs/50).
   virtual bool can_wake_on_touch() const { return false; }
-  // **L'ajust, i tota placa el guarda** (0.190.17, l'amo: *«a koala, atom i matri[x] simplement s'ignora el paràmetre»*): the switch of the
-  // Battery tab is a setting of the system and not a promise of the wiring, o sigui que una placa que no pot sentir el dit **l'accepta i
-  // el deixa estar** en lloc de refusar-lo amb un error que una persona ha de llegir com si hagués fet alguna cosa malament. The way down
+  // **The setting, and every board keeps it** (0.190.17, the owner: *«on koala, atom and matri[x] the parameter is simply ignored»*): the switch of the
+  // Battery tab is a setting of the system and not a promise of the wiring, that is, a board that cannot hear the finger **accepts it and
+  // leaves it alone** instead of refusing it with an error that a person has to read as if they had done something wrong. The way down
   // is what reads it, and a board whose `can_wake_on_touch()` is false has no arming to do with it (docs/30, docs/50).
   virtual bool wake_on_touch() const { return wake_on_touch_; }
   virtual bool set_wake_on_touch(bool on) {
     wake_on_touch_ = on;
     return true;
   }
-  // **La consola com a porta de la becaina** (0.190.147, l'amo: *«Posa un toggle a Settings->Battery que doni la opció a "Wake from
+  // **The console as a door of the nap** (0.190.147, the owner: *«Put a toggle in Settings->Battery that gives the option to "Wake from
   // UART"»*): a light sleep comes back on a key, on the glass and on the console, and the console is the door a board with no keyboard
-  // cannot lose —el prompt és l'única manera de parlar-hi—, però també és un cable, i qui té la placa en una prestatgeria pot voler que
-  // les esperes només les desfaci un dit. Encès de sèrie, que és el que aquest sistema feia abans de tenir el commutador (docs/50, docs/60).
-  // **Les portes de la darrera dormida, en una frase que el nucli pugui desar** (0.190.149, l'amo: *«quan entra en sleep perdo el serial
-  // ... no podrè veure mai el log»*). A deep sleep is a **reset**: the line that says which door was already open is gone by the time the
+  // cannot lose —the prompt is the only way to talk to it—, but it is also a cable, and whoever has the board on a shelf may want the
+  // waits to be undone only by a finger. On from the factory, which is what this system did before having the switch (docs/50, docs/60).
+  // **The doors of the last sleep, in a sentence that the kernel can save** (0.190.149, the owner: *«when it goes into sleep I lose the serial
+  // ... I will never be able to see the log»*). A deep sleep is a **reset**: the line that says which door was already open is gone by the time the
   // cable is plugged back in, and that line is the whole explanation of a board that comes back at once. A board that can keep it in a
   // memory that survives the sleep answers here, once, at the boot that follows it (docs/50, docs/60).
-  // **I qui la desa és el nucli, no la placa** (0.190.151, l'amo: *«el botó de power fa un reset i tot s'envà a la merda»*): the RTC RAM
-  // survives a reset of the chip and **not** a cycle of the power button, which on this board is the supply going away, o sigui que el
-  // text ha d'acabar a la botiga i la placa només ha de saber dir-lo (docs/50, docs/70).
+  // **And whoever saves it is the kernel, not the board** (0.190.151, the owner: *«the power button does a reset and everything goes to shit»*): the RTC RAM
+  // survives a reset of the chip and **not** a cycle of the power button, which on this board is the supply going away, that is, the
+  // text has to end up in the store and the board only has to know how to say it (docs/50, docs/70).
   virtual size_t describe_the_last_sleep(char* out, size_t cap) {
     (void)out;
     (void)cap;
@@ -890,7 +890,7 @@ class IPower {
     wake_from_uart_ = on;
     return true;
   }
-  // **Si la consola d'aquesta placa pot ser una porta del son lleuger** (0.190.152): a board whose console is the chip's own USB cannot,
+  // **If the console of this board can be a door of the light sleep** (0.190.152): a board whose console is the chip's own USB cannot,
   // because a light sleep stops that peripheral and a byte typed while the chip naps is lost no matter what is armed (docs/50). The
   // switch of the Battery tab is a wish of the person; this is a fact of the wiring, and the arming asks both.
   virtual bool the_console_can_wake() const { return true; }
@@ -903,8 +903,8 @@ class IPower {
   // nearest one, because a rounded speed is a lie about what it costs (docs/50).
   virtual uint32_t cpu_mhz() = 0;
   virtual bool set_cpu_mhz(uint32_t mhz) = 0;
-  // **La velocitat la governa el `esp_pm` del xip** (0.190.175, l'amo: *«la cpu es pot escalar sola a esp_idf... activa la opció i
-  // adapta el que tenim fet manualment»*). A board with the chip's power management answers here and `set_cpu_mhz` is turned into a
+  // **The speed is governed by the chip's `esp_pm`** (0.190.175, the owner: *«the cpu can scale itself in esp_idf... activate the option and
+  // adapt what we have done by hand»*). A board with the chip's power management answers here and `set_cpu_mhz` is turned into a
   // range of one value; a board without it —the emulator, a build with `CONFIG_PM_ENABLE` off— keeps moving the clock itself, which
   // is what this family did until today (docs/50, docs/60).
   //
@@ -916,22 +916,22 @@ class IPower {
     (void)max_mhz;
     return false;
   }
-  // **I quan el nucli vol el sostre i quan no** (0.190.175): `on` takes the chip's top-step lock and `off` gives it back, which is the
+  // **And when the kernel wants the ceiling and when not** (0.190.175): `on` takes the chip's top-step lock and `off` gives it back, which is the
   // whole of what `hold_cpu` and `rest_cpu` used to do by hand. The chip counts the takes, so asking twice and giving back once leaves
   // it at the top —the same rule the old window had, without a clock to keep (docs/50, docs/60).
   virtual bool hold_cpu_top(bool on) {
     (void)on;
     return false;
   }
-  // **Si aquesta placa escala el rellotge tota sola** (0.190.227, l'amo: *«Desactiva el Dynamic Frequency Scaling per l'M5 Atom Lite i l'M5
-  // Atom Matrix. Només per aquests dos models. Que vagin sempre a 240Mhz»*): ho contesta la placa, que és qui sap quin xip té a sota. Una
-  // placa que diu que no **no pot** tenir un rang de freqüències —el nucli li demana `240` i `240` i prou— i el nucli no li'n demana cap
-  // altre: el commutador de la pàgina i el `power auto` ho diuen i no fan res, perquè un commutador que es mou i no canvia res és una
-  // mentida (docs/50, docs/60).
+  // **If this board scales the clock by itself** (0.190.227, the owner: *«Disable the Dynamic Frequency Scaling for the M5 Atom Lite and the M5
+  // Atom Matrix. Only for these two models. Let them always go at 240Mhz»*): the board answers it, which is the one that knows which chip it has underneath. A
+  // board that says no **cannot** have a range of frequencies —the kernel asks it for `240` and `240` and that is it— and the kernel does not ask it for any
+  // other: the switch of the page and the `power auto` say it and do nothing, because a switch that moves and changes nothing is a
+  // lie (docs/50, docs/60).
   virtual bool scales_the_clock() const { return true; }
 
  protected:
-  // **El commutador del dit, que és de tota placa** (0.190.17): kept here and not in each board, because the setting belongs to the system
+  // **The switch of the finger, which belongs to every board** (0.190.17): kept here and not in each board, because the setting belongs to the system
   // and only the arming belongs to the wiring (docs/30, docs/50).
   bool wake_on_touch_ = false;
   bool wake_from_uart_ = true;
@@ -957,20 +957,20 @@ enum class UpdateMode : uint8_t {
   kA2 = 7,
 };
 
-// **Com arriben els píxels al controlador** (0.189.66): la mateixa imatge es pot enviar de tres maneres i cada una té el seu
-// preu. No és la qualitat de la tinta —això és `UpdateMode`— sinó com es porta la imatge pel cable, i el que guanya es mesura
-// a la placa i no es discuteix (docs/50).
+// **How the pixels arrive at the controller** (0.189.66): the same image can be sent in three ways and each one has its own
+// price. It is not the quality of the ink —that is `UpdateMode`— but how the image is carried over the cable, and what wins is measured
+// on the board and is not argued (docs/50).
 enum class FlushStyle : uint8_t {
-  // **Una transacció per fila**: el camí de sempre i el que se sap que funciona. Cada fila paga el seu prefix i la seva vora
-  // de CS, i això són 1 100 µs per fila mesurats a la placa (docs/50, docs/95).
+  // **One transaction per row**: the usual path and the one that is known to work. Each row pays its prefix and its CS
+  // edge, and that is 1 100 µs per row measured on the board (docs/50, docs/95).
   kRows = 0,
-  // **Bursts**: un sol prefix per tros i el CS aguantat fins que el tros s'acaba. El que costa passa a ser el cable —800 ns
-  // per byte— i el preu és que un prefix de més, amb el CS aguantat, el controlador el llegeix com dos píxels i la pàgina
-  // llisca (mesurat l'1/11, docs/50).
+  // **Bursts**: a single prefix per stretch and the CS held until the stretch ends. What it costs becomes the cable —800 ns
+  // per byte— and the price is that one extra prefix, with the CS held, the controller reads as two pixels and the page
+  // slides (measured on 1/11, docs/50).
   kBurst,
-  // **Dos bits per píxel**: la meitat dels bytes, i el controlador els llegeix com quatre nivells de gris. **És el format més
-  // fondo que el controlador té** —`IT8951_2BPP 0`, i no hi ha cap valor d'un bit a `IT8951_Defines.h`—, o sigui que la
-  // imatge ha de baixar a quatre tons en enviar-la (docs/50).
+  // **Two bits per pixel**: half the bytes, and the controller reads them as four grey levels. **It is the deepest format
+  // the controller has** —`IT8951_2BPP 0`, and there is no one-bit value in `IT8951_Defines.h`—, that is, the
+  // image has to come down to four tones when sending it (docs/50).
   kBits2,
 };
 
@@ -999,9 +999,9 @@ inline const char* mode_name(UpdateMode mode) {
   return "?";
 }
 
-// **El temps de tinta d'un mode, del full del fabricant** (docs/50): the ink is what a paint costs and the panel's own table says how long
-// it takes to move —120 ms for `du`, 450 for `gc16`—, and that wait is paid **per paint and not per pixel**. És la base del cost que un
-// vidre contesta i, quan el vidre no en diu res, la dels comptes del nucli (docs/50, docs/95).
+// **The ink time of a mode, from the manufacturer's sheet** (docs/50): the ink is what a paint costs and the panel's own table says how long
+// it takes to move —120 ms for `du`, 450 for `gc16`—, and that wait is paid **per paint and not per pixel**. It is the base of the cost that a
+// glass answers and, when the glass says nothing, the one of the accounts of the kernel (docs/50, docs/95).
 inline uint32_t ink_ms_of(UpdateMode mode) {
   switch (mode) {
     case UpdateMode::kDu:
@@ -1029,9 +1029,9 @@ class ISurface : public IDisplay {
  public:
   virtual uint16_t width() const = 0;
   virtual uint16_t height() const = 0;
-  // **La pàgina i el vidre no són el mateix rectangle** (0.190.124): `width`/`height` are what an app draws in —this panel is a portrait page
-  // of 540×960 on a landscape glass of 960×540, and the driver turns it— i aquestes dues diuen la mida de la tinta. Una pintada de mesura parla de
-  // la del vidre, perquè és la que es paga (docs/50, docs/95).
+  // **The page and the glass are not the same rectangle** (0.190.124): `width`/`height` are what an app draws in —this panel is a portrait page
+  // of 540×960 on a landscape glass of 960×540, and the driver turns it— and these two say the size of the ink. A measurement paint speaks of
+  // the one of the glass, because that is the one that is paid (docs/50, docs/95).
   virtual uint16_t glass_width() const { return width(); }
   virtual uint16_t glass_height() const { return height(); }
   // 0 is black and 15 is white: the four bits of the panel, which is what every level here means
@@ -1057,36 +1057,36 @@ class ISurface : public IDisplay {
   // a page nobody asked to be repainted is a page this system does not touch (docs/30, docs/50).
   virtual bool flush(UpdateMode mode) = 0;
   virtual bool idle() = 0;
-  // **Els píxels que hi ha al vidre, donats enrere** (0.192.59): a row at a time, two pixels a byte and the left one in the high nibble
+  // **The pixels that are on the glass, given back** (0.192.59): a row at a time, two pixels a byte and the left one in the high nibble
   // —the packing of every canvas of this system— **in the page's own frame**, so what a caller copies is the picture a person is
-  // looking at and not the chip's rectangle. És la porta d'una captura de pantalla i d'una prova, i **no escriu res al vidre**: el que
-  // torna és la imatge que el controlador té dibuixada. False quan aquest vidre no pot deixar els seus píxels (docs/50).
+  // looking at and not the chip's rectangle. It is the door of a screenshot and of a test, and **it writes nothing to the glass**: what
+  // comes back is the image that the controller has drawn. False when this glass cannot give its pixels back (docs/50).
   //
-  // El gir el desfà el vidre i no el nucli: `to_glass` és seu, i un vidre que tornés la imatge girada donaria un fitxer que a
-  // l'ordinador es mira de costat (docs/50, docs/85).
+  // The turn is undone by the glass and not by the kernel: `to_glass` is its own, and a glass that returned the image turned would give a file that on
+  // the computer is looked at sideways (docs/50, docs/85).
   virtual bool read_row(uint16_t y, uint8_t* packed, uint16_t stride) const {
     (void)y;
     (void)packed;
     (void)stride;
     return false;
   }
-  // **El paper, netejat al màxim que aquest panell sap** (0.192.11, l'amo: *«ENCARA VEIG LA IMATGE D'SLEEP SOTA EL GRID DEL HOME»*): a pass
-  // of the whole glass that **does not trust what the driver remembers of it**. Un panell conduit per una llibreria d'alt nivell neix «blanc»
-  // a cada arrencada —`epd_hl_init` posa els dos buffers a 0xFF—, o sigui que un `clear(15)` seguit d'un `gc16` és un diff de res, no s'envia
-  // tinta i el registre diu que s'ha rentat: el dibuix del son es queda al vidre i la pàgina nova li cau a sobre. El vidre que se sap netejar
-  // de debò ho diu aquí amb el seu propi cicle; el que no, fa el de sempre (docs/50).
+  // **The paper, cleaned as much as this panel knows** (0.192.11, the owner: *«I STILL SEE THE SLEEP IMAGE UNDER THE HOME GRID»*): a pass
+  // of the whole glass that **does not trust what the driver remembers of it**. A panel driven by a high-level library is born «white»
+  // at every boot —`epd_hl_init` puts both buffers at 0xFF—, that is, a `clear(15)` followed by a `gc16` is a diff of nothing, no
+  // ink is sent and the log says it has been washed: the drawing of the sleep stays on the glass and the new page falls on top of it. The glass that knows how to clean itself
+  // for real says it here with its own cycle; the one that does not does the usual one (docs/50).
   virtual bool wash_the_glass() {
     clear(15);
     return flush(UpdateMode::kGc16);
   }
-  // **El torn del panell** (0.190.140): what a glass has to do when nobody is painting it. Aquesta placa hi baixa les tensions del TPS quan fa
-  // estona que ningú no pinta —les que una pintada puja i que el fabricant baixa a cada update, pagant cent mil·lisegons per pintada que la UI
-  // no ha de pagar—. Un vidre que no té res a fer cada torn no ha de respondre res (docs/50, docs/95).
+  // **The turn of the panel** (0.190.140): what a glass has to do when nobody is painting it. This board brings the TPS voltages down there when
+  // nobody has painted for a while —the ones a paint raises and that the manufacturer brings down at every update, paying a hundred milliseconds per paint that the UI
+  // does not have to pay—. A glass that has nothing to do every turn does not have to answer anything (docs/50, docs/95).
   virtual void poll() {}
-  // **Una pintada que només compta** (0.190.123, l'amo: *«Vull que facis possible això dels 60hz»*): pinta aquesta àrea amb aquesta qualitat
-  // **sense tocar el que hi ha dibuixat** —el que costa una pintada és l'àrea i el mode, i no el contingut— i contesta els mil·lisegons que ha
-  // costat, o zero si aquest vidre no en sap fer una de mesura. És el que `panel bench` fa servir per dir quant costa cada mode amb els números
-  // d'aquest panell i no amb els d'un full de dades (docs/50, docs/95).
+  // **A paint that only counts** (0.190.123, the owner: *«I want you to make this 60hz thing possible»*): it paints this area with this quality
+  // **without touching what is drawn** —what a paint costs is the area and the mode, and not the content— and it answers the milliseconds it has
+  // cost, or zero if this glass does not know how to do a measurement one. It is what `panel bench` uses to say how much each mode costs with the numbers
+  // of this panel and not with the ones of a datasheet (docs/50, docs/95).
   virtual uint32_t paint_for_the_count(uint16_t x, uint16_t y, uint16_t w, uint16_t h, UpdateMode mode) {
     (void)x;
     (void)y;
@@ -1095,10 +1095,10 @@ class ISurface : public IDisplay {
     (void)mode;
     return 0;
   }
-  // **Quant costarà pintar aquest rectangle amb aquesta qualitat, en mil·lisegons, sense pintar-lo** (0.190.142): the answer the kernel
+  // **How much it will cost to paint this rectangle with this quality, in milliseconds, without painting it** (0.190.142): the answer the kernel
   // needs before it decides whether the regions of a turn go up as one paint or as several. It is not a measurement and it must not block:
-  // és el compte del vidre —la tinta del mode, que es paga sencera, més el cable dels píxels— i cada controlador el fa amb el seu model.
-  // **Zero vol dir que aquest vidre no en sap res** i el nucli es queda amb la regla conservadora (docs/50, docs/95).
+  // it is the account of the glass —the ink of the mode, which is paid whole, plus the cable of the pixels— and each controller makes it with its own model.
+  // **Zero means that this glass knows nothing of it** and the kernel stays with the conservative rule (docs/50, docs/95).
   virtual uint32_t paint_cost_ms(uint16_t w, uint16_t h, UpdateMode mode) const {
     // The panel's own ink time plus the wire, which is half a byte per pixel of the page at eight hundred nanoseconds a byte (docs/50).
     return ink_ms_of(mode) + (static_cast<uint32_t>(w) * static_cast<uint32_t>(h)) / 2500u;
@@ -1114,35 +1114,35 @@ class ISurface : public IDisplay {
     (void)on;
     return false;
   }
-  // **Com s'envien els píxels** (0.189.66): `kRows` és el que fa tota placa que no digui res, i una que en sàpiga més ho diu i
-  // ho canvia. La pregunta i el canvi són aquí i no al nucli perquè és el controlador qui ho sap, i el nucli només ho mana
+  // **How the pixels are sent** (0.189.66): `kRows` is what every board that says nothing does, and one that knows more says so and
+  // changes it. The question and the change are here and not in the kernel because it is the controller that knows it, and the kernel only orders it
   // (docs/50).
   virtual FlushStyle flush_style() const { return FlushStyle::kRows; }
   virtual bool set_flush_style(FlushStyle style) {
     (void)style;
     return false;
   }
-  // **El rellotge del bus, en megahertz** (0.189.77): la preparació d'una pàgina són 214 ms de cable i 99 de gir (docs/95),
-  // o sigui que el cable és el que queda i l'única palanca que hi ha damunt és la velocitat de l'SPI. El panell accepta fins
-  // a vint-i-quatre i el driver de referència les fa servir per a les dades; aquest projecte hi va a deu perquè mentre el
-  // handshake no era clar el rellotge era una variable massa. **Ara ho és a propòsit**, i es canvia en calent per mesurar els
-  // tres números en una sola sessió de placa (docs/50). Zero vol dir un vidre que no té bus, com el de l'emulador.
+  // **The clock of the bus, in megahertz** (0.189.77): the preparation of a page is 214 ms of cable and 99 of turn (docs/95),
+  // that is, the cable is what is left and the only lever on it is the speed of the SPI. The panel accepts up to
+  // twenty-four and the reference driver uses them for the data; this project goes at ten because while the
+  // handshake was not clear the clock was too much of a variable. **Now it is on purpose**, and it is changed hot to measure the
+  // three numbers in a single session on the board (docs/50). Zero means a glass that has no bus, like the one of the emulator.
   virtual uint32_t bus_mhz() const { return 0; }
-  // **Quant temps té la porta de la fila per moure la tinta** (0.190.57), en **nanosegons**: the source driver holds the codes of
-  // a row, but the charge only reaches the ink while the gate of that line is open, o sigui que aquest número decideix en quants
-  // esglaons es parteix el camí i, per tant, quants grisos separa el vidre. És el que el driver del fabricant no ha de comptar
-  // perquè la seva fabricació de fila ja és curta. Zero és un vidre sense porta pròpia (docs/50, docs/95).
-  // **La VCOM del panell** (0.190.60), in millivolts: the common voltage of the ink, the number that decides how much of the drive
-  // actually lands across the pigment and the only electrical knob a driver can turn. Cada panell el vol diferent —el firmware de
-  // fàbrica el deixa ajustar des del seu menú— i un valor heretat d'una altra unitat és una pàgina cremada (docs/50, docs/95).
-  // **Quina forma d'ona porta el panell** (0.190.134, l'amo: *«pots canviar `epdiy_ED047TC2.h` i si provem la C1? Els colors a la C2 no
-  // semblen correctes del tot... els 2,4 i 8 colors es veuen bé, pero els 16 no tant»*). Cada panell té la seva taula i aquesta placa en
-  // porta dues de compilades: la **C2** —set temperatures i tres modes— i la **C1** —un sol rang i cinc modes, amb el monocrom i el
-  // `white_to_gl16` que l'altra no té—. Es pot canviar en calent perquè la taula és el que el driver consulta en cada pintada (docs/50, docs/95).
+  // **How much time the gate of the row has to move the ink** (0.190.57), in **nanoseconds**: the source driver holds the codes of
+  // a row, but the charge only reaches the ink while the gate of that line is open, that is, this number decides in how many
+  // steps the path is split and, therefore, how many greys the glass separates. It is what the manufacturer's driver does not have to count
+  // because its row fabrication is already short. Zero is a glass without a gate of its own (docs/50, docs/95).
+  // **The VCOM of the panel** (0.190.60), in millivolts: the common voltage of the ink, the number that decides how much of the drive
+  // actually lands across the pigment and the only electrical knob a driver can turn. Every panel wants it different —the firmware from the
+  // factory lets it be adjusted from its menu— and a value inherited from another unit is a burnt page (docs/50, docs/95).
+  // **Which waveform the panel carries** (0.190.134, the owner: *«can you change `epdiy_ED047TC2.h` and if we try the C1? The colours in the C2 do not
+  // seem fully right... the 2, 4 and 8 colours look fine, but the 16 not so much»*). Every panel has its table and this board
+  // carries two compiled: the **C2** —seven temperatures and three modes— and the **C1** —a single range and five modes, with the monochrome and the
+  // `white_to_gl16` that the other does not have—. It can be changed hot because the table is what the driver consults at every paint (docs/50, docs/95).
   virtual const char* waveform() const { return "?"; }
-  // **El nom de la taula que hi ha en aquest índex, o res** (0.190.135): perquè el prompt pugui llistar-les totes sense saber-les.
-  // **I quants modes i quants rangs de temperatura té** (0.190.136): dues preguntes que el prompt imprimeix al costat del nom, perquè triar una
-  // taula d'una altra tinta sense saber què porta és endevinar (docs/50, docs/95).
+  // **The name of the table that is in this index, or nothing** (0.190.135): so that the prompt can list them all without knowing them.
+  // **And how many modes and how many temperature ranges it has** (0.190.136): two questions that the prompt prints next to the name, because choosing a
+  // table of another ink without knowing what it carries is guessing (docs/50, docs/95).
   virtual const char* waveform_at(uint8_t index, uint8_t* modes = nullptr, uint8_t* ranges = nullptr) const {
     (void)index;
     (void)modes;
@@ -1158,14 +1158,14 @@ class ISurface : public IDisplay {
     (void)mv;
     return false;
   }
-  // **La temperatura amb què es tria el rang de la forma d'ona** (1.0.12): epdiy demana un número a cada pintada i el panell té la
-  // seva taula partida per temperatura; una placa que no digui res contesta els vint graus de sempre, que és el que responien totes
-  // fins avui (el `epd_board_v7` de la T5S3 torna una constant). `temperature_is_measured()` és el que distingeix un termòmetre de
-  // debò del número fix, i és el que el prompt diu; `set_temperature` en té un de posat a mà i `clear_temperature` el torna a deixar
-  // al que la placa sàpiga (docs/30, docs/50).
+  // **The temperature with which the range of the waveform is chosen** (1.0.12): epdiy asks for a number at every paint and the panel has
+  // its table split by temperature; a board that says nothing answers the twenty degrees of always, which is what all of them answered
+  // until today (the `epd_board_v7` of the T5S3 returns a constant). `temperature_is_measured()` is what distinguishes a real thermometer
+  // from the fixed number, and it is what the prompt says; `set_temperature` has one put by hand and `clear_temperature` puts it back
+  // to what the board knows (docs/30, docs/50).
   virtual int temperature() const { return 20; }
-  // **Tres estats i no dos**: el termòmetre de debò, el número que una persona ha posat a mà, i el número fix de la placa —que és el
-  // que aquesta casa ha pintat fins avui i el que contesta un vidre que no en sap res (docs/50).
+  // **Three states and not two**: the real thermometer, the number that a person has put by hand, and the fixed number of the board —which is the
+  // one this house has painted until today and the one that a glass that knows nothing of it answers (docs/50).
   virtual bool temperature_is_measured() const { return false; }
   virtual bool temperature_is_held() const { return false; }
   virtual bool set_temperature(int celsius) {
@@ -1244,7 +1244,7 @@ class ITouch {
   // `scan_ms` says, because every ask is the status of the chip on a bus shared with the clock, the FRAM and the sensor
   // (docs/50, docs/95). **It is not called `interrupts()`** because Arduino has that name taken by a macro of its own.
   virtual bool warns() const { return false; }
-  // **Quants avisos de la línia no tenien cap frame darrere** (0.189.86): a wire that falls with nobody on the glass is a
+  // **How many warnings of the line had no frame behind them** (0.189.86): a wire that falls with nobody on the glass is a
   // wait of twenty milliseconds per warning, and it is invisible in any other number. A glass with no line says nothing
   // (docs/50, docs/95).
   virtual uint32_t false_warnings() const { return 0; }
@@ -1259,30 +1259,30 @@ class ITouch {
   // "this line low" would wake at once, and again on every attempt. It is a read that hands nothing to anybody;
   // a glass with no such line answers false (docs/50).
   virtual bool flush() { return false; }
-  // **I el que cal fer després que el xip hagi dormit** (0.190.74): a light sleep, the GPIO the line is on is armed as a **level** wake and left
-  // that way —`gpio_ll_wakeup_enable` writes the pin's interrupt type and `gpio_wakeup_disable` does not put it back—, o sigui que la vora de
-  // baixada que aquesta línia tenia deixa de ser una vora i el panell deixa de respondre (el que va deixar el tàctil del Paper mort dues
-  // vegades). Aquesta crida li torna a posar la configuració que tenia: una línia que no ho necessita no fa res (docs/50, docs/95).
+  // **And what has to be done after the chip has slept** (0.190.74): a light sleep, the GPIO the line is on is armed as a **level** wake and left
+  // that way —`gpio_ll_wakeup_enable` writes the pin's interrupt type and `gpio_wakeup_disable` does not put it back—, that is, the falling
+  // edge that this line had stops being an edge and the panel stops answering (what left the touch of the Paper dead twice).
+  // This call puts the configuration it had back: a line that does not need it does nothing (docs/50, docs/95).
   virtual void rearm() {}
-  // **El vidre es pot apagar** (0.190.105): a touch controller that scans its glass by itself costs about a milliamp forever, and a
+  // **The glass can be turned off** (0.190.105): a touch controller that scans its glass by itself costs about a milliamp forever, and a
   // deep sleep that is **not** listening for a finger has no reason to pay it. `sleep_now` is the chip's own sleep command and
   // `wake_up` is its own way back —the manufacturer's driver does exactly this pair (`writeCommand(0x05)` and a pulse on the line,
   // `TouchDrvGT911::sleep`/`wakeup`)—; a glass that has no such thing answers false and nothing is done (docs/50, docs/60).
   virtual bool sleep_now() { return false; }
   virtual bool wake_up() { return false; }
-  // **El règim dels escombrats** (0.190.107, l'amo: *«afegeix a Settings->Input un toggle que posi "Adaptative touch scan", aquesta opciò
-  // activa o desactiva el comportament del panell de baixar la sensibilitat i pujar-la quan hi ha dit. Deixant el panell a máxima velocitat
-  // mentre estigui el dispositiu despert»*): cert és el vidre que baixa el ritme quan no hi ha ningú i l'apuja amb un dit; fals és el que es
-  // queda al màxim mentre el sistema és despert. **Qui mana durant el son és el son** i no aquest commutador —cada mode configura el vidre
-  // com el necessita—, i un vidre que no en sap no fa res (docs/30, docs/50, docs/60).
+  // **The rate of the scans** (0.190.107, the owner: *«add to Settings->Input a toggle that puts "Adaptative touch scan", this option
+  // activates or deactivates the behaviour of the panel of lowering the sensitivity and raising it when there is a finger. Leaving the panel at maximum speed
+  // while the device is awake»*): true is the glass that lowers the rate when there is nobody and raises it with a finger; false is the one that stays
+  // at the maximum while the system is awake. **Who commands during the sleep is the sleep** and not this switch —each mode configures the glass
+  // as it needs it—, and a glass that knows nothing of it does nothing (docs/30, docs/50, docs/60).
   virtual void set_adaptive_scan(bool on) { (void)on; }
-  // **I el règim més baix, demanat per qui ha de dormir** (0.190.107): a deep sleep that is listening for a finger wants the glass at its
-  // floor and not at the speed of a person who is awake, sigui quin sigui el commutador (docs/50, docs/60).
+  // **And the lowest rate, asked for by whoever has to sleep** (0.190.107): a deep sleep that is listening for a finger wants the glass at its
+  // floor and not at the speed of a person who is awake, whatever the switch says (docs/50, docs/60).
   virtual void quiet_now() {}
-  // **El vidre amb la llum encesa** (0.190.119, l'amo: *«triga tant en respondre? sembla polling»*). Un panell que ningú no mira pot
-  // escombrar-se a poc a poc; un que té la llum encesa és un panell que una persona està mirant i que **espera mig escombrat i no un de
-  // sencer** per cada marc del dit. `brisk` demana el màxim de la taula (vint hertzs) i el deixa quan la llum s'apaga; i el que no en
-  // sap —un vidre que no es pot configurar— no fa res (docs/30, docs/50, docs/60).
+  // **The glass with the light on** (0.190.119, the owner: *«does it take so long to answer? it looks like polling»*). A panel that nobody
+  // looks at can scan itself slowly; one that has the light on is a panel that a person is looking at and that **waits for half a scan and not a whole
+  // one** for every frame of the finger. `brisk` asks for the maximum of the table (twenty hertz) and leaves it when the light goes off; and the one that does not
+  // know it —a glass that cannot be configured— does nothing (docs/30, docs/50, docs/60).
   virtual void set_brisk(bool on) { (void)on; }
 };
 
@@ -1333,10 +1333,10 @@ class IInput {
   virtual uint32_t group(uint32_t key) = 0;
 };
 
-// **Què és una llum** (0.190.106, l'amo: *«Els leds es poden declarar com a "backlight", així el sistema pot identificar quin led usar-lo per
-// il·luminar la pantalla»*): a **light of the board** says things —the breath of the boot, the SOS of an error, the colour an app asks
+// **What a light is** (0.190.106, the owner: *«The leds can be declared as "backlight", that way the system can identify which led to use to
+// light the screen»*): a **light of the board** says things —the breath of the boot, the SOS of an error, the colour an app asks
 // for— and a **backlight** lights the glass and says nothing: what it does is a level a person chooses, not a message. The system needs
-// to tell them apart to know which one to leave on, i una placa ho diu al seu descriptor i no al codi del nucli (docs/30, docs/50).
+// to tell them apart to know which one to leave on, and a board says it in its descriptor and not in the kernel's code (docs/30, docs/50).
 enum class LedRole : uint8_t {
   kLight,
   kBacklight,
@@ -1352,7 +1352,7 @@ inline const char* led_role_name(LedRole role) {
 class ILed {
  public:
   virtual ~ILed() {}
-  // **El que aquesta llum és** (0.190.106): the board answers, and the default is the light that says things, which is what every board
+  // **What this light is** (0.190.106): the board answers, and the default is the light that says things, which is what every board
   // before this one has (docs/30, docs/50).
   virtual LedRole role() const { return LedRole::kLight; }
   // How many lights the board has: one on the ATOM Lite, twenty-five on the Matrix.
@@ -1396,11 +1396,11 @@ class IImu {
 // and memory that moves under a pointer cannot be given to an app (docs/50, docs/75). All zero on a
 // board with no extra memory, which is the truth about the hardware and not an error.
 //
-// **I darrere el banc de commutació hi ha els altres quatre** (0.190.173): `himem_bytes` és el que el
-// xip por fer servir pel `himem`, `himem_free_bytes` el que ningú no ha pres i `himem_window_bytes`
-// l'espai d'adreces que el banc té per mapejar-hi blocs —`CONFIG_SPIRAM_BANKSWITCH_RESERVE` pàgines de
-// 32 KB—. Zero als tres vol dir que aquest xip no té banc (l'ESP32-S3 no en té) o que no hi ha PSRAM,
-// que és la mateixa resposta per a qui ho pregunta (docs/50, docs/75).
+// **And behind the bank switcher there are the other four** (0.190.173): `himem_bytes` is what the
+// chip can use for `himem`, `himem_free_bytes` what nobody has taken and `himem_window_bytes`
+// the address space that the bank has to map blocks there —`CONFIG_SPIRAM_BANKSWITCH_RESERVE` pages of
+// 32 KB—. Zero in the three means that this chip has no bank (the ESP32-S3 does not have one) or that there is no PSRAM,
+// which is the same answer for whoever asks (docs/50, docs/75).
 struct ExtraMemory {
   uint32_t chip_bytes;
   uint32_t total_bytes;
@@ -1409,7 +1409,7 @@ struct ExtraMemory {
   uint32_t himem_free_bytes;
   uint32_t himem_window_bytes;
 
-  // **Un `ExtraMemory out;` que omple només els tres primers ha de dir zero a la resta**: the HALs that
+  // **An `ExtraMemory out;` that fills only the first three has to say zero to the rest**: the HALs that
   // have no bank switcher ask for a reading and fill in what they have, and none of them has to
   // remember every field that another board added (docs/50).
   ExtraMemory()
@@ -1421,12 +1421,12 @@ struct ExtraMemory {
         himem_window_bytes(0) {}
 };
 
-// **32 KB és el bloc del banc de commutació** (el `ESP_HIMEM_BLKSZ` de l'ESP32): la unitat més petita que el xip pot
-// mapejar-hi i, per tant, la de qualsevol adreça que hi passi. Viu aquí i no a la capçalera de l'ESP32 perquè el nucli
-// —que compila a l'emulador— ha de saber de quina mida és el bloc que demana provar (docs/50, docs/75).
+// **32 KB is the block of the bank switcher** (the `ESP_HIMEM_BLKSZ` of the ESP32): the smallest unit that the chip can
+// map there and, therefore, the one of any address that goes through it. It lives here and not in the ESP32 header because the kernel
+// —which compiles on the emulator— has to know what size the block it asks to test is (docs/50, docs/75).
 const uint32_t kExtraMemoryBlockBytes = 0x8000;
 
-// **La memòria que hi ha darrere el commutador de bancs del xip, com una regió que es llegeix i s'escriu per trossos**
+// **The memory that is behind the bank switcher of the chip, as a region that is read and written in pieces**
 // (0.190.174). The chip can only have a window of it mapped at a time, so there is **no pointer to give**: the door takes
 // an offset and copies. That is why it is not `pal::IExtraMemory` —a heap promises a pointer that stays put— and why the
 // session memory, which was built around offsets from the first day (`block:read(offset, n)`), is what lives here: a cache
@@ -1435,7 +1435,7 @@ class IBankedMemory {
  public:
   virtual ~IBankedMemory() {}
   virtual uint32_t size() const = 0;
-  // **Els bytes que s'han copiat**, que són menys que `bytes` quan la regió s'acaba: a read that runs past the end is a
+  // **The bytes that have been copied**, which are fewer than `bytes` when the region ends: a read that runs past the end is a
   // read that answers what there was and not an error (docs/30).
   virtual uint32_t read(uint32_t offset, void* out, uint32_t bytes) = 0;
   virtual uint32_t write(uint32_t offset, const void* in, uint32_t bytes) = 0;
@@ -1487,17 +1487,17 @@ class IPlatform {
   // takes longer than that to reach the platform, and a cable hides it because the cable is what is feeding it. The kernel
   // calls this **before anything else**, and a board whose power does not depend on a pin does nothing (docs/50).
   virtual void hold_the_power() {}
-  // **I per què s'ha reiniciat el xip** (0.190.68): el que respon l'ESP32 (`esp_reset_reason`) quan hi ha maquinari, i el que el model
-  // de l'emulador diu quan no n'hi ha. La base contesta «el corrent ha tornat», que és la veritat d'una placa que no ho sap dir.
+  // **And why the chip has restarted** (0.190.68): what the ESP32 answers (`esp_reset_reason`) when there is hardware, and what the model
+  // of the emulator says when there is not. The base answers «the current has come back», which is the truth of a board that does not know how to say it.
   virtual ResetCause reset_cause() const { return ResetCause::kPowerOn; }
-  // **Si una pintada és feina o és espera, i ho diu la placa** (0.190.39). A glass with a controller paints from its own
-  // memory: the chip hands the rectangle over and waits for ink it cannot hurry, o sigui que el pas de baix del processador és
-  // el que li toca. A glass **without** a controller is the opposite: the chip is the driver —it turns the frame into the
+  // **If a paint is work or is waiting, and the board says it** (0.190.39). A glass with a controller paints from its own
+  // memory: the chip hands the rectangle over and waits for ink it cannot hurry, that is, the bottom step of the processor is
+  // what it has to do. A glass **without** a controller is the opposite: the chip is the driver —it turns the frame into the
   // panel's codes row by row and feeds the peripheral— and the same full page measured on the T5 E-Paper S3 Pro costs **2,67 s
-  // at 80 MHz and 1,2 s at 240**. **La pregunta és de la placa i no del vidre ni del driver**: dues plaques poden portar el
-  // mateix panell i el mateix driver i no costar el mateix —el xip, el bus, el perifèric i la memòria són de la placa—, i per
-  // això el que decideix la velocitat és qui la paga (docs/50, docs/95). False by default: totes les plaques anteriors tenen
-  // controlador i no canvien de comportament.
+  // at 80 MHz and 1,2 s at 240**. **The question is of the board and not of the glass or of the driver**: two boards can carry the
+  // same panel and the same driver and not cost the same —the chip, the bus, the peripheral and the memory are of the board—, and for
+  // that the thing that decides the speed is who pays for it (docs/50, docs/95). False by default: all the previous boards have a
+  // controller and do not change behaviour.
   virtual bool a_paint_is_work() const { return false; }
   virtual const Caps& caps() const = 0;
   virtual uint32_t heap_limit_kb() const = 0;
@@ -1505,18 +1505,18 @@ class IPlatform {
   // blocks there and an app is told what is left; it is the board that answers, so the emulator answers
   // what the model carries (docs/85).
   virtual ExtraMemory extra_memory() const { return ExtraMemory(); }
-  // **Una prova i no una política** (0.190.173): escriu i torna a llegir `bytes` de la memòria que no és
-  // adreçable —els quatre megabytes de darrere el banc de commutació del xip— i diu si el que torna és el
-  // que hi va anar. És el mateix que fa l'exemple `system/himem` de la IDF. `false` vol dir «aquest xip no
-  // en té» o «no n'hi ha prou», que per a qui ho pregunta és la mateixa resposta, i per això la placa que
-  // no en té no ha de fer res: el valor d'aquí ja és el seu (docs/50, docs/75).
+  // **A test and not a policy** (0.190.173): it writes and reads back `bytes` of the memory that is not
+  // addressable —the four megabytes behind the bank switcher of the chip— and says if what comes back is the
+  // one that went there. It is the same as the `system/himem` example of the IDF does. `false` means «this chip does not
+  // have it» or «there is not enough», which for whoever asks is the same answer, and that is why the board that
+  // does not have it does not have to do anything: the value here is already its own (docs/50, docs/75).
   virtual bool extra_memory_round_trip(uint32_t bytes) {
     (void)bytes;
     return false;
   }
-  // **Una regió del banc, comprada amb una mida i tornada en acabar** (0.190.174): `nullptr` vol dir que aquest xip no té
-  // banc de commutació o que no hi ha prou memòria lliure, i el qui ho demana es queda on era. El que torna és del HAL i no
-  // s'allibera: es torna amb `close_banked_memory`, que és el que fa que una regió no es quedi sense amo (docs/50, docs/75).
+  // **A region of the bank, bought with a size and given back at the end** (0.190.174): `nullptr` means that this chip does not have a
+  // bank switcher or that there is not enough free memory, and whoever asks stays where it was. What comes back is of the HAL and is not
+  // freed: it is given back with `close_banked_memory`, which is what makes a region not be left without an owner (docs/50, docs/75).
   virtual IBankedMemory* open_banked_memory(uint32_t bytes) {
     (void)bytes;
     return nullptr;
@@ -1526,24 +1526,24 @@ class IPlatform {
   virtual IStorage* storage(const char* mount) = 0;
   virtual IKeyValue* nvs() = 0;
   virtual INet* net() = 0;
-  // **I la ràdio que no és una xarxa** (0.190.179): the keyboard of Bluetooth, which is null on every board that does not have the
+  // **And the radio that is not a network** (0.190.179): the keyboard of Bluetooth, which is null on every board that does not have the
   // radio in its build —the emulator, and the bands that have not enabled it— (docs/50).
   virtual IBluetooth* bluetooth() { return nullptr; }
-  // **I la ràdio que només escolta** (0.192.49): el SX1262 de la T5S3, que no és cap xarxa i no té cap manera de
-  // transmetre des d'aquí. Null a tot arreu on no hi ha el xip, que és el que una pàgina ha de poder saber abans de
-  // dibuixar un espectre (docs/30, docs/50).
+  // **And the radio that only listens** (0.192.49): the SX1262 of the T5S3, which is not a network and has no way of
+  // transmitting from here. Null everywhere where the chip is not, which is what a page has to be able to know before
+  // drawing a spectrum (docs/30, docs/50).
   virtual ILora* lora() { return nullptr; }
-  // **I el receptor del cel, quan la placa en porta un** (0.192.63): `nullptr` és el que ha de dir una placa sense mòdul, i el
-  // que fa que `kCapGps` no s'encengui (docs/50).
+  // **And the receiver of the sky, when the board carries one** (0.192.63): `nullptr` is what a board without a module has to say, and what
+  // makes `kCapGps` not turn on (docs/50).
   virtual IGps* gps() { return nullptr; }
-  // **I la ràdio que envia so** (0.200.75): null on tota placa que no porti l'A2DP al seu build, o sigui a totes menys la de
-  // l'ATOM Lite amb Bluedroid (docs/50, docs/80).
+  // **And the radio that sends sound** (0.200.75): null on every board that does not carry the A2DP in its build, that is, all but the
+  // ATOM Lite with Bluedroid (docs/50, docs/80).
   virtual IA2dp* a2dp() { return nullptr; }
-  // **I el sensor de la imatge** (1.1.0): `nullptr` és el que ha de dir una placa sense càmera, i el que fa que `kCapCamera`
-  // no s'encengui (docs/47, docs/50).
+  // **And the sensor of the image** (1.1.0): `nullptr` is what a board without a camera has to say, and what makes `kCapCamera`
+  // not turn on (docs/47, docs/50).
   virtual ICamera* camera() { return nullptr; }
-  // **I el servei web i l'mDNS** (1.1.0): no són maquinari, són pila de xarxa, i per això no són una `kCap*`. Null on el build
-  // no els porta, que és el que una app ha de poder preguntar abans de muntar un servidor (docs/47, docs/50).
+  // **And the web service and the mDNS** (1.1.0): they are not hardware, they are network stack, and that is why they are not a `kCap*`. Null where the build
+  // does not carry them, which is what an app has to be able to ask before mounting a server (docs/47, docs/50).
   virtual IWebServer* web() { return nullptr; }
   virtual IMdns* mdns() { return nullptr; }
   virtual IPower* power() = 0;
@@ -1551,17 +1551,17 @@ class IPlatform {
   virtual ILed* led() = 0;
   virtual IInput* input() = 0;
 
-  // **Si les tecles d'aquesta placa són per a la pàgina** (0.190.103, l'amo: *«en aquesta placa només tenim un botó físic real, no serveix
-  // per el focus. En aquesta placa no hi ha opció a focus per botons»*): a dial of three keys walks the ring and the middle one presses
-  // what has it, i això demana un joc de tecles pensat per a això. **Certa per defecte**, perquè és el que fa el Paper des del primer dia;
-  // una placa amb una tecla de debò —o amb el BOOT del xip— diu que no, i aleshores cada pulsació va a l'app com anava abans que hi
-  // hagués un anell: la promesa de `button.wait`, la cua de qui l'hagi presa o l'`on_button` (docs/30, docs/50).
+  // **If the keys of this board are for the page** (0.190.103, the owner: *«on this board we only have one real physical button, it is no use
+  // for the focus. On this board there is no option for focus with buttons»*): a dial of three keys walks the ring and the middle one presses
+  // what has it, and that asks for a set of keys thought for that. **True by default**, because that is what the Paper does from the first day;
+  // a board with a real key —or with the BOOT of the chip— says no, and then every press goes to the app as it went before there
+  // was a ring: the promise of `button.wait`, the queue of whoever has taken it or the `on_button` (docs/30, docs/50).
   virtual bool keys_are_for_the_page() const { return true; }
 
-  // **Si la caixa té un botó de sota el vidre** (0.190.110, l'amo: *«sota el panell hi ha un cercle que sembla ser un botó tàctil, i es fals. No
-  // es un botó, però es tant petit que quant el polses, amb la punta del dit toques el panell tàctil»*): some cases draw a circle under the screen
-  // that is not a button and is pressed through the glass, i això és una propietat de la caixa i no del tàctil —la Paper té el mateix vidre i
-  // **no** té cap cercle allà—. Fals per defecte: una placa ho diu i el sistema li fa la tecla (docs/30, docs/50).
+  // **If the case has a button under the glass** (0.190.110, the owner: *«under the panel there is a circle that looks like a touch button, and it is false. It
+  // is not a button, but it is so small that when you press it, with the tip of the finger you touch the touch panel»*): some cases draw a circle under the screen
+  // that is not a button and is pressed through the glass, and that is a property of the case and not of the touch —the Paper has the same glass and
+  // **does not** have any circle there—. False by default: a board says it and the system makes the key for it (docs/30, docs/50).
   virtual bool a_button_under_the_glass() const { return false; }
   virtual IImu* imu() = 0;
   // The ambient sensor, when the board has one. The default is nullptr because that is what a
@@ -1579,10 +1579,10 @@ class IPlatform {
   virtual uint32_t simulated_instruction_ns() { return 0; }
 };
 
-// **El nom amb què aquesta placa es presenta al món** (1.1.0, docs/47): el mateix que fa servir el teclat de Bluetooth
-// (`lunokOS-A1B2`, dels dos últims bytes de l'eFuse) i el que una app ensenya a la URL d'una càmera. **No és cap preferència i
-// no es desa enlloc**: hi ha un sol nom per placa i el dona el xip. El HAL d'ESP32 l'instal·la en arrencar la plataforma i una
-// banda que no digui res contesta el nom de la placa de `platformio.ini`, que és la veritat d'un build que no sap res més.
+// **The name with which this board presents itself to the world** (1.1.0, docs/47): the same one that the Bluetooth keyboard uses
+// (`lunokOS-A1B2`, from the last two bytes of the eFuse) and the one that an app shows in the URL of a camera. **It is not a preference and
+// it is not saved anywhere**: there is a single name per board and the chip gives it. The ESP32 HAL installs it when the platform starts and a
+// band that says nothing answers the name of the board of `platformio.ini`, which is the truth of a build that knows nothing more.
 using BoardNameFn = void (*)(char* out, size_t cap);
 void set_board_name(BoardNameFn fn);
 void board_name(char* out, size_t cap);

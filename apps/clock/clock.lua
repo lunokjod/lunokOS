@@ -1,33 +1,33 @@
--- **Clock**: el rellotge del projecte del paper, amb les seves quatre pestanyes.
+-- **Clock**: the clock of the paper project, with its four tabs.
 --
--- Port de `OLD/PaperOS/data/app/Clock/` (`pos_launch.lua`, `dial.lua` i `alarms.lua`) i ha de ser **la mateixa app**: les
--- mateixes quatre pestanyes —Time, Alarm, Timer i Chrono—, l'esfera amb els seixanta tics (que des de la 0.1.9 s'ha fet
--- prima i porta les dotze xifres, vegeu més avall), les mateixes dues frases, els mateixos botons i els mateixos textos de
--- cada pantalla, a les mateixes mides (lletra petita de 33 píxels de línia, cos de 43 i número gran de 82, que aquí són
--- els passos 3, 4 i 7 d'aquesta cara).
+-- Port of `OLD/PaperOS/data/app/Clock/` (`pos_launch.lua`, `dial.lua` and `alarms.lua`) and it has to be **the same app**: the
+-- same four tabs —Time, Alarm, Timer and Chrono—, the dial with its sixty ticks (which since 0.1.9 has become
+-- thinner and carries the twelve figures, see below), the same two sentences, the same buttons and the same texts of
+-- every screen, at the same sizes (a small letter of 33 pixels of line, a body of 43 and a big number of 82, which here are
+-- steps 3, 4 and 7 of this face).
 --
--- El que canvia és el que toca el sistema i prou: `paperos.ui.tabs()` és aquí `ui.tabs`, els `selector` i els `button`
--- són els d'aquest nucli, la llista d'alarmes és un `ui.list` de files amb el seu toc (el pacte de PaperOS: el dit tria
--- una fila i la porta al formulari), i les alarmes es desen en un fitxer de l'app i s'armen amb `alarm.at` —que és el
--- mateix pacte: una promesa viva per a la propera alarma i la llista sencera al disc.
+-- What changes is only what touches the system: `paperos.ui.tabs()` is here `ui.tabs`, the `selector` and the `button`
+-- are this kernel's, the list of alarms is a `ui.list` of rows with its tap (the pact of PaperOS: the finger picks
+-- a row and takes it to the form), and the alarms are saved in a file of the app and armed with `alarm.at` —which is the
+-- same pact: a live promise for the next alarm and the whole list on the disk.
 --
--- **L'esfera és l'única cosa que no es pot fer amb un control**, i és el dibuix que més vegades va haver de canviar a
--- PaperOS: l'anell amb el mateix gruix a tot arreu —una anella i no una banda, o a les dotze queda un pèl—, els seixanta
--- tics pengen de la vora de dins de l'anell, les dotze marques amb la de l'hora més gruixuda, i les busques amb cua i amb
--- un tap al mig. Tot surt del costat curt de la caixa, o sigui que el mateix dibuix és igual amb el panell tombat.
+-- **The dial is the only thing that cannot be made with a control**, and it is the drawing that had to change the most times in
+-- PaperOS: the ring with the same thickness everywhere —an annulus and not a band, or at twelve there is a hair left—, the sixty
+-- ticks hang from the inner edge of the ring, the twelve marks with the hour's one thicker, and the hands with a tail and with
+-- a cap in the middle. Everything comes from the short side of the box, so the same drawing is the same with the panel turned.
 --
--- **I des de la 0.1.9 l'esfera és de dues capes** (l'amo: *«Puja l'hora fora de l'esfera / Baixa la data fora de l'esfera
--- / Fes l'esfera mes rica, amb mes detall i color. Si fa el minuter mes una mica mes curt (lo just per no tocar l'esfera)
--- no caldrà redibuixar l'esfera a cada canvi»*): el marc, la pista, els tics i les dotze xifres són una capa que només
--- canvia amb l'hora, i les busques giren dins del centre de paper, que és l'únic que es repinta cada minut. L'hora gran i
--- la data són fora del cercle, a sobre i a sota.
+-- **And since 0.1.9 the dial has two layers** (the owner: *«Lift the hour outside the dial / Lower the date outside the dial
+-- / Make the dial richer, with more detail and colour. If the minute hand is made a bit shorter (just enough not to touch the dial)
+-- it will not be necessary to redraw the dial on every change»*): the frame, the track, the ticks and the twelve figures are a layer that only
+-- changes with the hour, and the hands turn inside the paper centre, which is the only thing repainted every minute. The big hour and
+-- the date are outside the circle, above and below.
 
 local TABS = { 'Time', 'Alarm', 'Timer', 'Chrono' }
 
--- **Les tres mides de lletra de l'app del paper i els passos d'aquesta cara**: ui28b (33 píxels de línia), ui36b (43) i
--- ui70b (82), que amb la cara del disc són els passos 3, 4 i 7 i amb la de cinc per set són uns altres. El número no
--- s'escriu: es pregunta, perquè una app que porta la mida de la lletra a dins és una app que es trenca el dia que la
--- cara canvia (docs/30, docs/92).
+-- **The three letter sizes of the paper app and the steps of this face**: ui28b (33 pixels of line), ui36b (43) and
+-- ui70b (82), which with the face of the disk are steps 3, 4 and 7 and with the five by seven are others. The number is not
+-- written: it is asked for, because an app that carries the size of the letter inside is an app that breaks the day the
+-- face changes (docs/30, docs/92).
 local function step_for(line_px)
   local step = ui.line_height(1)
   if step <= 0 then step = 1 end
@@ -39,35 +39,35 @@ end
 
 local kSmall, kBody, kBig = step_for(33), step_for(43), step_for(82)
 
--- **El to de l'esfera és una decisió de la forma d'ona i no de gust**: els grisos són a la corona i són pocs, perquè la
--- passada barata del panell en dibuixa quatre. Les busques i la xifra de l'hora on és són tinta: l'esfera és l'escenari i
--- el que es llegeix és el negre.
+-- **The tone of the dial is a decision of the waveform and not of taste**: the greys are on the crown and there are few, because the
+-- cheap pass of the panel draws four of them. The hands and the figure of the hour where it is are ink: the dial is the stage and
+-- what is read is the black.
 local INK = 0
 
--- **El centre és paper i no un gris, i els tons són a la corona** (l'amo: *«No sería mes inteligent que el centre del
--- rellotg fos blanc per facilitar el repintat rápid i LA RESTA amb 16 colors?»*): el disc on giren les busques es torna a
--- pintar cada minut, i un blanc és l'únic nivell que una passada barata restaura exacte —un gris és una trama, i el que
--- deixa a la passada següent és el fantasma de la busca d'abans—. El que es queda quiet és el que porta els tons: el marc,
--- el filet de dins, els tics, les xifres i la marca de l'hora.
+-- **The centre is paper and not a grey, and the tones are on the crown** (the owner: *«Would it not be smarter for the centre of the
+-- clock to be white to make the quick repaint easier and THE REST with 16 colours?»*): the disc where the hands turn is painted again
+-- every minute, and a white is the only level that a cheap pass restores exactly —a grey is a dither, and what it
+-- leaves on the next pass is the ghost of the previous hand—. What stays still is what carries the tones: the frame,
+-- the inner hairline, the ticks, the figures and the mark of the hour.
 local kField = 15
 local kRing, kEdge, kTick, kMark, kNum = 8, 13, 7, 3, 2
 
--- **La corona és prima i el centre és gran** (l'amo: *«aquesta esfera es horrible... tant gruixuda... pots fer-la mes fina,
--- amb numeros i detalls i així el minutre i l'hora poden ser mes llargs i gruixuts»*): el marc fa sis píxels, els tics
--- pengen de dins seu i les dotze xifres són a la vora del centre, o sigui que el que queda per a les busques és quasi tot
--- el disc. **I la punta del minuter s'ha de quedar dins del centre de paper** (l'amo: *«Si fa el minuter mes una mica mes
--- curt (lo just per no tocar l'esfera) no caldrà redibuixar l'esfera a cada canvi»*): una busca que toca el marc o una
--- xifra fa tornar tota la corona a la passada. Les mides són parts del radi, o sigui que el dibuix és el mateix al panell
--- dret i al tombat.
+-- **The crown is thin and the centre is big** (the owner: *«this dial is horrible... so thick... can you make it thinner,
+-- with numbers and details and so the minute hand and the hour can be longer and thicker»*): the frame is six pixels, the ticks
+-- hang from inside it and the twelve figures are at the edge of the centre, so what is left for the hands is almost the whole
+-- disc. **And the tip of the minute hand has to stay inside the paper centre** (the owner: *«If the minute hand is made a bit
+-- shorter (just enough not to touch the dial) it will not be necessary to redraw the dial on every change»*): a hand that touches the frame or a
+-- figure makes the whole crown return to the pass. The sizes are parts of the radius, so the drawing is the same on the upright
+-- panel and on the turned one.
 local kFieldR, kMinuteR, kHourR, kTailR, kNumeralR = 0.78, 0.74, 0.53, 0.15, 0.84
 
--- **Les dues qualitats que aquesta app nomena**: la cara de l'esfera porta un gris, o sigui que la tria el sistema
--- (`gl16`/`gc16`, docs/30), i una línia de tinta sobre paper es pot pintar amb la més barata de totes.
+-- **The two qualities this app names**: the face of the dial carries a grey, so the system chooses it
+-- (`gl16`/`gc16`, docs/30), and a line of ink on paper can be painted with the cheapest of all.
 local kCheapMode = 'du'
 local kCleanMode = 'gc16'
--- **Setze nivells i cap flaix, i el paper es queda paper**: el `du` és el més barat però deixa cinc setzens de la xifra
--- anterior —el número s'acaba llegint doble—, i la qualitat que tria el sistema per a una caixa de només tinta i paper és
--- la de dos nivells, que en aquest vidre surt com una banda grisa al voltant de les xifres (vist a l'emulador).
+-- **Sixteen levels and no flash, and the paper stays paper**: `du` is the cheapest but leaves five sixteenths of the previous
+-- figure —the number ends up reading double—, and the quality the system chooses for a box of ink and paper only is
+-- the two-level one, which on this glass comes out as a grey band around the figures (seen on the emulator).
 local kSoftMode = 'gld16'
 
 local MARGIN, GAP, TABS_H = 12, 8, 63
@@ -84,33 +84,33 @@ for i = 0, 59 do
   SECONDS[i + 1] = string.format('%02d', i)
 end
 
--- ---------------------------------------------------------------- l'estat
+-- ---------------------------------------------------------------- the state
 
 local page = 1
 local hint = ''
 
--- La llista d'alarmes: `{h, m, note}` per a una de diària i `{h, m, note, d, mo}` per a una amb data.
+-- The list of alarms: `{h, m, note}` for a daily one and `{h, m, note, d, mo}` for one with a date.
 local alarms = {}
 local marked = 0
 
--- **El compte enrere i el cronòmetre són dos rellotges i no dos números de la pàgina** (l'amo: *«Clock -> Chronomether, no
--- manté l'hora ni continua comptant rera tancar l'app o el reinici … se suposa que aquestes apps usaven el disc i els
--- rellotges que puguin haver»*). La tirada es mesura amb `sys.time_ms()` —que no salta mai, i NTP pot moure el segon— i
--- s'ancora a l'hora de debò amb `time.now_ms()`, que és la de la pólvora de la placa i sobreviu a un reinici: els dos junts
--- donen un cronòmetre que compta mentre l'app no hi és (docs/30, docs/60).
--- **Els dos camps del compte enrere es declaren aquí i no amb els altres controls** perquè el fitxer del que corre els
--- llegeix i els escriu, i un `local` que encara no existeix és un global buit dins d'una funció que ja s'ha escrit.
+-- **The countdown and the chronograph are two clocks and not two numbers of the page** (the owner: *«Clock -> Chronomether, it does not
+-- keep the time nor go on counting after closing the app or the restart … one assumes that these apps used the disk and the
+-- clocks they may have»*). The run is measured with `sys.time_ms()` —which never jumps, and NTP can move the second— and
+-- it is anchored to the real hour with `time.now_ms()`, which is the board's and survives a restart: the two together
+-- give a chronograph that counts while the app is not there (docs/30, docs/60).
+-- **The two fields of the countdown are declared here and not with the other controls** because the file of the run reads them
+-- and writes them, and a `local` that does not exist yet is an empty global inside a function that is already written.
 local minSel, secSel
 local counting, leftMs, leftFrom, leftAt = false, 0, 0, 0
 local chronoRun, chronoAcc, chronoFrom, chronoAt, chronoWhy = false, 0, 0, 0, ''
 local timerWhy = ''
 
--- L'alarma que ha sonat, si n'hi ha una: mentre hi és, la pantalla és aquesta i prou.
+-- The alarm that has rung, if there is one: while it is there, the screen is this one and nothing else.
 local fired = nil
 
 local box = {}
 
--- ---------------------------------------------------------------- el disc
+-- ---------------------------------------------------------------- the disk
 
 local function store_path() return fs.data('alarms.txt') end
 
@@ -146,19 +146,19 @@ local function write_alarms()
   fs.write(path, table.concat(lines, '\n') .. '\n')
 end
 
--- ============================================================ el que corre
+-- ============================================================ the run
 --
--- **El que corre es desa amb l'hora de la placa i no amb la de l'arrencada**: `sys.time_ms()` mesura la tirada d'aquest
--- arrencada i `time.now_ms()` diu en quin moment del món va començar, o sigui que el que s'escriu al disc és
--- **el que ja comptava més el moment en què va arrencar**, i d'aquí es torna a calcular quan l'app torna. Un cronòmetre que
--- s'atura en tancar l'app no és un cronòmetre, i un compte enrere que s'atura tampoc (docs/30, docs/45).
+-- **The run is saved with the hour of the board and not with the one of the boot**: `sys.time_ms()` measures the run of this
+-- boot and `time.now_ms()` says at which moment of the world it began, so what is written on the disk is
+-- **what it already counted plus the moment it started**, and from there it is computed again when the app comes back. A chronograph that
+-- stops when the app closes is not a chronograph, and a countdown that stops is not one either (docs/30, docs/45).
 --
 --   chrono	run|hold	12345	1763234567890
 --   timer	run|hold	600000	1763234567890
 --   pick	05	30
 --
--- **Aquest fitxer és dada de l'app i no una sessió `state`**: una sessió és la forma de la vista, i un número que corre no
--- és una forma (docs/30, la norma de la sessió).
+-- **This file is app data and not a `state` session**: a session is the shape of the view, and a number that runs is not
+-- a shape (docs/30, the rule of the session).
 local runPick = nil    -- the countdown the person had picked, until the two fields exist
 
 local function epoch_ms()
@@ -179,7 +179,7 @@ local function write_run()
     counting and 'run' or 'hold', math.floor(leftMs), counting and leftAt or 0, min, sec)
   local written, why = fs.write(path, text)
   if written == nil then
-    -- **El codi i el que vol dir** (0.190.24): `fs.write` answers `nil, {code, message}`, and the code alone left a person
+    -- **The code and what it means** (0.190.24): `fs.write` answers `nil, {code, message}`, and the code alone left a person
     -- with `E_IO` and no sentence. The disk's own line (`[W][SD] … errno N`) says which of the failures it was (docs/30).
     local said = (type(why) == 'table') and (why.code or why.message) or why
     local more = (type(why) == 'table') and why.message or nil
@@ -188,9 +188,9 @@ local function write_run()
   end
 end
 
--- **La tornada**: el que el disc diu es converteix en el que l'app ensenya. La diferència de rellotge es comprova abans de
--- fer-la servir —una placa sense hora, o un rellotge que ha anat enrere, no poden inventar-se una tirada— i quan no es pot
--- saber, l'app ho diu a la línia de sota en lloc de mentir.
+-- **The return**: what the disk says becomes what the app shows. The clock difference is checked before
+-- using it —a board with no hour, or a clock that has gone backwards, cannot invent a run— and when it cannot be
+-- known, the app says it on the line below instead of lying.
 local function read_run()
   local path = run_path()
   if path == nil then return end
@@ -200,7 +200,7 @@ local function read_run()
   for row in text:gmatch('[^\n]+') do
     local pick_min, pick_sec = row:match('^pick\t(%d+)\t(%d+)$')
     if pick_min ~= nil then
-      -- **Els camps encara no existeixen quan això es llegeix**: the run file is read before the page is built, so the pick
+      -- **The fields do not exist yet when this is read**: the run file is read before the page is built, so the pick
       -- waits for the two fields and is put there once they are (docs/30).
       runPick = { min = tonumber(pick_min), sec = tonumber(pick_sec) }
     end
@@ -212,7 +212,7 @@ local function read_run()
         local delta = (started > 0) and (now - started) or 0
         if delta > 0 then
           chronoAcc = acc + delta
-          -- **L'ancora passa a ser aquest moment**: the value on the disk is the one the run started with, and what is on the
+          -- **The anchor becomes this moment**: the value on the disk is the one the run started with, and what is on the
           -- page now is that value plus the time it ran, so the pair has to move together or the next boot counts it twice
           -- (docs/30).
           chronoAt = now
@@ -259,7 +259,7 @@ local function read_run()
   end
 end
 
--- La fila d'una alarma, com la de la llista de PaperOS: la data si en té, l'hora i la nota.
+-- The row of an alarm, like the one of the PaperOS list: the date if it has one, the hour and the note.
 local function row_text(a)
   if a.d ~= nil and a.mo ~= nil then
     return string.format('%02d/%02d %02d:%02d', a.d, a.mo, a.h, a.m), a.note or ''
@@ -267,8 +267,8 @@ local function row_text(a)
   return string.format('%02d:%02d', a.h, a.m), a.note or ''
 end
 
--- **Quants minuts falten per a aquesta alarma**, comptats en el dia i no en una data: una alarma diària és la propera
--- hora d'aquell dia, i una amb data és la d'aquell dia de l'any —si ja ha passat, la de l'any que ve—.
+-- **How many minutes are left for this alarm**, counted in the day and not in a date: a daily alarm is the next
+-- hour of that day, and one with a date is the one of that day of the year —if it has already passed, the one of next year—.
 local function minutes_to(a, now)
   local target = a.h * 60 + a.m
   local today = now.hour * 60 + now.min
@@ -290,8 +290,8 @@ local function sort_alarms()
   table.sort(alarms, function(a, b) return minutes_to(a, now) < minutes_to(b, now) end)
 end
 
--- Les alarmes viuen al disc i el sistema n'ha de portar **una**: la propera. Quan sona, `on_alarm` torna a armar-ne una
--- altra, que és el pacte de `alarm.at` d'aquest nucli.
+-- The alarms live on the disk and the system has to carry **one**: the next. When it rings, `on_alarm` arms another
+-- one, which is the pact of `alarm.at` of this kernel.
 local armed = 0
 
 local function arm_next()
@@ -305,17 +305,17 @@ local function arm_next()
   if a == nil or now == nil then return end
   local ms = minutes_to(a, now) * 60000
   if ms <= 0 then return end
-  -- **El payload és el text de la fila i no una data**: és el que la pantalla gran escriu quan sona, i així el que
-  -- s'ha desat i el que es veu són la mateixa cosa (docs/30).
-  -- **I `persist`, o la placa se l'endú a la tomba** (0.190.19, l'amo: *«L'app Clock posa alarmes? I fa raise … quan una alarma ha
-  -- vençut?»*): a deep sleep d'aquesta placa és un reset, i la cua que torna del disc només porta les alarmes que van dir que sí —les de
-  -- `battery`, `meteo` i `agenda` ho fan—. Una alarma diària sense `persist` s'armava, la placa s'adormia esperant-la... i no hi era.
+  -- **The payload is the text of the row and not a date**: it is what the big screen writes when it rings, and so what
+  -- has been saved and what is seen are the same thing (docs/30).
+  -- **And `persist`, or the board takes it to the grave** (0.190.19, the owner: *«Does the Clock app set alarms? And does it raise … when an alarm has
+  -- come due?»*): a deep sleep of this board is a reset, and the queue that comes back from the disk only carries the alarms that said yes —the ones of
+  -- `battery`, `meteo` and `agenda` do—. A daily alarm without `persist` was armed, the board went to sleep waiting for it... and it was not there.
   local spec = { in_ms = ms, raise = true, persist = true, payload = (row_text(a)) }
-  -- **`repeat` és una paraula de Lua** i un camp escrit amb el seu nom ni tan sols s'analitza: es llegeix i s'escriu
-  -- amb l'índex (docs/30).
+  -- **`repeat` is a Lua word** and a field written with its name is not even parsed: it is read and written
+  -- with the index (docs/30).
   if a.d == nil then spec['repeat'] = 86400 end
-  -- **Una alarma que no es pot armar no és una app morta**: la cua del sistema és finita i diu que no, i el que ha de
-  -- passar és que es digui a la consola i la llista quedi com està (docs/30, docs/60).
+  -- **An alarm that cannot be armed is not a dead app**: the queue of the system is finite and says no, and what has to
+  -- happen is that it is said to the console and the list stays as it is (docs/30, docs/60).
   local ok, id = pcall(alarm.at, spec)
   if ok and type(id) == 'number' then
     armed = id
@@ -325,15 +325,15 @@ local function arm_next()
   end
 end
 
--- ---------------------------------------------------------------- el dibuix
+-- ---------------------------------------------------------------- the drawing
 
 local function at_angle(cx, cy, r, deg)
   local a = math.rad(deg - 90)
   return math.floor(cx + r * math.cos(a) + 0.5), math.floor(cy + r * math.sin(a) + 0.5)
 end
 
--- **Un traç de gruix `t`**: aquest canvas no té línies amb gruix, i el que fa un llapis és passar-hi un disc de la mida
--- del gruix al llarg del camí. Els caps surten rodons, que és com els té la vista de PaperOS.
+-- **A stroke of thickness `t`**: this canvas has no lines with thickness, and what a pencil does is pass a disc the size
+-- of the thickness along the path. The ends come out round, which is how the PaperOS view has them.
 local function brush_line(x0, y0, x1, y1, t, level)
   local steps = math.max(math.abs(x1 - x0), math.abs(y1 - y0))
   local r = math.max(1, t // 2)
@@ -347,9 +347,9 @@ local function brush_line(x0, y0, x1, y1, t, level)
   end
 end
 
--- **L'anell, i aquesta és la diferència entre una esfera nítida i un pèl a les dotze**: cada fila s'omple de la vora de
--- fora cap a dins, o sigui que el gruix és una distància al cercle i no un comptador de píxels, i surt el mateix a tots
--- els costats.
+-- **The ring, and this is the difference between a sharp dial and a hair at twelve**: every row is filled from the outer edge
+-- inwards, so the thickness is a distance to the circle and not a counter of pixels, and it comes out the same on all
+-- sides.
 local function annulus(cx, cy, r, thick, level)
   if r < 8 then return end
   local inner = r - thick
@@ -367,14 +367,14 @@ local function annulus(cx, cy, r, thick, level)
   end
 end
 
--- **L'esfera que no es mou**: el marc doble, els tics, les dotze xifres i la marca de l'hora on és. Es dibuixa quan la
--- pàgina arriba i quan canvia l'hora, i no cada minut.
+-- **The dial that does not move**: the double frame, the ticks, the twelve figures and the mark of the hour where it is. It is drawn when the
+-- page arrives and when the hour changes, and not every minute.
 local function paint_ornaments(cx, cy, r, hour)
-  -- Un marc de sis píxels: el que fa que l'esfera sembli dibuixada i no un cèrcol.
+  -- A frame of six pixels: what makes the dial look drawn and not a hoop.
   annulus(cx, cy, r, 6, kRing)
 
-  -- Els seixanta tics, curts, penjant de dins del marc; els de cinc minuts més llargs i més foscos, i el de l'hora on és
-  -- en tinta i més gruixut —és el «sou aquí» de l'esfera, i canvia amb l'hora com la xifra—.
+  -- The sixty ticks, short, hanging from inside the frame; the five-minute ones longer and darker, and the one of the hour where it is
+  -- in ink and thicker —it is the "you are here" of the dial, and it changes with the hour like the figure—.
   local out = r - 12
   for i = 0, 59 do
     local five = (i % 5) == 0
@@ -385,10 +385,10 @@ local function paint_ornaments(cx, cy, r, hour)
     brush_line(x0, y0, x1, y1, here and 5 or (five and 3 or 2), here and INK or (five and kMark or kTick))
   end
 
-  -- La pista dels minuts: un filet clar que passa per la punta dels tics curts, com el d'un rellotge imprès.
+  -- The track of the minutes: a light hairline that passes through the tip of the short ticks, like the one of a printed clock.
   annulus(cx, cy, out - math.floor(r * 0.030) + 1, 2, kEdge)
 
-  -- Les dotze xifres, totes: és el que fa que la corona sigui un rellotge i no una escala. La de l'hora on és va en tinta.
+  -- The twelve figures, all of them: it is what makes the crown a clock and not a scale. The one of the hour where it is goes in ink.
   local scale = math.max(1, math.floor(r / 96))
   for i = 1, 12 do
     local text = string.format('%d', i)
@@ -399,9 +399,9 @@ local function paint_ornaments(cx, cy, r, hour)
   end
 end
 
--- **Les busques i el centre net**: el disc de paper es torna a pintar sencer i això se n'emporta les del minut d'abans, o
--- sigui que la passada del panell és el centre i no la corona (docs/50). **I una busca no és un cilindre**: aquest canvas fa
--- un traç de gruix constant, o sigui que l'afuada és de dos trossos, el de la base més gruixut que el de la punta.
+-- **The hands and the clean centre**: the paper disc is painted whole again and that takes away the ones of the minute before, so
+-- the pass of the panel is the centre and not the crown (docs/50). **And a hand is not a cylinder**: this canvas makes
+-- a stroke of constant thickness, so the taper is of two pieces, the one of the base thicker than the one of the tip.
 local function paint_hands(cx, cy, r, now)
   local field = math.floor(r * kFieldR)
   ui.disc(cx, cy, field, kField)
@@ -419,12 +419,12 @@ local function paint_hands(cx, cy, r, now)
   ui.disc(cx, cy, math.max(9, r // 17), INK)
 end
 
--- ---------------------------------------------------------------- el flux
+-- ---------------------------------------------------------------- the flow
 
--- **Les quatre pantalles són un sol flux vertical**, com l'arbre de PaperOS: la tira de pestanyes, la caixa que es menja
--- el lloc que sobra (l'esfera a Time, la llista a Alarm), la línia gran, la nota, els camps, la caixa de text i els
--- botons. El que no és d'aquesta pestanya no es veu i no ocupa lloc, que és el que fa que el formulari de l'alarma quedi
--- a baix i la llista a dalt sense cap número escrit a mà.
+-- **The four screens are a single vertical flow**, like the PaperOS tree: the strip of tabs, the box that eats
+-- the room that is left over (the dial in Time, the list in Alarm), the big line, the note, the fields, the text box and the
+-- buttons. What is not of this tab is not seen and takes no room, which is what keeps the alarm form
+-- at the bottom and the list at the top with no number written by hand.
 local function wrapped(text, width, scale)
   local lines, line = {}, ''
   for word in text:gmatch('%S+') do
@@ -440,13 +440,13 @@ local function wrapped(text, width, scale)
   return lines
 end
 
--- ============================================================ la sessió `state`
+-- ============================================================ the `state` session
 --
--- **La forma de la vista i res més** (0.189.12, docs/30): la pestanya on era, la fila marcada de la llista i el que hi ha
--- escrit a la nota. El compte enrere i el cronòmetre no hi són perquè no són forma: un número que corre és un fet de la
--- sessió i no una vista, i l'app el torna a fer amb el rellotge del sistema. El bloc és el que es copia de docs/30.
+-- **The shape of the view and nothing else** (0.189.12, docs/30): the tab it was on, the marked row of the list and what is
+-- written in the note. The countdown and the chronograph are not there because they are not shape: a number that runs is a fact of the
+-- session and not a view, and the app makes it again with the clock of the system. The block is the one copied from docs/30.
 local kStateBytes = 1024
-local kLayout = 'v1'      -- puja quan un control canvia de nom o la pàgina canvia de forma
+local kLayout = 'v1'      -- raise it when a control changes its name or the page changes shape
 
 local session = nil
 local function the_state()
@@ -511,10 +511,10 @@ local function load_state()
   return now
 end
 
--- ============================================================ els controls
+-- ============================================================ the controls
 --
--- **Cada control es fa una vegada i es mou** (docs/30, docs/50): una pàgina que els fa i els desfà a cada canvi de
--- pestanya és una pàgina que parpelleja, i el que canvia entre pestanyes és on són i què diuen, no quins són.
+-- **Every control is made once and moved** (docs/30, docs/50): a page that makes them and undoes them at every change of
+-- tab is a page that flickers, and what changes between tabs is where they are and what they say, not which ones they are.
 local kField, kButton, kBox = 56, 63, 48
 
 local function line(sc) return ui.line_height(sc) end
@@ -526,7 +526,7 @@ end
 local tabs, primary, secondary, dismiss, alarmList
 local daySel, moSel, hourSel, quarSel, noteBox
 
--- El que té el cercle va pel nom i no pel número (docs/30), o sigui que l'app ha de saber quin és.
+-- What has the ring goes by name and not by number (docs/30), so the app has to know which one it is.
 local shape = { focus = nil }
 
 local function save_form()
@@ -549,7 +549,7 @@ local function placed(x, y, w, h)
 end
 
 
--- ============================================================ el que diu la pàgina
+-- ============================================================ what the page says
 local wid, hei = 0, 0
 
 local function measure()
@@ -563,9 +563,9 @@ local function mmss(ms)
   return string.format('%02d:%02d', math.floor(total / 60), total % 60)
 end
 
--- **El compte enrere no és un bucle que baixa**: és una data i una resta, o sigui que queda bé encara que l'app no hagi
--- corregut durant una estona. El cronòmetre és la mateixa aritmètica a l'altre costat (l'uptime de l'última arrencada
--- més el que ja comptava), i la diferència negativa no es tapa: vol dir que la placa es va reiniciar i es diu.
+-- **The countdown is not a loop that goes down**: it is a date and a subtraction, so it is right even if the app has not
+-- run for a while. The chronograph is the same arithmetic on the other side (the uptime of the last boot
+-- plus what it already counted), and the negative difference is not hidden: it means the board restarted and it is said.
 local function left_now()
   if not counting then return leftMs end
   local left = leftMs - (sys.time_ms() - leftFrom)
@@ -579,9 +579,9 @@ local function chrono_now()
   return chronoAcc + run
 end
 
--- **Segons i res més fi, i és una decisió del paper**: una centèsima no es pot ensenyar en aquest panell i cada segon que
--- canvia és una passada. Per sota de l'hora, els dos camps del compte enrere; a partir d'aquí, el tercer, perquè una hora
--- de cronòmetre passa.
+-- **Seconds and nothing finer, and it is a decision of the paper**: a hundredth cannot be shown on this panel and every second that
+-- changes is a pass. Below the hour, the two fields of the countdown; from there on, the third, because an hour
+-- of chronograph passes.
 local function chrono_text(ms)
   if ms < 0 then ms = 0 end
   local total = math.floor(ms / 1000)
@@ -591,8 +591,8 @@ local function chrono_text(ms)
   return mmss(ms)
 end
 
--- **El que diu la línia de sota**, que és el manual d'aquesta app: cada pestanya té la seva frase i totes són les de
--- PaperOS, paraula per paraula (docs/45).
+-- **What the line below says**, which is the manual of this app: every tab has its sentence and all of them are the ones of
+-- PaperOS, word for word (docs/45).
 local function note_text()
   if fired ~= nil then return fired.note or '' end
   if hint ~= '' then return hint end
@@ -625,22 +625,22 @@ local function big_text()
   return ''
 end
 
--- ============================================================ la targeta d'un camp
+-- ============================================================ the card of a field
 --
--- **La targeta és del sistema** (0.189.102, l'amo: *«els vull com l'original, un desplegable que et mostr un modal amb els
--- minuts/hores/dies i dos botons per anar endavant i endarrere … Tot sota UIControl. No vull controls pintats i
--- artesanals»*): the field is a door and what opens is **`ui.picker`**, the card of the paper project's `OptionPicker` —
+-- **The card is the system's** (0.189.102, the owner: *«I want them like the original, a drop-down that shows you a modal with the
+-- minutes/hours/days and two buttons to go forward and back … All under UIControl. I do not want painted and
+-- hand-made controls»*): the field is a door and what opens is **`ui.picker`**, the card of the paper project's `OptionPicker` —
 -- the name of the field, the values of one page as the rows of the system, the chosen one as a band of ink, and **the two
 -- keys of the foot** that turn the page. The app says the words and which one is chosen and hears the pick: **it does not
 -- lay the card out, paint it or walk it** (docs/30, docs/90).
 --
--- **El que un control demana es fa al torn següent i no dins del seu ganxo**: un botó que s'ha deixat anar es torna a
--- pintar ell mateix *després* que el ganxo ha repintat la pàgina, i la seva paraula queda estampada al lloc on ja no és
--- (vist a l'emulador: el «Delete» d'una pàgina que ja no el té). És la mateixa regla que el `tz` ja segueix amb el botó
--- del rellotge: el ganxo deixa el desig i el bucle el fa (docs/30, docs/90).
+-- **What a control asks for is done on the next turn and not inside its hook**: a button that has been released paints itself again
+-- *after* the hook has repainted the page, and its word stays stamped where it no longer is
+-- (seen on the emulator: the «Delete» of a page that no longer has it). It is the same rule the `tz` already follows with the clock's button:
+-- the hook leaves the wish and the loop does it (docs/30, docs/90).
 local wanted = nil
 
--- **Les dues feines que es declaren més avall i que la targeta necessita deixades per escrit**: the pick of a value lays the
+-- **The two jobs that are declared below and that the card needs written down**: the pick of a value lays the
 -- form out again and repaints the page, and a `wanted` that named a local of a hundred lines below would name a global that
 -- does not exist —and the app dies with `attempt to call a nil value` on the very tap that chose a day— (0.189.102).
 local paint_page, layout
@@ -657,17 +657,17 @@ local function close_card()
   end
 end
 
--- **El que la targeta ha de saber del camp és el nom, les paraules i la triada, i res més**: the card is as big as the room
+-- **What the card has to know of the field is the name, the words and the chosen one, and nothing else**: the card is as big as the room
 -- under the strip of tabs and the kernel works out how many rows fit in it, which page the chosen value is on and how many
 -- the two keys of the foot can turn (docs/30, docs/90).
 local function open_picker(field, choose)
   close_card()
-  -- **Una targeta sense valors no s'obre** (0.189.102): a card with no words is a card a person cannot answer, and the fault
+  -- **A card without values does not open** (0.189.102): a card with no words is a card a person cannot answer, and the fault
   -- has to be read in the log and not looked for on the glass —a blank card is the same picture as a card nobody filled—
   -- (docs/30, docs/90).
   if type(field.items) ~= 'table' or #field.items == 0 then
     console.print('clock: the field ' .. tostring(field.label) .. ' has no values to show')
-    return refused('targeta', 'the field has no values')
+    return refused('card', 'the field has no values')
   end
   local top = MARGIN + TABS_H + GAP
   local picker, why = ui.picker(wid - 2 * MARGIN, hei - top - MARGIN)
@@ -678,7 +678,7 @@ local function open_picker(field, choose)
   picker.items = field.items
   picker.index = field.index
   picker.on_pick = function(self, index)
-    -- **Llegir, tancar i llavors fer**: the card is gone when the field is written, so the page below it does not move with
+    -- **Read, close and then do**: the card is gone when the field is written, so the page below it does not move with
     -- the finger still on the glass (docs/90).
     wanted = function()
       close_card()
@@ -695,27 +695,27 @@ local function open_picker(field, choose)
   picker:place(MARGIN, top)
   card, card_field = picker, field
   field.choosing = true
-  -- **El cercle va a la targeta**: it is the only stop of the walk while it is up —`ui.picker` is a card of the system and
+  -- **The ring goes to the card**: it is the only stop of the walk while it is up —`ui.picker` is a card of the system and
   -- the page under it answers nothing— and its two keys are the ones that walk the values (docs/30, docs/90).
   ui.focus(picker)
   ui.present(kCheapMode)
 end
 
--- ============================================================ el flux de la pàgina
+-- ============================================================ the flow of the page
 --
--- **Les quatre pantalles són un sol flux vertical**, com l'arbre de PaperOS: la tira de pestanyes, la caixa que es menja
--- el lloc que sobra (l'esfera a Time, la llista a Alarm), la línia gran, la nota, els camps, la caixa de text i els
--- botons, amb el marge de 12 i el buit de 8 de l'app del paper.
+-- **The four screens are a single vertical flow**, like the PaperOS tree: the strip of tabs, the box that eats
+-- the room that is left over (the dial in Time, the list in Alarm), the big line, the note, the fields, the text box and the
+-- buttons, with the margin of 12 and the gap of 8 of the paper app.
 local box = {}
 local rows_box
 
--- El que ja és al vidre: l'hora de l'esfera i les busques, l'hora de sobre, la data, la línia gran i la nota. Una línia
--- que s'escriu amb el que ja diu és una passada del panell pagada per res.
+-- What is already on the glass: the hour of the dial and the hands, the hour above, the date, the big line and the note. A line
+-- that is written with what it already says is a pass of the panel paid for nothing.
 local tick = { orn = nil, hands = nil, hour = nil, day = nil, big = nil, note = nil }
 
--- **El fantasma d'una passada barata es mata de tant en tant** (vist a l'emulador): a `gld16` el paper que tapa la busca
--- del minut d'abans no queda del tot blanc i la busca es veu doble al cap d'una estona. Cada deu minuts la passada de
--- l'esfera és neta (`gc16`) i el paper torna a ser paper; el compte és aquí i no al disc.
+-- **The ghost of a cheap pass is killed from time to time** (seen on the emulator): at `gld16` the paper that covers the hand
+-- of the minute before does not come out completely white and the hand reads double after a while. Every ten minutes the pass of
+-- the dial is clean (`gc16`) and the paper is paper again; the count is here and not on the disk.
 local passes = 0
 
 local function face_box(y, h)
@@ -733,8 +733,8 @@ local function note_box_of(y, h)
   box.note = placed(MARGIN, y, wid - 2 * MARGIN, h)
 end
 
--- L'altura de la nota és la de les ratlles que hi entren, i es pregunta abans de col·locar-la perquè el flux ha de saber
--- quant ocupa (una nota de dues ratlles empeny els camps vuit píxels i no els deixa a sobre).
+-- The height of the note is the one of the lines that fit in it, and it is asked before placing it because the flow has to know
+-- how much room it takes (a note of two lines pushes the fields eight pixels and does not leave them on top).
 local function note_height()
   local text = note_text()
   if text == '' then return 0 end
@@ -769,13 +769,13 @@ layout = function()
   end
 
   if fired ~= nil then
-    -- **La pantalla gran s'ho queda tot**: l'hora, la nota i el botó que se l'emporta (PaperOS, `apply`).
+    -- **The big screen takes it all**: the hour, the note and the button that takes it away (PaperOS, `apply`).
     add(line(kBig), big_box)
     add(math.max(note_height(), line(kSmall)), note_box_of)
     add(kButton, function(y, h)
       place_one(dismiss, y, h)
-      -- **El cercle va a l'única porta que hi ha**: sense això el dial es queda en un control que aquesta pantalla no té, i
-      -- una placa sense tàctil no podria tancar l'alarma (docs/30).
+      -- **The ring goes to the only door there is**: without this the dial stays on a control this screen does not have, and
+      -- a board without touch could not dismiss the alarm (docs/30).
       ui.focus(dismiss)
     end)
   else
@@ -814,7 +814,7 @@ layout = function()
     end
   end
 
-  -- El lloc que sobra és del que és flexible, i el que no ho és no es mou del seu.
+  -- The room left over is for what is flexible, and what is not does not move from its own.
   local fixed = 0
   for _, it in ipairs(items) do
     if not it.flex then fixed = fixed + it.h end
@@ -829,10 +829,10 @@ layout = function()
   end
 end
 
--- ============================================================ el dibuix a mà
+-- ============================================================ the drawing by hand
 --
--- **El que no és un control el pinta l'app**: l'esfera, la línia gran i la nota. Tot el que és un botó, un camp, una
--- caixa o la tira de pestanyes el dibuixa el nucli (docs/30, docs/90).
+-- **What is not a control is painted by the app**: the dial, the big line and the note. Everything that is a button, a field, a
+-- box or the strip of tabs is drawn by the kernel (docs/30, docs/90).
 local function paint_note()
   local b = box.note
   if b == nil then return end
@@ -854,9 +854,9 @@ local function paint_big()
   ui.text(b.x + (b.w - ui.text_width(text, kBig)) // 2, b.y, text, kBig, INK)
 end
 
--- **Les tres coses de la pestanya Time són un sol dibuix al mig del lloc que el flux li dona** (l'amo: *«Puja l'hora fora
--- de l'esfera / Baixa la data fora de l'esfera»*): l'hora a sobre i a fora del cercle, l'esfera, i la data a sota i a
--- fora. Com que tot surt de la caixa flexible, el mateix codi val pel panell dret i pel tombat.
+-- **The three things of the Time tab are a single drawing in the middle of the room the flow gives it** (the owner: *«Lift the hour out
+-- of the dial / Lower the date outside the dial»*): the hour above and outside the circle, the dial, and the date below and
+-- outside. Because everything comes from the flexible box, the same code works for the upright panel and the turned one.
 local function dial_places()
   local b = box.face
   if b == nil then return nil end
@@ -883,7 +883,7 @@ local function day_text()
   return string.format('%s %04d-%02d-%02d', WEEKDAYS[now.wday] or '', now.year, now.month, now.day)
 end
 
--- Una línia centrada a la seva caixa, que és el que són les dues de fora de l'esfera.
+-- A line centred in its box, which is what the two outside the dial are.
 local function paint_centred(b, text, scale, level)
   if b == nil then return end
   ui.rect(b.x, b.y, b.w, b.h, 15)
@@ -901,9 +901,9 @@ local function paint_day()
   paint_centred(b, day_text(), kSmall, kMark)
 end
 
--- **La pàgina d'una hora i prou**: l'esfera amb les seves xifres i les busques, l'hora de sobre i la data de sota. Es fa
--- quan la pàgina arriba i quan canvia l'hora, perquè la marca de l'hora on és forma part de l'esfera i n'és l'única part
--- que no és sempre igual.
+-- **The page of one hour and nothing else**: the dial with its figures and the hands, the hour above and the date below. It is made
+-- when the page arrives and when the hour changes, because the mark of the hour where it is is part of the dial and is the only part of it
+-- that is not always the same.
 local function paint_dial()
   local b = box.face
   if b == nil then return end
@@ -919,8 +919,8 @@ local function paint_dial()
   paint_centred(day_b, day_text(), kSmall, kMark)
 end
 
--- **El que es repinta quan passa un minut**: el camp de les busques i prou, o sigui que l'esfera no torna a la passada
--- (l'amo: *«no caldrà redibuixar l'esfera a cada canvi»*).
+-- **What is repainted when a minute passes**: the field of the hands and nothing else, so the dial does not return to the pass
+-- (the owner: *«the dial will not have to be redrawn on every change»*).
 local function paint_hands_only()
   local dial = dial_places()
   if dial == nil then return end
@@ -928,7 +928,7 @@ local function paint_hands_only()
   paint_hands(dial.x + dial.w // 2, dial.y + dial.h // 2, r, time.date())
 end
 
--- **Les dues claus de repintat**: l'esfera canvia amb l'hora (la marca on és), i el camp de les busques amb el minut.
+-- **The two keys of repainting**: the dial changes with the hour (the mark where it is), and the field of the hands with the minute.
 local function orn_key()
   local now = time.date()
   if now == nil then return 'no clock' end
@@ -948,14 +948,14 @@ end
 
 local apply_page
 
--- **La pàgina sencera**, que és el que es fa en obrir i en canviar de pestanya: el paper, el dibuix a mà i els controls,
--- que s'han de tornar a demanar perquè `ui.clear` ha pintat el paper a sobre del que hi tenien (docs/30).
+-- **The whole page**, which is what is done on opening and on changing tab: the paper, the drawing by hand and the controls,
+-- which have to be asked for again because `ui.clear` has painted the paper over what they had (docs/30).
 paint_page = function(held)
   if apply_page ~= nil then apply_page() end
-  -- **El rentat de la pàgina va amb la seva qualitat i no amb la de per defecte**: sense un mode, `ui.clear` només
-  -- esborra el que el sistema ja té marcat com a brut, i el dibuix d'un control que ha marxat es queda al llenç del pare
-  -- per sempre —la pantalla de l'alarma tornava amb els botons de la pàgina d'abans a sota—. Amb el mode, el rentat és
-  -- de tota la vista i d'una passada neta (docs/30, docs/50).
+  -- **The wash of the page goes with its quality and not with the default one**: without a mode, `ui.clear` only
+  -- erases what the system already has marked as dirty, and the drawing of a control that has gone stays on the parent's canvas
+  -- for ever —the alarm screen came back with the buttons of the previous page underneath—. With the mode, the wash is
+  -- of the whole view and of a clean pass (docs/30, docs/50).
   ui.clear(15, kCleanMode)
   paint_dial()
   paint_big()
@@ -963,24 +963,24 @@ paint_page = function(held)
   for _, control in ipairs(everything()) do
     if control ~= nil then control:invalidate() end
   end
-  -- **El que acaba d'arribar al vidre no es torna a demanar**: la pàgina sencera ja porta l'esfera, la línia gran i la
-  -- nota que diu aquest minut (docs/50).
+  -- **What has just arrived on the glass is not asked for again**: the whole page already carries the dial, the big line and the
+  -- note that says this minute (docs/50).
   tick.orn, tick.hands, tick.hour, tick.day = orn_key(), hands_key(), hour_text(), day_text()
   tick.big, tick.note = big_text(), note_text()
-  -- **I la passada que marxa de l'esfera ha de ser neta** (PaperOS, `Clock.md`): la cara porta un gris, la passada barata
-  -- només en té dos de nivells i el que queda de l'anell a la pestanya de les alarmes és una taca que no marxa mai. Costa
-  -- el flaix d'un `gc16` i es paga un cop per canvi de pestanya, que és el que l'app del paper va triar.
+  -- **And the pass that leaves the dial has to be clean** (PaperOS, `Clock.md`): the face carries a grey, the cheap pass
+  -- has only two levels of it and what is left of the ring in the alarms tab is a blot that never goes away. It costs
+  -- the flash of a `gc16` and it is paid once per change of tab, which is what the paper app chose.
   if not held then ui.present(kCleanMode) end
 end
 
--- ============================================================ el que fa cada pantalla
+-- ============================================================ what every screen does
 
--- El que el formulari té a dins: la fila que s'està desant (zero = una de nova) i la promesa del compte enrere.
+-- What the form has inside: the row that is being saved (zero = a new one) and the promise of the countdown.
 local armedTimer = 0
 local editing = 0
 
--- **El febrer del traspàs és el que diu el sistema** (`time.leap`), i el dia 31 de febrer no s'amaga de la llista: es
--- refusa amb una frase, perquè una llista que canvia mentre un dit la fa servir és un control que es mou sota la mà.
+-- **The February of the leap is what the system says** (`time.leap`), and the 31st of February is not hidden from the list: it is
+-- refused with a sentence, because a list that changes while a finger is using it is a control that moves under the hand.
 local function days_in_month(month)
   local days = { 31, (time.leap() and 29 or 28), 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 }
   return days[month] or 31
@@ -1009,8 +1009,8 @@ local function dismiss_alarm()
   paint_page()
 end
 
--- **Afegir o desar**: un dia i un mes triats són una data i no ho són si falta l'altre, i el 31 de febrer es refusa amb
--- una frase en lloc d'amagar el dia de la llista (PaperOS, `primary.on_click`).
+-- **Add or save**: a day and a month chosen are a date and are not if the other is missing, and the 31st of February is refused with
+-- a sentence instead of hiding the day from the list (PaperOS, `primary.on_click`).
 local function add_or_save()
   local month, day = moSel.index, daySel.index
   local hour, quar = hourSel.index, quarSel.index
@@ -1065,8 +1065,8 @@ local function delete_alarm()
   paint_page()
 end
 
--- **El tap d'una fila porta la seva alarma al formulari**, i no és un segon Delete: la fila es queda marcada i la
--- paraula segueix dient Delete (decisió de l'amo a PaperOS, 4/10).
+-- **The tap of a row takes its alarm to the form**, and it is not a second Delete: the row stays marked and the
+-- word still says Delete (the owner's decision in PaperOS, 4/10).
 local function load_form(i)
   local one = alarms[i]
   if one == nil then return end
@@ -1091,9 +1091,9 @@ local function start_or_pause()
       leftAt = 0
       arm_next()
     else
-      -- **Un camp buit és un zero** (l'amo: *«cal posar el segons!!! ridicul! si no els poso, s'ha d'assumir 00»*): a countdown
+      -- **An empty field is a zero** (the owner: *«the seconds have to be there!!! ridiculous! if I do not put them, 00 has to be assumed»*): a countdown
       -- of five minutes is five minutes and no seconds, and a page that demands both fields for it is a page that asks a
-      -- question whose answer is already known. **El que sí que no es pot** és un compte enrere de res (docs/30, docs/45).
+      -- question whose answer is already known. **What cannot be** is a countdown of nothing (docs/30, docs/45).
       local minutes = (minSel.index > 0) and (minSel.index - 1) or 0
       local seconds = (secSel.index > 0) and (secSel.index - 1) or 0
       local ms = (minutes * 60 + seconds) * 1000
@@ -1124,8 +1124,8 @@ local function start_or_pause()
     chronoWhy = ''
     hint = ''
   end
-  -- **Cada canvi del que corre va al disc abans de pintar-lo**: una placa que es queda sense bateria a mig minut d'haver
-  -- arrencat el cronòmetre és un cronòmetre que ha de tornar (docs/30).
+  -- **Every change of the run goes to the disk before it is painted**: a board that runs out of battery half a minute after
+  -- starting the chronograph is a chronograph that has to come back (docs/30).
   write_run()
   layout()
   paint_page()
@@ -1156,9 +1156,9 @@ local function reset_or_hold()
   paint_page()
 end
 
--- ============================================================ la llista de les alarmes
--- **La llista de les alarmes són files del sistema amb el seu toc**: quatre com a molt —el que en diu la frase de sota— i
--- cada fila porta l'hora i la nota, que és el dibuix de la llista de PaperOS.
+-- ============================================================ the list of alarms
+-- **The list of alarms are rows of the system with their tap**: four at most —which is what the sentence below says— and
+-- every row carries the hour and the note, which is the drawing of the PaperOS list.
 rows_box = function(y, h)
   local room = math.min(h, MAX_ROWS * ROW_H)
   box.rows = placed(MARGIN, y, wid - 2 * MARGIN, room)
@@ -1176,8 +1176,8 @@ rows_box = function(y, h)
     local entry = ui.list_entry(box.rows.w, ROW_H)
     if entry ~= nil then
       local when_text, note = row_text(alarms[i])
-      -- **Les paraules no tapen la línia del separador**: un `ui.label` pinta el seu paper i un de l'altura de la fila
-      -- s'emporta la ratlla de sota, que és la que fa que dues alarmes es llegeixin com dues files (docs/30).
+      -- **The words do not cover the line of the separator**: a `ui.label` paints its paper and one of the height of the row
+      -- takes away the line below, which is what makes two alarms read as two rows (docs/30).
       local when_words = ui.label(box.rows.w // 2, ROW_H - 2)
       local note_words = ui.label(box.rows.w // 2 - 24, ROW_H - 2)
       if when_words ~= nil and note_words ~= nil then
@@ -1210,11 +1210,11 @@ rows_box = function(y, h)
   box.rows_w, box.rows_h = box.rows.w, room
 end
 
--- ============================================================ els controls, una vegada
+-- ============================================================ the controls, once
 local MONTHS = { 'January', 'February', 'March', 'April', 'May', 'June',
                  'July', 'August', 'September', 'October', 'November', 'December' }
 
-local named = {}      -- el nom del bloc `state` i el control que el porta
+local named = {}      -- the name of the `state` block and the control that carries it
 
 local function field(name, label, items, choose)
   local one
@@ -1243,8 +1243,8 @@ local function make_controls()
   if tabs == nil then return refused('the strip of tabs', why) end
   tabs.items = TABS
   tabs.index = page
-  -- **Les quatre paraules hi han de cabre senceres**: a quatre columnes de 129 píxels, «Chrono» a la lletra del cos es
-  -- queda en «Chr…», i el paper les escriu a la petita (docs/92).
+  -- **The four words have to fit whole**: in four columns of 129 pixels, «Chrono» at the letter of the body is
+  -- left as «Chr…», and the paper writes them at the small size (docs/92).
   tabs.scale = kSmall
   tabs.on_change = function(self, index)
     if index == nil or index == page then return end
@@ -1304,8 +1304,8 @@ local function make_controls()
   named.dismiss = dismiss
 end
 
--- **El nom del botó és el treball de la pestanya que hi és al davant**, i el bategador de la pestanya no és cap d'ells:
--- la pantalla que només s'ha de llegir no demana el dit (PaperOS, `apply`).
+-- **The name of the button is the work of the tab that is in front**, and the blinker of the tab is none of them:
+-- the screen that is only to be read does not ask for the finger (PaperOS, `apply`).
 apply_page = function()
   tabs.index = page
   if page == 2 then
@@ -1320,7 +1320,7 @@ apply_page = function()
   end
 end
 
--- ============================================================ el que sona
+-- ============================================================ what rings
 arm_countdown = function()
   if armedTimer ~= 0 then
     alarm.cancel(armedTimer)
@@ -1328,7 +1328,7 @@ arm_countdown = function()
   end
   local left = left_now()
   if left <= 0 then return end
-  -- **`persist` perquè el compte enrere no és d'aquesta arrencada**: the countdown has to ring even if the board was
+  -- **`persist` because the countdown is not of this boot**: the countdown has to ring even if the board was
   -- unplugged and plugged back in, which is the same promise the daily alarm asks for with its `repeat` (docs/30).
   local ok, id = pcall(alarm.at, { in_ms = left, raise = true, payload = 'timer', persist = true })
   armedTimer = (ok and type(id) == 'number') and id or 0
@@ -1337,8 +1337,8 @@ arm_countdown = function()
   end
 end
 
--- **El compte enrere és una promesa com l'alarma i desvetlla la placa igual**, o sigui que quan venç el sistema obre
--- l'app, crida això i la pantalla gran és la mateixa per als dos (PaperOS, `countdownDone`).
+-- **The countdown is a promise like the alarm and wakes the board the same way**, so when it expires the system opens
+-- the app, calls this and the big screen is the same for both (PaperOS, `countdownDone`).
 function on_alarm(id, payload, meta)
   if armedTimer ~= 0 and id == armedTimer then
     armedTimer = 0
@@ -1366,10 +1366,10 @@ function on_alarm(id, payload, meta)
     out_of_place = true
     return
   end
-  -- **I el que ve d'un `raise` no té cap id amb qui comparar-se** (0.190.7): a page that was raised is a fresh start, o sigui
-  -- que `armed` i `armedTimer` són zero i l'única cosa que diu què ha sonat és el payload —el text de la fila tal com es va
-  -- armar, o `timer`—. Sense això un despertador que sona amb el rellotge tancat obre el rellotge i no diu que ha sonat, que és
-  -- el que passava des que el `raise` existeix (docs/30, docs/60).
+  -- **And what comes from a `raise` has no id to compare itself with** (0.190.7): a page that was raised is a fresh start, so
+  -- `armed` and `armedTimer` are zero and the only thing that says what has rung is the payload —the text of the row as it was
+  -- armed, or `timer`—. Without this a wake-up alarm that rings with the clock closed opens the clock and does not say that it has rung, which is
+  -- what happened since the `raise` exists (docs/30, docs/60).
   if fired == nil and type(payload) == 'string' and payload ~= '' then
     if payload == 'timer' then
       fired = { when = 'Time is up', note = 'The countdown has finished.' }
@@ -1388,29 +1388,29 @@ function on_alarm(id, payload, meta)
   end
 end
 
--- **Una finestra només porta la crida de l'alarma**: el sistema carrega l'entry per obrir l'app i tot seguit crida
--- `on_alarm`, i sense aquesta porta cada finestra armaria una alarma nova i el sistema es cridaria a si mateix per sempre
--- (docs/30, provat a la placa).
+-- **A window only carries the call of the alarm**: the system loads the entry to open the app and straight away calls
+-- `on_alarm`, and without this door every window would arm a new alarm and the system would call itself for ever
+-- (docs/30, tried on the board).
 if not console.is_foreground() then return end
 
--- ============================================================ l'app
+-- ============================================================ the app
 read_alarms()
 sort_alarms()
--- **El cronòmetre i el compte enrere tornen abans que la pàgina** (0.189.103): el que el disc diu és el que la persona va
--- deixar corrent, i el compte enrere torna a deixar la seva promesa al sistema perquè soni encara que l'app no hi sigui.
+-- **The chronograph and the countdown come back before the page** (0.189.103): what the disk says is what the person
+-- left running, and the countdown leaves its promise to the system again so that it rings even if the app is not there.
 read_run()
 
 make_controls()
 
--- **I el compte enrere que la persona havia triat, ara que els dos camps existeixen**: a countdown that comes back with the
+-- **And the countdown the person had picked, now that the two fields exist**: a countdown that comes back with the
 -- right minutes and seconds is a countdown that was never lost (docs/30, docs/45).
 if runPick ~= nil and runPick.min ~= nil and runPick.sec ~= nil then
   minSel.index = math.min(math.max(1, runPick.min + 1), #MINUTES)
   secSel.index = math.min(math.max(1, runPick.sec + 1), #SECONDS)
 end
 
--- **La vista que la persona va deixar**: la pestanya, la fila marcada i la nota, i el cercle al control que el tenia. El
--- que no sigui d'aquesta forma es llença i la pàgina arrenca com una app nova (docs/30).
+-- **The view the person left**: the tab, the marked row and the note, and the ring on the control that had it. What
+-- is not of this shape is thrown away and the page starts like a new app (docs/30).
 do
   local was = load_state()
   if was ~= nil then
@@ -1425,11 +1425,11 @@ do
   end
 end
 
--- **Les promeses velles d'aquesta app es donen per acabades abans d'armar-ne una de nova**: la cua del sistema sobreviu
--- als reinicis i a les còpies de la placa, i una app que n'arriba amb sis de les seves no en pot armar cap més
--- (`E_NOMEM`, mesurat a l'emulador). El que compta és una promesa i no dues (docs/30, docs/60).
--- **I només les seves**: fins a la 0.189.172 aquest bucle buidava la cua sencera i obrir el `Clock` esborrava els avisos de
--- l'`agenda` i del `meteo`, que els tornaven a armar a la càrrega següent (docs/30, docs/60).
+-- **The old promises of this app are given as finished before arming a new one**: the queue of the system survives
+-- the restarts and the copies of the board, and an app that arrives with six of its own cannot arm any more
+-- (`E_NOMEM`, measured on the emulator). What counts is one promise and not two (docs/30, docs/60).
+-- **And only its own**: until 0.189.172 this loop emptied the whole queue and opening `Clock` erased the notices of
+-- the `agenda` and the `meteo`, which armed them again on the next load (docs/30, docs/60).
 local function forget_old_promises()
   local ok, mine = pcall(alarm.list)
   if not ok or type(mine) ~= 'table' then return end
@@ -1439,11 +1439,11 @@ local function forget_old_promises()
 end
 
 forget_old_promises()
--- **I la promesa del compte enrere es torna a deixar DESPRÉS d'esborrar les velles** (0.189.103): `forget_old_promises` buida
--- la cua d'aquesta app —una alarma de la còpia anterior de la placa no pot comptar com una d'aquesta— i armar-la abans és
--- armar-la perquè la tiri la línia següent (docs/30, docs/60).
+-- **And the promise of the countdown is left again AFTER erasing the old ones** (0.189.103): `forget_old_promises` empties
+-- the queue of this app —an alarm of the previous copy of the board cannot count as one of this one— and arming it before is
+-- arming it for the next line to throw it away (docs/30, docs/60).
 if counting then arm_countdown() end
--- I el que corre tal com és ara al disc: el moment de la tornada és l'ancora nova (docs/30).
+-- And the run as it is now on the disk: the moment of the return is the new anchor (docs/30).
 write_run()
 apply_page()
 layout()
@@ -1452,19 +1452,19 @@ arm_next()
 
 if shape.focus ~= nil and named[shape.focus] ~= nil then ui.focus(named[shape.focus]) end
 
--- **Una alarma és del sistema i la seva crida és entre dos torns**: el que ha sonat es deixa dit i el bucle fa la feina.
--- **I no s'esborra el que el ganxo pot haver deixat** (0.190.7): una pàgina pujada per una alarma rep el ganxo just després
--- d'aquestes línies i, si aquí es posés la bandera a fals, la pantalla de l'alarma no es pintaria mai. Es neteja només quan no
--- hi ha res a ensenyar.
+-- **An alarm is the system's and its call is between two turns**: what has rung is left said and the loop does the work.
+-- **And what the hook may have left is not erased** (0.190.7): a page raised by an alarm receives the hook just after
+-- these lines and, if the flag were set to false here, the alarm screen would never be painted. It is cleaned only when there
+-- is nothing to show.
 if fired == nil then out_of_place = false end
 
 while true do
-  -- **El desig d'un control**, que és el que ha demanat el dit o el dial al torn anterior.
+  -- **The wish of a control**, which is what the finger or the dial has asked for on the previous turn.
   if wanted ~= nil then
     local doing = wanted
     wanted = nil
-    -- **Mitja passa abans de fer-ho**: el sistema acaba d'escriure el botó que s'ha deixat anar *després* del ganxo, i
-    -- una pàgina repintada dins del mateix gest es queda amb la paraula del botó vell estampada al lloc on ja no és.
+    -- **Half a pass before doing it**: the system has just written the button that has been released *after* the hook, and
+    -- a page repainted inside the same gesture keeps the word of the old button stamped where it no longer is.
     sys.delay(300):await()
     doing()
   end
@@ -1474,9 +1474,9 @@ while true do
     apply_page()
     layout()
     paint_page()
-    -- **La pantalla de l'alarma es pinta dues vegades, i la segona és la que compta**: el sistema acaba d'escriure-hi
-    -- el deixar anar del botó que ha disparat el compte enrere, i aquella passada cau a sobre de la pàgina nova i hi
-    -- deixa el dibuix de la pàgina d'abans. La segona passada el renta, i es paga un cop per alarma.
+    -- **The alarm screen is painted twice, and the second one is the one that counts**: the system has just written there
+    -- the release of the button that has fired the countdown, and that pass falls over the new page and leaves there
+    -- the drawing of the previous page. The second pass washes it, and it is paid once per alarm.
     sys.delay(400):await()
     layout()
     paint_page()
@@ -1491,9 +1491,9 @@ while true do
 
   local dirty = false
 
-  -- **El que canvia amb el minut és el camp de les busques i l'hora de sobre**, i el que canvia amb l'hora és l'esfera
-  -- amb la seva marca. Les dues preguntes són separades perquè l'esfera no torni a la passada seixanta vegades per hora
-  -- (l'amo: *«no caldrà redibuixar l'esfera a cada canvi»*).
+  -- **What changes with the minute is the field of the hands and the hour above**, and what changes with the hour is the dial
+  -- with its mark. The two questions are separate so that the dial does not return to the pass sixty times an hour
+  -- (the owner: *«the dial will not have to be redrawn on every change»*).
   local face_dirty = false
   if fired == nil and page == 1 then
     if orn_key() ~= tick.orn then
@@ -1536,18 +1536,18 @@ while true do
     dirty = true
   end
 
-  -- **La qualitat la tria el sistema, i és una decisió**: la cara porta un gris que el `du` no pot pintar (PaperOS,
-  -- `Clock.md`) i el número del compte enrere canvia cada segon, on el `du` deixa cinc setzens de la xifra anterior i el
-  -- número s'acaba llegint doble. El sistema és qui sap què aguanta el vidre: `gld16` mentre va bé i el rentat net quan
-  -- diu que ja en té prou (docs/30, docs/50) —i un cop cada deu minuts, perquè el fantasma de la busca d'abans no s'hi
-  -- quedi—.
+  -- **The quality is chosen by the system, and it is a decision**: the face carries a grey that `du` cannot paint (PaperOS,
+  -- `Clock.md`) and the number of the countdown changes every second, where `du` leaves five sixteenths of the previous figure and the
+  -- number ends up reading double. The system is the one that knows what the glass bears: `gld16` while it is fine and the clean wash when
+  -- it says it has had enough (docs/30, docs/50) —and once every ten minutes, so that the ghost of the previous hand does not stay
+  -- there—.
   if dirty or face_dirty then
     local clean = face_dirty and (passes >= 10)
     if clean then passes = 0 end
     ui.present(clean and kCleanMode or kSoftMode)
   end
 
-  -- **I un toc fora de la targeta la tanca**, que és el que vol dir una targeta sobre una pàgina: the values and the two keys
+  -- **And a tap outside the card closes it**, which is what a card over a page means: the values and the two keys
   -- are the system's and the page under it answers nothing, so the way out is a finger that lands beside the card. It is asked
   -- of the **gestures** and not of `touch.read()`: a card of the system owns the fingers that fall on it, and a page that read
   -- the raw points while one is up read none of them —nor the ones beside it— (docs/30, docs/90).

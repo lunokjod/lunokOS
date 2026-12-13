@@ -1,4 +1,4 @@
-// **Els dos models de la lletra escrita a mà** (docs/30, docs/90): where the examples of a zone live, how the glyph the
+// **The two models of handwriting** (docs/30, docs/90): where the examples of a zone live, how the glyph the
 // interpreter filled becomes an example or an answer, and the file that both of them leave at `/data/handwrite/`.
 #include "kernel/hand.h"
 
@@ -15,12 +15,12 @@ namespace hand {
 
 namespace {
 
-// **Els noms de les zones són dels dos costats i han de dir el mateix** (docs/30): the app of the training asks for `letters`, the
+// **The names of the zones are on both sides and must say the same** (docs/30): the app of the training asks for `letters`, the
 // band asks for `letters` and the file is `/data/handwrite/letters`. A name that is not one of the two is refused where it
 // enters, which is this door.
 const char* const kZoneNames[kZones] = {"letters", "symbols"};
 
-// The folder of the model: **el racó de l'app d'entrenament**, que és l'únic lloc on una app pot escriure, i el teclat hi llegeix
+// The folder of the model: **the corner of the training app**, which is the only place where an app can write, and the keyboard reads there
 // com a sistema (docs/70).
 const char kFolder[] = "/data/handwrite";
 
@@ -33,7 +33,7 @@ struct Zone {
 Zone g_zone[kZones];
 ink::Glyph g_glyph;
 
-// **El bloc de les mostres, demanat quan la primera lletra s'escriu** (docs/75): a model that nobody has trained costs nothing,
+// **The block of the samples, asked for when the first letter is written** (docs/75): a model that nobody has trained costs nothing,
 // and the ten kilobytes of a zone are in the extra memory so the loop's stack and the internal RAM do not pay for it.
 bool the_block(uint8_t zone) {
   if (zone >= kZones) return false;
@@ -54,7 +54,7 @@ bool the_block(uint8_t zone) {
   return true;
 }
 
-// **El camí d'una zona**, dit en un sol lloc: `/data/handwrite/letters` i prou.
+// **The path of a zone**, said in a single place: `/data/handwrite/letters` and that is it.
 void the_path(uint8_t zone, char* out, size_t cap) {
   snprintf(out, cap, "%s/%s", kFolder, zone_name(zone));
 }
@@ -78,15 +78,15 @@ const char* zone_name(uint8_t zone) { return (zone < kZones) ? kZoneNames[zone] 
 
 ink::Glyph& glyph() { return g_glyph; }
 
-// **El punter de la porta**: the interpreter wants a pointer and the service a reference, and the block is one and not two.
+// **The door's pointer**: the interpreter wants a pointer and the service a reference, and the block is one and not two.
 ink::Glyph* the_glyph() { return &g_glyph; }
 
 bool add(uint8_t zone, char text, const ink::Field& where) {
   if (zone >= kZones || text == '\0') return false;
   if (!the_block(zone)) return false;
-  // **El que hi ha al disc i el que hi ha a la memòria són el mateix model** (0.192.71): an `add` that did not read the file first
-  // would throw away what the person taught in an earlier session —the block starts empty— i la primera lletra d'una sessió
-  // esborraria les altres. Es llegeix una vegada i prou.
+  // **What is on the disk and what is in memory are the same model** (0.192.71): an `add` that did not read the file first
+  // would throw away what the person taught in an earlier session —the block starts empty— and the first letter of a session
+  // would erase the others. It is read once and that is it.
   if (!g_zone[zone].loaded) (void)load(zone);
   ink::Grid grid;
   if (!ink::raster(g_glyph, where, grid)) {
@@ -94,9 +94,9 @@ bool add(uint8_t zone, char text, const ink::Field& where) {
     return false;
   }
   Zone& one = g_zone[zone];
-  // **El log diu què s'ha après i què no** (0.192.74, l'amo: *«Al guardar les dades ho deixes clar al log i el resultat?»*): a
+  // **The log says what has been learned and what has not** (0.192.74, the owner: *«When saving the data do you make it clear in the log and the result?»*): a
   // person watching the console has to be able to tell a letter that went in from one the model already had, i el compte de la
-  // lletra i el del model sencer són el que diu si l'entrenament avança (docs/30, docs/90).
+  // letter and the one of the whole model are what says whether the training is moving forward (docs/30, docs/90).
   if (!one.model.add(grid, text)) {
     const char* why = !one.model.usable()          ? "the model has no block"
                       : (one.model.count >= one.model.capacity) ? "the model is full"
@@ -112,7 +112,7 @@ bool add(uint8_t zone, char text, const ink::Field& where) {
 ink::Answer guess(uint8_t zone, const ink::Field& where) {
   ink::Answer none;
   if (zone >= kZones) return none;
-  // **El model es llegeix la primera vegada que es pregunta** (docs/30): the band asks when it has to write, and what the app of
+  // **The model is read the first time it is asked for** (docs/30): the band asks when it has to write, and what the app of
   // the training has just saved is what it reads.
   if (!g_zone[zone].loaded) (void)load(zone);
   ink::Grid grid;
@@ -122,17 +122,17 @@ ink::Answer guess(uint8_t zone, const ink::Field& where) {
 
 uint16_t examples(uint8_t zone) { return (zone < kZones) ? g_zone[zone].model.count : 0; }
 
-// **El que s'ha après es compta al disc i no a la memòria d'aquest moment** (1.1.70): the block starts empty and the file is read
-// the first time a letter is written or asked, o sigui que una pàgina que només compta —la lliçó que diu «a: 2 de 3»— llegia un
-// model buit i deia zero per a cada lletra. Es llig ací, que és la porta que compta (docs/30, docs/70).
+// **What has been learned is counted on the disk and not in the memory of this moment** (1.1.70): the block starts empty and the file is read
+// the first time a letter is written or asked, so a page that only counts —the lesson that says «a: 2 of 3»— read an
+// empty model and said zero for every letter. It is read here, which is the door that counts (docs/30, docs/70).
 uint16_t examples_of(uint8_t zone, char text) {
   if (zone >= kZones) return 0;
   if (!g_zone[zone].loaded) (void)load(zone);
   return g_zone[zone].model.examples_of(text);
 }
 
-// **Llegir el model del disc**, una vegada per zona i sota demanda: the band asks the first time it has to write a character, i
-// el que l'app d'entrenament acaba de desar és el que es llegeix, perquè `save` en té prou de tornar-ho a demanar.
+// **Reading the model of the disk**, once per zone and on demand: the band asks the first time it has to write a character, i
+// what the training app has just saved is what is read, because `save` has enough with asking for it again.
 bool load(uint8_t zone) {
   if (zone >= kZones) return false;
   if (!the_block(zone)) return false;
@@ -141,13 +141,13 @@ bool load(uint8_t zone) {
   one.loaded = true;
   char path[48];
   the_path(zone, path, sizeof(path));
-  // **El fitxer cap en un bloc de la pila?** No: three kilobytes of a full model. It is asked from the extra memory and given
-  // back at the end of this function, que és el que `pal::Scratch` fa.
+  // **Does the file fit in a block of the stack?** No: three kilobytes of a full model. It is asked from the extra memory and given
+  // back at the end of this function, which is what `pal::Scratch` does.
   pal::Scratch room(ink::kHeaderBytes + static_cast<size_t>(kCapacity) * ink::kExampleBytes, pal::kMemoryOther);
   if (!room) return false;
   size_t len = 0;
   if (!vfs::read_file(path, static_cast<char*>(room.get()), ink::kHeaderBytes + static_cast<size_t>(kCapacity) * ink::kExampleBytes, len)) {
-    // **Un model que no hi és no és una fallada**: a person who has not trained anything yet has no file, and the band has to
+    // **A model that is not there is not a failure**: a person who has not trained anything yet has no file, and the band has to
     // say "no" and not shout (docs/30).
     hal::logf(pal::kLogInfo, "HAND", "there is no %s model yet: %s", zone_name(zone), path);
     return false;
@@ -162,14 +162,14 @@ bool load(uint8_t zone) {
 }
 
 // **Desar el model** (docs/70): the folder is the app's and the kernel makes it if it is not there —the app asked to save, i un
-// desament que falla perquè falta una carpeta és un desament que no diu per què—.
+// a save that fails because a folder is missing is a save that does not say why—.
 bool save(uint8_t zone) {
   if (zone >= kZones) return false;
   if (!the_block(zone)) return false;
   Zone& one = g_zone[zone];
-  // **Una zona que no s'ha llegit es llig abans d'escriure-la** (1.1.58): `save` escriu el model que hi ha a la RAM, i el d'una zona
-  // que encara no s'ha carregat és buit —no pas el del disc—: desar-la hi deixava una capçalera amb zero mostres, o sigui que una
-  // pàgina que desa les dues zones es menjava la que no havia tocat mai. El que es desa és el que hi ha, i si no hi ha res es llig
+  // **A zone that has not been read is read before writing it** (1.1.58): `save` writes the model that is in the RAM, and the one of a zone
+  // that has not been loaded yet is empty —not the one of the disk—: saving it left a header with zero samples, so a
+  // page that saves both zones ate the one it had never touched. What is saved is what is there, and if there is nothing it is read
   // primer (docs/30, docs/70).
   if (!one.loaded) (void)load(zone);
   char path[48];
@@ -194,7 +194,7 @@ bool save(uint8_t zone) {
   const int32_t put = storage->write(file, room.get(), static_cast<uint32_t>(wrote));
   storage->close(file);
   if (put != static_cast<int32_t>(wrote)) {
-    // **Un fitxer a mitges no és un model**: the bytes that did go in are a file the band would refuse; it is taken away so the
+    // **A half-written file is not a model**: the bytes that did go in are a file the band would refuse; it is taken away so the
     // next reading says "no model yet" and not "not a model of this grid" (docs/70).
     (void)storage->remove(rel);
     hal::logf(pal::kLogWarn, "HAND", "%s was left at %d of %u bytes: it is not a model", path, static_cast<int>(put),
@@ -211,8 +211,8 @@ uint16_t the_capacity() { return kCapacity; }
 
 uint16_t the_zone_height() { return kZoneHeight; }
 
-// **Esborrar les mostres d'un caràcter** (0.192.86): the only way a person has of taking back a sample that is wrong —and it has
-// to be written, or el fitxer el tornaria a portar al proper arrencament— (docs/30, docs/70).
+// **Erasing the samples of a character** (0.192.86): the only way a person has of taking back a sample that is wrong —and it has
+// to be written, or the file would bring it back at the next boot— (docs/30, docs/70).
 uint16_t forget_of(uint8_t zone, char text) {
   if (zone >= kZones || text == '\0') return 0;
   if (!the_block(zone)) return 0;
@@ -233,7 +233,7 @@ void forget(uint8_t zone) {
 }
 
 // **Quantes zones hi ha, per a la taula de `caps`**: the interpreter builds the list of names from this and asks for each one,
-// o sigui que el nom d'una zona no s'escriu mai dues vegades (docs/30).
+// so the name of a zone is never written twice (docs/30).
 uint8_t zones() { return kZones; }
 
 void install() {

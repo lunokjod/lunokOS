@@ -1,20 +1,20 @@
-// **On pot viure la pila d'una tasca** (0.200.35): aquesta placa té PSRAM i val la pena treure'n les piles de tasca —no són codi ni res
-// que un perifèric llegeixi per DMA—, però **no tots els xips ho permeten**.
+// **Where a task's stack can live** (0.200.35): this board has PSRAM and it is worth taking the task stacks out of it —they are not code nor anything
+// a peripheral reads by DMA—, but **not every chip allows it**.
 //
-// El que diu la IDF, al seu propi `Kconfig.spiram`:
+// What the IDF says, in its own `Kconfig.spiram`:
 //
-//   - a l'**ESP32-S3** (i S2) `CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` val **`y`** de sèrie: la memòria externa es pot donar a
+//   - on the **ESP32-S3** (and S2) `CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` is **`y`** by default: the external memory can be given to
 //     `xTaskCreateStatic`;
-//   - a l'**ESP32** val **`n`** de sèrie, i el text que ho explica és aquest: *«some bits of the ESP32 code environment cannot be recompiled
+//   - on the **ESP32** it is **`n`** by default, and the text that explains it is this: *«some bits of the ESP32 code environment cannot be recompiled
 //     with the cache workaround, normally tasks cannot be safely run with their stack residing in external memory»*.
 //
-// I `xTaskCreateStaticPinnedToCore` no ho ignora: comprova la pila amb `xPortcheckValidStackMem` i, si el símbol no hi és, exigeix que
-// sigui **interna** (`esp_ptr_internal`) o crida `abort()`. Demanar `MALLOC_CAP_SPIRAM` en una placa on no es pot és, doncs, una placa que
-// no arrenca: això és el que es va veure a la Paper —
+// And `xTaskCreateStaticPinnedToCore` does not ignore it: it checks the stack with `xPortcheckValidStackMem` and, if the symbol is not there, it demands it
+// be **internal** (`esp_ptr_internal`) or it calls `abort()`. Asking for `MALLOC_CAP_SPIRAM` on a board where it cannot be is, then, a board that
+// does not boot: that is what was seen on the Paper —
 //
 //     assert failed: xTaskCreateStaticPinnedToCore tasks.c:755 (xPortcheckValidStackMem(puxStackBuffer))
 //
-// amb `pal_tx` a la traça, que és la primera tasca que aquesta casa demana (docs/50, docs/75).
+// with `pal_tx` in the trace, which is the first task this house asks for (docs/50, docs/75).
 #ifndef LUNOK_ESP32_STACK_H
 #define LUNOK_ESP32_STACK_H
 
@@ -22,8 +22,8 @@
 
 namespace hal {
 
-// True when this build's chip lets a task run from the extra memory. **Es pregunta amb el mateix símbol que mira la IDF** i no amb el nom
-// del xip, perquè el que mana és la configuració del build i no la família del processador (docs/45, docs/50).
+// True when this build's chip lets a task run from the extra memory. **It is asked with the same symbol the IDF looks at** and not with the name
+// of the chip, because what rules is the build's configuration and not the processor's family (docs/45, docs/50).
 constexpr bool the_stack_can_be_in_the_extra() {
 #if defined(CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY)
   return true;

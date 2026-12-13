@@ -1,7 +1,7 @@
 // Board: the M5 Paper v1.0 and v1.1 (ESP32-D0WDQ6-V3, 16 MB of flash, 8 MB of
 // PSRAM, a 4.7" e-ink panel of 960 by 540 with an IT8951E controller, GT911 touch,
 // BM8563 clock, SHT30 sensor, FM24C02 EEPROM, microSD and a 1150 mAh battery).
-// See docs/50-hal-i-plaques.md for the sheet and for what is deliberately absent.
+// See docs/50-hal-and-boards.md for the sheet and for what is deliberately absent.
 //
 // What belongs to the chip is not written here: the filesystem, the key-value store,
 // the clock, the sleep and the radio are the ESP32's, and the reader for the pins the
@@ -113,7 +113,7 @@ void hold_power() {
 // hands says the three keys are on the right of the portrait page, not on the left, and that is what
 // `Face::kRight` says. It used to say `kLeft`, which put the emulator's buttons on the wrong side of the
 // page (docs/50, docs/85).
-// **La tecla del dial que també és el botó d'encesa** (0.189.24): the centre key closes GPIO38 to ground, and that is the one
+// **The key of the dial that is also the power button** (0.189.24): the centre key closes GPIO38 to ground, and that is the one
 // a person presses to start the board and the one this file arms as the wake of a deep sleep that the cable is holding up
 // (docs/50).
 const int kPowerKeyPin = 38;
@@ -156,7 +156,7 @@ void deselect_panel() {
 // why the two devices share one bus and the panel will join this host (docs/50). 10 MHz
 // and not the 20 MHz default: the wires are shared, nothing here is measured yet, and a
 // card driven too fast is a card that mounts and then times out.
-// **La targeta del Paper no comparteix el bus amb cap xip que calgui callar**: el panell d'aquesta placa hi és, però el seu CS
+// **The card of the Paper does not share the bus with any chip that has to be silenced**: the panel of this board is there, but its CS
 // el governa el driver de l'IT8951 i no queda flotant (0.190.83, docs/50).
 const SdPins kSdPins = {4, 14, 12, 13, SPI2_HOST, 10000, nullptr, nullptr, 0};
 
@@ -164,12 +164,12 @@ const SdPins kSdPins = {4, 14, 12, 13, SPI2_HOST, 10000, nullptr, nullptr, 0};
 // hang on these two wires, so a driver of any of them asks for the one bus (docs/50).
 const int kI2cSdaPin = 21;
 const int kI2cSclPin = 22;
-// **La línia per la qual el GT911 diu que té un frame** (0.188.0): GPIO36, la mateixa que el xip mira en sortir del reset per
-// triar la seva adreça —i que en aquesta placa no es pot conduir, perquè és d'entrada: el que sí que es pot és escoltar-la—.
-// És el número que fa servir el codi del fabricant (`M5EPD.cpp`, `TP.begin(21, 22, 36)`) i el que aquesta `hal` li passa al
-// driver perquè no pregunti el registre d'estat a cada torn (docs/50, docs/95).
+// **The line through which the GT911 says it has a frame** (0.188.0): GPIO36, the same one the chip looks at on coming out of the reset to
+// choose its address —and which on this board cannot be driven, because it is an input: what can be done is to listen to it—.
+// It is the number the manufacturer's code uses (`M5EPD.cpp`, `TP.begin(21, 22, 36)`) and the one this `hal` passes to the
+// driver so that it does not ask the state register on every turn (docs/50, docs/95).
 const int kTouchIntPin = 36;
-// **Quant es pot esperar que el GT911 deixi anar la línia** (M5Unified #91): a frame that nobody has taken is flushed in one
+// **How long it can be waited for the GT911 to let the line go** (M5Unified #91): a frame that nobody has taken is flushed in one
 // scan —fifty milliseconds—, and a finger that is really there keeps it low; a sleep asked for by a person does not wait for
 // ever on a hand that is using the board (docs/50).
 const uint32_t kTouchReleaseMostMs = 1000;
@@ -210,16 +210,16 @@ IClock* paper_clock() {
 // says nothing, and docs/30 says so instead of letting an app read it as "on the battery".
 class PaperPower : public Esp32Power {
  public:
-  // **La tecla PWR del dial, que és el GPIO38, va amb tots els sons d'aquesta placa** (0.190.11, l'amo: *«posa el deep sleep amb
-  // alarma… Molt bé, però has tret l'int dels botons físics!!! Vull ambdues opcions»*). Aquest objecte naixia amb `-1` des de la
-  // 0.7.0, o sigui que el camí del son profund **amb hora** armava el temporitzador i el rellotge i la tecla no la tocava ningú:
-  // amb el cable al slot (on la placa no es pot apagar, docs/50) la placa només tornava per l'hora. `Esp32Power::sleep` ja fa
-  // les dues coses quan sap quina tecla és —`ext0` sobre el pin i el temporitzador—, i amb això el son de la placa torna a tenir
-  // les dues portes: **l'hora que li van demanar i la tecla d'una persona**. Amb la bateria el corrent se'n va abans i l'arma
-  // d'`ext0` no vol dir res; la tecla PWR és la del xip de potència i la placa torna com ha tornat sempre (docs/50, docs/60).
-  // **I la línia del tàctil com a porta de la becaina** (0.190.63): `kTouchIntPin` cau mentre un dit és al vidre i puja quan el
-  // marc s'ha pres, o sigui que és exactament el flanc que un son lleuger necessita; no és una porta del son profund perquè aquell
-  // vol un nivell i aquesta línia va a polsos (docs/50).
+  // **The PWR key of the dial, which is GPIO38, goes with all the sleeps of this board** (0.190.11, the owner: *«put the deep sleep with
+  // alarm… Very well, but you have taken the int of the physical buttons away!!! I want both options»*). This object was born with `-1` from
+  // 0.7.0, so the path of the deep sleep **with a time** armed the timer and the clock and nobody touched the key:
+  // with the cable in the slot (where the board cannot be switched off, docs/50) the board only came back for the time. `Esp32Power::sleep` already does
+  // both things when it knows which key it is —`ext0` on the pin and the timer—, and with that the sleep of the board has again
+  // the two doors: **the time that was asked of it and the key of a person**. With the battery the current goes first and the arming
+  // of `ext0` means nothing; the PWR key is the one of the power chip and the board comes back as it has always come back (docs/50, docs/60).
+  // **And the line of the touch as a door of the nap** (0.190.63): `kTouchIntPin` falls while a finger is on the screen and rises when the
+  // frame has been taken, so it is exactly the edge a light sleep needs; it is not a door of the deep sleep because that one
+  // wants a level and this line goes in pulses (docs/50).
   PaperPower() : Esp32Power(kPowerKeyPin, -1, kTouchIntPin) {}
 
   bool battery(int& mv, int& pct, bool& charging) override {
@@ -281,34 +281,34 @@ class PaperPower : public Esp32Power {
   // and the library's own timed `shutdown(seconds)` clears the alarm first as well.
   //
   // This does not return. The `false` is for the compiler and never reaches the glass.
-  // **Aquesta placa té el corrent a la mà** (0.189.18): the hold of the supply is the SY7088 and the pins below, so the
+  // **This board has the current in its hand** (0.189.18): the hold of the supply is the SY7088 and the pins below, so the
   // shutdown can spend the margin of a card's rest knowing that the current is really going to be cut (docs/50, docs/75).
   bool can_power_off() const override { return true; }
   bool can_sleep_with_the_keys() const override { return true; }
 
-  // **La baixada del Paper, i n'hi ha una de sola** (0.190.15, l'amo: *«el codi d'apagada per deepsleep ha de ser el mateix a tot arreu,
-  // tant si salta per timeout d'inactivitat com si l'usuari l'activa manualment… Recoerda que vull despertar per botons físics i per
-  // alarma»*). Hi havia **tres** camins per baixar en aquesta placa i no feien el mateix: la política amb una alarma baixava el corrent
-  // (`kMainPowerPin` avall, el xip del rellotge armat) però **no reposava el vidre ni baixava els rails del panell i de l'extensió**; la
-  // política sense alarma i el botó de la lluna del panell anaven per `sleep_with_the_keys`, que reposava el vidre i baixava els rails
-  // però **desarmava el rellotge** —o sigui que una son demanada per una persona s'enduia les alarmes i la placa només tornava amb el dit—;
-  // i el cas del cable, on la placa no es pot apagar, queia al xip i prou.
+  // **The way down of the Paper, and there is only one** (0.190.15, the owner: *«the shutdown code for deepsleep has to be the same everywhere,
+  // whether it fires by inactivity timeout or the user activates it by hand… Remember that I want to wake up by physical buttons and by
+  // alarm»*). There were **three** paths to go down on this board and they did not do the same: the policy with an alarm took the current down
+  // (`kMainPowerPin` down, the clock chip armed) but **did not rest the screen nor take down the rails of the panel and of the extension**; the
+  // policy without an alarm and the moon button of the panel went through `sleep_with_the_keys`, which rested the screen and took the rails down
+  // but **disarmed the clock** —so a sleep asked for by a person took the alarms away with it and the board only came back with the finger—;
+  // and the case of the cable, where the board cannot be switched off, fell to the chip and that is it.
   //
-  // Ara tot passa per aquí i el que canvia entre un cas i l'altre és **l'hora, no el camí**: qui demana la baixada diu quan vol tornar
-  // (la propera alarma, o zero) i la placa arma **les tres portes que té**:
-  //  - **la tecla del dial, GPIO38**: `esp_sleep_enable_ext1_wakeup` prendria diversos pins però els seus dos modes són **tots baixos**
-  //    —que demanaria els tres alhora— o **qualsevol alt** —que és el que fa la línia quan ningú la prem, perquè la placa la puja—, o
-  //    sigui que un despert de «qualsevol dels tres, premut» no és cap dels seus dos (docs/50). `ext0` és un nivell en un pin del domini
-  //    RTC i GPIO38 és aquest pin: és la tecla que la pròpia placa fa servir per engegar-se;
-  //  - **el corrent que se'n va**, quan hi ha una hora: el xip del rellotge es queda armat i el seu `INT` —que va al circuit
-  //    d'alimentació— torna a engegar la placa. Amb el cable al slot la placa no es pot apagar (ho diu el fabricant), o sigui que es torna
-  //    a aguantar el corrent, es desarma el rellotge —una alarma que saltaria amb la placa desperta no vol dir res— i el que la torna és el
+  // Now everything goes through here and what changes between one case and the other is **the time, not the path**: whoever asks for the way down says when it wants to come back
+  // (the next alarm, or zero) and the board arms **the three doors it has**:
+  //  - **the key of the dial, GPIO38**: `esp_sleep_enable_ext1_wakeup` would take several pins but its two modes are **all low**
+  //    —which would ask for the three at once— or **any high** —which is what the line does when nobody presses it, because the board pulls it up—, so
+  //    a waking of «any of the three, pressed» is neither of its two (docs/50). `ext0` is a level on a pin of the RTC
+  //    domain and GPIO38 is that pin: it is the key the board itself uses to switch itself on;
+  //  - **the current going away**, when there is a time: the chip of the clock stays armed and its `INT` —which goes to the supply
+  //    circuit— switches the board on again. With the cable in the slot the board cannot be switched off (the manufacturer says so), so the current is
+  //    held again, the clock is disarmed —an alarm that would fire with the board awake means nothing— and what brings it back is the
   //    temporitzador del xip;
-  //  - **el temporitzador del xip**, quan hi ha una hora, que és el que la torna a l'hora dita amb el corrent aguantat.
+  //  - **the timer of the chip**, when there is a time, which is what brings it back at the hour said with the current held.
   //
-  // I el que fa tota baixada d'aquesta placa sigui quina sigui l'hora: el vidre reposa, els rails del panell i de l'extensió baixen, el
-  // corrent es queda aguantat (`kMainPowerPin` alt) perquè una tecla pugui despertar un xip que si no seria mort, i la línia del registre
-  // és la mateixa (docs/50, docs/60).
+  // And what every way down of this board does whatever the time is: the screen rests, the rails of the panel and of the extension go down, the
+  // current stays held (`kMainPowerPin` high) so that a key can wake a chip that would otherwise be dead, and the line of the log
+  // is the same (docs/50, docs/60).
   bool sleep(SleepMode mode, int64_t at_epoch_ms, bool keep_the_panel = false) override {
     if (mode != SleepMode::kDeep) return Esp32Power::sleep(mode, at_epoch_ms, keep_the_panel);
     const bool has_an_hour = at_epoch_ms > 0;
@@ -323,10 +323,10 @@ class PaperPower : public Esp32Power {
       }
     }
     Bm8563* chip = paper_chip();
-    // **I el dit, si és una porta, mana sobre el corrent** (0.190.16): to hear a finger the touch controller has to stay powered, so the
+    // **And the finger, if it is a door, rules over the current** (0.190.16): to hear a finger the touch controller has to stay powered, so the
     // rail of the panel is kept and the board does not cut its own current —the way down is the one that keeps the supply, like the key
-    // sleep—. El xip del rellotge es desarma com al cas del cable: una alarma que saltaria amb la placa encesa i amb el panell despert
-    // no vol dir res, i qui la torna a l'hora és el temporitzador del xip (docs/50, docs/60).
+    // sleep—. The clock chip is disarmed as in the case of the cable: an alarm that would fire with the board on and with the panel awake
+    // means nothing, and what brings it back at the time is the timer of the chip (docs/50, docs/60).
     const bool the_finger_is_a_door = wake_on_touch_;
     if (the_finger_is_a_door && chip != nullptr) chip->disarm();
     if (!the_finger_is_a_door && chip != nullptr) {
@@ -349,23 +349,23 @@ class PaperPower : public Esp32Power {
     fflush(stdout);
     vTaskDelay(pdMS_TO_TICKS(100));
     if (glass_ != nullptr) glass_->rest();
-    // **El rail del panell és el del tàctil** (0.190.16): with the finger as a door it is not cut, because the GT911 lives on it and a
+    // **The rail of the panel is the one of the touch** (0.190.16): with the finger as a door it is not cut, because the GT911 lives on it and a
     // controller with no current is a glass that cannot hear anybody. It is the current this option costs, and the reason it is off.
     //
-    // **I una baixada que no ha tocat el vidre tampoc no el baixa** (0.190.19, l'amo: *«No baixis els rails, així no es veuen canvis ni es
-    // gasta energia»*): the controller keeps its state and the image it is showing, o sigui que el despert següent no ha de reinicialitzar
+    // **And a way down that has not touched the screen does not take it down either** (0.190.19, the owner: *«Do not take the rails down, that way no changes are seen nor is
+    // energy spent»*): the controller keeps its state and the image it is showing, so the next waking does not have to reinitialise
     // ni repintar res (docs/50, docs/60).
     if (!the_finger_is_a_door && !keep_the_panel) turn_supply_off(kPanelPowerPin);
     turn_supply_off(kExtPowerPin);
     // **El corrent no es toca**: kMainPowerPin stays high, and that is the difference between this sleep and being off when the chip
     // kept the hour (`power_off` is the one that lets it go).
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
-    // **Les dues portes de sempre**: the key of the dial, always, and the chip's timer when there is an hour.
+    // **The two doors of always**: the key of the dial, always, and the chip's timer when there is a time.
     esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(kPowerKeyPin), 0);
     if (has_an_hour) esp32_arm_timer_wake(at_epoch_ms);
     // **I la tercera, el dit** (0.190.16): the GT911 pulls its line **low** when a scan has a frame and lets it go between frames —the
-    // board pulls it up—, o sigui que la condició és «GPIO36 baix». `ext1` d'un ESP32 només sap «tots baixos» o «qualsevol alt»; amb un
-    // sol pin, «tots baixos» **és** «aquest baix», que és exactament el que el xip del tàctil fa (docs/50, docs/95).
+    // board pulls it up—, so the condition is «GPIO36 low». `ext1` of an ESP32 only knows «all low» or «any high»; with a
+    // single pin, «all low» **is** «this one low», which is exactly what the chip of the touch does (docs/50, docs/95).
     //
     // **I no s'arma fins que la línia s'ha deixat anar** (M5Unified #91, 19/11): the GT911 holds INT low while it has a frame
     // nobody has taken —and it pulses it again while the host does not read—, and it also holds it low in standby; a sleep armed
@@ -387,7 +387,7 @@ class PaperPower : public Esp32Power {
         why_not = "the chip did not take the line";
       }
       if (why_not != nullptr) {
-        // **Una porta que no s'ha armat no ha de costar corrent**: the panel's rail was kept for the finger (0.190.16), and a
+        // **A door that has not been armed must not cost current**: the panel's rail was kept for the finger (0.190.16), and a
         // controller that cannot wake the board is current nobody asked for —except on a wake for an alarm, where the rail
         // is kept for the image and not for the finger (0.190.19)—. The line and the arming are said, because a door that
         // nobody armed and the log keeps quiet is a person waiting for a finger that will wake nothing (docs/50).
@@ -404,7 +404,7 @@ class PaperPower : public Esp32Power {
     // finished. This board has no panel painting to wait for, and the number is still theirs.
     fflush(stdout);
     vTaskDelay(pdMS_TO_TICKS(600));
-    // **El panell reposa abans que el seu rail baixi** (0.183.0): the maker's `Shutdown()` starts with `M5.EPD.Sleep()`,
+    // **The panel rests before its rail goes down** (0.183.0): the maker's `Shutdown()` starts with `M5.EPD.Sleep()`,
     // which is `IT8951_TCON_SLEEP` written to the controller, and this file went straight from the wait to the rails. A
     // controller left awake on a supply that is going away is a controller asking for what it no longer has; the image on
     // the glass stays, because it is pigment and not memory (docs/50).
@@ -412,8 +412,8 @@ class PaperPower : public Esp32Power {
     turn_supply_off(kPanelPowerPin);
     turn_supply_off(kExtPowerPin);
     gpio_set_level(static_cast<gpio_num_t>(kMainPowerPin), 0);
-    // **I el que queda és el son, amb la tecla PWR per tornar** (0.189.24, l'amo: *«…deixant els botons físics actius per
-    // despertar l'esp32»*): with the cable in the board **cannot switch itself off** —the maker says so and the hold going low
+    // **And what is left is the sleep, with the PWR key to come back** (0.189.24, the owner: *«…leaving the physical buttons active to
+    // wake the esp32»*): with the cable in the board **cannot switch itself off** —the maker says so and the hold going low
     // is not enough— so the deep sleep below is what stops it, and a sleep with every wake source disabled is a board only a
     // reset brings back. GPIO38 is a pin of the RTC domain, which is what `ext0` asks for, and the key closes it to ground, so
     // a person who presses PWR for the second the board has always asked for gets it back. On the battery the power is gone
@@ -428,10 +428,10 @@ class PaperPower : public Esp32Power {
   // the two ways this board comes back (docs/50).
   const char* wakes() override { return "timer, clock, button"; }
 
-  // **El dit com a porta** (0.190.16): the GT911 is powered from the panel's rail and it scans by itself, o sigui que el que cal per
-  // despertar-se amb un dit és **deixar aquell rail ences** i escoltar la seva línia mentre el xip dorm. És un ajust i no el de sèrie
-  // perquè tot això és corrent: el panell i el controlador del tàctil encesos tota la son (docs/50, docs/60). **El commutador el guarda
-  // la classe base** (0.190.17): aquí només es diu que aquesta placa sí que hi sent.
+  // **The finger as a door** (0.190.16): the GT911 is powered from the panel's rail and it scans by itself, so what is needed to
+  // wake with a finger is **to leave that rail on** and listen to its line while the chip sleeps. It is a setting and not the standard one
+  // because all of this is current: the panel and the touch controller on for the whole sleep (docs/50, docs/60). **The switch is kept by
+  // the base class** (0.190.17): here it is only said that this board does hear it.
   bool can_wake_on_touch() const override { return true; }
 
  private:
@@ -445,16 +445,16 @@ class PaperPlatform : public IPlatform {
   const char* family() const override { return board::family(); }
   bool emulator() const override { return board::emulator(); }
 
-  // **El corrent d'aquesta placa s'aguanta el primer, i no quan algú pregunta què sap fer** (0.189.24): the SY7088 keeps the
+  // **The current of this board is held first, and not when somebody asks what it knows how to do** (0.189.24): the SY7088 keeps the
   // board alive while the pin is high and gives up about a second after the key is pressed. This used to happen inside
   // `caps()`, which the boot asks for **after** the splash —a `gc16` of the whole panel—, so on the battery the board switched
   // itself off half way through its own boot and only a cable could start it; the maker's own `M5EPD::begin()` enables the
   // main power as its very first instruction (docs/50, docs/75).
   void hold_the_power() override { hold_power(); }
 
-  // **Per què s'ha reiniciat el xip** (0.190.68, l'amo: *«recorda que l'esp32 te estats al arrencar, així el firmware sabrà si ha
-  // despertat normal o d'un deep sleep»*): ho respon el maquinari i no una marca desada, que és el que fa que una arrencada es
-  // pugui dir encara que la NVS s'hagi perdut (docs/50, docs/60).
+  // **Why the chip has restarted** (0.190.68, the owner: *«remember that the esp32 has states at start, so the firmware will know if it has
+  // woken normally or from a deep sleep»*): it is the hardware that answers it and not a saved mark, which is what makes a start
+  // sayable even if the NVS has been lost (docs/50, docs/60).
   ResetCause reset_cause() const override { return esp32_reset_cause(); }
 
   // Built on first use and never in the constructor: this object is constructed
@@ -470,8 +470,8 @@ class PaperPlatform : public IPlatform {
       // the driver has added the panel as an SPI device (its CS is 15) takes the pad away from the
       // controller —from that moment the panel is never selected again, its reads come back `ffff`
       // and every paint is accepted and shown nowhere. The boot asks `caps()` right after the splash,
-      // which is why the logo of the boot was the last page this board ever drew (*«les apps
-      // s'executen però no mostren res»*, measured on the board, 7/11) (docs/50, docs/95).
+      // which is why the logo of the boot was the last page this board ever drew (*«the apps
+      // run but show nothing»*, measured on the board, 7/11) (docs/50, docs/95).
       if (!panel_joined_) deselect_panel();
       // Everything the chip gives —the radio with its provisioning and a page
       // included— and then only what this board has of its own (docs/50).
@@ -520,7 +520,7 @@ class PaperPlatform : public IPlatform {
   // the other stays as the honest answer to "what does the datasheet say" (docs/50).
   ExtraMemory extra_memory() const override {
     ExtraMemory out;
-    // **La mida del xip i la que s'adreça no són la mateixa** (0.190.173): `esp_psram_get_size()` answers the eight
+    // **The size of the chip and the one that is addressed are not the same** (0.190.173): `esp_psram_get_size()` answers the eight
     // megabytes the chip carries and the heap answers the four that fit in the window; the two were the same number
     // since 0.190.166, when the Arduino header went away and the heap was asked instead, and `mem` said 4096 where the
     // datasheet says 8192 (docs/50, docs/75).
@@ -528,7 +528,7 @@ class PaperPlatform : public IPlatform {
     out.total_bytes = static_cast<uint32_t>(heap_caps_get_total_size(MALLOC_CAP_SPIRAM));
     out.free_bytes = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     if (out.chip_bytes == 0) out.chip_bytes = out.total_bytes;
-    // **Els altres quatre megabytes, darrere el banc de commutació** (0.190.173): they cannot be handed
+    // **The other four megabytes, behind the switching bank** (0.190.173): they cannot be handed
     // out as a pointer —the chip moves them— so they are counted apart, and `mem` says both numbers
     // (docs/50, docs/75).
     const ExtraMemory bank = esp32_extra_memory();
@@ -540,7 +540,7 @@ class PaperPlatform : public IPlatform {
 
   bool extra_memory_round_trip(uint32_t bytes) override { return esp32_extra_memory_round_trip(bytes); }
 
-  // **I les sessions hi poden viure** (0.190.174): the caches of the apps are the memory that is read and written in pieces,
+  // **And the sessions can live there** (0.190.174): the caches of the apps are the memory that is read and written in pieces,
   // which is the one shape this memory has (docs/50, docs/75).
   IBankedMemory* open_banked_memory(uint32_t bytes) override { return esp32_open_banked_memory(bytes); }
   void close_banked_memory(IBankedMemory* block) override { esp32_close_banked_memory(block); }
@@ -573,7 +573,7 @@ class PaperPlatform : public IPlatform {
   // The same radio the ATOM has, because it is the chip's and not the board's: what is
   // missing here is trying it on this hardware, not the code (docs/90).
   INet* net() override { return esp32_net(); }
-  // **I la ràdio que no és una xarxa** (0.190.179): the Bluetooth keyboard, which is an object that says it cannot on a
+  // **And the radio that is not a network** (0.190.179): the Bluetooth keyboard, which is an object that says it cannot on a
   // band whose build has no radio in it (docs/50).
   IBluetooth* bluetooth() override { return esp32_bluetooth(); }
   IPower* power() override { return &power_; }
@@ -600,7 +600,7 @@ ITouch* touch() const override { return esp32_gt911(esp32_i2c(kI2cSdaPin, kI2cSc
     // deselect of the boot (`capabilities`) must not take it back, or the panel stops being selected
     // for the rest of the session (see there).
     panel_joined_ = glass != nullptr;
-    // **I el power sap on és el vidre** (0.183.0): the way down puts the panel to sleep before the rails go, which is the
+    // **And the power knows where the screen is** (0.183.0): the way down puts the panel to sleep before the rails go, which is the
     // maker's own order (docs/50).
     power_.keep_glass(glass);
     return glass;
@@ -617,9 +617,9 @@ ITouch* touch() const override { return esp32_gt911(esp32_i2c(kI2cSdaPin, kI2cSc
   PaperPower power_;
   // The dial is this board's; the reading of its three pins is not (docs/50).
   GpioKeys keys_{kKeys, sizeof(kKeys) / sizeof(kKeys[0])};
-  // **L'anunci d'aquesta placa a la xarxa** (1.1.9, l'amo: *«MDNS PER TOTES LES PLAQUES QUE TINGUIN WIFI»*): la classe és la
-  // mateixa a totes les bandes d'ESP32 i el que decideix si hi és és `LUNOK_MDNS` i el capçol del component; una placa que no el
-  // declari rep `nullptr` i el nucli no ofereix la taula `mdns` a cap app (docs/30, docs/47, docs/50).
+  // **The announcement of this board on the network** (1.1.9, the owner: *«MDNS FOR ALL THE BOARDS THAT HAVE WIFI»*): the class is the
+  // same on all the bands of ESP32 and what decides whether it is there is `LUNOK_MDNS` and the header of the component; a board that does not
+  // declare it receives `nullptr` and the kernel does not offer the `mdns` table to any app (docs/30, docs/47, docs/50).
   IMdns* mdns() override { return esp32_mdns(); }
 };
 

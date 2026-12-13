@@ -1,6 +1,6 @@
-// **Una llum de fons, amb el PWM del xip** (0.190.99): GPIO11 de la T5 E-Paper S3 Pro va a l'`EN` de l'elevador PT4103B23F, i el full del
-// fabricant demana que el senyal de regulació no passi d'1 kHz. El perifèric és el `ledc`, que és el mateix que fa servir el nucli
-// d'Arduino per a `analogWrite` i que aquí es demana directament: el codi és el mateix als dos entorns (docs/50).
+// **A backlight, with the PWM of the chip** (0.190.99): GPIO11 of the T5 E-Paper S3 Pro goes to the `EN` of the PT4103B23F booster, and the sheet of the
+// manufacturer asks that the regulation signal does not go above 1 kHz. The peripheral is `ledc`, which is the same one the Arduino
+// kernel uses for `analogWrite` and which is asked for directly here: the code is the same in the two environments (docs/50).
 #include "esp32/backlight.h"
 
 #include <driver/ledc.h>
@@ -10,13 +10,13 @@
 namespace hal {
 namespace {
 
-// Un canal i prou: una placa té una llum de fons, i el canal és d'aquest fitxer perquè cap app no l'ha de triar (docs/50).
+// One channel and that is it: a board has one backlight, and the channel belongs to this file because no app has to choose it (docs/50).
 constexpr ledc_channel_t kChannel = LEDC_CHANNEL_0;
 constexpr ledc_timer_t kTimer = LEDC_TIMER_0;
 constexpr ledc_mode_t kMode = LEDC_LOW_SPEED_MODE;
 constexpr uint32_t kBits = 8;
 constexpr uint32_t kSteps = 1u << kBits;
-// La resolució és de vuit bits i el deure del `ledc` és sobre 2^8: el que una app demana (0–255) es converteix en un deure d'aquesta
+// The resolution is eight bits and the duty of the `ledc` is over 2^8: what an app asks for (0–255) is turned into a duty of that
 // escala i no en una segona corba (docs/50).
 constexpr uint32_t kDutyMax = kSteps - 1;
 
@@ -39,7 +39,7 @@ Backlight::Backlight(int pin, uint32_t hz) : pin_(pin), hz_(hz) {
   channel.speed_mode = kMode;
   channel.channel = kChannel;
   channel.timer_sel = kTimer;
-  channel.duty = 0;  // **neix apagada**: una llum que s'encén sola és corrent que ningú no ha demanat
+  channel.duty = 0;  // **it is born off**: a light that turns itself on is current that nobody asked for
   channel.hpoint = 0;
   channel.intr_type = LEDC_INTR_DISABLE;
   if (ledc_channel_config(&channel) != ESP_OK) {
@@ -50,7 +50,7 @@ Backlight::Backlight(int pin, uint32_t hz) : pin_(pin), hz_(hz) {
 }
 
 uint8_t Backlight::luminance_of(uint8_t r, uint8_t g, uint8_t b) {
-  // **El pes de l'ull** (Rec. 601): the three channels do not say the same thing about brightness, and a backlight is one number.
+  // **The weight of the eye** (Rec. 601): the three channels do not say the same thing about brightness, and a backlight is one number.
   const uint32_t luma = (static_cast<uint32_t>(r) * 299u + static_cast<uint32_t>(g) * 587u + static_cast<uint32_t>(b) * 114u) / 1000u;
   return static_cast<uint8_t>((luma > 255u) ? 255u : luma);
 }

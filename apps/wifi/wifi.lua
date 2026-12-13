@@ -1,26 +1,26 @@
 -- wifi: the networks this board knows and the ones around it — the app that manages the radio (0.200.56).
 --
--- **El commutador del capdamunt és el mateix pany que la clau del Wi-Fi del panell desplegable de la barra** (l'amo: *«L'on/off es
--- un candau per software, la radio sempre apagada i només s'obre quan es necessari. i aquest candau es el mateix que el del panell
--- desplegable superor de la barra»*). O sigui que aquesta pàgina **no inventa cap commutador**: crida `cfg.wifi(on)`, que és
--- `cfg::set_wifi_on`, el mateix que prem la clau de la targeta del sistema i el mateix que `cfg wifi on|off` al prompt. El que diu
--- aquest pany és «la ràdio pot treballar»: la ràdio no es queda encesa, s'aixeca per a la feina que la demana i es torna a tancar
--- tres segons després de l'última (docs/30, docs/75).
+-- **The switch at the top is the same lock as the Wi-Fi key of the drop-down panel of the bar** (the owner: *«On/off is
+-- a lock in software, the radio always off and it only opens when it is necessary. and this lock is the same as the one of the drop-down
+-- panel of the bar»*). Which means this page **invents no switch**: it calls `cfg.wifi(on)`, which is
+-- `cfg::set_wifi_on`, the same one the key of the card of the system presses and the same one `cfg wifi on|off` at the prompt. What
+-- this lock says is «the radio may work»: the radio does not stay on, it rises for the work that asks for it and it closes again
+-- three seconds after the last one (docs/30, docs/75).
 --
--- **Què fa la pàgina**:
---   · **les xarxes que la placa sap**, una fila per xarxa, amb la que va funcionar l'última marcada —`net.known()`—; una fila
---     s'obre amb el dit o amb el cercle i porta a la seva pàgina, que és on es pot unir o treure de la llista;
---   · **les que hi ha a prop**, amb `net.scan()`, i la fila d'una que no és a la llista porta a la pàgina d'escriure la clau;
---   · **una xarxa es pot treure** amb la paperera de la seva fila, i la paperera pregunta abans: una clau esborrada per un dit que
---     anava a una altra banda és una xarxa que s'ha de tornar a escriure (docs/30).
+-- **What the page does**:
+--   · **the networks the board knows**, one row per network, with the one that worked last marked —`net.known()`—; a row
+--     opens with the finger or with the ring and leads to its page, which is where it can be joined or taken out of the list;
+--   · **the ones that are near**, with `net.scan()`, and the row of one that is not in the list leads to the page to write the key;
+--   · **a network can be taken out** with the trash of its row, and the trash asks before: a key erased by a finger that
+--     was going somewhere else is a network that has to be written again (docs/30).
 --
--- **Per què és una app i no una fila de Settings**: el mateix raonament que el rellotge o les cares —una pàgina que creix tant que
--- ja no és una fila de res— i, sobretot, que **una llista de xarxes és una cosa que es mira dempeus i no un ajust** (docs/45).
+-- **Why it is an app and not a row of Settings**: the same reasoning as the clock or the faces —a page that grows so much that
+-- it is no longer a row of anything— and, above all, that **a list of networks is something looked at standing up and not a setting** (docs/45).
 
 local view = ui.caps()
 
--- **Els tamanys de la casa, en píxels de línia** (docs/45): the step of the face is asked once and every size is a number of
--- steps, o sigui que la pàgina es veu igual amb la cara del disc i amb la taula del flaix.
+-- **The sizes of the house, in pixels of line** (docs/45): the step of the face is asked once and every size is a number of
+-- steps, which means the page looks the same with the face of the disk and with the table of the flash.
 local function scale_for(line_px)
   local step = ui.line_height(1)
   if step <= 0 then step = 1 end
@@ -34,10 +34,10 @@ end
 
 local kSmall = scale_for(30)
 local kBody = scale_for(40)
--- **Una llista no es llegeix com un paràgraf** (1.0.4): a row of names is the size the house gives a list —`scale_for(33)`, the
--- same one the About and the App info use— i no el cos de llegir. Amb el cos, un nom de xarxa de trenta-dos caràcters no hi cabia
--- i la fila era tan alta que la llista ensenyava quatre noms on n'hi caben deu (l'amo: *«el text es massa gran per el tamany de
--- les cel.les»*, docs/30, docs/45).
+-- **A list is not read as a paragraph** (1.0.4): a row of names is the size the house gives a list —`scale_for(33)`, the
+-- same one the About and the App info use— and not the body of reading. With the body, a network name of thirty-two characters did not fit
+-- and the row was so tall that the list showed four names where ten fit (the owner: *«the text is too big for the size of
+-- the cells»*, docs/30, docs/45).
 local kList = scale_for(33)
 
 local function line(scale)
@@ -56,13 +56,13 @@ local saved = {}      -- `net.known()`: {ssid, pass, last}
 local found = {}      -- the last scan: {ssid, rssi}
 local mode = 'saved'  -- 'saved' or 'found': which of the two lists is on the glass
 local hint = ''       -- the line under the lock, which is what just happened
-local hint_label = nil -- **la línia on es diu, sempre a la pàgina** (0.200.59), perquè una exploració de vint segons ho pugui dir
+local hint_label = nil -- **the line where it is said, always on the page** (0.200.59), so that a scan of twenty seconds can say it
 local screen = nil    -- the control of the page that is up
 local card = nil      -- the question of an erase, when there is one
 local pending = nil   -- what a card's answer asked for, done in the next turn (docs/30)
 local kb = nil        -- the band of the system, asked once
 
--- **El que s'està escrivint per unir-se a una xarxa** (the join screen): the name and the key are in the RAM of this run and
+-- **What is being written to join a network** (the join screen): the name and the key are in the RAM of this run and
 -- **not** in the session block: the shape of a page is one thing and the key of a network is a secret that does not go to the
 -- card (docs/30, docs/70).
 local joining = nil
@@ -73,18 +73,18 @@ local type_focus = 'ssid'
 
 -- ============================================================== the shape of the view (`state`, docs/30)
 
--- **LA FILA QUE MIRAVA, LA PÀGINA DE LA LLISTA I QUINA LLISTA ERA AL VIDRE TORNEN COM LES VA DEIXAR LA PERSONA** (la norma de la
--- sessió `state` de docs/30 i docs/45 §5 bis): the row with the ring (`focus`, **pel nom de la xarxa** i no pel número de fila, que
--- es mou quan una xarxa entra o surt de la llista), the page of the list (`page`, que el control acota a les que hi ha avui) i
--- quina de les dues llistes era al vidre (`mode`). Les xarxes no hi són: són de la placa, i una
--- pàgina que les recordés en tindria una segona veritat (docs/30). **La clau que s'està escrivint tampoc no hi és**: a secret does
+-- **THE ROW I WAS LOOKING AT, THE PAGE OF THE LIST AND WHICH LIST WAS ON THE GLASS COME BACK AS THE PERSON LEFT THEM** (the rule of the
+-- `state` session of docs/30 and docs/45 §5 bis): the row with the ring (`focus`, **by the name of the network** and not by the row number, which
+-- moves when a network enters or leaves the list), the page of the list (`page`, which the control clamps to the ones there are today) and
+-- which of the two lists was on the glass (`mode`). The networks are not there: they are of the board, and a
+-- page that remembered them would have a second truth (docs/30). **The key that is being written is not there either**: a secret does
 -- not go into a block the kernel writes to the card (docs/30, docs/70).
 local kStateBytes = 1024
 local kLayout = 'v2'
 local state_block = nil
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): it is the first thing the allocator gives back when
+  -- **A block the system has taken cannot be used** (0.192.55): it is the first thing the allocator gives back when
   -- the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends the app.
   if state_block ~= nil and not state_block:alive() then state_block = nil end
   if state_block == nil then
@@ -147,9 +147,9 @@ local function the_keyboard()
   return kb
 end
 
--- **El que ha passat, dit a la pàgina i al registre**: a page that only says it on the console says it to nobody, and a line of
+-- **What has happened, said on the page and in the log**: a page that only says it on the console says it to nobody, and a line of
 -- the log is what a person reading a bug report has (docs/30, docs/75).
--- **I el que es diu arriba al vidre abans de l'espera** (0.200.59): the line used to be built only by `build_list`, so a `say` just
+-- **And what is said reaches the glass before the wait** (0.200.59): the line used to be built only by `build_list`, so a `say` just
 -- before a scan of twenty seconds —or a join of twenty— was a message nobody saw while the page stood still. The label is on every
 -- page and this writes into it, and the caller's `ui.present()` is what paints it (docs/30, docs/90).
 local function say(text)
@@ -167,8 +167,8 @@ local function give_back()
     screen:release()
     screen = nil
   end
-  -- **Una etiqueta alliberada no es toca** (0.200.59): the page that held it is gone, o sigui que la línia es torna a demanar a
-  -- `build_list` i fins llavors un `say` només va al registre (docs/30, docs/90).
+  -- **A label that has been released is not touched** (0.200.59): the page that held it is gone, which means the line is asked again from
+  -- `build_list` and until then a `say` only goes to the log (docs/30, docs/90).
   hint_label = nil
 end
 
@@ -180,8 +180,8 @@ local function close_card()
   if screen ~= nil then ui.focus(screen) end
 end
 
--- **Una clau no es veu fins que la persona la vol veure**: `net.known()` la porta —és el que la comanda `wifi` ja ensenya— i
--- la pàgina la tapa, que és el que fa que una pàgina que s'ensenya a algú altre no ensenyi les claus de casa (docs/30, docs/50).
+-- **A key is not seen until the person wants to see it**: `net.known()` carries it —it is what the `wifi` command already shows— and
+-- the page covers it, which is what makes a page shown to somebody else not show the keys of the house (docs/30, docs/50).
 local function a_key(pass)
   if pass == nil or pass == '' then return 'open: no key' end
   return string.format('a key of %d letters', #pass)
@@ -215,13 +215,13 @@ local function make_label(width, text, scale, align, valign)
   return label
 end
 
--- **Un botó de la casa**: paper, cap vora, la paraula del botó i el dit o el cercle que el prem (docs/30, docs/45).
+-- **A button of the house**: paper, no edge, the word of the button and the finger or the ring that presses it (docs/30, docs/45).
 --
--- **La paraula la pinta el botó i no una etiqueta filla** (0.200.59): a `ui.button` li toca el seu mot —`title`— i el dibuixa
--- ell mateix amb la tinta que li correspon a cada estat, paper sobre tinta quan té el cercle o el dit. Amb una etiqueta a dins,
--- el botó que es repinta (el cercle que hi arriba, el dit que el prem) cobreix els píxels de la filla i, si la filla no torna a
--- dibuixar-se en aquell mateix pass, el que queda al vidre és **una barra de tinta amb cap paraula** (vist a l'emulador prement
--- `Scan`: 32 000 píxels foscos i cap de clar). És el camí que el propi control té des de la 0.97.0 (docs/30, docs/92).
+-- **The word is painted by the button and not by a child label** (0.200.59): a `ui.button` is in charge of its word —`title`— and it draws it
+-- itself with the ink that corresponds to each state, paper over ink when it has the ring or the finger. With a label inside,
+-- the button that repaints itself (the ring that arrives, the finger that presses it) covers the pixels of the child and, if the child is not drawn
+-- again in that same pass, what stays on the glass is **a bar of ink with no word at all** (seen in the emulator pressing
+-- `Scan`: 32 000 dark pixels and not one light). It is the path the control itself has since 0.97.0 (docs/30, docs/92).
 local function a_button(parent, width, height, text, on_click, mark)
   local button = ui.button(width, height)
   if button == nil then return nil end
@@ -237,8 +237,8 @@ local function a_button(parent, width, height, text, on_click, mark)
   return button
 end
 
--- **La pregunta d'una esborrada és una targeta del sistema** (docs/30): `ui.dialog` amb el seu títol, el seu text i els dos
--- botons, i la feina de debò es fa al torn següent (`pending`), perquè un control no es pot alliberar dins de la seva pròpia
+-- **The question of an erase is a card of the system** (docs/30): `ui.dialog` with its title, its text and the two
+-- buttons, and the real work is done in the next turn (`pending`), because a control cannot be released inside its own
 -- resposta (docs/90).
 local function forget(ssid)
   local question = ui.dialog(math.min(view.width - 2 * kMargin, 460), 260)
@@ -272,17 +272,17 @@ local function forget(ssid)
   ui.present()
 end
 
--- **Una fila de la llista és un control de l'app i no un dibuix de dades** (docs/30 § «`ui.list` amb entrades»): la fila pinta el
--- seu paper, el seu separador i el cercle, el dit la prem on és i la llista gira les pàgines amb el peu del sistema (l'amo: *«scan
--- wifi amb botons? FES UNA LLISTA UI»*). **I no una llista de dades** (`items`): una fila de dades no rep el toc —el despatx de
--- l'activació no té cap branca per a ella—, i això és el que va fer que la primera versió d'aquesta pàgina fos un pany de botons
--- amb cara de llista (docs/30, docs/90).
+-- **A row of the list is a control of the app and not a drawing of data** (docs/30 § «`ui.list` with entries»): the row paints its
+-- paper, its separator and the ring, the finger presses it where it is and the list turns the pages with the foot of the system (the owner: *«scan
+-- wifi with buttons? MAKE A UI LIST»*). **And not a list of data** (`items`): a row of data does not take the touch —the dispatch of
+-- the activation has no branch for it—, and that is what made the first version of this page a lock of buttons
+-- with the face of a list (docs/30, docs/90).
 local function add_network(the_list, one, where)
   local width = view.width - 2 * kMargin
-  -- **L'amplada de la nota és la del text més llarg que hi va** (vist a l'emulador: `-50 d…`): «-50 dBm» a la llista de l'aire i
-  -- «last» a la de la placa, o sigui que la columna de la dreta ha de cabre-hi sencera (docs/30, docs/85). **Vuitanta és el que
-  -- demana a la mida de la llista** (1.0.4): cent quaranta era l'amplada de quan el nom anava amb el cos, i es menjava un tros de
-  -- nom per una paraula de quatre lletres (docs/30).
+  -- **The width of the note is the one of the longest text that goes there** (seen in the emulator: `-50 d…`): «-50 dBm» in the list of the air and
+  -- «last» in the one of the board, which means the right column has to fit it whole (docs/30, docs/85). **Eighty is what
+  -- is asked at the size of the list** (1.0.4): one hundred and forty was the width of when the name went with the body, and it ate a piece of
+  -- name for a word of four letters (docs/30).
   local note_w = 80
 
   local row = ui.list_entry(width, kListRow)
@@ -294,7 +294,7 @@ local function add_network(the_list, one, where)
     row:add(name)
   end
 
-  -- **Les dues notes de la dreta**: la força del senyal a la llista de l'aire i la marca de la que va funcionar a la de la placa.
+  -- **The two notes of the right**: the strength of the signal in the list of the air and the mark of the one that worked in the one of the board.
   local note_text = ''
   if where == 'found' then
     note_text = string.format('%d dBm', one.rssi or 0)
@@ -308,8 +308,8 @@ local function add_network(the_list, one, where)
   end
 
   row.on_click = function() open_network(one, where) end
-  -- **El cercle diu quina xarxa mira la persona i el bloc en desa el nom** (docs/30): a name and not a number, perquè una xarxa que
-  -- entra o surt de la llista mou totes les files de sota.
+  -- **The ring says which network the person is looking at and the block keeps its name** (docs/30): a name and not a number, because a network that
+  -- enters or leaves the list moves every row below.
   row.on_focus = function(self, on)
     if not on then return end
     shape.focus = one.ssid
@@ -320,7 +320,7 @@ local function add_network(the_list, one, where)
   return row
 end
 
--- **La pàgina del commutador i les dues llistes.** The lock is the first control of the page because it is what the page is
+-- **The page of the switch and the two lists.** The lock is the first control of the page because it is what the page is
 -- about: a list of networks that cannot be joined because the radio is off is a list a person reads as broken (docs/30).
 build_list = function()
   give_back()
@@ -348,22 +348,22 @@ build_list = function()
     end
     lock.on_change = function(self, checked)
       local asked, kept = pcall(cfg.wifi, checked)
-      -- **El que queda i no el que s'ha demanat**: a radio that does not come up undoes the switch, and the page says the same
+      -- **What stays and not what has been asked**: a radio that does not come up undoes the switch, and the page says the same
       -- thing the key of the bar says (docs/30, docs/50).
       local now = (asked and kept == true)
       self.checked = now
       if words ~= nil then words.text = now and 'Wi-Fi on' or 'Wi-Fi off' end
-      -- **Una línia de la pàgina i no una frase de registre** (0.200.59): the message of a `say` is read on the glass, so it fits
+      -- **A line of the page and not a phrase of the log** (0.200.59): the message of a `say` is read on the glass, so it fits
       -- the width of the page —`ui.label` shortens a long text with `...` and a sentence that ends in `f...` says less than a short
-      -- one—; el que es perd de detall ja el diu el registre (docs/30, docs/90).
+      -- one—; what is lost of detail is already said by the log (docs/30, docs/90).
       say(now and 'The radio may work' or 'The radio is off again')
       ui.present()
     end
     page:add(lock)
   end
 
-  -- **La línia del que ha passat hi és sempre, encara que no digui res** (0.200.59): amb la caixa reservada, un missatge no mou
-  -- la pàgina sencera cap avall —que és una passada de tinta per una línia— i, sobretot, hi ha on escriure abans d'esperar la ràdio
+  -- **The line of what has happened is always there, even if it says nothing** (0.200.59): with the box reserved, a message does not move
+  -- the whole page down —which is a pass of ink for one line— and, above all, there is where to write before waiting for the radio
   -- (docs/30, docs/90).
   do
     local words = make_label(view.width - 2 * kMargin, hint, kSmall, 'left', 'top')
@@ -381,11 +381,11 @@ build_list = function()
 
   -- ---- what the page does
   --
-  -- **Els dos botons són botons i les files són files** (0.200.58): la llista de sota és una `ui.list` d'entrades i el que es prem
-  -- aquí és el que fa alguna cosa a la llista sencera —explorar, afegir, tornar a la de la placa— (docs/30, docs/90).
+  -- **The two buttons are buttons and the rows are rows** (0.200.58): the list below is a `ui.list` of entries and what is pressed
+  -- here is what does something to the whole list —scan, add, go back to the one of the board— (docs/30, docs/90).
   local primary = nil
-  -- **El cercle que la pàgina vol** (docs/30): the row with the ring, or the button the page offers when there is no row. It is
-  -- put on the glass **after the page is composed**, perquè una fila que encara no té caixa no és una parada del dial.
+  -- **The ring the page wants** (docs/30): the row with the ring, or the button the page offers when there is no row. It is
+  -- put on the glass **after the page is composed**, because a row that has no box yet is not a stop of the dial.
   local ring = nil
   if mode == 'saved' then
     primary = a_button(page, view.width - 2 * kMargin, kButton, 'Scan', function() pending = scan_the_air end)
@@ -396,7 +396,7 @@ build_list = function()
     a_button(page, view.width - 2 * kMargin, kButton, 'Saved networks', function()
       mode = 'saved'
       shape.mode = 'saved'
-      -- **La pàgina de l'altra llista no vola**: two lists are two sets of rows, and the page of the ones around is not a page of
+      -- **The page of the other list does not fly**: two lists are two sets of rows, and the page of the ones around is not a page of
       -- the saved ones (docs/30).
       shape.page = 1
       save_state(shape)
@@ -409,7 +409,7 @@ build_list = function()
   local around = (mode == 'found') and found or saved
   local the_list = nil
   if #around == 0 then
-    -- **Una llista buida ho diu amb una paraula i no amb una llista de cap fila** (docs/30).
+    -- **An empty list says it with a word and not with a list of no rows** (docs/30).
     local words = make_label(view.width - 2 * kMargin, (mode == 'found') and 'Nothing around' or 'No network saved',
                              kBody, 'left', 'top')
     if words ~= nil then page:add(words) end
@@ -419,8 +419,8 @@ build_list = function()
     if the_list == nil then
       console.print('wifi: there is no room for the list of networks')
     else
-      -- **El que sobra de la pàgina és de la llista** (docs/30): `weight` li dona la cambra que deixen el pany, el títol i els
-      -- botons, i el peu del sistema es queda la seva banda per sota de l'última fila.
+      -- **What is left over of the page is the list's** (docs/30): `weight` gives it the room the lock, the title and the
+      -- buttons leave, and the foot of the system keeps its band under the last row.
       the_list.weight = 1
       the_list.row_height = kListRow
       page:add(the_list)
@@ -430,8 +430,8 @@ build_list = function()
         rows[i] = add_network(the_list, around[i], mode)
       end
 
-      -- **La pàgina és del control i el bloc la desa** (0.179.4, docs/30): a page that is not there any more —una xarxa oblidada
-      -- és una fila menys— la llista l'acota ella sola, i el que ha quedat és el que s'escriu al bloc.
+      -- **The page is the control's and the block keeps it** (0.179.4, docs/30): a page that is not there any more —a forgotten network
+      -- is one row less— the list clamps it on its own, and what has stayed is what is written to the block.
       if shape.page > 1 then the_list.page = shape.page end
       local wanted = nil
       for i = 1, #around do
@@ -440,7 +440,7 @@ build_list = function()
       ring = wanted or rows[1]
       shape.page = the_list.page
       save_state(shape)
-      -- **Girar la pàgina és un canvi de forma** (docs/30): the list says so and this file does not read a gesture to know it.
+      -- **Turning the page is a change of shape** (docs/30): the list says so and this file does not read a gesture to know it.
       the_list.on_page = function(self, now_page)
         shape.page = now_page
         save_state(shape)
@@ -448,17 +448,17 @@ build_list = function()
     end
   end
 
-  -- **El cercle és el de la casa** (docs/30, i ho fa igual l'About): la fila amb el cercle o el botó que la pàgina ofereix quan no
-  -- hi ha cap fila, demanat abans del `present` com a tota la resta de pàgines —el dial el mou d'allà en endavant i el primer
-  -- gir de pàgina el posa a la fila de dalt, que és el que fa una llista amb entrades.
+  -- **The ring is the house's** (docs/30, and the About does the same): the row with the ring or the button the page offers when
+  -- there is no row, asked before the `present` as in every other page —the dial moves it from there on and the first
+  -- turn of page puts it on the top row, which is what a list with entries does.
   if ring ~= nil then ui.focus(ring) end
 
   screen = page
   ui.present()
 
-  -- **La cambra és la que el panell ha donat i no la que s'ha demanat** (docs/85): la línia es diu amb la pàgina ja col·locada
-  -- —abans del `present` la caixa de la llista encara és zero— i és el que una prova llegeix per saber que la pàgina es va fer
-  -- sencera i on ha de caure el dit.
+  -- **The room is the one the panel has given and not the one asked for** (docs/85): the line is said with the page already placed
+  -- —before the `present` the box of the list is still zero— and it is what a test reads to know that the page was made
+  -- whole and where the finger has to fall.
   if the_list ~= nil then
     local box = the_list:caps()
     console.print(string.format('wifi: list %d,%d %dx%d, row %d, %d row(s)', box.x, box.y, box.width, box.height,
@@ -466,18 +466,18 @@ build_list = function()
   end
 end
 
--- **La pàgina d'una xarxa** (0.200.56): el seu nom, la seva clau, i els dos botons que hi fan una cosa. **És una vista pròpia**
--- damunt la llista (`app.view_push`), com el detall de l'About: a card over a page is a card the page under it can paint over,
+-- **The page of a network** (0.200.56): its name, its key, and the two buttons that do something there. **It is a view of its own**
+-- over the list (`app.view_push`), like the detail of the About: a card over a page is a card the page under it can paint over,
 -- and the keyboard band changes the size of the view while the question is up (docs/30, docs/90).
--- **`ask_the_band`** (1.0.4): building this page is one thing and asking the system for the band of the keyboard is another, i la
--- mida nova del vidre torna a fer la pàgina **sense** demanar la banda —demanar-la faria dir al sistema que el vidre ha canviat,
--- que és una altra pàgina i una altra banda, i això és el bucle de reconstruccions amb el vidre en blanc de la 0.200.56 (docs/30).
+-- **`ask_the_band`** (1.0.4): building this page is one thing and asking the system for the band of the keyboard is another, and the
+-- new size of the glass makes the page again **without** asking for the band —asking for it would make the system say that the glass has changed,
+-- which is another page and another band, and that is the loop of rebuilds with the glass blank of 0.200.56 (docs/30).
 open_network = function(one, where, ask_the_band)
   give_back()
 
-  -- **Entrar-hi és empènyer una vista** (docs/30): the pinch from big to small gives the list back and the app hears `on_back`;
-  -- a page that the system does not know is on top is a pinch that closes the app. **I una pàgina que es torna a fer —el gir, la
-  -- tornada del teclat— no n'empeny cap**: es mira si ja hi érem abans de tocar el comptador de la finestra.
+  -- **Going in is pushing a view** (docs/30): the pinch from big to small gives the list back and the app hears `on_back`;
+  -- a page that the system does not know is on top is a pinch that closes the app. **And a page that is made again —the turn,
+  -- the return of the keyboard— pushes none**: it is looked at whether we were already there before touching the counter of the window.
   local entering = (joining == nil)
   joining, joining_where = one, where
   type_ssid = one.ssid or ''
@@ -523,7 +523,7 @@ open_network = function(one, where, ask_the_band)
     page:add(pass_box)
   end
 
-  -- **El que la xarxa desada ja té es diu, i no s'amaga**: a person who wrote a key wrong wants to see it; the box is a mask
+  -- **What the saved network already has is said, and not hidden**: a person who wrote a key wrong wants to see it; the box is a mask
   -- and the line under it says how many characters there are (docs/30).
   if where == 'saved' then
     local known = make_label(view.width - 2 * kMargin, a_key(type_pass), kSmall, 'left', 'top')
@@ -536,18 +536,18 @@ open_network = function(one, where, ask_the_band)
     page:add(spring)
   end
 
-  -- **Els dos botons són dos controls i no un panell**: el mateix motiu que la pàgina de la llista —a panel after a weighted
-  -- child is left at the origin— i, a més, aquí el que té el pes és la molla que empeny el peu cap avall, que és el que fa
-  -- l'About amb el seu `Back` (docs/30, docs/90).
+  -- **The two buttons are two controls and not a panel**: the same reason as the page of the list —a panel after a weighted
+  -- child is left at the origin— and, moreover, here what has the weight is the spring that pushes the foot down, which is what
+  -- the About does with its `Back` (docs/30, docs/90).
   do
-    -- **I unir-se també es fa al torn del bucle**: a promise awaited inside the click is `E_NOTASK`, i el que el botó deixa és
-    -- la feina (docs/30, docs/90).
+    -- **And joining is also done in the turn of the loop**: a promise awaited inside the click is `E_NOTASK`, and what the button leaves is
+    -- the work (docs/30, docs/90).
     a_button(page, view.width - 2 * kMargin, kButton, (where == 'saved') and 'Join' or 'Save and join', function()
       local ssid, key = type_ssid, type_pass
       pending = function() join_now(ssid, key, where) end
     end)
     if where == 'saved' then
-      -- **I una xarxa es treu des de la seva pàgina i no amb una paperera a la fila** (0.200.56): a trash inside a row is one
+      -- **And a network is taken out from its page and not with a trash in the row** (0.200.56): a trash inside a row is one
       -- finger away from the row it was meant for, and a key that goes is a key somebody has to type again. The question is the
       -- same card the panel uses (docs/30).
       a_button(page, view.width - 2 * kMargin, kButton, 'Forget this network', function()
@@ -572,15 +572,15 @@ open_network = function(one, where, ask_the_band)
   screen = page
   ui.present()
 
-  -- **La caixa que s'escriu primer té el cercle i el teclat**: a person who opens this page wants to type, and the system's band
+  -- **The box that is written first has the ring and the keyboard**: a person who opens this page wants to type, and the system's band
   -- goes up when a box that takes keys has the focus (docs/30).
   local first = (type_focus == 'ssid') and name_box or pass_box
   if first ~= nil then
     ui.focus(first)
     local band = the_keyboard()
     if band ~= nil then
-      -- **La caixa és nova i la banda ha de saber a qui escriu**; si la banda ja és a dalt es queda com és, i si aquesta pàgina
-      -- torna a fer-se perquè el vidre ha canviat de mida no es torna a demanar (1.0.4, docs/30).
+      -- **The box is new and the band has to know who it writes to**; if the band is already up it stays as it is, and if this page
+      -- is made again because the glass has changed size it is not asked again (1.0.4, docs/30).
       band.target = first
       if ask_the_band ~= false then band:show('alpha') end
     end
@@ -588,15 +588,15 @@ open_network = function(one, where, ask_the_band)
 
   if entering then app.view_push() end
 
-  -- **Quina xarxa i de quina llista és al vidre, i quantes pàgines té l'app a sobre de la primera** (docs/30, docs/85): the page
-  -- has no other line to say it, i és el que una prova llegeix per saber que el dit va obrir la fila que havia d'obrir i que la
-  -- pàgina d'una xarxa és una vista que el pessic pot tornar.
+  -- **Which network and from which list is on the glass, and how many pages the app has over the first one** (docs/30, docs/85): the page
+  -- has no other line to say it, and it is what a test reads to know that the finger opened the row it had to open and that the
+  -- page of a network is a view the pinch can bring back.
   console.print(string.format('wifi: page of %s, %s, %d view(s)',
                               (type_ssid == '') and '(a new one)' or type_ssid, where, app.view()))
 end
 
--- **Sortir de la pàgina d'una xarxa és una sola cosa** (docs/30): baixar la vista que s'havia empès, amagar la banda del teclat que
--- la pàgina havia demanat i deixar de dir que hi ha una xarxa oberta. El que es posa al vidre després ho diu qui la crida.
+-- **Leaving the page of a network is a single thing** (docs/30): lowering the view that had been pushed, hiding the band of the keyboard that
+-- the page had asked for and stopping saying that there is a network open. What is put on the glass after is said by whoever calls it.
 leave_network = function()
   give_back()
   local band = the_keyboard()
@@ -605,8 +605,8 @@ leave_network = function()
   app.view_pop()
 end
 
--- **Un pessic de gran a petit torna la llista** (docs/30): el sistema ja ha baixat la vista, o sigui que això només torna a posar la
--- pàgina de sota al vidre i deixa de dir que hi ha una xarxa oberta.
+-- **A pinch from big to small brings the list back** (docs/30): the system has already lowered the view, which means that this only puts the
+-- page below back on the glass and stops saying that there is a network open.
 function on_back(depth)
   give_back()
   local band = the_keyboard()
@@ -616,8 +616,8 @@ function on_back(depth)
   build_list()
 end
 
--- **L'aire, quan la persona ho demana**: the scan goes through the queue like every job of the radio, i el que torna és un
--- número —quants punts d'accés hi ha per llegir— i no una llista (docs/30).
+-- **The air, when the person asks for it**: the scan goes through the queue like every job of the radio, and what comes back is a
+-- number —how many access points there are to read— and not a list (docs/30).
 scan_the_air = function()
   say('Looking around...')
   ui.present()
@@ -626,8 +626,8 @@ scan_the_air = function()
   local count = (asked and type(answer) == 'number') and answer or 0
   if not asked then
     local code = (type(answer) == 'table') and answer.code or nil
-    -- **La clau del panell i no un error** (1.0.19, l'amo: *«si fan cap petició el sistema els deixa o no segons l'estat del
-    -- killswitch»*): with the Wi-Fi key off the radio does not work for anybody, i el que la pàgina ha de dir és quina clau cal
+    -- **The key of the panel and not an error** (1.0.19, the owner: *«if they make any request the system lets them or not according to the state of the
+    -- killswitch»*): with the Wi-Fi key off the radio does not work for anybody, and what the page has to say is which key has to be
     -- obrir (docs/30, docs/50).
     if code == 'E_NORADIO' then
       say('The Wi-Fi key of the panel is off: turn it on above and look again.')
@@ -641,22 +641,22 @@ scan_the_air = function()
         found[#found + 1] = { ssid = one.ssid, rssi = one.rssi }
       end
     end
-    -- **El número el diu el títol de la llista i no la línia de sota**, o la pàgina diria el mateix dues vegades (vist a l'emulador).
+    -- **The number is said by the title of the list and not by the line below**, or the page would say the same twice (seen in the emulator).
     hint = ''
     console.print(string.format('wifi: %d networks around', #found))
   end
   mode = 'found'
   shape.mode = 'found'
-  -- **L'aire és una altra llista i comença per la primera pàgina** (docs/30): el que s'ha explorat no té res a veure amb la pàgina
-  -- on era la llista de la placa.
+  -- **The air is another list and it begins with the first page** (docs/30): what has been scanned has nothing to do with the page
+  -- the list of the board was on.
   shape.page = 1
   save_state(shape)
   build_list()
 end
 
--- **Unir-se a una xarxa és una promesa esperada al torn del bucle** (docs/30): `net.add` desa la xarxa i s'hi uneix en una sola
--- promesa i una que ja és a la llista només s'hi uneix, que és el que fa `net.connect`. El termini és el de la casa —vint segons—
--- i el que no pot passar és que l'app es quedi sense resposta sense dir-ho (docs/30, docs/50).
+-- **Joining a network is a promise awaited in the turn of the loop** (docs/30): `net.add` keeps the network and joins it in a single
+-- promise and one that is already in the list is only joined, which is what `net.connect` does. The deadline is the one of the house —twenty seconds—
+-- and what cannot happen is that the app stays without an answer without saying so (docs/30, docs/50).
 join_now = function(ssid, key, where)
   if ssid == nil or ssid == '' then
     say('A network needs a name')
@@ -665,11 +665,11 @@ join_now = function(ssid, key, where)
   end
   local band = the_keyboard()
   if band ~= nil then band:hide() end
-  -- **Una clau que s'ha escrit és la que val, i s'ha de desar** (0.200.59): `net.connect` associa amb la clau que li dones i **no
-  -- toca la llista**, o sigui que una clau corregida en aquesta pàgina funcionava i la volta següent tornava a començar amb la
-  -- dolenta —el que la persona acabava de veure era una xarxa que anava i tornava—. `net.add` desa la parella i comença la volta
-  -- per aquella, que és exactament «uneix-te a aquesta»; i quan la clau és la que ja hi ha, `net.connect` s'estalvia l'escriptura a
-  -- la botiga (docs/30, docs/50).
+  -- **A key that has been written is the one that counts, and it has to be kept** (0.200.59): `net.connect` associates with the key you give it and **does not
+  -- touch the list**, which means a key corrected on this page worked and the next turn began again with the
+  -- bad one —what the person had just seen was a network that went and came back—. `net.add` keeps the pair and begins the turn
+  -- for that one, which is exactly «join this one»; and when the key is the one that is already there, `net.connect` saves the write to
+  -- the store (docs/30, docs/50).
   local stored = (joining ~= nil) and (joining.pass or '') or ''
   local door = net.add
   if where == 'saved' and key == stored then door = net.connect end
@@ -697,25 +697,25 @@ join_now = function(ssid, key, where)
   build_list()
 end
 
--- **Una vista que canvia de mida es torna a fer**: the keyboard's band takes the bottom of the glass and the system says so
--- with `on_resize`; la pàgina que hi ha és la que es torna a construir amb la mida nova (docs/30).
+-- **A view that changes size is made again**: the keyboard's band takes the bottom of the glass and the system says so
+-- with `on_resize`; the page that is there is the one that is built again with the new size (docs/30).
 local resizing = false  -- the page is being built again right now: a second size in the same breath is the same page
 
 function on_resize(width, height)
   if width == nil or height == nil then return end
   view = { width = width, height = height }
-  -- **Una mida dins d'una altra mida és la mateixa pàgina** (1.0.4): `band:show` es crida mentre la pàgina s'està fent i el sistema
-  -- contesta aquí mateix, o sigui que aquest camí es torna a trobar dins seu. El que es fa és la pàgina **una vegada** amb la mida
-  -- bona —que ja és a `view`— i no una pàgina dins d'una pàgina (docs/30, docs/90).
+  -- **A size inside another size is the same page** (1.0.4): `band:show` is called while the page is being made and the system
+  -- answers right here, which means this path meets itself inside. What is done is the page **once** with the
+  -- right size —which is already in `view`— and not a page inside a page (docs/30, docs/90).
   if resizing then return end
   resizing = true
-  -- **Una mida nova és una pàgina que es torna a fer** (1.0.4, l'amo: *«Tampoc refresca bé si tanco el teclat»*): `kb:show` li
-  -- pren la meitat de baix al vidre i en marxar la hi torna, i el sistema ho diu aquí. Redimensionar el control i prou deixava
-  -- la meitat que la banda tapava **com estava** —blanca, o amb l'ombra de les caixes de la clau—, perquè el que no ha canviat no
-  -- es torna a pintar; el que fa això és la pàgina amb la cambra que té ara (docs/30, docs/90).
+  -- **A new size is a page that is made again** (1.0.4, the owner: *«It does not refresh well either if I close the keyboard»*): `kb:show` takes
+  -- the bottom half of the glass and gives it back when it goes, and the system says so here. Resizing the control and that is all left
+  -- the half the band covered **as it was** —white, or with the shadow of the boxes of the key—, because what has not changed is not
+  -- painted again; what this does is the page with the room it has now (docs/30, docs/90).
   --
-  -- **I la banda no es demana aquí**: això és el que va fer el bucle de la 0.200.56, i el tercer argument és exactament això. El
-  -- que sí que es torna a dir és a qui escriu, perquè les caixes de text són controls nous.
+  -- **And the band is not asked for here**: that is what made the loop of 0.200.56, and the third argument is exactly that. What
+  -- is said again is who it writes to, because the text boxes are new controls.
   console.print(string.format('wifi: the glass is %dx%d, the page built again', width, height))
   if joining ~= nil then
     open_network({ ssid = type_ssid, pass = type_pass }, joining_where, false)
@@ -725,7 +725,7 @@ function on_resize(width, height)
   resizing = false
 end
 
--- **Una pregunta que s'ha contestat es fa al torn següent**: releasing the card and building the page inside the callback of a
+-- **A question that has been answered is done in the next turn**: releasing the card and building the page inside the callback of a
 -- control of that page is a control freeing itself, which is what this system does not let happen (docs/30, docs/90).
 function settle()
   if pending == nil then return end
@@ -738,13 +738,13 @@ end
 
 refresh_saved()
 
--- **La forma que la persona va deixar, llegida abans de col·locar res** (docs/30): the page, the row with the ring and which of
+-- **The shape the person left, read before placing anything** (docs/30): the page, the row with the ring and which of
 -- the two lists. A number that is not a number and a name that is not in the list are dropped here.
 local was = load_state()
 if was ~= nil then
   if was.focus ~= nil and was.focus ~= '' then shape.focus = was.focus end
   if was.mode == 'found' or was.mode == 'saved' then shape.mode = was.mode end
-  -- **La pàgina es valora abans de fer-la servir** (docs/30): a number that is not a number is the first page, and one that is not
+  -- **The page is judged before it is used** (docs/30): a number that is not a number is the first page, and one that is not
   -- there any more the list itself clamps when the rows are in.
   local page_number = tonumber(was.page)
   if page_number ~= nil and page_number >= 1 and page_number <= 512 then shape.page = math.floor(page_number) end

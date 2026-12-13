@@ -1,4 +1,4 @@
-// **El teclat de Bluetooth, que és una porta i no una xarxa** (0.190.179, l'amo: *«afegeix bluetooth al projecte, anem a fer un
+// **The Bluetooth keyboard, which is a door and not a network** (0.190.179, the owner: *«add bluetooth to the project, we are going to make a
 // experiment»*). The board owns the radio —it knows about NimBLE and about the HID service— and this file is the policy: whether the
 // board has one at all, what a person writes turned into HID usage IDs, and the one rule the rest of the system has to know, which is
 // that a radio on means a chip that does not nap (docs/30, docs/50, docs/60).
@@ -21,33 +21,33 @@ namespace {
 
 hal::IBluetooth* the_radio() { return hal::platform().bluetooth(); }
 
-// **El tallafoc** (1.0.16, l'amo: *«Aquests botons son tallafocs, si aquests no estàn ON, cap app pot usar els serveis»*): la clau
-// `Bluetooth` del panell no és un commutador més, és la porta de la ràdio, i amb la porta tancada **cap porta de sota obre res** —ni el
-// teclat, ni el beacon, ni el servei de la bateria, ni la consola per BLE, ni el costat amfitrió—. Les funcions del sistema que han de
-// poder encendre la ràdio amb el commutador apagat ho fan amb `cfg::set_bt_on`, que obre la porta abans de cridar-les (docs/30, docs/50).
+// **The firewall** (1.0.16, the owner: *«These buttons are firewalls, if they are not ON, no app can use the services»*): the key
+// `Bluetooth` of the panel is not one more switch, it is the door of the radio, and with the door closed **no door below opens anything** —neither the
+// keyboard, nor the beacon, nor the battery service, nor the console over BLE, nor the host side—. The system functions that have to
+// be able to turn the radio on with the switch off do so with `cfg::set_bt_on`, which opens the door before calling them (docs/30, docs/50).
 bool the_breaker_is_on() { return cfg::bt_on(); }
 
-// **I quan no ho és, es diu a qui ho ha demanat**: una porta que torna fals sense cap paraula deixa una pàgina mirant un botó que no fa
+// **And when it is not, it is said to whoever asked**: a door that returns false without a word leaves a page staring at a button that does
 // res (docs/30, docs/45).
 bool refused_by_the_breaker(const char* what) {
   log_printf(pal::kLogInfo, "BT", "%s: the bluetooth key of the panel is off, and nothing of the radio may work", what);
   return false;
 }
 
-// **Quan es va encendre**, perquè el llum de la ràdio respira i un respir té un començament (0.190.182) (docs/30, docs/50).
+// **When it was switched on**, because the radio's light breathes and a breath has a beginning (0.190.182) (docs/30, docs/50).
 int64_t g_on_since_ms = 0;
 
-// **El teclat i el ratolí, un a un** (0.200.58, l'amo: *«i activar/desactivar teclat i mouse en mode dev»*). El mapa de reports que
-// aquesta placa anuncia porta **els dos** des de la 0.191.0 —un aparell que s'hi lliga llegeix el mapa sencer i no el torna a
-// llegir mai—, o sigui que el que aquests dos commutadors fan és **no escriure per un d'ells**: el que no s'envia no arriba, i el
-// report que l'altre costat espera no canvia. És la diferència entre desconnectar el ratolí (no es pot, el vincle és un) i deixar de
+// **The keyboard and the mouse, one by one** (0.200.58, the owner: *«and enable/disable keyboard and mouse in dev mode»*). The report map that
+// this board announces carries **both** since 0.191.0 —a device that binds to it reads the whole map and never reads it
+// again—, so what these two switches do is **not write through one of them**: what is not sent does not arrive, and the
+// report the other side expects does not change. It is the difference between disconnecting the mouse (it cannot be done, the link is one) and stopping
 // moure'l (docs/30, docs/50).
 bool g_keyboard_on = true;
 bool g_mouse_on = true;
 
-// **La identitat del beacon, que és del nucli i no de la ràdio** (0.194.0): the radio copies it when it advertises —it has to, because it
-// keeps announcing by itself— but the numbers a person reads at the prompt are these, i el que es pot canviar sense reiniciar res és
-// aquestes (docs/30, docs/50).
+// **The beacon's identity, which belongs to the kernel and not to the radio** (0.194.0): the radio copies it when it advertises —it has to, because it
+// keeps announcing by itself— but the numbers a person reads at the prompt are these, and what can be changed without restarting anything is
+// these (docs/30, docs/50).
 struct BeaconProfile {
   uint8_t uuid[16];
   uint16_t major;
@@ -57,7 +57,7 @@ struct BeaconProfile {
 BeaconProfile g_beacon = {{0x6c, 0x75, 0x6e, 0x6f, 0x6b, 0x4f, 0x53, 0x21, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01},
                           kBeaconMajor, kBeaconMinor, kBeaconPower};
 
-// **Un caràcter d'aquest teclat, en el codi que entén un altre aparell** (docs/50): the HID usage page for keyboards numbers the keys
+// **A character of this keyboard, in the code another device understands** (docs/50): the HID usage page for keyboards numbers the keys
 // from `0x04` (the `a`) to `0x65`, the digits are `0x1E` to `0x27`, and everything a keyboard types with the other hand needs the
 // Shift bit —`0x02` in the first byte of the report—. A character this table does not know sends nothing, which is the honest answer
 // for a key that does not exist (docs/30).
@@ -73,14 +73,14 @@ Key key_of(char c) {
   switch (c) {
     case '0': return {0x00, 0x27};
     case ' ': return {0x00, 0x2C};
-    // **L'<intro>** (0.190.280, l'amo: *«a l'app btHID Keyboard… no s'envía l' <intro>»*): the key Enter of the HID is usage 0x28 and a
+    // **The <intro>** (0.190.280, the owner: *«in the btHID Keyboard app… the <intro> is not sent»*): the Enter key of the HID is usage 0x28 and a
     // page that mirrors a box asks for it with the character a line ends in. The band of the system hands the box a **13** (`\r`) and
     // a box of one line turns it into `on_enter` and not into a letter —so the app sends this one itself—, while a box of several
-    // lines writes the 10. Les dues són la mateixa tecla i la taula no les ha de distingir (docs/30, docs/50).
+    // lines writes the 10. The two are the same key and the table must not tell them apart (docs/30, docs/50).
     case '\r':
     case '\n': return {0x00, 0x28};
-    // **El retrocés** (0.190.204, l'amo: *«el teclat gracies a un Textbox»*): a page that mirrors a box into somebody else's cursor needs
-    // the key that erases, i el `\b` és el caràcter que una caixa esborra quan en té un. Usage 0x2A és Backspace al HID (docs/50).
+    // **The backspace** (0.190.204, the owner: *«the keyboard thanks to a Textbox»*): a page that mirrors a box into somebody else's cursor needs
+    // the key that erases, and `\b` is the character a box erases when it has one. Usage 0x2A is Backspace in the HID (docs/50).
     case '\b': return {0x00, 0x2A};
     case '\t': return {0x00, 0x2B};
     case '-': return {0x00, 0x2D};
@@ -131,21 +131,21 @@ bool start(const char* name) {
   if (radio == nullptr || !radio->can_bluetooth()) return false;
   if (!the_breaker_is_on()) return refused_by_the_breaker("the keyboard of Bluetooth");
   const bool was_working = radio_is_working();
-  // **El que costa encendre-la**: la pila de NimBLE i els seus trenta kilobytes de heap, que és la xifra que decideix si el ràdio
-  // es pot quedar en una placa sense PSRAM (docs/50, docs/75).
+  // **What it costs to switch on**: the NimBLE stack and its thirty kilobytes of heap, which is the figure that decides whether the radio
+  // can stay on a board without PSRAM (docs/50, docs/75).
   meter::Scope metering(meter::kRadioUp);
-  // **I no hi ha cap mode a tornar a aplicar** (0.191.0): el mapa d'aquesta placa és sempre el mateix, o sigui que l'únic que calia
-  // abans d'encendre la ràdio —que el que la pila servís fos el de la botiga i no un teclat de sèrie— ja no existeix, i amb ell se'n va
-  // la parella de perills que hi havia al darrere: esborrar un vincle viu o néixer amb el mapa d'una altra arrencada (docs/30, docs/50).
+  // **And there is no mode to apply again** (0.191.0): the map of this board is always the same, so the only thing that was needed
+  // before switching the radio on —that what the stack served was the one from the store and not a default keyboard— no longer exists, and with it goes
+  // the pair of dangers that came behind: erasing a live bond or being born with the map of another boot (docs/30, docs/50).
   const bool ok = radio->keyboard_start(name);
-  // **Quan el Bluetooth s'encén i quan no** (0.197.7, l'amo: *«Vull logs quan la wifi o el ble s'activen o s'apaguen»*): the failure
-  // used to be a `false` and nothing else, i una placa que no publica res no deixava cap rastre de per què (docs/30, docs/50).
+  // **When Bluetooth comes on and when it does not** (0.197.7, the owner: *«I want logs when the wifi or the ble are turned on or off»*): the failure
+  // used to be a `false` and nothing else, and a board that publishes nothing left no trace of why (docs/30, docs/50).
   if (!ok) {
     log_printf(pal::kLogWarn, "BT", "the device did not start: the stack of this board said no");
-    // **I si el que li va faltar era la memòria, es demana un reinici en silenci** (0.200.70, l'amo: *«Si al encendre bluetooth o wifi el
-    // sistema es queda sense memoria, vull: Que es reinicii el sistema ... Que es torni a intentar arrencar la radio dessitjada»*): the
+    // **And if what it lacked was memory, a silent restart is asked for** (0.200.70, the owner: *«If when switching bluetooth or wifi on the
+    // system runs out of memory, I want: The system to restart ... The desired radio to be tried again»*): the
     // driver is the one that can tell a shortage from any other refusal, and this side is the one that can restart the board —but not from
-    // inside this call, which a page's own turn may be in the middle of—, o sigui que el que es fa aquí és deixar-ho dit al torn
+    // inside this call, which a page's own turn may be in the middle of—, so what is done here is to leave it said to the turn
     // (docs/30, docs/50, docs/75).
     if (radio->last_refusal_was_memory()) {
       power::ask_for_a_silent_restart(power::Radio::kBluetooth);
@@ -153,20 +153,20 @@ bool start(const char* name) {
     }
   }
   if (ok) {
-    // **El començament és el de la ràdio i no el d'un costat** (0.190.195): the breath of the light starts when the radio starts doing
-    // something, o sigui que encendre el dispositiu quan l'amfitrió ja escoltava no reinicia el dibuix (docs/30, docs/50).
+    // **The beginning is the radio's and not one side's** (0.190.195): the breath of the light starts when the radio starts doing
+    // something, so switching the device on when the host was already listening does not restart the drawing (docs/30, docs/50).
     if (!was_working) g_on_since_ms = pal::system().millis();
-    // **I el ràdio mana sobre la son** (0.190.179): un son lleuger atura els rellotges que el link viu, o sigui que el torn rep la
-    // resposta de `wants_the_chip_awake` i no obre el pany mentre això és engegat (docs/50, docs/60).
-    // **El registre diu el que la placa és i no el nom de la porta** (0.191.0): la placa publica el teclat i el ratolí, o sigui que la línia
-    // que deia «the keyboard is on» deixava mitja veritat a fora (docs/50).
+    // **And the radio rules over sleep** (0.190.179): a light sleep stops the clocks that the live link needs, so the turn receives the
+    // answer of `wants_the_chip_awake` and does not open the lock while that is on (docs/50, docs/60).
+    // **The log says what the board is and not the name of the door** (0.191.0): the board publishes the keyboard and the mouse, so the line
+    // that said «the keyboard is on» left half the truth out (docs/50).
     log_printf(pal::kLogInfo, "BT", "the keyboard and the mouse are on as '%s': the waits of this board are spent awake while it lasts",
                (name != nullptr) ? name : "");
   }
   return ok;
 }
 
-// **Les tres portes que tanquen els serveis del costat dispositiu**, definides més avall i cridades pel tallafoc (1.0.16).
+// **The three doors that close the services of the device side**, defined further down and called by the firewall (1.0.16).
 void console_off();
 void battery_off();
 void host_off();
@@ -174,15 +174,15 @@ void host_off();
 void stop() {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return;
-  // **El beacon és l'altra cosa que aquest costat pot ser** (0.194.0): `bt dev off` vol dir que aquesta placa no diu res a l'aire, i un
-  // beacon que sobreviu a l'ordre és exactament el contrari (docs/30, docs/50).
+  // **The beacon is the other thing this side can be** (0.194.0): `bt dev off` means that this board says nothing into the air, and a
+  // beacon that survives the order is exactly the opposite (docs/30, docs/50).
   radio->beacon_stop();
   radio->keyboard_stop();
-  // **I TOT el que es pot encendre amb aquesta ràdio** (1.0.16): el tallafoc del panell vol dir «cap servei», i fins ara tancava el
-  // teclat i el beacon i deixava drets el servei de la bateria, la consola per BLE i el costat amfitrió. El que quedava era el pitjor dels
-  // dos mons: la icona de la franja seguia encesa —perquè el xip seguia despert per un servei que ningú no havia apagat— i la clau deia
-  // que estava tot apagat (l'amo: *«Al desactivar el bluetooth desde el panell desplegable l'icona no marxa»*). S'aturen tots tres, i cadascun
-  // diu la seva línia (docs/30, docs/50).
+  // **And ALL that can be switched on with this radio** (1.0.16): the firewall of the panel means «no service», and until now it closed the
+  // keyboard and the beacon and left the battery service, the console over BLE and the host side standing. What was left was the worst of
+  // both worlds: the icon of the strip stayed on —because the chip stayed awake for a service nobody had turned off— and the key said
+  // that everything was off (the owner: *«When I switch Bluetooth off from the drop-down panel the icon does not go away»*). All three are stopped, and each one
+  // says its own line (docs/30, docs/50).
   console_off();
   battery_off();
   host_off();
@@ -199,7 +199,7 @@ bool is_on() {
   return radio != nullptr && radio->wants_the_chip_awake();
 }
 
-// ------------------------------------------------------------------ l'iBeacon (0.194.0)
+// ------------------------------------------------------------------ the iBeacon (0.194.0)
 
 const char kBeaconUuid[] = "6c756e6f-6b4f-5321-0000-000000000001";
 
@@ -214,8 +214,8 @@ int hex_of(char c) {
 
 }  // namespace
 
-// **Un UUID de text a setze bytes**: els guions es salten on siguin —un UUID s'escriu amb quatre, i el que importa són els trenta-dos
-// dígits— i el que no és un dígit hexadecimal és el que fa que això digui que no (docs/30, docs/50).
+// **A text UUID into sixteen bytes**: the hyphens are skipped wherever they are —a UUID is written with four, and what matters are the thirty-two
+// digits— and what is not a hexadecimal digit is what makes this say no (docs/30, docs/50).
 bool beacon_uuid_from_text(const char* text, uint8_t out[16]) {
   if (text == nullptr || out == nullptr) return false;
   uint8_t made[16] = {};
@@ -254,7 +254,7 @@ bool beacon_start(const uint8_t uuid[16], uint16_t major, uint16_t minor, int8_t
   beacon.major = major;
   beacon.minor = minor;
   beacon.power = power;
-  // **El que costa encendre-la**: la pila de NimBLE i els seus trenta kilobytes, igual que el teclat (docs/50, docs/75).
+  // **What it costs to switch on**: the NimBLE stack and its thirty kilobytes, the same as the keyboard (docs/50, docs/75).
   meter::Scope metering(meter::kRadioUp);
   const bool was_working = radio_is_working();
   if (!radio->beacon_start(beacon)) {
@@ -282,10 +282,10 @@ bool beacon_on() {
   return radio != nullptr && radio->beacon_on();
 }
 
-// **La identitat d'aquest beacon, que és d'aquesta placa** (0.200.11, l'amo: *«Derivat de la MAC de la placa (únic per placa, es llegeix
-// amb `bt`)»*): the first ten bytes are the house's —`lunokOS` in ASCII and a byte of version— and the last six are the radio's address,
-// o sigui que el que es llegeix amb `bt dev beacon` és el d'aquesta placa i dues plaques de la mateixa casa no s'anuncien amb el mateix
-// UUID. Una placa que no sap la seva adreça es queda amb el perfil de sèrie, que és el que aquest sistema tenia (docs/30, docs/50).
+// **The identity of this beacon, which belongs to this board** (0.200.11, the owner: *«Derived from the board's MAC (unique per board, it is read
+// with `bt`)»*): the first ten bytes are the house's —`lunokOS` in ASCII and a byte of version— and the last six are the radio's address,
+// so what is read with `bt dev beacon` is the one of this board and two boards of the same house do not announce themselves with the same
+// UUID. A board that does not know its address keeps the default profile, which is what this system had (docs/30, docs/50).
 void the_beacon_of_this_board(uint8_t uuid[16]) {
   static const uint8_t kHouse[10] = {0x6c, 0x75, 0x6e, 0x6f, 0x6b, 0x4f, 0x53, 0x21, 0x00, 0x01};
   memcpy(uuid, kHouse, sizeof kHouse);
@@ -302,8 +302,8 @@ bool beacon_from_the_board() {
   return true;
 }
 
-// **L'adreça de la ràdio, escrita com l'escriu tothom** (0.200.14): `AA:BB:CC:DD:EE:FF`, que és el que una persona reconeix en una llista de
-// Bluetooth i el que fa que l'UUID del beacon es pugui llegir: els seus sis últims bytes són aquests (docs/30, docs/50).
+// **The radio's address, written the way everybody writes it** (0.200.14): `AA:BB:CC:DD:EE:FF`, which is what a person recognises in a list of
+// Bluetooth and what makes the beacon's UUID readable: its last six bytes are these (docs/30, docs/50).
 const char* address_text() {
   static char text[18];
   uint8_t addr[6] = {};
@@ -330,24 +330,24 @@ bool connected() {
   return radio != nullptr && radio->keyboard_connected();
 }
 
-// **Les dues ràdies, en una resposta** (1.0.2): el llum de la placa vol saber si el Bluetooth té algú a l'altra banda, i no per quin
-// camí hi és. `a2dp::connected()` és el sink que escolta i `connected()`/`host_connected()` són el teclat que escriu o el que nosaltres
+// **The two radios, in one answer** (1.0.2): the board's light wants to know whether Bluetooth has somebody on the other side, and not by which
+// path it is there. `a2dp::connected()` is the sink that listens and `connected()`/`host_connected()` are the keyboard that writes or the one we
 // escrivim (docs/30, docs/50).
 bool a_peer_is_there() {
   if (connected() || host_connected()) return true;
   return a2dp::connected();
 }
 
-// **I si hi ha dades passant**: el número és el de la font de so, que és l'única cosa d'aquest sistema que envia un doll de dades. Zero
-// en una banda que no té A2DP, que és el que ha de ser (docs/30, docs/50).
+// **And whether there is data flowing**: the number is the one of the sound source, which is the only thing in this system that sends a stream of data. Zero
+// on a side that has no A2DP, which is what it has to be (docs/30, docs/50).
 uint32_t data_calls() { return a2dp::fed_calls(); }
 
 bool tap(uint8_t mods, uint8_t usage) {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return false;
   if (!g_keyboard_on) return false;  // the keyboard is off in this run (docs/30)
-  // **Una tecla enviada**, amb els dotze mil·lisegons que espera entre prémer i deixar anar: és el que costa escriure cap a fora,
-  // i el que fa que `bt type` d'una frase sigui una mesura i no una endevinalla (docs/50).
+  // **One key sent**, with the twelve milliseconds it waits between pressing and releasing: it is what writing outwards costs,
+  // and what makes `bt type` of a sentence a measurement and not a guess (docs/50).
   meter::Scope metering(meter::kRadioTap);
   return radio->keyboard_tap(mods, usage);
 }
@@ -366,9 +366,9 @@ size_t type(const char* text) {
 
 int64_t on_since_ms() { return g_on_since_ms; }
 
-// **El que la ràdio és, amb els dos costats comptats** (0.190.194, l'amo: *«Si es posen a off tant dev com host, bt ha de ser off»*):
-// `off` vol dir que no hi ha cap dels dos, i qualsevol que hi sigui ja és un `on`. El dispositiu diu a més si algú s'hi ha connectat,
-// o sigui que una placa que ofereix un teclat i ningú el veu no és el mateix que una que té algú escrivint-hi (docs/30, docs/50).
+// **What the radio is, with both sides counted** (0.190.194, the owner: *«If both dev and host are set to off, bt has to be off»*):
+// `off` means that neither of the two is there, and any one that is there is already an `on`. The device also says whether somebody has connected to it,
+// so a board that offers a keyboard and nobody sees it is not the same as one that has somebody typing on it (docs/30, docs/50).
 const char* state_word() {
   if (!available()) return "this board has no radio";
   if (beacon_on()) return host_is_up() ? "on, a beacon and a host" : "on, a beacon";
@@ -380,20 +380,20 @@ const char* state_word() {
   return host_connected() ? "on, a host with a keyboard writing into it" : "on, a host";
 }
 
-// ------------------------------------------------------------------ l'amfitrió (0.190.188)
+// ------------------------------------------------------------------ the host (0.190.188)
 //
-// **La mateixa ràdio, l'altra direcció** (l'amo: *«Ja tenim bluetooth HID device, fem el Bluetooth HID Host»*). The radio gives eight
+// **The same radio, the other direction** (the owner: *«We already have bluetooth HID device, let's do the Bluetooth HID Host»*). The radio gives eight
 // bytes of a HID report and nothing else; what a key means is this file's business, and the way it means it is **the same road the
-// wire takes**: `shell::feed`. El prompt, les apps, l'editor de línia, Ctrl+D i Escape no saben —ni han de saber— si la tecla ha vingut
-// d'un cable o de l'aire (docs/30, docs/50).
+// wire takes**: `shell::feed`. The prompt, the apps, the line editor, Ctrl+D and Escape do not know —nor should they— whether the key came
+// from a wire or from the air (docs/30, docs/50).
 
 namespace {
 
-const uint8_t kShiftMask = 0x22;    // Shift esquerre i dret, els dos bits del primer byte
-const uint8_t kControlMask = 0x11;  // Control esquerre i dret, els dos bits del primer byte
+const uint8_t kShiftMask = 0x22;    // Left and right Shift, the two bits of the first byte
+const uint8_t kControlMask = 0x11;  // Left and right Control, the two bits of the first byte
 
-// **La taula de tecles, girada**: `key_of` diu quin Usage ID és un caràcter; el que arriba d'un teclat és el camí al revés. No es copia
-// la taula —es pregunta la que ja hi ha— perquè dues taules de tecles són dues taules que s'acaben desdient (docs/50).
+// **The key table, turned around**: `key_of` says which Usage ID a character is; what arrives from a keyboard is the way back. It is not copied
+// —the one already there is asked— because two key tables are two tables that end up contradicting each other (docs/50).
 char char_of(uint8_t usage, bool shifted) {
   for (char c = ' '; c < 0x7f; ++c) {
     const Key key = key_of(c);
@@ -403,8 +403,8 @@ char char_of(uint8_t usage, bool shifted) {
   return '\0';
 }
 
-// **Les tecles que no són un caràcter**: the arrows and the delete are escape sequences because that is what the line editor and the
-// apps already read from a wire, o sigui que el teclat de l'aire no inventa un tercer dialecte (docs/30, docs/85).
+// **The keys that are not a character**: the arrows and the delete are escape sequences because that is what the line editor and the
+// apps already read from a wire, so the keyboard of the air does not invent a third dialect (docs/30, docs/85).
 bool special(uint8_t usage, char* text, size_t& used, size_t cap) {
   const char* sequence = nullptr;
   size_t length = 0;
@@ -428,12 +428,12 @@ bool special(uint8_t usage, char* text, size_t& used, size_t cap) {
   return true;
 }
 
-// **On arriben les tecles del teclat d'algú altre**: eight bytes, the modifiers and up to six keys, and the reports of a key held down
-// arrive again and again —the board is told about the key and not about the repeats, o sigui que el que és igual a l'últim no es
-// torna a escriure (docs/50).
-// **El ratolí, que és el mateix servei amb un altre report** (0.190.191): three bytes —the buttons and the movement in x and y— and a
-// fourth when it has a wheel. El que aquest sistema en fa és **comptar-lo** i deixar que el prompt i les apps ho preguntin: un cursor a
-// la pàgina és una feina de la UI i no d'aquest fitxer (docs/30, docs/50).
+// **Where the keys of somebody else's keyboard arrive**: eight bytes, the modifiers and up to six keys, and the reports of a key held down
+// arrive again and again —the board is told about the key and not about the repeats, so what is equal to the last one is not
+// writes again (docs/50).
+// **The mouse, which is the same service with another report** (0.190.191): three bytes —the buttons and the movement in x and y— and a
+// fourth when it has a wheel. What this system does with it is **count it** and let the prompt and the apps ask: a cursor on
+// the page is a job of the UI and not of this file (docs/30, docs/50).
 int16_t g_mouse_x = 0;
 int16_t g_mouse_y = 0;
 uint8_t g_mouse_buttons = 0;
@@ -444,8 +444,8 @@ void mouse_arrived(const uint8_t* report, uint8_t len) {
   g_mouse_seen = true;
   g_mouse_x = static_cast<int16_t>(g_mouse_x + static_cast<int8_t>(report[1]));
   g_mouse_y = static_cast<int16_t>(g_mouse_y + static_cast<int8_t>(report[2]));
-  // **Els botons es diuen quan canvien i el moviment no**: a mouse moves dozens of times a second and a line for each one is a log
-  // nobody can read, o sigui que el que queda al registre és el clic (docs/50).
+  // **The buttons are said when they change and the movement is not**: a mouse moves dozens of times a second and a line for each one is a log
+  // nobody can read, so what stays in the log is the click (docs/50).
   if (buttons != g_mouse_buttons) {
     g_mouse_buttons = buttons;
     log_printf(pal::kLogInfo, "BT", "the mouse: button(s) %u, at %d, %d", static_cast<unsigned>(buttons), g_mouse_x, g_mouse_y);
@@ -455,8 +455,8 @@ void mouse_arrived(const uint8_t* report, uint8_t len) {
 
 void keys_arrived(const uint8_t* report, uint8_t len) {
   if (report == nullptr) return;
-  // **Un teclat són vuit bytes i un ratolí tres o quatre**: the length is the one honest thing the report has for telling them apart
-  // without the report map, i el que arriba més curt no és cap teclat (docs/50).
+  // **A keyboard is eight bytes and a mouse three or four**: the length is the one honest thing the report has for telling them apart
+  // without the report map, and what arrives shorter is no keyboard (docs/50).
   if (len >= 3 && len < 8) {
     mouse_arrived(report, len);
     return;
@@ -476,7 +476,7 @@ void keys_arrived(const uint8_t* report, uint8_t len) {
     if (special(usage, text, used, sizeof text)) continue;
     char c = char_of(usage, shifted);
     if (c == '\0') continue;
-    // **I el Control és el d'un teclat**: `a` amb Control és `0x01`, que és el que el prompt ja entén com a `Ctrl+D` i `Ctrl+C`.
+    // **And the Control is a keyboard's**: `a` with Control is `0x01`, which is what the prompt already understands as `Ctrl+D` and `Ctrl+C`.
     if (control && c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 1);
     if (used < sizeof text) text[used++] = c;
   }
@@ -485,18 +485,18 @@ void keys_arrived(const uint8_t* report, uint8_t len) {
 
 }  // namespace
 
-// **Si el ràdio té alguna cosa a què tornar, sense encendre'l per preguntar-ho** (0.190.203): la resposta és del HAL.
+// **Whether the radio has anything to go back to, without switching it on to ask** (0.190.203): the answer comes from the HAL.
 bool host_remembers() {
   hal::IBluetooth* radio = the_radio();
   return radio != nullptr && radio->host_remembers();
 }
 
-// **Connectat i escoltat són dues coses** (0.190.208): the host writes the CCCD of the report it wants a moment after it connects, i
-// una pàgina que només mira `connected()` pot estar enviant tecles a un aparell que encara no les rep (docs/30, docs/50).
+// **Connected and listening are two things** (0.190.208): the host writes the CCCD of the report it wants a moment after it connects, and
+// a page that only looks at `connected()` may be sending keys to a device that does not receive them yet (docs/30, docs/50).
 //
-// **I des de la 0.191.0 es pot preguntar per un dels dos reports** (l'amo: *«i no podem anunciar els dos dispositius sempre?»*): la placa
-// en publica dos i l'altre cap pot encendre'n un i no l'altre, o sigui que una pàgina que mou un punter vol saber del ratolí. `which` a
-// nul vol dir «algun dels dos», que és el que una persona vol saber d'un cop d'ull (docs/30, docs/50).
+// **And since 0.191.0 one of the two reports can be asked for** (the owner: *«and can't we announce the two devices always?»*): the board
+// publishes two and the other end can switch one on and not the other, so a page that moves a pointer wants to know about the mouse. `which` at
+// null means «either of the two», which is what a person wants to know at a glance (docs/30, docs/50).
 bool reports_enabled(const char* which) {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return false;
@@ -519,7 +519,7 @@ uint8_t host_scan(uint32_t ms, Peer* out, uint8_t cap) {
     return 0;
   }
   hal::IBluetooth::Peer found[8] = {};
-  // **L'exploració, que és el que una persona espera mirant el prompt**: tres segons de sèrie i el que costi el ràdio a sobre (docs/50).
+  // **The scan, which is what a person waits for looking at the prompt**: three seconds by default and what the radio costs on top (docs/50).
   meter::Scope metering(meter::kRadioScan);
   const uint8_t count = radio->host_scan(ms, found, 8);
   const uint8_t room = (count < cap) ? count : cap;
@@ -543,7 +543,7 @@ bool host_pair(uint8_t index) {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return false;
   if (!the_breaker_is_on()) return refused_by_the_breaker("the pairing of Bluetooth");
-  // **Connectar, descobrir i subscriure's**, que és una sola espera des del prompt i quatre feines del ràdio (docs/50).
+  // **Connecting, discovering and subscribing**, which is a single wait from the prompt and four jobs of the radio (docs/50).
   meter::Scope metering(meter::kRadioPair);
   return radio->host_pair(index);
 }
@@ -557,7 +557,7 @@ bool host_reconnect() {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr) return false;
   if (!the_breaker_is_on()) return refused_by_the_breaker("the way back to the paired device");
-  // **Tornar a un aparell ja conegut costa el mateix que lligar-s'hi**: connectar i subscriure's, sense descobrir (docs/50).
+  // **Going back to a device already known costs the same as binding to it**: connecting and subscribing, without discovering (docs/50).
   meter::Scope metering(meter::kRadioPair);
   return radio->host_reconnect();
 }
@@ -567,12 +567,12 @@ bool host_on() {
   if (radio == nullptr) return false;
   if (!the_breaker_is_on()) return refused_by_the_breaker("the host side of Bluetooth");
   const bool was_working = radio_is_working();
-  // **La segona porta del ràdio**, amb el mateix preu que la primera: la pila i el heap (docs/50).
+  // **The second door of the radio**, at the same price as the first: the stack and the heap (docs/50).
   meter::Scope metering(meter::kRadioUp);
   const bool up = radio->host_on();
   if (up && !was_working) g_on_since_ms = pal::system().millis();
-  // **Les dues bandes de la ràdio es diuen igual** (0.197.7): encendre l'amfitrió és encendre el Bluetooth, i el registre no ho ha de
-  // fer endevinar (docs/30, docs/50).
+  // **The two sides of the radio are called the same** (0.197.7): switching the host on is switching Bluetooth on, and the log must not
+  // make it guess (docs/30, docs/50).
   if (up) {
     log_printf(pal::kLogInfo, "BT", "the host side is on: this board listens to the other end");
   } else {
@@ -605,13 +605,13 @@ void host_off() {
   }
 }
 
-// **Ja no hi ha mode a triar** (0.191.0, l'amo: *«i no podem anunciar els dos dispositius sempre? després que hi hagi una app de teclat
-// o de mouse és indiferent»*): `device_word`, `has_a_mouse` i `be` vivien aquí perquè la placa era una cosa o l'altra i el mapa es
-// publicava segons la tria. Ara el mapa és el dels dos reports —el teclat l'1 i el ratolí el 2— i no es toca mai, o sigui que no hi ha
-// res a canviar ni cap vincle a esborrar: el que una app faci amb la placa és cosa de l'app (docs/30, docs/50).
+// **There is no mode to choose any more** (0.191.0, the owner: *«and can't we announce the two devices always? once there is a keyboard app
+// or a mouse app it doesn't matter»*): `device_word`, `has_a_mouse` and `be` lived here because the board was one thing or the other and the map was
+// published according to the choice. Now the map is the one of the two reports —the keyboard 1 and the mouse 2— and it is never touched, so there is
+// nothing to change and no bond to erase: what an app does with the board is the app's business (docs/30, docs/50).
 
-// **Oblidar l'altre cap** (0.191.2): el que es fa és dir-ho a la ràdio, que és qui té els vincles; i el registre i la resposta del prompt
-// diuen el que queda per fer a l'altre costat, que és treure l'aparell de la seva llista (docs/50).
+// **Forgetting the other end** (0.191.2): what is done is to tell the radio, which is the one that holds the bonds; and the log and the prompt's answer
+// say what is left to do on the other side, which is to take the device off its list (docs/50).
 void forget_the_device() {
   hal::IBluetooth* radio = the_radio();
   if (radio != nullptr) radio->device_forget();
@@ -627,9 +627,9 @@ bool press(uint8_t buttons) {
   return radio != nullptr && g_mouse_on && radio->mouse_press(buttons);
 }
 
-// **Les dues portes d'una pàgina** (0.190.204): the HAL counts in signed bytes and a page counts in whatever a finger did, o sigui que
-// el que arriba més enllà de cent vint-i-set es fa a trossos i no es desborda el signe; i el botó és una paraula perquè una pàgina no
-// ha de saber què és el bit 0 d'un report (docs/30, docs/50).
+// **The two doors of a page** (0.190.204): the HAL counts in signed bytes and a page counts in whatever a finger did, so
+// what arrives beyond one hundred and twenty-seven is cut into pieces and the sign does not overflow; and the button is a word because a page does not
+// have to know what bit 0 of a report is (docs/30, docs/50).
 bool move_for_a_page(int dx, int dy) {
   int left_x = dx;
   int left_y = dy;
@@ -695,21 +695,21 @@ void set_the_host_sink() {
   if (radio != nullptr) radio->host_sink(&keys_arrived);
 }
 
-// ------------------------------------------------------------------ la bateria i la consola per BLE (0.196.0)
+// ------------------------------------------------------------------ the battery and the console over BLE (0.196.0)
 
 namespace {
 
-// **El que arriba per la consola de BLE és el que arriba pel cable**: the bytes are given to `shell::feed`, que és la mateixa porta que
-// el teclat de l'amfitrió i el filferro, o sigui que el prompt, les fletxes, `Ctrl+D` i els retorns de carro es comporten igual
+// **What arrives over the BLE console is what arrives over the wire**: the bytes are given to `shell::feed`, which is the same door as
+// the host keyboard and the wire, so the prompt, the arrows, `Ctrl+D` and the carriage returns behave the same
 // (docs/30, docs/50).
 void console_arrived(const uint8_t* data, uint16_t len) {
   if (data == nullptr || len == 0) return;
   shell::feed(reinterpret_cast<const char*>(data), len);
 }
 
-// **I el que la consola escriu cap a l'altre costat**: el mirall del PAL rep cada tros que surt pel sèrie —el prompt, la resposta d'una
-// ordre i el registre quan `verbose` el posa aquí—, i el que es fa és donar-lo a la ràdio; si no hi ha ningú escoltant es perd, que és
-// el que aquest camí ha de fer (docs/30, docs/50).
+// **And what the console writes to the other side**: the PAL mirror receives every piece that goes out over the serial —the prompt, the answer of an
+// order and the log when `verbose` puts it here—, and what is done is to give it to the radio; if nobody is listening it is lost, which is
+// what this path has to do (docs/30, docs/50).
 void console_out(const uint8_t* data, size_t len) {
   hal::IBluetooth* radio = the_radio();
   if (radio == nullptr || data == nullptr || len == 0) return;
@@ -731,8 +731,8 @@ bool battery_on() {
   return radio->battery_on();
 }
 
-// **Per què la ràdio ha dit que no** (0.200.63): the page that switches a service on and gets a `false` needs the sentence the
-// driver has, i el que no en té contesta la cadena buida (docs/30, docs/50).
+// **Why the radio said no** (0.200.63): the page that switches a service on and gets a `false` needs the sentence the
+// driver has, and the one that does not have one answers the empty string (docs/30, docs/50).
 const char* last_error() {
   hal::IBluetooth* radio = the_radio();
   return (radio != nullptr) ? radio->last_error() : "";
@@ -761,7 +761,7 @@ bool console_on() {
   if (!the_breaker_is_on()) return refused_by_the_breaker("the console over Bluetooth");
   if (!radio->console_on()) return false;
   radio->console_sink(&console_arrived);
-  // **I el mirall del sèrie, que és el que fa que sigui «el mateix»** (l'amo: *«el mateix que es veu via serial, però per ble»*): without
+  // **And the serial mirror, which is what makes it «the same»** (the owner: *«the same as what is seen via serial, but over ble»*): without
   // it the other side would type into a console that never answers (docs/30, docs/50).
   pal::IConsole* console = pal::system().console();
   if (console != nullptr) console->mirror(&console_out);

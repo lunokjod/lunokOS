@@ -1,45 +1,45 @@
--- agenda: **un calendari perpetu amb events** (0.189.171, portada de `data/app/Agenda` del projecte del paper).
+-- agenda: **a perpetual calendar with events** (0.189.171, a port of `data/app/Agenda` from the paper project).
 --
--- **LA INTERFÍCIE ÉS LA DE L'ORIGINAL** (l'amo: *«Porta l'agenda, recorda... tot EXACTALENT IGUAL, però amb els nostres
--- controls UI i les nostres crides a sistema»*): el MES en una pantalla i EL DIA del mes en una altra.
+-- **THE INTERFACE IS THE ORIGINAL'S** (the owner: *«Bring the agenda, remember... all EXACTLY THE SAME, but with our
+-- UI controls and our system calls»*): the MONTH on one screen and THE DAY of the month on another.
 --
---   EL MES      el calendari del sistema (`ui.month`) amb els dies que tenen alguna cosa **marcats amb un punt** i avui amb
---               el seu marc, i el mes i l'any escrits a sobre. Un dit tria un dia i el dia s'obre; un dit que camina de
---               costat gira el MES i un que camina de dalt a baix mou l'ANY, perquè un any són dotze voltes d'un mes i
---               ningú no les ha de comptar. **El control del sistema camina els dies amb les fletxes i tria amb el centre**
---               (0.75.0); el gest del costat el llegeix aquesta pàgina, perquè un gest no arriba mai a l'arbre dels controls
---               i el que no es pren aquí és un gest que no fa res (docs/30).
+--   THE MONTH   the system calendar (`ui.month`) with the days that hold something **marked with a dot** and today with
+--               its own frame, and the month and the year written above. A finger picks a day and the day opens; a finger that walks
+--               sideways turns the MONTH and one that walks up and down moves the YEAR, because a year is twelve turns of a month and
+--               nobody has to count them. **The system control walks the days with the arrows and picks with the centre**
+--               (0.75.0); the sideways gesture is read by this page, because a gesture never reaches the tree of controls
+--               and what is not taken here is a gesture that does nothing (docs/30).
 --
---   EL DIA      la data escrita, els events D'AQUELL DIA en una llista —l'hora, `all day` o l'interval, i què és, en l'ordre
---               del rellotge i el dia sense hora primer—, **la fletxa de tornar a dalt a l'esquerra i el New a dalt a la
---               dreta** —les dues marques del sistema, `back` i `plus`, 1.1.46—, i a baix les dues tecles del que es fa amb
---               l'event triat: Change i Delete. La fila que un dit marca és sobre la qual actuen, i la línia de sota de la
---               llista diu què hi ha: la seva nota i si es repeteix.
+--   THE DAY     the written date, the events OF THAT DAY in a list —the hour, `all day` or the range, and what it is, in the order
+--               of the clock and the day with no hour first—, **the back arrow at the top left and the New at the top on the
+--               right** —the two system marks, `back` and `plus`, 1.1.46—, and below the two keys of what is done with
+--               the chosen event: Change and Delete. The row a finger marks is the one they act on, and the line below the
+--               list says what is there: its note and whether it repeats.
 --
---   EL FORMULARI un nom, una nota, la data, l'hora i el minut, quant dura i cada quant torna, més `All day` pel dia que no
---               té hora. **Les dues caixes són l'únic que s'escriu** i tot lo altre s'escull (`ui.selector` amb el
---               desplegable del sistema, `ui.picker`), o sigui que gairebé no hi ha res a validar: una hora de 24 no
---               existeix perquè la llista s'acaba a 23. **I la data es tria al calendari**: `Date` porta al mes amb el dia
---               del formulari triat, i un dit sobre un dia torna al formulari.
+--   THE FORM    a name, a note, the date, the hour and the minute, how long and how often, plus `All day` for the day with no
+--               hour. **The two boxes are the only thing typed** and everything else is picked (`ui.selector` with the
+--               system drop-down, `ui.picker`), so there is almost nothing to validate: an hour of 24 does not
+--               exist because the list ends at 23. **And the date is picked on the calendar**: `Date` goes to the month with the day
+--               of the form picked, and a finger on a day goes back to the form.
 --
--- **ON VIUEN ELS EVENTS, QUE ÉS LA DECISIÓ DE L'AMO DEL 7**: al terreny de l'app (`fs.data`), que és el que el sistema tria
--- —la targeta si hi és i el flaix si no—, i el fitxer és text, una línia per event (docs/30, docs/70). **I on és es diu a la
--- pantalla**, perquè és la diferència entre un event que sobreviu a la pròxima càrrega del firmware i un que no.
+-- **WHERE THE EVENTS LIVE, WHICH IS THE OWNER'S DECISION OF THE 7**: in the app's ground (`fs.data`), which is what the system picks
+-- —the card if there is one and the flash if not—, and the file is text, one line per event (docs/30, docs/70). **And where it is is said on the
+-- screen**, because it is the difference between an event that survives the next firmware load and one that does not.
 --
--- **I L'AVÍS, QUE ÉS L'ALTRA DECISIÓ DE L'AMO DEL 7**: una promesa es guarda amb l'aparell encès o adormit i **no es guarda
--- amb l'aparell apagat** (la regla del 3 d'octubre: apagar no arma res). O sigui que es promet **el pròxim event, exactament
--- un** —`alarm.at`— i el que queda massa lluny per a una sola promesa es promet **per etapes**, com fa el `Clock`: un
--- enllaç arriba tan lluny com arriba una promesa (`alarm.caps().max`) i, quan cau, el ganxo arma el següent.
--- **I el que sona es fa dins del ganxo** (la lliçó de la 0.189.145): una promesa crida `on_alarm` i l'app pot ser una
--- finestra, o sigui que el ganxo arma el següent avís i deixa dit quin event ha sonat; el torn de la pàgina obre el dia.
--- **L'original obria una targeta d'avís del sistema i aquí no hi ha cap canal** (`ui.notification_bar` és un control que la
--- pàgina pinta i no un avís del nucli, docs/30): el que fa l'avís és **obrir la pàgina al dia de l'event**, que és el que la
--- targeta feia en tocar-se (docs/30, docs/45).
+-- **AND THE ALARM, WHICH IS THE OTHER DECISION OF THE OWNER OF THE 7**: a promise is kept with the device on or asleep and **is not kept
+-- with the device off** (the rule of 3 October: switching off arms nothing). So **the next event, exactly
+-- one** —`alarm.at`— and what is too far away for a single promise is promised **in stages**, as the `Clock` does: a
+-- link reaches as far as a promise reaches (`alarm.caps().max`) and, when it falls, the hook arms the next one.
+-- **And what rings is done inside the hook** (the lesson of 0.189.145): a promise calls `on_alarm` and the app may be a
+-- window, so the hook arms the next alarm and leaves said which event has rung; the page's turn opens the day.
+-- **The original opened a system alarm card and here there is no channel at all** (`ui.notification_bar` is a control that the
+-- page paints and not a kernel alarm, docs/30): what the alarm does is **open the page on the event's day**, which is what the
+-- card did when touched (docs/30, docs/45).
 
 -- ============================================================== the sizes of the paper project
 --
--- Es demanen en píxels i no en passos perquè les dues cares d'aquest sistema no fan la mateixa línia: el projecte del paper
--- tenia `small` 33, `body` 43 i `title` 57 (docs/30, docs/92).
+-- They are asked in pixels and not in steps because the two faces of this system do not make the same line: the paper project
+-- had `small` 33, `body` 43 and `title` 57 (docs/30, docs/92).
 local function scale_for(line_px)
   local step = ui.line_height(1)
   if step <= 0 then step = 1 end
@@ -62,9 +62,9 @@ end
 local INK, PAPER = 0, 15
 local MARGIN, GAP = 20, 10
 
--- **Els noms dels mesos i dels dies són de l'app** i no del nucli (una llengua no és del nucli, docs/30): els del vidre
--- d'aquest sistema són els anglesos. El calendari del sistema en vol set de curts **de dilluns a diumenge** i gira la primera
--- columna amb `time.week()` (docs/30), i el text de les dates vol diumenge al zero, que és com compta el rellotge.
+-- **The names of the months and the days belong to the app** and not to the kernel (a language is not the kernel's, docs/30): the ones of the glass
+-- of this system are the English ones. The system calendar wants seven short ones **from Monday to Sunday** and turns the first
+-- column with `time.week()` (docs/30), and the date text wants Sunday at zero, which is how the clock counts.
 local MONTHS = { 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
                  'November', 'December' }
 local DAY_NAMES = { 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday' }
@@ -73,14 +73,14 @@ local MONTH_SHORT = { 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'S
 local WEEKDAYS = { 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su' }
 local REPEAT_NAMES = { 'once', 'every day', 'every week', 'every month', 'every quarter', 'every year' }
 
--- **Quants events cap en una pantalla de dia**: és el número del projecte del paper i no un gust —el que no hi cap es COMPTA
--- i es diu a la línia de sota— (docs/45).
+-- **How many events fit on a day screen**: it is the number of the paper project and not a taste —what does not fit is COUNTED
+-- and said on the line below— (docs/45).
 local MaxRows = 8
 
--- **La banda del teclat fa quatre files de seixanta-quatre píxels** (256, docs/30), i `kb:height()` no ho diu fins que la
--- banda és al vidre: el formulari s'ha de fer per a la vista que quedarà **abans** que el teclat hi sigui, o la primera
--- caixa que s'obre fa desaparèixer la meitat de les files. El número es mesura la primera vegada que la vista s'encongeix i
--- es queda per a la resta de l'encesa.
+-- **The keyboard band makes four rows of sixty-four pixels** (256, docs/30), and `kb:height()` does not say it until the
+-- band is on the glass: the form has to be made for the view that will be left **before** the keyboard is there, or the first
+-- box that opens makes half of the rows disappear. The number is measured the first time the view shrinks and
+-- it stays for the rest of the power-on.
 local kBandHeight = 256
 local band_h = 0
 
@@ -94,7 +94,7 @@ local HOURS, MINUTES = {}, {}
 for i = 0, 23 do HOURS[i + 1] = string.format('%02d', i) end
 for i = 0, 59 do MINUTES[i + 1] = string.format('%02d', i) end
 
--- **La durada és un sol camp i no dues hores** (the owner, 26/10: *«duracions de fins a 9h:30»*): the end is the start plus
+-- **The length is a single field and not two hours** (the owner, 26/10: *«lengths of up to 9h:30»*): the end is the start plus
 -- this, and zero is «no end», which is an event that is a moment. The midnight rule is what the day can hold, and a start
 -- late enough that `start + this` would cross midnight is refused and said.
 local LENGTHS = { 0, 15, 30, 45, 60, 90, 120, 180, 240, 480, 570 }
@@ -103,12 +103,12 @@ local LENGTH_NAMES = { 'no end', '15 min', '30 min', '45 min', '1 hour', '1h 30'
 
 -- ============================================================== the module and the file
 
--- **El mòdul de les dades és un fitxer de l'app** (`require` llegeix la carpeta de l'app, docs/30) i no sap res de la pantalla.
+-- **The data module is a file of the app** (`require` reads the app folder, docs/30) and knows nothing of the screen.
 local agenda = nil
 do
   local ok, module = pcall(require, 'events')
-  -- **Un mòdul que no hi és és mitja app, i mitja app és pitjor que una que diu per què**: sense això la primera crida que
-  -- necessita el calendari petaria amb un «attempt to index a nil value» que no diu res del fitxer que falta.
+  -- **A module that is not there is half an app, and half an app is worse than one that says why**: without this the first call that
+  -- needs the calendar would blow up with an «attempt to index a nil value» that says nothing of the missing file.
   if not ok or type(module) ~= 'table' then
     console.print('agenda: this app needs its own module: events.lua (' .. tostring(module) .. ')')
     return
@@ -122,7 +122,7 @@ if not file_ok or type(agenda_file) ~= 'string' or agenda_file == '' then
   return
 end
 
--- ============================================================== what the page is (docs/30 § la sessió `state`)
+-- ============================================================== what the page is (docs/30 § the `state` session)
 
 local kStateBytes = 1024
 local kLayout = 'v1'   -- bumped when a control is renamed or the page changes shape
@@ -146,10 +146,10 @@ local function unescape(text)
   return (text:gsub('\\(.)', function(c) return (c == 'n') and '\n' or c end))
 end
 
--- **El codi que desa i recupera és el mateix de totes les apps**, amb les claus d'aquesta afegides a la mateixa llista
+-- **The code that saves and restores is the same in every app**, with the keys of this one added to the same list
 -- (docs/30): the five of the format and the ones this page has —which screen, which day, which month the calendar was
--- showing, which event the form is writing and what the fields hold—, perquè tornar a una pàgina amb el formulari buit és
--- perdre el que algú estava escrivint. És el mateix format d'una cosa per línia que l'historial de la calculadora.
+-- showing, which event the form is writing and what the fields hold—, because coming back to a page with the form empty is
+-- losing what someone was writing. It is the same format of one thing per line as the calculator's history.
 local function save_state(now)
   local block = the_state()
   if block == nil then return false end
@@ -234,7 +234,7 @@ local hourSel, minSel, lenSel, repSel = nil, nil, nil, nil
 local rowEntries_ = {}   -- the entries of the day's list, to move the mark without building the page again
 local card = nil         -- the drop-down card of a field, while it is on the page
 local card_field = nil   -- the field that opened it, which is the one `choosing` has to be taken off
--- **El que un control ha demanat i el fil encara no ha fet**: a card opened inside the tap that asked for it takes the same
+-- **What a control has asked for and the thread has not done yet**: a card opened inside the tap that asked for it takes the same
 -- tap, and the system finishes writing the field *after* the hook —so a card put up there is painted over by it—. The wish
 -- is left here and the loop does it a turn later (docs/30, docs/45).
 local wanted_ = nil
@@ -244,7 +244,7 @@ local paint, open_month, open_day, open_form, save_form, shape_state
 
 -- ============================================================== small words
 
--- **Un text de dues línies, tallat on cap** (the original's `wrap = true`, that a `ui.label` of this system does not have):
+-- **A text of two lines, cut where it fits** (the original's `wrap = true`, that a `ui.label` of this system does not have):
 -- the break is the last word that fits and what does not fit in two lines is the label's business —it ends it with dots—.
 local function two_lines(text, width, scale)
   if ui.text_width(text, scale) <= width then return text, '' end
@@ -262,8 +262,8 @@ local function two_lines(text, width, scale)
   return text:sub(1, cut - 1), text:sub(cut + 1)
 end
 
---- **Una data que cap al vidre**: the long names are the ones of the original and a glass that cannot hold them gets the
--- short ones instead of a sentence that ends in three dots, perquè una data tallada a la meitat és pitjor que una data curta
+--- **A date that fits on the glass**: the long names are the ones of the original and a glass that cannot hold them gets the
+-- short ones instead of a sentence that ends in three dots, because a date cut in half is worse than a short date
 -- (docs/45).
 local function date_text(w, mo, d, scale, with_year, room)
   local index = (agenda.weekdayOf(w, mo, d) or 0) + 1
@@ -272,10 +272,10 @@ local function date_text(w, mo, d, scale, with_year, room)
   if room == nil or room <= 0 then room = wid - 2 * MARGIN end
   if ui.text_width(text, scale) <= room then return text end
 
-  -- **I si el nom sencer no hi cap, es baixa un esglaó i no dos** (1.1.46): the head of the day is two keys wide, i la data
-  -- curta amb l'any encara no hi cabia i es quedava en `Wed 12 ...`, que no diu ni el mes ni res. El que es prova és la curta
-  -- amb l'any i, si encara no hi cap, la curta i prou: un dia d'un mes que la pàgina acaba d'ensenyar no necessita el número de
-  -- l'any per ser llegit (docs/30, docs/45).
+  -- **And if the whole name does not fit, it drops one step and not two** (1.1.46): the head of the day is two keys wide, and the
+  -- short one with the year still did not fit and was left as `Wed 12 ...`, which says neither the month nor anything. What is tried is the short
+  -- one with the year and, if it still does not fit, the short one and nothing more: a day of a month the page has just shown does not need the number
+  -- of the year to be read (docs/30, docs/45).
   local short = string.format('%s %d %s', DAY_SHORT[index] or '?', d, MONTH_SHORT[mo] or '?')
   if with_year ~= false then
     local with = short .. string.format(' %04d', w)
@@ -303,10 +303,10 @@ local function today_in(y, mo)
   return now.day
 end
 
---- **On és el fitxer i quant hi ha**, que és la línia de sota del calendari quan no hi ha res més a dir.
+--- **Where the file is and how much is in it**, which is the line below the calendar when there is nothing else to say.
 --
--- El volum el diu el sistema (`fs.mounts()`, la targeta o el flaix) i no l'app: aquí l'app no tria on escriu —el seu terreny
--- és seu i el sistema decideix el volum— i el que ha de poder dir és on és (docs/30, docs/70).
+-- The volume is said by the system (`fs.mounts()`, the card or the flash) and not the app: here the app does not choose where it writes —its ground
+-- is its own and the system decides the volume— and what it has to be able to say is where it is (docs/30, docs/70).
 local function where_text()
   local volume = 'flash'
   local ok, mounts = pcall(fs.mounts)
@@ -321,8 +321,8 @@ local function where_text()
     end
   end
 
-  -- **La preposició és la de cada volum**: una targeta es llegeix A la targeta i una memòria interna EN el flaix, i és el
-  -- que deia l'original (docs/45).
+  -- **The preposition is each volume's own**: a card reads ON the card and an internal memory IN the flash, and it is
+  -- what the original said (docs/45).
   local where = (volume == 'card') and 'on the card' or 'in the flash'
   local n = #events_
   local text
@@ -346,10 +346,10 @@ local function month_text()
   return text
 end
 
---- **El pas del títol del mes**: el de sempre, i el més gran que hi cap quan la línia porta la paraula de qui tria.
+--- **The step of the month title**: the usual one, and the biggest that fits when the line carries the picker's word.
 --
--- El text sencer és el de l'original —`Pick the day · November 2026`— i una línia que acaba en tres punts no diu ni el mes
--- ni l'any, o sigui que el que cedeix és la mida de la font i no les paraules (docs/45).
+-- The whole text is the original's —`Pick the day · November 2026`— and a line that ends in three dots says neither the month
+-- nor the year, so what gives way is the font size and not the words (docs/45).
 local function month_scale()
   local text = month_text()
   for scale = kTitle, 1, -1 do
@@ -360,18 +360,18 @@ end
 
 --- The line under the month: what the reminder is holding, or why nothing is.
 --
--- **La veritat de l'avís és part de la pantalla** i no un detall: una promesa viu amb l'aparell encès o adormit i no amb
--- l'aparell apagat, i una app que callés això prometria una cosa que no pot guardar.
+-- **The truth of the alarm is part of the screen** and not a detail: a promise lives with the device on or asleep and not with
+-- the device off, and an app that kept quiet about this would promise something it cannot keep.
 local function remind_text()
   if armed_ > 0 then
     local e = events_[armed_]
-    -- **I la data que es diu és la de l'ocurrència i no la de la primera vegada**: un event que es repeteix cada setmana sona
-    -- el dia que toca, i la línia ha de dir aquest dia (0.190.7, docs/30).
+    -- **And the date that is said is the occurrence's and not the first time's**: an event that repeats every week rings
+    -- on the day it falls, and the line has to say that day (0.190.7, docs/30).
     local at = armedAt_ or e
     if e ~= nil and e.h ~= nil and at ~= nil then
       local text = string.format('Reminder: %s %02d:%02d', date_text(at.y, at.mo, at.d, kSmall, false), e.h, e.m)
       if ui.text_width(text, kSmall) <= wid - 2 * MARGIN then return text end
-      -- **El nom del dia es queda i el mes es fa curt** si cal: what a reminder needs is the day, and the month is the one a
+      -- **The day's name stays and the month goes short** if needed: what a reminder needs is the day, and the month is the one a
       -- person is looking at.
       return string.format('Reminder: %s %d %s %02d:%02d', DAY_SHORT[(agenda.weekdayOf(at.y, at.mo, at.d) or 0) + 1] or '?',
                            at.d, MONTH_SHORT[at.mo] or '?', e.h, e.m)
@@ -382,8 +382,8 @@ local function remind_text()
   return 'No reminder armed'
 end
 
---- The form's own line: the date it is writing and what is chosen, built from the fields —una línia que diu què està a punt
--- de desar el formulari és l'única manera de veure el final d'un interval abans de desar-lo—.
+--- The form's own line: the date it is writing and what is chosen, built from the fields —a line that says what is about
+-- to be saved by the form is the only way to see the end of a range before saving it—.
 local function form_text()
   local date = 'no date yet'
   if agenda.weekdayOf(formY_, formMo_, formD_) ~= nil then
@@ -442,8 +442,8 @@ local function reload_all()
     bad_ = extra or 0
     problem_ = ''
   else
-    -- **Un fitxer que no es pot llegir no és una agenda buida**: dir «cap event» d'un fitxer que hi és seria convidar a
-    -- escriure a sobre del que no s'ha pogut llegir.
+    -- **A file that cannot be read is not an empty agenda**: saying «no events» of a file that is there would be inviting
+    -- a write on top of what could not be read.
     events_ = {}
     bad_ = 0
     problem_ = 'Could not read ' .. agenda.File .. ': ' .. tostring(extra)
@@ -453,7 +453,7 @@ end
 local function save_events()
   local ok, why = agenda.save(agenda_file, events_)
   if ok then return true end
-  -- **El codi i no la taula** (0.190.24): a `fs.write` that fails answers a table, and `tostring` of it is `table 0x…`
+  -- **The code and not the table** (0.190.24): a `fs.write` that fails answers a table, and `tostring` of it is `table 0x…`
   -- on the line of the page (docs/30).
   hint_ = 'Could not save: ' .. tostring((type(why) == 'table') and (why.code or why.message) or why)
   reload_all()
@@ -475,14 +475,14 @@ end
 local function cancel_mine()
   local ok, mine = pcall(alarm.list)
   if not ok or type(mine) ~= 'table' then return end
-  -- **Només les seves**: `alarm.list()` és la cua del sistema —la de la `battery` i la del `meteo` també hi són— i anul·lar-ne
-  -- una que no és d'aquesta app només deixa una línia d'avís al registre (docs/30).
+  -- **Only its own**: `alarm.list()` is the system queue —the `battery` one and the `meteo` one are there too— and cancelling
+  -- one that is not this app's only leaves a warning line in the log (docs/30).
   for _, one in ipairs(mine) do
     if type(one) == 'table' and one.id ~= nil and one.app == app.id then pcall(alarm.cancel, one.id) end
   end
 end
 
--- **S'ARMA EL QUE AQUESTA APP TÉ, I EN TÉ UN**: the next event, whichever it is. The system has no "replace this one", so
+-- **WHAT THIS APP HAS IS ARMED, AND IT HAS ONE**: the next event, whichever it is. The system has no "replace this one", so
 -- what changes is asked for again from the start, and only the promises of this app (the `app` field of the queue).
 local function arm_next()
   cancel_mine()
@@ -492,12 +492,12 @@ local function arm_next()
   local best, ms, far = agenda.soonest(events_, time.date())
 
   if best ~= nil and ms ~= nil then
-    -- **El payload diu QUINA ocurrència i no el mot «remind»** (0.190.7): un `raise` obre la pàgina de zero, o sigui que el
-    -- ganxo es troba `armed_` a zero i l'única cosa que sap del que ha sonat és el que l'alarma porta a dins. Amb la data, el
-    -- ganxo obre el dia que ha sonat encara que la pàgina s'hagi construït fa un moment (docs/30, docs/60).
-    -- **`time.date` diu els noms de la seva taula** (`year`, `month`, `day`) i l'event diu els seus (`y`, `mo`, `d`): es
-    -- normalitzen aquí perquè la resta del fitxer només en conegui un, i un `day.y` sobre la taula del rellotge és un `nil`
-    -- que peta al `format` (trobat a l'emulador, 18/11).
+    -- **The payload says WHICH occurrence and not the word «remind»** (0.190.7): a `raise` opens the page from scratch, so the
+    -- hook finds `armed_` at zero and the only thing it knows of what has rung is what the alarm carries inside. With the date, the
+    -- hook opens the day that rang even if the page was built a moment ago (docs/30, docs/60).
+    -- **`time.date` says the names of its table** (`year`, `month`, `day`) and the event says its own (`y`, `mo`, `d`): they are
+    -- normalised here so the rest of the file knows only one, and a `day.y` on the clock's table is a `nil`
+    -- that blows up at `format` (found on the emulator, 18/11).
     local at = nil
     local now = time.now()
     if now ~= nil and now > 0 then
@@ -507,8 +507,8 @@ local function arm_next()
     local day = at or events_[best]
     local payload = string.format('%04d-%02d-%02d', day.y, day.mo, day.d)
 
-    -- **`raise` perquè l'avís arribi**: una promesa que obre la pàgina és l'única manera que aquest sistema té d'ensenyar una
-    -- cosa a l'hora dita; sense això l'avís només passaria per una finestra que ningú veu (docs/30, docs/60).
+    -- **`raise` so that the alarm arrives**: a promise that opens the page is the only way this system has to show a
+    -- thing at the said hour; without this the alarm would only pass through a window nobody sees (docs/30, docs/60).
     local ok = pcall(alarm.at, { in_ms = math.floor(ms), payload = payload, raise = true, persist = true })
     if ok then
       armed_, armedAt_ = best, { y = day.y, mo = day.mo, d = day.d }
@@ -517,10 +517,10 @@ local function arm_next()
     end
   end
 
-  -- **Aquí una promesa no té el sostre de vint-i-quatre dies del projecte del paper**: `in_ms` és un enter de seixanta-quatre
-  -- bits i el rellotge accepta una hora a mesos de distància, o sigui que l'avís es promet sencer i **la cadena per etapes no
-  -- cal** —el `stage` del paper hi era perquè el seu rellotge comptava en mil·lisegons de trenta-dos bits—. El que queda és la
-  -- línia que diu per què no s'ha pogut prometre, que és la part honesta (docs/30, docs/45, docs/60).
+  -- **Here a promise has no twenty-four day ceiling from the paper project**: `in_ms` is a sixty-four
+  -- bit integer and the clock accepts an hour months away, so the alarm is promised whole and **the chain by stages is not
+  -- needed** —the paper's `stage` was there because its clock counted in thirty-two bit milliseconds—. What is left is the
+  -- line that says why it could not be promised, which is the honest part (docs/30, docs/45, docs/60).
   if far and armed_ == 0 and why_ == '' then why_ = 'the next one is out of reach' end
 end
 
@@ -553,7 +553,7 @@ local function add_months(y, mo, delta)
   return y, mo
 end
 
---- **El mes de la pantalla, mogut des de qualsevol lloc**: it is the ONE place that changes `seenY_` and `seenMo_`, so the
+--- **The month of the screen, moved from anywhere**: it is the ONE place that changes `seenY_` and `seenMo_`, so the
 -- calendar and its marks cannot come to disagree.
 local function show_month_at(y, mo)
   if y == nil or mo == nil then return end
@@ -566,8 +566,8 @@ local function show_month_at(y, mo)
   end
   mark_month()
   paint()
-  -- **El gir del mes demana el rentat de setze nivells**: el calendari sencer és tinta nova sobre la del mes d'abans i la
-  -- passada barata deixa el fantasma dels números vells a sota dels nous (docs/50, docs/90).
+  -- **The turn of the month asks for the sixteen-level wash**: the whole calendar is new ink over the previous month's and the
+  -- cheap pass leaves the ghost of the old numbers under the new ones (docs/50, docs/90).
   ui.present('gl16')
 end
 
@@ -585,7 +585,7 @@ local function root_panel(gap)
   return root
 end
 
--- **El que la pàgina diu**, que és el text de cada línia que no és d'un control.
+-- **What the page says**, which is the text of every line that does not belong to a control.
 paint = function()
   if screen == nil then return end
 
@@ -598,7 +598,7 @@ paint = function()
     if monthHint1 ~= nil and monthHint2 ~= nil then
       local hint
       if picking_ then
-        -- **Mentre el mes és el triador de la data, ho diu**: the file's line and the count are not what a finger needs to know
+        -- **While the month is the date picker, it says so**: the file's line and the count are not what a finger needs to know
         -- here, and a screen that did not say what it is waiting for would look hung.
         hint = 'Tap the day of the event. It goes back to the form.'
       else
@@ -640,8 +640,8 @@ open_month = function(y, mo, select)
   if y ~= nil then seenY_ = y end
   if mo ~= nil then seenMo_ = mo end
 
-  -- **El dia que la pàgina assenyala**: el que s'ha obert, quan es torna del dia, i el d'avui quan la pàgina s'obre de zero
-  -- —l'original feia el mateix amb `cal:set_selected(day_)` abans de tornar-hi— (docs/45).
+  -- **The day the page points at**: the one that was opened, when coming back from the day, and today's when the page opens from zero
+  -- —the original did the same with `cal:set_selected(day_)` before going back— (docs/45).
   selected_ = select or 0
 
   page_, marked_, hint_ = 1, -1, ''
@@ -656,8 +656,8 @@ open_month = function(y, mo, select)
 
   monthTitle = make_label(wid - 2 * MARGIN, line(kTitle), '', kTitle, 'left')
   if monthTitle == nil then return end
-  -- **El títol es queda dins de la seva línia encara que la font sigui més petita**: quan la línia porta la paraula de qui
-  -- tria la data el pas baixa, i un text que s'enganxa a dalt deixaria un forat a sota (docs/45).
+  -- **The title stays inside its line even if the font is smaller**: when the line carries the word of whoever
+  -- picks the date the step drops, and a text that sticks to the top would leave a hole below (docs/45).
   monthTitle.valign = 'middle'
   root:add(monthTitle)
 
@@ -665,9 +665,9 @@ open_month = function(y, mo, select)
   if remindLine == nil then return end
   root:add(remindLine)
 
-  -- **Les caselles del calendari són quadrades**: el control reparteix la seva caixa en set files —una pels noms dels dies i
-  -- sis per a les setmanes— i una caixa alta fa els dies llargs i separats; **el que el projecte del paper dibuixava eren
-  -- caselles de l'amplada d'una columna** (docs/30, docs/45).
+  -- **The calendar boxes are square**: the control shares its box into seven rows —one for the names of the days and
+  -- six for the weeks— and a tall box makes the days long and separated; **what the paper project drew were
+  -- boxes the width of a column** (docs/30, docs/45).
   cal = ui.month(wid - 2 * MARGIN, wid - 2 * MARGIN)
   if cal == nil then
     console.print('agenda: no calendar for the month')
@@ -679,20 +679,20 @@ open_month = function(y, mo, select)
   cal.weekdays = WEEKDAYS
   cal.scale = kBody
   cal.on_pick = function(self, day)
-    -- **El dia es tria, i què vol dir depèn de la pantalla**: on the month it opens that day, and while the form has sent us
+    -- **The day is picked, and what it means depends on the screen**: on the month it opens that day, and while the form has sent us
     -- here with `Date` it fills the form's date and goes back to the form.
     if day == nil or day <= 0 then return end
     if picking_ then
       formY_, formMo_, formD_ = cal.year, cal.month, day
       picking_ = false
-      open_form(editing_, false, true)   -- keep: la data és la que s'acaba de triar
+      open_form(editing_, false, true)   -- keep: the date is the one just picked
       return
     end
     open_day(day)          -- the month opens the day on top of itself
   end
   root:add(cal)
 
-  -- **El que sobra és un buit i no un calendari estirat**: the hints sit at the bottom of the page as they did in the paper.
+  -- **What is left over is a blank and not a stretched calendar**: the hints sit at the bottom of the page as they did in the paper.
   local spring = ui.label(wid - 2 * MARGIN, 4)
   if spring ~= nil then
     spring.weight = 1
@@ -710,8 +710,8 @@ open_month = function(y, mo, select)
 
   mark_month()
   paint()
-  -- **El gir del mes demana el rentat de setze nivells**: el calendari sencer és tinta nova sobre la del mes d'abans i la
-  -- passada barata deixa el fantasma dels números vells a sota dels nous (docs/50, docs/90).
+  -- **The turn of the month asks for the sixteen-level wash**: the whole calendar is new ink over the previous month's and the
+  -- cheap pass leaves the ghost of the old numbers under the new ones (docs/50, docs/90).
   ui.present('gl16')
 end
 
@@ -734,8 +734,8 @@ local function reload_day()
     end
 
     entry.marked = (index - 1 == marked_)
-    -- **La marca es mou sense tornar a fer la pàgina**: the entries are this app's controls and the list does not say which
-    -- one a finger pressed; cada fila ho diu ella i la que hi era es desdiu.
+    -- **The mark moves without repainting the page**: the entries are this app's controls and the list does not say which
+    -- one a finger pressed; each row says it itself and the one that was there unsays it.
     entry.on_click = function()
       marked_ = index - 1
       hint_ = ''
@@ -751,14 +751,14 @@ local function reload_day()
   end
 end
 
---- **El dia, i si és una vista nova**: `push` és cert quan el dia s'obre des del mes —una pàgina a sobre d'una altra— i fals
--- quan el que es fa és tornar-lo a fer sobre la que ja hi és (tornar del formulari, esborrar, el pessic).
+--- **The day, and whether it is a new view**: `push` is true when the day opens from the month —a page on top of
+-- another— and false when what is done is to make it again over the one that is already there (back from the form, delete, the pinch).
 open_day = function(d, push)
   if seenY_ == 0 or d == nil or d < 1 then return end
   if d > agenda.daysInMonth(seenY_, seenMo_) then return end
 
-  -- **La marca de la fila es queda si el dia és el mateix**: tornar del formulari al dia que s'estava mirant no és perdre
-  -- quina fila tenia la marca.
+  -- **The row mark stays if the day is the same**: coming back from the form to the day that was being looked at is not
+  -- losing which row had the mark.
   if d ~= day_ then marked_ = -1 end
   day_, page_, hint_ = d, 2, ''
 
@@ -770,12 +770,12 @@ open_day = function(d, push)
   if root == nil then return end
   screen = root
 
-  -- **La capçalera del dia: la fletxa que torna a l'esquerra, la data al mig i el New a la dreta** (1.1.46, l'amo: *«el botò
-  -- Back ha de ser una fletxa, com en altres apps i estar a dalt no abaix. El botó New també ha de ser una icona com la que hem
-  -- usat a altres apps»*): la tornada és la marca `back` del sistema —el xevró de la cantonada de Handwrite i de Moonlight— i el
-  -- New és la marca `plus`, i les dues són tecles del sistema amb la seva vora, que és el que fa que una tecla d'una app i la
-  -- targeta de la barra es llegeixin igual (docs/30, docs/92). El que es guanya és la fila de baix sencera: la llista té una
-  -- tecla menys a sobre i el que hi ha sota la data es queda amb el que ha deixat.
+  -- **The day header: the arrow that goes back on the left, the date in the middle and the New on the right** (1.1.46, the owner: *«the Back
+  -- button has to be an arrow, like in other apps and be at the top not at the bottom. The New button also has to be an icon like the one we have
+  -- used in other apps»*): the way back is the system `back` mark —the chevron of the corner of Handwrite and of Moonlight— and
+  -- New is the `plus` mark, and both are system keys with their border, which is what makes a key of an app and the
+  -- card of the bar read the same (docs/30, docs/92). What is gained is the whole bottom row: the list has one
+  -- key less on top of it and what is under the date keeps what it has left.
   local headH = math.max(line(kBody), 48)
   local keyW = headH
   local head = ui.panel(wid - 2 * MARGIN, headH, 'horizontal')
@@ -794,8 +794,8 @@ open_day = function(d, push)
     head:add(backBtn)
   end
 
-  -- **La data es queda el que les dues tecles deixen** i es torna a escriure curta si no hi cap: `date_text` mesura contra
-  -- l'espai que li donen i no contra la pàgina sencera (docs/30, docs/45).
+  -- **The date keeps what the two keys leave** and it is written short again if it does not fit: `date_text` measures against
+  -- the space it is given and not against the whole page (docs/30, docs/45).
   dayTitleRoom = wid - 2 * MARGIN - 2 * keyW - 2 * head.gap
   if dayTitleRoom < 1 then dayTitleRoom = 1 end
   dayTitle = make_label(dayTitleRoom, headH, '', kBody, 'left')
@@ -827,8 +827,8 @@ open_day = function(d, push)
   if dayHint2 == nil then return end
   root:add(dayHint2)
 
-  -- **Les dues tecles que queden són les del que es fa amb l'event triat**, una per línia, que és com les té l'original: una
-  -- fila de tres tecles de seixanta-tres píxels no hi cap amb els dits d'una mà.
+  -- **The two keys that are left are the ones of what is done with the picked event**, one per line, which is how the original has them: a
+  -- row of three keys of sixty-three pixels does not fit under the fingers of one hand.
   local function mark_first()
     hint_ = 'Mark an event first: tap the row it is in.'
     paint()
@@ -852,8 +852,8 @@ open_day = function(d, push)
     deleteBtn.on_click = function()
       if not mark_first() then return end
 
-      -- **L'event es treu de la llista i el fitxer s'escriu**: no hi ha cap segona còpia enlloc, o sigui que el que no s'ha
-      -- escrit no ha passat.
+      -- **The event is taken out of the list and the file is written**: there is no second copy anywhere, so what has not
+      -- been written has not happened.
       local i = dayRows_[marked_ + 1].i
       table.remove(events_, i)
 
@@ -882,8 +882,8 @@ local function close_card()
   if card == nil then return end
   pcall(card.release, card)
   card = nil
-  -- **El camp que ha obert la targeta torna a ser un camp**: el sistema posa `choosing` quan crida `on_open` i tornar-la a
-  -- apagar és de l'app, també quan la targeta es tanca amb un toc fora d'ella (docs/30, docs/90).
+  -- **The field that opened the card is a field again**: the system sets `choosing` when it calls `on_open` and turning it
+  -- off again is the app's job, also when the card is closed with a touch outside it (docs/30, docs/90).
   if card_field ~= nil then card_field.choosing = false end
   card_field = nil
 end
@@ -903,14 +903,14 @@ local function pick_from(selector, names, keep)
     keep(index)
     close_card()
     paint()
-    -- **La targeta és mitja pàgina de tinta i el formulari torna a sota**: el rentat de setze nivells és el que fa que el
-    -- que queda al vidre sigui el formulari i no la seva ombra (docs/50, docs/90).
+    -- **The card is half a page of ink and the form comes back under it**: the sixteen-level wash is what makes what
+    -- is left on the glass be the form and not its shadow (docs/50, docs/90).
     ui.present('gl16')
   end
   box:place(12, line(kTitle) + 20)
   card, card_field = box, selector
-  -- **El cercle va a la targeta**: mentre és al vidre és l'únic lloc on paren el dial i els dits, i el camp de sota no
-  -- respon res. Quan la targeta marxa, el cercle torna sol (docs/30, docs/90).
+  -- **The circle goes to the card**: while it is on the glass it is the only place where the dial and the fingers stop,
+  -- and the field under it answers nothing. When the card leaves, the circle comes back by itself (docs/30, docs/90).
   ui.focus(box)
   ui.present('gl16')
 end
@@ -926,26 +926,26 @@ open_form = function(which, push, keep)
   page_, hint_ = 3, ''
 
   if not keep then
-    -- **La data és la del dia que s'ha obert el formulari** fins que algú en tria una altra amb `Date`, i per això una
-    -- tornada del calendari no la torna a escriure: el qui la sap és el triador, no el dia que hi ha a sota (docs/45).
+    -- **The date is the one of the day the form was opened** until someone picks another one with `Date`, and that is why
+    -- a come-back from the calendar does not write it again: the one who knows it is the picker, not the day under it (docs/45).
     formY_ = e and e.y or seenY_
     formMo_ = e and e.mo or seenMo_
     formD_ = e and e.d or day_
   end
 
   if keep then
-    -- **El formulari torna amb les seves paraules**, que són el que la persona hi havia escrit i són al bloc `state`.
+    -- **The form comes back with its words**, which are what the person had written there and are in the `state` block.
   elseif which ~= nil then
     title_ = e and e.title or ''
     note_ = e and (e.note or '') or ''
 
-    -- **Un camp que ningú ha tocat és al guió**, que és la manera del control de dir «cap valor»: l'hora s'ha de triar, i el
-    -- minut comença a zero perquè un minut de zero és un minut.
+    -- **A field nobody has touched is on the dash**, which is the control's way of saying «no value»: the hour has to be
+    -- picked, and the minute starts at zero because a minute of zero is a minute.
     hour_pick_ = (e and e.h and (e.h + 1)) or 0
     min_pick_ = (e and e.m and (e.m + 1)) or 1
 
-    -- **La durada**: la que l'event ja tenia si és una de les tries, i el final que tenia guardat a part —un `13:30-14:20`
-    -- escrit a mà no és cap durada d'aquesta llista, i una edició que no toca la durada no l'ha de moure—.
+    -- **The length**: the one the event already had if it is one of the choices, and the end it had stored apart —a
+    -- `13:30-14:20` written by hand is not a length of this list, and an edit that does not touch the length must not move it—.
     lenTouched_ = false
     editEnd_ = (e and e.eh) and { h = e.eh, m = e.em } or nil
 
@@ -977,14 +977,14 @@ open_form = function(which, push, keep)
   if root == nil then return end
   screen = root
 
-  -- **Les nou files es reparteixen el que queda i no tenen una alçada escrita al fitxer**, i el que queda és el de la vista
-  -- **amb la banda del teclat al vidre**: si el formulari es fes per a la pàgina sencera, obrir una caixa l'hauria de tornar
-  -- a fer —i una pàgina tornada a fer deixa el teclat escrivint en una caixa que ja no és al vidre—. `kb:height()` diu la
-  -- banda que prendrà, i amb aquest número el formulari cap igual abans i després (docs/30, docs/45).
+  -- **The nine rows share what is left and they do not have a height written in the file**, and what is left is the one of the view
+  -- **with the keyboard band on the glass**: if the form were made for the whole page, opening a box would have to make it
+  -- again —and a page made again leaves the keyboard writing in a box that is no longer on the glass—. `kb:height()` says the
+  -- band it will take, and with this number the form fits the same before and after (docs/30, docs/45).
   local band = (band_h > 0) and band_h or kBandHeight
   do
-    -- **I si la banda diu el que fa, mana ella**: `kb:height()` respon zero mentre el teclat no és al vidre i el número de
-    -- veritat quan hi és, o sigui que el que s'ha mesurat una vegada és el que val (docs/30).
+    -- **And if the band says what it does, it rules**: `kb:height()` answers zero while the keyboard is not on the glass and the real
+    -- number when it is, so what has been measured once is what counts (docs/30).
     local ok, kb = pcall(ui.keyboard)
     if ok and kb ~= nil then
       local h_ok, h = pcall(function() return kb:height() end)
@@ -992,8 +992,8 @@ open_form = function(which, push, keep)
     end
   end
 
-  -- **Nou files d'alçada variable** —les dues caixes, la fila de `All day` i `Date`, els quatre selectors i les dues tecles—:
-  -- la línia del formulari té la seva plaça comptada a part (`hint_h`) i no és una fila d'aquestes (docs/45).
+  -- **Nine rows of variable height** —the two boxes, the row of `All day` and `Date`, the four selectors and the two keys—:
+  -- the form line has its place counted apart (`hint_h`) and is not one of these rows (docs/45).
   local rows = 9
   local hint_h = line(kSmall) * 2
   local room = hei - band
@@ -1004,9 +1004,9 @@ open_form = function(which, push, keep)
   console.print(string.format('agenda: the form is laid out in %d px: the band takes %d of %d and a row is %d',
                               room, band, hei, row_h))
 
-  -- **La línia del formulari és A SOBRE dels camps**, que és on era: la pàgina del dia hi té la data i el que el formulari
-  -- està a punt de desar, i els camps van a sota (docs/45). El títol del dia no hi és quan hi ha formulari, i la línia que
-  -- el substitueix és la que diu què se'n farà.
+  -- **The form line is ABOVE the fields**, which is where it was: the page of the day has the date there and what the form
+  -- is about to save, and the fields go under it (docs/45). The title of the day is not there when there is a form, and the line
+  -- that replaces it is the one that says what will be done with it.
   dayHint1 = make_label(wid - 2 * MARGIN, line(kSmall), '', kSmall, 'left')
   if dayHint1 == nil then return end
   root:add(dayHint1)
@@ -1025,7 +1025,7 @@ open_form = function(which, push, keep)
   noteBox.text = note_
   root:add(noteBox)
 
-  -- `All day` i `Date` comparteixen fila: el formulari ha de cabre amb el teclat obert.
+  -- `All day` and `Date` share a row: the form has to fit with the keyboard open.
   local dateRow = ui.panel(wid - 2 * MARGIN, row_h, 'horizontal')
   if dateRow == nil then return end
   dateRow.gap = 8
@@ -1034,8 +1034,8 @@ open_form = function(which, push, keep)
   local check_w = (wid - 2 * MARGIN) * 60 // 100
   allDayChk = ui.checkbox(check_w, row_h)
   if allDayChk ~= nil then
-    -- **Les paraules d'una casella són un fill i no un camp**: el control dibuixa la càpsula i el seu lloc, i el que una
-    -- persona llegeix al costat és una etiqueta de l'app (docs/30, docs/92).
+    -- **The words of a checkbox are a child and not a field**: the control draws the capsule and its place, and what a
+    -- person reads next to it is a label of the app (docs/30, docs/92).
     local words = make_label(check_w - 100, line(kBody) + 6, 'All day', kBody, 'left')
     if words ~= nil then
       words:place(92, (row_h - line(kBody) - 6) // 2)
@@ -1044,10 +1044,10 @@ open_form = function(which, push, keep)
     allDayChk.checked = all_day_
     allDayChk.on_change = function(self, on)
       all_day_ = on and true or false
-      -- **El que `All day` canvia**: l'hora, el minut i la durada deixen de ser botons, perquè un event sense hora no té
-      -- moment i un control apagat ho diu sense que ningú ho expliqui. Els valors es queden on són.
-      -- **Un control apagat és `disabled`** i no una paraula inventada (0.100.0): es dibuixa en el to fluix i el dial, el dit
-      -- i el centre no hi arriben, que és el que l'original deia amb `set_enabled` (docs/30, docs/92).
+      -- **What `All day` changes**: the hour, the minute and the length stop being buttons, because an event with no hour has no
+      -- moment and a control that is off says it without anyone explaining it. The values stay where they are.
+      -- **A control that is off is `disabled`** and not an invented word (0.100.0): it is drawn in the soft tone and the dial, the finger
+      -- and the centre do not reach it, which is what the original said with `set_enabled` (docs/30, docs/92).
       if hourSel ~= nil then hourSel.disabled = all_day_ end
       if minSel ~= nil then minSel.disabled = all_day_ end
       if lenSel ~= nil then lenSel.disabled = all_day_ end
@@ -1062,8 +1062,8 @@ open_form = function(which, push, keep)
     dateBtn.title = 'Date'
     dateBtn.weight = 1
     dateBtn.on_click = function()
-      -- **El mes és el triador de la data**, i això és tot: hi va amb el dia del formulari triat, i el calendari sap que
-      -- està triant perquè `picking_` ho diu. La vista no canvia, o sigui que el pessic d'aquí torna al formulari.
+      -- **The month is the date picker**, and that is all: it goes there with the day of the form that is picked, and the calendar knows it
+      -- is picking because `picking_` says so. The view does not change, so the pinch from here goes back to the form.
       if titleBox ~= nil then title_ = titleBox.text or '' end
       if noteBox ~= nil then note_ = noteBox.text or '' end
       picking_ = true
@@ -1086,7 +1086,7 @@ open_form = function(which, push, keep)
     one.index = index
     one.empty = '-'
     one.on_open = function(self)
-      -- **El camp deixa el desig i el bucle obre la targeta**: obrir-la aquí seria obrir-la dins del toc que la demana
+      -- **The field leaves the wish and the loop opens the card**: opening it here would be opening it inside the touch that asks for it
       -- (docs/30, docs/45).
       wanted_ = function() pick_from(self, names, keep) end
     end
@@ -1135,8 +1135,8 @@ open_form = function(which, push, keep)
   if push ~= false then app.view_push() end
 end
 
---- **El que no pot ser un event es refusa aquí i es diu aquí**, i cada refús té una frase: les dues coses que el fitxer no
--- pot guardar, l'hora que ningú ha triat, la data que el calendari no té, i el final que creuaria la mitjanit.
+--- **What cannot be an event is refused here and said here**, and every refusal has a sentence: the two things the file cannot
+-- store, the hour nobody has picked, the date the calendar does not have, and the end that would cross midnight.
 save_form = function()
   if titleBox ~= nil then title_ = titleBox.text or '' end
   if noteBox ~= nil then note_ = noteBox.text or '' end
@@ -1165,7 +1165,7 @@ save_form = function()
           endH, endM = math.floor(over / 60), over % 60
         end
       elseif not lenTouched_ and editEnd_ ~= nil then
-        -- **El final que tenia una línia escrita a mà**, que no és cap de les tries.
+        -- **The end that a hand-written line had**, which is not one of the choices.
         endH, endM = editEnd_.h, editEnd_.m
       end
     end
@@ -1186,8 +1186,8 @@ save_form = function()
       end
 
       if save_events() then
-        -- **La pantalla va al dia que s'ha desat**, que no sempre és el que estava obert: un event amb una altra data es
-        -- desaria i després no es veuria, que sembla exactament un desat que no ha passat.
+        -- **The screen goes to the day that has been saved**, which is not always the one that was open: an event with another date would be
+        -- saved and then would not be seen, which looks exactly like a save that has not happened.
         seenY_, seenMo_, day_ = e.y, e.mo, e.d
         marked_, hint_ = -1, 'Saved.'
         formY_, formMo_, formD_ = e.y, e.mo, e.d
@@ -1230,12 +1230,12 @@ shape_of = function()
   }
 end
 
---- **Una promesa crida aquest ganxo hi hagi pàgina o no** (0.189.145): it cannot wait and it cannot paint a page that may not
+--- **A promise calls this hook whether there is a page or not** (0.189.145): it cannot wait and it cannot paint a page that may not
 -- exist. It says which event rang and arms the next one, and the turn of the page opens that day.
 --
--- **I el que ha sonat es llegeix del payload i no de `armed_`** (0.190.7): una alarma amb `raise` obre la pàgina de zero —el
--- bloc d'adalt només corre fins al guarda— i quan el ganxo arriba `armed_` és el pròxim event i no el que ha sonat. El payload
--- porta el dia de l'ocurrència, que és l'única cosa que sobreviu al fet de néixer la pàgina fa un moment (docs/30, docs/60).
+-- **And what has rung is read from the payload and not from `armed_`** (0.190.7): an alarm with `raise` opens the page from zero —the
+-- block above only runs down to the guard— and when the hook arrives `armed_` is the next event and not the one that has rung. The payload
+-- carries the day of the occurrence, which is the only thing that survives the page being born a moment ago (docs/30, docs/60).
 function on_alarm(id, payload, meta)
   local text = tostring(payload or '')
   local y, mo, d = text:match('^(%d%d%d%d)-(%d%d)-(%d%d)$')
@@ -1244,7 +1244,7 @@ function on_alarm(id, payload, meta)
   if y ~= nil then
     remindAt_ = { y = tonumber(y), mo = tonumber(mo), d = tonumber(d) }
   else
-    -- **L'alarma d'una versió anterior porta el mot i no la data**: es queda amb el que l'app sap, que és el pròxim event.
+    -- **The alarm of an earlier version carries the word and not the date**: it stays with what the app knows, which is the next event.
     local e = events_[armed_]
     if e ~= nil then remindAt_ = { y = e.y, mo = e.mo, d = e.d } end
   end
@@ -1252,13 +1252,13 @@ function on_alarm(id, payload, meta)
   arm_next()
 end
 
---- **El pessic que torna una pàgina**: the system has already taken the view away, so what is left is putting the screen of
+--- **The pinch that goes back one page**: the system has already taken the view away, so what is left is putting the screen of
 -- that depth on the glass again.
 function on_back(depth)
   picking_ = false
   if depth >= 1 then
-    -- **La pàgina que queda és la del dia**: el sistema ja ha tret la vista de sobre, o sigui que el que es fa és tornar a fer
-    -- el dia i no empènyer-ne un de nou.
+    -- **The page that is left is the one of the day**: the system has already taken away the view on top, so what is done is to make
+    -- the day again and not push a new one.
     open_day(day_, false)
   else
     marked_ = -1
@@ -1266,18 +1266,18 @@ function on_back(depth)
   end
 end
 
---- **Les tres portes del comiat**, i van abans del bucle: a chunk that never ends registers nothing that comes after it.
+--- **The three doors of the farewell**, and they go before the loop: a chunk that never ends registers nothing that comes after it.
 function on_pause() save_state(shape_state()) end
 function on_save() save_state(shape_state()) end
 function on_close() save_state(shape_state()) end
 
--- **Una finestra només porta la crida de l'alarma** (0.189.145): the system loads the entry to open the app and calls the
+-- **A window only carries the call of the alarm** (0.189.145): the system loads the entry to open the app and calls the
 -- hook right away, and without this door every window would build a page nobody sees.
 if not console.is_foreground() then return end
 
 -- ============================================================== the page the person sees
 
--- **La forma que la persona va deixar, llegida abans de col·locar res** (docs/30, docs/45): the screen, the day, the month the
+-- **The shape the person left, read before placing anything** (docs/30, docs/45): the screen, the day, the month the
 -- calendar was showing, the row with the mark, the form's words and its fields. A value that is not one is dropped here.
 do
   local was = load_state()
@@ -1320,9 +1320,9 @@ end
 -- the edge of the years it may show and the title says so.
 do
   local now = time.date()
-  -- **Un rellotge que diu un any que aquesta agenda no sap comptar és un rellotge sense posar** (0.190.270): el calendari
-  -- del nucli refusa un any fora del que una data pot ser, i l'app que li'n passava un petava en obrir-se. El que no és
-  -- d'aquest calendari es queda a la vora i la línia del mes ho diu, que és el que ja fa un rellotge sense hora.
+  -- **A clock that says a year this agenda does not know how to count is a clock that has not been set** (0.190.270): the calendar
+  -- of the kernel refuses a year outside what a date can be, and the app that passed one to it crashed on opening. What is not
+  -- of this calendar stays at the edge and the line of the month says so, which is what a clock with no hour already does.
   if now ~= nil and now.year ~= nil and now.month ~= nil and
      (now.year < FirstYear or now.year > LastYear or now.month < 1 or now.month > 12) then
     now = nil
@@ -1356,8 +1356,8 @@ else
   open_month(seenY_, seenMo_, selected_)
 end
 
--- **El dia que ha sonat s'obre sol**: the hook has left the day and the turn of the page does the rest. **I és el dia de
--- l'ocurrència, no el de la primera vegada**: un event que torna cada setmana sona el dia que toca (0.190.7, docs/30).
+-- **The day that has rung opens by itself**: the hook has left the day and the turn of the page does the rest. **And it is the day of
+-- the occurrence, not the one of the first time**: an event that comes back every week rings on the day it has to (0.190.7, docs/30).
 local function open_reminded()
   if remindAt_ == nil then return end
   local at = remindAt_
@@ -1369,13 +1369,13 @@ end
 local was_wid, was_hei = wid, hei
 
 while true do
-  -- **Un canvi de mida és el teclat que ve o que marxa, i la pàgina s'adapta i no es torna a fer**: a page built again makes
-  -- new boxes, and the band the finger opened would be left writing to a box that is not on the glass any more. Un panel
-  -- sense píxels propis es pot redimensionar i el repartiment el torna a fer ell al següent pintat (docs/30).
+  -- **A change of size is the keyboard arriving or leaving, and the page adapts and is not made again**: a page built again makes
+  -- new boxes, and the band the finger opened would be left writing to a box that is not on the glass any more. A panel
+  -- with no pixels of its own can be resized and the sharing is done again by it on the next paint (docs/30).
   local c = ui.caps()
   if c.width ~= was_wid or c.height ~= was_hei then
-    -- **El que la vista ha perdut és la banda**, i es queda per al pròxim formulari: `kb:height()` no ho diu fins que la
-    -- banda és al vidre, i el que s'ha de fer abans és el formulari de la mida que quedarà (docs/30).
+    -- **What the view has lost is the band**, and it stays for the next form: `kb:height()` does not say it until the
+    -- band is on the glass, and what has to be done before is the form of the size that will be left (docs/30).
     if c.height < was_hei and band_h == 0 then band_h = was_hei - c.height end
     was_wid, was_hei = c.width, c.height
     wid, hei = c.width, c.height
@@ -1386,8 +1386,8 @@ while true do
 
   open_reminded()
 
-  -- **El desig d'un control**, que és el que ha demanat el dit al torn anterior: la targeta s'obre aquí i no dins del ganxo,
-  -- perquè el sistema acaba d'escriure el camp després del ganxo i el pintaria a sobre de la targeta (docs/30, docs/45).
+  -- **The wish of a control**, which is what the finger asked for on the previous turn: the card opens here and not inside the hook,
+  -- because the system has just written the field after the hook and would paint it over the card (docs/30, docs/45).
   if wanted_ ~= nil then
     local doing = wanted_
     wanted_ = nil
@@ -1395,15 +1395,15 @@ while true do
     doing()
   end
 
-  -- **El gest del costat és el mes i el de dalt a baix és l'any**, i tots dos es responen aquí perquè un gest no arriba mai a
-  -- l'arbre dels controls (docs/30): a swipe that is not taken here is a swipe that does nothing. Cap a l'esquerra és el mes
-  -- següent i cap a la dreta l'anterior, com les pàgines d'una llista d'aquest sistema, i amunt i avall són l'any.
+  -- **The gesture of the side is the month and the one of top to bottom is the year**, and both are answered here because a gesture never reaches
+  -- the tree of the controls (docs/30): a swipe that is not taken here is a swipe that does nothing. To the left is the next
+  -- month and to the right the previous one, like the pages of a list of this system, and up and down are the year.
   local gesture = touch.gesture()
   while gesture do
     if gesture.kind == 'drag' then
       if card ~= nil then
-        -- **Una targeta oberta es tanca amb un toc fora d'ella**, i el gest el llegeix la pàgina perquè una targeta del
-        -- sistema és l'amo dels dits que hi cauen (docs/30).
+        -- **A card that is open is closed with a touch outside it**, and the gesture is read by the page because a card of the
+        -- system owns the fingers that fall on it (docs/30).
         close_card()
         paint()
         ui.present('gl16')

@@ -63,8 +63,8 @@ bool Gt911Panel::finger_down(uint8_t slot, uint16_t x, uint16_t y) {
   // A point that is not on the glass is not a finger: the emulator refuses it instead of putting it
   // somewhere and letting a test believe what it read (docs/85).
   if (x >= kFrameWidth || y >= kFrameHeight) return false;
-  // **Un contacte és un flanc de la línia** (0.190.66): the chip drives INT low while it has a frame nobody has taken, and a
-  // finger that comes down is that frame. És el que un xip adormit veu, i el que compta per saber si el vidre és una porta oberta.
+  // **A contact is an edge of the line** (0.190.66): the chip drives INT low while it has a frame nobody has taken, and a
+  // finger that comes down is that frame. It is what a sleeping chip sees, and what counts to know whether the screen is an open door.
   if (!fingers_[slot].down) ++contacts_;
   fingers_[slot].down = true;
   fingers_[slot].x = x;
@@ -119,14 +119,14 @@ void Gt911Panel::reset() {
 uint8_t Gt911Panel::read(hal::TouchPoint* out, uint8_t capacity) {
   if (out == nullptr || capacity == 0) return 0;
   const uint8_t down = fingers_down();
-  // **I el frame que el xip té a la mà** (0.188.0): a finger that moved or came down since the last frame was taken, or a new
+  // **And the frame the chip has in its hand** (0.188.0): a finger that moved or came down since the last frame was taken, or a new
   // scan while a finger is on the glass —the chip scans by itself and keeps what it found—. It is what the interrupt line of
   // the board is about, and the model counts it here so that «nothing to take» and «nothing was asked» are not the same read.
   const uint32_t now = static_cast<uint32_t>(pal::system().millis());
   const uint32_t scan = scan_ms();
   const uint32_t boundary = now - (now % scan);
   const bool waiting = latched_ || (down > 0 && taken_ms_ != boundary);
-  // **Amb la línia cablejada, un torn sense avís no toca el bus** (0.188.0): a glass that warns is not asked when it has
+  // **With the line wired, a turn with no notice does not touch the bus** (0.188.0): a screen that warns is not asked when it has
   // nothing, so that turn costs neither the hundred-kilohertz bus nor a miss —the chip was never read—. A glass that has to be
   // asked pays the status on every read, which is the number below and the problem of `missed_` (docs/50, docs/85).
   if (warns() && !waiting) return 0;
@@ -140,7 +140,7 @@ uint8_t Gt911Panel::read(hal::TouchPoint* out, uint8_t capacity) {
   // **One frame per scan.** The chip scans by itself and sets the bit that says it has something to
   // hand over; the driver takes it away with a zero. A read that arrives in a window whose frame was
   // already taken finds nothing —the hardware answers "nobody" while a finger is down— and that is the
-  // problem a caller polling faster than the glass has to survive (docs/50). **A glass that avisa no té aquest
+  // problem a caller polling faster than the screen has to survive (docs/50). **A screen that warns does not have this
   // problema** (0.188.0): it is read when it says so and never twice in a window, so the frame it has pending is the frame
   // to hand over and `missed_` stays at zero (docs/50, docs/85).
   if (!warns() && taken_ms_ == boundary) {

@@ -1,38 +1,38 @@
--- look: **el que el lector té a la vista** (1.1.48, docs/46 C18 i C21) —les paraules del peu i el marge i els dos passos de la
--- lletra d'un llibre— i els dos fitxers on viuen.
+-- look: **what the reader has in view** (1.1.48, docs/46 C18 and C21) —the words of the foot and the margin and the two steps of
+-- the letter of a book— and the two files where they live.
 --
--- **Aquest fitxer és una part de l'app i no una altra app**: the reader gives it the values of the page —which page, of how many,
--- the chapter, the percentage, the title of the book, the hour— i el que torna és la frase del peu, o sigui que la vista no sap
--- res dels fitxers i aquest fitxer no sap res de la pàgina (docs/46, C18).
+-- **This file is a part of the app and not another app**: the reader gives it the values of the page —which page, of how many,
+-- the chapter, the percentage, the title of the book, the hour— and what it returns is the sentence of the foot, so the view knows
+-- nothing about files and this file knows nothing about the page (docs/46, C18).
 --
--- **Per què és un fitxer a part**: `reader.lua` va arribar al sostre de 98 304 B d'un fitxer d'app (docs/30, docs/46 D6), i el que
--- s'ha partit és el que es pot dir en una frase: el que una persona tria de la seva pàgina i on es desa. El lector només hi
--- demana tres números, una frase i els canvis (docs/46, D6).
+-- **Why it is a file of its own**: `reader.lua` reached the ceiling of 98 304 B of an app file (docs/30, docs/46 D6), and what
+-- has been split is what can be said in one sentence: what a person chooses of their page and where it is saved. The reader only
+-- asks it for three numbers, one sentence and the changes (docs/46, D6).
 --
--- **El peu és de l'app i el marge és del llibre** (docs/46, C18 i C21): el que es llegeix sota del full no canvia perquè es canviï
--- de llibre, i el que un llibre necessita sí. `foot.txt` és un fitxer i prou; `layout.txt` són els ajustos de tots i
--- `books/<camí>` els d'un llibre, amb la mateixa clau que les anotacions —dos llibres amb el mateix nom en dues carpetes són dos
--- ajustos— (docs/70).
+-- **The foot is the app's and the margin is the book's** (docs/46, C18 and C21): what is read under the sheet does not change because
+-- the book changes, and what a book needs does. `foot.txt` is a file and that is it; `layout.txt` are the settings of all the books and
+-- `books/<path>` those of one book, with the same key as the marks —two books with the same name in two folders are two
+-- settings— (docs/70).
 
 local M = {}
 
--- **El que el peu pot dir, en l'ordre en què ho diu** (docs/46, C18): the page of the chapter, the chapter of the book, how far in,
--- the title, the hour. **L'ordre és aquest i no el que es tria**, perquè dues persones amb les mateixes paraules han de veure el
--- mateix peu (docs/46).
+-- **What the foot can say, in the order it says it** (docs/46, C18): the page of the chapter, the chapter of the book, how far in,
+-- the title, the hour. **The order is this one and not the one that is chosen**, because two people with the same words have to see
+-- the same foot (docs/46).
 M.kWords = { 'page', 'chapter', 'progress', 'book', 'time' }
--- **Les tres tries dels ajustos** (docs/46, C21): three numbers and three steps, o sigui que un toc és un número i no una caixa de
--- text que porti la banda del teclat (docs/46).
+-- **The three choices of the settings** (docs/46, C21): three numbers and three steps, so a tap is a number and not a text
+-- box that brings the band of the keyboard (docs/46).
 M.kMargins = { 12, 24, 36 }
 M.kBodies = { 4, 5, 3 }
 M.kTitles = { 5, 6, 4 }
 
--- **El que hi ha ara**: les paraules del peu i els tres números del llibre obert. El que es llegeix al disc és el que hi ha
--- (`M.take`), i el que una persona toca s'hi escriu (`M.save`) (docs/46).
+-- **What there is now**: the words of the foot and the three numbers of the open book. What is read from the disk is what there is
+-- (`M.take`), and what a person touches is written there (`M.save`) (docs/46).
 local foot_on = { chapter = true, progress = true }
 local the_defaults = { margin = 24, body = 4, title = 5 }
 local layout = { margin = 24, body = 4, title = 5 }
 
--- El nom d'un llibre és el de les anotacions, i el dona el lector: aquest fitxer no ha de saber com es neteja un camí (docs/46).
+-- The name of a book is the one of the marks, and the reader gives it: this file does not have to know how a path is cleaned (docs/46).
 local key_of = nil
 
 function M.connect(what)
@@ -40,14 +40,14 @@ function M.connect(what)
   return M
 end
 
--- ---- els tres números del llibre (C21) ----
+-- ---- the three numbers of the book (C21) ----
 
 function M.margin() return layout.margin end
 function M.body() return layout.body end
 function M.title() return layout.title end
 
--- **El valor que es canvia, sigui quin sigui** (docs/46): the three are numbers of the page and nothing else, o sigui que qui els
--- canvia passa un nom i la seva llista de tries.
+-- **The value that changes, whichever it is** (docs/46): the three are numbers of the page and nothing else, so whoever changes them
+-- passes a name and their list of choices.
 function M.the_next_of(choices, value)
   for i = 1, #choices do
     if choices[i] == value then return choices[(i % #choices) + 1] end
@@ -90,9 +90,9 @@ local function write_a_layout(file, what)
   fs.write(file, table.concat(words, '\n'))
 end
 
--- **Els de tots, i els del llibre obert a sobre** (1.1.48, docs/46 C21): the defaults are read once and the book's file is put on
--- top of them when it opens, o sigui que un llibre sense ajustos propis es llegeix amb els de tots i el que en té un no toca els
--- altres (docs/46, C21).
+-- **Those of all, and those of the open book on top** (1.1.48, docs/46 C21): the defaults are read once and the book's file is put
+-- on top of them when it opens, so a book without settings of its own is read with those of all and one that has them does not
+-- touch the others (docs/46, C21).
 function M.take(path)
   the_defaults = { margin = 24, body = 4, title = 5 }
   for name, value in pairs(read_a_layout(a_layout_file())) do the_defaults[name] = value end
@@ -107,9 +107,9 @@ function M.take(path)
   return M
 end
 
--- **El que un canvi deixa als fitxers** (1.1.48, docs/46 C21): the three values of the book that is open go to its own file, and
--- the same three become the defaults of every book only when the person says so —`For every book`—, perquè una pàgina que es fa
--- gran amb un llibre i gran amb tots és una decisió i no un efecte de costat (docs/46).
+-- **What a change leaves in the files** (1.1.48, docs/46 C21): the three values of the book that is open go to its own file, and
+-- the same three become the defaults of every book only when the person says so —`For every book`—, because a page that gets
+-- big in one book and big in all is a decision and not a side effect (docs/46).
 function M.save(path, of_every_book)
   local base = fs.data()
   if base == nil then return end
@@ -125,14 +125,14 @@ function M.save(path, of_every_book)
   end
 end
 
--- **I un llibre que torna a ser com tots** (docs/46, C21): the file of the book goes and the values are the defaults again.
+-- **And a book that is like all again** (docs/46, C21): the file of the book goes and the values are the defaults again.
 function M.forget(path)
   local file = a_book_file(path)
   if file ~= nil then fs.remove(file) end
   M.take(path)
 end
 
--- ---- el peu (C18) ----
+-- ---- the foot (C18) ----
 
 function M.foot_on(word) return foot_on[word] == true end
 
@@ -152,9 +152,9 @@ local function save_the_foot()
   fs.write(file, table.concat(list, ','))
 end
 
--- **El peu és una preferència i no una forma de la vista** (1.1.48, docs/46 C18): what a person has chosen to read under the page
--- is theirs and it goes with the app —`/data/reader/foot.txt`, one line of words— i no amb el llibre ni amb la sessió: un lector
--- que canvia de llibre no ha de tornar a triar el peu, i el peu no és una cosa que es desa en sortir (docs/30, docs/46).
+-- **The foot is a preference and not a shape of the view** (1.1.48, docs/46 C18): what a person has chosen to read under the page
+-- is theirs and it goes with the app —`/data/reader/foot.txt`, one line of words— and not with the book nor with the session: a
+-- reader that changes book does not choose the foot again, and the foot is not saved on the way out (docs/30, docs/46).
 function M.read_the_foot()
   local file = a_foot_file()
   if file == nil then return end
@@ -163,7 +163,7 @@ function M.read_the_foot()
 
   local said = {}
   for word in text:gmatch('[%w]+') do said[word] = true end
-  -- **Un fitxer buit és un peu buit**, que és una tria i no un error: el que hi ha al disc és el que diu el peu (docs/46).
+  -- **An empty file is an empty foot**, which is a choice and not an error: what is on the disk is what the foot says (docs/46).
   foot_on = said
 end
 
@@ -176,9 +176,9 @@ function M.toggle_foot(word)
   save_the_foot()
 end
 
--- **Cada paraula del peu, amb el que diu ara** (1.1.48, docs/46 C18): nil is a word of the foot that has nothing to say at this
--- moment —the page number before the count of the chapter has landed, the title while the shelf is the glass— i el peu les deixa
--- fora en lloc de dir un zero o un guió. És el que fa que una tria de paraules no acabi en un peu trencat (docs/46).
+-- **Each word of the foot, with what it says now** (1.1.48, docs/46 C18): nil is a word of the foot that has nothing to say at
+-- this moment —the page number before the count of the chapter has landed, the title while the shelf is the glass— and the foot
+-- leaves them out instead of saying a zero or a dash. It is what keeps a choice of words from ending in a broken foot (docs/46).
 local function the_part_of_the_foot(word, values)
   if word == 'page' then
     if values.page == nil or values.pages == nil or values.pages < 2 or values.page < 1 then return nil end
@@ -200,8 +200,8 @@ local function the_part_of_the_foot(word, values)
   return nil
 end
 
--- **La frase del peu**: les paraules que hi són i tenen què dir, en l'ordre de la taula i separades per un guió. **El guió és un
--- `-` i no el punt volat del paper** (docs/46 D3): the face of this build is the ASCII plus the signs of a keypad (docs/46).
+-- **The sentence of the foot**: the words that are there and have something to say, in the order of the table and separated by a dash. **The dash is a
+-- `-` and not the middle dot of the paper** (docs/46 D3): the face of this build is the ASCII plus the signs of a keypad (docs/46).
 function M.foot_text(values)
   local said = {}
   for i = 1, #M.kWords do

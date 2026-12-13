@@ -2,7 +2,7 @@
 """The icon of the Handwrite app: a letter drawn by hand over its writing line.
 
 The owner asked for the keyboard that writes what the hand draws (*«Has de crear un nou teclat per software: "Handwrite" … L'usuari
-fa el traç lletra a lletra i el teclat va donant el caràcter»*), and the icon says the same as the page: **full amb una línia
+draws the stroke letter by letter and the keyboard gives the character»*), and the icon says the same as the page: **full with a line
 d'escriure i una lletra a sobre**, in the greys of the rest of this system's icons —the ink of the glass for the frame and the
 letter, the paper for the rest.
 
@@ -45,7 +45,7 @@ def draw(size):
     pen.rounded_rectangle(inside, radius=radius // 2, fill=PAPER)
 
     # The line the person writes on, which is what makes this a place where someone writes and not an empty card (the owner:
-    # *«Posa la línia per escriure centrat»*).
+    # *«Put the line to write centred»*).
     line_y = inside[3] - unit * 6 // 100
     line_left = inside[0] + unit * 6 // 100
     line_right = inside[2] - unit * 6 // 100

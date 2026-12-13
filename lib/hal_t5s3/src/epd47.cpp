@@ -1,4 +1,4 @@
-// **El vidre d'aquesta placa el porta epdiy** (0.190.59). This file used to be a driver written from scratch: the i80 bus, the
+// **The screen of this board is carried by epdiy** (0.190.59). This file used to be a driver written from scratch: the i80 bus, the
 // row sequence, the waveform table, the gate window, the supply and the measurement of a paint. All of that is gone, because the
 // board's own repository ships the driver that does it — `lib/epdiy`, version 2.0.0, LGPL-3, the same one its factory firmware
 // runs (`epd_init(&epd_board_v7, &ED047TC1, EPD_LUT_64K)`, `epd_hl_init(EPD_BUILTIN_WAVEFORM)`, `epd_hl_update_screen(...,
@@ -17,8 +17,8 @@
 #include "epd_highlevel.h"
 #include "epdiy.h"
 
-// **Les dues funcions del rellotge de la llibreria** (0.190.84): `lcd_driver.c` és C i la seva capçalera no té `extern "C"`, o sigui
-// que des d'aquí s'han de declarar amb l'enllaç del C o el nom no coincideix i no enllaça (docs/50, docs/95).
+// **The two clock functions of the library** (0.190.84): `lcd_driver.c` is C and its header has no `extern "C"`, so
+// from here they have to be declared with C linkage or the name does not match and it does not link (docs/50, docs/95).
 extern "C" {
 int epd_lcd_pixel_clock_MHz();
 void epd_lcd_set_pixel_clock_MHz(int frequency);
@@ -28,8 +28,8 @@ void epd_lcd_set_pixel_clock_MHz(int frequency);
 namespace hal {
 namespace {
 
-// **El pont entre el nucli i epdiy** (0.190.59): epdiy keeps one state per panel and the whole framebuffer of the page lives in it,
-// o sigui que aquest driver no té cap quadre propi i el que dibuixa el nucli és el seu (docs/50).
+// **The bridge between the kernel and epdiy** (0.190.59): epdiy keeps one state per panel and the whole framebuffer of the page lives in it,
+// so this driver has no frame of its own and what the kernel draws is its (docs/50).
 EpdiyHighlevelState g_state;
 bool g_ready = false;
 
@@ -38,9 +38,9 @@ bool g_ready = false;
 // say a number that has not moved (docs/50, docs/75).
 const uint32_t kMeasureEveryMs = 10000;
 
-// **Les quatre qualitats del nucli són els seus modes** (docs/50): the flashing one for a page that has to be clean, the
+// **The four qualities of the kernel are its modes** (docs/50): the flashing one for a page that has to be clean, the
 // non-flashing one for what is already on the glass, and the two-level one for the quick updates. `du4` and `a2` no existeixen a
-// la forma d'ona d'aquest panell i cauen al `du`, que és el que epdiy té (docs/50, docs/95).
+// the waveform of this panel and fall to `du`, which is what epdiy has (docs/50, docs/95).
 enum EpdDrawMode mode_of(UpdateMode mode) {
   switch (mode) {
     case UpdateMode::kDu:
@@ -63,40 +63,40 @@ enum EpdDrawMode mode_of(UpdateMode mode) {
 Epd47::Epd47(Pca9535* expander, II2c* bus, T5Gauge* gauge)
     : expander_(expander), bus_(bus), gauge_(gauge) {}
 
-// **La pàgina segueix el gir** (0.190.281): the glass is 960 × 540 and the page is the glass frame turned, o sigui que un quart de
-// volta dona la pàgina de 540 × 960 que aquesta casa ha fet servir sempre i **cap volta dona el vidre mateix**, 960 × 540. És el
-// que demana el teclat de `btkbd` per tenir les tecles del doble d'amples, i fins avui el driver ho refusava dient que «la pàgina
-// només hi cap a 90 o 270», que era cert de la pàgina que hi havia i no del maquinari (docs/50).
+// **The page follows the turn** (0.190.281): the screen is 960 × 540 and the page is the screen frame turned, so a quarter of a
+// turn gives the 540 × 960 page that this house has always used and **no turn gives the screen itself**, 960 × 540. It is what
+// the `btkbd` keyboard asks for to have keys twice as wide, and until today the driver refused it saying that «the page
+// only fits at 90 or 270», which was true of the page that was there and not of the hardware (docs/50).
 uint16_t Epd47::width() const { return (rotation_ == 90 || rotation_ == 270) ? kPageW : kGlassW; }
 uint16_t Epd47::height() const { return (rotation_ == 90 || rotation_ == 270) ? kPageH : kGlassH; }
 
 bool Epd47::begin() {
   if (begun_) return true;
-  // **L'arrencada és la del seu firmware de fàbrica** (0.190.59): the board, the panel, the 64k lookup table, the VCOM of this
+  // **The start is the one of its factory firmware** (0.190.59): the board, the panel, the 64k lookup table, the VCOM of this
   // glass and the built-in waveform. Epdiy owns the I2C, the PCA9535 and the TPS65185 from here on (docs/50).
-  // **La taula de conversió és d'un kilobyte i no de seixanta-quatre** (0.200.73): on this chip epdiy does not use the big table at all.
+  // **The conversion table is one kilobyte and not sixty-four** (0.200.73): on this chip epdiy does not use the big table at all.
   // `epd_hl_update_area` paints a *difference* image (`MODE_PACKING_1PPB_DIFFERENCE`), and for that mode `calculate_lut` returns
   // `waveform_lut_S3_VE` —which writes **256 entries of four bytes, 1 024 B**— and `get_lut_function` returns
   // `calc_epd_input_1ppB_1k_S3_VE`, which reads those 1 024 B. The library even says so itself: *«Using optimized vector
-  // implementation on the ESP32-S3, only 1k of %d LUT in use!»* (`render.c:162`). O sigui que els 64 KiB que es demanaven eren
-  // **seixanta-tres kilobytes de RAM interna que no llegia ningú**, i en aquesta placa la RAM interna és exactament el que falta: amb
-  // la ràdio i una descàrrega en marxa el registre deia `no room for the download task (18247 B free)` i la tasca de 10 KB no hi
-  // cabia. Ara en queden 63 KB més, i el camí de pintar és el mateix codi (docs/50, docs/75, docs/95).
+  // implementation on the ESP32-S3, only 1k of %d LUT in use!»* (`render.c:162`). So the 64 KiB that were asked for were
+  // **sixty-three kilobytes of internal RAM that nobody read**, and on this board internal RAM is exactly what is missing: with
+  // the radio and a download under way the log said `no room for the download task (18247 B free)` and the 10 KB task did not
+  // fit. Now there are 63 KB more, and the path of painting is the same code (docs/50, docs/75, docs/95).
   epd_init(&epd_board_v7, &ED047TC1, EPD_LUT_1K);
   epd_set_vcom(vcom_mv_);
-  // **La forma d'ona amb què arrenca el build és la TC2** (0.190.286, l'amo: *«deixa la C2 al final»*, després de la 0.190.284 que
-  // va posar la C1 per provar-la). Les dues que aquest panell té compilades no són el mateix:
+  // **The waveform the build starts with is TC2** (0.190.286, the owner: *«leave C2 at the end»*, after 0.190.284 which
+  // put C1 in to try it). The two this panel has compiled are not the same:
   //
-  //   - `waveforms/epdiy_ED047TC1.h`, 37 KB: la genèrica, **un** rang de temperatura (20-30 °C) i **cinc** modes —els tres de la C2
-  //     més `WHITE_TO_GL16` i `BLACK_TO_GL16`. És la que els dos exemples del fabricant fan servir de debò (`ED047TC1` amb
-  //     `EPD_BUILTIN_WAVEFORM`) i també la que `ED047TC1` tria per defecte.
-  //   - `waveforms/epdiy_ED047TC2.h`, 266 KB de text: **byte for byte** el fitxer que LilyGO porta a la branca vella d'aquesta placa
-  //     com a `lib/LilyGo-EPD47-esp32s3/Waveform_header/ED047TC2.h` (48 192 bytes de taula, comparats valor a valor), amb **set**
+  //   - `waveforms/epdiy_ED047TC1.h`, 37 KB: the generic one, **one** temperature range (20-30 °C) and **five** modes —the three of C2
+  //     plus `WHITE_TO_GL16` and `BLACK_TO_GL16`. It is the one both examples of the manufacturer really use (`ED047TC1` with
+  //     `EPD_BUILTIN_WAVEFORM`) and also the one `ED047TC1` chooses by default.
+  //   - `waveforms/epdiy_ED047TC2.h`, 266 KB of text: **byte for byte** the file LilyGO carries in the old branch of this board
+  //     as `lib/LilyGo-EPD47-esp32s3/Waveform_header/ED047TC2.h` (48 192 bytes of table, compared value by value), with **seven**
   //     rangs de 0 a 48 °C i tres modes. `builtin_waveforms.c` d'epdiy diu d'on surt: *«Alternative Waveform added by Lilygo on Oct
   //     2021»*.
   //
-  // O sigui que **la taula calibrada per a aquest panell és la C2** i és la que es queda. La C1 no marxa: és un punter de l'estat
-  // d'epdiy i `panel wave tc1` la posa en calent, sense reiniciar (docs/50, docs/95).
+  // So **the table calibrated for this panel is C2** and it is the one that stays. C1 does not leave: it is a pointer of the state
+  // of epdiy and `panel wave tc1` puts it in hot, without restarting (docs/50, docs/95).
   g_state = epd_hl_init(&epdiy_ED047TC2);
   frame_ = epd_hl_get_framebuffer(&g_state);
   if (frame_ == nullptr) {
@@ -106,13 +106,13 @@ bool Epd47::begin() {
   g_ready = true;
   begun_ = true;
   // **I el corrent no es queda obert** (0.190.60): their own firmware powers the supply **around every update** —`epd_poweron()`
-  // … `epd_hl_update_screen()` … `epd_poweroff()`— i les tensions enceses tot el dia són una tinta que es mou quan no toca
+  // … `epd_hl_update_screen()` … `epd_poweroff()`— and the voltages on all day are an ink that moves when it should not
   // (docs/50, docs/95).
-  // **I el rellotge del bus, a vint-i-quatre i no a vint** (0.190.139, l'amo: *«panel bench peta la máquina...»* i, després de tornar-ho a
-  // mesurar, els números de 446 ms que eren els de vint megahertz). El panell aguanta fins a vint-i-sis —el fabricant va a 26,6 al seu exemple—
-  // i la placa ha pintat a vint-i-quatre sense cap línia partida: `panel bus 24` era una comanda que no es desa, o sigui que cada flaish tornava
-  // a vint i ningú no ho sabia fins que els mil·lisegons no quadraven. El que és una tria d'una persona es queda a `panel bus`; el que és un
-  // paràmetre del driver, aquí (docs/50, docs/95).
+  // **And the clock of the bus, at twenty-four and not at twenty** (0.190.139, the owner: *«panel bench kills the machine...»* and, after measuring it
+  // again, the numbers of 446 ms that were the ones of twenty megahertz). The panel holds up to twenty-six —the manufacturer goes at 26.6 in its example—
+  // and the board has painted at twenty-four with no broken line: `panel bus 24` was a command that was not saved, so every flash went back
+  // to twenty and nobody knew until the milliseconds did not add up. What is a person's choice stays in `panel bus`; what is a
+  // parameter of the driver, here (docs/50, docs/95).
   const uint32_t kGlassMhz = 24;
   if (epd_lcd_pixel_clock_MHz() != static_cast<int>(kGlassMhz)) epd_lcd_set_pixel_clock_MHz(static_cast<int>(kGlassMhz));
   logf(pal::kLogInfo, "PANEL", "epdiy %s, %ux%u of glass at %u MHz, the waveform is the %s", "2.0.0",
@@ -121,9 +121,9 @@ bool Epd47::begin() {
   return true;
 }
 
-// **Els quatre girs, i cadascun és el mapa de la pàgina al marc del xip** (0.190.281): amb la pàgina de 540 × 960 els dos talls
-// creuen els eixos; amb la pàgina apaïsada de 960 × 540 el gir zero és la identitat i el de cent vuitanta és la volta sencera —
-// els dos costats menys un— (docs/50).
+// **The four turns, and each one is the map of the page to the frame of the chip** (0.190.281): with the 540 × 960 page the two cuts
+// cross the axes; with the landscape page of 960 × 540 the zero turn is the identity and the one of a hundred and eighty is the whole turn —
+// the two sides minus one— (docs/50).
 void Epd47::to_glass(uint16_t px, uint16_t py, uint16_t& gx, uint16_t& gy) const {
   switch (rotation_) {
     case 90:
@@ -212,8 +212,8 @@ void Epd47::dirty_glass(uint16_t& gx0, uint16_t& gy0, uint16_t& gx1, uint16_t& g
   gx1 = kGlassW - 1;
   gy1 = kGlassH - 1;
   if (nothing_dirty()) return;
-  // **Les quatre cantonades**, perquè un gir de noranta graus inverteix un dels dos eixos i el mínim de les files no és el
-  // mínim de les columnes (docs/50).
+  // **The four corners**, because a ninety degree turn inverts one of the two axes and the minimum of the rows is not the
+  // minimum of the columns (docs/50).
   gx0 = kGlassW - 1;
   gy0 = kGlassH - 1;
   gx1 = 0;
@@ -288,21 +288,21 @@ void Epd47::blit(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const uint8_t* 
 }
 
 bool Epd47::set_rotation(uint16_t degrees) {
-  // **Els quatre, i el que decideix és la forma de la pàgina** (0.190.281): a quarter turn gives the portrait page of 540 × 960
-  // and no turn at all gives the glass frame, 960 × 540; el que no és cap volta es refusa (docs/50).
+  // **The four, and what decides is the shape of the page** (0.190.281): a quarter turn gives the portrait page of 540 × 960
+  // and no turn at all gives the screen frame, 960 × 540; what is not a turn is refused (docs/50).
   if (degrees != 0 && degrees != 90 && degrees != 180 && degrees != 270) {
     error_ = "a turn is 0, 90, 180 or 270";
     return false;
   }
   rotation_ = degrees;
-  // **I la pàgina torna a ser el que cal pintar**: el que hi ha al framebuffer es va dibuixar en el marc de la pàgina d'abans, o
-  // sigui que el vidre sencer es torna a enviar quan algú pinta (docs/50, docs/95).
+  // **And the page is again what has to be painted**: what is in the framebuffer was drawn in the frame of the page before, so
+  // the whole screen is sent again when somebody paints (docs/50, docs/95).
   mark(0, 0, width(), height());
   return true;
 }
 
-// **Dos segons de tensions enceses després de l'última pintada** (0.190.140): el temps que una persona triga a canviar de línia o a fer un
-// scroll curt, que és quan el TPS ja calent estalvia els cent mil·lisegons del `POWER_GOOD`.
+// **Two seconds of voltages on after the last paint** (0.190.140): the time a person takes to change line or to do a short
+// scroll, which is when the TPS already warm saves the hundred milliseconds of `POWER_GOOD`.
 const uint32_t kKeepWarmMs = 2000;
 
 bool Epd47::wash_the_glass() {
@@ -311,13 +311,13 @@ bool Epd47::wash_the_glass() {
     epd_poweron();
     powered_ = true;
   }
-  // **La pàgina i la idea del vidre, totes dues a paper** (0.192.11): the caller's buffer is left white —that is what the glass is about to
+  // **The page and the idea of the screen, both of them on paper** (0.192.11): the caller's buffer is left white —that is what the screen is about to
   // be— and epdiy's own idea of the panel too, so the first page that comes does not carry a diff against a picture that is no longer there
   // (docs/50).
   memset(frame_, 0xFF, static_cast<size_t>(kGlassW) * kGlassStride);
   epd_hl_set_all_white(&g_state);
   const uint32_t started = static_cast<uint32_t>(esp_timer_get_time());
-  // **I el vidre, amb el cicle de la seva forma d'ona**: `epd_clear()` pushes the whole screen through three rounds of dark and white —the
+  // **And the screen, with the cycle of its waveform**: `epd_clear()` pushes the whole screen through three rounds of dark and white —the
   // panel's own timing, no LUT, no diff—, which is what leaves paper on a glass that was showing something this driver never sent
   // (docs/50, docs/95).
   epd_clear();
@@ -333,25 +333,25 @@ bool Epd47::wash_the_glass() {
 
 bool Epd47::flush(UpdateMode mode) {
   if (!begin()) return false;
-  // **Les tensions, a cada pintada** (0.190.60), com el seu `screen_update()`: they come up, the page is written and they go down
-  // again, o sigui que el vidre no es queda amb les vies obertes entre dues hores (docs/50).
+  // **The voltages, at every paint** (0.190.60), like its `screen_update()`: they come up, the page is written and they go down
+  // again, so the screen does not stay with the rails open between two hours (docs/50).
   if (!powered_) {
     epd_poweron();
     powered_ = true;
   }
   const enum EpdDrawMode draw = mode_of(mode);
-  // **I aquí NO hi ha cap rentat previ** (0.190.82, i la 0.190.60 el va posar malament). Their `grayscale_test` calls
-  // `epd_clear()` before `MODE_GC16`, i el que vaig fer va ser copiar-ho sense mirar què fa: **`epd_clear()` neteja el vidre
-  // SENCER**, i després el que es tornava a pintar era només la finestra marcada — o sigui que cada pintada que neteja es pagava
-  // com una pantalla sencera (vint-i-cinc passades de tot el vidre) i deixava blanc tot el que quedava fora de la finestra. Era
-  // exactament el que l'amo va veure: *«el redibuixat és un desastre, tota la pantalla sencera, lentíssim»*.
+  // **And here there is NO previous wash** (0.190.82, and 0.190.60 put it in wrong). Their `grayscale_test` calls
+  // `epd_clear()` before `MODE_GC16`, and what I did was copy it without looking at what it does: **`epd_clear()` cleans the WHOLE
+  // SCREEN**, and then what was painted again was only the marked window — so every paint that cleans was paid
+  // as a whole screen (twenty-five passes over the whole screen) and left white everything that was outside the window. It was
+  // exactly what the owner saw: *«the redraw is a disaster, the whole screen, very slow»*.
   //
-  // **I no cal**: la forma d'ona d'aquest panell per al `MODE_GC16` és una matriu de transició **16 × 16** —cada nivell té codi
-  // per a cada nivell de sortida, comprovat als 38 fotogrames de `epd_wp_ED047TC2_2_9_data`—, o sigui que **sap portar un píxel de
-  // qualsevol gris a qualsevol altre** i no compta des de paper blanc. El rentat només fa falta amb els modes que sí que compten des
-  // de blanc (`MODE_EPDIY_WHITE_TO_GL16`), que aquest sistema no demana (docs/50, docs/95).
-  // **El rectangle que ha canviat és el que es pinta** (0.190.40): epdiy can update an area, o sigui que una hora que canvia no ha
-  // de costar la pàgina; i si no ha canviat res no es pinta (docs/50, docs/95).
+  // **And it is not needed**: the waveform of this panel for `MODE_GC16` is a transition matrix **16 × 16** —every level has a code
+  // for every output level, checked in the 38 frames of `epd_wp_ED047TC2_2_9_data`—, so **it knows how to take a pixel from any
+  // grey to any other** and it does not count from white paper. The wash is only needed with the modes that do count from
+  // white (`MODE_EPDIY_WHITE_TO_GL16`), which this system does not ask for (docs/50, docs/95).
+  // **The rectangle that has changed is what is painted** (0.190.40): epdiy can update an area, so an hour that changes does not have
+  // to cost the page; and if nothing has changed nothing is painted (docs/50, docs/95).
   const bool nothing = (dirty_x0_ > dirty_x1_ || dirty_y0_ > dirty_y1_);
   const uint32_t started = static_cast<uint32_t>(esp_timer_get_time());
   if (nothing) {
@@ -371,24 +371,24 @@ bool Epd47::flush(UpdateMode mode) {
   area.y = gy0;
   area.width = static_cast<int>(gx1 - gx0 + 1);
   area.height = static_cast<int>(gy1 - gy0 + 1);
-  // **Mentre això dura, les tensions són d'aquesta pintada** (1.1.21): la línia de la forma d'ona d'una pàgina sencera són segons i
-  // epdiy deixa córrer el torn entre fotogrames, o sigui que `poll()` podia trobar el rellotge del repòs vençut a mig pintar i tallar
-  // el corrent del panell —el perifèric es parava i els dos fils `epd_prep` giraven per sempre (`Task watchdog` a la placa)—
+  // **While this lasts, the voltages belong to this paint** (1.1.21): the waveform line of a whole page is seconds and
+  // epdiy lets the turn run between frames, so `poll()` could find the clock of the rest overdue half way through the paint and cut
+  // the current of the panel —the peripheral stopped and the two `epd_prep` threads turned for ever (`Task watchdog` on the board)—
   // (docs/50, docs/95).
   painting_ = true;
   const enum EpdDrawError err = epd_hl_update_area(&g_state, static_cast<enum EpdDrawMode>(draw), temperature(), area);
   painting_ = false;
   const uint32_t took_ms = (static_cast<uint32_t>(esp_timer_get_time()) - started) / 1000u;
-  // **I el que ha costat, que ara és el seu número i no el meu** (docs/95): the mode, the area and the milliseconds, which is what
+  // **And what it has cost, which is now its number and not mine** (docs/95): the mode, the area and the milliseconds, which is what
   // the log has always said about a paint (docs/50).
   logf(pal::kLogDebug, "PANEL", "%s: %d,%d %dx%d of the glass, mode %d, %u ms, %s", "epdiy", static_cast<int>(area.x),
        static_cast<int>(area.y), area.width, area.height, static_cast<int>(draw), static_cast<unsigned>(took_ms),
        err == EPD_DRAW_SUCCESS ? "ok" : "with an error");
   forget_the_dirty();
-  // **Les tensions es queden, i això és el que estalvia cent mil·lisegons per pintada** (0.190.140, l'amo: *«sí, deixa-les enceses 2 s després de
-  // l'última pintada»*). El fabricant les puja i les baixa a cada update, o sigui que cada pintada paga el `POWER_GOOD` i la VCOM senceres; en una
-  // UI que pinta deu vegades seguides això era un segon de tensions i no de tinta. Les baixa `poll` quan el vidre fa dos segons que calla, i
-  // `rest` abans de dormir (docs/50, docs/95).
+  // **The voltages stay, and that is what saves a hundred milliseconds per paint** (0.190.140, the owner: *«yes, leave them on for 2 s after
+  // the last paint»*). The manufacturer takes them up and down at every update, so every paint pays the `POWER_GOOD` and the VCOM whole; in a
+  // UI that paints ten times in a row that was a second of voltages and not of ink. `poll` takes them down when the screen has been quiet for two seconds, and
+  // `rest` before sleeping (docs/50, docs/95).
   last_paint_ms_ = static_cast<uint32_t>(esp_timer_get_time() / 1000);
   if (err != EPD_DRAW_SUCCESS) {
     error_ = "epdiy did not finish that paint";
@@ -397,9 +397,9 @@ bool Epd47::flush(UpdateMode mode) {
   return true;
 }
 
-// **Una àrea girada del dret i del revés, que és el seu propi desfer** (0.190.124): the two nibbles of a byte are two pixels and flipping them both is
-// the same as flipping the picture, o sigui que invertir-la dues vegades deixa el framebuffer exactament com era. L'àrea s'arrodoneix a bytes, que vol
-// dir que com a molt s'inverteix un píxel de més a cada punta —dins del vidre i tornat a girar tot seguit— (docs/50).
+// **A turned area, right way round and back, which is its own undo** (0.190.124): the two nibbles of a byte are two pixels and flipping them both is
+// the same as flipping the picture, so inverting it twice leaves the framebuffer exactly as it was. The area is rounded to bytes, which means
+// that at most one extra pixel is inverted at each end —inside the screen and turned back straight after— (docs/50).
 void Epd47::flip_the_area(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
   if (frame_ == nullptr || w == 0 || h == 0) return;
   uint32_t left = x & ~1u;
@@ -413,12 +413,12 @@ void Epd47::flip_the_area(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
   }
 }
 
-// **Una pintada que només compta** (0.190.123): la mateixa via que `flush` —les tensions, la forma d'ona de la temperatura que el panell diu i la
-// baixada de les tensions— però amb l'àrea que demana qui mesura. **I hi ha d'haver un canvi de debò** (0.190.124): the first version of this asked
+// **A paint that only counts** (0.190.123): the same path as `flush` —the voltages, the waveform of the temperature the panel says and the
+// taking down of the voltages— but with the area that whoever measures asks for. **And there has to be a real change** (0.190.124): the first version of this asked
 // the panel to paint an area that was already painted, epdiy compared the two framebuffers, found nothing to do and answered **1 ms** —the owner's
-// `panel bench` said a thousand pictures a second for a strip of forty-eight rows—, i el que això mesura no era cap pintada. Ara l'àrea es gira, es
-// pinta i es torna a girar a la crida següent: cada crida té el seu canvi i la imatge del vidre acaba on va començar. Zero és un panell que no hi és
-// o una àrea que no cap (docs/50, docs/95).
+// `panel bench` said a thousand pictures a second for a strip of forty-eight rows—, and what that measured was no paint at all. Now the area is turned, is
+// painted and is turned back at the next call: every call has its change and the image of the screen ends where it began. Zero is a panel that is not there
+// or an area that does not fit (docs/50, docs/95).
 uint32_t Epd47::paint_for_the_count(uint16_t x, uint16_t y, uint16_t w, uint16_t h, UpdateMode mode) {
   if (!begin()) return 0;
   if (w == 0 || h == 0) return 0;
@@ -441,11 +441,11 @@ uint32_t Epd47::paint_for_the_count(uint16_t x, uint16_t y, uint16_t w, uint16_t
   return took / 1000u;
 }
 
-// **Les vuit taules d'epdiy, totes al binari** (0.190.135, l'amo: *«podries afegir tots els waveforms? els vull provar»*). `builtin_waveforms.c`
-// inclou cada taula que la llibreria porta i aquí només cal el nom per triar-ne una: el que decideix quina es fa servir és un punter de l'estat
-// (`state->waveform`), o sigui que **es canvien en calent** —sense reiniciar i sense tocar el que hi ha pintat— i la pintada següent consulta la
-// nova. Nomes dues són d'aquest panell (les ED047, de 4,7"); les altres sis són de vidres de sis, nou i tretze polzades i **no són per a aquesta
-// tinta**: es proven perquè el que es busca és entendre els grisos, i el que faran és pintar amb la forma d'ona d'un altre panell (docs/50, docs/95).
+// **The eight tables of epdiy, all of them in the binary** (0.190.135, the owner: *«could you add all the waveforms? I want to try them»*). `builtin_waveforms.c`
+// includes every table the library carries and here only the name is needed to choose one: what decides which one is used is a pointer of the state
+// (`state->waveform`), so **they are changed in hot** —without restarting and without touching what is painted— and the next paint asks the
+// new one. Only two are of this panel (the ED047 ones, of 4.7"); the other six are of screens of six, nine and thirteen inches and **are not for this
+// ink**: they are tried because what is looked for is to understand the greys, and what they will do is paint with the waveform of another panel (docs/50, docs/95).
 extern "C" {
 extern const EpdWaveform epdiy_ED047TC1;
 extern const EpdWaveform epdiy_ED047TC2;
@@ -464,7 +464,7 @@ struct WaveformChoice {
   const EpdWaveform* table;
 };
 
-// **Els noms del prompt, i el primer és l'àlies curt dels dos d'aquest panell**: `panel wave tc1` i `panel wave ed047tc1` són el mateix.
+// **The names of the prompt, and the first is the short alias of the two of this panel**: `panel wave tc1` and `panel wave ed047tc1` are the same.
 const WaveformChoice kWaveforms[] = {
     {"tc1", &epdiy_ED047TC1},
     {"tc2", &epdiy_ED047TC2},
@@ -478,7 +478,7 @@ const WaveformChoice kWaveforms[] = {
     {"ed133ut2", &epdiy_ED133UT2},
 };
 const uint8_t kWaveformCount = static_cast<uint8_t>(sizeof(kWaveforms) / sizeof(kWaveforms[0]));
-// **Els noms que es poden demanar, sense repetir les dues àlies** (el llistat del prompt les ha de dir totes una vegada).
+// **The names that can be asked for, without repeating the two aliases** (the listing of the prompt has to say them all once).
 const char* const kListed[] = {"ed047tc1", "ed047tc2", "ed060sc4", "ed060sct", "ed060xc3", "ed097oc4", "ed097tc2", "ed133ut2"};
 const uint8_t kListedCount = static_cast<uint8_t>(sizeof(kListed) / sizeof(kListed[0]));
 
@@ -515,9 +515,9 @@ bool Epd47::set_waveform(const char* name) {
   return false;
 }
 
-// **La temperatura del rang de la forma d'ona** (1.0.12): tres respostes en ordre —el número que una persona ha posat a mà, el que el
-// gauge diu de la cel·la, o el que la placa d'epdiy contesta quan no hi ha res que mesuri—, i la segona es recorda deu segons perquè
-// una pintada de cinc mil·lisegons no pagui una transacció d'I2C per dir el mateix, i perquè la cel·la no es mou de temperatura en
+// **The temperature of the range of the waveform** (1.0.12): three answers in order —the number a person has set by hand, the one the
+// gauge says of the cell, or the one the epdiy board answers when there is nothing to measure—, and the second is remembered for ten seconds so that
+// a paint of five milliseconds does not pay an I2C transaction to say the same thing, and because the cell does not change temperature in
 // deu segons (docs/50, docs/95).
 int Epd47::temperature() const {
   if (held_) return held_celsius_;
@@ -530,8 +530,8 @@ int Epd47::temperature() const {
     measured_at_ms_ = now;
     measured_once_ = true;
   }
-  // **La placa d'epdiy és la resposta de sempre i no n'hi ha d'altra**: `epd_board_v7` contesta vint graus, que és el que aquest
-  // sistema ha pintat fins avui; si el gauge no contesta, no s'inventa res (docs/50).
+  // **The epdiy board is the answer of always and there is no other**: `epd_board_v7` answers twenty degrees, which is what this
+  // system has painted until today; if the gauge does not answer, nothing is invented (docs/50).
   if (!measured_ok_) return static_cast<int>(epd_ambient_temperature());
   return measured_celsius_;
 }
@@ -554,20 +554,20 @@ bool Epd47::clear_temperature() {
 }
 
 bool Epd47::set_vcom_mv(uint16_t mv) {
-  // **Els límits són els del xip i no els d'aquest fitxer**: el TPS65185 dona de zero a cinc mil cent milivolts en passos de deu, i
-  // res fora d'això no és una VCOM sinó un registre inventat (docs/50).
+  // **The limits are the chip's and not this file's**: the TPS65185 gives from zero to five thousand one hundred millivolts in steps of ten, and
+  // nothing outside that is a VCOM but an invented register (docs/50).
   if (mv == 0 || mv > 5100) {
     error_ = "that is not a VCOM this supply can make";
     return false;
   }
   vcom_mv_ = mv;
   if (!begun_) return true;
-  // **I s'ha de tornar a encendre perquè l'agafi**: the value is written to the supply when the rails come up, o sigui que el que es
-  // fa és baixar-les, escriure-hi i tornar-les a pujar; la imatge no es mou perquè és tinta (docs/50, docs/95).
+  // **And it has to be turned on again for it to take it**: the value is written to the supply when the rails come up, so what is
+  // done is take them down, write it and bring them up again; the image does not move because it is ink (docs/50, docs/95).
   //
-  // **I es deixen com estaven** (0.190.285): un vidre que dormia no s'ha de quedar amb el corrent obert només per haver-li dit una
-  // VCOM nova —el que xiuxiueja a la tinta tot el dia és precisament el que `begin()` promet no fer—, o sigui que el que es recorda
-  // és si eren amunt i, si no hi eren, es tornen a baixar (docs/50, docs/95).
+  // **And they are left as they were** (0.190.285): a screen that was asleep must not stay with the current open just for having been told a
+  // new VCOM —what whispers to the ink all day is precisely what `begin()` promises not to do—, so what is remembered
+  // is whether they were up and, if they were not, they are taken down again (docs/50, docs/95).
   const bool was_powered = powered_;
   if (powered_) {
     epd_poweroff();
@@ -586,14 +586,14 @@ bool Epd47::set_vcom_mv(uint16_t mv) {
 }
 
 uint32_t Epd47::bus_mhz() const {
-  // **El número de debò i no el que es va demanar**: epdiy baixa el rellotge sol quan la línia de la memòria cau no li agrada, o sigui
-  // que el que compta és el que el perifèric té posat (docs/50, docs/95).
+  // **The real number and not the one that was asked for**: epdiy takes the clock down on its own when the cache line does not please it, so
+  // what counts is what the peripheral has set (docs/50, docs/95).
   return begun_ ? static_cast<uint32_t>(epd_lcd_pixel_clock_MHz()) : 0u;
 }
 
 bool Epd47::set_bus_mhz(uint32_t mhz) {
-  // **Els límits són del panell**: vint megahertz és el que la seva taula dona i el que el seu firmware fa servir, i res per sota de dos
-  // no paga el viatge; entremig, el que la placa aguanti és el que es veu (docs/50).
+  // **The limits are the panel's**: twenty megahertz is what its table gives and what its firmware uses, and nothing below two
+  // pays for the trip; in between, what the board holds is what is seen (docs/50).
   if (mhz < 2 || mhz > 26) {
     error_ = "the bus of this panel does not take that clock";
     return false;
@@ -608,20 +608,20 @@ bool Epd47::set_bus_mhz(uint32_t mhz) {
   return true;
 }
 
-// **El torn del panell** (0.190.140): si les tensions són amunt i fa dos segons que ningú no pinta, avall. El número és el d'una persona que
-// llegeix una pàgina i canvia de línia: prou llarg perquè les pintades d'un scroll es trobin el TPS ja calent i prou curt perquè el repòs no
-// pagui el corrent d'una font encesa (docs/50, docs/60, docs/95).
+// **The turn of the panel** (0.190.140): if the voltages are up and nobody has painted for two seconds, down. The number is the one of a person who
+// reads a page and changes line: long enough that the paints of a scroll find the TPS already warm and short enough that the rest does not
+// pay the current of a source that is on (docs/50, docs/60, docs/95).
 void Epd47::poll() {
   if (!powered_ || last_paint_ms_ == 0) return;
-  // **Una pintada en marxa no té repòs** (1.1.21): tallar el corrent aquí mata el fotograma que s'està escrivint i el perifèric LCD
-  // no torna mai més —el que es veia era `epd_prep` als dos nuclis i el `Task watchdog` cada cinc segons— (docs/50, docs/95).
+  // **A paint under way has no rest** (1.1.21): cutting the current here kills the frame that is being written and the LCD peripheral
+  // never comes back —what was seen was `epd_prep` on both cores and the `Task watchdog` every five seconds— (docs/50, docs/95).
   if (painting_) return;
   const uint32_t now = static_cast<uint32_t>(esp_timer_get_time() / 1000);
   if ((now - last_paint_ms_) < kKeepWarmMs) return;
   epd_poweroff();
   powered_ = false;
   last_paint_ms_ = 0;
-  // **I es diu**, perquè aquesta línia és la que separa una placa en repòs d'una que gasta una font encesa que ningú no ha demanat (docs/60).
+  // **And it is said**, because this line is the one that separates a board at rest from one that spends a source that is on and nobody asked for (docs/60).
   logf(pal::kLogDebug, "PANEL", "the supply is down again: %u ms without a paint", static_cast<unsigned>(kKeepWarmMs));
 }
 

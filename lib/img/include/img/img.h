@@ -69,14 +69,14 @@ uint32_t scratch_bytes(const uint8_t* data, uint32_t len);
 // before decoding it (docs/30).
 Status read_info(const uint8_t* data, uint32_t len, Info& out);
 
-// **El to d'una conversió** (1.0.12): la corba amb què el gris d'un píxel es torna un nivell del vidre, i és **una gamma**: 1,0 és la
-// línia de sempre (el gris tal com és) i un número més gran enfosqueix els tons mitjans i deixa el paper i la tinta on eren. És el
-// que fa llegible un mapa d'OpenStreetMap en setze nivells —el seu paper és 242 i el seu edifici 213, o sigui catorze i tretze de
-// setze, i sense la corba el dibuix és un rentat—, i el que **no** ha de tocar la cara d'un llibre: la gamma és del que demana el
-// dibuix i es torna a 1,0 quan s'ha acabat (docs/30, docs/46).
+// **The tone of a conversion** (1.0.12): the curve with which the grey of a pixel becomes a level of the screen, and it is **a gamma**: 1.0 is the
+// line of always (the grey as it is) and a bigger number darkens the mid tones and leaves the paper and the ink where they were. It is what
+// makes an OpenStreetMap map readable in sixteen levels —its paper is 242 and its building 213, so fourteen and thirteen out of
+// sixteen, and without the curve the drawing is a wash—, and what it must **not** touch is the face of a book: the gamma belongs to what the
+// drawing asks for and goes back to 1.0 when it is done (docs/30, docs/46).
 //
-// Es desa en una taula de 256 entrades i no es calcula a cada píxel: una foto d'aquestes són seixanta-cinc mil píxels i una `powf`
-// per píxel seria mig segon per tros (docs/75).
+// It is saved in a table of 256 entries and not computed at every pixel: a photo of these is sixty-five thousand pixels and a `powf`
+// per pixel would be half a second per piece (docs/75).
 void set_tone(float gamma);
 float tone();
 
@@ -104,19 +104,19 @@ uint32_t ics_bytes(uint16_t width, uint16_t height);
 void ics_header(uint16_t width, uint16_t height, uint8_t out[8]);
 uint32_t ics_row(uint16_t width, const uint8_t* row, uint8_t* out, uint32_t cap);
 
-// **A picture goes out as well as it comes in** (0.192.51, l'amo: *«Si exportar la imatge a png es massa feixuc per l'app lua, que ho
+// **A picture goes out as well as it comes in** (0.192.51, the owner: *«If exporting the image to png is too heavy for the lua app, may it
 // faci el sistema (li passes el canvas i ell guarda)»*): the caller hands the picture the way the glass already has it —two pixels a
 // byte, the left one in the high nibble— and a sink, and this writes a **PNG** of eight bits of grey with the level times seventeen,
 // which is what the panel taught the eye. **No allocation, no deflate**: the stream is stored with its three bytes of the zlib header
-// and its blocks of raw rows, o sigui que el que costa és el fil i no la compressió, i el resultat el llegeix qualsevol programa
+// and its blocks of raw rows, so what it costs is the thread and not the compression, and the result is read by any program
 // (docs/30, docs/50).
 //
-// **I `ICS1` és l'altra meitat**: `ics_bytes`/`ics_header`/`ics_row` d'aquí dalt escriuen el format d'aquest sistema, i el que el
-// llegeix és aquest mateix `decode` —una foto que escriu una pàgina la pinta la següent, que és el que fa que el cau d'un llibre
+// **And `ICS1` is the other half**: `ics_bytes`/`ics_header`/`ics_row` from up there write the format of this system, and what reads
+// it is this same `decode` —a photo that one page writes is painted by the next, which is what makes the cache of a book
 // sigui una imatge (docs/46, C11)—.
 //
-// El que escriu és l'app o el nucli, i el sink és el que decideix on va: un fitxer de la targeta, un altre sink, una prova. El bufet
-// de sortida és del mòdul i el travessa un tros a la vegada, o sigui que una foto de mig megabyte no demana mig megabyte (docs/75).
+// What writes is the app or the kernel, and the sink is what decides where it goes: a file of the card, another sink, a test. The output
+// buffer is the module's and it goes through it one piece at a time, so a photo of half a megabyte does not ask for half a megabyte (docs/75).
 class PngSink {
  public:
   virtual ~PngSink() {}
@@ -126,9 +126,9 @@ class PngSink {
 uint32_t png_bytes(uint16_t width, uint16_t height);
 bool png_write(uint16_t width, uint16_t height, const uint8_t* packed, uint32_t stride, PngSink& sink);
 
-// **La imatge d'una font que en dona una fila a la vegada** (0.192.59): el `png_write` de dalt vol la foto sencera en un bloc, i una
-// captura de pantalla la té al vidre: demanar dos-cents seixanta kilobytes per copiar-la és un bloc que aquesta placa pot no tenir i
-// una còpia que no serveix de res. Amb això el fitxer s'escriu **mentre es llegeix**, fila a fila, amb els mateixos bytes (docs/75).
+// **The image of a font that gives one row at a time** (0.192.59): the `png_write` of above wants the whole photo in one block, and a
+// screenshot has it on the screen: asking for two hundred and sixty kilobytes to copy it is a block this board may not have and
+// a copy that is of no use. With this the file is written **while it is read**, row by row, with the same bytes (docs/75).
 class RowSource {
  public:
   virtual ~RowSource() {}

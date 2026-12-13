@@ -1,13 +1,13 @@
-// **L'editor de línia del cable** (0.190.222, l'amo: *«Vull una migració completa de la shell a aquest terminal serie. Poder moure el
-// cursor, fer efectes, i colors dona molta vidilla»*). Aquest fitxer és l'única part del sistema que sap que el terminal és el `console`
-// de la IDF: `linenoise` per editar la línia, `esp_console` per saber quins noms completa el tabulador, i una cua de FreeRTOS per portar
-// les línies acabades al torn del nucli, que és qui les executa (docs/30, docs/50).
+// **The wire's line editor** (0.190.222, the owner: *«I want a complete migration of the shell to this serial terminal. Being able to move the
+// cursor, do effects, and colors gives a lot of life»*). This file is the only part of the system that knows the terminal is the IDF's `console`:
+// `linenoise` to edit the line, `esp_console` to know which names the tab completes, and a FreeRTOS queue to carry
+// the finished lines to the kernel's turn, which is who executes them (docs/30, docs/50).
 //
-// **I per què una tasca i no una crida**: `linenoise()` no torna fins que una persona prem Enter, i aquest nucli és un torn cooperatiu que
-// també ha de pintar el vidre, moure el cursor d'una app i atendre el tàctil. O sigui que qui espera la línia és una tasca i el que
-// espera el torn és la cua (docs/30, docs/50).
+// **And why a task and not a call**: `linenoise()` does not return until a person presses Enter, and this kernel is a cooperative turn that
+// also has to paint the glass, move an app's cursor and attend the touch. So whoever waits for the line is a task and what
+// waits for the turn is the queue (docs/30, docs/50).
 #include "esp32/console_line.h"
-#include "esp32/stack.h"  // on pot viure la pila d'una tasca, segons el xip (0.200.35)
+#include "esp32/stack.h"  // where a task's stack can live, according to the chip (0.200.35)
 
 #include <fcntl.h>
 #include <stdio.h>
@@ -29,9 +29,9 @@
 #include "hal/log.h"
 #include "pal/pal.h"
 
-// **La consola és el USB o la UART0 segons la placa** (docs/50): el T5 E-Paper S3 Pro no té pont sèrie i parla pel USB-Serial-JTAG, i la
-// resta de bandes per la UART0. El terminal és el mateix als dos costats; el que canvia és qui proveeix els bytes, i això ho diu
-// `pal_esp32.cpp` amb aquesta mateixa macro des de la 0.190.90.
+// **The console is the USB or the UART0 according to the board** (docs/50): the T5 E-Paper S3 Pro has no serial bridge and speaks through the USB-Serial-JTAG, and the
+// rest of the bands through the UART0. The terminal is the same on both sides; what changes is who provides the bytes, and that is said by
+// `pal_esp32.cpp` with this same macro since 0.190.90.
 #if defined(LUNOK_CONSOLE_USB) && LUNOK_CONSOLE_USB
 #include "driver/usb_serial_jtag.h"
 #include "esp_vfs_usb_serial_jtag.h"
@@ -44,123 +44,123 @@
 namespace pal {
 namespace {
 
-// **La línia més llarga que el terminal accepta**, i la mateixa que el prompt d'aquest sistema té des de sempre: el bloc de la línia
-// del shell són 128 bytes i una línia que no hi cap és una línia que es diria a mitges (`line_editor.h`, docs/30, docs/75).
+// **The longest line the terminal accepts**, and the same one this system's prompt has always had: the shell's line
+// block is 128 bytes and a line that does not fit is a line that would be said by halves (`line_editor.h`, docs/30, docs/75).
 const size_t kLineBytes = 128;
-// **Quantes línies poden esperar el torn**: quatre és més del que una persona escriu sense que el nucli passi (el torn és de
-// mil·lisegons), i una cua més llarga només seria memòria que ningú no llegeix (docs/75).
+// **How many lines can wait for the turn**: four is more than a person writes without the kernel passing (the turn is
+// milliseconds), and a longer queue would only be memory nobody reads (docs/75).
 const uint8_t kPendingLines = 4;
-// **L'historial del terminal**: setze comandes és el que es camina amb els dits sense mirar, i la memòria és un bloc de setze punters
-// —`linenoise` la reserva a l'heap— (docs/30, docs/75).
+// **The terminal's history**: sixteen commands is what is walked with the fingers without looking, and the memory is a block of sixteen pointers
+// —`linenoise` reserves it on the heap— (docs/30, docs/75).
 const uint32_t kHistory = 16;
-// **La pila de la tasca que espera, i això és el que va petar** (0.190.225): aquesta tasca no és només `linenoise`. A la mateixa pila hi viu
-// l'estat de l'editor (`struct linenoiseState`, que és on són el prompt, el buffer i **l'amplada del terminal**), els buffers de refresc, el
-// `snprintf` de newlib que copia la línia a la cua, i les crides del `console` que el tabulador i les pistes fan. Amb quatre kilobytes
-// —el que el REPL d'Espressif demana, i que aquí no n'hi havia prou— la pila s'omplia i el que es veia era `pal_line` clavat amb l'`IDLE` del
-// segon nucli sense menjar: l'estat de l'editor trepitjat vol dir una amplada de zero, i `refreshMultiLine` divideix per ella i
-// `refreshSingleLine` hi dona voltes amb un `size_t` que baixa (l'amo ho va veure a la placa: *«S'ha quedat pillat i no podia moure el
-// cursor»*). Vuit kilobytes són el doble, i la marca d'aigua que es diu al registre després de la primera línia diu quant se n'ha gastat de
-// debò (docs/50, docs/75).
+// **The stack of the waiting task, and this is what crashed** (0.190.225): this task is not only `linenoise`. In the same stack live
+// the editor's state (`struct linenoiseState`, which is where the prompt, the buffer and **the terminal's width** are), the refresh buffers, the
+// newlib `snprintf` that copies the line to the queue, and the `console` calls that the tab and the hints make. With four kilobytes
+// —what Espressif's REPL asks for, and here it was not enough— the stack filled up and what was seen was `pal_line` stuck with the second core's `IDLE`
+// not eating: the editor's state trodden means a width of zero, and `refreshMultiLine` divides by it and
+// `refreshSingleLine` goes round it with a `size_t` that goes down (the owner saw it on the board: *«It got stuck and I could not move the
+// cursor»*). Eight kilobytes are double, and the high-water mark said in the log after the first line says how much of it has really been
+// spent (docs/50, docs/75).
 const uint32_t kTaskStack = 8192;
 const uint8_t kTaskPriority = 1;
-// **Quant s'espera el prompt del shell abans de dibuixar-lo igualment** (0.190.222): el prompt ha de sortir **després** del que ha escrit la
-// comanda —així es veu un terminal—, i qui el canvia és el shell quan ha acabat. Però una comanda llarga (una cerca del wifi, una xarxa
-// que no contesta) no pot deixar la línia sense editor, i el `log follow` s'atura **escrivint una línia**: o sigui que l'espera té un sostre
-// curt, i complert es dibuixa el prompt que hi hagi i la persona pot teclejar (docs/30, docs/50).
+// **How long the shell's prompt is waited for before drawing it anyway** (0.190.222): the prompt must come out **after** what the
+// command has written —that is how a terminal looks—, and whoever changes it is the shell when it is done. But a long command (a wifi scan, a network
+// that does not answer) cannot leave the line without an editor, and `log follow` stops **by writing a line**: so the wait has a short
+// ceiling, and once spent the prompt that there is gets drawn and the person can type (docs/30, docs/50).
 const uint32_t kPromptGraceMs = 250;
-// **El color de les pistes**: el gris del mig del vidre, que és el que aquesta casa fa servir per a «això no és el que escrius»
+// **The colour of the hints**: the mid grey of the glass, which is what this house uses for «this is not what you type»
 // (`panel.cpp`, docs/30, docs/92).
 const int kHintColour = 90;
-// **L'amplada més petita que es creu**: un terminal de debò en té vuitanta i una finestra estreta pot baixar a quaranta; vint és el mínim que
-// encara és una línia, i per sota d'això el que hi ha a l'altre cap no és un terminal o no ha contestat bé, i val més no deixar-li la línia a
-// l'editor (0.190.225, docs/50, docs/85).
+// **The smallest width that is believed**: a real terminal has eighty and a narrow window can go down to forty; twenty is the minimum that
+// is still a line, and below that what there is at the other end is not a terminal or has not answered well, and it is better not to leave the line to
+// the editor (0.190.225, docs/50, docs/85).
 const int kFewestColumns = 20;
-// **Quants caràcters fa cada pregunta** (0.190.231, i des de la 0.190.233 els compta el mateix `ask`): `ESC [ 5 n` (l'estat del terminal),
-// `ESC [ 6 n` (on és el cursor), `ESC [ 9 9 9 C` (cap al marge dret) i `ESC [ 1 8 t` (la mida de la vista). El rentat de la pantalla en
-// posa tants com s'han escrit, i per això no és una constant sinó el comptador `g_asked_chars`: cada pregunta que se'n va diu què ha escrit
+// **How many characters each question takes** (0.190.231, and since 0.190.233 `ask` itself counts them): `ESC [ 5 n` (the terminal's state),
+// `ESC [ 6 n` (where the cursor is), `ESC [ 9 9 9 C` (to the right margin) and `ESC [ 1 8 t` (the size of the view). The screen wash put
+// as many as had been written, and that is why it is not a constant but the counter `g_asked_chars`: every question that goes out says what it wrote
 // (docs/50, docs/85).
 const size_t kProbeBytes = 4;
-// **Les tres preguntes de la mida** (0.190.233): la de debò (`ESC [ 1 8 t`, que contesta files i columnes de cop) i les dues del mètode de
-// `linenoise` (`ESC [ 6 n` i `ESC [ 9 9 9 C`), que només diuen l'amplada (docs/50, docs/85).
+// **The three size questions** (0.190.233): the real one (`ESC [ 1 8 t`, which answers rows and columns at once) and the two of
+// `linenoise`'s method (`ESC [ 6 n` and `ESC [ 9 9 9 C`), which only tell the width (docs/50, docs/85).
 const char kAskSize[] = "\x1b[18t";
 const char kAskCursor[] = "\x1b[6n";
 const char kToTheEdge[] = "\x1b[999C";
 
 bool g_on = false;
-// **Ja no és un pany sinó una pregunta que es pot repetir** (0.190.230): qui la fa és el nucli a l'arrencada i, després, la comanda
-// `terminal`, que és l'única manera d'encendre l'editor quan el monitor apareix més tard que la placa (docs/50, docs/85).
+// **It is no longer a lock but a question that can be repeated** (0.190.230): whoever asks it is the kernel at boot and, later, the
+// `terminal` command, which is the only way to turn the editor on when the monitor appears later than the board (docs/50, docs/85).
 
-// **El que la sonda va contestar sobre el terminal de l'altre cap** (0.190.223): si contesta la pregunta dels codis d'escapament vol dir que
-// entén el cursor, el color i l'esborrat de pantalla, i això no és el mateix que «hi ha editor» —l'editor també pot no arrencar, si el driver
-// del USB no s'instal·la—. Es desa un cop, es pregunta amb `the_terminal_speaks_ansi`, i el nucli ho diu al registre en encendre's
+// **What the probe answered about the terminal at the other end** (0.190.223): if it answers the escape codes question it means it
+// understands the cursor, the colour and the screen erase, and that is not the same as «there is an editor» —the editor may also not start, if the USB
+// driver does not install—. It is saved once, it is asked with `the_terminal_speaks_ansi`, and the kernel says it in the log when it turns on
 // (docs/30, docs/50).
 //
-// **Neix `false` i no `true`** (0.190.228): el que no ha contestat ningú és un terminal que no ho és, i un camí que no arriba a preguntar-ho
-// —la cua que no s'ha pogut fer, la tasca que no ha arrencat— no pot deixar aquesta casa creient que parla amb un terminal. Amb `true` de
-// sèrie, un `clear` hi enviava codis a un monitor que no els entén (docs/50, docs/85).
+// **It is born `false` and not `true`** (0.190.228): what nobody has answered is a terminal that is not one, and a path that does not get to ask
+// —the queue that could not be made, the task that did not start— cannot leave this house believing it speaks with a terminal. With `true` by
+// default, a `clear` sent codes to a monitor that does not understand them (docs/50, docs/85).
 bool g_ansi = false;
 bool g_said_the_stack = false;
-// **Quants caràcters s'han escrit preguntant qui hi ha a l'altre cap** (0.190.233): el rentat de la sonda els ha de tapar tots, i les
-// preguntes són cinc segons el camí (la sonda, la mida de debò, o la mida pel mètode del cursor) (docs/50, docs/85).
+// **How many characters have been written asking who is at the other end** (0.190.233): the probe's wash has to cover them all, and the
+// questions are five depending on the path (the probe, the real size, or the size by the cursor's method) (docs/50, docs/85).
 size_t g_asked_chars = 0;
-// **L'amplada que ha contestat el terminal** (0.190.225): es pregunta un cop i es diu al registre; el que no es fa és deixar-la decidir res més
-// que si hi ha terminal, perquè qui la fa servir és `linenoise` i una amplada de zero el penja (docs/50, docs/85).
+// **The width the terminal has answered** (0.190.225): it is asked once and said in the log; what is not done is letting it decide anything more
+// than whether there is a terminal, because whoever uses it is `linenoise` and a width of zero hangs it (docs/50, docs/85).
 int g_columns = 0;
-// **I les files** (0.190.233): el terminal les diu amb `ESC [ 1 8 t` i pot no dir-les mai —un que no entengui aquesta pregunta—, i aleshores
-// aquest número és **zero, que vol dir «no ho ha dit»** i no «zero files» (docs/50, docs/85).
+// **And the rows** (0.190.233): the terminal says them with `ESC [ 1 8 t` and may never say them —one that does not understand this question—, and then
+// this number is **zero, which means «it has not said»** and not «zero rows» (docs/50, docs/85).
 int g_rows = 0;
-// **El prompt el diu el shell i abans que el digui no n'hi ha** (0.190.222): al cable, la sessió arrenca tancada i es demana un Enter, i un
-// prompt que hi és sense sessió és un prompt que demana una cosa que no es pot fer. El shell el posa al primer `prompt()` (docs/30).
+// **The prompt is said by the shell and before it is said there is none** (0.190.222): on the wire, the session starts closed and an Enter is asked for, and a
+// prompt that is there without a session is a prompt that asks for something that cannot be done. The shell puts it at the first `prompt()` (docs/30).
 //
-// **I són dos blocs i no un** (0.190.222): `linenoise` es queda amb el punter del prompt mentre edita la línia i el rellegeix a cada
-// redibuix, o sigui que canviar el text a sota seu li faria dibuixar meitat d'una paraula i meitat de l'altra. El shell escriu al bloc que
-// ningú no està llegint i el canvia de torn (`g_prompt_now`) (docs/30, docs/50).
+// **And they are two blocks and not one** (0.190.222): `linenoise` keeps the prompt's pointer while it edits the line and re-reads it at every
+// redraw, so changing the text under it would make it draw half of one word and half of the other. The shell writes in the block that
+// nobody is reading and swaps it by turn (`g_prompt_now`) (docs/30, docs/50).
 char g_prompt[2][kLineBytes] = {"", ""};
 uint8_t g_prompt_now = 0;
 QueueHandle_t g_lines = nullptr;
-// **El senyal que diu «el shell ja ha dit quin és el prompt»**: el dona `set_the_line_prompt` i el pren la tasca de l'editor abans de demanar
-// la línia següent, que és el que fa que el prompt surti a sota de la resposta i amb la paraula que toca (docs/30, docs/50).
+// **The signal that says «the shell has already said what the prompt is»**: `set_the_line_prompt` gives it and the editor's task takes it before asking for the
+// next line, which is what makes the prompt come out below the answer and with the word it should (docs/30, docs/50).
 SemaphoreHandle_t g_ready = nullptr;
 TaskHandle_t g_task = nullptr;
 
-// **El camí dels bytes mentre el terminal edita**: el shell escriu pels mateixos `stdin`/`stdout` que l'editor, no per la FIFO del
-// perifèric, perquè dues plomes al mateix paper es trepitgen. El que escriu el nucli —el registre, una taula, un avís— i el que dibuixa
-// el cursor de la línia han de sortir en ordre (docs/30, docs/50).
+// **The byte path while the terminal edits**: the shell writes through the same `stdin`/`stdout` as the editor, not through the peripheral's
+// FIFO, because two pens on the same paper tread on each other. What the kernel writes —the log, a table, a warning— and what draws
+// the line's cursor must come out in order (docs/30, docs/50).
 void post_a_line(const char* text) {
   if (g_lines == nullptr) return;
   char block[kLineBytes];
   snprintf(block, sizeof block, "%s", text);
-  // **Si la cua és plena es perd la línia més vella**, i no la nova: una persona que escriu de pressa prefereix que la comanda que acaba
-  // de prémer Enter sigui la que es fa (docs/30).
+  // **If the queue is full the oldest line is lost**, and not the new one: a person who writes quickly prefers the command they have just
+  // pressed Enter on to be the one that gets done (docs/30).
   if (xQueueSend(g_lines, block, 0) != pdPASS) {
     char thrown[kLineBytes];
     (void)xQueueReceive(g_lines, thrown, 0);
     (void)xQueueSend(g_lines, block, 0);
   }
-  // **I el torn es desperta**: la línia no ha d'esperar el pròxim tic del nucli per fer-se. L'event és el mateix que el de la consola,
-  // perquè per al nucli és el mateix fet: hi ha alguna cosa a llegir (docs/50).
+  // **And the turn is woken**: the line must not wait for the kernel's next tick to be done. The event is the same as the console's,
+  // because for the kernel it is the same fact: there is something to read (docs/50).
   Event ev = {};
   ev.type = kEventConsoleRx;
   IQueue* queue = system().queue();
   if (queue != nullptr) (void)queue->push(ev, 0);
 }
 
-// **Abans de tocar el filferro per aquesta banda, la cua del fil es buida** (0.190.243): the console's writes are a queue drained by a
+// **Before touching the wire on this side, the wire's queue is drained** (0.190.243): the console's writes are a queue drained by a
 // task of the PAL, and `linenoise` —and the probe, and the wash— write to the descriptor themselves because they are the component's.
-// A question written in front of what is still queued would arrive at the terminal before the text it follows, i el prompt es dibuixaria
-// sobre una línia que encara no hi és (docs/30, docs/50).
+// A question written in front of what is still queued would arrive at the terminal before the text it follows, and the prompt would be drawn
+// over a line that is not there yet (docs/30, docs/50).
 void flush_the_wire() {
   pal::IConsole* console = system().console();
   if (console != nullptr) console->flush();
 }
 
-// **La pregunta de la sonda es renta de la pantalla** (0.190.224, l'amo: *«I el suport per ansi ? no veig color enlloc»*). A un terminal de
-// debò la sonda no es veu —és una pregunta, no una lletra—, però en un monitor que no ho és queda escrita com quatre caràcters i és el
-// primer que llegeix una persona en arrencar la placa. Un retorn de carro, vuit espais i un altre retorn la tapen amb el que hi hagués a
-// sota, i en un terminal de veritat no es veu res de res (docs/50, docs/85).
-// **I es renta exactament el que s'ha escrit** (0.190.231, l'amo: *«8 espais?»*): vuit era el pitjor cas —les dues preguntes, `ESC [ 5 n` i
-// `ESC [ 6 n`, quatre caràcters cada una— i quan només se n'havia fet una, els quatre espais de més quedaven a la pantalla com una línia en
-// blanc. Cada camí diu quants caràcters ha escrit i el rentat en posa tants com cal (docs/50, docs/85).
+// **The probe's question is washed off the screen** (0.190.224, the owner: *«And the ansi support? I see no colour anywhere»*). On a real terminal the
+// probe is not seen —it is a question, not a letter—, but on a monitor that is not one it stays written as four characters and is the
+// first thing a person reads when the board boots. A carriage return, eight spaces and another return cover it with whatever was
+// underneath, and on a real terminal nothing at all is seen (docs/50, docs/85).
+// **And exactly what has been written is washed** (0.190.231, the owner: *«8 spaces?»*): eight was the worst case —the two questions, `ESC [ 5 n` and
+// `ESC [ 6 n`, four characters each— and when only one of them had been made, the four extra spaces stayed on the screen as a blank
+// line. Each path says how many characters it has written and the wash puts as many as needed (docs/50, docs/85).
 void wash_the_probe() {
   flush_the_wire();
   char wash[40];
@@ -173,20 +173,20 @@ void wash_the_probe() {
   (void)::write(STDOUT_FILENO, wash, chars + 2);
 }
 
-// **El que no és una pregunta sinó una ordre** (0.190.233): `ESC [ 9 9 9 C` mou el cursor al marge dret i no contesta res, o sigui que
-// s'escriu i es compta, i la pregunta que ve després és la que escolta (docs/50).
+// **What is not a question but an order** (0.190.233): `ESC [ 9 9 9 C` moves the cursor to the right margin and answers nothing, so it
+// is written and counted, and the question that comes next is the one that listens (docs/50).
 void ask_only(const char* order, size_t length) {
   (void)::write(STDOUT_FILENO, order, length);
   g_asked_chars += length;
 }
 
-// **Una pregunta i la seva resposta**: escriu els bytes de la pregunta, compta'ls per al rentat i llegeix fins al caràcter que tanca la
-// resposta (`R` a la del cursor, `t` a la de la mida). False vol dir que ningú no ha contestat dins del temps —que és el que fa un monitor
-// que no és un terminal— o que el que ha arribat no té la forma d'una resposta (docs/50, docs/85).
+// **A question and its answer**: it writes the question's bytes, counts them for the wash and reads until the character that closes the
+// answer (`R` for the cursor's, `t` for the size's). False means nobody has answered within the time —which is what a monitor
+// that is not a terminal does— or that what has arrived does not have the shape of an answer (docs/50, docs/85).
 bool ask_and_listen(const char* question, size_t length, char final_char, char* answer, size_t capacity) {
-  // **La pregunta surt abans d'esperar la resposta** (1.0.1): el descriptor de sortida és la cua del filferro d'aquest PAL, o sigui que
-  // el que s'hi escriu no és al cable fins que `pal_tx` el treu, i esperar la resposta amb la pregunta encara a la cua és esperar cent
-  // cinquanta mil·lisegons a canvi de res. El buidatge va després d'escriure i no abans (docs/50).
+  // **The question goes out before waiting for the answer** (1.0.1): the output descriptor is this PAL's wire queue, so
+  // what is written there is not on the wire until `pal_tx` takes it out, and waiting for the answer with the question still in the queue is waiting a hundred and
+  // fifty milliseconds for nothing. The drain goes after writing and not before (docs/50).
   ask_only(question, length);
   flush_the_wire();
   answer[0] = '\0';
@@ -196,8 +196,8 @@ bool ask_and_listen(const char* question, size_t length, char final_char, char* 
   (void)fcntl(fd, F_SETFL, flags | O_NONBLOCK);
   size_t used = 0;
   bool answered = false;
-  // **Cent cinquanta mil·lisegons i prou**: el mateix temps que es dona a la sonda, en passos de cinc, i el terminal que contesta ho fa en
-  // microsegons (docs/50).
+  // **A hundred and fifty milliseconds and that is it**: the same time that is given to the probe, in steps of five, and a terminal that answers does it in
+  // microseconds (docs/50).
   for (int waited_ms = 0; waited_ms < 150; ++waited_ms) {
     char c = 0;
     const int got = read(fd, &c, 1);
@@ -212,43 +212,43 @@ bool ask_and_listen(const char* question, size_t length, char final_char, char* 
       }
       continue;
     }
-    // **Qualsevol altra cosa és «encara no»**: el VFS del cable contesta zero quan no hi ha res i el de la IDF pot contestar -1; totes dues
-    // volen dir el mateix i el que cal és esperar, no plegar (docs/50).
+    // **Any other thing is «not yet»**: the wire's VFS answers zero when there is nothing and the IDF's can answer -1; both mean
+    // the same and what is needed is to wait, not to fold (docs/50).
     vTaskDelay(pdMS_TO_TICKS(5));
   }
   (void)fcntl(fd, F_SETFL, flags);
   return answered && used >= 5 && answer[0] == '\x1b' && answer[1] == '[';
 }
 
-// **La segona pregunta: quina mida té la vista** (0.190.225, i la 0.190.233 amb les dues dades i bé). L'amo: *«al ser una sessió ansi, pots
-// obtenir el tamany de la vista, oi?»*. Es pot, però **no és una sola pregunta ni la que aquest mòdul feia**:
+// **The second question: what size the view has** (0.190.225, and 0.190.233 with both data and well). The owner: *«being an ansi session, you can
+// get the size of the view, right?»*. It can, but **it is not a single question nor the one this module made**:
 //
-//   - **`ESC [ 1 8 t`**, i el que diu és la referència d'xterm (*Control Sequences*, `CSI Ps t`, `Ps = 18`): **«Report the size of the text
-//     area in characters. Result is `CSI 8 ; height ; width t`»** — les dues coses de cop, **la fila primer** i sense moure el cursor. És la
-//     que es fa primer. **No és estàndard**: és una extensió d'xterm que xterm.js implementa (`InputHandler.ts`, el cas 18 de
-//     `windowOptions`) i que **està apagada per defecte** allà —el VS Code l'encén amb `getWinSizeChars` (`xtermTerminal.ts`)—, o sigui que
-//     qui no la contesta calla i prou.
-//   - **`ESC [ 6 n` amb el cursor clavat al marge dret** (`ESC [ 9 9 9 C`): és el mètode de `linenoise` (`getColumns`, `linenoise.c`) i dona
-//     **només l'amplada**, perquè el número que torna és la columna on el terminal ha deixat el cursor. La referència d'xterm diu el mateix
-//     —`CSI Ps n`, `Ps = 6`: **«Report Cursor Position (CPR) [row;column]. Result is `CSI r ; c R`»**— i avisa d'una cosa que importa: **una
-//     tecla de funció amb modificadors també envia una resposta amb aquesta forma** (`CSI 1 ; 2 R`, la F3 amb majúscules). Per això la
-//     primera lectura només diu on era el cursor i la que mana és **la segona**, després de `ESC[999C`: una tecla que s'hi coli no pot
-//     fer res més que descol·locar el cursor de tornada. Després es torna el cursor on era amb `ESC [ n D`, o el prompt sortiria a la dreta
+//   - **`ESC [ 1 8 t`**, and what it says is the xterm reference (*Control Sequences*, `CSI Ps t`, `Ps = 18`): **«Report the size of the text
+//     area in characters. Result is `CSI 8 ; height ; width t`»** — both things at once, **the row first** and without moving the cursor. It is the
+//     one made first. **It is not standard**: it is an xterm extension that xterm.js implements (`InputHandler.ts`, case 18 of
+//     `windowOptions`) and that **is off by default** there —VS Code turns it on with `getWinSizeChars` (`xtermTerminal.ts`)—, so
+//     whoever does not answer it just stays silent.
+//   - **`ESC [ 6 n` with the cursor stuck to the right margin** (`ESC [ 9 9 9 C`): it is `linenoise`'s method (`getColumns`, `linenoise.c`) and gives
+//     **only the width**, because the number it returns is the column where the terminal has left the cursor. The xterm reference says the same
+//     —`CSI Ps n`, `Ps = 6`: **«Report Cursor Position (CPR) [row;column]. Result is `CSI r ; c R`»**— and warns of something that matters: **a
+//     function key with modifiers also sends an answer with that shape** (`CSI 1 ; 2 R`, F3 with capitals). That is why the
+//     first read only says where the cursor was and the one that rules is **the second**, after `ESC[999C`: a key that slips in cannot
+//     do anything but move the cursor back. Afterwards the cursor is put back where it was with `ESC [ n D`, or the prompt would come out on the right
 //     (docs/50).
 //
-// **I el que feia fins la 0.190.232 era preguntar `ESC [ 6 n` sol i quedar-se amb la columna com si fos l'amplada**: passava el llindar de vint
-// columnes per casualitat —el registre de la IDF acaba en `\n`, que baixa de línia sense tornar el carro, i la columna era la llargada de
-// l'última línia— i el número del registre no era la mida de res. Una mesura que no és la que es creu és el mateix parany que va penjar
-// `pal_line` la 0.190.225 (docs/50, docs/85).
+// **And what it did until 0.190.232 was to ask `ESC [ 6 n` alone and keep the column as if it were the width**: it passed the threshold of twenty
+// columns by chance —the IDF's log ends in `\n`, which goes down a line without returning the carriage, and the column was the length of
+// the last line— and the log's number was not the size of anything. A measurement that is not the one believed is the same trap that hung
+// `pal_line` in 0.190.225 (docs/50, docs/85).
 //
-// **Per què cal la mesura**: `linenoise` mesura la seva pròpia amplada i, si la resposta no li arriba bé, es queda amb una amplada que pot
-// ser **zero** — i llavors `refreshMultiLine` **divideix per zero** (i en aquest xip, que no té divisió al maquinari, la rutina de la llibreria
-// dona voltes per sempre) i `refreshSingleLine` fa baixar un `size_t` fins que dona la volta. Les dues coses són el mateix que va veure
-// l'amo: `pal_line` clavat i l'`IDLE` del segon nucli sense menjar, o sigui la placa morta. Si aquí no surt una amplada d'un terminal de
-// debò, aquesta banda diu que no i el shell es queda amb el seu editor de text pla (docs/50, docs/85).
+// **Why the measurement is needed**: `linenoise` measures its own width and, if the answer does not reach it well, it stays with a width that can
+// be **zero** — and then `refreshMultiLine` **divides by zero** (and on this chip, which has no division in hardware, the library routine
+// goes round forever) and `refreshSingleLine` brings a `size_t` down until it wraps. Both things are the same the owner saw:
+// `pal_line` stuck and the second core's `IDLE` not eating, that is the board dead. If here a real terminal's width does not come out,
+// this band says no and the shell stays with its plain text editor (docs/50, docs/85).
 bool ask_the_size() {
   char answer[24] = {};
-  // **1. La pregunta de debò**: una resposta, les dues dades, el cursor quiet.
+  // **1. The real question**: one answer, both data, the cursor still.
   if (ask_and_listen(kAskSize, sizeof kAskSize - 1, 't', answer, sizeof answer)) {
     int rows = 0;
     int cols = 0;
@@ -258,7 +258,7 @@ bool ask_the_size() {
       return true;
     }
   }
-  // **2. I si calla, el mètode del cursor**: el marge dret és l'amplada, i el cursor torna on era.
+  // **2. And if it stays silent, the cursor's method**: the right margin is the width, and the cursor goes back where it was.
   int at_col = 0;
   if (!ask_and_listen(kAskCursor, sizeof kAskCursor - 1, 'R', answer, sizeof answer)) return false;
   if (sscanf(answer + 2, "%*d;%d", &at_col) != 1 || at_col < 1) return false;
@@ -273,28 +273,28 @@ bool ask_the_size() {
     if (written > 0) (void)::write(STDOUT_FILENO, back, static_cast<size_t>(written));
   }
   g_columns = cols;
-  // **Aquesta pregunta no diu res de les files**, i per això `g_rows` es queda a zero: zero és «no ho ha dit» (docs/50).
+  // **This question says nothing about the rows**, and that is why `g_rows` stays at zero: zero is «it has not said» (docs/50).
   g_rows = 0;
   return true;
 }
 
-// **La tasca de l'editor**: espera una línia, la guarda i torna a esperar. El que no s'hi fa és executar res: això és del torn.
+// **The editor's task**: it waits for a line, saves it and waits again. What is not done there is executing anything: that is the turn's.
 void line_loop(void*) {
   for (;;) {
-    // **I el prompt surt darrere del que el torn hagi deixat a la cua** (0.190.243): the editor writes to the descriptor itself, so the
+    // **And the prompt comes out behind what the turn has left in the queue** (0.190.243): the editor writes to the descriptor itself, so the
     // queue of the wire has to be empty before it draws or the prompt would land in the middle of a line of the log.
     flush_the_wire();
     char* line = linenoise(g_prompt[g_prompt_now]);
     if (line == nullptr) {
-      // **Una línia que no s'ha pogut llegir no és una tasca morta**: la memòria s'ha cansat un moment i es torna a provar; una tasca
-      // que surt del bucle deixaria el prompt sense editor per sempre i ningú no ho sabria (docs/50).
+      // **A line that could not be read is not a dead task**: the memory has run out for a moment and it is tried again; a task
+      // that leaves the loop would leave the prompt without an editor for ever and nobody would know (docs/50).
       vTaskDelay(pdMS_TO_TICKS(50));
       continue;
     }
-    // **L'historial el porta el terminal i no el `line_editor` del shell**: una línia buida no hi entra, com no hi entrava abans
+    // **The history is carried by the terminal and not by the shell's `line_editor`**: an empty line does not go in, as it did not go in before
     // (docs/30).
-    // **La primera línia diu quanta pila s'ha gastat** (0.190.225): és l'única mesura que diu si els vuit kilobytes són els que calen o si
-    // encara balla, i es pren quan l'editor ja ha passat pel punt més fondo que sap passar-hi (docs/50, docs/75).
+    // **The first line says how much stack has been spent** (0.190.225): it is the only measurement that says whether the eight kilobytes are the ones needed or whether it
+    // still wobbles, and it is taken when the editor has already gone through the deepest point it knows how to go through (docs/50, docs/75).
     if (!g_said_the_stack) {
       g_said_the_stack = true;
       const uint32_t left = static_cast<uint32_t>(uxTaskGetStackHighWaterMark(nullptr)) * sizeof(StackType_t);
@@ -304,35 +304,35 @@ void line_loop(void*) {
     if (line[0] != '\0') (void)linenoiseHistoryAdd(line);
     post_a_line(line);
     linenoiseFree(line);
-    // **I el prompt es dibuixa quan el shell ha acabat** (0.190.222): el dona `set_the_line_prompt`, i amb el sostre del davant una comanda
-    // que triga no deixa la línia òrfena (docs/30, docs/50).
+    // **And the prompt is drawn when the shell is done** (0.190.222): `set_the_line_prompt` gives it, and with the ceiling in front a command
+    // that takes long does not leave the line orphaned (docs/30, docs/50).
     if (g_ready != nullptr) (void)xSemaphoreTake(g_ready, pdMS_TO_TICKS(kPromptGraceMs));
   }
 }
 
 void line_trampoline(void* self) { line_loop(self); }
 
-// **La consola a punt perquè algú l'esperi**: el driver darrere de `stdin`, el salt de línia d'un terminal i el `stdin` sense memòria
-// intermèdia. El registre continua essent text pla: el color de les línies de la IDF és `CONFIG_LOG_COLORS` i no es toca (docs/50).
-// **Per què no s'ha pogut encendre** (0.190.233): tres coses diferents es veuen igual des del prompt —no hi ha terminal, el terminal hi és
-// però no diu la mida, o la consola no pot esperar— i qui llegeix el registre amb la placa a la mà les ha de poder distingir. Fins ara el
-// camí de la mida deia «no terminal» quan el terminal havia contestat la sonda perfectament (docs/30, docs/50, docs/85).
+// **The console ready for somebody to wait on it**: the driver behind `stdin`, the line jump of a terminal and `stdin` without intermediate
+// memory. The log is still plain text: the colour of the IDF's lines is `CONFIG_LOG_COLORS` and it is not touched (docs/50).
+// **Why it could not be turned on** (0.190.233): three different things look the same from the prompt —there is no terminal, the terminal is there
+// but does not tell the size, or the console cannot wait— and whoever reads the log with the board in hand has to be able to tell them apart. Until now the
+// size path said «no terminal» when the terminal had answered the probe perfectly (docs/30, docs/50, docs/85).
 enum class Why { kReady, kNoTerminal, kNoSize, kNoVfs };
 
 Why set_up_the_console_side() {
-  // **La sonda** (0.190.222): `linenoise` mesura el prompt i l'amplada preguntant-ho al terminal (`␛ [ 6 n`) i **llegeix la resposta de
-  // `stdin` esperant-se-la**; en un conducte que no és un terminal —el monitor de `pio`, `cat`, una canonada— no hi ha resposta, i el que
-  // passaria és que el primer caràcter de cada línia es menjaria la sonda i sortiria escombraria. `linenoiseProbe()` pregunta el mateix amb
-  // un temps límit (mig segon, sense bloquejar) i contesta si hi ha terminal a l'altre cap; si no n'hi ha, aquesta banda diu que no i el
-  // shell es queda amb el seu editor, que és millor que un editor que es menja tecles (docs/30, docs/50, docs/85).
+  // **The probe** (0.190.222): `linenoise` measures the prompt and the width by asking the terminal (`␛ [ 6 n`) and **reads the answer from
+  // `stdin` waiting for it**; in a pipe that is not a terminal —the monitor of `pio`, `cat`, a pipe— there is no answer, and what
+  // would happen is that the first character of every line would eat the probe and rubbish would come out. `linenoiseProbe()` asks the same with
+  // a time limit (half a second, without blocking) and answers whether there is a terminal at the other end; if there is not, this side says no and the
+  // shell keeps its own editor, which is better than an editor that eats keys (docs/30, docs/50, docs/85).
   //
-  // **I quan es pregunta no és el mateix als dos costats, i és el detall que fa que això sigui portable** (0.190.222): al USB la sonda va
-  // **abans** d'instal·lar el driver, perquè el driver li prendria el perifèric al camí de bytes i una sonda fallida deixaria la placa amb un
-  // driver que ningú no llegiria per sobre de la seva lectura de sempre. A la UART va **després** d'enganxar el driver al VFS, perquè el
-  // `read(0)` sense driver llegeix la FIFO del perifèric i el driver ja n'ha tret els bytes cap a la seva anella: la resposta hi seria i la
-  // sonda no la veuria mai (docs/50).
+  // **And when it is asked is not the same on both sides, and it is the detail that makes this portable** (0.190.222): on the USB the probe goes
+  // **before** installing the driver, because the driver would take the peripheral from the byte path and a failed probe would leave the board with a
+  // driver that nobody would read over its usual reading. On the UART it goes **after** attaching the driver to the VFS, because
+  // `read(0)` without a driver reads the peripheral's FIFO and the driver has already taken the bytes to its ring: the answer would be there and the
+  // probe would never see it (docs/50).
 #if LUNOK_LINE_CONSOLE_USB
-  // **I la resposta de la sonda no es llença**: que l'altre cap contesti vol dir que entén els codis, i això es diu (0.190.223).
+  // **And the probe's answer is not thrown away**: that the other end answers means it understands the codes, and that is said (0.190.223).
   flush_the_wire();
   g_asked_chars += kProbeBytes;
   g_ansi = (linenoiseProbe() == 0);
@@ -340,38 +340,38 @@ Why set_up_the_console_side() {
     wash_the_probe();
     return Why::kNoTerminal;
   }
-  // **I la mida, que és la que pot penjar l'editor** (0.190.225, i les dues dades des de la 0.190.233): sense una amplada de debò, el que hi
-  // ha a l'altre cap no és un terminal i `linenoise` s'hi quedaria clavat (docs/50, docs/85).
+  // **And the size, which is what can hang the editor** (0.190.225, and both data since 0.190.233): with no real width, what is
+  // at the other end is not a terminal and `linenoise` would stay stuck there (docs/50, docs/85).
   if (!ask_the_size() || g_columns < kFewestColumns) {
     wash_the_probe();
     g_ansi = false;
     return Why::kNoSize;
   }
-  // **El driver del USB-Serial-JTAG, que és el que `linenoise` necessita llegir** (0.190.222): aquesta banda no en tenia cap des de la
-  // 0.190.91 —llegeix la FIFO amb les crides de baix nivell— i el terminal en demana un, perquè `read(0)` ha de poder esperar. Si no
-  // arrenca, el terminal no s'encén i el shell es queda amb el seu editor (docs/50).
-  // **Camp a camp i no amb el macro de la IDF**: `USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT` és un inicialitzador amb designadors, que és C i
-  // que aquest build —`gnu++11`— només accepta com a extensió. Tres línies i cap discussió amb el compilador (docs/45).
+  // **The USB-Serial-JTAG driver, which is what `linenoise` needs to read** (0.190.222): this side did not have one since
+  // 0.190.91 —it reads the FIFO with the low-level calls— and the terminal asks for one, because `read(0)` has to be able to wait. If it does not
+  // start, the terminal does not turn on and the shell keeps its own editor (docs/50).
+  // **Field by field and not with the IDF's macro**: `USB_SERIAL_JTAG_DRIVER_CONFIG_DEFAULT` is an initializer with designators, which is C and
+  // which this build —`gnu++11`— only accepts as an extension. Three lines and no argument with the compiler (docs/45).
   usb_serial_jtag_driver_config_t config = {};
   config.tx_buffer_size = 256;
   config.rx_buffer_size = 256;
   if (usb_serial_jtag_driver_install(&config) != ESP_OK) return Why::kNoVfs;
   esp_vfs_usb_serial_jtag_use_driver();
-  // **El salt de línia del terminal** (0.190.222, i el que vol dir de debò des de la 0.190.237): el que el terminal envia en prémer Enter
-  // és **CR** —ho diu la documentació de la IDF, *Console → Configuring UART*— i el que el terminal necessita per baixar de línia és **CR LF**,
-  // i el que aquest sistema escriu a la consola és CRLF escrit a mà. `ESP_LINE_ENDINGS_LF` a la baixada **no vol dir «treu el CR»**: vol dir
-  // **que no es toca res** (`vfs_uart.c`, la branca que només insereix el CR quan el mode no és LF), o sigui que els nostres `\r\n` surten
-  // sencers i és exactament el que el monitor espera. El mode CRLF del fabricant (`esp_console_repl.c`) fa el mateix des de l'altra banda:
-  // el seu codi escriu `\n` i el driver hi posa el CR. La pujada sí que es converteix —CR sol passa a ser el salt— o cada línia en tindria
-  // dos (docs/30, docs/50).
+  // **The terminal's line jump** (0.190.222, and what it really means since 0.190.237): what the terminal sends when Enter is pressed
+  // is **CR** —the IDF's documentation says so, *Console → Configuring UART*— and what the terminal needs to go down a line is **CR LF**,
+  // and what this system writes to the console is CRLF written by hand. `ESP_LINE_ENDINGS_LF` on the way down **does not mean «remove the CR»**: it means
+  // **that nothing is touched** (`vfs_uart.c`, the branch that only inserts the CR when the mode is not LF), so our `\r\n` come out
+  // whole and it is exactly what the monitor expects. The manufacturer's CRLF mode (`esp_console_repl.c`) does the same from the other side:
+  // its code writes `\n` and the driver puts the CR there. The way up does get converted —a lone CR becomes the jump— or every line would have
+  // two (docs/30, docs/50).
   esp_vfs_dev_usb_serial_jtag_set_rx_line_endings(ESP_LINE_ENDINGS_CR);
   esp_vfs_dev_usb_serial_jtag_set_tx_line_endings(ESP_LINE_ENDINGS_LF);
 #else
-  // **I la UART, amb el driver que el PAL ja va instal·lar per la consola** (0.190.190): `use_driver` el posa darrere de `read(0)`, que
-  // és el que el terminal demana, i el lector del PAL deixa de llegir mentre l'editor hi sigui (docs/50).
+  // **And the UART, with the driver the PAL has already installed for the console** (0.190.190): `use_driver` puts it behind `read(0)`, which
+  // is what the terminal asks for, and the PAL's reader stops reading while the editor is there (docs/50).
   esp_vfs_dev_uart_use_driver(UART_NUM_0);
-  // **El mateix que la banda del USB, i ben mirat**: el terminal envia CR, la baixada no es toca (els `\r\n` de la casa surten sencers) i
-  // l'`Enter` del teclat es converteix a un sol salt (docs/30, docs/50).
+  // **The same as the USB side, and well looked at**: the terminal sends CR, the way down is not touched (the house's `\r\n` come out whole) and
+  // the keyboard's `Enter` is converted to a single jump (docs/30, docs/50).
   esp_vfs_dev_uart_port_set_rx_line_endings(UART_NUM_0, ESP_LINE_ENDINGS_CR);
   esp_vfs_dev_uart_port_set_tx_line_endings(UART_NUM_0, ESP_LINE_ENDINGS_LF);
   flush_the_wire();
@@ -381,32 +381,32 @@ Why set_up_the_console_side() {
     wash_the_probe();
     return Why::kNoTerminal;
   }
-  // **I la mida, que és la que pot penjar l'editor** (0.190.225, i les dues dades des de la 0.190.233): sense una amplada de debò, el que hi
-  // ha a l'altre cap no és un terminal i `linenoise` s'hi quedaria clavat (docs/50, docs/85).
+  // **And the size, which is what can hang the editor** (0.190.225, and both data since 0.190.233): with no real width, what is
+  // at the other end is not a terminal and `linenoise` would stay stuck there (docs/50, docs/85).
   if (!ask_the_size() || g_columns < kFewestColumns) {
     wash_the_probe();
     g_ansi = false;
     return Why::kNoSize;
   }
 #endif
-  // **El `stdin` sense memòria intermèdia**: amb la de newlib, un `read(0)` d'un byte esperaria una línia sencera i el cursor de la
-  // línia no es mouria fins que la persona prem Enter, que és exactament el que el terminal ha de poder fer (docs/50).
+  // **`stdin` with no intermediate memory**: with newlib's, a `read(0)` of one byte would wait for a whole line and the cursor of the
+  // line would not move until the person presses Enter, which is exactly what the terminal has to be able to do (docs/50).
   setvbuf(stdin, nullptr, _IONBF, 0);
   (void)fcntl(fileno(stdin), F_SETFL, 0);
   return Why::kReady;
 }
 
-// **La taula que el tabulador completa**: els noms del shell, sense ajuda ni pistes. El que aquesta casa té de cada comanda —la frase
-// de `help` i els seus arguments— viu al nucli i no es copia aquí; el terminal només ha de saber quins noms existeixen per oferir-los
-// quan es prem el tabulador (docs/30, docs/45).
+// **The table the tab completes**: the shell's names, without help or hints. What this house has for each command —the sentence
+// of `help` and its arguments— lives in the kernel and is not copied here; the terminal only has to know which names exist to offer them
+// when the tab is pressed (docs/30, docs/45).
 void register_the_names(const char* const* names, uint8_t count) {
-  // **Igual que el driver del USB**: el macro d'Espressif és un inicialitzador amb designadors i això és `gnu++11`. Els quatre camps són
-  // aquests i el que s'hi posa és el que aquest sistema necessita: la línia de cent vint-i-vuit bytes, setze arguments, i les pistes amb
-  // el gris de la casa (docs/30, docs/45).
+  // **Just like the USB driver**: Espressif's macro is an initializer with designators and that is `gnu++11`. The four fields are
+  // these and what is put in them is what this system needs: the line of one hundred and twenty-eight bytes, sixteen arguments, and the hints with
+  // the house's grey (docs/30, docs/45).
   esp_console_config_t config = {};
   config.max_cmdline_length = kLineBytes;
-  // **Vuit arguments**: una línia d'aquest sistema, partida, no arriba més enllà; és un número que només limita el tabulador i que no
-  // talla res del que es pot escriure (docs/30).
+  // **Eight arguments**: a line of this system, split, does not go further; it is a number that only limits the tab and that does not
+  // cut anything that can be written (docs/30).
   config.max_cmdline_args = 16;
   config.hint_color = kHintColour;
   config.hint_bold = 0;
@@ -415,25 +415,25 @@ void register_the_names(const char* const* names, uint8_t count) {
     if (names == nullptr || names[i] == nullptr || names[i][0] == '\0') continue;
     esp_console_cmd_t cmd = {};
     cmd.command = names[i];
-    // **`help` i `hint` buits i `func` nul**: el terminal no executa res —això és del shell— i el seu `help` no és el d'aquesta casa, que
-    // és més llarg i més seu. El que se'n fa servir és la llista, que és el que `esp_console_get_completion` camina (docs/30, docs/45).
+    // **`help` and `hint` empty and `func` null**: the terminal executes nothing —that is the shell's— and its `help` is not this house's, which
+    // is longer and more its own. What is used of it is the list, which is what `esp_console_get_completion` walks (docs/30, docs/45).
     cmd.help = nullptr;
     cmd.hint = nullptr;
     cmd.func = nullptr;
     (void)esp_console_cmd_register(&cmd);
   }
-  // **El que fa que això sigui un terminal i no un `fgets`**: el tabulador completa amb la llista de dalt, i l'historial guarda el que
-  // s'ha escrit. Les pistes queden enceses amb el mateix camí que la documentació mana (`linenoiseSetHintsCallback` vol el retorn
-  // sense `const` i per això el cast), que avui no diu res perquè la taula no porta textos i demà dirà els arguments de cada comanda
+  // **What makes this a terminal and not a `fgets`**: the tab completes with the list above, and the history keeps what
+  // has been written. The hints stay on with the same path the documentation dictates (`linenoiseSetHintsCallback` wants the return
+  // without `const` and that is why the cast), which today says nothing because the table carries no texts and tomorrow will say the arguments of each command
   // (docs/30, docs/45).
   linenoiseSetCompletionCallback(&esp_console_get_completion);
   linenoiseSetHintsCallback(reinterpret_cast<linenoiseHintsCallback*>(&esp_console_get_hint));
-  // **Les línies llargues es dobleguen en lloc de desplaçar-se dins d'una de sola** (0.190.222): una comanda d'aquest sistema pot tenir cent
-  // vint-i-set caràcters i amb una sola línia el que s'escriu se surt de la pantalla per l'esquerra; el mode de diverses files és el que fa
-  // que el cursor es mogui de fila quan toca (docs/30, docs/50).
+  // **Long lines fold instead of scrolling inside a single one** (0.190.222): a command of this system can have one hundred
+  // and twenty-seven characters and with a single line what is written leaves the screen on the left; the several-row mode is what makes
+  // the cursor move to another row when it has to (docs/30, docs/50).
   linenoiseSetMultiLine(1);
-  // **I una línia buida és una línia** (0.190.222): l'Enter sense res obre la sessió del cable i atura un `log follow`, o sigui que el
-  // terminal no pot tornar «no hi ha línia»; el valor d'Espressif ja és aquest, i es diu igualment perquè no depèn d'un defecte (docs/30).
+  // **And an empty line is a line** (0.190.222): Enter with nothing opens the wire's session and stops a `log follow`, so the
+  // terminal cannot answer «no line»; Espressif's value is already this one, and it is said anyway because it does not depend on a defect (docs/30).
   linenoiseAllowEmpty(true);
   (void)linenoiseHistorySetMaxLen(static_cast<int>(kHistory));
   (void)linenoiseSetMaxLineLen(kLineBytes - 1);
@@ -442,13 +442,13 @@ void register_the_names(const char* const* names, uint8_t count) {
 }  // namespace
 
 bool start_the_line_editor(const char* const* names, uint8_t count) {
-  // **Un terminal que va fallar es pot tornar a provar** (0.190.230, l'amo amb el registre a la mà: *«the other end of the cable does not
-  // answer escape codes (no terminal)»*, i el monitor obert dins del VS Code): **la sonda es pregunta una vegada, al segon d'arrencar la
-  // placa**, i si en aquell moment el monitor encara no hi era —o el seu terminal no havia contestat— la sessió sencera es quedava sense
-  // editor. O sigui que això no és un pany: si l'editor ja hi és, sí; si la tasca no s'ha creat mai, es torna a preguntar (docs/30, docs/50).
+  // **A terminal that failed can be tried again** (0.190.230, the owner with the log in his hand: *«the other end of the cable does not
+  // answer escape codes (no terminal)»*, and the monitor opened inside VS Code): **the probe is asked once, at the second the board
+  // boots**, and if at that moment the monitor was not there yet —or its terminal had not answered— the whole session stayed without an
+  // editor. So this is not a latch: if the editor is already there, yes; if the task has never been created, it is asked again (docs/30, docs/50).
   if (g_on) return true;
   if (g_task != nullptr) return false;
-  // **La cua de les línies, abans de res**: una tasca que comenci sense cua no té on deixar el que llegeixi (docs/50).
+  // **The queue of the lines, before anything**: a task that starts with no queue has nowhere to leave what it reads (docs/50).
   g_lines = xQueueCreate(kPendingLines, kLineBytes);
   if (g_lines == nullptr) return false;
   g_ready = xSemaphoreCreateBinary();
@@ -457,18 +457,18 @@ bool start_the_line_editor(const char* const* names, uint8_t count) {
     g_lines = nullptr;
     return false;
   }
-  // **I si la consola no es pot posar darrere del VFS, no hi ha terminal**: `linenoise` llegeix del descriptor zero, i un descriptor
-  // que no bloqueja el tornaria amb una línia buida a cada volta —un bucle que es menja el torn i no espera ningú— o sigui que val més
-  // dir que no i quedar-se amb l'editor del shell (docs/50).
+  // **And if the console cannot be put behind the VFS, there is no terminal**: `linenoise` reads from descriptor zero, and a descriptor
+  // that does not block would return an empty line on every pass —a loop that eats the turn and waits for nobody— so better
+  // say no and keep the shell's editor (docs/50).
   const Why why = set_up_the_console_side();
   if (why != Why::kReady) {
     vSemaphoreDelete(g_ready);
     g_ready = nullptr;
     vQueueDelete(g_lines);
     g_lines = nullptr;
-    // **I es diu per què** (0.190.223, i la raó de debò des de la 0.190.233): un terminal que no hi és, un que hi és i no diu la mida, i una
-    // consola que no pot esperar es veuen igual des del prompt, i són tres coses diferents per a qui llegeixi el registre amb la placa a la
-    // mà. El camí de la mida deia «no terminal» quan el terminal havia contestat la sonda, que és el que va fer perdre una tarda (docs/30,
+    // **And it says why** (0.190.223, and the real reason since 0.190.233): a terminal that is not there, one that is there and does not say the size, and a
+    // console that cannot wait look the same from the prompt, and they are three different things for whoever reads the log with the board in
+    // hand. The size path said «no terminal» when the terminal had answered the probe, which is what made an afternoon be lost (docs/30,
     // docs/50, docs/85).
     if (why == Why::kNoSize) {
       hal::logf(pal::kLogWarn, "CONSOLE",
@@ -477,10 +477,10 @@ bool start_the_line_editor(const char* const* names, uint8_t count) {
     } else if (why == Why::kNoVfs) {
       hal::logf(pal::kLogWarn, "CONSOLE", "the console cannot go through the VFS; the shell keeps its own line editor");
     } else {
-      // **I la llista de monitors que valen no és d'aquesta casa** (0.190.235): és la que dona la documentació de la IDF 5.1 a *Console →
+      // **And the list of monitors that are worth it is not this house's** (0.190.235): it is the one the IDF 5.1 documentation gives at *Console →
       // Line editing* —*«Programs which are known to work are GNU screen, minicom, and esp-idf-monitor (which can be invoked using
-      // `idf.py monitor` from project directory)»*— i diu el mateix que hem après a la placa: un monitor que només ensenya els bytes crus
-      // del port no pot conviure amb l'editor de línia, i el que es veu és `[6n` en lloc de les comandes (docs/50, docs/85).
+      // `idf.py monitor` from project directory)»*— and it says the same as what we have learnt on the board: a monitor that only shows the raw bytes
+      // of the port cannot coexist with the line editor, and what is seen is `[6n` instead of the commands (docs/50, docs/85).
       hal::logf(pal::kLogWarn, "CONSOLE",
                 "the other end of the cable does not answer escape codes (no terminal): the shell keeps its own line editor; "
                 "a terminal of truth answers -- GNU screen, minicom, or the IDF's own monitor (`esp-idf-monitor`, `idf.py monitor`) -- "
@@ -489,14 +489,14 @@ bool start_the_line_editor(const char* const* names, uint8_t count) {
     return false;
   }
   register_the_names(names, count);
-  // **I la pila de l'editor, a la memòria extra** (0.192.95, l'amo: *«a pal_line l'editor de linenoise no es pot asignar a unaltra ram?»*): sí
-  // que es pot, i és el que més val la pena d'aquest fitxer, perquè són vuit kilobytes. Una pila de tasca no és codi ni res que un perifèric
-  // llegeixi per DMA: el que cal —que la TCB sigui interna— ho fa la IDF ella sola.
+  // **And the editor's stack, in the extra memory** (0.192.95, the owner: *«in pal_line can the linenoise editor not be assigned to another ram?»*): yes
+  // it can, and it is what is most worth it in this file, because it is eight kilobytes. A task's stack is not code or anything a peripheral
+  // reads by DMA: what matters —that the TCB is internal— the IDF does by itself.
   //
-  // **Però només on el xip ho permet** (0.200.35): a l'S3 `CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` és `y` i la pila hi va; a l'ESP32 és
-  // `n` i `xTaskCreateStaticPinnedToCore` crida `abort()` si la pila no és interna, o sigui que demanar-la-hi és la placa que no arrenca
-  // (mesurat a la Paper, amb `pal_tx` a la traça). **Si la PSRAM no en té —o no es pot—, es fa de la de sempre**: l'editor no pot deixar
-  // d'existir perquè la casa gran era plena, i aleshores el que es diu al registre és que la pila és a la RAM del xip (docs/50, docs/75).
+  // **But only where the chip allows it** (0.200.35): on the S3 `CONFIG_SPIRAM_ALLOW_STACK_EXTERNAL_MEMORY` is `y` and the stack goes there; on the ESP32 it is
+  // `n` and `xTaskCreateStaticPinnedToCore` calls `abort()` if the stack is not internal, so asking it there is the board that does not boot
+  // (measured on the Paper, with `pal_tx` in the trace). **If the PSRAM has no room —or it cannot— the usual one is used**: the editor cannot stop
+  // existing because the big home was full, and then what is said in the log is that the stack is in the chip's RAM (docs/50, docs/75).
   bool lined = false;
   if (hal::the_stack_can_be_in_the_extra()) {
     lined = xTaskCreateWithCaps(&line_trampoline, "pal_line", kTaskStack, nullptr, kTaskPriority, &g_task,
@@ -506,9 +506,9 @@ bool start_the_line_editor(const char* const* names, uint8_t count) {
   if (!lined) {
     lined = xTaskCreate(&line_trampoline, "pal_line", kTaskStack, nullptr, kTaskPriority, &g_task) == pdPASS;
   }
-  // **I es diu on ha anat a parar** (0.192.98): the fallback above was silent, o sigui que una placa que no havia pogut demanar la PSRAM
-  // era una placa que **no ensenyava cap senyal** de no haver-hi pogut anar, i les piles que s'havien de moure seguien totes a la RAM del
-  // xip amb l'aspecte d'haver-se mogut (docs/50, docs/75).
+  // **And it says where it ended up** (0.192.98): the fallback above was silent, so a board that had not been able to ask for the PSRAM
+  // was a board that **showed no sign** of not having been able to go there, and the stacks that had to move all stayed in the chip's
+  // RAM looking as if they had moved (docs/50, docs/75).
   if (lined) {
     hal::logf(in_the_extra ? pal::kLogInfo : pal::kLogWarn, "CONSOLE", "the line editor's %u B of stack are %s",
               static_cast<unsigned>(kTaskStack), in_the_extra ? "in the extra memory" : "in the board's RAM (the extra memory said no)");
@@ -521,10 +521,10 @@ bool start_the_line_editor(const char* const* names, uint8_t count) {
     return false;
   }
   g_on = true;
-  // **I el terminal es presenta**: que contesti els codis és la diferència entre un prompt amb cursor i colors i un que només té lletres,
-  // i és una cosa que qui mira el registre ha de poder saber sense endevinar-la (0.190.223, docs/30, docs/50).
-  // **I la mida que ha contestat, sencera** (0.190.233): l'amplada és la que l'editor necessita i les files són les que el terminal ha dit;
-  // quan no les diu, es diu així i no un zero que sembla una mesura (docs/50, docs/85).
+  // **And the terminal introduces itself**: that it answers the codes is the difference between a prompt with a cursor and colours and one that only has letters,
+  // and it is something whoever looks at the log has to be able to know without guessing it (0.190.223, docs/30, docs/50).
+  // **And the size it has answered, whole** (0.190.233): the width is what the editor needs and the rows are the ones the terminal has said;
+  // when it does not say them, it is said that way and not a zero that looks like a measurement (docs/50, docs/85).
   if (g_rows > 0) {
     hal::logf(pal::kLogInfo, "CONSOLE",
               "the terminal is up and speaks ANSI (cursor, colour, history) on %d column(s) and %d row(s): the line is edited by the console "
@@ -550,7 +550,7 @@ void set_the_line_prompt(const char* text) {
   const uint8_t spare = static_cast<uint8_t>(g_prompt_now ^ 1);
   snprintf(g_prompt[spare], kLineBytes, "%s", text);
   g_prompt_now = spare;
-  // **I el shell ha parlat**: la línia següent ja es pot dibuixar amb la paraula que toca (docs/30, docs/50).
+  // **And the shell has spoken**: the next line can already be drawn with the word it should (docs/30, docs/50).
   if (g_ready != nullptr) (void)xSemaphoreGive(g_ready);
 }
 
@@ -575,8 +575,8 @@ bool take_a_finished_line(char* out, size_t capacity) {
   return take_a_finished_line(out, capacity, 0);
 }
 
-// **I la mateixa, esperant-la** (0.190.244): the shell is a task of its own and cannot spin for a line, o sigui que la cua de l'editor és on
-// dorm. Un temps de zero és el que no espera i prou, que és el que el torn demana quan mira si n'hi ha (docs/30, docs/50).
+// **And the same one, waiting for it** (0.190.244): the shell is a task of its own and cannot spin for a line, so the editor's queue is where it
+// sleeps. A time of zero is what does not wait and that is it, which is what the turn asks for when it looks whether there is one (docs/30, docs/50).
 bool take_a_finished_line(char* out, size_t capacity, int32_t timeout_ms) {
   if (g_lines == nullptr || out == nullptr || capacity == 0) return false;
   char block[kLineBytes];

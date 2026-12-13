@@ -4,7 +4,7 @@
 
 #include "kernel/button.h"
 
-// **La cua viu dins del nucli** (0.189.34): this file names it the short way —`button::reset()`, `button::emit`— and the
+// **The queue lives inside the kernel** (0.189.34): this file names it the short way —`button::reset()`, `button::emit`— and the
 // header puts it in `kernel`, so the name is brought in here once: without it every line of the case was `'button' has not
 // been declared` and the suite of the whole project did not build (docs/80).
 namespace button = kernel::button;
@@ -43,7 +43,7 @@ char g_two = 0;
 // **The system is in the queue from the first moment** (`reset()`), because the dial, the promise of `button.wait` and
 // `on_button` are one subscriber in cascade: every count in this file is that one plus the ones a case adds (docs/30).
 //
-// **I les notes d'un cas no arriben al següent** (0.189.43): the queue is cleared here and the notes with it, because a
+// **And the notes of one case do not reach the next** (0.189.43): the queue is cleared here and the notes with it, because a
 // counter shared by the whole file made a case read the calls of the one above —`Expected 1 Was 3` on the exclusive, which
 // had done nothing wrong— (docs/80).
 void setUp(void) {
@@ -57,7 +57,7 @@ void setUp(void) {
 
 void tearDown(void) {}
 
-// **Cascada és tots, i en l'ordre en què es van registrar**: a listener that takes the event is not the one that stops the
+// **Cascade is all of them, and in the order in which they registered**: a listener that takes the event is not the one that stops the
 // others, which is what a chain of responsibility would do and what the page does not want: the app sees the key and the
 // system does its work with the same key (docs/30).
 void test_cascade_calls_everyone_in_order(void) {
@@ -71,7 +71,7 @@ void test_cascade_calls_everyone_in_order(void) {
   TEST_ASSERT_EQUAL_INT(2, g_order[1]);
 }
 
-// **Un exclusiu és un exclusiu**: nobody else hears the event, and that includes the system's own delivery —the system is
+// **An exclusive is an exclusive**: nobody else hears the event, and that includes the system's own delivery —the system is
 // the first subscriber and it is not called either— (docs/30, docs/90).
 void test_an_exclusive_subscriber_is_alone(void) {
   TEST_ASSERT_TRUE(button::subscribe(&first, &g_one, button::Mode::kCascade) > 0);
@@ -82,7 +82,7 @@ void test_an_exclusive_subscriber_is_alone(void) {
   TEST_ASSERT_EQUAL_INT(2, g_order[0]);
 }
 
-// **L'últim exclusiu és el que respon**: a control that takes the keys sits on top of the queue the way a dialog sits on
+// **The last exclusive is the one that answers**: a control that takes the keys sits on top of the queue the way a dialog sits on
 // top of a page, and giving its place back gives the keys to the one below (docs/30).
 void test_the_last_exclusive_answers_and_giving_it_back_returns_to_the_other(void) {
   const uint16_t outer = button::subscribe(&first, &g_one, button::Mode::kExclusive);
@@ -101,7 +101,7 @@ void test_the_last_exclusive_answers_and_giving_it_back_returns_to_the_other(voi
   TEST_ASSERT_EQUAL_INT(1, g_order[0]);
 }
 
-// **El número dona la plaça i la plaça dona el número**: a handle that is given back takes nothing else out of the queue,
+// **The number gives the place and the place gives the number**: a handle that is given back takes nothing else out of the queue,
 // and the count goes back to what it was (docs/30).
 void test_a_handle_gives_its_place_back(void) {
   const uint16_t handle = button::subscribe(&first, &g_one, button::Mode::kCascade);
@@ -119,7 +119,7 @@ void test_a_handle_gives_its_place_back(void) {
   TEST_ASSERT_EQUAL_UINT16(1, button::subscribers());
 }
 
-// **Un amo que se'n va s'emporta totes les seves places**: this is the road an app that ended early takes, and it has to
+// **An owner that leaves takes all its places with it**: this is the road an app that ended early takes, and it has to
 // work with the subscriptions it does not know the numbers of (docs/30, docs/75).
 void test_an_owner_that_goes_takes_its_subscriptions(void) {
   TEST_ASSERT_TRUE(button::subscribe(&first, &g_one, button::Mode::kCascade) > 0);
@@ -136,7 +136,7 @@ void test_an_owner_that_goes_takes_its_subscriptions(void) {
   TEST_ASSERT_EQUAL_INT(1, g_order[0]);
 }
 
-// **La cua té un sostre i ho diu**: eight places —the system's among them— and the ninth answer is zero and not a number
+// **The queue has a ceiling and it says so**: eight places —the system's among them— and the ninth answer is zero and not a number
 // that means nothing (docs/30, docs/75).
 void test_the_queue_has_a_ceiling(void) {
   uint16_t handles[8] = {0};
@@ -153,7 +153,7 @@ void test_the_queue_has_a_ceiling(void) {
   TEST_ASSERT_EQUAL_UINT16(1, button::subscribers());
 }
 
-// **El listener rep l'event i no un número**: the kind, the key and how long it was held arrive whole, which is what an
+// **The listener receives the event and not a number**: the kind, the key and how long it was held arrive whole, which is what an
 // app's function needs to say what happened (docs/30).
 void test_the_listener_gets_the_event(void) {
   TEST_ASSERT_TRUE(button::subscribe(&spy, &g_one, button::Mode::kCascade) > 0);
@@ -163,7 +163,7 @@ void test_the_listener_gets_the_event(void) {
   TEST_ASSERT_EQUAL_INT64(1234, g_held);
 }
 
-// **Un listener sense funció no entra a la cua**: a null listener is a place that would never answer and a turn wasted on
+// **A listener with no function does not enter the queue**: a null listener is a place that would never answer and a turn wasted on
 // every press (docs/30).
 void test_a_listener_is_needed(void) {
   TEST_ASSERT_EQUAL_UINT16(0, button::subscribe(nullptr, &g_one, button::Mode::kCascade));

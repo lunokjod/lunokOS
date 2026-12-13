@@ -58,7 +58,7 @@ size_t vformat_log(char* out, size_t cap, pal::LogLevel level, const char* tag, 
       cut = true;
     }
   }
-  // **Una línia que no hi cap ho diu** (0.189.139): three dots and not a word cut in the middle, because a line that ends in
+  // **A line that does not fit says so** (0.189.139): three dots and not a word cut in the middle, because a line that ends in
   // `... of ink before i` is a line a person cannot tell from a message that is missing a bracket (docs/30, docs/50).
   if (cut && len >= 3) {
     out[len - 3] = '.';
@@ -78,10 +78,10 @@ size_t format_log(char* out, size_t cap, pal::LogLevel level, const char* tag, c
   return len;
 }
 
-// **Una línia que ja ve feta** (0.190.247): the lines of the IDF's own `esp_log` —the ones of the libraries, like the `epdiy` ones— are
-// already shaped by the component that writes them, o sigui que no se'ls posa cap prefix: es deixen caure al mateix pou que les nostres, i
-// d'allà al registre circular i a la consola amb les mateixes regles. **El que no pot passar és que segueixin sortint pel descriptor
-// cru**: una línia de la IDF al mig d'una comanda que s'està editant és el mateix problema que dues plomes al mateix paper (docs/30, docs/50).
+// **A line that already comes made** (0.190.247): the lines of the IDF's own `esp_log` —the ones of the libraries, like the `epdiy` ones— are
+// already shaped by the component that writes them, that is, no prefix is put on them: they are let fall into the same well as ours, and
+// from there to the circular record and to the console with the same rules. **What cannot happen is that they keep going out through the raw
+// descriptor**: a line of the IDF in the middle of a command that is being edited is the same problem as two pens on the same paper (docs/30, docs/50).
 void say_a_line(const char* line, size_t len) {
   if (line == nullptr || len == 0) return;
   if (g_sink != nullptr) {

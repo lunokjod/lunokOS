@@ -63,7 +63,7 @@ class Gt911 : public ITouch {
   // `int_pin` is the line the chip pulls down when it has a frame —GPIO36 on the Paper— and **-1 is a board that does not
   // say**, which leaves the driver asking the status register at the rate of `scan_ms` (docs/50).
   //
-  // **I `reset_pin`** (1.1.23): the board whose sleep holds the controller's reset (the T5S3, GPIO9) passes it here, and the
+  // **And `reset_pin`** (1.1.23): the board whose sleep holds the controller's reset (the T5S3, GPIO9) passes it here, and the
   // driver uses it when the chip does not answer —a controller left in reset answers nothing and no pulse on INT takes it out—.
   // **-1 is a board where the reset is not a GPIO** (the Paper) and the maker's sequence is the boot's business (docs/50, docs/60).
   Gt911(II2c* bus, int int_pin = -1, int reset_pin = -1)
@@ -84,22 +84,22 @@ class Gt911 : public ITouch {
   uint16_t width() const override { return width_; }
   uint16_t height() const override { return height_; }
   uint32_t scan_ms() const override { return scan_ms_; }
-  // **El vidre avisa** (0.188.0): the line is wired and listened to, so a read with nothing behind it costs nothing and the
+  // **The glass warns** (0.188.0): the line is wired and listened to, so a read with nothing behind it costs nothing and the
   // kernel may ask on every turn (docs/50).
   bool warns() const override { return int_pin_ >= 0; }
-  // **Quants avisos no tenien cap frame darrere** (0.189.86): the line is a wire that picks up whatever the board is doing when
+  // **How many warnings had no frame behind them** (0.189.86): the line is a wire that picks up whatever the board is doing when
   // the chip lets it go, and a warning that finds no frame costs the driver twenty milliseconds of waiting. Zero is a line
   // that only falls for a finger (docs/50, docs/95).
   uint32_t false_warnings() const override;
-  // **Tornar-li la línia** (0.190.74): the nap of the chip arms GPIO36 as a level wake, and the interrupt type this driver installed —a falling
+  // **Give the line back to it** (0.190.74): the nap of the chip arms GPIO36 as a level wake, and the interrupt type this driver installed —a falling
   // edge— is what the chip leaves behind. This puts the same configuration back, with its pull-up and its edge, which is what makes the
   // glass answer again after a light sleep (docs/50, docs/95).
   void rearm() override;
 
   uint8_t read(TouchPoint* out, uint8_t capacity) override;
 
-  // **El consum del xip, en tres estats** (0.190.105, l'amo: *«Estalvía el maxim d'energia possible al panell... Manté el panell en un
-  // consum baix fins a detectar un dit, llavors pujes la poténcia del panell durant uns segons i la tornes a deixar en LOW_LEVEL_QUERY»*).
+  // **The chip's consumption, in three states** (0.190.105, the owner: *«save as much energy as possible on the panel... keep the panel at a
+  // low consumption until a finger is detected, then raise the panel's power for a few seconds and leave it back in LOW_LEVEL_QUERY»*).
   // The controller scans the glass by itself and that is what it costs: **how many scans a second** is a byte of its own configuration
   // (`0x8056`, `5 + (byte & 0x0F)` hertz) and the **interrupt mode** is two bits of `0x804D` (rising, falling, low level, high level).
   // The driver keeps it at the floor of the table —`kGt911QuietHz`, and the mode the manufacturer's example calls the low-power one,
@@ -107,23 +107,23 @@ class Gt911 : public ITouch {
   // unit itself came with** for `kGt911HoldFastMs` after a finger, then puts it back (docs/50, docs/60, docs/95).
   bool sleep_now() override;
   bool wake_up() override;
-  // **Adaptatiu o sempre al màxim** (0.190.107): with the switch on —the default— the chip drops to `kGt911QuietHz` when nobody is on the
+  // **Adaptive or always at the maximum** (0.190.107): with the switch on —the default— the chip drops to `kGt911QuietHz` when nobody is on the
   // glass and goes to the rate it came with while a finger is there; with it off it **never leaves that rate** while the board is awake. The
   // mode that is in force is said on the boot line (docs/30, docs/50).
   void set_adaptive_scan(bool on) override;
   void quiet_now() override;
-  // **Vint hertzs mentre la llum del vidre és encesa** (0.190.119): the panel of this board is set to ten hertz by the maker and the floor
+  // **Twenty hertzs while the glass's light is on** (0.190.119): the panel of this board is set to ten hertz by the maker and the floor
   // this driver keeps is ten too, so the burst after a finger had nothing to raise —the boot line said it before the owner did: *«10 Hz
   // quiet, 10 Hz awake»*—. A glass that is lit is a glass somebody is looking at, and half a scan is half a tap (docs/50, docs/95).
   void set_brisk(bool on) override;
   // What the chip is doing with its scans, for the boot line and `stats`: the hertz it is set to and whether it is asleep.
   uint32_t hertz() const { return hertz_; }
   bool asleep() const { return asleep_; }
-  // **La línia es deixa anar sense lliurar cap frame** (M5Unified #91): the GT911 holds INT low while it has a frame
+  // **The line is let go without handing over any frame** (M5Unified #91): the GT911 holds INT low while it has a frame
   // nobody has taken, and this is the read that takes it and writes the status back, which is what lifts the line. The
   // power asks it before arming a deep sleep on that line.
   bool flush() override;
-  // **El que diu el darrer frame que el xip ha lliurat** (0.183.2): a frame with points is a finger on the glass and a frame
+  // **What the last frame the chip has handed over says** (0.183.2): a frame with points is a finger on the glass and a frame
   // with none is the lift. The driver used to throw the second one away —`read` answered zero for it, the same word as “no
   // frame yet”—, and the system had to **guess** a lift from a silence of thirty milliseconds: a chip that reports slower
   // than that, or a paint that holds the turns, turned one finger into a run of contacts —and a contact that ends under a
@@ -143,41 +143,41 @@ class Gt911 : public ITouch {
   uint8_t points_ = kGt911MaxPoints;
   uint16_t width_ = 0;
   uint16_t height_ = 0;
-  // **El ritme que el xip diu** (0.188.1): a zero until the configuration is read at the boot, which is when the number
+  // **The rate the chip says** (0.188.1): a zero until the configuration is read at the boot, which is when the number
   // becomes this unit's and not the fallback (docs/50).
   uint32_t scan_ms_ = kGt911ScanMsFallback;
   // Whether the last frame the chip handed over had a finger on it (0.183.2). It starts as `true` because a chip that has
   // said nothing has said nothing about a lift either, and a contact is the safe answer (docs/50).
   bool down_ = true;
-  // **El ritme que el xip té ara i el que portava de fàbrica** (0.190.105): the value of the byte at `0x8056` (the hertz is five more)
+  // **The rate the chip has now and the one it came with from the factory** (0.190.105): the value of the byte at `0x8056` (the hertz is five more)
   // and the one this unit came with, which is the fast one of the burst (docs/50).
   uint8_t quiet_rate_ = 0;
   uint8_t unit_rate_ = 0;
-  // **El vidre està il·luminat i el dit no ha d'esperar** (0.190.119): while this is set the chip stays at `kGt911BriskHz` and `settle`
+  // **The glass is lit and the finger must not wait** (0.190.119): while this is set the chip stays at `kGt911BriskHz` and `settle`
   // does not take it down; it goes back when the light goes out, which on this board is the dim of the backlight (docs/30, docs/50).
   bool brisk_ = false;
   uint32_t hertz_ = 0;
-  // **Quan s'ha vist un dit per última vegada** (0.190.105): the fast rate is kept this long after it, perquè un dit que s'aixeca i
-  // torna no pagui dues configuracions del xip en mig segon (docs/50).
+  // **When a finger was last seen** (0.190.105): the fast rate is kept this long after it, so a finger that lifts and
+  // comes back does not pay two chip configurations in half a second (docs/50).
   uint32_t last_finger_ms_ = 0;
-  // **Si el règim baixa sol o no** (0.190.107): true is the adaptive glass of `kGt911QuietHz`, false is the one that stays at the rate of
+  // **Whether the rate comes down by itself or not** (0.190.107): true is the adaptive glass of `kGt911QuietHz`, false is the one that stays at the rate of
   // the unit while the board is awake (docs/30, docs/50).
   bool adaptive_ = true;
   bool asleep_ = false;
-  // **El terra del son no és un règim de guàrdia, i el retorn no es recorda a la RAM** (0.200.19): `quiet_now` baixa el xip abans d'una
-  // dormida, i el que el torna a pujar és `probe`, que pregunta al xip **per què s'ha despertat** (`esp_sleep_get_wakeup_cause`) i li
-  // dona el sostre de la taula durant una fregada. Abans hi havia una marca (`napping_`) que ho havia de recordar, i no podia: un son
-  // profund és una arrencada, o sigui que el driver neix nou i la marca sempre és falsa (docs/50, docs/60, docs/95).
-  // **Escriure un byte de la configuració i fer-lo seu** (0.190.105): the block is read, one byte is changed, the checksum is written
+  // **The floor of the sleep is not a guard rate, and the return is not remembered in RAM** (0.200.19): `quiet_now` takes the chip down before a
+  // sleep, and what brings it back up is `probe`, which asks the chip **why it has woken** (`esp_sleep_get_wakeup_cause`) and gives it
+  // the ceiling of the table for a rub. Before there was a mark (`napping_`) that had to remember it, and it could not: a deep
+  // sleep is a boot, so the driver is born anew and the mark is always false (docs/50, docs/60, docs/95).
+  // **Writing one byte of the configuration and making it its own** (0.190.105): the block is read, one byte is changed, the checksum is written
   // and `0x8100` is set to one, which is the sequence the manufacturer's driver uses (`reloadConfig`) (docs/50).
   bool set_config_byte(uint8_t offset, uint8_t value);
   bool set_rate_byte(uint8_t value);
   bool set_interrupt_mode(uint8_t mode);
   void hold_the_line_as_output(bool level);
-  // **El pols del fabricant, quan el xip no contesta** (1.1.23): `TouchDrvGT911::begin()` drives the reset low for ten
+  // **The maker's pulse, when the chip does not answer** (1.1.23): `TouchDrvGT911::begin()` drives the reset low for ten
   // milliseconds, lets it go and waits **fifty** before the first byte of the bus. A chip held in reset by somebody else —the
-  // sleep of a board whose «Wake on touch» is off does exactly that— answers nothing until this pulse, o sigui que el driver
-  // el fa ell i no espera que la placa el desfaci (docs/50, docs/60, docs/95).
+  // sleep of a board whose «Wake on touch» is off does exactly that— answers nothing until this pulse, so the driver
+  // does it itself and does not wait for the board to undo it (docs/50, docs/60, docs/95).
   bool reset_the_chip();
   void settle(uint32_t now_ms);
   bool find_it();

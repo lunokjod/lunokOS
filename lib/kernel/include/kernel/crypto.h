@@ -1,4 +1,4 @@
-// **L'aritmètica que un secret necessita** (0.190.258): SHA-256, HMAC-SHA256, PBKDF2-HMAC-SHA256 and ChaCha20, and the two
+// **The arithmetic a secret needs** (0.190.258): SHA-256, HMAC-SHA256, PBKDF2-HMAC-SHA256 and ChaCha20, and the two
 // calls that turn them into a sealed block —`seal` and `open`—, which is what the app `password` asks for and the only
 // thing it asks for (docs/30, docs/45).
 //

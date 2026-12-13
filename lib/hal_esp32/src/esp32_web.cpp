@@ -1,10 +1,10 @@
-// **El servei web de la placa** (1.1.0): `esp_https_server` al 443 amb un certificat **que la placa fa ella mateixa** al primer
-// arrencada, i un segon servidor al 80 que només contesta 301 cap a https (docs/47).
+// **The web service of the board** (1.1.0): `esp_https_server` on 443 with a certificate **the board makes itself** on the first
+// start, and a second server on 80 that only answers 301 towards https (docs/47).
 //
-// **Per què el certificat és de la placa i no del firmware**: un certificat compartit per tots els aparells d'aquest sistema és
-// una clau privada que tothom té, i el que això protegeix —que la foto d'una casa no viatgi en clar— no ho protegiria gens. El
-// que es fa és una **EC P-256**, que en un ESP32 triga un segon i mig i no dos minuts com una RSA; es desa en PEM al disc de la
-// placa i la seva petjada SHA-256 surt pel consola perquè una persona la pugui comparar la primera vegada (docs/47, docs/75).
+// **Why the certificate is the board's and not the firmware's**: a certificate shared by all the devices of this system is
+// a private key that everybody has, and what it protects —that the photo of a house does not travel in the clear— it would not protect at all. What
+// is done is an **EC P-256**, which on an ESP32 takes a second and a half and not two minutes like an RSA; it is saved in PEM on the disk of the
+// board and its SHA-256 fingerprint comes out on the console so that a person can compare it the first time (docs/47, docs/75).
 #if defined(LUNOK_WEB) && LUNOK_WEB
 
 #include "esp32/web.h"
@@ -35,9 +35,9 @@
 namespace hal {
 namespace {
 
-// **El camí dins el volum, sense la barra del davant** (docs/70): `IStorage::open` rep el que queda després del
-// muntatge (`/cfg/web.crt` → `cfg/web.crt`), i el muntatge és `"/littlefs"` amb la barra —sense ella `storage()` contesta
-// nullptr i el certificat es refaria a cada arrencada, que és el que passava abans d'aquest comentari.
+// **The path inside the volume, without the slash in front** (docs/70): `IStorage::open` receives what is left after the
+// mount (`/cfg/web.crt` → `cfg/web.crt`), and the mount is `"/littlefs"` with the slash —without it `storage()` answers
+// nullptr and the certificate would be remade on every start, which is what happened before this comment.
 const char* const kCertPath = "cfg/web.crt";
 const char* const kKeyPath = "cfg/web.key";
 const size_t kCertMost = 2048;
@@ -55,7 +55,7 @@ WebHandler g_handler = nullptr;
 void* g_handler_ctx = nullptr;
 WebCounters g_counters;
 
-// ---- el que hi ha aparcat esperant el torn de l'app (docs/47) ----
+// ---- what is parked waiting for the turn of the app (docs/47) ----
 
 SemaphoreHandle_t g_lot = nullptr;
 SemaphoreHandle_t g_answer_ready = nullptr;
@@ -89,8 +89,8 @@ bool write_the_volume(const char* path, const char* text, size_t len) {
   return wrote == static_cast<int32_t>(len);
 }
 
-// **La petjada del certificat, sempre del DER** (docs/47): és el número que una persona compara amb el que ensenya el navegador
-// o `openssl x509 -fingerprint -sha256`, i ha de ser el mateix abans i després de reiniciar la placa.
+// **The fingerprint of the certificate, always of the DER** (docs/47): it is the number a person compares with what the browser shows
+// or `openssl x509 -fingerprint -sha256`, and it has to be the same before and after restarting the board.
 bool the_fingerprint_of(const unsigned char* der, size_t len) {
   if (der == nullptr || len == 0) return false;
   unsigned char digest[32];
@@ -103,14 +103,14 @@ bool the_fingerprint_of(const unsigned char* der, size_t len) {
   return true;
 }
 
-// **La IP de la placa en quatre bytes**, per al SAN del certificat: `inet_pton` sobre el que la ràdio diu (docs/47).
+// **The IP of the board in four bytes**, for the SAN of the certificate: `inet_pton` over what the radio says (docs/47).
 bool the_address_of_the_board(unsigned char out[4]) {
   hal::INet* radio = hal::platform().net();
   if (radio == nullptr) return false;
   char text[24] = {0};
   if (!radio->wifi_ip(text, sizeof text)) return false;
-  // **Quatre números i prou**, sense passar per la pila de xarxa: el que això llegeix és `192.168.1.42`, que és el que la ràdio
-  // ha escrit, i un text que no sigui això és un certificat sense adreça i no un error (docs/47).
+  // **Four numbers and that is it**, without going through the network stack: what this reads is `192.168.1.42`, which is what the radio
+  // has written, and a text that is not that is a certificate without an address and not an error (docs/47).
   const char* at = text;
   for (uint32_t i = 0; i < 4; ++i) {
     char* stop = nullptr;
@@ -127,8 +127,8 @@ bool the_address_of_the_board(unsigned char out[4]) {
   return true;
 }
 
-// **Un certificat autosignat, fet aquí** (docs/47): EC P-256, deu anys de vida i el nom de la placa a dins. Les dues coses que
-// la placa ha de saber fer-les és escriure el PEM de la clau i el de la feina de signar-se a ella mateixa.
+// **A self-signed certificate, made here** (docs/47): EC P-256, ten years of life and the name of the board inside. The two things
+// the board has to know how to do are writing the PEM of the key and the PEM of the work of signing itself.
 bool make_a_certificate(const char* name) {
   mbedtls_entropy_context entropy;
   mbedtls_ctr_drbg_context drbg;
@@ -153,37 +153,37 @@ bool make_a_certificate(const char* name) {
     mbedtls_x509write_crt_set_version(&crt, MBEDTLS_X509_CRT_VERSION_3);
     mbedtls_x509write_crt_set_md_alg(&crt, MBEDTLS_MD_SHA256);
     if (mbedtls_x509write_crt_set_validity(&crt, "20240101000000", "20340101000000") != 0) break;
-    // **El número de sèrie, i això era el certificat trencat** (1.1.1, i ho va ensenyar el navegador): `mbedtls_x509write_crt_der`
+    // **The serial number, and this was the broken certificate** (1.1.1, and the browser showed it): `mbedtls_x509write_crt_der`
     // no obliga a posar-lo i, si no n'hi ha, escriu un `INTEGER` de longitud zero, que **no és DER vàlid**. Firefox, davant d'un
-    // certificat mal format, dona `SEC_ERROR_BAD_DER` i **no ofereix ni el botó d'acceptar el risc**: sembla que el navegador no
-    // vulgui i el que passa és que el certificat està mal escrit. Vuit bytes de l'entropia del xip amb el primer bit a zero, que és
-    // el que fa que l'enter sigui positiu (RFC 5280 §4.1.2.2) (docs/47).
+    // certificate badly formed, gives `SEC_ERROR_BAD_DER` and **does not even offer the button to accept the risk**: it looks as if the browser does not
+    // want to and what happens is that the certificate is badly written. Eight bytes of the entropy of the chip with the first bit at zero, which is
+    // what makes the integer positive (RFC 5280 §4.1.2.2) (docs/47).
     unsigned char serial[8] = {0};
     if (mbedtls_ctr_drbg_random(&drbg, serial, sizeof serial) != 0) break;
     serial[0] = static_cast<unsigned char>(serial[0] & 0x7F);
     if (serial[0] == 0) serial[0] = 1;
     if (mbedtls_x509write_crt_set_serial_raw(&crt, serial, sizeof serial) != 0) break;
-    // **I el certificat és una CA de si mateix** (docs/47): un autosignat que no ho diu és un certificat que Firefox no deixa
-    // ni afegir a la llista de confiança, perquè no pot firmar el que ell mateix és. `CA:TRUE` amb fondària zero i la clau que
-    // firma és el que fa `openssl req -x509`, i és el que permet que una persona l'accepti de debò.
+    // **And the certificate is a CA of itself** (docs/47): a self-signed one that does not say so is a certificate Firefox does not let
+    // even be added to the list of trust, because it cannot sign what it itself is. `CA:TRUE` with depth zero and the key that
+    // signs is what `openssl req -x509` does, and it is what allows a person to really accept it.
     mbedtls_x509write_crt_set_basic_constraints(&crt, 1, 0);
     mbedtls_x509write_crt_set_key_usage(&crt,
                                         MBEDTLS_X509_KU_DIGITAL_SIGNATURE | MBEDTLS_X509_KU_KEY_CERT_SIGN);
-    // **I res d'`ext_key_usage`**: mbedTLS el vol com un **OID en DER** i no com el text `"serverAuth"`, i una extensió escrita
-    // amb el text deixa un certificat que pot no parsejar-se —o sigui `mbedtls_x509_crt_parse` falla i el servidor no arrenca
-    // gens—. El `key_usage` de dalt ja diu que la clau només serveix per a signar, que és el que aquest certificat ha de dir; la
-    // resta d'extensions és lluentor i no una cosa que aquesta placa necessiti (docs/47).
-    // **El nom de la placa i la seva adreça** (docs/47): el navegador compara el que has escrit a la barra amb el que hi ha aquí,
-    // o sigui que una URL amb la IP i un certificat que només diu `lunokOS-XXXX.local` és un desajust de nom —i un avís més que
-    // una persona ha de saltar—. L'adreça pot canviar amb el DHCP del router, i per això el nom hi és igualment.
+    // **And nothing of `ext_key_usage`**: mbedTLS wants it as an **OID in DER** and not as the text `"serverAuth"`, and an extension written
+    // with the text leaves a certificate that may not parse —so `mbedtls_x509_crt_parse` fails and the server does not start
+    // at all—. The `key_usage` above already says that the key only serves to sign, which is what this certificate has to say; the
+    // rest of the extensions is polish and not a thing this board needs (docs/47).
+    // **The name of the board and its address** (docs/47): the browser compares what you have written in the bar with what is here,
+    // so a URL with the IP and a certificate that only says `lunokOS-XXXX.local` is a name mismatch —and one more warning
+    // a person has to jump over—. The address can change with the DHCP of the router, and that is why the name is there all the same.
     mbedtls_x509_san_list by_name;
     memset(&by_name, 0, sizeof by_name);
     by_name.node.type = MBEDTLS_X509_SAN_DNS_NAME;
     by_name.node.san.unstructured_name.p = reinterpret_cast<unsigned char*>(const_cast<char*>(name));
     by_name.node.san.unstructured_name.len = strlen(name);
     by_name.next = nullptr;
-    // **I el nom amb `.local`**, que és el que la gent escriu a la barra quan el mDNS l'anuncia: el navegador compara el que ha
-    // demanat amb aquesta llista i `lunokOS-5346` a seques no casa amb `lunokOS-5346.local` (docs/47).
+    // **And the name with `.local`**, which is what people write in the bar when the mDNS announces it: the browser compares what has
+    // been asked with this list and `lunokOS-5346` plain does not match `lunokOS-5346.local` (docs/47).
     char local[64];
     snprintf(local, sizeof local, "%s.local", name);
     mbedtls_x509_san_list by_local;
@@ -227,14 +227,14 @@ bool make_a_certificate(const char* name) {
   return ok;
 }
 
-// **Si el certificat del disc és el que aquesta versió escriu** (docs/47). Dues coses s'han après a cops i cap de les dues no la
+// **Whether the certificate of the disk is the one this version writes** (docs/47). Two things have been learned the hard way and neither of them the
 // detecta el lector d'mbedTLS: sense **sèrie** el DER no és DER (`nssBadCert`, `SEC_ERROR_BAD_DER`, i el lector d'mbedTLS el
-// deixa passar igualment), i sense el nom **`.local`** a la llista de noms obrir `https://lunokOS-XXXX.local/` és un desajust de
-// nom encara que la clau sigui la seva. Són les dues coses que diuen de quina versió és el certificat, i si en falta una es torna
-// a fer ell sol.
+// lets it through all the same), and without the name **`.local`** in the list of names opening `https://lunokOS-XXXX.local/` is a mismatch of
+// name even if the key is its own. They are the two things that say which version the certificate is from, and if one is missing it is made
+// again by itself.
 bool the_certificate_is_the_current_one(const mbedtls_x509_crt& parsed) {
   if (parsed.serial.len == 0) return false;
-  // La llista porta una capçalera buida i després els noms; les adreces hi són quatre bytes crus i no poden acabar en `.local`.
+  // The list carries an empty header and then the names; the addresses are there as four raw bytes and cannot end in `.local`.
   for (const mbedtls_asn1_sequence* one = &parsed.subject_alt_names; one != nullptr; one = one->next) {
     const size_t len = one->buf.len;
     if (one->buf.p != nullptr && len > 6 && memcmp(one->buf.p + len - 6, ".local", 6) == 0) return true;
@@ -245,9 +245,9 @@ bool the_certificate_is_the_current_one(const mbedtls_x509_crt& parsed) {
 // The certificate is the board's and it is made once: the second boot reads it from the disk and does not pay the second.
 bool the_certificate(const char* name) {
   if (read_the_volume(kCertPath, g_cert, sizeof g_cert) && read_the_volume(kKeyPath, g_key, sizeof g_key)) {
-    // **El mateix número que el primer arrencada** (docs/47): la petjada és la del **DER** del certificat, o sigui la que dona
-    // `openssl x509 -fingerprint -sha256`. Calcular-la sobre el text PEM donava un número diferent del d'abans de reiniciar,
-    // perquè el PEM porta capçalera i salts de línia, i una persona hauria vist canviar la petjada de la seva pròpia placa.
+    // **The same number as the first start** (docs/47): the fingerprint is the one of the **DER** of the certificate, so the one `openssl
+    // x509 -fingerprint -sha256` gives. Computing it over the PEM text gave a different number from the one before restarting,
+    // because the PEM carries a header and line breaks, and a person would have seen the fingerprint of their own board change.
     mbedtls_x509_crt parsed;
     mbedtls_x509_crt_init(&parsed);
     const int read = mbedtls_x509_crt_parse(&parsed, reinterpret_cast<const unsigned char*>(g_cert), strlen(g_cert) + 1);
@@ -258,8 +258,8 @@ bool the_certificate(const char* name) {
       return true;
     }
     mbedtls_x509_crt_free(&parsed);
-    // El que no es fa és arrossegar-lo: se'n fa un de nou i s'escriu a sobre dels dos fitxers, o sigui que la placa s'arregla
-    // ella sola sense que ningú hagi d'esborrar res.
+    // What is not done is to drag it along: a new one is made and written over the two files, so the board fixes
+    // itself without anybody having to erase anything.
     logf(pal::kLogWarn, "WEB", "the certificate on the disk is not one a browser can be told to accept: a new one is made");
   }
   if (!make_a_certificate(name)) {
@@ -273,7 +273,7 @@ bool the_certificate(const char* name) {
   return true;
 }
 
-// ---- la petició i la resposta ----
+// ---- the request and the response ----
 
 void who_is_there(httpd_req_t* req, char* out, size_t cap) {
   out[0] = '\0';
@@ -366,9 +366,9 @@ esp_err_t the_answer(httpd_req_t* req) {
 }
 
 esp_err_t the_hostile_answer(httpd_req_t* req) {
-  // **Res més en clar** (docs/47): the only thing port 80 is allowed to say is where the door is. No key, no page.
-  // **On és la porta de debò**: el nom que el client ha demanat, de la capçalera `Host`, perquè una redirecció a un nom que
-  // no és el seu porta el navegador a un lloc que no existeix (docs/47).
+  // **Nothing else in the clear** (docs/47): the only thing port 80 is allowed to say is where the door is. No key, no page.
+  // **Where the real door is**: the name the client has asked for, from the `Host` header, because a redirection to a name that
+  // is not its own takes the browser to a place that does not exist (docs/47).
   char asked[64] = {0};
   size_t len = sizeof asked;
   if (httpd_req_get_hdr_value_str(req, "Host", asked, len) != ESP_OK) asked[0] = '\0';
@@ -379,7 +379,7 @@ esp_err_t the_hostile_answer(httpd_req_t* req) {
   return httpd_resp_send(req, "", 0);
 }
 
-// ---- el pompat: la petició d'una pàgina de l'app espera el seu torn (docs/30, docs/47) ----
+// ---- the pumping: the request of a page of the app waits for its turn (docs/30, docs/47) ----
 
 bool the_park(const WebRequest& req, WebReply& reply, uint32_t timeout_ms) {
   if (g_lot == nullptr) return false;
@@ -435,11 +435,11 @@ class Esp32Web : public IWebServer {
     secure.prvtkey_pem = reinterpret_cast<const uint8_t*>(g_key);
     secure.prvtkey_len = strlen(g_key) + 1;
     secure.port_secure = port;
-    // **Això és el que feia que tot fos un 404** (1.1.3): amb `uri_match_fn` a `NULL` —el que posa `HTTPD_DEFAULT_CONFIG()`—
-    // `esp_http_server` empareixa amb `httpd_uri_match_simple`, que és una comparació de text **exacta**, i el `/*` que es
-    // registra més avall només hauria casat amb una petició que fos literalment `/*`. Els comodins s'activen dient-ho, i el
-    // símptoma sense això és el 404 d'IDF —`Nothing matches the given URI`— a **totes** les rutes, vingui el que vingui del
-    // mètode. A l'emulador no es va veure mai perquè allà el servidor és el nostre, no el d'IDF (docs/47).
+    // **This is what made everything a 404** (1.1.3): with `uri_match_fn` at `NULL` —what `HTTPD_DEFAULT_CONFIG()` sets—
+    // `esp_http_server` matches with `httpd_uri_match_simple`, which is an **exact** text comparison, and the `/*` that is
+    // registered further down would only have matched a request that was literally `/*`. The wildcards are turned on by saying so, and the
+    // symptom without it is the 404 of the IDF —`Nothing matches the given URI`— on **all** the routes, whatever comes from the
+    // method. On the emulator it was never seen because there the server is ours and not the IDF's (docs/47).
     secure.httpd.uri_match_fn = httpd_uri_match_wildcard;
     secure.httpd.max_uri_handlers = 4;
     if (httpd_ssl_start(&g_server, &secure) != ESP_OK) {
@@ -451,7 +451,7 @@ class Esp32Web : public IWebServer {
     everything.uri = "/*";
     everything.method = HTTP_GET;
     everything.handler = &the_answer;
-    // **I el resultat del registre no s'ignora**: un `/*` que no entra és un servidor que contesta 404 a tot, i això ha de
+    // **And the result of the registration is not ignored**: a `/*` that does not go in is a server that answers 404 to everything, and that has to
     // sortir pel consola i no endevinar-se des del navegador (docs/47).
     const esp_err_t got = httpd_register_uri_handler(g_server, &everything);
     if (got != ESP_OK) logf(pal::kLogWarn, "WEB", "the page route was not taken: %s", esp_err_to_name(got));
@@ -461,11 +461,11 @@ class Esp32Web : public IWebServer {
     g_port = port;
     g_secure = true;
 
-    // **I el 80, que només diu on és la porta** (docs/47): un `http://` que no contesta res sembla un aparell mort.
+    // **And the 80, which only says where the door is** (docs/47): an `http://` that answers nothing looks like a dead device.
     httpd_config_t plain = HTTPD_DEFAULT_CONFIG();
     plain.server_port = 80;
     plain.max_uri_handlers = 1;
-    // El mateix comodí que a dalt, i pel mateix motiu: sense això el 80 no redirigeix res (docs/47).
+    // The same wildcard as above, and for the same reason: without it the 80 redirects nothing (docs/47).
     plain.uri_match_fn = httpd_uri_match_wildcard;
     if (httpd_start(&g_plain, &plain) == ESP_OK) {
       httpd_uri_t go = {};

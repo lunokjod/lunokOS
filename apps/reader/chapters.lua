@@ -103,7 +103,13 @@ local function chapters_of_book()
         local it = (a.idref ~= nil) and items[a.idref] or nil
         if it ~= nil then
           local href = join_path(base, it.href)
-          if known[href] then spine[#spine + 1] = href end
+          -- **A thing that is not a chapter is not read as a chapter** (1.1.82): the spine of a book sometimes names a
+          -- picture, a PDF or an SVG, and what is painted then is a page of signs. The `media-type` is what says it;
+          -- an `itemref` that says nothing stays, because there are books that leave it out (docs/46, C2).
+          local kind = (it['media-type'] or ''):lower()
+          local is_text = kind == '' or kind == 'application/xhtml+xml' or kind == 'text/html' or
+                          kind == 'application/x-dtbook+xml'
+          if is_text and known[href] then spine[#spine + 1] = href end
         end
       end
 
@@ -163,18 +169,18 @@ local function chapters_of_book()
         return nil
       end
 
-      -- **Un índex té nivells i un nom dins del fitxer** (1.1.48, docs/46 C14): the entry of a `nav` and of a `toc.ncx` is not
+      -- **An index has levels and a name inside the file** (1.1.48, docs/46 C14): the entry of a `nav` and of a `toc.ncx` is not
       -- only a label and a file —a part of a book has parts of its own, and an index of one level for a book of three is a list
-      -- a person cannot read— and its `#fragment` is where in the file the entry lands. Les dues coses es guarden a l'entrada
-      -- (`depth` i `anchor`) i les fa servir la llista del lector i el salt de `epub.anchor` (docs/46, C14 i C17).
+      -- a person cannot read— and its `#fragment` is where in the file the entry lands. The two are saved in the entry
+      -- (`depth` and `anchor`) and the list of the reader and the jump of `epub.anchor` use them (docs/46, C14 and C17).
       local function add_entry(label, target, depth)
         if #toc >= kMaxIndex then return end
         local at = chapter_of(target)
         if at == nil then return end
         local fragment = target:match('#(.+)$')
-        -- **Dues entrades al mateix fitxer són el mateix lloc només si no hi ha un nom que les separi**: sense `#fragment` la
-        -- segona entrada del mateix capítol no porta enlloc i la llista es queda la primera; amb un nom, és un altre lloc del
-        -- capítol i hi ha d'anar (docs/46, C14).
+        -- **Two entries in the same file are the same place only if there is no name to separate them**: without a `#fragment` the
+        -- second entry of the same chapter leads nowhere and the list keeps the first; with a name, it is another place of the
+        -- chapter and it has to go there (docs/46, C14).
         if fragment == nil and #toc > 0 and toc[#toc].at == at and toc[#toc].anchor == nil then return end
         local words = clean_label(label)
         if words == '' then return end
@@ -187,8 +193,8 @@ local function chapters_of_book()
         }
       end
 
-      -- **El recorregut d'un `nav` amb els seus nivells**: each `<ol>` opens a level and its `<a href>` is an entry of it, o
-      -- sigui que el que es camina és la llista d'etiquetes i el que es compta són les obertes que hi ha en aquell moment
+      -- **The walk of a `nav` with its levels**: each `<ol>` opens a level and its `<a href>` is an entry of it, so
+      -- what is walked is the list of tags and what is counted is the open ones there are at that moment
       -- (docs/46, C14).
       local function read_the_nav(nav)
         local pos = 1
@@ -213,8 +219,8 @@ local function chapters_of_book()
         end
       end
 
-      -- **I el d'un `toc.ncx`, que és el mateix amb `navPoint`**: a `navPoint` holds its label and its `content` and then the
-      -- `navPoint`s of below, o sigui que el nivell és el nombre de `navPoint` oberts i el nom és el de l'últim `text` vist
+      -- **And the one of a `toc.ncx`, which is the same with `navPoint`**: a `navPoint` holds its label and its `content` and then the
+      -- `navPoint`s below it, so the level is the number of open `navPoint`s and the name is the one of the last `text` seen
       -- (docs/46, C14).
       local function read_the_ncx(ncx)
         local pos = 1

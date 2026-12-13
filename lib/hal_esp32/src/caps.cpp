@@ -1,18 +1,18 @@
 // The capabilities that belong to the ESP32 and not to a board.
 #include "esp32/caps.h"
 
-// **I la placa diu si en fa, del son** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat … El
-// sistema i els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): les dues fondàries són del xip i no de la placa,
-// però una placa que ha decidit no dormir no les pot anunciar —`sys.caps()`, la política d'oci, el `sleep` del prompt i el commutador
-// dels ajustos llegeixen tots aquesta taula— (docs/50, docs/60).
+// **And the board says whether it does sleep** (0.200.75, the owner: *«the m5-atom models (all of them) have neither sleep nor light nor deep enabled … The
+// system and the settings of cfg have to agree with the lack of sleep of the esp32»*): the two depths are the chip's and not the board's,
+// but a board that has decided not to sleep cannot announce them —`sys.caps()`, the idle policy, the `sleep` of the prompt and the switch
+// of the settings all read this table— (docs/50, docs/60).
 #include "board/identity.h"
 #include "esp32/board_name.h"
 
 namespace hal {
 
 Caps esp32_caps() {
-  // **El nom de debò** (1.1.0): el del teclat de Bluetooth, sense Bluetooth. Totes les bandes del xip passen per aquí en arrencar
-  // la plataforma, o sigui que és l'únic lloc on cal instal·lar-lo (docs/47).
+  // **The real name** (1.1.0): the one of the Bluetooth keyboard, without Bluetooth. All the bands of the chip go through here when the
+  // platform starts, so it is the only place where it has to be installed (docs/47).
   set_board_name(&the_board_name);
   Caps caps;
   // The console is the UART of the chip, and the PAL is what writes to it.

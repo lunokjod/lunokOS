@@ -48,11 +48,11 @@ struct Entry {
   char author[32];
   char description[160];
 
-  // **Les plaques on corre, amb el seu nom i no amb el nom del xip** (1.0.5): `m5stack-atom`, `m5stack-atom-matrix`,
-  // `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala` i `esp32dev`. Fins a la 1.0.4 un manifest podia dir `esp32` i
-  // volia dir qualsevol placa del xip, i el que això feia era una fitxa que no deia res: una app que només té sentit en un vidre
-  // i una que vol un LED deien el mateix (l'amo: *«"esp32" es massa generic»*, docs/40). Una app que declara cap placa no corre
-  // enlloc: la llista no és opcional.
+  // **The boards it runs on, with their name and not the chip's name** (1.0.5): `m5stack-atom`, `m5stack-atom-matrix`,
+  // `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala` and `esp32dev`. Until 1.0.4 a manifest could say `esp32` and
+  // that meant any board of the chip, and what that did was a card that said nothing: an app that only makes sense on a glass
+  // and one that wants an LED said the same (the owner: *«"esp32" is too generic»*, docs/40). An app that declares no board runs
+  // nowhere: the list is not optional.
   static const uint32_t kMaxBoards = 8;
   char boards[kMaxBoards][24];
   uint32_t board_count;
@@ -60,11 +60,11 @@ struct Entry {
   // still an app of the disk —`apps` lists it and says what it needs— but it is not
   // one this board can run (docs/40).
   bool works_here;
-  // **El que aquesta app pot tocar** (1.0.0): the `permissions` of its manifest, joined with commas —`sys,ui`— because
+  // **What this app may touch** (1.0.0): the `permissions` of its manifest, joined with commas —`sys,ui`— because
   // the machine is going to ask "is this one in it" for every table it builds, and the answer costs a word instead of a table
   // (docs/40, docs/75). **An app that names none gets no table at all**: it is a manifest that only writes Lua, and that is a
-  // thing an app may be. **`admin` és un nom d'aquesta llista i no una clau de si o no**.
-  // **Cent noranta-dos bytes, que és tot el que aquesta llengua té de taules**: the thirty-three names a manifest may ask for,
+  // thing an app may be. **`admin` is a name of this list and not a yes or no key**.
+  // **A hundred and ninety-two bytes, which is all this language has of tables**: the thirty-three names a manifest may ask for,
   // with the commas between them, are a hundred and sixty-six; a list of an app is three or four of them, and this is the
   // size that says "the whole system" without refusing the one manifest that would ask for it (docs/40, docs/75).
   static const uint32_t kMaxPermissionsBytes = 192;
@@ -75,18 +75,18 @@ struct Entry {
   // one has no line here**: that refusal has its own words at the door, with the board the app wants and the one this is, and
   // it is a different fact —an app of another board is still in the listing, and this one is not— (docs/40).
   char why_not[96];
-  // **El nom del que falta, en una paraula** (1.0.5): the table (`a2dp`) or the piece of hardware (`net_wifi`) this build or this
-  // board has not got, empty when nothing is missing. The listing has eighty columns and a sentence does not fit in them, o sigui
-  // que la llista diu `[needs a2dp]` i `apps info` diu la frase sencera que hi ha a `why_not` (docs/40).
+  // **The name of what is missing, in one word** (1.0.5): the table (`a2dp`) or the piece of hardware (`net_wifi`) this build or this
+  // board has not got, empty when nothing is missing. The listing has eighty columns and a sentence does not fit in them, so
+  // the list says `[needs a2dp]` and `apps info` says the whole sentence that is in `why_not` (docs/40).
   char lacks[24];
   // **Whether this build can make every table it asks for** (1.0.0): false for an app that wants the `a2dp` of a band
   // without a source, the `lora` of a board with no radio, or a name this system does not know at all. Such an app is not
   // listed and `run` refuses it with the reason (docs/40).
   bool tables_here;
-  // **El maquinari que demana i que els permisos no diuen** (1.0.5): `needs` és la llista de capacitats de la placa que l'app
-  // necessita de debò —`led`, `touch`, `battery`, `imu`, `env`, `net_wifi`, `lora`, `gps`— i, per als serveis que no són una
-  // capacitat de la taula, `bluetooth` i `a2dp`. **És el que fa que la fitxa digui el sabor**: una app que demana `a2dp` només
-  // pot córrer a la banda de Bluedroid, i el motiu ho diu amb aquella paraula en comptes de parlar d'una taula (docs/40, docs/50).
+  // **The hardware it asks for and the permissions do not say** (1.0.5): `needs` is the list of capabilities of the board the app
+  // really needs —`led`, `touch`, `battery`, `imu`, `env`, `net_wifi`, `lora`, `gps`— and, for the services that are not a
+  // capability of the table, `bluetooth` and `a2dp`. **It is what makes the card say the flavour**: an app that asks for `a2dp` can only
+  // run on the Bluedroid band, and the reason says it with that word instead of talking about a table (docs/40, docs/50).
   static const uint32_t kMaxNeeds = 8;
   char needs[kMaxNeeds][24];  // the width the list reader of this system writes
 
@@ -95,9 +95,9 @@ struct Entry {
   // whose light is the glass's, or the `net_wifi` of a board with no radio. The reason is in `why_not`, the same slot the tables
   // use, because a person reads one sentence and not four (docs/40).
   bool needs_here;
-  // **El que l'app aprofita si hi és i de què no depèn** (1.0.10): `optional` is the hardware of `needs` that the page uses when the board
+  // **What the app takes advantage of if it is there, and does not depend on** (1.0.10): `optional` is the hardware of `needs` that the page uses when the board
   // has it and lives without when it has not —the receiver of the map is the first one: without it the page opens at its own place and
-  // the map is moved with a finger—. **No entra a cap veredicte**: `runs_here` does not look at it, `needs_here` does not count it, and
+  // the map is moved with a finger—. **It enters no verdict**: `runs_here` does not look at it, `needs_here` does not count it, and
   // the only thing it does is tell a person that the page works either way (docs/40).
   char optional[kMaxNeeds][24];
   uint32_t optional_count;
@@ -115,7 +115,7 @@ struct Entry {
 // function so that the kernel and the tests ask the question the same way (docs/40).
 bool compatible(const Entry& entry, const char* board_id, const char* family);
 
-// **Whether this board can run the app at all** (1.0.0, i amb el maquinari des de la 1.0.5): it names this board, **and**
+// **Whether this board can run the app at all** (1.0.0, and with the hardware since 1.0.5): it names this board, **and**
 // every table it asks for is one this build can make, **and** the board has the hardware it asks for. The three are kept
 // apart in the entry —one is a fact about the boards the app was written for, the others about what this build and this board
 // are— and this is the question the listing, the `run`, the opener, Moonlight and the `repo` ask, so that every one of them
@@ -127,15 +127,15 @@ bool runs_here(const Entry& entry);
 // so that the four doors say the same words: the listing, `apps info`, Moonlight and the `repo` (docs/40).
 const char* why_not(const Entry& entry);
 
-// **El veredicte d'una fila d'index, sense manifest** (1.0.6): `boards`, `needs` i `permissions` tal com l'index del diposit els
-// escriu —amb les comes entremig—, i la resposta és la del sistema: la placa hi és, cada taula existeix en aquest build i cada peça de
-// maquinari és en aquesta placa. És el que fa que la botiga i `repo` puguin triar les apps de quaranta carpetes amb **una** descàrrega
-// i sense quaranta manifests (docs/40, docs/41). False només quan els tres textos no es poden llegir.
+// **The verdict on a row of the index, with no manifest** (1.0.6): `boards`, `needs` and `permissions` as the index of the repository
+// writes them —with the commas in between—, and the answer is the system's: the board is there, every table exists in this build and every piece of
+// hardware is on this board. It is what lets the shop and `repo` pick the apps of forty folders with **one** download
+// and without forty manifests (docs/40, docs/41). False only when the three texts cannot be read.
 bool verdict(const char* boards, const char* needs, const char* permissions_csv, char* why, size_t cap);
 
 // **The verdict on a manifest that is not in `/apps`** (1.0.5): Moonlight reads the manifest of an app of the repository before it
-// is installed, o sigui que la pregunta és la mateixa que fa el nucli per una app del disc i la resposta també ha de ser-ho —i ho
-// és, perquè passa pel mateix lector i les mateixes tres comprovacions—. `text` is the whole file, already read, and `out` is what
+// is installed, so the question is the same one the kernel asks for an app of the disk and the answer has to be the same too —and it
+// is, because it goes through the same reader and the same three checks—. `text` is the whole file, already read, and `out` is what
 // an app of the disk would be (docs/40, docs/41).
 bool judge(const char* text, size_t len, const char* id, Entry& out);
 
@@ -213,47 +213,47 @@ uint8_t view_push();
 uint8_t view_pop();
 void reset_views();
 
-// **Una app marxa, i només l'app** (0.189.157, l'amo: *«Permet desinstalarla (esborrarla)»*): the folder of the app on the
+// **An app leaves, and only the app** (0.189.157, the owner: *«Allow uninstalling it (erasing it)»*): the folder of the app on the
 // disk it came from goes with everything inside it, and **what the app had left in the system goes with it**: the alarms it
-// armed —una alarma d'una app que ja no hi és despertaria la placa per a res— and its session blocks, in the memory and on
-// the disk. **Els seus ajustos i la seva dada es queden** (`/cfg/<id>` and `/data/<id>`): those are what a person wrote and not
-// the app, i esborrar els apunts d'algú perquè ha tret una app és una decisió que no es pren per ell (docs/30, docs/40, docs/70).
+// armed —an alarm of an app that is no longer there would wake the board for nothing— and its session blocks, in the memory and on
+// the disk. **Its settings and its data stay** (`/cfg/<id>` and `/data/<id>`): those are what a person wrote and not
+// the app, and erasing somebody's notes because they removed an app is a decision that is not taken for them (docs/30, docs/40, docs/70).
 // The three numbers say what went, and the disk says where it was. It is the one road: the prompt's `apps remove` and the
 // `admin.uninstall` of an app both come here (docs/30).
 struct Removing {
   vfs::Dropped gone;         // the files and the folders of the app
-  uint32_t alarms = 0;       // les alarmes que havia armat
-  // **La cau, amb les dues meitats i no la suma** (0.189.164): a session that is in the memory and on the disk is **one**
-  // session in two places, i sumar-les deia «6» quan n'hi havia tres —el prompt i la fitxa d'una app ho deien així—. Són
-  // els dos números que `session::forget` ja dona i que el registre ja escrivia (docs/30, docs/75).
-  uint32_t session_blocks = 0;  // els blocs de la memòria
-  uint32_t session_files = 0;   // els fitxers de `/session/<id>`
-  uint32_t session_bytes = 0;   // el que hi havia a la memòria (els fitxers del disc no es compten: docs/75)
-  char disk[48] = {0};       // on era, amb el nom del disc i no el de la porta
-  // **Per què no s'ha pogut, quan no s'ha pogut**: una carpeta que no hi és i una carpeta que hi és però no és cap app són
-  // dos errors diferents i el prompt els diu amb dues frases (docs/40). La porta de Lua només en fa un, perquè una pàgina
-  // que pregunta per un nom sap si el nom era seu o no.
+  uint32_t alarms = 0;       // the alarms it had armed
+  // **The account, with both halves and not the sum** (0.189.164): a session that is in the memory and on the disk is **one**
+  // session in two places, and adding them said "6" when there were three —the prompt and an app's card said it that way—. They are
+  // the two numbers `session::forget` already gives and the log already wrote (docs/30, docs/75).
+  uint32_t session_blocks = 0;  // the blocks of the memory
+  uint32_t session_files = 0;   // the files of `/session/<id>`
+  uint32_t session_bytes = 0;   // what there was in the memory (the files of the disk are not counted: docs/75)
+  char disk[48] = {0};       // where it was, with the disk's name and not the door's
+  // **Why it could not be done, when it could not be done**: a folder that is not there and a folder that is there but is not an app are
+  // two different errors and the prompt says them with two sentences (docs/40). The Lua door makes only one of them, because a page
+  // that asks about a name knows whether the name was its own or not.
   enum class Missing { kNone, kNotThere, kNoManifest, kNotDropped };
   Missing missing = Missing::kNone;
 };
 bool remove(const char* id, Removing& out);
 
-// **La llista d'apps té un número, i puja quan la llista canvia** (0.189.23): `repo install <id>` i `apps remove <id>` són
-// els dos moments en què el conjunt d'apps canvia amb la placa encesa, i qui dibuixa aquesta llista és l'app que `cfg home`
-// nomena. El número és el que deixa que una pàgina sàpiga que la seva vista és d'un conjunt d'abans (docs/30, docs/40).
+// **The list of apps has a number, and it goes up when the list changes** (0.189.23): `repo install <id>` and `apps remove <id>` are
+// the two moments in which the set of apps changes with the board on, and the one that draws that list is the app `cfg home`
+// names. The number is what lets a page know that its view is from a set of before (docs/30, docs/40).
 uint32_t generation();
 
-// **Un canvi, esperant el torn que el diu**: les dues comandes corren on la coroutine de l'app pot ser a qualsevol lloc, i
-// un ganxo es crida **entre dos torns** i enlloc més —com `on_alarm`, docs/40—, així que el canvi es deixa aquí i el bucle
-// del nucli el lliura. **Només se'n guarda el número i el verb** perquè qui el rep no mira quin: torna a preguntar la llista
-// sencera a la porta, i el que vol saber és que n'hi ha una de nova. L'`id` el diu el registre en el moment del canvi
-// (`the list changed (install squares), generation 3`) i no es guarda: són quaranta bytes de DRAM que la placa no té
+// **A change, waiting for the turn that says it**: both commands run where the app's coroutine may be anywhere, and
+// a hook is called **between two turns** and nowhere else —like `on_alarm`, docs/40—, so the change is left here and the kernel's
+// loop delivers it. **Only the number and the verb are kept** because whoever receives it does not look at which one: it asks the whole
+// list to the door again, and what it wants to know is that there is a new one. The `id` is said by the log at the moment of the change
+// (`the list changed (install squares), generation 3`) and is not kept: they are forty bytes of DRAM the board has not got
 // (docs/30, docs/75).
 //
-// Diu que la llista ha canviat: el número puja i el canvi espera `take_the_change`.
+// Says that the list has changed: the number goes up and the change waits for `take_the_change`.
 void note_a_change(const char* what, const char* id);
 
-// El canvi que espera: el número de la llista i si el verb era `install`. `false` quan no n'hi ha cap.
+// The change that is waiting: the number of the list and whether the verb was `install`. `false` when there is none.
 bool take_the_change(uint32_t& generation, bool& installed);
 }  // namespace apps
 }  // namespace kernel

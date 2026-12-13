@@ -243,9 +243,9 @@ uint8_t g_outline_rows[kOutlineRowBytes * kOutlineMaxHeight];
 uint16_t outline_runs(const Face& face, const char* text, int32_t x, int32_t y, uint8_t scale,
                       const Clip& clip, RunFn fn, void* user, const Ink& ink) {
   if (text == nullptr || scale == 0 || fn == nullptr) return 0;
-  // **Cada glif d'una cara d'outlines és un dibuix i no una taula** (0.190.26): the curves are flattened and rasterised one glyph
-  // at a time, and a page of a book is a thousand of them — o sigui que això és el que fa car una pàgina d'un epub i no el
-  // `layout` (docs/30, docs/46, docs/60). La finestra es renova a cada línia i el governador no hi entra fins que el text s'acaba.
+  // **Every glyph of an outlines face is a drawing and not a table** (0.190.26): the curves are flattened and rasterised one glyph
+  // at a time, and a page of a book is a thousand of them — so that is what makes a page of an epub expensive and not the
+  // `layout` (docs/30, docs/46, docs/60). The window is renewed at every line and the governor does not enter until the text is done.
   power::work_cpu("the glyphs of a page");
   const ttf::Face& font = *face.outline;
   const uint16_t px = static_cast<uint16_t>(kOutlineBody * scale);
@@ -943,9 +943,9 @@ bool looks_like_ttf(const char* text, uint32_t length) {
 
 const char* load_any(const char* text, uint32_t length, uint8_t* bits, Face& out) {
   if (text == nullptr || length == 0) return "there is nothing to read";
-  // **Una font es converteix amb el processador** (0.190.26, l'amo: *«al carregar una font, puja a 240»*): a `pcf` or a `bdf` is
-  // hundreds of glyphs decoded into a bit table and a `ttf` is a table of curves that every glyph reads, i les dues coses es fan
-  // aquí i enlloc més — és l'única porta de les quatre (docs/30, docs/60).
+  // **A font is converted with the processor** (0.190.26, the owner: *«when loading a font, go up to 240»*): a `pcf` or a `bdf` is
+  // hundreds of glyphs decoded into a bit table and a `ttf` is a table of curves that every glyph reads, and both things are done
+  // here and nowhere else — it is the only door of the four (docs/30, docs/60).
   power::work_cpu("a face");
   // **A PCF is binary and its first four bytes are its own**, so there is no first line to read in it.
   if (length >= 4 && static_cast<uint8_t>(text[0]) == 0x01 && text[1] == 'f' && text[2] == 'c' &&

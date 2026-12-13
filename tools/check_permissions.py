@@ -1,4 +1,4 @@
-# **Cada app declara les taules del sistema que fa servir** (1.0.0): the machine of
+# **Every app declares the tables of the system it uses** (1.0.0): the machine of
 # an app is built with the permissions its manifest lists and no others, so a manifest
 # that forgets one is an app that dies on the first line where it is missing —and
 # that is a nil, which in Lua is also a value somebody may be comparing— and a
@@ -29,14 +29,14 @@ PERMISSIONS = [
     "console", "crypto", "env", "epub", "fs", "gps", "hand", "http", "imu",
     "json", "led", "lora", "net", "power", "qr", "rle", "sensors", "serial",
     "sys", "term", "tick", "time", "touch", "ui",
-    # **La càmera, el servidor i l'anunci** (1.1.0, docs/47): three tables that only the boards with the pieces carry, i que
-    # una app ha de poder demanar sense que el build li digui que no les coneix.
+    # **The camera, the server and the announcement** (1.1.0, docs/47): three tables that only the boards with the pieces carry, and which
+    # an app has to be able to ask for without the build telling it that it does not know them.
     "camera", "web", "mdns",
 ]
 
-# **Les sis plaques que aquest sistema pot gravar, i el nom del xip ja no és cap d'elles** (1.0.5, l'amo: *«"esp32" es massa
-# generic»*): el nom de cada placa és el del seu `board/identity.h` i el d'`esp32dev` el del DevKit pelat. Una app que va a
-# totes les del xip les nomena les sis; una que en vol una de sola la nomena i prou (docs/40).
+# **The six boards that this system can flash, and the name of the chip is no longer any of them** (1.0.5, the owner: *«"esp32" is too
+# generic»*): the name of each board is the one of its `board/identity.h` and the one of `esp32dev` the one of the bare DevKit. An app that goes to
+# all the ones of the chip names the six; one that wants only one names it and that is it (docs/40).
 BOARDS = [
     "m5stack-atom",
     "m5stack-atom-matrix",
@@ -44,36 +44,36 @@ BOARDS = [
     "lilygo-t5s3-epaper-pro",
     "ttgo-t-koala",
     "esp32dev",
-    # **I la primera placa amb càmera** (1.0.20): the M5Stack TimerCamera-F, a board of the family with no glass and no
-    # key, o sigui que una app la nomena com qualsevol altra i el que decideix si hi corre és el seu `needs` (docs/40, docs/50).
+    # **And the first board with a camera** (1.0.20): the M5Stack TimerCamera-F, a board of the family with no screen and no
+    # key, so an app names it like any other one and what decides whether it runs there is its `needs` (docs/40, docs/50).
     "m5-timer-camera-f",
 ]
 
-# **El maquinari i els serveis que un manifest pot demanar a part de les taules** (1.0.5): les capacitats de la taula del HAL
-# —les mateixes que `sys.caps()` recorre— més `bluetooth` i `a2dp`, que no són una capacitat sinó un servei. El que no és en
-# aquesta llista no és maquinari d'aquest sistema i el build el refusa (docs/40, docs/50).
+# **The hardware and the services that a manifest can ask for apart from the tables** (1.0.5): the capabilities of the table of the HAL
+# —the same ones `sys.caps()` walks— plus `bluetooth` and `a2dp`, which are not a capability but a service. What is not in
+# this list is no hardware of this system and the build refuses it (docs/40, docs/50).
 NEEDS = [
     "console", "display", "input", "led", "littlefs", "sd", "nvs", "rtc", "rtc_wake",
     "net_wifi", "net_http", "battery", "sleep_light", "sleep_deep", "net_prov", "imu",
     "env", "touch", "lora", "gps", "bluetooth", "a2dp",
-    # **I el que una càmera necessita de debò** (1.1.0, docs/47): el sensor, una pila de servidor i un anunci. No són capacitats
-    # del maquinari sinó serveis del build, i per això són aquí i no a `kCap*`.
+    # **And what a camera really needs** (1.1.0, docs/47): the sensor, a stack of server and an announcement. They are not capabilities
+    # of the hardware but services of the build, and that is why they are here and not in `kCap*`.
     "camera", "net_web", "net_mdns",
 ]
 
-# **Una taula que no és a totes les bandes demana el seu maquinari** (1.0.5): el que el manifest diu dues vegades ha de dir-ho bé
-# les dues. Una app que demana la taula `a2dp` i no declara `a2dp` a `needs` és una fitxa que no diu el sabor, i una que declara
-# `gps` sense la taula és una app que es refusa per un motiu que no és el seu (docs/40).
-# **I només les taules que no existeixen a totes les bandes** (1.0.5): `a2dp`, `lora` i `gps` són taules que un build pot no tenir i el
-# maquinari que les porta és el que les fa possibles. **`touch`, `imu` i `bt` no hi són**: una app que escolta el dit o el teclat també va
-# amb les tecles de la placa, i exigir-hi el tàctil deixaria `settings` i `shell` fora de l'ATOM (docs/40, docs/50).
+# **A table that is not on all the bands asks for its hardware** (1.0.5): what the manifest says twice has to say it right
+# both times. An app that asks for the `a2dp` table and does not declare `a2dp` in `needs` is a card that does not say the flavour, and one that declares
+# `gps` without the table is an app that is refused for a reason that is not its own (docs/40).
+# **And only the tables that do not exist on all the bands** (1.0.5): `a2dp`, `lora` and `gps` are tables that a build may not have and the
+# hardware that carries them is what makes them possible. **`touch`, `imu` and `bt` are not there**: an app that listens to the finger or the keyboard also goes
+# with the keys of the board, and demanding the touch there would leave `settings` and `shell` out of the ATOM (docs/40, docs/50).
 #
-# **I `sensors` no és el sensor de l'aire** (1.1.35, l'amo: *«que te a veure l'app d'energia amb els sensors d'env?»*): the table is
+# **And `sensors` is not the air sensor** (1.1.35, the owner: *«what does the energy app have to do with the env sensors?»*): the table is
 # every measurement point the board has —the cell's volts and amperes, the charger's, the air's— and asking it is a **question**, not
-# a promise: an app that lists the sensors and reads the ones it knows runs on a board with only the electrical ones. La capacitat `env`
-# és el termistor i el baròmetre, i una app que en vol llegir el número ho diu (`env.read`, com fa `meteo`), i aleshores la regla de sota
-# —el maquinari demanat ha de tenir la seva taula— és la que ho lliga. Fins a la 1.1.34 aquesta línia deia `sensors → env` i va fer
-# que `energy` demanés un sensor que no fa servir i quedés refusada a cinc de les sis plaques (docs/40, docs/50).
+# a promise: an app that lists the sensors and reads the ones it knows runs on a board with only the electrical ones. The capability `env`
+# is the thermistor and the barometer, and an app that wants to read the number says so (`env.read`, like `meteo` does), and then the rule below
+# —the hardware asked for has to have its table— is the one that ties it. Until 1.1.34 this line said `sensors → env` and it made
+# `energy` ask for a sensor it does not use and be refused on five of the six boards (docs/40, docs/50).
 TABLE_NEEDS = {"a2dp": "a2dp", "lora": "lora", "gps": "gps", "env": "env",
                "camera": "camera", "web": "net_web", "mdns": "net_mdns"}
 
@@ -204,9 +204,9 @@ def complain(apps_root):
         spare = sorted(said - wanted - {"admin"})
         if spare:
             problems.append((name, "declares and does not use: " + ", ".join(ordered(spare))))
-        # **Les plaques, amb el seu nom i no amb el del xip** (1.0.5): a list that names the family is a fitxa that says nothing —
-        # a page that only makes sense on a glass and one that wants an LED would say the same— i el build la refusa amb el nom que
-        # sí que val (docs/40).
+        # **The boards, with their name and not with the chip's** (1.0.5): a list that names the family is a card that says nothing —
+        # a page that only makes sense on a screen and one that wants an LED would say the same— and the build refuses it with the name that
+        # does (docs/40).
         boards = manifest.get("boards")
         if not isinstance(boards, list) or not boards:
             problems.append((name, "does not say which boards it runs on"))
@@ -217,8 +217,8 @@ def complain(apps_root):
                     (name, "names boards that are not plates of this system: " + ", ".join(bad)
                      + " (the plates are " + ", ".join(BOARDS) + ")")
                 )
-        # **El maquinari** (1.0.5): every name has to be a capability of this system or one of the two services, i la taula que en
-        # porta una n'ha de portar el nom.
+        # **The hardware** (1.0.5): every name has to be a capability of this system or one of the two services, and the table that
+        # carries one has to carry the name.
         needs = manifest.get("needs", [])
         if not isinstance(needs, list):
             problems.append((name, "has a needs that is not a list"))
@@ -226,7 +226,7 @@ def complain(apps_root):
         unknown_needs = [n for n in needs if n not in NEEDS]
         if unknown_needs:
             problems.append((name, "asks for hardware this system does not know: " + ", ".join(unknown_needs)))
-        # **El que l'app aprofita si hi és i de què no depèn** (1.0.10): `optional` is the hardware a page uses when the board has it and
+        # **What the app takes advantage of if it is there and what it does not depend on** (1.0.10): `optional` is the hardware a page uses when the board has it and
         # lives without when it has not —the receiver of the map is the first one—. It never refuses an app and it never satisfies a
         # table on its own: a table that needs hardware has to have that hardware in `needs`, because a table that is there and whose
         # hardware is not is a page that dies on a nil (docs/40).
@@ -240,8 +240,8 @@ def complain(apps_root):
         both = [n for n in optional if n in needs]
         if both:
             problems.append((name, "names in optional what it already needs: " + ", ".join(both)))
-        # Una taula que hi és demana el seu maquinari, i un maquinari demanat ha de tenir la seva taula —que pot ser més d'una: la
-        # capacitat `env` la porten `env` i `sensors` (docs/40).
+        # A table that is there asks for its hardware, and hardware that is asked for has to have its table —which may be more than one: the
+        # capability `env` is carried by `env` and `sensors` (docs/40).
         for table, need in sorted(TABLE_NEEDS.items()):
             if table in said and need not in needs and need not in optional:
                 problems.append((name, "uses the `%s` table and does not declare `needs: [\"%s\"]`" % (table, need)))
@@ -252,7 +252,7 @@ def complain(apps_root):
                     (name, "declares the hardware `%s` and asks for none of its tables (%s)"
                      % (need, ", ".join(sorted(tables))))
                 )
-        # I el que és opcional també ha de tenir la seva taula: un maquinari que l'app aprofita sense poder-lo preguntar no és res.
+        # And what is optional also has to have its table: hardware the app takes advantage of without being able to ask for it is nothing.
         for need in optional:
             tables = [one for one, what in TABLE_NEEDS.items() if what == need]
             if tables and not any(one in said for one in tables):

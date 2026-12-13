@@ -157,10 +157,10 @@ void settle(hal::ISurface* glass) {
     const int64_t left = deadline - pal::system().millis();
     if (left <= 0) return;
     // Sleeping through the queue keeps the CPU idle instead of spinning, the same wait the console settle uses.
-    // **I aquesta espera no és una becaina** (0.190.69): the ink belongs to the panel's controller and a light sleep in the middle of a
+    // **And this wait is not a nap** (0.190.69): the ink belongs to the panel's controller and a light sleep in the middle of a
     // paint is a risk taken for twenty-millisecond slices —the ones this wait is made of—. On the night of the 20/11 the Paper hung on
     // its way down and one of the two candidates was exactly this: a chip that stops its clocks while a frame is moving. La becaina viu
-    // al torn del nucli, que és on la placa passa l'estona i on no hi ha res a mig fer (docs/50, docs/60).
+    // to the kernel's turn, which is where the board spends its time and where there is nothing half done (docs/50, docs/60).
     const int32_t slice = static_cast<int32_t>((left < kSettleTurnMs) ? left : kSettleTurnMs);
     pal::Event event;
     pal::system().queue()->pop(event, slice);
@@ -224,7 +224,7 @@ void release(void* block) {
   if (block != nullptr) pal::extra_memory().release(block);
 }
 
-// **El fons d'una imatge és el del seu marge** (0.179.39): a drawing made for a black page has black borders and one made
+// **The background of an image is the one of its border** (0.179.39): a drawing made for a black page has black borders and one made
 // for paper has paper borders, so the outermost ring of the picture is what says which page the picture belongs on. **A
 // tie is paper**: half of the ring dark is a picture with no background of its own —a photograph cut at its edges, the two
 // by two of a test— and white is the page that costs nothing (docs/30, docs/50).
@@ -251,7 +251,7 @@ uint8_t background_of(const uint8_t* pixels, uint16_t stride, uint16_t width, ui
   return (dark * 2 > ring) ? 0 : 15;
 }
 
-// **El dibuix i no l'aire que el volta** (0.179.39): a picture is drawn on a canvas as big as the artist wanted and the page
+// **The drawing and not the air around it** (0.179.39): a picture is drawn on a canvas as big as the artist wanted and the page
 // it lands on has its own air, so the uniform border of the picture is dropped and what is left is **centred**. It is the
 // whole of what a splash costs —the pixels decoded and the ones the panel is asked to move— and it is what lets a drawing be
 // the size of itself and not of the glass (docs/30, docs/50). A pixel belongs to the drawing when it is more than two levels
@@ -286,7 +286,7 @@ Box drawing_of(const uint8_t* pixels, uint16_t stride, uint16_t width, uint16_t 
   // **A picture with no drawing in it is the picture**: a page of one tone has no air to drop, and a box of nothing would
   // paint nothing at all.
   if (!any) return box;
-  // **La columna on comença el dibuix ha de ser parell** (docs/50): the nibble of the left half of a byte is the pixel
+  // **The column where the drawing starts must be even** (docs/50): the nibble of the left half of a byte is the pixel
   // beside it, so a rectangle that starts at an odd column would blit somebody else's pixels.
   box.x = static_cast<uint16_t>(left & ~static_cast<uint16_t>(1u));
   box.y = top;
@@ -365,8 +365,8 @@ bool available(Kind kind) {
 
 bool show(Kind kind) {
   g_error = "";
-  // **El vidre que no s'ha de tocar no rep cap imatge** (0.190.19): a wake for an alarm leaves the panel exactly as the sleep left it, i una
-  // imatge que hi caigués seria el canvi de pantalla que aquest camí existeix per no fer. Es diu i no es pinta (docs/30, docs/50).
+  // **The glass that must not be touched receives no image** (0.190.19): a wake for an alarm leaves the panel exactly as the sleep left it, and an
+  // image that fell there would be the screen change this path exists to avoid. It is said and not painted (docs/30, docs/50).
   if (display::the_glass_is_asleep()) {
     g_error = "the glass of this run is not to be touched";
     return false;
@@ -399,7 +399,7 @@ bool is_a_plane(const char* path) {
 // image is the only other copy of it. What it does not do is centre a picture or cut one: a plane is the glass, and a
 // plane of another size is refused with the reason instead of painted in a corner (docs/30, docs/50).
 bool show_plane(const char* path, hal::ISurface* glass, const hal::Stat& info) {
-  // **Qui demana, per als llibres de la memòria**: the mark names the module and the app in front (0.190.0, docs/75).
+  // **Who asks, for the memory books**: the mark names the module and the app in front (0.190.0, docs/75).
   pal::MemoryTag who_asks(pal::kMemorySplash, shell::app_id());
   const uint16_t width = glass->width();
   const uint16_t height = glass->height();
@@ -428,7 +428,7 @@ bool show_plane(const char* path, hal::ISurface* glass, const hal::Stat& info) {
   // 259 200 B that the next line would write over— and no centre, because a plane that does not fit is refused above
   // (docs/50).
   glass->blit(0, 0, width, height, static_cast<const uint8_t*>(block), stride);
-  // **El segell va en el nivell contrari al de la pàgina** (0.179.39): a plane brings its own page with it, so which one it
+  // **The stamp goes in the level opposite to the page's** (0.179.39): a plane brings its own page with it, so which one it
   // is has to be read from the plane and not supposed.
   const uint8_t page = background_of(static_cast<const uint8_t*>(block), stride, width, height);
   release(block);
@@ -451,10 +451,10 @@ bool show(const char* path) {
   pal::MemoryTag who_asks(pal::kMemorySplash, shell::app_id());
   g_error = "";
   g_showing = kNone;
-  // **La imatge es descodifica amb el processador** (0.190.26): the read of the file and the decoder are work, i el que ve després
-  // —una rentada i una pintada— baixa sol quan el panell envia (docs/50, docs/60).
+  // **The image is decoded with the processor** (0.190.26): the read of the file and the decoder are work, and what comes next
+  // —a wash and a paint— goes down alone when the panel sends (docs/50, docs/60).
   power::work_cpu("a picture");
-  // **El vidre que no s'ha de tocar no rep cap imatge** (0.190.19), sigui quin sigui el camí que la demana.
+  // **The glass that must not be touched receives no image** (0.190.19), whichever path asks for it.
   if (display::the_glass_is_asleep()) {
     g_error = "the glass of this run is not to be touched";
     return false;
@@ -563,7 +563,7 @@ bool show(const char* path) {
     note_failure("the panel did not take the picture", glass->last_error());
     return false;
   }
-  // **El que ha costat arribar al vidre es diu**: the drawing and not the picture is what the panel moved, which is the
+  // **What it has cost to reach the screen is said**: the drawing and not the picture is what the panel moved, which is the
   // number a person reads when a splash feels slow (docs/30, docs/50).
   log_printf(pal::kLogInfo, "SPLASH", "%s, %ux%u at %u,%u, a drawing of %ux%u, the page is %s", path,
              static_cast<unsigned>(box.w), static_cast<unsigned>(box.h), static_cast<unsigned>(at_x),
@@ -573,11 +573,11 @@ bool show(const char* path) {
 }
 
 bool wait() {
-  // **Esperar la tinta no és calcular** (0.190.26): the panel is moving ink and the processor is looking at it (docs/50, docs/60).
+  // **Waiting for the ink is not computing** (0.190.26): the panel is moving ink and the processor is looking at it (docs/50, docs/60).
   power::wait_cpu("the ink of the picture");
   hal::ISurface* glass = display::surface();
-  // **Un vidre que no s'ha de tocar no espera res** (0.190.19): a wake for an alarm that has nothing to show never painted, o sigui que no hi
-  // ha tinta de la qual esperar i la baixada no ha de donar un torn ni preguntar al controlador per una feina que no existeix
+  // **A glass that must not be touched waits for nothing** (0.190.19): a wake for an alarm that has nothing to show never painted, so there is no
+  // ink to wait for and the descent must not yield a turn nor ask the controller for a job that does not exist
   // (docs/30, docs/50).
   if (display::the_glass_is_asleep()) return true;
   if (glass == nullptr) {
@@ -594,22 +594,22 @@ bool wait() {
   return glass->idle();
 }
 
-// **Una sola neteja, i és completa** (0.192.1, l'amo: *«tot splash ha de fer neteja completa del paper»*): `hide()` feia un `gld16` des de
-// la 0.190.42, i un mode de dues tintes sobre el gris que hi hagi deixa el que hi havia a mig esborrar. El que queda darrere d'un splash és
-// **paper**, i el que el fa paper de debò és el `gc16` del vidre sencer (docs/30, docs/50).
+// **A single clean, and it is complete** (0.192.1, the owner: *«every splash must do a full clean of the paper»*): `hide()` did a `gld16` since
+// 0.190.42, and a two-ink mode over whatever grey is there leaves what was there half erased. What is left behind a splash is
+// **paper**, and what makes it real paper is the `gc16` of the whole glass (docs/30, docs/50).
 bool hide() { return wash(); }
 
-// **El vidre sencer, a paper, amb la qualitat de qui crida** (0.191.8, l'amo: *«al tornar de deepsleep has de netejar la pantalla a fons»*):
-// el dibuix del son no passa per la pàgina de ningú, o sigui que el que el treu de tots els forats és un rentat del **vidre** i no de la
-// vista —les dues franges del sistema també hi són, i una pàgina que no les toca les deixa com estaven—. `hide()` fa servir aquesta mateixa
-// passada amb un `gld16`, i el retorn d'un son demana un `gc16`, que és el que esborra de debò (docs/30, docs/50).
+// **The whole glass, to paper, with the quality of the caller** (0.191.8, the owner: *«on returning from deepsleep you must clean the screen thoroughly»*):
+// the sleep drawing does not go through anyone's page, so what takes it out of every hole is a wash of the **glass** and not of the
+// view —the two system bands are there too, and a page that does not touch them leaves them as they were—. `hide()` uses this same
+// pass with a `gld16`, and the return from a sleep asks for a `gc16`, which is what really erases (docs/30, docs/50).
 bool wash() {
   g_error = "";
   g_showing = kNone;
-  // **Un vidre que no s'ha de tocar no es renta** (0.192.37): the doors of this file already asked it one by one —`show()` and
-  // `wait()`— and `wash()` was the one that did not, o sigui que una placa que renta el seu paper a l'arrencada esborrava la imatge
-  // del son en un despert per una alarma que no havia de tocar ni un píxel, i el panell es quedava **en blanc** fins que algú encenia
-  // la placa. La pregunta es fa aquí, que és l'única porta que pinta el vidre sencer (docs/30, docs/50, docs/60).
+  // **A screen that must not be touched is not washed** (0.192.37): the doors of this file already asked it one by one —`show()` and
+  // `wait()`— and `wash()` was the one that did not, so a board that washes its paper at boot erased the image
+  // of the sleep on a wake by an alarm that was not to touch a single pixel, and the panel stayed **blank** until someone switched
+  // the board on. The question is asked here, which is the only door that paints the whole glass (docs/30, docs/50, docs/60).
   if (display::the_glass_is_asleep()) {
     g_error = "the glass of this run is not to be touched";
     return false;
@@ -623,23 +623,23 @@ bool wash() {
   // picture left under it would come out at its edges (docs/30, docs/50).
   //
   // **I el rentat demana setze nivells i no dues tintes** (0.190.42): it was an `a2`, and a two-level mode is a *partial*
-  // one —the kernel's own rule says a `du` never covers the glass—, o sigui que sobre la foto de l'splash només s'hi
-  // empenyien els píxels foscos i els clars es quedaven a mig esborrar, que és exactament el que es veia. El que aquesta
-  // pàgina vol és el contrari: **blanc sobre el que no ho és i res sobre el que ja és blanc**, i això és un `gld16`
+  // one —the kernel's own rule says a `du` never covers the glass—, so over the splash photo the only thing pushed
+  // were the dark pixels and the light ones were left half erased, which is exactly what could be seen. What this
+  // page wants is the opposite: **white over what is not and nothing over what is already white**, and that is a `gld16`
   // (docs/30, docs/50).
-  // **I el rentat demana setze nivells i no dues tintes, sempre des de la 0.192.1** (0.190.42): it was an `a2`, and a two-level mode is a
-  // *partial* one —the kernel's own rule says a `du` never covers the glass—, o sigui que sobre la foto de l'splash només s'hi empenyien
-  // els píxels foscos i els clars es quedaven a mig esborrar. El que aquesta pàgina vol és el contrari: **blanc sobre el que no ho és i res
-  // sobre el que ja és blanc**, i això és un `gc16` del vidre sencer. `hide()` va quedar-se amb un `gld16` fins a la 0.192.1 i deixava
-  // fantasma sobre la tinta del son; ara totes les portes d'aquest fitxer renten igual (docs/30, docs/50).
-  // **I el vidre és qui sap com es neteja del tot** (0.192.11): `wash_the_glass` is the board's own answer —the T5S3 flashes the panel with
-  // its waveform's cycle, which is the only thing that erases a picture the driver never sent— i la resta de vidres fan el `gc16` de sempre,
-  // que és el que aquesta funció feia a mà (docs/50).
+  // **And the wash asks for sixteen levels and not two inks, always since 0.192.1** (0.190.42): it was an `a2`, and a two-level mode is a
+  // *partial* one —the kernel's own rule says a `du` never covers the glass—, so over the splash photo only
+  // the dark pixels were pushed and the light ones were left half erased. What this page wants is the opposite: **white over what is not and nothing
+  // over what is already white**, and that is a `gc16` of the whole glass. `hide()` stayed with a `gld16` until 0.192.1 and left
+  // a ghost over the sleep ink; now every door of this file washes the same way (docs/30, docs/50).
+  // **And the glass is the one that knows how it is cleaned completely** (0.192.11): `wash_the_glass` is the board's own answer —the T5S3 flashes the panel with
+  // its waveform's cycle, which is the only thing that erases a picture the driver never sent— and the rest of the screens do the usual `gc16`,
+  // which is what this function did by hand (docs/50).
   display::hold_for_a_paint();
-  // **I el rentat diu el que ha pintat i quant ha costat** (0.192.4): les pintades d'aquest fitxer van **directes al `ISurface`** i no
-  // passen per `display::present`, que és qui escriu la línia `[D][GLASS] flush …` —o sigui que fins avui un rentat del vidre sencer era
-  // **invisible al registre**, i el d'una baixada que no passava i el d'una que sí es veien igual: no es veien (l'amo: *«l'imatge queda
-  // bruta»*, amb el registre sense cap línia que ho desmentís) (docs/30, docs/50).
+  // **And the wash says what it has painted and what it has cost** (0.192.4): the paints of this file go **straight to the `ISurface`** and do not
+  // go through `display::present`, which is the one that writes the `[D][GLASS] flush …` line —so until today a wash of the whole glass was
+  // **invisible in the log**, and the one of a drop that did not happen and the one of a drop that did looked the same: they were not seen (the owner: *«the image is left
+  // dirty»*, with the log showing no line to deny it) (docs/30, docs/50).
   const int64_t started_ms = pal::system().millis();
   const bool painted = glass->wash_the_glass();
   const int64_t spent = pal::system().millis() - started_ms;

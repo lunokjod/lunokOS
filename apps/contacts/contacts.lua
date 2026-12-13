@@ -1,36 +1,36 @@
--- contacts: the people of this board, one file per person, i les etiquetes són les carpetes de la llista.
+-- contacts: the people of this board, one file per person, and the tags are the folders of the list.
 --
--- **EL QUE L'AMO VA DEMANAR, AMB LES SEVES PARAULES** (10/12): *«Fer una app per guardar contactes: Nom, telefon (amb
--- selector per dir si el número es Work o Home etc... cada cop que s'omple un telefon en posa unaltre buit per si es vol
--- afegir), email, adreça, població i etiquetes, les etiquetes son una llista separada per comes, cada element crea una
--- carpeta a la llista de contactes»*; i *«Les dades s'han de guardar a data de l'app (que acaba a l'SD) en format json. Un
--- arxiu per contacte i el nom de l'arxiu ha de ser el "[nom_complet]" + "_" + "[telefon]"+".json" (substitueix caràcters
--- especials al nom del fitxer per no tenir problemes amb la codificació)»*; i *«Al arrencar l'app llegeix tots els
--- contactes i els organitza en carpetes a la vista de l'app. Usa una pantalla de càrrega.»*
+-- **WHAT THE OWNER ASKED FOR, IN HIS OWN WORDS** (10/12): *«Make an app to keep contacts: Name, phone (with a
+-- selector to say whether the number is Work or Home etc... every time one phone is filled it puts another empty one in
+-- case another is to be added), email, address, town and tags, the tags are a list separated by commas, each element creates a
+-- folder in the list of contacts»*; and *«The data has to be saved in the data of the app (which ends up on the SD) in json format. One
+-- file per contact and the name of the file has to be the "[full_name]" + "_" + "[phone]"+".json" (replace special
+-- characters in the name of the file so there are no problems with the encoding)»*; and *«When the app starts it reads all the
+-- contacts and organises them in folders in the view of the app. Use a loading screen.»*
 --
--- **UNA FITXA PER PERSONA I EL NOM DE LA FITXA ÉS LA PERSONA**: `data/` de l'app (que el sistema posa a la targeta quan n'hi
--- ha, docs/70) i dins, un `nom_telefon.json` per contacte. El nom es neteja de tot el que un sistema de fitxers no vol —les
--- lletres i els dígits es queden, la resta es torna un `_`— perquè un nom amb accents, barres o dues fletxes és un camí que
--- no existeix o és un altre camí, i el que hi ha dins del fitxer ja porta el nom de debò.
+-- **ONE SHEET PER PERSON AND THE NAME OF THE SHEET IS THE PERSON**: the `data/` of the app (which the system puts on the card when there
+-- is one, docs/70) and inside, one `name_phone.json` per contact. The name is cleaned of everything a file system does not want —the
+-- letters and the digits stay, the rest becomes a `_`— because a name with accents, slashes or two slashes is a path that
+-- does not exist or is another path, and what is inside the file already carries the real name.
 --
--- **LES ETIQUETES SÓN CARPETES I NO UNA SEGONA LLISTA**: una etiqueta és una carpeta a la vista i el contacte hi és perquè
--- porta l'etiqueta al seu fitxer, o sigui que **el disc és l'única veritat**: esborrar una etiqueta d'un contacte el treu de
--- la carpeta perquè el fitxer ja no la diu, i una carpeta que es buida deixa d'existir tota sola. **Un contacte amb dues
--- etiquetes és a dues carpetes** i és un sol fitxer llegit una vegada; i **un contacte sense cap etiqueta és a l'arrel**,
--- que és el que l'amo va demanar (*«Si no hi ha etiquetes, es mostra a l'arrel le de la llista»*).
+-- **THE TAGS ARE FOLDERS AND NOT A SECOND LIST**: a tag is a folder in the view and the contact is there because
+-- it carries the tag in its file, that is to say that **the disk is the only truth**: deleting a tag from a contact takes it out of
+-- the folder because the file no longer says it, and a folder that empties stops existing on its own. **A contact with two
+-- tags is in two folders** and is a single file read once; and **a contact with no tag is at the root**,
+-- which is what the owner asked for (*«If there are no tags, it is shown at the root of the list»*).
 --
--- **LA PANTALLA DE CÀRREGA ÉS UNA PÀGINA I NO UN SEGON CAMÍ**: llegeix un parell de fitxers per torn i ho diu amb la barra i
--- amb el nombre, i la llista es fa quan l'últim ha entrat. Un disc amb quaranta contactes i una targeta lenta són quaranta
--- lectures, i una app que les fes totes dins del primer torn seria una app que no ha pintat res fins al final (docs/30,
+-- **THE LOADING SCREEN IS A PAGE AND NOT A SECOND ROAD**: it reads a couple of files per turn and says it with the bar and
+-- with the number, and the list is made when the last one has come in. A disk with forty contacts and a slow card are forty
+-- reads, and an app that did them all inside the first turn would be an app that has painted nothing until the end (docs/30,
 -- docs/45).
 --
--- **EL FORMULARI ÉS UNA PÀGINA I EL SEU TORN ÉS EL DEL SISTEMA**: set files —el nom, els telèfons, el correu, el carrer, el
--- poble i les etiquetes— amb l'etiqueta a l'esquerra i el camp a la dreta, o sigui que amb la banda del teclat a sobre
--- encara hi caben. **El telèfon que s'omple en demana un altre de buit** (l'amo), i els buits no es desen.
+-- **THE FORM IS A PAGE AND ITS TURN IS THE SYSTEM'S**: seven rows —the name, the phones, the email, the street, the
+-- town and the tags— with the label at the left and the box at the right, that is to say that with the band of the keyboard on top
+-- they still fit. **The phone that is filled asks for another empty one** (the owner), and the empty ones are not saved.
 --
--- **I EL QUE ES DESA ÉS JSON**, amb les claus en un ordre fix i una línia per cosa: aquesta app el torna a llegir amb el
--- mateix lector que el Moonlight i el Jellyfin (`json.lua`, i la còpia es diu), perquè el `json` del sistema llegeix dos
--- camps d'un text i no és un lector (docs/30).
+-- **AND WHAT IS SAVED IS JSON**, with the keys in a fixed order and one line per thing: this app reads it again with the
+-- same reader as Moonlight and Jellyfin (`json.lua`, and the copy says so), because the `json` of the system reads two
+-- fields of a text and is not a reader (docs/30).
 
 local json = require('json')
 
@@ -38,8 +38,8 @@ local json = require('json')
 
 local kMargin = 12
 
--- **El cos d'una lletra es demana en píxels i no en passos** (docs/30, docs/45): the face of the disk is not the five by seven
--- of the flash, i un pas d'aquesta cara no és el mateix que un de l'altra.
+-- **The body of a letter is asked in pixels and not in steps** (docs/30, docs/45): the face of the disk is not the five by seven
+-- of the flash, and a step of this face is not the same as one of the other.
 local function scale_for(px)
   local step = ui.line_height(1)
   if step <= 0 then step = 1 end
@@ -56,9 +56,9 @@ local function line(scale)
   return scale * ui.line_height(1)
 end
 
--- **Una fila és el nom i, a sota, el telèfon o el poble**: the two lines are their own steps and the row is the two of
--- them plus the air of the top and the bottom — two labels that touch leave a mark at the end of the row (vist a
--- l'emulador, 10/12: una etiqueta que se superposa a la de sota deixa mitja ratlla de tinta a la vora dreta).
+-- **A row is the name and, below it, the phone or the town**: the two lines are their own steps and the row is the two of
+-- them plus the air of the top and the bottom — two labels that touch leave a mark at the end of the row (seen in
+-- the emulator, 10/12: a label that overlaps the one below leaves half a line of ink at the right edge).
 local kRowH = line(kBody) + line(kSmall) + 8
 local kFieldH = line(kSmall) + 26   -- a row of the form: the label at the left and the box at the right
 local kButtonH = line(kBody) + 20
@@ -71,15 +71,15 @@ local kStateBytes = 1024
 local kReadPerTurn = 2              -- how many files the loading page reads in one turn
 local kPhoneRows = 4                -- the rows of phones a form draws at most, one of them always empty
 
--- **Els noms dels telèfons són el que l'amo va dir** (`Work`, `Home`...) i la llista és una sola: el camp del formulari i
--- el desplegable que el tria llegeixen d'aquí, o sigui que no poden dir coses diferents (docs/30).
+-- **The names of the phones are what the owner said** (`Work`, `Home`...) and the list is a single one: the box of the form and
+-- the drop-down that chooses it read from here, that is to say that they cannot say different things (docs/30).
 local kPhoneTypes = { 'Work', 'Home', 'Mobile', 'Other' }
 
 -- ---------------------------------------------------------------- what the page has
 
--- **Les portes que es criden abans de ser escrites** (una funció local que no és a l'abast es compila com un global i el que
--- troba és `nil`): the list opens the form, the form goes back to the list and the loading page builds the list, i les tres
--- es diuen en un ordre que Lua no té.
+-- **The doors that are called before being written** (a local function that is not in reach compiles as a global and what
+-- it finds is `nil`): the list opens the form, the form goes back to the list and the loading page builds the list, and the three
+-- are called in an order Lua does not have.
 local build_list, go_to, open_form, ask_the_kind, save_form, ask_delete, load_all, index_of_type, read_a_few
 
 local mode = 'loading'          -- 'loading' | 'list' | 'form'
@@ -101,24 +101,24 @@ local shape = { folder = '', page = 1, focus = nil }
 
 -- ================================================================ the shape of the view (`state`, docs/30)
 
--- **LA CARPETA OBERTA, LA PÀGINA I LA FILA DEL CERCLE TORNEN COM LES VA DEIXAR LA PERSONA** (docs/30 § la sessió `state` i
--- docs/45 §5 bis): `folder` és l'etiqueta oberta (`''` és l'arrel), `page` la de la llista i `focus` el **nom** de la fila amb
--- el cercle i no el seu número, perquè un contacte que s'afegeix mou totes les files de sota. **Els contactes no hi són**:
--- són al disc i el disc és l'única veritat.
+-- **THE OPEN FOLDER, THE PAGE AND THE ROW OF THE RING COME BACK AS THE PERSON LEFT THEM** (docs/30 § the `state` session and
+-- docs/45 §5 bis): `folder` is the open tag (`''` is the root), `page` the one of the list and `focus` the **name** of the row with
+-- the ring and not its number, because a contact that is added moves every row below. **The contacts are not in it**:
+-- they are on the disk and the disk is the only truth.
 local state_block = nil
 
--- **`run contacts keys` diu on és cada cosa** (docs/30, docs/45, docs/85): a case of the suite presses a box and a row with a
+-- **`run contacts keys` says where each thing is** (docs/30, docs/45, docs/85): a case of the suite presses a box and a row with a
 -- finger, and a case that guessed a corner would be measuring the page of the day it was written.
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local want_keys = (asked:find('keys') ~= nil)
--- **`run contacts "keys form=Pere save"` obre la fitxa d'algú i la desa** (docs/45, i és el verb que deixa veure a una prova
--- el camí de `Save`): the same body the button runs, i el que el cas llegeix és el fitxer que queda al disc.
+-- **`run contacts "keys form=Pere save"` opens the sheet of somebody and saves it** (docs/45, and it is the verb that lets a case see
+-- the road of `Save`): the same body the button runs, and what the case reads is the file that is left on the disk.
 local want_form = asked:match('form=([^ ]+)')
 local want_save = (asked:find('save') ~= nil)
 
--- **`caps()` d'un control és el seu lloc dins del seu pare i no dins del vidre** (trobat el 10/12 amb aquest cas): the boxes
--- of the form live in a row that the panel arranges, so the place of the row is added here —una fila pengiada d'una altra és
--- un número que no vol dir res sol— (docs/30, docs/45).
+-- **The `caps()` of a control is its place inside its father and not inside the glass** (found on 10/12 with this case): the boxes
+-- of the form live in a row that the panel arranges, so the place of the row is added here —a row hung from another one is
+-- a number that means nothing on its own— (docs/30, docs/45).
 local function say_a_box(what, control, parent)
   if not want_keys or control == nil then return end
   local box = control:caps()
@@ -135,7 +135,7 @@ local function say_a_box(what, control, parent)
   console.print(string.format('[CONTACTS] keys %s %d,%d %dx%d', what, x, y, box.width, box.height))
 end
 
--- **La geometria es diu al torn següent**, quan el panell ja ha col·locat els seus fills: a control that has not been
+-- **The geometry is said in the next turn**, when the panel has already placed its children: a control that has not been
 -- arranged yet answers `0,0`, and a case that pressed there would be pressing the corner of the glass (docs/30, docs/45).
 local want_said = nil
 
@@ -160,7 +160,7 @@ local function escape(text)
   return (tostring(text or ''):gsub('\\', '\\\\'):gsub('\n', '\\n'))
 end
 
--- **A Lua pattern does not escape with a backslash** —`%` is its escape— o sigui que un `\\` al literal és una barra al text.
+-- **A Lua pattern does not escape with a backslash** —`%` is its escape— that is to say that a `\\` in the literal is a slash in the text.
 local function unescape(text)
   return (text:gsub('\\(.)', function(c) return (c == 'n') and '\n' or c end))
 end
@@ -202,7 +202,7 @@ local function the_dir()
   return fs.data()
 end
 
--- **La carpeta de l'app es fa si no hi és**, i una que ja hi és no és cap error: `fs.data()` és una adreça i no una promesa.
+-- **The folder of the app is made if it is not there**, and one that is already there is not an error: `fs.data()` is an address and not a promise.
 local function ensure_dir()
   local dir = fs.data()
   fs.mkdir(dir)
@@ -215,7 +215,7 @@ local function quote(text)
   return '"' .. out .. '"'
 end
 
--- **El fitxer diu el mateix que la pàgina, amb les claus en un ordre fix i una línia per cosa**: an order that does not
+-- **The file says the same as the page, with the keys in a fixed order and one line per thing**: an order that does not
 -- depend on `pairs` is a file that a person can read and a diff that means something (docs/45).
 local function contact_json(c)
   local phones = {}
@@ -234,10 +234,10 @@ local function contact_json(c)
       '}\n'
 end
 
--- **Un nom que un sistema de fitxers no discuteix** (l'amo: *«substitueix caràcters especials al nom del fitxer»*): les
--- lletres i els dígits es queden, tot el que no ho és —accents, barres, cometes, espais— es torna un `_`, i dos `_` seguits
--- són un. El que hi ha dins del fitxer ja porta el nom de debò, o sigui que el nom del fitxer només ha de servir per no
--- xocar (docs/70).
+-- **A name that a file system does not argue with** (the owner: *«replace special characters in the name of the file»*): the
+-- letters and the digits stay, everything that is not —accents, slashes, quotes, spaces— becomes a `_`, and two `_` in a row
+-- are one. What is inside the file already carries the real name, that is to say that the name of the file only has to serve not to
+-- crash (docs/70).
 local function safe_name(text)
   local out = tostring(text or ''):gsub('[^%w%-%.]', '_')
   out = out:gsub('_+', '_'):gsub('^_', ''):gsub('_$', '')
@@ -299,15 +299,15 @@ local function from_json(text, file)
   return c
 end
 
--- **Escriure un contacte i, si el nom del fitxer ha canviat, fer fora el vell**: the file is named after the person, so a
--- person whose number is corrected is another file, i dos fitxers per la mateixa persona són dues persones (docs/70).
+-- **Write a contact and, if the name of the file has changed, throw out the old one**: the file is named after the person, so a
+-- person whose number is corrected is another file, and two files for the same person are two people (docs/70).
 local function save_one(c)
   local dir = ensure_dir()
   local name = file_for(c)
   if c.file ~= nil and c.file ~= name then fs.remove(dir .. '/' .. c.file) end
   local written = fs.write(dir .. '/' .. name, contact_json(c))
-  -- **`fs.write` torna els bytes i no un `true`** (el forat del client de la càmera, 1.2.0): un fitxer que s'ha escrit és
-  -- un número, i el que no ho és és el motiu del disc.
+  -- **`fs.write` returns the bytes and not a `true`** (the hole of the camera client, 1.2.0): a file that has been written is
+  -- a number, and what is not one is the reason of the disk.
   if type(written) ~= 'number' then return nil, written end
   c.file = name
   return name
@@ -352,8 +352,8 @@ local function has_tag(c, tag)
   return false
 end
 
--- **El que diu la segona línia d'una fila**: el primer telèfon amb el seu nom (`Work 555 1234`) o el correu, i res quan no
--- n'hi ha cap dels dos —una fila d'un contacte que només té un nom és una fila correcta— (docs/30, docs/45).
+-- **What the second line of a row says**: the first phone with its kind (`Work 555 1234`) or the email, and nothing when there is no
+-- one of the two —a row of a contact that only has a name is a correct row— (docs/30, docs/45).
 local function sub_text(c)
   if c.phones[1] ~= nil then return c.phones[1].type .. ' ' .. c.phones[1].number end
   if c.email ~= '' then return c.email end
@@ -363,7 +363,7 @@ end
 -- ================================================================ the words and the controls of the page
 
 local function make_label(parent, width, text, scale, align, valign)
-  -- **L'alçada d'una etiqueta és el seu pas i res més**: the extra air of a label is the panel's gap, and a label taller
+  -- **The height of a label is its step and nothing more**: the extra air of a label is the panel's gap, and a label taller
   -- than its line is a label that eats the one under it (docs/30, docs/90).
   local label = ui.label(width, line(scale))
   if label == nil then return nil end
@@ -377,10 +377,10 @@ local function make_label(parent, width, text, scale, align, valign)
   return label
 end
 
--- **Un botó de la casa**: paper, cap vora, i la paraula la pinta el botó (docs/30, docs/92).
+-- **A button of the house**: paper, no border, and the word is painted by the button (docs/30, docs/92).
 local function a_button(parent, width, text, on_click, primary)
-  -- **El nom local no és `button`**: `tools/check_permissions.py` llegeix `button.algo` com l'ús de la taula del sistema i
-  -- l'app hauria de declarar un permís que no toca (docs/40).
+  -- **The local name is not `button`**: `tools/check_permissions.py` reads `button.something` as the use of the table of the system and
+  -- the app would have to declare a permission that does not belong to it (docs/40).
   local key = ui.button(width, kButtonH)
   if key == nil then return nil end
   key.background = 15
@@ -393,9 +393,9 @@ local function a_button(parent, width, text, on_click, primary)
   return key
 end
 
--- **Una tecla que és una marca del sistema i no una paraula** (1.1.46, l'amo: *«a l'app Contacts també li cal donar-li
--- estil»*): la mateixa tecla de la casa amb `ui.button.icon`, o sigui el que el sistema ja fa servir a les cantonades de
--- les seves pàgines —el xevró que torna i el més que afegeix— i no dos mots en un idioma (docs/30, docs/92).
+-- **A key that is a mark of the system and not a word** (1.1.46, the owner: *«the Contacts app also needs to be given
+-- style»*): the same key of the house with `ui.button.icon`, that is to say what the system already uses at the corners of
+-- its pages —the chevron that goes back and the plus that adds— and not two words in one language (docs/30, docs/92).
 local function a_mark(parent, width, name, on_click, primary)
   local key = ui.button(width, kButtonH)
   if key == nil then return nil end
@@ -440,8 +440,8 @@ local function add_row(list, row)
   local name_w = width - 24
   local name = make_label(entry, name_w, row.name, kBody, 'left', 'top')
   if name ~= nil then name:place(12, 4) end
-  -- **Una fila sense segona línia no en dibuixa cap**: una etiqueta buida no ha de pintar res, i la línia de sota comença
-  -- on acaba la del nom (docs/30).
+  -- **A row without a second line draws none**: an empty label must not paint anything, and the line below starts
+  -- where the one of the name ends (docs/30).
   if row.note ~= nil and row.note ~= '' then
     local sub = make_label(entry, name_w, row.note, kSmall, 'left', 'top')
     if sub ~= nil then sub:place(12, 4 + line(kBody)) end
@@ -479,8 +479,8 @@ local function rows_of_the_view()
   return out
 end
 
--- **La pàgina de la llista**: la capçalera (el nom de la carpeta oberta, el botó de tornar i el de fer-ne un de nou), la
--- línia del peu i la llista, que és el que s'endú el que queda de la vista (docs/30).
+-- **The page of the list**: the header (the name of the open folder, the way-back button and the new-one button), the
+-- line of the foot and the list, which is what takes what is left of the view (docs/30).
 build_list = function()
   give_back()
   mode = 'list'
@@ -493,10 +493,10 @@ build_list = function()
   frame.gap = 8
   screen = frame
 
-  -- **La capçalera: la fletxa de tornar a l'esquerra, el nom de la carpeta i el més a la dreta** (1.1.46): the way out of a
-  -- folder is the chevron of the system and not a word, i el que afegeix una fitxa és el més, que és la marca que l'agenda
-  -- acaba d'encendre —dues pàgines del mateix sistema amb les mateixes dues claus a les cantonades— (docs/30, docs/92). La
-  -- fletxa només hi és quan hi ha una carpeta de la qual sortir, que és quan hi havia el `Back`.
+  -- **The header: the way-back arrow at the left, the name of the folder and the plus at the right** (1.1.46): the way out of a
+  -- folder is the chevron of the system and not a word, and what adds a card is the plus, which is the mark the agenda
+  -- has just lit —two pages of the same system with the same two keys at the corners— (docs/30, docs/92). The
+  -- arrow is only there when there is a folder to come out of, which is when the `Back` was there.
   local head = ui.panel(width, kButtonH, 'horizontal')
   local new_one, back_one = nil, nil
   if head ~= nil then
@@ -507,11 +507,11 @@ build_list = function()
       back_one = a_mark(head, kButtonH, 'back', function() go_to('') end)
       if back_one ~= nil then room = room - kButtonH - 8 end
     end
-    -- **El títol al mig i la porta a la dreta**: el que es llegeix és el nom de la pàgina i el botó és el que s'hi fa, o
-    -- sigui que el títol va després de la fletxa i el `+` a la dreta (docs/30, docs/92).
+    -- **The title in the middle and the door at the right**: what is read is the name of the page and the button is what is done there, so
+    -- the title goes after the arrow and the `+` at the right (docs/30, docs/92).
     make_label(head, room - kButtonH - 8, (folder == '') and 'Contacts' or folder, kBody, 'left', 'middle')
-    -- **Una fitxa nova des d'una carpeta ja porta l'etiqueta de la carpeta**: és el camí pel qual una persona afegeix el
-    -- segon contacte d'una etiqueta, i fer-lo escriure el nom de la carpeta seria fer-lo repetir el que ja ha dit (docs/30).
+    -- **A new card from a folder already carries the tag of the folder**: it is the way a person adds the
+    -- second contact of a tag, and making them write the name of the folder would be making them repeat what they have already said (docs/30).
     new_one = a_mark(head, kButtonH, 'plus', function() open_form(nil, (folder ~= '') and folder or nil) end, true)
   end
 
@@ -520,8 +520,8 @@ build_list = function()
 
   local rows = rows_of_the_view()
   if #rows == 0 then
-    -- **La paraula diu la marca**: el botó de fer-ne un de nou ja no diu `New`, o sigui que la línia que el nomena diu el
-    -- que hi ha dibuixat (`+`) i no un mot que no és a la pàgina (docs/30, docs/92).
+    -- **The word says the mark**: the button of the new one no longer says `New`, so the line that names it says
+    -- what is drawn (`+`) and not a word that is not on the page (docs/30, docs/92).
     local words = (folder == '') and 'No contacts yet. The + puts the first one.' or 'Nobody with this tag.'
     local empty = make_label(frame, width, words, kBody, 'left', 'top')
     ring = new_one
@@ -536,8 +536,8 @@ build_list = function()
       frame:add(the_list)
       local controls = {}
       for i = 1, #rows do controls[i] = add_row(the_list, rows[i]) end
-      -- **La pàgina i el cercle que el bloc recorda** (docs/30): una pàgina que ja no existeix la baixa la llista sola, i
-      -- una fila que ja no hi és no és cap focus.
+      -- **The page and the ring the block remembers** (docs/30): a page that no longer exists is lowered by the list itself, and
+      -- a row that is no longer there is not a focus.
       if shape.page > 1 then the_list.page = shape.page end
       local wanted = nil
       for i = 1, #rows do
@@ -593,17 +593,17 @@ local function add_phone_row(number)
       sel.on_open = function(self) ask_the_kind(self) end
     end
     one.sel = sel
-    -- **Un telèfon que s'omple en demana un altre de buit** (l'amo): la fila nova es fa aquí i no al bucle perquè la banda
-    -- del teclat té l'app en pausa, o sigui que un desig que esperés el torn no arribaria fins que la persona tanqués el
-    -- teclat (docs/30, docs/90).
+    -- **A phone that is filled asks for another empty one** (the owner): the new row is made here and not in the loop because the band
+    -- of the keyboard has the app in pause, so a wish that waited for the turn would not arrive until the person closed the
+    -- keyboard (docs/30, docs/90).
     box.on_change = function(self, text)
       if form == nil then return end
       if text:match('%S') == nil then return end
       if one ~= form.phones[#form.phones] then return end
       if #form.phones >= kPhoneRows then return end
       local made = add_phone_row('')
-      -- **La fila nova es diu quan el panell l'ha col·locada** (docs/45): the loop of the app is in pause while the band is
-      -- up, o sigui que el número de files es diu quan la persona tanca el teclat i el torn torna.
+      -- **The new row is said when the panel has placed it** (docs/45): the loop of the app is in pause while the band is
+      -- up, so the number of rows is said when the person closes the keyboard and the turn comes back.
       want_said = { { 'phone' .. #form.phones, made.box, made.row } }
       ui.present(kCheapMode)
     end
@@ -612,8 +612,8 @@ local function add_phone_row(number)
   return one
 end
 
--- **El desplegable del nom d'un telèfon**: el camp és una porta i la targeta és del sistema (`ui.picker`), i la targeta
--- s'obre al torn següent perquè el sistema acaba d'escriure el camp després del ganxo (docs/30).
+-- **The drop-down of the kind of a phone**: the field is a door and the card is the system's (`ui.picker`), and the card
+-- opens in the next turn because the system has just written the field after the hook (docs/30).
 ask_the_kind = function(sel)
   asking = function()
     local width = view.width - 2 * kMargin
@@ -631,8 +631,8 @@ ask_the_kind = function(sel)
         sel.choosing = false
         ui.focus(sel)
         ui.present(kCheapMode)
-        -- **I el toc que ha triat no ha de tancar res més**: la cua de gestos es buida o el primer gest de després tancaria
-        -- una targeta que ja no hi és (docs/30).
+        -- **And the touch that has chosen must not close anything else**: the queue of gestures is emptied or the first gesture after it would close
+        -- a card that is no longer there (docs/30).
         while touch.gesture() do end
       end
     end
@@ -664,8 +664,8 @@ open_form = function(c, prefill_tag)
   ui.clear(15)
 
   local width = view.width - 2 * kMargin
-  -- **El que s'escriu viu al formulari i no al disc fins que es prem `Save`**: una pàgina que desés a cada lletra seria una
-  -- targeta que s'escriu quaranta vegades per un nom (docs/30, docs/70).
+  -- **What is written lives in the form and not on the disk until `Save` is pressed**: a page that saved at every letter would be a
+  -- card that is written forty times for one name (docs/30, docs/70).
   form = { file = (c ~= nil) and c.file or nil, phones = {} }
 
   local frame = ui.panel(view.width, view.height, 'vertical')
@@ -675,8 +675,8 @@ open_form = function(c, prefill_tag)
   screen = frame
   form.panel = frame
 
-  -- **La fitxa també torna per la cantonada de dalt** (1.1.46): the `Back` key of the foot of this page was one more word
-  -- under the fields, i el camí de tornar és la fletxa del sistema a l'esquerra del títol, com a la llista i com a l'agenda
+  -- **The card also goes back through the top corner** (1.1.46): the `Back` key of the foot of this page was one more word
+  -- under the fields, and the way back is the arrow of the system at the left of the title, as in the list and as in the agenda
   -- (docs/30, docs/92).
   local head = ui.panel(width, kButtonH, 'horizontal')
   if head ~= nil then
@@ -702,8 +702,8 @@ open_form = function(c, prefill_tag)
     local one = form.phones[#form.phones]
     if one ~= nil and one.sel ~= nil then one.sel.index = index_of_type(c.phones[i].type) end
   end
-  -- **Sempre hi ha una fila buida a sota de l'última que té un número**: és el que fa que una persona vegi on escriure el
-  -- segon telèfon sense demanar-lo (l'amo: *«cada cop que s'omple un telefon en posa unaltre buit»*).
+  -- **There is always an empty row below the last one that has a number**: it is what makes a person see where to write the
+  -- second phone without asking for it (the owner: *«every time a phone is filled it puts another empty one»*).
   if #form.phones < kPhoneRows then add_phone_row('') end
 
   form.email, form.email_row = a_field(frame, width, 'Email', (c ~= nil) and c.email or '')
@@ -719,8 +719,8 @@ open_form = function(c, prefill_tag)
   if buttons ~= nil then
     buttons.gap = 8
     frame:add(buttons)
-    -- **El peu es queda el que es fa amb la fitxa**: `Delete` quan hi ha una fitxa al disc i `Save`, que és la porta que la
-    -- pàgina espera; la tornada ja és a dalt (docs/30, docs/92).
+    -- **The foot keeps what is done with the card**: `Delete` when there is a card on the disk and `Save`, which is the door the
+    -- page expects; the return is already above (docs/30, docs/92).
     local room = width
     if c ~= nil then
       local wipe = a_button(buttons, 104, 'Delete', function() ask_delete() end)
@@ -746,15 +746,15 @@ open_form = function(c, prefill_tag)
   said[#said + 1] = { 'save', form.save, form.buttons }
   want_said = said
   if want_save then
-    -- **Al torn següent**, quan la pàgina ja s'ha pintat i la geometria s'ha dit: el mateix ordre que un dit que prem.
+    -- **In the next turn**, when the page has already been drawn and the geometry has been said: the same order as a finger that presses.
     want_save = false
     saving_next = true
   end
   if form.name ~= nil then ui.focus(form.name) end
 end
 
--- **El nom d'una mena de telèfon és a la llista i al fitxer**, i el número del camp és la posició: una mena que el fitxer
--- digués i la llista no tingués no es pot triar i el camp ha de dir la primera.
+-- **The name of a kind of phone is in the list and in the file**, and the number of the field is the position: a kind the file
+-- said and the list did not have cannot be chosen and the field must say the first one.
 index_of_type = function(kind)
   for i = 1, #kPhoneTypes do
     if kPhoneTypes[i]:lower() == tostring(kind):lower() then return i end
@@ -866,8 +866,8 @@ local function build_loading()
   ui.root():add(frame)
 end
 
--- **Els fitxers es llegeixen de dos en dos per torn**: quaranta fitxers dins del primer torn serien una app que no ha pintat
--- res fins al final, i la pàgina de càrrega és precisament el que diu que la feina s'està fent (docs/30, docs/45).
+-- **The files are read two by two per turn**: forty files inside the first turn would be an app that has not drawn
+-- anything until the end, and the loading page is precisely what says the work is being done (docs/30, docs/45).
 read_a_few = function()
   if progress == nil then return end
   local last = math.min(progress.at + kReadPerTurn - 1, progress.total)
@@ -894,7 +894,7 @@ read_a_few = function()
   end
 end
 
--- **Tornar a llegir el disc sencer**, que és el que fa `Save` i una esborrada: la llista sempre és el que hi ha al disc.
+-- **Reading the whole disk again**, which is what `Save` and a deletion do: the list is always what is on the disk.
 load_all = function()
   contacts = {}
   local dir = ensure_dir()
@@ -916,9 +916,9 @@ end
 
 -- ================================================================ the app
 
--- **El que el sistema diu quan la vista canvia de mida** (una rotació, o la banda del teclat que hi entra): la llista es
--- torna a fer i el formulari **no** —els camps són a les mans d'una persona i donar-los la volta a mitja paraula és perdre
--- el que ha escrit— (docs/30, docs/90).
+-- **What the system says when the view changes size** (a rotation, or the band of the keyboard coming in): the list is
+-- made again and the form **is not** —the fields are in the hands of a person and turning them over in the middle of a word is losing
+-- what has been written— (docs/30, docs/90).
 function on_resize(width, height)
   view = { width = width, height = height }
   if mode == 'list' then
@@ -930,7 +930,7 @@ function on_resize(width, height)
   end
 end
 
--- **La vista on era la persona** (docs/30): la carpeta i la pàgina, i una carpeta que ja no hi és torna a l'arrel.
+-- **The view where the person was** (docs/30): the folder and the page, and a folder that is no longer there goes back to the root.
 do
   local was = load_state()
   if was ~= nil then
@@ -959,8 +959,8 @@ do
 end
 console.print(string.format('contacts: %d file(s) in %s', progress.total, the_dir()))
 
--- **El verb d'una prova obre una fitxa pel seu nom** (`form=Pere`): the list is built and the page the case wants is the one
--- a finger would open, o sigui que el que es prova és el mateix camí i no una segona manera de desar (docs/45, docs/85).
+-- **The verb of a test opens a card by its name** (`form=Pere`): the list is built and the page the case wants is the one
+-- a finger would open, so what is tested is the same path and not a second way of saving (docs/45, docs/85).
 if want_form ~= nil then
   while progress ~= nil do
     read_a_few()
@@ -975,7 +975,7 @@ if want_form ~= nil then
 end
 
 while true do
-  -- **El que una targeta ha demanat, al torn següent** (docs/30): llegir, tancar i llavors fer.
+  -- **What a card has asked for, in the next turn** (docs/30): read, close and then do.
   if taking ~= nil then
     local doing = taking
     taking = nil
@@ -1010,7 +1010,7 @@ while true do
   if progress ~= nil then
     read_a_few()
   else
-    -- **Un toc fora de la targeta del desplegable és la seva sortida sense triar** (docs/30): the card is the system's and
+    -- **A touch outside the card of the drop-down is its way out without choosing** (docs/30): the card is the system's and
     -- the fingers that fall outside it are read here.
     local gesture = touch.gesture()
     while gesture do

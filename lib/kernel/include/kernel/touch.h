@@ -30,19 +30,19 @@ bool available();
 // Asked in every turn of the kernel: this is where a frame becomes a gesture.
 void poll();
 
-// **Tornar-li la línia al panell després que el xip hagi dormit** (0.190.74): a light sleep arms that GPIO as a level wake and the edge the
+// **Giving the line back to the panel after the chip has slept** (0.190.74): a light sleep arms that GPIO as a level wake and the edge the
 // driver installed does not come back by itself; this puts it back, and a glass with no line does nothing. **It is called from one place
 // only** (0.200.55): `power::the_glass_has_woken_up`, the exit of every light sleep —the nap of the turn, the one the chip takes by itself
 // and the one an app asks for—, because there were three ways out and one of them asked the glass (docs/50, docs/95).
 void rearm();
 
-// **El règim dels escombrats, aplicat a l'instant** (0.190.107): the switch of the Input tab says whether the glass drops its scans when
-// nobody is on it, and this is the door that tells the glass. Cert és el règim adaptatiu i fals el de sempre al màxim; un vidre que no en sap
+// **The scan regime, applied on the spot** (0.190.107): the switch of the Input tab says whether the glass drops its scans when
+// nobody is on it, and this is the door that tells the glass. True is the adaptive regime and false the always-at-maximum one; a glass that does not know how
 // no fa res (docs/30, docs/50).
 void set_adaptive_scan(bool on);
 bool adaptive_scan();
 
-// **Quantes vegades s'ha preguntat i quantes ha respost** (0.189.85): the glass is asked once a turn and answers a frame only
+// **How many times it has been asked and how many it has answered** (0.189.85): the glass is asked once a turn and answers a frame only
 // when there is a finger. The two numbers apart are the difference between «the interrupt is doing its job» and «the driver
 // asks the bus fifty times a second for nothing», and that is the first question the energy work has to answer (docs/50,
 // docs/95).
@@ -51,9 +51,9 @@ void counters(uint32_t& asks, uint32_t& frames, uint32_t& false_warnings);
 // The points that were down in the last turn, up to `capacity`.
 uint8_t points(hal::TouchPoint* out, uint8_t capacity);
 
-// **LA CAPTURA D'UN TROS DEL VIDRE** (0.192.88, l'amo: *«Captura tots els gestos al panell d'entrenament i converteix-lo en
-// línia. El teclat també haurà de fer el mateix: convertir els gestos que li succeeixin a la seva àrea convertits en events de
-// dits (per no perdre línies, per exemple, sense això els accents semblen un punt sobre el símbol)»*).
+// **THE CAPTURE OF A PIECE OF THE GLASS** (0.192.88, the owner: *«Capture all the gestures on the training panel and turn it into
+// a line. The keyboard will also have to do the same: turn the gestures that happen to it in its area into finger
+// events (so as not to lose lines, for example, without this the accents look like a dot over the symbol)»*).
 //
 // A page that draws a letter needs **the path of the finger, frame by frame**, and not a photograph of it read in its own
 // turn: a frame that the kernel saw and nobody took is a piece of a line that is gone for ever, and a short line —the mark
@@ -93,8 +93,8 @@ uint16_t take_captured(CapturedPoint* out, uint16_t capacity, uint16_t& lines_en
 // is off by the bar's height — the bar is not a control of any page and 48 pixels are not a button (docs/30, docs/50, docs/90).
 void on_the_glass(uint16_t& x, uint16_t& y);
 
-// **El que la pàgina ha sentit de l'últim contacte** (0.189.0, l'amo: *«fes un mètode per retardar els events que
-// s'envien als UIControl. Si es decideix que és un gest no s'envien mai els events i s'envia el gest»*): the page is told
+// **What the page has heard of the last contact** (0.189.0, the owner: *«make a method to delay the events that
+// are sent to the UIControls. If it is decided that it is a gesture, the events are never sent and the gesture is sent»*): the page is told
 // **nothing** while a finger is down —the kernel decides first— and it hears exactly one thing when the finger leaves: the
 // press and the release of a point that did not walk, or one gesture with the travel of the whole contact. This is that
 // decision, the one the log says line by line and the tests measure. `kNothing` is a contact that was the system's or the
@@ -134,20 +134,20 @@ struct Gesture {
   // **I si va caure a la franja de baix** (0.192.23): the same question at the other edge, and the flag that makes a drag up from the
   // bottom strip the system's gesture and not a page's.
   bool on_the_strip = false;
-  // **I la fila del vidre on va caure el dit, que és el número que manen les dues targetes del sistema** (0.192.33): `y` is the
+  // **And the row of the glass where the finger fell, which is the number the two system cards rule by** (0.192.33): `y` is the
   // point of the view —the bar's rows taken out of it, so a finger of the bar and a finger of the first rows of the page arrive
-  // as the same number—, i aquest és el de la pàgina sencera abans de treure-hi res. Les dues targetes pregunten per aquest i no
-  // per les banderes de dalt, que són una conclusió del gir del marc i poden dir una altra cosa que el que la persona veu (docs/30).
+  // as the same number—, and this is the one of the whole page before taking anything out. Both cards ask for this one and not
+  // for the flags above, which are a conclusion of the frame's rotation and may say something other than what the person sees (docs/30).
   uint16_t glass_x = 0;
   uint16_t glass_y = 0;
 };
 
 // **Taken once**: a second call answers false, so a gesture is a report and not something that
 // repeats for ever in a loop that reads it twice (docs/30).
-// **Un gest que no ve del vidre** (0.200.5): the queue is where a gesture becomes what a page reads, i el que un dit fa
-// arribar-hi també ho pot fer un guió del cable: `inject` posa un gest a la mateixa cua, amb el mateix ordre i la mateixa
-// lectura per `touch.gesture()`, i no toca ni el xip ni els comptadors del vidre. El `kind` és un dels noms de sempre
-// («tap», «drag»…) i el gest és d'un dit i no cau a la barra ni a la franja (docs/30, docs/50).
+// **A gesture that does not come from the glass** (0.200.5): the queue is where a gesture becomes what a page reads, and what a finger makes
+// arrive there can also be done by a script over the wire: `inject` puts a gesture in the same queue, with the same order and the same
+// reading by `touch.gesture()`, and it touches neither the chip nor the glass's counters. The `kind` is one of the usual names
+// («tap», «drag»…) and the gesture is of one finger and does not fall in the bar or in the strip (docs/30, docs/50).
 void inject(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int32_t held_ms);
 
 bool take_gesture(Gesture& out);
@@ -164,24 +164,24 @@ bool take_gesture_of(const char* kind, Gesture& out);
 // `touch.gesture()` (docs/30, docs/46 D1).
 bool take_pinch_in(int16_t min_px, Gesture& out);
 
-// **Els dos cantons del vidre són del sistema** (0.192.33): a drag that begins on the first `bar::height()` rows of the glass, or
+// **The two corners of the glass are the system's** (0.192.33): a drag that begins on the first `bar::height()` rows of the glass, or
 // on the last `bar::strip_rows()` ones, **by the row the finger landed on** (`Gesture::glass_y`, kept before any offset) and not
 // by the flag the turn of the frame concluded —a flag that a view with no offset or a chip that does not know its own size can
-// leave at nothing, i llavors les dues targetes del sistema es queden mortes amb les pàgines funcionant (docs/30, docs/46 D1, docs/50).
+// leave at nothing, and then the two system cards stay dead with the pages working (docs/30, docs/46 D1, docs/50).
 bool take_a_drag_down_from_the_system_rows(int16_t min_px, Gesture& out);
 bool take_a_drag_up_from_the_system_rows(int16_t min_px, Gesture& out);
 
 // **What the page does not hear** (0.179.22): the card of the system is over the page, so the gestures nobody took are
 // nobody's —an app that reacted under a panel would be acting on a page the person cannot see— (docs/30).
 //
-// **I el contacte que una targeta s'ha quedat tampoc no és de ningú més** (0.192.24): a finger that rests on the glass is a `long`
-// while it is still there, and a slow pull is a `long` and a `drag` of the same contact. Tancar una targeta amb el `long` i obrir-ne
-// l'altra amb el `drag` és exactament el que l'amo ha demanat que no passi —*«tingues en compte que passarà quan el gest de tancar-ne
-// una sigui la d'obrir l'altre panell»*—, o sigui que aquesta crida gasta el contacte sencer: el que en queda no arriba a ningú
+// **And the contact a card has kept is not anybody else's either** (0.192.24): a finger that rests on the glass is a `long`
+// while it is still there, and a slow pull is a `long` and a `drag` of the same contact. Closing one card with the `long` and opening
+// the other with the `drag` is exactly what the owner has asked not to happen —*«keep in mind that it will happen when the gesture of closing
+// one is the one of opening the other panel»*—, so this call spends the whole contact: what is left of it reaches nobody
 // (docs/30).
 void forget_gestures();
 
-// **I el que és de la pàgina que se'n va no és de la que arriba** (0.189.100): an app that is not on the glass any more
+// **And what belongs to the page that leaves is not the arriving one's** (0.189.100): an app that is not on the glass any more
 // leaves two things behind that would be read as if they were the new page's —the finger that is down (its click is
 // delivered at the point it landed, which on the new page is whatever control is under that pixel) and the gestures the
 // queue still owes (a tap is said three hundred and fifty milliseconds after the finger leaves)—. This is asked by the

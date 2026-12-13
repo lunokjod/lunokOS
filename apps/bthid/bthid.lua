@@ -1,53 +1,53 @@
 -- bt HID: this board, as the mouse of another device (0.190.259).
 --
--- **Què és aquesta pàgina** (l'amo: *«fem una app lua, una app per aixicar un bluetooth HID device amb un teclat i un mouse. En quan
--- algú es conecti es passa a la seguent vista, una panalla totalment buida serà el mouse i es trasmitrà amb el dit…»*, i després:
--- *«la idea es usar el panell com a mouse. Fes que funcioni un dels dispositius, o el mouse o el teclat. Quan funcioni ja els
--- ajuntarem»*). **Un aparell i prou**: el ratolí. El teclat hi era (la 0.190.204 el va fer, amb el mode `both` que porta els dos
--- reports en un sol mapa) i no arribava a funcionar de debò; el que fa aquesta pàgina és el que l'amo va demanar: **una cosa que
--- funcioni**, i el teclat torna quan el ratolí estigui comprovat a la seva mà (docs/30, docs/50).
+-- **What this page is** (the owner: *«make a lua app, an app to hook up a bluetooth HID device with a keyboard and a mouse. As soon as
+-- somebody connects it goes to the next view, a totally empty screen will be the mouse and it will transmit with the finger…»*, and then:
+-- *«the idea is to use the panel as a mouse. Make one of the devices work, either the mouse or the keyboard. When it works we will
+-- put them together»*). **One device and no more**: the mouse. The keyboard was there (0.190.204 made it, with the mode `both` that carries the two
+-- reports in a single map) and it did not come to work for real; what this page does is what the owner asked for: **one thing that
+-- works**, and the keyboard comes back when the mouse is tried in his own hand (docs/30, docs/50).
 --
--- Dues vistes i prou:
+-- Two views and no more:
 --
---   - **Esperant**: què és aquesta placa, el nom amb què s'anuncia i el que una persona ha de fer a l'altre aparell. El commutador
---     del ràdio és l'únic botó, i **no s'encén res tot sol** (l'amo: *«un botó per encendre i apagar el bluetooth. Que no ho faci
---     l'app automátic a l'arrencar»*): obtenir el ràdio costa trenta kilobytes de heap i atura les becaines, o sigui que és una
---     decisió d'una persona i no un efecte d'obrir una pàgina.
---   - **Viva**: la pàgina és el ratolí. El dit que hi camina mou el cursor de l'altre aparell i el que hi toca i s'aixeca sense
---     caminar és un clic.
+--   - **Waiting**: what this board is, the name it announces itself with and what a person has to do on the other device. The switch
+--     of the radio is the only button, and **nothing turns itself on** (the owner: *«a button to turn bluetooth on and off. That the app
+--     does not do it automatically at start»*): getting the radio costs thirty kilobytes of heap and stops the scans, that is, it is a
+--     decision of a person and not an effect of opening a page.
+--   - **Alive**: the page is the mouse. The finger that walks on it moves the cursor of the other device and the one that touches it and lifts without
+--     walking is a click.
 --
--- **Res es pinta mentre el dit camina**: el cursor és a l'altre aparell, o sigui que el ratolí d'aquesta pàgina no costa ni una
--- passada de tinta. L'únic que es repinta és el que diu què ha passat —el ràdio que s'ha encès, l'aparell que ha arribat o que ha
--- marxat— i això és una línia.
+-- **Nothing is painted while the finger walks**: the cursor is on the other device, that is, the mouse of this page does not cost a single
+-- pass of ink. The only thing repainted is what says what has happened —the radio that has been turned on, the device that has arrived or that has
+-- left— and that is one line.
 --
--- **I el report és el de l'exemple d'Espressif** (`esp_hid_device`, IDF 5.2.1, el que l'amo va passar): quatre bytes —botons, x, y i
--- la roda— sobre un mapa de tres eixos, o sigui que aquesta placa s'anuncia com el ratolí que tothom prova primer. El moviment d'un
--- dit que salta més de cent vint-i-set píxels el parteix el sistema en tants reports com calgui (`bt.move`, docs/30).
+-- **And the report is the one of the Espressif example** (`esp_hid_device`, IDF 5.2.1, the one the owner passed): four bytes —buttons, x, y and
+-- the wheel— over a map of three axes, that is, this board announces itself as the mouse everybody tries first. The movement of a
+-- finger that jumps more than one hundred and twenty-seven pixels is split by the system into as many reports as needed (`bt.move`, docs/30).
 
--- **Els tres tocs del vidre són d'aquest ratolí i no del sistema** (0.190.266, l'amo: *«Desactiva els 3 tocs per tancar l'app al
--- programa del ratolí.»*). Aquesta pàgina llegeix cada dit que hi cau —no el gest cuinat, els dits—, i a l'altre cap de l'enllaç **un
--- toc és un clic del botó esquerre**: tres tocs seguits són tres clics, o sigui que el tercer no pot ser el sistema tancant la pàgina
--- al mig d'una sessió amb el telèfon ja aparellat. El gest queda a la cua i aquí no el llegeix ningú (`poll_the_finger` només mira
--- dits); quan l'app s'acaba, el sistema recupera els tres tocs tot sol, que és la mà de `ui::give_back_the_glass` i no una promesa
--- d'aquesta pàgina (docs/30, docs/46).
+-- **The three taps of the glass belong to this mouse and not to the system** (0.190.266, the owner: *«Turn off the 3 taps to close the app of
+-- the mouse program.»*). This page reads every finger that falls on it —not the cooked gesture, the fingers—, and at the other end of the link **a
+-- tap is a click of the left button**: three taps in a row are three clicks, that is, the third one cannot be the system closing the page
+-- in the middle of a session with the phone already paired. The gesture stays in the queue and nobody reads it here (`poll_the_finger` only looks at
+-- fingers); when the app ends, the system takes the three taps back by itself, which is the hand of `ui::give_back_the_glass` and not a promise
+-- of this page (docs/30, docs/46).
 if (touch.triple_tap_close ~= nil) then touch.triple_tap_close(false) end
 
 local caps = ui.caps()
 local view = { width = caps.width, height = caps.height }
 
 local kMargin = 8
--- **Els botons, una mica més alts i més separats** (0.190.209, l'amo: *«fes els botons una mica mes alts, tots i separa'ls una mica mes
--- entre ells»*): the row is the height of a control of this page, and the gap is the same inside the row and between rows.
+-- **The buttons, a little taller and more separated** (0.190.209, the owner: *«make the buttons a little taller, all of them, and separate them a little more
+-- from each other»*): the row is the height of a control of this page, and the gap is the same inside the row and between rows.
 local kRowH = 58
--- **El botó fa tota l'amplada**: és l'únic control de la pàgina d'espera, i una paraula que no hi cap («Turn Blu…») és un botó que una
--- persona ha d'endevinar (trobat a l'emulador el 22/11).
+-- **The button takes the whole width**: it is the only control of the waiting page, and a word that does not fit there («Turn Blu…») is a button a
+-- person has to guess (found in the emulator on 22/11).
 local kButtonW = 520
--- **El forat entre els tres botons del ratolí** (0.190.267): the same 12 px the old row of this page used, o sigui que la fila es llegeix
--- com tres caixes i no com una sola caixa partida.
+-- **The hole between the three buttons of the mouse** (0.190.267): the same 12 px the old row of this page used, that is, the row is read
+-- as three boxes and not as a single box broken in two.
 local kGap = 12
 
--- **El text es demana en píxels i la font respon amb els passos que té** (l'amo: *«quan obris bluetooth i tota la pesca espero que ho
--- notifiquis al log o a la vista de l'app (amb text a tamany decent!)»*): the size is what this page wants a line to take, and the
+-- **The text is asked for in pixels and the face answers with the steps it has** (the owner: *«when you open bluetooth and the whole works I expect you to
+-- notify it in the log or in the view of the app (with text at a decent size!)»*): the size is what this page wants a line to take, and the
 -- same file stays readable on a small board and on a big one (docs/45).
 local function scale_for(line_px)
   local step = ui.line_height(1)
@@ -60,23 +60,23 @@ local function scale_for(line_px)
   return scale
 end
 
--- **Els dos números de cada mida, i no un de sol**: `draw_block` demana **píxels** —la lletra més gran que hi cap en una línia d'aquella
--- alçada— i un control demana **passos** (`scale`), i confondre'ls és una pàgina que es pinta a la mida més petita que té (trobat a
--- l'emulador el 22/11: el títol sortia de set píxels amb `want=5` al registre, que era una escala i no una alçada).
+-- **The two numbers of every size, and not one alone**: `draw_block` asks for **pixels** —the largest letter that fits in a line of that
+-- height— and a control asks for **steps** (`scale`), and confusing them is a page that paints itself at the smallest size it has (found in
+-- the emulator on 22/11: the title came out seven pixels high with `want=5` in the log, which was a scale and not a height).
 local kSmallPx, kBodyPx, kBigPx = 20, 30, 52
--- I el commutador del ràdio és un control i vol passos, o sigui la mateixa alçada dita de l'altra manera.
+-- And the switch of the radio is a control and wants steps, that is, the same height said the other way.
 local kBody = scale_for(kBodyPx)
 
--- **La forma de la vista**: quina de les dues. Res més —l'aparell connectat i el ràdio són el món, no la forma—.
+-- **The shape of the view**: which of the two. Nothing else —the connected device and the radio are the world, not the shape—.
 local kStateBytes = 1024
 local kLayout = 'v3'
 
--- **El que aquest fitxer declara abans de fer-lo servir**: Lua resol els noms en el moment de la crida i no de la definició, o sigui
--- que el que una funció tocarà s'ha d'haver dit aquí a dalt (docs/45).
-local page = 1          -- 1 esperant, 2 viva
-local note = ''         -- l'última cosa que ha passat, en una línia
+-- **What this file declares before using it**: Lua resolves names at the moment of the call and not of the definition, that is,
+-- what a function will touch has to have been said up here (docs/45).
+local page = 1          -- 1 waiting, 2 alive
+local note = ''         -- the last thing that has happened, on one line
 local state = nil
-local the_buttons = {}  -- els tres botons del ratolí: esquerre, mig i dret
+local the_buttons = {}  -- the three buttons of the mouse: left, middle and right
 local drag = nil        -- { id, x, y, travelled }
 local move_refused = false  -- a movement that did not travel, said once (0.190.295)
 local paint = nil
@@ -110,41 +110,41 @@ local function read_state()
   return which
 end
 
--- **El que passa es diu als dos llocs**: la línia de la pàgina és per a qui mira la placa, i el log és per a qui mira la consola i per
--- a qui, demà, haurà de saber on es va quedar el ràdio si es va quedar en algun lloc.
+-- **What happens is said in both places**: the line of the page is for whoever looks at the board, and the log is for whoever looks at the console and for
+-- whoever, tomorrow, has to know where the radio stayed if it stayed anywhere.
 local function announce(text)
   note = text
   console.print('bt hid: ' .. text)
 end
 
--- I el que la pàgina ja diu tota sola —la línia d'estat— només va al log.
+-- And what the page already says by itself —the status line— only goes to the log.
 local function inform(text)
   console.print('bt hid: ' .. text)
 end
 
--- **El pad comença sota la fila dels tres botons** (0.190.267, l'amo: *«afegeix 2 o 3 botons a l'app “btHID Mouse” a la part de dalt
--- del panell que fa de mouse, sota la barra de sistema per fer de botons del mouse»*): the row is at the top of the view —which already
--- begins under the bar of the system— and everything below it is the pointer. The finger polls this rectangle, o sigui que un dit que
--- cau en un botó no és un moviment ni un clic del pad, i els dos camins no es barregen (docs/30).
+-- **The pad starts under the row of the three buttons** (0.190.267, the owner: *«add 2 or 3 buttons to the “btHID Mouse” app at the top
+-- of the panel that acts as a mouse, under the system bar, to act as mouse buttons»*): the row is at the top of the view —which already
+-- begins under the bar of the system— and everything below it is the pointer. The finger polls this rectangle, that is, a finger that
+-- falls on a button is not a movement nor a click of the pad, and the two ways do not mix (docs/30).
 local function pad_rect()
   return kMargin, kMargin * 2 + kRowH, view.width - kMargin * 2, view.height - kRowH - kMargin * 3
 end
 
 -- ================================================================ the radio
 
--- **No hi ha res a triar** (0.191.0, l'amo: *«i no podem anunciar els dos dispositius sempre? després que hi hagi una app de teclat o de
--- mouse és indiferent»*): la placa publica sempre el teclat i el ratolí, o sigui que aquesta pàgina mou el punter —i el mapa que l'altre
--- aparell va llegir quan va aparellar és el mateix que llegiria amb l'app del teclat oberta, o sigui que **ja no s'ha de tornar a
--- aparellar** en canviar d'app— (docs/30, docs/50). **I la ràdio no l'encén aquesta pàgina** (1.0.18): el Bluetooth és un killswitch
--- (l'amo: *«els botons del panell desplegable Wifi, Bluetooth i GPS son killswitch… Les apps sense admin només poden consultar»*), la
--- clau la gira el panell o l'app Bluetooth, i aquí el que es fa és **demanar el servei** i dir què falta (docs/30, docs/50).
+-- **There is nothing to choose** (0.191.0, the owner: *«and can we not announce both devices always? after there is a keyboard or a mouse app
+-- it is indifferent»*): the board always publishes the keyboard and the mouse, that is, this page moves the pointer —and the map the other
+-- device read when it paired is the same one it would read with the keyboard app open, that is, **it no longer has to be paired
+-- again** when changing app— (docs/30, docs/50). **And the radio is not turned on by this page** (1.0.18): Bluetooth is a killswitch
+-- (the owner: *«the buttons of the Wifi, Bluetooth and GPS drop-down panel are killswitch… Apps without admin can only consult»*), the
+-- key is turned by the panel or by the Bluetooth app, and here what is done is **asking for the service** and saying what is missing (docs/30, docs/50).
 
--- **Connectat i escoltat són dues coses** (0.190.208): `bt.connected()` diu que hi ha un aparell a l'altre costat; `bt.ready()` diu que
--- a més a més ha encès els reports, que és el que fa que un moviment hi arribi. Entremig hi ha un moment en què la placa envia i l'altre
--- cap encara no rep res —el que una persona veu com «connecta però no envia»— i aquesta línia és la que ho diu (docs/30, docs/50).
+-- **Connected and heard are two things** (0.190.208): `bt.connected()` says there is a device at the other side; `bt.ready()` says it
+-- has also turned the reports on, which is what makes a movement arrive there. In between there is a moment in which the board sends and the other
+-- end does not receive anything yet —what a person sees as «it connects but it does not send»— and this line is the one that says it (docs/30, docs/50).
 --
--- **I la pregunta porta el report del ratolí** (0.191.0): la placa en publica dos, i un amfitrió pot haver encès el del teclat i no el del
--- punter —o sigui que mirar el «algun» era una pàgina que es creia punter sense tenir porta— (docs/30, docs/50).
+-- **And the question carries the report of the mouse** (0.191.0): the board publishes two, and a host may have turned the keyboard one on and not the one of the
+-- pointer —that is, looking at the «any» was a page that believed itself a pointer with no door— (docs/30, docs/50).
 local function the_mouse_is_heard()
   if bt.ready == nil then return true end
   if not bt.ready('mouse') then return false end
@@ -166,7 +166,7 @@ local function a_line(scale)
   return h
 end
 
--- **La mida més gran que hi cap** (i no una de triada a ull): the page asks for a size in pixels and the face answers with the largest
+-- **The largest size that fits** (and not one chosen by eye): the page asks for a size in pixels and the face answers with the largest
 -- step that still fits the width of this board (docs/45).
 local function wrap_at(text, s, room)
   local lines, current = {}, ''
@@ -212,7 +212,7 @@ paint = function(clean)
     y = draw_block(kMargin, y, state_words(), kBodyPx, 2, room, 0)
     if #note > 0 then draw_block(kMargin, y + 10, note, kSmallPx, 2, room, 0) end
   else
-    -- **La pàgina viva és el pad i prou**: the frame is what says a finger has somewhere to land, and the two lines at the top say what
+    -- **The alive page is the pad and no more**: the frame is what says a finger has somewhere to land, and the two lines at the top say what
     -- it does —a hint that costs no repaint, because it never changes while the pad is alive— (docs/30).
     local x, y, w, h = pad_rect()
     ui.frame(x, y, w, h, 8)
@@ -224,11 +224,11 @@ paint = function(clean)
   ui.present(clean and 'gc16' or 'du')
 end
 
--- **El que no toca no és a la pàgina**: off the glass the control is not drawn and the finger does not find it.
+-- **What is not touched is not on the page**: off the glass the control is not drawn and the finger does not find it.
 layout = function()
-  -- **Els tres botons, en una fila que es reparteix l'amplada** (l'amo: *«a la part de dalt del panell … sota la barra de sistema»*):
+  -- **The three buttons, in a row that shares out the width** (the owner: *«at the top of the panel … under the system bar»*):
   -- three equal boxes with the same gap, and they are off the glass while the page is waiting, on the page the switch is. The width is
-  -- the room left after the margins and the two gaps, split in three, i el que no hi cap no és un botó que s'encongeixi a res.
+  -- the room left after the margins and the two gaps, split in three, and what does not fit there is not a button that shrinks to nothing.
   local room = view.width - kMargin * 2 - kGap * 2
   local each = math.floor(room / 3)
   for i, b in ipairs(the_buttons) do
@@ -243,9 +243,9 @@ end
 
 -- ================================================================ the mouse
 
--- **El dit que dona el moviment**: a finger that starts on the pad is tracked by its id and every frame is a relative movement; the one
--- that lifts where it fell, without walking, is a click. **El moviment el parteix el sistema** si passa de cent vint-i-set píxels, o
--- sigui que el que aquí es compta és el que el dit ha caminat de debò (docs/30, docs/50).
+-- **The finger that gives the movement**: a finger that starts on the pad is tracked by its id and every frame is a relative movement; the one
+-- that lifts where it fell, without walking, is a click. **The movement is split by the system** if it goes over one hundred and twenty-seven pixels, that
+-- is, what is counted here is what the finger has really walked (docs/30, docs/50).
 local function poll_the_finger()
   if page ~= 2 or not bt.connected() then
     drag = nil
@@ -275,8 +275,8 @@ local function poll_the_finger()
     local dx = seen.x - drag.x
     local dy = seen.y - drag.y
     if dx ~= 0 or dy ~= 0 then
-      -- **Un moviment que no viatja ho diu un cop** (0.190.295, l'amo: *«connecta, però no sembla enviar les senyals del mouse… abans
-      -- funcionava»*): `bt.move` answers false when this board is a keyboard or when the other side has not switched the reports on
+      -- **A movement that does not travel says so once** (0.190.295, the owner: *«it connects, but it does not seem to send the mouse signals… before
+      -- it worked»*): `bt.move` answers false when this board is a keyboard or when the other side has not switched the reports on
       -- yet, and this page used to throw that answer away —so it kept quiet exactly when a sentence was what was needed—. The click
       -- already says its own; the movement did not. Once per link and no more: a finger that moves is a report per frame.
       local went = bt.move(dx, dy)
@@ -291,18 +291,18 @@ local function poll_the_finger()
     end
     return
   end
-  -- The finger has gone: one that did not walk was a click, and one that walked already sent what it moved. **Un toc no repinta res**:
-  -- the click happens on the other device, i this page is the same page (docs/50).
+  -- The finger has gone: one that did not walk was a click, and one that walked already sent what it moved. **A tap repaints nothing**:
+  -- the click happens on the other device, and this page is the same page (docs/50).
   if drag.travelled < 24 then bt.click('left') end
   drag = nil
 end
 
 -- ================================================================ the page
 
--- **Els tres botons del ratolí** (0.190.267): esquerre, mig i dret, en una fila sota la barra del sistema. Un botó que el dit prem és
--- un `bt.click` de la paraula que porta, i **el pad no el veu** perquè el rectangle del punter comença sota la fila. El que no s'ha
--- d'amagar és un clic que no surt: quan no hi ha ningú a l'altre cap es diu a la línia i al registre, i si surt no es diu res —un
--- ratolí que escriu al registre cada clic és un registre que no es pot llegir (docs/30, docs/50).
+-- **The three buttons of the mouse** (0.190.267): left, middle and right, in a row under the bar of the system. A button the finger presses is
+-- a `bt.click` of the word it carries, and **the pad does not see it** because the rectangle of the pointer begins under the row. What must not
+-- be hidden is a click that does not go out: when there is nobody at the other end it is said on the line and in the log, and if it goes out nothing is said —a
+-- mouse that writes to the log on every click is a log that cannot be read (docs/30, docs/50).
 for _, one in ipairs({ { 'Left', 'left' }, { 'Middle', 'middle' }, { 'Right', 'right' } }) do
   local b = ui.button(kButtonW, kRowH)
   if b ~= nil then
@@ -317,20 +317,20 @@ for _, one in ipairs({ { 'Left', 'left' }, { 'Middle', 'middle' }, { 'Right', 'r
 end
 if #the_buttons == 0 then console.print('bt hid: there is no room for the buttons of the mouse') end
 
--- **El que s'ha deixat la persona**: la vista. L'aparell connectat no hi és —és el món i no la forma— i no hi ha res més a recordar,
--- perquè el que aquesta placa és no depèn d'aquesta pàgina (0.191.0: el teclat i el ratolí, sempre) (docs/30).
+-- **What the person left behind**: the view. The connected device is not there —it is the world and not the shape— and there is nothing else to remember,
+-- because what this board is does not depend on this page (0.191.0: the keyboard and the mouse, always) (docs/30).
 local restored = read_state()
 if restored == nil then restored = 1 end
 page = (restored == 2 and bt.connected() and cfg.bt()) and 2 or 1
 if cfg.bt() then inform('the radio is already up, as it was left') end
 if page == 2 then inform('back to the pad: a device is connected') end
 
--- **Obrir aquesta pàgina vol dir voler moure el cursor** (1.0.8, l'amo: *«La del mouse HID ha de fer el mateix amb el bt dev mouse on»*): the
--- report of the pointer can be **off** from the Bluetooth page (`bt dev mouse off`), i una pàgina que mou un cursor amb el costat apagat no mou
--- res i no ho diu enlloc. Aquí s'encén, i **es torna a apagar en marxar només si l'hem encès nosaltres** (docs/30, docs/50).
+-- **Opening this page means wanting to move the cursor** (1.0.8, the owner: *«The HID mouse one has to do the same with the bt dev mouse on»*): the
+-- report of the pointer can be **off** from the Bluetooth page (`bt dev mouse off`), and a page that moves a cursor with the side off moves
+-- nothing and says it nowhere. Here it is turned on, and **it is turned off again on leaving only if we turned it on** (docs/30, docs/50).
 --
--- **I torna a passar quan la pàgina torna** d'una finestra d'alarma: el cos d'aquest fitxer torna a córrer i `on_close` hi ha deixat el
--- costat com estava (docs/30, docs/60).
+-- **And it happens again when the page comes back** from a window of an alarm: the body of this file runs again and `on_close` has left the
+-- side as it was (docs/30, docs/60).
 local we_turned_the_mouse_on = false
 do
   local asked, was = pcall(bt.mouse)
@@ -344,8 +344,8 @@ end
 layout()
 paint(true)
 
--- **La vista canvia de mida quan el sistema en dona una altra** (docs/30): the pad is what the view leaves it, o sigui que el que s'ha
--- de fer és tornar a col·locar el botó i tornar a pintar.
+-- **The view changes its size when the system gives it another one** (docs/30): the pad is what the view leaves it, that is, what has to
+-- be done is placing the button again and painting again.
 function on_resize()
   local fresh = ui.caps()
   view.width = fresh.width
@@ -358,16 +358,16 @@ function on_pause() save_state() end
 function on_save() save_state() end
 function on_close()
   save_state()
-  -- **I el costat del ratolí torna com estava si el va encendre aquesta pàgina** (1.0.8, docs/30, docs/50).
+  -- **And the side of the mouse goes back as it was if this page turned it on** (1.0.8, docs/30, docs/50).
   if we_turned_the_mouse_on then pcall(bt.mouse, false) end
 end
 
--- **El bucle de la pàgina**: vint-i-cinc mil·lisegons és el que el vidre d'aquesta placa triga a donar un fotograma del dit, o sigui que
--- el cursor de l'altre aparell es mou tan fi com el d'aquí. El que mira cada volta és el dit i, quan s'espera, si algú s'ha connectat.
+-- **The loop of the page**: twenty-five milliseconds is what the glass of this board takes to give a frame of the finger, that is,
+-- the cursor of the other device moves as finely as the one here. What every turn looks at is the finger and, when waiting, whether somebody has connected.
 local waited = 0
--- **El que la pàgina ha de veure canviar sense que ella ho hagi fet** (0.190.209): la ràdio la pot encendre o apagar una altra cosa —el
--- commutador de `cfg`, el prompt, una pausa— i un aparell pot arribar o marxar. Es mira cada dos-cents mil·lisegons i només es repinta
--- quan el que hi ha pintat ja no és cert, perquè aquest vidre cobra cada passada.
+-- **What the page has to see change without having done it itself** (0.190.209): the radio can be turned on or off by another thing —the
+-- switch of `cfg`, the prompt, a pause— and a device can arrive or leave. It is looked at every two hundred milliseconds and it is only repainted
+-- when what is painted is no longer true, because this glass charges for every pass.
 local was_on = cfg.bt()
 local was_connected = bt.connected()
 while true do
@@ -395,8 +395,8 @@ while true do
       end
     end
   elseif not bt.connected() then
-    -- **L'altre aparell ha marxat**: es torna a esperar i es diu, perquè una pàgina que segueix essent un ratolí sense ningú a l'altre
-    -- cap és una pàgina que no fa res i no ho diu. **I si el que s'ha apagat és el Bluetooth, també es torna enrere**.
+    -- **The other device has left**: it waits again and it says so, because a page that is still a mouse with nobody at the other
+    -- end is a page that does nothing and does not say it. **And if what has been turned off is Bluetooth, it also goes back**.
     drag = nil
     page = 1
     was_on = cfg.bt()

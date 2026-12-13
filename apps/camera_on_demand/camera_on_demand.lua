@@ -1,21 +1,21 @@
--- camera_on_demand: **la TimerCamera-F, que fa fotos a qui li demani i ho diu a la xarxa** (1.1.0).
+-- camera_on_demand: **the TimerCamera-F, which takes pictures for whoever asks and says so on the network** (1.1.0).
 --
--- L'amo: *«una app lua que connecti al wifi, munti un AP amb un webserver i mdns anunciant que es una camera (que altres
--- dispositius lunokOS podràn capturar i catalogar) amb el mateix nom que s'usa al bluetooth. No afegeixis suport per bluetooth
--- en aquesta placa.»* I després: *«quan deia WiFI AP volia dir wifi STA (connectat a una wifi)»* i *«farem l'ap també.... pero
--- no ara»*. O sigui que això és **una estació**: la placa entra a la xarxa de casa, hi escolta a la 443 i s'anuncia com la
--- càmera que és (docs/47).
+-- The owner: *«a lua app that connects to the wifi, mounts an AP with a webserver and mdns announcing it is a camera (that other
+-- lunokOS devices will be able to capture and catalogue) with the same name used in bluetooth. Do not add support for bluetooth
+-- on this board.»* And then: *«when I said WiFI AP I meant wifi STA (connected to a wifi)»* and *«we will make the AP too.... but
+-- not now»*. So this is **a station**: the board enters the home network, listens there on 443 and announces itself as the
+-- camera it is (docs/47).
 --
--- **La feina grossa no és aquí**: el servidor web, la clau, els set camins de dins (`/take_picture/`, `/status/`, `/stream/`,
--- `/control/`…), el mDNS i el sensor els porta el nucli, i aquesta app és qui decideix **amb quin nom, amb quina clau i cap a
--- quina xarxa**. Un JPEG de cent kilobytes no passa per aquest fitxer ni un sol cop (docs/47, docs/75).
+-- **The big work is not here**: the web server, the key, the seven paths inside (`/take_picture/`, `/status/`, `/stream/`,
+-- `/control/`…), the mDNS and the sensor are carried by the kernel, and this app is the one that decides **with which name, with which key and towards
+-- which network**. A JPEG of a hundred kilobytes does not go through this file even once (docs/47, docs/75).
 --
--- **Sense pàgina i sense sessió `state`, i és una decisió** (docs/45 § 5 bis): aquesta placa no té vidre, o sigui que no hi ha
--- cap control, cap pestanya ni cap lloc on una persona hagi deixat el cercle. El que **sí** que ha de sobreviure a un reinici és
--- la clau, i per això viu a `fs.data` i no a `state` (docs/30, docs/70).
+-- **No page and no `state` session, and it is a decision** (docs/45 § 5 bis): this board has no glass, so there is
+-- no control, no tab and no place where a person could have left the ring. What **does** have to survive a reboot is
+-- the key, and that is why it lives in `fs.data` and not in `state` (docs/30, docs/70).
 --
---   run camera_on_demand          la càmera, amb la clau que ja té (o una de nova el primer cop)
---   la URL i la clau surten pel consola a l'arrencar
+--   run camera_on_demand          the camera, with the key it already has (or a new one the first time)
+--   the URL and the key come out on the console at start
 local function say(text) console.print('camera: ' .. tostring(text)) end
 
 local function why_of(reason)
@@ -23,9 +23,9 @@ local function why_of(reason)
   return tostring(reason)
 end
 
--- **El codi és el que diu què ha passat** (0.1.3): les promeses de xarxa arriben amb un `message` que sempre és el mateix
--- («the network did not come up»), i el que distingeix una clau dolenta d'un termini esgotat és el `code` (`E_NONET`,
--- `E_TIMEOUT`). El que es llegeix al consola és el codi, amb el missatge al costat (docs/30, docs/50).
+-- **The code is what says what has happened** (0.1.3): the network promises arrive with a `message` that is always the same
+-- («the network did not come up»), and what distinguishes a bad key from a timeout is the `code` (`E_NONET`,
+-- `E_TIMEOUT`). What is read on the console is the code, with the message beside it (docs/30, docs/50).
 local function code_of(reason)
   if type(reason) == 'table' then
     if reason.code ~= nil and reason.message ~= nil then return reason.code .. ' (' .. reason.message .. ')' end
@@ -34,8 +34,8 @@ local function code_of(reason)
   return tostring(reason)
 end
 
--- **Una placa sense càmera ho diu i s'ha acabat**: no hi ha res a publicar, i el `needs` del manifest ja la refusa abans
--- d'arribar aquí en una placa que no la té (docs/30, docs/47).
+-- **A board with no camera says so and that is that**: there is nothing to publish, and the `needs` of the manifest already refuses it before
+-- arriving here on a board that does not have it (docs/30, docs/47).
 if sys.caps().camera ~= true or camera == nil then
   say('this board has no camera')
   return
@@ -45,32 +45,32 @@ if web == nil or mdns == nil then
   return
 end
 
--- **El nom és el de la placa i no s'inventa**: `sys.name()` és el mateix que fa servir el teclat de Bluetooth (`lunokOS-A1B2`,
--- dels dos darrers bytes de l'eFuse), i per això aquesta placa i el seu teclat es diuen igual encara que aquesta no en tingui
+-- **The name is the board's and is not invented**: `sys.name()` is the same one the Bluetooth keyboard uses (`lunokOS-A1B2`,
+-- from the last two bytes of the eFuse), and that is why this board and its keyboard are called the same even if this one has none
 -- (docs/47).
 local the_name = sys.name()
 
--- **La clau**: trenta-dos bytes del generador del xip en base64url —quaranta-tres caràcters—, desada a `fs.data` perquè la URL
--- que una altra placa ha apuntat segueixi servint després d'un reinici (docs/47, docs/70).
+-- **The key**: thirty-two bytes from the chip's generator in base64url —forty-three characters—, kept in `fs.data` so that the URL
+-- another board has noted down keeps working after a reboot (docs/47, docs/70).
 local kKeyFile = 'key'
 local kKeyBytes = 32
 
 local function the_key()
-  -- El terreny de l'app s'ha de fer abans d'escriure-hi: una placa que arrenca de nou no té el directori (docs/70).
+  -- The ground of the app has to be made before writing into it: a board that starts anew has no directory (docs/70).
   local ground = fs.data()
   if ground ~= nil then pcall(fs.mkdir, ground) end
   local path = fs.data(kKeyFile)
   local kept = fs.read(path)
   if type(kept) == 'string' then
-    -- El fitxer pot acabar amb un salt de línia de quan una persona el va escriure a mà; el que compta són els caràcters.
+    -- The file may end with a line break from when a person wrote it by hand; what counts is the characters.
     kept = kept:gsub('%s+$', '')
     if #kept >= 40 then return kept end
   end
   local fresh = crypto.b64(crypto.random(kKeyBytes), { url = true, pad = false })
-  -- **`fs.write` torna el nombre de bytes i no `true`** (1.2.0, i era el forat pel qual la clau no es quedava): comparar-ho
-  -- amb `true` era dir «no s'ha pogut desar» amb els quaranta-tres caràcters ja al disc, que és el que va veure l'amo a
-  -- l'emulador. La comprovació és la mateixa que la del client de la càmera (`cameras`, docs/47), i no una segona manera de
-  -- dir el mateix (docs/30, docs/70).
+  -- **`fs.write` returns the number of bytes and not `true`** (1.2.0, and it was the hole through which the key was not kept): comparing it
+  -- with `true` was saying «it could not be kept» with the forty-three characters already on the disk, which is what the owner saw
+  -- in the emulator. The check is the same as the one of the camera client (`cameras`, docs/47), and not a second way of
+  -- saying the same thing (docs/30, docs/70).
   local written, why = fs.write(path, fresh)
   if type(written) ~= 'number' or written <= 0 then
     say('the key could not be kept: ' .. why_of(why) .. ' (it will be a new one next time)')
@@ -80,21 +80,21 @@ local function the_key()
   return fresh
 end
 
--- **El port 443**, que és el del HTTPS: el certificat és de la placa —autosignat i fet al primer arrencada— i la seva petjada
--- surt aquí perquè una persona la pugui comparar la primera vegada (docs/47).
+-- **Port 443**, which is the HTTPS one: the certificate is the board's —self-signed and made at the first start— and its fingerprint
+-- comes out here so that a person can compare it the first time (docs/47).
 local kPort = 443
--- **El servei amb què s'anuncia**: el mateix nom que es diu a la xarxa i el que una altra placa busca per catalogar-la. La
--- clau **no hi és i no hi serà** (docs/47).
+-- **The service it announces itself with**: the same name that is said on the network and the one another board looks for to catalogue it. The
+-- key **is not in it and will not be** (docs/47).
 local kService = '_lunokcam'
 
 local key = the_key()
 
--- **La xarxa**: la que la placa ja té desada (la de la provisió o la que l'app `wifi` va apuntar). Si no puja, es torna a
--- provar amb espera creixent, perquè una càmera endollada en un racó ha d'acabar dient on és ella sola (docs/47).
+-- **The network**: the one the board already has kept (the one of the provisioning or the one the `wifi` app noted down). If it does not come up, it is tried
+-- again with a growing wait, because a camera plugged in a corner has to end up saying where it is by itself (docs/47).
 local function connect()
-  -- **La clau de la wifi del panell** (1.0.19): els botons de la barra són tallafocs i una app sense administrador només
-  -- pregunta; aquesta en demana l'administrador perquè **una càmera endollada en un racó no té ningú que li obri la porta**, i
-  -- el que fa és obrir-la ella i dir-ho pel consola (docs/30, docs/40, docs/47).
+  -- **The wifi key of the panel** (1.0.19): the buttons of the bar are fuses and an app with no administrator only
+  -- asks; this one asks the administrator for it because **a camera plugged in a corner has nobody to open the door for it**, and
+  -- what it does is open it itself and say so on the console (docs/30, docs/40, docs/47).
   if cfg.wifi() ~= true then
     local ok, why = cfg.wifi(true)
     if ok ~= true then
@@ -104,19 +104,19 @@ local function connect()
     say('the wifi key was off and it is on now')
   end
   local wait = 5000
-  -- **Una placa sense cap xarxa desada ho diu abans de gastar dos minuts i mig** (0.1.3): la volta per la llista d'una placa que
-  -- no en té cap no pot acabar bé, i el que necessita la persona és la comanda, no cinc intents. És el cas d'una placa a la qual
-  -- s'ha esborrat la memòria en gravar-la (docs/47, docs/50).
+  -- **A board with no network stored says so before spending two and a half minutes** (0.1.3): the walk over the list of a board that
+  -- has none cannot end well, and what the person needs is the command, not five attempts. It is the case of a board whose memory
+  -- has been erased when flashing it (docs/47, docs/50).
   if net.provisioned() ~= true then
     say('this board has no network stored: give it one with `wifi add <name> <key>` (or the wifi app) and it will come up by itself')
   end
   for attempt = 1, 5 do
     if net.status() ~= 'up' then
-      -- **`connect_stored` torna una promesa i s'ha d'esperar** (0.1.3, i és el que deixava aquesta placa sense xarxa): aquí hi
-      -- havia `local ok, why = net.connect_stored(wait)`, que no espera res —`ok` era la promesa i no el resultat, o sigui que la
-      -- comparació amb `true` sempre fallava i el motiu sempre era `nil`—, i a sobre deixava una promesa penjada al lloc de la
-      -- xarxa de l'app, que és un sol lloc (docs/30 §promeses). Amb `await` dins del `pcall`, com a `cameras`: un error arriba com
-      -- a llançament i la segona resposta és el motiu de debò (`E_NONET`, `E_TIMEOUT`, `E_UNSUPPORTED`…) (docs/30, docs/50).
+      -- **`connect_stored` returns a promise and it has to be waited for** (0.1.3, and it is what left this board with no network): here there
+      -- was `local ok, why = net.connect_stored(wait)`, which waits for nothing —`ok` was the promise and not the result, so the
+      -- comparison with `true` always failed and the reason was always `nil`—, and on top of that it left a promise hanging in the slot of the
+      -- network of the app, which is a single slot (docs/30 §promeses). With `await` inside the `pcall`, as in `cameras`: an error arrives as
+      -- a throw and the second answer is the real reason (`E_NONET`, `E_TIMEOUT`, `E_UNSUPPORTED`…) (docs/30, docs/50).
       local ok, why = pcall(function() return net.connect_stored(wait):await() end)
       if ok ~= true then
         say('the network did not come up (' .. tostring(attempt) .. '): ' .. code_of(why))
@@ -135,14 +135,14 @@ if not connect() then
   return
 end
 
--- **El servidor, després de la xarxa i no abans** (1.1.3): el certificat es fa al primer arrencada i porta **l'adreça de la
--- placa** a la llista de noms; si el servidor arrenca abans que la wifi estigui dreta, el certificat es fa sense adreça i
--- `https://192.168.x.y/` queda com un desajust de nom per sempre més. A més, una 443 que escolta sense xarxa no serveix a ningú.
--- I on es desa la clau: si una persona fa `/rotate_key/`, el nucli ha d'escriure la clau nova al mateix fitxer d'on aquesta app
--- la llegeix, o el reinici següent tornaria la vella (docs/47).
--- **El sensor, obert d'hora i abans que res** (1.1.6, docs/47): el driver li demana a la RAM interna un coixí de DMA contigu, i
--- el TLS d'una visita el deixa el heap a trossos. Obrir-lo aquí, amb el heap sencer, és el que fa el fabricant a la seva pròpia
--- firmware (obre la càmera abans de la wifi). Si falla es diu i es segueix: el servei respon `/status/` i ho tornarà a provar.
+-- **The server, after the network and not before** (1.1.3): the certificate is made at the first start and carries **the address of the
+-- board** in the list of names; if the server starts before the wifi is up, the certificate is made with no address and
+-- `https://192.168.x.y/` stays as a name mismatch for ever. On top of that, a 443 listening with no network serves nobody.
+-- And where the key is kept: if a person does `/rotate_key/`, the kernel has to write the new key into the same file this app
+-- reads it from, or the next reboot would bring the old one back (docs/47).
+-- **The sensor, opened early and before anything** (1.1.6, docs/47): the driver asks the internal RAM for a contiguous DMA buffer, and
+-- the TLS of a visit leaves the heap in pieces. Opening it here, with the heap whole, is what the manufacturer does in his own
+-- firmware (it opens the camera before the wifi). If it fails it is said and it goes on: the service answers `/status/` and will try it again.
 local opened, why_not = camera.begin({})
 if opened then
   say('the sensor is open at ' .. tostring(camera.status().size) .. ', quality ' .. tostring(camera.status().quality))
@@ -158,9 +158,9 @@ end
 
 local address = net.ip() or '?'
 mdns.start(the_name)
--- **I la petjada del certificat, que és el que deixa fixar-lo** (1.1.7, docs/47): el que viatja en un TXT ho llegeix tota la
--- xarxa, i una petjada és pública —el que no hi pot anar mai és la clau—. Amb això, una altra placa que trobi aquesta càmera pot
--- comparar el certificat que li donen amb el que aquesta diu que és, i fixar-lo, en lloc de saltar-se'n la comprovació.
+-- **And the fingerprint of the certificate, which is what makes it possible to pin it** (1.1.7, docs/47): what travels in a TXT is read by the whole
+-- network, and a fingerprint is public —what can never go in it is the key—. With this, another board that finds this camera can
+-- compare the certificate it is given with the one this one says it is, and pin it, instead of skipping the check.
 mdns.service(kService, '_tcp', kPort, {
   kind = 'camera',
   name = the_name,
@@ -172,8 +172,8 @@ mdns.service(kService, '_tcp', kPort, {
   cert = server.fingerprint or '',
 })
 
--- **La clau i la URL, pel consola** (l'amo: *«Al iniciar l'app s'ha de mostrar la key que s'ha d'usar a la url»*): aquesta placa
--- no té cap pantalla i el consola és l'única manera de llegir-les (docs/47).
+-- **The key and the URL, on the console** (the owner: *«When the app starts it has to show the key that has to be used in the url»*): this board
+-- has no screen and the console is the only way to read them (docs/47).
 say('name   ' .. the_name .. '.local')
 say('ip     ' .. tostring(address))
 say('key    ' .. key)
@@ -182,16 +182,16 @@ if server.fingerprint ~= nil and server.fingerprint ~= '' then say('cert   ' .. 
 say('the camera sleeps after ' .. tostring(camera.status().idle_ms // 1000) ..
     ' s without being asked (change it with `cfg camera idle [0|30|60|120|300]`, 0 is never)')
 
--- **El final, quan l'app se'n va**: el servidor, l'anunci i el sensor. Una placa que marxa amb la càmera encesa és una cel·la de
--- 270 mAh buidant-se en un calaix (docs/47, docs/75).
+-- **The end, when the app goes away**: the server, the announcement and the sensor. A board that leaves with the camera on is a 270 mAh
+-- cell emptying itself in a drawer (docs/47, docs/75).
 function on_close()
   web.stop()
   mdns.stop()
   camera.sleep()
 end
 
--- **El bucle**: el torn de l'app és qui contesta les rutes que l'app mateixa hagi pres (`web.route`), i el sensor s'adorm sol
--- quan fa estona que no el demana ningú. Cent mil·lisegons és prou fi per a una pàgina i no costa res a la cel·la (docs/47).
+-- **The loop**: the turn of the app is what answers the routes the app itself has taken (`web.route`), and the sensor falls asleep by itself
+-- when nobody has asked for it for a while. A hundred milliseconds is fine enough for a page and costs the cell nothing (docs/47).
 while true do
   web.poll()
   sys.delay(100):await()

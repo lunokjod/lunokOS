@@ -1,18 +1,18 @@
-// **L'entrada del sistema** (0.190.90, i l'única des de la 0.190.176): `app_main`, que és el punt on la IDF deixa començar una aplicació.
+// **The entry of the system** (0.190.90, and the only one since 0.190.176): `app_main`, which is the point where the IDF lets an application start.
 //
-// El cos és el de l'antic `setup()`/`loop()` del camí d'Arduino i no una còpia amb idees pròpies: el corrent de la placa abans que res, la
-// PAL (consola i cua) i el nucli, i després el torn del nucli per sempre. **Aquest fitxer és de totes les bandes de placa i no d'una**
+// The body is the one of the old `setup()`/`loop()` of the Arduino path and not a copy with ideas of its own: the board's current first, the
+// PAL (console and queue) and the kernel, and then the kernel's turn forever. **This file belongs to every board band and not to one**
 // (docs/50).
 //
-// **I el torn ja no és aquesta tasca** (0.192.96, l'amo: *«Fes-ho, passa-ho a psram fent una tasca nova al app_main. i Fes que l'app_main
-// tingui la mínima ram necessaria»*): aquí es crea la tasca del nucli, el nucli arrenca i gira allà, i aquesta funció **torna**. Quan
-// `app_main` torna, `main_task` fa `vTaskDelete(NULL)` i els seus kilobytes tornen al heap intern: el que queda aquí a baix només ha de
-// cobrir el corrent, la PAL i el naixement de la tasca, i per això `CONFIG_ESP_MAIN_TASK_STACK_SIZE` baixa al valor de sèrie de la IDF
-// (3 584 B, docs/50, docs/75). La pila d'aquesta tasca **no pot anar a la PSRAM** —el perquè és a `kTurnStack`— i el que sí que cal és que
-// es demani **abans que res**, i això també és a `kTurnStack`.
+// **And the turn is no longer this task** (0.192.96, the owner: *«Do it, move it to psram with a new task in app_main. and make app_main
+// have the minimum ram needed»*): here the kernel's task is created, the kernel boots and turns there, and this function **returns**. When
+// `app_main` returns, `main_task` does `vTaskDelete(NULL)` and its kilobytes go back to the internal heap: what is left down here only has
+// to cover the current, the PAL and the birth of the task, and that is why `CONFIG_ESP_MAIN_TASK_STACK_SIZE` goes down to the IDF's default value
+// (3 584 B, docs/50, docs/75). The stack of this task **cannot go to the PSRAM** —the why is in `kTurnStack`— and what is needed is that it
+// be asked for **before anything else**, and that is also in `kTurnStack`.
 //
-// **`ESP_PLATFORM` i no una altra cosa**: aquest fitxer no ha d'entrar als builds natius —l'emulador i les proves tenen el seu
-// `main` a `lib/hal_emulator/` i no tenen FreeRTOS—, i el que ho diu és la plataforma de la IDF (docs/50, docs/85).
+// **`ESP_PLATFORM` and nothing else**: this file must not enter the native builds —the emulator and the tests have their
+// `main` in `lib/hal_emulator/` and have no FreeRTOS—, and what says so is the IDF platform (docs/50, docs/85).
 #if defined(ESP_PLATFORM)
 
 #include <stdio.h>
@@ -28,10 +28,10 @@
 #include "kernel/kernel.h"
 #include "pal/pal.h"
 
-// **I les peces de la IDF que el nostre codi inclou** (0.190.90): una llibreria de PlatformIO no és un component d'IDF, o sigui que el
-// seu cercador de dependències no sap que fem servir el LittleFS, el USB-Serial-JTAG o el rellotge del xip; citar-los aquí és el que els
-// fa entrar al build i el que posa les seves capçaleres a l'abast de `lib/` (docs/50, docs/80). **L'ADC vell no hi és a propòsit**: la
-// seva capçalera crida sola que està obsoleta i el component entra igualment per `battery.cpp`, que és qui el fa servir (docs/50).
+// **And the IDF pieces that our code includes** (0.190.90): a PlatformIO library is not an IDF component, so its
+// dependency finder does not know that we use LittleFS, USB-Serial-JTAG or the chip's clock; citing them here is what makes them
+// enter the build and what puts their headers within reach of `lib/` (docs/50, docs/80). **The old ADC is not there on purpose**: its
+// header itself shouts that it is deprecated and the component enters anyway through `battery.cpp`, which is the one that uses it (docs/50).
 #include <driver/uart.h>
 #include <driver/usb_serial_jtag.h>
 #include <esp_littlefs.h>
@@ -42,42 +42,42 @@
 
 namespace {
 
-// **La pila del torn és a la RAM del xip, i no per gust** (0.192.97, 0.192.96 ho va provar a la PSRAM i la placa ho va dir a la primera
-// arrencada): `spi_flash_disable_interrupts_caches_and_other_cpu` **afirma** que el punter de pila del corrent és a la DRAM
-// (`cache_utils.c:154`, `esp_task_stack_is_sane_cache_disabled`), perquè escriure o esborrar la flaix apaga la cau i una pila a la PSRAM
-// seria una pàgina que no es pot llegir enmig de l'operació. **I el torn és exactament la tasca que toca la flaix**: les sessions, `/cfg`,
-// els fitxers de les apps, una captura. Amb la pila a la PSRAM el que surt és:
+// **The stack of the turn is in the chip's RAM, and not for pleasure** (0.192.97, 0.192.96 tried it in the PSRAM and the board said so at the first
+// boot): `spi_flash_disable_interrupts_caches_and_other_cpu` **asserts** that the stack pointer of the current is in the DRAM
+// (`cache_utils.c:154`, `esp_task_stack_is_sane_cache_disabled`), because writing or erasing the flash turns the cache off and a stack in the PSRAM
+// would be a page that cannot be read in the middle of the operation. **And the turn is exactly the task that touches the flash**: the sessions, `/cfg`,
+// the apps' files, a capture. With the stack in the PSRAM what comes out is:
 //
 //     assert failed: spi_flash_disable_interrupts_caches_and_other_cpu cache_utils.c:154 (esp_task_stack_is_sane_cache_disabled())
 //
-// **I `xTaskCreate` no pot donar-li la PSRAM ni que es volgués**: a la IDF 5.1 el `pvPortMalloc` de FreeRTOS és
-// `heap_caps_malloc(size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)` (`freertos/heap_idf.c:71`), o sigui que la pila de **qualsevol** tasca
-// que no es creï amb la porta de les capacitats surt de la RAM del xip, sempre.
+// **And `xTaskCreate` cannot give it the PSRAM even if it wanted to**: in IDF 5.1 FreeRTOS's `pvPortMalloc` is
+// `heap_caps_malloc(size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)` (`freertos/heap_idf.c:71`), so the stack of **any** task
+// that is not created through the capabilities door comes from the chip's RAM, always.
 //
-// **El que sí que compta és QUAN es demana aquests setze kilobytes** (0.192.98). La tasca de la IDF els demanava a l'arrencada del
-// sistema, amb el munt encara sencer; la 0.192.96 els va passar a demanar-los al final d'`app_main`, i el que fa un `malloc` de setze
-// kilobytes en un munt ja poblat és **partir pel mig el forat més gran que hi havia**. El resultat no és que hi hagi menys memòria: és
-// que el **forat més gran** baixa, i la ràdio necessita un de sol de trenta kilobytes i escalars per encendre's. A la placa es va veure
-// així —`free heap 79.3 KB` i `largest block 31.0 KB`, i `wifi connect` contestant `ESP_ERR_NO_MEM; 53623 B free, largest 26612 B`—,
-// amb la ràdio havent funcionat abans del canvi. Per això la tasca es crea **aquí dalt, abans de la PAL i abans de qualsevol altra cosa
-// d'aquest fitxer**, que és exactament el punt on la IDF la creava (docs/50, docs/75).
+// **What does count is WHEN those sixteen kilobytes are asked for** (0.192.98). The IDF task asked for them at the boot of the
+// system, with the heap still whole; 0.192.96 moved them to be asked for at the end of `app_main`, and what a `malloc` of sixteen
+// kilobytes in an already populated heap does is **split in half the biggest hole there was**. The result is not that there is less memory: it is
+// that the **biggest hole** goes down, and the radio needs a single one of thirty kilobytes and scalar to turn on. On the board it was seen
+// like this —`free heap 79.3 KB` and `largest block 31.0 KB`, and `wifi connect` answering `ESP_ERR_NO_MEM; 53623 B free, largest 26612 B`—,
+// with the radio having worked before the change. That is why the task is created **up here, before the PAL and before anything else
+// of this file**, which is exactly the point where the IDF created it (docs/50, docs/75).
 const uint32_t kTurnStack = 16 * 1024;
-// **La prioritat i el nucli del torn són els que tenia la tasca de la IDF** (`ESP_TASK_MAIN_PRIO` = 1 i `CONFIG_ESP_MAIN_TASK_AFFINITY` =
-// CPU0): el torn és el que ha de deixar pas a tot —el vidre, les tecles, la ràdio— i no a l'inrevés (docs/30, docs/50).
+// **The priority and the core of the turn are the ones the IDF task had** (`ESP_TASK_MAIN_PRIO` = 1 and `CONFIG_ESP_MAIN_TASK_AFFINITY` =
+// CPU0): the turn is what has to give way to everything —the glass, the keys, the radio— and not the other way round (docs/30, docs/50).
 const uint8_t kTurnPriority = 1;
 const BaseType_t kTurnCore = 0;
 
-// **Una marca que no es pot perdre** (0.200.69): the ROM's own door and a wait for the wire, because a line written and left in
+// **A mark that cannot be lost** (0.200.69): the ROM's own door and a wait for the wire, because a line written and left in
 // the FIFO when `pal::init` installs the console driver half a line later is a line that never arrives — measured on the board
 // with the 0.200.69: `the board is taking me` and then the console's own line, with the rest gone (docs/50).
 void say(const char* text) {
   esp_rom_printf("%s", text);
-  // Cinc mil·lisegons són cinquanta-set bytes a 115 200: més que la línia sencera, FIFO i registre de desplaçament inclosos.
+  // Five milliseconds are fifty-seven bytes at 115 200: more than the whole line, FIFO and shift register included.
   vTaskDelay(pdMS_TO_TICKS(5));
 }
 
-// **El marge de la tasca d'aquí**, dit abans de marxar: the water mark of the stack that is about to be given back, o sigui el número amb
-// què es decideix si els 3 584 B de `CONFIG_ESP_MAIN_TASK_STACK_SIZE` són els que calen o si encara en sobren (docs/50, docs/75).
+// **The margin of the task from here**, said before leaving: the water mark of the stack that is about to be given back, that is the number with
+// which it is decided whether the 3 584 B of `CONFIG_ESP_MAIN_TASK_STACK_SIZE` are the ones needed or whether some are still left over (docs/50, docs/75).
 void say_the_stack_of_this_task() {
   const UBaseType_t words = uxTaskGetStackHighWaterMark(nullptr);
   esp_rom_printf("the boot needed %u B of the main task's stack, of %u\r\n",
@@ -85,11 +85,11 @@ void say_the_stack_of_this_task() {
            static_cast<unsigned>(CONFIG_ESP_MAIN_TASK_STACK_SIZE));
 }
 
-// **El nucli, i per sempre el seu torn**: el que abans hi havia al cos d'`app_main` després de la PAL (docs/30, docs/50). **Espera una
-// senyal abans de fer res**: aquesta tasca neix abans que la consola existeixi —és el preu de demanar la seva pila amb el munt encara
-// sencer— i sense la senyal un tic del rellotge entre la creació i `pal::init` el deixaria cridant `kernel::boot` sobre una PAL que encara
-// no hi és. La senyal arriba per paràmetre i no per una variable compartida, que és el que fa que no hi hagi cap moment en què algú l'hagi
-// de llegir mentre l'altre l'esborra (docs/50).
+// **The kernel, and its turn forever**: what there was before in the body of `app_main` after the PAL (docs/30, docs/50). **It waits for a
+// signal before doing anything**: this task is born before the console exists —that is the price of asking for its stack with the heap still
+// whole— and without the signal a clock tick between the creation and `pal::init` would leave it calling `kernel::boot` on a PAL that is not
+// there yet. The signal arrives by parameter and not through a shared variable, which is what makes sure there is no moment in which someone has
+// to read it while the other erases it (docs/50).
 void the_turn(void* gate) {
   const SemaphoreHandle_t the_pal_is_up = static_cast<SemaphoreHandle_t>(gate);
   xSemaphoreTake(the_pal_is_up, portMAX_DELAY);
@@ -103,23 +103,23 @@ void the_turn(void* gate) {
 }  // namespace
 
 extern "C" void app_main() {
-  // **Tres marques pel registre de la IDF, i no per al del sistema** (0.190.90): el primer flaix d'aquest entorn es va quedar mut després de
-  // l'`entry` del bootloader i no hi havia manera de saber si el que hi havia era un penjament, un xoc o una consola mal posada. Aquestes
-  // tres línies van pel mateix port que el bootloader i diuen on és la placa en cada moment: abans del corrent, després del corrent i
-  // després de la PAL. Quan `pal::init` falla es diu i no es fa un bucle mut, que és el pitjor que pot fer una placa (docs/50, docs/85).
-  // **Les marques van per la porta de la ROM i no pel registre de la IDF** (0.200.69): the Paper keeps the IDF at WARN so
+  // **Three markers for the IDF's log, and not for the system's** (0.190.90): the first flash of this environment went mute after
+  // the bootloader's `entry` and there was no way to know whether what there was was a hang, a crash or a badly placed console. These
+  // three lines go through the same port as the bootloader and say where the board is at every moment: before the current, after the current and
+  // after the PAL. When `pal::init` fails it is said and no mute loop is made, which is the worst a board can do (docs/50, docs/85).
+  // **The markers go through the ROM's door and not through the IDF's log** (0.200.69): the Paper keeps the IDF at WARN so
   // that its own lines do not fall into the log a person reads (`CONFIG_LOG_DEFAULT_LEVEL_WARN`, docs/50), and with
   // `ESP_LOGI` these three markers —the ones that say where a board that went mute got to— were dropped on exactly the
-  // band that had a mute boot. **I `esp_rom_printf` i no `printf`**, perquè aquestes línies surten abans que la consola
-  // existeixi: escrit amb `stdout`, el que `uart_driver_install` fa mitja línia més enllà se'n va amb el búfer i la marca
-  // arriba tallada («the board is taking me»), que és exactament el que aquestes tres línies han de no fer (vist a la
-  // placa amb la 0.200.69, docs/50).
+  // band that had a mute boot. **And `esp_rom_printf` and not `printf`**, because these lines come out before the console
+  // exists: written with `stdout`, what `uart_driver_install` does half a line later goes away with the buffer and the marker
+  // arrives cut («the board is taking me»), which is exactly what these three lines must not do (seen on the
+  // board with 0.200.69, docs/50).
   say("the board is taking its power\r\n");
   hal::platform().hold_the_power();
   say("the kernel, in a task of its own\r\n");
-  // **El torn, i aquesta és la primera cosa que demana memòria** (0.192.98): la seva pila és a la DRAM perquè la flaix ho exigeix (vegeu
-  // `kTurnStack`), i el que sí que es tria és **quan**: aquí, amb el munt tal com el va deixar la IDF, i no al final d'`app_main`, on
-  // setze kilobytes parteixen pel mig el forat que la ràdio necessita sencer (docs/50, docs/75). La tasca neix aturada a `gate`.
+  // **The turn, and this is the first thing that asks for memory** (0.192.98): its stack is in the DRAM because the flash demands it (see
+  // `kTurnStack`), and what is chosen is **when**: here, with the heap as the IDF left it, and not at the end of `app_main`, where
+  // sixteen kilobytes split in half the hole the radio needs whole (docs/50, docs/75). The task is born stopped at `gate`.
   const SemaphoreHandle_t gate = xSemaphoreCreateBinary();
   const bool born = gate != nullptr && xTaskCreatePinnedToCore(&the_turn, "lunok_turn", kTurnStack, static_cast<void*>(gate),
                                                               kTurnPriority, nullptr, kTurnCore) == pdPASS;
@@ -136,14 +136,14 @@ extern "C" void app_main() {
   }
   say_the_stack_of_this_task();
   if (!born) {
-    // **No hi ha tasca i el nucli es queda aquí**: no es crida `the_turn` amb una senyal que ja no existeix (docs/50).
+    // **There is no task and the kernel stays here**: `the_turn` is not called with a signal that no longer exists (docs/50).
     kernel::boot(hal::platform());
     for (;;) {
       kernel::poll();
     }
   }
-  // **I el nucli pot començar, i aquesta tasca s'acaba aquí**: `main_task` fa `vTaskDelete(NULL)` i els seus kilobytes tornen al heap
-  // intern (docs/50, docs/75). La senyal és l'última cosa que aquesta tasca fa, i des d'aquí ja no hi ha res que la torni a mirar.
+  // **And the kernel can start, and this task ends here**: `main_task` does `vTaskDelete(NULL)` and its kilobytes go back to the heap
+  // internal (docs/50, docs/75). The signal is the last thing this task does, and from here there is nothing that looks at it again.
   xSemaphoreGive(gate);
 }
 

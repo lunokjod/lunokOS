@@ -1,33 +1,33 @@
--- marks: **les anotacions d'una pàgina de llibre** (1.1.48, docs/46 C17) —triar un tros amb dues pitjades llargues, subratllar-lo,
--- escriure-hi una nota, i la llista del que el llibre té marcat—.
+-- marks: **the marks of a page of a book** (1.1.48, docs/46 C17) —choosing a piece with two long presses, underlining it,
+-- writing a note in it, and the list of what the book has marked—.
 --
--- **Aquest fitxer és una part de l'app i no una altra app**: the reader gives it the page that is up, the corner it paints in and
--- the two levels of ink, i el que torna és un tros de bytes que la pàgina sap pintar (`epub.mark`) i un fitxer per llibre
--- (`notes`). Res d'aquí toca el llibre ni la posició de lectura: un subratllat no és on ets (docs/46, C17).
+-- **This file is a part of the app and not another app**: the reader gives it the page that is up, the corner it paints in and
+-- the two levels of ink, and what it returns is a piece of bytes that the page knows how to paint (`epub.mark`) and a file per
+-- book (`notes`). Nothing here touches the book nor the reading position: an underline is not where you are (docs/46, C17).
 --
--- **Per què és un fitxer a part**: `reader.lua` va arribar al sostre de 98 304 B d'un fitxer d'app (docs/30, docs/46 D6), i el que
--- s'ha partit és el que es pot dir en una frase: les anotacions tenen el seu estat, el seu dibuix i les seves targetes, i el
--- lector només els demana tres coses —què hi ha sota el dit, què s'ha de fer i quines ratlles s'han de pintar— (docs/46, D6).
+-- **Why it is a file of its own**: `reader.lua` reached the ceiling of 98 304 B of an app file (docs/30, docs/46 D6), and what
+-- has been split is what can be said in one sentence: the marks have their state, their drawing and their cards, and the
+-- reader only asks them for three things —what is under the finger, what has to be done and which lines have to be painted— (docs/46, D6).
 --
--- **La tria és de dues pitjades llargues i no d'una fregada** (docs/46, C3): la fregada ja és passar pàgina i un gest no es pot
--- gastar dues vegades; la primera pitjada llarga obre el tros amb la paraula que hi ha sota el dit i la segona el tanca, i aleshores
--- surt la targeta del que se'n pot fer. **El peu diu com s'acaba** mentre es tria, perquè una pitjada que sembla no fer res és pitjor
--- que una que ho diu.
+-- **The picking is of two long presses and not of a swipe** (docs/46, C3): the swipe is already turning the page and a gesture
+-- cannot be spent twice; the first long press opens the piece with the word under the finger and the second closes it, and then
+-- the card of what can be done comes out. **The foot says how it ends** while it is picked, because a press that seems to do
+-- nothing is worse than one that says it.
 
 local notes = require('notes')
 
 local M = {}
 
-local ctx = nil        -- el que el lector deixa fer servir: la pàgina, el dibuix i les dues tintes
-local marks = {}       -- les anotacions del llibre obert
-local pick = nil       -- { chapter =, from =, to = } mentre es tria
-local card = nil       -- la targeta de les accions, mentre és al vidre
-local wanted = nil     -- el que la targeta ha demanat, fet al torn
-local note_card = nil  -- la targeta que escriu una nota
-local note_box = nil   -- la seva caixa
+local ctx = nil        -- what the reader lets it use: the page, the drawing and the two inks
+local marks = {}       -- the marks of the open book
+local pick = nil       -- { chapter =, from =, to = } while it is picked
+local card = nil       -- the card of the actions, while it is on the glass
+local wanted = nil     -- what the card has asked, done in the turn
+local note_card = nil  -- the card that writes a note
+local note_box = nil   -- its box
 
--- **El que el lector ha de donar**: six questions and one door. A table and not a global perquè el mòdul es pot provar sol i el
--- lector no ha de saber on viu res d'això (docs/46, D6).
+-- **What the reader has to give**: six questions and one door. A table and not a global because the module can be tested alone and
+-- the reader does not have to know where any of this lives (docs/46, D6).
 function M.connect(what)
   ctx = what
   return M
@@ -43,11 +43,11 @@ function M.forget()
   marks, pick = {}, nil
 end
 
--- **Si s'està triant**: el peu ho diu amb aquesta pregunta i no amb una còpia del seu estat (docs/30).
+-- **Whether something is being picked**: the foot says it with this question and not with a copy of its state (docs/30).
 function M.picking() return pick ~= nil end
 
--- **Les ratlles del que està desat i del que s'està triant**, a la pàgina que hi ha composta: `epub.mark` camina els ítems de la
--- pàgina i pinta sota les paraules del tros, o sigui que aquest fitxer no ha de saber on cau res (docs/46, A3).
+-- **The lines of what is saved and of what is being picked**, on the page that is composed: `epub.mark` walks the items of the
+-- page and paints under the words of the piece, so this file does not have to know where anything falls (docs/46, A3).
 function M.paint()
   if ctx == nil then return end
   local page = ctx.page()
@@ -71,7 +71,7 @@ local function release_card()
 end
 
 local function a_card(items, on_what)
-  -- **La targeta és tan alta com les seues portes** (11/12, trobat al vidre): a hundred and seventy pixels were two rows, so the
+  -- **The card is as tall as its doors** (11/12, found on the glass): a hundred and seventy pixels were two rows, so the
   -- three doors of a selection came out in two columns with `Highl…` cut. The row is the system's own arithmetic —a line of the
   -- face plus twenty, never under fifty-two, which is what a fingertip needs— and the card keeps sixteen pixels of paper above
   -- the rows and below them (docs/90).
@@ -87,14 +87,14 @@ local function a_card(items, on_what)
   return one
 end
 
--- **La targeta del que es pot fer amb el tros triat**: les tres portes del lector del paper. Un subratllat i una nota són el mateix
--- tros de bytes i el que els separa és si porta paraules escrites (docs/46, C17).
+-- **The card of what can be done with the picked piece**: the three doors of the reader of the paper. An underline and a note are the
+-- same piece of bytes and what separates them is whether it carries written words (docs/46, C17).
 local function open_the_card()
   if card ~= nil or pick == nil then return end
 
   local one = a_card({ 'Highlight', 'Note', 'Cancel' }, function(which) wanted = which end)
   if one == nil then return end
-  -- **I el dit de fora la tanca el sistema i aquesta pàgina ho ha de saber** (docs/30): a card the page still holds after it is
+  -- **And a finger outside closes it and this page has to know it** (docs/30): a card the page still holds after it is
   -- gone is a card that cannot be opened again.
   one.on_cancel = function()
     card = nil
@@ -107,8 +107,8 @@ local function open_the_card()
   ui.present()
 end
 
--- **La porta de la nota**: una caixa sobre el paper i la banda del teclat del sistema. El text del tros ja hi és —`epub.text_of`
--- en treu les paraules del capítol— i el que s'hi afegeix és el que la persona escriu (docs/46, C17).
+-- **The door of the note**: a box over the paper and the band of the keyboard of the system. The text of the piece is already there —`epub.text_of`
+-- takes the words out of the chapter— and what is added is what the person writes (docs/46, C17).
 local function close_the_note(keep)
   local kb = (ui.keyboard ~= nil) and ui.keyboard() or nil
   if kb ~= nil then kb:hide() end
@@ -118,9 +118,9 @@ local function close_the_note(keep)
   ctx.build()
 end
 
--- **Una nota sense paraules escrites és un subratllat** (1.1.48, docs/46 C17): the person opened the note card, looked at the
--- range and left the box as it was, o sigui que el que es desa és el que hi ha —una ratlla— i no una nota buida que la llista
--- hauria d'ensenyar com un tros de text que no diu res (docs/46).
+-- **A note without written words is an underline** (1.1.48, docs/46 C17): the person opened the note card, looked at the
+-- range and left the box as it was, so what is saved is what there is —a line— and not an empty note that the list
+-- would have to show as a piece of text that says nothing (docs/46).
 local function save_the_note()
   if pick == nil or note_box == nil then return end
 
@@ -195,8 +195,8 @@ local function open_the_note()
   note_card = sheet
   release_card()
 
-  -- **La banda del teclat, que és del sistema**: the box takes keys and the band comes up, i el lector no ha de tornar a maquetar
-  -- el llibre mentre la targeta és a sobre (és el que `M.painting()` diu a `on_resize`, docs/46, C17).
+  -- **The band of the keyboard, which is the system's**: the box takes keys and the band comes up, and the reader does not have to lay
+  -- out the book again while the card is on top (which is what `M.painting()` says in `on_resize`, docs/46, C17).
   if note_box ~= nil then
     local kb = (ui.keyboard ~= nil) and ui.keyboard() or nil
     if kb ~= nil then
@@ -208,21 +208,21 @@ local function open_the_note()
   ui.present('gc16')
 end
 
--- **Si una targeta d'aquest fitxer és al vidre**: `on_resize` ho pregunta per no tornar a fer el llibre sota la targeta quan el
--- que ha canviat és la banda del teclat (docs/30, docs/46).
+-- **Whether a card of this file is on the glass**: `on_resize` asks it so as not to make the book again under the card when what
+-- has changed is the band of the keyboard (docs/30, docs/46).
 function M.busy()
   return note_card ~= nil or card ~= nil
 end
 
--- **El que la targeta ha demanat, fet al torn** (docs/30, docs/90): the hook of a card runs with the app's coroutine parked and
--- with the card in the system's hands, o sigui que el que es fa aquí és desar la tria i fer-la quan el dibuixador ja no hi és.
+-- **What the card has asked, done in the turn** (docs/30, docs/90): the hook of a card runs with the app's coroutine parked and
+-- with the card in the system's hands, so what is done here is saving the choice and doing it when the drawer is not there.
 function M.do_the_pick()
   local want = wanted
   if want == nil then return false end
   wanted = nil
 
-  -- **La targeta d'una fila de la llista**: `Go to it` is the byte the mark starts at i `Delete it` és el fitxer escrit sense
-  -- ella, o sigui que el que queda al disc és el que la llista diu (docs/46, C17).
+  -- **The card of a row of the list**: `Go to it` is the byte the mark starts at and `Delete it` is the file written without
+  -- it, so what is left on the disk is what the list says (docs/46, C17).
   if type(want) == 'table' then
     release_card()
     local one = marks[want.at]
@@ -279,15 +279,15 @@ function M.do_the_pick()
   return true
 end
 
--- **Una pitjada llarga sobre el text tria una paraula**: the word under the finger is the one the page says is there —not a box
--- this file guessed— i la segona tanca el tros. Fora del text la pitjada és el menú del lector, que és el que era (docs/46, C3).
+-- **A long press on the text picks a word**: the word under the finger is the one the page says is there —not a box
+-- this file guessed— and the second one closes the piece. Outside the text the press is the menu of the reader, which is what it was (docs/46, C3).
 function M.pick_at(x, y)
   if ctx == nil or ctx.book() == nil or ctx.cover() then return false end
 
   local word = epub.word((x or 0) - ctx.margin(), y or 0)
-  -- **Una pitjada que no cau enlloc ho diu al registre** (1.1.48): the page falls back to the menu, i un cas que ho mira des del
-  -- registre necessita saber si el dit va caure al paper o entre dues paraules —no és el mateix un lector trencat que un dit que
-  -- s'ha desviat deu píxels (docs/80).
+  -- **A press that falls nowhere says it in the log** (1.1.48): the page falls back to the menu, and a case that looks at it from the
+  -- log needs to know whether the finger fell on the paper or between two words —a broken reader is not the same as a finger that
+  -- has drifted ten pixels (docs/80).
   if word == nil then
     console.print(string.format('reader: no word under the finger at %d,%d', math.floor(x or 0), math.floor(y or 0)))
     return false
@@ -314,9 +314,9 @@ function M.pick_at(x, y)
   return true
 end
 
--- **La llista de les anotacions del llibre**: a row for each mark, with the chapter it is in, the words it has and, if it is a
--- note, the note. Picking one asks what to do with it —una anotació que no es pot treure és una anotació que es queda per sempre—
--- i les dues portes són anar-hi i esborrar-la (docs/46, C17).
+-- **The list of the marks of the book**: a row for each mark, with the chapter it is in, the words it has and, if it is a
+-- note, the note. Picking one asks what to do with it —a mark that cannot be taken out is a mark that stays for ever—
+-- and the two doors are going to it and deleting it (docs/46, C17).
 function M.open_the_list()
   if ctx == nil then return end
   if ctx.book() == nil then return end

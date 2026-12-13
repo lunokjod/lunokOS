@@ -77,8 +77,8 @@ class SdCard : public IStorage {
       struct stat info;
       if (::stat(child, &info) != 0) continue;  // gone between the read and the ask
       ListEntry entry;
-      // **El nom del disc, en els bytes de la casa** (1.1.71): a card written on a computer carries UTF-8, o sigui que el que es
-      // llig es converteix abans de dir-lo, que és el camí de tornada del que fa `full_path` (docs/30, docs/70).
+      // **The name of the disk, in the bytes of the house** (1.1.71): a card written on a computer carries UTF-8, so what is
+      // read is converted before being said, which is the way back of what `full_path` does (docs/30, docs/70).
       char house[260];
       hal::to_latin(item->d_name, house, sizeof(house));
       entry.name = house;
@@ -97,7 +97,7 @@ class SdCard : public IStorage {
     errno = 0;
     FILE* file = ::fopen(path, mode_name(mode));
     if (file == nullptr) {
-      // **La targeta diu per què, o l'app no ho pot saber** (0.190.24): this layer used to answer `false` and nothing else,
+      // **The card says why, or the app cannot know it** (0.190.24): this layer used to answer `false` and nothing else,
       // and a `fs.write` that fails here reaches an app as `E_IO` —the disk failed— with no way of knowing whether the
       // card was full, the FAT was cross, every file this mount allows was open, or the bus was busy (docs/50, docs/70,
       // docs/95). The LittleFS layer has said its errno since 0.151.18; this is the same line for the card.
@@ -168,19 +168,19 @@ class SdCard : public IStorage {
     errno = 0;
     if (::rename(from_path, to_path) == 0) return true;
     const int first = errno;
-    // **FatFs no reemplaça el destí i POSIX sí** (0.190.25, i el log de l'amo del 21/11 amb l'app Battery: *«cannot rename
+    // **FatFs does not replace the destination and POSIX does** (0.190.25, and the owner's log of 21/11 with the Battery app: *«cannot rename
     // /sd/data/battery/samples.txt.tmp to /sd/data/battery/samples.txt: errno 17»*). `f_rename` answers `FR_EXIST` when the
-    // name is already taken —it registers a new object in the folder and the folder refuses a second one—, o sigui que **el
-    // segon desament de qualsevol fitxer d'aquesta targeta** passava pel remei del nucli, que esborrava el destí i tornava a
-    // provar. El remei és bo i aquest és el lloc on es paga sense dir-ho dues vegades: the destination is taken away and the
+    // name is already taken —it registers a new object in the folder and the folder refuses a second one—, so **the
+    // second save of any file of this card** went through the remedy of the kernel, which erased the destination and tried
+    // again. The remedy is good and this is the place where it is paid without saying it twice: the destination is taken away and the
     // rename is tried once more, **and it is not an error until that one fails**. A failed rename that is fixed on the next
     // line is not news; a log line on every save of a board that is working is a line nobody reads (docs/50, docs/70, docs/95).
     if (first != EEXIST) {
       logf(pal::kLogDebug, "SD", "cannot rename %s to %s: errno %d", from_path, to_path, first);
       return false;
     }
-    // **I només es toca el destí si hi és**: un `unlink` que falla per una altra cosa que no ser-hi és un disc que no
-    // respon, i aleshores el `.tmp` s'ha de quedar on és (docs/70).
+    // **And the destination is only touched if it is there**: an `unlink` that fails for something other than its not being there is a disk that does not
+    // answer, and then the `.tmp` has to stay where it is (docs/70).
     if (::unlink(to_path) != 0 && errno != ENOENT) {
       logf(pal::kLogDebug, "SD", "cannot take away %s to rename over it: errno %d", to_path, errno);
       return false;
@@ -227,7 +227,7 @@ class SdCard : public IStorage {
     return true;
   }
 
-  // **La targeta, rentada** (0.189.18): every file is opened, written and closed in one call of this system, so FatFs has
+  // **The card, washed** (0.189.18): every file is opened, written and closed in one call of this system, so FatFs has
   // already written the data and the table of the folder by the time `close` answers and there is no descriptor left to
   // flush. **What no call can do from here is the card's own rest**: its controller copies its buffer into the flash some
   // milliseconds after the last sector arrived, and that is what the margin of `power::settle_before_leaving` is for —on
@@ -243,8 +243,8 @@ class SdCard : public IStorage {
     out.mtime = static_cast<int64_t>(info.st_mtime);
   }
 
-  // **EL NOM QUE EL DISC GUARDA NO ÉS EL NOM QUE EL SISTEMA PARLA** (1.1.71): ho diu `hal/encoding.h`, que és el que comparteixen
-  // el disc i les proves; ací només es fa la crida (docs/30, docs/70).
+  // **THE NAME THE DISK KEEPS IS NOT THE NAME THE SYSTEM SPEAKS** (1.1.71): `hal/encoding.h` says it, which is what the disk and the
+  // tests share; here only the call is made (docs/30, docs/70).
   bool full_path(const char* rel, char* out, size_t cap) const {
     char named[kPathCap];
     if (hal::to_utf8((rel != nullptr) ? rel : "", named, sizeof(named)) == 0 && rel != nullptr && rel[0] != '\0') return false;
@@ -276,11 +276,11 @@ bool take_bus(const SdPins& pins) {
   return true;
 }
 
-// **Els altres xips del bus, quiets abans de res** (0.190.83, l'amo: *«la targeta SD no es munta al T5S3? fes-ho!»*): on
+// **The other chips of the bus, quiet before anything** (0.190.83, the owner: *«the SD card does not mount on the T5S3? do it!»*): on
 // the T5S3 the LoRa and the slot are on the same SPI2, and a radio whose CS is left floating drives MISO and corrupts the
 // card's own commands —the mount then fails with `sdmmc_io_reset: unexpected return: 0x104`, which is what the board was
-// doing one boot out of two—. El que fa això és el que diu el seu exemple: cada pin com a sortida, i al nivell que el deixa
-// fora del bus (docs/50, docs/70).
+// doing one boot out of two—. What this does is what its example says: every pin as an output, and at the level that leaves it
+// outside the bus (docs/50, docs/70).
 void quiet_the_other_devices(const SdPins& pins) {
   for (size_t i = 0; i < pins.quiet_count && pins.quiet != nullptr && pins.quiet_level != nullptr; ++i) {
     const int pin = pins.quiet[i];
@@ -315,8 +315,8 @@ bool mount_card(const char* mount, const SdPins& pins) {
   config.max_files = kMaxOpenFiles;
   config.allocation_unit_size = 16 * 1024;
 
-  // **Tres intents i el rellotge baixant** (0.190.83): a card that answers the probe and then gives up is a card driven too
-  // fast for these wires, i el que s'ha de fer és tornar-ho a provar més a poc a poc i no quedar-se sense disc tot el run. The
+  // **Three tries and the clock going down** (0.190.83): a card that answers the probe and then gives up is a card driven too
+  // fast for these wires, and what has to be done is to try again more slowly and not be left without a disk for the whole run. The
   // first attempt is the board's clock, the second is half of it and the third is the probing one (400 kHz), which no card
   // refuses (docs/70, docs/90).
   sdmmc_card_t* card = nullptr;
@@ -325,7 +325,7 @@ bool mount_card(const char* mount, const SdPins& pins) {
   for (int i = 0; i < attempts; ++i) {
     if (i == 1) host.max_freq_khz = (pins.max_khz > 0) ? (pins.max_khz / 2) : (SDMMC_FREQ_DEFAULT / 2);
     if (i == 2) host.max_freq_khz = SDMMC_FREQ_PROBING;
-    // **Els altres xips tornen a quedar quiets a cada intent**: the first attempt may have left the radio's line in another
+    // **The other chips are quiet again at every try**: the first attempt may have left the radio's line in another
     // state, and a retry that does not put it back is a retry of the same mistake (docs/50).
     quiet_the_other_devices(pins);
     err = esp_vfs_fat_sdspi_mount(mount, &host, &slot, &config, &card);

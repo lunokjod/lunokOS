@@ -5,8 +5,8 @@ Law 10 of the README: every change bumps the version, in the same commit. This w
 range (the commits of a push or a pull request), skips merge and empty commits, and fails with the
 commit, the files and the two numbers when a commit did not raise the version (docs/80).
 
-**And every folder that changed raises its own too** (0.186.0, the paper's owner: *«les apps i
-llibreries també pugen de versió amb els canvis… tot ha de pujar de versió si és modificat»*): a
+**And every folder that changed raises its own too** (0.186.0, the paper's owner: *«the apps and
+libraries also go up in version with the changes… everything has to go up in version if it is modified»*): a
 commit that touches `apps/<id>/` owes a raise of that app's `manifest.json`, and one that touches
 `lib/<name>/` owes a raise of that library's `library.json`. The system's number is one of them and
 not the only one — a page of the About reads the versions of the libraries, so a library that moved

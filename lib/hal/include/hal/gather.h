@@ -1,4 +1,4 @@
-// **Del full que l'app ha dibuixat a les files que el vidre demana** (0.189.70): the image of a paint lives in the frame
+// **From the sheet the app has drawn to the rows the glass asks for** (0.189.70): the image of a paint lives in the frame
 // the app drew in —five hundred and forty wide by nine hundred and sixty tall on the Paper— and the panel wants rows of its
 // own frame, which is the same page turned a quarter. Doing that turn is what a paint spends its time on: the board
 // measured four hundred and thirty milliseconds for a page, and the arithmetic says why —at ninety degrees a row of the
@@ -18,7 +18,7 @@
 
 namespace hal {
 
-// **Files del vidre en un sol pas** (0.189.70), which is the most rows a band may carry: the driver gathers into a stretch
+// **Rows of the glass in a single step** (0.189.70), which is the most rows a band may carry: the driver gathers into a stretch
 // of the bus, and sixteen is what fits there with the narrowest format. The function takes any `h` up to this.
 const uint16_t kGatherBand = 16;
 
@@ -27,7 +27,7 @@ inline uint16_t band_row_bytes(uint16_t w, bool two_bit) {
   return two_bit ? static_cast<uint16_t>((w + 3u) / 4u) : static_cast<uint16_t>(w / 2u);
 }
 
-// **`always_inline` i no `inline`** (0.189.73): this project is built with `-Os`, which is the Arduino default, and there an
+// **`always_inline` and not `inline`** (0.189.73): this project is built with `-Os`, which is the Arduino default, and there an
 // `inline` function of this size is **a call** —the board measured eighty-six cycles for every pixel of a page, and a call
 // with its prologue, its comparisons and its return is most of them—. It is the hot loop of the whole panel path and it is
 // asked to be a few instructions and nothing else (docs/50, docs/95).
@@ -47,18 +47,18 @@ LUNOK_GATHER_INLINE uint8_t image_level(const uint8_t* image, uint16_t width, ui
   return ((x & 1) == 0) ? static_cast<uint8_t>(byte >> 4) : static_cast<uint8_t>(byte & 0x0Fu);
 }
 
-// **El camí bo del gir: tot a locals i els dos casos desenrotllats** (0.189.75). `objdump` del firmware deia el que costava
-// de debò una pàgina: **trenta-cinc instruccions i tretze càrregues per píxel**, vuit de les quals eren `l32i a2, N` —les
-// variables capturades per una lambda, que a cada píxel tornen a passar per un punter—. Aquí no hi ha lambda ni paràmetre de
-// compte: `PerByte` i `Bits` són constants de compilació, la imatge es camina amb punters que s'avancen i el byte de cada fila
-// s'escriu una vegada. **Només val quan tota la banda cau dins la imatge**, que és el cas de cada pintada normal; si no, hi
-// ha el camí general, que comprova els límits píxel a píxel (docs/50, docs/95).
+// **The good path of the turn: everything in locals and the two cases unrolled** (0.189.75). `objdump` of the firmware said what a page
+// really cost: **thirty-five instructions and thirteen loads per pixel**, eight of which were `l32i a2, N` —the
+// variables captured by a lambda, which on every pixel pass through a pointer again—. Here there is no lambda and no counter
+// parameter: `PerByte` and `Bits` are compile constants, the image is walked with pointers that advance and the byte of each row
+// is written once. **It is only valid when the whole band falls inside the image**, which is the case of every normal paint; if not, there
+// is the general path, which checks the limits pixel by pixel (docs/50, docs/95).
 template <uint8_t PerByte, uint8_t Bits>
 inline void column_walk_inside(uint8_t* out, const uint8_t* image, uint32_t stride, uint16_t w, uint16_t h,
                                uint16_t row_bytes, int32_t x_first, int32_t dx, int32_t y_first, int32_t dy) {
   const uint16_t whole = static_cast<uint16_t>(w / PerByte);
   const int32_t step = dy * static_cast<int32_t>(stride);
-  // **Els quatre nivells de dos bits** surten de tallar el nibble, i el tall és una constant del format (0.189.75).
+  // **The four levels of two bits** come from cutting the nibble, and the cut is a constant of the format (0.189.75).
   const uint8_t cut = (Bits == 2) ? 2 : 0;
   const uint8_t* from[kGatherBand];
   for (uint16_t r = 0; r < h; ++r) {
@@ -103,7 +103,7 @@ inline void column_walk_inside(uint8_t* out, const uint8_t* image, uint32_t stri
   }
 }
 
-// **Un tros del vidre, girat i empaquetat.** `out` carries `h` rows of `band_row_bytes(w, two_bit)` one after another, the
+// **A stretch of the glass, turned and packed.** `out` carries `h` rows of `band_row_bytes(w, two_bit)` one after another, the
 // left pixel of a byte in its high bits, and the last byte of a row padded with zeros in the low ones. The pixel of the
 // glass `(nx0 + i, ny0 + r)` is read from the image according to `rotation`, which is the quarter turn the page has with
 // the glass (0, 90, 180 or 270), exactly as this project's driver has always done it.
@@ -140,7 +140,7 @@ inline void gather_band(uint8_t* out, const uint8_t* image, uint16_t width, uint
     return;
   }
 
-  // **I el cas que costa: la fila del vidre és una columna de la imatge.** The `h` rows of the band are `h` neighbours in
+  // **And the case that costs: the row of the glass is a column of the image.** The `h` rows of the band are `h` neighbours in
   // x, so the bytes of one read of the image are shared by all of them — one cache line for eight rows with the wide
   // format and sixteen with the narrow one, which is the whole of the win (docs/50).
   const int32_t x_first =
@@ -150,7 +150,7 @@ inline void gather_band(uint8_t* out, const uint8_t* image, uint16_t width, uint
                                            : static_cast<int32_t>(nx0);
   const int32_t dy = (rotation == 90) ? -1 : 1;
 
-  // **Un byte de la fila del vidre són `per_byte` píxels seguits**, and the byte is built in a register and written once. The
+  // **A byte of the row of the glass is `per_byte` pixels in a row**, and the byte is built in a register and written once. The
   // two formats are two pieces of code and not one with a count in a variable, and when the whole band falls inside the image
   // —which is every normal paint— the walk is the one with pointers and no checks (docs/50, docs/95).
   const int32_t x_last = x_first + dx * static_cast<int32_t>(h - 1);
@@ -169,7 +169,7 @@ inline void gather_band(uint8_t* out, const uint8_t* image, uint16_t width, uint
     return;
   }
 
-  // **I el camí de sempre**, for a rectangle that runs past the edge of the page: every pixel asks where it is.
+  // **And the usual path**, for a rectangle that runs past the edge of the page: every pixel asks where it is.
   auto fill = [&](uint8_t per_byte, uint8_t bits) {
     const uint16_t whole = static_cast<uint16_t>(w / per_byte);
     for (uint16_t b = 0; b < whole; ++b) {

@@ -36,6 +36,7 @@
 #include "kernel/splash.h"
 #include "kernel/touch.h"
 #include "kernel/vfs.h"
+#include "kernel/view3d.h"
 #include "toggle_mark_art.h"
 #include "luabind/luabind.h"
 #include "pal/pal.h"
@@ -56,7 +57,7 @@
 namespace kernel {
 namespace ui {
 
-// **Les dues portes d'administrador que esborren** (0.189.157): the definitions live with the rest of the admin calls, at the bottom of the file, and the table is installed near the top, so the two are said here first (docs/30, docs/40).
+// **The two admin doors that erase** (0.189.157): the definitions live with the rest of the admin calls, at the bottom of the file, and the table is installed near the top, so the two are said here first (docs/30, docs/40).
 bool uninstall_a_page(const char* id, luabind::AdminGone& out);
 bool forget_the_cache_of_a_page(const char* id, luabind::AdminGone& out);
 bool space_of_an_app(const char* id, const char* ground, luabind::AdminSpace& out);
@@ -66,19 +67,19 @@ namespace {
 
 // **The canvases the system holds**, slot 0 is the view of the app and the rest are the controls an app makes
 // inside it. **The table is the extra memory's and the memory is the ceiling**, and it is the ceiling **without paying for the empty
-// slots** (0.193.0, l'amo: *«ControlsUI ? no vull límit, que tot sigui dinàmic»*). Fins a la 0.192.99 demanava mig megabyte de cop al
-// primer pintat i no el tornava mai —2 849 ranures de 184 bytes per a una pàgina que en fa dues-centes cinquanta-sis, que és l'1 de cada
-// 11—, i ara neix amb `kFirstSlots` i dobla quan una pàgina l'omple, i torna a baixar quan la pàgina se'n va. El nombre de ranures es
-// pregunta amb `canvas_count()` i no s'escriu aquí (docs/75, docs/90).
+// slots** (0.193.0, the owner: *«ControlsUI ? I don't want a limit, let everything be dynamic»*). Until 0.192.99 it asked for half a megabyte in one go at the
+// first paint and never gave it back —2 849 slots of 184 bytes for a page that makes two hundred and fifty-six, which is 1 in every
+// 11—, and now it is born with `kFirstSlots` and doubles when a page fills it, and comes back down when the page goes away. The number of slots is
+// asked with `canvas_count()` and is not written here (docs/75, docs/90).
 //
-// **Per què dues-centes cinquanta-sis i no seixanta-quatre**: that is the biggest page measured so far —the home, 256 controls—, o sigui
-// que una pàgina corrent no paga ni un sol `resize`, i a partir d'aquí tot és memòria. Per sota, cada arrencada d'un app faria dos o tres
-// canvis de mida al primer pintat, que és exactament la latència que aquest sistema no vol pagar per res (docs/75).
+// **Why two hundred and fifty-six and not sixty-four**: that is the biggest page measured so far —the home, 256 controls—, that is to
+// say a current page does not pay a single `resize`, and from there on everything is memory. Below that, every start of an app would do two or three
+// size changes at the first paint, which is exactly the latency this system does not want to pay for anything (docs/75).
 const uint16_t kFirstSlots = 256;
-// **El sostre de debò és la memòria**, i l'únic número que queda és el de la ranura: un `int16_t` no compta més enllà de 32 767, i 32 767
-// ranures de 184 bytes són sis megabytes de PSRAM (docs/75, docs/90).
+// **The real ceiling is memory**, and the only number left is the one of the slot: an `int16_t` does not count beyond 32 767, and 32 767
+// slots of 184 bytes are six megabytes of PSRAM (docs/75, docs/90).
 const uint16_t kSlotsMost = 32767;
-// **El terra quan la primera taula no hi cap**: a board with almost no extra memory gets fewer slots instead of no display, and the
+// **The floor when the first table does not fit**: a board with almost no extra memory gets fewer slots instead of no display, and the
 // halving stops here, at a page of thirty-one controls (docs/75).
 const uint16_t kMinSlots = 32;
 Canvas* g_canvases = nullptr;
@@ -93,7 +94,7 @@ bool g_splash_took_the_strip = false;
 // until the allocator says yes, so a board with little extra memory gets fewer slots instead of no display, and a
 // board without extra memory at all still gets `kMinSlots` from the heap (docs/75).
 bool boot_table() {
-  // **Qui demana, per als llibres de la memòria**: the mark names the module and the app in front, and `mem blocks` is what reads it
+  // **Who asks, for the books of memory**: the mark names the module and the app in front, and `mem blocks` is what reads it
   // (0.190.0, docs/75).
   pal::MemoryTag who_asks(pal::kMemoryUi, shell::app_id());
   if (g_canvases != nullptr) return true;
@@ -121,25 +122,25 @@ bool g_attached = false;
 // **Whether the app in front has the whole glass** (0.136.0): the view is then the panel and the bar of the system is
 // away. It is the system's state and not a wish of the app's —an app that ends leaves it false— (docs/30, docs/46 D1).
 bool g_full_screen = false;
-// **La pantalla bloquejada per una app d'administrador** (0.189.99): the strip of the system is away because the app asked
+// **The screen locked by an admin app** (0.189.99): the strip of the system is away because the app asked
 // for it **and the ways back are closed**: the three taps of the system do nothing and `full_screen(false)` is refused. It
 // lives with the glass and not with the app —`give_back_the_glass` clears it, which is the hand that runs when an app ends
-// or dies— perquè una placa que es queda sense barra i sense app és una placa que ningú no pot fer servir (docs/30, docs/50).
+// or dies— because a board left without a bar and without an app is a board nobody can use (docs/30, docs/50).
 bool g_screen_locked = false;
-// **I si els tres tocs tanquen l'app del davant** (0.189.101): the gesture is the system's way out of any page, and an app of an
+// **And whether the three taps close the app in front** (0.189.101): the gesture is the system's way out of any page, and an app of an
 // administrator can ask for it —the lock screen counts the taps that open it, and the system was taking the third one and
 // closing the app before the page could say anything—. It lives with the glass, like the lock, and it comes back with it
 // (docs/30, docs/46 D1, docs/50).
 bool g_three_taps_close = true;
-// **I si el pessic de tancar és del sistema** (1.1.28): the map zooms with a pinch and it never saw one, perquè el sistema se'l
-// queda abans (docs/30, docs/50).
+// **And whether the closing pinch is the system's** (1.1.28): the map zooms with a pinch and it never saw one, because the system
+// keeps it for itself first (docs/30, docs/50).
 bool g_pinch_close = true;
-// **De qui és el vidre sencer** (0.192.30, l'amo: *«No es despleguen el panells de sistema, ni el superior ni l'inferior»*): the
+// **Whose the whole glass is** (0.192.30, the owner: *«The system panels do not unfold, neither the top one nor the bottom one»*): the
 // whole glass is an app's and it goes with that app. The name of the app that asked is kept here, and a turn that finds the glass
 // taken while another page is in front gives it back —the bar, the two strips and the two cards hang from that view, and a board
 // left with the glass taken is a board whose panels are dead and whose bar is old ink— (docs/30, docs/46 D1, docs/50).
 char g_glass_owner[24] = {0};
-// **I una barra que no ha pogut tornar es deu**: `make_view(false)` can say no for want of memory —the page of the app that asked
+// **And a bar that could not come back is owed**: `make_view(false)` can say no for want of memory —the page of the app that asked
 // is still whole in the bank—, and the board that stays without a bar has no way to it. It is asked again on the next turn, when
 // the app that asked is gone and its block is free (docs/50, docs/75).
 bool g_the_bar_is_owed = false;
@@ -163,12 +164,12 @@ const font::Face& face_of(int8_t handle);
 // **The face the whole glass is drawn with** (0.96.0): the bold face of the disk —the same subset the paper project
 // settled on— at `/fonts`, which is the alias of the disk's `res/fonts` and the only copy the board carries. A board
 // without it keeps the five by seven of the flash and says so once in the log (docs/30, docs/70).
-// **La cara del sistema porta el joc Latin-1** (0.192.83, l'amo: *«i els accents?»*): `dejavusans-bold.ttf` és la mateixa família
-// retallada a l'ASCII imprimible i el seu mapa respon **zero** per als codis 0xE0 a 0xFC —comprovat llegint el `cmap` dels setze
-// fitxers del disc—, o sigui que una lletra accentuada que una app escriu era un forat al vidre, a la caixa de text, a
-// l'entrenament i a la línia de la banda. `dejavusans-bold-latin1.ttf` és **la mateixa família i el mateix pes** amb dues-centes
-// una entrades (vint kilobytes en lloc de vuit i mig) i és al disc de totes les plaques; si no hi és es queda la d'abans, i si no
-// n'hi ha cap, la taula del flaix (docs/30, docs/70).
+// **The system face carries the Latin-1 set** (0.192.83, the owner: *«and the accents?»*): `dejavusans-bold.ttf` is the same family
+// cut to printable ASCII and its map answers **zero** for the codes 0xE0 to 0xFC —checked reading the `cmap` of the sixteen
+// files on the disk—, that is to say an accented letter an app wrote was a hole in the glass, in the text box, in
+// the training and in the line of the band. `dejavusans-bold-latin1.ttf` is **the same family and the same weight** with two hundred
+// and one entries (twenty kilobytes instead of eight and a half) and it is on the disk of every board; if it is not there the one from before stays, and if there is
+// none, the table of the flash (docs/30, docs/70).
 const char kSystemFace[] = "/fonts/dejavusans-bold-latin1.ttf";
 const char kSystemFaceBare[] = "/fonts/dejavusans-bold.ttf";
 void load_system_face();
@@ -184,7 +185,7 @@ uint16_t g_paints = 0;
 // every time the page goes up whole (docs/50).
 uint16_t g_updates = 0;
 
-// **Qui ha demanat aquesta pintada** (0.190.142): the six doors that end at `paint_root` —the app's `present`, the whole page, the boxes over a
+// **Who has asked for this paint** (0.190.142): the six doors that end at `paint_root` —the app's `present`, the whole page, the boxes over a
 // picture, the wash between views, the attach, and the blink of the caret— all look the same in the log, and a person counting paints to find out
 // why a lock screen costs five of them cannot tell the app's box from the system's wash. It is the door's name and it goes on every `paint` line
 // of the turn (docs/30, docs/50).
@@ -232,21 +233,21 @@ const int32_t kMergeWaste = 4;
 
 uint8_t clamped(uint8_t level) { return (level > 15) ? 15 : level; }
 
-// **Els modes que netegen el fantasma** i els que passen per sobre sense netejar-lo (docs/50): la diferència és el que fa que
-// ajuntar dues regions amb el mode d'una sigui correcte —el net pinta el resultat final de la ràpida i més— o un simple estalvi.
+// **The modes that clean the ghost** and the ones that pass over it without cleaning it (docs/50): the difference is what makes
+// joining two regions with the mode of one of them correct —the clean one paints the final result of the quick one and more— or a mere saving.
 bool cleans_glass(hal::UpdateMode mode) {
   return mode == hal::UpdateMode::kGc16 || mode == hal::UpdateMode::kGl16 || mode == hal::UpdateMode::kGlr16 ||
          mode == hal::UpdateMode::kGld16;
 }
 
-// **Una `du` no cobreix mai el vidre** (0.151.2, docs/50). The two-level waveform is a *partial* one, and this controller stops
+// **A `du` never covers the glass** (0.151.2, docs/50). The two-level waveform is a *partial* one, and this controller stops
 // answering on the bus when it is asked for the whole page in it: from that moment every word it hands back is `ffff`, every
 // paint is accepted by nobody, and the glass keeps the page it had for ever — that is the frozen board of the reader and of the
-// splash, *«no pinta res de res al eink i després ningú pot tocar la pantalla fins al reinici»* (measured on the board, 8/11,
+// splash, *«it paints nothing at all on the eink and then nobody can touch the screen until the reboot»* (measured on the board, 8/11,
 // docs/92 §33). And it is ghosting as well: a page that big is a wash, and a wash is `gc16`. The threshold is generous on
 // purpose —seven eighths of the glass— so a block of text that covers most of the view is still a `du` and the clock of the bar
-// is still a `du`. It is a question about a size and not about a paint, perquè qui vol saber-ho abans de pintar —l'ajuntament de
-// regions del torn— ho ha de poder preguntar sense pintar res.
+// is still a `du`. It is a question about a size and not about a paint, because whoever wants to know it before painting —the joining of
+// regions of the turn— has to be able to ask it without painting anything.
 bool washed_by_size(hal::UpdateMode mode, int32_t w, int32_t h) {
   if (mode != hal::UpdateMode::kDu && mode != hal::UpdateMode::kDu4 && mode != hal::UpdateMode::kA2) return false;
   const hal::ISurface* surface = display::surface();
@@ -265,7 +266,7 @@ bool mode_or_default(const char* name, hal::UpdateMode& out) {
   return display::mode_from_name(name, out);
 }
 
-// **Dues caixes que no es toquen no són una caixa** (0.179.57): the union of two rectangles that only share air is a
+// **Two boxes that do not touch are not one box** (0.179.57): the union of two rectangles that only share air is a
 // rectangle that also covers what nobody changed, and on e-ink that air is ink moved for nothing. A page whose box of text
 // takes a key and whose line under it changes is two boxes eight hundred rows apart, and merging them into their bounding
 // box painted the whole page area between them —measured on the emulator, 13/11: `paint 6,54 534x602` for a letter and a
@@ -645,7 +646,7 @@ void request_release(int16_t slot, bool top) {
             radius = ((hole_w < hole_h) ? hole_w : hole_h) / 3;
             if (radius > 12) radius = 12;
           }
-          // **I el forat nomena la seva qualitat** (0.192.39): the hole is a wash asked for by the system at the moment a
+          // **And the hole names its quality** (0.192.39): the hole is a wash asked for by the system at the moment a
           // card goes away, and the present that pays it is the one of the touch —`a2`—, which writes its own quality over
           // every region that named nothing. What was left on the emulator was the grey of the menu with the page under it
           // sanded at `a2`: the hole was right in the buffer and wrong on the glass (docs/30, docs/50).
@@ -757,10 +758,10 @@ bool make_view(bool full) {
   hal::ISurface* surface = display::surface();
   if (surface == nullptr) return false;
   const uint16_t top = full ? 0 : bar::height();
-  // **Les dues franges són del sistema** (0.190.287): amb el vidre sencer no n'hi ha cap, i amb la barra la vista perd la de dalt
-  // i la de baix (docs/30, docs/46 D1). **I la de baix és la que la barra hi posarà i no la que hi ha ara** (0.192.28): tornar
-  // del vidre sencer es fa amb la barra encara amagada —`bar::show` és quatre línies més avall— i `bottom_height` responia zero,
-  // o sigui que la pàgina es quedava les vint files de la franja i la franja les pintava a sobre (trobat per la suite del tàctil).
+  // **The two strips are the system's** (0.190.287): with the whole glass there is none, and with the bar the view loses the top one
+  // and the bottom one (docs/30, docs/46 D1). **And the bottom one is the one the bar will put there and not the one there is now** (0.192.28): coming
+  // back from the whole glass is done with the bar still hidden —`bar::show` is four lines below— and `bottom_height` answered zero,
+  // that is to say the page kept the twenty rows of the strip and the strip painted over them (found by the touch suite).
   const uint16_t bottom = full ? 0 : bar::strip_rows();
   if (surface->height() <= top + bottom) return false;
   if (!make_root(surface->width(), static_cast<uint16_t>(surface->height() - top - bottom))) return false;
@@ -770,7 +771,7 @@ bool make_view(bool full) {
   root().y = top;
   g_full_screen = full;
   g_the_bar_is_owed = false;
-  // **I qui el té, dit i desat** (0.192.30): the whole glass is an app's and it goes with it. The name is kept so that a turn
+  // **And who has it, said and kept** (0.192.30): the whole glass is an app's and it goes with it. The name is kept so that a turn
   // that finds another page in front can give the glass back instead of leaving the board with no bar and no cards.
   if (full) {
     const char* who = shell::app_id();
@@ -823,8 +824,8 @@ bool paint(const Damage& region) {
   // **A `du` never covers the glass** (0.151.2, docs/50). The two-level waveform is a *partial* one, and this
   // controller stops answering on the bus when it is asked for the whole page in it: from that moment every word it
   // hands back is `ffff`, every paint is accepted by nobody, and the glass keeps the page it had for ever — that is the
-  // frozen board of the reader and of the splash, *«no pinta res de res al eink i després ningú pot tocar la pantalla
-  // fins al reinici»* (measured on the board, 8/11, docs/92 §33). And it is ghosting as well: a page that big is a
+  // frozen board of the reader and of the splash, *«it paints nothing at all on the eink and then nobody can touch the screen
+  // until the reboot»* (measured on the board, 8/11, docs/92 §33). And it is ghosting as well: a page that big is a
   // wash, and a wash is `gc16`. The threshold is generous on purpose —seven eighths of the glass— so a block of text
   // that covers most of the view is still a `du` and the clock of the bar is still a `du`.
   hal::UpdateMode mode = region.mode;
@@ -958,8 +959,8 @@ void settle_root() {
 // **A paint the panel refused is still owed** (0.118.2): the glass of the Paper says no to a page that arrives while
 // another one is moving its ink (`wait_paint`, three seconds) and the splash of the boot moves it for longer than that.
 // The region used to be forgotten with the rest —the list was emptied whatever happened—, so an app that presents once
-// and then waits ran with the screen of the boot still on it: the owner saw exactly that on the board, *«les apps
-// s'executen però no mostren res a pantalla»*. What did not go up goes back to the list, and the next `present` —or the
+// and then waits ran with the screen of the boot still on it: the owner saw exactly that on the board, *«the apps
+// run but they show nothing on the screen»*. What did not go up goes back to the list, and the next `present` —or the
 // turn of the kernel, through `idle()`— asks again (docs/50, docs/92 §33).
 bool g_owed_paint = false;
 
@@ -968,10 +969,10 @@ bool g_owed_paint = false;
 // damage of the page the app has just built (docs/30, docs/50).
 bool g_owe_all = false;
 
-// **Quantes vegades la pàgina ha arribat al vidre** (0.200.54): a number that only goes up, one per pass of the app's page
-// and **not per pass of the bar**, que és el que fa que el nucli pugui preguntar si una finestra ha deixat el vidre com el va
-// trobar. És el que permet que una pàgina apartada per una alarma torni **sense pintar-hi res**, que és el que l'amo va
-// demanar quan el lector ensenyava `Opening book` cada deu minuts (docs/30, docs/50, docs/60).
+// **How many times the page has reached the glass** (0.200.54): a number that only goes up, one per pass of the app's page
+// and **not per pass of the bar**, which is what lets the kernel ask whether a window has left the glass the way it
+// found it. It is what allows a page put aside by an alarm to come back **without painting anything on it**, which is what the owner
+// asked for when the reader showed `Opening book` every ten minutes (docs/30, docs/50, docs/60).
 uint32_t g_page_paints = 0;
 
 // **The page is under a card of the system** (0.179.22): the panel that hangs from the bar is over the view, so the frames the
@@ -984,7 +985,7 @@ bool g_page_held = false;
 // asked for again in the middle of the paint that is asking for it.
 bool g_painting = false;
 
-// **La primera ranura que es pot fer servir** (0.193.0): the scan `create` did inline, and it is a function now because a table that is
+// **The first slot that can be used** (0.193.0): the scan `create` did inline, and it is a function now because a table that is
 // full is a table that is asked twice —once before it grows and once after— (docs/75, docs/90).
 int16_t a_free_slot() {
   for (uint16_t i = 1; i < g_canvas_count; ++i) {
@@ -993,13 +994,13 @@ int16_t a_free_slot() {
   return kNoSlot;
 }
 
-// **I si no n'hi ha cap, la taula creix** (0.193.0): doubles, in the extra memory and never anywhere else —a table of six megabytes that
-// landed in the board's own RAM would be the whole heap of the chip—, i el bloc d'abans no es toca si el nou no hi cap, o sigui que una
-// pàgina que no pot créixer es queda amb el que tenia i no perd res.
+// **And if there is none, the table grows** (0.193.0): doubles, in the extra memory and never anywhere else —a table of six megabytes that
+// landed in the board's own RAM would be the whole heap of the chip—, and the block from before is not touched if the new one does not fit, that is to say a
+// page that cannot grow keeps what it had and loses nothing.
 //
-// **Ningú no pot tenir una referència a una ranura mentre això passa**: the table may move, i per això a `g_painting` la resposta és que
-// no —qui està pintant té un `Canvas&` a la mà i no pot saber que ha canviat de casa—; el control que es demanava aquell moment es queda
-// sense fer, que és el que ja passava amb la taula plena (docs/75, docs/90).
+// **Nobody can hold a reference to a slot while this happens**: the table may move, and that is why with `g_painting` the answer is that
+// no —whoever is painting has a `Canvas&` in their hand and cannot know it has changed home—; the control asked for at that moment stays
+// undone, which is what already happened with a full table (docs/75, docs/90).
 bool make_room() {
   if (g_painting || g_canvases == nullptr) return false;
   size_t count = static_cast<size_t>(g_canvas_count) * 2;
@@ -1020,7 +1021,7 @@ bool make_room() {
   return true;
 }
 
-// **I torna a baixar quan la pàgina se'n va** (0.193.0): a page that asked for two thousand controls is not a reason for the next one to
+// **And it comes back down when the page goes away** (0.193.0): a page that asked for two thousand controls is not a reason for the next one to
 // keep two thousand slots for ever. It only goes down when nothing but the view is left —which is what `attach` has just done— and a
 // `resize` that cannot is not an error: the table stays as it was (docs/75, docs/90).
 void shrink_the_table() {
@@ -1044,20 +1045,20 @@ void shrink_the_table() {
 // reason that changes is said again.
 char g_last_refusal[96] = {0};
 
-// **Una pintada per torn, i no una per regió** (0.190.141, l'amo: *«device_lock pinta un per un¿? No entenc perqué... altres apps fan igual,
-// pinten un per un»*). L'àrea no és el que costa: el preu d'una pintada és **la tinta del mode** —una espera de 120 ms a 450 ms que es paga
-// sencera encara que la caixa sigui de tres píxels—, i un vidre com el d'epdiy ni tan sols mira l'àrea, perquè envia les 540 files sempre
-// (docs/95). O sigui que sis regions del damage no són sis sisenes d'una pintada: són **sis pintades**. Mesurat a l'emulador amb el pany de
-// `device_lock`, un sol `ui.present('gl16')` en feia sis —les dues frases, els tres punts i el candau—, i ara en fa una.
+// **One paint per turn, and not one per region** (0.190.141, the owner: *«device_lock paints them one by one? I don't get why... other apps do the same,
+// they paint them one by one»*). The area is not what costs: the price of a paint is **the ink of the mode** —a wait of 120 ms to 450 ms that is paid
+// whole even if the box is three pixels—, and a glass like epdiy's does not even look at the area, because it sends the 540 rows always
+// (docs/95). That is to say six regions of the damage are not six sixths of a paint: they are **six paints**. Measured on the emulator with the lock of
+// `device_lock`, a single `ui.present('gl16')` made six —the two sentences, the three dots and the padlock—, and now it makes one.
 //
-// La unió es pinta amb la qualitat **més neta** de les regions que hi entren, perquè la neta pinta el resultat final de la ràpida i més: si
-// hi ha una sola `gc16` entre sis caixes, la unió costa el que costava aquella i estalvia les altres cinc. Dues coses no s'ajunten:
+// The union is painted with the **cleanest** quality of the regions that go into it, because the clean one paints the final result of the quick one and more: if
+// there is a single `gc16` among six boxes, the union costs what that one cost and saves the other five. Two things are not joined:
 //
-// - **quan la unió faria escalar una ràpida a `gc16`** i hi ha poques regions perquè surti a compte: tres `du` de 128 ms són menys que un
-//   `gc16` de 414 (docs/95), i per això el llindar de les set vuitenes parts es pregunta **abans** d'ajuntar;
-// - **una `a2`**, que és el mode del motor de vídeo i una altra manera d'escriure el vidre (docs/50).
+// - **when the union would make a quick one climb to `gc16`** and there are few regions for it to be worth it: three `du` of 128 ms are fewer than one
+//   `gc16` of 414 (docs/95), and that is why the threshold of seven eighths is asked **before** joining;
+// - **an `a2`**, which is the mode of the video engine and another way of writing the glass (docs/50).
 
-// **Quantes regions fan que ajuntar amb una neta surti a compte** quan la unió faria escalar una ràpida (docs/95): three quick paints are
+// **How many regions make joining with a clean one worth it** when the union would make a quick one climb (docs/95): three quick paints are
 // cheaper than the wash that would cover them on every panel this project runs on, and four are not.
 const uint8_t kJoinFrom = 4;
 
@@ -1072,7 +1073,7 @@ void join_the_regions_of_one_paint() {
   bool any_cleans = cleans_glass(view.damage[0].mode);
   bool any_named = view.damage[0].named;
   hal::UpdateMode strongest = view.damage[0].mode;
-  // **El mode de la unió és el més fort dels que netegen, i no el de més rang de la taula** (0.190.142): `a2` has a rank of its own and it is
+  // **The mode of the union is the strongest of the ones that clean, and not the one with the highest rank in the table** (0.190.142): `a2` has a rank of its own and it is
   // not a wash, so a strip that asked for `gld16` and a tile that asked for `a2` have to go up as the one that leaves the glass as the page is,
   // or the strip of the system ends up with the quality of whatever was painted next to it (found by `test_bar`, 21/11) (docs/50).
   hal::UpdateMode cleanest = cleans_glass(strongest) ? strongest : hal::UpdateMode::kInit;
@@ -1095,17 +1096,17 @@ void join_the_regions_of_one_paint() {
   const int32_t w = x1 - x0;
   const int32_t h = y1 - y0;
   const hal::UpdateMode mode = any_cleans ? cleanest : strongest;
-  // **El mode més fort de tots, i no el més car de la taula**: sis `gl16` es pinten amb `gl16`, perquè el que la unió ha de fer és
-  // sortir tan neta com la més neta de les seves parts i no més —un `gc16` on n'hi havia prou amb un `gl16` costa 642 ms contra 483
-  // a l'emulador (docs/95)— (docs/50).
+  // **The strongest mode of all, and not the most expensive in the table**: six `gl16` are painted with `gl16`, because what the union has to do is
+  // come out as clean as the cleanest of its parts and no more —a `gc16` where a `gl16` was enough costs 642 ms against 483
+  // on the emulator (docs/95)— (docs/50).
   // **I el preu el diu el vidre** (0.190.142): joining is worth it when the one paint of the union costs less than the paints it replaces,
   // and that is a question for the panel —an emulator that charges the wire of every pixel says no where epdiy, that sends the whole frame
   // whatever the box, says yes (docs/50, docs/95). A glass that cannot answer keeps the conservative rule of the seven eighths.
-  // **Una unió que afegeix mitja pàgina d'aire no és un torn: és pintar el món per un dit** (0.190.142). El cost sol no ho veu —una
-  // pintada de `du` de tot el vidre encara surt més barata que dues de petites— i el que paga no és el temps sinó el fantasma d'una
-  // passada ràpida sobre mitja pàgina: `test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops` ho diu amb el nom de la
-  // cel.la que el dit no ha tocat. Vuit vegades l'àrea del que ha canviat deixa passar un torn de sis caixes escampades i atura el
-  // d'una cel.la i el comptador de l'altra punta (docs/50, docs/95).
+  // **A union that adds half a page of air is not one turn: it is painting the world for one finger** (0.190.142). The cost alone does not see it —a
+  // paint of `du` of the whole glass still comes out cheaper than two small ones— and what is paid is not the time but the ghost of a
+  // quick pass over half a page: `test_the_cells_of_life_are_painted_by_the_hand_and_the_clock_stops` says it with the name of the
+  // cell the finger has not touched. Eight times the area of what has changed lets a turn of six scattered boxes through and stops the
+  // one of a cell and the counter at the other end (docs/50, docs/95).
   uint32_t changed_area = 0;
   for (uint8_t i = 0; i < count; ++i) {
     changed_area += static_cast<uint32_t>(view.damage[i].w) * static_cast<uint32_t>(view.damage[i].h);
@@ -1140,8 +1141,8 @@ bool paint_root() {
   if (g_painting) return false;
   g_painting = true;
   bool ok = true;
-  // **Una pintada per torn** (0.190.141, l'amo: *«Anem a fer millor refresc de les aplicacions en general... device_lock pinta un per
-  // un¿? No entenc perqué»*): the regions are joined before the loop, so the loop, the retry and the counters are exactly the ones that
+  // **One paint per turn** (0.190.141, the owner: *«Let's do a better refresh of the applications in general... device_lock paints them one by
+  // one? I don't get why»*): the regions are joined before the loop, so the loop, the retry and the counters are exactly the ones that
   // were here (docs/50, docs/95).
   join_the_regions_of_one_paint();
   // Each region with its own quality, in the order the app drew them: the first paint of a page and the
@@ -1171,8 +1172,8 @@ bool paint_root() {
     root().damage[kept++] = region;
   }
   root().damage_count = kept;
-  // **I la pàgina que ha arribat es compta** (0.200.54): una passada de la pàgina i no una de la barra, o sigui que el que compta
-  // és `paint_root` i no el `flush` del vidre (docs/30, docs/50, docs/60).
+  // **And the page that has arrived is counted** (0.200.54): one pass of the page and not one of the bar, that is to say what counts
+  // is `paint_root` and not the `flush` of the glass (docs/30, docs/50, docs/60).
   if (kept < count) ++g_page_paints;
   if (kept == 0 && g_owed_paint) {
     log_printf(pal::kLogInfo, "UI", "the page the glass refused is up");
@@ -1295,10 +1296,10 @@ void put_rect(Canvas& canvas, int32_t x, int32_t y, int32_t w, int32_t h, uint8_
 // hands out, copied row by row and cut at the canvas and at what the control owes. A picture drawn on a page is a
 // **copy** and not a conversion, which is the whole reason this is thirty lines and not a second reader.
 //
-// **I el que es retalla per l'esquerra avança la columna del dibuix** (1.1.42): the cut against the canvas and against what the control
+// **And what is cut on the left advances the column of the drawing** (1.1.42): the cut against the canvas and against what the control
 // owes is a cut of the picture's own first columns, so the source has to go with it or the picture is read from its first column and
 // lands somewhere else —the leftmost tile of a map, which begins outside the canvas, was drawn from its column zero and its streets did
-// not meet their neighbours—. L'amo: *«el mapa surt amb talls, com mal alineat»* (docs/30, docs/90).
+// not meet their neighbours—. The owner: *«the map comes out with cuts, like badly aligned»* (docs/30, docs/90).
 void put_bitmap(Canvas& canvas, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* bits,
                 int32_t stride, bool dark) {
   if (bits == nullptr || w <= 0 || h <= 0) return;
@@ -1335,7 +1336,7 @@ void put_bitmap(Canvas& canvas, int32_t x, int32_t y, int32_t w, int32_t h, cons
     if (y + height > canvas.clip_y1) height = canvas.clip_y1 - y;
     if (width <= 0 || height <= 0) return;
   }
-  // **I el que el control deu**: what is outside the redraw box was not asked for, but the pixels inside are the picture's own
+  // **And what the control owes**: what is outside the redraw box was not asked for, but the pixels inside are the picture's own
   // columns and not the first ones of it.
   if (canvas.in_draw) {
     const int32_t right = canvas.redraw_x + canvas.redraw_w;
@@ -1742,7 +1743,7 @@ bool draw_fill_rect(Canvas& canvas, uint16_t x, uint16_t y, uint16_t w, uint16_t
   if (y + h > canvas.height) h = static_cast<uint16_t>(canvas.height - y);
   const uint8_t level_value = clamped(level);
   const uint8_t packed = static_cast<uint8_t>((level_value << 4) | level_value);
-  // **I el nivell que ha posat down és tinta de la pàgina** (0.189.43): `put_rect` and `draw_clear` told the counters and
+  // **And the level it has put down is ink of the page** (0.189.43): `put_rect` and `draw_clear` told the counters and
   // this one did not, so a page drawn with `ui.fill_rect` read as a page of nothing and every present of it went up with
   // the cheap `du` —the ghost of the ink under it kept, which is what the e-ink panel shows (docs/50, docs/90).
   note_level(level_value);
@@ -1854,7 +1855,7 @@ void image_mask_row(void* context, uint16_t source_y, const uint8_t* packed) {
 void image_row(void* context, uint16_t source_y, const uint8_t* packed) {
   ImagePlace& place = *static_cast<ImagePlace*>(context);
   Canvas& canvas = *place.canvas;
-  // **A picture drawn at its own size is a copy of rows and not a loop of pixels** (1.0.10, mesurat amb l'app `map`): the loop below
+  // **A picture drawn at its own size is a copy of rows and not a loop of pixels** (1.0.10, measured with the `map` app): the loop below
   // is sixty-five thousand divisions and branches for every tile of 256×256 —about twenty-five of the thirty milliseconds that a tile
   // took to arrive at the glass—, and a tile is already the packing the glass takes. When the columns are the source's own, the rows
   // are one to one and the row lands on an even pixel with the whole width inside the clip, the row goes whole (docs/30, docs/75).
@@ -1913,7 +1914,7 @@ void image_row(void* context, uint16_t source_y, const uint8_t* packed) {
 const uint32_t kImageFileBytes = 2u << 20;
 const uint32_t kImageScratchBytes = 3u << 20;
 
-// **La marca d'un botó, dibuixada fora i portada com una imatge** (0.185.1): the five marks of the card of the bar —the
+// **The mark of a key, drawn outside and brought in as a picture** (0.185.1): the five marks of the card of the bar —the
 // arrow, the cross, the wheel, the circle that starts again and the switch— are **drawings** and not a table of lines in this
 // file: `tools/iconart.py` makes them the way the paper project made its icons, in a box of 448 reduced in one pass, and the
 // kernel reads `/res/icons/<name>.png` and writes it in the face of the key. **The levels of the file are mapped to the face
@@ -1947,7 +1948,7 @@ void icon_row(void* context, uint16_t source_y, const uint8_t* packed) {
       const uint8_t byte = packed[at / 2];
       const uint8_t level = ((at & 1) == 0) ? static_cast<uint8_t>(byte >> 4)
                                             : static_cast<uint8_t>(byte & 0x0F);
-      // **El paper del dibuix és la cara de la clau** (15 in the file is the face, 0 is the mark): the two ends are the
+      // **The paper of the drawing is the face of the key** (15 in the file is the face, 0 is the mark): the two ends are the
       // face's own and everything between them keeps the drawing's greys (docs/30).
       const int32_t mapped = static_cast<int32_t>(place.paper) +
                              static_cast<int32_t>(15 - level) *
@@ -1966,7 +1967,7 @@ bool picture_of_a_mark(Canvas& view, const char* name, int32_t x, int32_t y, int
                        uint8_t ink, hal::UpdateMode mode) {
   pal::MemoryTag who_asks(pal::kMemoryUi, shell::app_id());
   if (name == nullptr || name[0] == '\0' || w <= 0 || h <= 0) return false;
-  // **La marca és quadrada i no s'estira** (0.185.3): the five pictures are a square of 64 and the box they are given is not
+  // **The mark is square and does not stretch** (0.185.3): the five pictures are a square of 64 and the box they are given is not
   // always one —the top of a key with a word under it is as wide as the key—, so what is drawn is the **biggest square that
   // fits**, centred. A mark stretched to the width of a key is a gear that is an oval, which is a drawing nobody made.
   const int32_t side = (w < h) ? w : h;
@@ -2066,8 +2067,8 @@ bool caps_for_lua(luabind::UIInfo& out) {
   return true;
 }
 
-// **La porta de l'export per a Lua** (0.192.51): the pixels of a canvas written as a PNG by the kernel, o sigui que l'app dona la
-// ranura i el camí i no passa ni un byte (docs/30, docs/75).
+// **The door of the export for Lua** (0.192.51): the pixels of a canvas written as a PNG by the kernel, that is to say the app gives the
+// slot and the path and not a byte goes through it (docs/30, docs/75).
 bool export_for_lua(int16_t slot, const char* path, const char*& code, const char*& reason) {
   return export_a_png(slot, path, code, reason);
 }
@@ -2097,7 +2098,7 @@ bool canvas_fill_for_lua(int16_t slot, uint16_t x, uint16_t y, uint8_t level, co
 }
 
 bool present_for_lua(const char* mode) {
-  // **Una pàgina que torna després d'una imatge torna la barra** (0.183.0): a splash washes the whole panel —the strip of the
+  // **A page that comes back after a picture brings the bar back** (0.183.0): a splash washes the whole panel —the strip of the
   // system with it— and its own place is not painted again by anybody: the clock and the charge are the bar's, and the bar
   // only paints when it has something new. An app that puts a moment on the glass and comes back is the moment the strip is
   // owed, and it is asked for here and not at the splash itself, because a bar painted while the picture is up is a strip
@@ -2112,8 +2113,8 @@ bool present_for_lua(const char* mode) {
   return present_all(chosen);
 }
 
-// **Les caixes de la pàgina sobre la imatge que l'app ha demanat al seu manifest** (0.189.38, l'amo: *«així es queda
-// l'splash amb la barra de progrés que creix mentre l'app carrega completament»*): the door an app opens while it starts,
+// **The boxes of the page over the picture the app asked for in its manifest** (0.189.38, the owner: *«this way the splash
+// stays with the progress bar that grows while the app loads completely»*): the door an app opens while it starts,
 // where the boxes of what it has drawn go up over the picture and **the page stays owed** for the present that will take it
 // away. The strip of the system is asked for here for the same reason `present()` asks for it: a picture washes the whole
 // panel and the bar paints itself only when something of it changes (0.183.0, docs/30, docs/50).
@@ -2125,7 +2126,7 @@ bool present_over_for_lua() {
   return present_over();
 }
 
-// **I aguantar la pàgina** (0.189.42): the same door the card of the system uses, said by an app that is finishing its page
+// **And holding the page** (0.189.42): the same door the card of the system uses, said by an app that is finishing its page
 // while the picture of its own start is still on the glass (docs/30, docs/50).
 bool hold_page_for_lua(bool on) { return hold_the_page(on); }
 
@@ -2222,9 +2223,9 @@ uint8_t list_page_of_for_lua(uint16_t height, uint16_t row_height, uint16_t item
   return page.pages;
 }
 
-// **El desplegable que una barra va pintar al paper** (0.192.39): the bar has no buffer —its card goes into the page's own pixels—
-// o sigui que el rectangle s'ha de recordar aquí per poder-lo tornar a paper quan el menú es plega. N'hi ha prou amb un: una pàgina
-// té una barra i un desplegable obert alhora (docs/30, docs/90).
+// **The drop-down a bar has painted on the paper** (0.192.39): the bar has no buffer —its card goes into the page's own pixels—
+// that is to say the rectangle has to be remembered here to be able to bring it back to paper when the menu folds. One is enough: a page
+// has one bar and one open drop-down at a time (docs/30, docs/90).
 struct BarCard {
   int16_t slot = kNoSlot;
   uint16_t x = 0;
@@ -2269,9 +2270,9 @@ static void compose_the_hole(int16_t under, int32_t x, int32_t y, uint16_t w, ui
   }
 }
 
-// **El forat del desplegable** (0.192.39, l'amo: *«El menú contextual de Files no reacciona gaire bé i passa l'event a la vista … El
-// menú contextual es comporta com un modal, sempre sobre el resta de la vista i s'ha de tancar per tornar a enviar events a la
-// vista»*): when the menu of a bar is folded the rectangle it painted has to go back to paper and **the controls that were under it
+// **The hole of the drop-down** (0.192.39, the owner: *«The context menu of Files does not react too well and passes the event to the view … The
+// context menu behaves like a modal, always over the rest of the view and it has to be closed to send events to the
+// view again»*): when the menu of a bar is folded the rectangle it painted has to go back to paper and **the controls that were under it
 // have to come back**, which is the rule of the hole of a card that goes away (`request_release`): nobody keeps a copy of what was
 // underneath, and the system's answer to «what was there» is the app's own controls (docs/30, docs/90).
 bool menu_bar_hole(int16_t slot) {
@@ -2279,7 +2280,7 @@ bool menu_bar_hole(int16_t slot) {
   if (bar == nullptr || g_bar_card.slot != slot || g_bar_card.w == 0 || g_bar_card.h == 0) return false;
   const int16_t painter = painting_holder(bar->parent);
   if (painter < 0) return false;
-  // **El rectangle del desplegable ja és als píxels del pare de la barra** (0.192.44): `menu_bar_draw` desa `target.x + menu_x`,
+  // **The rectangle of the drop-down is already in the pixels of the bar's parent** (0.192.44): `menu_bar_draw` keeps `target.x + menu_x`,
   // and `target.x` is already the bar's own place in the canvas it paints into —summing `bar->x` here painted the hole of a
   // bar placed at (12,12) twelve pixels to the right and down, so the card of the menu before stayed on the glass and the paper
   // landed where nobody had painted anything (found on the emulator with the `shell`, whose bar sits at the margin of the page
@@ -2302,13 +2303,13 @@ bool menu_bar_hole(int16_t slot) {
                              : (page_h - offset_y);
   g_bar_card.slot = kNoSlot;
   if (hole_w <= 0 || hole_h <= 0) return false;
-  // **El desplegable és una targeta i la seva cantonada és la de la pàgina**: twelve pixels of corner, the same arithmetic
+  // **The drop-down is a card and its corner is the page's**: twelve pixels of corner, the same arithmetic
   // `menu_bar_draw` uses, so the paper does not eat four pieces of the page the card never touched (docs/92).
   int32_t radius = ((hole_w < hole_h) ? hole_w : hole_h) / 3;
   if (radius > 12) radius = 12;
   draw_round_fill(g_canvases[painter], offset_x, offset_y, hole_w, hole_h, radius, g_paper_level,
                   hal::UpdateMode::kGl16, /*named=*/true);
-  // **I el que hi havia sota el desplegable torna sol, i només dins del forat** (0.192.39): a control with a buffer is composed
+  // **And what was under the drop-down comes back alone, and only inside the hole** (0.192.39): a control with a buffer is composed
   // from it —its buffer is still the truth of what it holds— and one without a buffer is asked to draw itself again. Asking the
   // whole subtree to draw painted the terminal of the `shell` from end to end, and the ink the menu had never touched came back a
   // shade greyer (measured on the emulator: 54 against 26 of the black), and it painted a line of the page of `Files` that the app
@@ -2319,7 +2320,7 @@ bool menu_bar_hole(int16_t slot) {
   // and the paper of the hole stayed on the glass—. Every `open_draw` that cuts sets it and every `close_draw` clears it, so
   // this is only a belt after a control that forgot (docs/30, docs/90).
   g_canvases[painter].clipped = false;
-  // **I la barra mateixa**, que ha de treure el mot que era invertit.
+  // **And the bar itself**, which has to take away the word that was inverted.
   invalidate(slot);
   return true;
 }
@@ -2488,7 +2489,7 @@ uint8_t icon_grid_page_cell_for_lua(int16_t slot, uint8_t count, uint8_t index, 
   return icon_grid_page_cell(slot, count, index, columns, scale, delta, lines, names);
 }
 
-// **Les imatges dels moments, per a una pàgina** (0.183.0): the list and the picture are the kernel's and the interpreter
+// **The pictures of the moments, for a page** (0.183.0): the list and the picture are the kernel's and the interpreter
 // only carries them, so a page that offers the moments of the system is a page that reads them. A word this build does not
 // know is a path —that is the prompt's rule and it is the same call— and a moment that has no picture says why through
 // `last_error` (docs/30, docs/50).
@@ -2499,7 +2500,7 @@ bool splash_show_for_lua(const char* moment_or_path) {
   if (moment_or_path == nullptr || moment_or_path[0] == '\0') return false;
   const splash::Kind moment = splash::kind_of(moment_or_path);
   const bool done = (moment != splash::kNone) ? splash::show(moment) : splash::show(moment_or_path);
-  // **La barra del sistema queda deuda** (0.183.0): the wash of a picture takes the strip with it and nothing paints it again
+  // **The bar of the system is left owed** (0.183.0): the wash of a picture takes the strip with it and nothing paints it again
   // until the page that comes back asks for it (`present_for_lua`) (docs/50).
   if (done) g_splash_took_the_strip = true;
   return done;
@@ -2514,13 +2515,13 @@ const char* splash_error_for_lua() { return splash::last_error(); }
 // **The present that keeps the boxes apart** (0.168.1), declared here because the table of the ops is filled a few lines
 // below and its body lives with the other presents of the page, after `paint_root` (docs/30).
 bool present_each(hal::UpdateMode mode);
-// **El que l'app ha dibuixat no deu res al vidre** (0.200.54): declared here because the door that publishes it is above the body.
+// **What the app has drawn owes nothing to the glass** (0.200.54): declared here because the door that publishes it is above the body.
 void forget_the_damage();
 
 // **The strip of dots of the old project, measured once** (0.112.0): the numbers are the ones its owner settled on
-// with the board in his hand —*«vull que els cercles siguin una mica mes grans, amb una vora negra i les boles
-// unides per un pal»*, and then *«l'actual mes fosc que els altres»* and *«el cercle que representa la pagina actual
-// ha de ser mes gros que els altres»*— and they are **fixed**, and not a third of the height of the box: a strip of
+// with the board in his hand —*«I want the circles to be a bit bigger, with a black edge and the balls
+// joined by a rod»*, and then *«the current one darker than the others»* and *«the circle that represents the current page
+// has to be bigger than the others»*— and they are **fixed**, and not a third of the height of the box: a strip of
 // this build has to look the same in every app that shows it, and a counter whose balls change size with the box they
 // were given is not the same counter (docs/30, docs/92 §27).
 const int32_t kDotSmall = 19;  // the diameter of the balls of the pages that are not open, drawn as a ring of ink
@@ -2542,7 +2543,7 @@ bool paint_dots(Canvas& canvas, int32_t x, int32_t y, int32_t width, int32_t bal
                 uint16_t current, uint8_t level, uint8_t background, hal::UpdateMode mode);
 
 // **The band of the footer is the box the paginator is designed in, and not a third of a row** (0.176.0): the owner,
-// *«el paginador ha de ser igual a tot arreu, si no no s'entén que és un control paginador»*. It was a third of the row
+// *«the paginator has to be the same everywhere, otherwise it is not understood what a paginator control is»*. It was a third of the row
 // clamped between twenty-four and thirty-seven, so **the same control came out at twenty pixels in a list of short rows,
 // at twenty-four under a grid and at twenty-five in a `ui.dots`** —three sizes of one thing, and a size is what tells a
 // person that two drawings are the same control—. Now the strip is always the design: a ball of twenty-five, twelve of
@@ -2567,10 +2568,10 @@ int32_t grid_footer(int32_t height) { return (height > 160) ? kDotDesignH : 0; }
 // (0.186.1, docs/30, docs/90).
 bool boot(hal::IPlatform& platform, uint16_t top_rows) {
   (void)platform;
-  // **Un arrencament és un vidre que ningú no ha bloquejat** (0.189.99): the lock is a state of the glass of an app and not a
+  // **A boot is a glass nobody has locked** (0.189.99): the lock is a state of the glass of an app and not a
   // setting, so a boot starts with the bar where it belongs (docs/30, docs/50).
   g_screen_locked = false;
-  // **I els tres tocs tornen a ser del sistema**: a boot is a glass nobody has asked anything of (0.189.101, docs/30).
+  // **And the three taps are the system's again**: a boot is a glass nobody has asked anything of (0.189.101, docs/30).
   g_three_taps_close = true;
   g_pinch_close = true;
   // **The face of the whole glass, before anything is drawn and whether or not there is a glass**: the typeface is the
@@ -2586,8 +2587,8 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
   if (!display::available()) return false;
   // **The view of an app is the glass **under the bar of the system**, and never the bar: a page that goes
   // wrong cannot take the hour with it (docs/30).
-  // **I la franja de baix** (0.190.287): the rows the system keeps under the page of the app go with the bar, o sigui que un
-  // arrencament sense barra —el de les suites, que passen zero— tampoc no en té (docs/30, docs/50).
+  // **And the bottom strip** (0.190.287): the rows the system keeps under the page of the app go with the bar, that is to say a
+  // boot without a bar —the one of the suites, which pass zero— has none of it either (docs/30, docs/50).
   const uint16_t bottom_rows = (top_rows == 0) ? 0 : bar::bottom_height();
   if (display::height() <= top_rows + bottom_rows) return false;
   const uint16_t usable = static_cast<uint16_t>(display::height() - top_rows - bottom_rows);
@@ -2725,14 +2726,14 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      picker_draw,
                                      picker_hit,
                                      picker_pages_for_lua,
-                                     // **On cau el número d'un slider quan hi cau un dit** (0.192.34): the fields of this table keep
-                                     // the order of the struct, o sigui que el que s'afegeix va al final i els de dalt no es mouen
+                                     // **Where the number of a slider falls when a finger falls on it** (0.192.34): the fields of this table keep
+                                     // the order of the struct, that is to say what is added goes at the end and the ones above do not move
                                      // (docs/30, docs/90).
                                      slider_value_at,
-                                     // **I guardar un canvas com a PNG** (0.192.51): the last one, for the same reason.
+                                     // **And saving a canvas as a PNG** (0.192.51): the last one, for the same reason.
                                      export_for_lua,
-                                     // **I el mapa** (1.1.30): el dibuix dels trossos, el dit i el cau que comparteixen tots
-                                     // els mapes del sistema, al final pel mateix motiu (docs/30, docs/90).
+                                     // **And the map** (1.1.30): the drawing of the tiles, the finger and the cache that all
+                                     // the maps of the system share, at the end for the same reason (docs/30, docs/90).
                                      mapview::draw_all,
                                      mapview::missing,
                                      mapview::tap,
@@ -2748,13 +2749,18 @@ bool boot(hal::IPlatform& platform, uint16_t top_rows) {
                                      mapview::pump,
                                      mapview::layers,
                                      mapview::layer,
-                                     mapview::queue_forget});
-  // **I les imatges dels moments del sistema** (0.183.0): one call of a page can put the picture of the boot, of the way
+                                     mapview::queue_forget,
+                                     // **And the 3D view** (1.1.83): the model of the disk painted in the canvas of a control with
+                                     // the turn, the camera and the two inks the page says, at the end for the same reason (docs/30, docs/90).
+                                     view3d::draw,
+                                     view3d::load,
+                                     view3d::forget});
+  // **And the pictures of the moments of the system** (0.183.0): one call of a page can put the picture of the boot, of the way
   // down, of the battery or of the error on the glass, which is what a page that offers them needs and what it cannot do
   // by drawing: the wash of a moment is the whole panel and the picture is a file of the disk (docs/30, docs/50).
   luabind::set_splash_ops(luabind::SplashOps{splash_count_for_lua, splash_word_for_lua, splash_show_for_lua,
                                              splash_hide_for_lua, splash_error_for_lua});
-  // **El paquet d'un administrador** (0.189.99): the two calls the `admin` table of an administrator's machine answers. The
+  // **The package of an administrator** (0.189.99): the two calls the `admin` table of an administrator's machine answers. The
   // table is built by the interpreter only for an app whose manifest says so, and this is the system's half of it (docs/30).
   luabind::set_admin_ops(luabind::AdminOps{lock_the_screen, screen_locked, three_taps_close, set_three_taps_close,
                                            pinch_closes, set_pinch_close,
@@ -2816,7 +2822,7 @@ void attach_the_view(bool wash) {
   // **And the faces it loaded go back too**: the block of an app is the app's, and an app that ends with a
   // font loaded would leave a kilobyte of the extra memory spoken for by nobody (docs/30, docs/75).
   release_faces();
-  // **I la taula, si havia crescut per aquesta pàgina, torna a baixar abans que la que ve comenci** (0.193.0): nothing but the view is
+  // **And the table, if it had grown for this page, comes back down before the next one begins** (0.193.0): nothing but the view is
   // left, which is the only moment the shrinking is safe and the only moment it is owed (docs/75, docs/90).
   shrink_the_table();
   memset(root().bits, 0xFF, root().bytes);
@@ -2837,13 +2843,13 @@ void attach_the_view(bool wash) {
   // between two apps, and the next one started on the ghost of it—. `g_page_owes_nothing` is false the moment anything
   // reaches the view, composed or drawn, and when it says there is ink that nobody counted the wash is the sixteen-level
   // one, which cleans without the flash of the full one (found by this suite, 9/11).
-  // **I un deute sencer ja és el rentat** (0.190.27, el log del despert per una alarma del 19/11): the app's first present
-  // paints the whole view with a mode that cleans when the system owes it (`present()` → `present_all(kGc16)`), o sigui que
-  // rentar la pàgina blanca aquí és pagar dues vegades el mateix vidre —**799 ms d'un `gld16` de blanc i 782 ms del `gc16` de
-  // l'app, 1,58 s dels 3,87 s d'una arrencada per una alarma**—. És el mateix argument que una arrencada amb imatge pròpia ja
-  // fa servir (`attach_under_a_picture`): quan alguna cosa deu la pàgina, la passada que la paga és la que neteja. **I el
-  // `g_page_owes_nothing` que en surt és fals**, perquè el que hi ha al vidre no és la pàgina blanca sinó el que hi deixés el
-  // que la tenia (docs/30, docs/50, docs/95).
+  // **And a whole debt is already the wash** (0.190.27, the log of the wake-up by an alarm of 19/11): the app's first present
+  // paints the whole view with a mode that cleans when the system owes it (`present()` → `present_all(kGc16)`), that is to say
+  // washing the white page here is paying twice for the same glass —**799 ms of a `gld16` of white and 782 ms of the `gc16` of
+  // the app, 1.58 s of the 3.87 s of a boot by an alarm**—. It is the same argument a boot with a picture of its own already
+  // uses (`attach_under_a_picture`): when something owes the page, the pass that pays it is the one that cleans. **And the
+  // `g_page_owes_nothing` that comes out of it is false**, because what is on the glass is not the white page but what the one
+  // that had it left there (docs/30, docs/50, docs/95).
   const bool ink_on_the_glass = wash && !g_owe_all && (g_levels != 0 || g_ink_on_the_view);
   if (ink_on_the_glass) {
     // **The budget of quick paints is the passes and not the boxes the page was drawn with** (0.179.5): a page of forty words
@@ -2867,7 +2873,7 @@ void attach_the_view(bool wash) {
   // picture of the splash is on the glass and it never passed through a primitive of the page— and the app's own
   // `ui.clear(15, …)` is then the pass that paints the page whole, which is what it is for (docs/30, docs/50).
   //
-  // **I una vista que no s'ha rentat amb una imatge al darrere sí que és blanca** (0.189.39): the app that starts under its
+  // **And a view that has not been washed with a picture behind it is white all the same** (0.189.39): the app that starts under its
   // own picture gets a view the system handed white and a `ui.clear(15)` of paper is paper —what is on the glass is the
   // picture, and the page of the app is owed whole and clean by `owe_the_page()`, which is the pass that takes it away—.
   g_page_owes_nothing = wash ? ink_on_the_glass : true;
@@ -2882,7 +2888,7 @@ void attach_the_view(bool wash) {
 
 void attach() { attach_the_view(/*wash=*/true); }
 
-// **I la vista d'un arrencament amb imatge, sense el rentat** (0.189.39): the picture washes the whole panel a moment later,
+// **And the view of a boot with a picture, without the wash** (0.189.39): the picture washes the whole panel a moment later,
 // so the clean page between two apps would be paid twice (docs/30, docs/50).
 void attach_under_a_picture() { attach_the_view(/*wash=*/false); }
 
@@ -2894,8 +2900,8 @@ bool clear(uint8_t level, const char* mode) {
   // asks the glass for it in one pass before an app draws a single control, so an app that starts its page with
   // `ui.clear(15, …)` —which six apps of this tree do, eleven times between them— was paying a second whole-page clean for
   // paper that is already clean, and on e-ink that clean is a flash of the glass. The owner's rule is the other way round:
-  // *«en cas de que el sistema demani un redibuixat de la vista a una app, aquesta ho farà a la qualitat que necessiti…
-  // el sistema sempre et passarà una vista neta»*. Nothing has been painted since, so there is nothing to erase
+  // *«if the system asks an app for a redraw of the view, the app will do it at the quality it needs…
+  // the system will always hand you a clean view»*. Nothing has been painted since, so there is nothing to erase
   // (docs/30, docs/50).
   if (g_page_owes_nothing && level == 15) {
     log_printf(pal::kLogDebug, "UI", "a clear of a page the system handed white: nothing to wash");
@@ -2908,7 +2914,7 @@ bool clear(uint8_t level, const char* mode) {
   // damage of its own, so filling the view takes the pixels of every one of them and nothing asked them for it —the
   // page came back **without the control that had not moved**, and no present put it there again. The New button of
   // the 2048 sits at `y` eight and its `x` is measured from the width alone: a view that grew downwards left it
-  // exactly where it was, and the word came off the glass for ever — *«el botó new desapareix»* (the paper's owner,
+  // exactly where it was, and the word came off the glass for ever — *«the new button disappears»* (the paper's owner,
   // 14/11)—. It is the rule a hole in the page already follows, which is why the helper is the one that fills a hole
   // (docs/30, docs/90).
   invalidate_covered(0, 0, 0, root().width, root().height, 0, 0);
@@ -3115,7 +3121,7 @@ bool invalidate(int16_t slot) {
   // **And a father that paints itself whole owes what its children had there** (0.168.4): the paper of a grid covers the
   // canvases of its cells, and a child with nothing changed of its own is never composed again —so the picture stayed under
   // the paper and the name, which has no canvas at all, was gone from the glass for good—. That is what the owner sees as
-  // *«l'efecte de perdre el contingut és quan uso el focus»*: the ring of a cell invalidates the grid, the grid paints its
+  // *«the effect of losing the content is when I use the focus»*: the ring of a cell invalidates the grid, the grid paints its
   // whole box and the cells it holds are not asked for their buffers. Asking them is exactly the rule of the composition,
   // the father asks every child, and it is done here so that no control has to remember it (docs/30, docs/90).
   //
@@ -3261,7 +3267,7 @@ bool canvas_clear(int16_t slot, uint8_t level, const char* mode) {
   // something —so a page that clears itself and paints its primitives again came back **without the control that had not
   // moved**, and no present put it back. The New button of the 2048 sits at `y` eight and its `x` is measured from the
   // width alone: a view that grew downwards left it exactly where it was, unmarked, and the word came off the glass for
-  // ever — *«el botó new desapareix»* (the paper's owner, 14/11, and the emulator showed the same: the page of a height
+  // ever — *«the new button disappears»* (the paper's owner, 14/11, and the emulator showed the same: the page of a height
   // that changed kept the score and the button off it)—. It is the rule a hole in the page already follows, which is why
   // the helper is the one that fills one (docs/30, docs/90).
   invalidate_covered(slot, 0, 0, width, height, 0, 0);
@@ -3285,11 +3291,11 @@ bool canvas_fill_rect(int16_t slot, uint16_t x, uint16_t y, uint16_t w, uint16_t
 // —or the size of the picture— scaled as it is read, cut to the canvas and to what the control owes, and the
 // damage left where it landed. The file is read into the app's extra memory and the decoder's block with it,
 // and both go back before this returns: a picture is on the page, not in the heap (docs/75).
-// **El cubell: una regió d'un to que es torna d'un altre to** (0.192.47, l'amo: *«Fes un cubell de pintura»*). És una primitiva del
-// canvas i no un bucle de Lua: la pàgina d'un dibuix és de centenars de kilobytes de quatre bits, i portar-la a l'intèrpret per tornar-la
-// pintada seria la memòria d'una app pagada per una eina. The walk is the classic scanline one —a run of the same level is filled and
-// every contiguous run of the rows above and below it is a seed— with the stack of spans in the extra memory, i el que queda sense
-// cabuda a la pila es diu: la regió no s'acaba de pintar i el que hi ha pintat és el de debò (docs/30, docs/50).
+// **The bucket: a region of one tone that turns into another tone** (0.192.47, the owner: *«Make a paint bucket»*). It is a primitive of the
+// canvas and not a loop of Lua: the page of a drawing is hundreds of kilobytes of four bits, and bringing it to the interpreter to bring it back
+// painted would be the memory of an app paid for by a tool. The walk is the classic scanline one —a run of the same level is filled and
+// every contiguous run of the rows above and below it is a seed— with the stack of spans in the extra memory, and what is left with no
+// room in the stack is said: the region is not finished and what is painted is the real thing (docs/30, docs/50).
 uint8_t level_at(const Canvas& canvas, int32_t x, int32_t y) {
   const uint8_t byte = canvas.bits[static_cast<uint32_t>(y) * canvas.stride + static_cast<uint32_t>(x) / 2];
   return ((x & 1) == 0) ? static_cast<uint8_t>((byte >> 4) & 0x0F) : static_cast<uint8_t>(byte & 0x0F);
@@ -3380,9 +3386,9 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
     reason = "that is not a path an app may name";
     return false;
   }
-  // **Una imatge es descodifica amb el processador i no amb el bus** (0.190.26, l'amo: *«al carregar una imatge, puja a 240»*):
-  // the read and the decoder both happen here, and a page-sized picture is the heaviest thing an app asks for in one call. El
-  // pintar-la després no ho és: això baixa sol quan el panell envia (docs/50, docs/60).
+  // **A picture is decoded with the processor and not with the bus** (0.190.26, the owner: *«when loading a picture, raises to 240»*):
+  // the read and the decoder both happen here, and a page-sized picture is the heaviest thing an app asks for in one call. The
+  // paint of it afterwards is not: that goes down by itself when the panel sends (docs/50, docs/60).
   power::work_cpu("a picture");
   hal::Stat info;
   if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile) {
@@ -3742,12 +3748,12 @@ uint16_t label_text(int8_t face, const char* text, uint16_t width, uint8_t scale
   const font::Face& current = face_of(face);
   const uint16_t whole = font::width(current, text, scale);
   const size_t length = strlen(text);
-  // **Un text que hi cap però no al bloc també s'acaba amb tres punts** (0.189.164, i era el forat que va deixar la
-  // 0.189.150): the block a label draws from is 256 B —it was 1 024 until the lock needed the bytes of a build whose `.bss`
+  // **A text that fits but does not fit the block also ends with three dots** (0.189.164, and it was the hole the
+  // 0.189.150 left): the block a label draws from is 256 B —it was 1 024 until the lock needed the bytes of a build whose `.bss`
   // was exactly full—, and a text that fit the box and not the block used to be copied up to the last byte: a label that
-  // ended in the middle of its own sentence, with no sign of having been cut, que és pitjor que una pàgina que diu que no hi
-  // cap. Un text és un byte per caràcter (docs/30), o sigui que tallar el bloc no parteix cap marca; es talla com tots els
-  // altres i amb el mateix senyal (docs/30, docs/75, docs/90).
+  // ended in the middle of its own sentence, with no sign of having been cut, which is worse than a page that says it does not
+  // fit. A text is one byte per character (docs/30), so cutting the block does not split any glyph; it is cut like all the
+  // others and with the same sign (docs/30, docs/75, docs/90).
   if (whole <= width && length <= cap - 1) {
     memcpy(out, text, length + 1);
     return whole;
@@ -3809,10 +3815,10 @@ bool label_draw(int16_t slot, const char* text, uint8_t color, uint8_t backgroun
     // **The line a label shows lives in a static block and not on the stack**: a kilobyte of the eight the
     // loop task has is not something a control that is drawn may borrow, and labels are drawn one at a time
     // (docs/75).
-    // **I el bloc és el que el vidre pot ensenyar i no més** (0.189.150): the widest glass of this system is 540 pixels
-    // across and the densest face draws four pixels per glyph at scale one, o sigui que cap línia que el vidre ensenyi
-    // arriba a cent trenta-cinc glifs —i el que no es veu no cal copiar-lo, perquè el que en queda fora ja el talla la
-    // caixa—. Two hundred and fifty-six is that with room to spare, and it gave back the three quarters of a kilobyte
+    // **And the block is what the glass can show and no more** (0.189.150): the widest glass of this system is 540 pixels
+    // across and the densest face draws four pixels per glyph at scale one, that is to say no line the glass shows
+    // reaches a hundred and thirty-five glyphs —and what is not seen does not need copying, because what is left outside is already cut by the
+    // box—. Two hundred and fifty-six is that with room to spare, and it gave back the three quarters of a kilobyte
     // that the lock of the screen needed in a build whose `dram0.bss` was exactly full (docs/60, docs/75).
     static char shown[256];
     const uint16_t line_h =
@@ -3869,8 +3875,8 @@ bool label_draw(int16_t slot, const char* text, uint8_t color, uint8_t backgroun
 
 // ---- the marks of the system (0.185.0) ----
 //
-// **Un botó sense vores és el seu dibuix** (l'amo: *«vull que siguin UIButton, però sense vores i amb una imatge/icona com a
-// contingut»*): a key of the card of the bar has no frame and no shadow, so what a person sees is the mark and nothing else,
+// **A key without edges is its drawing** (the owner: *«I want them to be UIButton, but without edges and with a picture/icon as
+// content»*): a key of the card of the bar has no frame and no shadow, so what a person sees is the mark and nothing else,
 // and the mark has to say what the key does at the size of it —thirty-two pixels on this glass—. They are drawn here, in two
 // levels and with the primitives of this file, and not loaded from a picture: a mark of the system that lived on the disk
 // would be a splash of the whole glass when the disk is not there, and one drawing serves the card, an app's button and the
@@ -3881,17 +3887,17 @@ struct Icon {
   const char* name;
 };
 
-// **Les onze marques del sistema** (0.189.157, i les tres de la ràdio des de la 0.190.219): the moon of the key that puts the
+// **The eleven marks of the system** (0.189.157, and the three of the radio since 0.190.219): the moon of the key that puts the
 // board to sleep was drawn by `draw_icon` and its name was not in this set, so a board with no `/res/icons` showed that key empty
-// —the set is what `an_icon_named` asks, and a mark that is not in it is not painted at all— i el candau de la 0.189.151 hi és des
-// de llavors, i **les tres de la ràdio** (docs/30, docs/45). **I les dues del joc** (0.192.26): la pausa i el play dels tres jocs,
-// que són la marca d'un botó d'una app com les altres i no una clau de la targeta (docs/45).
-// **I les dues de l'app de dibuix** (0.192.47, l'amo: *«Fes un cubell de pintura i un pinzell gros com a icona, usant l'estètica
-// predominant en les icones, posa-li detalls»*): the bucket and the brush are marks of the same set as the other fifteen —the card
+// —the set is what `an_icon_named` asks, and a mark that is not in it is not painted at all— and the padlock of 0.189.151 is in it since
+// then, and **the three of the radio** (docs/30, docs/45). **And the two of the game** (0.192.26): the pause and the play of the three games,
+// which are the mark of a key of an app like the others and not a key of the card (docs/45).
+// **And the two of the drawing app** (0.192.47, the owner: *«Make a paint bucket and a big brush as an icon, using the aesthetic
+// predominant in the icons, put details on it»*): the bucket and the brush are marks of the same set as the other fifteen —the card
 // of the bar and the tools of an app are drawn by one function and named by one table— (docs/30, docs/45, docs/92).
-// **I el més** (1.1.46, l'amo: *«El botó New també ha de ser una icona com la que hem usat a altres apps»*): the key that adds
-// an event to the agenda, que no és el cercle de tornar a començar dels jocs —allà el New torna una partida i aquí n'afegeix una
-// de nova, i el dibuix ho diu— (docs/30, docs/45).
+// **And the plus** (1.1.46, the owner: *«The New button also has to be an icon like the one we have used in other apps»*): the key that adds
+// an event to the agenda, which is not the circle of starting again of the games —there the New gives back a game and here it adds one
+// new, and the drawing says it— (docs/30, docs/45).
 const Icon kIcons[] = {
     {"back"}, {"close"}, {"settings"}, {"reboot"}, {"poweroff"}, {"home"}, {"lock"}, {"deepsleep"},
     {"bluetooth"}, {"wifi"}, {"gps"}, {"pause"}, {"play"}, {"bucket"}, {"brush"}, {"plus"},
@@ -3908,7 +3914,7 @@ void icon_line(Canvas& view, int32_t x0, int32_t y0, int32_t x1, int32_t y1, int
   }
 }
 
-// **La punta plena d'una fletxa** (0.185.0): a mark of thirty-eight pixels has no room for a head of two lines —it read as a
+// **The filled tip of an arrow** (0.185.0): a mark of thirty-eight pixels has no room for a head of two lines —it read as a
 // comma on the glass— so the head of the restart is a triangle walked row by row, which is the same arithmetic `fillTriangle`
 // does in the paper project and not a second shape of this file (docs/30, docs/92).
 void icon_triangle(Canvas& view, int32_t ax, int32_t ay, int32_t bx, int32_t by, int32_t cx, int32_t cy, uint8_t level,
@@ -3966,8 +3972,8 @@ void icon_triangle(Canvas& view, int32_t ax, int32_t ay, int32_t bx, int32_t by,
 // walked as eight symmetric points and dropping the ones a predicate refuses. **The gap is a test on the way the point is from the
 // middle** —a quadrant and a share of the radius— and not an angle in radians, because there is no cosine in this file and an
 // eighth of a circle is two comparisons (docs/30, docs/92).
-// **I el ventall** (0.190.219): the wifi is three arcs that open upwards from a dot, o sigui que el que es dibuixa és la part de
-// dalt de cada cercle —de 26 a 154 graus, que és el que fa un ventall i no una mitja circumferència— i la resta no hi és (docs/92).
+// **And the fan** (0.190.219): the wifi is three arcs that open upwards from a dot, that is to say what is drawn is the top part of
+// each circle —from 26 to 154 degrees, which is what makes a fan and not a half circumference— and the rest is not there (docs/92).
 enum class RingGap { kWhole, kTopRight, kTop, kFan };
 
 void icon_ring(Canvas& view, int32_t cx, int32_t cy, int32_t radius, RingGap gap, uint8_t level,
@@ -4015,7 +4021,7 @@ const char* icon_at(uint8_t index) { return (index < kIconCount) ? kIcons[index]
 
 uint8_t icon_count() { return kIconCount; }
 
-// **Les sis marques, una funció** (0.185.0, i la casa des de la 0.189.139): every mark is drawn in the box it is given, centred, with a reach of thirty per
+// **The six marks, one function** (0.185.0, and the house since 0.189.139): every mark is drawn in the box it is given, centred, with a reach of thirty per
 // cent of the shorter side, so a key of sixty-four and a button of a hundred carry the same drawing at two sizes.
 bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t width, int32_t height, uint8_t level,
                hal::UpdateMode mode) {
@@ -4027,16 +4033,16 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
   const int32_t stroke = (side >= 32) ? 3 : 2;
   if (reach < 5) return false;
   if (strcmp(name, "back") == 0) {
-    // **Una fletxa cap a l'esquerra**: the shaft and a head of two arms, which is the way back in every hand of this glass.
+    // **An arrow to the left**: the shaft and a head of two arms, which is the way back in every hand of this glass.
     icon_line(view, cx - reach, cy, cx + reach, cy, stroke, level, mode);
     icon_line(view, cx - reach, cy, cx - reach / 2, cy - reach / 2, stroke, level, mode);
     icon_line(view, cx - reach, cy, cx - reach / 2, cy + reach / 2, stroke, level, mode);
   } else if (strcmp(name, "close") == 0) {
-    // **Una creu**: the two diagonals of the command, the same mark the box of a text box empties itself with.
+    // **A cross**: the two diagonals of the command, the same mark the box of a text box empties itself with.
     icon_line(view, cx - reach, cy - reach, cx + reach, cy + reach, stroke, level, mode);
     icon_line(view, cx + reach, cy - reach, cx - reach, cy + reach, stroke, level, mode);
   } else if (strcmp(name, "settings") == 0) {
-    // **Una roda dentada**: the ring, the hub and eight teeth, which is the one mark that says «the things of the system»
+    // **A gear**: the ring, the hub and eight teeth, which is the one mark that says «the things of the system»
     // without a word. The teeth are the eight directions of a table and not a cosine, and they are short: a tooth as long as
     // the ring is a sun, which is the mark of a brightness and not of a setting (measured on the emulator, docs/30, docs/92).
     const int32_t ring = (reach * 60) / 100;
@@ -4052,7 +4058,7 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
       icon_line(view, ax, ay, bx, by, stroke + 1, level, mode);
     }
   } else if (strcmp(name, "reboot") == 0) {
-    // **Una fletxa circular**: a ring with its top-right quarter missing and **a filled head** on the end of the arc that is left,
+    // **A circular arrow**: a ring with its top-right quarter missing and **a filled head** on the end of the arc that is left,
     // pointing the way the arc goes, which is the mark of a thing that starts again (docs/30, docs/92).
     icon_ring(view, cx, cy, reach, RingGap::kTopRight, level, mode);
     const int32_t tip_x = cx + (reach * 60) / 100;
@@ -4060,7 +4066,7 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     icon_triangle(view, tip_x, tip_y, tip_x - reach / 2, tip_y - reach / 4, tip_x - reach / 4, tip_y + reach / 2, level,
                   mode);
   } else if (strcmp(name, "home") == 0) {
-    // **Una casa** (0.189.139): the two slopes of the roof and the three walls, which is the shape everybody reads at sixty
+    // **A house** (0.189.139): the two slopes of the roof and the three walls, which is the shape everybody reads at sixty
     // pixels and the one the key of the page of the start carries when the disk has no `/res/icons` (docs/30, docs/45).
     const int32_t eave = (reach * 62) / 100;
     const int32_t ridge = cy - (reach * 55) / 100;
@@ -4072,7 +4078,7 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     icon_line(view, cx + eave - stroke / 2, shoulder, cx + eave - stroke / 2, ground - stroke / 2, stroke, level, mode);
     icon_line(view, cx - eave + stroke, ground - stroke / 2, cx + eave - stroke, ground - stroke / 2, stroke, level, mode);
   } else if (strcmp(name, "lock") == 0) {
-    // **Un candau** (0.189.150): the shackle is a ring and the body is drawn over its lower half, so what is left of the
+    // **A padlock** (0.189.150): the shackle is a ring and the body is drawn over its lower half, so what is left of the
     // ring is the handle of a padlock —the same trick of one shape on another the other marks play— and the key of the
     // screen is read at sixty pixels as the thing that covers the glass (docs/30, docs/45).
     const int32_t body_h = (reach * 72) / 100;
@@ -4082,9 +4088,9 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     draw_round_fill(view, cx - body_w / 2, top, static_cast<uint16_t>(body_w), static_cast<uint16_t>(body_h),
                     (reach * 12) / 100, level, mode);
   } else if (strcmp(name, "bluetooth") == 0) {
-    // **La runa del Bluetooth** (0.190.219): a stem, two steps down its right that close the two loops of a "B", and a
-    // chevron from the left that stops at the middle. És el mateix dibuix que el de la barra (`bar_icons.cpp`) i no una lletra:
-    // una runa es llegeix a quaranta píxels i una `ᛒ` no (docs/30, docs/50, docs/92).
+    // **The Bluetooth rune** (0.190.219): a stem, two steps down its right that close the two loops of a "B", and a
+    // chevron from the left that stops at the middle. It is the same drawing as the one of the bar (`bar_icons.cpp`) and not a letter:
+    // a rune reads at forty pixels and a `ᛒ` does not (docs/30, docs/50, docs/92).
     const int32_t top = cy - reach;
     const int32_t bot = cy + reach;
     const int32_t step = (bot - top) / 3;
@@ -4098,9 +4104,9 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     icon_line(view, left, top + step, cx - step / 3, cy, stroke, level, mode);
     icon_line(view, cx - step / 3, cy, left, bot - step, stroke, level, mode);
   } else if (strcmp(name, "wifi") == 0) {
-    // **El ventall del wifi** (0.190.219): three half rings of growing radius and a dot at their foot, which is the mark of a
+    // **The fan of the wifi** (0.190.219): three half rings of growing radius and a dot at their foot, which is the mark of a
     // radio that is talking to a network. Each arc is the top half of a circle drawn three times so it has the weight of a
-    // line of this set —a one-pixel arc is an arc an e-ink panel eats— i el punt és a sota perquè els radis surtin d'ell
+    // line of this set —a one-pixel arc is an arc an e-ink panel eats— and the dot is below so that the radii come out of it
     // (docs/30, docs/92).
     const int32_t foot = cy + (reach * 55) / 100;
     for (int32_t ring = 1; ring <= 3; ++ring) {
@@ -4111,10 +4117,10 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     }
     draw_disc(view, cx, foot, stroke / 2 + 1, level, mode);
   } else if (strcmp(name, "gps") == 0) {
-    // **La mira del cel** (1.0.13, l'amo: *«Treu la funcionalitat de "Mesh", treu la icona del Mesh al panell desplegable i posa el
-    // GPS»*): l'anella, les quatre marques de fora i el punt del mig, que és **el mateix dibuix que la marca de la barra**
-    // (`bar_icons::kGps`) i que la icona de l'app (`apps/gps/res/icon.png`), o sigui que la targeta, la franja i la pàgina diuen el
-    // mateix amb la mateixa forma (docs/30, docs/45, docs/92).
+    // **The sight of the sky** (1.0.13, the owner: *«Take out the "Mesh" functionality, take out the Mesh icon in the drop-down panel and put the
+    // GPS»*): the ring, the four marks outside and the dot in the middle, which is **the same drawing as the mark of the bar**
+    // (`bar_icons::kGps`) and as the icon of the app (`apps/gps/res/icon.png`), that is to say the card, the strip and the page say the
+    // same with the same shape (docs/30, docs/45, docs/92).
     const int32_t radius = (reach * 58) / 100;
     const int32_t arm = (reach * 26) / 100;
     for (int32_t thick = -stroke / 2; thick <= stroke / 2; ++thick) {
@@ -4126,7 +4132,7 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     icon_line(view, cx + radius, cy, cx + radius + arm, cy, stroke, level, mode);
     draw_disc(view, cx, cy, stroke / 2 + 1, level, mode);
   } else if (strcmp(name, "pause") == 0) {
-    // **Les dues barres de la pausa** (0.192.26): two bars as wide as the stroke is thick, tall as the reach, and the gap between
+    // **The two bars of the pause** (0.192.26): two bars as wide as the stroke is thick, tall as the reach, and the gap between
     // them is the width of one —the shape everybody reads at forty pixels, which is the size a button of a game has (docs/30).
     const int32_t bar_w = (reach * 52) / 100;
     const int32_t gap = bar_w / 2;
@@ -4137,9 +4143,9 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     draw_fill_rect(view, static_cast<uint16_t>(cx + gap / 2), static_cast<uint16_t>(top), static_cast<uint16_t>(bar_w),
                    static_cast<uint16_t>(h), level, mode);
   } else if (strcmp(name, "bucket") == 0) {
-    // **El cubell** (0.192.47): the rim, the two walls that come in towards the bottom, the bottom itself, **the handle over the
-    // rim** and **the drip that falls from the right corner**, que és el que diu «aquí hi ha pintura» i el detall que el separa d'un
-    // poal buit. És el dibuix de `fill-drip` del clipart amb les línies d'aquest fitxer (docs/30, docs/45).
+    // **The bucket** (0.192.47): the rim, the two walls that come in towards the bottom, the bottom itself, **the handle over the
+    // rim** and **the drip that falls from the right corner**, which is what says «there is paint here» and the detail that separates it from an
+    // empty pail. It is the drawing of `fill-drip` of the clipart with the lines of this file (docs/30, docs/45).
     const int32_t rim_y = cy - (reach * 40) / 100;
     const int32_t rim_half = (reach * 72) / 100;
     const int32_t bottom_y = cy + (reach * 78) / 100;
@@ -4148,7 +4154,7 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     icon_line(view, cx - rim_half, rim_y, cx - bottom_half, bottom_y, stroke, level, mode);
     icon_line(view, cx + rim_half, rim_y, cx + bottom_half, bottom_y, stroke, level, mode);
     icon_line(view, cx - bottom_half, bottom_y, cx + bottom_half, bottom_y, stroke, level, mode);
-    // the handle: the two sides of an arc that leaves the rim and comes back to it, sobre seu
+    // the handle: the two sides of an arc that leaves the rim and comes back to it, over it
     const int32_t handle_top = cy - reach;
     icon_line(view, cx - rim_half, rim_y, cx - (rim_half * 40) / 100, handle_top, stroke, level, mode);
     icon_line(view, cx + rim_half, rim_y, cx + (rim_half * 40) / 100, handle_top, stroke, level, mode);
@@ -4161,9 +4167,9 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
                   mode);
     draw_disc(view, drip_x, drip_top + drop + drop / 3, drop - drop / 3, level, mode);
   } else if (strcmp(name, "brush") == 0) {
-    // **El pinzell** (0.192.47): the handle from the bottom left to the top right, **the collar of two lines** where the wood meets
-    // the bristles and **the bristles that open in a tip**, which is the `paint-brush` of the clipart —un traç gruixut i no la ploma
-    // d'escriure— amb el detall que el fa reconèixer a quaranta píxels (docs/30, docs/45).
+    // **The brush** (0.192.47): the handle from the bottom left to the top right, **the collar of two lines** where the wood meets
+    // the bristles and **the bristles that open in a tip**, which is the `paint-brush` of the clipart —a thick stroke and not the writing
+    // pen— with the detail that makes it recognisable at forty pixels (docs/30, docs/45).
     const int32_t handle_from_x = cx - (reach * 20) / 100;
     const int32_t handle_from_y = cy + (reach * 20) / 100;
     const int32_t handle_to_x = cx + reach;
@@ -4180,17 +4186,17 @@ bool draw_icon(Canvas& view, const char* name, int32_t x, int32_t y, int32_t wid
     icon_triangle(view, tip_x, tip_y, tip_x + (reach * 55) / 100, tip_y - (reach * 12) / 100,
                   tip_x + (reach * 20) / 100, tip_y - (reach * 58) / 100, level, mode);
   } else if (strcmp(name, "plus") == 0) {
-    // **Un més** (1.1.46): dos traços d'un sol pes que es creuen, que és el dibuix que `tools/iconart.py` fa amb el glif del
-    // clipart i el que una placa sense `/res/icons` hi posa en lloc seu (docs/30, docs/45).
+    // **A plus** (1.1.46): two strokes of a single weight that cross, which is the drawing `tools/iconart.py` makes with the glyph of the
+    // clipart and the one a board without `/res/icons` puts there in its place (docs/30, docs/45).
     icon_line(view, cx - reach, cy, cx + reach, cy, stroke, level, mode);
     icon_line(view, cx, cy - reach, cx, cy + reach, stroke, level, mode);
   } else if (strcmp(name, "play") == 0) {
-    // **El triangle del play** (0.192.26): the same filled tip the restart uses for its head, and it is the same triangle function
-    // —un joc que reprèn és una cosa que torna a caminar, i el dibuix ho diu amb la forma que aquest fitxer ja té (docs/30).
+    // **The triangle of play** (0.192.26): the same filled tip the restart uses for its head, and it is the same triangle function
+    // —a game that resumes is a thing that walks again, and the drawing says it with the shape this file already has (docs/30).
     icon_triangle(view, cx - (reach * 70) / 100, cy - reach, cx - (reach * 70) / 100, cy + reach, cx + reach, cy, level,
                   mode);
   } else {
-    // **El símbol d'apagar**: the ring with a gap at the top and the stem through it, which is the one mark the world
+    // **The power-off symbol**: the ring with a gap at the top and the stem through it, which is the one mark the world
     // already agrees on.
     icon_ring(view, cx, cy + reach / 5, reach, RingGap::kTop, level, mode);
     icon_line(view, cx, cy - reach, cx, cy + reach / 5, stroke, level, mode);
@@ -4227,7 +4233,7 @@ void paint_button(Canvas& view, int8_t face_slot, const font::Face& face, int32_
   int32_t lift = 4;
   const int32_t lift_cap = height / 3;
   if (lift > lift_cap) lift = lift_cap;
-  // **Un botó sense vores no té ombra on enfonsar-se** (0.185.0): the shadow is what a key of paper sinks into, and a key
+  // **A key without edges has no shadow to sink into** (0.185.0): the shadow is what a key of paper sinks into, and a key
   // whose face is the paper of its page has no paper of its own to give. It sinks the way this drawing already sinks a
   // selected one: **the face goes to the ink and the mark to the paper**, which on a card of the system is the whole of what
   // a person sees move (docs/30, docs/92).
@@ -4238,22 +4244,22 @@ void paint_button(Canvas& view, int8_t face_slot, const font::Face& face, int32_
   const bool selected = (pressed || focused);
   const uint8_t face_level = selected ? border : background;
   const uint8_t text_level = selected ? background : color;
-  // **Un sol buffer per a la paraula** (0.185.3): the two uses of it —the word beside a mark and the word of a button with no
+  // **A single buffer for the word** (0.185.3): the two uses of it —the word beside a mark and the word of a button with no
   // mark— are never both in one paint, and half a kilobyte of `.dram0.bss` twice is a chip that does not link (the board's
   // build was 272 bytes over when this was two buffers, docs/75).
   static char shown[512];
 
   if (!framed) {
-    // **Les cantonades de la clau són el paper de la targeta** (0.185.0): the scratch canvas of a button of the panel is a block
+    // **The corners of the key are the paper of the card** (0.185.0): the scratch canvas of a button of the panel is a block
     // of the extra memory and it starts black, so a face of paper with a corner of fourteen left four black brackets on the glass
     // —a frame nobody asked for—. The box is paper first and the face is drawn over it (measured on the emulator, docs/30, docs/50).
     //
-    // **I la tecla premuda es gira sencera** (0.189.43): the face of a key with no frame is the paper of the page, and a press
+    // **And a pressed key turns over whole** (0.189.43): the face of a key with no frame is the paper of the page, and a press
     // turns it over —the corners to ink and the mark to paper— which is the whole of what a person sees move on a key with no
     // shadow. Clearing with the face's level and not always with the paper is what makes the corners follow the press; the
     // fill over it keeps the rounded face (docs/30, docs/92).
     //
-    // **I la cara és la caixa del botó i no tot el canvas** (0.189.101): the clear was said for the scratch canvas of a key of
+    // **And the face is the box of the button and not the whole canvas** (0.189.101): the clear was said for the scratch canvas of a key of
     // the panel, which is the size of the key and starts black. **A button without a frame that a page draws has no buffer of
     // its own** —`ui.button` is made without one— and paints into the page, so clearing the canvas emptied the page under it:
     // the two sentences and the three dots of `Device Lock` went white with the first tap of its padlock (found on the
@@ -4273,7 +4279,7 @@ void paint_button(Canvas& view, int8_t face_slot, const font::Face& face, int32_
     // only when the button is not selected, because on a black face a black frame is nothing: what has to call for
     // attention is the fill (docs/92).
     //
-    // **I el marc és un farcit i no un bisell** (0.189.90, l'amo: *«el botó es una merda de gruix i es veuen fils»*): a bevel
+    // **And the frame is a fill and not a bevel** (0.189.90, the owner: *«the button is a shit of thickness and you can see threads»*): a bevel
     // walks the outline row by row and on a corner of radius fourteen the step between two rows is two pixels, so the four
     // corners came out dotted —white threads in the black of every button of the system, seen on the panel—. A box of ink
     // with the face filled inside it is the same one pixel of frame, in every pixel of the outline (docs/50, docs/92).
@@ -4287,13 +4293,13 @@ void paint_button(Canvas& view, int8_t face_slot, const font::Face& face, int32_
                       (radius > thickness) ? (radius - thickness) : 1, face_level, mode);
     }
   }
-  // **La marca del sistema en lloc de la paraula** (0.185.0): a key that carries a mark of the system draws it centred in the
+  // **The mark of the system in place of the word** (0.185.0): a key that carries a mark of the system draws it centred in the
   // face and has no word —a cross, an arrow and a gear are not words of a language— and it is the same drawing the panel of
   // the bar, an app's button and the case that counts their ink come to (docs/30, docs/92). **La del disc primer** (0.185.1):
   // the five marks are drawings of `tools/iconart.py` and the key reads `/res/icons/<name>.png`; the lines this file draws are
   // what a board without the folder shows, so a card is never five empty keys (docs/30, docs/45).
   //
-  // **I amb una paraula, la marca comparteix la clau** (0.185.3): a key of the card of the bar says what it does, and the two
+  // **And with a word, the mark shares the key** (0.185.3): a key of the card of the bar says what it does, and the two
   // things have to fit in it without one eating the other. The mark keeps a **square of the face's height** —a mark is round or
   // square and a stretched one is a mark drawn wrong—, at the side `mark_side` names or on top of the word, and the word is
   // centred in what is left, cut by that width like every word of this drawing (docs/30, docs/92).
@@ -4311,7 +4317,7 @@ void paint_button(Canvas& view, int8_t face_slot, const font::Face& face, int32_
     if (has_word) {
       const int32_t air = 8;
       if (mark_side == kMarkLeft || mark_side == kMarkRight) {
-        // **La marca a la vora i la paraula a la resta**: the corners of the card point outwards —the arrow to the left and the
+        // **The mark at the edge and the word in the rest**: the corners of the card point outwards —the arrow to the left and the
         // cross to the right— and a key that carried its mark always on the same side would be two corners that look the same
         // (docs/30, docs/92).
         mark_h = face_h;
@@ -4324,7 +4330,7 @@ void paint_button(Canvas& view, int8_t face_slot, const font::Face& face, int32_
         word_w = to - from;
         word_y = face_y + (face_h - line_h) / 2;
       } else {
-        // **La marca a sobre i la paraula a sota**: a key as wide as it is tall reads as a mark with its name under it, which is
+        // **The mark above and the word below**: a key as wide as it is tall reads as a mark with its name under it, which is
         // what the three of the middle of the card are (docs/30, docs/92).
         mark_x = x;
         mark_y = face_y;
@@ -4336,9 +4342,9 @@ void paint_button(Canvas& view, int8_t face_slot, const font::Face& face, int32_
       }
     }
     if (ring != kMarkPlain) {
-      // **La marca dins d'un cercle** (0.192.46, l'amo: *«Els botons del panell superior desplegable del sistema: Bluetooth, Wifi i l'altre
-      // han de ser sempre visibles, color negre i un cercle negre al voltant (sense farcit de negre) i en cas d'estar activat icona blanca
-      // amb cercle farcit negre»*): a key that says a state has room for a second signal —the circle— that does not spend the ink of the
+      // **The mark inside a circle** (0.192.46, the owner: *«The buttons of the top drop-down panel of the system: Bluetooth, Wifi and the other one
+      // have to be always visible, black colour and a black circle around it (without black fill) and if it is activated a white icon
+      // with a black filled circle»*): a key that says a state has room for a second signal —the circle— that does not spend the ink of the
       // mark or of the word: **the circle is the switch and the mark is the thing it switches**. The circle is a square of the mark and
       // the mark keeps what the band and two pixels of air leave inside it, so a ring never eats the drawing (docs/30, docs/92).
       const int32_t side = (mark_w < mark_h) ? mark_w : mark_h;
@@ -4351,15 +4357,15 @@ void paint_button(Canvas& view, int8_t face_slot, const font::Face& face, int32_
       } else {
         for (int32_t step = 0; step < band; ++step) draw_circle(view, cx, cy, radius - step, text_level, mode);
       }
-      // **La marca va del dret del cercle**: on a filled one the drawing is the paper, and on an empty one it is the same ink as the
+      // **The mark goes the right way of the circle**: on a filled one the drawing is the paper, and on an empty one it is the same ink as the
       // ring, which is the whole of the second signal —one circle, one ink, two states— (docs/30, docs/92). The press turns both of
       // them over with the face, exactly as it turns the word.
       //
-      // **I la marca d'aquí és la de les línies i no la del fitxer**: `picture_of_a_mark` pinta el paper del dibuix a tot el seu
-      // **quadre** —així és com un PNG d'un nivell es posa sobre una cara—, i dins d'un cercle aquests quatre cantons són un requadre
-      // que sobresurt del disc i que ningú ha demanat (trobat a l'emulador amb el Bluetooth i el WiFi del panell: la imatge té fons
-      // quadrat i el cercle és rodó). Les tres ràdios tenen el seu dibuix de línies a `draw_icon`, o sigui que el cercle es queda el
-      // dibuix i prou (docs/30, docs/92).
+      // **And the mark here is the one of the lines and not the one of the file**: `picture_of_a_mark` paints the paper of the drawing over its whole
+      // **box** —that is how a PNG of one level is put over a face—, and inside a circle those four corners are a frame
+      // that sticks out of the disc and that nobody has asked for (found on the emulator with the Bluetooth and the WiFi of the panel: the picture has a square
+      // background and the circle is round). The three radios have their drawing of lines in `draw_icon`, that is to say the circle keeps the
+      // drawing and that is all (docs/30, docs/92).
       const uint8_t mark_ink = (ring == kMarkRingOn) ? face_level : text_level;
       const int32_t inner = radius - band - 1;
       if (inner > 0) draw_icon(view, icon, cx - inner, cy - inner, 2 * inner, 2 * inner, mark_ink, mode);
@@ -4426,7 +4432,7 @@ bool button_draw(int16_t slot, uint8_t background, uint8_t border, bool pressed,
   return true;
 }
 
-// **El dibuix d'un botó, sobre el vidre mateix** (0.179.31): the panel of the system paints on the glass while the page
+// **The drawing of a button, over the glass itself** (0.179.31): the panel of the system paints on the glass while the page
 // under it is held, so its controls cannot be children of the view's tree —the composition of the page at the release
 // would erase them— and the card's close button had been a square with a cross drawn by hand, a second way of drawing a
 // button in a system that has one. This is that one: a scratch canvas of the size of the control, `paint_button` into it,
@@ -4473,15 +4479,15 @@ bool paint_a_button(hal::ISurface& surface, uint16_t x, uint16_t y, uint16_t wid
   return true;
 }
 
-// **Els dos píxels de l'anell del focus a cada costat de la marca** (0.189.90): the ring of the focus is drawn *outside*
+// **The two pixels of the ring of the focus on each side of the mark** (0.189.90): the ring of the focus is drawn *outside*
 // the picture —two pixels of band and one of pause— and a control draws inside its own box and nowhere else, so the box
 // of the checkbox is the mark plus this air and the ring lands on its border (docs/30, docs/90).
 const int32_t kCheckboxAir = 2;
 
-// **Una taula de bits del clipart, sobre el canvas, una frangia d'una fila cada cop** (0.189.90): el nucli no dibuixa
-// aquestes marques, les rasteritza `tools/make_toggle_mark.py` a partir del caràcter, i el que fa aquí és posar-la. Un
-// tros de tinta d'una fila és un rectangle d'una fila, que és el que `put_rect` retalla a la fregada i compta per nivells:
-// un píxel a píxel seria mil crides per a una casella i el doble de codi (docs/30, docs/50, docs/90).
+// **A bitmap of the clipart, over the canvas, a strip of one row at a time** (0.189.90): the kernel does not draw
+// these marks, `tools/make_toggle_mark.py` rasterises them from the character, and what is done here is to put it. A
+// piece of ink of one row is a rectangle of one row, which is what `put_rect` cuts at the sweep and counts by levels:
+// pixel by pixel would be a thousand calls for one checkbox and twice the code (docs/30, docs/50, docs/90).
 void draw_bits(Canvas& canvas, int32_t x, int32_t y, int32_t w, int32_t h, const uint8_t* bits, uint8_t level) {
   if (bits == nullptr || w <= 0 || h <= 0) return;
   for (int32_t row = 0; row < h; ++row) {
@@ -4531,16 +4537,16 @@ bool checkbox_draw(int16_t slot, uint8_t background, uint8_t border, uint8_t mar
   // the room the child that names the setting needs (docs/30, docs/90).
   draw_fill_rect(*target.canvas, static_cast<uint16_t>(target.x), static_cast<uint16_t>(target.y), width,
                  height, background, mode);
-  // **La casella és un caràcter del clipart** (0.189.90, l'amo: *«Estic molt segur que al fontawesome trobaràs el que
-  // busques»*, i tenia raó): `U+F204 TOGGLE OFF` is the band with its knob at the left and `U+F205 TOGGLE ON` is the same
-  // band filled with ink and its knob knocked out to the right, which is the whole of what he asked for —*«una banda
-  // buida i l'altre negre. Si es posa "Si" es tot negre si es "No" surt farcit de blanc»*—. The two tables come from
+  // **The checkbox is a character of the clipart** (0.189.90, the owner: *«I am quite sure that in fontawesome you will find what
+  // you are looking for»*, and he was right): `U+F204 TOGGLE OFF` is the band with its knob at the left and `U+F205 TOGGLE ON` is the same
+  // band filled with ink and its knob knocked out to the right, which is the whole of what he asked for —*«a band
+  // empty and the other black. If "Yes" is set it is all black, if it is "No" it comes out filled with white»*—. The two tables come from
   // `tools/make_toggle_mark.py` and nothing here draws a capsule or a knob: the clipart is the drawing and this control
   // only chooses which of the two pictures the state wants (docs/30, docs/50, docs/90).
   const int32_t w = toggle_mark::art::kToggleW;
   const int32_t h = toggle_mark::art::kToggleH;
   if (w > 0 && h > 0 && static_cast<int32_t>(width) >= w + 2 * kCheckboxAir) {
-    // **El dit fa baixar la marca un píxel**: a key sinks under the finger and this control is a key that turns, so the
+    // **The finger lowers the mark one pixel**: a key sinks under the finger and this control is a key that turns, so the
     // picture of a press is the same picture one pixel lower. A third drawing of the switch for the finger would say a
     // state, and the state is not the finger (docs/30, docs/90).
     const int32_t x = target.x + kCheckboxAir;
@@ -4641,11 +4647,11 @@ bool progress_draw(int16_t slot, uint8_t background, uint8_t border, uint8_t tra
 // to the middle of where it goes at the maximum —a track that runs to the edge leaves a knob half outside the
 // frame—, the knob as a square of the height of the control, and the number in the right column, measured
 // with the face the control was given (docs/30, docs/90).
-// **La columna del número, i el tub que queda**: one arithmetic for the paint and for the finger (0.192.34). The number is
+// **The column of the number, and the tube that is left**: one arithmetic for the paint and for the finger (0.192.34). The number is
 // right-aligned against the end of the control and the track keeps the width of **the widest number the control can show** —the
 // one of `maximum`—, so the tube does not move when the value gains a digit and a finger that lands at the same place asks for
-// the same number whatever the value is now. Amb el número del valor d'ara la pista es movia vuit píxels cada vegada que el
-// comptador passava de nou a deu, i el dit i el pinzell haurien de dir coses diferents (docs/90).
+// the same number whatever the value is now. With the number of the current value the track moved eight pixels every time the
+// counter went from nine to ten, and the finger and the paint would have said different things (docs/90).
 static int32_t slider_column(const font::Face& face, const char* suffix, uint8_t scale, int16_t maximum) {
   char widest[32];
   snprintf(widest, sizeof(widest), "%d%s", static_cast<int>(maximum), (suffix != nullptr) ? suffix : "");
@@ -4754,10 +4760,10 @@ bool slider_draw(int16_t slot, uint8_t background, uint8_t border, uint8_t track
   return true;
 }
 
-// **On cau el número quan hi cau un dit** (0.192.34): the same tube the knob is drawn on, the same radius and the same column of
+// **Where the number falls when a finger falls on it** (0.192.34): the same tube the knob is drawn on, the same radius and the same column of
 // the number, and the value snapped to `step` from `minimum`. The point comes in the frame of the view —which is the frame the
 // finger of `touch.cpp` speaks— and the control turns it into its own. A slider that only the dial moves is a control a board
-// with no dial cannot use: el Banner i els ajustos tenien exactament aquest forat (docs/30, docs/90).
+// with no dial cannot use: the Banner and the settings had exactly this hole (docs/30, docs/90).
 int16_t slider_value_at(int16_t slot, uint16_t x, const char* suffix, uint8_t scale, int16_t minimum, int16_t maximum,
                         int16_t step) {
   if (!live(slot)) return minimum;
@@ -5033,8 +5039,8 @@ int32_t tab_cross_side(int32_t height, int32_t column) {
   return side;
 }
 
-// **Les files d'una tira de pestanyes** (0.189.106, l'amo: *«El control de pestanyes haurà de poder treballar amb varies files
-// de pestanyes»*): a strip is as many rows as its height holds —**never under fifty-two pixels a row**, the floor of a finger
+// **The rows of a strip of tabs** (0.189.106, the owner: *«The tabs control will have to be able to work with several rows
+// of tabs»*): a strip is as many rows as its height holds —**never under fifty-two pixels a row**, the floor of a finger
 // of this system— and the tabs are spread over them in columns. A strip that fits in one row is the strip it always was; nine
 // tabs of 540 px are three rows of three, and the last row is left as wide as the others so a cell is always in the same place
 // (docs/30, docs/90, docs/92).
@@ -5183,7 +5189,7 @@ uint8_t tab_under(int16_t slot, uint8_t count, uint16_t x, uint16_t y, bool on_t
   const int32_t py = static_cast<int32_t>(y) - static_cast<int32_t>(strip.y);
   if (py < 0 || py >= strip.height) return 0;
   if (px < 0 || px >= strip.width) return 0;
-  // **La cel·la de la graella**, row first and then the column: a strip of one row is the sum it always was (docs/30, docs/90).
+  // **The cell of the grid**, row first and then the column: a strip of one row is the sum it always was (docs/30, docs/90).
   const int32_t row = py / grid.cell_h;
   const int32_t col = px / grid.cell_w;
   const uint8_t which = static_cast<uint8_t>(row * grid.columns + col + 1);
@@ -5280,7 +5286,7 @@ bool list_draw(int16_t slot, uint8_t count, uint8_t rows, uint8_t page, uint8_t 
   draw_fill_rect(*target.canvas, static_cast<uint16_t>(target.x), static_cast<uint16_t>(target.y),
                  static_cast<uint16_t>(width), static_cast<uint16_t>(height), background, mode);
   const int32_t footer = (pages > 1) ? static_cast<int32_t>(list_footer(row_height)) : 0;
-  // **Comptar les files que hi caben no es fa servir per pintar** (0.183.2): the rows of a page are the kernel's arithmetic
+  // **Counting the rows that fit is not used for painting** (0.183.2): the rows of a page are the kernel's arithmetic
   // and the app was already told how many they are (`list_page_of`), so this call paints the rows it is given and stops
   // where the foot begins. It stays in the signature because it is the number the caller and the paint agreed on, and a
   // paint that ignored it would be a list saying two things about its own page.
@@ -5335,7 +5341,7 @@ bool list_draw(int16_t slot, uint8_t count, uint8_t rows, uint8_t page, uint8_t 
   // has the focus is the one the arrows of the dial turn (docs/90).
   // **And a list of entries has no frame** (0.167.1): its rows are controls the app built, each with its own paper and
   // its own ring, so a border around the whole column is a box the app never asked for and the owner did not want —
-  // *«no posis vora a la llista de llibreries d'About»*—. A list that draws its rows itself keeps it, because there the
+  // *«do not put an edge on the list of libraries of About»*—. A list that draws its rows itself keeps it, because there the
   // frame is the only thing that says where the list is (docs/30, docs/90).
   if (focused && count > 0 && width > 8 && height > 8) {
     put_rect(*target.canvas, target.x, target.y, width, 2, text);
@@ -5352,11 +5358,11 @@ bool list_draw(int16_t slot, uint8_t count, uint8_t rows, uint8_t page, uint8_t 
 
 namespace {
 
-// **L'aire entre el text i el botó** (0.184.0): six pixels, which is the air the frame already puts between the ink and the
+// **The air between the text and the button** (0.184.0): six pixels, which is the air the frame already puts between the ink and the
 // border, so a line of text and the cross are two things with room in between (docs/30, docs/90).
 const int32_t kClearGap = 6;
 
-// **El quadre del botó que buida la caixa** (0.184.0): a square as tall as a line of the face, inside the frame and its air,
+// **The box of the button that empties the box** (0.184.0): a square as tall as a line of the face, inside the frame and its air,
 // at the right end of the box. **One function for the paint and for the finger**, because two copies of this arithmetic are a
 // button a person sees in one place and presses in another (docs/30, docs/90).
 struct ClearSquare {
@@ -5422,13 +5428,13 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
   const int32_t most = ((width < height) ? width : height) / 3;
   if (radius > most) radius = most;
   const int32_t thickness = (width > 24 && height > 16) ? 2 : 1;
-  // **El botó que buida la caixa, i el text que no el trepitja** (0.184.0): the square is as tall as a line of the face and it
+  // **The button that empties the box, and the text that does not step on it** (0.184.0): the square is as tall as a line of the face and it
   // takes its room from the **inside of the frame**, so the window of the text —the window and the tail both— stops where the
   // cross begins. A text that ran under the button would be a text a person cannot read and a button drawn over a letter
   // (docs/30, docs/90).
   const ClearSquare square = clear_square_of(box, scale);
   const bool with_button = clear && square.side > 0;
-  // **El marc on la creu marxa és el que neteja** (0.184.0): a box hides its button while it is written into, and hiding ink
+  // **The frame where the cross goes is the one that cleans** (0.184.0): a box hides its button while it is written into, and hiding ink
   // on this panel is **erasing** it —`du` paints and does not clean, which the emulator showed as the cross left at five
   // sixteenths: a command a person sees and cannot press—. The pass that cleans is `gc16`, so it is asked once, on the frame
   // where the cross goes away, and the box is quick again from the next one. The flag is the canvas's because it is that
@@ -5446,7 +5452,7 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
       static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * scale;
   const int32_t top = target.y + (height - line_h) / 2;
   if (with_button) {
-    // **La creu del botó** (0.184.0): two diagonals of the middle two thirds of the square, with a stroke of two or three
+    // **The cross of the button** (0.184.0): two diagonals of the middle two thirds of the square, with a stroke of two or three
     // pixels —a line of one pixel is a line an e-ink panel eats— and in the ink of the words, because it is a command of the
     // control and not a picture (docs/30, docs/90). The square has no frame: it is a button of this system, which is a word
     // or a mark and no box around it.
@@ -5460,7 +5466,7 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
       const int32_t shift = i - stroke / 2;
       const int32_t left = target.x + from + shift;
       const int32_t right = target.x + to + shift;
-      // **Les dues diagonals creuades**: the first one goes down to the right and the second one down to the left, and the two
+      // **The two crossed diagonals**: the first one goes down to the right and the second one down to the left, and the two
       // together are the cross of a command —the first version of this drew the same diagonal twice, which is a slash and not a
       // cross— (docs/30, docs/90).
       draw_line(*target.canvas, left, target.y + top_y, right, target.y + bottom_y, clear_color, mode);
@@ -5469,7 +5475,7 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
   }
   close_draw(target);
   if (inner_w <= 0) return true;
-  // **Una caixa sense text es una caixa buida, i el bloc s'hi ha de pintar** (0.179.66): the draw stopped when the text was
+  // **A box with no text is an empty box, and the block has to be painted in it** (0.179.66): the draw stopped when the text was
   // `nullptr` —a field whose text the app never wrote, which is every box on its first frame— and with it went the block of
   // the caret: the frame and the paper were there, no letter and **no cursor**, and the caret of a box being typed into was
   // invisible until the first key put a byte in it. An empty text is a text at offset zero, and the block sits on the first
@@ -5543,7 +5549,7 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
   // showed it, because then the rest was the whole text (found in the graphical editor, 4/11).
   static char rest[512];
   rest[0] = '\0';
-  // **La cel·la del cursor es reserva sempre, amb el bloc posat o tret** (0.179.48): the tail was placed `caret_w` to the right
+  // **The cell of the cursor is always reserved, with the block on or off** (0.179.48): the tail was placed `caret_w` to the right
   // only in the phase with the block, so the letter after the cursor **moved** every six hundred milliseconds and, in the
   // phase without it, was drawn **on top of** the letter under the cursor (`under` and `rest` at the same x) —a box whose
   // text jumped while a person typed over it, and the letter the block exists to show was the one the tail covered—. The
@@ -5586,7 +5592,7 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
   if (head[0] != '\0') {
     draw_text(*window.canvas, face, inner_x, top, head, scale, color, mode);
   }
-  // **La lletra de sota el cursor es pinta amb el text i el bloc és la seva cel·la girada** (0.179.37): the caret was a
+  // **The letter under the cursor is painted with the text and the block is its cell turned over** (0.179.37): the caret was a
   // rectangle of the colour with the letter under it painted again in paper —two draws a blink and a letter shaped
   // twice— and **half of every blink was a box with a hole in it**, because the head stops at the cursor and the rest
   // starts after it, so the block was the only thing that ever drew that letter. It is the primitive this system already
@@ -5596,7 +5602,7 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
   if (under_bytes > 0) {
     draw_text(*window.canvas, face, inner_x + before, top, under, scale, color, mode);
   }
-  // **I el que ve després del cursor, ABANS del bloc** (0.179.43): the rest of the text is drawn here and not after the
+  // **And what comes after the cursor, BEFORE the block** (0.179.43): the rest of the text is drawn here and not after the
   // turn-over, because a letter painted over the block is a column of the block that is not turned over —the caret's own
   // case measured it: a pixel of the cell that was ink with the block on and ink with it off, and a turn-over that the tail
   // of the line can undo is not the promise `draw_invert` makes—. The block goes **last**, over the letters it is between,
@@ -5609,7 +5615,7 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
   // on every second blink. It is the same place, and `invalidate` of the whole control is what forgets it (docs/30).
   if (caret) {
     int32_t caret_x = inner_x + before;
-    // **El bloc és la cel·la i una columna d'aire** (0.179.43): the advance that `font::width` answers is the cell of the
+    // **The block is the cell and one column of air** (0.179.43): the advance that `font::width` answers is the cell of the
     // letter and the last column of a glyph of an outline face can land **one pixel past it** —measured by the caret's own
     // case: the column of the `b` at 26 of the box was ink with the block on and ink with it off, and that is one pixel
     // `draw_invert` cannot promise, because a rectangle narrower than the letter leaves the edge of the letter as it was—.
@@ -5641,7 +5647,7 @@ uint16_t textbox_inside(int16_t slot, uint8_t scale) {
   return static_cast<uint16_t>((inside > 0) ? inside : 0);
 }
 
-// **El quadre del botó que buida la caixa** (0.184.0), in the control's own pixels, for the finger: it is the same square the
+// **The box of the button that empties the box** (0.184.0), in the control's own pixels, for the finger: it is the same square the
 // paint put the cross in (`clear_square_of`), and asking it here instead of measuring it again is what keeps a button that a
 // person sees and a button that a person presses the same button (docs/30, docs/90).
 bool textbox_clear_box(int16_t slot, uint8_t scale, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h) {
@@ -5950,7 +5956,7 @@ bool textbox_multiline_draw(int16_t slot, const char* text, uint16_t cursor, boo
       row_fit(face, at, span, layout.room, scale, shown, sizeof(shown));
       draw_text(*target.canvas, face, target.x + layout.pad, y, shown, scale, color, mode);
     }
-    // **I el cursor d'aquí és el mateix bloc girat** (0.179.37): the row is drawn whole —the letter under the cursor with
+    // **And the cursor here is the same block turned over** (0.179.37): the row is drawn whole —the letter under the cursor with
     // it— and the block is its cell turned over (`draw_invert`), so nothing is shaped twice and the shape of a letter in
     // a grey is kept (docs/30, docs/90).
     if (caret && which == layout.cursor_row) {
@@ -5967,7 +5973,7 @@ bool textbox_multiline_draw(int16_t slot, const char* text, uint16_t cursor, boo
         under[under_bytes] = '\0';
       }
       int32_t caret_w = caret_cell_width(face, under, under_bytes, scale);
-      // **I la columna d'aire que la tinta pot necessitar** (0.179.43): the same rule the box of one line follows —the
+      // **And the column of air the ink may need** (0.179.43): the same rule the box of one line follows —the
       // advance is the cell and a glyph may put its last column one pixel past it—, and without it the rectangle of the
       // turn-over is narrower than the letter it is over (docs/30, docs/90).
       ++caret_w;
@@ -6284,24 +6290,24 @@ bool month_draw(int16_t slot, uint16_t year, uint8_t month, uint8_t selected, ui
   static char shown[8];
   const int32_t line_h =
       static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * scale;
-  // **El punt del dia que té alguna cosa, i l'aire que se li guarda** (0.190.270): el número i el seu punt són un bloc que
-  // es centra a la casella, i la plaça es descompta a totes les caselles igual perquè tots els números caiguin a la mateixa
-  // línia (docs/30, docs/45, docs/90).
+  // **The dot of the day that has something, and the air kept for it** (0.190.270): the number and its dot are one block that
+  // is centred in the cell, and the space is discounted in every cell alike so that all the numbers fall on the same
+  // line (docs/30, docs/45, docs/90).
   constexpr int32_t kMarkRadius = 4;  // nine pixels across, the weight of the eight the paper drew
   constexpr int32_t kMarkPad = 6;     // the air between the number and the dot
   const int32_t mark_room = line_h + kMarkPad + 2 * kMarkRadius;
   const bool room_for_mark = cells.row_h >= mark_room + 4;
-  // **L'anella d'avui, i per què va endins i no a la vora** (0.190.274): el marc del dia d'avui era d'un píxel a un píxel de
-  // la casella, i amb caselles de setanta-un píxels els marcs de dues veïnes queden a dos píxels l'un de l'altre: l'ull ho llegeix
-  // com una **línia de graella** i no com «avui», que és el mateix error que tenia el punt de les cites quan era de tres píxels.
-  // Quatre píxels endins i dos de gruix la separen de la graella i de la vora, i deixen un píxel d'aire sobre el punt (el bloc
-  // del número i el punt acaba set píxels abans del peu de la casella) (docs/30, docs/45, docs/90).
+  // **Today's ring, and why it goes inwards and not to the edge** (0.190.274): the frame of today's day was one pixel from one pixel of
+  // the cell, and with cells of seventy-one pixels the frames of two neighbours are two pixels from each other: the eye reads it
+  // as a **grid line** and not as "today", which is the same mistake the dot of appointments had when it was three pixels.
+  // Four pixels inwards and two thick separate it from the grid and from the edge, and leave one pixel of air above the dot (the block
+  // of the number and the dot ends seven pixels before the foot of the cell) (docs/30, docs/45, docs/90).
   constexpr int32_t kTodayInset = 4;
   constexpr int32_t kTodayRing = 2;
   constexpr int32_t kTodayRadius = 8;
-  // **I les cantonades, arrodonides** (0.190.274, l'amo: *«Aprofita i fes l'anella amb cantonades arrodonides perqué quedi mes
-  // bonic»*): vuit píxels sobre una anella de seixanta-tres és una cantonada que es llegeix com una corba i no com un angle, i és
-  // el mateix radi que la targeta del sistema —no un número inventat per a aquest control— (docs/50, docs/90).
+  // **And the corners, rounded** (0.190.274, the owner: *«Take the chance and make the ring with rounded corners so it looks
+  // prettier»*): eight pixels on a ring of sixty-three is a corner that reads as a curve and not as an angle, and it is
+  // the same radius as the card of the system —not a number invented for this control— (docs/50, docs/90).
   // **The names of the days are the app's**: the kernel draws them and does not know what a Tuesday is called. They
   // arrive in the order of a week that begins on Monday —the seven names, Monday first— and the columns turn with the
   // setting, so the app writes one list and the glass says the week the person asked for (0.170.0, docs/30).
@@ -6328,22 +6334,22 @@ bool month_draw(int16_t slot, uint16_t year, uint8_t month, uint8_t selected, ui
     const int32_t y = target.y + row * cells.row_h;
     const bool chosen = static_cast<uint8_t>(day) == selected;
     const bool is_today = static_cast<uint8_t>(day) == today;
-    // **El negre és el cursor del teclat, i només hi és quan les tecles s'usen** (0.190.275, l'amo: *«El recuadre negre usa'l
-    // per el focus de teclat (aquest model T5S3 no en té)»*). La casella invertida era el dia triat per tothom, i en una placa que
-    // només té un dit això volia dir una casella negra que **no és cap cursor de res**: el dit no camina, tria. La regla del sistema
-    // ja existeix i és la dels altres controls —`g_ui_ring_shown` és fals fins que arriba una tecla de debò i torna a caure amb el
-    // primer dit (0.179.7)—, i el que arriba aquí com a `focused` ja la porta aplicada: o sigui que **la casella invertida segueix
-    // sent el dia on ets, però només quan el dial o les fletxes són a la mà**. En una T5 E-Paper S3 Pro, que té un botó i cap
-    // fletxa, no hi surt mai i el que queda és el senyal que no menteix: l'anella d'avui (docs/30, docs/90).
+    // **The black is the keyboard cursor, and it is only there when the keys are used** (0.190.275, the owner: *«Use the black frame
+    // for the keyboard focus (this T5S3 model does not have one)»*). The inverted cell was the day chosen by everybody, and on a board that
+    // only has one finger that meant a black cell that **is no cursor of anything**: the finger does not walk, it chooses. The rule of the system
+    // already exists and is the one of the other controls —`g_ui_ring_shown` is false until a real key arrives and it falls again with the
+    // first finger (0.179.7)—, and what arrives here as `focused` already carries it applied: which means **the inverted cell is still
+    // the day you are on, but only when the dial or the arrows are at hand**. On a T5 E-Paper S3 Pro, which has one button and no
+    // arrow, it never shows, and what is left is the signal that does not lie: today's ring (docs/30, docs/90).
     const bool lit = chosen && focused;
     if (lit) {
       draw_fill_rect(*target.canvas, static_cast<uint16_t>(x + 1), static_cast<uint16_t>(y + 1),
                      static_cast<uint16_t>(cells.cell_w - 2), static_cast<uint16_t>(cells.row_h - 2), text,
                      mode);
     }
-    // **I tot el que es marca en una casella és del mateix to** (0.190.274): sobre la tinta del dia triat, el número, el punt
-    // i l'anella van en el color del paper —una marca de tinta sobre tinta és una marca que no hi és—, i tenint-lo en un sol
-    // lloc cap de les tres no es pot descol·locar de les altres (docs/30, docs/90).
+    // **And everything marked in a cell is of the same tone** (0.190.274): on the ink of the chosen day, the number, the dot
+    // and the ring go in the colour of the paper —an ink mark on ink is a mark that is not there—, and keeping it in a single
+    // place none of the three can be displaced from the others (docs/30, docs/90).
     const uint8_t tone = lit ? background : text;
     if (is_today) {
       const int32_t left = x + kTodayInset;
@@ -6353,10 +6359,10 @@ bool month_draw(int16_t slot, uint16_t year, uint8_t month, uint8_t selected, ui
       int32_t radius = kTodayRadius;
       if (radius > ((wide < tall ? wide : tall) / 2)) radius = (wide < tall ? wide : tall) / 2;
       if (wide > 2 * kTodayRing && tall > 2 * kTodayRing) {
-        // **Una anella arrodonida és un ple i el seu forat** (0.190.274): the control has no primitive for a rounded edge of two
-        // pixels —`draw_round_bevel` en fa un d'un píxel i partit en dos tons, que és el relleu d'una tecla—, i la manera que no
-        // deixa cap píxel a mitges és **pintar el ple del to de la marca i tornar a pintar el seu interior amb el to de la casella**,
-        // que és la tinta quan la casella és la triada i el paper quan no (docs/50, docs/90).
+        // **A rounded ring is a fill and its hole** (0.190.274): the control has no primitive for a rounded edge of two
+        // pixels —`draw_round_bevel` makes one of a single pixel and split in two tones, which is the relief of a key—, and the way that does not
+        // leave any pixel half done is **paint the fill in the tone of the mark and paint its inside again with the tone of the cell**,
+        // which is the ink when the cell is the chosen one and the paper when not (docs/50, docs/90).
         const uint8_t cell_tone = lit ? text : background;
         draw_round_fill(*target.canvas, left, top, wide, tall, radius, tone, mode);
         draw_round_fill(*target.canvas, left + kTodayRing, top + kTodayRing, wide - 2 * kTodayRing,
@@ -6367,13 +6373,13 @@ bool month_draw(int16_t slot, uint16_t year, uint8_t month, uint8_t selected, ui
     const int32_t taken = static_cast<int32_t>(font::width(face, shown, scale));
     const int32_t num_y = y + (room_for_mark ? (cells.row_h - mark_room) / 2 : (cells.row_h - line_h) / 2);
     draw_text(*target.canvas, face, x + (cells.cell_w - taken) / 2, num_y, shown, scale, tone, mode);
-    // **El punt del dia que té alguna cosa** (0.189.171, i des de 0.190.270 un disc que es veu): el paper marcava el dia amb
-    // un quadre de vuit píxels sota el número, i el que una persona hi llegeix és un punt —aquest control el dibuixa rodó i
-    // del mateix pes—, i **en el color del paper quan la cel·la és la triada**, perquè una marca de tinta sobre tinta és una
-    // marca que no hi és (docs/30, docs/45).
-    // **I el dia zero no és cap dia**: the cells before the first of the month have no number, and asking for the bit of
+    // **The dot of the day that has something** (0.189.171, and since 0.190.270 a disc that can be seen): the paper marked the day with
+    // a box of eight pixels under the number, and what a person reads there is a dot —this control draws it round and
+    // of the same weight—, and **in the colour of the paper when the cell is the chosen one**, because an ink mark on ink is a
+    // mark that is not there (docs/30, docs/45).
+    // **And day zero is no day**: the cells before the first of the month have no number, and asking for the bit of
     // `day - 1` there was a shift of four thousand million places —undefined behaviour that the board's mask happened to
-    // turn into bit 31, que avui ningú no pot encendre i que el dia que algú pugui seria un punt a la casella buida—
+    // turn into bit 31, which today nobody can turn on and which the day somebody can would be a dot in the empty cell—
     // (0.189.174, docs/30, docs/90).
     if (room_for_mark && day >= 1 && day <= 31 && (marks & (1u << static_cast<uint32_t>(day - 1))) != 0) {
       draw_disc(*target.canvas, x + cells.cell_w / 2, num_y + line_h + kMarkPad + kMarkRadius, kMarkRadius, tone,
@@ -6475,7 +6481,7 @@ bool sparkline_draw(int16_t slot, const uint16_t* samples, const uint16_t* top, 
   return true;
 }
 
-// **Les tres plomes del gràfic, i cap d'elles marca**: a line is forty segments and a mark per segment is the list of
+// **The three pens of the graph, and none of them marks**: a line is forty segments and a mark per segment is the list of
 // eight of a canvas filled with the same box —the chart marks its whole box once, at the end, which is the rule the
 // sparkline follows for its bars— (docs/30, docs/75).
 void plot_rect(Canvas& canvas, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t level) {
@@ -6515,10 +6521,10 @@ void plot_line(Canvas& canvas, int32_t x0, int32_t y0, int32_t x1, int32_t y1, u
   }
 }
 
-// **El gràfic d'una sèrie en el temps** (0.189.144): the sparkline is the shape of the last samples and says nothing
+// **The graph of a series over time** (0.189.144): the sparkline is the shape of the last samples and says nothing
 // about the numbers; a page that has to answer *«how much, and when»* needs the two ends of the scale written on the
 // left and the hour of the two ends of the window written below, which is what the chart of the paper project drew
-// and what the owner asked for when he ported the Battery app (*«has de fer el mateix aspecte»*).
+// and what the owner asked for when he ported the Battery app (*«it has to have the same look»*).
 //
 // **The scale is the window's** and not a fixed 0 to 100: a battery that went from 96 % to 92 % in six hours is four
 // rows of paper under a fixed scale —a straight line nobody can read— and the highest sample of the window is the top
@@ -6556,9 +6562,9 @@ bool chart_draw(int16_t slot, const int16_t* values, const int32_t* times, uint8
   // **The band of the numbers is measured and not a number of the file**: what it needs is the widest label of the
   // three ("100%") plus the reach of the guide that leaves the frame to meet it, and a chart of a page with another
   // face would come out with its numbers on the curve (docs/90).
-  // **Un número amb decimals, si l'app en vol** (0.189.169): la banda i les guies escriuen el mateix número, i el divisor
-  // és la potència de deu dels decimals que l'app ha demanat —el valor arriba multiplicat per ella—. Zero decimals és el
-  // que fa una bateria (`100%`) i un és el que fa un termòmetre (`22.5 °C`).
+  // **A number with decimals, if the app wants them** (0.189.169): the band and the guides write the same number, and the divisor
+  // is the power of ten of the decimals the app has asked for —the value arrives multiplied by it—. Zero decimals is what
+  // a battery does (`100%`) and one is what a thermometer does (`22.5 °C`).
   if (decimals > 2) decimals = 2;
   const int32_t divisor = (decimals == 0) ? 1 : ((decimals == 1) ? 10 : 100);
   const auto number = [&](int32_t value, char* out, size_t cap) {
@@ -6569,13 +6575,13 @@ bool chart_draw(int16_t slot, const int16_t* values, const int32_t* times, uint8
     int32_t whole = value / divisor;
     int32_t part = value % divisor;
     if (part < 0) part = -part;
-    // **El signe d'un número que no arriba a la unitat** (0.189.174): `-0.5` is not `0.5`, and the whole of an integer
-    // division of a value between -1 and 0 is a zero with no sign in it —una guia d'un gràfic que travessa el zero
-    // escrivia el signe del revés— (docs/30, docs/90).
+    // **The sign of a number that does not reach the unit** (0.189.174): `-0.5` is not `0.5`, and the whole of an integer
+    // division of a value between -1 and 0 is a zero with no sign in it —a guide of a graph that crosses zero
+    // wrote the sign the other way round— (docs/30, docs/90).
     const char* minus = (value < 0 && whole == 0) ? "-" : "";
-    // **La coma i els decimals amb una amplada escrita i no demanada** (0.189.173): `%0*d` amb l'amplada en una variable fa
-    // que el compilador de la placa compti entre 1 i 255 caràcters i s'aturi amb `-Werror=format-truncation`, o sigui que el
-    // Paper no compilava (trobat el 17/11 compilant les sis bandes). Les amplades que es poden demanar són dues.
+    // **The comma and the decimals with a width written and not requested** (0.189.173): `%0*d` with the width in a variable makes
+    // the board's compiler count between 1 and 255 characters and stop with `-Werror=format-truncation`, which means the
+    // Paper did not compile (found on 17/11 compiling the six bands). The widths that can be requested are two.
     if (decimals == 1) {
       snprintf(out, cap, "%s%d.%01d%s", minus, static_cast<int>(whole), static_cast<int>(part), unit);
     } else {
@@ -6659,10 +6665,10 @@ bool chart_draw(int16_t slot, const int16_t* values, const int32_t* times, uint8
   // next to the numbers.
   int32_t t0 = times[0];
   const int32_t t1 = times[count - 1];
-  // **Una finestra que no es mou** (0.192.50): with a span the left edge is the last sample minus it, and it does not move when a
-  // sample arrives —the new one enters on the right and the oldest leaves on the left—. Sense span, l'esquerra és la primera
-  // mostra i el que fa la corba quan n'arriba una de nova és tornar-se a escalar, que és el que una pàgina que només ensenya no
-  // vol: un monitor ha d'ensenyar la corba caminant (docs/30, docs/90).
+  // **A window that does not move** (0.192.50): with a span the left edge is the last sample minus it, and it does not move when a
+  // sample arrives —the new one enters on the right and the oldest leaves on the left—. Without a span, the left is the first
+  // sample and what the curve does when a new one arrives is scale itself again, which is what a page that only shows does not
+  // want: a monitor has to show the curve walking (docs/30, docs/90).
   if (span > 0 && t1 - span > t0) t0 = t1 - span;
   const bool clock = (times[0] >= 0 && t1 > t0);
   const auto column_of = [&](uint8_t i) {
@@ -6713,8 +6719,8 @@ bool chart_draw(int16_t slot, const int16_t* values, const int32_t* times, uint8
   // step to measure.
   const int32_t kGap = (gap_minutes == 0) ? 0 : static_cast<int32_t>(gap_minutes);
   for (uint8_t i = 0; i < count; ++i) {
-    // **El que ja és fora de la finestra no es dibuixa** (0.192.50): the pen starts where the window starts, o sigui que la
-    // corba entra per la dreta en lloc d'estirar-se des d'una mostra que ja no hi és.
+    // **What is already outside the window is not drawn** (0.192.50): the pen starts where the window starts, which means the
+    // curve enters from the right instead of stretching from a sample that is no longer there.
     if (clock && times[i] < t0) continue;
     if (clock && i > 0) {
       const int32_t step = times[i] - times[i - 1];
@@ -6742,8 +6748,8 @@ bool chart_draw(int16_t slot, const int16_t* values, const int32_t* times, uint8
   if (t0 < 0 || t1 < 0) {
     draw_text(view, face, x0, axis_y, "no clock", scale, ink, mode);
   } else {
-    // **Els dos caps de l'eix són de l'app quan en diu** (0.189.169): una hora no és una data, i qui ha triat la finestra
-    // és l'app. Sense text, el gràfic diu l'hora del minut que li han donat, que és el que sempre ha fet (docs/30, docs/90).
+    // **The two ends of the axis are the app's when it says so** (0.189.169): an hour is not a date, and the one who has chosen the window
+    // is the app. With no text, the graph says the time of the minute it has been given, which is what it has always done (docs/30, docs/90).
     char first[16];
     char last[16];
     const bool given_left = (axis_left != nullptr && axis_left[0] != '\0');
@@ -6901,8 +6907,8 @@ struct Doors {
 Doors doors_of(const Canvas& card) {
   Doors doors;
   doors.pad = (card.width > 100) ? 16 : 8;
-  // **Els botons del modal són alts i no una tira** (0.200.1 i 1.0.12, l'amo: *«Els boton del modal de "N'està segur?" …
-  // Botons mes alts»*, i després *«queden massa fins i dificils de pijar»*): the card of a question is three hundred pixels
+  // **The buttons of the modal are tall and not a strip** (0.200.1 and 1.0.12, the owner: *«The buttons of the modal of "Are you sure?" …
+  // Taller buttons»*, and then *«they are too thin and hard to press»*): the card of a question is three hundred pixels
   // tall, so the seventh of it was forty-two —a strip of two millimetres under a fingertip— when a row of a list of this
   // system is fifty-two and that is the height a finger is given everywhere else (docs/90). **The floor is a row** and the
   // roof is never more than a third of the card, or a small card would have doors and no message (docs/30, docs/90).
@@ -7213,8 +7219,8 @@ bool menu_draw(int16_t slot, const char* title, const MenuOption* items, uint8_t
                      static_cast<uint16_t>(height - 2 * i), r, color, color, mode);
   }
   // **The title of a card is one size over its options**, which is what `fontTitle` and `fontBody` were in the original,
-  // and it is centred: the card is the page of a menu and the title is its name (docs/92). **El bloc és més petit que el
-  // nom que hi cap**: the title is a line of a card and `label_text` already cuts it at the card's width —a hundred and
+  // and it is centred: the card is the page of a menu and the title is its name (docs/92). **The block is smaller than the
+  // name that fits in it**: the title is a line of a card and `label_text` already cuts it at the card's width —a hundred and
   // twenty-eight bytes hold a hundred and twenty characters at the smallest size— and the `.bss` of a Paper is counted
   // (0.189.107, docs/75).
   static char shown[128];
@@ -7233,7 +7239,7 @@ bool menu_draw(int16_t slot, const char* title, const MenuOption* items, uint8_t
     // menu of the paper project, which is the card with its entries written on it —the one the finger or the dial is on
     // is a **band of ink from edge to edge** with the word turned over— and not a stack of raised keys. Drawing an
     // option with the function of a key gave every row a face lifted four pixels over a shadow and a frame of its own,
-    // and that is what the owner saw: *«el desplegable te botons»* (docs/92, and `MenuBar::draw()` of that project).
+    // and that is what the owner saw: *«the drop-down has buttons»* (docs/92, and `MenuBar::draw()` of that project).
     const bool lit = (focused && index == n);
     paint_row(*target.canvas, target.x + box.x, target.y + box.y, box.w, box.h, card.face,
               (option.label != nullptr) ? option.label : "", option.tag, nullptr, color, dim, background, scale, lit,
@@ -7261,7 +7267,7 @@ int32_t picker_line(int8_t face_handle, uint8_t scale) {
   return static_cast<int32_t>((face.height != 0) ? face.height : font::kGlyphHeight) * scale;
 }
 
-// **La geometria de la targeta, una vegada** (docs/90): the frame of three rings, the title band, the rows of a page, and the
+// **The geometry of the card, once** (docs/90): the frame of three rings, the title band, the rows of a page, and the
 // foot with the two keys and the paginator. `pages` is asked because a card of one page has no keys and no foot, and that is
 // the difference between a list of four values and a list of sixty (docs/30).
 struct PickerGrid {
@@ -7307,8 +7313,8 @@ PickerGrid picker_grid(const Canvas& card, bool has_title, uint8_t scale, uint16
   grid.room = width - 2 * grid.pad - 2 * grid.frame;
   if (grid.room < 8) grid.room = 8;
   grid.title_h = has_title ? (2 * grid.pad + title_line) : grid.pad;
-  // **Les columnes les diu l'amplada del text més llarg**: "59" hi cap quatre vegades on "January" només hi cap una, i una
-  // llista de seixanta valors en una columna serien sis pàgines de «següent» (docs/30, docs/90).
+  // **The columns are given by the width of the longest text**: "59" fits four times where "January" fits only once, and a
+  // list of sixty values in one column would be six pages of «next» (docs/30, docs/90).
   grid.gap = 8;
   int32_t widest = picker_widest(card.face, labels, count, scale);
   if (widest > grid.room) widest = grid.room;
@@ -7321,7 +7327,7 @@ PickerGrid picker_grid(const Canvas& card, bool has_title, uint8_t scale, uint16
   grid.columns = columns;
   grid.cell_w = (grid.room - (columns - 1) * grid.gap) / columns;
   if (grid.cell_w < 8) grid.cell_w = 8;
-  // **Una fila no és mai més baixa que el terra d'un dit** (52 px): the rows of a card are the doors a person presses, and the
+  // **A row is never lower than the floor of a finger** (52 px): the rows of a card are the doors a person presses, and the
   // same number the menu uses. A card with room to spare grows them, so four values in a tall card are four tall doors (docs/30).
   grid.row_h = line + 16;
   if (grid.row_h < 52) grid.row_h = 52;
@@ -7338,11 +7344,11 @@ PickerGrid picker_grid(const Canvas& card, bool has_title, uint8_t scale, uint16
   rows = (height - grid.title_h - grid.foot_h) / grid.row_h;
   if (rows < 1) rows = 1;
   grid.rows = rows;
-  // **Una targeta de poques tries les posa en una columna** (1.1.50, l'amo: *«els combobox no son així com els fas»*): the columns
-  // were the width of the longest word and nothing else, o sigui que tres números curts sortien en una fila de quatre i un
-  // desplegable no podia ser una llista. **El que mana és l'altura**: si totes les tries hi caben una sota l'altra, una columna, i
-  // eixa és la diferència entre un desplegable i una graella (docs/30, docs/93). Els dos casos de `test_ui` que ho demanaven
-  // estaven en roig des de la 1.1.50 perquè este tros no s'havia escrit (12 files on n'hi havia d'haver 3).
+  // **A card with few choices puts them in a column** (1.1.50, the owner: *«the comboboxes are not like that, the way you make them»*): the columns
+  // were the width of the longest word and nothing else, which means three short numbers came out in a row of four and a
+  // drop-down could not be a list. **What rules is the height**: if all the choices fit one under the other, one column, and
+  // that is the difference between a drop-down and a grid (docs/30, docs/93). The two `test_ui` cases that asked for it
+  // were red since 1.1.50 because this piece had not been written (12 rows where there should have been 3).
   if (columns > 1 && count <= static_cast<uint16_t>(rows)) {
     grid.columns = 1;
     grid.cell_w = grid.room;
@@ -7358,7 +7364,7 @@ uint16_t picker_pages_of(uint16_t count, int32_t rows) {
   return (pages < 1) ? 1 : pages;
 }
 
-// **La pàgina que la targeta ensenya**: `page` 0 means "the page the chosen value is on", which is what a card that opens on
+// **The page the card shows**: `page` 0 means "the page the chosen value is on", which is what a card that opens on
 // the value it is showing needs, and a page that is out of the card is brought back inside it (docs/90).
 uint16_t picker_page_of(uint16_t index, uint16_t page, int32_t rows, uint16_t pages) {
   if (rows < 1) rows = 1;
@@ -7384,10 +7390,10 @@ void picker_chevron(Canvas& canvas, int32_t cx, int32_t cy, int32_t reach, bool 
 
 }  // namespace
 
-// **Una paraula que no hi cap baixa de pas abans de tallar-se** (0.200.66, l'amo: *«tots posen 20…»* i *«a timezone passa el
-// mateix»*): `label_text` escriu punts suspensius quan el text no hi cap, i tres punts on hi havia un any o el nom d'un camp no
-// diuen res. El que mana és el text sencer, o sigui que es prova el pas que el disseny demana i **baixa fins que hi càpiga**; el
-// tall només queda per al pas més petit, que és l'últim que es pot fer (docs/30, docs/90).
+// **A word that does not fit steps down before being cut** (0.200.66, the owner: *«they all show 20…»* and *«the same happens in
+// timezone»*): `label_text` writes ellipsis when the text does not fit, and three dots where there was a year or the name of a field do not
+// say anything. What rules is the whole text, so the step the design asks for is tried and **it goes down until it fits**; the
+// cut is left only for the smallest step, which is the last thing that can be done (docs/30, docs/90).
 static uint8_t a_scale_that_fits(const font::Face& face, const char* text, uint8_t wanted, int32_t room, uint8_t least) {
   if (text == nullptr || room <= 0) return wanted;
   uint8_t scale = wanted;
@@ -7415,10 +7421,10 @@ bool picker_draw(int16_t slot, const char* title, const char* const* labels, uin
   const uint16_t per = static_cast<uint16_t>(grid.per);
   const uint16_t pages = picker_pages_of(count, per);
   const uint16_t shown_page = picker_page_of(index, page, per, pages);
-  // **La targeta és una targeta i es dibuixa com la del menú** (docs/92): paper a dins i **tres anells d'un píxel**, que és el
-  // que fa que un cantó rodó es llegeixi com un cantó de tinta i no com una taca.
+  // **The card is a card and it is drawn like the one of the menu** (docs/92): paper inside and **three rings of one pixel**, which is what
+  // makes a round corner read as a corner of ink and not as a blot.
   draw_round_fill(*target.canvas, target.x, target.y, width, height, grid.radius, background, mode);
-  // **El cercle del dial és la vora més gruixuda**, que és com aquest sistema diu «la volta és aquí» en una cosa que no és un
+  // **The circle of the dial is the thickest edge**, which is how this system says «the turn is here» in something that is not a
   // rectangle: a square frame around a card with round corners is a frame whose corner comes off the card (docs/30, docs/90).
   const int32_t rings = focused ? (2 * grid.frame) : grid.frame;
   for (int32_t i = 0; i < rings; ++i) {
@@ -7427,28 +7433,28 @@ bool picker_draw(int16_t slot, const char* title, const char* const* labels, uin
     draw_round_bevel(*target.canvas, target.x + i, target.y + i, static_cast<uint16_t>(width - 2 * i),
                      static_cast<uint16_t>(height - 2 * i), r, color, color, mode);
   }
-  // **El títol és el nom del camp i va un pas per sobre dels valors**, com el d'un menú i com el del paper: the card is the
+  // **The title is the name of the field and it goes one step above the values**, like the one of a menu and the one of the paper: the card is the
   // question and the values are the answers, and it is read from the same left edge as them (docs/92). **The block is small
   // because the board has no room for a bigger one**: it holds a field's name and the «2 / 3» of the foot, and the DRAM of a
   // paper is full to thirty-two bytes (docs/75).
   static char shown[96];
   const int32_t inside = grid.pad + grid.frame;
   if (has_title) {
-    // **El nom del camp tampoc no es talla** (0.200.66): `Time zone` a un pas més gran que els valors no hi cap en segons quina
-    // targeta, i el que ha de passar és que el títol baixi de pas i no que es mengi el nom (docs/30, docs/90).
+    // **The name of the field is not cut either** (0.200.66): `Time zone` one step larger than the values does not fit in some
+    // card, and what has to happen is that the title steps down and not that it eats the name (docs/30, docs/90).
     const uint8_t title_scale = a_scale_that_fits(face, title, static_cast<uint8_t>(scale + 1), grid.room, 1);
     const int32_t title_line = picker_line(card.face, title_scale);
     label_text(card.face, title, static_cast<uint16_t>(grid.room), title_scale, shown, sizeof(shown));
     draw_text(*target.canvas, face, target.x + inside, target.y + grid.title_h - title_line - grid.pad + 2, shown,
               title_scale, color, mode);
   }
-  // **Els valors de la pàgina**, que són les caselles de totes les seves columnes: cada valor és una fila del sistema
-  // (`paint_row`), i el triat és la banda de tinta que aquest sistema fa servir per dir «aquest és el que hi ha» (docs/92).
+  // **The values of the page**, which are the cells of all its columns: each value is a row of the system
+  // (`paint_row`), and the chosen one is the band of ink this system uses to say «this is the one there is» (docs/92).
   //
-  // **I si el valor més llarg no cap a la seva casella, la lletra baixa de pas** (0.200.66, l'amo: *«a timezone passa el mateix»*):
-  // three columns of a card leave each value a hundred pixels, i `+00:00` a tres passos en vol cent deu, o sigui que la targeta
-  // dels fusos sortia `+00:...`, `+01:...` —la xifra que una persona ha vingut a triar, tallada. El que s'ha de fer és llegir-la
-  // sencera un pas més petita (docs/30, docs/90).
+  // **And if the longest value does not fit in its cell, the font steps down** (0.200.66, the owner: *«the same happens in timezone»*):
+  // three columns of a card leave each value a hundred pixels, and `+00:00` at three steps wants a hundred and ten, which means the card
+  // of the time zones came out `+00:...`, `+01:...` —the figure a person has come to choose, cut. What has to be done is to read it
+  // whole one step smaller (docs/30, docs/90).
   const int32_t cell_pad = (grid.cell_w > 24) ? 8 : 4;
   const int32_t cell_room = grid.cell_w - 2 * cell_pad;
   uint8_t rows_scale = scale;
@@ -7476,8 +7482,8 @@ bool picker_draw(int16_t slot, const char* title, const char* const* labels, uin
                 card.face, label, nullptr, nullptr, color, dim, background, rows_scale, n == index, false, mode);
     }
   }
-  // **El peu: dues claus i el paginador del sistema entre elles** (0.189.102): the two keys are the answer to the owner's
-  // *«dos botons per anar endavant i endarrere»*, and they are only drawn when there is a page to turn (docs/30).
+  // **The foot: two keys and the paginator of the system between them** (0.189.102): the two keys are the answer to the owner's
+  // *«two buttons to go forward and back»*, and they are only drawn when there is a page to turn (docs/30).
   if (grid.foot_h > 0) {
     const int32_t key_y = target.y + height - grid.foot_h + kFootRule + 2;
     const int32_t back_x = target.x + inside;
@@ -7491,7 +7497,7 @@ bool picker_draw(int16_t slot, const char* title, const char* const* labels, uin
     const int32_t reach = grid.key / 5;
     picker_chevron(*target.canvas, back_x + grid.key / 2, key_y + grid.key / 2, reach, false, color, mode);
     picker_chevron(*target.canvas, forward_x + grid.key / 2, key_y + grid.key / 2, reach, true, color, mode);
-    // **I el paginador del sistema al mig**, que és el número de la pàgina que es llegeix: the same strip of balls a list has,
+    // **And the paginator of the system in the middle**, which is the number of the page being read: the same strip of balls a list has,
     // because it is the same drawing and not a second one (docs/30, docs/92).
     const int32_t strip_x = back_x + grid.key + 6;
     const int32_t strip_w = forward_x - strip_x - 6;
@@ -7558,7 +7564,7 @@ uint8_t picker_hit(int16_t slot, const char* title, const char* const* labels, u
   if (across < 0) return kPickerNothing;
   const int32_t cell = across / (grid.cell_w + grid.gap);
   if (cell < 0 || cell >= grid.columns) return kPickerNothing;
-  // **El buit entre dues caselles no és de ningú**: a finger that lands between two values picks none of them (docs/90).
+  // **The gap between two cells belongs to nobody**: a finger that lands between two values picks none of them (docs/90).
   if (across - cell * (grid.cell_w + grid.gap) >= grid.cell_w) return kPickerNothing;
   const uint16_t on_page = static_cast<uint16_t>(row * grid.columns + cell + 1);
   const uint16_t n = static_cast<uint16_t>((shown_page - 1) * per + on_page);
@@ -7657,9 +7663,9 @@ const Canvas* grid_child(const Canvas& grid, int32_t which) {
 GridCells icon_grid_cells(const Canvas& grid, const GridItem* items, uint8_t count, uint8_t index,
                           uint8_t columns, uint8_t scale, uint8_t lines) {
   // **A grid holds `kMaxGridItems` cells and the list below is that size** (1.1.40): every caller capped the count and this one
-  // did not, o sigui que un llaçador amb quaranta-nou apps —una més que el sostre— escrivia el sostre d'una cel·la de més a
-  // sobre de `height_of[48]`, i el que s'hi trobava era el comptador de la pàgina: `on_page` sortia zero i **cap cel·la es
-  // col·locava**, que és la pàgina en blanc que l'amo va veure (docs/30, docs/75, docs/90).
+  // did not, which means a launcher with forty-nine apps —one more than the ceiling— wrote the ceiling one cell further, on
+  // top of `height_of[48]`, and what was found there was the page counter: `on_page` came out zero and **no cell was
+  // placed**, which is the blank page the owner saw (docs/30, docs/75, docs/90).
   if (count > kMaxGridItems) count = kMaxGridItems;
   GridCells cells = {};
   const font::Face& face = face_of(grid.face);
@@ -7692,7 +7698,7 @@ GridCells icon_grid_cells(const Canvas& grid, const GridItem* items, uint8_t cou
   cells.icon = icon;
   // **The band of the foot is the paginator's and not a number of the grid** (0.176.0): thirty-seven is the box the
   // design asks for, so the strip under a grid is the same strip a list has and a `ui.dots` has (docs/30, docs/92).
-  // **I la tira és només la tinta** (0.187.0): the finger no longer asks where the dots are —the whole box of the grid is
+  // **And the strip is only the ink** (0.187.0): the finger no longer asks where the dots are —the whole box of the grid is
   // the place a swipe turns its page—, so this number is the paint's and of the rows that fit, and nothing else (docs/30).
   cells.footer = grid_footer(height);
   // **The room the cells have is what the foot leaves**, and a grid too short to hold even a mark still gets one row: a
@@ -7862,7 +7868,7 @@ bool icon_grid_draw(int16_t slot, const GridItem* items, uint8_t count, uint8_t 
       draw_text(*target.canvas, face, icon_x + (cells.icon - taken) / 2, icon_y + (cells.icon - big_h) / 2, shown, big,
                 chosen ? background : color, mode);
     }
-    // **El nom d'una cel·la és una línia o les que digui la graella** (0.200.67): with one —the default, and what this
+    // **The name of a cell is one line or as many as the grid says** (0.200.67): with one —the default, and what this
     // control drew until now— the name is a prefix and three dots; with more, it breaks at the last space that fits and goes
     // on under itself, and the last row says with the dots that the name was cut. The block starts where the one line used
     // to start, so a cell with one row of name sits where it always sat (docs/30, docs/90).
@@ -7890,7 +7896,7 @@ bool icon_grid_draw(int16_t slot, const GridItem* items, uint8_t count, uint8_t 
       draw_frame_thick(*target.canvas, x + inset, y + inset, box.w - 2 * inset, box.h - 2 * inset, 2, color, mode);
     }
   }
-  // **The foot of a grid is the paginator of the system** (0.175.0, the owner: *«que es 1 / 2 que hi ha sota el grid? usa
+  // **The foot of a grid is the paginator of the system** (0.175.0, the owner: *«what is the 1 / 2 there is under the grid? use
   // el paginador Dots … no inventis controls o dibuixs controls falsos»*). It used to be the words `N / M` and two marks
   // drawn to look like arrows —a paginator of its own, the third one in this file— and now it is the same strip the
   // `ui.dots` control and the foot of a list draw: the balls of the paper project threaded on a rod, the page that is read
@@ -7900,7 +7906,7 @@ bool icon_grid_draw(int16_t slot, const GridItem* items, uint8_t count, uint8_t 
     const int32_t band_y = static_cast<int32_t>(height) - cells.footer;
     // **The ball of the band, and a rule of air above it**, the same arithmetic the foot of a list makes (0.174.2): a foot
     // of twenty-eight gives a ball of twenty-four.
-    // **The ink of the paginator is the ink of the control's words** (0.176.0, the owner: *«per qué és tant gris el
+    // **The ink of the paginator is the ink of the control's words** (0.176.0, the owner: *«why is it so grey the
     // paginador?»*): it was `dim`, the lighter tone of a secondary word, so the strip under a grid was grey while the same
     // strip under a list was black and the `ui.dots` control was black. One drawing, one tone: `color`, and the `dim` of
     // the control goes on being what it is for (docs/30, docs/92).
@@ -8285,19 +8291,19 @@ bool selector_draw(int16_t slot, const char* label, const char* value, bool choo
     return true;
   }
   const uint8_t small = static_cast<uint8_t>((scale > 1) ? scale - 1 : 1);
-  // **El que una persona ha vingut a llegir és la resposta, i la pregunta s'aparta** (0.200.66, l'amo: *«a Settings→Clock→Year no es
-  // veu l'any… tots posen 20…»*): the label was handed **half the field** before the value was measured, i el valor —que va més
-  // gran i era el que s'estava mirant— es quedava amb el que sobrava i sortia tallat amb punts suspensius: `2026` es llegia
-  // `20...` en una fila de mitja pàgina. Ara es mesura el valor primer i el que s'escurça és el nom del camp; si ni així hi cap
-  // —un valor llarg en un camp estret—, **el valor baixa un pas abans de tallar-se**, perquè quatre xifres amb punts suspensius no
-  // són quatre xifres (docs/30, docs/90, docs/92).
+  // **What a person has come to read is the answer, and the question moves aside** (0.200.66, the owner: *«in Settings→Clock→Year you do not
+  // see the year… they all show 20…»*): the label was given **half the field** before the value was measured, and the value —which goes
+  // bigger and was the thing being looked at— kept what was left and came out cut with ellipsis: `2026` read as
+  // `20...` in a row of half a page. Now the value is measured first and what gets shortened is the name of the field; if even so it does not fit
+  // —a long value in a narrow field—, **the value steps down before being cut**, because four figures with ellipsis are not
+  // four figures (docs/30, docs/90, docs/92).
   const char* answer = (value != nullptr) ? value : "";
-  // **El nom del camp i la resposta han de cabre tots dos, i cap dels dos es talla si pot ser** (0.200.66, l'amo: *«tots posen
-  // 20…»* i *«a timezone passa el mateix»*): abans, el nom es quedava **la meitat del camp** abans que ningú mesurés el valor, i
-  // el valor —que és el que una persona ha vingut a mirar— sortia `20...`; després, reservar-li tot el lloc al valor deixava el
-  // nom en `Mo...`. El que es fa ara és provar les parelles de passos de gran a petit fins que els dos hi càpiguen, primer amb el
-  // valor al seu pas i el nom al que calgui, i només si no hi ha manera es baixa el valor. Els punts suspensius queden per al
-  // darrer cas, que amb aquestes paraules no arriba mai (docs/30, docs/90, docs/92).
+  // **The name of the field and the answer both have to fit, and neither is cut if it can be helped** (0.200.66, the owner: *«they all show
+  // 20…»* and *«the same happens in timezone»*): before, the name kept **half the field** before anybody measured the value, and
+  // the value —which is what a person has come to look at— came out `20...`; later, reserving the whole place for the value left the
+  // name as `Mo...`. What is done now is to try the pairs of steps from big to small until both fit, first with the
+  // value at its step and the name at whatever is needed, and only if there is no way is the value stepped down. The ellipsis is left for the
+  // last case, which with these words never arrives (docs/30, docs/90, docs/92).
   const bool there_is_a_name = (label != nullptr && label[0] != '\0');
   uint8_t answer_scale = scale;
   uint8_t label_scale = small;
@@ -8491,9 +8497,9 @@ bool menu_bar_draw(int16_t slot, const MenuBarTitle* titles, uint8_t count, uint
   const int32_t menu_h = menu_bar_height_of(title, grid.row_h);
   const int32_t menu_x = target.x + grid.menu_x;
   const int32_t menu_y = target.y + grid.menu_y;
-  // **El rectangle del desplegable, recordat per qui l'ha de tornar a paper** (0.192.39): a bar of menus paints its card straight
-  // into the page —it has no buffer of its own— i o sigui que quan el desplegable es plega el que hi havia sota no torna sol. El
-  // rectangle es desa aquí, que és l'únic lloc que el sap, i `menu_bar_hole` el torna a paper quan el menú es plega (docs/30, docs/90).
+  // **The rectangle of the drop-down, remembered by whoever has to give it back to paper** (0.192.39): a bar of menus paints its card straight
+  // into the page —it has no buffer of its own— which means that when the drop-down folds what was under it does not come back alone. The
+  // rectangle is saved here, which is the only place that knows it, and `menu_bar_hole` turns it back to paper when the menu folds (docs/30, docs/90).
   g_bar_card.slot = slot;
   g_bar_card.x = static_cast<uint16_t>((target.x + grid.menu_x > 0) ? (target.x + grid.menu_x) : 0);
   g_bar_card.y = static_cast<uint16_t>((target.y + grid.menu_y > 0) ? (target.y + grid.menu_y) : 0);
@@ -8547,7 +8553,7 @@ bool menu_bar_draw(int16_t slot, const MenuBarTitle* titles, uint8_t count, uint
       // **A setting keeps its box when it is off**: the empty square is what tells a switch from a command, and the
       // tick in its middle is the one level of ink that says "this one is on" (docs/90). **And on an inverted row the
       // box and the tick are paper**, or they would be ink on ink.
-      // **I la casella també és el clipart** (0.189.91, docs/50): `U+F0C8 SQUARE` when the setting is off and `U+F14A
+      // **And the cell is also the clipart** (0.189.91, docs/50): `U+F0C8 SQUARE` when the setting is off and `U+F14A
       // CHECK-SQUARE` when it is on, at the eighteen pixels of the box —the two tables come from the same tool as the
       // switch of a page and the kernel only chooses which one it puts—. A menu row has no room for a capsule, and a
       // tick in a square is what a menu of this world has always used for a setting (docs/90).
@@ -8727,7 +8733,7 @@ const uint8_t kRowUnits = 20;
 
 // **The keys keep the margin of the glass** (12 px, the paper project's `edgeMargin`): the panel of this board reads a
 // finger imprecisely near a border, and a key that sits on one is a key of which half the presses land on nothing (the
-// owner of the paper project, 30/10: *«per norma no has de posar botons aprop de les vores»*). **The strip itself does
+// owner of the paper project, 30/10: *«as a rule you must not put buttons near the edges»*). **The strip itself does
 // not move** and keeps its whole rectangle, because the strip is what the system asks before handing a touch to the
 // keyboard, and a margin that answered "not mine" would be a hidden door that closes the keyboard (docs/92).
 const int32_t kKeyMargin = 12;
@@ -8753,13 +8759,13 @@ class Keyboard {
   virtual ~Keyboard() {}
   virtual const char* id() const = 0;
   virtual const LayoutDef& layout(uint8_t kind) const = 0;
-  // **El teclat que no és una banda** (0.189.21): the `serial` keyboard draws nothing on the glass —the keys come from the
+  // **The keyboard that is not a band** (0.189.21): the `serial` keyboard draws nothing on the glass —the keys come from the
   // wire— and its whole life is a claim on the serial port, so the band, the finger, the height and the paint are not its
   // business. One question and not a second class of keyboard held apart (docs/30, docs/50, docs/90).
   virtual bool is_the_wire() const { return false; }
-  // **I el teclat que es dibuixa a si mateix** (0.192.71): the `handwrite` band is not a grid of keys —it is two surfaces a
-  // finger draws letters on—, o sigui que el que el pare li demana no és una disposició sinó quatre coses: quant fa d'alt,
-  // com es pinta, què fa amb un dit que la travessa i si encara deu un torn. Tot el que és el contacte amb el camp de text
+  // **And the keyboard that draws itself** (0.192.71): the `handwrite` band is not a grid of keys —it is two surfaces a
+  // finger draws letters on—, which means what the parent asks of it is not a layout but four things: how tall it is,
+  // how it paints, what it does with a finger that crosses it and whether it still owes a turn. Everything that is contact with the text field
   // —`ui_keyboard_typed`— i la neteja de la banda continuen sent del pare (docs/30, docs/90).
   virtual bool paints_itself() const { return false; }
   virtual uint16_t own_height() const { return 0; }
@@ -8774,18 +8780,22 @@ class Keyboard {
     (void)down;
     return false;
   }
-  // **El torn que la banda demana per a ella** (0.192.71): the parent's `owes` is asked every turn, i el teclat de la lletra
-  // escrita a mà hi tanca la lletra quan el dit fa estona que no hi és (docs/30, docs/60).
+  // **The turn the band asks for itself** (0.192.71): the parent's `owes` is asked every turn, and the keyboard of handwriting
+  // closes the letter there when the finger has been away for a while (docs/30, docs/60).
   virtual bool own_turn() { return false; }
-  // **Si el dit és damunt de la banda dibuixant** (1.1.79): the panel of the ink and the panel of the finger talk on the same bus, o
-  // sigui que una passada del vidre a mig traç és punts que el model no llig mai. El que ha de pintar s'espera que el dit s'aixeque
+  // **If the finger is over the band drawing** (1.1.79): the panel of the ink and the panel of the finger talk on the same bus, which
+  // means a pass of the glass in the middle of a stroke is points the model never reads. What has to be painted waits until the finger is lifted
   // (docs/30, docs/50).
   virtual bool the_finger_is_drawing() const { return false; }
+  // **And the words a page says to the band end with that page** (1.1.83, the owner: *«the handwrite keyboard does not emit
+  // keys? the Editor app does not compose texts with this keyboard»*): `kb.learning`, `kb.write` and `kb.teach` are the page's,
+  // and a band that kept them learned the drawings of the page that came next and wrote nothing (docs/30, docs/90).
+  virtual void forget_the_page() {}
 
   bool show(uint8_t kind);
   bool hide();
   bool visible() const { return shown_; }
-  // **Una pàgina pot dir que viu amb la banda** (1.1.75): the band is asked for by a page whose whole job is drawn on it, and
+  // **A page can say that it lives with the band** (1.1.75): the band is asked for by a page whose whole job is drawn on it, and
   // a finger on one of the page's own keys is not a reason to take it down. The page still closes it when it leaves, with
   // `kb:hide()` (docs/30).
   bool kept() const { return kept_; }
@@ -8800,7 +8810,7 @@ class Keyboard {
   void paint();
   void page_cleared() { needs_paint_ = true; }
   void band_may_be_gone(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
-  // **El que la banda deu i encara no és al llenç** (0.179.36): the case and the alphabet mark the band and nothing of the
+  // **What the band owes and is not on the canvas yet** (0.179.36): the case and the alphabet mark the band and nothing of the
   // page, so this is the question the kernel asks every turn before it decides that nobody owes anything
   // (docs/30, docs/50). It is public because the kernel is not the keyboard's friend.
   bool owes() {
@@ -8820,32 +8830,32 @@ class Keyboard {
   bool key_at(uint16_t x, uint16_t y, int8_t& row, int8_t& index) const;
 
   bool shown_ = false;
-  // **El port només es dóna si l'ha pres el teclat** (0.189.21): an app that claimed the wire for itself and then opens a box
+  // **The port is only given back if the keyboard took it** (0.189.21): an app that claimed the wire for itself and then opens a box
   // keeps its claim when the box loses the focus —the keyboard gives back what it took and not what was already taken—.
   bool wire_claimed_ = false;
-  // **I el nom amb què es va prendre es recorda** (0.199.2): `hide()` preguntava qui és al davant **en el moment de tancar**, i
-  // si la caixa que tenia el focus era d'una app que ja no hi era, el nom no era el mateix i el port es quedava cedit per
-  // sempre —un cable que ningú no pot recuperar—. Es desa el nom del qui el va prendre i és aquest el que el torna (docs/30, docs/50).
+  // **And the name it was taken with is remembered** (0.199.2): `hide()` asked who was in front **at the moment of closing**, and
+  // if the box that had the focus was from an app that was no longer there, the name was not the same and the port stayed lent for
+  // ever —a wire nobody can get back—. The name of the one that took it is saved, and it is that one that gives it back (docs/30, docs/50).
   char wire_owner_[24] = {};
   uint8_t kind_ = kKeyboardAlpha;
   bool kept_ = false;
   // **The capitals are a lock** (0.84.4): the key turns them on and the key turns it off, and a letter does not put
   // them back (docs/90).
   bool shift_ = false;
-  // **I la banda no té cap cel·la triada** (0.179.46): the owner: *«No vull selector amb botons físics al teclat per
-  // software, al teclat per software només vull tocs de dits»*. The block of the dial (`row_`, `key_`, `note_cell`) was what
+  // **And the band has no chosen cell** (0.179.46): the owner: *«I do not want a selector with physical buttons on the keyboard for
+  // software, on the software keyboard I only want finger taps»*. The block of the dial (`row_`, `key_`, `note_cell`) was what
   // the arrows walked and the centre pressed, and it is gone: the band is a picture a finger presses, and the dial belongs
   // to the page under it —the caret left and right in a box of one line, a row up and down in a box of several lines, with
   // the column it came from (docs/30, docs/90).
   bool held_ = false;
-  // **Un avís per contacte i no per marc** (0.192.87): the finger of a band of keys stays inside a margin for a hundred frames
+  // **A warning per contact and not per frame** (0.192.87): the finger of a band of keys stays inside a margin for a hundred frames
   // and each of them would print the same line (docs/50).
   bool noted_a_miss_ = false;
   uint16_t key_h_ = 0;
   bool needs_paint_ = true;
-  // **La primera pintada de la banda neteja i les altres no** (0.179.82): the band comes up **over the page**, and the ink under it is
+  // **The first paint of the band cleans and the others do not** (0.179.82): the band comes up **over the page**, and the ink under it is
   // the page's —a hint, the row of keys of the app—, which a `gld16` keeps at two sixteenths and reads as a second screen behind the
-  // keyboard (measured on the emulator, 13/11: *«el teclat mig surt dibuixat»*). One `gc16` of the band's own rectangle lands on the
+  // keyboard (measured on the emulator, 13/11: *«half the keyboard comes out drawn»*). One `gc16` of the band's own rectangle lands on the
   // level; the case and the alphabet change comes after and only touches the band's own ink, which is what `gld16` is for.
   bool clean_ = false;
   int32_t dx_ = 0;
@@ -8872,7 +8882,7 @@ class AzertyKeyboard final : public Keyboard {
   }
 };
 
-// **El tercer teclat: el cable** (0.189.21, l'amo: *«Afegir teclat alternatiu als dos que ja tenim: "USBSerial", aquest
+// **The third keyboard: the wire** (0.189.21, the owner: *«Add an alternative keyboard to the two we already have: "USBSerial", this
 // teclat fa us de la crida per obtenir el port serie»*). It has no rows and no face: its alphabet is whatever a person has on
 // the other end of the cable, and what it does when it comes up is **claim the serial port** so the log and the prompt stop
 // mixing with the keys (docs/30, docs/50).
@@ -8888,24 +8898,24 @@ class SerialKeyboard final : public Keyboard {
 };
 
 
-// **El quart teclat: la lletra escrita a mà** (0.192.71, l'amo: *«Has de crear un nou teclat per software: "Handwrite". El teclat
-// te dos panells a tota la seva superfície, una banda per números i simbols, l'altre per lletres. Posa la línia per escriure
-// centrat. L'usuari fa el traç lletra a lletra i el teclat va donant el caràcter»*).
+// **The fourth keyboard: handwriting** (0.192.71, the owner: *«You have to create a new software keyboard: "Handwrite". The keyboard
+// has two panels over its whole surface, one band for numbers and symbols, the other for letters. Put the writing line
+// centred. The user makes the stroke letter by letter and the keyboard gives the character»*).
 //
-// **Dues superfícies i una línia**, i prou: the left two thirds of the band are where letters are drawn, the right third is
+// **Two surfaces and one line**, and that is all: the left two thirds of the band are where letters are drawn, the right third is
 // where numbers and symbols are (two zones, two models, and the finger itself says which one is being written on), the top of the
-// band is the line with the characters this band has typed, i el peu són els candidats i les tres tecles que no es dibuixen.
+// band is the line with the characters this band has typed, and the foot are the candidates and the three keys that are not drawn.
 //
-// **Es dibuixa a cegues i la lletra surt en parar** (l'amo: *«l'usuari dibuixa una lletra al panell del teclat (a cegues, es
-// dibuixa al parar d'escriure, com el paint)»*): the stroke is collected and nothing is painted of it; quan el dit fa 1,2 segons
-// que no hi és, la lletra es tanca, el model del nucli diu quina és, i si no n'està segur la banda ensenya els tres candidats i
-// **el toc d'un d'ells és una mostra nova** (docs/30, docs/90).
+// **It is drawn blind and the letter comes out when you stop** (the owner: *«the user draws a letter on the keyboard panel (blind, it is
+// drawn when you stop writing, like paint)»*): the stroke is collected and nothing is painted of it; when the finger has been
+// away for 1.2 seconds, the letter closes, the model of the kernel says which one it is, and if it is not sure the band shows the three candidates and
+// **the tap of one of them is a new sample** (docs/30, docs/90).
 // What the hand band uses and what is defined further down, said here: the face of the band and the drawing of the three keys
 // that are a shape and not a word (docs/90).
 const font::Face& keyboard_face();
 void draw_icon(Canvas& view, KeyAction action, int32_t x, int32_t y, int32_t w, int32_t h, uint8_t level);
 
-// **L'alçada d'una línia d'una cara**, que és el pas de la font per l'escala —la del disc en fa onze per pas i la taula de cinc per
+// **The height of one line of a face**, which is the step of the font times the scale —the one of the disc makes eleven per step and the table five per
 // set en fa set— (docs/30, docs/92).
 int32_t a_line_of(const font::Face& face, uint8_t scale) {
   const uint8_t step = (face.height != 0) ? face.height : font::kGlyphHeight;
@@ -8925,7 +8935,7 @@ class HandwriteKeyboard final : public Keyboard {
   bool own_turn() override;
   bool the_finger_is_drawing() const override { return letter_open_ || finger_was_there_; }
 
-  // **Les opcions de la banda i el que ha llegit**, que és el que `kernel/ui.h` porta a les pàgines i a l'intèrpret (1.1.69):
+  // **The options of the band and what it has read**, which is what `kernel/ui.h` brings to the pages and to the interpreter (1.1.69):
   // the band answers these three questions and the free functions of the header are the door (docs/30, docs/70).
   bool learning() const { return learning_; }
   void set_learning(bool on) {
@@ -8936,20 +8946,38 @@ class HandwriteKeyboard final : public Keyboard {
   }
   void teach(char text) { teach_ = text; }
   void set_write(bool on) { write_ = on; }
+  // **The band takes no word of the page that has gone** (1.1.83): the learning mode, the letter a page teaches and whether
+  // the band writes are that page's, and the one that comes next has not said them —the Editor opened after the training page
+  // learned the drawing of the person and wrote nothing (docs/30, docs/90). And the drawing half done, the three candidates and
+  // the note are of the same page: a stroke of the next one would have been a second line of a letter of the one before.
+  void forget_the_page() override {
+    learning_ = false;
+    write_ = true;
+    teach_ = '\0';
+    hand::glyph().clear();
+    letter_open_ = false;
+    line_ = 0;
+    finger_was_there_ = false;
+    owes_the_rest_ = false;
+    forget_the_candidates();
+    note_[0] = '\0';
+    shown_ = false;
+    settings_ = false;
+  }
   void last_ink(ink::Reading& out) const;
   void clear_the_ink();
 
-  // **Les mides de la banda**, en un sol lloc: the band, the line at the top of it, the two surfaces and the foot with the
+  // **The sizes of the band**, in a single place: the band, the line at the top of it, the two surfaces and the foot with the
   // candidates and the three keys that are not drawn.
   static const uint16_t kBandH = 372;
   static const uint16_t kLineH = 44;
-  // **El peu fa vuitanta i les tecles setanta-dos** (1.1.65, l'amo: *«l'Space, back i enter són ridículs, semblen trets d'un dibuix de
-  // primària»*): vuitanta és el que demana el dit i setanta-dos són els huit mil·límetres amb què es toca una cosa en aquest vidre
-  // (docs/93); el que quedava de superfície és el paper, i una sola caixa rodona n'hi ha prou (docs/30, docs/92).
+  // **The foot is eighty and the keys seventy-two** (1.1.65, the owner: *«the Space, back and enter are ridiculous, they look taken from a primary school
+  // drawing»*): eighty is what the finger asks for and seventy-two are the eight millimetres with which something is touched on this glass
+  // (docs/93); what was left of the surface is the paper, and a single round box is enough (docs/30, docs/92).
   static const uint16_t kFootH = 80;
   static const uint16_t kChipSide = 72;
   static const uint16_t kKeySide = 72;
-  // The rest that says the letter is finished (l'amo: *«Esperar 1.2 segon»*).
+  // The rest that says the letter is finished (the owner: *«Wait 1.2 seconds»*).
   static const uint32_t kRestMs = 1200;
 
  private:
@@ -8958,25 +8986,25 @@ class HandwriteKeyboard final : public Keyboard {
   void forget_the_candidates();
   // The boxes of the band, in view coordinates: the whole band at `top`, the line, the two surfaces and the foot.
   void boxes(int32_t top, int32_t& surface_top, int32_t& surface_h, int32_t& split, int32_t& foot_top) const;
-  // **El requadre de la zona que s'està dibuixant** (0.195.0): the field the model needs to know where the ink fell and how much of it
-  // it takes, que és el que separa un `-` d'una `_` i un `.` d'una ratlla (docs/30, docs/90).
+  // **The box of the area being drawn** (0.195.0): the field the model needs to know where the ink fell and how much of it
+  // it takes, which is what separates a `-` from a `_` and a `.` from a line (docs/30, docs/90).
   ink::Field the_zone_field(int32_t surface_top, int32_t surface_h, int32_t split) const;
   ink::Field the_zone_field_of_the_band() const;
 
-  // **Si hi ha una lletra a mitges**, que és el que diu si el glif s'ha de netejar en un contacte nou (0.192.83).
+  // **Whether there is a half-done letter**, which is what says if the glyph has to be cleared on a new contact (0.192.83).
   bool letter_open_ = false;
-  // **La línia de la captura que s'està dibuixant** (0.192.88): the kernel numbers the lines of the box and a point with another
-  // number is another stroke —la segona ratlla d'una `t` és un traç més de la mateixa lletra i no una lletra nova— (docs/30).
+  // **The line of the capture being drawn** (0.192.88): the kernel numbers the lines of the box and a point with another
+  // number is another stroke —the second line of a `t` is one more stroke of the same letter and not a new letter— (docs/30).
   uint16_t line_ = 0;
-  // **Un toc al peu és un toc** (0.192.89): the foot is buttons, and a finger held on one is not one press per scan (docs/90).
+  // **A tap on the foot is one tap** (0.192.89): the foot is buttons, and a finger held on one is not one press per scan (docs/90).
   bool foot_held_ = false;
-  // **I el peu que ha fet el que diu es pinta** (0.192.89): a candidate that is chosen writes a letter and clears the three, i el
-  // que ha canviat és la banda —la línia i el peu—; sense això es quedaven a la pell fins al proper pintat d'una lletra
+  // **And the foot that has done what it says is painted** (0.192.89): a candidate that is chosen writes a letter and clears the three, and what
+  // has changed is the band —the line and the foot—; without that they stayed on the skin until the next paint of a letter
   // (docs/30, docs/90).
   bool owes_a_paint_ = false;
-  // **El darrer dit que la captura va dir**, per saber quan se n'ha anat i començar a comptar la pausa (docs/30).
+  // **The last finger the capture said**, to know when it has gone and start counting the pause (docs/30).
   bool finger_was_there_ = false;
-  // **El quadre que es va armar**, per tornar-lo a armar si la banda es mou o canvia de mida (docs/30, docs/50).
+  // **The box that was built**, to build it again if the band moves or changes size (docs/30, docs/50).
   int32_t armed_x_ = -1;
   int32_t armed_y_ = -1;
   int32_t armed_w_ = -1;
@@ -8988,22 +9016,22 @@ class HandwriteKeyboard final : public Keyboard {
   uint8_t typed_len_ = 0;
   char candidate_[3] = {};
   uint8_t candidates_ = 0;
-  // **El que la banda diu quan no ha pogut escriure res** (0.192.85): a model with no examples —or a drawing nobody knows— used to
-  // leave the line exactly as it was, o sigui que la persona dibuixava i no passava res, que és el pitjor que pot fer un teclat.
-  // La nota surt a la línia fins al proper contacte (docs/30, docs/90).
+  // **What the band says when it has not been able to write anything** (0.192.85): a model with no examples —or a drawing nobody knows— used to
+  // leave the line exactly as it was, which means the person drew and nothing happened, which is the worst a keyboard can do.
+  // The note comes out on the line until the next contact (docs/30, docs/90).
   char note_[48] = {};
 
-  // **Les opcions del teclat** (1.1.69, l'amo: *«el mode learning es podria enmascarar en una opció genèrica de tots els teclats,
-  // mode "Settings", així podrien escollir opcions del teclat»*): una porta i una llista, i el que hi ha a la llista és el que
-  // este teclat pot canviar —el model que llig i si aprén el que es dibuixa—. Els altres teclats no tenen opcions encara, però la
-  // porta és la mateixa i no una per teclat (docs/30, docs/93).
+  // **The options of the keyboard** (1.1.69, the owner: *«the learning mode could be masked as a generic option of all the keyboards,
+  // mode "Settings", so they could choose options of the keyboard»*): one door and one list, and what is in the list is what
+  // this keyboard can change —the model it reads and whether it learns what is drawn—. The other keyboards have no options yet, but the
+  // door is the same and not one per keyboard (docs/30, docs/93).
   bool settings_ = false;
   bool learning_ = false;
   bool write_ = true;
   char teach_ = '\0';
-  // **La matriu que s'ha llegit, per ensenyar-la**: a training page has to see what the classifier saw —the twelve-by-twelve grid of
-  // the drawing and not the drawing itself— i eixa és la diferència entre "no m'ha entès" i "no he dibuixat el que creia"
-  // (docs/30, docs/90). `shown_` és fals entre dues lletres.
+  // **The matrix that has been read, to show it**: a training page has to see what the classifier saw —the twelve-by-twelve grid of
+  // the drawing and not the drawing itself— and that is the difference between "it has not understood me" and "I have not drawn what I thought"
+  // (docs/30, docs/90). `shown_` is false between two letters.
   bool shown_ = false;
   ink::Grid shown_grid_;
   char shown_text_ = '\0';
@@ -9022,24 +9050,24 @@ class HandwriteKeyboard final : public Keyboard {
 
 void HandwriteKeyboard::boxes(int32_t top, int32_t& surface_top, int32_t& surface_h, int32_t& split,
                               int32_t& foot_top) const {
-  // **El peu no trepitja la franja del sistema** (0.192.89, l'amo: *«quan dubta posa les opcions sota del camp on puc dibuixar, però
-  // no semblen botons que es puguin polsar»*): the last rows of the glass are the strip of the system —`bar::strip_rows()`—, i un dit
-  // que hi cau és el gest de la targeta de baix i **no arriba mai a la banda**: els candidats eren a la franja i el toc no feia res.
-  // El peu sencer queda per sobre d'aquestes files (docs/30, docs/50, docs/90).
+  // **The foot does not step on the system's strip** (0.192.89, the owner: *«when it doubts it puts the options under the field where I can draw, but
+  // they do not look like buttons that can be pressed»*): the last rows of the glass are the strip of the system —`bar::strip_rows()`—, and a finger
+  // what falls there is the gesture of the card below and **it never reaches the band**: the candidates were on the strip and the tap did nothing.
+  // The whole foot stays above those rows (docs/30, docs/50, docs/90).
   const int32_t strip = static_cast<int32_t>(bar::strip_rows());
   surface_top = top + kLineH;
   foot_top = top + static_cast<int32_t>(kBandH) - kFootH - strip;
   surface_h = foot_top - surface_top;
-  // **Una superfície i prou** (1.1.65, l'amo: *«No vull zones, vull botons "abc" "123"»*): the paper is all of the band and the model
-  // is the one the foot has chosen, o sigui que el dit no canvia de model per on ha començat el traç (docs/30, docs/93).
+  // **One surface and that is it** (1.1.65, the owner: *«I do not want zones, I want buttons "abc" "123"»*): the paper is all of the band and the model
+  // is the one the foot has chosen, which means the finger does not change model according to where the stroke started (docs/30, docs/93).
   split = static_cast<int32_t>(root().width);
 }
 
-// **El que la banda ha escrit**, a la línia de dalt i centrat (l'amo: *«Posa la línia per escriure centrat»*): the characters
+// **What the band has written**, on the top line and centred (the owner: *«Put the writing line centred»*): the characters
 // are what this band typed and not what the box has —the app may empty its box, and the line is the keyboard's own memory of the
 // last few letters— (docs/30, docs/90).
 void HandwriteKeyboard::paint_own(Canvas& view, int32_t top, hal::UpdateMode mode) {
-  // **Amb la cara del sistema**: és la que porta el joc Latin-1, i la línia d'aquesta banda escriu les lletres que el model ha
+  // **With the face of the system**: it is the one that carries the Latin-1 set, and the line of this band writes the letters the model has
   // llegit, accents inclosos (0.192.83, docs/30).
   const font::Face& face = font::system_face();
   int32_t surface_top = 0;
@@ -9049,13 +9077,13 @@ void HandwriteKeyboard::paint_own(Canvas& view, int32_t top, hal::UpdateMode mod
   boxes(top, surface_top, surface_h, split, foot_top);
   const int32_t width = static_cast<int32_t>(view.width);
 
-  // **La línia**: a rule under the characters and the characters over it, centred, with a caret where the next one goes.
+  // **The line**: a rule under the characters and the characters over it, centred, with a caret where the next one goes.
   const uint8_t line_scale = 4;
-  // **El bloc és el de la nota i no el de la línia**: the note can be longer than the line window, i un text que no hi cap és una
+  // **The block is the one of the note and not the one of the line**: the note can be longer than the line window, and a text that does not fit is a
   // nota tallada (docs/30).
   char shown[sizeof(note_) + 2];
-  // **La nota és un avís i no una línia d'escriptura**: three steps instead of four, perquè una frase curta hi càpiga sencera en
-  // aquesta amplada (docs/30).
+  // **The note is a warning and not a writing line**: three steps instead of four, so that a short sentence fits whole in
+  // this width (docs/30).
   uint8_t text_scale = line_scale;
   if (note_[0] != '\0') {
     snprintf(shown, sizeof(shown), "%s", note_);
@@ -9063,8 +9091,8 @@ void HandwriteKeyboard::paint_own(Canvas& view, int32_t top, hal::UpdateMode mod
   } else if (typed_len_ > 0) {
     snprintf(shown, sizeof(shown), "%s|", typed_);
   } else {
-    // **Una banda que no escriu no té res a la línia** (1.1.74): amb `write_` fora el dibuix es llig i no s'escriu, i la lletra solta
-    // que hi quedava no és del que la persona ha escrit (docs/30).
+    // **A band that does not write has nothing on the line** (1.1.74): with `write_` off the drawing is read and not written, and the stray letter
+    // that was left there is not from what the person has written (docs/30).
     shown[0] = '\0';
   }
   const int32_t line_w = static_cast<int32_t>(font::width(face, shown, text_scale));
@@ -9072,24 +9100,24 @@ void HandwriteKeyboard::paint_own(Canvas& view, int32_t top, hal::UpdateMode mod
   draw_text(view, face, (width - line_w) / 2, top + (static_cast<int32_t>(kLineH) - line_h) / 2, shown, text_scale, 0, mode);
   put_rect(view, 8, static_cast<int32_t>(kLineH) + top - 3, width - 16, 3, 0);
 
-  // **Un sol paper, amb la cantonada i el relleu de la casa** (1.1.65, l'amo: *«No vull zones… i les vores dels collons??»*): the band
-  // used to be two hard frames with the words `letters` and `numbers` on them, i el que el dit necessita és un paper on dibuixar i un
-  // botó que diga quin model es llig. A rounded box with a bevel is the shape of every button of this glass (docs/30, docs/92, docs/93).
+  // **One single paper, with the house's corner and relief** (1.1.65, the owner: *«I do not want zones… and the fucking edges??»*): the band
+  // used to be two hard frames with the words `letters` and `numbers` on them, and what the finger needs is a paper to draw on and a
+  // button that says which model is read. A rounded box with a bevel is the shape of every button of this glass (docs/30, docs/92, docs/93).
   const int32_t paper_left = 8;
   const int32_t paper_right = width - 8;
   draw_round_fill(view, paper_left, surface_top, paper_right - paper_left, surface_h, 12, 15, mode, true);
   draw_round_bevel(view, paper_left, surface_top, paper_right - paper_left, surface_h, 12, 0, 8, mode);
-  // La línia d'escriptura, a dos terços: on cau una lletra en un paper ratllat. **No quan el paper és una matriu o una llista**:
-  // the line is where the finger writes, i una ratlla que travessa el que la banda ha llegit és una vora que no vol dir res (docs/30).
+  // The writing line, at two thirds: where a letter falls on lined paper. **Not when the paper is a grid or a list**:
+  // the line is where the finger writes, and a line that crosses what the band has read is an edge that means nothing (docs/30).
   if (!shown_ && !settings_) {
     put_rect(view, paper_left + 12, surface_top + (surface_h * 2) / 3, paper_right - paper_left - 24, 2, 11);
   }
 
-  // **El peu**: tres candidats a l'esquerra —el que el model dubta— i les tres tecles que no es dibuixen a la dreta.
-  // **Els candidats són botons** (0.192.89, l'amo: *«Fes que siguin botons, i si pico un s'envii»*): a filled grey square with a dark
+  // **The foot**: three candidates on the left —what the model doubts— and the three keys that are not drawn on the right.
+  // **The candidates are buttons** (0.192.89, the owner: *«Make them buttons, and if I tap one it is sent»*): a filled grey square with a dark
   // letter on it was a mark and not a key —nothing said it could be pressed, and the ink of the letter was almost the ink of its
-  // box—. El que es dibuixa ara és el mateix botó que la resta de la casa: el paper de dins, el marc gruixut i la lletra a sobre,
-  // amb la paraula que diu què és a la seva esquerra (docs/30, docs/90, docs/92).
+  // box—. What is drawn now is the same button as the rest of the house: the paper inside, the thick frame and the letter on top,
+  // with the word that says what it is on its left (docs/30, docs/90, docs/92).
   put_rect(view, 8, foot_top, width - 16, 2, 11);
   const int32_t cell = static_cast<int32_t>(kChipSide);
   const int32_t box_top = foot_top + 4;
@@ -9098,8 +9126,8 @@ void HandwriteKeyboard::paint_own(Canvas& view, int32_t top, hal::UpdateMode mod
     draw_round_fill(view, x, box_top, w, box_h, 10, 15, mode, true);
     draw_round_bevel(view, x, box_top, w, box_h, 10, 0, 8, mode);
   };
-  // **La icona, als tres cinquens de la tecla i centrada** (1.1.65): the backspace and the enter were drawn on the whole key, o sigui
-  // que el pentàgon i la creu tocaven les vores i semblaven un gargot; la regla de la casa és un quadre de tres cinquens (docs/30, docs/92).
+  // **The icon, at three fifths of the key and centred** (1.1.65): the backspace and the enter were drawn on the whole key, that is to say
+  // because the pentagon and the cross touched the edges and looked like a scribble; the rule of the house is a box of three fifths (docs/30, docs/92).
   const auto an_icon = [&](KeyAction action, int32_t x, int32_t w, int32_t h) {
     int32_t side = (h * 3) / 5;
     const int32_t room = w - 8;
@@ -9107,9 +9135,9 @@ void HandwriteKeyboard::paint_own(Canvas& view, int32_t top, hal::UpdateMode mod
     if (side < 5) side = 5;
     draw_icon(view, action, x + (w - side) / 2, box_top + (h - side) / 2, side, side, 0);
   };
-  // **La porta de les opcions, al lloc on abans es canviava el model** (1.1.69): the band used to carry a key of its own for
-  // `abc`/`123`; ara la roda dentada és la porta de `Settings` —una per a tots els teclats— i el model és una fila de dins
-  // (docs/30, docs/93). Es dibuixa com una caixa buida amb el quadrat del mig: la roda dentada d'aquest vidre.
+  // **The door of the options, where the model used to be changed** (1.1.69): the band used to carry a key of its own for
+  // `abc`/`123`; now the cog is the door of `Settings` —one for all the keyboards— and the model is a row inside
+  // (docs/30, docs/93). It is drawn as an empty box with the square in the middle: the cog of this glass.
   for (uint8_t i = 0; i < candidates_; ++i) {
     const int32_t x = 8 + static_cast<int32_t>(i) * (cell + 6);
     a_key(x, cell);
@@ -9127,24 +9155,24 @@ void HandwriteKeyboard::paint_own(Canvas& view, int32_t top, hal::UpdateMode mod
   const int32_t space_w = key + key / 2;
   const int32_t space_x = right - 3 * key - 16 - space_w;
   a_key(space_x, space_w);
-  // L'espai és una barra amb la ratlla de l'espai al mig, no la paraula en cos de nota.
+  // The space is a bar with the space line in the middle, not the word in note size.
   put_rect(view, space_x + (space_w - 40) / 2, box_top + box_h / 2 - 2, 40, 4, 0);
-  // **La roda dentada de les opcions, a l'esquerra i només quan no hi ha candidats**: un caràcter llegit ocupa eixe lloc, i el
-  // que obri `Settings` no pot desaparéixer quan hi ha una lletra a triar (docs/30, docs/93).
+  // **The cog of the options, on the left and only when there are no candidates**: a read character takes this place, and what
+  // opens `Settings` cannot disappear when there is a letter to choose (docs/30, docs/93).
   if (candidates_ == 0) {
     a_key(8, key);
     int32_t gear = (key * 3) / 5;
     if (gear > key - 8) gear = key - 8;
     draw_icon(view, "settings", 8 + (key - gear) / 2, box_top + (key - gear) / 2, gear, gear, 0, mode);
   }
-  // **I si les opcions o la matriu estan a la vista, es pinten damunt del paper** (1.1.69): the two things this band can say
+  // **And if the options or the grid are in sight, they are painted on top of the paper** (1.1.69): the two things this band can say
   // that are not a letter —the list of what it can change, and the twelve-by-twelve grid of what it has read— (docs/30).
   if (settings_) paint_the_settings(view, surface_top, surface_h, mode);
   else if (shown_) paint_the_grid(view, surface_top, surface_h, mode);
 }
 
-// **La llista de les opcions del teclat** (1.1.69): dues files de nou mil·límetres damunt del paper, la que diu el model i la que
-// diu si la banda aprén el que es dibuixa. Un toc a una fila la canvia; un toc fora les plega (docs/30, docs/93).
+// **The list of the keyboard options** (1.1.69): two rows of nine millimetres on top of the paper, the one that says the model and the one that
+// says whether the band learns what is drawn. A tap on a row changes it; a tap outside folds them (docs/30, docs/93).
 void HandwriteKeyboard::paint_the_settings(Canvas& view, int32_t surface_top, int32_t surface_h, hal::UpdateMode mode) {
   (void)surface_h;  // the list is as tall as its two rows, and the paper under it is the band's
   const font::Face& face = keyboard_face();
@@ -9177,14 +9205,14 @@ void HandwriteKeyboard::paint_the_settings(Canvas& view, int32_t surface_top, in
   }
 }
 
-// **La matriu que el model ha mirat** (1.1.69, l'amo: *«quan l'usuari acabi de dibuixar al teclat has de mostrar la matriu que has
-// detectat (com surt a l'app handwrite, no el traç de l'usuari)»*): twelve rows of twelve cells in the middle of the paper, the
-// square of a cell that has ink and nothing where the ink is not, i la lletra que n'ha eixit a sota. És el que el classificador
-// compara i no el dibuix, o sigui que ensenya exactament el que la banda ha entès (docs/30, docs/90).
+// **The grid the model has looked at** (1.1.69, the owner: *«when the user finishes drawing on the keyboard you have to show the grid you have
+// detected (as it appears in the handwrite app, not the user's stroke)»*): twelve rows of twelve cells in the middle of the paper, the
+// square of a cell that has ink and nothing where the ink is not, and the letter that has come out of it below. It is what the classifier
+// compares and not the drawing, which means it shows exactly what the band has understood (docs/30, docs/90).
 void HandwriteKeyboard::paint_the_grid(Canvas& view, int32_t surface_top, int32_t surface_h, hal::UpdateMode mode) {
   const font::Face& face = keyboard_face();
-  // **La lletra que hi ha a sota és dins del paper** (1.1.75): la matriu s'emportava tota l'alçària de la banda i la lletra que
-  // en diu el resultat queia damunt del peu, just a la tecla de l'espai —la «___a» que es veia a la barra— (docs/30, docs/93).
+  // **The letter below is inside the paper** (1.1.75): the grid took the whole height of the band and the letter that
+  // says the result fell on the foot, right on the space key —the «___a» that could be seen on the bar— (docs/30, docs/93).
   const uint8_t letter_scale = 5;
   const int32_t letter_h = a_line_of(face, letter_scale) + 4;
   int32_t side = surface_h - 16 - letter_h;
@@ -9215,7 +9243,7 @@ void HandwriteKeyboard::paint_the_grid(Canvas& view, int32_t surface_top, int32_
   }
 }
 
-// **El dit damunt la llista d'opcions**: dues files de nou mil·límetres damunt del paper, i un toc fora les plega (docs/30).
+// **The finger on the list of options**: two rows of nine millimetres on top of the paper, and a tap outside folds them (docs/30).
 bool HandwriteKeyboard::settings_touch(uint16_t x, uint16_t y, int32_t surface_top, int32_t surface_h) {
   const uint8_t line_scale = 4;
   const int32_t line_h = a_line_of(keyboard_face(), line_scale);
@@ -9251,8 +9279,8 @@ bool HandwriteKeyboard::settings_touch(uint16_t x, uint16_t y, int32_t surface_t
   return true;
 }
 
-// **Un caràcter a la línia i al camp**, pel camí de sempre: the band types with the same door as a key of the grid, o sigui que
-// una app no ha de saber que el que l'ha escrit és un dit i no una tecla (docs/30, docs/90).
+// **One character to the line and to the field**, by the usual path: the band types with the same door as a key of the grid, which means
+// an app does not have to know that what wrote it is a finger and not a key (docs/30, docs/90).
 void HandwriteKeyboard::type(char c) {
   note_[0] = '\0';
   if (c == '\0') return;
@@ -9269,14 +9297,14 @@ void HandwriteKeyboard::type(char c) {
   log_printf(pal::kLogInfo, "UI", "the hand band types '%c'", c);
 }
 
-// **El requadre d'una de les dues zones de la banda** (0.195.0): the letters on the left of the split, the symbols on the right, i les
-// dues comencen a la fila on comença la banda i tenen la seva alçada (docs/30, docs/90).
+// **The box of one of the two zones of the band** (0.195.0): the letters on the left of the split, the symbols on the right, and the
+// two start on the row where the band starts and have its height (docs/30, docs/90).
 ink::Field HandwriteKeyboard::the_zone_field(int32_t surface_top, int32_t surface_h, int32_t split) const {
   ink::Field where;
   where.y = surface_top;
   where.h = static_cast<uint16_t>(surface_h > 0 ? surface_h : 0);
-  // **El camp és el paper sencer per a les dues zones** (1.1.65): the surface is one, o sigui que el lloc i la mida d'una lletra es
-  // mesuren contra el mateix requadre tant si el botó diu `abc` com si diu `123` (docs/30, docs/90).
+  // **The field is the whole paper for the two zones** (1.1.65): the surface is one, which means the place and the size of a letter are
+  // measured against the same box whether the button says `abc` or says `123` (docs/30, docs/90).
   (void)split;
   where.x = 0;
   where.w = root().width;
@@ -9297,19 +9325,19 @@ void HandwriteKeyboard::forget_the_candidates() {
   candidate_[0] = candidate_[1] = candidate_[2] = '\0';
 }
 
-// **La lletra s'ha acabat** (l'amo: *«Esperar 1.2 segon per assegurar que ha acabat … Passar-li al perceptron … Desar l'estat del
-// perceptron i el caràcter»*): the glyph goes to the model of its zone; si el primer candidat és prou segur s'escriu, i si no ho és
-// la banda ensenya els tres i espera un dit (docs/30, docs/90).
+// **The letter is finished** (the owner: *«Wait 1.2 seconds to make sure it has finished … Pass it to the perceptron … Save the state of the
+// perceptron and the character»*): the glyph goes to the model of its zone; if the first candidate is sure enough it is written, and if it is not
+// the band shows the three and waits for a finger (docs/30, docs/90).
 void HandwriteKeyboard::close_the_glyph() {
-  // **La lletra s'ha tancat**: the glyph is given back as soon as the band has said what it read, and it is kept only when the three
-  // candidates are asked for, perquè el toc d'un candidat és una mostra nova d'aquest mateix dibuix (docs/30).
+  // **The type has been closed**: the glyph is given back as soon as the band has said what it read, and it is kept only when the three
+  // candidates are asked for, because the tap of a candidate is a new sample of this same drawing (docs/30).
   if (hand::glyph().empty()) {
     letter_open_ = false;
     return;
   }
-  // **El camp de la lletra és la zona on s'ha dibuixat i no la banda sencera** (0.195.0, l'amo: *«no detecta bé els símbols… VUll que
+  // **The field of the letter is the zone where it has been drawn and not the whole band** (0.195.0, the owner: *«it does not detect the symbols well… I WA
   // m'entengui»*): the band is two panels side by side and the model has to know **where inside its own panel** the ink fell and how
-  // much of it it takes, o sigui que un `-` al mig del paper i una `_` al peu deixen de ser el mateix dibuix (docs/30, docs/90).
+  // much of it it takes, which means a `-` in the middle of the paper and a `_` at the foot stop being the same drawing (docs/30, docs/90).
   int32_t surface_top = 0;
   int32_t surface_h = 0;
   int32_t split = 0;
@@ -9317,12 +9345,12 @@ void HandwriteKeyboard::close_the_glyph() {
   boxes(static_cast<int32_t>(root().height) - static_cast<int32_t>(kBandH), surface_top, surface_h, split, foot_top);
   const ink::Field field = the_zone_field(surface_top, surface_h, split);
   const ink::Answer answer = hand::guess(zone_, field);
-  // **La matriu que el model ha mirat es guarda per a qui la demane** (1.1.69): `kb.ink()` i el paper de la banda volen el mateix
-  // dibuix, o sigui que es rasteritza una vegada i no dos (docs/30, docs/70).
+  // **The matrix the model has looked at is kept for whoever asks for it** (1.1.69): `kb.ink()` i el paper de la banda volen el mateix
+  // drawing, which means it is rasterised once and not twice (docs/30, docs/70).
   shown_ = ink::raster(hand::glyph(), field, shown_grid_);
-  // **La matriu nova es pinta sobre paper net** (1.1.76, l'amo: *«el redibuixat del que es detecta no es veu o no es capta bé»*):
-  // the two-tone pass keeps two sixteenths of what was on the paper, o sigui que la matriu del dibuix anterior es quedava com una
-  // ombra damunt de la nova i el que es llegia era la suma de les dues (docs/30, docs/50).
+  // **The new grid is painted on clean paper** (1.1.76, the owner: *«the redraw of what is detected is not seen or not captured well»*):
+  // the two-tone pass keeps two sixteenths of what was on the paper, which means the grid of the previous drawing stayed like a
+  // shadow on top of the new one and what was read was the sum of the two (docs/30, docs/50).
   if (shown_) wash();
   shown_text_ = answer.any ? answer.top[0].text : '\0';
   shown_distance_ = answer.any ? answer.top[0].distance : 0;
@@ -9331,14 +9359,14 @@ void HandwriteKeyboard::close_the_glyph() {
   ++seq_;
   shown_seq_ = seq_;
   forget_the_candidates();
-  // **En mode d'aprendre, el que es dibuixa no s'escriu** (1.1.69, l'amo: *«en el cas del handwrite seria learning»*): the app that
-  // is teaching says which letter it is (`keyboard_teach`) and the drawing is a sample of that letter; sense etiqueta es mostren els
-  // candidats i el toc d'un d'ells és la mostra —i tampoc no escriu res, perquè una pàgina que aprén no està escrivint— (docs/30).
+  // **In learning mode, what is drawn is not written** (1.1.69, the owner: *«in the case of handwrite it would be learning»*): the app that
+  // is teaching says which letter it is (`keyboard_teach`) and the drawing is a sample of that letter; with no label the
+  // candidates are shown and the tap of one of them is the sample —and it writes nothing either, because a page that is learning is not writing— (docs/30).
   if (learning_) {
     if (teach_ != '\0') {
       const bool kept = hand::add(zone_, teach_, field);
-      // **I es desa a l'instant, o el que s'aprén es perd en reiniciar** (1.1.69): the model of the band is the file the training
-      // page fills, i una mostra apresa que viu només a la memòria és una mostra que no hi és al següent caràcter (docs/30, docs/70).
+      // **And it is saved at once, or what is learned is lost on reboot** (1.1.69): the model of the band is the file the training
+      // page fills, and a sample learned that lives only in memory is a sample that is not there for the next character (docs/30, docs/70).
       if (kept) (void)hand::save(zone_);
       snprintf(note_, sizeof(note_), kept ? "learned '%c': %u example(s)" : "'%c' was already there or the model is full",
                teach_, static_cast<unsigned>(hand::examples_of(zone_, teach_)));
@@ -9356,10 +9384,10 @@ void HandwriteKeyboard::close_the_glyph() {
     return;
   }
   if (!answer.any) {
-    // **Un dibuix que el model no coneix és una mostra que la pàgina estava demanant** (1.1.73, l'amo: *«quan no es detecti
-    // caràcter a l'app Handwrite s'ha d'usar el context (quina lletra estàvem provant) i usar el traç de l'usuari per
-    // entrenar… així aprofitem també els "miss" del detector»*): the label a page is asking for is still `teach`, o sigui que
-    // el traç que ningú ha llegit s'aprén com eixa lletra en lloc de llançar-se (docs/30, docs/90).
+    // **A drawing the model does not know is a sample the page was asking for** (1.1.73, the owner: *«when no
+    // character is detected in the Handwrite app the context has to be used (which letter we were trying) and the user's stroke has to be used to
+    // train… that way we also make use of the detector's "misses"»*): the label a page is asking for is still `teach`, which means
+    // the stroke nobody has read is learned as that letter instead of being thrown away (docs/30, docs/90).
     if (teach_ != '\0' && !learning_) {
       const bool kept = hand::add(zone_, teach_, field);
       if (kept) (void)hand::save(zone_);
@@ -9368,8 +9396,8 @@ void HandwriteKeyboard::close_the_glyph() {
                  kept ? "" : " (not kept)");
       hand::glyph().clear();
       letter_open_ = false;
-      // **La pàgina sap que hi ha hagut un intent** (1.1.75): the drawing was read as nothing and kept, o sigui que la lectura
-      // hi és amb la lletra buida i el `seq` nou, que és el que una pàgina que jutja necessita per a dir que no l'ha llegit
+      // **The page knows that there has been an attempt** (1.1.75): the drawing was read as nothing and kept, which means the reading
+      // is there with the letter empty and the new `seq`, which is what a page that judges needs to say that it has not read it
       // (docs/30).
       shown_ = true;
       shown_text_ = '\0';
@@ -9378,8 +9406,8 @@ void HandwriteKeyboard::close_the_glyph() {
       shown_seq_ = seq_;
       return;
     }
-    // **I ho diu** (0.192.85): el log no el veu ningú que dibuixa, o sigui que la línia de la banda és on ha de sortir per què no
-    // ha escrit res: un model que encara no té cap mostra, o un dibuix que no s'assembla a res del que té (docs/30, docs/90).
+    // **And it says so** (0.192.85): nobody who draws sees the log, which means the line of the band is where it has to come out why it
+    // has written nothing: a model that has no sample yet, or a drawing that does not look like anything it has (docs/30, docs/90).
     if (hand::examples(zone_) == 0) {
       snprintf(note_, sizeof(note_), "no %s yet: run Handwrite", hand::zone_name(zone_));
     } else {
@@ -9388,28 +9416,28 @@ void HandwriteKeyboard::close_the_glyph() {
     log_printf(pal::kLogInfo, "UI", "the hand band drew nothing the %s model knows (%s)", hand::zone_name(zone_), note_);
     hand::glyph().clear();
     letter_open_ = false;
-    // **I la matriu d'abans se'n va amb la lletra d'abans**: a drawing nobody read left a grid on the paper until a finger touched it,
-    // i ara que el primer toc no pinta res és ací on s'ha de llevar, amb el mateix rentat que la nota nova (docs/30, docs/50).
+    // **And the previous grid goes away with the previous letter**: a drawing nobody read left a grid on the paper until a finger touched it,
+    // and now that the first tap paints nothing it is here where it has to be removed, with the same wash as the new note (docs/30, docs/50).
     shown_ = false;
     wash();
     return;
   }
   if (answer.confident || answer.count == 1) {
-    // **El log diu què ha llegit i amb quina distància** (0.192.74): `the hand band types` deia la lletra i prou, i el número és
-    // el que fa veure si el model va just o sobrat (kNear és 20, docs/90).
+    // **The log says what it has read and with what distance** (0.192.74): `the hand band types` said the letter and that was it, and the number is
+    // what shows whether the model is tight or has room to spare (kNear is 20, docs/90).
     log_printf(pal::kLogInfo, "UI", "the hand band reads '%c' (%u, next '%c' at %u)", answer.top[0].text,
                static_cast<unsigned>(answer.top[0].distance),
                (answer.count > 1) ? answer.top[1].text : '-',
                (answer.count > 1) ? static_cast<unsigned>(answer.top[1].distance) : 0);
-    // **Una pàgina que no s'escriu llig el resultat i decidirà ella** (1.1.74): el glif es reconeix igual i el que canvia és que no
-    // se'n va a la caixa, o sigui que la línia de la banda no s'omple de lletres soltes (docs/30).
+    // **A page that is not written into reads the result and will decide** (1.1.74): the glyph is recognised the same and what changes is that it does not
+    // go to the box, which means the line of the band does not fill with stray letters (docs/30).
     if (write_) type(answer.top[0].text);
     hand::glyph().clear();
     letter_open_ = false;
     return;
   }
-  // **Una pàgina que jutja vol el que el model diu, no una pregunta** (1.1.74): with `write_` off the best candidate is the answer
-  // even when the band is not sure, o sigui que el joc no es queda esperant un dit que no arriba mai (docs/30).
+  // **A page that judges wants what the model says, not a question** (1.1.74): with `write_` off the best candidate is the answer
+  // even when the band is not sure, which means the game does not wait for a finger that never arrives (docs/30).
   if (!write_) {
     shown_text_ = answer.top[0].text;
     shown_distance_ = answer.top[0].distance;
@@ -9421,8 +9449,27 @@ void HandwriteKeyboard::close_the_glyph() {
     letter_open_ = false;
     return;
   }
-  // **Es pregunta, i el dibuix espera el dit**: it stays in the glyph so the tap can be a new labelled example, i `letter_open_` es
-  // tanca perquè un dit nou vol dir una lletra nova (docs/30, docs/90).
+  // **A page that is only written into gets the best the band has** (1.1.83, the owner: *«it worked until it did not detect which
+  // letter it was, and from then on the keyboard stopped emitting keys»*): the three candidates are a question for a page that is
+  // **training** this band —`learning`, or a letter in hand (`teach`) to label the drawing— and a page that is writing cannot wait for
+  // a finger that may never come. The letter that goes in is the nearest one and the person fixes it with the erase key, which is
+  // what a keyboard does; a drawing that is none of the letters is still refused above (docs/30, docs/90).
+  if (teach_ == '\0') {
+    shown_text_ = answer.top[0].text;
+    shown_distance_ = answer.top[0].distance;
+    ++seq_;
+    shown_seq_ = seq_;
+    log_printf(pal::kLogInfo, "UI", "the hand band types '%c' as its best (%u, next '%c' at %u)",
+               answer.top[0].text, static_cast<unsigned>(answer.top[0].distance),
+               (answer.count > 1) ? answer.top[1].text : '-',
+               (answer.count > 1) ? static_cast<unsigned>(answer.top[1].distance) : 0);
+    type(answer.top[0].text);
+    hand::glyph().clear();
+    letter_open_ = false;
+    return;
+  }
+  // **A question is asked, and the drawing waits for the finger**: it stays in the glyph so the tap can be a new labelled example, and `letter_open_` is
+  // closed because a new finger means a new letter (docs/30, docs/90).
   letter_open_ = false;
   candidates_ = answer.count;
   for (uint8_t i = 0; i < answer.count && i < 3; ++i) candidate_[i] = answer.top[i].text;
@@ -9432,16 +9479,16 @@ void HandwriteKeyboard::close_the_glyph() {
              (answer.count > 1) ? static_cast<unsigned>(answer.top[1].distance) : 0);
 }
 
-// **El torn de la banda**: aquí arriba el que el vidre ha vist des de l'últim torn, i aquí es compta la pausa —és la pregunta que
-// el nucli ja fa cada torn per a la banda que deu un pintat— (docs/30, docs/50, docs/60).
+// **The turn of the band**: here arrives what the glass has seen since the last turn, and here the pause is counted —it is the question the
+// kernel already asks every turn for the band that owes a paint— (docs/30, docs/50, docs/60).
 //
-// **Els dits vénen de la captura i no d'una fotografia** (0.192.88, l'amo: *«El teclat també haurà de fer el mateix: convertir els
-// gestos que li succeeixin a la seva àrea convertits en events de dits (per no perdre línies, per exemple, sense això els accents
-// semblen un punt sobre el símbol)»*): the kernel has kept every frame that landed on the two surfaces, in order and with the line
-// it belongs to, o sigui que una lletra curta —el accent d'una `à`— ja no és un punt sol: no hi ha cap marc que es perdi entre dos
+// **The fingers come from the capture and not from a photograph** (0.192.88, the owner: *«The keyboard will have to do the same: turn the
+// gestures that happen in its area into finger events (so as not to lose lines, for example, without that the accents
+// look like a dot on the symbol)»*): the kernel has kept every frame that landed on the two surfaces, in order and with the line
+// it belongs to, which means a short letter —the accent of an `à`— is no longer a lone dot: there is no frame lost between two
 // torns (docs/30, docs/50, docs/90).
 bool HandwriteKeyboard::own_turn() {
-  // **El que el peu ha canviat es pinta en aquest torn** (0.192.89): a candidate chosen or a key of the foot pressed is a line and
+  // **What the foot has changed is painted in this turn** (0.192.89): a candidate chosen or a key of the foot pressed is a line and
   // three boxes that are not what they were (docs/30, docs/90).
   bool the_foot_changed = owes_a_paint_;
   owes_a_paint_ = false;
@@ -9472,22 +9519,22 @@ bool HandwriteKeyboard::own_turn() {
       if (point.line != line_) {
         line_ = point.line;
         if (letter_open_) {
-          // **Una línia més de la mateixa lletra** (0.192.83): the second stroke of a `t` is a stroke of the letter and not
-          // another letter, i el glif les guarda totes (docs/30, docs/90).
+          // **One more line of the same letter** (0.192.83): the second stroke of a `t` is a stroke of the letter and not
+          // another letter, and the glyph keeps them all (docs/30, docs/90).
           hand::glyph().lift();
         } else {
           hand::glyph().clear();
           letter_open_ = true;
           note_[0] = '\0';
-          // **El rellotge del dibuix comença amb la primera línia** (1.1.69): what `kb.ink()` says as the time a finger took is the
+          // **The clock of the drawing starts with the first line** (1.1.69): what `kb.ink()` says as the time a finger took is the
           // time between the first point and the rest that closes the glyph (docs/30).
           glyph_ms_ = pal::system().millis();
-          // **La zona la diu el botó i no el lloc del dit** (1.1.65): the model is the one the foot has chosen (docs/30, docs/93).
+          // **The zone is given by the button and not by where the finger is** (1.1.65): the model is the one the foot has chosen (docs/30, docs/93).
         }
         forget_the_candidates();
       }
       if (!hand::glyph().add(static_cast<int16_t>(point.x), static_cast<int16_t>(point.y))) {
-        // **Un traç que no cap és un traç que s'acaba**: the glyph's ceiling is the block's, and a drawing that fills it is a
+        // **A stroke that does not fit is a stroke that is over**: the glyph's ceiling is the block's, and a drawing that fills it is a
         // drawing nobody made; it is closed where it is (docs/75).
         hand::glyph().lift();
         letter_open_ = false;
@@ -9512,15 +9559,15 @@ bool HandwriteKeyboard::own_turn() {
     return true;
   }
   if (the_foot_changed) return true;
-  // **Els punts del camí no es pinten i no fan pintar** (0.192.88): a band that asked for a paint on every frame of a stroke was
+  // **The points of the path are not painted and do not make anything paint** (0.192.88): a band that asked for a paint on every frame of a stroke was
   // painting the whole band —three hundred milliseconds each— while the person was drawing, i el mostreig del vidre es quedava en
-  // tres o quatre marcs per lletra: la lletra existeix quan es tanca i el que cal pintar és el que en surt (docs/30, docs/50).
+  // three or four frames per letter: the letter exists when it closes and what has to be painted is what comes out of it (docs/30, docs/50).
   return false;
 }
 
-// **El dit damunt la banda** (l'amo: *«l'usuari dibuixa una lletra al panell del teclat»*): the two surfaces are the capture's
-// and the foot is the keys'. A finger on a surface is only claimed here —so the page under the band never sees it—, perquè el que
-// dibuixa el porta el nucli amb tots els marcs del camí i aquí no se n'ha de perdre cap (0.192.88, docs/30, docs/50, docs/90).
+// **The finger on the band** (the owner: *«the user draws a letter on the keyboard panel»*): the two surfaces are the capture's
+// and the foot is the keys'. A finger on a surface is only claimed here —so the page under the band never sees it—, because what
+// draws is carried by the kernel with all the frames of the path and here none of them must be lost (0.192.88, docs/30, docs/50, docs/90).
 bool HandwriteKeyboard::own_touch(uint16_t x, uint16_t y, bool down) {
   int32_t surface_top = 0;
   int32_t surface_h = 0;
@@ -9531,19 +9578,19 @@ bool HandwriteKeyboard::own_touch(uint16_t x, uint16_t y, bool down) {
     foot_held_ = false;
     return true;
   }
-  // **El peu són tecles** (0.192.71): un candidat s'escriu i s'aprèn, i les altres tres són el que són (docs/30, docs/90).
+  // **The foot is keys** (0.192.71): a candidate is written and learned, and the other three are what they are (docs/30, docs/90).
   if (y >= foot_top) {
-    // **Un toc és una lletra i no una per marc** (0.192.89): the glass hands a frame over once per scan while the finger is there, i
-    // sense aquesta marca un toc de dos-cents mil·lisegons escrivia la mateixa lletra vint vegades (docs/50, docs/90).
+    // **A tap is one letter and not one per frame** (0.192.89): the glass hands a frame over once per scan while the finger is there, and
+    // without this mark a tap of two hundred milliseconds wrote the same letter twenty times (docs/50, docs/90).
     if (foot_held_) return true;
     foot_held_ = true;
     const int32_t width = static_cast<int32_t>(root().width);
     const int32_t cell = kChipSide;
     const int32_t box_top = foot_top + 4;
     const int32_t box_h = static_cast<int32_t>(kFootH) - 8;
-    // **La roda dentada obri les opcions del teclat** (1.1.69): `abc` i `123` són dos models i ara són una fila de dins; el que
-    // s'estava dibuixant no és de cap dels dos i es llança, perquè una lletra començada amb un model i acabada amb l'altre no és
-    // res. La porta és una per a tots els teclats (l'amo: *«mode "Settings", així podrien escollir opcions del teclat»*).
+    // **The cog opens the keyboard options** (1.1.69): `abc` and `123` are two models and now they are a row inside; what
+    // was being drawn is not from either of them and is thrown away, because a letter started with one model and finished with the other is not
+    // anything. The door is one for all the keyboards (the owner: *«mode "Settings", so they could choose options of the keyboard»*).
     if (candidates_ == 0 && x >= 8 && x < 8 + static_cast<int32_t>(kKeySide) && y >= box_top && y < box_top + box_h) {
       settings_ = !settings_;
       hand::glyph().clear();
@@ -9557,24 +9604,24 @@ bool HandwriteKeyboard::own_touch(uint16_t x, uint16_t y, bool down) {
       return true;
     }
     for (uint8_t i = 0; i < candidates_; ++i) {
-      // **El toc cau on cau el dibuix** (1.1.65): the boxes are drawn six pixels apart and the touch was looking for them four —a
-      // finger on the third chip was sixteen pixels out, o sigui que la tercera paraula del peu no responia (docs/30, docs/90).
+      // **The touch falls where the drawing falls** (1.1.65): the boxes are drawn six pixels apart and the touch was looking for them four —a
+      // finger on the third chip was sixteen pixels out, that is to say the third word of the foot did not answer (docs/30, docs/90).
       const int32_t at = 8 + static_cast<int32_t>(i) * (cell + 6);
       if (x < at || x >= at + cell) continue;
       if (y < box_top || y >= box_top + box_h) continue;
-      // **El toc d'un candidat és una mostra nova i etiquetada** (0.192.71): the person has just said which letter it was, and the
-      // glyph is still in the system's block, o sigui que el model millora amb l'ús sense cap pàgina d'entrenament (docs/30, docs/90).
+      // **The tap of a candidate is a new and labelled sample** (0.192.71): the person has just said which letter it was, and the
+      // glyph is still in the system's block, which means the model improves with use without any training page (docs/30, docs/90).
       const char chosen = candidate_[i];
       if (hand::add(zone_, chosen, the_zone_field_of_the_band())) {  // the same zone the letter was drawn in
-        // **I es desa, o el que el teclat aprèn es perd en reiniciar** (0.192.83): the model of the band is the file the training
-        // page fills, i una mostra apresa aquí vivia només a la memòria fins al proper reinici —que és just el que no ha de fer un
-        // teclat d'usuari— (docs/30, docs/70).
+        // **And it is saved, or what the keyboard learns is lost on reboot** (0.192.83): the model of the band is the file the training
+        // page fills, and a sample learned here lived only in memory until the next reboot —which is exactly what a
+        // user keyboard does— (docs/30, docs/70).
         const bool kept = hand::save(zone_);
         log_printf(pal::kLogInfo, "UI", "the hand band learns '%c' from a choice%s", chosen,
                    kept ? "" : " (and the model would not be saved)");
       }
-      // **En mode d'aprendre, el toc ensenya i no escriu** (1.1.69): the page that is teaching is not being written into, i el que
-      // la persona acaba de dir és l'etiqueta de la mostra (docs/30).
+      // **In learning mode, the tap teaches and does not write** (1.1.69): the page that is teaching is not being written into, and what
+      // the person has just said is the label of the sample (docs/30).
       if (!learning_ && write_) type(chosen);
       forget_the_candidates();
       hand::glyph().clear();
@@ -9598,19 +9645,19 @@ bool HandwriteKeyboard::own_touch(uint16_t x, uint16_t y, bool down) {
     owes_a_paint_ = true;
     return true;
   }
-  // **Les dues superfícies són de la captura**: a finger here is the band's and not the page's, i el que dibuixa el porta el nucli
-  // amb tots els marcs del camí (0.192.88). **I un contacte nou atura el rellotge de la pausa**: a finger that comes back before
-  // the 1,2 seconds is a letter that is not finished —the second stroke of a `t`— i el comptador torna a començar quan se'n va
+  // **The two surfaces are the capture's**: a finger here is the band's and not the page's, and what draws is carried by the kernel
+  // with all the frames of the path (0.192.88). **And a new contact stops the pause clock**: a finger that comes back before
+  // the 1.2 seconds is a letter that is not finished —the second stroke of a `t`— and the counter starts again when it goes
   // (docs/30, docs/50, docs/90).
   if (y < surface_top || y >= surface_top + surface_h) return false;
-  // **Amb les opcions a la vista el paper és la llista** (1.1.69): un toc a una fila la canvia i un toc fora la plega, o sigui que
-  // el dit que anava a dibuixar el que fa és triar (docs/30, docs/93).
+  // **With the options in sight the paper is the list** (1.1.69): a tap on a row changes it and a tap outside folds it, which means
+  // the finger that was going to draw ends up choosing (docs/30, docs/93).
   if (settings_) return settings_touch(x, y, surface_top, surface_h);
   owes_the_rest_ = false;
   note_[0] = '\0';
-  // **Un traç nou no esborra res ara** (1.1.79): the grid on the paper was the answer of the letter that is over, i llevar-la ací
-  // era una passada del vidre **a mig traç** —el que es pintava en començar a dibuixar es menjava els primers punts del dibuix—. El
-  // que la lleva és la matriu nova, que arriba quan el traç es tanca i amb el paper rentat (docs/30, docs/50).
+  // **A new stroke clears nothing now** (1.1.79): the grid on the paper was the answer of the letter that is over, and removing it here
+  // was a pass of the glass **in the middle of a stroke** —what was painted when starting to draw ate the first points of the drawing—. What
+  // removes it is the new grid, which arrives when the stroke closes and with the paper washed (docs/30, docs/50).
   return true;
 }
 QwertyKeyboard g_qwerty;
@@ -9621,9 +9668,9 @@ Keyboard* const g_keyboards[] = {&g_qwerty, &g_azerty, &g_serial, &g_handwrite};
 const uint8_t kKeyboardCount = static_cast<uint8_t>(sizeof(g_keyboards) / sizeof(g_keyboards[0]));
 Keyboard* g_keyboard = &g_qwerty;
 
-// **Tirar el dibuix** (1.1.75): una pàgina que ha vist que el traç no era la lletra que demanava es pot quedar el dibuix
-// sense jutjar i tornar a començar, i el que la banda ha de fer és oblidar-lo del tot —el caixa de la tinta, la línia, els
-// candidats i la lectura que una pàgina esperava— (docs/30, docs/90).
+// **Throwing the drawing away** (1.1.75): a page that has seen that the stroke was not the letter it was asking for can keep the drawing
+// without judging it and start again, and what the band has to do is forget it completely —the box of the ink, the line, the
+// candidates and the reading a page was expecting— (docs/30, docs/90).
 void HandwriteKeyboard::clear_the_ink() {
   hand::glyph().clear();
   letter_open_ = false;
@@ -9636,14 +9683,14 @@ void HandwriteKeyboard::clear_the_ink() {
   shown_points_ = 0;
   shown_ms_ = 0;
   forget_the_candidates();
-  // **I el paper es renta sencer** (1.1.75): a two-tone pass leaves the grey of what was drawn, i un dibuix que la persona ha
-  // tirat no pot quedar-s'hi com una ombra (docs/30, docs/50).
+  // **And the paper is washed whole** (1.1.75): a two-tone pass leaves the grey of what was drawn, and a drawing the person has
+  // that has been erased cannot stay there as a shadow (docs/30, docs/50).
   wash();
   owes_a_paint_ = true;
   log_printf(pal::kLogInfo, "UI", "the hand band throws the drawing away");
 }
 
-// **El que la banda ha llegit**, cenyeix a una funció de la classe que viu fora del namespace anònim (1.1.69).
+// **What the band has read**, confined to a function of the class that lives outside the anonymous namespace (1.1.69).
 void HandwriteKeyboard::last_ink(ink::Reading& out) const {
   out.any = shown_;
   out.text = shown_text_;
@@ -9694,10 +9741,10 @@ void cell_row(const KeyArea& area, uint8_t rows, uint8_t row, int32_t& y, int32_
 // five by seven table of the bar when that file is not there: a table that is right for an hour and a load is not right
 // for a letter a person looks at while typing. The file is nine kilobytes of the extra memory and it is kept while the
 // band is on the glass, the same trade a page makes when it loads a face (docs/30, docs/75).
-// **La de les tecles segueix sent la de l'ASCII** (0.192.83): les tecles d'un QWERTY són vint-i-sis lletres i uns símbols, i la
-// mètrica d'aquesta cara és la que fa l'altura de les files; la **línia** de la banda de la lletra escrita a mà, en canvi, escriu
-// els caràcters que el model ha llegit i porta accents, o sigui que es pinta amb la cara del sistema (`font::system_face`), que des
-// de la 0.192.83 té el joc Latin-1 (docs/30, docs/90).
+// **The one of the keys is still the one of ASCII** (0.192.83): the keys of a QWERTY are twenty-six letters and some symbols, and the
+// metric of this face is what makes the height of the rows; the **line** of the handwriting band, on the other hand, writes
+// the characters the model has read and it carries accents, which means it is painted with the system face (`font::system_face`), which since
+// 0.192.83 has the Latin-1 set (docs/30, docs/90).
 const char* const kKeyboardFont = "/fonts/dejavusans-bold.ttf";
 const uint32_t kKeyboardFontBytes = 65536;
 char* g_kbd_font_file = nullptr;
@@ -9763,7 +9810,7 @@ bool aa_lit(uint16_t row, uint16_t column) {
 // decided by them —which is what keeps a diagonal a diagonal—, but what reaches the glass is the **ink or the paper of
 // the key and nothing in between**: a band of two tones is a band that a `gld16` of the band lands **on** the level and
 // not close to it, and it is the picture the owner asked for with his reason in the same line —*«el teclat usa blanc i
-// negre bàsic per poder-se pintar i esborrar ràpidament»*—. It costs the same glyph and it writes half the runs
+// basic black so that it can be painted and erased quickly»*—. It costs the same glyph and it writes half the runs
 // (docs/50, docs/90).
 uint8_t aa_level(uint16_t covered, uint8_t ink, uint8_t paper) {
   return (covered >= 2) ? ink : paper;
@@ -10005,7 +10052,7 @@ void Keyboard::measure() {
     return;
   }
   // **A key is a finger and not a line of text** (0.107.0): forty-four pixels is a row of a table, and the owner said
-  // what it does on the glass —*«el teclat ha de ser més alt i amb tecles i lletres més grans, gairebé no es poden
+  // what it does on the glass —*«the keyboard has to be taller and with bigger keys and letters, they can almost not be
   // polsar»*—. This panel reads a finger at about six pixels a millimetre, so a key of sixty-four is a little over a
   // centimetre, which is the smallest a thumb presses without looking (docs/90). The band still never takes more than
   // two fifths of the view, so a small glass shrinks it instead of eating the page.
@@ -10084,7 +10131,7 @@ void Keyboard::press_key(const KeyDef& key) {
       // **A band that types into nothing says so** (0.179.43): `ui_keyboard_typed` answers nothing at all when no object is
       // bound to the band, which is the one failure of this system that is silent everywhere —the letter goes nowhere, the
       // page does not change and no line says why—. The owner asked with the band on the glass and the fingers doing
-      // nothing: *«el focus de les tecles arriba al teclat, pero no deixa teclejar amb els dits»* (docs/30, docs/90).
+      // nothing: *«the focus of the keys reaches the keyboard, but it does not let you type with the fingers»* (docs/30, docs/90).
       if (!luabind::ui_keyboard_has_target()) {
         log_printf(pal::kLogWarn, "UI", "the band typed '%c' with no object to type into",
                    (letter != '\0') ? letter : '?');
@@ -10150,7 +10197,7 @@ bool Keyboard::key_at(uint16_t x, uint16_t y, int8_t& row, int8_t& index) const 
   return false;
 }
 
-// **Qui demana el port quan aixeca el teclat del cable** (0.189.21): the app that is on the glass, or the prompt when there is
+// **Who asks for the port when the wired keyboard wakes up** (0.189.21): the app that is on the glass, or the prompt when there is
 // none —a box with the focus is always a page's, but the name has to be said anyway, and this is the same one the kernel puts
 // on `serial.claim()` from Lua (docs/30, docs/50).
 const char* the_one_in_front() {
@@ -10159,7 +10206,7 @@ const char* the_one_in_front() {
 }
 
 bool Keyboard::show(uint8_t kind) {
-  // **El teclat del cable no necessita ni vidre ni lletra: només el port** (0.189.21). It comes up when a box that takes keys
+  // **The wire keyboard needs neither glass nor font: only the port** (0.189.21). It comes up when a box that takes keys
   // takes the focus —the same moment the band would— and what it does is take the wire: the system stops writing there and
   // what a person types goes to the box. No `g_attached` and no face, because nothing is drawn (docs/30, docs/50, docs/90).
   if (is_the_wire()) {
@@ -10173,14 +10220,14 @@ bool Keyboard::show(uint8_t kind) {
     const bool was_taken = serial::claimed();
     const char* mine = the_one_in_front();
     if (!serial::claim(mine, "the serial keyboard is up")) {
-      // **Un port que ja és d'altre no es pren**: the box stays focused and the wire stays where it is; the log says who
+      // **A port that is already someone else's is not taken**: the box stays focused and the wire stays where it is; the log says who
       // has it, and the person typing gets nothing because a wire with two owners is not a wire (docs/30).
       shown_ = false;
       return false;
     }
     wire_claimed_ = !was_taken;
-    // **El nom amb què s'ha pres, desat aquí** (0.199.2): és aquest el que el torna, i no el qui sigui al davant quan la caixa
-    // es tanca (docs/30, docs/50).
+    // **The name it has been taken with, saved here** (0.199.2): it is this one that gives it back, and not whoever is in front when the box
+    // closes (docs/30, docs/50).
     size_t at = 0;
     for (; mine != nullptr && mine[at] != '\0' && at + 1 < sizeof(wire_owner_); ++at) wire_owner_[at] = mine[at];
     wire_owner_[at] = '\0';
@@ -10194,7 +10241,7 @@ bool Keyboard::show(uint8_t kind) {
   if (key_h_ == 0) return false;
   shown_ = true;
   held_ = false;
-  // **La banda arriba sobre una pàgina i el que hi ha sota no és seu** (0.179.82): its first paint is the one that has to land on
+  // **The band arrives on top of a page and what is under it is not its own** (0.179.82): its first paint is the one that has to land on
   // the level, so it takes the clean of the band's own rectangle and not the reduced pass (docs/50, docs/90).
   clean_ = true;
   // **The face of the band is read once per time it comes up**: the file is nine kilobytes and it is kept while the
@@ -10207,7 +10254,7 @@ bool Keyboard::show(uint8_t kind) {
 }
 
 bool Keyboard::hide() {
-  // **I quan la caixa perd el focus, el port torna al sistema** (0.189.21): the same moment the band would go down, the claim
+  // **And when the box loses the focus, the port goes back to the system** (0.189.21): the same moment the band would go down, the claim
   // goes with it —and only the claim of the name that took it, so a port an app asked for itself is not given back by a
   // keyboard that never had it— (docs/30, docs/50).
   if (is_the_wire()) {
@@ -10223,8 +10270,15 @@ bool Keyboard::hide() {
   const bool was = shown_;
   shown_ = false;
   held_ = false;
-  // **I la captura de la banda se'n va amb la banda** (0.192.88): a box that nobody drains is a ring that fills up with the points
-  // of a page that is not drawing, i el dibuix de la pàgina que vingui després ha de començar en un buffer net (docs/30, docs/50).
+  // **The promise of a page ends with the band** (1.1.82): `kb.keep` is the page saying that the band is its paper, and a page
+  // that goes away cannot leave it said for the one that comes next —the pause of an app with the band on top belongs to the system and not to an object that
+  // outlives the page that asked for it— (docs/30, docs/90).
+  kept_ = false;
+  // **And what the page said of the band goes with the same promise** (1.1.83): the learning mode, the letter a page is
+  // teaching and whether the band writes are the page's, and the one that comes next has not said them.
+  forget_the_page();
+  // **And the capture of the band goes away with the band** (0.192.88): a box that nobody drains is a ring that fills up with the points
+  // of a page that is not drawing, and the drawing of the page that comes next has to start on a clean buffer (docs/30, docs/50).
   if (paints_itself()) touch::uncapture(touch::CaptureOwner::kTheKeyboard);
   release_keyboard_face();
   if (was) {
@@ -10240,7 +10294,7 @@ uint16_t Keyboard::height() const {
   // the point of a keyboard that is not on the glass (docs/30, docs/90).
   if (is_the_wire()) return 0;
   if (!shown_) return 0;
-  // **I la banda que es dibuixa sap quant fa** (0.192.71): two surfaces and a line are not four rows of keys.
+  // **And the band that draws itself knows how tall it is** (0.192.71): two surfaces and a line are not four rows of keys.
   if (paints_itself()) return own_height();
   return static_cast<uint16_t>(current_layout().count * static_cast<int32_t>(key_h_));
 }
@@ -10249,7 +10303,7 @@ uint16_t Keyboard::height() const {
 // the glass after it, so a control of the page under the band is covered and does not have to know that the
 // keyboard is there (docs/90).
 void Keyboard::paint() {
-  // **El teclat del cable no es pinta, perquè no hi és** (0.189.21).
+  // **The wire keyboard is not painted, because it is not there** (0.189.21).
   if (is_the_wire()) return;
   if (!shown_) return;
   if (!paints_itself() && key_h_ == 0) return;
@@ -10262,9 +10316,9 @@ void Keyboard::paint() {
   if (!needs_paint_) return;
   const int32_t top = band_top();
   if (top < 0) return;
-  // **I res mentre el dit dibuixa** (1.1.79, l'amo: *«no has de dibuixar res mentre l'usuari fa el dibuix. Es el mateix bus i perds
-  // precisió en la lectura del dit»*): a band that painted here lost the points of the stroke it was in the middle of, i el que es
-  // pinta s'espera al torn en què el dit ja s'ha aixecat (docs/30, docs/50).
+  // **And nothing while the finger draws** (1.1.79, the owner: *«you must not draw anything while the user is making the drawing. It is the same bus and you lose
+  // precision in reading the finger»*): a band that painted here lost the points of the stroke it was in the middle of, and what is
+  // painted waits for the turn in which the finger has already been lifted (docs/30, docs/50).
   if (the_finger_is_drawing()) return;
   needs_paint_ = false;
   // **The band is painted with the wash of the levels and not with the quick one**: a key that changes the number
@@ -10274,15 +10328,15 @@ void Keyboard::paint() {
   // **And the wash is `gld16` and not `gl16`** (0.85.4): both clean the sixteen levels the letters are drawn in, and
   // `gl16` does it with two blinks of the whole band —which is what a person sees on every MAY and every `123`— and
   // `gld16` does it without one. It is the rule of this project: nothing that flickers reaches the glass (docs/92).
-  // **I ÉS EL MODE RÀPID DE DEBÒ** (0.179.36): a `du` costs a hundred and twenty milliseconds and **keeps five sixteenths
+  // **AND IT IS THE QUICK MODE FOR REAL** (0.179.36): a `du` costs a hundred and twenty milliseconds and **keeps five sixteenths
   // of what it finds** —a white key over a letter of before lands at level ten and not at fifteen—, so the quick mode
   // cannot erase a band; `gld16` keeps two sixteenths, lands on the level and has no flash, and it is the quickest of the
   // three that erase (docs/50). What the two tones of the band buy is that this one pass is enough: with its four shades,
   // a letter of before left a grey that read as a second keyboard (docs/50, docs/90).
   const hal::UpdateMode mode = clean_ ? hal::UpdateMode::kGc16 : hal::UpdateMode::kGld16;
   clean_ = false;
-  // **El que es dibuixa a si mateix pinta la seva banda i prou** (0.192.71): the wash, the two rows of ink that say where the page
-  // ends and the paper are the parent's —a band is a band—, i el contingut és del fill (docs/90).
+  // **What draws itself paints its band and that is it** (0.192.71): the wash, the two rows of ink that say where the page
+  // ends and the paper are the parent's —a band is a band—, and the content is the child's (docs/90).
   if (paints_itself()) {
     DamageKeep keep;
     keep.take(view);
@@ -10290,12 +10344,12 @@ void Keyboard::paint() {
     put_rect(view, 0, top, view.width, 2, 0);
     paint_own(view, top, mode);
     keep.give_back(view);
-    // **I la caixa de la banda és el que va al vidre** (0.192.71, i sencera des de la 0.192.85): the wash of the page is the
-    // page's damage and this is the band's own, o sigui que una banda que es pinta i no es marca **no arriba mai al panell**. La
-    // marca era la del `dw_`/`dh_` que algú altre havia apuntat, i una banda que es repinta per ella mateixa —`own_turn`, que és qui
-    // tanca la lletra quan el dit s'atura, i qui escriu la línia amb el caràcter que ha llegit— no n'apunta cap: el que s'havia
-    // pintat al llenç no arribava al vidre i la línia es quedava amb el caràcter d'abans. Una banda que es pinta sencera es marca
-    // sencera, que és exactament el que s'ha dibuixat (docs/50, docs/90).
+    // **And the box of the band is what goes to the glass** (0.192.71, and whole since 0.192.85): the wash of the page is the
+    // page's damage and this is the band's own, which means a band that paints itself and is not marked **never reaches the panel**. The
+    // mark was the one of the `dw_`/`dh_` that somebody else had noted down, and a band that repaints itself —`own_turn`, which is what
+    // closes the letter when the finger stops, and what writes the line with the character it has read— notes none down: what had been
+    // painted on the canvas did not reach the glass and the line stayed with the previous character. A band that paints itself whole is marked
+    // whole, which is exactly what has been drawn (docs/50, docs/90).
     mark_box(view, 0, top, view.width, own_height(), mode);
     dw_ = 0;
     dh_ = 0;
@@ -10336,7 +10390,7 @@ void Keyboard::paint() {
       //
       // **And the key the dial is on is the whole cell in ink with its letter in paper**: on this glass there is
       // nothing else to say "this is the one", and the same block says the capitals are on (docs/90).
-      // **I la banda no diu on és el dial perquè el dial no hi és** (0.179.46): the block that marked the chosen key is
+      // **And the band does not say where the dial is because the dial is not there** (0.179.46): the block that marked the chosen key is
       // gone with the walk —the band is pressed with a finger— and the only block left is the one of the capitals, which is
       // a lock the person turned on and a state of the band they have to be able to read (docs/30, docs/90).
       const bool lit = (key.action == KeyAction::kCaps && shift_);
@@ -10410,13 +10464,13 @@ void Keyboard::paint() {
 bool Keyboard::touch(uint16_t x, uint16_t y, bool down) {
   // **No hi ha res a tocar**: the band of the wire is the other end of a cable (0.189.21).
   if (is_the_wire()) return false;
-  // **Aquí no s'escriu res al log per cada marc** (0.192.87, l'amo, amb el log a la mà: *«Fes el favor de no relentir les lectures del
-  // panell tàctil embrutant el log i el serial amb una estupidesa. El més important en aquell moment és llegir el més acurat possible
-  // i el major nombre de mostres possibles»*). Hi havia una línia de diagnòstic per contacte que deia on havia caigut el dit, i amb una
-  // banda que es pinta a si mateixa —que torna abans de marcar-se com a premuda— sortia **a cada marc**, o sigui cent vegades per segon
-  // d'escriptura al port sèrie enmig del camí del tàctil. El que mana en aquell moment és la mostra (docs/30, docs/50, docs/90).
+  // **Nothing is written to the log here for every frame** (0.192.87, the owner, log in hand: *«Please do not slow down the readings of the
+  // touch panel by dirtying the log and the serial with a stupidity. The most important thing at that moment is to read as accurately as possible
+  // and the greatest number of samples possible»*). There was a diagnostic line per contact that said where the finger had fallen, and with a
+  // band that paints itself —which returns before marking itself as pressed— it came out **on every frame**, which means a hundred times per second
+  // of writing to the serial port in the middle of the touch path. What rules at that moment is the sample (docs/30, docs/50, docs/90).
   if (!shown_) return false;
-  // **Una banda que es dibuixa a si mateixa rep el dit sencer, marcs i tot** (0.192.71): a strip of keys is asked once, where the
+  // **A band that draws itself receives the whole finger, frames and all** (0.192.71): a strip of keys is asked once, where the
   // finger landed, because one press is one key; a surface a letter is drawn on needs **every frame of the path**, and the band
   // that draws knows where its surfaces are (docs/30, docs/90).
   if (paints_itself()) return own_touch(x, y, down);
@@ -10441,9 +10495,9 @@ bool Keyboard::touch(uint16_t x, uint16_t y, bool down) {
     // point above the band —which is the page's, and the band must not take it— and for a point **inside** its rows that
     // falls in its margins or between two cells. The two look the same on the glass and they are not the same thing: the
     // first is a page that works, and the second is a band that eats a finger and types nothing. It was asked with the
-    // band up and the fingers doing nothing —*«no deixa teclejar amb els dits»*— and one line here says which of the two
+    // band up and the fingers doing nothing —*«it does not let you type with the fingers»*— and one line here says which of the two
     // it is (docs/50, docs/90).
-    // **I tampoc quan un dit cau en un marge**, que també és un marc rere un altre mentre el dit hi és: el que es diu, es diu una
+    // **And neither when a finger falls on a margin**, which is also one frame after another while the finger is there: what is said, is said once
     // vegada per contacte i no per marc (docs/50, docs/90).
     if (inside && !noted_a_miss_) {
       noted_a_miss_ = true;
@@ -10454,7 +10508,7 @@ bool Keyboard::touch(uint16_t x, uint16_t y, bool down) {
     return inside;
   }
   held_ = true;
-  // **EL DIT ESCRIU I NO MOU RES DE LA BANDA** (0.179.36): the chosen cell of the band is the pointer of the dial, and a
+  // **THE FINGER WRITES AND MOVES NOTHING OF THE BAND** (0.179.36): the chosen cell of the band is the pointer of the dial, and a
   // finger is its own pointer. Moving it on the key a finger pressed repainted **two cells of the band for every letter
   // written** —a `gld16` of four hundred and fifty milliseconds on the one thing on this glass that is written with—,
   // and the letter arriving in the box is the answer a finger needs. What a finger may still change is the case or the
@@ -10463,8 +10517,8 @@ bool Keyboard::touch(uint16_t x, uint16_t y, bool down) {
   return true;
 }
 
-// **El dial no escriu al teclat de programari** (0.179.46): the owner took the block and the walk away —*«No vull selector
-// amb botons físics al teclat per software, al teclat per software només vull tocs de dits»*—, so the keys of the board do
+// **The dial does not write on the software keyboard** (0.179.46): the owner took the block and the walk away —*«I do not want a selector
+// with physical buttons on the software keyboard, on the software keyboard I only want finger taps»*—, so the keys of the board do
 // not reach the band at all: they walk the controls of the page, and a box a person has entered takes them as the caret
 // (`ui_step_caret`: left and right in a box of one line, a row up and down in a box of several lines keeping the column it
 // came from). What is left of the band's own state is the case and the alphabet, which a finger turns (docs/30, docs/90).
@@ -10479,7 +10533,7 @@ bool keyboard_visible() { return g_keyboard->visible(); }
 
 uint16_t keyboard_height() { return g_keyboard->height(); }
 
-// **Les opcions del teclat de la mà i el seu últim dibuix** (1.1.69): the door the interpreter and the pages use, and behind it
+// **The options of the hand keyboard and its last drawing** (1.1.69): the door the interpreter and the pages use, and behind it
 // the same object the system paints —the band of `handwrite` and not a copy— (docs/30, docs/70).
 bool keyboard_learning() { return g_handwrite.learning(); }
 
@@ -10497,12 +10551,12 @@ bool keyboard_last_ink(ink::Reading& out) {
   return out.any;
 }
 
-// **El dibuix que no era** (1.1.75): a page that sees a wrong letter can throw the drawing away before it is judged, i el
-// que no pot quedar és una lectura a mig fer esperant una pàgina que ja no la vol (docs/30).
+// **The drawing that it was not** (1.1.75): a page that sees a wrong letter can throw the drawing away before it is judged, and what
+// cannot be left is a half-done reading waiting for a page that no longer wants it (docs/30).
 void keyboard_clear_ink() { g_handwrite.clear_the_ink(); }
 
-// **Una pàgina que viu amb la banda** (1.1.75): the page asked for the band and keeps it, o sigui que el focus que se'n va a
-// un botó de la pàgina no és una raó per a tancar-la ni per a oblidar la caixa on escriu (docs/30, docs/90).
+// **A page that lives with the band** (1.1.75): the page asked for the band and keeps it, which means the focus that goes to
+// a button of the page is not a reason to close it nor to forget the box it writes into (docs/30, docs/90).
 bool keyboard_kept() { return g_keyboard->kept(); }
 void keyboard_set_kept(bool on) { g_keyboard->set_kept(on); }
 
@@ -10525,7 +10579,7 @@ const char* keyboard_current() { return g_keyboard->id(); }
 // pair the shell's feed asks (docs/30, docs/50).
 bool keyboard_is_the_wire() { return g_keyboard->is_the_wire() && g_keyboard->visible(); }
 
-// **Un byte del port és una tecla de la caixa amb el focus**: the same door the band uses (`luabind::ui_keyboard_typed`), so
+// **A byte of the port is a key of the focused box**: the same door the band uses (`luabind::ui_keyboard_typed`), so
 // the box is edited by one layer and not by two. `\r` and `\n` are the enter, the delete arrives as eight or as one hundred
 // and twenty-seven, and **anything that is not ascii is dropped**: the door of the key takes one letter below one hundred and
 // twenty-seven and half of a UTF-8 letter in a box is worse than nothing (docs/30, docs/90).
@@ -10535,9 +10589,9 @@ bool keyboard_type_the_wire(const char* data, size_t len) {
     const int byte = static_cast<uint8_t>(data[i]);
     if (byte == '\r' || byte == '\n') {
       luabind::ui_keyboard_typed(13);
-      // **I el tros s'acaba on s'acaba l'edició** (1.1.43): an enter that ends the edition takes the target and the band with it
-      // —unless the box said it keeps them (`on_enter` returning true)—, o sigui que els bytes que venen darrere en el mateix
-      // tros no són de cap caixa: es queden aquí i es diu, perquè un enganxat de dues línies que en perd una és un port que
+      // **And the chunk ends where the edition ends** (1.1.43): an enter that ends the edition takes the target and the band with it
+      // —unless the box said it keeps them (`on_enter` returning true)—, which means the bytes that come after in the same
+      // chunk are from no box: they stay here and it is said, because a paste of two lines that loses one is a port that
       // menteix (docs/30, docs/50, docs/90).
       if (!keyboard_is_the_wire()) {
         if (i + 1 < len) {
@@ -10633,8 +10687,8 @@ bool paint_dots(Canvas& canvas, int32_t x, int32_t y, int32_t width, int32_t bal
   if (fits < 1) fits = 1;
   // **And the pages that do not fit say so with a line that closes** (0.139.0): the strip of the paper project ends
   // the window it cannot fill with **three balls that get smaller**, and those marks are what tells a person "there
-  // are more pages than balls" —the owner, 7/11: *«quan hi han masses pàgines, el paginador original fa una línia amb
-  // marques de nivell»*—. The foot of the reader of the paper writes them beside a ball of 12 as **8, 6 and 4**
+  // are more pages than balls" —the owner, 7/11: *«when there are too many pages, the original paginator makes a line with
+  // level marks»*—. The foot of the reader of the paper writes them beside a ball of 12 as **8, 6 and 4**
   // (`FOOT_TRAIL`), with **4** of air between two and **8** from the strip, and that is 2/3, 1/2 and 1/3 of the ball,
   // an air of a third and a separation of two thirds: at the ball of 25 of this strip they are **16, 12 and 8**, with
   // **8** of air and **16** of separation, and the drawing closes with the same look (docs/30, docs/46).
@@ -10663,8 +10717,8 @@ bool paint_dots(Canvas& canvas, int32_t x, int32_t y, int32_t width, int32_t bal
   // hands it the band of its foot and the `ui.dots` control hands it the whole control, and neither of them knows how
   // wide what it says will be (docs/30).
   int32_t at = x + (width - total) / 2 + big / 2;
-  // **And the strip is at the top of its box** (the owner, 11/11: *«Que els punts (cercles) marca-pàgines estiguin una
-  // mica mes amunt estàn enganxades a la part d'abaix»*): what is left over of the height is the air **under** it and
+  // **And the strip is at the top of its box** (the owner, 11/11: *«Let the dots (circles) that mark pages be a
+  // little higher up, they are stuck to the bottom part»*): what is left over of the height is the air **under** it and
   // not around it, so the strip keeps that air whichever box it is given (docs/90, docs/92).
   const int32_t middle = y + big / 2;
   const int32_t from = at;
@@ -10752,8 +10806,8 @@ bool dots_draw(int16_t slot, uint16_t pages, uint16_t current, uint8_t level, ui
 // text**, `gld16` (450 ms, sixteen levels, **no blink**) for a page with a few grays and `gc16` only for a page that has
 // taken so many quick passes that the ghost is the page (docs/30, docs/50).
 //
-// **I la tinta mana també per a la caixa d'un control** (0.189.2, l'amo: *«és una puta llista de text blanc i negre, la llista
-// no decidirà a quina qualitat pintar-se, ho faran els elements de la llista un per un»*). The turn of a list used to name
+// **And the ink rules also for the box of a control** (0.189.2, the owner: *«it is a fucking black and white text list, the list
+// will not decide at what quality to paint itself, the elements of the list will do it one by one»*). The turn of a list used to name
 // `gl16` itself and a page of letters paid 450 ms and a blink per swipe; the answer is the one `cleaner_for` already had —
 // text is two levels — and the only thing kept of the old rule is the **hazard this board measured**: a pass of `a2` over
 // the **whole view** left the engine with no image (`blit 0,48 540x912` and `LUTAFSR` not read in 3006 ms, 0.179.64), so a
@@ -10842,10 +10896,10 @@ hal::UpdateMode quality_of_the_damage() {
   return any ? named : quality_of_the_page(the_damage_is_the_whole_view());
 }
 
-// **La tinta amb què anirà al vidre una caixa** (0.190.61): the quality the app named when it named one, and the quality of the page
+// **The ink with which a box will go to the glass** (0.190.61): the quality the app named when it named one, and the quality of the page
 // for the inks that are the system's to choose —a control draws with `du` because it is the cheap one and not because it is making a
-// promise about the panel— (0.179.5, docs/30, docs/50). Una sola definició, perquè la pregunta «són totes la mateixa tinta?» i el
-// bucle que les escriu han de dir el mateix.
+// promise about the panel— (0.179.5, docs/30, docs/50). A single definition, because the question «are they all the same ink?» and the
+// loop that writes them have to say the same.
 hal::UpdateMode the_ink_of(const Damage& region, hal::UpdateMode page_mode) {
   if (region.named) return region.mode;
   if (region.mode == hal::UpdateMode::kDu || region.mode == hal::UpdateMode::kDu4 ||
@@ -10883,19 +10937,19 @@ bool present() {
   keyboard_paint();
   if (root().damage_count > 0) {
     const bool whole = the_damage_is_the_page();
-    // **La primera pàgina va al vidre d'una passada** (0.190.28, la pregunta de l'amo: *«Perqué l'app device_lock dibuixa item
-    // per item a la pantalla? També ho he vist a "Broken App Test"»*). A page that has just been given to an app is built from
-    // white paper: every control puts its own box and **no box touches another**, o sigui que `paint_root` enviava una passada
-    // de tinta per control —la pàgina del Broken App Test eren **vuit `gc16` de 470 ms**, 3,7 s per una pàgina que surt de cop;
-    // la del pany, cinc— (mesurat a l'emulador, 19/11). **`g_updates` és el que diu que aquesta és la primera**: compta les
-    // passades de tinta des que la pàgina es va donar, i torna a zero cada vegada que un rentat sencer puja (docs/30, docs/50).
-    // La resta de la vida de la pàgina segueix amb les seves caixes, que és el que una animació vol.
+    // **The first page goes to the glass in one pass** (0.190.28, the owner's question: *«Why does the device_lock app draw item
+    // by item on the screen? I have also seen it in "Broken App Test"»*). A page that has just been given to an app is built from
+    // white paper: every control puts its own box and **no box touches another**, that is to say `paint_root` sent one pass
+    // of ink per control —the page of the Broken App Test was **eight `gc16` of 470 ms**, 3.7 s for a page that comes out at once;
+    // the one of the lock, five— (measured on the emulator, 19/11). **`g_updates` is what says that this is the first one**: it counts the
+    // passes of ink since the page was given, and it goes back to zero every time a whole wash goes up (docs/30, docs/50).
+    // The rest of the life of the page goes on with its boxes, which is what an animation wants.
     const bool first_pass = (g_updates == 0);
     const hal::UpdateMode mode = quality_of_the_damage();
-    // **I només si tots els forats són la mateixa tinta** (0.190.61, trobat per la suite el 20/11): la primera passada d'una pàgina
-    // s'ajuntava en una sola regió amb la qualitat més forta de les que hi havia, i **dues qualitats són dos pintats** —la foto que
-    // demana `du4` i la línia de text que demana `gc16` no són la mateixa tinta, i ajuntar-les puja la foto amb el mode del text
-    // (docs/30)—. La pàgina que neix segueix anant d'una passada quan els seus controls no demanen res, que és el cas que l'amo va
+    // **And only if all the holes are the same ink** (0.190.61, found by the suite on 20/11): the first pass of a page
+    // was joined into a single region with the strongest quality of those there were, and **two qualities are two paints** —the photo that
+    // asks for `du4` and the text line that asks for `gc16` are not the same ink, and joining them raises the photo with the mode of the text
+    // (docs/30)—. The page that is born still goes in one pass when its controls ask for nothing, which is the case the owner
     // veure (el Broken App Test i el pany).
     bool one_ink = true;
     for (uint8_t i = 1; i < root().damage_count && one_ink; ++i) {
@@ -10942,8 +10996,8 @@ void forget_the_damage() {
   }
   g_owe_all = false;
   g_owed_paint = false;
-  // **I la pàgina no deu res perquè el que hi ha al vidre és ella**: the paper is the app's and the ink on the view is the ink the
-  // glass already has, o sigui que un rentat entre dues apps no ha de passar-hi (docs/50, docs/90).
+  // **And the page owes nothing because what is on the glass is itself**: the paper is the app's and the ink on the view is the ink the
+  // glass already has, which means a wash between two apps does not have to happen there (docs/50, docs/90).
   g_page_owes_nothing = true;
 }
 
@@ -10980,10 +11034,10 @@ bool present_all(hal::UpdateMode mode) {  if (!g_attached || root().bits == null
   return ok;
 }
 
-// **Les caixes de la pàgina damunt d'una imatge que hi ha al vidre, amb el deute sencer encara per pagar** (0.189.38,
-// l'amo: *«Fes que al arrencar l'app no refresqui la seva vista (no comunicant damage al panell?) a la pantalla eink, així es
-// queda l'splash amb la barra de progrés que creix mentre l'app carrega completament … Un cop acabat, amaguem la barra de
-// progrés i refresquem la vista sencera»*): the app names a picture in its manifest, the system washes the glass with it and
+// **The boxes of the page on top of an image that is on the glass, with the whole debt still to be paid** (0.189.38,
+// the owner: *«Make it so that when the app starts it does not refresh its view (not communicating damage to the panel?) on the eink screen, that way it
+// keeps the splash with the progress bar growing while the app loads completely … Once finished, we hide the bar of
+// progress and we refresh the whole view»*): the app names a picture in its manifest, the system washes the glass with it and
 // owes the whole page, and the present that pays that debt is the one that takes the picture away. This is the other door:
 // what the app has drawn since goes up **in its own box**, over the picture, and **the debt stays** —so the bar of a start
 // grows over the splash and the page arrives whole when the app is ready— (docs/30, docs/50).
@@ -11004,11 +11058,11 @@ bool present_over() {
   }
   compose_tree(0, -1, 0, 0);
   keyboard_paint();
-  // **I la qualitat és la del dibuix i no la de la pàgina** (0.189.42, l'amo: *«la barra de progrés parpalleja molt»*):
-  // `present()` promou un `du` que no va nomenar ningú a la qualitat de la pàgina —un full de text mereix setze nivells—, i
-  // aquí això és el contrari del que cal: la caixa que puja sobre la imatge és una barra de nou píxels, i una passada de dos
-  // nivells la fa **parpallejar vuit vegades** (una per passa) sobre un tros de paper en blanc. El que l'app ha dibuixat va
-  // amb la tinta que va demanar, i el rentat de la pàgina arriba igualment amb el present que paga el deute (docs/30, docs/50).
+  // **And the quality is the one of the drawing and not the one of the page** (0.189.42, the owner: *«the progress bar flickers a lot»*):
+  // `present()` promotes a `du` nobody named to the quality of the page —a sheet of text deserves sixteen levels—, and
+  // here that is the opposite of what is needed: the box that goes up on the image is a bar of nine pixels, and a pass of two
+  // levels makes it **flicker eight times** (one per pass) on a piece of blank paper. What the app has drawn goes
+  // with the ink it asked for, and the wash of the page arrives anyway with the present that pays the debt (docs/30, docs/50).
   g_door = "over";
   const bool ok = paint_root();
   sweep_released();
@@ -11043,8 +11097,8 @@ bool present_each(hal::UpdateMode mode) {
   // region the app painted with a quality of its own says what that ink is: `du` for a text box that changed a letter,
   // `gc16` for a plate. Writing `mode` over every region made a touch of the editor's page paint its whole document box
   // at `gl16` —four hundred and fifty milliseconds and a blink of the page for one letter— over the `du` of a hundred
-  // and twenty the app had asked for, and the owner saw it on the board: *«Perqué l'editor fa tants refrescos i a
-  // aquesta qulitat???»* (docs/30, docs/50).
+  // and twenty the app had asked for, and the owner saw it on the board: *«Why does the editor do so many refreshes and at
+  // this quality???»* (docs/30, docs/50).
   if (the_damage_is_the_page()) {
     bool named = false;
     hal::UpdateMode whole = mode;
@@ -11087,8 +11141,8 @@ bool idle() {
 // turn that owes nothing costs nothing (docs/30, docs/50).
 bool owes_paint() { return g_owed_paint; }
 
-// **Quantes vegades la pàgina ha arribat al vidre** (0.200.54): the kernel reads it before and after a window of an alarm, i si
-// el número no s'ha mogut el vidre encara és la pàgina que es va apartar (docs/30, docs/60).
+// **How many times the page has reached the glass** (0.200.54): the kernel reads it before and after a window of an alarm, and if
+// the number has not moved the glass is still the page that was put aside (docs/30, docs/60).
 uint32_t page_paints() { return g_page_paints; }
 
 void owe_the_page() { g_owe_all = true; }
@@ -11178,7 +11232,7 @@ uint16_t rotation() { return display::rotation(); }
 
 bool full_screen(bool on) {
   if (!g_attached || root().bits == nullptr) return false;
-  // **Una pantalla bloquejada no torna la barra a ningú que no sigui el pany** (0.189.99): an app's `ui.full_screen(false)`
+  // **A locked screen does not give the bar back to anybody who is not the lock** (0.189.99): an app's `ui.full_screen(false)`
   // —or the system's own hand, if the lock is on— is refused while the lock is on, and the answer is no and not a lie: the
   // view is not given back, so the caller that asks `is_full_screen()` after it hears the truth (docs/30, docs/46 D1).
   if (!on && g_screen_locked) {
@@ -11211,7 +11265,7 @@ bool is_full_screen() { return g_full_screen; }
 
 bool lock_the_screen(bool on) {
   if (!on) {
-    // **Obrir-la és tornar la barra**: the same call as any app's, and it is allowed because it is the one that holds the
+    // **Opening it is giving the bar back**: the same call as any app's, and it is allowed because it is the one that holds the
     // key. Nothing is done if the lock was not on, which is what makes asking for what one has free (docs/30).
     if (!g_screen_locked) return true;
     g_screen_locked = false;
@@ -11219,7 +11273,7 @@ bool lock_the_screen(bool on) {
     log_printf(pal::kLogInfo, "UI", "the screen is unlocked: the bar %s", back ? "is back" : "could not come back");
     return true;
   }
-  // **Tancar-la és demanar el vidre sencer i tirar la clau**: the view is made the panel *before* the lock is set, so a
+  // **Closing it is asking for the whole glass and throwing the key away**: the view is made the panel *before* the lock is set, so a
   // board without memory for it says no and nothing has changed (docs/30, docs/46 D1).
   if (!full_screen(true)) return false;
   g_screen_locked = true;
@@ -11229,14 +11283,14 @@ bool lock_the_screen(bool on) {
 
 bool screen_locked() { return g_screen_locked; }
 
-// **Una app que marxa, i el que havia deixat al sistema** (0.189.157, l'amo: *«Permet desinstalarla (esborrarla)»* i *«i que
-// passa amb les alarmes que ha deixat l'app al sistema si es desinstala?»*): the folder of the app on its disk and, with it,
-// **the alarms it had armed and the sessions it had written** —una alarma d'una app que ja no hi és és una placa que es
-// desperta per a res, i un bloc de sessió que queda és una caché que ningú tornarà a llegir—. **Els seus ajustos i la dada de la
-// persona es queden**, que és el que una persona no ha demanat treure (docs/30, docs/40, docs/70).
+// **An app that goes away, and what it had left in the system** (0.189.157, the owner: *«Allow uninstalling it (erasing it)»* and *«and what
+// happens with the alarms the app has left in the system if it is uninstalled?»*): the folder of the app on its disk and, with it,
+// **the alarms it had armed and the sessions it had written** —an alarm of an app that is no longer there is a board that
+// wakes up for nothing, and a session block that is left is a cache nobody will read again—. **Its settings and the person's
+// data stay**, which is what a person has not asked to remove (docs/30, docs/40, docs/70).
 bool uninstall_a_page(const char* id, luabind::AdminGone& out) {
-  // **Una app no s'esborra a si mateixa mentre corre**: the page that asks is in front and its own files would go under its
-  // feet, o sigui que el que es demana és un nom i no el de la pàgina que ho demana (docs/30, docs/40).
+  // **An app does not erase itself while it runs**: the page that asks is in front and its own files would go under its
+  // feet, which means what is asked for is a name and not the one of the page that asks for it (docs/30, docs/40).
   if (id == nullptr || id[0] == '\0' || (shell::app_running() && strcmp(shell::app_id(), id) == 0)) return false;
   apps::Removing gone;
   if (!apps::remove(id, gone)) return false;
@@ -11248,8 +11302,8 @@ bool uninstall_a_page(const char* id, luabind::AdminGone& out) {
   return true;
 }
 
-// **I la caché d'una app, que és una altra cosa** (0.189.157): the session blocks of that app, **in the memory and on the
-// disk**, and nothing else of it —the app stays, its data stays and the person keeps reading it—. És la mateixa porta que
+// **And the cache of an app, which is another thing** (0.189.157): the session blocks of that app, **in the memory and on the
+// disk**, and nothing else of it —the app stays, its data stays and the person keeps reading it—. It is the same door that
 // `sessions destroy <id>` al prompt (docs/30, docs/75).
 bool forget_the_cache_of_a_page(const char* id, luabind::AdminGone& out) {
   if (id == nullptr || id[0] == '\0') return false;
@@ -11260,12 +11314,12 @@ bool forget_the_cache_of_a_page(const char* id, luabind::AdminGone& out) {
   return true;
 }
 
-// **El que una app ocupa en els seus altres terrenys** (0.189.160, l'amo: *«A l'app Aplication Info no surt mai el tamany de caché,
-// sempre diu 0B 0 files»*). La carpeta de l'app la llegeix qualsevol app (`/apps/<id>` és públic, docs/70), però `/data/<id>`,
-// `/cfg/<id>` i `/session/<id>` són de l'app i de ningú més: una pàgina que les vol comptar les demana aquí en lloc de recórrer
-// un camí que el terreny dels fitxers li refusa. **Els comptes són els mateixos que dona l'esborrada** (`session::each` per a la
-// cau, `vfs::measure` per a les dades i els ajustos), o sigui que el que la pàgina ensenya i el que la porta se n'emporta no es
-// poden contradir (docs/30, docs/40, docs/70).
+// **What an app takes up in its other grounds** (0.189.160, the owner: *«In the Aplication Info app the cache size never appears,
+// it always says 0B 0 files»*). The folder of the app is read by any app (`/apps/<id>` is public, docs/70), but `/data/<id>`,
+// `/cfg/<id>` and `/session/<id>` belong to the app and to nobody else: a page that wants to count them asks here instead of walking
+// a path the file grounds refuse it. **The counts are the same ones the erase gives** (`session::each` for the
+// cache, `vfs::measure` for the data and the settings), which means what the page shows and what the door takes away do not
+// cannot contradict each other (docs/30, docs/40, docs/70).
 namespace {
 
 struct CacheCount {
@@ -11284,9 +11338,9 @@ bool count_a_row_of_the_cache(const session::Entry& row, void* user) {
 
 }  // namespace
 
-// **Instal·lar del dipòsit des d'una pàgina** (0.200.9): la cadena és la de `repo install` i no n'hi ha cap altra, o sigui que el
-// que una botiga fa amb el botó d'instal·lar és el mateix que la comanda amb el mateix nom —les captures no viatgen, el manifest
-// decideix si allò és una app i el `.old` torna la d'abans si l'última passa falla— (docs/30, docs/41).
+// **Installing from the repository from a page** (0.200.9): the chain is the one of `repo install` and there is no other, which means what
+// a store does with the install button is the same as the command with the same name —the screenshots do not travel, the manifest
+// decides if that is an app and the `.old` brings back the previous one if the last pass fails— (docs/30, docs/41).
 bool install_an_app(const char* id, char* why, size_t cap) {
   return shell::install_from_the_repository(id, why, cap);
 }
@@ -11294,7 +11348,7 @@ bool install_an_app(const char* id, char* why, size_t cap) {
 bool space_of_an_app(const char* id, const char* ground, luabind::AdminSpace& out) {
   out = luabind::AdminSpace();
   if (id == nullptr || id[0] == '\0' || ground == nullptr || ground[0] == '\0') return false;
-  // **La cau és de la memòria i del disc alhora**: a block that is in the memory and its file are one session, and a page that
+  // **The cache belongs to the memory and the disk at once**: a block that is in the memory and its file are one session, and a page that
   // counted both as two would say twice what an app has (docs/30, docs/75).
   if (strcmp(ground, "cache") == 0 || strcmp(ground, "session") == 0) {
     CacheCount count;
@@ -11321,13 +11375,13 @@ bool space_of_an_app(const char* id, const char* ground, luabind::AdminSpace& ou
   return true;
 }
 
-// **Els tres tocs, cedits o no** (0.189.101): asking for what one has is free and says the truth, and a page that ends gives
+// **The three taps, granted or not** (0.189.101): asking for what one has is free and says the truth, and a page that ends gives
 // them back through `give_back_the_glass` —the same hand the lock goes with— so the next app opens with the way out the
 // system gives everybody (docs/30, docs/50).
 bool three_taps_close() { return g_three_taps_close; }
 
-// **El pessic de tancar, cedit o no** (1.1.28): the same rule as the three taps, i el mateix lloc on viu —el vidre— perquè el
-// gest és del sistema i no d'una pàgina (docs/30, docs/50).
+// **The closing pinch, lent or not** (1.1.28): the same rule as the three taps, and the same place where it lives —the glass— because the
+// gesture belongs to the system and not to a page (docs/30, docs/50).
 bool pinch_closes() { return g_pinch_close; }
 
 bool set_pinch_close(bool on) {
@@ -11353,11 +11407,11 @@ bool set_three_taps_close(bool on) {
 }
 
 void give_back_the_glass() {
-  // **El pany marxa amb l'app que el va tancar** (0.189.99): this is the hand of an app that ended —its own `app.exit`, three
+  // **The lock goes away with the app that closed it** (0.189.99): this is the hand of an app that ended —its own `app.exit`, three
   // presses of the key, an error— and it is the last thing that runs for it. A board left with no bar and no page is a board
   // nobody can use, so the lock goes first and the view of every app comes back after it (docs/30, docs/50).
   g_screen_locked = false;
-  // **I una app que se'n va deixa els seus tres tocs al sistema** (0.189.101): the way out of a page is everybody's, and a page
+  // **And an app that goes away leaves its three taps to the system** (0.189.101): the way out of a page is everybody's, and a page
   // that does not come back to ask for it again would leave the next app with no three taps and nobody knowing why (docs/30).
   g_three_taps_close = true;
   g_pinch_close = true;
@@ -11372,14 +11426,14 @@ void give_back_the_glass() {
   }
 }
 
-// **El vidre sencer és de l'app que el va demanar, i marxa amb ella** (0.192.30, l'amo: *«No es despleguen el panells de sistema,
-// ni el superior ni l'inferior. No tindrán una flag de bloqueig?»*). The state he found was a board with the bar of the system
-// painted as old ink and every finger on the top rows given to the page —`ui::canvas().y` was 0—, o sigui que una pàgina s'havia
+// **The whole glass belongs to the app that asked for it, and it goes away with it** (0.192.30, the owner: *«The system panels do not unfold,
+// neither the top one nor the bottom one. Won't they have a lock flag?»*). The state he found was a board with the bar of the system
+// painted as old ink and every finger on the top rows given to the page —`ui::canvas().y` was 0—, which means a page had
 // quedat el vidre: the app that asked went away by a road that does not call `give_back_the_glass` (an error, a page the kernel
 // replaced, a close that only the shell knows) and the next page inherited the whole glass. The bar, the two strips and the two
 // cards all hang from that view, so the panels of the system were dead and nothing on the glass said why.
 //
-// **La regla és del sistema i no de cada porta**: a turn that finds the glass taken while the page in front is not the one that
+// **The rule belongs to the system and not to each door**: a turn that finds the glass taken while the page in front is not the one that
 // asked gives it back. It is the same hand as an app that ends, said for every road at once (docs/30, docs/46 D1, docs/50).
 bool give_back_a_stray_glass() {
   if (g_the_bar_is_owed) {
@@ -11401,11 +11455,11 @@ bool give_back_a_stray_glass() {
 
 bool poll_full_screen() {
   if (!g_full_screen) return false;
-  // **Tres tocs no són la porta de sortida d'una pantalla bloquejada** (0.189.99): the gesture is **not even taken** out of
+  // **Three taps are not the exit door of a locked screen** (0.189.99): the gesture is **not even taken** out of
   // the queue —it is the app's, and the app of a lock screen counts the taps to open it— and nothing is given back. A lock
   // screen whose door is three taps anywhere is a door with the key taped to it (docs/30, docs/46 D1).
   if (g_screen_locked) return false;
-  // **I el mateix quan l'app els ha demanat per a ella** (0.189.101): the gesture is not taken out of the queue —the page reads
+  // **And the same when the app has asked for them for itself** (0.189.101): the gesture is not taken out of the queue —the page reads
   // it— and the bar does not come back, which is the whole of what the call says. The road that is left is the app's own, or
   // the three presses of the key (docs/30, docs/46 D1).
   if (!g_three_taps_close) return false;
@@ -11413,7 +11467,7 @@ bool poll_full_screen() {
   // before the app reads it, so a page of a book that covers everything cannot take away the way back to the bar.
   // What the app does hear is `on_resize`, which is how it knows its view is another size (docs/30).
   touch::Gesture gesture;
-  // **I amb la banda a la pantalla tampoc no és una sortida** (0.181.4): three taps of a finger on the keyboard are three letters,
+  // **And with the band on the screen it is not an exit either** (0.181.4): three taps of a finger on the keyboard are three letters,
   // and this is the other road of the same gesture —a page that has the whole glass takes its bar back with it—; the gesture is
   // taken out of the queue and nothing is done with it while a person is typing (docs/30, docs/46).
   if (!touch::take_gesture_of("triple", gesture)) return false;
@@ -11620,7 +11674,7 @@ namespace {
 
 void load_system_face() {
   const char* reason = nullptr;
-  // **I si el joc Latin-1 no hi és, la d'abans**: a board whose disk is an older one keeps the face it had instead of the table of
+  // **And if the Latin-1 set is not there, the previous one**: a board whose disk is an older one keeps the face it had instead of the table of
   // the flash (docs/30, docs/70).
   int16_t handle = font_load(kSystemFace, reason);
   if (handle < 0) handle = font_load(kSystemFaceBare, reason);

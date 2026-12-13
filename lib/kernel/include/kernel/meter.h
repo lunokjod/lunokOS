@@ -56,7 +56,7 @@ enum Id : uint8_t {
   // of the extra memory. They contain other meters —a turn contains everything— and that is why `stats`
   // prints them apart and never adds them twice (docs/30).
   kLoop,
-  // **El temps aturat a la cua** (0.189.85): the turn blocks on the event queue and that wait is inside `kernel.loop`, which is
+  // **The time stopped at the queue** (0.189.85): the turn blocks on the event queue and that wait is inside `kernel.loop`, which is
   // the number everything else is judged by —the duty cycle of the board is «what part of the uptime the loop is working» and
   // today nobody can tell how much of it is waiting—. The two apart are what says whether a turn that costs eighteen
   // milliseconds is work or silence (docs/95).
@@ -77,30 +77,30 @@ enum Id : uint8_t {
   // The interpreter: **every call an app makes into the system**, counted and timed by the
   // interpreter's own hook (docs/30).
   kLuaCall,
-  // **El ràdio de Bluetooth** (0.190.199, l'amo: *«la comanda stats s'està quedant enrere… no trobo el bluetooth… calen sondes per tot
-  // arreu»*): encendre la pila —que és el que costa vint-i-nou kilobytes de heap—, explorar, lligar-se a un aparell i una tecla
-  // enviada, que són les quatre feines del ràdio i cap d'elles era mesurada enlloc (docs/50, docs/95).
+  // **The Bluetooth radio** (0.190.199, the owner: *«the stats command is falling behind… I can't find the bluetooth… probes are needed everywhere
+  // everywhere»*): turning the stack on —which is what costs twenty-nine kilobytes of heap—, scanning, bonding to a device and one key
+  // sent, which are the four jobs of the radio and none of them was measured anywhere (docs/50, docs/95).
   kRadioUp,
   kRadioScan,
   kRadioPair,
   kRadioTap,
-  // **I arrencar una app**, que és el que una persona espera quan prem una cel·la: crear l'intèrpret, compilar el tros i fer el primer
-  // torn. El metre de cada app diu el que gasta mentre corre; això diu el que costa obrir-la (docs/30, docs/75).
+  // **And starting an app**, which is what a person expects when they press a cell: create the interpreter, compile the chunk and do the first
+  // turn. Each app's meter says what it spends while it runs; this says what it costs to open it (docs/30, docs/75).
   kAppStart,
-  // **I el preu d'una clau** (0.190.258): PBKDF2 is the one call of this system that is expensive on purpose, and the app
+  // **And the price of a key** (0.190.258): PBKDF2 is the one call of this system that is expensive on purpose, and the app
   // `password` asks for it with a number of iterations; the row says what those iterations cost on this board, which is the
   // only way to choose the number (docs/30, docs/95).
   kCryptoKey,
-  // **La ràdio de LoRa, que només escolta** (0.192.49): posar-la a escoltar, mesurar el canal i treure'n un paquet són les
-  // tres feines que un monitor fa i cap d'elles no era mesurada enlloc. **No hi ha cap fila de transmetre** perquè aquesta
-  // ràdio no pot parlar (docs/30, docs/50).
+  // **The LoRa radio, which only listens** (0.192.49): putting it to listen, measuring the channel and taking a packet out are the
+  // three jobs that a monitor does and none of them was measured anywhere. **There is no transmit row** because this
+  // radio cannot speak (docs/30, docs/50).
   kLoraListen,
   kLoraSniff,
   kLoraPoll,
-  // **El receptor del cel** (0.192.63): encendre'l —el rail i el cable— i llegir el que hi hagi, que és el que aquesta placa fa a
-  // cada volta perquè el mòdul no té la línia d'interrupció connectada (el pinmap de la placa ho diu i l'amo ho va assenyalar:
-  // *«veurás qué no tenim interrupcions per el GPS, així que haurem de llegir-lo manualment»*). No hi ha cap fila de «fix»: una
-  // posició no és una crida a un aparell, és el que una lectura ha dit (docs/30, docs/50).
+  // **The sky's receiver** (0.192.63): turning it on —the rail and the cable— and reading whatever there is, which is what this board does at
+  // every turn because the module does not have the interrupt line connected (the board's pinmap says so and the owner pointed it out:
+  // *«you will see that we have no interrupts for the GPS, so we will have to read it manually»*). There is no «fix» row: a
+  // position is not a call to a device, it is what a read has said (docs/30, docs/50).
   kGpsOn,
   kGpsPoll,
   kCount,
@@ -163,7 +163,7 @@ uint8_t stats_count();
 const char* stats_name(uint8_t id);
 bool stats_read(uint8_t id, uint32_t* calls, uint64_t* us);
 
-// **I la més curta, la més llarga i quan va ser l'última** (0.192.36): the three columns of `stats` that a page of statistics needs
+// **And the shortest, the longest and when the last one was** (0.192.36): the three columns of `stats` that a page of statistics needs
 // and `stats_read` did not answer —what a meter costs *when it goes wrong*, and whether it has been called since the board came up—.
 // `last_ms` counts from the last `stats reset`, which is the clock the prompt's own column uses (docs/30, docs/95).
 bool stats_read_full(uint8_t id, uint32_t* calls, uint64_t* us, uint32_t* min_us, uint32_t* max_us, uint32_t* last_ms);

@@ -167,20 +167,20 @@ local build_cover
 
 -- ============================================================== the shape of the view (`state`, docs/30)
 
--- **EL FULL DEL LLISTAT I LA LLIBRERIA OBERTA TORNEN COM ELS VA DEIXAR LA PERSONA** (0.189.52, la norma de la sessió `state`
--- de docs/30 i docs/45 §5 bis): the page of the list (`page`), the row with the ring (`focus`, **pel nom de la llibreria** i
--- no pel número de la fila, que es mou quan una llibreria entra o surt) and the library whose detail is on the glass
+-- **THE PAGE OF THE LIST AND THE OPEN LIBRARY COME BACK AS THE PERSON LEFT THEM** (0.189.52, the rule of the `state` session
+-- of docs/30 and docs/45 §5 bis): the page of the list (`page`), the row with the ring (`focus`, **by the name of the library** and
+-- not by the number of the row, which moves when a library comes in or goes out) and the library whose detail is on the glass
 -- (`marked`). The catalogue of `res/libs.txt` is not here: it is the file's, and a page that remembered it would be a second
 -- truth (docs/30).
 --
--- **El codi és el mateix de totes les apps i es copia sencer** (docs/30): a format that only this file reads is a format
+-- **The code is the same as in every app and it is copied whole** (docs/30): a format that only this file reads is a format
 -- nobody reads.
 local kStateBytes = 1024
 local kLayout = 'v1'       -- bumped when a control is renamed or the page changes shape
 local state_block = nil    -- the block: asked once and kept for the life of the app
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -223,9 +223,9 @@ local function load_state()
   local block = the_state()
   if block == nil then return nil end
   local body = block:read(0, kStateBytes) or ''
-  -- **El bloc és de mil vint-i-quatre bytes i el que s'hi escriu és més curt**: el que hi ha darrere és el zero amb què el
-  -- nucli va fer el bloc, i una línia amb zeros al darrere no és cap valor —`tonumber` en treu `nil` i un nom deixa de ser
-  -- el nom—, o sigui que el text s'acaba a la primera marca de zero (docs/30).
+  -- **The block is of a thousand and twenty-four bytes and what is written into it is shorter**: what is behind is the zero the
+  -- kernel made the block with, and a line with zeros at the back is not a value —`tonumber` takes `nil` out of it and a name stops being
+  -- the name—, so the text ends at the first zero mark (docs/30).
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
   local now = { check = {}, text = {} }
@@ -249,7 +249,7 @@ local function load_state()
   return now
 end
 
--- **La forma d'aquestes dues pantalles**: the page of the list, the row with the ring and the detail that is open.
+-- **The shape of these two screens**: the page of the list, the row with the ring and the detail that is open.
 local shape = { page = 1, focus = nil, marked = nil }
 
 -- The index of a library by its **name**, which is what the block keeps: `0` when the file no longer has it.
@@ -277,8 +277,8 @@ local function summary_line()
   return string.format('%d libraries by @lunokjod. Tap one to see its details.', #libs)
 end
 
--- **A row of the list is a control the app fills** (0.166.0; the owner: *«usa una llista i afegeix el nom de la
--- llibreria i versio a l'entrada»*): the name on the left and its version under it on the right, **inside the row's own
+-- **A row of the list is a control the app fills** (0.166.0; the owner: *«use a list and add the name of the
+-- library and the version to the entry»*): the name on the left and its version under it on the right, **inside the row's own
 -- box**, and the finger or the middle key opens the detail. The rows that do not fit a page are **placed out of the
 -- frame by the list itself** and the foot of the list says which page is on the glass, which is why there is no
 -- "More" row and no arithmetic of pages in this file any more (docs/30, docs/90).
@@ -359,7 +359,7 @@ build_cover = function()
     end
     -- **The ring is on the first row** (0.169.2): the list takes the dial when it is built, and the rows are the stops, so
     -- the page has to say which one the middle key would open —the same call the launcher makes for its first cell—.
-    -- **I si la persona tenia una altra fila o una altra pàgina, és allà on torna** (0.189.52, docs/30): the page is put on
+    -- **And if the person had another row or another page, that is where they come back** (0.189.52, docs/30): the page is put on
     -- the list once the rows are in —a list counts its pages from its rows and its box— and both numbers are **clamped**: a
     -- page that is not there any more and a name that is not in the file are not a ring, they are the first row.
     if shape.page > 1 then the_list.page = shape.page end
@@ -368,10 +368,10 @@ build_cover = function()
       if shape.focus ~= nil and libs[i].name == shape.focus then wanted = rows[i] end
     end
     if wanted ~= nil then ui.focus(wanted) elseif first ~= nil then ui.focus(first) end
-    -- **I el que ha quedat és el que es desa**: el sistema pot haver acotat la pàgina a les que hi ha avui.
+    -- **And what has been left is what is saved**: the system may have clamped the page to the ones there are today.
     shape.page = the_list.page
     save_state(shape)
-    -- **La pàgina és del control** (0.179.4): a swipe or a key turns it and the list says so, so this file does not read a
+    -- **The page is the control's** (0.179.4): a swipe or a key turns it and the list says so, so this file does not read a
     -- gesture to know where it is — and turning it is a change of the view, which is a kilobyte copied to the PSRAM.
     the_list.on_page = function(self, page)
       shape.page = page
@@ -422,7 +422,7 @@ show = function(index)
 
   give_back()
 
-  -- **La llibreria oberta és part de la forma** (0.189.52, docs/30): the detail is a view of its own on top of the cover, and
+  -- **The open library is part of the shape** (0.189.52, docs/30): the detail is a view of its own on top of the cover, and
   -- a person who closes the app on it comes back to it. The name and not the number, as everywhere else (docs/45 §5 bis).
   shape.marked = library.name
   save_state(shape)
@@ -470,7 +470,7 @@ back = function()
   give_back()
   app.view_pop()
   console.print('about: back')
-  -- **Tornar del detall deixa el cercle a la fila que s'ha tancat i cap detall obert** (docs/30): a person who comes back to
+  -- **Coming back from the detail leaves the ring on the row that was closed and no detail open** (docs/30): a person who comes back to
   -- the cover has the row they were reading under the dial, and coming back to the first row is looking for it again.
   shape.focus = shape.marked
   shape.marked = nil
@@ -483,7 +483,7 @@ end
 function on_back(depth)
   give_back()
   console.print(string.format('about: back by the gesture, %d views left', depth))
-  -- **El pessic deixa la pàgina com la deixa el botó** (docs/30): the ring on the row that was closed and no detail open.
+  -- **The pinch leaves the page as the button leaves it** (docs/30): the ring on the row that was closed and no detail open.
   shape.focus = shape.marked or shape.focus
   shape.marked = nil
   save_state(shape)
@@ -494,7 +494,7 @@ end
 
 read_libraries()
 
--- **La forma que la persona va deixar, llegida abans de col·locar res** (0.189.52, docs/30): the page, the row with the ring
+-- **The shape the person left, read before placing anything** (0.189.52, docs/30): the page, the row with the ring
 -- and the library whose detail was on the glass. A number that is not a number and a name that is not in the file are
 -- dropped here —the page clamps them again— so a state of another version is nothing at all.
 local was = load_state()
@@ -519,7 +519,7 @@ end
 
 build_cover()
 
--- **I si la persona tenia un detall obert, és el que torna** (0.189.52, docs/30, docs/45 §5 bis): the same road a finger
+-- **And if the person had a detail open, that is what comes back** (0.189.52, docs/30, docs/45 §5 bis): the same road a finger
 -- takes, and a name that the file does not have any more opens nothing at all —the cover stays, which is its state with no
 -- detail—.
 local wanted_at = (shape.marked ~= nil) and index_of(shape.marked) or 0
@@ -528,7 +528,7 @@ if wanted_at > 0 then
   show(wanted_at)
 end
 
--- **Les tres portes del comiat** (docs/30, docs/40): the shape is saved here as well, because an app does not always see the
+-- **The three doors of the goodbye** (docs/30, docs/40): the shape is saved here as well, because an app does not always see the
 -- end coming —a raise, the ESC, a `poweroff`— and a page that is only written when it changes loses the last change.
 function on_pause() save_state(shape) end
 function on_save() save_state(shape) end

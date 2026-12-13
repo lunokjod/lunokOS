@@ -50,7 +50,7 @@ struct Damage {
 // that cannot look wrong (`gc16`), and `damage_count()` is how an app sees it happening (docs/30).
 const uint8_t kMaxDamage = 8;
 
-// **The number of controls is what the memory holds, and not a number in this file** (0.102.0, i des de la 0.193.0 sense pagar les
+// **The number of controls is what the memory holds, and not a number in this file** (0.102.0, and since 0.193.0 without paying the
 // ranures buides): the table of canvases is taken from the board's extra memory —the PSRAM of the Paper— and `canvas_count()` says
 // how many slots there are; a hundred and eighty-four bytes each. **It is born with two hundred and fifty-six and doubles when a page
 // fills it**, and it goes back down when the page is gone, so a page with two thousand controls pays for two thousand and the one after
@@ -177,16 +177,16 @@ uint8_t levels();
 // touched**: the panel keeps what it held until the app presents (docs/30).
 void attach();
 
-// **La vista d'una app que arrenca amb una imatge al darrere** (0.189.39, l'amo: *«Revisa a veure quants refrescos es fan
-// desde que es tanca l'app que t'ha cridat, l'splash i després la nostra app»*): the same as `attach()` and **it does not
+// **The view of an app that starts with a picture behind it** (0.189.39, the owner: *«Check how many refreshes are done
+// from when the app that called you closes, the splash and then our app»*): the same as `attach()` and **it does not
 // ask the glass for the clean page between two apps**, because the picture the manifest names is about to wash the whole
 // panel anyway —one whole `gc16` and its 290 to 450 ms less per start—. Nothing is lost: the page the app gets is white, a
 // `ui.clear(15)` of it costs nothing, and the page it draws is owed **whole and clean** by `owe_the_page()`, which is the
 // pass that takes the picture away and the ghost of the app before with it (docs/30, docs/50).
 //
-// **I és la vista d'una finestra d'alarma** (0.189.175): the page of the app that stepped aside for the window is on the glass
+// **And it is the view of an alarm window** (0.189.175): the page of the app that stepped aside for the window is on the glass
 // and nobody is going to paint over it, so a window that asked for the clean page paid a whole wash to draw nothing; the
-// picture it was written for and the window are the same case, o sigui que és la mateixa porta (docs/30, docs/60).
+// picture it was written for and the window are the same case, so it is the same door (docs/30, docs/60).
 void attach_under_a_picture();
 
 // Drawing. `mode` is the quality the app wants for this region; the default is `du`, the one a menu or
@@ -252,7 +252,7 @@ bool invalidate_rect(int16_t slot, uint16_t x, uint16_t y, uint16_t w, uint16_t 
 // after, and only while it is open is the drawing cut at the box (docs/90).
 bool begin_draw(int16_t slot);
 bool end_draw(int16_t slot);
-// **El que aquest control ha pintat, al canvas que el té, ara mateix** (0.189.9): a control with a buffer of its own is
+// **What this control has painted, in the canvas that holds it, right now** (0.189.9): a control with a buffer of its own is
 // composed into the canvas that holds it as soon as its `on_draw` is over, and not at the end of the turn. The layers of
 // a page are the order of its children, and a control without a buffer —the bar of a menu, which paints its card straight
 // into the page— is painted **before** the buffers of his brothers are composed: the card of the menu reached the page and
@@ -364,7 +364,7 @@ bool canvas_book_page(int16_t slot, const epub::Item* items, const char* words, 
 // **The pixels of a canvas into a block** (0.179.0): what `canvas_bitmap` paints, read the other way, so an app can keep a
 // picture it has already decoded and paint it again without the file and without the decoder (docs/30, docs/75).
 bool canvas_capture(int16_t slot, uint8_t* out, size_t capacity, size_t& wrote);
-// **Els píxels d'un canvas, sense copiar-los** (0.192.51): the four bits a pixel the glass already has, so a caller of this same turn
+// **The pixels of a canvas, without copying them** (0.192.51): the four bits a pixel the glass already has, so a caller of this same turn
 // can read them —the export of a drawing is a picture of what is in the canvas, and copying a hundred and eighty kilobytes to read
 // them once is a block that nobody needs—. The pointer is good until the canvas is drawn on or resized, and nullptr is a canvas that
 // is not there (docs/30, docs/75).
@@ -406,25 +406,25 @@ bool label_draw(int16_t slot, const char* text, uint8_t color, uint8_t backgroun
 // inverted word— and `tag` is a small word in an outlined box at its left that says what kind of thing the row is. A
 // child added with `add` is still composed after the box and cut at the frame, and it is **not** inverted: a control the
 // app paints keeps the colours the app gave it (docs/30, docs/90, docs/92).
-// **`framed` i `icon`, les dues propietats que un botó no tenia** (0.185.0): `framed` false is **a button with no frame and no
+// **`framed` and `icon`, the two properties a button did not have** (0.185.0): `framed` false is **a button with no frame and no
 // shadow**, where the key is paper on the paper of its page and the ink of it is only its content —the face **inverts when it
 // is pressed**, which is the press this system already gives a button, and it is what a key of an icon needs: a frame round a
 // mark is a box round a picture—. `icon` is **a mark of the system drawn by the kernel** and not a word: the five the panel of
 // the bar uses (`back`, `close`, `settings`, `reboot`, `poweroff`), in two levels and of the size of the face's line, so an app
 // that wants one of them asks for it by name and gets the same drawing the system uses (docs/30, docs/92).
-// **And `mark_side`, per a un botó que porta les dues coses** (0.185.3, the owner: *«afegeix text per als botons… al costat de la
-// icona… i als botons de Settings, Reboot i Powerdown posa text sota cada icona»*): a key with a mark and a word in it is the
+// **And `mark_side`, for a button that carries both things** (0.185.3, the owner: *«add text for the buttons… beside the
+// icon… and on the Settings, Reboot and Powerdown buttons put text under each icon»*): a key with a mark and a word in it is the
 // key of the card of the bar, and where the mark goes is the caller's —**at the left or at the right of the word in a key that is
-// wider than it is tall, and on top of it in one that is not**—. Un botó sense paraula té la marca al mig i no li cal el costat.
+// wider than it is tall, and on top of it in one that is not**—. A button with no word has the mark in the middle and does not need the side.
 const uint8_t kMarkAbove = 0;  // the mark on top and the word under it
 const uint8_t kMarkLeft = 1;   // the mark at the left and the word beside it
 const uint8_t kMarkRight = 2;  // the word first and the mark at the right
 
-// **El cercle que envolta la marca quan la clau diu un estat** (0.192.46, l'amo: *«Els botons del panell superior desplegable del
-// sistema: Bluetooth, Wifi i l'altre han de ser sempre visibles, color negre i un cercle negre al voltant (sense farcit de negre) i
-// en cas d'estar activat icona blanca amb cercle farcit negre»*): the circle is a second signal that costs the word nothing —the key
-// stays black whether the thing is on or off— i el que canvia és el cercle: buit vol dir apagat i ple vol dir encès, amb la marca
-// del dret de la tinta del cercle. The press turns the whole key over, the circle with it (docs/30, docs/92).
+// **The circle around the mark when the key says a state** (0.192.46, the owner: *«The buttons of the system's top drop-down
+// panel: Bluetooth, Wifi and the other one must always be visible, black colour and a black circle around it (with no black fill) and
+// if it is on, a white icon with a black filled circle»*): the circle is a second signal that costs the word nothing —the key
+// stays black whether the thing is on or off— and what changes is the circle: empty means off and full means on, with the mark
+// on the right of the ink of the circle. The press turns the whole key over, the circle with it (docs/30, docs/92).
 const uint8_t kMarkPlain = 0;    // the mark alone, as it always was
 const uint8_t kMarkRingOff = 1;  // a circle of ink around it, not filled: the thing is off
 const uint8_t kMarkRingOn = 2;   // the circle filled with ink and the mark in paper: the thing is on
@@ -433,7 +433,7 @@ bool button_draw(int16_t slot, uint8_t background, uint8_t border, bool pressed,
                  uint8_t color = 0, uint8_t scale = 1, bool framed = true, const char* icon = nullptr,
                  uint8_t mark_side = kMarkAbove, uint8_t ring = kMarkPlain);
 
-// **El dibuix d'un botó, sobre el vidre mateix** (0.179.31): the panel of the system paints on the glass while the page
+// **The drawing of a button, on the glass itself** (0.179.31): the panel of the system paints on the glass while the page
 // under it is held, so its controls **cannot** be children of the view's tree —the composition of the page at the release
 // would erase them—, and the close button of the card was a shape drawn by hand in `panel.cpp`: a second way of drawing
 // a button in a system that has one. This is `paint_button`, the function every button of this system is drawn with, over
@@ -493,9 +493,9 @@ bool checkbox_draw(int16_t slot, uint8_t background, uint8_t border, uint8_t mar
 // `weekdays` is an array of seven short names from the app, because the names of the days are a language and a
 // language is not the kernel's.
 //
-// **`marks` és una marca per dia** (0.189.171): a `uint32_t` with bit `d-1` set for every day of the month that has
-// something in it, que és el punt que un calendari d'una agenda ha de poder posar sota el número —el control sabia dir
-// quin dia és avui i quin està triat, i no quins dies tenen coses— (docs/30, docs/45).
+// **`marks` is one mark per day** (0.189.171): a `uint32_t` with bit `d-1` set for every day of the month that has
+// something in it, which is the dot a diary's calendar has to be able to put under the number —the control could say
+// which day today is and which one is chosen, and not which days have things— (docs/30, docs/45).
 bool month_draw(int16_t slot, uint16_t year, uint8_t month, uint8_t selected, uint8_t today,
                 const char* const* weekdays, uint32_t marks, uint8_t text, uint8_t dim, uint8_t background,
                 uint8_t scale, bool focused);
@@ -514,36 +514,36 @@ const uint8_t kMaxSparkSamples = 24;
 bool sparkline_draw(int16_t slot, const uint16_t* samples, const uint16_t* top, uint8_t count, uint8_t color,
                     uint8_t background);
 
-// **I un gràfic de línia, que és el que una sèrie en el temps demana** (0.189.144): the sparkline is a shape of bars
+// **And a line chart, which is what a series over time asks for** (0.189.144): the sparkline is a shape of bars
 // and a page that says *«the battery of the last hours»* needs the numbers of the two ends of the scale and the hour
 // of the two ends of the window, which is a chart with an axis and not a strip. **The samples come from the app** —it
 // is the app that knows how many there are, what window it is showing and what the hour of each one is—, and the
 // control draws the frame, the three guides with their numbers, the line through the samples and the mark of the last
-// one. **Cent noranta-dues** (0.192.60): una finestra de mitja hora amb una mostra cada deu segons en demana cent vuitanta, i
-// quaranta-vuit només arribaven a quatre minuts a cinc segons (l'amo: *«Que les gráfiques de la pestanya Load de l'app Stats
+// one. **One hundred and ninety-two** (0.192.60): a half-hour window with a sample every ten seconds asks for one hundred and eighty, and
+// forty-eight only reached four minutes at five seconds (the owner: *«Let the charts of the Load tab of the Stats app
 // pugui cabre historial de 30 minuts enrere, ara la gráfica apenes aguanta 7 minuts»*). The twenty that are over are the air
 // the window needs at its two ends (docs/30, docs/90).
 const uint8_t kMaxChartSamples = 192;
 // `values` and `times` are two arrays of `count`: the value of each sample and the minute of the day it was taken
 // (**negative is "this board has no clock"**, and then the samples are put one after the other and the axis says so),
 // `suffix` is written after the three numbers (`"%"`), and `ink`/`background` are the tones of the drawing.
-// `low`/`high` són el **rang físic** de la sèrie (zero i cent per a una bateria, i el que l'app digui per a qualsevol
-// altra cosa): l'aire d'un punt per sobre i per sota no el pot creuar, o sigui que una bateria plena encara diu 100.
+// `low`/`high` are the **physical range** of the series (zero and one hundred for a battery, and what the app says for any
+// other thing): the air of a point above and below cannot cross it, so a full battery still says 100.
 //
-// **I tres coses que el dibuix no pot saber tot sol** (0.189.169, i és el que va demanar el port de la `Meteo`): `decimals`
+// **And three things the drawing cannot know by itself** (0.189.169, and it is what the port of the `Meteo` asked for): `decimals`
 // is how many digits its numbers have after the point —zero for a percentage, one for 22.5 °C, and the value is then the
 // number times ten to that many—, and `axis_left`/`axis_right` are the two ends of the time axis written by the app, because
-// **una hora no és una data**: the window of a day says `16 h` and the window of a quarter says `16/11`, i qui ho sap és
-// l'app que ha triat la finestra. An empty text is the chart's own (the hour of the minute it was given) (docs/30, docs/90).
+// **an hour is not a date**: the window of a day says `16 h` and the window of a quarter says `16/11`, and whoever knows it is
+// the app that has chosen the window. An empty text is the chart's own (the hour of the minute it was given) (docs/30, docs/90).
 //
-// **I `gap_minutes` és el forat** (0.189.169): six samples missed are a hole and a curve does not join its two sides —una
-// recta entre dos punts d'una sala que va estar apagada afirma una cosa que ningú ha mesurat—. Zero vol dir «no hi ha forat
-// possible» i és el que demana una sèrie que l'app ja ha aprimat, on un pas gran és la seva resolució i no un forat.
+// **And `gap_minutes` is the hole** (0.189.169): six samples missed are a hole and a curve does not join its two sides —a
+// straight line between two points of a room that was off asserts something nobody measured—. Zero means «there is no hole
+// possible» and it is what a series the app has already thinned asks for, where a big step is its resolution and not a hole.
 //
-// **I `span` és la finestra que no es mou** (0.192.50, l'amo: *«si s'omple la gráfica es va desplaçant cap a la dreta (scroll)»*):
-// zero vol dir la de sempre —la de les mostres, que s'estira fins a omplir l'amplada— i un número vol dir «aquesta finestra i prou»,
-// amb l'última mostra a la dreta i les que ja hi cabien anant-se'n per l'esquerra. És el que un monitor vol: una corba que camina
-// en lloc d'una que es torna a escalar a cada mostra (docs/30, docs/90). Les mostres més velles que la finestra no es dibuixen.
+// **And `span` is the window that does not move** (0.192.50, the owner: *«if the chart fills up it keeps moving to the right (scroll)»*):
+// zero means the usual one —the samples', which stretches until it fills the width— and a number means «this window and no more»,
+// with the last sample on the right and the ones that already fitted going out on the left. It is what a monitor wants: a curve that walks
+// instead of one that is rescaled at every sample (docs/30, docs/90). The samples older than the window are not drawn.
 bool chart_draw(int16_t slot, const int16_t* values, const int32_t* times, uint8_t count, uint8_t ink,
                 uint8_t background, uint8_t scale, const char* suffix, int32_t low, int32_t high,
                 uint8_t decimals, const char* axis_left, const char* axis_right, uint8_t gap_minutes,
@@ -607,8 +607,8 @@ uint8_t menu_hit(int16_t slot, const char* title, const MenuOption* items, uint8
 
 // ---- a picker: the card of one choice (0.189.102, docs/30, docs/90) ----
 //
-// **El desplegable d'un camp, com el `OptionPicker` del projecte del paper** (l'amo: *«els vull com l'original, un desplegable
-// que et mostr un modal amb els minuts/hores/dies i dos botons per anar endavant i endarrere»*): a card over the page with
+// **A field's drop-down, like the `OptionPicker` of the paper project** (the owner: *«I want them like the original, a drop-down
+// that shows you a modal with the minutes/hours/days and two buttons to go forward and back»*): a card over the page with
 // **the name of the field** at the top, **the values of one page** as the rows of the system, and **two keys at the foot**
 // that turn the page. It is one control and not a tree of them —the app says which words there are and which one is chosen
 // and nothing else— and its geometry is **one function** (`picker_grid`) that the paint and the finger both ask, so the key
@@ -629,13 +629,13 @@ const int32_t kPickerMaxColumns = 4;
 // page it is showing, counted on the page and not in the list** (the caller adds `page`); and the two keys of the foot.
 enum : uint8_t { kPickerNothing = 0, kPickerBack = 0xfe, kPickerForward = 0xff };
 
-// **La targeta**: paper, the frame of three rings, the title centred one size over the rows, the rows of the page —the
+// **The card**: paper, the frame of three rings, the title centred one size over the rows, the rows of the page —the
 // chosen one as a band of ink, which is how this system marks a row— and, when there is more than one page, the two keys
 // and the paginator of the system between them. `focused` draws the frame the dial's ring wears (docs/30, docs/92).
 bool picker_draw(int16_t slot, const char* title, const char* const* labels, uint16_t count, uint16_t index,
                  uint16_t page, uint8_t color, uint8_t dim, uint8_t background, uint8_t scale, bool focused);
 
-// **Què hi ha sota un punt de la targeta**: a value of the page (from 1), one of the two keys, or nothing. `title`, `count`
+// **What is under a point of the card**: a value of the page (from 1), one of the two keys, or nothing. `title`, `count`
 // and `labels` are what decide whether the card has a title band, a foot and how many columns, and `page` is what it is
 // showing. **The words are asked for because the widest of them is a fact of the geometry**: a card laid out with four
 // columns and answered as if it had one is a card whose finger picks the wrong value (docs/90).
@@ -720,11 +720,11 @@ bool slider_draw(int16_t slot, uint8_t background, uint8_t border, uint8_t track
                  uint8_t text, int16_t value, int16_t minimum, int16_t maximum, const char* suffix,
                  uint8_t scale, bool pressed, bool focused);
 
-// **On cau el número quan hi cau un dit** (0.192.34, l'amo: *«L'slider de l'app banner es un control UI? … I el més important…
-// ha de funcionar xD. Si moc l'slider no passa res de res»*). The value a finger that lands on the track of a slider asks for, in
+// **Where the number falls when a finger falls on it** (0.192.34, the owner: *«Is the banner app's slider a UI control? … And the most important thing…
+// it has to work xD. If I move the slider nothing at all happens»*). The value a finger that lands on the track of a slider asks for, in
 // the frame of the view, **with the same geometry the knob is drawn with** —the radius at each end and the column of the number—
 // and snapped to the control's `step`. Until now a slider was only moved by the dial, and a board with a glass and one key has no
-// dial: la pàgina tenia un control que ningú no podia moure. És una sola aritmètica i la pregunten el pinzell i el dit (docs/90).
+// dial: the page had a control nobody could move. It is a single arithmetic and both the brush and the finger ask it (docs/90).
 int16_t slider_value_at(int16_t slot, uint16_t x, const char* suffix, uint8_t scale, int16_t minimum, int16_t maximum,
                         int16_t step);
 
@@ -809,7 +809,7 @@ bool tabs_draw_closeable(int16_t slot, const char* const* labels, uint8_t count,
 // finger presses is a box of at least `kTabCrossHit` on a side around the painted one (docs/90).
 const uint8_t kTabCrossHit = 28;
 
-// **El terra d'una fila de pestanyes** (0.189.106): the least height a row of tabs has, which is the same floor a finger
+// **The floor of a row of tabs** (0.189.106): the least height a row of tabs has, which is the same floor a finger
 // gets everywhere else in this system —the rows of a menu, the cells of a grid—. A strip taller than one row is spread over
 // as many rows as fit, three rows of 540 px holding nine tabs (docs/30, docs/90).
 const int32_t kTabRowFloor = 52;
@@ -817,7 +817,7 @@ uint8_t tabs_close_at(int16_t slot, uint8_t count, uint16_t x, uint16_t y);
 // **Which tab is at this point**, 1 to `count` or 0: the word half of the same arithmetic, so a finger that is not on
 // a cross still chooses the tab it landed on (0.161.0, docs/30).
 uint8_t tabs_tab_at(int16_t slot, uint8_t count, uint16_t x, uint16_t y);
-// **En quantes files i columnes les pestanyes d'una tira cauen** (0.189.106): the grid the paint uses, told to whoever has to
+// **In how many rows and columns the tabs of a strip fall** (0.189.106): the grid the paint uses, told to whoever has to
 // put a stop or a finger's box on a cell —the walk of the dial and the touch of this system ask it instead of working out
 // their own columns— (docs/30, docs/90).
 bool tabs_grid(int16_t slot, uint8_t count, uint8_t* rows, uint8_t* columns);
@@ -861,8 +861,8 @@ bool list_draw(int16_t slot, uint8_t count, uint8_t rows, uint8_t page, uint8_t 
 // cross of a command, drawn in `clear_color`. **It takes its room from the text** —a line of the face and its air— so a long
 // text is cut where the button begins and never runs under the cross. **While the box is being written into the cross is not
 // there**: the focus of a box is its edit mode, an editing box is a box whose words are being changed and the button that
-// empties it is a command of the other state of the control (the owner, *«no es pot pitjar quan està en mode edició, així que
-// millor ocultar-lo en aquest mode»*), so the caller passes `clear` false and the box paints no cross at all. **And hiding ink
+// empties it is a command of the control's other state (the owner, *«it cannot be pressed when it is in edit mode, so
+// better to hide it in this mode»*), so the caller passes `clear` false and the box paints no cross at all. **And hiding ink
 // on this panel is erasing it**: the quick pass paints and does not clean —it leaves the cross at five sixteenths, a command a
 // person sees and cannot press— so the one frame that takes the cross away asks for the pass that cleans and the frames after
 // it are quick again (`Canvas::cross_on_the_glass`, measured on the emulator, docs/30, docs/50).
@@ -870,7 +870,7 @@ bool textbox_draw(int16_t slot, const char* text, uint16_t cursor, bool caret, b
                   uint8_t background, uint8_t border, uint8_t scale, bool clear = false,
                   uint8_t clear_color = 0);
 
-// **El quadre del botó que buida la caixa** (0.184.0), in the control's own pixels: the paint draws the cross in it and the
+// **The box of the button that empties the box** (0.184.0), in the control's own pixels: the paint draws the cross in it and the
 // finger asks the same function whether it landed there, so the two can never disagree (docs/30, docs/90). False when the
 // box is too small to hold it, which is a box with no button at all.
 bool textbox_clear_box(int16_t slot, uint8_t scale, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h);
@@ -1010,7 +1010,7 @@ struct GridItem {
 // **`cells_of_the_kernel` false is a grid whose cells are controls the app built** (0.105.0): this control paints the
 // paper of its page and the footer that says which page it is, and the cells paint themselves (docs/30, docs/90).
 //
-// **I una graella mesura les seves cel·les** (0.200.67): the height of a cell is not one number for the whole control any
+// **And a grid measures its cells** (0.200.67): the height of a cell is not one number for the whole control any
 // more. The cells the app built say theirs at `ui.grid_entry` (`Canvas::fit_h`, the height the app asked for and the one
 // it wants back) and the kernel's own cells take the lines their name needs, with `lines` as the ceiling and **zero for
 // the whole text**. A row is as tall as its tallest cell, and the pages are counted with the rows that really fit, which
@@ -1073,7 +1073,7 @@ bool keyboard_visible();
 uint16_t keyboard_height();
 // The finger, in the view's coordinates. True when the keyboard took it and the page must not see it.
 bool keyboard_touch(uint16_t x, uint16_t y, bool down);
-// **I el dial no hi és** (0.179.46): the band is a picture a finger presses, and the keys of the board walk the controls of
+// **And the dial is not there** (0.179.46): the band is a picture a finger presses, and the keys of the board walk the controls of
 // the page —a box a person has entered takes them as the caret— (docs/30, docs/90).
 // **Whether the band owes a picture and the app is not going to present it** (0.179.36): the case and the alphabet are
 // a band painted again and nothing else on the page changes, so an app that only waits would leave a `MAY` lying in the
@@ -1088,41 +1088,41 @@ const char* keyboard_at(uint8_t index);
 const char* keyboard_current();
 bool keyboard_select(const char* id);
 
-// **El teclat del cable** (0.189.21): el tercer teclat, `serial`, no dibuixa cap banda i el que fa quan una caixa que pren
-// tecles pren el focus és **reclamar el port sèrie** —el sistema deixa d'escriure-hi i el que una persona tecleja va a la
-// caixa—; quan la caixa el deixa anar, el port torna al sistema (docs/30, docs/50). `keyboard_is_the_wire` is the question
+// **The cable keyboard** (0.189.21): the third keyboard, `serial`, draws no band and what it does when a box that takes
+// keys takes the focus is **claim the serial port** —the system stops writing to it and what a person types goes to the
+// box—; when the box lets it go, the port goes back to the system (docs/30, docs/50). `keyboard_is_the_wire` is the question
 // the shell's feed asks, and `keyboard_type_the_wire` is the one that turns the bytes of the port into keys of the box with
 // the focus, through the same door the band uses (docs/90).
 bool keyboard_is_the_wire();
 bool keyboard_type_the_wire(const char* data, size_t len);
 
-// **LES OPCIONS DEL TECLAT** (1.1.69): a keyboard is not one thing with a fixed behaviour —the hand band can write a letter or
-// learn the one a person draws, and the two are the same band— o sigui que el que un teclat pot canviar es pregunta ací i es
-// canvia des de la seua pròpia porta de `Settings`, que és una i la mateixa per a tots (l'amo: *«el mode learning es podria
-// enmascarar en una opció genèrica de tots els teclats, mode "Settings"»*, docs/30, docs/93).
+// **THE OPTIONS OF THE KEYBOARD** (1.1.69): a keyboard is not one thing with a fixed behaviour —the hand band can write a letter or
+// learn the one a person draws, and the two are the same band— so what a keyboard can change is asked here and is
+// changed from its own `Settings` door, which is one and the same for all of them (the owner: *«the learning mode could be
+// masked as a generic option for all keyboards, "Settings" mode»*, docs/30, docs/93).
 //
-// **`Learning` vol dir que el que es dibuixa no s'escriu**: the drawing goes to the model of the letters or to the one of the
-// symbols with the label the app has put in `keyboard_teach`, i el que la persona veu és la quadrícula que el nucli ha llegit
-// i no el seu traç. Una app d'entrenament l'encén i una de cada dia el deixa apagat (docs/30, docs/90).
+// **`Learning` means that what is drawn is not written**: the drawing goes to the model of the letters or to the one of the
+// symbols with the label the app has put in `keyboard_teach`, and what the person sees is the grid the kernel has read
+// and not their stroke. A training app turns it on and an everyday one leaves it off (docs/30, docs/90).
 bool keyboard_learning();
 void keyboard_set_learning(bool on);
 // The letter a training page is teaching, or `0` for "ask me with the strip of candidates" —which is what the band does today.
 void keyboard_teach(char text);
-// **`write`** (1.1.74): una pàgina que vol jutjar el que la banda ha llegit diu que no s'escriga, o sigui que el glif es reconeix
-// i el resultat es queda a `keyboard_last_ink` —el `seq` diu que n'hi ha un de nou— en lloc d'anar a la caixa (docs/30).
+// **`write`** (1.1.74): a page that wants to judge what the band has read says not to write, so the glyph is recognised
+// and the result stays in `keyboard_last_ink` —the `seq` says there is a new one— instead of going to the box (docs/30).
 void keyboard_set_write(bool on);
 
-// **El que la banda ha llegit de l'últim dibuix**, per a una pàgina que vulga guardar-lo o ensenyar-lo: `ink::Reading` porta els
-// traços, els punts, el temps del dit, la lletra que n'ha eixit amb la seua distància i la quadrícula de dotze cel·la a cel·la
+// **What the band has read from the last drawing**, for a page that wants to keep it or show it: `ink::Reading` carries the
+// strokes, the points, the finger's timing, the letter that has come out with its distance and the twelve grid cell by cell
 // (docs/30, docs/70).
 bool keyboard_last_ink(ink::Reading& out);
 
-// **Descartar el dibuix** (1.1.75): the box of the ink is emptied, the line of the band says nothing and the reading that a
-// page was waiting for is not delivered, per a una persona que ha vist que el traç no era la lletra que volia (docs/30).
+// **Discarding the drawing** (1.1.75): the box of the ink is emptied, the line of the band says nothing and the reading that a
+// page was waiting for is not delivered, for a person who has seen that the stroke was not the letter they wanted (docs/30).
 void keyboard_clear_ink();
 
-// **Una pàgina que viu amb la banda** (1.1.75): `keyboard_set_kept(true)` diu que la banda és el lloc on es treballa, i un dit
-// sobre un botó de la pàgina no la tanca ni oblida la caixa; `keyboard_hide()` la baixa igualment quan la pàgina se'n va
+// **A page that lives with the band** (1.1.75): `keyboard_set_kept(true)` says the band is the place where one works, and a finger
+// on a button of the page does not close it or forget the box; `keyboard_hide()` lowers it all the same when the page leaves
 // (docs/30).
 bool keyboard_kept();
 void keyboard_set_kept(bool on);
@@ -1204,8 +1204,8 @@ bool present();
 // to look the same, or when it is about to leave a page behind (docs/30).
 bool present_all(hal::UpdateMode mode);
 
-// **Les caixes de la pàgina, i el deute de la pàgina encara per pagar** (0.189.38, l'amo: *«Fes que al arrencar l'app no
-// refresqui la seva vista … així es queda l'splash amb la barra de progrés que creix mentre l'app carrega»*): the system put
+// **The page's boxes, and the page's debt still to pay** (0.189.38, the owner: *«Make it so that when the app starts it does not
+// refresh its view … so the splash stays with the progress bar that grows while the app loads»*): the system put
 // a picture on the glass —the splash an app names in its manifest— and it owes the whole page, and that debt is what takes
 // the picture away. This present is the one an app asks for **while it is starting**: what it has drawn since goes up
 // **over the picture, in its own box**, and the debt stays for the present that will come after, which is the page of the
@@ -1283,14 +1283,14 @@ bool is_full_screen();
 bool poll_full_screen();
 // **The view of every app again**, said to nobody: the app that took the whole glass is gone (0.136.0).
 void give_back_the_glass();
-// **El vidre sencer és de l'app que el va demanar i marxa amb ella** (0.192.30): asked once per turn, right beside the three
+// **The whole glass belongs to the app that asked for it and leaves with it** (0.192.30): asked once per turn, right beside the three
 // taps —`poll_full_screen`—, and it puts the bar back when the page in front is not the one that took the glass. It also retries
-// a `make_view(false)` that said no for want of memory, perquè una placa sense barra no té cap camí cap a ella (docs/30, docs/50).
+// a `make_view(false)` that said no for want of memory, because a board with no bar has no path to it at all (docs/30, docs/50).
 bool give_back_a_stray_glass();
 
-// ---- la pantalla bloquejada, que és d'un administrador (0.189.99) ----
+// ---- the locked screen, which belongs to an administrator (0.189.99) ----
 //
-// **Una app d'administrador pot treure la barra del sistema i deixar-la fora** (0.189.99): it is the same whole glass as
+// **An administrator app can take the system bar out and leave it outside** (0.189.99): it is the same whole glass as
 // `full_screen(true)` —the strip goes away, the view is the panel and the app is told with `on_resize`— with one difference
 // that is the whole of it: **there is no way back but this call**. The three taps that give the glass back to any other app
 // are the system's way out of a page that covers everything, and a lock screen that a person can open with three taps
@@ -1300,9 +1300,9 @@ bool give_back_a_stray_glass();
 bool lock_the_screen(bool on);
 bool screen_locked();
 
-// ---- els tres tocs de tancar, que una app pot demanar per a ella (0.189.101) ----
+// ---- the three closing taps, which an app can ask for itself (0.189.101) ----
 //
-// **Tres tocs al vidre tanquen l'app del davant** (0.167.0): the gesture means «leave this page» in every app and the system
+// **Three taps on the glass close the app in front** (0.167.0): the gesture means «leave this page» in every app and the system
 // takes it out of the queue before the app reads it, so a page that counts taps —a lock screen, a game with its own way
 // in— never sees one. An app of an administrator can ask for them: `set_three_taps_close(false)` leaves the gesture in the
 // queue, which is the app's from then on, **and the glass is then the app's responsibility** (the three presses of the key
@@ -1311,12 +1311,12 @@ bool screen_locked();
 bool three_taps_close();
 bool set_three_taps_close(bool on);
 
-// ---- el pessic de tancar, que una app pot demanar per a ella (1.1.28) ----
+// ---- the closing pinch, which an app may ask for itself (1.1.28) ----
 //
-// **Un pessic de gran a petit és del sistema i vol dir «tanca»** (0.163.0): the gesture is taken out of the queue before the app
-// reads it, o sigui que **una pàgina que fa zoom amb el pessic no el rep mai**: el mapa es tancava en comptes d'allunyar-se
-// (l'amo: *«pots afegir dos gestos al mapa? pinch in i out, per fer zoom in zoom out»*). Amb `set_pinch_close(false)` el gest
-// queda a la cua i el rep la pàgina, i **l'estat és del vidre i no de l'app**: una app que s'acaba el torna (docs/30, docs/50).
+// **A big-to-small pinch is the system's and means «close»** (0.163.0): the gesture is taken out of the queue before the app
+// reads it, so **a page that zooms with the pinch never receives it**: the map was closing instead of zooming out
+// (the owner: *«can you add two gestures to the map? pinch in and out, to zoom in and zoom out»*). With `set_pinch_close(false)` the gesture
+// stays in the queue and the page receives it, and **the state is the glass's and not the app's**: an app that ends gives it back (docs/30, docs/50).
 bool pinch_closes();
 bool set_pinch_close(bool on);
 

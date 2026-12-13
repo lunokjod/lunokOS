@@ -1,13 +1,13 @@
-// **La càmera de la placa: un sensor que fa fotos i els seus comandaments** (1.1.0).
+// **The camera of the board: a sensor that takes photos and its knobs** (1.1.0).
 //
-// Un sensor DVP no és un sensor de dues xifres: és un aparell amb una **cua de fotogrames a la PSRAM**, una vintena de
-// comandaments (`quality`, `hmirror`, `aec`…) i un sol camí de dades que no es pot compartir. Per això la interfície té tres
-// coses i prou: **com s'obre** (`CameraSetup`), **com es demana un fotograma** (`camera_frame` + `camera_release`, amb el
-// buffer vàlid entremig i sense cap còpia) i **quins comandaments té** (`CameraKnob`, una llista única que fan servir l'API de
-// Lua i els endpoints del servei web, o sigui que no n'hi ha dues d'iguals).
+// A DVP sensor is not a sensor of two numbers: it is a device with a **frame queue in PSRAM**, a score of
+// knobs (`quality`, `hmirror`, `aec`…) and a single data path that cannot be shared. That is why the interface has three
+// things and that is it: **how it opens** (`CameraSetup`), **how a frame is asked for** (`camera_frame` + `camera_release`, with the
+// valid buffer in between and without any copy) and **which knobs it has** (`CameraKnob`, a single list used by the
+// Lua API and the web service endpoints, that is, no two of them are the same).
 //
-// **No hi ha res de la política aquí**: qui encén la càmera, quan s'adorm per no buidar la cel·la i qui pot demanar una foto
-// és del nucli i de l'app (docs/30, docs/47, docs/50).
+// **There is nothing of the policy here**: who turns the camera on, when it sleeps so as not to drain the cell and who may ask for a photo
+// is of the kernel and of the app (docs/30, docs/47, docs/50).
 #ifndef LUNOK_HAL_CAMERA_H
 #define LUNOK_HAL_CAMERA_H
 
@@ -16,8 +16,8 @@
 
 namespace hal {
 
-// **La mida de la foto, pel seu nom**: les mateixes paraules al camí de la URL (`?size=vga`) i a `camera.begin`, i en l'ordre
-// del driver perquè el número que viatja sigui el seu (`FRAMESIZE_*`).
+// **The size of the photo, by its name**: the same words in the URL path (`?size=vga`) and in `camera.begin`, and in the order
+// of the driver so that the number that travels is its own (`FRAMESIZE_*`).
 enum class CameraSize : uint8_t { kQQVGA = 0, kQVGA, kVGA, kSVGA, kXGA, kUXGA };
 
 const char* camera_size_name(CameraSize size);
@@ -25,10 +25,10 @@ bool camera_size_from_name(const char* name, CameraSize& out);
 uint16_t camera_size_width(CameraSize size);
 uint16_t camera_size_height(CameraSize size);
 
-// **Els comandaments del sensor, amb el nom que tenen al full del fabricant** (OV3660/OV2640: `sensor_t` del driver). La
-// llista és la de debò i no una tria: el que hi ha aquí és el que `/control/` escriu i `camera.set` toca (docs/47).
+// **The knobs of the sensor, with the name they have in the manufacturer's sheet** (OV3660/OV2640: `sensor_t` of the driver). The
+// list is the real one and not a selection: what is here is what `/control/` writes and `camera.set` touches (docs/47).
 enum class CameraKnob : uint8_t {
-  kQuality = 0,  // 0–63, més baix és més bo
+  kQuality = 0,  // 0–63, lower is better
   kBrightness,
   kContrast,
   kSaturation,
@@ -56,21 +56,21 @@ enum class CameraKnob : uint8_t {
 };
 
 const char* camera_knob_name(CameraKnob knob);
-// Quants comandaments hi ha, que és el que recorre `/control/` per tornar-los tots (docs/47).
+// How many knobs there are, which is what `/control/` walks to return them all (docs/47).
 uint32_t camera_knob_count();
 bool camera_knob_from_name(const char* name, CameraKnob& out);
-// El rang que el driver accepta, dit pel driver i no endevinat per qui pregunta.
+// The range the driver accepts, said by the driver and not guessed by whoever asks.
 void camera_knob_range(CameraKnob knob, int32_t& low, int32_t& high);
 
 struct CameraSetup {
   CameraSize size = CameraSize::kSVGA;
-  uint8_t quality = 12;  // 0–63 del driver: més baix, més bo i més gran
-  uint8_t buffers = 2;   // un o dos fotogrames a la PSRAM
-  bool latest = true;    // agafa el fotograma més nou i no el primer de la cua
+  uint8_t quality = 12;  // 0–63 of the driver: lower, better and bigger
+  uint8_t buffers = 2;   // one or two frames in PSRAM
+  bool latest = true;    // take the newest frame and not the first of the queue
 };
 
-// **Un fotograma cedit i no copiat**: `data` és del driver i només val fins a `camera_release`, o sigui que qui l'envia el
-// fa sortir a trossos i el torna de seguida (docs/47, docs/75).
+// **A frame lent and not copied**: `data` is of the driver and is only valid until `camera_release`, that is, whoever sends it
+// makes it go out in pieces and gives it back at once (docs/47, docs/75).
 struct CameraFrame {
   const uint8_t* data = nullptr;
   uint32_t len = 0;
@@ -81,29 +81,29 @@ struct CameraFrame {
 class ICamera {
  public:
   virtual ~ICamera() {}
-  // Si aquesta placa té el sensor i el driver. Una placa que diu que no no rep cap crida.
+  // If this board has the sensor and the driver. A board that says no receives no call.
   virtual bool camera_present() const = 0;
-  // El model del sensor en paraules ("OV3660"), o "" quan no n'hi ha.
+  // The model of the sensor in words ("OV3660"), or "" when there is none.
   virtual const char* camera_sensor() = 0;
-  // Encendre el sensor amb aquesta configuració. És idempotent: el que ja hi és no es torna a obrir.
+  // Turn the sensor on with this configuration. It is idempotent: what is already there is not opened again.
   virtual bool camera_begin(const CameraSetup& setup) = 0;
   virtual bool camera_ready() const = 0;
-  // **Per què no s'ha obert, en una línia i per llegir-la** (1.1.5, docs/47): el codi del driver i, si el bus s'ha pogut
-  // preguntar, qui hi ha contestat. Una placa que diu «no s'ha obert» i no diu res més obliga a endevinar entre el sensor, el
-  // cable, el rellotge i la memòria. Buit quan no hi ha hagut cap fallada.
+  // **Why it has not opened, in one line and to be read** (1.1.5, docs/47): the code of the driver and, if the bus could be
+  // asked, who has answered there. A board that says "it has not opened" and says nothing else forces guessing between the sensor, the
+  // cable, the clock and the memory. Empty when there has been no failure.
   virtual const char* camera_why() const { return ""; }
-  // Un fotograma en JPEG. False quan no n'hi ha (el sensor no respon, o n'hi ha un de cedit i no tornat).
+  // A frame in JPEG. False when there is none (the sensor does not answer, or one is lent and not returned).
   virtual bool camera_frame(CameraFrame& out, uint32_t timeout_ms) = 0;
-  // Tornar el fotograma al driver. Qui demana ha de cridar-ho **sempre**, també quan l'enviament ha fallat.
+  // Give the frame back to the driver. Whoever asks has to call it **always**, also when the sending has failed.
   virtual void camera_release() = 0;
   virtual bool camera_set(CameraKnob knob, int32_t value) = 0;
   virtual bool camera_get(CameraKnob knob, int32_t& value) = 0;
-  // Tots els comandaments al seu valor de sempre.
+  // All the knobs at their usual value.
   virtual bool camera_reset() = 0;
-  // El llum de la placa, que en aquesta banda és el flaix de la càmera (docs/50).
+  // The light of the board, which in this band is the flash of the camera (docs/50).
   virtual bool camera_flash(bool on) = 0;
-  // **Adormir el sensor quan no el vol ningú**: la cel·la de la TimerCamera és de 270 mAh i la càmera és l'única cosa que la
-  // fa baixar (docs/50, docs/75).
+  // **Put the sensor to sleep when nobody wants it**: the cell of the TimerCamera is 270 mAh and the camera is the only thing that
+  // makes it go down (docs/50, docs/75).
   virtual void camera_sleep() = 0;
 };
 

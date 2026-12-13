@@ -1,7 +1,7 @@
 // Board: the M5 ATOM family (ESP32-PICO-D4, 4 MB flash, 320 KB RAM, no PSRAM, no
 // screen): the Lite and the Matrix, which differ in the number of lights and in
 // nothing this file decides. The identity header says which one is being built
-// (docs/50). See docs/50-hal-i-plaques.md for the sheet and for what is
+// (docs/50). See docs/50-hal-and-boards.md for the sheet and for what is
 // deliberately absent.
 //
 // What belongs to the chip is not written here: the filesystem, the key-value store, the
@@ -155,9 +155,9 @@ class AtomPlatform : public IPlatform {
   const char* family() const override { return board::family(); }
   bool emulator() const override { return board::emulator(); }
 
-  // **Per què s'ha reiniciat el xip** (0.190.68, l'amo: *«recorda que l'esp32 te estats al arrencar, així el firmware sabrà si ha
-  // despertat normal o d'un deep sleep»*): ho respon el maquinari i no una marca desada, que és el que fa que una arrencada es
-  // pugui dir encara que la NVS s'hagi perdut (docs/50, docs/60).
+  // **Why the chip has restarted** (0.190.68, the owner: *«remember that the esp32 has states at start, so the firmware will know if it has
+  // woken normally or from a deep sleep»*): it is the hardware that answers it and not a saved mark, which is what makes a start
+  // sayable even if the NVS has been lost (docs/50, docs/60).
   ResetCause reset_cause() const override { return esp32_reset_cause(); }
 
   // Built on first use, never in the constructor: mounting LittleFS before
@@ -191,11 +191,11 @@ class AtomPlatform : public IPlatform {
   }
   IKeyValue* nvs() override { return esp32_nvs(); }
   INet* net() override { return esp32_net(); }
-  // **I la ràdio que no és una xarxa** (0.190.179): the Bluetooth keyboard, which is an object that says it cannot on a
+  // **And the radio that is not a network** (0.190.179): the Bluetooth keyboard, which is an object that says it cannot on a
   // band whose build has no radio in it (docs/50).
   IBluetooth* bluetooth() override { return esp32_bluetooth(); }
-  // **I el so per ràdio, quan aquest build en porta** (0.200.75): el mateix xip es compila amb dues ràdios i aquesta funció és la que
-  // ho diu —`nullptr` a la banda de NimBLE, perquè allà no hi ha cap font de so, i l'objecte de debò a la de Bluedroid— (docs/50, docs/80).
+  // **And the sound by radio, when this build carries it** (0.200.75): the same chip is compiled with two radios and this function is the one
+  // that says so —`nullptr` on the NimBLE band, because there is no sound source there, and the real object on the Bluedroid one— (docs/50, docs/80).
   IA2dp* a2dp() override { return esp32_a2dp(); }
   IPower* power() override { return &power_; }
   ISurface* display() override { return nullptr; }
@@ -213,9 +213,9 @@ class AtomPlatform : public IPlatform {
   Ws2812Strip<kLedPin, board::led_count(), board::led_max()> led_;
   GpioKeys input_{kKeys, sizeof(kKeys) / sizeof(kKeys[0])};
   AtomImu imu_;
-  // **L'anunci d'aquesta placa a la xarxa** (1.1.9, l'amo: *«MDNS PER TOTES LES PLAQUES QUE TINGUIN WIFI»*): la classe és la
-  // mateixa a totes les bandes d'ESP32 i el que decideix si hi és és `LUNOK_MDNS` i el capçol del component; una placa que no el
-  // declari rep `nullptr` i el nucli no ofereix la taula `mdns` a cap app (docs/30, docs/47, docs/50).
+  // **The announcement of this board on the network** (1.1.9, the owner: *«MDNS FOR ALL THE BOARDS THAT HAVE WIFI»*): the class is the
+  // same on all the bands of the ESP32 and what decides whether it is there is `LUNOK_MDNS` and the header of the component; a board that does not
+  // declare it receives `nullptr` and the kernel does not offer the `mdns` table to any app (docs/30, docs/47, docs/50).
   IMdns* mdns() override { return esp32_mdns(); }
 };
 

@@ -34,7 +34,7 @@ enum class FsError : uint8_t {
   kNoSpc,       // the room this app has is not enough
   kTooBig,      // a path or a name that does not fit
   kNoHandles,   // every file this system can have open at once is taken
-  // **El disc ha dit que no** (0.190.24): the backend knows how and failed —a card that refuses the open, a sector that
+  // **The disk said no** (0.190.24): the backend knows how and failed —a card that refuses the open, a sector that
   // does not take the bytes, a folder that cannot be made—, which is not the same as a backend that does not know how
   // and is the difference an app (and the person reading its line) needs (docs/30, docs/70).
   kIo,
@@ -59,7 +59,7 @@ struct FileOps {
   int64_t (*size)(const char* path, FsError& err);
   // True when the path is a directory.
   bool (*is_dir)(const char* path, FsError& err);
-  // **L'hora del fitxer** (0.199.0): seconds since the epoch as the backend keeps them —the modification time
+  // **The time of the file** (0.199.0): seconds since the epoch as the backend keeps them —the modification time
   // littlefs saves and the card's own—, or 0 when it does not know. It is what lets an app ask the age of a file
   // it downloaded instead of writing a mark of its own beside it (docs/30, docs/70).
   int64_t (*mtime)(const char* path, FsError& err);
@@ -70,11 +70,11 @@ struct FileOps {
   int64_t (*write_atomic)(const char* path, const char* data, size_t len, FsError& err);
   bool (*mkdir)(const char* path, FsError& err);
   bool (*remove)(const char* path, FsError& err);
-  // **Què hi ha dins d'una carpeta, sense tocar-la** (1.0.12, `fs.measure`): the walk an `rm -r` makes with the removal
+  // **What is inside a folder, without touching it** (1.0.12, `fs.measure`): the walk an `rm -r` makes with the removal
   // taken out —how many files, how many folders and how many bytes—, so a page that is about to say what a delete takes
   // says a number and not "everything inside" (docs/30, docs/70).
   bool (*measure)(const char* path, uint32_t& files, uint32_t& folders, uint64_t& bytes, FsError& err);
-  // **Una carpeta i tot el que té a dins, enlaire** (1.0.12, `fs.remove_all`): the recursion the prompt's `rm -r` and the
+  // **A folder and everything inside it, gone** (1.0.12, `fs.remove_all`): the recursion the prompt's `rm -r` and the
   // uninstall already had in the kernel, said to an app, answering what went. `fs.remove` is still the door of one file
   // and of a folder that is empty (docs/30, docs/70).
   bool (*remove_all)(const char* path, uint32_t& files, uint32_t& folders, uint64_t& bytes, FsError& err);
@@ -102,18 +102,18 @@ struct FileOps {
   // say it, and that is not the same as there being none (docs/70).
   bool (*space)(const char* path, uint64_t& total, uint64_t& free_bytes, FsError& err);
 
-  // **La cara d'un fitxer, feta pel sistema** (0.192.38, l'amo: *«no han de ser les apps qui facin els thumbnails, sinó el
-  // sistema»*): the thumbnail of a picture, written beside it as `.<name>.cache.ics` if it is not there yet, answered as the
+  // **The face of a file, made by the system** (0.192.38, the owner: *«apps must not be the ones that make the thumbnails, the
+  // system must»*): the thumbnail of a picture, written beside it as `.<name>.cache.ics` if it is not there yet, answered as the
   // path of that cache —or of the picture itself when it is already as small as a face—. The kernel scales, encodes and
   // writes it; the app only says which file it is drawing (docs/30, docs/46).
   bool (*thumbnail)(const char* path, int32_t max, char* out, size_t cap, const char*& why);
 
-  // **Una foto convertida al format del vidre, al lloc que l'app diu** (1.0.10, `fs.pack`): the app names a picture and a path and the
+  // **A picture converted to the glass's format, where the app says** (1.0.10, `fs.pack`): the app names a picture and a path and the
   // system decodes it, fits it into a box of `side` pixels a side and writes it as the packing the glass takes. It is the step a page
   // cannot do itself and it is not a thumbnail: the packed picture goes where it is told, whatever size it already has (docs/30,
   // docs/46, docs/70).
-  // **`gamma` és el to de la conversió** (1.0.12): 1,0 és el gris tal com és i més gran enfosqueix els tons mitjans, que és el que
-  // un mapa de color pàl·lid necessita en un vidre de setze nivells (docs/30, docs/46).
+  // **`gamma` is the tone of the conversion** (1.0.12): 1,0 is the grey as it is and bigger darkens the middle tones, which is what
+  // a pale colour map needs on a glass of sixteen levels (docs/30, docs/46).
   bool (*pack)(const char* path, const char* to, int32_t side, float gamma, const char*& why);
 
   // Where the settings go: the unit behind /cfg, which is "sd" or "littlefs". An app
@@ -144,7 +144,7 @@ void set_file_ops(const FileOps& ops);
 struct AppInfo {
   char id[40];
   char title[48];
-  // **La versió del manifest** (0.189.22): the number the app says it is, which is what a launcher needs to know that the cell
+  // **The version of the manifest** (0.189.22): the number the app says it is, which is what a launcher needs to know that the cell
   // it has cached —its title and its picture— is of an older app and has to be read again (docs/30, docs/40).
   char version[16];
   // **The picture, ready for `canvas:image`**: the path the disk answers for the icon of the app
@@ -152,21 +152,21 @@ struct AppInfo {
   char icon[96];
   bool launcher;    // the app says `"launcher": true`: a launcher's grid does not list it
   bool on_card;     // which half of the door answered
-  // **Si aquesta placa el pot córrer** (1.0.0, i amb el maquinari des de la 1.0.5): the app names this board, this build makes
-  // every table it asks for and the board has the hardware it wants. **`why` és la frase quan no**: vuida quan sí (docs/40).
+  // **Whether this board can run it** (1.0.0, and with the hardware since 1.0.5): the app names this board, this build makes
+  // every table it asks for and the board has the hardware it wants. **`why` is the sentence when not**: empty when yes (docs/40).
   bool works_here;
   char why[96];
-  // **El que la fitxa demana** (1.0.5): les tres llistes tal com el manifest les escriu, amb les comes entremig, perquè una pàgina
-  // que les vol dir no hagi de tornar a llegir el manifest —i no pugui dir una cosa que el sistema no ha dit— (docs/30, docs/40).
+  // **What the file asks for** (1.0.5): the three lists as the manifest writes them, with the commas in between, so that a page
+  // that wants to tell them does not have to read the manifest again —and cannot say something the system has not said— (docs/30, docs/40).
   char boards[96];
   char needs[96];
-  // **El que l'app aprofita si hi és** (1.0.10): the hardware it declares as `optional`, which is not a reason to refuse it anywhere and
+  // **What the app uses if it is there** (1.0.10): the hardware it declares as `optional`, which is not a reason to refuse it anywhere and
   // is the sentence that tells a person the page works either way (docs/30, docs/40).
   char optional[96];
   char permissions[192];
-  // **I la resta del manifest que una pàgina de detall ensenya** (1.0.5): the author, the entry file and the sentence were read from
+  // **And the rest of the manifest that a detail page shows** (1.0.5): the author, the entry file and the sentence were read from
   // the file by the App info page with a parser of its own —a second reader of the same file, which is exactly what this door exists to
-  // avoid—, o sigui que ara viatgen amb la resposta i la pàgina no obre cap manifest (docs/30, docs/40).
+  // avoid—, so now they travel with the answer and the page opens no manifest (docs/30, docs/40).
   char author[32];
   char entry[48];
   char description[160];
@@ -191,13 +191,13 @@ struct AppsOps {
   // the one that goes wrong (docs/30, docs/40, docs/45).
   bool (*opener)(const char* name, char* id, size_t id_cap, char* flags, size_t flags_cap, char* why,
                  size_t why_cap);
-  // **Si un manifest que no és al disc corre aquí** (1.0.5): Moonlight baixa el manifest d'una app del dipòsit abans d'instal·lar-la,
-  // i la pregunta que ha de fer és la mateixa que el nucli es fa per una app del disc, amb la mateixa resposta i les mateixes
-  // paraules. False només quan el text no és un manifest que aquest sistema llegeixi (docs/40, docs/41).
+  // **Whether a manifest that is not on the disk runs here** (1.0.5): Moonlight downloads the manifest of an app from the repository before installing it,
+  // and the question it has to ask is the same one the kernel asks for an app on the disk, with the same answer and the same
+  // words. False only when the text is not a manifest that this system reads (docs/40, docs/41).
   bool (*judge)(const char* text, size_t len, const char* id, bool& runs, char* why, size_t why_cap);
   // **I el veredicte d'una fila de l'index** (1.0.6): the three lists as the index of the repository writes them —the boards, the
   // hardware and the tables, with the commas of a manifest—, so that the shop can say which of forty apps run here with one download
-  // and without forty manifests. La resposta és la del sistema i no la de la botiga (docs/40, docs/41).
+  // and without forty manifests. The answer is the system's and not the shop's (docs/40, docs/41).
   bool (*judge_fields)(const char* boards, const char* needs, const char* permissions, bool& runs, char* why,
                        size_t why_cap);
 };
@@ -212,7 +212,7 @@ void set_apps_ops(const AppsOps& ops);
 struct SessionOps {
   bool (*acquire)(const char* key, size_t bytes, size_t& got);
   bool (*release)(const char* key);
-  // **La sessió també es pot llençar des de l'app** (0.189.16): `sys.session_destroy(key)` takes the block of that key out
+  // **The session can also be discarded from the app** (0.189.16): `sys.session_destroy(key)` takes the block of that key out
   // of the memory **and** its file out of `/session/<id>/<key>`, which is what `release` (keeps the file) and `clear`
   // (zeroes the bytes and the next run reads the file back anyway) do not do. The three numbers come back to the app so a
   // page can say what it threw away, and the id of the running app is the kernel's to know (docs/30, docs/75).
@@ -221,7 +221,7 @@ struct SessionOps {
   // not fit, and an object of the app that still points at one has to be refused instead of writing into freed memory
   // (docs/75).
   uint32_t (*generation)();
-  // **Els bytes d'un bloc, per offset** (0.190.174): a session of 32 KB or more can live in the memory behind the chip's
+  // **The bytes of a block, by offset** (0.190.174): a session of 32 KB or more can live in the memory behind the chip's
   // bank switcher, where there is no pointer to hold —only a window is mapped at a time—, so the interpreter asks for the
   // piece it needs instead of reading through `bytes`. `block:read`, `block:write` and `block:clear` go through these three
   // and a system without them (no kernel behind) says `E_UNSUPPORTED` (docs/30, docs/50, docs/75).
@@ -232,7 +232,7 @@ struct SessionOps {
 
 void set_session_ops(const SessionOps& ops);
 
-// **El port sèrie, cedit a una app** (0.189.20): the wire of a board is the way in —the prompt, the log— and a channel an
+// **The serial port, lent to an app** (0.189.20): the wire of a board is the way in —the prompt, the log— and a channel an
 // app may need whole, and these three calls are the switch: `serial.claim()` takes it (the id of the running app is the
 // kernel's to put), `serial.release()` gives it back, and `serial.claimed()` says who has it so a page can draw the truth.
 // While it is ceded **the system writes nothing to it**: no prompt, no log echo, no table of `stats`; the app's own words
@@ -246,7 +246,7 @@ struct SerialOps {
 
 void set_serial_ops(const SerialOps& ops);
 
-// **La porta d'un secret** (0.190.258): four calls and not one more, because a file of passwords needs exactly four things
+// **The door of a secret** (0.190.258): four calls and not one more, because a file of passwords needs exactly four things
 // —entropy, a key, a seal and an open— and everything else (the format of the file, the screens, what is written around the
 // block) is the app's. It is `paperos.crypto` of the old project with the same four names, and the block it makes is the
 // same bytes, so a vault of the Paper opens here (docs/30, docs/45).
@@ -274,7 +274,7 @@ struct CryptoOps {
 
 void set_crypto_ops(const CryptoOps& ops);
 
-// **Els ajustos del sistema, per a una app** (0.189.13): until now a setting was a thing only the prompt could read, and
+// **The settings of the system, for an app** (0.189.13): until now a setting was a thing only the prompt could read, and
 // an app that had to obey one —the launcher and `sort apps by usage`— had no door at all: `/cfg` is the mount of the
 // *app's own* folder and the system's keys are not in it (docs/30, docs/70). This is that door, and it is **one struct of
 // plain values filled by the kernel** and not nine function pointers, because what an app wants is a snapshot of the
@@ -287,14 +287,14 @@ struct Settings {
   const char* home = "";
   const char* week = "monday";
   const char* tz = "+00:00";
-  // The two switches and the one number, with the types a page wants to compare. **El dia de traspàs no hi és** (0.192.57):
+  // The two switches and the one number, with the types a page wants to compare. **The leap day is not there** (0.192.57):
   // a leap year is counted from the date, so there is no setting to hand a page (docs/30, docs/60).
   bool dst = false;
   bool sort_by_usage = false;
   uint32_t turn = 0;
   // **El parpalleig del cursor** (0.189.106): the milliseconds of a block of ink, which is a setting of the whole system.
   int32_t cursor_delay = 0;
-  // **L'app que obre el botó dels ajustos del panell** (0.189.109): the name, or the empty string when the gear does nothing. It is
+  // **The app that opens the gear button of the panel** (0.189.109): the name, or the empty string when the gear does nothing. It is
   // here because this table is «the same thing `cfg` prints at the prompt» and that line prints it too (docs/30, docs/40).
   const char* settings_app = "";
 };
@@ -306,8 +306,8 @@ struct SettingsOps {
 
 void set_settings_ops(const SettingsOps& ops);
 
-// **Els comptadors del sistema, per a una pàgina** (0.189.108, l'amo: *«si pot ser agafa de les estadístiques els tempos de
-// les apps lua, així es pot valorar quin es el numero mágic»*): the numbers `stats` prints, as two numbers a page can divide
+// **The counters of the system, for a page** (0.189.108, the owner: *«if possible take from the statistics the timings of
+// the lua apps, so one can judge what the magic number is»*): the numbers `stats` prints, as two numbers a page can divide
 // instead of a table of text it would have to parse. `count` is how many meters this build has, `name` is the word of one of
 // them —`kernel.loop`, `lua.run`, `lua.own`, `lua.call`…— and `read` answers the calls and the microseconds of one of them,
 // false when the word is not a meter of this build. **A page says the mean and not the total**: what a turn of the
@@ -316,7 +316,7 @@ struct StatsOps {
   uint8_t (*count)();
   const char* (*name)(uint8_t id);
   bool (*read)(uint8_t id, uint32_t* calls, uint64_t* us);
-  // **I les tres columnes que la taula del prompt sempre ha tingut** (0.192.36): the shortest call, the longest one and the moment of
+  // **And the three columns that the prompt's table has always had** (0.192.36): the shortest call, the longest one and the moment of
   // the last one —counted from the last `stats reset`—, which is what a page of statistics needs to say what a meter costs *when it
   // goes wrong* and not only on average. `sys.stats(word)` answers them **behind** the two it already answered, so a caller that takes
   // two numbers keeps working (docs/30, docs/75).
@@ -325,8 +325,8 @@ struct StatsOps {
 
 void set_stats_ops(const StatsOps& ops);
 
-// **La porta d'escriptura dels ajustos** (0.189.106, l'amo: *«Lua app de Settings de sistema … Analitza totes les opcions de la
-// comanda cfg»*): the panel of Settings is the person's own hand, and what `cfg` writes at the prompt a page has to be able
+// **The write door of the settings** (0.189.106, the owner: *«Lua app of system Settings … Analyse all the options of the
+// cfg command»*): the panel of Settings is the person's own hand, and what `cfg` writes at the prompt a page has to be able
 // to write too —`time.tz` and `fs.cfg` have been doing exactly that since they were born—. **Each pair is one setting**: the
 // value in force is answered by the getter (`cfg.turn()`) and the setter answers false when the value is not one the system
 // takes, so a page never has to guess what happened (docs/30, docs/70).
@@ -341,34 +341,34 @@ struct CfgOps {
   const char* (*home)();
   bool (*set_home)(const char* id);
   bool (*sort_by_usage)();
-  // **El commutador de Settings→Clock** (0.192.63): si el rellotge es creu el cel. És una preferència de la persona i viu a `/cfg`
-  // com les altres, o sigui que la pàgina la desa per la mateixa porta que la resta (docs/30, docs/60).
+  // **The switch of Settings→Clock** (0.192.63): whether the clock trusts the sky. It is a preference of the person and it lives in `/cfg`
+  // like the others, so the page saves it through the same door as the rest (docs/30, docs/60).
   bool (*gps_sync)();
   bool (*set_gps_sync)(bool on);
   bool (*set_sort_by_usage)(bool on);
   uint32_t (*turn)();
   bool (*set_turn)(uint32_t instructions);
-  // **El sostre de memòria de l'intèrpret** (0.192.94): zero vol dir `auto`, que és la meitat del que la placa dona, i un número són
-  // kilobytes. És la mateixa preferència que la comanda `cfg mem` i viu a `/cfg` (docs/20, docs/30).
+  // **The memory ceiling of the interpreter** (0.192.94): zero means `auto`, which is half of what the board gives, and a number is
+  // kilobytes. It is the same preference as the `cfg mem` command and it lives in `/cfg` (docs/20, docs/30).
   uint32_t (*memory)();
   bool (*set_memory)(uint32_t kb);
   int32_t (*cursor_delay)();
   bool (*set_cursor_delay)(int32_t ms);
-  // **Les llistes que una pàgina necessita per a un desplegable**: the ids of the keyboards this build carries and the words
+  // **The lists a page needs for a drop-down**: the ids of the keyboards this build carries and the words
   // of the boot pictures the disk has, copied into the caller's arrays. The count is answered when `out` is null.
   uint8_t (*keyboards)(const char** out, uint8_t capacity);
   uint8_t (*boots)(const char** out, uint8_t capacity);
-  // **Les velocitats del processador que la política pot fer servir** (0.189.107): the mask of the three steps —80, 160 and
+  // **The processor speeds that the policy can use** (0.189.107): the mask of the three steps —80, 160 and
   // 240— and the door that turns one on or off. The mask is the setting and the page shows it as three switches, which is
   // the same bit the governor reads (docs/50, docs/60).
   uint8_t (*freq_mask)();
   bool (*set_freq_allowed)(uint32_t mhz, bool on);
-  // **L'app que obre el botó dels ajustos del panell** (0.189.109): a name like the app of the start, and an empty one for a gear
+  // **The app that opens the gear button of the panel** (0.189.109): a name like the app of the start, and an empty one for a gear
   // that does nothing. The page of the settings shows it as a field of the system and a person picks another app of the disk
   // (docs/30, docs/40).
   const char* (*settings_app)();
   bool (*set_settings_app)(const char* id);
-  // **El bloqueig de la pantalla** (0.189.150): the page that covers the glass, the switch that runs it at the start and after
+  // **The lock of the screen** (0.189.150): the page that covers the glass, the switch that runs it at the start and after
   // a sleep, and the minutes without a hand on the board. The three are settings of the system and the page of Privacy writes
   // them with these doors, so the app and the prompt cannot disagree about what a lock is (docs/30, docs/40, docs/60).
   const char* (*lock_app)();
@@ -377,50 +377,50 @@ struct CfgOps {
   bool (*set_lock_on)(bool on);
   uint8_t (*lock_after_minutes)();
   bool (*set_lock_after_minutes)(uint8_t minutes);
-  // **Si la placa s'adorm sola** (0.190.5): the idle policy of the board until its next alarm, which is a switch of the System tab and
+  // **Whether the board sleeps on its own** (0.190.5): the idle policy of the board until its next alarm, which is a switch of the System tab and
   // a setting a person keeps. Off, the board stays awake whatever the clock says (docs/30, docs/60).
   bool (*sleep_on)();
   bool (*set_sleep_on)(bool on);
-  // **Quanta quietud abans del son** (0.190.9): the seconds of the three the page offers —ten, sixty and three hundred—, which is
+  // **How much stillness before sleep** (0.190.9): the seconds of the three the page offers —ten, sixty and three hundred—, which is
   // the number the policy reads before it powers the board off (docs/30, docs/60).
   uint16_t (*idle_seconds)();
   bool (*set_idle_seconds)(uint16_t seconds);
-  // **Si el vidre desperta el son profund** (0.190.16): the third door of a deep sleep, off by default and a setting of the Battery tab.
+  // **Whether the glass wakes the deep sleep** (0.190.16): the third door of a deep sleep, off by default and a setting of the Battery tab.
   // The answer is the system's and not the page's, like the others (docs/30, docs/60).
   bool (*wake_on_touch)();
   bool (*set_wake_on_touch)(bool on);
-  // **La consola com a porta de la becaina** (0.190.147): the switch of the Battery tab, a door of the board like the glass's.
+  // **The console as a door of the nap** (0.190.147): the switch of the Battery tab, a door of the board like the glass's.
   bool (*uart_wake)();
   bool (*set_uart_wake)(bool on);
-  // **Si les esperes es passen dormint** (0.190.63): the light sleep the system takes instead of waiting, on by default and a switch of
+  // **Whether the waits are spent sleeping** (0.190.63): the light sleep the system takes instead of waiting, on by default and a switch of
   // the Battery tab. A board that cannot nap keeps the setting and does nothing with it, which is what `can_nap` answers (docs/30, docs/50).
   bool (*nap_on)();
   bool (*set_nap_on)(bool on);
-  // **El teclat de Bluetooth** (0.190.180): el commutador de la pàgina, que obre i tanca el ràdio de debò —mentre és encès la placa no
-  // fa becaines— i es desa com tots els altres (docs/30, docs/50).
+  // **The Bluetooth keyboard** (0.190.180): the switch of the page, which really opens and closes the radio —while it is on the board does not
+  // nap— and it is saved like all the others (docs/30, docs/50).
   bool (*bt_on)();
   bool (*set_bt_on)(bool on);
-  // **El pany de la ràdio del wifi** (0.200.56): **el mateix que la clau del panell desplegable de la barra** (l'amo: *«aquest candau és el
-  // mateix que el del panell desplegable superior»*), o sigui `cfg::wifi_on`/`cfg::set_wifi_on`, que és el que també fa `cfg wifi on|off`.
-  // Encendre'l aixeca la ràdio de debò i, si no arrenca, el pany **no es queda encès** i ho diu el registre; apagar-lo deixa anar el que hi
-  // hagués. No és «connectat»: és «la ràdio pot treballar» (docs/30, docs/50).
+  // **The lock of the wifi radio** (0.200.56): **the same as the key of the drop-down panel of the bar** (the owner: *«this padlock is the
+  // same as the one of the top drop-down panel»*), that is `cfg::wifi_on`/`cfg::set_wifi_on`, which is what `cfg wifi on|off` also does.
+  // Turning it on raises the radio for real and, if it does not start, the lock **does not stay on** and the log says so; turning it off releases what there
+  // was. It is not «connected»: it is «the radio can work» (docs/30, docs/50).
   bool (*wifi_on)();
   bool (*set_wifi_on)(bool on);
-  // **I el receptor del cel** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla … un botó com el del bluetooth i
-  // wifi es el camí»*): `cfg::gps_on`/`cfg::set_gps_on`, el mateix que `cfg gps on|off`, i el que fa que la icona de la barra i el
-  // registre de la targeta visquin sense cap app oberta (docs/30, docs/50).
+  // **And the receiver of the sky** (1.0.12, the owner: *«Make the GPS able to keep working in the background … a button like the bluetooth and
+  // wifi one is the way»*): `cfg::gps_on`/`cfg::set_gps_on`, the same as `cfg gps on|off`, and what makes the icon of the bar and the
+  // log of the card live with no app open (docs/30, docs/50).
   bool (*gps_on)();
   bool (*set_gps_on)(bool on);
-  // **Què és aquesta placa per a un altre aparell ja no es tria** (0.191.0): `bt_mode`/`set_bt_mode` vivien aquí perquè el mode es desava a
-  // la botiga, i la placa publica sempre el teclat i el ratolí; el commutador és `bt_on`/`set_bt_on` i prou (docs/30, docs/50).
-  // **El nivell del registre** (0.190.89): the row of the System tab, a word of four —`debug`, `info`, `warn`, `error`— read by the ring
+  // **What this board is to another device is no longer chosen** (0.191.0): `bt_mode`/`set_bt_mode` lived here because the mode was saved in
+  // the shop, and the board always publishes the keyboard and the mouse; the switch is `bt_on`/`set_bt_on` and that is all (docs/30, docs/50).
+  // **The level of the log** (0.190.89): the row of the System tab, a word of four —`debug`, `info`, `warn`, `error`— read by the ring
   // and by nobody else. The page shows what the system obeys and not what it asked for (docs/30, docs/50).
   const char* (*log_level)();
   bool (*set_log_level)(const char* word);
-  // **La llum del vidre** (0.190.106): the switch *Use backlight* and the level of the drop-down of the System tab. The page reads what
-  // stands and writes what it wants, i el nucli aplica el nivell a la llum de la placa quan canvia (docs/30, docs/50).
-  // **El règim del tàctil** (0.190.107): the switch *Adaptative touch scan* of the Input tab. Cert és el vidre que baixa els escombrats quan
-  // no hi ha ningú; el son mana el seu règim a cada mode (docs/30, docs/50).
+  // **The light of the glass** (0.190.106): the switch *Use backlight* and the level of the drop-down of the System tab. The page reads what
+  // stands and writes what it wants, and the kernel applies the level to the board's light when it changes (docs/30, docs/50).
+  // **The regime of the touch** (0.190.107): the switch *Adaptative touch scan* of the Input tab. True is the glass that lowers the scans when
+  // there is nobody; sleep commands its regime to each mode (docs/30, docs/50).
   bool (*software_button)();
   bool (*set_software_button)(bool on);
   bool (*touch_adaptive)();
@@ -429,60 +429,60 @@ struct CfgOps {
   bool (*set_backlight)(bool on);
   uint8_t (*backlight_level)();
   bool (*set_backlight_level)(uint8_t level);
-  // **La llum que s'apaga quan ningú mira** (0.190.118): el commutador *Dim when idle* de la pestanya System. El minut és del sistema i el
-  // que la pàgina desa és si la llum del vidre pot baixar sola; qui l'apaga i l'encén és `led` (docs/30, docs/50).
+  // **The light that goes off when nobody watches** (0.190.118): the switch *Dim when idle* of the System tab. The minute is the system's and what
+  // the page saves is whether the light of the glass can go down on its own; who turns it off and on is `led` (docs/30, docs/50).
   bool (*dim_when_idle)();
   bool (*set_dim_when_idle)(bool on);
-  // **El vidre que respira amb el cable posat** (0.190.162): the switch of the Battery tab.
+  // **The glass that breathes with the cable plugged in** (0.190.162): the switch of the Battery tab.
   bool (*breathe_while_charging)();
   bool (*set_breathe_while_charging)(bool on);
-  // **L'avís de la càrrega** (0.190.165): the switch of the System tab.
+  // **The notice of the charge** (0.190.165): the switch of the System tab.
   bool (*announce_charge)();
   bool (*set_announce_charge)(bool on);
 };
 
 void set_cfg_ops(const CfgOps& ops);
 
-// **El teclat de Bluetooth, que és una porta i no una xarxa** (0.190.180): what an app can do with the radio of the board —say whether
+// **The Bluetooth keyboard, which is a door and not a network** (0.190.180): what an app can do with the radio of the board —say whether
 // there is one, whether somebody is connected, and write characters into it—. It has no page and no session and nothing comes back, o
-// sigui que no hi ha cap `read` aquí: el que surt són caràcters (docs/30, docs/50).
+// so there is no `read` here: what comes out are characters (docs/30, docs/50).
 struct BtOps {
   bool (*available)();
   bool (*connected)();
-  // **Quants caràcters han sortit** dels que s'han demanat: un teclat sense ningú a l'altre cap no envia res i això no és un error, és una
+  // **How many characters went out** of the ones asked for: a keyboard with nobody at the other end sends nothing and that is not an error, it is a
   // resposta (docs/30).
   size_t (*type)(const char* text);
-  // **I el que una pàgina necessita per ser un ratolí i un teclat alhora** (0.190.204): its own name to pair with, and the two calls of
-  // the pointer —a movement and a click—. **El mode ja no hi és** (0.191.0): la placa publica sempre les dues coses i el que una app
-  // faci amb ella no canvia res del que s'ha anunciat (docs/30, docs/50).
+  // **And what a page needs to be a mouse and a keyboard at once** (0.190.204): its own name to pair with, and the two calls of
+  // the pointer —a movement and a click—. **The mode is no longer there** (0.191.0): the board always publishes both things and what an app
+  // does with it changes nothing of what has been announced (docs/30, docs/50).
   const char* (*name)();
   bool (*move)(int dx, int dy);
   bool (*click)(const char* button);
-  // **Connectat i escoltat no són el mateix** (0.190.208): l'altre cap escriu el CCCD del report que vol rebre un moment després de
-  // connectar-se, i fins que no ho fa el que s'envia no arriba enlloc. Una pàgina que ho sap ho diu en comptes de deixar una persona
-  // escrivint al buit (docs/30, docs/50). **I des de la 0.191.0 es pot preguntar per un dels dos** —`'keyboard'` o `'mouse'`, i cap dels
-  // dos vol dir «algun»—, perquè la placa en publica dos i l'altre cap pot encendre'n un i no l'altre (docs/30).
+  // **Connected and listened are not the same** (0.190.208): the other end writes the CCCD of the report it wants to receive a moment after
+  // connecting, and until it does what is sent arrives nowhere. A page that knows this says it instead of leaving a person
+  // typing into the void (docs/30, docs/50). **And since 0.191.0 one of the two can be asked for** —`'keyboard'` or `'mouse'`, and neither of the
+  // two means «any»—, because the board publishes two and the other end can turn one on and not the other (docs/30).
   bool (*ready)(const char* which);
-  // **Els dos serveis que el costat dispositiu pot oferir a més del teclat** (0.200.57): the battery level (Battery Service) i la
-  // consola del sistema (Nordic UART Service). Cadascun es pot encendre i apagar, i el que torna és el que queda (docs/30, docs/50).
+  // **The two services that the device side can offer besides the keyboard** (0.200.57): the battery level (Battery Service) and the
+  // system console (Nordic UART Service). Each one can be turned on and off, and what comes back is what remains (docs/30, docs/50).
   bool (*battery_on)();
   bool (*set_battery_on)(bool on);
   bool (*console_on)();
   bool (*set_console_on)(bool on);
-  // **I el motiu, quan el driver en té un** (0.200.63): `bt.battery(true)` answers `nil` and an error table when the radio did
-  // not come up, i la taula porta `code` i `message`; això és el que fa que el missatge sigui la frase del maquinari —la pila
-  // de NimBLE amb els bytes que tenia— i no quatre lletres (docs/30, docs/50).
+  // **And the reason, when the driver has one** (0.200.63): `bt.battery(true)` answers `nil` and an error table when the radio did
+  // not come up, and the table carries `code` and `message`; that is what makes the message the sentence of the hardware —the NimBLE
+  // stack with the bytes it had— and not four letters (docs/30, docs/50).
   const char* (*last_error)();
-  // **El teclat i el ratolí, un a un** (0.200.58): the report map of this board carries both and does not change, so these two say
+  // **The keyboard and the mouse, one by one** (0.200.58): the report map of this board carries both and does not change, so these two say
   // **whether the board writes through one of them** (docs/30, docs/50).
   bool (*keyboard_on)();
   bool (*set_keyboard_on)(bool on);
   bool (*mouse_on)();
   bool (*set_mouse_on)(bool on);
-  // ---- l'amfitrió (0.200.57) ----
+  // ---- the host (0.200.57) ----
   //
-  // **L'altra direcció**: the board is the host and somebody else's keyboard writes into the system. La pàgina del bluetooth és qui
-  // ho demana, i les crides són les mateixes que les del prompt (`bt host …`) (docs/30, docs/50).
+  // **The other direction**: the board is the host and somebody else's keyboard writes into the system. The bluetooth page is the one
+  // that asks for it, and the calls are the same as the prompt's (`bt host …`) (docs/30, docs/50).
   bool (*can_host)();
   bool (*host_on)();
   bool (*host_is_up)();
@@ -491,14 +491,14 @@ struct BtOps {
   bool (*host_remembers)();
   bool (*host_reconnect)();
   void (*host_forget)();
-  // **Un aparell de l'exploració**, tal com el va sentir la ràdio: this library knows nothing of `bt::Peer`, o sigui que els camps que
-  // una pàgina necessita viatgen aquí i no el struct del nucli (docs/20, docs/30).
+  // **A device of the scan**, as the radio heard it: this library knows nothing of `bt::Peer`, so the fields that
+  // a page needs travel here and not the struct of the kernel (docs/20, docs/30).
   struct Peer {
     char name[25];
     int8_t rssi;
     bool hid;
   };
-  // **Explorar i esperar**: omple `out` i torna quants n'hi ha; és la crida que bloqueja el que la demana, i la pàgina ho diu abans.
+  // **Scan and wait**: it fills `out` and answers how many there are; it is the call that blocks the one that asks for it, and the page says so first.
   uint8_t (*host_scan)(uint32_t ms, Peer* out, uint8_t cap);
   bool (*host_pair)(uint8_t index);
 };
@@ -519,7 +519,7 @@ struct ShellOps {
   size_t (*read)(uint8_t id, char* out, size_t cap);
   size_t (*read_error)(uint8_t id, char* out, size_t cap);
   uint32_t (*dropped)(uint8_t id);
-  // **Les paraules de les comandes del prompt** (0.189.9): the names of everything the shell answers —`help`, `mem`, `apps`,
+  // **The words of the commands of the prompt** (0.189.9): the names of everything the shell answers —`help`, `mem`, `apps`,
   // …— so the app of the shell can offer them as a list a person picks from instead of typing one (docs/30). It fills `names`
   // with pointers the kernel owns and answers how many there are, which is what an app asks for with `sys.commands()`.
   uint8_t (*commands)(const char** names, uint8_t cap);
@@ -543,9 +543,9 @@ struct AppOps {
   // False with a reason when there is no such app, when it names another board, or when it is the app that asks.
   // **`back` is the page the person comes back to**: true means the app that asked is started again when the one it
   // opened ends, which is what a launcher wants and the only way back on a board with three keys (docs/30, docs/90).
-  // **I els seus commutadors** (0.189.161): a string the app that is started reads as `app.args.flags`, which is how the
+  // **And its switches** (0.189.161): a string the app that is started reads as `app.args.flags`, which is how the
   // launcher opens the page of an app's details (`app.run('appinfo', true, '-d battery')`). Null is no switches.
-  // **I el fitxer que se li dona** (0.190.257): `path` is a file the app is asked to open, handed to it as
+  // **And the file it is given** (0.190.257): `path` is a file the app is asked to open, handed to it as
   // `app.args.path` the way the prompt's `run <id> <path>` does it; null is an app that starts with no file. It is what a
   // browser needs to hand a file to whoever opens it, and it is the second half of `paperos.opener` (docs/30, docs/45).
   bool (*run)(const char* id, bool back, const char* flags, const char* path, char* why, size_t why_cap);
@@ -588,9 +588,9 @@ struct TimeOps {
   // that disagrees twice a year (docs/60, docs/90).
   uint8_t (*weekday_of)(uint16_t year, uint8_t month, uint8_t day);
   // **El primer dia de la setmana** (0.170.0): which weekday a week begins on. It is the kernel's —`kernel/calendar.h`— and
-  // the call is only the door, the same way `set_tz_minutes` is the door of the offset (docs/30, docs/60). **El dia de
-  // traspàs no té porta** (0.192.57): `time.leap()` answers what the Gregorian calendar says about the year of the clock, i
-  // la regla viu una sola vegada a `hal::is_leap_year` (docs/50, docs/60).
+  // the call is only the door, the same way `set_tz_minutes` is the door of the offset (docs/30, docs/60). **The leap
+  // day has no door** (0.192.57): `time.leap()` answers what the Gregorian calendar says about the year of the clock, and
+  // the rule lives only once in `hal::is_leap_year` (docs/50, docs/60).
   // **L'hora d'estiu** (0.182.0): whether the hour a person reads is the offset of the map plus sixty minutes, and the offset
   // that counts —the map's plus that hour—. It is a setting of the system because the RTC counts seconds and has no summer and
   // the chip's library would want a zone name per country (docs/30, docs/60).
@@ -610,8 +610,8 @@ enum NetFeature : uint32_t {
   kNetHttp = 1u << 1,
   kNetTls = 1u << 2,
   kNetProv = 1u << 3,
-  // **El servidor i l'anunci** (1.1.0): el que aquesta placa pot **escoltar** i el que pot **dir de si mateixa** a la xarxa. Són
-  // bits de la pila i no capacitats del maquinari, per això són aquí i no a `sys.caps()` (docs/30, docs/47).
+  // **The server and the announcement** (1.1.0): what this board can **listen to** and what it can **say about itself** on the network. They are
+  // bits of the stack and not capabilities of the hardware, which is why they are here and not in `sys.caps()` (docs/30, docs/47).
   kNetWeb = 1u << 4,
   kNetMdns = 1u << 5
 };
@@ -652,9 +652,9 @@ struct NetOps {
   // One entry of the last finished scan, for an app that wants to show a list.
   bool (*scan_record)(uint32_t index, char* ssid, size_t cap, int32_t& rssi);
   bool (*forget)();
-  // **La llista de xarxes que la placa sap** (0.200.56): the wifi app shows them and forgets them one by one, i el que una persona ha
-  // desat no s'ha de poder veure només pel prompt. `known_count` i `known_at` són la llista (amb la clau, que és el que `wifi` ja ensenya),
-  // `known_last` és el punter de la que va funcionar l'última i `forget_named` en treu una de la llista i de la còpia del driver (docs/30,
+  // **The list of networks the board knows** (0.200.56): the wifi app shows them and forgets them one by one, and what a person has
+  // saved must not be visible only through the prompt. `known_count` and `known_at` are the list (with the key, which is what `wifi` already shows),
+  // `known_last` is the pointer of the one that worked last and `forget_named` takes one out of the list and out of the driver's copy (docs/30,
   // docs/50).
   uint8_t (*known_count)();
   bool (*known_at)(uint8_t index, char* ssid, size_t cap, char* pass, size_t pass_cap);
@@ -665,8 +665,8 @@ struct NetOps {
   bool (*ntp_start)(const char* server, uint32_t timeout_ms);
   // Downloads a page. It needs the network like the time server does, and the
   // answer is a status and a body, not a yes (docs/30).
-  // **`cert_pem` és el certificat amb què s'ha de parlar, o `nullptr`** (1.1.7, docs/47): un servidor autosignat com la càmera
-  // d'aquest sistema no és sota cap autoritat, i el que es fa no és saltar-se la comprovació sinó dir quin certificat s'espera.
+  // **`cert_pem` is the certificate to speak with, or `nullptr`** (1.1.7, docs/47): a self-signed server like the camera
+  // of this system is under no authority, and what is done is not to skip the check but to say which certificate is expected.
   NetRefuse (*http_get)(const char* url, uint32_t max_bytes, uint32_t timeout_ms, const char* cert_pem, bool insecure);
   // **Una ordre** (0.199.3): a POST with no body, which is what a media server's commands are (`PlayPause`, `Seek`,
   // `ToggleMute`). The answer is the status and a short body, so the app reads a number and not a page (docs/30).
@@ -680,8 +680,8 @@ struct NetOps {
   // library keeps knowing nothing about the HAL.
   uint8_t (*state)();
   uint32_t (*features)();
-  // **On és la placa** (1.1.0): l'adreça que el DHCP li ha donat i el senyal de la xarxa, que és el que una càmera ha de poder
-  // publicar quan algú la busca i l'mDNS no arriba (docs/30, docs/47).
+  // **Where the board is** (1.1.0): the address DHCP has given it and the signal of the network, which is what a camera has to be able to
+  // publish when somebody looks for it and mDNS does not arrive (docs/30, docs/47).
   bool (*ip)(char* out, size_t cap);
   int32_t (*rssi)();
 };
@@ -698,7 +698,7 @@ struct PowerOps {
   bool (*sleep)(uint8_t mode, int64_t at_epoch_ms);
   // False when the board has no gauge, which is not the same as empty (docs/75).
   bool (*battery)(int& mv, int& pct, bool& charging);
-  // **El que un indicador de càrrega sap i un divisor en un ADC no** (0.190.155): the current that is going in or out of the cell
+  // **What a charge gauge knows and a divider on an ADC does not** (0.190.155): the current that is going in or out of the cell
   // and the capacity that is left. Absent —null— on a board whose battery is two resistors and an ADC, and the numbers the part
   // does not say arrive as `hal::IPower::kUnknown` and never as a zero that would be read as a measurement (docs/30, docs/50).
   bool (*battery_detail)(hal::IPower::BatteryDetail& out);
@@ -708,7 +708,7 @@ struct PowerOps {
   bool (*keep_awake)(bool on);
   bool (*keeping_awake)();
   const char* (*wakes)();
-  // **El son amb les tecles vives** (0.189.25): the board keeps its supply and the chip sleeps until a key is pressed, so the
+  // **Sleep with the keys alive** (0.189.25): the board keeps its supply and the chip sleeps until a key is pressed, so the
   // page stays on the glass and the app comes back at the next boot —a deep sleep is a reset and not a resume—. The reason
   // is the app's and goes to the log with the name of who asked; **when it works it does not return**, and false is a board
   // whose keys cannot wake it, said before anything is painted (docs/30, docs/50, docs/90).
@@ -717,21 +717,21 @@ struct PowerOps {
   // step it does not have is refused, never rounded (docs/30).
   uint32_t (*cpu_mhz)();
   bool (*set_cpu_mhz)(uint32_t mhz);
-  // **La política automàtica de la velocitat** (0.189.107): whether the load decides the step. `power.cpu(<mhz>)` fixes one and
+  // **The automatic policy of the speed** (0.189.107): whether the load decides the step. `power.cpu(<mhz>)` fixes one and
   // stops it; these two are how a page reads the switch and turns it back on, which is the same pair the prompt has
   // (`power auto on|off`, docs/30, docs/50).
   bool (*cpu_auto)();
   void (*set_cpu_auto)(bool on);
-  // **El comptador d'inactivitat de la persona** (0.190.9, l'amo: *«el sistema exposa aquest valor a les apps lua que ho vulguin
-  // saber. es el comptador d'idle del usuari»*): the milliseconds since a hand was last on the board —a byte of console, a finger
+  // **The idle counter of the person** (0.190.9, the owner: *«the system exposes this value to the lua apps that want to
+  // know it. it is the idle counter of the user»*): the milliseconds since a hand was last on the board —a byte of console, a finger
   // on the glass, a key of the dial—, which is the **one** counter the deep sleep and the lock read. An app that dims a page, that
   // stops a game or that says "you have been reading for an hour" asks here, and no app keeps a copy (docs/30, docs/60).
   int64_t (*idle_ms)();
-  // **La càrrega del sistema** (0.192.48): one reading of the window —a quarter of a second, or the time since somebody last asked
+  // **The load of the system** (0.192.48): one reading of the window —a quarter of a second, or the time since somebody last asked
   // if that is longer— that answers, in tenths of a point, the share of it that the kernel spent working and not waiting, and in
   // `word` the name of the speed policy that goes with it.
-  // **One call and not two**, perquè el número i la paraula no poden venir de dues finestres diferents; i és el mateix parell que
-  // imprimeix el `load` del prompt, o sigui que una pàgina no pot dir una cosa que la placa no pensa (docs/30, docs/50, docs/60).
+  // **One call and not two**, because the number and the word cannot come from two different windows; and it is the same pair that
+  // the `load` of the prompt prints, so a page cannot say something the board does not think (docs/30, docs/50, docs/60).
   uint32_t (*load)(const char** word);
 };
 
@@ -784,8 +784,8 @@ struct LedOps {
   bool (*effect_from_name)(const char* name, uint8_t& kind);
   const char* (*trigger_name)(uint8_t trigger);
   bool (*trigger_from_name)(const char* name, uint8_t& trigger);
-  // **Què és aquesta llum** (0.190.106): `light` o `backlight`, dit per la placa, perquè una app —i la pàgina dels ajustos— sàpiga si
-  // aquesta placa té una llum que il·lumina el vidre (docs/30, docs/50).
+  // **What this light is** (0.190.106): `light` or `backlight`, said by the board, so that an app —and the settings page— knows whether
+  // this board has a light that illuminates the glass (docs/30, docs/50).
   const char* (*role)();
 };
 
@@ -808,9 +808,9 @@ struct ImuOps {
 
 void set_imu_ops(const ImuOps& ops);
 
-// **La ràdio de LoRa, que només escolta** (0.192.49). **Every one of the eleven doors is absent on a board without the
-// chip**, i llavors `lora.*` no és cap taula i una app ho pot preguntar abans de dibuixar un espectre. **No hi ha cap
-// porta de transmetre**, i no n'hi haurà: el que aquesta interfície exposa és el que el xip pot fer sense parlar
+// **The LoRa radio, which only listens** (0.192.49). **Every one of the eleven doors is absent on a board without the
+// chip**, and then `lora.*` is not a table and an app can ask before drawing a spectrum. **There is no door to transmit**,
+// and there will not be: what this interface exposes is what the chip can do without speaking
 // (docs/30, docs/50).
 struct LoraOps {
   bool (*caps)(hal::LoraCaps& out);
@@ -829,16 +829,16 @@ struct LoraOps {
 
 void set_lora_ops(const LoraOps& ops);
 
-// **La ràdio que envia so, com la demana una app** (0.200.75): the source of A2DP —find a speaker, link to it, and play a tone—.
-// És l'única cosa d'aquest sistema que necessita Bluedroid, i per això la taula `a2dp` només hi és quan el nucli ha trobat un
-// dispositiu que la porta: a la resta de bandes `a2dp` no existeix i una app ho pot preguntar amb `a2dp == nil` abans de res
+// **The radio that sends sound, as an app asks for it** (0.200.75): the source of A2DP —find a speaker, link to it, and play a tone—.
+// It is the only thing of this system that needs Bluedroid, and that is why the table `a2dp` is only there when the kernel has found a
+// device that carries it: on the rest of the bands `a2dp` does not exist and an app can ask with `a2dp == nil` before anything
 // (docs/30, docs/50, docs/80).
 struct A2dpOps {
   bool (*available)();
   bool (*start)(const char* name);
   void (*stop)();
   bool (*is_on)();
-  // **Buscar i llistar**: `discover` la llança i torna de seguida (el Classic triga segons), i `peers` llegeix el que hi ha.
+  // **Search and list**: `discover` starts it and comes back at once (Classic takes seconds), and `peers` reads what is there.
   bool (*discover)(uint32_t ms);
   uint8_t (*peer_count)();
   bool (*peer)(uint8_t index, hal::A2dpPeer& out);
@@ -849,11 +849,11 @@ struct A2dpOps {
   const char* (*peer_name)();
   const char* (*peer_address)();
   const char* (*state)();
-  // **El to**, que el compon la pila i no l'intèrpret: `tone(hz, ms)` i `silence()`.
+  // **The tone**, which the stack composes and not the interpreter: `tone(hz, ms)` and `silence()`.
   bool (*tone)(uint32_t hz, uint32_t ms);
   void (*silence)();
   bool (*tone_playing)();
-  // **El volum, en tants per cent** (0.200.80): el que sona el to i la melodia, desat al magatzem del sistema.
+  // **The volume, in percent** (0.200.80): what the tone and the melody sound at, stored in the store of the system.
   uint8_t (*volume)();
   bool (*set_volume)(uint8_t percent);
   const char* (*last_error)();
@@ -861,9 +861,9 @@ struct A2dpOps {
 
 void set_a2dp_ops(const A2dpOps& ops);
 
-// **El receptor del cel, com el llegeix una app** (0.192.63): the fix, the satellites of the sky and the two switches —power it,
-// leave it dark—. The kernel fills this and the interpreter turns it into `gps.*`; una placa sense receptor deixa la taula
-// absent i llavors `gps.on()` no existeix en lloc de contestar una mentida (docs/30, docs/50).
+// **The receiver of the sky, as an app reads it** (0.192.63): the fix, the satellites of the sky and the two switches —power it,
+// leave it dark—. The kernel fills this and the interpreter turns it into `gps.*`; a board without a receiver leaves the table
+// absent and then `gps.on()` does not exist instead of answering a lie (docs/30, docs/50).
 struct GpsOps {
   bool (*available)();
   bool (*on)();
@@ -879,14 +879,14 @@ struct GpsOps {
 
 void set_gps_ops(const GpsOps& ops);
 
-// **La càmera, el servei web i l'mDNS** (1.1.0): three tables that only the boards that have the pieces carry —una càmera, una
-// pila de servidor, un anunci a la xarxa— i que el nucli omple amb el que sap fer. Com la resta, el que no hi és no és una
-// taula buida sinó una taula que no existeix: una app ho pregunta amb `sys.caps()` i amb `net.caps()` abans de muntar res
+// **The camera, the web service and mDNS** (1.1.0): three tables that only the boards that have the pieces carry —a camera, a
+// server stack, an announcement on the network— and that the kernel fills with what it knows how to do. Like the rest, what is not there is not an
+// empty table but a table that does not exist: an app asks with `sys.caps()` and with `net.caps()` before mounting anything
 // (docs/30, docs/47).
 struct CameraOps {
   bool (*available)();
   const char* (*sensor)();
-  // Obrir el sensor amb una mida i una qualitat: nullptr vol dir «la que ja té» (docs/47).
+  // Open the sensor with a size and a quality: nullptr means «the one it already has» (docs/47).
   bool (*begin)(const char* size, int32_t quality);
   bool (*ready)();
   bool (*is_open)();
@@ -910,10 +910,10 @@ struct CameraOps {
 
 void set_camera_ops(const CameraOps& ops);
 
-// **El servei web**: el que la placa escolta i el que contesta. `take`/`answer` són el pompat: la petició que el servidor ha
-// deixat aparcada esperant el torn de l'app, i el que l'app contesta. Les rutes de dins (la foto, l'estat, els comandaments)
-// **no passen per aquí**: les serveix el nucli dins la tasca del servidor, i per això un JPEG de cent kilobytes no és cap
-// string de Lua (docs/30, docs/47, docs/75).
+// **The web service**: what the board listens on and what it answers. `take`/`answer` are the pump: the request the server has
+// left parked waiting for the app's turn, and what the app answers. The inner routes (the picture, the state, the commands)
+// **do not go through here**: the kernel serves them inside the server task, and that is why a hundred-kilobyte JPEG is not a
+// Lua string (docs/30, docs/47, docs/75).
 struct WebAsk {
   char method[8] = {0};
   char path[96] = {0};
@@ -943,13 +943,13 @@ struct WebStatus {
 struct WebOps {
   bool (*available)();
   bool (*secure)();
-  // **`path` és on es desarà la clau el dia que es giri** (`/rotate_key/`), o nullptr per no desar-la enlloc (docs/47).
+  // **`path` is where the key will be stored the day it is rotated** (`/rotate_key/`), or nullptr to store it nowhere (docs/47).
   bool (*start)(uint16_t port, const char* key, const char* path);
   bool (*stop)();
   bool (*status)(WebStatus& out);
   bool (*key)(char* out, size_t cap);
   bool (*rotate_key)(char* out, size_t cap);
-  // Dir al nucli que aquest camí és de l'app, o sigui que quan arribi s'aparca en lloc de contestar-se (docs/47).
+  // Tell the kernel that this path belongs to the app, so when it arrives it is parked instead of answered (docs/47).
   bool (*route)(const char* method, const char* path);
   bool (*take)(WebAsk& ask);
   bool (*answer)(const WebSay& say);
@@ -957,8 +957,8 @@ struct WebOps {
 
 void set_web_ops(const WebOps& ops);
 
-// **L'mDNS**: el nom d'aquesta placa a la xarxa local i els serveis que anuncia. El nom no s'inventa: és `sys.name()`, el
-// mateix que fa servir el teclat de Bluetooth (docs/30, docs/47).
+// **mDNS**: the name of this board on the local network and the services it announces. The name is not invented: it is `sys.name()`, the
+// same one the Bluetooth keyboard uses (docs/30, docs/47).
 struct MdnsFound {
   char name[48] = {0};
   char host[64] = {0};
@@ -973,7 +973,7 @@ struct MdnsOps {
   bool (*stop)();
   bool (*is_on)();
   const char* (*host)();
-  // Un servei amb fins a quatre parells de TXT, que és el que cap en un anunci d'una casa (docs/47).
+  // A service with up to four TXT pairs, which is what fits in one house's announcement (docs/47).
   bool (*service)(const char* type, const char* proto, uint16_t port, const char* const* keys,
                   const char* const* values, uint32_t count);
   bool (*find)(const char* type, const char* proto, uint32_t timeout_ms, int32_t& count);
@@ -982,9 +982,9 @@ struct MdnsOps {
 
 void set_mdns_ops(const MdnsOps& ops);
 
-// **La lletra escrita a mà** (0.192.71, l'amo: *«Un teclat... l'usuari dibuixa una lletra... i usem perceptrons per identificar el
-// patró»*). The two models live in the kernel —the band writes over the page and is the kernel's, i una app d'entrenament els ha
-// de poder omplir amb el mateix codi—, and the interpreter sees them through these doors (docs/30, docs/90).
+// **The letter written by hand** (0.192.71, the owner: *«A keyboard... the user draws a letter... and we use perceptrons to identify the
+// pattern»*). The two models live in the kernel —the band writes over the page and is the kernel's, and a training app has to be
+// able to fill them with the same code—, and the interpreter sees them through these doors (docs/30, docs/90).
 //
 // **`glyph`** is the one glyph in the system: the app fills it with the points it has drawn (or the band, which draws them itself)
 // and the rest of the doors read it. It is the system's and not the interpreter's because the block is three kilobytes and the
@@ -993,12 +993,12 @@ struct HandOps {
   bool (*available)();
   ink::Glyph* (*glyph)();
   // The names of the zones are one list and not two: `letters` and `symbols` cross the door, the band and the file with the same
-  // words, i el que les tradueix és el servei (docs/30).
+  // words, and what translates them is the service (docs/30).
   bool (*zone)(const char* name, uint8_t& out);
   const char* (*zone_name)(uint8_t zone);
   uint8_t (*zones)();
-  // **El camp on s'ha dibuixat** (0.195.0): where the ink fell in the paper and how much of it it takes, o sigui el que fa que un `-`
-  // i un `_` deixin de ser el mateix dibuix. Un camp desconegut (amplada o alçada zero) és el comportament de sempre (docs/30, docs/90).
+  // **The field it was drawn in** (0.195.0): where the ink fell in the paper and how much of it it takes, that is what makes a `-`
+  // and a `_` stop being the same drawing. An unknown field (zero width or height) is the behaviour of always (docs/30, docs/90).
   bool (*add)(uint8_t zone, char text, const ink::Field& where);
   ink::Answer (*guess)(uint8_t zone, const ink::Field& where);
   bool (*save)(uint8_t zone);
@@ -1006,13 +1006,13 @@ struct HandOps {
   uint16_t (*examples)(uint8_t zone);
   uint16_t (*examples_of)(uint8_t zone, char text);
   void (*forget)(uint8_t zone);
-  // **Les mostres d'un caràcter i quantes hi caben** (0.192.86): the page that trains a hand takes a wrong sample back with the
-  // first, i la segona és el que li permet dir que el model és ple (docs/30).
+  // **The samples of a character and how many fit** (0.192.86): the page that trains a hand takes a wrong sample back with the
+  // first, and the second is what lets it say the model is full (docs/30).
   uint16_t (*forget_of)(uint8_t zone, char text);
   uint16_t (*capacity)();
-  // **L'alçada de la zona on es dibuixa a la banda** (12/12): the model counts the place and the size of a drawing in eighths of the
-  // field's height, o sigui que el paper del trainer ha de fer la mateixa o les fraccions de dues pàgines no es poden comparar —i la
-  // lletra que s'hi ha ensenyat no es reconeix mai a la banda— (docs/30, docs/90).
+  // **The height of the zone where the band is drawn** (12/12): the model counts the place and the size of a drawing in eighths of the
+  // field's height, which means the trainer's paper has to do the same or the fractions of two pages cannot be compared —and the
+  // letter that has been taught to it is never recognised on the band— (docs/30, docs/90).
   uint16_t (*zone_height)();
 };
 
@@ -1041,17 +1041,17 @@ struct ButtonOps {
   bool (*down)(uint32_t key);
   int64_t (*held)(uint32_t key);
   bool (*info)(uint32_t key, KeyInfo& out);
-  // **Si la caixa té un botó de sota el vidre** (0.190.110): cert vol dir que el sistema en fa una tecla quan el commutador *Use software
-  // button* és encès, i és el que una pàgina pregunta abans d'ensenyar-ne la fila (docs/30, docs/50).
+  // **Whether the box has a button under the glass** (0.190.110): true means the system makes a key of it when the *Use software
+  // button* is on, and it is what a page asks before showing its row (docs/30, docs/50).
   bool (*software_button)();
-  // **La cua de subscriptors** (0.180.0): a listener, the owner it gets back and the mode —0 cascade, 1 exclusive—.
+  // **The queue of subscribers** (0.180.0): a listener, the owner it gets back and the mode —0 cascade, 1 exclusive—.
   // Answers a handle above zero, or zero when the queue is full. The same two calls serve an app and a control of the
   // page, and the owner is what tells them apart when one of them goes (docs/30, docs/90).
   uint16_t (*subscribe)(void (*listener)(const char* kind, uint32_t key, int64_t held_ms, void* owner), void* owner,
                         uint8_t mode);
   void (*unsubscribe)(uint16_t handle);
-  // **Una tecla que no ha premut ningú** (0.200.5): `button.press(key)` puts a press through the same road the board's edge
-  // takes —the dial, the promise and `on_button`—, o sigui que una pàgina que només escolta tecles es pot moure del cable
+  // **A key nobody has pressed** (0.200.5): `button.press(key)` puts a press through the same road the board's edge
+  // takes —the dial, the promise and `on_button`—, which means a page that only listens to keys can be moved off the cable
   // (docs/30, docs/50).
   void (*emit)(const char* kind, uint32_t key, int64_t held_ms);
 };
@@ -1076,8 +1076,8 @@ struct TouchInfo {
   uint16_t height;
 };
 
-// **Un punt d'una línia capturada** (0.192.88): where the finger was and which line of the drawing it belongs to. `line` rises
-// from one within one arming, o sigui que dos contactes són dues línies i no un traç amb un salt (docs/30, docs/50).
+// **A point of a captured line** (0.192.88): where the finger was and which line of the drawing it belongs to. `line` rises
+// from one within one arming, which means two contacts are two lines and not one stroke with a jump (docs/30, docs/50).
 struct CapturedPointInfo {
   uint16_t x;
   uint16_t y;
@@ -1092,23 +1092,23 @@ struct TouchOps {
   // The last gesture, taken once. False when there is none.
   bool (*gesture)(const char** kind, uint16_t& x, uint16_t& y, int16_t& dx, int16_t& dy,
                   int16_t& spread, int32_t& held_ms, uint8_t& fingers);
-  // **La captura d'un quadre, convertida en línies de dits** (0.192.88, l'amo: *«Captura tots els gestos al panell
-  // d'entrenament i converteix-lo en línia»*): a page that draws a letter is given the path of the finger frame by frame and
-  // not a photograph of it read once per turn, perquè un marc que el nucli ha vist i ningú no ha pres és un tros de línia que
-  // no torna, i un accent són dos o tres marcs. The four calls are the four of `kernel::touch` (docs/30, docs/50).
+  // **The capture of a frame, turned into lines of fingers** (0.192.88, the owner: *«Capture all the gestures on the training panel
+  // and turn it into a line»*): a page that draws a letter is given the path of the finger frame by frame and
+  // not a photograph of it read once per turn, because a frame the kernel has seen and nobody has taken is a piece of line that
+  // does not come back, and an accent is two or three frames. The four calls are the four of `kernel::touch` (docs/30, docs/50).
   bool (*capture)(uint16_t x, uint16_t y, uint16_t w, uint16_t h);
   void (*uncapture)();
   bool (*capturing)();
   uint16_t (*take_captured)(CapturedPointInfo* out, uint16_t capacity, uint16_t& lines_ended, bool& finger,
                             uint32_t& lost);
-  // **Un gest que entra a la cua del vidre** (0.200.5): `touch.feed(kind, x, y, dx, dy)` —the same queue the chip's fingers
+  // **A gesture that enters the glass's queue** (0.200.5): `touch.feed(kind, x, y, dx, dy)` —the same queue the chip's fingers
   // end in— so a page that only reads `touch.gesture()` can be moved from a wire (docs/30, docs/50).
   void (*inject)(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int32_t held_ms);
 };
 
 void set_touch_ops(const TouchOps& ops);
 
-// **Les imatges dels moments del sistema des de Lua** (0.183.0): the pictures this system paints outside a page —the boot,
+// **The pictures of the moments of the system from Lua** (0.183.0): the pictures this system paints outside a page —the boot,
 // the way down, the battery that is over, the error— are the system's and not the page's, and a page that offers them
 // asks here instead of copying them. It is the same list the prompt's `splash` reads, so an app and the console cannot
 // disagree about which moments exist (docs/30, docs/50).
@@ -1126,26 +1126,26 @@ struct SplashOps {
 
 void set_splash_ops(const SplashOps& ops);
 
-// **El paquet d'un administrador** (0.189.99): the calls that change the system and not the page, and the only ones this
+// **The bundle of an administrator** (0.189.99): the calls that change the system and not the page, and the only ones this
 // library keeps in a table of their own. They are not in `ui` on purpose —a table that is there for everybody and refuses
 // half of its calls is a promise the board does not keep— and the table `admin` exists only in the machine of an app whose
 // manifest lists `admin` in its `permissions` (docs/30, docs/40).
-// **El que una esborrada ha deixat anar**, per a la pàgina que ho ha demanat: els fitxers i els bytes de l'app, les alarmes que
-// havia armat i els blocs de sessió que se n'han anat (0.189.157, docs/30).
+// **What a deletion has let go**, for the page that asked for it: the files and the bytes of the app, the alarms it
+// had armed and the session blocks that have gone with it (0.189.157, docs/30).
 struct AdminGone {
   uint32_t files = 0;
   uint32_t bytes = 0;
   uint32_t alarms = 0;
-  // **La cau en les seves dues meitats** (0.189.164): a session that is in the memory and on the disk is one session in two
-  // places, o sigui que un sol número deia «6» quan n'hi havia tres. Són els mateixos comptes que `forget_cache` torna amb
-  // els noms `blocks` i `files`, i el que la pàgina ensenya deixa de contradir el botó que ho esborra (docs/30, docs/75).
+  // **The cache in its two halves** (0.189.164): a session that is in the memory and on the disk is one session in two
+  // places, which means a single number said «6» when there were three. They are the same accounts that `forget_cache` returns with
+  // the names `blocks` and `files`, and what the page shows stops contradicting the button that erases it (docs/30, docs/75).
   uint32_t cache_blocks = 0;
   uint32_t cache_files = 0;
 };
 
-// **Què ocupa una app, fora de la seva carpeta** (0.189.160): the grounds of an app that a page cannot walk for itself —its data
-// in `/data/<id>`, its settings in `/cfg/<id>` and its cache in `/session/<id>`, que són les tres coses que el terreny dels
-// fitxers no deixa llegir a ningú més (docs/70)—. `blocks` is the memory part of a cache and is zero for the other two.
+// **What an app occupies, outside its folder** (0.189.160): the grounds of an app that a page cannot walk for itself —its data
+// in `/data/<id>`, its settings in `/cfg/<id>` and its cache in `/session/<id>`, which are the three things the ground of
+// files lets nobody else read (docs/70)—. `blocks` is the memory part of a cache and is zero for the other two.
 struct AdminSpace {
   uint32_t files = 0;
   uint32_t folders = 0;
@@ -1154,7 +1154,7 @@ struct AdminSpace {
 };
 
 struct AdminOps {
-  // **La barra del sistema i la targeta que en penja, fora** (0.189.99): with the screen locked the strip of the system is
+  // **The bar of the system and the card that hangs from it, outside** (0.189.99): with the screen locked the strip of the system is
   // not on the glass and the view of the app is the whole panel, which is what makes the card of the system —the one with
   // the cross that closes the app— unreachable: it opens with a drag down **from the bar**, and there is no bar. **And it is
   // a lock and not a wish**: the three taps that give the whole glass back to any other app do nothing while it is on, and
@@ -1163,37 +1163,37 @@ struct AdminOps {
   // changed (docs/30, docs/46 D1, docs/50).
   bool (*lock_screen)(bool on);
   bool (*is_locked)();
-  // **Els tres tocs del vidre, que poden ser de la pàgina** (0.189.101): three taps close the app in front and the system takes
+  // **The three taps of the glass, which may belong to the page** (0.189.101): three taps close the app in front and the system takes
   // the gesture out of the queue before the page reads it, so a page that counts taps —a lock screen— never sees one. With
   // `set_three_taps_close(false)` the gesture stays in the queue and the page's `touch.gesture()` gives it a `triple`; the
   // three presses of the key are another road and are not touched by this one. `is` says whether the system still closes
   // with them, so a page can ask without changing anything (docs/30, docs/46 D1).
   bool (*three_taps_close)();
   bool (*set_three_taps_close)(bool on);
-  // **I el pessic de tancar, que també pot ser de la pàgina** (1.1.28): the same deal as the three taps, i el mapa és qui el
-  // demana: un pessic de gran a petit era «tanca l'app» i la pàgina que fa zoom no el veia mai (l'amo: *«pots afegir dos
-  // gestos al mapa? pinch in i out»*). `touch.pinch_close(false)` el deixa a la cua (docs/30, docs/50).
+  // **And the pinch that closes, which may also belong to the page** (1.1.28): the same deal as the three taps, and the map is who
+  // asks for it: a pinch from big to small was «close the app» and the page that zooms never saw it (the owner: *«you can add two
+  // gestures to the map? pinch in and out»*). `touch.pinch_close(false)` leaves it in the queue (docs/30, docs/50).
   bool (*pinch_closes)();
   bool (*set_pinch_close)(bool on);
-  // **Una app que marxa, i el que havia deixat al sistema** (0.189.157, l'amo: *«Permet desinstalarla (esborrarla)»* i *«i que
-  // passa amb les alarmes que ha deixat l'app al sistema si es desinstala?»*): the folder of the app on its disk goes, and so do
-  // **the alarms it had armed** —una alarma d'una app que ja no hi és despertaria la placa per a res— and its session blocks.
-  // Els ajustos i la dada de la persona es queden. False is "there is no such app", which is the one thing the caller needs to
+  // **An app that leaves, and what it had left in the system** (0.189.157, the owner: *«Allow uninstalling it (erasing it)»* and *«and what
+  // happens with the alarms the app has left in the system if it is uninstalled?»*): the folder of the app on its disk goes, and so do
+  // **the alarms it had armed** —an alarm of an app that is no longer there would wake the board for nothing— and its session blocks.
+  // The settings and the data of the person stay. False is "there is no such app", which is the one thing the caller needs to
   // tell apart (docs/30, docs/40).
   bool (*uninstall)(const char* id, AdminGone& out);
-  // **La caché d'una app, esborrada** (0.189.157): the session blocks of that app, **in the memory and on the disk** —a file
+  // **The cache of an app, erased** (0.189.157): the session blocks of that app, **in the memory and on the disk** —a file
   // that stays is the very cache a person asked to forget— and nothing else of it. A block of zero and no file is not an
   // error: there was nothing to forget (docs/30, docs/75).
   bool (*forget_cache)(const char* id, AdminGone& out);
-  // **I el que una app ocupa en els seus tres terrenys** (0.189.160, l'amo: *«A l'app Aplication Info no surt mai el tamany de
-  // caché, sempre diu 0B 0 files»*): `ground` is `"data"`, `"cfg"` or `"cache"` —the folder of the app itself is `/apps/<id>`,
+  // **And what an app occupies in its three grounds** (0.189.160, the owner: *«In the Aplication Info app the size of the
+  // cache never shows, it always says 0B 0 files»*): `ground` is `"data"`, `"cfg"` or `"cache"` —the folder of the app itself is `/apps/<id>`,
   // which every app can read— and the answer is the files, the folders, the bytes and the blocks of the memory that a cache
   // holds. False is a ground this system does not have, which is the caller's mistake and not an empty disk (docs/30, docs/70).
   bool (*space_of)(const char* id, const char* ground, AdminSpace& out);
-  // **Instal·lar del dipòsit, amb el codi del sistema** (0.200.9, l'amo: *«el pas de la descarrega i instalació son comunes?»*):
+  // **Installing from the repository, with the code of the system** (0.200.9, the owner: *«are the download and install steps common?»*):
   // the chain is the kernel's —the listing of the API, the folders, the shot that is not a part of an app, the folder of work, the
   // name taken in one step and the manifest that says it is an app— and the page only waits for it, exactly as a page waits for a
-  // download. **No hi ha una segona cadena a la botiga**: dues cadenes són dues regles que es poden desdir (docs/30, docs/41).
+  // download. **There is no second chain in the shop**: two chains are two rules that can contradict each other (docs/30, docs/41).
   // False is "it did not start", and `why` is the sentence the page shows (docs/30).
   bool (*install)(const char* id, char* why, size_t cap);
 };
@@ -1202,7 +1202,7 @@ struct AdminOps {
 
 void set_admin_ops(const AdminOps& ops);
 
-// **L'últim error que el intèrpret ha dit, amb el seu rastre** (0.189.162): the message of a hook or of a task that died, in the
+// **The last error the interpreter has said, with its trace** (0.189.162): the message of a hook or of a task that died, in the
 // words the console got, plus the traceback of where —which is what a page of the system puts on the glass when an app stops—.
 // It is a copy: the machine that said it is gone by the time the kernel asks (docs/30, docs/50).
 const char* last_error_text();
@@ -1249,15 +1249,15 @@ struct UIInfo {
   uint16_t y;
 };
 
-// **Un punt del món** (1.1.30), en graus: és el que una pàgina diu d'una destinació, d'un lloc que ha trobat la cerca o d'on és
-// la persona, i el que el mapa torna quan un dit cau sobre seu (docs/30, docs/40).
+// **A point of the world** (1.1.30), in degrees: it is what a page says of a destination, of a place the search has found or of where
+// the person is, and what the map returns when a finger falls on it (docs/30, docs/40).
 struct UIMapPoint {
   double lat = 0;
   double lon = 0;
 };
 
-// El que el dit ha trobat en un mapa: els tres quadres del cantó, la lupa, la càpsula de la cerca, el paper de la llista, el
-// quadre de la roda dentada del cau, el de les capes, o el mapa mateix —que és l'única resposta que porta unes coordenades—
+// What the finger has found in a map: the three squares of the corner, the lens, the capsule of the search, the paper of the list, the
+// square of the gear of the cache, the one of the layers, or the map itself —which is the only answer that carries coordinates—
 // (docs/30, docs/90).
 enum UIMapTap : uint8_t {
   kMapTapNone = 0,
@@ -1272,44 +1272,77 @@ enum UIMapTap : uint8_t {
   kMapTapLayers,
 };
 
-// **El que una pàgina diu del seu mapa per pintar-lo** (1.1.30): tot el que el dibuix necessita i res que el dibuix hagi de
-// recordar, o sigui que el control no té estat propi i el mapa que hi ha al vidre és sempre el que diuen els camps de l'app
+// **What a page says of its map to paint it** (1.1.30): everything the drawing needs and nothing the drawing has to
+// remember, which means the control has no state of its own and the map on the glass is always what the fields of the app say
 // (docs/30, docs/90).
 struct UIMapView {
   double lat = 0;
   double lon = 0;
   uint8_t zoom = 15;
-  // La carpeta dels trossos i la capa; un `nullptr` és el sòl de l'app que corre i la mirada `ink` (docs/70).
+  // The folder of the tiles and the layer; a `nullptr` is the ground of the app that runs and the look `ink` (docs/70).
   const char* tiles = nullptr;
   const char* look = "ink";
-  bool buttons = true;    // els tres quadres del cantó: el zoom i el de seguir
-  bool scale = true;      // la barra dels metres
-  bool credit = true;     // el crèdit de la llicència, que és del dibuix
-  // **El nom de qui ha fet el dibuix** (11/12): cada estil de trossos té la seua llicència i el seu autor —l'OpenStreetMap és
-  // ODbL i el topogràfic és CC-BY-SA—, o sigui que el text el diu l'app i el control només el pinta (docs/30, docs/40).
+  bool buttons = true;    // the three squares of the corner: the zoom and the follow one
+  bool scale = true;      // the bar of the metres
+  bool credit = true;     // the credit of the licence, which belongs to the drawing
+  // **The name of who has made the drawing** (11/12): every style of tiles has its licence and its author —OpenStreetMap is
+  // ODbL and the topographic one is CC-BY-SA—, which means the text is said by the app and the control only paints it (docs/30, docs/40).
   const char* credit_text = nullptr;
-  bool search = true;     // la càpsula i la lupa
-  bool follow = false;    // la diana plena o buida
-  uint16_t results_h = 0; // el paper de la llista de respostes, quan n'hi ha
-  bool has_pin = false;   // la gota del lloc que la cerca ha trobat
+  bool search = true;     // the capsule and the lens
+  bool follow = false;    // the full or empty target
+  uint16_t results_h = 0; // the paper of the list of answers, when there is one
+  bool has_pin = false;   // the drop of the place the search has found
   double pin_lat = 0;
   double pin_lon = 0;
-  bool has_goal = false;  // la destinació, amb la seva línia de punts
+  bool has_goal = false;  // the destination, with its line of dots
   double goal_lat = 0;
   double goal_lon = 0;
-  bool has_mark = false;  // la persona
+  bool has_mark = false;  // the person
   double mark_lat = 0;
   double mark_lon = 0;
   double mark_course = 0;   // cap a on camina, en graus des del nord
-  bool mark_moves = false;  // si camina, que és quan la ratlla diu el rumb i no el camí
-  const UIMapPoint* way = nullptr;  // el carrer que la cerca ha trobat, si n'hi ha
+  bool mark_moves = false;  // whether it walks, which is when the line says the heading and not the way
+  const UIMapPoint* way = nullptr;  // the street the search has found, if there is one
   uint16_t way_count = 0;
 };
 
-// **Els trossos que falten d'una vista** (1.1.30): dotze i la vora, i el número és el sostre de la llista que el pont torna.
+// **What a page says of its 3D view** (1.1.84, the owner: *«make the 3D control a UI control and the die a model loaded with its
+// textures … this control has to serve every kind of 3D view»*): the model, where the camera is, how the model is turned and the two
+// inks. It is all the drawing needs and nothing the drawing has to remember, so the control keeps no pose of its own — what
+// happens in the view is the page's business, which is what lets a game roll a die and a viewer stand still (docs/30, docs/90).
+struct UIView3D {
+  // The model: a `V3D1` file of the disk, or `nullptr` for a view that paints nothing (docs/30).
+  const char* model = nullptr;
+  // **The turn**, row by row: the three rows are where the model's own axes point in the view's frame, which is the same matrix a
+  // page multiplies its normals by —and the one that decides which face is in front— (docs/30).
+  double rotation[9] = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+  // **The fit**: 1 fills the canvas, 0.72 is a die that has fallen to the floor and 1.4 a detail (docs/30).
+  double zoom = 1.0;
+  // The camera's distance in radii of the model; 0 is no perspective at all (docs/30).
+  double camera = 3.5;
+  // Where the middle of the model sits in the canvas, in pixels: the floor a die falls to and the lift it comes back with (docs/30).
+  int16_t shift_x = 0;
+  int16_t shift_y = 0;
+  // The paper and the ink of the view: a two-ink texture is drawn as the ink of the face over its paper (docs/30, docs/93).
+  uint8_t paper = 15;
+  uint8_t ink = 0;
+  // The size of a sample of a texture, in pixels: the pose that stays is worth a finer one than the frames of a roll (docs/30).
+  uint16_t block = 3;
+  bool edges = true;  // the line of every face
+};
+
+// What a model is, once loaded: the counts a page may want to print and, when it did not load, the reason (docs/30).
+struct UIView3DInfo {
+  uint16_t vertices = 0;
+  uint16_t faces = 0;
+  uint16_t textures = 0;
+  const char* error = nullptr;
+};
+
+// **The tiles a view is missing** (1.1.30): twelve and the edge, and the number is the ceiling of the list the bridge returns.
 const uint8_t kMapMostMissing = 48;
 
-// Un tros que el dibuix ha demanat i no hi era (1.1.30), amb el que té de la vista al mig: és l'ordre en què s'han de baixar.
+// A tile the drawing asked for and was not there (1.1.30), with what it holds of the view in the middle: it is the order in which they have to be downloaded.
 struct UIMapMiss {
   uint8_t z = 0;
   uint32_t x = 0;
@@ -1317,27 +1350,27 @@ struct UIMapMiss {
   int32_t d = 0;
 };
 
-// **El que la cua del mapa ha fet en un torn** (12/12, l'amo: *«això ho ha de fer el control, no lua, lua només mostra un mapa i
-// la barra d'abaix. La resta es tot el controlUI map (les dades de la barra d'abaix s'obtenen del control)»*): la pàgina demana una
-// vegada per torn i el control respon quants trossos queden a l'espera, si n'ha arribat un i què ha passat —amb les paraules, que
-// són de la política i no de la pàgina— (docs/30, docs/40, docs/70).
+// **What the queue of the map has done in a turn** (12/12, the owner: *«this has to be done by the control, not lua, lua only shows a map and
+// the bar below. The rest is all the controlUI map (the data of the bar below is obtained from the control)»*): the page asks once
+// per turn and the control answers how many tiles are left waiting, whether one has arrived and what has happened —with the words, which
+// are of the policy and not of the page— (docs/30, docs/40, docs/70).
 struct UIMapProgress {
-  uint16_t pending = 0;        // els trossos que la vista demana i que la cua encara té
-  // **Els trossos que la vista demanava, i només eixos** (12/12, l'amo: *«refresca massa, sobretot quan baixa tiles fora de la
-  // vista»*): the ring of look-ahead and the tiles of a view that has gone are fetched like any other, i la pàgina no ha de
-  // repintar-se per ells perquè al vidre no hi canvia res (docs/30, docs/85).
+  uint16_t pending = 0;        // the tiles the view asks for and the queue still has
+  // **The tiles the view was asking for, and only those** (12/12, the owner: *«it refreshes too much, especially when it downloads tiles outside the
+  // view»*): the ring of look-ahead and the tiles of a view that has gone are fetched like any other, and the page must not
+  // be repainted for them because nothing changes on the glass (docs/30, docs/85).
   bool arrived = false;
-  bool warmed = false;         // n'ha pujat un al cau de la memòria (el que fa el torn quan no hi ha res a baixar)
-  uint32_t x = 0;              // el tros de què parla `said`
+  bool warmed = false;         // one has gone up to the cache of the memory (what the turn does when there is nothing to download)
+  uint32_t x = 0;              // the tile `said` speaks about
   uint32_t y = 0;
   uint8_t z = 0;
-  const char* said = nullptr;  // el que la franja ha de dir, o `nullptr` quan no hi ha res a dir
+  const char* said = nullptr;  // what the band has to say, or `nullptr` when there is nothing to say
 };
 
-// **Una capa de trossos, que és del control** (12/12): el nom, l'adreça (amb tres `%d`: z, x i y), el to i el crèdit que la
-// llicència obliga a ensenyar. La pàgina no ha de saber on es demanen els trossos ni amb quin to es guarden (docs/30, docs/40).
-// **Sense valors de sèrie**: this build is `gnu++11` and a struct with member initializers is not an aggregate, o siga que una taula
-// de capes escrita amb claus no compilaria (mesurat al build de l'emulador).
+// **A layer of tiles, which belongs to the control** (12/12): the name, the address (with three `%d`: z, x and y), the tone and the credit that the
+// licence forces to show. The page does not have to know where the tiles are asked for nor with which tone they are stored (docs/30, docs/40).
+// **No default values**: this build is `gnu++11` and a struct with member initializers is not an aggregate, which means a table
+// of layers written with braces would not compile (measured on the emulator build).
 struct UIMapLayer {
   const char* name;
   const char* url;
@@ -1366,11 +1399,11 @@ struct UIOps {
   // says this after composing it, so the `present` of its loop pays no pass for a page that is already there. It is what makes
   // the window of an alarm invisible (docs/30, docs/60).
   void (*forget_the_damage)();
-  // **Les caixes de la pàgina i el deute de la pàgina encara per pagar** (0.189.38): the present of an app that is starting
+  // **The boxes of the page and the debt of the page still to be paid** (0.189.38): the present of an app that is starting
   // over the picture its manifest names —the bar of a progress grows on the splash and the page arrives whole when the app
   // is ready—. False when there is no page behind it, the same answer `present` gives (docs/30, docs/50).
   bool (*present_over)();
-  // **El vidre es queda amb el que té mentre l'app acaba una pàgina** (0.189.42): while it is held a present composes the page
+  // **The glass keeps what it has while the app finishes a page** (0.189.42): while it is held a present composes the page
   // and does not reach the glass, and the release paints the page **whole and clean** in one pass. It is the door of a card of
   // the system over the page —and of the picture of a start, which is the same thing: something of the system is on the glass
   // and the app is finishing what comes after it— (docs/30, docs/50).
@@ -1456,7 +1489,7 @@ struct UIOps {
   bool (*canvas_invalidate_rect)(int16_t slot, uint16_t x, uint16_t y, uint16_t w, uint16_t h);
   bool (*canvas_begin_draw)(int16_t slot);
   bool (*canvas_end_draw)(int16_t slot);
-  // **I el que ha pintat, al seu pare, en aquest mateix moment** (0.189.9): a control with a buffer of its own is composed
+  // **And what it has painted, to its parent, at this very moment** (0.189.9): a control with a buffer of its own is composed
   // into the canvas that holds it **right after its `on_draw`**, and not at the end of the turn, because the layers are the
   // order of the children and a control without a buffer —the bar of a menu— paints straight into the page: composed at the
   // end, the page of the box arrived after the card of the menu and covered it (the `File` of the editor and of the shell,
@@ -1494,8 +1527,8 @@ struct UIOps {
   // of it and it sinks by turning over— and **`icon` is a mark of the system** drawn instead of the word (0.185.0, docs/30).
   // **`mark_side` is where the mark goes when the button also carries a word** (0.185.3): on top of it, at its left or at its
   // right, and 0 —the top— is what a button with no word wants because then the mark is centred and the value is not read.
-  // **`ring` és el cercle al voltant de la marca** (0.192.46): buit o ple segons l'estat de la cosa que la clau encén, que és el
-  // que fa el panell del sistema amb les tres ràdios; el `ui.button` de Lua el deixa a pla i no el veu (docs/30, docs/92).
+  // **`ring` is the circle around the mark** (0.192.46): empty or full according to the state of the thing the key lights, which is
+  // what the panel of the system does with the three radios; the `ui.button` of Lua leaves it flat and does not see it (docs/30, docs/92).
   bool (*button_draw)(int16_t slot, uint8_t background, uint8_t border, bool pressed, bool focused,
                       bool primary, const char* title, const char* tag, uint8_t color, uint8_t scale,
                       bool framed, const char* icon, uint8_t mark_side, uint8_t ring);
@@ -1551,7 +1584,7 @@ struct UIOps {
                               uint8_t text, uint8_t background, uint8_t scale);
   uint8_t (*tabs_close_at)(int16_t slot, uint8_t count, uint16_t x, uint16_t y);
   uint8_t (*tabs_tab_at)(int16_t slot, uint8_t count, uint16_t x, uint16_t y);
-  // **En quantes files i columnes cauen les pestanyes** (0.189.106): a strip taller than one row spreads its tabs over
+  // **In how many rows and columns the tabs fall** (0.189.106): a strip taller than one row spreads its tabs over
   // rows, and the stops of the dial and the box of a finger are the cells of that grid —the same one the paint uses, or
   // a finger would choose a tab the glass did not draw it on— (docs/30, docs/90).
   bool (*tabs_grid)(int16_t slot, uint8_t count, uint8_t* rows, uint8_t* columns);
@@ -1577,10 +1610,10 @@ struct UIOps {
   // and four slices whose tones the app can work out for its legend.
   bool (*sparkline_draw)(int16_t slot, const uint16_t* samples, const uint16_t* top, uint8_t count,
                          uint8_t color, uint8_t background);
-  // **I el gràfic d'una sèrie en el temps** (0.189.144): la línia, el marc, les tres guies amb els seus números i les
-  // dues hores de la finestra. Els valors i els minuts els dona l'app, que és qui sap quina finestra ensenya.
-  // **I `span`**, la finestra que no es mou (0.192.50): zero és la de les mostres i un número és la que es queda quieta mentres
-  // la corba hi camina (docs/30, docs/90).
+  // **And the chart of a series in time** (0.189.144): the line, the frame, the three guides with their numbers and the
+  // two hours of the window. The values and the minutes are given by the app, which is the one that knows which window it shows.
+  // **And `span`**, the window that does not move (0.192.50): zero is the one of the samples and a number is the one that stays still while
+  // the curve walks on it (docs/30, docs/90).
   bool (*chart_draw)(int16_t slot, const int16_t* values, const int32_t* times, uint8_t count, uint8_t ink,
                      uint8_t background, uint8_t scale, const char* suffix, int32_t low, int32_t high,
                      uint8_t decimals, const char* axis_left, const char* axis_right, uint8_t gap_minutes,
@@ -1588,7 +1621,7 @@ struct UIOps {
   bool (*pie_draw)(int16_t slot, const uint16_t* slices, uint8_t count, uint8_t color, uint8_t background);
   // **A calendar month** (docs/30, docs/90): seven columns and six weeks, the names of the days from the app —a
   // language is not the kernel's— and which day a point of the grid is on, for the finger.
-  // **I els dies que tenen alguna cosa, en un bit cada un** (0.189.171): the calendar of an agenda says which days are
+  // **And the days that have something, one bit each** (0.189.171): the calendar of an agenda says which days are
   // not empty, and that is a fact the app has and the control did not know how to draw (docs/30, docs/45).
   bool (*month_draw)(int16_t slot, uint16_t year, uint8_t month, uint8_t selected, uint8_t today,
                      const char* const* weekdays, uint32_t marks, uint8_t text, uint8_t dim, uint8_t background,
@@ -1603,7 +1636,7 @@ struct UIOps {
   bool (*textbox_draw)(int16_t slot, const char* text, uint16_t cursor, bool caret, bool mask, uint8_t color,
                        uint8_t background, uint8_t border, uint8_t scale, bool clear, uint8_t clear_color);
   uint16_t (*textbox_inside)(int16_t slot, uint8_t scale);
-  // **El quadre del botó que buida la caixa** (0.184.0): the square the cross is drawn in, in the control's own pixels, so
+  // **The box of the button that empties the field** (0.184.0): the square the cross is drawn in, in the control's own pixels, so
   // the finger that lands on it clears the box with the same geometry the paint used (docs/30, docs/90).
   bool (*textbox_clear_box)(int16_t slot, uint8_t scale, uint16_t& x, uint16_t& y, uint16_t& w, uint16_t& h);
   // **The keyboard is the system's and not a control** (docs/90): the app shows it, asks the band it takes and
@@ -1613,18 +1646,18 @@ struct UIOps {
   bool (*keyboard_visible)();
   uint16_t (*keyboard_height)();
   void (*keyboard_typed)(int code);
-  // **Les opcions del teclat i l'últim dibuix** (1.1.69): a page that teaches the band turns `learning` on and says which letter
-  // it is teaching, i una que vol guardar o ensenyar el que el dit ha fet pregunta `last_ink` (docs/30, docs/70).
+  // **The options of the keyboard and the last drawing** (1.1.69): a page that teaches the band turns `learning` on and says which letter
+  // it is teaching, and one that wants to store or show what the finger has done asks `last_ink` (docs/30, docs/70).
   bool (*keyboard_learning)();
   void (*keyboard_set_learning)(bool on);
   void (*keyboard_teach)(char text);
   void (*keyboard_set_write)(bool on);
   bool (*keyboard_last_ink)(ink::Reading& out);
-  // **Tirar el dibuix** (1.1.75): the page that is looking at the band says the drawing was not the letter, o sigui que el
-  // caixa de la tinta es buida, la línia de la banda no en diu res i la lectura que esperava una pàgina deixa d'esperar-se
+  // **Throwing the drawing away** (1.1.75): the page that is looking at the band says the drawing was not the letter, which means the
+  // box of the ink is emptied, the line of the band says nothing about it and the reading a page was waiting for stops being waited
   // (docs/30).
   void (*keyboard_clear_ink)();
-  // **Una pàgina que viu amb la banda** (1.1.75): a page whose whole job happens on the band of the hand says `keep`, i un
+  // **A page that lives with the band** (1.1.75): a page whose whole job happens on the band of the hand says `keep`, and a
   // finger on any of its own controls stops taking the band down (docs/30).
   bool (*keyboard_kept)();
   void (*keyboard_set_kept)(bool on);
@@ -1678,7 +1711,7 @@ struct UIOps {
                                uint8_t scale, uint16_t x, uint16_t y);
   uint8_t (*menu_bar_entry_at)(int16_t slot, const UIMenuBarTitle* titles, uint8_t count, uint8_t open,
                                uint16_t bar_height, uint8_t scale, uint16_t x, uint16_t y);
-  // **El forat del desplegable d'una barra** (0.192.39): the bar paints its card straight into the page and has no buffer, so the
+  // **The hole of the drop-down of a bar** (0.192.39): the bar paints its card straight into the page and has no buffer, so the
   // rectangle it left has to be turned back to paper and the controls under it asked to paint themselves again — which is what the
   // hole of a card that goes away does. The box is the one the bar remembers from its last paint (docs/30, docs/90).
   bool (*menu_bar_hole)(int16_t slot);
@@ -1767,15 +1800,15 @@ struct UIOps {
   // second one is the same on a canvas of the app, which is where a launcher turns its icon over.
   bool (*invert)(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* mode);
   bool (*canvas_invert)(int16_t slot, uint16_t x, uint16_t y, uint16_t w, uint16_t h, const char* mode);
-  // **El cubell d'un canvas** (0.192.47): omple la regió del to que hi ha a `x, y` amb `level`, i és una primitiva del nucli perquè
-  // la pàgina d'un dibuix no cap a l'intèrpret (docs/30, docs/50).
+  // **The bucket of a canvas** (0.192.47): it fills the region of the tone at `x, y` with `level`, and it is a primitive of the kernel because
+  // the page of a drawing does not fit in the interpreter (docs/30, docs/50).
   bool (*canvas_fill)(int16_t slot, uint16_t x, uint16_t y, uint8_t level, const char* mode);
-  // **On cau un dit dins una caixa d'una línia** (0.179.77): the column the finger asked for, as an offset in the text. A box of
+  // **Where a finger falls inside a box of one line** (0.179.77): the column the finger asked for, as an offset in the text. A box of
   // one line has no rows to work out —only a column— and this is what puts the caret where a person tapped, the same way the box
   // of several lines does it at the lift (docs/30, docs/90).
   uint16_t (*textbox_column_at)(int16_t slot, const char* text, uint8_t scale, uint16_t x);
   // **A picker: the card of one choice** (0.189.102, docs/30, docs/90), the `OptionPicker` of the paper project.
-  // **El desplegable d'un camp**: a card over the page with the name of the field, the values of one page as the rows of the
+  // **The drop-down of a field**: a card over the page with the name of the field, the values of one page as the rows of the
   // system —the chosen one a band of ink— and, when there is more than one page, **two keys at the foot** that turn it and
   // the paginator of the system between them. The app gives the words and the chosen one and nothing else: the geometry, the
   // paint, the finger and the pages are the kernel's, and they are one function asked by the three of them (docs/90).
@@ -1800,20 +1833,20 @@ struct UIOps {
   };
   UIPickerPages (*picker_pages)(int16_t slot, const char* title, const char* const* labels, uint16_t count,
                                 uint16_t index, uint16_t page, uint8_t scale);
-  // **On cau el número d'un slider quan hi cau un dit** (0.192.34, l'amo: *«L'slider de l'app banner es un control UI? … Si moc
-  // l'slider no passa res de res»*): the value a finger that lands at `x` —in the frame of the view— asks for, with the geometry
+  // **Where the number of a slider falls when a finger falls on it** (0.192.34, the owner: *«Is the slider of the banner app a UI control? … If I move
+  // the slider nothing happens at all»*): the value a finger that lands at `x` —in the frame of the view— asks for, with the geometry
   // the knob is drawn with and snapped to the control's `step`. **A slider was only moved by the dial**, and a board with a glass
-  // and one key has no dial: el control era d'una pàgina que ningú no podia canviar (docs/30, docs/90).
+  // and one key has no dial: the control belonged to a page nobody could change (docs/30, docs/90).
   int16_t (*slider_value_at)(int16_t slot, uint16_t x, const char* suffix, uint8_t scale, int16_t minimum,
                              int16_t maximum, int16_t step);
-  // **Guardar el que hi ha en un canvas** (0.192.51, l'amo: *«Si exportar la imatge a png es massa feixuc per l'app lua, que ho faci
-  // el sistema (li passes el canvas i ell guarda)»*): the pixels a canvas already has, written as a **PNG** of eight bits of grey. The
-  // app gives the canvas and the path and nothing else —ni un byte de píxels, ni una fila, ni una compressió—, i un dibuix de mig
-  // megabyte surt d'una crida en lloc de mig milió de voltes de Lua (docs/30, docs/75).
+  // **Storing what a canvas holds** (0.192.51, the owner: *«If exporting the picture to png is too heavy for the lua app, let the
+  // system do it (you pass it the canvas and it stores it)»*): the pixels a canvas already has, written as a **PNG** of eight bits of grey. The
+  // app gives the canvas and the path and nothing else —not one byte of pixels, not one row, not one compression—, and a drawing of half
+  // a megabyte comes out in one call instead of half a million turns of Lua (docs/30, docs/75).
   bool (*canvas_export)(int16_t slot, const char* path, const char*& code, const char*& reason);
   // ----------------------------------------------------------------------------------------------
-  // **El mapa** (1.1.30, l'amo: *«Converteix el mapa en un control UI ... Així el redibuixat podrà fer-se en C++ més
-  // ràpidament»*). A page that draws tiles asked the card for twelve of them for each frame of a finger, and every tile was a
+  // **The map** (1.1.30, the owner: *«Turn the map into a UI control ... That way the redraw can be done in C++ more
+  // quickly»*). A page that draws tiles asked the card for twelve of them for each frame of a finger, and every tile was a
   // call through this bridge: the drawing is the kernel's now, one call a frame, and the pixels never leave it (docs/30, docs/90).
   // **The view is the app's and it is handed in for every call**: the control keeps no state of its own, so the map on the
   // glass is always what the fields of the page say (docs/30).
@@ -1826,26 +1859,35 @@ struct UIOps {
   // The map moved and zoomed: the page writes the numbers back into the fields of the control.
   void (*map_pan)(int16_t slot, const UIMapView& view, int16_t dx, int16_t dy, double& lat, double& lon);
   void (*map_zoom)(int16_t slot, const UIMapView& view, int8_t steps, double& lat, double& lon, uint8_t& zoom_out);
-  // **Un tros de la tira de fora, a la memòria abans que el dit hi arribi** (1.1.30): one tile a call, so a page that is waiting
+  // **A tile of the outer strip, in the memory before the finger reaches it** (1.1.30): one tile a call, so a page that is waiting
   // for nothing pays a read of the card nobody is waiting for (docs/70, docs/75).
   bool (*map_warm)(int16_t slot, const UIMapView& view);
   void (*map_project)(double lat, double lon, uint8_t zoom, double& x, double& y);
   void (*map_unproject)(double x, double y, uint8_t zoom, double& lat, double& lon);
   double (*map_metres_per_pixel)(double lat, uint8_t zoom);
-  // **El cau dels trossos, que és de tots els mapes del sistema**: the decoded tiles live in the memory that is not the heap and
+  // **The cache of the tiles, which belongs to all the maps of the system**: the decoded tiles live in the memory that is not the heap and
   // every page that shows a map reads the same slots (docs/75).
   bool (*map_cache_ready)();
   uint8_t (*map_cache_tiles)();
   void (*map_cache_forget)();
-  // **La cua dels trossos, que també és del control** (12/12): una crida per torn fa la feina sencera —el que la vista troba a
-  // faltar, la corona del look-ahead, un tros de la xarxa, una lectura de la targeta en un moment que ningú espera— i la pàgina
-  // només diu quina vista mira i llig els números de la franja. La política del servei viu en un lloc i no a cada app (docs/40).
+  // **The queue of the tiles, which also belongs to the control** (12/12): one call per turn does the whole job —what the view finds
+  // missing, the crown of look-ahead, one tile of the network, one read of the card in a moment nobody is waiting for— and the page
+  // only says which view it looks at and reads the numbers of the band. The policy of the service lives in one place and not in every app (docs/40).
   bool (*map_pump)(int16_t slot, const UIMapView& view, UIMapProgress& out);
-  // **Les capes del servidor**: quantes en sap el control i quina és la d'un nom (docs/30, docs/40).
+  // **The layers of the server**: how many the control knows and which one belongs to a name (docs/30, docs/40).
   uint8_t (*map_layers)(UIMapLayer* out, uint8_t capacity);
   bool (*map_layer)(const char* name, UIMapLayer& out);
-  // **La cua es buida**: una pàgina que ha canviat de capa o de zoom, o que ha perdut la targeta, no vol el que hi havia (docs/30).
+  // **The queue is emptied**: a page that has changed layer or zoom, or that has lost the card, does not want what was there (docs/30).
   void (*map_queue_forget)();
+  // **The 3D view** (1.1.84): the model of the disk, projected with the turn, the camera and the fit of the page, painted in the
+  // control's canvas with its two inks. The drawing is the kernel's and the pose is the page's, so a game and a viewer share one
+  // control (docs/30, docs/90). At the end for the same reason as the map: the fields of this table keep the order of the struct
+  // and what is added goes last.
+  bool (*view3d_draw)(int16_t slot, const UIView3D& view, const char* mode);
+  // **The model is loaded without drawing it**, which is what a page that wants to know whether its file is there asks (docs/30).
+  bool (*view3d_load)(int16_t slot, const char* path, UIView3DInfo& out);
+  // The model is let go: a page that changes model or that leaves the page gives the block back (docs/75).
+  void (*view3d_forget)(int16_t slot);
 };
 
 void set_ui_ops(const UIOps& ops);
@@ -1874,8 +1916,8 @@ struct BookStyle {
   // white and the paper black, and the plates of the page inverted as they are painted. It is not saved anywhere: it is
   // how this page is painted now (docs/46, C9).
   bool dark = false;
-  // **Quantes línies del final es repeteixen a la pàgina següent** (1.1.48, docs/46 C20): zero és cap. La pàgina no les
-  // repeteix: en diu el començament a `overlap`, que és el byte on ha de començar la que les repeteix (docs/46).
+  // **How many lines of the end repeat on the next page** (1.1.48, docs/46 C20): zero is none. The page does not
+  // repeat them: it says their beginning in `overlap`, which is the byte where the one that repeats them has to start (docs/46).
   int16_t overlap_lines = 0;
   // What comes back.
   int32_t next = 0;
@@ -1886,7 +1928,7 @@ struct BookStyle {
   int32_t overlap = -1;
 };
 
-// **Una paraula de la pàgina que hi ha composta** (1.1.48): its first byte, the byte where the reader stops —the next word of the
+// **A word of the page that has been composed** (1.1.48): its first byte, the byte where the reader stops —the next word of the
 // page, or the start of the page after the last one—, its box, and its letters inside the block of the book.
 struct BookWord {
   int32_t at = -1;
@@ -1897,6 +1939,9 @@ struct BookWord {
   int16_t h = 0;
   const char* text = nullptr;
   int32_t len = 0;
+  // **The door the word goes to** (1.1.82): the `href` of the link the word is inside, or nullptr when it is not a door
+  // (docs/46, C22).
+  const char* link = nullptr;
 };
 
 struct BookOps {
@@ -1927,18 +1972,21 @@ struct BookOps {
   // is half an answer —the book may not carry it, it may be bigger than the block that holds a picture, or it may be a
   // file this system does not read— so an app that asks for one can say which. Never nullptr.
   const char* (*picture_why)();
-  // **On és un nom dins d'un capítol i quina paraula hi ha sota el dit** (1.1.48, docs/46 C14): the two questions a table of
+  // **Where a name is inside a chapter and which word is under the finger** (1.1.48, docs/46 C14): the two questions a table of
   // contents, a note and a highlight ask —`anchor` answers the byte of an `id`, -1 when it is not there— and `word_at` fills a
   // box of the last page with the word under a point, its two bytes and its box.
   int32_t (*anchor)(const char* chapter, const char* name);
-  // **La ratlla d'una anotació** (1.1.48): paints two pixels under every word of the last page whose byte is in `[from, to)`, in
+  // **The line of an annotation** (1.1.48): paints two pixels under every word of the last page whose byte is in `[from, to)`, in
   // the canvas the page was composed in, with `level` as the ink (the app says which one on a dark page).
   bool (*mark)(int16_t slot, int32_t from, int32_t to, uint8_t level);
-  // **Les paraules d'un tros del capítol obert** (1.1.48): the text of a highlight, one byte per letter and with the tags out.
+  // **The words of a piece of the open chapter** (1.1.48): the text of a highlight, one byte per letter and with the tags out.
   int32_t (*text_of)(int32_t from, int32_t to, char* out, int32_t cap);
-  // **La paraula sota un punt**: the shape is here and not `kernel::book::Word` because this header cannot see the kernel —the
-  // kernel is what includes this one— i les dues taules diuen els mateixos set números (docs/46).
+  // **The word under a point**: the shape is here and not `kernel::book::Word` because this header cannot see the kernel —the
+  // kernel is what includes this one— and the two tables say the same seven numbers (docs/46).
   bool (*word_at)(int16_t x, int16_t y, BookWord& out);
+  // **Whether the open chapter is text** (1.1.82, docs/46 C23): false when its words are neither UTF-8 nor Latin-1, which is what makes
+  // a page of rubbish have a sentence instead of no explanation at all (docs/46).
+  bool (*garbled)();
 };
 
 void set_book_ops(const BookOps& ops);
@@ -1983,7 +2031,7 @@ void button_failed(const char* code);
 // the same shape as on_alarm, so it cannot await (docs/30).
 bool call_button(const char* kind, int64_t held_ms, uint32_t key);
 
-// **Si l'app s'ha posat a la cua dels botons** (0.181.2): an app that registered a listener chose the queue, so the hook
+// **Whether the app has put itself in the queue of the buttons** (0.181.2): an app that registered a listener chose the queue, so the hook
 // `on_button` is not called a second time behind its back —the same press would arrive twice, once with the event and once
 // with the hook— (docs/30).
 bool has_button_listener();
@@ -2008,15 +2056,15 @@ void net_progress(bool up, const char* code, int32_t count = -1);
 // is the file a page too big for memory went to**: the promise is then
 // `{status, path, bytes}` and the page is read from the volume, not from here
 // (docs/30, docs/75).
-// **`why` és el que la placa ha dit de la pàgina que no ha arribat** (0.200.62): `E_IO` vol dir «el volum ha
-// refusat la pàgina» i el driver sap si no hi cabia, si no l'ha pogut obrir o si s'ha quedat a mig escriure; quan
-// ve, és el missatge de la taula d'error i la persona llegeix el motiu i no el codi sol (docs/30, docs/75).
+// **`why` is what the board has said of the page that did not arrive** (0.200.62): `E_IO` means «the volume has
+// refused the page» and the driver knows whether it did not fit, whether it could not open it or whether it was left half written; when
+// it comes, it is the message of the error table and the person reads the reason and not the bare code (docs/30, docs/75).
 void http_progress(bool ok, const char* code, int status, const char* body, uint32_t len,
                    const char* saved_path = nullptr, const char* why = nullptr);
 
 // **La resposta d'una instal·lació del dipòsit a la pàgina que l'espera** (0.200.9): the promise `admin.install(id)` gave back is
 // settled with `{files, folders, bytes}` when the app took its name whole and with an error table when it did not, which is the
-// same shape a page has for a download. **Qui la crida és el nucli** quan l'última baixada de la cadena ha arribat, i no la pàgina:
+// same shape a page has for a download. **Who calls it is the kernel** when the last download of the chain has arrived, and not the page:
 // the page is suspended at its `await` and it is the chain that knows that it finished (docs/30, docs/41).
 void install_progress(bool ok, const char* why, uint32_t files, uint32_t folders, uint32_t bytes);
 
@@ -2068,10 +2116,10 @@ struct Boot {
   // —`"sys,console,ui"`—, and the machine is built with those and no others. A table that is not in the list is **not there
   // at all**, so `a2dp ~= nil` is a question a page can ask and a nil is the whole answer (docs/30, docs/40).
   //
-  // **Una llista i no un grapat de senyals**: `admin` no és una clau de si o no sinó un nom més de la mateixa llista, i el
-  // que fa és el que fa qualsevol altre permís —la taula hi és o no hi és, abans que l'app corri una línia, i sense cap
-  // manera de preguntar-ho en marxa—. **No és un permís de run time**: una pàgina sense `admin` no troba una taula que
-  // refusa, troba un `nil`, que és la diferència entre «no pots» i «no hi és» (docs/30, docs/40).
+  // **A list and not a handful of flags**: `admin` is not a yes-or-no key but one more name of the same list, and what
+  // it does is what any other permission does —the table is there or it is not, before the app runs a line, and with no
+  // way of asking it while it runs—. **It is not a run-time permission**: a page without `admin` does not find a table that
+  // refuses, it finds a `nil`, which is the difference between «you cannot» and «it is not there» (docs/30, docs/40).
   //
   // **Null is not the same as a word**: null is a machine made by something that had no manifest to read —a test, the state
   // `compiles` opens for a tool— and it gets every table this build offers; a word, even an empty one, is an app's answer and
@@ -2143,12 +2191,12 @@ int32_t until_next_ms();
 // with Enter (docs/30).
 void feed_console(const char* data, size_t len);
 
-// **Si l'app del cable vol la línia** (1.1.20): cert mentre llegeix el consola —una `read` esperant o el mode cru— i fals per a una
-// app que no hi parla mai (una càmera, un rellotge, un joc sense terminal). Ho pregunta la shell abans d'encaminar-hi una línia: una
-// app que no llegeix no se l'ha de quedar, perquè el que la persona escriu aleshores és per al sistema (docs/30, docs/50).
+// **Whether the app of the wire wants the line** (1.1.20): true while it reads the console —a `read` waiting or the raw mode— and false for an
+// app that never speaks there (a camera, a clock, a game with no terminal). The shell asks it before routing a line there: an
+// app that does not read must not keep it, because what the person writes then is for the system (docs/30, docs/50).
 bool console_takes_lines();
 
-// **La sortida d'emergència d'una app que no llegeix el consola** (1.1.23): the three ESC of docs/30 are the way out of an app
+// **The emergency exit of an app that does not read the console** (1.1.23): the three ESC of docs/30 are the way out of an app
 // that stopped listening, and an app that never asks for a line is exactly the one that stopped listening —a loop of five
 // million steps never reads—. The shell hands the ESC bytes here **before** it decides that the line is the person's, and
 // what comes back is whether the app has had its three (docs/30, docs/50).
@@ -2163,8 +2211,8 @@ const char* app_id();
 bool app_is_admin();
 
 // The file the app was asked to open, or nullptr. It is what a sleep has to write
-// down along with the app, or the app would come back without it (docs/90). **I el mateix que ha de dir l'apartada d'una
-// finestra d'alarma** (0.200.45): the page comes back with the file it had, o sigui que un llibre torna a ser el mateix llibre.
+// down along with the app, or the app would come back without it (docs/90). **And the same thing the putting away of an
+// alarm window has to say** (0.200.45): the page comes back with the file it had, which means a book is the same book again.
 const char* app_path();
 
 // Calls a global function of the app with no arguments, when the app declares it
@@ -2198,15 +2246,15 @@ size_t used_bytes();
 size_t peak_bytes();
 size_t limit_bytes();
 
-// **On viu l'intèrpret** (0.192.93, l'amo: *«De quin tipus de memoria parla? 384.1Kb es molta... d'on la treu? quina part es dram quina
-// psram quina altres tipus?»*): `used_bytes` és una suma i no diu a quina de les dues cases de la placa són els bytes. The interpreter
-// asks the PAL for **one block per Lua object**, i el PAL en dona de la RAM del xip als petits i de la PSRAM als grans —i als petits
-// també, quan la RAM és a punt de baixar del seu terra—, o sigui que el repartiment no es pot deduir de la mida: es compta a cada
-// petició (docs/20, docs/75).
+// **Where the interpreter lives** (0.192.93, the owner: *«What kind of memory is it talking about? 384.1Kb is a lot... where does it get it? which part is dram which
+// psram which other types?»*): `used_bytes` is a sum and does not say in which of the two houses of the board the bytes are. The interpreter
+// asks the PAL for **one block per Lua object**, and the PAL gives them from the chip's RAM for the small ones and from the PSRAM for the big ones —and for the small
+// ones too, when the RAM is about to fall below its floor—, which means the split cannot be deduced from the size: it is counted on every
+// request (docs/20, docs/75).
 struct Homes {
-  size_t ram_bytes = 0;      // el que viu a la RAM del xip
-  uint32_t ram_blocks = 0;   // i en quants trossos, que és el que diu la fragmentació
-  size_t extra_bytes = 0;    // el que viu a la memòria extra (la PSRAM)
+  size_t ram_bytes = 0;      // what lives in the RAM of the chip
+  uint32_t ram_blocks = 0;   // and in how many pieces, which is what the fragmentation says
+  size_t extra_bytes = 0;    // what lives in the extra memory (the PSRAM)
   uint32_t extra_blocks = 0;
 };
 Homes homes();
@@ -2230,9 +2278,9 @@ uint32_t turn_budget_min();
 uint32_t turn_budget_max();
 bool set_turn_budget(uint32_t instructions);
 
-// **El parpalleig del cursor, que és de la persona i no d'aquest fitxer** (0.189.34, l'amo: *«Crea una opcio nova de cfg
-// anomenada "cursor delay" Allarga el parpalleig del cursor a 850milis. Aquest valor es comú a tots els cursors del
-// sistema»*): every caret of this system —the box of one line, the box of several taken by the finger or by the dial, the
+// **The blink of the cursor, which belongs to the person and not to this file** (0.189.34, the owner: *«Create a new cfg option
+// called "cursor delay" Lengthen the blink of the cursor to 850milis. This value is common to all the cursors of the
+// system»*): every caret of this system —the box of one line, the box of several taken by the finger or by the dial, the
 // terminal of the shell while the band is down and the note of the time clock— blinks with **this** number of
 // milliseconds, and it is one number so that two cursors on one glass cannot turn at two speeds (docs/30, docs/90).
 //

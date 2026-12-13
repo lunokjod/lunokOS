@@ -1,12 +1,12 @@
-// **Un PNG de vuit bits de gris, escrit a trossos** (0.192.51, l'amo: *«Si exportar la imatge a png es massa feixuc per l'app lua, que
+// **An eight bit grey PNG, written in pieces** (0.192.51, the owner: *«If exporting the image to png is too heavy for the lua app, may
 // ho faci el sistema (li passes el canvas i ell guarda)»*).
 //
-// **Per què no es comprimeix**: a board has a deflate in `lib/inflate` to *read* a PNG and nothing to write one, and a compressor is
+// **Why it is not compressed**: a board has a deflate in `lib/inflate` to *read* a PNG and nothing to write one, and a compressor is
 // a whole other thing than a decompressor. The zlib stream of a PNG may be **stored** —blocks of raw bytes with their length—, o sigui
-// que el fitxer és més gran i és exactament tan vàlid: qualsevol programa l'obre, i el que costa és el fil del bus i no la CPU
+// that the file is bigger and it is exactly as valid: any program opens it, and what it costs is the bus thread and not the CPU
 // (docs/30, docs/75).
 //
-// **El filtre de cada fila és zero**: a filter that predicts with the row above would need the row above, and the picture arrives here
+// **The filter of every row is zero**: a filter that predicts with the row above would need the row above, and the picture arrives here
 // as a buffer that is already two pixels a byte. Zero is no prediction and the reader rebuilds the row byte for byte (PNG spec §9).
 #include "img/img.h"
 
@@ -15,17 +15,17 @@
 namespace img {
 namespace {
 
-// **Els quatre bytes de la signatura** (PNG spec §5.2): els mateixos a tots els PNG del món.
+// **The four bytes of the signature** (PNG spec §5.2): the same in every PNG of the world.
 const uint8_t kSignature[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
 
-// **El tros de sortida**: a block of raw rows with its five bytes of header goes out together, o sigui que una foto de mig megabyte són
-// quatre-centes escriptures i no mig milió. Mil vint-i-quatre bytes és el que cap en un bufet estàtic sense menjar la RAM d'una pàgina
+// **The piece of output**: a block of raw rows with its five bytes of header goes out together, so a photo of half a megabyte is
+// four hundred writes and not half a million. One thousand and twenty-four bytes is what fits in a static buffer without eating the RAM of a page
 // (docs/75).
 const uint32_t kPayload = 1024;
 uint8_t g_block[5 + kPayload];
 
-// **El CRC del PNG, bit a bit** (PNG spec §5.5, el polinomi de sempre): les dades que el demanen són el nom del tros i els seus bytes, i
-// el tros gros —el de la imatge— el demana sobre tot el que s'ha escrit, o sigui que es va acumulant mentre s'escriu (docs/75).
+// **The CRC of the PNG, bit by bit** (PNG spec §5.5, the polynomial of always): the data that ask for it are the name of the piece and its bytes, and
+// the big piece —the one of the image— asks for it over everything that has been written, so it is accumulated while it is written (docs/75).
 uint32_t crc_step(uint32_t crc, const uint8_t* data, uint32_t len) {
   static const uint32_t kPolynomial = 0xEDB88320u;
   for (uint32_t i = 0; i < len; ++i) {
@@ -37,7 +37,7 @@ uint32_t crc_step(uint32_t crc, const uint8_t* data, uint32_t len) {
   return crc;
 }
 
-// **L'Adler-32 del zlib** (RFC 1950 §9): dos comptes módulo 65521, el del byte i el de la suma de bytes.
+// **The Adler-32 of zlib** (RFC 1950 §9): two counts modulo 65521, the one of the byte and the one of the sum of bytes.
 uint32_t adler_step(uint32_t adler, const uint8_t* data, uint32_t len) {
   const uint32_t kMod = 65521u;
   uint32_t a = adler & 0xFFFFu;
@@ -63,8 +63,8 @@ void put_le16(uint8_t* out, uint16_t value) {
   out[1] = static_cast<uint8_t>((value >> 8) & 0xFF);
 }
 
-// **Un tros sencer**: la llargada, el nom, el que porta i el seu CRC (PNG spec §5.3). El CRC del tros gros no pot passar per aquí perquè
-// el que porta no és a la memòria, i per això hi ha la versió que rep el CRC ja fet.
+// **A whole piece**: the length, the name, what it carries and its CRC (PNG spec §5.3). The CRC of the big piece cannot go through here because
+// what it carries is not in memory, and that is why there is the version that receives the CRC already made.
 bool write_chunk(PngSink& sink, const char* name, const uint8_t* data, uint32_t len) {
   uint8_t head[8];
   put_be32(head, len);
@@ -79,7 +79,7 @@ bool write_chunk(PngSink& sink, const char* name, const uint8_t* data, uint32_t 
 
 }  // namespace
 
-// **Quant fa el fitxer**: la signatura, el capçal, la imatge i el comiat. És el número que una pàgina mira abans d'escriure per saber si
+// **How big the file is**: the signature, the header, the image and the farewell. It is the number a page looks at before writing to know whether
 // hi cap al disc (docs/70).
 uint32_t png_bytes(uint16_t width, uint16_t height) {
   if (width == 0 || height == 0) return 0;
@@ -121,7 +121,7 @@ bool png_write_rows(uint16_t width, uint16_t height, RowSource& source, PngSink&
   const uint32_t line = static_cast<uint32_t>((width + 1) / 2);
   if (!sink.write(kSignature, sizeof(kSignature))) return false;
 
-  // **El capçal de la imatge** (PNG spec §11.2.2): vuit bits, gris, sense entrelaçament.
+  // **The header of the image** (PNG spec §11.2.2): eight bits, grey, without interlacing.
   uint8_t ihdr[13];
   put_be32(ihdr, width);
   put_be32(ihdr + 4, height);
@@ -132,36 +132,36 @@ bool png_write_rows(uint16_t width, uint16_t height, RowSource& source, PngSink&
   ihdr[12] = 0;  // no interlace
   if (!write_chunk(sink, "IHDR", ihdr, sizeof(ihdr))) return false;
 
-  // **El tros de la imatge**: la seva llargada no es coneix fins al final —el que porta és el que s'està escrivint—, o sigui que el
-  // que es fa és comptar-lo i escriure'l al cap: el tros gros s'escriu a trossos i el seu CRC s'acumula per aquí (docs/75).
+  // **The piece of the image**: its length is not known until the end —what it carries is what is being written—, so what
+  // is done is to count it and write it at the head: the big piece is written in pieces and its CRC is accumulated here (docs/75).
   const uint32_t raw_total = static_cast<uint32_t>(height) * (1u + width);
   uint32_t adler = 1u;
   uint32_t crc = crc_step(0xFFFFFFFFu, reinterpret_cast<const uint8_t*>("IDAT"), 4);
   uint32_t written = 0;
   const uint32_t zlib_len = 2u + raw_total + ((raw_total + kPayload - 1) / kPayload) * 5u + 4u;
 
-  // El cap del tros gros: llargada i nom, i l'inici del zlib stream.
+  // The head of the big piece: length and name, and the start of the zlib stream.
   {
     uint8_t head[8];
     put_be32(head, zlib_len);
     memcpy(head + 4, "IDAT", 4);
     if (!sink.write(head, sizeof(head))) return false;
-    // **El nom del tros ja és dins del CRC** (PNG spec §5.3): it went in when `crc` was started, o sigui que aquí no s'hi torna —un
-    // "IDAT" comptat dues vegades és un fitxer que cap lector obre, i el que el lector diu és `bad header checksum` (vist amb Pillow).
+    // **The name of the piece is already inside the CRC** (PNG spec §5.3): it went in when `crc` was started, so here it does not go again —an
+    // "IDAT" counted twice is a file no reader opens, and what the reader says is `bad header checksum` (seen with Pillow).
     const uint8_t zhead[2] = {0x78, 0x01};  // deflate, finestra de 32K, sense diccionari: (0x7801 % 31) == 0
     if (!sink.write(zhead, sizeof(zhead))) return false;
     crc = crc_step(crc, zhead, sizeof(zhead));
   }
 
-  // **Les files, de dalt a baix**: el filtre de cada una és zero i darrere seu van els grisos de la fila, el nivell del vidre vegades
-  // disset, que és el que un ull llegeix del panell (docs/30).
+  // **The rows, from top to bottom**: the filter of each one is zero and behind it go the greys of the row, the level of the screen times
+  // seventeen, which is what an eye reads from the panel (docs/30).
   uint32_t at = 0;  // quantes dades crues s'han escrit
   for (uint16_t y = 0; y < height; ++y) {
     const uint8_t* packed = nullptr;
     uint32_t stride = 0;
     if (!source.row(y, packed, stride) || packed == nullptr || stride < line) return false;
-    // Una fila es parteix entre dos blocs si cal, i el que es fa és omplir el bloc amb les dades crues i buidar-lo quan és ple o quan
-    // s'ha acabat la imatge.
+    // A row is split between two blocks if needed, and what is done is to fill the block with the raw data and empty it when it is full or when
+    // the image has finished.
     uint32_t column = 0;
     while (column <= width) {
       const uint32_t room = kPayload - at;
@@ -194,7 +194,7 @@ bool png_write_rows(uint16_t width, uint16_t height, RowSource& source, PngSink&
       }
     }
   }
-  // El que queda del darrer bloc, que és el darrer de debò.
+  // What is left of the last block, which is the real last one.
   if (at > 0) {
     g_block[0] = 0x01;
     put_le16(g_block + 1, static_cast<uint16_t>(at));

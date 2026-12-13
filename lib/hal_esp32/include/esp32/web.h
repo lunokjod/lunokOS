@@ -1,5 +1,5 @@
-// **El servei web d'aquest xip** (1.1.0): `esp_https_server` amb un certificat que la placa es fa ella mateixa, i el mateix
-// porter que l'emulador, perquè el nucli no hagi de saber on corre (docs/47, docs/50).
+// **The web service of this chip** (1.1.0): `esp_https_server` with a certificate the board makes for itself, and the same
+// gatekeeper as the emulator, so the kernel does not have to know where it runs (docs/47, docs/50).
 #ifndef LUNOK_ESP32_WEB_H
 #define LUNOK_ESP32_WEB_H
 
@@ -7,14 +7,14 @@
 
 namespace hal {
 
-// nullptr quan aquest build no porta el servidor (`LUNOK_WEB`, que només és a la banda de la càmera).
+// nullptr when this build does not carry the server (`LUNOK_WEB`, which is only in the camera board).
 IWebServer* esp32_web();
 
-// **I l'anunci** (1.1.0): el component mDNS d'Espressif, amb la mateixa condició (docs/47, docs/50).
+// **And the advertisement** (1.1.0): Espressif's mDNS component, with the same condition (docs/47, docs/50).
 IMdns* esp32_mdns();
 
-// **La cablada del sensor, que és de la placa i no del xip** (docs/50): els setze pins del DVP, el rellotge i el port del SCCB,
-// tal com els dona el fabricant. Una placa que no en té no crida res d'això.
+// **The sensor's wiring, which is the board's and not the chip's** (docs/50): the DVP's sixteen pins, the clock and the SCCB port,
+// as the maker gives them. A board that does not have one calls none of this.
 struct CameraWiring {
   int8_t pin_pwdn;
   int8_t pin_reset;
@@ -32,12 +32,12 @@ struct CameraWiring {
   int8_t pin_vsync;
   int8_t pin_href;
   int8_t pin_pclk;
-  // **El flaix**, que en aquesta placa és el LED d'estat: negatiu vol dir que la placa no en té cap (docs/50).
+  // **The flash**, which on this board is the status LED: negative means that the board has none (docs/50).
   int8_t pin_flash;
   uint32_t xclk_hz;
 };
 
-// El sensor d'una placa concreta, o nullptr si aquest build no el porta.
+// The sensor of a given board, or nullptr if this build does not carry it.
 ICamera* esp32_camera_with(const CameraWiring& wiring);
 
 }  // namespace hal

@@ -1,0 +1,22 @@
+{
+  "title": "Dungeon dice",
+  "author": "@lunokjod",
+  "version": "0.2.0",
+  "entry": "dungeon_dice.lua",
+  "boards": [
+    "m5stack-paper",
+    "lilygo-t5s3-epaper-pro"
+  ],
+  "permissions": [
+    "app",
+    "console",
+    "sys",
+    "touch",
+    "ui"
+  ],
+  "needs": [
+    "display"
+  ],
+  "icon": "res/icon.png",
+  "description": "A board-game die on a cube that turns under the finger: the die is a model of the system 3D view, and a swipe rolls it to a face."
+}

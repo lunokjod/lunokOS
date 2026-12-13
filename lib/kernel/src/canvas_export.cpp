@@ -1,10 +1,10 @@
-// **Guardar el que hi ha en un canvas, fet pel sistema** (0.192.51, l'amo: *«Si exportar la imatge a png es massa feixuc per l'app lua,
-// que ho faci el sistema (li passes el canvas i ell guarda)»*).
+// **Saving what is in a canvas, done by the system** (0.192.51, the owner: *«If exporting the image to png is too heavy for the lua app,
+// that the system does it (you hand it the canvas and it saves)»*).
 //
-// L'app dona la ranura del canvas i el camí, i no dona ni un píxel: els que hi ha al canvas ja són al nucli, i passar-los a Lua per
-// tornar-los a baixar seria mig megabyte de viatge per a res (docs/30, docs/75). El format és un **PNG de vuit bits de gris** —el que
-// qualsevol programa obre i el que aquesta casa ja sap llegir (`lib/img`)—, i l'escriptor és de la llibreria d'imatges: aquí només hi
-// ha el camí i el fitxer (docs/30, docs/50).
+// The app gives the canvas slot and the path, and does not give a single pixel: the ones in the canvas are already in the kernel, and passing them to Lua to
+// bring them down again would be half a megabyte of travel for nothing (docs/30, docs/75). The format is an **eight-bit grey PNG** —the one
+// any program opens and the one this house already knows how to read (`lib/img`)—, and the writer belongs to the image library: here there is
+// only the path and the file (docs/30, docs/50).
 #include "kernel/canvas_export.h"
 
 #include "img/img.h"
@@ -16,8 +16,8 @@
 namespace kernel {
 namespace {
 
-// **El destí de l'escriptor**: escriu on el VFS ha dit que és el camí, i una escriptura que no hi cap és un fitxer que es queda a mig
-// fer i que el qui l'ha demanat ha de saber (docs/70).
+// **The writer's destination**: it writes where the VFS has said the path is, and a write that does not fit is a file left half
+// do and what whoever asked for it has to know (docs/70).
 class FileSink : public img::PngSink {
  public:
   FileSink(hal::IStorage* storage, hal::FileSlot& slot) : storage_(storage), slot_(slot) {}
@@ -49,8 +49,8 @@ bool export_a_png(int16_t slot, const char* path, const char*& code, const char*
     reason = "this canvas has no pixels of its own";
     return false;
   }
-  // **El disc ha de tenir lloc abans d'escriure-hi**: a file that fills the card in the middle leaves the beginning of a picture there
-  // and no way to tell it from a whole one, o sigui que el que no hi cap es diu abans i no es toca res (docs/70, docs/75).
+  // **The disk has to have room before writing to it**: a file that fills the card in the middle leaves the beginning of a picture there
+  // and no way to tell it from a whole one, so what does not fit is said beforehand and nothing is touched (docs/70, docs/75).
   hal::IStorage* storage = nullptr;
   char rel[96];
   if (!vfs::resolve(path, storage, rel, sizeof(rel)) || storage == nullptr) {
@@ -82,7 +82,7 @@ bool export_a_png(int16_t slot, const char* path, const char*& code, const char*
   storage->close(file);
   if (!wrote) {
     reason = "the picture did not finish";
-    // **Mig fitxer no és cap fitxer**: the row that did not go in leaves a PNG with no end, and a page that opened it would draw half a
+    // **Half a file is no file**: the row that did not go in leaves a PNG with no end, and a page that opened it would draw half a
     // drawing and believe the other half was paper (docs/46).
     storage->remove(rel);
     return false;

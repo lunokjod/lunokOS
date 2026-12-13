@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""Les dues pàgines del PaperOS que aquest sistema hereta, dibuixades exactament igual (0.183.1).
+"""The two pages of PaperOS that this system inherits, drawn exactly the same (0.183.1).
 
-L'amo va demanar que el splash de bateria baixa i el de càrrega **siguin els del projecte
-vell**, mirats i copiats. El que hi ha aquí és l'aritmètica d'aquelles dues pantalles, número
-per número, i no una imitació feta a ull:
+The owner asked that the low battery splash and the charging one **be the ones of the old
+project**, looked at and copied. What there is here is the arithmetic of those two screens, number
+by number, and not an imitation made by eye:
 
-  · **bateria baixa** — `PaperOS/src/ui/power_screen.cpp`, `drawPowerOffScreen` amb
-    `PowerOffNotice::BatteryLow` i `drawBatteryLowMark`, amb el tema de `src/ui/theme.cpp`
-    (`padLarge` 18, `gap` 10) i les tres cares de `src/gfx/fonts` (`fontTitle` 57/45,
-    `fontBody` 43/34, `fontSmall` 33/26, que són DejaVuSans-Bold a 48, 36 i 28 px).
-  · **càrrega** — `PaperOS/src/apps/charging_app.cpp`, `ChargingApp::arrange` i `::onDraw`,
-    amb el llamp de sis punts que ve de `src/ui/title_bar.cpp` (`fillBolt`).
+  · **low battery** — `PaperOS/src/ui/power_screen.cpp`, `drawPowerOffScreen` with
+    `PowerOffNotice::BatteryLow` and `drawBatteryLowMark`, with the theme of `src/ui/theme.cpp`
+    (`padLarge` 18, `gap` 10) and the three faces of `src/gfx/fonts` (`fontTitle` 57/45,
+    `fontBody` 43/34, `fontSmall` 33/26, which are DejaVuSans-Bold at 48, 36 and 28 px).
+  · **charging** — `PaperOS/src/apps/charging_app.cpp`, `ChargingApp::arrange` and `::onDraw`,
+    with the six point bolt that comes from `src/ui/title_bar.cpp` (`fillBolt`).
 
-Les imatges font que hi havia es queden a `tools/splash-sources/` (vegeu el README d'allà):
-la captura del PaperOS per a la de bateria baixa; de la targeta de càrrega el PaperOS no en
-té cap — el seu `tools/ui_preview.cpp` només dibuixa la barra amb el cable a dins— i per tant
-la font d'aquella és el codi, que és el que aquest fitxer copia.
+The source images there were stay in `tools/splash-sources/` (see the README there):
+the capture of PaperOS for the low battery one; of the charging card PaperOS does not have
+any —its `tools/ui_preview.cpp` only draws the bar with the cable in— and so
+the source of that one is the code, which is what this file copies.
 
-**L'única cosa que no és una còpia és el nom del sistema**: la pàgina de bateria baixa porta el
-nom a la primera línia, i aquí diu `lunokOS` i no `PaperOS`, perquè aquesta placa no és l'altra.
+**The only thing that is not a copy is the name of the system**: the low battery page carries the
+name in the first line, and here it says `lunokOS` and not `PaperOS`, because this board is not the other one.
 
-Ús: `python3 tools/make_splash_from_paperos.py`, que escriu a `data/res/splash`.
+Use: `python3 tools/make_splash_from_paperos.py`, which writes to `data/res/splash`.
 """
 
 from __future__ import annotations
@@ -32,18 +32,18 @@ from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "data", "res", "splash")
 
-# **La pàgina és el vidre sencer del Paper**: 540 x 960, que és el mateix que el d'aquesta placa.
+# **The page is the whole screen of the Paper**: 540 x 960, which is the same as the one of this board.
 WIDTH = 540
 HEIGHT = 960
 
 INK = 0
 PAPER = 255
-# `gray::Du4Light` de `src/core/palette.h`: el gris de les cel·les buides, que és un dels quatre
-# nivells que qualsevol mode del panell pinta bé (0, 5, 10 i 15).
+# `gray::Du4Light` of `src/core/palette.h`: the grey of the empty cells, which is one of the four
+# levels that any mode of the panel paints well (0, 5, 10 and 15).
 DU4_LIGHT = 170  # 10 de 16 nivells, en vuit bits
 
-# La cara del sistema del Paper: `fontgen.py` la cou de DejaVuSans-Bold i el que en queda és el
-# glif a 48, 36 i 28 px amb una alçada de línia i un ascens que són els de la capçalera del fitxer
+# The face of the system of the Paper: `fontgen.py` cooks it from DejaVuSans-Bold and what is left is the
+# glyph at 48, 36 and 28 px with a line height and an ascent that are the ones of the header of the file
 # (`font_ui48b.h` diu 57 i 45).
 FONT_BOLD = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
@@ -66,7 +66,7 @@ def draw_text(draw: ImageDraw.ImageDraw, text: str, x: int, top: int, size: int,
     draw.text((x, top + ascent), text, font=face(size), fill=INK, anchor="ls")
 
 
-# --------------------------------------------------------------- les peces
+# --------------------------------------------------------------- the pieces
 
 def fill_triangle(draw: ImageDraw.ImageDraw, cx: int, top: int, half_w: int, h: int, level: int) -> None:
     """`fillTriangle`: una fila alhora, amb la meitat que creix, i prou ampla per no desaparèixer."""
@@ -76,12 +76,12 @@ def fill_triangle(draw: ImageDraw.ImageDraw, cx: int, top: int, half_w: int, h: 
 
 
 def thick_line(draw: ImageDraw.ImageDraw, x0: int, y0: int, x1: int, y1: int, thickness: int, level: int) -> None:
-    """`drawThickLine`: Bresenham, i a cada passa una caixa de `thickness` centrada al punt.
+    """`drawThickLine`: Bresenham, and at every step a box of `thickness` centred on the point.
 
-    **I `dy` és negatiu o zero, com al Paper** (`(y1 > y0) ? (y0 - y1) : (y1 - y0)`): la recta es
-    camina amb `err = dx + dy` i dues comparacions, i amb un `dy` positiu les dues es compleixen
-    sempre, la línia avança en diagonal i **no arriba mai al final** —un bucle que penja; em va
-    passar el primer cop que el vaig portar.
+    **And `dy` is negative or zero, as in the Paper** (`(y1 > y0) ? (y0 - y1) : (y1 - y0)`): the line is
+    walked with `err = dx + dy` and two comparisons, and with a positive `dy` the two are met
+    always, the line moves diagonally and **never reaches the end** —a loop that hangs; it happened
+    to me the first time I brought it over.
     """
     half = thickness // 2
     dx = (x1 - x0) if x1 > x0 else (x0 - x1)
@@ -127,7 +127,7 @@ def fill_round_rect(draw: ImageDraw.ImageDraw, x: int, y: int, w: int, h: int, r
         draw.rectangle((x + inset, y + h - 1 - i, x + inset + wide - 1, y + h - 1 - i), fill=level)
 
 
-# ------------------------------------------------- bateria baixa (power_screen)
+# ------------------------------------------------- low battery (power_screen)
 
 def battery_low_mark(draw: ImageDraw.ImageDraw, left: int, top: int, w: int, h: int) -> None:
     """`drawBatteryLowMark` amb la banda que li dona `drawPowerOffScreen`."""
@@ -154,11 +154,11 @@ def battery_low_mark(draw: ImageDraw.ImageDraw, left: int, top: int, w: int, h: 
     body_x, body_y = x0, y0 + nub_h
     body_r, body_b = body_x + body_w, body_y + body_h
 
-    # El terminal, amb dues files dins del cos perquè els dos siguin una peça.
+    # The terminal, with two rows inside the body so that both are one piece.
     draw.rectangle((body_x + (body_w - nub_w) // 2, y0,
                     body_x + (body_w - nub_w) // 2 + nub_w - 1, y0 + (nub_h + 2) - 1), fill=INK)
 
-    # La vora amb les quatre cantonades tallades a 45 graus.
+    # The rim with the four corners cut at 45 degrees.
     cut = stroke
     thick_line(draw, body_x + cut, body_y, body_r - cut, body_y, stroke, INK)
     thick_line(draw, body_x + cut, body_b, body_r - cut, body_b, stroke, INK)
@@ -169,7 +169,7 @@ def battery_low_mark(draw: ImageDraw.ImageDraw, left: int, top: int, w: int, h: 
     thick_line(draw, body_x, body_b - cut, body_x + cut, body_b, stroke, INK)
     thick_line(draw, body_r - cut, body_b, body_r, body_b - cut, stroke, INK)
 
-    # Quatre cel·les i la de baix plena: una pila es buida des de dalt.
+    # Four cells and the bottom one full: a battery empties from the top.
     inset = stroke + 4
     cell_gap = h // 33
     inner_h = body_h - 2 * inset
@@ -179,7 +179,7 @@ def battery_low_mark(draw: ImageDraw.ImageDraw, left: int, top: int, w: int, h: 
         draw.rectangle((body_x + inset, y, body_x + inset + (body_w - 2 * inset) - 1, y + cell_h - 1),
                        fill=INK if i == 0 else DU4_LIGHT)
 
-    # El triangle d'avis, amb la vora de paper que el fa una insígnia.
+    # The triangle of warning, with the paper rim that makes it a badge.
     tri_right = body_r + tri_w - over
     tri_bottom = body_b
     tri_top = tri_bottom - tri_h
@@ -201,7 +201,7 @@ def battery_low_page() -> Image.Image:
     """`drawPowerOffScreen(BatteryLow)`: la insígnia i cinc línies, tot centrat com una peça."""
     pad_large = 18
     gap = 10
-    # (text, px de la cara, ascens, alçada de línia) — `fontTitle`, `fontBody` i `fontSmall`.
+    # (text, px of the face, ascent, line height) — `fontTitle`, `fontBody` and `fontSmall`.
     lines = [
         ("lunokOS", 48, 45, 57),
         ("The battery is running out.", 36, 34, 43),
@@ -230,9 +230,9 @@ def battery_low_page() -> Image.Image:
     return picture
 
 
-# ---------------------------------------------------- càrrega (charging_app)
+# ---------------------------------------------------- charging (charging_app)
 
-# El llamp de sis punts de `title_bar.cpp` (`fillBolt`), en percentatges de la seva caixa.
+# The six point bolt of `title_bar.cpp` (`fillBolt`), in percentages of its box.
 BOLT = ((70, 0), (22, 52), (48, 52), (30, 100), (78, 48), (52, 48))
 
 
@@ -283,7 +283,7 @@ def charging_page() -> Image.Image:
     icon_w = body_w + nub_w
     body_x = (WIDTH - icon_w) // 2
 
-    # El terminal primer: el cos el tapa on es troben, i la línia del mig és la seva paret.
+    # The terminal first: the body covers it where they meet, and the middle line is its wall.
     fill_round_rect(draw, body_x + body_w, y + (body_h - nub_h) // 2, nub_w, nub_h, nub_h // 3, INK)
     fill_round_rect(draw, body_x, y, body_w, body_h, corner, INK)
 
@@ -297,7 +297,7 @@ def charging_page() -> Image.Image:
     fill_bolt(draw, inner_x + inner_w // 2 - bolt_w // 2, inner_y + inner_h // 2 - bolt_h // 2,
               bolt_w, bolt_h, INK)
 
-    # La frase, centrada a la caixa que `arrange` deixa sota la bateria.
+    # The sentence, centred in the box that `arrange` leaves under the battery.
     text = "Charging..."
     text_y = y + body_h + gap
     draw_text(draw, text, (WIDTH - text_width(draw, text, face(48))) // 2, text_y, 48, 45)
@@ -306,8 +306,8 @@ def charging_page() -> Image.Image:
 
 
 def the_drawing(picture: Image.Image) -> Image.Image:
-    """**El dibuix i no el paper que el volta** (0.183.4, the owner: *«per qué l'splash charging i lowbatt
-    són a pantalla completa? són blancs de fons!»*). The design is the whole glass of the Paper —540 x 960— because
+    """**The drawing and not the paper that surrounds it** (0.183.4, the owner: *«why are the charging and lowbatt
+splash full screen? they are white on the background!»*). The design is the whole screen of the Paper —540 x 960— because
     that is how the old project drew it, and the drawing is a mark and five lines in the middle of it: `splash::show`
     drops the uniform border and centres what is left, so the paper around it was a size written, read and decoded for
     nothing. **The file is the ink it carries**, trimmed by the same rule the system uses, and the glass does not

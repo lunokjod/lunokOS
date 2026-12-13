@@ -1,5 +1,5 @@
 // Board: the LilyGO TTGO T-Koala (ESP32-WROVER-B, 4 MB of flash, 8 MB of PSRAM of which the chip maps 4,
-// a green LED and a microSD slot, and no key the firmware can read). See docs/50-hal-i-plaques.md for the sheet and for what is
+// a green LED and a microSD slot, and no key the firmware can read). See docs/50-hal-and-boards.md for the sheet and for what is
 // deliberately absent.
 //
 // What belongs to the chip is not written here: the filesystem, the key-value store, the clock, the sleep,
@@ -13,8 +13,8 @@
 
 #include <driver/gpio.h>
 #include <driver/spi_master.h>
-// **La PSRAM, comptada al heap i no preguntada a una capçalera del nucli** (0.190.170): `esp_spiram_get_size` viu a `esp32/spiram.h` amb
-// el nucli d'Arduino i a una capçalera que la IDF de l'ESP32 no porta amb aquest nom; el recompte del heap diu el mateix número i el diu
+// **The PSRAM, counted in the heap and not asked to a header of the kernel** (0.190.170): `esp_spiram_get_size` lives in `esp32/spiram.h` with
+// the Arduino kernel and in a header that the IDF of the ESP32 does not carry with that name; the count of the heap says the same number and says it
 // igual als dos builds (docs/50, docs/80).
 #include <esp_heap_caps.h>
 
@@ -91,9 +91,9 @@ class TKoalaPlatform : public IPlatform {
   const char* family() const override { return board::family(); }
   bool emulator() const override { return board::emulator(); }
 
-  // **Per què s'ha reiniciat el xip** (0.190.68, l'amo: *«recorda que l'esp32 te estats al arrencar, així el firmware sabrà si ha
-  // despertat normal o d'un deep sleep»*): ho respon el maquinari i no una marca desada, que és el que fa que una arrencada es
-  // pugui dir encara que la NVS s'hagi perdut (docs/50, docs/60).
+  // **Why the chip has restarted** (0.190.68, the owner: *«remember that the esp32 has states at start, so the firmware will know if it has
+  // woken normally or from a deep sleep»*): it is the hardware that answers it and not a saved mark, which is what makes a start
+  // sayable even if the NVS has been lost (docs/50, docs/60).
   ResetCause reset_cause() const override { return esp32_reset_cause(); }
 
   const Caps& caps() const override {
@@ -125,7 +125,7 @@ class TKoalaPlatform : public IPlatform {
     out.total_bytes = static_cast<uint32_t>(heap_caps_get_total_size(MALLOC_CAP_SPIRAM));
     out.free_bytes = static_cast<uint32_t>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
     if (out.chip_bytes == 0) out.chip_bytes = out.total_bytes;
-    // **Els quatre de dalt, darrere el banc de commutació** (0.190.173): the same 8 MB of PSRAM as the
+    // **The four of above, behind the switching bank** (0.190.173): the same 8 MB of PSRAM as the
     // Paper —four addressable and four behind the switcher— and they cannot be handed out as a pointer
     // (docs/50, docs/75).
     const ExtraMemory bank = esp32_extra_memory();
@@ -137,7 +137,7 @@ class TKoalaPlatform : public IPlatform {
 
   bool extra_memory_round_trip(uint32_t bytes) override { return esp32_extra_memory_round_trip(bytes); }
 
-  // **I les sessions hi poden viure** (0.190.174): the caches of the apps are the memory that is read and written in pieces,
+  // **And the sessions can live there** (0.190.174): the caches of the apps are the memory that is read and written in pieces,
   // which is the one shape this memory has (docs/50, docs/75).
   IBankedMemory* open_banked_memory(uint32_t bytes) override { return esp32_open_banked_memory(bytes); }
   void close_banked_memory(IBankedMemory* block) override { esp32_close_banked_memory(block); }
@@ -161,7 +161,7 @@ class TKoalaPlatform : public IPlatform {
 
   IKeyValue* nvs() override { return esp32_nvs(); }
   INet* net() override { return esp32_net(); }
-  // **I la ràdio que no és una xarxa** (0.190.179): the Bluetooth keyboard, which is an object that says it cannot on a
+  // **And the radio that is not a network** (0.190.179): the Bluetooth keyboard, which is an object that says it cannot on a
   // band whose build has no radio in it (docs/50).
   IBluetooth* bluetooth() override { return esp32_bluetooth(); }
   IPower* power() override { return &power_; }
@@ -179,9 +179,9 @@ class TKoalaPlatform : public IPlatform {
   // (docs/50, docs/60).
   Esp32Power power_{-1};
   GpioLed led_{kLedPin};
-  // **L'anunci d'aquesta placa a la xarxa** (1.1.9, l'amo: *«MDNS PER TOTES LES PLAQUES QUE TINGUIN WIFI»*): la classe és la
-  // mateixa a totes les bandes d'ESP32 i el que decideix si hi és és `LUNOK_MDNS` i el capçol del component; una placa que no el
-  // declari rep `nullptr` i el nucli no ofereix la taula `mdns` a cap app (docs/30, docs/47, docs/50).
+  // **The announcement of this board on the network** (1.1.9, the owner: *«MDNS FOR ALL THE BOARDS THAT HAVE WIFI»*): the class is the
+  // same on all the bands of the ESP32 and what decides whether it is there is `LUNOK_MDNS` and the header of the component; a board that does not
+  // declare it receives `nullptr` and the kernel does not offer the `mdns` table to any app (docs/30, docs/47, docs/50).
   IMdns* mdns() override { return esp32_mdns(); }
 };
 

@@ -8,7 +8,7 @@
 //
 //  **Why not `lfs_format` or `f_mkfs`**: both want the volume unmounted and put back, and the littlefs of this core
 //  writes a superblock with a `name_max` that the same core then refuses to mount —the trap the boot of the flash
-//  documents—, o sigui que a half-done format is a board without a disk until the next upload. Emptying the volume is
+//  documents—, so a half-done format is a board without a disk until the next upload. Emptying the volume is
 //  the operation that cannot leave the board without one, and it is what a person means by formatting a card.
 //
 //  **A link cannot be here and the walk does not ask**: FATFS has no symbolic links and the littlefs of this core has no

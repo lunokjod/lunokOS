@@ -41,32 +41,32 @@ bool copy_name(char* dst, size_t cap, const char* src) {
   return true;
 }
 
-// **Les escriptures s'aguanten a la memòria fins que la placa baixa** (0.190.109, l'amo: *«Usa el flush (forçar escriptura) de l'nvs només quan
-// el sistema s'apagui, vaig a deepsleep o reinicii. Guarda els settings el major temps possible sense comitejar, degut a que l'nvs està a la
-// flash i la flash te un número d'escriptures molt limitat, comptant que l'nvs son blocs de 4k, per guardar un sol byte... S'ha de procurar fer
-// perdurar el màxim possible»*). La botiga del xip escriu una entrada a la flash a cada `nvs_set_blob` i una pàgina sencera quan la que té
-// s'omple, o sigui que un comptador que canvia cada minut és una pàgina cada pocs dies; aquí el que canvia s'apunta **a la RAM** i el que ho
-// escriu és `commit()`, que el nucli ja crida a `settle_before_leaving` —la baixada, l'apagada i el reinici— (docs/70, docs/75).
+// **The writes are held in memory until the board goes down** (0.190.109, the owner: *«Use the flush (force write) of the nvs only when
+// the system switches off, I go to deepsleep or restart. Save the settings as long as possible without committing, because the nvs is in the
+// flash and the flash has a very limited number of writes, counting that the nvs are blocks of 4k, to save a single byte... You have to try to make
+// it last as much as possible»*). The store of the chip writes an entry to the flash at every `nvs_set_blob` and a whole page when the one it has
+// fills up, so a counter that changes every minute is a page every few days; here what changes is noted **in the RAM** and what writes it
+// is `commit()`, which the kernel already calls in `settle_before_leaving` —the way down, the shutdown and the restart— (docs/70, docs/75).
 //
-// Un `get` llegeix el que hi ha pendent i, si no n'hi ha, la botiga: el que una persona escriu es llegeix de seguida (`cfg keyboard x` i tot
-// seguit `cfg keyboard`) i un `erase` pendent és una clau que ja no hi és (docs/30, docs/70).
+// A `get` reads what is pending and, if there is nothing, the store: what a person writes is read straight away (`cfg keyboard x` and right
+// after `cfg keyboard`) and a pending `erase` is a key that is no longer there (docs/30, docs/70).
 struct Pending {
   char ns[16];
   char key[16];
-  uint8_t* bytes;  // nullptr vol dir una clau que s'ha d'esborrar
+  uint8_t* bytes;  // nullptr means a key that has to be erased
   size_t len;
 };
 
-// **La botiga s'ha d'encendre, i en un build d'ESP-IDF no ho fa ningú** (0.190.117, l'amo: *«[W][NVS] 1 of the 1 change(s) did not reach the
-// flash: session/wake_at»*). `nvs_flash_init()` és el que llegeix la partició, la reconstrueix si li cal i deixa el `nvs_open` engegat; el nucli
-// d'Arduino la crida a l'arrencada i per això tot això funcionava amb `framework = arduino`. **En aquest build no la cridava ningú**, o sigui que
-// cada `nvs_open` tornava `ESP_ERR_NVS_NOT_INITIALIZED` i **no s'hi ha escrit mai res**: el `0 setting(s)` de l'arrencada, el `cannot write the
-// queue to nvs` de la primera línia que em vas ensenyar i el `session/wake_at` d'ara són el mateix forat, vist tres vegades (docs/50, docs/70).
+// **The store has to be switched on, and in an ESP-IDF build nobody does it** (0.190.117, the owner: *«[W][NVS] 1 of the 1 change(s) did not reach the
+// flash: session/wake_at»*). `nvs_flash_init()` is what reads the partition, rebuilds it if it needs to and leaves `nvs_open` on; the Arduino
+// kernel calls it at the start and that is why all this worked with `framework = arduino`. **In this build nobody called it**, so
+// every `nvs_open` returned `ESP_ERR_NVS_NOT_INITIALIZED` and **nothing has ever been written to it**: the `0 setting(s)` of the start, the `cannot write the
+// queue to nvs` of the first line you showed me and the `session/wake_at` of now are the same hole, seen three times (docs/50, docs/70).
 //
-// L'error que la IDF documenta —una partició sense pàgines lliures o amb una versió que no és la d'aquest build— es resol **esborrant-la**, que és el
-// que fa tothom i el que aquí es diu en veu alta: les claus es poden tornar a escriure i el que hi ha és un ajust, no una dada (docs/70).
+// The error the IDF documents —a partition with no free pages or with a version that is not this build's— is solved **by erasing it**, which is what
+// everybody does and what is said out loud here: the keys can be written again and what is there is a setting, not a datum (docs/70).
 bool ensure_the_store() {
-  static int8_t state = -1;  // -1 no s'ha provat, 0 no, 1 sí
+  static int8_t state = -1;  // -1 not tried, 0 no, 1 yes
   if (state >= 0) return state == 1;
   esp_err_t err = nvs_flash_init();
   if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
@@ -88,7 +88,7 @@ class Esp32Nvs : public IKeyValue {
     if (buf == nullptr || cap == 0 || !plain_name(ns) || !plain_name(key)) return false;
     if (!ensure_the_store()) return false;
 
-    // **El que encara no s'ha escrit és el que mana** (0.190.109): a value that is waiting is the value, and a key waiting to be erased is a
+    // **What has not been written yet rules** (0.190.109): a value that is waiting is the value, and a key waiting to be erased is a
     // key that is gone (docs/70).
     const int waiting = waiting_at(ns, key);
     if (waiting >= 0) {
@@ -132,13 +132,13 @@ class Esp32Nvs : public IKeyValue {
   bool set_now(const char* ns, const char* key, const void* buf, size_t len) {
     if (buf == nullptr || len == 0 || !plain_name(ns) || !plain_name(key)) return false;
 
-    // **El camí de l'IDF i no el d'Arduino** (0.190.90): `Preferences` és un embolcall de tres crides d'aquest mateix IDF i, a més,
-    // escriu una línia quan l'espai de noms no existeix. Aquí es fa la crida directa, que és la mateixa que fa servir la lectura de
-    // sobre i la que val per als dos entorns —el d'Arduino i el d'ESP-IDF— (docs/50, docs/70).
+    // **The path of the IDF and not the Arduino one** (0.190.90): `Preferences` is a wrapper of three calls of this same IDF and, on top of that,
+    // writes a line when the namespace does not exist. Here the call is made directly, which is the same one the read of
+    // above uses and the one that works for both environments —the Arduino one and the ESP-IDF one— (docs/50, docs/70).
     nvs_handle_t handle = 0;
     const esp_err_t opened = nvs_open(ns, NVS_READWRITE, &handle);
     if (opened != ESP_OK) {
-      // **I per què no s'obre, dit** (0.190.117): abans aquesta porta tornava `false` i callava, i una botiga que no s'obre i una que diu que no
+      // **And why it does not open, said** (0.190.117): before, this door returned `false` and kept quiet, and a store that does not open and one that says no
       // eren el mateix silenci (docs/70, docs/95).
       logf(pal::kLogWarn, "NVS", "the space %s did not open (%s); %s/%s is not written", ns, esp_err_to_name(opened), ns, key);
       return false;
@@ -146,9 +146,9 @@ class Esp32Nvs : public IKeyValue {
     const esp_err_t put = nvs_set_blob(handle, key, buf, len);
     if (put == ESP_OK) (void)nvs_commit(handle);
     nvs_close(handle);
-    // **I quan la flash diu que no, es diu per què** (0.190.109): fins ara aquesta porta tornava `false` i el nucli només podia dir «cannot
-    // write the queue»; el codi de la IDF és el que distingeix una partició plena (`ESP_ERR_NVS_NOT_ENOUGH_SPACE`) d'un valor massa gran o
-    // d'un espai de noms que no s'obre, i és el que una persona necessita llegir (docs/70, docs/95).
+    // **And when the flash says no, it is said why** (0.190.109): until now this door returned `false` and the kernel could only say «cannot
+    // write the queue»; the code of the IDF is what tells apart a full partition (`ESP_ERR_NVS_NOT_ENOUGH_SPACE`) from a value too big or
+    // a namespace that does not open, and it is what a person needs to read (docs/70, docs/95).
     if (put != ESP_OK) {
       logf(pal::kLogWarn, "NVS", "the flash did not take %s/%s (%u B): %s", ns, key, static_cast<unsigned>(len),
            esp_err_to_name(put));
@@ -159,19 +159,19 @@ class Esp32Nvs : public IKeyValue {
   bool erase(const char* ns, const char* key) override {
     if (!plain_name(ns) || !plain_name(key)) return false;
     if (!ensure_the_store()) return false;
-    // **Esborrar també s'apunta** (0.190.109): a key that is going does not have to cost a page to say so, i el `commit` ho fa (docs/70).
+    // **Erasing is noted too** (0.190.109): a key that is going does not have to cost a page to say so, and `commit` does it (docs/70).
     return remember(ns, key, nullptr, 0);
   }
 
   bool erase_now(const char* ns, const char* key) {
     if (!plain_name(ns) || !plain_name(key)) return false;
 
-    // **I esborrar el que no hi és no és un error** (0.190.90): la mateixa lliçó que a `get`, sense l'embolcall d'Arduino pel mig.
+    // **And erasing what is not there is no error** (0.190.90): the same lesson as in `get`, without the Arduino wrapper in between.
     nvs_handle_t handle = 0;
     if (nvs_open(ns, NVS_READWRITE, &handle) != ESP_OK) return false;
-    // **I el «no hi era» tampoc** (0.191.11, trobat al registre de l'amo): `nvs_erase_key` torna `ESP_ERR_NVS_NOT_FOUND` per a una clau
-    // que no existeix, i aquesta porta ho comptava com un fracàs —o sigui que una baixada que esborrava `session/detached` quan no s'havia
-    // escrit mai deia `1 of the 4 change(s) did not reach the flash` i una placa perfectament desada quedava amb un avís (docs/70, docs/75).
+    // **And the «it was not there» neither** (0.191.11, found in the owner's log): `nvs_erase_key` returns `ESP_ERR_NVS_NOT_FOUND` for a key
+    // that does not exist, and this door counted it as a failure —so a way down that erased `session/detached` when it had never
+    // been written said `1 of the 4 change(s) did not reach the flash` and a perfectly saved board was left with a warning (docs/70, docs/75).
     const esp_err_t gone = nvs_erase_key(handle, key);
     const bool removed = (gone == ESP_OK || gone == ESP_ERR_NVS_NOT_FOUND);
     if (gone == ESP_OK) (void)nvs_commit(handle);
@@ -182,9 +182,9 @@ class Esp32Nvs : public IKeyValue {
   // Iteration goes through the IDF's own iterator: Arduino's Preferences has no way
   // to walk a namespace. In this IDF the iterator is the return value of
   // nvs_entry_find and nvs_entry_next, and it is released when it runs out.
-  // **El cercador de claus té dues formes i el sistema en té dues** (0.190.90): aquest IDF —el 4.4— engega el cercador amb
-  // `nvs_entry_find(partició, espai, tipus, &iterador)` i diu el resultat en un `esp_err_t`, mentre que el que porta el nucli
-  // d'Arduino el 5 fa el mateix i torna l'iterador. Dues línies aquí i la resta de la casa no sap res d'aquesta diferència
+  // **The key finder has two shapes and the system has two** (0.190.90): this IDF —4.4— starts the finder with
+  // `nvs_entry_find(partition, space, type, &iterator)` and says the result in an `esp_err_t`, while the one the Arduino
+  // kernel carries in 5 does the same and returns the iterator. Two lines here and the rest of the house knows nothing of this difference
   // (docs/50, docs/70).
   nvs_iterator_t find(const char* ns) {
 #if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(5, 1, 0)
@@ -257,14 +257,14 @@ class Esp32Nvs : public IKeyValue {
     return false;
   }
 
-  // **I el que les escriu totes**, que és el que el nucli crida quan la placa baixa (0.189.18, i ara és on van a parar les que s'aguantaven:
+  // **And the one that writes them all**, which is what the kernel calls when the board goes down (0.189.18, and now it is where the ones that were held end up:
   // 0.190.109). A pending row that the flash refuses is said and dropped: keeping it would be asking the same page again at the next
-  // commit, i el que s'ha perdut és un ajust i no la placa (docs/70, docs/75).
+  // commit, and what has been lost is a setting and not the board (docs/70, docs/75).
   bool commit() override {
     if (pending_ == nullptr || pending_count_ == 0) return true;
     if (!ensure_the_store()) return false;
-    // **El que s'ha escrit, dit amb les seves claus** (0.190.111): the way down is the one moment the flash is touched, o sigui que és el moment
-    // de dir quantes claus hi han anat i quines —una llista que cap al final del run és l'única manera de saber si un ajust va arribar-hi—.
+    // **What has been written, said with its keys** (0.190.111): the way down is the one moment the flash is touched, so it is the moment
+    // to say how many keys have gone in and which ones —a list that at the end of the run is the only way to know whether a setting got there—.
     char names[kWaitingMost * 20 + 1] = {0};
     size_t used = 0;
     for (uint8_t i = 0; i < pending_count_; ++i) {
@@ -329,8 +329,8 @@ class Esp32Nvs : public IKeyValue {
     ++seen_count_;
   }
 
-  // **Una fila per clau que espera** (0.190.109): twelve is more than the system writes between two ways down —the settings of `cfg`, the
-  // alarms and the network are three of them— i una taula plena no perd res: el que fa és escriure el que té i tornar a començar (docs/75).
+  // **A row per key that waits** (0.190.109): twelve is more than the system writes between two ways down —the settings of `cfg`, the
+  // alarms and the network are three of them— and a full table loses nothing: what it does is write what it has and start again (docs/75).
   static const uint8_t kWaitingMost = 12;
 
   int waiting_at(const char* ns, const char* key) const {
@@ -358,8 +358,8 @@ class Esp32Nvs : public IKeyValue {
       return true;
     }
     if (pending_count_ >= kWaitingMost) {
-      // **La taula plena escriu el que té i torna a començar**: losing the oldest setting to keep a new one would be the wrong trade, i
-      // el que es paga és una pàgina de la flash una vegada i no a cada torn (docs/75).
+      // **The full table writes what it has and starts again**: losing the oldest setting to keep a new one would be the wrong trade, and
+      // what is paid is a page of the flash once and not at every turn (docs/75).
       commit();
     }
     if (pending_count_ >= kWaitingMost) {
@@ -374,9 +374,9 @@ class Esp32Nvs : public IKeyValue {
     return true;
   }
 
-  // **La taula de les que esperen, al munt i no al BSS** (0.190.109): dotze files són quatre-cents vuitanta bytes, i el Paper —que juga amb
-  // els últims centenars de bytes de la seva DRAM— va deixar de linkar per dos-cents vuitanta. O sigui que la taula es demana al primer
-  // valor que s'apunta i no abans, i una placa que no escriu res no la paga (docs/70, docs/75).
+  // **The table of the ones that wait, on the heap and not in the BSS** (0.190.109): twelve rows are four hundred and eighty bytes, and the Paper —which plays with
+  // the last hundreds of bytes of its DRAM— stopped linking for two hundred and eighty. So the table is asked for at the first
+  // value that is noted and not before, and a board that writes nothing does not pay for it (docs/70, docs/75).
   Pending* pending_ = nullptr;
   uint8_t pending_count_ = 0;
 
@@ -386,8 +386,8 @@ class Esp32Nvs : public IKeyValue {
     }
     return pending_;
   }
-  // **Quantes vegades la flash ha dit que no** (0.190.109): el número que diu si el disc de les claus és ple, i que el registre ensenya quan
-  // passa en comptes de callar-ho com fins ara (docs/70, docs/95).
+  // **How many times the flash has said no** (0.190.109): the number that says whether the disk of the keys is full, and which the log shows when
+  // it happens instead of keeping quiet about it as until now (docs/70, docs/95).
   uint32_t refused_ = 0;
 
   static const uint32_t kSeenMax = 4;  // more than the system uses, by design

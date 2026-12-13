@@ -97,7 +97,7 @@ void test_a_big_block_asks_for_the_extra_memory_first(void) {
 }
 
 // **The relief of the allocator is a failed ask and nothing else** (0.179.6, and the owner said the rule with the log in
-// front of him: *«Com es decideix si falta ram? Només s'ha de fer si falla una alocació de memoria d'una app o sistema.
+// front of him: *«How do you decide that ram is missing? It only has to be done if an allocation of memory of an app or the system fails.
 // (s'esborra i es reintenta de forma transparent per l'app)»*). There is no threshold of free bytes behind it: a block that
 // fits is never paid for with somebody's cache, and the one ask that failed is tried again as it was.
 int g_reliefs = 0;
@@ -178,17 +178,17 @@ void test_a_block_that_is_being_moved_is_not_one_the_relief_may_take(void) {
   pal::set_memory_relief(nullptr);
 }
 
-// **Els llibres de la memòria** (0.190.0, l'amo: *«podríem fer una llista de punter, tamany i qui l'ha demanat?»*): every block that
+// **The books of the memory** (0.190.0, the owner: *«could we make a list of pointer, size and who has asked for it?»*): every block that
 // leaves the door is written down with its owner and the app that was in front, a `resize` keeps the owner of the block it moves, i
-// alliberar-lo el treu de la llista, i el que no hi cap **es compta** en comptes de desaparèixer (docs/75).
+// freeing it takes it out of the list, and what does not fit **is counted** instead of disappearing (docs/75).
 void test_the_books_say_which_block_is_whose(void) {
   pal::set_memory_bytes(kHomeBytes, kExtraBytes);
-  // **La taula la demana la primera marca** i no el fet de posar els sostres (0.190.0): a system that has never said who it is has no
+  // **The table is asked for by the first mark** and not by setting the ceilings (0.190.0): a system that has never said who it is has no
   // books, and the table is taken from the memory the board has at that moment (docs/75).
   TEST_ASSERT_EQUAL_UINT32(0, pal::memory_slots());
   const uint32_t lost_before = pal::memory_lost();
 
-  // **Una pàgina que demana el seu tros**: the mark is the module and the app, and both are copied into the row because the app that
+  // **A page that asks for its piece**: the mark is the module and the app, and both are copied into the row because the app that
   // asked will be gone when the list is read (docs/75).
   void* view = nullptr;
   {
@@ -200,14 +200,14 @@ void test_the_books_say_which_block_is_whose(void) {
   pal::MemoryBlock rows[16] = {};
   uint32_t count = pal::memory_blocks(rows, 16);
   TEST_ASSERT_GREATER_THAN_UINT32(0, count);
-  // **El més gran és el primer**, que és com es llegeix la llista.
+  // **The biggest one is the first one**, which is how the list is read.
   TEST_ASSERT_EQUAL_PTR(view, rows[0].block);
   TEST_ASSERT_EQUAL_UINT32(64000, rows[0].bytes);
   TEST_ASSERT_EQUAL_UINT8(static_cast<uint8_t>(pal::kMemoryUi), rows[0].owner);
   TEST_ASSERT_EQUAL_STRING("home_eink", rows[0].app);
   TEST_ASSERT_EQUAL_STRING("ui", pal::memory_owner_word(static_cast<pal::MemoryOwner>(rows[0].owner)));
 
-  // **I el resum per amo diu el que el mòdul té**, que és la primera pregunta d'una fuita (docs/75).
+  // **And the summary per owner says what the module has**, which is the first question of a leak (docs/75).
   pal::MemoryBill bills[8] = {};
   const uint32_t owners = pal::memory_bills(bills, 8);
   TEST_ASSERT_GREATER_THAN_UINT32(0, owners);
@@ -220,7 +220,7 @@ void test_the_books_say_which_block_is_whose(void) {
   }
   TEST_ASSERT_TRUE_MESSAGE(found, "the summary has no row for the module that asked");
 
-  // **I créixer no canvia d'amo**: a `resize` is the same block with another size, i el que es llegeix és la mida nova (docs/75).
+  // **And growing does not change owner**: a `resize` is the same block with another size, and what is read is the new size (docs/75).
   {
     pal::MemoryTag tag(pal::kMemoryLua, "about");
     void* grown = pal::extra_memory().resize(view, 96000, true);
@@ -234,9 +234,9 @@ void test_the_books_say_which_block_is_whose(void) {
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(static_cast<uint8_t>(pal::kMemoryUi), rows[0].owner,
                                   "a block that grew was filed under whoever grew it");
 
-  // **I un `resize` d'un bloc que no hi era és un bloc nou** (0.190.0): `realloc(NULL, n)` is how the interpreter asks for a block it
+  // **And a `resize` of a block that was not there is a new block** (0.190.0): `realloc(NULL, n)` is how the interpreter asks for a block it
   // has never had, and looking for a row with a null pointer used to find the first free one —which is nobody's— and leave the block
-  // with no owner at all. Es va veure a l'emulador: dues-centes quaranta-nou files sense amo.
+  // with no owner at all. It was seen in the emulator: two hundred and forty-nine rows with no owner.
   void* fresh = nullptr;
   {
     pal::MemoryTag tag(pal::kMemoryBook, "reader");
@@ -255,14 +255,14 @@ void test_the_books_say_which_block_is_whose(void) {
   TEST_ASSERT_TRUE_MESSAGE(found, "a block asked for with a null resize is not in the list");
   pal::extra_memory().release(fresh);
 
-  // **I alliberar-lo el treu de la llista**, que és el que fa que la llista sigui de blocs vius i no d'història (docs/75).
+  // **And freeing it takes it out of the list**, which is what makes the list be of live blocks and not of history (docs/75).
   pal::extra_memory().release(view);
   count = pal::memory_blocks(rows, 16);
   for (uint32_t i = 0; i < count && i < 16; ++i) {
     TEST_ASSERT_TRUE_MESSAGE(rows[i].block != view, "a block that was given back is still in the list");
   }
 
-  // **I el que no hi cap es compta**: more asks than rows, and the difference is the number the books say they lost —a list that is
+  // **And what does not fit is counted**: more asks than rows, and the difference is the number the books say they lost —a list that is
   // not the whole list has to say so (docs/75).
   const uint32_t slots = pal::memory_slots();
   void* many[420];
@@ -277,10 +277,10 @@ void test_the_books_say_which_block_is_whose(void) {
   for (uint32_t i = 0; i < asks; ++i) pal::extra_memory().release(many[i]);
 }
 
-// **Les dues cases, comptades a part** (0.192.92, l'amo: *«Estem segurs que estem obtenint la memoria ocupada real?»*): the map of the
+// **The two homes, counted apart** (0.192.92, the owner: *«Are we sure we are getting the real used memory?»*): the map of the
 // memory paints the RAM and the extra memory in columns of their own, so the books have to say which home a block is in —and they say it
-// **by the pointer** and not by a flag kept in the row, perquè un `resize` pot moure un bloc d'una casa a l'altra i una fila que
-// recordés on va néixer pintaria els bytes de la PSRAM a la barra de la RAM (docs/75).
+// **by the pointer** and not by a flag kept in the row, because a `resize` can move a block from one home to the other and a row that
+// remembered where it was born would paint the bytes of the PSRAM in the bar of the RAM (docs/75).
 void test_the_books_count_each_home_apart(void) {
   pal::set_memory_bytes(kHomeBytes, kExtraBytes);
   // A large block that asks for the extra memory goes there, and a small one asked without that wish goes home while home keeps its floor.
@@ -302,15 +302,15 @@ void test_the_books_count_each_home_apart(void) {
   TEST_ASSERT_GREATER_OR_EQUAL_UINT32_MESSAGE(64000, extra.bytes, "the books lost the block of the extra memory");
   TEST_ASSERT_GREATER_OR_EQUAL_UINT32(1, ram.blocks);
   TEST_ASSERT_GREATER_OR_EQUAL_UINT32(1, extra.blocks);
-  // **I el total de la casa és el que el heap pot donar**, que és contra què es llegeix el lliure (0.192.92): the emulator was told the
-  // ceiling of the two homes, o sigui que el número hi és i és el de la regió.
+  // **And the total of the home is what the heap can give**, which is what the free one is read against (0.192.92): the emulator was told the
+  // ceiling of the two homes, so the number is there and it is the one of the region.
   const pal::HeapInfo heap = pal::system().heap();
   TEST_ASSERT_TRUE(heap.valid);
   TEST_ASSERT_EQUAL_UINT32_MESSAGE(kHomeBytes, heap.total_bytes, "the heap does not say how much the home can give");
   TEST_ASSERT_TRUE_MESSAGE(heap.free_bytes < heap.total_bytes, "nothing was taken from a home that handed out two blocks");
 
-  // **Un bloc que es mou canvia de casa**: a `resize` down to a small block and with no wish for the extra memory brings it home, i els
-  // llibres el compten on és ara (docs/75).
+  // **A block that moves changes home**: a `resize` down to a small block and with no wish for the extra memory brings it home, and the
+  // books count it where it is now (docs/75).
   {
     pal::MemoryTag tag(pal::kMemoryLua, "about");
     void* moved = pal::extra_memory().resize(big, kSmallBytes, false);
@@ -326,7 +326,7 @@ void test_the_books_count_each_home_apart(void) {
   pal::extra_memory().release(small);
 }
 
-// **El host que es mira mentre el nucli espera una persona** (0.190.3): the page of an app that has died stops the turn of the
+// **The host that is watched while the kernel waits for a person** (0.190.3): the page of an app that has died stops the turn of the
 // kernel, and that turn is what looks at the window of the emulator —so the page asks the host for a look itself, and the answer
 // of the look is the second thing: a person who closes the window is a run that ends (docs/30, docs/85).
 static int g_pump_calls = 0;
@@ -336,9 +336,9 @@ static bool count_the_pump(void* ctx) {
   return (ctx != nullptr) ? *static_cast<bool*>(ctx) : false;
 }
 
-// **El comptador del heap i els seus tres nivells** (0.200.72): el número que la ràdio desa surt d'aquí, i el que s'hi juga és que un
-// comptador apagat digui «no comptat» i no un zero que es confon amb una mesura (docs/75). Les crides del propi test també compten, o
-// sigui que el que es mira és el delta d'una marca i no un total.
+// **The heap counter and its three levels** (0.200.72): the number the radio saves comes out of here, and what is at stake is that a
+// counter that is off says «not counted» and not a zero that is mistaken for a measurement (docs/75). The calls of the test itself count too, so
+// what is looked at is the delta of a mark and not a total.
 void test_the_heap_counter_counts_what_it_is_asked_and_says_when_it_is_off(void) {
   pal::set_memory_bytes(kHomeBytes, kExtraBytes);
   pal::set_the_counting(pal::Counting::kOff);
@@ -356,7 +356,7 @@ void test_the_heap_counter_counts_what_it_is_asked_and_says_when_it_is_off(void)
     pal::extra_memory().release(block);
   }
 
-  // **`big` és el nivell del mig**: a hundred bytes do not move the number and four kilobytes do, que és el 99 % dels bytes amb un
+  // **`big` is the middle level**: a hundred bytes do not move the number and four kilobytes do, which is the 99 % of the bytes with a
   // grapat de crides (docs/75).
   pal::set_the_counting(pal::Counting::kBig);
   pal::set_the_counting_from(1024);
@@ -378,12 +378,12 @@ void test_the_heap_counter_counts_what_it_is_asked_and_says_when_it_is_off(void)
 }
 
 void test_a_host_is_looked_at_with_the_answer_that_ends_a_page(void) {
-  // **De sèrie no hi ha res a mirar**: a build with no window —and every case of this suite— registers nothing, and a page that
+  // **By default there is nothing to watch**: a build with no window —and every case of this suite— registers nothing, and a page that
   // asks gets the answer of a board, which is that there is nothing to look at (docs/50).
   pal::set_pump(nullptr, nullptr);
   TEST_ASSERT_FALSE(pal::pump());
 
-  // **El host és el que s'ha registrat, amb el seu context i amb la seva resposta**: the context is how a pump knows where to keep
+  // **The host is what has been registered, with its context and with its response**: the context is how a pump knows where to keep
   // what it has seen, and it is passed through unchanged.
   g_pump_calls = 0;
   bool the_run_is_over = false;
@@ -394,7 +394,7 @@ void test_a_host_is_looked_at_with_the_answer_that_ends_a_page(void) {
   TEST_ASSERT_TRUE(pal::pump());
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, g_pump_calls, "the host was not looked at twice");
 
-  // **I treure'l és una build que torna a no mirar res**, which is what a case that registered one leaves behind it (docs/80).
+  // **And taking it out is a build that again watches nothing**, which is what a case that registered one leaves behind it (docs/80).
   pal::set_pump(nullptr, nullptr);
   TEST_ASSERT_FALSE(pal::pump());
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, g_pump_calls, "a host that was taken out was looked at");

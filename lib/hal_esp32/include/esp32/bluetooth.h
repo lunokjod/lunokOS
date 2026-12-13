@@ -7,24 +7,24 @@
 
 namespace hal {
 
-// **El teclat de Bluetooth d'aquesta placa** (0.190.179, l'amo: *«afegeix bluetooth al projecte, anem a fer un experiment»*): the
+// **The Bluetooth keyboard of this board** (0.190.179, the owner: *«add bluetooth to the project, we are going to do an experiment»*): the
 // radio of this chip can do one thing this system needs —**be a keyboard** for another device—, and it is a capability and not a
 // network: there is nothing to connect to, there are characters to send (docs/50).
 //
-// **La pila és NimBLE i no la del fabricant** (l'amo: *«Segur que no te nimble?»*). Bluedroid costa 684 KB de flash i uns 50-70 KB de
-// heap (mesurat el 31/10, docs/75) i en aquest xip sense PSRAM no hi són; NimBLE és el host petit, i el perfil HID s'escriu aquí perquè
-// `esp_hid` d'aquesta IDF només té transport per a Bluedroid (el seu `CMakeLists.txt` enllaça `ble_hidd.c` sota
+// **The stack is NimBLE and not the maker's** (the owner: *«are you sure it does not have nimble?»*). Bluedroid costs 684 KB of flash and some 50-70 KB of
+// heap (measured on 31/10, docs/75) and in this chip without PSRAM they are not there; NimBLE is the small host, and the HID profile is written here because
+// `esp_hid` of this IDF only has transport for Bluedroid (its `CMakeLists.txt` links `ble_hidd.c` under
 // `CONFIG_BT_BLUEDROID_ENABLED`) (docs/50, docs/75).
 //
-// **I el ràdio vol el xip despert**: while this is on, a light sleep stops the clocks the link lives on, so `wants_the_chip_awake()`
+// **And the radio wants the chip awake**: while this is on, a light sleep stops the clocks the link lives on, so `wants_the_chip_awake()`
 // answers for the pany of the turn and the board spends the time awake —the price of being a keyboard (docs/50, docs/60).
 class Esp32Bluetooth : public IBluetooth {
  public:
   bool can_bluetooth() const override;
   bool keyboard_start(const char* name) override;
   void keyboard_stop() override;
-  // **I l'anunci que no vol enllaç** (0.194.0): the beacon is the other payload this radio can put in the air (docs/50).
-  // **L'adreça de la ràdio i el que aquest controlador pot fer amb dos anuncis** (0.200.11): the address is the one the name is made
+  // **And the advertisement that wants no link** (0.194.0): the beacon is the other payload this radio can put in the air (docs/50).
+  // **The radio's address and what this controller can do with two advertisements** (0.200.11): the address is the one the name is made
   // of, and the answer of `beacon_can_live_with_the_keyboard` is the build's: the S3 keeps two advertising sets and the ESP32 does not
   // (docs/50).
   bool address(uint8_t out[6]) const override;
@@ -32,11 +32,11 @@ class Esp32Bluetooth : public IBluetooth {
   bool beacon_start(const Beacon& beacon) override;
   void beacon_stop() override;
   bool beacon_on() const override;
-  // **La bateria i la consola per BLE** (0.196.0): the two services that answer only while their switch is on (docs/50).
+  // **The battery and the console over BLE** (0.196.0): the two services that answer only while their switch is on (docs/50).
   bool battery_on() override;
   void battery_off() override;
   bool battery_is_on() const override;
-  // **I el motiu quan no han pogut pujar** (0.200.63): the sentence the log already says, so the page that asked can say it
+  // **And the reason when they could not come up** (0.200.63): the sentence the log already says, so the page that asked can say it
   // too instead of only the name of the symptom (docs/30, docs/50).
   const char* last_error() const override;
   bool last_refusal_was_memory() const override;
@@ -50,11 +50,11 @@ class Esp32Bluetooth : public IBluetooth {
   bool keyboard_tap(uint8_t mods, uint8_t usage) override;
   const char* device_name() const override;
   bool wants_the_chip_awake() const override;
-  // **I l'altra direcció** (0.190.188, l'amo: *«Ja tenim bluetooth HID device, fem el Bluetooth HID Host»*): the same radio, the
-  // board as the host and somebody else's keyboard. El rol central de NimBLE ja és al `sdkconfig`, o sigui que el que hi ha és GATT a
-  // mà: explorar, connectar, demanar el boot protocol i subscriure's al report de vuit bytes (docs/50).
+  // **And the other direction** (0.190.188, the owner: *«we already have bluetooth HID device, let's do the Bluetooth HID Host»*): the same radio, the
+  // board as the host and somebody else's keyboard. The NimBLE central role is already in the `sdkconfig`, so what there is is GATT by
+  // hand: scan, connect, ask for the boot protocol and subscribe to the eight-byte report (docs/50).
   bool can_host() const override;
-  // **Si aquesta placa ha aparellat mai res** (0.190.203): una marca a la NVS, que no vol la pila a dalt com la botiga del ràdio.
+  // **Whether this board has ever paired anything** (0.190.203): a mark in the NVS, which does not want the stack up like the radio's store.
   bool reports_enabled() const override;
   bool host_remembers() const override;
   bool host_on() override;
@@ -75,8 +75,8 @@ class Esp32Bluetooth : public IBluetooth {
   uint8_t mouse_buttons() const override;
 };
 
-// **La instància d'aquesta banda**, que cada placa torna des del seu `platform` (0.190.179): a board whose build has no radio gets the
-// object that answers that it cannot, o sigui que el nucli no ha de recordar cap punter nul (docs/50).
+// **The instance of this board**, which every board returns from its `platform` (0.190.179): a board whose build has no radio gets the
+// object that answers that it cannot, so the kernel does not have to remember a null pointer (docs/50).
 IBluetooth* esp32_bluetooth();
 
 }  // namespace hal

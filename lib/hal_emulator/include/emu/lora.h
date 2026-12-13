@@ -1,10 +1,10 @@
 // **L'aire de mentida de l'emulador: portadores i paquets d'on no n'arriba cap** (0.192.49).
 //
-// El model de la T5S3 diu que porta un SX1262, i un emulador sense res a l'altre costat de l'antena faria una pàgina
-// d'escombrat que no es pot provar: una línia plana que no distingeix un aire buit d'un driver que no llegeix res. El que hi
-// ha aquí és **un espectre inventat i declarat**: tres nodes de LoRa a la banda de 868 amb el seu factor d'expansió i el seu
-// període, un polsador a 433,92 que només fa portadora —el que un monitor ha de saber distingir d'un paquet— i un terra de
-// soroll que es mou. **No hi ha cap manera de transmetre'l**: aquest emulador només escolta, com la placa (docs/50, docs/85).
+// The model of the T5S3 says it carries an SX1262, and an emulator with nothing at the other side of the antenna would make a page
+// of sweeping that cannot be tried: a flat line that does not tell apart an empty air from a driver that reads nothing. What there
+// is here is **an invented and declared spectrum**: three LoRa nodes in the 868 band with their spreading factor and their
+// period, a beacon at 433.92 that only carries a carrier —which a monitor has to know how to tell apart from a packet— and a floor of
+// noise that moves. **There is no way of transmitting it**: this emulator only listens, like the board (docs/50, docs/85).
 #ifndef LUNOK_EMU_LORA_H
 #define LUNOK_EMU_LORA_H
 
@@ -12,7 +12,7 @@
 
 namespace emu {
 
-// **El monitor de l'aire d'aquest emulador**, amb la mateixa interfície que el xip de debò (docs/50, docs/85).
+// **The air monitor of this emulator**, with the same interface as the real chip (docs/50, docs/85).
 class FakeLora : public hal::ILora {
  public:
   hal::LoraCaps caps() const override;
@@ -31,8 +31,8 @@ class FakeLora : public hal::ILora {
 
  private:
   hal::LoraConfig config_;
-  // **El darrer paquet de cada node que ja s'ha entregat**: una finestra de recepció que dura més que una volta del monitor
-  // tornaria a donar el mateix paquet a cada pregunta, i un monitor que compta els que arriben ha de comptar-los un cop (docs/85).
+  // **The last packet of every node that has already been delivered**: a window of reception that lasts longer than a turn of the monitor
+  // would give the same packet again at every question, and a monitor that counts the ones that arrive has to count them once (docs/85).
   uint32_t last_serial_[4] = {0, 0, 0, 0};
   bool listening_ = false;
   bool sniffing_ = false;

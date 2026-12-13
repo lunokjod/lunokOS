@@ -1,29 +1,29 @@
 -- gradient: the sixteen levels of this glass, as a test card (0.190.86).
 --
--- **Aquest és el full de proves dels grisos.** El panell d'aquest sistema té setze nivells i el que una persona veu és
--- quantes d'aquestes setze es poden comptar: el que aquesta pàgina fa és ensenyar-les **numerades**, amb el dibuix que
--- fa evident on es fonen (una barra sola no ho diu; setze barres amb el número a dins, sí).
+-- **This is the test sheet of the greys.** The panel of this system has sixteen levels and what a person sees is
+-- how many of these sixteen can be counted: what this page does is show them **numbered**, with the drawing that
+-- makes it evident where they blend (a single bar does not say it; sixteen bars with the number inside, yes).
 --
--- **Quatre proves i no una**, perquè cada una diu una cosa diferent:
+-- **Four tests and not one**, because each one says something different:
 --
---   - `steps`: setze barres verticals, nivell 0 a 15 d'esquerra a dreta, amb el número dins de cada barra. Si dues barres
---     són el mateix color, el vidre no separa aquells dos nivells — i el número diu **quins** són.
---   - `ramp`: un degradat continu de 0 a 15 a l'amplada, i el mateix de dalt a baix a la dreta. L'horitzontal diu si el
---     vidre fa esglaons; el vertical, si la fila (que és com el panell escriu la tinta) introdueix alguna cosa.
---   - `blocks`: cinc taques grans —0, 4, 8, 12, 15—. Una taca gran de gris és el que ensenya si el to és el que toca; les
---     barres primes poden enganyar per la vora.
---   - `halves`: mig vidre negre i mig blanc, la prova que fa caure un panell que no arriba als extrems.
+--   - `steps`: sixteen vertical bars, level 0 to 15 from left to right, with the number inside each bar. If two bars
+--     are the same colour, the glass does not separate those two levels — and the number says **which** they are.
+--   - `ramp`: a continuous gradient from 0 to 15 across the width, and the same from top to bottom on the right. The horizontal one
+--     says whether the glass makes steps; the vertical one, whether the row (which is how the panel writes the ink) introduces anything.
+--   - `blocks`: five big patches —0, 4, 8, 12, 15—. A big patch of grey is what shows whether the tone is the right one; the
+--     thin bars can cheat at the edge.
+--   - `halves`: half the glass black and half white, the test that brings down a panel that does not reach the ends.
 --
--- **I la tinta amb què es pinta és triable** (0.190.86): `gc16` és la que neteja (matriu de transició 16×16, la que ha de
--- fer setze grisos), `gl16` la que no neteja, i `du` la de dues tintes —que ha de **col·lapsar** el degradat en dues bandes,
--- i si no ho fa és que el mode no és el que diu—. El nom de la tinta surt a la barra del sistema, o sigui que una foto del
--- vidre diu sola quina de les tres s'hi veu.
+-- **And the ink it is painted with can be chosen** (0.190.86): `gc16` is the one that cleans (16×16 transition matrix, the one that has to
+-- make sixteen greys), `gl16` the one that does not clean, and `du` the one of two inks —which has to **collapse** the gradient into two bands,
+-- and if it does not do it, it is that the mode is not the one it says—. The name of the ink comes out in the bar of the system, so a photograph of the
+-- glass says on its own which of the three is seen on it.
 
 local caps = ui.caps()
 local view = { width = caps.width, height = caps.height }
 
--- The state of this page, and the pair that writes it and reads it (docs/30 § «La sessió `state`»). What a person leaves
--- here is **which test and which ink**, que és la forma de la vista i no una preferència.
+-- The state of this page, and the pair that writes it and reads it (docs/30 § «The `state` session»). What a person leaves
+-- here is **which test and which ink**, which is the shape of the view and not a preference.
 local kStateBytes = 1024
 local kLayout = 'v1'
 
@@ -97,23 +97,23 @@ local kTop = kMargin + kLine + kMargin
 local board = { x = 0, y = kTop, w = view.width, h = view.height - kTop - kFoot }
 if board.h < 40 then board.h = 40 end
 
--- **El número dins d'una barra, amb la tinta contrària**: a label has a paper of its own, o sigui que la barra no ha de
--- decidir res —el text es pinta sobre el que hi hagi i el que hi ha és el nivell de la barra— (docs/30, docs/92).
+-- **The number inside a bar, in the opposite ink**: a label has a paper of its own, so the bar does not have to
+-- decide anything —the text is painted over whatever is there and what is there is the level of the bar— (docs/30, docs/92).
 local function number_in(x, y, w, h, level)
   local text = tostring(level)
   local tw = ui.text_width(text, 1)
   local tx = x + math.floor((w - tw) / 2 + 0.5)
   local ty = y + math.floor((h - ui.line_height(1)) / 2 + 0.5)
   if (level >= 8) then
-    -- Paper clar: el número va en negre.
+    -- Light paper: the number goes in black.
     ui.text(tx, ty, text, 1, 0)
   else
     ui.text(tx, ty, text, 1, 15)
   end
 end
 
--- **Les setze barres, i el número de cadascuna dins** (0.190.86): `math.floor` a la frontera de la darrera, o les setze
--- barres de 33 píxels deixen tres columnes mortes a la dreta i la darrera es menja el que sobra.
+-- **The sixteen bars, and the number of each one inside** (0.190.86): `math.floor` at the border of the last one, or the sixteen
+-- bars of 33 pixels leave three dead columns on the right and the last one eats what is left over.
 local function draw_steps()
   local bar_w = math.floor(board.w / 16)
   for level = 0, 15 do
@@ -124,8 +124,8 @@ local function draw_steps()
   end
 end
 
--- **El degradat horitzontal i el vertical** (0.190.86): every column is a level and every row of the strip on the right is
--- one too, o sigui que el que es veu a la vora dreta és el panell escrivint la tinta línia a línia.
+-- **The horizontal gradient and the vertical one** (0.190.86): every column is a level and every row of the strip on the right is
+-- one too, so what is seen at the right edge is the panel writing the ink line by line.
 local function draw_ramp()
   local strip = math.floor(board.w / 8)
   local wide = board.w - strip
@@ -144,7 +144,7 @@ local function draw_ramp()
   end
 end
 
--- **Cinc taques grans** (0.190.86): the grey of a big patch is what a person calls «the tone»; a two-pixel bar is an edge.
+-- **Five big patches** (0.190.86): the grey of a big patch is what a person calls «the tone»; a two-pixel bar is an edge.
 local function draw_blocks()
   local levels = { 0, 4, 8, 12, 15 }
   local each = math.floor(board.w / #levels)
@@ -160,7 +160,7 @@ local function draw_blocks()
   end
 end
 
--- **Mig vidre de cada** (0.190.86): the two rails of the panel, which is the picture that falls over when a driver does not
+-- **Half a glass of each** (0.190.86): the two rails of the panel, which is the picture that falls over when a driver does not
 -- reach them — it is the test that needs no counting at all.
 local function draw_halves()
   local half = math.floor(board.w / 2)
@@ -179,7 +179,7 @@ local painters = {
   halves = draw_halves,
 }
 
--- The two keys of the page. **Botons i no un toc a qualsevol lloc**: this system's taps belong to the controls, and a page
+-- The two keys of the page. **Buttons and not a tap anywhere**: this system's taps belong to the controls, and a page
 -- that reacted to any finger would be a page where the system's own card could not be opened without changing the test.
 local test_button = nil
 local ink_button = nil
@@ -196,8 +196,8 @@ local function paint()
   painters[kTests[page]]()
   if test_button ~= nil then test_button:place(kMargin, view.height - kButtonH) end
   if ink_button ~= nil then ink_button:place(view.width - kMargin - kButtonW, view.height - kButtonH) end
-  -- **La tinta la tria aquesta pàgina i no el sistema** (docs/30): the whole point of the test is to paint the same picture
-  -- in a named waveform, o sigui que el `present` porta el mode i no el deixa decidir.
+  -- **The ink is chosen by this page and not by the system** (docs/30): the whole point of the test is to paint the same picture
+  -- in a named waveform, so the `present` carries the mode and does not let it decide.
   ui.present(kInks[ink])
   save_state({ page = page, ink = kInks[ink] })
 end
@@ -223,7 +223,7 @@ if ink_button ~= nil then
   ink_button.on_click = function() next_ink() end
 end
 
--- **El dial també camina les proves** (docs/30): a board with no finger on the glass —or a person holding the middle key—
+-- **The dial also walks the tests** (docs/30): a board with no finger on the glass —or a person holding the middle key—
 -- has the same two questions, and the first key of the dial asks them.
 function on_button(kind, held_ms, key)
   if held_ms ~= nil and held_ms > 800 then return end

@@ -66,9 +66,9 @@ bool show(const char*) { return false; }
 
 bool hide() { return false; }
 
-// **I el rentat del vidre sencer, que aquí no hi ha** (0.192.1): the header has the door and the five boards without
-// a panel do not call it —`kernel::boot`'s wash lives inside `#if LUNOK_GLASS`—, però una porta del capçal que no
-// existeix a la banda és un enllaç trencat esperant el proper que la cridi (docs/50, docs/75).
+// **And the wash of the whole glass, which is not here** (0.192.1): the header has the door and the five boards without
+// a panel do not call it —`kernel::boot`'s wash lives inside `#if LUNOK_GLASS`—, but a door of the header that does not
+// exist on the band is a broken link waiting for the next one that calls it (docs/50, docs/75).
 bool wash() { return false; }
 
 const char* last_error() { return kNoGlass; }
@@ -79,7 +79,7 @@ bool wait() { return true; }
 
 namespace touch {
 
-// **El règim que una persona ha triat, guardat aquí per a una placa que no pot fer res amb ell** (0.190.113).
+// **The regime a person has chosen, kept here for a board that can do nothing with it** (0.190.113).
 bool g_adaptive_scan = true;
 
 bool take_gesture_of(const char*, Gesture&) { return false; }
@@ -99,29 +99,29 @@ void counters(uint32_t& asks, uint32_t& frames, uint32_t& false_warnings) {
 // out of every app, and a board with no touch has no queue to forget (docs/30).
 void forget_the_page_before() {}
 
-// **I el règim dels escombrats, que no hi és perquè no hi ha vidre** (0.190.113): the switch of the Input tab and the
-// `cfg touchscan` command ask these on **every** board —`touch.cpp` sencer viu dins `#if LUNOK_GLASS`— i el 0.190.107
-// els va deixar sense resposta aquí: les cinc bandes sense vidre (els dos ATOM, l'ESP32, el T-Koala i la TimerCamera)
-// no enllaçaven. Una placa sense panell no té res a escombrar i contesta el que té: que no hi ha vidre i que el règim
-// es queda com el que una persona hi ha escrit (docs/30, docs/50, docs/75).
+// **And the regime of the sweeps, which is not there because there is no glass** (0.190.113): the switch of the Input tab and the
+// `cfg touchscan` command ask these on **every** board —`touch.cpp` whole lives inside `#if LUNOK_GLASS`— and 0.190.107
+// left them without an answer here: the five bands without a glass (the two ATOMs, the ESP32, the T-Koala and the TimerCamera)
+// did not link. A board without a panel has nothing to sweep and answers what it has: that there is no glass and that the regime
+// stays as the one a person has written in it (docs/30, docs/50, docs/75).
 void set_adaptive_scan(bool on) { g_adaptive_scan = on; }
 
 bool adaptive_scan() { return g_adaptive_scan; }
 
 bool available() { return false; }
 
-// **I la línia d'un vidre que no hi és** (0.200.55): `power` la demana a cada sortida d'un son lleuger, en **totes** les bandes —la del
-// tàctil és una de les que aquest fitxer contesta—, i una placa sense panell no té cap línia que tornar a posar: el que fa és no fer res,
-// que és el que hi ha (docs/30, docs/50, docs/75).
+// **And the line of a glass that is not there** (0.200.55): `power` asks for it at every exit of a light sleep, on **all** the bands —the one of the
+// touch panel is one of the ones this file answers—, and a board without a panel has no line to put back: what it does is nothing,
+// which is what there is (docs/30, docs/50, docs/75).
 void rearm() {}
 
-// **I la zona del botó de sota el vidre, que aquí no existeix** (0.190.113): `button` en fa una tecla quan la caixa ho diu, i una caixa sense
-// cap panell no en pot tenir; aquesta porta és la que ho diu en lloc de deixar la pregunta sense resposta (docs/30, docs/50).
+// **And the zone of the button below the glass, which does not exist here** (0.190.113): `button` makes a key of it when the box says so, and a box without
+// any panel cannot have one; this door is the one that says it instead of leaving the question without an answer (docs/30, docs/50).
 bool a_finger_on_the_button(uint16_t, uint16_t) { return false; }
 
-// **I la captura d'un tros del vidre, que aquí no hi és** (0.192.88): the band and the training page ask for the box of the paper
-// on every board —`ui.cpp` sencer viu dins `#if LUNOK_GLASS`— i una placa sense panell no té cap dit que capturar; la resposta és
-// que no es captura res i que no hi ha cap línia, que és exactament el que hi ha (docs/30, docs/50, docs/75).
+// **And the capture of a piece of the glass, which is not here** (0.192.88): the band and the training page ask for the box of the paper
+// on every board —`ui.cpp` whole lives inside `#if LUNOK_GLASS`— and a board without a panel has no finger to capture; the answer is
+// that nothing is captured and that there is no line, which is exactly what there is (docs/30, docs/50, docs/75).
 void capture(CaptureOwner, uint16_t, uint16_t, uint16_t, uint16_t) {}
 void uncapture(CaptureOwner) {}
 bool capturing(CaptureOwner) { return false; }
@@ -141,13 +141,13 @@ void attach_under_a_picture() {}
 
 void give_back_the_glass() {}
 
-// **I el vidre sencer d'una app que ja no hi és** (0.192.30): a board with no glass has no bar and no cards, so there is nothing
+// **And the whole glass of an app that is no longer there** (0.192.30): a board with no glass has no bar and no cards, so there is nothing
 // to give back and the question answers no (docs/30, docs/50).
 bool give_back_a_stray_glass() { return false; }
 
-// **I la pintada de la pàgina, que aquí no hi ha on fer** (0.191.11): `shell::run_app` la demana perquè la primera pàgina d'una app que
-// torna d'un son pagui el deute del vidre sencer abans de dibuixar, i una placa sense vidre no té ni deute ni pàgina que pintar. La
-// porta existia només a la banda del vidre, o sigui que **aquestes quatre bandes no enllaçaven** des de la 0.190.294: `undefined
+// **And the paint of the page, which has nowhere to happen here** (0.191.11): `shell::run_app` asks for it so that the first page of an app that
+// comes back from a sleep pays the debt of the whole glass before drawing, and a board without a glass has neither a debt nor a page to paint. The
+// door existed only on the band of the glass, that is, **these four bands did not link** since 0.190.294: `undefined
 // reference to kernel::ui::present()` (docs/50, docs/75).
 bool present() { return false; }
 
@@ -177,7 +177,7 @@ bool keyboard_is_the_wire() { return false; }
 
 bool keyboard_type_the_wire(const char*, size_t) { return false; }
 
-// **Els tres tocs són de la pàgina** (0.189.101): the gesture that closes the app in front belongs to the glass, so a board
+// **The three taps are the page's** (0.189.101): the gesture that closes the app in front belongs to the glass, so a board
 // without one has nothing to take away and nothing to refuse; `true` is what `three_taps_close()` answers on a glass, which is
 // the state this build is always in (docs/30, docs/90).
 bool three_taps_close() { return true; }
@@ -200,7 +200,7 @@ bool available() { return false; }
 // **No glass, so no surface to hand anybody** (0.189.141): `shell::start_the_home_app` asks for it to know whether a board has a
 // page to come back to —a board with no screen keeps its prompt, which is where a person wants to be— and the four boards of
 // this build answered with a symbol that did not exist: the 0.189.139 added the question to `shell.cpp` and `display.cpp` is
-// all inside `#if LUNOK_GLASS`, o sigui que l'enllaç de les quatre es va quedar sense ella i el CI les hauria refusat
+// all inside `#if LUNOK_GLASS`, that is, the link of the four was left without it and the CI would have refused them
 // (docs/50, docs/75).
 hal::ISurface* surface() { return nullptr; }
 
@@ -208,7 +208,7 @@ bool partial_from_the_box() { return false; }
 
 bool set_partial_from_the_box(bool) { return false; }
 
-// **Els píxels no surten de cap placa** (0.189.66): `panel flush` prints the style the glass has and `panel bus` its clock, so
+// **The pixels do not come out of any board** (0.189.66): `panel flush` prints the style the glass has and `panel bus` its clock, so
 // these answer what a board with no panel can: the way that every controller has, at the clock the desk says the bus has, and
 // a change of either refused with the sentence of this build (docs/50).
 hal::FlushStyle flush_style() { return hal::FlushStyle::kRows; }
@@ -223,17 +223,17 @@ uint32_t bus_mhz() { return 0; }
 
 bool set_bus_mhz(uint32_t) { return false; }
 
-// **Una placa sense vidre no té res a deixar dormir** (0.190.19): the switch exists and says nothing, so the kernel and the shell can ask it
+// **A board without a glass has nothing to leave asleep** (0.190.19): the switch exists and says nothing, so the kernel and the shell can ask it
 // on any board without a `#if` of their own (docs/50, docs/75).
 void set_the_glass_asleep(bool) {}
 
 bool the_glass_is_asleep() { return false; }
 
-// **I el mateix per a la porta de la fila i la VCOM** (0.190.61): the two knobs of the wave (`panel gate` and `panel vcom`) are asked
+// **And the same for the door of the row and the VCOM** (0.190.61): the two knobs of the wave (`panel gate` and `panel vcom`) are asked
 // by the same command on every board, and a glass with no controller answers zero and refuses the change —which is what this build
 // says about a panel it does not have— instead of a link that does not close (docs/50, docs/75).
-// El que falta aquí és el que va deixar les cinc bandes sense vidre sense enllaçar el 19/11: `display.cpp` sencer
-// viu dins `#if LUNOK_GLASS` i aquest fitxer és l'única resposta que tenen.
+// What is missing here is what left the five bands without a glass without linking on 19/11: `display.cpp` whole
+// lives inside `#if LUNOK_GLASS` and this file is the only answer they have.
 uint16_t vcom_mv() { return 0; }
 
 bool set_vcom_mv(uint16_t) { return false; }
@@ -242,17 +242,17 @@ uint32_t gate_ns() { return 0; }
 
 bool set_gate_ns(uint32_t) { return false; }
 
-// **I la forma d'ona, que és una pregunta del vidre** (0.190.166): `cfg waveform` and `panel waveform` ask it on every board, i una placa
-// sense vidre contesta el mateix que les altres tres portes del panell —res i una negativa— en lloc de deixar l'enllaç sense els símbols,
-// que és el que va passar quan la comanda va arribar (docs/50, docs/75).
+// **And the waveform, which is a question of the glass** (0.190.166): `cfg waveform` and `panel waveform` ask it on every board, and a board
+// without a glass answers the same as the other three doors of the panel —nothing and a refusal— instead of leaving the link without the symbols,
+// which is what happened when the command arrived (docs/50, docs/75).
 const char* waveform() { return kNoGlass; }
 
 bool set_waveform(const char*) { return false; }
 
 const char* waveform_at(uint8_t, uint8_t*, uint8_t*) { return kNoGlass; }
 
-// **I la temperatura, que és una pregunta del mateix vidre** (1.0.12): a board with no glass has no waveform to aim, o sigui que
-// contesta zero graus i refusa el número que li posin, com fa amb la VCOM i la forma d'ona (docs/50, docs/75).
+// **And the temperature, which is a question of the same glass** (1.0.12): a board with no glass has no waveform to aim, that is,
+// it answers zero degrees and refuses the number they put on it, as it does with the VCOM and the waveform (docs/50, docs/75).
 int temperature() { return 0; }
 
 bool temperature_is_measured() { return false; }
@@ -263,13 +263,13 @@ bool set_temperature(int) { return false; }
 
 bool clear_temperature() { return false; }
 
-// **I una pintada que no va enlloc diu que sí** (0.189.162): a board with no glass has nothing to send and nothing to refuse, and the
+// **And a paint that goes nowhere says yes** (0.189.162): a board with no glass has nothing to send and nothing to refuse, and the
 // callers of `present` are the ones that paint a page —`panel bars`, the card of the system—, which such a board does not have.
 bool present(hal::UpdateMode) { return false; }
 
 }  // namespace display
 
-// **La pàgina d'una app que s'ha mort no té on pintar-se** (0.189.162): the page of `app_error.cpp` is inside `LUNOK_GLASS` with the
+// **The page of an app that has died has nowhere to be painted** (0.189.162): the page of `app_error.cpp` is inside `LUNOK_GLASS` with the
 // rest of the page of this system, so a board with no glass answers here —and says where the why is, which is the log and the
 // console, because that is the whole of what such a board has— instead of a build that does not link (docs/30, docs/50).
 namespace app_error {

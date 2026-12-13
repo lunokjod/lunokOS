@@ -7,15 +7,15 @@
 --  the repository, a manifest and the folder of an app are all JSON, and a
 --  second reader would be a second set of bugs (docs/45).
 --
---  **I ÉS EL MATEIX LECTOR QUE EL DEL MOONLIGHT I EL DEL JELLYFIN** (una tercera còpia, i la còpia es diu): el dia que
---  una quarta app el vulgui, el que toca és fer-lo una crida del sistema amb el seu contracte i la seva prova, i aquest
---  fitxer és la mesura que diu que ja hi som (docs/30, docs/45).
+--  **AND IT IS THE SAME READER AS THE ONE OF MOONLIGHT AND JELLYFIN** (a third copy, and the copy says so): the day a
+--  fourth app wants it, what is due is to make it a call of the system with its contract and its proof, and this
+--  file is the measure that says we are already there (docs/30, docs/45).
 --
 --  WHY IT IS WRITTEN HERE AND NOT ASKED TO THE SYSTEM: the `json` table of this
 --  system reads two fields out of a text (`get_string` and `get_int`) and is not
---  a parser, o sigui que una llista de sessions no en surt. El dia que dues apps
---  vulguin el mateix lector, el lector es farà una crida amb el seu contracte i
---  la seva prova; aquest fitxer és la mesura que diu que val la pena.
+--  a parser, that is to say that a list of sessions does not come out of it. The day two apps
+--  want the same reader, the reader will be made a call with its contract and
+--  its proof; this file is the measure that says it is worth it.
 --
 --  WHAT IT READS: objects, arrays, strings (with `\"`, `\\`, `\/`, `\b`, `\f`,
 --  `\n`, `\r`, `\t` and `\uXXXX`), numbers, `true`, `false` and `null`. Nothing
@@ -23,9 +23,9 @@
 --
 --  AND IT KNOWS THAT THE ANSWER MAY BE CUT: `http.get` keeps **16 384 B** of a
 --  body and a list of sessions is easily longer than that —and the one that is
---  asked through a file can come short for a reason of the card—, o sigui que
---  `arrayPrefix()` és la porta que diu «dona'm els elements que s'han pogut
---  llegir SENCERS i digues si la llista s'ha acabat».
+--  asked through a file can come short for a reason of the card—, that is to say that
+--  `arrayPrefix()` is the door that says «give me the elements that could be
+--  read WHOLE and say whether the list has ended».
 -- ============================================================================
 
 local M = {}
@@ -135,7 +135,7 @@ decodeValue = function(text, i)
       if d == "}" then return out, i + 1 end
       if d ~= "," then return nil, "a comma or a closing brace was expected" end
 
-      -- **El blanc que ve després de la coma també es menja aquí** (0.199.1): the array below already did it and this loop
+      -- **The white that comes after the comma is eaten here too** (0.199.1): the array below already did it and this loop
       -- did not, so an answer written with a newline or a space between two members —a server that pretty-prints, a person's
       -- saved answer— was a `a key was expected` in the middle of a good object. Jellyfin answers compact and the bug was
       -- never seen there; the port is not going to keep it.

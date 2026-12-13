@@ -1,16 +1,16 @@
-// **Quan es tapa la pantalla** (0.189.150, l'amo: *«El Toggle de la pestanya "Privacy" activa que es llenci l'app escollida
-// com lock al inici del sistema i al despertar d'un sleep. Afegeix també un selector de temps al panell Privacy "Lock after:"
-// 5, 10, 15 minutes, per defecte 10 minutes. Aquest comptador torna a començar quant l'usuari deixa d'interactuar amb la
-// placa, no toca botons físics ni pantalla durant aquest temps, llavors salta l'app lock»*).
+// **When the screen is covered** (0.189.150, the owner: *«The Toggle of the "Privacy" tab turns on so that the chosen app starts
+// as lock at the start of the system and on waking from a sleep. Add also a time selector to the Privacy panel "Lock after:"
+// 5, 10, 15 minutes, 10 minutes by default. This counter starts again when the user stops interacting with the
+// board, does not touch physical buttons or screen during this time, then the lock app jumps in»*).
 //
 // Three moments and one rule:
-//   - **el començament de la placa** i **el retorn d'un son**: the page goes up if `cfg::lock_on` says so;
-//   - **els minuts sense mans**: the counter starts again with every key, every finger and every byte of the console, and
+//   - **the start of the board** and **the return from a sleep**: the page goes up if `cfg::lock_on` says so;
+//   - **the minutes without hands**: the counter starts again with every key, every finger and every byte of the console, and
 //     when it runs out the page comes to the front \u2014which is the only thing this module measures\u2014.
 //
-// **La p\u00e0gina \u00e9s una app del disc** i aquest fitxer no en dibuixa ni una l\u00ednia: obre la que `cfg` nomena i prou. A board with
+// **The page is an app on the disk** and this file does not draw a single line of it: it opens the one `cfg` names and that is it. A board with
 // no glass has nothing to cover and a board whose `cfg` names no page has nothing to open, and the two cases say so once and
-// then stay quiet, perqu\u00e8 una l\u00ednia per torn \u00e9s un registre que no es pot llegir (docs/30, docs/40, docs/60).
+// then stay quiet, because one line per turn is a log that cannot be read (docs/30, docs/40, docs/60).
 #include "kernel/lock.h"
 
 #include <string.h>
@@ -29,8 +29,8 @@ namespace {
 
 // When a hand was last on the board, on the monotonic clock; zero is "nobody has touched it since this boot", which is the
 // boot itself and not 1970 (docs/60).
-// **El comptador de la quietud NO és d'aquest fitxer** (0.190.9, l'amo: *«el comptador d'idle es el mateix que per el que fa
-// saltar el device lock… No malgastis temps i memoria en varis comptadors»*): the minutes without a hand are the board's quiet,
+// **The quiet counter is NOT this file's** (0.190.9, the owner: *«the idle counter is the same as the one that makes
+// the device lock jump… Do not waste time and memory on several counters»*): the minutes without a hand are the board's quiet,
 // which `power` counts once for the deep sleep and for this page, and here there is only the question (docs/30, docs/60).
 // A sleep has come back and the page is owed at the next turn.
 bool g_a_wake_is_owed = false;
@@ -63,8 +63,8 @@ void bring_it_up(const char* why) {
     log_printf(pal::kLogWarn, "LOCK", "%s: there is no app '%s' on this board", why, id);
     return;
   }
-  // **El pany puja per damunt del que hi hagi** (0.190.251): `start_a_page` tanca la pàgina del davant i posa aquesta amb la seva targeta
-  // —és el moment en què la targeta diu alguna cosa—; el `raise_app` que hi havia feia el mateix i tancava dues vegades (docs/30, docs/90).
+  // **The lock goes up above whatever is there** (0.190.251): `start_a_page` closes the page in front and puts this one with its card
+  // —it is the moment at which the card says something—; the `raise_app` that was there did the same and closed twice (docs/30, docs/90).
   shell::AStart start;
   start.id = entry.id;
   if (!shell::start_a_page(start)) {
@@ -77,8 +77,8 @@ void bring_it_up(const char* why) {
 }  // namespace
 
 const char* boot() {
-  // **Una arrencada no és una mà** (0.190.18): `power::boot` ja ha arrencat el comptador de la quietud, i dir-ho aquí tornava a comptar
-  // com a ús el que només és el començament d'un boot —i trencava el «ningú l'ha tocada» de la tornada per una alarma— (docs/30, docs/60).
+  // **A boot is not a hand** (0.190.18): `power::boot` has already started the quiet counter, and saying it here counted again
+  // as use what is only the start of a boot —and it broke the «nobody has touched it» of the return from an alarm— (docs/30, docs/60).
   g_a_wake_is_owed = false;
   g_complained = nullptr;
   // **Un tauler sense vidre no tapa res**: the five boards of this build with no screen keep their prompt, which is
@@ -86,7 +86,7 @@ const char* boot() {
   if (display::surface() == nullptr) return nullptr;
   const char* id = the_page();
   if (id == nullptr) return nullptr;
-  // **I una app que torna d'una sessió no es trepitja** (docs/90): a board that went to sleep inside an app comes back into
+  // **And an app that comes back from a session is not stepped on** (docs/90): a board that went to sleep inside an app comes back into
   // that app, and the lock goes **over** it —the shell gives it back when the lock opens, which is the session the person
   // left— and no home app is owed, because the page under the lock is already theirs.
   if (shell::app_running()) {
@@ -98,11 +98,11 @@ const char* boot() {
     log_printf(pal::kLogWarn, "LOCK", "the board has just started: there is no app '%s' on this board", id);
     return nullptr;
   }
-  // **La pàgina abans que la casa** (0.189.159, l'amo: *«Arrenca abans el lock i després si hi ha home definida l'arrenques
-  // desde device_lock»*): the lock is started as the page of the boot and the app it names is what answers for the way back;
+  // **The page before the home** (0.189.159, the owner: *«Start the lock first and then, if there is a home defined, you start it
+  // from device_lock»*): the lock is started as the page of the boot and the app it names is what answers for the way back;
   // the kernel starts no home app behind it (docs/30, docs/40).
-  // **La pàgina del boot, sense targeta**: el vidre té la imatge de l'arrencada i una segona seria un rentat per una cosa que la persona
-  // acaba de veure (0.179.33, docs/30, docs/40).
+  // **The page of the boot, with no card**: the glass has the image of the boot and a second one would be a wash for something the person
+  // has just seen (0.179.33, docs/30, docs/40).
   shell::AStart start;
   start.id = entry.id;
   start.card = false;
@@ -111,7 +111,7 @@ const char* boot() {
     return nullptr;
   }
   log_printf(pal::kLogInfo, "LOCK", "the board has just started: %s is the page of this boot", entry.id);
-  // **El nom que es torna és el de la porta i no el d'una fitxa local**: the kernel only asks whether the glass was covered, and
+  // **The name returned is the door's and not a local slot's**: the kernel only asks whether the glass was covered, and
   // a pointer into a struct of this frame would be a string that is not there by the next turn (docs/30, docs/90).
   return id;
 }
@@ -138,11 +138,11 @@ void poll() {
   }
   const uint8_t minutes = cfg::lock_after_minutes();
   if (minutes == 0) return;
-  // **Els minuts d'aquesta pàgina són la quietud de la placa** (0.190.9): the same counter the deep sleep reads, so a board cannot
+  // **The minutes of this page are the quiet of the board** (0.190.9): the same counter the deep sleep reads, so a board cannot
   // be "idle" for one of the two and "in use" for the other (docs/30, docs/60).
   if (power::quiet_ms() < static_cast<int64_t>(minutes) * 60000LL) return;
   bring_it_up("nobody has touched the board for the minutes of the setting");
-  // **I el comptador torna a comen\u00e7ar**: a page that is already up is not asked for twice and the minutes of the setting are
+  // **And the counter starts again**: a page that is already up is not asked for twice and the minutes of the setting are
   // counted again from now, or the next turn would ask for it again (docs/60).
   power::note_activity();
 }

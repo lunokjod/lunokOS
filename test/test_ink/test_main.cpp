@@ -1,4 +1,4 @@
-// **El glif, la quadrícula i el model que aprèn una mà** (docs/30, docs/90): the three pieces of the handwriting keyboard that
+// **The glyph, the grid and the model that learns a hand** (docs/30, docs/90): the three pieces of the handwriting keyboard that
 // this system has to get right without a board under it —a glyph drawn with a finger becomes a 7x7 grid that says something, two
 // different letters are far apart and two drawings of the same letter are near, a letter nobody taught is refused instead of
 // guessed, and a model goes to a file and comes back the same.
@@ -20,7 +20,7 @@ void tearDown(void) {}
 
 namespace {
 
-// **Un traç a partir d'una corba**: `from` and `to` in degrees, so a circle and a `c` are the same code with a different gap.
+// **A stroke from a curve**: `from` and `to` in degrees, so a circle and a `c` are the same code with a different gap.
 void an_arc(ink::Glyph& g, double cx, double cy, double r, double from, double to, int steps) {
   for (int i = 0; i <= steps; ++i) {
     const double at = from + (to - from) * i / steps;
@@ -71,8 +71,8 @@ void an_eye(ink::Grid& out) {
   TEST_ASSERT_TRUE(ink::raster(g, out));
 }
 
-// **Una `s`**: dues corbes que giren en sentits contraris, que és el que la separa d'una `l` quan les cel·les són les mateixes —una
-// ratlla que va girant i torna (docs/30, docs/90). Dues corbes de Bezier i no dos arcs, perquè dos arcs del mateix cercle giren en
+// **An `s`**: two curves that turn in opposite directions, which is what tells it apart from an `l` when the cells are the same —a
+// line that turns and comes back (docs/30, docs/90). Two Bezier curves and not two arcs, because two arcs of the same circle turn in
 // el mateix sentit i sumen la volta sencera.
 void an_ess(ink::Glyph& g) {
   for (int i = 0; i <= 20; ++i) {
@@ -98,7 +98,7 @@ void a_zigzag(ink::Grid& out) {
   TEST_ASSERT_TRUE(ink::raster(g, out));
 }
 
-// **El paper on es dibuixa**: four hundred by three hundred pixels, que és el que una pàgina li dona a un dit (docs/30).
+// **The paper it is drawn on**: four hundred by three hundred pixels, which is what a page gives a finger (docs/30).
 ink::Field a_paper() {
   ink::Field paper;
   paper.w = 400;
@@ -117,9 +117,9 @@ ink::Model a_model() {
 
 }  // namespace
 
-// **On cau la tinta dins del paper és mitja lletra** (0.195.0, l'amo: *«no detecta bé els símbols… VUll que m'entengui»*): un `-` al
-// mig del paper i un `_` al peu són el mateix dibuix —les mateixes cel·les, la mateixa proporció, un traç— o sigui que l'única cosa que
-// els pot separar és on han caigut. Sense camp les dues distàncies són zero, que és el que hi havia i el que aquest canvi arregla
+// **Where the ink falls inside the paper is half a letter** (0.195.0, the owner: *«it does not detect the symbols well… I WANT it to understand me»*): a `-` in the
+// middle of the paper and a `_` at the foot are the same drawing —the same cells, the same proportion, one stroke— so the only thing that
+// can tell them apart is where they have fallen. With no field both distances are zero, which is what there was and what this change fixes
 // (docs/30, docs/90).
 void test_a_dash_and_an_underline_are_two_drawings_when_the_field_is_known(void) {
   const ink::Field paper = a_paper();
@@ -131,16 +131,16 @@ void test_a_dash_and_an_underline_are_two_drawings_when_the_field_is_known(void)
   ink::Grid at_the_bottom;
   TEST_ASSERT_TRUE(ink::raster(dash, paper, on_the_middle));
   TEST_ASSERT_TRUE(ink::raster(under, paper, at_the_bottom));
-  // **El dibuix és el mateix**: the difference is not the shape, and that is the whole point.
+  // **The drawing is the same**: the difference is not the shape, and that is the whole point.
   for (uint8_t i = 0; i < ink::kCells; ++i) {
     TEST_ASSERT_EQUAL_UINT8(on_the_middle.cell[i], at_the_bottom.cell[i]);
   }
   TEST_ASSERT_EQUAL_UINT8(8, on_the_middle.aspect);
   TEST_ASSERT_EQUAL_UINT8(8, at_the_bottom.aspect);
-  // **I el lloc, no**: low in the paper against the middle of it, and far enough that no model confuses them.
+  // **And the place, no**: low in the paper against the middle of it, and far enough that no model confuses them.
   TEST_ASSERT_TRUE(on_the_middle.at_y < at_the_bottom.at_y);
   TEST_ASSERT_GREATER_THAN(ink::kNear, ink::distance(on_the_middle, at_the_bottom));
-  // **Sense camp no hi ha res a dir**, que és el comportament de sempre i el que un caller que no el passa encara veu.
+  // **With no field there is nothing to say**, which is the behaviour of always and what a caller that does not pass it still sees.
   ink::Grid plain_one;
   ink::Grid plain_two;
   TEST_ASSERT_TRUE(ink::raster(dash, plain_one));
@@ -149,8 +149,8 @@ void test_a_dash_and_an_underline_are_two_drawings_when_the_field_is_known(void)
   TEST_ASSERT_EQUAL_UINT8(ink::kWhereUnknown, plain_one.at_y);
 }
 
-// **Un toc és un punt i no una negativa** (0.195.0): a finger that pressed and nothing else used to be refused —«a press is not a
-// letter»— i el `.` no es podia escriure. Ara és un glif d'una cel·la, i el que el separa d'una ratlla és quant n'ocupa del paper
+// **A touch is a dot and not a refusal** (0.195.0): a finger that pressed and nothing else used to be refused —«a press is not a
+// letter»— and the `.` could not be written. Now it is a glyph of one cell, and what separates it from a line is how much of the paper it takes
 // (docs/30, docs/90).
 void test_a_tap_is_a_dot_and_not_a_dash(void) {
   const ink::Field paper = a_paper();
@@ -168,7 +168,7 @@ void test_a_tap_is_a_dot_and_not_a_dash(void) {
   TEST_ASSERT_GREATER_THAN(ink::kNear, ink::distance(dot, line));
 }
 
-// **I el mateix traç una mica més amunt és el mateix traç**: the place has to separate a `-` from a `_` and not a stroke from itself
+// **And the same stroke a little higher is the same stroke**: the place has to separate a `-` from a `_` and not a stroke from itself
 // drawn a little higher, or the model would ask a second time for every stroke the person draws (docs/90).
 void test_a_stroke_drawn_a_little_higher_is_the_same_stroke(void) {
   const ink::Field paper = a_paper();
@@ -184,8 +184,8 @@ void test_a_stroke_drawn_a_little_higher_is_the_same_stroke(void) {
   TEST_ASSERT_EQUAL_UINT16(0, ink::distance(one, two));
 }
 
-// **I el model les llegeix per separat** (0.195.0): les dues ratlles del primer cas, ensenyades com dos caràcters i llegides amb el
-// paper que tenen, que és el que la banda i l'app fan de debò (docs/30, docs/90).
+// **And the model reads them apart** (0.195.0): the two lines of the first case, taught as two characters and read with the
+// paper they have, which is what the band and the app really do (docs/30, docs/90).
 void test_the_model_reads_a_dash_and_an_underline_apart(void) {
   ink::Model model = a_model();
   const ink::Field paper = a_paper();
@@ -209,18 +209,18 @@ void test_the_model_reads_a_dash_and_an_underline_apart(void) {
   TEST_ASSERT_TRUE(read_an_underline.confident);
 }
 
-// **El mateix dibuix fet al revés és un altre caràcter** (1.1.47, l'amo: *«el Handrwrite ha de guardar també la direcció del traç,
-// així serà més fàcil detectar el caràcter correcte»*): a `c` and the same `c` drawn from the other end are the same ink —the same
-// cells, the same proportion, one stroke— i el que les separa és **on comença i on acaba el dit**. Amb la direcció, dues lletres que
-// fan el mateix dibuix (una `n` i una `u`, un `6` i un `9`) es poden aprendre i llegir per separat; sense, la distància és zero, el
-// model les té per la mateixa i sempre respon la primera que s'hi va ensenyar (docs/30, docs/90).
+// **The same drawing made backwards is another character** (1.1.47, the owner: *«the Handrwrite has to save the direction of the stroke too,
+// that way it will be easier to detect the correct character»*): a `c` and the same `c` drawn from the other end are the same ink —the same
+// cells, the same proportion, one stroke— and what separates them is **where the finger begins and where it ends**. With the direction, two letters that
+// make the same drawing (an `n` and a `u`, a `6` and a `9`) can be learned and read apart; without it, the distance is zero, the
+// model takes them for the same one and always answers the first one that was taught to it (docs/30, docs/90).
 void test_the_same_ink_drawn_the_other_way_is_another_character(void) {
   const ink::Field paper = a_paper();
   ink::Glyph left_to_right;
   a_line(left_to_right, 110, 150, 190, 150);
-  // **El mateix camí començat per l'altre cap, i els mateixos punts**: a stroke computed backwards is not the same list of pixels
-  // (the arithmetic rounds the other way), i el que aquest cas vol provar és la direcció i no el dibuix, o sigui que el que es fa és
-  // donar-li el camí de davant del revés (docs/30, docs/90).
+  // **The same path started from the other end, and the same points**: a stroke computed backwards is not the same list of pixels
+  // (the arithmetic rounds the other way), and what this case wants to prove is the direction and not the drawing, so what is done is
+  // to give it the path from before backwards (docs/30, docs/90).
   ink::Glyph right_to_left;
   for (uint16_t i = left_to_right.count; i > 0; --i) {
     TEST_ASSERT_TRUE(right_to_left.add(left_to_right.point[i - 1].x, left_to_right.point[i - 1].y));
@@ -230,20 +230,20 @@ void test_the_same_ink_drawn_the_other_way_is_another_character(void) {
   ink::Grid two;
   TEST_ASSERT_TRUE(ink::raster(left_to_right, paper, one));
   TEST_ASSERT_TRUE(ink::raster(right_to_left, paper, two));
-  // **Les cel·les, la proporció i els traços no ho veuen**: the two drawings are the same picture of the same ink, down to the cell.
+  // **The cells, the proportion and the strokes do not see it**: the two drawings are the same picture of the same ink, down to the cell.
   for (uint8_t i = 0; i < ink::kCells; ++i) TEST_ASSERT_EQUAL_UINT8(one.cell[i], two.cell[i]);
   TEST_ASSERT_EQUAL_UINT8(one.aspect, two.aspect);
   TEST_ASSERT_EQUAL_UINT8(one.strokes, two.strokes);
   TEST_ASSERT_EQUAL_UINT8(one.at_x, two.at_x);
   TEST_ASSERT_EQUAL_UINT8(one.at_y, two.at_y);
   TEST_ASSERT_EQUAL_UINT8(one.size, two.size);
-  // **I el camí, sí**: el començament d'un és el final de l'altre, i la distància ho compta.
+  // **And the path, yes**: the beginning of one is the end of the other, and the distance counts it.
   TEST_ASSERT_EQUAL_UINT8(two.way.from[0], one.way.to[0]);
   TEST_ASSERT_EQUAL_UINT8(two.way.to[0], one.way.from[0]);
   TEST_ASSERT_TRUE(one.way.from[0] != one.way.to[0]);
   TEST_ASSERT_GREATER_THAN_UINT16(0, ink::distance(one, two));
-  // **I el model llegeix cada un amb el seu nom**, que és el que no podia fer quan la direcció no hi era: amb les dues distàncies a
-  // zero responia sempre la primera que s'hi va ensenyar.
+  // **And the model reads each one with its own name**, which is what it could not do when the direction was not there: with both distances at
+  // zero it always answered the first one that was taught to it.
   ink::Model model = a_model();
   TEST_ASSERT_TRUE(model.add(one, 'c'));
   TEST_ASSERT_TRUE(model.add(two, 'e'));
@@ -255,10 +255,10 @@ void test_the_same_ink_drawn_the_other_way_is_another_character(void) {
   TEST_ASSERT_TRUE(read_two.any);
   TEST_ASSERT_EQUAL_CHAR('e', read_two.top[0].text);
   TEST_ASSERT_TRUE(read_two.confident);
-  // **I el fitxer també se l'emporta**: the direction is twelve bytes per example and a model read back is the same model.
+  // **And the file takes it with it too**: the direction is twelve bytes per example and a model read back is the same model.
   static uint8_t blob[512];
-  // **La marca del fitxer** (1.1.78): the format says which one it is, o sigui que el que s'escriu ho diu i el que llig una versió
-  // d'abans —la de la direcció i la de la volta— es queda amb el que sap (docs/70).
+  // **The mark of the file** (1.1.78): the format says which one it is, so what is written says so and what reads an earlier
+  // version —the one of the direction and the one of the turn— stays with what it knows (docs/70).
   TEST_ASSERT_EQUAL_CHAR('5', static_cast<char>(ink::kMagic[3]));
   const size_t written = ink::save(model, blob, sizeof(blob));
   TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(ink::kHeaderBytes + 2 * ink::kExampleBytes),
@@ -277,23 +277,23 @@ void test_the_same_ink_drawn_the_other_way_is_another_character(void) {
   TEST_ASSERT_EQUAL_CHAR('e', read_back.top[0].text);
 }
 
-// **La quadrícula diu on és la tinta**: a circle inks a ring and the middle stays quiet, o sigui que el que el model mira és el
-// dibuix i no un graó de grisos.
+// **The grid says where the ink is**: a circle inks a ring and the middle stays quiet, so what the model looks at is the
+// drawing and not a step of greys.
 void test_a_circle_inks_a_ring_and_keeps_the_middle_quiet(void) {
   ink::Grid circle;
   a_circle(40, circle);
   TEST_ASSERT_TRUE(circle.inked() > 8);
-  // **La cel·la del mig és el mig de la quadrícula** (12/12): with the seven grid the middle was `3,3` and with twelve it is `6,6`,
-  // o sigui que la pregunta es fa amb el número de la quadrícula i no amb un que hi era escrit a mà (docs/30, docs/90).
+  // **The middle cell is the middle of the grid** (12/12): with the seven grid the middle was `3,3` and with twelve it is `6,6`,
+  // so the question is asked with the number of the grid and not with one written there by hand (docs/30, docs/90).
   TEST_ASSERT_EQUAL_UINT8(ink::kQuiet, circle.cell[(ink::kSide / 2) * ink::kSide + ink::kSide / 2]);
-  // **I el requadre és quadrat**: 8 vuitens, que és el que una `-` no té.
+  // **And the box is square**: 8 eighths, which is what a `-` does not have.
   TEST_ASSERT_EQUAL_UINT8(8, circle.aspect);
   TEST_ASSERT_EQUAL_UINT8(1, circle.strokes);
 }
 
-// **El model de la quadrícula d'abans es refusa** (12/12): a file of the seven grid read as one of twelve is fifty cells of a hundred
-// and forty-four —a picture of nothing—, o sigui que el que una persona havia après amb la versió d'abans es llig com el que és, un
-// fitxer d'una altra quadrícula, i la pàgina que el demana rep un «no» net en lloc de respostes d'un dibuix que no existeix (docs/30,
+// **The model of the earlier grid is refused** (12/12): a file of the seven grid read as one of twelve is fifty cells of a hundred
+// and forty-four —a picture of nothing—, so what a person had learned with the earlier version is read as what it is, a
+// file of another grid, and the page that asks for it receives a clean «no» instead of answers from a drawing that does not exist (docs/30,
 // docs/70).
 void test_a_model_of_the_grid_before_is_refused(void) {
   static uint8_t old_one[64];
@@ -302,7 +302,7 @@ void test_a_model_of_the_grid_before_is_refused(void) {
   old_one[1] = 'N';
   old_one[2] = 'K';
   old_one[3] = '3';
-  old_one[4] = 7;   // la quadrícula d'abans
+  old_one[4] = 7;   // the earlier grid
   old_one[5] = ink::kLevels;
   old_one[6] = 1;
   old_one[7] = 0;
@@ -322,11 +322,11 @@ void test_a_model_of_the_grid_before_is_refused(void) {
   TEST_ASSERT_FALSE(ink::load(model, old_one, ink::kHeaderBytes + ink::kExampleBytes));
 }
 
-// **La volta que fa el camí** (1.1.78, l'amo: *«el numero de traços, la direcció el tempo i els girs? es informació que tenim…
-// ajudarien a cribar abans de provar»*): the cells say where the ink is and not which way the finger went round, o sigui que una
-// `o` i una `c` —la mateixa tinta amb un forat de quaranta-cinc graus— i una `s` i una `l` es queden amb les mateixes cel·les i res
-// que les separe. El que la quadrícula guarda ara és quant ha girat el camí, en octants de volta i sense signe, i aquest cas mira que
-// el número isca del dibuix: una ratlla no en fa cap, un cercle quasi tots i una essa la meitat (docs/30, docs/90).
+// **The turn the path makes** (1.1.78, the owner: *«the number of strokes, the direction, the tempo and the turns? it is information we have…
+// it would help to sift before trying»*): the cells say where the ink is and not which way the finger went round, so an
+// `o` and a `c` —the same ink with a hole of forty-five degrees— and an `s` and an `l` keep the same cells and nothing
+// to separate them. What the grid keeps now is how far the path has turned, in octants of a turn and without sign, and this case looks at whether
+// the number comes out of the drawing: a line makes none, a circle almost all of them and an ess half of them (docs/30, docs/90).
 void test_the_winding_of_a_path_is_the_one_the_finger_makes(void) {
   ink::Grid circle;
   a_circle(40, circle);
@@ -336,30 +336,30 @@ void test_the_winding_of_a_path_is_the_one_the_finger_makes(void) {
   an_ess(ess_glyph);
   ink::Grid ess;
   TEST_ASSERT_TRUE(ink::raster(ess_glyph, ess));
-  // **Una línia no gira**, que és el que fa que una `l` siga una ratlla i no una `o`.
+  // **A line does not turn**, which is what makes an `l` be a line and not an `o`.
   TEST_ASSERT_EQUAL_UINT8(0, stick.winding);
-  // **Un cercle tanca la volta**: eight octants would be the whole lap and the last step is not counted, o sigui que el que es
-  // demana és que en faça la major part.
+  // **A circle closes the turn**: eight octants would be the whole lap and the last step is not counted, so what is
+  // asked is that it makes most of it.
   TEST_ASSERT_GREATER_OR_EQUAL_UINT8(6, circle.winding);
-  // **I una essa gira, però no tanca la volta**: the same ink as a stick and a number of its own, que és el que la separa d'una `l`
+  // **And an ess turns, but does not close the turn**: the same ink as a stick and a number of its own, which is what tells it apart from an `l`
   // (docs/30, docs/90).
   TEST_ASSERT_GREATER_THAN_UINT8(0, ess.winding);
   TEST_ASSERT_TRUE(ess.winding != stick.winding);
-  // **La distància ho compta** quan les dues quadrícules ho saben, i no compta res quan no ho saben: the same two drawings without
-  // the winding are the same drawing, que és el que fa que un model d'abans seguisca servint (docs/30, docs/70).
+  // **The distance counts it** when the two grids know it, and counts nothing when they do not: the same two drawings without
+  // the winding are the same drawing, which is what keeps a model of before still working (docs/30, docs/70).
   ink::Grid circle_without = circle;
   ink::Grid stick_without = stick;
   circle_without.winding = ink::kWhereUnknown;
   stick_without.winding = ink::kWhereUnknown;
-  // **El terme que afig la volta és exactament el que diu**: the distance with the two numbers is the distance without them plus six
-  // points per octant, o sigui que un model d'abans i un dibuix sense camp es comparen com sempre (docs/30, docs/90).
+  // **The term the turn adds is exactly what it says**: the distance with the two numbers is the distance without them plus six
+  // points per octant, so a model of before and a drawing with no field are compared as always (docs/30, docs/90).
   const uint16_t with_the_winding = ink::distance(circle, stick);
   const uint16_t without_it = ink::distance(circle_without, stick_without);
   TEST_ASSERT_GREATER_OR_EQUAL_UINT16(without_it, with_the_winding);
   TEST_ASSERT_EQUAL_UINT16(static_cast<uint16_t>((circle.winding - stick.winding) * 6),
                            static_cast<uint16_t>(with_the_winding - without_it));
-  // **I el model no confon la ratlla amb el cercle**: the cells of a `l` and the cells of an `o` are far apart, i el que aquest
-  // tros vigila és que el cribratge de la volta no lleve el bo.
+  // **And the model does not confuse the line with the circle**: the cells of an `l` and the cells of an `o` are far apart, and what this
+  // piece watches is that the sifting of the turn does not take the good one away.
   ink::Model model = a_model();
   TEST_ASSERT_TRUE(model.add(stick, 'l'));
   TEST_ASSERT_TRUE(model.add(circle, 'o'));
@@ -369,7 +369,7 @@ void test_the_winding_of_a_path_is_the_one_the_finger_makes(void) {
   const ink::Answer read_circle = model.guess(circle);
   TEST_ASSERT_TRUE(read_circle.any);
   TEST_ASSERT_EQUAL_CHAR('o', read_circle.top[0].text);
-  // **I el número va al fitxer i torna**: one byte per example, o sigui que el model que es desa i es llig és el mateix.
+  // **And the number goes to the file and comes back**: one byte per example, so the model that is saved and read is the same.
   static uint8_t blob[512];
   const size_t written = ink::save(model, blob, sizeof(blob));
   TEST_ASSERT_EQUAL_UINT32(static_cast<uint32_t>(ink::kHeaderBytes + 2 * ink::kExampleBytes), static_cast<uint32_t>(written));
@@ -382,9 +382,9 @@ void test_the_winding_of_a_path_is_the_one_the_finger_makes(void) {
   TEST_ASSERT_EQUAL_UINT8(circle.winding, back.examples[1].grid.winding);
 }
 
-// **Un model de la versió d'abans de la volta es llig** (1.1.78): a file of `INK4` is the same example with two bytes less at the end,
-// o sigui que el que una persona havia après es queda i les seues mostres no saben la volta —i no compten en aquesta part de la
-// distància— en lloc de dir-li que torne a ensenyar les lletres (docs/30, docs/70).
+// **A model of the version before the turn is read** (1.1.78): a file of `INK4` is the same example with two bytes less at the end,
+// so what a person had learned stays and its samples do not know the turn —and do not count in this part of the
+// distance— instead of telling them to teach the letters again (docs/30, docs/70).
 void test_a_model_of_before_the_winding_still_reads(void) {
   ink::Grid stick;
   a_stick(stick);
@@ -420,7 +420,7 @@ void test_a_model_of_before_the_winding_still_reads(void) {
   TEST_ASSERT_EQUAL_UINT8(ink::kWhereUnknown, model.examples[0].grid.winding);
 }
 
-// **Un glif prim no s'estira**: a `-` and a `1` are the same ink in two proportions, and the grid has to keep the proportion or
+// **A thin glyph does not stretch**: a `-` and a `1` are the same ink in two proportions, and the grid has to keep the proportion or
 // the two letters end up on top of each other (docs/90).
 void test_a_thin_glyph_keeps_its_proportion(void) {
   ink::Grid bar;
@@ -438,10 +438,10 @@ void test_a_thin_glyph_keeps_its_proportion(void) {
   TEST_ASSERT_TRUE(inked_middle >= ink::kSide - 2);
   TEST_ASSERT_EQUAL_UINT8(ink::kQuiet, bar.cell[1 * ink::kSide + middle]);
   TEST_ASSERT_EQUAL_UINT8(ink::kQuiet, bar.cell[(middle + 2) * ink::kSide + middle]);
-  // **I no s'assemblen en res**: only the cell of the middle crosses, o sigui que la distància és la de dues lletres que no
-  // comparteixen tinta més la del requadre.
+  // **And they look like nothing alike**: only the cell of the middle crosses, so the distance is the one of two letters that do not
+  // share ink plus the one of the box.
   TEST_ASSERT_TRUE(ink::distance(bar, stick) >= 40);
-  // I un model que les ha vist totes dues no les confon mai, que és el que importa.
+  // And a model that has seen both of them never confuses them, which is what matters.
   ink::Model model = a_model();
   TEST_ASSERT_TRUE(model.add(bar, '-'));
   TEST_ASSERT_TRUE(model.add(stick, '1'));
@@ -453,8 +453,8 @@ void test_a_thin_glyph_keeps_its_proportion(void) {
   TEST_ASSERT_EQUAL_CHAR('1', on_the_stick.top[0].text);
 }
 
-// **Dos dibuixos de la mateixa lletra són a prop, i dues lletres diferents no**: el cercle i la `c` són la mateixa corba amb un
-// forat, i aquesta diferència és el que el model ha de veure.
+// **Two drawings of the same letter are close, and two different letters are not**: the circle and the `c` are the same curve with a
+// gap, and that difference is what the model has to see.
 void test_two_drawings_of_one_letter_are_near_and_two_letters_are_far(void) {
   ink::Grid one;
   ink::Grid the_same;
@@ -462,15 +462,15 @@ void test_two_drawings_of_one_letter_are_near_and_two_letters_are_far(void) {
   a_circle(40, one);
   a_circle(34, the_same);
   a_cee(other);
-  // **El mateix cercle dibuixat dues vegades és a prop i no sempre el mateix**: with the seven grid the two radii fell on the same
-  // forty-nine cells and the distance was zero; amb dotze, mig graó de radi mou una cel·la del contorn i en val dotze —que és menys
-  // d'un terç del que val una lletra diferent i molt menys de `kNear` (docs/30, docs/90).
+  // **The same circle drawn twice is close and not always the same**: with the seven grid the two radii fell on the same
+  // forty-nine cells and the distance was zero; with twelve, half a step of radius moves one cell of the outline and it is worth twelve —which is less
+  // than a third of what a different letter is worth and much less than `kNear` (docs/30, docs/90).
   TEST_ASSERT_LESS_THAN_UINT16(ink::kNear / 2, ink::distance(one, the_same));
   TEST_ASSERT_TRUE(ink::distance(one, other) < ink::kFar);
   TEST_ASSERT_TRUE(ink::distance(one, other) > 20);
 }
 
-// **El model escriu el que se li ha ensenyat** (docs/90): two examples, a circle and a `c`, and each drawing has to come back
+// **The model writes what it has been taught** (docs/90): two examples, a circle and a `c`, and each drawing has to come back
 // with its own letter, segur i sense preguntar.
 void test_the_model_answers_the_letter_it_was_taught(void) {
   ink::Model model = a_model();
@@ -493,7 +493,7 @@ void test_the_model_answers_the_letter_it_was_taught(void) {
   TEST_ASSERT_EQUAL_CHAR('c', on_a_cee.top[0].text);
 }
 
-// **Una lletra que ningú ha ensenyat no s'escriu**: el model ha de poder dir que no, o la banda escriuria una lletra que la
+// **A letter nobody has taught is not written**: the model has to be able to say no, or the band would write a letter that the
 // persona no ha dibuixat (docs/90).
 void test_a_glyph_nobody_taught_has_no_candidate(void) {
   ink::Model model = a_model();
@@ -510,8 +510,8 @@ void test_a_glyph_nobody_taught_has_no_candidate(void) {
   TEST_ASSERT_FALSE(answer.confident);
 }
 
-// **La `i` i la `l` són la mateixa línia i el punt les separa**: the cells alone cannot say it, o sigui que el model compta els
-// traços i la distància els pesa (docs/90).
+// **The `i` and the `l` are the same line and the dot separates them**: the cells alone cannot say it, so the model counts the
+// strokes and the distance weighs them (docs/90).
 void test_the_dot_is_what_tells_an_i_from_an_l(void) {
   ink::Grid stick;
   ink::Grid with_a_dot;
@@ -522,8 +522,8 @@ void test_the_dot_is_what_tells_an_i_from_an_l(void) {
   TEST_ASSERT_TRUE(ink::distance(stick, with_a_dot) >= 9);
 }
 
-// **El model va i torna del fitxer** (docs/70): the header, the two-bit cells and the label, i el que s'ha desat és el que es
-// llegeix.
+// **The model goes to the file and comes back** (docs/70): the header, the two-bit cells and the label, and what has been saved is what is
+// read.
 void test_the_model_saves_and_comes_back(void) {
   ink::Model model = a_model();
   ink::Grid circle;
@@ -554,10 +554,10 @@ void test_the_model_saves_and_comes_back(void) {
   TEST_ASSERT_EQUAL_CHAR('c', back.guess(cee).top[0].text);
   TEST_ASSERT_EQUAL_CHAR('o', back.guess(a_bit_other).top[0].text);
   TEST_ASSERT_EQUAL_UINT16(1, back.examples_of('i'));
-  // **El que torna és el que es va desar, cel·la a cel·la** (1.1.61): the file's example was fifty-three bytes and the six numbers it
-  // writes are fifty-four, o sigui que cada mostra deixava la següent un byte més enllà —quatre cel·les— i el desament es tornava
-  // desplaçat. Les tres lletres es reconeixien igual i el cas passava; el que no passava era que el model tornara **sencer**, i això
-  // és el que aquestes línies miren: les cent quaranta-quatre cel·les de cada exemple, i els números i la direcció dels traços.
+  // **What comes back is what was saved, cell by cell** (1.1.61): the file's example was fifty-three bytes and the six numbers it
+  // writes are fifty-four, so every sample left the next one a byte further on —four cells— and the saving came back
+  // shifted. The three letters were recognised all the same and the case passed; what did not pass was the model coming back **whole**, and that
+  // is what these lines look at: the hundred and forty-four cells of every example, and the numbers and the direction of the strokes.
   const ink::Grid* was[3] = {&circle, &cee, &eye};
   for (uint16_t i = 0; i < 3; ++i) {
     const ink::Grid& there = back.examples[i].grid;
@@ -576,8 +576,8 @@ void test_the_model_saves_and_comes_back(void) {
   }
 }
 
-// **Un fitxer d'una altra quadrícula es refusa**: read as a 7x7 it would be a picture of nothing, i el model ha de quedar buit i
-// no amb dues lletres inventades (docs/70).
+// **A file of another grid is refused**: read as a 7x7 it would be a picture of nothing, and the model has to stay empty and
+// not with two invented letters (docs/70).
 void test_a_blob_of_another_grid_is_refused(void) {
   ink::Model model = a_model();
   ink::Grid circle;
@@ -594,7 +594,7 @@ void test_a_blob_of_another_grid_is_refused(void) {
   TEST_ASSERT_EQUAL_UINT16(0, other.count);
 }
 
-// **El mateix dibuix dues vegades és una mostra**: a person who draws the same circle twice has not taught the model anything
+// **The same drawing twice is one sample**: a person who draws the same circle twice has not taught the model anything
 // new, and two copies would weigh twice in the count (docs/90).
 void test_the_same_drawing_twice_is_one_example(void) {
   ink::Model model = a_model();
@@ -605,12 +605,12 @@ void test_the_same_drawing_twice_is_one_example(void) {
   TEST_ASSERT_TRUE(model.add(circle, 'o'));
   TEST_ASSERT_FALSE(model.add(the_same, 'o'));
   TEST_ASSERT_EQUAL_UINT16(1, model.count);
-  // **I el mateix dibuix amb una altra lletra sí que és una altra mostra**: és el que fa l'aprenentatge per correcció.
+  // **And the same drawing with another letter is another sample**: it is what learning by correction does.
   TEST_ASSERT_TRUE(model.add(the_same, 'O'));
   TEST_ASSERT_EQUAL_UINT16(2, model.count);
 }
 
-// **El bloc és del qui el deixa**: a model with a full block says no, i un glif buit tampoc no és una mostra.
+// **The block belongs to whoever leaves it**: a model with a full block says no, and an empty glyph is no sample either.
 void test_a_full_block_and_an_empty_glyph_are_refused(void) {
   ink::Example small_block[1];
   ink::Model model;
@@ -626,10 +626,10 @@ void test_a_full_block_and_an_empty_glyph_are_refused(void) {
   TEST_ASSERT_FALSE(model.add(empty, 'x'));
 }
 
-// **UNA LLETRA QUE AQUESTA MÀ ESCRIU AMB DOS TRAÇOS NO ÉS UN DIBUIX D'UN** (1.1.68, l'amo: *«escric una "c" que té un sol traç
+// **A LETTER THIS HAND WRITES WITH TWO STROKES IS NOT A ONE-STROKE DRAWING** (1.1.68, the owner: *«I write a "c" that has a single stroke
 // i el teclat reconeix "f" (IMPOSSIBLE, TÉ DOS TRAÇOS!)»*): the model that only knows a two-stroke `f` used to answer `f` for a
-// one-stroke `c`, perquè la segona passada mirava també les lletres de més traços. Ara el que té més traços que el dibuix no es
-// compara —eixa lletra la mà no l'ha escrita— i el que queda és el que pot haver escrit (docs/30, docs/90).
+// one-stroke `c`, because the second pass also looked at the letters with more strokes. Now what has more strokes than the drawing is not
+// compared —that letter the hand has not written— and what is left is what it may have written (docs/30, docs/90).
 void test_a_letter_of_more_strokes_is_never_the_answer(void) {
   ink::Model model = a_model();
   ink::Grid eff;
@@ -647,8 +647,8 @@ void test_a_letter_of_more_strokes_is_never_the_answer(void) {
   for (uint8_t i = 0; i < answer.count; ++i) {
     TEST_ASSERT_NOT_EQUAL_MESSAGE('f', answer.top[i].text, "a one-stroke c was answered as a two-stroke f");
   }
-  // **I sense cap candidat perquè el model no coneix cap lletra d'un traç**: el que ha de dir és que no en sap cap, no una
-  // lletra que la persona no ha dibuixat (docs/30, docs/90).
+  // **And with no candidate because the model knows no one-stroke letter**: what it has to say is that it knows none, not a
+  // letter the person has not drawn (docs/30, docs/90).
   TEST_ASSERT_FALSE_MESSAGE(answer.any, "a one-stroke c found a candidate in a model of one two-stroke f");
 }
 

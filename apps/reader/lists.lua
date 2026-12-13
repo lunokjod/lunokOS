@@ -1,56 +1,56 @@
--- lists: **les llistes del lector** (1.1.48, docs/46 C14, C15, C18 i C21) —l'índex del llibre, les pàgines del capítol, les
--- paraules del peu i els ajustos del llibre— i la funció que les pinta totes quatre, perquè són la mateixa pantalla amb files
--- diferents.
+-- lists: **the lists of the reader** (1.1.48, docs/46 C14, C15, C18 and C21) —the index of the book, the pages of the chapter, the
+-- words of the foot and the settings of the book— and the function that paints all four, because they are the same screen with
+-- different rows.
 --
--- **Aquest fitxer és una part de l'app i no una altra app**: the reader gives it the rows and a door for what a row does, i el que
--- torna és una llista al vidre amb el dial i el dit a sobre (docs/30, docs/90).
+-- **This file is a part of the app and not another app**: the reader gives it the rows and a door for what a row does, and what it
+-- returns is a list on the glass with the dial and the finger on it (docs/30, docs/90).
 --
--- **Per què és un fitxer a part**: `reader.lua` va arribar al sostre de 98 304 B d'un fitxer d'app (docs/30, docs/46 D6), i el que
--- s'ha partit és el que es pot dir en una frase: les pantalles d'una llista. El lector només hi demana quatre coses (docs/46, D6).
+-- **Why it is a file of its own**: `reader.lua` reached the ceiling of 98 304 B of an app file (docs/30, docs/46 D6), and what
+-- has been split is what can be said in one sentence: the screens of a list. The reader only asks it for four things (docs/46, D6).
 --
--- **Un ganxo no fa la feina** (docs/30, docs/90): the hook of a row runs with the app's coroutine parked and with the list in the
--- system's hands, o sigui que una fila només deixa dit què s'ha triat i el que s'ha de fer es fa al torn de l'app (`M.wanted`).
+-- **A hook does not do the work** (docs/30, docs/90): the hook of a row runs with the app's coroutine parked and with the list in
+-- the system's hands, so a row only says what has been picked and what has to be done is done in the app's turn (`M.wanted`).
 
 local M = {}
 
--- **Una fila es toca i per tant fa 9 mm** (docs/93): the row of a list of this system was 56 px —six millimetres, o sigui que un dit
--- l'encertava de sort— i el text de la fila era a escala 3 (21 px, 2,3 mm), que és per sota del que aquest full de disseny deixa
--- llegir. 84 px de fila i escala 4 al text: 9 mm de dit i 3 mm de lletra (docs/93).
+-- **A row is touched and therefore is 9 mm** (docs/93): the row of a list of this system was 56 px —six millimetres, so a finger
+-- hit it by luck— and the text of the row was in scale 3 (21 px, 2.3 mm), which is below what this design sheet lets
+-- be read. 84 px of row and scale 4 for the text: 9 mm of finger and 3 mm of letter (docs/93).
 local kRow = 84
-local kHead = 104        -- la capçalera (12 + 84 + 8): the back key of nine millimetres and the air under it
+local kHead = 104        -- the head (12 + 84 + 8): the back key of nine millimetres and the air under it
 local kText = 4
 local kKey = 84          -- 9 mm: the key of a page of this system (docs/93)
 
-local ctx = nil        -- el que el lector deixa fer servir
-local head = nil       -- el títol de la llista, quan n'hi ha
-local list = nil       -- la llista que hi ha al vidre
-local asked = nil      -- el que una fila ha demanat, fet al torn
-local built_at = 0     -- quan es va fer la pàgina que hi ha al vidre, en ms
--- **El que té la pàgina dels ajustos, i aquí dalt i no a la secció de baix** (1.1.50, l'amo: *«continuen sortint els desplegables»*):
--- `M.release` is defined a few lines below and a `local` declared **after** it is a global to it —Lua's rule— o sigui que la
--- pàgina dels ajustos s'assignava a una local de la secció de baix i `release` llegia un global que sempre era `nil`: no
--- alliberava mai res i els camps i els botons tornaven a sortir a cada passada del dibuixador damunt del llibre (vist a l'emulador).
-local layout_fields = nil   -- els tres camps de la pàgina dels ajustos
-local layout_buttons = nil  -- i els dos botons de la mateixa pàgina
+local ctx = nil        -- what the reader lets it use
+local head = nil       -- the title of the list, when there is one
+local list = nil       -- the list that is on the glass
+local asked = nil      -- what a row has asked, done in the turn
+local built_at = 0     -- when the page that is on the glass was made, in ms
+-- **What the page of the settings has, and up here and not in the section below** (1.1.50, the owner: *«continuen sortint els desplegables»*):
+-- `M.release` is defined a few lines below and a `local` declared **after** it is a global to it —Lua's rule— so the
+-- page of the settings was assigned to a local of the section below and `release` read a global that was always `nil`: it
+-- released nothing ever and the fields and the buttons came out again at every pass of the drawer over the book (seen in the emulator).
+local layout_fields = nil   -- the three fields of the page of the settings
+local layout_buttons = nil  -- and the two buttons of the same page
 
--- **El dit que ha obert la pàgina no és un dit que la toca** (1.1.50, l'amo: *«back i tocar la pàgina, continuen sortint els
--- desplegables... no hauríen d'existir»*): the page is built inside the hook of the tap that chose it —the entry of the menu— and
--- the finger is still on the glass, o sigui que el sistema entrega la seua **aixecada** al primer control de la pàgina nova, que és
--- la tecla de tornar: la pàgina es tancava sola i els camps i els botons es quedaven vius damunt del llibre. `kSettle` és el
--- mateix silenci que el lector ja fa amb els gestos (`swallow_tap`), però per als controls (docs/30, docs/90).
+-- **The finger that opened the page is not a finger that touches it** (1.1.50, the owner: *«back and touching the page, the drop-downs keep
+-- coming out... they should not exist»*): the page is built inside the hook of the tap that chose it —the entry of the menu— and
+-- the finger is still on the glass, so the system hands its **lift** to the first control of the new page, which is
+-- the back key: the page closed itself and the fields and the buttons stayed alive over the book. `kSettle` is the
+-- same silence the reader already keeps with the gestures (`swallow_tap`), but for the controls (docs/30, docs/90).
 --
--- **I el silenci és només per a la tecla de tornar** (11/12, trobat per la suite): el mateix silenci valia per a les files i per als
--- camps, i una tecla del dial premiada just després d'obrir la pàgina —el camí de les tecles, que no té cap dit a l'aire— queia dins
--- de la finestra i no feia res: `test_the_reader_turns_its_page_with_a_finger_and_with_the_keys` obria la llista i no es movia. El
--- que ha de callar és l'aixecada d'un dit, i això es buida de la cua de gestos (`drain_the_gestures`), que no toca les tecles (el lector ja té el seu `swallow_the_tap` per als seus gestos).
+-- **And the silence is only for the back key** (11/12, found by the suite): the same silence was worth for the rows and for the
+-- fields, and a key of the dial pressed just after opening the page —the path of the keys, which has no finger in the air— fell inside
+-- the window and did nothing: `test_the_reader_turns_its_page_with_a_finger_and_with_the_keys` opened the list and did not move. What
+-- has to be silent is the lift of a finger, and that is drained from the queue of gestures (`drain_the_gestures`), which does not touch the keys (the reader already has its `swallow_the_tap` for its own gestures).
 local kSettle = 1200
 
 local function fresh()
   return sys.time_ms() < built_at + kSettle
 end
 
--- **L'aixecada del dit que ha obert la pàgina es llança** (11/12): the queue of gestures is the finger's, i el que hi ha en obrir
--- una pàgina és el toc que l'ha demanada. Es buida un cop, en construir-la, i el dial queda lliure des del primer torn (docs/30, docs/90).
+-- **The lift of the finger that opened the page is thrown away** (11/12): the queue of gestures is the finger's, and what there is
+-- when a page opens is the tap that asked for it. It is drained once, when building it, and the dial is free from the first turn (docs/30, docs/90).
 local function drain_the_gestures()
   if touch == nil or touch.gesture == nil then return end
   for _ = 1, 8 do
@@ -58,26 +58,26 @@ local function drain_the_gestures()
   end
 end
 
--- **El que el lector ha de donar**: la vista, les seves portes i el que la llista necessita saber del llibre. A table and not a
--- global perquè el mòdul es pot provar sol (docs/46, D6).
+-- **What the reader has to give**: the view, its doors and what the list needs to know about the book. A table and not a
+-- global because the module can be tested alone (docs/46, D6).
 function M.connect(what)
   ctx = what
   return M
 end
 
--- **Si una llista és al vidre**: the keys and the gestures are the list's while it is, o sigui que el lector ho pregunta i no ho
--- endevina amb una còpia del seu estat (docs/30).
--- **Una pàgina d'aquest mòdul és al vidre** (1.1.50): the four lists and the page of the layout, o sigui que el lector no gira
--- full quan la fletxa de tornar hi és. Abans només comptava la llista i el peu del llibre es pintava **a sobre** de la pàgina dels
--- ajustos (vist a l'emulador: una línia de separació i el número de pàgina a sota dels botons).
+-- **Whether a list is on the glass**: the keys and the gestures are the list's while it is, so the reader asks it and does not
+-- guess it with a copy of its state (docs/30).
+-- **A page of this module is on the glass** (1.1.50): the four lists and the page of the layout, so the reader does not turn the
+-- sheet when the back arrow is there. Before, only the list counted and the foot of the book was painted **over** the page of the
+-- settings (seen in the emulator: a separator line and the page number under the buttons).
 function M.up() return list ~= nil or layout_fields ~= nil end
 
 function M.release()
   if list ~= nil then list:release() end
   list = nil
-  -- **Els controls de la pàgina es deixen anar tots, i les taules són declarades a dalt** (1.1.50): the locals of this module live
-  -- here, a dalt, perquè `release` les ha de veure; quan eren al final del fitxer, `release` llegia un global `nil` i no alliberava
-  -- res (docs/30).
+  -- **The controls of the page are all let go, and the tables are declared above** (1.1.50): the locals of this module live
+  -- here, above, because `release` has to see them; when they were at the end of the file, `release` read a global `nil` and
+  -- released nothing (docs/30).
   if layout_fields ~= nil then
     for i = 1, #layout_fields do layout_fields[i]:release() end
   end
@@ -94,7 +94,7 @@ function M.release()
   asked = nil
 end
 
--- **El que una fila ha demanat, fet al torn**: true when there was something to do, o sigui que el lector ho crida cada torn
+-- **What a row has asked, done in the turn**: true when there was something to do, so the reader calls it every turn
 -- (docs/30, docs/90).
 function M.do_the_pick()
   local want = asked
@@ -107,25 +107,25 @@ function M.do_the_pick()
   return false
 end
 
--- **La capçalera de tota pàgina d'aquest mòdul: la fletxa de tornar i el títol** (1.1.50, docs/93, l'amo: *«perqué no hi ha botó de
--- back standard?»*): the `back` mark of the system inside a key of nine millimetres at the top left —the same shape the agenda's day and
--- Handwrite have—, i el títol al costat. The screens of this module had no way back but a long press, que és una cosa que una persona
--- no endevina; ara hi és la tecla que aquest sistema fa servir per això (docs/30, docs/45).
+-- **The head of every page of this module: the back arrow and the title** (1.1.50, docs/93, the owner: *«why is there no standard
+-- back button?»*): the `back` mark of the system inside a key of nine millimetres at the top left —the same shape the agenda's day and
+-- Handwrite have—, and the title next to it. The screens of this module had no way back but a long press, which is something a
+-- person does not guess; now the key this system uses for that is there (docs/30, docs/45).
 local function open_a_head(what)
   local head = ui.panel(ctx.view().w - 32, kKey, 'horizontal')
   if head == nil then return nil end
   head.gap = 12
-  -- **La tecla no toca la vorada del vidre ni la barra del sistema** (docs/93 §5): the head was at `(0, 8)` —la clau enganxada a
-  -- la vora esquerra i a vuit píxels de la barra—, o sigui que un dit que apuntava a la fletxa i queia una mica alt entrava a la
-  -- barra del sistema i la pàgina es refeia a sota dels controls. Setze píxels de marge i dotze de aire, com la capçalera de
-  -- l'Agenda (docs/30, docs/46 C21).
+  -- **The key does not touch the edge of the glass nor the bar of the system** (docs/93 §5): the head was at `(0, 8)` —the key stuck
+  -- to the left edge and eight pixels from the bar—, so a finger that pointed at the arrow and fell a little high entered the
+  -- bar of the system and the page was made again under the controls. Sixteen pixels of margin and twelve of air, like the head of
+  -- the Agenda (docs/30, docs/46 C21).
   head:place(16, 12)
 
   local back = ui.button(kKey, kKey)
   if back ~= nil then
     back.icon = 'back'
-    -- **El ganxo només deixa dit què s'ha demanat** (docs/30, docs/90): tornar és tancar la llista, i això es fa al torn. **I el
-    -- dit que acabava d'obrir la pàgina no compta**: la seua aixecada arriba aquí i tancava la pàgina que s'acabava d'obrir.
+    -- **The hook only says what has been asked** (docs/30, docs/90): back is closing the list, and that is done in the turn. **And
+    -- the finger that had just opened the page does not count**: its lift arrives here and closed the page that was just opening.
     back.on_click = function()
       if fresh() then return end
       asked = M.close
@@ -176,8 +176,8 @@ function M.open(what, rows, marked, pick)
   if per_page > 0 and marked > 0 then list.page = ((marked - 1) // per_page) + 1 end
 
   local wide = ctx.view().w - 40
-  -- **I el dit que obria la llista tampoc no obre una fila** (1.1.50): the same lifted finger of the menu entry arrives at the row
-  -- under it, i obrir un capítol sense voler-ho és el pitjor que pot fer aquesta pàgina (docs/30, docs/46 C14).
+  -- **And the finger that was opening the list does not open a row either** (1.1.50): the same lifted finger of the menu entry
+  -- arrives at the row under it, and opening a chapter without wanting to is the worst this page can do (docs/30, docs/46 C14).
   local function row_pick(at) pick(at) end
   for i, one in ipairs(rows) do
     local entry = ui.list_entry(wide, kRow)
@@ -188,16 +188,16 @@ function M.open(what, rows, marked, pick)
       entry.marked = (i == marked)
       local at = i
 
-      -- **Una fila que és un interruptor és el `ui.checkbox` del sistema** (docs/93, docs/30): the words of the foot are five switches
-      -- and the page drew them as a `[x]` in front of a word, que és un commutador dibuixat a mà i no el control que aquest sistema té
-      -- per a això —la banda de la imatge de clipart, que es veu d'un cop d'ull i que el dial també pot tocar— (l'amo: *«uses toggles
-      -- manuals quan l'UI en te? Passa tots els controls standard a controls UI.»*).
+      -- **A row that is a switch is the `ui.checkbox` of the system** (docs/93, docs/30): the words of the foot are five switches
+      -- and the page drew them as a `[x]` in front of a word, which is a switch drawn by hand and not the control this system has
+      -- for that —the band of the clipart picture, which is seen at a glance and which the dial can also touch— (the owner: *«uses toggles
+      -- manual ones when the UI has them? Move all the standard controls to UI controls.»*).
       if one.check ~= nil then
         local switch = ui.checkbox(wide - 24, kRow - 16)
         if switch ~= nil then
-          -- **La banda del commutador es dibuixa amb la tinta de la vora** (docs/30): the picture of a checkbox is painted in
-          -- `border` —the on state fills the capsule with it—, o sigui que `border = 0` és el commutador negre i `background = 15`
-          -- el paper de la fila. Pintar-lo amb `border = 15` és una banda blanca sobre paper blanc (vist a l'emulador).
+          -- **The band of the switch is drawn with the ink of the border** (docs/30): the picture of a checkbox is painted in
+          -- `border` —the on state fills the capsule with it—, so `border = 0` is the black switch and `background = 15`
+          -- the paper of the row. Painting it with `border = 15` is a white band over white paper (seen in the emulator).
           switch.checked = one.check
           switch.background = 15
           switch.border = 0
@@ -214,10 +214,10 @@ function M.open(what, rows, marked, pick)
           switch.on_change = function(self) row_pick(at) end
           switch:place(12, 8)
           entry:add(switch)
-          -- **I la fila sencera també és el commutador** (docs/93, docs/30): the row of a list is what takes the finger —it was built
-          -- with its own click— so a switch that only answered its own sixty pixels was a switch that answered nothing (vist a
-          -- l'emulador: la fila es marcava i el commutador no es movia). The width of a row is the target and the capsule is what
-          -- says the state, que és el que fa tota fila d'ajustos d'aquest sistema.
+          -- **And the whole row is also the switch** (docs/93, docs/30): the row of a list is what takes the finger —it was built
+          -- with its own click— so a switch that only answered its own sixty pixels was a switch that answered nothing (seen in
+          -- the emulator: the row was marked and the switch did not move). The width of a row is the target and the capsule is what
+          -- says the state, which is what every row of settings of this system does.
           entry.on_click = function() row_pick(at) end
         end
       else
@@ -239,7 +239,7 @@ function M.open(what, rows, marked, pick)
   end
 
   list:place(20, kHead)
-  -- **El dial cau a la llista i després a les seves files** (docs/30): the ring is not put on a row here, because a swipe over the
+  -- **The dial falls on the list and then on its rows** (docs/30): the ring is not put on a row here, because a swipe over the
   -- rows turns the page of the list on its own —the gesture goes to the control the finger began on— and a ring that starts on a
   -- row would move every walk of the keys one stop (found by the suite, 0.200.43).
   -- **The index is a box over the page of the book**: a pass that cleans without a flash is what putting a list of rows down on
@@ -249,9 +249,9 @@ function M.open(what, rows, marked, pick)
   ui.present()
 end
 
--- **L'índex del llibre** (docs/46, C14): the rows of the book's own index, with the chapter that is open marked, and the depth
--- of each entry as two letters of air —**el nivell és un espai i no una caixa**, perquè la llista és una fila de paraules i un
--- marge que es compta de lluny és el que llegeix una persona (docs/46).
+-- **The index of the book** (docs/46, C14): the rows of the book's own index, with the chapter that is open marked, and the depth
+-- of each entry as two letters of air —**the level is a space and not a box**, because the list is a row of words and a
+-- margin that is counted from afar is what a person reads (docs/46).
 function M.open_the_index()
   local toc = ctx.toc()
   if ctx.book() == nil then return end
@@ -281,9 +281,9 @@ function M.open_the_index()
   M.open('Contents', rows, marked, function(at) M.go_to_the_entry(at) end)
 end
 
--- **Una fila de l'índex és un capítol, i potser un lloc dins del capítol** (1.1.48, docs/46 C14): `epub.anchor` is the byte of the
--- `id` the index names, o sigui que una secció dins d'un capítol ja no porta al començament. Un nom que el capítol no porta —o un
--- capítol que el llibre no té— deixa el salt al principi, que és el que feia fins ara (docs/46, C14 i C17).
+-- **A row of the index is a chapter, and perhaps a place inside the chapter** (1.1.48, docs/46 C14): `epub.anchor` is the byte of the
+-- `id` the index names, so a section inside a chapter no longer leads to the beginning. A name the chapter does not carry —or a
+-- chapter the book does not have— leaves the jump at the beginning, which is what it did until now (docs/46, C14 and C17).
 function M.go_to_the_entry(at)
   local one = ctx.toc()[at]
   if one == nil then return end
@@ -331,26 +331,26 @@ end
 
 -- **And it goes back with a long press or a swipe**, the two fingers a menu also answers (docs/90): a tap is the list's, and
 -- choosing a row is the other way out.
--- ---------------------------------------------------------------- els ajustos del llibre
+-- ---------------------------------------------------------------- the settings of the book
 
--- **La pàgina dels ajustos és UN control** (1.1.50, l'amo: *«continuen sortint els desplegables... no hauríen d'existir»*): the paper
--- and everything over it —la capçalera, els tres camps i els dos botons— in one canvas, perquè tancar-la sigui **una sola cosa**
--- que no pot quedar-se a mitges. Amb una taula de controls solts, un tancament que arriba mentre la pàgina s'està fent deixa viu
--- tot el que encara no s'havia desat, i el dibuixador ho torna a pintar a sobre del llibre a cada passada (vist a l'emulador).
-local the_picker = nil      -- la targeta d'un dels tres, quan és oberta
-local chosen = nil          -- el que la targeta ha triat, fet al torn
+-- **The page of the settings is ONE control** (1.1.50, the owner: *«the drop-downs keep coming out... they should not exist»*): the paper
+-- and everything over it —the head, the three fields and the two buttons— in one canvas, so closing it is **a single thing**
+-- that cannot stay half done. With a table of loose controls, a closing that arrives while the page is being made leaves alive
+-- everything that had not been saved yet, and the drawer paints it again over the book at every pass (seen in the emulator).
+local the_picker = nil      -- the card of one of the three, when it is open
+local chosen = nil          -- what the card has picked, done in the turn
 
--- **Una pàgina d'ajustos amb els controls del sistema, i no una llista de títols** (1.1.50, docs/93, l'amo: *«i la vista Layout ?
--- perqué no son controls UI ¿?»*): the layout of a book were five rows of a list —`Margin 4`, o sigui un títol amb un número i res
--- que sembli un control, i el toc obria una targeta sense dir-ho—. Ara és el que aquest sistema fa servir per a un número: tres
--- `ui.selector`, amb el nom a l'esquerra i el valor amb la fletxa a la dreta, que obren la targeta del sistema (`ui.picker`), i dos
--- `ui.button` de debò per a on es desa el que s'ha triat. Les mides són les de la norma: fila i tecla de 84 px (9 mm), lletra escala 4
--- (2,5 mm de caixa alta).
--- **Una fila del desplegable és més curta que la d'una llista de pàgina** (docs/93: 9 mm per a un dit, però ací les tries són un
--- número i la llista sencera ha de cabre sota el camp): 56 px i lletra a escala 4, que és el que fa la llista de pàgines.
+-- **A page of settings with the controls of the system, and not a list of titles** (1.1.50, docs/93, the owner: *«and the Layout view ?
+-- why are they not UI controls ??»*): the layout of a book were five rows of a list —`Margin 4`, so a title with a number and nothing
+-- that looks like a control, and the tap opened a card without saying it—. Now it is what this system uses for a number: three
+-- `ui.selector`, with the name on the left and the value with the arrow on the right, which open the card of the system (`ui.picker`), and two
+-- `ui.button` of truth for where what has been picked is saved. The sizes are those of the norm: row and key of 84 px (9 mm), letter scale 4
+-- (2.5 mm of cap height).
+-- **A row of the dropdown is shorter than the one of a list of a page** (docs/93: 9 mm for a finger, but here the choices are a
+-- number and the whole list has to fit under the field): 56 px and letter in scale 4, which is what the list of pages does.
 local kPickRow = 56
 
--- **On és el camp `i`**: la llista del desplegable es posa just a sota seu.
+-- **Where the field `i` is**: the list of the dropdown is put just under it.
 local function field_y(i)
   return kHead + 4 + (i - 1) * (kRow + 8) + kRow
 end
@@ -363,11 +363,11 @@ function M.open_the_layout()
   local view = ctx.view()
   local wide = view.w - 32
 
-  -- **La pàgina es fa com la dels ajustos del sistema i no d'una altra manera** (1.1.50, l'amo: *«perqué FAS COSES DIFERENTS AMB
-  -- ELS CONTROLS UI?»*): the paper is washed whole and the controls are placed on the page —the head, the three fields, the two
-  -- buttons— **a l'arrel, com fa `settings.lua`**, and the card of a field is put there too, la darrera, que és el que fa que quedi
-  -- per davant de tot. Res de canvas propi: un pare que només té aquesta pàgina és una manera de fer les coses que no té cap altra
-  -- app (docs/30, docs/90).
+  -- **The page is made like the one of the system settings and not in another way** (1.1.50, the owner: *«why DO YOU DO DIFFERENT THINGS WITH
+  -- THE UI CONTROLS?»*): the paper is washed whole and the controls are placed on the page —the head, the three fields, the two
+  -- buttons— **at the root, as `settings.lua` does**, and the card of a field is put there too, the last one, which is what makes it
+  -- stay in front of everything. No canvas of its own: a parent that only has this page is a way of doing things no other
+  -- app has (docs/30, docs/90).
   ui.clear(15)
 
   head = open_a_head('Layout')
@@ -385,7 +385,7 @@ function M.open_the_layout()
     one.empty = '-'
     one:resize(wide, kRow)
     one:place(16, top + (i - 1) * (kRow + 8))
-    -- **El camp només deixa dit quin s'ha obert**: obrir la targeta aquí seria obrir-la dins del toc que la demana (docs/30, docs/90).
+    -- **The field only says which one has been opened**: opening the card here would be opening it inside the tap that asks for it (docs/30, docs/90).
     one.on_open = function() asked = function() M.pick_for(i) end end
     layout_fields[i] = one
   end
@@ -409,23 +409,23 @@ function M.open_the_layout()
   ui.present()
 end
 
--- **La targeta d'un dels tres números**: the title of that number, the steps it can have and the one it has now, which is the card
+-- **The card of one of the three numbers**: the title of that number, the steps it can have and the one it has now, which is the card
 -- the system already has for choosing a value (docs/30, docs/45).
 function M.pick_for(i)
   local rows = ctx.layout_rows()
   if rows[i] == nil then return false end
   local field = layout_fields[i]
   if field == nil then return false end
-  -- **El valor es tria amb el `ui.picker` del sistema i no amb un menú** (11/12): a menu of this system marks the row the dial
+  -- **The value is picked with the `ui.picker` of the system and not with a menu** (11/12): a menu of this system marks the row the dial
   -- is on and only while the ring is on the glass, so the card of a number did not say which number the book has and the
-  -- next person read three values and chose blind. El `picker` és el control de «tria un valor d'una llista»: diu el nom del
-  -- camp a dalt, marca el triat amb una banda de tinta sempre i, si no hi caben, en fa pàgines amb les seues dues tecles — i és
-  -- el mateix que fan els ajustos del sistema per a la seua hora (docs/30, docs/90).
+  -- next person read three values and chose blind. The `picker` is the control of «pick a value from a list»: it says the name of the
+  -- field at the top, marks the one picked with a band of ink always and, if they do not fit, pages them with its two keys — and it is
+  -- the same as what the system settings do for their hour (docs/30, docs/90).
   local view = ctx.view()
   local x, y = 16, field_y(i)
   local wide = view.w - 32
-  -- **La caixa ha de cabre una fila per tria i la banda del títol**: `picker_grid` reparteix en columnes **només** quan les
-  -- tries no hi caben dretes, o sigui que la forma del desplegable la decideix aquesta altura (docs/30, docs/90).
+  -- **The box has to fit one row per choice and the band of the title**: `picker_grid` shares out in columns **only** when the
+  -- choices do not fit upright, so the shape of the dropdown is decided by this height (docs/30, docs/90).
   local tall = #rows[i].items * (kPickRow + 8) + 96
   if tall > view.h - y - 10 then tall = view.h - y - 10 end
   if y + tall > view.h then y = view.h - tall end
@@ -445,8 +445,8 @@ function M.pick_for(i)
   return true
 end
 
--- **El que la targeta ha triat, fet al torn**: the number goes to this book's file, the card goes and the page is put up again with
--- the value it has now, que és el que fa que un toc es vegi (docs/46, C21).
+-- **What the card has picked, done in the turn**: the number goes to this book's file, the card goes and the page is put up again with
+-- the value it has now, which is what makes a tap be seen (docs/46, C21).
 function M.do_the_layout_choice()
   local what = chosen
   if what == nil then return false end
@@ -456,7 +456,7 @@ function M.do_the_layout_choice()
     the_picker = nil
   end
   if what.which ~= nil then ctx.layout_took(what.at, what.which) end
-  -- **La pàgina es torna a fer sempre** (1.1.50): a card that was closed by a finger outside of it leaves the field it opened as it
+  -- **The page is made again always** (1.1.50): a card that was closed by a finger outside of it leaves the field it opened as it
   -- was, and the page that comes back is the one that says the value it has (docs/46, C21).
   M.open_the_layout()
   return true

@@ -45,13 +45,13 @@ void boot_with_a_panel() {
   kernel::display::set_rotation(0);  // the glass' own frame; the portrait page is tried below
   bar::boot(hal::platform());
   ui::boot(hal::platform(), bar::height());
-  // **La franja es pinta al primer torn i no a l'arrencada** (0.192.23): `bar::boot` no dibuixa res perquè la lletra del disc encara no
-  // hi és —el primer traç sortia amb la taula de la flash i se'n pintava un altre als pocs mil·lisegons—, i qui la pinta sencera és el
-  // primer `poll` del torn de debò. Aquesta suite és una arrencada sense torn, o sigui que el que mirava era un vidre sense barra.
-  // **La franja no hi és com a pintat propi en aquesta arrencada** (0.200.16, i queda pendent): la sonda dels pintats diu
-  // `<0: 0,0 960x540>` i `<1: 0,48 960x472>` i cap tira de `0,0 960x48`, i el cas que mira la posició zero d'una llista que és un
-  // anell de vuit no pot dir si la franja s'ha pintat. `test_a_new_title_repaints_the_bar` sí que passa, o sigui que el camí del
-  // títol pinta i el de `refresh` no arriba a registrar-se (docs/30, docs/50, docs/85).
+  // **The strip is painted on the first turn and not at the start** (0.192.23): `bar::boot` draws nothing because the letter of the disk is not
+  // there yet —the first stroke came out with the table of the flash and another one was painted a few milliseconds later—, and whoever paints it whole is the
+  // first `poll` of the real turn. This suite is a start with no turn, so what it looked at was a screen with no bar.
+  // **The strip is not there as a paint of its own in this start** (0.200.16, and it is pending): the probe of the paints says
+  // `<0: 0,0 960x540>` and `<1: 0,48 960x472>` and no strip of `0,0 960x48`, and the case that looks at the zero position of a list that is a
+  // ring of eight cannot say whether the strip has been painted. `test_a_new_title_repaints_the_bar` does pass, so the path of the
+  // title does paint and the one of `refresh` does not get registered (docs/30, docs/50, docs/85).
   bar::refresh();
   bar::poll();
   g_booted = true;
@@ -88,9 +88,9 @@ static void test_the_bar_paints_its_own_strip() {
   const emu::MemorySurface::Paint* first = glass().paint_at(0);
   TEST_ASSERT_NOT_NULL(first);
   TEST_ASSERT_EQUAL_UINT16(0, first->y);
-  // **La tira va amunt amb el pintat que la cobreix** (0.200.16): a l'arrencada el que es pinta és el vidre sencer i la franja
-  // hi va a dins, o sigui que el que aquest cas ha de dir és que el pintat **arriba a cobrir les quaranta-vuit files de dalt** i no
-  // que sigui una tira de quaranta-vuit. El que no pot passar és que la franja quedi fora del pintat (docs/30, docs/50).
+  // **The strip goes up with the paint that covers it** (0.200.16): at the start what is painted is the whole screen and the strip
+  // goes inside it, so what this case has to say is that the paint **reaches and covers the forty-eight rows at the top** and not
+  // that it is a strip of forty-eight. What cannot happen is that the strip is left out of the paint (docs/30, docs/50).
   TEST_ASSERT_GREATER_OR_EQUAL_UINT16(48, first->h);
   TEST_ASSERT_EQUAL_UINT16(0, first->x);
   TEST_ASSERT_EQUAL_UINT16(960, first->w);
@@ -109,9 +109,9 @@ static void test_the_bar_paints_its_own_strip() {
   TEST_ASSERT_TRUE(ink);
 }
 
-// **La franja de baix és del sistema** (0.190.287): vint files blanques amb la línia a sobre, i la vista de l'app s'hi acaba
-// —el dit que hi cau no arriba a cap pàgina, que és el que fa que el botó fals de sota el vidre no hi actuï i el que el segon
-// panell lliscant podrà llegir sense que el gest arribi a l'app— (docs/30, docs/50).
+// **The bottom strip belongs to the system** (0.190.287): twenty white rows with the line on top, and the view of the app ends above
+// it —the finger that falls there reaches no page, which is what makes the false button under the screen not act there and what the second
+// sliding panel will be able to read without the gesture reaching the app— (docs/30, docs/50).
 static void test_the_strip_at_the_bottom_is_the_systems() {
   boot_with_a_panel();
   TEST_ASSERT_EQUAL_UINT16(20, bar::bottom_height());
@@ -143,8 +143,8 @@ static void test_turning_the_page_turns_the_bar_and_the_view() {
   // And back, so the tests after this one see the frame they expect.
   TEST_ASSERT_TRUE(ui::set_rotation(0));
   TEST_ASSERT_EQUAL_UINT16(960, ui::width());
-  // **La vista també perd la franja de baix** (0.19x, la franja del sistema): the page of this board is 540 rows of glass, the bar
-  // takes the top 48 and the bottom strip its own 20, i el cas comptava amb una època en què la de baix no hi era (docs/30, docs/50).
+  // **The view loses the bottom strip too** (0.19x, the strip of the system): the page of this board is 540 rows of screen, the bar
+  // takes the top 48 and the bottom strip its own 20, and the case counted on an age in which the bottom one was not there (docs/30, docs/50).
   TEST_ASSERT_EQUAL_UINT16(540 - 48 - bar::bottom_height(), ui::height());
 }
 
@@ -172,7 +172,7 @@ static void test_a_new_title_repaints_the_bar() {
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
   const emu::MemorySurface::Paint* paint = glass().paint_at(before);
   TEST_ASSERT_NOT_NULL(paint);
-  // **La franja del títol és la tinta barata des de la 0.190.94** (l'amo: *«vull que les franges de la barra...»*): the strip of the
+  // **The strip of the title is the cheap ink since 0.190.94** (the owner: *«I want the strips of the bar...»*): the strip of the
   // clock went to `a2` and the pass that cleans comes back every ten minutes, so a new title of the middle of the bar is an `a2` and
   // not a `gld16` any more —this case was written in 0.85.2, when the whole strip was clean— (docs/50).
   TEST_ASSERT_EQUAL(hal::UpdateMode::kA2, paint->mode);
@@ -184,8 +184,8 @@ static void test_a_new_title_repaints_the_bar() {
   TEST_ASSERT_EQUAL_UINT16(107, paint->x);
   TEST_ASSERT_EQUAL_UINT16(6, paint->y);
   TEST_ASSERT_EQUAL_UINT16(21, paint->h);
-  // **L'amplada no és un número fix** (0.189.57): és el que queda entre l'hora i les icones que aquell torn tingui enceses, i
-  // una icona apagada no en té cap. El que sí que ha de ser cert és que la caixa cap dins del vidre i que no és tota la franja.
+  // **The width is not a fixed number** (0.189.57): it is what is left between the hour and the icons that turn has lit, and
+  // an icon that is off has none. What does have to be true is that the box fits inside the screen and that it is not the whole strip.
   TEST_ASSERT_GREATER_THAN_UINT16(0, paint->w);
   TEST_ASSERT_TRUE(paint->x + paint->w <= 960);
   // And the same title again is not a change.
@@ -226,7 +226,7 @@ static void test_the_title_can_be_painted_before_the_turn(void) {
   bar::show(false);
   TEST_ASSERT_FALSE_MESSAGE(bar::flush(), "a bar that is not on the glass was painted");
   // **And the strip that comes back is the strip whole**, with the title that was waiting on it: what is under it is not
-  // the bar any more, so that paint is the whole strip. **I neteja** (0.200.42, l'amo: *«neteja amb la qualitat que toqui»*):
+  // the bar any more, so that paint is the whole strip. **And it cleans** (0.200.42, the owner: *«clean with the quality it has to»*):
   // `gl16` and not `gld16`, because a `gld16` over somebody else's ink lands a level of grey short and the bar kept the
   // ghost of the page that had the whole glass —one blink of the strip is the price and it is the price of a clean bar— (docs/50).
   bar::show(true);
@@ -259,7 +259,7 @@ static void test_a_new_minute_repaints_the_hour_and_not_the_strip() {
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
   const emu::MemorySurface::Paint* paint = glass().paint_at(before);
   TEST_ASSERT_NOT_NULL(paint);
-  // L'hora va amb la mateixa tinta barata que la resta de la franja des de la 0.190.94 (docs/50).
+  // The hour goes with the same cheap ink as the rest of the strip since 0.190.94 (docs/50).
   TEST_ASSERT_EQUAL(hal::UpdateMode::kA2, paint->mode);
   TEST_ASSERT_EQUAL_UINT16(12, paint->x);
   TEST_ASSERT_EQUAL_UINT16(6, paint->y);
@@ -278,7 +278,7 @@ static void test_a_turn_paints_the_whole_strip(void) {
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
   const emu::MemorySurface::Paint* paint = glass().paint_at(before);
   TEST_ASSERT_NOT_NULL(paint);
-  // **I el mode és el que neteja** (0.200.42): the page of another app was under the strip and a `gld16` left a third of it.
+  // **And the mode is the one that cleans** (0.200.42): the page of another app was under the strip and a `gld16` left a third of it.
   TEST_ASSERT_EQUAL(hal::UpdateMode::kGl16, paint->mode);
   TEST_ASSERT_EQUAL_UINT16(0, paint->x);
   TEST_ASSERT_EQUAL_UINT16(0, paint->y);
@@ -401,19 +401,19 @@ static void test_the_bar_comes_back_when_the_app_gives_the_glass_back() {
   TEST_ASSERT_EQUAL_UINT32(before + 1, glass().paint_count());
   const emu::MemorySurface::Paint* paint = glass().paint_at(before);
   TEST_ASSERT_NOT_NULL(paint);
-  // **La franja que torna del vidre sencer neteja** (0.200.42): the page that had the whole glass was under the strip.
+  // **The strip that comes back from the whole screen cleans** (0.200.42): the page that had the whole screen was under the strip.
   TEST_ASSERT_EQUAL(hal::UpdateMode::kGl16, paint->mode);
   TEST_ASSERT_EQUAL_UINT16(0, paint->x);
   TEST_ASSERT_EQUAL_UINT16(0, paint->y);
   TEST_ASSERT_GREATER_OR_EQUAL_UINT16(48, paint->h);
 }
 
-// **La franja és de dos colors i prou** (0.179.40): el paper, la línia de sota i cada tros de lletra són nivell zero o
-// nivell quinze, que és el que fa que un sol `gld16` la deixi "al" nivell i no a prop. A case that finds a grey in the strip
+// **The strip has two colours and that is it** (0.179.40): the paper, the line under it and every piece of letter are level zero or
+// level fifteen, which is what makes a single `gld16` leave it "at" the level and not near it. A case that finds a grey in the strip
 // is a case that says the bar has adopted a tone it cannot erase without a flash (docs/50).
 static void test_the_strip_of_the_bar_is_two_tones(void) {
   boot_with_a_panel();
-  // **El vidre comença net**: a case before this one may have left ink under the strip, and two sixteenths of it would be
+  // **The screen starts clean**: a case before this one may have left ink under the strip, and two sixteenths of it would be
   // a grey that is the glass of the case and not the bar's drawing (docs/50).
   glass().clear(15);
   bar::title("TWO TONES");
@@ -434,7 +434,7 @@ static void test_the_strip_of_the_bar_is_two_tones(void) {
       }
     }
   }
-  // **Les tres caixes hi són**: the hour, the title and the charge put ink on the paper of the strip.
+  // **The three boxes are there**: the hour, the title and the charge put ink on the paper of the strip.
   TEST_ASSERT_GREATER_THAN_MESSAGE(100, ink, "the strip of the bar came out blank");
   TEST_ASSERT_GREATER_THAN_MESSAGE(1000, paper, "the strip of the bar came out black");
   bar::title("");
@@ -476,15 +476,15 @@ static void test_the_whole_glass_turns_with_the_page() {
   TEST_ASSERT_TRUE(ui::full_screen(false));
 }
 
-// **Les icones són les del projecte del paper i a la seva mida** (0.189.56, l'amo: *«vull usar les mateixes icones, sense
+// **The icons are the ones of the paper project and at its size** (0.189.56, the owner: *«I want to use the same icons, without
 // escalar per la diferencia d'alçada de la barra»*): the fan's ink is **31 × 27**, the USB mark's **38 × 21**, the rune's
 // **18 × 26**, the hourglass's **19 × 21** and the battery figure's **46 × 26** —the five numbers the paper project measured
 // on its own glass on 18/10—, and this strip is 48 rows and does not shrink them: the drawings are the paper project's,
 // number by number, and the bar only decides where the box of 40 × 28 goes. A port that scaled them to the bar would come
 // out here with five other numbers (docs/50, docs/92).
-// **Una barra que va arrencar abans que el power del board sabés res de la cel·la no s'hi queda** (0.189.57): la franja es
-// pinta al boot, i el `power` del board encara no hi és, o sigui que la caixa del càrrec diu `--` i la figura no es
-// dibuixa. El torn de després torna a preguntar i la franja s'omple —i això és **un sol** torn de res, no una barra que
+// **A bar that started before the power of the board knew anything of the cell does not stay there** (0.189.57): the strip is
+// painted at the boot, and the `power` of the board is not there yet, so the box of the charge says `--` and the figure is not
+// drawn. The turn after asks again and the strip fills —and that is **a single** turn of nothing, not a bar that
 // pregunta cada torn— (docs/50, docs/85).
 static void test_a_bar_booted_before_the_charge_was_known_fills_it_in() {
   boot_with_a_panel();
@@ -501,7 +501,7 @@ static void test_a_bar_booted_before_the_charge_was_known_fills_it_in() {
   }
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, ink, "the boot drew a figure with no charge to draw");
 
-  // **I el reintent del càrrec té un terra** (0.189.142): the window is ten seconds and a turn is not a millisecond —an app draws
+  // **And the retry of the charge has a floor** (0.189.142): the window is ten seconds and a turn is not a millisecond —an app draws
   // a frame per turn and the console echoes a character per turn—, so a board whose gauge never answers would pay thousands of
   // ADC conversions during its boot. Fifty turns inside the first quarter of a second pay **no** read at all, and the counter is
   // the one the `stats` of the prompt prints (docs/50, docs/85).
@@ -514,8 +514,8 @@ static void test_a_bar_booted_before_the_charge_was_known_fills_it_in() {
 
   // The cell is there now, which is what the board says once its power has booted. **The retry has a floor of a quarter of a
   // second** (0.189.142): the window is ten seconds and a turn is not a millisecond, so asking on every turn would be thousands
-  // of conversions on a board whose gauge never answers —the same rule the hour of the strip already follows—, o sigui que el
-  // cas espera el que la barra espera abans de demanar el torn que ha de pintar la figura (docs/50, docs/85).
+  // of conversions on a board whose gauge never answers —the same rule the hour of the strip already follows—, so
+  // the case waits for what the bar waits for before asking for the turn that has to paint the figure (docs/50, docs/85).
   pal::delay_us(300000);
   emu::Options opts = emu::options();
   opts.battery_mv = 4100;
@@ -530,7 +530,7 @@ static void test_a_bar_booted_before_the_charge_was_known_fills_it_in() {
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, ink, "the figure of the battery did not come up when the cell was known");
 }
 
-// **Una alarma posada encén el despertador al costat del rellotge** (0.189.57): the strip says what the system is doing, and
+// **An alarm that is set lights the alarm clock beside the clock** (0.189.57): the strip says what the system is doing, and
 // an alarm set for a time of day is the one thing a person has to be able to see without opening anything. The bell is drawn
 // where the hour ends, and a bar with no alarms has nothing there at all —the room of the icon is the title's.
 static void test_an_alarm_puts_the_bell_on_the_strip() {
@@ -545,10 +545,10 @@ static void test_an_alarm_puts_the_bell_on_the_strip() {
   }
   TEST_ASSERT_EQUAL_INT_MESSAGE(0, before, "a bar with no alarms drew something after the hour");
 
-  // **Una alarma de fons no l'encén** (0.189.154, l'amo: *«Veig l'icona d'alarma a la barra de sistema, està activa per algun
+  // **A background alarm does not light it** (0.189.154, the owner: *«I see the alarm icon in the system bar, is it active for some
   // motiu?»*): the `battery` app arms a repeating alarm every ten minutes to take a sample and never asks for the glass, i la
-  // campana s'hi encenia per ella. El que encén el despertador és una alarma que ha de **venir al vidre**, o sigui que la de fons
-  // no el mou i la d'una persona sí (docs/30, docs/60).
+  // bell lit up for it. What lights the alarm clock is an alarm that has to **come to the screen**, so the background one
+  // does not move it and a person's one does (docs/30, docs/60).
   alarms::Spec background;
   background.app = "test_bar";
   background.on_mono_ms = 60000;
@@ -569,7 +569,7 @@ static void test_an_alarm_puts_the_bell_on_the_strip() {
   spec.app = "test_bar";
   spec.on_mono_ms = 60000;
   spec.repeat_ms = alarms::kDailyMs;  // the one a person sets for a time of day: the alarm clock and not the timer
-  spec.raise_to_front = true;         // i que ha de sonar: és el que fa l'app del rellotge amb la seva alarma de cada dia
+  spec.raise_to_front = true;         // and it has to ring: it is what the clock app does with its alarm of every day
   TEST_ASSERT_TRUE_MESSAGE(alarms::add(spec) != 0, "the queue took no alarm");
   bar::poll();
   int after = 0;
@@ -585,7 +585,7 @@ static void test_an_alarm_puts_the_bell_on_the_strip() {
 
 static void test_the_icons_have_the_ink_the_bar_places_them_by() {
   boot_with_a_panel();
-  // **Les mides de la tinta són el contracte entre el dibuix i la barra** (0.189.57): the bar gives every icon a box as wide as
+  // **The sizes of the ink are the contract between the drawing and the bar** (0.189.57): the bar gives every icon a box as wide as
   // `ink_of` says, so a drawing that comes out wider than that is a drawing the layout cuts, and one that comes out narrower
   // leaves the title without room it could have had. The four of the paper project keep the numbers its own glass measured
   // (18/10) and the bell is this project's, measured the same way.
@@ -595,7 +595,7 @@ static void test_the_icons_have_the_ink_the_bar_places_them_by() {
       kernel::bar_icons::kBluetooth,
       kernel::bar_icons::kHourglass,
       kernel::bar_icons::kAlarm,
-      // **La mira del GPS** (1.0.12): vint-i-cinc de costat, que és la seva anella de nou i les quatre marques de tres.
+      // **The sight of the GPS** (1.0.12): twenty-five on a side, which is its ring of nine and the four marks of three.
       kernel::bar_icons::kGps,
   };
   static const char* kWhat[] = {
@@ -630,7 +630,7 @@ static void test_the_icons_have_the_ink_the_bar_places_them_by() {
     TEST_ASSERT_EQUAL_INT_MESSAGE(static_cast<int>(ink.h), bottom - top + 1, kWhat[i]);
   }
 
-  // **I la figura de la bateria, que té la seva caixa** (`BatteryGlyphW/H`): 46 × 26 with the four walls and the nub, and the
+  // **And the figure of the battery, which has its box** (`BatteryGlyphW/H`): 46 × 26 with the four walls and the nub, and the
   // same figure drawn in the box of the bar.
   for (uint16_t y = at_y - 2; y < at_y + kernel::bar_icons::kBatteryH + 2; ++y) {
     for (uint16_t x = at_x - 2; x < at_x + kernel::bar_icons::kBatteryW + 2; ++x) glass().pixel(x, y, 15);
@@ -650,11 +650,11 @@ static void test_the_icons_have_the_ink_the_bar_places_them_by() {
   TEST_ASSERT_EQUAL_INT_MESSAGE(26, bottom - top + 1, "the figure of the battery");
 }
 
-// **El llamp i les barres són el mateix dibuix fet de dues maneres** (0.189.56, l'amo: *«Quan el dispositiu carregui vull que
-// l'icona de la batería es vegi amb un llamp al mig, sense cárrega perque el llamp es vegi bé»*). El que una persona pot
-// comprovar al vidre és que una placa que s'està omplint **no ensenya cap nivell** —ni el ple— i que una cel·la buida
-// ensenya el llamp igualment. La figura va en una caixa tota seva al mig del vidre, i la caixa s'esborra abans de cada
-// dibuix, perquè unes barres i un llamp no es treuen la tinta l'un a l'altre.
+// **The bolt and the bars are the same drawing made in two ways** (0.189.56, the owner: *«When the device charges I want the
+// battery icon to be seen with a bolt in the middle, without charge so that the bolt is seen well»*). What a person can
+// check on the screen is that a board that is filling **shows no level** —not even the full one— and that an empty cell
+// shows the bolt all the same. The figure goes in a box of its own in the middle of the screen, and the box is erased before every
+// drawing, because some bars and a bolt do not take the ink off each other.
 static int battery_ink(int level, bool charging) {
   const uint16_t at_x = 300;
   const uint16_t at_y = 300;
@@ -677,19 +677,19 @@ static void test_a_cell_that_is_filling_is_a_bolt_and_not_a_level() {
   const int box = battery_ink(0, false);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, box, "a figure with no charge drew no box");
 
-  // **Amb el cable a dins i la cel·la buida, el llamp hi és**: és el cas que veu una persona que endolla una placa a punt
+  // **With the cable in and the cell empty, the bolt is there**: it is the case a person sees who plugs in a board about to
   // d'apagar-se, i la regla diu que el nivell no es dibuixa mentre la placa s'alimenta.
   const int bolt = battery_ink(0, true);
   TEST_ASSERT_GREATER_THAN_MESSAGE(box, bolt, "the bolt of a board that is being fed was not drawn");
 
-  // **I el nivell no es pinta a sota**: els cinc nivells donen exactament la mateixa figura (a bolt over four bars is a
+  // **And the level is not painted underneath**: the five levels give exactly the same figure (a bolt over four bars is a
   // stain, the paper project, 28/10).
   for (int level = 1; level <= 4; ++level) {
     TEST_ASSERT_EQUAL_INT_MESSAGE(bolt, battery_ink(level, true), "the level was drawn under the bolt");
   }
 
-  // **I a l'inrevés**: una placa que va amb la seva cel·la pinta barres —una cel·la buida és la caixa i res més, i quatre
-  // barres són molt més tinta que el llamp—, que és el que fa que aquest cas no passi amb un dibuix que és sempre un llamp.
+  // **And the other way round**: a board that goes on its cell paints bars —an empty cell is the box and nothing else, and four
+  // bars are a lot more ink than the bolt—, which is what makes this case not pass with a drawing that is always a bolt.
   TEST_ASSERT_GREATER_THAN_MESSAGE(box, battery_ink(1, false), "one bar of a board on its own cell was not drawn");
   TEST_ASSERT_GREATER_THAN_MESSAGE(bolt, battery_ink(4, false), "four bars were not more ink than the bolt");
 }

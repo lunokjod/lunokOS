@@ -1,67 +1,67 @@
--- stats: **el que costa la màquina, amb els pastissos i les gràfiques de l'antic** (0.192.36, l'amo: *«No s'assembla una merda a aquella
--- app... t'he dit igual... amb les gráfiques, els pastísos... les stats ordenades.... Esta molt xulo el que has fet. Però no te res a
--- veure!»*).
+-- stats: **what the machine costs, with the pies and the charts of the old one** (0.192.36, the owner: *«This does not look like that
+-- app at all... I told you the same... with the charts, the pies... the stats in order.... This is very cool what you did. But it has nothing to do
+-- with it!»*).
 --
--- L'original és `OLD/PaperOS/src/apps/log_app.cpp` —una app **en C++ del nucli**, amb quatre vistes i un botó que les recorre—: el
--- **resum** amb els comptes per categoria, una **gràfica** i les repeticions; l'**energia**, que és un **pastís** de quatre porcions amb
--- la seva llegenda; els **dispositius**; i el **registre** sencer. Aquesta pàgina en fa les tres primeres amb els comptadors que aquest
--- nucli ja mesura:
+-- The original is `OLD/PaperOS/src/apps/log_app.cpp` —an app **in C++ of the kernel**, with four views and a button that walks them—: the
+-- **summary** with the counts per category, a **chart** and the repeats; the **energy**, which is a **pie** of four slices with
+-- its legend; the **devices**; and the whole **log**. This page does the first three with the counters that this
+-- kernel already measures:
 --
---   · **Cost**: les estadístiques **ordenades pel que costen** —una barra fosca per comptador, el nom a l'esquerra i el total a la
---     dreta, que és el dibuix del resum de l'antic—;
---   · **Time**: el **pastís** de quatre porcions amb la **llegenda** al costat: el vidre, l'emmagatzematge, Lua i la resta del que s'ha
---     mesurat, amb una barra, el temps i el percentatge de cada un. Els tons de la llegenda són els del control (`color`, `+4`, `+8`,
---     `+12`), o sigui que la quadrícula i la porció són el mateix to (docs/30);
---   · **Load**: dues gràfiques que es refresquen cada deu segons mentre la pestanya és al vidre —la càrrega del sistema
---     (`power.load()`, la mateixa mesura que imprimeix `load` al prompt) i **el que la RAM té pres** (`sys.heap()`, el total del
---     heap menys el que en queda: el que l'intèrpret té demanat és una altra cosa i va a la pestanya de Memory)—, que és el que va
---     demanar l'amo: *«A l'app d'Stats: afegir una pestanya nova: "Load", i anar monitoritzant la cárrega del sistema (comanda
---     load) fent una gráfica. I assota unaltra gràfica amb la quantitat de memoria en us actualment (refresc de les gráfiques
---     temporitzat mentre la vista estigui activa, cada 10 segons)»* (0.192.48). **I la finestra és de mitja hora** (0.192.60,
---     l'amo: *«Que les gráfiques de la pestanya Load de l'app Stats pugui cabre historial de 30 minuts enrrere, ara la gráfica
---     apenes aguanta 7 minuts»*), amb la història en una sessió pròpia que es torna a trobar en entrar-hi
---     (*«Usa session state per guardar l'historial entre sortir i tornar a l'app»*) i un **`tick`** del sistema que en pren una
---     cada minut mentre la placa és desperta;
---   · **Memory**: `sys.heap()` —el que la RAM té pres i quant en queda, quants d'aquests bytes tenen nom als llibres i quants no,
---     el bloc més gran, la memòria extra i el que l'intèrpret té demanat—, amb **una columna de la memòria** a la cantonada que
---     pinta els bytes ocupats i deixa els lliures en blanc (0.192.92);
---   · **Info**: el que l'`info_app` ensenyava —placa, versió, uptime, bateria, ràdio—.
+--   · **Cost**: the statistics **sorted by what they cost** —a dark bar per counter, the name on the left and the total on the
+--     right, which is the drawing of the old summary—;
+--   · **Time**: the **pie** of four slices with the **legend** next to it: the glass, the storage, Lua and the rest of what has been
+--     measured, with a bar, the time and the percentage of each one. The tones of the legend are those of the control (`color`, `+4`, `+8`,
+--     `+12`), so the grid and the slice are the same tone (docs/30);
+--   · **Load**: two charts that refresh every ten seconds while the tab is on the glass —the load of the system
+--     (`power.load()`, the same measure `load` prints at the prompt) and **what the RAM has taken** (`sys.heap()`, the total of the
+--     heap minus what is left: what the interpreter has asked for is another thing and goes to the Memory tab)—, which is what the
+--     owner asked for: *«In the Stats app: add a new tab: "Load", and go monitoring the load of the system (command
+--     load) making a chart. And below another chart with the amount of memory in use now (refresh of the charts
+--     timed while the view is active, every 10 seconds)»* (0.192.48). **And the window is half an hour** (0.192.60,
+--     the owner: *«That the charts of the Load tab of the Stats app can hold 30 minutes of history back, now the chart
+--     barely holds 7 minutes»*), with the history in a session of its own that is found again on entering
+--     (*«Use session state to save the history between leaving and coming back to the app»*) and a **`tick`** of the system that takes one
+--     a minute while the board is awake;
+--   · **Memory**: `sys.heap()` —what the RAM has taken and how much is left, how many of these bytes have a name in the books and how many do not,
+--     the biggest block, the extra memory and what the interpreter has asked for—, with **a column of the memory** in the corner that
+--     paints the bytes taken and leaves the free ones in white (0.192.92);
+--   · **Info**: what `info_app` showed —board, version, uptime, battery, radio—.
 --
--- **El que NO fa**: no reseteja cap comptador ni esborra res. Una pàgina de diagnòstic que toca el que mesura menteix la propera vegada.
+-- **What it does NOT do**: it resets no counter and erases nothing. A page of diagnosis that touches what it measures lies the next time.
 --
--- **I la gràfica de línies de l'antic no la pot fer cap pàgina sobre comptadors**: aquella era el **ritme de línies del registre**
--- («lines per 2 s») i aquest sistema no guarda cap història —`sys.stats` dona el total d'un comptador i prou—. Una ratlla inventada
--- sobre dades que no existeixen és una mentida amb bona pinta. **El que sí que es pot mostrejar és el present** (0.192.48): la
--- càrrega i la memòria es pregunten cada deu segons, la finestra és d'aquesta app i el que hi ha a la gràfica és el que s'ha mesurat.
+-- **And the line chart of the old one cannot be done by any page over counters**: that one was the **rate of lines of the log**
+-- ("lines per 2 s") and this system keeps no history —`sys.stats` gives the total of a counter and that is all—. An invented line
+-- over data that does not exist is a lie with a good face. **What can be sampled is the present** (0.192.48): the
+-- load and the memory are asked every ten seconds, the window is this app's and what is on the chart is what has been measured.
 
 local caps = sys.caps()
 
--- **`v4`**: la pestanya **Load** entra a la tira i mou les de Memory i Info un lloc (0.192.48), o sigui que una forma de la `v1`,
--- la `v2` o la `v3` es llença: un `tab=3` d'abans seria ara la pestanya nova (docs/30, docs/45).
+-- **`v4`**: the **Load** tab enters the strip and moves those of Memory and Info one place (0.192.48), so a shape of `v1`,
+-- `v2` or `v3` is thrown away: a `tab=3` from before would now be the new tab (docs/30, docs/45).
 local kLayout = 'v4'
 local kStateBytes = 1024
 
--- **La lletra d'aquesta pàgina és gran i fosca** (0.192.66, l'amo: *«A tot l'app Stats, excepte les pestanyes. Text mes gran en
--- genera, i no usis grisos claret»*): the body of the glass is thirty-six pixels (four steps), o sigui que una fila de tres
--- línies a dos passos —divuit— era mitja pàgina de text que no es llegeix. El cos de la lletra d'aquí és **tres passos** (vint-i-set
--- píxels) a tot arreu, i el to del detall és el gris fosc de la casa i no el clar, que sobre aquest paper no es veu (docs/30, docs/92).
+-- **The letter of this page is big and dark** (0.192.66, the owner: *«In the whole Stats app, except the tabs. Bigger text in
+-- general, and do not use pale greys»*): the body of the glass is thirty-six pixels (four steps), so a row of three
+-- lines at two steps —eighteen— was half a page of text that is not read. The body of the letter here is **three steps** (twenty-seven
+-- pixels) everywhere, and the tone of the detail is the dark grey of the house and not the pale one, which on this paper is not seen (docs/30, docs/92).
 local MARGIN = 16
 local GAP = 10
 local TITLE_H = 52
 local SUB_H = 34
 local TABS_H = 46
-local PIE_SIDE = 244   -- el costat del pastís; el radi del vidre es talla a 120, o sigui que aquest és el màxim
+local PIE_SIDE = 244   -- the side of the pie; the radius of the glass is cut at 120, so this is the maximum
 
--- **L'ordre de la tira és l'ordre de les pestanyes** i els seus números són els que `shape.tab` desa (docs/30).
+-- **The order of the strip is the order of the tabs** and its numbers are the ones `shape.tab` saves (docs/30).
 local kCostTab, kTimeTab, kLoadTab, kMemoryTab, kInfoTab = 1, 2, 3, 4, 5
 local TABS = { 'Cost', 'Time', 'Load', 'Memory', 'Info' }
 
 local state_block = nil
--- **`shape` abans de les funcions que el llegeixen**: un `local` només existeix per a les funcions que es defineixen després.
+-- **`shape` before the functions that read it**: a `local` only exists for the functions defined after it.
 local shape = { tab = 1, page = 1 }
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -96,10 +96,10 @@ local function load_state()
   if page ~= nil and page >= 1 then shape.page = math.floor(page) end
 end
 
--- ------------------------------------------------------------------ els números, dits com els diu el prompt
+-- ------------------------------------------------------------------ the numbers, said the way the prompt says them
 
--- **La mateixa escala que `meter::human_us`**: `845us`, `12.3ms`, `1.98s`, `3 min 07 s`, `1 h 12 min`. És la lletra de la columna del
--- prompt, i una pàgina que digués el mateix número d'una altra manera seria una segona veritat (docs/30).
+-- **The same scale as `meter::human_us`**: `845us`, `12.3ms`, `1.98s`, `3 min 07 s`, `1 h 12 min`. It is the letter of the column of the
+-- prompt, and a page that said the same number another way would be a second truth (docs/30).
 local function human(us)
   if us == nil then return '-' end
   if us < 1000 then return string.format('%dus', math.floor(us)) end
@@ -119,10 +119,10 @@ local function kb(bytes)
   return string.format('%.1f KB', bytes / 1024)
 end
 
--- **I una fila pot portar la seva barra de %** (0.192.67, l'amo: *«Al usar llistes hem perdut la barra de %? no podem anidar-la?»*):
--- a row of a list is an entry the app fills (`ui.list_entry` + `:add`), o sigui que el que hi ha dins pot ser el que la pàgina vulgui:
--- el títol, el número i **una barra del sistema** (`ui.progress`). `bar` és el percentatge, o `nil` quan la fila no té un total amb
--- què comparar-se (docs/30, docs/90).
+-- **And a row can carry its bar of %** (0.192.67, the owner: *«Using lists we lost the bar of %? can we not nest it?»*):
+-- a row of a list is an entry the app fills (`ui.list_entry` + `:add`), so what is inside can be what the page wants:
+-- the title, the number and **a bar of the system** (`ui.progress`). `bar` is the percentage, or `nil` when the row has no total to
+-- compare itself with (docs/30, docs/90).
 local function row(title, detail, subtitle, bar)
   return { title = title, detail = detail, subtitle = subtitle, bar = bar }
 end
@@ -135,13 +135,13 @@ local function percent_of(part, whole)
   return pct
 end
 
--- ------------------------------------------------------------------ les quatre fulles
+-- ------------------------------------------------------------------ the four sheets
 
--- **Els comptadors que contenen els altres no compten al pastís**: `kernel.loop` és el torn sencer i `queue.wait` i `lua.own` són
--- trossos d'ell, o sigui que sumar-los tots diria el temps dues vegades. Es treuen pel nom, que és el que la taula del prompt diu (docs/30).
+-- **The counters that contain the others do not count in the pie**: `kernel.loop` is the whole turn and `queue.wait` and `lua.own` are
+-- pieces of it, so adding them all would say the time twice. They are taken out by name, which is what the table of the prompt says (docs/30).
 local kNotAFamily = { ['kernel.loop'] = true, ['queue.wait'] = true, ['lua.own'] = true }
 
--- **Les quatre porcions de l'antic**: el vidre, l'emmagatzematge, Lua i la resta del que s'ha mesurat (docs/30, docs/95).
+-- **The four slices of the old one**: the glass, the storage, Lua and the rest of what has been measured (docs/30, docs/95).
 local FAMILIES = {
   { name = 'the glass', match = function(w) return w:sub(1, 6) == 'glass.' end },
   { name = 'storage', match = function(w) return w:sub(1, 6) == 'flash.' or w:sub(1, 3) == 'sd.' end },
@@ -162,9 +162,9 @@ local function meter_table()
   return out
 end
 
--- **Les estadístiques ORDENADES pel que costen** (l'amo: *«les stats ordenades»*): the old summary sorted its categories by count, i aquí
--- el que una persona vol saber primer és què s'emporta el temps, o sigui el total de cada comptador de més a menys. Les que no s'han
--- cridat mai van al final, que és on no fan nosa.
+-- **The statistics SORTED by what they cost** (the owner: *«the stats in order»*): the old summary sorted its categories by count, and here
+-- what a person wants to know first is what takes the time, so the total of each counter from more to less. The ones never
+-- called go at the end, which is where they get in the way of nobody.
 local function cost_rows()
   local meters = meter_table()
   table.sort(meters, function(a, b)
@@ -187,8 +187,8 @@ local function cost_rows()
   return out
 end
 
--- **Els números del pastís**: the control paints `color`, `color+4`, `color+8` and `color+12`, o sigui que la quadrícula de la llegenda
--- es pinta amb el número que li toca i la porció i la seva línia són el mateix to (docs/30).
+-- **The numbers of the pie**: the control paints `color`, `color+4`, `color+8` and `color+12`, so the grid of the legend
+-- is painted with the number that belongs to it and the slice and its line are the same tone (docs/30).
 local function time_slices()
   local meters = meter_table()
   local sum = { 0, 0, 0, 0 }
@@ -206,7 +206,7 @@ local function time_slices()
   return sum, total
 end
 
--- **El mapa és a sota i les files d'aquí dalt ja en parlen** (0.200.68): the bands and their total are written with the painter,
+-- **The map is below and the rows up here already talk about it** (0.200.68): the bands and their total are written with the painter,
 -- and a page that says how much memory it maps has to ask the same thing the column draws (docs/45).
 local memory_bands, map_total
 
@@ -217,17 +217,17 @@ local function memory_rows()
     out[#out + 1] = row('memory', '-', 'this build cannot say')
     return out
   end
-  -- **La RAM del board, contra el que pot donar** (0.192.92, l'amo: *«Estem segurs que estem obtenint la memoria ocupada real? segons
-  -- (es pensa) l'app tenim 170kb de 8192Kb (jajajaja)»*): `heap.used` és el que l'intèrpret té demanat i `heap.limit` el seu sostre, i
-  -- comparar-los amb els vuit megabytes de la PSRAM era una pàgina que deia una mentida tranquil·la. El que mana és el heap de la
-  -- placa: el total de la casa i el que hi ha pres (docs/75).
+  -- **The RAM of the board, against what it can give** (0.192.92, the owner: *«Are we sure we are getting the real memory used? according to
+  -- (one thinks) the app we have 170kb of 8192Kb (hahahaha)»*): `heap.used` is what the interpreter has asked for and `heap.limit` its ceiling, and
+  -- comparing them with the eight megabytes of the PSRAM was a page that told a quiet lie. What rules is the heap of the
+  -- board: the total of the house and what is taken in it (docs/75).
   local total = heap.ram_total or 0
   local used = heap.ram_used or 0
   out[#out + 1] = row('ram in use', kb(used), (total > 0) and string.format('of %s', kb(total)) or 'this run has no ceiling',
                       percent_of(used, total))
-  -- **I quants d'aquests bytes tenen nom** (0.192.92): the books write down who asked for each block, and what the heap holds and the
-  -- books do not explain is the statics of the binary and the asks the table could not fit. Said apart, perquè una barra que ho
-  -- barrejés pintaria una sola cosa on n'hi ha dues (docs/30, docs/75).
+  -- **And how many of these bytes have a name** (0.192.92): the books write down who asked for each block, and what the heap holds and the
+  -- books do not explain is the statics of the binary and the asks the table could not fit. Said apart, because a bar that
+  -- mixed them would paint one thing where there are two (docs/30, docs/75).
   local booked = heap.ram_booked or 0
   if booked > used then booked = used end
   out[#out + 1] = row('free heap', kb(heap.ram_free), 'the biggest block is ' .. kb(heap.ram_largest),
@@ -247,8 +247,8 @@ local function memory_rows()
   else
     out[#out + 1] = row('extra memory', 'none', 'this board has no PSRAM')
   end
-  -- **La memòria que el xip té i el CPU no pot direccionar** (0.200.68): el banc de darrere del commutador no és un heap —no hi
-  -- ha cap punter per donar— però és memòria d'aquesta placa, i el mapa de la cantonada la compta (docs/50, docs/75).
+  -- **The memory the chip has and the CPU cannot address** (0.200.68): the bank behind the switcher is not a heap —there is
+  -- no pointer to give for it— but it is memory of this board, and the map of the corner counts it (docs/50, docs/75).
   if (heap.himem_total or 0) > 0 then
     out[#out + 1] = row('behind the banks', kb(heap.himem_free),
                         string.format('of %s, not mapped', kb(heap.himem_total)),
@@ -260,16 +260,16 @@ local function memory_rows()
   if (heap.extra_chip or 0) > (heap.extra_total or 0) then
     out[#out + 1] = row('psram chip', kb(heap.extra_chip), string.format('%s of it mapped', kb(heap.extra_total)))
   end
-  -- **I les piles, que són dins del que la RAM té pres** (0.200.68): the map paints them in their own tone, and this row says how
+  -- **And the stacks, which are inside what the RAM has taken** (0.200.68): the map paints them in their own tone, and this row says how
   -- many tasks they are and how much of them has never been touched (docs/50, docs/75).
   if (heap.stack_bytes or 0) > 0 then
     out[#out + 1] = row('stacks', kb(heap.stack_bytes),
                         string.format('%d task(s), %s free', heap.stack_tasks or 0, kb(heap.stack_free)),
                         percent_of(heap.stack_bytes, total))
   end
-  -- **I el que mesura la columna** (0.200.68): the whole memory of this board, which is what the map is a map of.
+  -- **And what the column measures** (0.200.68): the whole memory of this board, which is what the map is a map of.
   out[#out + 1] = row('the map', kb(map_total(heap)), 'every byte of this board, in the corner')
-  -- **I l'intèrpret, que no és la placa**: the pool of Lua has its own ceiling and it is the one the app should watch for itself, not
+  -- **And the interpreter, which is not the board**: the pool of Lua has its own ceiling and it is the one the app should watch for itself, not
   -- the memory of the board (docs/30, docs/75).
   out[#out + 1] = row('lua pool', kb(heap.used), string.format('of %s allowed', kb(heap.limit)),
                       percent_of(heap.used, heap.limit))
@@ -281,8 +281,8 @@ end
 local function info_rows()
   local out = {}
   local ok, heap = pcall(sys.heap)
-  -- **El nom de la placa va a sota i no a la columna del número**: és l'únic valor d'aquesta pàgina que no cap a la dreta a tres
-  -- passos (`lilygo-t5s3-epaper-pro`), i tallat amb punts no diu quina placa és (docs/45, docs/92).
+  -- **The name of the board goes below and not in the column of the number**: it is the only value of this page that does not fit on the right at three
+  -- steps (`lilygo-t5s3-epaper-pro`), and cut with dots it does not say which board it is (docs/45, docs/92).
   out[#out + 1] = row('Board', sys.emulator and 'emulator' or 'the board', tostring(sys.board or '-'))
   out[#out + 1] = row('Version', tostring(sys.version or '-'), 'lunokOS')
   out[#out + 1] = row('Uptime', human((sys.time_ms() or 0) * 1000), 'since it came up')
@@ -309,19 +309,19 @@ local function info_rows()
   return out
 end
 
--- ------------------------------------------------------------------ la pàgina
+-- ------------------------------------------------------------------ the page
 
--- **Els controls de la vista que hi ha al vidre i prou**: canviar de pestanya és tornar-los i fer-ne de nous, perquè aquest
--- sistema no té cap control amagat (docs/30: *«No hi ha cap `visible` i cap control amagat»*). El títol, el peu i la tira de
--- pestanyes no es toquen mai, i la resta se'n va amb `release()` quan la pestanya canvia (docs/30, docs/90).
+-- **The controls of the view that is on the glass and that is all**: changing tab is giving them back and making new ones, because this
+-- system has no hidden control (docs/30: *«There is no `visible` and no hidden control»*). The title, the foot and the strip of
+-- tabs are never touched, and the rest goes with `release()` when the tab changes (docs/30, docs/90).
 local title, subtitle, tabs
 local bars, pie, legend, strip, the_list
 local load_caption, load_chart, mem_caption, mem_chart, mem_bar
 local wid, hei = 0, 0
 
 local owned = {}
--- **Els controls de cada fila de Memory i d'Info** (0.192.67): es fan amb la pestanya i es tornen amb ella, o sigui que viuen amb
--- la resta del que és de la vista.
+-- **The controls of each row of Memory and of Info** (0.192.67): they are made with the tab and given back with it, so they live with
+-- the rest of what is of the view.
 local facts = {}
 local cost_data = {}
 local total_measured = 0
@@ -343,43 +343,43 @@ local function give_back_the_view()
   load_caption, load_chart, mem_caption, mem_chart, mem_bar = nil, nil, nil, nil, nil
 end
 
--- ------------------------------------------------------------------ la càrrega i la memòria, mostrejades cada deu segons
+-- ------------------------------------------------------------------ the load and the memory, sampled every ten seconds
 
--- **La finestra és de l'app i no del control** (docs/30): `ui.chart` dibuixa les mostres que li donen, i qui decideix quantes i
--- cada quant és aquesta pàgina. **Una mostra cada deu segons i mitja hora de finestra** (0.192.60, l'amo: *«Que les gráfiques de
--- la pestanya Load de l'app Stats pugui cabre historial de 30 minuts enrrere»*): cent vuitanta-un punts, que és el que el
--- control ja sap dibuixar des de la 0.192.60 (`kMaxChartSamples` ja no és quaranta-vuit) i el que cab en un bloc de quatre
--- kilobytes. Deu segons i no cinc perquè la finestra és sis vegades més llarga i el bloc no és infinit.
+-- **The window is the app's and not the control's** (docs/30): `ui.chart` draws the samples it is given, and who decides how many and
+-- how often is this page. **A sample every ten seconds and half an hour of window** (0.192.60, the owner: *«That the charts of
+-- the Load tab of the Stats app can hold 30 minutes of history back»*): a hundred and eighty-one points, which is what the
+-- control already knows how to draw since 0.192.60 (`kMaxChartSamples` is no longer forty-eight) and what fits in a block of four
+-- kilobytes. Ten seconds and not five because the window is six times longer and the block is not infinite.
 local kSampleMs = 10000
 local kSamples = 181
 local kWindowMs = 30 * 60 * 1000
--- **I quan la finestra s'omple, la corba camina** (0.192.50, l'amo: *«si s'omple la gráfica es va desplaçant cap a la dreta
--- (scroll)»*): aquí no fa falta cap `span` que no es mogui perquè la finestra ja la talla la història —el que en surt s'oblida—,
--- i el que queda és sempre l'última mitja hora de debò (docs/30, docs/90).
+-- **And when the window fills, the curve walks** (0.192.50, the owner: *«if the chart fills it goes moving to the right
+-- (scroll)»*): here no `span` that does not move is needed because the window is already cut by the history —what comes out is forgotten—,
+-- and what is left is always the last half hour for real (docs/30, docs/90).
 local kGapSeconds = 4 * kSampleMs // 1000
--- **I la memòria de la finestra viu en una sessió pròpia** (0.192.60, l'amo: *«Usa session state per guardar l'historial entre
--- sortir i tornar a l'app»*). No és `state` —allò és la forma de la vista— sinó una caché amb la seva clau, que és el que aquesta
--- casa demana per a una caché (docs/30, docs/75): es torna a trobar en tornar a l'app, i el nucli la desa a la targeta quan l'app
--- s'acaba. Quatre kilobytes per cent vuitanta-una línies de `ms pct10 memkb` (uns disset bytes cada una) i la capçalera.
+-- **And the memory of the window lives in a session of its own** (0.192.60, the owner: *«Use session state to save the history between
+-- leaving and coming back to the app»*). It is not `state` —that is the shape of the view— but a cache with its own key, which is what this
+-- house asks for a cache (docs/30, docs/75): it is found again on coming back to the app, and the kernel saves it to the card when the app
+-- ends. Four kilobytes for a hundred and eighty-one lines of `ms pct10 memkb` (some seventeen bytes each) and the header.
 --
--- **I la finestra és un registre circular que no s'esborra mai** (0.192.92, l'amo: *«L'app lua Stats reinicia la vista per complet i
--- tot torna a 0?¿? al cap d'una estona... no usa un log circlar?»* —no el feia servir—). Les mostres són del bloc i prou: no hi ha
--- cap còpia a la memòria de la pàgina, i el bloc es rellisca quan la finestra s'omple o quan el rellotge canvia d'escala. El que hi
--- havia era una escriptura per escriptor amb el seu propi compte de bytes —el bucle de la pàgina i la finestra del tick escriuen el
--- mateix bloc—, i el bloc desat es va trobar amb les últimes mostres **més antigues que les primeres**: línies escrites a sobre
--- d'altres, i una corba que es tornava a omplir de zero. Ara es llegeix el bloc, es talla el que és fora de la finestra, s'hi afegeix
--- la mostra, i el compte de bytes és sempre el del text que hi ha de debò (docs/30, docs/60, docs/75).
+-- **And the window is a circular log that is never erased** (0.192.92, the owner: *«The lua app Stats restarts the view completely and
+-- everything goes back to 0?¿? after a while... does it not use a circular log?»* —it did not use one—). The samples are of the block and that is all: there is
+-- no copy in the memory of the page, and the block slides when the window fills or when the clock changes scale. What there
+-- was was a write per descriptor with its own count of bytes —the loop of the page and the window of the tick write the
+-- same block—, and the saved block was found with the last samples **older than the first ones**: lines written over
+-- others, and a curve that filled again from zero. Now the block is read, what is outside the window is cut, the sample is added,
+-- and the count of bytes is always the one of the text that is there for real (docs/30, docs/60, docs/75).
 --
--- **I l'escala de les hores, a la capçalera**: `w` és l'hora del món (`time.now_ms`, quan la placa la sap) i `u` l'uptime d'aquesta
--- encesa. Dues escales no es poden restar —i menys dos uptimes de dues enceses—, o sigui que un bloc d'una escala que no és la d'ara
--- **es rellisca** (se'n conserva l'espaiat i s'acaba a l'hora d'ara) en lloc de llençar-se: la corba que hi havia continua essent el
--- que es va mesurar, i el que la placa no va mesurar queda com a forat (docs/30, docs/60).
+-- **And the scale of the hours, in the header**: `w` is the hour of the world (`time.now_ms`, when the board knows it) and `u` the uptime of this
+-- power-on. Two scales cannot be subtracted —and much less two uptimes of two power-ons—, so a block of a scale that is not the one of now
+-- **slides** (its spacing is kept and it ends at the hour of now) instead of being thrown away: the curve that was there goes on being what
+-- was measured, and what the board did not measure stays as a hole (docs/30, docs/60).
 local kHistoryKey = 'load'
 local kHistoryLayout = 'v3'
 local kHistoryBytes = 4096
 
--- **El rellotge del món, quan n'hi ha**: `time.now_ms()` torna zero mentre ningú no ha posat l'hora (docs/30), i un zero no és
--- una hora: val més l'uptime d'aquesta encesa, que almenys diu quan va ser respecte de l'arrencada.
+-- **The clock of the world, when there is one**: `time.now_ms()` returns zero while nobody has set the hour (docs/30), and a zero is not
+-- an hour: the uptime of this power-on is worth more, which at least says when it was with respect to the start.
 local function the_world_ms()
   local ok, ms = pcall(time.now_ms)
   if not ok or type(ms) ~= 'number' or ms <= 0 then return nil end
@@ -394,28 +394,28 @@ local function the_header()
   return kHistoryLayout .. ' ' .. the_clock()
 end
 
--- **El segell d'una mostra**: l'hora del món quan hi és i l'uptime quan no, que és el que la capçalera diu d'aquest bloc.
+-- **The stamp of a sample**: the hour of the world when there is one and the uptime when not, which is what the header says of this block.
 local function the_stamp()
   local world = the_world_ms()
   if world ~= nil then return world end
   return sys.time_ms() or 0
 end
 
--- **I una crida del sistema cada minut** (0.192.60, l'amo: *«M'agradaría que l'app Stats rebés una crida cada minut, però només si
--- la placa està desperta»*): mentre la pestanya Load és al vidre aquesta app es mostreja sola cada deu segons, o sigui que el que
--- afegeix el tick és la mostra de les altres quatre pestanyes —mirar la memòria o el pastís no ha de deixar un forat a la corba— i
--- la de la pàgina que s'ha quedat oberta sense ningú mirant-la (docs/30, docs/60).
+-- **And a call of the system every minute** (0.192.60, the owner: *«I would like the Stats app to receive a call every minute, but only if
+-- the board is awake»*): while the Load tab is on the glass this app samples itself every ten seconds, so what
+-- the tick adds is the sample of the other four tabs —looking at the memory or the pie must not leave a hole in the curve— and
+-- the one of the page that has stayed open with nobody looking at it (docs/30, docs/60).
 local kTickSeconds = 300
 
--- **Les dues sèries, i la seva hora**: `times` són els segons des de la primera mostra de la finestra, o sigui que el gràfic
--- les col·loca per temps de debò i no pel seu índex (docs/30, docs/90). Es reconstrueixen del bloc cada vegada que s'hi escriu,
--- que és el que fa que les dues escriptores del bloc no puguin divergir (docs/75).
+-- **The two series, and their hour**: `times` are the seconds since the first sample of the window, so the chart
+-- places them by real time and not by their index (docs/30, docs/90). They are rebuilt from the block every time it is written,
+-- which is what makes the two writers of the block unable to diverge (docs/75).
 local load_values, load_times = {}, {}
 local mem_values, mem_times = {}, {}
 local load_word, load_pct10 = '-', 0
 local mem_used_kb, mem_total_kb = 0, 0
--- **Els bytes i no els kilobytes**: `0.5 KB` és mig kilobyte i `0` és res, i la pestanya Memory diu el primer —una columna
--- que deia `0 KB` mentres la RAM tenia coses a dins era una columna que no s'havia pintat (docs/30, docs/45).
+-- **The bytes and not the kilobytes**: `0.5 KB` is half a kilobyte and `0` is nothing, and the Memory tab says the first —a column
+-- that said `0 KB` while the RAM had things inside was a column that had not been painted (docs/30, docs/45).
 local mem_used_bytes, mem_total_bytes = 0, 0
 local last_sample_ms = nil
 local history_block = nil
@@ -426,7 +426,7 @@ local function copy_of(list)
   return out
 end
 
--- **El bloc de la història, i el guardià de sempre** (0.192.55, docs/30): the session blocks are the first thing the allocator
+-- **The block of the history, and the guard of always** (0.192.55, docs/30): the session blocks are the first thing the allocator
 -- gives back when the memory is short, and every call on one that is gone raises and ends the app. It is asked again here, next
 -- to the ask and not on each call.
 local function the_history()
@@ -439,8 +439,8 @@ local function the_history()
   return history_block
 end
 
--- **El text del bloc** (docs/75): the block is zeroed bytes after its tail, o sigui que la cadena s'ha de tallar al primer zero
--- o l'última línia arriba amb fotges i no es pot llegir (el parany que la 0.192.56 va tancar al Paint).
+-- **The text of the block** (docs/75): the block is zeroed bytes after its tail, so the string has to be cut at the first zero
+-- or the last line arrives with garbage and cannot be read (the trap that 0.192.56 closed in Paint).
 local function the_history_text()
   local block = the_history()
   if block == nil then return nil end
@@ -450,16 +450,16 @@ local function the_history_text()
   return text
 end
 
--- **Una línia per mostra i prou**: `ms pct10 memkb`, amb un `-` on falta una mesura, o sigui que el fitxer d'una sessió el pot
--- llegir una persona i l'app l'escriu sencera quan cal (docs/45).
+-- **One line per sample and that is all**: `ms pct10 memkb`, with a `-` where a measurement is missing, so the file of a session can be
+-- read by a person and the app writes it whole when needed (docs/45).
 local function the_line(one)
   return string.format('%d %s %s\n', math.floor(one.when),
                        (one.pct ~= nil) and string.format('%d', one.pct) or '-',
                        (one.mem ~= nil) and string.format('%d', one.mem) or '-')
 end
 
--- **Les mostres del text, en l'ordre del fitxer**: la capçalera no és cap mostra —no comença per un número— i una línia trencada
--- es llença sola.
+-- **The samples of the text, in the order of the file**: the header is no sample —it does not begin with a number— and a broken line
+-- is thrown away by itself.
 local function the_rows_of(text)
   local rows = {}
   if text == nil then return rows end
@@ -471,8 +471,8 @@ local function the_rows_of(text)
   return rows
 end
 
--- **La finestra sencera, tornada a escriure**: la capçalera d'aquest moment i les mostres que hi queden, que és el que fa el bloc
--- llegible per una persona i el que el deixa en una sola escriptura quan la finestra rellisca (docs/45, docs/75).
+-- **The whole window, written again**: the header of this moment and the samples that stay, which is what makes the block
+-- readable by a person and what leaves it in a single write when the window slides (docs/45, docs/75).
 local function write_the_rows(rows)
   local block = the_history()
   if block == nil then return false end
@@ -490,10 +490,10 @@ local function push_sample(values, times, value, second)
   while #times > kSamples do table.remove(times, 1) end
 end
 
--- **La finestra que hi cap** (0.192.92): les mostres conserven l'espaiat amb què es van mesurar i perden el que és més antic que
--- `kWindowMs`; i un joc de segells que no es pot llegir contra l'hora d'ara —una altra escala, una altra encesa, un rellotge que ha
--- reculat— **rellisca** fins que la seva última mostra és ara. El forat més gran que la finestra és l'únic cas en què no hi ha res a
--- conservar, perquè tot el que hi havia és fora de la finestra.
+-- **The window that fits** (0.192.92): the samples keep the spacing with which they were measured and lose what is older than
+-- `kWindowMs`; and a set of stamps that cannot be read against the hour of now —another scale, another power-on, a clock that has
+-- gone back— **slides** until its last sample is now. A hole bigger than the window is the only case in which there is nothing to
+-- keep, because all that was there is outside the window.
 local function fit_the_window(rows, stamp_now, other_scale)
   local kept = {}
   local last = (#rows > 0) and rows[#rows].when or stamp_now
@@ -513,8 +513,8 @@ local function fit_the_window(rows, stamp_now, other_scale)
   return kept, shift
 end
 
--- **Les dues sèries, tornades a fer del bloc**: el que es pinta és el que hi ha escrit i no una segona còpia que algú ha de mantenir
--- d'acord amb la primera (docs/30, docs/75).
+-- **The two series, made again from the block**: what is painted is what is written and not a second copy that somebody has to keep
+-- in agreement with the first (docs/30, docs/75).
 local function rebuild_the_series()
   local rows = the_rows_of(the_history_text())
   load_values, load_times, mem_values, mem_times = {}, {}, {}, {}
@@ -532,13 +532,13 @@ local function rebuild_the_series()
   end
 end
 
--- **La història que hi havia, en entrar a l'app** (0.192.60, l'amo: *«Usa session state per guardar l'historial entre sortir i
--- tornar a l'app»*): the block is read, what is older than the window is dropped, i el que queda es torna a escriure amb la
--- capçalera d'aquest moment. **I un bloc d'una escala que no és la d'ara no es llença: es rellisca** (0.192.92) —una placa que
--- rep l'hora del GPS amb la pàgina oberta perdia la finestra sencera, que és el «tot torna a 0» que es va veure— (docs/30, docs/60,
+-- **The history that was there, on entering the app** (0.192.60, the owner: *«Use session state to save the history between leaving and
+-- coming back to the app»*): the block is read, what is older than the window is dropped, and what is left is written again with the
+-- header of this moment. **And a block of a scale that is not the one of now is not thrown away: it slides** (0.192.92) —a board that
+-- receives the hour of the GPS with the page open lost the whole window, which is the «everything goes back to 0» that was seen— (docs/30, docs/60,
 -- docs/75).
--- **Un salt es diu** (0.192.92): una finestra que es mou sola no és el que es va mesurar, i el registre és l'única manera de saber des
--- de fora per què la corba ha canviat de lloc (docs/30).
+-- **A jump is said** (0.192.92): a window that moves by itself is not what was measured, and the log is the only way to know from
+-- outside why the curve has changed place (docs/30).
 local function note_the_slide(shift, why)
   if shift == 0 then return end
   console.print(string.format('[stats] the window slides %d s: %s', math.floor(shift / 1000), why))
@@ -558,23 +558,23 @@ local function load_the_history()
   return #rows > 0
 end
 
--- **Les dues preguntes d'una mostra.** La càrrega és `power.load()` —el tros de la finestra que el nucli ha passat treballant i no
--- esperant, en dècimes de punt; la finestra és la que hi ha des de l'última mostra, o sigui deu segons quan la pestanya és al
--- vidre— i la memòria és el **heap de la placa**, en KB: el que la RAM té pres, que és el total de la casa menys el que en queda.
--- Les dues poden faltar (una placa que no mesura la càrrega, una memòria curta) i llavors no s'apunta res: una barra de zero no és
--- una mesura (docs/30).
+-- **The two questions of a sample.** The load is `power.load()` —the piece of the window the kernel has spent working and not
+-- waiting, in tenths of a point; the window is the one there is since the last sample, so ten seconds when the tab is on the
+-- glass— and the memory is the **heap of the board**, in KB: what the RAM has taken, which is the total of the house minus what is left.
+-- Both can be missing (a board that does not measure the load, a short memory) and then nothing is written down: a bar of zero is not
+-- a measurement (docs/30).
 --
--- **I el forat s'hi veu, no es llença** (0.192.60): abans, una mostra que arribava deu minuts després de l'última esborrava la
--- finestra sencera i la corba començava de zero —una app que s'obre i es tanca cada deu minuts no tenia mai més d'un punt—. Ara
--- la mostra s'apunta on toca i el que hi ha entremig és el que la gràfica dibuixa com a forat (`gap`), que és el que va passar:
--- la placa no ho va mesurar (docs/30, docs/90).
+-- **And the hole is seen, it is not thrown away** (0.192.60): before, a sample that arrived ten minutes after the last one erased the
+-- whole window and the curve began from zero —an app that opens and closes every ten minutes never had more than one point—. Now
+-- the sample is written where it belongs and what is in between is what the chart draws as a hole (`gap`), which is what happened:
+-- the board did not measure it (docs/30, docs/90).
 local function take_a_sample()
-  -- **El rellotge de les mostres és el del món i el del frec, el de l'encesa** (0.192.68): `now` és el monòton —el que mesura de
-  -- quant van dues mostres— i `stamp` és el que s'escriu al bloc, que ha de volar un reinici (docs/30, docs/60).
+  -- **The clock of the samples is the world's and the one of the tick is the power-on's** (0.192.68): `now` is the monotone one —the one that measures how
+  -- far apart two samples are— and `stamp` is the one written in the block, which has to fly over a restart (docs/30, docs/60).
   local now = sys.time_ms() or 0
-  -- **Una mostra que arriba abans d'hora no s'apunta**: the loop of this page (each ten seconds while the tab is on the glass)
-  -- and the tick of the system (each minute) can call here in the same turn, i dues mostres al mateix segon serien un punt doble
-  -- a la corba i una línia més al bloc per res (docs/30).
+  -- **A sample that arrives before its time is not written down**: the loop of this page (each ten seconds while the tab is on the glass)
+  -- and the tick of the system (each minute) can call here in the same turn, and two samples in the same second would be a double point
+  -- on the curve and one more line in the block for nothing (docs/30).
   if last_sample_ms ~= nil and now - last_sample_ms < kSampleMs // 2 then return false end
   local pct10, mem_kb = nil, nil
   local ok, pct, word = pcall(power.load)
@@ -583,9 +583,9 @@ local function take_a_sample()
     load_word = (type(word) == 'string') and word or '-'
   end
   local okm, heap = pcall(sys.heap)
-  -- **La RAM que la placa té presa, i no el sostre de l'intèrpret** (0.192.92, l'amo: *«segons (es pensa) l'app tenim 170kb de
-  -- 8192Kb (jajajaja)»*): `heap.used` és el que té demanat Lua i `heap.limit` el seu sostre de vuit megabytes, o sigui que la
-  -- gràfica deia «memòria» i ensenyava una altra cosa. El que ha de dir és el heap de debò: el pres contra el total de la casa (docs/75).
+  -- **The RAM the board has taken, and not the ceiling of the interpreter** (0.192.92, the owner: *«according to (one thinks) the app we have 170kb of
+  -- 8192Kb (hahahaha)»*): `heap.used` is what Lua has asked for and `heap.limit` its ceiling of eight megabytes, so the
+  -- chart said «memory» and showed another thing. What it has to say is the real heap: the taken against the total of the house (docs/75).
   if okm and type(heap) == 'table' and type(heap.ram_used) == 'number' then
     mem_used_bytes = heap.ram_used
     mem_total_bytes = heap.ram_total or 0
@@ -595,8 +595,8 @@ local function take_a_sample()
     if mem_total_kb < mem_kb then mem_total_kb = mem_kb end
   end
   if pct10 == nil and mem_kb == nil then return false end
-  -- **La finestra del bloc, i la mostra nova al final**: el que hi ha escrit mana, i l'escriptura és d'una línia quan la finestra no
-  -- s'ha mogut (docs/75).
+  -- **The window of the block, and the new sample at the end**: what is written rules, and the write is of one line when the window has
+  -- not moved (docs/75).
   local block = the_history()
   if block == nil then return false end
   local stamp = the_stamp()
@@ -619,12 +619,12 @@ local function take_a_sample()
   return true
 end
 
--- **El text de l'eix és de l'app** (docs/30): la finestra és meva i sé quant ha durat, o sigui que el cap de l'esquerra diu els
--- segons o els minuts que s'està veient i el de la dreta diu que l'última mostra és ara mateix.
--- **El rellotge el demana l'app i el sistema li dona** (0.192.60): `tick.every` posa una entrada a la cua del sistema que **no arma
--- el despertar de la placa** —una app no ha de fer sonar el xip del rellotge per una mostra—, i per defecte **no obre finestra**: si
--- la pàgina no és al davant, la crida es perd i prou (l'amo: *«Però només si l'app demana primer plà. Per defecte no obre
--- finestra.»*). Es demana en obrir i es treu en tancar, que és el que deixa la cua sense el rellotge d'una app que ja no hi és
+-- **The text of the axis is the app's** (docs/30): the window is mine and I know how long it has lasted, so the head on the left says the
+-- seconds or the minutes that are being seen and the one on the right says that the last sample is right now.
+-- **The clock is asked for by the app and given by the system** (0.192.60): `tick.every` puts an entry in the queue of the system that **does not arm
+-- the wake of the board** —an app must not sound the clock chip for a sample—, and by default **it does not open a window**: if
+-- the page is not in front, the call is lost and that is all (the owner: *«But only if the app asks to be shown first. By default it does not open
+-- a window.»*). It is asked on open and taken out on close, which is what leaves the queue without the clock of an app that is no longer there
 -- (docs/30, docs/60).
 local tick_id = nil
 
@@ -634,9 +634,9 @@ local function arm_the_tick()
 end
 
 local function axis_left_of(times)
-  -- **El cap de l'esquerra és el que es veu i no una constant** (0.192.50, 0.192.60): with the window cut by the history, what is
-  -- on the left is the oldest sample the block still has, o sigui que el text diu la veritat de cada moment —`-12 s` quan la
-  -- pàgina s'acaba d'obrir, `-30 min` quan la finestra ja és plena— i no una promesa (docs/30).
+  -- **The head on the left is what is seen and not a constant** (0.192.50, 0.192.60): with the window cut by the history, what is
+  -- on the left is the oldest sample the block still has, so the text says the truth of each moment —`-12 s` when the
+  -- page has just opened, `-30 min` when the window is already full— and not a promise (docs/30).
   local span = (#times > 0) and (times[#times] - times[1]) or 0
   if span >= 120 then return string.format('-%d min', span // 60) end
   return string.format('-%d s', span)
@@ -646,8 +646,8 @@ local function tenths(pct10)
   return string.format('%d.%d %%', pct10 // 10, pct10 % 10)
 end
 
--- **Les dues gràfiques, amb el número d'ara a sobre de cada una**: la banda del gràfic diu l'escala de la finestra i el que
--- s'ha mesurat fa un moment és a la llegenda, perquè una línia que puja no diu si puja de 3 o de 60 (docs/30, docs/45).
+-- **The two charts, with the number of now above each one**: the band of the chart says the scale of the window and what
+-- has been measured a moment ago is in the legend, because a line that goes up does not say whether it goes up from 3 or from 60 (docs/30, docs/45).
 local function show_the_samples()
   if load_chart ~= nil then
     load_chart.values = copy_of(load_values)
@@ -655,8 +655,8 @@ local function show_the_samples()
     load_chart.min = 0
     load_chart.max = 1000
     load_chart.span = 0
-    -- **El forat, en les unitats de l'eix** (0.192.50): `gap` compta el mateix que `times`, que aquí són segons; quatre
-    -- mostres perdudes són un forat i la línia s'hi talla (docs/30).
+    -- **The hole, in the units of the axis** (0.192.50): `gap` counts the same as `times`, which here are seconds; four
+    -- lost samples are a hole and the line is cut there (docs/30).
     load_chart.gap = kGapSeconds
     load_chart.left = axis_left_of(load_times)
     load_chart.right = (#load_times > 0) and 'now' or ''
@@ -668,8 +668,8 @@ local function show_the_samples()
     mem_chart.values = copy_of(mem_values)
     mem_chart.times = copy_of(mem_times)
     mem_chart.min = 0
-    -- **L'escala de la gràfica és el que la RAM té, i no el sostre de l'intèrpret** (0.192.92): la corba de la memòria es llegeix
-    -- contra la casa sencera, o sigui que una pujada de deu kilobytes es veu com el que és (docs/75).
+    -- **The scale of the chart is what the RAM has, and not the ceiling of the interpreter** (0.192.92): the curve of the memory is read
+    -- against the whole house, so a rise of ten kilobytes is seen as what it is (docs/75).
     mem_chart.max = (mem_total_kb > 0) and mem_total_kb or 1024
     mem_chart.span = 0
     mem_chart.gap = kGapSeconds
@@ -682,16 +682,16 @@ local function show_the_samples()
   if mem_bar ~= nil then mem_bar:invalidate() end
 end
 
--- ------------------------------------------------------------------ el mapa de la memòria
+-- ------------------------------------------------------------------ the map of the memory
 
--- **El mapa vertical de la RAM** (0.192.92, i un mapa de debò des de la 0.200.68): a column in the corner of the page that is
--- **tota la memòria que aquesta placa té**, amb un píxel que val els mateixos bytes a tot el dibuix. Així el mapa d'una placa i
--- el d'una altra es poden llegir de costat, i la memòria que una té i l'altra no —el banc de darrere del commutador, els bytes
--- del xip que el CPU no direcciona— és **una banda més** i no un forat dins del compte (docs/30, docs/45, docs/75).
+-- **The vertical map of the RAM** (0.192.92, and a real map since 0.200.68): a column in the corner of the page that is
+-- **all the memory this board has**, with a pixel worth the same bytes all over the drawing. Thus the map of one board and
+-- the one of another can be read side by side, and the memory that one has and the other does not —the bank behind the switcher, the bytes
+-- of the chip the CPU does not address— is **one more band** and not a hole inside the count (docs/30, docs/45, docs/75).
 --
--- **De baix a dalt**: la RAM de la casa, la PSRAM que el CPU direcciona i el banc de darrere del commutador. **Dins de cada
--- banda**: negre el que un llibre té escrit, fosc les piles de les tasques, gris el que està pres i ningú no ha escrit, paper el
--- que encara es pot donar, i **ratllat** el forat que el commutador de bancs necessita i que no és de ningú (docs/30, docs/75).
+-- **From the bottom to the top**: the RAM of the house, the PSRAM the CPU addresses and the bank behind the switcher. **Inside each
+-- band**: black what a book has written, dark the stacks of the tasks, grey what is taken and nobody has written, paper what
+-- can still be given, and **hatched** the hole the bank switcher needs and that belongs to nobody (docs/30, docs/75).
 local kMemBarW = 46
 local kMemBarLabel = 20   -- the word above the column, at two steps
 
@@ -701,7 +701,7 @@ local kMapUsed = 9        -- taken and written down by nobody
 local kMapHole = 7        -- memory of the chip that nobody can have
 local kMapEdge = 12       -- where one memory ends and the next one begins
 
--- **Les bandes del mapa, de baix a dalt** (0.200.68): each one says what it holds and how much of it is taken, and the sum of the
+-- **The bands of the map, from the bottom to the top** (0.200.68): each one says what it holds and how much of it is taken, and the sum of the
 -- totals is the whole memory of the board — which is why two boards do not draw the same column, and why the map of a board
 -- without a bank switcher is shorter and not emptier (docs/75).
 function memory_bands(heap)
@@ -722,8 +722,8 @@ function memory_bands(heap)
     local used = (extra > free) and (extra - free) or 0
     local named = heap.extra_booked or 0
     if named > used then named = used end
-    -- **La finestra del commutador és a dalt de tot del que el CPU veu** (0.200.68): les vuit pàgines de 32 KB que el banc
-    -- necessita per mapar-hi són dins d'aquests quatre megabytes i no són de ningú (docs/50, docs/75).
+    -- **The window of the switcher is at the very top of what the CPU sees** (0.200.68): the eight pages of 32 KB the bank
+    -- needs to map into are inside these four megabytes and belong to nobody (docs/50, docs/75).
     local hole = heap.himem_window or 0
     if hole > extra then hole = extra end
     bands[#bands + 1] = { total = extra, used = used, named = named, stacks = 0, hole = hole }
@@ -737,7 +737,7 @@ function memory_bands(heap)
   return bands
 end
 
--- **El total del mapa** (0.200.68): what the column is measured against, which is the memory of *this* board.
+-- **The total of the map** (0.200.68): what the column is measured against, which is the memory of *this* board.
 function map_total(heap)
   local all = 0
   for _, band in ipairs(memory_bands(heap)) do all = all + band.total end
@@ -765,7 +765,7 @@ local function paint_the_memory_bar(canvas)
   canvas:frame(0, top, box.width, column_h, 0)
   local inner_w = box.width - 2
   local inner_h = column_h - 2
-  -- **Una regla per a tot el dibuix**: the same pixel is the same number of bytes in every band, so a band twice as tall is
+  -- **One rule for the whole drawing**: the same pixel is the same number of bytes in every band, so a band twice as tall is
   -- twice as much memory (docs/45).
   local function rows_until(bytes)
     local rows = math.floor(bytes * inner_h / all + 0.5)
@@ -784,8 +784,8 @@ local function paint_the_memory_bar(canvas)
         local r = math.floor(bytes * rows / band.total + 0.5)
         if r < 0 then r = 0 end
         if r > rows then r = rows end
-        -- **Un byte pres és una fila** (0.192.92): arrodonir a zero el que és pres fa una banda buida que diu el contrari del
-        -- número de la fila del costat (docs/30).
+        -- **A byte taken is a row** (0.192.92): rounding to zero what is taken makes an empty band that says the opposite of the
+        -- number of the row beside it (docs/30).
         if r == 0 and bytes > 0 then r = 1 end
         return r
       end
@@ -794,12 +794,12 @@ local function paint_the_memory_bar(canvas)
       local used = of(band.used)
       local hole = of(band.hole)
       local base = bottom - under
-      -- **El que està pres, de baix a dalt**: el que té nom, les piles i la resta; i a sobre, el paper (docs/75).
+      -- **What is taken, from the bottom to the top**: what has a name, the stacks and the rest; and above, the paper (docs/75).
       if named > 0 then canvas:rect(1, base - named + 1, inner_w, named, kMapNamed) end
       if stacks > 0 then canvas:rect(1, base - named - stacks + 1, inner_w, stacks, kMapStack) end
       local unnamed = used - named - stacks
       if unnamed > 0 then canvas:rect(1, base - used + 1, inner_w, unnamed, kMapUsed) end
-      -- **I el forat, ratllat i no pintat**: paper i tinta alternats diuen «això no és de ningú» d'un cop d'ull (docs/30).
+      -- **And the hole, hatched and not painted**: paper and ink alternating say «this belongs to nobody» at a glance (docs/30).
       if hole > 0 then
         local hole_top = base - rows + 1
         for row = 0, hole - 1 do
@@ -808,9 +808,9 @@ local function paint_the_memory_bar(canvas)
           end
         end
       end
-      -- **On s'acaba una memòria i comença la següent** (0.200.68): paper tocant paper és una columna que no diu que la PSRAM
-      -- s'acaba a mig dibuix, o sigui que la frontera es marca amb una línia del to de la quadrícula. És l'única fila del mapa
-      -- que no és memòria, i és el que converteix un requadre en un mapa de tres bandes (docs/30, docs/45).
+      -- **Where one memory ends and the next one begins** (0.200.68): paper touching paper is a column that does not say that the PSRAM
+      -- ends in the middle of the drawing, so the border is marked with a line of the tone of the grid. It is the only row of the map
+      -- that is not memory, and it is what turns a rectangle into a map of three bands (docs/30, docs/45).
       if under + rows < inner_h then
         canvas:rect(1, base - rows + 1, inner_w, 1, kMapEdge)
       end
@@ -818,12 +818,12 @@ local function paint_the_memory_bar(canvas)
   end
 end
 
--- ------------------------------------------------------------------ el dibuix de les barres
+-- ------------------------------------------------------------------ the drawing of the bars
 
-local kBarPitch = 42     -- el pas d'una fila: el nom, la barra i el número
-local kBarThick = 16     -- el gruix de la barra, el de l'antic
-local kBarScale = 3      -- el pas del text de la gràfica
-local kNumberW = 150     -- la columna del número, a la dreta (un `3 min 07 s` a tres passos hi cap)
+local kBarPitch = 42     -- the pitch of a row: the name, the bar and the number
+local kBarThick = 16     -- the thickness of the bar, the one of the old one
+local kBarScale = 3      -- the pitch of the text of the chart
+local kNumberW = 150     -- the column of the number, on the right (a `3 min 07 s` at three steps fits)
 
 local function fit(text, width, scale)
   if ui.text_width(text, scale) <= width then return text end
@@ -832,14 +832,14 @@ local function fit(text, width, scale)
   return cut .. '...'
 end
 
--- **Les barres fosques de l'antic** (l'autor de PaperOS: *«les barres de progres de l'app LOG son massa clares, fes-les mes
--- fosques»*, `OLD/PaperOS/src/apps/log_app.cpp`): la resposta a «què s'emporta el temps» s'ha de veure d'un cop d'ull, i amb
--- el gris clar del tema la que més hi surt i la que menys es veuen igual. Cada fila és un comptador —el nom, una barra contra
--- el que més costa i el total a la dreta— i **els comptadors van ordenats pel que costen** (l'amo: *«les stats ordenades»*).
+-- **The dark bars of the old one** (the author of PaperOS: *«the progress bars of the LOG app are too pale, make them
+-- darker»*, `OLD/PaperOS/src/apps/log_app.cpp`): the answer to «what takes the time» has to be seen at a glance, and with
+-- the pale grey of the theme the one that comes out most and the one that comes out least look the same. Each row is a counter —the name, a bar against
+-- the one that costs most and the total on the right— and **the counters go sorted by what they cost** (the owner: *«the stats in order»*).
 --
--- **I aquesta pàgina no es repinta sola** (docs/45, docs/85): el panell és de tinta i cada passada deixa el fantasma de la que
--- hi havia —l'emulador ho diu igual, `emu_ink.cpp`—, o sigui que el que es llegeix és el que hi havia quan la pestanya es va
--- obrir, i per tenir-ne de nou s'hi torna. L'original feia el mateix amb el seu botó `Refresh`.
+-- **And this page does not repaint itself** (docs/45, docs/85): the panel is ink and every pass leaves the ghost of the one
+-- that was —the emulator says the same, `emu_ink.cpp`—, so what is read is what was there when the tab was
+-- opened, and to have it anew one goes back. The original did the same with its `Refresh` button.
 local function paint_the_bars(canvas)
   local box = canvas:caps()
   local lh = ui.line_height(kBarScale)
@@ -884,8 +884,8 @@ local function paint_the_bars(canvas)
   end
 end
 
--- **Els comptadors, llegits una vegada i ordenats pel que costen**: el que no s'ha cridat mai no és una barra buida, és una
--- fila que no hi és (el `/stats` del prompt les diu totes, amb els zeros).
+-- **The counters, read once and sorted by what they cost**: what has never been called is not an empty bar, it is a
+-- row that is not there (the `/stats` of the prompt says them all, with the zeros).
 local function count_the_cost()
   local meters = meter_table()
   local out = {}
@@ -905,7 +905,7 @@ local function count_the_cost()
   read_at = sys.time_ms() or 0
 end
 
--- **El pastís estirat en una tira** (0.192.36): the four tones in the order of the legend, one next to the other, which is the
+-- **The pie stretched into a strip** (0.192.36): the four tones in the order of the legend, one next to the other, which is the
 -- same shape the original's `timeChart_` drew under its pie — a pie is read slowly, a strip is read at a glance, and the two
 -- say the same number or one of them is wrong (docs/30, docs/45).
 local kStripBar = 26
@@ -926,19 +926,19 @@ local function paint_the_strip(canvas)
   canvas:text(0, kStripBar + 8, 'the same shares, the glass first', 3, 4)
 end
 
--- ------------------------------------------------------------------ la disposició
+-- ------------------------------------------------------------------ the layout
 
--- **La disposició és la de l'antic**: el títol, la tira de vistes i el dibuix; el pastís a l'esquerra amb la llegenda a la
--- seva dreta quan el vidre és més ample que alt, i el pastís a sobre amb la llegenda a sota quan és el Paper —540 × 960—
+-- **The layout is the one of the old one**: the title, the strip of views and the drawing; the pie on the left with the legend to
+-- its right when the glass is wider than tall, and the pie above with the legend below when it is the Paper —540 × 960—
 -- (docs/30, docs/92).
 local function geometry()
   local g = { wide = wid > hei, width = wid - 2 * MARGIN }
   g.top = MARGIN + TITLE_H + SUB_H + GAP + TABS_H + GAP
   g.room = hei - g.top - MARGIN
   g.pie = math.min(PIE_SIDE, math.floor(g.room * 6 / 10))
-  -- **La pestanya Load: dues gràfiques i dues lletres** (0.192.48). Cada gràfica s'emporta el mateix tros del que queda, que és
-  -- el que fa que la càrrega i la memòria es puguin comparar d'un cop d'ull, i la lletra de sobre és la que diu el número d'ara
-  -- perquè una línia que puja no diu si puja de tres o de seixanta (docs/30, docs/45).
+  -- **The Load tab: two charts and two captions** (0.192.48). Each chart takes the same piece of what is left, which is
+  -- what makes the load and the memory comparable at a glance, and the caption above is the one that says the number of now
+  -- because a line that goes up does not say whether it goes up from three or from sixty (docs/30, docs/45).
   g.caption = SUB_H
   g.chart = math.max(96, (g.room - 2 * g.caption - 2 * GAP) // 2)
   return g
@@ -977,17 +977,17 @@ local function layout()
     the_list:resize(body, g.room)
     the_list:place(MARGIN, g.top)
   end
-  -- **La columna, a la cantonada de dalt a la dreta del cos** (0.192.92): it starts where the body does and it ends at the bottom of
-  -- the page, o sigui que el seu alt és el que la pestanya té per dibuixar i cada píxel és el mateix nombre de bytes a les dues
-  -- pestanyes (docs/30, docs/45).
+  -- **The column, in the corner at the top right of the body** (0.192.92): it starts where the body does and it ends at the bottom of
+  -- the page, so its height is what the tab has to draw with and every pixel is the same number of bytes on both
+  -- tabs (docs/30, docs/45).
   if mem_bar ~= nil then
-    -- **Una columna no es redimensiona**: neix amb els seus píxels i una altra mida és tornar-la i fer-ne una altra, que és el que
-    -- fa canviar de pestanya (docs/30, docs/90).
+    -- **A column is not resized**: it is born with its pixels and another size is giving it back and making another one, which is what
+    -- changing tab does (docs/30, docs/90).
     mem_bar:place(MARGIN + g.width - kMemBarW, g.top)
   end
   if pie ~= nil then
-    -- **El pastís a l'esquerra amb la llegenda a la dreta quan el vidre és ample** i el pastís a sobre amb la llegenda a
-    -- sota quan és el Paper (docs/30, docs/92): the same two shapes the original reflowed between.
+    -- **The pie on the left with the legend on the right when the glass is wide** and the pie above with the legend
+    -- below when it is the Paper (docs/30, docs/92): the same two shapes the original reflowed between.
     local px = g.wide and MARGIN or ((g.width - g.pie) // 2 + MARGIN)
     pie:place(px, g.top)
     local legend_y = g.top
@@ -1000,12 +1000,12 @@ local function layout()
   end
 end
 
--- ------------------------------------------------------------------ les quatre fulles
+-- ------------------------------------------------------------------ the four sheets
 
--- **La llegenda és un dibuix i no quatre controls de text** (docs/30, docs/45): each row is the square of its slice's tone, the
--- family's name, a dark bar with its share and the time and the percentage on the right, que és el que l'antic posava al
--- costat del pastís. Així el nom, la barra i el número estan alineats per construcció i no per tres amplades que han de
--- coincidir.
+-- **The legend is a drawing and not four text controls** (docs/30, docs/45): each row is the square of its slice's tone, the
+-- family's name, a dark bar with its share and the time and the percentage on the right, which is what the old one put
+-- beside the pie. Thus the name, the bar and the number are aligned by construction and not by three widths that have to
+-- coincide.
 local kLegendPitch = 58
 
 local function paint_the_legend(canvas)
@@ -1028,8 +1028,8 @@ local function paint_the_legend(canvas)
     local top = (i - 1) * kLegendPitch
     local ty = top + (kLegendPitch - lh) // 2
     local bar_y = top + (kLegendPitch - kBarThick) // 2
-    -- **El to de la porció**: `color`, `+4`, `+8` i `+12`, que és exactament el que camina el pastís, o sigui que la
-    -- quadrícula de la llegenda i el seu tros del cercle no poden discrepar (docs/30, docs/90).
+    -- **The tone of the slice**: `color`, `+4`, `+8` and `+12`, which is exactly what the pie walks, so the
+    -- grid of the legend and its piece of the circle cannot disagree (docs/30, docs/90).
     canvas:rect(0, bar_y, 16, 16, math.min(15, (i - 1) * 4))
     canvas:frame(0, bar_y, 16, 16, 0)
     canvas:text(26, ty, family.name, scale, 0)
@@ -1043,22 +1043,22 @@ local function paint_the_legend(canvas)
     local words = string.format('%s · %d%%', human(sum[i]), math.floor(share_of_total + 0.5))
     canvas:text(box.width - ui.text_width(words, scale), ty, words, scale, 0)
   end
-  -- **El total i el que no hi és**: `kernel.loop` és el torn sencer i `queue.wait` i `lua.own` en són trossos, o sigui que
-  -- sumar-los tots diria el temps dues vegades; el peu ho diu, perquè una roda que no quadra amb la llista és una roda que
-  -- menteix (docs/30, docs/95).
+  -- **The total and what is not there**: `kernel.loop` is the whole turn and `queue.wait` and `lua.own` are pieces of it, so
+  -- adding them all would say the time twice; the foot says so, because a wheel that does not agree with the list is a wheel that
+  -- lies (docs/30, docs/95).
   local foot = string.format('%s, without the turn itself', human(total))
   canvas:text(0, box.height - lh, foot, scale, 4)
 end
 
--- **Una fila de Memory o d'Info és un control de l'app, i per això hi cap una barra** (0.192.67): `ui.list` amb `items` dibuixa
--- el títol, el número i la lletra de sota, i res més; amb **entrades** (`ui.list_entry`) la fila és meva i hi poso el que hi ha
--- d'anar: dues lletres a tres passos i la **barra del sistema** (`ui.progress`) quan la fila té un total amb què comparar-se.
--- `facts` guarda els controls de cada fila per tornar-los a omplir sense tornar-los a fer (docs/30, docs/90).
+-- **A row of Memory or of Info is a control of the app, and that is why a bar fits in it** (0.192.67): `ui.list` with `items` draws
+-- the title, the number and the caption below, and nothing more; with **entries** (`ui.list_entry`) the row is mine and I put in it what has to
+-- go: two captions at three steps and the **bar of the system** (`ui.progress`) when the row has a total to compare itself with.
+-- `facts` keeps the controls of each row to fill them again without making them again (docs/30, docs/90).
 local kFactBar = 16
 
--- **L'alçada d'una fila es compta amb la lletra que hi ha** (0.192.67): tres bandes —el títol i el número, la lletra de sota i la
--- barra— i el pas de la lletra el diu el sistema, no aquesta pàgina. Donar-lo per fet va deixar la barra sota la vora de la fila,
--- on el dibuix la talla (docs/30, docs/90).
+-- **The height of a row is counted with the letter that is in it** (0.192.67): three bands —the title and the number, the caption below and the
+-- bar— and the pitch of the letter is given by the system, not by this page. Taking it for granted left the bar under the edge of the row,
+-- where the drawing cuts it (docs/30, docs/90).
 local function fact_row_height()
   return 4 + 2 * ui.line_height(3) + 4 + kFactBar + 2
 end
@@ -1081,8 +1081,8 @@ local function fill_a_fact(one, controls)
   if controls.bar ~= nil and one.bar ~= nil then controls.bar.value = one.bar end
 end
 
--- **Les files d'una pestanya, fetes una vegada**: el nombre de files no canvia mentre la pestanya és al vidre, o sigui que els
--- controls es fan en entrar-hi i el que es refresca és el seu contingut (docs/30, docs/75).
+-- **The rows of a tab, made once**: the number of rows does not change while the tab is on the glass, so the
+-- controls are made on entering and what is refreshed is their content (docs/30, docs/75).
 local function build_the_facts(width, row_height)
   facts = {}
   local list_of = (shape.tab == kMemoryTab) and memory_rows() or info_rows()
@@ -1111,9 +1111,9 @@ local function build_the_facts(width, row_height)
         controls.subtitle:place(12, 4 + lh + 2)
         entry:add(controls.subtitle)
       end
-      -- **La barra a sota, ampla i del sistema** (l'amo: *«no podem anidar-la?»*): `track` és la pista i `fill` el tros fet, tots
-      -- dos tons del paper d'aquesta casa, i **només hi és a la fila que té un total amb què comparar-se** —una barra buida diria
-      -- un zero que no és cert— (docs/30, docs/90).
+      -- **The bar below, wide and of the system** (the owner: *«can we not nest it?»*): `track` is the track and `fill` the piece made, both
+      -- two tones of the paper of this house, and **it is only in the row that has a total to compare itself with** —an empty bar would say
+      -- a zero that is not true— (docs/30, docs/90).
       if one.bar ~= nil then
         local bar = ui.progress(width - 24, kFactBar)
         if bar ~= nil then
@@ -1133,7 +1133,7 @@ local function build_the_facts(width, row_height)
   end
 end
 
--- **I el que canvia és el número, no la fila**: `refresh` torna a preguntar les files i les aboca als controls que ja hi són.
+-- **And what changes is the number, not the row**: `refresh` asks for the rows again and pours them into the controls that are already there.
 local function refresh_the_facts()
   if the_list == nil or #facts == 0 then return end
   local list_of = (shape.tab == kMemoryTab) and memory_rows() or info_rows()
@@ -1150,16 +1150,16 @@ local function refresh()
     shape.page = the_list.page
     save_state()
   end
-  -- **La pestanya Load es mostra sempre que s'obre i després cada deu segons** (0.192.48): la primera mostra es pren aquí, o
-  -- sigui que una pestanya que s'acaba d'obrir no ensenya una gràfica buida esperant el rellotge.
+  -- **The Load tab is shown always that it opens and then every ten seconds** (0.192.48): the first sample is taken here, so
+  -- a tab that has just opened does not show an empty chart waiting for the clock.
   if load_chart ~= nil then
     take_a_sample()
     show_the_samples()
   end
   if pie ~= nil then
-    -- **El pastís rep el que es veu i no el que es mesura**: el pont talla cada porció a 65535, i els microsegons d'una
-    -- estona de feina passen d'un milió, o sigui que la proporció ha de viatjar petita —dècimes de punt— i dir el mateix
-    -- que la llegenda (docs/30, docs/90).
+    -- **The pie receives what is seen and not what is measured**: the bridge cuts each slice at 65535, and the microseconds of a
+    -- while of work pass a million, so the proportion has to travel small —tenths of a point— and say the same
+    -- as the legend (docs/30, docs/90).
     local sum, total = time_slices()
     local scaled = { 0, 0, 0, 0 }
     for i = 1, #FAMILIES do
@@ -1167,23 +1167,23 @@ local function refresh()
     end
     pie.slices = scaled
   end
-  -- **La columna de la memòria no viu de cap pestanya** (0.200.61): the bar asks the heap of this moment every time it is
-  -- drawn, i el que hi havia dibuixat era el d'abans —la columna d'una pàgina que la persona va deixar, o la d'unes dades
-  -- que han canviat mentres l'app no hi era—. La seva `invalidate()` era dins de `show_the_samples`, o sigui que **només la
-  -- pestanya Load la demanava**: la de Memory es quedava amb el dibuix que la columna tenia, i una pàgina que torna d'un
-  -- estat es repinta sencera i la columna no ho sabia (docs/30, docs/90).
+  -- **The column of the memory does not live of any tab** (0.200.61): the bar asks the heap of this moment every time it is
+  -- drawn, and what was drawn was the one from before —the column of a page the person left, or the one of some data
+  -- that have changed while the app was not there—. Its `invalidate()` was inside `show_the_samples`, so **only the
+  -- Load tab asked for it**: the one of Memory kept the drawing the column had, and a page that comes back from a
+  -- state repaints itself whole and the column did not know (docs/30, docs/90).
   if mem_bar ~= nil then mem_bar:invalidate() end
 end
 
 local function set_the_body(wide)
   if title ~= nil then title.scale = wide and 5 or 4 end
-  -- **La tira de pestanyes no es toca** (l'amo: *«A tot l'app Stats, excepte les pestanyes»*).
+  -- **The strip of tabs is not touched** (the owner: *«In the whole Stats app, except the tabs»*).
   if tabs ~= nil then tabs.scale = wide and 3 or 2 end
   if the_list ~= nil then
     the_list.row_height = fact_row_height()
     the_list.scale = 3
-    -- **El valor de la dreta és el número que es busca**: vuit és un gris que sobre aquest paper no es llegeix, i el que ha de
-    -- dir-se es diu amb tinta (docs/30, docs/92).
+    -- **The value on the right is the number that is looked for**: eight is a grey that is not read on this paper, and what has to
+    -- be said is said in ink (docs/30, docs/92).
     the_list.text = 0
     the_list.dim = 4
   end
@@ -1222,11 +1222,11 @@ local function build_the_view()
     end
     if subtitle ~= nil then subtitle.text = 'where the time went' end
   elseif shape.tab == kLoadTab then
-    -- **Les dues gràfiques de la pestanya nova** (0.192.48): la càrrega a sobre i la memòria a sota, amb el seu número a sobre
-    -- de cada una. El `decimals = 1` de la càrrega és el que fa que mitja dècima de punt es vegi (`3.4 %`) en un gràfic d'un
-    -- centenar de línies; la memòria va en KB sencers perquè un byte no és una cosa que una persona llegeixi (docs/30, docs/90).
-    -- **I la columna de la memòria a la dreta** (0.192.92): the two charts give up the width of the column, perquè la barra és el
-    -- que es llegeix d'un cop d'ull i el que les gràfiques diuen és el mateix número amb més detall (docs/45).
+    -- **The two charts of the new tab** (0.192.48): the load above and the memory below, with its number above
+    -- each one. The `decimals = 1` of the load is what makes half a tenth of a point visible (`3.4 %`) in a chart of a
+    -- hundred lines; the memory goes in whole KB because a byte is not a thing a person reads (docs/30, docs/90).
+    -- **And the column of the memory on the right** (0.192.92): the two charts give up the width of the column, because the bar is what
+    -- is read at a glance and what the charts say is the same number with more detail (docs/45).
     local body = g.width - kMemBarW - GAP
     load_caption = keep(ui.label(body, g.caption))
     if load_caption ~= nil then
@@ -1264,8 +1264,8 @@ local function build_the_view()
     if mem_bar ~= nil then mem_bar.on_draw = function(self) paint_the_memory_bar(self) end end
     if subtitle ~= nil then subtitle.text = 'every 10 s, half an hour' end
   else
-    -- **I la columna de la memòria, que aquí és on es mira** (0.192.92): the list of the Memory tab loses the width of the bar, i el
-    -- dibuix és el mateix que el de la pestanya Load perquè el número i la barra no poden dir dues coses (docs/30, docs/45).
+    -- **And the column of the memory, which is where it is looked at here** (0.192.92): the list of the Memory tab loses the width of the bar, and the
+    -- drawing is the same as the one of the Load tab because the number and the bar cannot say two things (docs/30, docs/45).
     local body = (shape.tab == kMemoryTab) and (g.width - kMemBarW - GAP) or g.width
     the_list = keep(ui.list(body, g.room))
     if the_list ~= nil then
@@ -1309,8 +1309,8 @@ local function build()
   end
 end
 
--- **La pestanya que es tria és una vista nova**: el que hi havia es torna, el nou es fa amb la mida que té el vidre ara i es
--- col·loca, i el cercle es queda a la tira de pestanyes per poder-ne canviar una altra amb el dial (docs/30, docs/90).
+-- **The tab that is chosen is a new view**: what was there is given back, the new one is made with the size the glass has now and is
+-- placed, and the ring stays on the strip of tabs so another one can be changed with the dial (docs/30, docs/90).
 show_tab = function(index)
   if index == nil or index < 1 or index > #TABS then return end
   if index ~= shape.tab then
@@ -1330,22 +1330,22 @@ show_tab = function(index)
   ui.present()
 end
 
--- ------------------------------------------------------------------ l'app
+-- ------------------------------------------------------------------ the app
 
--- **Una finestra no és una pàgina** (0.192.70): `console.is_foreground()` és fals quan el sistema ha obert l'app en una finestra
--- per donar-li una crida —el tick— sense posar-la al vidre. En aquest cas el que es fa és el que la crida necessita: carregar la
--- forma i la història, deixar els ganxos definits i prou. Res de construir la pàgina, res de pintar i cap bucle: la finestra dura
--- una crida i es tanca (docs/30, docs/60).
+-- **A window is not a page** (0.192.70): `console.is_foreground()` is false when the system has opened the app in a window
+-- to give it a call —the tick— without putting it on the glass. In that case what is done is what the call needs: loading the
+-- shape and the history, leaving the hooks defined and that is all. Nothing of building the page, nothing of painting and no loop: the window lasts
+-- one call and closes (docs/30, docs/60).
 local in_a_window = not console.is_foreground()
 
 load_state()
--- **La finestra que hi havia es torna a trobar abans de pintar-la** (0.192.60): the block of the session is the history, i el que
--- `refresh` pinta és el que ja hi era més la mostra d'ara, no una gràfica buida que s'omple a poc a poc (docs/30, docs/75).
+-- **The window that was there is found again before painting it** (0.192.60): the block of the session is the history, and what
+-- `refresh` paints is what was already there plus the sample of now, not an empty chart that fills little by little (docs/30, docs/75).
 load_the_history()
 
--- **La pàgina es renta sempre que un control se'n va** (0.192.36): el forat que deixa un canvas alliberat no és el paper de la
--- pàgina —surt un gris de targeta—, i el que el tapa és el `ui.clear` de l'app, que és el que fa el `show_tab` i el que fan
--- aquestes dues portes (docs/30, docs/90).
+-- **The page is washed every time a control goes away** (0.192.36): the hole a released canvas leaves is not the paper of the
+-- page —a grey of card comes out—, and what covers it is the `ui.clear` of the app, which is what `show_tab` does and what these
+-- two doors do (docs/30, docs/90).
 function on_resume()
   give_back_the_view()
   ui.clear(15)
@@ -1355,8 +1355,8 @@ function on_resume()
   ui.present()
 end
 
--- **El vidre ha canviat de mida**: un canvas neix amb una mida i no se li'n pot donar una altra, o sigui que la vista es
--- torna a fer (docs/30, docs/90).
+-- **The glass has changed size**: a canvas is born with a size and cannot be given another, so the view is
+-- made again (docs/30, docs/90).
 function on_resize(w, h)
   wid, hei = w, h
   give_back_the_view()
@@ -1371,25 +1371,25 @@ function on_pause() save_state() end
 function on_save() save_state() end
 function on_close()
   save_state()
-  -- **El rellotge no marxa amb la pàgina** (0.192.69, l'amo: *«la crida "tick" desapareix quan l'app es tanca?… si es així de que
-  -- serveix?… La idea del tick es que continui durant tota la sessió fins reiniciar o apagar»*): the tick is the app's for the
-  -- whole session —asking again with the same configuration gives the same id back, o sigui que la cadència no es reinicia mai
-  -- quan la pàgina torna— i el que no fa mentre la pàgina no hi és és apartar la pàgina de la persona per prendre una mostra. El
-  -- forat que deixa es veu a la corba, que és el que va passar (docs/30, docs/60).
+  -- **The clock does not go away with the page** (0.192.69, the owner: *«the "tick" call disappears when the app closes?… if so what
+  -- is it for?… The idea of the tick is that it goes on during the whole session until restarting or shutting down»*): the tick is the app's for the
+  -- whole session —asking again with the same configuration gives the same id back, so the cadence never restarts
+  -- when the page comes back— and what it does not do while the page is not there is to move the page of the person away to take a sample. The
+  -- hole it leaves is seen in the curve, which is what happened (docs/30, docs/60).
 end
 
--- **La crida del sistema, cada minut mentre la placa és desperta** (0.192.60): it does what the loop does —one sample—, i amb la
--- pestanya Load al vidre **no cal que faci res**: el bucle ja en pren una cada deu segons, i el tick només existeix per a quan la
--- pàgina mira una altra pestanya (docs/30, docs/85). **I la resposta es diu** (0.192.65): `false` vol dir «no hi havia res a
--- fer amb aquesta», i el registre ho escriu (`#4 for stats: the app had nothing to add`), que és l'única manera de saber des de
--- fora què ha fet l'app amb la crida.
+-- **The call of the system, every minute while the board is awake** (0.192.60): it does what the loop does —one sample—, and with the
+-- Load tab on the glass **it does not need to do anything**: the loop already takes one every ten seconds, and the tick only exists for when the
+-- page looks at another tab (docs/30, docs/85). **And the answer is said** (0.192.65): `false` means «there was nothing to
+-- do with this one», and the log writes it (`#4 for stats: the app had nothing to add`), which is the only way to know from
+-- outside what the app has done with the call.
 function on_tick(payload, meta)
   if load_chart ~= nil then return false end
   return take_a_sample()
 end
 
--- **I la finestra acaba aquí**: els ganxos ja hi són, el sistema crida `on_tick` just després del chunk i el que la crida ha
--- escrit al bloc baixa al disc quan la finestra es tanca (docs/30, docs/60, docs/75).
+-- **And the window ends here**: the hooks are already there, the system calls `on_tick` right after the chunk and what the call has
+-- written to the block goes down to the disk when the window closes (docs/30, docs/60, docs/75).
 if in_a_window then return end
 
 build()
@@ -1400,11 +1400,11 @@ arm_the_tick()
 ui.focus(tabs)
 ui.present()
 
--- **El que aquest bucle ha de fer és deixar girar el nucli** (docs/30): un `present` sense res de nou no pinta ni un píxel, i
--- aquesta pàgina no canvia sola —el que ha canviat es llegeix tornant a la pestanya—. **L'excepció és la pestanya Load**
--- (0.192.48, l'amo: *«refresc de les gráfiques temporitzat mentre la vista estigui activa, cada 10 segons»*): mentre és al vidre
--- es pregunta la càrrega i la memòria cada deu segons i es pinta el que ha canviat, amb `gl16`, que és la passada que no fa
--- parpellejar el panell (docs/30, docs/50, docs/85).
+-- **What this loop has to do is let the kernel turn** (docs/30): a `present` with nothing new does not paint a pixel, and
+-- this page does not change by itself —what has changed is read by coming back to the tab—. **The exception is the Load tab**
+-- (0.192.48, the owner: *«refresh of the charts timed while the view is active, every 10 seconds»*): while it is on the glass
+-- the load and the memory are asked every ten seconds and what has changed is painted, with `gl16`, which is the pass that does not make
+-- the panel blink (docs/30, docs/50, docs/85).
 while true do
   ui.present()
   if load_chart ~= nil then

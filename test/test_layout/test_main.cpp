@@ -96,9 +96,9 @@ const char* text_of(const Block& block, int32_t index) { return block.words + bl
 // Lays one page out of the chapter, from the first byte.
 void lay_out(const char* chapter, int32_t width, int32_t height, Block& block,
              const epub::Style& style = step_one(), const epub::Pictures* pictures = nullptr,
-             int32_t from = 0) {
+             int32_t from = 0, const epub::Css* css = nullptr) {
   epub::Tokens tokens(chapter, static_cast<int32_t>(strlen(chapter)), from);
-  const bool composed = epub::layout(tokens, width, height, style, metrics(), pictures, block.sheet,
+  const bool composed = epub::layout(tokens, width, height, style, metrics(), pictures, css, block.sheet,
                                      block.result);
   if (!composed) {
     TEST_FAIL_MESSAGE("the page could not be composed");
@@ -266,7 +266,7 @@ static void test_a_picture_that_does_not_fit_opens_the_next_page() {
   TEST_ASSERT_FALSE(block.result.has_picture);
 }
 
-// **Una pàgina que comença al mig d'un paràgraf baixa de línia com qualsevol altra** (0.200.17): the tokenizer of a
+// **A page that begins in the middle of a paragraph goes down a line like any other** (0.200.17): the tokenizer of a
 // page is made at the byte the page starts at, and the `<p>` that opened the words is behind it —so the page has no
 // block to say its face and its step—. The page begins as the body of the book: a step of zero is every line drawn on
 // the first one and a box that never fills, which is the page of a book from the second page of a chapter on.
@@ -296,7 +296,7 @@ static void test_a_page_that_starts_inside_a_paragraph_keeps_its_line() {
   TEST_ASSERT_TRUE(second.result.ended);
 }
 
-// **Una regla que no hi cap obre la pàgina següent** (0.200.17): a page ends at the byte of the `<hr>` and not at the
+// **A rule that does not fit opens the next page** (0.200.17): a page ends at the byte of the `<hr>` and not at the
 // byte after its tag, or the rule of a page that ended exactly there is never painted again —it was lost from the book—.
 static void test_a_rule_that_does_not_fit_opens_the_next_page() {
   const char* chapter = "aa bb cc dd<hr>ee";
@@ -355,7 +355,7 @@ static void test_a_pool_that_is_full_ends_the_page_at_a_word() {
 
   const char* chapter = "<p>aaa bbb</p>";
   epub::Tokens tokens(chapter, static_cast<int32_t>(strlen(chapter)));
-  TEST_ASSERT_TRUE(epub::layout(tokens, 200, 200, step_one(), metrics(), nullptr, block.sheet,
+  TEST_ASSERT_TRUE(epub::layout(tokens, 200, 200, step_one(), metrics(), nullptr, nullptr, block.sheet,
                                 block.result));
 
   TEST_ASSERT_EQUAL_INT16(1, block.result.count);
@@ -365,16 +365,135 @@ static void test_a_pool_that_is_full_ends_the_page_at_a_word() {
 
 // **A sheet that cannot hold a page says so**, and so does a box of nothing: the caller has nothing to show and
 // must not paint (docs/46, A3).
+// **The indent and the air of a paragraph are given by the book** (1.1.82, docs/46 C23): a book writes `p.para { text-indent: 1em;
+// margin-top: 0.5em }` in the `<style>` of the top of the chapter, and a reader that does not read it shows all the paragraphs the same.
+// What this case looks at is that the stylesheet reaches the page: the first word of the block comes out shifted, and the block pays
+// the air the rule asks for and not what the page knew from always.
+static void test_the_indent_and_the_air_of_a_paragraph_come_from_the_book(void) {
+  epub::Rule rules[4];
+  const char* chapter = "<p>one</p><p class=\"para\">two</p>";
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(0, epub::read_css(chapter, static_cast<int32_t>(strlen(chapter)), rules, 4),
+                                  "a chapter with no <style> has no rules");
+
+  static const char* styled =
+      "<style>p.para { text-indent: 1em; margin-top: 1em } p { margin-bottom: 0 }</style>"
+      "<p>one</p><p class=\"para\">two</p>";
+  epub::Rule table[4];
+  const uint8_t count = epub::read_css(styled, static_cast<int32_t>(strlen(styled)), table, 4);
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(2, count, "the two rules of the book that this page can honour");
+  // **The selector keeps the class** and the rule says what it has to say.
+  TEST_ASSERT_EQUAL_STRING("p.para", table[0].selector);
+  TEST_ASSERT_EQUAL_UINT8(1, table[0].indent.unit);
+  TEST_ASSERT_EQUAL_INT16(100, table[0].indent.value);
+
+  Block block;
+  epub::Css here;
+  here.rules = table;
+  here.cap = 4;
+  here.count = count;
+  lay_out(styled, 200, 200, block, step_one(), nullptr, 0, &here);
+  TEST_ASSERT_EQUAL_INT16(2, block.result.count);
+  const int32_t line = metrics().line_height(nullptr, epub::kFaceBody, 1);
+  // **The first word of the first paragraph begins at the edge**, because its rule does not say indent.
+  TEST_ASSERT_EQUAL_INT16(0, block.items[0].x);
+  // **And the one of the second, at one line of body**, which is what an `em` is worth in this system.
+  TEST_ASSERT_EQUAL_INT16(line, block.items[1].x);
+  // **And the second block begins two lines down**: one for the line the first one takes and another for the air its
+  // rule asks for on top.
+  TEST_ASSERT_EQUAL_INT16(2 * line, block.items[1].y);
+}
+
+// **A measure in millimetres is a measure of the screen** (1.1.82, found in the emulator): a book writes `text-indent: 6mm` and the
+// reader drew six pixels of it, because `read_a_length` took any letter of the five units for a pixel and six
+// millimetres of indent could not be seen anywhere. What this case looks at is that the number of the unit reaches the page as
+// hundredths of a millimetre and that the paginator turns it back into pixels with the screen of 9.2 px/mm (docs/46, C23, docs/93 §2).
+static void test_a_length_in_millimetres_is_a_length_of_the_glass(void) {
+  static const char* styled = "<style>p { text-indent: 6mm }</style><p>one</p>";
+  epub::Rule table[2];
+  const uint8_t count = epub::read_css(styled, static_cast<int32_t>(strlen(styled)), table, 2);
+  TEST_ASSERT_EQUAL_UINT8(1, count);
+  TEST_ASSERT_EQUAL_UINT8(3, table[0].indent.unit);
+  TEST_ASSERT_EQUAL_INT16(600, table[0].indent.value);
+
+  Block block;
+  epub::Css here;
+  here.rules = table;
+  here.cap = 2;
+  here.count = count;
+  lay_out(styled, 200, 200, block, step_one(), nullptr, 0, &here);
+  TEST_ASSERT_EQUAL_INT16(1, block.result.count);
+  // **Six millimetres are fifty-five pixels**, which is what makes an indent be seen.
+  TEST_ASSERT_EQUAL_INT16(55, block.items[0].x);
+
+  // **And a pixel is a pixel**: `9px` cannot be nine hundred pixels of indent, which is what it was when the unit was confused.
+  static const char* pixels = "<style>p { text-indent: 9px }</style><p>one</p>";
+  TEST_ASSERT_EQUAL_UINT8(1, epub::read_css(pixels, static_cast<int32_t>(strlen(pixels)), table, 2));
+  TEST_ASSERT_EQUAL_UINT8(2, table[0].indent.unit);
+  TEST_ASSERT_EQUAL_INT16(900, table[0].indent.value);
+  here.count = 1;
+  lay_out(pixels, 200, 200, block, step_one(), nullptr, 0, &here);
+  TEST_ASSERT_EQUAL_INT16(1, block.result.count);
+  TEST_ASSERT_EQUAL_INT16(9, block.items[0].x);
+}
+
+// **A full line is justified with the two margins** (1.1.82, docs/46 C23): `text-align: justify` is the air that is left over
+// spread across the gaps **between** the words, and what is not touched there is the line that closes the block, because what it has over
+// is a space and not a measure. The face of the case makes six pixels per letter and six per space, so the arithmetic can be done
+// with a pencil: six words of four letters make 174 pixels in a box of 200, and what is left —26— are five pixels for
+// each of the five gaps.
+static void test_a_full_line_is_justified_and_the_last_one_is_not(void) {
+  static const char* styled = "<style>p { text-align: justify }</style>"
+                              "<p>aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj</p>";
+  epub::Rule table[2];
+  const uint8_t count = epub::read_css(styled, static_cast<int32_t>(strlen(styled)), table, 2);
+  TEST_ASSERT_EQUAL_UINT8(1, count);
+  TEST_ASSERT_EQUAL_UINT8(4, table[0].align);
+
+  epub::Css here;
+  here.rules = table;
+  here.cap = 2;
+  here.count = count;
+  Block block;
+  lay_out(styled, 200, 200, block, step_one(), nullptr, 0, &here);
+  TEST_ASSERT_EQUAL_INT16(10, block.result.count);
+
+  // **The first line reaches the right edge**: the first word stays where it was, the five gaps between the six words
+  // share the 26 pixels that were left, and the last word ends exactly at the edge (the whole division shares out what
+  // is over, and what is over here is less than a pixel per gap).
+  TEST_ASSERT_EQUAL_INT16(0, block.items[0].x);
+  TEST_ASSERT_EQUAL_INT16(35, block.items[1].x);
+  TEST_ASSERT_EQUAL_INT16(176, block.items[5].x);
+  TEST_ASSERT_EQUAL_INT16(200, block.items[5].x + block.items[5].w);
+
+  // **And the last one does not stretch**: the four words of the last line are where the face put them.
+  TEST_ASSERT_EQUAL_INT16(0, block.items[6].x);
+  TEST_ASSERT_EQUAL_INT16(30, block.items[7].x);
+  TEST_ASSERT_EQUAL_INT16(90, block.items[9].x);
+}
+
+// **A word inside a door carries the destination** (1.1.82, docs/46 C22): `<a href="#n1">word</a>` has to leave the href on the
+// word it wraps, so the finger that falls on the text can ask where it goes before deciding whether it jumps.
+static void test_a_word_inside_a_link_carries_the_door(void) {
+  Block block;
+  lay_out("<p>see <a href=\"#n1\">this</a> now</p>", 400, 200, block);
+  TEST_ASSERT_EQUAL_INT16(3, block.result.count);
+  // The word `see` is outside the door and the one after it is inside it.
+  TEST_ASSERT_EQUAL_INT16(-1, block.items[0].link);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT16(0, block.items[1].link);
+  TEST_ASSERT_EQUAL_STRING("#n1", block.words + block.items[1].link);
+  TEST_ASSERT_EQUAL_INT16(-1, block.items[2].link);
+}
+
 static void test_a_sheet_with_no_room_is_refused() {
   Block block;
   block.sheet.items_cap = 0;
 
   epub::Tokens tokens("<p>a</p>", 8);
-  TEST_ASSERT_FALSE(epub::layout(tokens, 200, 200, step_one(), metrics(), nullptr, block.sheet,
+  TEST_ASSERT_FALSE(epub::layout(tokens, 200, 200, step_one(), metrics(), nullptr, nullptr, block.sheet,
                                  block.result));
 
   epub::Tokens small("<p>a</p>", 8);
-  TEST_ASSERT_FALSE(epub::layout(small, 15, 200, step_one(), metrics(), nullptr, block.sheet,
+  TEST_ASSERT_FALSE(epub::layout(small, 15, 200, step_one(), metrics(), nullptr, nullptr, block.sheet,
                                  block.result));
 }
 
@@ -396,5 +515,9 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_word_wider_than_the_box_is_placed_anyway);
   RUN_TEST(test_a_pool_that_is_full_ends_the_page_at_a_word);
   RUN_TEST(test_a_sheet_with_no_room_is_refused);
+  RUN_TEST(test_the_indent_and_the_air_of_a_paragraph_come_from_the_book);
+  RUN_TEST(test_a_length_in_millimetres_is_a_length_of_the_glass);
+  RUN_TEST(test_a_full_line_is_justified_and_the_last_one_is_not);
+  RUN_TEST(test_a_word_inside_a_link_carries_the_door);
   return UNITY_END();
 }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Captures de cada app al vidre de debò i al disc de la placa.
+"""Screenshots of every app on the real screen and on the disk of the board.
 
-Usa `run <app> &` (la consola queda al shell i l'app al vidre) i `!!exit` per tancar-la, i
-obre el port amb `os.open` i termios perquè cap línia de mòdem es mogui i la placa no es
+It uses `run <app> &` (the console stays in the shell and the app on the screen) and `!!exit` to close it, and it
+opens the port with `os.open` and termios so that no modem line moves and the board does not
 reiniciï.
 
   python3 tools/shots.py --port /dev/ttyACM1
@@ -18,11 +18,11 @@ import time
 PORT = "/dev/ttyACM1"
 OUT = "/sd/shots"
 
-# **Les vistes de cada app**: (app, [(etiqueta, argument)]). Una app que no pren cap argument només en té una, i les que en
-# prenen es tornen a arrencar amb el camí que obre una altra pàgina (docs/30, docs/40).
+# **The views of every app**: (app, [(label, argument)]). An app that takes no argument has only one, and the ones that
+# take one are started again with the path that opens another page (docs/30, docs/40).
 VIEWS = [
-    # **Les pàgines que una arrencada pot obrir** (docs/30, docs/40): una app sense arguments en té una, i les que en prenen es
-    # tornen a arrencar amb el camí que obre una altra vista. Les que es mengen la placa o les dades —`wipe` esborra la flash i
+    # **The pages that one start can open** (docs/30, docs/40): an app with no arguments has one, and the ones that take them are
+    # started again with the path that opens another view. The ones that eat the board or the data —`wipe` erases the flash and
     # `device_lock` tapa el vidre— no es demanen.
     ("home_eink", [("1", "")]),
     ("about", [("1", "")]),

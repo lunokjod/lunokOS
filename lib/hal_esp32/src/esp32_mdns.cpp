@@ -1,5 +1,5 @@
-// **L'anunci d'aquesta placa** (1.1.0): el component mDNS d'Espressif darrere de la porta del HAL, perquè el nucli demani el
-// mateix a la placa i a l'emulador (docs/47, docs/50).
+// **The announcement of this board** (1.1.0): the mDNS component of Espressif behind the door of the HAL, so that the kernel asks the
+// same of the board and of the emulator (docs/47, docs/50).
 #include "esp32/web.h"
 
 #if defined(LUNOK_MDNS) && LUNOK_MDNS && defined(__has_include)
@@ -18,10 +18,10 @@ class Esp32Mdns : public IMdns {
  public:
   bool mdns_present() const override { return true; }
 
-  // **La pila encesa i el nom posat, sense cap servei**: és el que comparteixen l'anunci i la pregunta (1.1.10).
+  // **The stack on and the name in place, with no service**: it is what the announcement and the question share (1.1.10).
   bool bring_it_up(const char* host) {
-    // **El nom va en minúscules a l'mDNS** (docs/47): el `.local` no distingeix majúscules, i el que s'anuncia és el nom de la
-    // placa tal com és; el que es compara en minúscules és el que viatja.
+    // **The name goes in lower case to the mDNS** (docs/47): the `.local` does not distinguish capitals, and what is announced is the name of the
+    // board as it is; what is compared in lower case is what travels.
     char lower[48];
     size_t at = 0;
     for (; host[at] != '\0' && at + 1 < sizeof lower; ++at) {
@@ -74,8 +74,8 @@ class Esp32Mdns : public IMdns {
       txt[i].key = keys[i];
       txt[i].value = values[i];
     }
-    // **La clau no s'anuncia mai** (docs/47), i el nucli ho refusa abans; aquí es torna a mirar perquè aquesta porta és pública
-    // per al sistema i una clau anunciada és una clau que ja no protegeix res.
+    // **The key is never announced** (docs/47), and the kernel refuses it before; here it is looked at again because this door is public
+    // for the system and an announced key is a key that no longer protects anything.
     for (uint32_t i = 0; i < count; ++i) {
       if (keys[i] != nullptr && strcmp(keys[i], "key") == 0) return false;
     }
@@ -88,16 +88,16 @@ class Esp32Mdns : public IMdns {
     return true;
   }
 
-  // **Preguntar qui hi ha** (1.1.0): la pregunta que farà l'app que catalogui. El resultat es guarda en una taula fixa perquè
-  // una resposta d'mDNS no ha de fer créixer el heap d'una pàgina (docs/47, docs/75).
+  // **Asking who is there** (1.1.0): the question the app that makes a catalogue will ask. The result is kept in a fixed table so that
+  // an answer of mDNS does not make the heap of a page grow (docs/47, docs/75).
   bool mdns_find(const char* type, const char* proto, uint32_t timeout_ms, int32_t& count) override {
     count = 0;
     found_count_ = 0;
     if (type == nullptr || proto == nullptr) return false;
-    // **Preguntar no és anunciar-se** (1.1.10, i és el que va fer que l'app `cameras` no trobés res al T5S3): una placa que
-    // només vol veure quines càmeres hi ha no ha d'anunciar cap servei, però **la pila de l'mDNS ha d'estar encesa** o
-    // `mdns_query_ptr` no pot ni enviar la pregunta. Es puja aquí, amb el nom d'aquesta placa i cap servei a dins: el que
-    // s'anuncia ho decideix `mdns.service` i no aquesta crida (docs/30, docs/47).
+    // **Asking is not announcing yourself** (1.1.10, and it is what made the `cameras` app find nothing on the T5S3): a board that
+    // only wants to see which cameras there are must not announce any service, but **the stack of the mDNS has to be on** or
+    // `mdns_query_ptr` cannot even send the question. It is brought up here, with the name of this board and no service inside: what
+    // is announced is decided by `mdns.service` and not by this call (docs/30, docs/47).
     if (!started_) {
       char name[32] = {0};
       board_name(name, sizeof name);
@@ -112,10 +112,10 @@ class Esp32Mdns : public IMdns {
     for (mdns_result_t* one = results; one != nullptr && found_count_ < kMdnsFindMax; one = one->next) {
       MdnsFound& out = found_[found_count_];
       snprintf(out.name, sizeof out.name, "%s", (one->instance_name != nullptr) ? one->instance_name : "");
-      // **El nom del host amb el `.local` que el resoledor necessita** (1.2.2, i és el que va fer fallar la primera foto de debò):
-      // l'mDNS dona el nom de la placa a seques —`lunokos-5346`—, i `getaddrinfo` amb això no troba res, perquè el resoledor
-      // d'aquest sistema només mira els noms `.local` (el de l'mDNS) i els que el DNS de debò coneix. El que es dona cap amunt és
-      // el nom **sencer**, que és el que una URL necessita; una adreça ja porta punts i no es toca (docs/30, docs/47).
+      // **The name of the host with the `.local` the resolver needs** (1.2.2, and it is what made the first real photo fail):
+      // the mDNS gives the name of the board plain —`lunokos-5346`—, and `getaddrinfo` with that finds nothing, because the resolver
+      // of this system only looks at `.local` names (the ones of the mDNS) and the ones the real DNS knows. What is given upwards is
+      // the **whole** name, which is what a URL needs; an address already carries dots and is not touched (docs/30, docs/47).
       const char* found = (one->hostname != nullptr) ? one->hostname : "";
       if (found[0] != '\0' && strchr(found, '.') == nullptr) {
         snprintf(out.host, sizeof out.host, "%s.local", found);
@@ -123,7 +123,7 @@ class Esp32Mdns : public IMdns {
         snprintf(out.host, sizeof out.host, "%s", found);
       }
       out.port = one->port;
-      // La primera adreça IPv4 que vingui amb el resultat; un IPv6 no cap en una URL com les d'aquest sistema.
+      // The first IPv4 address that comes with the result; an IPv6 does not fit in a URL like the ones of this system.
       out.address[0] = '\0';
       for (mdns_ip_addr_t* node = one->addr; node != nullptr; node = node->next) {
         if (node->addr.type != ESP_IPADDR_TYPE_V4) continue;

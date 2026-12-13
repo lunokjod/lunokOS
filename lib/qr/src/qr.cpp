@@ -80,25 +80,25 @@ const uint32_t kMaxModules = kMaxSide * kMaxSide;
 // Function modules (finders, timing, alignment, format and version blocks) are
 // not data and are never masked. A bitmap of the whole symbol holds that.
 //
-// **Els tres blocs de treball es demanen per a la crida i es tornen en sortir** (0.190.202, l'amo: *«busca coses allotjades
-// estàticament i fes-les dinàmiques, passa a psram tot el que puguis»*): quinze-cents bytes de mapa i dos de mil dos-cents de
-// codewords eren una taula fixa de la `.bss` de qualsevol placa que enllaci aquesta llibreria, per a una funció que moltes no
-// criden mai. El que es queda és el que és una taula i no un bloc de treball: els dos logaritmes del cos de Galois, que es
-// calculen una vegada i són dos-cents cinquanta-sis bytes cada un.
+// **The three work blocks are asked for at the call and given back on the way out** (0.190.202, the owner: *«look for things allocated
+// statically and make them dynamic, move everything you can to psram»*): fifteen hundred bytes of map and two of a thousand two hundred of
+// codewords were a fixed table of the `.bss` of any board that links this library, for a function that many never
+// call. What stays is what is a table and not a work block: the two logarithms of the Galois body, which are
+// computed once and are two hundred and fifty-six bytes each.
 struct Work {
   uint8_t fn[(kMaxModules + 7) / 8];
   uint8_t data[1200];
   uint8_t cw[1200];
 };
 
-// **El bloc de treball d'aquesta crida, i res més**: el codificador no és reentrant ni ho ha estat mai (les taules del cos de
-// Galois també són del fitxer), però el que sí que canvia és que el bloc es demana en entrar a `encode` i es torna en sortir, per
-// qualsevol camí —una variant d'aquesta feina que s'oblidés un `return` seria una fuita de tres kilobytes i mitjà per codi dibuixat.
+// **The work block of this call, and nothing else**: the encoder is not reentrant nor has it ever been (the tables of the Galois
+// body are also the file's), but what does change is that the block is asked for on entering `encode` and given back on the way out, by
+// any path —a variant of this job that forgot a `return` would be a leak of three and a half kilobytes per drawn code.
 Work* g_work = nullptr;
 
-// **I el bloc es presta, no es parteix**: qui en demana un mentre un altre el té —`data_modules` calcula sobre el mapa de mòduls
-// de funció i ho pot fer mentre `encode` treballa— rep el que ja hi és i no en demana un segon. El que l'ha demanat és qui el
-// torna, i el destructor ho sap pel seu `mine`.
+// **And the block is lent, not split**: whoever asks for one while somebody else has it —`data_modules` computes over the map of
+// function modules and can do it while `encode` works— receives the one that is already there and does not ask for a second. Whoever has asked for it is who
+// gives it back, and the destructor knows it by its `mine`.
 struct Scratch {
   Work* work;
   bool mine;
@@ -389,8 +389,8 @@ void mark_patterns(uint32_t version) {
 }
 
 uint32_t count_function_modules(uint32_t version) {
-  // **Aquesta és l'única porta que dibuixa sense `encode`** —`data_modules` la fa servir per dir quants mòduls porten dades—, o
-  // sigui que aquí també s'ha de demanar el bloc (0.190.202).
+  // **This is the only door that draws without `encode`** —`data_modules` uses it to say how many modules carry data—, so
+  // here too the block has to be asked for (0.190.202).
   Scratch scratch;
   if (scratch.work == nullptr) return 0;
   mark_patterns(version);
@@ -631,8 +631,8 @@ bool encode(const char* text, Level level, Mode mode, uint8_t* out, uint32_t out
   const uint32_t side = 17 + 4 * version;
   if (out_cap < side * side) return false;
 
-  // **Els tres kilobytes i mig de treball, prestats i tornats**: `Scratch` és l'amo i el seu destructor els dona, o sigui que
-  // cap camí de sortida d'aquesta funció no se'ls pot deixar.
+  // **The three and a half kilobytes of work, lent and given back**: `Scratch` is the owner and its destructor gives them, so
+  // no exit path of this function can leave them behind.
   Scratch scratch;
   if (scratch.work == nullptr) return false;
   g_work = scratch.work;

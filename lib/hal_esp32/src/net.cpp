@@ -24,13 +24,13 @@
 #include <esp_tls_errors.h>
 #include <esp_wifi.h>
 #include <mbedtls/platform.h>
-// **El mDNS és una comoditat del build i no una peça del sistema** (0.190.90): el que fa aquí és anunciar la provisió; sense ell
-// la provisió funciona igual i ho diu (docs/50).
+// **The mDNS is a comfort of the build and not a piece of the system** (0.190.90): what it does here is announce the provisioning; without it
+// the provisioning works all the same and says so (docs/50).
 //
-// **I des de l'1.1.0 és una decisió de la banda** (`LUNOK_MDNS`, docs/47): el component d'Espressif ja és al manifest del
-// projecte —el necessita la càmera per anunciar-se— i `__has_include(<mdns.h>)` seria cert a **totes** les bandes, o sigui que
-// la provisió de set bandes més s'hauria endut trenta kilobytes d'anunci que ningú no havia demanat. El que no es demana, no
-// s'enllaça.
+// **And since 1.1.0 it is a decision of the band** (`LUNOK_MDNS`, docs/47): the Espressif component is already in the manifest of the
+// project —the camera needs it to announce itself— and `__has_include(<mdns.h>)` would be true on **all** the bands, so
+// the provisioning of seven more bands would have taken thirty kilobytes of announcement that nobody had asked for. What is not asked for is not
+// linked.
 #if defined(LUNOK_MDNS) && LUNOK_MDNS
 #if defined(__has_include)
 #if __has_include(<mdns.h>)
@@ -43,9 +43,9 @@
 #define LUNOK_HAS_MDNS 0
 #endif
 #include <wifi_provisioning/manager.h>
-// **El Bluetooth és una peça de la configuració i no del codi** (0.190.90): l'esquema de provisió per BLE només existeix si el build porta
-// el Bluetooth (`CONFIG_BT_ENABLED`), i l'entorn d'ESP-IDF d'aquesta placa no el porta —set-cents kilobytes de flaix per una porta de
-// provisió que la wifi fa igualment—. Sense ell, la provisió va per SoftAP i ho diu (docs/50).
+// **The Bluetooth is a piece of the configuration and not of the code** (0.190.90): the provisioning scheme by BLE only exists if the build carries
+// the Bluetooth (`CONFIG_BT_ENABLED`), and the ESP-IDF environment of this board does not carry it —seven hundred kilobytes of flash for a door of
+// provisioning that the wifi does all the same—. Without it, the provisioning goes by SoftAP and says so (docs/50).
 #if defined(CONFIG_BT_ENABLED) && CONFIG_BT_ENABLED
 #include <wifi_provisioning/scheme_ble.h>
 #define LUNOK_HAS_BLE_PROV 1
@@ -65,10 +65,10 @@
 #include "hal/log.h"
 #include "pal/pal.h"
 
-// **`btInUse` era del nucli d'Arduino i ja no hi és** (0.190.176): the core asked it at boot before
+// **`btInUse` was the Arduino kernel's and is no longer there** (0.190.176): the core asked it at boot before
 // releasing the memory of the Bluetooth controller, and the hook made the answer a true one; the IDF does
-// not know that symbol and does not free that memory by itself, or sigui que el hook no tenia res a
-// protegir (mesurat a la placa el 31/10 amb el nucli: `btInUse` sortia com a `movi.n a2, 0` i
+// not know that symbol and does not free that memory by itself, so the hook had nothing to
+// protect (measured on the board on 31/10 with the kernel: `btInUse` came out as `movi.n a2, 0` and
 // `esp_bt_controller_init` responia `ESP_ERR_INVALID_STATE`, docs/50).
 
 namespace hal {
@@ -137,8 +137,8 @@ volatile int32_t g_sta_reason = 0;
 // Somebody has asked to be on a network. It is what makes the station connect on
 // `WIFI_EVENT_STA_START`, which is the only moment the request is not lost (docs/50).
 volatile bool g_want_station = false;
-// **Si la ràdio és encesa** (0.190.221): el motor del driver s'instal·la una vegada i el que s'encén i s'apaga amb el commutador és
-// `esp_wifi_start`/`esp_wifi_stop`. Aquest és el record d'això, perquè el driver contesta `ESP_ERR_WIFI_STATE` i aquesta casa vol una
+// **Whether the radio is on** (0.190.221): the engine of the driver is installed once and what is switched on and off with the switch is
+// `esp_wifi_start`/`esp_wifi_stop`. This is the record of that, because the driver answers `ESP_ERR_WIFI_STATE` and this house wants a
 // resposta clara i no un codi (docs/50).
 bool g_radio_on = false;
 // True when the drop that is coming is one we asked for: `wifi stop` prints
@@ -353,8 +353,8 @@ void prov_event_cb(void* user_data, wifi_prov_cb_event_t event, void* event_data
 // switching brings the old one down first because the manager keeps only one
 // (docs/50).
 bool manager_for(ProvTransport transport) {
-  // **I sense Bluetooth, el BLE no és una opció** (0.190.90): el que demana BLE en un build sense Bluetooth cau al SoftAP, que és
-  // l'altra porta de la provisió i la que aquesta placa pot oferir (docs/50).
+  // **And without Bluetooth, the BLE is not an option** (0.190.90): what asks for BLE in a build without Bluetooth falls to the SoftAP, which is
+  // the other door of the provisioning and the one this board can offer (docs/50).
   const bool ble = (transport == ProvTransport::kBle) && LUNOK_HAS_BLE_PROV;
   if (g_manager_ready && g_manager_scheme == transport) return true;
   if (g_manager_ready) {
@@ -414,8 +414,8 @@ void tls_free(void* block) {
 #endif  // MBEDTLS_PLATFORM_MEMORY
 
 const uint32_t kHttpUrlCap = 192;
-// **El certificat d'una càmera cap en un kilobyte** (1.1.7, docs/47): una EC P-256 en PEM són set-cents bytes llargs, i el que no
-// hi cap es refusa amb la paraula del lloc i no es talla, perquè mig certificat no verifica res.
+// **The certificate of a camera fits in a kilobyte** (1.1.7, docs/47): an EC P-256 in PEM is seven hundred-odd bytes, and what does not
+// fit is refused with the word of the place and is not cut, because half a certificate verifies nothing.
 const uint32_t kHttpCertCap = 1024;
 const uint32_t kHttpStack = 10240;  // the TLS handshake runs on this stack
 
@@ -425,7 +425,7 @@ struct HttpJob {
   char url[kHttpUrlCap] = {0};
   uint32_t timeout_ms = 0;
   uint32_t max_bytes = 0;
-  // **Quin mètode** (0.199.3): un `POST` sense cos; el camí del cos, la memòria i el fitxer són els mateixos.
+  // **Which method** (0.199.3): a `POST` with no body; the path of the body, the memory and the file are the same.
   bool post = false;
   // **Where a page that does not fit goes**: the unit the kernel resolved and the path inside it, and
   // `saved` says the page is there and not in the heap (docs/30).
@@ -436,9 +436,9 @@ struct HttpJob {
   char* body = nullptr;
   uint32_t body_len = 0;
   bool saved = false;
-  // El que el driver dirà de la pàgina que no ha arribat, amb les seves xifres (0.200.62, docs/30).
+  // What the driver will say of the page that has not arrived, with its figures (0.200.62, docs/30).
   char note[128] = {0};
-  // **El certificat esperat, si qui demana el té** (1.1.7, docs/47): el PEM viu a la feina i no a l'opció, perquè l'opció és
+  // **The expected certificate, if whoever asks has it** (1.1.7, docs/47): the PEM lives in the work and not in the option, because the option is
   // del cridador i la feina sobreviu a la crida.
   char cert_pem[kHttpCertCap] = {0};
   bool insecure = false;
@@ -481,7 +481,7 @@ HttpError http_error_for(esp_err_t err) {
 // a PC. The policy is the one of the interpreter: a big block goes where there is room and the small ones stay home
 // (docs/75, docs/85).
 char* page_block(uint32_t bytes) {
-  // **Qui demana, per als llibres de la memòria**: a page of the network is the module's and not an app's —it is read by a door of
+  // **Whoever asks, for the books of the memory**: a page of the network is the module's and not an app's —it is read by a door of
   // the kernel and given back before the fetch ends— (0.190.0, docs/75).
   pal::MemoryTag who_asks(pal::kMemoryNet);
   if (bytes == 0) return nullptr;
@@ -523,8 +523,8 @@ void http_fetch(HttpJob& job) {
 #if defined(MBEDTLS_PLATFORM_MEMORY)
     if (mbedtls_platform_set_calloc_free(&tls_calloc, &tls_free) == 0) hooks_ready = true;
 #else
-    // **O ja ho fa la IDF per nosaltres** (0.190.90): amb `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` tota l'assignació de mbedTLS surt de la
-    // PSRAM i la crida dels ganxos no existeix en aquesta versió de la llibreria. El que importa és el mateix: que les grapes no
+    // **Or the IDF already does it for us** (0.190.90): with `CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC` all the allocation of mbedTLS comes out of the
+    // PSRAM and the call of the hooks does not exist in this version of the library. What matters is the same: that the claws do not
     // vinguin de la RAM interna del xip (docs/75).
     hooks_ready = true;
 #endif
@@ -539,15 +539,15 @@ void http_fetch(HttpJob& job) {
   // certificate that is not under them is refused, which is the point of having
   // them. No certificate is written in this repository (docs/50).
   if (job.insecure) {
-    // **Xifrat sense validar el certificat** (1.2.5): `esp-tls` només ho accepta si el build ho permet
-    // (`CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`, docs/47), i sense cap CA ni cap PEM el que fa és no comprovar l'origen. El
-    // xifrat hi és; el que no hi és és la resposta a «ets la càmera que diu l'mDNS?».
+    // **Encrypted without validating the certificate** (1.2.5): `esp-tls` only accepts it if the build allows it
+    // (`CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY`, docs/47), and with no CA and no PEM what it does is not check the origin. The
+    // encryption is there; what is not there is the answer to «are you the camera the mDNS says?».
     config.crt_bundle_attach = nullptr;
     config.cert_pem = nullptr;
     config.cert_len = 0;
   } else if (job.cert_pem[0] != '\0') {
-    // **El certificat que el cridador espera, i només aquest** (1.1.7, docs/47): el del paquet d'autoritats no hi és perquè no
-    // ha de servir per a res més, i la sessió es verifica contra el PEM que s'ha donat —el d'una càmera d'aquesta casa—.
+    // **The certificate the caller expects, and only that one** (1.1.7, docs/47): the one of the bundle of authorities is not there because it does not
+    // have to serve anything else, and the session is verified against the PEM that has been given —the one of a camera of this house—.
     config.cert_pem = job.cert_pem;
     config.cert_len = strlen(job.cert_pem) + 1;
     config.crt_bundle_attach = nullptr;
@@ -561,8 +561,8 @@ void http_fetch(HttpJob& job) {
     job.error = HttpError::kConnect;
     return;
   }
-  // **El mètode es posa abans d'obrir** (0.199.3): el client del sistema neix amb GET, i un `POST` sense cos és el que obre
-  // amb zero bytes de cos i `Content-Length: 0` (docs/30, docs/50).
+  // **The method is set before opening** (0.199.3): the client of the system is born with GET, and a `POST` with no body is what opens
+  // with zero bytes of body and `Content-Length: 0` (docs/30, docs/50).
   if (job.post) esp_http_client_set_method(client, HTTP_METHOD_POST);
   // **The page says who is asking** (1.0.10): a service that gives its tiles away for free —the OpenStreetMap is the one that
   // matters here— refuses the client with no name, and it is right to: the name is what lets it see who is being rude. One line
@@ -704,8 +704,8 @@ void http_fetch(HttpJob& job) {
     job.saved = (job.error == HttpError::kNone);
     job.body_len = saved;
   }
-  // **I el motiu, a la línia** (0.200.62): a page that does not arrive says why in the log and in the app's
-  // error table, o sigui que una targeta plena o un camí que no s'obre no s'assemblen a un servidor mut (docs/30, docs/75).
+  // **And the reason, in the line** (0.200.62): a page that does not arrive says why in the log and in the app's
+  // error table, so a full card or a path that does not open does not look like a mute server (docs/30, docs/75).
   if (job.error != HttpError::kNone && job.note[0] != '\0') {
     hal::logf(pal::kLogWarn, "HTTP", "%s", job.note);
   }
@@ -745,7 +745,7 @@ const char* g_why = "";
 // memory with it** (0.118.10): `ESP_ERR_NO_MEM` under a radio that would not start is a board with a
 // fragmented heap and not a radio with a fault, and the only way to tell them apart later is to have
 // written down what was free at that moment (docs/50, docs/75).
-// **Si l'última refusada va ser la memòria** (0.200.70): `ESP_ERR_NO_MEM` is the one code of this driver that means «this board has
+// **Whether the last refused one was the memory** (0.200.70): `ESP_ERR_NO_MEM` is the one code of this driver that means «this board has
 // to start again with its heap empty», and every other one is a radio with a fault. The flag is read by the kernel through
 // `INet::last_refusal_was_memory` (docs/50, docs/75).
 bool g_net_no_memory = false;
@@ -766,9 +766,9 @@ bool refuse(const char* what, esp_err_t err) {
 // the alarms never wait for the access point (docs/30, docs/50).
 class Esp32Net : public INet {
  public:
-  // **El driver, una sola vegada** (0.190.221): `esp_netif_init`, el bucle d'esdeveniments, les dues interfícies i `esp_wifi_init` no es
-  // poden fer dues vegades —la segona contesta `ESP_ERR_INVALID_STATE`—, o sigui que això és el que s'instal·la i no es toca més, i el que
-  // s'encén i s'apaga amb el commutador és la **ràdio** d'aquest driver (`esp_wifi_start`/`esp_wifi_stop`), que sí que es pot fer tantes
+  // **The driver, a single time** (0.190.221): `esp_netif_init`, the event loop, the two interfaces and `esp_wifi_init` cannot be
+  // done twice —the second one answers `ESP_ERR_INVALID_STATE`—, so this is what is installed and is not touched again, and what
+  // is switched on and off with the switch is the **radio** of this driver (`esp_wifi_start`/`esp_wifi_stop`), which can be done as many
   // vegades com calgui (docs/50).
   static bool wifi_driver_up() {
     static bool ready = false;
@@ -808,8 +808,8 @@ class Esp32Net : public INet {
     return true;
   }
 
-  // **I la ràdio, que és el que s'encén**: el driver enlaire i `esp_wifi_start`. `ESP_ERR_WIFI_STATE` vol dir que ja era encesa, que és la
-  // resposta que aquesta porta ha de donar com a bona —una cosa que s'encén dues vegades no és un error (docs/50).
+  // **And the radio, which is what is switched on**: the driver up and `esp_wifi_start`. `ESP_ERR_WIFI_STATE` means it was already on, which is the
+  // answer this door has to give as good —a thing that is switched on twice is no error (docs/50).
   static bool wifi_radio_up() {
     if (g_radio_on) return true;
     if (!wifi_driver_up()) return false;
@@ -820,23 +820,23 @@ class Esp32Net : public INet {
     return true;
   }
 
-  // **El nom que ja feien servir tots els camins** (0.190.221): `wifi_start`, `scan`, `ntp` i la provisió demanaven això i volien dir «la
-  // ràdio encesa», o sigui que el nom es queda i el que canvia és que ara també hi ha la porta d'apagar-la (docs/50).
+  // **The name all the paths already used** (0.190.221): `wifi_start`, `scan`, `ntp` and the provisioning asked for this and meant «the
+  // radio on», so the name stays and what changes is that now there is also the door to switch it off (docs/50).
   static bool espWifiReady() { return wifi_radio_up(); }
 
   bool wifi_radio_on() override { return wifi_radio_up(); }
 
   bool wifi_radio_off() override {
     if (!g_radio_on) return true;
-    // **Es deixa anar tot el que hi havia i s'atura la ràdio**: una connexió que sobreviu a l'apagada és una connexió que el commutador
-    // no ha apagat, i el `disconnect` primer és el que evita el reintent automàtic del driver (docs/50).
+    // **Everything that was there is let go and the radio is stopped**: a connection that survives the switch off is a connection the switch
+    // has not switched off, and the `disconnect` first is what avoids the automatic retry of the driver (docs/50).
     g_want_station = false;
     g_connect_asked = false;
     started_ = false;
     g_sta_got_ip = false;
     g_sta_failed = false;
     g_radio_on = false;
-    // **La baixada que ve la demanem nosaltres**: sense això el driver diu `dropped, reason …` i sembla una avaria quan és el commutador
+    // **The way down that is coming, we ask for it**: without this the driver says `dropped, reason …` and it looks like a fault when it is the switch
     // (docs/50).
     g_expect_drop = true;
     (void)esp_wifi_disconnect();
@@ -939,8 +939,8 @@ class Esp32Net : public INet {
     return NetState::kConnecting;
   }
 
-  // **L'adreça que el DHCP ha donat a l'estació** (1.1.0, docs/47): surt de la pila i no de la configuració, perquè una placa
-  // que encara no ha pujat no en té cap i el que s'ha de poder dir és això i no un número inventat.
+  // **The address the DHCP has given to the station** (1.1.0, docs/47): it comes out of the stack and not of the configuration, because a board
+  // that has not come up yet has none and what has to be sayable is that and not an invented number.
   bool wifi_ip(char* out, size_t cap) override {
     if (out == nullptr || cap == 0) return false;
     out[0] = '\0';
@@ -953,7 +953,7 @@ class Esp32Net : public INet {
     return true;
   }
 
-  // **El senyal, i zero quan no n'hi ha** (1.1.0): zero no és un dBm i per això qui el llegeix ha de preguntar si hi ha xarxa.
+  // **The signal, and zero when there is none** (1.1.0): zero is not a dBm and that is why whoever reads it has to ask whether there is a network.
   int32_t wifi_rssi() const override {
     wifi_ap_record_t record = {};
     if (esp_wifi_sta_get_ap_info(&record) != ESP_OK) return 0;
@@ -1074,9 +1074,9 @@ class Esp32Net : public INet {
     return true;
   }
 
-  // **El parell que el driver té, clau inclosa** (0.200.48): `esp_wifi_get_config` és la caixa on el `wifi_prov_mgr` deixa el
-  // que ha rebut d'un telèfon, i és l'única manera que el sistema el pugui passar a la seva llista. És el que llegeix una
-  // provisió acabada, i prou (docs/50).
+  // **The pair the driver has, key included** (0.200.48): `esp_wifi_get_config` is the box where the `wifi_prov_mgr` leaves the
+  // what it has received from a phone, and it is the only way the system can pass it to its own list. It is what a
+  // finished provisioning reads, and that is it (docs/50).
   bool wifi_stored_pair(char* ssid, size_t ssid_cap, char* pass, size_t pass_cap) override {
     if (ssid == nullptr || ssid_cap == 0) return false;
     ssid[0] = '\0';
@@ -1111,8 +1111,8 @@ class Esp32Net : public INet {
 
     // The manager keeps one scheme for its whole life, so the scheme is chosen
     // here and a change brings the old one down first (docs/50).
-    // **I sense Bluetooth, el BLE no és una opció** (0.190.90): el que demana BLE en un build sense Bluetooth cau al SoftAP, que és
-  // l'altra porta de la provisió i la que aquesta placa pot oferir (docs/50).
+    // **And without Bluetooth, the BLE is not an option** (0.190.90): what asks for BLE in a build without Bluetooth falls to the SoftAP, which is
+  // the other door of the provisioning and the one this board can offer (docs/50).
   const bool ble = (transport == ProvTransport::kBle) && LUNOK_HAS_BLE_PROV;
     if (!manager_for(transport)) return refuse("the provisioning manager did not start", ESP_FAIL);
 
@@ -1155,8 +1155,8 @@ class Esp32Net : public INet {
       if (mdns_init() != ESP_OK) {
         hal::logf(pal::kLogWarn, "PROV", "mdns did not start");
       } else {
-        // **I la placa té un sol nom** (0.190.215): `lunokos` a totes les plaques és la mateixa llista de teclats que no es distingeixen,
-        // o sigui que l'mDNS diu `lunokOS-XXYY` com el teclat — i els punts del `.local` els posa mDNS (docs/50).
+        // **And the board has a single name** (0.190.215): `lunokos` on all the boards is the same list of keyboards that cannot be told apart,
+        // so the mDNS says `lunokOS-XXYY` like the keyboard — and the dots of the `.local` are put there by mDNS (docs/50).
         char who[32];
         the_board_name(who, sizeof who);
         mdns_hostname_set(who);
@@ -1293,8 +1293,8 @@ class Esp32Net : public INet {
       taskEXIT_CRITICAL(&g_http_mux);
       // The same words reach whoever was waiting: «no room for the download task» is a board out of internal RAM and
       // not a radio that is busy (docs/50, docs/75).
-      // **I les dues xifres, perquè una sola no diu el que passa** (0.200.73): «18 247 B free» i la tasca de 10 KB no hi cap vol dir
-      // que el que falta és un tros seguit i no memòria; amb el més gran al costat, la línia ho diu sola (docs/50, docs/75).
+      // **And the two figures, because one alone does not say what happens** (0.200.73): «18 247 B free» and the 10 KB task does not fit mean
+      // that what is missing is a contiguous piece and not memory; with the biggest one beside it, the line says it by itself (docs/50, docs/75).
       static char text[128];
       snprintf(text, sizeof(text), "no room for the download task (%u B free, %u in one piece)",
                static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),

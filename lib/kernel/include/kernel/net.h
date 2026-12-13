@@ -35,14 +35,14 @@ bool provisioned();
 // Forgets the stored network.
 bool forget();
 
-// **La ràdio del wifi, encesa i apagada** (0.190.221, l'amo: *«de moment aquests botons son per apagar i encendre radios»*). El que fa
-// aquest sistema amb la xarxa és **usar-la i deixar-la anar** —una tasca, no un estat—, i això continua essent així; el que hi ha aquí és el
-// commutador de la persona, que no vol dir «connectat» sinó «la ràdio pot treballar»: encendre-la instal·la el driver si encara no hi era i
-// arrenca l'estació, i apagar-la atura el driver i deixa anar el que hi hagués (docs/30, docs/50).
+// **The wifi radio, on and off** (0.190.221, the owner: *«for now these buttons are to turn radios off and on»*). What
+// this system does with the network is **use it and let it go** —a task, not a state—, and that is still the case; what is here is the
+// person's switch, which does not mean «connected» but «the radio can work»: turning it on installs the driver if it was not there yet and
+// starts the station, and turning it off stops the driver and lets go of whatever there was (docs/30, docs/50).
 bool radio_on();
 bool radio_off();
 bool radio_is_on();
-// **Si l'última negativa de la ràdio va ser per falta de memòria** (0.200.72): `ESP_ERR_NO_MEM` is exact here, and the retry after a
+// **Whether the radio's last refusal was for lack of memory** (0.200.72): `ESP_ERR_NO_MEM` is exact here, and the retry after a
 // silent restart says which of the two things happened (docs/50, docs/75).
 bool last_refusal_was_memory();
 
@@ -62,12 +62,12 @@ void set_done(Done done);
 
 // True while a job is running, so the shell knows a prompt is not due yet.
 bool busy();
-// **Els tres segons de marge, i el que una prova pot escurçar** (0.197.0): the radio is closed three seconds after the last job, i una suite
-// que hagués d'esperar-los per veure-ho és una suite que ningú no corre; aquesta porta és la que la fa curta (docs/75, docs/85).
+// **The three seconds of margin, and what a test can shorten** (0.197.0): the radio is closed three seconds after the last job, and a suite
+// that had to wait for them to see it is a suite nobody runs; this door is the one that makes it short (docs/75, docs/85).
 void set_the_quiet_ms(uint32_t ms);
 uint32_t the_quiet_ms();
 
-// **Les dues preguntes que la barra del sistema fa** (0.189.56, i són fets i no un resum): whether the clock is being
+// **The two questions the system bar asks** (0.189.56, and they are facts and not a summary): whether the clock is being
 // synchronised right now —`net.ntp` in the air, which is the hourglass of the bar— and whether a provisioning is running
 // **over the Bluetooth radio** and not over the access point, which is the rune. The rest of the bar's icons read the state
 // that is already here: the fan is `state() != 0` (the radio is on, whatever it is doing) and the mark of the port is the
@@ -90,17 +90,17 @@ bool scan_record(uint32_t index, char* ssid, size_t cap, int32_t& rssi);
 // board keeps. Both answer in the callback above (docs/50).
 bool add_network(const char* ssid, const char* pass, uint32_t timeout_ms);
 bool connect_stored(uint32_t timeout_ms);
-// **La volta començada per una xarxa i no pel punter** (`wifi connect <ssid>`): the name is empty for the pointer (docs/50).
+// **The turn begun by a network and not by the pointer** (`wifi connect <ssid>`): the name is empty for the pointer (docs/50).
 bool connect_named(const char* ssid, uint32_t timeout_ms);
 
 // ---------------------------------------------------------------- the networks the board knows
-// **Una llista circular i un punter** (0.200.47, l'amo: *«que connecti a la primera que li funcioni, la llista ha de tenir un
-// "punter" que apunti a l'ultima que ha funcionat»*): the board keeps a handful of networks —eight— and the name of the one
-// that answered last, o sigui que la connexió es comença per aquella i es recorre la resta un sol cop.
+// **A circular list and a pointer** (0.200.47, the owner: *«let it connect to the first one that works for it, the list has to have a
+// "pointer" that points to the last one that has worked»*): the board keeps a handful of networks —eight— and the name of the one
+// that answered last, so the connection starts with that one and the rest are gone through a single time.
 uint8_t network_count();
 bool network_at(uint8_t index, char* ssid, size_t cap);
-// **El parell sencer d'una de la llista** (0.200.49, l'amo: *«jo la vull amb la resta de les wifis i com unaltre qualsevol. Vull
-// també la clau»*): the key is a field of a network like its name, o sigui que el que les ensenya les ha de poder dir totes dues.
+// **The whole pair of one of the list** (0.200.49, the owner: *«I want it with the rest of the wifis and like any other one. I want
+// the key too»*): the key is a field of a network like its name, so the one that shows them has to be able to say both.
 bool network_at(uint8_t index, char* ssid, size_t cap, char* pass, size_t pass_cap);
 // The index of the one that worked last, or -1. It is the whole memory of the list (docs/50).
 int8_t network_last();

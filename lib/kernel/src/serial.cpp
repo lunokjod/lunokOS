@@ -1,4 +1,4 @@
-// **El port sèrie cedit** (0.189.20): the flag, the owner and the one door the system's writers ask (docs/30, docs/50).
+// **The serial port ceded** (0.189.20): the flag, the owner and the one door the system's writers ask (docs/30, docs/50).
 #include "kernel/serial.h"
 
 #include <string.h>
@@ -10,7 +10,7 @@ namespace kernel {
 namespace serial {
 namespace {
 
-// **Qui el té, i no dos** (0.189.20): an id of an app or `"the prompt"`, cut like every name of this system is; empty is
+// **Who has it, and not two** (0.189.20): an id of an app or `"the prompt"`, cut like every name of this system is; empty is
 // "the system's". One owner and not a count, because a wire is one wire: the second app that asks hears who has it.
 char g_owner[24] = {};
 bool g_claimed = false;
@@ -28,7 +28,7 @@ void name_it(char* out, const char* by) {
 bool claim(const char* by, const char* why) {
   if (by == nullptr || by[0] == '\0') return false;
   if (g_claimed) {
-    // **El mateix que el demana dues vegades no és dos amos** (0.189.21): the keyboard of the wire and the app that asked for
+    // **The same one asking twice is not two owners** (0.189.21): the keyboard of the wire and the app that asked for
     // the port itself can both be the same name, and the second ask is the same wire.
     if (strcmp(g_owner, by) == 0) return true;
     log_printf(pal::kLogWarn, "SERIAL", "%s asks for the port and it is %s's", by, g_owner);
@@ -62,7 +62,7 @@ bool claimed() { return g_claimed; }
 
 const char* owner() { return g_claimed ? g_owner : ""; }
 
-// **Mentre és cedit, el sistema no hi escriu** (0.189.20): the writers of the system ask here and get no port, and the ones
+// **While it is loaned, the system does not write to it** (0.189.20): the writers of the system ask here and get no port, and the ones
 // that already checked for `nullptr` get the silence for free.
 pal::IConsole* console() {
   if (g_claimed) return nullptr;

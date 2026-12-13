@@ -1,28 +1,28 @@
 -- files: the disk of this board, walked as one tree.
 --
 -- **IT IS THE FILES OF THE PAPER PROJECT (1.26.0), AND THE ONE THING THAT CHANGED IS THE ROOT** (the owner, 22/11:
--- *«en aquesta app hi han penstanyes per anar a l'SD o al littlefs, amb l'vfs ja no ens fa falta, to penja d'una sola
--- unitat»*). The old screen had a tab per memory —`sd` and `littlefs`— because its storage was a list of units; this
+-- *«in this app there are tabs to go to the SD or to the littlefs, with the vfs we do not need them any more, it all hangs from a single
+-- unit»*). The old screen had a tab per memory —`sd` and `littlefs`— because its storage was a list of units; this
 -- system has one tree (`docs/70`): `/littlefs`, `/sd`, `/data`, `/cfg`, `/apps`, `/res`, `/fonts`, `/session`, and the two
 -- memories are two folders of it. So the strip of tabs and the `Disk` menu are gone, the screen opens at `/` —which is
 -- what `ls /` says, mount by mount— and **everything else is the old app**, door by door.
 --
--- EVERY DOOR IS IN A MENU BAR (the owner, 17/10, in the paper project: *«Pots afegir un menú contextual com a l'app Edit?
--- Amb copy paste cut, delete i amb View -> Show hidden files. Posa tots els botons al menú organitzat, també les pestanyes
--- SD i littleFS, tot ben net, menú i llista»*). `File` has going up, making something and changing a name; `Edit` the four
+-- EVERY DOOR IS IN A MENU BAR (the owner, 17/10, in the paper project: *«Can you add a contextual menu like the Edit app?
+-- With copy paste cut, delete and with View -> Show hidden files. Put all the buttons in the organised menu, the tabs
+-- SD and littleFS too, all nice and clean, menu and list»*). `File` has going up, making something and changing a name; `Edit` the four
 -- of a clipboard and the delete; `View` the hidden files and a refresh. The glyph buttons the first version had are gone:
 -- a menu says what a door does, and a glyph has to be learned.
 --
--- A ROW SAYS THE NAME AND, UNDER IT, WHEN AND HOW BIG (the owner, 4/10: «una vista de detall... nom, ctime, tamany»), with
+-- A ROW SAYS THE NAME AND, UNDER IT, WHEN AND HOW BIG (the owner, 4/10: «a detail view... name, ctime, size»), with
 -- the drawing of a folder or of a file in the column of the left. A folder keeps its slash, and **a chosen row is the row in
--- ink** (the owner, 7/12: *«Substitueix la marca d'arxiu seleccionat (* davant del nom) ... per un invers de la vista
--- (selecció en negre per fila) ... molt mes visual que l'asterisc»*): `entry.marked` turns the paper to ink and the words to
+-- ink** (the owner, 7/12: *«Replace the mark of the selected file (* before the name) ... with an inversion of the view
+-- (selection in black per row) ... much more visual than the asterisk»*): `entry.marked` turns the paper to ink and the words to
 -- paper, because the list of this system frames **one** row (`marked`, the one the dial is on) and a selection of eight is not
 -- one frame.
 --
 -- THE FINGER IS THREE THINGS (24/10): a tap opens a row, a swipe up goes up a level —the same door as `File → Up`— and a
 -- hold chooses the row it is on so that `Edit → Copy` and `Edit → Delete` have something to work on. **A hold chooses and
--- another hold un-chooses** (the owner, 7/12: *«polsació llarga per seleccionar i altre cop per des-seleccionar»*), and in a
+-- another hold un-chooses** (the owner, 7/12: *«long press to select and again to unselect»*), and in a
 -- selection a tap does the same as a hold. The way out, besides un-choosing the last row, is a tap on the line of the folder
 -- and its room —all of it, not only the words—. Out means out: no row stays chosen.
 --
@@ -31,20 +31,20 @@
 -- controls were fixed and a card had to be built once and hidden, and here a control is given back with `release()` and the
 -- page under it is painted again (docs/30, docs/90).
 --
--- AND A PASTE IS A TASK WITH A MODAL AND THREE BARS (the owner, 17/10: *«l'app files ha de permetre copiar directoris
--- sencers i arxius molt grans, al fer tasques has de mostrar un modal amb una barra de progrés, el numero d'operacions per
--- fer a nivel lógic "arxiu X" i a nivel de blocks "5/345" copiats»*). A copy that ran to the end inside one call would keep
+-- AND A PASTE IS A TASK WITH A MODAL AND THREE BARS (the owner, 17/10: *«the files app has to allow copying whole
+-- directories and very large files, when doing tasks it has to show a modal with a progress bar, the number of operations to
+-- do at the logical level "file X" and at the level of blocks "5/345" copied»*). A copy that ran to the end inside one call would keep
 -- the loop inside the call and a folder of a few megabytes would freeze the glass with no bar and no sign of life, so it is
 -- **two passes cut in turns**: the first walks the tree and counts the files and the blocks, the second walks it again and
 -- copies a few blocks per turn. The old screen painted that modal by hand —and paid for it with the three passes of the
 -- clean of a modal and a budget it had to ask for—; here it is a panel of the system with three `ui.progress` bars, and the
 -- ink is the system's to mark (docs/30, docs/50).
 --
--- **I ELS DETALLS DEL QUE ESTÀ TRIAT SÓN UNA PORTA DE `File`** (l'amo: *«A l'app Files, afegeix al menú contextual de
--- File -> Details. Obre un popup amb l'info de l'arxiu o directori seleccionat (o mes d'un!) (amb el tamany total i numero
--- d'elements dins ...»*): a file says its kind, its size and when it was written, i una carpeta diu **què té a dins** —el
--- nombre i els bytes del passeig que el sistema ja fa per la pregunta de l'esborrat (`fs.measure`)—, i una tria de diverses
--- diu el mateix de totes juntes. La targeta és la d'una pregunta i només té una porta: una persona llegeix i tanca.
+-- **AND THE DETAILS OF WHAT IS CHOSEN ARE A DOOR OF `File`** (the owner: *«In the Files app, add to the contextual menu of
+-- File -> Details. Open a popup with the info of the selected file or directory (or more than one!) (with the total size and number
+-- of elements inside ...»*): a file says its kind, its size and when it was written, and a folder says **what it has inside** —the
+-- number and the bytes of the walk that the system already does for the question of the erase (`fs.measure`)—, and a selection of several
+-- says the same of all of them together. The card is the one of a question and it has only one door: a person reads and closes.
 --
 -- WHO OPENS A FILE IS NOT THIS SCREEN'S BUSINESS (23/10): each app says in its manifest which extensions it opens and how it
 -- wants to be asked, and this screen asks `apps.opener(name)` and starts what it is told with the path (`app.run`). A file
@@ -75,23 +75,23 @@ local kCardHeight = 340     -- the card of a question, in the middle of the page
 -- guessed a corner would be measuring the layout of the day it was written (the same door `tetris keys` opens, docs/85).
 local asked = (app.args ~= nil) and (app.args.path or '') or ''
 local want_keys = (asked:find('keys') ~= nil)
--- **I `run files /sd/notes` obre allà**: the prompt can point this page at a folder the way it points the editor at a file, and
+-- **And `run files /sd/notes` opens there**: the prompt can point this page at a folder the way it points the editor at a file, and
 -- the folder it names is where the screen starts —a path that is not a folder is not a place to open— (docs/30, docs/45).
 local asked_path = asked:match('^(/[^ ]*)')
 
 -- What a `+` can create, in the order of the dropdown. Two, and the day there is a third it is one more line here.
 local kinds = { 'Folder', 'File' }
 
--- **La icona d'un fitxer és el fitxer** (0.192.38, i és el que l'amo demanava: *«que l'app Files els utilitzi com icona per aquell
--- arxiu»*): a row of a picture draws the picture, scaled down, i el dibuix de la mena només hi és quan el sistema no en té, de cara
--- —una carpeta, un text, una foto que no s'ha pogut escalar—. **El cau el fa el sistema i no aquesta pàgina**: `fs.thumbnail` el
--- troba al costat del fitxer o l'escriu, i el que arriba aquí és un camí d'una foto que `ui.image` sap pintar (docs/30, docs/46).
+-- **The icon of a file is the file** (0.192.38, and it is what the owner asked for: *«that the Files app use them as the icon for that
+-- file»*): a row of a picture draws the picture, scaled down, and the drawing of the kind is only there when the system has none, of course
+-- —a folder, a text, a photo that could not be scaled—. **The cache is made by the system and not by this page**: `fs.thumbnail`
+-- finds it beside the file or writes it, and what arrives here is a path of a photo that `ui.image` knows how to paint (docs/30, docs/46).
 local imageExt = { png = true, jpg = true, jpeg = true, gif = true, bmp = true, icn = true, bm = true,
-                   -- **I un llibre, que té la seva portada al mateix lloc** (0.192.38): the cache of a cover is the one the
+                   -- **And a book, which has its cover in the same place** (0.192.38): the cache of a cover is the one the
                    -- reader wrote with `epub.thumbnail` (docs/46, C11), and a book that has never been opened has none and the
                    -- row keeps the drawing of a file —the system refuses it in half a kilobyte, because a zip is not a picture.
                    epub = true }
-local kFaceSide = 64        -- el costat més llarg del cau que es demana al sistema, que és el de la casa (docs/46, C11)
+local kFaceSide = 64        -- the longest side of the cache asked of the system, which is the one of the house (docs/46, C11)
 
 -- ---------------------------------------------------------------- the session `state`
 
@@ -135,8 +135,8 @@ local function load_state()
   local block = the_state()
   if block == nil then return nil end
   local body = block:read(0, kStateBytes) or ''
-  -- **El text s'acaba a la primera marca de zero** (0.189.52): el bloc fa mil vint-i-quatre bytes i el que s'hi escriu és
-  -- més curt, o sigui que el que hi ha darrere és el zero amb què es va fer.
+  -- **The text ends at the first zero mark** (0.189.52): the block is one thousand and twenty-four bytes and what is written into it is
+  -- shorter, so what is behind it is the zero with which it was made.
   local zero = body:find('\0', 1, true)
   if zero ~= nil then body = body:sub(1, zero - 1) end
   local now = { check = {}, text = {} }
@@ -156,14 +156,14 @@ end
 
 -- ---------------------------------------------------------------- what the page is now
 
--- **La vista és de `ui.caps()` i no de `sys.caps()`**: the first says what the glass gives this page —`width`, `height` and
+-- **The view is `ui.caps()` and not `sys.caps()`**: the first says what the glass gives this page —`width`, `height` and
 -- the row where it starts— and the second says what the board has at all (`display`, `touch`, the keys). A page measured
 -- from the wrong one is a page of zero pixels (docs/30, docs/40).
 local first_view = ui.caps()
 local wid, hei = first_view.width, first_view.height
 
 local path = '/'               -- where the screen is
--- **El camí d'un fill d'una carpeta**, que és el que demanen la fila d'una foto i la còpia d'un arbre.
+-- **The path of a child of a folder**, which is what the row of a picture and the copy of a tree ask for.
 local function join_path(dir, name)
   if dir == '/' then return '/' .. name end
   return dir .. '/' .. name
@@ -222,7 +222,7 @@ local function size_text(n)
   return math.floor(n / 1048576) .. ' MB'
 end
 
--- **Què s'emporta un esborrat, dit en paraules** (1.0.12): the numbers the system counts (`fs.measure`) and the ones it
+-- **What an erase takes with it, said in words** (1.0.12): the numbers the system counts (`fs.measure`) and the ones it
 -- answers when it has finished, so what a person reads before saying yes is the same thing the line of the foot says after.
 -- One file is "1 file"; a folder counts itself, which is why a folder with nothing in it is "1 folder". **Compact on
 -- purpose**: a card of this system says three lines at scale two and the fourth is dropped, so "34 files, 5 folders, 12 MB"
@@ -283,7 +283,7 @@ end
 
 -- ---------------------------------------------------------------- the two preferences
 
--- **The hidden files are a decision about looking and not the shape of a view** (docs/30 § «El que no hi va»): it lives in
+-- **The hidden files are a decision about looking and not the shape of a view** (docs/30 § «What never goes in it»): it lives in
 -- `/cfg/files/`, which is this app's settings on whichever unit answered, and the block of the session keeps the folder and
 -- the page. A board that is switched on with them shown is a board where they were left shown (the old `prefs`).
 local kSettingsFile = '/cfg/files/settings.txt'
@@ -304,9 +304,9 @@ read_settings()
 -- (a Lua local is not a global: without this line the first tap on a row would call nothing).
 local reload, apply_doors, open_entry, open_delete, open_details, refresh_rows, say_the_doors
 
--- **Les portes que el menú de `File` ofereix, amb el seu estat, quan la suite ho demana** (`run files keys`): a door that is
--- dead is still in the list and a `-` is a line, o sigui que una prova llegeix el que el dit trobaria i no una segona llista
--- escrita al cas (docs/30, docs/45, docs/85).
+-- **The doors that the menu of `File` offers, with their state, when the suite asks for it** (`run files keys`): a door that is
+-- dead is still in the list and a `-` is a line, so a test reads what the finger would find and not a second list
+-- written in the case (docs/30, docs/45, docs/85).
 say_the_doors = function()
   if not want_keys then return end
   if the_bar == nil or the_bar.items == nil or the_bar.items[1] == nil then return end
@@ -333,7 +333,7 @@ local page_panel
 -- file of the disk, is sharp at any size and —the reason it matters— **turns over with the row**: a glyph of a font was painted
 -- by the list with the face of the row, and a PNG would be ink on ink the moment the row is the marked one.
 --
--- **I el traç és de dos píxels, com el d'una font d'icones** (the owner, 22/11: *«Les icones no son les mateixes?»*): a
+-- **And the stroke is two pixels, like the one of an icon font** (the owner, 22/11: *«Are the icons not the same?»*): a
 -- one-pixel outline on a panel of 540 x 960 is a hair, and the old figure was a stroke of the weight of the words. A frame of
 -- one pixel drawn again one pixel inside is a frame of two.
 local function a_frame(icon, x, y, w, h, ink)
@@ -401,9 +401,9 @@ local function chosen_entries()
   return out
 end
 
--- **La cara d'una fila** (0.192.38): the path of the picture the system keeps beside the file and the box it is drawn in, or
--- nothing at all —a folder, a text, a picture the system could not scale— and then the row draws the shape of its kind. **La cara
--- no s'engrandeix**: a picture of sixteen pixels is drawn at sixteen, perquè una foto ampliada és una foto pitjor (docs/30, docs/45).
+-- **The face of a row** (0.192.38): the path of the picture the system keeps beside the file and the box it is drawn in, or
+-- nothing at all —a folder, a text, a picture the system could not scale— and then the row draws the shape of its kind. **The face
+-- is not enlarged**: a picture of sixteen pixels is drawn at sixteen, because an enlarged photo is a worse photo (docs/30, docs/45).
 local function the_face_of(e)
   if e.dir or e.name == nil then return nil end
   local ext = e.name:match('%.([^.]+)$')
@@ -420,7 +420,7 @@ local function the_face_of(e)
   return face, w, h
 end
 
--- **Triar una fila i deixar-la anar és el mateix gest** (the owner, 7/12): the row chosen turns to ink and the one taken out of
+-- **Choosing a row and letting it go is the same gesture** (the owner, 7/12): the row chosen turns to ink and the one taken out of
 -- the selection turns back to paper, **and a selection with nothing in it is not a selection** —the last row that comes out of it
 -- leaves the mode, which is the way out a person expects besides the tap on the line of the folder—. The line of the log says
 -- which one and which way, because half of the questions about this screen are "what did I just do" (docs/30, docs/95).
@@ -458,7 +458,7 @@ local function add_row(the_row, width, index)
   -- nowhere and the page was a picture. The stop is also the door of the middle key, which is the dial's own, and that is what
   -- makes the row answer both.
   --
-  -- **I una fila d'una altra pàgina no actua**: `mine` is the table of the page this row was built for, and a tap that arrives
+  -- **And a row of another page does not act**: `mine` is the table of the page this row was built for, and a tap that arrives
   -- after the page changed (a second press of the middle key on a board where the dial presses the control and the app hears
   -- the key as well) finds another table and does nothing (docs/30, docs/90).
   local mine = entries
@@ -474,8 +474,8 @@ local function add_row(the_row, width, index)
   local icon = ui.canvas(kIcon, kIcon)
   if icon ~= nil then
     icon:place(kIconX, (kRowHeight - kIcon) // 2)
-    -- **El camí de la cara es pregunta una vegada per fila i no a cada pintada**: `fs.thumbnail` pot arribar a escalar la foto la
-    -- primera vegada, i això no es fa dins d'un `on_draw` —que és el moment de pintar i no el de treballar— (docs/30, docs/50).
+    -- **The path of the face is asked once per row and not at every paint**: `fs.thumbnail` can end up scaling the photo the
+    -- first time, and that is not done inside an `on_draw` —which is the moment of painting and not the one of working— (docs/30, docs/50).
     local face, face_w, face_h = the_face_of(e)
     icon.on_draw = function(self, inverted)
       if face ~= nil then
@@ -490,7 +490,7 @@ local function add_row(the_row, width, index)
 
   local name = e.dir and (e.name .. '/') or e.name
 
-  -- **Les caixes de les dues línies s'aturen ABANS de la línia del separador** (0.190.257, trobat amb el vidre a la mà): a
+  -- **The boxes of the two lines stop BEFORE the line of the separator** (0.190.257, found with the glass in hand): a
   -- label paints its background before its words, and a box that reaches the bottom of the row erases the piece of the
   -- separator it covers —the line came out cut at the width of the subtitle and the rest of it read as a stray dash at the
   -- right—. The four pixels of air of a box are not needed: the line of a face is exactly its height.
@@ -531,9 +531,9 @@ local function add_row(the_row, width, index)
     open_entry(index)
   end
 
-  -- **La pulsació llarga encén la fila, i una altra l'apaga** (the owner, 7/12: *«polsació llarga per seleccionar i altre cop
-  -- per des-seleccionar»*). El segon toc llarg ja no pregunta si s'esborra: el que esborra és `Edit → Delete`, que és una
-  -- paraula de la barra i no un gest que una persona ha de recordar sense haver-lo llegit enlloc (docs/30, docs/90).
+  -- **The long press lights the row, and another one turns it off** (the owner, 7/12: *«long press to select and again
+  -- to unselect»*). The second long touch no longer asks whether to erase: what erases is `Edit → Delete`, which is a
+  -- word of the bar and not a gesture a person has to remember without having read it anywhere (docs/30, docs/90).
   entry.on_long = function()
     if task ~= nil or card ~= '' then return end
     if entries ~= mine then return end
@@ -615,9 +615,9 @@ function reload()
 
   -- **One line per navigation, and the geometry when the suite asks for it**: what the screen is showing and how many rows
   -- fit it, which is what turns "the app is dead" into a sentence on the cable (docs/30, docs/95).
-  -- **I quantes files té el control**, que és el número que diu si una pàgina ha acumulat les que va deixar: la llista compta
-  -- els seus fills per dir quantes pàgines té, i una fila que s'ha donat no pot comptar (0.190.257, i va ser el defecte que va
-  -- fer que la pàgina no canviés en entrar en una carpeta).
+  -- **And how many rows the control has**, which is the number that says whether a page has piled up the ones it left: the list counts
+  -- its children to say how many pages it has, and a row that has been given back cannot count (0.190.257, and it was the defect that
+  -- made the page not change on entering a folder).
   local live = (the_list ~= nil) and #the_list.children or 0
   console.print(string.format('[FILES] %s: %d entries, page %d/%d, %d per page, %d rows', path, total, page, pages,
                               per_page, live))
@@ -626,8 +626,8 @@ function reload()
     if box ~= nil then
       console.print(string.format('[FILES] keys row %d, list %d,%d %dx%d', kRowHeight, box.x or 0, box.y or 0,
                                   box.width, box.height))
-      -- **I les portes que el menú ofereix ara**: una fila '-' és una ratlla i una porta desactivada encara hi és, o sigui que
-      -- el que es diu és la llista sencera amb el seu estat (docs/30, docs/45).
+      -- **And the doors the menu offers now**: a '-' row is a dash and a disabled door is still there, so
+      -- what is said is the whole list with its state (docs/30, docs/45).
       say_the_doors()
     end
   end
@@ -685,7 +685,7 @@ apply_doors = function()
   if the_bar == nil then return end
   local busy = (task ~= nil) or (card ~= '')
   local how_many = count_of(chosen)
-  -- **L'arrel no és un disc i no s'hi fa res nou** (0.192.40, l'amo: *«a l'arrel no ofereixin “New...” no es un disc real»*): `/` is
+  -- **The root is not a disk and nothing new is made there** (0.192.40, the owner: *«at the root do not offer "New..." it is not a real disk»*): `/` is
   -- where the units are mounted and not a folder of one, so `fs.mkdir('/x')` answers *«that path is not one this app may use»* —
   -- the door was offered and the disk said no, which is a page that lies about what can be done— (docs/30, docs/70).
   local on_a_disk = (path ~= '/')
@@ -695,8 +695,8 @@ apply_doors = function()
         { label = 'New...', enabled = (not busy) and on_a_disk },
         { label = 'Rename...', enabled = (not busy) and (how_many == 1) },
         '-',
-        -- **Els detalls volen una fila i no una tria** (l'amo: la del menú de File): what is being looked at is the row on
-        -- the glass when nobody has held one, i una tria de vuit diu els vuit en una targeta (docs/30, docs/45).
+        -- **The details want a row and not a selection** (the owner: the one of the File menu): what is being looked at is the row on
+        -- the glass when nobody has held one, and a selection of eight says the eight in one card (docs/30, docs/45).
         { label = 'Details', enabled = (not busy) and ((how_many > 0) or (marked > 0)) },
     } },
     { title = 'Edit', items = {
@@ -953,7 +953,7 @@ local function a_word(parent, width, text, scale, align)
 end
 
 -- **The card of a task is a page of the system and not a drawing**: three rows of label, value and bar, which is what the
--- owner asked for in the paper project (*«No veig les tres barres que vull de progrés total/local/blocs»*), and the ink is
+-- owner asked for in the paper project (*«I do not see the three progress bars I want, total/local/blocks»*), and the ink is
 -- the system's to mark because a control that changes its text marks itself (docs/30, docs/90).
 local function open_modal(t)
   local width = wid - 2 * kMargin
@@ -1231,7 +1231,7 @@ local function drop_kinds_menu()
   kinds_menu = nil
 end
 
--- **La pàgina marxa mentre hi ha la pregunta** (0.192.40, l'amo: *«Fes-lo en una vista nova i menys problema»*): the page of the
+-- **The page leaves while the question is up** (0.192.40, the owner: *«Do it in a new view and less trouble»*): the page of the
 -- list is given back and the question is the only thing in the view, which is what a view of its own means. It was a card over a
 -- page and every frame the list asked for was a frame that painted the list over the question —the owner saw the folders of the
 -- list on top of the card— and a finger on a button of the card could land on a row under it. Giving the page back is the same
@@ -1288,15 +1288,15 @@ local function a_button(parent, width, text, on_click)
   return button
 end
 
--- **La pregunta s'obre en una vista seva i no en una targeta sobre la llista** (0.192.40, l'amo: *«Fes-lo en una vista nova i
--- menys problema»*): a card over a page is a card that the page under it can paint over —the band of the keyboard gives the view
+-- **The question opens in a view of its own and not in a card over the list** (0.192.40, the owner: *«Do it in a new view and
+-- less trouble»*): a card over a page is a card that the page under it can paint over —the band of the keyboard gives the view
 -- another size, the page is built again, and the question ends up under a page nobody draws again—, and its paper is a white
 -- sheet the list shows through. **A page of its own covers the glass whole**, so nothing of the list is under the question and
 -- the only thing that changes size is the question itself, which is four controls at the top (docs/30, docs/90).
 local function new_card(title)
   local width = wid - 2 * kMargin
   hide_the_page()
-  -- **El full de paper és un control i no el fons d'un panel**: a panel does not paint its `background` —it is the room that
+  -- **The sheet of paper is a control and not the background of a panel**: a panel does not paint its `background` —it is the room that
   -- arranges what it holds—, and the sheet of the question was the list showing through the card. A label is opaque and fills
   -- its own box, which is the whole view here (docs/92, docs/30).
   card_sheet = ui.label(wid, hei)
@@ -1310,7 +1310,7 @@ local function new_card(title)
   card_panel.padding = kMargin
   card_panel.gap = 12
   card_panel:place(0, kBarHeight + 16)
-  -- **La pregunta és una targeta per al sistema** (0.192.40): while it is up the page under it answers nothing, a finger that
+  -- **The question is a card for the system** (0.192.40): while it is up the page under it answers nothing, a finger that
   -- lands outside it is its cancel, and the cursor of a box under the question keeps quiet (docs/30, docs/90).
   card_panel.modal = true
 
@@ -1343,7 +1343,7 @@ local function open_kinds()
     kinds_menu = nil
     show_kind()
   end
-  -- **I el dit de fora la tanca el sistema i aquesta pàgina ho ha de saber** (0.192.39): a context menu is the card of the system
+  -- **And the finger outside closes it in the system and this page has to know it** (0.192.39): a context menu is the card of the system
   -- while it is up, and the finger that lands outside it folds it —the app hears `on_cancel` and forgets the object it was holding,
   -- or a second press on the kind would find a menu it can no longer open (docs/30, docs/90).
   kinds_menu.on_cancel = function() kinds_menu = nil end
@@ -1547,7 +1547,7 @@ end
 
 -- **The question before deleting is the card of the system** (`ui.dialog`): it takes the dial and the finger while it is
 -- alive, a tap outside it is its own cancel, and the sentence wraps in lines instead of ending in "..." (docs/30, docs/90).
--- **I diu quants elements s'emporta** (1.0.12): a folder is counted by the system before the question —`fs.measure`, the
+-- **And it says how many items it takes with it** (1.0.12): a folder is counted by the system before the question —`fs.measure`, the
 -- walk of `rm -r` without the removal— because "Delete the folder Fotos?" and "34 files, 5 folders, 12 MB" are two
 -- very different questions to answer with a finger (docs/70).
 open_delete = function()
@@ -1591,7 +1591,7 @@ open_delete = function()
     text = 'All of it goes: ' .. inside_text(files, folders, bytes) .. '. It cannot be undone.'
   end
 
-  -- **La targeta és alta perquè la llista del que s'emporta hi cap** (1.0.12): at scale two a line of this card is forty-six
+  -- **The card is tall so that the list of what goes fits in it** (1.0.12): at scale two a line of this card is forty-six
   -- pixels and three of them are all that a card of three hundred has, so the count of a big folder went over the doors and
   -- the "it cannot be undone" was the line that was dropped —the sentence that matters—. Three hundred and eighty is four
   -- lines with room, and a card taller than the glass is impossible: the doors of a card are its fifth, so they grow with it
@@ -1623,16 +1623,16 @@ open_delete = function()
   ui.present(kPageMode)
 end
 
--- **Els detalls del que està triat** (l'amo: *«A l'app Files, afegeix al menú contextual de File -> Details. Obre un popup amb
--- l'info de l'arxiu o directori seleccionat (o mes d'un!) (amb el tamany total i numero d'elements dins ...»*). **Els números
--- són els del sistema i no una estimació d'aquí**: un fitxer diu el `size` del disc, una carpeta diu el que contesta
--- `fs.measure` —el mateix passeig del `rm -r` que fa la pregunta de l'esborrat— i una tria suma els uns i els altres, o sigui
--- que "12 MB" a la targeta és el que ocupen de debò els fitxers i no el que diu un directori (docs/70).
--- **La targeta té una sola porta** perquè no pregunta res: es llegeix i es tanca (docs/30, docs/90).
+-- **The details of what is chosen** (the owner: *«In the Files app, add to the contextual menu of File -> Details. Open a popup with
+-- the info of the selected file or directory (or more than one!) (with the total size and number of elements inside ...»*). **The numbers
+-- are the system's and not an estimate from here**: a file says the `size` of the disk, a folder says what it answers
+-- `fs.measure` —the same walk of `rm -r` that the question of the erase does— and a selection adds the ones and the others, so
+-- "12 MB" on the card is what the files really take and not what a directory says (docs/70).
+-- **The card has a single door** because it asks nothing: it is read and closed (docs/30, docs/90).
 open_details = function()
   local picked = chosen_entries()
-  -- **Sense tria, la fila on és el dial**: a person who has not held a row still has one under the mark of the list, i una
-  -- porta que no diu res de la fila que una persona està mirant és una porta que s'ha de buscar (docs/30).
+  -- **Without a selection, the row where the dial is**: a person who has not held a row still has one under the mark of the list, and a
+  -- door that says nothing about the row a person is looking at is a door that has to be looked for (docs/30).
   if #picked == 0 and marked > 0 and entries[marked] ~= nil then
     picked = { { row = marked, e = entries[marked] } }
   end
@@ -1665,8 +1665,8 @@ open_details = function()
     title = e.name
     lines = { 'Kind: ' .. (e.dir and 'folder' or 'file') }
     if e.dir then
-      -- **Una carpeta no té mida: té el que hi ha a dins**, i les dues coses es diuen per separat perquè "12 MB" sense el
-      -- nombre de fitxers no diu si és un fitxer gran o molts de petits (l'amo vol els dos números).
+      -- **A folder has no size: it has what is inside it**, and the two things are said apart because "12 MB" without the
+      -- number of files does not say whether it is one big file or many small ones (the owner wants both numbers).
       lines[#lines + 1] = 'Inside: ' .. ((inside ~= '') and inside or 'nothing')
       if size ~= '' then lines[#lines + 1] = 'Size: ' .. size end
     else
@@ -1689,7 +1689,7 @@ open_details = function()
     card = ''
     return
   end
-  -- **El que la targeta diu, dit també en una línia** (docs/95): the card is ink on the glass and this line is what the cable
+  -- **What the card says, also said in one line** (docs/95): the card is ink on the glass and this line is what the cable
   -- and a case of the suite can read.
   console.print('[FILES] details ' .. title .. ' :: ' .. table.concat(lines, ' | '))
   for i = 1, #lines do
@@ -1735,9 +1735,9 @@ end
 
 -- ---------------------------------------------------------------- the page
 
--- **Una porta i el seu nom** (l'amo: el menú és de `File`): the bar answers a title and an entry and turns them into the label
--- of `door_names`, and the verb of a case answers the label itself, o sigui que el dit i una prova entren pel mateix cos i una
--- porta nova no pot existir en un dels dos camins i no en l'altre (docs/30, docs/45, docs/85).
+-- **A door and its name** (the owner: the menu is File's): the bar answers a title and an entry and turns them into the label
+-- of `door_names`, and the verb of a case answers the label itself, so the finger and a test come in through the same body and a
+-- new door cannot exist in one of the two roads and not in the other (docs/30, docs/45, docs/85).
 local function run_the_door(label)
   if label == nil then return end
   console.print('[MENU] ' .. label)
@@ -1806,13 +1806,13 @@ build_page = function()
   content.padding = kMargin
   content.gap = 4
 
-  -- **La fila de la barra és a sobre d'aquesta**: the bar paints its row and its underline over the top of the page, and the
+  -- **The row of the bar is over this one**: the bar paints its row and its underline over the top of the page, and the
   -- content starts under the line —a spacer shorter than the bar put the path of the folder inside the bar, cut by its line
   -- (found on the emulator, 22/11).
   a_spacer(content, inner, kBarHeight - kMargin)
 
   -- The path and the room of the memory, in the smallest letter of the interface: they are read once, in passing, and they
-  -- do not have to shout —the rows are what the eye is here for— (the owner, 8/10: «el path i els MB free es massa gros»).
+  -- do not have to shout —the rows are what the eye is here for— (the owner, 8/10: «the path and the MB free is too big»).
   where_line = ui.panel(inner, kSmallScale * ui.line_height(1) + 8, 'horizontal')
   if where_line ~= nil then
     content:add(where_line)
@@ -1852,7 +1852,7 @@ build_page = function()
     content:add(status_label)
   end
 
-  -- **THE STRIP OF PAGES IS THE LAST THING ON THE SCREEN** (the owner, 17/10: *«el paginador de boletes d' avall de tot»*):
+  -- **THE STRIP OF PAGES IS THE LAST THING ON THE SCREEN** (the owner, 17/10: *«the paginator of little balls at the very bottom»*):
   -- a status of the system and never a door, and the finger that turns a page is the swipe —a button that only repeats a
   -- gesture is a button that takes room from the ones that do something—.
   the_dots = ui.dots(inner, kDotsHeight)
@@ -1884,8 +1884,8 @@ measure_page = function()
   if the_list == nil then return end
   local box = the_list:caps()
   if box == nil or box.height <= 0 then return end
-  -- **La banda del peu del control es reserva sempre** (found on the board, 22/11: *«Apareixen dos paginadors de boles.... un
-  -- sobre el'altre!»*). The list of this system draws a paginator of its own when it has more than one page of rows, and the
+  -- **The band of the foot of the control is always reserved** (found on the board, 22/11: *«Two paginators of balls appear.... one
+  -- over the other!»*). The list of this system draws a paginator of its own when it has more than one page of rows, and the
   -- rows of this app are already one page of a folder: a `per_page` that filled the box to the last pixel made the control
   -- say two pages and the strip of the app said the same number under it. Reserving the band is what keeps the list at one
   -- page —its foot is not drawn— and the paginator of the screen is the app's, which is the one that knows how many pages the
@@ -1960,9 +1960,9 @@ ui.present(kPageMode)
 
 console.print(string.format('files: %d entries in %s, %d per page', total, path, per_page))
 
--- **`run files details` obre la targeta del que hi ha al vidre** (docs/45, i és el verb que la deixa veure a una prova): the
--- first row, which is what a person who has just arrived is looking at, and **every row with `all`**, que és la targeta que
--- diu els números de tota una tria.
+-- **`run files details` opens the card of what is on the glass** (docs/45, and it is the verb that lets a test see it): the
+-- first row, which is what a person who has just arrived is looking at, and **every row with `all`**, which is the card that
+-- says the numbers of a whole selection.
 if asked:find('details') ~= nil then
   if #entries == 0 then
     console.print('files: there is nothing here to look at')
@@ -1987,7 +1987,7 @@ while true do
   local view = ui.caps()
   if view.width ~= wid or view.height ~= hei then
     wid, hei = view.width, view.height
-    -- **Mentre hi ha la pregunta no hi ha pàgina a qui canviar la mida** (0.192.40): the question is a view of its own and the
+    -- **While the question is up there is no page to resize** (0.192.40): the question is a view of its own and the
     -- page under it is given back, so the numbers are taken and the page is built when the answer comes (docs/40, docs/90).
     if page_panel ~= nil then show_the_page() end
   end

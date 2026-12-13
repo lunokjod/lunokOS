@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Converteix un GIF animat en els frames que una app pot pintar, un PNG per frame.
+"""Turn an animated GIF into the frames an app can paint, one PNG per frame.
 
-El sistema llegeix un GIF i en pinta **el primer frame** (`lib/img/src/gif.cpp`: una pàgina d'e-ink mostra una
-imatge i no una animacio), o sigui que una animacio al vidre es una sequencia de fitxers i un bucle a l'app.
-Aixo es el que escriu aquesta eina:
+The system reads a GIF and paints **the first frame** (`lib/img/src/gif.cpp`: a page of e-ink shows an
+image and not an animation), so an animation on the screen is a sequence of files and a loop in the app.
+This is what this tool writes:
 
     python3 tools/gif_to_frames.py tools/icons/system/loading_bounce_500x500.gif --out apps/loading/res/anim
 
-Els PNG surten amb el fons del GIF ja posat (una transparencia composta sobre paper) i amb **els nivells que el
-dibuix te**: un GIF de blanc i negre surt d'un bit —que es el que vol una animacio, i el que fa que el PNG sigui
+The PNGs come out with the background of the GIF already in place (a transparency composed over paper) and with **the levels the
+drawing has**: a GIF in black and white comes out in one bit —which is what an animation wants, and what makes the PNG
 una desena part— i un de grisos, de setze. `--bits` ho forca.
 """
 import argparse
@@ -34,7 +34,7 @@ def main() -> int:
     total = 0
     durations = []
     for index, frame in enumerate(ImageSequence.Iterator(gif)):
-        # **El fons del GIF és paper**: a frame that carries a transparency is a frame that has to be put on top of the page,
+        # **The background of the GIF is paper**: a frame that carries a transparency is a frame that has to be put on top of the page,
         # and the page of this system is white (docs/30).
         flat = frame.convert("RGBA")
         paper = Image.new("RGBA", flat.size, (255, 255, 255, 255))
@@ -43,7 +43,7 @@ def main() -> int:
         if args.max > 0 and max(grey.size) > args.max:
             scale = args.max / max(grey.size)
             grey = grey.resize((max(1, int(grey.width * scale)), max(1, int(grey.height * scale))), Image.LANCZOS)
-        # **Els nivells que el dibuix té i no els que el panell té**: a two-colour frame stored as sixteen levels is a file eight
+        # **The levels the drawing has and not the ones the panel has**: a two-colour frame stored as sixteen levels is a file eight
         # times bigger and a decoder that dithers over a picture that was already black and white (0.189.60).
         bits = args.bits
         if bits == 0:
@@ -59,7 +59,7 @@ def main() -> int:
         size = os.path.getsize(path)
         total += size
         frames += 1
-    # **El ritme és del GIF i no de l'app**: the duration of every frame is written next to the pictures so the loop asks
+    # **The rhythm is the GIF's and not the app's**: the duration of every frame is written next to the pictures so the loop asks
     # the file for its pace instead of carrying a number that somebody has to remember to change with the animation
     # (0.189.63). It is one line of text —the frames and the milliseconds of the first one— and a GIF that mixes durations
     # gets the first, with a line saying so.

@@ -1,11 +1,11 @@
-// **El cel de mentida de l'emulador** (0.192.63).
+// **The fake sky of the emulator** (0.192.63).
 //
-// El model de la T5S3 diu que porta un receptor GNSS, i un emulador sense cel faria una pàgina de GPS que no es pot provar: una
-// pantalla buida no distingeix «encara no hi ha posició» de «el driver no llegeix res». El que hi ha aquí és **un receptor
-// inventat i declarat**: un mòdul que contesta que és un `MIA-M10Q`, que triga uns segons a tenir posició —com el de debò, que
-// ha de sentir el cel— i que després camina per un lloc que existeix, amb els satèl·lits del seu horitzó i l'hora del cel. **El
-// que s'imita és el contracte i no el cable**: no hi ha cap NMEA ni cap UART, perquè el que una app veu és `hal::IGps` i no un
-// port sèrie (docs/50, docs/85).
+// The model of the T5S3 says it carries a GNSS receiver, and an emulator with no sky would make a GPS page that cannot be tried: an
+// empty screen does not tell apart «there is no position yet» from «the driver reads nothing». What there is here is **an invented
+// and declared receiver**: a module that answers that it is an `MIA-M10Q`, that takes some seconds to have a position —like the real one, which
+// has to hear the sky— and that then walks around a place that exists, with the satellites of its horizon and the time of the sky. **What
+// is imitated is the contract and not the cable**: there is no NMEA and no UART, because what an app sees is `hal::IGps` and not a
+// serial port (docs/50, docs/85).
 #ifndef LUNOK_EMU_GPS_H
 #define LUNOK_EMU_GPS_H
 
@@ -13,7 +13,7 @@
 
 namespace emu {
 
-// **El cel d'aquest emulador**, amb la mateixa interfície que el mòdul de debò (docs/50, docs/85).
+// **The sky of this emulator**, with the same interface as the real module (docs/50, docs/85).
 class FakeGps : public hal::IGps {
  public:
   hal::GpsCaps caps() const override;
@@ -24,15 +24,15 @@ class FakeGps : public hal::IGps {
   const char* last_error() const override { return error_; }
 
  private:
-  // **El que el receptor ha après**: el temps encès (que és el que fa que la posició arribi tard), el camí que porta i el cel
-  // d'aquest moment. Tot surt de `pal::system().millis()`, o sigui que dues voltes del mateix run donen els mateixos números
+  // **What the receiver has learned**: the time switched on (which is what makes the position arrive late), the path it carries and the sky
+  // of this moment. Everything comes from `pal::system().millis()`, so two runs of the same session give the same numbers
   // (docs/85).
   void wake_up_if_needed();
   void walk_to(uint32_t ms);
 
   bool powered_ = false;
   uint32_t on_ms_ = 0;
-  uint32_t spoken_ = 0;  // les preguntes que s'han contestat, que és el que compta com una frase llegida
+  uint32_t spoken_ = 0;  // the questions that have been answered, which is what counts as a sentence read
   hal::GpsFix fix_;
   hal::GpsSatellite sky_[12];
   uint8_t sky_count_ = 0;

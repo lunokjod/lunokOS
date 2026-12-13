@@ -1,297 +1,311 @@
 # lunokOS
 
-Sistema mínim per a ESP32 que executa **una app en Lua alhora** i exposa el maquinari com a
-capacitats opcionals. El mateix codi es compila per a la placa i per al PC, on un emulador el
-fa funcionar amb el mateix prompt, el mateix sistema de fitxers i el mateix sostre de memòria.
+Minimal system for ESP32 that runs **one Lua app at a time** and exposes the hardware as optional
+capabilities. The same code compiles for the board and for the PC, where an emulator makes it work
+with the same prompt, the same file system and the same memory ceiling.
 
-> **Estat: M0 a M7 fets, amb les mesures de camp de M5, M6 i M7 pendents** (M4 inclou la targeta
-> SD, que al Paper ja munta i llegeix); de **M8** ja hi ha la identitat —l'emulador rep la placa que ha
-> de ser (`--board`) i `sys.board` en diu el nom— i el maquinari fals que surt del model, i hi queden
-> la forma de les tecles i poder-les prémer a mà. Les vuit bandes compilen, l'emulador és
-> interactiu i **executa apps de Lua**: `run calculator` arrenca una app de veritat al vidre,
-> **també a la placa**. Les apps poden **esperar amb promeses** (`sys.delay(300):await()`) sense
-> aturar el nucli, **llegir línies** amb `console.read_line()`, **escriure amb colors** amb `term`,
-> demanar què hi ha amb `sys.caps()`, obrir un fitxer amb `open` (que pregunta quina app, **cada
-> cop**) i **posar alarmes**: `alarm.at`/`after`/`cancel`/`list`/`caps`, amb `on_alarm` entregat a
-> l'app que corre, en una **finestra** si no hi és, o posant-la al davant amb `raise`. També hi ha
-> `time.now`/`now_ms`/`caps`, i **alarmes que sobreviuen al reinici** (`persist`, a la NVS). Una app
-> que es tanca per deixar pas a una altra rep `on_pause`/`on_save`/`on_close`. **870 proves natives**
-> en **29 suites**, i el 9/12 les 870 de verdes —les sis que eren vermelles i el perquè, a docs/80—.
-> A l'ATOM (10/11): **2 273 525 B** de flash (86,7 % de la partició d'aplicació, 2 621 440 B) i **122 776 B**
-> de RAM estàtica (37,5 % de 327 680 B).
+> **Status: M0 to M7 done, with the field measurements of M5, M6 and M7 pending** (M4 includes the SD
+> card, which on the Paper already mounts and reads); of **M8** the identity is already there —the
+> emulator receives the board it has to be (`--board`) and `sys.board` says its name— and the fake
+> hardware that comes from the model, and what is left is the shape of the keys and being able to
+> press them by hand. The eight boards compile, the emulator is interactive and **runs Lua apps**:
+> `run calculator` starts a real app on the screen, **on the board too**. Apps can **wait with
+> promises** (`sys.delay(300):await()`) without stopping the kernel, **read lines** with
+> `console.read_line()`,
+> **write with colours** with `term`, ask what there is with `sys.caps()`, open a file with `open`
+> (which asks which app, **every time**) and **set alarms**: `alarm.at`/`after`/`cancel`/`list`/`caps`,
+> with `on_alarm` delivered to the app that is running, in a **window** if it is not there, or bringing
+> it to the front with `raise`. There are also `time.now`/`now_ms`/`caps`, and **alarms that survive a
+> reboot** (`persist`, in the NVS). An app that closes to make way for another receives
+> `on_pause`/`on_save`/`on_close`. **870 native tests** in **29 suites**, and on 9/12 the 870 green
+> —the six that were red and why, in docs/80—. On the ATOM (10/11): **2 273 525 B** of flash (86.7 % of
+> the application partition, 2 621 440 B) and **122 776 B** of static RAM (37.5 % of 327 680 B).
 >
-> **Els fitxers** ja es poden llegir i escriure des de Lua: `fs.list`/`stat`/`read`/`read_at`/`write`
-> (escriure és **atòmic**: un temporal i un reanomenament), `mkdir`/`remove`/`rename`, `fs.data()` per
-> al propi racó, i `fs.open` amb un **objecte fitxer** (`read`/`write`/`seek`/`size`/`close`, **vuit
-> oberts** com a màxim). Cada app toca **vuit llocs i prou**: `/data/<id>/` i `/cfg/`, que són
-> escrivibles; `/rtc` i `/fram`, que són **memòria crua** (la del RTC del xip i la FRAM) i també
-> s'hi pot escriure; i `/res/` (el seu: `apps/<id>/res/`), `/apps/`, `/fonts/` (les cares del disc, les de la
-> targeta i les que l'app mateixa porta) i `/sd/`, que només es llegeixen; i
-> **el límit és el disc**: no hi ha
-> quota. **`fs.format('/nvs')`, `fs.format('/sd')` i `fs.format('/littlefs')` són l'única porta que arriba
-> fora d'aquest terreny** —buiden el magatzem de claus, la targeta i la flash del sistema, que és el que fa
-> l'app `wipe` amb tres botons i una targeta d'avís per cadascun—, i `sys.reboot()` és el reinici que la
-> mateixa pàgina ofereix en acabar. Un camí amb espais es pot escriure entre cometes (`cat "res/el meu fitxer.txt"`). **`/cfg/`
-> és una porta i no un disc**: apunta a `cfg/<id>/` de la targeta si n'hi ha i de la flash si no, i qui
-> ho tria és la persona (`cfg` a la consola, `fs.cfg()` a Lua).
+> **The files** can already be read and written from Lua: `fs.list`/`stat`/`read`/`read_at`/`write`
+> (writing is **atomic**: a temporary file and a rename), `mkdir`/`remove`/`rename`, `fs.data()` for its
+> own corner, and `fs.open` with a **file object** (`read`/`write`/`seek`/`size`/`close`, **eight open**
+> at most). Each app touches **eight places and no more**: `/data/<id>/` and `/cfg/`, which are
+> writable; `/rtc` and `/fram`, which are **raw memory** (the chip's RTC one and the FRAM) and can also
+> be written; and `/res/` (its own: `apps/<id>/res/`), `/apps/`, `/fonts/` (the disk's faces, the
+> card's and the ones the app itself carries) and `/sd/`, which are only read; and **the limit is the
+> disk**: there is no quota. **`fs.format('/nvs')`, `fs.format('/sd')` and `fs.format('/littlefs')` are
+> the only door that reaches outside this ground** —they wipe the key store, the card and the system's
+> flash, which is what the `wipe` app does with three buttons and a warning card for each—, and
+> `sys.reboot()` is the reboot the same page offers at the end. A path with spaces can be written in
+> quotes (`cat "res/el meu fitxer.txt"`). **`/cfg/` is a door and not a disk**: it points to `cfg/<id>/`
+> of the card if there is one and of the flash if not, and the person chooses it (`cfg` on the console,
+> `fs.cfg()` in Lua).
 >
-> **La xarxa** ja s'encén sense parar res: `net.connect(ssid, pass)` torna una **promesa** i el
-> nucli mira com va a cada torn, amb el termini comptat pel sistema (`E_TIMEOUT`) i un intent alhora
-> (`E_BUSY`). I la contrasenya no s'escriu enlloc: **el provisioning és el d'Espressif** (Security 1
-> amb proof of possession, i **Bluetooth** per defecte, amb `provision softap` com a camí sense
-> Bluetooth), així que la xarxa la porta el telèfon amb l'app *ESP BLE Provisioning*;
-> `net.provision()` **dibuixa el QR al port sèrie** (escrit aquí, `lib/qr`), es resol quan la placa és
-> a la xarxa i `net.forget()` ho esborra. Aquella llibreria fa **qualsevol QR** (nivells L/M/Q/H,
-> modes numèric/alfanumèric/byte) i **també es pot cridar des de Lua** (`qr.encode`), igual que el
-> JSON (`json.get_string`): tota llibreria útil es veu des de Lua, i està escrit a `docs/10`.
+> **The network** already lights up without stopping anything: `net.connect(ssid, pass)` returns a
+> **promise** and the kernel checks how it goes at every turn, with the deadline counted by the system
+> (`E_TIMEOUT`) and a single attempt at a time (`E_BUSY`). And the password is not written anywhere:
+> **provisioning is Espressif's** (Security 1 with proof of possession, and **Bluetooth** by default,
+> with `provision softap` as the path without Bluetooth), so the network is carried in by the phone with
+> the *ESP BLE Provisioning* app; `net.provision()` **draws the QR on the serial port** (written here,
+> `lib/qr`), is resolved when the board is on the network and `net.forget()` erases it. That library
+> makes **any QR** (levels L/M/Q/H, numeric/alphanumeric/byte modes) and **can also be called from Lua**
+> (`qr.encode`), just like JSON (`json.get_string`): every useful library is seen from Lua, and it is
+> written in `docs/10`.
 >
-> **La ràdio és del sistema i s'encén per feina, no per estat**: `wifi`, `provision`, `ntp` i `http`
-> són **comandes** de la shell (no apps), passen per una **cua de peticions** d'una alhora, i quan
-> la cua es buida la ràdio es tanca. Una tasca que necessita la xarxa se la porta ella: `ntp` i
-> `http.get` es connecten amb el que la placa té desat i la deixen anar en acabar. `http.get(url)`
-> baixa una **pàgina amb TLS** (el paquet d'autoritats del build, cap certificat al repositori) i
-> torna una promesa amb `{status, body, bytes}`. La NVS es
-> pot mirar en **lectura** com un directori (`ls /nvs`).
+> **The radio is the system's and it is turned on for a job, not for a state**: `wifi`, `provision`,
+> `ntp` and `http` are **commands** of the shell (not apps), they go through a **queue of requests** one
+> at a time, and when the queue empties the radio is turned off. A task that needs the network carries
+> it itself: `ntp` and `http.get` connect with what the board has saved and let it go at the end.
+> `http.get(url)` downloads a **page with TLS** (the build's bundle of authorities, no certificate in
+> the repository) and returns a promise with `{status, body, bytes}`. The NVS can be looked at in **read
+> only** as a directory (`ls /nvs`).
 >
-> **Totes les apps porten icona** (0.170.1): el manifest la declara, el PNG és a `res/` i el llançador el dibuixa a la
-> cel·la; una app sense icona és una cel·la amb una lletra, i la suite ho posa en vermell el dia que es crea
-> (`test_every_app_of_the_repository_carries_an_icon`, docs/40).
+> **All the apps carry an icon** (0.170.1): the manifest declares it, the PNG is in `res/` and the
+> launcher draws it in the cell; an app without an icon is a cell with a letter, and the suite turns it
+> red the day it appears (`test_every_app_of_the_repository_carries_an_icon`, docs/40).
 >
-> **La pàgina sap ensenyar imatges.** `ui.image(x, y, path[, w, h[, mode[, mask]]])` dibuixa un fitxer del disc a la
-> vista de l'app i `ui.image_info(path)` en diu la família i la mida sense dibuixar-lo: **PNG, JPEG,
-> BMP, GIF, ICO** i els netpbm **PBM/PGM/PPM**, tots amb el mateix codi que compila per a la placa. El
-> color cau a les setze tintes amb la seva lluminància i un **dither ordenat** —un degradat es veu com un
-> degradat—, una imatge amb transparència es compon sobre el paper, i una imatge que el sistema no llegeix
-> ho diu amb un codi en lloc de sortir torta. Qui les fa servir és el lector, que dibuixa la coberta i les
-> figures del llibre.
+> **The page knows how to show images.** `ui.image(x, y, path[, w, h[, mode[, mask]]])` draws a file of
+> the disk in the app's view and `ui.image_info(path)` says its family and its size without drawing it:
+> **PNG, JPEG, BMP, GIF, ICO** and the netpbm **PBM/PGM/PPM**, all with the same code that compiles for
+> the board. The colour falls to the sixteen inks with their luminance and an **ordered dither** —a
+> gradient looks like a gradient—, an image with transparency is composed over the paper, and an image
+> the system does not read says so with a code instead of coming out crooked. Who uses them is the
+> reader, which draws the book's cover and figures.
 >
-> **Hi ha un editor de debò.** `run editor [path]` és un editor de text gràfic que es comanda amb la
-> barra de menús del sistema —**File** obre, desa, desa com i tanca; **View** el torna de només lectura i
-> parteix les línies llargues, les dues amb una casella dins del menú— i el camí s'escriu en una targeta
-> amb el teclat. El fitxer que la persona nomena al prompt és l'únic d'aquell disc que l'app pot desar
-> (`E_INVAL` des d'un altre camí), i la consola sap ser **crua** (`console.raw` i `console.read_byte`:
-> les fletxes senceres, sense eco i sense línia) per a una app que vulgui llegir les tecles ella mateixa.
+> **There is a real editor.** `run editor [path]` is a graphical text editor commanded with the system's
+> menu bar —**File** opens, saves, saves as and closes; **View** makes it read-only and splits the long
+> lines, both with a box inside the menu— and the path is written in a card with the keyboard. The file
+> the person names at the prompt is the only one on that disk the app can save (`E_INVAL` from another
+> path), and the console knows how to be **raw** (`console.raw` and `console.read_byte`: whole arrows,
+> no echo and no line) for an app that wants to read the keys itself.
 >
-> **La pàgina té controls i els dibuixa el sistema.** `ui.panel`, `ui.list`, `ui.textbox`,
+> **The page has widgets and the system draws them.** `ui.panel`, `ui.list`, `ui.textbox`,
 > `ui.textbox_multiline`, `ui.selector`, `ui.checkbox`, `ui.progress`, `ui.slider`, `ui.row`, `ui.tabs`,
 > `ui.dots`, `ui.dialog`, `ui.sparkline`, `ui.chart`, `ui.pie`, `ui.month`, `ui.menu`, `ui.menu_bar`,
-> `ui.notification_bar` i `ui.icon_grid`: cada un és una ranura del nucli on l'app posa camps i el sistema
-> pinta, guarda el focus i la tecla premuda, i **només passa les fletxes al control que les vol**. Les
-> cares del disc viuen una sola vegada a `/fonts` (`res/fonts/`, de només lectura) i no una còpia per app.
-> Els que els fan servir són les apps del disc —el lector, l'editor, la calculadora, el rellotge, l'esborrador, la
-> bateria i el launcher—, i la revisió del projecte antic que va portar-los és a
-> [docs/92](docs/92-ui-del-projecte-antic.md).
-> **Un fitxer llarg, a l'editor, porta la seva barra de desplaçament al cantó dret de la caixa** —la pista diu quant text hi ha i
-> el polze on és la persona— i **es mou amb un swipe** sobre el text: el gest el registra l'app (`on_swipe`), el
-> sistema fa l'aritmètica de les files i el polze, i la finestra no sobreviu a la pàgina que la va obrir.
-> **El teclat** (`ui.keyboard`) és una banda del sistema i no un control: des de 0.85.0 les lletres són
-> **DejaVu Sans Bold** de `/fonts`, dibuixades a doble mida i rebaixades a quatre nivells de tinta —la corba
-> d'una lletra i no una escala de píxels—, amb `MAY` com a **bloqueig de majúscules** (no un shift d'una
-> lletra) i el retrocés i l'enter dibuixats. El dit i el dial el prenen abans que la pàgina, i des de 0.84.0
-> **la vista de l'app és el que queda sobre la banda**: `ui.caps().height` baixa amb el teclat obert i l'app
-> rep `on_resize`, o sigui que cap pàgina ha de restar res a mà. **Prémer una lletra no torna a pintar la
-> banda**: només ho fan el bloqueig i el canvi d'alfabet (0.85.0). **Des de 0.91.0 la banda segueix el focus**:
-> surt quan una caixa que pren tecles (`box.keyboard`) rep el dit o un `kb:show()`, i es tanca quan el dit cau en un
-> botó o a la pàgina; `box.keyboard = false` deixa una caixa de només lectura sense teclat. **El cursor és un bloc de
-> l'amplada de la lletra i parpelleja sol** (0.92.0): el sistema el gira cada 600 ms i torna a pintar la caixa, i
-> l'app no hi ha de portar cap rellotge. **El teclat és una classe amb un pare comú** (0.93.0): `QwertyKeyboard` i
-> `AzertyKeyboard` comparteixen la banda, el dit, el dial i la cara, i només canvien les files; es tria amb
-> `cfg keyboard qwerty`, `cfg keyboard azerty` o `cfg keyboard serial` i la tria sobreviu a l'arrencada.
+> `ui.notification_bar` and `ui.icon_grid`: each one is a slot of the kernel where the app puts fields
+> and the system paints, keeps the focus and the pressed key, and **only passes the arrows to the widget
+> that wants them**. The disk's faces live a single time in `/fonts` (`res/fonts/`, read-only) and not
+> one copy per app. Those that use them are the apps of the disk —the reader, the editor, the
+> calculator, the clock, the wipe app, the battery and the launcher—, and the review of the old project
+> that brought them is in [docs/92](docs/92-ui-of-the-old-project.md).
+> **A long file, in the editor, carries its scroll bar at the right side of the box** —the track says
+> how much text there is and the thumb where the person is— and **it moves with a swipe** over the text:
+> the gesture is registered by the app (`on_swipe`), the system does the arithmetic of the rows and the
+> thumb, and the window does not outlive the page that opened it.
+> **The keyboard** (`ui.keyboard`) is a band of the system and not a widget: since 0.85.0 the letters
+> are **DejaVu Sans Bold** from `/fonts`, drawn at double size and brought down to four levels of ink
+> —the curve of a letter and not a scale of pixels—, with `MAY` as a **caps lock** (not a one-letter
+> shift) and the backspace and the enter drawn. The finger and the dial take it before the page, and
+> since 0.84.0 **the app's view is what is left above the band**: `ui.caps().height` goes down with the
+> keyboard open and the app receives `on_resize`, that is, no page has to subtract anything by hand.
+> **Pressing a letter does not paint the band again**: only the lock and the change of alphabet do
+> (0.85.0). **Since 0.91.0 the band follows the focus**: it comes out when a box that takes keys
+> (`box.keyboard`) receives the finger or a `kb:show()`, and it closes when the finger falls on a button
+> or on the page; `box.keyboard = false` leaves a read-only box without a keyboard. **The cursor is a
+> block of the letter's width and it blinks by itself** (0.92.0): the system flips it every 600 ms and
+> paints the box again, and the app does not have to carry any clock. **The keyboard is a class with a
+> common parent** (0.93.0): `QwertyKeyboard` and `AzertyKeyboard` share the band, the finger, the dial
+> and the face, and only change the rows; it is chosen with `cfg keyboard qwerty`, `cfg keyboard azerty`
+> or `cfg keyboard serial` and the choice survives the boot.
 >
-> **La placa sap dormir.** `sleep [light|deep] <ms>` a la shell i `power.sleep({mode, in_ms})` des
-> de Lua: el son lleuger torna i el profund reinicia la placa, i en tornar l'app que hi havia al
-> davant **es torna a obrir sola** amb `app.args.restore` (després de `on_save`, que és on desa el
-> que vol recordar). El despert és el **temporitzador del RTC** i el **botó**, i el sistema diu quant
-> s'ha desviat: `power: woke on the timer, +N ms from the hour it was given`. `power.battery()` diu
-> `nil` on no hi ha indicador, que és diferent de zero volts. **Al Paper el sistema s'apaga sol fins a
-> la propera alarma** —xip de rellotge, bateria, i ningú fent-lo servir; `power idle off` ho atura—,
-> i a les plaques sense rellotge no s'adorm sol mai, perquè una consola que es menja les tecles és
-> pitjor que gastar. Les dues mesures d'M6 —consum i desviació de l'hora— encara són pendents. I el
-> **processador** es pot dur de **80 a 240 MHz** a mà
-> (`power cpu 240`, `power.cpu(mhz)`): el sistema no el mou sol —no hi ha DFS en aquest
-> framework— i un número que no sigui un dels passos es refusa en comptes d'arrodonir-se.
+> **The board knows how to sleep.** `sleep [light|deep] <ms>` on the shell and
+> `power.sleep({mode, in_ms})` from Lua: the light sleep comes back and the deep one reboots the
+> board, and on returning the app that was in front **opens itself again** with `app.args.restore`
+> (after `on_save`, which is where it saves what it wants to remember). The wake-up is the **RTC
+> timer** and the **button**, and the system says how much it has drifted: `power: woke on the timer,
+> +N ms from the hour it was given`.
+> `power.battery()` says `nil` where there is no indicator, which is different from zero volts. **On the
+> Paper the system powers itself off until the next alarm** —clock chip, battery, and nobody using it;
+> `power idle off` stops it—, and on the boards without a clock it never sleeps by itself, because a
+> console that eats the keys is worse than spending. The two measurements of M6 —consumption and clock
+> deviation— are still pending. And the **processor** can be taken from **80 to 240 MHz** by hand
+> (`power cpu 240`, `power.cpu(mhz)`): the system does not move it by itself —there is no DFS in this
+> framework— and a number that is not one of the steps is refused instead of being rounded.
 >
-> **I les dues coses que aquesta placa té per a una persona.** El **LED** (un WS2812 a G27) és del
-> sistema, que hi diu quatre moments amb quatre efectes —respiració blanca en arrencar, blau mentre la
-> ràdio treballa (que respira si el Bluetooth no té ningú i s'hi queda fix quan té un dispositiu
-> enllaçat), rebot turquesa quan venç una alarma i SOS vermell quan alguna cosa falla—, i una app el
-> pot prendre mentre viu (`led.set(0,0,40)`) o **jugar-hi efectes**
-> (`led.play{kind="breathe", color={0,0,40}, period=3000}`, amb `blink`, `sos`, `bounce` i `steady`, un número
-> de cops o per sempre, i `led.stop(800)` per marxar amb un fade). Els efectes corren **sense cap fil
-> nou i sense aturar res**: el nucli els pinta a final de cada torn i només quan canvien. Els quatre
-> moments del sistema són de l'app, que els pot canviar amb `led.system(...)`. **Quan l'app marxa el
-> llum s'apaga**, no torna a cap color d'abans, perquè un llum encès per ningú és energia. A la shell,
-> `led 00ff00` i `led off`. El
-> **botó** (G39) es llegeix a cada torn del nucli: `button.wait(ms)` dona una promesa amb
-> `{kind="press"|"long", held_ms}` i `on_button(kind, held)` és el hook de qui no vol esperar. **Tres
-> tocs dins d'1,5 s tanquen l'app** i els compta el sistema abans d'avisar-la, o sigui que cap app no
-> se'ls pot empassar. El contracte és de **tira**: `led.pixel(i, r, g, b)` en pinta **un**, i el
-> **Matrix** es pinta sencer així, amb la premissa de sempre: quan l'app marxa, s'apaguen tots.
+> **And the two things this board has for a person.** The **LED** (a WS2812 on G27) is the system's,
+> which says four moments with four effects —white breathing at boot, blue while the radio works
+> (which breathes if Bluetooth has nobody and stays fixed when it has a linked device), turquoise
+> bounce when an alarm expires and red SOS when something fails—, and an app can take it while it
+> lives (`led.set(0,0,40)`) or **play effects on it**
+> (`led.play{kind="breathe", color={0,0,40}, period=3000}`, with `blink`, `sos`, `bounce` and
+> `steady`, a number of times or for ever, and `led.stop(800)` to leave with a fade). The effects run
+> **without any new thread and without stopping anything**: the kernel paints them at the end of every
+> turn and only when they change. The four
+> moments of the system are the app's, which can change them with `led.system(...)`. **When the app
+> leaves the light goes out**, it does not go back to any previous colour, because a light switched on
+> for nobody is energy. On the shell, `led 00ff00` and `led off`. The **button** (G39) is read at every
+> turn of the kernel: `button.wait(ms)` gives a promise with `{kind="press"|"long", held_ms}` and
+> `on_button(kind, held)` is the hook of whoever does not want to wait. **Three taps within 1.5 s close
+> the app** and the system counts them before telling the app, that is, no app can swallow them. The
+> contract is **per strip**: `led.pixel(i, r, g, b)` paints **one**, and the **Matrix** is painted whole
+> like that, with the usual premise: when the app leaves, they all go out.
 >
-> **I el sensor del Matrix**: `imu.read()` torna en **una** lectura l'acceleració en g, el gir en
-> graus per segon i la temperatura del xip en °C. El Lite no en té i la crida respon
-> `E_UNSUPPORTED` en comptes d'inventar zeros.
+> **And the Matrix's sensor**: `imu.read()` returns in **a single** reading the acceleration in g, the
+> rotation in degrees per second and the chip's temperature in °C. The Lite does not have it and the call
+> answers `E_UNSUPPORTED` instead of inventing zeros.
 >
-> **I l'aire de la Paper**: `env.read()` torna la temperatura i la humitat del SHT30 en una sola
-> lectura —dos números i dos CRCs que es comproven abans de donar-los—, i als ATOM respon
-> `E_UNSUPPORTED` perquè no hi ha xip.
+> **And the Paper's air**: `env.read()` returns the temperature and the humidity of the SHT30 in a single
+> reading —two numbers and two CRCs that are checked before giving them—, and on the ATOMs it answers
+> `E_UNSUPPORTED` because there is no chip.
 >
-> **El que queda** és a [90 · Full de ruta](docs/90-full-de-ruta.md), i el que encara no s'ha
-> mesurat va marcat com a **pendent** a la documentació i no se'n dona cap número com si fos mesurat.
+> **What remains** is in [90 · Roadmap](docs/90-roadmap.md), and what has not been measured yet
+> is marked as **pending** in the documentation and no number is given for it as if it had been
+> measured.
 
-## En una frase
+## In one sentence
 
-Una app Lua al davant, alarmes de rellotge per a la feina de fons, i tot el maquinari —pantalla,
-botons, targeta, xarxa, bateria— darrere d'una taula de capacitats que cada placa omple com pot.
+One Lua app in front, clock alarms for the background work, and all the hardware —screen, buttons,
+card, network, battery— behind a table of capabilities that each board fills in as it can.
 
-## Dues bandes, un codi
+## Two boards, one code
 
-| | Placa | PC |
+| | Board | PC |
 |---|---|---|
-| Plataforma | ESP32 (M5 ATOM, ATOM Matrix, Paper, LilyGO T-Koala i M5 TimerCamera-F) | Linux |
-| Entorn de PlatformIO | `m5-atom-lite-idf`, `m5-atom-lite-bluedroid-idf`, `m5-atom-matrix-idf`, `m5-paper-idf`, `esp32-devkit-idf`, `ttgo-t-koala-idf`, `lilygo-t5s3-idf` i `m5-timer-camera-f-idf` | `emulator` (i `test` per a les proves) |
-| Es diu (`sys.board`) | `m5stack-atom` / `m5stack-atom-matrix` / `m5stack-paper` / `ttgo-t-koala` / `lilygo-t5s3-epaper-pro` / `m5-timer-camera-f` | el model que rep a `--board`, que és **obligatori**, mai `emulator` |
-| És de debò (`sys.emulator`) | `false` | `true` |
-| Consola | UART | stdin/stdout en mode cru |
-| Fitxers | LittleFS + NVS, i la targeta SD al Paper i al T-Koala | un directori del disc, i `--sd` per a una targeta |
-| Rellotge | RTC del SoC | rellotge del PC o temps virtual |
+| Platform | ESP32 (M5 ATOM, ATOM Matrix, Paper, LilyGO T-Koala and M5 TimerCamera-F) | Linux |
+| PlatformIO environment | `m5-atom-lite-idf`, `m5-atom-lite-bluedroid-idf`, `m5-atom-matrix-idf`, `m5-paper-idf`, `esp32-devkit-idf`, `ttgo-t-koala-idf`, `lilygo-t5s3-idf` and `m5-timer-camera-f-idf` | `emulator` (and `test` for the tests) |
+| Its name (`sys.board`) | `m5stack-atom` / `m5stack-atom-matrix` / `m5stack-paper` / `ttgo-t-koala` / `lilygo-t5s3-epaper-pro` / `m5-timer-camera-f` | the model it receives at `--board`, which is **mandatory**, never `emulator` |
+| It is real (`sys.emulator`) | `false` | `true` |
+| Console | UART | stdin/stdout in raw mode |
+| Files | LittleFS + NVS, and the SD card on the Paper and on the T-Koala | a directory of the disk, and `--sd` for a card |
+| Clock | SoC RTC | PC clock or virtual time |
 
-El nucli, l'intèrpret i les dependències de Lua són els mateixos a les dues bandes. Només canvien
-les implementacions de placa. La regla que ho fa possible: **`#include <Arduino.h>` només existeix a
-`lib/pal_esp32/` i `src/main.cpp`** —el punt d'entrada, que només compila sota
-`ARDUINO`—, i a la resta del projecte no n'hi ha cap. Es comprova amb un `grep`.
+The kernel, the interpreter and the Lua dependencies are the same on both boards. Only the board
+implementations change. The rule that makes it possible: **`#include <Arduino.h>` only exists in
+`lib/pal_esp32/` and `src/main.cpp`** —the entry point, which only compiles under `ARDUINO`—, and in
+the rest of the project there is none. It is checked with a `grep`.
 
-## Índex de la documentació
+## Documentation index
 
-| Document | Què hi ha |
+| Document | What is there |
 |---|---|
-| [00 · Visió](docs/00-visio.md) | Principis, no-objectius i glossari |
-| [10 · Arquitectura](docs/10-arquitectura.md) | Capes, bucle del nucli, arrencada, estats d'una app, mapa del repositori |
-| [20 · Intèrpret Lua](docs/20-interpret-lua.md) | Versió, flags, mòduls, sandbox, pressupostos, errors |
-| [30 · API de Lua](docs/30-api-lua.md) | Referència de tots els mòduls que veu una app |
-| [40 · Apps i manifest](docs/40-apps-i-manifest.md) | Format d'una app, manifest, cicle de vida, handlers d'extensió |
-| [41 · Moonlight Installer](docs/41-moonlight-installer.md) | La botiga d'apps: el llistat del dipòsit, la cerca, la fitxa, instal·lar i treure des del vidre |
-| [45 · Portar una app del paper](docs/45-portar-una-app-del-paper.md) | El procediment per portar una app de `OLD/PaperOS` amb la mateixa cara: recursos, icones, mides i les trampes d'aquest sistema |
-| [46 · L'EPUB: el motor i el port](docs/46-epub-el-motor-i-el-port.md) | El lector d'EPUB del paper, funcionalitat per funcionalitat, i el pla de portar-lo aquí |
-| [50 · HAL i plaques](docs/50-hal-i-plaques.md) | Interfícies, taula de capacitats, com s'afegeix una placa |
-| [60 · Temps i alarmes](docs/60-temps-i-alarmes.md) | Fonts de temps, cua d'alarmes, finestra d'alarma, son |
-| [70 · Sistema de fitxers](docs/70-sistema-de-fitxers.md) | Muntatges virtuals, finestra de lectura, quotes |
-| [75 · Pressupost de memòria](docs/75-pressupost-de-memoria.md) | Regles d'allocació i què es mesura |
-| [80 · Compilació i proves](docs/80-compilacio-i-proves.md) | Entorns, proves natives, què no es pot provar sense maquinari |
-| [85 · Emulador](docs/85-emulador.md) | Com es fa servir i què no simula |
-| [90 · Full de ruta](docs/90-full-de-ruta.md) | El que queda, fita per fita, amb el criteri per tancar-la |
-| [92 · La UI del projecte antic](docs/92-ui-del-projecte-antic.md) | Revisió de `OLD/PaperOS`: els controls, les regles d'e-ink i què val la pena portar |
-| [95 · Mesures a la placa](docs/95-mesures-a-la-placa.md) | El full de camp: què cal mesurar al maquinari, amb quin comandament i on va cada número |
+| [00 · Vision](docs/00-vision.md) | Principles, non-goals and glossary |
+| [10 · Architecture](docs/10-architecture.md) | Layers, kernel loop, boot, states of an app, map of the repository |
+| [20 · Lua interpreter](docs/20-lua-interpreter.md) | Version, flags, modules, sandbox, budgets, errors |
+| [30 · Lua API](docs/30-lua-api.md) | Reference of all the modules an app sees |
+| [40 · Apps and manifest](docs/40-apps-and-manifest.md) | Format of an app, manifest, life cycle, extension handlers |
+| [41 · Moonlight Installer](docs/41-moonlight-installer.md) | The app store: the repository listing, the search, the sheet, installing and removing from the screen |
+| [45 · Porting an app from the paper project](docs/45-porting-an-app-from-the-paper.md) | The procedure to port an app from `OLD/PaperOS` with the same face: resources, icons, sizes and the traps of this system |
+| [46 · The EPUB: the engine and the port](docs/46-epub-engine-and-port.md) | The PaperOS EPUB reader, feature by feature, and the plan to port it here |
+| [47 · The camera and its web service](docs/47-the-camera-and-its-web-service.md) | What the camera app turns on, the key it publishes, which route answers what, what every error number means and how another lunokOS finds it |
+| [50 · HAL and boards](docs/50-hal-and-boards.md) | Interfaces, table of capabilities, how a board is added |
+| [60 · Time and alarms](docs/60-time-and-alarms.md) | Sources of time, queue of alarms, alarm window, sleep |
+| [70 · File system](docs/70-file-system.md) | Virtual mounts, read window, quotas |
+| [75 · Memory budget](docs/75-memory-budget.md) | Allocation rules and what is measured |
+| [80 · Build and tests](docs/80-build-and-tests.md) | Environments, native tests, what cannot be tested without hardware |
+| [85 · Emulator](docs/85-emulator.md) | How it is used and what it does not simulate |
+| [90 · Roadmap](docs/90-roadmap.md) | What remains, milestone by milestone, with the criterion to close it |
+| [92 · The UI of the old project](docs/92-ui-of-the-old-project.md) | Review of `OLD/PaperOS`: the widgets, the e-ink rules and what is worth porting |
+| [93 · Interface design](docs/93-interface-design.md) | The size and contrast rule: millimetres, minimum sizes, ink on paper, the back door of every page, and how a size is checked |
+| [95 · Measurements on the board](docs/95-board-measurements.md) | The field sheet: what has to be measured in hardware, with which command and where each number goes |
 
-## Lleis que no es trenquen
+## Laws that are not broken
 
-1. **Una app alhora.** Mai dues MVs vives.
-2. **Cap crida de C bloqueja** el nucli; el que espera, espera amb una promesa.
-3. **Cap fitxer es carrega sencer**; es llegeix per finestra.
-4. **Res de `String` ni `std::string`** al nucli: buffers fixos.
-5. **C++11** estricte, perquè és el que compila el nucli d'Arduino per a ESP32.
-6. **Cap `#ifdef` de placa.** El que canvia entre bandes és una capçalera amb el mateix nom i
-   contingut diferent (`board/identity.h`, `board/impl.h`), i el camí d'inclusió de l'entorn decideix
-   quina es veu.
-7. Els comptadors de memòria i de temps que no s'hagin mesurat es diuen **pendents**.
-8. **El codi mana sobre la documentació.** Si un document i el codi no diuen el mateix, el document
-   està malament i es canvia al mateix commit que el codi. La documentació explica **com funciona el
-   projecte avui**; el que s'ha arreglat i quan ho diu git, no els documents.
-9. **Cap maquinari sense la seva política d'energia.** Dormir és l'única manera d'estalviar bateria:
-   cada peça que tingui una alimentació commutada, un mode de repòs o un reset s'implementa amb les
-   dues meitats —com s'encén quan cal i com es deixa apagada quan no—, i el despert l'arma **el
-   rellotge més exacte que hi hagi** i no el primer que funcioni (docs/50, docs/60). I si la placa
-   sap **apagar-se del tot** i tornar-se a encendre sola, això és el que fa quan ha de dormir molt:
-   al Paper, `sleep deep` no és un son, és una apagada amb l'alarma del rellotge armada. I qui ho
-   decideix **no és l'app que ho demana sinó el nucli**: a cada torn, si hi ha una alarma pendent i
-   ningú no fa servir la placa, s'apaga fins a aquella alarma i el quars la compta.
-10. **Cada canvi puja la versió, i la puja en el mateix commit** (`kernel::kVersion`, docs/80):
-    **Z** si és un pedaç —una correcció, un número mesurat, un document que deia una cosa falsa—,
-    **Y** si és una cosa nova que una persona o una app pot fer servir —una crida de Lua, un
-    comandament, una peça de maquinari conduïda—, i **X** si és una reescriptura de debò, d'aquelles
-    que fan que una app que anava s'hagi de tornar a mirar. El CI ho comprova amb
-    `tools/check_version.py`: un commit que canvia fitxers i no puja el número no passa.
+1. **One app at a time.** Never two live VMs.
+2. **No C call blocks** the kernel; what waits, waits with a promise.
+3. **No file is loaded whole**; it is read by window.
+4. **No `String` or `std::string`** in the kernel: fixed buffers.
+5. **C++11** strict, because that is what the Arduino kernel compiles for the ESP32.
+6. **No board `#ifdef`.** What changes between boards is a header with the same name and a different
+   content (`board/identity.h`, `board/impl.h`), and the environment's include path decides which one is
+   seen.
+7. The memory and time counters that have not been measured are called **pending**.
+8. **The code rules over the documentation.** If a document and the code do not say the same, the
+   document is wrong and it is changed in the same commit as the code. The documentation explains **how
+   the project works today**; what was fixed and when is said by git, not by the documents.
+9. **No hardware without its power policy.** Sleeping is the only way to save battery: each piece that
+   has a switched supply, a rest mode or a reset is implemented with both halves —how it is turned on
+   when needed and how it is left off when not—, and the wake-up is armed by **the most exact clock
+   there is** and not the first that works (docs/50, docs/60). And if the board knows how to **switch
+   itself off completely** and turn itself back on, that is what it does when it has to sleep a lot: on
+   the Paper, `sleep deep` is not a sleep, it is a power-off with the clock's alarm armed. And who
+   decides it **is not the app that asks but the kernel**: at every turn, if there is a pending alarm
+   and nobody is using the board, it powers off until that alarm and the quartz counts it.
+10. **Every change raises the version, and raises it in the same commit** (`kernel::kVersion`, docs/80):
+    **Z** if it is a patch —a fix, a measured number, a document that said something false—, **Y** if it
+    is something new that a person or an app can use —a Lua call, a command, a piece of hardware
+    driven—, and **X** if it is a real rewrite, one of those that make an app that was working have to be
+    looked at again. The CI checks it with `tools/check_version.py`: a commit that changes files and does
+    not raise the number does not pass.
 
-## Compilació i emulador
+## Build and emulator
 
 ```
-# per a --gui: SDL2 (recomanat) o, si no hi és, Xlib
+# for --gui: SDL2 (recommended) or, if it is not there, Xlib
 # Debian/Ubuntu: sudo apt install libsdl2-dev
-pio run -e emulator      # binari per al PC
+pio run -e emulator      # binary for the PC
 ./.pio/build/emulator/program --board m5stack-atom
-# l'emulador es diu la placa que és: --board m5stack-atom (obligatori),
-# m5stack-atom-matrix, m5stack-paper, ttgo-t-koala, lilygo-t5s3-epaper-pro o
-# m5-timer-camera-f. `sys.board` respon aquest nom i `sys.emulator` continua cert
-pio run -e m5-atom-lite-idf  # firmware (el puja l'amo, mai una sessió automàtica)
-pio run -e m5-atom-lite-bluedroid-idf  # el mateix ATOM Lite amb Bluedroid i l'A2DP: envia so a un altaveu
-pio run -e m5-atom-matrix-idf # la placa del panell: 25 llums al mateix GPIO27
-pio run -e m5-paper-idf      # la M5 Paper (v1.0 i v1.1): e-ink, 16 MB, PSRAM (docs/50)
-pio run -e esp32-devkit-idf  # el mínim: un ESP32 DevKit de 4 MB, sense PSRAM ni res a sobre
-pio run -e ttgo-t-koala-idf  # la LilyGO T-Koala: WROVER-B, 4 MB de PSRAM mapejada, LED i SD
-pio run -e lilygo-t5s3-idf   # la T5 E-Paper S3 Pro: ESP32-S3, 16 MB i el panell ED047TC1
-pio run -e m5-timer-camera-f-idf  # la M5 TimerCamera-F: ESP32, 4 MB, càmera OV3660, cel·la i BM8563 (sense vidre)
-pio test -e test             # proves natives
+# the emulator is named after the board it is: --board m5stack-atom (mandatory),
+# m5stack-atom-matrix, m5stack-paper, ttgo-t-koala, lilygo-t5s3-epaper-pro or
+# m5-timer-camera-f. `sys.board` answers this name and `sys.emulator` stays true
+pio run -e m5-atom-lite-idf  # firmware (the owner uploads it, never an automatic session)
+pio run -e m5-atom-lite-bluedroid-idf  # the same ATOM Lite with Bluedroid and A2DP: it sends sound to a speaker
+pio run -e m5-atom-matrix-idf # the panel board: 25 lights on the same GPIO27
+pio run -e m5-paper-idf      # the M5 Paper (v1.0 and v1.1): e-ink, 16 MB, PSRAM (docs/50)
+pio run -e esp32-devkit-idf  # the minimum: an ESP32 DevKit of 4 MB, with no PSRAM and nothing on top
+pio run -e ttgo-t-koala-idf  # the LilyGO T-Koala: WROVER-B, 4 MB of mapped PSRAM, LED and SD
+pio run -e lilygo-t5s3-idf   # the T5 E-Paper S3 Pro: ESP32-S3, 16 MB and the ED047TC1 panel
+pio run -e m5-timer-camera-f-idf  # the M5 TimerCamera-F: ESP32, 4 MB, OV3660 camera, cell and BM8563 (no glass)
+pio test -e test             # native tests
 ```
 
-**Les vuit bandes són d'ESP-IDF i els noms vells no existeixen** (0.190.171, i la vuitena des de la 1.0.20): `-e m5-atom`, `-e m5-atom-idf`, `-e m5-paper`,
-`-e esp32-devkit`, `-e ttgo-t-koala` i `-e lilygo-t5s3` responen `UnknownEnv`, i els fitxers dels seus HALs i les seves fitxes de
-`boards/` es queden al repositori (docs/80). **L'ATOM Lite compta doble** (0.200.75): el mateix xip es compila amb dues ràdios —
-NimBLE per al teclat, que és `m5-atom-lite-idf`, i Bluedroid amb l'A2DP per fer sonar un altaveu, que és
-`m5-atom-lite-bluedroid-idf` i porta les apps `speaker` i `tones`—, i el nom diu quina porta perquè dues files «atom lite» no es
-podien llegir.
+**The eight boards are ESP-IDF and the old names do not exist** (0.190.171, and the eighth since
+1.0.20): `-e m5-atom`, `-e m5-atom-idf`, `-e m5-paper`, `-e esp32-devkit`, `-e ttgo-t-koala` and
+`-e lilygo-t5s3` answer `UnknownEnv`, and the files of their HALs and their sheets in `boards/` stay in
+the repository (docs/80). **The ATOM Lite counts twice** (0.200.75): the same chip is compiled with two
+radios —NimBLE for the keyboard, which is `m5-atom-lite-idf`, and Bluedroid with the A2DP to make a
+speaker sound, which is `m5-atom-lite-bluedroid-idf` and carries the `speaker` and `tones` apps—, and the
+name says which one it carries because two rows "atom lite" could not be read.
 
-`LUNOK_GUI=sdl`, `LUNOK_GUI=x11` o `LUNOK_GUI=none` força el backend de la finestra; sense cap
-d'ells, la build tria SDL2 si el troba, després X11, i finalment un emulador sense finestra.
+`LUNOK_GUI=sdl`, `LUNOK_GUI=x11` or `LUNOK_GUI=none` forces the window backend; with none of them, the
+build chooses SDL2 if it finds it, then X11, and finally an emulator without a window.
 
-Al prompt de l'emulador: `help`, `version`, `caps`, `mem`, `apps` (`cfg sort on` la fa sortir **de l'app més usada a la
-menys**, amb el número de cada una i les que ningú ha obert al darrere, en l'ordre de la porta), `apps remove <id>` (esborra l'app
-d'aquell nom —`reader` o `reader-SD`, que és la còpia de la targeta—, del disc on és, i els seus ajustos i
-dades es queden),
-`mounts`, `run <id> [path] [&]` (l'ampersand al final **deixa l'app en segon pla**: el prompt torna de
-seguida, el `stdin`, el `stdout` i el `stderr` de l'app queden desenganxats d'aquesta consola i el que l'app
-imprimeix va al `log`; no hi ha cap fil ni cap segona tasca, l'app es segueix atenent al mateix torn que
-sempre —i un segon mot que comenci per guió són els **commutadors** de l'app, que arriben a `app.args.flags`:
-`run appinfo -d battery` obre la fitxa de la bateria—),
-`lua` (el prompt es torna l'intèrpret, amb tota l'API, i `exit` en surt), `ls`, `cat <fitxer>`,
-`hexdump <fitxer>` (els bytes en hex i en visible), `open [app] <path>`, `wifi` (`scan`, `add`, `connect`, `forget`, `stop`), `provision [softap]`,
-`ntp`, `http <url>`, `repo [owner/repo] [dir]` i `repo info <app>` (les carpetes d'un directori del repositori i el manifest d'una app, de GitHub), `repo install <app>` (el directori sencer d'una app, al disc que `cfg` diu), `power [cpu [mhz]]`, `power last` (quant es va desviar l'últim son), `power
-idle [on|off]` (si la placa pot dormir-se sola fins a la pròxima alarma), `led`,
-`button`, `sleep [light|deep] <ms>` (o `sleep at <hora>` per a una hora concreta), `serial` (`claim` i `release`: el port
-sèrie queda cedit a qui el demana i mentres ho és **el sistema no hi escriu**), `cfg`
-(`auto`, `sd` o `littlefs`: on van els ajustos de les apps; i `cfg keyboard`, `cfg boot`, `cfg home`,
-`cfg tz`, `cfg leap`, `cfg week` i `cfg sort`, els ajustos del sistema, el de l'hora de la persona, els dos del
-calendari i el de l'ordre de les apps del llançador), `log`,
-`verbose on|off`, `clear`, `reboot` i `poweroff` (talla el corrent de la placa si en té el control; si
-no, ho diu). **`exit` i `logout`** tanquen la sessió de la consola, i què vol dir tancar depèn de la consola:
-**en un port sèrie** (la placa) la sessió no es pot tancar de debò, així que el sistema ho diu i espera un
-**Enter** per obrir-ne una de nova; **en un terminal virtual** (l'emulador) la sessió es tanca de veritat i
-l'execució s'atura. **Ctrl+D** fa el mateix que `exit`. `cat` i `hexdump`
-sempre necessiten un camí: un camí que el prompt endevina és el camí que no s'ha demanat, i `/rtc` —que és
-el que abans sortia quan no es deia res— es mira dient-lo (`hexdump /rtc`).
+At the emulator's prompt: `help`, `version`, `caps`, `mem`, `apps` (`cfg sort on` makes it come out
+**from the most used app to the least**, with the number of each one and the ones nobody has opened at
+the back, in the order of the door), `apps remove <id>` (deletes the app of that name —`reader` or
+`reader-SD`, which is the card's copy—, from the disk where it is, and its settings and data stay),
+`mounts`, `run <id> [path] [&]` (the ampersand at the end **leaves the app in the background**: the
+prompt comes back straight away, the app's `stdin`, `stdout` and `stderr` are detached from this console
+and what the app prints goes to the `log`; there is no thread and no second task, the app is still
+attended in the same turn as always —and a second word that begins with a dash are the app's
+**switches**, which arrive at `app.args.flags`: `run appinfo -d battery` opens the battery's sheet—),
+`lua` (the prompt becomes the interpreter, with the whole API, and `exit` leaves it), `ls`,
+`cat <file>`, `hexdump <file>` (the bytes in hex and in visible), `open [app] <path>`, `wifi` (`scan`,
+`add`, `connect`, `forget`, `stop`), `provision [softap]`, `ntp`, `http <url>`, `repo [owner/repo] [dir]`
+and `repo info <app>` (the folders of a repository directory and an app's manifest, from GitHub),
+`repo install <app>` (the whole directory of an app, to the disk `cfg` says), `power [cpu [mhz]]`,
+`power last` (how much the last sleep drifted), `power idle [on|off]` (whether the board can sleep by
+itself until the next alarm), `led`, `button`, `sleep [light|deep] <ms>` (or `sleep at <time>` for a
+specific time), `serial` (`claim` and `release`: the serial port is handed over to whoever asks for it
+and while it is **the system does not write to it**), `cfg` (`auto`, `sd` or `littlefs`: where the apps'
+settings go; and `cfg keyboard`, `cfg boot`, `cfg home`, `cfg tz`, `cfg leap`, `cfg week` and `cfg sort`,
+the system's settings, the one of the person's time, the two of the calendar and the one of the order of
+the launcher's apps), `log`, `verbose on|off`, `clear`, `reboot` and `poweroff` (cuts the board's power
+if it has control of it; if not, it says so). **`exit` and `logout`** close the console session, and
+what closing means depends on the console: **on a serial port** (the board) the session cannot really be
+closed, so the system says so and waits for an **Enter** to open a new one; **in a virtual terminal**
+(the emulator) the session really closes and the run stops. **Ctrl+D** does the same as `exit`. `cat`
+and `hexdump` always need a path: a path the prompt guesses is the path that has not been asked for,
+and `/rtc` —which is what used to come out when nothing was said— is looked at by saying it
+(`hexdump /rtc`).
 
-El disc de l'emulador és el del seu build, **`build/disk/emulator`** —el `data/` del sistema i **totes les
-apps d'`apps/`**, enllaçades i no copiades des del 8/11: l'emulador no té placa, així que les rep totes, i el
-llançador les ensenya a la graella—, i `--flash <dir>` en tria una altra; la tasca
-**lunokOS: seed emulator disk** de VS Code copia les apps de `apps/` a `emulator/littlefs`, que és
-el que es fa servir quan es vol un disc propi (`--flash emulator/littlefs`) — i és una **còpia**, que
-després d'editar una app **no** es refresca tota sola—. Per córrer un
-guio sense seure al davant: `./.pio/build/emulator/program --board m5stack-atom --script <fitxer>`.
+The emulator's disk is the one of its build, **`build/disk/emulator`** —the system's `data/` and **all
+the apps of `apps/`**, linked and not copied since 8/11: the emulator has no board, so it receives all of
+them, and the launcher shows them in the grid—, and `--flash <dir>` chooses another one; the
+**lunokOS: seed emulator disk** task of VS Code copies the apps of `apps/` to `emulator/littlefs`, which
+is what is used when a disk of its own is wanted (`--flash emulator/littlefs`) — and it is a **copy**,
+which after editing an app is **not** refreshed by itself—. To run a script without sitting in front:
+`./.pio/build/emulator/program --board m5stack-atom --script <file>`.
 
-Les proves que obrin la finestra de l'emulador (`--gui`) es fan **en un X propi**, mai al `DISPLAY` de
-l'usuari: un X virtual (`xvfb-run -a`, per exemple) o un servidor X que la prova encengui i apagui.
-Així no es mou el ratolí, no es roba el focus ni es tapen finestres. La finestra de l'emulador és
-**SDL2** quan hi és, amb **X11** de reserva; `pio test` no enllaça cap de les dues i no obre cap
-finestra. Els detalls són a [80 · Compilació i proves](docs/80-compilacio-i-proves.md) i
-[85 · Emulador](docs/85-emulador.md).
+The tests that open the emulator's window (`--gui`) are done **in an X of their own**, never on the
+user's `DISPLAY`: a virtual X (`xvfb-run -a`, for example) or an X server that the test starts and stops.
+That way the mouse does not move, the focus is not stolen and no windows are covered. The emulator's
+window is **SDL2** when it is there, with **X11** as a fallback; `pio test` links neither of the two and
+opens no window. The details are in [80 · Build and tests](docs/80-build-and-tests.md) and
+[85 · Emulator](docs/85-emulator.md).
 
-## Llicència
+## Licence
 
-**GNU Affero General Public License, versió 3** — el text sencer és a `LICENSE`, a l'arrel. És
-copyleft i, a diferència de la GPL, també compta l'ús **per xarxa**: qui faci servir una versió
-modificada com a servei ha de publicar el codi que hi ha darrere.
+**GNU Affero General Public License, version 3** — the whole text is in `LICENSE`, at the root. It is
+copyleft and, unlike the GPL, it also counts **network** use: whoever uses a modified version as a
+service has to publish the code behind it.
 
-**Les marques de la targeta de la barra són clipart i no són meves**: `data/res/icons/*.png` i els
-mestres de `tools/icons/system/` surten de **Font Awesome Free 5.15.4** —els glifs sota **SIL OFL
-1.1** i les icones sota **CC BY 4.0**—, que és la mateixa família de què el projecte del paper va
-treure les seves marques. El crèdit és de Font Awesome (<https://fontawesome.com>) i el catàleg
-sencer i la llicència són al paquet; `tools/iconart.py` només els rasteritza.
+**The marks of the bar's card are clipart and are not mine**: `data/res/icons/*.png` and the masters of
+`tools/icons/system/` come from **Font Awesome Free 5.15.4** —the glyphs under **SIL OFL 1.1** and the
+icons under **CC BY 4.0**—, which is the same family PaperOS took its marks from. The
+credit is Font Awesome's (<https://fontawesome.com>) and the whole catalogue and the licence are in the
+package; `tools/iconart.py` only rasterises them.

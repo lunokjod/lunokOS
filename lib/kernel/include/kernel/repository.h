@@ -44,8 +44,8 @@ class Listing {
   // **The one listing the system walks at a time** (0.88.4): a name and an address, and the window of the file. A frame
   // like that is not a frame of the board —the stack of the loop task is sixteen kilobytes and the QR of four broke it
   // once with a canary watchpoint (docs/75)—, so there is one object, `entry_at` and the shell's listing walk it, and
-  // `open` throws away whatever the one before left in it. **Els dos kilobytes de la finestra no són aquí des de la
-  // 0.190.260**: `open` els demana a `pal::extra_memory()` i es queden amb aquest objecte, que és de dos-cents bytes.
+  // `open` throws away whatever the one before left in it. **The two kilobytes of the window are not here since
+  // 0.190.260**: `open` asks `pal::extra_memory()` for them and stays with this object, which is two hundred bytes.
   static Listing& one();
 
  private:
@@ -76,7 +76,7 @@ class Listing {
 
   hal::IStorage* storage_ = nullptr;
   hal::FileSlot slot_ = {};
-  // **La finestra del fitxer es demana i es queda** (0.190.260, l'amo: *«cal estalviar memoria … cosetes petites»*): two
+  // **The file window is asked for and stays** (0.190.260, the owner: *«we must save memory … little things»*): two
   // kilobytes of `.bss` that a board paid from power-on for a reader a person uses at a `store`. `open` takes it from
   // `pal::extra_memory()` —PSRAM when the board has one, the memory of the house when it has not— the first time somebody
   // walks a listing, and it stays: a window taken and given back at every open is the same bytes moved four times a second

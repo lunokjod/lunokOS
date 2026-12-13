@@ -1,47 +1,47 @@
--- paint: la pàgina on el dit dibuixa i el dibuix no surt fins que el dit s'ha aixecat (0.192.47).
+-- paint: the page where the finger draws and the drawing does not come out until the finger has lifted (0.192.47).
 --
--- **El que l'amo va demanar** (*«Fer un app de dibuix a má alçada: Mentre el dit sigui al vidre no dibuixar res, guardar tots els
--- moviments del dit i pendre mostres del dit a la major velocitat possible mentre l'usuari traça el dibuix … Un cop el dit s'hagi
--- aixecat (passats 2,3 segons) es fa el dibuixat»*). Un vidre d'e-ink no és un lienç que segueix un dit: cada tinta que s'hi posa
--- és una passada del panell, i una passada per cada mostra d'un dit que es mou és un vidre que va mitja passa per darrere de la mà.
--- O sigui que aquesta pàgina fa el contrari del que sembla: **mentre el dit hi és no es pinta res**, el que es fa és apuntar-ne el
--- camí, i quan el vidre s'ha quedat quiet **dos segons i mig** tot el que s'ha apuntat es pinta d'un sol cop (`gc16`).
+-- **What the owner asked for** (*«Make a freehand drawing app: While the finger is on the glass do not draw anything, keep all the
+-- movements of the finger and take samples of the finger at the highest possible speed while the user traces the drawing … Once the finger has
+-- lifted (after 2.3 seconds) the drawing is done»*). An e-ink glass is not a canvas that follows a finger: every ink put on it
+-- is a pass of the panel, and a pass for every sample of a finger that moves is a glass that is half a pass behind the hand.
+-- So this page does the opposite of what it seems: **while the finger is there nothing is painted**, what is done is noting its
+-- path, and when the glass has gone quiet **two and a half seconds** everything that has been noted is painted in one single pass (`gc16`).
 --
---   - **Les mostres són les del xip i prou**. El panell d'aquesta placa (GT911) dona un marc cada deu mil·lisegons i el nucli el
---     pregunta al mateix ritme; aquest bucle pregunta a `touch.read()` cada dos mil·lisegons mentre el dit hi és, o sigui que **no
---     se'n perd cap** i les que es repeteixen (el mateix marc llegit dues vegades) es llencen perquè el punt sigui el mateix. Un
---     bucle que preguntés molt més de pressa no trauria ni una mostra més: el que mana és el xip i no el bucle (docs/30, docs/50).
---   - **El paper és un `ui.canvas`** i no la pàgina: el dibuix s'ha de poder desar (una captura dels seus píxels) i s'ha de poder
---     omplir amb el cubell, i les dues coses demanen un canvas amb buffer propi (docs/30, docs/90).
---   - **El fitxer més barat que aquest sistema té és un `ICS1`**: quatre bits per píxel, l'amplada sempre parell, i una capçalera
---     de vuit bytes —`ICS1`, l'amplada i l'alçada—. És exactament el que `cv:capture` dona, o sigui que desar un dibuix és escriure
---     una capçalera i copiar el bloc, i el fitxer es pot tornar a obrir amb `cv:image` com qualsevol foto. **I és el format de les
---     miniatures d'aquest sistema** (`.<nom>.cache.ics`), o sigui que el dibuix que algú desa aquí té la seva cara feta pel sistema
---     sense que aquesta pàgina faci res (docs/46, C11, docs/70).
---   - **L'extensió és `.ics` i la demana el manifest** (`"opens": "ics"`), i **no hi ha cap `Open` al menú** (l'amo: *«No posis
---     l'opció "Open", ja es fà desde l'app Files o la comanda open»*): la porta que obre un dibuix és la del sistema —una fila de
---     `Files`, `run paint <camí>` o `app.run('paint', true, nil, camí)`— i el camí arriba a `app.args.path` (docs/40, docs/45).
---   - **`Export` escriu un `PNG` de vuit bits de gris, i el fa el sistema** (0.192.51): `paper:export(path)` dona el canvas i el
---     camí, i el nucli —que ja té els píxels i l'escriptor de la llibreria d'imatges— escriu el fitxer. Abans era un PGM escrit fila a
---     fila des de Lua, que és el que penjava l'app (l'amo: *«Si exportar la imatge a png es massa feixuc per l'app lua, que ho faci el
---     sistema (li passes el canvas i ell guarda)»*, docs/30, docs/75).
---   - **Les tres portes del nom, i què fa cadascuna** (0.192.53): `Save` desa **al nom que el dibuix ja té** i només pregunta quan no
---     en té; `Save as` pregunta sempre —és la porta per a un altre nom, i el camp comença amb el d'ara—; i `Export` pregunta sempre i
---     suggereix **el nom del dibuix**, perquè el que canvia és només l'extensió i el PNG queda al costat del `.ics` (l'amo: *«Al
---     polsar "Export" d'un arxiu ja guardat, usa el mateix nom per l'arxiu exportat (l'extensiò es diferent)»* i *«A exportar sempre
---     pregunt nom, només suggereix el mateix nom que s'ha guardat»*) (docs/30, docs/90).
---   - **Les eines són les del sistema**: el pinzell i el cubell són dues marques de `tools/iconart.py` (`paint-brush` i
---     `fill-drip`), com la casa, la roda i la creu de la targeta de la barra, i la paleta és **els setze tons que el vidre té** —un
---     color i no setze és una mentida d'aquest panell— (docs/45, docs/92).
---   - **El pinzell arriba als seixanta-quatre píxels** (0.192.56, l'amo: *«El tamany del pinzell de l'app Paint ha de ser un rang mes
---     gran, el pinzell ha de poder ser molt mes gruixut, 16px no es suficient»*): the slider was a range of sixteen and the widest
+--   - **The samples are the chip's and that is all**. The panel of this board (GT911) gives a frame every ten milliseconds and the kernel
+--     asks it at the same rhythm; this loop asks `touch.read()` every two milliseconds while the finger is there, so **not
+--     one is lost** and the ones that repeat (the same frame read twice) are thrown away so that the point is the same. A
+--     loop that asked much faster would not take out a single sample more: what rules is the chip and not the loop (docs/30, docs/50).
+--   - **The paper is a `ui.canvas`** and not the page: the drawing has to be able to be saved (a capture of its pixels) and has to be able to
+--     be filled with the bucket, and both things ask for a canvas with a buffer of its own (docs/30, docs/90).
+--   - **The cheapest file this system has is an `ICS1`**: four bits per pixel, the width always even, and a header
+--     of eight bytes —`ICS1`, the width and the height—. It is exactly what `cv:capture` gives, so saving a drawing is writing
+--     a header and copying the block, and the file can be opened again with `cv:image` like any photo. **And it is the format of the
+--     thumbnails of this system** (`.<name>.cache.ics`), so the drawing somebody saves here has its face made by the system
+--     without this page doing anything (docs/46, C11, docs/70).
+--   - **The extension is `.ics` and the manifest asks for it** (`"opens": "ics"`), and **there is no `Open` in the menu** (the owner: *«Do not put
+--     the "Open" option, it is already done from the Files app or the open command»*): the door that opens a drawing is the system's —a row of
+--     `Files`, `run paint <path>` or `app.run('paint', true, nil, path)`— and the path arrives at `app.args.path` (docs/40, docs/45).
+--   - **`Export` writes a `PNG` of eight bits of grey, and the system does it** (0.192.51): `paper:export(path)` gives the canvas and the
+--     path, and the kernel —which already has the pixels and the writer of the image library— writes the file. Before it was a PGM written line by
+--     line from Lua, which is what hung the app (the owner: *«If exporting the image to png is too heavy for the lua app, let the
+--     system do it (you pass it the canvas and it saves)»*, docs/30, docs/75).
+--   - **The three doors of the name, and what each one does** (0.192.53): `Save` saves **to the name the drawing already has** and only asks when it
+--     has none; `Save as` always asks —it is the door for another name, and the field starts with the current one—; and `Export` always asks and
+--     suggests **the name of the drawing**, because what changes is only the extension and the PNG stays next to the `.ics` (the owner: *«When
+--     pressing "Export" of an already saved file, use the same name for the exported file (the extension is different)»* and *«When exporting always
+--     ask for a name, only suggest the same name that has been saved»*) (docs/30, docs/90).
+--   - **The tools are the system's**: the brush and the bucket are two marks of `tools/iconart.py` (`paint-brush` and
+--     `fill-drip`), like the house, the wheel and the cross of the card of the bar, and the palette is **the sixteen tones the glass has** —one
+--     colour and not sixteen is a lie of this panel— (docs/45, docs/92).
+--   - **The brush reaches sixty-four pixels** (0.192.56, the owner: *«The size of the brush of the Paint app has to be a bigger range,
+--     the brush has to be able to be much thicker, 16px is not enough»*): the slider was a range of sixteen and the widest
 --     brush it could ask for was a hair on a paper of five hundred; what a person paints with is a range that reaches a third of the
 --     paper (docs/30, docs/90).
---   - **`File → New` i `Edit → Undo`** (0.192.56): a white paper that keeps nothing of the one before it —the drawing goes to its
---     file first— and **un sol pas enrere**, perquè el paper és un canvas i un canvas no té història: el que es desa abans de pintar és
---     una captura del paper en una sessió que es diu `undo`, i tornar-hi és un `blit` d'aquell bloc (docs/30, docs/75).
---   - **I el dibuix que s'està pintant es recorda** (0.192.56): el seu nom viu a la sessió `status` i no a `state`, que el nucli
---     esborra a cada arrencada de debò —una pàgina que tornés a l'esborrany d'un altre dibuix seria pitjor que una pàgina en blanc—
+--   - **`File → New` and `Edit → Undo`** (0.192.56): a white paper that keeps nothing of the one before it —the drawing goes to its
+--     file first— and **a single step back**, because the paper is a canvas and a canvas has no history: what is saved before painting is
+--     a capture of the paper in a session called `undo`, and going back to it is a `blit` of that block (docs/30, docs/75).
+--   - **And the drawing that is being painted is remembered** (0.192.56): its name lives in the `status` session and not in `state`, which the kernel
+--     clears at every real boot —a page that went back to the draft of another drawing would be worse than a blank page—
 --     (docs/30, docs/75).
 
 local view = ui.caps()
@@ -68,7 +68,7 @@ local kPaletteH = 28
 local kAskPad = 18                             -- the room the ask's page gives its words from the edge of the glass
 local kNoteH = 22                            -- the line of the foot, where the page says what it has just done
 
--- **La quietud que vol dir «la mà ha marxat»** (l'amo: *«passats 2,3 segons»*): two and a half seconds, and it is the number of
+-- **The quiet that means «the hand has left»** (the owner: *«after 2.3 seconds»*): two and a half seconds, and it is the number of
 -- this page and not of the system —a person who lifts a finger and puts it down again inside it is still drawing the same thing—.
 local kIdleMs = 2500
 local kPaperMode = 'gc16'  -- a drawing is a picture and not text: every pass of it is clean, not cheap
@@ -76,12 +76,12 @@ local kCheapMode = 'du'
 local kStep = 2            -- the turn of the loop while a finger is on the glass: the chip reports every ten (docs/50)
 local kQuiet = 40          -- and the turn when nobody is drawing, which is the one that costs nothing
 local kStrokeCap = 4000    -- the points of one stroke: a digit that stays on the glass a minute must not fill the heap
--- **El pinzell més gruixut** (l'amo: *«El tamany del pinzell de l'app Paint ha de ser un rang mes gran, el pinzell ha de poder ser
--- molt mes gruixut, 16px no es suficient»*): sixty-four pixels are a third of the paper, which is what a person painting with a
+-- **The thickest brush** (the owner: *«The size of the brush of the Paint app has to be a bigger range, the brush has to be able to be
+-- much thicker, 16px is not enough»*): sixty-four pixels are a third of the paper, which is what a person painting with a
 -- finger asks for; the stroke costs a disc every half radius and a stroke of sixty-four is still a handful of them (docs/30, docs/90).
 local kThickest = 64
 
--- **Els dos estris** (0.192.47): the brush paints a stroke of the chosen thickness and the bucket floods the region of the tone the
+-- **The two tools** (0.192.47): the brush paints a stroke of the chosen thickness and the bucket floods the region of the tone the
 -- finger landed on. They are the two things a drawing needs and they are two keys because the finger of this board is one.
 local kBrush = 1
 local kBucket = 2
@@ -102,12 +102,12 @@ local kStateBytes = 512
 local kLayout = 'v2'
 local state_block = nil
 
--- **Un bloc que el sistema s'ha quedat no es pot tornar a fer servir** (0.192.55): the session blocks are the first thing the
--- allocator gives back when the memory is short, and **desar un dibuix és justament el moment de pressió** —la captura dels píxels
--- demana cent vuitanta kilobytes—. O sigui que el bloc de la forma pot morir mentre la pàgina viu, i `clear()` sobre un bloc que se
--- n'ha anat aixeca `the session memory was given back` i l'app peta (vist a la placa: `paint.lua:114: the session memory was given
--- back`, amb la pàgina a sobre del vidre). Es pregunta `alive()` —que no costa res— i si no ho és es demana un bloc nou, que és el
--- que diu el contracte (docs/30, docs/75).
+-- **A block the system has taken back cannot be used again** (0.192.55): the session blocks are the first thing the
+-- allocator gives back when the memory is short, and **saving a drawing is precisely the moment of pressure** —the capture of the pixels
+-- asks for a hundred and eighty kilobytes—. So the block of the shape can die while the page lives, and `clear()` over a block that has
+-- gone raises `the session memory was given back` and the app crashes (seen on the board: `paint.lua:114: the session memory was given
+-- back`, with the page on the glass). `alive()` is asked —which costs nothing— and if it is not, a new block is asked for, which is what
+-- the contract says (docs/30, docs/75).
 local function the_state()
   if state_block ~= nil and not state_block:alive() then state_block = nil end
   if state_block == nil then
@@ -135,8 +135,8 @@ local function save_state()
   for _, key in ipairs({ 'tool', 'size', 'level' }) do
     if now[key] ~= nil then lines[#lines + 1] = key .. '=' .. escape(now[key]) end
   end
-  -- **I es torna a preguntar just abans d'escriure**: entre el moment en què es demana el bloc i el moment d'escriure-hi hi ha la
-  -- feina de la pàgina, i el bloc pot haver desaparegut entremig (0.192.55, docs/30).
+  -- **And it is asked again just before writing**: between the moment the block is asked for and the moment of writing to it there is the
+  -- work of the page, and the block may have disappeared in between (0.192.55, docs/30).
   if not block:alive() then
     state_block = nil
     block = the_state()
@@ -152,9 +152,9 @@ local function read_state()
   if block == nil then return end
   local text = block:read(0, kStateBytes)
   if text == nil or text == '' then return end
-  -- **El bloc és més llarg que el text** (0.192.56): what follows the last line is the zero the block was made of, and a value with
-  -- zeros behind it is not a value —`tonumber('2\0\0')` is `nil`—, o sigui que la darrera línia no es llegia mai i el to de la
-  -- paleta tornava al primer cada cop (the same trim the reader has, docs/30).
+  -- **The block is longer than the text** (0.192.56): what follows the last line is the zero the block was made of, and a value with
+  -- zeros behind it is not a value —`tonumber('2\0\0')` is `nil`—, so the last line was never read and the tone of the
+  -- palette went back to the first one every time (the same trim the reader has, docs/30).
   local zero = text:find('\0', 1, true)
   if zero ~= nil then text = text:sub(1, zero - 1) end
   local first = true
@@ -167,7 +167,7 @@ local function read_state()
       if key ~= nil then now[key] = unescape(value) end
     end
   end
-  -- **El que s'ha llegit es valora abans de fer-lo servir** (docs/30): a tool that does not exist and a level outside the glass are a
+  -- **What has been read is judged before it is used** (docs/30): a tool that does not exist and a level outside the glass are a
   -- page with no brush and a palette with no tone.
   now.tool = tonumber(now.tool) or kBrush
   if now.tool ~= kBrush and now.tool ~= kBucket then now.tool = kBrush end
@@ -180,11 +180,11 @@ read_state()
 
 -- ---------------------------------------------------------------- the drawing that is being painted (`status`, docs/30, docs/75)
 
--- **El dibuix que s'està pintant és un document i no la forma de la vista** (l'amo: *«Paint ha de recordar l'imatge que està pintant
--- amb session status»*): `state` el nucli l'esborra a cada arrencada de debò, o sigui que el nom del dibuix no hi pot viure i la
--- pàgina tornava al **esborrany** —que és el dibuix de l'última vegada que no tenia nom—, i el que la persona veia era un dibuix
--- vell en lloc del seu. El nom viu en una sessió que es diu `status`, que el nucli desa a la targeta abans d'apagar la placa i torna
--- a llegir quan l'app arrenca, i és la mateixa mena de bloc que el `pixels` d'aquesta pàgina (docs/30, docs/75).
+-- **The drawing that is being painted is a document and not the shape of the view** (the owner: *«Paint has to remember the image it is painting
+-- with the status session»*): the kernel clears `state` at every real boot, so the name of the drawing cannot live there and the
+-- page went back to the **draft** —which is the drawing of the last time it had no name—, and what the person saw was an old
+-- drawing instead of theirs. The name lives in a session called `status`, which the kernel saves to the card before switching the board off and reads
+-- again when the app starts, and it is the same kind of block as the `pixels` of this page (docs/30, docs/75).
 local kStatusBytes = 256
 local kStatusLayout = 'v1'
 local status_block = nil
@@ -199,7 +199,7 @@ local function the_status()
   return status_block
 end
 
--- **El nom que es recorda és `now.file` i prou**: an unnamed drawing is the draft, and the draft is already a file that the page
+-- **The name that is remembered is `now.file` and that is all**: an unnamed drawing is the draft, and the draft is already a file that the page
 -- opens by itself —remembering `draft.ics` as if it were a name would make the next `Save` write over it without asking—.
 local function remember_the_drawing()
   local block = the_status()
@@ -256,20 +256,20 @@ local picked = false    -- the palette has already taken the finger that is on i
 local quitting = false
 local note = ''         -- the last thing the page has to say, in the small face under the paper
 
--- **La pàgina que demana un nom** (0.192.51, l'amo: *«Save no mostra una vista per guardar amb nom ... Usa una vista nova, no facis un
--- modal»*): `asking` és `'save'`, `'save_as'`, `'export'` o nil, i mentres no sigui nil la pàgina del dibuix és a sota d'un full blanc
--- amb el camp del nom i les dues portes. **No és una targeta del sistema**: és una pàgina d'aquesta app, com la del terminal del `shell`,
--- i el que hi ha darrere no és mig visible —el dibuix no es toca ni es torna a compondre (docs/30, docs/90).
+-- **The page that asks for a name** (0.192.51, the owner: *«Save does not show a view to save with a name ... Use a new view, do not make a
+-- modal»*): `asking` is `'save'`, `'save_as'`, `'export'` or nil, and while it is not nil the page of the drawing is under a white sheet
+-- with the field of the name and the two doors. **It is not a card of the system**: it is a page of this app, like the one of the terminal of the `shell`,
+-- and what is behind it is not half visible —the drawing is not touched and is not composed again (docs/30, docs/90).
 local asking = nil
--- **El marc del paper es nomena abans d'existir** (0.192.51): `close_the_ask` el torna a pintar i viu més amunt en aquest fitxer, i un
--- `local function` només existeix per a les funcions que es defineixen després (docs/30).
+-- **The frame of the paper is named before it exists** (0.192.51): `close_the_ask` paints it again and it lives higher up in this file, and a
+-- `local function` exists only for the functions that are defined after it (docs/30).
 local paint_the_frame
 local asking_owned = {}
 local ask_sheet, ask_title, ask_field, ask_note, ask_cancel, ask_ok = nil, nil, nil, nil, nil, nil
-local wanting = nil     -- el que el menú ha demanat i el bucle ha d'obrir, fora del ganxo del menú
-local ask_wish = nil    -- el que la pàgina del nom ha demanat ('ok' o 'cancel'), també fora del ganxo del botó
-local ask_closed_at = 0 -- quan s'ha plegat la pàgina del nom, per no prendre el gest del botó com un toc al paper
-local do_this = nil     -- la feina que el bucle ha de fer (desar o exportar), també fora dels ganxos
+local wanting = nil     -- what the menu has asked for and the loop has to open, outside the hook of the menu
+local ask_wish = nil    -- what the page of the name has asked for ('ok' or 'cancel'), also outside the hook of the button
+local ask_closed_at = 0 -- when the page of the name was folded, so as not to take the gesture of the button as a tap on the paper
+local do_this = nil     -- the work the loop has to do (save or export), also outside the hooks
 local keyboard = nil
 
 -- ---------------------------------------------------------------- the pixels of the paper (a session block, docs/75)
@@ -282,7 +282,7 @@ local function the_pixels()
   if bytes <= 0 then return nil end
   if pixels ~= nil and pixels:alive() then
     if pixels_bytes >= bytes then return pixels end
-    -- **Un canvas més gran demana un bloc més gran**: the block grows and keeps what it had, which is the page as it was (docs/75).
+    -- **A bigger canvas asks for a bigger block**: the block grows and keeps what it had, which is the page as it was (docs/75).
     local bigger = sys.session('pixels', bytes)
     if bigger ~= nil then
       pixels = bigger
@@ -307,10 +307,10 @@ end
 
 -- ---------------------------------------------------------------- the one step back (`undo`, docs/30, docs/75)
 
--- **Un pas enrere i no una pila** (l'amo: *«Al Menú contextual de Paint li falta … Edit -> Undo (per desfer l'últim traç)»*): the
+-- **One step back and not a stack** (the owner: *«In the context menu of Paint what is missing … Edit -> Undo (to undo the last stroke)»*): the
 -- paper is a canvas and a canvas has no history —what the stroke that is about to be painted covers is not written down anywhere—,
--- o sigui que el que es desa **abans** de pintar és la captura del paper, i tornar-hi és un `blit` d'aquell bloc. Un bloc de la
--- mida del paper, i prou: dues captures de cent vuitanta kilobytes serien una pila que aquesta placa no té per a un dibuix.
+-- so what is saved **before** painting is the capture of the paper, and going back to it is a `blit` of that block. A block the
+-- size of the paper, and that is all: two captures of a hundred and eighty kilobytes would be a stack this board does not have for a drawing.
 local kUndoKey = 'undo'
 local undo_block = nil
 local undo_bytes = 0
@@ -319,7 +319,7 @@ local undo_ready = false
 local function forget_the_undo()
   local had = undo_block ~= nil or undo_bytes > 0
   undo_block, undo_bytes, undo_ready = nil, 0, false
-  -- **I es llença del disc i no es desa** (docs/75): a block that lives is parked to the card on every pause, and a scratch the size
+  -- **And it is thrown away from the disk and not saved** (docs/75): a block that lives is parked to the card on every pause, and a scratch the size
   -- of the paper is half a second of writing per app that comes and goes.
   if had then sys.session_destroy(kUndoKey) end
 end
@@ -332,7 +332,7 @@ local function take_the_undo()
   if undo_block == nil or undo_bytes < bytes then
     undo_block = nil
     local block = sys.session(kUndoKey, bytes)
-    -- **Una memòria curta vol dir que aquesta pàgina no té pas enrere** i no que no pugui dibuixar: the stroke is painted and the
+    -- **Short memory means this page has no step back** and not that it cannot draw: the stroke is painted and the
     -- `Undo` of the menu will say there is nothing to take back (docs/30, docs/75).
     if block == nil then return false end
     undo_block, undo_bytes = block, bytes
@@ -374,7 +374,7 @@ local function paint_the_palette(canvas)
     local x = math.floor(level * cell)
     local w = math.floor((level + 1) * cell) - x
     if w < 2 then w = 2 end
-    -- **El to i prou**: a swatch is the tone itself and a hairline of the middle gray round it, so the two ends of the palette—the ink
+    -- **The tone and that is all**: a swatch is the tone itself and a hairline of the middle gray round it, so the two ends of the palette—the ink
     -- and the paper— are still two boxes and not a hole and a hole (docs/30, docs/92).
     canvas:rect(x, 3, w - 2, kPaletteH - 6, level, kCheapMode)
     if level == now.level then
@@ -389,12 +389,12 @@ end
 
 -- ---------------------------------------------------------------- the strokes, which are points until the hand goes
 
--- **Cada mostra porta el seu mil·lisegon** (l'amo: *«Guarda el temps de cada mostra, així podrem saber si el traç era ràpid o lent»*):
+-- **Every sample carries its millisecond** (the owner: *«Keep the time of every sample, so we can know whether the stroke was fast or slow»*):
 -- the touch of this board gives a sample every ten milliseconds —and repeats it, which `add_a_point` drops— so the time of a point
 -- is the only thing that tells a hand that was resting from one that was flying: a finger that walks a pixel every hundred
--- milliseconds and one that crosses six pixels every ten are the same two points on the glass and two different hands. **El temps no
--- va al fitxer**: un `.ics` és una imatge i una imatge no té mostres (docs/46, docs/90), o sigui que el rellotge d'un traç viu
--- mentres el traç s'està pintant.
+-- milliseconds and one that crosses six pixels every ten are the same two points on the glass and two different hands. **The time does not
+-- go to the file**: an `.ics` is a picture and a picture has no samples (docs/46, docs/90), so the clock of a stroke lives
+-- while the stroke is being painted.
 local function start_a_stroke(x, y, t)
   if #strokes > 0 and strokes[#strokes].open then return end
   local points = { { x, y, t } }
@@ -411,13 +411,13 @@ local function add_a_point(x, y, t)
   points[#points + 1] = { x, y, t }
 end
 
--- **El suavitzat, i com de fort és** (l'amo: *«Suavitzarem mes o menys les corbes en funció a la distancia i la velocitat entre
--- mostres»*): the samples of a slow hand land a pixel apart, on whole pixels, and the panel jitters inside one of them —so a line
+-- **The smoothing, and how strong it is** (the owner: *«We will smooth the curves more or less depending on the distance and the speed between
+-- samples»*): the samples of a slow hand land a pixel apart, on whole pixels, and the panel jitters inside one of them —so a line
 -- through them is a staircase, and that staircase is the wobble of a finger that is barely moving—. Pulling every point a little
 -- towards the middle of its two neighbours takes it away. A fast hand leaves samples ten or twenty pixels apart: there is nothing
 -- between them to tidy, and pulling one of them would move the line where the finger did not go, so the weight falls to zero and
--- the stroke is the polyline the hand drew. **El pes és la més prudent de les dues lectures** —el pas en píxels i la velocitat en
--- píxels per segon— perquè que una de les dues sigui gran vol dir que el dit anava enlloc.
+-- the stroke is the polyline the hand drew. **The weight is the more cautious of the two readings** —the step in pixels and the speed in
+-- pixels per second— because one of the two being big means the finger was going nowhere.
 local kDenseStep, kSparseStep = 3, 15    -- px between two samples: dense is a hand at rest, sparse is a hand in a hurry
 local kSlowSpeed, kFastSpeed = 80, 700   -- and the same two ends in px/s (a sample every ten milliseconds, docs/50)
 local kMostSmoothing = 0.85              -- the most a point may be pulled of the way to the middle of its neighbours
@@ -428,9 +428,9 @@ local function clamp01(v)
   return v
 end
 
--- **Quant es mou un punt, de 0 a `kMostSmoothing`**: it reads the sample before it —the step it took and the time it took to
--- happen— and that is the whole of the clock the file does not carry. Un punt del mig d'una corba lenta es mou, i com més lenta i
--- més juntes les mostres, més; i el primer i l'últim no es mouen mai, que són on el dit va tocar i on va deixar de tocar.
+-- **How much a point moves, from 0 to `kMostSmoothing`**: it reads the sample before it —the step it took and the time it took to
+-- happen— and that is the whole of the clock the file does not carry. A point in the middle of a slow curve moves, and the slower and
+-- the closer together the samples, the more; and the first and the last never move, since they are where the finger touched and where it stopped touching.
 local function the_smoothing(points, i)
   local a, b = points[i - 1], points[i]
   local dx, dy = b[1] - a[1], b[2] - a[2]
@@ -442,7 +442,7 @@ local function the_smoothing(points, i)
   return kMostSmoothing * math.min(by_step, by_speed)
 end
 
--- **Un tros de traç** (docs/30): the canvas has a line of one pixel and a disc of a radius, and the line of a pen of four is the
+-- **A bit of a stroke** (docs/30): the canvas has a line of one pixel and a disc of a radius, and the line of a pen of four is the
 -- discs the pen leaves when it walks.
 local function paint_a_bit(canvas, ax, ay, bx, by, radius, level)
   if radius < 1 then
@@ -451,10 +451,10 @@ local function paint_a_bit(canvas, ax, ay, bx, by, radius, level)
   end
   local dx, dy = bx - ax, by - ay
   local distance = math.sqrt(dx * dx + dy * dy)
-  -- **El pas és mig radi i no el radi sencer** (0.192.56): two discs of radius r whose centres are r apart touch, but the envelope
+  -- **The step is half a radius and not the whole radius** (0.192.56): two discs of radius r whose centres are r apart touch, but the envelope
   -- between them dips by 0,134·r —a pixel and a half with the old ceiling of sixteen, and **four with the new one of sixty-four**,
   -- which is the caterpillar a thick brush was leaving on the paper (seen on the emulator). Half a radius takes the dip to 0,03·r,
-  -- which is a third of a pixel at the widest, i el preu és el doble de discs en un tros de traç (docs/30, docs/90).
+  -- which is a third of a pixel at the widest, and the price is twice the discs in a bit of a stroke (docs/30, docs/90).
   local n = math.max(1, math.ceil(distance / math.max(1, radius / 2)))
   for k = 0, n - 1 do
     local t = k / n
@@ -475,9 +475,9 @@ local function paint_a_stroke(stroke, canvas)
     end
     return
   end
-  -- **Es camina del primer punt a l'últim amb el punt suavitzat a la mà** i no es fa cap còpia del traç: quatre mil mostres són
-  -- quatre mil taules, i el munt té un sostre (docs/75). O sigui que el dibuixat llegeix els tres punts que necessita, pinta el tros
-  -- i passa al següent.
+  -- **It walks from the first point to the last with the point smoothed by hand** and no copy of the stroke is made: four thousand samples are
+  -- four thousand tables, and the heap has a ceiling (docs/75). So the drawing reads the three points it needs, paints the bit
+  -- and moves on to the next one.
   local px, py = first[1], first[2]
   local travel = 0
   for i = 2, n - 1 do
@@ -503,7 +503,7 @@ local function paint_a_stroke(stroke, canvas)
   end
   local dx, dy = tip[1] - px, tip[2] - py
   travel = travel + math.sqrt(dx * dx + dy * dy)
-  -- **I el pas del traç surt al registre** (l'amo: *«així podrem saber si el traç era ràpid o lent»*): the two numbers a smoothing
+  -- **And the step of the stroke comes out in the log** (the owner: *«so we can know whether the stroke was fast or slow»*): the two numbers a smoothing
   -- is judged by, said once per stroke —samples, how long the hand took to make them and how fast it was going— so a drawing that
   -- comes out looking wrong tells whether the hand or the weights were the ones that were off (docs/85).
   local span = math.max(0, (tip[3] or 0) - (first[3] or 0))
@@ -513,11 +513,11 @@ local function paint_a_stroke(stroke, canvas)
   end
 end
 
--- **El dibuixat, d'un sol cop** (l'amo: *«Un cop el dit s'hagi aixecat … es fa el dibuixat»*): everything the fingers left is painted
+-- **The drawing, in one single pass** (the owner: *«Once the finger has lifted … the drawing is done»*): everything the fingers left is painted
 -- and the glass is presented once, which is the whole difference between this page and a canvas that follows a hand (docs/30, docs/50).
 local function paint_the_strokes()
   if paper == nil or #strokes == 0 then return end
-  -- **El paper tal com és abans d'aquests traços** (0.192.56): it is what `Edit → Undo` gives back, and it is taken here because
+  -- **The paper as it is before these strokes** (0.192.56): it is what `Edit → Undo` gives back, and it is taken here because
   -- this is the only place where the paper changes (the strokes are painted and thrown away, docs/30).
   take_the_undo()
   for _, stroke in ipairs(strokes) do
@@ -534,7 +534,7 @@ local function paint_the_strokes()
   ui.present(kPaperMode)
 end
 
--- ---------------------------------------------------------------- desar, obrir i exportar (docs/46, C11, docs/70)
+-- ---------------------------------------------------------------- saving, opening and exporting (docs/46, C11, docs/70)
 
 local function the_folder()
   local base = fs.data()
@@ -562,7 +562,7 @@ local function a_free_name(folder)
   return string.format('%s/draw.%s', folder, kExtension)
 end
 
--- **La capçalera d'un `ICS1`**: the four letters and the two numbers, the width made even because two pixels are a byte, and this is
+-- **The header of an `ICS1`**: the four letters and the two numbers, the width made even because two pixels are a byte, and this is
 -- the same arithmetic `img::ics_header` does on the other side of the system (docs/46, C11).
 local function the_header()
   local wide = paper_w + (paper_w % 2)
@@ -586,24 +586,24 @@ local function save_the_paper(path)
     if chunk == nil or #chunk == 0 then break end
     file:write(chunk)
     at = at + #chunk
-    -- **Aquí no es cedeix el torn** (0.192.51): this file is written from the three doors of the shell —`on_pause`, `on_save`,
-    -- `on_close`—, which are not the coroutine of the page and where a `sys.delay():await()` is an error, o sigui que el que hi
-    -- ha és el que ja hi era: quaranta-sis trossos de quatre kilobytes en una volta. La que sí que cedeix és l'exportació, que és
-    -- vint vegades més feina (docs/20, docs/75).
+    -- **Here the turn is not yielded** (0.192.51): this file is written from the three doors of the shell —`on_pause`, `on_save`,
+    -- `on_close`—, which are not the coroutine of the page and where a `sys.delay():await()` is an error, so what there
+    -- is is what there already was: forty-six pieces of four kilobytes in one turn. The one that does yield is the export, which is
+    -- twenty times more work (docs/20, docs/75).
   end
   file:close()
   now.file = path
-  -- **El bloc dels píxels és un esborrany i es torna** (0.192.47): a session block of a hundred and eighty kilobytes is parked to the
+  -- **The block of the pixels is a scratch and it is given back** (0.192.47): a session block of a hundred and eighty kilobytes is parked to the
   -- card on every pause —half a second of writing for a scratch— and what it holds is the drawing that is already in the file it was
   -- just written to. Asked again when it is needed, which is a capture and not a read (docs/75).
   drop_the_pixels()
   return path, nil
 end
 
--- **`Export` el fa el sistema** (0.192.51, l'amo: *«Si exportar la imatge a png es massa feixuc per l'app lua, que ho faci el sistema
--- (li passes el canvas i ell guarda)»*): abans aquesta pàgina llegia el bloc dels píxels, fila a fila, i escrivia un PGM —cinc-centes
--- quaranta files i cinc-centes quaranta voltes de Lua, que és el que penjava l'app—. Ara és `paper:export(path)`: el canvas ja és al
--- nucli i el PNG de vuit bits de gris el fa ell, amb una crida i sense que l'app toqui ni un byte (docs/30, docs/75).
+-- **`Export` is done by the system** (0.192.51, the owner: *«If exporting the image to png is too heavy for the lua app, let the system
+-- do it (you pass it the canvas and it saves)»*): before, this page read the block of the pixels, row by row, and wrote a PGM —five hundred
+-- and forty rows and five hundred and forty turns of Lua, which is what hung the app—. Now it is `paper:export(path)`: the canvas is already in the
+-- kernel and the PNG of eight bits of grey is made by it, with one call and without the app touching a single byte (docs/30, docs/75).
 local function export_the_paper(path)
   if paper == nil then return nil, 'there is no paper to export' end
   local what, why = paper:export(path)
@@ -611,7 +611,7 @@ local function export_the_paper(path)
   return path, nil
 end
 
--- **El nom del dibuix, i si el camí és un nom o un esborrany** (0.192.56): a draft is the drawing nobody has named yet, and
+-- **The name of the drawing, and whether the path is a name or a draft** (0.192.56): a draft is the drawing nobody has named yet, and
 -- remembering `draft.ics` as a name would make the next `Save` write over it without asking (docs/30, docs/75).
 local function open_the_drawing(path, named)
   if paper == nil then return nil, 'there is no paper' end
@@ -629,10 +629,10 @@ end
 
 local say_the_note  -- the line of the foot, which is said at the end of this page's doors
 
--- **El dibuix no es perd quan la pàgina marxa** (docs/30, docs/75): it is a document and not the shape of a view, so it goes to the
--- file it came from —or to a draft, when nobody has named it yet— and the next start opens it again. **I no es compta amb
--- `on_close`**: an app that ends by coming back from its own script —the `Close` of the File menu does exactly that— does not hear the
--- three doors of the shell (measured on the emulator, 0.192.47), o sigui que el camí que marxa diu-ho aquí abans de sortir (docs/40).
+-- **The drawing is not lost when the page goes** (docs/30, docs/75): it is a document and not the shape of a view, so it goes to the
+-- file it came from —or to a draft, when nobody has named it yet— and the next start opens it again. **And `on_close` is not counted
+-- on**: an app that ends by coming back from its own script —the `Close` of the File menu does exactly that— does not hear the
+-- three doors of the shell (measured on the emulator, 0.192.47), so the path that leaves says it here before going out (docs/40).
 local function keep_the_drawing()
   if paper == nil then return end
   local ground = the_folder()
@@ -640,18 +640,18 @@ local function keep_the_drawing()
   local named = now.file
   local path = (named ~= '') and named or (ground .. '/draft.' .. kExtension)
   local what, why = save_the_paper(path)
-  -- **Un esborrany no és un nom** (0.192.53): `save_the_paper` es queda el camí que ha escrit, i el d'un esborrany no és el nom del
-  -- dibuix —una persona no ha escrit mai `draft`—: si s'hi quedés, el següent `Export` exportaria un `draft.png` sense preguntar res
-  -- i el següent `Save` tornaria a proposar `draft` (docs/30, docs/75).
+  -- **A draft is not a name** (0.192.53): `save_the_paper` keeps the path it has written, and the one of a draft is not the name of the
+  -- drawing —a person has never written `draft`—: if it stayed there, the next `Export` would export a `draft.png` without asking anything
+  -- and the next `Save` would suggest `draft` again (docs/30, docs/75).
   now.file = named
   remember_the_drawing()
   if what == nil then say_the_note('the drawing was not kept: ' .. tostring(why or '?')) end
 end
 
--- **La pàgina diu el que ha fet** (docs/30): a drawing that is saved with no word back is a page that nobody knows has saved it, i el
--- peu és una línia de la cara petita com la de l'editor d'aquest sistema. **I el peu es neteja abans de dir res** (0.192.53): `du`
--- pinta el negre nou i no esborra el vell, o sigui que dues notes seguides es llegien l'una a sobre de l'altra —vist a l'emulador amb
--- `exported vasa.png` i `saved vasa.ics` al mateix lloc—; una passada neta del peu costa una tira de vint-i-dos píxels (docs/30).
+-- **The page says what it has done** (docs/30): a drawing that is saved with no word back is a page that nobody knows has saved it, and the
+-- foot is a line of the small face like the one of the editor of this system. **And the foot is cleaned before saying anything** (0.192.53): `du`
+-- paints the new black and does not erase the old one, so two notes in a row were read one over the other —seen on the emulator with
+-- `exported vasa.png` and `saved vasa.ics` in the same place—; a clean pass of the foot costs a strip of twenty-two pixels (docs/30).
 function say_the_note(text)
   note = tostring(text or '')
   if note_label ~= nil then note_label.text = note end
@@ -662,19 +662,19 @@ function say_the_note(text)
   end
 end
 
--- **No hi ha cap targeta que demani un camí** (0.192.47, l'amo: *«No posis l'opció "Open", ja es fà desde l'app Files o la comanda
--- open»*): the page is a drawing and three doors —save it, export it, leave it— i el dibuix que s'obre ve del sistema. El que hi havia
--- aquí era el full d'un camí amb el seu teclat, i sense `Open` al menú no hi ha res que el demani (docs/30, docs/40).
+-- **There is no card that asks for a path** (0.192.47, the owner: *«Do not put the "Open" option, it is already done from the Files app or the open
+-- command»*): the page is a drawing and three doors —save it, export it, leave it— and the drawing that opens comes from the system. What there was
+-- here was the sheet of a path with its keyboard, and without `Open` in the menu there is nothing that asks for it (docs/30, docs/40).
 
--- ---------------------------------------------------------------- la pàgina que demana un nom
+-- ---------------------------------------------------------------- the page that asks for a name
 
 local function keep_ask(control)
   if control ~= nil then asking_owned[#asking_owned + 1] = control end
   return control
 end
 
--- **El nom que s'escriu no és un camí** (0.192.51): l'usuari escriu el nom del dibuix i prou, i el full on es desa i l'extensió
--- els posa l'app —un camp on hi cap `/` i `.ics` és un camp on una persona pot fer desaparèixer un dibuix en un altre lloc (docs/30).
+-- **The name that is written is not a path** (0.192.51): the user writes the name of the drawing and that is all, and the sheet where it is saved and the extension
+-- are put by the app —a field where a `/` and `.ics` fit is a field where a person can make a drawing disappear somewhere else (docs/30).
 local function a_name_from(text, extension)
   local name = tostring(text or ''):gsub('^%s+', ''):gsub('%s+$', '')
   name = name:gsub('[/\\]', '-')
@@ -720,13 +720,13 @@ local function layout_the_ask()
 end
 
 local function close_the_ask()
-  -- **El toc que ha premut el botó no és un toc del paper** (0.192.51): the finger that says Save is still in the queue when the page
-  -- under it comes back, i el bucle del dibuix el veuria com un punt a la pàgina —un puntet dibuixat a sota del botó que s'acaba de
-  -- prémer (vist a l'emulador)—. La cua es buida aquí, que és el mateix que fa el bucle amb el menú (docs/30, docs/90).
+  -- **The tap that has pressed the button is not a tap of the paper** (0.192.51): the finger that says Save is still in the queue when the page
+  -- under it comes back, and the loop of the drawing would see it as a point on the page —a little dot drawn under the button that has just been
+  -- pressed (seen on the emulator)—. The queue is emptied here, which is the same as the loop does with the menu (docs/30, docs/90).
   while touch.gesture() do end
-  -- **I el gest del botó encara ha d'arribar** (0.192.51): the system turns the contact into a tap about a third of a second after the
-  -- finger lifted, o sigui que en aquest moment la cua és buida i el toc arriba després, quan el paper ja és a sota. La marca és el
-  -- que fa que el bucle no el prengui per un punt dibuixat (vist a l'emulador, docs/30, docs/90).
+  -- **And the gesture of the button still has to arrive** (0.192.51): the system turns the contact into a tap about a third of a second after the
+  -- finger lifted, so at this moment the queue is empty and the tap arrives later, when the paper is already underneath. The mark is what
+  -- makes the loop not take it for a drawn point (seen on the emulator, docs/30, docs/90).
   ask_closed_at = sys.time_ms()
   if keyboard ~= nil then keyboard:hide() end
   for i = #asking_owned, 1, -1 do
@@ -736,7 +736,7 @@ local function close_the_ask()
   asking_owned = {}
   ask_sheet, ask_title, ask_field, ask_note, ask_cancel, ask_ok = nil, nil, nil, nil, nil, nil
   asking = nil
-  -- **El dibuix torna sencer** (0.192.51): the white sheet and the ask's controls are gone, and the paper, the palette, the keys and
+  -- **The drawing comes back whole** (0.192.51): the white sheet and the ask's controls are gone, and the paper, the palette, the keys and
   -- the frame are asked for again —the sheet is painted into the page's pixels, and a control with its own buffer is the only thing
   -- that comes back by itself— (docs/30, docs/90).
   ui.clear(15)
@@ -747,9 +747,9 @@ local function close_the_ask()
   ui.present(kPaperMode)
 end
 
--- **El botó no fa la feina ni es tanca a si mateix** (0.192.51): a control that releases the page it lives in from its own callback
--- is a slot the system is still painting —the shell wrote that lesson down for its own card— o sigui que el botó deixa el desig i el
--- bucle tanca la pàgina, escriu el fitxer i diu com ha anat (docs/30, docs/90).
+-- **The button does not do the work and does not close itself** (0.192.51): a control that releases the page it lives in from its own callback
+-- is a slot the system is still painting —the shell wrote that lesson down for its own card— so the button leaves the wish and the
+-- loop closes the page, writes the file and says how it went (docs/30, docs/90).
 local function confirm_the_ask()
   local kind = asking
   local extension = (kind == 'export') and 'png' or kExtension
@@ -765,13 +765,13 @@ local function confirm_the_ask()
     ui.present(kCheapMode)
     return
   end
-  -- **`Save as` és una manera de desar i no una altra feina** (0.192.53): el nom que s'hi escriu fa un `.ics` com el de `Save`, i el
-  -- que el bucle ha de fer és exactament el mateix —el nom és el que canvia, no el treball—.
+  -- **`Save as` is a way of saving and not another job** (0.192.53): the name written there makes an `.ics` like the one of `Save`, and
+  -- what the loop has to do is exactly the same —the name is what changes, not the work—.
   do_this = { kind = (kind == 'export') and 'export' or 'save', path = folder .. '/' .. name }
   ask_wish = 'cancel'  -- the page folds; the work is the loop's
 end
 
--- **La pàgina es fa quan el menú ja ha tornat** (0.192.51): the bar of menus is a control this page gives back to make room for the
+-- **The page is made when the menu has already come back** (0.192.51): the bar of menus is a control this page gives back to make room for the
 -- question, and giving back the control that is running its own callback is a door the system asks for afterwards —the same lesson
 -- the shell wrote down for its session name (docs/30, docs/90).
 local function open_the_ask(kind)
@@ -796,9 +796,9 @@ local function open_the_ask(kind)
   end
   ask_field = keep_ask(ui.textbox(page_w - 2 * kMargin, ui.line_height(kBody) + 18))
   if ask_field ~= nil then
-    -- **El camp comença amb el nom que el dibuix ja té** (0.192.53, l'amo: *«A exportar sempre pregunt nom, només suggereix el mateix
-    -- nom que s'ha guardat»*): `Export` perquè el que canvia és només l'extensió, i `Save as` perquè el que es fa és escurçar o allargar
-    -- aquell nom i no tornar-lo a escriure —un dibuix sense nom no en té cap i el que hi va és el primer de lliure— (docs/30).
+    -- **The field starts with the name the drawing already has** (0.192.53, the owner: *«When exporting always ask for a name, only suggest the same
+    -- name that has been saved»*): `Export` because what changes is only the extension, and `Save as` because what is done is shortening or lengthening
+    -- that name and not writing it again —a drawing with no name has none and what goes there is the first free one— (docs/30).
     local had = the_name_only(now.file)
     if had ~= '' then
       ask_field.text = had:gsub('%.[%w]+$', '')
@@ -883,7 +883,7 @@ local function create_the_page()
     palette.on_draw = function(self) paint_the_palette(self) end
   end
 
-  -- **El peu, que diu el que la pàgina ha fet**: the last line of the glass, in the small face and the grey of a secondary word.
+  -- **The foot, which says what the page has done**: the last line of the glass, in the small face and the grey of a secondary word.
   note_label = ui.label(page_w - 2 * kMargin, kNoteH)
   if note_label ~= nil then
     note_label.text = note
@@ -909,8 +909,8 @@ local function create_the_page()
     bucket_key.on_click = function(self) choose_the_tool(kBucket) end
   end
 
-  -- **El gruix és un número que el dit mou** (0.192.34): a slider and not a row of four boxes, perquè el que el pinzell vol és un
-  -- número qualsevol i no el que a mi em va semblar bé (docs/30, docs/90).
+  -- **The thickness is a number that the finger moves** (0.192.34): a slider and not a row of four boxes, because what the brush wants is any
+  -- number and not the one that seemed good to me (docs/30, docs/90).
   local slider_x = kMargin + 2 * kToolSide + kToolGap + 12
   size_key = ui.slider(page_w - slider_x - kMargin, 44)
   if size_key ~= nil then
@@ -924,7 +924,7 @@ local function create_the_page()
     size_key.on_change = function(self, value)
       now.size = math.max(1, math.min(kThickest, math.floor(tonumber(value) or now.size)))
       save_state()
-      -- **I el número es veu**: the control writes its field and asks the system for its own paint, and the paint happens at the
+      -- **And the number is seen**: the control writes its field and asks the system for its own paint, and the paint happens at the
       -- next present; a page that never presents keeps the number it had on the glass and a person moves a slider that does
       -- nothing (found on the emulator, 0.192.47) (docs/30, docs/90).
       ui.present(kCheapMode)
@@ -935,14 +935,14 @@ local function create_the_page()
   if bar ~= nil then
     bar.bar_height = kBarHeight
     bar:place(0, 0)
-    -- **No hi ha cap `Open`** (0.192.47, l'amo: *«No posis l'opció "Open", ja es fà desde l'app Files o la comanda open»*): the door
-    -- that opens a drawing is the system's —a row of `Files`, `run paint <path>` or `app.run('paint', true, nil, path)`— i la pàgina
-    -- rep el camí a `app.args.path` i el dibuix torna al vidre. Dues portes per a la mateixa cosa serien dues maneres de preguntar on
-    -- és un fitxer, i la del sistema ja sap què és un dibuix (el manifest diu `ics`) (docs/40, docs/45).
+    -- **There is no `Open`** (0.192.47, the owner: *«Do not put the "Open" option, it is already done from the Files app or the open command»*): the door
+    -- that opens a drawing is the system's —a row of `Files`, `run paint <path>` or `app.run('paint', true, nil, path)`— and the page
+    -- receives the path in `app.args.path` and the drawing comes back to the glass. Two doors for the same thing would be two ways of asking where
+    -- a file is, and the system's already knows what a drawing is (the manifest says `ics`) (docs/40, docs/45).
     bar.items = {
       { title = 'File', items = {
-        -- **`New` i `Undo` són les dues portes que faltaven** (0.192.56, l'amo: *«Al Menú contextual de Paint li falta File->New,
-        -- també Edit -> Undo (per desfer l'últim traç)»*). `New` no llença res: the drawing that is being left goes to its file
+        -- **`New` and `Undo` are the two doors that were missing** (0.192.56, the owner: *«In the context menu of Paint what is missing is File->New,
+        -- also Edit -> Undo (to undo the last stroke)»*). `New` throws nothing away: the drawing that is being left goes to its file
         -- first, and what comes back is a white paper without a name (docs/30, docs/90).
         { label = 'New' },
         { label = 'Save' },
@@ -957,7 +957,7 @@ local function create_the_page()
     }
     bar.on_pick = function(self, title, entry)
       if title == 2 then
-        -- **El menú no dibuixa: diu què vol i marxa** (0.192.51): the paper is put back and painted outside this hook, like every
+        -- **The menu does not draw: it says what it wants and leaves** (0.192.51): the paper is put back and painted outside this hook, like every
         -- other job of this page (docs/30, docs/90).
         if entry == 1 then
           do_this = { kind = 'undo' }
@@ -970,23 +970,23 @@ local function create_the_page()
         do_this = { kind = 'new' }
         ui.present(kCheapMode)
       elseif entry == 2 then
-        -- **El menú no desa: diu què vol i marxa** (0.192.51, l'amo: *«Save no mostra una vista per guardar amb nom»*). El que es fa
-        -- aquí és dir-ho i marxar, perquè la pàgina del dibuix s'ha de tornar per fer-hi lloc i un control no es torna dins del seu
-        -- propi ganxo (docs/30, docs/90). **`Save` desa amb el nom que el dibuix ja té** i només demana quan no en té (0.192.53).
+        -- **The menu does not save: it says what it wants and leaves** (0.192.51, the owner: *«Save does not show a view to save with a name»*). What is done
+        -- here is to say it and leave, because the page of the drawing has to be given back to make room for it and a control is not given back inside its
+        -- own hook (docs/30, docs/90). **`Save` saves with the name the drawing already has** and only asks when it has none (0.192.53).
         wanting = 'save'
         ui.present(kCheapMode)
       elseif entry == 3 then
-        -- **`Save as` és per a un altre nom** (0.192.53, l'amo: *«Afegeix també "Save as" per si l'usuari vol guardar el dibuix amb
-        -- unaltre nom»*): sempre pregunta, i ho fa amb el nom d'ara al camp, que és el que es canvia.
+        -- **`Save as` is for another name** (0.192.53, the owner: *«Also add "Save as" in case the user wants to save the drawing with
+        -- another name»*): it always asks, and it does so with the current name in the field, which is what changes.
         wanting = 'save_as'
         ui.present(kCheapMode)
       elseif entry == 4 then
-        -- **I exportar sempre pregunta** (0.192.53, l'amo: *«A exportar sempre pregunt nom, només suggereix el mateix nom que s'ha
-        -- guardat»*): el que hi ha al camp és el nom del dibuix, i l'extensió del PNG la posa l'app.
+        -- **And exporting always asks** (0.192.53, the owner: *«When exporting always ask for a name, only suggest the same name that has been
+        -- saved»*): what is in the field is the name of the drawing, and the extension of the PNG is put by the app.
         wanting = 'export'
         ui.present(kCheapMode)
       elseif entry == 6 then
-        -- **La pàgina que marxa desa el dibuix abans de sortir** (0.192.47): the script's own return is not a close the shell hears,
+        -- **The page that leaves saves the drawing before going out** (0.192.47): the script's own return is not a close the shell hears,
         -- so the drawing is written here —the file it came from, or the draft— and the next start puts it back (docs/30, docs/75).
         keep_the_drawing()
         save_state()
@@ -1005,7 +1005,7 @@ function choose_the_tool(which)
   ui.present(kCheapMode)
 end
 
--- **La pàgina, amb les caixes de cada cosa**: the card is placed in its own pixels and the rest here, which is what a present after a
+-- **The page, with the boxes of each thing**: the card is placed in its own pixels and the rest here, which is what a present after a
 -- menu needs —the bar of menus is as tall as the page while something hangs from it— (docs/30, docs/90).
 function layout()
   if paper == nil then return end
@@ -1013,7 +1013,7 @@ function layout()
   page_w, page_h = now_view.width, now_view.height
   local wide, tall, top, palette_top = the_paper_room()
   if wide ~= paper_w or tall ~= paper_h then
-    -- **Un canvas té una mida i no una altra**: a paper that has to change its size is another paper, and the drawing that was on
+    -- **A canvas has one size and not another**: a paper that has to change its size is another paper, and the drawing that was on
     -- it is kept by asking for a new block and copying the two (docs/30, docs/90).
     local keep = the_pixels()
     local had = keep ~= nil and paper:capture(keep, 0) ~= nil
@@ -1038,7 +1038,7 @@ function layout()
   end
 end
 
--- **El paper té una fila d'enquadernació** (docs/92): the page of a drawing and the paper of the app are both the fifteenth tone of
+-- **The paper has a binding row** (docs/92): the page of a drawing and the paper of the app are both the fifteenth tone of
 -- this glass, and a person who cannot see where the paper starts does not know where the brush begins. One pixel of the middle grey
 -- round the paper is a control of nothing —it is ink on the page— and the hole of a menu would take it away, so it is painted again
 -- every time the page is put back together (docs/30, docs/90).
@@ -1050,7 +1050,7 @@ end
 local function repaint_the_page()
   layout()
   paint_the_frame()
-  -- **El paper es torna a compondre i no només es presenta**: the card of a menu is painted into the page's pixels over the paper, and
+  -- **The paper is composed again and not only presented**: the card of a menu is painted into the page's pixels over the paper, and
   -- the hole it leaves is paper and the controls that were under it —a control with a buffer is composed, but only the part of it
   -- the hole's repair asks for—. A paper asked again with its own buffer is the drawing that was there, which is what a person
   -- expects to come back (found on the emulator: a pale rectangle left over the drawing after a menu folded) (docs/30, docs/90).
@@ -1083,16 +1083,16 @@ local function pick_a_level(x)
   end
 end
 
--- **El que hi ha a la carpeta d'aquesta app, dit al prompt**: a page that saves somewhere nobody can see is a page that hides its
--- drawings. `/data/paint/drawings` és el que `Files` ensenya i el que el sistema fa servir per a la cara de cada fitxer (docs/70).
+-- **What is in the folder of this app, said at the prompt**: a page that saves somewhere nobody can see is a page that hides its
+-- drawings. `/data/paint/drawings` is what `Files` shows and what the system uses for the face of each file (docs/70).
 local folder = the_folder()
 console.print('paint: drawings go to ' .. tostring(folder or '(no ground)') .. '; a drawing is an .ics, the cheapest picture here')
 
 if not create_the_page() then
   return
 end
--- **El dibuix que es va obrir amb l'app torna al vidre** (`app.args.path`, docs/30): a row of `Files` that picks a drawing opens this
--- page with it, and the paper is that drawing before the first finger arrives. **I el que es va quedar a mitges torna sol**: a page
+-- **The drawing that was opened with the app comes back to the glass** (`app.args.path`, docs/30): a row of `Files` that picks a drawing opens this
+-- page with it, and the paper is that drawing before the first finger arrives. **And what was left half done comes back alone**: a page
 -- that pauses or closes keeps its drawing in the file it came from —or in a draft (`/data/paint/drawings/draft.ics`), when nobody
 -- has named it yet—, and the name of that file is remembered in `status` so that the next start opens **the same drawing** and not
 -- the draft of the last one that had no name (0.192.56, docs/30, docs/75).
@@ -1121,8 +1121,8 @@ if not opened and folder ~= nil then
     end
   end
 end
--- **La pàgina diu quin dibuix té** (0.192.56): a drawing that comes back without a word is a page that nobody can tell from a fresh
--- one, i el nom el recorda `status` i no el camí d'aquest arrencada (docs/30, docs/75).
+-- **The page says which drawing it has** (0.192.56): a drawing that comes back without a word is a page that nobody can tell from a fresh
+-- one, and the name is remembered by `status` and not by the path of this start (docs/30, docs/75).
 console.print('paint: ' .. ((now.file ~= '') and ('the drawing is ' .. now.file) or 'a drawing with no name yet'))
 repaint_the_page()
 
@@ -1137,21 +1137,21 @@ while not quitting do
       bar_tall = tall
       if bar ~= nil then bar:resize(page_w, tall and page_h or kBarRow) end
     end
-    -- **Un menú que es plega o s'obre és la pàgina tornada a fer**: the card is painted into the page and its hole is paper plus the
+    -- **A menu that folds or opens is the page made again**: the card is painted into the page and its hole is paper plus the
     -- controls that were under it; the paper of this app and its frame are put back here, which is the same thing the editor of
     -- this system does with its own page when a menu changes (docs/30, docs/90).
     repaint_the_page()
   end
 
-  -- **El que el menú ha demanat es fa aquí** (0.192.51): obrir la pàgina del nom vol tornar la del dibuix, i això no es fa dins del
-  -- ganxo del menú; i la feina que ha demanat la pàgina del nom —desar o exportar— també és del bucle, perquè el que ha de dir el
-  -- peu i el que ha de tornar a la pàgina són seves i no del ganxo d'un botó (docs/30, docs/90).
+  -- **What the menu has asked for is done here** (0.192.51): opening the page of the name wants the one of the drawing given back, and that is not done inside the
+  -- hook of the menu; and the work that the page of the name has asked for —saving or exporting— is also the loop's, because what the
+  -- foot has to say and what has to be given back to the page are its own and not the hook of a button (docs/30, docs/90).
   if wanting ~= nil and asking == nil then
     local kind = wanting
     wanting = nil
-    -- **`Save` amb un nom ja posat no pregunta res** (0.192.53): el dibuix que té fitxer es desa a sobre i prou, que és el que vol
-    -- dir desar; per a un altre nom hi ha `Save as`, i `Export` sempre pregunta i suggereix el nom que el dibuix ja té, perquè el que
-    -- canvia és només l'extensió (l'amo: *«A exportar sempre pregunt nom, només suggereix el mateix nom que s'ha guardat»*).
+    -- **`Save` with a name already set asks nothing** (0.192.53): the drawing that has a file is saved over it and that is all, which is what saving
+    -- means; for another name there is `Save as`, and `Export` always asks and suggests the name the drawing already has, because what
+    -- changes is only the extension (the owner: *«When exporting always ask for a name, only suggest the same name that has been saved»*).
     if kind == 'save' and now.file ~= '' then
       do_this = { kind = 'save', path = now.file }
     else
@@ -1167,7 +1167,7 @@ while not quitting do
     do_this = nil
     local what, why
     if job.kind == 'undo' then
-      -- **Un traç que encara no s'ha pintat es desfà sol** (0.192.56): it is the last thing the hand did, it is still a list of
+      -- **A stroke that has not been painted yet undoes itself** (0.192.56): it is the last thing the hand did, it is still a list of
       -- points, and there is nothing on the paper to give back —so the step back is free and needs no block at all (docs/30).
       if #strokes > 0 then
         strokes = {}
@@ -1178,8 +1178,8 @@ while not quitting do
         say_the_note('nothing to undo')
       end
     elseif job.kind == 'new' then
-      -- **`New` no llença el dibuix a les escombraries** (0.192.56): it goes to its file first —the same door `Close` uses— and what
-      -- the page gets is a white paper with no name, o sigui que el `Save` de després tornarà a preguntar on va (docs/30, docs/75).
+      -- **`New` does not throw the drawing in the bin** (0.192.56): it goes to its file first —the same door `Close` uses— and what
+      -- the page gets is a white paper with no name, so the `Save` after it will ask again where it goes (docs/30, docs/75).
       keep_the_drawing()
       if paper ~= nil then
         paper:clear(15, kPaperMode)
@@ -1192,8 +1192,8 @@ while not quitting do
       save_state()
       say_the_note('a new drawing')
     elseif job.kind == 'export' then
-      -- **Exportar desa també el dibuix** (0.192.51): a PNG is a copy for another program, i el que aquesta app té és el `.ics`; un
-      -- export que deixés el dibuix sense desar seria una còpia d'una cosa que ningú no té (docs/46).
+      -- **Exporting also saves the drawing** (0.192.51): a PNG is a copy for another program, and what this app has is the `.ics`; an
+      -- export that left the drawing unsaved would be a copy of something nobody has (docs/46).
       local kept = save_the_paper(with_another_extension(job.path, kExtension))
       if kept == nil then
         what, why = nil, 'the drawing did not save, so it was not exported'
@@ -1216,21 +1216,21 @@ while not quitting do
     end
   end
 
-  -- **Mentre la targeta d'un menú és a sobre, el dit és seu** (docs/30): the card of the bar hangs over the top of the paper, and a
+  -- **While the card of a menu is on top, the finger is its** (docs/30): the card of the bar hangs over the top of the paper, and a
   -- finger on an entry —`Close` is the third line, and it is over the drawing— would be a finger on the drawing too: the stroke would
   -- be drawn under the card a person is reading. The gesture is taken here and not done, because a queue nobody empties grows.
-  -- **I mentres la pàgina del nom és al vidre tampoc no es dibuixa**: el full blanc tapa el paper i un dit sobre el camp del nom no
-  -- pot deixar un traç a sota (0.192.51).
+  -- **And while the page of the name is on the glass nothing is drawn either**: the white sheet covers the paper and a finger on the field of the name cannot
+  -- leave a stroke underneath (0.192.51).
   local ask_up = asking ~= nil or (sys.time_ms() - ask_closed_at) < 500
   local menu_up = open > 0 or just_changed or ask_up
   do
     local fingers = touch.read()
     local stamp = sys.time_ms()
     local on_the_paper = false
-    -- **Un toc és un gest i no un contacte** (0.192.47): a finger that lands and lifts inside one turn of this page —quaranta
-    -- mil·lisegons quan no es dibuixa, i un toc ràpid és més curt que això— no el veu mai `touch.read()`, perquè quan el bucle mira
-    -- ja s'ha aixecat. El gest sí que hi és, i és el que fa que una mostra del to o un punt al paper responguin al primer intent
-    -- (docs/30, docs/90). **I la cua s'ha de buidar sempre**, o un toc vell es pren quan ja no vol dir res.
+    -- **A tap is a gesture and not a contact** (0.192.47): a finger that lands and lifts inside one turn of this page —forty
+    -- milliseconds when nothing is being drawn, and a quick tap is shorter than that— is never seen by `touch.read()`, because when the loop looks
+    -- it has already lifted. The gesture is there, and it is what makes a sample of the tone or a point on the paper answer at the first try
+    -- (docs/30, docs/90). **And the queue has to be emptied always**, or an old tap is taken when it no longer means anything.
     local gesture = touch.gesture()
     if menu_up then
       -- the fingers of this turn belong to the card: a stroke that was open is closed where it was and nothing is drawn from here
@@ -1247,9 +1247,9 @@ while not quitting do
       if in_the_palette(gesture.x, gesture.y) then
         pick_a_level(gesture.x)
       end
-      -- **Un toc sol no dibuixa res** (0.192.51): the gesture is the palette's, and a tap on the paper used to leave a dot —which is
+      -- **A tap alone draws nothing** (0.192.51): the gesture is the palette's, and a tap on the paper used to leave a dot —which is
       -- also what made a finger that pressed a key of the ask page leave one under it, because the tap of a control and the tap of
-      -- the page are the same gesture (vist a l'emulador). El que dibuixa és el traç, i un traç és un dit que es mou (docs/30).
+      -- the page are the same gesture (seen on the emulator). What draws is the stroke, and a stroke is a finger that moves (docs/30).
     end
     if #fingers > 0 then
       local finger = fingers[1]
@@ -1269,7 +1269,7 @@ while not quitting do
       end
     end
     if drawing and not on_the_paper then
-      -- **El dit ha marxat del paper**: the stroke is closed where it was and the quiet starts counting from here.
+      -- **The finger has left the paper**: the stroke is closed where it was and the quiet starts counting from here.
       drawing = false
       last_move = stamp
       local stroke = strokes[#strokes]
@@ -1284,8 +1284,8 @@ while not quitting do
       end
       picked = false
     end
-    -- **I el dibuixat, quan el vidre ha estat quiet** (l'amo: *«passats 2,3 segons»*): the pause is the page's and not the system's,
-    -- i un dit que torna abans no ha perdut res (docs/30, docs/50).
+    -- **And the drawing, when the glass has been quiet** (the owner: *«after 2.3 seconds»*): the pause is the page's and not the system's,
+    -- and a finger that comes back before has lost nothing (docs/30, docs/50).
     if not drawing and #strokes > 0 and (stamp - last_move) >= kIdleMs then
       paint_the_strokes()
       note = ''
@@ -1296,9 +1296,9 @@ end
 
 -- ---------------------------------------------------------------- the end of the page
 
--- **El teclat canvia l'alçada de la pàgina** (0.192.51): the band of the keyboard takes the bottom of the view and the system says
--- so with `on_resize`; mentres la pàgina del nom és al vidre el que es torna a col·locar és ella —el camp, els botons i el full— i
--- el dibuix no es toca (docs/30, docs/90).
+-- **The keyboard changes the height of the page** (0.192.51): the band of the keyboard takes the bottom of the view and the system says
+-- so with `on_resize`; while the page of the name is on the glass what is placed again is it —the field, the buttons and the sheet— and
+-- the drawing is not touched (docs/30, docs/90).
 function on_resize()
   if asking ~= nil then
     layout_the_ask()
@@ -1314,11 +1314,11 @@ function on_resize()
 end
 
 function on_pause()
-  -- **Un dibuix a mig fer no es perd per obrir la pàgina del nom**: while the ask is up the paper is still the page's and a pause
+  -- **A half-done drawing is not lost by opening the page of the name**: while the ask is up the paper is still the page's and a pause
   -- has nothing to keep —the drawing is already where it was (docs/30, docs/75).
   if asking == nil then keep_the_drawing() end
   save_state()
-  -- **El pas enrere no marxa amb la pàgina** (0.192.56): a scratch of the size of the paper that is kept is parked to the card on
+  -- **The step back does not leave with the page** (0.192.56): a scratch of the size of the paper that is kept is parked to the card on
   -- every pause —half a second of writing each time an app comes to the glass—, so the block is given back here and the step back
   -- is a thing of the page that is on the glass (docs/30, docs/75).
   forget_the_undo()
@@ -1334,9 +1334,9 @@ function on_close()
   save_state()
 end
 
--- **Una pàgina que marxa deixa paper net**: the controls go first, because a bar that still owes pixels paints itself over the wipe
--- (docs/30, docs/90). **I el bloc del pas enrere es llença abans**, que un bloc de la sessió que viu és mitja pàgina escrita a la
--- targeta quan l'app s'acaba (0.192.56, docs/75).
+-- **A page that leaves leaves clean paper**: the controls go first, because a bar that still owes pixels paints itself over the wipe
+-- (docs/30, docs/90). **And the block of the step back is thrown away before**, because a session block that lives is half a page written to the
+-- card when the app ends (0.192.56, docs/75).
 forget_the_undo()
 local kids = ui.root().children
 for i = #kids, 1, -1 do kids[i]:release() end

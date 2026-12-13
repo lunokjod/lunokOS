@@ -1,8 +1,8 @@
-// **El servei web del sistema** (1.1.0): la clau de la URL, els camins de dins i el pompat de les rutes de l'app.
+// **The web service of the system** (1.1.0): the key of the URL, the paths inside and the pumping of the app's routes.
 //
-// **La foto no passa per Lua mai**: `/take_picture/` la contesta aquest fitxer dins la tasca del servidor, amb el fotograma de
-// la PSRAM enviat a trossos i tornat al driver de seguida. Una string de cent kilobytes al heap de l'app és el forat que va
-// matar el Paint amb la captura d'un dibuix, i aquí es tanca abans que existeixi (docs/47, docs/75).
+// **The photo never goes through Lua**: `/take_picture/` is answered by this file inside the server task, with the frame of
+// the PSRAM sent in pieces and given back to the driver at once. A string of a hundred kilobytes on the app's heap is the hole that
+// killed Paint with the capture of a drawing, and here it is closed before it exists (docs/47, docs/75).
 #include "kernel/web.h"
 
 #include <stdlib.h>
@@ -18,15 +18,15 @@ namespace kernel {
 namespace web {
 namespace {
 
-// **La placa es pregunta cada cop**, pel mateix motiu que la càmera (camera.cpp, docs/47): el HAL ja desa el seu
-// servidor i el que hi havia aquí era una segona resposta que deia el mateix per sempre, o sigui que un emulador que
-// canvia de model es quedava amb el «no» del primer (mesurat, 9/12).
+// **The board is asked every time**, for the same reason as the camera (camera.cpp, docs/47): the HAL already saves its
+// server and what was here was a second answer that said the same for ever, which means an emulator that
+// changed model kept the «no» of the first one (measured, 9/12).
 hal::IWebServer* the_server() { return hal::platform().web(); }
 
 int64_t now_ms() { return pal::system().millis(); }
 
-// **La clau**: quaranta-tres caràcters de base64url (trenta-dos bytes) i res més. Viu en memòria i el disc es toca només quan
-// es canvia, que és el que fa que una placa sense disc també pugui tenir càmera (docs/47).
+// **The key**: forty-three base64url characters (thirty-two bytes) and nothing else. It lives in memory and the disk is touched only when
+// it changes, which is what makes a board with no disk able to have a camera too (docs/47).
 char g_key[96] = {0};
 char g_key_path[96] = {0};
 uint16_t g_port = 443;
@@ -37,8 +37,8 @@ uint32_t g_refused = 0;
 uint32_t g_timeouts = 0;
 uint32_t g_bytes_out = 0;
 
-// Tres intents dolents del mateix client i el port es tanca deu segons per a ell. Dues entrades n'hi ha prou: una casa no és un
-// servidor i el que això atura és una endevinalla, no un atac (docs/47).
+// Three bad attempts from the same client and the port closes for ten seconds for it. Two entries are enough: a house is not a
+// server and what this stops is a guessing game, not an attack (docs/47).
 const uint8_t kStrikesAllowed = 3;
 const int64_t kStrikeLockMs = 10 * 1000;
 
@@ -66,8 +66,8 @@ Strike* strike_for(const char* client) {
   return &g_strikes[0];
 }
 
-// **La comparació de la clau, en temps constant**: el que es mesura no és quant triga una clau dolenta sinó quant triga la que
-// s'assembla a la bona, i una comparació que plega a la primera lletra ho diu (docs/47).
+// **The comparison of the key, in constant time**: what is measured is not how long a bad key takes but how long the one that
+// looks like the good one takes, and a comparison that folds at the first letter says it (docs/47).
 bool same_key(const char* given, const char* kept) {
   const size_t a = strlen(given);
   const size_t b = strlen(kept);
@@ -114,7 +114,7 @@ bool say_error(hal::WebReply& reply, int status, const char* code, const char* m
   return say_json(reply, status, g_body, static_cast<uint32_t>((written > 0) ? written : 0));
 }
 
-// ---- el poc que el nucli pregunta a la ràdio, i que la placa contesta (docs/47) ----
+// ---- the little the kernel asks the radio, and that the board answers (docs/47) ----
 
 hal::INet* the_radio() { return hal::platform().net(); }
 
@@ -135,12 +135,12 @@ void net_ssid(char* out, size_t cap) {
   if (radio != nullptr) radio->wifi_stored_ssid(out, cap);
 }
 
-// ---- els camins de dins ----
+// ---- the paths inside ----
 
-// **La pàgina de debò, i capaç de ser-ho** (1.1.8): la primera era una línia d'estat, un botó i la foto, i cap d'elles no deia ni
-// com es demana la foto en directe ni quins comandaments té el sensor. El cos **no passa per `g_body`** i és la cadena del build:
-// el que es copia és un punter i una llargada, o sigui que una pàgina de quatre kilobytes no costa ni un byte de RAM (docs/47,
-// docs/75). La clau viu al `localStorage` del navegador i no torna a la URL quan es recarrega.
+// **The real page, and capable of being one** (1.1.8): the first one was a status line, a button and the photo, and none of them said
+// how the live photo is asked for nor which controls the sensor has. The body **does not go through `g_body`** and it is the build string:
+// what is copied is a pointer and a length, which means a page of four kilobytes does not cost a single byte of RAM (docs/47,
+// docs/75). The key lives in the browser's `localStorage` and does not return to the URL when it is reloaded.
 const char kHomePage[] =
     "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\">"
     "<title>lunokOS camera</title>"
@@ -204,7 +204,7 @@ bool route_home(const hal::WebRequest&, hal::WebReply& reply, void*) {
   return say(reply, 200, "text/html; charset=utf-8", kHomePage, sizeof kHomePage - 1);
 }
 
-// `/status/`: **el que la placa sap de si mateixa**, que és el que una altra màquina llegeix abans de demanar res.
+// `/status/`: **what the board knows about itself**, which is what another machine reads before asking for anything.
 bool route_status(const hal::WebRequest&, hal::WebReply& reply, void*) {
   char name[32] = {0};
   hal::board_name(name, sizeof name);
@@ -240,8 +240,8 @@ bool route_status(const hal::WebRequest&, hal::WebReply& reply, void*) {
   return say_json(reply, 200, g_body, static_cast<uint32_t>((written > 0) ? written : 0));
 }
 
-// **L'MJPEG**: una connexió que no es tanca i un fotograma darrere l'altre, amb la seva capçalera de part. El sostre de segons
-// és el que impedeix que un client que se'n va sense tancar deixi la càmera encesa per sempre (docs/47, docs/75).
+// **MJPEG**: a connection that is not closed and one frame after another, with its part header. The ceiling of seconds
+// is what stops a client that goes away without closing from leaving the camera on for ever (docs/47, docs/75).
 struct StreamAsk {
   uint32_t frames = 0;
   uint32_t gap_ms = 200;
@@ -283,8 +283,8 @@ bool route_stream(const hal::WebRequest& req, hal::WebReply& reply, void*) {
   char size[8] = {0};
   if (!hal::web_query(req, "size", size, sizeof size)) size[0] = '\0';
   if (!open_the_sensor_for(size[0] != '\0' ? size : nullptr)) {
-    // **Amb el perquè a dins** (1.1.5, docs/47): «no s'ha obert» són quatre averies diferents, i qui ho llegeix des del navegador
-    // no té el consola al costat. El que hi va és el que el HAL ha vist: el codi del driver i qui contesta al bus del sensor.
+    // **With the why inside** (1.1.5, docs/47): «it did not open» is four different failures, and whoever reads it from the browser
+    // does not have the console at hand. What goes there is what the HAL has seen: the driver code and who answers on the sensor bus.
     char why[192];
     snprintf(why, sizeof why, "the sensor did not open: %s", kernel::camera::why());
     return say_error(reply, 500, "E_CAMERA", why);
@@ -330,14 +330,14 @@ bool route_picture(const hal::WebRequest& req, hal::WebReply& reply, void*) {
     snprintf(why, sizeof why, "the sensor did not open: %s", kernel::camera::why());
     return say_error(reply, 500, "E_CAMERA", why);
   }
-  // **Un sol fotograma a la vegada**: el sensor té un camí DVP i una segona petició mentrestant no és una cua, és un error que
-  // s'ha de dir (docs/47). **I el que ha passat s'ha de dir bé** (1.1.10): abans, un sensor que no donava cap fotograma sortia
-  // amb el mateix «el sensor està fent una altra foto» que una segona petició, o sigui que la pàgina deia una cosa que no era i
-  // el que hi havia darrere —el `cam_hal: EV-EOF-OVF` de la placa— no es podia ni endevinar (docs/47).
+  // **One single frame at a time**: the sensor has one DVP path and a second request meanwhile is not a queue, it is an error that
+  // has to be said (docs/47). **And what has happened has to be said properly** (1.1.10): before, a sensor that gave no frame came out
+  // with the same «the sensor is taking another photo» as a second request, which means the page said something that was not true and
+  // what was behind it —the board's `cam_hal: EV-EOF-OVF`— could not even be guessed (docs/47).
   const int64_t started = now_ms();
   if (!kernel::camera::frame(g_frame, 5000)) {
     if (want_flash) kernel::camera::flash(false);
-    // El que el HAL hagi vist, si ha vist res: buit vol dir que el sensor és obert i simplement no ha donat cap fotograma.
+    // What the HAL has seen, if it has seen anything: empty means the sensor is open and simply has not given any frame.
     char why[192];
     const char* seen = kernel::camera::why();
     if (seen != nullptr && seen[0] != '\0') {
@@ -362,8 +362,8 @@ bool route_picture(const hal::WebRequest& req, hal::WebReply& reply, void*) {
   return true;
 }
 
-// `/control/`: **els comandaments del sensor, pel seu nom**. Cada camp de la query que sigui un comandament s'escriu, i el que
-// no ho sigui es refusa dient com es diu: una pàgina que escriu `brigtness` ha de saber que no existeix (docs/47).
+// `/control/`: **the controls of the sensor, by their name**. Every field of the query that is a control is written, and what
+// is not is refused saying how it is called: a page that writes `brigtness` has to know that it does not exist (docs/47).
 bool route_control(const hal::WebRequest& req, hal::WebReply& reply, void*) {
   bool present = false;
   const int32_t reset = hal::web_query_int(req, "reset", 0, present);
@@ -372,8 +372,8 @@ bool route_control(const hal::WebRequest& req, hal::WebReply& reply, void*) {
   } else {
     for (uint32_t i = 0;; ++i) {
       char name[24] = {0};
-      // **La clau tamb�� hi passa**: el primer camp d'una URL és `key=` i quaranta-tres caràcters en un coixí de setze no
-      // hi caben, o sigui que la lectura fallava i el bucle es trencava abans de tocar cap comandament (docs/47).
+      // **The key goes through there too**: the first field of a URL is `key=` and forty-three characters in a buffer of sixteen do not
+      // fit, which means the reading failed and the loop broke before touching any control (docs/47).
       char value[96] = {0};
       if (!hal::web_field(req, i, name, sizeof name, value, sizeof value)) break;
       if (strcmp(name, "key") == 0) continue;
@@ -407,8 +407,8 @@ bool route_control(const hal::WebRequest& req, hal::WebReply& reply, void*) {
   return say_json(reply, 200, g_body, static_cast<uint32_t>(at));
 }
 
-// **La clau nova**: trenta-dos bytes del generador del xip, en base64url. La vella deixa de servir a l'instant i la nova surt pel
-// consola, que és l'única pantalla d'aquesta placa (docs/47).
+// **The new key**: thirty-two bytes from the chip's generator, in base64url. The old one stops working at once and the new one comes out on the
+// console, which is the only screen of this board (docs/47).
 bool rotate_key(char* out, size_t cap) {
   uint8_t fresh[32];
   if (!pal::system().random_bytes(fresh, sizeof fresh)) return false;
@@ -457,7 +457,7 @@ bool route_favicon(const hal::WebRequest&, hal::WebReply& reply, void*) {
   return true;
 }
 
-// ---- les rutes de l'app i el porter ----
+// ---- the app's routes and the doorman ----
 
 const uint32_t kAppRoutesMax = 4;
 
@@ -535,7 +535,7 @@ bool on_request(const hal::WebRequest& req, hal::WebReply& reply, void*) {
     return route_reboot(req, reply, nullptr);
   }
   if (is_app_path(req.method, req.path)) {
-    // **El pompat**: la tasca del servidor espera aquí el torn de l'app, que és qui té la pàgina (docs/30, docs/47).
+    // **The pumping**: the server task waits here for the turn of the app, which is the one that has the page (docs/30, docs/47).
     if (server != nullptr && server->web_park(req, reply, 2000)) return true;
     ++g_timeouts;
     return say_error(reply, 503, "E_APP", "the app did not answer in time");
@@ -543,8 +543,8 @@ bool on_request(const hal::WebRequest& req, hal::WebReply& reply, void*) {
   return say_error(reply, 404, "E_PATH", "there is no page at that path");
 }
 
-// **La clau girada s'ha de desar on l'app va dir** (docs/47): el camí que arriba és el que una app veu (`/data/<id>/key`),
-// o sigui que es resol pel VFS del sistema —muntatge i ruta dins el volum— i no es munta a mà, que és el que deixava la clau
+// **The rotated key has to be saved where the app said** (docs/47): the path that arrives is the one an app sees (`/data/<id>/key`),
+// which means it is resolved by the system's VFS —mount and path inside the volume— and is not mounted by hand, which is what left the key
 // nova sense desar i la vella tornant al següent reinici.
 void save_key_path() {
   if (g_key_path[0] == '\0') return;
@@ -568,7 +568,7 @@ void save_key_path() {
   }
 }
 
-// ---- les portes, en el vocabulari del nucli ----
+// ---- the doors, in the vocabulary of the kernel ----
 
 bool op_available() { return the_server() != nullptr && the_server()->web_present(); }
 bool op_secure() { return the_server() != nullptr && the_server()->web_secure(); }
@@ -658,8 +658,8 @@ bool start(uint16_t port, const char* key, const char* path) {
   hal::IWebServer* server = the_server();
   if (server == nullptr) return false;
   if (g_on) stop();
-  // **La clau la dona l'app** (docs/47): el nucli no en genera cap de seu, perquè llavors la URL que una altra placa ha desat
-  // deixaria de servir en arrencar la placa.
+  // **The key is given by the app** (docs/47): the kernel does not generate one of its own, because then the URL another board has saved
+  // would stop working when the board boots.
   snprintf(g_key, sizeof g_key, "%s", (key != nullptr) ? key : "");
   snprintf(g_key_path, sizeof g_key_path, "%s", (path != nullptr) ? path : "");
   g_app_route_count = 0;
@@ -669,10 +669,10 @@ bool start(uint16_t port, const char* key, const char* path) {
     g_key[0] = '\0';
     return false;
   }
-  // **El port que es diu és el que s'escolta** (1.1.25): a board binds the 443 its page asks for, and the emulator binds the port
+  // **The port that is named is the one that is listened on** (1.1.25): a board binds the 443 its page asks for, and the emulator binds the port
   // of its own options —8080, or whatever the case gave it— because a privileged port of the host is not its to take. The number a
-  // person reads in the announcement and the URL another board keeps has to be the one the socket answers on, o sigui que es
-  // pregunta al HAL i no es repeteix el que l'app ha demanat (docs/47, docs/85).
+  // person reads in the announcement and the URL another board keeps has to be the one the socket answers on, so it
+  // asks the HAL for and does not repeat what the app has asked for (docs/47, docs/85).
   const uint16_t bound = server->web_port();
   if (bound != 0) g_port = bound;
   g_on = true;

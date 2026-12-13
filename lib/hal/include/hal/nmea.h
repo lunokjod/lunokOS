@@ -1,13 +1,13 @@
-// **El que un receptor GNSS diu pel cable, llegit i entès** (0.192.90).
+// **What a GNSS receiver says over the cable, read and understood** (0.192.90).
 //
-// Un receptor GNSS no és un registre: és un aparell que **parla** —una llista de frases de text, NMEA 0183, per una UART— i que
-// vomita el mateix cicle cada segon sense que ningú li pregunti res. La part que llegeix el cable és del driver de cada placa
-// (`lib/hal_t5s3/src/gps_m10q.cpp`), i **el que entén les frases és això**, que no sap res de cap UART i es pot provar al PC amb
-// frases de debò (docs/50, docs/85).
+// A GNSS receiver is not a register: it is a device that **speaks** —a list of text sentences, NMEA 0183, over a UART— and that
+// vomits the same cycle every second without anyone asking it anything. The part that reads the cable belongs to the driver of each board
+// (`lib/hal_t5s3/src/gps_m10q.cpp`), and **what understands the sentences is this**, which knows nothing of any UART and can be checked on the PC with
+// real sentences (docs/50, docs/85).
 //
-// Les frases que llegeix són les cinc que un M10Q dona de fàbrica (§RMC, §GGA, §GSA, §GSV, §VTG de NMEA 0183 v4), amb el **segell
-// XOR comprovat**: una frase que no quadra no es llegeix, perquè un caràcter perdut en un cable llarg dona un número que sembla una
-// latitud (docs/50).
+// The sentences it reads are the five that an M10Q gives from the factory (§RMC, §GGA, §GSA, §GSV, §VTG of NMEA 0183 v4), with the **XOR
+// seal checked**: a sentence that does not add up is not read, because a character lost in a long cable gives a number that looks like a
+// latitude (docs/50).
 #ifndef LUNOK_HAL_NMEA_H
 #define LUNOK_HAL_NMEA_H
 
@@ -19,41 +19,41 @@
 namespace hal {
 namespace nmea {
 
-// **El que es va aprenent del cable**: el que se sap del món (`GpsFix`), el cel de satèl·lits, la frase que s'està llegint i els
-// comptadors de salut. És tot el que cal i no hi ha res d'aquesta placa a dins (docs/50).
+// **What is learned from the cable**: what is known of the world (`GpsFix`), the sky of satellites, the sentence being read and the
+// health counters. It is all that is needed and there is nothing of this board inside (docs/50).
 struct State {
   GpsFix fix;
-  // **El cel de l'últim GSV**, per satèl·lit: el número, on és i amb quanta força. Un receptor en pot veure fins a trenta-dos.
+  // **The sky of the last GSV**, per satellite: the number, where it is and with how much force. A receiver can see up to thirty-two.
   GpsSatellite sky[32];
   uint8_t sky_count = 0;
-  // **Els que aquesta posició fa servir, segons el GSA**: el GSA i el GSV són frases diferents i arriben en moments diferents del
-  // cicle, o sigui que la marca es guarda per número i el GSV la torna a posar (docs/50).
+  // **The ones this position uses, according to the GSA**: the GSA and the GSV are different sentences and arrive at different moments of the
+  // cycle, that is, the mark is kept by number and the GSV puts it back (docs/50).
   uint8_t used_ids[32];
   uint8_t used_count = 0;
-  // **La frase que s'està llegint**, que ha de cabre la més llarga de les NMEA (82 caràcters per l'estàndard i les de u-blox en són
-  // 80; cent dotze és el marge d'una línia que arriba amb escombraries (docs/50).
+  // **The sentence being read**, which has to fit the longest of the NMEA ones (82 characters per the standard and the u-blox ones are
+  // 80; one hundred and twelve is the margin of a line that arrives with garbage (docs/50).
   char line[112];
   size_t used = 0;
-  uint8_t filling = 0;  // quin punt del cel s'està omplint dins del GSV
-  // **La salut del cable**: quantes frases han arribat amb `$`, quantes han passat el segell i quantes no (docs/30, docs/50).
+  uint8_t filling = 0;  // which point of the sky is being filled inside the GSV
+  // **The health of the cable**: how many sentences have arrived with `$`, how many have passed the seal and how many have not (docs/30, docs/50).
   uint32_t sentences = 0;
   uint32_t good = 0;
   uint32_t bad = 0;
 };
 
-// **Un estat que no sap res**, per a un cable que s'acaba d'obrir o que s'ha tornat a obrir a un altre ritme (docs/50).
+// **A state that knows nothing**, for a cable that has just been opened or that has been opened again at another rate (docs/50).
 void reset(State& state);
 
-// **Un byte del cable**: torna `true` quan la línia s'ha acabat i s'ha mirat (bé o malament), que és el moment en què el que se sap
-// pot haver canviat. Un salt de línia o un retorn de carro tanquen la frase (docs/50).
+// **A byte of the cable**: it returns `true` when the line has ended and has been looked at (well or badly), which is the moment when what is known
+// may have changed. A line feed or a carriage return close the sentence (docs/50).
 bool feed(State& state, char byte);
 
-// **Si el cable ha dit alguna cosa que quadri**: una frase amb el segell bé. És el senyal de «aquest és el ritme bo» quan el driver
-// prova dos bauds —un ritme equivocat dona bytes, però no en dona cap de sencer (docs/50).
+// **If the cable has said something that adds up**: a sentence with the seal right. It is the sign of «this is the good rate» when the driver
+// tries two bauds —a wrong rate gives bytes, but gives none of them whole (docs/50).
 bool heard_a_sentence(const State& state);
 
-// **Una frase sencera, mirada**: la meitat de `feed` que el driver pot provar sense un cable. Es fa servir a les proves i a qui
-// llegeixi una frase d'una altra manera (docs/85).
+// **A whole sentence, looked at**: the half of `feed` that the driver can check without a cable. It is used in the tests and by whoever
+// reads a sentence in another way (docs/85).
 bool take(State& state, const char* sentence, size_t length);
 
 }  // namespace nmea

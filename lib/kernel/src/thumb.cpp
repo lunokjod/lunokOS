@@ -15,16 +15,16 @@ namespace kernel {
 namespace thumb {
 namespace {
 
-// **El sostre d'una foto és el de la vista** (`ui::kImageFileBytes`): el que una pàgina pot dibuixar és el que aquest mòdul pot
-// escalar, i dos números diferents serien dues respostes a la mateixa pregunta (docs/30, docs/75).
+// **The ceiling of a photo is the view's** (`ui::kImageFileBytes`): what a page can draw is what this module can
+// scaling, and two different numbers would be two answers to the same question (docs/30, docs/75).
 const uint32_t kPictureFileBytes = 2u << 20;
-// **Per sota de vuit kilobytes el flaix té altres coses a fer** (el mateix que el cau d'un llibre, docs/46 C11): un cau de 256
-// per 256 són trenta-dos kilobytes i el d'una foto de seixanta-quatre, uns quatre.
+// **Below eight kilobytes the flash has other things to do** (the same as a book's cache, docs/46 C11): a 256
+// by 256 cache is thirty-two kilobytes and the one of a sixty-four photo, about four.
 const uint64_t kRoom = 8u * 1024u;
 
-// **El camí del cau, al costat del fitxer** (docs/46, C11): `.<nom del fitxer>.cache.ics` a la carpeta on és. És el nom que el
-// cau d'un llibre fa servir des de la 0.146.0 i el que `apps.opener` ja reconeix com a miniatura, o sigui que una sola convenció
-// per a tots els cau d'aquest sistema.
+// **The path of the cache, next to the file** (docs/46, C11): `.<nom del fitxer>.cache.ics` in the folder where it is. It is the name the
+// cache of a book has used since 0.146.0 and the one `apps.opener` already recognises as a thumbnail, so a single convention
+// for every cache of this system.
 bool the_path_beside(const char* path, char* out, size_t cap) {
   if (path == nullptr || out == nullptr || cap == 0) return false;
   const char* slash = strrchr(path, '/');
@@ -41,9 +41,9 @@ bool ends_with(const char* text, const char* tail) {
   return b <= a && memcmp(text + a - b, tail, b) == 0;
 }
 
-// **Un cau que hi és i és sencer és el que estalvia l'escriptura**: la mida de fila i la del fitxer surten de les dues paraules de
-// la mateixa capçalera, o sigui que un fitxer de la mida que diu és un que aquest sistema va acabar d'escriure —i un que es va
-// quedar a mitges per una corrent que se'n va anar es torna a escriure— (docs/46, C11).
+// **A cache that is there and is whole is what saves the write**: the row size and the file size come out of the two words of
+// the same header, so a file of the size it says is one this system finished writing —and one that was left
+// half done by a power cut is written again— (docs/46, C11).
 bool cache_is_whole(hal::IStorage* storage, const char* rel, uint32_t size) {
   if (storage == nullptr) return false;
   hal::FileSlot slot;
@@ -58,9 +58,9 @@ bool cache_is_whole(hal::IStorage* storage, const char* rel, uint32_t size) {
   return img::ics_bytes(width, height) == size;
 }
 
-// **El cau mentre s'escriu**: the decoder hands the picture a row at a time and this fits it into the cache's size, packing the
-// columns the way the ICS wants them and writing each output row as soon as it is whole. **Una foto que s'ha de fer més gran es
-// repeteix** (una vintena de píxels escalada a seixanta-quatre): the rows between the one that was just mapped and the one before
+// **The cache while it is written**: the decoder hands the picture a row at a time and this fits it into the cache's size, packing the
+// columns the way the ICS wants them and writing each output row as soon as it is whole. **A photo that has to be made bigger is
+// repeats** (some twenty pixels scaled to sixty-four): the rows between the one that was just mapped and the one before
 // go out with the same bytes, or the picture would have stripes where nothing was written (docs/46, C11, docs/75).
 struct Fitted {
   hal::IStorage* storage = nullptr;
@@ -93,7 +93,7 @@ void fit_a_row(void* ctx, uint16_t y, const uint8_t* packed) {
   if (row >= fit->height) row = fit->height - 1;
   if (row <= fit->last_row) return;
 
-  // Les columnes, una a una i amb el veí més proper: `ui.image` no interpola i un cau no ha de fer una cosa que la pàgina no fa.
+  // The columns, one by one and with the nearest neighbour: `ui.image` does not interpolate and a cache must not do something the page does not do.
   memset(fit->line, 0, sizeof(fit->line));
   for (int32_t column = 0; column < fit->width; ++column) {
     const int32_t at = column * fit->source_width / fit->width;
@@ -110,8 +110,8 @@ void fit_a_row(void* ctx, uint16_t y, const uint8_t* packed) {
   fit->last_row = row;
 }
 
-// **L'espai de la foto i el del cau, en un sol lloc**: la foto s'encongeix fins a cabre al quadre de `max` pel costat més llarg i
-// mai s'engrandeix més enllà d'ella mateixa (un cau de 64 d'una foto de 20 píxels és la foto de 20 píxels ampliada, que no diu res
+// **The space of the photo and the one of the cache, in a single place**: the photo shrinks until it fits the box of `max` on the longer side and
+// never grows beyond itself (a cache of 64 of a 20 pixel photo is the 20 pixel photo enlarged, which says nothing
 // de bo de la foto).
 void the_size_of_the_cache(int32_t source_w, int32_t source_h, int32_t max, int32_t& width, int32_t& height) {
   width = source_w;
@@ -211,8 +211,8 @@ bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const 
                  static_cast<int32_t>(sizeof(header));
   }
   if (written_ok) {
-    // **El to és del dibuix que es converteix i es torna a deixar com era** (1.0.12): the decoder is shared with the faces of books
-    // and with the thumbnails, o sigui que la corba s'encén aquí i s'apaga just després, passi el que passi (docs/30, docs/46).
+    // **The tone belongs to the drawing that is converted and is put back the way it was** (1.0.12): the decoder is shared with the faces of books
+    // and with the thumbnails, so the curve is turned on here and turned off right after, whatever happens (docs/30, docs/46).
     img::set_tone(gamma);
     written_ok = img::decode(data, static_cast<uint32_t>(read), img::RowSink(fit_a_row, &fit),
                              static_cast<uint8_t*>(scratch), scratch_bytes) == img::kOk &&
@@ -223,7 +223,7 @@ bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const 
   if (scratch != nullptr) pal::extra_memory().release(scratch);
   pal::extra_memory().release(file);
   if (!written_ok) {
-    // **Mig dibuix no és un dibuix**: what a failed write leaves is the beginning of a picture that would be read as an `ICS1` that
+    // **Half a drawing is not a drawing**: what a failed write leaves is the beginning of a picture that would be read as an `ICS1` that
     // is cut, and the next run must not find it and believe it (docs/46).
     storage->remove(rel);
     fail(why, "the picture could not be packed and written");
@@ -234,7 +234,7 @@ bool write_the_pack(const char* path, const hal::Stat& info, int32_t max, const 
 
 }  // namespace
 
-// **`fs.pack`: el dibuix convertit, dit per l'app i fet pel sistema** (1.0.10). The picture is read the way a face is read —the head before
+// **`fs.pack`: the converted drawing, asked for by the app and done by the system** (1.0.10). The picture is read the way a face is read —the head before
 // the file, two megabytes as the ceiling—, it is fitted into a box of `side` pixels a side (never enlarged: a tile is two hundred and
 // fifty-six and it stays there), and it is written as an `ICS1` at the path the app names. **No cache is asked for and no picture is
 // returned**: what is asked is the packing, and a picture that is already the size of the box still has to be packed (docs/46, docs/70).
@@ -298,8 +298,8 @@ bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, co
   }
   if (max <= 0) max = kSide;
   if (max > kMaxSide) max = kMaxSide;
-  // **Un cau no és una foto**: preguntar per la cara d'un `ICS1` seria fer-ne un cau del cau, i la carpeta s'ompliria de fitxers
-  // que diuen el mateix (docs/46, C11).
+  // **A cache is not a photo**: asking for the face of an `ICS1` would be making a cache of the cache, and the folder would fill with files
+  // that say the same (docs/46, C11).
   if (ends_with(path, ".cache.ics")) {
     fail(why, "a cache is already a face and it is not a picture to make one of");
     return false;
@@ -322,7 +322,7 @@ bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, co
     fail(why, "that path is not on a volume");
     return false;
   }
-  // **El cau que ja hi és es torna a dir i no s'escriu** (docs/46, C11): és un fitxer al flaix i la foto no ha canviat.
+  // **The cache that is already there is said again and is not written** (docs/46, C11): it is a file on the flash and the photo has not changed.
   if (the_cache_beside(path, out, out_cap)) return true;
 
   if (info.size == 0 || info.size > kPictureFileBytes) {
@@ -333,7 +333,7 @@ bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, co
     fail(why, "this volume cannot carry a cache");
     return false;
   }
-  // **L'espai es pregunta abans d'escalar** (docs/46, C11): una foto que no cap al flaix es deixa estar i no es deixa a mitges.
+  // **The space is asked for before scaling** (docs/46, C11): a photo that does not fit the flash is left alone and is not left half done.
   uint64_t total = 0;
   uint64_t free_bytes = 0;
   if (storage->space(total, free_bytes) && free_bytes < kRoom) {
@@ -341,11 +341,11 @@ bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, co
     return false;
   }
 
-  // **El cap del fitxer primer, i el fitxer sencer només si la firma és d'una foto** (0.192.38): every family this system reads
-  // starts with its own signature, o sigui que un text, un llibre o una targeta de so es refusen amb mig kilobyte llegit i no amb
-  // els seus megabytes a la PSRAM. **El cap no és prou per a la mida** —el lector d'un PNG camina els seus trossos i un cap tallat
-  // és `kTruncated` i no `kOk`—, i per això el que es mira aquí és només si la firma és d'algú que aquest sistema llegeix: el que
-  // no ho és contesta `kUnknown` i s'acaba aquí (docs/30, docs/46, docs/75).
+  // **The head of the file first, and the whole file only if the signature is a photo's** (0.192.38): every family this system reads
+  // starts with its own signature, so a text, a book or a sound card are refused with half a kilobyte read and not with
+  // their megabytes in the PSRAM. **The head is not enough for the size** —the reader of a PNG walks its chunks and a cut head
+  // is `kTruncated` and not `kOk`—, and that is why what is looked at here is only whether the signature is one of somebody this system reads: what
+  // is not answers `kUnknown` and it ends here (docs/30, docs/46, docs/75).
   char head[512];
   size_t got = 0;
   if (!vfs::read_file(path, head, sizeof(head), got)) {
@@ -385,8 +385,8 @@ bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, co
   int32_t width = 0;
   int32_t height = 0;
   the_size_of_the_cache(picture.width, picture.height, max, width, height);
-  // **Una foto que ja hi cap és la seva pròpia cara**: un PNG de quaranta-vuit per quaranta-vuit no necessita un cau del mateix
-  // dibuix, o sigui que la resposta és el fitxer i no s'escriu res al flaix.
+  // **A photo that already fits is its own face**: a forty-eight by forty-eight PNG does not need a cache of the same
+  // drawing, so the answer is the file and nothing is written to the flash.
   if (width == picture.width && height == picture.height) {
     pal::extra_memory().release(file);
     const int written = snprintf(out, out_cap, "%s", path);
@@ -445,7 +445,7 @@ bool of_the_picture(const char* path, int32_t max, char* out, size_t out_cap, co
   pal::extra_memory().release(file);
 
   if (!written_ok) {
-    // **Mig cau no és un cau**: a flash that filled up in the middle of the write leaves the beginning of a picture there, and it
+    // **Half a cache is not a cache**: a flash that filled up in the middle of the write leaves the beginning of a picture there, and it
     // would be read as an `ICS1` that is cut. It goes, and the next ask tries again (docs/46, C11).
     cache_storage->remove(cache_rel);
     log_printf(pal::kLogWarn, "THUMB", "the face of %s cannot be written at %s", path, cache);

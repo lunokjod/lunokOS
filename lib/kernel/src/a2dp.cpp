@@ -1,9 +1,9 @@
-// **El servei d'A2DP del nucli** (0.200.75): the doors the interpreter calls and the one thing the kernel has to add —turning the
+// **The kernel's A2DP service** (0.200.75): the doors the interpreter calls and the one thing the kernel has to add —turning the
 // sound off when the page that made it is gone—.
 //
-// **Per què això és al nucli i no a l'app**: la pila envia mostres des de la seva tasca i el que fa sonar un to és un estat del
-// dispositiu; una app que mor sense parar-lo deixaria un xiu-xiu en un saló buit fins que algú desendollés la placa. `poll()` mira
-// si hi ha una pàgina al davant i, si no n'hi ha, calla (docs/30, docs/50, docs/75).
+// **Why this is in the kernel and not the app**: the stack sends samples from its task and what makes a tone sound is a state of the
+// device; an app that dies without stopping it would leave a hiss in an empty living room until someone unplugged the board. `poll()` looks
+// whether there is a page in front and, if there is not, falls silent (docs/30, docs/50, docs/75).
 #include "kernel/a2dp.h"
 
 #include "hal/log.h"
@@ -21,15 +21,15 @@ namespace a2dp {
 namespace {
 
 hal::IA2dp* g_a2dp = nullptr;
-// **Una sola vegada per silenci**: el torn passa deu vegades per segon i una línia per volta seria un registre que no es pot llegir
+// **Only once per silence**: the turn goes by ten times a second and one line per round would be a log that cannot be read
 // (docs/30).
 bool g_said_the_silence = false;
-// **Qui ha demanat el to** (0.200.75, vist a la placa): `bt tone 1000 1000` surt del **prompt**, on no hi ha cap pàgina al davant, i
-// la política de sota el va callar al primer torn —el to va durar zero—. El que la regla vol dir és «un to no ha de sobreviure a
-// l'app que el va fer sonar», o sigui que el que es recorda és qui el va demanar (docs/30, docs/50).
+// **Who asked for the tone** (0.200.75, seen on the board): `bt tone 1000 1000` comes from the **prompt**, where there is no page in front, and
+// the policy below silenced it on the first turn —the tone lasted zero—. What the rule means is «a tone must not outlive
+// the app that made it sound», that is, what is remembered is who asked for it (docs/30, docs/50).
 bool g_asked_by_a_page = false;
 
-// **Qui podia fer-lo sonar i ja no hi és**: `shell::app_running()` és la pregunta del nucli, i una app que hi és no es toca
+// **Who could make it sound and is no longer there**: `shell::app_running()` is the kernel's question, and an app that is there is not touched
 // (docs/30, docs/50).
 bool the_page_is_gone() { return !shell::app_running(); }
 
@@ -37,15 +37,15 @@ bool the_page_is_gone() { return !shell::app_running(); }
 
 bool start(const char* name) {
   if (g_a2dp == nullptr) return false;
-  // **El que costa encendre-la, mesurat**: la pila sencera del fabricant amb el Classic i l'A2DP, que és la xifra que decideix si aquesta
-  // placa pot enviar so (docs/30, docs/75).
+  // **What it costs to switch it on, measured**: the whole vendor stack with the Classic and the A2DP, which is the figure that decides whether this
+  // board can send sound (docs/30, docs/75).
   meter::Scope scope(meter::kRadioUp);
   const bool ok = g_a2dp->start(name);
-  // **I si el que li va faltar era la memòria, es demana un reinici en silenci** (0.200.75, l'amo: *«Si al encendre bluetooth o wifi el
-  // sistema es quede sense memoria, vull: Que es reinicii el sistema sense tocar la pantalla … Que es torni a intentar arrencar la radio
-  // dessitjada. Si no es possible informar que no es pot aixecar. … s'aplica a totes les plaques.»*): aquesta font de so **és** el
-  // Bluetooth d'aquesta banda, o sigui que passa per la mateixa porta que el teclat de l'ATOM —el reinici no es fa dins d'aquesta crida,
-  // perquè hi pot haver un torn d'una app a mig fer, sinó al torn següent— (docs/30, docs/50, docs/75).
+  // **And if what it lacked was memory, a silent restart is asked for** (0.200.75, the owner: *«If when switching on bluetooth or wifi the
+  // system runs out of memory, I want: that the system restarts without touching the screen … that starting the radio is tried again
+  // as desired. If it is not possible, report that it cannot be brought up. … it applies to all the boards.»*): this sound source **is** the
+  // Bluetooth of this band, so it goes through the same door as the keyboard of the ATOM —the restart is not done inside this call,
+  // because there may be an app turn half done, but on the next turn— (docs/30, docs/50, docs/75).
   if (!ok && g_a2dp->last_refusal_was_memory()) {
     power::ask_for_a_silent_restart(power::Radio::kBluetooth);
     log_printf(pal::kLogWarn, "A2DP", "what it was missing is memory: the board is asked to start again and try once more");
@@ -53,7 +53,7 @@ bool start(const char* name) {
   return ok;
 }
 
-// **Aquesta banda fa el Bluetooth amb la font de so i no amb el teclat** (0.200.75): the same chip is compiled with two radios, and this is
+// **This band does the Bluetooth with the sound source and not with the keyboard** (0.200.75): the same chip is compiled with two radios, and this
 // the one question that decides which of the two answers the switch of Settings, the second chance of a silent restart and the `bt` of the
 // prompt (docs/30, docs/50).
 bool is_the_bluetooth_radio() { return (g_a2dp != nullptr) && !bt::available(); }
@@ -70,8 +70,8 @@ uint8_t peer_count() { return (g_a2dp != nullptr) ? g_a2dp->peers(nullptr, 0) : 
 
 bool peer(uint8_t index, hal::A2dpPeer& out) {
   if (g_a2dp == nullptr) return false;
-  // **Una fila i prou**: el HAL dona la llista sencera, i demanar-la tota per una fila seria una còpia de vuit aparells per cada
-  // línia d'una pàgina (docs/30).
+  // **One row and that is it**: the HAL gives the whole list, and asking for all of it for one row would be a copy of eight devices for every
+  // line of a page (docs/30).
   hal::A2dpPeer rows[16];
   const uint8_t total = g_a2dp->peers(rows, 16);
   if (index >= total) return false;
@@ -100,7 +100,7 @@ const char* state() { return (g_a2dp != nullptr) ? g_a2dp->state_word() : "off";
 bool tone(uint32_t hz, uint32_t ms) {
   if (g_a2dp == nullptr) return false;
   g_said_the_silence = false;
-  // **I queda dit qui el demana**: una pàgina (una app de Lua) o el prompt, que no en té cap (docs/30, docs/50).
+  // **And it is said who asks for it**: a page (a Lua app) or the prompt, which has none (docs/30, docs/50).
   g_asked_by_a_page = shell::app_running();
   return g_a2dp->tone(hz, ms);
 }
@@ -122,8 +122,8 @@ bool tune_playing() { return (g_a2dp != nullptr) && g_a2dp->tune_playing(); }
 
 uint8_t volume() { return cfg::bt_volume(); }
 
-// **El volum es desa i s'aplica**: the driver says whether the number is one it can send, i el que es queda al magatzem és el que ha
-// acceptat, o sigui que el que una persona tria aquí és el que sonarà a la propera arrencada (docs/30, docs/50, docs/70).
+// **The volume is saved and applied**: the driver says whether the number is one it can send, and what stays in the store is what it has
+// accepted, so what a person chooses here is what will sound on the next boot (docs/30, docs/50, docs/70).
 bool set_volume(uint8_t percent) {
   if ((g_a2dp != nullptr) && !g_a2dp->set_volume_percent(percent)) return false;
   return cfg::set_bt_volume(percent);
@@ -133,11 +133,11 @@ const char* last_error() { return (g_a2dp != nullptr) ? g_a2dp->last_error() : "
 
 void poll() {
   if (g_a2dp == nullptr) return;
-  // **I el corrent del so, tancat quan ja no hi ha res a dir** (0.200.75): the stack's encoder holds the memory of the stream, and a
+  // **And the stream of the sound, closed when there is nothing left to say** (0.200.75): the stack's encoder holds the memory of the stream, and a
   // board that has stopped sending must give it back —a link that is up and silent costs the link and nothing else— (docs/50, docs/75).
   g_a2dp->poll_the_stream();
-  // **Un to del prompt no té pàgina i no s'ha de callar sol**: el va demanar una persona que té `bt silence` al davant, i el que la
-  // regla protegeix és el to d'una app que ja no hi és (docs/30, docs/50).
+  // **A tone from the prompt has no page and must not silence itself**: it was asked for by a person who has `bt silence` in front of them, and what the
+  // rule protects is the tone of an app that is no longer there (docs/30, docs/50).
   if (!g_asked_by_a_page || !the_page_is_gone()) {
     g_said_the_silence = false;
     return;
@@ -152,8 +152,8 @@ void poll() {
 
 bool boot(hal::IPlatform& platform) {
   g_a2dp = platform.a2dp();
-  // **El que Lua pot veure**: un punter per porta i res més, i la taula sencera absent quan no hi ha font de so —una crida que no
-  // hi és no és una crida que menteix (docs/30).
+  // **What Lua can see**: one pointer per door and nothing more, and the whole table absent when there is no sound source —a call that is not
+  // there is not a call that lies (docs/30).
   luabind::A2dpOps ops = {};
   if (g_a2dp != nullptr) {
     ops.available = &available;
@@ -178,7 +178,7 @@ bool boot(hal::IPlatform& platform) {
     ops.last_error = &last_error;
   }
   luabind::set_a2dp_ops(ops);
-  // **I el volum que la persona va triar**, aplicat quan la font hi és: el driver comença al seu vint-i-cinc per cent i el que mana és
+  // **And the volume the person chose**, applied when the source is there: the driver starts at its twenty-five per cent and what rules is
   // el magatzem (docs/30, docs/70).
   if (g_a2dp != nullptr) (void)g_a2dp->set_volume_percent(cfg::bt_volume());
   return g_a2dp != nullptr;
@@ -188,9 +188,9 @@ bool available() { return g_a2dp != nullptr && g_a2dp->available(); }
 
 bool last_refusal_was_memory() { return (g_a2dp != nullptr) && g_a2dp->last_refusal_was_memory(); }
 
-// **El so que surt, comptat pel driver** (1.0.2): the data callback of the source counts every buffer it fills, i el llum de la placa
-// pregunta aquest número cada torn per saber si hi ha dades passant. **No és un comptador del nucli**: el que compta és qui omple el
-// buffer, que és l'única cosa que sap si el so va de debò (docs/30, docs/50).
+// **The sound that comes out, counted by the driver** (1.0.2): the data callback of the source counts every buffer it fills, and the light of the board
+// asks this number every turn to know whether there is data passing. **It is not a kernel counter**: what counts is whoever fills the
+// buffer, which is the only thing that knows whether the sound really goes (docs/30, docs/50).
 uint32_t fed_calls() { return (g_a2dp != nullptr) ? g_a2dp->fed_calls() : 0; }
 
 }  // namespace a2dp

@@ -13,7 +13,7 @@ void install_fs_ops();
 // and the weekday of a date is the calendar of this system and not a second copy of the rule (docs/30, docs/60).
 void install_time_ops();
 
-// **Els ajustos, per a una app** (0.189.13): `sys.settings()` is a snapshot of what `cfg` prints —the unit, the keyboard,
+// **The settings, for an app** (0.189.13): `sys.settings()` is a snapshot of what `cfg` prints —the unit, the keyboard,
 // the boot picture, the home app, the week, the hour, the three switches and the slice of a turn— and this is the call that
 // fills it. It is a read: `cfg` is where a setting is written, and the settings are the person's (docs/30, docs/70).
 void install_settings_ops();

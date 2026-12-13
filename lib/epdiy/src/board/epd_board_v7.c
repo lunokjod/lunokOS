@@ -235,7 +235,7 @@ static void epd_board_poweron(epd_ctrl_state_t *state) {
   // give the IC time to powerup and set lines
   vTaskDelay(1);
 
-  // **L'espera del POWER_GOOD té sostre, com la del PG de més avall** (0.190.285): the loop upstream has none and does not
+  // **The wait for POWER_GOOD has a ceiling, like the one for PG further down** (0.190.285): the loop upstream has none and does not
   // yield either, so a supply that never comes up is a board that hangs inside a paint with nothing in the log —and the idle
   // task's watchdog cannot even run to say it—. Half a second is what the PG wait gives itself, and the same number here; a
   // supply that is not good by then is said and the paint goes on without it (docs/50, docs/95).

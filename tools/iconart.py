@@ -1,31 +1,31 @@
 #!/usr/bin/env python3
-"""Les cinc marques de la targeta de la barra, **d'un clipart** i no de la mà.
+"""The five marks of the card of the bar, **from clipart** and not by hand.
 
-L'amo ho va dir amb totes les lletres: *«usa un clipart, clarament no estàs
+The owner said it in so many words: *«use clipart, clearly you are not
  dibuixant com ho feies l'altre dia a PaperOS»*. I tenia raó sobre d'on venien
-aquelles icones: el projecte del paper **no les dibuixava a mà**, les treia de
-la família **Font Awesome** —`tools/fontgen.py` en rasteritzava els caràcters—
-i aquest repositori ja en porta una mostra a `tools/make_keys.py`, que fa les
-cinc lletres del rellotge amb el mateix `fa-solid-900.ttf`.
+those icons: the paper project **did not draw them by hand**, it took them from
+the **Font Awesome** family —`tools/fontgen.py` rasterised its characters—
+and this repository already carries a sample in `tools/make_keys.py`, which makes the
+five letters of the clock with the same `fa-solid-900.ttf`.
 
-Aquest fitxer fa el mateix per als cinc botons del panell de sistema:
+This file does the same for the five buttons of the panel of the system:
 
-  · **el dibuix és un glif del clipart** —`arrow-left`, `times`, `cog`,
-    `redo` i `power-off`— i el fitxer no en dibuixa cap de propi;
-  · **es rasteritza gran i es redueix d'una sola passada** (LANCZOS): 400 px de
-    tinta que caben en el 80 % de la caixa de 448, i d'allà al costat de la
-    clau (64 px). És el que fa que les vores portin els grisos del panell en
-    lloc d'una escala de píxels;
-  · **la tinta és un dels setze tons**, la 4 (68 de 255), i el paper la 15: la
-    marca és una silueta i no demana cap color propi.
+  · **the drawing is a glyph of the clipart** —`arrow-left`, `times`, `cog`,
+    `redo` and `power-off`— and the file draws none of its own;
+  · **it is rasterised big and reduced in a single pass** (LANCZOS): 400 px of
+    ink that fit in 80 % of the box of 448, and from there to the side of the
+    key (64 px). That is what makes the edges carry the greys of the panel in
+    place of a stair of pixels;
+  · **the ink is one of the sixteen tones**, number 4 (68 of 255), and the paper is 15: the
+    mark is a silhouette and asks for no colour of its own.
 
-Llicències: el clipart és **Font Awesome Free 5.15.4**, amb els seus glifss
-sota **SIL OFL 1.1** i les icones sota **CC BY 4.0** —el crèdit és al `README`
+Licences: the clipart is **Font Awesome Free 5.15.4**, with its glyphs
+under **SIL OFL 1.1** and the icons under **CC BY 4.0** —the credit is in the `README`
 del projecte i a docs/45—.
 
 Ús:
-    python3 tools/iconart.py                  # els mestres i les icones del disc
-    python3 tools/iconart.py --preview        # el full de contacte, per mirar-les
+    python3 tools/iconart.py                  # the masters and the icons of the disk
+    python3 tools/iconart.py --preview        # the contact sheet, to look at them
 """
 
 from __future__ import annotations
@@ -40,17 +40,17 @@ except ImportError:  # pragma: no cover
     sys.exit("Pillow is needed:  pip install Pillow")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# **Els mestres** (448 × 448) són el que una persona edita i el que el
-# repositori guarda, com els dibuixos de les apps a `tools/icons/` (docs/45).
+# **The masters** (448 × 448) are what a person edits and what the
+# repository keeps, like the drawings of the apps in `tools/icons/` (docs/45).
 MASTERS = os.path.join(HERE, "icons", "system")
-# **I el que el sistema llegeix** és la icona al costat de la clau del panell.
+# **And what the system reads** is the icon beside the key of the panel.
 ICONS = os.path.join(HERE, "..", "data", "res", "icons")
 
-SIZE = 448   # la caixa del mestre: es rasteritza gran i es redueix un sol cop
-KEY = 64     # el costat d'una clau de la targeta (panel.cpp, `kKeySide`)
+SIZE = 448   # the box of the master: it is rasterised big and reduced once
+KEY = 64     # the side of a key of the card (panel.cpp, `kKeySide`)
 
-# **Els setze grisos del panell amb un nom**: la marca és una silueta i en
-# demana un de sol per a la tinta i el paper.
+# **The sixteen greys of the panel with a name**: the mark is a silhouette and asks
+# for a single one for the ink and the paper.
 PAPER = 15
 INK = 4
 
@@ -60,25 +60,25 @@ def grey(level: int) -> int:
     return level * 17
 
 
-# **On viu el clipart**: Font Awesome 5 Free, la família de què el projecte del
-# paper va treure les seves marques i de què aquest repositori ja en treu cinc a
-# `tools/make_keys.py`. Es proven els camins coneguts i el primer que hi sigui és
-# el que es fa servir; **si no n'hi ha cap el fitxer s'atura**: unes icones que
-# canvien de dibuix en silenci el dia que falta una font són pitjor que un error.
+# **Where the clipart lives**: Font Awesome 5 Free, the family the paper project
+# took its marks from and from which this repository already takes five in
+# `tools/make_keys.py`. The known paths are tried and the first one that is there is
+# the one used; **if there is none the file stops**: some icons that
+# change their drawing in silence the day a font is missing are worse than an error.
 FONTS = (
     os.path.join(HERE, "fontawesome", "fa-solid-900.ttf"),
     "/home/sharek/mnt/node0_bak/node0/public/external/fontawesome-free-5.15.4-web/webfonts/fa-solid-900.ttf",
     "/usr/share/fonts/truetype/fontawesome/fa-solid-900.ttf",
-    # **I la setena, que és la que hi ha en aquesta màquina** (0.189.139): the codes of the house and of the other five marks are
+    # **And the seventh, which is the one on this machine** (0.189.139): the codes of the house and of the other five marks are
     # the same ones in the seventh family, so a checkout that only carries this one draws the same card (docs/45).
     "/home/jrubio/code/TebimaDevices/asset/fontawesome-free-7.2.0-desktop/otfs/Font Awesome 7 Free-Solid-900.otf",
 )
 
-# **Cada marca és un glif del clipart i una frase que diu què vol dir.** El codi
-# és el de Font Awesome 5 i el nom és el de la família; el comment de cada línia
-# és el que es veu quan el dibuix s'obre en un editor (docs/45).
+# **Every mark is a glyph of the clipart and a sentence that says what it means.** The code
+# is the one of Font Awesome 5 and the name is the one of the family; the comment of every line
+# is what is seen when the drawing is opened in an editor (docs/45).
 MARKS = {
-    # **El xevró i no la fletxa** (0.189.33, l'amo: *«l'icona es horrible, busca'n una de millor»*): the `arrow-left` of the
+    # **The chevron and not the arrow** (0.189.33, the owner: *«the icon is horrible, look for a better one»*): the `arrow-left` of the
     # set is a shaft of two thin strokes, and a thin diagonal is the first thing an e-ink panel with four levels turns into a
     # staircase. The solid chevron is one shape of a single weight, it is read at forty pixels as well as at a hundred and
     # sixty, and it says «back» without a tail to lose (docs/45, docs/92).
@@ -95,70 +95,70 @@ MARKS = {
     # of this family since the fifth version and it is still the same address in the seventh, so the mark of the card does not
     # move the day the font does (docs/45, docs/50).
     "home": (0xF015, "house: the page of the start"),
-    # **El candau** (0.189.150, l'amo: *«L'app "Lock" també ha de sortir, a la línia d'icones de Home, Settings, Back i Close»*):
+    # **The padlock** (0.189.150, the owner: *«The "Lock" app also has to come out, in the line of icons of Home, Settings, Back and Close»*):
     # the key of the card that covers the glass, and the same address in the fifth family and in the seventh. The app
     # `device_lock` draws its own padlock with the primitives of a page (`tools/make_lock_icon.py`), which is the picture of an
     # icon of the launcher; a key of the card carries a mark of the clipart like the other seven (docs/45, docs/50).
     "lock": (0xF023, "lock: the screen is covered"),
-    # **Les tres de la ràdio** (0.190.219, l'amo: *«Els botons aquests nous no se d'on els has tret pero no tenen res en comú. Busca al
-    # fontawsome»*): the Bluetooth, the wifi and the mesh are glyphs of the same clipart as the other eight, o sigui que les nou marques
-    # de la targeta surten de la mateixa família i es reconeixen com un joc. **La del Bluetooth és a la família `brands` i no a `solid`**
-    # —Font Awesome té les marques comercials a part— i per això una entrada pot dir la seva família; les altres dues són `solid` i prou
+    # **The three of the radio** (0.190.219, the owner: *«I do not know where you have taken these new buttons from but they have nothing in
+    # common. Look in fontawesome»*): the Bluetooth, the wifi and the mesh are glyphs of the same clipart as the other eight, so the nine marks
+    # of the card come from the same family and are recognised as a set. **The Bluetooth one is in the `brands` family and not in `solid`**
+    # —Font Awesome keeps the commercial marks apart— and that is why an entry can say its family; the other two are `solid` and that is it
     # (docs/45, docs/92).
-    # **La runa sola i no la insígnia** (0.190.219): `U+F293` és el Bluetooth dins d'un quadrat rodó —la marca de l'empresa— i a la targeta
-    # quedava com una taca fosca amb una runa blanca a dins, que no té res a veure amb la resta. `U+F294` és **la runa i prou**, o sigui la
-    # mateixa silueta que el pinyó, la casa i el candau (docs/45, docs/92).
+    # **The rune alone and not the badge** (0.190.219): `U+F293` is the Bluetooth inside a rounded square —the mark of the company— and on the card
+    # it was left as a dark blot with a white rune inside, which has nothing to do with the rest. `U+F294` is **the rune and that is it**, so the
+    # same silhouette as the cog, the house and the padlock (docs/45, docs/92).
     "bluetooth": (0xF294, "bluetooth-b: the rune of the radio", "brands"),
     "wifi": (0xF1EB, "wifi: the fan of the network"),
-    # **La mira del receptor** (1.0.13, l'amo: *«Treu la funcionalitat de "Mesh", treu la icona del Mesh al panell desplegable i posa el
-    # GPS»*): `U+F05B` és `crosshairs` de la família **Free** —l'anella, les quatre marques i el punt del mig—, que és exactament la forma
-    # que dibuixa `bar_icons::kGps` a la franja i `ui::draw_icon` quan la placa no té el disc, o sigui que la clau, la barra i la pàgina
-    # diuen el mateix (docs/45, docs/92). `location-crosshairs` (`U+F601`) seria la germana bona, i és de pagament: el clipart d'aquest
-    # projecte és el Free i el que no hi és no es dibuixa (vist aquí: *«the font has no glyph for 0xf601»*).
+    # **The sight of the receiver** (1.0.13, the owner: *«Take the "Mesh" functionality out, take the Mesh icon out of the drop-down panel and put the
+    # GPS one»*): `U+F05B` is `crosshairs` of the **Free** family —the ring, the four marks and the centre point—, which is exactly the shape
+    # that `bar_icons::kGps` draws in the strip and `ui::draw_icon` when the board does not have the disk, so the key, the bar and the page
+    # say the same (docs/45, docs/92). `location-crosshairs` (`U+F601`) would be the good sister, and it is paid: the clipart of this
+    # project is the Free one and what is not there is not drawn (seen here: *«the font has no glyph for 0xf601»*).
     "gps": (0xF05B, "crosshairs: the sight of the receiver"),
-    # **Les dues del joc** (0.192.26, l'amo: *«Substitueix els botons de New i Pause per icones corresponents»*): the pause and the
-    # play of the three games of this system —Tetris, Snake i Mines—, que fins ara deien una paraula i es menjaven la meitat de la
-    # franja del marcador. `U+F04C` és les dues barres i `U+F04B` el triangle, que és el parell que tot el món llegeix; la represa
-    # és el triangle i no un altre dibuix, perquè el que el botó fa quan la partida està aturada és precisament tornar-hi (docs/45).
+    # **The two of the game** (0.192.26, the owner: *«Replace the New and Pause buttons with the corresponding icons»*): the pause and the
+    # play of the three games of this system —Tetris, Snake and Mines—, which until now said a word and ate half of the
+    # strip of the scoreboard. `U+F04C` is the two bars and `U+F04B` the triangle, which is the pair the whole world reads; the resumption
+    # is the triangle and not another drawing, because what the button does when the game is stopped is precisely go back to it (docs/45).
     "pause": (0xF04C, "pause: the game stops where it is"),
     "play": (0xF04B, "play: the game goes on"),
-    # **El gràfic de la pàgina de les estadístiques** (0.192.36, l'amo: *«Revisa l'app nativa "Stats" del antic PaperOS … copia la seva
-    # estètica»*): `chart-line` és la línia que puja dins d'uns eixos, que és el que la pàgina fa —el cost de cada comptador— i el que la
-    # icona d'una app de números ha de dir en un quadrat de noranta-quatre. L'antic sistema la tenia oculta i s'obria per nom, o sigui que
-    # no en tenia cap de dibuix; aquesta és nova (docs/45, docs/92).
+    # **The chart of the page of the statistics** (0.192.36, the owner: *«Check the native "Stats" app of the old PaperOS … copy its
+    # aesthetics»*): `chart-line` is the line that goes up inside some axes, which is what the page does —the cost of every counter— and what the
+    # icon of an app of numbers has to say in a square of ninety-four. The old system had it hidden and it was opened by name, so
+    # it had no drawing at all; this one is new (docs/45, docs/92).
     "stats": (0xF201, "chart-line: what every meter has cost"),
-    # **Les dues de l'app de dibuix** (0.192.47, l'amo: *«Fes un cubell de pintura i un pinzell gros com a icona, usant l'estètica
-    # predominant en les icones, posa-li detalls»*): el cubell és `fill-drip` —un poal que aboca la pintura i la gota que cau, que és
-    # el dibuix que tothom llegeix com «omple això»— i el pinzell és `paint-brush`, el pinzell de pintor amb el mànec i la punta, que
-    # és el traç i no la ploma d'escriure. Són marques del sistema i no dibuixos de l'app: la barra de l'app les crida pel nom com les
-    # altres tretze, o sigui que el joc sencer de la targeta i les eines d'una app són els mateixos disset glifs (docs/45, docs/92).
+    # **The two of the drawing app** (0.192.47, the owner: *«Make a paint bucket and a big brush as an icon, using the predominant
+    # aesthetics of the icons, put details on it»*): the bucket is `fill-drip` —a bucket that pours the paint and the drop that falls, which is
+    # the drawing everybody reads as «fill this»— and the brush is `paint-brush`, the painter's brush with the handle and the tip, which
+    # is the stroke and not the writing pen. They are marks of the system and not drawings of the app: the bar of the app calls them by name like the
+    # other thirteen, so the whole set of the card and the tools of an app are the same seventeen glyphs (docs/45, docs/92).
     "bucket": (0xF576, "fill-drip: the bucket pours, and the drip says fill"),
     "brush": (0xF1FC, "paint-brush: the thick stroke of a painter"),
-    # **La paperera** (0.200.0, l'amo: *«Al botó "Uninstall" de la vista detalls afegeix al botó una icona de paperera (dins, amb el
-    # label) i el títol títol dins el botó»*): the first mark of the set that says «this goes out» instead of «this goes somewhere»,
-    # i la volia **dins la clau** i no al costat. `U+F1F8` és la paperera de tapa, la mateixa silueta d'un sol pes que el pinyó, la
-    # casa i el candau —una tapa, un cos i dues nanses—, que és el que fa que una clau amb la marca i la paraula es llegeixi com el
-    # mateix joc de les altres. El que treu no és una brossa sinó una app, i per això la clau diu `Uninstall` i la marca diu
-    # on acaba (docs/41, docs/45).
+    # **The bin** (0.200.0, the owner: *«To the "Uninstall" button of the details view add a bin icon (inside, with the
+    # label) and the title inside the button»*): the first mark of the set that says «this goes out» instead of «this goes somewhere»,
+    # and he wanted it **inside the key** and not beside it. `U+F1F8` is the bin with a lid, the same single-weight silhouette as the cog, the
+    # house and the padlock —a lid, a body and two handles—, which is what makes a key with the mark and the word read as the
+    # same set as the others. What it takes out is not rubbish but an app, and that is why the key says `Uninstall` and the mark says
+    # where it ends (docs/41, docs/45).
     "trash": (0xF1F8, "trash: what goes out goes out for good"),
-    # **El polze i les dues fletxes** (0.200.1, l'amo: *«El botó d'install que sigui mes claret i amb una icona de polze amunt»* i
-    # *«El botó Actualitzar, amb una icona d'actualitzar (no sé, fletxes amunt?)»*): the three keys of the card of an app of the shop
-    # are the same key with three meanings, i cada una porta la seva marca en lloc de tres dibuixos d'app. `U+F164` és el polze
-    # enlaire de tota la vida —el gest de «això sí»— i `U+F102` són **dos xevrons apilats**, que és el mateix pes que el xevró de
-    # tornar i es llegeix com una pujada sense la prima de la fletxa sola (docs/41, docs/45, docs/92).
+    # **The thumb and the two arrows** (0.200.1, the owner: *«Make the install button clearer and with a thumbs up icon»* and
+    # *«The Update button, with an update icon (I do not know, arrows up?)»*): the three keys of the card of an app of the shop
+    # are the same key with three meanings, and each one carries its mark instead of three drawings of an app. `U+F164` is the thumb
+    # up of all time —the gesture of «this one yes»— and `U+F102` are **two stacked chevrons**, which is the same weight as the chevron of
+    # going back and is read as a rise without the thinness of the single arrow (docs/41, docs/45, docs/92).
     "forward": (0xF105, "angle-right: the way on, the chevron of `back` turned round"),
     "thumb": (0xF164, "thumbs-up: this one is wanted"),
     "upgrade": (0xF102, "angle-double-up: the app goes up a version"),
-    # **El més** (1.1.46, l'amo: *«El botó New també ha de ser una icona com la que hem usat a altres apps»*): the mark the agenda
-    # was missing. `U+F067` is the plus of the whole world —two strokes of one weight that cross— i no és un xevró: el New dels
-    # jocs és el cercle que torna a començar perquè allà torna una partida, i aquí afegeix un event, que és el que diu aquest
-    # dibuix (docs/45, docs/92).
+    # **The plus** (1.1.46, the owner: *«The New button also has to be an icon like the one we have used in other apps»*): the mark the agenda
+    # was missing. `U+F067` is the plus of the whole world —two strokes of one weight that cross— and it is not a chevron: the New of the
+    # games is the circle that starts again because there a game returns, and here it adds an event, which is what this
+    # drawing says (docs/45, docs/92).
     "plus": (0xF067, "plus: one more of these"),
 }
 
 
-# **The second family** (0.190.219): Font Awesome has the commercial marks in a font of their own, o sigui que el Bluetooth no és a
-# `fa-solid-900.ttf` i buscar-lo allà és un glif que no hi és. Cada camí es prova amb el seu nom i la marca diu de quina família és.
+# **The second family** (0.190.219): Font Awesome has the commercial marks in a font of their own, so the Bluetooth is not in
+# `fa-solid-900.ttf` and looking for it there is a glyph that is not there. Every path is tried with its name and the mark says which family it is from.
 FONTS_BRANDS = (
     os.path.join(HERE, "fontawesome", "fa-brands-400.ttf"),
     "/home/sharek/mnt/node0_bak/node0/public/external/fontawesome-free-5.15.4-web/webfonts/fa-brands-400.ttf",
@@ -176,7 +176,7 @@ def the_font(family: str = "solid") -> str:
 
 
 def glyph(code: int, px: int, family: str = "solid") -> Image.Image:
-    """**La tinta del glif i prou**, retallada a la seva caixa. A symbol of a
+    """**The ink of the glyph and that is it**, cropped to its box. A symbol of a
     clipart family is not centred in the box of its font, and two marks put side
     by side with their boxes centred come out at two optical sizes (docs/45)."""
     face = ImageFont.truetype(the_font(family), px)
@@ -205,7 +205,7 @@ def draw(name: str) -> Image.Image:
 
 
 def save(page: Image.Image, path: str, size: int) -> str:
-    """**Una sola reducció** al costat que es demana: the 448 of the clipart and
+    """**A single reduction** to the side that is asked for: the 448 of the clipart and
     the 64 of the key come from one LANCZOS pass, which is what gives the edges
     their greys (docs/45)."""
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -233,7 +233,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--out", default=ICONS, help="where the icons of the disk go")
     parser.add_argument("--size", type=int, default=KEY, help="the side of an icon of the disk")
     parser.add_argument("--preview", action="store_true", help="also write a contact sheet")
-    # **`--only <name>` torna a fer una sola marca** (0.189.139): a new mark is added without regenerating the six that are
+    # **`--only <name>` makes a single mark again** (0.189.139): a new mark is added without regenerating the six that are
     # already on the disk and looked at by the owner —a font of another version would change their drawing without anybody
     # asking— (docs/45).
     parser.add_argument("--only", default=None, help="one mark of the set, and only it")

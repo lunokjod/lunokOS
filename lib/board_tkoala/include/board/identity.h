@@ -35,8 +35,8 @@ inline const char* family() { return "esp32"; }
 // False: there is real hardware under this build.
 inline bool emulator() { return false; }
 
-// **Whether this board scales its own clock** (0.190.227): **yes**. Els dos ATOM diuen que no i la resta que sí, o sigui que el DFS del
-// xip es queda com estava a tot arreu menys allà on l'amo l'ha tret (docs/50, docs/60).
+// **Whether this board scales its own clock** (0.190.227): **yes**. The two ATOMs say no and the rest say yes, so the DFS of the
+// chip stays as it was everywhere except where the owner has taken it out (docs/50, docs/60).
 inline constexpr bool scales_the_clock() { return true; }
 
 // **One green LED on GPIO5**: it is a plain LED and not an addressable chip, so the board HAL drives the
@@ -50,7 +50,7 @@ inline constexpr uint32_t led_max() { return 255; }
 // False: the T-Koala has no inertial sensor (docs/50).
 inline constexpr bool has_imu() { return false; }
 
-// **Si aquesta placa dorm** (0.200.75): **sí**, com tota placa d'aquest projecte que no sigui un ATOM (docs/30, docs/50, docs/60).
+// **Whether this board sleeps** (0.200.75): **yes**, like every board of this project that is not an ATOM (docs/30, docs/50, docs/60).
 inline constexpr bool sleeps() { return true; }
 
 }  // namespace board

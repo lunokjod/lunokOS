@@ -11,8 +11,8 @@ namespace kernel {
 namespace line {
 
 const size_t kLineBytes = 128;
-// **The history is lent and it is as many commands as fit** (0.190.262, l'amo: *«si l'històric de les comandes ocupa massa és
-// perquè és una llista fixa, no? no trobes que és millor que es guardin lletra per lletra en el seu propi psmalloc»*): eight
+// **The history is lent and it is as many commands as fit** (0.190.262, the owner: *«if the command history takes too much it is
+// because it is a fixed list, no? don't you think it is better that they be kept letter by letter in their own psmalloc»*): eight
 // slots of 128 bytes were 1 024 B of `.bss` for at most eight commands, and `mem` —three letters— wasted a hundred and
 // twenty-four bytes of its slot. The editor keeps the letters back to back in a block the caller lends —the shell asks
 // `pal::extra_memory()` for it once— with the entries written `[length][letters]`, the oldest first (docs/30, docs/75).

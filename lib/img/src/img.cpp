@@ -54,8 +54,8 @@ bool is_ics(const uint8_t* data, uint32_t len) { return starts_with(data, len, "
 }  // namespace
 
 namespace detail {
-// **La corba, a la part que converteix els píxels** (1.0.12): the table is built by `img::set_tone` and read here, o sigui que no és
-// un estat amagat de l'anonimat sinó una peça del detall que la cara del mòdul toca (docs/30, docs/75).
+// **The curve, in the part that converts the pixels** (1.0.12): the table is built by `img::set_tone` and read here, so it is not
+// a hidden state of the anonymous namespace but a piece of the detail that the face of the module touches (docs/30, docs/75).
 uint8_t g_tone_lut[256];
 bool g_tone_is_plain = true;
 float g_tone = 1.0f;
@@ -131,8 +131,8 @@ void row_put_rgb(Row& row, uint8_t r, uint8_t g, uint8_t b) {
 }
 
 void row_put_grey(Row& row, uint8_t grey) {
-  // **Un gris també passa per la corba**: a JPEG en escala de grisos i un PGM hi arriben sense color, i un dibuix que es vol més
-  // endurit ha de valer igual per a ells que per a una foto de tres canals (docs/30).
+  // **A grey goes through the curve too**: a JPEG in greys and a PGM arrive with no colour, and a drawing that is wanted harder
+  // has to work the same for them as for a photo of three channels (docs/30).
   const uint8_t toned = g_tone_is_plain ? grey : g_tone_lut[grey];
   row_put(row, level_of(toned, row.at, row.y));
 }
@@ -149,8 +149,8 @@ void row_end(Row& row) {
 
 }  // namespace detail
 
-// **El to, des de fora** (1.0.12): la taula és del detall perquè és qui converteix els píxels, i les dues portes que el nucli crida
-// són aquí, a la cara del mòdul (docs/30, docs/75).
+// **The tone, from outside** (1.0.12): the table is the detail's because it is what converts the pixels, and the two doors the kernel calls
+// are here, on the face of the module (docs/30, docs/75).
 void set_tone(float gamma) {
   if (!(gamma > 0.05f) || gamma > 10.0f) gamma = 1.0f;
   detail::g_tone = gamma;

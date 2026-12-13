@@ -25,16 +25,16 @@
 -- levels between a third and a whole for the sake of a soft rim, and on the board that reads as a pane of dark dots —a
 -- light at six of twenty is a light nobody sees—. A demo has to be as bright as the board allows, so what moves is the
 -- **hue** and the level is a whole except where a field is *about* the level: the rim of `iris`, and the band of
--- `rain`, which goes a third down and no more (the owner: *«no veig animació ni tampoc que hagis pujat el brillo al
--- tope»*).
+-- `rain`, which goes a third down and no more (the owner: *«I see no animation nor that you have raised the brightness to
+-- the top»*).
 --
 -- **AND IT SAYS HELLO**: a quarter of a second of the whole panel at the ceiling before the first field, because a light
 -- that comes on blue and then starts moving is a light a person can tell apart from one that never got the turn (docs/30).
 --
--- **IT IS NOT AN APP OF PROVA**: it draws its own icon, because it is an app a person runs to look at the board
+-- **IT IS NOT A TEST APP**: it draws its own icon, because it is an app a person runs to look at the board
 -- (docs/40).
 
--- **AQUESTA APP NO TÉ PÀGINA NI SESSIÓ `state`** (0.189.52, docs/30): it has no `ui` at all —the lights of the board are the
+-- **THIS APP HAS NO PAGE AND NO `state` SESSION** (0.189.52, docs/30): it has no `ui` at all —the lights of the board are the
 -- whole face of the boards it runs on—, so there is no view to leave anywhere and nothing a person could come back to.
 local caps = led.caps()
 if caps.count == 0 then
@@ -42,15 +42,15 @@ if caps.count == 0 then
   return
 end
 
--- **Cinquanta frames per segon** (0.179.32): l'amo el va trobar lent i la primera meitat de la resposta és el ritme —a
+-- **Fifty frames a second** (0.179.32): the owner found it slow and the first half of the answer is the rhythm —a
 -- twenty-five-light strip a hue that only moves every forty milliseconds reads as steps—, and the other half is the
 -- speeds below. Twenty milliseconds are still two thousand times what a frame of this panel costs, which is under a
 -- millisecond for the twenty-five lights (docs/30, docs/50).
 local kFrameMs = 20
--- **Un camp no es tanca sol: el canvia el dit** (0.179.32, l'amo: *«el canvi d'efecte es fa només amb el botó, no per
--- temps»*). El que queda d'un rellotge és la **barreja**, que comença en prémer i dura un i dos dècimes de segon: el camp que
--- una persona estava mirant i el que arriba es barregen en to i en nivell, i quan la barreja s'acaba el panell es queda en
--- el nou sense presses (docs/30).
+-- **A field does not close on itself: the finger changes it** (0.179.32, the owner: *«the change of effect is done only with the button, not by
+-- time»*). What is left of a clock is the **mix**, which starts at the press and lasts one and two tenths of a second: the field
+-- a person was looking at and the one that arrives are mixed in hue and in level, and when the mix is over the panel stays on
+-- the new one without a hurry (docs/30).
 local kFadeMs = 1200
 -- **The hello**: a quarter of a second of the whole panel at the ceiling when the app takes the light, and it is short
 -- enough that nobody waits for it (docs/30).
@@ -103,7 +103,7 @@ end
 -- kept anywhere. The same millisecond always paints the same panel, which is what makes a capture of it a fact
 -- (docs/30, docs/85).
 
--- **I EL MOVIMENT DINS DEL CAMP, AL DOBLE** (0.179.32): every field is a function of the seconds of the app's own clock,
+-- **AND THE MOVEMENT INSIDE THE FIELD, DOUBLED** (0.179.32): every field is a function of the seconds of the app's own clock,
 -- so the number that decides how fast a hue travels is the one that multiplies `t` —the other terms are the shape— and
 -- halving it in time is doubling it here. A band now crosses the panel in a little over a second instead of two and a
 -- half, and the crest of the rain goes down the panel every half second. **The clock does not restart when the field
@@ -163,7 +163,7 @@ end
 local started = sys.time_ms()
 local index = 1
 local previous = 1
--- **Quan va començar la barreja**, en el rellotge de l'app, o `-1` quan no n'hi ha cap: with no field turning on its own,
+-- **When the mix started**, in the app's own clock, or `-1` when there is none: with no field turning on its own,
 -- what the press starts is a mix and not a hold.
 local mix_started = -1
 local shown = 0
@@ -171,7 +171,7 @@ local shown = 0
 -- coroutine parked, so it cannot paint; it counts and the loop does the rest (docs/30).
 local presses = 0
 
--- **A press is an edge, and the subscriber is the edge** (0.179.21, i la cua de la 0.180.0): the loop paints the panel fifty
+-- **A press is an edge, and the subscriber is the edge** (0.179.21, and the queue of 0.180.0): the loop paints the panel fifty
 -- times a second, so a finger on the button for less than a frame would be a press nobody sees if the loop asked the level.
 -- `button.subscribe` calls this between turns with the coroutine parked —it is the same road `on_button` was, said by the app
 -- instead of being a hook the system looks for, and it misses nothing— (docs/30). This board has one key and no glass, so
@@ -194,7 +194,7 @@ sys.delay(kHelloMs):await()
 while true do
   local now = sys.time_ms()
   if presses > 0 then
-    -- **Un toc és el camp següent i la barreja comença aquí**: every press the hook counted takes one field —two presses
+    -- **A tap is the next field and the mix starts here**: every press the hook counted takes one field —two presses
     -- between two frames are two fields— and the one that goes is the one a person was looking at (docs/30).
     for _ = 1, presses do
       previous = index
@@ -204,7 +204,7 @@ while true do
     mix_started = now
   end
 
-  -- **La barreja només hi és si un dit l'ha començada**: from zero to one over `kFadeMs`, and at one the field that
+  -- **The mix is there only if a finger started it**: from zero to one over `kFadeMs`, and at one the field that
   -- arrived is the field and the mix is over; nothing else moves the panel from one field to another (docs/30).
   local mix = 0
   if mix_started >= 0 then
@@ -229,7 +229,7 @@ while true do
     local h1, level = here(i, seconds)
     local h = h1
     if mix > 0 then
-      -- **Es barreja des del que marxa cap al que arriba**: at zero the panel is the field a person was looking at and at
+      -- **It mixes from the one that leaves to the one that arrives**: at zero the panel is the field a person was looking at and at
       -- one it is the new one, and the hue takes the short way round the wheel so the two colours in between are
       -- neighbours and not a muddy average (docs/30).
       local h0, l0 = leaving(i, seconds)

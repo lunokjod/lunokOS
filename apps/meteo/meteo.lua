@@ -1,7 +1,7 @@
 -- meteo: what the room is like, and what it has been like. The port of the paper project's `Meteo` (0.189.169).
 --
--- **L'INTERFÍCIE ÉS LA DE L'ORIGINAL** (l'amo: *«L'interficie ha de ser IGUAL, EXACTAMENT IGUAL, l'unica diferencia han de
--- ser els controls UI, que has d'usar els del sistema»*): the left half is a THERMOMETER with the value and its name, the
+-- **THE INTERFACE IS THE ORIGINAL'S** (the owner: *«The interface has to be THE SAME, EXACTLY THE SAME, the only difference has to
+-- be the UI controls, which you have to use the system's»*): the left half is a THERMOMETER with the value and its name, the
 -- right half is the humidity as a NUMBER, the BARS of its history under it, the line of the window, the CHART of the
 -- temperature with the minimum, the middle and the maximum of the window written in the band on the left, the three
 -- buttons of the three windows and the two lines of the foot -«Read at 12:34 (5). Redraw on change;» / «log every 30
@@ -9,14 +9,14 @@
 -- instrument and no bar control, and an instrument is looked at and never touched-, the chart is `ui.chart` -the control
 -- the `Battery` brought (0.189.144)- and the labels and the buttons are the system's (docs/30, docs/45).
 --
--- **THE SHT30 IS READ BY THE APP'S ALARM, AND ONE SAMPLE EVERY THIRTY MINUTES IS KEPT** (the owner, 20/10: *«canvia les
--- mostres a cada 30 minuts»*): the reading is the alarm's because that is the only way this system calls an app that is
--- not in front of the glass, which is the whole point of a screen of the room. **I el que sona es fa dins del ganxo** (the
+-- **THE SHT30 IS READ BY THE APP'S ALARM, AND ONE SAMPLE EVERY THIRTY MINUTES IS KEPT** (the owner, 20/10: *«change the
+-- samples to every 30 minutes»*): the reading is the alarm's because that is the only way this system calls an app that is
+-- not in front of the glass, which is the whole point of a screen of the room. **And what rings is done inside the hook** (the
 -- lesson of the 0.189.145): a window calls `on_alarm` and destroys the machine right after, so the sensor, the sample and
 -- the line of the log are done there, and the page only repaints what the hook wrote.
 --
--- **AND THE GLASS IS REPAINTED ONLY IF SOMETHING CHANGED** (the owner, 20/10: *«redibuixa només si hi ha canvi en alguna de
--- les dades»*): a reading that finds the same temperature, the same humidity and no new sample is the same picture, and a
+-- **AND THE GLASS IS REPAINTED ONLY IF SOMETHING CHANGED** (the owner, 20/10: *«repaint only if there is a change in any of
+-- the data»*): a reading that finds the same temperature, the same humidity and no new sample is the same picture, and a
 -- pass for it is a waveform bought for nothing. What the state watches is what the page paints, never the clock or the
 -- number of readings.
 --
@@ -30,12 +30,12 @@
 -- and so does a clock that went backwards. Joining the two sides would say the room went smoothly from one value to the
 -- other, which nobody measured.
 
--- **La cara del sistema no porta el grau** (the owner, 17/11: *«Fes-ho»*). `dejavusans-bold.ttf`, the face of every page, is
+-- **The system's face does not carry the degree** (the owner, 17/11: *«Do it»*). `dejavusans-bold.ttf`, the face of every page, is
 -- the printable ASCII plus the signs of a key, and the degree is **code 176 of Latin-1** —the same code the paper project's
--- bitmap faces carried, and the reason its thermometer could write `22.5 °C`—, o sigui que aquí el número s'acabava amb un
--- forat d'un caràcter. Aquesta cara és la mateixa família i el mateix pes amb el joc Latin-1 a dins
--- (`tools/ttf_latin1.py --set latin1`), i la pàgina la demana per a si mateixa: **els controls es queden la del sistema** i el
--- número del termòmetre, que és l'únic lloc on surt el grau, el pinta la pàgina amb aquesta (docs/30, docs/45).
+-- bitmap faces carried, and the reason its thermometer could write `22.5 °C`—, so here the number ended in a
+-- hole of one character. This face is the same family and the same weight with the Latin-1 set in
+-- (`tools/ttf_latin1.py --set latin1`), and the page asks for it for itself: **the controls keep the system's** and the
+-- thermometer's number, which is the only place the degree appears, the page paints with this one (docs/30, docs/45).
 local page_face = ui.load_font('/fonts/dejavusans-bold-latin1.ttf')
 if page_face ~= nil then
   ui.font(page_face)
@@ -66,39 +66,39 @@ end
 
 local INK, PAPER = 0, 15
 
--- **Un text aquí és un byte per caràcter** (docs/30): the degree sign is the Latin-1 code 176 and not the two bytes of a
--- UTF-8 `°`, o sigui que `'\176'` és el que la cara de tornassol del disc dibuixa com una rodona i el que una cara que no
--- el porta deixa en un forat -un de sol i no dos-.
+-- **A text here is one byte per character** (docs/30): the degree sign is the Latin-1 code 176 and not the two bytes of a
+-- UTF-8 `°`, so `'\176'` is what the face taken from the disc draws as a circle and what a face that does not
+-- carry it leaves as a hole -one and not two-.
 local DEGREE = string.char(176)
 
--- **La pàgina es rentja amb setze nivells i sense parpelleig** (the lesson of the `Battery`): the mercury moves and the
+-- **The page rinses with sixteen levels and without a blink** (the lesson of the `Battery`): the mercury moves and the
 -- curve is made again whole at every sample, and a cheap pass leaves the ghost of the value before it -a column of mercury
 -- two values tall reads as a value that is not there- (docs/50).
 local kPageMode = 'gld16'
--- I una finestra nova és una pàgina nova: the scale, the axis and the whole curve change, and the two blinks of a `gc16`
+-- And a new window is a new page: the scale, the axis and the whole curve change, and the two blinks of a `gc16`
 -- are paid once, when a person asks for another window.
 local kWindowMode = 'gc16'
 
 -- ---------------------------------------------------------------- the numbers of the page
 
--- The air around everything, the air between two things, the two fixed rows of the foot. **El lloc de les barres i del gràfic
--- no és un número del fitxer** (the owner said at the same moment that the humidity is not as important as the temperature, so
+-- The air around everything, the air between two things, the two fixed rows of the foot. **The place of the bars and of the chart
+-- is not a number of the file** (the owner said at the same moment that the humidity is not as important as the temperature, so
 -- its bars are a third of the chart): the two of them share what the four lines of text leave, and `layout()` is the one that
 -- splits it —the numbers of the paper project are the lines of ITS screen— (docs/45).
 local MARGIN, GAP = 20, 10
--- **La fila dels tres botons fa seixanta-tres píxels** com al projecte del paper, que és el que demana un botó d'aquest
--- sistema perquè un dit hi caigui a sobre.
+-- **The row of the three buttons is sixty-three pixels**, as in the paper project, which is what a button of this
+-- system asks for so that a finger falls on it.
 local RangeH = 63
 local NoteH = line(kSmall) * 2
--- **El termòmetre es queda nou dinovens de l'amplada** (the owner, 20/10: *«desplaça una mica el termòmetre a l'esquerra per
--- guanyar espai»*): the two halves are 9 and 10, which is what gives the two charts twelve pixels more.
+-- **The thermometer keeps nine nineteenths of the width** (the owner, 20/10: *«shift the thermometer a little to the left to
+-- gain room»*): the two halves are 9 and 10, which is what gives the two charts twelve pixels more.
 local TempShare, RightShare = 9, 10
 
 -- The thermometer's scale: a room is read between ten below zero and fifty above, and an instrument does not change its
 -- scale because the week is warm. The chart is **not** the instrument (see `refresh`).
 local TempLo, TempHi = -10, 50
 
--- **El rang físic del gràfic**, in tenths of a degree, and wide on purpose: `chart_draw` takes the two ends of the paper
+-- **The physical range of the chart**, in tenths of a degree, and wide on purpose: `chart_draw` takes the two ends of the paper
 -- from the samples of the window and only clamps them into this pair, so a wide pair is what makes the window's scale the
 -- window's (-40.0 .. 125.0 °C is the SHT30's own range) (docs/30, docs/90).
 local ChartLo, ChartHi = -400, 1250
@@ -138,8 +138,8 @@ local ReadChunk = 2048
 -- none» —a sample without a humidity is not a sample of 0 %.
 local PackShift, TempBias, TempStep = 4096, 800, 5
 local HumUnknown = 255
--- **El minut empaquetat té dinou bits** i són tres-cents seixanta-quatre dies: una mostra més vella que això no cap a la
--- cadena i marxa, que és el que fa que el sostre del registre sigui seu i no del rellotge.
+-- **The packed minute has nineteen bits** and they are three hundred and sixty-four days: an older sample does not fit in the
+-- string and goes, which is what makes the ceiling of the log its own and not the clock's.
 local OldestMinutes = 364 * 1440
 
 local packed_, humidity_ = '', ''
@@ -147,8 +147,8 @@ local base_ = nil
 local buf, buf_n = {}, 0
 local hbuf, hbuf_n = {}, 0
 
--- **Les cadenes es fan de trossos de dos-cents cinquanta-sis bytes** en llegir el fitxer: concatenar-hi una mostra quatre mil
--- vegades serien desenes de megabytes de còpia i de brossa (docs/75).
+-- **The strings are made of pieces of two hundred and fifty-six bytes** when reading the file: concatenating one sample four thousand
+-- times would be tens of megabytes of copy and of rubbish (docs/75).
 local function flush_packed()
   if buf_n == 0 then return end
   packed_ = packed_ .. string.char(table.unpack(buf, 1, buf_n))
@@ -161,8 +161,8 @@ local function flush_humidity()
   hbuf, hbuf_n = {}, 0
 end
 
--- **El coixí només té les mostres que encara no són a la cadena** i tota lectura el buida abans: `packed_at` i `humidity_at`
--- compten només el que ja hi ha a `packed_`/`humidity_`, i per això el número de mostres també.
+-- **The buffer only holds the samples that are not in the string yet** and every read empties it first: `packed_at` and `humidity_at`
+-- count only what is already in `packed_`/`humidity_`, and so does the number of samples.
 local function packed_count() return #packed_ // 4 end
 
 local function packed_at(k)
@@ -172,7 +172,7 @@ end
 
 local function minute_at(k) return base_ + packed_at(k) // PackShift end
 
--- **Els centèsims**, which is the number the paper project painted with: the chart of this system takes one decimal, so the
+-- **The hundredths**, which is the number the paper project painted with: the chart of this system takes one decimal, so the
 -- page divides by ten when it hands the series over.
 local function centi_at(k) return (packed_at(k) % PackShift - TempBias) * TempStep end
 
@@ -226,7 +226,7 @@ local function line_of(k)
   return text .. '\n'
 end
 
--- **El desat normal és una línia afegida i prou**: rewriting the whole file every half hour would be paying eighty kilobytes
+-- **The normal save is one appended line and that is it**: rewriting the whole file every half hour would be paying eighty kilobytes
 -- of card for twenty bytes of data (docs/30, docs/70).
 local log_why = ''
 local log_read = false
@@ -248,8 +248,8 @@ local function append_line()
   return true
 end
 
--- **L'escombratge és una sola reescriptura**, i `fs.write` és atòmica —escriu un temporal i el reanomena—, o sigui que una
--- escriptura que mor a mitges no deixa mig registre sota el nom del sencer (docs/30, docs/70).
+-- **The sweep is a single rewrite**, and `fs.write` is atomic —it writes a temporary and renames it—, so a
+-- write that dies halfway does not leave half a log under the name of the whole one (docs/30, docs/70).
 local function rewrite_log()
   local pieces = {}
   local n = packed_count()
@@ -296,7 +296,7 @@ local function load_log()
       end
     end
 
-    -- **Un registre més llarg que el sostre es poda mentre es llegeix**: a file of three years is not a page, and a string of
+    -- **A log longer than the ceiling is pruned while it is read**: a file of three years is not a page, and a string of
     -- a hundred kilobytes is not something this interpreter has room for (docs/75).
     if packed_count() > HardSamples then
       drop_oldest(packed_count() - MaxSamples)
@@ -338,7 +338,7 @@ local read_hour, read_minute = nil, nil
 local reads = 0
 local no_sensor, clock_why, alarm_why = '', '', ''
 
--- **El rellotge de la història és el minut de l'època**: `time.now()` is UTC and `time.date()` gives it back in the hour a
+-- **The clock of the history is the minute of the epoch**: `time.now()` is UTC and `time.date()` gives it back in the hour a
 -- person reads, which is what the axis of the chart says (docs/30, docs/60).
 local function minute_now()
   local seconds = time.now()
@@ -402,7 +402,7 @@ local function take_sample()
   local saved
   if swept then saved = rewrite_log() else saved = append_line() end
 
-  -- **Cada mostra deixa una línia al registre del sistema**: it is what a person reads when a figure on the glass looks
+  -- **Every sample leaves a line in the system log**: it is what a person reads when a figure on the glass looks
   -- wrong, and it is what a case of the suite measures (docs/30).
   local last = packed_count()
   local h = humidity_at(last)
@@ -413,12 +413,12 @@ end
 
 -- ---------------------------------------------------------------- the window, the legend and the axis
 
--- **La finestra triada és una preferència i viu al fitxer de l'app** (`fs.data`), com la de la `Battery`: the shape of the
--- view is in `state` and what a person chose and wants to keep is not (docs/30 §5 bis, docs/45). Viu aquí dalt perquè la
--- llegenda i l'eix la llegeixen, i una local declarada més avall seria una global per a ells dos.
+-- **The chosen window is a preference and lives in the app's file** (`fs.data`), like the `Battery`'s: the shape of the
+-- view is in `state` and what a person chose and wants to keep is not (docs/30 §5 bis, docs/45). It lives up here because the
+-- legend and the axis read it, and a local declared further down would be a global for the two of them.
 local window_index = 1
 
--- **La finestra és la dels últims minuts fins ARA** and not up to the newest sample: a log that stopped four days ago has no
+-- **The window is the last minutes up to NOW** and not up to the newest sample: a log that stopped four days ago has no
 -- samples in the last 24 hours and saying so is the truth. Without a clock the last N samples are shown and the chart says so
 -- instead of inventing an axis.
 local function window_of(index)
@@ -465,8 +465,8 @@ local function legend_text(from, to, no_clock)
   return string.format('%s: %d samples', span, n)
 end
 
--- The two ends of the time axis: hours for a day, dates for a week or a quarter. **És el que el control del sistema no pot
--- saber**, perquè només rep minuts (0.189.169).
+-- The two ends of the time axis: hours for a day, dates for a week or a quarter. **It is what the system's control cannot
+-- know**, because it only receives minutes (0.189.169).
 local function axis_text(minute)
   local d = time.date(minute * 60)
   if d == nil then return '' end
@@ -474,14 +474,14 @@ local function axis_text(minute)
   return string.format('%d/%d', d.day, d.month)
 end
 
--- **La banda de l'esquerra és la del control i es compta igual**: the widest label of the chart plus the reach of the guide
--- that leaves the frame. The bars measure themselves with this same function and this same top, perquè les dues gràfiques
--- han de tenir el mateix marge esquerre i el mateix eix del temps (docs/30, docs/90).
+-- **The band on the left is the control's and it is counted the same way**: the widest label of the chart plus the reach of the guide
+-- that leaves the frame. The bars measure themselves with this same function and this same top, because the two charts
+-- have to have the same left margin and the same time axis (docs/30, docs/90).
 local function band_of(top)
   return ui.text_width(string.format('%.1f', top / 10), kSmall) + 12
 end
 
--- ---------------------------------------------------------------- the state of the page (docs/30 § la sessió `state`)
+-- ---------------------------------------------------------------- the state of the page (docs/30 § the `state` session)
 
 local kStateBytes = 1024
 local kLayout = 'v1'   -- bumped when a control is renamed or the page changes shape
@@ -566,7 +566,7 @@ end
 -- ---------------------------------------------------------------- the page
 
 local wid, hei = 0, 0
-local column_w = 0   -- l'amplada de la columna de la dreta, que `layout()` mesura
+local column_w = 0   -- the width of the right column, which `layout()` measures
 local hum_value, hum_title, legend, chart, note, note2
 local buttons = {}
 local named = {}
@@ -582,7 +582,7 @@ local function centred(x, w, y, text, scale)
   ui.text(x + (w - ui.text_width(text, scale)) // 2, y, text, scale, INK)
 end
 
--- **Un text de dues línies, tallat on cap** (the original's `wrap = true`, that a `ui.label` of this system does not have):
+-- **A text of two lines, cut where it fits** (the original's `wrap = true`, that a `ui.label` of this system does not have):
 -- the break is the last word that fits in the width, and what does not fit in two lines is the label's business —it ends it
 -- with three dots— (docs/30, docs/45).
 local function two_lines(text, width, scale)
@@ -703,13 +703,13 @@ local function bars(box, from, to, no_clock)
   local x, y, w, h = box.x, box.y, box.w, box.h
   if w < 140 or h < 80 then return end
 
-  -- **La banda és la del control, i també el seu sostre**: `chart_draw` no deixa que la banda passi d'un terç de l'amplada
-  -- —una caixa estreta amb números amples no és un gràfic— i la de les barres s'hi ha d'ajustar igual, o les dues gràfiques
-  -- comencen en dues columnes i l'eix del temps deixa de ser el mateix (docs/30, docs/90).
+  -- **The band is the control's, and its ceiling too**: `chart_draw` does not let the band pass a third of the width
+  -- —a narrow box with wide numbers is not a chart— and the bars' has to fit the same, or the two charts
+  -- start in two columns and the time axis stops being the same (docs/30, docs/90).
   local band = math.min(band_of(ChartHi), w // 3)
   local x0, x1 = x + band + 4, x + w - 6
-  -- **El número de la guia de dalt penja mig full de lletra de la seva ratlla** (as the chart control writes its own three
-  -- numbers), o sigui que l'aire de dalt és mig full i no un de sencer: that half line is what the bars of a short column
+  -- **The number of the top guide hangs half a line of type from its rule** (as the chart control writes its own three
+  -- numbers), so the air above is half a line and not a whole one: that half line is what the bars of a short column
   -- need, and the original wrote its numbers the same way (`yy - 16`).
   local y0, y1 = y + line(kSmall) // 2 + 2, y + h - 20
   if x1 - x0 < 40 or y1 - y0 < 30 then return end
@@ -763,8 +763,8 @@ local function bars(box, from, to, no_clock)
     if count[s] then
       local v = math.floor(sum[s] / count[s] + 0.5)
       local bh = v * height // 100
-      -- **Un zero conegut és una barra d'un píxel** i no un forat: la diferència entre «la sala era al 0 %» i «ningú no ho
-      -- va mesurar» és tot el sentit del byte 255.
+      -- **A known zero is a bar of one pixel** and not a hole: the difference between «the room was at 0 %» and «nobody
+      -- measured it» is the whole meaning of byte 255.
       if bh < 1 then bh = 1 end
       ui.rect(x0 + math.floor(s * pitch), y1 - bh + 1, bar_w, bh, INK)
     end
@@ -773,8 +773,8 @@ end
 
 -- ---------------------------------------------------------------- the page, built once and laid out on every change of room
 
--- **`set_window` es diu des del botó que es construeix aquí i es defineix després**, que és on cau la pàgina sencera: un nom
--- que encara no és local en el moment de compilar aquesta funció seria una global i el botó no faria res.
+-- **`set_window` is called from the button built here and is defined further down**, which is where the whole page falls: a name
+-- that is not a local yet when this function is compiled would be a global and the button would do nothing.
 local set_window
 
 local function build()
@@ -813,7 +813,7 @@ local function build()
     console.print('meteo: no chart (' .. tostring(why and why.code or 'the memory') .. ')')
     return false
   end
-  -- **Els números de la banda, a la mida del text de l'original** (0.189.169): one decimal -the value arrives multiplied by
+  -- **The numbers of the band, at the size of the original's text** (0.189.169): one decimal -the value arrives multiplied by
   -- ten, which is what `decimals` means- and the paper's own small face, so the drawing of the two charts is the same size.
   chart.scale = kSmall
   chart.decimals = 1
@@ -866,21 +866,21 @@ local function build()
   return true
 end
 
--- **El mínim de les barres i el de la corba**, en píxels de línia de la cara del sistema: les barres necessiten la guia de
--- dalt amb el seu número, trenta píxels de paper i l'aire del zero; la corba, les seves dues ratlles de números i vint-i-quatre
--- píxels de paper entre elles.
+-- **The minimum of the bars and the one of the curve**, in line pixels of the system's face: the bars need the top
+-- guide with its number, thirty pixels of paper and the air of the zero; the curve, its two rules of numbers and twenty-four
+-- pixels of paper between them.
 local kHumBarsMin = line(kSmall) // 2 + 52
 local kChartMin = 2 * line(kSmall) + 32
 
--- **El repartiment de la columna de la dreta, que és el que l'original no pot donar fet**: the paper spends 82 + 33 + 140 + 33
--- + 20 = 308 pixels of the row and leaves the curve twenty-seven —those are the lines of ITS screen—, o sigui que aquí es
--- reparteix el que queda: **les barres es queden el 27 % com a l'original** (140 de 519) amb el mínim que necessiten per
--- dibuixar-se, i la corba la resta. I quan el que queda no hi arriba, **el número de la humitat baixa a la cara del títol**,
--- que és la llei que el `gauges.lua` de l'original ja va escriure: un número gros que no deixa lloc al dibuix és un número que
--- s'ha de fer petit (docs/45).
+-- **The split of the right column, which is what the original cannot give already done**: the paper spends 82 + 33 + 140 + 33
+-- + 20 = 308 pixels of the row and leaves the curve twenty-seven —those are the lines of ITS screen—, so here what
+-- is left is split: **the bars keep the 27 % as in the original** (140 of 519) with the minimum they need to
+-- draw themselves, and the curve the rest. And when what is left does not reach it, **the humidity number goes down to the title face**,
+-- which is the law the original's `gauges.lua` already wrote: a big number that leaves no room for the drawing is a number that
+-- has to be made small (docs/45).
 local function bars_and_chart(row_h, big_h, small_h)
-  -- **Una columna que no hi cap es reparteix igual** i el que en surt és el mínim que cada dibuix accepta: una mida negativa
-  -- no és una pàgina petita, és un control que el sistema no pot col·locar.
+  -- **A column that does not fit is split anyway** and what comes out of it is the minimum each drawing accepts: a negative size
+  -- is not a small page, it is a control the system cannot place.
   local room = row_h - 10 - (big_h + 2 * small_h + 26)
   if room < 100 then room = 100 end
   local bars_h = room * 27 // 100
@@ -927,13 +927,13 @@ local function layout()
   hum_title:place(rx, y)
   y = y + small_h + 2
 
-  -- **Les barres viuen just sota el número que són**, and the curve takes the rest.
+  -- **The bars live just under the number they are**, and the curve takes the rest.
   bars_box.x, bars_box.y, bars_box.w, bars_box.h = rx, y, right_w, bars_h
   y = y + bars_h + 2
 
   legend:resize(right_w, small_h)
   legend:place(rx, y)
-  -- **El gràfic comença vint píxels sota la línia de la finestra** i deixa deu píxels a baix: the owner saw the top of a chart
+  -- **The chart starts twenty pixels under the line of the window** and leaves ten pixels below: the owner saw the top of a chart
   -- over that line in the paper project, and the air is what separates them (docs/30).
   y = y + small_h + 20
 
@@ -956,22 +956,22 @@ local function layout()
   note2:place(MARGIN, note_top + small_h)
 end
 
--- **El que el peu diu**, in the order of what matters most: what could not be done, then what cannot be read, then what was
+-- **What the foot says**, in the order of what matters most: what could not be done, then what cannot be read, then what was
 -- read. The two lines are the original's one wrapped sentence, cut where it turns.
 local function refresh()
   local from, to, no_clock = window_of(window_index)
   legend.text = legend_text(from, to, no_clock)
-  -- **La línia de la finestra baixa de cara abans que perdre cap paraula** (the law the original's `gauges.lua` wrote for the
-  -- thermometer): «40 min: 2 samples» no cap a la columna amb la cara de la pàgina —la del disc és més ampla que el mapa de
-  -- bits del projecte del paper— i el que diu la finestra és el que una persona llegeix primer, o sigui que el text es fa
-  -- petit i no es talla amb tres punts (docs/30, docs/45).
+  -- **The window's line goes down a face before losing a single word** (the law the original's `gauges.lua` wrote for the
+  -- thermometer): «40 min: 2 samples» does not fit the column with the page's face —the one on the disc is wider than the bitmap
+  -- of the paper project— and what the window says is what a person reads first, so the text is made
+  -- small and is not cut with three dots (docs/30, docs/45).
   local scale = kSmall
   while scale > 1 and column_w > 0 and ui.text_width(legend.text, scale) > column_w do
     scale = scale - 1
   end
   legend.scale = scale
 
-  -- **Els punts del gràfic, aprimats a quaranta-vuit**: one of every so many samples and ALWAYS the last one, which is the
+  -- **The points of the chart, thinned to forty-eight**: one of every so many samples and ALWAYS the last one, which is the
   -- number the control draws. A thinned window cannot tell a big step from a hole and says so with `gap = 0` (the thinning
   -- already made those two hours apart); the 24 h window fits whole and keeps the rule of the three hours (docs/30).
   local values, times = {}, {}
@@ -1000,11 +1000,11 @@ local function refresh()
     chart.right = ''
   end
 
-  -- **L'escala del gràfic és la de la finestra** (the owner, 20/10: *«la gráfica que sigui usant els valors que es tinguin en
-  -- aquell rang de temps»*): `chart_draw` takes the two ends of the paper from the samples it is given and only clamps them
+  -- **The scale of the chart is the window's** (the owner, 20/10: *«the chart should be using the values there are in
+  -- that range of time»*): `chart_draw` takes the two ends of the paper from the samples it is given and only clamps them
   -- into `min`/`max`, so the two numbers of the band are the window's and two degrees of a quiet week are a curve and not a
-  -- flat line in the middle of an instrument's scale. **El termòmetre sí que guarda la seva escala fixa**: un instrument no
-  -- canvia d'escala perquè la setmana sigui càlida.
+  -- flat line in the middle of an instrument's scale. **The thermometer does keep its fixed scale**: an instrument does not
+  -- change scale because the week is warm.
   chart.values = values
   chart.times = times
 
@@ -1012,7 +1012,7 @@ local function refresh()
   if now_humidity ~= nil then hum = string.format('%d%%', math.floor(now_humidity / 100 + 0.5)) end
   hum_value.text = hum
 
-  -- **El peu és una sola frase, com a l'original**, i les dues línies es fan aquí perquè el sistema no en té de `wrap`: the
+  -- **The foot is a single sentence, as in the original**, and the two lines are made here because the system has none of `wrap`: the
   -- sentence is the paper project's own —«Read at 12:34 (5). Redraw on change; log every 30 min.»— and a message that could not
   -- be done takes its place, with the same two lines (docs/30, docs/45).
   local foot = nil
@@ -1032,7 +1032,7 @@ local function refresh()
   note.text, note2.text = two_lines(foot, wid - 2 * MARGIN, kSmall)
 end
 
--- **Es pinten a mà els dos instruments i el control es pinta sol**: the page is cleared first -a repaint that did not clear
+-- **The two instruments are painted by hand and the control paints itself**: the page is cleared first -a repaint that did not clear
 -- would leave the mercury of the reading before under the new one- and then the system composes it (docs/30, docs/50).
 local function paint_page(mode)
   refresh()
@@ -1051,7 +1051,7 @@ local function paint_page(mode)
   ui.present(mode or kPageMode)
 end
 
--- **Una finestra nova és una pàgina nova**: the scale, the axis and the whole curve change, and the owner's page repaints
+-- **A new window is a new page**: the scale, the axis and the whole curve change, and the owner's page repaints
 -- itself whole for it (docs/30, docs/50).
 set_window = function(index)
   if index < 1 or index > #Ranges then return end
@@ -1066,7 +1066,7 @@ end
 
 -- ---------------------------------------------------------------- the reading of the alarm, before anything else is built
 
--- **El que ha sonat es fa dins del ganxo i no al bucle** (0.189.145): a window calls `on_alarm` and destroys the machine right
+-- **What has rung is done inside the hook and not in the loop** (0.189.145): a window calls `on_alarm` and destroys the machine right
 -- after, so the sensor, the sample and the line of the log are done here and cannot wait. In a window nothing of the page
 -- above has run, so the log is read here the first time.
 local due = false
@@ -1084,7 +1084,7 @@ function on_alarm(id, payload, meta)
   due = true
 end
 
--- **Una finestra només porta la crida de l'alarma** (0.189.145): the system loads the entry to open the app and calls the hook
+-- **A window only brings the call of the alarm** (0.189.145): the system loads the entry to open the app and calls the hook
 -- right away, and without this door every window would build a page nobody sees and arm an alarm the system would answer
 -- with another window, for ever.
 if not console.is_foreground() then return end
@@ -1095,7 +1095,7 @@ read_window_choice()
 
 local was = load_state()
 if was ~= nil and was.focus ~= nil then
-  -- **Un nom que no és cap dels botons no és un focus, és una pàgina sense anell**: the name is valued before it is used
+  -- **A name that is none of the buttons is not a focus, it is a page without a ring**: the name is valued before it is used
   -- (docs/30, docs/45 §5 bis).
   for _, one in ipairs(Ranges) do
     if one.id == was.focus then shape.focus = was.focus end
@@ -1108,7 +1108,7 @@ layout()
 log_read = load_log()
 log_open_in_the_hook = true
 
--- **El comiat de la pàgina desa la forma**, i les tres portes van abans del bucle: a chunk that never ends registers nothing
+-- **The page's goodbye saves the shape**, and the three doors go before the loop: a chunk that never ends registers nothing
 -- that comes after it (docs/30, docs/45).
 function on_pause() save_state(shape) end
 function on_save() save_state(shape) end
@@ -1116,11 +1116,11 @@ function on_close() save_state(shape) end
 
 console.print(string.format('meteo: %d sample(s) in the log, window %s', packed_count(), Ranges[window_index].label))
 
--- **Les promeses velles d'aquesta app es donen per acabades abans d'armar-ne una de nova**: the queue of the system survives a
+-- **The old promises of this app are taken as finished before arming a new one**: the queue of the system survives a
 -- restart and a copy of the board, and an app that comes back with six of its own cannot arm another one (docs/30).
--- **I només les seves**: `alarm.list()` és la cua del sistema —la de la `battery` també hi és— i anular-ne una que no és
--- d'aquesta app només deixa una línia d'avís al registre (`meteo cannot cancel #1: it is not one of its alarms`) i la promesa
--- de l'altra app intacta, o sigui que el filtre és el camp `app` i no el `pcall` (0.189.157, docs/30).
+-- **And only its own**: `alarm.list()` is the system queue —the `battery`'s is there too— and cancelling one that is not
+-- this app's only leaves a warning line in the log (`meteo cannot cancel #1: it is not one of its alarms`) and the other
+-- app's promise intact, so the filter is the `app` field and not the `pcall` (0.189.157, docs/30).
 do
   local ok, mine = pcall(alarm.list)
   if ok and type(mine) == 'table' then
@@ -1130,8 +1130,8 @@ do
   end
 end
 
--- **Una mostra en obrir-se si toca**, que és el que fa que la pàgina tingui el punt d'aquesta mitja hora abans que no passi
--- l'alarma, com fa la `Battery`.
+-- **A sample on opening if it is due**, which is what makes the page have the point of this half hour before the
+-- alarm comes, as the `Battery` does.
 read_sensor()
 take_sample()
 
@@ -1145,7 +1145,7 @@ end
 save_state(shape)
 paint_page()
 
--- **El que el vidre ensenya, com una sola cadena**: it is what decides whether a reading asks for a pass, and the hour and the
+-- **What the glass shows, as a single string**: it is what decides whether a reading asks for a pass, and the hour and the
 -- number of readings are not in it on purpose (they change at every reading) (docs/30).
 local function shown_state()
   return table.concat({ tostring(now_temp), tostring(now_humidity), no_sensor, clock_why, log_why, alarm_why,
@@ -1155,7 +1155,7 @@ end
 local plotted = shown_state()
 
 while true do
-  -- **Un canvi de mida torna a fer la pàgina sencera**: the system makes a new view for the whole glass or for the band of the
+  -- **A change of size makes the whole page again**: the system makes a new view for the whole glass or for the band of the
   -- keyboard, and every canvas of the page comes back dead, so the page is built again in the box it has now (docs/30).
   local c = ui.caps()
   if c.width ~= wid or c.height ~= hei then
@@ -1170,7 +1170,7 @@ while true do
     end
   end
 
-  -- **L'alarma ha deixat una lectura feta**: the hook already wrote it, and the page only repaints if the glass would say
+  -- **The alarm has left a reading done**: the hook already wrote it, and the page only repaints if the glass would say
   -- something else (docs/30).
   if due then
     due = false
@@ -1180,7 +1180,7 @@ while true do
     end
   end
 
-  -- **Un toc al paper llegeix i pren la mostra d'ara si toca**: a gesture no control has taken is the page's, and the whole
+  -- **A tap on the paper reads and takes the sample of now if it is due**: a gesture no control has taken is the page's, and the whole
   -- screen is the button, as it was in the paper project (docs/30, docs/90).
   local gesture = touch.gesture()
   while gesture do

@@ -4,13 +4,13 @@
 -- what the door says of each folder —title, version, author, entry, boards, needs, permissions, description— and the rest from what the door
 -- already knows about the app (`apps.info`: whether this board can run it, whether it is a launcher of its own and whether
 -- it sits on the card of the panel). An app dropped into `/apps` appears here the next time the page is built and one that
--- is removed cannot be listed: the owner asked for a page that «parseja el manifest de les apps de /apps inclòs l'espai en
--- disc», and a list written into this file would start lying the day an app is added (docs/40, docs/45).
+-- is removed cannot be listed: the owner asked for a page that «parses the manifest of the apps of /apps, the disk space
+-- included», and a list written into this file would start lying the day an app is added (docs/40, docs/45).
 --
 -- **The folder of the app is walked and the rest is asked**: `fs.list` gives every entry of `/apps/<id>` with its size and
 -- `walk()` adds them up, while its cache, its data and its settings —`/session/<id>`, `/data/<id>` and `/cfg/<id>`— are of that
 -- app and the file ground refuses them to everybody else, so they are counted by the system with `admin.space_of(id, ground)`
--- (0.189.160, the owner: *«A l'app Aplication Info no surt mai el tamany de caché, sempre diu 0B 0 files»*). The volume itself
+-- (0.189.160, the owner: *«In the Aplication Info app the size of the cache never shows, it always says 0B 0 files»*). The volume itself
 -- is `fs.space('/apps')`, which is the same answer the `fs` command of the prompt gives (docs/30, docs/70).
 --
 -- **The two buttons are doors of the system** (0.189.157): `admin.forget_cache(id)` and `admin.uninstall(id)`, because an
@@ -23,13 +23,13 @@
 -- **A copy of the manifest is not kept**: the detail reads the file every time it is built, so a version that changed under
 -- the page is the version that is shown (docs/30, docs/45).
 --
--- **`-d <id>` obre la fitxa d'una app, i la pàgina no llegeix res més** (0.189.161, i el 17/11 l'amo ho va precisar: *«s'ha de
--- mostrar la vista detalls directament (sense escanejar res mes que no sigui aquella app) i el botó "Back" ha de tancar
--- l'aplicació»*): the launcher's long press on a cell and the prompt's `run appinfo -d battery` both leave that switch in
+-- **`-d <id>` opens the card of one app, and the page reads nothing else** (0.189.161, and on 17/11 the owner made it precise: *«the
+-- detail view must be shown directly (without scanning anything but that app) and the "Back" button must close
+-- the application»*): the launcher's long press on a cell and the prompt's `run appinfo -d battery` both leave that switch in
 -- `app.args.flags`, and the page then reads **that one manifest with its folder** and no other app —there is no list of the disk
--- behind it—. **Aquell botó no hi és des de la 0.192.28** (l'amo: *«Treu el botó UI "Back" de la vista detalls»*): la fitxa es
--- tanca amb el que tanca qualsevol pàgina d'aquesta casa —la creu de la targeta de la barra i el pessic de gran a petit— i, quan
--- té la llista a sota, la fletxa de la targeta i el pessic hi tornen (docs/30, docs/40).
+-- behind it—. **That button is not there since 0.192.28** (the owner: *«Take the UI "Back" button out of the detail view»*): the card is
+-- closed with what closes any page of this house —the cross of the card of the bar and the pinch from big to small— and, when
+-- it has the list under it, the arrow of the card and the pinch go back (docs/30, docs/40).
 
 local view = { width = 0, height = 0 }
 do
@@ -52,12 +52,12 @@ end
 local kSmall = scale_for(33)
 local kBody = scale_for(43)
 local kBig = scale_for(82)
--- **I la de la llista, un pas menys que el cos** (0.189.178, i la 0.189.177 se'n va passar: l'amo, *«T'has passat, ara la
--- lletra de la llista es massa petita!»*): the 33 px of the paper project are three steps of this face and the body is four, so
+-- **And the one of the list, one step less than the body** (0.189.178, and 0.189.177 went too far: the owner, *«You went too far, now the
+-- type of the list is too small!»*): the 33 px of the paper project are three steps of this face and the body is four, so
 -- the list is the 33 of the paper's own listing —the step its cards used for a name— and not the two that made a page of
 -- twenty-three names a page nobody could read (docs/30, docs/45, docs/90).
 local kList = scale_for(33)
--- **I la línia del compte, una passa més avall** (0.189.178): the count of the apps and the room left is a note over the list
+-- **And the line of the count, one step further down** (0.189.178): the count of the apps and the room left is a note over the list
 -- and not a row of it —at the size of the rows it took two lines of the glass and pushed two apps to the page after— (docs/30).
 local kNote = scale_for(22)
 
@@ -68,17 +68,17 @@ end
 local kMargin = 20
 local kListGap = 8
 local kDetailGap = 10
--- **La icona de la fitxa és la de l'app** (0.192.28): the launcher draws a cell's picture at 72, i la fitxa la posa al costat del
--- nom a la mateixa mida —una icona de 94 escalada a 72 és el que fa el llançador amb el mateix dibuix— (docs/30, docs/45).
+-- **The icon of the card is the app's** (0.192.28): the launcher draws a cell's picture at 72, and the card puts it beside the
+-- name at the same size —an icon of 94 scaled to 72 is what the launcher does with the same drawing— (docs/30, docs/45).
 local kIconSide = 72
 local kIconGap = 12
--- **El pas de la fila és el de la lletra que hi ha a dins** (0.189.177): the row of a list is the finger's box, and this one
+-- **The step of the row is the one of the type inside it** (0.189.177): the row of a list is the finger's box, and this one
 -- keeps the air of a row that a finger hits without looking (docs/30, docs/90).
 local kRow = line(kList) + 14
--- **I els botons tenen el seu propi**: a button's label is the body of the page, and a button the height of a list's row —twelve
--- pixels of air over a line of the list— leaves the label of the one below painted over it, que és el que l'amo va veure el
--- 18/11 amb els tres botons de la fitxa («queden solapades»). El número és el que tenia la fila abans de la 0.189.177, quan la
--- llista i el botó compartien el mateix i el botó encara anava bé (docs/30, docs/90).
+-- **And the buttons have one of their own**: a button's label is the body of the page, and a button the height of a list's row —twelve
+-- pixels of air over a line of the list— leaves the label of the one below painted over it, which is what the owner saw on
+-- 18/11 with the three buttons of the card («they come out overlapping»). The number is the one the row had before 0.189.177, when the
+-- list and the button shared the same one and the button still looked right (docs/30, docs/90).
 local kButton = line(kBody) + 20
 
 -- ------------------------------------------------------------------ the state of the page (docs/30 § state)
@@ -88,7 +88,7 @@ local kStateBytes = 1024
 local state_block = nil
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block that the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -136,7 +136,7 @@ local function load_state()
   return now
 end
 
--- **La forma de les dues pantalles**: the page of the list, the row with the ring and the app whose detail is open —both
+-- **The shape of the two screens**: the page of the list, the row with the ring and the app whose detail is open —both
 -- **by id** and not by number, because an app that is added or removed moves every row under it (docs/30, docs/45 §5 bis).
 local shape = { page = 1, focus = nil, marked = nil }
 
@@ -182,9 +182,9 @@ local function human(bytes)
   return string.format('%.1f MB', bytes / (1024 * 1024))
 end
 
--- **Els números d'una fitxa en una línia** (0.189.168, l'amo: *«Application info no diu res al log quan carrega... m'agradaria
--- més informació»*): the card is made of these numbers —its folder, its cache, its data, its settings and its alarms—, i una
--- línia que els digui tots és la que fa que una xifra estranya al vidre es pugui comprovar al registre sense llegir la pàgina
+-- **The numbers of a card in one line** (0.189.168, the owner: *«Application info says nothing in the log when it loads... I would like
+-- more information»*): the card is made of these numbers —its folder, its cache, its data, its settings and its alarms—, and a
+-- line that says them all is what makes a figure that looks strange on the glass checkable in the log without reading the page
 -- (docs/30, docs/85).
 local function numbers_of(one)
   return string.format('%d file(s) %s, cache %d block(s) %s, data %d file(s) %s, cfg %d file(s) %s, %d alarm(s)',
@@ -193,14 +193,14 @@ local function numbers_of(one)
 end
 
 -- **One app, read from the door and from its folder**: what the manifest says —the author, the entry, the boards, the hardware
--- it needs, the tables it asks for and the sentence— comes from `apps.info`, i la carpeta i els comptes del disc són d'aquesta
--- pàgina (docs/30, docs/40).
+-- it needs, the tables it asks for and the sentence— comes from `apps.info`, and the folder and the disk counts are this
+-- page's (docs/30, docs/40).
 local function read_app(id)
   local one = { id = id }
 
-  -- **Tot el que és del manifest ve de la porta i d'enlloc més** (1.0.5): this page read the file with a parser of its own for the
+  -- **Everything that belongs to the manifest comes from the door and from nowhere else** (1.0.5): this page read the file with a parser of its own for the
   -- author, the entry, the boards and the sentence, which was a second reader of the same manifest —the one thing the door exists to
-  -- avoid—. `apps.info` carries them now, amb els permisos, el maquinari i el motiu quan l'app no hi corre (docs/30, docs/40).
+  -- avoid—. `apps.info` carries them now, with the permissions, the hardware and the reason when the app does not run there (docs/30, docs/40).
   local what = apps.info(id)
   if what ~= nil then
     one.title = what.title
@@ -224,10 +224,10 @@ local function read_app(id)
   if one.title == nil or one.title == '' then one.title = id end
   if one.version == nil or one.version == '' then one.version = '?' end
 
-  -- **La carpeta de l'app la llegeix la pàgina; els altres tres terrenys els compta el sistema** (0.189.160, l'amo: *«A l'app
-  -- Aplication Info no surt mai el tamany de caché, sempre diu 0B 0 files»*): `/data/<id>`, `/cfg/<id>` i `/session/<id>` són de
-  -- l'app i el terreny dels fitxers no deixa que cap altra app els recorri, o sigui que `walk` hi tornava sempre zero. La porta
-  -- `admin.space_of` dona els mateixos números que l'esborrada, que és el que fa que la fitxa i el botó no es contradiguin
+  -- **The folder of the app is read by the page; the other three grounds are counted by the system** (0.189.160, the owner: *«In the
+  -- Aplication Info app the size of the cache never shows, it always says 0B 0 files»*): `/data/<id>`, `/cfg/<id>` and `/session/<id>` belong to
+  -- the app and the ground of the files does not let any other app walk them, so `walk` always came back zero there. The door
+  -- `admin.space_of` gives the same numbers as the erase, which is what keeps the card and the button from contradicting each other
   -- (docs/30, docs/70).
   one.app_files, one.app_folders, one.app_bytes = walk('/apps/' .. id, 0)
 
@@ -257,11 +257,11 @@ local function read_app(id)
   return one
 end
 
--- **El que la llista necessita i no tot el que una fitxa sap** (0.189.179, l'amo: *«va molt lent carregant»*): a row of the list
--- is a name and a version, i això és el que la porta de les apps ja té. `read_app` llegeix el manifest **una segona vegada**, recorre
--- la carpeta de l'app, pregunta al sistema pels seus tres terrenys i recorre la cua d'alarmes —per a cada app—, o sigui unes cent
--- cinquanta operacions de flaix per pintar vint-i-tres noms; la carpeta i els terrenys es demanen **en obrir la fitxa**, que és
--- qui els ensenya (docs/30, docs/70, docs/75).
+-- **What the list needs and not everything a card knows** (0.189.179, the owner: *«it loads very slowly»*): a row of the list
+-- is a name and a version, and that is what the door of the apps already has. `read_app` reads the manifest **a second time**, walks
+-- the folder of the app, asks the system for its three grounds and walks the queue of alarms —for every app—, that is some one hundred
+-- and fifty flash operations to paint twenty-three names; the folder and the grounds are asked **when the card is opened**, which is
+-- what shows them (docs/30, docs/70, docs/75).
 local function read_entry(id)
   local one = { id = id }
   local what = apps.info(id)
@@ -358,10 +358,10 @@ end
 
 local screen = nil
 
--- **La fitxa demanada amb `-d` i res més** (0.189.166): with the switch the page reads **that one app** and no other, so the
--- list is not there and the way out of the detail is closing the app —la creu de la targeta i el pessic, que és el que fa el
--- sistema amb una pàgina que no té res a sota (0.192.28)—. It is a local up here and not a value read at the end of the file
--- porque `show` el llegeix i una local declarada més avall no el veuria (docs/30, docs/40).
+-- **The card asked for with `-d` and nothing else** (0.189.166): with the switch the page reads **that one app** and no other, so the
+-- list is not there and the way out of the detail is closing the app —the cross of the card and the pinch, which is what the
+-- system does with a page that has nothing under it (0.192.28)—. It is a local up here and not a value read at the end of the file
+-- because `show` reads it and a local declared further down would not see it (docs/30, docs/40).
 local details_only = false
 
 local function give_back()
@@ -414,7 +414,7 @@ build_cover = function()
   page_control.gap = kListGap
   page_control:place(0, 0)
 
-  -- **La pàgina no porta el nom de si mateixa** (0.189.177): the bar of the system already says *Application Info*, and a
+  -- **The page does not carry a name of its own** (0.189.177): the bar of the system already says *Application Info*, and a
   -- heading of eighty pixels over a list of twenty-three names is a fifth of the glass saying what the glass is already
   -- saying. The first line is the count and the room left, which is what a person came for (docs/30, docs/40).
   local space = fs.space('/apps')
@@ -426,7 +426,7 @@ build_cover = function()
   end
   add_lines(page_control, view.width - 2 * kMargin, summary, kNote)
 
-  -- **El que la darrera porta ha contestat** (docs/30): a person who pressed Uninstall reads here what went, and the line
+  -- **What the last door answered** (docs/30): a person who pressed Uninstall reads here what went, and the line
   -- stays until another door answers or the app is closed — it is the app's line and not the system's.
   if notice ~= nil then
     add_lines(page_control, view.width - 2 * kMargin, notice, kSmall)
@@ -561,8 +561,8 @@ local function uninstall(id)
     return false
   end
 
-  -- **La cau amb les seves dues meitats** (0.189.164): a block of the memory and its file are one session in two places, o
-  -- sigui que el número que aquesta pàgina deia abans era el doble del que hi havia (docs/30, docs/75).
+  -- **The cache with its two halves** (0.189.164): a block of the memory and its file are one session in two places, that
+  -- is, the number this page said before was twice what was there (docs/30, docs/75).
   notice = string.format('%s uninstalled: %d file(s) and %s of folder, %d alarm(s), %d cache block(s) and %d file(s)',
                          id, answer.files, human(answer.bytes), answer.alarms, answer.cache_blocks, answer.cache_files)
   console.print(string.format('appinfo: uninstall %s: %d file(s), %d B, %d alarm(s), %d cache block(s), %d file(s)', id,
@@ -570,7 +570,7 @@ local function uninstall(id)
   return true
 end
 
--- **La pregunta d'una esborrada és una targeta del sistema** (docs/30): the app says what it wants to ask and what to do
+-- **The question of an erase is a card of the system** (docs/30): the app says what it wants to ask and what to do
 -- with a yes, and the card owns the fingers that fall on it.
 local card = nil
 
@@ -621,7 +621,7 @@ show = function(id)
     return
   end
 
-  -- **I la fitxa sí que llegeix l'app sencera** (0.189.179): the numbers of its folder, its three grounds and its alarms are
+  -- **And the card does read the whole app** (0.189.179): the numbers of its folder, its three grounds and its alarms are
   -- what the page is for, and they are one app's work and not twenty-three (docs/30, docs/70).
   local one = read_app(id)
   apps_here[index] = one
@@ -636,13 +636,13 @@ show = function(id)
 
   local width = view.width - 2 * kMargin
 
-  -- **La icona de l'app al costat del seu nom** (0.192.28, l'amo: *«L'app info ha de mostrar l'icona de l'app (si en té) al títol,
-  -- al costat del nom de l'app»*): the manifest names the picture and the door gives its path (`apps.info`, which is the same
-  -- path the launcher draws a cell with), i una app que no en té —`Paint` no en porta— es queda amb el nom i prou. El dibuix va
-  -- en un canvas propi i no a la pàgina perquè la pàgina és un panell i el que hi ha a dins és el que el panell col·loca.
+  -- **The icon of the app beside its name** (0.192.28, the owner: *«The info app has to show the icon of the app (if it has one) in the title,
+  -- beside the name of the app»*): the manifest names the picture and the door gives its path (`apps.info`, which is the same
+  -- path the launcher draws a cell with), and an app that has none —`Paint` does not carry one— keeps the name and that is it. The drawing goes
+  -- in a canvas of its own and not in the page because the page is a panel and what is inside it is what the panel places.
   local credits = string.format('%s %s, by %s', one.id, one.version, one.author or '?')
 
-  -- **El dibuix es fa abans de mesurar el títol** (0.192.28): an app whose manifest names a picture that is not there —or a
+  -- **The drawing is made before the title is measured** (0.192.28): an app whose manifest names a picture that is not there —or a
   -- board with no memory for one more canvas— is an app without an icon, and the page says its name in the whole width instead
   -- of leaving a hole where the drawing would be (docs/30, docs/45).
   local art = nil
@@ -671,8 +671,8 @@ show = function(id)
     page_control:add(head)
 
     if art ~= nil then
-      -- **Centrada en l'alçada del títol**: a title of two lines makes the head taller than the icon, i el dibuix va al mig
-      -- del que el nom ocupa (docs/30, docs/90).
+      -- **Centred on the height of the title**: a title of two lines makes the head taller than the icon, and the drawing goes in the middle
+      -- of what the name takes (docs/30, docs/90).
       art:place(0, math.max(0, (head_h - kIconSide) // 2))
       head:add(art)
     end
@@ -685,7 +685,7 @@ show = function(id)
       add_lines(page_control, width, one.title, kBig, 'center')
     end
   end
-  -- **I la línia del nom i la versió torna a tenir tota l'amplada**: beside the icon it broke in two lines over a title that
+  -- **And the line of the name and the version has the whole width again**: beside the icon it broke in two lines over a title that
   -- already says which app this is (docs/30, docs/90).
   add_lines(page_control, width, credits, kSmall)
 
@@ -707,11 +707,11 @@ show = function(id)
     add_fact(the_list, 'Author', one.author or '?')
     add_fact(the_list, 'Entry', one.entry or '?')
     add_fact(the_list, 'Boards', one.boards or '?')
-    -- **El que demana, i el que aquesta placa no li pot donar** (1.0.5): `needs` és el maquinari —i el sabor del firmware, amb l'A2DP—,
-    -- `permissions` són les taules, i el motiu és el del sistema, el mateix que diu `apps info` al prompt (docs/30, docs/40).
+    -- **What it asks for, and what this board cannot give it** (1.0.5): `needs` is the hardware —and the flavour of the firmware, with A2DP—,
+    -- `permissions` are the tables, and the reason is the system's, the same one `apps info` says at the prompt (docs/30, docs/40).
     add_fact(the_list, 'Needs', one.needs or 'nothing')
-    -- **I el que aprofita si hi és** (1.0.10): `optional` no és cap motiu perquè no hi corri, i una fitxa que el posés a `Needs` diria
-    -- que l'app en depèn (docs/30, docs/40).
+    -- **And what it makes use of if it is there** (1.0.10): `optional` is no reason for it not to run there, and a card that put it in `Needs` would say
+    -- that the app depends on it (docs/30, docs/40).
     add_fact(the_list, 'Optional', one.optional or 'nothing')
     add_fact(the_list, 'Permissions', one.permissions or 'nothing')
     add_fact(the_list, 'Works here', yn(one.works_here))
@@ -722,9 +722,9 @@ show = function(id)
     add_fact(the_list, 'On the card', yn(one.card))
     add_fact(the_list, 'Folder', string.format('%s, %d file(s)', human(one.app_bytes), one.app_files))
     add_fact(the_list, 'Cache', string.format('%s, %d file(s)', human(one.cache_bytes), one.cache_files))
-    -- **I quants blocs en té la memòria** (0.189.160): una sessió que el sistema té a la memòria i el seu fitxer al disc són la
-    -- mateixa cosa, i la fila de dalt ja compta el fitxer: el bloc es diu a part perquè és el que la cau té de viu i el que
-    -- `Clear the cache` deixa anar primer (docs/30, docs/75).
+    -- **And how many blocks the memory has** (0.189.160): a session that the system keeps in memory and its file on disk are the
+    -- same thing, and the row above already counts the file: the block is said apart because it is what the cache has alive and what
+    -- `Clear the cache` lets go of first (docs/30, docs/75).
     add_fact(the_list, 'In the memory', string.format('%d block(s)', one.cache_blocks))
     add_fact(the_list, 'Data', string.format('%s, %d file(s)', human(one.data_bytes), one.data_files))
     add_fact(the_list, 'Settings', string.format('%s, %d file(s)', human(one.cfg_bytes), one.cfg_files))
@@ -740,7 +740,7 @@ show = function(id)
     console.print('appinfo: the detail of ' .. one.id)
   end
 
-  -- **Les dues portes**: an app is not offered the uninstall of itself — the kernel would refuse it, and a button
+  -- **The two doors**: an app is not offered the uninstall of itself — the kernel would refuse it, and a button
   -- that cannot work is a button that lies (docs/30, docs/45).
   if one.id ~= app.id then
     add_button(page_control, 'Clear the cache', function()
@@ -752,8 +752,8 @@ show = function(id)
               if details_only then app.exit() end
               build_cover()
             elseif details_only then
-              -- **Es torna a llegir aquesta i prou**: in the requested card there is no list to refresh, and a `read_all` here
-              -- seria l'escaneig del disc que el commutador estalvia (0.189.166, docs/30). The detail reads the app whole by
+              -- **This one is read again and that is it**: in the requested card there is no list to refresh, and a `read_all` here
+              -- would be the scan of the disk that the switch saves (0.189.166, docs/30). The detail reads the app whole by
               -- itself (0.189.179).
               show(one.id)
             else
@@ -769,8 +769,8 @@ show = function(id)
           function()
             if uninstall(one.id) then
               shape.marked = nil
-              -- **I si la fitxa era l'única cosa que hi havia, l'app es tanca** (0.189.166): the app it was about is gone and
-              -- there is no list under the page, o sigui que el que queda és el mateix Back del commutador (docs/30).
+              -- **And if the card was the only thing there was, the app closes** (0.189.166): the app it was about is gone and
+              -- there is no list under the page, so what is left is the same Back of the switch (docs/30).
               if details_only then
                 save_state(shape)
                 app.exit()
@@ -784,18 +784,18 @@ show = function(id)
     end)
   end
 
-  -- **I el camí de tornada és el del sistema, i no un botó** (0.192.28, l'amo: *«Treu el botó UI "Back" de la vista detalls»*):
-  -- the page that the list opened is a view on top of it, o sigui que la fletxa de la targeta de la barra i el pessic de gran a
-  -- petit donen la llista, i una fitxa demanada amb `-d` —que no té cap vista empesa— la tanquen la creu i el pessic, que és el
-  -- que fa el sistema amb qualsevol pàgina que no té res a sota (docs/30, docs/40).
+  -- **And the way back is the system's, and not a button** (0.192.28, the owner: *«Take the UI "Back" button out of the detail view»*):
+  -- the page that the list opened is a view on top of it, so the arrow of the card of the bar and the pinch from big to
+  -- small give the list, and a card asked for with `-d` —which has no pushed view— is closed by the cross and the pinch, which is
+  -- what the system does with any page that has nothing under it (docs/30, docs/40).
 
   screen = page_control
   ui.present()
 
   -- The detail is a view on top of the cover: a pinch that comes from big to small gives it back and the app hears
-  -- `on_back`, so the cover is what a finger finds under the detail (docs/30). **Amb `-d` no hi ha cap coberta a sota**
-  -- (0.189.166): sense la vista empesa, el pessic de gran a petit fa el que fa amb qualsevol pàgina d'una sola vista —tanca
-  -- l'app— i és el mateix final que la creu de la targeta (docs/30, docs/40).
+  -- `on_back`, so the cover is what a finger finds under the detail (docs/30). **With `-d` there is no cover under it**
+  -- (0.189.166): without the pushed view, the pinch from big to small does what it does with any page of a single view —it closes
+  -- the app— and it is the same end as the cross of the card (docs/30, docs/40).
   if not details_only then app.view_push() end
 
   shape.marked = one.id
@@ -815,32 +815,32 @@ end
 
 -- ------------------------------------------------------------------ the app
 
--- **`-d <id>`: la fitxa d'una app, i res més** (0.189.161, i el que l'amo va precisar el 17/11: *«si l'app "Application info"
--- s'obre amb el paràmetre -d s'ha de mostrar la vista detalls directament (sense escanejar res mes que no sigui aquella app) i
--- el botó "Back" ha de tancar l'aplicació»*). És el commutador que el llançador deixa a `app.args.flags` i el que el prompt
--- escriu amb `run appinfo -d battery`, i **es mira abans de llegir res**: el sentit del commutador és no pagar l'escaneig de
--- tot el disc —una carpeta recorreguda, tres terrenys comptats i la cua d'alarmes per app— per ensenyar una fitxa. Guanya a la
--- forma que la persona va deixar al bloc `state`, perquè el que demana una ordre és el que ha de passar (docs/30, docs/40).
+-- **`-d <id>`: the card of one app, and nothing else** (0.189.161, and what the owner made precise on 17/11: *«if the "Application info"
+-- app opens with the -d parameter the detail view must be shown directly (without scanning anything but that app) and
+-- the "Back" button must close the application»*). It is the switch that the launcher leaves in `app.args.flags` and the one the prompt
+-- writes with `run appinfo -d battery`, and **it is looked at before reading anything**: the point of the switch is not to pay for the scan of
+-- the whole disk —a folder walked, three grounds counted and the queue of alarms per app— to show one card. It wins over the
+-- shape that the person left in the `state` block, because what an order asks for is what has to happen (docs/30, docs/40).
 local asked = nil
 local flags = app.args and app.args.flags or nil
 if flags ~= nil then
   asked = flags:match('%-d%s+(%S+)')
 end
 
--- **El rellotge de la càrrega, que és el que el registre ha de dir** (0.189.168): it is taken before the first read and it is
--- the monotonic one —`sys.time_ms()`—, que és la durada d'aquesta tirada i no salta quan arriba una hora del món (docs/30).
+-- **The clock of the load, which is what the log has to say** (0.189.168): it is taken before the first read and it is
+-- the monotonic one —`sys.time_ms()`—, which is the duration of this run and does not jump when an hour of the world arrives (docs/30).
 local began = sys.time_ms()
 
--- **Una app que aquesta placa té, i prou**: `apps.info` is the door that answers whether the name is an app that runs here,
--- o sigui que un nom que no hi és no fa que la pàgina ensenyi una fitxa buida —cau a la llista i ho diu (docs/30, docs/40).
+-- **An app that this board has, and that is it**: `apps.info` is the door that answers whether the name is an app that runs here,
+-- so a name that is not there does not make the page show an empty card —it falls back to the list and says so (docs/30, docs/40).
 if asked ~= nil then
-  -- **`works_here` i no només el manifest** (0.189.166): the same rule `app.run` follows —una app d'una altra placa és un nom
-  -- que la porta llista i el nucli refusa—, o sigui que una fitxa d'una app que aquesta placa no pot córrer no s'obre (docs/30,
+  -- **`works_here` and not only the manifest** (0.189.166): the same rule `app.run` follows —an app of another board is a name
+  -- that the door lists and the kernel refuses—, so a card of an app that this board cannot run does not open (docs/30,
   -- docs/40).
   local what = apps.info(asked)
   if what ~= nil and what.works_here then
     details_only = true
-    -- **Quant ha costat llegir-la i què s'hi ha trobat** (0.189.168).
+    -- **How much it cost to read and what was found in it** (0.189.168).
     apps_here = { read_app(asked) }
     console.print(string.format('appinfo: the details of %s were asked for (loaded in %d ms)', asked,
                                 sys.time_ms() - began))
@@ -850,7 +850,7 @@ if asked ~= nil then
   end
 end
 
--- **La llista de tot el disc només quan no hi ha cap fitxa demanada** (0.189.166).
+-- **The list of the whole disk only when no card is asked for** (0.189.166).
 if not details_only then read_all() end
 
 -- The shape the person left, read before anything is placed: the page of the list, the row with the ring and the app whose
@@ -861,27 +861,27 @@ if was ~= nil then
   if page ~= nil and page >= 1 then shape.page = math.floor(page) end
   if was.focus ~= nil and was.focus ~= '' then shape.focus = was.focus end
   if was.marked ~= nil and was.marked ~= '' then shape.marked = was.marked end
-  -- **I quina forma és la que ha tornat** (0.189.168): the numbers of the block are what says whether the page came back where
-  -- it was, i una línia amb ells és el que fa que una pàgina que torna malament es pugui veure al registre (docs/30, docs/45).
+  -- **And which shape is the one that came back** (0.189.168): the numbers of the block are what says whether the page came back where
+  -- it was, and a line with them is what makes a page that comes back wrong visible in the log (docs/30, docs/45).
   console.print(string.format('appinfo: the shape of the page is %s (page %s, ring %s, detail %s)', kLayout,
                               tostring(shape.page), tostring(shape.focus or 'none'), tostring(shape.marked or 'none')))
 else
-  -- **I el cas normal d'una arrencada** (0.189.167 esborra el `state` de totes les apps): la pàgina comença pel principi i ho diu
+  -- **And the normal case of a boot** (0.189.167 clears the `state` of every app): the page starts from the beginning and says so
   -- (docs/30, docs/45).
   console.print('appinfo: no shape of a page, it starts from the beginning')
 end
 
 if details_only then
-  -- **Cap llista que comptar**: «1 apps» seria la fitxa comptada com si fos un disc, i la línia del detall ja s'ha dit
+  -- **No list to count**: «1 apps» would be the card counted as if it were a disk, and the line of the detail has already been said
   -- (0.189.166, docs/30).
   show(asked)
 else
   if reading ~= nil then
     console.print('appinfo: ' .. reading)
   else
-    -- **Quantes, quant han costat i quant hi cap** (0.189.168): the scan is the whole point of this page —a folder walked and
-    -- three grounds counted for every app—, o sigui que el registre en diu el preu i l'espai que hi ha, que és el que una
-    -- persona mira quan el disc va just (docs/30, docs/70).
+    -- **How many, how much they cost and how much fits** (0.189.168): the scan is the whole point of this page —a folder walked and
+    -- three grounds counted for every app—, so the log says the price and the space there is, which is what a
+    -- person looks at when the disk is tight (docs/30, docs/70).
     local space = fs.space('/apps')
     local left = ''
     if space ~= nil then
@@ -889,8 +889,8 @@ else
     end
     console.print(string.format('appinfo: %d apps read in %d ms%s (lunokOS %s on %s)', #apps_here,
                                 sys.time_ms() - began, left, sys.version, sys.board))
-    -- **I les que no s'han pogut llegir, una per línia**: a manifest that this system does not read is a card that would show
-    -- nothing, i el registre és l'únic lloc on es pot veure quina app és (docs/30, docs/40).
+    -- **And the ones that could not be read, one per line**: a manifest that this system does not read is a card that would show
+    -- nothing, and the log is the only place where it can be seen which app it is (docs/30, docs/40).
     for i = 1, #apps_here do
       local one = apps_here[i]
       if one.reading ~= nil then
@@ -901,7 +901,7 @@ else
 
   build_cover()
 
-  -- **I si la persona tenia un detall obert, és el que torna**: the same road a finger takes, and an id that is not in the
+  -- **And if the person had a detail open, that is what comes back**: the same road a finger takes, and an id that is not in the
   -- folder opens nothing at all (docs/30, docs/45 §5 bis).
   if shape.marked ~= nil and asked == nil and index_of(shape.marked) > 0 then
     console.print('appinfo: came back to ' .. shape.marked)

@@ -1,6 +1,6 @@
-// **El servei de LoRa del nucli** (0.192.49): el que una app pot demanar de la ràdio que només escolta, i el que el
-// sistema li dona. És prim a propòsit —el xip és del HAL i la política de què es mira és de la pàgina— i té dues feines
-// que no són del driver: **comptar el que costa** i **no deixar la ràdio encesa quan l'app que la va encendre ja no hi és**
+// **The kernel's LoRa service** (0.192.49): what an app can ask of the radio that only listens, and what the
+// system gives it. It is thin on purpose —the chip is the HAL's and the policy of what is looked at is the page's— and it has two jobs
+// that are not the driver's: **counting what it costs** and **not leaving the radio on when the app that turned it on is no longer there**
 // (docs/30, docs/50).
 #ifndef LUNOK_KERNEL_LORA_H
 #define LUNOK_KERNEL_LORA_H
@@ -19,9 +19,9 @@ bool boot(hal::IPlatform& platform);
 // Wether this board has one at all.
 bool available();
 
-// **El repòs quan l'app que la va engegar ja no hi és** (0.192.49): the chip in receive draws milliamps, i una app que peta
-// deixa l'intèrpret sense ningú que el torni a posar a dormir. El torn del nucli ho mira i ho posa en repòs, i ho diu una
-// vegada al registre perquè una ràdio encesa per un mort sigui una cosa que es pugui trobar (docs/30, docs/50).
+// **The rest when the app that started it is no longer there** (0.192.49): the chip in receive draws milliamps, and an app that crashes
+// leaves the interpreter with nobody to put it back to sleep. The kernel's turn looks at it and puts it to rest, and says so once
+// in the log so that a radio turned on by a dead app is something that can be found (docs/30, docs/50).
 void poll();
 
 // The three doors the interpreter uses, with their meter.

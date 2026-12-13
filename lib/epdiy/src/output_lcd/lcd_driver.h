@@ -50,5 +50,5 @@ void epd_lcd_start_frame();
  */
 void epd_lcd_set_pixel_clock_MHz(int frequency);
 
-// **CANVI LOCAL de lunokOS (0.190.84)**: el rellotge que el driver té posat, en MHz.
+// **LOCAL CHANGE of lunokOS (0.190.84)**: the clock the driver has set, in MHz.
 int epd_lcd_pixel_clock_MHz();

@@ -342,7 +342,7 @@ Status png_info(const uint8_t* data, uint32_t len, Info& out) {
 // the row the decoder builds before it writes it —the widest a page can be— goes after it, aligned (docs/75).
 uint32_t png_state_at(uint32_t inflated) { return aligned_at(inflated); }
 
-// **El stream ajuntat, quan els `IDAT` són més d'un** (0.189.55): the bytes of the bodies with the twelve of framing of each
+// **The stream joined up, when the `IDAT` are more than one** (0.189.55): the bytes of the bodies with the twelve of framing of each
 // one taken out, copied into the block of the caller because the zlib of this project reads one stream in one call. The
 // copy goes after the rows —which are the biggest thing in the block— and before the two rows of work, so nothing of it is
 // paid by a picture of one `IDAT` (docs/75).
@@ -378,7 +378,7 @@ uint32_t png_scratch(const uint8_t* data, uint32_t len) {
   // **Two rows and not one** (0.169.0): the colours of a row and, when the caller asks for the picture's transparency, the
   // mask of the same row. It is asked for here whether or not the mask is wanted, because `scratch_bytes` is what the caller
   // allocates before it knows what it will ask —2 KB of its block and not of the firmware's data— (docs/75).
-  // **I el stream ajuntat quan els `IDAT` són més d'un** (0.189.55): the copy is the compressed bytes, which are never more
+  // **And the stream joined up when the `IDAT` are more than one** (0.189.55): the copy is the compressed bytes, which are never more
   // than the file the caller already had in its hand.
   const uint64_t copy = (header.idat_pieces > 1) ? header.idat_len : 0;
   const uint64_t bytes =
@@ -403,7 +403,7 @@ Status decode_png(const uint8_t* data, uint32_t len, const RowSink& sink, uint8_
   // (found by this suite, 9/11).
   const uint32_t copy = (header.idat_pieces > 1) ? header.idat_len : 0;
   if (scratch == nullptr || cap < png_rows_at(need, copy) + 2u * kRowBytes) return kNoRoom;
-  // **El stream, on és**: in the file when its bodies follow each other with nothing between them, and in the block of the
+  // **The stream, where it is**: in the file when its bodies follow each other with nothing between them, and in the block of the
   // caller when a drawing program wrote the rows in pieces (0.189.55).
   const uint8_t* stream = data + header.idat_at;
   uint32_t stream_len = header.idat_len;

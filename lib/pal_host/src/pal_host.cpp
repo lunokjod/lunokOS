@@ -54,7 +54,7 @@ uint32_t g_baud = 0;
 // default, because a console that is a file or a pipe is nobody's session (docs/30, docs/85).
 bool g_virtual_terminal = false;
 int64_t g_wire_free_ns = 0;  // when the last byte handed over would finish leaving the UART
-// **La segona boca de la consola de l'emulador** (0.196.0): the mirror and whether it is already inside, com al filferro de la placa.
+// **The emulator console's second mouth** (0.196.0): the mirror and whether it is already inside, as on the board's wire.
 pal::IConsole::Mirror g_console_mirror = nullptr;
 bool g_in_the_mirror = false;
 // **What the heap costs and what the extra memory moves**, in nanoseconds a node of the allocator's
@@ -290,7 +290,7 @@ class HostSystem : public ISystem, public IQueue, public IConsole {
 
   void reboot() override { reboot_ = true; }
   bool reboot_requested() const override { return reboot_; }
-  // **I el reinici que el host ha atès** (0.192.7): this process is the chip, so the `kernel::boot` that comes after a restart is
+  // **And the restart the host has served** (0.192.7): this process is the chip, so the `kernel::boot` that comes after a restart is
   // done here and the flag goes down with it —a flag left up would stop the run it has just started (docs/85).
   void the_restart_is_done() override { reboot_ = false; }
 
@@ -313,7 +313,7 @@ class HostSystem : public ISystem, public IQueue, public IConsole {
     info.free_bytes = static_cast<uint32_t>(home_free(kHome));
     info.min_free_bytes = static_cast<uint32_t>(home_lowest(kHome));
     info.largest_free_bytes = static_cast<uint32_t>(home_largest(kHome));
-    // **I la regió sencera del model** (0.192.92): the bytes the run gave this home, which is what `free` is read against. A home with
+    // **And the whole region of the model** (0.192.92): the bytes the run gave this home, which is what `free` is read against. A home with
     // no ceiling has no total to tell, and zero is that answer (docs/75, docs/85).
     info.total_bytes = static_cast<uint32_t>(g_home[kHome].size);
     return info;
@@ -336,7 +336,7 @@ class HostSystem : public ISystem, public IQueue, public IConsole {
 
   bool pop(Event& out, int32_t timeout_ms) override {
     if (count_ == 0) wait_for_input(timeout_ms);
-    // **Un wait que s'ha acabat sense res és una mirada a la finestra** (0.190.3): the turn of the kernel is not the only
+    // **A wait that has expired with nothing is a look at the window** (0.190.3): the turn of the kernel is not the only
     // place a host may be looked at, because a page that waits for a person —or a paint that waits for its ink— is inside
     // the kernel and not coming back to it. Without this a window that is waiting for a `Dismiss` stops answering the
     // window manager and the mouse never reaches its glass (found on the window, docs/85).
@@ -353,8 +353,8 @@ class HostSystem : public ISystem, public IQueue, public IConsole {
 
   // IConsole ----------------------------------------------------------------
 
-  // **I el mirall, com al filferro de la placa** (0.196.0): what a second reader gets is what the console gets, i l'emulador també el
-  // té perquè una prova pugui veure el que la ràdio veuria (docs/85).
+  // **And the mirror, as on the board's wire** (0.196.0): what a second reader gets is what the console gets, and the emulator has it too
+  // so that a test can see what the radio would see (docs/85).
   void mirror(pal::IConsole::Mirror sink) override { g_console_mirror = sink; }
 
   size_t write(const void* data, size_t len) override {
@@ -573,14 +573,14 @@ void relieve(void* keep, size_t bytes) {
 
 class HostExtraMemory : public IExtraMemory {
  public:
-  // **Els llibres, i la taula que els és seva** (0.190.0): the emulator's books live in a block of this machine's heap —and not in
-  // one of the two homes it simulates—, so a run that measures the memory of a board is not measuring its own list, i la taula no
-  // s'apunta a si mateixa perquè no passa per cap de les portes (docs/75, docs/85).
+  // **The books, and the table that is theirs** (0.190.0): the emulator's books live in a block of this machine's heap —and not in
+  // one of the two homes it simulates—, so a run that measures the memory of a board is not measuring its own list, and the table does not
+  // point at itself because it does not go through any of the doors (docs/75, docs/85).
   void begin_the_books_once() {
     if (books_ != nullptr) return;
-    // **La taula surt de la memòria que aquesta plataforma simula** i no de la del PC (0.190.0): the eight kilobytes of the books are
-    // part of what the board has, o sigui que `mem` els compta on toca i un run amb `--mem-cap` no veu una placa amb vuit kilobytes
-    // de més (docs/75, docs/85). I no passen per la porta, que és el que fa que els llibres no es comptin a si mateixos.
+    // **The table comes from the memory this platform simulates** and not from the PC's (0.190.0): the eight kilobytes of the books are
+    // part of what the board has, so `mem` counts them where it should and a run with `--mem-cap` does not see a board with eight kilobytes
+    // more (docs/75, docs/85). And they do not go through the door, which is what makes the books not count themselves.
     void* table = take(kExtra, pal::kMemoryBookBytes);
     if (table == nullptr) table = take(kHome, pal::kMemoryBookBytes);
     if (table == nullptr) return;
@@ -592,7 +592,7 @@ class HostExtraMemory : public IExtraMemory {
 
   void open_the_books() override { begin_the_books_once(); }
 
-  // **La casa d'un bloc, per la capçalera que el camí de tornada ja llegeix** (0.192.92): the emulator's two homes are two regions and
+  // **A block's home, by the header the way back already reads** (0.192.92): the emulator's two homes are two regions and
   // every chunk says which one it belongs to, so the map of the memory splits them the same way the board does with its pointers
   // (docs/75, docs/85). A block of a run with no ceilings is in neither of the two and it is not the extra memory.
   bool in_the_extra(const void* block) const override {
@@ -601,18 +601,18 @@ class HostExtraMemory : public IExtraMemory {
     return chunk->home == kExtra;
   }
 
-  // **Les mides han canviat i la taula era d'aquestes** (0.190.0): `set_memory_bytes` gives the two homes back and makes them again with
+  // **The sizes have changed and the table was one of them** (0.190.0): `set_memory_bytes` gives the two homes back and makes them again with
   // the new ceilings, so the books of the old ones are books of nothing —and a table that is still pointed at is a table that is read
   // after it was freed (found by the suite, 18/11: a SIGSEGV on the second case of this file)— (docs/75, docs/85).
   void forget_the_books() { books_ = nullptr; }
 
-  // **Aquest run té la casa gran?** (0.192.94): the extra memory exists when the model of the board gave it a region, o sigui que un
-  // run sense sostres —i tota la suite abans de `set_memory_bytes`— no en té i l'intèrpret va per la porta de sempre (docs/75, docs/85).
+  // **Does this run have the big house?** (0.192.94): the extra memory exists when the model of the board gave it a region, so a
+  // run without ceilings —and the whole suite before `set_memory_bytes`— has none and the interpreter goes through the usual door (docs/75, docs/85).
   bool has_the_extra() const override { return g_home[kExtra].base != nullptr; }
 
   void* allocate(size_t bytes, bool prefer_extra) override { return take_and_book(bytes, prefer_extra, false); }
 
-  // **Només la memòria extra** (0.192.94): no fallback to the board's RAM, que és tot el que aquesta porta vol dir (docs/75).
+  // **Only the extra memory** (0.192.94): no fallback to the board's RAM, which is all this door means (docs/75).
   void* allocate_in_the_extra(size_t bytes) override { return take_and_book(bytes, true, true); }
 
   void* resize(void* block, size_t bytes, bool prefer_extra) override {
@@ -629,14 +629,14 @@ class HostExtraMemory : public IExtraMemory {
   }
 
  private:
-  // **Una petició i la seva fila, d'una manera o de l'altra** (0.192.94): the four doors are two wishes —where a block may live and
+  // **One request and its row, one way or the other** (0.192.94): the four doors are two wishes —where a block may live and
   // whether the other home is allowed— and the books are written here so that no door can forget them (docs/75).
   void* take_and_book(size_t bytes, bool prefer_extra, bool only_extra) {
     void* block = allocate_raw(bytes, prefer_extra, only_extra);
     if (block != nullptr) {
       pal::memory_book_taken(block, bytes);
-      // **I el comptador del heap, aquí perquè a l'amfitrió no hi ha ganxos de l'IDF** (0.200.72): aquest és el punt més baix que té
-      // aquesta banda, o sigui que és el lloc equivalent —i mai els dos alhora, o es comptaria doble— (docs/75, docs/85).
+      // **And the heap counter, here because on the host there are no IDF hooks** (0.200.72): this is the lowest point this
+      // board has, so it is the equivalent place —and never both at once, or it would be counted twice— (docs/75, docs/85).
       pal::note_an_allocation(static_cast<uint32_t>(bytes), pal::extra_memory().in_the_extra(block) ? 1u : 0u);
     }
     return block;
@@ -653,13 +653,13 @@ class HostExtraMemory : public IExtraMemory {
   }
 
  private:
-  // **La taula dels llibres es demana una vegada i no es torna** (0.190.0): it is the list of every block of the run, so it lives as
+  // **The table of the books is asked for once and not given back** (0.190.0): it is the list of every block of the run, so it lives as
   // long as the run does and it is never given back (docs/85).
   void* books_ = nullptr;
 
   void* allocate_raw(size_t bytes, bool prefer_extra, bool only_extra) {
     if (bytes == 0) return nullptr;
-    // **Només la casa gran** (0.192.94): a door that cannot fall back. What it does when the extra memory is full is what any other door
+    // **Only the big house** (0.192.94): a door that cannot fall back. What it does when the extra memory is full is what any other door
     // does when there is no room —the session memories of the apps are given back once and it is asked again— and nothing else (docs/75).
     if (only_extra) {
       if (void* block = take(kExtra, bytes)) return block;
@@ -691,7 +691,7 @@ class HostExtraMemory : public IExtraMemory {
     }
     Chunk* chunk = head_of(block);
     if (chunk->home == kPlain) return plain_resize(block, bytes);
-    // **I créixer sense canviar de casa** (0.192.94): a block of the extra memory that changes size stays there, and one that cannot is a
+    // **And growing without changing house** (0.192.94): a block of the extra memory that changes size stays there, and one that cannot is a
     // refusal that leaves the block as it was (docs/75).
     if (only_extra) {
       if (chunk->home == kExtra) {
@@ -911,11 +911,11 @@ HostExtraMemory g_extra;
 void the_terminal_back() { g_system.restore_terminal(); }
 
 bool init() {
-  // **Una prova comença amb una consola que és una sessió** (0.190.187): the default used to be a serial port —«which cannot hang up, and that
+  // **A test begins with a console that is a session** (0.190.187): the default used to be a serial port —«which cannot hang up, and that
   // is what a test wants»— and that stopped being true the day the cable started its session closed, held the sleep lock and kept the log
   // off the wire: a case that sends keys and then looks for `login:` or for a line of the log in `g_out` was testing a board that is not the
-  // one it models. **El que vol modelar el cable ho diu** (`pal::set_virtual_terminal(false)`, com fan els casos de `logout` de
-  // `test_shell`), i la placa de debò no passa per aquí: el seu `IConsole` no és aquest i el default de la interfície és `false` (docs/30, docs/85).
+  // one it models. **What wants to model the cable says so** (`pal::set_virtual_terminal(false)`, as the `logout` cases of
+  // `test_shell` do), and the real board does not pass through here: its `IConsole` is not this one and the interface's default is `false` (docs/30, docs/85).
   g_virtual_terminal = true;
   if (!g_system.bring_up()) return false;
   static bool hooked = false;
@@ -986,10 +986,10 @@ void set_memory_bytes(uint32_t home_bytes, uint32_t extra_bytes) {
     first->used = 0;
   }
   g_walk_ns = 0;
-  // **La taula dels llibres era d'aquestes cases i ja no hi són** (0.190.0): the homes are made again with the new ceilings, so the
-  // table of the old ones is a table of nothing. **I no es torna a demanar aquí**: es demana quan arriba la primera marca —la primera
-  // funció del sistema que diu qui és—, o sigui que el que un run té lliure abans d'això és el que la placa té, i una prova que posa
-  // sostres i demana blocs sense amo no es troba vuit kilobytes que no ha demanat (docs/75, docs/85).
+  // **The table of the books was of those houses and they are no longer there** (0.190.0): the homes are made again with the new ceilings, so the
+  // table of the old ones is a table of nothing. **And it is not asked for again here**: it is asked for when the first mark arrives —the first
+  // function of the system that says who it is—, so what a run has free before that is what the board has, and a test that sets
+  // ceilings and asks for blocks with no owner does not find eight kilobytes it did not ask for (docs/75, docs/85).
   g_extra.forget_the_books();
 }
 
@@ -1009,7 +1009,7 @@ void set_dispatch_us(uint32_t us) { g_dispatch_us = us; }
 
 void set_wait_slice_ms(uint32_t ms) { g_wait_slice_ms = ms; }
 
-// **El que el host mira mentre el nucli espera una persona** (0.190.3): `main_host` puts the window of the emulator here, and a
+// **What the host looks at while the kernel waits for a person** (0.190.3): `main_host` puts the window of the emulator here, and a
 // run with no window —and every case of the suite— leaves it empty, which is a `pump` that looks at nothing.
 void set_pump(bool (*fn)(void*), void* ctx) {
   g_pump = fn;
@@ -1025,7 +1025,7 @@ void set_random_seed(uint32_t seed) { g_seed_request = seed; }
 
 void set_memory_relief(void (*relief)(void* keep, size_t bytes)) { g_relief = relief; }
 
-// **El PC no té ni canaris ni watchpoints de maquinari** (0.190.101): the emulator's blocks are the C library's and the sanitizers are
+// **The PC has neither canaries nor hardware watchpoints** (0.190.101): the emulator's blocks are the C library's and the sanitizers are
 // what a person runs there; the doors answer that there is nothing to arm, and `heapguard` ho diu en comptes de fingir-ho (docs/85).
 void debug_watch_a_block_of(size_t bytes) { (void)bytes; }
 void debug_watch_off() {}
@@ -1036,10 +1036,10 @@ void set_heap_timing(uint32_t step_ns, uint32_t bytes_per_us) {
   g_step_ns = step_ns;
   g_bytes_per_us = bytes_per_us;
   g_walk_ns = 0;
-  // **La taula dels llibres era d'aquestes cases i ja no hi són** (0.190.0): the homes are made again with the new ceilings, so the
-  // table of the old ones is a table of nothing. **I no es torna a demanar aquí**: es demana quan arriba la primera marca —la primera
-  // funció del sistema que diu qui és—, o sigui que el que un run té lliure abans d'això és el que la placa té, i una prova que posa
-  // sostres i demana blocs sense amo no es troba vuit kilobytes que no ha demanat (docs/75, docs/85).
+  // **The table of the books was of those houses and they are no longer there** (0.190.0): the homes are made again with the new ceilings, so the
+  // table of the old ones is a table of nothing. **And it is not asked for again here**: it is asked for when the first mark arrives —the first
+  // function of the system that says who it is—, so what a run has free before that is what the board has, and a test that sets
+  // ceilings and asks for blocks with no owner does not find eight kilobytes it did not ask for (docs/75, docs/85).
   g_extra.forget_the_books();
 }
 
@@ -1048,7 +1048,7 @@ void delay_us(uint32_t us) {
   std::this_thread::sleep_for(std::chrono::microseconds(us));
 }
 
-// **El PC no té tasques ni panys** (0.190.244): the emulator and the suite run the shell in the turn and in one thread, so a lock is a null
+// **The PC has neither tasks nor locks** (0.190.244): the emulator and the suite run the shell in the turn and in one thread, so a lock is a null
 // pointer that costs nothing and a task is an answer of no (docs/85).
 Lock make_lock() { return nullptr; }
 void take_lock(Lock) {}

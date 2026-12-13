@@ -286,7 +286,7 @@ bool is_dir(const char* path, luabind::FsError& err) {
   return info.type == hal::NodeType::kDir;
 }
 
-// **Quan es va tocar el fitxer per últim cop** (0.199.0): the backend's own hour, and 0 when it does not keep one. The
+// **When the file was touched last** (0.199.0): the backend's own hour, and 0 when it does not keep one. The
 // permission is the reading one (`allowed`), because an hour is something a file tells and not something written.
 int64_t mtime(const char* path, luabind::FsError& err) {
   err = luabind::FsError::kOk;
@@ -339,7 +339,7 @@ bool list(const char* path, luabind::DirVisitor& visitor, luabind::FsError& err)
 // Why a write failed, asked only when it failed: the room on the device is the
 // expensive question (176 ms on this board, because it walks the whole file
 // system), and a write that fits does not need to know it (docs/75).
-// **El que diu un disc que diu que no** (0.190.24): a write that failed with room on the volume is the backend failing and
+// **What a disk that says no is saying** (0.190.24): a write that failed with room on the volume is the backend failing and
 // not the backend not knowing how. It used to answer `E_UNSUPPORTED` —«the file system does not do that»—, which is a lie
 // that sends a person to the wrong place: the card refused the open, and the card's own layer is the one that says why
 // (docs/30, docs/70, docs/95).
@@ -462,20 +462,20 @@ int64_t write_atomic(const char* path, const char* data, size_t len, luabind::Fs
     return -1;
   }
   if (!storage->rename(temp_rel, target_rel)) {
-    // **El renombrat d'aquest disc no reemplaça** (0.190.25, el log del despert per una alarma del 19/11). POSIX's `rename`
+    // **The rename on this disk does not replace** (0.190.25, the log of the wake for an alarm of 19/11). POSIX's `rename`
     // overwrites the destination; FatFs's `f_rename` answers `FR_EXIST` when the name is already taken —it registers a new
-    // object in the folder and the folder says no—, o sigui que **la segona escriptura d'un fitxer que ja hi era fallava
-    // sempre** i la primera anava bé perquè no hi havia destí. It is the card's rule and not this system's, and it is why
+    // object in the folder and the folder says no—, so **the second write of a file that was already there failed
+    // every time** and the first went well because there was no destination. It is the card's rule and not this system's, and it is why
     // the Clock's run file and the 2048's board never saved again after the first time (docs/70, docs/95).
     //
-    // So the target is taken away and the rename tried once more. **El preu és una finestra d'un renombrat** —a current
-    // that goes exactly there loses the old file and leaves the `.tmp` next to it— i el preu de no fer-ho és una escriptura
-    // que no arriba mai. The first attempt is kept for the disks that do replace (the flash of this board, the host of the
+    // So the target is taken away and the rename tried once more. **The price is a window of one rename** —a current
+    // that goes exactly there loses the old file and leaves the `.tmp` next to it— and the price of not doing it is a write
+    // that never arrives. The first attempt is kept for the disks that do replace (the flash of this board, the host of the
     // emulator), so nothing pays the window that does not need it (docs/70).
-    // **I des de la 0.190.154 aquesta branca ja no s'obre amb la targeta**: `SdCard::rename` fa el segon intent a dins quan
-    // FatFs contesta `EEXIST`, que és on es pot fer sense dir-ho dues vegades. El que hi ha aquí queda com a xarxa per a un
-    // disc que es comporti com FatFs i no ho sàpiga resoldre (docs/70).
-    // **I el destí només es toca si hi és**: a rename that fails for another reason —a card that has gone— must not take the
+    // **And since 0.190.154 this branch no longer opens with the card**: `SdCard::rename` makes the second attempt inside when
+    // FatFs answers `EEXIST`, which is where it can be done without saying it twice. What is here stays as a net for a
+    // disk that behaves like FatFs and does not know how to solve it (docs/70).
+    // **And the destination is only touched if it is there**: a rename that fails for another reason —a card that has gone— must not take the
     // good file away on its way to failing again (docs/70).
     hal::Stat there;
     if (vfs::stat(full, there)) {
@@ -543,7 +543,7 @@ bool remove(const char* path, luabind::FsError& err) {
   return true;
 }
 
-// **Què s'emporta una carpeta abans de dir-ho** (1.0.12, `fs.measure`): the walk of `rm -r` without the removal, which is
+// **What a folder takes with it before saying so** (1.0.12, `fs.measure`): the walk of `rm -r` without the removal, which is
 // the kernel's own (`vfs::measure`, the one the page of an app's data uses) and not a second recursion here. A folder that
 // is not there is zeros and not a failure, because a page that asks what is inside a folder nobody wrote is asking a fair
 // question (docs/30, docs/70).
@@ -578,7 +578,7 @@ bool measure_tree(const char* path, uint32_t& files, uint32_t& folders, uint64_t
   return true;
 }
 
-// **Una carpeta i tot el que té a dins, enlaire** (1.0.12, `fs.remove_all`): the same walk of `vfs::drop_tree` the prompt's
+// **A folder and everything inside it, gone** (1.0.12, `fs.remove_all`): the same walk of `vfs::drop_tree` the prompt's
 // `rm -r` and the uninstall use, so a folder goes the same way whichever door asked for it. **A file is not this call**:
 // `fs.remove` takes it, and a call that answered "deleted" for a folder it did not touch would be a page that lies
 // (docs/30, docs/70).
@@ -595,7 +595,7 @@ bool remove_tree(const char* path, uint32_t& files, uint32_t& folders, uint64_t&
   }
   if (!allowed(full, true, err)) return false;
 
-  // **Un muntatge no és una carpeta** (1.0.12): `/sd`, `/littlefs`, `/cfg` and `/apps` are rows of the table of mounts and
+  // **A mount is not a folder** (1.0.12): `/sd`, `/littlefs`, `/cfg` and `/apps` are rows of the table of mounts and
   // the root of a storage, so a walk that took one would take the whole card —or the flash of the system— under the name
   // of a folder, and the prompt's `rm -r` has never taken one either. What empties a volume is `fs.format`, which says so
   // and refuses a folder (docs/70).
@@ -1105,10 +1105,10 @@ bool app_make_way(const char* path) {
   return true;
 }
 
-// **`fs.thumbnail`: la cara d'una foto, i la fa el sistema** (0.192.38): l'app ha de poder **llegir** el fitxer —la mateixa
-// pregunta que `fs.read_at`— i el cau que s'escriu al seu costat és del sistema i no de l'app, o sigui que no demana el permís
-// d'escriptura de l'app: és el mateix repartiment que el cau d'un llibre, que l'escriu `book::thumbnail` perquè una app no
-// escriu al costat del llibre (docs/46 C6 i C11, docs/70).
+// **`fs.thumbnail`: the thumbnail of a photo, and the system makes it** (0.192.38): the app must be able to **read** the file —the same
+// question as `fs.read_at`— and the cache written next to it is the system's and not the app's, so it does not ask for the
+// app's write permission: it is the same split as the cache of a book, which `book::thumbnail` writes because an app does not
+// writes next to the book (docs/46 C6 and C11, docs/70).
 bool thumbnail(const char* path, int32_t max, char* out, size_t cap, const char*& why) {
   why = nullptr;
   char full[128];
@@ -1124,9 +1124,9 @@ bool thumbnail(const char* path, int32_t max, char* out, size_t cap, const char*
   return kernel::thumb::of_the_picture(full, max, out, cap, why);
 }
 
-// **`fs.pack`: la foto feta el format del vidre, on l'app digui** (1.0.10): l'app ha de poder **llegir** la foto —la mateixa pregunta que
-// `fs.read_at`— i **escriure** a on la vol, que és la regla de `fs.write`: el seu terreny i prou. El que fa la feina és el nucli
-// (`thumb::pack_the_picture`), perquè descodificar, escalar i empaquetar quatre bits no és cosa d'un fitxer de Lua (docs/40, docs/70).
+// **`fs.pack`: the photo turned into the glass format, where the app says** (1.0.10): the app must be able to **read** the photo —the same question as
+// `fs.read_at`— and **write** where it wants, which is the rule of `fs.write`: its own ground and that is it. What does the work is the kernel
+// (`thumb::pack_the_picture`), because decoding, scaling and packing four bits is not the business of a Lua file (docs/40, docs/70).
 bool pack(const char* path, const char* to, int32_t side, float gamma, const char*& why) {
   why = nullptr;
   char full[128];

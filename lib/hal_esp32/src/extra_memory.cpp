@@ -4,11 +4,11 @@
 
 #include <string.h>
 
-// **El banc de commutació només hi és als xips que en tenen** (0.190.173): `esp_himem_*` is compiled by
+// **The switching bank is only there on the chips that have one** (0.190.173): `esp_himem_*` is compiled by
 // the PSRAM component when `CONFIG_SPIRAM_BANKSWITCH_ENABLE` is on, and the S3, the ATOM and the DevKit
 // would ask the linker for symbols that this build does not have (docs/50).
 #include <sdkconfig.h>
-// **La mida del xip es pregunta a la PSRAM i no al heap** (0.190.173): `heap_caps_get_total_size(MALLOC_CAP_SPIRAM)`
+// **The size of the chip is asked to the PSRAM and not to the heap** (0.190.173): `heap_caps_get_total_size(MALLOC_CAP_SPIRAM)`
 // answers what the CPU can address —four megabytes— and the chip has eight. It is the number the datasheet, `mem` and
 // docs/75 have always printed (docs/50).
 #include <esp_psram.h>
@@ -41,13 +41,13 @@ uint32_t esp32_chip_psram_bytes() {
 ExtraMemory esp32_extra_memory() {
   ExtraMemory out;
 #ifdef LUNOK_HAS_HIMEM
-  // **Els primers blocs de l'himem són els de la finestra i no es compten** (0.190.173, mesurat a la placa el 21/11):
-  // `esp_himem_get_phys_size()` diu **4 352 KB** —els 4 MB de dalt i les vuit pàgines de 32 KB que el banc necessita per
-  // mapejar-hi— i el heap diu que en té **4 096**. Sumats fan 8 448 i el xip en té 8 192: les 256 KB de la finestra es
+  // **The first blocks of the himem are the ones of the window and are not counted** (0.190.173, measured on the board on 21/11):
+  // `esp_himem_get_phys_size()` says **4 352 KB** —the 4 MB of above and the eight pages of 32 KB that the bank needs to
+  // map there— and the heap says it has **4 096**. Added up they make 8 448 and the chip has 8 192: the 256 KB of the window are
   // compten dos cops. La IDF calcula `paddr_start = 4 MB − finestra` i descompta la finestra del heap a `esp_psram.c`,
-  // però la dada del heap diu que en aquest build no s'hi ha descomptat, i **una escriptura al primer bloc de l'himem
-  // cauria dins del que el heap creu seu**. O sigui que el que aquest sistema en dona i en fa servir és el que queda
-  // després de la finestra, que és exactament els quatre megabytes de dalt de tot (docs/50, docs/75).
+  // but the datum of the heap says that in this build it has not been discounted, and **a write to the first block of the himem
+  // would fall inside what the heap believes is its own**. So what this system gives out and uses is what is left
+  // after the window, which is exactly the four megabytes at the very top (docs/50, docs/75).
   const uint32_t window = static_cast<uint32_t>(esp_himem_reserved_area_size());
   const uint32_t phys = static_cast<uint32_t>(esp_himem_get_phys_size());
   const uint32_t free_bytes = static_cast<uint32_t>(esp_himem_get_free_size());
@@ -61,7 +61,7 @@ ExtraMemory esp32_extra_memory() {
 #ifdef LUNOK_HAS_HIMEM
 namespace {
 
-// **Una regió del banc, una sola vegada** (0.190.174): the chip has one window of `SPIRAM_BANKSWITCH_RESERVE` pages and this
+// **A region of the bank, a single time** (0.190.174): the chip has one window of `SPIRAM_BANKSWITCH_RESERVE` pages and this
 // class is the whole of it. The region is asked for a size, the first `esp_himem_reserved_area_size()` bytes of the handle
 // are never touched —they are the blocks the heap of this build still believes are its own— and every access maps the one
 // 32 KB block it lands in and unmaps the one before, because two blocks cannot be mapped at the same time (docs/50, docs/75).
@@ -180,9 +180,9 @@ void esp32_close_banked_memory(IBankedMemory* block) { (void)block; }
 bool esp32_extra_memory_round_trip(uint32_t bytes) {
 #ifdef LUNOK_HAS_HIMEM
   if (bytes == 0 || bytes % kExtraMemoryBlockBytes != 0) return false;
-  // **La prova comença després de la finestra** (0.190.173): `esp_himem_alloc` numera els blocs des del principi de
-  // l'himem, i els primers són els de la finestra, que el heap d'aquest build encara compta com a seus. Demanar-los de
-  // més i no mapejar-los mai és el preu de no escriure a casa d'un altre; es tornen amb la resta del handle.
+  // **The test starts after the window** (0.190.173): `esp_himem_alloc` numbers the blocks from the beginning of the
+  // himem, and the first ones are the ones of the window, which the heap of this build still counts as its own. Asking for them from
+  // the start and never mapping them is the price of not writing in somebody else's house; they are given back with the rest of the handle.
   const uint32_t skip = static_cast<uint32_t>(esp_himem_reserved_area_size());
   if (skip + bytes > esp_himem_get_free_size()) return false;
 
@@ -211,7 +211,7 @@ bool esp32_extra_memory_round_trip(uint32_t bytes) {
       }
     }
     esp_himem_unmap(window, mapped, kExtraMemoryBlockBytes);
-    // **El gos del nucli no borda mentre es prova**: a block is microseconds of PSRAM and a run of them
+    // **The watchdog of the kernel does not bark while it is tried**: a block is microseconds of PSRAM and a run of them
     // is seconds, so the task gives the rest of the system a turn between two blocks (docs/75).
     vTaskDelay(1);
   }

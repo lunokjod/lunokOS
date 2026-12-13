@@ -60,7 +60,7 @@ void test_a_picture_of_paper_goes_round_and_comes_back_whole(void) {
   TEST_ASSERT_EQUAL_MEMORY(picture, back, len);
 }
 
-// **El sostre és una promesa**: a blob of random bytes does not compress, and a caller that made room for
+// **The ceiling is a promise**: a blob of random bytes does not compress, and a caller that made room for
 // `packed_capacity` gets a stream that still unpacks to the original —the format never grows past its ceiling— (docs/75).
 void test_the_ceiling_of_the_packing_is_what_the_caller_budgets(void) {
   uint8_t noise[200];
@@ -79,7 +79,7 @@ void test_the_ceiling_of_the_packing_is_what_the_caller_budgets(void) {
   TEST_ASSERT_EQUAL_UINT32(sizeof(noise), rle::unpack(packed, got, back, sizeof(back)));
   TEST_ASSERT_EQUAL_MEMORY(noise, back, sizeof(noise));
 
-  // **I un buffer de menys no és mitja feina**: the packing refuses before writing anything, and the unpacking refuses a
+  // **And a smaller buffer is not half the job**: the packing refuses before writing anything, and the unpacking refuses a
   // stream that does not fit instead of cutting a picture in half (docs/75).
   TEST_ASSERT_EQUAL_UINT32(0, rle::pack(noise, sizeof(noise), packed, capacity - 1));
   TEST_ASSERT_EQUAL_UINT32(0, rle::unpack(packed, got, back, sizeof(back) - 1));
@@ -98,7 +98,7 @@ void test_a_blob_that_is_not_a_stream_of_runs_is_refused(void) {
   const uint8_t cut[7] = {'R', 'L', 'E', 0x10, 0x00, 0x00, 0x00};
   TEST_ASSERT_EQUAL_UINT32(16, rle::unpacked_size(cut, sizeof(cut)));
   TEST_ASSERT_EQUAL_UINT32(0, rle::unpack(cut, sizeof(cut), out, sizeof(out)));
-  // **I un stream que diu que descomprimeix més del que pot**: the header promises sixteen and the run says two hundred.
+  // **And a stream that says it unpacks more than it can**: the header promises sixteen and the run says two hundred.
   const uint8_t liar[9] = {'R', 'L', 'E', 0x10, 0x00, 0x00, 0x00, 0x80, 0xFF};
   TEST_ASSERT_EQUAL_UINT32(0, rle::unpack(liar, sizeof(liar), out, sizeof(out)));
 }

@@ -8,19 +8,19 @@
 -- a call that only this app needs: the 5 x 7 shapes travel in this file, as the seven rows of dots of every character. A dot
 -- is a filled square —`ui.rect`— and that is the whole drawing this app does (docs/30).
 --
--- **THE CELL IS MEASURED FROM THE SHORT EDGE** (the owner, 20/10: *«Fes els quadrats mes grans! vull que el text ocupi quasi
--- tota l'alçada de la pantalla»*): the seven rows of a letter are almost the whole SHORT edge, so the cell —one square dot—
+-- **THE CELL IS MEASURED FROM THE SHORT EDGE** (the owner, 20/10: *«Make the squares bigger! I want the text to take up almost
+-- all the height of the screen»*): the seven rows of a letter are almost the whole SHORT edge, so the cell —one square dot—
 -- is taken from it every time the room changes, and the long edge is only cut into columns to know how many dots of the
 -- marquee fit.
 --
--- **ONLY THE LIT DOTS ARE PAINTED** (the owner, 18/10: *«recorda que només has d'il·luminar les zones amb lletra, la resta
--- blanc»*). A dot is ink on paper: the field of grey discs of the first version made every step come out of the sixteen-grey
+-- **ONLY THE LIT DOTS ARE PAINTED** (the owner, 18/10: *«remember that you only have to light the zones with letters, the rest
+-- white»*). A dot is ink on paper: the field of grey discs of the first version made every step come out of the sixteen-grey
 -- table —a rectangle with grey 13 in it cannot be sent with a four-level mode— and the panel paid 450 ms of dithered
 -- waveform for a name that is black on white. **The pass of a step is `du`**, two flat tones and 120 ms, which is the
 -- cheapest thing this glass draws and what the black of the dots and the white of the paper are made of (docs/50).
 --
--- **EL TEXT VA GIRAT I LA PANTALLA NO** (the owner, 14/10: *«ha de ser en horitzontal, no cal girar la pantalla, simplement
--- es gira el text»*): the marquee walks the LONG edge and the letters grow across the SHORT one, so the sign comes out as a
+-- **THE TEXT GOES TURNED AND THE SCREEN DOES NOT** (the owner, 14/10: *«it has to be horizontal, there is no need to turn the screen, simply
+-- the text is turned»*): the marquee walks the LONG edge and the letters grow across the SHORT one, so the sign comes out as a
 -- banner and the panel is never asked to turn —a turn of the panel is a pass of the panel, and a pass is a blink—. With the
 -- glass upright the columns of the marquee run down it and the rows of a letter run across it, and the sign is read with
 -- the board turned a quarter to the left.
@@ -148,15 +148,15 @@ local kLayout = 'v1'          -- bumped when a control is renamed or the page ch
 local state = nil
 local shape = { focus = nil }
 local playing = false         -- the badge is on the glass and the page of settings is not
--- **El toc que prem `Play` també arriba a la pàgina com a gest** (0.192.34, l'amo: *«Al donar a play, l'animació s'acaba amb 2 o 3
--- passos… perquè no mostra el text sencer?»*). El sistema entrega un contacte quiet al control que hi ha sota (així el botó es prem)
--- **i a més el compta per al doble i el triple toc**, o sigui que uns tres-cents cinquanta mil·lisegons després l'emet a la cua com a
--- `tap` —i el rètol s'atura amb qualsevol toc, de manera que el mateix dit que l'engega l'atura abans que el nom hagi caminat—. Un
--- rètol acabat d'engegar no s'atura amb un toc: el que el va engegar ja és a la cua i no és de la pàgina (docs/30, docs/45).
+-- **The tap that presses `Play` also arrives at the page as a gesture** (0.192.34, the owner: *«When I press play, the animation ends in 2 or 3
+-- steps… why does it not show the whole text?»*). The system delivers a still contact to the control underneath (that is how the button is pressed)
+-- **and on top of that it counts it for the double and the triple tap**, so some three hundred and fifty milliseconds later it puts it in the queue as a
+-- `tap` —and the marquee stops with any tap, so the same finger that starts it stops it before the name has walked—. A
+-- marquee just started does not stop with a tap: the one that started it is already in the queue and is not the page's (docs/30, docs/45).
 local started_ms = 0
--- **Un toc i prou**: the tap of `Play` is put in the queue of the page when the window of the multi-tap closes (`kMultiTapMs`, three
--- hundred and fifty milliseconds), i el rètol el llegeix quan l'ha acabat de pintar —a la placa això és un segon i mig de pintades,
--- o sigui que una finestra de temps no arriba: el que es compta és **el toc i no el rellotge** (trobat a l'emulador, 26/11).
+-- **One tap and that is it**: the tap of `Play` is put in the queue of the page when the window of the multi-tap closes (`kMultiTapMs`, three
+-- hundred and fifty milliseconds), and the marquee reads it when it has finished painting it —on the board that is a second and a half of paints,
+-- so a window of time does not arrive: what is counted is **the tap and not the clock** (found on the emulator, 26/11).
 -- `kSwallowMs` is only the ceiling of a tap that never came —two quick presses are a `double` and not a `tap`— so a page left
 -- waiting does not eat the first real tap of the person (docs/30, docs/45, docs/95).
 local swallow = 0
@@ -431,9 +431,9 @@ local function put_the_ring()
 end
 
 local start_badge
--- **El desig d'un control es fa al torn següent** (docs/30, docs/45): un botó que s'ha deixat anar es torna a pintar ell mateix
--- DESPRÉS del seu ganxo, i una pàgina que canvia el vidre dins del mateix gest es queda amb la paraula del botó vell
--- estampada on ja no és —el mateix `wanted` que fa servir el Clock—. La icona de `Play` diu «vols jugar» i el bucle ho fa.
+-- **The wish of a control is done on the next turn** (docs/30, docs/45): a button that has been let go paints itself again
+-- AFTER its hook, and a page that changes the glass inside the same gesture is left with the word of the old button
+-- stamped where it no longer is —the same `wanted` that the Clock uses—. The `Play` icon says «do you want to play» and the loop does it.
 local want_play = false
 
 -- **The controls are made once and moved** (docs/30, docs/50): the keyboard coming up makes the view shorter and the app is
@@ -464,7 +464,7 @@ local function build_page()
       if i < 1 then i = 1 end
       if i > #Speeds then i = #Speeds end
       pace = i
-      -- **El lliscador i la ratlla diuen el mateix**: the control shows a position and the line says what the position is
+      -- **The slider and the line say the same**: the control shows a position and the line says what the position is
       -- worth, and a line that is not told is a line that lies (docs/30).
       if pace_label ~= nil then pace_label.text = pace_line() end
       save()
@@ -487,8 +487,8 @@ local function build_page()
     play.on_click = function() want_play = true end
   end
 
-  -- **Les dues ratlles de l'ajuda són del flux i no es pinten a mà** (the owner, 24/10: *«En mode apaisat es queda tallat
-  -- l'UI, el text d'abaix es veu tallat per la pantalla»*): a label reserves the height of its line, so the last line of the
+  -- **The two lines of help are of the flow and are not painted by hand** (the owner, 24/10: *«In landscape mode the
+  -- UI stays cut, the text at the bottom is seen cut by the screen»*): a label reserves the height of its line, so the last line of the
   -- page ends where the glass ends, turned or not (docs/30, docs/45).
   hint_a = ui.label(W - 2 * Margin, ui.line_height(kSmall))
   if hint_a ~= nil then
@@ -550,7 +550,7 @@ local function place_page()
         one:place(Margin, y)
         y = y + line_h
       else
-        -- **A control fora del vidre és un control que no hi és**: a line of help that does not fit goes away instead of
+        -- **A control outside the glass is a control that is not there**: a line of help that does not fit goes away instead of
         -- being placed under the edge (docs/30, docs/45).
         one:place(0, H + 200)
       end
@@ -563,10 +563,10 @@ end
 -- ------------------------------------------------------------------ the badge on the glass
 
 -- **The badge takes the whole glass** (the original's T206): the bar of the system goes and the view is the page from row
--- zero, which is what makes this a panel and not a frame with chrome above it. **Qui mana és el sistema i pot dir que no**:
+-- zero, which is what makes this a panel and not a frame with chrome above it. **The one that commands is the system and it can say no**:
 -- a full screen that is refused is only the badge with the bar still there, and nothing else changes (docs/30).
--- **I s'assigna i no es declara**: el `Play` d'aquesta pàgina és una closure feta abans, i un `local function` aquí seria un
--- segon local que l'ombreja —el botó cridava un `nil`, trobat a l'emulador tot just estrenar l'app—.
+-- **And it is assigned and not declared**: the `Play` of this page is a closure made before, and a `local function` here would be a
+-- second local that shadows it —the button was calling a `nil`, found on the emulator just as the app was released—.
 start_badge = function()
   if name == '' then name = Default end
 
@@ -574,7 +574,7 @@ start_badge = function()
 
   letters = build_name()
   nameDots = #letters
-  -- **El nom ja hi és quan el badge arrenca**: the marquee starts with the first letters on the glass instead of walking in
+  -- **The name is already there when the badge starts**: the marquee starts with the first letters on the glass instead of walking in
   -- from an empty screen —six seconds of white after pressing `Play` is a badge nobody has pressed— and the passes after
   -- the first one still come in from the edge, which is the shop sign of the original (docs/45).
   scroll = math.max(0, gridCols - 2)
@@ -584,7 +584,7 @@ start_badge = function()
   shape.focus = 'play'
   save_state()
 
-  -- **L'arbre marxa i no només s'amaga**: a control is drawn on top of the app's own paint, so a page of settings that is
+  -- **The tree goes away and is not only hidden**: a control is drawn on top of the app's own paint, so a page of settings that is
   -- still there would cover the badge with a text box and a button (docs/30, docs/45).
   drop_page()
 
@@ -602,8 +602,8 @@ local function stop_badge()
   playing = false
   save_state()
 
-  -- **I la pantalla es torna pel seu nom**: allò que es va demanar es deixa, encara que el sistema ja ho hagi desfet tot sol
-  -- (una app que peta, o les tres tocades del centre). Demanar dues vegades el mateix no és cap error; deixar-ho demanat, sí.
+  -- **And the screen is given back by its name**: what was asked for is left, even if the system has already undone it all by itself
+  -- (an app that breaks, or the three taps of the centre). Asking for the same thing twice is not an error; leaving it asked for, yes.
   ui.full_screen(false)
   measure(ui.caps().width, ui.caps().height)
 
@@ -626,7 +626,7 @@ if was ~= nil then
 end
 
 if playing then
-  -- **El badge torna on era**: the state says the marquee was walking, so it walks again —the letters and the ink of the
+  -- **The badge comes back where it was**: the state says the marquee was walking, so it walks again —the letters and the ink of the
   -- first step, and no page of settings under it— (docs/30, docs/45).
   start_badge()
 else
@@ -641,7 +641,7 @@ function on_save() save(); save_state() end
 function on_close()
   save()
   save_state()
-  -- **I el vidre sencer es torna al comiat**: an app that ends with the bar taken away leaves a board nobody can use, and
+  -- **And the whole glass is given back at goodbye**: an app that ends with the bar taken away leaves a board nobody can use, and
   -- the system undoes it too —this is the same wish said by the app that asked— (docs/30).
   if playing then ui.full_screen(false) end
 end
@@ -651,8 +651,8 @@ end
 local next_step = 0
 
 while true do
-  -- **El que el botó ha demanat es fa aquí i no al seu ganxo** (docs/30, docs/45), i **abans de preguntar la mida**: demanar
-  -- la pantalla sencera canvia la vista, i una mida llegida abans es creu un canvi de mida que no ha passat i la desfà.
+  -- **What the button has asked for is done here and not in its hook** (docs/30, docs/45), and **before asking the size**: to ask
+  -- for the whole screen changes the view, and a size read before believes a size change that has not happened and undoes it.
   if want_play then
     want_play = false
     start_badge()
@@ -687,9 +687,9 @@ while true do
     end
   end
 
-  -- **Els gestos es prenen tots i la cua es buida**: a gesture nobody takes is a queue that grows (docs/30). Un toc atura el
-  -- rètol; el de la pàgina el llegeixen els controls, que són del sistema i guanyen els píxels que són seus. **I el toc que acaba
-  -- d'engegar el rètol no l'atura**: arriba a la cua quan es tanca la finestra del doble toc, i és el mateix dit que ha premut
+  -- **The gestures are all taken and the queue is emptied**: a gesture nobody takes is a queue that grows (docs/30). A tap stops the
+  -- marquee; the one of the page is read by the controls, which are the system's and win the pixels that are theirs. **And the tap that has just
+  -- started the marquee does not stop it**: it arrives in the queue when the double-tap window closes, and it is the same finger that has pressed
   -- `Play` (docs/30, docs/45).
   local gesture = touch.gesture()
   while gesture do

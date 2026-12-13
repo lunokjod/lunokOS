@@ -1,4 +1,4 @@
-// **El glif, la quadrícula i el model** (docs/30, docs/90): the three pieces of a handwriting keyboard that learns the hand it
+// **The glyph, the grid and the model** (docs/30, docs/90): the three pieces of a handwriting keyboard that learns the hand it
 // is given, with no allocation and no floating point —the whole thing has to run in a turn of this loop, and a division per
 // point is already the most expensive thing here—.
 #include "ink/ink.h"
@@ -26,7 +26,7 @@ void Glyph::clear() {
 
 bool Glyph::add(int16_t x, int16_t y) {
   if (!drawing) {
-    // **El primer punt d'un traç l'obre**: a stroke that begins where there is no room for its first point is a stroke that
+    // **The first point of a stroke opens it**: a stroke that begins where there is no room for its first point is a stroke that
     // does not exist, and the glyph is what it was.
     if (strokes >= kMaxStrokes || count >= kMaxPoints) return false;
     start[strokes] = count;
@@ -46,7 +46,7 @@ bool Glyph::lift() {
   return true;
 }
 
-// ------------------------------------------------------------------ la quadrícula
+// ------------------------------------------------------------------ the grid
 
 uint8_t Grid::inked() const {
   uint8_t n = 0;
@@ -87,9 +87,9 @@ void walk(int32_t ax, int32_t ay, int32_t bx, int32_t by, uint8_t* cell, int32_t
 
 namespace {
 
-// **El lloc dins del camp, en vuitens** (0.195.0): eighths and not quarters, perquè és el pas que separa una `-` del mig d'una `_`
-// del peu (tres vuitens, mesurats) i alhora un pèl de traç no mou el número més d'un; el pes de la distància és el que decideix quant
-// compta, i qui dibuixa el mateix traç una mica més amunt té el seu exemple a prop (docs/30, docs/90).
+// **The place inside the field, in eighths** (0.195.0): eighths and not quarters, because it is the step that separates a `-` in the middle from a `_`
+// at the bottom (three eighths, measured) and at the same time a hair of stroke does not move the number more than one; the weight of the distance is what decides how much
+// it counts, and whoever draws the same stroke a little higher has their example close by (docs/30, docs/90).
 uint8_t eighth_of(int32_t at, int32_t field) {
   if (field <= 0) return kWhereUnknown;
   int32_t eighth = (at * 8) / field;
@@ -98,20 +98,20 @@ uint8_t eighth_of(int32_t at, int32_t field) {
   return static_cast<uint8_t>(eighth);
 }
 
-// **El terç del requadre on cau una cel·la de la quadrícula**: the seven cells cut in three —0..2, 3..5, 6— i el sis va al terç de
-// la dreta, que és el que fa que una `l` comenci a dalt i no a la meitat (docs/30, docs/90).
-// **Quant gira el camí** (1.1.78, l'amo: *«el numero de traços, la direcció el tempo i els girs… ajudarien a cribar abans de
-// provar»*): every segment of the path is compared with the one before it and the turn is added **without its sign** —una `o` feta
-// cap a la dreta i la mateixa feta cap a l'esquerra són la mateixa lletra—, so a stroke that closes a lap adds up to eight octants
+// **The third of the box where a grid cell falls**: the seven cells cut in three —0..2, 3..5, 6— and the six goes to the third on
+// the right, which is what makes an `l` start at the top and not in the middle (docs/30, docs/90).
+// **How much the path turns** (1.1.78, the owner: *«the number of strokes, the direction the tempo and the turns… would help to sift before
+// provar»*): every segment of the path is compared with the one before it and the turn is added **without its sign** —an `o` made
+// to the right and the same one made to the left are the same letter—, so a stroke that closes a lap adds up to eight octants
 // and one that goes and comes back adds nothing (docs/30, docs/90).
-// **Els passos curts no compten**: a finger of twenty frames a second draws a segment of four pixels and the tremor of a hand is
-// smaller than that, o sigui que el que es mira és el vector entre punts separats per `kStep` píxels i no cada mostra.
+// **Short steps do not count**: a finger of twenty frames a second draws a segment of four pixels and the tremor of a hand is
+// smaller than that, so what is looked at is the vector between points separated by `kStep` pixels and not every sample.
 const int32_t kStep = 6;
 
-// **Quant gira un vector respecte d'un altre, en centèsimes d'octant** (1.1.78): zero is straight on and four hundred is half a
-// lap. No angle is measured —only the signs of the two products and one division— i la tangent es corregeix amb el polinomi
-// d'arctangent de sempre, que dona el mig grau: sense eixa correcció un cercle de setze punts suma quaranta-u per pas en lloc de
-// cinquanta i el dibuix que tanca la volta no ho diu (docs/30, docs/90).
+// **How much a vector turns with respect to another, in hundredths of an octant** (1.1.78): zero is straight on and four hundred is half a
+// lap. No angle is measured —only the signs of the two products and one division— and the tangent is corrected with the polynomial
+// of the usual arctangent, which gives half a degree: without that correction a circle of sixteen points adds forty-one per step instead of
+// fifty and the drawing that closes the lap does not say it (docs/30, docs/90).
 int32_t an_angle(int32_t across, int32_t along) {
   if (along == 0) return 200;
   int32_t f = 0;
@@ -122,7 +122,7 @@ int32_t an_angle(int32_t across, int32_t along) {
     f = (along * 1000) / across;
     base = 200;
   }
-  // **El mig grau del polinomi** (atan(x)/(pi/4) ≈ x + x(1-x)(0.3116 + 0.0844x)), en mil·lèsimes i amb enters: 346 is the mean of
+  // **The half degree of the polynomial** (atan(x)/(pi/4) ≈ x + x(1-x)(0.3116 + 0.0844x)), in thousandths and with integers: 346 is the mean of
   // the two constants and it is enough for a count of octants (docs/30).
   const int32_t bent = (f * (1000 - f) * 346) / 1000000;
   const int32_t angle = (f + bent) / 10;  // thousandths of the tangent to hundredths of an octant
@@ -146,7 +146,7 @@ uint8_t the_winding_of(const Glyph& g) {
     bool have = false;
     uint16_t at = from;
     while (at + 1 < to) {
-      // **El vector següent, i prou llarg per a dir una direcció**: a step shorter than `kStep` is a finger that has not moved.
+      // **The next vector, and long enough to say a direction**: a step shorter than `kStep` is a finger that has not moved.
       int32_t vx = 0;
       int32_t vy = 0;
       uint16_t next = at;
@@ -165,8 +165,8 @@ uint8_t the_winding_of(const Glyph& g) {
         continue;
       }
       // **El gir incremental i el seu signe** (1.1.78): the turn between two steps of the path is added as it comes —a circle of
-      // forty-eight points turns seven degrees and a half per step, o sigui que sumar-lo sencer és el que fa que la volta isca
-      // sencera— i el que va i torna, com la tremolor d'una mà, es resta tot sol (docs/30, docs/90).
+      // forty-eight points turns seven degrees and a half per step, so adding it whole is what makes the lap come out
+      // whole— and what goes and comes back, like the tremor of a hand, subtracts itself (docs/30, docs/90).
       const int32_t cross = ux * vy - uy * vx;
       const int32_t dot = ux * vx + uy * vy;
       const int32_t turn = a_turn_of(cross, dot);
@@ -208,8 +208,8 @@ bool raster(const Glyph& g, const Field& where, Grid& out) {
   }
   const int32_t width = static_cast<int32_t>(x1) - x0 + 1;
   const int32_t height = static_cast<int32_t>(y1) - y0 + 1;
-  // **Un toc és un punt i no una negativa** (0.195.0): every point in the same place is a finger that pressed, i un `.` és això
-  // mateix; abans es refusava i el punt no es podia escriure. El que el separa d'una ratlla és la `size`, i per això aquesta porta
+  // **A tap is a dot and not a refusal** (0.195.0): every point in the same place is a finger that pressed, and a `.` is that
+  // very thing; before it was refused and the dot could not be written. What separates it from a line is the `size`, and that is why this one carries
   // vol el camp (docs/30, docs/90).
   const int32_t longest = (width > height) ? width : height;
   const int32_t centre_x2 = static_cast<int32_t>(x0) + x1;
@@ -220,8 +220,8 @@ bool raster(const Glyph& g, const Field& where, Grid& out) {
     const uint16_t to = (s + 1 < g.strokes) ? g.start[s + 1] : g.count;
     if (from >= to) continue;
     int32_t last = -1;
-    // **I d'on a on va el traç** (1.1.47): the cell of its first point and the one of its last, in the order the finger made them,
-    // que és el que la tinta no diu i el que separa una `n` d'una `u` (docs/30, docs/90).
+    // **And from where to where the stroke goes** (1.1.47): the cell of its first point and the one of its last, in the order the finger made them,
+    // which is what the ink does not say and what separates an `n` from a `u` (docs/30, docs/90).
     const int32_t from_cx = clamped(on_the_grid(g.point[from].x, centre_x2, longest) / 8, 0, kSide - 1);
     const int32_t from_cy = clamped(on_the_grid(g.point[from].y, centre_y2, longest) / 8, 0, kSide - 1);
     const int32_t to_cx = clamped(on_the_grid(g.point[to - 1].x, centre_x2, longest) / 8, 0, kSide - 1);
@@ -229,7 +229,7 @@ bool raster(const Glyph& g, const Field& where, Grid& out) {
     out.way.from[s] = third_of(from_cx, from_cy);
     out.way.to[s] = third_of(to_cx, to_cy);
     if (to - from == 1) {
-      // **Un traç d'un sol punt és el punt d'una `i`**: it still inks its cell, and it is what tells `i` from `l`.
+      // **A stroke of a single point is the dot of an `i`**: it still inks its cell, and it is what tells `i` from `l`.
       const int32_t idx = from_cy * kSide + from_cx;
       if (out.cell[idx] < kTwice) ++out.cell[idx];
       continue;
@@ -242,24 +242,24 @@ bool raster(const Glyph& g, const Field& where, Grid& out) {
   }
   out.strokes = g.strokes;
   out.winding = the_winding_of(g);
-  // **La proporció del requadre, en vuitens**: 8 is square or wider, 1 is a hair. Un `-` i un `|` són la mateixa tinta i no són
+  // **The proportion of the box, in eighths**: 8 is square or wider, 1 is a hair. A `-` and a `|` are the same ink and are not
   // la mateixa lletra.
   int32_t aspect = (width * 8 + longest / 2) / longest;
   if (aspect < 1) aspect = 1;
   if (aspect > 8) aspect = 8;
   out.aspect = static_cast<uint8_t>(aspect);
   // **On i quant, si el camp es diu**: the centre of the ink in quarters of the field, and the longest side of the ink over the
-  // longest side of the field. A `-` in the middle and a `_` at the bottom differ here and nowhere else, i un `.` és `size` zero
-  // mentre una ratlla que travessa el paper és tres (docs/30, docs/90).
+  // longest side of the field. A `-` in the middle and a `_` at the bottom differ here and nowhere else, and a `.` is `size` zero
+  // while a line that crosses the paper is three (docs/30, docs/90).
   if (where.known()) {
-    // **El centre de la tinta, en coordenades del camp**: the points come in the coordinates of the page and the field is a box
-    // inside it, o sigui que primer es treu l'origen i després es mira on cau (docs/30, docs/90).
+    // **The centre of the ink, in the field's coordinates**: the points come in the coordinates of the page and the field is a box
+    // inside it, so first the origin is removed and then where it falls is looked at (docs/30, docs/90).
     const int32_t centre_x = (static_cast<int32_t>(x0) + x1) / 2 - where.x;
     const int32_t centre_y = (static_cast<int32_t>(y0) + y1) / 2 - where.y;
-    // **La mida es mesura en vuitens de l'ALÇADA del camp i no del seu costat més llarg** (12/12, i és el que fa que el model servisca
-    // de debò): the band has two zones of different shape —the letters panel is three hundred and thirty wide and the numbers one two
-    // hundred—, o sigui que la mateixa ratlla dibuixada igual en tenia dues `size` distintes, i el paper del trainer encara una altra.
-    // L'alçada és la mateixa a tot arreu (la de la superfície de la banda), i és la línia d'escriptura que aquests números miren
+    // **The size is measured in eighths of the HEIGHT of the field and not of its longest side** (12/12, and it is what makes the model work
+    // for real): the band has two zones of different shape —the letters panel is three hundred and thirty wide and the numbers one two
+    // hundred—, so the same line drawn the same way had two different `size`s, and the trainer's paper yet another one.
+    // The height is the same everywhere (the one of the band's surface), and it is the writing line these numbers look at
     // (docs/30, docs/90).
     out.at_x = eighth_of(centre_x, where.w);
     out.at_y = eighth_of(centre_y, where.h);
@@ -287,18 +287,18 @@ uint16_t distance(const Grid& a, const Grid& b) {
   for (uint8_t i = 0; i < kCells; ++i) {
     total = static_cast<uint16_t>(total + static_cast<uint16_t>(absolute(a.cell[i] - b.cell[i]) * 3));
   }
-  // **Els altres termes es doblen amb la quadrícula** (12/12): the cells of a twelve grid are twice the ones of a seven, o siga que
-  // el que compta per cel·la pesa el doble que abans i la resta es queda amb el mateix pes relatiu si també es dobla; els llindars
-  // (`kNear`, `kFar`, `kMargin`) van amb ells (docs/30, docs/90).
+  // **The other terms double with the grid** (12/12): the cells of a twelve grid are twice the ones of a seven, so
+  // what counts per cell weighs twice as much as before and the rest keeps the same relative weight if it also doubles; the thresholds
+  // (`kNear`, `kFar`, `kMargin`) go with them (docs/30, docs/90).
   total = static_cast<uint16_t>(total + static_cast<uint16_t>(absolute(a.aspect - b.aspect) * 6));
-  // **Els traços pesen més que una cel·la**: `l` i `i` són la mateixa línia i una té un punt, o sigui que comptar-los és el que
-  // les separa quan la quadrícula ja no pot (docs/90).
+  // **Strokes weigh more than a cell**: `l` and `i` are the same line and one has a dot, so counting them is what
+  // separates them when the grid no longer can (docs/90).
   total = static_cast<uint16_t>(total + static_cast<uint16_t>(absolute(a.strokes - b.strokes) * 18));
-  // **I la direcció dels traços** (1.1.47, l'amo: *«ha de guardar també la direcció del traç»*): for every stroke the two have, the
+  // **And the direction of the strokes** (1.1.47, the owner: *«it must also keep the direction of the stroke»*): for every stroke the two have, the
   // distance between where it began and where it ended —Manhattan over the thirds, so a start a third off costs one and the opposite
-  // corner four: el mateix dibuix fet al revés són dos passos per traç— multiplicada per 4. Un `6` i un `9`, o una `n` i una `u`, són
-  // la mateixa tinta, la mateixa proporció i el mateix nombre de traços, i **aquests setze punts per traç són l'única cosa que les
-  // separa**; i setze punts no són res al costat dels vint-i-cinc que separen dues lletres diferents (mesurat al cas de `test_ink`,
+  // corner four: the same drawing made backwards is two steps per stroke— multiplied by 4. A `6` and a `9`, or an `n` and a `u`, are
+  // the same ink, the same proportion and the same number of strokes, and **these sixteen points per stroke are the only thing that
+  // separates them**; and sixteen points are nothing next to the twenty-five that separate two different letters (measured in the `test_ink` case,
   // docs/30, docs/90).
   const uint8_t both = (a.strokes < b.strokes) ? a.strokes : b.strokes;
   for (uint8_t i = 0; i < both && i < kMaxStrokes; ++i) {
@@ -311,31 +311,31 @@ uint16_t distance(const Grid& a, const Grid& b) {
     const int32_t to_steps = absolute((ta % kWays) - (tb % kWays)) + absolute((ta / kWays) - (tb / kWays));
     total = static_cast<uint16_t>(total + static_cast<uint16_t>((from_steps + to_steps) * 8));
   }
-  // **I el lloc i la mida, quan les dues en saben** (0.195.0): a `-` and a `_` are the same cells and the same aspect, o sigui que
-  // aquests tres números són l'única cosa que les separa; la mida pesa més perquè un `.` i una `-` també són la mateixa tinta. Una
-  // quadrícula sense camp no compta en cap dels tres, que és el que fa que un dibuix sense camp es pugui comparar amb un model vell
+  // **And the place and the size, when both know them** (0.195.0): a `-` and a `_` are the same cells and the same aspect, so
+  // these three numbers are the only thing that separates them; the size weighs more because a `.` and a `-` are also the same ink. A
+  // grid without a field does not count in any of the three, which is what makes a drawing without a field comparable with an old model
   // (docs/30, docs/90).
-  // **Quant compta cada un, i per què no pesen igual**: `at_y` és la línia d'escriptura —el mig i el peu de la pàgina són dues coses—
-  // i pesa **12** per vuitè, que és el que fa que un `-` del mig i un `_` del peu (dos vuitens) estiguin a 24 i no a 16, és a dir per
-  // sobre de `kNear` i no només per sobre de `kMargin` (mesurat: vegeu el cas de `test_ink`); `size` és el que separa un punt d'una
-  // ratlla i pesa 10; i `at_x` pesa **2** i no més perquè el paper d'entrenament és ample i **on, d'ample, dibuixa una persona és
-  // soroll**: el mateix `-` al mig del paper i a l'esquerra no han de ser dues ratlles (docs/30, docs/90).
-  // **I la mida del dibuix dins del camp no compta** (1.1.68, l'amo: *«si l'app Handwrite i el teclat tenen tamany i posició
-  // diferent els traços no coincidiran»*): `size` deia quant del camp ocupa el dibuix, i una mateixa `c` dibuixada menuda al teclat
-  // i gran a l'app són dos vuitens de diferència —quaranta punts—, que és tot el marge de `kNear`. El que la lletra és ho diu la
-  // quadrícula, que ja s'escala per la caixa del dibuix: amb quina mida l'ha feta un dit no és la lletra (docs/30, docs/90).
-  // **El que queda és on, i no quant**: `at_y` segueix pesant 24 perquè és el que separa un `-` del mig d'un `_` del peu —dos
-  // vuitens, quaranta-vuit punts, per sobre de `kNear`— i les dues bandes del sistema fan la mateixa alçada de camp (`kZoneH`), o
-  // sigui que el vuitè d'una i el de l'altra són el mateix (docs/30).
+  // **How much each one counts, and why they do not weigh the same**: `at_y` is the writing line —the middle and the foot of the page are two things—
+  // and it weighs **12** per eighth, which is what makes a `-` in the middle and a `_` at the foot (two eighths) be at 24 and not at 16, that is, by
+  // over `kNear` and not only over `kMargin` (measured: see the `test_ink` case); `size` is what separates a dot from a
+  // line and it weighs 10; and `at_x` weighs **2** and no more because the training paper is wide and **where, across, a person draws is
+  // noise**: the same `-` in the middle of the paper and on the left must not be two different lines (docs/30, docs/90).
+  // **And the size of the drawing inside the field does not count** (1.1.68, the owner: *«if the Handwrite app and the keyboard have different size and position
+  // the strokes will not match»*): `size` said how much of the field the drawing takes, and the same `c` drawn small on the keyboard
+  // and big in the app are two eighths of difference —forty points—, which is the whole margin of `kNear`. What the letter is, the
+  // grid says, which is already scaled by the box of the drawing: with what size a finger made it is not the letter (docs/30, docs/90).
+  // **What is left is where, and not how much**: `at_y` still weighs 24 because it is what separates a `-` in the middle from a `_` at the foot —two
+  // eighths, forty-eight points, over `kNear`— and the two bands of the system make the same field height (`kZoneH`), so
+  // the eighth of one and the one of the other are the same (docs/30).
   if (a.at_x != kWhereUnknown && b.at_x != kWhereUnknown) {
     total = static_cast<uint16_t>(total + static_cast<uint16_t>(absolute(a.at_x - b.at_x) * 4));
     total = static_cast<uint16_t>(total + static_cast<uint16_t>(absolute(a.at_y - b.at_y) * 24));
   }
-  // **I la volta del camí** (1.1.78): una `o` i una `c` són la mateixa tinta cel·la a cel·la, la mateixa proporció i la mateixa
-  // direcció, i el que les separa és que una tanca la volta i l'altra no —set octants i sis, mesurat—; una `s` i una `l` són totes
-  // dues una ratlla amb les mateixes cel·les, i el que les separa és que la `s` en fa tres. Pesa **6** per octant i no més: una `c`
-  // ha de continuar essent un candidat d'una `o` dibuixada torta —és el que fa que la banda pregunte en lloc de callar— i una `l`
-  // contra una `o` ja estan a 42, que és prou perquè no es confonguen (docs/30, docs/90).
+  // **And the lap of the path** (1.1.78): an `o` and a `c` are the same ink cell by cell, the same proportion and the same
+  // direction, and what separates them is that one closes the lap and the other does not —seven octants and six, measured—; an `s` and an `l` are both
+  // a line with the same cells, and what separates them is that the `s` makes three. It weighs **6** per octant and no more: a `c`
+  // must keep being a candidate of an `o` drawn crooked —it is what makes the band ask instead of keeping quiet— and an `l`
+  // against an `o` are already at 42, which is enough for them not to be confused (docs/30, docs/90).
   if (a.winding != kWhereUnknown && b.winding != kWhereUnknown) {
     total = static_cast<uint16_t>(total + static_cast<uint16_t>(absolute(a.winding - b.winding) * 6));
   }
@@ -344,17 +344,17 @@ uint16_t distance(const Grid& a, const Grid& b) {
 
 namespace {
 
-// **El que no pot ser, sense mirar les cent quaranta-quatre cel·les** (1.1.78, l'amo: *«descartar molt ràpid candidats que no
-// s'ajusten per reduir el conjunt de caràcters a provar»*): the number of strokes is already asked at the door; the shape of the box
+// **What cannot be, without looking at the one hundred and forty-four cells** (1.1.78, the owner: *«to discard very quickly candidates that do not
+// fit, to reduce the set of characters to try»*): the number of strokes is already asked at the door; the shape of the box
 // (a `-` and a `|` are the same ink in two proportions) and whether the path closes a lap are two comparisons and a subtraction, i
-// el que cau ací no paga la distància. **Els marges són amples a posta**: el que es lleva és el que una mà no pot dibuixar de la
-// mateixa lletra, i el que no es lleva es compara com sempre (docs/30, docs/90).
+// what falls here does not pay the distance. **The margins are wide on purpose**: what is taken out is what a hand cannot draw of the
+// same letter, and what is not taken out is compared as always (docs/30, docs/90).
 bool could_be(const Grid& drawn, const Grid& one) {
   if (absolute(drawn.aspect - one.aspect) > 2) return false;
   if (drawn.winding != kWhereUnknown && one.winding != kWhereUnknown) {
-    // **Una lletra que no fa cap volta i una que en fa una no són la mateixa**: `l` and `o`, `i` and `e`... i el contrari. El que
-    // compta com a "cap volta" és fins a un octant, perquè una `l` amb cua o un `t` amb el travesser fet d'un traç giren una mica i
-    // no per això deixen de ser el que són (docs/30, docs/90).
+    // **A letter that makes no lap and one that makes a lap are not the same**: `l` and `o`, `i` and `e`... and the other way round. What
+    // counts as "no lap" is up to one octant, because an `l` with a tail or a `t` with the crossbar done in one stroke turn a little and
+    // that does not stop them being what they are (docs/30, docs/90).
     const bool drawn_round = drawn.winding > 1;
     const bool one_round = one.winding > 1;
     if (drawn_round != one_round) return false;
@@ -411,8 +411,8 @@ void note(Answer& out, char text, uint16_t d) {
   }
 }
 
-// **Quan es pot escriure sense preguntar**: the first has to be near and it has to be ahead of the second. A tie between two letters
-// is exactly the case the three candidates are for, i el toc d'un d'ells és un exemple nou (docs/90).
+// **When it can be typed without asking**: the first has to be near and it has to be ahead of the second. A tie between two letters
+// is exactly the case the three candidates are for, and the tap on one of them is a new example (docs/90).
 void judge(Answer& out) {
   out.any = out.count > 0;
   out.confident = out.any && out.top[0].distance <= kNear &&
@@ -424,18 +424,18 @@ void judge(Answer& out) {
 Answer Model::guess(const Grid& grid) const {
   Answer out;
   if (!usable() || grid.inked() == 0) return out;
-  // **Els traços estrenyen la llista abans de comparar** (1.1.61, l'amo: *«la lletra a es un sol traç… la i te dos… la k en te 3;
-  // amb això pots limitar la llista a comparar i ser més ràpid»*): a `k` of three strokes is not going to be the `a` of one, i una
-  // mostra que no té els mateixos traços no paga les cent quaranta-quatre cel·les de la distància. La primera passada és només dels
-  // exemples que tenen **tants traços com el dibuix o menys**; si amb eixos no n'hi ha prou per escriure sense preguntar, es mira una
-  // vegada més la resta cap avall, perquè una mà dibuixa la mateixa `a` amb un traç o amb dos i el que no pot passar és que el
-  // candidat bo no arribe a la llista. **I cap amunt**: vegeu la segona passada (docs/30, docs/90).
+  // **The strokes narrow the list before comparing** (1.1.61, the owner: *«the letter a is a single stroke… the i has two… the k has 3;
+  // with that you can limit the list to compare and be faster»*): a `k` of three strokes is not going to be the `a` of one, and a
+  // sample that does not have the same strokes does not pay the one hundred and forty-four cells of the distance. The first pass is only over the
+  // examples that have **as many strokes as the drawing or fewer**; if with those there are not enough to type without asking, one
+  // more time the rest downwards is looked at, because a hand draws the same `a` with one stroke or with two and what cannot happen is that the
+  // right candidate does not reach the list. **And not upwards**: see the second pass (docs/30, docs/90).
   for (uint16_t i = 0; i < count; ++i) {
-    // **Una lletra de més traços que el dibuix és impossible i no es compara** (1.1.68): a glyph of one stroke cannot
-    // be a letter that this person draws with two, i eixa és la regla que fa que una `c` d'un traç no isca mai com una `f`
+    // **A letter with more strokes than the drawing is impossible and is not compared** (1.1.68): a glyph of one stroke cannot
+    // be a letter that this person draws with two, and that is the rule that makes a one-stroke `c` never come out as an `f`
     // (docs/30, docs/90).
     if (examples[i].grid.strokes > grid.strokes) continue;
-    // **I el que ni tan sols pot ser, fora abans de mesurar**: the cells cost a hundred and forty-four comparisons and this costs one.
+    // **And what cannot even be, out before measuring**: the cells cost a hundred and forty-four comparisons and this costs one.
     if (!could_be(grid, examples[i].grid)) continue;
     const uint16_t d = distance(grid, examples[i].grid);
     if (d > kFar) continue;
@@ -443,11 +443,11 @@ Answer Model::guess(const Grid& grid) const {
   }
   judge(out);
   if (out.confident) return out;
-  // **La segona passada és el model cap avall i no el de més traços** (1.1.62 i 1.1.68): with the filter alone, a drawing whose
+  // **The second pass is the model downwards and not the one of more strokes** (1.1.62 and 1.1.68): with the filter alone, a drawing whose
   // strokes the finger counted as five —every time it lifts there is a stroke, and a hand on a band leaves short ones— found no
-  // example at one stroke apart and the band said it read nothing, o sigui que el filtre s'ha de poder deixar córrer. El que **no**
-  // es deixa córrer és cap amunt: una lletra que esta persona escriu amb dos traços no és un dibuix d'un, i eixa comparació és la
-  // que va fer que una `c` isquera com una `f` (l'amo: *«IMPOSSIBLE, TÉ DOS TRAÇOS!»*, docs/30, docs/90).
+  // example at one stroke apart and the band said it read nothing, so the filter must be able to be let go. What is **not**
+  // let go is upwards: a letter this person writes with two strokes is not a drawing of one, and that comparison is the one
+  // that made a `c` come out as an `f` (the owner: *«IMPOSSIBLE, IT HAS TWO STROKES!»*, docs/30, docs/90).
   for (uint16_t i = 0; i < count; ++i) {
     if (examples[i].grid.strokes >= grid.strokes) continue;
     const uint16_t d = distance(grid, examples[i].grid);
@@ -481,7 +481,7 @@ uint16_t Model::examples_of(char text) const {
   return n;
 }
 
-// ------------------------------------------------------------------ el fitxer
+// ------------------------------------------------------------------ the file
 
 size_t blob_bytes(const Model& model) { return kHeaderBytes + static_cast<size_t>(model.count) * kExampleBytes; }
 
@@ -526,12 +526,12 @@ size_t save(const Model& model, uint8_t* out, size_t cap) {
     after[3] = model.examples[i].grid.at_x;
     after[4] = model.examples[i].grid.at_y;
     after[5] = model.examples[i].grid.size;
-    // **I els dotze bytes de la direcció** (1.1.47): on comença i on s'acaba cada un dels sis traços, en terços, amb `kGone` al lloc
-    // d'un traç que la mostra no té.
+    // **And the twelve bytes of the direction** (1.1.47): where each of the six strokes begins and ends, in thirds, with `kGone` in the place
+    // of a stroke the sample does not have.
     memcpy(after + 6, model.examples[i].grid.way.from, kMaxStrokes);
     memcpy(after + 6 + kMaxStrokes, model.examples[i].grid.way.to, kMaxStrokes);
-    // **I la volta, un byte al final** (1.1.78): at the end and not in the middle, o sigui que el fitxer d'abans es llig com sempre
-    // i només el que s'aprenga des d'ara la porta (docs/30, docs/70).
+    // **And the lap, one byte at the end** (1.1.78): at the end and not in the middle, so the earlier file is read as always
+    // and only what is learned from now on carries it (docs/30, docs/70).
     after[6 + 2 * kMaxStrokes] = model.examples[i].grid.winding;
     at += kExampleBytes;
   }
@@ -542,14 +542,14 @@ bool load(Model& model, const uint8_t* in, size_t len) {
   if (!model.usable()) return false;
   model.count = 0;
   if (in == nullptr || len < kHeaderBytes) return false;
-  // **La marca de la versió d'abans no es llig** (12/12): a model of the seven grid read as one of twelve is fifty cells of a
-  // hundred and forty-four, o sigui que es refusa i la pàgina diu que no en sap cap —la persona torna a ensenyar les lletres— en lloc
-  // de llegir un dibuix que no és (docs/30, docs/70).
-  // **El model d'abans es llig** (1.1.78): un `INK4` és el mateix exemple amb dos bytes menys al final, o sigui que es queda el
-  // que la persona havia après i les seues mostres no saben els girs —`kWhereUnknown`, que no compta— (docs/30, docs/70).
+  // **The mark of the earlier version is not read** (12/12): a model of the seven grid read as one of twelve is fifty cells of a
+  // hundred and forty-four, so it is refused and the page says it knows none —the person teaches the letters again— instead
+  // of reading a drawing that it is not (docs/30, docs/70).
+  // **The earlier model is read** (1.1.78): an `INK4` is the same example with two bytes less at the end, so what
+  // the person had learned stays and its samples do not know the turns —`kWhereUnknown`, which does not count— (docs/30, docs/70).
   const bool before = (memcmp(in, kMagicBefore, sizeof(kMagicBefore)) == 0);
   if (!before && memcmp(in, kMagic, sizeof(kMagic)) != 0) return false;
-  // **Una altra quadrícula és un altre model**: the cells of a 5x5 read as a 7x7 are a picture of nothing, so the blob is
+  // **Another grid is another model**: the cells of a 5x5 read as a 7x7 are a picture of nothing, so the blob is
   // refused with its own two numbers instead of being loaded as rubbish (docs/70).
   if (in[4] != kSide || in[5] != kLevels) return false;
   const size_t each = before ? (kExampleBytes - 1) : kExampleBytes;

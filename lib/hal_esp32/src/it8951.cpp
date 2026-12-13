@@ -60,8 +60,8 @@ const uint16_t kRegI80Cpcr = 0x0004;
 // the panel's own frame (docs/50).
 //
 // **The field has four values and no fifth** (`IT8951_Defines.h` of the maker's library): `IT8951_2BPP 0`, `3BPP 1`,
-// `4BPP 2` and `8BPP 3`. O sigui que **no hi ha cap valor d'un bit**, i el `0` que aquest driver enviava per a l'estil d'un
-// bit era, literalment, **dos bits per píxel**: el controlador llegia la meitat de la imatge i la resta era el que hi havia.
+// `4BPP 2` and `8BPP 3`. So **there is no value of one bit**, and the `0` this driver sent for the style of one
+// bit was, literally, **two bits per pixel**: the controller read half of the image and the rest was whatever was there.
 // L'estil demana ara el que el controlador té de veritat, i la imatge baixa a quatre tons abans d'anar-se'n (docs/50, docs/95).
 const uint16_t kBppFormat4 = static_cast<uint16_t>((1 << 8) | (2 << 4));
 const uint16_t kBppFormat2 = static_cast<uint16_t>((1 << 8) | (0 << 4));
@@ -71,7 +71,7 @@ const uint16_t kBppFormat2 = static_cast<uint16_t>((1 << 8) | (0 << 4));
 // `GetDeviceInfo` has come back at this speed (docs/95).
 const int kSpiHz = 10000000;
 
-// **Un rellotge de microsegons** (0.189.69): the tick of FreeRTOS is a millisecond and a row of this panel is a tenth of
+// **A clock of microseconds** (0.189.69): the tick of FreeRTOS is a millisecond and a row of this panel is a tenth of
 // one, so a paint counted with ticks says a page spent `282 ms` on the wire and a strip spent `66` —both true to the
 // millisecond and both useless for a single transaction—. `esp_timer_get_time` is the clock the datasheet talks about, and
 // the counts below are microseconds that the line prints as milliseconds (docs/50, docs/95).
@@ -286,7 +286,7 @@ bool It8951::write_pixels(void* handle, const uint8_t* bytes, uint32_t count) {
   return true;
 }
 
-// **El prefix dels píxels, una vegada** (0.189.66): the controller is told "an image follows" with a zero word, and the CS is
+// **The prefix of the pixels, once** (0.189.66): the controller is told "an image follows" with a zero word, and the CS is
 // kept down inside it. A second one with the line still held is read as two pixels and slides the page (measured 1/11).
 bool It8951::begin_pixels() {
   if (device_ == nullptr) return false;
@@ -303,7 +303,7 @@ bool It8951::begin_pixels() {
   return true;
 }
 
-// **Un tros de píxels** (0.189.66): the bytes as they are, in one transaction, and the CS stays down while another stretch is
+// **A stretch of pixels** (0.189.66): the bytes as they are, in one transaction, and the CS stays down while another stretch is
 // coming. This is the whole of the style: the cost of a transaction stops being paid once per row.
 bool It8951::write_stretch(const uint8_t* bytes, uint32_t count, bool more) {
   if (device_ == nullptr || bytes == nullptr || count == 0) return false;
@@ -318,11 +318,11 @@ bool It8951::write_stretch(const uint8_t* bytes, uint32_t count, bool more) {
   return true;
 }
 
-// **El format d'una imatge no és un registre, és l'argument de l'àrea**: the style only decides how many bits a pixel go
+// **The format of an image is not a register, it is the argument of the area**: the style only decides how many bits a pixel go
 // out with and how the bytes are gathered, and the area command of every paint carries the answer (0.189.67). An earlier
 // version of this wrote the format into `UP1SR` (0x1138) and a colour pair into `BGVR` (0x1250); `UP1SR` is the *update
 // parameter* register —the reference driver lists it as «update parameter1 setting» and nothing in the maker's library ever
-// puts a pixel format in it— i escriure-hi un format és demanar-li al controlador una cosa que no fa (docs/50).
+// puts a pixel format in it— and writing a format there is asking the controller for a thing it does not do (docs/50).
 // The three words of the log, the same ones the prompt speaks (`rows`, `burst`, `2bit`): a line that a person greps for
 // has to be the line the shell would have answered (0.189.68, docs/50).
 const char* It8951::style_word() const {
@@ -442,7 +442,7 @@ bool It8951::begin() {
   if (ready_) return true;
   pin_input(pins_.busy);
   if (!join_bus()) return false;
-  // **El panell que ja és calent no paga el segon** (0.190.22): the way down of a wake for an alarm does not cut the
+  // **A panel that is already warm does not pay the second** (0.190.22): the way down of a wake for an alarm does not cut the
   // rail (0.190.19), and the maker's second of ramp is only owed to a glass that is cold. The line of busy is the
   // question —high is a controller that is up, low is a supply that is not— and the twenty words of `arm` are the
   // answer that cannot be faked: a `ffff` is a MISO nobody drives and is refused there.
@@ -486,7 +486,7 @@ bool It8951::join_bus() {
   return true;
 }
 
-// **El bus es fa i es desfà** (0.189.77): the clock of a device is fixed when it is added to the bus, and the way to change it is
+// **The bus is made and unmade** (0.189.77): the clock of a device is fixed when it is added to the bus, and the way to change it is
 // to take it out and put it back in —which is one call of `panel bus` and not one per transaction—. The images of a page take
 // two hundred and fourteen milliseconds at ten megahertz and the wire is the last thing left to win, so the number has to be
 // something a person can move while the board is on and not a constant that needs a flash (docs/50).
@@ -561,8 +561,8 @@ bool It8951::arm() {
   // board says it word for word: after the glass stopped answering, `revive()` cycled the rail, `read_words` came back
   // "well", and this function believed `glass 65535x65535` with its image at `0xffffffff` — `arm()` returned true,
   // `ready_` stayed up, and the driver went on loading every page into an address nobody has, with the paint accepted
-  // and the glass never changed. That is the frozen board of the reader and of the splash: *«no pinta res de res al
-  // eink i després ningú pot tocar la pantalla fins al reinici»* (measured on the board, 8/11, docs/50, docs/95).
+  // and the screen never changed. That is the frozen board of the reader and of the splash: *«it paints nothing at all on the
+  // eink and then nobody can touch the screen until the restart»* (measured on the board, 8/11, docs/50, docs/95).
   // A controller that is not on the bus has to say so here, so that the rail is tried again and the driver stops
   // painting where nothing is listening. **The four words are checked before they are believed**: what is read is a
   // proposal, and the geometry of this panel and the address of its image only become the driver's when they are a
@@ -586,9 +586,9 @@ bool It8951::arm() {
   // that is armed again keeps the page an app drew, because an arming that threw it away would leave
   // the glass blank every time the controller came back (0.118.9).
   if (image_ == nullptr && !allocate_image()) return false;
-  // **I els píxels surten en esclats, que és el que mana la mesura** (0.189.83): the strips of the system —the bar, a cell, a
+  // **And the pixels come out in bursts, which is what the measurement rules** (0.189.83): the strips of the system —the bar, a cell, a
   // line of a page— pay a hundred microseconds of transaction for every row on the old path and the wire on this one, i la
-  // placa ho va dir dues vegades: **59 ms contra 10** en una franja de 48 × 540 i **259 contra 214** en una pàgina (docs/95).
+  // board said it twice: **59 ms against 10** in a strip of 48 × 540 and **259 against 214** in a page (docs/95).
   // The bursts need the stretch in the PSRAM and a board without it keeps the rows; `panel flush rows` undoes it in a breath
   // (docs/50).
   if (stretch_ != nullptr && style_ == hal::FlushStyle::kRows) {
@@ -798,7 +798,7 @@ bool It8951::flush(UpdateMode mode) {
     hal::logf(pal::kLogDebug, "PANEL", "a paint was asked with nothing marked");
     return true;
   }
-  // **El rellotge de la pintada** (0.189.68): the number that compares the three ways of sending the pixels is **the bytes on
+  // **The clock of the paint** (0.189.68): the number that compares the three ways of sending the pixels is **the bytes on
   // the wire**, and it is not what the call costs, because a paint pays first for the ink of the page before it. The board
   // measured it: a strip of 48 x 540 said `1 661 ms (rows)` and `1 670 ms (burst)` —the same number for two very different
   // sends— because twelve hundred of those milliseconds were the engine of the page still moving (docs/50, docs/95).
@@ -879,7 +879,7 @@ bool It8951::flush(UpdateMode mode) {
   const uint16_t w = static_cast<uint16_t>(nx1 - nx0);
   const uint16_t h = static_cast<uint16_t>(ny1 - ny0);
 
-  // **El format que l'estil mana** (0.189.67): dos bits per píxel quan l'estil és `2bit` i quatre quan no.
+  // **The format the style rules** (0.189.67): two bits per pixel when the style is `2bit` and four when it is not.
   const bool two_bit = style_ == hal::FlushStyle::kBits2;
   const uint16_t area[5] = {static_cast<uint16_t>(two_bit ? kBppFormat2 : kBppFormat4), nx0, ny0, w, h};
   // The controller is told **where** its image is before being told where to write: the two words of
@@ -894,11 +894,11 @@ bool It8951::flush(UpdateMode mode) {
   // Row by row of the glass, gathered from the image, and **the bus is held for the whole rectangle**:
   // locking it per row would spend more time in the driver than on the wire (docs/50).
   uint8_t row[kMaxRowBytes];
-  // **Els bytes d'una fila segons el format**: two pixels a byte in four bits and four a byte in two.
+  // **The bytes of a row according to the format**: two pixels a byte in four bits and four a byte in two.
   const uint16_t row_bytes = static_cast<uint16_t>(two_bit ? ((w + 3) / 4) : (w / 2));
   if (!take_bus()) return false;
   bool sent = true;
-  // **I quant d'aquest enviament ha estat cable i quant llavor** (0.189.69): the board said that a page costs the same with
+  // **And how much of this sending has been wire and how much silk** (0.189.69): the board said that a page costs the same with
   // `rows` and with `burst` —six hundred and sixty milliseconds both— and the only two things inside those milliseconds are
   // the transactions of the bus and the work of gathering the rows out of the image, which happen one at a time. Which of the
   // two is the page is not something to guess with a datasheet, so both are counted here and the line says both
@@ -906,8 +906,8 @@ bool It8951::flush(UpdateMode mode) {
   uint32_t wire_us = 0;
   const bool bursts = style_ != hal::FlushStyle::kRows && stretch_ != nullptr;
   if (!bursts) {
-    // **El camí de sempre** (docs/50): a prefix and an edge of CS for every row, which is the hundred microseconds of the
-    // board for each one. **I el gir es fa igual que a l'altre camí** (0.189.71): a band of rows is gathered in one pass into
+    // **The path of always** (docs/50): a prefix and an edge of CS for every row, which is the hundred microseconds of the
+    // board for each one. **And the turn is done the same as on the other path** (0.189.71): a band of rows is gathered in one pass into
     // the stretch of the bus and the rows go out of there one at a time, which is what this style is —the board measured
     // two hundred extra milliseconds of a page for gathering them one by one, and that was this driver's fault, not the
     // style's—. A board without the PSRAM of the stretch gathers row by row and pays it.
@@ -931,7 +931,7 @@ bool It8951::flush(UpdateMode mode) {
       row_index = static_cast<uint16_t>(row_index + band);
     }
   } else {
-    // **Els bursts** (0.189.66): the rows are gathered into stretches of `kStretch` bytes that go out with **one prefix and
+    // **The bursts** (0.189.66): the rows are gathered into stretches of `kStretch` bytes that go out with **one prefix and
     // no edge of CS in between**, and the last stretch lifts the line. The prefix of a second stretch with the CS held is
     // what the controller reads as two pixels and what slides a page sideways (measured 1/11, docs/50), so there is one
     // preamble for the whole send and the stretches are only what the bus can take at a time.
@@ -947,7 +947,7 @@ bool It8951::flush(UpdateMode mode) {
       if (band > hal::kGatherBand) band = hal::kGatherBand;
       const uint16_t left = static_cast<uint16_t>(h - row_index);
       if (band > left) band = left;
-      // **I un tros sempre comença en una fila**: the band is gathered **where it is going to go out**, so not one byte of the
+      // **And a stretch always starts on a row**: the band is gathered **where it is going to go out**, so not one byte of the
       // image is copied twice —before, every byte was gathered into a row of the stack and then copied into the stretch, which
       // on the board was fifty milliseconds of a page and one more write of the whole image for nothing—. A stretch with no
       // room for the whole band goes out first, which is also why a row is never cut in two.
@@ -1010,8 +1010,8 @@ bool It8951::flush(UpdateMode mode) {
   // the turn of the kernel inside it. The paint of this driver is asked and **not** waited for, which is the whole point
   // of `idle()` being a question for a later turn (docs/50). It also poisoned the floor below: that wait was inside the
   // `now - painted_ms_` the next `wait_paint` learns a page's ink from, so the driver recorded its own blocking as ink.
-  // The owner asked exactly this with the board's log in his hand: *«son necesaris per fer la feina? o es un debug antic
-  // que està fent consultes innecessàries a la eink fent-la més lenta?»* — and it was the second thing. What the engine
+  // The owner asked exactly this with the board's log in his hand: *«are they necessary to do the work? or is it an old debug
+  // that is making unnecessary queries to the eink making it slower?»* — and it was the second thing. What the engine
   // says of itself is still read, once, where it means something: `wait_paint` (docs/50, docs/92 §33).
   // **And the two numbers that a person comparing styles needs** (0.189.68): the milliseconds the image took to reach the
   // controller and the milliseconds this paint waited for somebody else's ink. The first is the only one the three ways
@@ -1060,7 +1060,7 @@ void It8951::logical_to_native(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y
   }
 }
 
-// **El gir, en una funció pura** (0.189.70): the loop that used to live here walked a column of the image a pixel at a time
+// **The turn, in a pure function** (0.189.70): the loop that used to live here walked a column of the image a pixel at a time
 // and paid a cache line of the PSRAM for each one; `hal::gather_band` reads the rows of the band together, which is the same
 // bytes in the same order and a great deal less waiting (docs/50, docs/95).
 void It8951::gather(uint8_t* out, uint16_t nx0, uint16_t ny0, uint16_t w, uint16_t h) const {
@@ -1069,7 +1069,7 @@ void It8951::gather(uint8_t* out, uint16_t nx0, uint16_t ny0, uint16_t w, uint16
 }
 
 bool It8951::allocate_image() {
-  // **El tros dels bursts, a la PSRAM** (0.189.66): asked once with the image, because it is the same kind of memory and the same
+  // **The stretch of the bursts, in the PSRAM** (0.189.66): asked once with the image, because it is the same kind of memory and the same
   // moment. A board without PSRAM keeps `rows`, which needs no stretch at all.
   if (stretch_ == nullptr) {
     stretch_ = static_cast<uint8_t*>(heap_caps_malloc(kStretch, MALLOC_CAP_SPIRAM));
@@ -1170,7 +1170,7 @@ bool It8951::idle() {
   return engine_over();
 }
 
-// **El panell reposa, i és l'últim que se li demana** (0.183.0): the maker's shutdown writes `IT8951_TCON_SLEEP` before the
+// **The panel rests, and it is the last thing asked of it** (0.183.0): the maker's shutdown writes `IT8951_TCON_SLEEP` before the
 // supplies go, because a controller left awake under a supply that is being cut is a controller asking for what it no longer
 // has. The command takes no argument, the paint in flight is waited for first —a sleep that arrives in the middle of one is
 // a page half drawn on a glass nobody will see again— and after it the controller answers nothing until `SYS_RUN`, which is

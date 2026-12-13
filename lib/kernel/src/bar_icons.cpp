@@ -1,23 +1,23 @@
-// **Els dibuixos de les icones de la barra, portats número per número del `PaperOS/src/ui/title_bar.cpp`** (0.189.56): the
+// **The drawings of the bar's icons, carried number by number from `PaperOS/src/ui/title_bar.cpp`** (0.189.56): the
 // wifi fan, the Bluetooth rune, the USB mark lying down, the hourglass of a clock being set and the battery figure with its
 // bolt. They are the paper project's drawings because they were looked at on that glass and corrected by its owner three
 // times —24 px, 32 px, 40 px, the arrow of the USB turned, the clock face read as an alarm— and what a person has already
 // learned to read does not have to be learned twice (docs/50, docs/92).
 //
-// **Per què es dibuixen i no són un PNG**: the icons of the interface's font are built on a box of 32 and the bar's icons
+// **Why they are drawn and are not a PNG**: the icons of the interface's font are built on a box of 32 and the bar's icons
 // need 40 × 28; a table of bits per icon would be four files to keep in step with a drawing that is five straight lines and
 // three arcs. The paper project wrote them the same way and for the same reason: a shape of lines can be checked by reading
 // it (docs/30).
 //
-// **Cada cosa se suporta en la caixa que rep** —`kIconW`/`kIconH` and `kBatteryW`/`kBatteryH` are the boxes the drawings were
+// **Each thing stands on the box it receives** —`kIconW`/`kIconH` and `kBatteryW`/`kBatteryH` are the boxes the drawings were
 // measured in, and every constant below is scaled by the box's width or height and never by a number of the glass—, so the
 // bar of this system paints them at the size of the paper project's and a shorter bar only decides where they sit.
-// **I aquests dibuixos només existeixen on hi ha franja** (0.190.183, l'amo: *«`bar_icons`, les icones de la franja del vidre <- això no fa
-// falta, ni la barra de sistema ni el panell desplegable»*). `bar.cpp` ja surt del build d'una placa sense vidre i aquest fitxer era l'única
-// cosa que se n'hi quedava: **tres mil bytes de taules de píxels** que ningú no podia pintar. El guard és el mateix `LUNOK_GLASS` que fa
-// desaparèixer la franja, perquè una icona sense barra és un dibuix sense paper (docs/30, docs/50).
-// `LUNOK_GLASS` viu a la identitat de la placa i aquest fitxer no la incloïa: sense això el guard seria sempre fals i la franja es quedaria
-// sense dibuixos a totes les plaques (docs/50).
+// **And these drawings only exist where there is a strip** (0.190.183, the owner: *«`bar_icons`, the icons of the glass strip <- this is not
+// needed, neither the system bar nor the drop-down panel»*). `bar.cpp` already stays out of the build of a board without glass and this file was the only
+// thing of it that remained: **three thousand bytes of pixel tables** that nobody could paint. The guard is the same `LUNOK_GLASS` that makes
+// the strip disappear, because an icon without a bar is a drawing without paper (docs/30, docs/50).
+// `LUNOK_GLASS` lives in the board's identity and this file did not include it: without that the guard would always be false and the strip would stay
+// without drawings on every board (docs/50).
 #include "board/identity.h"
 
 #if LUNOK_GLASS
@@ -31,7 +31,7 @@ namespace kernel {
 namespace bar_icons {
 namespace {
 
-// **Un rectangle dins del vidre**: the glyphs count in signed pixels —an arc can land on -1— and the surface wants unsigned
+// **A rectangle inside the screen**: the glyphs count in signed pixels —an arc can land on -1— and the surface wants unsigned
 // ones, so every primitive comes through here and what falls outside is dropped instead of wrapped (docs/50).
 struct Box {
   int x;
@@ -107,7 +107,7 @@ void thick_line(hal::ISurface& surface, int x0, int y0, int x1, int y1, int thic
 
 // **A triangle lying on its base and pointing right** (`fillTriangleRight` of the paper project): the height is counted from
 // the tip, because growing it the other way draws a funnel and the arrow points into the stem —which is the fault the owner
-// of the paper project caught on the glass (18/10: *«la fletxa està girada!»*).
+// of the paper project caught on the glass (18/10: *«the arrow is rotated!»*).
 void triangle_right(hal::ISurface& surface, int cy, int base_x, int tip_x, int half_h, uint8_t ink) {
   const int length = tip_x - base_x;
   for (int x = base_x; x <= tip_x; ++x) {
@@ -206,7 +206,7 @@ void serial(hal::ISurface& surface, const Box& r, uint8_t ink) {
   disc(surface, jx + rise, cy + arm, 2, ink);
 }
 
-// **EL RELLOTGE DE SORRA DE L'NTP**: a request for the network's hour is in flight and the board is waiting for it. It was a
+// **THE HOURGLASS OF THE NTP**: a request for the network's hour is in flight and the board is waiting for it. It was a
 // clock face with two hands first, and that is a clock or an alarm and there is no third reading (the paper project,
 // 18/10: *«Alarma?»*), so the glyph says what the bar is telling: sand falling. Four straight lines.
 void ntp(hal::ISurface& surface, const Box& r, uint8_t ink) {
@@ -224,7 +224,7 @@ void ntp(hal::ISurface& surface, const Box& r, uint8_t ink) {
   thick_line(surface, cx + half_w - 1, top + stroke, cx - half_w + 1, bot - stroke, stroke, ink);
 }
 
-// **EL LLAMP D'UNA BATERIA QUE S'ESTÀ ALIMENTANT**: a filled polygon scanned row by row, its six points in percentages of the
+// **THE BOLT OF A BATTERY THAT IS BEING FED**: a filled polygon scanned row by row, its six points in percentages of the
 // box so it is the same bolt in a figure of 46 x 26 and in one of 20 x 14. The step between the two halves is what makes it
 // read as a bolt instead of as one thick diagonal (measured on the paper project's glass at 34 x 18).
 void bolt(hal::ISurface& surface, const Box& box, uint8_t ink) {
@@ -270,12 +270,12 @@ void bolt(hal::ISurface& surface, const Box& box, uint8_t ink) {
 // reads beside the hourglass without a second language. The ink is 26 x 26 of the box of 40 x 28, which is what the bar
 // places it by (docs/50, docs/92).
 void alarm(hal::ISurface& surface, const Box& r, uint8_t ink) {
-  // **El rellotge de dormitori és una icona i no un dibuix de línies** (0.189.58): l'amo el va demanar dues vegades —*«jo
-  // esperava allà un rellotge despertador dels antics de manilles i dues campanes al damunt»* i després *«aixó es una campana!
-  // vull un rellotge de dormitori»*— i tres intents de dibuixar-lo amb línies a vint píxels van sortir una cella i un smiley.
-  // `U+23F0 ALARM CLOCK` de Noto té les dues campanes, el martell, l'esfera i les manilles, i a vint-i-un píxels es llegeix
-  // d'un cop. Ve com a taula de bits perquè és una corba composta, i l'escriu `tools/make_bar_icon.py` (SIL OFL 1.1 per a la
-  // font, Apache 2.0 per al codi de Noto; l'atribució viu al fitxer generat i a docs/50).
+  // **The bedroom clock is an icon and not a drawing of lines** (0.189.58): the owner asked for it twice —*«I
+  // expected there an old-fashioned alarm clock with handles and two bells on top»* and later *«that is a bell!
+  // I want a bedroom clock»*— and three attempts to draw it with lines at twenty pixels came out as an eyebrow and a smiley.
+  // `U+23F0 ALARM CLOCK` from Noto has the two bells, the hammer, the face and the handles, and at twenty-one pixels it reads
+  // at a glance. It comes as a bitmap table because it is a compound curve, and `tools/make_bar_icon.py` writes it (SIL OFL 1.1 for the
+  // font, Apache 2.0 for the Noto code; the attribution lives in the generated file and in docs/50).
   const int x0 = r.x + (r.w - static_cast<int>(art::kAlarmW)) / 2;
   const int y0 = r.y + (r.h - static_cast<int>(art::kAlarmH)) / 2;
   for (uint8_t y = 0; y < art::kAlarmH; ++y) {
@@ -286,9 +286,9 @@ void alarm(hal::ISurface& surface, const Box& r, uint8_t ink) {
   }
 }
 
-// **L'ULL DEL CEL: la mira del GPS** (1.0.12, l'amo: *«El GPS mostrarà una icona a la barra de sistema com ho fan wifi, serial,
-// bluetooth...»*): una anella, quatre marques fora i el punt del mig, que és la mateixa mira que la icona de l'app (`apps/gps/res`)
-// i el dibuix que fa el sistema quan diu «aquí és on ets» —el receptor és encès i el cel el sent— (docs/30, docs/50).
+// **THE EYE OF THE SKY: the GPS sight** (1.0.12, the owner: *«The GPS will show an icon in the system bar the way wifi, serial,
+// bluetooth...»*): a ring, four marks outside and the dot in the middle, which is the same sight as the app's icon (`apps/gps/res`)
+// and the drawing the system makes when it says «here is where you are» —the receiver is on and the sky hears it— (docs/30, docs/50).
 void gps(hal::ISurface& surface, const Box& r, uint8_t ink) {
   if (r.w < 12 || r.h < 8) return;
   const int stroke = (3 * r.h) / kIconH;
@@ -297,7 +297,7 @@ void gps(hal::ISurface& surface, const Box& r, uint8_t ink) {
   const int cx = r.x + r.w / 2;
   const int cy = r.y + r.h / 2;
   if (rad < 4 || stroke < 1) return;
-  // L'anella, columna a columna: la meitat de dalt i la de baix, amb el forat del mig sense tocar.
+  // The ring, column by column: the top half and the bottom one, with the hole in the middle untouched.
   const int hole = rad - stroke;
   for (int dx = -rad; dx <= rad; ++dx) {
     const int outer = isqrt(rad * rad - dx * dx);
@@ -309,14 +309,14 @@ void gps(hal::ISurface& surface, const Box& r, uint8_t ink) {
       vline(surface, cx + dx, cy + inner + 1, outer - inner, ink);
     }
   }
-  // Les quatre marques, fora de l'anella i tocant-la.
+  // The four marks, outside the ring and touching it.
   const int body = (stroke > 1) ? (stroke - 1) : 1;
   const int side = cx - body / 2;
   fill(surface, side, cy - rad - tick, body, tick, ink);
   fill(surface, side, cy + rad + 1, body, tick, ink);
   fill(surface, cx - rad - tick, cy - body / 2, tick, body, ink);
   fill(surface, cx + rad + 1, cy - body / 2, tick, body, ink);
-  // I el punt del mig, que és el que diu que la mira ha enxampat alguna cosa.
+  // And the dot in the middle, which is what says that the sight has caught something.
   disc(surface, cx, cy, (stroke > 2) ? 2 : 1, ink);
 }
 
@@ -332,7 +332,7 @@ Ink ink_of(Kind kind) {
       return Ink{18, 26};  // the rune
     case kHourglass:
       return Ink{19, 21};  // the hourglass
-    // **La mira del GPS** (1.0.12): l'anella de nou i les quatre marques de tres, o sigui vint-i-cinc píxels de costat.
+    // **The GPS sight** (1.0.12): the ring of nine and the four marks of three, that is twenty-five pixels a side.
     case kGps:
       return Ink{25, 25};
     case kAlarm:
@@ -368,7 +368,7 @@ void glyph(hal::ISurface& surface, Kind kind, uint16_t x, uint16_t y, uint8_t in
 void battery(hal::ISurface& surface, uint16_t x, uint16_t y, int level, bool charging, uint8_t ink) {
   const Box r{static_cast<int>(x), static_cast<int>(y), kBatteryW, kBatteryH};
   if (r.w < 12 || r.h < 8) return;
-  // **Les parets s'engreixen amb la caixa**: on a box of 26 rows a wall of two is a hair, and a figure that is bigger but
+  // **The walls thicken with the box**: on a box of 26 rows a wall of two is a hair, and a figure that is bigger but
   // thinner reads worse than the small one (the paper project, 12/10).
   const int wall = (r.h >= 24) ? 3 : 2;
   const int body_w = r.w - (wall + 1);  // the nub takes the rest, on the right
@@ -386,9 +386,9 @@ void battery(hal::ISurface& surface, uint16_t x, uint16_t y, int level, bool cha
   const int inner_h = body_h - 2 * wall - 2;
   if (inner_w < 8 || inner_h < 4) return;
 
-  // **Amb el cable a dins és un llamp i ni una barra**: a bolt over four black bars is a stain, and the level is not drawn
-  // while the board is being fed (the paper project, 28/10, literal: *«Quan el dispositiu carregui vull que l'icona de la
-  // batería es vegi amb un llamp al mig, sense cárrega perque el llamp es vegi bé»*).
+  // **With the cable in it is a bolt and not one bar**: a bolt over four black bars is a stain, and the level is not drawn
+  // while the board is being fed (the paper project, 28/10, literal: *«When the device is charging I want the icon of the
+  // battery to be seen with a bolt in the middle, without charge so that the bolt can be seen well»*).
   if (charging) {
     bolt(surface, Box{inner_x, inner_y, inner_w, inner_h}, ink);
     return;

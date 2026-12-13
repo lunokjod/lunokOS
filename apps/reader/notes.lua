@@ -1,26 +1,26 @@
--- notes: **les anotacions d'un llibre** (1.1.48, docs/46 C17) —un marcador, un subratllat i la nota que hi va enganxada— i el
--- fitxer on viuen.
+-- notes: **the marks of a book** (1.1.48, docs/46 C17) —a bookmark, an underline and the note stuck to it— and the
+-- file where they live.
 --
--- **Una anotació és un tros del llibre i no una caixa de la pàgina**: the position of a bookmark or a highlight is the **byte** of
+-- **A mark is a piece of the book and not a box of the page**: the position of a bookmark or a highlight is the **byte** of
 -- the chapter it starts at and the byte where it ends, which is the one thing this reader already has —every word of a page
--- carries its byte (docs/46, A3)— i el que fa que una anotació sobrevisqui a un canvi de mida de la lletra, a una pàgina més
--- ampla o a un altre aparell. Una caixa de píxels no sobreviu a res d'això (docs/46, docs/70).
+-- carries its byte (docs/46, A3)— and what makes a mark survive a change of the size of the letter, a wider
+-- page or another device. A box of pixels survives none of that (docs/46, docs/70).
 --
--- **Els fitxers són de l'app i no del llibre** (docs/70): un llibre pot ser a la targeta i potser de només llegir, o sigui que el
--- que s'hi escriu va a `data/` de l'app, un fitxer per llibre i amb el nom del llibre a dins del nom: el que una persona ha
--- marcat en un llibre és **seu** i sobreviu a esborrar i tornar a posar el llibre, que és el que fa una targeta quan es treu i es
--- torna a posar.
+-- **The files are of the app and not of the book** (docs/70): a book can be on the card and perhaps read-only, so what
+-- is written goes to the app's `data/`, one file per book and with the name of the book inside the name: what a person has
+-- marked in a book is **theirs** and survives deleting and putting the book back, which is what a card does when it is taken out
+-- and put back.
 --
--- **El format és una línia per anotació i es llegeix amb els ulls**: `v1`, el capítol, els dos bytes, el tipus, el segon en què es
--- va fer, el text triat i la nota —separats per tabuladors i amb el tabulador i el salt de línia escapats, perquè una nota d'una
--- persona pot tenir els dos—. Un fitxer que no comença per `v1` es llença sencer, com el `state` d'una pàgina: una altra forma vol
--- dir una altra versió d'aquest fitxer i mig llegit és pitjor que buit (docs/30, docs/45).
+-- **The format is one line per mark and it is read with the eyes**: `v1`, the chapter, the two bytes, the kind, the second it was
+-- made in, the chosen text and the note —separated by tabs and with the tab and the newline escaped, because a person's note can
+-- carry the two of them—. A file that does not start with `v1` is thrown away whole, like the `state` of a page: another shape
+-- means another version of this file and half read is worse than empty (docs/30, docs/45).
 
 local M = {}
 
 local kLayout = 'v1'
--- **Els tipus d'anotació**: a `line` és un subratllat i un `note` és el mateix amb una nota escrita a dins; un `mark` no té tros de
--- text i és el marcador d'una pàgina (docs/46, C17).
+-- **The kinds of mark**: a `line` is an underline and a `note` is the same with a note written inside; a `mark` has no piece
+-- of text and is the bookmark of a page (docs/46, C17).
 M.kLine, M.kNote, M.kMark = 'line', 'note', 'mark'
 
 local function escape(text)
@@ -36,9 +36,9 @@ local function unescape(text)
   return out
 end
 
--- **El nom del fitxer és el camí del llibre i prou**, amb el que un sistema de fitxers no vol tornat un `_`: two books called
--- `moby.epub` on the flash and on the card are two books, i el que una persona ha subratllat a un no ha de sortir a l'altre
--- (docs/46, C17 i docs/70).
+-- **The name of the file is the path of the book and nothing else**, with what a file system does not want turned into a `_`: two books called
+-- `moby.epub` on the flash and on the card are two books, and what a person has underlined in one must not come out in the other
+-- (docs/46, C17 and docs/70).
 function M.key_of(path)
   local text = tostring(path or '')
   text = text:gsub('^/+', '')
@@ -48,7 +48,7 @@ function M.key_of(path)
   return text
 end
 
--- **On viu el fitxer**: la carpeta de l'app i una carpeta per a les anotacions, que es fa la primera vegada que s'hi escriu.
+-- **Where the file lives**: the folder of the app and one folder for the marks, which is made the first time something is written.
 function M.path_of(path)
   local base = fs.data()
   if base == nil then return nil end
@@ -63,8 +63,8 @@ local function the_folder()
   return base .. '/notes'
 end
 
--- **Les anotacions d'un llibre, en l'ordre en què es van fer**: the list is what the card of the marks walks, i el que es desa
--- és el que es torna a llegir, o sigui que no hi ha cap còpia que pugui dir una cosa i desar-ne una altra (docs/46).
+-- **The marks of a book, in the order they were made**: the list is what the card of the marks walks, and what is saved
+-- is what is read again, so there is no copy that could say one thing and save another (docs/46).
 function M.load(path)
   local file = M.path_of(path)
   if file == nil then return {} end
@@ -112,8 +112,8 @@ function M.save(path, list)
   return fs.write(file, table.concat(lines)) ~= nil
 end
 
--- **Afegir una anotació**, que és el que fa la targeta del lector: the same range twice is the same mark and not two, o sigui que
--- es mira abans d'escriure i el que ja hi és no s'hi torna a posar (docs/46).
+-- **Adding a mark**, which is what the card of the reader does: the same range twice is the same mark and not two, so
+-- it is looked at before writing and what is already there is not put there again (docs/46).
 function M.add(path, list, one)
   for i = 1, #list do
     local there = list[i]
@@ -123,7 +123,7 @@ function M.add(path, list, one)
     end
   end
   list[#list + 1] = one
-  -- **En l'ordre del llibre**: the list of the card is read top to bottom and a mark of the last chapter after one of the first
+  -- **In the order of the book**: the list of the card is read top to bottom and a mark of the last chapter after one of the first
   -- is a list a person cannot follow (docs/46).
   table.sort(list, function(a, b)
     if a.chapter ~= b.chapter then return a.chapter < b.chapter end
@@ -138,9 +138,9 @@ function M.remove(path, list, index)
   return list, M.save(path, list)
 end
 
--- **Les que cauen dins d'una pàgina**: what the page has to paint, o sigui que el que es pregunta és per l'interval de bytes que
--- el full ocupa —del byte on comença al byte on comença el següent— i no per un número de pàgina, que canvia amb la lletra
--- (docs/46, A3 i C17).
+-- **The ones that fall inside a page**: what the page has to paint, so what is asked is for the range of bytes that
+-- the sheet occupies —from the byte it starts at to the byte the next one starts at— and not for a page number, which changes
+-- with the letter (docs/46, A3 and C17).
 function M.on_the_page(list, chapter, from, next_at)
   local out = {}
   for i = 1, #list do

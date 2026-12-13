@@ -1,9 +1,9 @@
-// **El sensor de la imatge d'aquesta placa** (1.1.0): la OV3660 de la TimerCamera-F sobre el driver oficial (`esp32-camera`,
-// el component del registre), amb la cablada del DVP que dona el fabricant (docs/47, docs/50).
+// **The image sensor of this board** (1.1.0): the OV3660 of the TimerCamera-F on the official driver (`esp32-camera`,
+// the component of the registry), with the wiring of the DVP that the manufacturer gives (docs/47, docs/50).
 //
-// El que afegeix aquest fitxer sobre el driver és el que el sistema necessita i el driver no dona: **un sol fotograma cedit alhora**
-// (el `esp_camera_fb_get` que no es torna bloqueja el sensor), el `sleep` que el deixa tancat quan ningú el vol —la cel·la de la
-// placa és de 270 mAh— i els comandaments pel nom que tenen al full, que és la llista única que fan servir `/control/` i
+// What this file adds on top of the driver is what the system needs and the driver does not give: **a single frame handed over at a time**
+// (the `esp_camera_fb_get` that is not given back blocks the sensor), the `sleep` that leaves it shut when nobody wants it —the cell of the
+// board is 270 mAh— and the controls by the name they have on the sheet, which is the single list that `/control/` and
 // `camera.set` (docs/47, docs/75).
 #if defined(__has_include)
 #if __has_include(<esp_camera.h>)
@@ -19,10 +19,10 @@
 namespace hal {
 namespace {
 
-// **Preguntar-li al bus del sensor qui hi és** (1.1.5, docs/47): quan `esp_camera_init` falla, el que ha passat pot ser que no hi
-// hagi ningú (alimentació, cable, rellotge), que hi hagi un sensor que el driver no coneix, o que el sensor estigui bé i el que
-// falli sigui una reserva de memòria. El driver no ho distingeix; això sí. Encén el rellotge del sensor i la línia de reset com
-// ho fa el driver —mateixes peces, LEDC timer 0 i canal 0—, obre la SCCB al mateix port i passa per totes les adreces.
+// **Asking the sensor bus who is there** (1.1.5, docs/47): when `esp_camera_init` fails, what has happened may be that there is nobody
+// there (supply, cable, clock), that there is a sensor the driver does not know, or that the sensor is fine and what
+// fails is a reservation of memory. The driver does not tell them apart; this does. It turns on the clock of the sensor and the reset line as
+// the driver does —same pieces, LEDC timer 0 and channel 0—, opens the SCCB on the same port and walks every address.
 bool read_a_register(uint8_t address, uint8_t reg, uint8_t* out) {
   i2c_cmd_handle_t cmd = i2c_cmd_link_create();
   i2c_master_start(cmd);
@@ -54,7 +54,7 @@ void look_at_the_bus(const CameraWiring& wiring, char* out, size_t cap) {
   channel.gpio_num = wiring.pin_xclk;
   channel.duty = 1;
   (void)ledc_channel_config(&channel);
-  // Un sensor en reset calla: la línia s'ha de posar alta abans de preguntar.
+  // A sensor in reset keeps quiet: the line has to be put high before asking.
   if (wiring.pin_reset >= 0) {
     gpio_config_t reset = {};
     reset.pin_bit_mask = 1ULL << wiring.pin_reset;
@@ -62,7 +62,7 @@ void look_at_the_bus(const CameraWiring& wiring, char* out, size_t cap) {
     (void)gpio_config(&reset);
     (void)gpio_set_level(static_cast<gpio_num_t>(wiring.pin_reset), 1);
   }
-  // El port 1 és el de la SCCB en aquest build: si el driver l'ha deixat obert, es tanca i es torna a obrir de la nostra mà.
+  // Port 1 is the one of the SCCB in this build: if the driver has left it open, it is closed and opened again by our hand.
   (void)i2c_driver_delete(I2C_NUM_1);
   i2c_config_t bus = {};
   bus.mode = I2C_MODE_MASTER;
@@ -85,7 +85,7 @@ void look_at_the_bus(const CameraWiring& wiring, char* out, size_t cap) {
     const bool there = i2c_master_cmd_begin(I2C_NUM_1, cmd, pdMS_TO_TICKS(20)) == ESP_OK;
     i2c_cmd_link_delete(cmd);
     if (!there) continue;
-    // El registre 0x0A/0x0B és el PID del sensor a tota la família OmniVision: 0x36 0x60 és una OV3660, 0x26 0x42 una OV2640.
+    // Register 0x0A/0x0B is the PID of the sensor in the whole OmniVision family: 0x36 0x60 is an OV3660, 0x26 0x42 an OV2640.
     uint8_t high = 0;
     uint8_t low = 0;
     const bool pid = read_a_register(address, 0x0A, &high) && read_a_register(address, 0x0B, &low);
@@ -99,9 +99,9 @@ void look_at_the_bus(const CameraWiring& wiring, char* out, size_t cap) {
   (void)i2c_driver_delete(I2C_NUM_1);
 }
 
-// **La mida de la imatge, dita amb els noms del driver i no amb un `cast`** (1.1.4): `CameraSize` i `framesize_t` són dues llistes
-// diferents —la del driver comença a 96x96 i té catorze valors, i la nostra té sis noms— i convertir una a l'altra amb un `cast`
-// dona el que no és: `kSvga` (3) queia a `FRAMESIZE_HQVGA` (240x176) i `kUxga` (5) a `FRAMESIZE_QVGA` (320x240), o sigui que la
+// **The size of the image, said with the names of the driver and not with a `cast`** (1.1.4): `CameraSize` and `framesize_t` are two
+// different lists —the driver's begins at 96x96 and has fourteen values, and ours has six names— and turning one into the other with a `cast`
+// gives what is not: `kSvga` (3) fell to `FRAMESIZE_HQVGA` (240x176) and `kUxga` (5) to `FRAMESIZE_QVGA` (320x240), so the
 // foto sortia d'una altra mida de la que deia `/status/`. El mapa és aquest i es llegeix d'un cop (docs/47).
 framesize_t the_sensor_size(CameraSize size) {
   switch (size) {
@@ -121,8 +121,8 @@ framesize_t the_sensor_size(CameraSize size) {
   return FRAMESIZE_SVGA;
 }
 
-// **La cablada, dins la funció i no en un global**: dues plaques amb càmera en el mateix build seria dues vegades aquest objecte, i
-// el que decideix quina és la que es construeix és qui crida (docs/50).
+// **The wiring, inside the function and not in a global**: two boards with a camera in the same build would be this object twice, and
+// what decides which one is the one built is whoever calls (docs/50).
 camera_config_t the_config(const CameraWiring& wiring, const CameraSetup& setup) {
   camera_config_t config = {};
   config.pin_pwdn = wiring.pin_pwdn;
@@ -171,17 +171,17 @@ class TheCamera : public ICamera {
   bool camera_begin(const CameraSetup& setup) override {
     if (open_) return true;
     const camera_config_t config = the_config(wiring_, setup);
-    // **El que hi ha a la memòria abans d'obrir-lo** (1.1.4, docs/47): el driver posa els fotogrames a la PSRAM i, si la PSRAM no
-    // hi és o no té lloc, el que falla és una reserva i no el sensor. Sense aquesta línia el missatge no distingeix les dues coses.
+    // **What there is in memory before opening it** (1.1.4, docs/47): the driver puts the frames in the PSRAM and, if the PSRAM is not
+    // there or has no room, what fails is a reservation and not the sensor. Without this line the message does not tell the two apart.
     logf(pal::kLogInfo, "CAM", "opening the sensor at %ux%u: %u kB of PSRAM free of %u, %u kB of RAM", camera_size_width(setup.size),
          camera_size_height(setup.size), static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024),
          static_cast<unsigned>(heap_caps_get_total_size(MALLOC_CAP_SPIRAM) / 1024),
          static_cast<unsigned>(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
     const esp_err_t opened = esp_camera_init(&config);
     if (opened != ESP_OK) {
-      // **I el número del driver, que és el que diu què ha passat** (docs/47): `0x105` és que l'SCCB no ha contestat ningú
-      // (pins, alimentació o rellotge del sensor), `0x106` que hi ha bus però cap sensor que el driver conegui, `0x101` que no
-      // hi ha hagut lloc per als coixins. Un «no s'ha obert» a seques són tres averies diferents dites igual.
+      // **And the number of the driver, which is the one that says what has happened** (docs/47): `0x105` is that nobody has answered the SCCB
+      // (pins, supply or clock of the sensor), `0x106` that there is a bus but no sensor the driver knows, `0x101` that there has not
+      // been room for the buffers. A plain «it has not opened» is three different faults said the same way.
       char bus[96];
       look_at_the_bus(wiring_, bus, sizeof bus);
       snprintf(why_, sizeof why_, "0x%x %s, %s, %u kB of RAM free (%u kB together), %u kB of PSRAM free",
@@ -304,12 +304,12 @@ class TheCamera : public ICamera {
     return true;
   }
 
-  // **El llum** (docs/47): a la TimerCamera-F el LED de la placa és el flaix del sensor, i el que fa aquesta porta és encendre'l
-  // mentre es fa la foto —el pin és GPIO2 i el driver no el toca— (docs/50).
+  // **The light** (docs/47): on the TimerCamera-F the LED of the board is the flash of the sensor, and what this door does is turn it on
+  // while the photo is taken —the pin is GPIO2 and the driver does not touch it— (docs/50).
   bool camera_flash(bool on) override {
     if (wiring_.pin_flash < 0) return false;
-    // **El pin s'ha de fer de sortida abans de poder-lo encendre** (1.1.0): `gpio_set_level` sobre un pin que segueix essent
-    // d'entrada no fa res i no diu res, i el flaix no s'encenia amb cap error enlloc. Es configura una vegada i prou (docs/47).
+    // **The pin has to be made an output before it can be turned on** (1.1.0): `gpio_set_level` over a pin that is still an
+    // input does nothing and says nothing, and the flash did not turn on with any error anywhere. It is configured once and that is it (docs/47).
     if (!flash_ready_) {
       gpio_config_t config = {};
       config.pin_bit_mask = 1ULL << static_cast<uint32_t>(wiring_.pin_flash);

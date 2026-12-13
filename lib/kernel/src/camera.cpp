@@ -1,5 +1,5 @@
-// **La càmera del sistema** (1.1.0): una sola instància, oberta quan algú la vol i adormida quan no. El que hi ha aquí és la
-// política —qui mana, quant triga a adormir-se, quants cops s'ha demanat— i el maquinari és del HAL (docs/47, docs/50).
+// **The system's camera** (1.1.0): a single instance, open when somebody wants it and asleep when not. What is here is the
+// policy —who commands, how long it takes to fall asleep, how many times it has been asked for— and the hardware belongs to the HAL (docs/47, docs/50).
 #include "kernel/camera.h"
 
 #include "kernel/cfg.h"
@@ -12,9 +12,9 @@ namespace kernel {
 namespace camera {
 namespace {
 
-// **La placa es pregunta cada cop i la resposta no es desa** (1.1.23): el HAL ja té el seu driver en un `static`
-// —`esp32_camera_with` el fa una vegada— i el que aquesta funció desava era una segona memòria cau que deia el mateix
-// per sempre. A l'emulador el model mana i la suite en canvia un de cada cas: una resposta desada quan la placa era
+// **The board is asked every time and the answer is not saved** (1.1.23): the HAL already has its driver in a `static`
+// —`esp32_camera_with` makes it once— and what this function saved was a second cache that said the same
+// for ever. In the emulator the model commands and the suite changes one per case: an answer saved when the board was
 // l'ATOM deixava la TimerCamera sense taula `camera` (mesurat, 9/12, i era el vermell de tres casos de docs/47).
 hal::ICamera* the_camera() { return hal::platform().camera(); }
 
@@ -27,7 +27,7 @@ int64_t g_last_use_ms = 0;
 uint32_t g_idle_ms = 60 * 1000;
 bool g_asleep = false;
 
-// ---- les portes, en el vocabulari del nucli i sense Lua pel mig (docs/20, docs/30) ----
+// ---- the doors, in the kernel's vocabulary and with no Lua in between (docs/20, docs/30) ----
 
 bool op_available() { return available(); }
 
@@ -80,8 +80,8 @@ bool op_status(luabind::CameraOps::Status& out) {
 }  // namespace
 
 void boot() {
-  // **El que la placa recorda** (1.1.1, docs/47): `cfg::boot` ja ha llegit l'NVS quan el nucli arriba aquí (kernel.cpp), o sigui
-  // que la son del sensor neix amb el valor de la persona i no amb el de fàbrica.
+  // **What the board remembers** (1.1.1, docs/47): `cfg::boot` has already read the NVS when the kernel gets here (kernel.cpp), so
+  // the sensor's sleep is born with the person's value and not with the factory one.
   set_idle_ms(static_cast<uint32_t>(kernel::cfg::camera_idle_seconds()) * 1000);
   luabind::CameraOps ops = {};
   ops.available = &op_available;
@@ -131,7 +131,7 @@ bool begin(hal::CameraSize size_wanted, uint8_t quality_wanted) {
       g_asleep = false;
       return true;
     }
-    // **Un canvi de mida torna a obrir el sensor**: el driver no el canvia sol sense tornar-li els buffers, i la mida és el que
+    // **A change of size opens the sensor again**: the driver does not change it by itself without giving the buffers back, and the size is what
     // fa la foto gran o petita (docs/47).
     cam->camera_sleep();
     g_open = false;
@@ -139,9 +139,9 @@ bool begin(hal::CameraSize size_wanted, uint8_t quality_wanted) {
   hal::CameraSetup setup;
   setup.size = size_wanted;
   setup.quality = quality_wanted;
-  // **Tres coixins i no dos** (1.1.10): mentres s'envia una foto per HTTPS el sensor segueix escrivint, i amb dos n'hi ha prou que
-  // la tasca de la càmera s'encansi perquè la cua d'esdeveniments desbordi (`cam_hal: EV-EOF-OVF`). Un tercer coixí és un
-  // fotograma més d'aire i, a 800x600 en JPEG, noranta-sis kilobytes de PSRAM (docs/47, docs/75).
+  // **Three cushions and not two** (1.1.10): while a photo is being sent over HTTPS the sensor keeps writing, and with two it is enough that
+  // the camera task stalls for the event queue to overflow (`cam_hal: EV-EOF-OVF`). A third cushion is one
+  // more frame of air and, at 800x600 in JPEG, ninety-six kilobytes of PSRAM (docs/47, docs/75).
   setup.buffers = 3;
   setup.latest = true;
   if (!cam->camera_begin(setup)) return false;
@@ -164,12 +164,12 @@ bool frame(hal::CameraFrame& out, uint32_t timeout_ms) {
     ++g_pictures;
     return true;
   }
-  // **El sensor s'ha encallat i es torna a obrir** (1.1.10, i ve del `cam_hal: EV-EOF-OVF` de la placa): quan la cua
-  // d'esdeveniments del driver desborda, aquest atura el DMA i deixa el seu estat a `IDLE`; si els coixins es queden marcats com
-  // a ocupats, cap fotograma més no arriba i `esp_camera_fb_get` espera quatre segons i torna NULL. Un fotograma llençat és
-  // normal; un driver que no es recupera sol, no, i esperar que es desencalli tot sol és una càmera que deixa de fer fotos fins
-  // al proper reinici. Tancar-lo i tornar-lo a obrir és el que fa el fabricant al seu propi codi quan la foto no arriba, i aquí
-  // costa el mateix que despertar-lo (docs/47).
+  // **The sensor has jammed and is opened again** (1.1.10, and it comes from the board's `cam_hal: EV-EOF-OVF`): when the
+  // driver's event queue overflows, it stops the DMA and leaves its state at `IDLE`; if the cushions stay marked as
+  // busy, no more frames arrive and `esp_camera_fb_get` waits four seconds and returns NULL. A frame thrown away is
+  // normal; a driver that does not recover by itself, is not, and waiting for it to unjam by itself is a camera that stops taking photos until
+  // the next restart. Closing it and opening it again is what the manufacturer does in its own code when the photo does not arrive, and here
+  // costs the same as waking it (docs/47).
   log_printf(pal::kLogWarn, "CAM", "no picture came: the sensor is opened again");
   const hal::CameraSize keep_size = g_size;
   const uint8_t keep_quality = g_quality;

@@ -1,4 +1,4 @@
-// **Guardar un canvas com a imatge, fet pel sistema** (0.192.51): el que l'app no ha de fer amb mig milió de voltes de Lua.
+// **Save a canvas as an image, done by the system** (0.192.51): what the app does not have to do with half a million Lua loops.
 #ifndef LUNOK_KERNEL_CANVAS_EXPORT_H
 #define LUNOK_KERNEL_CANVAS_EXPORT_H
 

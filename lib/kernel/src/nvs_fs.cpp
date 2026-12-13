@@ -13,8 +13,8 @@ namespace {
 const size_t kValueCap = 1024;
 const size_t kNameCap = 64;
 
-// **El kilobyte del valor es demana quan el primer fitxer de la NVS s'obre** (0.190.206, l'amo: *«aprofitar al màxim la PSRAM i fer
-// tot lo raonablement més dinàmic possible»*). It has to persist between the calls of one open file —`read` walks it with `g_pos`—
+// **The value's kilobyte is asked for when the first NVS file opens** (0.190.206, the owner: *«make the most of the PSRAM and make
+// everything as dynamic as reasonably possible»*). It has to persist between the calls of one open file —`read` walks it with `g_pos`—
 // so it is not a block per call but a block that is taken once and kept, from the extra memory when the board has it. **The claim
 // that opening a file must not allocate** was the reason it was a `.bss` kilobyte; it is still true that opening does not allocate
 // *every* time, and one kilobyte taken from the board's own RAM for the life of the run to browse `/nvs` once is what stopped being

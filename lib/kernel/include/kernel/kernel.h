@@ -12,14 +12,14 @@ void boot(hal::IPlatform& platform);
 // One turn of the main loop: wait for an event, dispatch it, drain the console.
 void poll();
 
-// **Si el darrer son ha estat una arrencada del xip, i es pregunta una vegada per torn** (0.190.68): a la placa un son profund no torna
-// —el xip es reinicia i qui ve després és un `boot`—, i el model de l'emulador no pot reiniciar el procés, o sigui que `poll` deixa el
-// torn quan això és cert i **qui porta l'executable fa el `boot` que el xip faria sol** (`main_host`; el flag el neteja el mateix `boot`).
-// El que això arregla és el forat que l'amo va assenyalar: un emulador que seguia amb el run d'abans d'un son profund no tornava a
-// llegir la marca del son, ni el rellotge, ni la sessió desada, i la pàgina de la persona no tornava mai (docs/50, docs/60, docs/85).
+// **Whether the last sleep was a chip start, and it is asked once per turn** (0.190.68): on the board a deep sleep does not come back
+// —the chip restarts and whoever comes next is a `boot`—, and the emulator's model cannot restart the process, so `poll` gives up the
+// turn when this is true and **whoever carries the executable does the `boot` the chip would do on its own** (`main_host`; the flag is cleared by `boot` itself).
+// What this fixes is the hole the owner pointed out: an emulator that carried on with the run from before a deep sleep did not read
+// the sleep mark again, nor the clock, nor the saved session, and the person's page never came back (docs/50, docs/60, docs/85).
 bool the_chip_restarted();
 
-// **Què ha despertat la volta** (0.189.85): the two counts `stats` prints beside `kernel.loop`. A board that woke up twenty
+// **What woke the turn** (0.189.85): the two counts `stats` prints beside `kernel.loop`. A board that woke up twenty
 // times was doing something; one that woke up five thousand was asking five thousand times whether anything had happened
 // (docs/95).
 void turns(uint32_t& with_event, uint32_t& on_timeout);
@@ -32,7 +32,7 @@ hal::IPlatform& platform();
 
 // **El pany del torn** (0.190.244): the glass, the interpreter and the app belong to the turn, and since the shell is a task of its own a line
 // can arrive in the middle of a turn. This lock makes the two take turns instead of touching the same panel: the turn holds it for the whole
-// turn and the shell holds it around the line it executes, o sigui que el que era cert quan la shell vivia dins del torn continua essent cert
+// turn and the shell holds it around the line it executes, so what was true when the shell lived inside the turn is still true
 // (docs/30, docs/50). On the PC there is no task and the lock is the null one the host PAL makes.
 pal::Lock the_turn();
 void take_the_turn();

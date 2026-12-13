@@ -1,4 +1,4 @@
-// **El lector del recompte d'usos** (0.189.14): one place that turns the session `usage` of the page that counts into an
+// **The reader of the usage count** (0.189.14): one place that turns the session `usage` of the page that counts into an
 // ordered table, so the prompt's `apps`, the launcher's grid and anything that comes later read the same numbers
 // (docs/30, docs/40, docs/75).
 #include "kernel/usage.h"

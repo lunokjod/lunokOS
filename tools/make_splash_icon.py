@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""La icona de l'app «Splash», que és la de les imatges que el sistema pinta.
+"""The icon of the «Splash» app, which is the one of the images the system paints.
 
-**Per què se'n fa una de nova** (0.192.27, l'amo: *«Usa en aquesta nova app l'icona de l'app Splash i fes na nova per l'app
-Splash (recorda que es per veure les imatges dels events de sistema) perqué no confondre al usuari»*): el marc amb les
-muntanyes i el sol és el dibuix de tota la vida del visor d'imatges —el porta `tools/icons/ImageViewer.png` i és el que ara
-té l'app `images`—, i el que ensenya l'app Splash no són fotos de ningú sinó **les imatges que el sistema pinta** en els seus
-moments: l'arrencada, el corrent apagat, el reinici, el cable, el son, la bateria que s'ha acabat i l'error.
+**Why a new one is made** (0.192.27, the owner: *«Use the icon of the Splash app in this new app and make a new one for the app
+Splash (remember that it is to see the images of the system events) so as not to confuse the user»*): the frame with the
+mountains and the sun is the drawing the image viewer has always had —`tools/icons/ImageViewer.png` carries it and it is the one now
+had by the `images` app—, and what the Splash app shows are not photos of anybody but **the images the system paints** in its
+moments: the start, the current switched off, the restart, the cable, the sleep, the battery that has run out and the error.
 
-**El dibuix**: el mateix marc del visor —el contorn de tinta, el paper a dins i el peu gris— i, al mig, el símbol d'encesa
-(el cercle amb una escletxa a dalt i el mànec) en lloc de les muntanyes. És el mateix joc de cinc tons que la resta de
-`tools/icons/` i es reconeix al costat del visor sense confondre's: un és una foto, l'altre és la pantalla del sistema.
+**The drawing**: the same frame of the viewer —the ink outline, the paper inside and the grey foot— and, in the middle, the power symbol
+(the circle with a gap at the top and the handle) instead of the mountains. It is the same set of five tones as the rest of
+`tools/icons/` and it is recognised beside the viewer without being mistaken for it: one is a photo, the other is the screen of the system.
 
     python3 tools/make_splash_icon.py
 
-Escriu `tools/icons/Splash.png`, i d'allà `tools/make_icon.py` en fa la icona de l'app.
+Writes `tools/icons/Splash.png`, and from there `tools/make_icon.py` makes the icon of the app.
 """
 import argparse
 import os
@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "icons", "Splash.png")
 
-# **Els cinc tons de casa**, els mateixos que `tools/icons/ImageViewer.png`: paper, cos, ombra, detall i tinta (docs/45).
+# **The five tones of the house**, the same ones as `tools/icons/ImageViewer.png`: paper, body, shadow, detail and ink (docs/45).
 PAPER = 255
 BODY = 221
 SHADOW = 187
@@ -33,9 +33,9 @@ INK = 68
 SIZE = 448
 SUPERSAMPLE = 4
 
-# **El marc, mesurat al mestre del visor** i no inventat: la caixa és de 344 x 280 a 52,84 del dibuix de 448, el contorn fa
-# setze píxels i les cantonades quaranta-quatre. El símbol d'encesa és el del sistema (`draw_icon`, la marca `poweroff`): un
-# anell amb una escletxa a dalt i un mànec que hi entra, i a l'icone fa cent quaranta píxels de diàmetre.
+# **The frame, measured on the master of the viewer** and not invented: the box is 344 x 280 at 52,84 of the drawing of 448, the outline is
+# sixteen pixels and the corners forty-four. The power symbol is the one of the system (`draw_icon`, the mark `poweroff`): a
+# ring with a gap at the top and a handle that goes into it, and on the icon it is a hundred and forty pixels in diameter.
 FRAME = (52, 84, 396, 364)
 STROKE = 16
 CORNER = 44
@@ -62,8 +62,8 @@ def draw(size):
     stroke = at(STROKE)
     corner = at(CORNER)
 
-    # **El marc**: la tinta de fora, el cos i el paper de dins, i una ombra de dos píxels a baix que és el que fa que el
-    # marc es llegeixi com una cosa que té gruix i no com un rectangle buit (el mateix truc del visor).
+    # **The frame**: the ink outside, the body and the paper inside, and a shadow of two pixels at the bottom which is what makes the
+    # frame read as something that has thickness and not as an empty rectangle (the same trick of the viewer).
     pen.rounded_rectangle([left, top, right, bottom], radius=corner, fill=INK)
     pen.rounded_rectangle([left + stroke, top + stroke, right - stroke, bottom - stroke - at(6)],
                           radius=corner - stroke, fill=BODY)
@@ -71,8 +71,8 @@ def draw(size):
     pen.rounded_rectangle([left + inner, top + inner, right - inner, bottom - inner - at(6)],
                           radius=max(1, corner - inner), fill=PAPER)
 
-    # **El símbol d'encesa al mig del paper**: el cercle amb l'escletxa a dalt, el mànec que hi entra i res més. El que
-    # l'app ensenya són els moments en què el sistema encén, apaga o reinicia la placa.
+    # **The power symbol in the middle of the paper**: the circle with the gap at the top, the handle that goes into it and nothing else. What
+    # the app shows are the moments in which the system switches the board on, off or restarts it.
     cx = (left + right) // 2
     cy = (top + bottom) // 2 - at(6)
     radius = at(GLYPH) // 2
@@ -80,7 +80,7 @@ def draw(size):
     pen.rounded_rectangle([cx - at(GLYPH_STROKE) // 2, cy - radius, cx + at(GLYPH_STROKE) // 2, cy + radius // 5],
                           radius=at(GLYPH_STROKE) // 2, fill=INK)
 
-    # **I el peu del marc en detall**, que és la línia de sota del visor: diu que el marc té fons.
+    # **And the foot of the frame in detail**, which is the line under the viewer: it says that the frame has a background.
     pen.rounded_rectangle([left + stroke, bottom - stroke - at(34), right - stroke, bottom - stroke - at(10)],
                           radius=at(8), fill=DETAIL)
 

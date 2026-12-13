@@ -55,7 +55,7 @@ const size_t kTzCap = 8;  // "+01:00" and the null
 // ahead is a typo and not a place.
 const int32_t kTzMaxMinutes = 14 * 60;
 
-// **El dia de traspàs ja no és un ajust** (0.192.57, l'amo: *«sabem com calcular si es any de taspàs o no ho es… no cal un
+// **Leap day is no longer a setting** (0.192.57, the owner: *«we know how to calculate whether it is a leap year or not… there is no need for a
 // toggle manual»*): a leap year is a fact of the Gregorian calendar, so `cfg/leap` is not read by anything any more and the
 // key only exists here **to be erased from a store an older build wrote** (docs/60, docs/70). The first day of the week is
 // the setting that is left, kept as the word a person reads with `nvs` —`week monday`/`week sunday`— (docs/60, docs/70).
@@ -70,8 +70,8 @@ const char kWeekKey[] = "week";
 // `luabind`, which is the module that counts it: this door keeps the choice and puts it there at boot (docs/20, docs/75).
 const char kTurnKey[] = "turn";
 const size_t kTurnCap = 8;  // "200000" and the null
-// **El sostre de memòria de l'intèrpret** (0.192.94): the key of the store and the room the number has, which is kilobytes —`auto` is the
-// word of the value of sèrie i el número és el que un llegeix amb `nvs`— (docs/20, docs/30, docs/70).
+// **The interpreter's memory ceiling** (0.192.94): the key of the store and the room the number has, which is kilobytes —`auto` is the
+// word of the default value and the number is what one reads with `nvs`— (docs/20, docs/30, docs/70).
 const char kMemKey[] = "mem";
 const size_t kMemCap = 12;  // "auto" or "65535" and the null, with room for what a snprintf may write
 // **El parpalleig del cursor** (0.189.34): the key of the store and the room the number has in it, which is a number of
@@ -79,103 +79,103 @@ const size_t kMemCap = 12;  // "auto" or "65535" and the null, with room for wha
 // key, because a key of a key-value store is one word (docs/30, docs/70).
 const char kCursorKey[] = "cursor";
 const size_t kCursorCap = 8;  // "5000" and the null
-// **Si el llançador ordena les apps pels usos** (0.189.13): kept as the words a person reads in the store —`on` and
+// **Whether the launcher sorts the apps by usage** (0.189.13): kept as the words a person reads in the store —`on` and
 // `off`— like the calendar and the hour of summer, and off until somebody asks for it (docs/30, docs/40).
 const char kSortKey[] = "sort";
-// **L'app dels ajustos** (0.189.109): the name the gear of the panel runs, kept as a name like the app of the start and not as a
+// **The settings app** (0.189.109): the name the gear of the panel runs, kept as a name like the app of the start and not as a
 // path, for the same reason —a path in the settings is a way to make a board open any file at its first breath— (docs/30, docs/40).
 const char kSettingsKey[] = "settings";
-// **Les velocitats permeses** (0.189.107): the three bits of the steps the governor may use, kept as the list a person reads
+// **The allowed speeds** (0.189.107): the three bits of the steps the governor may use, kept as the list a person reads
 // —`80,160,240`— and never as a number, for the same reason the hour is `+01:00` (docs/50, docs/70).
 const char kFreqKey[] = "freq";
 const size_t kFreqCap = 12;  // "80,160,240" and the null
-// **El bloqueig de la pantalla** (0.189.150): l'app que tapa la pàgina, si s'usa a l'arrencada i al despertar, i quants minuts
-// sense tocar res la fan sortir. Tres claus i les tres amb les paraules que una persona llegeix al `nvs` (docs/30, docs/60,
+// **The screen lock** (0.189.150): the app that covers the page, whether it is used at boot and on waking, and how many minutes
+// without touching anything make it come out. Three keys and all three with the words a person reads in the `nvs` (docs/30, docs/60,
 // docs/70).
 const char kLockKey[] = "lock";
 const char kLockOnKey[] = "lockon";
-// **El commutador de la pàgina de Settings→Clock** (0.192.63, l'amo: *«afegir l'opció a l'app Settings->Clock un ToggleBox "Sync with
-// GPS" … En cas d'activa el GPS, es sincronitzarà el rellotge, tant intern com l'RTC»*): el que la placa recorda és si ha de creure
-// l'hora del cel quan en tingui (docs/30, docs/60).
+// **The switch of the Settings→Clock page** (0.192.63, the owner: *«add the option to the Settings->Clock app a ToggleBox "Sync with
+// GPS" … If the GPS is on, the clock will be synchronised, both the internal one and the RTC»*): what the board remembers is whether it has to believe
+// the sky's time when it has one (docs/30, docs/60).
 const char kGpsSyncKey[] = "gpssync";
 const char kSleepKey[] = "sleep";
 const char kTouchWakeKey[] = "touchwake";
 // **La becaina** (0.190.63): the switch of the Battery tab that turns the light sleep of the waits on and off.
 const char kNapKey[] = "nap";
-// **El teclat de Bluetooth, que és una altra porta i un altre commutador** (0.190.180) (docs/30, docs/50).
+// **The Bluetooth keyboard, which is another door and another switch** (0.190.180) (docs/30, docs/50).
 const char kBtKey[] = "bt";
-// **I el volum dels tons** (0.200.80): una decisió de la persona i no un número del driver, o sigui que es desa com el commutador del
+// **And the volume of the tones** (0.200.80): a decision of the person and not a number of the driver, so it is saved like the switch of the
 // Bluetooth i no es perd a cada reinici (docs/30, docs/70).
 const char kBtVolumeKey[] = "vol";
 const uint8_t kVolumeDefault = 25;
-// **La clau `btmode` ja no es llegeix** (0.191.0): hi havia hagut un mode a triar —`keyboard`, `mouse` o `both`— i la placa publica sempre
-// les dues coses, o sigui que la paraula que hi hagi a la botiga no és de ningú. No s'esborra perquè no cal tocar el que ja hi és, i una
-// placa que ve d'una versió anterior no ha de fer res (docs/30, docs/50).
-// **La ràdio del wifi, encesa o apagada** (0.190.221, l'amo: *«Si actives la wifi (passes a "on") està apagada en aquell moment,
-// s'inicialitza»*): el mateix parell de coses que `cfg bt` —una paraula desada i la ràdio de debò—, perquè el commutador de la targeta de la
-// barra no ha de ser una cosa i el prompt una altra (docs/30, docs/50).
+// **The `btmode` key is no longer read** (0.191.0): there used to be a mode to choose —`keyboard`, `mouse` or `both`— and the board always publishes
+// both things, so whatever word is in the store belongs to nobody. It is not erased because there is no need to touch what is already there, and a
+// board coming from an earlier version does not have to do anything (docs/30, docs/50).
+// **The wifi radio, on or off** (0.190.221, the owner: *«If you turn the wifi on (you move it to "on") it is off at that moment,
+// it is initialised»*): the same pair of things as `cfg bt` —a saved word and the real radio—, because the switch of the card of the
+// bar must not be one thing and the prompt another (docs/30, docs/50).
 const char kWifiKey[] = "wifi";
-// **El receptor del cel, encès o apagat** (1.0.12, l'amo: *«Fer que el GPS pugui seguir funcionant en segon pla (el sistema rebent
-// linies nemea i guardant-lo a l'SD com et vaig dir que fessis) un botó com el del bluetooth i wifi es el camí»*): the same pair of
-// things as `cfg wifi` —a word in the store and the module de debò—, and it is remembered across a reboot because a receiver that a
+// **The receiver of the sky, on or off** (1.0.12, the owner: *«Make the GPS keep working in the background (the system receiving
+// nemea lines and saving it to the SD the way I told you to do) a button like the one of bluetooth and wifi is the way»*): the same pair of
+// things as `cfg wifi` —a word in the store and the module for real—, and it is remembered across a reboot because a receiver that a
 // person turned on for a journey has to be on the next morning without anyone asking (docs/30, docs/50).
 const char kGpsKey[] = "gps";
-// **El color i el cursor, encesos o apagats** (0.190.226, l'amo: *«afegeix la comanda ansi on/off (totes les sortides tenen ansi, però amb
-// aquesta opció es filtra abans d'enviar a la línia)»*): el codi porta els codis sempre i aquesta paraula decideix si passen pel filtre que
-// els treu. Neix **encesa** —la font té els codis i el que no els entén els perd— i l'arrencada la posa a `off` sola quan el terminal de
-// l'altre cap no els contesta (docs/30, docs/50).
+// **The colour and the cursor, on or off** (0.190.226, the owner: *«add the ansi on/off command (all outputs have ansi, but with
+// this option it is filtered before sending to the line)»*): the code carries the codes always and this word decides whether they go through the filter that
+// takes them out. It is born **on** —the font has the codes and whoever does not understand them loses them— and the boot sets it to `off` by itself when the terminal on
+// the other end does not answer them (docs/30, docs/50).
 const char kAnsiKey[] = "ansi";
 
-// **I les dues funcions que la llegeixen i la desen són més avall**: la capçalera `kernel/cfg.h` les declara, o sigui que el codi de dalt
-// les pot cridar sense una declaració pròpia (docs/45).
+// **And the two functions that read it and save it are further down**: the header `kernel/cfg.h` declares them, so the code above
+// can call them without a declaration of its own (docs/45).
 const char kUartWakeKey[] = "uartwake";
 const char kLastSleepKey[] = "lastsleep";
 const char kIdleKey[] = "idle";
-// **El nivell del registre** (0.190.89): the word of the row of the System tab, kept like the keyboard's and read by the ring.
+// **The level of the log** (0.190.89): the word of the row of the System tab, kept like the keyboard's and read by the ring.
 const char kLogLevelKey[] = "loglevel";
-// **La llum del vidre** (0.190.106, l'amo: *«Afegeix a Settings->System un toggle amb "Use backlight" i un selector desplegable amb tots els
-// valors possibles del backlight»*): two keys and not one, perquè són dues decisions diferents —si la placa il·lumina el vidre, i amb quanta
-// llum— i una persona vol poder apagar-la sense perdre el nivell que havia triat (docs/30, docs/50).
-// **El règim del tàctil** (0.190.107, l'amo: *«afegeix un toggle que posi "Adaptative touch scan", aquesta opciò activa o desactiva el
-// comportament del panell de baixar la sensibilitat i pujar-la quan hi ha dit»*): a switch of the Input tab and a key of its own, perquè el
-// que decideix és si el vidre escombra deu vegades per segon quan no hi ha ningú o sempre al màxim (docs/30, docs/50).
+// **The glass light** (0.190.106, the owner: *«Add to Settings->System a toggle with "Use backlight" and a drop-down selector with all the
+// possible values of the backlight»*): two keys and not one, because they are two different decisions —whether the board lights the glass, and with how much
+// light— and a person wants to be able to switch it off without losing the level they had chosen (docs/30, docs/50).
+// **The touch panel's mode** (0.190.107, the owner: *«add a toggle that says "Adaptative touch scan", this option turns on or off the
+// panel's behaviour of lowering the sensitivity and raising it when there is a finger»*): a switch of the Input tab and a key of its own, because what
+// it decides is whether the glass sweeps ten times per second when nobody is there or always at maximum (docs/30, docs/50).
 const char kTouchScanKey[] = "touchscan";
-// **El botó de sota el vidre** (0.190.110, l'amo: *«Afegeix a Settings->Input un Toggle per habilitar-lo o deshabilitar-lo "Use software
-// button"»*): un commutador i prou, perquè el botó no té nivell ni mida —el lloc és el de la placa i la zona la calcula el tàctil— (docs/30).
+// **The button under the glass** (0.190.110, the owner: *«Add to Settings->Input a Toggle to enable or disable it "Use software
+// button"»*): one switch and that is it, because the button has no level and no size —the place is the board's and the panel works out the zone— (docs/30).
 const char kSoftwareButtonKey[] = "swbutton";
-// **El llum que s'apaga quan ningú mira** (0.190.118, l'amo: *«unaltre Toggle "Dim when idle" igual que el Sleep when idle o el Lock the
-// screen. Aquest en 1 minut que no es toqui l apantalla el backlight s'apaga i es torna a encendre quan toquen el panell»*): una clau i prou,
-// perquè el minut és del sistema i el que una persona tria és si el vol (docs/30, docs/50).
+// **The light that goes out when nobody is looking** (0.190.118, the owner: *«another Toggle "Dim when idle" like the Sleep when idle or the Lock the
+// screen. This one, after 1 minute without touching the screen the backlight goes out and comes back on when the panel is touched»*): one key and that is it,
+// because the minute belongs to the system and what a person chooses is whether they want it (docs/30, docs/50).
 const char kDimIdleKey[] = "dimidle";
-// **El respir mentre carrega** (0.190.162, l'amo: *«Si el T5S3 està carregant batería vull el efecte "breathe" al backight fins que deixa de
-// carregar. Afegeix un Toggle a l'app Settings->Battery que digui "Breathe while charging"»*): una clau i prou —el gest és el mateix que el
-// del llum que s'apaga quan ningú mira—, i ve **encesa**, perquè un cable que no diu res és el que la persona demanava deixar de tenir (docs/30, docs/50).
+// **The breath while charging** (0.190.162, the owner: *«If the T5S3 is charging the battery I want the "breathe" effect on the backlight until it stops
+// charging. Add a Toggle to the Settings->Battery app that says "Breathe while charging"»*): one key and that is it —the gesture is the same as the one
+// of the light that goes out when nobody is looking—, and it comes **on**, because a cable that says nothing is what the person was asking to stop having (docs/30, docs/50).
 const char kBreatheKey[] = "breathe";
-// **L'avís del cable** (0.190.165, l'amo: *«Afegeix un toggle a Settings->System "Announce charge" (per defecte true) que mostrarà l' splash de
-// "charging" quan es detecti que s'endolla»*): una clau i prou, i ve **encesa** perquè un cable que no diu res és el que la persona vol deixar
-// de tenir; qui no el vol el treu a la pàgina dels ajustos (docs/30, docs/50).
+// **The cable notice** (0.190.165, the owner: *«Add a toggle to Settings->System "Announce charge" (true by default) that will show the splash of
+// "charging" when it detects that it is plugged in»*): one key and that is it, and it comes **on** because a cable that says nothing is what the person wants to stop
+// having; whoever does not want it turns it off on the settings page (docs/30, docs/50).
 const char kAnnounceChargeKey[] = "announcecharge";
 const char kBacklightKey[] = "backlight";
 const char kBacklightLevelKey[] = "backlightlevel";
-// **El gir del vidre** (0.190.281, l'amo: *«Afegeix comanda»*): the turn a person chose with `rotate 90`, desat com qualsevol altre
-// gust del vidre. `270` és el de sempre —la pàgina vertical sobre el vidre apaïsat— i el que no és cap dels quatre girs no és un gir
+// **The turn of the glass** (0.190.281, the owner: *«Add command»*): the turn a person chose with `rotate 90`, saved like any other
+// taste of the glass. `270` is the usual one —the portrait page over the landscape glass— and what is not one of the four turns is not a turn
 // (docs/30, docs/50).
 const char kRotateKey[] = "rotate";
 const uint16_t kRotationDefault = 270;
 const size_t kLogLevelCap = 8;
 const char kLockAfterKey[] = "lockafter";
-// **Quan s'adorm el sensor de la càmera** (1.1.1, docs/47): zero és «mai» i la resta són segons de quietud. La llista és curta a
-// posta —el que una persona pot desfer des del consola— i el valor neix al minut, que és el que la cel·la de la TimerCamera paga
-// sense queixar-se (docs/30, docs/47, docs/75).
+// **When the camera sensor falls asleep** (1.1.1, docs/47): zero is «never» and the rest are seconds of stillness. The list is short on
+// purpose —what a person can undo from the console— and the value is born at one minute, which is what the cell of the TimerCamera pays
+// without complaining (docs/30, docs/47, docs/75).
 const char kCameraIdleKey[] = "cameraidle";
 const uint16_t kCameraIdleSeconds[] = {0, 30, 60, 120, 300};
 const uint16_t kCameraIdleDefault = 60;
 const size_t kLockCap = 40;
 const uint8_t kLockAfterDefault = 10;
-// **Els tres temps de quietud que una persona pot triar** (0.190.13, l'amo: *«Rectifica els temps del DeepSleep, posa de 5,10,15
-// minuts»*): five minutes, ten and fifteen —la llista de la pàgina és aquesta i un número que no hi sigui seria un ajust que la
-// pàgina no sap ensenyar ni desfer—. I són els mateixos tres del pany, o sigui que una persona pot triar que el pany arribi
-// abans que el son (5 de pany i 15 de son), que és l'ordre que té sentit (docs/30, docs/60).
+// **The three stillness times a person can choose** (0.190.13, the owner: *«Fix the DeepSleep times, set 5,10,15
+// minutes»*): five minutes, ten and fifteen —the page's list is this one and a number that is not in it would be a setting the
+// page does not know how to show or undo—. And they are the same three as the lock's, so a person can choose that the lock arrives
+// before the sleep (5 for the lock and 15 for the sleep), which is the order that makes sense (docs/30, docs/60).
 const uint16_t kIdleSeconds[] = {300, 600, 900};
 const uint16_t kIdleDefault = 300;
 const char kOn[] = "on";
@@ -196,81 +196,81 @@ char g_keyboard[kNameCap] = "qwerty";
 char g_boot[kNameCap] = "boot";
 // The app the board starts by itself, empty for none, and it starts as the build's default (0.119.0).
 char g_home[kHomeCap] = LUNOK_HOME_APP;
-// **L'app que obre el botó dels ajustos** (0.189.109): `settings` unless the store says another name, and empty when a person said
+// **The app the settings button opens** (0.189.109): `settings` unless the store says another name, and empty when a person said
 // `none` —a gear that does nothing is a choice and the panel says so before it asks for anything— (docs/30, docs/40).
 char g_settings[kNameCap] = "settings";
-// **El sostre de memòria que una persona ha triat** (0.192.94): zero és `auto`, o sigui la meitat del que la placa dona. És un número de
-// kilobytes i no un punter: el que mana es decideix a l'arrencada de cada app, amb el que la placa diu en aquell moment (docs/20, docs/75).
+// **The memory ceiling a person has chosen** (0.192.94): zero is `auto`, that is half of what the board gives. It is a number of
+// kilobytes and not a pointer: what commands is decided at the boot of each app, with what the board says at that moment (docs/20, docs/75).
 uint32_t g_interpreter_mem_kb = 0;
-// **El bloqueig de la pantalla** (0.189.150): the page, the switch and the minutes. The page starts as `device_lock` —the one
+// **The screen lock** (0.189.150): the page, the switch and the minutes. The page starts as `device_lock` —the one
 // this system carries for exactly this—, the switch off, and ten minutes, which is the middle of the three a person can pick.
 char g_lock[kLockCap] = "device_lock";
 bool g_lock_on = false;
-// **I l'hora del cel, apagada de sèrie** (0.192.63): creure el GPS vol dir que el rellotge de la placa salta quan el cel ho diu, i això
-// és una decisió de la persona —una placa que canvia d'hora tota sola quan el GPS té un mal dia és pitjor que una que va dos segons
+// **And the time of the sky, off by default** (0.192.63): believing the GPS means that the board's clock jumps when the sky says so, and that
+// is a decision of the person —a board that changes its time on its own when the GPS has a bad day is worse than one that is two seconds
 // tard— (docs/30, docs/60).
 bool g_gps_sync = false;
-// **El son sol de la placa** (0.190.5): on by default, which is the rule of law 9; the page of the settings turns it off and this is what
+// **The board's own sleep** (0.190.5): on by default, which is the rule of law 9; the page of the settings turns it off and this is what
 // remembers the answer (docs/60).
 bool g_sleep_on = true;
-// **El dit, apagat de sèrie** (0.190.16): the board hears a finger only when a person asks for it (docs/50, docs/60).
+// **The finger, off by default** (0.190.16): the board hears a finger only when a person asks for it (docs/50, docs/60).
 bool g_wake_on_touch = false;
-// **La becaina, encesa de sèrie** (0.190.63, l'amo: *«[X] Light sleep instead of wait»*): waiting awake is current nobody asked for and a
+// **The nap, on by default** (0.190.63, the owner: *«[X] Light sleep instead of wait»*): waiting awake is current nobody asked for and a
 // light sleep keeps everything the system needs; a board that cannot nap ignores it, which is what `power::can_nap` says (docs/50, docs/60).
 bool g_nap_on = true;
-// **Apagat de sèrie a les plaques amb vidre** (0.190.180): encès, la placa és un teclat i no fa becaines; o sigui que el que no es demana no
+// **Off by default on the boards with glass** (0.190.180): on, the board is a keyboard and takes no naps; so what is not asked for does not
 // es paga (docs/60).
 //
-// **I encesa de sèrie a les que no en tenen** (0.200.13, l'amo: *«llavors si pujo el firmware per atom, será per defecte un beacon amb
-// consola i batt?»*): a board with no glass has no page, no keyboard of the page and nobody to point at anything, o sigui que el que li
-// queda del Bluetooth és **el que dona**: el beacon, la consola i el nivell de la bateria. Allà no encendre'l no estalvia res a ningú —
-// no hi ha res a estalviar— i deixa la placa sense la seva única funció fins que una persona trobi la comanda (docs/30, docs/50).
+// **And on by default on the ones that have none** (0.200.13, the owner: *«then if I flash the firmware by atom, will it be a beacon with
+// console and batt by default?»*): a board with no glass has no page, no keyboard of the page and nobody to point at anything, so what
+// is left of Bluetooth for it is **what it gives**: the beacon, the console and the battery level. There, not switching it on saves nothing for anybody —
+// there is nothing to save— and it leaves the board without its only function until a person finds the command (docs/30, docs/50).
 #if LUNOK_GLASS
 bool g_bt_on = false;
 #else
 bool g_bt_on = true;
 #endif
-// **I la ràdio del wifi** (0.190.221): encesa vol dir el driver enlaire, que no és el mateix que estar connectat —una cosa que aquest
-// sistema fa servir i deixa anar quan la feina s'acaba— (docs/30, docs/50).
+// **And the wifi radio** (0.190.221): on means the driver up, which is not the same as being connected —something this
+// system uses and lets go when the job is done— (docs/30, docs/50).
 bool g_wifi_on = false;
-// **I el receptor del cel** (1.0.12): apagat de sèrie, perquè és un mòdul que xucla del rail i ningú no ha de pagar-lo sense haver-ho
-// demanat; el commutador de l'app i `cfg gps on` l'encenen i la paraula es queda (docs/30, docs/50).
+// **And the receiver of the sky** (1.0.12): off by default, because it is a module that sucks from the rail and nobody should pay for it without having
+// asked for it; the app's switch and `cfg gps on` turn it on and the word stays (docs/30, docs/50).
 bool g_gps_on = false;
-// **El valor de sortida d'`ansi`** (0.190.226): the codes are written in the source and the filter is what removes them; el que decideix
-// **qui és a l'altre cap del cable** és la sonda del terminal, i per això des de la 0.200.14 el valor de fàbrica és **apagat** i només s'encén
-// sol si el terminal ha contestat que entén els codis (`ansi_chosen` diu si una persona l'ha triat, que aleshores mana ella) (docs/30, docs/50).
+// **The output value of `ansi`** (0.190.226): the codes are written in the source and the filter is what removes them; what decides
+// **who is on the other end of the wire** is the terminal's probe, and that is why since 0.200.14 the factory value is **off** and it only comes on
+// by itself if the terminal has answered that it understands the codes (`ansi_chosen` says whether a person has chosen it, and then it is the one that commands) (docs/30, docs/50).
 bool g_ansi = false;
 bool g_ansi_chosen = false;
 bool g_uart_wake = true;
 // **Una frase i prou** (0.190.152): the report of the last deep sleep, as the board wrote it. It is a note for a person and not a setting, o
-// sigui que no té valor per defecte ni es valida: el que hi hagi és el que la placa va dir (docs/50, docs/70).
+// so it has no default value and is not validated: what is there is what the board said (docs/50, docs/70).
 char g_last_sleep[160] = {0};
-// **I el nivell, que arrenca en `debug`** (0.190.89): the default is what this system has always written —everything—, i el fila el canvia.
+// **And the level, which starts at `debug`** (0.190.89): the default is what this system has always written —everything—, and the row changes it.
 char g_log_level[kLogLevelCap] = "debug";
-// **El llum del vidre, de sèrie apagat i al mig** (0.190.106): off because a light nobody asked for is current nobody asked for, and half
+// **The glass light, off by default and at the middle** (0.190.106): off because a light nobody asked for is current nobody asked for, and half
 // because a level that is picked for the first time should be worth looking at (docs/30, docs/50).
-// **Adaptatiu de sèrie** (0.190.107): the board comes out of the box saving what can be saved —ten scans a second while nobody is on the
+// **Adaptive by default** (0.190.107): the board comes out of the box saving what can be saved —ten scans a second while nobody is on the
 // glass— and a person who wants the glass at its top speed turns the switch off (docs/30, docs/50).
 bool g_touch_adaptive = true;
-// **Encès de sèrie** (0.190.110): el cercle de sota el vidre hi és a la placa i el que hi ha sota és un fals botó que només funciona perquè el
-// dit toca el panell; o sigui que el sistema el fa servir si no li diuen el contrari (docs/30, docs/50).
+// **On by default** (0.190.110): the circle under the glass is there on the board and what is under it is a fake button that only works because the
+// finger touches the panel; which means the system uses it unless told otherwise (docs/30, docs/50).
 bool g_software_button = true;
-// **Encès de sèrie** (0.190.118): una llum de fons encesa en una placa que no mira ningú és el corrent que aquest sistema estalvia; si una
-// persona vol la pàgina il·luminada tota l'estona, ho apaga aquí (docs/30, docs/50).
+// **On by default** (0.190.118): a backlight on on a board nobody is looking at is the current this system saves; if a
+// person wants the page lit all the time, they switch it off here (docs/30, docs/50).
 bool g_dim_when_idle = true;
-// **El respir del vidre amb el cable posat** (0.190.162): encesa de sèrie —un cable que es veu sense mirar la barra— i la persona la pot treure
-// si vol un vidre quiet mentre la placa es carrega (docs/30, docs/50).
+// **The breath of the glass with the cable plugged in** (0.190.162): on by default —a cable that can be seen without looking at the bar— and the person can take it off
+// if they want a still glass while the board charges (docs/30, docs/50).
 bool g_breathe_on = true;
 bool g_announce_charge = true;
 bool g_backlight = false;
 uint8_t g_backlight_level = 128;
-// **El gir del vidre, i neix on el sistema sempre ha començat** (0.190.281): the portrait page of 540 × 960 over the landscape glass.
+// **The turn of the glass, and it is born where the system has always started** (0.190.281): the portrait page of 540 × 960 over the landscape glass.
 uint16_t g_rotation = kRotationDefault;
 uint8_t g_lock_after = kLockAfterDefault;
-// **I la son del sensor** (1.1.1): el que la placa recorda, i el nucli ho aplica a `camera::boot` (docs/47).
+// **And the sensor's sleep** (1.1.1): what the board remembers, and the kernel applies it at `camera::boot` (docs/47).
 uint16_t g_camera_idle = kCameraIdleDefault;
-// **Quant de quietud abans del son profund** (0.190.9, l'amo: *«afegir selector de temps per l'idle de settings->battery (per fer el
-// DeepSleep)»*): segons, i la política de `power` el llegeix d'aquí en lloc de la constant de deu (docs/30, docs/60).
+// **How much stillness before deep sleep** (0.190.9, the owner: *«add a time selector for the idle of settings->battery (to do the
+// DeepSleep)»*): seconds, and the policy of `power` reads it from here instead of the constant of ten (docs/30, docs/60).
 uint16_t g_idle_seconds = kIdleDefault;
 // The minutes the local hour is ahead of UTC, which is zero until somebody says otherwise (0.125.0).
 int16_t g_tz_minutes = 0;
@@ -281,20 +281,20 @@ uint8_t g_week_start = 1;
 // **A launcher shows the door's order until a person asks for another** (0.189.13): the count of uses is the launcher's
 // and this is only the switch that says whether it sorts by it (docs/30, docs/40).
 bool g_sort_by_usage = false;
-// **Les tres velocitats viuen a `power` i no aquí** (0.189.107): the mask is the policy's own number —it is the governor that
+// **The three speeds live in `power` and not here** (0.189.107): the mask is the policy's own number —it is the governor that
 // has to obey it— and this door reads and writes it there. A byte here and a byte there were eight of `.bss` in a build whose
 // `dram0.bss` is exactly full (docs/75).
 
 bool same(const char* a, const char* b) { return a != nullptr && b != nullptr && strcmp(a, b) == 0; }
 
-// **Cada ajust que es desa, dit amb la seva clau** (0.190.111, l'amo: *«Quan a settings es seleccioni alguna cosa o canvii de valor, ho vull
-// veure al log, amb la clau nvs que es pretén utilitzar»*). There is **one** door that writes a setting and it is this one: nobody in this file
-// calls the store directly any more, o sigui que la línia del registre no es pot oblidar en un ajust i recordar en un altre —que és exactament
-// com es perd una clau—. El valor es diu tal com queda desat, i el nom sencer `cfg/<clau>` és el que una persona busca amb `nvs` o amb `mem`
+// **Every setting that is saved, said with its key** (0.190.111, the owner: *«When something is selected in settings or changes value, I want
+// to see it in the log, with the nvs key that is meant to be used»*). There is **one** door that writes a setting and it is this one: nobody in this file
+// calls the store directly any more, so the log line cannot be forgotten in one setting and remembered in another —which is exactly
+// how a key gets lost—. The value is said as it is left saved, and the full name `cfg/<clau>` is what a person searches for with `nvs` or with `mem`
 // (docs/30, docs/70).
 //
-// **I la botiga respon**: `set` contesta que sí quan ha pres el valor —i amb les escriptures aguantades vol dir «apuntat», no «a la flash»—, o
-// sigui que la línia diu les dues coses: el que s'ha demanat i el que la botiga n'ha fet (docs/70, docs/75).
+// **And the store answers**: `set` answers yes when it has taken the value —and with deferred writes it means «noted», not «in the flash»—, so
+// the line says both things: what has been asked for and what the store has done with it (docs/70, docs/75).
 bool keep(const char* key, const char* value) {
   if (g_nvs == nullptr) {
     log_markf("NVS", "%s/%s = %s, and this board has no store to keep it", kNamespace, key, value);
@@ -302,8 +302,8 @@ bool keep(const char* key, const char* value) {
   }
   meter::Scope scope(meter::kKvSet);
   const bool taken = g_nvs->set(kNamespace, key, value, strlen(value));
-  // **I amb l'etiqueta `NVS`, que és el que una persona busca** (0.190.114): the key of this system is `cfg/<key>` and who has it is the store;
-  // la línia es diu com la cosa que és i no com el mòdul que la demana (docs/30, docs/70).
+  // **And with the `NVS` tag, which is what a person searches for** (0.190.114): the key of this system is `cfg/<key>` and who has it is the store;
+  // the line is said like the thing it is and not like the module that asks for it (docs/30, docs/70).
   log_markf("NVS", "%s/%s = %s%s", kNamespace, key, value, taken ? "" : " (the store refused it)");
   return taken;
 }
@@ -412,8 +412,8 @@ bool remember_touch_adaptive() {
 bool remember_backlight() {
   if (g_nvs == nullptr) return false;
   const char* word = g_backlight ? kOn : kOff;
-  // **La llum són dues claus i les dues es diuen** (0.190.106): the switch and the level; una persona que en canvia una ha de veure les dues
-  // línies, perquè el que es desa és el parell (docs/30, docs/70).
+  // **The light is two keys and both are said** (0.190.106): the switch and the level; a person who changes one has to see both
+  // lines, because what is saved is the pair (docs/30, docs/70).
   char level[8] = {0};
   snprintf(level, sizeof(level), "%u", static_cast<unsigned>(g_backlight_level));
   const bool on_kept = keep(kBacklightKey, word);
@@ -519,7 +519,7 @@ bool remember_camera_idle() {
 bool remember_freq() {
   if (g_nvs == nullptr) return false;
   char text[kFreqCap] = {0};
-  // **I el que es desa són el terra i el sostre** (0.190.175): a mask written by an older build can carry the middle bit, and a rule that
+  // **And what is saved are the floor and the ceiling** (0.190.175): a mask written by an older build can carry the middle bit, and a rule that
   // reads it back as if it were still a setting is a rule that lies about what the board does (docs/50, docs/60).
   if (!freq_text(text, sizeof(text), static_cast<uint8_t>(freq_mask() & 0x05))) return false;
   return keep(kFreqKey, text);
@@ -552,16 +552,16 @@ void apply() {
   }
   hal::IStorage* storage = same(g_unit, "sd") ? g_card : g_flash;
   vfs::set_cfg_storage((g_unit[0] != '\0') ? storage : nullptr, g_unit);
-  // **I el terra de les apps, que és la mateixa tria** (0.190.8, l'amo: *«perqué es perden les dades d'historic de Battery i
-  // TimeClock al pujar un firmware nou? les dades no es guarden a l'SD ? … He perdut totes les dades d'avui»*): `/data/<id>/`
-  // era el flaix sempre —`vfs::init` el muntava sobre littlefs i prou—, o sigui que `pio run -t uploadfs`, que reescriu la
-  // partició littlefs sencera des de `build/disk/<entorn>`, s'enduia amb cada firmware el registre de la bateria, les marques
-  // del rellotge, els events de l'agenda i les mostres del temps. Amb la targeta triada —o amb `auto`, que és la targeta quan
-  // n'hi ha— `/data` és a la targeta, i això un flaix no ho toca (docs/30, docs/70, docs/80).
+  // **And the floor of the apps, which is the same choice** (0.190.8, the owner: *«why are the history data of Battery and
+  // TimeClock lost when flashing a new firmware? aren't the data saved to the SD ? … I have lost all today's data»*): `/data/<id>/`
+  // was always the flash —`vfs::init` mounted it over littlefs and that was it—, so `pio run -t uploadfs`, which rewrites the
+  // whole littlefs partition from `build/disk/<entorn>`, took away with every firmware the battery's log, the marks
+  // of the clock, the events of the agenda and the samples of the time. With the card chosen —or with `auto`, which is the card when
+  // there is one— `/data` is on the card, and a flash does not touch that (docs/30, docs/70, docs/80).
   //
-  // **No és un ajust nou**: és el «disc preferit» que ja hi era (`cfg auto|sd|littlefs`, la fila *Preferred disk* de la
-  // pestanya Disk) i que decidia només `/cfg`. Una segona preferència per a la mateixa pregunta seria dues portes que poden
-  // dir coses diferents i vint bytes de DRAM que la Paper no té (mesurat el 18/11: `dram0_0_seg` overflowed by 24 bytes).
+  // **It is not a new setting**: it is the «preferred disk» that was already there (`cfg auto|sd|littlefs`, the *Preferred disk* row of the
+  // Disk tab) and that decided only `/cfg`. A second preference for the same question would be two doors that can
+  // say different things and twenty bytes of DRAM that the Paper does not have (measured on 18/11: `dram0_0_seg` overflowed by 24 bytes).
   if (g_unit[0] != '\0' && storage != nullptr) {
     storage->mkdir("data");
     vfs::set_data_storage(storage, g_unit);
@@ -572,10 +572,10 @@ void apply() {
 
 }  // namespace
 
-// **La darrera dormida, desada a la botiga** (0.190.151, l'amo: *«el botó de power fa un reset i tot s'envà a la merda»*): the RTC RAM of
+// **The last sleep, saved in the store** (0.190.151, the owner: *«the power button does a reset and everything goes to shit»*): the RTC RAM of
 // this board goes away with the supply, so the line the board can say at the boot that follows a deep sleep is written here while it
 // is fresh, and `power last` answers from here when the power button has emptied everything else (docs/50, docs/70).
-// **Fora de l'anonimat, que és el que fa que es pugui cridar**: a symbol inside it is private to this file and the link would not find
+// **Outside the anonymous namespace, which is what makes it callable**: a symbol inside it is private to this file and the link would not find
 // it, which is exactly what happened when it was first written here (docs/95).
 bool keep_the_last_sleep(const char* text) {
   if (text == nullptr || text[0] == '\0') return false;
@@ -650,10 +650,10 @@ void boot(hal::IPlatform& platform) {
   // argue about it would be a boot that cannot be told anything (docs/30, docs/40, docs/70).
   char raw_home[kHomeCap] = {0};
   size_t home_len = 0;
-  // **Una placa que neix per fer una cosa no pregunta quina és** (1.1.22): `LUNOK_HOME_FIXED` diu que el nom de sèrie d'aquest build mana
-  // sobre la memòria, i és el que la TimerCamera-F necessita —una càmera endollada en un racó no té ningú que li escrigui `cfg home`, i
-  // la memòria d'una placa que ha viscut altres vides la podia fer arrencar al prompt per sempre més—. La clau es continua desant, però
-  // no es llegeix; i `cfg home` ho diu on es toca (docs/30, docs/40, docs/47).
+  // **A board born to do one thing does not ask which one** (1.1.22): `LUNOK_HOME_FIXED` says that the default name of this build commands
+  // over the memory, and it is what the TimerCamera-F needs —a camera plugged into a corner has nobody to write `cfg home` for it, and
+  // the memory of a board that has lived other lives could make it start at the prompt for ever more—. The key is still saved, but
+  // it is not read; and `cfg home` says so where it matters (docs/30, docs/40, docs/47).
   if (g_nvs != nullptr && !home_app_is_the_builds()) {
     meter::Scope scope(meter::kKvGet);
     if (g_nvs->get(kNamespace, kHomeKey, raw_home, sizeof(raw_home) - 1, home_len) && home_len > 0 &&
@@ -684,10 +684,10 @@ void boot(hal::IPlatform& platform) {
       }
     }
   }
-  // **La clau del dia de traspàs d'una placa vella s'esborra** (0.192.57): a key nobody reads is a key a person sees with
-  // `nvs` and cannot explain, i el que aquest build ha de deixar és un magatzem sense l'opció que ja no existeix. L'esborrar
-  // d'una clau que no hi és no escriu res, o sigui que el preu d'això és una crida per arrencada —i es compta com el que és,
-  // una escriptura, perquè un esborrar desgasta la flash com qualsevol altra (docs/60, docs/70, docs/75).
+  // **The leap-day key of an old board is erased** (0.192.57): a key nobody reads is a key a person sees with
+  // `nvs` and cannot explain, and what this build has to leave is a store without the option that no longer exists. Erasing
+  // a key that is not there writes nothing, so the price of this is a call per boot —and it is counted as what it is,
+  // a write, because an erase wears the flash like any other (docs/60, docs/70, docs/75).
   if (g_nvs != nullptr) {
     meter::Scope scope(meter::kKvSet);
     if (g_nvs->erase(kNamespace, kLeapKey)) {
@@ -727,7 +727,7 @@ void boot(hal::IPlatform& platform) {
   // typo, a zero— falls back to the one this build ships and says so, because an app that is never cut is a board that
   // stops answering the hand and nobody would know why (docs/20, docs/75).
   luabind::set_turn_budget(luabind::turn_budget_default());
-  // **I el parpalleig del cursor torna al del build abans de llegir el disc** (0.189.34): the same rule the slice and the
+  // **And the cursor blink goes back to the build's one before reading the disk** (0.189.34): the same rule the slice and the
   // offset follow —a second boot of the same object does not inherit what the run before wrote— (docs/30, docs/90).
   luabind::set_caret_blink_ms(luabind::caret_blink_default_ms());
   char raw_cursor[kCursorCap] = {0};
@@ -747,9 +747,9 @@ void boot(hal::IPlatform& platform) {
       }
     }
   }
-  // **I el sostre de memòria de l'intèrpret** (0.192.94): `auto` i una paraula que no és un número tornen al valor de sèrie, i el número es
-  // queda com a número de kilobytes fins que algú el torni a mirar —és l'arrencada de cada app qui el compara amb el que la placa dona, i
-  // allà es queda dins del que hi cap— (docs/20, docs/75).
+  // **And the interpreter's memory ceiling** (0.192.94): `auto` and a word that is not a number go back to the default value, and the number
+  // stays as a number of kilobytes until somebody looks at it again —it is the boot of each app that compares it with what the board gives, and
+  // there it stays inside what fits— (docs/20, docs/75).
   {
     char raw_mem[kMemCap] = {0};
     size_t mem_len = 0;
@@ -785,7 +785,7 @@ void boot(hal::IPlatform& platform) {
       }
     }
   }
-  // **L'app dels ajustos, si la botiga en diu una** (0.189.109): `none` is the word that puts the gear back to nothing, exactly like
+  // **The settings app, if the store names one** (0.189.109): `none` is the word that puts the gear back to nothing, exactly like
   // the app of the start, and a name longer than an app of this system has is not a name and is said (docs/30, docs/40).
   snprintf(g_settings, sizeof(g_settings), "%s", "settings");
   {
@@ -804,7 +804,7 @@ void boot(hal::IPlatform& platform) {
       }
     }
   }
-  // **El bloqueig de la pantalla, si la botiga en diu res** (0.189.150): the page, the switch and the minutes. A `lockon` that
+  // **The screen lock, if the store says anything about it** (0.189.150): the page, the switch and the minutes. A `lockon` that
   // is neither `on` nor `off` leaves the switch off and says so —a switch that reads half a word is a board that locks
   // itself or does not for a reason nobody can see— and the minutes only take the three the page offers.
   {
@@ -832,7 +832,7 @@ void boot(hal::IPlatform& platform) {
           log_printf(pal::kLogWarn, "CFG", "sleep '%s' is not on or off; the board keeps its own policy", raw_sleep);
         }
       }
-      // **I el volum**, que és el número del costat (docs/30, docs/70).
+      // **And the volume**, which is the number next to it (docs/30, docs/70).
       char raw_vol[8] = {0};
       size_t vol_len = 0;
       if (g_nvs->get(kNamespace, kBtVolumeKey, raw_vol, sizeof(raw_vol) - 1, vol_len) && vol_len > 0 &&
@@ -851,8 +851,8 @@ void boot(hal::IPlatform& platform) {
           log_printf(pal::kLogWarn, "CFG", "bt '%s' is not on or off; the keyboard stays off", raw_bt);
         }
       }
-      // **I la ràdio del wifi** (0.190.221): es llegeix aquí amb tota la resta i s'aplica més avall, perquè `cfg::boot` passa abans que
-      // `net::boot` i la ràdio encara no té porta en aquest moment.
+      // **And the wifi radio** (0.190.221): it is read here with all the rest and applied further down, because `cfg::boot` runs before
+      // `net::boot` and the radio has no door at this moment yet.
       char raw_wifi[8] = {0};
       size_t wifi_len = 0;
       if (g_nvs->get(kNamespace, kWifiKey, raw_wifi, sizeof(raw_wifi) - 1, wifi_len) && wifi_len > 0 &&
@@ -864,8 +864,8 @@ void boot(hal::IPlatform& platform) {
           log_printf(pal::kLogWarn, "CFG", "wifi '%s' is not on or off; the radio stays off", raw_wifi);
         }
       }
-      // **I el color** (0.190.226): la paraula es llegeix amb tota la resta, i el que no és `on` ni `off` no la toca —el valor de fàbrica és
-      // `on` i una paraula trencada no ha de decidir res (docs/30, docs/50).
+      // **And the colour** (0.190.226): the word is read with all the rest, and what is neither `on` nor `off` does not touch it —the factory value is
+      // `on` and a broken word must not decide anything (docs/30, docs/50).
       char raw_ansi[8] = {0};
       size_t ansi_len = 0;
       if (g_nvs->get(kNamespace, kAnsiKey, raw_ansi, sizeof(raw_ansi) - 1, ansi_len) && ansi_len > 0 &&
@@ -929,8 +929,8 @@ void boot(hal::IPlatform& platform) {
           log_printf(pal::kLogWarn, "CFG", "nap '%s' is not on or off; the waits stay awake", raw_nap);
         }
       }
-      // **I el llindar del registre** (0.190.89): the word of the row of the System tab; el ring no filtra res mentre no se sap què vol
-      // la persona, i el que es llegeix aquí és el que val per a aquest run (docs/30, docs/50).
+      // **And the log threshold** (0.190.89): the word of the row of the System tab; the ring filters nothing while it is not known what
+      // the person wants, and what is read here is what counts for this run (docs/30, docs/50).
       char raw_log[kLogLevelCap] = {0};
       size_t log_len = 0;
       if (g_nvs->get(kNamespace, kLogLevelKey, raw_log, sizeof(raw_log) - 1, log_len) && log_len > 0 &&
@@ -945,10 +945,10 @@ void boot(hal::IPlatform& platform) {
       }
       pal::LogLevel restored = pal::kLogDebug;
       if (log_level_from_name(g_log_level, &restored)) log_set_level(restored);
-      // **I els tres ajustos de la 0.190.106 i la 0.190.110, llegits com tots els altres** (0.190.111): the light of the glass, its level,
-      // the button under the glass and the scan of the panel were read **inside the block of the log level**, o sigui que només tornaven si la
-      // clau `loglevel` era a la botiga —que és el cas estrany—. Amb la clau absent, un commutador que una persona havia encès tornava apagat a
-      // cada arrencada, i això era el que no anava bé (docs/30, docs/70).
+      // **And the three settings of 0.190.106 and 0.190.110, read like all the others** (0.190.111): the light of the glass, its level,
+      // the button under the glass and the scan of the panel were read **inside the block of the log level**, so they only came back if the
+      // `loglevel` key was in the store —which is the strange case—. With the key absent, a switch that a person had turned on came back off at
+      // every boot, and that was what was not right (docs/30, docs/70).
       char raw_dim[8] = {0};
       size_t dim_len = 0;
       if (g_nvs->get(kNamespace, kDimIdleKey, raw_dim, sizeof(raw_dim) - 1, dim_len) && dim_len > 0 &&
@@ -1078,7 +1078,7 @@ void boot(hal::IPlatform& platform) {
                      static_cast<unsigned>(g_lock_after));
         }
       }
-      // **I quan s'adorm el sensor de la càmera** (1.1.1, docs/47), amb la mateixa forma: un número que no és cap dels cinc es
+      // **And when the camera sensor falls asleep** (1.1.1, docs/47), in the same shape: a number that is not one of the five
       // queda on era i ho diu.
       char raw_camera[8] = {0};
       size_t camera_len = 0;
@@ -1099,8 +1099,8 @@ void boot(hal::IPlatform& platform) {
       }
     }
   }
-  // **I quanta quietud vol la persona abans del son** (0.190.9), amb la mateixa forma que els minuts del pany: un número que no
-  // és cap dels tres es queda on era i ho diu (docs/30, docs/60).
+  // **And how much stillness the person wants before sleep** (0.190.9), in the same shape as the lock's minutes: a number that is not
+  // one of the three stays where it was and says so (docs/30, docs/60).
   {
     char raw_idle[8] = {0};
     size_t idle_len = 0;
@@ -1117,7 +1117,7 @@ void boot(hal::IPlatform& platform) {
       }
     }
   }
-  // **Les velocitats permeses, llegides abans d'aplicar res**: the mask is what the governor may use, so it has to be in
+  // **The permitted speeds, read before applying anything**: the mask is what the governor may use, so it has to be in
   // `power` before the first paint of the boot asks for the top step (0.189.107, docs/50, docs/60).
   power::set_allowed_steps(kFreqAll);
   {
@@ -1139,7 +1139,7 @@ void boot(hal::IPlatform& platform) {
     }
   }
   apply();
-  // **I si el llançador ordena les apps pels usos** (0.189.13): a word that is neither `on` nor `off` leaves the switch
+  // **And whether the launcher sorts the apps by usage** (0.189.13): a word that is neither `on` nor `off` leaves the switch
   // where it was —off— and says so, like the calendar does with a week that is not a week (docs/30, docs/40).
   char raw_sort[kNameCap] = {0};
   size_t sort_len = 0;
@@ -1157,30 +1157,30 @@ void boot(hal::IPlatform& platform) {
   }
   char freq_words[kFreqCap] = {0};
   freq_text(freq_words, sizeof(freq_words), freq_mask());
-  // **Tres línies i no una, i la tercera vegada que es parteix** (0.189.150 i 0.190.32): the summary grew past the hundred
-  // and ninety-two bytes of a line of the registry twice, o sigui que la cua s'escrivia i no es veia. La primera línia és
-  // **el disc i el calendari**, la segona **la política del processador i de la pàgina**, i la tercera **les apps que una
-  // persona ha triat**, que és la pestanya System llegida en veu alta. **I el motiu de la tercera**: un magatzem amb un nom
-  // llarg —`littlefs` en lloc de `sd`— ja torna a passar dels cent noranta-dos bytes i el `cpu allows 80,160,240` sortia com
+  // **Three lines and not one, and the third time it is split** (0.189.150 and 0.190.32): the summary grew past the hundred
+  // and ninety-two bytes of a line of the registry twice, so the tail was written and not seen. The first line is
+  // **the disk and the calendar**, the second **the policy of the processor and of the page**, and the third **the apps a
+  // person has chosen**, which is the System tab read aloud. **And the reason for the third one**: a store with a long
+  // name —`littlefs` instead of `sd`— goes past the hundred and ninety-two bytes again and `cpu allows 80,160,240` came out as
   // `cpu allows 80,16…` al log del 19/11 (docs/30, docs/45).
-  // **I el llindar del registre, que decideix quantes d'aquestes línies es veuen** (0.190.89): a line that says the level is written
+  // **And the log threshold, which decides how many of these lines are seen** (0.190.89): a line that says the level is written
   // after the filter is already set, or the summary of the boot would be the first thing the filter hides (docs/30, docs/50).
   log_printf(pal::kLogInfo, "CFG", "the camera sleeps after %u s of quiet", static_cast<unsigned>(g_camera_idle));
   log_printf(pal::kLogInfo, "CFG", "/cfg on %s (asked for %s), keyboard %s, log %s, boot %s, tz %+03d:%02d, dst %s, week %s",
              (g_unit[0] != '\0') ? g_unit : "nowhere", g_preference, g_keyboard, g_log_level, g_boot, g_tz_minutes / 60,
              (g_tz_minutes < 0 ? -g_tz_minutes : g_tz_minutes) % 60, g_dst ? kOn : kOff,
              (g_week_start == 7) ? kSunday : kMonday);
-  // **I la velocitat de la CPU, que es deia a mitges** (0.190.86): the line said which steps are allowed and nothing about
+  // **And the speed of the CPU, which was said by halves** (0.190.86): the line said which steps are allowed and nothing about
   // the two things that decide what the board actually does —whether the scaling is on, and which step a person chose—, o sigui
-  // que una placa amb l'escala apagada i la CPU pujant a 240 era exactament el cas que no es podia veure d'aquesta línia (i el
-  // `cpu allows` hi sortia sense l'espai, que és el senyal que la línia ja anava curta) (docs/50, docs/60).
+  // that a board with the scale off and the CPU going up to 240 was exactly the case that could not be seen from this line (and the
+  // `cpu allows` came out without the space, which is the sign that the line was already short) (docs/50, docs/60).
   log_printf(pal::kLogInfo, "CFG",
              "the page: turn %u, sort apps by usage %s, cursor delay %d ms, cpu %s (allows %s, speed %u), nap %s",
              static_cast<unsigned>(luabind::turn_budget()), g_sort_by_usage ? kOn : kOff,
              static_cast<int>(luabind::caret_blink_ms()), power::cpu_auto() ? kOn : kOff, freq_words,
              static_cast<unsigned>(power::resting_cpu_mhz()), g_nap_on ? kOn : kOff);
-  // **I els ajustos del maquinari, que també es llegeixen a l'arrencada** (0.190.111): the glass's light, the button under it and the scans of
-  // the panel; una línia que diu el que ha tornat, perquè un commutador que no sobreviu a un reinici es vegi en una línia i no en tres pantalles
+  // **And the hardware settings, which are also read at boot** (0.190.111): the glass's light, the button under it and the scans of
+  // the panel; one line that says what has come back, so that a switch that does not survive a restart is seen in one line and not in three screens
   // (docs/30, docs/70).
   log_printf(pal::kLogInfo, "CFG",
              "the glass: backlight %s at %u, out when idle %s, button under it %s, adaptive scan %s, wake on touch %s, "
@@ -1190,11 +1190,11 @@ void boot(hal::IPlatform& platform) {
              static_cast<unsigned>(g_rotation));
   log_printf(pal::kLogInfo, "CFG", "and on a cable the glass breathes %s and the picture of the charge is %s",
              g_breathe_on ? kOn : kOff, g_announce_charge ? kOn : kOff);
-  // **I la consola com a porta de la becaina, i només de la becaina** (0.190.147, 0.190.152, l'amo: *«l'UART si que ha de despertar el
-  // lightSleep, si no no es pot usar la shell per serial (es menja caràcters) pero no de DeepSleep»*): the switch is said with the two
-  // halves of its meaning in one line, perquè una persona ha de veure d'un cop que el son profund no en depèn pas (docs/30, docs/50).
+  // **And the console as a door of the nap, and only of the nap** (0.190.147, 0.190.152, the owner: *«the UART does have to wake the
+  // lightSleep, otherwise the shell cannot be used over serial (it eats characters) but not DeepSleep»*): the switch is said with the two
+  // halves of its meaning in one line, because a person has to see at a glance that deep sleep does not depend on it at all (docs/30, docs/50).
   log_printf(pal::kLogInfo, "CFG", "the console wakes a nap and never a deep sleep: %s", g_uart_wake ? kOn : kOff);
-  // **I si l'hora del cel mana** (0.192.63): una línia i prou, perquè és una decisió que es pren una vegada i que després ningú no
+  // **And whether the time of the sky commands** (0.192.63): one line and that is it, because it is a decision taken once and that afterwards nobody
   // recorda haver pres (docs/30, docs/60).
   log_printf(pal::kLogInfo, "CFG", "the clock is set from the sky: %s", g_gps_sync ? kOn : kOff);
   // **I el receptor** (1.0.12): the switch a person left in the GPS app, which is what makes the sky turn on with the board and not
@@ -1204,12 +1204,12 @@ void boot(hal::IPlatform& platform) {
              (g_home[0] != '\0') ? g_home : "none", (g_settings[0] != '\0') ? g_settings : "none",
              (g_lock[0] != '\0') ? g_lock : "none", g_lock_on ? kOn : kOff, static_cast<unsigned>(g_lock_after));
 
-  // **I que la botiga ha contestat, dit a la primera línia de totes** (0.190.115, l'amo: *«I on dius que es llegeix al boot l'NVS?»*). Les
-  // vint-i-cinc lectures d'aquest `boot` són **silencioses** —una línia per clau serien vint-i-cinc línies dient que tot va bé—, o sigui que el
-  // que faltava era **una** línia que digués que la botiga s'ha llegit i quant hi havia: el nombre de claus del seu espai és el que una persona
-  // compara amb el que creu haver desat, i `0` vol dir que la botiga contesta però és buida (una placa nova) o que no contesta (docs/30, docs/70).
+  // **And that the store has answered, said on the very first line of all** (0.190.115, the owner: *«And where do you say the NVS is read at boot?»*). The
+  // twenty-five reads of this `boot` are **silent** —one line per key would be twenty-five lines saying that all is well—, so what
+  // was missing was **one** line saying that the store has been read and how much was in it: the number of keys in its space is what a person
+  // compares with what they think they saved, and `0` means that the store answers but is empty (a new board) or that it does not answer (docs/30, docs/70).
   //
-  // **I és una marca**: aquesta no l'ha de poder amagar un nivell de registre, perquè és la resposta a «on es llegeix l'NVS» (docs/70, docs/75).
+  // **And it is a mark**: a log level must not be able to hide this one, because it is the answer to «where is the NVS read» (docs/70, docs/75).
   uint32_t kept = 0;
   if (g_nvs != nullptr) {
     const char* key = nullptr;
@@ -1220,23 +1220,23 @@ void boot(hal::IPlatform& platform) {
             kNamespace, (g_unit[0] != '\0') ? g_unit : "nowhere");
 }
 
-// **I el teclat s'obre quan el vidre ja hi és, i no abans** (0.191.1, l'amo: *«abort() was called at PC 0x420c49d7 … could not allocate LUT»*):
-// això era la meitat del `cfg::boot` que encén la ràdio si la persona la va deixar encesa, i el seu lloc era **abans de la primera pàgina**
-// —una app que escriu amb ella no ho ha de demanar cada cop— però no abans del **panell**: NimBLE s'hi queda gairebé trenta kilobytes de
-// memòria interna en un grapat de blocs (`the radio is up … 29544 B spent`), i el panell d'aquesta placa en demana **un de sol de 64 KiB**
-// per a la seva taula de conversió (`epd_init(…, EPD_LUT_64K)` → `heap_caps_malloc(64 KiB, MALLOC_CAP_INTERNAL)`). Amb la ràdio a dalt
-// queden cent quaranta kilobytes lliures **en trossos** i el bloc més gran no arriba als seixanta-quatre: la taula no es pot fer i epdiy
-// crida `abort()`. **El que es paga amb aquest ordre no és res**: el vidre no llegeix la ràdio per a res i el primer que la vol és una app,
-// que ve molt després (docs/50, docs/75).
+// **And the keyboard opens when the glass is already there, and not before** (0.191.1, the owner: *«abort() was called at PC 0x420c49d7 … could not allocate LUT»*):
+// this was the half of `cfg::boot` that switches the radio on if the person left it on, and its place was **before the first page**
+// —an app that writes with it must not ask for it every time— but not before the **panel**: NimBLE keeps almost thirty kilobytes of
+// internal memory in a handful of blocks (`the radio is up … 29544 B spent`), and the panel of this board asks for **a single one of 64 KiB**
+// for its conversion table (`epd_init(…, EPD_LUT_64K)` → `heap_caps_malloc(64 KiB, MALLOC_CAP_INTERNAL)`). With the radio up
+// there are a hundred and forty kilobytes free **in pieces** and the biggest block does not reach sixty-four: the table cannot be made and epdiy
+// calls `abort()`. **What is paid with this order is nothing**: the glass does not read the radio for anything and the first thing that wants it is an app,
+// which comes much later (docs/50, docs/75).
 //
-// **I la lliçó és per a qualsevol cosa gran**: el que demana un bloc contigu es fa abans del que deixa un munt de blocs petits, i el que és
-// gran i contigu en aquesta casa és la taula del panell.
+// **And the lesson is for anything big**: what asks for a contiguous block is done before what leaves a heap of small blocks, and what is
+// big and contiguous in this house is the panel's table.
 void start_the_radio() {
-  // **Una placa sense vidre no s'ofereix com a teclat ni com a ratolí** (0.200.12, l'amo: *«en les plaques sense pantalla no emetis teclat ni
+  // **A board without glass does not offer itself as a keyboard or as a mouse** (0.200.12, the owner: *«on the boards without a screen do not emit keyboard or
   // mouse per defecte»*): the keyboard of this system is a band of keys on the glass and the mouse is the finger that drags on it, o sigui
-  // que una placa sense pàgina no té res a escriure ni res a puntejar i oferir-se com a teclat seria oferir una cosa que no pot fer. **El
-  // que no es fa és encendre'l sol**: `bt dev on` el continua encenent si una persona ho demana, i l'ajust `cfg bt on` segueix obrint el
-  // que aquesta placa sí que pot donar —la bateria, la consola i el beacon— (docs/30, docs/50).
+  // that a board without a page has nothing to write and nothing to point at and offering itself as a keyboard would be offering something it cannot do. **What
+  // is not done is switching it on by itself**: `bt dev on` still switches it on if a person asks for it, and the setting `cfg bt on` still opens the
+  // one this board can give —the battery, the console and the beacon— (docs/30, docs/50).
   bool offered = false;
 #if LUNOK_GLASS
   if (g_bt_on && !bt::is_on()) {
@@ -1248,13 +1248,13 @@ void start_the_radio() {
 #else
   (void)offered;
 #endif
-  // **I el que aquesta placa pot oferir, obert de sèrie** (0.200.10, l'amo: *«vull que totes les funcions bt dev estiguin disponibles
+  // **And what this board can offer, open by default** (0.200.10, the owner: *«I want all the bt dev functions to be available
   // per defecte»*): the level of the battery and the console are two services of that same device that until today a person had to open
-  // with `bt dev battery on` and `bt dev console on`, i una funció que s'ha de descobrir no existeix. S'obren aquí, després del vidre, i
-  // `bt dev ... off` les tanca per a la resta de la sessió. **No demanen el teclat**: cada una aixeca la ràdio ella mateixa (docs/30, docs/50).
+  // with `bt dev battery on` and `bt dev console on`, and a function that has to be discovered does not exist. They open here, after the glass, and
+  // `bt dev ... off` closes them for the rest of the session. **They do not ask for the keyboard**: each one lifts the radio by itself (docs/30, docs/50).
   //
-  // **La consola és la shell del sistema i no va oberta a qui passi**: the characteristic asks for an encrypted link (`WRITE_ENC`), o
-  // sigui que només hi entra un aparell que s'ha aparellat amb aquesta placa; el registre ho diu quan no es pot obrir (docs/50).
+  // **The console is the system's shell and it is not open to anyone passing by**: the characteristic asks for an encrypted link (`WRITE_ENC`), so
+  // only a device that has paired with this board gets in; the log says so when it cannot be opened (docs/50).
   if (g_bt_on) {
     if (!bt::battery_on_now() && !bt::battery_on()) {
       log_printf(pal::kLogWarn, "BT", "the battery service did not open at boot");
@@ -1262,25 +1262,25 @@ void start_the_radio() {
     if (!bt::console_on_now() && !bt::console_on()) {
       log_printf(pal::kLogWarn, "BT", "the console did not open at boot");
     }
-    // **I el beacon, quan no ha de prendre el torn a ningú** (0.200.11, 0.200.12): on hi ha teclat cal que la ràdio sàpiga portar dos
-    // anuncis alhora —els conjunts del BLE 5 de l'S3—, i on no hi ha teclat no hi ha cap torn a prendre, o sigui que una placa sense
-    // pàgina que s'anuncia com un beacon és exactament el que aquesta placa pot fer de bo. La identitat és la d'aquesta placa —la meitat
-    // de la casa i la meitat la seva adreça— i `bt dev beacon off` el para (docs/50).
+    // **And the beacon, when it must not take the turn from anybody** (0.200.11, 0.200.12): where there is a keyboard the radio has to know how to carry two
+    // announcements at once —the BLE 5 sets of the S3—, and where there is no keyboard there is no turn to take, so a board without
+    // a page that announces itself as a beacon is exactly what this board can do well. The identity is this board's —half
+    // the house and half its address— and `bt dev beacon off` stops it (docs/50).
     if ((bt::beacon_can_live_with_the_keyboard() || !offered) && !bt::beacon_on() && !bt::beacon_from_the_board()) {
       log_printf(pal::kLogWarn, "BT", "the beacon did not open at boot");
     }
   }
-  // **I el teclat al qual aquesta placa es va lligar, de tornada** (0.190.191, l'amo: *«Em sembla bé reconnectar»*): the bonds are in
-  // the radio's store, o sigui que el que calia era preguntar-li-ho a l'arrencada en lloc d'esperar que una persona ho tornés a fer.
-  // Llança el link i no espera —el boot no ha de costar mig segon de prompt— i si el teclat no hi és, no passa res: l'`bt scan` hi és
-  // per quan en vulgui un altre (docs/50).
+  // **And the keyboard this board bound itself to, back again** (0.190.191, the owner: *«Reconnecting seems fine to me»*): the bonds are in
+  // the radio's store, so what was needed was to ask it at boot instead of waiting for a person to do it again.
+  // It throws the link and does not wait —the boot must not cost half a second of prompt— and if the keyboard is not there, nothing happens: the `bt scan` is there
+  // for when another one is wanted (docs/50).
   //
-  // **I només si aquesta placa ha aparellat alguna cosa alguna vegada** (0.190.203): preguntar-ho a la botiga del ràdio vol la pila a
-  // dalt, i engegar-la en una placa verge només per sentir que no hi ha res es paga amb el que costa un ràdio encès —i, la primera
-  // vegada, amb una calibració sencera del PHY—. `host_remembers` és un byte a la NVS i no obre la pila; el que sí que ho fa és el
-  // `bt host reconnect` del prompt, que passa per sobre d'aquesta línia perquè allà ho ha demanat una persona (docs/50, docs/60).
-  // **I amb el tallafoc del panell tancat no es pregunta res** (1.0.16): una arrencada amb la clau del Bluetooth apagada no ha de fer
-  // que la ràdio digui que no; la clau mana i el que no s'ha obert no es prova (docs/30, docs/50).
+  // **And only if this board has ever paired something** (0.190.203): asking it of the radio's store wants the stack
+  // up, and switching it on on a virgin board just to hear that there is nothing is paid with what a radio that is on costs —and, the first
+  // time, with a whole calibration of the PHY—. `host_remembers` is one byte in the NVS and does not open the stack; what does is the
+  // `bt host reconnect` of the prompt, which goes over this line because there a person has asked for it (docs/50, docs/60).
+  // **And with the panel's firewall closed nothing is asked** (1.0.16): a boot with the Bluetooth key off must not make
+  // the radio say no; the key commands and what has not been opened is not tried (docs/30, docs/50).
   if (bt_on() && bt::can_host() && bt::host_remembers()) bt::host_reconnect();
 }
 
@@ -1291,9 +1291,9 @@ const char* unit() { return g_unit; }
 // compares with (docs/20, docs/75).
 uint32_t turn_instructions() { return luabind::turn_budget(); }
 
-// **El sostre de l'intèrpret, i el que mana quan ningú no n'ha dit res** (0.192.94): the share is the half of what the board answers, i el
-// número que una persona ha triat no pot ser més que el que el xip té —un sostre per sobre del que hi ha no és un sostre, és una promesa—.
-// Una placa que no en diu cap (l'ATOM, sense PSRAM) no té meitat i el que mana és el de sèrie de l'intèrpret, que és cosa de `shell`.
+// **The interpreter's ceiling, and what commands when nobody has said anything** (0.192.94): the share is the half of what the board answers, and the
+// number a person has chosen cannot be more than what the chip has —a ceiling above what there is is not a ceiling, it is a promise—.
+// A board that says none (the ATOM, without PSRAM) has no half and what commands is the interpreter's default, which is `shell`'s business.
 uint32_t interpreter_mem_kb() { return g_interpreter_mem_kb; }
 
 uint32_t interpreter_mem_default_kb(uint32_t board_kb) { return board_kb / 2; }
@@ -1306,9 +1306,9 @@ bool sort_by_usage() { return g_sort_by_usage; }
 // moment a person moves the switch instead of on the next boot (docs/60).
 bool sleep_on() { return g_sleep_on; }
 
-// **I el dit** (0.190.16): the value is the setting the system keeps, i el boot l'empeny al maquinari perquè la placa es construeix abans
-// que els ajustos es llegeixin (docs/30, docs/50). **Una placa que no hi sent no el refusa** (0.190.17, l'amo: *«a koala, atom i matri[x]
-// simplement s'ignora el paràmetre»*): el desa i no en fa res, que és el que una persona demana quan el toca en una placa sense tàctil.
+// **And the finger** (0.190.16): the value is the setting the system keeps, and the boot pushes it to the hardware because the board is built before
+// the settings are read (docs/30, docs/50). **A board that cannot feel it does not refuse it** (0.190.17, the owner: *«on koala, atom and matri[x]
+// the parameter is simply ignored»*): it saves it and does nothing with it, which is what a person asks for when they touch it on a board without a touch panel.
 bool wake_on_touch() { return g_wake_on_touch; }
 
 bool set_wake_on_touch(bool on) {
@@ -1321,30 +1321,30 @@ bool set_wake_on_touch(bool on) {
 // board does in the same moment and not on the next boot (docs/30, docs/60).
 bool nap_on() { return g_nap_on; }
 
-// **I el teclat, que mana sobre la son mentre viu** (0.190.180): the switch does the real thing and not just a word, perquè la fila de
-// Settings ha de poder encendre el ràdio i no esperar la propera arrencada (docs/30, docs/50).
+// **And the keyboard, which rules over sleep while it is alive** (0.190.180): the switch does the real thing and not just a word, because the row of
+// Settings has to be able to turn the radio on and not wait for the next boot (docs/30, docs/50).
 bool bt_on() { return g_bt_on; }
 
 uint8_t bt_volume() { return g_bt_volume; }
 
-// **El que es desa és el que el driver ha pres**: the percentage is checked by the driver —100 is the most it sends—, o sigui que un
-// número que no és d'aquest món no queda desat com si ho fos (docs/30, docs/50).
+// **What is saved is what the driver has taken**: the percentage is checked by the driver —100 is the most it sends—, so a
+// number that is not of this world is not left saved as if it were (docs/30, docs/50).
 bool set_bt_volume(uint8_t percent) {
   if (percent > 100) return false;
   g_bt_volume = percent;
   return remember_bt_volume();
 }
 
-// **El commutador de la ràdio del wifi** (0.190.221): el que hi ha desat, i res més; qui l'encén és `set_wifi_on`, que és el que el prompt
-// i la targeta criden (docs/30, docs/50).
+// **The switch of the wifi radio** (0.190.221): what is saved, and nothing more; the one that switches it on is `set_wifi_on`, which is what the prompt
+// and the card call (docs/30, docs/50).
 bool wifi_on() { return g_wifi_on; }
 
-// **El commutador del color** (0.190.226): no hi ha cap ràdio a encendre ni cap aparell a preguntar, o sigui que el que fa és desar la paraula
-// i prou; qui la llegeix és el filtre de la consola (docs/30, docs/50).
+// **The colour switch** (0.190.226): there is no radio to switch on and no device to ask, so what it does is save the word
+// and that is it; the one that reads it is the console's filter (docs/30, docs/50).
 bool ansi_on() { return g_ansi; }
 
-// **Si el color l'ha triat una persona o l'ha de decidir el terminal** (0.200.14): `cfg/ansi` només hi és quan algú ha escrit `ansi on` o
-// `ansi off`, o sigui que el que no hi és es pregunta a la sonda i no s'endevina (docs/30, docs/50).
+// **Whether the colour has been chosen by a person or is to be decided by the terminal** (0.200.14): `cfg/ansi` is only there when somebody has written `ansi on` or
+// `ansi off`, so what is not there is asked of the probe and is not guessed (docs/30, docs/50).
 bool ansi_chosen() { return g_ansi_chosen; }
 
 bool set_ansi(bool on) {
@@ -1357,8 +1357,8 @@ bool set_wifi_on(bool on) {
   const bool was = g_wifi_on;
   g_wifi_on = on;
   if (on && !was) {
-    // **Si la ràdio no arrenca, el commutador no es queda encès**: una paraula desada que no és certa a la placa és pitjor que un
-    // commutador que torna enrere i una línia al registre (0.190.183, docs/30).
+    // **If the radio does not start, the switch does not stay on**: a saved word that is not true on the board is worse than a
+    // switch that goes back and a line in the log (0.190.183, docs/30).
     if (!net::radio_on()) {
       g_wifi_on = false;
       log_printf(pal::kLogWarn, "CFG", "the wifi radio did not come up, and the switch stays off");
@@ -1370,16 +1370,16 @@ bool set_wifi_on(bool on) {
   return g_wifi_on == on;
 }
 
-// **I la consola, que és una porta del maquinari com la del vidre** (0.190.147): the value of the page is the board's, so moving the switch
+// **And the console, which is a hardware door like the glass one** (0.190.147): the value of the page is the board's, so moving the switch
 // changes what the next nap does and not the next boot (docs/30, docs/60).
 bool uart_wake() { return g_uart_wake; }
 
 bool set_uart_wake(bool on) {
   g_uart_wake = on;
   (void)power::set_wake_from_uart(on);
-  // **I el preu de tancar aquesta porta, dit quan es tanca** (0.190.152): la consola és l'única manera de parlar amb una placa sense
-  // teclat, i un xip que dorm a trossos sense escoltar-la es menja el que una persona escriu. No s'impedeix —qui té la placa en una
-  // prestatgeria vol estalviar el corrent d'un cable que fa soroll— però no es fa en silenci (docs/30, docs/50).
+  // **And the price of closing this door, said when it closes** (0.190.152): the console is the only way to talk to a board without
+  // a keyboard, and a chip that sleeps in pieces without listening to it eats what a person writes. It is not prevented —whoever has the board on a
+  // shelf wants to save the current of a cable that makes noise— but it is not done in silence (docs/30, docs/50).
   if (!on) {
     log_printf(pal::kLogWarn, "CFG",
                "the console will not wake a nap: what is typed while the chip naps can be lost");
@@ -1393,12 +1393,12 @@ bool set_nap_on(bool on) {
   return remember_nap_on();
 }
 
-// **El Bluetooth s'encén i s'apaga aquí mateix**: `bt::start` obre la ràdio i en diu el preu al registre, i una placa que no en té només
-// desa el commutador, que és el que fa que l'ajust no es refusi a una placa que no en sap (docs/30, docs/50).
+// **Bluetooth is switched on and off right here**: `bt::start` opens the radio and says its price in the log, and a board that does not have it only
+// saves the switch, which is what keeps the setting from being refused on a board that does not know it (docs/30, docs/50).
 //
-// **I en aquesta banda el Bluetooth és la font de so** (0.200.75): el mateix commutador, el mateix ajust i el mateix reinici en silenci quan
-// no hi cap, però el que s'encén és la pila de Bluedroid amb l'A2DP i no el teclat de NimBLE —que en aquest build no hi és—. Sense això, el
-// commutador dels ajustos d'aquesta placa no encendria res i el reinici per falta de memòria no tindria a qui tornar a donar la segona
+// **And on this side Bluetooth is the sound source** (0.200.75): the same switch, the same setting and the same silent restart when
+// it does not fit, but what comes on is the Bluedroid stack with A2DP and not the NimBLE keyboard —which is not in this build—. Without that, the
+// switch of this board's settings would switch nothing on and the restart for lack of memory would have nobody to give the second
 // oportunitat (docs/30, docs/50, docs/75).
 bool set_bt_on(bool on) {
   const bool was = g_bt_on;
@@ -1419,12 +1419,12 @@ bool set_bt_on(bool on) {
 
 // **El llindar del registre** (0.190.89): the word of the row is the word of the ring, and the ring is told in the same line, or the
 // page would show a level the log does not obey until the next boot (docs/30, docs/50).
-// **El llum que s'apaga quan ningú mira** (0.190.118): cert vol dir que la llum del vidre baixa un minut després de l'últim dit, tecla o byte
-// de consola, i que el primer toc la torna a encendre sense clicar res (docs/30, docs/50).
+// **The light that goes out when nobody is looking** (0.190.118): true means that the glass light goes down a minute after the last finger, key or byte
+// of console, and that the first touch turns it back on without clicking anything (docs/30, docs/50).
 bool dim_when_idle() { return g_dim_when_idle; }
 
-// **Un cable que es veu de lluny** (0.190.162): the switch of the Battery tab, i el que mana el respir del vidre mentre el carregador diu que
-// hi ha corrent cap a la cel·la. El valor és el del run: moure el commutador canvia el que passa aquesta tarda i no el pròxim arrencada (docs/30).
+// **A cable that is seen from afar** (0.190.162): the switch of the Battery tab, and what commands the breath of the glass while the charger says that
+// there is current to the cell. The value is this run's: moving the switch changes what happens this afternoon and not the next boot (docs/30).
 bool breathe_while_charging() { return g_breathe_on; }
 
 bool set_breathe_while_charging(bool on) {
@@ -1432,8 +1432,8 @@ bool set_breathe_while_charging(bool on) {
   return remember_breathe();
 }
 
-// **I l'avís del cable, que és una foto i no una llum** (0.190.165): cert vol dir que la placa ensenya la imatge del cable quan el carregador
-// diu que la cel·la ha començat a prendre corrent —una vegada per cable, no a cada torn— i el valor és el d'aquest run (docs/30, docs/50).
+// **And the cable notice, which is a picture and not a light** (0.190.165): true means that the board shows the image of the cable when the charger
+// says that the cell has started to take current —once per cable, not on every turn— and the value is this run's (docs/30, docs/50).
 bool announce_charge() { return g_announce_charge; }
 
 bool set_announce_charge(bool on) {
@@ -1446,8 +1446,8 @@ bool set_dim_when_idle(bool on) {
   return remember_dim_idle();
 }
 
-// **El botó de sota el vidre** (0.190.110): cert vol dir que el sistema fa servir la zona del tàctil com una tecla més, i fals que la deixa
-// a la pàgina com qualsevol tros de vidre (docs/30, docs/50).
+// **The button under the glass** (0.190.110): true means that the system uses the panel's zone as one more key, and false that it leaves it
+// to the page like any piece of glass (docs/30, docs/50).
 bool software_button() { return g_software_button; }
 
 bool set_software_button(bool on) {
@@ -1455,8 +1455,8 @@ bool set_software_button(bool on) {
   return remember_software_button();
 }
 
-// **El règim del tàctil** (0.190.107): cert vol dir que el vidre baixa els escombrats quan no hi ha ningú i els apuja quan hi ha un dit;
-// fals vol dir que es queda al màxim mentre la placa és desperta (docs/30, docs/50).
+// **The panel's mode** (0.190.107): true means that the glass lowers the sweeps when nobody is there and raises them when there is a finger;
+// false means that it stays at maximum while the board is awake (docs/30, docs/50).
 bool touch_adaptive() { return g_touch_adaptive; }
 
 bool set_touch_adaptive(bool on) {
@@ -1464,7 +1464,7 @@ bool set_touch_adaptive(bool on) {
   return remember_touch_adaptive();
 }
 
-// **El llum del vidre** (0.190.106): the switch and the level, kept together and answered as what stands (docs/30, docs/50).
+// **The light of the screen** (0.190.106): the switch and the level, kept together and answered as what stands (docs/30, docs/50).
 bool backlight() { return g_backlight; }
 
 bool set_backlight(bool on) {
@@ -1475,7 +1475,7 @@ bool set_backlight(bool on) {
 uint8_t backlight_level() { return g_backlight_level; }
 
 bool set_backlight_level(uint8_t level) {
-  if (level == 0) level = 1;  // una llum encesa a zero és una llum apagada, i per això hi ha el commutador
+  if (level == 0) level = 1;  // a light switched on at zero is a light that is off, and that is why the switch is there
   g_backlight_level = level;
   return remember_backlight();
 }
@@ -1486,9 +1486,9 @@ bool set_log_level(const char* word) {
   pal::LogLevel at = pal::kLogDebug;
   if (!log_level_from_name(word, &at)) return false;
   snprintf(g_log_level, sizeof(g_log_level), "%s", log_level_name(at));
-  // **La línia del canvi es veu sempre** (0.190.111): the level that was just chosen decides what is written from here on, o sigui que la línia
-  // que diu el canvi s'escriu amb **el més permissiu dels dos nivells** —el vell i el nou— i tot seguit s'aplica el nou. Així `loglevel warn`
-  // deixa la seva pròpia línia escrita i `loglevel debug` també, que és el que una persona espera d'una ordre que parla del registre
+  // **The line of the change is always seen** (0.190.111): the level that was just chosen decides what is written from here on, so the line
+  // that says the change is written with **the most permissive of the two levels** —the old and the new— and right after the new one is applied. This way `loglevel warn`
+  // leaves its own line written and `loglevel debug` does too, which is what a person expects from an order that talks about the log
   // (docs/30, docs/50).
   const pal::LogLevel was = kernel::log_level();
   log_set_level((was < at) ? was : at);
@@ -1553,9 +1553,9 @@ bool set_turn_instructions(uint32_t instructions) {
   return remember_turn();
 }
 
-// **`cfg mem [<kb>|auto]`, i el número s'ha de poder complir** (0.192.94): `auto` —o `0`— és la meitat del que la placa dona, un número són
-// kilobytes i ha de cabre en el que la placa té, i per sota de seixanta-quatre kilobytes no hi cap ni l'intèrpret amb les seves llibreries, o
-// sigui que no és un sostre sinó una manera de no poder arrencar cap app (docs/20, docs/75).
+// **`cfg mem [<kb>|auto]`, and the number has to be one that can be kept** (0.192.94): `auto` —or `0`— is half of what the board gives, a number is
+// kilobytes and has to fit in what the board has, and below sixty-four kilobytes not even the interpreter with its libraries fits, so
+// it is not a ceiling but a way of not being able to start any app (docs/20, docs/75).
 const uint32_t kInterpreterMemMinKb = 64;
 
 bool parse_interpreter_mem(const char* text, uint32_t& kb, uint32_t board_kb) {
@@ -1617,8 +1617,8 @@ bool set_gps_sync(bool on) {
 }
 
 // **El commutador del receptor del cel** (1.0.12): the word and the module, and the word stays even when the module does not answer
-// on the spot —the watchdog of `gps` keeps trying with a longer wait each time, o sigui que un receptor que triga a contestar no ha
-// de fer que la persona torni a prémer el botó (docs/30, docs/50).
+// on the spot —the watchdog of `gps` keeps trying with a longer wait each time, so a receiver that takes long to answer must not
+// make the person press the button again (docs/30, docs/50).
 bool gps_on() { return g_gps_on; }
 
 bool set_gps_on(bool on) {
@@ -1645,14 +1645,14 @@ bool set_lock_on(bool on) {
 uint8_t lock_after_minutes() { return g_lock_after; }
 
 bool set_lock_after_minutes(uint8_t minutes) {
-  // **Cinc, deu o quinze i res més**: the list of the page is these three, and a number that is not one of them would be a
+  // **Five, ten or fifteen and nothing else**: the list of the page is these three, and a number that is not one of them would be a
   // setting the page cannot show and a person cannot change back (docs/30, docs/60).
   if (minutes != 5 && minutes != 10 && minutes != 15) return false;
   g_lock_after = minutes;
   return remember_lock_after();
 }
 
-// **Quanta quietud abans del son profund** (0.190.9): the three times of the page and nothing else, which is the same rule the
+// **How much stillness before the deep sleep** (0.190.9): the three times of the page and nothing else, which is the same rule the
 // minutes of the lock follow —a setting a page cannot show is a setting a person cannot undo (docs/30, docs/60).
 uint16_t idle_seconds() { return g_idle_seconds; }
 
@@ -1666,8 +1666,8 @@ bool set_idle_seconds(uint16_t seconds) {
   return remember_idle();
 }
 
-// **La son del sensor de la càmera** (1.1.1, docs/47): zero vol dir que no s'adorm i la resta són segons. És una preferència de la
-// placa i no de l'app, perquè el que la paga és la cel·la (docs/75).
+// **The sleep of the camera sensor** (1.1.1, docs/47): zero means that it does not fall asleep and the rest are seconds. It is a preference of the
+// board and not of the app, because the one that pays for it is the cell (docs/75).
 uint16_t camera_idle_seconds() { return g_camera_idle; }
 
 bool set_camera_idle_seconds(uint16_t seconds) {
@@ -1678,8 +1678,8 @@ bool set_camera_idle_seconds(uint16_t seconds) {
   if (!known) return false;
   g_camera_idle = seconds;
   const bool kept = remember_camera_idle();
-  // **I el nucli se n'assabenta a l'instant**: la feina que dorm el sensor llegeix aquest número a cada torn, o sigui que el que
-  // no es fa aquí és esperar un reinici perquè valgui (docs/47).
+  // **And the kernel learns about it at once**: the job that puts the sensor to sleep reads this number on every turn, so what
+  // is not done here is waiting for a restart for it to take effect (docs/47).
   camera::set_idle_ms(static_cast<uint32_t>(g_camera_idle) * 1000);
   return kept;
 }
@@ -1704,9 +1704,9 @@ bool freq_allowed(uint32_t mhz) {
 }
 
 bool set_freq_allowed(uint32_t mhz, bool on) {
-  // **El pas del mig ja no és un ajust** (0.190.175, l'amo: *«el toggle del mig, fora»*): the chip's power management moves the processor
+  // **The middle step is no longer a setting** (0.190.175, the owner: *«the middle toggle, out»*): the chip's power management moves the processor
   // between a floor and a ceiling and it decides the frequencies in between, so 160 cannot be forbidden or allowed —a mask with it would
-  // be a promise this system cannot keep—. The two that are a setting are 80 and 240, que són el terra i el sostre (docs/50, docs/60).
+  // be a promise this system cannot keep—. The two that are a setting are 80 and 240, which are the floor and the ceiling (docs/50, docs/60).
   if (mhz == power::kRestingMhz) return false;
   uint8_t bit = 0;
   for (uint8_t candidate = 0x01; candidate <= 0x04; candidate = static_cast<uint8_t>(candidate << 1)) {
@@ -1771,7 +1771,7 @@ bool parse_freq(const char* text, uint8_t& mask) {
   return true;
 }
 
-// **El parpalleig del cursor, que és una preferència i no una constant** (0.189.34): the number lives in `luabind`, which
+// **The cursor blink, which is a preference and not a constant** (0.189.34): the number lives in `luabind`, which
 // owns the clock of the caret, and this door keeps what the person chose and puts it there at the boot — the same shape the
 // slice of a turn has, and for the same reason: an app cannot change the cursor of every other page (docs/30, docs/90).
 int32_t cursor_delay() { return static_cast<int32_t>(luabind::caret_blink_ms()); }
@@ -1925,8 +1925,8 @@ bool home_app_is_the_builds() {
 }
 
 bool set_home_app(const char* id) {
-  // **Una banda amb el nom fixat no es deixa canviar, i ho diu** (1.1.22): desar un nom que no es llegiria seria una ordre que no fa
-  // res, que és pitjor que una que es refusa (docs/30, docs/40).
+  // **A band with the name fixed cannot be changed, and it says so** (1.1.22): saving a name that would not be read would be an order that does not do
+  // anything, which is worse than one that is refused (docs/30, docs/40).
   if (home_app_is_the_builds()) return false;
   // **No name and the word `none` are the same setting**: a board that comes up at the prompt (docs/30).
   if (id == nullptr || id[0] == '\0' || same(id, "none")) {

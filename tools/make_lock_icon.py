@@ -1,32 +1,32 @@
 #!/usr/bin/env python3
-"""El candau de la vista «Device Lock», per a la icona de l'app.
+"""The padlock of the «Device Lock» view, for the icon of the app.
 
-La vista el dibuixa amb les primitives del canvas (`apps/device_lock/device_lock.lua`), i una icona és el mateix
-dibuix a una altra mida: **les proporcions són un sol joc de números** —les de `OLD/PaperOS/src/apps/lock_app.cpp`,
-que és d'on ve la vista— i aquesta eina les passa a un PNG de 448 com els altres del menú.
+The view draws it with the primitives of the canvas (`apps/device_lock/device_lock.lua`), and an icon is the same
+drawing at another size: **the proportions are a single set of numbers** —the ones of `OLD/PaperOS/src/apps/lock_app.cpp`,
+which is where the view comes from— and this tool turns them into a PNG of 448 like the others of the menu.
 
     python3 tools/make_lock_icon.py
 
-Escriu `apps/device_lock/res/icon.png`.
+Writes `apps/device_lock/res/icon.png`.
 """
 import argparse
 
 from PIL import Image, ImageDraw
 
-# **Les proporcions del candau**, copiades de PaperOS i no inventades (docs/45): el cos és tan alt com ample, la nansa
-# fa dues terceres parts de l'amplada del cos amb dues cames que hi entren, el pany té la seva placa, i la tinta és només
-# el forat i els detalls —el cos és un contorn i no una taca—.
+# **The proportions of the padlock**, copied from PaperOS and not invented (docs/45): the body is as tall as it is wide, the shackle
+# takes two thirds of the width of the body with two legs that go into it, the keyhole has its plate, and the ink is only
+# the hole and the details —the body is an outline and not a blot—.
 BODY_W = 34     # % del costat curt de la vista
-BODY_H = 95     # % de l'amplada del cos
+BODY_H = 95     # % of the width of the body
 LIFT = 45       # quant de la nansa queda per sobre del cos
-SHACKLE = 62    # amplada exterior de l'anell, del cos
-RING = 12       # gruix d'aquest anell
-STROKE = 6      # el traç del cos
-CORNER = 14     # el cantó del cos
-PLATE = 26      # radi de la placa del forat
+SHACKLE = 62    # outer width of the ring, of the body
+RING = 12       # thickness of that ring
+STROKE = 6      # the stroke of the body
+CORNER = 14     # the corner of the body
+PLATE = 26      # radius of the plate of the hole
 PLATE_THICK = 4
 KEY = 8         # radi del forat
-RIVET = 4       # radi d'un rebló al peu
+RIVET = 4       # radius of a rivet at the foot
 
 SUPERSAMPLE = 4
 
@@ -46,8 +46,8 @@ def draw(size):
     top = (unit - icon_h) // 2
     body_top = top + lift
 
-    # **La nansa: un anell amb dues cames que entren al cos**, i el cos es pinta després, o sigui que les cames queden
-    # tapades pel paper de dins del cos, que és el que fa un candau de debò.
+    # **The shackle: a ring with two legs that go into the body**, and the body is painted afterwards, so the legs are left
+    # covered by the paper inside the body, which is what a real padlock does.
     hoop_w = body_w * SHACKLE // 100
     hoop_t = body_w * RING // 100
     hoop_r = hoop_w // 2
@@ -63,7 +63,7 @@ def draw(size):
     pen.rounded_rectangle([left + stroke, body_top + stroke, left + body_w - 1 - stroke,
                            body_top + body_h - 1 - stroke], radius=corner - stroke, fill=255)
 
-    # **El pany**: la placa, el forat, la ranura i l'extrem rodó, que és tot el negre massís del mig.
+    # **The keyhole**: the plate, the hole, the slot and the round end, which is all the solid black of the middle.
     plate_r = body_w * PLATE // 100
     plate_t = body_w * PLATE_THICK // 100
     key_r = body_w * KEY // 100
@@ -80,7 +80,7 @@ def draw(size):
     pen.rectangle([cx - slot_w // 2, hole_y, cx + slot_w // 2, slot_y], fill=0)
     pen.ellipse([cx - slot_w // 2, slot_y - slot_w // 2, cx + slot_w // 2, slot_y + slot_w // 2], fill=0)
 
-    # **I els dos reblons del peu.**
+    # **And the two rivets of the foot.**
     rivet_r = body_w * RIVET // 100
     rivet_y = body_top + body_h - stroke - rivet_r * 2
     for side in (22, 78):

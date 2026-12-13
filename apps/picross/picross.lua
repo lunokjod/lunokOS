@@ -1,18 +1,18 @@
--- picross: els nonogrames, amb el dit i prou (docs/45).
+-- picross: nonograms, with a finger and that is all (docs/45).
 --
--- **Els números són la regla i el dibuix és la resposta**: each row and each column carries the lengths of its runs of filled
--- cells, in order, and the person fills the grid until the picture appears. Un toc omple la casella, el segon la creua i el
--- tercer la deixa com era —tres estats en un sol dit, que és tot el que aquest vidre té— (docs/30, docs/45).
+-- **The numbers are the rule and the picture is the answer**: each row and each column carries the lengths of its runs of filled
+-- cells, in order, and the person fills the grid until the picture appears. One tap fills the cell, the second crosses it and the
+-- third leaves it as it was —three states in one finger, which is all this glass has— (docs/30, docs/45).
 --
--- **Les imatges són del fitxer i no es generen**: a handful of ten by ten drawings written here as `#` and `.`, perquè un
--- nonograma generat sense mira és una pàgina que no val la pena mirar i un de dibuixat és el que una persona penja a la paret.
--- Les pistes de cada fila i de cada columna es compten de la imatge, o sigui que afegir-ne una és escriure deu línies.
+-- **The pictures are of the file and are not generated**: a handful of ten by ten drawings written here as `#` and `.`, because a
+-- nonogram generated blindly is a page not worth looking at and a drawn one is what a person hangs on the wall.
+-- The clues of each row and of each column are counted from the picture, so adding one is writing ten lines.
 --
--- **El dibuix és dada i el número de la imatge és la forma** (docs/30, docs/45): the cells and the picture live in
+-- **The drawing is data and the number of the picture is the shape** (docs/30, docs/45): the cells and the picture live in
 -- `fs.data('game.txt')` and come back where they were; the picture that was open —and the last cell a finger touched— is the
 -- shape of the page and goes to `sys.session('state', 1024)`.
 
--- **Els tres tocs no tanquen una partida** (0.190.254): the page reads every tap, so the gesture is hers.
+-- **The three taps do not close a game** (0.190.254): the page reads every tap, so the gesture is hers.
 if touch ~= nil and touch.triple_tap_close ~= nil then touch.triple_tap_close(false) end
 
 local kSide = 10
@@ -28,7 +28,7 @@ local kStateBytes = 1024
 local kLayout = 'v1'
 local kFileName = 'game.txt'
 
--- **Les imatges**, deu per deu i amb `#` per casella plena: el cor, la casa, l'arbre de Nadal i l'estrella.
+-- **The pictures**, ten by ten and with `#` for a filled cell: the heart, the house, the Christmas tree and the star.
 local kPictures = {
   {
     name = 'Heart',
@@ -65,8 +65,8 @@ local cells = {}           -- 100 of kUnknown, kFilled or kCrossed
 local sel = 0              -- the last cell a finger touched, zero for none
 local said = ''            -- what the title says while the previous tap still means something
 
--- **El que la imatge demana, comptat i no escrit a mà**: the runs of each row and of each column, in order. Una fila buida té una
--- pista que és zero, i el zero no es pinta.
+-- **What the picture asks for, counted and not written by hand**: the runs of each row and of each column, in order. An empty row has one
+-- clue that is zero, and the zero is not painted.
 local function clues_of(lines)
   local runs = {}
   for n = 1, #lines do
@@ -140,8 +140,8 @@ end
 
 local function save()
   if ground() == nil then return false end
-  -- **Les línies se separen amb un salt** (0.200.36): `table.concat` sense separador escrivia `v111010…` i `load()` no trobava mai
-  -- el `v1`, o sigui que el dibuix no tornava mai on era (docs/30).
+  -- **The lines are separated with a break** (0.200.36): `table.concat` without a separator wrote `v111010…` and `load()` never found
+  -- the `v1`, so the drawing never came back where it was (docs/30).
   local body = { 'v1', tostring(picture) }
   for i = 1, kSide * kSide do body[#body + 1] = tostring(cells[i]) end
   local written = fs.write(fs.data(kFileName), table.concat(body, '\n'))
@@ -170,7 +170,7 @@ end
 local state_block = nil
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): a `clear()` on a block that is gone raises and ends
+  -- **A block the system has taken cannot be used** (0.192.55): a `clear()` on a block that is gone raises and ends
   -- the app, so it is asked again and the page is built as if it were the first.
   if state_block ~= nil and not state_block:alive() then state_block = nil end
   if state_block == nil then
@@ -208,13 +208,13 @@ end
 local W, H = 0, 0
 local cell, bx, by, clueW, clueH, footY = 0, 0, 0, 0, 0, 0
 
--- **Les portes del peu i la línia del títol són controls i no dibuixos** (0.200.36, l'amo: *«les apps noves no usen UI, veig molts
--- botons falsos fets manualment»*): `ui.button` i `ui.label`, o sigui que el sistema els dona el pes del marc, el relleu del premut i
--- la seva cara, i la banda del títol s'esborra sola quan la paraula canvia. **Es `focusable = false`** com a l'Snake i al Tetris:
--- la pàgina llegeix el dit a `tap_at` i el dial no hi ha de fer res (docs/30, docs/45, docs/90).
+-- **The doors of the foot and the line of the title are controls and not drawings** (0.200.36, the owner: *«the new apps do not use UI, I see many
+-- fake buttons made by hand»*): `ui.button` and `ui.label`, so the system gives them the weight of the frame, the relief of the pressed one and
+-- their own face, and the band of the title erases itself when the word changes. **It is `focusable = false`** as in the Snake and the Tetris:
+-- the page reads the finger at `tap_at` and the dial has nothing to do (docs/30, docs/45, docs/90).
 local title_ctl, next_ctl, clear_ctl = nil, nil, nil
--- **La col·locació va aquí dalt i el cos aquí baix** (i per això la declaració va davant): a Lua una `local function` que ve després
--- no existeix per a qui la crida abans, i el que sortiria és `attempt to call a nil value` a la primera pàgina (docs/30).
+-- **The placement goes up here and the body down here** (and that is why the declaration goes first): in Lua a `local function` that comes later
+-- does not exist for the one that calls it before, and what would come out is `attempt to call a nil value` on the first page (docs/30).
 local place_the_controls
 
 local function say(x, y, w, text, scale, level, mode)
@@ -224,8 +224,8 @@ end
 local function measure(w, h)
   local m = math.max(6, w // 30)
   local title = ui.line_height(2) + m
-  -- **L'amplada de les pistes la mana la pista més llarga** (docs/90): a picture whose rows need four numbers is a picture with
-  -- four columns of digits on its left, i una de cinc no hi cap si el número no s'ha mesurat abans.
+  -- **The width of the clues is commanded by the longest clue** (docs/90): a picture whose rows need four numbers is a picture with
+  -- four columns of digits on its left, and one of five does not fit if the number has not been measured before.
   local wide, tall, numH = 1, 1, ui.text_width('0', 2)
   for r = 1, kSide do
     if #row_clues[r] > wide then wide = #row_clues[r] end
@@ -233,9 +233,9 @@ local function measure(w, h)
   for c = 1, kSide do
     if #col_clues[c] > tall then tall = #col_clues[c] end
   end
-  -- **Dos números que es toquen són un número** (0.200.30): `2 2` i `22` són dues pistes distintes i la primera versió les dibuixava
-  -- enganxades (`22`), o sigui que la pista més important de la fila no es podia llegir. L'aire d'un número sencer és el que les
-  -- separa, i la columna de les pistes és el que costa aquesta separació (docs/90).
+  -- **Two numbers that touch are one number** (0.200.30): `2 2` and `22` are two distinct clues and the first version drew them
+  -- stuck together (`22`), so the most important clue of the row could not be read. The air of a whole number is what
+  -- separates them, and the column of the clues is what this separation costs (docs/90).
   local gap = math.max(5, numH // 2)
   clueW = wide * numH + (wide - 1) * gap + 6
   clueH = tall * (ui.line_height(2) + 2) + 6
@@ -254,8 +254,8 @@ local function cell_at(i)
   return bx + col * cell, by + row * cell
 end
 
--- **Quantes caselles té el dibuix**, que és el que el títol diu a la dreta: una imatge que no diu quantes falten és una pàgina
--- on la persona no sap si va bé o si va massa de pressa.
+-- **How many cells the picture has**, which is what the title says on the right: a picture that does not say how many are missing is a page
+-- where the person does not know if it is going well or if it is going too fast.
 local function count_of_the_picture()
   local n = 0
   for i = 1, kSide * kSide do
@@ -264,11 +264,11 @@ local function count_of_the_picture()
   return n
 end
 
--- **El que diu el títol, al label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, o
--- sigui que la paraula d'abans no queda sota la nova —que era el que passava dibuixant-la (docs/30, docs/50, docs/92).
--- **Una paraula més curta deixa la cua de l'anterior a la banda** (0.200.52): the label paints its whole frame but goes out with
--- the cheap pass, i `Picross - Heart - 26 of 54` → `Picross - Heart - Cleared` deixava la cua del primer. La funció diu si el mot
--- ha canviat i qui la crida ho pinta amb `gl16`, que neteja la banda amb un sol parpelleig (docs/30, docs/50).
+-- **What the title says, in the label** (0.200.36): the words are the control's and a label repaints its whole frame when they change, so
+-- the word from before does not stay under the new one —which is what happened drawing it (docs/30, docs/50, docs/92).
+-- **A shorter word leaves the tail of the previous one on the band** (0.200.52): the label paints its whole frame but goes out with
+-- the cheap pass, and `Picross - Heart - 26 of 54` → `Picross - Heart - Cleared` left the tail of the first. The function says if the word
+-- has changed and the one that calls it paints it with `gl16`, which cleans the band with a single blink (docs/30, docs/50).
 local title_said = ''
 local title_changed = false
 
@@ -335,8 +335,8 @@ local function paint_clues(mode)
   end
 end
 
--- **Les dues portes del peu, fetes i col·locades** (0.200.36): one call on the first page and another on every resize; el sistema en
--- pinta el marc i la premsa, i el dit el llegeix `tap_at` com abans (docs/30, docs/90).
+-- **The two doors of the foot, made and placed** (0.200.36): one call on the first page and another on every resize; the system
+-- paints the frame and the press, and the finger is read by `tap_at` as before (docs/30, docs/90).
 function place_the_controls()
   local m = math.max(6, W // 30)
   local half = (W - 2 * m) // 2
@@ -409,9 +409,9 @@ local function tap_at(x, y)
     local col = (x - bx) // cell
     local row = (y - by) // cell
     local i = row * kSide + col + 1
-    -- **Un toc omple i el segon ho desfà; la creu és una pitjada llarga** (0.200.30, i això és el que fa un nonograma de debò):
-    -- un sol dit que passa pels tres estats obliga a dos tocs per tornar enrere, i la creu és una anotació i no un estat de la
-    -- casella. Un toc sobre una creu vol dir «aquesta sí» (docs/45).
+    -- **One tap fills and the second undoes it; the cross is a long press** (0.200.30, and this is what a real nonogram does):
+    -- a single finger that goes through the three states forces two taps to go back, and the cross is an annotation and not a state of the
+    -- cell. A tap on a cross means «this one yes» (docs/45).
     if cells[i] == kFilled then
       cells[i] = kUnknown
     else
@@ -448,8 +448,8 @@ load()
 local form = load_state()
 if form ~= nil then
   if form.picture ~= picture then
-    -- **La imatge de la forma mana sobre la del fitxer quan és una altra** (docs/30): the page a person left behind is the one
-    -- that comes back, i el dibuix que hi havia és el d'aquella pàgina.
+    -- **The picture of the shape commands over the one of the file when it is another** (docs/30): the page a person left behind is the one
+    -- that comes back, and the drawing that was there is the one of that page.
     open_picture(form.picture)
   end
   sel = form.sel

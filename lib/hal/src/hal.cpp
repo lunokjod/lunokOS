@@ -31,14 +31,14 @@ const CapEntry kCaps[] = {
     {"imu", kCapImu},
     {"env", kCapEnv},
     {"touch", kCapTouch},
-    // **I les dues que hi faltaven** (0.192.63): la ràdio de LoRa i el receptor del cel. Eren capacitats de debò —el nucli les
-    // encén i l'app del LoRa les pregunta— però no eren en aquesta taula, o sigui que `caps` no les deia i **`sys.caps().lora` era
-    // fals en una placa que té el SX1262 soldat**. La taula d'aquí és la que `sys.caps()` recorre, i el que no hi és, no existeix
+    // **And the two that were missing** (0.192.63): the LoRa radio and the receiver of the sky. They were real capabilities —the kernel turns
+    // them on and the app of the LoRa asks about them— but they were not in this table, that is, `caps` did not say them and **`sys.caps().lora` was
+    // false on a board that has the SX1262 soldered**. The table here is the one `sys.caps()` walks, and what is not there does not exist
     // (docs/30, docs/50).
     {"lora", kCapLora},
     {"gps", kCapGps},
-    // **I la càmera** (1.1.0, docs/47): una placa amb el sensor i el driver, que és el que `sys.caps().camera` diu i el que una
-    // app ha de poder preguntar abans de muntar un servei que la demani.
+    // **And the camera** (1.1.0, docs/47): a board with the sensor and the driver, which is what `sys.caps().camera` says and what an
+    // app has to be able to ask before mounting a service that asks for it.
     {"camera", kCapCamera},
 };
 const uint32_t kCapCount = static_cast<uint32_t>(sizeof(kCaps) / sizeof(kCaps[0]));
@@ -89,8 +89,8 @@ const char* kind_name(KeyKind kind) {
   return "?";
 }
 
-// **El nom de la placa, instal·lat pel seu HAL** (1.1.0): si ningú no l'ha instal·lat, el que se sap del cert és el nom de la
-// placa d'aquest build (docs/47, docs/50).
+// **The name of the board, installed by its HAL** (1.1.0): if nobody has installed it, what is known for sure is the name of the
+// board of this build (docs/47, docs/50).
 namespace {
 BoardNameFn g_board_name = nullptr;
 }  // namespace

@@ -29,8 +29,8 @@ uint16_t g_turn = kChipPageDegrees;
 uint8_t g_scale = 1;
 uint8_t g_requested_scale = 0;
 bool g_button_down = false;
-// **Els botons de la caixa, en una còpia** (0.192.7): `emu::model()` torna el model per valor, o sigui que un punter a les seves tecles
-// quedaria penjat; el que es desa és la taula sencera, que són cinc botons com a molt.
+// **The buttons of the case, in a copy** (0.192.7): `emu::model()` returns the model by value, so a pointer to its keys
+// would be left hanging; what is saved is the whole table, which is five buttons at most.
 Button g_buttons[kMostButtons];
 uint8_t g_button_count = 0;
 uint16_t g_win_w = 0;
@@ -50,7 +50,7 @@ KeyClick g_click;
 //
 // **The off of the window has to be darker than the dimmest light of the board** (0.179.20): it was #242424 —thirty-six—
 // while the ceiling of the Matrix's panel is *twenty*, so every colour that panel can show was darker than an unlit light
-// and the five by five came out as a grid of holes (the owner: *«no veig que l'app rainbow funcioni»*) (docs/50, docs/85).
+// and the five by five came out as a grid of holes (the owner: *«I do not see the rainbow app working»*) (docs/50, docs/85).
 const uint8_t kMaxLights = 25;
 uint8_t g_lights_count = 0;
 LightColour g_lights[kMaxLights] = {};
@@ -166,8 +166,8 @@ void draw_lights() {
 
 // **The release the pump owes** (0.179.21): a click is kept down for `kClickHoldMs` so that a turn of the kernel reads it,
 // and this is the pump that puts it back up —the mouse has already been lifted and no more events are coming— (docs/85).
-// **Un botó de la finestra, cadascun amb la seva feina** (0.192.7): només el que és una tecla del nucli passa pel camí de les tecles; el
-// `RESET` reinicia la placa, el `BOOT` compta com una pulsació (desperta un xip adormit) i el que no és res no fa res (docs/50, docs/85).
+// **A button of the window, each one with its job** (0.192.7): only the one that is a key of the kernel goes through the path of the keys; the
+// `RESET` restarts the board, the `BOOT` counts as a press (it wakes a sleeping chip) and what is nothing does nothing (docs/50, docs/85).
 void press_button_of(uint8_t at) {
   if (at >= g_button_count) return;
   const Button& one = g_buttons[at];
@@ -206,8 +206,8 @@ void draw_keys() {
     int h = 0;
     if (!gui_button_rect(g_buttons, g_button_count, i, g_win_w, g_win_h, x, y, w, h)) continue;
     const Button& one = g_buttons[i];
-    // **Un botó que no és una tecla del sistema no s'apaga mai** (0.192.7): el RESET reinicia i l'IO48 no fa res, o sigui que no hi ha cap
-    // estat que ensenyar; el que sí que s'encén és el `POWER`, que és la tecla que el nucli llegeix (docs/85).
+    // **A button that is not a key of the system never goes off** (0.192.7): the RESET restarts and the IO48 does nothing, so there is no
+    // state to show; what does light up is `POWER`, which is the key the kernel reads (docs/85).
     const bool down = (one.role == ButtonRole::kKey) && one.key != 0xFF && key_down(one.key);
     SDL_Rect face = {x, y, kKeyButtonWidth, kKeyButtonHeight};
     if (down) {
@@ -227,8 +227,8 @@ void draw_keys() {
     } else {
       set_colour(kKeyTextR, kKeyTextG, kKeyTextB);
     }
-    // **El nom que hi ha escrit a la caixa** (0.192.7): `RESET`, `POWER`, `BOOT`, `IO48`, `PWR`, `UP`, `DOWN`, `BUTTON` — el nom del botó
-    // i no una paraula que el codi s'inventi, perquè una persona que mira la finestra ha de saber què està prement (docs/85).
+    // **The name written on the case** (0.192.7): `RESET`, `POWER`, `BOOT`, `IO48`, `PWR`, `UP`, `DOWN`, `BUTTON` — the name of the button
+    // and not a word the code invents, because a person looking at the window has to know what they are pressing (docs/85).
     const char* label = one.name;
     const int scale = 1;
     draw_text(label, x + (kKeyButtonWidth - text_width(label, scale)) / 2,
@@ -305,7 +305,7 @@ bool gui_open(uint16_t width, uint16_t height, const Button* buttons, uint8_t co
   g_requested_scale = scale;
   g_width = width;
   g_height = height;
-  // **Els botons de la caixa, i poden ser a les dues cares** (0.192.7): the window takes a strip on the left, a strip on the right and a row
+  // **The buttons of the case, and they can be on both faces** (0.192.7): the window takes a strip on the left, a strip on the right and a row
   // under the page, per the face each button is on, and the page keeps the room between them.
   g_button_count = (count > kMostButtons) ? kMostButtons : count;
   for (uint8_t i = 0; i < g_button_count; ++i) g_buttons[i] = buttons[i];
@@ -425,8 +425,8 @@ void gui_pump() {
         redraw();
       }
     } else if (event.type == SDL_MOUSEBUTTONDOWN && event.button.button == SDL_BUTTON_LEFT) {
-      // **Cada botó fa el que fa a la placa** (0.192.7): el `POWER` és una tecla del nucli, el `RESET` reinicia la placa, el `BOOT` no és cap
-      // tecla mentre la placa corre i l'`IO48` no és res. El que no és una tecla no passa pel camí de les tecles (docs/50, docs/85).
+      // **Every button does what it does on the board** (0.192.7): `POWER` is a key of the kernel, `RESET` restarts the board, `BOOT` is no
+      // key while the board runs and `IO48` is nothing. What is not a key does not go through the path of the keys (docs/50, docs/85).
       const int at = gui_button_at(event.button.x, event.button.y, g_buttons, g_button_count, g_win_w, g_win_h);
       if (at >= 0) {
         press_button_of(at);
@@ -446,9 +446,9 @@ void gui_pump() {
       if (gui_key_click_held(g_click) >= 0) {
         gui_key_click_up(g_click, gui_now_ms());
         if (options().verbose) {
-          // **La mateixa línia que la finestra d'X11** (0.200.15): `g_keys_count` va desaparèixer amb els botons de la caixa (0.192.7) i
-          // aquest `fprintf` s'hi va quedar; com que `gui_sdl.cpp` només es compila quan hi ha SDL2, el CI —que no en té— no ho veia i
-          // l'emulador no es podia compilar a una màquina amb SDL2 (docs/80, docs/85).
+          // **The same line as the X11 window** (0.200.15): `g_keys_count` disappeared with the buttons of the case (0.192.7) and
+          // this `fprintf` stayed there; since `gui_sdl.cpp` is only compiled when there is SDL2, the CI —which does not have it— did not see it and
+          // the emulator could not be compiled on a machine with SDL2 (docs/80, docs/85).
           fprintf(stderr, "gui: key %d up\n", gui_key_click_held(g_click));
         }
         release_the_click_if_due();

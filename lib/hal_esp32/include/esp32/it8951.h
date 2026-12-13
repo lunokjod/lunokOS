@@ -59,16 +59,16 @@ class It8951 : public ISurface {
   void pixel(uint16_t x, uint16_t y, uint8_t level) override;
   void blit(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const uint8_t* packed,
             uint16_t stride) override;
-  // **La pàgina, donada enrere** (0.192.59): aquest conductor ja guarda la imatge **en el marc de l'app** (`image_`, un nibble per
-  // píxel i la meitat d'ample), o sigui que una fila és una còpia i no hi ha cap gir a desfer —el gir d'aquest panell es fa en
-  // enviar els píxels i no al buffer— (docs/50, docs/85).
+  // **The page, given back** (0.192.59): this driver already keeps the image **in the app's frame** (`image_`, one nibble per
+  // pixel and half as wide), so a row is a copy and there is no turn to undo —the turn of this panel is done when
+  // sending the pixels and not in the buffer— (docs/50, docs/85).
   bool read_row(uint16_t y, uint8_t* packed, uint16_t stride) const override;
   // Sends what changed and asks for it to be painted. It returns **before the glass has finished**:
   // the ink takes its time and the kernel cannot wait for it. `idle()` is how a later turn asks
   // whether the panel is done (docs/50).
   bool flush(UpdateMode mode) override;
-  // **Com s'envien els píxels** (0.189.66): les tres maneres de `hal::FlushStyle`, que es trien amb `panel flush` i es queden
-  // a la configuració. El que guanya cada una es mesura a la placa amb el log, no s'endevina (docs/50, docs/95).
+  // **How the pixels are sent** (0.189.66): the three ways of `hal::FlushStyle`, which are chosen with `panel flush` and stay
+  // in the configuration. Which one wins is measured on the board with the log, not guessed (docs/50, docs/95).
   hal::FlushStyle flush_style() const override { return style_; }
   bool set_flush_style(hal::FlushStyle style) override;
   // **A paint is not over before it has had time to start.** The engine does not mark itself busy in the
@@ -158,15 +158,15 @@ class It8951 : public ISurface {
   bool bring_back();
   uint8_t revive_fails_ = 0;
   bool dead_ = false;
-  // **L'estil d'enviament i el buffer d'un tros** (0.189.66): the stretch is a member and not the stack because the task that
+  // **The sending style and the buffer of a stretch** (0.189.66): the stretch is a member and not the stack because the task that
   // paints has six or seven kilobytes and two thousand more would not fit (docs/75).
   hal::FlushStyle style_ = hal::FlushStyle::kRows;
-  // **Un tros són vuit files del vidre** (0.189.70): it was two thousand bytes, which is four rows of a full page, and the
+  // **A stretch is eight rows of the glass** (0.189.70): it was two thousand bytes, which is four rows of a full page, and the
   // rows of a stretch are now gathered **in one pass** so that the image is read in lines of the cache instead of one pixel
   // at a time (docs/50). Three thousand eight hundred and forty is eight rows of nine hundred and sixty pixels at four
   // bits, sixteen at two, and it is under the four thousand and ninety-two bytes one transaction of this bus can take.
   static const uint32_t kStretch = 3840;
-  // **A PSRAM i no a la DRAM** (0.189.66): two kilobytes of static buffer made the linker say `region dram0_0_seg overflowed
+  // **In PSRAM and not in DRAM** (0.189.66): two kilobytes of static buffer made the linker say `region dram0_0_seg overflowed
   // by 1 688 bytes` —the internal RAM of this chip has no room for one— and the image of the glass is already there, in the
   // same memory the SPI driver copies from for every transaction it makes (docs/50, docs/75).
   uint8_t* stretch_ = nullptr;
@@ -174,21 +174,21 @@ class It8951 : public ISurface {
   // The rectangle the app drew, in the frame of the glass it belongs to (docs/50).
   void logical_to_native(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t& nx0,
                          uint16_t& nx1, uint16_t& ny0, uint16_t& ny1) const;
-  // **El rellotge del bus, en hertz** (0.189.77): the device of the bus is made with it, and making it again is how it
+  // **The bus clock, in hertz** (0.189.77): the device of the bus is made with it, and making it again is how it
   // changes —one call of `panel bus`, not one per transaction— (docs/50).
   uint32_t bus_mhz() const override { return spi_hz_ / 1000000u; }
   bool set_bus_mhz(uint32_t mhz) override;
-  // **Com s'envien els píxels, en la paraula del prompt** (`rows`, `burst`, `2bit`), which is what the paint line says when
+  // **How the pixels are sent, in the prompt's word** (`rows`, `burst`, `2bit`), which is what the paint line says when
   // it reports how long the image took to reach the controller (0.189.68).
   const char* style_word() const;
-  // **Un tros del vidre, girat** (0.189.70): `h` rows of the glass out of the image the app drew in, turned the quarter the
+  // **A stretch of the glass, turned** (0.189.70): `h` rows of the glass out of the image the app drew in, turned the quarter the
   // page has with the glass and packed in the format the style asks for. The work is `hal::gather_band`, which is pure and
   // has a test that compares it against gathering the rows one by one (docs/50).
   void gather(uint8_t* out, uint16_t nx0, uint16_t ny0, uint16_t w, uint16_t h) const;
   // **The prefix of the pixels, once** (0.189.66): the command word that says "what follows is an image". It goes out once for
   // a burst and once per row for the old style, because an edge of CS makes the controller start again.
   bool begin_pixels();
-  // **Un tros d'esclat**: `more` says another one follows, which is what keeps the CS down between them.
+  // **A burst stretch**: `more` says another one follows, which is what keeps the CS down between them.
   bool write_stretch(const uint8_t* bytes, uint32_t count, bool more);
   // Makes the image again for the turn it has now, and marks the whole of it to be sent.
   bool allocate_image();

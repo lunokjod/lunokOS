@@ -59,7 +59,7 @@ enum class EffectKind : uint8_t {
   // and reaches the top again, and when it cannot be quicker it starts over.
   kBounce = 4,
   // **Quiet**, at the effect's own level and nothing else (1.0.2, l'amo: *«si hi ha dispositiu vull blau fix»*): a breath is a light that
-  // is saying «encara dura» i una cosa que hi és i s'hi estarà no ho ha de dir movent-se. It goes at the end so that the numbers of the
+  // is saying «it is still going» and something that is there and will stay must not say so by moving. It goes at the end so that the numbers of the
   // other four do not move —they travel to Lua and to an app's own light— and it is the fifth kind and not a colour (docs/30, docs/50).
   kSteady = 5
 };
@@ -109,10 +109,10 @@ constexpr uint32_t kTriggerCount = 4;
 
 // Reads the board's light. False when this board has none, and then every call here does
 // nothing (docs/50).
-// **`the_glass_waits` és un vidre que no s'ha d'il·luminar encara** (0.190.161, l'amo: *«Quan es desperta d'un deepsleep per alarma no
-// s'ha d'encendre el backlight i tornar a dormir... Menys que l'app demani "raise", has de tornar a dormir»*): a wake for an alarm has
-// nobody in front and the glass still says what the sleep left on it, o sigui que la llum es queda a zero fins que la placa tingui una
-// pàgina que ensenyar —el `raise` d'una alarma o una persona que la toqui— (docs/30, docs/50, docs/60).
+// **`the_glass_waits` is a glass that must not light up yet** (0.190.161, the owner: *«When it wakes up from a deepsleep for an alarm it must not
+// turn on the backlight and go back to sleep... Unless the app asks for "raise", you have to go back to sleep»*): a wake for an alarm has
+// nobody in front and the glass still says what the sleep left on it, so the light stays at zero until the board has a
+// page to show —the `raise` of an alarm or a person touching it— (docs/30, docs/50, docs/60).
 bool boot(hal::IPlatform& platform, bool the_glass_waits = false);
 bool available();
 
@@ -202,31 +202,31 @@ bool animating();
 // the wire and the light is also a cost (docs/75).
 void poll();
 
-// **La llum del vidre** (0.190.106, l'amo: *«Els leds es poden declarar com a "backlight", així el sistema pot identificar quin led usar-lo
-// per il·luminar la pantalla»* i *«Afegeix a Settings->System un toggle amb "Use backlight" i un selector desplegable amb tots els valors
+// **The light of the glass** (0.190.106, the owner: *«The leds can be declared as "backlight", so the system can identify which led to use it
+// to light the screen»* and *«Add to Settings->System a toggle with "Use backlight" and a drop-down selector with all the values
 // possibles del backlight»*). A light the board declares as a backlight is not a light that says things: it is the panel's illumination, and
 // what it does is **the level a person chose**. `apply_the_backlight` is the one that reads the setting and leaves the light that way —at
 // boot and whenever the page changes it—, and it does nothing on a board whose light is a light of the board (docs/30, docs/50).
 bool is_a_backlight();
 void apply_the_backlight();
 
-// **I la llum torna quan hi ha algú o alguna cosa a qui ensenyar-la** (0.190.161): the board has a page now —a `raise` has put an app
-// in front, or the session is coming back—, o sigui que el nivell que la persona va triar s'aplica i el vidre s'il·lumina (docs/30).
+// **And the light comes back when there is somebody or something to show it to** (0.190.161): the board has a page now —a `raise` has put an app
+// in front, or the session is coming back—, so the level the person chose is applied and the glass lights up (docs/30).
 void the_glass_is_wanted();
 
-// **Un vidre que espera i que un dit encén**: what `touch` asks before it gives a contact to anybody, i en un despert per una alarma
-// la resposta és sí i el dit fa el mateix que fa sobre un vidre apagat pel comptador: l'encén i no prem res (docs/30, docs/50).
+// **A glass that waits and that a finger lights up**: what `touch` asks before it gives a contact to anybody, and in a wake for an alarm
+// the answer is yes and the finger does the same as it does on a glass turned off by the counter: it lights it and presses nothing (docs/30, docs/50).
 bool the_glass_waits();
 
-// **El llum que s'apaga quan ningú mira** (0.190.118, l'amo: *«en 1 minut que no es toqui l apantalla el backlight s'apaga i es torna a encendre
-// quan toquen el panell»*). `dim_when_idle` is the turn's own check —a comparison and nothing else when the light is on— and it is what
-// apaga i encén; `wake_the_light` és el que el tàctil demana **al primer toc**: cert vol dir que el dit ha encès el vidre i que, per tant, aquell
-// contacte no ha de clicar res (docs/30, docs/50).
+// **The light that goes out when nobody is looking** (0.190.118, the owner: *«in 1 minute without touching it, the screen's backlight goes out and comes back on
+// when they touch the panel»*). `dim_when_idle` is the turn's own check —a comparison and nothing else when the light is on— and it is what
+// turns it off and on; `wake_the_light` is what the touch asks for **on the first touch**: true means that the finger has lit the glass and that, therefore, that
+// contact must not click anything (docs/30, docs/50).
 void dim_when_idle();
 bool wake_the_light();
 bool is_dimmed();
-// **Si el vidre és il·luminat ara mateix**: la llum és una retroil·luminació, el commutador és encès, el nivell no és zero i el dim no l'ha
-// apagada. És la pregunta que el tàctil fa per posar el panell al ritme ràpid (0.190.119): un vidre que una persona mira no ha d'esperar un
+// **Whether the glass is lit right now**: the light is a backlight, the switch is on, the level is not zero and the dim has not
+// turned it off. It is the question the touch asks to put the panel at the fast pace (0.190.119): a glass a person is looking at must not wait a
 // escombrat sencer per cada marc del dit (docs/30, docs/50).
 bool glass_is_lit();
 

@@ -1,9 +1,9 @@
-// **La càmera de l'emulador** (1.1.0): un sensor OV3660 de mentida que torna **un JPEG de debò** —64 x 48, un degradat que hem
-// generat nosaltres amb ImageMagick, 240 bytes— perquè el camí sencer es pugui provar al PC: la clau, la ruta, la capçalera i
-// els bytes. **El que no és de debò és el sensor**: ni la PSRAM, ni el DVP, ni el temps que triga una foto (docs/47, docs/85).
+// **The emulator's camera** (1.1.0): a fake OV3660 sensor that returns **a real JPEG** —64 x 48, a gradient we generated
+// ourselves with ImageMagick, 240 bytes— so that the whole path can be tested on the PC: the key, the path, the header and
+// the bytes. **What is not real is the sensor**: neither the PSRAM, nor the DVP, nor the time a photo takes (docs/47, docs/85).
 //
-// El que sí que és de debò és el **comportament**: un sol fotograma cedit alhora, el `sleep` que el deixa sense obrir i una
-// placa que diu que no en té (`--no-camera`) i contesta exactament com la de debò (docs/50, docs/85).
+// What is real is the **behaviour**: a single frame handed out at a time, the `sleep` that leaves it unopened and a
+// board that says it has no camera (`--no-camera`) and answers exactly as the real one (docs/50, docs/85).
 #include "emu/camera.h"
 
 #include "emu/model.h"
@@ -14,7 +14,7 @@
 namespace emu {
 namespace {
 
-// 64 x 48, qualitat 75, un degradat vertical. Generat amb `convert -size 64x48 gradient:'#202020-#e0e0e0' -quality 75`.
+// 64 x 48, quality 75, a vertical gradient. Generated with `convert -size 64x48 gradient:'#202020-#e0e0e0' -quality 75`.
 const uint8_t kPicture[] = {
     0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01,
     0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0xFF, 0xDB, 0x00, 0x43,
@@ -44,8 +44,8 @@ class FakeCamera : public hal::ICamera {
   const char* camera_sensor() override { return "OV3660"; }
 
   bool camera_begin(const hal::CameraSetup& setup) override {
-    // **El model no pot refusar el que la placa accepta** (1.1.10): la càmera de debò en vol tres des de l'1.1.10 i el model en
-    // deia «una o dues», o sigui que l'emulador hauria dit que no a una cosa que la placa fa (docs/85).
+    // **The model cannot refuse what the board accepts** (1.1.10): the real camera wants three since 1.1.10 and the model
+    // said "one or two", so the emulator would have said no to something the board does (docs/85).
     if (setup.buffers < 1 || setup.buffers > 4) return false;
     size_ = setup.size;
     quality_ = setup.quality;
@@ -69,8 +69,8 @@ class FakeCamera : public hal::ICamera {
 
   void camera_release() override { held_ = false; }
 
-  // **Els comandaments són un número i prou**: el model no té sensor de debò, però el que sí que és cert és que el que no existeix
-  // no s'accepta i que el que està fora del rang es refusa, que és el que la pàgina ha de poder veure (docs/47).
+  // **The knobs are a number and nothing more**: the model has no real sensor, but what is certain is that what does not
+  // exist is not accepted and that what is out of range is refused, which is what the page must be able to see (docs/47).
   bool camera_set(hal::CameraKnob knob, int32_t value) override {
     int32_t low = 0;
     int32_t high = 0;

@@ -1,48 +1,48 @@
--- settings: **el panell d'ajustos del sistema** (0.189.106, l'amo: *«Lua app de Settings de sistema … Farem un panell de
--- configurció clàssic, amb pestanyes agrupant controls per temática, butons, textbox, togglebox, desplegables…»*).
+-- settings: **the system's panel of settings** (0.189.106, the owner: *«Lua app of system Settings … We will make a classic
+-- settings panel, with tabs grouping controls by theme, buttons, textbox, togglebox, dropdowns…»*).
 --
---   LES PESTANYES  clock, CPU, disk, input, system, battery i privacy, en una tira del sistema de tres files —les pestanyes
---                  del nucli saben fer-ne més d'una des d'aquesta versió (0.189.106)—.
---   LES FILES      **tots els controls són del sistema**: un `ui.checkbox` amb la seva paraula a dins, un `ui.selector` que
---                  obre un `ui.picker` del sistema, un `ui.button` per a les accions, un `ui.row` per al que només es
---                  llegeix i una `ui.dialog` per a les preguntes. No hi ha cap dibuix fet a mà ni cap llista pintada per
---                  l'app. **El que una fila ensenya es torna a llegir de la porta** cada cop que es col·loca, o sigui que
---                  s'hi veu el que el sistema ha acceptat i no el que l'app ha demanat (docs/45).
---   LA MIDA        **una vista nova dona a cada canvas de la pàgina el que tenia** (el pany de la pantalla en fa una), o
---                  sigui que cada escriptura passa per `settle()`: si `ui.caps()` té la mateixa mida, col·loca i pinta; si
---                  no, torna a construir-ho tot i deixa el cercle al control on era (docs/45).
---   QUI ESCRIU     **les portes del sistema**, que són les de la comanda `cfg`: `cfg.keyboard`, `cfg.boot`, `cfg.home`,
---                  `cfg.sort`, `cfg.turn`, `cfg.cursor`, `cfg.freq` (les tres velocitats que el governador pot fer servir),
---                  `cfg.settings` (l'app que obre el botó dels ajustos del panell), `cfg.lock`/`cfg.lock_on`/`cfg.lock_after`
---                  (la pàgina que tapa el vidre, si el bloqueig és actiu i quants minuts sense màns el disparen; 0.189.150),
---                  més `time.tz`/`dst`/`week`/`set`, `fs.cfg`, `power.cpu` i `power.cpu_auto`. Cada porta **respon el que
---                  queda dempeus**, i la pàgina torna a llegir el valor després d'escriure'l: el que s'ensenya és el que el
---                  sistema ha acceptat (docs/30, docs/70).
---   LA MESURA      la pestanya de la CPU **diu què és el número d'un torn i què val en aquesta placa**: la volta de
---                  `k = k + 1` en dona el preu d'una instrucció i `sys.stats()` els torns de debò que ha fet el sistema i el
---                  que hi ha de Lua a dins (0.189.108, docs/75 i docs/95).
+--   THE TABS       clock, CPU, disk, input, system, battery and privacy, in a strip of the system of three rows —the tabs
+--                  of the kernel can make more than one since this version (0.189.106)—.
+--   THE ROWS       **every control is the system's**: a `ui.checkbox` with its word inside, a `ui.selector` that
+--                  opens a `ui.picker` of the system, a `ui.button` for the actions, a `ui.row` for what is only
+--                  read and a `ui.dialog` for the questions. There is no drawing made by hand nor any list painted by
+--                  the app. **What a row shows is read again from the door** every time it is placed, so
+--                  what is seen there is what the system has accepted and not what the app has asked for (docs/45).
+--   THE SIZE       **a new view gives every canvas of the page back what it had** (the lock of the screen makes one), so
+--                  every write goes through `settle()`: if `ui.caps()` has the same size, it places and paints; if
+--                  not, it builds everything again and leaves the ring on the control where it was (docs/45).
+--   WHO WRITES     **the doors of the system**, which are the ones of the `cfg` command: `cfg.keyboard`, `cfg.boot`, `cfg.home`,
+--                  `cfg.sort`, `cfg.turn`, `cfg.cursor`, `cfg.freq` (the three speeds the governor can use),
+--                  `cfg.settings` (the app the button of the panel's settings opens), `cfg.lock`/`cfg.lock_on`/`cfg.lock_after`
+--                  (the page that covers the glass, whether the lock is active and how many minutes without hands trigger it; 0.189.150),
+--                  plus `time.tz`/`dst`/`week`/`set`, `fs.cfg`, `power.cpu` and `power.cpu_auto`. Every door **answers what
+--                  is still standing**, and the page reads the value again after writing it: what is shown is what the
+--                  system has accepted (docs/30, docs/70).
+--   THE MEASURE    the CPU tab **says what the number of a turn is and what it is worth on this board**: the lap of
+--                  `k = k + 1` gives the price of an instruction and `sys.stats()` the real turns the system has done and the
+--                  part of Lua inside it (0.189.108, docs/75 and docs/95).
 --
--- **El que aquesta app encara no fa, i per què** (docs/45): la política de miniatures, les sessions al disc, el NTP a
--- l'arrencada, el paper pintat de fons, el splash propi i el PIN demanen un subsistema que el nucli no té; les files no hi són
--- per no ensenyar una porta que no obre res. **Els temps de son ja no són d'aquesta llista** (0.190.5): el nucli té la política
--- d'adormir-se i les dues files de la pestanya Battery —`Sleep when idle` i `Sleep after`— l'apaguen, la desen i li diuen quanta estona de
--- quietud vol (docs/60).
+-- **What this app does not do yet, and why** (docs/45): the policy of thumbnails, the sessions on disk, the NTP at
+-- boot, the painted paper of the background, its own splash and the PIN ask for a subsystem the kernel does not have; the rows are not there
+-- so as not to show a door that opens nothing. **The sleep times are no longer on this list** (0.190.5): the kernel has the policy
+-- of sleeping and the two rows of the Battery tab —`Sleep when idle` and `Sleep after`— turn it off, save it and tell it how much quiet time
+-- it wants (docs/60).
 --
--- **I el que és de l'app i no del sistema**: la pestanya on era i el control amb el cercle, al bloc `state` de sempre.
+-- **And what belongs to the app and not to the system**: the tab where it was and the control with the ring, in the usual `state` block.
 
 local caps = sys.caps()
 
--- **La forma que es desa no ha canviat** (0.189.148): the `state` of this page is the tab and the name of the control with
+-- **The shape that is saved has not changed** (0.189.148): the `state` of this page is the tab and the name of the control with
 -- the ring, and the two rows that the CPU tab gained are `read_row`s —`ui.row` is born `focusable = false`, so a read row
 -- never takes the dial and its name never reaches the block—. A `kLayout` that went up here would throw away the tab a
--- person left for nothing, which is the one cosa que el bloc existeix per a recordar (docs/30, docs/45 §5 bis).
--- **v2** (0.190.5): el commutador `sleep` va passar de la pestanya System a la de Battery, i un bloc que diu «pestanya 5 i cercle a
--- `sleep`» és una parella que ja no existeix; el que una persona havia deixat es torna a triar una vegada i prou (docs/30).
--- **v3** (0.192.57): la casella `leap` de la pestanya Clock va marxar —l'any de traspàs es compta de la data i no es tria—, o
--- sigui que un bloc que la tenia amb el cercle és una parella que no existeix i es llença (docs/30, docs/60).
-local kLayout = 'v4'   -- puja quan un control AMB FOCUS canvia de nom, o quan la forma del bloc canvia
+-- person left for nothing, which is the one thing the block exists to remember (docs/30, docs/45 §5 bis).
+-- **v2** (0.190.5): the `sleep` switch went from the System tab to the Battery one, and a block that says «tab 5 and ring at
+-- `sleep`» is a pair that no longer exists; what a person had left is chosen again once and that is all (docs/30).
+-- **v3** (0.192.57): the `leap` box of the Clock tab went away —the leap year is counted from the date and not chosen—, so
+-- a block that had it with the ring is a pair that does not exist and is thrown away (docs/30, docs/60).
+local kLayout = 'v4'   -- goes up when a control WITH FOCUS changes its name, or when the shape of the block changes
 local kCheapMode = 'du'
--- **Quant s'espera una hora d'un servidor** (0.189.143): the same deadline the page of the time zone asks with, because the two
+-- **How long an hour from a server waits** (0.189.143): the same deadline the page of the time zone asks with, because the two
 -- buttons are the same request and a person should not wait longer on one page than on the other (docs/30, docs/60).
 local kSyncTimeoutMs = 8000
 
@@ -54,14 +54,14 @@ local hint = ''
 
 local wid, hei = 0, 0
 
--- Les paraules dels desplegables, que són de l'app i no del control.
+-- The words of the dropdowns, which are the app's and not the control's.
 local HOURS, MINUTES, DAYS = {}, {}, {}
 for i = 0, 23 do HOURS[i + 1] = string.format('%02d', i) end
 for i = 0, 59 do MINUTES[i + 1] = string.format('%02d', i) end
 for i = 1, 31 do DAYS[i] = string.format('%d', i) end
 local MONTHS = { 'January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October',
                  'November', 'December' }
--- **L'any és un camp més del rellotge** (0.190.144, l'amo: *«Any (que falta) i el botó "Set the clock" a la mateixa fila»*): the page
+-- **The year is one more field of the clock** (0.190.144, the owner: *«Year (which is missing) and the "Set the clock" button on the same row»*): the page
 -- had the hour, the minute, the day and the month and set the clock **with the year of that moment**, so a board whose calendar is in
 -- another year could not be fixed from here. The list is this one and not a field with the digits because every other row of the page
 -- is a card of the system (docs/45).
@@ -69,11 +69,11 @@ local kFirstYear = 2024
 local YEARS = {}
 for y = kFirstYear, kFirstYear + 20 do YEARS[#YEARS + 1] = string.format('%d', y) end
 
--- **Les zones són hores senceres** (0.189.142, l'amo: *«Treu la selecció de +30 a les zones horàries, no he vist mai que fos
--- +X.5, sempre hores +1, -3, +3…»*): de -12:00 a +14:00, una hora per fila, i cap mitja hora a la llista. El sistema **sí** que
--- accepta qualsevol minut —`cfg tz 90` és una hora i mitja i `time.tz` no discuteix—, i una placa posada així ensenya la fila
--- buida (`empty = '-'`) en lloc d'un número que el desplegable no pot tornar a escriure: el que la pàgina no pot dir no ho diu
--- a mitges (docs/30, docs/60).
+-- **The zones are whole hours** (0.189.142, the owner: *«Take out the +30 selection in the time zones, I have never seen
+-- +X.5, always hours +1, -3, +3…»*): from -12:00 to +14:00, one hour per row, and no half hour in the list. The system **does**
+-- accept any minute —`cfg tz 90` is an hour and a half and `time.tz` does not argue—, and a board set that way shows the row
+-- empty (`empty = '-'`) instead of a number the dropdown cannot write back: what the page cannot say it does not say
+-- by halves (docs/30, docs/60).
 local OFFSETS = {}
 for i = 1, (14 + 12) + 1 do
   local minutes = (i - 1) * 60 - 12 * 60
@@ -83,33 +83,33 @@ for i = 1, (14 + 12) + 1 do
 end
 
 local SPEEDS, SPEED_MHZ = { '80 MHz', '160 MHz', '240 MHz' }, { 80, 160, 240 }
--- **Els dos passos que són un ajust** (0.190.175, l'amo: *«el toggle del mig, fora»*): el DFS del xip es mou entre un terra i
--- un sostre i tria ell les freqüències del mig, o sigui que 80 i 240 són els dos únics toggles i la llista `Speed` segueix
--- tenint els tres valors perquè amb l'escala apagada és una velocitat i prou (docs/50, docs/60).
+-- **The two steps that are a setting** (0.190.175, the owner: *«the middle toggle, out»*): the DFS of the chip moves between a floor and
+-- a ceiling and picks the frequencies of the middle itself, so 80 and 240 are the only two toggles and the `Speed` list keeps
+-- the three values because with the scale off it is one speed and that is all (docs/50, docs/60).
 local STEP_MHZ = { 80, 240 }
--- **Les tres marxes del torn, amb nom i no amb un número** (0.189.107, l'amo: *«Número d'instruccions per cicle …
--- Cal fer mesures amb Lua per torn, donar velocitat lenta, normal, ràpida»*): a turn of the interpreter is the latency of the
+-- **The three gears of the turn, with a name and not with a number** (0.189.107, the owner: *«Number of instructions per cycle …
+-- Measurements must be made with Lua per turn, giving slow, normal, fast speed»*): a turn of the interpreter is the latency of the
 -- glass and the keys, so a person chooses how long a finger may wait and not how many instructions the hook counts. The
 -- milliseconds of each one are measured on this board when the tab is opened, and the numbers are the hook's own.
 local TURNS, TURN_VALUE = { 'Slow', 'Normal', 'Fast' }, { 5000, 20000, 50000 }
 local CURSORS, CURSOR_MS = { '600 ms', '850 ms', '1 100 ms' }, { 600, 850, 1100 }
 local UNITS = { 'auto', 'sd', 'littlefs' }
--- **Els tres temps de quietud abans del son profund** (0.190.9, l'amo: *«afegir selector de temps per l'idle de settings->battery
--- (per fer el DeepSleep)»*): the seconds are the setting (`cfg.idle`) and the words are the app's, com les hores del rellotge.
+-- **The three times of quiet before the deep sleep** (0.190.9, the owner: *«add a time selector for the idle of settings->battery
+-- (to do the DeepSleep)»*): the seconds are the setting (`cfg.idle`) and the words are the app's, like the hours of the clock.
 local IDLE_SECONDS = { 300, 600, 900 }
 local IDLE_WORDS = { '5 minutes', '10 minutes', '15 minutes' }
 local WEEKS = { 'Monday', 'Sunday' }
 
--- ---------------------------------------------------------------- la sessió `state`
+-- ---------------------------------------------------------------- the `state` session
 --
--- **La pestanya on era i el control amb el cercle, i res més** (docs/30): the panel's settings are the system's and live in the
+-- **The tab where it was and the control with the ring, and nothing else** (docs/30): the panel's settings are the system's and live in the
 -- store of the kernel; what belongs to the page is where the person was.
 local shape = { focus = nil }
 local tabs, note
-local rows = {}          -- per pestanya, les files en ordre
-local named = {}         -- el nom de cada control, per la sessió
-local words_of = {}      -- les paraules d'una casella, que van després de la càpsula
-local refresh_of = {}    -- com es torna a llegir el que ensenya una fila
+local rows = {}          -- per tab, the rows in order
+local named = {}         -- the name of every control, for the session
+local words_of = {}      -- the words of a checkbox, which come after the capsule
+local refresh_of = {}    -- how what a row shows is read again
 
 local session = nil
 
@@ -150,16 +150,16 @@ local function load_state()
   return was
 end
 
--- ---------------------------------------------------------------- les targetes del sistema
+-- ---------------------------------------------------------------- the cards of the system
 --
--- **El que un control demana es fa al torn següent i no dins del seu ganxo**: the system repaints the button that was released
+-- **What a control asks for is done in the next turn and not inside its hook**: the system repaints the button that was released
 -- after the hook has repainted the page, and a page painted inside the gesture keeps the old word where it no longer is
 -- (docs/30, docs/90).
 local wanted = nil
 local card = nil
 local card_field = nil
--- **La pàgina es torna a col·locar i a pintar des de dins d'una targeta**, i les targetes es fan abans que les dues funcions
--- que ho saben fer: sense la declaració de davant, `layout` seria un global i el `wanted` petaria en el primer toc (docs/45).
+-- **The page is placed and painted again from inside a card**, and the cards are made before the two functions
+-- that know how to do it: without the declaration up front, `layout` would be a global and the `wanted` would crash on the first tap (docs/45).
 local layout, paint_page, settle, build
 
 local function say(what)
@@ -167,7 +167,7 @@ local function say(what)
   if note ~= nil then note.text = hint end
 end
 
--- **La targeta no arriba mai al fons de la pàgina**: a card of the system owns the fingers that fall on it, so the one way
+-- **The card never reaches the bottom of the page**: a card of the system owns the fingers that fall on it, so the one way
 -- out of a picker that changes its mind is a strip of paper beside it, and a card that ends at the bottom edge leaves no
 -- paper to tap (docs/30, docs/90).
 local kTapStrip = 40
@@ -218,8 +218,8 @@ local function open_picker(field, put_index)
   ui.present(kCheapMode)
 end
 
--- **La pregunta d'una esborrada és una targeta del sistema** (docs/30): `ui.dialog` amb el seu títol, el seu text i els dos
--- botons; l'app només diu què vol preguntar i què fer si la resposta és sí.
+-- **The question of an erase is a card of the system** (docs/30): `ui.dialog` with its title, its text and the two
+-- buttons; the app only says what it wants to ask and what to do if the answer is yes.
 local function ask(title, text, on_yes, on_no)
   close_card()
   local dialog, why = ui.dialog(wid - 2 * MARGIN, card_height())
@@ -252,13 +252,13 @@ local function ask(title, text, on_yes, on_no)
   ui.present(kCheapMode)
 end
 
--- ---------------------------------------------------------------- les files
+-- ---------------------------------------------------------------- the rows
 
 local function remember(on, name)
   if on then shape.focus = name end
 end
 
--- **Una fila de casella**: el control del sistema amb la paraula a dins, que és com el `life` el fa servir (docs/45).
+-- **A checkbox row**: the control of the system with the word inside, which is how `life` uses it (docs/45).
 local function check_row(tab, name, label, get, put)
   local box, why = ui.checkbox(2, 2)
   if box == nil then
@@ -289,9 +289,9 @@ local function check_row(tab, name, label, get, put)
   return box
 end
 
--- **Una fila que s'escull**: el camp del sistema i la targeta que obre, amb la traducció entre el número de la llista i el
--- valor del sistema. **El valor es torna a llegir de la porta** després d'escriure'l, o sigui que un ajust que el sistema
--- refusa es veu tornar al que hi havia (docs/30).
+-- **A row that is chosen**: the field of the system and the card it opens, with the translation between the number of the list and the
+-- value of the system. **The value is read again from the door** after writing it, so a setting the system
+-- refuses is seen to come back to what was there (docs/30).
 local function choice_row(tab, name, label, items, get_index, put_index)
   local one, why = ui.selector(2, 2)
   if one == nil then
@@ -312,7 +312,7 @@ local function choice_row(tab, name, label, items, get_index, put_index)
   return one
 end
 
--- **Mitja pàgina cada cosa** (0.190.144): a row of the tab is one control across the width, and two of them can share it —the hour and
+-- **Half a page each thing** (0.190.144): a row of the tab is one control across the width, and two of them can share it —the hour and
 -- the minute, the day and the month, the year and the button that writes it—. The pair lives in `rows` as a table of two, so the layout
 -- walks the same list it always walks (docs/45).
 local function pair_rows(tab, first, second)
@@ -339,7 +339,7 @@ local function button_row(tab, name, label, on_click)
     return nil
   end
   one.title = label
-  -- **I el que el botó diu es veu** (0.189.143): the action of a button runs in the loop of the page, and nothing presented after
+  -- **And what the button says is seen** (0.189.143): the action of a button runs in the loop of the page, and nothing presented after
   -- it, so the line under the rows —the one that says what the page has just done— was written and never painted: it only came up
   -- when something else repainted the page, and the owner found it on the glass with the clock he had just set. A button that
   -- leaves no card of its own asks for the page; one that opens a card (the question of an erase) leaves the work for the next
@@ -356,8 +356,8 @@ local function button_row(tab, name, label, on_click)
   return one
 end
 
--- **Una fila que només es llegeix**: el `ui.row` del sistema, amb el nom a l'esquerra i el número a la dreta. No és
--- enfocable i no s'escriu: el que diu és el que la placa ha respost quan la pestanya s'ha col·locat (docs/30).
+-- **A row that is only read**: the `ui.row` of the system, with the name on the left and the number on the right. It is not
+-- focusable and it is not written: what it says is what the board answered when the tab was placed (docs/30).
 local function read_row(tab, name, label, get_text)
   local one, why = ui.row(2, 2)
   if one == nil then
@@ -365,7 +365,7 @@ local function read_row(tab, name, label, get_text)
     return nil
   end
   one.title = label
-  -- **El nom també canvia**: a row that says the number it is talking about («a turn of 20 000») gets both from the same
+  -- **The name changes too**: a row that says the number it is talking about («a turn of 20 000») gets both from the same
   -- question, and the label is the one it was given when the answer has no name of its own (docs/45).
   refresh_of[one] = function()
     local title, detail = get_text()
@@ -377,7 +377,7 @@ local function read_row(tab, name, label, get_text)
   return one
 end
 
--- **Quant costa un torn, mesurat i no copiat** (0.189.107, l'amo: *«Cal fer mesures amb Lua per torn»*): a lap of
+-- **What a turn costs, measured and not copied** (0.189.107, the owner: *«Measurements must be made with Lua per turn»*): a lap of
 -- `k = k + 1` is three instructions —ADDI, MMBINI and FORLOOP— and a known number of laps timed with `sys.time_ms()` says what
 -- an instruction costs with the kernel's turn already inside it; `sys.turn()` says how many instructions a turn is worth, so
 -- the milliseconds of one turn are that arithmetic and nothing else. The cheapest of three tries, because a page of ink that
@@ -412,11 +412,11 @@ local function turn_ms()
   return (sys.turn() / 3) * us / 1000
 end
 
--- **Els tempos, de la taula de comptadors** (0.189.108, l'amo: *«si pot ser agafa de les estadístiques els tempos de les apps
--- lua, així es pot valorar quin es el numero mágic i quins valors son segurs per ambdos sistemes»*): `sys.stats(<paraula>)`
--- answers the calls and the microseconds of one meter and a page divides them, perquè el que decideix un torn és la mitjana i
--- no el total. `kernel.loop` és la volta sencera del sistema, `lua.run` el que hi ha de Lua a dins i `lua.call` una crida d'una
--- app al sistema (docs/30, docs/75, docs/95).
+-- **The tempos, from the table of counters** (0.189.108, the owner: *«if possible take the tempos of the Lua apps from the statistics,
+-- so one can judge which is the magic number and which values are safe for both systems»*): `sys.stats(<word>)`
+-- answers the calls and the microseconds of one meter and a page divides them, because what decides a turn is the mean and
+-- not the total. `kernel.loop` is the whole lap of the system, `lua.run` the part of Lua inside it and `lua.call` a call of an
+-- app to the system (docs/30, docs/75, docs/95).
 local function stats_of(word)
   if sys.stats == nil then return nil, nil end
   local calls, us = sys.stats(word)
@@ -430,9 +430,9 @@ local function mean_us(word)
   return us / calls
 end
 
--- **El que un comptador costa per torn del sistema**: `lua.run` es compta una vegada per cada entrada a Lua i el que un torna a
--- pagar és el torn del nucli, o sigui que el que hi ha de Lua en un torn és el seu total entre els torns i no la seva pròpia
--- mitjana (docs/30, docs/95).
+-- **What a counter costs per turn of the system**: `lua.run` is counted once for every entry into Lua and what it pays again
+-- is the turn of the kernel, so the part of Lua in a turn is its total between the turns and not its own
+-- mean (docs/30, docs/95).
 local function per_turn_us(word)
   local turns = stats_of('kernel.loop')
   local _, us = stats_of(word)
@@ -440,17 +440,17 @@ local function per_turn_us(word)
   return us / turns
 end
 
--- **El que vol dir el número d'un torn, dit amb les paraules de l'amo** (0.189.107: *«el número son instruccions de la máquina
--- virtual LUA pot executar per torn»*): the line under the rows is the definition and the rows are the numbers —the slice in
--- force and what it costs here, the mean of a turn of the system and the part of it that is Lua—, o sigui que una persona
--- llegeix què és el número i què val abans de moure'l (docs/75, docs/95).
+-- **What the number of a turn means, said in the owner's words** (0.189.107: *«the number is instructions of the LUA virtual
+-- machine it can run per turn»*): the line under the rows is the definition and the rows are the numbers —the slice in
+-- force and what it costs here, the mean of a turn of the system and the part of it that is Lua—, so a person
+-- reads what the number is and what it is worth before moving it (docs/75, docs/95).
 local kTurnNote = 'Instructions of the Lua VM in one turn'
 
--- **El torn sencer, i quina part se'n va esperant** (0.189.148): `kernel.loop` és la volta del sistema amb tot a dins
--- —l'app, els dispositius, el rellotge— i `queue.wait` és el tros que va passar aturat a la cua d'esdeveniments, que
--- també és dins del torn. El número sol enganya: en una placa quieta gairebé tot és espera, i per això el nucli va separar
--- els dos comptadors (`meter.h`, 0.189.85) —un torn de deu mil·lisegons és feina o és silenci, i són dues vides diferents
--- per a la placa— (docs/30, docs/95).
+-- **The whole turn, and which part of it goes waiting** (0.189.148): `kernel.loop` is the lap of the system with everything inside
+-- —the app, the devices, the clock— and `queue.wait` is the piece that spent time stopped at the queue of events, which
+-- is also inside the turn. The number alone deceives: on a quiet board almost everything is waiting, and that is why the kernel separated
+-- the two counters (`meter.h`, 0.189.85) —a turn of ten milliseconds is work or it is silence, and they are two different lives
+-- for the board— (docs/30, docs/95).
 local function whole_turn_us()
   return mean_us('kernel.loop')
 end
@@ -468,23 +468,23 @@ local function us_text(us)
   return string.format('%d us', math.floor(us + 0.5))
 end
 
--- **El torn, dit al registre amb quantes voltes s'ha mesurat** (0.189.148): the rows are read when the page is laid out, and
+-- **The turn, said in the log with how many laps it has been measured over** (0.189.148): the rows are read when the page is laid out, and
 -- a board that opens straight onto this tab has taken one turn —so the number is a curiosity and not a measurement—; the line
 -- under it says the count, which is the only thing that tells the two apart, and it is written when a person opens the tab
 -- and not on every paint, because a line per turn is a console nobody reads (docs/30, docs/95).
 local function note_the_turn()
   local calls = stats_of('kernel.loop') or 0
-  -- **I al PC el torn és el del PC** (0.189.148): `kernel.loop` es mesura amb el rellotge de debò, i en aquesta máquina
-  -- aquest rellotge és el del PC —de pressa— mentre que `lua.run` és el model del que costaria a la placa (`--lua-cpu`,
-  -- seixanta nanosegons per instrucció). A la placa les dues són la mateixa moneda i el tros de Lua cap dins del torn; a
-  -- l'emulador no, i per això la línia ho diu en comptes de deixar que la suma no quadri (docs/85, docs/95).
+  -- **And on the PC the turn is the PC's** (0.189.148): `kernel.loop` is measured with the real clock, and on this machine
+  -- that clock is the PC's —a fast one— while `lua.run` is the model of what it would cost on the board (`--lua-cpu`,
+  -- sixty nanoseconds an instruction). On the board the two are the same coin and the piece of Lua fits inside the turn; on
+  -- the emulator not, and that is why the line says it instead of letting the sum not add up (docs/85, docs/95).
   console.print(string.format('settings: a whole turn is %s over %d %s, %s of it waiting%s',
                               us_text(whole_turn_us()), calls, (calls == 1) and 'turn' or 'turns',
                               us_text(turn_wait_us()),
                               sys.emulator and ' (the clock of this PC, not the board\'s)' or ''))
 end
 
--- **Les velocitats que el governador pot fer servir**: the list the door answers, which is the same mask the policy reads.
+-- **The speeds the governor can use**: the list the door answers, which is the same mask the policy reads.
 local function allowed(mhz)
   local list = cfg.freq() or {}
   for _, one in ipairs(list) do
@@ -500,16 +500,16 @@ local function index_of(list, value)
   return 0
 end
 
--- ---------------------------------------------------------------- l'hora i la data
+-- ---------------------------------------------------------------- the hour and the date
 --
--- **L'època d'un moment local la fa el sistema** (0.189.130): `time.epoch` és la inversa de `time.date()` i porta l'offset de la
--- placa —l'hora del mapa i l'hora d'estiu—, que és el mateix número que fan servir la franja de la barra i la resta de pàgines.
--- Aquí hi havia l'aritmètica civil i l'offset del mapa a mà, i ignorava `time.dst()`: un rellotge posat des d'aquesta pàgina
--- amb l'estiu marcat quedava una hora desviat de la que deia la pàgina de la zona horària (docs/30, docs/60).
--- **I el dia que no existeix es diu com a tal** (0.189.142): la columna dels dies ofereix el trenta-u de tots els mesos, i el
--- sistema refusa el trenta-u de febrer i el dels mesos de trenta. Abans el número es convertia en el dos de març i la pàgina
--- deia el dia que la persona havia triat; ara torna `nil` i una frase, i una pàgina que digués «aquesta placa no té cap
--- calendari» estaria dient una mentida sobre un dia (docs/30, docs/60).
+-- **The epoch of a local moment is made by the system** (0.189.130): `time.epoch` is the inverse of `time.date()` and carries the offset of the
+-- board —the hour of the map and the daylight saving hour—, which is the same number the strip of the bar and the rest of the pages use.
+-- Here there was the civil arithmetic and the offset of the map by hand, and it ignored `time.dst()`: a clock set from this page
+-- with the summer marked stayed an hour off the one the page of the time zone said (docs/30, docs/60).
+-- **And the day that does not exist is said as such** (0.189.142): the column of days offers the thirty-first of every month, and the
+-- system refuses the thirty-first of February and the one of the months of thirty. Before, the number became the second of March and the page
+-- said the day the person had chosen; now it returns `nil` and a sentence, and a page that said «this board has no
+-- calendar» would be saying a lie about a day (docs/30, docs/60).
 local function epoch_of(year, day, month, hour, minute)
   local today = time.date()
   if today == nil then return nil, 'This board has no calendar to write an hour into' end
@@ -518,7 +518,7 @@ local function epoch_of(year, day, month, hour, minute)
   return at
 end
 
--- **L'hora d'estiu és una hora i la diu un sol lloc** (docs/60): the box writes `time.dst` and the offset of the board is the
+-- **Daylight saving time is one hour and one single place says it** (docs/60): the box writes `time.dst` and the offset of the board is the
 -- map's plus this one, exactly as `cfg::offset_minutes` counts it.
 local kDaylightMinutes = 60
 
@@ -528,26 +528,26 @@ local function tz_text(minutes)
   return string.format('%s%02d:%02d', sign, m // 60, m % 60)
 end
 
--- **La fila de la zona ensenya l'hora efectiva** (0.189.141): `time.offset()` és el número que el vidre ensenya a tot arreu
--- —la franja de la barra, la pàgina de la zona horària i aquesta fila—, i el que desa és `time.tz()`, el número del mapa.
+-- **The row of the zone shows the effective hour** (0.189.141): `time.offset()` is the number the glass shows everywhere
+-- —the strip of the bar, the page of the time zone and this row—, and what it saves is `time.tz()`, the number of the map.
 local function tz_here() return tz_text(time.offset()) end
 
--- **I el número del mapa darrere d'un offset del vidre**: while the box of summer is ticked they are an hour apart, and the row
--- knows how much because it asks the same door the box writes. Fins a la 0.189.140 desava el que ensenyava, o sigui que acceptar
--- el valor que ja era a la pantalla movia el rellotge de la placa una hora més (docs/30, docs/60).
+-- **And the number of the map behind an offset of the glass**: while the box of summer is ticked they are an hour apart, and the row
+-- knows how much because it asks the same door the box writes. Until 0.189.140 it saved what it showed, so accepting
+-- the value that was already on the screen moved the clock of the board one hour more (docs/30, docs/60).
 local function map_minutes(showing)
   return showing - (time.dst() and kDaylightMinutes or 0)
 end
 
--- ---------------------------------------------------------------- les pestanyes i les files
+-- ---------------------------------------------------------------- the tabs and the rows
 
--- **Les paraules d'una casella van després de la càpsula, i la càpsula només se sap quan la fila té amplada**: el fill
--- d'un `ui.checkbox` és un label i el sistema en diu la caixa amb `cb:box()`, que és la mesura de la imatge i no un número
--- de l'app (docs/30, docs/45).
+-- **The words of a checkbox come after the capsule, and the capsule is only known when the row has width**: the child
+-- of a `ui.checkbox` is a label and the system says its box with `cb:box()`, which is the measure of the picture and not a number
+-- of the app (docs/30, docs/45).
 local function place_at(control, x, y, width, h)
-  -- **El que una fila ensenya es torna a llegir del sistema abans de col·locar-la** (0.190.146): the field of a choice keeps the
-  -- `index` the app gave it and a control that changed its tone has to be read before the page is composed, not after: el refresc
-  -- que anava al final deia el valor bo i la pàgina el pintava vell, que és el botó que sortia ple (docs/30, docs/45).
+  -- **What a row shows is read again from the system before placing it** (0.190.146): the field of a choice keeps the
+  -- `index` the app gave it and a control that changed its tone has to be read before the page is composed, not after: the refresh
+  -- that went at the end said the right value and the page painted it old, which is the button that came up full (docs/30, docs/45).
   local refresh = refresh_of[control]
   if refresh ~= nil then refresh() end
   control:resize(width, h)
@@ -572,9 +572,9 @@ local function place(control, y, h)
 end
 
 function layout()
-  -- **El to d'un botó es decideix a cada pàgina i amb el control que s'hi col·loca** (0.190.146): a `refresh_of` keyed on the control
-  -- of the build in hand was lost when the page was made again —the view changes size and `settle` builds it a second time—, i el
-  -- botó que quedava al vidre era el nou, sense el to. `named` is filled again by every build, so this is the same control that is
+  -- **The tone of a button is decided on every page and with the control that is placed there** (0.190.146): a `refresh_of` keyed on the control
+  -- of the build in hand was lost when the page was made again —the view changes size and `settle` builds it a second time—, and the
+  -- button that was left on the glass was the new one, without the tone. `named` is filled again by every build, so this is the same control that is
   -- about to be placed (docs/30, docs/45).
   if named.ntp ~= nil then
     named.ntp.disabled = (not caps.net_wifi) or (net.stored() == nil)
@@ -611,7 +611,7 @@ function paint_page()
   ui.present(kCheapMode)
 end
 
--- **Una escriptura pot tornar a fer el vidre** (0.189.106): the lock of the screen takes the bar away and the system makes the
+-- **A write can make the glass again** (0.189.106): the lock of the screen takes the bar away and the system makes the
 -- view again, and a view made again gives every canvas of the page back —the control the finger pressed included—, so the
 -- page is built again in the box it has now. Every road that writes asks this instead of laying the page out, and a page
 -- whose box has not changed is the page it already had: one comparison and one present, which is what a write always cost
@@ -652,7 +652,7 @@ function build()
       close_card()
       page = index
       say('')
-      -- **La mesura es fa quan algú mira el processador** (0.189.107): the milliseconds of a turn are what the numbers of
+      -- **The measure is made when somebody looks at the processor** (0.189.107): the milliseconds of a turn are what the numbers of
       -- the slice are worth on this board, so they are measured the first time the tab is opened and said in the line
       -- under the rows, which is where a person looks after moving something (docs/75, docs/95).
       if page == 2 then
@@ -673,16 +673,16 @@ function build()
   note.text = ''
   note.scale = 2
 
-  -- ---- la pestanya del rellotge: l'hora, la data, i els tres ajustos del calendari
+  -- ---- the tab of the clock: the hour, the date, and the three settings of the calendar
   local today = time.date()
   local clock = {
     hour = (today ~= nil) and today.hour or 0,
     minute = (today ~= nil) and today.min or 0,
     day = (today ~= nil) and today.day or 1,
     month = (today ~= nil) and today.month or 1,
-    -- **Un any fora de la llista no és una tria vàlida** (0.200.33): a board with no epoch answers 1970 —or an hour the list does
-    -- not have— and the selector that takes it refuses the page with `a selector's index is not a value it can use`, o sigui que
-    -- el que es llegeix del rellotge es fica a dins de la seva llista abans de preguntar-hi (docs/30, docs/60).
+    -- **A year out of the list is not a valid choice** (0.200.33): a board with no epoch answers 1970 —or an hour the list does
+    -- not have— and the selector that takes it refuses the page with `a selector's index is not a value it can use`, so
+    -- what is read from the clock is put inside its list before asking it (docs/30, docs/60).
     year = (today ~= nil) and math.max(kFirstYear, math.min(kFirstYear + 20, today.year)) or kFirstYear,
   }
   choice_row(1, 'hour', 'Hour', HOURS, function() return clock.hour + 1 end, function(index)
@@ -715,13 +715,13 @@ function build()
       console.print('settings: the clock refuses the hour (' .. tostring(ok and kept or kept.code) .. ')')
     end
   end)
-  -- **Dues coses que es trien juntes van a la mateixa fila** (0.190.144, l'amo: *«Hour i Minute que estigui la mateixa fila. Day i el mes
-  -- també. Any i el botó "Set the clock" a la mateixa fila»*): the half of the page is `pair_rows`, and the row is one control on each
+  -- **Two things that are chosen together go on the same row** (0.190.144, the owner: *«Hour and Minute on the same row. Day and the month
+  -- too. Year and the "Set the clock" button on the same row»*): the half of the page is `pair_rows`, and the row is one control on each
   -- half —the hour and the minute, the day and the month, the year and the button that writes them (docs/45).
   pair_rows(1, named.hour, named.minute)
   pair_rows(1, named.day, named.month)
   pair_rows(1, named.year, set_the_clock)
-  -- **La casella de l'estiu diu els dos números** (0.189.141): the zone of the map and the hour of the board, which are an hour
+  -- **The box of the summer says the two numbers** (0.189.141): the zone of the map and the hour of the board, which are an hour
   -- apart while it is ticked, so the line under the rows and the row of the zone cannot disagree about what moved (docs/30).
   check_row(1, 'dst', 'Daylight saving time', function() return time.dst() end, function(on)
     time.dst(on)
@@ -733,7 +733,7 @@ function build()
     local sign = (text:sub(1, 1) == '-') and -1 or 1
     local h, m = text:match('^[+-](%d+):(%d+)$')
     if h == nil then return end
-    -- **L'hora triada és la del vidre; la que es desa és la del mapa** (0.189.141): `kDaylightMinutes` comes out of what the
+    -- **The hour chosen is the glass's; the one that is saved is the map's** (0.189.141): `kDaylightMinutes` comes out of what the
     -- person chose, because the box of summer has already written its own hour (docs/30, docs/60).
     local kept = map_minutes(sign * (tonumber(h) * 60 + tonumber(m)))
     time.tz(kept)
@@ -743,14 +743,14 @@ function build()
   end
   choice_row(1, 'week', 'First day', WEEKS, function() return (time.week() == 7) and 2 or 1 end,
              function(index) time.week((index == 2) and 7 or 1) end)
-  -- **El commutador del cel** (0.192.63, l'amo: *«Si es pot utilitzar la senyal per ajustar l'hora i la zona horària del sistema:
-  -- afegir l'opció a l'app Settings->Clock un ToggleBox "Sync with GPS" (deshabilitat en cas de no tenir gps al sistema)»*). Encès,
-  -- el rellotge de la placa i la seva RTC es posen amb la data del receptor, i la zona horària amb la longitud —l'hora del sol—,
-  -- perquè el NMEA no porta cap zona (docs/30, docs/60).
+  -- **The switch of the sky** (0.192.63, the owner: *«If the signal can be used to set the hour and the time zone of the system:
+  -- add the option to the Settings->Clock app, a ToggleBox "Sync with GPS" (disabled when the system has no gps)»*). On,
+  -- the clock of the board and its RTC are set with the date of the receiver, and the time zone with the longitude —the hour of the sun—,
+  -- because the NMEA carries no zone (docs/30, docs/60).
   --
-  -- **I en una placa que no mira el cel es veu i no es pot tocar**: el dial no hi passa (no és enfocable) i el requadre es pinta
-  -- apagat, que és el que aquest sistema sap fer amb un control que no serveix en aquesta placa —el botó de la xarxa fa el mateix
-  -- quan no hi ha cap wifi guardada— (docs/30, docs/45).
+  -- **And on a board that does not look at the sky it is seen and cannot be touched**: the dial does not go there (it is not focusable) and the box is painted
+  -- off, which is what this system knows how to do with a control that is no use on this board —the button of the network does the same
+  -- when there is no wifi saved— (docs/30, docs/45).
   local gps_box = check_row(1, 'gpssync', 'Sync with GPS', function()
     local ok, on = pcall(cfg.gps_sync)
     return ok and on == true
@@ -775,13 +775,13 @@ function build()
       words.color = 8
     end
   end
-  -- **El botó de l'hora espera la resposta i diu la veritat** (0.189.143): `net.ntp` is a promise of the kernel's queue like every
+  -- **The button of the hour waits for the answer and tells the truth** (0.189.143): `net.ntp` is a promise of the kernel's queue like every
   -- other request of the radio, and this button was calling it **without `await`**: `pcall` answered `true` with the promise in
   -- its hand, so the page said *«The hour comes from the network»* on a board with no network saved —the commonest board there
   -- is— and the clock it promised had never been set. The shape is the one the page of the time zone has: the promise inside a
   -- `pcall` with a deadline, and the sentence for a person instead of the code of the kernel (docs/30, docs/60).
-  -- **Sense cap xarxa guardada el botó es veu i no es pot prémer** (0.190.145, l'amo: *«que surti deshabilitat el botó de "Sync from the
-  -- network" si no hi ha cap wifi guardada»*): `net.stored()` is the network the board remembers —the one `wifi` and `provision` write—
+  -- **With no network saved the button is seen and cannot be pressed** (0.190.145, the owner: *«let the "Sync from the
+  -- network" button come up disabled if there is no wifi saved»*): `net.stored()` is the network the board remembers —the one `wifi` and `provision` write—
   -- and it is asked every time the row is placed, so the button comes alive the moment a network is saved without leaving the page
   -- (docs/30, docs/45).
   button_row(1, 'ntp', 'Sync from the network', function()
@@ -795,7 +795,7 @@ function build()
         if code == 'E_NONET' then
           why = 'no network saved'
         elseif code == 'E_NORADIO' then
-          -- **El killswitch del panell i no una ràdio espatllada** (1.0.19): this page may read the state of every key and it does
+          -- **The killswitch of the panel and not a broken radio** (1.0.19): this page may read the state of every key and it does
           -- not turn them —the key is the person's—, so the row asks and says which key is closed (docs/30, docs/40, docs/50).
           why = 'the Wi-Fi key of the panel is off'
         elseif code == 'E_TIMEOUT' then
@@ -816,11 +816,11 @@ function build()
     end
   end)
 
-  -- ---- CPU: **la política, el terra i el sostre, i la marxa del torn** (0.189.107, 0.190.175; l'amo: *«(desplegable)
-  -- Velocitat … [X] Frequency scaling allowed: [X] 80Mhz [X] 160Mhz [X] 240Mhz»*, i després: *«el toggle del mig, fora»*).
+  -- ---- CPU: **the policy, the floor and the ceiling, and the gear of the turn** (0.189.107, 0.190.175; the owner: *«(dropdown)
+  -- Speed … [X] Frequency scaling allowed: [X] 80Mhz [X] 160Mhz [X] 240Mhz»*, and then: *«the middle toggle, out»*).
   -- The switch is the policy —on, the chip's power management moves the processor between the floor and the ceiling by its own
-  -- load; off, the board runs at `Speed` and nothing else— i les **dues** caselles són el terra i el sostre: `esp_pm` decideix les
-  -- freqüències del mig (160 inclosa) i per això no es poden permetre ni prohibir una a una (docs/50, docs/60).
+  -- load; off, the board runs at `Speed` and nothing else— and the **two** boxes are the floor and the ceiling: `esp_pm` decides the
+  -- frequencies of the middle (160 included) and that is why they cannot be allowed or forbidden one by one (docs/50, docs/60).
   check_row(2, 'autospeed', 'Automatic scaling', function() return power.cpu_auto() end,
             function(on) power.cpu_auto(on) end)
   for _, mhz in ipairs(STEP_MHZ) do
@@ -832,33 +832,33 @@ function build()
                power.cpu(SPEED_MHZ[index])
                say(kTurnNote)
              end)
-  choice_row(2, 'turn', 'Lua a turn', TURNS, function() return index_of(TURN_VALUE, cfg.turn()) end,
+  choice_row(2, 'turn', 'Lua per turn', TURNS, function() return index_of(TURN_VALUE, cfg.turn()) end,
              function(index)
                cfg.turn(TURN_VALUE[index])
                say(kTurnNote)
              end)
-  -- **El que costa el torn que hi ha posat, mesurat aquí** (0.189.107): the slice is a number of instructions of the Lua VM and
+  -- **What the turn that is set costs, measured here** (0.189.107): the slice is a number of instructions of the Lua VM and
   -- what a person needs to judge it is the milliseconds the glass and the keys wait for it, which is the slice divided by the
   -- price of an instruction on this board (docs/75, docs/95).
   read_row(2, 'cost', 'A turn', function()
     local ms = turn_ms()
     return string.format('A turn of %s', sys.turn()), (ms ~= nil) and string.format('%d ms', math.floor(ms + 0.5)) or '-'
   end)
-  -- **I el que el sistema està fent de debò**: la mitjana d'un torn **sencer** del nucli i quantes n'hi ha hagut, que és el
-  -- número que la fila de dalt només *pronostica*: allà el càlcul surt del preu d'una instrucció i de la llesca triada, i
-  -- aquí surt del rellotge. Si els dos no s'assemblen, el que falla és el pronòstic o la placa, i una persona ho ha de
-  -- poder veure (0.189.148, docs/30, docs/95).
+  -- **And what the system is really doing**: the mean of a **whole** turn of the kernel and how many there have been, which is the
+  -- number the row above only *forecasts*: there the arithmetic comes from the price of an instruction and the slice chosen, and
+  -- here it comes from the clock. If the two do not look alike, what fails is the forecast or the board, and a person has to
+  -- be able to see it (0.189.148, docs/30, docs/95).
   read_row(2, 'whole', 'A whole turn', function()
     local calls, us = stats_of('kernel.loop')
     if calls == nil then return nil, 'nothing counted' end
-    -- **El número sol, i el compte al registre** (0.189.148): the row used to say `12, 338 us each`, and a row that says a count
+    -- **The number alone, and the count in the log** (0.189.148): the row used to say `12, 338 us each`, and a row that says a count
     -- and a time side by side reads as one thousand two hundred and thirty-eight microseconds. What a person wants here is the
     -- time; the number of turns the mean is worth is in the line of the log and in `stats` (docs/30, docs/95).
     return nil, us_text(us / calls)
   end)
-  -- **I quin tros d'aquell torn és espera i no feina** (0.189.148): `queue.wait` és la estona aturada a la cua, que el
-  -- rellotge del torn també compta. Sense aquesta fila, «a whole turn: 10 ms» es llegeix com una CPU saturada quan és una
-  -- placa esperant una tecla; amb ella, el tros de treball és el que queda (docs/30, docs/95).
+  -- **And which piece of that turn is waiting and not work** (0.189.148): `queue.wait` is the time stopped at the queue, which the
+  -- clock of the turn also counts. Without this row, «a whole turn: 10 ms» reads as a saturated CPU when it is a
+  -- board waiting for a key; with it, the piece of work is what is left (docs/30, docs/95).
   read_row(2, 'waiting', 'Of that, waiting', function()
     local us = turn_wait_us()
     if us == nil then return nil, '-' end
@@ -886,11 +886,11 @@ function build()
   end
   choice_row(3, 'unit', 'Preferred disk', UNITS, function() return index_of(UNITS, (fs.cfg() or {}).unit or '') end,
              function(index) fs.cfg(UNITS[index]) end)
-  -- **On viuen les dades de les apps, que és el disc preferit de dalt** (0.190.8, l'amo: *«perqué es perden les dades d'historic
-  -- de Battery i TimeClock al pujar un firmware nou? … i tinc SD»*): `/data/<id>/` era el flaix sempre i `-t uploadfs` reescriu
-  -- la partició sencera, i ara segueix la mateixa tria que `/cfg` — una sola preferència, perquè dues podrien dir coses
-  -- diferents i perquè la Paper no té DRAM per a dues respostes. Aquesta fila **llegeix el muntatge** i no una porta de `cfg`:
-  -- el que ensenya és on ha quedat de debò, que és el que una persona vol saber abans de flashejar (docs/30, docs/70, docs/80).
+  -- **Where the data of the apps lives, which is the preferred disk above** (0.190.8, the owner: *«why are the historic
+  -- data of Battery and TimeClock lost when a new firmware is uploaded? … and I have SD»*): `/data/<id>/` was the flash always and `-t uploadfs` rewrites
+  -- the whole partition, and now it follows the same choice as `/cfg` — a single preference, because two could say different
+  -- things and because the Paper has no DRAM for two answers. This row **reads the mount** and not a door of `cfg`:
+  -- what it shows is where it has really ended up, which is what a person wants to know before flashing (docs/30, docs/70, docs/80).
   read_row(3, 'ground', 'Apps data', function()
     for _, one in ipairs(fs.mounts() or {}) do
       if one.path == '/data' then
@@ -910,18 +910,18 @@ function build()
   choice_row(4, 'cursor', 'Cursor blink', CURSORS, function() return index_of(CURSOR_MS, cfg.cursor()) end,
              function(index) cfg.cursor(CURSOR_MS[index]) end)
   check_row(4, 'sort', 'Order by uses', function() return cfg.sort() end, function(on) cfg.sort(on) end)
-  -- ---- **El règim dels escombrats del vidre** (0.190.107, l'amo: *«afegeix a Settings->Input un toggle que posi "Adaptative touch scan",
-  -- aquesta opciò activa o desactiva el comportament del panell de baixar la sensibilitat i pujar-la quan hi ha dit. Deixant el panell a máxima
-  -- velocitat mentre estigui el dispositiu despert»*). Encès —i és com ve de fàbrica— el vidre baixa els escombrats quan no hi ha ningú i els
-  -- apuja amb un dit; apagat es queda al màxim mentre la placa és desperta. **El son no hi passa**: una becaina o un son profund configuren el
-  -- vidre com el necessiten, i la fila només hi és a les plaques que tenen vidre (docs/30, docs/45, docs/50).
+  -- ---- **The regime of the scans of the glass** (0.190.107, the owner: *«add to Settings->Input a toggle that says "Adaptative touch scan",
+  -- this option turns on or off the behaviour of the panel of lowering the sensitivity and raising it when there is a finger. Leaving the panel at maximum
+  -- speed while the device is awake»*). On —and that is how it comes from the factory— the glass lowers the scans when nobody is there and
+  -- raises them with a finger; off it stays at maximum while the board is awake. **Sleep does not go through here**: a nap or a deep sleep configure the
+  -- glass as they need it, and the row is only there on the boards that have a glass (docs/30, docs/45, docs/50).
   if caps.touch then
     check_row(4, 'touchscan', 'Adaptative touch scan', function() return cfg.touch_adaptive() ~= false end,
               function(on) cfg.touch_adaptive(on) end)
   end
-  -- ---- **El botó de sota el vidre** (0.190.110, l'amo: *«Afegeix a Settings->Input un Toggle per habilitar-lo o deshabilitar-lo "Use software
-  -- button"»*). La fila només hi és a les caixes que tenen el cercle —`button.software()` és el maquinari i no el commutador—, i el que fa és
-  -- dir si el sistema converteix aquella zona del tàctil en una tecla més: el segon botó de la placa, al davant, que fa de *back* (docs/30, docs/45).
+  -- ---- **The button below the glass** (0.190.110, the owner: *«Add to Settings->Input a Toggle to enable or disable it "Use software
+  -- button"»*). The row is only there on the boxes that have the circle —`button.software()` is the hardware and not the switch—, and what it does is
+  -- say whether the system turns that zone of the touch into one more key: the second button of the board, at the front, which acts as *back* (docs/30, docs/45).
   local has_software = false
   if button and button.software ~= nil then
     local ok_sw, sw = pcall(button.software)
@@ -936,12 +936,12 @@ function build()
     choice_row(4, 'boot', 'Boot picture', boots, function() return index_of(boots, cfg.boot() or '') end,
                function(index) cfg.boot(boots[index]) end)
   end
-  -- **I el teclat de Bluetooth** (0.190.180, l'amo: *«afegeix bluetooth al projecte, anem a fer un experiment»*): the board can be a
-  -- keyboard for a phone or a computer, and that is a way of typing like the keys and the glass, o sigui que la fila viu aquí i no a
-  -- System. **Una placa sense ràdio no té la fila**: una porta que no porta enlloc no s'ensenya (docs/30, docs/45, docs/50).
+  -- **And the Bluetooth keyboard** (0.190.180, the owner: *«add bluetooth to the project, let us do an experiment»*): the board can be a
+  -- keyboard for a phone or a computer, and that is a way of typing like the keys and the glass, so the row lives here and not on
+  -- System. **A board with no radio has no row**: a door that leads nowhere is not shown (docs/30, docs/45, docs/50).
   --
-  -- **I el que la fila ha de dir no és només un gust**: mentre és encès, el xip **no fa becaines** —un son lleuger atura els rellotges que
-  -- viu el link— i la frase ho diu quan s'encén, perquè el que una persona nota és que la placa gasta una mica més de bateria (docs/50, docs/60).
+  -- **And what the row has to say is not only a taste**: while it is on, the chip **does not nap** —a light sleep stops the clocks the
+  -- link lives on— and the sentence says so when it is turned on, because what a person notices is that the board spends a little more battery (docs/50, docs/60).
   local ok_bt, has_bt = pcall(bt.available)
   if ok_bt and has_bt == true then
     check_row(4, 'bt', 'Bluetooth keyboard', function() return cfg.bt() == true end, function(on)
@@ -957,14 +957,14 @@ function build()
     end)
   end
 
-  -- ---- System: **les tres apps que el sistema obre per una persona** (0.189.109, la tercera a 0.189.150): the one that comes
-  -- up with the board (`cfg.home`), **the one the gear of the panel opens** (`cfg.settings`, l'amo: *«Afegeix un selector
-  -- d'aplicació per gestionar els settings … a la pestanya "System" on posa "App at start" doncs igual»*) i **la que tapa el
-  -- vidre quan el sistema es bloqueja** (`cfg.lock`). The list is the apps of this disk and `none` for all three, which are the
+  -- ---- System: **the three apps the system opens for a person** (0.189.109, the third at 0.189.150): the one that comes
+  -- up with the board (`cfg.home`), **the one the gear of the panel opens** (`cfg.settings`, the owner: *«Add a selector
+  -- of app to manage the settings … on the tab "System" where it says "App at start" then the same»*) and **the one that covers the
+  -- glass when the system locks** (`cfg.lock`). The list is the apps of this disk and `none` for all three, which are the
   -- same door and the same words (docs/30, docs/40).
-  -- **La llista d'apps d'aquest disc, i les dues de sota són la mateixa porta** (0.189.109): `none` primer —una app que no hi és
-  -- és una tria i no un forat— i després tot el que el disc té. **L'app dels ajustos no s'ofereix com a app d'inici** (una pàgina
-  -- que obre els ajustos no és la pàgina amb què arrenca una placa), però sí que és a la llista del botó, que és el seu lloc.
+  -- **The list of apps of this disk, and the two below are the same door** (0.189.109): `none` first —an app that is not there
+  -- is a choice and not a hole— and then everything the disk has. **The app of the settings is not offered as a start app** (a page
+  -- that opens the settings is not the page a board starts with), but it is in the list of the button, which is its place.
   local every = {}
   local ok, mine = pcall(apps.list)
   if ok and type(mine) == 'table' then
@@ -974,8 +974,8 @@ function build()
   for _, id in ipairs(every) do
     if id ~= 'settings' then list[#list + 1] = id end
   end
-  -- **Els tres noms que l'amo va demanar** (0.189.150): `Home` és l'app de l'inici, `Settings` la del botó del panell i **`Lock`
-  -- la que tapa el vidre**. The names are the owner's and the value is the app's, so a page that says `Home` is saying what
+  -- **The three names the owner asked for** (0.189.150): `Home` is the app of the start, `Settings` the one of the button of the panel and **`Lock`
+  -- the one that covers the glass**. The names are the owner's and the value is the app's, so a page that says `Home` is saying what
   -- the setting is and not the name of a variable (docs/30, docs/45).
   choice_row(5, 'home', 'Home', list, function() return index_of(list, cfg.home() or 'none') end,
              function(index) cfg.home(list[index]) end)
@@ -998,10 +998,10 @@ function build()
     cfg.lock((index == 1) and 'none' or locks[index])
   end)
 
-  -- ---- **Quantes línies vol veure una persona** (0.190.89, l'amo: *«Afegeix "Log level" a Settings->System Amb els nivells de log, per
-  -- defecte Debug (com la comanda log)»*): el llindar del registre, amb les quatre paraules del prompt (`cfg loglevel`) i el de sèrie que
-  -- és el que el sistema ha fet sempre —**Debug, tot**—. El que la fila ensenya és el que el ring obeeix, i baixar-lo no esborra el que
-  -- ja hi ha: el que fa és que no hi arribi res de sota (docs/30, docs/45, docs/50).
+  -- ---- **How many lines a person wants to see** (0.190.89, the owner: *«Add "Log level" to Settings->System with the log levels, by
+  -- default Debug (like the log command)»*): the threshold of the log, with the four words of the prompt (`cfg loglevel`) and the default that
+  -- is what the system has always done —**Debug, everything**—. What the row shows is what the ring obeys, and lowering it does not erase what
+  -- is already there: what it does is that nothing from below reaches it (docs/30, docs/45, docs/50).
   local LOG_LEVELS = { 'Debug', 'Info', 'Warning', 'Error' }
   local LOG_WORDS = { 'debug', 'info', 'warn', 'error' }
   choice_row(5, 'loglevel', 'Log level', LOG_LEVELS, function()
@@ -1013,12 +1013,12 @@ function build()
     console.print(string.format('settings: the log is %s (%s)', tostring(now), word))
   end)
 
-  -- ---- **La llum del vidre** (0.190.106, l'amo: *«Afegeix a Settings->System un toggle amb "Use backlight" i un selector desplegable amb
-  -- tots els valors possibles del backlight (si el dispositiu no te cap led declarat com backlight aquesta opció surt deshabilitada)»*). El
-  -- que la placa digui és el que mana: `led.caps().backlight` és cert quan el seu llum és **la del vidre** i no una llum que diu coses, i
-  -- `max` és el sostre d'aquella llum. La llista són els valors possibles repartits en vint graons —el deure d'un PWM de vuit bits té
-  -- dos-cents cinquanta-sis, i un desplegable de dos-cents cinquanta-sis files en un vidre de tinta no el fa servir ningú— i la fila que no
-  -- té maquinari darrere **hi és i no es pot tocar**, que és el que demana el mateix missatge (docs/30, docs/45, docs/50).
+  -- ---- **The light of the glass** (0.190.106, the owner: *«Add to Settings->System a toggle with "Use backlight" and a dropdown selector with
+  -- every possible value of the backlight (if the device has no led declared as backlight this option comes up disabled)»*). What
+  -- the board says is what rules: `led.caps().backlight` is true when its light is **the one of the glass** and not a light that says things, and
+  -- `max` is the ceiling of that light. The list are the possible values spread over twenty steps —the duty of an eight-bit PWM has
+  -- two hundred and fifty-six, and a dropdown of two hundred and fifty-six rows on a glass of ink is used by nobody— and the row that has no
+  -- hardware behind **is there and cannot be touched**, which is what the same message asks for (docs/30, docs/45, docs/50).
   local light_caps = nil
   local read_caps = led and led.caps
   if read_caps ~= nil then
@@ -1040,8 +1040,8 @@ function build()
     cfg.backlight(on)
   end)
   local light_level = choice_row(5, 'backlightlevel', 'Backlight', LIGHT_NAMES, function()
-    -- **Una placa sense llum contesta zero i no un buit** (0.190.120): the `index` of a selector is `1..count` with **zero for nothing
-    -- chosen**, i `nil` is not a value the control can hold —it threw `a selector's index is not a value it can use` and the whole page
+    -- **A board with no light answers zero and not an empty** (0.190.120): the `index` of a selector is `1..count` with **zero for nothing
+    -- chosen**, and `nil` is not a value the control can hold —it threw `a selector's index is not a value it can use` and the whole page
     -- of Settings was a card of «an application has stopped» on every board without a backlight— (docs/30, docs/45).
     if not has_backlight then return 0 end
     local now = cfg.backlight_level() or 0
@@ -1053,15 +1053,15 @@ function build()
   end, function(index)
     cfg.backlight_level(LIGHT_VALUES[index])
   end)
-  -- ---- **I la llum que s'apaga quan ningú mira** (0.190.118, l'amo: *«Afegeix a Settings->System->sota el selector de % de backlight unaltre Toggle
-  -- "Dim when idle" igual que el Sleep when idle o el Lock the screen. Aquest en 1 minut que no es toqui l apantalla el backlight s'apaga i es
-  -- torna a encendre quan toquen el panell»*). Viu sota el nivell perquè és la mateixa llum; el minut és del sistema i el commutador és de la
-  -- persona. **El primer toc només encén** i no clica res: el vidre era fosc i el que hi ha a sota no s'ha vist (docs/30, docs/50).
+  -- ---- **And the light that goes out when nobody looks** (0.190.118, the owner: *«Add to Settings->System->under the % backlight selector another Toggle
+  -- "Dim when idle" like the Sleep when idle or the Lock the screen. This one in 1 minute without touching it turns the backlight off and it
+  -- comes on again when they touch the panel»*). It lives under the level because it is the same light; the minute is the system's and the switch is the
+  -- person's. **The first tap only lights** and clicks nothing: the glass was dark and what is below has not been seen (docs/30, docs/50).
   local light_dim = check_row(5, 'dimidle', 'Dim when idle', function() return cfg.dim_when_idle() ~= false end,
                               function(on) cfg.dim_when_idle(on) end)
   if not has_backlight then
-    -- **La fila es queda i no es pot tocar**: a disabled control is still the page saying that the board has no light for the glass, i el
-    -- que no ha de fer és fingir que en té (0.100.0, docs/45).
+    -- **The row stays and cannot be touched**: a disabled control is still the page saying that the board has no light for the glass, and
+    -- what it must not do is pretend that it has one (0.100.0, docs/45).
     if light_switch ~= nil then
       light_switch.disabled = true
       light_switch.checked = false
@@ -1079,15 +1079,15 @@ function build()
     end
   end
 
-  -- ---- **I la foto del cable** (0.190.165, l'amo: *«Afegeix un toggle a Settings->System "Announce charge" (per defecte true) que mostrarà l'
-  -- splash de "charging" quan es detecti que s'endolla. Fins que no es desendolla no es pot tornar a mostrar l'splash charging»*): the picture
-  -- lives on System, amb els moments del vidre, i no a Battery, que és la pila. Ve encesa; el que la fila escriu és si el nucli ensenya la
-  -- imatge quan el carregador comença a donar corrent, i **una vegada per cable**: fins que no es desendolla no torna (docs/30, docs/45, docs/50).
+  -- ---- **And the picture of the cable** (0.190.165, the owner: *«Add a toggle to Settings->System "Announce charge" (default true) that will show the
+  -- splash of "charging" when it is detected that it is plugged in. Until it is unplugged the charging splash cannot be shown again»*): the picture
+  -- lives on System, with the moments of the glass, and not on Battery, which is the battery. It comes on; what the row writes is whether the kernel shows the
+  -- picture when the charger starts to give current, and **once per cable**: until it is unplugged it does not come back (docs/30, docs/45, docs/50).
   check_row(5, 'announcecharge', 'Announce charge', function() return cfg.announce_charge() ~= false end,
             function(on) cfg.announce_charge(on) end)
 
-  -- ---- Battery: **el que la placa sap de la seva pila**, que és un número i no un ajust d'aquesta pàgina (docs/30). Les
-  -- files són del sistema i es tornen a llegir cada cop que la pestanya es col·loca.
+  -- ---- Battery: **what the board knows of its battery**, which is a number and not a setting of this page (docs/30). The
+  -- rows are the system's and they are read again every time the tab is placed.
   read_row(6, 'battery', 'Battery', function()
     local ok2, one = pcall(power.battery)
     if ok2 and type(one) == 'table' then
@@ -1096,20 +1096,20 @@ function build()
     return 'this board does not know'
   end)
   read_row(6, 'board', 'Board', function() return string.format('%s, %d MHz', sys.board, power.cpu()) end)
-  -- ---- **I el son de la placa, aquí** (0.190.5, l'amo: *«has posat l'opció a Settings->Battery ?»*): the switch of the board's power
+  -- ---- **And the sleep of the board, here** (0.190.5, the owner: *«have you put the option in Settings->Battery ?»*): the switch of the board's power
   -- lives with what the battery knows —a person who opens Battery is asking what the board does with its charge— and not with the three
   -- apps the system opens on System. The board powers itself off until its next alarm when nobody has touched it for the time of
-  -- *Sleep after* —no console, no finger on the glass and no key of the dial—, which is law 9 and what makes the quartz count the hour. **Una persona que vol la
-  -- placa desperta** —una demo, una sessió de mesura, una app que escriu un registre— ho apaga aquí, i la resposta es queda
-  -- (`cfg.sleep`) perquè el pròxim boot no torni a la política del sistema. El que la fila ensenya és el que la política té, no el que
-  -- l'app ha demanat (docs/30, docs/45).
-  -- **I el dit com a porta** (0.190.16, l'amo: *«opcionalment el panell tàctil (per defecte false) així no cal mantenir despert el
-  -- panell»*): a finger on the glass wakes the board from a deep sleep, i ve apagat de sèrie perquè sentir un dit vol dir deixar el
-  -- controlador del tàctil despert i escombrant tota la son (el rail del panell sí que baixa: el que compta és el controlador, que és qui
-  -- ha de veure el dit). El que la fila ensenya és el que el sistema ha acceptat (docs/30, docs/45).
-  -- **I la fila només hi és on la placa hi pot sentir** (0.190.17, l'amo: *«a koala, atom i matri[x] simplement s'ignora el paràmetre»*): a
+  -- *Sleep after* —no console, no finger on the glass and no key of the dial—, which is law 9 and what makes the quartz count the hour. **A person who wants the
+  -- board awake** —a demo, a session of measures, an app that writes a log— turns it off here, and the answer stays
+  -- (`cfg.sleep`) so that the next boot does not go back to the policy of the system. What the row shows is what the policy has, not what
+  -- the app has asked for (docs/30, docs/45).
+  -- **And the finger as a door** (0.190.16, the owner: *«optionally the touch panel (false by default) so the panel does not have to be kept awake»*)
+  -- a finger on the glass wakes the board from a deep sleep, and it comes off by default because hearing a finger means leaving the
+  -- controller of the touch awake and scanning all through the sleep (the rail of the panel does go down: what counts is the controller, which is the one
+  -- that has to see the finger). What the row shows is what the system has accepted (docs/30, docs/45).
+  -- **And the row is only there where the board can hear it** (0.190.17, the owner: *«on koala, atom and matri[x] the parameter is simply ignored»*): a
   -- board with no touch panel keeps the setting and does nothing with it, so a switch that says nothing would be a door to nowhere. The
-  -- question is `caps.touch` and not the value, perquè el que decideix si la fila té feina és el maquinari (docs/30, docs/50).
+  -- question is `caps.touch` and not the value, because what decides whether the row has work is the hardware (docs/30, docs/50).
   if caps.touch then
     check_row(6, 'touchwake', 'Wake on touch', function() return cfg.touch_wake() == true end, function(on)
       cfg.touch_wake(on)
@@ -1117,15 +1117,15 @@ function build()
       console.print(string.format('settings: touch to wake is %s', on and 'on' or 'off'))
     end)
   end
-  -- **I les esperes, passades dormint** (0.190.63, l'amo: *«[X] Light sleep instead of wait»*): the system spends half of its life waiting
+  -- **And the waits, spent asleep** (0.190.63, the owner: *«[X] Light sleep instead of wait»*): the system spends half of its life waiting
   -- —the turn of the kernel when nothing is happening, the ink of the glass, the margin of the card before the current goes— and waiting
   -- awake is the easiest current to save on this board: a light sleep stops the clocks and keeps the RAM, the interpreter and the page, and
-  -- the RTC timer brings it back. **El que la fila ensenya és el que el sistema fa**, i ve encesa de sèrie; una placa que no en sap —la del
-  -- USB com a consola— l'accepta i no en fa res (docs/30, docs/45, docs/50).
-  -- **I aquesta placa no en fa, del son** (0.200.75, l'amo: *«els models m5-atom (tots) no tenen sleep ni light ni deep habilitat …
-  -- El sistema i els settings de cfg han d'anar acord amb la falta de sleep del esp32»*): the four rows of the sleep —the nap, the
+  -- the RTC timer brings it back. **What the row shows is what the system does**, and it comes on by default; a board that does not know how —the one of
+  -- USB as a console— accepts it and does nothing with it (docs/30, docs/45, docs/50).
+  -- **And this board does not do it, sleep** (0.200.75, the owner: *«the m5-atom models (all of them) do not have sleep nor light nor deep enabled …
+  -- The system and the settings of cfg must agree with the lack of sleep of the esp32»*): the four rows of the sleep —the nap, the
   -- console as a door, the board going down on its own and after how long— are not there on a board whose `sys.caps()` says it does not
-  -- sleep, perquè un commutador que no té res a encendre és una porta a enlloc (la mateixa regla que la fila del dit, docs/30, docs/45).
+  -- sleep, because a switch that has nothing to light is a door to nowhere (the same rule as the row of the finger, docs/30, docs/45).
   local sleeps = caps.sleep_light == true or caps.sleep_deep == true
   if sleeps then
     check_row(6, 'nap', 'Light sleep instead of wait', function() return cfg.nap() == true end, function(on)
@@ -1134,9 +1134,9 @@ function build()
       console.print(string.format('settings: light sleep instead of wait is %s', on and 'on' or 'off'))
     end)
   end
-  -- **I si la consola del darrere desperta la placa** (0.190.147, l'amo: *«Posa un toggle a Settings->Battery que doni la opció a "Wake
+  -- **And whether the console behind wakes the board** (0.190.147, the owner: *«Put a toggle in Settings->Battery that gives the option to "Wake
   -- from UART"»*): the light sleep comes back on a key, on the glass and on the console, and a board on a shelf that only wants a finger
-  -- to wake it can take the console out of that list. Ve encesa, que és el que el sistema feia abans del commutador (docs/30, docs/45, docs/50).
+  -- to wake it can take the console out of that list. It comes on, which is what the system did before the switch (docs/30, docs/45, docs/50).
   if sleeps then
     check_row(6, 'uartwake', 'Wake from UART', function() return cfg.uart_wake() == true end, function(on)
       cfg.uart_wake(on)
@@ -1144,11 +1144,11 @@ function build()
       console.print(string.format('settings: wake from the serial console is %s', on and 'on' or 'off'))
     end)
   end
-  -- **I el cable, que fa respirar el vidre** (0.190.162, l'amo: *«Si el T5S3 està carregant batería vull el efecte "breathe" al backight fins
-  -- que deixa de carregar. Afegeix un Toggle a l'app Settings->Battery que digui "Breathe while charging"»*): the switch lives on Battery, amb
-  -- la cel·la i el cable, que és on una persona que mira la càrrega ja és; el respir i aturar-se són del nucli —el carregador és qui diu si hi
-  -- ha corrent— i el que la fila escriu és si el vidre el fa. **En una placa sense retroil·luminació la fila hi és i no es pot tocar**: un
-  -- commutador que no té res a encendre és una porta a enlloc (docs/30, docs/45, docs/50).
+  -- **And the cable, which makes the glass breathe** (0.190.162, the owner: *«If the T5S3 is charging battery I want the "breathe" effect on the backlight until
+  -- it stops charging. Add a Toggle to the Settings->Battery app that says "Breathe while charging"»*): the switch lives on Battery, with
+  -- the cell and the cable, which is where a person who looks at the charge already is; the breathing and stopping are the kernel's —the charger is the one that says whether there
+  -- is current— and what the row writes is whether the glass does it. **On a board with no backlight the row is there and cannot be touched**: a
+  -- switch that has nothing to light is a door to nowhere (docs/30, docs/45, docs/50).
   local breathe_row = check_row(6, 'breathe', 'Breathe while charging', function()
     return cfg.breathe_while_charging() ~= false
   end, function(on) cfg.breathe_while_charging(on) end)
@@ -1165,19 +1165,19 @@ function build()
       say(on and 'The board sleeps when nobody uses it' or 'The board stays awake')
       console.print(string.format('settings: the idle sleep is %s', on and 'on' or 'off'))
     end)
-  -- **I quanta quietud és «inactiu»** (0.190.9, l'amo: *«un selector desplegable … per seleccionar quan es posa en DeepSleep»*):
-  -- the same door the minutes of the lock use —a `ui.selector` that opens the card of the system with the three times— i
-  -- `cfg.idle` el número que la política llegeix abans d'apagar la placa. Tres i no més —**cinc minuts (el de sèrie), deu i quinze**,
-  -- els mateixos tres del pany—, i el que la fila ensenya és el que el sistema ha acceptat (docs/30, docs/45, docs/60).
+  -- **And how much quiet is «idle»** (0.190.9, the owner: *«a dropdown selector … to select when it goes into DeepSleep»*):
+  -- the same door the minutes of the lock use —a `ui.selector` that opens the card of the system with the three times— and
+  -- `cfg.idle` the number the policy reads before turning the board off. Three and no more —**five minutes (the default), ten and fifteen**,
+  -- the same three of the latch—, and what the row shows is what the system has accepted (docs/30, docs/45, docs/60).
     choice_row(6, 'idle', 'Sleep after', IDLE_WORDS, function() return index_of(IDLE_SECONDS, cfg.idle()) end,
                function(index) cfg.idle(IDLE_SECONDS[index]) end)
   end
 
-  -- ---- Privacy: **el bloqueig de la pantalla, que és una app i no una barra que desapareix** (0.189.150, l'amo: *«El Toggle
-  -- de la pestanya "Privacy" activa que es llenci l'app escollida com lock al inici del sistema i al despertar d'un sleep.
-  -- Afegeix també un selector de temps al panell Privacy "Lock after:" 5, 10, 15 minutes, per defecte 10 minutes»*). The switch
-  -- writes `cfg.lockon` i el desplegable els minuts; l'app que s'obre és la fila `Lock` de la pestanya System, i si no n'hi ha
-  -- cap el commutador no té res a obrir i ho diu en comptes d'engegar una pàgina que no existeix (docs/30, docs/45, docs/60).
+  -- ---- Privacy: **the lock of the screen, which is an app and not a bar that disappears** (0.189.150, the owner: *«The Toggle
+  -- of the tab "Privacy" turns on that the app chosen as lock is started at the start of the system and on waking from a sleep.
+  -- Add also a time selector to the Privacy panel "Lock after:" 5, 10, 15 minutes, by default 10 minutes»*). The switch
+  -- writes `cfg.lockon` and the dropdown the minutes; the app that opens is the row `Lock` of the System tab, and if there is none
+  -- the switch has nothing to open and says so instead of starting a page that does not exist (docs/30, docs/45, docs/60).
   check_row(7, 'lockon', 'Lock the screen', function() return cfg.lock_on() == true end, function(on)
     cfg.lock_on(on)
     local page = cfg.lock() or ''
@@ -1188,8 +1188,8 @@ function build()
       say(on and 'The screen locks at the start, after a sleep and when idle' or '')
     end
   end)
-  -- **Els minuts sense tocar res**, amb els tres de la llista i el deu de sèrie: `cfg.lock_after` els desa i el nucli els
-  -- compta amb el rellotge de les durades, no amb l'hora (docs/30, docs/60).
+  -- **The minutes without touching anything**, with the three of the list and the ten by default: `cfg.lock_after` saves them and the kernel
+  -- counts them with the clock of the durations, not with the hour (docs/30, docs/60).
   local LOCK_AFTER = { '5 minutes', '10 minutes', '15 minutes' }
   local LOCK_AFTER_MIN = { 5, 10, 15 }
   choice_row(7, 'lockafter', 'Lock after', LOCK_AFTER, function()
@@ -1199,7 +1199,7 @@ function build()
   return true
 end
 
--- ---------------------------------------------------------------- l'app
+-- ---------------------------------------------------------------- the app
 
 if not build() then
   console.print('settings: the page cannot be built')
@@ -1221,8 +1221,8 @@ paint_page()
 if shape.focus ~= nil and named[shape.focus] ~= nil then ui.focus(named[shape.focus]) end
 
 console.print('settings: ' .. #TABS .. ' tabs, and the doors of cfg behind them')
--- **I si la pàgina s'obre ja al processador, el torn es diu igual** (0.189.148): the tab that was left is the tab that comes
--- back (the `state` session), o sigui que el camí del desplegable no és l'únic que hi arriba (docs/30, docs/95).
+-- **And if the page opens already on the processor, the turn is said all the same** (0.189.148): the tab that was left is the tab that comes
+-- back (the `state` session), so the road of the dropdown is not the only one that gets there (docs/30, docs/95).
 if page == 2 then note_the_turn() end
 
 function on_pause() save_state() end
@@ -1237,14 +1237,14 @@ while true do
     doing()
   end
 
-  -- **Un canvi de mida torna a fer la pàgina sencera** (0.189.106): the system makes a new view for the whole glass or for
+  -- **A change of size makes the whole page again** (0.189.106): the system makes a new view for the whole glass or for
   -- the band of the keyboard, and a view made again gives every canvas of the page back —the controls the page had are not
   -- on the screen any more— so the page is built again with the box it has now, which is what the timeclock does (docs/30,
   -- docs/45, docs/90). The question costs one call per turn and the page is painted only when the answer is a new box.
   local c = ui.caps()
   if c.width ~= wid or c.height ~= hei then settle() end
 
-  -- **Un toc fora de la targeta la tanca**, que és el que vol dir una targeta sobre una pàgina: the card of the system owns
+  -- **A tap outside the card closes it**, which is what a card over a page means: the card of the system owns
   -- the fingers that fall on it and the page under it answers nothing, so the way out is a gesture beside it (docs/30, docs/90).
   local gesture = touch.gesture()
   while gesture do

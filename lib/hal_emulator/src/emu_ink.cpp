@@ -5,15 +5,15 @@ namespace {
 
 // **The bus of the panel, and what a row costs on top of its bytes.** The clock is the driver's (ten
 // megahertz, `kSpiHz` in `esp32/it8951.h`), and the per-row cost is the one number that comes out of a
-// measurement instead of a datasheet. **I el 15 de novembre, el panell mateix va dir el número** (0.189.69, docs/95,
+// measurement instead of a datasheet. **And on 15 November the panel itself said the number** (0.189.69, docs/95,
 // E-11): with the driver counting microseconds around every transaction, `rows` spent **282 ms** on the wire for a page of
-// five hundred and forty rows of four hundred and eighty bytes and `burst` **229** the same bytes, o sigui que **una fila
-// costa uns cent microsegons de més que els seus bytes** (282 − 229 = 53 ms per a 540 files) i la franja ho diu igual
-// (66 contra 10 ms per a les mateixes 540 files). The 1 100 of before was **an inference** —a page's total minus its ink
+// five hundred and forty rows of four hundred and eighty bytes and `burst` **229** the same bytes, so **a row
+// costs some hundred microseconds more than its bytes** (282 − 229 = 53 ms for 540 rows) and the strip says it the same
+// (66 against 10 ms for the same 540 rows). The 1 100 of before was **an inference** —a page's total minus its ink
 // minus the wire— and it was ten times the truth: a transaction of a row is a hundred microseconds, not a millisecond.
 const uint32_t kBusHz = 10000000;
 const uint32_t kRowUs = 100;
-// **Un tros d'esclat** (0.189.66): the driver of the Paper hands the bus two thousand bytes at a time —that is what the SPI
+// **A stretch of burst** (0.189.66): the driver of the Paper hands the bus two thousand bytes at a time —that is what the SPI
 // driver takes for DMA— and pays one transaction for each stretch.
 const uint32_t kStretchBytes = 3840;  // a band of rows, which is what the driver gathers before it sends (docs/50)
 const uint32_t kStretchUs = 40;
@@ -24,21 +24,21 @@ const uint32_t kStretchUs = 40;
 // with white in one quick pass is a grey bar— and a page painted again and again with a quick quality is
 // a page that moves the ink less and less (image sticking). The dirt is capped here on purpose: past a
 // point the page would stop being a page, and what a panel does is get dirty, not freeze (docs/85).
-// **Quanta brutícia compta, i fins on pot enfosquir una passada ràpida** (0.200.59, l'amo: *«l'emulador exagera molt la
-// brutícia»*): the dirt of a pixel was added to the keep of the paint whole and up to six sixteenths, o sigui que un `du`
-// sobre una cara que havia estat negra en podia conservar **onze setzens** —més de dos terços—, i una passada ràpida que
-// deixa dos terços de la imatge de sota no és cap passada ràpida. El fantasma hi és i es veu, que és el que el model ha de dir,
-// i no s'empassa la pàgina (docs/85).
-// **I la brutícia compta menys que abans** (12/12, l'amo: *«el refresc del panell de tinta exagera massa els redibuixats i la
-// brutícia. Ha de ser realista»*): the dirt of a pixel was added to the keep of the paint whole —up to three sixteenths on top of
-// the two of a `gld16`—, o sigui que una pàgina repintada unes quantes vegades amb la qualitat de cada dia podia conservar **cinc
-// setzens** del que hi havia, quasi un terç de la imatge d'abans: això no és un `glr16`, és un `du`. La brutícia és **un biaix fi
-// i no un rastre**: compta un setzè per cada quatre setzens de brutícia (`dirt >> 2`), o sigui que un píxel brut fins al sostre
-// encara deixa el paper a un parell de nivells del que se li ha demanat i no li'n deixa tres.
+// **How much dirt counts, and how far a fast pass can darken** (0.200.59, the owner: *«the emulator exaggerates the
+// dirt a lot»*): the dirt of a pixel was added to the keep of the paint whole and up to six sixteenths, so a `du`
+// over a face that had been black could keep **eleven sixteenths** of it —more than two thirds—, and a fast pass that
+// leaves two thirds of the image below is no fast pass. The ghost is there and is seen, which is what the model has to say,
+// and it does not swallow the page (docs/85).
+// **And the dirt counts less than before** (12/12, the owner: *«the refresh of the ink panel exaggerates the repaints and the
+// dirt too much. It has to be realistic»*): the dirt of a pixel was added to the keep of the paint whole —up to three sixteenths on top of
+// the two of a `gld16`—, so a page repainted a few times with the quality of every day could keep **five
+// sixteenths** of what was there, almost a third of the image before: that is not a `glr16`, it is a `du`. The dirt is **a fine bias
+// and not a trace**: it counts one sixteenth for every four sixteenths of dirt (`dirt >> 2`), so a pixel dirty up to the ceiling
+// still leaves the paper a couple of levels away from what was asked of it and does not leave it three.
 const uint16_t kDirtShift = 2;
 const uint16_t kKeepCapOf16 = 8;
-// **I la brutícia té un sostre propi** (0.200.59): four bits a pixel say fifteen, i quinze setzens de brutícia és una pàgina
-// que ja no és una pàgina. A pixel that has been painted over and over keeps a shadow of `kDirtMost` (the header says it,
+// **And the dirt has a ceiling of its own** (0.200.59): four bits a pixel say fifteen, and fifteen sixteenths of dirt is a page
+// that is no longer a page. A pixel that has been painted over and over keeps a shadow of `kDirtMost` (the header says it,
 // because the surface is the one that writes it).
 static_assert(kDirtMost <= 15, "the dirt of a pixel is a nibble");
 
@@ -58,10 +58,10 @@ InkMode ink_mode(hal::UpdateMode mode) {
       // **The one that cleans, and it cleans by blinking**: the whole region goes black and white twice
       // before the image. It is 450 ms of a panel with work to do, which is the price of a page without a
       // ghost (docs/50, docs/85).
-      // **La imatge arriba de cop, i no en sis graons** (12/12, l'amo: *«exagera massa els redibuixats»*): the arrival of a
+      // **The image arrives at once, and not in six steps** (12/12, the owner: *«it exaggerates the repaints too much»*): the arrival of a
       // waveform is the last blink and then the page —the eye of a person at half a metre sees a flash and the image— and the six
-      // visible steps this emulator drew were a redraw anyone could watch in slow motion, que és el contrari del que fa un vidre
-      // amb la seua forma d'ona (docs/85).
+      // visible steps this emulator drew were a redraw anyone could watch in slow motion, which is the opposite of what a screen
+      // with its waveform does (docs/85).
       return InkMode{450, 0, 0, 0, true, 4, {0, 15, 0, 15, 0, 0}, 2};
     case hal::UpdateMode::kGl16:
       // The gentler clean: one blink, and the image arrives over the rest of the time.
@@ -75,16 +75,16 @@ InkMode ink_mode(hal::UpdateMode mode) {
       // nothing else. **The model said the opposite until now** —"they clean without deafening the page"— and that made
       // the one choice this project takes everywhere (`gld16` instead of `gc16`, so nothing flickers) free on the emulator,
       // which is the one thing an emulator must not do (docs/85, docs/92).
-      // **Un setzè i no dos** (12/12): the everyday quality is what a page is presented with, a bar repaints a box with and a
-      // band is washed with, i dos setzens del que hi havia —més el que hi afegia la brutícia— deixaven un vel de gris que aquest
-      // vidre no ensenya; un setzè és el rastre que es veu en una forma d'ona reduïda i prou, i el gra baixa amb ell
+      // **One sixteenth and not two** (12/12): the everyday quality is what a page is presented with, a bar repaints a box with and a
+      // band is washed with, and two sixteenths of what was there —plus what the dirt added— left a veil of grey that this
+      // screen does not show; one sixteenth is the trace that is seen in a reduced waveform and that is it, and the grain goes down with it
       // (docs/50, docs/85).
       return InkMode{450, 1, 1, 1, false, 0, {0, 0, 0, 0, 0, 0}, 0};
     case hal::UpdateMode::kDu:
       // The quick one: **almost a third of what was there stays** and it leaves a little dirt, so a page
       // painted with it once is a page with the one before it showing through (docs/85).
-      // **El `du` sí que deixa rastre** —és la seua naturalesa i el que fa que no es use per a una pàgina— però el gra baixa de
-      // vuit a cinc de cada mil, que és el d'un panell que no ha estat pintat cent vegades (docs/85).
+      // **The `du` does leave a trace** —it is its nature and what makes it not be used for a page— but the grain goes down from
+      // eight to five in a thousand, which is the one of a panel that has not been painted a hundred times (docs/85).
       return InkMode{120, 5, 1, 5, false, 0, {0, 0, 0, 0, 0, 0}, 0};
     case hal::UpdateMode::kDu4:
       // Quicker and dirtier: nearly half of it stays, and the grain is twice as much. It is meant for a

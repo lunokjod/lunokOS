@@ -1,10 +1,10 @@
-// **Les frases del cel, llegides** (0.192.90): el parser NMEA viu a `lib/hal/src/nmea.cpp` i **no sap què és una UART**, o sigui que
-// es pot provar aquí amb frases de debò —les del manual de NMEA i les del receptor d'aquesta placa— sense un cable ni un satèl·lit
+// **The sentences of the sky, read** (0.192.90): the NMEA parser lives in `lib/hal/src/nmea.cpp` and **it does not know what a UART is**, so
+// it can be tried here with real sentences —the ones of the NMEA manual and the ones of the receiver of this board— without a cable or a satellite
 // (docs/50, docs/85).
 //
-// El que es mira aquí és el que una pàgina ensenya i el que no: que una posició de dues dimensions **és** una posició, que el GSA i el
-// GSV arriben en moments diferents del cicle i no s'esborren la feina, que una frase amb el segell malament no es creu, i que el que
-// diu «aquest ritme és el bo» és **una frase sencera** i no un byte qualsevol (docs/50).
+// What is looked at here is what a page shows and what it does not: that a two-dimensional position **is** a position, that the GSA and the
+// GSV arrive at different moments of the cycle and do not erase each other's work, that a sentence with a bad checksum is not believed, and that what
+// says «this rate is the good one» is **a whole sentence** and not any old byte (docs/50).
 #include <string.h>
 
 #include <unity.h>
@@ -17,8 +17,8 @@ void tearDown(void) {}
 
 namespace {
 
-// Les frases d'un receptor de debò, amb el seu segell XOR calculat: el GGA i el RMC d'un cicle, el GSA que diu quins satèl·lits
-// compten, les dues meitats del GSV del cel i el VTG del moviment (NMEA 0183 v4, docs/50).
+// The sentences of a real receiver, with their XOR checksum worked out: the GGA and the RMC of a cycle, the GSA that says which satellites
+// count, the two halves of the GSV of the sky and the VTG of the movement (NMEA 0183 v4, docs/50).
 const char* const kRmc = "$GNRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W*74";
 const char* const kGga = "$GNGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*59";
 const char* const kGsa3d = "$GNGSA,A,3,04,05,,09,12,,,24,,,,,2.5,1.3,2.1*27";
@@ -33,8 +33,8 @@ void say(hal::nmea::State& state, const char* sentence) {
 
 }  // namespace
 
-// **Una posició sencera**: el que el receptor diu d'un cicle —on és, amb quina qualitat, a quina altura, cap a on va i a quina hora—
-// surt del que el parser ha llegit, amb les coordenades en graus per deu milions i els centímetres tal com els dona (docs/50).
+// **A whole position**: what the receiver says of a cycle —where it is, with which quality, at what height, where it goes and at what time—
+// comes out of what the parser has read, with the coordinates in degrees per ten million and the centimetres as it gives them (docs/50).
 static void test_a_couple_of_sentences_make_a_fix() {
   hal::nmea::State state;
   hal::nmea::reset(state);
@@ -42,7 +42,7 @@ static void test_a_couple_of_sentences_make_a_fix() {
   say(state, kRmc);
   say(state, kVtg);
   const hal::GpsFix& fix = state.fix;
-  // 48° 07.038′ N són 48,1173° i 011° 31.000′ E són 11,5166°.
+  // 48° 07.038′ N are 48.1173° and 011° 31.000′ E are 11.5166°.
   TEST_ASSERT_EQUAL_INT32(481173000, fix.lat_e7);
   TEST_ASSERT_EQUAL_INT32(115166667, fix.lon_e7);
   TEST_ASSERT_EQUAL_UINT8(1, fix.quality);
@@ -50,10 +50,10 @@ static void test_a_couple_of_sentences_make_a_fix() {
   TEST_ASSERT_EQUAL_UINT16(9, fix.hdop_x10);
   TEST_ASSERT_EQUAL_INT32(54540, fix.altitude_cm);
   TEST_ASSERT_EQUAL_INT32(4690, fix.geoid_cm);
-  // 22,4 nusos són 1 152 cm/s i el VTG diu 41,5 km/h, que són 1 153: el que mana és l'últim que ha parlat.
+  // 22.4 knots are 1 152 cm/s and the VTG says 41.5 km/h, which are 1 153: what rules is the last one that has spoken.
   TEST_ASSERT_EQUAL_INT32(1153, fix.speed_cm_s);
   TEST_ASSERT_EQUAL_INT32(844, fix.course_deg10);
-  // L'hora del RMC: el 23 de març de 1994 a les 12:35:19, i el segle és el que el receptor no diu (docs/50).
+  // The hour of the RMC: 23 March 1994 at 12:35:19, and the century is what the receiver does not say (docs/50).
   TEST_ASSERT_TRUE(fix.time.valid);
   TEST_ASSERT_EQUAL_UINT16(1994, fix.time.year);
   TEST_ASSERT_EQUAL_UINT8(3, fix.time.month);
@@ -66,14 +66,14 @@ static void test_a_couple_of_sentences_make_a_fix() {
   TEST_ASSERT_TRUE(hal::nmea::heard_a_sentence(state));
 }
 
-// **Una frase amb el segell malament no es creu**: un caràcter perdut en un cable llarg dona un número que sembla una latitud, o sigui
-// que la frase es compta com a dolenta i el que se sabia es queda com estava (docs/50).
+// **A sentence with a bad checksum is not believed**: a character lost in a long cable gives a number that looks like a latitude, so
+// the sentence counts as bad and what was known stays as it was (docs/50).
 static void test_a_sentence_with_a_broken_checksum_is_not_believed() {
   hal::nmea::State state;
   hal::nmea::reset(state);
   say(state, kGga);
   const int32_t lat = state.fix.lat_e7;
-  // La mateixa frase amb el segell canviat: la frase es llegeix i no es creu.
+  // The same sentence with the checksum changed: the sentence is read and not believed.
   say(state, "$GNGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*58");
   TEST_ASSERT_EQUAL_UINT32(2, state.sentences);
   TEST_ASSERT_EQUAL_UINT32(1, state.good);
@@ -81,10 +81,10 @@ static void test_a_sentence_with_a_broken_checksum_is_not_believed() {
   TEST_ASSERT_EQUAL_INT32(lat, state.fix.lat_e7);
 }
 
-// **Una posició de dues dimensions és una posició** (0.192.90): el GSA de tipus 3 —el que dona un receptor amb tres satèl·lits— no té
-// altitud i la latitud i la longitud són tan bones com les del 3D; abans aquest parser deia que el 2 i el 3 no eren una posició, o
-// sigui que la pàgina ensenyava «no position yet» amb la posició a la mà. I com que el GSA arriba **després** del RMC dins del mateix
-// cicle, el que es veia depenia del moment en què es llegís (docs/50).
+// **A two-dimensional position is a position** (0.192.90): the GSA of type 3 —the one a receiver with three satellites gives— has no
+// altitude and the latitude and longitude are as good as the ones of the 3D; before, this parser said that 2 and 3 were not a position, so
+// the page showed «no position yet» with the position in hand. And since the GSA arrives **after** the RMC inside the same
+// cycle, what was seen depended on the moment it was read (docs/50).
 static void test_a_two_dimensional_fix_is_still_a_position() {
   hal::nmea::State state;
   hal::nmea::reset(state);
@@ -92,16 +92,16 @@ static void test_a_two_dimensional_fix_is_still_a_position() {
   TEST_ASSERT_TRUE(state.fix.valid);
   say(state, kGsa3d);
   TEST_ASSERT_TRUE_MESSAGE(state.fix.valid, "the GSA of a two dimensional fix threw the position away");
-  // **I un GSA sense cap posició sí que la lleva**: el receptor ha perdut els satèl·lits (docs/50).
+  // **And a GSA with no position does take it away**: the receiver has lost the satellites (docs/50).
   say(state, kGsaNoFix);
   TEST_ASSERT_FALSE(state.fix.valid);
-  // I la posició del RMC es queda a la memòria: el que ha canviat és que no és d'ara.
+  // And the position of the RMC stays in the memory: what has changed is that it is not from now.
   TEST_ASSERT_EQUAL_INT32(481173000, state.fix.lat_e7);
 }
 
-// **El cel i el que compta la posició** (0.192.90): el GSA i el GSV són frases diferents i arriben en moments diferents del cicle. El
-// GSA diu quins números compten, el GSV on són; abans el GSV escombrava el cel i **s'enduia les marques**, o sigui que el mapa del cel
-// no ensenyava mai quins satèl·lits fan la posició.
+// **The sky and what counts the position** (0.192.90): the GSA and the GSV are different sentences and arrive at different moments of the cycle. The
+// GSA says which numbers count, the GSV where they are; before, the GSV swept the sky and **took the marks away with it**, so the map of the sky
+// never showed which satellites make the position.
 static void test_the_sky_keeps_the_marks_of_the_gsa() {
   hal::nmea::State state;
   hal::nmea::reset(state);
@@ -110,27 +110,27 @@ static void test_the_sky_keeps_the_marks_of_the_gsa() {
   say(state, kGsvTwo);
   TEST_ASSERT_EQUAL_UINT8(8, state.sky_count);
   TEST_ASSERT_EQUAL_UINT8(8, state.fix.satellites_seen);
-  // Els quatre del GSA (04, 05, 09, 12) són els que compten, i el 12 és al cel de la primera meitat del GSV.
+  // The four of the GSA (04, 05, 09, 12) are the ones that count, and 12 is in the sky of the first half of the GSV.
   uint8_t used_in_sky = 0;
   bool twelve = false;
   for (uint8_t i = 0; i < state.sky_count; ++i) {
     if (state.sky[i].used) ++used_in_sky;
     if (state.sky[i].id == 12) twelve = state.sky[i].used;
   }
-  // Dels quatre del GSA (04, 05, 09, 12) només el 12 surt al cel d'aquest GSV, o sigui que la marca que ha de sobreviure és una.
+  // Of the four of the GSA (04, 05, 09, 12) only 12 comes out in the sky of this GSV, so the mark that has to survive is one.
   TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, used_in_sky, "the marks of the GSA did not survive the GSV");
   TEST_ASSERT_TRUE_MESSAGE(twelve, "the satellite 12 of the sky is not marked as used");
-  // I el cicle següent amb menys cel: la llista baixa, que és el que abans no passava mai (era un màxim).
+  // And the next cycle with less sky: the list goes down, which is what never happened before (it was a maximum).
   say(state, "$GPGSV,1,1,03,02,17,308,41,05,43,253,39,12,07,344,39*41");
   TEST_ASSERT_EQUAL_UINT8(3, state.sky_count);
   TEST_ASSERT_EQUAL_UINT8(3, state.fix.satellites_seen);
   TEST_ASSERT_EQUAL_UINT8(2, state.sky[0].id);
-  TEST_ASSERT_TRUE(state.sky[1].used);  // el 05, que el GSA del cicle abans comptava
+  TEST_ASSERT_TRUE(state.sky[1].used);  // the 05, which the GSA of the cycle before counted
 }
 
-// **Un cable que arriba a trossos** (0.192.90): the receiver hands its bytes over as they come, i una frase partida entre dues
-// lectures és la meitat d'una frase i no dues; el que diu que s'ha sentit alguna cosa és **una frase amb el segell bé**, que és el
-// senyal que el driver fa servir per dir «aquest és el ritme bo» (docs/50).
+// **A cable that arrives in pieces** (0.192.90): the receiver hands its bytes over as they come, and a sentence split between two
+// reads is half a sentence and not two; what says something has been heard is **a sentence with a good checksum**, which is the
+// signal the driver uses to say «this is the good rate» (docs/50).
 static void test_bytes_one_at_a_time_are_one_sentence() {
   hal::nmea::State state;
   hal::nmea::reset(state);
@@ -146,13 +146,13 @@ static void test_bytes_one_at_a_time_are_one_sentence() {
   TEST_ASSERT_TRUE(state.fix.valid);
 }
 
-// **I un cable que només fa soroll no ha sentit res**: a un ritme equivocat la UART dona bytes d'un marc trencat —o sigui que un byte
-// no vol dir res— i el que el driver ha de saber és si hi ha **una frase**; si no n'hi ha cap, aquest no és el ritme del mòdul
+// **And a cable that only makes noise has heard nothing**: at a wrong rate the UART gives bytes of a broken frame —so a byte
+// means nothing— and what the driver has to know is whether there is **a sentence**; if there is none, this is not the rate of the module
 // (0.192.90, docs/50).
 static void test_noise_never_says_it_heard_a_sentence() {
   hal::nmea::State state;
   hal::nmea::reset(state);
-  // Un flux com el que dona una UART a un ritme que no és el del mòdul: bytes alts i, de tant en tant, un `$` que no vol dir res.
+  // A stream like the one a UART gives at a rate that is not the module's: high bytes and, now and then, a `$` that means nothing.
   const uint8_t noise[] = {0xFC, 0x00, 0x7F, '$', 0x13, 0x88, 0x00, '$', 0xFE, 0x01, 0xE0, 0x00};
   for (size_t i = 0; i < sizeof(noise); ++i) {
     (void)hal::nmea::feed(state, static_cast<char>(noise[i]));

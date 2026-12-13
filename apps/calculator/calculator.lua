@@ -28,15 +28,15 @@
 -- one — the same idea as the original's `-keys`, said the way this system starts an app with a word
 -- (docs/30, docs/85).
 
--- **THIS PAGE HAS A `state` SESSION, AND IT IS WHAT BRINGS THE NUMBER AND THE HISTORY BACK** (0.189.165, the owner: *«la
--- calculador ha de tenir també session state, per el número de la pantalla i l'historial d'operacions (que per ara no es
--- mostra)»*). The 0.189.52 had decided the opposite —the page carries no control with a ring, and *«el número és el que la
--- persona fa ara i no la forma de la vista»*—, and what changed is that a calculator opened again on a zero with no last sum
+-- **THIS PAGE HAS A `state` SESSION, AND IT IS WHAT BRINGS THE NUMBER AND THE HISTORY BACK** (0.189.165, the owner: *«the
+-- calculator has to have session state too, for the number on the screen and the history of operations (which for now is not
+-- shown)»*). The 0.189.52 had decided the opposite —the page carries no control with a ring, and *«the number is what the
+-- person does now and not the shape of the view»*—, and what changed is that a calculator opened again on a zero with no last sum
 -- is not the calculator the person left. The block is **the shape of the view and nothing else**: the number on the screen
 -- —the one being typed or the one held—, the operation waiting for its second operand, and **the history of the operations
--- that were made**, que és el camí que hi ha portat. **A history is not a document** —a document is what has to survive
--- `sessions destroy`, and that one goes to `fs.data`—, so the last twelve are what the block keeps (docs/30 § la sessió
--- `state`, docs/45 § 5 bis).
+-- that were made**, which is the road that has brought it here. **A history is not a document** —a document is what has to survive
+-- `sessions destroy`, and that one goes to `fs.data`—, so the last twelve are what the block keeps (docs/30 § the `state`
+-- session, docs/45 § 5 bis).
 
 -- The two qualities this page uses: the whole page carries one grey for the operators, and the display
 -- box is a page of text, black and white and nothing between them (docs/50).
@@ -84,8 +84,8 @@ local fresh = true
 local failed = false  -- dividing by zero: the next key clears the way
 
 -- **The history of the operations**, one line per `=` in the same words the console gets (`2 + 3 = 5`), which is what the
--- page will show over the number the day it has the room —the owner asked for it on the 16th: *«Vull que es vegi l'historial
--- de les operacions amb els valors»*— (docs/30, docs/45).
+-- page will show over the number the day it has the room —the owner asked for it on the 16th: *«I want the history
+-- of the operations with the values to be seen»*— (docs/30, docs/45).
 local history = {}
 
 -- ------------------------------------------------------------------ the state of the page (docs/30 § state)
@@ -101,7 +101,7 @@ local kMostHistory = 12
 local state_block = nil
 
 local function the_state()
-  -- **Un bloc que el sistema s'ha quedat no es pot fer servir** (0.192.55): the session blocks are the first thing the allocator
+  -- **A block the system has taken back cannot be used** (0.192.55): the session blocks are the first thing the allocator
   -- gives back when the memory is short, and every call on one that is gone raises `the session memory was given back`, which ends
   -- the app. It is asked again —that is what the contract says an app must do— and if there is no room the page is built as if it
   -- were the first time (docs/30, docs/75).
@@ -129,10 +129,10 @@ local function save_state()
   lines[#lines + 1] = 'fresh=' .. (fresh and 'yes' or 'no')
   lines[#lines + 1] = 'failed=' .. (failed and 'yes' or 'no')
 
-  -- **Una llista repetint la clau, i sense escapar res** (0.189.165): the history is one `h=` line per operation and not a
-  -- `text:` value with the newlines escaped, perquè una línia d'aquesta pàgina només pot tenir xifres, els quatre signes, un
-  -- punt, un espai, un `=` i l'`e` d'un exponent —cap salt de línia i cap barra invertida—, o sigui que el que es desa es
-  -- llegeix tal com es va escriure (docs/30 § el bloc i el format).
+  -- **A list repeating the key, and with nothing escaped** (0.189.165): the history is one `h=` line per operation and not a
+  -- `text:` value with the newlines escaped, because a line of this page can only hold figures, the four signs, a
+  -- point, a space, an `=` and the `e` of an exponent —no line break and no backslash—, so what is kept is
+  -- read exactly as it was written (docs/30 § the block and the format).
   local first = #history - kMostHistory + 1
   if first < 1 then first = 1 end
   for i = first, #history do lines[#lines + 1] = 'h=' .. history[i] end
@@ -564,7 +564,7 @@ end
 W, H = ui.caps().width, ui.caps().height
 build_layout()
 
--- **The shape is read before anything is painted** (the rule of docs/30 § la sessió `state`): the number, the operation
+-- **The shape is read before anything is painted** (the rule of docs/30 § the `state` session): the number, the operation
 -- that was waiting and the history are what the first `draw_page` below has to show (0.189.165).
 restore()
 
@@ -604,8 +604,8 @@ local held = false
 
 -- **The goodbyes of the page save too, and they go before the loop**: a key has already saved what it changed, and these
 -- three cover what does not come from a key —the system closing the app, a sleep, a page going away—. They are **before**
--- the `while` perquè un tros que no s'acaba mai no registra res del que vingui després, que és el parany que es menja un
--- comiat escrit al final del fitxer (docs/30, docs/45).
+-- the `while` because a piece that never ends registers nothing of what comes after it, which is the trap that swallows a
+-- goodbye written at the end of the file (docs/30, docs/45).
 function on_pause() save_state() end
 function on_save() save_state() end
 function on_close() save_state() end

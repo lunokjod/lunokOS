@@ -83,10 +83,10 @@ inline void epoch_ms_to_civil(int64_t ms, int& y, int& mo, int& d, int& h, int& 
   s = static_cast<int>(rest % 60);
 }
 
-// **Quant falta, dit com ho diu una persona** (0.190.269): 733 289 ms is a number for a machine and «12 min» is what a person reads.
+// **How much is left, said as a person says it** (0.190.269): 733 289 ms is a number for a machine and «12 min» is what a person reads.
 // The unit is the largest one that still says something —seconds under a minute, minutes under an hour, hours under a day— and the
-// next one goes with it only while what is left is worth reading. It lives here, with the calendar, perquè les dues bandes que
-// diuen una dormida —la placa i l'emulador— diguin exactament el mateix (docs/50, docs/60, docs/85).
+// next one goes with it only while what is left is worth reading. It lives here, with the calendar, because both bands that
+// speak a sleep —the board and the emulator— say exactly the same (docs/50, docs/60, docs/85).
 inline void human_wait(char* out, size_t cap, int64_t ms) {
   if (out == nullptr || cap == 0) return;
   if (ms < 0) ms = 0;
@@ -124,18 +124,18 @@ inline void human_wait(char* out, size_t cap, int64_t ms) {
   }
 }
 
-// **I el dia d'una hora, només quan no és el d'ara**: a sleep that ends tomorrow is the one where the date is worth reading.
+// **And the day of an hour, only when it is not the one of now**: a sleep that ends tomorrow is the one where the date is worth reading.
 // `out` comes back empty when the two moments are the same day.
 inline void human_other_day(char* out, size_t cap, int64_t at_ms, int64_t now_ms) {
   if (out == nullptr || cap == 0) return;
   out[0] = '\0';
   if (at_ms <= 0 || now_ms <= 0) return;
-  int ay = 0, amo = 0, ad = 0, ah = 0, ami = 0, as = 0;
+  int ay = 0, mo = 0, ad = 0, ah = 0, ami = 0, as = 0;
   int ny = 0, nmo = 0, nd = 0, nh = 0, nmi = 0, ns = 0;
-  epoch_ms_to_civil(at_ms, ay, amo, ad, ah, ami, as);
+  epoch_ms_to_civil(at_ms, ay, mo, ad, ah, ami, as);
   epoch_ms_to_civil(now_ms, ny, nmo, nd, nh, nmi, ns);
-  if (ay == ny && amo == nmo && ad == nd) return;
-  snprintf(out, cap, " on %d/%d", ad, amo);
+  if (ay == ny && mo == nmo && ad == nd) return;
+  snprintf(out, cap, " on %d/%d", ad, mo);
 }
 
 }  // namespace hal

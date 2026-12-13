@@ -22,7 +22,7 @@ const uint8_t kSakamotoShift[12] = {0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4};
 uint8_t g_week_start = 1;
 
 // The month as the Gregorian rule has it, which is the only rule there is: **the leap day is a fact of the calendar and
-// not a setting of the board** (0.192.57), o sigui que el febrer té vint-i-nou quan toca i prou (docs/60).
+// not a setting of the board** (0.192.57), so February has twenty-nine when it is due and that is it (docs/60).
 uint8_t month_length(uint16_t year, uint8_t month) {
   if (month < 1 || month > 12) return 0;
   if (month != 2) return kMonthDays[month - 1];
