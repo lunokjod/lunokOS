@@ -1177,8 +1177,13 @@ of another table: the `à` (0xE0) reached the card as **α**, the `é` (0xE9) as
 
 What has been done:
 
-- **The disk's API is UTF-8** (`CONFIG_FATFS_API_ENCODING_UTF_8=y`, in `sdkconfig.defaults` and in each environment's `sdkconfig`): it is
-  what makes the name a computer writes to the card arrive right.
+- **The disk's API is UTF-8** (`CONFIG_FATFS_API_ENCODING_UTF_8=y`, in `sdkconfig.defaults` and in each board's
+  `sdkconfig.defaults.<env>`): it is what makes the name a computer writes to the card arrive right. **And it is a `choice` that a
+  `sdkconfig.<env>` wins over**: the files that were on a machine before this line kept `ANSI_OEM`, so the conversion of the backend
+  became a **double encoding** —`cançó` reached the card as `canÃ§Ã³`— and the app still showed it right, because `to_latin` undid it
+  on the way back. That is why the build has a gate for it: `tools/check_sdkconfig.py` sets that line of the environment it is building
+  and refuses a defaults file with a line the generator would ignore with a warning (docs/80). Verified on 14/12 with the IDF's own
+  `kconfgen`: with the repaired `sdkconfig.<env>` the header carries `CONFIG_FATFS_API_ENCODING_UTF_8 1`.
 - **And the SD backend converts the name in both directions** ([lib/hal/include/hal/encoding.h], `hal::to_utf8` and `hal::to_latin`):
   the path a page gives is said in UTF-8 to the card, and the name the card gives back is said again in the home bytes.
   **A single point** through which all the SD names pass (`SdCard::full_path`, and the name of each entry of the listing).

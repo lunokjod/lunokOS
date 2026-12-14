@@ -188,7 +188,7 @@ bool g_mouse_subscribed = false;
 // **What is said of the path of a report, so that it is not said on every frame** (0.190.259): a mouse sends a report per finger frame, so
 // a line per sending would be an unreadable log and a console pass per frame. It is said once when the other
 // end has not asked for anything yet, and once when the first report has gone out: they are the two sentences that say whether a mouse works, and
-// l'única cosa que una persona pot llegir d'aquesta banda sense un analitzador (docs/50).
+// the only thing a person can read of this band without an analyser (docs/50).
 bool g_said_nowhere_to_go = false;
 bool g_said_one_went_out = false;
 
@@ -972,7 +972,7 @@ bool send_report(uint16_t handle, const uint8_t* report, uint8_t len) {
 // **The same radio, the other direction** (the owner: *«We already have bluetooth HID device, let us do the Bluetooth HID Host»*). Here the board is
 // the **host** and the keyboard is somebody else's. `esp_hid` has a host, and it is the one of Bluedroid, which does not fit in this chip; so what
 // there is is GATT by hand, like the device: explore, connect, discover the `0x1812` service, ask for the **boot protocol** —which is what the
-// report de vuit bytes de tota la vida i estalvia el parser del report map— i subscriure-s'hi (docs/30, docs/50).
+// eight-byte report it has always had and saves the parser of the report map— and subscribe to it (docs/30, docs/50).
 //
 // **NimBLE is asynchronous and the prompt is not**: the callbacks run in the host task and the person waits at the prompt, so every
 // operation has a state and a wait with a ceiling, and what the callback does is what the function reads when it comes back. It is the same pact

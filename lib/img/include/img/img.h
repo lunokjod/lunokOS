@@ -113,7 +113,7 @@ uint32_t ics_row(uint16_t width, const uint8_t* row, uint8_t* out, uint32_t cap)
 //
 // **And `ICS1` is the other half**: `ics_bytes`/`ics_header`/`ics_row` from up there write the format of this system, and what reads
 // it is this same `decode` —a photo that one page writes is painted by the next, which is what makes the cache of a book
-// sigui una imatge (docs/46, C11)—.
+// be a picture (docs/46, C11)—.
 //
 // What writes is the app or the kernel, and the sink is what decides where it goes: a file of the card, another sink, a test. The output
 // buffer is the module's and it goes through it one piece at a time, so a photo of half a megabyte does not ask for half a megabyte (docs/75).

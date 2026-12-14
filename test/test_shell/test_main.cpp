@@ -572,7 +572,7 @@ void test_cfg_sort_takes_the_six_words_of_a_switch(void) {
   TEST_ASSERT_TRUE(kernel::execute("cfg sort on"));
   TEST_ASSERT_FALSE(kernel::execute("cfg sort maybe"));
   TEST_ASSERT_TRUE(kernel::cfg::sort_by_usage());
-  // **I sense res la diu**, com la resta d'interruptors d'aquest prompt.
+  // **And with nothing it says it**, like the rest of the switches of this prompt.
   TEST_ASSERT_TRUE(kernel::execute("cfg sort"));
   TEST_ASSERT_TRUE(kernel::execute("cfg sort off"));
   TEST_ASSERT_FALSE(kernel::cfg::sort_by_usage());
@@ -589,7 +589,7 @@ void test_cfg_cursor_delay_is_one_blink_for_every_cursor(void) {
   TEST_ASSERT_EQUAL_INT32(850, kernel::cfg::cursor_delay_default());
   TEST_ASSERT_EQUAL_INT32(850, static_cast<int32_t>(luabind::caret_blink_ms()));
   TEST_ASSERT_TRUE(kernel::execute("cfg cursor delay"));
-  // **I s'escriu amb dues paraules i un número**, que és el número que el rellotge del cursor fa servir des d'aquell moment.
+  // **And it is written with two words and a number**, which is the number the cursor's clock uses from that moment on.
   TEST_ASSERT_TRUE(kernel::execute("cfg cursor delay 1200"));
   TEST_ASSERT_EQUAL_INT32(1200, kernel::cfg::cursor_delay());
   TEST_ASSERT_EQUAL_INT32(1200, static_cast<int32_t>(luabind::caret_blink_ms()));
@@ -1026,7 +1026,7 @@ void test_a_session_of_the_shell_is_a_shell_with_three_pipes(void) {
 // the terminal opens a new one. On a **virtual terminal** —the console of the emulator, a program on a PC that somebody
 // **A command of the system opens no session** (0.190.251): the page of the start is asked at a boot with a line in the queue, and on the cable the
 // session starts **closed** (0.190.184) —the chip has to be able to take naps—. If the queue did not tell apart who asks for the line, the first `home` of
-// cada arrencada se'l menjaria el `login` i la pàgina del sistema no sortiria mai: és exactament el que passava al T5S3 i no a l'emulador,
+// boot would be eaten by the `login` and the page of the system would never come out: it is exactly what happened on the T5S3 and not on the emulator,
 // because there the console is not the cable (docs/30, docs/50).
 void test_an_order_of_the_system_runs_with_the_session_closed(void) {
   ensure_booted();
@@ -2250,7 +2250,7 @@ static void test_a_burst_pays_the_wire_and_a_row_pays_the_row() {
   // keeps and not a multiple of the total of the rows, which took the fall of the row from 1 100 to 100 (docs/50, docs/95).
   TEST_ASSERT_EQUAL_UINT32(1638u + 40u, burst);
   TEST_ASSERT_TRUE_MESSAGE(burst * 4u < rows, "a burst is the wire of the region and not a row per line");
-  // Two bits a pixel is four pixels a byte, o sigui 1 024 bytes on the wire for the same frame and one stretch instead of two:
+  // Two bits a pixel is four pixels a byte, that is 1 024 bytes on the wire for the same frame and one stretch instead of two:
   // 819 µs of wire and 40 of the transaction, which is **half of what a burst pays** (docs/50, docs/95).
   TEST_ASSERT_EQUAL_UINT32(859u, bits);
 }

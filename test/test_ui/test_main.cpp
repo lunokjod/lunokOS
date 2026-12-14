@@ -3368,7 +3368,7 @@ void test_a_calendar_puts_the_first_day_where_the_weekday_says() {
   // 280 × 280 and its seven columns are seven equal cells: cell_w = row_h = 40, the header is the first row and the days
   // begin on the second (docs/30, docs/90).
   TEST_ASSERT_TRUE(ui::month_draw(grid, 2026, 11, 3, 5, names, 0, 0, 8, 15, 2, false));
-  // **La casella triada no s'inverteix quan el dial no hi és** (0.190.275, l'amo: *«El recuadre negre usa'l per el focus de
+  // **The chosen cell is not inverted when the dial is not there** (0.190.275, the owner: *«El recuadre negre usa'l per el focus de
   // teclat»*): with `focused = false` the black cell is nobody's cursor —the finger chooses and does not walk—, so the day 3
   // is paper like the day 2 and what it keeps is its number (docs/30, docs/90).
   TEST_ASSERT_EQUAL_UINT8(15, view_level(42, 82));

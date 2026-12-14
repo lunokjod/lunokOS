@@ -471,7 +471,7 @@ void test_two_drawings_of_one_letter_are_near_and_two_letters_are_far(void) {
 }
 
 // **The model writes what it has been taught** (docs/90): two examples, a circle and a `c`, and each drawing has to come back
-// with its own letter, segur i sense preguntar.
+// with its own letter, sure and without asking.
 void test_the_model_answers_the_letter_it_was_taught(void) {
   ink::Model model = a_model();
   ink::Grid circle;

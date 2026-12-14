@@ -545,7 +545,7 @@ bool on_request(const hal::WebRequest& req, hal::WebReply& reply, void*) {
 
 // **The rotated key has to be saved where the app said** (docs/47): the path that arrives is the one an app sees (`/data/<id>/key`),
 // which means it is resolved by the system's VFS —mount and path inside the volume— and is not mounted by hand, which is what left the key
-// nova sense desar i la vella tornant al següent reinici.
+// new one without being saved and the old one coming back on the next reboot.
 void save_key_path() {
   if (g_key_path[0] == '\0') return;
   hal::IStorage* disk = nullptr;

@@ -1,7 +1,7 @@
 {
   "title": "Tones",
   "author": "@lunokjod",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "entry": "tones.lua",
   "icon": "res/icon.png",
   "boards": ["m5stack-atom"],

@@ -22,7 +22,7 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("gif")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--max", type=int, default=0, help="el costat més llarg, si es vol reduir (0 és la mida del GIF)")
+    ap.add_argument("--max", type=int, default=0, help="the longest side, if it is to be reduced (0 is the size of the GIF)")
     ap.add_argument("--prefix", default="f")
     ap.add_argument("--bits", type=int, choices=(1, 8), default=0,
                     help="1 o 8, forcat; per defecte el que el dibuix demana (dos nivells són un bit)")

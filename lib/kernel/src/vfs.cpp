@@ -689,7 +689,7 @@ class TreeSink : public hal::ListSink {
   Dropped& gone_;
 };
 
-// **El mateix recorregut sense el `remove`** (0.189.160): a page that says how much of the disk an app takes asks this, and a
+// **The same walk without the `remove`** (0.189.160): a page that says how much of the disk an app takes asks this, and a
 // ground that was never written —a folder that is not there— is zeros and not an error (docs/70).
 class MeasureSink : public hal::ListSink {
  public:

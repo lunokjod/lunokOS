@@ -40,7 +40,7 @@ INK = 0
 PAPER = 255
 # `gray::Du4Light` of `src/core/palette.h`: the grey of the empty cells, which is one of the four
 # levels that any mode of the panel paints well (0, 5, 10 and 15).
-DU4_LIGHT = 170  # 10 de 16 nivells, en vuit bits
+DU4_LIGHT = 170  # 10 of 16 levels, in eight bits
 
 # The face of the system of the Paper: `fontgen.py` cooks it from DejaVuSans-Bold and what is left is the
 # glyph at 48, 36 and 28 px with a line height and an ascent that are the ones of the header of the file

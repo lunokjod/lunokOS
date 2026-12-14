@@ -74,7 +74,7 @@ Model model_of(const char* name) {
     out.extra_free_bytes = 4095u * 1024u;
     out.app_limit_kb = 4096;
     out.disk_bytes = 0x160000;  // the littlefs partition of partitions.csv
-    // **La imatge d'aquesta banda, mesurada el 7/12**: el `firmware.bin` de l'entorn `m5-timer-camera-f-idf` (docs/85).
+    // **The image of this board, measured on 7/12**: the `firmware.bin` of the `m5-timer-camera-f-idf` environment (docs/85).
     out.boot_image_bytes = 1881840;
     return out;
   }

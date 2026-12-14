@@ -102,7 +102,7 @@ void look_at_the_bus(const CameraWiring& wiring, char* out, size_t cap) {
 // **The size of the image, said with the names of the driver and not with a `cast`** (1.1.4): `CameraSize` and `framesize_t` are two
 // different lists —the driver's begins at 96x96 and has fourteen values, and ours has six names— and turning one into the other with a `cast`
 // gives what is not: `kSvga` (3) fell to `FRAMESIZE_HQVGA` (240x176) and `kUxga` (5) to `FRAMESIZE_QVGA` (320x240), so the
-// foto sortia d'una altra mida de la que deia `/status/`. El mapa és aquest i es llegeix d'un cop (docs/47).
+// photo came out at another size than the one `/status/` said. The map is this one and it is read in one go (docs/47).
 framesize_t the_sensor_size(CameraSize size) {
   switch (size) {
   case CameraSize::kQQVGA:

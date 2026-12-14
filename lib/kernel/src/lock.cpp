@@ -81,7 +81,7 @@ const char* boot() {
   // as use what is only the start of a boot —and it broke the «nobody has touched it» of the return from an alarm— (docs/30, docs/60).
   g_a_wake_is_owed = false;
   g_complained = nullptr;
-  // **Un tauler sense vidre no tapa res**: the five boards of this build with no screen keep their prompt, which is
+  // **A board without glass locks nothing**: the five boards of this build with no screen keep their prompt, which is
   // all they ever had, and a lock over a console nobody sees is an app started for nothing (docs/50).
   if (display::surface() == nullptr) return nullptr;
   const char* id = the_page();

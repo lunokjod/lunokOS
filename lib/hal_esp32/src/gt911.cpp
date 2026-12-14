@@ -177,8 +177,8 @@ bool Gt911::probe() {
   uint8_t config[kConfigBytes] = {0};
   // **The configuration is asked for until it arrives** (0.192.33, the owner: *«the log is different from before sleeping»*). A deep sleep leaves the
   // controller **asleep** —the sleep command outlives the board's reset— and the manufacturer's wake is the pulse of eight milliseconds
-  // above. A chip that has just been woken answers `0x8140` on the bus **before** it has loaded its configuration into `0x8047`, o sigui
-  // that the first read returns a hundred and eighty-six zeros and the driver was left with a **0×0** screen for the whole session: the line of the
+  // above. A chip that has just been woken answers `0x8140` on the bus **before** it has loaded its configuration into `0x8047`, so
+  // the first read returns a hundred and eighty-six zeros and the driver was left with a **0×0** screen for the whole session: the line of the
   // profile said `0x0` instead of `540x960` and the turn of the frame refused every finger —the two cards of the system dead and the pages
   // working, which is what the owner saw—. It is asked five times, twenty milliseconds between one and the next, and a size of zero **is not
   // a configuration** (docs/50, docs/95).
@@ -256,7 +256,7 @@ bool Gt911::probe() {
     line.mode = GPIO_MODE_INPUT;
     // **With pull-up, and this is not a detail** (0.189.86): between frames the chip lets the line go and GPIO36 —an input with no
     // pull of its own— picks up whatever the board is doing. The board measured what that costs: **fifteen warnings a second
-    // with no finger on the glass**, each one twenty milliseconds of waiting for a frame bit that never came, o sigui **el
+    // with no finger on the glass**, each one twenty milliseconds of waiting for a frame bit that never came, that is **the
     // 31 % of the time awake** asking a chip that had nothing to say (docs/50, docs/95).
     line.pull_up_en = GPIO_PULLUP_ENABLE;
     line.pull_down_en = GPIO_PULLDOWN_DISABLE;
@@ -449,7 +449,7 @@ void Gt911::set_adaptive_scan(bool on) {
     return;
   }
   // **Adaptive on** (0.190.107): a glass that has had nobody on it for the hold of a burst drops to the floor now, and one that has just
-  // tenir un dit s'hi queda fins que el burst s'acabi (docs/50).
+  // has a finger on it stays until the burst ends (docs/50).
   //
   // **Una escomesa en curs no es cancel·la** (0.200.21): this switch is pushed on **every boot**, a moment after `probe` has opened the
   // burst that a return from a sleep owes the first gesture —and rewinding the clock here threw that burst away: with the light off the

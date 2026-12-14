@@ -3456,7 +3456,7 @@ int l_apps_info(lua_State* L) {
 
 // **`apps.judge_fields(boards, needs, permissions)`** (1.0.6): a row of the index of the repository —the three lists with the commas of a
 // manifest— judged by the system. It is what makes the shop able to choose the forty folders of the repository with **one** download
-// (`apps/index.txt`) i sense baixar quaranta manifests (docs/40, docs/41).
+// (`apps/index.txt`) and without downloading forty manifests (docs/40, docs/41).
 int l_apps_judge_fields(lua_State* L) {
   const char* boards = luaL_checkstring(L, 1);
   const char* needs = luaL_optstring(L, 2, "");
@@ -4087,7 +4087,7 @@ int l_http_download(lua_State* L) {
   return 1;
 }
 
-// http.post(url[, ms]): **una promesa de `{status, body, bytes}` per a una ordre** (0.199.3, demanat pel `405` de Jellyfin:
+// http.post(url[, ms]): **a promise of `{status, body, bytes}` for one command** (0.199.3, asked for by the `405` of Jellyfin:
 // *«This system cannot POST: the command did not go»*). The verb is POST and the body is empty —a media server's commands
 // are exactly that—, and the answer comes back by the same door a page does (docs/30).
 int l_http_post(lua_State* L) {
@@ -11576,7 +11576,7 @@ void caret_stop(lua_State* L) {
 // **And what says it is not `readonly`** (0.116.0): a document a person reads has no keys to press, and an app that had to write
 // `keyboard = false` to say "this box is not to be written in" was an app that threw the caret away with the keyboard. A
 // read-only box keeps its block and never brings the band (docs/30, docs/92).
-// **`keyboard = false` es va quedar sense feina i ja no la fa** (0.189.118): the third value of this field said the same as
+// **`keyboard = false` was left without a job and no longer does it** (0.189.118): the third value of this field said the same as
 // `readonly` with a word that hides the semicolon —and it took the caret with it—, so a `false` here is read as the alphabet
 // the box did not name, which is `'alpha'`, and a box that must not be written in says `readonly` (docs/30, docs/90).
 bool ui_box_keyboard(lua_State* L, int object, bool& wants, uint8_t& kind) {
@@ -11765,7 +11765,7 @@ int l_keyboard_visible(lua_State* L) {
 // a letter; `teach` is which letter it is, and `nil` lets the band ask again with the strip of candidates (docs/30, docs/93).
 int l_keyboard_newindex(lua_State* L) {
   const char* key = lua_type(L, 2) == LUA_TSTRING ? lua_tostring(L, 2) : nullptr;
-  if (key == nullptr) return luaL_error(L, "a keyboard takes a target, learning and teach");
+  if (key == nullptr) return luaL_error(L, "a keyboard takes a target, learning, write, keep and teach");
   if (strcmp(key, "learning") == 0) {
     if (g_ui_ops.keyboard_set_learning != nullptr) g_ui_ops.keyboard_set_learning(lua_toboolean(L, 3) != 0);
     return 0;
@@ -11787,7 +11787,7 @@ int l_keyboard_newindex(lua_State* L) {
     if (g_ui_ops.keyboard_teach != nullptr) g_ui_ops.keyboard_teach(what);
     return 0;
   }
-  if (strcmp(key, "target") != 0) return luaL_error(L, "a keyboard takes a target, learning and teach");
+  if (strcmp(key, "target") != 0) return luaL_error(L, "a keyboard takes a target, learning, write, keep and teach");
   if (g_keyboard_target_ref != LUA_NOREF) {
     luaL_unref(L, LUA_REGISTRYINDEX, g_keyboard_target_ref);
     g_keyboard_target_ref = LUA_NOREF;
@@ -16874,7 +16874,7 @@ uint16_t read_the_strokes(lua_State* L, int index, ink::Glyph& g) {
   return g.count;
 }
 
-// **La zona, dita pel seu nom**: a word the band and the app both know, refused with the two that exist when it is another one.
+// **The zone, said by its name**: a word the band and the app both know, refused with the two that exist when it is another one.
 bool read_the_zone(lua_State* L, int index, uint8_t& zone, const char** error) {
   if (g_hand_ops.zone == nullptr || !lua_isstring(L, index)) {
     *error = "the zone is 'letters' or 'symbols'";

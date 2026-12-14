@@ -1,7 +1,7 @@
 {
   "title": "Settings",
   "author": "@lunokjod",
-  "version": "0.2.20",
+  "version": "0.2.21",
   "entry": "settings.lua",
   "boards": ["m5stack-atom", "m5stack-atom-matrix", "m5stack-paper", "lilygo-t5s3-epaper-pro", "ttgo-t-koala", "esp32dev"],
   "permissions": ["admin", "apps", "bt", "button", "cfg", "console", "fs", "led", "net", "power", "sys", "time", "touch", "ui"],

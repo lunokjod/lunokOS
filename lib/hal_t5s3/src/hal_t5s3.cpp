@@ -285,8 +285,8 @@ bool the_line_is_free(ITouch* glass, int pin) {
 class T5Power : public Esp32Power {
  public:
   // **Four doors of the light sleep** (0.190.99): the BOOT of the chip —which is not a key of the system but is a real button—, the
-  // clock's interrupt, and the line of the expander —the button `S3` and the supply's `POWER_GOOD`—, which is not an RTC pin and o sigui
-  // that cannot wake from a deep sleep (docs/50, docs/60).
+  // clock's interrupt, and the line of the expander —the button `S3` and the supply's `POWER_GOOD`—, which is not an RTC pin and so it
+  // cannot wake from a deep sleep (docs/50, docs/60).
   T5Power(int wake_pin, int second_wake_pin, int glass_pin, int more_pin)
       : Esp32Power(wake_pin, second_wake_pin, glass_pin, more_pin) {}
 

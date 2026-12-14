@@ -125,7 +125,7 @@ static void test_a_paragraph_becomes_words_with_their_byte() {
 // **The name of a place is a signal of its own, with its byte** (1.1.48, docs/46 C14): a `<p id="cap3">` and an `<a name="nota7">` are
 // the anchor that an index, a footnote and an internal link need, and what they have to say is **the name and the byte of the `<`**, which
 // is where the page that jumps there has to begin. And the name is the **whole** name: `data-valid="1"` is not an `id`, which is the trap
-// d'un llibre d'avui (docs/46, docs/70).
+// of a book of today (docs/46, docs/70).
 static void test_a_name_of_a_place_is_a_token_with_its_byte() {
   Reading reading;
   read_all("<p id=\"cap3\">Hola</p><a name=\"nota7\"></a>fi", reading);

@@ -553,7 +553,7 @@ uint16_t band_finger_x(int8_t cell) {
 
 // **The board with the touch panel**: `use_board` gives the glass alone, and a case whose fingers type needs the panel of the
 // emulator as well (docs/85).
-// **I sense xarxa**: the switch of the fake server is one of the options of the run and a case inherited it from the one
+// **And with no network**: the switch of the fake server is one of the options of the run and a case inherited it from the one
 // before —the map's pinch asked the real internet for its twelve tiles, the twelfths of a second it waited left the frames of
 // the two fingers behind and the case came out red after the machine had had a slow minute, and it was green when the case ran
 // alone—. A case that presses the glass is not a case that studies a server, so the fake is set here and the run cannot depend
@@ -2039,6 +2039,8 @@ void test_the_dungeon_dice_turns_with_the_finger(void) {
   // **The model and its six textures are the app's resources**, and the case wants the landing to carry them: the control reads the
   // model and the textures itself (docs/30).
   storage->mkdir("/apps/dungeon_dice/res");
+  // **The four dice are four models with their faces beside them** (0.3.0): the cube keeps the pips and the others carry a number, and
+  // the case wants the file of the one it rolls to be on the disk, because the control reads the model and the textures itself.
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_dice/res/die.mesh", "/apps/dungeon_dice/res/die.mesh"));
   for (int value = 1; value <= 6; ++value) {
     char host[80];
@@ -2047,9 +2049,30 @@ void test_the_dungeon_dice_turns_with_the_finger(void) {
     snprintf(disk, sizeof(disk), "/apps/dungeon_dice/res/face%d.ics", value);
     TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
   }
+  for (int die = 4; die <= 12; die *= 2) {
+    char host[80];
+    char disk[96];
+    snprintf(host, sizeof(host), "apps/dungeon_dice/res/die%d.mesh", die);
+    snprintf(disk, sizeof(disk), "/apps/dungeon_dice/res/die%d.mesh", die);
+    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
+    for (int value = 1; value <= die; ++value) {
+      snprintf(host, sizeof(host), "apps/dungeon_dice/res/d%d_%d.ics", die, value);
+      snprintf(disk, sizeof(disk), "/apps/dungeon_dice/res/d%d_%d.ics", die, value);
+      TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
+    }
+  }
   storage->remove("/session/dungeon_dice/state");
 
   pump_captured(160, g_out, sizeof(g_out), "run dungeon_dice probe");
+  // **The page opens with the six** (0.3.0): the die that was chosen is kept in the app's data, and with no file it is the cube.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_dice] die d6 faces=6"), g_out);
+  const char* field = strstr(g_out, "[dungeon_dice] field ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(field, g_out);
+  int fx = 0, fy = 0, fw = 0, fh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(field, "[dungeon_dice] field x=%d y=%d w=%d h=%d", &fx, &fy, &fw, &fh), field);
+  // The field of the die is a control a finger can land on: 9 mm high (docs/93) and as wide as the page under the title.
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(83, fh, field);
+  TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(view.width, fx + fw, field);
   const char* geometry = strstr(g_out, "[dungeon_dice] cube ");
   TEST_ASSERT_NOT_NULL_MESSAGE(geometry, g_out);
   int cx = 0;
@@ -2116,6 +2139,15 @@ void test_the_dungeon_dice_turns_with_the_finger(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(result_at, turned);
   const int result = atoi(result_at + strlen(" result="));
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, result, turned);
+  // **The value was collected when the die had stopped** (0.3.0): the app prints `landed` once, with the face it read from the matrix
+  // at rest, and that value is the one the page says —the hint and the glass are the same one.
+  const char* landed = strstr(g_out, "[dungeon_dice] landed ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(landed, g_out);
+  char landed_die[8] = {0};
+  int landed_value = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(landed, "[dungeon_dice] landed die=%7s value=%d", landed_die, &landed_value), landed);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("d6", landed_die, landed);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(result, landed_value, landed);
   // **The die is left flat on the value**, and the result must be one of the faces the page has on it:
   // the probe says which ones are, and the page is not allowed to claim a face it is not showing.
   bool shows_result = false;
@@ -2156,6 +2188,56 @@ void test_the_dungeon_dice_turns_with_the_finger(void) {
   }
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, final_levels, "the landing pose must be paper and ink and nothing else");
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, final_tones[0], "the pips and the frame of the value must be ink");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  // **The die is chosen with the field and the system's card** (0.3.0): a finger on the field puts the card up —the app says where
+  // it is— and a finger on the fourth row chooses the twelve. The point of a row is measured from the card's own arithmetic: a title
+  // of two pads and its line and rows of 52 px, the floor of a finger (docs/30, docs/93).
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + fx + fw / 2), static_cast<uint16_t>(view.y + fy + fh / 2)));
+  pump_turns(30);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(500);
+  capture_end(g_out, sizeof(g_out));
+  const char* card = strstr(g_out, "[dungeon_dice] card ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(card, g_out);
+  int kx = 0, ky = 0, kw = 0, kh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(card, "[dungeon_dice] card x=%d y=%d w=%d h=%d", &kx, &ky, &kw, &kh), card);
+  TEST_ASSERT_TRUE_MESSAGE(kx >= 0 && ky >= fy + fh && kx + kw <= view.width, card);
+
+  capture_begin();
+  const uint16_t row_x = static_cast<uint16_t>(view.x + kx + kw / 2);
+  const uint16_t row_y = static_cast<uint16_t>(view.y + ky + 59 + 3 * 52 + 26);
+  TEST_ASSERT_TRUE(panel->finger_down(0, row_x, row_y));
+  pump_turns(30);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(700);
+  capture_end(g_out, sizeof(g_out));
+  // **The page is the twelve now**: the app says which die it is and how many faces it has, and the roll of a d12 lands on one of
+  // them and on nothing else.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_dice] die d12 faces=12"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  capture_begin();
+  const uint16_t twelve_x = static_cast<uint16_t>(view.x + cx + side / 2);
+  const uint16_t twelve_y = static_cast<uint16_t>(view.y + cy + side / 2);
+  TEST_ASSERT_TRUE(panel->finger_down(0, twelve_x, twelve_y));
+  pump_turns(40);
+  for (int step = 1; step <= 7; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(twelve_x + step * 20), twelve_y));
+    pump_turns(20);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(4000);
+  capture_end(g_out, sizeof(g_out));
+  const char* twelve = strstr(g_out, "[dungeon_dice] landed die=d12 value=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(twelve, g_out);
+  const int twelve_value = atoi(twelve + strlen("[dungeon_dice] landed die=d12 value="));
+  TEST_ASSERT_TRUE_MESSAGE(twelve_value >= 1 && twelve_value <= 12, twelve);
+  // **And the roll is the app's data on the disk** (0.3.0): the die the person chose comes back with the page.
+  char saved_die[16] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_dice/die.txt", saved_die, sizeof(saved_die)),
+                           "the die that was chosen was not kept on the disk");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved_die, "d12"), saved_die);
 
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
@@ -2165,6 +2247,17 @@ void test_the_dungeon_dice_turns_with_the_finger(void) {
     storage->remove(disk);
   }
   storage->remove("/apps/dungeon_dice/res/die.mesh");
+  for (int die = 4; die <= 12; die *= 2) {
+    char disk[96];
+    snprintf(disk, sizeof(disk), "/apps/dungeon_dice/res/die%d.mesh", die);
+    storage->remove(disk);
+    for (int value = 1; value <= die; ++value) {
+      snprintf(disk, sizeof(disk), "/apps/dungeon_dice/res/d%d_%d.ics", die, value);
+      storage->remove(disk);
+    }
+  }
+  storage->remove("/data/dungeon_dice/die.txt");
+  storage->remove("/data/dungeon_dice");
   storage->remove("/apps/dungeon_dice/res");
   storage->remove("/apps/dungeon_dice/dungeon_dice.lua");
   storage->remove("/apps/dungeon_dice/manifest.json");
@@ -2809,9 +2902,9 @@ static void test_the_page_asks_for_the_letter_that_needs_samples(void) {
 // the names of the controls: the shaft of the chevron is a line of ink from one end of the key to the other and the plus is a cross with the
 // corners of paper, which is a shape that neither of the two keys had before (docs/30, docs/92).
 //
-// **El dia s'obre pel camí d'una persona**: the page comes back from a deep sleep with the day of the month it pointed at
+// **The day is opened by a person's own path**: the page comes back from a deep sleep with the day of the month it pointed at
 // (`sel=12`, docs/30) and the button in the middle of the dial picks the day the calendar has picked, so the case does not guess any
-// cantonada del calendari.
+// corner of the calendar.
 void test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new(void) {
   TEST_ASSERT_TRUE(boot_once());
   hal::IStorage* storage = hal::platform().storage("/littlefs");
@@ -2948,7 +3041,7 @@ void test_the_next_piece_of_the_tetris_changes_when_a_piece_is_born(void) {
   storage->remove("/data/tetris/game.txt");
   // **The session of the view goes as well**: this suite is one board, and a `state` that a case before this one left with a
   // demonstration in it comes back as a demonstration —the app restores it in `build()`— and the CPU would be the one moving
-  // the piece (found on the 11/12). La forma d'una pàgina no és d'un cas (docs/30, docs/85).
+  // the piece (found on the 11/12). The shape of a page is not one case's (docs/30, docs/85).
   storage->remove("/session/tetris/state");
 
   use_board_with_fingers("m5stack-paper");
@@ -5156,7 +5249,7 @@ void test_an_app_asks_what_is_mounted_and_how_much_room_is_left(void) {
                             "  .. tostring(err2 and err2.code))\n"));
 
   TEST_ASSERT_TRUE(run_captured("run mtab", g_out, sizeof(g_out)));
-  // **Nou i no vuit**: `/session` is the cache of the sessions on the disk, a mount of its own since 0.189.7 (docs/70).
+  // **Nine and not eight**: `/session` is the cache of the sessions on the disk, a mount of its own since 0.189.7 (docs/70).
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "mounts 9"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "/data littlefs true"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "/nvs nvs false"), g_out);
@@ -8912,7 +9005,7 @@ void test_a_session_goes_to_the_disk_and_comes_back(void) {
   TEST_ASSERT_EQUAL_UINT8(1, kernel::session::entries(rows, kSessionRows));
   TEST_ASSERT_TRUE_MESSAGE(rows[0].on_disk, "the block and its file are the same session");
 
-  // **I el relleu de l'allocator també l'escriu**: a block the memory takes is a cache the board keeps on the card, which is
+  // **And the allocator's relief is written too**: a block the memory takes is a cache the board keeps on the card, which is
   // what makes the relief a moment of the memory and not a page that starts cold.
   memcpy(block, "taken by the memory", 19);
   kernel::session::release_all();
@@ -9966,7 +10059,7 @@ void test_the_cross_of_a_text_box_empties_it_and_tells_the_app_first(void) {
   const kernel::ui::Canvas& view = kernel::ui::canvas();
   // **The square of the cross, with the system's arithmetic** (0.189.120): `clear_square_of` (ui.cpp) gives a side of the
   // face's line height —seven rows at scale two, so fourteen— and puts it at `width - pad - side` with `pad = thickness + 6 =
-  // 8`, o sigui a 378..392 d'aquest quadre de 400. El cas tocava a 400 − 24 = 376, dos píxels a l'esquerra del quadrat: era un
+  // 8`, that is 378..392 of this box of 400. The case touched at 400 − 24 = 376, two pixels to the left of the square: it was a
   // touch went to the text and not to the cross, so the box did not empty and the band rose as with any touch. The middle of the square
   // is 378 + 7 = 385.
   const uint16_t at_x = static_cast<uint16_t>(view.x + 20 + 385);
@@ -11287,7 +11380,7 @@ void test_a_swipe_on_a_box_that_takes_keys_does_not_bring_the_band(void) {
 
 // **THE CARD OF THE PATH IS THE SIZE docs/93 SAYS, AND `Open` IS NOT THERE** (1.1.67, the owner: *«the modals of "New" and the one of "Save"
 // as" són petits, horribles i mal dibuixats… Cap aplicació ha de tenir "Open", es fa sempre a través de "Files"»*): the card
-// asked for a path with its title at scale 2 —which docs/93 calls a stain— and two keys of fifty-six pixels, o sigui sis
+// asked for a path with its title at scale 2 —which docs/93 calls a stain— and two keys of fifty-six pixels, that is six
 // millimetres, below the minimum of seven. The case opens the card **through the real menu** —a finger on `File` and another on the
 // third row, which is `Save`— and looks at what the app says of its sizes in the log: the field and the keys of nine millimetres, the
 // title at scale 5 and the whole card inside the view. That the third row opens the path and not something else is what says
@@ -11841,7 +11934,7 @@ void test_a_page_goes_up_with_the_quality_its_ink_asks_for(void) {
   TEST_ASSERT_TRUE(add_app(storage, "quiet",
                            "{\"title\":\"Quiet\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
                            // **The first present pays the debt of the page** (0.179.53): the page an app is given is owed
-                           // whole and that pass is a `gc16` of the view; sense ell, the seven controls of this case would go
+                           // whole and that pass is a `gc16` of the view; without it, the seven controls of this case would go
                            // up in that wash and the test would be measuring the debt and not the ink of a page (docs/30, docs/50).
                            "ui.present()\n"
                            "local head = ui.label(300, 40)\n"
@@ -14720,10 +14813,10 @@ void test_the_glass_is_one_surface_however_often_it_is_asked(void) {
   kernel::boot(hal::platform());
 }
 
-// **Una vista i un cursor** (0.189.181, l'amo: *«En una vista no pot haver dos cursors... Al afegir un event a l'agenda veig
+// **One view and one cursor** (0.189.181, the owner: *«En una vista no pot haver dos cursors... Al afegir un event a l'agenda veig
 // that since there are 2 textbox controls, both have a cursor. that makes no sense. In fact, I don't understand why the TextBox has a cursor
 // while it has no focus! The cursor has to appear when the control has the focus»*): a box is born with no block and the block is
-// the focus's —`caret_start` when a box takes the focus—, o sigui que el segon camp d'un formulari no en pot tenir un.
+// the focus's —`caret_start` when a box takes the focus—, so the second field of a form cannot have one.
 void test_only_the_box_with_the_focus_has_a_caret(void) {
   TEST_ASSERT_TRUE(boot_once());
   use_board("m5stack-paper");
@@ -15597,7 +15690,7 @@ void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
                            "m.credit = false\n"
                            "m.lat, m.lon, m.zoom = 41.3874, 2.17005, 15\n"
                            "-- **Un tros de veritat a la targeta, escrit per la pàgina com el que baixa** (docs/46, docs/70): el del mig de la\n"
-                           "-- vista i cap més, amb la capçalera del format de la casa i els píxels a zero (tinta).\n"
+                           "-- a view and nothing more, with the header of the system's format and the pixels at zero (ink).\n"
                            "local tx, ty = m:proj(41.3874, 2.17005, 15)\n"
                            "tx, ty = math.floor(tx), math.floor(ty)\n"
                            "local folder = fs.data(string.format('tiles/ink/15/%d', tx))\n"
@@ -15610,19 +15703,19 @@ void test_the_map_draws_the_tiles_it_has_and_says_which_ones_it_misses(void) {
                            "console.print(string.format('tiles %d of %d', m.have, m.needed))\n"
                            "console.print('missing ' .. #m:missing())\n"
                            "console.print('cache ' .. m:cache())\n"
-                           "-- **El món i el mapa són la mateixa cosa als dos sentits** (1.1.30): `proj` porta un lloc a trossos amb\n"
-                           "-- decimals i `unproj` el torna, i `metres` és el número de la barra (docs/30, docs/90).\n"
+                           "-- **The world and the map are the same thing both ways** (1.1.30): `proj` takes a place to pieces with\n"
+                           "-- decimals and `unproj` brings it back, and `metres` is the number of the bar (docs/30, docs/90).\n"
                            "local fx, fy = m:proj(41.3874, 2.17005, 15)\n"
                            "local back_lat, back_lon = m:unproj(fx, fy, 15)\n"
                            "console.print(string.format('world %.7f %.7f', back_lat, back_lon))\n"
                            "console.print(string.format('metres %.2f', m:metres(41.3874, 15)))\n"
-                           "-- **I el primer que falta és un veí del mig i no una cantonada** (docs/30): la llista va ordenada per la\n"
-                           "-- distància al mig del mapa, que és l'ordre en què s'han de baixar.\n"
+                           "-- **And the first one missing is a neighbour of the middle and not a corner** (docs/30): the list is ordered by the\n"
+                           "-- distance to the middle of the map, which is the order they have to be downloaded in.\n"
                            "local first = m:missing()[1]\n"
                            "console.print(string.format('first %d %d', first.x - tx, first.y - ty))\n"
-                           "-- **La tira de fora s'escalfa abans que el dit hi arribi** (1.1.30, docs/30, docs/70): el que `warm`\n"
-                           "-- llegeix és el tros de la vora més a prop del mig, i la vora és tot el que la vista no ensenya, o sigui\n"
-                           "-- que s'escriuen tots els de la vora i el que es mira és que llegeixi un i digui que sí.\n"
+                           "-- **The outer strip is warmed before the finger gets there** (1.1.30, docs/30, docs/70): what `warm`\n"
+                           "-- reads is the piece of the edge nearest the middle, and the edge is all that the view does not show, so\n"
+                           "-- all of the edge is written and what is looked at is that it reads one and says yes.\n"
                            "local function tile_of(px, py)\n"
                            "  local _, la, lo = m:hit(px, py)\n"
                            "  local fx, fy = m:proj(la, lo, 15)\n"
@@ -15914,7 +16007,7 @@ void test_the_tile_of_the_edge_is_drawn_from_its_own_column(void) {
                            "m.lat, m.lon = 41.3874, 2.17005\n"
                            "local step = 360.0 / 32768 / 256\n"
                            "local edge, left, top, down\n"
-                           "-- **Una vista amb el tros de l'esquerra fora i el de dalt també** (1.1.42): it is the two edges of the file that a cut\n"
+                           "-- **A view with the left piece out and the top one too** (1.1.42): it is the two edges of the file that a cut\n"
                            "-- against the canvas and against what the control owes has to walk, and a view in the middle of four tiles has neither.\n"
                            "for _ = 1, 400 do\n"
                            "  local cx, cy = m:proj(m.lat, m.lon, 15)\n"
@@ -15926,7 +16019,7 @@ void test_the_tile_of_the_edge_is_drawn_from_its_own_column(void) {
                            "  m.lat = m.lat + 0.00002\n"
                            "end\n"
                            "local fx, fy = math.floor(left), math.floor(top)\n"
-                           "-- **La columna 200 és paper i les sis últimes files són un altre to**: the hole says which column of the file arrived and\n"
+                           "-- **Column 200 is paper and the last six rows are another tone**: the hole says which column of the file arrived and\n"
                            "-- the band says which row of it did (docs/30, docs/70).\n"
                            "local rows = {}\n"
                            "for i = 0, 255 do\n"
@@ -16030,7 +16123,7 @@ void test_the_tiles_of_a_map_are_joined_and_do_not_overlap(void) {
                            "  if edge % 2 ~= 0 then break end\n"
                            "  m.lon = m.lon + step\n"
                            "end\n"
-                           "-- **Un tros de tinta i el següent de paper**, escrits com els baixa la pàgina (docs/46, docs/70).\n"
+                           "-- **A piece of ink and the next of paper**, written as the page downloads them (docs/46, docs/70).\n"
                            "local fx, fy = math.floor(left), math.floor(top)\n"
                            "local down = math.floor((fy - top) * 256 + 0.5)\n"
                            "local one = fs.data(string.format('tiles/ink/15/%d', fx))\n"
@@ -16926,7 +17019,7 @@ void test_a_slider_takes_the_keys_only_after_the_centre(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "click slider true"), g_out);
 
   // **Inside, the two keys are the number**, and the top one is the one that raises it (0.182.1, the owner: *«up right»*): the dial of
-  // l'emulador té la tecla 1 a dalt i la 2 a baix, i el cas premia la de baix esperant sis i set, o sigui el mapa d'abans de la
+  // of the emulator has key 1 on top and 2 below, and the case pressed the bottom one expecting six and seven, that is the map of before
   // 0.182.1 —the value went down to four and to three, which is what the down key does— (docs/30, docs/90, docs/85).
   capture_begin();
   for (int i = 0; i < 2; ++i) {
@@ -19893,7 +19986,7 @@ void test_a_finger_says_it_starts_the_quiet_again(void) {
 // scaling => 240mhz. In any case: while the finger touches the screen you must also disable the LightSleep temporarily to avoid
 // having problems with the readings until the finger lifts»*). The fact is one —the glass has a contact— and the answers are two: the
 // board takes no nap while the finger is there (a light sleep stops the chip, the touch line and the frame, and a reading lost at
-// sobre d'un dit és un toc que no arriba o que arriba dos cops) i la velocitat no baixa. **I amb l'escala apagada el dit no mou la
+// on top of a finger is a tap that does not arrive or that arrives twice) and the speed does not fall. **And with the scaling off the finger does not move the
 // board**: the speed the person chose rules (docs/30, docs/50, docs/85).
 void test_a_finger_on_the_glass_keeps_the_nap_away(void) {
   TEST_ASSERT_TRUE(boot_once());
@@ -20483,7 +20576,7 @@ void test_the_idle_sleep_to_the_key_ends_the_run(void) {
 
 // **And the wake for an alarm with the empty queue also goes down to the key** (0.190.14). `g_for_an_alarm` is true for the **whole** run
 // of a wake for an alarm, so when that alarm was used up and the queue was left empty the code fell into the alarm's way with
-// `deadline` zero: deia «-1767225 s to the next alarm», `power::sleep` el refusava (una son fonda sense hora no existeix) i el comptador
+// `deadline` zero: it said «-1767225 s to the next alarm», `power::sleep` refused it (a deep sleep with no hour does not exist) and the counter
 // started again, so **a board that had woken up for an alarm never fell asleep again** until it rebooted
 // (docs/50, docs/60).
 void test_a_wake_for_an_alarm_with_an_empty_queue_still_sleeps_to_the_key(void) {
@@ -20515,7 +20608,7 @@ void test_a_wake_for_an_alarm_with_an_empty_queue_still_sleeps_to_the_key(void) 
   pump_captured(20, g_out, sizeof(g_out), "sleep deep 60000");
   TEST_ASSERT_FALSE(kernel::shell::app_running());
 
-  // **La tornada pel xip**: the chip brought it back on its own, so this whole run says it came back for an alarm.
+  // **The return by the chip**: the chip brought it back on its own, so this whole run says it came back for an alarm.
   kernel::boot(hal::platform());
   kernel::power::set_idle_sleep_allowed(true);
   TEST_ASSERT_TRUE_MESSAGE(kernel::power::came_back_for_an_alarm(), "this boot is not a return for an alarm");
@@ -22252,7 +22345,7 @@ void test_a_window_of_an_alarm_does_not_close_the_book(void) {
   // a book and not at the door it wants to test (docs/80, docs/85).
   kernel::session::forget("reader", "status");
 
-  // **El llibre obert com l'obre una porta**, que és el camí que dona el camí a l'app (docs/46, B10).
+  // **The book opened as a door opens it**, and that is the way that gives the app its way (docs/46, B10).
   pump_captured(300, g_out, sizeof(g_out), "open /littlefs/epub/la-vaca-cega.epub");
   TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
   TEST_ASSERT_EQUAL_STRING_MESSAGE("reader", kernel::shell::app_id(), g_out);
@@ -24634,7 +24727,7 @@ void test_the_clock_keeps_its_run_across_a_restart(void) {
   kernel::boot(hal::platform());
 }
 
-// **El panell d'ajustos del sistema, amb el dit i amb el dial** (0.189.106, l'amo: *«Lua app de Settings de sistema …
+// **The settings panel of the system, with the finger and with the dial** (0.189.106, the owner: *«Lua app de Settings de sistema …
 // We will make a classic settings panel, with tabs grouping controls by theme, buttons, textbox, togglebox,
 // desplegables…»*). The case drives the app of the repository and not a stand-in: a finger on the second row of the strip
 // chooses a tab of that row, the arrow of a `ui.selector` puts a `ui.picker` up, the dial picks a value of it, the button
@@ -24725,7 +24818,7 @@ void test_the_panel_of_settings_writes_through_the_doors_of_the_system(void) {
   // the hours are four columns of six rows: 14 is the third column of the fourth row of the card
   press_finger(panel, 295, static_cast<uint16_t>(bar + 465));
   // **The «Set» button is the right half of the third row** (0.190.144): the hour and the minute share the first row of the
-  // tab, the day and the month the second, i l'any i el botó la tercera —les cinc files que el cas comptava són les d'abans de
+  // tab, the day and the month the second, and the year and the button the third —the five rows the case counted are those of before
   // the pairs—, so the finger falls on the right half (docs/30, docs/45).
   press_finger(panel, static_cast<uint16_t>(kArrow), static_cast<uint16_t>(bar + kRowOne + 2 * kRowStep + 28));
   // **the button asks for its work at the next turn** (docs/45): the page hands the write to the loop with its three
@@ -25762,7 +25855,7 @@ void test_the_specimen_gives_the_passages_their_room_and_the_way_back_below(void
   storage->remove("/apps/fonts");
 }
 
-// **La barra de l'arrencada és una línia sota el «loading...» i no hi ha res més** (0.189.40 i 0.189.41, l'amo: *«Fes la
+// **The boot bar is one line under the «loading...» and there is nothing else** (0.189.40 and 0.189.41, the owner: *«Fes la
 // bar thinner, put it lower, under the "loading" and below»* and *«the text is horrible. Take it out. With the bar it will be
 // enough»*): what the case measures are the numbers of the glass that `run fonts shelf` says —the box of the bar, in **rows of the
 // glass**—: it is **nine rows** and not a slab of the type body; it is at row **636**, which is under the «loading...» of
@@ -26629,7 +26722,7 @@ void test_an_app_that_dies_says_why_on_the_glass(void) {
   kernel::boot(hal::platform());
 }
 
-// **La finestra d'una pàgina que espera** (0.190.3, l'amo: *«es veu l'error al log i després l'emulator es penja "program" is not
+// **The window of a page that waits** (0.190.3, the owner: *«es veu l'error al log i després l'emulator es penja "program" is not
 // responding»*): the turn of the kernel is what looks at the window of a run —its events, the finger on its glass, the frames of
 // a paint— and the page of an app that has died **stops that turn** for as long as it waits, so the window stopped answering the
 // window manager and the mouse never reached the glass of a page whose only way out is that mouse. The page looks at its host once

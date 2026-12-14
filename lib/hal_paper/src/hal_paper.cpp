@@ -363,11 +363,11 @@ class PaperPower : public Esp32Power {
     // **The two doors of always**: the key of the dial, always, and the chip's timer when there is a time.
     esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(kPowerKeyPin), 0);
     if (has_an_hour) esp32_arm_timer_wake(at_epoch_ms);
-    // **I la tercera, el dit** (0.190.16): the GT911 pulls its line **low** when a scan has a frame and lets it go between frames —the
+    // **And the third one, the finger** (0.190.16): the GT911 pulls its line **low** when a scan has a frame and lets it go between frames —the
     // board pulls it up—, so the condition is «GPIO36 low». `ext1` of an ESP32 only knows «all low» or «any high»; with a
     // single pin, «all low» **is** «this one low», which is exactly what the chip of the touch does (docs/50, docs/95).
     //
-    // **I no s'arma fins que la línia s'ha deixat anar** (M5Unified #91, 19/11): the GT911 holds INT low while it has a frame
+    // **And it is not armed until the line has been let go** (M5Unified #91, 19/11): the GT911 holds INT low while it has a frame
     // nobody has taken —and it pulses it again while the host does not read—, and it also holds it low in standby; a sleep armed
     // on «GPIO36 low» with the line already low is a board that wakes at once, and again on every attempt. The maker's fix is to
     // take what the controller has, so the line is high, and only then arm the door. A line that does not go high in a second is

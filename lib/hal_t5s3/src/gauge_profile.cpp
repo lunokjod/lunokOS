@@ -234,7 +234,7 @@ bool T5Gauge::write_the_maker_profile() {
     logf(pal::kLogInfo, "GAUGE", "the gauge's lock did not open: its profile is not read and nothing is written");
     return false;
   }
-  // **La prova d'identitat que sí que funciona: la memòria de dades del propi xip** (0.192.18). El número de dispositiu d'aquest gauge no
+  // **The identity test that does work: the chip's own data memory** (0.192.18). The device number of this gauge never
   // ever arrives —three tries, fifteen milliseconds and the latch open, and always `0x0000`—, but the *data memory* does: the **design
   // capacity** is asked for (`0x929F`) and, if it is a number of mAh of a cell (from 100 to 20 000), this chip is a real counter and its profile can
   // be written. A read that does not arrive or a zero is a chip that is not what we believe, and then it is not touched (docs/50, docs/95).

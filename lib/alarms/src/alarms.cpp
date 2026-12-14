@@ -150,8 +150,8 @@ bool cancel(const char* app, uint32_t id) {
 }
 
 // **The alarms of an app that leaves** (0.189.157, the owner: *«and what happens to the alarms that the app has left in the system if
-// desinstala?»*): a deleted app's alarms are no longer anybody's —the queue is ordered and only the nearest is armed, o sigui
-// that an alarm of an app that is no longer there **woke the board** for nothing and the system threw it away with a line in the
+// desinstala?»*): a deleted app's alarms are no longer anybody's —the queue is ordered and only the nearest is armed, so
+// an alarm of an app that is no longer there **woke the board** for nothing and the system threw it away with a line in the
 // log—. What has to take them out is whoever erases the app (`apps::remove`) and not the run, because an alarm that stays
 // is an alarm that will still make the clock chip sound (docs/30, docs/40, docs/60).
 uint32_t remove_of(const char* app) {

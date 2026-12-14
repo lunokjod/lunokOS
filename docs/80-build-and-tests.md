@@ -189,6 +189,19 @@ crashes with `attempt to index a nil value`" into a build line that says which a
 reason the `permissions` rule can be enforced without going through fifty-four apps by hand (`--write`
 writes them all when needed, docs/40).
 
+**And the build configuration the code assumes** (1.1.84): `pre:tools/check_sdkconfig.py` is in all the
+environments and holds two things that are lost without a word. **The shared files are settings**: a line of
+`sdkconfig.defaults` that is neither blank, nor a comment, nor `CONFIG_…` is dropped by the generator with one
+warning that goes by in a configure of two hundred lines —what left one, on 14/12, was a sentence broken in two
+with a line beginning with a backtick— so the build refuses it and says the file, the line and the text. **And
+the API of FatFs is UTF-8**: `CONFIG_FATFS_API_ENCODING_UTF_8` is a `choice`, and a `sdkconfig.<env>` that already
+exists wins over `sdkconfig.defaults`, so an environment whose file was generated before the line keeps
+`ANSI_OEM` for ever and the card saves `cançó` as `canÃ§Ã³` while the app still shows it right, because
+`hal::to_latin` undoes the conversion on the way back (docs/70). The build brings that one line of the
+`sdkconfig.<env>` of the environment being built to UTF-8 and says so; and on its own,
+`python3 tools/check_sdkconfig.py` repairs the files of every environment of the tree, and
+`--check` only says what is wrong.
+
 Six things this configuration enforces:
 
 1. **C++11 everywhere.** The eight board environments compile with `-std=gnu++11` —each one says so again in

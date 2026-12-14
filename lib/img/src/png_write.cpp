@@ -2,8 +2,8 @@
 // ho faci el sistema (li passes el canvas i ell guarda)»*).
 //
 // **Why it is not compressed**: a board has a deflate in `lib/inflate` to *read* a PNG and nothing to write one, and a compressor is
-// a whole other thing than a decompressor. The zlib stream of a PNG may be **stored** —blocks of raw bytes with their length—, o sigui
-// that the file is bigger and it is exactly as valid: any program opens it, and what it costs is the bus thread and not the CPU
+// a whole other thing than a decompressor. The zlib stream of a PNG may be **stored** —blocks of raw bytes with their length—, so
+// the file is bigger and it is exactly as valid: any program opens it, and what it costs is the bus thread and not the CPU
 // (docs/30, docs/75).
 //
 // **The filter of every row is zero**: a filter that predicts with the row above would need the row above, and the picture arrives here
@@ -148,7 +148,7 @@ bool png_write_rows(uint16_t width, uint16_t height, RowSource& source, PngSink&
     if (!sink.write(head, sizeof(head))) return false;
     // **The name of the piece is already inside the CRC** (PNG spec §5.3): it went in when `crc` was started, so here it does not go again —an
     // "IDAT" counted twice is a file no reader opens, and what the reader says is `bad header checksum` (seen with Pillow).
-    const uint8_t zhead[2] = {0x78, 0x01};  // deflate, finestra de 32K, sense diccionari: (0x7801 % 31) == 0
+    const uint8_t zhead[2] = {0x78, 0x01};  // deflate, a 32K window and no dictionary: (0x7801 % 31) == 0
     if (!sink.write(zhead, sizeof(zhead))) return false;
     crc = crc_step(crc, zhead, sizeof(zhead));
   }

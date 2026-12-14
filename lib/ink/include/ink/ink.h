@@ -235,7 +235,7 @@ struct Model {
 
 // ------------------------------------------------------------------ the file
 
-// **El model tal com viu al volum** (docs/70): a header of eight bytes and sixteen per example, o sigui quatre kilobytes per a
+// **The model as it lives on the volume** (docs/70): a header of eight bytes and sixteen per example, that is four kilobytes for
 // dues-centes cinquanta-sis mostres. The magic says it is a model of this system, the side and the levels say which grid it
 // was drawn on —a model of another grid is refused and not read as rubbish— and the count says how much to read.
 //
@@ -248,7 +248,7 @@ struct Model {
 // **`INK2` and not `INK1`** (0.195.0): a file of sixteen bytes per example read as nineteen is rubbish with a shape, so the
 // name changes and the old models are refused with the same message as always —«is not a model of this grid»— instead of being used
 // with numbers that are not there (docs/70).
-// **I `INK3` des de la 1.1.47**: the way of the strokes is twelve more bytes per example, and a file of nineteen read as thirty-one
+// **And `INK3` since 1.1.47**: the way of the strokes is twelve more bytes per example, and a file of nineteen read as thirty-one
 // is the same kind of rubbish, so the mark changes again. **But this time the old one is read**: the nineteen bytes of
 // an `INK2` are the first nineteen of an `INK3`, so what a person had learned with the earlier version stays and what
 // is added afterwards already carries the direction —the old samples do not have it and do not count in this part of the distance, which is what

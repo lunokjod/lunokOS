@@ -339,7 +339,7 @@ void build_the_frame() {
   }
 }
 
-// **Un frame construït, pel bus**: one copy of 240 bytes a row from the PSRAM to the DMA's memory, and the choreography of the signals
+// **A frame built, over the bus**: one copy of 240 bytes a row from the PSRAM to the DMA's memory, and the choreography of the signals
 // that a real paint does. It is the same path for the drawing and for the cleaning (docs/50).
 bool send_the_frame(const uint8_t* frame, bool staged, uint8_t* row) {
   row_control(true);

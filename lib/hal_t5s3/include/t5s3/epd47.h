@@ -1,4 +1,4 @@
-// **El vidre d'aquesta placa, conduit per epdiy** (0.190.59, i és la decisió de l'amo: *«integra la llibreria i abandona el driver
+// **The glass of this board, driven by epdiy** (0.190.59, and it is the owner's decision: *«integra la llibreria i abandona el driver
 // propi»*). This file used to declare a driver written from scratch in this project. It is now a thin adapter: the panel is an
 // ED047TC1 of 4.7 inches, 960 × 540 and sixteen levels, with no controller between the chip and the glass, and the library that
 // the board's own repository ships (`lib/epdiy`, version 2.0.0, LGPL-3) is the one that clocks it — rows, phases, waveform,

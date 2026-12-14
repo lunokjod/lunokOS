@@ -191,19 +191,21 @@ CONFIG_HEAP_POISONING_DISABLED=
 CONFIG_COMPILER_STACK_CHECK_MODE_STRONG=y
 CONFIG_COMPILER_STACK_CHECK=y
 
-# **Els noms llargs de la targeta, que la IDF porta apagats** (0.190.96, el `errno 22` en desar una sessió): amb el FAT en 8.3 un nom de
-# nou caràcters com `home_eink` és un nom invàlid i `fopen` torna `FR_INVALID_NAME` → `EINVAL`, o sigui que la targeta es munta però les
-# sessions de les apps no s'hi poden escriure. El nucli d'Arduino el porta amb `CONFIG_FATFS_LFN_STACK=y
-# **L'API del disc en UTF-8** (1.1.71): les pàgines d'aquest sistema són Latin-1 i el disc de l'IDF parla UTF-8, o sigui que
-# el backend del SD converteix el nom en els dos sentits i els accents de la targeta es veuen (docs/70).
-CONFIG_FATFS_API_ENCODING_UTF_8=y
-`; aquí el posem amb la pila de la
-# FAT, que és on el porta ell, i les rutes de `/apps`, `/session` i `/data` deixen de tenir un sostre de vuit caràcters per tros (docs/50,
-# docs/70).
-# **`FATFS_LONG_FILENAMES` no és un booleà**: a la Kconfig és el nom de l'*elecció* —els tres membres són `LFN_NONE`,
-# `LFN_HEAP` i `LFN_STACK`—, o sigui que no existeix cap línia `CONFIG_FATFS_LONG_FILENAMES=y` enlloc: la línia de sota
-# **és** el seu «sí», amb la memòria del nom a la pila i no al heap (docs/70).
+# **The long names of the card, which the IDF ships off** (0.190.96, the `errno 22` of saving a session): with FAT in 8.3 a name of
+# nine characters such as `home_eink` is an invalid name and `fopen` answers `FR_INVALID_NAME` → `EINVAL`, so the card mounts and the
+# sessions of the apps cannot be written to it. The Arduino core brings it with `CONFIG_FATFS_LFN_STACK=y`; here it is the same,
+# with the stack, which is where that core has it, and the paths of `/apps`, `/session` and `/data` stop having a ceiling of eight
+# characters per piece (docs/50, docs/70).
+# **`FATFS_LONG_FILENAMES` is not a boolean**: in the Kconfig it is the name of the *choice* —its three members are `LFN_NONE`,
+# `LFN_HEAP` and `LFN_STACK`—, so there is no line `CONFIG_FATFS_LONG_FILENAMES=y` anywhere: the line below **is** its «yes», with
+# the memory of the name on the stack and not on the heap (docs/70).
 CONFIG_FATFS_LFN_STACK=y
+
+# **The API of the disk in UTF-8** (1.1.71): the pages of this system are Latin-1 and the disk of the IDF speaks UTF-8, so the
+# backend of the SD converts every name both ways and the accents of the card are read right (docs/70). **A `sdkconfig.<env>` that
+# already exists wins over this file**, so one generated before this line keeps ANSI/OEM and doubles the accents: the build says it
+# and fixes it (`tools/check_sdkconfig.py`, docs/80).
+CONFIG_FATFS_API_ENCODING_UTF_8=y
 CONFIG_FREERTOS_IDLE_TIME_BEFORE_SLEEP=2
 
 # **El gestor del port sèrie, a la IRAM** (0.200.65): `uart_driver_install` amb `ESP_INTR_FLAG_IRAM` només el posa a la IRAM si

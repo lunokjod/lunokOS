@@ -74,7 +74,7 @@ struct Options {
   bool charge_done = false;
   // **The strip of a demonstration** (0.189.57, `--signs`): the five icons of the bar lit at once. The ones of the signal cannot all be
   // lit for real in a single run —the provisioning wants the Bluetooth, the NTP wants the network and the timer is a queue
-  // d'alarmes—, i mirar-se la franja sencera és el que es vol fer quan s'hi toca (docs/50, docs/85).
+  // of alarms—, and looking at the whole strip is what a person wants to do when he touches it (docs/50, docs/85).
   bool signs = false;
   // **How the pixels are sent to the screen** (0.189.66, `--flush rows|burst|2bit`): the three ways of the board, modelled with
   // their three prices, so a person can see what a burst buys before the driver of the Paper has been measured. It is the

@@ -175,7 +175,7 @@ bool Epd47::read_row(uint16_t y, uint8_t* packed, uint16_t stride) const {
       packed[x >> 1] = static_cast<uint8_t>(packed[x >> 1] | level);
     }
   }
-  // **La mitja parella d'una amplada senar és paper**: the absent pixel behind the last column is not somebody else's nibble.
+  // **The half pair of an odd width is paper**: the absent pixel behind the last column is not somebody else's nibble.
   if ((page_w & 1u) != 0) packed[line - 1] = static_cast<uint8_t>(packed[line - 1] | 0x0F);
 
   return true;

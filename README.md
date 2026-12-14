@@ -191,6 +191,7 @@ the rest of the project there is none. It is checked with a `grep`.
 | [90 · Roadmap](docs/90-roadmap.md) | What remains, milestone by milestone, with the criterion to close it |
 | [92 · The UI of the old project](docs/92-ui-of-the-old-project.md) | Review of `OLD/PaperOS`: the widgets, the e-ink rules and what is worth porting |
 | [93 · Interface design](docs/93-interface-design.md) | The size and contrast rule: millimetres, minimum sizes, ink on paper, the back door of every page, and how a size is checked |
+| [94 · The UI controls](docs/94-ui-controls.md) | The map of the controls: what exists, what each one is for, what it does with a finger and with the dial, the sizes and the traps |
 | [95 · Measurements on the board](docs/95-board-measurements.md) | The field sheet: what has to be measured in hardware, with which command and where each number goes |
 
 ## Laws that are not broken

@@ -344,7 +344,7 @@ bool parse(const char* id, const char* text, size_t len, Entry& out, bool on_dis
   // **And the hardware it asks for** (1.0.5): `needs` is the list of capabilities —`led`, `touch`, `battery`, `imu`, `env`, `net_wifi`,
   // `lora`, `gps`— and, for the services that are not a capability of the table, `bluetooth` and `a2dp`. **A list that could not be read
   // whole is not an empty list**: an app that lacks half of what it needs starts and crashes on a nil, which is the
-  // mateix motiu pel qual `boards` i `permissions` es refusen sencers (docs/40, docs/75).
+  // same reason why `boards` and `permissions` are refused whole (docs/40, docs/75).
   out.needs[0][0] = '\0';
   out.needs_count = 0;
   const lunok::json::Strings needs_read =

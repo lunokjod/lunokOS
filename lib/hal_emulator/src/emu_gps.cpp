@@ -29,7 +29,7 @@ const uint8_t kMinute = 30;
 
 // A sky of ten satellites with spread elevations and azimuths, which is what a receiver sees when it has an open sky. The SNR rises when the
 // satellite is up and falls when it is near the horizon, which is what makes the list make sense and not be an invented number
-// per fila (docs/50, docs/85).
+// a row (docs/50, docs/85).
 struct SkyEntry {
   uint8_t id;
   uint8_t elevation;
@@ -107,7 +107,7 @@ void FakeGps::walk_to(uint32_t ms) {
   const int32_t lon_e7 = kStartLonE7 + static_cast<int32_t>(static_cast<int64_t>(done_cm) * 10000000 / 8360000);
   fix_.lat_e7 = lat_e7;
   fix_.lon_e7 = lon_e7;
-  // L'altitud de la plaça, que és el que dona un mapa: 12 m sobre el nivell del mar, i el geoide d'aquesta zona, 51 m.
+  // The height of the square, which is what a map gives: 12 m above the sea level, and the geoid of this zone, 51 m.
   fix_.altitude_cm = 1200;
   fix_.geoid_cm = 5100;
   fix_.speed_cm_s = kStepCmPerSecond;

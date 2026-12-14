@@ -169,7 +169,7 @@ Status read_status(bool clock_due, bool battery_due) {
     }
     // **The hour of the band is the person's** (0.189.130): the epoch is UTC and the hour a person reads is the epoch plus the
     // offset of the board —`cfg::offset_minutes()`, the map's hour and the hour of summer—, which is the same number
-    // `time.date()` gives an app. The strip was showing UTC while every page showed the local hour, o sigui dues hores al mateix
+    // `time.date()` gives an app. The strip was showing UTC while every page showed the local hour, that is two hours on the same
     // glass with a zone that was not zero (the owner: *«every access to the hour has to be the same everywhere»*) (docs/30, docs/60).
     const int64_t shift_ms = static_cast<int64_t>(cfg::offset_minutes()) * 60000;
     const int64_t local_ms = epoch_ms + shift_ms;

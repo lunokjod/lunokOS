@@ -253,7 +253,7 @@ int64_t mono_ms() {
   return std::chrono::duration_cast<std::chrono::milliseconds>(now).count();
 }
 
-// **L'hora del món d'aquest PC**, which is what a time server on the other side of the radio would say: `system_clock` and not
+// **The wall clock of this PC**, which is what a time server on the other side of the radio would say: `system_clock` and not
 // `steady_clock`, because the second one is the counter that never jumps (docs/85).
 int64_t wall_ms() {
   const auto now = std::chrono::system_clock::now().time_since_epoch();
@@ -312,7 +312,7 @@ class HostClock : public IClock {
   }
   // **The monotonic of this IDF does not count a nap** (0.190.77): on the board `esp_timer_get_time()` advances only by what entering
   // and leaving the sleep costs, and the `esp_timer_private_advance` that the IDF is supposed to do is not what this build of the core
-  // does — the owner's board made 4 002 naps and its quiet counter had not reached half a minute (docs/50, docs/95). El model d'aquest
+  // does — the owner's board made 4 002 naps and its quiet counter had not reached half a minute (docs/50, docs/95). The model of this
   // bench can say it, and then the counter of the quietness can only be honest if it looks **also** at the hour (docs/85).
   int64_t monotonic_ms() override { return elapsed_ms() - nap_skew_ms_; }
 
@@ -878,7 +878,7 @@ class FakePower : public IPower {
   // page that reads `power.caps().wake` does not promise an alarm on a board that will not wake (docs/50, docs/85).
   const char* wakes() override { return emu::model().sleeps ? emu::model().wakes : "none"; }
 
-  // **I la son fonda d'aquesta placa és el corrent que se'n va** (0.189.182): the emulator of a board with a clock chip jumps the
+  // **And the deep sleep of this board is the supply going away** (0.189.182): the emulator of a board with a clock chip jumps the
   // hour to the alarm and the board comes back on the chip, which is a full power off and not a timer of the chip —so the idle
   // policy is allowed to take this board down to its next alarm, and a run can show the board sleeping and coming back for it—
   // (docs/50, docs/85). The ATOMs keep no hour and keep their own timer, which is not a power off (docs/50).
@@ -1190,7 +1190,7 @@ class HostNet : public INet {
     return true;
   }
 
-  // **El servidor de mentida diu l'hora de debò d'aquest PC** (0.189.142): it answered the fixed epoch `1700000000` —the fourteenth
+  // **The fake server says the real hour of this PC** (0.189.142): it answered the fixed epoch `1700000000` —the fourteenth
   // of November of 2023, the anchor of the paper project— and the owner pressed Sync in the page of the time zone and read
   // *«tz: synced 2023-11-14 22:13»* while his hour was the sixteenth of November of 2026. An emulator that answers a date nobody
   // has is worse than one that refuses: the app is right and the page looks broken (docs/85). **`--now` still pins it**, and it

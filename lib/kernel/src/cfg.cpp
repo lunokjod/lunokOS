@@ -1171,7 +1171,7 @@ void boot(hal::IPlatform& platform) {
              (g_tz_minutes < 0 ? -g_tz_minutes : g_tz_minutes) % 60, g_dst ? kOn : kOff,
              (g_week_start == 7) ? kSunday : kMonday);
   // **And the speed of the CPU, which was said by halves** (0.190.86): the line said which steps are allowed and nothing about
-  // the two things that decide what the board actually does —whether the scaling is on, and which step a person chose—, o sigui
+  // the two things that decide what the board actually does —whether the scaling is on, and which step a person chose—, so
   // that a board with the scale off and the CPU going up to 240 was exactly the case that could not be seen from this line (and the
   // `cpu allows` came out without the space, which is the sign that the line was already short) (docs/50, docs/60).
   log_printf(pal::kLogInfo, "CFG",
@@ -1233,8 +1233,8 @@ void boot(hal::IPlatform& platform) {
 // big and contiguous in this house is the panel's table.
 void start_the_radio() {
   // **A board without glass does not offer itself as a keyboard or as a mouse** (0.200.12, the owner: *«on the boards without a screen do not emit keyboard or
-  // mouse per defecte»*): the keyboard of this system is a band of keys on the glass and the mouse is the finger that drags on it, o sigui
-  // that a board without a page has nothing to write and nothing to point at and offering itself as a keyboard would be offering something it cannot do. **What
+  // mouse per defecte»*): the keyboard of this system is a band of keys on the glass and the mouse is the finger that drags on it, so
+  // a board without a page has nothing to write and nothing to point at and offering itself as a keyboard would be offering something it cannot do. **What
   // is not done is switching it on by itself**: `bt dev on` still switches it on if a person asks for it, and the setting `cfg bt on` still opens the
   // one this board can give —the battery, the console and the beacon— (docs/30, docs/50).
   bool offered = false;

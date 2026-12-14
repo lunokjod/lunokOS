@@ -1,4 +1,4 @@
-// **El servei web de l'emulador** (1.1.0): un servidor de debò en un socket del host, sense TLS, perquè un `curl` d'aquest PC
+// **The web service of the emulator** (1.1.0): a real server on a socket of the host, without TLS, so that a `curl` of this PC
 // can talk to the real camera that the app is. What it does not model is the encryption (docs/47, docs/85).
 #ifndef LUNOK_EMU_WEB_H
 #define LUNOK_EMU_WEB_H

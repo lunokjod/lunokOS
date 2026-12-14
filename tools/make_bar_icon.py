@@ -57,7 +57,7 @@ def main() -> int:
     ap.add_argument("--height", type=int, default=21, help="l'alçada de la tinta, en píxels")
     ap.add_argument("--name", default="U+23F0 ALARM CLOCK", help="el nom del glif, per a l'atribució")
     ap.add_argument("--font-name", default="Noto Color Emoji", help="la font, per a l'atribució")
-    ap.add_argument("--licence", default="La font és SIL OFL 1.1 i el codi Apache 2.0 (https://github.com/googlefonts/noto-emoji).",
+    ap.add_argument("--licence", default="The font is SIL OFL 1.1 and the code Apache 2.0 (https://github.com/googlefonts/noto-emoji).",
                     help="la llicència, per a l'atribució")
     ap.add_argument("--out", default="lib/kernel/src/bar_icons_art.h")
     args = ap.parse_args()

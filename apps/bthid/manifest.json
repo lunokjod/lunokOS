@@ -1,7 +1,7 @@
 {
   "title": "btHID Mouse",
   "author": "@lunokjod",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "entry": "bthid.lua",
   "boards": [
     "m5stack-paper",

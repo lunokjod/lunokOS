@@ -154,7 +154,7 @@ bool make_a_certificate(const char* name) {
     mbedtls_x509write_crt_set_md_alg(&crt, MBEDTLS_MD_SHA256);
     if (mbedtls_x509write_crt_set_validity(&crt, "20240101000000", "20340101000000") != 0) break;
     // **The serial number, and this was the broken certificate** (1.1.1, and the browser showed it): `mbedtls_x509write_crt_der`
-    // no obliga a posar-lo i, si no n'hi ha, escriu un `INTEGER` de longitud zero, que **no és DER vàlid**. Firefox, davant d'un
+    // does not force one and, when there is none, writes an `INTEGER` of length zero, which **is not valid DER**. Firefox, before a
     // certificate badly formed, gives `SEC_ERROR_BAD_DER` and **does not even offer the button to accept the risk**: it looks as if the browser does not
     // want to and what happens is that the certificate is badly written. Eight bytes of the entropy of the chip with the first bit at zero, which is
     // what makes the integer positive (RFC 5280 §4.1.2.2) (docs/47).
@@ -228,7 +228,7 @@ bool make_a_certificate(const char* name) {
 }
 
 // **Whether the certificate of the disk is the one this version writes** (docs/47). Two things have been learned the hard way and neither of them the
-// detecta el lector d'mbedTLS: sense **sèrie** el DER no és DER (`nssBadCert`, `SEC_ERROR_BAD_DER`, i el lector d'mbedTLS el
+// the mbedTLS reader detects it: without a **serial** the DER is not DER (`nssBadCert`, `SEC_ERROR_BAD_DER`, and the mbedTLS reader
 // lets it through all the same), and without the name **`.local`** in the list of names opening `https://lunokOS-XXXX.local/` is a mismatch of
 // name even if the key is its own. They are the two things that say which version the certificate is from, and if one is missing it is made
 // again by itself.
@@ -452,7 +452,7 @@ class Esp32Web : public IWebServer {
     everything.method = HTTP_GET;
     everything.handler = &the_answer;
     // **And the result of the registration is not ignored**: a `/*` that does not go in is a server that answers 404 to everything, and that has to
-    // sortir pel consola i no endevinar-se des del navegador (docs/47).
+    // come out on the console and not be guessed from the browser (docs/47).
     const esp_err_t got = httpd_register_uri_handler(g_server, &everything);
     if (got != ESP_OK) logf(pal::kLogWarn, "WEB", "the page route was not taken: %s", esp_err_to_name(got));
     everything.method = HTTP_POST;

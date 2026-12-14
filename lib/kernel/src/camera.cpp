@@ -15,7 +15,7 @@ namespace {
 // **The board is asked every time and the answer is not saved** (1.1.23): the HAL already has its driver in a `static`
 // —`esp32_camera_with` makes it once— and what this function saved was a second cache that said the same
 // for ever. In the emulator the model commands and the suite changes one per case: an answer saved when the board was
-// l'ATOM deixava la TimerCamera sense taula `camera` (mesurat, 9/12, i era el vermell de tres casos de docs/47).
+// an answer saved on the ATOM left the TimerCamera without a `camera` table (measured, 9/12, and it was the red of three cases of docs/47).
 hal::ICamera* the_camera() { return hal::platform().camera(); }
 
 bool g_open = false;

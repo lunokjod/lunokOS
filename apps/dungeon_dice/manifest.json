@@ -1,7 +1,7 @@
 {
   "title": "Dungeon dice",
   "author": "@lunokjod",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "entry": "dungeon_dice.lua",
   "boards": [
     "m5stack-paper",
@@ -10,6 +10,7 @@
   "permissions": [
     "app",
     "console",
+    "fs",
     "sys",
     "touch",
     "ui"
@@ -18,5 +19,5 @@
     "display"
   ],
   "icon": "res/icon.png",
-  "description": "A board-game die on a cube that turns under the finger: the die is a model of the system 3D view, and a swipe rolls it to a face."
+  "description": "A board-game die that turns under the finger: a d4, a d6, a d8 or a d12, each a model of the system 3D view, and a swipe rolls it to a face it draws."
 }
