@@ -1,0 +1,57 @@
+# card_kingdom · the endings · format 1
+#
+#   ending <id> <bar> <low|high>
+#       img  <the words of the picture, or of the placeholder>   (default: CARD: <ID>)
+#       text <why the king is dead>                     (four lines of the card's panel)
+#       need <condition>                               (optional: while it holds)
+#   end
+#
+# The king dies when <bar> reaches <low> (0) or <high> (100). The first ending in
+# this file whose bar, edge and condition hold is the one that is shown, and
+# there is one for every bar and every edge.
+
+ending church_low church low
+    img  CARD: THE EMPTY ALTAR
+    text The bishop left the court. The nobles took the crown.
+end
+
+ending church_high church high
+    img  CARD: THE THRONE OF GOD
+    text The church rules now. The king sings hymns in a cell.
+end
+
+ending people_low_heir people low
+    img  CARD: THE PRINCE
+    text Your own son rides at the head of the hungry.
+    need +heir
+end
+
+ending people_low people low
+    img  CARD: THE MOB
+    text The hungry are at the gates with torches.
+end
+
+ending people_high people high
+    img  CARD: THE STATUE
+    text They love the king so much they crown a statue.
+end
+
+ending army_low army low
+    img  CARD: THE OPEN GATES
+    text The soldiers opened the gates at night.
+end
+
+ending army_high army high
+    img  CARD: THE GENERAL
+    text The general has an army loyal to him alone.
+end
+
+ending treasury_low treasury low
+    img  CARD: THE COLD CASTLE
+    text No gold for the guards: the castle is cold.
+end
+
+ending treasury_high treasury high
+    img  CARD: THE GOLDEN VAULT
+    text The vaults are full and the poor are forgotten.
+end

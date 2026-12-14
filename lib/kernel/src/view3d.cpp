@@ -371,7 +371,7 @@ Mesh* load_mesh(int16_t slot, const char* path) {
       refused(*mesh, "a texture of the model is not there or is not an ICS1");
       return nullptr;
     }
-    texture_bytes += bytes - 8;  // the header is not kept: the size is in the struct
+    texture_bytes += bytes;  // the whole file: the head is read beside the pixels and not kept apart
   }
 
   const size_t vertex_bytes = static_cast<size_t>(vertices) * 3 * sizeof(double);
@@ -480,20 +480,21 @@ Mesh* load_mesh(int16_t slot, const char* path) {
     uint32_t bytes = 0;
     if (!texture_size(beside, w, h, bytes)) continue;
     size_t got = 0;
-    // The whole file is read and the header thrown away: what stays is the nibbles the sample reads.
-    if (!vfs::read_file(beside, scratch->text, sizeof(scratch->text) - 1, got) || got < bytes) {
+    // **The pixels of a texture are read straight into the block and not through the scratch** (1.1.88): the scratch is the
+    // model's text, eight kilobytes (docs/75), and a face of a card is one hundred and forty — a texture that went through it
+    // was refused for not being read, and nothing said that the file was too big for the room it was read in. The head of
+    // eight bytes comes in with them and the sample starts after it.
+    uint8_t* into = pixels + pixels_at;
+    if (!vfs::read_file(beside, reinterpret_cast<char*>(into), bytes, got) || got < bytes) {
       refused(*mesh, "a texture of the model was not read");
       pal::extra_memory().release(block);
       return nullptr;
     }
-    memcpy(pixels + pixels_at, scratch->text + 8, bytes - 8);
     tex[i].w = w;
     tex[i].h = h;
     tex[i].stride = static_cast<uint16_t>(w / 2);
-    tex[i].data = pixels + pixels_at;
-    pixels_at += bytes - 8;
-    // **The scratch is one and it is the model's while the model is being read**: the pixels of a texture are read into it after the
-    // two walks of the lines and never before, because a texture read over the text would leave the model half a file (docs/75).
+    tex[i].data = into + 8;
+    pixels_at += bytes;
   }
 
   mesh->radius = (radius > 0) ? radius : 1;

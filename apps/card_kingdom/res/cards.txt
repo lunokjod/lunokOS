@@ -1,0 +1,334 @@
+# card_kingdom · the cards · format 1
+#
+# One line is one thing: `keyword rest of the line`. A `#` starts a comment that
+# goes to the end of the line, and blank lines are ignored.
+#
+#   card <id> <kind> [<who>]
+#       img    <the name of the card: the title of its picture>  (default: CARD: <ID>)
+#       text   <the words of the card>                 (repeated: one paragraph each;
+#                                                    four lines of the card's panel: about 50 letters)
+#       need   <condition>                             (optional: when it may come out)
+#       effect <effects>                               (optional: as the card comes out)
+#       left   <option> | <effects> | <what happens>
+#       right  <option> | <effects> | <what happens>
+#   end
+#
+# <kind> is normal, character or event. <who> is the recurring character of a
+# character card: church, people, army or treasury.
+#
+# A <condition> is a list of tests joined by ` and `: army<30, church>70, +flag
+# (the flag is set) or -flag (it is not).
+#
+# <effects> is a list of things joined by `,`:
+#     church+10      a bar goes up (people-6 goes down)
+#     set:crusade    a flag is set (clear:crusade takes it away)
+#     if army<30 { church+10 } else { people-4 }   what depends on the board
+#
+# The bars are church, people, army and treasury. They start at 50 and run from
+# 0 to 100: a bar that reaches 0 or 100 ends the reign (res/endings.txt).
+
+# --- the church -------------------------------------------------------------
+
+card bishop_tithe character church
+    img   CARD: THE BISHOP
+    text  The bishop asks for a tenth of every harvest.
+    left  Pay the tithe | church+12, people-8 | The bishop blesses the crown.
+    right Refuse | church-12, people+6 | He calls you a miser in church.
+end
+
+card bishop_roof character church
+    img   CARD: THE CATHEDRAL
+    text  The bishop wants a new roof for his cathedral.
+    left  Give him gold | treasury-14, church+10, set:bishop_friend | The bells ring for a week.
+    right Let it rain | church-10, people+4 | The people laugh at him.
+end
+
+card bishop_crown normal
+    img   CARD: THE BISHOP
+    text  The bishop offers to crown you a second time.
+    need  +bishop_friend
+    left  Kneel and pray | church+8, army-4 | The crown shines brighter.
+    right Stay standing | church-8, army+4 | The knights approve.
+end
+
+card witch character church
+    img   CARD: THE WITCH
+    text  The bishop has found a witch in the town.
+    left  Burn her | church+10, people-10 | The square is empty that night.
+    right Spare her | church-10, people+6 | She leaves with a warning.
+end
+
+card monks normal
+    img   CARD: THE MONKS
+    text  The monks want land for a new abbey.
+    left  Give them land | church+10, people-6 | The abbey rises in the valley.
+    right Refuse | church-8, people+4 | The monks move on.
+end
+
+# --- the army ---------------------------------------------------------------
+
+card general_war character army
+    img   CARD: THE GENERAL
+    text  The general wants to march on the north.
+    left  March north | army+12, treasury-12, people-6, set:north_war | The drums roll north.
+    right Stay at home | army-12, people+4 | The soldiers grumble.
+end
+
+card north_loot normal
+    img   CARD: THE NORTH
+    text  The north is taken and its vaults are open.
+    need  +north_war
+    left  Bring it home | treasury+14, army-4 | The carts roll south.
+    right Let them keep it | army+10, treasury-8 | They cheer their general.
+end
+
+card general_pay character army
+    img   CARD: THE GENERAL
+    text  The soldiers have not been paid this month.
+    left  Pay them | treasury-12, army+10, clear:north_war | They sing your name in the yard.
+    right Let them wait | army-12, treasury+4 | The barracks go quiet.
+end
+
+card champion normal
+    img   CARD: THE CHAMPION
+    text  The army wants a champion to lead the drills.
+    left  Choose one | army+8, people+4 | The drills are sharp again.
+    right No champion | army-8, treasury+4 | The drills go slack.
+end
+
+card walls normal
+    img   CARD: THE WALLS
+    text  The old walls are cracking in the rain.
+    left  Repair the walls | treasury-12, army+8 | The stones are set again.
+    right Wait for summer | army-6, people-4 | The rain gets in.
+end
+
+# --- the people -------------------------------------------------------------
+
+card miller_tax character people
+    img   CARD: THE MILLER
+    text  The miller says the tax is too high.
+    left  Lower the tax | people+10, treasury-10 | The village cheers at the gate.
+    right Raise it | people-12, treasury+10 | The village falls silent.
+end
+
+card peasant_bread character people
+    img   CARD: THE HARVEST
+    text  The harvest was poor and the barns are low.
+    left  Open the barns | people+12, treasury-10 | There is bread for everyone.
+    right Save the grain | people-12, treasury+6 | The children cry at night.
+end
+
+card fair normal
+    img   CARD: THE FAIR
+    text  The town asks for a fair at the walls.
+    left  Hold the fair | treasury-6, people+10 | Music and drink till dawn.
+    right Shut the walls | people-8, army+4 | The town stays quiet.
+end
+
+card old_soldier normal
+    img   CARD: AN OLD SOLDIER
+    text  An old soldier begs at the castle gate.
+    left  Let him in | people+8, church+4 | He eats at your table.
+    right Send him away | army-4, people-6 | He curses the crown.
+end
+
+card heir normal
+    img   CARD: THE QUEEN
+    text  The queen is expecting an heir.
+    left  Celebrate | treasury-10, people+10, church+6, set:heir | The bells ring in every town.
+    right Say nothing | people-6, church-6 | The court whispers at night.
+end
+
+card heir_grown normal
+    img   CARD: THE PRINCE
+    text  The prince asks for a command in the army.
+    need  +heir
+    left  Give him one | army+6, church+4 | The prince rides at dawn.
+    right Keep him home | army-6, people+4 | The prince sulks in the tower.
+end
+
+# --- the treasury -----------------------------------------------------------
+
+card treasurer_tax character treasury
+    img   CARD: THE TREASURER
+    text  The treasurer wants a new tax on salt.
+    left  Raise it | treasury+12, people-8 | The coins pile up in the vault.
+    right Leave it | treasury-6, people+4 | The treasurer sighs.
+end
+
+card treasurer_feast character treasury
+    img   CARD: THE FEAST
+    text  The treasurer proposes a great feast.
+    left  Hold the feast | treasury-10, people+8, church+4 | The hall is full and loud.
+    right No feast | people-6, treasury+4 | The tables stay bare.
+end
+
+card road normal
+    img   CARD: THE ROAD
+    text  The merchants ask for a road to the coast.
+    left  Build the road | treasury-12, people+8 | Trade finds the castle.
+    right No road | treasury+4, army+4 | The merchants go elsewhere.
+end
+
+# --- the events -------------------------------------------------------------
+
+card plague event
+    img   CARD: THE PLAGUE
+    text  The plague has come in with the ships.
+    effect if treasury<30 { people-6 } else { church+4 }
+    left  Burn the ships | people-4, treasury-8 | The docks burn for a day.
+    right Pray and wait | church+8, people-8 | The bells ring all night.
+end
+
+card storm event
+    img   CARD: THE STORM
+    text  A storm has torn the roofs off the town.
+    effect people-4
+    left  Rebuild with gold | treasury-10, people+10 | New roofs, new hope.
+    right Let them rebuild | people-8, treasury+4 | The winter will be cold.
+end
+
+card bandits event
+    img   CARD: THE BANDITS
+    text  Bandits hold the road to the market.
+    left  Send the soldiers | army-6, people+8 | The road is safe again.
+    right Pay the bandits | treasury-8, army+4 | They ride off with the gold.
+end
+
+card comet event
+    img   CARD: THE COMET
+    text  A comet burns over the kingdom.
+    effect church+4
+    left  Call it a sign | church+10, people-6 | The priests see a blessing.
+    right Silence the talk | church-10, people+4 | The people whisper at night.
+end
+
+card flood event
+    img   CARD: THE RIVER
+    text  The river has broken its banks.
+    effect people-4, if people<40 { people-6 }
+    left  Build a new bank | treasury-10, people+8 | The river is held back.
+    right Wait for the sun | people-8, army+4 | The water goes down alone.
+end
+
+card harvest_tax normal
+    img   CARD: THE HARVEST
+    text  The harvest is in and the barns are full.
+    left  Take the tenth | if people<40 { people-8, treasury+10 } else { people+2, treasury+8 } | The carts roll to the castle.
+    right Leave it | people+6, treasury-4 | The barns are theirs.
+end
+
+card duel normal
+    img   CARD: THE DUEL
+    text  A noble has insulted the king.
+    left  Answer the insult | army+8, people-4 | The duel is over in a breath.
+    right Let it pass | army-8, people+4 | The court calls you mild.
+end
+
+card spring normal
+    img   CARD: THE SPRING
+    text  A spring has appeared in the hills.
+    left  Build a shrine | church+10, treasury-8 | Pilgrims come with coins.
+    right Leave it | people+6, church-6 | The village bathes there.
+end
+
+card spy event
+    img   CARD: THE SPY
+    text  The treasurer has found a spy in the kitchen.
+    left  Hang the spy | army+4, people-6 | The kitchen is quiet again.
+    right Bribe him to talk | treasury-4, church+6 | He names a duke.
+end
+
+# --- the court --------------------------------------------------------------
+
+card jester_mock character people
+    img   CARD: THE JESTER
+    text  The jester has made a song about the crown.
+    left  Laugh and pay him | people+8, treasury-4, set:jester_friend | The court laughs till it hurts.
+    right Send him away | people-6, church+4 | The song stays in the street.
+end
+
+card jester_crown normal
+    img   CARD: THE JESTER
+    text  The jester says the nobles whisper behind the door.
+    need  +jester_friend
+    left  Listen to him | people+4, army-4 | The names come out that night.
+    right Close the door | people-4, army+4 | The whisper goes on.
+end
+
+card doctor_bleed character people
+    img   CARD: THE DOCTOR
+    text  The doctor wants to bleed the sick of the town.
+    left  Bleed the sick | people-8, church+4 | The ward is quiet after that.
+    right Leave them be | people+8, church-4 | Some of them get up again.
+end
+
+card merchant_loan character treasury
+    img   CARD: THE MERCHANT
+    text  The merchant offers gold for a share of the port.
+    left  Take the gold | treasury+12, people-4, set:merchant_friend | The chests are full that night.
+    right Keep the port | treasury-6, people+4 | The merchant sails elsewhere.
+end
+
+card merchant_vault normal
+    img   CARD: THE MERCHANT
+    text  The merchant asks for his gold back.
+    need  +merchant_friend
+    left  Pay him | treasury-10, people+4 | He counts it twice and leaves.
+    right Refuse | treasury+4, people-8 | The guilds close their doors.
+end
+
+card princess_visit character treasury
+    img   CARD: THE PRINCESS
+    text  A princess of the south offers her hand.
+    left  Take the marriage | treasury+8, church+6, set:alliance | The bells ring for three days.
+    right Send her home | treasury-4, army+4 | The south remembers it.
+end
+
+card princess_war normal
+    img   CARD: THE SOUTH
+    text  The south calls for help against the east.
+    need  +alliance
+    left  Send the army | army-8, treasury+6, people-4 | The east is held back.
+    right Stay out | treasury-8, army+4 | The south calls you false.
+end
+
+card noble_title character treasury
+    img   CARD: THE NOBLE
+    text  A noble asks for a title and a keep.
+    left  Give him one | treasury-8, people-6, church+4 | He rides home with a banner.
+    right Refuse him | treasury+4, people+4 | His friends turn their backs.
+end
+
+card admiral_fleet character army
+    img   CARD: THE ADMIRAL
+    text  The admiral wants ten ships for the coast.
+    left  Build the fleet | treasury-12, army+10 | The yards work through the night.
+    right No ships | army-8, treasury+4 | The coast lies open.
+end
+
+# --- the events of a reign ---------------------------------------------------
+
+card crusade character church
+    img   CARD: THE CRUSADE
+    text  The bishop preaches a crusade to the east.
+    left  Preach it | church+10, army-6, set:holy_war | The banners leave at dawn.
+    right Forbid it | church-10, army+4 | The pulpit goes quiet.
+end
+
+card crusade_home normal
+    img   CARD: THE CRUSADE
+    text  The crusade comes home with nothing.
+    need  +holy_war
+    left  Hide the loss | church-6, people-6 | The families ask at the gate.
+    right Say it plainly | church-4, people+4 | The town prays for the dead.
+end
+
+card famine event
+    img   CARD: THE FAMINE
+    text  The granaries are empty and the winter is long.
+    effect people-6 if people<50 { people-4 }
+    left  Buy grain abroad | treasury-12, people+10 | The ships come into the bay.
+    right Wait for spring | people-10, treasury+4 | The town eats its seed.
+end

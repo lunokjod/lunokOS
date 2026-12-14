@@ -3453,7 +3453,9 @@ The methods:
   `tools/make_dice_faces.py`, which writes the model too.
 - **The model is kept in the memory that is not the heap** (`extra_memory`, docs/75): the geometry and the nibbles of the textures are
   read once for the widget, and a control that changes model, or that goes away, gives the block back with `forget`. A model that does
-  not load says why in the log and is not read again until the widget changes.
+  not load says why in the log and is not read again until the widget changes. **And a texture is read straight into that block**
+  (1.1.88): the eight kilobytes of the scratch that reads the text of the model are not its ceiling, which is what refused a card of a
+  hundred and forty kilobytes saying *a texture of the model was not read*.
 - **What is painted is the painter's algorithm**: the faces from the furthest to the nearest, each one with its paper and its ink, so a
   front face covers the one behind it. It is what a model of a handful of faces needs and it costs a sort of six elements.
 - **The faces are culled by nothing and the model by nothing**: a face whose projection has no area is not painted and that is all,

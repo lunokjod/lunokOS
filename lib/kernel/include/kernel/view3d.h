@@ -32,8 +32,9 @@ using View = luabind::UIView3D;
 using Info = luabind::UIView3DInfo;
 
 // The ceilings of a model: the die is eight vertices and six faces, and a viewer of models is not a board whose memory is one
-// megabyte. The numbers are also the size of the scratch that reads the text, so a file that asks for more is refused with a
-// reason instead of half loaded (docs/75).
+// megabyte. `kMostText` is also the size of the scratch that reads the text of the model, so a file that asks for more is
+// refused with a reason instead of half loaded (docs/75). **The textures are not in it**: they are read straight into the
+// block of the model (1.1.88), so a texture is as big as the memory that is not the heap allows.
 const uint16_t kMostVertices = 512;
 const uint16_t kMostTexcoords = 1024;
 const uint16_t kMostFaces = 256;

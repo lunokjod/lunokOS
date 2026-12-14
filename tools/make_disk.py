@@ -57,6 +57,34 @@ APPS_DIR = os.path.join(PROJECT, "apps")
 ENV_NAME = env.subst("$PIOENV")
 DISK_DIR = os.path.join(PROJECT, "build", "disk", ENV_NAME)
 COPY_APPS = env.GetProjectOption("custom_apps_copied", "no").lower() in ("yes", "true", "on", "1")
+# **What of an app never reaches a disk**: the portraits of the shop and the pictures a generator gave, which are the
+# sources of the faces the app reads and megabytes each (docs/41, docs/70).
+NOT_FOR_THE_BOARD = shutil.ignore_patterns("shots", "shoots", "source")
+# Los nombres que no viajan (el cridaner `ignore_patterns` no serveix aquí, que això enllaça i no copia).
+LEAVINGS = ("shots", "shoots", "source")
+
+
+def has_what_the_disk_leaves(folder):
+    """Whether a folder of an app holds one of the folders that do not travel, at any depth."""
+    for at, folders, _ in os.walk(folder):
+        for name in folders:
+            if name in LEAVINGS:
+                return True
+    return False
+
+
+def link_around_the_leavings(source, target):
+    """The app on the disk: a link to every folder and every file, and the folders that are left out not there."""
+    os.makedirs(target)
+    for name in sorted(os.listdir(source)):
+        if name in LEAVINGS:
+            continue
+        src = os.path.join(source, name)
+        dst = os.path.join(target, name)
+        if os.path.isdir(src) and has_what_the_disk_leaves(src):
+            link_around_the_leavings(src, dst)
+        else:
+            os.symlink(os.path.abspath(src), dst)
 
 
 def option(name, fallback=""):
@@ -285,17 +313,17 @@ def rebuild():
             # res/shoots»*): `res/shots/` is a folder of portraits for whoever looks at the shop —nine megabytes in twenty apps, half
             # of LittleFS— and what the board has to have is the code and its icons. What is not there cannot be seen in the gallery
             # of the shop from the board, which is exactly what the shop asks of the repository when somebody opens a gallery
-            # (docs/30, docs/41, docs/70).
-            shutil.copytree(source, target,
-                            ignore=shutil.ignore_patterns("shots", "shoots"))
-        elif os.path.isdir(os.path.join(source, "res", "shots")) or os.path.isdir(
-                os.path.join(source, "res", "shoots")):
-            # **An app that carries screenshots is copied, and without them** (0.200.5): the disk links the apps to the repository so
-            # there is one source and no stale copy, and **a link is followed by the image tool**—the pictures would be packed
-            # anyway—. An app with `res/shots/` is the only one that is copied, and what is copied does not have them: the rest stays
-            # linked (docs/30, docs/41, docs/70).
-            shutil.copytree(source, target,
-                            ignore=shutil.ignore_patterns("shots", "shoots"))
+            # (docs/30, docs/41, docs/70). **And `res/source/` neither** (0.3.1): it is the picture an image generator gave, three
+            # megabytes a card, and what the app reads is the two-toned face that `tools/card_kingdom_faces.py` makes of it in
+            # `res/cards/` (docs/70).
+            shutil.copytree(source, target, ignore=NOT_FOR_THE_BOARD)
+        elif has_what_the_disk_leaves(source):
+            # **An app that carries screenshots, or the sources of its pictures, is linked folder by folder and without them**
+            # (0.200.5): the disk links the apps to the repository so there is one source and no stale copy, and **a link is
+            # followed by the image tool**—the pictures would be packed anyway—. The folder that holds what does not travel is
+            # walked (the `res` of a `res/source/`), and every other folder is one link: a face written in the repository is on
+            # the disk at once, without building anything (docs/30, docs/41, docs/70).
+            link_around_the_leavings(source, target)
         else:
             # Absolute on purpose: the disk is generated and never moved, and a relative target would point
             # nowhere if the disk ever gained a level —and a link that points nowhere leaves the app out of

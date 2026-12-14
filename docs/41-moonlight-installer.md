@@ -182,6 +182,12 @@ a LittleFS— and not a part of the program: it does not travel to the board's i
 carry it without it), `repo install` does not download it, a store installation does not download it and **it does not
 count in an app's `size`**. Without that the board's disk left nineteen files out and `mklittlefs` said SUCCESS anyway.
 
+**And the same for `res/source/`** (0.3.1): it is what an image generator gave for a picture of the app —three
+megabytes a card in `card_kingdom`—, and what the app reads and the board carries is the face that
+`tools/card_kingdom_faces.py` makes of it beside it (`res/cards/`, one bit a pixel and fifty kilobytes). **The disk
+skips the folder the way it skips the screenshots**; the repository does keep it, because the face is made from it
+and it cannot be made again from nothing.
+
 The gallery, then, asks the repository for the list (`res/shots` of the API) and **downloads only the photo being looked
 at**, into this app's corner (`fs.data('shots/<id>/…')`), once: the loop is what waits for the download and the page says
 `fetching it from the repository...` while it happens. An app that carries its photos on disk —one that has been copied by
