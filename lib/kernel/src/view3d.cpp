@@ -379,7 +379,11 @@ Mesh* load_mesh(int16_t slot, const char* path) {
   const size_t corner_bytes = static_cast<size_t>(corners) * sizeof(Corner);
   const size_t face_bytes = static_cast<size_t>(faces) * sizeof(Face);
   const size_t texture_meta = static_cast<size_t>(textures) * sizeof(Texture);
-  const size_t total = vertex_bytes + texcoord_bytes + corner_bytes + face_bytes + texture_meta + texture_bytes;
+  // **The table of textures is aligned**: a model with an odd number of faces —the one face of a card— leaves the end
+  // of the faces two bytes off a pointer boundary, and the pointers of the textures must follow their own.
+  const size_t texture_at = (vertex_bytes + texcoord_bytes + corner_bytes + face_bytes + alignof(Texture) - 1u) &
+                            ~(static_cast<size_t>(alignof(Texture)) - 1u);
+  const size_t total = texture_at + texture_meta + texture_bytes;
 
   void* block = nullptr;
   {
@@ -398,7 +402,7 @@ Mesh* load_mesh(int16_t slot, const char* path) {
   Corner* c = reinterpret_cast<Corner*>(at);
   at += corner_bytes;
   Face* f = reinterpret_cast<Face*>(at);
-  at += face_bytes;
+  at = static_cast<uint8_t*>(block) + texture_at;
   Texture* tex = reinterpret_cast<Texture*>(at);
   at += texture_meta;
   uint8_t* pixels = at;

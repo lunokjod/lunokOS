@@ -1,8 +1,8 @@
--- card_kingdom: a king, four bars and a card that is swiped left or right (0.3.2).
+-- card_kingdom: a king, four bars and a card that is dragged left or right (0.7.1).
 --
--- The cards, their options, their effects and the endings are two text files beside this one
--- (`res/cards.txt` and `res/endings.txt`), and this page is what reads them, holds the four bars and puts the
--- card on the glass. README.md has the format, the rules and the controls.
+-- The cards, their options, their effects and the endings are text files beside this one
+-- (`res/cards.txt`, `res/endings.txt` and `res/deck.txt`), and this page is what reads them, holds the four
+-- bars and puts the card on the glass. README.md has the format, the rules and the controls.
 
 local kStateBytes = 1024
 local kLayout = 'v2'          -- the shape of the page: a card in the middle and four marks above it
@@ -14,12 +14,22 @@ local kMargin = 16
 local kPageMode = 'gl16'
 
 local kBarNames = { 'church', 'people', 'army', 'treasury' }
-local kBarTitle = { church = 'Church', people = 'People', army = 'Army', treasury = 'Treasury' }
 local kBarOf = { church = true, people = true, army = true, treasury = true }
+local kDefaultDeck = 'Medieval Times'
+local deck_name = kDefaultDeck
+local deck_start_year = 0
+local bar_title = {}
 
 local kProbe = false
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 kProbe = asked:find('probe', 1, true) ~= nil
+
+-- **The clock is the `time` glyph of FontAwesome** (U+F017), cut into a face of one mark by `tools/make_keys.py`.
+local clock_face, clock_why = ui.load_font('/res/clock.ttf')
+local kClock = string.char(1)
+if clock_face == nil then
+  console.print('[card_kingdom] the clock face was not read: ' .. tostring(clock_why))
+end
 
 local function clamp(value, low, high)
   if value < low then return low end
@@ -236,16 +246,42 @@ local function parse_deck(text)
   end
 end
 
+local function load_deck_config()
+  local text = fs.read('/res/deck.txt')
+  if text == nil then return end
+  for raw in text:gmatch('[^\n]+') do
+    local at = raw:find('#', 1, true)
+    local line = trim((at ~= nil) and raw:sub(1, at - 1) or raw)
+    if line ~= '' then
+      local key, rest = line:match('^(%S+)%s*(.*)$')
+      rest = rest or ''
+      if key == 'name' and rest ~= '' then
+        deck_name = rest
+      elseif key == 'start_year' then
+        local n = tonumber(rest)
+        if n ~= nil and n >= 1 then deck_start_year = math.floor(n) end
+      elseif key == 'value' then
+        local id, title = rest:match('^(%S+)%s*(.*)$')
+        if id ~= nil and kBarOf[id] and title ~= '' then bar_title[id] = title end
+      end
+    end
+  end
+end
+
 local function load_deck()
+  load_deck_config()
   local deck = fs.read('/res/cards.txt')
   local ends = fs.read('/res/endings.txt')
   if deck == nil or ends == nil then
-    console.print('[card_kingdom] the deck is not on the disk: /res/cards.txt and /res/endings.txt')
+    console.print('[card_kingdom] the deck is not on the disk: /res/deck.txt, /res/cards.txt and /res/endings.txt')
     return
   end
   parse_deck(deck)
   parse_deck(ends)
-  if kProbe then console.print(string.format('[card_kingdom] deck cards=%d endings=%d', #order, #endings)) end
+  if kProbe then
+    console.print(string.format('[card_kingdom] deck name=%s start_year=%d cards=%d endings=%d', deck_name,
+                                deck_start_year, #order, #endings))
+  end
 end
 
 -- ------------------------------------------------------------------ the game
@@ -255,6 +291,7 @@ local was = { kStart, kStart, kStart, kStart }   -- the bars before the choice t
 local flags = {}
 local seen = {}
 local king, turns, best = 1, 0, 0
+local start_year, year = deck_start_year, deck_start_year
 local phase = 'choosing'                        -- choosing | outcome | dead | broken
 local card_of = nil                             -- the card id on the table
 local choice = nil                              -- left | right, the option that was taken
@@ -339,6 +376,8 @@ local function save_game()
   add('king', king)
   add('turns', turns)
   add('best', best)
+  add('start_year', start_year)
+  add('year', year)
   for _, name in ipairs(kBarNames) do add(name, bars[name]) end
   add('was', string.format('%d %d %d %d', was[1], was[2], was[3], was[4]))
   add('phase', phase)
@@ -383,6 +422,10 @@ local function load_game()
   king = k
   turns = tonumber(v.turns) or 0
   best = tonumber(v.best) or 0
+  start_year = tonumber(v.start_year) or deck_start_year
+  if start_year < 1 then start_year = deck_start_year end
+  year = tonumber(v.year) or (start_year + turns)
+  if year < start_year then year = start_year end
   for _, name in ipairs(kBarNames) do bars[name] = clamp(tonumber(v[name]), kBarMin, kBarMax) end
   was = { bars.church, bars.people, bars.army, bars.treasury }
   local a, b, c, d = (v.was or ''):match('^(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)%s+(%-?%d+)$')
@@ -439,6 +482,7 @@ end
 
 local function new_game()
   king, turns, best = 1, 0, 0
+  start_year, year = deck_start_year, deck_start_year
   for _, name in ipairs(kBarNames) do bars[name] = kStart end
   flags, seen, ending, choice = {}, {}, nil, nil
   deal()
@@ -448,30 +492,34 @@ end
 -- ------------------------------------------------------------------ the page
 
 local W, H = 540, 892
-local l4 = 44
+local l4, l3 = 44, 33
 local kCardRatio = 0.70        -- 7 by 10: a card of a board game and not a banner of a page
-local kTiltMax = 4             -- degrees the card turns while the finger drags it
-local kSlip = 10               -- the card walks with the finger this many pixels at the most
 local kIcon = 28               -- 3 mm: the mark of a bar
-local kIconGap = 5
-local kMeterGap = 12
-local kCommitPx = 90           -- 10 mm: a finger that walks less than this has not chosen
-local kPreviewPx = 40          -- 4 mm: from here the option of that side is said under the card
-local kBandLines = 3           -- two for the words and one for the line that says what to do
+local kIconGap = 4
+local kMeterGap = 8
+local kPreviewPx = 40          -- 4 mm: from here the card takes its one step to that edge
+local kMetersY = 8
+local kYearGap = 4
+local kStageGap = 8
+local kBandGap = 2
+local kBottomGap = 8
+local kSideMargin = 4
+local kSideIcon = 34
+local kSideIconGap = 8
+local kSideRowGap = 6
 local kPanelX1, kPanelX2 = 0.06, 0.94   -- the blank box of the card's face (res/image-prompt.md)
 local kPanelY1, kPanelY2 = 0.68, 0.96
 local kPictures = '/res/cards/'
-local kFace = 'face'           -- the model and its texture, in the app's own ground
-local kFaceStep = 8192         -- bytes of the capture read and written at a time
 
 local widgets = {}
-local view, stage = nil, nil       -- the card is a 3D view; a canvas when the view cannot be made
-local words_label, hint_label = nil, nil
+local stage_canvas, band_canvas, card_block, meters_canvas = nil, nil, nil, nil
 local card_x, card_y, card_w, card_h, stage_y, stage_h = 0, 0, 0, 0, 0, 0
-local band_y, meters_x, meters_w, meters_h = 0, 0, 0, 0
-local turn = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }
-local face_shift, face_zoom = 0, 1
-local drag_dx, on_the_card, leaning, dirty, restoring = 0, nil, false, false, false
+local side_w, band_y, band_h, meters_x, meters_y, meters_w, meters_h = 0, 0, 0, 0, 0, 0, 0
+local year_h, top_h, years_x, years_w = 0, 0, 0, 0
+local stage_w = 0
+local drag_dx, on_the_card, leaning, dirty = 0, nil, false, false
+local slide_px, slide_side = 0, nil
+local preview_side = nil
 
 local function keep(widget)
   if widget ~= nil then widgets[#widgets + 1] = widget end
@@ -479,10 +527,12 @@ local function keep(widget)
 end
 
 local function release_page()
-  if view ~= nil then view:forget() end
   for _, widget in ipairs(widgets) do widget:release() end
   widgets = {}
-  view, stage, words_label, hint_label = nil, nil, nil, nil
+  sys.session_destroy('card')
+  stage_canvas, band_canvas, card_block, meters_canvas = nil, nil, nil, nil
+  slide_px, slide_side = 0, nil
+  preview_side = nil
 end
 
 local function even(value)
@@ -491,23 +541,39 @@ local function even(value)
   return n
 end
 
--- The card is the body of the page, and it is a little smaller than the room it has: a card that turns needs the paper
--- its corners sweep over, above and below.
+-- The card is the body of the page: it does not turn, so it takes the room its full 7 by 10 asks for.
 local function measure(w, h)
   local line = ui.line_height(4)
   if line == nil or line <= 0 then line = 28 end
   l4 = line
+  l3 = ui.line_height(3) or 33
+  year_h = l3
   meters_h = math.max(kIcon, l4)
-  band_y = h - 12 - kBandLines * l4
-  stage_y = 12 + meters_h + 12
-  stage_h = even(band_y - 12 - stage_y)
+  meters_y = kMetersY + year_h + kYearGap
+  top_h = meters_y - kMetersY + meters_h
+  -- **The band has the words (two lines, big) and the hint (small)**; the years live above the counters.
+  band_h = 2 * l4 + l3
+  band_y = h - kBottomGap - band_h
+  stage_y = meters_y + meters_h + kStageGap
+  stage_h = even(band_y - kBandGap - stage_y)
   if stage_h < 160 then stage_h = 160 end
-  local sweep = kCardRatio * math.sin(kTiltMax * math.pi / 180)
-  card_h = even(stage_h / (1 + sweep))
-  card_w = even(card_h * kCardRatio)
+  side_w = even(math.min(160, math.max(120, w * 0.30)))
+  card_w = even(w - side_w)
+  card_h = even(card_w / kCardRatio)
+  if card_h > stage_h - 10 then
+    card_h = even(stage_h - 10)
+    card_w = even(card_h * kCardRatio)
+    side_w = even(w - card_w)
+  end
   if card_w < 120 then card_w = 120 end
   card_x = (w - card_w) // 2
   card_y = stage_y + (stage_h - card_h) // 2
+end
+
+local function slide_for(side)
+  if side == 'left' then return -card_x end
+  if side == 'right' then return (W - card_w) - card_x end
+  return 0
 end
 
 local function add_label(x, y, w, h, lines)
@@ -531,7 +597,9 @@ local function the_deltas()
   local parts = {}
   for i, name in ipairs(kBarNames) do
     local d = bars[name] - was[i]
-    if d ~= 0 then parts[#parts + 1] = string.format('%s %s%d', kBarTitle[name], (d > 0) and '+' or '', d) end
+    if d ~= 0 then
+      parts[#parts + 1] = string.format('%s %s%d', bar_title[name] or name, (d > 0) and '+' or '', d)
+    end
   end
   if #parts == 0 then return 'Nothing changes.' end
   return table.concat(parts, ', ') .. '.'
@@ -539,6 +607,11 @@ end
 
 local function the_score()
   return string.format('King %d, %d turns. Best: %d.', king, turns, best)
+end
+
+local function the_year()
+  local elapsed = year - start_year
+  return string.format('Year %d %s %d year%s', year, string.char(183), elapsed, (elapsed == 1) and '' or 's')
 end
 
 -- `img` is the name of the card in words of capitals; the face of a card prints it as a title.
@@ -672,191 +745,354 @@ local function draw_the_card(c, ox, oy)
   draw_the_words(c, ox, oy, words)
 end
 
--- ------------------------------------------------------------------ the card that turns
+-- ------------------------------------------------------------------ the card that slides
 
--- **The card of the glass is the texture of a 3D view** (0.3.0): the system has no rotated drawing, and a card that turns
--- with the finger needs one. The face is drawn on a canvas of its own, its capture goes to a file as the `ICS1` of the
--- system (the eight bytes of the head and the rows, as `img::ics_header` writes them) beside a `V3D1` model of one quad,
--- and `ui.view3d` is what turns it: the whole card, picture and words, with the corners it sweeps.
-local function write_the_face()
-  if card_w <= 0 or card_h <= 0 or card_w % 2 ~= 0 then return -1 end
-  local began = sys.time_ms()
-  local face = ui.canvas(card_w, card_h)
-  if face == nil then return -1 end
-  face:clear(15)
-  draw_the_card(face, 0, 0)
-  local need = (card_w // 2) * card_h
-  local block = sys.session('card', need)
-  local wrote = false
-  if block ~= nil and block:size() >= need and face:capture(block, 0) ~= nil then
-    local path = fs.data(kFace)
-    local file = fs.open(path .. '.ics.tmp', 'w')
-    if file ~= nil then
-      file:write('ICS1' .. string.char(card_w % 256, card_w // 256, card_h % 256, card_h // 256))
-      local at, whole = 0, true
-      while at < need do
-        local chunk = block:read(at, math.min(kFaceStep, need - at))
-        if chunk == nil or #chunk == 0 then
-          whole = false
-          break
-        end
-        if file:write(chunk) == nil then
-          whole = false
-          break
-        end
-        at = at + #chunk
-      end
-      file:close()
-      wrote = whole and (fs.rename(path .. '.ics.tmp', path .. '.ics') ~= nil)
+local draw_the_side = nil
+
+local function draw_the_arrow(c, side)
+  local cx = clamp(card_x + card_w // 2 + slide_px, 80, W - 80)
+  local cy = card_y - stage_y + card_h // 2
+  local radius = 60
+  c:disc(cx, cy, radius, 15)
+  c:circle(cx, cy, radius, 0)
+  c:circle(cx, cy, radius - 1, 0)
+  c:circle(cx, cy, radius - 2, 0)
+  local dir = (side == 'left') and -1 or 1
+  local x0, x1 = cx - 48, cx + 10
+  if dir < 0 then x0, x1 = 2 * cx - x1, 2 * cx - x0 end
+  c:rect(x0, cy - 12, x1 - x0, 24, 0)
+  local base_x = cx + dir * 8
+  local head_len, head_half = 40, 42
+  for dy = -head_half, head_half, 2 do
+    local width = math.floor(head_len * (1 - math.abs(dy) / head_half) + 0.5)
+    if width > 0 then
+      local left = (dir > 0) and base_x or (base_x - width)
+      c:rect(left, cy + dy, width, 2, 0)
     end
   end
-  face:release()
-  sys.session_destroy('card')
-  if not wrote then return -1 end
-  local half_w, half_h = card_w // 2, card_h // 2
-  local model = string.format('V3D1\nv %d %d 0\nv %d %d 0\nv %d %d 0\nv %d %d 0\n'
-                                   .. 't 0 0\nt 1 0\nt 1 1\nt 0 1\nf %s.ics 1/1 2/2 3/3 4/4\n', -half_w, half_h,
-                              half_w, half_h, half_w, -half_h, -half_w, -half_h, kFace)
-  if fs.write(fs.data(kFace .. '.mesh'), model) == nil then return -1 end
-  return sys.time_ms() - began
 end
 
-local function build_the_card()
-  local sw = W - (W % 2)
-  local made = write_the_face()
-  view = ui.view3d(sw, stage_h)
-  if view ~= nil then
-    local radius = math.sqrt((card_w / 2) ^ 2 + (card_h / 2) ^ 2)
-    face_zoom = radius / (0.4 * math.min(sw, stage_h))
-    face_shift = card_x + card_w // 2 - sw // 2
-    view.model = fs.data(kFace .. '.mesh')
-    view.camera = 0
-    view.paper = 15
-    view.ink = 0
-    view.edges = false
-    -- **A pixel a sample in every pose**: the turn of a card crosses the lines of its border and its letters, and a
-    -- coarser sample of the texture breaks both (the frames of this page are the ink's own, 223 ms with the finger down).
-    view.block = 1
-    view.zoom = face_zoom
-    view.shift_x = face_shift
-    view.rotation = turn
-    view:place(0, stage_y)
-    if not view:load() then
-      console.print('[card_kingdom] the card is not a view: ' .. tostring(view.error))
-      view:release()
-      view = nil
+local function build_the_stage()
+  stage_w = W - (W % 2)
+  stage_canvas = ui.canvas(stage_w, stage_h)
+  if stage_canvas == nil then return end
+  stage_canvas:place(0, stage_y)
+  stage_canvas:clear(15)
+  draw_the_card(stage_canvas, card_x, card_y - stage_y)
+  local need = (stage_w // 2) * stage_h
+  card_block = sys.session('card', need)
+  if not (card_block ~= nil and card_block:size() >= need and card_block:alive() and
+      stage_canvas:capture(card_block, 0) ~= nil) then
+    card_block = nil
+    console.print('[card_kingdom] the stage has no capture: the card slides without a cached page')
+  end
+  -- **The still page is put back shifted**: the capture has paper around the card, so a blit at the slide offset
+  -- moves the card and leaves the uncovered side white; the arrow is drawn over it and is not in the capture.
+  stage_canvas.on_draw = function(c)
+    c:clear(15)
+    if card_block ~= nil and card_block:alive() then
+      c:blit(card_block, 0, slide_px, 0, stage_w, stage_h)
+    else
+      draw_the_card(c, card_x + slide_px, card_y - stage_y)
+    end
+    if slide_side ~= nil then
+      draw_the_arrow(c, slide_side)
+      if draw_the_side ~= nil then draw_the_side(c, slide_side) end
     end
   end
-  if view == nil then
-    -- **A card that cannot turn is a card on a canvas**: no file of the face, no view, and the finger does not lean it.
-    stage = ui.canvas(sw, stage_h)
-    if stage ~= nil then
-      stage:place(0, stage_y)
-      stage:clear(15)
-      draw_the_card(stage, card_x, card_y - stage_y)
-    end
-  end
-  keep(view)
-  keep(stage)
+  stage_canvas:invalidate()
+  keep(stage_canvas)
   if kProbe then
-    console.print(string.format('[card_kingdom] face w=%d h=%d zoom=%.3f ms=%d view=%s', card_w, card_h, face_zoom,
-                                made, (view ~= nil) and 'yes' or 'no'))
+    console.print(string.format('[card_kingdom] stage w=%d h=%d capture=%s', stage_w, stage_h,
+                                (card_block ~= nil) and 'yes' or 'no'))
   end
-end
-
-local function pose(push)
-  if view == nil then return end
-  local a = -(push or 0) * kTiltMax * math.pi / 180
-  local c, s = math.cos(a), math.sin(a)
-  turn[1], turn[2], turn[3] = c, -s, 0
-  turn[4], turn[5], turn[6] = s, c, 0
-  turn[7], turn[8], turn[9] = 0, 0, 1
-  view.rotation = turn
-  view.shift_x = face_shift + math.floor((push or 0) * kSlip + 0.5)
-  view:invalidate()
 end
 
 -- ------------------------------------------------------------------ the four marks and the words under the card
 
+local function scaled(s, n)
+  local v = math.floor(s * n + 0.5)
+  if v < 1 then v = 1 end
+  return v
+end
+
 local function draw_a_mark(c, name, x, y, s)
   local mid = x + s // 2
   if name == 'church' then
-    c:rect(mid - 3, y, 6, s, 0)
-    c:rect(x, y + s // 4, s, 6, 0)
+    local bar = scaled(s, 0.14)
+    local arm = scaled(s, 0.16)
+    c:rect(mid - bar // 2, y, bar, s, 0)
+    c:rect(x, y + scaled(s, 0.24), s, arm, 0)
   elseif name == 'people' then
-    c:disc(mid, y + 7, 6, 0)
-    c:rect(x + 5, y + 15, s - 10, 5, 0)
-    c:rect(x, y + 20, s, s - 20, 0)
+    local head = scaled(s, 0.36)
+    c:disc(mid, y + scaled(s, 0.22), head // 2, 0)
+    c:rect(x + scaled(s, 0.18), y + scaled(s, 0.43), s - scaled(s, 0.36), scaled(s, 0.16), 0)
+    c:rect(x + scaled(s, 0.04), y + scaled(s, 0.59), s - scaled(s, 0.08), scaled(s, 0.41), 0)
   elseif name == 'army' then
-    c:rect(x + 2, y, s - 4, 15, 0)
-    c:rect(x + 4, y + 15, s - 8, 5, 0)
-    c:rect(x + 7, y + 20, s - 14, 5, 0)
-    c:rect(x + 11, y + 25, s - 22, 3, 0)
+    c:rect(x + scaled(s, 0.06), y, s - scaled(s, 0.12), scaled(s, 0.42), 0)
+    c:rect(x + scaled(s, 0.16), y + scaled(s, 0.42), s - scaled(s, 0.32), scaled(s, 0.28), 0)
+    c:rect(x + scaled(s, 0.30), y + scaled(s, 0.70), s - scaled(s, 0.60), scaled(s, 0.20), 0)
+    c:rect(x + scaled(s, 0.42), y + scaled(s, 0.90), s - scaled(s, 0.84), scaled(s, 0.10), 0)
   else
     local half = s // 2
-    local hole = s - 19
+    local hole = scaled(s, 0.32)
     c:disc(mid, y + half, half, 0)
     c:rect(mid - hole // 2, y + half - hole // 2, hole, hole, 15)
   end
 end
 
-local function build_meters()
-  local widths = {}
-  local total = 0
+local function meter_row(value_scale, icon_gap, meter_gap)
+  local widths, total = {}, 0
   for i, name in ipairs(kBarNames) do
-    widths[i] = kIcon + kIconGap + (ui.text_width(tostring(bars[name]), 4) or 0)
-    total = total + widths[i] + ((i > 1) and kMeterGap or 0)
+    local value = tostring(bars[name])
+    local w = kIcon + icon_gap + (ui.text_width(value, value_scale) or 0)
+    widths[i] = w
+    total = total + w + ((i > 1) and meter_gap or 0)
   end
   total = total + (total % 2)
-  meters_w = total
-  meters_x = W - kMargin - total
-  local meters = ui.canvas(total, meters_h)
-  if meters == nil then return end
-  meters:place(meters_x, 12)
-  meters:clear(15)
-  local x = 0
-  for i, name in ipairs(kBarNames) do
-    if i > 1 then x = x + kMeterGap end
-    draw_a_mark(meters, name, x, (meters_h - kIcon) // 2, kIcon)
-    meters:text(x + kIcon + kIconGap, (meters_h - l4) // 2, tostring(bars[name]), 4, 0)
-    x = x + widths[i]
+  return widths, total
+end
+
+local function draw_the_years(canvas_w)
+  local scale = 3
+  local text = the_year()
+  local tw = ui.text_width(text, scale) or 0
+  local icon_w = 0
+  if clock_face ~= nil then
+    local gw = clock_face:text_width(kClock, scale) or 0
+    if gw > 0 then icon_w = gw + 6 end
   end
-  keep(meters)
+  years_w = icon_w + tw
+  years_x = math.max(kMargin, canvas_w - kMargin - years_w)
+  if icon_w > 0 then
+    meters_canvas:font(clock_face)
+    meters_canvas:text(years_x, 0, kClock, scale, 0)
+    meters_canvas:font(nil)
+  end
+  meters_canvas:text(years_x + icon_w, 0, text, scale, 0)
+end
+
+local function draw_meters()
+  if meters_canvas == nil then return end
+  meters_canvas:clear(15)
+  local canvas_w = W - (W % 2)
+  draw_the_years(canvas_w)
+  local chosen = nil
+  local tries = {
+    { value_scale = 4, icon_gap = kIconGap, meter_gap = kMeterGap, margin = kMargin },
+    { value_scale = 4, icon_gap = 2, meter_gap = 6, margin = 8 },
+    { value_scale = 3, icon_gap = 2, meter_gap = 6, margin = 8 },
+    { value_scale = 3, icon_gap = 0, meter_gap = 2, margin = 2 },
+  }
+  for _, plan in ipairs(tries) do
+    local widths, total = meter_row(plan.value_scale, plan.icon_gap, plan.meter_gap)
+    if total <= canvas_w - 2 * plan.margin then
+      chosen = { plan = plan, widths = widths, total = total }
+      break
+    end
+  end
+  if chosen == nil then
+    local plan = tries[#tries]
+    local widths, total = meter_row(plan.value_scale, plan.icon_gap, plan.meter_gap)
+    chosen = { plan = plan, widths = widths, total = total }
+  end
+  local plan = chosen.plan
+  meters_w = chosen.total
+  meters_x = math.max(0, canvas_w - plan.margin - meters_w)
+  local x = meters_x
+  local row_y = year_h + kYearGap
+  for i, name in ipairs(kBarNames) do
+    if i > 1 then x = x + plan.meter_gap end
+    draw_a_mark(meters_canvas, name, x, row_y + (meters_h - kIcon) // 2, kIcon)
+    local vx = x + kIcon + plan.icon_gap
+    local value = tostring(bars[name])
+    local value_h = (plan.value_scale == 4) and l4 or l3
+    meters_canvas:text(vx, row_y + (meters_h - value_h) // 2, value, plan.value_scale, 0)
+    x = x + chosen.widths[i]
+  end
+end
+
+local function build_meters()
+  meters_canvas = ui.canvas(W - (W % 2), top_h)
+  if meters_canvas == nil then return end
+  meters_canvas:place(0, kMetersY)
+  keep(meters_canvas)
+  draw_meters()
+end
+
+local function holds_on(cond, b, f)
+  if cond == nil then return true end
+  for _, t in ipairs(cond) do
+    if t.op == 'lt' then
+      if not (b[t.bar] < t.n) then return false end
+    elseif t.op == 'gt' then
+      if not (b[t.bar] > t.n) then return false end
+    elseif t.op == 'set' then
+      if not f[t.flag] then return false end
+    elseif t.op == 'clear' then
+      if f[t.flag] then return false end
+    end
+  end
+  return true
+end
+
+local function effects_on(list, b, f)
+  for _, e in ipairs(list or {}) do
+    if e.kind == 'delta' then
+      b[e.bar] = clamp(b[e.bar] + e.n, kBarMin, kBarMax)
+    elseif e.kind == 'set' then
+      f[e.flag] = true
+    elseif e.kind == 'clear' then
+      f[e.flag] = nil
+    elseif e.kind == 'if' then
+      effects_on(holds_on(e.cond, b, f) and e.yes or e.no, b, f)
+    end
+  end
+end
+
+-- **The consequences of an option are the movement of the four bars it would cause now**: the condition of an `if` is
+-- read on the board of this turn and the edge clamps the result, as the real choice does.
+local function changes_of(list)
+  local b, f = {}, {}
+  for _, name in ipairs(kBarNames) do b[name] = bars[name] end
+  for key, value in pairs(flags) do f[key] = value end
+  effects_on(list, b, f)
+  local changes = {}
+  for _, name in ipairs(kBarNames) do
+    local delta = b[name] - bars[name]
+    if delta ~= 0 then changes[#changes + 1] = { bar = name, n = delta } end
+  end
+  return changes
+end
+
+local function changes_words(changes)
+  if #changes == 0 then return 'nothing' end
+  local parts = {}
+  for _, change in ipairs(changes) do
+    parts[#parts + 1] = string.format('%s%s%d', bar_title[change.bar] or change.bar,
+                                      (change.n > 0) and '+' or '', change.n)
+  end
+  return table.concat(parts, ', ')
+end
+
+local function changes_marks(changes)
+  if #changes == 0 then return 'nothing' end
+  local parts = {}
+  for _, change in ipairs(changes) do
+    parts[#parts + 1] = string.format('%s%s%d', change.bar, (change.n > 0) and '+' or '', change.n)
+  end
+  return table.concat(parts, ', ')
+end
+
+local function words_fit(text, width, scale)
+  for word in tostring(text or ''):gmatch('%S+') do
+    if (ui.text_width(word, scale) or 0) > width then return false end
+  end
+  return true
+end
+
+local function wrap_side(text, width, scale)
+  local out = {}
+  for _, line in ipairs(wrap_words(text, width, scale)) do
+    if (ui.text_width(line, scale) or 0) <= width then
+      out[#out + 1] = line
+    else
+      local part = ''
+      for ch in line:gmatch('.') do
+        local trial = part .. ch
+        if part ~= '' and (ui.text_width(trial, scale) or 0) > width then
+          out[#out + 1] = part
+          part = ch
+        else
+          part = trial
+        end
+      end
+      if part ~= '' then out[#out + 1] = part end
+    end
+  end
+  return out
+end
+
+local function draw_the_side_panel(c, x, y, w, h, option)
+  local changes = changes_of(option.effects)
+  local inner = w - 2 * kSideMargin
+  local scale, lh = 4, l4
+  local lines = wrap_side(option.text, inner, scale)
+  if ((not words_fit(option.text, inner, scale)) or #lines * lh > h // 2) and scale > 3 then
+    scale, lh = 3, l3
+    lines = wrap_side(option.text, inner, scale)
+  end
+  local marks = {}
+  for i, change in ipairs(changes) do
+    marks[i] = { name = change.bar, label = string.format('%s%d', (change.n > 0) and '+' or '', change.n) }
+  end
+  local text_h = #lines * lh
+  local marks_h = (#marks > 0) and (#marks * l4 + (#marks - 1) * kSideRowGap) or l3
+  local total = text_h + 2 * l3 + marks_h
+  local top = y + math.max(0, (h - total) // 2)
+  draw_lines(c, x + kSideMargin, top, inner, lines, scale, lh)
+  if #marks == 0 then
+    local text = 'No values change.'
+    local tw = ui.text_width(text, 3) or 0
+    c:text(x + (w - tw) // 2, top + text_h + 2 * l3, text, 3, 0)
+    return
+  end
+  c:rect(x + kSideMargin, top + text_h + l3 - 1, inner, 2, 0)
+  local my = top + text_h + 2 * l3
+  for _, mark in ipairs(marks) do
+    local lw = ui.text_width(mark.label, 4) or 0
+    local row_w = kSideIcon + kSideIconGap + lw
+    local rx = x + (w - row_w) // 2
+    draw_a_mark(c, mark.name, rx, my + (l4 - kSideIcon) // 2, kSideIcon)
+    c:text(rx + kSideIcon + kSideIconGap, my, mark.label, 4, 0)
+    my = my + l4 + kSideRowGap
+  end
+end
+
+draw_the_side = function(c, side)
+  if phase ~= 'choosing' or card_of == nil or cards[card_of] == nil then return end
+  local option = (side == 'left') and cards[card_of].left or cards[card_of].right
+  if option == nil then return end
+  local x = (side == 'left') and (W - side_w) or 0
+  draw_the_side_panel(c, x, card_y - stage_y, side_w, card_h, option)
+end
+
+local function draw_the_band(c, words, hint)
+  if c == nil then return end
+  c:clear(15)
+  local w = W - 2 * kMargin
+  local lines = wrap_words(words or '', w, 4)
+  if #lines > 2 then lines = { lines[1], lines[2] } end
+  local top = math.max(0, (2 * l4 - #lines * l4) // 2)
+  draw_lines(c, kMargin, top, w, lines, 4, l4)
+  local text = hint or ''
+  local tw = ui.text_width(text, 3) or 0
+  c:text((W - tw) // 2, 2 * l4, text, 3, 0)
 end
 
 local function the_band()
-  if phase == 'outcome' then return the_deltas(), 'Tap or swipe to go on' end
+  if phase == 'outcome' then return the_deltas(), 'Tap to go on' end
   if phase == 'dead' then return the_score(), 'Tap for a new king' end
-  return '', 'Swipe left or right'
+  return '', 'Drag left or right, then tap'
 end
 
 local function show_band(words, hint)
-  if words_label ~= nil then words_label.text = words or '' end
-  if hint_label ~= nil then hint_label.text = hint or '' end
+  draw_the_band(band_canvas, words, hint)
 end
 
--- From four millimetres of walk the option of that side is said under the card: the action the finger is holding. The card
--- of a result and the card of a death go on either way, so they say what the letting go does.
-local function show_the_preview()
-  if phase ~= 'choosing' or card_of == nil then
-    if phase == 'outcome' then
-      show_band(the_deltas(), 'Release to go on')
-    elseif phase == 'dead' then
-      show_band(the_score(), 'Release for a new king')
-    end
-    if kProbe then console.print('[card_kingdom] preview -') end
+local function note_the_preview(side)
+  if not kProbe then return end
+  if phase ~= 'choosing' or card_of == nil or cards[card_of] == nil or side == nil then
+    if preview_side ~= nil then console.print('[card_kingdom] preview -') end
+    preview_side = nil
     return
   end
-  local side = nil
-  if drag_dx <= -kPreviewPx then side = 'left' elseif drag_dx >= kPreviewPx then side = 'right' end
-  local option = (side ~= nil) and ((side == 'left') and cards[card_of].left or cards[card_of].right) or nil
-  if option == nil then
-    show_band('', 'Swipe left or right')
-    if kProbe then console.print('[card_kingdom] preview -') end
-    return
-  end
-  show_band(option.text, 'Release to choose')
-  if kProbe then console.print(string.format('[card_kingdom] preview %s %s', side, option.text)) end
+  if side == preview_side then return end
+  preview_side = side
+  local option = (side == 'left') and cards[card_of].left or cards[card_of].right
+  local changes = changes_of(option.effects)
+  console.print(string.format('[card_kingdom] preview %s %s: %s', side, option.text, changes_words(changes)))
+  console.print(string.format('[card_kingdom] side %s marks %s', side, changes_marks(changes)))
 end
 
 local function report()
@@ -866,11 +1102,15 @@ local function report()
     return
   end
   console.print(string.format('[card_kingdom] page card x=%d y=%d w=%d h=%d band y=%d marks x=%d y=%d w=%d h=%d',
-                              card_x, card_y, card_w, card_h, band_y, meters_x, 12, meters_w, meters_h))
+                              card_x, card_y, card_w, card_h, band_y, meters_x, meters_y, meters_w, meters_h))
+  console.print(string.format('[card_kingdom] years x=%d y=%d w=%d h=%d clock=%s', years_x, kMetersY, years_w, year_h,
+                              (clock_face ~= nil) and 'yes' or 'no'))
+  console.print(string.format('[card_kingdom] side band w=%d h=%d', side_w, card_h))
   console.print(string.format('[card_kingdom] bars church=%d people=%d army=%d treasury=%d', bars.church, bars.people,
                               bars.army, bars.treasury))
   console.print(string.format('[card_kingdom] phase %s king=%d turns=%d best=%d choice=%s', phase, king, turns, best,
                               choice or '-'))
+  console.print(string.format('[card_kingdom] time year=%d start_year=%d', year, start_year))
   if card_of ~= nil then
     console.print(string.format('[card_kingdom] card id=%s kind=%s', cards[card_of].id, cards[card_of].kind))
   end
@@ -885,8 +1125,11 @@ local function build_page()
   if caps == nil then return end
   W, H = caps.width, caps.height
   measure(W, H)
+  if ui.title ~= nil and deck_name ~= '' then ui.title(deck_name) end
   ui.clear(15)
-  drag_dx, on_the_card, leaning, dirty, restoring = 0, nil, false, false, false
+  drag_dx, on_the_card, leaning, dirty = 0, nil, false, false
+  slide_px, slide_side = 0, nil
+  preview_side = nil
 
   if phase == 'broken' then
     local label = add_label(kMargin, 40, W - 2 * kMargin, H - 64, 0)
@@ -898,11 +1141,13 @@ local function build_page()
     return
   end
 
-  build_the_card()
+  build_the_stage()
   build_meters()
-  words_label = add_label(kMargin, band_y, W - 2 * kMargin, 2 * l4, 2)
-  hint_label = add_label(kMargin, band_y + 2 * l4, W - 2 * kMargin, l4, 1)
-  pose(0)
+  band_canvas = ui.canvas(W - (W % 2), band_h)
+  if band_canvas ~= nil then
+    band_canvas:place(0, band_y)
+    keep(band_canvas)
+  end
   local words, hint = the_band()
   show_band(words, hint)
   report()
@@ -949,13 +1194,14 @@ choose = function(side)
   apply_effects(option.effects)
   choice = side
   turns = turns + 1
+  year = year + 1
   phase = 'outcome'
   save_game()
   show(false)
 end
 
--- The cards seen stay seen and the flags of the king who is dead go: the deck is the realm's and goes on, and the
--- friends of one king are not the friends of the next.
+-- The cards seen stay seen and the flags of the king who is dead go: the deck is the realm's and goes on, the years go
+-- on, and the friends of one king are not the friends of the next.
 new_reign = function()
   king = king + 1
   turns = 0
@@ -976,10 +1222,7 @@ function on_save()
   save_shape()
 end
 
--- **The face of the card is thrown away with the page**: it is a picture the page builds again, and the session it is read
--- from is not kept, because a block that lives is written to the card at every pause (docs/75).
 function on_close()
-  if view ~= nil then view:forget() end
   save_game()
   save_shape()
   sys.session_destroy('card')
@@ -1015,63 +1258,60 @@ while true do
       local dx = gesture.dx or 0
       if on_the_card == nil then
         -- A frame of a walk carries the step it has just made, so the place of the landing is this one minus the step.
-        on_the_card = inside(gx - dx, gy - (gesture.dy or 0), card_x, card_y, card_w, card_h)
+        on_the_card = inside(gx - dx, gy - (gesture.dy or 0), card_x + slide_px, card_y, card_w, card_h)
       end
-      if on_the_card then
+      if on_the_card and phase == 'choosing' then
         drag_dx = drag_dx + dx
         leaning, dirty = true, true
       end
     elseif kind == 'drag' then
-      -- The `drag` says the landing and carries the whole travel; the `move`s have already pulled the card. A card of a
-      -- choice takes the option of the side, and the card of a result or of a death goes on either way.
+      -- **The walk positions the card and the finger leaving holds it there**; a tap is what takes the option.
       local dx, dy = gesture.dx or 0, gesture.dy or 0
-      local landed = inside(gx, gy, card_x, card_y, card_w, card_h)
-      local leaned = leaning
+      local side = slide_side
+      if phase == 'choosing' and math.abs(dx) >= kPreviewPx and math.abs(dx) > math.abs(dy) then
+        side = (dx < 0) and 'left' or 'right'
+      end
       drag_dx, on_the_card, dirty, leaning = 0, nil, false, false
-      local walked = landed and math.abs(dx) >= kCommitPx and math.abs(dx) > math.abs(dy)
-      if walked and phase == 'choosing' then
-        restoring = false
-        choose((dx < 0) and 'left' or 'right')
-      elseif walked and phase == 'outcome' then
-        restoring = false
-        go_on()
-      elseif walked and phase == 'dead' then
-        restoring = false
-        new_reign()
-      elseif leaned then
-        restoring = true
+      if phase == 'choosing' and side ~= slide_side then
+        slide_side = side
+        slide_px = slide_for(side)
+        if kProbe then
+          console.print(string.format('[card_kingdom] slide dx=%d side=%s', slide_px, slide_side or '-'))
+        end
+        note_the_preview(side)
+        if stage_canvas ~= nil then stage_canvas:invalidate() end
+        ui.present('du')
       end
     elseif kind == 'tap' then
       on_the_card = nil
-      if phase == 'outcome' then
+      if phase == 'choosing' then
+        if slide_side ~= nil then choose(slide_side) end
+      elseif phase == 'outcome' then
         go_on()
       elseif phase == 'dead' then
         new_reign()
       end
     else
       on_the_card = nil
+      drag_dx, leaning, dirty = 0, false, false
     end
     gesture = touch.gesture()
   end
 
   if leaning and dirty and ui.idle() then
     dirty = false
-    local push = clamp(drag_dx / kCommitPx, -1, 1)
-    show_the_preview()
-    if view ~= nil then
-      if kProbe then console.print(string.format('[card_kingdom] lean push=%.2f', push)) end
-      pose(push)
+    local side = slide_side
+    if drag_dx <= -kPreviewPx then side = 'left' elseif drag_dx >= kPreviewPx then side = 'right' end
+    if side ~= slide_side then
+      slide_side = side
+      slide_px = slide_for(side)
+      if kProbe then
+        console.print(string.format('[card_kingdom] slide dx=%d side=%s', slide_px, slide_side or '-'))
+      end
+      note_the_preview(side)
+      if stage_canvas ~= nil then stage_canvas:invalidate() end
       ui.present('du')
     end
-  elseif restoring and ui.idle() then
-    -- **The card that goes back leaves a clean page**: the frames of the turn are `du` and their ghost would stay on the
-    -- glass until something else painted, so the way back is the pass that puts every level where it belongs.
-    restoring = false
-    drag_dx, dirty = 0, false
-    local words, hint = the_band()
-    show_band(words, hint)
-    pose(0)
-    ui.present(kPageMode)
   end
   sys.delay(20):await()
 end

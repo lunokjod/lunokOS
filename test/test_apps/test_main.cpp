@@ -2299,6 +2299,8 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   // card, an option or an effect (docs/30, docs/40).
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/cards.txt", "/apps/card_kingdom/res/cards.txt"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/endings.txt", "/apps/card_kingdom/res/endings.txt"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/deck.txt", "/apps/card_kingdom/res/deck.txt"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/clock.ttf", "/apps/card_kingdom/res/clock.ttf"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/card_kingdom"));
   storage->remove("/session/card_kingdom/state");
   storage->remove("/session/card_kingdom");
@@ -2314,6 +2316,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] card id=bishop_tithe kind=character"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] bars church=50 people=50 army=50 treasury=50"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase choosing king=1 turns=0 best=0 choice=-"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] deck name=Medieval Times start_year=1000"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
 
   const char* page = strstr(g_out, "[card_kingdom] page ");
@@ -2336,13 +2339,30 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(view.width * 3 / 4, mx0 + mw, "the four marks are in the top right corner");
   TEST_ASSERT_TRUE_MESSAGE(mx0 >= 0 && mx0 + mw <= view.width, page);
   TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(28, mh, "the mark of a bar is 3 mm");
-  // **The card is the texture of a 3D view** (0.3.0, and the kernel reads a texture into its block since 1.1.88): the face is
-  // written as an `ICS1` of the size of the card and the model of one quad loads it, which is what lets the finger turn it.
-  char face[64] = {0};
-  snprintf(face, sizeof(face), "[card_kingdom] face w=%d h=%d zoom=", cw, ch);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, face), g_out);
-  const char* view_line = strstr(g_out, "[card_kingdom] face ");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(view_line, " view=yes"), view_line);
+  // **The card takes one step** (0.6.0): the screen's capture holds the card in the middle, and a drag aligns it to
+  // one edge and leaves the opposite side band of the same width free for the text and the marks of the option.
+  const char* stage_line = strstr(g_out, "[card_kingdom] stage ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(stage_line, g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(stage_line, " capture=yes"), stage_line);
+  const char* side_line = strstr(g_out, "[card_kingdom] side band ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(side_line, g_out);
+  int sw = 0, sh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(side_line, "[card_kingdom] side band w=%d h=%d", &sw, &sh), side_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(view.width, cw + sw, "the side band is the room the card leaves at the edge");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(ch, sh, "the side band is as tall as the card");
+  const char* years_line = strstr(g_out, "[card_kingdom] years ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(years_line, g_out);
+  int yx = 0, yy = 0, yw = 0, yh = 0;
+  char clock[8] = {0};
+  TEST_ASSERT_EQUAL_INT_MESSAGE(5,
+                                sscanf(years_line, "[card_kingdom] years x=%d y=%d w=%d h=%d clock=%7s",
+                                       &yx, &yy, &yw, &yh, clock),
+                                years_line);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("yes", clock, "the clock mark comes from FontAwesome");
+  TEST_ASSERT_TRUE_MESSAGE(yy + yh <= my0, "the years are above the four counters");
+  TEST_ASSERT_TRUE_MESSAGE(yx >= 0 && yx + yw <= view.width, years_line);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(view.width * 3 / 4, yx + yw, "the years are in the top right corner");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] time year=1000 start_year=1000"), g_out);
 
   // **The card is on the glass**: the frame of the card, the frame of the picture and the words of both, in ink on paper
   // and nothing in between (docs/93).
@@ -2360,10 +2380,30 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(2, distinct, "the card must be paper and ink and nothing in between");
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, tones[0], "the words and the frames of the card must be ink");
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, tones[15], "the paper of the card must be paper");
+  int year_ink = 0;
+  for (int y = yy; y < yy + yh; ++y) {
+    for (int x = 0; x < view.width; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++year_ink;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, year_ink, "the clock and the years must be on the glass");
+  int top_ink = 0;
+  for (int y = my0; y < my0 + mh; ++y) {
+    for (int x = 0; x < view.width; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++top_ink;
+    }
+  }
+  int side_ink = 0;
+  for (int y = cy; y < cy + ch; ++y) {
+    for (int x = cx + cw + 1; x < view.width; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++side_ink;
+    }
+  }
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, side_ink, "the side of the centred card is empty before the drag");
 
-  // **A walk of the card to the left takes the left option, and the card leans while it is pulled** (0.2.0): the frames
-  // of a walk are `move` and the page shears its own capture; the swipe carries the whole travel and the page takes the
-  // option of that side, the bars move and the card says what happened.
+  // **A walk of the card to the left takes the left option, and the card takes one step to the edge** (0.6.0): the
+  // opposite side band shows the text and the signed marks of that option; the swipe carries the whole travel and
+  // the page takes the option of that side, the bars move and the card says what happened.
   const uint16_t mx = static_cast<uint16_t>(view.x + cx + cw / 2);
   const uint16_t my = static_cast<uint16_t>(view.y + cy + ch / 2);
   capture_begin();
@@ -2374,34 +2414,68 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
     pump_turns(200);
   }
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] lean push=-"), "the card must lean with the finger");
-  // **And the option of that side is said under the card from four millimetres of walk** (0.2.0): the action the finger
-  // is holding is the words of the band, and it is the left one.
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] preview left Pay the tithe"), g_out);
-  capture_begin();
-  for (int step = 4; step <= 5; ++step) {
-    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(mx - step * 30), my));
-    pump_turns(60);
+  int top_ink_drag = 0;
+  for (int y = my0; y < my0 + mh; ++y) {
+    for (int x = 0; x < view.width; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++top_ink_drag;
+    }
   }
+  TEST_ASSERT_EQUAL_INT_MESSAGE(top_ink, top_ink_drag, "the counters stay plain while the card is dragged");
+  int side_ink_drag = 0;
+  for (int y = cy; y < cy + ch; ++y) {
+    for (int x = cx + cw + 1; x < view.width; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++side_ink_drag;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, side_ink_drag,
+                                       "the side band opposite the card must show the option and its marks");
+  char slide_left[64] = {0};
+  snprintf(slide_left, sizeof(slide_left), "[card_kingdom] slide dx=%d side=left", -cx);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, slide_left), g_out);
+  // **And the text and the marks of the option of that side are in the band opposite the card** (0.6.2): one fixed
+  // mark and its signed number beside it (Church +12, People -8).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] preview left Pay the tithe: Church+12, People-8"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] side left marks church+12, people-8"), g_out);
+  // **The drag positions the card and leaving the finger holds it there** (0.7.0): nothing is chosen until a tap.
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  char held[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/game.txt", held, sizeof(held)), "the game was not read");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(held, "phase=choosing"), held);
+  TEST_ASSERT_NULL_MESSAGE(strstr(held, "phase=outcome"), held);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
+  pump_turns(60);
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(1200);
   capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase outcome king=1 turns=1 best=0 choice=left"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] bars church=62 people=42 army=50 treasury=50"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] time year=1001 start_year=1000"), g_out);
 
-  // **A walk of the card of the result goes on to the next card, either way** (0.3.0): the card of the outcome is read and
-  // not chosen, so the side does not matter, and the card that has been seen is not drawn again.
+  // **An informative card does not move and a swipe does nothing** (0.7.1): the result of a choice goes on with a tap.
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
   pump_turns(60);
-  for (int step = 1; step <= 5; ++step) {
+  for (int step = 1; step <= 3; ++step) {
     TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(mx + step * 30), my));
-    pump_turns(200);
+    pump_turns(120);
   }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(300);
+  capture_end(g_out, sizeof(g_out));
+  char informative[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/game.txt", informative, sizeof(informative)),
+                           "the game was not read");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(informative, "phase=outcome"), informative);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] slide dx="), g_out);
+  // **A tap on the card of the result goes on to the next card**: the card that has been seen is not drawn again.
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
+  pump_turns(60);
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(1200);
   capture_end(g_out, sizeof(g_out));
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] lean push=0."), g_out);
   const char* next = nullptr;
   for (const char* at = g_out; (at = strstr(at, "[card_kingdom] phase choosing king=1 turns=1 ")) != nullptr; ++at) next = at;
   TEST_ASSERT_NOT_NULL_MESSAGE(next, g_out);
@@ -2414,7 +2488,10 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/game.txt", saved, sizeof(saved)), "the game was not saved");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "phase=choosing"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "turns=1"), saved);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "church=62"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "start_year=1000"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "year=1001"), saved);
+  // The next card may be an event with an effect of its own, so the bars before it are what proves the choice.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "was=62 42 50 50"), saved);
 
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
@@ -2423,10 +2500,10 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
                            "the page saved no shape");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "v2"), saved);
   // **The page has no widget that takes the ring**: the shape is the layout and nothing else, and the capture of the
-  // stage goes with the page (docs/75).
+  // card goes with the page (docs/75).
   TEST_ASSERT_NULL_MESSAGE(strstr(saved, "focus"), saved);
   TEST_ASSERT_FALSE_MESSAGE(read_text(storage, "/session/card_kingdom/card", saved, sizeof(saved)),
-                            "the capture of the stage must be thrown away with the page");
+                            "the capture of the card must be thrown away with the page");
 
   // **A bar at its edge kills the king**: the treasurer's tax takes the treasury to the hundred, and the card that comes
   // after the choice is the ending of that bar and that edge (res/endings.txt).
@@ -2445,6 +2522,10 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
     TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(mx - step * 30), my));
     pump_turns(20);
   }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
+  pump_turns(60);
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(800);
   capture_end(g_out, sizeof(g_out));
@@ -2478,11 +2559,11 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   storage->remove("/session/card_kingdom/state");
   storage->remove("/session/card_kingdom");
   storage->remove("/data/card_kingdom/game.txt");
-  storage->remove("/data/card_kingdom/face.ics");
-  storage->remove("/data/card_kingdom/face.mesh");
   storage->remove("/data/card_kingdom");
   storage->remove("/apps/card_kingdom/res/cards.txt");
   storage->remove("/apps/card_kingdom/res/endings.txt");
+  storage->remove("/apps/card_kingdom/res/deck.txt");
+  storage->remove("/apps/card_kingdom/res/clock.ttf");
   storage->remove("/apps/card_kingdom/res");
   storage->remove("/apps/card_kingdom/card_kingdom.lua");
   storage->remove("/apps/card_kingdom/manifest.json");

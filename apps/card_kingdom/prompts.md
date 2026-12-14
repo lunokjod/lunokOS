@@ -521,7 +521,7 @@ The card is three bands, top to bottom:
 1. a double printed border 33 px inside the edge, with a small ornament in each corner;
 2. the top two thirds: the title at the very top, centred, in bold serif capitals, its letters 70 px high:
    The Jester
-   and under it the illustration, which ends by itself at two thirds of the height: The jester has made a song about the crown.
+   and under it the illustration, which ends by itself at two thirds of the height: The jester stands on a table before the laughing court, strumming a lute and singing from a long scroll of verses; a painted paper crown hangs from the scroll's ribbon, and the courtiers clutch their bellies and point at him.
 3. the bottom third, from 68% to 96% of the height and from 6% to 94% of the width: a framed rectangle, a
    third of the whole card, completely empty inside — nothing written, nothing drawn, no ornament in it.
 ```
@@ -539,7 +539,7 @@ The card is three bands, top to bottom:
 1. a double printed border 33 px inside the edge, with a small ornament in each corner;
 2. the top two thirds: the title at the very top, centred, in bold serif capitals, its letters 70 px high:
    The Jester
-   and under it the illustration, which ends by itself at two thirds of the height: The jester says the nobles whisper behind the door.
+   and under it the illustration, which ends by itself at two thirds of the height: The jester leans close to the king's ear with one hand cupped beside his mouth; behind them a heavy oak door stands ajar and three nobles in fur-trimmed cloaks whisper in the shadow beyond it.
 3. the bottom third, from 68% to 96% of the height and from 6% to 94% of the width: a framed rectangle, a
    third of the whole card, completely empty inside — nothing written, nothing drawn, no ornament in it.
 ```
@@ -575,7 +575,7 @@ The card is three bands, top to bottom:
 1. a double printed border 33 px inside the edge, with a small ornament in each corner;
 2. the top two thirds: the title at the very top, centred, in bold serif capitals, its letters 70 px high:
    The Merchant
-   and under it the illustration, which ends by itself at two thirds of the height: The merchant offers gold for a share of the port.
+   and under it the illustration, which ends by itself at two thirds of the height: The merchant kneels before the king and opens a heavy iron-bound chest overflowing with coins; through an arched window behind them the masts and cranes of a busy harbour are visible.
 3. the bottom third, from 68% to 96% of the height and from 6% to 94% of the width: a framed rectangle, a
    third of the whole card, completely empty inside — nothing written, nothing drawn, no ornament in it.
 ```
@@ -593,7 +593,7 @@ The card is three bands, top to bottom:
 1. a double printed border 33 px inside the edge, with a small ornament in each corner;
 2. the top two thirds: the title at the very top, centred, in bold serif capitals, its letters 70 px high:
    The Merchant
-   and under it the illustration, which ends by itself at two thirds of the height: The merchant asks for his gold back.
+   and under it the illustration, which ends by itself at two thirds of the height: The merchant stands stiffly before the king, holding an empty leather purse upside down in one hand and an open ledger in the other, his raised hand demanding payment; a closed strongbox sits on the table between them.
 3. the bottom third, from 68% to 96% of the height and from 6% to 94% of the width: a framed rectangle, a
    third of the whole card, completely empty inside — nothing written, nothing drawn, no ornament in it.
 ```
