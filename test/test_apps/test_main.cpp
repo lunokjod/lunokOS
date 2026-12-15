@@ -2421,6 +2421,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   const char* stage_line = strstr(g_out, "[card_kingdom] stage ");
   TEST_ASSERT_NOT_NULL_MESSAGE(stage_line, g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(stage_line, " capture=yes"), stage_line);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(stage_line, " face=read"), stage_line);
   const char* side_line = strstr(g_out, "[card_kingdom] side band ");
   TEST_ASSERT_NOT_NULL_MESSAGE(side_line, g_out);
   int sw = 0, sh = 0;
@@ -2483,6 +2484,27 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   // the page takes the option of that side, the bars move and the card says what happened.
   const uint16_t mx = static_cast<uint16_t>(view.x + cx + cw / 2);
   const uint16_t my = static_cast<uint16_t>(view.y + cy + ch / 2);
+  // **A drag that lands outside the card does not move it** (0.7.2): the card answers only a contact that begins on
+  // it, so a horizontal drag on the side band leaves the card centred and draws no option.
+  const uint16_t side_x = static_cast<uint16_t>(view.x + cx + cw + 40);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, side_x, my));
+  pump_turns(60);
+  for (int step = 1; step <= 4; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(side_x - step * 15), my));
+    pump_turns(60);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] slide dx="), g_out);
+  int side_ink_outside = 0;
+  for (int y = cy; y < cy + ch; ++y) {
+    for (int x = cx + cw + 1; x < view.width; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++side_ink_outside;
+    }
+  }
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, side_ink_outside, "a drag outside the card must leave it centred");
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
   pump_turns(60);
@@ -2529,6 +2551,10 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase outcome king=1 turns=1 best=0 choice=left"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] bars church=62 people=42 army=50 treasury=50"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] time year=1001 start_year=1000"), g_out);
+  // **The tap fills the arrow circle** (0.7.5): the pressed state is drawn and presented before the result page.
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] arrow filled side=left"), g_out);
+  // **The result is the same face and its picture is not read again** (0.7.5).
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " face=reused"), g_out);
 
   // **An informative card does not move and a swipe does nothing** (0.7.1): the result of a choice goes on with a tap.
   capture_begin();
@@ -2560,6 +2586,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   for (const char* at = next; (at = strstr(at, "[card_kingdom] card id=")) != nullptr; ++at) shown = at;
   TEST_ASSERT_NOT_NULL_MESSAGE(shown, g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(shown, "card id=bishop_tithe"), "a card that has been seen is not drawn again");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " face=read"), "another face reads its picture");
   // **And the game is on the disk**: the same file the page read at the start is the one that says what happened.
   char saved[1024] = {0};
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/game.txt", saved, sizeof(saved)), "the game was not saved");
@@ -2631,6 +2658,35 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase choosing king=2 turns=0 best=4 choice=-"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
 
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  // **A malformed condition never holds** (0.7.4): a card with an unknown bar in its `need` cannot come out.
+  static const char kBrokenNeedDeck[] =
+      "card probe_need normal\n"
+      "    text  A card whose need is malformed.\n"
+      "    need  ghost<30\n"
+      "    left  Left | church+1 | Left.\n"
+      "    right Right | church-1 | Right.\n"
+      "end\n";
+  TEST_ASSERT_TRUE(write_text(storage, "/apps/card_kingdom/res/cards.txt", kBrokenNeedDeck));
+  storage->remove("/data/card_kingdom/game.txt");
+  storage->remove("/session/card_kingdom/state");
+  pump_captured(200, g_out, sizeof(g_out), "run card_kingdom probe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] deck name=Medieval Times start_year=1000 cards=1"),
+                               g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] card id=probe_need"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase dead "), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  // **A deck without `/res/deck.txt` is not played**: the three files are one deck and the page says which is missing.
+  storage->remove("/apps/card_kingdom/res/deck.txt");
+  storage->remove("/session/card_kingdom/state");
+  pump_captured(200, g_out, sizeof(g_out), "run card_kingdom probe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] the deck is not on the disk: /res/deck.txt, /res/cards.txt and /res/endings.txt"),
+      g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] broken: the deck is not on the disk"), g_out);
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   storage->remove("/session/card_kingdom/state");

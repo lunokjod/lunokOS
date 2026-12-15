@@ -91,6 +91,9 @@ A **condition** is a list of tests joined by ` and `, and all of them have to ho
 | `+crusade` | the flag is set |
 | `-crusade` | the flag is not set |
 
+A condition that is not one of these tests never holds: a card with a malformed `need` never comes out,
+and an `if` with a malformed condition takes its `else` (or does nothing when it has no `else`).
+
 An **effect list** is a list of things joined by `,`:
 
 | Effect | What it does |
@@ -112,6 +115,9 @@ years and the four bars as marks in the top right corner, and the words of the m
   words of the card in that panel (`draw_the_words`). The card does not turn: a drag moves it in **one step**
   to the edge it points to, leaving the opposite side band of 160 px free; the stage keeps the still page in
   `sys.session('card', …)`, so the step is one blit of the capture, not a picture read or a texture turned.
+  The capture stays while the app is open: when the next face is the same card —the result of a choice is
+  painted on the same face— the stage is blitted back from it and only the panel changes, without reading
+  the picture again.
   An app without that file draws the placeholder face: the same border, the name of the card at the top and
   the box of the picture (`draw_the_card`).
 - **The panel is the app's** (`draw_the_panel`): whatever the picture leaves below 68% of its height —the box it
@@ -120,7 +126,9 @@ years and the four bars as marks in the top right corner, and the words of the m
 - **The arrow over the card** (`draw_the_arrow`): on a choosing card, when it takes its step, a white disc
   with a thick rim and a big black arrow appears over the card pointing to the side of the slide; the card
   is aligned to that edge of the screen and stays there when the finger leaves until a tap takes the option
-  or another drag moves it to the other side. An informative card does not move: it is passed with a tap.
+  or another drag moves it to the other side. On that tap the circle fills with ink and the arrow turns to
+  paper as its pressed state before the page of the result arrives. An informative card does not move: it is
+  passed with a tap.
 - **The years and the four bars** (`ui.canvas` of the top right corner): above the counters, a clock mark and
   `Year 1000 · 0 years` in the secondary size —the clock is the `time` glyph of FontAwesome (U+F017), cut
   into `res/clock.ttf` by `tools/make_keys.py`; below it, a mark and the number at scale 4 — a cross for the
@@ -156,8 +164,8 @@ The shape of the view is kept in `sys.session('state', 1024)` under `kLayout = '
 nothing else, because the page has no widget that takes the ring of the dial. The game in progress —the
 bars, the flags, the card on the table, the ending, the starting year and the year— is **data of the app**,
 not shape, and lives in its own file (docs/30, docs/45). The capture of the stage lives in
-`sys.session('card', …)` while the page is open, so the card can be blitted at the slide offset without
-reading the picture again; it is destroyed with every page and with the app (docs/75).
+`sys.session('card', …)` while the app is open, so the card can be blitted at the slide offset and a same
+face is reused without reading the picture again; it is destroyed with the app (docs/75).
 
 ## Its data
 

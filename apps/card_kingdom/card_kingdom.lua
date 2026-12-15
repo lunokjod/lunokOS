@@ -1,4 +1,4 @@
--- card_kingdom: a king, four bars and a card that is dragged left or right (0.7.1).
+-- card_kingdom: a king, four bars and a card that is dragged left or right (0.7.5).
 --
 -- The cards, their options, their effects and the endings are text files beside this one
 -- (`res/cards.txt`, `res/endings.txt` and `res/deck.txt`), and this page is what reads them, holds the four
@@ -16,8 +16,9 @@ local kPageMode = 'gl16'
 local kBarNames = { 'church', 'people', 'army', 'treasury' }
 local kBarOf = { church = true, people = true, army = true, treasury = true }
 local kDefaultDeck = 'Medieval Times'
+local kDefaultYear = 1000
 local deck_name = kDefaultDeck
-local deck_start_year = 0
+local deck_start_year = kDefaultYear
 local bar_title = {}
 
 local kProbe = false
@@ -84,33 +85,39 @@ local endings = {}
 local ending_of = {}
 
 -- A condition is a list of tests that all have to hold: `army<30`, `church>70`, `+flag` and `-flag`.
+-- An absent condition is `nil` (true); a malformed one is `false` (never true).
 local function parse_cond(text)
+  local rest = trim(text)
+  if rest == '' then return false end
   local test = {}
   local from = 1
-  local rest = trim(text)
   while true do
     local at = rest:find(' and ', from, true)
     local part = trim((at ~= nil) and rest:sub(from, at - 1) or rest:sub(from))
-    if part ~= '' then
-      local bar, value = part:match('^(%a+)%s*<%s*(%d+)$')
+    if part == '' then return false end
+    local bar, value = part:match('^(%a+)%s*<%s*(%d+)$')
+    if bar ~= nil and kBarOf[bar] then
+      test[#test + 1] = { op = 'lt', bar = bar, n = tonumber(value) }
+    else
+      bar, value = part:match('^(%a+)%s*>%s*(%d+)$')
       if bar ~= nil and kBarOf[bar] then
-        test[#test + 1] = { op = 'lt', bar = bar, n = tonumber(value) }
+        test[#test + 1] = { op = 'gt', bar = bar, n = tonumber(value) }
+      elseif part:sub(1, 1) == '+' then
+        local flag = trim(part:sub(2))
+        if not flag:match('^[%w_]+$') then return false end
+        test[#test + 1] = { op = 'set', flag = flag }
+      elseif part:sub(1, 1) == '-' then
+        local flag = trim(part:sub(2))
+        if not flag:match('^[%w_]+$') then return false end
+        test[#test + 1] = { op = 'clear', flag = flag }
       else
-        bar, value = part:match('^(%a+)%s*>%s*(%d+)$')
-        if bar ~= nil and kBarOf[bar] then
-          test[#test + 1] = { op = 'gt', bar = bar, n = tonumber(value) }
-        elseif part:sub(1, 1) == '+' then
-          test[#test + 1] = { op = 'set', flag = trim(part:sub(2)) }
-        elseif part:sub(1, 1) == '-' then
-          test[#test + 1] = { op = 'clear', flag = trim(part:sub(2)) }
-        end
+        return false
       end
     end
     if at == nil then break end
     from = at + 5
-    if from > #rest then break end
+    if from > #rest then return false end
   end
-  if #test == 0 then return nil end
   return test
 end
 
@@ -246,9 +253,7 @@ local function parse_deck(text)
   end
 end
 
-local function load_deck_config()
-  local text = fs.read('/res/deck.txt')
-  if text == nil then return end
+local function load_deck_config(text)
   for raw in text:gmatch('[^\n]+') do
     local at = raw:find('#', 1, true)
     local line = trim((at ~= nil) and raw:sub(1, at - 1) or raw)
@@ -269,13 +274,14 @@ local function load_deck_config()
 end
 
 local function load_deck()
-  load_deck_config()
+  local config = fs.read('/res/deck.txt')
   local deck = fs.read('/res/cards.txt')
   local ends = fs.read('/res/endings.txt')
-  if deck == nil or ends == nil then
+  if config == nil or deck == nil or ends == nil then
     console.print('[card_kingdom] the deck is not on the disk: /res/deck.txt, /res/cards.txt and /res/endings.txt')
     return
   end
+  load_deck_config(config)
   parse_deck(deck)
   parse_deck(ends)
   if kProbe then
@@ -299,6 +305,7 @@ local ending = nil
 
 local function holds(cond)
   if cond == nil then return true end
+  if cond == false then return false end
   for _, t in ipairs(cond) do
     if t.op == 'lt' then
       if not (bars[t.bar] < t.n) then return false end
@@ -520,6 +527,8 @@ local stage_w = 0
 local drag_dx, on_the_card, leaning, dirty = 0, nil, false, false
 local slide_px, slide_side = 0, nil
 local preview_side = nil
+local arrow_pressed = false
+local face_cached_id, face_cached_geometry = nil, nil
 
 local function keep(widget)
   if widget ~= nil then widgets[#widgets + 1] = widget end
@@ -529,10 +538,10 @@ end
 local function release_page()
   for _, widget in ipairs(widgets) do widget:release() end
   widgets = {}
-  sys.session_destroy('card')
   stage_canvas, band_canvas, card_block, meters_canvas = nil, nil, nil, nil
   slide_px, slide_side = 0, nil
   preview_side = nil
+  arrow_pressed = false
 end
 
 local function even(value)
@@ -697,8 +706,7 @@ local function the_face()
   return nil, nil, ''
 end
 
-local function draw_the_card(c, ox, oy)
-  local id, img, words = the_face()
+local function draw_the_card(c, ox, oy, id, img, words)
   local path = (id ~= nil) and (kPictures .. id .. '.png') or nil
   local painted = false
   if path ~= nil and fs.stat(path) ~= nil then
@@ -749,25 +757,28 @@ end
 
 local draw_the_side = nil
 
-local function draw_the_arrow(c, side)
+local function draw_the_arrow(c, side, pressed)
   local cx = clamp(card_x + card_w // 2 + slide_px, 80, W - 80)
   local cy = card_y - stage_y + card_h // 2
   local radius = 60
-  c:disc(cx, cy, radius, 15)
-  c:circle(cx, cy, radius, 0)
-  c:circle(cx, cy, radius - 1, 0)
-  c:circle(cx, cy, radius - 2, 0)
+  c:disc(cx, cy, radius, pressed and 0 or 15)
+  if not pressed then
+    c:circle(cx, cy, radius, 0)
+    c:circle(cx, cy, radius - 1, 0)
+    c:circle(cx, cy, radius - 2, 0)
+  end
+  local mark = pressed and 15 or 0
   local dir = (side == 'left') and -1 or 1
   local x0, x1 = cx - 48, cx + 10
   if dir < 0 then x0, x1 = 2 * cx - x1, 2 * cx - x0 end
-  c:rect(x0, cy - 12, x1 - x0, 24, 0)
+  c:rect(x0, cy - 12, x1 - x0, 24, mark)
   local base_x = cx + dir * 8
   local head_len, head_half = 40, 42
   for dy = -head_half, head_half, 2 do
     local width = math.floor(head_len * (1 - math.abs(dy) / head_half) + 0.5)
     if width > 0 then
       local left = (dir > 0) and base_x or (base_x - width)
-      c:rect(left, cy + dy, width, 2, 0)
+      c:rect(left, cy + dy, width, 2, mark)
     end
   end
 end
@@ -778,13 +789,31 @@ local function build_the_stage()
   if stage_canvas == nil then return end
   stage_canvas:place(0, stage_y)
   stage_canvas:clear(15)
-  draw_the_card(stage_canvas, card_x, card_y - stage_y)
+  local face_id, face_img, face_words = the_face()
+  local geometry = string.format('%d,%d,%d,%d,%d,%d,%d,%d', W, H, stage_w, stage_h, card_w, card_h, card_x,
+                                 card_y - stage_y)
   local need = (stage_w // 2) * stage_h
   card_block = sys.session('card', need)
-  if not (card_block ~= nil and card_block:size() >= need and card_block:alive() and
-      stage_canvas:capture(card_block, 0) ~= nil) then
+  local has_block = card_block ~= nil and card_block:alive() and card_block:size() >= need
+  -- **A face that is the same is not read again**: the result of a choice is the same card, so the capture is
+  -- blitted back and only the panel is painted again, without decoding the picture.
+  local reused = false
+  if has_block and face_id ~= nil and face_cached_id == face_id and face_cached_geometry == geometry then
+    reused = stage_canvas:blit(card_block, 0, 0, 0, stage_w, stage_h) ~= nil
+  end
+  if reused then
+    draw_the_panel(stage_canvas, card_x, card_y - stage_y)
+    draw_the_words(stage_canvas, card_x, card_y - stage_y, face_words)
+  else
+    stage_canvas:clear(15)
+    draw_the_card(stage_canvas, card_x, card_y - stage_y, face_id, face_img, face_words)
+  end
+  if not (has_block and stage_canvas:capture(card_block, 0) ~= nil) then
     card_block = nil
+    face_cached_id, face_cached_geometry = nil, nil
     console.print('[card_kingdom] the stage has no capture: the card slides without a cached page')
+  else
+    face_cached_id, face_cached_geometry = face_id, geometry
   end
   -- **The still page is put back shifted**: the capture has paper around the card, so a blit at the slide offset
   -- moves the card and leaves the uncovered side white; the arrow is drawn over it and is not in the capture.
@@ -793,18 +822,18 @@ local function build_the_stage()
     if card_block ~= nil and card_block:alive() then
       c:blit(card_block, 0, slide_px, 0, stage_w, stage_h)
     else
-      draw_the_card(c, card_x + slide_px, card_y - stage_y)
+      draw_the_card(c, card_x + slide_px, card_y - stage_y, face_id, face_img, face_words)
     end
     if slide_side ~= nil then
-      draw_the_arrow(c, slide_side)
+      draw_the_arrow(c, slide_side, arrow_pressed)
       if draw_the_side ~= nil then draw_the_side(c, slide_side) end
     end
   end
   stage_canvas:invalidate()
   keep(stage_canvas)
   if kProbe then
-    console.print(string.format('[card_kingdom] stage w=%d h=%d capture=%s', stage_w, stage_h,
-                                (card_block ~= nil) and 'yes' or 'no'))
+    console.print(string.format('[card_kingdom] stage w=%d h=%d capture=%s face=%s', stage_w, stage_h,
+                                (card_block ~= nil) and 'yes' or 'no', reused and 'reused' or 'read'))
   end
 end
 
@@ -922,6 +951,7 @@ end
 
 local function holds_on(cond, b, f)
   if cond == nil then return true end
+  if cond == false then return false end
   for _, t in ipairs(cond) do
     if t.op == 'lt' then
       if not (b[t.bar] < t.n) then return false end
@@ -1135,7 +1165,7 @@ local function build_page()
     local label = add_label(kMargin, 40, W - 2 * kMargin, H - 64, 0)
     if label ~= nil then
       label.align, label.valign = 'left', 'top'
-      label.text = 'The cards are not on the disk: /res/cards.txt and /res/endings.txt.'
+      label.text = 'The cards are not on the disk: /res/deck.txt, /res/cards.txt and /res/endings.txt.'
     end
     report()
     return
@@ -1267,8 +1297,13 @@ while true do
     elseif kind == 'drag' then
       -- **The walk positions the card and the finger leaving holds it there**; a tap is what takes the option.
       local dx, dy = gesture.dx or 0, gesture.dy or 0
+      local landed = on_the_card
+      if landed == nil then
+        -- In a `drag`, x/y is the point where the finger came down.
+        landed = inside(gx, gy, card_x + slide_px, card_y, card_w, card_h)
+      end
       local side = slide_side
-      if phase == 'choosing' and math.abs(dx) >= kPreviewPx and math.abs(dx) > math.abs(dy) then
+      if phase == 'choosing' and landed and math.abs(dx) >= kPreviewPx and math.abs(dx) > math.abs(dy) then
         side = (dx < 0) and 'left' or 'right'
       end
       drag_dx, on_the_card, dirty, leaning = 0, nil, false, false
@@ -1285,7 +1320,19 @@ while true do
     elseif kind == 'tap' then
       on_the_card = nil
       if phase == 'choosing' then
-        if slide_side ~= nil then choose(slide_side) end
+        if slide_side ~= nil then
+          -- The filled arrow is painted before the result page replaces it.
+          arrow_pressed = true
+          if stage_canvas ~= nil then
+            stage_canvas:invalidate()
+            ui.present('du')
+            wait_for_ink()
+          end
+          if kProbe then
+            console.print(string.format('[card_kingdom] arrow filled side=%s', slide_side or '-'))
+          end
+          choose(slide_side)
+        end
       elseif phase == 'outcome' then
         go_on()
       elseif phase == 'dead' then
