@@ -5248,7 +5248,8 @@ nothing else.
   per gesture, of the type `[I][TOUCH] tap 200,400 dx 0 dy 0 spread 0, 1 finger(s), 380 ms`, and the same for `drag`,
   `long`, `two`, `pinch`, `double` and `triple` (`2 finger(s)` when the gesture is of two). A gesture is **an event and
   not a frame** —a slide is said once, on lifting the finger, and a touch when the multi-touch window closes—, that is,
-  the register does not fill up. It is the line that says what the system has done with a hand when what the person sees
+  the register does not fill up. **`move` is not written**: it is the path frame of the finger and would fill the register
+  with one line per frame. It is the line that says what the system has done with a hand when what the person sees
   does not match what the board does (docs/85).
 - **A two-finger gesture is said by the largest of the two it can make**: if the distance has changed more than the
   middle has moved, it is `pinch`; if the middle has moved more, it is `drag` with `fingers = 2`. And **both numbers

@@ -9,8 +9,9 @@ A board-game die that rolls under the finger and lands on a face: a d4, a d6, a 
   the die it was left on; the `state` keeps the pose of a die and not which die it is (docs/30, docs/45).
 - **Swipe on the glass**: the die follows the finger —the drag pre-multiplies a screen turn on the current matrix— and the swipe
   decides **whether the die rolls and how hard**, not where it ends.
-- **The die lands on a face it chooses** (0.3.0): the landing is drawn at random from the 24 orientations that put a face to the
-  glass with the pips upright, one chance each, and the die **tumbles to it** about the only axis that takes it there, with one
+- **The die lands on a face it chooses** (0.3.0): the landing is drawn at random from the rests of that die —4 for the d4,
+  24 for the d6, 8 for the d8 and 12 for the d12—, one chance each, and the die **tumbles to it** about the only axis that
+  takes it there, with one
   turn or two on top, slowing down with an ease-out and stopping exactly on the face. A die that always came out the same face was
   not a die: the total it turned was written in the swipe, so a flick of the usual length went half a turn and the die only ever
   showed the same two faces.
@@ -34,8 +35,8 @@ Each model is a `V3D1` text of its vertices, a texture coordinate a corner and t
 out of one place, so a face and the square of the cube it covers cannot disagree. `view:load()` reads it once and keeps it in the
 memory that is not the heap.
 
-The page keeps what happens **inside** the view: the orientation, the roll and the landing it draws, the nearest of the 24 landings
-when the finger places the die, the value, the fall to the floor and the rise to the pose. That split is the point of the control: a game rolls a die and a viewer of models stands still,
+The page keeps what happens **inside** the view: the orientation, the roll and the landing it draws, the nearest of the rests
+of that die when the finger places it, the value, the fall to the floor and the rise to the pose. That split is the point of the control: a game rolls a die and a viewer of models stands still,
 with the same widget and the same pixels (docs/30, docs/90).
 
 ## The four dice
@@ -83,7 +84,7 @@ gave it, slows down once and stops. The last thirty per cent of the roll is the 
 lifted a little (`kFinalDrop` −10 px). A tap on the die ends the roll at the face it was already turning to.
 
 **A slow drag is a placement and not a roll**: below `kSpinMin` the die does not draw a landing. It turns with the finger and
-**brakes into the nearest** of the 24 orientations, over `2·angle / speed` clamped between `kSettleMinMs` 120 and `kSettleMaxMs`
+**brakes into the nearest** of the rests of that die, over `2·angle / speed` clamped between `kSettleMinMs` 120 and `kSettleMaxMs`
 1200 — a constant braking, so the speed falls from the one it has to zero and never starts again. Before 0.3.0 the brake was a
 smoothstep of 240 to 580 ms whatever the speed: it stopped the die, turned it a second time and stopped it again. The angle comes
 from the score of the snap itself, because the dot of two turns is `1 + 2 cos θ`.

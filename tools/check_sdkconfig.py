@@ -1,6 +1,6 @@
 # **The build configuration the code assumes** (1.1.84): the pages of this system speak Latin-1, the disk of the IDF speaks UTF-8,
 # and `lib/hal/include/hal/encoding.h` converts every name both ways — which is only right when the API of FatFs is
-# `CONFIG_FATFS_API_ENCODING_UTF_8`. Two ways of losing that are silent, and both were found on 14/12:
+# `CONFIG_FATFS_API_ENCODING_UTF_8`. Three ways of losing that are silent, and all were found on 14/12:
 #
 #  * **A `sdkconfig.<env>` wins over `sdkconfig.defaults`**: an environment whose file was generated before the line existed keeps
 #    `ANSI_OEM` for ever, and the card saves `cançó` as `canÃ§Ã³` while the app still shows it right —`to_latin` undoes the
@@ -10,6 +10,9 @@
 #    comment nor `CONFIG_` is a setting that never lands, and the warning goes by in a configure of two hundred lines. What left
 #    one was a sentence broken in two, with a line beginning with a backtick, and the long names of the card were the setting that
 #    nearly went with it. This refuses it (docs/80).
+#  * **A shared file without the UTF-8 choice** falls back to the IDF default, which is `ANSI_OEM`, in a fresh environment; every
+#    `sdkconfig.defaults` and `sdkconfig.defaults.<env>` must carry `CONFIG_FATFS_API_ENCODING_UTF_8=y`. And a file that is not
+#    UTF-8 text is refused with its name and not with a Python traceback.
 #
 # Run on its own:
 #     python3 tools/check_sdkconfig.py            # say what is wrong, and repair every sdkconfig.<env> of the tree
@@ -52,16 +55,36 @@ def the_live_name(target):
     return target if target.startswith("sdkconfig.") else "sdkconfig." + target
 
 
-def malformed(path):
+def read_utf8(path):
+    """The text of the file, or None when its bytes are not UTF-8."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except UnicodeDecodeError:
+        return None
+
+
+def malformed(text):
     """The lines of a defaults file that are not blank, not a comment and not a setting: what the generator drops."""
     found = []
-    with open(path, encoding="utf-8") as handle:
-        for number, line in enumerate(handle, 1):
-            text = line.strip()
-            if not text or text.startswith("#") or text.startswith("CONFIG_"):
-                continue
-            found.append((number, text))
+    for number, line in enumerate(text.splitlines(), 1):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or stripped.startswith("CONFIG_"):
+            continue
+        found.append((number, stripped))
     return found
+
+
+def utf8_chosen(text):
+    """Whether the last choice of the FatFs API in the file is UTF-8."""
+    chosen = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped == KEPT_CHOICE:
+            chosen = True
+        elif stripped == OLD_CHOICE or stripped == OLD_OFF:
+            chosen = False
+    return chosen
 
 
 def with_the_utf8_choice(text):
@@ -92,8 +115,11 @@ def main(argv, root, target, tell):
         if not os.path.isfile(path):
             continue
 
-        with open(path, encoding="utf-8") as handle:
-            text = handle.read()
+        text = read_utf8(path)
+        if text is None:
+            tell("%s: it is not UTF-8 text" % name)
+            wrong += 1
+            continue
         if OLD_CHOICE not in text:
             continue
 
@@ -111,12 +137,20 @@ def main(argv, root, target, tell):
     # **And the shared files, which are what a person writes by hand**: a line that is not a setting is a setting that never
     # lands, and the generator says it once in a configure of two hundred lines (docs/80).
     for name in the_shared_files(root):
-        for number, text in malformed(os.path.join(root, name)):
-            tell("%s: line %d is not a setting, so the generator ignores it: %s" % (name, number, text))
+        text = read_utf8(os.path.join(root, name))
+        if text is None:
+            tell("%s: it is not UTF-8 text" % name)
+            wrong += 1
+            continue
+        for number, line in malformed(text):
+            tell("%s: line %d is not a setting, so the generator ignores it: %s" % (name, number, line))
+            wrong += 1
+        if not utf8_chosen(text):
+            tell("%s: it does not set %s (the IDF default is ANSI/OEM)" % (name, KEPT_CHOICE))
             wrong += 1
 
     if wrong == 0:
-        tell("check_sdkconfig: the shared files are settings and the API of FatFs is UTF-8")
+        tell("check_sdkconfig: the shared files are settings, set the UTF-8 FatFs API and are UTF-8 text")
     return wrong
 
 

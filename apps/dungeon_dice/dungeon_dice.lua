@@ -1,4 +1,4 @@
--- dungeon_dice: a die of board games that rolls under the finger and lands on a face (0.3.0), and the die is one of four.
+-- dungeon_dice: a die of board games that rolls under the finger and lands on a face (0.3.1), and the die is one of four.
 --
 -- The cube is a model of the system's 3D view: `ui.view3d` loads `res/die.mesh`, projects it and puts the six faces on it, and this
 -- page only says where the camera is and how the die is turned. What happens inside the view —the roll, the landing on a face, the
@@ -135,7 +135,7 @@ local function save_rotation(m)
     for j = 1, 3 do values[#values + 1] = string.format('%.6f', m[i][j]) end
   end
   block:clear()
-  block:write(0, kLayout .. '\nfocus=die\nm=' .. table.concat(values, ' ') .. '\n')
+  block:write(0, kLayout .. '\nm=' .. table.concat(values, ' ') .. '\n')
   return true
 end
 

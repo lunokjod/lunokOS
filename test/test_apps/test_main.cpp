@@ -2264,6 +2264,83 @@ void test_the_dungeon_dice_turns_with_the_finger(void) {
   storage->remove("/apps/dungeon_dice");
 }
 
+// **A 3D view reads a texture larger than the old scratch and a table after an odd face count** (1.1.90): the
+// Card Kingdom assertion removed in `8815cc85` was the only case that loaded a texture bigger than the 8 KB
+// scratch and a one-face model. This restores that path with a 160x120 ICS1 (9,608 B) and checks that the view
+// is ready and paints its ink.
+void test_a_view3d_reads_a_large_texture_and_a_one_face_table(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board("m5stack-paper");
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/xview3d"));
+  const uint16_t width = 160;
+  const uint16_t height = 120;
+  const size_t texture_bytes = 8u + static_cast<size_t>(width / 2) * height;
+  static uint8_t texture[8 + 80 * 120];
+  TEST_ASSERT_EQUAL_UINT32(sizeof(texture), texture_bytes);
+  memcpy(texture, "ICS1", 4);
+  texture[4] = static_cast<uint8_t>(width & 0xFF);
+  texture[5] = static_cast<uint8_t>(width >> 8);
+  texture[6] = static_cast<uint8_t>(height & 0xFF);
+  texture[7] = static_cast<uint8_t>(height >> 8);
+  memset(texture + 8, 0, texture_bytes - 8);
+  hal::FileSlot slot;
+  TEST_ASSERT_TRUE(storage->open("/data/xview3d/big.ics", hal::OpenMode::kWrite, slot));
+  TEST_ASSERT_EQUAL_INT32(static_cast<int32_t>(texture_bytes),
+                          storage->write(slot, texture, static_cast<uint32_t>(texture_bytes)));
+  storage->close(slot);
+  static const char kModel[] =
+      "V3D1\n"
+      "v -1 1 0\n"
+      "v 1 1 0\n"
+      "v 1 -1 0\n"
+      "v -1 -1 0\n"
+      "t 0 0\n"
+      "t 1 0\n"
+      "t 1 1\n"
+      "t 0 1\n"
+      "f big.ics 1/1 2/2 3/3 4/4\n";
+  TEST_ASSERT_TRUE(write_text(storage, "/data/xview3d/big.mesh", kModel));
+  static const char kSource[] =
+      "ui.clear(15)\n"
+      "local view = ui.view3d(240, 240)\n"
+      "if view == nil then console.print('[view3d] nil'); app.exit() end\n"
+      "view.model = fs.data('big.mesh')\n"
+      "view.paper = 15\n"
+      "view.ink = 0\n"
+      "view.edges = false\n"
+      "view.camera = 0\n"
+      "view:place(0, 0)\n"
+      "local ok = view:load()\n"
+      "console.print(string.format('[view3d] ok=%s vertices=%d faces=%d textures=%d error=%s', tostring(ok), "
+      "view.vertices, view.faces, view.textures, tostring(view.error)))\n"
+      "view:invalidate()\n"
+      "ui.present('gl16')\n"
+      "while true do sys.delay(20):await() end\n";
+  TEST_ASSERT_TRUE(add_app(storage, "xview3d",
+                           "{\"title\":\"View3D\",\"version\":\"0.1.0\",\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           kSource));
+  pump_captured(200, g_out, sizeof(g_out), "run xview3d");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[view3d] ok=true vertices=4 faces=1 textures=1"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int ink = 0;
+  for (int y = 24; y < 216; y += 8) {
+    for (int x = 24; x < 216; x += 8) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++ink;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_MESSAGE(40, ink, g_out);
+  kernel::shell::close_app();
+  pump_turns(10);
+  storage->remove("/data/xview3d/big.mesh");
+  storage->remove("/data/xview3d/big.ics");
+  storage->remove("/data/xview3d");
+  storage->remove("/apps/xview3d/app.lua");
+  storage->remove("/apps/xview3d/manifest.json");
+  storage->remove("/apps/xview3d");
+}
+
 // **The ink of the box of the piece that comes, summed up in one number** (1.1.44): the box is paper and the piece is ink, so a
 // sum of where the ink is says whether the picture changed. It is a hash and not a count, because two pieces of four cells have
 // the same ink and what changes is the shape (docs/45, docs/85).
@@ -23250,6 +23327,18 @@ void test_every_gesture_says_what_it_is_and_how_many_fingers(void) {
   // The place and the movement are in it, and the chip's frame is the one it says.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "dx 0 dy 0"), g_out);
 
+  // **The path of the finger is not in the register**: a one-finger walk says a `drag` at the lift and no `move` line.
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, 200, 400));
+  pump_turns(10);
+  TEST_ASSERT_TRUE(panel->finger_move(0, 240, 400));
+  pump_turns(10);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[I][TOUCH] drag "), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[I][TOUCH] move "), g_out);
+
   // **Two fingers are a gesture of their own and say two**: `two` comes out as soon as the pair is seen, and the pinch that comes when
   // they move apart also says two (docs/30, docs/50).
   capture_begin();
@@ -27429,6 +27518,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game);
   RUN_TEST(test_the_tetris_turns_with_the_finger_and_clears_the_rows);
   RUN_TEST(test_the_dungeon_dice_turns_with_the_finger);
+  RUN_TEST(test_a_view3d_reads_a_large_texture_and_a_one_face_table);
   RUN_TEST(test_card_kingdom_swipes_a_card_and_dies_at_the_edge);
   RUN_TEST(test_a_restored_game_never_puts_the_piece_that_falls_in_the_box);
   RUN_TEST(test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new);

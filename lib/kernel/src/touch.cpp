@@ -198,16 +198,19 @@ void emit(const char* kind, uint16_t x, uint16_t y, int16_t dx, int16_t dy, int1
   // this number instead of a flag that a broken offset can leave at zero, which is what left them dead after a sleep.
   slot.glass_x = (fingers < 2) ? g_start_glass_x : 0;
   slot.glass_y = (fingers < 2) ? g_start_glass_y : 0;
-  // **And every gesture says what it is, where and with how many fingers** (0.179.28): every gesture of this system is made here and nowhere
+  // **Every gesture says what it is, where and with how many fingers** (0.179.28): every gesture of this system is made here and nowhere
   // else, so this one line is the whole of what a person with the board in their hand cannot see —the chip gives points
   // and the names are the kernel's—. It is `kLogInfo` and not a debug line because a gesture is **one event and not a
   // frame**: a drag is said once, on the lift, and so is a tap when the window of the multi-tap closes, so a panel moved
-  // all over costs a handful of lines and not one a turn (docs/30, docs/85).
-  log_printf(pal::kLogInfo, "TOUCH", "%s %u,%u dx %d dy %d spread %d, %u finger(s), %d ms%s%s", kind,
-             static_cast<unsigned>(x), static_cast<unsigned>(y), static_cast<int>(dx),
-             static_cast<int>(dy), static_cast<int>(spread), static_cast<unsigned>(fingers),
-             static_cast<int>(held_ms), slot.on_the_bar ? " on the bar" : "",
-             slot.on_the_strip ? " on the strip" : "");
+  // all over costs a handful of lines and not one a turn (docs/30, docs/85). **A `move` is the frame path and not a
+  // gesture**: it is not written, or a finger walking across the glass would fill the register (docs/30).
+  if (!is_a_move) {
+    log_printf(pal::kLogInfo, "TOUCH", "%s %u,%u dx %d dy %d spread %d, %u finger(s), %d ms%s%s", kind,
+               static_cast<unsigned>(x), static_cast<unsigned>(y), static_cast<int>(dx),
+               static_cast<int>(dy), static_cast<int>(spread), static_cast<unsigned>(fingers),
+               static_cast<int>(held_ms), slot.on_the_bar ? " on the bar" : "",
+               slot.on_the_strip ? " on the strip" : "");
+  }
 }
 
 // A tap that is alone becomes a `tap`; two in a row inside the window are a `double` and three are a

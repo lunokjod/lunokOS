@@ -60,7 +60,7 @@ COPY_APPS = env.GetProjectOption("custom_apps_copied", "no").lower() in ("yes", 
 # **What of an app never reaches a disk**: the portraits of the shop and the pictures a generator gave, which are the
 # sources of the faces the app reads and megabytes each (docs/41, docs/70).
 NOT_FOR_THE_BOARD = shutil.ignore_patterns("shots", "shoots", "source")
-# Los nombres que no viajan (el cridaner `ignore_patterns` no serveix aquí, que això enllaça i no copia).
+# The names that do not travel (`shutil.ignore_patterns` does not help here: this links and does not copy).
 LEAVINGS = ("shots", "shoots", "source")
 
 
