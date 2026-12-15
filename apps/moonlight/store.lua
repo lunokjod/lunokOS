@@ -424,7 +424,8 @@ function M.install(id, say)
       -- megabytes of pictures inside an app of sixty kilobytes are not an app. The gallery asks the repository for them when somebody opens
       -- its page (docs/30, docs/41, docs/70).
       local is_shots = (one.rel == 'res/shots') or (one.rel == 'res/shoots')
-      if is_shots then
+      local is_decks = (one.rel == 'res/decks')
+      if is_shots or is_decks then
         -- and nothing is done with this entry
       elseif one.dir then
         fs.mkdir(work .. '/' .. one.rel)
@@ -590,7 +591,9 @@ function M.footprint(id)
     if type(entries) ~= 'table' then return end
     for _, one in ipairs(entries) do
       if one.type == 'dir' then
-        if one.name ~= 'shots' and one.name ~= 'shoots' then walk(path .. '/' .. one.name, one.name) end
+        if one.name ~= 'shots' and one.name ~= 'shoots' and one.name ~= 'decks' then
+          walk(path .. '/' .. one.name, one.name)
+        end
       else
         bytes = bytes + (tonumber(one.size) or 0)
         files = files + 1

@@ -57,3 +57,11 @@ openweather.txt
 # una persona l'ha posat a mà— tampoc no es puja. La línia de dalt ja agafa el nom del fitxer; aquesta agafa la carpeta,
 # que és el que una còpia amb un altre nom deixaria escapar.
 data/weather/
+
+# **Card Kingdom deck sources and generated prompts stay local** (0.8.0): the repository keeps the deck data,
+# the faces and the cover, not the 135 MB of image-generator sources nor the prompts generated from them. The
+# deck's README keeps the picture style so the faces can be made again.
+apps/card_kingdom/res/decks/*/source/
+apps/card_kingdom/res/decks/*/prompt/
+apps/card_kingdom/res/decks/*/prompts.md
+apps/card_kingdom/res/decks/*/image-prompt.md

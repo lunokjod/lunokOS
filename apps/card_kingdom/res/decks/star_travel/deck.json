@@ -1,0 +1,16 @@
+{
+  "name": "StarTravel",
+  "theme": "1960s space adventure",
+  "description": "A survey ship, four resources and a galaxy that answers back.",
+  "version": "1.0.0",
+  "start_year": 2196,
+  "cards": 40,
+  "endings": 9,
+  "size": 2067754,
+  "values": {
+    "church": "Science",
+    "people": "Crew",
+    "army": "Security",
+    "treasury": "Energy"
+  }
+}

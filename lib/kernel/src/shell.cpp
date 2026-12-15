@@ -5818,7 +5818,10 @@ bool install_step() {
       // ry res/shots of the apps (they are not downloaded nor counted for the app's size)»*): `res/shots` are portraits for whoever looks at
       // the shop and not app code —nine megabytes in twenty apps—, and an install that takes them fills half of LittleFS with
       // photos the board does not read for anything. The gallery asks the repository for them when somebody wants them (docs/30, docs/41, docs/70).
-      if (strcmp(name, "shots") == 0 || strcmp(name, "shoots") == 0) continue;
+      // **And the decks of Card Kingdom are not downloaded either**: they live on the SD card in `/sd/decks` and the owner uploads them there.
+      if (strcmp(name, "shots") == 0 || strcmp(name, "shoots") == 0 ||
+          (strcmp(g_install_dir, "res") == 0 && strcmp(name, "decks") == 0))
+        continue;
       if (!install_queue_dir(name)) {
         drop_radio();
         install_report(false, "a folder of this app has a path this system does not carry");

@@ -57,11 +57,16 @@ APPS_DIR = os.path.join(PROJECT, "apps")
 ENV_NAME = env.subst("$PIOENV")
 DISK_DIR = os.path.join(PROJECT, "build", "disk", ENV_NAME)
 COPY_APPS = env.GetProjectOption("custom_apps_copied", "no").lower() in ("yes", "true", "on", "1")
-# **What of an app never reaches a disk**: the portraits of the shop and the pictures a generator gave, which are the
-# sources of the faces the app reads and megabytes each (docs/41, docs/70).
-NOT_FOR_THE_BOARD = shutil.ignore_patterns("shots", "shoots", "source")
+# **What of an app never reaches a disk**: the portraits of the shop, the pictures a generator gave and the decks of
+# Card Kingdom, which live on the SD card in `/sd/decks` (docs/41, docs/70).
+NOT_FOR_THE_BOARD = shutil.ignore_patterns("shots", "shoots", "source", "decks")
 # The names that do not travel (`shutil.ignore_patterns` does not help here: this links and does not copy).
-LEAVINGS = ("shots", "shoots", "source")
+LEAVINGS = ("shots", "shoots", "source", "decks")
+# **The decks of Card Kingdom live on the SD card**: the emulator's card is `emulator/sd` and the build copies the
+# repository's deck folders there without the local `source/` and `prompt/` directories.
+DECK_SOURCE = os.path.join(APPS_DIR, "card_kingdom", "res", "decks")
+EMULATOR_DECKS = os.path.join(PROJECT, "emulator", "sd", "decks")
+DECK_LEAVINGS = shutil.ignore_patterns("source", "prompt", "prompts.md", "image-prompt.md")
 
 
 def has_what_the_disk_leaves(folder):
@@ -85,6 +90,27 @@ def link_around_the_leavings(source, target):
             link_around_the_leavings(src, dst)
         else:
             os.symlink(os.path.abspath(src), dst)
+
+
+def copy_the_decks_to_the_emulator():
+    """The emulator's card gets the repository decks on every emulator build (docs/70, docs/85)."""
+    if ENV_NAME != "emulator" or not os.path.isdir(DECK_SOURCE):
+        return 0
+    os.makedirs(EMULATOR_DECKS, exist_ok=True)
+    copied = 0
+    for name in sorted(os.listdir(DECK_SOURCE)):
+        source = os.path.join(DECK_SOURCE, name)
+        if not os.path.isdir(source):
+            continue
+        target = os.path.join(EMULATOR_DECKS, name)
+        if os.path.islink(target) or os.path.isfile(target):
+            os.remove(target)
+        elif os.path.isdir(target):
+            shutil.rmtree(target)
+        shutil.copytree(source, target, ignore=DECK_LEAVINGS)
+        copied += 1
+    print("make_disk: %d deck(s) copied to %s" % (copied, os.path.relpath(EMULATOR_DECKS, PROJECT)))
+    return copied
 
 
 def option(name, fallback=""):
@@ -313,9 +339,10 @@ def rebuild():
             # res/shoots»*): `res/shots/` is a folder of portraits for whoever looks at the shop —nine megabytes in twenty apps, half
             # of LittleFS— and what the board has to have is the code and its icons. What is not there cannot be seen in the gallery
             # of the shop from the board, which is exactly what the shop asks of the repository when somebody opens a gallery
-            # (docs/30, docs/41, docs/70). **And `res/source/` neither** (0.3.1): it is the picture an image generator gave, three
-            # megabytes a card, and what the app reads is the two-toned face that `tools/card_kingdom_faces.py` makes of it in
-            # `res/cards/` (docs/70).
+            # (docs/30, docs/41, docs/70). **And the decks of Card Kingdom neither**: `res/decks/` is the authoring copy; the
+            # decks live on the card in `/sd/decks/` and the owner copies them there. `res/source/` is local too: the picture an
+            # image generator gave, and the app reads the two-toned face that `tools/card_kingdom_faces.py` makes of it
+            # (docs/41, docs/70).
             shutil.copytree(source, target, ignore=NOT_FOR_THE_BOARD)
         elif has_what_the_disk_leaves(source):
             # **An app that carries screenshots, or the sources of its pictures, is linked folder by folder and without them**
@@ -329,6 +356,9 @@ def rebuild():
             # nowhere if the disk ever gained a level —and a link that points nowhere leaves the app out of
             # the image without a word.
             os.symlink(source, target)
+    # **The decks of Card Kingdom are copied to the emulator's card**: they are not in littlefs, and the emulator runs
+    # them from `/sd/decks/` like a board (docs/70, docs/85).
+    copy_the_decks_to_the_emulator()
     # **The file of the person that the weather app needs, at `/data` and not inside the app** (0.197.5, the owner: *«Make the
     # script that builds the image of the T5S3 and of the M5Paper have a copy of the file at /data/weather/openweather.txt and the
     # .gitignore just in case»*): `apps/weather/res/openweather.txt` is what a person writes and what the repository does not
@@ -386,8 +416,8 @@ def rebuild():
               "and a boot nobody can obey (platformio.ini `custom_apps`, docs/85)" % (ENV_NAME, home))
     check_it_fits(files, apps)
     # **The card is not this script's** (11/11, the owner: *«take the apps off the SD for now»*): the apps of the
-    # emulator are the disk's, and what the slot of a board carries is the person's —the emulator's card is a
-    # directory of this machine and it is left as it is, with whatever `repo install` or a hand put there (docs/85).
+    # emulator are the disk's, and what the slot of a board carries is the person's. The emulator's card directory is
+    # left as it is except for its `decks/`, where the repository decks are copied during the emulator build (docs/85).
 
 
 def partition_bytes():

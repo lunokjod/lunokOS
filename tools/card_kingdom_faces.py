@@ -6,30 +6,35 @@
 #  generator gives (a PNG of three megabytes, in colour, with grey edges) to
 #  the file the app reads.
 #
-#  What the app reads is two inks and nothing else (`res/cards/<id>.png`): nine
-#  hundred and thirty-eight by one thousand three hundred and forty pixels and
-#  **one bit a pixel**, which is what a drawing of ink and paper is and what the
-#  system's decoder reads in a block of a hundred and sixty kilobytes. A picture
-#  with greys comes out as a dither of the panel and not as a line of ink
-#  (docs/93, docs/70).
+#  What the app reads is two inks and nothing else
+#  (`res/decks/<deck>/cards/<id>.png`): nine hundred and thirty-eight by one
+#  thousand three hundred and forty pixels and **one bit a pixel**, which is
+#  what a drawing of ink and paper is and what the system's decoder reads in a
+#  block of a hundred and sixty kilobytes. A picture with greys comes out as a
+#  dither of the panel and not as a line of ink (docs/93, docs/70).
 #
 #  **The picture of a card is called by the id of the card** —`bishop_tithe.png`—
 #  and not by its title: `The Bishop` is the `img` line of two cards whose words
 #  are not the same, and a picture of one is not the picture of the other. A
 #  title that is the `img` of one card only is taken as that card.
 #
-#  The prompts of the cards are `res/prompt/<id>.txt`, one file each, and the
-#  generated pictures live in `res/source/`, which the repository keeps and
-#  which does not travel to a disk: `tools/make_disk.py` skips it the way it
-#  skips the screenshots of the shop (docs/41, docs/70).
+#  **Every deck is a folder in `res/decks/`** in the repository: `cards.txt`,
+#  `endings.txt`, `deck.json`, `README.md`, `cover.png` and the faces in
+#  `cards/`; on the board a deck lives on the SD card in `/sd/decks/<id>/`. The
+#  prompts of the cards are `prompt/<id>.txt`, one file each, and the generated
+#  pictures live in `source/`: both are local working files ignored by git and
+#  they do not travel to a disk (`tools/make_disk.py` skips `source/` and the
+#  decks themselves; docs/41, docs/70). The style template is the fenced block
+#  with `{{TITLE}}` and `{{TEXT}}` in the deck's `README.md`.
 #
 #  Usage:
-#     tools/card_kingdom_faces.py                 # every picture of res/source/
+#     tools/card_kingdom_faces.py                 # every picture of the deck's source/
+#     tools/card_kingdom_faces.py --deck <id>     # another deck under res/decks/
 #     tools/card_kingdom_faces.py --from <dir>    # another folder of pictures
 #     tools/card_kingdom_faces.py --check         # what is missing and what is wrong
 #     tools/card_kingdom_faces.py --level 128     # another threshold (150 by default)
 #     tools/card_kingdom_faces.py --prompts       # prompts.md: the prompt of every card, filled in
-#     tools/card_kingdom_faces.py --prompt-files  # and one text file per card in res/prompt/
+#     tools/card_kingdom_faces.py --prompt-files  # and one text file per card in prompt/
 #
 #  Needs Pillow, like the other drawing tools of this repository.
 # =============================================================================
@@ -46,11 +51,24 @@ except ImportError:
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 APP = os.path.join(ROOT, "apps", "card_kingdom")
-RES = os.path.join(APP, "res")
+DECKS = os.path.join(APP, "res", "decks")
+DECK = "medieval_times"
+RES = os.path.join(DECKS, DECK)
 CARDS = os.path.join(RES, "cards")
 SOURCE = os.path.join(RES, "source")
 
 WIDTH, HEIGHT = 938, 1340
+
+
+def set_deck(name):
+    """A deck is a folder of res/decks/: its texts, its json, its prompts and its faces."""
+    global DECK, RES, CARDS, SOURCE
+    DECK = name
+    RES = os.path.join(DECKS, name)
+    CARDS = os.path.join(RES, "cards")
+    SOURCE = os.path.join(RES, "source")
+    if not os.path.isdir(RES):
+        raise SystemExit("card_kingdom: there is no deck %s in %s" % (name, os.path.relpath(DECKS, ROOT)))
 
 
 def title_of(words):
@@ -140,13 +158,26 @@ def the_deck():
 
 
 def the_template():
-    """The prompt of res/image-prompt.md: the text of its one block of code."""
-    body = open(os.path.join(RES, "image-prompt.md"), encoding="utf-8").read()
-    start = body.find("```")
-    end = body.find("```", start + 3)
-    if start < 0 or end < 0:
-        raise SystemExit("image-prompt.md has no block of code to read the prompt from")
-    return body[start + 3:end].strip("\n")
+    """The picture style of the deck README: the fenced block with `{{TITLE}}` and `{{TEXT}}`."""
+    path = os.path.join(RES, "README.md")
+    body = open(path, encoding="utf-8").read()
+    at = 0
+    while at < len(body):
+        start = body.find("```", at)
+        if start < 0:
+            break
+        end = body.find("```", start + 3)
+        if end < 0:
+            break
+        block = body[start + 3:end]
+        first, _, rest = block.partition("\n")
+        if first.strip() and first.strip().isalnum():
+            block = rest
+        block = block.strip("\n")
+        if "{{TITLE}}" in block and "{{TEXT}}" in block:
+            return block
+        at = end + 3
+    raise SystemExit("README.md has no prompt block with {{TITLE}} and {{TEXT}}")
 
 
 def write_the_prompts():
@@ -154,22 +185,22 @@ def write_the_prompts():
     lines = [
         "# The prompts of the deck",
         "",
-        "The prompt of `res/image-prompt.md` with the title and the words of every card filled in, in the order of",
-        "`res/cards.txt` and `res/endings.txt`. The picture goes in `res/source/` under the id of the card, and",
+        "The picture style of `README.md` with the title and the words of every card filled in, in the order of",
+        "`cards.txt` and `endings.txt`. The picture goes in `source/` under the id of the card, and",
         "`tools/card_kingdom_faces.py` turns it into the face the app reads.",
         "",
     ]
     for entry in the_deck():
         prompt = template.replace("{{TITLE}}", entry["title"]).replace("{{TEXT}}", entry["text"])
         lines += ["## `%s` — %s" % (entry["id"], entry["title"]), "", "```", prompt, "```", ""]
-    path = os.path.join(APP, "prompts.md")
+    path = os.path.join(RES, "prompts.md")
     open(path, "w", encoding="utf-8").write("\n".join(lines))
     print("card_kingdom: %s, %d prompts" % (os.path.relpath(path, ROOT), len(the_deck())))
     return 0
 
 
 def write_the_prompt_files():
-    """One text file per card in res/prompt/: a prompt to copy and nothing to edit."""
+    """One text file per card in prompt/: a prompt to copy and nothing to edit."""
     template = the_template()
     folder = os.path.join(RES, "prompt")
     os.makedirs(folder, exist_ok=True)
@@ -226,10 +257,13 @@ def run(arguments):
                     print("card_kingdom: %s is %dx%d %s and %d tone(s): it must be %dx%d and two" %
                           (name, image.size[0], image.size[1], image.mode, len(tones or []), WIDTH, HEIGHT))
                     wrong += 1
-        loose = [path for path in the_pictures([RES])]
+        loose = [path for path in the_pictures([RES]) if os.path.basename(path).lower() != "cover.png"]
         if loose:
-            print("card_kingdom: %d picture(s) in res/ and not in res/source/: %s" %
+            print("card_kingdom: %d picture(s) in the deck folder and not in source/: %s" %
                   (len(loose), ", ".join(os.path.basename(path) for path in loose)))
+        cover = os.path.join(RES, "cover.png")
+        if not os.path.isfile(cover):
+            print("card_kingdom: no cover.png in %s" % os.path.relpath(RES, ROOT))
         return 0 if wrong == 0 and not missing else 1
 
     made = 0
@@ -252,18 +286,20 @@ def run(arguments):
         target, size = write_a_card(prepare(path, arguments.level), card_id)
         print("card_kingdom: %s -> %s (%d B)" % (os.path.basename(path), os.path.relpath(target, ROOT), size))
         made += 1
-    print("card_kingdom: %d face(s) written to res/cards/" % made)
+    print("card_kingdom: %d face(s) written to %s" % (made, os.path.relpath(CARDS, ROOT)))
     return 0 if made else 1
 
 
 def main():
     parser = argparse.ArgumentParser(description="The faces of the cards of card_kingdom.")
+    parser.add_argument("--deck", default=DECK, help="the deck under res/decks/ (medieval_times by default)")
     parser.add_argument("--from", dest="source", help="folder of the generated pictures")
     parser.add_argument("--level", type=int, default=150, help="the threshold of ink, 150 by default")
     parser.add_argument("--check", action="store_true", help="what is missing and what is wrong")
     parser.add_argument("--prompts", action="store_true", help="write prompts.md: the prompt of every card")
-    parser.add_argument("--prompt-files", action="store_true", help="write one prompt file per card in res/source/prompts/")
+    parser.add_argument("--prompt-files", action="store_true", help="write one prompt file per card in prompt/")
     arguments = parser.parse_args()
+    set_deck(arguments.deck)
     if arguments.prompts:
         sys.exit(write_the_prompts())
     if arguments.prompt_files:

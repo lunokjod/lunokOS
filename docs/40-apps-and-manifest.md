@@ -106,7 +106,7 @@ blocks—, which is what the apps page shows before and after asking about it (d
 not erase itself** while it runs, and the door refuses it.
 
 **And the manifest is what makes an installation an app** (0.200.9): `repo install` downloads the
-repository's folder whole —minus `res/shots`, which is a portrait and not code—, puts it in a working
+repository's folder whole —minus `res/shots`, which is a portrait and not code, and `res/decks` of Card Kingdom, whose decks live on the SD card (docs/41)—, puts it in a working
 folder, and **only takes the app's name if there is a `manifest.json`**, if no file has failed and if
 the rename passes; if the last step falls, the previous folder comes back from the `.old`. The store
 has no chain of its own: `admin.install(id)` is the same one (docs/30, docs/41, docs/70).

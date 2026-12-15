@@ -580,13 +580,15 @@ order touches it.
   freshly made emulator said `no apps`; now it says nineteen names and the launcher's grid has nineteen cells.
   Trying an installed app is still what the board does when the disk that is read is a board's
   (`--flash build/disk/m5-paper-idf`, and then `repo install <app>` or `--sd`, docs/70, docs/85).
-- **And the card is not touched** (11/11, the owner: *"take the apps off the SD for now"*): between 10/11 and
+- **And the card is not filled with apps** (11/11, the owner: *"take the apps off the SD for now"*): between 10/11 and
   11/11 the same `make_disk` had a second job when the environment said `custom_card_apps = emulator/sd` —one
   link per app inside `emulator/sd/apps`—, and **it has been taken out**: a card is somebody's and what is
   there is what is there, like a board's. The emulator carries the apps on the flash disk
   (`custom_apps_in_disk = yes`), and that is what makes `apps` list **eleven names and not twenty-two** and
-  the launcher have ten cells and not twenty-one on two pages (docs/70, docs/85). The `custom_apps_copied`
-  option of the `test` environment has nothing to do with this and stays.
+  the launcher have ten cells and not twenty-one on two pages (docs/70, docs/85). The emulator build copies only
+  the Card Kingdom deck folders to `emulator/sd/decks/` (without their local `source/` and `prompt/`), because
+  the decks live on the card and not in littlefs; the `custom_apps_copied` option of the `test` environment has
+  nothing to do with this and stays.
 - **If a build asks for too many, it says so and does not lose files silently.** `make_disk` assembles the
   image with `mklittlefs` —the same partition from the table, page `0x100` and block `0x1000`— and, if the
   tool leaves files out, **refuses the `-t buildfs`/`-t uploadfs` order** instead of writing a short image

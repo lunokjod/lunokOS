@@ -1022,9 +1022,11 @@ to the repository, so the `test` environment carries them all and **copied** (`c
 also carries them all (8/11, `custom_apps_in_disk = yes`), **linked**, because it has no board and the filter lets
 them all through (docs/85).
 
-**And no build touches the card** (11/11, the owner: *"take the apps out of the SD for now"*): the emulator carries the apps on the
-flash disk and that is it, and the directory that is the card (`emulator/sd`, the default value of `--sd`) stays like
-a real board's —whatever is there, is there—. Between 10/11 and 11/11 the script left **one link per app** there
+**And no build puts apps on the card** (11/11, the owner: *"take the apps out of the SD for now"*): the emulator carries them on the
+flash disk and that is it. The directory that is the card (`emulator/sd`, the default value of `--sd`) stays like
+a real board's for everything except the Card Kingdom decks, which the emulator build copies to
+`emulator/sd/decks/` from `apps/card_kingdom/res/decks/` without their local `source/` and `prompt/` (the decks
+do not go in littlefs). Between 10/11 and 11/11 the script left **one link per app** there
 (`custom_card_apps = emulator/sd`), and the result was that the `apps` door showed each app twice, one per
 volume, the card one with the `*` and the word `[card]`, and the launcher had twenty-one cells on two pages
 (docs/85). The second copy was taken out; the door knows how to do it if someone puts apps there by hand again.

@@ -1,0 +1,328 @@
+# card_kingdom · StarTravel · the cards · format 1
+#
+# The four bars use the engine's fixed keys:
+#   church = Science   people = Crew   army = Security   treasury = Energy
+# Effects and conditions name the keys; deck.json names the labels shown on the glass.
+#
+#   card <id> <kind> [<who>]
+#       img    <the title of the card face>   (default: CARD: <ID>)
+#       text   <the words of the choosing card>        (one or two paragraphs)
+#       need   <condition>                             (optional)
+#       effect <effects>                               (optional; applied as the card comes out)
+#       left   <option> | <effects> | <what happens>
+#       right  <option> | <effects> | <what happens>
+#   end
+#
+# A condition is tests joined by ` and `: army<30, church>70, +flag, -flag.
+# Effects are comma-separated: church+10, people-6, set:first_contact,
+# clear:treaty, if army<30 { church+10 } else { people-4 }.
+# A bar that reaches 0 or 100 ends the reign (endings.txt).
+
+# --- science (church) -------------------------------------------------------
+
+card sable_anomaly character science
+    img   CARD: THE LIVING NEBULA
+    text  Dr. Sable asks to scan a living nebula.
+    left  Scan it | church+12, treasury-8, people-4, set:nebula_data | The nebula answers with light.
+    right Withdraw | church-10, people+4 | The sensors stay quiet.
+end
+
+card sable_specimen character science
+    img   CARD: THE SEALED SPORE
+    text  Dr. Sable brings a sealed alien spore aboard.
+    left  Study it | church+10, people-8, set:specimen | The spore pulses in the lab.
+    right Jettison it | church-8, people+4 | The airlock opens and closes.
+end
+
+card sable_signal character science
+    img   CARD: THE DEAD STAR
+    text  Dr. Sable hears a voice from a dead star.
+    left  Answer it | church+10, army-6, set:first_contact | A voice says your name.
+    right Stay silent | church-8, army+4 | The signal repeats alone.
+end
+
+card rift_chart normal
+    img   CARD: THE RIFT
+    text  The nebula data shows a road through the rift.
+    need  +nebula_data
+    left  Chart it | church+8, treasury-10 | The lane opens on the screen.
+    right Seal the file | church-6, army+6 | The rift stays a rumour.
+end
+
+card first_envoy normal
+    img   CARD: THE ENVOY
+    text  The voice asks to meet an envoy in the dark.
+    need  +first_contact
+    left  Send Sable | church+8, people-6, set:treaty | A hand of light touches hers.
+    right Send a drone | church-6, army+4 | The voice calls you afraid.
+end
+
+card treaty_fleet normal
+    img   CARD: THE TREATY FLEET
+    text  The treaty brings ships to the edge of the map.
+    need  +treaty
+    left  Welcome them | people+8, army-8, church+4 | Their lights form a harbour.
+    right Turn them back | people-6, army+6 | The lights go out one by one.
+end
+
+card hive_wakes event
+    img   CARD: THE HIVE WAKES
+    text  The spore has filled the lab with singing light.
+    need  +specimen
+    effect people-4
+    left  Flood the lab | church-8, people+8 | The singing stops.
+    right Keep a sample | church+8, people-8 | The sample sings in a jar.
+end
+
+# --- crew (people) ----------------------------------------------------------
+
+card doctor_ward character crew
+    img   CARD: THE SHIP'S DOCTOR
+    text  Dr. Halley asks to rest the night shift.
+    left  Ground them | people+10, army-6 | The ward fills with sleep.
+    right Keep posts | people-10, army+4 | The watch rubs its eyes.
+end
+
+card doctor_stowaway character crew
+    img   CARD: THE STOWAWAY
+    text  Dr. Halley finds a child in the medbay.
+    left  Hide the child | people+8, army-6, set:stowaway | The child sleeps in a locker.
+    right Report it | people-8, army+6 | Security takes the child away.
+end
+
+card stowaway_help normal
+    img   CARD: THE STOWAWAY
+    text  The stowaway knows the ship's air ducts.
+    need  +stowaway
+    left  Let them guide | people+6, army-4 | The crawlway opens.
+    right Lock them up | people-6, army+4 | The child stops speaking.
+end
+
+card captain_council character crew
+    img   CARD: THE CAPTAIN
+    text  Captain Venn must tell the crew about the damage.
+    left  Tell the truth | people+10, army-6 | The mess hall goes quiet, then angry.
+    right Keep quiet | people-8, army+4 | The rumour grows faster.
+end
+
+card first_officer_watch character crew
+    img   CARD: THE FIRST OFFICER
+    text  First Officer Reed asks to rotate the watch.
+    left  Trust her | people+8, army-4, set:reed_trust | The bridge runs smoother.
+    right Keep the roster | people-6, army+4 | Reed signs the order.
+end
+
+card reed_command normal
+    img   CARD: THE FIRST OFFICER
+    text  Reed asks for command of the next landing.
+    need  +reed_trust
+    left  Give command | people+8, army-6 | She brings everyone home.
+    right Lead it yourself | people-6, army+4 | The crew watches the captain.
+end
+
+card old_crewman normal
+    img   CARD: THE OLD CREWMAN
+    text  An old crewman asks to stay past his term.
+    left  Let him stay | people+8, army-4 | He teaches the rookies.
+    right Retire him | people-6, army+4 | He leaves his boots behind.
+end
+
+card galley_riot event
+    img   CARD: THE GALLEY
+    text  The galley runs out of hot food.
+    effect people-4
+    left  Open the stores | treasury-8, people+10 | The line cheers.
+    right Ration twice | people-8, treasury+4 | The trays rattle.
+end
+
+# --- security (army) --------------------------------------------------------
+
+card security_drill character security
+    img   CARD: THE SECURITY CHIEF
+    text  Okoro wants a live drill on the hangar deck.
+    left  Run the drill | army+10, people-6 | The deck smells of smoke.
+    right Cancel it | army-8, people+4 | The crew exhales.
+end
+
+card okoro_boarding character security
+    img   CARD: THE SECURITY CHIEF
+    text  Okoro suspects a trader of smuggling arms.
+    left  Board them | army+10, people-4, set:contraband | Crates of rifles in the hold.
+    right Let them pass | army-8, people+4 | The trader tips his hat.
+end
+
+card arms_deal normal
+    img   CARD: THE SMUGGLER
+    text  The smuggler offers names for his freedom.
+    need  +contraband
+    left  Take the deal | army+6, church-6 | Names from a dirty mouth.
+    right Impound the ship | army+4, people-6, treasury+8 | The ship goes to the yard.
+end
+
+card captain_standoff character crew
+    img   CARD: THE PATROL SHIP
+    text  A patrol ship orders the Wayfarer to stop.
+    left  Stand firm | army+8, people-6 | The patrol guns swing away.
+    right Obey | army-6, people+4 | The boarding party takes the bridge.
+end
+
+card shield_test normal
+    img   CARD: THE SHIELD GRID
+    text  The shields fail during a meteor shower.
+    left  Full shields | army+10, treasury-10 | The hull sings under the strain.
+    right Ride it out | army-8, treasury+4 | Three hull plates crack.
+end
+
+card sentry_shift normal
+    img   CARD: THE WATCH
+    text  The sentries are doubling watches on empty decks.
+    left  Rotate them | army-6, people+6 | The crew sleeps better.
+    right Keep double | army+8, people-6 | Coffee runs out by dawn.
+end
+
+card mutiny_trial normal
+    img   CARD: THE BRIG
+    text  A junior officer refuses an order.
+    left  Back the officer | people+8, army-6 | The bridge watches in silence.
+    right Back the captain | army+8, people-6 | The officer is confined.
+end
+
+# --- energy (treasury) ------------------------------------------------------
+
+card engineer_flux character energy
+    img   CARD: THE CHIEF ENGINEER
+    text  Chief Kito wants to test a new power coil.
+    left  Test it | treasury+10, army-6 | The lights burn brighter.
+    right Not now | treasury-6, army+4 | The old coil hums.
+end
+
+card engineer_overhaul character energy
+    img   CARD: THE CHIEF ENGINEER
+    text  Kito asks for a full overhaul at the yard.
+    left  Book it | treasury-12, army+8, set:overhaul | The ship goes into dry dock.
+    right Patch it | treasury+4, army-8 | The patch holds for now.
+end
+
+card new_coil normal
+    img   CARD: THE NEW COIL
+    text  The new coil can push the ship past its limit.
+    need  +overhaul
+    left  Push the engines | treasury+8, army-6 | Stars streak into lines.
+    right Cruise home | treasury-6, army+4 | The Wayfarer takes her time.
+end
+
+card kito_reactor character energy
+    img   CARD: THE REACTOR
+    text  A coolant line bursts beside the reactor.
+    left  Vent it | treasury-10, people+8 | Steam fills the engine room.
+    right Contain it | treasury+8, people-8 | The gauge climbs into red.
+end
+
+card fuel_barge normal
+    img   CARD: THE FUEL BARGE
+    text  A fuel barge wants a year's pay for a fill.
+    left  Pay | treasury-12, people+4 | The tanks drink and sigh.
+    right Leave | treasury+4, army-4 | The barge fades behind you.
+end
+
+card reactor_spike event
+    img   CARD: THE BLACKOUT
+    text  A reactor spike blacks out the lower decks.
+    effect treasury-4
+    left  Reroute power | treasury-8, people+8 | The lights come back.
+    right Shut down | treasury+4, people-8 | The cold spreads.
+end
+
+card cargo_manifest normal
+    img   CARD: THE CARGO HOLD
+    text  The hold is filled with duplicate cargo.
+    left  Sell it | treasury+10, people-6 | The broker smiles.
+    right Return it | treasury-4, people+4 | The supplier is embarrassed.
+end
+
+card solar_sail normal
+    img   CARD: THE SOLAR SAIL
+    text  Engineers propose a sail to save fuel.
+    left  Fit the sail | treasury+8, army-6 | The sail opens like a flower.
+    right Keep engines | treasury-6, army+4 | The engines grind on.
+end
+
+# --- events -----------------------------------------------------------------
+
+card cosmic_storm event
+    img   CARD: THE COSMIC STORM
+    text  A storm of iron dust tears at the ship.
+    effect army-4
+    left  Shield the hull | army+8, treasury-8 | The ship rings like a bell.
+    right Hide in shadow | army-4, treasury+4 | The storm passes overhead.
+end
+
+card rogue_probe event
+    img   CARD: THE ROGUE PROBE
+    text  A rogue probe fires on the ship.
+    effect army-6
+    left  Destroy it | army+10, church-6 | The probe blooms into dust.
+    right Decode it | church+8, army-8 | The probe speaks in numbers.
+end
+
+card cosmic_fever event
+    img   CARD: THE FEVER
+    text  A fever spreads through the lower decks.
+    effect people-4, if treasury<30 { people-6 }
+    left  Open stores | treasury-8, people+10 | The ward empties.
+    right Isolate the sick | people-8, church+4 | The corridors grow quiet.
+end
+
+card leviathan event
+    img   CARD: THE LEVIATHAN
+    text  A vast creature swims past the port.
+    effect people-4
+    left  Study it | church+8, people-6 | It turns one eye to the ship.
+    right Steer clear | people+4, church-4 | The shape falls behind.
+end
+
+card solar_flare event
+    img   CARD: THE SOLAR FLARE
+    text  A solar flare washes over the collectors.
+    effect treasury-4
+    left  Ride the flare | treasury+8, army-6 | The collectors sing.
+    right Lower the sails | treasury-8, army+4 | The flare passes in silence.
+end
+
+card derelict_liner event
+    img   CARD: THE SILENT LINER
+    text  A silent liner drifts with its doors open.
+    effect people-4
+    left  Search it | treasury+10, people-6 | The vault holds old coins.
+    right Log it and go | church+4, people+4 | The dead ship keeps quiet.
+end
+
+# --- the rest of the crew and the normal cards ------------------------------
+
+card diplomat_visit normal
+    img   CARD: THE ENVOY
+    text  A Concord envoy inspects the ship.
+    left  Welcome him | people+8, treasury-8 | The envoy toasts the captain.
+    right Keep it short | army+4, people-6 | The envoy leaves early.
+end
+
+card asteroid_miners normal
+    img   CARD: THE MINERS
+    text  Miners ask for a lift after their rig fails.
+    left  Rescue them | people+8, treasury-8 | The miners sing in the hold.
+    right Send coordinates | people-6, treasury+4 | Their signal fades.
+end
+
+card captain_fatigue character crew
+    img   CARD: THE CAPTAIN
+    text  Captain Venn has not slept in three days.
+    left  Rest | people+8, army-4 | The first officer takes the chair.
+    right Keep command | people-6, army+4 | The captain misses a warning.
+end
+
+card science_archive normal
+    img   CARD: THE ARCHIVE
+    text  Dr. Sable wants to copy the archive.
+    left  Copy it all | church+8, treasury-8 | Crystals fill with old surveys.
+    right Purge routine | church-6, treasury+4 | The old surveys are lost.
+end

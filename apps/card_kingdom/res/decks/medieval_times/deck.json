@@ -1,0 +1,16 @@
+{
+  "name": "Medieval Times",
+  "theme": "Medieval kingdom",
+  "description": "Four bars decide how long the king rules.",
+  "version": "1.0.0",
+  "start_year": 1000,
+  "cards": 40,
+  "endings": 9,
+  "size": 2796276,
+  "values": {
+    "church": "Church",
+    "people": "People",
+    "army": "Army",
+    "treasury": "Treasury"
+  }
+}

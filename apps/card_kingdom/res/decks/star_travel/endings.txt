@@ -1,0 +1,59 @@
+# card_kingdom · StarTravel · the endings · format 1
+#
+# The engine's bar keys are: church = Science, people = Crew, army = Security,
+# treasury = Energy. The ending <bar> field names the key; deck.json names the
+# label shown on the glass.
+#
+#   ending <id> <bar> <low|high>
+#       img  <the title of the ending face>
+#       text <why the king, or the captain, is finished>
+#       need <condition>                               (optional)
+#   end
+#
+# The first ending in this file whose bar, edge and need hold is the one shown.
+
+ending science_low church low
+    img  CARD: THE EMPTY LAB
+    text The lab is dark. The crew steers by rumour alone.
+end
+
+ending science_high_first church high
+    img  CARD: THE DEAD STAR
+    text The voice from the dead star now gives the orders.
+    need +first_contact
+end
+
+ending science_high church high
+    img  CARD: THE SCREEN WALL
+    text The sensors see everything. The crew sees only screens.
+end
+
+ending crew_low people low
+    img  CARD: THE EMPTY BRIDGE
+    text The crew stops answering the captain's call.
+end
+
+ending crew_high people high
+    img  CARD: THE LONG VOYAGE
+    text The crew loves the captain too much to leave port.
+end
+
+ending security_low army low
+    img  CARD: THE OPEN AIRLOCK
+    text The shields are down and the doors are open.
+end
+
+ending security_high army high
+    img  CARD: THE SEALED BRIDGE
+    text Security seals the bridge and calls it safety.
+end
+
+ending energy_low treasury low
+    img  CARD: THE DARK ENGINES
+    text The engines die a day short of home.
+end
+
+ending energy_high treasury high
+    img  CARD: THE ROARING CORE
+    text The reactors roar for a crew that no longer matters.
+end

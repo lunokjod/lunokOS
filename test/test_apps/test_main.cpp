@@ -2370,30 +2370,142 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_NOT_NULL(storage);
   storage->mkdir("/apps/card_kingdom");
   storage->mkdir("/apps/card_kingdom/res");
+  storage->mkdir("/apps/card_kingdom/res/decks");
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/card_kingdom.lua", "/apps/card_kingdom/card_kingdom.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/manifest.json", "/apps/card_kingdom/manifest.json"));
-  // **The deck and the endings are two text files of the app**: the page reads them at `/res/` and no line of Lua carries a
-  // card, an option or an effect (docs/30, docs/40).
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/cards.txt", "/apps/card_kingdom/res/cards.txt"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/endings.txt", "/apps/card_kingdom/res/endings.txt"));
-  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/deck.txt", "/apps/card_kingdom/res/deck.txt"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/clock.ttf", "/apps/card_kingdom/res/clock.ttf"));
+  // **Every deck is a folder in res/decks** (0.8.0): Medieval Times from the repository and a second deck that shares
+  // its texts and has no cover, so the grid chooses between two malls.
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/apps/card_kingdom/res/decks/medieval_times"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/apps/card_kingdom/res/decks/test_deck"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/decks/medieval_times/deck.json",
+                                    "/apps/card_kingdom/res/decks/medieval_times/deck.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/decks/medieval_times/cards.txt",
+                                    "/apps/card_kingdom/res/decks/medieval_times/cards.txt"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/decks/medieval_times/endings.txt",
+                                    "/apps/card_kingdom/res/decks/medieval_times/endings.txt"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/decks/medieval_times/cover.png",
+                                    "/apps/card_kingdom/res/decks/medieval_times/cover.png"));
+  TEST_ASSERT_TRUE(write_text(storage, "/apps/card_kingdom/res/decks/test_deck/deck.json",
+                              "{\"name\":\"Test Deck\",\"theme\":\"A test\",\"description\":\"A second deck.\","
+                              "\"version\":\"0.1.0\",\"start_year\":900,\"cards\":40,\"endings\":9,\"size\":1200,"
+                              "\"values\":{\"church\":\"Church\",\"people\":\"People\",\"army\":\"Army\","
+                              "\"treasury\":\"Treasury\"}}"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/decks/medieval_times/cards.txt",
+                                    "/apps/card_kingdom/res/decks/test_deck/cards.txt"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/decks/medieval_times/endings.txt",
+                                    "/apps/card_kingdom/res/decks/test_deck/endings.txt"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/card_kingdom"));
-  storage->remove("/session/card_kingdom/state");
-  storage->remove("/session/card_kingdom");
+  kernel::session::forget("card_kingdom");
+  // **The window of an alarm of another app** (0.8.0): it paints nothing, steps the page aside and brings it back
+  // to the glass it left (docs/30, docs/60).
+  TEST_ASSERT_TRUE(add_app(storage, "sample",
+                           "{\"title\":\"Sample\",\"version\":\"0.1.0\","
+                           "\"entry\":\"app.lua\",\"boards\":[\"esp32\"]}",
+                           "function on_alarm(id, payload, meta)\n"
+                           "  console.print('sample took the window')\n"
+                           "end\n"
+                           "sys.delay(5000):await()\n"));
 
-  // **The reign in progress is the app's data and not shape**: the file is the one the page writes itself, and this one puts
-  // the bishop's card on the table so the case knows what the two options are worth.
+  // **The reign in progress is the app's data and not shape**: the file is the one the page writes itself, and this one
+  // puts the bishop's card on the table so the case knows what the two options are worth. Every deck has its own file.
   const char* opening =
       "card_kingdom 1\nking=1\nturns=0\nbest=0\nchurch=50\npeople=50\narmy=50\ntreasury=50\nwas=50 50 50 50\n"
       "phase=choosing\ncard=bishop_tithe\nchoice=\nending=\nflags=\nseen=bishop_tithe\n";
-  TEST_ASSERT_TRUE(write_text(storage, "/data/card_kingdom/game.txt", opening));
+  TEST_ASSERT_TRUE(write_text(storage, "/data/card_kingdom/medieval_times.txt", opening));
 
-  pump_captured(200, g_out, sizeof(g_out), "run card_kingdom probe");
+  // **At startup the grid of decks is the page** (0.8.0): the two malls have their names, the big card has the cover of
+  // the selected one and its words come from deck.json; Play is the key that opens the game.
+  pump_captured(800, g_out, sizeof(g_out), "run card_kingdom probe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] decks=2"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck chosen id=medieval_times name=Medieval Times"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck id=medieval_times name=Medieval Times theme=Medieval kingdom "
+                    "version=1.0.0 start_year=1000 cards=40 endings=9 size=2796276"),
+      g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  const char* grid_line = strstr(g_out, "[card_kingdom] decks page grid ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(grid_line, g_out);
+  int gx = 0, gy = 0, gw = 0, gh = 0, gcw = 0, gch = 0, gcols = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(7,
+                                sscanf(grid_line,
+                                       "[card_kingdom] decks page grid x=%d y=%d w=%d h=%d cell_w=%d cell_h=%d "
+                                       "columns=%d",
+                                       &gx, &gy, &gw, &gh, &gcw, &gch, &gcols),
+                                grid_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, gcols, "the grid of decks has two columns");
+  const char* dcard_line = strstr(g_out, "[card_kingdom] decks card ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(dcard_line, g_out);
+  int dcx = 0, dcy = 0, dcw = 0, dch = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4,
+                                sscanf(dcard_line, "[card_kingdom] decks card x=%d y=%d w=%d h=%d", &dcx, &dcy, &dcw,
+                                       &dch),
+                                dcard_line);
+  const char* dplay_line = strstr(g_out, "[card_kingdom] decks play ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(dplay_line, g_out);
+  int dpx = 0, dpy = 0, dpw = 0, dph = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4,
+                                sscanf(dplay_line, "[card_kingdom] decks play x=%d y=%d w=%d h=%d", &dpx, &dpy, &dpw,
+                                       &dph),
+                                dplay_line);
+  TEST_ASSERT_TRUE_MESSAGE(gx >= 0 && gy > 0 && gx + gw <= view.width && gy + gh <= view.height, grid_line);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(65, gch, "a cell of the grid of decks is 9 mm");
+  TEST_ASSERT_TRUE_MESSAGE(dcx >= 0 && dcy >= gy + gh && dcx + dcw <= view.width && dcy + dch < dpy,
+                           "the big card sits between the grid and Play");
+  TEST_ASSERT_TRUE_MESSAGE(dcw * 10 >= dch * 7 - 20 && dcw * 10 <= dch * 7 + 20, "the big card is 7 by 10");
+  TEST_ASSERT_TRUE_MESSAGE(dpy + dph <= view.height && dph >= 65, "Play is a key of 9 mm inside the view");
+  pump_turns(1200);
+  int cover_ink = 0, cover_paper = 0;
+  for (int y = dcy; y < dcy + dch; y += 4) {
+    for (int x = dcx; x < dcx + dcw; x += 4) {
+      const uint8_t level = page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+      if (level == 0) ++cover_ink;
+      if (level == 15) ++cover_paper;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, cover_ink, "the cover of the deck must be drawn");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, cover_paper, "the cover is ink on paper");
+
+  // **The grid chooses another mall** (0.8.0): a tap on the second cell selects Test Deck and the page is built with
+  // its name; a tap on the first one brings Medieval Times back.
+  const uint16_t cell2x = static_cast<uint16_t>(view.x + gx + gcw + gcw / 2);
+  const uint16_t cell2y = static_cast<uint16_t>(view.y + gy + gch / 2);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, cell2x, cell2y));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] deck chosen id=test_deck name=Test Deck"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  const uint16_t cell1x = static_cast<uint16_t>(view.x + gx + gcw / 2);
+  const uint16_t cell1y = static_cast<uint16_t>(view.y + gy + gch / 2);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, cell1x, cell1y));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck chosen id=medieval_times name=Medieval Times"), g_out);
+
+  // **Play opens the game of the chosen deck**: its own save file puts the bishop's card on the table.
+  const uint16_t playx = static_cast<uint16_t>(view.x + dpx + dpw / 2);
+  const uint16_t playy = static_cast<uint16_t>(view.y + dpy + dph / 2);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, playx, playy));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1800);
+  capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] card id=bishop_tithe kind=character"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] bars church=50 people=50 army=50 treasury=50"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase choosing king=1 turns=0 best=0 choice=-"), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] deck name=Medieval Times start_year=1000"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck id=medieval_times name=Medieval Times start_year=1000 cards=40 endings=9"),
+      g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] back x=16 y=12 w=84 h=84"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
 
   const char* page = strstr(g_out, "[card_kingdom] page ");
@@ -2471,6 +2583,13 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
       if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++top_ink;
     }
   }
+  int back_ink = 0;
+  for (int y = 30; y < 66; ++y) {
+    for (int x = 36; x < 80; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++back_ink;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(10, back_ink, "the back mark must be drawn at the top left");
   int side_ink = 0;
   for (int y = cy; y < cy + ch; ++y) {
     for (int x = cx + cw + 1; x < view.width; ++x) {
@@ -2539,9 +2658,39 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_TRUE(panel->finger_up(0));
   pump_turns(400);
   char held[1024] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/game.txt", held, sizeof(held)), "the game was not read");
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/medieval_times.txt", held, sizeof(held)), "the game was not read");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(held, "phase=choosing"), held);
   TEST_ASSERT_NULL_MESSAGE(strstr(held, "phase=outcome"), held);
+  // **Another app's alarm steps the page aside and returns it in silence** (0.8.0): the game is saved on disk and the
+  // state keeps the screen, the deck and the card waiting at the edge; the window paints nothing, so the page composes
+  // and does not present it (docs/30, docs/60).
+  const uint32_t paints_before = kernel::ui::page_paints();
+  hal::IClock* clock_dev = hal::platform().clock();
+  TEST_ASSERT_NOT_NULL(clock_dev);
+  alarms::Spec window;
+  window.app = "sample";
+  window.on_mono_ms = clock_dev->monotonic_ms() + 150;
+  window.payload_kind = alarms::Payload::kText;
+  window.payload = "sample";
+  TEST_ASSERT_TRUE(alarms::add(window) != 0);
+  pump_captured(1500, g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the page of card_kingdom steps aside for the window"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "sample took the window"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "the page of card_kingdom is back"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, ", and the glass is still its own"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] quiet return: the page is composed and not presented"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] card id=bishop_tithe kind=character"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase choosing king=1 turns=0 best=0 choice=-"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] preview left Pay the tithe: Church+12, People-8"), g_out);
+  TEST_ASSERT_EQUAL_UINT32_MESSAGE(paints_before, kernel::ui::page_paints(), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(kernel::app_running(), g_out);
+  TEST_ASSERT_EQUAL_STRING_MESSAGE("card_kingdom", kernel::shell::app_id(), g_out);
+  char parked_state[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/session/card_kingdom/state", parked_state, sizeof(parked_state)),
+                           "the card at the edge was not saved as shape");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(parked_state, "screen=game"), parked_state);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(parked_state, "side=left"), parked_state);
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
   pump_turns(60);
@@ -2568,7 +2717,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   pump_turns(300);
   capture_end(g_out, sizeof(g_out));
   char informative[1024] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/game.txt", informative, sizeof(informative)),
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/medieval_times.txt", informative, sizeof(informative)),
                            "the game was not read");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(informative, "phase=outcome"), informative);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] slide dx="), g_out);
@@ -2589,7 +2738,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, " face=read"), "another face reads its picture");
   // **And the game is on the disk**: the same file the page read at the start is the one that says what happened.
   char saved[1024] = {0};
-  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/game.txt", saved, sizeof(saved)), "the game was not saved");
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/card_kingdom/medieval_times.txt", saved, sizeof(saved)), "the game was not saved");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "phase=choosing"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "turns=1"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "start_year=1000"), saved);
@@ -2597,27 +2746,59 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   // The next card may be an event with an effect of its own, so the bars before it are what proves the choice.
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "was=62 42 50 50"), saved);
 
+  // **The back key of the game returns to the grid of decks** (0.8.0): the key is the widget's and the page is the
+  // chooser again; Play opens the same game where it was.
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + 16 + 42),
+                                      static_cast<uint16_t>(view.y + 12 + 42)));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck chosen id=medieval_times name=Medieval Times"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase "), g_out);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, playx, playy));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1800);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase choosing "), g_out);
+
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   // **The shape of the page is the session of the app, and the reign is not**: the block carries the layout (docs/30, docs/45).
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/session/card_kingdom/state", saved, sizeof(saved)),
                            "the page saved no shape");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "v2"), saved);
-  // **The page has no widget that takes the ring**: the shape is the layout and nothing else, and the capture of the
-  // card goes with the page (docs/75).
-  TEST_ASSERT_NULL_MESSAGE(strstr(saved, "focus"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "v3"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "screen=game"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "focus=medieval_times"), saved);
+  // **The open deck is its own session and the capture goes with the app** (docs/30, docs/75).
+  char status[128] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/session/card_kingdom/status", status, sizeof(status)),
+                           "the deck in play was not remembered");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(status, "medieval_times"), status);
   TEST_ASSERT_FALSE_MESSAGE(read_text(storage, "/session/card_kingdom/card", saved, sizeof(saved)),
                             "the capture of the card must be thrown away with the page");
 
   // **A bar at its edge kills the king**: the treasurer's tax takes the treasury to the hundred, and the card that comes
-  // after the choice is the ending of that bar and that edge (res/endings.txt).
+  // after the choice is the ending of that bar and that edge (res/decks/medieval_times/endings.txt).
   const char* edge =
       "card_kingdom 1\nking=1\nturns=3\nbest=0\nchurch=50\npeople=50\narmy=50\ntreasury=95\nwas=50 50 50 50\n"
       "phase=choosing\ncard=treasurer_tax\nchoice=\nending=\nflags=\nseen=treasurer_tax\n";
-  TEST_ASSERT_TRUE(write_text(storage, "/data/card_kingdom/game.txt", edge));
-  storage->remove("/session/card_kingdom/state");
+  TEST_ASSERT_TRUE(write_text(storage, "/data/card_kingdom/medieval_times.txt", edge));
+  kernel::session::forget("card_kingdom");
 
-  pump_captured(200, g_out, sizeof(g_out), "run card_kingdom probe");
+  pump_captured(800, g_out, sizeof(g_out), "run card_kingdom probe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck chosen id=medieval_times name=Medieval Times"), g_out);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, playx, playy));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1800);
+  capture_end(g_out, sizeof(g_out));
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] card id=treasurer_tax kind=character"), g_out);
   capture_begin();
   TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
@@ -2668,34 +2849,318 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
       "    left  Left | church+1 | Left.\n"
       "    right Right | church-1 | Right.\n"
       "end\n";
-  TEST_ASSERT_TRUE(write_text(storage, "/apps/card_kingdom/res/cards.txt", kBrokenNeedDeck));
-  storage->remove("/data/card_kingdom/game.txt");
-  storage->remove("/session/card_kingdom/state");
-  pump_captured(200, g_out, sizeof(g_out), "run card_kingdom probe");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] deck name=Medieval Times start_year=1000 cards=1"),
-                               g_out);
+  TEST_ASSERT_TRUE(write_text(storage, "/apps/card_kingdom/res/decks/medieval_times/cards.txt", kBrokenNeedDeck));
+  storage->remove("/data/card_kingdom/medieval_times.txt");
+  kernel::session::forget("card_kingdom");
+  pump_captured(800, g_out, sizeof(g_out), "run card_kingdom probe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck chosen id=medieval_times name=Medieval Times"), g_out);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, playx, playy));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1800);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck id=medieval_times name=Medieval Times start_year=1000 cards=1 endings=9"),
+      g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] card id=probe_need"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase dead "), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
-  // **A deck without `/res/deck.txt` is not played**: the three files are one deck and the page says which is missing.
-  storage->remove("/apps/card_kingdom/res/deck.txt");
-  storage->remove("/session/card_kingdom/state");
-  pump_captured(200, g_out, sizeof(g_out), "run card_kingdom probe");
+  // **A deck without its cards is not played**: the game page says what is missing and the back key returns to the grid.
+  storage->remove("/apps/card_kingdom/res/decks/medieval_times/cards.txt");
+  kernel::session::forget("card_kingdom");
+  pump_captured(800, g_out, sizeof(g_out), "run card_kingdom probe");
   TEST_ASSERT_NOT_NULL_MESSAGE(
-      strstr(g_out, "[card_kingdom] the deck is not on the disk: /res/deck.txt, /res/cards.txt and /res/endings.txt"),
+      strstr(g_out, "[card_kingdom] deck chosen id=medieval_times name=Medieval Times"), g_out);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, playx, playy));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] the deck is not on the disk: /res/decks/medieval_times/deck.json, cards.txt and "
+                    "endings.txt"),
       g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] broken: the deck is not on the disk"), g_out);
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
-  storage->remove("/session/card_kingdom/state");
-  storage->remove("/session/card_kingdom");
-  storage->remove("/data/card_kingdom/game.txt");
+  kernel::session::forget("card_kingdom");
+  storage->remove("/data/card_kingdom/medieval_times.txt");
   storage->remove("/data/card_kingdom");
-  storage->remove("/apps/card_kingdom/res/cards.txt");
-  storage->remove("/apps/card_kingdom/res/endings.txt");
-  storage->remove("/apps/card_kingdom/res/deck.txt");
+  storage->remove("/apps/card_kingdom/res/decks/medieval_times/deck.json");
+  storage->remove("/apps/card_kingdom/res/decks/medieval_times/endings.txt");
+  storage->remove("/apps/card_kingdom/res/decks/medieval_times/cover.png");
+  storage->remove("/apps/card_kingdom/res/decks/medieval_times/cards.txt");
+  storage->remove("/apps/card_kingdom/res/decks/test_deck/deck.json");
+  storage->remove("/apps/card_kingdom/res/decks/test_deck/cards.txt");
+  storage->remove("/apps/card_kingdom/res/decks/test_deck/endings.txt");
+  storage->remove("/apps/card_kingdom/res/decks/medieval_times");
+  storage->remove("/apps/card_kingdom/res/decks/test_deck");
+  storage->remove("/apps/card_kingdom/res/decks");
+  storage->remove("/apps/card_kingdom/res/clock.ttf");
+  storage->remove("/apps/card_kingdom/res");
+  storage->remove("/apps/card_kingdom/card_kingdom.lua");
+  storage->remove("/apps/card_kingdom/manifest.json");
+  storage->remove("/apps/card_kingdom");
+  kernel::session::forget("sample");
+  storage->remove("/apps/sample/app.lua");
+  storage->remove("/apps/sample/manifest.json");
+  storage->remove("/apps/sample");
+}
+
+// **StarTravel is a deck of the app with its own values, faces and endings** (1.0.0): the chooser reads its
+// `deck.json`, draws its cover, the game shows Science, Crew, Security and Energy from `values` while the cards
+// and effects keep the engine keys, and the conditional ending of the deck wins while its flag holds.
+void test_star_travel_plays_with_its_values_and_endings(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  // **The deck is on the card** (decks/ at the root of the SD): the app finds it in `/sd/decks/` and reads its
+  // cover, texts, faces and icons from there.
+  make_card();
+  char card_path[96];
+  snprintf(card_path, sizeof(card_path), "%s/sd", root());
+  TEST_ASSERT_TRUE(card_on(card_path));
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  hal::IStorage* card = hal::platform().storage("/sd");
+  TEST_ASSERT_NOT_NULL(card);
+  storage->mkdir("/apps/card_kingdom");
+  storage->mkdir("/apps/card_kingdom/res");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/card_kingdom.lua", "/apps/card_kingdom/card_kingdom.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/manifest.json", "/apps/card_kingdom/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/clock.ttf", "/apps/card_kingdom/res/clock.ttf"));
+  TEST_ASSERT_TRUE(make_the_folders(card, "/decks/star_travel/cards"));
+  TEST_ASSERT_TRUE(make_the_folders(card, "/decks/star_travel/icons"));
+  TEST_ASSERT_TRUE(copy_a_host_file(card, "apps/card_kingdom/res/decks/star_travel/deck.json",
+                                    "/decks/star_travel/deck.json"));
+  TEST_ASSERT_TRUE(copy_a_host_file(card, "apps/card_kingdom/res/decks/star_travel/cards.txt",
+                                    "/decks/star_travel/cards.txt"));
+  TEST_ASSERT_TRUE(copy_a_host_file(card, "apps/card_kingdom/res/decks/star_travel/endings.txt",
+                                    "/decks/star_travel/endings.txt"));
+  TEST_ASSERT_TRUE(copy_a_host_file(card, "apps/card_kingdom/res/decks/star_travel/cover.png",
+                                    "/decks/star_travel/cover.png"));
+  TEST_ASSERT_TRUE(copy_a_host_file(card, "apps/card_kingdom/res/decks/star_travel/cards/sable_signal.png",
+                                    "/decks/star_travel/cards/sable_signal.png"));
+  TEST_ASSERT_TRUE(
+      copy_a_host_file(card, "apps/card_kingdom/res/decks/star_travel/icons/science.png",
+                       "/decks/star_travel/icons/science.png"));
+  TEST_ASSERT_TRUE(
+      copy_a_host_file(card, "apps/card_kingdom/res/decks/star_travel/icons/crew.png",
+                       "/decks/star_travel/icons/crew.png"));
+  TEST_ASSERT_TRUE(
+      copy_a_host_file(card, "apps/card_kingdom/res/decks/star_travel/icons/security.png",
+                       "/decks/star_travel/icons/security.png"));
+  TEST_ASSERT_TRUE(
+      copy_a_host_file(card, "apps/card_kingdom/res/decks/star_travel/icons/energy.png",
+                       "/decks/star_travel/icons/energy.png"));
+  TEST_ASSERT_TRUE(make_the_folders(card, "/data/card_kingdom"));
+  kernel::session::forget("card_kingdom");
+
+  const char* opening =
+      "card_kingdom 1\nking=1\nturns=0\nbest=0\nstart_year=2196\nyear=2196\n"
+      "church=50\npeople=50\narmy=50\ntreasury=50\nwas=50 50 50 50\n"
+      "phase=choosing\ncard=sable_signal\nchoice=\nending=\nflags=\nseen=sable_signal\n";
+  TEST_ASSERT_TRUE(write_text(card, "/data/card_kingdom/star_travel.txt", opening));
+
+  pump_captured(800, g_out, sizeof(g_out), "run card_kingdom probe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] decks=1"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck id=star_travel name=StarTravel theme=1960s space adventure "
+                    "version=1.0.0 start_year=2196 cards=40 endings=9"),
+      g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "size=2067754 base=/sd/decks/star_travel"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] deck chosen id=star_travel name=StarTravel"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  const char* grid_line = strstr(g_out, "[card_kingdom] decks page grid ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(grid_line, g_out);
+  int gx = 0, gy = 0, gw = 0, gh = 0, gcw = 0, gch = 0, gcols = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(7,
+                                sscanf(grid_line,
+                                       "[card_kingdom] decks page grid x=%d y=%d w=%d h=%d cell_w=%d cell_h=%d "
+                                       "columns=%d",
+                                       &gx, &gy, &gw, &gh, &gcw, &gch, &gcols),
+                                grid_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, gcols, "the grid of decks has two columns");
+  const char* dcard_line = strstr(g_out, "[card_kingdom] decks card ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(dcard_line, g_out);
+  int dcx = 0, dcy = 0, dcw = 0, dch = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4,
+                                sscanf(dcard_line, "[card_kingdom] decks card x=%d y=%d w=%d h=%d", &dcx, &dcy, &dcw,
+                                       &dch),
+                                dcard_line);
+  const char* dtitle_line = strstr(g_out, "[card_kingdom] decks title ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(dtitle_line, g_out);
+  int dtx = 0, dty = 0, dtw = 0, dth = 0, dts = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(5,
+                                sscanf(dtitle_line, "[card_kingdom] decks title x=%d y=%d w=%d h=%d scale=%d", &dtx,
+                                       &dty, &dtw, &dth, &dts),
+                                dtitle_line);
+  const char* dplay_line = strstr(g_out, "[card_kingdom] decks play ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(dplay_line, g_out);
+  int dpx = 0, dpy = 0, dpw = 0, dph = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4,
+                                sscanf(dplay_line, "[card_kingdom] decks play x=%d y=%d w=%d h=%d", &dpx, &dpy, &dpw,
+                                       &dph),
+                                dplay_line);
+  TEST_ASSERT_TRUE_MESSAGE(gx >= 0 && gy > 0 && gx + gw <= view.width && gy + gh <= view.height, grid_line);
+  TEST_ASSERT_TRUE_MESSAGE(dcx >= 0 && dcy >= gy + gh && dcx + dcw <= view.width && dcy + dch < dpy,
+                           "the big card sits between the grid and Play");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(300, dcw, "the smaller selector text lets the cover grow");
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(dcx + dcw, dtx, "the title sits beside the big card");
+  TEST_ASSERT_TRUE_MESSAGE(dtx + dtw <= view.width && dty >= dcy && dty + dth <= dcy + dch, dtitle_line);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(3, dts, "the title keeps a readable scale");
+  pump_turns(1200);
+  int title_ink = 0;
+  for (int y = dty; y < dty + dth; ++y) {
+    for (int x = dtx; x < dtx + dtw; ++x) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) ++title_ink;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(20, title_ink, "the StarTravel title is drawn beside the cover");
+  int cover_ink = 0, cover_paper = 0;
+  for (int y = dcy; y < dcy + dch; y += 4) {
+    for (int x = dcx; x < dcx + dcw; x += 4) {
+      const uint8_t level = page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+      if (level == 0) ++cover_ink;
+      if (level == 15) ++cover_paper;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, cover_ink, "the cover of StarTravel must be drawn");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, cover_paper, "the cover is ink on paper");
+
+  const uint16_t playx = static_cast<uint16_t>(view.x + dpx + dpw / 2);
+  const uint16_t playy = static_cast<uint16_t>(view.y + dpy + dph / 2);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, playx, playy));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1800);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] deck id=star_travel name=StarTravel start_year=2196 cards=40 endings=9 "
+                    "base=/sd/decks/star_travel"),
+      g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] card id=sable_signal kind=character"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] bars church=50 people=50 army=50 treasury=50"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase choosing king=1 turns=0 best=0 choice=-"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] time year=2196 start_year=2196"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] value icon church=/sd/decks/star_travel/icons/science.png"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] value icon people=/sd/decks/star_travel/icons/crew.png"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] value icon army=/sd/decks/star_travel/icons/security.png"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(
+      strstr(g_out, "[card_kingdom] value icon treasury=/sd/decks/star_travel/icons/energy.png"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "the picture was not drawn"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "the value icon was not drawn"), g_out);
+  const char* page = strstr(g_out, "[card_kingdom] page ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(page, g_out);
+  int cx = 0, cy = 0, cw = 0, ch = 0, by = 0, mx0 = 0, my0 = 0, mw = 0, mh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(9,
+                                sscanf(page,
+                                       "[card_kingdom] page card x=%d y=%d w=%d h=%d band y=%d marks x=%d y=%d w=%d h=%d",
+                                       &cx, &cy, &cw, &ch, &by, &mx0, &my0, &mw, &mh),
+                                page);
+  TEST_ASSERT_TRUE_MESSAGE(cx >= 0 && cy > 0 && cx + cw <= view.width && cy + ch <= view.height, page);
+  TEST_ASSERT_TRUE_MESSAGE(cw * 10 >= ch * 7 - 20 && cw * 10 <= ch * 7 + 20, "the card is 7 by 10 (ratio 0.70)");
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(cy + ch, by, "the words go under the card");
+
+  const uint16_t mx = static_cast<uint16_t>(view.x + cx + cw / 2);
+  const uint16_t my = static_cast<uint16_t>(view.y + cy + ch / 2);
+  // **The labels of the four values come from deck.json while the marks keep the engine keys**: Science +10
+  // and Security -6 are `church` and `army` inside the save.
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
+  pump_turns(60);
+  for (int step = 1; step <= 3; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(mx - step * 30), my));
+    pump_turns(200);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] preview left Answer it: Science+10, Security-6"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] side left marks church+10, army-6"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase outcome king=1 turns=1 best=0 choice=left"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] bars church=60 people=50 army=44 treasury=50"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] time year=2197 start_year=2196"), g_out);
+  char saved[1024] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(card, "/data/card_kingdom/star_travel.txt", saved, sizeof(saved)),
+                           "the StarTravel game was not saved");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "flags=first_contact"), saved);
+
+  // **The conditional ending of StarTravel comes before the generic one**: with `first_contact` set, Science
+  // reaching 100 shows `science_high_first`; the same edge without the flag is `science_high`.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  const char* edge =
+      "card_kingdom 1\nking=1\nturns=3\nbest=0\nstart_year=2196\nyear=2199\n"
+      "church=95\npeople=50\narmy=50\ntreasury=50\nwas=50 50 50 50\n"
+      "phase=choosing\ncard=sable_signal\nchoice=\nending=\nflags=first_contact\nseen=sable_signal\n";
+  TEST_ASSERT_TRUE(write_text(card, "/data/card_kingdom/star_travel.txt", edge));
+  pump_captured(800, g_out, sizeof(g_out), "run card_kingdom probe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] card id=sable_signal kind=character"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] bars church=95 people=50 army=50 treasury=50"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] time year=2199 start_year=2196"), g_out);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
+  pump_turns(60);
+  for (int step = 1; step <= 3; ++step) {
+    TEST_ASSERT_TRUE(panel->finger_move(0, static_cast<uint16_t>(mx - step * 30), my));
+    pump_turns(200);
+  }
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(400);
+  TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase outcome king=1 turns=4 best=0 choice=left"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] bars church=100 people=50 army=44 treasury=50"), g_out);
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, mx, my));
+  pump_turns(60);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(900);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] ending id=science_high_first bar=church edge=high"),
+                               g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] phase dead king=1 turns=4 best=4"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  kernel::session::forget("card_kingdom");
+  card->remove("/data/card_kingdom/star_travel.txt");
+  card->remove("/data/card_kingdom");
+  card->remove("/decks/star_travel/cards/sable_signal.png");
+  card->remove("/decks/star_travel/cards");
+  card->remove("/decks/star_travel/icons/science.png");
+  card->remove("/decks/star_travel/icons/crew.png");
+  card->remove("/decks/star_travel/icons/security.png");
+  card->remove("/decks/star_travel/icons/energy.png");
+  card->remove("/decks/star_travel/icons");
+  card->remove("/decks/star_travel/deck.json");
+  card->remove("/decks/star_travel/cards.txt");
+  card->remove("/decks/star_travel/endings.txt");
+  card->remove("/decks/star_travel/cover.png");
+  card->remove("/decks/star_travel");
+  card->remove("/decks");
   storage->remove("/apps/card_kingdom/res/clock.ttf");
   storage->remove("/apps/card_kingdom/res");
   storage->remove("/apps/card_kingdom/card_kingdom.lua");
@@ -27576,6 +28041,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_dungeon_dice_turns_with_the_finger);
   RUN_TEST(test_a_view3d_reads_a_large_texture_and_a_one_face_table);
   RUN_TEST(test_card_kingdom_swipes_a_card_and_dies_at_the_edge);
+  RUN_TEST(test_star_travel_plays_with_its_values_and_endings);
   RUN_TEST(test_a_restored_game_never_puts_the_piece_that_falls_in_the_box);
   RUN_TEST(test_the_day_of_the_agenda_has_the_arrow_at_the_top_and_a_plus_for_new);
   // **And the case of the grey `Save` is gone** (1.1.82): the page of today has no `Save` nor `Skip` —the button is `discard` and the model
