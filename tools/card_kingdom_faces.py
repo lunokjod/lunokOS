@@ -21,9 +21,9 @@
 #  **Every deck is a folder in `res/decks/`** in the repository: `cards.txt`,
 #  `endings.txt`, `deck.json`, `README.md`, `cover.png` and the faces in
 #  `cards/`; on the board a deck lives on the SD card in `/sd/decks/<id>/`. The
-#  prompts of the cards are `prompt/<id>.txt`, one file each, and the generated
-#  pictures live in `source/`: both are local working files ignored by git and
-#  they do not travel to a disk (`tools/make_disk.py` skips `source/` and the
+#  generated pictures live in `source/` and are kept in git; the prompts of the
+#  cards are `prompt/<id>.txt`, one file each, and are local working files ignored
+#  by git. Neither travels to a disk (`tools/make_disk.py` skips `source/` and the
 #  decks themselves; docs/41, docs/70). The style template is the fenced block
 #  with `{{TITLE}}` and `{{TEXT}}` in the deck's `README.md`.
 #

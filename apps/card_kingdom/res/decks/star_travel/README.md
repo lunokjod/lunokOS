@@ -95,11 +95,12 @@ Kept in the repository:
 - `cover.png` — the full cover of the chooser when it exists, with no text or empty panel (placeholder otherwise);
 - `cards/<id>.png` — the face of every card and ending when it exists (placeholder otherwise);
 - `icons/science.png`, `icons/crew.png`, `icons/security.png`, `icons/energy.png` — the four value
-  icons, 256 × 256 one-bit PNGs.
+  icons, 256 × 256 one-bit PNGs;
+- `source/` — the generated pictures (large, colour or grey PNGs), kept in the repository; they do not travel
+  to littlefs or the SD card.
 
 Local only, ignored by git and never uploaded:
 
-- `source/` — the generated pictures (large, colour or grey PNGs);
 - `prompt/<id>.txt` and `prompts.md` — generated prompts for the image generator.
 
 ### `deck.json`
@@ -113,7 +114,7 @@ Local only, ignored by git and never uploaded:
   "start_year": 2196,
   "cards": 40,
   "endings": 9,
-  "size": 2067754,
+  "size": 2067937,
   "values": {
     "church": "Science",
     "people": "Crew",
@@ -127,7 +128,7 @@ Local only, ignored by git and never uploaded:
 - `values` must keep the four engine keys; the strings are the labels the app prints.
 - `start_year` is the year of the first turn; `cards` and `endings` are the counts shown in the chooser;
   `version` is bumped when the deck changes.
-- `size` is the byte size of the repository deck files (`README.md`, `deck.json`, `cards.txt`,
+- `size` is the byte size of the deck the app carries (`README.md`, `deck.json`, `cards.txt`,
   `endings.txt`, `cover.png`, every file in `cards/` and every file in `icons/`), excluding `source/`,
   `prompt/` and `prompts.md`.
   Recompute it after changes that add or edit files; the loop below is needed because the digits of `size`
@@ -362,7 +363,8 @@ A double printed border 33 px inside the edge with a small ornament in each corn
    `--prompts` rewrites `prompts.md`; `--prompt-files` writes `prompt/<id>.txt` and leaves `DONE_<id>.txt`
    alone.
 3. Paste each prompt into the image generator and save the result in `source/<id>.png` (or a PNG named by a
-   title that belongs to exactly one card). Keep `source/` local.
+   title that belongs to exactly one card). The source pictures are kept in the repository but do not travel
+   to littlefs or the SD card.
 4. Convert the pictures into the faces the app reads:
 
    ```sh
@@ -395,7 +397,7 @@ A double printed border 33 px inside the edge with a small ornament in each corn
    - a conditional ending (`need`) must come **before** the generic ending of the same bar and edge;
    - the ending `<bar>` field uses the engine keys, not the displayed names.
 5. Update `deck.json`: counts, `version` and `size` (using the loop in this guide).
-6. Generate the picture and face (steps above), keeping `source/`, `prompt/` and `prompts.md` local.
+6. Generate the picture and face (steps above), keeping `prompt/` and `prompts.md` local; the source pictures are kept in the repository.
 7. Check: every card has text and two valid options; every flag is set and used; every id has a face when
    the art is ready; `tools/card_kingdom_faces.py --deck star_travel --check` passes.
 

@@ -185,16 +185,16 @@ count in an app's `size`**. Without that the board's disk left nineteen files ou
 **And the same for `res/source/`** (0.3.1), which in `card_kingdom` is `res/decks/<id>/source/`: it is what an image generator gave for a picture of the app —three
 megabytes a card in `card_kingdom`—, and what the app reads is the face that
 `tools/card_kingdom_faces.py` makes of it beside it (`cards/`, one bit a pixel and fifty kilobytes), on the SD card with the deck. **The disk
-skips the folder the way it skips the screenshots**; the repository does not upload it either: `source/`,
-`prompt/` and `prompts.md` are ignored by git, and the deck's `README.md` keeps the picture style so the
-faces can be made again.
+skips the folder the way it skips the screenshots**; the repository keeps the source pictures, while
+`prompt/` and `prompts.md` remain local working files ignored by git, and the deck's `README.md` keeps the
+picture style so new faces can be made.
 
 **And the decks of Card Kingdom are not in littlefs at all**: `apps/card_kingdom/res/decks/` is the authoring
 copy of the repository, not part of the installed app. `make_disk` leaves the `decks` folder out of every
 disk, `repo install` and the store's fallback chain leave `res/decks` out too, and the owner copies the deck
 folders to `decks/` at the root of the SD card (`/sd/decks/<id>/`), which the app reads together with the
 development copy under `res/decks/`. The emulator build copies those repository decks to `emulator/sd/decks/`
-(without the local `source/` and `prompt/`), so the emulator sees them on its card too.
+(without `source/` and `prompt/`), so the emulator sees them on its card too.
 
 The gallery, then, asks the repository for the list (`res/shots` of the API) and **downloads only the photo being looked
 at**, into this app's corner (`fs.data('shots/<id>/…')`), once: the loop is what waits for the download and the page says

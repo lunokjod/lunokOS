@@ -58,10 +58,9 @@ openweather.txt
 # que és el que una còpia amb un altre nom deixaria escapar.
 data/weather/
 
-# **Card Kingdom deck sources and generated prompts stay local** (0.8.0): the repository keeps the deck data,
-# the faces and the cover, not the 135 MB of image-generator sources nor the prompts generated from them. The
-# deck's README keeps the picture style so the faces can be made again.
-apps/card_kingdom/res/decks/*/source/
+# **Card Kingdom generated prompts stay local** (0.8.0): the repository keeps the deck data, the faces, the
+# covers and the source pictures an image generator gave; the prompt files generated from them are working
+# files ignored by git. The deck's README keeps the picture style so new faces can be made.
 apps/card_kingdom/res/decks/*/prompt/
 apps/card_kingdom/res/decks/*/prompts.md
 apps/card_kingdom/res/decks/*/image-prompt.md

@@ -33,7 +33,7 @@ treasury— and a realm that ends when one of them reaches the edge. Every deck 
 `res/decks/` —**Medieval Times** (`medieval_times/`) and **StarTravel** (`star_travel/`)— and the app also
 accepts `/res/decks/<id>/`. **The decks are not uploaded to littlefs**: copy the deck folders to `decks/` at the
 root of the card (`/sd/decks/`). An emulator build (`pio run -e emulator`) copies the repository decks to
-`emulator/sd/decks/` without their local `source/` and `prompt/`. A folder on the SD card with the same id replaces
+`emulator/sd/decks/` without their `source/` and `prompt/`. A folder on the SD card with the same id replaces
 one in `res/decks/`; every
 deck, wherever it lives, keeps its game in `/data/card_kingdom/<id>.txt`. It holds:
 
@@ -51,10 +51,10 @@ deck, wherever it lives, keeps its game in `/data/card_kingdom/<id>.txt`. It hol
   `values` label in lowercase (`science.png`, `crew.png`, …) or `<key>.png` (`church.png`, …); a
   deck without them keeps the app's vector marks.
 
-The generated pictures (`source/`), the prompt files (`prompt/<id>.txt`) and `prompts.md` are local working
-files: they are ignored by git and never uploaded. They are generated and consumed by
-`tools/card_kingdom_faces.py --deck <id>`; the picture style is the fenced block of the deck's `README.md`.
-`source/` does not travel to a disk either (docs/70).
+The source pictures (`source/`) are kept in git. The prompt files (`prompt/<id>.txt`) and `prompts.md` are
+local working files ignored by git. `tools/card_kingdom_faces.py --deck <id>` reads `source/` and writes the
+faces; the picture style is the fenced block of the deck's `README.md`. Neither `source/` nor the prompts
+travel to littlefs or to the card (docs/70).
 
 `deck.json` is read with `json.get_string`/`json.get_int`, so its keys are flat inside `values` and the
 description fits a sentence. The four keys of `values` are the engine's (`church`, `people`, `army`,
@@ -71,7 +71,7 @@ Church, People, Army and Treasury; StarTravel names them Science, Crew, Security
   "start_year": 1000,
   "cards": 40,
   "endings": 9,
-  "size": 2796276,
+  "size": 2796537,
   "values": {
     "church": "Church",
     "people": "People",
@@ -285,10 +285,9 @@ nor downloaded by an installation. Copy their folders to `/sd/decks/` on the car
     that has been answered)
   - `prompts.md` — local only and ignored by git: the same prompts in one file, in the order of the deck:
     `tools/card_kingdom_faces.py --prompts`
-  - `source/` — local only and ignored by git: the pictures an image generator gave, one per card and named
-    by its id (`bishop_tithe.png`): three megabytes each, never uploaded and never carried to a disk.
-    `tools/card_kingdom_faces.py` turns them into the faces of `cards/` (`--check` says which cards have
-    none)
+  - `source/` — the pictures an image generator gave, kept in git (`bishop_tithe.png` and alternatives):
+    three megabytes each, never carried to littlefs or to the SD card. `tools/card_kingdom_faces.py` turns
+    them into the faces of `cards/` (`--check` says which cards have none)
 - `res/decks/star_travel/` — the authoring copy of the deck of **StarTravel**, an original 1960s-style space
   adventure:
   - `deck.json` — its name, theme, description, version, starting year, cards, endings, size and the four

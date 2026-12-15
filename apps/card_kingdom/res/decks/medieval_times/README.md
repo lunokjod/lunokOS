@@ -19,17 +19,18 @@ The deck folder is `apps/card_kingdom/res/decks/medieval_times/`.
 | `cover.png` | The full cover of the big card in the deck chooser, with no text or empty panel (938 × 1340, one bit) |
 | `cards/<id>.png` | The face of every card and ending (938 × 1340, one bit) |
 | `icons/<key>.png` | The four value icons: `church.png`, `people.png`, `army.png`, `treasury.png` (256 × 256, one bit) |
+| `source/` | The pictures the image generator gave (large, colour or grey PNGs), kept in the repository; they do not travel to littlefs or the SD card |
 
 **Files kept only on the author's machine and never uploaded:**
 
 | Path | What it is |
 |---|---|
-| `source/` | The pictures the image generator gave (large, colour or grey PNGs) |
 | `prompt/<id>.txt` | One generated prompt per card, ready to paste into an image generator |
 | `prompts.md` | All the generated prompts in one file |
 
-`source/`, `prompt/` and `prompts.md` are in `.gitignore`: they are working files, not part of the
-repository. The style template lives in this guide so the repository is still complete without them.
+`prompt/` and `prompts.md` are in `.gitignore`: they are working files, not part of the repository. The
+`source/` pictures are kept in the repository as the source of the faces, but neither they nor the prompts
+travel to littlefs or the SD card. The style template lives in this guide so new faces can be made.
 
 The tool that makes the faces is `tools/card_kingdom_faces.py`; it reads this deck by default and accepts
 `--deck medieval_times` for any deck under `res/decks/`.
@@ -109,7 +110,7 @@ down to scale 2, so a text that is too long becomes hard to read. Keep the text 
   "start_year": 1000,
   "cards": 40,
   "endings": 9,
-  "size": 2796276,
+  "size": 2796537,
   "values": {
     "church": "Church",
     "people": "People",
@@ -124,7 +125,7 @@ down to scale 2, so a text that is too long becomes hard to read. Keep the text 
   prints in the bars and previews. Keep those keys unchanged in this deck.
 - `start_year` is the year of the first turn. `cards` and `endings` are the counts shown in the chooser; keep
   them equal to the real numbers in `cards.txt` and `endings.txt`.
-- `size` is the byte size of the deck as kept in the repository: `README.md`, `deck.json`, `cards.txt`,
+- `size` is the byte size of the deck the app carries: `README.md`, `deck.json`, `cards.txt`,
   `endings.txt`, `cover.png`, every file in `cards/` and every file in `icons/` (not `source/`, `prompt/` or
   `prompts.md`). Recompute it
   after any change that adds or edits files:
@@ -347,7 +348,8 @@ Rules for the pictures:
    `--prompts` rewrites `prompts.md`; `--prompt-files` writes `prompt/<id>.txt` and leaves a file named
    `DONE_<id>.txt` alone.
 3. Paste the prompt into an image generator and save the answer as `source/<id>.png` (or a `.png` named by the
-   title when that title belongs to exactly one card). Keep the source pictures out of git.
+   title when that title belongs to exactly one card). The source pictures are kept in the repository but do
+   not travel to littlefs or the SD card.
 4. Convert the source pictures into the faces the app reads:
 
    ```sh
@@ -395,7 +397,7 @@ Use this checklist when asked to add content to Medieval Times:
    - Every `need`/`effect` is valid and every flag set has a card that uses it (or explains the story).
    - Every card and ending id has a face in `cards/` (or accept the placeholder while the art is pending).
    - `python3 tools/card_kingdom_faces.py --deck medieval_times --check` passes.
-   - `deck.json` counts and `size` match; `source/`, `prompt/` and `prompts.md` are not added to git.
+   - `deck.json` counts and `size` match; `source/` is kept in the repository while `prompt/` and `prompts.md` stay ignored by git.
 
 ### Minimal templates
 

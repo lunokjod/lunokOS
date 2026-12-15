@@ -586,7 +586,7 @@ order touches it.
   there is what is there, like a board's. The emulator carries the apps on the flash disk
   (`custom_apps_in_disk = yes`), and that is what makes `apps` list **eleven names and not twenty-two** and
   the launcher have ten cells and not twenty-one on two pages (docs/70, docs/85). The emulator build copies only
-  the Card Kingdom deck folders to `emulator/sd/decks/` (without their local `source/` and `prompt/`), because
+  the Card Kingdom deck folders to `emulator/sd/decks/` (without their `source/` and `prompt/`), because
   the decks live on the card and not in littlefs; the `custom_apps_copied` option of the `test` environment has
   nothing to do with this and stays.
 - **If a build asks for too many, it says so and does not lose files silently.** `make_disk` assembles the

@@ -340,9 +340,9 @@ def rebuild():
             # of LittleFS— and what the board has to have is the code and its icons. What is not there cannot be seen in the gallery
             # of the shop from the board, which is exactly what the shop asks of the repository when somebody opens a gallery
             # (docs/30, docs/41, docs/70). **And the decks of Card Kingdom neither**: `res/decks/` is the authoring copy; the
-            # decks live on the card in `/sd/decks/` and the owner copies them there. `res/source/` is local too: the picture an
-            # image generator gave, and the app reads the two-toned face that `tools/card_kingdom_faces.py` makes of it
-            # (docs/41, docs/70).
+            # decks live on the card in `/sd/decks/` and the owner copies them there. `res/source/` is not copied either: the
+            # picture an image generator gave is kept in the repository, and the app reads the two-toned face that
+            # `tools/card_kingdom_faces.py` makes of it (docs/41, docs/70).
             shutil.copytree(source, target, ignore=NOT_FOR_THE_BOARD)
         elif has_what_the_disk_leaves(source):
             # **An app that carries screenshots, or the sources of its pictures, is linked folder by folder and without them**

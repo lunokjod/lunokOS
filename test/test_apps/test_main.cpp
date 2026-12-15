@@ -2422,7 +2422,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
       strstr(g_out, "[card_kingdom] deck chosen id=medieval_times name=Medieval Times"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(
       strstr(g_out, "[card_kingdom] deck id=medieval_times name=Medieval Times theme=Medieval kingdom "
-                    "version=1.0.0 start_year=1000 cards=40 endings=9 size=2796276"),
+                    "version=1.0.0 start_year=1000 cards=40 endings=9 size=2796537"),
       g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   const char* grid_line = strstr(g_out, "[card_kingdom] decks page grid ");
@@ -2977,7 +2977,7 @@ void test_star_travel_plays_with_its_values_and_endings(void) {
       strstr(g_out, "[card_kingdom] deck id=star_travel name=StarTravel theme=1960s space adventure "
                     "version=1.0.0 start_year=2196 cards=40 endings=9"),
       g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "size=2067754 base=/sd/decks/star_travel"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "size=2067937 base=/sd/decks/star_travel"), g_out);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] deck chosen id=star_travel name=StarTravel"), g_out);
   TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
   const char* grid_line = strstr(g_out, "[card_kingdom] decks page grid ");
