@@ -1,0 +1,23 @@
+{
+  "title": "Dungeon o'clock",
+  "author": "@lunokjod",
+  "version": "0.3.0",
+  "entry": "dungeon_o_clock.lua",
+  "boards": [
+    "m5stack-paper",
+    "lilygo-t5s3-epaper-pro"
+  ],
+  "permissions": [
+    "app",
+    "console",
+    "fs",
+    "sys",
+    "touch",
+    "ui"
+  ],
+  "needs": [
+    "display"
+  ],
+  "icon": "res/icon.png",
+  "description": "An endless isometric castle shown one room section at a time at normal tile size: six adjacent rooms and doors, cached tile layers of every room view, a loading panel on view changes, smooth walking along a resolved path, skeleton enemies with attack, hit and death animations, combat with the knight, tram scrolling inside large rooms, and a guaranteed path from start to exit. A new dungeon opens every time the knight climbs the stairs."
+}

@@ -406,6 +406,58 @@ bool copy_a_host_file(hal::IStorage* storage, const char* host, const char* disk
   return false;
 }
 
+bool find_a_host_folder(const char* host, char* out, size_t cap) {
+  static const char* const kParents[] = {"", "../", "../../", "../../../"};
+  for (size_t i = 0; i < sizeof(kParents) / sizeof(kParents[0]); ++i) {
+    snprintf(out, cap, "%s%s", kParents[i], host);
+    DIR* dir = opendir(out);
+    if (dir != nullptr) {
+      closedir(dir);
+      return true;
+    }
+  }
+  return false;
+}
+
+bool copy_a_host_folder(hal::IStorage* storage, const char* host, const char* disk) {
+  char folder[256];
+  if (!find_a_host_folder(host, folder, sizeof(folder))) return false;
+  DIR* dir = opendir(folder);
+  if (dir == nullptr) return false;
+  storage->mkdir(disk);
+  bool ok = true;
+  struct dirent* entry;
+  while ((entry = readdir(dir)) != nullptr) {
+    if (entry->d_name[0] == '.') continue;
+    char h[512];
+    char d[512];
+    snprintf(h, sizeof(h), "%s/%s", host, entry->d_name);
+    snprintf(d, sizeof(d), "%s/%s", disk, entry->d_name);
+    if (!copy_a_host_file(storage, h, d)) {
+      ok = false;
+      break;
+    }
+  }
+  closedir(dir);
+  return ok;
+}
+
+void remove_a_host_folder(hal::IStorage* storage, const char* host, const char* disk) {
+  char folder[256];
+  if (!find_a_host_folder(host, folder, sizeof(folder))) return;
+  DIR* dir = opendir(folder);
+  if (dir == nullptr) return;
+  struct dirent* entry;
+  while ((entry = readdir(dir)) != nullptr) {
+    if (entry->d_name[0] == '.') continue;
+    char d[512];
+    snprintf(d, sizeof(d), "%s/%s", disk, entry->d_name);
+    storage->remove(d);
+  }
+  closedir(dir);
+  storage->remove(disk);
+}
+
 bool copy_a_face(hal::IStorage* storage, const char* name) {
   char host[128];
   snprintf(host, sizeof(host), "data/res/fonts/%s", name);
@@ -2407,6 +2459,590 @@ void test_the_rubik_turns_a_layer_and_solves_again(void) {
   storage->remove("/apps/rubik/rubik.lua");
   storage->remove("/apps/rubik/manifest.json");
   storage->remove("/apps/rubik");
+}
+
+static void tap_a_page_point(emu::Gt911Panel* panel, const kernel::ui::Canvas& view, int page_x, int page_y,
+                             int wait_turns) {
+  pump_turns(800);
+  TEST_ASSERT_TRUE_MESSAGE(panel->finger_down(0, static_cast<uint16_t>(view.x + page_x),
+                                              static_cast<uint16_t>(view.y + page_y)),
+                           "the finger did not land on the dungeon");
+  pump_turns(120);
+  TEST_ASSERT_TRUE_MESSAGE(panel->finger_up(0), "the finger did not lift from the dungeon");
+  pump_turns(wait_turns);
+}
+
+// **One room section at a time, doors between the rooms, smooth path walking and a full redraw on section changes**
+// (0.3.0): the castle is six adjacent rooms joined by doors at the normal tile size; the window shows only the current
+// section, advances by trams when the room is wider than the paper, a tap resolves a path and walks it with animation,
+// a tile without a path does nothing, crossing a door or a tram redraws the whole section, and the stairs open a new
+// dungeon.
+void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+
+  storage->mkdir("/apps/dungeon_o_clock");
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/apps/dungeon_o_clock/res/tiles"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/dungeon_o_clock.lua",
+                                    "/apps/dungeon_o_clock/dungeon_o_clock.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/manifest.json",
+                                    "/apps/dungeon_o_clock/manifest.json"));
+  TEST_ASSERT_TRUE(copy_a_host_folder(storage, "apps/dungeon_o_clock/res/tiles",
+                                      "/apps/dungeon_o_clock/res/tiles"));
+  TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  kernel::vfs::Dropped gone;
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock \"probe seed=7\"");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  const char* view_line = strstr(g_out, "[dungeon_o_clock] view ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(view_line, g_out);
+  int vx = 0, vy = 0, vw = 0, vh = 0, camx = 0, camy = 0, stepx = 0, stepy = 0, anchx = 0, anchy = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      10,
+      sscanf(view_line, "[dungeon_o_clock] view x=%d y=%d w=%d h=%d cam=%d,%d step=%d,%d anchor=%d,%d", &vx, &vy,
+             &vw, &vh, &camx, &camy, &stepx, &stepy, &anchx, &anchy),
+      view_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(64, stepx, view_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(32, stepy, view_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(64, anchx, view_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(128, anchy, view_line);
+  TEST_ASSERT_TRUE_MESSAGE(vx >= 0 && vy >= 0 && vx + vw <= view.width && vy + vh <= view.height, view_line);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(300, vw, view_line);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(300, vh, view_line);
+
+  const char* map_line = strstr(g_out, "[dungeon_o_clock] map ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(map_line, g_out);
+  int mcols = 0, mrows = 0, er = 0, ec = 0, fr = 0, fc = 0, xr = 0, xc = 0, mfloor = 0, mvisible = 0, mconn = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      11,
+      sscanf(map_line,
+             "[dungeon_o_clock] map cols=%d rows=%d entrance=%d,%d foot=%d,%d exit=%d,%d floor=%d visible=%d connected=%d",
+             &mcols, &mrows, &er, &ec, &fr, &fc, &xr, &xc, &mfloor, &mvisible, &mconn),
+      map_line);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(16, mcols, map_line);
+  TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(19, mcols, map_line);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(11, mrows, map_line);
+  TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(14, mrows, map_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, mconn, "the generated castle must connect the entrance to the stairs");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(mcols * mrows, mfloor, "six adjacent rooms fill the whole map");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, mvisible, "the current room must be visible");
+  TEST_ASSERT_LESS_OR_EQUAL_INT_MESSAGE(49, mvisible, "one room section is at most 7 x 7 cells");
+  TEST_ASSERT_LESS_THAN_INT_MESSAGE(mfloor, mvisible, "only the current room section is drawn");
+
+  char grid[512] = {0};
+  const char* grid_line = strstr(g_out, "[dungeon_o_clock] grid ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(grid_line, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(grid_line, "[dungeon_o_clock] grid %511s", grid), grid_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(mcols * mrows, static_cast<int>(strlen(grid)), grid_line);
+  TEST_ASSERT_EQUAL_CHAR_MESSAGE('E', grid[(er - 1) * mcols + (ec - 1)], "the entrance cell is on the map");
+  TEST_ASSERT_EQUAL_CHAR_MESSAGE('X', grid[(xr - 1) * mcols + (xc - 1)], "the exit cell is on the map");
+  TEST_ASSERT_EQUAL_CHAR_MESSAGE('F', grid[(fr - 1) * mcols + (fc - 1)], "the stairs foot cell is on the map");
+
+  char rooms[512] = {0};
+  const char* rooms_line = strstr(g_out, "[dungeon_o_clock] rooms ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(rooms_line, g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(rooms_line, "[dungeon_o_clock] rooms %511s", rooms), rooms_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(mcols * mrows, static_cast<int>(strlen(rooms)), rooms_line);
+  for (char id = '1'; id <= '6'; ++id) {
+    TEST_ASSERT_NOT_NULL_MESSAGE(strchr(rooms, id), "the six rooms of the castle must exist");
+  }
+  int door_nw_count = 0;
+  int door_ne_count = 0;
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] door_nw ")) != nullptr; at += 8) ++door_nw_count;
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] door_ne ")) != nullptr; at += 8) ++door_ne_count;
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(4, door_nw_count, "all four horizontal room pairs must have a door");
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(1, door_ne_count, "at least one vertical room pair must have a door");
+  const char* first_door = strstr(g_out, "[dungeon_o_clock] door_nw ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(first_door, g_out);
+  int dr = 0, dc = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(first_door, "[dungeon_o_clock] door_nw %d,%d", &dr, &dc), first_door);
+  TEST_ASSERT_TRUE_MESSAGE(dr >= 2 && dr <= mrows - 1 && dc >= 2 && dc <= mcols, "the door cell must have two sides");
+  const int opposite_r = dr;
+  const int opposite_c = dc - 1;
+  TEST_ASSERT_NOT_EQUAL_MESSAGE(rooms[(dr - 1) * mcols + (dc - 1)], rooms[(opposite_r - 1) * mcols + (opposite_c - 1)],
+                                "a door must join two different rooms");
+
+  // **A to B is always solvable**: an independent walk of the probe grid from the entrance to the stairs, through the
+  // doors and only climbing from the stairs foot, must find the exit.
+  bool door_nw_cell[512] = {};
+  bool door_ne_cell[512] = {};
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] door_nw ")) != nullptr; at += 8) {
+    int door_r = 0, door_c = 0;
+    if (sscanf(at, "[dungeon_o_clock] door_nw %d,%d", &door_r, &door_c) == 2 && door_r >= 1 && door_r <= mrows &&
+        door_c >= 1 && door_c <= mcols) {
+      door_nw_cell[(door_r - 1) * mcols + (door_c - 1)] = true;
+    }
+  }
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] door_ne ")) != nullptr; at += 8) {
+    int door_r = 0, door_c = 0;
+    if (sscanf(at, "[dungeon_o_clock] door_ne %d,%d", &door_r, &door_c) == 2 && door_r >= 1 && door_r <= mrows &&
+        door_c >= 1 && door_c <= mcols) {
+      door_ne_cell[(door_r - 1) * mcols + (door_c - 1)] = true;
+    }
+  }
+  int reach[512];
+  int reach_queue[512];
+  for (int i = 0; i < mcols * mrows; ++i) reach[i] = 0;
+  const int entrance_index = (er - 1) * mcols + (ec - 1);
+  const int foot_index = (fr - 1) * mcols + (fc - 1);
+  const int exit_index = (xr - 1) * mcols + (xc - 1);
+  int reach_head = 0, reach_tail = 0;
+  reach[entrance_index] = 1;
+  reach_queue[reach_tail++] = entrance_index;
+  bool solvable = false;
+  const int step_r[4] = {1, -1, 0, 0};
+  const int step_c[4] = {0, 0, 1, -1};
+  while (reach_head < reach_tail && !solvable) {
+    const int at = reach_queue[reach_head++];
+    if (at == exit_index) {
+      solvable = true;
+      break;
+    }
+    const int r = at / mcols + 1;
+    const int c = at % mcols + 1;
+    for (int i = 0; i < 4; ++i) {
+      const int nr = r + step_r[i];
+      const int nc = c + step_c[i];
+      if (nr < 1 || nr > mrows || nc < 1 || nc > mcols) continue;
+      const int n = (nr - 1) * mcols + (nc - 1);
+      if (reach[n] || grid[n] == 'o') continue;
+      bool ok = rooms[n] == rooms[at];
+      if (!ok) {
+        if (step_c[i] == 1) ok = door_nw_cell[n];
+        else if (step_c[i] == -1) ok = door_nw_cell[at];
+        else if (step_r[i] == 1) ok = door_ne_cell[n];
+        else ok = door_ne_cell[at];
+      }
+      if (n == exit_index) ok = (at == foot_index);
+      else if (at == exit_index) ok = false;
+      if (!ok) continue;
+      reach[n] = 1;
+      reach_queue[reach_tail++] = n;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(solvable, "the knight must be able to walk from the entrance to the stairs");
+
+  int ink = 0, paper = 0;
+  for (int y = vy; y < vy + vh; y += 4) {
+    for (int x = vx; x < vx + vw; x += 4) {
+      const uint8_t level = page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y));
+      if (level == 0) ++ink;
+      if (level == 15) ++paper;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, ink, "the castle tiles must be drawn");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, paper, "the floor must be paper");
+
+  const char* state_line = strstr(g_out, "[dungeon_o_clock] state ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(state_line, g_out);
+  int d1 = 0, st1 = 0, p1r = 0, p1c = 0, sd1 = 0, cam1x = 0, cam1y = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      7, sscanf(state_line, "[dungeon_o_clock] state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d", &d1, &st1,
+                &p1r, &p1c, &sd1, &cam1x, &cam1y),
+      state_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, d1, state_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, st1, state_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(7, sd1, state_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(er, p1r, state_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(ec, p1c, state_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(camx, cam1x, state_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(camy, cam1y, state_line);
+
+  int enemy_count = 0;
+  int enemy_r[32] = {0};
+  int enemy_c[32] = {0};
+  int enemy_hp[32] = {0};
+  char enemy_variant[32][32];
+  memset(enemy_variant, 0, sizeof(enemy_variant));
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] enemy ")) != nullptr; at += 8) {
+    int er2 = 0, ec2 = 0, ehp = 0, ealive = 0;
+    char variant[32] = {0};
+    if (sscanf(at, "[dungeon_o_clock] enemy %31s %d,%d hp=%d alive=%d", variant, &er2, &ec2, &ehp, &ealive) == 5 &&
+        enemy_count < 32) {
+      strncpy(enemy_variant[enemy_count], variant, 31);
+      enemy_r[enemy_count] = er2;
+      enemy_c[enemy_count] = ec2;
+      enemy_hp[enemy_count] = ehp;
+      ++enemy_count;
+    }
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, enemy_count, "the generated dungeon must have skeleton enemies");
+
+  const char* cache_line = strstr(g_out, "[dungeon_o_clock] cache ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(cache_line, g_out);
+  int cache_hit1 = 0, cache_miss1 = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(cache_line, "[dungeon_o_clock] cache hit=%d miss=%d", &cache_hit1,
+                                          &cache_miss1),
+                                cache_line);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, cache_miss1, "a cold boot renders its tiles once");
+
+  // **The tile cache survives the app being closed and opened again**: the same view is a cache hit and draws no
+  // tile from the disk; the page and the state are the same.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  const char* warm_cache_line = strstr(g_out, "[dungeon_o_clock] cache ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(warm_cache_line, g_out);
+  int cache_hit2 = 0, cache_miss2 = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, sscanf(warm_cache_line, "[dungeon_o_clock] cache hit=%d miss=%d", &cache_hit2,
+                                          &cache_miss2),
+                                warm_cache_line);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, cache_hit2, "the second open must reuse the cached tiles");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, cache_miss2, "the second open must not load the tiles again");
+
+  // **A same-room tap walks one cell and only repaints the two knight boxes.**
+  int nr = 0, nc = 0, nearest = 0;
+  const int drow[4] = {0, 0, 1, -1};
+  const int dcol[4] = {1, -1, 0, 0};
+  for (int i = 0; i < 4; ++i) {
+    const int r = p1r + drow[i];
+    const int c = p1c + dcol[i];
+    if (r < 1 || r > mrows || c < 1 || c > mcols) continue;
+    const char ch = grid[(r - 1) * mcols + (c - 1)];
+    if (ch != '.' && ch != 'E' && ch != 'F') continue;
+    if (rooms[(r - 1) * mcols + (c - 1)] != rooms[(p1r - 1) * mcols + (p1c - 1)]) continue;
+    const int px = vx + (c - r) * stepx - cam1x;
+    const int py = vy + (c + r - 2) * stepy - cam1y;
+    if (px < vx + 4 || px > vx + vw - 4 || py < vy + 4 || py > vy + vh - 4) continue;
+    int dx = px - (vx + vw / 2);
+    int dy = py - (vy + vh / 2);
+    if (dx < 0) dx = -dx;
+    if (dy < 0) dy = -dy;
+    if (nr == 0 || dx + dy < nearest) {
+      nr = r;
+      nc = c;
+      nearest = dx + dy;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(nr > 0, "no walkable neighbour in the same room");
+  const int tap_x = vx + (nc - nr) * stepx - cam1x;
+  const int tap_y = vy + (nc + nr - 2) * stepy - cam1y;
+  capture_begin();
+  tap_a_page_point(panel, view, tap_x, tap_y, 2400);
+  capture_end(g_out, sizeof(g_out));
+  const char* moved = strstr(g_out, "[dungeon_o_clock] state ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(moved, g_out);
+  int d2 = 0, st2 = 0, p2r = 0, p2c = 0, sd2 = 0, cam2x = 0, cam2y = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      7, sscanf(moved, "[dungeon_o_clock] state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d", &d2, &st2, &p2r,
+                &p2c, &sd2, &cam2x, &cam2y),
+      moved);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, d2, moved);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, st2, moved);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(nr, p2r, moved);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(nc, p2c, moved);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(cam1x, cam2x, "a same-room step must not move the section view");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(cam1y, cam2y, "a same-room step must not move the section view");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(0, painted_pixels(g_out), g_out);
+  TEST_ASSERT_LESS_THAN_INT32_MESSAGE(vw * vh, painted_pixels(g_out), g_out);
+  char saved[512] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
+                           "the move was not saved on the disk");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "dungeon_o_clock 3"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "steps=1"), saved);
+  char expect_player[48];
+  snprintf(expect_player, sizeof(expect_player), "player=%d,%d", nr, nc);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, expect_player), saved);
+  TEST_ASSERT_NULL_MESSAGE(strstr(saved, "camera="), "the camera is derived, not saved");
+
+  // **A tap resolves the whole path**: find a visible reachable cell in the same room at least two steps away, tap it,
+  // and the knight walks every step through the animation without a section redraw; tapping a blocked cell or the
+  // square it already stands on does nothing.
+  const int total_cells = mcols * mrows;
+  int dist[512];
+  int queue[512];
+  for (int i = 0; i < total_cells; ++i) dist[i] = -1;
+  const int start_index = (p2r - 1) * mcols + (p2c - 1);
+  int head = 0, tail = 0;
+  dist[start_index] = 0;
+  queue[tail++] = start_index;
+  int target_r = 0, target_c = 0, target_steps = 0;
+  while (head < tail) {
+    const int cur = queue[head++];
+    const int r = cur / mcols + 1;
+    const int c = cur % mcols + 1;
+    if (dist[cur] >= 2 && (target_r == 0 || dist[cur] < target_steps)) {
+      const int px = vx + (c - r) * stepx - cam2x;
+      const int py = vy + (c + r - 2) * stepy - cam2y;
+      if (px >= vx + 8 && px <= vx + vw - 8 && py >= vy + 8 && py <= vy + vh - 8 &&
+          grid[cur] != 'o' && grid[cur] != 'X') {
+        target_r = r;
+        target_c = c;
+        target_steps = dist[cur];
+      }
+    }
+    const int nb_r[4] = {1, -1, 0, 0};
+    const int nb_c[4] = {0, 0, 1, -1};
+    for (int i = 0; i < 4; ++i) {
+      const int nr = r + nb_r[i];
+      const int nc = c + nb_c[i];
+      if (nr < 1 || nr > mrows || nc < 1 || nc > mcols) continue;
+      const int n = (nr - 1) * mcols + (nc - 1);
+      if (dist[n] >= 0) continue;
+      if (grid[n] == 'o' || grid[n] == 'X') continue;
+      if (rooms[n] != rooms[start_index]) continue;
+      dist[n] = dist[cur] + 1;
+      queue[tail++] = n;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(target_r > 0 && target_steps >= 2, "no reachable target two steps away in the room");
+  const int path_x = vx + (target_c - target_r) * stepx - cam2x;
+  const int path_y = vy + (target_c + target_r - 2) * stepy - cam2y;
+  capture_begin();
+  tap_a_page_point(panel, view, path_x, path_y, 1500 + target_steps * 700);
+  capture_end(g_out, sizeof(g_out));
+  const char* walked = strstr(g_out, "[dungeon_o_clock] state ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(walked, g_out);
+  int walk_d = 0, walk_st = 0, walk_r = 0, walk_c = 0, walk_sd = 0, walk_cx = 0, walk_cy = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      7, sscanf(walked, "[dungeon_o_clock] state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d", &walk_d, &walk_st,
+                &walk_r, &walk_c, &walk_sd, &walk_cx, &walk_cy),
+      walked);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, walk_d, walked);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1 + target_steps, walk_st, walked);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(target_r, walk_r, walked);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(target_c, walk_c, walked);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(7, walk_sd, walked);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(0, painted_pixels(g_out), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
+                           "the path was not saved on the disk");
+  char expect_steps[48];
+  snprintf(expect_steps, sizeof(expect_steps), "steps=%d", walk_st);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, expect_steps), saved);
+
+  int blocked_r = 0, blocked_c = 0;
+  for (int r = 1; r <= mrows && blocked_r == 0; ++r) {
+    for (int c = 1; c <= mcols; ++c) {
+      const int idx = (r - 1) * mcols + (c - 1);
+      if (grid[idx] != 'o' || rooms[idx] != rooms[(walk_r - 1) * mcols + (walk_c - 1)]) continue;
+      const int px = vx + (c - r) * stepx - walk_cx;
+      const int py = vy + (c + r - 2) * stepy - walk_cy;
+      if (px >= vx + 8 && px <= vx + vw - 8 && py >= vy + 8 && py <= vy + vh - 8) {
+        blocked_r = r;
+        blocked_c = c;
+        break;
+      }
+    }
+  }
+  const int no_path_x =
+      vx + ((blocked_r > 0 ? blocked_c : walk_c) - (blocked_r > 0 ? blocked_r : walk_r)) * stepx - walk_cx;
+  const int no_path_y =
+      vy + ((blocked_r > 0 ? blocked_c : walk_c) + (blocked_r > 0 ? blocked_r : walk_r) - 2) * stepy - walk_cy;
+  capture_begin();
+  tap_a_page_point(panel, view, no_path_x, no_path_y, 700);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] state "), "a tile without a path must do nothing");
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
+                           "the game file must not change without a path");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, expect_steps), saved);
+
+  // **Combat**: put the knight beside a skeleton, reopen the same dungeon, tap the skeleton and see the knight attack
+  // it: one HP down, its hit animation and no missing sprite.
+  int fight_enemy = -1, fight_r = 0, fight_c = 0;
+  const int near_r[4] = {1, -1, 0, 0};
+  const int near_c[4] = {0, 0, 1, -1};
+  for (int i = 0; i < enemy_count && fight_enemy < 0; ++i) {
+    const int eroom = rooms[(enemy_r[i] - 1) * mcols + (enemy_c[i] - 1)];
+    for (int k = 0; k < 4; ++k) {
+      const int ar = enemy_r[i] + near_r[k];
+      const int ac = enemy_c[i] + near_c[k];
+      if (ar < 1 || ar > mrows || ac < 1 || ac > mcols) continue;
+      const int idx = (ar - 1) * mcols + (ac - 1);
+      if (grid[idx] == 'o' || grid[idx] == 'X') continue;
+      if (rooms[idx] != eroom) continue;
+      bool occupied = false;
+      for (int j = 0; j < enemy_count; ++j) {
+        if (enemy_r[j] == ar && enemy_c[j] == ac) occupied = true;
+      }
+      if (occupied) continue;
+      fight_enemy = i;
+      fight_r = ar;
+      fight_c = ac;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(fight_enemy >= 0, "no skeleton has a free adjacent cell to fight from");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char fight_save[512];
+  snprintf(fight_save, sizeof(fight_save),
+           "dungeon_o_clock 3\ndepth=1\nsteps=2\nseed=7\nplayer=%d,%d\nsize=%dx%d\n", fight_r, fight_c, mcols, mrows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", fight_save));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  const char* fight_view = strstr(g_out, "[dungeon_o_clock] view ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(fight_view, g_out);
+  int kvx = 0, kvy = 0, kvw = 0, kvh = 0, kfcamx = 0, kfcamy = 0, kstepx = 0, kstepy = 0, kanchx = 0, kanchy = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      10,
+      sscanf(fight_view, "[dungeon_o_clock] view x=%d y=%d w=%d h=%d cam=%d,%d step=%d,%d anchor=%d,%d", &kvx, &kvy,
+             &kvw, &kvh, &kfcamx, &kfcamy, &kstepx, &kstepy, &kanchx, &kanchy),
+      fight_view);
+  const int enemy_x = kvx + (enemy_c[fight_enemy] - enemy_r[fight_enemy]) * kstepx - kfcamx;
+  const int enemy_y = kvy + (enemy_c[fight_enemy] + enemy_r[fight_enemy] - 2) * kstepy - kfcamy;
+  TEST_ASSERT_TRUE_MESSAGE(enemy_x >= kvx && enemy_x < kvx + kvw && enemy_y >= kvy && enemy_y < kvy + kvh,
+                           "the skeleton to attack must be in the view");
+  capture_begin();
+  tap_a_page_point(panel, view, enemy_x, enemy_y, 6000);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  const char* hit_line = strstr(g_out, "[dungeon_o_clock] attack ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(hit_line, g_out);
+  char hit_variant[32] = {0};
+  int hit_r = 0, hit_c = 0, hit_hp = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      4, sscanf(hit_line, "[dungeon_o_clock] attack %31s %d,%d hp=%d", hit_variant, &hit_r, &hit_c, &hit_hp), hit_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(enemy_r[fight_enemy], hit_r, hit_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(enemy_c[fight_enemy], hit_c, hit_line);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(enemy_hp[fight_enemy] - 1, hit_hp, hit_line);
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(0, painted_pixels(g_out), g_out);
+
+  // **Crossing a door replaces the room and redraws the whole section**: put the knight on the left threshold, reopen
+  // and tap the door cell shown across the wall; the player lands on the door, the section recentres and the whole map
+  // window is painted.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  char opening[512];
+  snprintf(opening, sizeof(opening),
+           "dungeon_o_clock 3\ndepth=1\nsteps=4\nseed=7\nplayer=%d,%d\nsize=%dx%d\n", opposite_r, opposite_c, mcols,
+           mrows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", opening));
+  storage->remove("/session/dungeon_o_clock/state");
+  storage->remove("/session/dungeon_o_clock/map");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  const char* threshold_view = strstr(g_out, "[dungeon_o_clock] view ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(threshold_view, g_out);
+  int tvx = 0, tvy = 0, tvw = 0, tvh = 0, tcamx = 0, tcamy = 0, tstepx = 0, tstepy = 0, tanchx = 0, tanchy = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      10,
+      sscanf(threshold_view, "[dungeon_o_clock] view x=%d y=%d w=%d h=%d cam=%d,%d step=%d,%d anchor=%d,%d", &tvx, &tvy,
+             &tvw, &tvh, &tcamx, &tcamy, &tstepx, &tstepy, &tanchx, &tanchy),
+      threshold_view);
+  const char* threshold_state = strstr(g_out, "[dungeon_o_clock] state ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(threshold_state, g_out);
+  int td = 0, tst = 0, tpr = 0, tpc = 0, tsd = 0, tcx = 0, tcy = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      7, sscanf(threshold_state, "[dungeon_o_clock] state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d", &td, &tst,
+                &tpr, &tpc, &tsd, &tcx, &tcy),
+      threshold_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, tst, threshold_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(opposite_r, tpr, threshold_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(opposite_c, tpc, threshold_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(tcamx, tcx, threshold_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(tcamy, tcy, threshold_state);
+  const int door_x = tvx + (dc - dr) * tstepx - tcamx;
+  const int door_y = tvy + (dc + dr - 2) * tstepy - tcamy;
+  TEST_ASSERT_TRUE_MESSAGE(door_x >= tvx && door_x < tvx + tvw && door_y >= tvy && door_y < tvy + tvh,
+                           "the door threshold is not in the section view");
+  capture_begin();
+  tap_a_page_point(panel, view, door_x, door_y, 3800);
+  capture_end(g_out, sizeof(g_out));
+  const char* crossed = strstr(g_out, "[dungeon_o_clock] state ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(crossed, g_out);
+  int d3 = 0, st3 = 0, p3r = 0, p3c = 0, sd3 = 0, cam3x = 0, cam3y = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      7, sscanf(crossed, "[dungeon_o_clock] state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d", &d3, &st3, &p3r,
+                &p3c, &sd3, &cam3x, &cam3y),
+      crossed);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, d3, crossed);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(5, st3, crossed);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(dr, p3r, crossed);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(dc, p3c, crossed);
+  TEST_ASSERT_TRUE_MESSAGE(cam3x != tcamx || cam3y != tcamy, "crossing a door must recentre the section view");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[dungeon_o_clock] loading"), "a view change must show the loading page");
+  TEST_ASSERT_GREATER_THAN_INT32_MESSAGE(vw * vh, painted_pixels(g_out),
+                                         "crossing a door must redraw the whole section");
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
+                           "the door crossing was not saved on the disk");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "steps=5"), saved);
+  snprintf(expect_player, sizeof(expect_player), "player=%d,%d", dr, dc);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, expect_player), saved);
+  TEST_ASSERT_NULL_MESSAGE(strstr(saved, "camera="), "the camera is derived, not saved");
+
+  // **The exit opens a new dungeon**: save the knight at the foot of the stairs, start again with the same seed, tap the
+  // stairs and the depth goes up and the seed changes.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  snprintf(opening, sizeof(opening),
+           "dungeon_o_clock 3\ndepth=1\nsteps=3\nseed=7\nplayer=%d,%d\nsize=%dx%d\n", fr, fc, mcols, mrows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", opening));
+  storage->remove("/session/dungeon_o_clock/state");
+  storage->remove("/session/dungeon_o_clock/map");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  const char* at_foot_view = strstr(g_out, "[dungeon_o_clock] view ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(at_foot_view, g_out);
+  int fvx = 0, fvy = 0, fvw = 0, fvh = 0, fcamx = 0, fcamy = 0, fstepx = 0, fstepy = 0, fanchx = 0, fanchy = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      10,
+      sscanf(at_foot_view, "[dungeon_o_clock] view x=%d y=%d w=%d h=%d cam=%d,%d step=%d,%d anchor=%d,%d", &fvx, &fvy,
+             &fvw, &fvh, &fcamx, &fcamy, &fstepx, &fstepy, &fanchx, &fanchy),
+      at_foot_view);
+  const char* foot_state = strstr(g_out, "[dungeon_o_clock] state ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(foot_state, g_out);
+  int fd = 0, fst = 0, fpr = 0, fpc = 0, fsd = 0, fcx = 0, fcy = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      7, sscanf(foot_state, "[dungeon_o_clock] state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d", &fd, &fst, &fpr,
+                &fpc, &fsd, &fcx, &fcy),
+      foot_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, fd, foot_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(3, fst, foot_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(7, fsd, foot_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(fr, fpr, foot_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(fc, fpc, foot_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(fcamx, fcx, foot_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(fcamy, fcy, foot_state);
+  const int exit_x = fvx + (xc - xr) * fstepx - fcamx;
+  const int exit_y = fvy + (xc + xr - 2) * fstepy - fcamy;
+  TEST_ASSERT_TRUE_MESSAGE(exit_x >= fvx && exit_x < fvx + fvw && exit_y >= fvy && exit_y < fvy + fvh,
+                           "the stairs are not in the section view");
+  capture_begin();
+  tap_a_page_point(panel, view, exit_x, exit_y, 3200);
+  capture_end(g_out, sizeof(g_out));
+  const char* next_state = strstr(g_out, "[dungeon_o_clock] state depth=2 steps=0 player=");
+  TEST_ASSERT_NOT_NULL_MESSAGE(next_state, g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  int d4 = 0, st4 = 0, p4r = 0, p4c = 0, sd4 = 0, cam4x = 0, cam4y = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      7, sscanf(next_state, "[dungeon_o_clock] state depth=%d steps=%d player=%d,%d seed=%d cam=%d,%d", &d4, &st4,
+                &p4r, &p4c, &sd4, &cam4x, &cam4y),
+      next_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, d4, next_state);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(0, st4, next_state);
+  (void)cam4x;
+  (void)cam4y;
+  TEST_ASSERT_TRUE_MESSAGE(sd4 != 7, "the next dungeon must use a new seed");
+  TEST_ASSERT_TRUE_MESSAGE(p4r >= 1 && p4c >= 1, next_state);
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
+                           "the new dungeon was not saved on the disk");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "depth=2"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "steps=0"), saved);
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/data/dungeon_o_clock/game.txt");
+  storage->remove("/data/dungeon_o_clock");
+  kernel::vfs::drop_tree("/littlefs/session/dungeon_o_clock", gone);
+  remove_a_host_folder(storage, "apps/dungeon_o_clock/res/tiles", "/apps/dungeon_o_clock/res/tiles");
+  storage->remove("/apps/dungeon_o_clock/res");
+  storage->remove("/apps/dungeon_o_clock/dungeon_o_clock.lua");
+  storage->remove("/apps/dungeon_o_clock/manifest.json");
+  storage->remove("/apps/dungeon_o_clock");
 }
 
 // **A 3D view reads a texture larger than the old scratch and a table after an odd face count** (1.1.90): the
@@ -28186,6 +28822,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_tetris_turns_with_the_finger_and_clears_the_rows);
   RUN_TEST(test_the_dungeon_dice_turns_with_the_finger);
   RUN_TEST(test_the_rubik_turns_a_layer_and_solves_again);
+  RUN_TEST(test_the_dungeon_o_clock_shows_one_room_and_crosses_doors);
   RUN_TEST(test_a_view3d_reads_a_large_texture_and_a_one_face_table);
   RUN_TEST(test_card_kingdom_swipes_a_card_and_dies_at_the_edge);
   RUN_TEST(test_star_travel_plays_with_its_values_and_endings);
