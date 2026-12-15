@@ -792,7 +792,7 @@ bool Page::run(Result& out) {
 int32_t Page::the_overlap_of_the_last_lines() const {
   if (style_.overlap <= 0) return -1;
 
-  int16_t line = 1;
+  int16_t line = 0;
   int16_t above = -1;
   int32_t chosen = -1;
   for (int16_t i = static_cast<int16_t>(count_ - 1); i >= 0; --i) {

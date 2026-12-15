@@ -384,6 +384,9 @@ static void test_a_page_says_where_the_page_that_repeats_its_last_lines_starts(v
   TEST_ASSERT_NOT_NULL(path);
   TEST_ASSERT_NULL(kernel::book::open(path));
 
+  int32_t bytes = 0;
+  TEST_ASSERT_NOT_NULL(kernel::book::chapter("OEBPS/ch1.xhtml", bytes));
+
   kernel::book::Fonts fonts;
   fonts.body = &g_face;
   fonts.title = &g_face;

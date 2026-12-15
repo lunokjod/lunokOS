@@ -2264,6 +2264,151 @@ void test_the_dungeon_dice_turns_with_the_finger(void) {
   storage->remove("/apps/dungeon_dice");
 }
 
+int32_t rubik_ink_hash(int x0, int y0, int side) {
+  int32_t sum = 0;
+  for (int y = y0; y < y0 + side; y += 2) {
+    for (int x = x0; x < x0 + side; x += 2) {
+      if (page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y)) == 0) sum += x * 3 + y * 7;
+    }
+  }
+  return sum;
+}
+
+// **The Rubik cube turns a layer with the system 3D view and comes back solved** (0.1.0): the model has 54 stickers,
+// a tap on U turns a layer and changes the model and the picture, the direction key makes the second U turn an inverse,
+// and the cube reads solved again. The game stays on the disk.
+void test_the_rubik_turns_a_layer_and_solves_again(void) {
+  TEST_ASSERT_TRUE(boot_once());
+  use_board_with_fingers("m5stack-paper");
+  TEST_ASSERT_TRUE(kernel::touch::boot(hal::platform()));
+  emu::Gt911Panel* panel = emu::touch_panel();
+  TEST_ASSERT_NOT_NULL(panel);
+  const kernel::ui::Canvas& view = kernel::ui::canvas();
+
+  hal::IStorage* storage = hal::platform().storage("/littlefs");
+  TEST_ASSERT_NOT_NULL(storage);
+  storage->mkdir("/apps/rubik");
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/rubik/rubik.lua", "/apps/rubik/rubik.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/rubik/manifest.json", "/apps/rubik/manifest.json"));
+  storage->mkdir("/apps/rubik/res");
+  static const char* const kMarks[] = {"u", "d", "l", "r", "f", "b"};
+  for (size_t i = 0; i < sizeof(kMarks) / sizeof(kMarks[0]); ++i) {
+    char host[80];
+    char disk[96];
+    snprintf(host, sizeof(host), "apps/rubik/res/%s.ics", kMarks[i]);
+    snprintf(disk, sizeof(disk), "/apps/rubik/res/%s.ics", kMarks[i]);
+    TEST_ASSERT_TRUE(copy_a_host_file(storage, host, disk));
+  }
+  storage->remove("/session/rubik/state");
+  storage->remove("/data/rubik/cube.mesh");
+  storage->remove("/data/rubik/game.txt");
+  storage->remove("/data/rubik");
+
+  pump_captured(160, g_out, sizeof(g_out), "run rubik probe");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] model vertices=216 faces=54 textures=6"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] state moves=0 solved=1 dir=CW"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+
+  const char* cube = strstr(g_out, "[rubik] cube ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(cube, g_out);
+  int cx = 0, cy = 0, side = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(3, sscanf(cube, "[rubik] cube x=%d y=%d side=%d", &cx, &cy, &side), cube);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(100, side, cube);
+  TEST_ASSERT_TRUE_MESSAGE(cx >= 0 && cy >= 0 && cx + side <= view.width && cy + side <= view.height, cube);
+
+  const char* key_u = strstr(g_out, "[rubik] key U ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(key_u, g_out);
+  int ux = 0, uy = 0, uw = 0, uh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(key_u, "[rubik] key U x=%d y=%d w=%d h=%d", &ux, &uy, &uw, &uh), key_u);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(83, uh, key_u);
+  TEST_ASSERT_TRUE_MESSAGE(ux >= 0 && uy >= 0 && ux + uw <= view.width && uy + uh <= view.height, key_u);
+
+  const char* key_dir = strstr(g_out, "[rubik] key dir ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(key_dir, g_out);
+  int dx = 0, dy = 0, dw = 0, dh = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(4, sscanf(key_dir, "[rubik] key dir x=%d y=%d w=%d h=%d", &dx, &dy, &dw, &dh), key_dir);
+  TEST_ASSERT_GREATER_OR_EQUAL_INT_MESSAGE(83, dh, key_dir);
+
+  pump_turns(1200);
+  int tones[16] = {0};
+  for (int y = cy; y < cy + side; y += 4) {
+    for (int x = cx; x < cx + side; x += 4) {
+      tones[page_level(static_cast<uint16_t>(x), static_cast<uint16_t>(y))] += 1;
+    }
+  }
+  int distinct = 0;
+  for (int level = 0; level < 16; ++level) {
+    if (tones[level] > 0) ++distinct;
+  }
+  TEST_ASSERT_EQUAL_INT_MESSAGE(2, distinct, "the cube must be paper and ink and nothing in between");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, tones[0], "the marks and the edges must be ink");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, tones[15], "the paper inside a sticker must be paper");
+  const int32_t solved_hash = rubik_ink_hash(cx, cy, side);
+
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + ux + uw / 2),
+                                      static_cast<uint16_t>(view.y + uy + uh / 2)));
+  pump_turns(120);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] frame U 30 vertices=224 faces=56"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] frame U 60 vertices=224 faces=56"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] turn U CW"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] state moves=1 solved=0 dir=CW"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  const int32_t turned_hash = rubik_ink_hash(cx, cy, side);
+  TEST_ASSERT_TRUE_MESSAGE(turned_hash != solved_hash, "the U turn must change the picture of the cube");
+  static char saved_game[512];
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/rubik/game.txt", saved_game, sizeof(saved_game)),
+                           "the game was not saved on the disk");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved_game, "history=U"), saved_game);
+
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + dx + dw / 2),
+                                      static_cast<uint16_t>(view.y + dy + dh / 2)));
+  pump_turns(120);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(900);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] dir"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] state moves=1 solved=0 dir=CCW"), g_out);
+
+  capture_begin();
+  TEST_ASSERT_TRUE(panel->finger_down(0, static_cast<uint16_t>(view.x + ux + uw / 2),
+                                      static_cast<uint16_t>(view.y + uy + uh / 2)));
+  pump_turns(120);
+  TEST_ASSERT_TRUE(panel->finger_up(0));
+  pump_turns(1200);
+  capture_end(g_out, sizeof(g_out));
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] frame U 30 vertices=224 faces=56"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] frame U 60 vertices=224 faces=56"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] turn U CCW"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[rubik] state moves=2 solved=1 dir=CCW"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_EQUAL_INT32_MESSAGE(solved_hash, rubik_ink_hash(cx, cy, side), "the inverse turn must solve the cube");
+  TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/rubik/game.txt", saved_game, sizeof(saved_game)),
+                           "the solved game was not saved on the disk");
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved_game, "history=Uu"), saved_game);
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  storage->remove("/data/rubik/cube.mesh");
+  storage->remove("/data/rubik/game.txt");
+  storage->remove("/data/rubik");
+  storage->remove("/session/rubik/state");
+  storage->remove("/session/rubik");
+  for (size_t i = 0; i < sizeof(kMarks) / sizeof(kMarks[0]); ++i) {
+    char disk[96];
+    snprintf(disk, sizeof(disk), "/apps/rubik/res/%s.ics", kMarks[i]);
+    storage->remove(disk);
+  }
+  storage->remove("/apps/rubik/res");
+  storage->remove("/apps/rubik/rubik.lua");
+  storage->remove("/apps/rubik/manifest.json");
+  storage->remove("/apps/rubik");
+}
+
 // **A 3D view reads a texture larger than the old scratch and a table after an odd face count** (1.1.90): the
 // Card Kingdom assertion removed in `8815cc85` was the only case that loaded a texture bigger than the 8 KB
 // scratch and a one-face model. This restores that path with a 160x120 ICS1 (9,608 B) and checks that the view
@@ -3652,10 +3797,11 @@ static void test_the_band_of_the_hand_types_into_the_editor(void) {
   };
 
   // **The training page is opened and closed, which is what a person does before writing**: in the learning mode the band
-  // takes the drawing as a sample and says which letter it is, and that is the state the Editor must not inherit.
+  // takes the drawing as a sample and says which letter it is, and that is the state the Editor must not inherit. The
+  // page opens on `b` because `a` already has one sample and the queue asks first for the letter with more samples missing.
   pump_captured(120, g_out, sizeof(g_out), "run handwrite");
   TEST_ASSERT_EQUAL_STRING_MESSAGE("handwrite", kernel::shell::app_id(), g_out);
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "handwrite: learn, the letter is a"), g_out);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "handwrite: learn, the letter is b"), g_out);
   kernel::shell::close_app();
   pump_turns(80);
   TEST_ASSERT_FALSE_MESSAGE(kernel::app_running(), "the training page did not go");
@@ -28039,6 +28185,7 @@ int main(int argc, char** argv) {  (void)argc;
   RUN_TEST(test_the_tiles_of_2048_move_with_a_swipe_and_keep_their_game);
   RUN_TEST(test_the_tetris_turns_with_the_finger_and_clears_the_rows);
   RUN_TEST(test_the_dungeon_dice_turns_with_the_finger);
+  RUN_TEST(test_the_rubik_turns_a_layer_and_solves_again);
   RUN_TEST(test_a_view3d_reads_a_large_texture_and_a_one_face_table);
   RUN_TEST(test_card_kingdom_swipes_a_card_and_dies_at_the_edge);
   RUN_TEST(test_star_travel_plays_with_its_values_and_endings);

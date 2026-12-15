@@ -6998,7 +6998,9 @@ bool dialog_draw(int16_t slot, const char* title, const char* text, const char* 
   // pixel**, one inside the other, which is what tells a person that this is on top of the page and not part of it. A
   // single ring on a rounded corner leaves a shard of half a pixel that shows on this glass, and a frame of one solid
   // block of ink is heavier than the drawing of the system.
-  draw_round_fill(*target.canvas, target.x, target.y, width, height, radius, background, mode);
+  // The paper is a wash and the ink over it is cheap, as on the menu of the bar (docs/30, docs/50).
+  draw_round_fill(*target.canvas, target.x, target.y, width, height, radius, background, hal::UpdateMode::kGl16,
+                  /*named=*/true);
   for (int32_t i = 0; i < 3; ++i) {
     if (width - 2 * i < 2 || height - 2 * i < 2) break;
     const int32_t r = (radius > i) ? (radius - i) : 1;
@@ -7211,7 +7213,9 @@ bool menu_draw(int16_t slot, const char* title, const MenuOption* items, uint8_t
   // **The card is a card and it is drawn like the paper project's `Modal::drawCard()`** (docs/92): paper inside and
   // **three rings of one pixel**, one inside the other. One ring on a rounded corner leaves a shard of half a pixel and
   // it shows; three make the corner read as a corner of ink and not as a rounded blob of paper.
-  draw_round_fill(*target.canvas, target.x, target.y, width, height, radius, background, mode);
+  // The paper is a wash and the ink over it is cheap, as on the menu of the bar (docs/30, docs/50).
+  draw_round_fill(*target.canvas, target.x, target.y, width, height, radius, background, hal::UpdateMode::kGl16,
+                  /*named=*/true);
   for (int32_t i = 0; i < grid.frame; ++i) {
     if (width - 2 * i < 2 || height - 2 * i < 2) break;
     const int32_t r = (radius > i) ? (radius - i) : 1;
@@ -7423,7 +7427,9 @@ bool picker_draw(int16_t slot, const char* title, const char* const* labels, uin
   const uint16_t shown_page = picker_page_of(index, page, per, pages);
   // **The card is a card and it is drawn like the one of the menu** (docs/92): paper inside and **three rings of one pixel**, which is what
   // makes a round corner read as a corner of ink and not as a blot.
-  draw_round_fill(*target.canvas, target.x, target.y, width, height, grid.radius, background, mode);
+  // The paper is a wash and the ink over it is cheap, as on the menu of the bar (docs/30, docs/50).
+  draw_round_fill(*target.canvas, target.x, target.y, width, height, grid.radius, background, hal::UpdateMode::kGl16,
+                  /*named=*/true);
   // **The circle of the dial is the thickest edge**, which is how this system says «the turn is here» in something that is not a
   // rectangle: a square frame around a card with round corners is a frame whose corner comes off the card (docs/30, docs/90).
   const int32_t rings = focused ? (2 * grid.frame) : grid.frame;

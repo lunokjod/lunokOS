@@ -1,0 +1,23 @@
+{
+  "title": "Rubik",
+  "author": "@lunokjod",
+  "version": "0.1.0",
+  "entry": "rubik.lua",
+  "boards": [
+    "m5stack-paper",
+    "lilygo-t5s3-epaper-pro"
+  ],
+  "permissions": [
+    "app",
+    "console",
+    "fs",
+    "sys",
+    "touch",
+    "ui"
+  ],
+  "needs": [
+    "display"
+  ],
+  "icon": "res/icon.png",
+  "description": "A 3x3x3 cube in the system 3D view: drag to turn it, tap a face key to turn a layer, and scramble, undo or reset the game."
+}
