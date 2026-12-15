@@ -23,6 +23,7 @@ local kCubies = 26
 
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local kProbe = asked:find('probe', 1, true) ~= nil
+local quiet_return = (app.args ~= nil) and (app.args.restore == true) and (app.args.quiet == true)
 
 local kFaceOrder = { 'U', 'D', 'L', 'R', 'F', 'B' }
 
@@ -216,7 +217,10 @@ local function rotation_ok(m, base)
     local d = m[base + c + 6]
     if math.abs(a) + math.abs(b) + math.abs(d) ~= 1 then return false end
   end
-  return true
+  local a, b, c = m[base + 1], m[base + 2], m[base + 3]
+  local d, e, f = m[base + 4], m[base + 5], m[base + 6]
+  local g, h, i = m[base + 7], m[base + 8], m[base + 9]
+  return a * (e * i - f * h) - b * (d * i - f * g) + c * (d * h - e * g) == 1
 end
 
 local function load_game()
@@ -841,7 +845,13 @@ local function boot()
   write_model(false)
   build_page()
   save_state()
-  paint('gc16', false)
+  if quiet_return then
+    quiet_return = false
+    ui.forget_damage()
+    if kProbe then console.print('[rubik] quiet return: the page is composed and not presented') end
+  else
+    paint('gc16', false)
+  end
 end
 
 boot()

@@ -90,13 +90,22 @@ def utf8_chosen(text):
 def with_the_utf8_choice(text):
     """The same config with the API of FatFs in UTF-8: the one line of the choice and the one of the member that goes."""
     out = []
+    chosen = False
     for line in text.splitlines(True):
-        if line.strip() == OLD_CHOICE:
+        stripped = line.strip()
+        if stripped == OLD_CHOICE:
             out.append(line.replace(OLD_CHOICE, KEPT_CHOICE))
-        elif line.strip() == OLD_OFF:
+            chosen = True
+        elif stripped == OLD_OFF:
             out.append(line.replace(OLD_OFF, KEPT_OFF))
         else:
+            if stripped == KEPT_CHOICE:
+                chosen = True
             out.append(line)
+    if not chosen:
+        if out and not out[-1].endswith(("\n", "\r")):
+            out[-1] += "\n"
+        out.append(KEPT_CHOICE + "\n")
     return "".join(out)
 
 
@@ -120,11 +129,11 @@ def main(argv, root, target, tell):
             tell("%s: it is not UTF-8 text" % name)
             wrong += 1
             continue
-        if OLD_CHOICE not in text:
+        if KEPT_CHOICE in text and OLD_CHOICE not in text and OLD_OFF not in text:
             continue
 
         if check_only:
-            tell("%s: the API of FatFs is ANSI/OEM, and hal/encoding.h converts the names as UTF-8" % name)
+            tell("%s: the API of FatFs is not UTF-8, and hal/encoding.h converts the names as UTF-8" % name)
             wrong += 1
             continue
 
@@ -132,7 +141,7 @@ def main(argv, root, target, tell):
         # `menuconfig` and this script has no business in it (docs/80).
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(with_the_utf8_choice(text))
-        tell("%s: the API of FatFs was ANSI/OEM and is now UTF-8 (the names of the card are converted, docs/70)" % name)
+        tell("%s: the API of FatFs is now UTF-8 (the names of the card are converted, docs/70)" % name)
 
     # **And the shared files, which are what a person writes by hand**: a line that is not a setting is a setting that never
     # lands, and the generator says it once in a configure of two hundred lines (docs/80).

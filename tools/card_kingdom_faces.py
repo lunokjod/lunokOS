@@ -264,6 +264,7 @@ def run(arguments):
         cover = os.path.join(RES, "cover.png")
         if not os.path.isfile(cover):
             print("card_kingdom: no cover.png in %s" % os.path.relpath(RES, ROOT))
+            wrong += 1
         return 0 if wrong == 0 and not missing else 1
 
     made = 0

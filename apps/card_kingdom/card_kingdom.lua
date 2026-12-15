@@ -689,7 +689,7 @@ local drag_dx, on_the_card, leaning, dirty = 0, nil, false, false
 local slide_px = 0
 local preview_side = nil
 local arrow_pressed = false
-local face_cached_id, face_cached_geometry = nil, nil
+local face_cached_id, face_cached_geometry, face_cached_block = nil, nil, nil
 
 local function keep(widget)
   if widget ~= nil then widgets[#widgets + 1] = widget end
@@ -955,6 +955,7 @@ function D.build_the_stage()
   stage_canvas:place(0, stage_y)
   stage_canvas:clear(15)
   local face_id, face_img, face_words = D.the_face()
+  local face_key = (face_id ~= nil and deck_id ~= nil) and (deck_id .. ':' .. face_id) or nil
   local geometry = string.format('%d,%d,%d,%d,%d,%d,%d,%d', W, H, stage_w, stage_h, card_w, card_h, card_x,
                                  card_y - stage_y)
   local need = (stage_w // 2) * stage_h
@@ -963,7 +964,8 @@ function D.build_the_stage()
   -- **A face that is the same is not read again**: the result of a choice is the same card, so the capture is
   -- blitted back and only the panel is painted again, without decoding the picture.
   local reused = false
-  if has_block and face_id ~= nil and face_cached_id == face_id and face_cached_geometry == geometry then
+  if has_block and face_key ~= nil and face_cached_id == face_key and face_cached_geometry == geometry and
+      face_cached_block ~= nil and face_cached_block:alive() then
     reused = stage_canvas:blit(card_block, 0, 0, 0, stage_w, stage_h) ~= nil
   end
   if reused then
@@ -975,10 +977,10 @@ function D.build_the_stage()
   end
   if not (has_block and stage_canvas:capture(card_block, 0) ~= nil) then
     card_block = nil
-    face_cached_id, face_cached_geometry = nil, nil
+    face_cached_id, face_cached_geometry, face_cached_block = nil, nil, nil
     console.print('[card_kingdom] the stage has no capture: the card slides without a cached page')
   else
-    face_cached_id, face_cached_geometry = face_id, geometry
+    face_cached_id, face_cached_geometry, face_cached_block = face_key, geometry, card_block
   end
   -- **The still page is put back shifted**: the capture has paper around the card, so a blit at the slide offset
   -- moves the card and leaves the uncovered side white; the arrow is drawn over it and is not in the capture.

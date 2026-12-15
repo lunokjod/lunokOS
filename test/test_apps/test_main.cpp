@@ -2520,7 +2520,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/manifest.json", "/apps/card_kingdom/manifest.json"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/clock.ttf", "/apps/card_kingdom/res/clock.ttf"));
   // **Every deck is a folder in res/decks** (0.8.0): Medieval Times from the repository and a second deck that shares
-  // its texts and has no cover, so the grid chooses between two malls.
+  // its texts and has no cover, so the grid chooses between two decks.
   TEST_ASSERT_TRUE(make_the_folders(storage, "/apps/card_kingdom/res/decks/medieval_times"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/apps/card_kingdom/res/decks/test_deck"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/card_kingdom/res/decks/medieval_times/deck.json",
@@ -2559,7 +2559,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
       "phase=choosing\ncard=bishop_tithe\nchoice=\nending=\nflags=\nseen=bishop_tithe\n";
   TEST_ASSERT_TRUE(write_text(storage, "/data/card_kingdom/medieval_times.txt", opening));
 
-  // **At startup the grid of decks is the page** (0.8.0): the two malls have their names, the big card has the cover of
+  // **At startup the grid of decks is the page** (0.8.0): the two decks have their names, the big card has the cover of
   // the selected one and its words come from deck.json; Play is the key that opens the game.
   pump_captured(800, g_out, sizeof(g_out), "run card_kingdom probe");
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(g_out, "[card_kingdom] decks=2"), g_out);
@@ -2612,7 +2612,7 @@ void test_card_kingdom_swipes_a_card_and_dies_at_the_edge(void) {
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, cover_ink, "the cover of the deck must be drawn");
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(40, cover_paper, "the cover is ink on paper");
 
-  // **The grid chooses another mall** (0.8.0): a tap on the second cell selects Test Deck and the page is built with
+  // **The grid chooses another deck** (0.8.0): a tap on the second cell selects Test Deck and the page is built with
   // its name; a tap on the first one brings Medieval Times back.
   const uint16_t cell2x = static_cast<uint16_t>(view.x + gx + gcw + gcw / 2);
   const uint16_t cell2y = static_cast<uint16_t>(view.y + gy + gch / 2);
