@@ -9,11 +9,12 @@
 #  the cell center, so the app draws all of them at the same place for a cell.
 #  The knight poses come from knight_eink_v3: body plus a heater shield in the
 #  left hand and a longsword in the right hand, for the four walking directions
-#  the grid uses. Every sprite is saved as a two-bit palette PNG with a
-#  transparent index, which the decoder reads without inflating an RGBA row.
-#  Castle decor frames too large for the box at the 2x display scale (the
-#  four-poster beds and the long hall rugs) are kept native at 1x so they fit
-#  without clipping; every source frame is extracted.
+#  the grid uses. The sprites are written into one 2-bit RLE pack
+#  (`res/tiles/tiles.tpk`, format TPK2 with RLE2 frames), not as hundreds of
+#  PNGs: a PNG per sprite does not fit in the flash because every file costs a
+#  filesystem block. Castle decor frames too large for the box at the 2x
+#  display scale (the four-poster beds and the long hall rugs) are kept native
+#  at 1x so they fit without clipping; every source frame is extracted.
 #
 #  Usage:
 #     tools/make_dungeon_o_clock_tiles.py
@@ -26,6 +27,7 @@
 import argparse
 import json
 import os
+import struct
 
 try:
     from PIL import Image, ImageChops, ImageDraw
@@ -267,22 +269,112 @@ def make_stairs_down():
     return out
 
 
-def save_sprite(image, path):
-    """Save a two-colour sprite as a 2-bit palette PNG with transparent index 0."""
-    paletted = Image.new("P", image.size, 0)
-    paletted.putpalette([0, 0, 0, 0, 0, 0, 255, 255, 255])
+def rle2_image(image):
+    """A sprite as RLE2: eight-byte header, then 2-bit RLE rows.
+
+    Pixel codes are 0 transparent, 1 ink and 2 paper. A row is 0 (all
+    transparent), 1 (same as the previous row) or 2 followed by tokens until
+    token 0: token = (code << 6) | run, run 1..63. A trailing transparent run
+    is left out because the row ends at its width.
+    """
+    width, height = image.size
+    out = bytearray(b"RLE2") + struct.pack("<HH", width, height)
     source = image.load()
-    target = paletted.load()
-    for y in range(image.height):
-        for x in range(image.width):
+    previous = None
+    for y in range(height):
+        row = bytearray(width)
+        for x in range(width):
             r, g, b, a = source[x, y]
             if a < 128:
-                target[x, y] = 0
+                row[x] = 0
             elif r + g + b < 3 * 128:
-                target[x, y] = 1
+                row[x] = 1
             else:
-                target[x, y] = 2
-    paletted.save(path, "PNG", optimize=True, transparency=0)
+                row[x] = 2
+        if not any(row):
+            out.append(0)
+            previous = row
+            continue
+        if previous is not None and row == previous:
+            out.append(1)
+            continue
+        out.append(2)
+        runs = []
+        last = row[0]
+        length = 1
+        for value in row[1:]:
+            if value == last:
+                length += 1
+            else:
+                runs.append((last, length))
+                last = value
+                length = 1
+        runs.append((last, length))
+        if runs and runs[-1][0] == 0:
+            runs.pop()
+        for code, length in runs:
+            while length > 0:
+                take = 63 if length > 63 else length
+                out.append((code << 6) | take)
+                length -= take
+        out.append(0)
+        previous = row
+    return bytes(out)
+
+
+def fnv1a(name):
+    value = 2166136261
+    for byte in name.encode("ascii"):
+        value = ((value ^ byte) * 16777619) & 0xFFFFFFFF
+    return value
+
+
+def pack_sprites(made, path):
+    """Write the whole tileset as a TPK2 pack with a hash directory and RLE2 frames.
+
+    TPK2: magic, version u16, count u16, buckets u16, reserved u16,
+    directory offset u32; a u16 hash table (entry index + 1); 56-byte
+    directory entries (48-byte name, payload offset u32, payload size u32);
+    then the RLE2 payloads. The kernel finds a sprite by FNV-1a name hash.
+    """
+    names = sorted(made)
+    if not names or len(names) > 0xFFFF:
+        raise SystemExit("the pack needs one to 65535 sprites")
+    buckets = 1
+    while buckets < len(names) * 2:
+        buckets *= 2
+    payloads = []
+    for name in names:
+        if len(name) >= 48 or not name.isascii():
+            raise SystemExit("sprite name does not fit the pack directory: %s" % name)
+        payloads.append(rle2_image(made[name]))
+    directory_offset = 16 + buckets * 2
+    data_offset = directory_offset + len(names) * 56
+    entries = []
+    at = data_offset
+    for name, payload in zip(names, payloads):
+        entries.append((name, at, len(payload)))
+        at += len(payload)
+    table = [0] * buckets
+    for index, name in enumerate(names):
+        bucket = fnv1a(name) % buckets
+        while table[bucket] != 0:
+            bucket = (bucket + 1) % buckets
+        table[bucket] = index + 1
+    out = bytearray(b"TPK2")
+    out += struct.pack("<HHHHI", 1, len(names), buckets, 0, directory_offset)
+    for value in table:
+        out += struct.pack("<H", value)
+    for name, offset, size in entries:
+        out += name.encode("ascii").ljust(48, b"\0")
+        out += struct.pack("<II", offset, size)
+    for payload in payloads:
+        out += payload
+    if len(out) != at:
+        raise SystemExit("pack size mismatch: %d against %d" % (len(out), at))
+    with open(path, "wb") as handle:
+        handle.write(out)
+    return len(out)
 
 
 def make_icon(made, path):
@@ -321,7 +413,7 @@ def main():
     parser = argparse.ArgumentParser(description="The dungeon tiles of apps/dungeon_o_clock")
     parser.add_argument("--source", default=SOURCE,
                         help="folder with dungeon_base_eink_v3.png/.json and dungeon_props_eink_v3.png/.json")
-    parser.add_argument("--out", default=OUT, help="folder for the sprites")
+    parser.add_argument("--out", default=OUT, help="folder for the tile pack")
     parser.add_argument("--icon", default=os.path.join(APP, "res", "icon-source.png"),
                         help="where to write the 448 x 448 icon master")
     args = parser.parse_args()
@@ -387,10 +479,9 @@ def main():
     made["heart_empty"] = make_heart(36, True)
     made["stairs_down_ne_recessed"] = make_stairs_down()
 
-    for name in sorted(made):
-        path = os.path.join(args.out, name + ".png")
-        save_sprite(made[name], path)
-    print("%d sprites in %s" % (len(made), os.path.relpath(args.out, ROOT)))
+    pack_path = os.path.join(args.out, "tiles.tpk")
+    packed = pack_sprites(made, pack_path)
+    print("%d sprites in %s (%d bytes)" % (len(made), os.path.relpath(pack_path, ROOT), packed))
     size = make_icon(made, args.icon)
     print("%s: %d x %d, %d bytes" % (os.path.relpath(args.icon, ROOT), size, size,
                                      os.path.getsize(args.icon)))

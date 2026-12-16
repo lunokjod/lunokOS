@@ -18,7 +18,7 @@ local kMini = { size = 168, radius = 78, border = 4, gap = 8, room_w = 22, room_
 kMini.mark_face = ui.load_font('/res/reload.ttf')
 local kMapMarginX = 8
 local kMaxMapH = 600
-local kTiles = '/res/tiles/'
+local kTiles = '/res/tiles/tiles.tpk#'
 local kCleanMode = 'gld16'
 local kFastMode = 'du'
 local kDefaultHint = 'Tap a tile to walk there.'
@@ -1366,7 +1366,7 @@ local function travel(delta, message)
 end
 -- drawing
 local function sprite(canvas, x, y, name, w, h)
-  local path = kTiles .. name .. '.png'
+  local path = kTiles .. name
   local ok, why = canvas:image(x, y, path, w or kSpriteW, h or kSpriteH, nil, true)
   if ok == nil and not failed[path] then
     failed[path] = true
@@ -1769,7 +1769,7 @@ local function build_page()
       local hy = (l4 - hs) // 2
       for i = 1, combat.max_hp do
         local name = (i <= combat.hp) and 'heart_full' or 'heart_empty'
-        canvas:image((i - 1) * combat.heart_step, hy, kTiles .. name .. '.png', hs, hs, nil, true)
+        canvas:image((i - 1) * combat.heart_step, hy, kTiles .. name, hs, hs, nil, true)
       end
     end
   end

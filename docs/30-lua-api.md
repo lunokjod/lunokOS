@@ -2497,10 +2497,13 @@ its own** (12/12): `map:pump()` downloads what is missing and the page only read
   image, LZW, transparency and interlacing —**and only the first**: an e-ink page shows an image and not
   an animation, and the decoder passes the rest of the file without reading it; an animation on the screen is **a
   sequence of PNGs and a loop**, which is what the `loading` app does with `tools/gif_to_frames.py`, 0.189.59—), **ICO** (a BMP image or a PNG inside) and the
-  **netpbm** family (`PBM`, `PGM` and `PPM`, in text and in raw). And **`ICS1`**, the kind of file of a den of this system
+  **netpbm** family (`PBM`, `PGM` and `PPM`, in text and in raw), **`ICS1`**, the kind of file of a den of this system
   (four bits per pixel, the width always even): a book's den that `epub.thumbnail` writes is read
   here like any other photo, which is what makes an app leave a thumbnail and another one be able to draw it
-  (0.146.0). What is not read is said with a code and is not drawn
+  (0.146.0), and **`RLE2`**, a two-bit RLE picture (0 transparent, 1 ink, 2 paper; row runs, an all-transparent
+  row token and a repeated-row token) with transparency. A path of the form `/res/tiles/tiles.tpk#name` selects one
+  `RLE2` sprite from a `TPK2` tile pack (a hash table and fixed directory of names, offsets and sizes); the pack is
+  one file on the flash instead of hundreds of PNGs. What is not read is said with a code and is not drawn
   wrongly: an interlaced PNG (Adam7), a progressive or arithmetic JPEG, a JPEG of four components (CMYK) and
   a BMP compressed with RLE are `E_UNSUPPORTED`; a file that says it is an image and is not, `E_IO`; one more
   than two megabytes or an image of more than 4 096 pixels a side, `E_INVAL`/`E_NOSPC`.

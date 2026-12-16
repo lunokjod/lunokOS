@@ -3602,6 +3602,117 @@ bool canvas_flood(int16_t slot, uint16_t x, uint16_t y, uint8_t level, const cha
   return true;
 }
 
+namespace {
+
+// **A sprite of a TPK2 pack** (docs/30): a path `pack#name` selects one RLE2 frame inside the pack, so the
+// tiles live in one file instead of hundreds of PNGs that each cost a flash block. The header has a small
+// FNV-1a hash table and a fixed 56-byte directory entry per sprite.
+const uint32_t kPackHeader = 16;
+const uint32_t kPackEntry = 56;
+const uint32_t kPackName = 48;
+
+uint16_t pack_u16(const uint8_t* bytes) {
+  return static_cast<uint16_t>(bytes[0] | (bytes[1] << 8));
+}
+
+uint32_t pack_u32(const uint8_t* bytes) {
+  return static_cast<uint32_t>(bytes[0]) | (static_cast<uint32_t>(bytes[1]) << 8) |
+         (static_cast<uint32_t>(bytes[2]) << 16) | (static_cast<uint32_t>(bytes[3]) << 24);
+}
+
+uint32_t pack_hash(const char* name) {
+  uint32_t value = 2166136261u;
+  for (const unsigned char* at = reinterpret_cast<const unsigned char*>(name); *at != '\0'; ++at) {
+    value ^= *at;
+    value *= 16777619u;
+  }
+  return value;
+}
+
+bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t& bytes,
+                      const char*& why) {
+  block = nullptr;
+  bytes = 0;
+  why = nullptr;
+  if (sprite == nullptr || strlen(sprite) >= kPackName) {
+    why = "there is no such picture";
+    return false;
+  }
+  hal::IStorage* storage = nullptr;
+  char rel[128];
+  if (!vfs::resolve(full, storage, rel, sizeof(rel))) {
+    why = "there is no such picture";
+    return false;
+  }
+  hal::FileSlot slot;
+  if (!storage->open(rel, hal::OpenMode::kRead, slot)) {
+    why = "there is no such picture";
+    return false;
+  }
+  uint32_t offset = 0;
+  uint32_t size = 0;
+  bool found = false;
+  uint8_t head[kPackHeader];
+  if (storage->read(slot, head, kPackHeader) == static_cast<int32_t>(kPackHeader) &&
+      memcmp(head, "TPK2", 4) == 0 && pack_u16(head + 4) == 1) {
+    const uint16_t count = pack_u16(head + 6);
+    const uint16_t buckets = pack_u16(head + 8);
+    const uint32_t directory_offset = pack_u32(head + 12);
+    if (count > 0 && buckets > 0) {
+      uint32_t bucket = pack_hash(sprite) % buckets;
+      for (uint32_t probe = 0; probe < buckets; ++probe) {
+        uint8_t raw[2];
+        if (!storage->seek(slot, kPackHeader + bucket * 2u)) break;
+        if (storage->read(slot, raw, 2) != 2) break;
+        const uint16_t index = pack_u16(raw);
+        if (index == 0 || index > count) break;
+        uint8_t entry[kPackEntry];
+        if (!storage->seek(slot, directory_offset + static_cast<uint32_t>(index - 1u) * kPackEntry)) break;
+        if (storage->read(slot, entry, kPackEntry) != static_cast<int32_t>(kPackEntry)) break;
+        if (strncmp(reinterpret_cast<const char*>(entry), sprite, kPackName) == 0) {
+          offset = pack_u32(entry + kPackName);
+          size = pack_u32(entry + kPackName + 4);
+          found = size >= 8 && offset >= kPackHeader;
+          break;
+        }
+        bucket = (bucket + 1u) % buckets;
+      }
+    }
+  }
+  if (!found) {
+    storage->close(slot);
+    why = "there is no such picture";
+    return false;
+  }
+  if (size > kImageFileBytes) {
+    storage->close(slot);
+    why = "a picture is up to two megabytes";
+    return false;
+  }
+  {
+    meter::Scope scope(meter::kExtraAlloc);
+    block = pal::extra_memory().allocate(static_cast<size_t>(size) + 1, true);
+  }
+  if (block == nullptr) {
+    storage->close(slot);
+    why = "there is no memory for the file";
+    return false;
+  }
+  const bool ok = storage->seek(slot, offset) &&
+                  storage->read(slot, block, size) == static_cast<int32_t>(size);
+  storage->close(slot);
+  if (!ok) {
+    pal::extra_memory().release(block);
+    block = nullptr;
+    why = "the picture could not be read";
+    return false;
+  }
+  bytes = size;
+  return true;
+}
+
+}  // namespace
+
 bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const char* path, const char* mode,
                   bool mask, const char*& code, const char*& reason) {
   pal::MemoryTag who_asks(pal::kMemoryUi, shell::app_id());
@@ -3632,11 +3743,45 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
   }
 
   char full[128];
-  if (!app_path(path, full, sizeof(full))) {
-    close_draw(target);
-    reason = "that is not a path an app may name";
-    return false;
+  char cache_key[160];
+  const char* sprite = nullptr;
+  const char* hash = (path != nullptr) ? strchr(path, '#') : nullptr;
+  if (hash != nullptr) {
+    const size_t base_len = static_cast<size_t>(hash - path);
+    if (base_len == 0 || base_len >= sizeof(full) || hash[1] == '\0' ||
+        strlen(hash + 1) >= kPackName) {
+      close_draw(target);
+      reason = "that is not a path an app may name";
+      return false;
+    }
+    char base[128];
+    memcpy(base, path, base_len);
+    base[base_len] = '\0';
+    if (!app_path(base, full, sizeof(full))) {
+      close_draw(target);
+      reason = "that is not a path an app may name";
+      return false;
+    }
+    sprite = hash + 1;
+    const size_t flen = strlen(full);
+    const size_t slen = strlen(sprite);
+    if (flen + 1u + slen + 1u > sizeof(cache_key)) {
+      close_draw(target);
+      reason = "that is not a path an app may name";
+      return false;
+    }
+    memcpy(cache_key, full, flen);
+    cache_key[flen] = '#';
+    memcpy(cache_key + flen + 1u, sprite, slen + 1u);
+  } else {
+    if (!app_path(path, full, sizeof(full))) {
+      close_draw(target);
+      reason = "that is not a path an app may name";
+      return false;
+    }
+    snprintf(cache_key, sizeof(cache_key), "%s", full);
   }
+  const char* cache_name = (sprite != nullptr) ? cache_key : full;
   // **A picture is decoded with the processor and not with the bus** (0.190.26, the owner: *«when loading a picture, raises to 240»*):
   // the read and the decoder both happen here, and a page-sized picture is the heaviest thing an app asks for in one call. The
   // paint of it afterwards is not: that goes down by itself when the panel sends (docs/50, docs/60).
@@ -3652,7 +3797,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
     reason = "a picture is up to two megabytes";
     return false;
   }
-  CachedImage* cached = image_cache_lookup(full, info);
+  CachedImage* cached = image_cache_lookup(cache_name, info);
   if (cached != nullptr) {
     const uint32_t asked_w = (w == 0) ? cached->width : w;
     const uint32_t asked_h = (h == 0) ? cached->height : h;
@@ -3693,24 +3838,33 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
     return true;
   }
   void* file = nullptr;
-  {
-    meter::Scope scope(meter::kExtraAlloc);
-    file = pal::extra_memory().allocate(static_cast<size_t>(info.size) + 1, true);
-  }
-  if (file == nullptr) {
-    close_draw(target);
-    reason = "there is no memory for the file";
-    return false;
-  }
   size_t read = 0;
-  char* bytes = static_cast<char*>(file);
-  if (!vfs::read_file(full, bytes, static_cast<size_t>(info.size), read)) {
-    pal::extra_memory().release(file);
-    close_draw(target);
-    reason = "the picture could not be read";
-    return false;
+  if (sprite != nullptr) {
+    const char* why = nullptr;
+    if (!pack_read_sprite(full, sprite, file, read, why)) {
+      close_draw(target);
+      reason = (why != nullptr) ? why : "there is no such picture";
+      return false;
+    }
+  } else {
+    {
+      meter::Scope scope(meter::kExtraAlloc);
+      file = pal::extra_memory().allocate(static_cast<size_t>(info.size) + 1, true);
+    }
+    if (file == nullptr) {
+      close_draw(target);
+      reason = "there is no memory for the file";
+      return false;
+    }
+    char* bytes = static_cast<char*>(file);
+    if (!vfs::read_file(full, bytes, static_cast<size_t>(info.size), read)) {
+      pal::extra_memory().release(file);
+      close_draw(target);
+      reason = "the picture could not be read";
+      return false;
+    }
   }
-  const uint8_t* data = reinterpret_cast<const uint8_t*>(bytes);
+  const uint8_t* data = static_cast<const uint8_t*>(file);
   img::Info picture;
   img::Status status = img::read_info(data, static_cast<uint32_t>(read), picture);
   if (status == img::kOk) {
@@ -3758,12 +3912,12 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
         size_t cache_total = 0;
         uint32_t cache_stride = 0;
         uint32_t cache_mask_stride = 0;
-        if (status == img::kOk && image_cache_path(full) && picture.width > 0 && picture.height > 0) {
+        if (status == img::kOk && image_cache_path(cache_name) && picture.width > 0 && picture.height > 0) {
           cache_stride = (static_cast<uint32_t>(picture.width) + 1u) / 2u;
           cache_mask_stride = (static_cast<uint32_t>(picture.width) + 7u) / 8u;
           const size_t pixel_bytes = static_cast<size_t>(cache_stride) * picture.height;
           const size_t mask_bytes = static_cast<size_t>(cache_mask_stride) * picture.height;
-          const size_t path_bytes = strlen(full) + 1u;
+          const size_t path_bytes = strlen(cache_name) + 1u;
           const size_t pixels_at = (path_bytes + 3u) & ~static_cast<size_t>(3u);
           cache_total = pixels_at + pixel_bytes + mask_bytes;
           if (cache_total <= kImageCacheEntryBytes && cache_total <= kImageCacheBytes) {
@@ -3777,7 +3931,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
                 cache_path = static_cast<uint8_t*>(cache_block);
                 cache_pixels = cache_path + pixels_at;
                 cache_mask = cache_pixels + pixel_bytes;
-                memcpy(cache_path, full, path_bytes);
+                memcpy(cache_path, cache_name, path_bytes);
                 memset(cache_mask, 0xFF, mask_bytes);
                 cache_fill.pixels = cache_pixels;
                 cache_fill.mask = cache_mask;

@@ -193,14 +193,17 @@ current room or corridor is built.
 
 ## The drawing and the tileset
 
-The app reads separate transparent sprites from `res/tiles/`, cut by `tools/make_dungeon_o_clock_tiles.py` from
-`res/source/dungeon_base_eink_v3.png/.json`, `res/source/dungeon_props_eink_v3.png/.json`,
-`res/source/outdoor_eink_v3_detailed.png/.json`, `res/source/castle_decor_eink_v3.png/.json`,
-`res/source/knight_eink_v3.png/.json` and `res/source/skeleton_eink_v3.png/.json`. All sprites are two-colour (black
-ink on white paper, transparent elsewhere) and are stored as two-bit palette PNGs with a transparent `tRNS` index, so
-the decoder inflates a 128 x 160 row in 33 bytes instead of 513. The kernel keeps decoded `/apps/` pictures in a
-bounded LRU (`canvas_image`, 32 entries, 384 KB), so within one app run each sprite is read and decoded once and later
-draws use the cached rows.
+The app reads its transparent sprites from one 2-bit RLE pack, `res/tiles/tiles.tpk` (393 895 bytes instead of 691
+PNG files, which did not fit the flash because each file costs a filesystem block), cut by
+`tools/make_dungeon_o_clock_tiles.py` from `res/source/dungeon_base_eink_v3.png/.json`,
+`res/source/dungeon_props_eink_v3.png/.json`, `res/source/outdoor_eink_v3_detailed.png/.json`,
+`res/source/castle_decor_eink_v3.png/.json`, `res/source/knight_eink_v3.png/.json` and
+`res/source/skeleton_eink_v3.png/.json`. All sprites are two-colour (black ink on white paper, transparent
+elsewhere) and each frame is an `RLE2` image: two bits per pixel (0 transparent, 1 ink, 2 paper) with row runs, a
+transparent-row token and a repeated-row token. The pack is `TPK2`: a small FNV-1a hash table and a fixed directory
+of names, offsets and sizes. A path `/res/tiles/tiles.tpk#name` selects a sprite; the kernel decodes that `RLE2`
+frame and keeps decoded `/apps/` pictures in a bounded LRU (`canvas_image`, 32 entries, 384 KB), so within one app
+run each sprite is read and decoded once and later draws use the cached rows.
 
 - **All 279 castle decor frames** are extracted. Each frame uses its `frame` and `cell_pivot_px`; it is scaled 2x like
   the v3 tiles when it fits the 128 x 160 box. The four-poster beds and the long hall/runner and round rugs, which
@@ -333,11 +336,11 @@ again when a walk finishes and after changing room or dungeon.
 - `minimap.lua`: the two-colour circular minimap, loaded with `require('minimap')`; draws the visited rooms with their
   actual width/height proportions, door arrows and stair marks, clipped inside the ring.
 - `manifest.json`: the page and the two boards with a glass and touch (`m5stack-paper`, `lilygo-t5s3-epaper-pro`).
-- `res/tiles/`: the 691 transparent sprites the app reads: the v3 base, props, outdoor and castle decor atlases
-  including the cobblestone, farmland crops and ploughed fields, leaf litter and roots, hay bales, well, 16
-  `path_dirt_edges_*` path masks, the 279 castle decor sprites, the recessed down staircase (128 x 160), two hearts
-  (36 x 36, full and empty), 44 knight sprites (240 x 180) from `knight_eink_v3` and 132 skeleton sprites (240 x 180)
-  from `skeleton_eink_v3`.
+- `res/tiles/tiles.tpk`: the single `TPK2` pack with all 691 sprites as `RLE2` frames: the v3 base, props, outdoor
+  and castle decor atlases including the cobblestone, farmland crops and ploughed fields, leaf litter and roots, hay
+  bales, well, 16 `path_dirt_edges_*` path masks, the 279 castle decor sprites, the recessed down staircase
+  (128 x 160), two hearts (36 x 36, full and empty), 44 knight sprites (240 x 180) from `knight_eink_v3` and 132
+  skeleton sprites (240 x 180) from `skeleton_eink_v3`.
 - `res/source/`: `dungeon_base_eink_v3.png/.json`, `dungeon_props_eink_v3.png/.json`,
   `outdoor_eink_v3_detailed.png/.json`, `castle_decor_eink_v3.png/.json`, `knight_eink_v3.png/.json`,
   `skeleton_eink_v3.png/.json` and `disfunctional/` with the older atlases (including the previous
@@ -348,6 +351,7 @@ again when a walk finishes and after changing room or dungeon.
 - `res/icon.png`, `res/icon-source.png`: the launcher icon and its master.
 - `tools/make_dungeon_o_clock_tiles.py`: cuts the dungeon, outdoor and castle decor sprites (all 279 castle source
   frames, with the 1x fallback for the frames too large for the 128 x 160 box), draws the full and empty hearts and
-  the recessed down staircase and writes the icon master.
+  the recessed down staircase, packs all sprites into `res/tiles/tiles.tpk` as `RLE2` frames and writes the icon
+  master.
 - `/data/dungeon_o_clock/game.txt` (format 11), `/data/dungeon_o_clock/levels.txt` (format 7), the `cache` session
   (version 12) and the `t...` view blocks: run data, not in the repository.
