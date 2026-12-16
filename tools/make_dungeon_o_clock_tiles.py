@@ -2,15 +2,18 @@
 # =============================================================================
 #  lunokOS :: tools/make_dungeon_o_clock_tiles.py
 # =============================================================================
-#  Cuts the v3 dungeon atlases (dungeon_base_eink_v3 and dungeon_props_eink_v3)
-#  and the matching outdoor atlas (outdoor_eink_v3_clean) into the transparent
-#  sprites the app reads. Every sprite shares the same 128 x 160 box at the
-#  normal display scale, anchored at the cell center, so the app draws all of
-#  them at the same place for a cell. The knight poses come from
-#  knight_eink_v3: body plus a heater shield in the left hand and a longsword
-#  in the right hand, for the four walking directions the grid uses. Every
-#  sprite is saved as a two-bit palette PNG with a transparent index, which
-#  the decoder reads without inflating an RGBA row.
+#  Cuts the v3 dungeon atlases (dungeon_base_eink_v3 and dungeon_props_eink_v3),
+#  the matching outdoor atlas (outdoor_eink_v3_detailed) and the castle decor
+#  atlas (castle_decor_eink_v3) into the transparent sprites the app reads. Every
+#  sprite shares the same 128 x 160 box at the normal display scale, anchored at
+#  the cell center, so the app draws all of them at the same place for a cell.
+#  The knight poses come from knight_eink_v3: body plus a heater shield in the
+#  left hand and a longsword in the right hand, for the four walking directions
+#  the grid uses. Every sprite is saved as a two-bit palette PNG with a
+#  transparent index, which the decoder reads without inflating an RGBA row.
+#  Castle decor frames too large for the box at the 2x display scale (the
+#  four-poster beds and the long hall rugs) are kept native at 1x so they fit
+#  without clipping; every source frame is extracted.
 #
 #  Usage:
 #     tools/make_dungeon_o_clock_tiles.py
@@ -105,6 +108,21 @@ OUTDOOR_FRAMES = [
     "ground_grass_05", "ground_grass_06", "ground_grass_07", "ground_grass_08",
     "ground_dirt_01", "ground_dirt_02", "ground_dirt_03", "ground_dirt_04",
     "ground_wildflowers_01", "ground_wildflowers_02", "ground_wildflowers_03",
+    "ground_cobblestone_01", "ground_cobblestone_02", "ground_cobblestone_03", "ground_cobblestone_04",
+    "ground_farmland_plowed_ne_sw_01", "ground_farmland_plowed_ne_sw_02",
+    "ground_farmland_plowed_nw_se_01", "ground_farmland_plowed_nw_se_02",
+    "ground_farmland_crops_ne_sw_01", "ground_farmland_crops_ne_sw_02",
+    "ground_farmland_crops_nw_se_01", "ground_farmland_crops_nw_se_02",
+    "ground_forest_leaf_litter_01", "ground_forest_leaf_litter_02",
+    "ground_forest_leaf_litter_03", "ground_forest_leaf_litter_04",
+    "ground_forest_roots_01", "ground_forest_roots_02", "ground_forest_roots_03", "ground_forest_roots_04",
+    # forest paths
+    "path_dirt_edges_isolated",
+    "path_dirt_edges_ne", "path_dirt_edges_se", "path_dirt_edges_sw", "path_dirt_edges_nw",
+    "path_dirt_edges_ne_se", "path_dirt_edges_ne_sw", "path_dirt_edges_ne_nw",
+    "path_dirt_edges_se_sw", "path_dirt_edges_se_nw", "path_dirt_edges_sw_nw",
+    "path_dirt_edges_ne_se_sw", "path_dirt_edges_ne_se_nw", "path_dirt_edges_ne_sw_nw",
+    "path_dirt_edges_se_sw_nw", "path_dirt_edges_ne_se_sw_nw",
     # forest props
     "tree_oak_01", "tree_pine_01", "tree_dead_01", "tree_dead_02", "tree_dead_03",
     "tree_stump_01", "tree_stump_02", "tree_stump_03",
@@ -114,7 +132,8 @@ OUTDOOR_FRAMES = [
     "rock_rubble_01", "rock_rubble_02", "rock_rubble_03", "rock_rubble_04",
     "fallen_log_01_nw_se", "fallen_log_02_nw_se", "fallen_log_03_nw_se",
     "fallen_log_01_ne_sw", "fallen_log_02_ne_sw", "fallen_log_03_ne_sw",
-    "village_signpost_nw_se",
+    "village_signpost_nw_se", "village_hay_bale_ne_sw", "village_hay_bale_nw_se",
+    "well_stone_open", "well_stone_roof_ne_sw", "well_stone_roof_nw_se",
     # forest arches and stairs
     "fence_wood_gate_open_edge_ne", "fence_wood_gate_open_edge_nw",
     "cliff_steps_up_ne_rise_48",
@@ -135,13 +154,22 @@ def ink_only(image):
     return out
 
 
-def v3_sprite(sheet, frame, name, sprite_w, sprite_h, anchor_x, anchor_y):
+def sprite_fits(frame, sprite_w, sprite_h, anchor_x, anchor_y, scale):
+    rect = frame["frame"]
+    pivot = frame["cell_pivot_px"]
+    x = anchor_x - pivot["x"] * scale
+    y = anchor_y - pivot["y"] * scale
+    return (x >= 0 and y >= 0 and
+            x + rect["w"] * scale <= sprite_w and y + rect["h"] * scale <= sprite_h)
+
+
+def v3_sprite(sheet, frame, name, sprite_w, sprite_h, anchor_x, anchor_y, scale=SCALE):
     rect = frame["frame"]
     pivot = frame["cell_pivot_px"]
     crop = sheet.crop((rect["x"], rect["y"], rect["x"] + rect["w"], rect["y"] + rect["h"]))
-    art = ink_only(crop.resize((crop.width * SCALE, crop.height * SCALE), Image.NEAREST))
-    x = anchor_x - pivot["x"] * SCALE
-    y = anchor_y - pivot["y"] * SCALE
+    art = ink_only(crop.resize((crop.width * scale, crop.height * scale), Image.NEAREST))
+    x = anchor_x - pivot["x"] * scale
+    y = anchor_y - pivot["y"] * scale
     if x < 0 or y < 0 or x + art.width > sprite_w or y + art.height > sprite_h:
         raise SystemExit("%s does not fit the sprite box: x=%d y=%d w=%d h=%d" %
                          (name, x, y, art.width, art.height))
@@ -300,12 +328,15 @@ def main():
 
     base_doc = json.load(open(os.path.join(args.source, "dungeon_base_eink_v3.json"), encoding="utf-8"))
     props_doc = json.load(open(os.path.join(args.source, "dungeon_props_eink_v3.json"), encoding="utf-8"))
-    outdoor_doc = json.load(open(os.path.join(args.source, "outdoor_eink_v3_clean.json"), encoding="utf-8"))
+    outdoor_doc = json.load(open(os.path.join(args.source, "outdoor_eink_v3_detailed.json"), encoding="utf-8"))
+    castle_doc = json.load(open(os.path.join(args.source, "castle_decor_eink_v3.json"), encoding="utf-8"))
     base_sheet = Image.open(os.path.join(args.source, "dungeon_base_eink_v3.png")).convert("RGBA")
     props_sheet = Image.open(os.path.join(args.source, "dungeon_props_eink_v3.png")).convert("RGBA")
-    outdoor_sheet = Image.open(os.path.join(args.source, "outdoor_eink_v3_clean.png")).convert("RGBA")
+    outdoor_sheet = Image.open(os.path.join(args.source, "outdoor_eink_v3_detailed.png")).convert("RGBA")
+    castle_sheet = Image.open(os.path.join(args.source, "castle_decor_eink_v3.png")).convert("RGBA")
     base_frames, props_frames = base_doc["frames"], props_doc["frames"]
     outdoor_frames = outdoor_doc["frames"]
+    castle_frames = castle_doc["frames"]
 
     knight_doc = json.load(open(os.path.join(args.source, "knight_eink_v3.json"), encoding="utf-8"))
     knight_sheet = Image.open(os.path.join(args.source, "knight_eink_v3.png")).convert("RGBA")
@@ -328,6 +359,10 @@ def main():
         if name not in outdoor_frames:
             raise SystemExit("missing frame in the outdoor atlas: %s" % name)
         made[name] = v3_sprite(outdoor_sheet, outdoor_frames[name], name, TILE_W, TILE_H, TILE_X, TILE_Y)
+    for name in sorted(castle_frames):
+        frame = castle_frames[name]
+        scale = SCALE if sprite_fits(frame, TILE_W, TILE_H, TILE_X, TILE_Y, SCALE) else 1
+        made[name] = v3_sprite(castle_sheet, frame, name, TILE_W, TILE_H, TILE_X, TILE_Y, scale)
     for direction in KNIGHT_DIRECTIONS:
         idle = animations["idle"][direction][0]
         made["knight_idle_" + direction] = knight_pose(knight_sheet, knight_frames, idle)
