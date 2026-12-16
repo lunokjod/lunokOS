@@ -3,11 +3,14 @@
 #  lunokOS :: tools/make_dungeon_o_clock_tiles.py
 # =============================================================================
 #  Cuts the v3 dungeon atlases (dungeon_base_eink_v3 and dungeon_props_eink_v3)
-#  into the transparent sprites the app reads. Every sprite shares the same
-#  128 x 160 box at the normal display scale, anchored at the cell center, so
-#  the app draws all of them at the same place for a cell. The knight poses come from knight_eink_v3: body
-#  plus a heater shield in the left hand and a longsword in the right hand,
-#  for the four walking directions the grid uses.
+#  and the matching outdoor atlas (outdoor_eink_v3_clean) into the transparent
+#  sprites the app reads. Every sprite shares the same 128 x 160 box at the
+#  normal display scale, anchored at the cell center, so the app draws all of
+#  them at the same place for a cell. The knight poses come from
+#  knight_eink_v3: body plus a heater shield in the left hand and a longsword
+#  in the right hand, for the four walking directions the grid uses. Every
+#  sprite is saved as a two-bit palette PNG with a transparent index, which
+#  the decoder reads without inflating an RGBA row.
 #
 #  Usage:
 #     tools/make_dungeon_o_clock_tiles.py
@@ -22,7 +25,7 @@ import json
 import os
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageChops, ImageDraw
 except ImportError:
     raise SystemExit("Pillow is needed:  pip install Pillow")
 
@@ -45,46 +48,76 @@ SKELETON_ACTIONS = ("idle", "walk", "attack", "hit", "death")
 
 V3_FRAMES = [
     # floors
-    "floor_slabs_01", "floor_slabs_03", "floor_mosaic",
-    "floor_inlay", "floor_wood", "floor_rough_02", "floor_brick_01",
+    "floor_slabs_01", "floor_slabs_02", "floor_slabs_03", "floor_mosaic",
+    "floor_inlay", "floor_wood", "floor_checker", "floor_rough_01", "floor_rough_02",
+    "floor_brick_01", "floor_brick_02", "floor_brick_03", "floor_cracked_01", "floor_grate",
     # architecture
     "wall_straight_edge_ne", "wall_cracked_edge_ne", "wall_reinforced_edge_ne",
     "wall_straight_edge_nw", "wall_cracked_edge_nw", "wall_reinforced_edge_nw",
     "wall_arch_open_edge_ne", "wall_arch_open_edge_nw",
     "wall_door_open_edge_ne", "wall_door_open_edge_nw",
+    "wall_door_barred_edge_ne", "wall_door_barred_edge_nw",
     "wall_corner_edges_ne_nw", "stairs_up_ne_rise_48",
     # rugs
     "rug_bordered_nw_se_10", "rug_striped_nw_se_10",
     "rug_checker_ne_sw_10", "rug_striped_ne_sw_10",
+    "rug_straw_nw_se", "rug_straw_ne_sw",
     # wall props for the NE wall
-    "banner_heraldic_nw_se", "banner_light_nw_se", "tapestry_lion_nw_se",
+    "banner_heraldic_nw_se", "banner_light_nw_se", "banner_torn_nw_se", "tapestry_lion_nw_se",
     "shield_heraldic_nw_se", "swords_crossed_nw_se", "sconce_triple_candle_nw_se",
     "lantern_wall_nw_se", "torch_wall_sw", "fireplace_stone_nw_se",
+    "manacle_rack_nw_se", "shackle_rack_nw_se", "cage_hanging", "chain_hanging", "skull_trophy_nw_se",
     # wall props for the NW wall
-    "banner_heraldic_ne_sw", "banner_light_ne_sw", "tapestry_lion_ne_sw",
+    "banner_heraldic_ne_sw", "banner_light_ne_sw", "banner_torn_ne_sw", "tapestry_lion_ne_sw",
     "shield_heraldic_ne_sw", "swords_crossed_ne_sw", "sconce_triple_candle_ne_sw",
     "lantern_wall_ne_sw", "torch_wall_se", "fireplace_stone_ne_sw",
+    "manacle_rack_ne_sw", "shackle_rack_ne_sw", "cage_hanging_ne_sw", "chain_hanging_ne_sw",
+    "skull_trophy_ne_sw",
     # floor props
     "column_round", "column_fluted", "brazier_round", "brazier_tripod",
     "barrel_single", "barrel_stack", "crate_single", "crate_stack",
     "boxes_stack", "pot_stone", "chest_closed_ne_sw", "chest_open_ne_sw",
-    "table_wood_large_nw_se", "chair_upholstered_sw", "chair_wood_se",
-    "bench_wood_ne_sw", "armor_stand_se", "armor_stand_sw",
+    "table_wood_large_nw_se", "table_wood_long_nw_se", "table_wood_small_nw_se",
+    "chair_upholstered_sw", "chair_wood_se", "bench_wood_ne_sw", "bench_wood_nw_se", "stool_wood",
+    "armor_stand_se", "armor_stand_sw",
     "training_dummy_se", "training_dummy_sw", "polearm_rack_nw_se",
     "shield_rack_nw_se", "spear_rack_nw_se", "target_archery_sw",
     "urn_ornate", "throne_gothic_sw", "altar_candles_nw_se",
     "lectern_open_book_sw", "lectern_open_book_se", "kneeler_chapel_sw",
     "kneeler_chapel_se", "sarcophagus_effigy_ne_sw", "coffin_closed_ne_sw",
-    "bookcase_filled_nw_se", "bookcase_filled_ne_sw", "shelf_stocked_nw_se",
-    "cabinet_ne_sw", "bed_wood_ne_sw", "forge_stone_sw", "anvil_ne_sw",
+    "bookcase_filled_nw_se", "bookcase_filled_ne_sw", "shelf_stocked_nw_se", "shelf_empty_nw_se",
+    "cabinet_ne_sw", "bed_wood_ne_sw", "bed_wood_nw_se", "forge_stone_sw", "anvil_ne_sw",
     "bellows_ne_sw", "workbench_nw_se", "grindstone_ne_sw", "handcart_ne_sw",
     "trough_wood_ne_sw", "spinning_wheel_ne_sw",
+    "cage_prison_round", "iron_maiden", "pillory_nw_se", "torture_rack_nw_se", "rubble_pile",
     # surface props
     "book_open_ne_sw", "inkwell_quill", "hourglass_wood", "keys_ring",
     "plate_roast_chicken_ne_sw", "goblet_ornate", "candlestick_hand",
     "tankard_wood", "plate_bread_nw_se", "ingots_stack",
     "balance_scale_nw_se", "mortar_pestle_ne_sw", "basket_fruit",
-    "books_stack", "scroll_rolled",
+    "books_stack", "scroll_rolled", "sack_small", "coins_pile", "map_unrolled_nw_se",
+    "dice_pair", "skull", "bones_pile",
+]
+
+OUTDOOR_FRAMES = [
+    # forest ground
+    "ground_grass_01", "ground_grass_02", "ground_grass_03", "ground_grass_04",
+    "ground_grass_05", "ground_grass_06", "ground_grass_07", "ground_grass_08",
+    "ground_dirt_01", "ground_dirt_02", "ground_dirt_03", "ground_dirt_04",
+    "ground_wildflowers_01", "ground_wildflowers_02", "ground_wildflowers_03",
+    # forest props
+    "tree_oak_01", "tree_pine_01", "tree_dead_01", "tree_dead_02", "tree_dead_03",
+    "tree_stump_01", "tree_stump_02", "tree_stump_03",
+    "bush_01", "bush_02", "bush_03", "bush_04", "bush_05",
+    "rock_boulder_01", "rock_boulder_02", "rock_boulder_03", "rock_boulder_04",
+    "rock_boulder_05", "rock_boulder_06", "rock_boulder_07", "rock_boulder_08",
+    "rock_rubble_01", "rock_rubble_02", "rock_rubble_03", "rock_rubble_04",
+    "fallen_log_01_nw_se", "fallen_log_02_nw_se", "fallen_log_03_nw_se",
+    "fallen_log_01_ne_sw", "fallen_log_02_ne_sw", "fallen_log_03_ne_sw",
+    "village_signpost_nw_se",
+    # forest arches and stairs
+    "fence_wood_gate_open_edge_ne", "fence_wood_gate_open_edge_nw",
+    "cliff_steps_up_ne_rise_48",
 ]
 
 def ink_only(image):
@@ -143,6 +176,87 @@ def knight_pose(sheet, frames, pose):
     return out
 
 
+def make_heart(size, outline):
+    """A small two-colour heart for the lives counter: full or empty outline."""
+    stroke = 8
+    big = size * stroke
+    mask = Image.new("L", (big, big), 0)
+    draw = ImageDraw.Draw(mask)
+    radius = 0.24 * big
+    draw.ellipse([0.10 * big, 0.10 * big, 0.10 * big + 2 * radius, 0.10 * big + 2 * radius], fill=255)
+    draw.ellipse([0.90 * big - 2 * radius, 0.10 * big, 0.90 * big, 0.10 * big + 2 * radius], fill=255)
+    draw.polygon([(0.10 * big, 0.32 * big), (0.90 * big, 0.32 * big), (0.50 * big, 0.94 * big)], fill=255)
+    if outline:
+        inner = Image.new("L", (big, big), 0)
+        inner_draw = ImageDraw.Draw(inner)
+        inset = 0.68
+        off_x = big * (1.0 - inset) / 2.0 - big * 0.012
+        off_y = big * (1.0 - inset) / 2.0 - big * 0.012
+        radius = 0.24 * big * inset
+        inner_draw.ellipse([off_x + 0.10 * big * inset, off_y + 0.10 * big * inset,
+                            off_x + 0.10 * big * inset + 2 * radius,
+                            off_y + 0.10 * big * inset + 2 * radius], fill=255)
+        inner_draw.ellipse([off_x + 0.90 * big * inset - 2 * radius, off_y + 0.10 * big * inset,
+                            off_x + 0.90 * big * inset, off_y + 0.10 * big * inset + 2 * radius], fill=255)
+        inner_draw.polygon([(off_x + 0.10 * big * inset, off_y + 0.32 * big * inset),
+                            (off_x + 0.90 * big * inset, off_y + 0.32 * big * inset),
+                            (off_x + 0.50 * big * inset, off_y + 0.94 * big * inset)], fill=255)
+        mask = ImageChops.subtract(mask, inner)
+    mask = mask.resize((size, size), Image.LANCZOS)
+    out = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    pixels = out.load()
+    for y in range(size):
+        for x in range(size):
+            if mask.getpixel((x, y)) > 110:
+                pixels[x, y] = (0, 0, 0, 255)
+    return out
+
+
+def make_stairs_down():
+    """A recessed stairwell descending into the floor, in the same tile box as the up stairs."""
+    width, height = TILE_W, TILE_H
+    cx, cy = TILE_X, TILE_Y
+    rx, ry = 48, 24
+    opening = [(cx, cy - ry), (cx + rx, cy), (cx, cy + ry), (cx - rx, cy)]
+    out = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(out)
+    draw.polygon(opening, fill=(255, 255, 255, 255))
+    draw.polygon([(cx, cy - ry), (cx + rx, cy), (cx + rx - 4, cy), (cx, cy - ry + 6)], fill=(0, 0, 0, 255))
+    draw.polygon([(cx, cy - ry), (cx - rx, cy), (cx - rx + 4, cy), (cx, cy - ry + 6)], fill=(0, 0, 0, 255))
+    mask = Image.new("L", (width, height), 0)
+    ImageDraw.Draw(mask).polygon(opening, fill=255)
+    steps = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    step_draw = ImageDraw.Draw(steps)
+    for k in range(3):
+        lx = cx + (k - 1) * 16
+        ly = cy - (k - 1) * 8 + 2
+        step_draw.line([(lx - 80, ly - 40), (lx + 80, ly + 40)], fill=(0, 0, 0, 255), width=2)
+    layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    layer.paste(steps, (0, 0), mask)
+    out.alpha_composite(layer)
+    draw = ImageDraw.Draw(out)
+    draw.line(opening + [opening[0]], fill=(0, 0, 0, 255), width=2)
+    return out
+
+
+def save_sprite(image, path):
+    """Save a two-colour sprite as a 2-bit palette PNG with transparent index 0."""
+    paletted = Image.new("P", image.size, 0)
+    paletted.putpalette([0, 0, 0, 0, 0, 0, 255, 255, 255])
+    source = image.load()
+    target = paletted.load()
+    for y in range(image.height):
+        for x in range(image.width):
+            r, g, b, a = source[x, y]
+            if a < 128:
+                target[x, y] = 0
+            elif r + g + b < 3 * 128:
+                target[x, y] = 1
+            else:
+                target[x, y] = 2
+    paletted.save(path, "PNG", optimize=True, transparency=0)
+
+
 def make_icon(made, path):
     size = 448
     icon = Image.new("RGBA", (size, size), (255, 255, 255, 255))
@@ -186,9 +300,12 @@ def main():
 
     base_doc = json.load(open(os.path.join(args.source, "dungeon_base_eink_v3.json"), encoding="utf-8"))
     props_doc = json.load(open(os.path.join(args.source, "dungeon_props_eink_v3.json"), encoding="utf-8"))
+    outdoor_doc = json.load(open(os.path.join(args.source, "outdoor_eink_v3_clean.json"), encoding="utf-8"))
     base_sheet = Image.open(os.path.join(args.source, "dungeon_base_eink_v3.png")).convert("RGBA")
     props_sheet = Image.open(os.path.join(args.source, "dungeon_props_eink_v3.png")).convert("RGBA")
+    outdoor_sheet = Image.open(os.path.join(args.source, "outdoor_eink_v3_clean.png")).convert("RGBA")
     base_frames, props_frames = base_doc["frames"], props_doc["frames"]
+    outdoor_frames = outdoor_doc["frames"]
 
     knight_doc = json.load(open(os.path.join(args.source, "knight_eink_v3.json"), encoding="utf-8"))
     knight_sheet = Image.open(os.path.join(args.source, "knight_eink_v3.png")).convert("RGBA")
@@ -207,6 +324,10 @@ def main():
             made[name] = v3_sprite(props_sheet, props_frames[name], name, TILE_W, TILE_H, TILE_X, TILE_Y)
         else:
             raise SystemExit("missing frame in the v3 atlases: %s" % name)
+    for name in OUTDOOR_FRAMES:
+        if name not in outdoor_frames:
+            raise SystemExit("missing frame in the outdoor atlas: %s" % name)
+        made[name] = v3_sprite(outdoor_sheet, outdoor_frames[name], name, TILE_W, TILE_H, TILE_X, TILE_Y)
     for direction in KNIGHT_DIRECTIONS:
         idle = animations["idle"][direction][0]
         made["knight_idle_" + direction] = knight_pose(knight_sheet, knight_frames, idle)
@@ -227,9 +348,13 @@ def main():
                         skeleton_sheet, skeleton_frames[frame_name], frame_name,
                         CHAR_W, CHAR_H, CHAR_X, CHAR_Y)
 
+    made["heart_full"] = make_heart(36, False)
+    made["heart_empty"] = make_heart(36, True)
+    made["stairs_down_ne_recessed"] = make_stairs_down()
+
     for name in sorted(made):
         path = os.path.join(args.out, name + ".png")
-        made[name].save(path, "PNG", optimize=True)
+        save_sprite(made[name], path)
     print("%d sprites in %s" % (len(made), os.path.relpath(args.out, ROOT)))
     size = make_icon(made, args.icon)
     print("%s: %d x %d, %d bytes" % (os.path.relpath(args.icon, ROOT), size, size,

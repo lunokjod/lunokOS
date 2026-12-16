@@ -1,7 +1,7 @@
 {
   "title": "Dungeon o'clock",
   "author": "@lunokjod",
-  "version": "0.3.0",
+  "version": "0.8.0",
   "entry": "dungeon_o_clock.lua",
   "boards": [
     "m5stack-paper",
@@ -19,5 +19,5 @@
     "display"
   ],
   "icon": "res/icon.png",
-  "description": "An endless isometric castle shown one room section at a time at normal tile size: six adjacent rooms and doors, cached tile layers of every room view, a loading panel on view changes, smooth walking along a resolved path, skeleton enemies with attack, hit and death animations, combat with the knight, tram scrolling inside large rooms, and a guaranteed path from start to exit. A new dungeon opens every time the knight climbs the stairs."
+  "description": "An endless open isometric castle made of single-room levels at normal tile size: every room is its own generated map, every door is a portal to a linked room level, visited levels are saved so the knight can walk back to earlier rooms, and the themed rooms include a forest start, corridor, royal hall, dining room, kitchen, bedroom, barracks, prison with cells, chapel, library, armory and forge. Functional up and down stairs still join dungeons, every room view is cached, the page has a loading panel on view changes, smooth walking along a resolved path, skeleton enemies with attack, hit and death animations, combat with the knight, tram scrolling when a room is wider than the window, a guaranteed path to every exit and counters for cleared dungeons and killed monsters. The outdoor tileset builds the forest start with trees, bushes and grass; a row of hearts at the top counts the knight's remaining lives, one heart per hit; the page has no title or back button above the counters and map, and the knight attacks automatically when an enemy is one square away."
 }

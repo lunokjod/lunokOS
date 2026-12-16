@@ -869,6 +869,15 @@ uint32_t write_at(const char* app, const char* key, uint32_t offset, const void*
   return store_write(*held, offset, in, bytes);
 }
 
+const uint8_t* direct(const char* app, const char* key, size_t& size) {
+  size = 0;
+  if (app == nullptr || key == nullptr) return nullptr;
+  const Block* held = find(app, key);
+  if (held == nullptr || held->banked != nullptr || held->bytes == nullptr) return nullptr;
+  size = held->size;
+  return static_cast<const uint8_t*>(held->bytes);
+}
+
 bool clear(const char* app, const char* key) {
   if (app == nullptr || key == nullptr) return false;
   Block* held = find(app, key);

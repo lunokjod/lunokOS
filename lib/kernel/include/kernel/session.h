@@ -46,6 +46,10 @@ bool open_session(const char* app, const char* key, size_t bytes, size_t& got);
 // offset or the end of the block cuts it (docs/30).
 uint32_t read_at(const char* app, const char* key, uint32_t offset, void* out, uint32_t cap);
 uint32_t write_at(const char* app, const char* key, uint32_t offset, const void* in, uint32_t bytes);
+// **A pointer to a block that lives in the extra memory** (1.1.93): nullptr for a banked block, whose
+// bytes only exist through a window, and for a block that is not there. The pointer is valid until
+// the next allocation can relieve the block.
+const uint8_t* direct(const char* app, const char* key, size_t& size);
 // **Zeroes the whole block**, wherever it lives (`block:clear()`, docs/30).
 bool clear(const char* app, const char* key);
 // **How many blocks live in the banked memory**, for `sessions` and for a test (docs/30, docs/75).

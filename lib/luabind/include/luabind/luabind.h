@@ -228,6 +228,9 @@ struct SessionOps {
   uint32_t (*read)(const char* key, uint32_t offset, char* out, uint32_t cap);
   uint32_t (*write)(const char* key, uint32_t offset, const char* in, uint32_t bytes);
   bool (*clear)(const char* key);
+  // **The block when it is linearly addressable** (1.1.93): nullptr for a banked block, which only
+  // exists through a window, and for a block that is not there.
+  const uint8_t* (*direct)(const char* key, size_t& size);
 };
 
 void set_session_ops(const SessionOps& ops);
@@ -1457,6 +1460,10 @@ struct UIOps {
   bool (*canvas_capture)(int16_t slot, uint8_t* out, size_t capacity, size_t& wrote);
   bool (*canvas_bitmap)(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const uint8_t* bits,
                         uint16_t stride, const char* mode, bool dark);
+  bool (*canvas_bitmap_1bit)(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const uint8_t* bits,
+                             uint16_t stride, const char* mode, bool dark);
+  // **The pixels of a canvas without copying them** (1.1.93): the four bits a pixel it holds now.
+  const uint8_t* (*canvas_pixels)(int16_t slot, uint16_t& width, uint16_t& height, uint32_t& stride);
   uint8_t (*canvas_damage)(int16_t slot);
   bool (*canvas_caps)(int16_t slot, uint16_t& width, uint16_t& height, uint16_t& x, uint16_t& y);
   // **The primitives of a canvas**, and the text with the font of the system. `slot` 0 is the view of the

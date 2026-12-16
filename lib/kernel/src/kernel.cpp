@@ -135,6 +135,10 @@ uint32_t session_bytes_write(const char* key, uint32_t offset, const char* in, u
   return session::write_at(luabind::app_id(), key, offset, in, bytes);
 }
 
+const uint8_t* session_direct(const char* key, size_t& size) {
+  return session::direct(luabind::app_id(), key, size);
+}
+
 bool session_bytes_clear(const char* key) { return session::clear(luabind::app_id(), key); }
 
 bool session_release(const char* key) { return session::release(luabind::app_id(), key); }
@@ -947,6 +951,7 @@ void boot(hal::IPlatform& platform) {
   session_ops.read = &session_bytes_read;
   session_ops.write = &session_bytes_write;
   session_ops.clear = &session_bytes_clear;
+  session_ops.direct = &session_direct;
   luabind::set_session_ops(session_ops);
   // **And the serial port, which an app can ask for itself** (0.189.20): `serial.claim()`, `serial.release()` and
   // `serial.claimed()` from Lua, with the name of the app set here (docs/30, docs/50).

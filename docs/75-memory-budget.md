@@ -1593,6 +1593,18 @@ is free when starting** (`stack 7320 B free`) and the GIF asked for two and a ha
   are not measured (docs/80). The worst frame of the whole project today is `kernel::shell::execute`, 2 272 B, in the console's
   task.
 
+## The decoded-image cache (1.1.94)
+
+`canvas_image()` used to read and decode a sprite on every draw. It now keeps decoded rows of app pictures in a
+small LRU in `pal::extra_memory()` (tagged `kMemoryUi`): up to **32 entries**, **384 KB total**, **64 KB per
+picture** and a **192 KB reserve** of free extra memory before an entry is allowed. The block of an entry holds
+the path, the pixels at four bits a pixel and the transparency mask at one bit a pixel; a picture of 128×160 is
+about 12.5 KB and one of 240×180 about 26.4 KB. The entry table itself is about 1.5 KB of static RAM; the
+decoded pixels and masks are the extra-memory blocks. Only paths under `/apps/` are cached, and the cache is
+released when the app changes (`attach_the_view`), so pictures under `/data` or `/sd` that an app or a person
+can change are never stale. When the cache cannot allocate without eating the reserve, the picture is decoded and
+drawn as before and not cached (docs/30, docs/75).
+
 ## The manifest, the data sheet and the kilobyte that changed place (0.120.0)
 
 Reading five more keys of a manifest does not cost data RAM —they are fields of an `apps::Entry` that already existed— but it does cost

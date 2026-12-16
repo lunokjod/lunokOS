@@ -371,6 +371,9 @@ bool canvas_capture(int16_t slot, uint8_t* out, size_t capacity, size_t& wrote);
 const uint8_t* canvas_pixels(int16_t slot, uint16_t& width, uint16_t& height, uint32_t& stride);
 bool canvas_bitmap(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const uint8_t* bits,
                    uint16_t stride, const char* mode, bool dark = false);
+// **A one-bit-per-pixel block into a canvas** (1.1.93): bit 1 is paper (15) and bit 0 is ink (0).
+bool canvas_bitmap_1bit(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, const uint8_t* bits,
+                        uint16_t stride, const char* mode, bool dark = false);
 
 // ---- a label: one text in the frame of a control (docs/30, docs/90) ----
 //

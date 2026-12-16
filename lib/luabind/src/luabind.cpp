@@ -11940,21 +11940,6 @@ int l_canvas_image(lua_State* L) {
   return 1;
 }
 
-// **A piece of a block, carried where the painter wants it** (0.190.174): a canvas captures into a buffer and paints from one, and a
-// session of 32 KB or more may live behind the bank switcher of the chip, where a pointer only exists while a window is
-// mapped. So the piece is copied to the extra memory, used and given back —the copy is the picture and never the whole cache
-// (docs/30, docs/50, docs/75).
-uint8_t* piece_borrowed(LuaSession* block, uint32_t at, uint32_t bytes) {
-  if (g_session_ops.read == nullptr || bytes == 0) return nullptr;
-  uint8_t* buffer = static_cast<uint8_t*>(pal::extra_memory().allocate(bytes, true));
-  if (buffer == nullptr) return nullptr;
-  if (g_session_ops.read(block->key, at, reinterpret_cast<char*>(buffer), bytes) != bytes) {
-    pal::extra_memory().release(buffer);
-    return nullptr;
-  }
-  return buffer;
-}
-
 uint8_t* piece_lent(uint32_t bytes) {
   if (g_session_ops.write == nullptr || bytes == 0) return nullptr;
   return static_cast<uint8_t*>(pal::extra_memory().allocate(bytes, true));
@@ -11988,13 +11973,81 @@ int l_canvas_capture(lua_State* L) {
   LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
   LuaSession* block = session_check(L, 2);
   const lua_Integer at = luaL_optinteger(L, 3, 0);
+  const lua_Integer bits_per_pixel = luaL_optinteger(L, 4, 4);
   if (at < 0 || at > static_cast<lua_Integer>(block->size)) {
     return push_nil_error(L, "E_INVAL", "that offset is not in the block");
+  }
+  if (bits_per_pixel != 4 && bits_per_pixel != 1) {
+    return push_nil_error(L, "E_INVAL", "a capture is of four bits a pixel or of one");
+  }
+  if (g_session_ops.write == nullptr) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this system keeps no session memory");
+  }
+  const uint32_t room = static_cast<uint32_t>(block->size - static_cast<size_t>(at));
+  // **The canvas's own bytes go straight into the block** (1.1.93): there is no temporary copy of
+  // the whole picture and no second pass over it.
+  if (g_ui_ops.canvas_pixels != nullptr) {
+    uint16_t cw = 0, ch = 0;
+    uint32_t stride = 0;
+    const uint8_t* bits = g_ui_ops.canvas_pixels(canvas->slot, cw, ch, stride);
+    if (bits == nullptr || cw == 0 || ch == 0 || stride == 0) {
+      return push_nil_error(L, "E_NOMEM", "there is no room for the picture of this canvas");
+    }
+    if (bits_per_pixel == 4) {
+      const size_t bytes = static_cast<size_t>(stride) * static_cast<size_t>(ch);
+      if (bytes > room) return push_nil_error(L, "E_NOMEM", "the block is smaller than the canvas");
+      const uint32_t put = g_session_ops.write(block->key, static_cast<uint32_t>(at),
+                                               reinterpret_cast<const char*>(bits), static_cast<uint32_t>(bytes));
+      lua_pushinteger(L, static_cast<lua_Integer>(put));
+      return 1;
+    }
+    const size_t row_bytes = (static_cast<size_t>(cw) + 7u) / 8u;
+    if (row_bytes == 0 || row_bytes > 512u) {
+      return push_nil_error(L, "E_INVAL", "the canvas is wider than one bit row");
+    }
+    const size_t total = row_bytes * static_cast<size_t>(ch);
+    if (total > room) return push_nil_error(L, "E_NOMEM", "the block is smaller than the canvas");
+    uint8_t chunk[512];
+    size_t chunk_len = 0;
+    size_t written = 0;
+    for (uint16_t row = 0; row < ch; ++row) {
+      if (chunk_len + row_bytes > sizeof(chunk)) {
+        const uint32_t put = g_session_ops.write(block->key, static_cast<uint32_t>(at + written),
+                                                 reinterpret_cast<const char*>(chunk),
+                                                 static_cast<uint32_t>(chunk_len));
+        written += put;
+        if (put < chunk_len) {
+          lua_pushinteger(L, static_cast<lua_Integer>(written));
+          return 1;
+        }
+        chunk_len = 0;
+      }
+      uint8_t* out = chunk + chunk_len;
+      memset(out, 0xFF, row_bytes);
+      const uint8_t* src = bits + static_cast<size_t>(row) * stride;
+      for (uint16_t column = 0; column < cw; ++column) {
+        const uint8_t byte = src[column / 2];
+        const uint8_t level = ((column & 1) == 0) ? static_cast<uint8_t>(byte >> 4)
+                                                  : static_cast<uint8_t>(byte & 0x0F);
+        if (level < 8) out[column / 8] = static_cast<uint8_t>(out[column / 8] & ~(1u << (7 - (column & 7))));
+      }
+      chunk_len += row_bytes;
+    }
+    if (chunk_len > 0) {
+      const uint32_t put = g_session_ops.write(block->key, static_cast<uint32_t>(at + written),
+                                               reinterpret_cast<const char*>(chunk),
+                                               static_cast<uint32_t>(chunk_len));
+      written += put;
+    }
+    lua_pushinteger(L, static_cast<lua_Integer>(written));
+    return 1;
+  }
+  if (bits_per_pixel == 1) {
+    return push_nil_error(L, "E_UNSUPPORTED", "this board cannot pack one-bit pixels");
   }
   if (g_ui_ops.canvas_capture == nullptr) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no display");
   }
-  const uint32_t room = static_cast<uint32_t>(block->size - static_cast<size_t>(at));
   uint8_t* piece = piece_lent(room);
   if (piece == nullptr) {
     return push_nil_error(L, "E_NOMEM", "there is no room for the picture of this canvas");
@@ -12014,9 +12067,11 @@ int l_canvas_capture(lua_State* L) {
   return 1;
 }
 
-// **`cv:blit(session, offset, x, y, w, h [, mode])`** (0.179.0): the other half, and what a launcher does with the icons it
-// captured —a copy of the pixels and no file, no decoder and no scaling—. It is the same primitive a page of a book uses
-// for its plates (docs/30, docs/46).
+// **`cv:blit(session, offset, x, y, w, h [, mode[, source_stride, source_x, source_y]])`** (0.179.0,
+// 0.3.0): the other half, and what a launcher does with the icons it captured —a copy of the pixels and no
+// file, no decoder and no scaling—. The optional source stride (in bytes), source_x (an even pixel) and
+// source_y (a row) cut a rectangle out of the block without copying the whole block: a linear block is
+// read where it lies, and a banked one row by row into a small piece (docs/30, docs/46).
 int l_canvas_blit(lua_State* L) {
   if (!canvas_ready(L, 1)) return refuse_canvas(L);
   LuaCanvas* canvas = static_cast<LuaCanvas*>(luaL_checkudata(L, 1, kCanvasMeta));
@@ -12027,28 +12082,94 @@ int l_canvas_blit(lua_State* L) {
   const lua_Integer w = luaL_checkinteger(L, 6);
   const lua_Integer h = luaL_optinteger(L, 7, 0);
   const char* mode = luaL_optstring(L, 8, nullptr);
+  const lua_Integer source_stride = luaL_optinteger(L, 9, 0);
+  const lua_Integer source_x = luaL_optinteger(L, 10, 0);
+  const lua_Integer source_y = luaL_optinteger(L, 11, 0);
+  const lua_Integer bits_per_pixel = luaL_optinteger(L, 12, 4);
   if (at < 0 || at > static_cast<lua_Integer>(block->size)) {
     return push_nil_error(L, "E_INVAL", "that offset is not in the block");
+  }
+  if (bits_per_pixel != 4 && bits_per_pixel != 1) {
+    return push_nil_error(L, "E_INVAL", "a picture is of four bits a pixel or of one");
   }
   if (w <= 0 || h <= 0 || w > 4096 || h > 4096) {
     return push_nil_error(L, "E_INVAL", "a block of pixels is up to 4096 a side");
   }
-  const size_t stride = (static_cast<size_t>(w) + 1u) / 2u;
-  const size_t needed = stride * static_cast<size_t>(h);
+  if (source_stride < 0 || source_stride > 4096 || source_x < 0 || source_x > 8192 || source_y < 0 ||
+      source_y > 4096) {
+    return push_nil_error(L, "E_INVAL", "the source rectangle is not a box of the block");
+  }
+  const size_t div = (bits_per_pixel == 1) ? 8u : 2u;
+  const size_t add = (bits_per_pixel == 1) ? 7u : 1u;
+  const size_t tight_stride = (static_cast<size_t>(w) + add) / div;
+  size_t stride = tight_stride;
+  size_t sx = 0, sy = 0;
+  if (source_stride == 0) {
+    if (source_x != 0 || source_y != 0) {
+      return push_nil_error(L, "E_INVAL", "a source rectangle needs its stride");
+    }
+  } else {
+    if ((source_x % static_cast<lua_Integer>(div)) != 0) {
+      return push_nil_error(L, "E_INVAL", "the source column is not on a byte of the picture");
+    }
+    stride = static_cast<size_t>(source_stride);
+    sx = static_cast<size_t>(source_x);
+    sy = static_cast<size_t>(source_y);
+    if ((sx + static_cast<size_t>(w) + add) / div > stride) {
+      return push_nil_error(L, "E_INVAL", "the source rectangle is wider than the source stride");
+    }
+  }
+  const size_t needed = sy * stride + sx / div + static_cast<size_t>(h - 1) * stride + tight_stride;
   if (static_cast<size_t>(at) + needed > block->size) {
     return push_nil_error(L, "E_INVAL", "the block is smaller than the picture");
   }
-  if (g_ui_ops.canvas_bitmap == nullptr) {
+  if ((bits_per_pixel == 1) ? (g_ui_ops.canvas_bitmap_1bit == nullptr)
+                            : (g_ui_ops.canvas_bitmap == nullptr)) {
     return push_nil_error(L, "E_UNSUPPORTED", "this board has no display");
   }
-  uint8_t* piece = piece_borrowed(block, static_cast<uint32_t>(at), static_cast<uint32_t>(needed));
-  if (piece == nullptr) {
-    return push_nil_error(L, "E_NOMEM", "the picture of that block is not there");
+  bool painted = false;
+  size_t block_size = 0;
+  const uint8_t* direct = (g_session_ops.direct != nullptr) ? g_session_ops.direct(block->key, block_size) : nullptr;
+  if (direct != nullptr && static_cast<size_t>(at) + needed <= block_size) {
+    const uint8_t* source = direct + static_cast<size_t>(at) + sy * stride + sx / div;
+    painted = (bits_per_pixel == 1)
+                  ? g_ui_ops.canvas_bitmap_1bit(canvas->slot, static_cast<int16_t>(x), static_cast<int16_t>(y),
+                                                static_cast<uint16_t>(w), static_cast<uint16_t>(h), source,
+                                                static_cast<uint16_t>(stride), mode, false)
+                  : g_ui_ops.canvas_bitmap(canvas->slot, static_cast<int16_t>(x), static_cast<int16_t>(y),
+                                           static_cast<uint16_t>(w), static_cast<uint16_t>(h), source,
+                                           static_cast<uint16_t>(stride), mode, false);
+  } else {
+    if (g_session_ops.read == nullptr) {
+      return push_nil_error(L, "E_UNSUPPORTED", "this system keeps no session memory");
+    }
+    const size_t bytes = tight_stride * static_cast<size_t>(h);
+    uint8_t* piece = static_cast<uint8_t*>(pal::extra_memory().allocate(bytes, true));
+    if (piece == nullptr) {
+      return push_nil_error(L, "E_NOMEM", "there is no room for the picture of that block");
+    }
+    bool read_all = true;
+    for (lua_Integer row = 0; row < h; ++row) {
+      const size_t from = static_cast<size_t>(at) + (sy + static_cast<size_t>(row)) * stride + sx / div;
+      if (g_session_ops.read(block->key, static_cast<uint32_t>(from),
+                             reinterpret_cast<char*>(piece + static_cast<size_t>(row) * tight_stride),
+                             static_cast<uint32_t>(tight_stride)) != tight_stride) {
+        read_all = false;
+        break;
+      }
+    }
+    if (read_all) {
+      painted = (bits_per_pixel == 1)
+                    ? g_ui_ops.canvas_bitmap_1bit(canvas->slot, static_cast<int16_t>(x), static_cast<int16_t>(y),
+                                                  static_cast<uint16_t>(w), static_cast<uint16_t>(h), piece,
+                                                  static_cast<uint16_t>(tight_stride), mode, false)
+                    : g_ui_ops.canvas_bitmap(canvas->slot, static_cast<int16_t>(x), static_cast<int16_t>(y),
+                                             static_cast<uint16_t>(w), static_cast<uint16_t>(h), piece,
+                                             static_cast<uint16_t>(tight_stride), mode, false);
+    }
+    pal::extra_memory().release(piece);
+    if (!read_all) return push_nil_error(L, "E_INVAL", "the picture of that block is not there");
   }
-  const bool painted = g_ui_ops.canvas_bitmap(canvas->slot, static_cast<int16_t>(x), static_cast<int16_t>(y),
-                                              static_cast<uint16_t>(w), static_cast<uint16_t>(h), piece,
-                                              static_cast<uint16_t>(stride), mode, false);
-  pal::extra_memory().release(piece);
   if (!painted) {
     return push_nil_error(L, "E_INVAL", "not a quality of this display");
   }
