@@ -28,6 +28,8 @@
 #                                 kernel uses to refuse an app at `run` (docs/40).
 #                                 The emulator and the tests have no board, so they
 #                                 carry every app of `apps/`;
+#   - `custom_apps_exclude = id`  removes those names from the result, whichever
+#                                 of the two rules above chose them;
 #   - neither                     none, and the disk is the system alone, which is
 #                                 what every board does since 0.118.3 (docs/70).
 # A name that is asked for and does not end up in the disk says why, once a line:
@@ -244,9 +246,12 @@ def wanted_apps():
         ids = sorted(os.listdir(APPS_DIR))
     else:
         return []
+    excluded = set(item.strip() for item in option("custom_apps_exclude").split(",") if item.strip())
     board_id, family = board_identity()
     keep = []
     for app in ids:
+        if app in excluded:
+            continue
         folder = os.path.join(APPS_DIR, app)
         if not os.path.isdir(folder):
             if asked:

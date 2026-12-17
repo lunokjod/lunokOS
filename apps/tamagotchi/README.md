@@ -158,4 +158,5 @@ python3 tools/make_tamagotchi_marks.py
 ## Boards
 
 It is installed on `m5stack-atom`, `m5stack-atom-matrix`, `m5stack-paper`, `lilygo-t5s3-epaper-pro`, `ttgo-t-koala`, `esp32dev`.
-It asks for `display`.
+It asks for `display`. The `lilygo-t5s3-idf` image keeps Tamagotchi out of its disk through
+`custom_apps_exclude = tamagotchi`, though the manifest still names the board for a manual install.
