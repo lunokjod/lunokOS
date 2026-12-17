@@ -2,16 +2,22 @@
 
 An endless open isometric castle where every map is a single room. Every dungeon starts with the same three elements:
 a forest exterior on one side of a large walled castle and on the other side the ruined catacombs, with a forest walk
-joining the castle gate to the catacombs entrance. The 5 x 3 base plan has fifteen rooms — castle, forest, garden,
-deep forest, ten catacomb rooms (corridor, dining, kitchen, bedroom, barracks, torture prison, chapel, library,
-armory and forge) and the deepest catacombs — plus six corridor levels in the catacomb links, for twenty-one room
-levels in all. The plan is a single route: castle, forest start, garden, deep forest, the catacombs entry, the ten
-catacomb rooms in a snake and the deepest catacombs at the far end; every room is reachable and the exit always has a
-route from the entrance. Each room and corridor is generated and played as its own level. Crossing a door or stair
-opens the linked level; visited levels are saved in `/data/dungeon_o_clock/levels.txt` so walking back returns to the
-earlier rooms with their enemy and heart state. Fence gates in the exterior only connect forest and garden zones; the
-castle is entered through its walled gate, the castle carries the real up staircase and the catacombs the real down
-staircase. A tap resolves the shortest path to a tile, or to a skeleton to attack it when adjacent, and the knight
+joining the castle gate to the catacombs entrance. The 5 x 5 base plan has twenty-five rooms — the castle throne
+hall, its five specific castle rooms (Great Hall, Guardroom, Royal Chapel, Royal Chamber and Treasury), forest, garden,
+deep forest, ten catacomb rooms (corridor, dining, kitchen, bedroom, barracks, torture prison, chapel, library, armory
+and forge), the deepest catacombs, and a lower chain of five interior gardens (three castle parterre gardens and two
+abbey cloister gardens) — plus six corridor levels in the catacomb links, for thirty-one room levels in all. The main
+route runs forest start, garden, deep forest, the catacombs entry, the ten catacomb rooms in a looped snake and the
+deepest catacombs at the far end; the forest gate opens the castle throne hall and its five-room private wing, and
+the wing opens down into the interior garden chain. Every room is reachable and the exit always has a route from the
+entrance. Each room and corridor is generated and played as its own level. Crossing a door or stair opens the linked
+level; visited levels are saved in `/data/dungeon_o_clock/levels.txt` so walking back returns to the earlier rooms
+with their enemy and heart state. Fence gates in the exterior only connect forest and garden zones; the throne hall is
+entered through the forest walled gate, with a guarded postern from the forest to the Guardroom, a crypt door from the
+throne hall into the catacombs, a garden arch to the Royal Chapel and a catacombs passage to the Treasury. Many base
+rooms have more than two doors (twenty of the twenty-five): extra loops connect both catacomb rows, the castle wing,
+the lower interior gardens and their cross passages. The throne hall carries the real up staircase and the catacombs
+the real down staircase. A tap resolves the shortest path to a tile, or to a skeleton to attack it when adjacent, and the knight
 walks smoothly with the walk animation. Hearts lie on the floor of every area and restore one lost life when the
 knight walks over them. The tiles are drawn at the normal display size; when a room is wider than the paper the view
 advances by trams, whole viewport jumps with a two-cell overlap. The deepest catacombs hold the down staircase; it
@@ -33,16 +39,24 @@ completes the dungeon, shows the counters of cleared dungeons and killed monster
 - **Every door is a functional portal to another room level.** Horizontal doors connect left and right rooms, vertical
   doors connect the top and bottom rooms. Every door has an extra threshold tile on the far side of its wall: the door
   frame is on the room wall or on the neighbouring threshold tile, the walkable foot is inside the room, and tapping
-  the threshold tile resolves a path to the foot and crosses to the linked room. The door in the destination room back
-  to the room just left is the return portal; the knight appears at its foot. Every room level created is recorded,
+  either the threshold tile or its foot resolves a path to the threshold and crosses to the linked room. The door
+  keeps its single protruding tile; the active area is the two cells formed by that tile and its interior foot. The
+  same two-cell target applies to stair portals. The door in the destination room back
+  to the room just left is the return portal; the knight appears at its foot, drawn in front of the door frame. Every room level created is recorded,
   so crossing the same door back returns to the saved room with its layout, theme, door links, enemy state and hearts.
   The entrance cell in the forest is only the marker where the knight starts.
 - **Forest, castle and catacombs.** The forest start room is an outdoor area with grass, dirt, flowers, trees and
   ruins. It joins the castle on one side through a walled cobblestone gatehouse and the catacombs on the other side
   through the garden and deep-forest walk: dirt paths cross the trees and connect the castle gate, the fence gates and
-  the stone arch that opens into the ruined catacombs. The castle is a larger 14..16 by 12..14 room, decorated with
-  columns, banners, fireplaces, tapestries, armour, thrones, tables and feasts, and it holds the real up staircase.
-  The catacombs are a ruined, mixed-decoration zone of ten themed interior rooms and corridor levels ending in the
+  the stone arch that opens into the ruined catacombs. The castle throne hall is a larger 14..16 by 12..14 room,
+  laid out around the Gothic throne, paired columns, braziers, royal statues, banners, fireplaces and tapestries, and
+  it holds the real up staircase. A door at its front opens the five-room castle wing, each room with its own
+  aesthetic: the Great Hall (heraldic banquet tables, high-back chairs and a fleur-de-lis runner), the Guardroom
+  (heraldic weapon racks, armour stands, dummies, shields and a map table), the Royal Chapel (stained-glass and fresco
+  walls, mosaic floor, columned nave, kneelers and candle altar), the Royal Chamber (wood floor, twin four-poster beds,
+  royal rug, fireplace, wardrobes and perfumed side tables) and the Treasury (inlay floor, guarded treasure table,
+  open and closed chests, cabinets, lion statues, braziers and heraldic shields). The catacombs are a ruined,
+  mixed-decoration zone of ten themed interior rooms and corridor levels ending in the
   deepest catacombs with the real down staircase. The down staircase completes the dungeon: the cleared-dungeon
   counter goes up once per dungeon, the depth goes up by one, the steps restart at zero, a new seed builds a new
   dungeon plan, and the knight arrives at the forest entrance of its forest start room. The castle up staircase goes
@@ -51,8 +65,8 @@ completes the dungeon, shows the counters of cleared dungeons and killed monster
   upward and downward without a last one; the total killed-monster counter is kept across dungeons and across a death.
 - **Skeleton enemies and combat.** The catacombs hold the most dangerous skeletons: one per room from the three
   baked variants — `skeleton_unarmed` (2 HP, 1 damage), `skeleton_sword` (3 HP, 1 damage) and `skeleton_axe` (4 HP,
-  1 damage) — chosen by the seed; the castle holds zero or one, the corridors zero or one and the outdoor zones hold
-  none. A skeleton in the knight's room wakes when the knight comes within six cells: on the enemy turn after each
+  1 damage) — chosen by the seed; the castle-wing rooms and catacomb themed rooms hold one, the throne hall and
+  corridors zero or one and the outdoor zones hold none. A skeleton in the knight's room wakes when the knight comes within six cells: on the enemy turn after each
   knight action it steps one walk-animated cell towards the knight, or attacks with its attack animation when adjacent.
   When a live skeleton is one square away from the knight (and the step between them can be crossed), the knight
   attacks it automatically at the start of his turn; tapping an adjacent skeleton attacks it at once, and tapping a
@@ -69,11 +83,14 @@ completes the dungeon, shows the counters of cleared dungeons and killed monster
   killed in the run). The three taps stay given to the page (the map reads taps). A circular war map sits in the
   bottom-right corner of the page outside the map canvas, so it covers no tile: a 168 px canvas with a thick 4 px
   ink ring showing a local view of the known dungeon plan centred on the knight (he is always the filled mark at the
-  centre) in two colours, ink on paper. The visited base rooms sit next to each other on the 5 x 3 grid with their own
-  width/height proportions (long rooms look long and narrow rooms look narrow, with corridor levels as narrow connector
-  boxes), zoomed to show roughly two rooms across; each door opening has a thick outward arrow, the castle carries an
-  up stair mark, the catacombs carry a down stair mark, there is no floor fill, the living skeletons of the current
-  room are crossed marks, and the drawing is clipped inside the ring. The hint wraps in the
+  centre) in two colours, ink on paper. The visited rooms form one contiguous proportional floorplan: every grid row
+  is a strip whose rooms keep their actual relative widths and whose height follows the rooms, so adjacent rooms share
+  their walls with no gaps and the whole 5 x 5 plan reads as a single building while long rooms still look long and
+  narrow ones narrow; row offsets and slight row-width factors keep every vertical link aligned. Every door is an
+  opening in the wall at the real row or column of the room, with an outward arrow only while the room beyond is still
+  unknown; visited corridor levels are narrow connector boxes bridging the shared wall between their two rooms. The
+  castle carries a clear up staircase mark and the catacombs a down staircase mark, there is no floor fill, the living
+  skeletons of the current room are crossed marks, and the drawing is clipped inside the ring. The hint wraps in the
   lower-left area beside the minimap, so the map keeps its full width and most of its height. The step count is
   kept in the saved game and in the probe.
 - **New game with confirmation.** An 84 x 84 px frameless button sits in the lower-left corner above the hint and
@@ -87,40 +104,59 @@ completes the dungeon, shows the counters of cleared dungeons and killed monster
 Every dungeon plan is generated from a seed with a small deterministic linear congruential generator (`next_seed` /
 `rnd` in `dungeon_o_clock.lua`). The previous dungeon seed is the modular inverse step (`prev_seed`), so going up and
 returning down restores exactly the same dungeon. Every plan uses the same five design stages for a room: choose the
-room type (room, corridor, catacomb or forest), choose its size, place the floor, place the walls and portals, and place
-the decoration. The plan is fixed around the forest walk between castle and catacombs; the seed chooses room sizes and
-shapes, which six catacomb links become corridors, the ten catacomb themes' placement and the room seeds; only the
-current room or corridor is built.
+room type (room, corridor, catacomb or forest), choose its size, place the floor, place the walls and portals, cut the
+irregular footprint, and place the decoration. The plan is fixed around the forest walk between castle and catacombs;
+the seed chooses room sizes and footprints, which six of the fourteen catacomb links become corridors, the ten
+catacomb themes' placement and the room seeds; only the current room or corridor is built.
 
-1. **A 5 x 3 room plan with forest zones, castle, catacombs and corridor levels.** The plan is fixed around the three
-   starting elements: `castle` (14..16 by 12..14) at the bottom-left, `forest` (13..15 by 11..13) beside it as the
-   start room, `garden` and `forest_deep` continuing the forest walk to the right, ten catacomb slots for one each of
-   `corridor`, `dining`, `kitchen`, `bedroom`, `barracks`, `prison`, `chapel`, `library`, `armory` and `forge` filling
-   the rest of the grid, and `catacombs` (10..12 by 9..11) at the top-right as the exit with the down staircase. The
-   plan is a single route: castle, forest gate, garden, deep forest, the catacombs entry, the ten themed rooms in row
-   two and row one and the deepest catacombs; the forest's left side connects to the castle through its walled gate and
-   its right side to the catacombs through the garden, deep forest and a stone arch. Six of the catacomb links become
-   an extra corridor level (6..9 by 3..4 horizontal or 3..4 by 6..9 vertical) with a door at each end. Every room is
-   reachable from the start (room 12) and the exit (room 5) has a route from it. Each room has its own deterministic
-   room seed derived from the dungeon seed and its id.
+1. **A 5 x 5 room plan with forest zones, castle wing, interior gardens, catacombs and corridor levels.** The plan is
+   fixed around the starting elements: `castle` (14..16 by 12..14) at the bottom-left of row three, `forest` (13..15
+   by 11..13) beside it as the start room, `garden` and `forest_deep` continuing the forest walk to the right, ten
+   catacomb slots for one each of `corridor`, `dining`, `kitchen`, `bedroom`, `barracks`, `prison`, `chapel`,
+   `library`, `armory` and `forge` filling rows one and two and the rightmost cell of row three, and `catacombs`
+   (10..12 by 9..11) at the top-right as the exit with the down staircase. Row four is the five-room castle wing:
+   `castle_feast` (11..13 by 8..10), `castle_guard` (8..10 by 6..8), `castle_chapel` (9..11 by 8..10),
+   `castle_chamber` (9..11 by 8..10) and `castle_treasury` (8..10 by 6..8), linked vertically from the throne hall and
+   in a chain to the right. Row five is a chain of five interior gardens alternating `castle_garden` (11..14 by
+   10..12) and `abbey_garden` (10..13 by 9..11), each one linked up to its row-four room. Both catacomb rows form a
+   full 2 x 5 loop grid and join the rightmost third-row room; extra direct passages connect the castle crypt to the
+   catacomb room above it, a forest postern to the Guardroom, the garden arch to the Royal Chapel and the rightmost
+   catacombs room to the Treasury. Fourteen catacomb links are available and six of them become an extra corridor
+   level (6..9 by 3..4 horizontal or 3..4 by 6..9 vertical) with a door at each end. The resulting 31-level plan carries
+   84 doorway entries, and twenty of the twenty-five base rooms have three or four doors instead of two. The main route
+   runs forest start, garden, deep forest, the catacombs entry, the ten themed rooms through both looped rows and the
+   deepest catacombs; the forest's left side opens the throne hall through its walled gate, the throne hall opens the
+   castle wing, and the wing opens down into the interior gardens. Every room is reachable from the start (room 12) and
+   the exit (room 5) has a route from it. Each room has its own deterministic room seed derived from the dungeon seed
+   and its id.
 2. **Doors become room portals.** Every link has a door on an interior row or column that fits both connected rooms,
    including the narrow corridor ends. Every door has an extra threshold tile on the far side of its wall: the top room
    gets a threshold row below its bottom wall, the bottom room gets a threshold row above its top wall, the left room
    gets a threshold column past its right wall and the right room gets a threshold column before its left wall. The
-   portal cell is that extra threshold tile and its protected foot is the boundary cell inside the room; the door
-   frame (`wall_arch_open_edge_*` or `wall_door_open_edge_*`) is on the cell that owns the wall.
-3. **A room map is one room.** The interior room is the generated width by height floor; the map adds one extra
+   portal cell is that extra threshold tile and its protected foot is the boundary cell inside the room; tapping
+   either cell activates the portal, so the transition area is two cells deep while the drawn door keeps its one
+   protruding tile. The door frame (`wall_arch_open_edge_*` or `wall_door_open_edge_*`) is on the cell that owns the wall.
+3. **A room map is one room.** The interior room lies inside the generated width by height bounding box, but its
+   footprint can be irregular: after portals and paths are placed, the layout cuts up to 30 % of the cells with
+   chamfered corners (one large corner and up to two smaller ones), a recess from the bottom or right edge in larger
+   rooms, and small notches along the side of corridors, always keeping every protected cell and a one-cell halo
+   around doors, stairs, paths and entrance. Walls are then rebuilt on every exposed edge: NE/NW variants and inner
+   `wall_corner_edges_ne_nw` corners on the back edges, and SE/SW front variants on every edge that is not the last
+   row or column of the map grid, including the room's own bottom or right border when a door threshold extends the
+   map, while preserving door and arch frames. The map adds one extra
    threshold row for a top or bottom door and one extra threshold column for a left or right door, holding only those
-   portal cells. A door is entered only from its protected foot cell; a path never crosses a portal cell in the middle.
+   portal cells. A door is entered only from its protected foot cell; a path never crosses a portal cell in the
+   middle.
    The entrance cell, every portal cell and every portal foot are protected from props and skeletons. Each theme has its
-   own floor tile, floor-prop palette, wall-prop palettes for the NE and NW walls, rugs, featured piece (long table,
-   bed-side table, workbench, altar, torture rack area...) and surface props. The forest start room uses the outdoor
+   own floor tile, floor-prop palette, wall-prop palettes for the NE and NW walls, rugs, featured piece and surface
+   props; `rooms.lua` arranges them as described in item 7. The forest start room uses the outdoor
    atlas: mixed grass, leaf litter, roots, dirt and wildflower ground with dense trees, stumps, bushes, boulders, rubble
    and fallen logs in place of furniture, and it has open boundaries with wooden fence gates on the doors. A dirt path
-   crosses the trees from the top entrance to a walled castle gatehouse in the bottom-left of the room and branches to
-   the garden fence: the gatehouse uses cobblestone ground, `wall_straight_edge_ne/nw` walls, a
-   `wall_corner_edges_ne_nw` corner, torches, banners and a `wall_arch_open_edge_ne` gate; that gate is the portal to
-   the castle level and the gatehouse walls are solid collision (the player cannot walk through them). The garden and
+   crosses the trees from the top entrance to a walled castle gatehouse in the bottom-left of the room, one row above
+   its bottom border, and branches to the garden fence: the gatehouse uses cobblestone ground,
+   `wall_straight_edge_ne/nw/se/sw` walls, a `wall_corner_edges_ne_nw` corner, torches, banners and a
+   `wall_arch_open_edge_ne` gate; that gate is the portal to the castle level and the full four-sided gatehouse
+   perimeter is solid collision (the player cannot walk through them). The garden and
    the deep forest continue the dirt path between their fence gates and the stone arch into the catacombs; the deep
    forest also carries broken ground, fallen logs, dead trees, skulls and bones near the arch. The garden uses ploughed
    fields, crops, hay bales and a well; the deep forest uses leaf litter, roots and dead trees. The castle uses slabs,
@@ -132,58 +168,129 @@ current room or corridor is built.
    medallion/fleur-de-lis/heraldic/geometric/vine/checker hall and runner rugs, round rugs, and a full royal table
    service; its up staircase stands in a clear interior cell with the walkable foot one cell further inside. The
    catacombs are a ruined zone with mixed old and castle decoration: cracked and reinforced walls, mixed floors,
-   chairs, tables, rugs, columns and banners among skulls, bones, coffins, sarcophagi, cages and rubble; their down
-   staircase stands in a clear interior cell with its foot one cell inside. The corridor uses mixed slab and cracked
-   floors with braziers, lamps, statues and wall torches;
-   the dining room a long table and checker floor; the kitchen brick floor, workbench and stores; the bedroom beds and
-   chests; the barracks bunks, weapon racks and a map table; the prison straw, cages, pillories and blocked cells; the
-   deepest catacombs use cracked and rough floors with coffins, sarcophagi, cages and bones. The new castle decorations
-   are shared where they belong, from the dining room's high-back chairs and sideboard to the chapel's statues and
-   round rugs, the library's carved bookcases and the corridor's statues, lamps and vessels.
+   coffins, sarcophagi, cages and rubble; their down staircase stands in a clear interior cell with its foot one cell
+   inside. The two walled interior-garden themes reuse the castle masonry and walls: `castle_garden` lays a stone
+   ambulatory and cobble cross paths around a lawn and flower parterre with a central open well, diagonal columns,
+   king/queen/lion statues, clipped bushes, benches, urns and oak trees; `abbey_garden` lays a stone cloister
+   ambulatory and cobble cross around ploughed/crop herb beds with a central roofed well, four corner columns, fruit
+   trees, saint statues, benches, herb bushes, a handcart, trough, pot, basket and sack. Every interior theme has its
+   own coherent layout, described under item 7.
 4. **Prison cells.** Inside the prison room two or three interior cells become blocked cells with a barred door edge
    and wall, a cage, iron maiden or pillory and a grate or cracked floor; each cell is kept only if the route between
    every portal foot and the entrance still exists.
-5. **Walls and corners on the room backs.** A cell in the top row gets an NE wall; a cell in the left column gets an
+5. **Walls and corners on the room edges.** A cell in the top row gets an NE wall; a cell in the left column gets an
    NW wall; the top-left corner gets `wall_corner_edges_ne_nw`. Door frames and the entrance or stair arches replace the
-   wall variant on the matching edge. The castle's NE and NW walls draw one of the nine carved `castle_wall_*` styles
-   (royal ashlar, carved arches, royal relief, wainscot, gothic tracery, fresco, pilasters, niche and stained glass);
-   wall props mount on any of those castle wall variants. The forest start room is open, has no rugs, and its door
-   edges carry the outdoor wooden fence gate instead of a wall frame; garden and deep forest keep fence gates between
-   the exterior zones, while the deep forest opens into the catacombs through a stone arch.
+   wall variant on the matching edge. Every exposed SE or SW edge gets its front wall unless it is the last row or
+   column of the map grid: an outer room border with no door beyond is the map end and stays unwalled in front, while
+   a border row or column extended by a door threshold gets its front walls except at the doorway cell itself. The
+   castle's four wall edges draw one of the nine
+   carved `castle_wall_*` styles (royal ashlar, carved arches, royal relief, wainscot, gothic tracery, fresco,
+   pilasters, niche and stained glass); wall props mount on the NE and NW castle variants. The forest start room is
+   open, has no rugs, and its door edges carry the outdoor wooden fence gate instead of a wall frame; garden and deep
+   forest keep fence gates between the exterior zones, while the deep forest opens into the catacombs through a stone
+   arch.
    The gatehouse adds its own walls and gate inside the forest at the bottom-left, lit with torches, lanterns and
    banners; the forest walk opens into the catacombs through a stone arch. Ruined rooms use a cracked/reinforced wall
    mix, while the castle and catacombs carry dense wall decoration (paintings, tapestries, curtains, banners, torches,
    sconces, mirrors, shields, halberds, skulls, chains and cages).
 6. **Entrance, castle and stairs are never missing.** The forest start room gets its entrance cell on the top row;
-   it is only the marker where the knight starts. Its castle gatehouse is a 5..7 by 5..6 area in the bottom-left with
-   a blocked wall perimeter and only the protected arch gate open, and a breadth-first path from the entrance to the
+   it is only the marker where the knight starts. Its castle gatehouse is a 5..7 by 5..6 area in the bottom-left, one
+   row above the bottom border, with a blocked four-sided wall perimeter (NE/NW back walls and SE/SW front walls) and
+   only the protected arch gate open, and a breadth-first path from the entrance to the
    gate and to the garden fence is painted with `path_dirt_edges_*` tiles and protected from props; garden and deep
    forest paint their own paths between the exterior doors. The castle's up staircase (`stairs_up_ne_rise_48`) and the
    deepest catacombs' recessed down staircase (`stairs_down_ne_recessed`) are placed in interior room cells with the
    walkable foot one cell inside, so the knight reaches the staircase and the `Loading` transition without stepping
    through a wall. A dungeon always has its entrance, its castle staircase and its exit; the exit room is always
    reachable from the start room.
-7. **Props without blocking the way.** Each room gets its featured piece first; the castle also places one chair, one
-   storage piece, one statue and one light from its sets, then the room's random palette props capped by its floor
-   area (`width * height / 7`, so small rooms are never crammed and large rooms stay detailed). Extra columns are one
-   or two in ordinary rooms and four to six in the castle, only in rooms larger than 3 x 3 and at least 28 cells;
-   wall props are two to four in ordinary rooms and five to eight in the castle and the deepest catacombs. Every
-   blocking prop is added only if a breadth-first search from the entrance or first portal foot still reaches every
-   portal foot. A final check after all the furniture repeats that walk; if it ever fails, the blocking props are
-   removed and a prison cell's barred wall and floor are restored so every portal stays reachable. A rug is drawn under
-   one of the room cells (always in the castle). Wall props are mounted on straight, cracked, reinforced or carved
-   castle walls (never on protected cells, corners or openings). Surface props sit on the featured table, altar or
-   workbench; all fifty new castle table items are spread across the ten room features so every one can appear.
-8. **Skeletons, hearts and saved rooms.** Catacomb rooms get one skeleton, the castle and corridors zero or one,
-   and the outdoor zones none. When a room level is created for the first time, its enemies are placed on free
-   room cells away from entrance, stairs, portal cells and feet; each candidate is kept only if the walk to every
-   portal foot still exists. One heart lies in each outdoor area, three in the castle and the deepest catacombs, one or
-   two in the themed rooms and zero or one in a corridor; hearts do not block movement and are collected only when the
+7. **Coherent themed layouts without blocking the way.** Decoration lives in `rooms.lua`, called once per room with
+   the build state. Every theme has a fixed architectural grammar instead of random props: pieces stand against the
+   NE and NW walls or in planned rows, door approaches keep a three-cell clear landing, and every solid placement is
+   still accepted only if the breadth-first search reaches every walkable cell for the knight and, in an enclosed
+   room, every unprotected cell for the skeleton graph.
+   - **Castle (throne hall):** the Gothic throne sits centred on the top wall, a heraldic runner traces the central
+     aisle, paired round/fluted columns and floor braziers or candelabra run in two rows flanking it, statues stand
+     near the throne and at the front, and fireplaces, tapestries, banners, paintings, shields and torches dress the
+     walls.
+   - **Corridors:** a striped runner follows the door lane, columns alternate round and fluted along both edges every
+     two cells, braziers and wall lights mark the route, banners and skull trophies hang on the walls, and only
+     passable skulls, bones and rubble lie between columns.
+   - **Dining hall:** rows of long wooden tables stand centred across the hall with high-back castle chairs on both
+     sides, roast, bread, cheese, fruit and candelabra on the tabletops, sideboards and shelves against the walls,
+     fireplaces and tapestries behind, and store barrels and crates in the corners.
+   - **Kitchen:** a workbench with kitchenware leads against the top wall, stocked and empty shelves and cupboards
+     line the top and left walls, barrels, crates, boxes, a trough, grindstone, handcart, spinning wheel and pots hold
+     the bottom and right walls, and sacks, baskets, mortar and straw rugs sit near the work area.
+   - **Bedroom:** four-poster beds stand against the top and left walls with bedside tables, wardrobes, armoires,
+     chests of drawers and linen cupboards along the walls, curtains above the beds and a round castle rug in the
+     middle.
+   - **Barracks:** bunks line the top and left walls, a map table with stools, maps, dice, coins and tankards anchors
+     the room, weapon racks, armour stands, dummies, targets, crates, barrels and chests fill the walls, with banners,
+     shields and crossed halberds above.
+   - **Armoury:** racks, armour stands, training dummies and display cabinets line the walls, a large worktable holds
+     coins, dice, ingots and a jewel box, chests, crates, boxes and barrels sit in the corners, and loose ingots and
+     coins lie near the table.
+   - **Forge:** the stone forge stands on the top wall with bellows, trough, anvil and pot beside it, the workbench
+     carries ingots, scales, mortar and candles, and storage barrels, crates, handcart, grindstone and boxes line the
+     other walls over a straw rug and iron torches.
+   - **Prison:** two or three barred cells are cut consecutively into the left wall and then the top wall, each with a
+     cage, iron maiden or pillory, barred door edge, grate or cracked floor, and kept only if connectivity holds; a
+     guard table with keys, scrolls and a skull, a torture rack, cages, an iron maiden and a pillory furnish the rest,
+     with manacles, chains, hanging cages and skull trophies on the walls.
+   - **Chapel:** the candle altar stands centred on the top wall with book, goblet, urn and candelabra, a checker
+     runner walks the aisle, columns flank the nave in wider rooms, parallel rows of kneelers face the aisle, and a
+     lectern, brazier and saint statues stand near the altar under tapestries, paintings and curtains.
+   - **Library:** carved and filled bookcases line the top and left walls, carved bookcases line the bottom and right,
+     long and small reading tables with chairs hold illuminated books, inkwells, hourglasses, open books and scrolls,
+     loose books and scrolls lie nearby, and a medallion hall rug sits under the reading area; this is the one room
+     where furniture is allowed in the middle.
+   - **Castle wing:** the Great Hall places two banks of long heraldic banquet tables around a fleur-de-lis runner
+     with high-back chairs, roast, bread, cheese, fruit, goblets and candelabra, sideboards, fireplaces and banners;
+     the Guardroom lines castle weapon racks, armour stands, training dummies, targets, crates, barrels and chests
+     around a map table with stools under heraldic banners, shields, crossed halberds and torches; the Royal Chapel
+     uses mosaic floor, stained-glass/fresco castle walls, a columned nave, rows of kneelers, candle altar, lectern,
+     braziers and saint statues; the Royal Chamber has twin four-poster beds with curtains, royal round and vine
+     rugs, a central fireplace, gothic wardrobes, armoires, linen cupboards, bedside tables with perfume, flowers,
+     letters and books, mirrors and portraits; the Treasury has an inlay floor, a guarded table with crowns, jewel
+     boxes, coins, ingots and silver, open and closed chests and display cabinets along the walls, lion statues,
+     braziers, heraldic shields and a geometric hall rug.
+   - **Castle parterre gardens:** the floor is repainted as a stone ambulatory following the irregular edge, cobble
+     cross paths and a 3 x 3 central landing around an open well; the quadrants alternate lawn and wildflower
+     parterre blocks with flower borders along the paths. Round and fluted columns mark the bed corners, with
+     king/queen/lion statues, clipped bushes, benches, floor urns and oak trees; paintings, tapestries, banners,
+     sconces and lanterns dress the castle walls.
+   - **Abbey cloister gardens:** a stone ambulatory and cobble cross paths frame 2 x 2 crop and ploughed herb beds
+     around a central 3 x 3 landing with a roofed well. Four cloister corner columns, saint statues, fruit trees,
+     herb bushes, benches, a handcart, trough, pot, basket and sack furnish the garth; cross tapestries, sconces and
+     lanterns hang on the castle walls.
+   - **Deepest catacombs:** two rows of columns flank the aisle with braziers between them, sarcophagi and coffins
+     line the top and left walls, cages, iron maidens, pillories and torture racks occupy the corners, and passable
+     skulls, bones and rubble cover the floor below skull trophies, chains, hanging cages and unlit iron/wood torches.
+   - **Outdoor zones (forest, deep forest, garden):** the outer ring holds a dense but connected belt of trees, pines,
+     dead trees, stumps and bushes (garden instead uses hay bales and bushes), the inner ring scatters lighter bushes,
+     boulders, logs, rubble and bones, and the feature (forest signpost, dead tree or garden well) stands near the
+     centre; the entrance path, gatehouse courtyard and garden/deep-forest paths stay clear.
+   The furniture helpers work on the real footprint, not on the bounding rectangle: beds, shelves, cupboards, beds
+   and racks follow every exposed NE/NW edge, front-edge storage follows bottom/right cuts, and wall props mount on
+   every valid wall segment. Each carved footprint is checked with the same breadth-first connectivity test and is
+   reverted as a rectangle if any floor cell, portal foot or enemy route would be cut off.
+   Small flat floor items — skulls, bones, plates, coins, scrolls, loose rubble and the other tabletop props the source
+   atlas marks `blocks_movement = false` — are walkable clutter: the knight and the skeletons walk over them.
+   Furniture, trees, columns, coffins, sarcophagi, statues, wardrobes, chests and every other solid prop block the
+   cell; a solid prop is added only if the breadth-first search still reaches every walkable cell for the knight and,
+   in a room with skeletons, every unprotected cell for them. Wall props mount only on straight, cracked, reinforced
+   or carved castle walls, never on protected cells, corners or openings. Surface props sit on tables, altars and
+   workbenches, and prisons keep their barred walls and floor if a cell is rolled back.
+8. **Skeletons, hearts and saved rooms.** Catacomb themed rooms, the castle-wing rooms and the interior gardens get
+   one skeleton, the throne hall and corridors zero or one, and the outdoor zones none. When a room level is created for the first time, its enemies are placed on free
+   room cells away from entrance, stairs, portal cells, feet and floor props; each candidate is kept only if the
+   whole room stays reachable for the knight and the skeleton movement graph. One heart lies in each outdoor area,
+   three in the throne hall and the deepest catacombs, one or
+   two in the other rooms and zero or one in a corridor; hearts do not block movement and are collected only when the
    knight is not at full health. The room state (theme, size, room seed, the variant, cell, HP and alive flag of every
    skeleton and the remaining heart cells) is written to `levels.txt`; when the knight returns through a door, the room
    is rebuilt from the same descriptor and the saved skeletons and hearts are restored exactly. A saved enemy is only
-   restored on a valid free cell and only if the path to every portal foot remains open; the final connectivity check
-   covers the room with its enemies in place.
+   restored on a valid free cell and only if the final connectivity check still holds with it in place.
 9. **The game and the levels are stored separately.** `game.txt` holds the current dungeon seed, signed depth, current
    room id, size, steps, player cell, HP, cleared dungeons, cleared-dungeon seeds and killed monsters. `levels.txt`
    holds one record per room or corridor level ever created, keyed by dungeon seed and room id. The map and the view camera are
@@ -191,9 +298,16 @@ current room or corridor is built.
    final BFS check to every portal foot, and its `dungeon start=... exit=... reachable=1` line reports that the exit
    room is another room reachable from the start.
 
+10. **Final start-to-exit route verification.** After the footprint and all decoration are built, a last BFS checks
+    the route from the entrance (or the first portal foot) to the entrance and every door and stair foot. If a solid
+    prop leaves a target unreachable, a second BFS ignores solid floor props, follows the chain to the target and
+    removes only the props that block it (restoring a prison cell's barred wall and floor when needed); if any
+    unreachability remains, the remaining solid props are cleared and `path_exists()` is checked again. The same
+    pass keeps the enemy graph connected, so the level is completable and every portal remains reachable.
+
 ## The drawing and the tileset
 
-The app reads its transparent sprites from one 2-bit RLE pack, `res/tiles/tiles.tpk` (393 895 bytes instead of 691
+The app reads its transparent sprites from one 2-bit RLE pack, `res/tiles/tiles.tpk` (399 907 bytes instead of 697
 PNG files, which did not fit the flash because each file costs a filesystem block), cut by
 `tools/make_dungeon_o_clock_tiles.py` from `res/source/dungeon_base_eink_v3.png/.json`,
 `res/source/dungeon_props_eink_v3.png/.json`, `res/source/outdoor_eink_v3_detailed.png/.json`,
@@ -201,15 +315,16 @@ PNG files, which did not fit the flash because each file costs a filesystem bloc
 `res/source/skeleton_eink_v3.png/.json`. All sprites are two-colour (black ink on white paper, transparent
 elsewhere) and each frame is an `RLE2` image: two bits per pixel (0 transparent, 1 ink, 2 paper) with row runs, a
 transparent-row token and a repeated-row token. The pack is `TPK2`: a small FNV-1a hash table and a fixed directory
-of names, offsets and sizes. A path `/res/tiles/tiles.tpk#name` selects a sprite; the kernel decodes that `RLE2`
-frame and keeps decoded `/apps/` pictures in a bounded LRU (`canvas_image`, 32 entries, 384 KB), so within one app
-run each sprite is read and decoded once and later draws use the cached rows.
+of names, offsets and sizes. A path `/res/tiles/tiles.tpk#name` selects a sprite; the kernel caches decoded
+`/apps/` pictures in a bounded LRU (`canvas_image`, 64 entries, 1 MB), keeping `RLE2` frames at two bits a pixel,
+and reads the 400 KB pack once into memory when there is room. Within one app run each sprite is read and decoded
+once, and later draws use the cached rows without touching flash.
 
 - **All 279 castle decor frames** are extracted. Each frame uses its `frame` and `cell_pivot_px`; it is scaled 2x like
   the v3 tiles when it fits the 128 x 160 box. The four-poster beds and the long hall/runner and round rugs, which
   would exceed the box at 2x, are kept native at 1x so nothing is clipped. The carved wall replacements and wall props
   use 2x and match the old wall geometry exactly; the four edge orientations are extracted, with the NE and NW edges
-  selected for the back walls and the SE/SW edges kept for future front-face use.
+  used for the back walls and the SE and SW edges for the front walls around interior cuts.
 
 - **Normal box and anchor.** Every v3 frame is cropped by its `frame` rectangle and placed using `cell_pivot_px` at
   the normal display scale 2 into a 128 x 160 transparent PNG whose cell anchor is `(64, 128)`. The frame geometry is
@@ -223,15 +338,19 @@ run each sprite is read and decoded once and later draws use the cached rows.
   128 x 160 tile box; the tile sprites keep that 128 x 160 box and anchor `(64, 128)`.
 - **Only the current section is drawn.** Floors of the current room and its doorway threshold cells are drawn first,
   then a depth-ordered pass (`row + col`) draws rugs, the NE and NW walls, the wall prop, the floor prop and surface
-  props over it. Characters are not baked into the cached base: the knight and the skeletons are merged with the
-  static layers in a single isometric order `(world y, world x, layer)`. The layer puts a wall behind the prop of
-  its own cell and a character in front of the walls and props of its own cell, and every static item that comes
-  after the rearmost character is redrawn over the characters so a wall, column or table in front of a character
-  occludes it while one behind does not. Dead skeletons stay in the same order as corpses. Cells outside the current
-  section are never handed to `cv:image`, and a doorway threshold only draws its door frame. Sprite boxes are culled
-  against the map window.
+  props over it, followed by the SE and SW front walls that close interior cuts. Characters are not baked into the
+  cached base: the knight and the skeletons are merged with the static layers in a single isometric order `(world y,
+  world x, layer)`. The layer puts a back wall behind the prop of its own cell and a character in front of them, and
+  every static item that comes after the rearmost character is redrawn over the characters so a wall, column or table
+  in front of a character occludes it while one behind does not; front walls have a rank above the characters so they
+  also occlude a character standing behind an interior cut. Portal cells are the exception: the door frame or staircase stays in the
+  base and is never redrawn in the front pass, so a doorway never hides a character standing on its foot or crossing
+  it, including arrival from a bottom or right door. Dead skeletons stay in the same order as corpses. Cells outside
+  the current section are never handed to `cv:image`, and a doorway threshold only draws its door frame. Sprite
+  boxes are culled against the map window.
 - **Cached tile layer of the view.** Each room tram view is drawn from the tile sprites once, captured into a
-  session block named `t<room>_<camera x>_<camera y>` with a 16-byte header and one bit per pixel (the base only uses
+  session block named `t<room>_<camera x hex>_<camera y hex>` (cameras offset by 4096 to fit the 15-character
+  session key limit) with a 16-byte header and one bit per pixel (the base only uses
   ink 0 and paper 15; about 40 KB on a 524 x 600 map window), at most six views. A later visit of the same room, a
   tram change back or a new open of the app reuses that block with one `canvas:blit` of the dirty rectangle and
   decodes no tile at all. The session block key is registered in the small `cache` session with a signature of the
@@ -260,11 +379,11 @@ The tool also writes the 448 x 448 launcher icon master (`res/icon-source.png`);
 ## The state session and the game data
 
 The page has the status, counter and hint labels, the hearts canvas, the map canvas, the minimap canvas and the
-New game button, so `sys.session('state', 1024)` keeps just the layout version `v8`. The current game lives in `/data/dungeon_o_clock/game.txt` (format
-`dungeon_o_clock 11`):
+New game button, so `sys.session('state', 1024)` keeps just the layout version `v11`. The current game lives in `/data/dungeon_o_clock/game.txt` (format
+`dungeon_o_clock 14`):
 
 ```
-dungeon_o_clock 11
+dungeon_o_clock 14
 depth=1
 steps=0
 seed=7
@@ -283,11 +402,11 @@ its saved level record, checks the saved size and player cell, and falls back to
 `hp` is restored from the save. `cleared_seeds` lists the seeds of dungeons already cleared so going up and down the
 same staircase does not count the same dungeon twice.
 
-The created room and corridor levels live in `/data/dungeon_o_clock/levels.txt` (format `dungeon_o_clock_levels 7`);
+The created room and corridor levels live in `/data/dungeon_o_clock/levels.txt` (format `dungeon_o_clock_levels 10`);
 each line is one room level:
 
 ```
-dungeon_o_clock_levels 7
+dungeon_o_clock_levels 10
 7|12|forest|13|11|1025555898||5,7
 7|2|corridor|6|6|123456789|skeleton_unarmed,2,3,2,1;skeleton_sword,4,4,3,0|3,5
 ```
@@ -306,16 +425,19 @@ dungeon or a resize empties it.
 
 ## The probe
 
-`run dungeon_o_clock "probe seed=7"` prints the view geometry, the current single-room level, the grid (`.`
-walkable floor, `o` blocked floor, `E` entrance, `D` door portal, `U` up staircase, `X` down staircase, `_` no cell),
-every portal with its foot and destination, the cache counters, combat and the state with the camera, HP, counters and
-current room:
+`run dungeon_o_clock "probe seed=7"` prints the view geometry, the current single-room level, the plan's door and
+interior-garden counts (`network doors=... rich=... gardens=...`), the number of cells cut from the rectangular
+footprint, the grid (`.` walkable floor, `o` blocked floor, `E` entrance, `D` door portal, `U` up staircase, `X` down
+staircase, `_` no cell), every portal with its foot and destination, the cache counters, combat and the state with the
+camera, HP, counters and current room:
 
 ```
 [dungeon_o_clock] view x=8 y=168 w=524 h=600 cam=... step=64,32 anchor=64,128
-[dungeon_o_clock] plan rooms=21 corridors=6 start_size=14x12 exit_size=11x10
+[dungeon_o_clock] plan rooms=31 corridors=6 start_size=15x12 exit_size=10x11
+[dungeon_o_clock] network doors=84 rich=20 gardens=5
 [dungeon_o_clock] forest path=... castle=...
 [dungeon_o_clock] level depth=1 seed=7 room=12 theme=forest cols=15 rows=12 floor=... visible=... connected=1
+[dungeon_o_clock] shape carved=...
 [dungeon_o_clock] grid ...
 [dungeon_o_clock] portal door 1,3 foot=2,3 to=13
 [dungeon_o_clock] portal door 4,5 foot=4,4 to=11
@@ -330,17 +452,20 @@ again when a walk finishes and after changing room or dungeon.
 ## Files
 
 - `dungeon_o_clock.lua`: the generator, section camera, section-only drawing, finger handling and persistence.
+- `rooms.lua`: the per-theme coherent room layouts and the shared placement, wall-dressing, rug and prison-cell helpers,
+  loaded with `require('rooms')` so the entry file stays under the source ceiling.
 - `roles.lua`: the theme palettes, prop lists and wall-name selector, loaded with `require('roles')` so the entry file
   stays under the source ceiling; its name-group lists carry all 279 castle decor frames (36 carved wall edges, 82 wall
   props, 84 floor props, 27 rugs and 50 table items).
-- `minimap.lua`: the two-colour circular minimap, loaded with `require('minimap')`; draws the visited rooms with their
-  actual width/height proportions, door arrows and stair marks, clipped inside the ring.
+- `minimap.lua`: the two-colour circular minimap, loaded with `require('minimap')`; builds the contiguous proportional
+  floorplan from the 5 x 5 room grid and draws the visited rooms, corridor connectors, door openings, stair marks and
+  current-room enemies, clipped inside the ring.
 - `manifest.json`: the page and the two boards with a glass and touch (`m5stack-paper`, `lilygo-t5s3-epaper-pro`).
-- `res/tiles/tiles.tpk`: the single `TPK2` pack with all 691 sprites as `RLE2` frames: the v3 base, props, outdoor
-  and castle decor atlases including the cobblestone, farmland crops and ploughed fields, leaf litter and roots, hay
-  bales, well, 16 `path_dirt_edges_*` path masks, the 279 castle decor sprites, the recessed down staircase
-  (128 x 160), two hearts (36 x 36, full and empty), 44 knight sprites (240 x 180) from `knight_eink_v3` and 132
-  skeleton sprites (240 x 180) from `skeleton_eink_v3`.
+- `res/tiles/tiles.tpk`: the single `TPK2` pack with all 697 sprites as `RLE2` frames: the v3 base (including the
+  NE/NW/SE/SW wall variants), props, outdoor and castle decor atlases including the cobblestone, farmland crops and
+  ploughed fields, leaf litter and roots, hay bales, well, 16 `path_dirt_edges_*` path masks, the 279 castle decor
+  sprites, the recessed down staircase (128 x 160), two hearts (36 x 36, full and empty), 44 knight sprites
+  (240 x 180) from `knight_eink_v3` and 132 skeleton sprites (240 x 180) from `skeleton_eink_v3`.
 - `res/source/`: `dungeon_base_eink_v3.png/.json`, `dungeon_props_eink_v3.png/.json`,
   `outdoor_eink_v3_detailed.png/.json`, `castle_decor_eink_v3.png/.json`, `knight_eink_v3.png/.json`,
   `skeleton_eink_v3.png/.json` and `disfunctional/` with the older atlases (including the previous
@@ -353,5 +478,5 @@ again when a walk finishes and after changing room or dungeon.
   frames, with the 1x fallback for the frames too large for the 128 x 160 box), draws the full and empty hearts and
   the recessed down staircase, packs all sprites into `res/tiles/tiles.tpk` as `RLE2` frames and writes the icon
   master.
-- `/data/dungeon_o_clock/game.txt` (format 11), `/data/dungeon_o_clock/levels.txt` (format 7), the `cache` session
-  (version 12) and the `t...` view blocks: run data, not in the repository.
+- `/data/dungeon_o_clock/game.txt` (format 14), `/data/dungeon_o_clock/levels.txt` (format 10), the `cache` session
+  (version 17) and the `t...` view blocks: run data, not in the repository.

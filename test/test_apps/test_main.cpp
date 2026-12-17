@@ -2498,6 +2498,28 @@ static bool dungeon_read_state(const char* out, DungeonState* st) {
                 &st->hp, &st->cleared, &st->kills, &st->room) == 11;
 }
 
+static bool dungeon_read_level(const char* out, int* room, int* cols_out, int* rows_out,
+                               char* theme, size_t cap, int* connected) {
+  const char* line = strstr(out, "[dungeon_o_clock] level ");
+  if (line == nullptr) return false;
+  int depth = 0, seed = 0, rid = 0, cols = 0, rows = 0, floor = 0, visible = 0, conn = 0;
+  char th[32] = {0};
+  if (sscanf(line,
+             "[dungeon_o_clock] level depth=%d seed=%d room=%d theme=%31s cols=%d rows=%d floor=%d visible=%d connected=%d",
+             &depth, &seed, &rid, th, &cols, &rows, &floor, &visible, &conn) != 9) {
+    return false;
+  }
+  if (room != nullptr) *room = rid;
+  if (cols_out != nullptr) *cols_out = cols;
+  if (rows_out != nullptr) *rows_out = rows;
+  if (connected != nullptr) *connected = conn;
+  if (theme != nullptr && cap > 0) {
+    strncpy(theme, th, cap - 1);
+    theme[cap - 1] = '\0';
+  }
+  return true;
+}
+
 static void dungeon_tap_cell(emu::Gt911Panel* panel, const kernel::ui::Canvas& view, const DungeonView& dv,
                              int r, int c, int wait) {
   const int x = dv.x + (c - r) * dv.stepx - dv.camx;
@@ -2530,6 +2552,8 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
                                     "/apps/dungeon_o_clock/roles.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/minimap.lua",
                                     "/apps/dungeon_o_clock/minimap.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/rooms.lua",
+                                    "/apps/dungeon_o_clock/rooms.lua"));
   TEST_ASSERT_TRUE(copy_a_host_folder(storage, "apps/dungeon_o_clock/res/tiles",
                                       "/apps/dungeon_o_clock/res/tiles"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
@@ -2588,6 +2612,16 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(12, prooms, "the dungeon must add corridor levels to the rooms");
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, pcorridors, "the plan must contain corridors");
   TEST_ASSERT_TRUE_MESSAGE(psw >= 13 && psh >= 11, "the forest start must be larger than the other rooms");
+  const char* network_line = strstr(g_out, "[dungeon_o_clock] network ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(network_line, g_out);
+  int ndoors = 0, nrich = 0, ngardens = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(
+      3, sscanf(network_line, "[dungeon_o_clock] network doors=%d rich=%d gardens=%d",
+                &ndoors, &nrich, &ngardens),
+      network_line);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(60, ndoors, "the plan must add many more doorways");
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(12, nrich, "most rooms must have more than two doors");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(5, ngardens, "the plan must generate the castle and abbey interior gardens");
   const char* forest_line = strstr(g_out, "[dungeon_o_clock] forest ");
   TEST_ASSERT_NOT_NULL_MESSAGE(forest_line, g_out);
   int fpath = 0, fcastle = 0;
@@ -2614,6 +2648,11 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   TEST_ASSERT_EQUAL_INT_MESSAGE(1, lconn, "the single-room level must connect its entrance and portals");
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, lfloor, level_line);
   TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, lvis, level_line);
+  const char* shape_line = strstr(g_out, "[dungeon_o_clock] shape ");
+  TEST_ASSERT_NOT_NULL_MESSAGE(shape_line, g_out);
+  int carved = 0;
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, sscanf(shape_line, "[dungeon_o_clock] shape carved=%d", &carved), shape_line);
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, carved, "the forest room must have an irregular footprint");
 
   char grid[256] = {0};
   const char* grid_line = strstr(g_out, "[dungeon_o_clock] grid ");
@@ -2677,7 +2716,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   char saved[1024] = {0};
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/game.txt", saved, sizeof(saved)),
                            "the game file must exist");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "dungeon_o_clock 11"), saved);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "dungeon_o_clock 14"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "seed=7"), saved);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(saved, "hp=6"), saved);
   char expect_room[48];
@@ -2686,7 +2725,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   char levels_text[4096] = {0};
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels_text, sizeof(levels_text)),
                            "the created level must be saved");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels_text, "dungeon_o_clock_levels 7"), levels_text);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels_text, "dungeon_o_clock_levels 10"), levels_text);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels_text, "|forest|"), levels_text);
   const char* combat_line = strstr(g_out, "[dungeon_o_clock] combat ");
   TEST_ASSERT_NOT_NULL_MESSAGE(combat_line, g_out);
@@ -2716,7 +2755,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   pump_captured(5, nullptr, 0);
   char body[512];
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 11\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 14\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            lroom, door.fr, door.fc, lcols, lrows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -2771,8 +2810,10 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
     }
   }
   TEST_ASSERT_TRUE_MESSAGE(back.r > 0, "the new room must keep the return door");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(back.fr, next_st.pr, "the knight must arrive at the return door foot");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(back.fc, next_st.pc, "the knight must arrive at the return door foot");
   capture_begin();
-  dungeon_tap_cell(panel, view, dv, back.r, back.c, 3200);
+  dungeon_tap_cell(panel, view, dv, back.fr, back.fc, 3200);
   capture_end(g_out, sizeof(g_out));
   DungeonState back_st;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &back_st), g_out);
@@ -2801,7 +2842,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 11\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 14\ndepth=1\nsteps=0\nseed=7\nroom=%d\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            lroom, gate.fr, gate.fc, lcols, lrows);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -2822,6 +2863,14 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   DungeonState castle_st;
   TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &castle_st), g_out);
   TEST_ASSERT_EQUAL_INT_MESSAGE(11, castle_st.room, "the forest gate must open the castle");
+  const int castle_knight_x = dv.x + (castle_st.pc - castle_st.pr) * dv.stepx - castle_st.camx;
+  const int castle_knight_y = dv.y + (castle_st.pc + castle_st.pr - 2) * dv.stepy - castle_st.camy;
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(castle_knight_x + 9),
+                                                 static_cast<uint16_t>(castle_knight_y - 35)),
+                                  "the knight must be drawn in front of the doorway threshold");
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(15, page_level(static_cast<uint16_t>(castle_knight_x + 8),
+                                                 static_cast<uint16_t>(castle_knight_y - 36)),
+                                  "the knight must be drawn in front of the doorway threshold");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
@@ -2839,10 +2888,157 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
     }
   }
   TEST_ASSERT_TRUE_MESSAGE(up_now.r > 0, "the castle must have its up staircase");
+  Portal castle_back = {{0}, 0, 0, 0, 0, 0};
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
+    Portal p = {{0}, 0, 0, 0, 0, 0};
+    if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
+               p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
+        p.to == lroom) {
+      castle_back = p;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(castle_back.r > 0, "the castle must keep the door back to the forest");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(castle_back.fr, castle_st.pr, "the knight must arrive at the return door foot");
+  TEST_ASSERT_EQUAL_INT_MESSAGE(castle_back.fc, castle_st.pc, "the knight must arrive at the return door foot");
+  Portal wing = {{0}, 0, 0, 0, 0, 0};
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
+    Portal p = {{0}, 0, 0, 0, 0, 0};
+    if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
+               p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
+        p.to != lroom) {
+      wing = p;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(wing.r > 0, "the castle must open to its own wing");
   kernel::shell::close_app();
   pump_captured(5, nullptr, 0);
   snprintf(body, sizeof(body),
-           "dungeon_o_clock 11\ndepth=1\nsteps=0\nseed=7\nroom=11\nplayer=%d,%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           "dungeon_o_clock 14\ndepth=1\nsteps=0\nseed=7\nroom=11\nplayer=%d,%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           wing.fr, wing.fc);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, wing.r, wing.c, 3200);
+  capture_end(g_out, sizeof(g_out));
+  DungeonState wing_st;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &wing_st), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(16, wing_st.room, "the castle wing must open the Great Hall");
+
+  // **Interior gardens open from the castle wing**: the Great Hall opens the castle parterre garden,
+  // and that garden opens the abbey garden, which has three doors and wins the route check.
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  int hall_room = 0, hall_cols = 0, hall_rows = 0, hall_conn = 0;
+  char hall_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &hall_room, &hall_cols, &hall_rows,
+                                              hall_theme, sizeof(hall_theme), &hall_conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(16, hall_room, g_out);
+  TEST_ASSERT_EQUAL_STRING("castle_feast", hall_theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, hall_conn, "every portal of the Great Hall must stay reachable");
+  Portal garden_door = {{0}, 0, 0, 0, 0, 0};
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
+    Portal p = {{0}, 0, 0, 0, 0, 0};
+    if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
+               p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
+        p.to == 21) {
+      garden_door = p;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(garden_door.r > 0, "the Great Hall must open the castle interior garden");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 14\ndepth=1\nsteps=0\nseed=7\nroom=16\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           garden_door.fr, garden_door.fc, hall_cols, hall_rows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, garden_door.fr, garden_door.fc, 3200);
+  capture_end(g_out, sizeof(g_out));
+  DungeonState garden_st;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &garden_st), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(21, garden_st.room, "the castle garden must open as room 21");
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  int garden_room = 0, garden_cols = 0, garden_rows = 0, garden_conn = 0;
+  char garden_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &garden_room, &garden_cols, &garden_rows,
+                                              garden_theme, sizeof(garden_theme), &garden_conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(21, garden_room, g_out);
+  TEST_ASSERT_EQUAL_STRING("castle_garden", garden_theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, garden_conn, "every portal of the castle garden must stay reachable");
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  Portal abbey_door = {{0}, 0, 0, 0, 0, 0};
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
+    Portal p = {{0}, 0, 0, 0, 0, 0};
+    if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
+               p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0 &&
+        p.to == 22) {
+      abbey_door = p;
+      break;
+    }
+  }
+  TEST_ASSERT_TRUE_MESSAGE(abbey_door.r > 0, "the castle garden must open the abbey garden");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 14\ndepth=1\nsteps=0\nseed=7\nroom=21\nplayer=%d,%d\nsize=%dx%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
+           abbey_door.fr, abbey_door.fc, garden_cols, garden_rows);
+  TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
+  storage->remove("/session/dungeon_o_clock/state");
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_view(g_out, &dv), g_out);
+  capture_begin();
+  dungeon_tap_cell(panel, view, dv, abbey_door.fr, abbey_door.fc, 3200);
+  capture_end(g_out, sizeof(g_out));
+  DungeonState abbey_st;
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_state(g_out, &abbey_st), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(22, abbey_st.room, "the abbey garden must open as room 22");
+
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  pump_captured(3000, g_out, sizeof(g_out), "run dungeon_o_clock probe");
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "attempt to"), g_out);
+  TEST_ASSERT_NULL_MESSAGE(strstr(g_out, "was not drawn"), g_out);
+  int abbey_room = 0, abbey_cols = 0, abbey_rows = 0, abbey_conn = 0;
+  char abbey_theme[32] = {0};
+  TEST_ASSERT_TRUE_MESSAGE(dungeon_read_level(g_out, &abbey_room, &abbey_cols, &abbey_rows,
+                                              abbey_theme, sizeof(abbey_theme), &abbey_conn), g_out);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(22, abbey_room, g_out);
+  TEST_ASSERT_EQUAL_STRING("abbey_garden", abbey_theme);
+  TEST_ASSERT_EQUAL_INT_MESSAGE(1, abbey_conn, "every portal of the abbey garden must stay reachable");
+  int abbey_doors = 0;
+  for (const char* at = g_out; (at = strstr(at, "[dungeon_o_clock] portal ")) != nullptr; at += 8) {
+    Portal p = {{0}, 0, 0, 0, 0, 0};
+    if (sscanf(at, "[dungeon_o_clock] portal %7s %d,%d foot=%d,%d to=%d",
+               p.kind, &p.r, &p.c, &p.fr, &p.fc, &p.to) == 6 && strcmp(p.kind, "door") == 0) {
+      ++abbey_doors;
+    }
+  }
+  TEST_ASSERT_EQUAL_INT_MESSAGE(3, abbey_doors, "the abbey garden must have three doors");
+  kernel::shell::close_app();
+  pump_captured(5, nullptr, 0);
+  snprintf(body, sizeof(body),
+           "dungeon_o_clock 14\ndepth=1\nsteps=0\nseed=7\nroom=11\nplayer=%d,%d\nhp=6\ncleared=0\nkills=0\ncleared_seeds=\n",
            up_now.fr, up_now.fc);
   TEST_ASSERT_TRUE(write_text(storage, "/data/dungeon_o_clock/game.txt", body));
   storage->remove("/session/dungeon_o_clock/state");
@@ -2904,6 +3100,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   storage->remove("/apps/dungeon_o_clock/dungeon_o_clock.lua");
   storage->remove("/apps/dungeon_o_clock/roles.lua");
   storage->remove("/apps/dungeon_o_clock/minimap.lua");
+  storage->remove("/apps/dungeon_o_clock/rooms.lua");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
   storage->remove("/apps/dungeon_o_clock");
 }

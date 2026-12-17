@@ -1998,11 +1998,15 @@ const uint32_t kImageScratchBytes = 3u << 20;
 
 // **Decoded app pictures stay in a small LRU** (1.1.94): a sprite is a file of the app's read-only room and
 // `canvas_image` decodes it on every draw; the decoded rows are four bits a pixel plus one bit of mask a pixel.
-// Keeping a bounded number of them removes the read and the decoder from every repeated frame (docs/30, docs/75).
-const uint16_t kImageCacheEntries = 32;
-const uint32_t kImageCacheBytes = 384u << 10;
+// RLE2 frames only have three states and are kept two bits a pixel, so a room of sprites fits in the same
+// budget and the repeated floors no longer evict the walls that follow them (docs/30, docs/75).
+const uint16_t kImageCacheEntries = 64;
+const uint32_t kImageCacheBytes = 1u << 20;
 const uint32_t kImageCacheEntryBytes = 64u << 10;
 const uint32_t kImageCacheReserve = 192u << 10;
+// **The tile pack is read whole once per app** (1.2.0): 400 KB of RLE2 frames are cheaper to keep in the extra
+// memory than the open, seek and read of flash that every cache miss used to pay.
+const uint32_t kPackPreloadBytes = 512u << 10;
 
 struct CachedImage {
   void* block;
@@ -2017,7 +2021,26 @@ struct CachedImage {
   uint16_t height;
   uint16_t stride;
   uint16_t mask_stride;
+  bool compact;
 };
+
+struct CachedPack {
+  void* block;
+  uint32_t bytes;
+  char path[128];
+};
+
+CachedPack g_cached_pack = {};
+
+void pack_release() {
+  if (g_cached_pack.block != nullptr) {
+    {
+      meter::Scope scope(meter::kExtraRelease);
+      pal::extra_memory().release(g_cached_pack.block);
+    }
+  }
+  g_cached_pack = CachedPack{};
+}
 
 CachedImage g_cached_images[kImageCacheEntries] = {};
 uint32_t g_cached_image_bytes = 0;
@@ -2041,6 +2064,7 @@ void image_cache_release(CachedImage& image) {
 void release_images() {
   for (uint16_t i = 0; i < kImageCacheEntries; ++i) image_cache_release(g_cached_images[i]);
   g_cached_image_tick = 0;
+  pack_release();
 }
 
 CachedImage* image_cache_lru() {
@@ -2091,21 +2115,93 @@ bool image_cache_path(const char* full) {
   return full != nullptr && strncmp(full, "/apps/", 6) == 0;
 }
 
-CachedImage* image_cache_lookup(const char* full, const hal::Stat& info) {
+CachedImage* image_cache_lookup(const char* full, const hal::Stat* info) {
   for (uint16_t i = 0; i < kImageCacheEntries; ++i) {
     CachedImage& image = g_cached_images[i];
     if (image.block == nullptr || strcmp(image.path, full) != 0) continue;
-    if (image.file_size == info.size && image.file_mtime == info.mtime) {
-      image.last_used = ++g_cached_image_tick;
-      return &image;
+    if (info != nullptr && (image.file_size != info->size || image.file_mtime != info->mtime)) {
+      image_cache_release(image);
+      return nullptr;
     }
-    image_cache_release(image);
-    return nullptr;
+    image.last_used = ++g_cached_image_tick;
+    return &image;
   }
   return nullptr;
 }
 
+uint8_t compact_code(const uint8_t* row, uint32_t x) {
+  return static_cast<uint8_t>((row[x >> 2] >> (6u - 2u * (x & 3u))) & 3u);
+}
+
+void image_cache_draw_compact(CachedImage& image, ImagePlace& place, bool mask) {
+  if (place.canvas == nullptr || image.width == 0 || image.height == 0) return;
+  Canvas& canvas = *place.canvas;
+  const bool same_size = place.w == static_cast<int32_t>(image.width) &&
+                         place.h == static_cast<int32_t>(image.height);
+  const bool whole_rows = same_size && (place.x & 1) == 0 && place.clip_x0 <= place.x &&
+                          place.x + place.w <= place.clip_x1;
+  if (whole_rows) {
+    for (uint16_t y = 0; y < image.height; ++y) {
+      const int32_t canvas_y = place.y + static_cast<int32_t>(y);
+      if (canvas_y < place.clip_y0 || canvas_y >= place.clip_y1) continue;
+      const uint8_t* source = image.pixels + static_cast<size_t>(y) * image.stride;
+      uint8_t* line = canvas.bits + static_cast<uint32_t>(canvas_y) * canvas.stride;
+      const int32_t start = place.x / 2;
+      for (int32_t x = 0; x < place.w; x += 2) {
+        const uint8_t first_code = compact_code(source, static_cast<uint32_t>(x));
+        uint8_t& byte = line[start + (x >> 1)];
+        if (!mask || first_code != 0) {
+          const uint8_t level = (first_code == 1) ? 0 : 15;
+          byte = static_cast<uint8_t>((byte & 0x0F) | (level << 4));
+          place.wrote = true;
+        }
+        if (x + 1 < place.w) {
+          const uint8_t second_code = compact_code(source, static_cast<uint32_t>(x + 1));
+          if (!mask || second_code != 0) {
+            const uint8_t level = (second_code == 1) ? 0 : 15;
+            byte = static_cast<uint8_t>((byte & 0xF0) | level);
+            place.wrote = true;
+          }
+        }
+      }
+    }
+    return;
+  }
+  for (uint16_t source_y = 0; source_y < image.height; ++source_y) {
+    const uint8_t* source = image.pixels + static_cast<size_t>(source_y) * image.stride;
+    const int32_t first = static_cast<int32_t>((static_cast<int64_t>(source_y) * place.h) / place.source_h);
+    int32_t last = static_cast<int32_t>((static_cast<int64_t>(source_y + 1) * place.h) / place.source_h);
+    if (last <= first) last = first + 1;
+    for (int32_t target = first; target < last; ++target) {
+      const int32_t canvas_y = place.y + target;
+      if (canvas_y < place.clip_y0 || canvas_y >= place.clip_y1) continue;
+      uint8_t* line = canvas.bits + static_cast<uint32_t>(canvas_y) * canvas.stride;
+      for (int32_t column = 0; column < place.w; ++column) {
+        const int32_t canvas_x = place.x + column;
+        if (canvas_x < place.clip_x0 || canvas_x >= place.clip_x1) continue;
+        uint32_t at = static_cast<uint32_t>(column);
+        if (!same_size) at = static_cast<uint32_t>((static_cast<int64_t>(column) * place.source_w) / place.w);
+        if (at >= place.source_w) at = place.source_w - 1;
+        const uint8_t code = compact_code(source, at);
+        if (mask && code == 0) continue;
+        const uint8_t level = (code == 1) ? 0 : 15;
+        uint8_t& target_byte = line[canvas_x / 2];
+        if ((canvas_x & 1) == 0) {
+          target_byte = static_cast<uint8_t>((target_byte & 0x0F) | (level << 4));
+        } else {
+          target_byte = static_cast<uint8_t>((target_byte & 0xF0) | level);
+        }
+        place.wrote = true;
+      }
+    }
+  }
+}
+
 void image_cache_draw(CachedImage& image, ImagePlace& place, bool mask) {
+  if (image.compact) {
+    image_cache_draw_compact(image, place, mask);
+    return;
+  }
   for (uint16_t y = 0; y < image.height; ++y) {
     place.alpha = mask ? image.mask + static_cast<size_t>(y) * image.mask_stride : nullptr;
     place.alpha_bits = mask;
@@ -2122,11 +2218,15 @@ struct ImageCacheFill {
   uint16_t mask_stride;
   ImagePlace* place;
   bool wants_mask;
+  bool compact;
+  const uint8_t* alpha_row;
 };
 
 void image_cache_mask_row(void* context, uint16_t y, const uint8_t* packed) {
   ImageCacheFill& fill = *static_cast<ImageCacheFill*>(context);
-  if (y >= fill.height) return;
+  fill.alpha_row = packed;
+  if (fill.wants_mask && fill.place != nullptr) fill.place->alpha = packed;
+  if (fill.mask == nullptr || y >= fill.height) return;
   uint8_t* row = fill.mask + static_cast<size_t>(y) * fill.mask_stride;
   for (uint16_t x = 0; x < fill.width; ++x) {
     const uint8_t byte = packed[x / 2];
@@ -2139,13 +2239,33 @@ void image_cache_mask_row(void* context, uint16_t y, const uint8_t* packed) {
       row[x / 8] = static_cast<uint8_t>(row[x / 8] & ~bit);
     }
   }
-  if (fill.wants_mask && fill.place != nullptr) fill.place->alpha = packed;
 }
 
 void image_cache_fill_row(void* context, uint16_t y, const uint8_t* packed) {
   ImageCacheFill& fill = *static_cast<ImageCacheFill*>(context);
-  if (y < fill.height) memcpy(fill.pixels + static_cast<size_t>(y) * fill.stride, packed, fill.stride);
+  if (y < fill.height) {
+    uint8_t* row = fill.pixels + static_cast<size_t>(y) * fill.stride;
+    if (fill.compact) {
+      memset(row, 0, fill.stride);
+      for (uint16_t x = 0; x < fill.width; ++x) {
+        if (fill.alpha_row != nullptr) {
+          const uint8_t mask_byte = fill.alpha_row[x / 2];
+          const uint8_t alpha = ((x & 1) == 0) ? static_cast<uint8_t>(mask_byte >> 4)
+                                               : static_cast<uint8_t>(mask_byte & 0x0F);
+          if (alpha < 8) continue;
+        }
+        const uint8_t colour_byte = packed[x / 2];
+        const uint8_t level = ((x & 1) == 0) ? static_cast<uint8_t>(colour_byte >> 4)
+                                             : static_cast<uint8_t>(colour_byte & 0x0F);
+        const uint8_t code = (level < 8) ? 1 : 2;
+        row[x >> 2] = static_cast<uint8_t>(row[x >> 2] | (code << (6u - 2u * (x & 3u))));
+      }
+    } else {
+      memcpy(row, packed, fill.stride);
+    }
+  }
   if (fill.place != nullptr) image_row(fill.place, y, packed);
+  fill.alpha_row = nullptr;
 }
 
 // **The mark of a key, drawn outside and brought in as a picture** (0.185.1): the five marks of the card of the bar —the
@@ -3629,14 +3749,112 @@ uint32_t pack_hash(const char* name) {
   return value;
 }
 
+const uint8_t* pack_preload(const char* full, uint32_t& bytes) {
+  bytes = 0;
+  if (g_cached_pack.block != nullptr && strcmp(g_cached_pack.path, full) == 0) {
+    bytes = g_cached_pack.bytes;
+    return static_cast<const uint8_t*>(g_cached_pack.block);
+  }
+  pack_release();
+  hal::Stat info;
+  if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile ||
+      info.size < kPackHeader || info.size > kPackPreloadBytes) {
+    return nullptr;
+  }
+  const pal::MemoryLeft left = pal::memory_left(true);
+  if (left.counted && left.free_bytes < static_cast<size_t>(info.size) + kImageCacheReserve) {
+    return nullptr;
+  }
+  void* block = nullptr;
+  {
+    meter::Scope scope(meter::kExtraAlloc);
+    block = pal::extra_memory().allocate(info.size, true);
+  }
+  if (block == nullptr) return nullptr;
+  size_t got = 0;
+  if (!vfs::read_file(full, static_cast<char*>(block), info.size, got) || got != info.size) {
+    {
+      meter::Scope scope(meter::kExtraRelease);
+      pal::extra_memory().release(block);
+    }
+    return nullptr;
+  }
+  const uint8_t* data = static_cast<const uint8_t*>(block);
+  if (memcmp(data, "TPK2", 4) != 0 || pack_u16(data + 4) != 1) {
+    {
+      meter::Scope scope(meter::kExtraRelease);
+      pal::extra_memory().release(block);
+    }
+    return nullptr;
+  }
+  g_cached_pack.block = block;
+  g_cached_pack.bytes = static_cast<uint32_t>(info.size);
+  snprintf(g_cached_pack.path, sizeof(g_cached_pack.path), "%s", full);
+  bytes = g_cached_pack.bytes;
+  return data;
+}
+
+bool pack_find(const uint8_t* data, uint32_t len, const char* sprite, uint32_t& offset,
+               uint32_t& size) {
+  offset = 0;
+  size = 0;
+  if (len < kPackHeader || memcmp(data, "TPK2", 4) != 0 || pack_u16(data + 4) != 1) return false;
+  const uint16_t count = pack_u16(data + 6);
+  const uint16_t buckets = pack_u16(data + 8);
+  const uint32_t directory_offset = pack_u32(data + 12);
+  if (count == 0 || buckets == 0) return false;
+  if (directory_offset > len) return false;
+  if (static_cast<uint64_t>(kPackHeader) + static_cast<uint64_t>(buckets) * 2u > len) return false;
+  uint32_t bucket = pack_hash(sprite) % buckets;
+  for (uint32_t probe = 0; probe < buckets; ++probe) {
+    const uint8_t* slot = data + kPackHeader + bucket * 2u;
+    const uint16_t index = pack_u16(slot);
+    if (index == 0 || index > count) return false;
+    const uint64_t entry_at =
+        static_cast<uint64_t>(directory_offset) + static_cast<uint64_t>(index - 1u) * kPackEntry;
+    if (entry_at + kPackEntry > len) return false;
+    const uint8_t* entry = data + static_cast<uint32_t>(entry_at);
+    if (strncmp(reinterpret_cast<const char*>(entry), sprite, kPackName) == 0) {
+      const uint32_t at = pack_u32(entry + kPackName);
+      const uint32_t frames_bytes = pack_u32(entry + kPackName + 4);
+      if (frames_bytes < 8 || at < kPackHeader ||
+          static_cast<uint64_t>(at) + frames_bytes > len) {
+        return false;
+      }
+      offset = at;
+      size = frames_bytes;
+      return true;
+    }
+    bucket = (bucket + 1u) % buckets;
+  }
+  return false;
+}
+
 bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t& bytes,
-                      const char*& why) {
+                      const uint8_t*& frame, const char*& why) {
   block = nullptr;
   bytes = 0;
+  frame = nullptr;
   why = nullptr;
   if (sprite == nullptr || strlen(sprite) >= kPackName) {
     why = "there is no such picture";
     return false;
+  }
+  uint32_t preloaded_bytes = 0;
+  if (const uint8_t* preloaded = pack_preload(full, preloaded_bytes)) {
+    uint32_t offset = 0;
+    uint32_t size = 0;
+    if (!pack_find(preloaded, preloaded_bytes, sprite, offset, size)) {
+      why = "there is no such picture";
+      return false;
+    }
+    if (size > kImageFileBytes) {
+      why = "a picture is up to two megabytes";
+      return false;
+    }
+    bytes = size;
+    frame = preloaded + offset;
+    return true;
   }
   hal::IStorage* storage = nullptr;
   char rel[128];
@@ -3708,6 +3926,7 @@ bool pack_read_sprite(const char* full, const char* sprite, void*& block, size_t
     return false;
   }
   bytes = size;
+  frame = static_cast<const uint8_t*>(block);
   return true;
 }
 
@@ -3782,22 +4001,28 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
     snprintf(cache_key, sizeof(cache_key), "%s", full);
   }
   const char* cache_name = (sprite != nullptr) ? cache_key : full;
+  const bool app_picture = image_cache_path(cache_name);
+  CachedImage* cached = app_picture ? image_cache_lookup(cache_name, nullptr) : nullptr;
   // **A picture is decoded with the processor and not with the bus** (0.190.26, the owner: *«when loading a picture, raises to 240»*):
   // the read and the decoder both happen here, and a page-sized picture is the heaviest thing an app asks for in one call. The
   // paint of it afterwards is not: that goes down by itself when the panel sends (docs/50, docs/60).
-  power::work_cpu("a picture");
   hal::Stat info;
-  if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile) {
-    close_draw(target);
-    reason = "there is no such picture";
-    return false;
+  if (cached == nullptr) {
+    // **A hit of the app's read-only room does not ask the flash** (1.2.0): the path and the picture are the
+    // same for the life of the app, and `release_images()` clears the table when another app comes.
+    power::work_cpu("a picture");
+    if (!vfs::stat(full, info) || info.type != hal::NodeType::kFile) {
+      close_draw(target);
+      reason = "there is no such picture";
+      return false;
+    }
+    if (info.size == 0 || info.size > kImageFileBytes) {
+      close_draw(target);
+      reason = "a picture is up to two megabytes";
+      return false;
+    }
+    if (!app_picture) cached = image_cache_lookup(cache_name, &info);
   }
-  if (info.size == 0 || info.size > kImageFileBytes) {
-    close_draw(target);
-    reason = "a picture is up to two megabytes";
-    return false;
-  }
-  CachedImage* cached = image_cache_lookup(cache_name, info);
   if (cached != nullptr) {
     const uint32_t asked_w = (w == 0) ? cached->width : w;
     const uint32_t asked_h = (h == 0) ? cached->height : h;
@@ -3838,10 +4063,11 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
     return true;
   }
   void* file = nullptr;
+  const uint8_t* frame = nullptr;
   size_t read = 0;
   if (sprite != nullptr) {
     const char* why = nullptr;
-    if (!pack_read_sprite(full, sprite, file, read, why)) {
+    if (!pack_read_sprite(full, sprite, file, read, frame, why)) {
       close_draw(target);
       reason = (why != nullptr) ? why : "there is no such picture";
       return false;
@@ -3863,8 +4089,9 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
       reason = "the picture could not be read";
       return false;
     }
+    frame = static_cast<const uint8_t*>(file);
   }
-  const uint8_t* data = static_cast<const uint8_t*>(file);
+  const uint8_t* data = frame;
   img::Info picture;
   img::Status status = img::read_info(data, static_cast<uint32_t>(read), picture);
   if (status == img::kOk) {
@@ -3912,9 +4139,16 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
         size_t cache_total = 0;
         uint32_t cache_stride = 0;
         uint32_t cache_mask_stride = 0;
+        const bool compact_cache =
+            picture.format != nullptr && strcmp(picture.format, "RLE2") == 0;
         if (status == img::kOk && image_cache_path(cache_name) && picture.width > 0 && picture.height > 0) {
-          cache_stride = (static_cast<uint32_t>(picture.width) + 1u) / 2u;
-          cache_mask_stride = (static_cast<uint32_t>(picture.width) + 7u) / 8u;
+          if (compact_cache) {
+            cache_stride = (static_cast<uint32_t>(picture.width) + 3u) / 4u;
+            cache_mask_stride = 0;
+          } else {
+            cache_stride = (static_cast<uint32_t>(picture.width) + 1u) / 2u;
+            cache_mask_stride = (static_cast<uint32_t>(picture.width) + 7u) / 8u;
+          }
           const size_t pixel_bytes = static_cast<size_t>(cache_stride) * picture.height;
           const size_t mask_bytes = static_cast<size_t>(cache_mask_stride) * picture.height;
           const size_t path_bytes = strlen(cache_name) + 1u;
@@ -3930,9 +4164,9 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
               if (cache_block != nullptr) {
                 cache_path = static_cast<uint8_t*>(cache_block);
                 cache_pixels = cache_path + pixels_at;
-                cache_mask = cache_pixels + pixel_bytes;
+                cache_mask = compact_cache ? nullptr : cache_pixels + pixel_bytes;
                 memcpy(cache_path, cache_name, path_bytes);
-                memset(cache_mask, 0xFF, mask_bytes);
+                if (cache_mask != nullptr) memset(cache_mask, 0xFF, mask_bytes);
                 cache_fill.pixels = cache_pixels;
                 cache_fill.mask = cache_mask;
                 cache_fill.width = picture.width;
@@ -3941,6 +4175,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
                 cache_fill.mask_stride = static_cast<uint16_t>(cache_mask_stride);
                 cache_fill.place = &place;
                 cache_fill.wants_mask = mask;
+                cache_fill.compact = compact_cache;
               } else {
                 cache_slot = nullptr;
               }
@@ -3972,6 +4207,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
               entry.height = picture.height;
               entry.stride = static_cast<uint16_t>(cache_stride);
               entry.mask_stride = static_cast<uint16_t>(cache_mask_stride);
+              entry.compact = compact_cache;
               g_cached_image_bytes += static_cast<uint32_t>(cache_total);
               cache_block = nullptr;
             }
@@ -3999,7 +4235,7 @@ bool canvas_image(int16_t slot, int16_t x, int16_t y, uint16_t w, uint16_t h, co
       }
     }
   }
-  pal::extra_memory().release(file);
+  if (file != nullptr) pal::extra_memory().release(file);
   close_draw(target);
   if (status != img::kOk) {
     reason = image_why(status, code);

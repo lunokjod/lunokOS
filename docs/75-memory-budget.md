@@ -1596,14 +1596,19 @@ is free when starting** (`stack 7320 B free`) and the GIF asked for two and a ha
 ## The decoded-image cache (1.1.94)
 
 `canvas_image()` used to read and decode a sprite on every draw. It now keeps decoded rows of app pictures in a
-small LRU in `pal::extra_memory()` (tagged `kMemoryUi`): up to **32 entries**, **384 KB total**, **64 KB per
+small LRU in `pal::extra_memory()` (tagged `kMemoryUi`): up to **64 entries**, **1 MB total**, **64 KB per
 picture** and a **192 KB reserve** of free extra memory before an entry is allowed. The block of an entry holds
-the path, the pixels at four bits a pixel and the transparency mask at one bit a pixel; a picture of 128×160 is
-about 12.5 KB and one of 240×180 about 26.4 KB. The entry table itself is about 1.5 KB of static RAM; the
-decoded pixels and masks are the extra-memory blocks. Only paths under `/apps/` are cached, and the cache is
-released when the app changes (`attach_the_view`), so pictures under `/data` or `/sd` that an app or a person
-can change are never stale. When the cache cannot allocate without eating the reserve, the picture is decoded and
-drawn as before and not cached (docs/30, docs/75).
+the path and the decoded pixels. An `RLE2` frame (the tile pack) is stored as **two bits a pixel** with the three
+states transparent, ink and paper, so a 128×160 sprite is about 5.2 KB and a 240×180 one about 10.9 KB; other
+formats keep four bits a pixel and a one-bit transparency mask (128×160 about 12.5 KB). The entry table itself is
+about 3 KB of static RAM; the decoded pixels are extra-memory blocks. Only paths under `/apps/` are cached, a hit
+of that read-only room does not ask flash for the file, and the cache is released when the app changes
+(`attach_the_view`), so pictures under `/data` or `/sd` that an app or a person can change are never stale. When
+the cache cannot allocate without eating the reserve, the picture is decoded and drawn as before and not cached.
+
+The `TPK2` tile pack is also read once into the extra memory when it is at most **512 KB** (the dungeon pack is
+399 907 B), so a sprite cache miss reads its frame from RAM instead of opening the pack and seeking in flash; if
+the allocation fails the old flash path stays (docs/30, docs/75).
 
 ## The manifest, the data sheet and the kilobyte that changed place (0.120.0)
 

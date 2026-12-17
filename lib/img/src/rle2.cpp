@@ -13,12 +13,27 @@ namespace {
 
 const uint32_t kRle2Header = 8;
 
-void put_nibble(uint8_t* bytes, uint32_t at, uint8_t value) {
-  uint8_t& byte = bytes[at / 2];
-  if ((at & 1u) == 0) {
-    byte = static_cast<uint8_t>((byte & 0x0F) | (value << 4));
-  } else {
-    byte = static_cast<uint8_t>((byte & 0xF0) | value);
+// A run of equal pixels fills whole bytes at a time; the old loop touched a nibble per pixel.
+void fill_level(uint8_t* bytes, uint32_t at, uint32_t count, uint8_t level) {
+  if (count == 0) return;
+  if ((at & 1u) != 0) {
+    uint8_t& byte = bytes[at >> 1];
+    if (level == 0) byte = static_cast<uint8_t>(byte & 0xF0);
+    else byte = static_cast<uint8_t>(byte | 0x0F);
+    ++at;
+    --count;
+    if (count == 0) return;
+  }
+  const uint32_t whole = count >> 1;
+  if (whole > 0) {
+    memset(bytes + (at >> 1), (level == 0) ? 0x00 : 0xFF, whole);
+    at += whole << 1;
+    count -= whole << 1;
+  }
+  if (count > 0) {
+    uint8_t& byte = bytes[at >> 1];
+    if (level == 0) byte = static_cast<uint8_t>(byte & 0x0F);
+    else byte = static_cast<uint8_t>(byte | 0xF0);
   }
 }
 
@@ -84,11 +99,8 @@ Status decode_rle2(const uint8_t* data, uint32_t len, const RowSink& sink, uint8
         if (run == 0 || color > 2) return kBadData;
         if (run > static_cast<uint32_t>(info.width) - x) return kBadData;
         if (color != 0) {
-          const uint8_t level = (color == 1) ? 0 : 15;
-          for (uint32_t i = 0; i < run; ++i) {
-            put_nibble(packed, x + i, level);
-            put_nibble(mask_row, x + i, 15);
-          }
+          if (color == 1) fill_level(packed, x, run, 0);
+          fill_level(mask_row, x, run, 15);
         }
         x += run;
       }
