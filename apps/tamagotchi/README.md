@@ -90,11 +90,11 @@ The controls it makes are the system's:
   the system `settings` and `back` marks. Without the face the egg buttons fall back to words.
 - `ui.slider` — the `Time speed` slider of the Settings page.
 
-The pet is drawn from the chosen creature tileset in `res/tiles/<variant>/`, one PNG per
-frame, with the transparency mask on and the sixteen levels of the glass. `new_pet` chooses one
-of `brotet`, `bruc`, `gota`, `mussoli`, `pip`, `rinxol` or `taca` at random when the egg is made, never the
-previous creature, and the variant travels
-in the pet data so the same creature comes back after a power-off. `paint_pet` selects the frame:
+The pet is drawn from `res/tiles/<variant>.tpk`, a `TPK2` pack with the 73 `RLE4` frames of
+that creature, the sixteen levels of the glass and transparency. `new_pet` chooses one of
+`brotet`, `bruc`, `gota`, `mussoli`, `pip`, `rinxol` or `taca` at random when the egg is made,
+never the previous creature, and the variant travels in the pet data so the same creature comes
+back after a power-off. `paint_pet` selects the frame:
 
 - Egg: `egg_intact`/`egg_rock_left`/`egg_rock_right`, then `egg_cracked`, `hatching` and `hatched`.
 - Age: `baby`, `adult` for the child, `idle`/`idle_breathe`/`idle_blink` for the adult and
@@ -108,8 +108,8 @@ in the pet data so the same creature comes back after a power-off. `paint_pet` s
 
 The frames in `res/source/` are the original atlases and their JSON. `tools/make_tamagotchi_tiles.py`
 finds every JSON and its atlas, cuts every frame to 264 x 264, composites them over paper, keeps
-the sixteen levels and writes the PNG with a one-bit mask under a folder named after the
-creature. All 73 frames of all seven creatures are used by the simulation.
+the sixteen levels and the transparency, and packs each creature as `RLE4` frames in a `TPK2`
+pack. All 73 frames of all seven creatures are used by the simulation.
 
 ```sh
 python3 tools/make_tamagotchi_tiles.py
@@ -140,9 +140,10 @@ The app keeps its own ground in `/data/tamagotchi/` (docs/70):
 ## Files
 
 - `tamagotchi.lua`
-- `res/tiles/brotet/`, `res/tiles/bruc/`, `res/tiles/gota/`, `res/tiles/mussoli/`,
-  `res/tiles/pip/`, `res/tiles/rinxol/` and `res/tiles/taca/`: the 73 PNG frames of each
-  creature, cut from the atlases by `tools/make_tamagotchi_tiles.py`
+- `res/tiles/brotet.tpk`, `res/tiles/bruc.tpk`, `res/tiles/gota.tpk`,
+  `res/tiles/mussoli.tpk`, `res/tiles/pip.tpk`, `res/tiles/rinxol.tpk` and
+  `res/tiles/taca.tpk`: one `TPK2` pack of 73 `RLE4` frames per creature, cut from the atlases
+  by `tools/make_tamagotchi_tiles.py`
 - `res/source/`: `brotet_tileset_definitiu_73.png`, `bruc_tileset_73.png`, `gota_tileset_73.png`,
   `mussoli_tileset_73.png`, `pip_tileset_73.png`, `rinxol_tileset_73.png` and
   `taca_tileset_73.png` with their JSON

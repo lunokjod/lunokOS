@@ -898,7 +898,7 @@ end
 local function show_pet_frame(name, mode)
   ui.rect(petX, petY, petSide, petSide, 15, mode)
   local variant = pet.variant or kVariants[1]
-  local ok, why = ui.image(petX, petY, kTiles .. variant .. '/' .. name .. '.png', petSide, petSide, mode, true)
+  local ok, why = ui.image(petX, petY, kTiles .. variant .. '.tpk#' .. name, petSide, petSide, mode, true)
   if (not ok) and (not tile_error) then
     tile_error = true
     console.print('[tamagotchi] could not draw the tile: ' .. tostring(why))

@@ -2,17 +2,17 @@
 # =============================================================================
 #  lunokOS :: tools/make_tamagotchi_tiles.py
 # =============================================================================
-#  Cuts every tileset in `apps/tamagotchi/res/source/` into the PNG frames
-#  the app draws, one folder per creature under `res/tiles/<variant>/`. The
-#  source atlas is 500 x 800 per frame with shared content, sixteen grey levels
-#  and an alpha channel, so each frame is cropped to the union of all frames of
-#  that atlas, fitted to the display size, composited over paper and quantised
-#  to the sixteen levels of the glass. The mask is a full pixel where the alpha
-#  is at least half, which is what the system's PNG reader keeps as
-#  transparency.
+#  Cuts every tileset in `apps/tamagotchi/res/source/` into one TPK2 pack per
+#  creature under `res/tiles/<variant>.tpk`, with RLE4 frames. The source atlas
+#  is 500 x 800 per frame with shared content, sixteen grey levels and an alpha
+#  channel, so each frame is cropped to the union of all frames of that atlas,
+#  fitted to the display size, composited over paper and quantised to the
+#  sixteen levels of the glass. The mask is a full pixel where the alpha is at
+#  least half.
 #
-#  The frames travel as PNGs rather than an RLE2 tile pack because this art is
-#  shaded: the pack has two levels and would flatten it.
+#  RLE4 is the four-bit extension of the RLE2 format of the dungeon packs: the
+#  colour has the sixteen levels of the glass and transparent runs are their own
+#  token.
 #
 #  Usage:
 #     python3 tools/make_tamagotchi_tiles.py
@@ -23,10 +23,10 @@
 # =============================================================================
 
 import argparse
-import io
 import json
 import os
 import re
+import struct
 import sys
 import unicodedata
 
@@ -95,7 +95,7 @@ def sixteen_levels(grey):
     return grey.point(lambda v: int(round(v * 15 / 255.0)) * 17)
 
 
-def frame_png(atlas, frame, box):
+def frame_image(atlas, frame, box):
     crop = atlas.crop((frame["x"], frame["y"], frame["x"] + frame["width"], frame["y"] + frame["height"]))
     crop = crop.crop(box)
 
@@ -106,10 +106,116 @@ def frame_png(atlas, frame, box):
     mask = fit(alpha, SIZE, 0).point(lambda v: 255 if v >= ALPHA_CUT else 0)
     grey = Image.composite(grey, Image.new("L", (SIZE, SIZE), 255), mask)
 
-    out = Image.merge("LA", (grey, mask))
-    buffer = io.BytesIO()
-    out.save(buffer, "PNG", optimize=True)
-    return buffer.getvalue()
+    return Image.merge("LA", (grey, mask))
+
+
+def rle4_image(image):
+    """A four-bit RLE picture: eight-byte header, then rows of levels and transparency.
+
+    A row is 0 (all transparent), 1 (same as the previous row) or 2 followed by
+    tokens until token 0. A token with a high nibble 1..15 is a run of that
+    many opaque pixels and the low nibble is its level 0..15. A token with high
+    nibble 0 is a transparent run of 1..14 pixels, and 0x0F followed by a byte
+    is a transparent run of 1..255. Trailing transparent pixels are left out.
+    """
+    width, height = image.size
+    grey, alpha = image.split()
+    g = grey.tobytes()
+    a = alpha.tobytes()
+    out = bytearray(b"RLE4") + struct.pack("<HH", width, height)
+    previous = None
+    for y in range(height):
+        base = y * width
+        row = [None if a[base + x] < ALPHA_CUT else g[base + x] // 17 for x in range(width)]
+        if all(value is None for value in row):
+            out.append(0)
+            previous = row
+            continue
+        if previous is not None and row == previous:
+            out.append(1)
+            continue
+        out.append(2)
+        runs = []
+        last = row[0]
+        length = 1
+        for value in row[1:]:
+            if value == last:
+                length += 1
+            else:
+                runs.append((last, length))
+                last = value
+                length = 1
+        runs.append((last, length))
+        if runs and runs[-1][0] is None:
+            runs.pop()
+        for value, length in runs:
+            if value is None:
+                while length > 0:
+                    if length >= 15:
+                        take = 255 if length > 255 else length
+                        out.append(0x0F)
+                        out.append(take)
+                        length -= take
+                    else:
+                        out.append(length)
+                        length = 0
+            else:
+                while length > 0:
+                    take = 15 if length > 15 else length
+                    out.append((take << 4) | value)
+                    length -= take
+        out.append(0)
+        previous = row
+    return bytes(out)
+
+
+def fnv1a(name):
+    value = 2166136261
+    for byte in name.encode("ascii"):
+        value = ((value ^ byte) * 16777619) & 0xFFFFFFFF
+    return value
+
+
+def pack_sprites(payloads, path):
+    """Write the frames as a TPK2 pack with a hash directory and RLE4 payloads."""
+    names = sorted(payloads)
+    if not names or len(names) > 0xFFFF:
+        raise SystemExit("the pack needs one to 65535 sprites")
+    buckets = 1
+    while buckets < len(names) * 2:
+        buckets *= 2
+    encoded = []
+    for name in names:
+        if len(name) >= 48 or not name.isascii():
+            raise SystemExit("sprite name does not fit the pack directory: %s" % name)
+        encoded.append(payloads[name])
+    directory_offset = 16 + buckets * 2
+    data_offset = directory_offset + len(names) * 56
+    entries = []
+    at = data_offset
+    for name, payload in zip(names, encoded):
+        entries.append((name, at, len(payload)))
+        at += len(payload)
+    table = [0] * buckets
+    for index, name in enumerate(names):
+        bucket = fnv1a(name) % buckets
+        while table[bucket] != 0:
+            bucket = (bucket + 1) % buckets
+        table[bucket] = index + 1
+    out = bytearray(b"TPK2")
+    out += struct.pack("<HHHHI", 1, len(names), buckets, 0, directory_offset)
+    for value in table:
+        out += struct.pack("<H", value)
+    for name, offset, size in entries:
+        out += name.encode("ascii").ljust(48, b"\0")
+        out += struct.pack("<II", offset, size)
+    for payload in encoded:
+        out += payload
+    if len(out) != at:
+        raise SystemExit("pack size mismatch: %d against %d" % (len(out), at))
+    with open(path, "wb") as handle:
+        handle.write(out)
+    return len(out)
 
 
 def icon_source(atlas, frame, box):
@@ -139,40 +245,37 @@ def load_documents(source):
 def main():
     parser = argparse.ArgumentParser(description="The pet frames of apps/tamagotchi")
     parser.add_argument("--source", default=SOURCE, help="folder with the atlases and their JSON")
-    parser.add_argument("--out", default=OUT, help="folder for the creature frame folders")
+    parser.add_argument("--out", default=OUT, help="folder for the creature tile packs")
     parser.add_argument("--icon", default=os.path.join(APP, "res", "icon-source.png"),
                         help="where to write the 448 x 448 icon master")
     args = parser.parse_args()
 
     documents = load_documents(args.source)
     os.makedirs(args.out, exist_ok=True)
-    for old in os.listdir(args.out):
+    for old in sorted(os.listdir(args.out)):
         path = os.path.join(args.out, old)
-        if os.path.isfile(path) and old.endswith(".png"):
+        if os.path.isdir(path):
+            for child in os.listdir(path):
+                if child.endswith(".png"):
+                    os.remove(os.path.join(path, child))
+            if not os.listdir(path):
+                os.rmdir(path)
+        elif old.endswith(".png") or old.endswith(".tpk"):
             os.remove(path)
 
     icon_variant = ICON_VARIANT if any(item[0] == ICON_VARIANT for item in documents) else documents[0][0]
     total = 0
-    for variant, name, document in documents:
+    for variant, _name, document in documents:
         atlas = Image.open(os.path.join(args.source, document["imatge"])).convert("RGBA")
         frames = document["frames"]
         box = union_box(atlas, frames)
-        folder = os.path.join(args.out, variant)
-        os.makedirs(folder, exist_ok=True)
-        for old in os.listdir(folder):
-            if old.endswith(".png"):
-                os.remove(os.path.join(folder, old))
-
-        variant_total = 0
+        payloads = {}
         for frame in frames:
-            data = frame_png(atlas, frame, box)
-            path = os.path.join(folder, "%s.png" % frame["id"])
-            with open(path, "wb") as handle:
-                handle.write(data)
-            variant_total += len(data)
-            print("%s: %d x %d, %d bytes" % (os.path.relpath(path, ROOT), SIZE, SIZE, len(data)))
-        total += variant_total
-        print("%s: %d frames, %d bytes" % (variant, len(frames), variant_total))
+            payloads[frame["id"]] = rle4_image(frame_image(atlas, frame, box))
+        pack_path = os.path.join(args.out, variant + ".tpk")
+        packed = pack_sprites(payloads, pack_path)
+        total += packed
+        print("%s: %d frames, %d bytes" % (os.path.relpath(pack_path, ROOT), len(frames), packed))
 
         if variant == icon_variant:
             chosen = next((frame for frame in frames if frame["id"] == ICON_FRAME), frames[0])
@@ -187,4 +290,5 @@ def main():
     print("%d tilesets in %s, %d bytes" % (len(documents), os.path.relpath(args.out, ROOT), total))
 
 
-main()
+if __name__ == "__main__":
+    main()
