@@ -34,8 +34,9 @@ completes the dungeon, shows the counters of cleared dungeons and killed monster
   window it is centred. If it is wider or taller, the view moves by trams: whole viewport positions with a two-cell
   overlap, chosen so the knight stays inside the margins, not a continuous drag; the current tram is kept while it is
   still valid, so a step inside it does not move the view. Changing a tram or loading another room shows a centered
-  `Loading...` panel on the map canvas first, then redraws the whole map window; a step inside the current tram only
-  repaints the knight's old and new rectangles.
+  `Loading...` panel on the map canvas first; while that ink is moving the room is built and the map window is drawn,
+  and the map window is presented once the panel finishes; a step inside the current tram only repaints the knight's
+  old and new rectangles.
 - **Every door is a functional portal to another room level.** Horizontal doors connect left and right rooms, vertical
   doors connect the top and bottom rooms. Every door has an extra threshold tile on the far side of its wall: the door
   frame is on the room wall or on the neighbouring threshold tile, the walkable foot is inside the room, and tapping
@@ -417,9 +418,10 @@ room record is created the first time the room is entered and is updated wheneve
 through the same door restores the same layout and the saved enemy positions, health and hearts.
 
 The camera is not saved: it is computed from the player's current room and tram when the app opens or the room
-changes. The path itself is not saved either: the game file is written when a walk ends, when a room door or a
-staircase is used, on death and on pause or close, so closing the app in the middle of a walk keeps the last arrived
-cell. A quiet return composes the page and uses `ui.forget_damage()` instead of presenting it again. The tile cache
+changes. The path itself is not saved either: after a walk ends the game file is written once at most 1.2 s later,
+and immediately when a room door or a staircase is used, on death and on pause or close, so closing the app in the
+middle of a walk keeps the last arrived cell. The cache index is written on pause or close rather than on every new
+view. A quiet return composes the page and uses `ui.forget_damage()` instead of presenting it again. The tile cache
 lives in the `cache` and `t...` session blocks and is left on the card when the app closes; another room, a new
 dungeon or a resize empties it.
 

@@ -336,8 +336,13 @@ function M.draw(canvas, s)
   local arrow_len = 7
   local sides = { 'top', 'bottom', 'left', 'right' }
 
+  local prefix = tostring(game_seed) .. ':'
+  local seen = {}
+  for id = 1, #world.rooms do
+    seen[id] = (id == current_room) or levels[prefix .. tostring(id)] ~= nil
+  end
   local function is_seen(id)
-    return id == current_room or levels[tostring(game_seed) .. ':' .. tostring(id)] ~= nil
+    return seen[id] == true
   end
 
   for id = 1, #world.rooms do

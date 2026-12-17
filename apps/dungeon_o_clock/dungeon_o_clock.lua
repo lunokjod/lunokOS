@@ -1159,7 +1159,9 @@ local function save_levels()
     end
   end
 end
+local save_due, save_at = false, 0
 local function save_game()
+  save_due = false
   local done = {}
   for seed in pairs(cleared_levels) do done[#done + 1] = tostring(seed) end
   table.sort(done, function(a, b) return tonumber(a) < tonumber(b) end)
@@ -1500,7 +1502,6 @@ local function cache_register(key)
       break
     end
   end
-  cache_write_index()
 end
 local function view_key()
   return string.format('t%d_%x_%x', view_room, cam_x + 4096, cam_y + 4096)
@@ -1875,11 +1876,9 @@ local function show_loading()
   cache.blit = nil
   map_canvas:invalidate()
   ui.present(kFastMode)
-  wait_for_ink()
   if kProbe then console.print('[dungeon_o_clock] loading') end
 end
 local function show_map(mode)
-  loading_view = false
   ensure_base()
   cache.blit = nil
   if map_canvas ~= nil then map_canvas:invalidate() end
@@ -1888,6 +1887,8 @@ local function show_map(mode)
     kMini.dirty = false
     kMini.clean = false
   end
+  if loading_view then wait_for_ink() end
+  loading_view = false
   ui.present(mode or kCleanMode)
   wait_for_ink()
 end
@@ -2179,7 +2180,7 @@ local function update_walk(now)
     walk.index = 0
     walk.frame = 0
     walk.action = 'idle'
-    save_game()
+    save_due, save_at = true, now + 1200
     if full then
       map_serial = map_serial + 1
       walk.clean = nil
@@ -2734,12 +2735,14 @@ function on_resize()
   show_map(kCleanMode)
   say_layout()
 end
-function on_pause() save_game(); save_shape() end
-function on_save() save_game(); save_shape() end
-function on_close()
+local function leave()
   save_game()
   save_shape()
+  cache_write_index()
 end
+on_pause = leave
+on_save = leave
+on_close = leave
 boot()
 while true do
   local gesture = touch.gesture()
@@ -2778,6 +2781,7 @@ while true do
     combat.update(now)
     update_walk(now)
     combat.auto_attack()
+    if save_due and now >= save_at then save_game() end
   end
   sys.delay(20):await()
 end
