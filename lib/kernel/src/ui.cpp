@@ -2045,6 +2045,7 @@ void pack_release() {
 CachedImage g_cached_images[kImageCacheEntries] = {};
 uint32_t g_cached_image_bytes = 0;
 uint32_t g_cached_image_tick = 0;
+uint16_t g_cached_image_last = kImageCacheEntries;
 
 void image_cache_release(CachedImage& image) {
   if (image.block != nullptr) {
@@ -2064,6 +2065,7 @@ void image_cache_release(CachedImage& image) {
 void release_images() {
   for (uint16_t i = 0; i < kImageCacheEntries; ++i) image_cache_release(g_cached_images[i]);
   g_cached_image_tick = 0;
+  g_cached_image_last = kImageCacheEntries;
   pack_release();
 }
 
@@ -2116,6 +2118,17 @@ bool image_cache_path(const char* full) {
 }
 
 CachedImage* image_cache_lookup(const char* full, const hal::Stat* info) {
+  if (g_cached_image_last < kImageCacheEntries) {
+    CachedImage& image = g_cached_images[g_cached_image_last];
+    if (image.block != nullptr && strcmp(image.path, full) == 0) {
+      if (info != nullptr && (image.file_size != info->size || image.file_mtime != info->mtime)) {
+        image_cache_release(image);
+        return nullptr;
+      }
+      image.last_used = ++g_cached_image_tick;
+      return &image;
+    }
+  }
   for (uint16_t i = 0; i < kImageCacheEntries; ++i) {
     CachedImage& image = g_cached_images[i];
     if (image.block == nullptr || strcmp(image.path, full) != 0) continue;
@@ -2123,6 +2136,7 @@ CachedImage* image_cache_lookup(const char* full, const hal::Stat* info) {
       image_cache_release(image);
       return nullptr;
     }
+    g_cached_image_last = i;
     image.last_used = ++g_cached_image_tick;
     return &image;
   }
@@ -2133,6 +2147,16 @@ uint8_t compact_code(const uint8_t* row, uint32_t x) {
   return static_cast<uint8_t>((row[x >> 2] >> (6u - 2u * (x & 3u))) & 3u);
 }
 
+// **Two pixels of a compact row at a time**: the high nibble of a source byte is the pair on the
+// left and the low nibble the pair on the right; the tables give the canvas nibble masks for each
+// of the sixteen pairs (code 0 transparent, 1 ink, 2 paper).
+const uint8_t kCompactMask[16] = {0x00, 0x0F, 0x0F, 0x0F, 0xF0, 0xFF, 0xFF, 0xFF,
+                                  0xF0, 0xFF, 0xFF, 0xFF, 0xF0, 0xFF, 0xFF, 0xFF};
+const uint8_t kCompactSet[16] = {0x00, 0x00, 0x0F, 0x0F, 0x00, 0x00, 0x0F, 0x0F,
+                                 0xF0, 0xF0, 0xFF, 0xFF, 0xF0, 0xF0, 0xFF, 0xFF};
+const uint8_t kCompactPaper[16] = {0xFF, 0xF0, 0xFF, 0xFF, 0x0F, 0x00, 0x0F, 0x0F,
+                                   0xFF, 0xF0, 0xFF, 0xFF, 0xFF, 0xF0, 0xFF, 0xFF};
+
 void image_cache_draw_compact(CachedImage& image, ImagePlace& place, bool mask) {
   if (place.canvas == nullptr || image.width == 0 || image.height == 0) return;
   Canvas& canvas = *place.canvas;
@@ -2140,6 +2164,37 @@ void image_cache_draw_compact(CachedImage& image, ImagePlace& place, bool mask) 
                          place.h == static_cast<int32_t>(image.height);
   const bool whole_rows = same_size && (place.x & 1) == 0 && place.clip_x0 <= place.x &&
                           place.x + place.w <= place.clip_x1;
+  if (whole_rows && (place.w & 3) == 0) {
+    for (uint16_t y = 0; y < image.height; ++y) {
+      const int32_t canvas_y = place.y + static_cast<int32_t>(y);
+      if (canvas_y < place.clip_y0 || canvas_y >= place.clip_y1) continue;
+      const uint8_t* source = image.pixels + static_cast<size_t>(y) * image.stride;
+      uint8_t* line = canvas.bits + static_cast<uint32_t>(canvas_y) * canvas.stride + place.x / 2;
+      for (int32_t x = 0; x < place.w; x += 4) {
+        const uint8_t source_byte = source[x >> 2];
+        const uint8_t left = static_cast<uint8_t>(source_byte >> 4);
+        const uint8_t right = static_cast<uint8_t>(source_byte & 0x0F);
+        if (mask) {
+          const uint8_t left_mask = kCompactMask[left];
+          const uint8_t right_mask = kCompactMask[right];
+          if (left_mask != 0) {
+            line[x >> 1] = static_cast<uint8_t>((line[x >> 1] & ~left_mask) | kCompactSet[left]);
+            place.wrote = true;
+          }
+          if (right_mask != 0) {
+            line[(x >> 1) + 1] =
+                static_cast<uint8_t>((line[(x >> 1) + 1] & ~right_mask) | kCompactSet[right]);
+            place.wrote = true;
+          }
+        } else {
+          line[x >> 1] = kCompactPaper[left];
+          line[(x >> 1) + 1] = kCompactPaper[right];
+          place.wrote = true;
+        }
+      }
+    }
+    return;
+  }
   if (whole_rows) {
     for (uint16_t y = 0; y < image.height; ++y) {
       const int32_t canvas_y = place.y + static_cast<int32_t>(y);
