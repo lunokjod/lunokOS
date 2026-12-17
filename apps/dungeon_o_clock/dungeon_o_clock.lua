@@ -14,8 +14,7 @@ local kBoxRight = kSpriteW - kAnchorX
 local kBoxBottom = kSpriteH - kAnchorY
 local kPaper, kInk = 15, 0
 local kMargin = 16
-local kMini = { size = 168, radius = 78, border = 4, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, mark = string.char(1), mark_face = nil, dirty = false, clean = false, dialog = nil, ask_new = false, start_new = false, dialog_closed = false, swallow = false }
-kMini.mark_face = ui.load_font('/res/reload.ttf')
+local kMini = { size = 168, radius = 78, border = 4, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, mark = string.char(1), dirty = false, clean = false, dialog = nil, ask_new = false, open_map = false, close_map = false, map_view = false, start_new = false, dialog_closed = false, swallow = false }
 local kMapMarginX = 8
 local kMaxMapH = 600
 local kTiles = '/res/tiles/tiles.tpk#'
@@ -30,6 +29,7 @@ local kPlanPitchX, kPlanPitchY = 24, 20
 local kCorridorLinks = 6
 local kRole = require('roles')
 local rooms = require('rooms')
+local grid = require('grid')
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local kProbe = asked:find('probe', 1, true) ~= nil
 local seed_arg = tonumber(asked:match('seed=(%d+)'))
@@ -61,7 +61,7 @@ local cam_x, cam_y = 0, 0
 local map_serial, map_base_serial = 0, -1
 local map_block, map_block_bytes = nil, 0
 local cache = {
-  version = 17, key_bytes = 2048, header = 16, magic = 'DNG1B001', limit = 6,
+  version = 18, key_bytes = 2048, header = 16, magic = 'DNG1B001', limit = 6,
   blocks = {}, keys = {}, seen = {}, index = nil, sig = '', hits = 0, misses = 0,
   fresh = false, blit = nil, ground = false,
 }
@@ -432,56 +432,10 @@ local function surface_items(surface_list, lift)
   return out
 end
 local function paint_path(from_idx, to_idx)
-  if from_idx == nil or to_idx == nil or floor_at[from_idx] == nil or floor_at[to_idx] == nil then return end
-  local path_cells, order = {}, {}
-  local parent, seen, q = {}, { [from_idx] = true }, { from_idx }
-  local head = 1
-  local dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
-  while head <= #q do
-    local at = q[head]
-    head = head + 1
-    if at == to_idx then break end
-    local r, c = (at - 1) // cols + 1, (at - 1) % cols + 1
-    for i = 1, 4 do
-      local nr, nc = r + dirs[i][1], c + dirs[i][2]
-      if is_floor(nr, nc) then
-        local n = index_of(nr, nc)
-        local old = floor_at[n] or ''
-        local on_path = old:find('path_dirt', 1, true) ~= nil
-        if not seen[n] and not blocked[n] and
-           (not protected_cells[n] or n == to_idx or n == from_idx or on_path) then
-          seen[n] = true
-          parent[n] = at
-          q[#q + 1] = n
-        end
-      end
-    end
-  end
-  if seen[to_idx] then
-    local at = to_idx
-    while at ~= from_idx do
-      path_cells[at] = true
-      order[#order + 1] = at
-      at = parent[at]
-    end
-    path_cells[from_idx] = true
-    order[#order + 1] = from_idx
-  else
-    path_cells[from_idx], path_cells[to_idx] = true, true
-    order = { from_idx, to_idx }
-  end
-  for i = 1, #order do
-    local idx = order[i]
-    local r, c = (idx - 1) // cols + 1, (idx - 1) % cols + 1
-    local parts = {}
-    if r > 1 and path_cells[index_of(r - 1, c)] then parts[#parts + 1] = 'ne' end
-    if c < cols and path_cells[index_of(r, c + 1)] then parts[#parts + 1] = 'se' end
-    if r < rows and path_cells[index_of(r + 1, c)] then parts[#parts + 1] = 'sw' end
-    if c > 1 and path_cells[index_of(r, c - 1)] then parts[#parts + 1] = 'nw' end
-    floor_at[idx] = (#parts == 0) and 'path_dirt_edges_isolated' or
-                    ('path_dirt_edges_' .. table.concat(parts, '_'))
-    protected_cells[idx] = true
-  end
+  grid.paint_path({
+    floor_at = floor_at, blocked = blocked, protected_cells = protected_cells,
+    is_floor = is_floor, index_of = index_of, cols = cols, rows = rows,
+  }, from_idx, to_idx)
 end
 local function build_room(room_id)
   -- 1-2: the plan chooses the room type and the room descriptor fixes its size.
@@ -505,6 +459,10 @@ local function build_room(room_id)
   extra_for = {}
   cell_rug, cell_wall_ne, cell_wall_nw, cell_wall_se, cell_wall_sw, cell_wallprop, cell_obj, cell_surf = {}, {}, {}, {}, {}, {}, {}, {}
   portals, portal_at = {}, {}
+  cache.cells = { cols = cols, rows = rows, room_at = room_at, floor_at = floor_at,
+    portal_at = portal_at, cell_wall_ne = cell_wall_ne, cell_wall_nw = cell_wall_nw,
+    cell_wall_se = cell_wall_se, cell_wall_sw = cell_wall_sw,
+    cell_wallprop = cell_wallprop, cell_obj = cell_obj, cell_surf = cell_surf }
   combat.enemies, combat.at = {}, {}
   combat.pickups, combat.pickup_at = {}, {}
   floor_cells, floor_count = {}, 0
@@ -784,7 +742,7 @@ local function build_room(room_id)
   for i = 1, #room_list do
     local room = room_list[i]
     shape_cuts = shape_cuts + (rooms.decorate({
-      room = room, role = kRole[room.role], portals = portals,
+      room = room, rec = rec, role = kRole[room.role], portals = portals,
       floor_at = floor_at, blocked = blocked, protected_cells = protected_cells, room_at = room_at,
       floor_cells = floor_cells,
       cell_obj = cell_obj, cell_surf = cell_surf, cell_rug = cell_rug,
@@ -924,8 +882,7 @@ local function build_room(room_id)
         end
       end
     end
-    local want = 1
-    if rec.theme == 'corridor' or rec.theme == 'castle' then want = rnd(2) end
+    local want = rooms.enemy_wanted(rec.theme, rec.room, rec.w, rec.h)
     local made = 0
     for _ = 1, want * 5 do
       if made >= want or #cells == 0 then break end
@@ -1099,7 +1056,7 @@ local function load_levels()
     if line ~= '' then
       if first then
         first = false
-        if line ~= 'dungeon_o_clock_levels 10' then return end
+        if line ~= 'dungeon_o_clock_levels 11' then return end
       else
         local fields = {}
         for field in (line .. '|'):gmatch('([^|]*)|') do fields[#fields + 1] = field end
@@ -1107,7 +1064,7 @@ local function load_levels()
         local w, h, room_seed = tonumber(fields[4]), tonumber(fields[5]), tonumber(fields[6])
         if seed ~= nil and room ~= nil and fields[3] ~= nil and w ~= nil and h ~= nil and room_seed ~= nil then
           local rec = { seed = seed, room = room, theme = fields[3], w = w, h = h,
-                        room_seed = room_seed, enemies = {}, hearts = {} }
+                        room_seed = room_seed, shape = fields[9], enemies = {}, hearts = {} }
           for item in tostring(fields[7] or ''):gmatch('[^;]+') do
             local variant, r, c, hp, alive = item:match('^([^,]+),(-?%d+),(-?%d+),(-?%d+),([01])$')
             if variant ~= nil then
@@ -1133,7 +1090,7 @@ local function save_levels()
     if a.seed == b.seed then return a.room < b.room end
     return a.seed < b.seed
   end)
-  local lines = { 'dungeon_o_clock_levels 10' }
+  local lines = { 'dungeon_o_clock_levels 11' }
   for i = 1, #list do
     local rec = list[i]
     local pack, pack_hearts = {}, {}
@@ -1144,9 +1101,9 @@ local function save_levels()
     end
     local hearts = rec.hearts or {}
     for j = 1, #hearts do pack_hearts[#pack_hearts + 1] = string.format('%d,%d', hearts[j].r, hearts[j].c) end
-    lines[#lines + 1] = string.format('%d|%d|%s|%d|%d|%d|%s|%s', rec.seed, rec.room, rec.theme,
+    lines[#lines + 1] = string.format('%d|%d|%s|%d|%d|%d|%s|%s|%s', rec.seed, rec.room, rec.theme,
                                       rec.w, rec.h, rec.room_seed, table.concat(pack, ';'),
-                                      table.concat(pack_hearts, ';'))
+                                      table.concat(pack_hearts, ';'), rec.shape or '')
   end
   local text = table.concat(lines, '\n') .. '\n'
   if text ~= last_levels_text then
@@ -1388,25 +1345,6 @@ local function draw_base(canvas)
           if in_room then
             local name = cell_rug[idx]
             if name ~= nil then sprite(canvas, x, y, name) end
-            name = cell_wall_ne[idx]
-            if name ~= nil then sprite(canvas, x, y, name) end
-            name = cell_wall_nw[idx]
-            if name ~= nil then sprite(canvas, x, y, name) end
-            name = cell_wallprop[idx]
-            if name ~= nil then sprite(canvas, x, y, name) end
-            name = cell_obj[idx]
-            if name ~= nil then sprite(canvas, x, y, name) end
-            local surface = cell_surf[idx]
-            if surface ~= nil then
-              for j = 1, #surface do
-                local item = surface[j]
-                sprite(canvas, x + item.ox, y - item.lift + item.oy, item.name)
-              end
-            end
-            name = cell_wall_se[idx]
-            if name ~= nil then sprite(canvas, x, y, name) end
-            name = cell_wall_sw[idx]
-            if name ~= nil then sprite(canvas, x, y, name) end
           else
             local name = cell_wall_ne[idx]
             if name ~= nil then sprite(canvas, x, y, name) end
@@ -1597,16 +1535,20 @@ cache.blit_base = function(canvas)
   if w <= 0 or h <= 0 then return end
   local ok = canvas:blit(map_block, cache.header, x0, y0, w, h, nil, map_row_bytes(), x0, y0, 1)
   if ok == nil then
+    cache.blit = nil
     draw_base(canvas)
   end
 end
 local minimap = require('minimap')
-cache.draw_minimap = function(canvas)
-  minimap.draw(canvas, {
+cache.map_state = function()
+  return {
     world = world, levels = levels, game_seed = game_seed, current_room = current_room,
     player_r = player_r, player_c = player_c, room = room_list[1], portals = portals,
     enemies = combat.enemies, mini = kMini, ink = kInk, paper = kPaper,
-  })
+  }
+end
+cache.draw_minimap = function(canvas)
+  minimap.draw(canvas, cache.map_state())
 end
 local function draw_map(canvas)
   if loading_view then
@@ -1624,15 +1566,18 @@ local function draw_map(canvas)
     canvas:text(x, y, words, scale, kInk)
     return
   end
+  local clip
   if cache.fresh then
     cache.fresh = false
   elseif base_valid() then
+    local want = cache.blit
     cache.blit_base(canvas)
+    if cache.blit ~= nil then clip = want end
   else
     draw_base(canvas)
   end
   cache.blit = nil
-  combat.draw(canvas)
+  combat.draw(canvas, clip)
 end
 -- page
 local function keep(widget)
@@ -1675,7 +1620,7 @@ local function update_texts()
     hearts_canvas:invalidate()
   end
   if counters_label ~= nil then
-    local text = string.format('Cleared %d  Kills %d', cleared, kills)
+    local text = rooms.counter_text(cleared, kills, world, levels, game_seed, current_room)
     if counters_label.text ~= text then
       counters_label.text = text
       counters_label:invalidate()
@@ -1700,7 +1645,7 @@ local function measure(width, height)
   local line = ui.line_height(4)
   if line == nil or line <= 0 then line = 44 end
   l4 = line
-  local top = kMargin + 2 * l4 + 16
+  local top = kMargin + 4 * l4 + 16
   kMini.x = W - kMargin - kMini.size
   kMini.y = H - kMargin - kMini.size
   local hint_top = H - kMargin - 2 * l4
@@ -1731,10 +1676,11 @@ local function build_page()
     status_label.color, status_label.background = kInk, kPaper
     status_label:place(kMargin, kMargin)
   end
-  counters_label = keep(ui.label(W - 2 * kMargin, l4))
+  counters_label = keep(ui.label(W - 2 * kMargin, 3 * l4))
   if counters_label ~= nil then
     counters_label.scale = 4
-    counters_label.align, counters_label.valign = 'left', 'middle'
+    counters_label.lines = 3
+    counters_label.align, counters_label.valign = 'left', 'top'
     counters_label.color, counters_label.background = kInk, kPaper
     counters_label:place(kMargin, kMargin + l4)
   end
@@ -1763,23 +1709,8 @@ local function build_page()
     hint_label.color, hint_label.background = kInk, kPaper
     hint_label:place(kMargin, H - kMargin - hint_h)
   end
-  local new_button = keep(ui.button(kMini.button_w, kMini.button_h))
-  if new_button ~= nil then
-    new_button.framed = false
-    new_button.background = kPaper
-    new_button.color = 4
-    if kMini.mark_face ~= nil then
-      new_button:font(kMini.mark_face)
-      new_button.title = kMini.mark
-      new_button.scale = 5
-    else
-      new_button.icon = 'reboot'
-    end
-    new_button.on_click = function()
-      if not walk.moving and not combat.busy and kMini.dialog == nil then kMini.ask_new = true end
-    end
-    new_button:place(kMargin, H - kMargin - hint_h - 12 - kMini.button_h)
-  end
+  minimap.buttons(keep, kMini, kMargin, H - kMargin - hint_h - 12 - kMini.button_h,
+    function() return not walk.moving and not combat.busy and kMini.dialog == nil end)
   map_canvas = ui.canvas(map_w, map_h)
   if map_canvas ~= nil then
     map_canvas:place(map_x, map_y)
@@ -1892,8 +1823,21 @@ local function show_map(mode)
   ui.present(mode or kCleanMode)
   wait_for_ink()
 end
-local function current_box()
-  return combat.box(walk.draw_x, walk.draw_y, walk.action)
+cache.open_map_view = function()
+  release_page()
+  local caps = ui.caps()
+  if caps ~= nil then W, H = caps.width, caps.height end
+  kMini.map_view = true
+  minimap.show_full(keep, kMini, W, H, kMargin, cache.map_state())
+  fresh_touch = true
+  ui.present(kCleanMode)
+  wait_for_ink()
+end
+cache.close_map_view = function()
+  kMini.map_view = false
+  build_page()
+  sync_view()
+  show_map(kCleanMode)
 end
 local function box_union(a, b)
   if a == nil then return b end
@@ -1904,6 +1848,11 @@ local function box_union(a, b)
   local y1 = math.max(a[2] + a[4], b[2] + b[4])
   return { x0, y0, x1 - x0, y1 - y0 }
 end
+local function current_box()
+  local b = combat.box(walk.draw_x, walk.draw_y, walk.action)
+  local occ = grid.occlusion_box(cache.cells, view_room, walk.draw_x, walk.draw_y, cam_x, cam_y)
+  return occ and box_union(b, occ) or b
+end
 local function clean_add(box)
   if box == nil then return end
   local x0 = math.max(0, box[1])
@@ -1911,6 +1860,7 @@ local function clean_add(box)
   local x1 = math.min(map_w, box[1] + box[3])
   local y1 = math.min(map_h, box[2] + box[4])
   if x1 <= x0 or y1 <= y0 then return end
+  x0 = x0 - (x0 % 8)
   if walk.clean == nil then
     walk.clean = { x0, y0, x1, y1 }
   else
@@ -1938,6 +1888,7 @@ local function paint_partial(old_box, new_box, mode, wait)
     local x1 = math.min(map_w, u[1] + u[3])
     local y1 = math.min(map_h, u[2] + u[4])
     if x1 > x0 and y1 > y0 then
+      x0 = x0 - (x0 % 8)
       cache.blit = { x0, y0, x1, y1 }
       map_canvas:invalidate(x0, y0, x1 - x0, y1 - y0)
     end
@@ -2286,7 +2237,83 @@ combat.enemy_sprite = function(e)
   if e.action == 'idle' then return base .. '0' end
   return base .. tostring(e.anim_frame)
 end
-combat.draw = function(canvas)
+combat.draw = function(canvas, clip)
+  local list = {}
+  local first_wy, first_wx = nil, nil
+  local function add_char(wx, wy, name)
+    list[#list + 1] = { wx = wx, wy = wy, rank = 100, name = name, char = true }
+    if first_wy == nil or wy < first_wy or (wy == first_wy and wx < first_wx) then
+      first_wy, first_wx = wy, wx
+    end
+  end
+  local function add_static(wx, wy, rank, name, sx, sy, portal)
+    local wall = (rank == 10 or rank == 20 or rank == 110 or rank == 111)
+    if wall and grid.hidden(wx, wy, rank, walk.draw_x, walk.draw_y) then return end
+    local cx, cy = wx - cam_x, wy - cam_y
+    if clip ~= nil then
+      local bx, by = cx + sx, cy + sy
+      if bx + 128 <= clip[1] or bx >= clip[3] or by + 160 <= clip[2] or by >= clip[4] then return end
+    end
+    list[#list + 1] = { wx = wx, wy = wy, rank = rank, name = name, sx = sx, sy = sy,
+                        portal = portal }
+  end
+  add_char(walk.draw_x, walk.draw_y, combat.player_sprite())
+  for sum = 2, cols + rows do
+    local cmin = math.max(1, sum - rows)
+    local cmax = math.min(cols, sum - 1)
+    for c = cmin, cmax do
+      local r = sum - c
+      local idx = index_of(r, c)
+      if room_at[idx] == view_room and floor_at[idx] ~= nil then
+        local wx, wy = (c - r) * kStepX, (c + r - 2) * kStepY
+        local portal = portal_at[idx] ~= nil
+        local name = cell_wall_ne[idx]
+        if name ~= nil then add_static(wx, wy, 10, name, -kAnchorX, -kAnchorY, portal) end
+        name = cell_wall_nw[idx]
+        if name ~= nil then add_static(wx, wy, 20, name, -kAnchorX, -kAnchorY, portal) end
+        name = cell_wallprop[idx]
+        if name ~= nil then add_static(wx, wy, 30, name, -kAnchorX, -kAnchorY, portal) end
+        name = cell_obj[idx]
+        if name ~= nil then add_static(wx, wy, 40, name, -kAnchorX, -kAnchorY, portal) end
+        local surface = cell_surf[idx]
+        if surface ~= nil then
+          for j = 1, #surface do
+            local item = surface[j]
+            add_static(wx, wy, 50 + j, item.name, item.ox - kAnchorX,
+                       item.oy - item.lift - kAnchorY, portal)
+          end
+        end
+        name = cell_wall_se[idx]
+        if name ~= nil then add_static(wx, wy, 110, name, -kAnchorX, -kAnchorY, portal) end
+        name = cell_wall_sw[idx]
+        if name ~= nil then add_static(wx, wy, 111, name, -kAnchorX, -kAnchorY, portal) end
+      end
+    end
+  end
+  for i = 1, #combat.enemies do
+    local e = combat.enemies[i]
+    if room_at[index_of(e.r, e.c)] == view_room then
+      add_char(e.draw_x, e.draw_y, combat.enemy_sprite(e))
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.wy ~= b.wy then return a.wy < b.wy end
+    if a.wx ~= b.wx then return a.wx < b.wx end
+    return a.rank < b.rank
+  end)
+  local function draw_item(it)
+    local cx, cy = it.wx - cam_x, it.wy - cam_y
+    if it.char then
+      if cx + char.x > 0 and cx - char.x < map_w and cy + (char.h - char.y) > 0 and cy - char.y < map_h then
+        sprite(canvas, cx - char.x, cy - char.y, it.name, char.w, char.h)
+      end
+    elseif cell_in_view(cx, cy) then
+      sprite(canvas, cx + it.sx, cy + it.sy, it.name)
+    end
+  end
+  for i = 1, #list do
+    if not list[i].char then draw_item(list[i]) end
+  end
   for i = 1, #combat.pickups do
     local p = combat.pickups[i]
     if room_at[p.idx] == view_room then
@@ -2299,74 +2326,14 @@ combat.draw = function(canvas)
       end
     end
   end
-  local list = {}
-  local first_wy, first_wx = nil, nil
-  local function add_char(wx, wy, name)
-    local item = { wx = wx, wy = wy, rank = 100, name = name, char = true }
-    list[#list + 1] = item
-    if first_wy == nil or wy < first_wy or (wy == first_wy and wx < first_wx) then
-      first_wy, first_wx = wy, wx
-    end
-  end
-  add_char(walk.draw_x, walk.draw_y, combat.player_sprite())
-  for i = 1, #combat.enemies do
-    local e = combat.enemies[i]
-    if room_at[index_of(e.r, e.c)] == view_room then
-      add_char(e.draw_x, e.draw_y, combat.enemy_sprite(e))
-    end
-  end
-  local function add_static(wx, wy, rank, name, sx, sy)
-    if first_wy == nil then return end
-    local after = wy > first_wy or
-                  (wy == first_wy and (wx > first_wx or (wx == first_wx and rank > 100)))
-    if after then
-      list[#list + 1] = { wx = wx, wy = wy, rank = rank, name = name, sx = sx, sy = sy }
-    end
-  end
-  for sum = 2, cols + rows do
-    local cmin = math.max(1, sum - rows)
-    local cmax = math.min(cols, sum - 1)
-    for c = cmin, cmax do
-      local r = sum - c
-      local idx = index_of(r, c)
-      if room_at[idx] == view_room and floor_at[idx] ~= nil and portal_at[idx] == nil then
-        local wx, wy = (c - r) * kStepX, (c + r - 2) * kStepY
-        local name = cell_wall_ne[idx]
-        if name ~= nil then add_static(wx, wy, 10, name, -kAnchorX, -kAnchorY) end
-        name = cell_wall_nw[idx]
-        if name ~= nil then add_static(wx, wy, 20, name, -kAnchorX, -kAnchorY) end
-        name = cell_wallprop[idx]
-        if name ~= nil then add_static(wx, wy, 30, name, -kAnchorX, -kAnchorY) end
-        name = cell_obj[idx]
-        if name ~= nil then add_static(wx, wy, 40, name, -kAnchorX, -kAnchorY) end
-        local surface = cell_surf[idx]
-        if surface ~= nil then
-          for j = 1, #surface do
-            local item = surface[j]
-            add_static(wx, wy, 50 + j, item.name, item.ox - kAnchorX, item.oy - item.lift - kAnchorY)
-          end
-        end
-        name = cell_wall_se[idx]
-        if name ~= nil then add_static(wx, wy, 110, name, -kAnchorX, -kAnchorY) end
-        name = cell_wall_sw[idx]
-        if name ~= nil then add_static(wx, wy, 111, name, -kAnchorX, -kAnchorY) end
-      end
-    end
-  end
-  table.sort(list, function(a, b)
-    if a.wy ~= b.wy then return a.wy < b.wy end
-    if a.wx ~= b.wx then return a.wx < b.wx end
-    return a.rank < b.rank
-  end)
   for i = 1, #list do
     local it = list[i]
-    local cx, cy = it.wx - cam_x, it.wy - cam_y
     if it.char then
-      if cx + char.x > 0 and cx - char.x < map_w and cy + (char.h - char.y) > 0 and cy - char.y < map_h then
-        sprite(canvas, cx - char.x, cy - char.y, it.name, char.w, char.h)
-      end
-    elseif cell_in_view(cx, cy) then
-      sprite(canvas, cx + it.sx, cy + it.sy, it.name)
+      draw_item(it)
+    elseif not it.portal and
+           (it.wy > first_wy or (it.wy == first_wy and
+            (it.wx > first_wx or (it.wx == first_wx and it.rank > 100)))) then
+      draw_item(it)
     end
   end
 end
@@ -2474,10 +2441,8 @@ combat.move_start = function(task)
   clean_add(old_box)
   clean_add(new_box)
   paint_partial(old_box, new_box, kFastMode, false)
-  e.action = 'idle'
-  e.anim_frame = 0
   clean_add(new_box)
-  if task.done ~= nil then task.done() end
+  combat.enemy_anim(e, 'walk', { 0, 1 }, false, task.done)
 end
 combat.start_clean = function()
   if combat.hp > 0 then update_texts() end
@@ -2729,6 +2694,13 @@ function on_resize()
     sync_draw_to_player()
   end
   walk.clean = nil
+  if kMini.map_view then
+    local caps = ui.caps()
+    if caps ~= nil then measure(caps.width, caps.height) else measure(W, H) end
+    cache_reset()
+    cache.open_map_view()
+    return
+  end
   build_page()
   cache_reset()
   sync_view()
@@ -2749,7 +2721,12 @@ while true do
   while gesture ~= nil do
     local kind_name = gesture.kind
     local gx, gy = gesture.x or 0, gesture.y or 0
-    if not kMini.swallow and kMini.dialog == nil and kind_name == 'tap' and not walk.moving then
+    if kMini.map_view and kind_name == 'tap' and
+       gx >= W - kMargin - kMini.button_w and gx <= W - kMargin and
+       gy >= kMargin and gy <= kMargin + kMini.button_h then
+      kMini.close_map = true
+    end
+    if not kMini.swallow and not kMini.map_view and kMini.dialog == nil and kind_name == 'tap' and not walk.moving then
       if fresh_touch then
         fresh_touch = false
         if cache.page_has_damage() then
@@ -2766,6 +2743,14 @@ while true do
     kMini.ask_new = false
     cache.open_new_game()
   end
+  if kMini.open_map then
+    kMini.open_map = false
+    cache.open_map_view()
+  end
+  if kMini.close_map then
+    kMini.close_map = false
+    cache.close_map_view()
+  end
   if kMini.start_new then
     kMini.start_new = false
     kMini.dialog_closed = false
@@ -2776,7 +2761,7 @@ while true do
     ui.present(kCleanMode)
     wait_for_ink()
   end
-  if kMini.dialog == nil then
+  if kMini.dialog == nil and not kMini.map_view then
     local now = sys.time_ms()
     combat.update(now)
     update_walk(now)

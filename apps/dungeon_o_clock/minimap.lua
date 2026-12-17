@@ -1,5 +1,90 @@
 local M = {}
 
+local function load_face(path)
+  if ui == nil or ui.load_font == nil then return nil end
+  return ui.load_font(path)
+end
+local reload_face = load_face('/res/reload.ttf')
+local map_face = load_face('/res/map.ttf')
+
+local root_canvas = {
+  clear = function(_, level) return ui.clear(level or 15) end,
+  rect = function(_, x, y, w, h, level) return ui.rect(x, y, w, h, level or 0) end,
+  line = function(_, x0, y0, x1, y1, level) return ui.line(x0, y0, x1, y1, level or 0) end,
+  circle = function(_, x, y, r, level) return ui.circle(x, y, r, level or 0) end,
+  disc = function(_, x, y, r, level) return ui.disc(x, y, r, level or 0) end,
+}
+
+local function make_button(keep, mini, is_map, x, y, ready)
+  local key = ui.button(mini.button_w, mini.button_h)
+  if key == nil then return end
+  key.framed = false
+  key.background = 15
+  key.color = 4
+  local face = is_map and map_face or reload_face
+  if face ~= nil then
+    key:font(face)
+    key.title = mini.mark
+    key.scale = 5
+  else
+    key.icon = is_map and 'home' or 'reboot'
+  end
+  key.on_click = function()
+    if ready == nil or ready() then
+      if is_map then mini.open_map = true else mini.ask_new = true end
+    end
+  end
+  key:place(x, y)
+  keep(key)
+end
+
+function M.buttons(keep, mini, x, y, ready)
+  make_button(keep, mini, false, x, y, ready)
+  make_button(keep, mini, true, x + mini.button_w + mini.gap, y, ready)
+end
+
+local function decode_shape(shape, w, h)
+  if type(shape) ~= 'string' then return nil end
+  local digits = (w + 3) // 4
+  local sep = shape:find(';', 1, true)
+  local floor = (sep ~= nil) and shape:sub(1, sep - 1) or shape
+  if w <= 0 or h <= 0 or #floor < h * digits then return nil end
+  local hex = '0123456789abcdef'
+  local rows = {}
+  for lr = 1, h do
+    local row = {}
+    local base = (lr - 1) * digits
+    for lc = 1, w do
+      local ch = floor:sub(base + (lc - 1) // 4 + 1, base + (lc - 1) // 4 + 1)
+      local n = hex:find(ch, 1, true)
+      if n == nil then return nil end
+      row[lc] = (math.floor((n - 1) / 2 ^ ((lc - 1) % 4)) % 2) == 1
+    end
+    rows[lr] = row
+  end
+  return rows
+end
+
+local function decode_walls(shape, w, h)
+  local walls = {}
+  local sep = (type(shape) == 'string') and shape:find(';', 1, true) or nil
+  if sep == nil then return walls end
+  local hex = '0123456789abcdef'
+  for tok in shape:sub(sep + 1):gmatch('[^;]+') do
+    local lr, lc, ch = tok:match('^(%d+),(%d+),(%x)$')
+    if lr ~= nil then
+      lr, lc = tonumber(lr), tonumber(lc)
+      local n = hex:find(ch, 1, true)
+      if n ~= nil and lr >= 1 and lr <= h and lc >= 1 and lc <= w then
+        local row = walls[lr]
+        if row == nil then row = {}; walls[lr] = row end
+        row[lc] = n - 1
+      end
+    end
+  end
+  return walls
+end
+
 local function build_layout(world)
   if world.mini_layout then return end
   world.mini_layout = true
@@ -170,34 +255,70 @@ local function build_layout(world)
   end
 end
 
-function M.draw(canvas, s)
+local function render(canvas, s, full)
   local world, levels, game_seed = s.world, s.levels, s.game_seed
   local current_room, player_r, player_c = s.current_room, s.player_r, s.player_c
   local local_room, portals, enemies = s.room, s.portals, s.enemies
   local mini, kInk, kPaper = s.mini, s.ink, s.paper
-  local size = mini.size
-  local cx, cy = size // 2, size // 2
-  local inner = mini.radius - mini.border - 1
+  local cx, cy, inner
+  if full ~= nil then
+    cx = full.x + full.w // 2
+    cy = full.y + full.h // 2
+    inner = 0
+  else
+    local size = mini.size
+    cx, cy = size // 2, size // 2
+    inner = mini.radius - mini.border - 1
+  end
   canvas:clear(kPaper)
 
-  local function clip(x0, y0, x1, y1)
-    local dx, dy = x1 - x0, y1 - y0
-    local ax, ay = x0 - cx, y0 - cy
-    local a = dx * dx + dy * dy
-    if a == 0 then
-      if ax * ax + ay * ay <= inner * inner then return x0, y0, x1, y1 end
-      return nil
+  local clip
+  if full ~= nil then
+    local fx0, fy0 = full.x, full.y
+    local fx1, fy1 = full.x + full.w, full.y + full.h
+    clip = function(x0, y0, x1, y1)
+      local dx, dy = x1 - x0, y1 - y0
+      local t0, t1 = 0, 1
+      if dx == 0 then
+        if x0 < fx0 or x0 > fx1 then return nil end
+      else
+        local a, b = (fx0 - x0) / dx, (fx1 - x0) / dx
+        if a > b then a, b = b, a end
+        if a > t0 then t0 = a end
+        if b < t1 then t1 = b end
+        if t0 > t1 then return nil end
+      end
+      if dy == 0 then
+        if y0 < fy0 or y0 > fy1 then return nil end
+      else
+        local a, b = (fy0 - y0) / dy, (fy1 - y0) / dy
+        if a > b then a, b = b, a end
+        if a > t0 then t0 = a end
+        if b < t1 then t1 = b end
+        if t0 > t1 then return nil end
+      end
+      return x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1
     end
-    local b = 2 * (ax * dx + ay * dy)
-    local c = ax * ax + ay * ay - inner * inner
-    local d = b * b - 4 * a * c
-    if d < 0 then return nil end
-    local sq = math.sqrt(d)
-    local t0, t1 = (-b - sq) / (2 * a), (-b + sq) / (2 * a)
-    if t0 < 0 then t0 = 0 end
-    if t1 > 1 then t1 = 1 end
-    if t0 > t1 then return nil end
-    return x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1
+  else
+    clip = function(x0, y0, x1, y1)
+      local dx, dy = x1 - x0, y1 - y0
+      local ax, ay = x0 - cx, y0 - cy
+      local a = dx * dx + dy * dy
+      if a == 0 then
+        if ax * ax + ay * ay <= inner * inner then return x0, y0, x1, y1 end
+        return nil
+      end
+      local b = 2 * (ax * dx + ay * dy)
+      local c = ax * ax + ay * ay - inner * inner
+      local d = b * b - 4 * a * c
+      if d < 0 then return nil end
+      local sq = math.sqrt(d)
+      local t0, t1 = (-b - sq) / (2 * a), (-b + sq) / (2 * a)
+      if t0 < 0 then t0 = 0 end
+      if t1 > 1 then t1 = 1 end
+      if t0 > t1 then return nil end
+      return x0 + dx * t0, y0 + dy * t0, x0 + dx * t1, y0 + dy * t1
+    end
   end
 
   local function seg(x0, y0, x1, y1, level)
@@ -220,6 +341,17 @@ function M.draw(canvas, s)
     if x1 <= x0 then return end
     seg(x0, y, x1, y)
     seg(x0, y + 1, x1, y + 1)
+  end
+
+  local function fill_rect(x, y, w, h, level)
+    if full ~= nil then
+      local x0, y0 = math.max(x, full.x), math.max(y, full.y)
+      local x1, y1 = math.min(x + w, full.x + full.w), math.min(y + h, full.y + full.h)
+      if x1 <= x0 or y1 <= y0 then return end
+      canvas:rect(x0, y0, x1 - x0, y1 - y0, level)
+    else
+      canvas:rect(x, y, w, h, level)
+    end
   end
 
   local function vwall(x, y0, y1)
@@ -255,7 +387,7 @@ function M.draw(canvas, s)
   end
 
   local function stairs(x, y, kind)
-    canvas:rect(x - 8, y - 8, 17, 17, kPaper)
+    fill_rect(x - 8, y - 8, 17, 17, kPaper)
     thick(x - 6, y - 5, x - 6, y + 5)
     thick(x - 2, y - 5, x - 2, y + 5)
     thick(x - 6, y - 3, x - 2, y - 3)
@@ -275,18 +407,60 @@ function M.draw(canvas, s)
   build_layout(world)
   local cur = world.rooms[current_room]
   local center_x, center_y = 0, 0
-  if cur ~= nil then
-    local fx, fy = 0.5, 0.5
-    if local_room ~= nil and local_room.w > 0 and local_room.h > 0 then
-      fx = (player_c - local_room.x + 0.5) / local_room.w
-      fy = (player_r - local_room.y + 0.5) / local_room.h
-      if fx < 0 then fx = 0 elseif fx > 1 then fx = 1 end
-      if fy < 0 then fy = 0 elseif fy > 1 then fy = 1 end
+  local scale
+  if full ~= nil then
+    local minx, miny, maxx, maxy
+    for id = 1, #world.rooms do
+      local room = world.rooms[id]
+      if room.mx ~= nil then
+        local x0, y0 = room.mx, room.my
+        local x1, y1 = x0 + room.mw, y0 + room.mh
+        if minx == nil or x0 < minx then minx = x0 end
+        if maxx == nil or x1 > maxx then maxx = x1 end
+        if miny == nil or y0 < miny then miny = y0 end
+        if maxy == nil or y1 > maxy then maxy = y1 end
+      end
     end
-    center_x = cur.mx + fx * cur.mw
-    center_y = cur.my + fy * cur.mh
+    if minx == nil then minx, miny, maxx, maxy = 0, 0, 1, 1 end
+    center_x, center_y = (minx + maxx) / 2, (miny + maxy) / 2
+    local spanx, spany = maxx - minx, maxy - miny
+    if spanx < 0.001 then spanx = 0.001 end
+    if spany < 0.001 then spany = 0.001 end
+    local pad = 18
+    local sx = (full.w - 2 * pad) / spanx
+    local sy = (full.h - 2 * pad) / spany
+    scale = math.min(sx, sy)
+    if scale < 0.1 then scale = 0.1 end
+  else
+    if cur ~= nil then
+      local fx, fy = 0.5, 0.5
+      if local_room ~= nil and local_room.w > 0 and local_room.h > 0 then
+        fx = (player_c - local_room.x + 0.5) / local_room.w
+        fy = (player_r - local_room.y + 0.5) / local_room.h
+        if fx < 0 then fx = 0 elseif fx > 1 then fx = 1 end
+        if fy < 0 then fy = 0 elseif fy > 1 then fy = 1 end
+      end
+      center_x = cur.mx + fx * cur.mw
+      center_y = cur.my + fy * cur.mh
+    end
+    scale = inner / 15
   end
-  local scale = inner / 15
+
+  local function in_box(bx, by, bw, bh)
+    if full ~= nil then
+      return not (bx > full.x + full.w or bx + bw < full.x or
+                  by > full.y + full.h or by + bh < full.y)
+    end
+    return not (bx > cx + inner or bx + bw < cx - inner or
+                by > cy + inner or by + bh < cy - inner)
+  end
+  local function in_point(x, y)
+    if full ~= nil then
+      return x >= full.x and x <= full.x + full.w and y >= full.y and y <= full.y + full.h
+    end
+    local dx, dy = x - cx, y - cy
+    return dx * dx + dy * dy <= inner * inner
+  end
 
   local function room_box(room)
     local sx0 = cx + (room.mx - center_x) * scale
@@ -299,6 +473,54 @@ function M.draw(canvas, s)
     if bw < 3 then bw = 3 end
     if bh < 3 then bh = 3 end
     return bx, by, bw, bh
+  end
+
+  local function room_shape(room, id)
+    local shape, w, h
+    if id == current_room and local_room ~= nil and local_room.shape ~= nil then
+      shape, w, h = local_room.shape, local_room.w, local_room.h
+    else
+      local rec = levels[tostring(game_seed) .. ':' .. tostring(id)]
+      if rec ~= nil and rec.shape ~= nil and rec.shape ~= '' then
+        shape, w, h = rec.shape, rec.w, rec.h
+      end
+    end
+    if shape == nil then return nil end
+    local cache = world.mini_shapes
+    if cache == nil then cache = {}; world.mini_shapes = cache end
+    local hit = cache[id]
+    if hit ~= nil and hit.shape == shape and hit.w == w and hit.h == h then
+      return hit.rows, hit.walls, w, h
+    end
+    local rows = decode_shape(shape, w, h)
+    if rows == nil then return nil end
+    local walls = decode_walls(shape, w, h)
+    cache[id] = { shape = shape, w = w, h = h, rows = rows, walls = walls }
+    return rows, walls, w, h
+  end
+
+  local function shape_box(bx, by, bw, bh, rows, walls, w, h)
+    local xs, ys = {}, {}
+    for c = 0, w do xs[c + 1] = bx + math.floor(c * bw / w + 0.5) end
+    for r = 0, h do ys[r + 1] = by + math.floor(r * bh / h + 0.5) end
+    local function alive(lr, lc)
+      local row = rows[lr]
+      return row ~= nil and row[lc] == true
+    end
+    for lr = 1, h do
+      for lc = 1, w do
+        if alive(lr, lc) then
+          local x0, x1 = xs[lc], xs[lc + 1]
+          local y0, y1 = ys[lr], ys[lr + 1]
+          local wrow = walls[lr]
+          local bits = (wrow ~= nil and wrow[lc]) or 0
+          if not alive(lr - 1, lc) or (bits % 2) >= 1 then hwall(x0, x1, y0) end
+          if not alive(lr + 1, lc) or math.floor(bits / 8) % 2 == 1 then hwall(x0, x1, y1) end
+          if not alive(lr, lc - 1) or math.floor(bits / 2) % 2 == 1 then vwall(x0, y0, y1) end
+          if not alive(lr, lc + 1) or math.floor(bits / 4) % 2 == 1 then vwall(x1, y0, y1) end
+        end
+      end
+    end
   end
 
   local function room_point(room, r, c)
@@ -349,12 +571,16 @@ function M.draw(canvas, s)
     local room = world.rooms[id]
     if is_seen(id) and not room.mini_corridor then
       local bx, by, bw, bh = room_box(room)
-      if not (bx > cx + inner or bx + bw < cx - inner or
-              by > cy + inner or by + bh < cy - inner) then
-        hwall(bx, bx + bw, by)
-        hwall(bx, bx + bw, by + bh)
-        vwall(bx, by, by + bh)
-        vwall(bx + bw, by, by + bh)
+      if in_box(bx, by, bw, bh) then
+        local rows, walls, w, h = room_shape(room, id)
+        if rows ~= nil then
+          shape_box(bx, by, bw, bh, rows, walls, w, h)
+        else
+          hwall(bx, bx + bw, by)
+          hwall(bx, bx + bw, by + bh)
+          vwall(bx, by, by + bh)
+          vwall(bx + bw, by, by + bh)
+        end
       end
     end
   end
@@ -363,8 +589,7 @@ function M.draw(canvas, s)
     local room = world.rooms[id]
     if is_seen(id) and not room.mini_corridor then
       local bx, by, bw, bh = room_box(room)
-      if not (bx > cx + inner or bx + bw < cx - inner or
-              by > cy + inner or by + bh < cy - inner) then
+      if in_box(bx, by, bw, bh) then
         for k = 1, #sides do
           local side = sides[k]
           local d = room.doors and room.doors[side]
@@ -394,13 +619,17 @@ function M.draw(canvas, s)
     local room = world.rooms[id]
     if is_seen(id) and room.mini_corridor then
       local bx, by, bw, bh = room_box(room)
-      if not (bx > cx + inner or bx + bw < cx - inner or
-              by > cy + inner or by + bh < cy - inner) then
-        canvas:rect(bx, by, bw + 2, bh + 2, kPaper)
-        hwall(bx, bx + bw, by)
-        hwall(bx, bx + bw, by + bh)
-        vwall(bx, by, by + bh)
-        vwall(bx + bw, by, by + bh)
+      if in_box(bx, by, bw, bh) then
+        fill_rect(bx, by, bw + 2, bh + 2, kPaper)
+        local rows, walls, w, h = room_shape(room, id)
+        if rows ~= nil then
+          shape_box(bx, by, bw, bh, rows, walls, w, h)
+        else
+          hwall(bx, bx + bw, by)
+          hwall(bx, bx + bw, by + bh)
+          vwall(bx, by, by + bh)
+          vwall(bx + bw, by, by + bh)
+        end
       end
     end
   end
@@ -413,8 +642,7 @@ function M.draw(canvas, s)
       elseif room.role == 'catacombs' or room.role == 'royal_hall' then kind = 'down' end
       if kind ~= nil then
         local bx, by, bw, bh = room_box(room)
-        if not (bx > cx + inner or bx + bw < cx - inner or
-                by > cy + inner or by + bh < cy - inner) then
+        if in_box(bx, by, bw, bh) then
           local fx, fy = 0.5, 0.5
           if room.stair ~= nil then
             kind = room.stair.kind or kind
@@ -448,8 +676,7 @@ function M.draw(canvas, s)
           else
             sy = by + bh // 2
           end
-          local dx, dy = sx - cx, sy - cy
-          if dx * dx + dy * dy <= inner * inner then
+          if in_point(sx, sy) then
             stairs(sx, sy, kind)
           end
         end
@@ -468,13 +695,57 @@ function M.draw(canvas, s)
         end
       end
     end
-    canvas:disc(cx, cy, 4, kInk)
+    if full ~= nil then
+      local fx, fy = 0.5, 0.5
+      if local_room ~= nil and local_room.w > 0 and local_room.h > 0 then
+        fx = (player_c - local_room.x + 0.5) / local_room.w
+        fy = (player_r - local_room.y + 0.5) / local_room.h
+        if fx < 0 then fx = 0 elseif fx > 1 then fx = 1 end
+        if fy < 0 then fy = 0 elseif fy > 1 then fy = 1 end
+      end
+      local bx, by, bw, bh = room_box(cur)
+      local px = bx + math.floor(fx * bw + 0.5)
+      local py = by + math.floor(fy * bh + 0.5)
+      canvas:disc(px, py, 14, kPaper)
+      canvas:circle(px, py, 13, kInk)
+      canvas:circle(px, py, 12, kInk)
+      canvas:disc(px, py, 6, kInk)
+      thick(px - 24, py, px - 17, py)
+      thick(px + 17, py, px + 24, py)
+      thick(px, py - 24, px, py - 17)
+      thick(px, py + 17, px, py + 24)
+    else
+      canvas:disc(cx, cy, 4, kInk)
+    end
   end
 
-  for d = 0, mini.border - 1 do
-    canvas:circle(cx, cy, mini.radius - d, kInk)
+  if full == nil then
+    for d = 0, mini.border - 1 do
+      canvas:circle(cx, cy, mini.radius - d, kInk)
+    end
+    mini.dirty = false
   end
-  mini.dirty = false
+end
+
+function M.draw(canvas, s) render(canvas, s, nil) end
+function M.draw_area(canvas, s, area) render(canvas, s, area) end
+
+function M.show_full(keep, mini, W, H, margin, s)
+  local top = margin + mini.button_h + mini.gap
+  local area = { x = margin, y = top, w = W - 2 * margin, h = H - margin - top }
+  if area.w < 1 then area.w = 1 end
+  if area.h < 1 then area.h = 1 end
+  render(root_canvas, s, area)
+  local close = ui.button(mini.button_w, mini.button_h)
+  if close ~= nil then
+    close.framed = false
+    close.background = s.paper or 15
+    close.color = 4
+    close.icon = 'close'
+    close.on_click = function() mini.close_map = true end
+    close:place(W - margin - mini.button_w, margin)
+    keep(close)
+  end
 end
 
 return M

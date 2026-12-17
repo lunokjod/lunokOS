@@ -1,0 +1,1114 @@
+{
+  "schema_version": 2,
+  "criatura": "Brotet",
+  "imatge": "brotet_tileset_definitiu_73.png",
+  "atlas": {
+    "width": 3000,
+    "height": 10400,
+    "columns": 6,
+    "rows": 13,
+    "frame_width": 500,
+    "frame_height": 800,
+    "frame_count": 73,
+    "coordinate_origin": "top-left",
+    "index_base": 0,
+    "unit": "px",
+    "background": "transparent",
+    "grayscale_levels": [
+      0,
+      17,
+      34,
+      51,
+      68,
+      85,
+      102,
+      119,
+      136,
+      153,
+      170,
+      187,
+      204,
+      221,
+      238,
+      255
+    ],
+    "empty_cells": 5
+  },
+  "frames": [
+    {
+      "index": 0,
+      "id": "egg_cracked",
+      "nom": "Ou esquerdat",
+      "descripcio": "L’ou es comença a esquerdar.",
+      "fila": 0,
+      "columna": 0,
+      "x": 0,
+      "y": 0,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 1,
+      "id": "hatching",
+      "nom": "Eclosió",
+      "descripcio": "El Brotet treu el cap de l’ou.",
+      "fila": 0,
+      "columna": 1,
+      "x": 500,
+      "y": 0,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 2,
+      "id": "hatched",
+      "nom": "Naixement",
+      "descripcio": "El Brotet surt de l’ou amb les closques al costat.",
+      "fila": 0,
+      "columna": 2,
+      "x": 1000,
+      "y": 0,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 3,
+      "id": "idle",
+      "nom": "Repòs",
+      "descripcio": "Dempeus, amb els ulls oberts.",
+      "fila": 0,
+      "columna": 3,
+      "x": 1500,
+      "y": 0,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 4,
+      "id": "idle_blink",
+      "nom": "Parpelleig",
+      "descripcio": "Tanca els ulls un instant.",
+      "fila": 0,
+      "columna": 4,
+      "x": 2000,
+      "y": 0,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 5,
+      "id": "idle_breathe",
+      "nom": "Respiració",
+      "descripcio": "Repòs amb una variació lleu de postura.",
+      "fila": 0,
+      "columna": 5,
+      "x": 2500,
+      "y": 0,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 6,
+      "id": "happy",
+      "nom": "Alegria",
+      "descripcio": "Somriu amb els ulls tancats.",
+      "fila": 1,
+      "columna": 0,
+      "x": 0,
+      "y": 800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 7,
+      "id": "happy_arms_up",
+      "nom": "Celebració",
+      "descripcio": "Aixeca els braços amb alegria.",
+      "fila": 1,
+      "columna": 1,
+      "x": 500,
+      "y": 800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 8,
+      "id": "happy_jump",
+      "nom": "Salt",
+      "descripcio": "Salta d’alegria.",
+      "fila": 1,
+      "columna": 2,
+      "x": 1000,
+      "y": 800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 9,
+      "id": "eat_hold",
+      "nom": "Menjar",
+      "descripcio": "Sosté una fruita abans de menjar.",
+      "fila": 1,
+      "columna": 3,
+      "x": 1500,
+      "y": 800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 10,
+      "id": "eat_chew",
+      "nom": "Mastegar",
+      "descripcio": "Mastega la fruita.",
+      "fila": 1,
+      "columna": 4,
+      "x": 2000,
+      "y": 800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 11,
+      "id": "eat_satisfied",
+      "nom": "Satisfacció",
+      "descripcio": "Acaba de menjar i somriu.",
+      "fila": 1,
+      "columna": 5,
+      "x": 2500,
+      "y": 800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 12,
+      "id": "sleep",
+      "nom": "Dormir",
+      "descripcio": "Descansa assegut amb els ulls tancats.",
+      "fila": 2,
+      "columna": 0,
+      "x": 0,
+      "y": 1600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 13,
+      "id": "sleep_breathe",
+      "nom": "Respiració dormint",
+      "descripcio": "Variació de la postura mentre dorm.",
+      "fila": 2,
+      "columna": 1,
+      "x": 500,
+      "y": 1600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 14,
+      "id": "sad",
+      "nom": "Tristesa",
+      "descripcio": "Mostra una expressió trista.",
+      "fila": 2,
+      "columna": 2,
+      "x": 1000,
+      "y": 1600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 15,
+      "id": "hungry",
+      "nom": "Gana",
+      "descripcio": "Es toca la panxa amb expressió de gana.",
+      "fila": 2,
+      "columna": 3,
+      "x": 1500,
+      "y": 1600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 16,
+      "id": "thirsty",
+      "nom": "Set",
+      "descripcio": "Sosté un got buit amb expressió de set.",
+      "fila": 2,
+      "columna": 4,
+      "x": 2000,
+      "y": 1600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 17,
+      "id": "tired",
+      "nom": "Cansament",
+      "descripcio": "Badalla i té els ulls tancats.",
+      "fila": 2,
+      "columna": 5,
+      "x": 2500,
+      "y": 1600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 18,
+      "id": "bored",
+      "nom": "Avorriment",
+      "descripcio": "Seu amb expressió avorrida.",
+      "fila": 3,
+      "columna": 0,
+      "x": 0,
+      "y": 2400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 19,
+      "id": "angry",
+      "nom": "Enuig",
+      "descripcio": "Creua els braços i arrufa les celles.",
+      "fila": 3,
+      "columna": 1,
+      "x": 500,
+      "y": 2400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 20,
+      "id": "lonely",
+      "nom": "Solitud",
+      "descripcio": "Té una expressió trista i una llàgrima.",
+      "fila": 3,
+      "columna": 2,
+      "x": 1000,
+      "y": 2400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 21,
+      "id": "sick",
+      "nom": "Malalt",
+      "descripcio": "Es toca la panxa i mostra malestar.",
+      "fila": 3,
+      "columna": 3,
+      "x": 1500,
+      "y": 2400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 22,
+      "id": "fever",
+      "nom": "Febre",
+      "descripcio": "Porta una compresa freda al front i tremola.",
+      "fila": 3,
+      "columna": 4,
+      "x": 2000,
+      "y": 2400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 23,
+      "id": "very_sick",
+      "nom": "Malaltia greu",
+      "descripcio": "Està assegut amb un termòmetre i el brot pansit.",
+      "fila": 3,
+      "columna": 5,
+      "x": 2500,
+      "y": 2400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 24,
+      "id": "medicine_take",
+      "nom": "Prendre medicació",
+      "descripcio": "Rep una cullerada de medicació.",
+      "fila": 4,
+      "columna": 0,
+      "x": 0,
+      "y": 3200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 25,
+      "id": "medicine_swallow",
+      "nom": "Empassar medicació",
+      "descripcio": "Tanca els ulls mentre empassa.",
+      "fila": 4,
+      "columna": 1,
+      "x": 500,
+      "y": 3200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 26,
+      "id": "recovered",
+      "nom": "Recuperació",
+      "descripcio": "Es mostra animat i saludable.",
+      "fila": 4,
+      "columna": 2,
+      "x": 1000,
+      "y": 3200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 27,
+      "id": "dirty",
+      "nom": "Brutícia",
+      "descripcio": "Té taques de brutícia al cos.",
+      "fila": 4,
+      "columna": 3,
+      "x": 1500,
+      "y": 3200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 28,
+      "id": "bath",
+      "nom": "Bany",
+      "descripcio": "Es renta envoltat de bombolles de sabó.",
+      "fila": 4,
+      "columna": 4,
+      "x": 2000,
+      "y": 3200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 29,
+      "id": "clean",
+      "nom": "Net",
+      "descripcio": "Està net i somriu amb brillantors.",
+      "fila": 4,
+      "columna": 5,
+      "x": 2500,
+      "y": 3200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 30,
+      "id": "toilet_urge",
+      "nom": "Necessitat de fer caca",
+      "descripcio": "Mostra incomoditat perquè necessita anar al vàter.",
+      "fila": 5,
+      "columna": 0,
+      "x": 0,
+      "y": 4000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 31,
+      "id": "toilet",
+      "nom": "Vàter",
+      "descripcio": "Seu a l’orinal amb els ulls tancats.",
+      "fila": 5,
+      "columna": 1,
+      "x": 500,
+      "y": 4000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 32,
+      "id": "toilet_done",
+      "nom": "Alleujament",
+      "descripcio": "Somriu després de fer caca, amb els residus al costat.",
+      "fila": 5,
+      "columna": 2,
+      "x": 1000,
+      "y": 4000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 33,
+      "id": "play_hold",
+      "nom": "Jugar amb pilota",
+      "descripcio": "Sosté una pilota i somriu.",
+      "fila": 5,
+      "columna": 3,
+      "x": 1500,
+      "y": 4000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 34,
+      "id": "play_throw",
+      "nom": "Llançar pilota",
+      "descripcio": "Llança la pilota cap amunt.",
+      "fila": 5,
+      "columna": 4,
+      "x": 2000,
+      "y": 4000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 35,
+      "id": "play_catch",
+      "nom": "Agafar pilota",
+      "descripcio": "Recupera la pilota i celebra el joc.",
+      "fila": 5,
+      "columna": 5,
+      "x": 2500,
+      "y": 4000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 36,
+      "id": "dying",
+      "nom": "Agonia",
+      "descripcio": "Es troba debilitat i estirat, amb el brot pansit.",
+      "fila": 6,
+      "columna": 0,
+      "x": 0,
+      "y": 4800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 37,
+      "id": "dead",
+      "nom": "Mort",
+      "descripcio": "Està immòbil, amb els ulls tancats i el brot pansit.",
+      "fila": 6,
+      "columna": 1,
+      "x": 500,
+      "y": 4800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 38,
+      "id": "memorial",
+      "nom": "Memorial",
+      "descripcio": "Una figura d’esperit amable apareix sobre una làpida.",
+      "fila": 6,
+      "columna": 2,
+      "x": 1000,
+      "y": 4800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 39,
+      "id": "baby",
+      "nom": "Nadó",
+      "descripcio": "Versió petita amb un brot curt.",
+      "fila": 6,
+      "columna": 3,
+      "x": 1500,
+      "y": 4800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 40,
+      "id": "adult",
+      "nom": "Adult",
+      "descripcio": "Versió adulta amb el brot desenvolupat.",
+      "fila": 6,
+      "columna": 4,
+      "x": 2000,
+      "y": 4800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 41,
+      "id": "elder",
+      "nom": "Ancià",
+      "descripcio": "Versió gran amb bastó i fulles caigudes.",
+      "fila": 6,
+      "columna": 5,
+      "x": 2500,
+      "y": 4800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 42,
+      "id": "egg_intact",
+      "nom": "Ou intacte",
+      "descripcio": "Ou tancat, sense esquerdes.",
+      "fila": 7,
+      "columna": 0,
+      "x": 0,
+      "y": 5600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 43,
+      "id": "egg_rock_left",
+      "nom": "Ou balancejant a l’esquerra",
+      "descripcio": "L’ou es mou lleugerament cap a l’esquerra.",
+      "fila": 7,
+      "columna": 1,
+      "x": 500,
+      "y": 5600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 44,
+      "id": "egg_rock_right",
+      "nom": "Ou balancejant a la dreta",
+      "descripcio": "L’ou es mou lleugerament cap a la dreta.",
+      "fila": 7,
+      "columna": 2,
+      "x": 1000,
+      "y": 5600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 45,
+      "id": "drink_hold",
+      "nom": "Preparar-se per beure",
+      "descripcio": "Sosté un got d’aigua.",
+      "fila": 7,
+      "columna": 3,
+      "x": 1500,
+      "y": 5600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 46,
+      "id": "drink_sip",
+      "nom": "Beure aigua",
+      "descripcio": "Fa un glop d’aigua del got.",
+      "fila": 7,
+      "columna": 4,
+      "x": 2000,
+      "y": 5600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 47,
+      "id": "drink_satisfied",
+      "nom": "Set saciada",
+      "descripcio": "Somriu després de beure.",
+      "fila": 7,
+      "columna": 5,
+      "x": 2500,
+      "y": 5600,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 48,
+      "id": "wake_stretch",
+      "nom": "Despertar-se",
+      "descripcio": "Estira els braços amb els ulls tancats.",
+      "fila": 8,
+      "columna": 0,
+      "x": 0,
+      "y": 6400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 49,
+      "id": "wake_awake",
+      "nom": "Despert",
+      "descripcio": "Obre els ulls i es mostra actiu.",
+      "fila": 8,
+      "columna": 1,
+      "x": 500,
+      "y": 6400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 50,
+      "id": "pet_approach",
+      "nom": "Acariciar: apropar la mà",
+      "descripcio": "Una mà s’apropa al seu cap.",
+      "fila": 8,
+      "columna": 2,
+      "x": 1000,
+      "y": 6400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 51,
+      "id": "pet_touch",
+      "nom": "Acariciar",
+      "descripcio": "Rep una carícia al cap amb alegria.",
+      "fila": 8,
+      "columna": 3,
+      "x": 1500,
+      "y": 6400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 52,
+      "id": "pet_happy",
+      "nom": "Content per la carícia",
+      "descripcio": "Somriu amb una expressió afectuosa.",
+      "fila": 8,
+      "columna": 4,
+      "x": 2000,
+      "y": 6400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 53,
+      "id": "attention_call",
+      "nom": "Demanar atenció",
+      "descripcio": "Aixeca un braç i mira cap amunt.",
+      "fila": 8,
+      "columna": 5,
+      "x": 2500,
+      "y": 6400,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 54,
+      "id": "attention_wave",
+      "nom": "Insistir per obtenir atenció",
+      "descripcio": "Aixeca els braços i obre la boca.",
+      "fila": 9,
+      "columna": 0,
+      "x": 0,
+      "y": 7200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 55,
+      "id": "food_refuse",
+      "nom": "Rebutjar menjar",
+      "descripcio": "Gira la cara davant del menjar ofert.",
+      "fila": 9,
+      "columna": 1,
+      "x": 500,
+      "y": 7200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 56,
+      "id": "food_push_away",
+      "nom": "Apartar menjar",
+      "descripcio": "Aparta la fruita amb una expressió tossuda.",
+      "fila": 9,
+      "columna": 2,
+      "x": 1000,
+      "y": 7200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 57,
+      "id": "medicine_refuse",
+      "nom": "Rebutjar medicació",
+      "descripcio": "Gira el cap davant la cullera de medicació.",
+      "fila": 9,
+      "columna": 3,
+      "x": 1500,
+      "y": 7200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 58,
+      "id": "medicine_push_away",
+      "nom": "Apartar medicació",
+      "descripcio": "Aparta la cullera de medicació.",
+      "fila": 9,
+      "columna": 4,
+      "x": 2000,
+      "y": 7200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 59,
+      "id": "poop_cleaning",
+      "nom": "Netejar excrements",
+      "descripcio": "Utilitza una pala petita per recollir els residus.",
+      "fila": 9,
+      "columna": 5,
+      "x": 2500,
+      "y": 7200,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 60,
+      "id": "poop_cleaned",
+      "nom": "Excrements recollits",
+      "descripcio": "Es mostra satisfet després de netejar.",
+      "fila": 10,
+      "columna": 0,
+      "x": 0,
+      "y": 8000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 61,
+      "id": "scared_startle",
+      "nom": "Espant",
+      "descripcio": "Obre els ulls i aixeca els braços, sobresaltat.",
+      "fila": 10,
+      "columna": 1,
+      "x": 500,
+      "y": 8000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 62,
+      "id": "scared_hide",
+      "nom": "Por",
+      "descripcio": "S’ajup i es tapa la cara.",
+      "fila": 10,
+      "columna": 2,
+      "x": 1000,
+      "y": 8000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 63,
+      "id": "surprised",
+      "nom": "Sorpresa",
+      "descripcio": "Obre molt els ulls i la boca.",
+      "fila": 10,
+      "columna": 3,
+      "x": 1500,
+      "y": 8000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 64,
+      "id": "surprised_happy",
+      "nom": "Sorpresa agradable",
+      "descripcio": "Somriu amb una expressió de sorpresa agradable.",
+      "fila": 10,
+      "columna": 4,
+      "x": 2000,
+      "y": 8000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 65,
+      "id": "train_listen",
+      "nom": "Entrenament: escoltar",
+      "descripcio": "Escolta atentament i es concentra.",
+      "fila": 10,
+      "columna": 5,
+      "x": 2500,
+      "y": 8000,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 66,
+      "id": "train_perform",
+      "nom": "Entrenament: practicar",
+      "descripcio": "Practica l’equilibri amb una pilota.",
+      "fila": 11,
+      "columna": 0,
+      "x": 0,
+      "y": 8800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 67,
+      "id": "train_praise",
+      "nom": "Entrenament: recompensa",
+      "descripcio": "Somriu amb orgull en rebre una estrella.",
+      "fila": 11,
+      "columna": 1,
+      "x": 500,
+      "y": 8800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 68,
+      "id": "game_win_trophy",
+      "nom": "Guanyar el joc",
+      "descripcio": "Sosté un trofeu content.",
+      "fila": 11,
+      "columna": 2,
+      "x": 1000,
+      "y": 8800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 69,
+      "id": "game_win_jump",
+      "nom": "Celebrar victòria",
+      "descripcio": "Salta i celebra amb el trofeu.",
+      "fila": 11,
+      "columna": 3,
+      "x": 1500,
+      "y": 8800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 70,
+      "id": "game_win_rest",
+      "nom": "Victòria: satisfacció",
+      "descripcio": "Descansa content amb el trofeu.",
+      "fila": 11,
+      "columna": 4,
+      "x": 2000,
+      "y": 8800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 71,
+      "id": "game_lose",
+      "nom": "Perdre el joc",
+      "descripcio": "Mostra una expressió decebuda.",
+      "fila": 11,
+      "columna": 5,
+      "x": 2500,
+      "y": 8800,
+      "width": 500,
+      "height": 800
+    },
+    {
+      "index": 72,
+      "id": "game_retry",
+      "nom": "Tornar-ho a intentar",
+      "descripcio": "Es mostra decidit i preparat per jugar una altra vegada.",
+      "fila": 12,
+      "columna": 0,
+      "x": 0,
+      "y": 9600,
+      "width": 500,
+      "height": 800
+    }
+  ],
+  "animations": {
+    "hatching": {
+      "frames": [
+        "egg_cracked",
+        "hatching",
+        "hatched"
+      ],
+      "loop": false
+    },
+    "idle_blink": {
+      "frames": [
+        "idle",
+        "idle_blink"
+      ],
+      "loop": true
+    },
+    "idle_breathe": {
+      "frames": [
+        "idle",
+        "idle_breathe"
+      ],
+      "loop": true
+    },
+    "happy": {
+      "frames": [
+        "happy",
+        "happy_arms_up",
+        "happy_jump"
+      ],
+      "loop": true
+    },
+    "eat": {
+      "frames": [
+        "eat_hold",
+        "eat_chew",
+        "eat_satisfied"
+      ],
+      "loop": false
+    },
+    "sleep": {
+      "frames": [
+        "sleep",
+        "sleep_breathe"
+      ],
+      "loop": true
+    },
+    "medicine": {
+      "frames": [
+        "medicine_take",
+        "medicine_swallow",
+        "recovered"
+      ],
+      "loop": false
+    },
+    "bath": {
+      "frames": [
+        "dirty",
+        "bath",
+        "clean"
+      ],
+      "loop": false
+    },
+    "toilet": {
+      "frames": [
+        "toilet_urge",
+        "toilet",
+        "toilet_done"
+      ],
+      "loop": false
+    },
+    "play": {
+      "frames": [
+        "play_hold",
+        "play_throw",
+        "play_catch"
+      ],
+      "loop": true
+    },
+    "death": {
+      "frames": [
+        "dying",
+        "dead",
+        "memorial"
+      ],
+      "loop": false
+    },
+    "egg_wait": {
+      "frames": [
+        "egg_intact",
+        "egg_rock_left",
+        "egg_rock_right"
+      ],
+      "loop": true
+    },
+    "drink": {
+      "frames": [
+        "drink_hold",
+        "drink_sip",
+        "drink_satisfied"
+      ],
+      "loop": false
+    },
+    "wake": {
+      "frames": [
+        "wake_stretch",
+        "wake_awake"
+      ],
+      "loop": false
+    },
+    "pet": {
+      "frames": [
+        "pet_approach",
+        "pet_touch",
+        "pet_happy"
+      ],
+      "loop": false
+    },
+    "attention": {
+      "frames": [
+        "attention_call",
+        "attention_wave"
+      ],
+      "loop": true
+    },
+    "food_refusal": {
+      "frames": [
+        "food_refuse",
+        "food_push_away"
+      ],
+      "loop": false
+    },
+    "medicine_refusal": {
+      "frames": [
+        "medicine_refuse",
+        "medicine_push_away"
+      ],
+      "loop": false
+    },
+    "clean_poop": {
+      "frames": [
+        "poop_cleaning",
+        "poop_cleaned"
+      ],
+      "loop": false
+    },
+    "fear": {
+      "frames": [
+        "scared_startle",
+        "scared_hide"
+      ],
+      "loop": false
+    },
+    "surprise": {
+      "frames": [
+        "surprised",
+        "surprised_happy"
+      ],
+      "loop": false
+    },
+    "training": {
+      "frames": [
+        "train_listen",
+        "train_perform",
+        "train_praise"
+      ],
+      "loop": false
+    },
+    "game_win": {
+      "frames": [
+        "game_win_trophy",
+        "game_win_jump",
+        "game_win_rest"
+      ],
+      "loop": false
+    },
+    "game_lose": {
+      "frames": [
+        "game_lose",
+        "game_retry"
+      ],
+      "loop": false
+    }
+  },
+  "static_states": [
+    "sad",
+    "hungry",
+    "thirsty",
+    "tired",
+    "bored",
+    "angry",
+    "lonely",
+    "sick",
+    "fever",
+    "very_sick",
+    "baby",
+    "adult",
+    "elder"
+  ],
+  "notes": "Les coordenades x i y indiquen la cantonada superior esquerra del rectangle. Índexs, files i columnes comencen a 0. Cada rectangle inclou el marge transparent. Els darrers cinc espais de la graella són transparents i no tenen fotograma. Els 42 primers fotogrames mantenen les posicions de la versió anterior. Les animacions tenen 2 o 3 fotogrames i el camp loop és una proposta que es pot adaptar al joc."
+}

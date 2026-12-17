@@ -21,7 +21,7 @@ the real down staircase. A tap resolves the shortest path to a tile, or to a ske
 walks smoothly with the walk animation. Hearts lie on the floor of every area and restore one lost life when the
 knight walks over them. The tiles are drawn at the normal display size; when a room is wider than the paper the view
 advances by trams, whole viewport jumps with a two-cell overlap. The deepest catacombs hold the down staircase; it
-completes the dungeon, shows the counters of cleared dungeons and killed monsters, and generates the next dungeon.
+completes the dungeon, shows the counters of cleared dungeons, discovered rooms and killed monsters, and generates the next dungeon.
 
 ## The game
 
@@ -80,8 +80,11 @@ completes the dungeon, shows the counters of cleared dungeons and killed monster
   skeletons move.
 - **No top bar; circular war map.** The page has no title and no back button. The first line shows the current
   dungeon number and, on the right, one heart per remaining hit —a full heart for each HP left and an empty outline
-  for each lost hit— and the second line shows the counters `Cleared N  Kills M` (dungeons completed and monsters
-  killed in the run). The three taps stay given to the page (the map reads taps). A circular war map sits in the
+  for each lost hit— and the counters wrap over up to three lines: `Cleared N Kills M/T` (dungeons completed and
+  monsters killed in the run against the total monsters of the current dungeon plan) and `Rooms X/Y` (discovered
+  rooms against the total rooms of the current dungeon plan), followed by the current room role (for example
+  `Rooms 4/31 Kitchen`). The
+  three taps stay given to the page (the map reads taps). A circular war map sits in the
   bottom-right corner of the page outside the map canvas, so it covers no tile: a 168 px canvas with a thick 4 px
   ink ring showing a local view of the known dungeon plan centred on the knight (he is always the filled mark at the
   centre) in two colours, ink on paper. The visited rooms form one contiguous proportional floorplan: every grid row
@@ -89,7 +92,11 @@ completes the dungeon, shows the counters of cleared dungeons and killed monster
   their walls with no gaps and the whole 5 x 5 plan reads as a single building while long rooms still look long and
   narrow ones narrow; row offsets and slight row-width factors keep every vertical link aligned. Every door is an
   opening in the wall at the real row or column of the room, with an outward arrow only while the room beyond is still
-  unknown; visited corridor levels are narrow connector boxes bridging the shared wall between their two rooms. The
+  unknown; each visited room is drawn from its own carved cell mask saved in the level record, so an irregular
+  footprint keeps its missing corners and stepped outline instead of looking like a full rectangle (one hexadecimal
+  digit per four cells in every row), and every solid wall inside the footprint (the gatehouse, the barred prison
+  cells) is drawn too. Visited corridor levels are narrow connector boxes bridging the shared wall
+  between their two rooms. The
   castle carries a clear up staircase mark and the catacombs a down staircase mark, there is no floor fill, the living
   skeletons of the current room are crossed marks, and the drawing is clipped inside the ring. The hint wraps in the
   lower-left area beside the minimap, so the map keeps its full width and most of its height. The step count is
@@ -99,6 +106,16 @@ completes the dungeon, shows the counters of cleared dungeons and killed monster
   `ui.dialog` card `Are you sure?` with `Keep` as the default door and `New game` as the other. Only `New game`
   resets the run: a fresh seed, depth 1, full health, zero steps, cleared dungeons and kills, empty saved room levels,
   the forest start and a clean view cache; cancelling leaves the game untouched.
+- **Full map view.** An 84 x 84 px frameless button beside New game carries the map mark of `res/map.ttf`. Pressing
+  it opens a new full-page view of the whole 5 x 5 plan below a header band: the same visited room footprints,
+  internal walls, door openings, staircase marks and current-room enemies as the circular minimap, scaled to fit the
+  page and clipped to the map area. The knight is drawn at his actual cell inside the current room as a large target
+  mark (paper halo, double ink ring, centre disc and four clipped arms), so his position is unmistakable. A
+  frameless 84 x 84 px button with the system `close` X sits at the top right of the view. Opening releases the game
+  page, clears the whole page and presents the map clean; the game is paused and taps outside the X are ignored while
+  the map is open. The X releases the map page, rebuilds the game page, restores the base and minimap from the view
+  cache, and clears and presents the whole page clean again. Resizing while the map view is open redraws it at the
+  new size.
 
 ## The generator
 
@@ -337,34 +354,43 @@ once, and later draws use the cached rows without touching flash.
   directions (`se`, `sw`, `ne`, `nw`) and their idle, walk, attack, hit and death frames. Character sprites use a
   240 x 180 box with the cell anchor at `(120, 128)` because attack swings and death poses do not fit the tighter
   128 x 160 tile box; the tile sprites keep that 128 x 160 box and anchor `(64, 128)`.
-- **Only the current section is drawn.** Floors of the current room and its doorway threshold cells are drawn first,
-  then a depth-ordered pass (`row + col`) draws rugs, the NE and NW walls, the wall prop, the floor prop and surface
-  props over it, followed by the SE and SW front walls that close interior cuts. Characters are not baked into the
-  cached base: the knight and the skeletons are merged with the static layers in a single isometric order `(world y,
-  world x, layer)`. The layer puts a back wall behind the prop of its own cell and a character in front of them, and
-  every static item that comes after the rearmost character is redrawn over the characters so a wall, column or table
-  in front of a character occludes it while one behind does not; front walls have a rank above the characters so they
-  also occlude a character standing behind an interior cut. Portal cells are the exception: the door frame or staircase stays in the
-  base and is never redrawn in the front pass, so a doorway never hides a character standing on its foot or crossing
-  it, including arrival from a bottom or right door. Dead skeletons stay in the same order as corpses. Cells outside
-  the current section are never handed to `cv:image`, and a doorway threshold only draws its door frame. Sprite
-  boxes are culled against the map window.
-- **Cached tile layer of the view.** Each room tram view is drawn from the tile sprites once, captured into a
-  session block named `t<room>_<camera x hex>_<camera y hex>` (cameras offset by 4096 to fit the 15-character
-  session key limit) with a 16-byte header and one bit per pixel (the base only uses
-  ink 0 and paper 15; about 40 KB on a 524 x 600 map window), at most six views. A later visit of the same room, a
-  tram change back or a new open of the app reuses that block with one `canvas:blit` of the dirty rectangle and
-  decodes no tile at all. The session block key is registered in the small `cache` session with a signature of the
-  tile version, dungeon seed, current room id, theme, room size and view size; entering another room level, a new
-  dungeon or a resize destroys the registered blocks and writes a new signature. Blocks use `alive()` and are
-  re-requested when the allocator gives them back; without room for a block the app still draws the view directly, and
-  if a cached `canvas:blit` fails for want of memory the dirty rectangle is redrawn from the tile sprites directly so
-  it is never left stale. A cache hit skips the `Loading...` panel and goes straight to the single `gld16` present.
+- **Only the current section is drawn.** Floors and rugs of the current room and the doorway threshold cells are
+  cached as the ground. Static layers and characters are merged on every draw in isometric order `(world y, world x,
+  layer)`: all walls, wall props, floor props and surface props are drawn in a first depth pass, then pickups, then
+  the characters with the non-portal static layers in a second depth pass so a wall, column or table in front of a
+  character occludes it while one behind does not; front walls have a rank above the characters so they also occlude a
+  character standing behind an interior cut. Portal cells keep the door frame or staircase in the first pass under
+  every character, so a doorway never hides a character standing on its foot or crossing it, including arrival from a
+  bottom or right door. Dead skeletons stay in the same order as corpses. Cells outside the current section are never
+  handed to `cv:image`, and a doorway threshold only draws its door frame. Sprite boxes are culled against the map
+  window and, on a partial redraw, against the dirty rectangle.
+- **Visibility bubble around the knight (posterior wall sheets only).** A 92 px screen-space circle centred on the
+  knight's cell anchor hides only the posterior/front wall sheets (SE/SW) that sort after the knight (the cell
+  immediately below him and the two side cells in front, plus the SE/SW sheets of his own cell). The top/back NE/NW
+  walls are never hidden, including those drawn behind the knight and the NE/NW walls of cells in the front bubble;
+  wall props, furniture, trees, columns, stairs, portals and surface props are not hidden in this version. The floor
+  and rug remain visible in the wall hole. This is visual only: collision, paths, portals and blocked cells are
+  untouched, and the hidden wall sheets come back as the knight moves away from them.
+- **Cached ground layer of the view.** Each room tram view caches the ground (floors, rugs and the doorway threshold
+  walls outside the current room) in a session block named `t<room>_<camera x hex>_<camera y hex>` (cameras offset
+  by 4096 to fit the 15-character session key limit) with a 16-byte header and one bit per pixel (the base only uses
+  ink 0 and paper 15; about 40 KB on a 524 x 600 map window), at most six views. Static layers and characters are
+  composed over that ground on every draw, so the visibility bubble can remove a static without rebuilding the cached
+  ground. A later visit of the same room, a tram change back or a new open of the app reuses the ground block with
+  one `canvas:blit` of the dirty rectangle. The session block key is registered in the small `cache` session with a
+  signature of the tile version (18), dungeon seed, current room id, theme, room size and view size; entering another
+  room level, a new dungeon or a resize destroys the registered blocks and writes a new signature. Blocks use
+  `alive()` and are re-requested when the allocator gives them back; without room for a block the app still draws the
+  view directly, and if a cached `canvas:blit` fails for want of memory the whole ground is redrawn from the floor and
+  rug sprites directly so it is never left stale. A cache hit skips the `Loading...` panel and goes straight to the
+  single `gld16` present.
 - **Minimal canvas and glass changes.** Inside the current view a move only invalidates the union of the old and new
-  knight rectangles, and `draw_map` blits only that rectangle from the cached base. The circular war map changes with
-  the player cell and the enemies, so that rectangle is joined with the minimap box when it changes and the clean
-  `gld16` pass covers both. Crossing a door, a stair or a tram blits the cached view once and invalidates the map
-  canvas. The tile colours are only ink 0 and paper 15, so the app uses the
+  knight rectangles, expanded by the sprite rectangles of the walls hidden by the visibility bubble at the old and new
+  positions, and `draw_map` blits only that rectangle from the cached ground and redraws only the static sprites
+  intersecting it (with the same depth order and wall-only bubble filter). The circular war map changes with the player
+  cell and the enemies, so that rectangle is joined with the minimap box when it changes and the clean `gld16` pass
+  covers both. Crossing a door, a stair or a tram blits the cached ground once and invalidates the map canvas. The
+  tile colours are only ink 0 and paper 15, so the app uses the
   two refresh qualities for that drawing: `gld16` for whole section redraws and for the final clean of the walked
   rectangle together with the status, counter, heart and hint changes (it lands exactly on both levels without
   flashing), and `du` for the cheap intermediate frames of the walk and for the transient `Loading...` panel while the
@@ -380,7 +406,7 @@ The tool also writes the 448 x 448 launcher icon master (`res/icon-source.png`);
 ## The state session and the game data
 
 The page has the status, counter and hint labels, the hearts canvas, the map canvas, the minimap canvas and the
-New game button, so `sys.session('state', 1024)` keeps just the layout version `v11`. The current game lives in `/data/dungeon_o_clock/game.txt` (format
+New game and Map buttons, so `sys.session('state', 1024)` keeps just the layout version `v11`. The current game lives in `/data/dungeon_o_clock/game.txt` (format
 `dungeon_o_clock 14`):
 
 ```
@@ -403,17 +429,20 @@ its saved level record, checks the saved size and player cell, and falls back to
 `hp` is restored from the save. `cleared_seeds` lists the seeds of dungeons already cleared so going up and down the
 same staircase does not count the same dungeon twice.
 
-The created room and corridor levels live in `/data/dungeon_o_clock/levels.txt` (format `dungeon_o_clock_levels 10`);
+The created room and corridor levels live in `/data/dungeon_o_clock/levels.txt` (format `dungeon_o_clock_levels 11`);
 each line is one room level:
 
 ```
-dungeon_o_clock_levels 10
-7|12|forest|13|11|1025555898||5,7
-7|2|corridor|6|6|123456789|skeleton_unarmed,2,3,2,1;skeleton_sword,4,4,3,0|3,5
+dungeon_o_clock_levels 11
+7|12|forest|13|11|1025555898||5,7|cff1cff1fff1fff1fff1fff1fff1fff1fff1ff70ff70
+7|2|corridor|6|6|123456789|skeleton_unarmed,2,3,2,1;skeleton_sword,4,4,3,0|3,5|f3f3f3f3f3f3
 ```
 
 The fields are dungeon seed, room id, theme, interior width, interior height, room seed, a semicolon-separated list of
-enemy snapshots (`variant,row,col,hp,alive`) and a semicolon-separated list of the remaining hearts (`row,col`). A
+enemy snapshots (`variant,row,col,hp,alive`), a semicolon-separated list of the remaining hearts (`row,col`) and the
+room shape mask of one hexadecimal digit per four floor cells per row (bit 0 of each nibble is the leftmost column
+of that group); an optional semicolon-separated suffix lists the solid walls inside the room as `row,col,nibble`
+(1 NE, 2 NW, 4 SE, 8 SW). A
 room record is created the first time the room is entered and is updated whenever the game is saved, so a later visit
 through the same door restores the same layout and the saved enemy positions, health and hearts.
 
@@ -454,14 +483,18 @@ again when a walk finishes and after changing room or dungeon.
 ## Files
 
 - `dungeon_o_clock.lua`: the generator, section camera, section-only drawing, finger handling and persistence.
-- `rooms.lua`: the per-theme coherent room layouts and the shared placement, wall-dressing, rug and prison-cell helpers,
-  loaded with `require('rooms')` so the entry file stays under the source ceiling.
+- `rooms.lua`: the per-theme coherent room layouts and the shared placement, wall-dressing, rug and prison-cell
+  helpers, loaded with `require('rooms')` so the entry file stays under the source ceiling.
+- `grid.lua`: the shared grid helpers — path painting and the knight's visibility bubble/occlusion dirty box —
+  loaded with `require('grid')` so both the entry file and `rooms.lua` stay under their source ceilings.
 - `roles.lua`: the theme palettes, prop lists and wall-name selector, loaded with `require('roles')` so the entry file
   stays under the source ceiling; its name-group lists carry all 279 castle decor frames (36 carved wall edges, 82 wall
   props, 84 floor props, 27 rugs and 50 table items).
-- `minimap.lua`: the two-colour circular minimap, loaded with `require('minimap')`; builds the contiguous proportional
-  floorplan from the 5 x 5 room grid and draws the visited rooms, corridor connectors, door openings, stair marks and
-  current-room enemies, clipped inside the ring.
+- `minimap.lua`: the two-colour circular minimap and the full-page map view, loaded with `require('minimap')`; builds
+  the contiguous proportional floorplan from the 5 x 5 room grid, draws the visited rooms from their saved irregular
+  cell shapes, corridor connectors, door openings, stair marks and current-room enemies, clips the minimap inside its
+  ring and the full view inside the page area with the prominent knight target mark, and builds the frameless New
+  game and Map buttons and the map-view close X.
 - `manifest.json`: the page and the two boards with a glass and touch (`m5stack-paper`, `lilygo-t5s3-epaper-pro`).
 - `res/tiles/tiles.tpk`: the single `TPK2` pack with all 697 sprites as `RLE2` frames: the v3 base (including the
   NE/NW/SE/SW wall variants), props, outdoor and castle decor atlases including the cobblestone, farmland crops and
@@ -472,13 +505,16 @@ again when a walk finishes and after changing room or dungeon.
   `outdoor_eink_v3_detailed.png/.json`, `castle_decor_eink_v3.png/.json`, `knight_eink_v3.png/.json`,
   `skeleton_eink_v3.png/.json` and `disfunctional/` with the older atlases (including the previous
   `outdoor_eink_v3_clean.png/.json`); kept in git and left off the disk by `tools/make_disk.py`.
-- `res/reload.ttf`: the one-glyph reload mark (Font Awesome `sync`, U+F021, code 1) used by the frameless New
-  game button; made by `tools/make_keys.py --marks sync=0x01 --drop 67 --family "lunokOS marks"` from Font Awesome
-  Free 5.15.4.
+- `res/reload.ttf`: the one-glyph reload mark (Font Awesome Free 5.15.4 `sync`, U+F021, code 1) used by the
+  frameless New game button; made by `tools/make_keys.py --marks sync=0x01 --drop 67 --family "lunokOS marks"`
+  from the Font Awesome Free 5.15.4 solid face.
+- `res/map.ttf`: the one-glyph map mark (Font Awesome Free 5.15.4 `map`, U+F279, code 1) used by the frameless Map
+  button; made by `tools/make_keys.py --marks map=0x01 --drop 67 --family "lunokOS marks"` from the Font Awesome
+  Free 5.15.4 solid face.
 - `res/icon.png`, `res/icon-source.png`: the launcher icon and its master.
 - `tools/make_dungeon_o_clock_tiles.py`: cuts the dungeon, outdoor and castle decor sprites (all 279 castle source
   frames, with the 1x fallback for the frames too large for the 128 x 160 box), draws the full and empty hearts and
   the recessed down staircase, packs all sprites into `res/tiles/tiles.tpk` as `RLE2` frames and writes the icon
   master.
-- `/data/dungeon_o_clock/game.txt` (format 14), `/data/dungeon_o_clock/levels.txt` (format 10), the `cache` session
-  (version 17) and the `t...` view blocks: run data, not in the repository.
+- `/data/dungeon_o_clock/game.txt` (format 14), `/data/dungeon_o_clock/levels.txt` (format 11), the `cache` session
+  (version 18) and the `t...` view blocks: run data, not in the repository.

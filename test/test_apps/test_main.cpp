@@ -2554,6 +2554,8 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
                                     "/apps/dungeon_o_clock/minimap.lua"));
   TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/rooms.lua",
                                     "/apps/dungeon_o_clock/rooms.lua"));
+  TEST_ASSERT_TRUE(copy_a_host_file(storage, "apps/dungeon_o_clock/grid.lua",
+                                    "/apps/dungeon_o_clock/grid.lua"));
   TEST_ASSERT_TRUE(copy_a_host_folder(storage, "apps/dungeon_o_clock/res/tiles",
                                       "/apps/dungeon_o_clock/res/tiles"));
   TEST_ASSERT_TRUE(make_the_folders(storage, "/data/dungeon_o_clock"));
@@ -2725,8 +2727,21 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   char levels_text[4096] = {0};
   TEST_ASSERT_TRUE_MESSAGE(read_text(storage, "/data/dungeon_o_clock/levels.txt", levels_text, sizeof(levels_text)),
                            "the created level must be saved");
-  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels_text, "dungeon_o_clock_levels 10"), levels_text);
+  TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels_text, "dungeon_o_clock_levels 11"), levels_text);
   TEST_ASSERT_NOT_NULL_MESSAGE(strstr(levels_text, "|forest|"), levels_text);
+  int shape_records = 0;
+  for (const char* at = levels_text; *at != '\0';) {
+    const char* nl = strchr(at, '\n');
+    const size_t len = (nl != nullptr) ? static_cast<size_t>(nl - at) : strlen(at);
+    int pipes = 0;
+    for (size_t i = 0; i < len; ++i) {
+      if (at[i] == '|') ++pipes;
+    }
+    if (pipes == 8) ++shape_records;
+    at = (nl != nullptr) ? nl + 1 : at + len;
+  }
+  TEST_ASSERT_GREATER_THAN_INT_MESSAGE(0, shape_records,
+                                       "every saved room record must carry its shape mask");
   const char* combat_line = strstr(g_out, "[dungeon_o_clock] combat ");
   TEST_ASSERT_NOT_NULL_MESSAGE(combat_line, g_out);
   int combat_hp = 0, combat_enemies = 0, combat_hearts = 0;
@@ -3101,6 +3116,7 @@ void test_the_dungeon_o_clock_shows_one_room_and_crosses_doors(void) {
   storage->remove("/apps/dungeon_o_clock/roles.lua");
   storage->remove("/apps/dungeon_o_clock/minimap.lua");
   storage->remove("/apps/dungeon_o_clock/rooms.lua");
+  storage->remove("/apps/dungeon_o_clock/grid.lua");
   storage->remove("/apps/dungeon_o_clock/manifest.json");
   storage->remove("/apps/dungeon_o_clock");
 }
