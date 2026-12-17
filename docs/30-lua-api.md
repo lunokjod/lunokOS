@@ -2983,10 +2983,11 @@ order of appearance: **a canvas made later stays in front of** the one that was 
   256×256 image does not walk the pixels one by one —the span of a map is already what the screen takes and the loop cost twenty-five milliseconds—; the
   whole row goes in one go when the drawing falls on an even pixel, and the rest of the sizes do the scaling as always (docs/75).
 - **A decoded picture of the app's read-only room is kept** (1.1.94): `ui.image` and `cv:image` cache the
-  decoded rows and the transparency mask of `/apps/...` pictures in a bounded LRU in the extra memory (32 entries,
-  384 KB, at most 64 KB per picture, only when 192 KB stay free). A later draw of the same path with the same
-  size and mtime draws from the cache without reading or decoding the file; changing the app clears the cache, and
-  files under `/data` or `/sd` are not cached (docs/75).
+  decoded rows and the transparency mask of `/apps/...` pictures in a bounded LRU in the extra memory (64 entries,
+  1 MB, at most 64 KB per picture, only when 192 KB stay free). `RLE2` frames —the tile pack— keep their two-bit
+  states instead of a four-bit row and a separate mask. A later draw of the same path draws from the cache
+  without asking flash for the file; the `TPK2` pack is read whole once when it fits in 512 KB of extra memory,
+  and changing the app clears both. Files under `/data` or `/sd` are not cached (docs/75).
 - **And an image can start outside the canvas** (1.0.10): `cv:image(-118, -47, path, 256, 256)` paints the span that falls inside and
   leaves the rest at the border, like any other primitive. Before, the Lua bridge refused a negative `x` or `y` with `E_INVAL` and
   the image **was not painted whole**, that is, a mosaic of equal spans on the map lost the whole top row and the whole

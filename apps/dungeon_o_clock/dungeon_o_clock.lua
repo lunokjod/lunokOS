@@ -1,7 +1,7 @@
 if touch ~= nil and touch.triple_tap_close ~= nil then touch.triple_tap_close(false) end
 local kStateBytes = 1024
-local kLayout = 'v8'
-local kSaveFormat = 'dungeon_o_clock 11'
+local kLayout = 'v11'
+local kSaveFormat = 'dungeon_o_clock 14'
 local kGameFile = 'game.txt'
 local kStepX, kStepY = 64, 32
 local kSpriteW, kSpriteH = 128, 160
@@ -25,10 +25,11 @@ local kDefaultHint = 'Tap a tile to walk there.'
 local kStepMs = 360
 local kAnimFrameMs = 100
 local kWalkFrameMs = 180
-local kRoomGridCols, kRoomGridRows = 5, 3
+local kRoomGridCols, kRoomGridRows = 5, 5
 local kPlanPitchX, kPlanPitchY = 24, 20
 local kCorridorLinks = 6
 local kRole = require('roles')
+local rooms = require('rooms')
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local kProbe = asked:find('probe', 1, true) ~= nil
 local seed_arg = tonumber(asked:match('seed=(%d+)'))
@@ -36,7 +37,7 @@ local quiet_return = (app.args ~= nil) and (app.args.restore == true) and (app.a
 local cols, rows = 0, 0
 local floor_at, blocked, room_at, protected_cells = {}, {}, {}, {}
 local extra_for = {}
-local cell_rug, cell_wall_ne, cell_wall_nw, cell_wallprop, cell_obj, cell_surf = {}, {}, {}, {}, {}, {}
+local cell_rug, cell_wall_ne, cell_wall_nw, cell_wall_se, cell_wall_sw, cell_wallprop, cell_obj, cell_surf = {}, {}, {}, {}, {}, {}, {}, {}
 local floor_cells, floor_count = {}, 0
 local room_list = {}
 local entrance_r, entrance_c, entrance_idx, entrance_edge = nil, nil, nil, nil
@@ -60,7 +61,7 @@ local cam_x, cam_y = 0, 0
 local map_serial, map_base_serial = 0, -1
 local map_block, map_block_bytes = nil, 0
 local cache = {
-  version = 12, key_bytes = 2048, header = 16, magic = 'DNG1B001', limit = 6,
+  version = 17, key_bytes = 2048, header = 16, magic = 'DNG1B001', limit = 6,
   blocks = {}, keys = {}, seen = {}, index = nil, sig = '', hits = 0, misses = 0,
   fresh = false, blit = nil, ground = false,
 }
@@ -85,6 +86,7 @@ local map_captured = false
 local map_base_cam_x, map_base_cam_y = 0, 0
 local map_base_w, map_base_h, map_base_room = 0, 0, 0
 local last_visible = 0
+local shape_cuts = 0
 local map_connected = false
 local W, H = 540, 892
 local l4 = 44
@@ -156,6 +158,8 @@ local function make_world(the_seed)
   rng_state = next_seed(the_seed)
   local theme_roles = { 'corridor', 'dining', 'kitchen', 'bedroom', 'barracks', 'prison',
                         'chapel', 'library', 'armory', 'forge' }
+  local castle_wing = { 'castle_feast', 'castle_guard', 'castle_chapel', 'castle_chamber',
+                        'castle_treasury' }
   for i = #theme_roles, 2, -1 do
     local j = rnd(i) + 1
     theme_roles[i], theme_roles[j] = theme_roles[j], theme_roles[i]
@@ -169,7 +173,8 @@ local function make_world(the_seed)
     elseif gr == 3 and gc == 3 then return 'garden'
     elseif gr == 3 and gc == 4 then return 'forest_deep'
     elseif gc == 5 and gr == 1 then return 'catacombs'
-    end
+    elseif gr == kRoomGridRows - 1 then return castle_wing[gc]
+    elseif gr == kRoomGridRows then return (gc % 2 == 1) and 'castle_garden' or 'abbey_garden' end
     local role = theme_roles[theme_at]
     theme_at = theme_at + 1
     return role
@@ -196,6 +201,18 @@ local function make_world(the_seed)
       room.w, room.h = 10 + rnd(3), 9 + rnd(3)
     elseif role == 'garden' or role == 'forest_deep' then
       room.w, room.h = 9 + rnd(3), 8 + rnd(3)
+    elseif role == 'castle_feast' then
+      room.w, room.h = 11 + rnd(3), 8 + rnd(3)
+    elseif role == 'castle_guard' then
+      room.w, room.h = 8 + rnd(3), 6 + rnd(3)
+    elseif role == 'castle_chapel' or role == 'castle_chamber' then
+      room.w, room.h = 9 + rnd(3), 8 + rnd(3)
+    elseif role == 'castle_treasury' then
+      room.w, room.h = 8 + rnd(3), 6 + rnd(3)
+    elseif role == 'castle_garden' then
+      room.w, room.h = 11 + rnd(4), 10 + rnd(3)
+    elseif role == 'abbey_garden' then
+      room.w, room.h = 10 + rnd(4), 9 + rnd(3)
     elseif role == 'corridor' then
       if rnd(2) == 0 then
         room.w, room.h = 8 + rnd(5), 3 + rnd(2)
@@ -286,6 +303,9 @@ local function make_world(the_seed)
     { grid[1][2], grid[1][3], true }, { grid[1][3], grid[1][4], true },
     { grid[1][4], grid[1][5], true },
   }
+  for gc = 2, kRoomGridCols do
+    catacomb_links[#catacomb_links + 1] = { grid[1][gc], grid[2][gc], false }
+  end
   for i = #catacomb_links, 2, -1 do
     local j = rnd(i) + 1
     catacomb_links[i], catacomb_links[j] = catacomb_links[j], catacomb_links[i]
@@ -294,6 +314,21 @@ local function make_world(the_seed)
   add_hdoor(grid[3][2], grid[3][3])
   add_hdoor(grid[3][3], grid[3][4])
   add_hdoor(grid[3][4], grid[3][5])
+  add_vdoor(grid[3][1], grid[4][1])
+  add_hdoor(grid[4][1], grid[4][2])
+  add_hdoor(grid[4][2], grid[4][3])
+  add_hdoor(grid[4][3], grid[4][4])
+  add_hdoor(grid[4][4], grid[4][5])
+  add_vdoor(grid[2][1], grid[3][1])
+  add_vdoor(grid[3][2], grid[4][2])
+  add_vdoor(grid[3][3], grid[4][3])
+  add_vdoor(grid[3][5], grid[4][5])
+  for gc = 1, kRoomGridCols do
+    add_vdoor(grid[kRoomGridRows - 1][gc], grid[kRoomGridRows][gc])
+  end
+  for gc = 1, kRoomGridCols - 1 do
+    add_hdoor(grid[kRoomGridRows][gc], grid[kRoomGridRows][gc + 1])
+  end
   local corridors = 0
   for i = 1, #catacomb_links do
     local link = catacomb_links[i]
@@ -346,57 +381,43 @@ local function path_exists()
     end
   end
   if start == nil then return false end
-  local seen = {}
-  local queue = { start }
-  seen[start] = true
-  local head = 1
   local dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
-  while head <= #queue do
-    local at = queue[head]
-    head = head + 1
-    local r = (at - 1) // cols + 1
-    local c = (at - 1) % cols + 1
-    for i = 1, 4 do
-      local dr, dc = dirs[i][1], dirs[i][2]
-      local nr, nc = r + dr, c + dc
-      if is_floor(nr, nc) then
-        local n = index_of(nr, nc)
-        if not seen[n] and not blocked[n] and combat.at[n] == nil and portal_at[n] == nil and
-           can_cross(at, n, dr, dc) then
+  local function flood(walls)
+    local seen, queue, head = {[start] = true}, {start}, 1
+    while head <= #queue do
+      local at = queue[head]
+      head = head + 1
+      local r, c = (at - 1) // cols + 1, (at - 1) % cols + 1
+      for i = 1, 4 do
+        local dr, dc = dirs[i][1], dirs[i][2]
+        local n = is_floor(r + dr, c + dc) and index_of(r + dr, c + dc)
+        if n and not seen[n] and not blocked[n] and portal_at[n] == nil and (not walls or not protected_cells[n]) then
           seen[n] = true
           queue[#queue + 1] = n
         end
       end
     end
+    return seen
   end
+  local function all_free(seen)
+    for i = 1, #floor_cells do
+      local idx = floor_cells[i]
+      if floor_at[idx] ~= nil and not blocked[idx] and portal_at[idx] == nil and not protected_cells[idx] and not seen[idx] then return false end
+    end
+    return true
+  end
+  local walk=flood(false)
   for i = 1, #portals do
-    if not seen[portals[i].foot_idx] then return false end
+    if not walk[portals[i].foot_idx] then return false end
   end
-  if entrance_idx ~= nil and not seen[entrance_idx] then return false end
-  return true
+  if entrance_idx ~= nil and not walk[entrance_idx] then return false end
+  if not all_free(walk) then return false end
+  local role = room_list[1] and kRole[room_list[1].role]
+  if role and role.open then return true end
+  return all_free(flood(true))
 end
 local function wall_variant(edge, row, col)
   return kRole.wall(room_list[1] and room_list[1].role or '', edge, row, col)
-end
-local function free_room_cells(room)
-  local list = {}
-  for r = room.y, room.y + room.h - 1 do
-    for c = room.x, room.x + room.w - 1 do
-      local idx = index_of(r, c)
-      if not protected_cells[idx] and not blocked[idx] and cell_obj[idx] == nil then
-        list[#list + 1] = { r = r, c = c, idx = idx }
-      end
-    end
-  end
-  return list
-end
-local function place_obj(idx, name)
-  cell_obj[idx] = name
-  blocked[idx] = true
-  if path_exists() then return true end
-  cell_obj[idx] = nil
-  blocked[idx] = false
-  return false
 end
 local function surface_items(surface_list, lift)
   local out = {}
@@ -409,135 +430,6 @@ local function surface_items(surface_list, lift)
                oy = math.floor(du * kStepY + 0.5), lift = lift }
   end
   return out
-end
-local function place_feature(room, feature)
-  local free = free_room_cells(room)
-  table.sort(free, function(a, b)
-    local da = math.abs(a.r - room.cy) + math.abs(a.c - room.cx)
-    local db = math.abs(b.r - room.cy) + math.abs(b.c - room.cx)
-    if da == db then return a.idx < b.idx end
-    return da < db
-  end)
-  for i = 1, #free do
-    local cell = free[i]
-    if place_obj(cell.idx, feature.prop) then
-      if feature.surface ~= nil and #feature.surface > 0 then
-        cell_surf[cell.idx] = surface_items(feature.surface, feature.lift or kSurfaceLift)
-      end
-      return true
-    end
-  end
-  return false
-end
-local function wall_spot_available(idx, edge)
-  if protected_cells[idx] then return false end
-  local name = ((edge == 'ne') and cell_wall_ne[idx] or cell_wall_nw[idx]) or ''
-  if name:sub(-#edge - 1) ~= '_' .. edge then return false end
-  return name:find('^wall_straight_edge_') or name:find('^wall_cracked_edge_') or
-         name:find('^wall_reinforced_edge_') or name:find('^castle_wall_') ~= nil
-end
-local function decorate_room(room)
-  local role_cfg = kRole[room.role]
-  if room.role == 'prison' then
-    local want_cells = 2 + rnd(2)
-    local made_cells = 0
-    for _ = 1, want_cells * 8 do
-      if made_cells >= want_cells then break end
-      local spots = {}
-      for r = room.y, room.y + room.h - 1 do
-        for c = room.x, room.x + room.w - 1 do
-          local idx = index_of(r, c)
-          if not protected_cells[idx] and not blocked[idx] and cell_obj[idx] == nil and
-             cell_wall_ne[idx] == nil and cell_wall_nw[idx] == nil then
-            spots[#spots + 1] = idx
-          end
-        end
-      end
-      if #spots == 0 then break end
-      local idx = spots[rnd(#spots) + 1]
-      local old_obj, old_ne, old_nw, old_floor = cell_obj[idx], cell_wall_ne[idx], cell_wall_nw[idx], floor_at[idx]
-      blocked[idx] = true
-      cell_obj[idx] = pick({ 'cage_prison_round', 'iron_maiden', 'pillory_nw_se' })
-      cell_wall_ne[idx] = 'wall_door_barred_edge_ne'
-      cell_wall_nw[idx] = 'wall_door_barred_edge_nw'
-      floor_at[idx] = (rnd(2) == 0) and 'floor_grate' or 'floor_cracked_01'
-      if path_exists() then
-        made_cells = made_cells + 1
-      else
-        blocked[idx] = false
-        cell_obj[idx], cell_wall_ne[idx], cell_wall_nw[idx], floor_at[idx] = old_obj, old_ne, old_nw, old_floor
-      end
-    end
-  end
-  if role_cfg.feature ~= nil then place_feature(room, role_cfg.feature) end
-  if role_cfg.sets ~= nil then
-    for i = 1, #role_cfg.sets do
-      for _ = 1, 4 do
-        local free = free_room_cells(room)
-        if #free == 0 then break end
-        if place_obj(free[rnd(#free) + 1].idx, pick(role_cfg.sets[i])) then break end
-      end
-    end
-  end
-  local extras = (role_cfg.extras or 2) + rnd(role_cfg.extra_span or 3)
-  local cap = math.max(1, room.w * room.h // 7)
-  if extras > cap then extras = cap end
-  local placed = 0
-  for _ = 1, extras * 4 do
-    if placed >= extras then break end
-    local free = free_room_cells(room)
-    if #free == 0 then break end
-    local cell = free[rnd(#free) + 1]
-    if place_obj(cell.idx, pick(role_cfg.props)) then placed = placed + 1 end
-  end
-  if room.w > 3 and room.h > 3 and not role_cfg.open then
-    local cols_want = 1 + rnd(2)
-    if room.role == 'castle' then cols_want = 5 + rnd(3) end
-    if room.w * room.h < 28 then cols_want = math.min(cols_want, 1) end
-    for _ = 1, cols_want * 4 do
-      if cols_want <= 0 then break end
-      local free = free_room_cells(room)
-      if #free == 0 then break end
-      local cell = free[rnd(#free) + 1]
-      if place_obj(cell.idx, pick({ 'column_round', 'column_fluted' })) then cols_want = cols_want - 1 end
-    end
-  end
-  if (room.role == 'castle' or room.role == 'corridor' or rnd(3) ~= 0) and role_cfg.rugs ~= nil and #role_cfg.rugs > 0 then
-    local cells = {}
-    for r = room.y, room.y + room.h - 1 do
-      for c = room.x, room.x + room.w - 1 do
-        local idx = index_of(r, c)
-        if not protected_cells[idx] then cells[#cells + 1] = idx end
-      end
-    end
-    if #cells > 0 then cell_rug[cells[rnd(#cells) + 1]] = pick(role_cfg.rugs) end
-  end
-  local spots_ne, spots_nw = {}, {}
-  local walls_ne = role_cfg.wall_ne or {}
-  local walls_nw = role_cfg.wall_nw or {}
-  for r = room.y, room.y + room.h - 1 do
-    for c = room.x, room.x + room.w - 1 do
-      local idx = index_of(r, c)
-      if #walls_ne > 0 and wall_spot_available(idx, 'ne') then spots_ne[#spots_ne + 1] = idx end
-      if #walls_nw > 0 and wall_spot_available(idx, 'nw') then spots_nw[#spots_nw + 1] = idx end
-    end
-  end
-  local want = 2 + rnd(3)
-  if room.role == 'castle' or room.role == 'catacombs' then want = 5 + rnd(4)
-  elseif room.role == 'corridor' then want = 4 + rnd(3) end
-  local done = 0
-  while done < want and (#spots_ne > 0 or #spots_nw > 0) do
-    local use_ne
-    if #spots_ne == 0 then use_ne = false
-    elseif #spots_nw == 0 then use_ne = true
-    else use_ne = (rnd(2) == 0) end
-    local list = use_ne and spots_ne or spots_nw
-    local idx = table.remove(list, rnd(#list) + 1)
-    if cell_wallprop[idx] == nil then
-      cell_wallprop[idx] = pick(use_ne and role_cfg.wall_ne or role_cfg.wall_nw)
-      done = done + 1
-    end
-  end
 end
 local function paint_path(from_idx, to_idx)
   if from_idx == nil or to_idx == nil or floor_at[from_idx] == nil or floor_at[to_idx] == nil then return end
@@ -611,7 +503,7 @@ local function build_room(room_id)
   local count = cols * rows
   floor_at, blocked, room_at, protected_cells = {}, {}, {}, {}
   extra_for = {}
-  cell_rug, cell_wall_ne, cell_wall_nw, cell_wallprop, cell_obj, cell_surf = {}, {}, {}, {}, {}, {}
+  cell_rug, cell_wall_ne, cell_wall_nw, cell_wall_se, cell_wall_sw, cell_wallprop, cell_obj, cell_surf = {}, {}, {}, {}, {}, {}, {}, {}
   portals, portal_at = {}, {}
   combat.enemies, combat.at = {}, {}
   combat.pickups, combat.pickup_at = {}, {}
@@ -664,9 +556,11 @@ local function build_room(room_id)
   local function eerie(r, c, name)
     if r < 1 or r > rows or c < 1 or c > cols then return end
     local idx = index_of(r, c)
-    if floor_at[idx] ~= nil and not blocked[idx] and cell_obj[idx] == nil and portal_at[idx] == nil then
-      cell_obj[idx] = name
-    end
+    if floor_at[idx] == nil or blocked[idx] or protected_cells[idx] or cell_obj[idx] or portal_at[idx] ~= nil then return end
+    cell_obj[idx] = name
+    if kRole.is_passable(name) then return end
+    blocked[idx] = true
+    if not path_exists() then blocked[idx], cell_obj[idx] = false, nil end
   end
   local near_stairs = {}
   local castle_target = nil
@@ -715,26 +609,6 @@ local function build_room(room_id)
       end
       local p = { kind = 'door', idx = idx, r = pr_r, c = pr_c, foot_idx = fidx,
                   foot_r = fr, foot_c = fc, to_room = d.to_room, side = d.side }
-      local stair = nil
-      if theme == 'castle' and target_role ~= 'forest' then stair = 'stairs_up_ne_rise_48'
-      elseif theme ~= 'forest' and target_role == 'castle' then stair = 'stairs_down_ne_recessed' end
-      if stair ~= nil then
-        local br, bc = fr, fc
-        if d.side == 'top' then br = fr + 1 elseif d.side == 'bottom' then br = fr - 1
-        elseif d.side == 'left' then bc = fc + 1 else bc = fc - 1 end
-        local bidx = index_of(br, bc)
-        if floor_at[bidx] ~= nil and not blocked[bidx] and not protected_cells[bidx] and
-           portal_at[bidx] == nil then
-          protected_cells[bidx] = true
-          blocked[idx] = true
-          p.idx, p.r, p.c = fidx, fr, fc
-          p.foot_idx, p.foot_r, p.foot_c = bidx, br, bc
-          cell_obj[fidx] = stair
-          if stair == 'stairs_down_ne_recessed' then
-            near_stairs[#near_stairs + 1] = { r = fr, c = fc }
-          end
-        end
-      end
       portals[#portals + 1] = p
       portal_at[p.idx] = p
     end
@@ -825,6 +699,7 @@ local function build_room(room_id)
                 foot_r = s.fr, foot_c = s.fc }
     portals[#portals + 1] = p
     portal_at[p.idx] = p
+    pr.stair = { kind = kind, u = (s.c - ox - 0.5) / rw, v = (s.r - oy - 0.5) / rh }
     return p
   end
   entrance_r, entrance_c, entrance_idx, entrance_edge = nil, nil, nil, nil
@@ -839,9 +714,10 @@ local function build_room(room_id)
     protected_cells[entrance_idx] = true
     local cw = math.max(5, math.min(7, rw // 2 + 1))
     local ch = math.max(5, math.min(6, rh // 2 + 1))
-    local castle_r0 = oy + rh - ch + 1
+    local castle_r1 = oy + rh - 1
+    local castle_r0 = castle_r1 - ch + 1
     local castle_c0 = ox + 1
-    local castle_r1, castle_c1 = oy + rh, castle_c0 + cw - 1
+    local castle_c1 = castle_c0 + cw - 1
     local gate_c = castle_c0 + cw // 2
     local gate_idx = index_of(castle_r0, gate_c)
     for r = castle_r0, castle_r1 do
@@ -866,7 +742,16 @@ local function build_room(room_id)
         elseif c == castle_c0 then
           cell_wall_nw[idx] = 'wall_straight_edge_nw'
         end
-        if (r == castle_r0 or c == castle_c0) and not (r == castle_r0 and c == gate_c) then
+        local solid = (r == castle_r0 or c == castle_c0)
+        if r == castle_r1 then
+          cell_wall_sw[idx] = 'wall_straight_edge_sw'
+          solid = true
+        end
+        if c == castle_c1 then
+          cell_wall_se[idx] = 'wall_straight_edge_se'
+          solid = true
+        end
+        if solid and not (r == castle_r0 and c == gate_c) then
           blocked[idx] = true
         end
       end
@@ -895,20 +780,104 @@ local function build_room(room_id)
     if #feet >= 2 then paint_path(feet[1], feet[2]) end
   end
   -- 5: decoration, always keeping every portal reachable.
-  for i = 1, #room_list do decorate_room(room_list[i]) end
-  map_connected = path_exists()
+  shape_cuts = 0
+  for i = 1, #room_list do
+    local room = room_list[i]
+    shape_cuts = shape_cuts + (rooms.decorate({
+      room = room, role = kRole[room.role], portals = portals,
+      floor_at = floor_at, blocked = blocked, protected_cells = protected_cells, room_at = room_at,
+      floor_cells = floor_cells,
+      cell_obj = cell_obj, cell_surf = cell_surf, cell_rug = cell_rug,
+      cell_wall_ne = cell_wall_ne, cell_wall_nw = cell_wall_nw,
+      cell_wall_se = cell_wall_se, cell_wall_sw = cell_wall_sw, cell_wallprop = cell_wallprop,
+      rows = rows, cols = cols,
+      index_of = index_of, path_exists = path_exists, surface_items = surface_items,
+      surface_lift = kSurfaceLift, altar_lift = kAltarLift, rnd = rnd, pick = pick,
+    }) or 0)
+  end
+  floor_count = #floor_cells
+  local function route_search(ignore_props)
+    local start = entrance_idx
+    if start == nil or floor_at[start] == nil or blocked[start] or portal_at[start] ~= nil then
+      start = nil
+      for i = 1, #portals do
+        local f = portals[i].foot_idx
+        if floor_at[f] ~= nil and not blocked[f] then start = f; break end
+      end
+      if start == nil then
+        for i = 1, #floor_cells do
+          local idx = floor_cells[i]
+          if floor_at[idx] ~= nil and not blocked[idx] and portal_at[idx] == nil then
+            start = idx; break
+          end
+        end
+      end
+    end
+    if start == nil then return nil end
+    local seen, parent, queue, head = { [start] = true }, {}, { start }, 1
+    local dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
+    while head <= #queue do
+      local at = queue[head]
+      head = head + 1
+      local r, c = (at - 1) // cols + 1, (at - 1) % cols + 1
+      for i = 1, 4 do
+        local nr, nc = r + dirs[i][1], c + dirs[i][2]
+        if is_floor(nr, nc) then
+          local n = index_of(nr, nc)
+          if not seen[n] and portal_at[n] == nil then
+            local ok = not blocked[n]
+            if not ok and ignore_props then
+              ok = cell_obj[n] ~= nil and not protected_cells[n]
+            end
+            if ok then
+              seen[n] = true
+              parent[n] = at
+              queue[#queue + 1] = n
+            end
+          end
+        end
+      end
+    end
+    return start, seen, parent
+  end
+  local function clear_prop(idx)
+    local barred_ne = cell_wall_ne[idx] == 'wall_door_barred_edge_ne'
+    local barred_nw = cell_wall_nw[idx] == 'wall_door_barred_edge_nw'
+    blocked[idx] = false
+    cell_obj[idx] = nil
+    cell_surf[idx] = nil
+    if barred_ne then cell_wall_ne[idx] = nil end
+    if barred_nw then cell_wall_nw[idx] = nil end
+    if barred_ne or barred_nw then floor_at[idx] = role.floor end
+  end
+  local function verify_route()
+    local targets = {}
+    if entrance_idx ~= nil then targets[#targets + 1] = entrance_idx end
+    for i = 1, #portals do targets[#targets + 1] = portals[i].foot_idx end
+    for i = 1, #targets do
+      local start, seen, parent = route_search(false)
+      if start == nil then return false end
+      local target = targets[i]
+      if not seen[target] then
+        local _, loose, lparent = route_search(true)
+        if not loose[target] then return false end
+        local at = target
+        while at ~= nil and at ~= start do
+          if blocked[at] and cell_obj[at] ~= nil and not protected_cells[at] then
+            clear_prop(at)
+          end
+          at = lparent[at]
+        end
+      end
+    end
+    return path_exists()
+  end
+  map_connected = verify_route()
   if not map_connected then
     for i = 1, #floor_cells do
       local idx = floor_cells[i]
-      if blocked[idx] then
-        blocked[idx] = false
-        cell_obj[idx] = nil
-        cell_surf[idx] = nil
-        if cell_wall_ne[idx] == 'wall_door_barred_edge_ne' then
-          cell_wall_ne[idx] = nil
-          cell_wall_nw[idx] = nil
-          floor_at[idx] = role.floor
-        end
+      if blocked[idx] and cell_obj[idx] ~= nil and not protected_cells[idx] then
+        clear_prop(idx)
       end
     end
     map_connected = path_exists()
@@ -950,7 +919,7 @@ local function build_room(room_id)
       for c = ox + 1, ox + rw do
         local idx = index_of(r, c)
         if floor_at[idx] ~= nil and not protected_cells[idx] and not blocked[idx] and
-           combat.at[idx] == nil then
+           combat.at[idx] == nil and cell_obj[idx] == nil then
           cells[#cells + 1] = { r = r, c = c, idx = idx }
         end
       end
@@ -1130,7 +1099,7 @@ local function load_levels()
     if line ~= '' then
       if first then
         first = false
-        if line ~= 'dungeon_o_clock_levels 7' then return end
+        if line ~= 'dungeon_o_clock_levels 10' then return end
       else
         local fields = {}
         for field in (line .. '|'):gmatch('([^|]*)|') do fields[#fields + 1] = field end
@@ -1164,7 +1133,7 @@ local function save_levels()
     if a.seed == b.seed then return a.room < b.room end
     return a.seed < b.seed
   end)
-  local lines = { 'dungeon_o_clock_levels 7' }
+  local lines = { 'dungeon_o_clock_levels 10' }
   for i = 1, #list do
     local rec = list[i]
     local pack, pack_hearts = {}, {}
@@ -1365,8 +1334,13 @@ local function travel(delta, message)
   hint = message
 end
 -- drawing
+local sprite_paths = {}
 local function sprite(canvas, x, y, name, w, h)
-  local path = kTiles .. name
+  local path = sprite_paths[name]
+  if path == nil then
+    path = kTiles .. name
+    sprite_paths[name] = path
+  end
   local ok, why = canvas:image(x, y, path, w or kSpriteW, h or kSpriteH, nil, true)
   if ok == nil and not failed[path] then
     failed[path] = true
@@ -1427,6 +1401,10 @@ local function draw_base(canvas)
                 sprite(canvas, x + item.ox, y - item.lift + item.oy, item.name)
               end
             end
+            name = cell_wall_se[idx]
+            if name ~= nil then sprite(canvas, x, y, name) end
+            name = cell_wall_sw[idx]
+            if name ~= nil then sprite(canvas, x, y, name) end
           else
             local name = cell_wall_ne[idx]
             if name ~= nil then sprite(canvas, x, y, name) end
@@ -1525,7 +1503,7 @@ local function cache_register(key)
   cache_write_index()
 end
 local function view_key()
-  return string.format('t%d_%d_%d', view_room, cam_x + 100000, cam_y + 100000)
+  return string.format('t%d_%x_%x', view_room, cam_x + 4096, cam_y + 4096)
 end
 cache.hit_view = function()
   local need = map_bytes()
@@ -2002,12 +1980,21 @@ local function say_layout()
   local theme = (room_list[1] ~= nil) and room_list[1].role or 'none'
   console.print(string.format('[dungeon_o_clock] level depth=%d seed=%d room=%d theme=%s cols=%d rows=%d floor=%d visible=%d connected=%d',
     depth, game_seed, current_room, theme, cols, rows, floor_count, last_visible, map_connected and 1 or 0))
+  console.print(string.format('[dungeon_o_clock] shape carved=%d', shape_cuts))
   local sr = world.rooms[world.start or 1]
   local er = world.rooms[world.exit or 1]
   if sr ~= nil and er ~= nil then
     console.print(string.format('[dungeon_o_clock] plan rooms=%d corridors=%d start_size=%dx%d exit_size=%dx%d',
       #world.rooms, world.corridors or 0, sr.w, sr.h, er.w, er.h))
   end
+  local doors, rich, gardens = 0, 0, 0
+  for i = 1, #world.rooms do
+    local r = world.rooms[i]
+    doors = doors + #r.door_list
+    if r.grid_col ~= nil and #r.door_list > 2 then rich = rich + 1 end
+    if r.role == 'castle_garden' or r.role == 'abbey_garden' then gardens = gardens + 1 end
+  end
+  console.print(string.format('[dungeon_o_clock] network doors=%d rich=%d gardens=%d', doors, rich, gardens))
   local path_tiles, castle_tiles = 0, 0
   for i = 1, #floor_cells do
     local name = floor_at[floor_cells[i]] or ''
@@ -2228,11 +2215,24 @@ local function update_walk(now)
   walk.last_frame = now
   paint_partial(old_box, new_box, kFastMode, false)
 end
+local function portal_for_tap(idx)
+  local p = portal_at[idx]
+  if p ~= nil then return p end
+  for i = 1, #portals do
+    local q = portals[i]
+    if q.foot_idx == idx then return q end
+  end
+  return nil
+end
 local function tap_map(x, y)
   if walk.moving or combat.busy then return end
   local r, c = cell_at(x, y)
   if r == nil then return end
   local idx = index_of(r, c)
+  local portal = portal_for_tap(idx)
+  if portal ~= nil then
+    r, c, idx = portal.r, portal.c, portal.idx
+  end
   local enemy = combat.at[idx]
   if enemy ~= nil and enemy.alive then
     local here = index_of(player_r, player_c)
@@ -2328,7 +2328,7 @@ combat.draw = function(canvas)
     for c = cmin, cmax do
       local r = sum - c
       local idx = index_of(r, c)
-      if room_at[idx] == view_room and floor_at[idx] ~= nil then
+      if room_at[idx] == view_room and floor_at[idx] ~= nil and portal_at[idx] == nil then
         local wx, wy = (c - r) * kStepX, (c + r - 2) * kStepY
         local name = cell_wall_ne[idx]
         if name ~= nil then add_static(wx, wy, 10, name, -kAnchorX, -kAnchorY) end
@@ -2345,6 +2345,10 @@ combat.draw = function(canvas)
             add_static(wx, wy, 50 + j, item.name, item.ox - kAnchorX, item.oy - item.lift - kAnchorY)
           end
         end
+        name = cell_wall_se[idx]
+        if name ~= nil then add_static(wx, wy, 110, name, -kAnchorX, -kAnchorY) end
+        name = cell_wall_sw[idx]
+        if name ~= nil then add_static(wx, wy, 111, name, -kAnchorX, -kAnchorY) end
       end
     end
   end

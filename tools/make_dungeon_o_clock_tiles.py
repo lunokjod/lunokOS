@@ -59,6 +59,8 @@ V3_FRAMES = [
     # architecture
     "wall_straight_edge_ne", "wall_cracked_edge_ne", "wall_reinforced_edge_ne",
     "wall_straight_edge_nw", "wall_cracked_edge_nw", "wall_reinforced_edge_nw",
+    "wall_straight_edge_se", "wall_cracked_edge_se", "wall_reinforced_edge_se",
+    "wall_straight_edge_sw", "wall_cracked_edge_sw", "wall_reinforced_edge_sw",
     "wall_arch_open_edge_ne", "wall_arch_open_edge_nw",
     "wall_door_open_edge_ne", "wall_door_open_edge_nw",
     "wall_door_barred_edge_ne", "wall_door_barred_edge_nw",

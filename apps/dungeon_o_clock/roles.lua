@@ -143,6 +143,21 @@ local surface_chapel = split('castle_table_urn castle_table_vase castle_table_ew
 local surface_library = split('castle_table_book_illuminated_ne_sw castle_table_book_illuminated_nw_se castle_table_sealed_letter_ne_sw castle_table_chess_set_ne_sw castle_table_silver_cutlery_nw_se')
 local surface_armory = split('castle_table_silver_cutlery_ne_sw castle_table_ornate_cutlery_nw_se castle_table_ornate_cutlery_ne_sw castle_table_jewel_box_nw_se castle_table_jewel_box_ne_sw')
 local surface_forge = split('castle_table_ewer_sw castle_table_candelabra_nw_se castle_table_candelabra_ne_sw castle_table_fish_nw_se castle_table_fish_ne_sw')
+
+local castle_wall_ne_all = join({
+  'fireplace_stone_nw_se', 'banner_heraldic_nw_se', 'banner_light_nw_se', 'tapestry_lion_nw_se',
+  'sconce_triple_candle_nw_se', 'lantern_wall_nw_se', 'shield_heraldic_nw_se', 'swords_crossed_nw_se',
+  'torch_wall_sw', 'skull_trophy_nw_se', 'chain_hanging'
+}, keep(wall_sw, 'painting_'), keep(wall_sw, 'tapestry_'), keep(wall_sw, 'curtain_'),
+   keep(wall_sw, 'mirror_'), keep(wall_sw, 'sun_dial'), keep(wall_sw, 'crossed_halberds'),
+   keep(wall_sw, 'sconce_'), keep(wall_sw, 'torch_'))
+local castle_wall_nw_all = join({
+  'fireplace_stone_ne_sw', 'banner_heraldic_ne_sw', 'banner_light_ne_sw', 'tapestry_lion_ne_sw',
+  'sconce_triple_candle_ne_sw', 'lantern_wall_ne_sw', 'shield_heraldic_ne_sw', 'swords_crossed_ne_sw',
+  'torch_wall_se', 'skull_trophy_ne_sw', 'chain_hanging_ne_sw'
+}, keep(wall_se, 'painting_'), keep(wall_se, 'tapestry_'), keep(wall_se, 'curtain_'),
+   keep(wall_se, 'mirror_'), keep(wall_se, 'sun_dial'), keep(wall_se, 'crossed_halberds'),
+   keep(wall_se, 'sconce_'), keep(wall_se, 'torch_'))
 kRole.forest = {
   open = true,
   floor = 'ground_grass_01',
@@ -229,6 +244,132 @@ kRole.castle = {
   extras = 10, extra_span = 3,
   feature = { prop = 'table_wood_long_nw_se', lift = kSurfaceLift,
               surface = join({ 'plate_roast_chicken_ne_sw', 'tankard_wood' }, surface_castle) },
+}
+kRole.castle_feast = {
+  floor = 'floor_checker',
+  floors = { 'floor_checker', 'floor_inlay', 'floor_mosaic' },
+  props = join({ 'table_wood_long_nw_se', 'table_wood_large_nw_se', 'table_wood_small_nw_se',
+                 'barrel_stack', 'crate_stack' }, floor_seating,
+               keep(floor_storage, 'sideboard'), keep(floor_storage, 'display_cabinet'),
+               floor_light, floor_vessels),
+  rugs = join({ 'castle_rug_fleur_de_lis_runner_ne_sw', 'castle_rug_heraldic_runner_ne_sw',
+                'castle_rug_heraldic_hall_nw_se', 'castle_rug_fleur_de_lis_hall_nw_se' },
+              keep(rugs, '_runner_'), keep(rugs, '_hall_')),
+  wall_ne = castle_wall_ne_all, wall_nw = castle_wall_nw_all,
+  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  extras = 6, extra_span = 2,
+  feature = { prop = 'table_wood_long_nw_se', lift = kSurfaceLift,
+              surface = join({ 'castle_table_roast_nw_se', 'castle_table_goblet',
+                               'castle_table_bread_nw_se' }, surface_dining) },
+}
+kRole.castle_guard = {
+  floor = 'floor_slabs_02',
+  floors = { 'floor_slabs_02', 'floor_slabs_01', 'floor_rough_01', 'floor_rough_02' },
+  props = join({ 'bed_wood_ne_sw', 'bed_wood_nw_se', 'bench_wood_nw_se', 'armor_stand_se',
+                 'armor_stand_sw', 'training_dummy_se', 'training_dummy_sw', 'polearm_rack_nw_se',
+                 'shield_rack_nw_se', 'spear_rack_nw_se', 'target_archery_sw', 'crate_stack',
+                 'barrel_stack', 'chest_closed_ne_sw', 'boxes_stack' }, floor_statues, floor_light,
+               keep(floor_storage, 'chest_of_drawers'), keep(floor_storage, 'display_cabinet')),
+  rugs = join({ 'castle_rug_geometric_runner_nw_se', 'castle_rug_heraldic_runner_nw_se',
+                'rug_striped_ne_sw_10' }, keep(rugs, 'geometric_')),
+  wall_ne = castle_wall_ne_all, wall_nw = castle_wall_nw_all,
+  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  extras = 5, extra_span = 2,
+  feature = { prop = 'table_wood_large_nw_se', lift = kSurfaceLift,
+              surface = join({ 'map_unrolled_nw_se', 'coins_pile', 'dice_pair' }, surface_barracks) },
+}
+kRole.castle_chapel = {
+  floor = 'floor_mosaic',
+  floors = { 'floor_mosaic', 'floor_inlay', 'floor_checker' },
+  props = join({ 'column_round', 'column_fluted', 'brazier_round', 'kneeler_chapel_sw',
+                 'kneeler_chapel_se', 'lectern_open_book_sw', 'bookcase_filled_nw_se',
+                 'urn_ornate', 'candlestick_hand', 'goblet_ornate' },
+               floor_statues, floor_light, floor_vessels),
+  rugs = join({ 'castle_rug_fleur_de_lis_runner_ne_sw', 'castle_rug_checker_medallion_hall_nw_se',
+                'castle_rug_medallion_hall_nw_se' }, keep(rugs, '_runner_'), keep(rugs, '_hall_')),
+  wall_ne = castle_wall_ne_all, wall_nw = castle_wall_nw_all,
+  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  extras = 4, extra_span = 2,
+  feature = { prop = 'altar_candles_nw_se', lift = kAltarLift,
+              surface = join({ 'book_open_ne_sw', 'goblet_ornate', 'castle_table_urn' }, surface_chapel) },
+}
+kRole.castle_chamber = {
+  floor = 'floor_wood',
+  floors = { 'floor_wood', 'floor_inlay' },
+  props = join({ 'table_wood_small_nw_se', 'candlestick_hand', 'book_open_ne_sw' }, floor_beds,
+               keep(floor_storage, 'wardrobe'), keep(floor_storage, 'gothic_wardrobe'),
+               keep(floor_storage, 'armoire'), keep(floor_storage, 'chest_of_drawers'),
+               keep(floor_storage, 'linen_cupboard'), floor_seating, floor_light, floor_vessels),
+  rugs = join({ 'castle_rug_round_royal', 'castle_rug_round_rosette',
+                'castle_rug_vine_runner_ne_sw', 'castle_rug_medallion_hall_nw_se' },
+              keep(rugs, 'round'), keep(rugs, '_runner_'), keep(rugs, '_hall_')),
+  wall_ne = castle_wall_ne_all, wall_nw = castle_wall_nw_all,
+  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  extras = 4, extra_span = 2,
+  feature = { prop = 'castle_bed_four_poster_facing_sw', lift = kSurfaceLift,
+              surface = { 'candlestick_hand', 'castle_table_perfume' } },
+}
+kRole.castle_treasury = {
+  floor = 'floor_inlay',
+  floors = { 'floor_inlay', 'floor_mosaic', 'floor_slabs_03' },
+  props = join({ 'chest_closed_ne_sw', 'chest_open_ne_sw', 'armor_stand_se', 'armor_stand_sw',
+                 'brazier_round', 'brazier_tripod', 'table_wood_long_nw_se',
+                 'table_wood_large_nw_se' }, keep(floor_storage, 'display_cabinet'),
+               keep(floor_storage, 'chest_of_drawers'), keep(floor_storage, 'sideboard'),
+               floor_statues, floor_light, floor_vessels),
+  rugs = join({ 'castle_rug_geometric_hall_nw_se', 'castle_rug_heraldic_hall_nw_se',
+                'castle_rug_geometric_runner_nw_se' }, keep(rugs, 'geometric_'),
+              keep(rugs, 'heraldic')),
+  wall_ne = castle_wall_ne_all, wall_nw = castle_wall_nw_all,
+  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  extras = 5, extra_span = 2,
+  feature = { prop = 'table_wood_long_nw_se', lift = kSurfaceLift,
+              surface = join({ 'castle_table_crown', 'castle_table_jewel_box_nw_se',
+                               'coins_pile', 'ingots_stack' }, surface_castle) },
+}
+kRole.castle_garden = {
+  floor = 'ground_grass_05',
+  floors = { 'ground_grass_03', 'ground_grass_04', 'ground_grass_05', 'ground_grass_06',
+             'ground_wildflowers_01', 'ground_wildflowers_02', 'ground_wildflowers_03',
+             'ground_cobblestone_01', 'ground_cobblestone_02',
+             'ground_cobblestone_03', 'ground_cobblestone_04' },
+  props = { 'well_stone_open', 'column_round', 'column_fluted', 'bench_wood_nw_se', 'bench_wood_ne_sw',
+            'castle_statue_king_facing_se', 'castle_statue_queen_facing_sw', 'castle_statue_lion_facing_se',
+            'castle_statue_lion_facing_sw', 'tree_oak_01', 'bush_01', 'bush_02', 'bush_03', 'bush_04',
+            'bush_05', 'castle_floor_urn', 'castle_floor_basin' },
+  rugs = {},
+  wall_ne = join({ 'banner_light_nw_se', 'tapestry_lion_nw_se', 'sconce_triple_candle_nw_se',
+                   'lantern_wall_nw_se', 'torch_wall_sw' },
+                 keep(wall_sw, 'painting_'), keep(wall_sw, 'tapestry_'), keep(wall_sw, 'sconce_'),
+                 keep(wall_sw, 'lantern_'), keep(wall_sw, 'torch_')),
+  wall_nw = join({ 'banner_light_ne_sw', 'tapestry_lion_ne_sw', 'sconce_triple_candle_ne_sw',
+                   'lantern_wall_ne_sw', 'torch_wall_se' },
+                 keep(wall_se, 'painting_'), keep(wall_se, 'tapestry_'), keep(wall_se, 'sconce_'),
+                 keep(wall_se, 'lantern_'), keep(wall_se, 'torch_')),
+  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  feature = { prop = 'well_stone_open' },
+}
+kRole.abbey_garden = {
+  floor = 'ground_grass_04',
+  floors = { 'ground_grass_03', 'ground_grass_04', 'ground_grass_05', 'ground_dirt_01', 'ground_dirt_02',
+             'ground_wildflowers_01', 'ground_wildflowers_02', 'ground_wildflowers_03',
+             'ground_farmland_crops_ne_sw_01', 'ground_farmland_crops_ne_sw_02',
+             'ground_farmland_crops_nw_se_01', 'ground_farmland_crops_nw_se_02',
+             'ground_farmland_plowed_ne_sw_01', 'ground_farmland_plowed_ne_sw_02',
+             'ground_farmland_plowed_nw_se_01', 'ground_farmland_plowed_nw_se_02' },
+  props = { 'well_stone_roof_ne_sw', 'tree_oak_01', 'bush_02', 'bush_04', 'bush_05',
+            'bench_wood_nw_se', 'bench_wood_ne_sw', 'column_round', 'column_fluted',
+            'castle_statue_saint_facing_se', 'castle_statue_saint_facing_sw',
+            'castle_statue_saint_facing_ne', 'castle_statue_saint_facing_nw',
+            'handcart_ne_sw', 'trough_wood_ne_sw', 'pot_stone', 'basket_fruit', 'sack_small',
+            'castle_floor_amphora_ne_sw', 'castle_floor_amphora_nw_se' },
+  rugs = {},
+  wall_ne = join({ 'tapestry_lion_nw_se', 'sconce_triple_candle_nw_se', 'lantern_wall_nw_se', 'torch_wall_sw' },
+                 keep(wall_sw, 'tapestry_cross'), keep(wall_sw, 'sconce_'), keep(wall_sw, 'lantern_')),
+  wall_nw = join({ 'tapestry_lion_ne_sw', 'sconce_triple_candle_ne_sw', 'lantern_wall_ne_sw', 'torch_wall_se' },
+                 keep(wall_se, 'tapestry_cross'), keep(wall_se, 'sconce_'), keep(wall_se, 'lantern_')),
+  walls = { ne = walls_ne, nw = walls_nw, se = walls_se, sw = walls_sw },
+  feature = { prop = 'well_stone_roof_ne_sw' },
 }
 kRole.corridor = {
   floor = 'floor_slabs_02',
@@ -442,6 +583,36 @@ kRole.catacombs = {
   extras = 5, extra_span = 2,
   feature = { prop = 'sarcophagus_effigy_ne_sw' },
 }
+-- Floor props small and flat enough to walk over: the source atlas marks them `blocks_movement = false`
+-- (surface items placed on the ground, loose rubble). Everything else blocks the way.
+kRole.passable = {}
+for _, name in ipairs(split([[
+  balance_scale_nw_se basket_fruit bones_pile book_open_ne_sw books_stack candlestick_hand
+  castle_table_amphora_ne_sw castle_table_amphora_nw_se castle_table_basin castle_table_book_illuminated_ne_sw
+  castle_table_book_illuminated_nw_se castle_table_bread_ne_sw castle_table_bread_nw_se
+  castle_table_candelabra_ne_sw castle_table_candelabra_nw_se castle_table_cheese_ne_sw
+  castle_table_cheese_nw_se castle_table_chess_set_ne_sw castle_table_chess_set_nw_se castle_table_crown
+  castle_table_empty_plate castle_table_ewer_ne castle_table_ewer_nw castle_table_ewer_se castle_table_ewer_sw
+  castle_table_fish_ne_sw castle_table_fish_nw_se castle_table_flower_vase_herbs
+  castle_table_flower_vase_lilies castle_table_flower_vase_roses castle_table_fruit
+  castle_table_fruit_basket castle_table_goblet castle_table_jar castle_table_jewel_box_ne_sw
+  castle_table_jewel_box_nw_se castle_table_ornate_cutlery_ne_sw castle_table_ornate_cutlery_nw_se
+  castle_table_pastry castle_table_perfume castle_table_pitcher_ne castle_table_pitcher_nw
+  castle_table_pitcher_se castle_table_pitcher_sw castle_table_roast_ne_sw castle_table_roast_nw_se
+  castle_table_sealed_letter_ne_sw castle_table_sealed_letter_nw_se castle_table_silver_cutlery_ne_sw
+  castle_table_silver_cutlery_nw_se castle_table_silver_plate castle_table_spice_jar
+  castle_table_spice_set_ne_sw castle_table_spice_set_nw_se castle_table_urn castle_table_vase
+  coins_pile dice_pair goblet_ornate hourglass_wood ingots_stack inkwell_quill keys_ring
+  map_unrolled_nw_se mortar_pestle_ne_sw plate_bread_nw_se plate_roast_chicken_ne_sw
+  rock_rubble_01 rock_rubble_02 rock_rubble_03 rock_rubble_04 sack_small scroll_rolled skull tankard_wood
+]])) do
+  kRole.passable[name] = true
+end
+
+function kRole.is_passable(name)
+  return kRole.passable[name] == true
+end
+
 function kRole.wall(theme, edge, row, col)
   local role = kRole[theme]
   local list = role and role.walls and role.walls[edge]
