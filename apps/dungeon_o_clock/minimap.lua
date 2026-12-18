@@ -639,15 +639,20 @@ local function render(canvas, s, full)
     if is_seen(id) and not room.mini_corridor and room.grid_col ~= nil then
       local kind = nil
       if room.role == 'castle' then kind = 'up'
-      elseif room.role == 'catacombs' or room.role == 'royal_hall' then kind = 'down' end
+      elseif room.role == 'catacombs' then kind = 'down' end
       if kind ~= nil then
         local bx, by, bw, bh = room_box(room)
         if in_box(bx, by, bw, bh) then
           local fx, fy = 0.5, 0.5
-          if room.stair ~= nil then
-            kind = room.stair.kind or kind
-            fx = room.stair.u or 0.5
-            fy = room.stair.v or 0.5
+          local stair = room.stair
+          if id ~= current_room then
+            local rec = levels[prefix .. tostring(id)]
+            if rec ~= nil and rec.stair ~= nil then stair = rec.stair end
+          end
+          if stair ~= nil then
+            kind = stair.kind or kind
+            fx = stair.u or 0.5
+            fy = stair.v or 0.5
           end
           if id == current_room and local_room ~= nil and local_room.w > 0 and local_room.h > 0 then
             for i = 1, #portals do
@@ -728,7 +733,6 @@ local function render(canvas, s, full)
 end
 
 function M.draw(canvas, s) render(canvas, s, nil) end
-function M.draw_area(canvas, s, area) render(canvas, s, area) end
 
 function M.show_full(keep, mini, W, H, margin, s)
   local top = margin + mini.button_h + mini.gap

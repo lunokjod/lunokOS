@@ -62,7 +62,7 @@ local function hidden_by_bubble(wx, wy, rank, px, py)
   if rank <= 100 then return false end
   local dx, dy = wx - px, wy - py
   if dx * dx + dy * dy > kBubble2 then return false end
-  return wy > py or (wy == py and (wx > px or wx == px))
+  return wy > py or (wy == py and wx >= px)
 end
 
 local function occlusion_box(E, view, px, py, cam_x, cam_y)

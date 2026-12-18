@@ -104,6 +104,15 @@ V3_FRAMES = [
     "balance_scale_nw_se", "mortar_pestle_ne_sw", "basket_fruit",
     "books_stack", "scroll_rolled", "sack_small", "coins_pile", "map_unrolled_nw_se",
     "dice_pair", "skull", "bones_pile",
+    # new room roles
+    "wall_ruined_edge_ne", "wall_ruined_edge_nw", "wall_ruined_edge_se", "wall_ruined_edge_sw",
+    "wall_low_edge_ne", "wall_low_edge_nw", "wall_low_edge_se", "wall_low_edge_sw",
+    "column_square", "cabinet_nw_se", "shield_rack_ne_sw", "trap_spikes_raised",
+    "lever_floor_nw_se", "lever_floor_ne_sw", "loom_wood_nw_se",
+    "potion_round", "potion_flat", "bottle_rack_nw_se", "chessboard",
+    "mortar_pestle_nw_se", "balance_scale_ne_sw",
+    "platform_height_32", "railing_stone_edge_ne", "railing_stone_edge_sw",
+    "stairs_up_ne_rise_32", "bridge_stone_nw_se", "bridge_stone_ne_sw",
 ]
 
 OUTDOOR_FRAMES = [
@@ -141,6 +150,29 @@ OUTDOOR_FRAMES = [
     # forest arches and stairs
     "fence_wood_gate_open_edge_ne", "fence_wood_gate_open_edge_nw",
     "cliff_steps_up_ne_rise_48",
+    # new outdoor roles
+    "ground_gravel_01", "ground_gravel_02", "ground_gravel_03", "ground_gravel_04",
+    "ground_sand_01", "ground_sand_02", "ground_sand_03", "ground_sand_04",
+    "tree_oak_02", "tree_oak_03", "tree_birch_01", "tree_birch_02",
+    "mountain_peak_01", "mountain_peak_02", "mountain_peak_03",
+    "mountain_peak_04", "mountain_peak_05", "mountain_peak_06",
+    "cliff_plateau_height_16", "cliff_plateau_height_32",
+    "fence_stone_straight_edge_ne", "fence_stone_straight_edge_nw",
+    "fence_stone_straight_edge_se", "fence_stone_straight_edge_sw",
+    "building_barn_facing_se", "building_chapel_facing_sw",
+    "building_cottage_timber_facing_se", "building_farmhouse_facing_sw",
+    "building_smithy_facing_sw", "building_tavern_facing_se",
+    "village_cart_nw_se", "village_cart_ne_sw",
+    "village_lantern_post_01", "village_lantern_post_02", "village_lantern_post_03",
+    "village_market_stall_nw_se", "village_market_stall_ne_sw",
+    "village_signpost_ne_sw", "village_trough_nw_se", "village_trough_ne_sw",
+    "village_woodpile_nw_se", "village_woodpile_ne_sw",
+    "river_edges_isolated",
+    "river_edges_ne", "river_edges_se", "river_edges_sw", "river_edges_nw",
+    "river_edges_ne_se", "river_edges_ne_sw", "river_edges_ne_nw",
+    "river_edges_se_sw", "river_edges_se_nw", "river_edges_sw_nw",
+    "river_edges_ne_se_sw", "river_edges_ne_se_nw", "river_edges_ne_sw_nw",
+    "river_edges_se_sw_nw", "river_edges_ne_se_sw_nw",
 ]
 
 def ink_only(image):
@@ -167,13 +199,34 @@ def sprite_fits(frame, sprite_w, sprite_h, anchor_x, anchor_y, scale):
             x + rect["w"] * scale <= sprite_w and y + rect["h"] * scale <= sprite_h)
 
 
+def fit_scale(frame, sprite_w, sprite_h, anchor_x, anchor_y, limit):
+    rect = frame["frame"]
+    pivot = frame["cell_pivot_px"]
+    scale = float(limit)
+    if pivot["x"] > 0:
+        scale = min(scale, anchor_x / float(pivot["x"]))
+    if rect["w"] - pivot["x"] > 0:
+        scale = min(scale, (sprite_w - anchor_x) / float(rect["w"] - pivot["x"]))
+    if pivot["y"] > 0:
+        scale = min(scale, anchor_y / float(pivot["y"]))
+    if rect["h"] - pivot["y"] > 0:
+        scale = min(scale, (sprite_h - anchor_y) / float(rect["h"] - pivot["y"]))
+    return max(0.05, scale)
+
+
 def v3_sprite(sheet, frame, name, sprite_w, sprite_h, anchor_x, anchor_y, scale=SCALE):
     rect = frame["frame"]
     pivot = frame["cell_pivot_px"]
+    scale = fit_scale(frame, sprite_w, sprite_h, anchor_x, anchor_y, scale)
     crop = sheet.crop((rect["x"], rect["y"], rect["x"] + rect["w"], rect["y"] + rect["h"]))
-    art = ink_only(crop.resize((crop.width * scale, crop.height * scale), Image.NEAREST))
-    x = anchor_x - pivot["x"] * scale
-    y = anchor_y - pivot["y"] * scale
+    for _ in range(5):
+        art = ink_only(crop.resize((max(1, int(crop.width * scale)),
+                                    max(1, int(crop.height * scale))), Image.NEAREST))
+        x = int(round(anchor_x - pivot["x"] * scale))
+        y = int(round(anchor_y - pivot["y"] * scale))
+        if x >= 0 and y >= 0 and x + art.width <= sprite_w and y + art.height <= sprite_h:
+            break
+        scale = scale * 0.99
     if x < 0 or y < 0 or x + art.width > sprite_w or y + art.height > sprite_h:
         raise SystemExit("%s does not fit the sprite box: x=%d y=%d w=%d h=%d" %
                          (name, x, y, art.width, art.height))

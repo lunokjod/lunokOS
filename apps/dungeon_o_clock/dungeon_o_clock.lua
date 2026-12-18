@@ -17,6 +17,7 @@ local kMargin = 16
 local kMini = { size = 168, radius = 78, border = 4, gap = 8, room_w = 22, room_h = 14, button_w = 84, button_h = 84, mark = string.char(1), dirty = false, clean = false, dialog = nil, ask_new = false, open_map = false, close_map = false, map_view = false, start_new = false, dialog_closed = false, swallow = false }
 local kMapMarginX = 8
 local kMaxMapH = 600
+local kHintLines = 3
 local kTiles = '/res/tiles/tiles.tpk#'
 local kCleanMode = 'gld16'
 local kFastMode = 'du'
@@ -36,7 +37,6 @@ local seed_arg = tonumber(asked:match('seed=(%d+)'))
 local quiet_return = (app.args ~= nil) and (app.args.restore == true) and (app.args.quiet == true)
 local cols, rows = 0, 0
 local floor_at, blocked, room_at, protected_cells = {}, {}, {}, {}
-local extra_for = {}
 local cell_rug, cell_wall_ne, cell_wall_nw, cell_wall_se, cell_wall_sw, cell_wallprop, cell_obj, cell_surf = {}, {}, {}, {}, {}, {}, {}, {}
 local floor_cells, floor_count = {}, 0
 local room_list = {}
@@ -75,11 +75,11 @@ local char = {
 }
 local combat = {
   enemies = {}, at = {}, pickups = {}, pickup_at = {},
-  hp = 6, max_hp = 6, shown_hp = -1, heart = 36, heart_step = 42, busy = false,
+  hp = 6, max_hp = 6, hurt = 0, shown_hp = -1, heart = 36, heart_step = 42, busy = false,
   types = {
-    skeleton_unarmed = { hp = 2, damage = 1 },
-    skeleton_sword = { hp = 3, damage = 1 },
-    skeleton_axe = { hp = 4, damage = 1 },
+    skeleton_unarmed = { hp = 1, damage = 1 },
+    skeleton_sword = { hp = 2, damage = 1 },
+    skeleton_axe = { hp = 3, damage = 1 },
   },
 }
 local map_captured = false
@@ -156,8 +156,8 @@ local function can_cross(from_idx, to_idx, dr, dc)
 end
 local function make_world(the_seed)
   rng_state = next_seed(the_seed)
-  local theme_roles = { 'corridor', 'dining', 'kitchen', 'bedroom', 'barracks', 'prison',
-                        'chapel', 'library', 'armory', 'forge' }
+  local theme_roles = {}
+  for i = 1, #kRole.themes do theme_roles[i] = kRole.themes[i] end
   local castle_wing = { 'castle_feast', 'castle_guard', 'castle_chapel', 'castle_chamber',
                         'castle_treasury' }
   for i = #theme_roles, 2, -1 do
@@ -456,7 +456,6 @@ local function build_room(room_id)
   rows = rh + oy + ((doors.bottom ~= nil) and 1 or 0)
   local count = cols * rows
   floor_at, blocked, room_at, protected_cells = {}, {}, {}, {}
-  extra_for = {}
   cell_rug, cell_wall_ne, cell_wall_nw, cell_wall_se, cell_wall_sw, cell_wallprop, cell_obj, cell_surf = {}, {}, {}, {}, {}, {}, {}, {}
   portals, portal_at = {}, {}
   cache.cells = { cols = cols, rows = rows, room_at = room_at, floor_at = floor_at,
@@ -511,16 +510,6 @@ local function build_room(room_id)
       end
     end
   end
-  local function eerie(r, c, name)
-    if r < 1 or r > rows or c < 1 or c > cols then return end
-    local idx = index_of(r, c)
-    if floor_at[idx] == nil or blocked[idx] or protected_cells[idx] or cell_obj[idx] or portal_at[idx] ~= nil then return end
-    cell_obj[idx] = name
-    if kRole.is_passable(name) then return end
-    blocked[idx] = true
-    if not path_exists() then blocked[idx], cell_obj[idx] = false, nil end
-  end
-  local near_stairs = {}
   local castle_target = nil
   rng_state = next_seed(rec.room_seed)
   for i = 1, #pr.door_list do
@@ -569,14 +558,6 @@ local function build_room(room_id)
                   foot_r = fr, foot_c = fc, to_room = d.to_room, side = d.side }
       portals[#portals + 1] = p
       portal_at[p.idx] = p
-    end
-  end
-  local eerie_names = { 'skull', 'bones_pile', 'coffin_closed_ne_sw', 'sarcophagus_effigy_ne_sw', 'skull', 'bones_pile' }
-  local eerie_offs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 }, { -1, -1 }, { 1, 1 } }
-  for i = 1, #near_stairs do
-    local st = near_stairs[i]
-    for j = 1, #eerie_offs do
-      eerie(st.r + eerie_offs[j][1], st.c + eerie_offs[j][2], eerie_names[((i + j) % #eerie_names) + 1])
     end
   end
   local function place_stairs(kind, sprite, arch, area)
@@ -657,7 +638,9 @@ local function build_room(room_id)
                 foot_r = s.fr, foot_c = s.fc }
     portals[#portals + 1] = p
     portal_at[p.idx] = p
-    pr.stair = { kind = kind, u = (s.c - ox - 0.5) / rw, v = (s.r - oy - 0.5) / rh }
+    local stair = { kind = kind, u = (s.c - ox - 0.5) / rw, v = (s.r - oy - 0.5) / rh }
+    pr.stair = stair
+    rec.stair = stair
     return p
   end
   entrance_r, entrance_c, entrance_idx, entrance_edge = nil, nil, nil, nil
@@ -727,7 +710,7 @@ local function build_room(room_id)
     end
   elseif rec.theme == 'castle' then
     place_stairs('up', 'stairs_up_ne_rise_48', false, inner)
-  elseif rec.theme == 'catacombs' or rec.theme == 'royal_hall' then
+  elseif rec.theme == 'catacombs' then
     place_stairs('down', 'stairs_down_ne_recessed', false, inner)
   end
   if role.open and rec.theme ~= 'forest' then
@@ -812,12 +795,16 @@ local function build_room(room_id)
     local targets = {}
     if entrance_idx ~= nil then targets[#targets + 1] = entrance_idx end
     for i = 1, #portals do targets[#targets + 1] = portals[i].foot_idx end
+    local start, seen = route_search(false)
+    if start == nil then return false end
+    local missing = {}
     for i = 1, #targets do
-      local start, seen, parent = route_search(false)
-      if start == nil then return false end
-      local target = targets[i]
-      if not seen[target] then
-        local _, loose, lparent = route_search(true)
+      if not seen[targets[i]] then missing[#missing + 1] = targets[i] end
+    end
+    if #missing > 0 then
+      local _, loose, lparent = route_search(true)
+      for i = 1, #missing do
+        local target = missing[i]
         if not loose[target] then return false end
         local at = target
         while at ~= nil and at ~= start do
@@ -922,9 +909,14 @@ local function build_room(room_id)
       end
     end
   else
-    local want = (rec.theme == 'castle' or rec.theme == 'catacombs') and 3 or 1 + rnd(2)
-    if rec.theme == 'forest' or rec.theme == 'garden' or rec.theme == 'forest_deep' then want = 1
-    elseif rec.theme == 'corridor' then want = rnd(2) end
+    local want
+    if rec.theme == 'castle' or rec.theme == 'catacombs' then
+      want = 4 + rnd(2)
+    elseif rec.theme == 'corridor' then
+      want = 1 + rnd(2)
+    else
+      want = 2 + rnd(2)
+    end
     local cells = {}
     for r = oy + 1, oy + rh do
       for c = ox + 1, ox + rw do
@@ -1018,7 +1010,7 @@ local function update_camera()
   for r = 1, rows do
     for c = 1, cols do
       local idx = index_of(r, c)
-      if room_at[idx] == view_room or extra_for[idx] == view_room then
+      if room_at[idx] == view_room then
         local wx = (c - r) * kStepX
         local wy = (c + r - 2) * kStepY
         if min_x == nil or wx < min_x then min_x = wx end
@@ -1063,8 +1055,16 @@ local function load_levels()
         local seed, room = tonumber(fields[1]), tonumber(fields[2])
         local w, h, room_seed = tonumber(fields[4]), tonumber(fields[5]), tonumber(fields[6])
         if seed ~= nil and room ~= nil and fields[3] ~= nil and w ~= nil and h ~= nil and room_seed ~= nil then
+          local shape, stair = fields[9], nil
+          if type(shape) == 'string' then
+            local base_shape, skind, su, sv = shape:match('^(.-);s([a-z]+),([%d%.]+),([%d%.]+)$')
+            if base_shape ~= nil then
+              shape = base_shape
+              stair = { kind = skind, u = tonumber(su) or 0.5, v = tonumber(sv) or 0.5 }
+            end
+          end
           local rec = { seed = seed, room = room, theme = fields[3], w = w, h = h,
-                        room_seed = room_seed, shape = fields[9], enemies = {}, hearts = {} }
+                        room_seed = room_seed, shape = shape, stair = stair, enemies = {}, hearts = {} }
           for item in tostring(fields[7] or ''):gmatch('[^;]+') do
             local variant, r, c, hp, alive = item:match('^([^,]+),(-?%d+),(-?%d+),(-?%d+),([01])$')
             if variant ~= nil then
@@ -1081,6 +1081,7 @@ local function load_levels()
       end
     end
   end
+  last_levels_text = text
 end
 local function save_levels()
   snapshot_current_level()
@@ -1101,9 +1102,14 @@ local function save_levels()
     end
     local hearts = rec.hearts or {}
     for j = 1, #hearts do pack_hearts[#pack_hearts + 1] = string.format('%d,%d', hearts[j].r, hearts[j].c) end
+    local shape = rec.shape or ''
+    if rec.stair ~= nil then
+      shape = string.format('%s;s%s,%.3f,%.3f', shape, rec.stair.kind,
+                            rec.stair.u or 0.5, rec.stair.v or 0.5)
+    end
     lines[#lines + 1] = string.format('%d|%d|%s|%d|%d|%d|%s|%s|%s', rec.seed, rec.room, rec.theme,
                                       rec.w, rec.h, rec.room_seed, table.concat(pack, ';'),
-                                      table.concat(pack_hearts, ';'), rec.shape or '')
+                                      table.concat(pack_hearts, ';'), shape)
   end
   local text = table.concat(lines, '\n') .. '\n'
   if text ~= last_levels_text then
@@ -1131,6 +1137,7 @@ local function save_game()
     'player=' .. tostring(player_r) .. ',' .. tostring(player_c),
     'size=' .. tostring(cols) .. 'x' .. tostring(rows),
     'hp=' .. tostring(combat.hp),
+    'hurt=' .. tostring(combat.hurt),
     'cleared=' .. tostring(cleared),
     'kills=' .. tostring(kills),
     'cleared_seeds=' .. table.concat(done, ','),
@@ -1183,15 +1190,23 @@ local function load_game()
   if pr == nil or pc == nil or pr < 1 or pc < 1 then return false end
   local sc, sr = tostring(v.size or ''):match('^(%d+)x(%d+)$')
   sc, sr = tonumber(sc), tonumber(sr)
+  local candidate = make_world(sd)
+  if candidate.rooms[room] == nil then return false end
+  local pr_room = candidate.rooms[room]
+  local rec = levels[tostring(sd) .. ':' .. tostring(room)]
+  local rw = (rec ~= nil) and rec.w or pr_room.w
+  local rh = (rec ~= nil) and rec.h or pr_room.h
+  local doors = pr_room.doors or {}
+  local cols_new = rw + ((doors.left ~= nil) and 1 or 0) + ((doors.right ~= nil) and 1 or 0)
+  local rows_new = rh + ((doors.top ~= nil) and 1 or 0) + ((doors.bottom ~= nil) and 1 or 0)
+  if sc ~= nil and (sc ~= cols_new or sr ~= rows_new) then return false end
+  if pr > rows_new or pc > cols_new then return false end
   depth, steps, game_seed, cleared, kills = d, st, sd, cl, kl
   cleared_levels = {}
   for seed in tostring(v.cleared_seeds or ''):gmatch('%d+') do cleared_levels[tonumber(seed)] = true end
-  world = make_world(game_seed)
-  if world.rooms[room] == nil then return false end
+  world = candidate
   current_room = room
   build_room(current_room)
-  if sc ~= nil and (sc ~= cols or sr ~= rows) then return false end
-  if pr > rows or pc > cols then return false end
   local pidx = index_of(pr, pc)
   if floor_at[pidx] == nil or blocked[pidx] or portal_at[pidx] ~= nil then return false end
   player_r, player_c = pr, pc
@@ -1200,12 +1215,16 @@ local function load_game()
   if hp == nil or hp < 1 then hp = combat.max_hp end
   if hp > combat.max_hp then hp = combat.max_hp end
   combat.hp = hp
+  local hurt = tonumber(v.hurt) or 0
+  if hurt < 0 or hurt >= 2 then hurt = 0 end
+  combat.hurt = hurt
   clear_walk()
   sync_draw_to_player()
   view_room = room_of_player()
   return true
 end
 local function fresh_game(start_seed)
+  local room_arg = kProbe and tonumber(asked:match('room=(%d+)')) or nil
   depth, steps, cleared, kills = 1, 0, 0, 0
   cleared_levels = {}
   levels = {}
@@ -1217,15 +1236,27 @@ local function fresh_game(start_seed)
   if game_seed < 0 then game_seed = -game_seed end
   if game_seed == 0 then game_seed = 1 end
   world = make_world(game_seed)
-  current_room = world.start
+  current_room = (kProbe and room_arg ~= nil and world.rooms[room_arg] ~= nil) and room_arg or world.start
   build_room(current_room)
-  player_r, player_c = entrance_r or room_list[1].cx, entrance_c or room_list[1].cy
+  if kProbe and room_arg ~= nil then
+    player_r, player_c = room_list[1].cx, room_list[1].cy
+    for i = 1, #floor_cells do
+      local idx = floor_cells[i]
+      if floor_at[idx] ~= nil and not blocked[idx] and portal_at[idx] == nil then
+        player_r, player_c = (idx - 1) // cols + 1, (idx - 1) % cols + 1
+        break
+      end
+    end
+  else
+    player_r, player_c = entrance_r or room_list[1].cx, entrance_c or room_list[1].cy
+  end
   player_dir = 'se'
   combat.hp = combat.max_hp
+  combat.hurt = 0
   clear_walk()
   sync_draw_to_player()
   view_room = room_of_player()
-  hint = 'Follow the forest path to the castle gate.'
+  hint = 'Follow the path to the castle gate.'
 end
 local function enter_room(room_id, from_room, message)
   snapshot_current_level()
@@ -1284,7 +1315,6 @@ local function travel(delta, message)
     end
   end
   player_dir = 'se'
-  combat.hp = combat.max_hp
   clear_walk()
   sync_draw_to_player()
   view_room = room_of_player()
@@ -1316,16 +1346,14 @@ local function draw_base(canvas)
   local visible = 0
   for i = 1, floor_count do
     local idx = floor_cells[i]
-    local in_room = room_at[idx] == view_room
-    local extra = (not in_room) and extra_for[idx] == view_room
-    if in_room or extra then
+    if room_at[idx] == view_room then
       local r = (idx - 1) // cols + 1
       local c = (idx - 1) % cols + 1
       local cx = (c - r) * kStepX - cam_x
       local cy = (c + r - 2) * kStepY - cam_y
       if cell_in_view(cx, cy) then
         sprite(canvas, cx - kAnchorX, cy - kAnchorY, floor_at[idx])
-        if in_room then visible = visible + 1 end
+        visible = visible + 1
       end
     end
   end
@@ -1335,22 +1363,12 @@ local function draw_base(canvas)
     for c = cmin, cmax do
       local r = sum - c
       local idx = index_of(r, c)
-      local in_room = room_at[idx] == view_room
-      local extra = (not in_room) and extra_for[idx] == view_room
-      if in_room or extra then
+      if room_at[idx] == view_room then
         local cx = (c - r) * kStepX - cam_x
         local cy = (c + r - 2) * kStepY - cam_y
         if cell_in_view(cx, cy) then
-          local x, y = cx - kAnchorX, cy - kAnchorY
-          if in_room then
-            local name = cell_rug[idx]
-            if name ~= nil then sprite(canvas, x, y, name) end
-          else
-            local name = cell_wall_ne[idx]
-            if name ~= nil then sprite(canvas, x, y, name) end
-            name = cell_wall_nw[idx]
-            if name ~= nil then sprite(canvas, x, y, name) end
-          end
+          local name = cell_rug[idx]
+          if name ~= nil then sprite(canvas, cx - kAnchorX, cy - kAnchorY, name) end
         end
       end
     end
@@ -1364,9 +1382,8 @@ local function map_bytes()
   return map_row_bytes() * map_h
 end
 local function cache_signature()
-  local theme = (room_list[1] ~= nil) and room_list[1].role or 'none'
-  return string.format('dungeon_o_clock tiles %d seed=%d room=%d theme=%s size=%dx%d view=%dx%d',
-    cache.version, game_seed, current_room, theme, cols, rows, map_w, map_h)
+  return string.format('dungeon_o_clock tiles %d seed=%d view=%dx%d',
+    cache.version, game_seed, map_w, map_h)
 end
 local function cache_write_index()
   if cache.index == nil or not cache.index:alive() then return end
@@ -1404,15 +1421,20 @@ local function cache_prepare()
   end
 end
 cache_reset = function()
-  for i = 1, #cache.keys do sys.session_destroy(cache.keys[i]) end
-  cache.keys, cache.seen = {}, {}
-  cache.blocks = {}
-  map_block, map_block_bytes, map_captured = nil, 0, false
   if cache.index == nil or not cache.index:alive() then
     cache.index = sys.session('cache', cache.key_bytes)
   end
-  cache.sig = cache_signature()
-  cache_write_index()
+  local want = cache_signature()
+  if cache.sig ~= want then
+    for i = 1, #cache.keys do sys.session_destroy(cache.keys[i]) end
+    cache.keys, cache.seen = {}, {}
+    cache.blocks = {}
+    cache.sig = want
+    cache_write_index()
+  end
+  map_block, map_block_bytes, map_captured = nil, 0, false
+  cache.blit = nil
+  cache.fresh = false
 end
 cache.touch = function(key)
   for i = 1, #cache.keys do
@@ -1442,7 +1464,7 @@ local function cache_register(key)
   end
 end
 local function view_key()
-  return string.format('t%d_%x_%x', view_room, cam_x + 4096, cam_y + 4096)
+  return string.format('t%d_%x_%x', current_room, cam_x + 4096, cam_y + 4096)
 end
 cache.hit_view = function()
   local need = map_bytes()
@@ -1648,7 +1670,7 @@ local function measure(width, height)
   local top = kMargin + 4 * l4 + 16
   kMini.x = W - kMargin - kMini.size
   kMini.y = H - kMargin - kMini.size
-  local hint_top = H - kMargin - 2 * l4
+  local hint_top = H - kMargin - kHintLines * l4
   local button_y = hint_top - 12 - kMini.button_h
   local bottom = math.min(kMini.y, button_y) - 8
   local avail_w = W - 2 * kMapMarginX
@@ -1698,13 +1720,13 @@ local function build_page()
       end
     end
   end
-  local hint_h = 2 * l4
+  local hint_h = kHintLines * l4
   local hint_w = W - 2 * kMargin - kMini.size - 12
   if hint_w < 120 then hint_w = W - 2 * kMargin end
   hint_label = keep(ui.label(hint_w, hint_h))
   if hint_label ~= nil then
     hint_label.scale = 4
-    hint_label.lines = 2
+    hint_label.lines = kHintLines
     hint_label.align, hint_label.valign = 'left', 'bottom'
     hint_label.color, hint_label.background = kInk, kPaper
     hint_label:place(kMargin, H - kMargin - hint_h)
@@ -2082,7 +2104,6 @@ local function update_walk(now)
         end
       end
       hint = 'A heart restores one life.'
-      update_texts()
     end
     local portal = portal_at[arrived_idx]
     if portal ~= nil then
@@ -2537,6 +2558,7 @@ combat.step_toward = function(e, tr, tc)
 end
 combat.restart_after_death = function()
   combat.hp = combat.max_hp
+  combat.hurt = 0
   steps = 0
   local kept = {}
   for key, rec in pairs(levels) do

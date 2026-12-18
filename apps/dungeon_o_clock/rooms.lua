@@ -1,4 +1,5 @@
 local kRole = require('roles')
+local extra_layouts = require('layouts_extra')
 
 local M = {}
 
@@ -546,8 +547,23 @@ local function layout_open(E)
                   'bush_01', 'bush_02', 'bush_04' }
     mid_pool = { 'bush_03', 'bush_05', 'rock_boulder_01', 'rock_boulder_03', 'rock_rubble_02' }
   end
-  local outer = E.ring_cells(0)
-  local inner = E.ring_cells(1)
+  local outer, outer_seen = {}, {}
+  local sides = { 'top', 'bottom', 'left', 'right' }
+  for s = 1, #sides do
+    local cells = E.side_cells(sides[s])
+    for i = 1, #cells do
+      local cell = cells[i]
+      local idx = E.index_of(cell.r, cell.c)
+      if not outer_seen[idx] then
+        outer_seen[idx] = true
+        outer[#outer + 1] = cell
+      end
+    end
+  end
+  local inner = {}
+  for _, cell in ipairs(E.ring_cells(1)) do
+    if E.floor_at[E.index_of(cell.r, cell.c)] ~= nil then inner[#inner + 1] = cell end
+  end
   local want = math.max(4, math.floor(#outer * 0.55))
   local placed = 0
   for i = 1, #outer do
@@ -881,7 +897,7 @@ local layouts = {
   castle_garden = layout_castle_garden,
   abbey_garden = layout_abbey_garden,
 }
-
+for name, fn in pairs(extra_layouts) do layouts[name] = fn end
 
 local function shape_next(value)
   return (value * 1664525 + 1013904223) % 4294967296
@@ -922,7 +938,7 @@ local function shape_room(E)
     state = shape_next(state)
     return state % math.max(1, n)
   end
-  local cap = math.max(1, math.floor(w * h * 0.30))
+  local cap = math.max(1, math.floor(w * h * (role.open and 0.34 or 0.30)))
   local carve, count = {}, 0
   local function mark(lr, lc)
     if count >= cap or not inside(lr, lc) then return false end
@@ -956,6 +972,33 @@ local function shape_room(E)
       for dc = 0, cw - 1 do
         mark(c[1] + c[3] * dr, c[2] + c[4] * dc)
       end
+    end
+  end
+  if role.open then
+    local bays = 3 + srnd(3)
+    for _ = 1, bays do
+      local side = srnd(4)
+      local span = (side < 2) and w or h
+      local depth = 2 + srnd(2)
+      local width = math.min(4, math.max(2, 2 + srnd(3)))
+      if width > span - 2 then width = math.max(1, span - 2) end
+      local start = 2 + srnd(math.max(1, span - width - 1))
+      for d = 0, depth - 1 do
+        for k = 0, width - 1 do
+          if side == 0 then mark(1 + d, start + k)
+          elseif side == 1 then mark(h - d, start + k)
+          elseif side == 2 then mark(start + k, 1 + d)
+          else mark(start + k, w - d) end
+        end
+      end
+    end
+    for lc = 1, w do
+      if srnd(100) < 30 then mark(1, lc) end
+      if srnd(100) < 30 then mark(h, lc) end
+    end
+    for lr = 1, h do
+      if srnd(100) < 30 then mark(lr, 1) end
+      if srnd(100) < 30 then mark(lr, w) end
     end
   end
   if role == kRole.corridor then
@@ -1105,19 +1148,15 @@ end
 
 local function enemy_wanted(role, id, w, h)
   if role == 'forest' or role == 'garden' or role == 'forest_deep' then return 0 end
-  if role == 'corridor' or role == 'castle' then return (id + w + h) % 2 end
-  return 1
+  if role == 'corridor' then return (w * h >= 30) and 2 or 1 end
+  local want = 1 + math.floor((w * h) / 90)
+  if role == 'castle' or role == 'catacombs' then want = want + 1 end
+  if want < 2 then want = 2 end
+  if want > 3 then want = 3 end
+  return want
 end
 
-local role_names = {
-  forest = 'Forest', forest_deep = 'DeepWood', garden = 'Garden', castle = 'Castle',
-  castle_feast = 'GreatHall', castle_guard = 'Guardroom', castle_chapel = 'RoyChapel',
-  castle_chamber = 'Chamber', castle_treasury = 'Treasury', castle_garden = 'Parterre',
-  abbey_garden = 'Cloister', royal_hall = 'RoyalHall', corridor = 'Corridor',
-  dining = 'Dining', kitchen = 'Kitchen', bedroom = 'Bedroom', barracks = 'Barracks',
-  prison = 'Prison', chapel = 'Chapel', library = 'Library', armory = 'Armory',
-  forge = 'Forge', catacombs = 'Catacombs',
-}
+local role_names = kRole.names or {}
 
 function M.counter_text(cleared, kills, world, levels, seed, room_id)
   local prefix = tostring(seed) .. ':'
@@ -1514,8 +1553,6 @@ function M.decorate(E)
     fn(E)
   elseif role.open then
     layout_open(E)
-  elseif role.feature ~= nil then
-    E.place_any(E.near(cy, cx), role.feature.prop)
   end
   room.shape = encode_shape(E)
   if E.rec ~= nil then E.rec.shape = room.shape end
