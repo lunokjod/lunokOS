@@ -25,13 +25,11 @@ local kDefaultHint = 'Tap a tile to walk there.'
 local kStepMs = 360
 local kAnimFrameMs = 100
 local kWalkFrameMs = 180
-local kRoomGridCols, kRoomGridRows = 5, 5
-local kPlanPitchX, kPlanPitchY = 24, 20
-local kCorridorLinks = 6
 local kRole = require('roles')
 local rooms = require('rooms')
 local grid = require('grid')
 local enemy_ai = require('enemy')
+local architect = require('architect')
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local kProbe = asked:find('probe', 1, true) ~= nil
 local seed_arg = tonumber(asked:match('seed=(%d+)'))
@@ -155,217 +153,7 @@ end
 local function can_cross(from_idx, to_idx, dr, dc)
   return room_at[from_idx] == room_at[to_idx]
 end
-local function make_world(the_seed)
-  rng_state = next_seed(the_seed)
-  local theme_roles = {}
-  for i = 1, #kRole.themes do theme_roles[i] = kRole.themes[i] end
-  local castle_wing = { 'castle_feast', 'castle_guard', 'castle_chapel', 'castle_chamber',
-                        'castle_treasury' }
-  for i = #theme_roles, 2, -1 do
-    local j = rnd(i) + 1
-    theme_roles[i], theme_roles[j] = theme_roles[j], theme_roles[i]
-  end
-  local rooms, grid, base = {}, {}, {}
-  for gr = 1, kRoomGridRows do grid[gr] = {} end
-  local theme_at = 1
-  local function role_at(gc, gr)
-    if gr == 3 and gc == 1 then return 'castle'
-    elseif gr == 3 and gc == 2 then return 'forest'
-    elseif gr == 3 and gc == 3 then return 'garden'
-    elseif gr == 3 and gc == 4 then return 'forest_deep'
-    elseif gc == 5 and gr == 1 then return 'catacombs'
-    elseif gr == kRoomGridRows - 1 then return castle_wing[gc]
-    elseif gr == kRoomGridRows then return (gc % 2 == 1) and 'castle_garden' or 'abbey_garden' end
-    local role = theme_roles[theme_at]
-    theme_at = theme_at + 1
-    return role
-  end
-  for gr = 1, kRoomGridRows do
-    for gc = 1, kRoomGridCols do
-      local room = { grid_col = gc, grid_row = gr, doors = {}, door_list = {}, role = role_at(gc, gr) }
-      room.id = #rooms + 1
-      rooms[room.id] = room
-      grid[gr][gc] = room
-      base[#base + 1] = room.id
-    end
-  end
-  for i = 1, #base do
-    rooms[base[i]].seed = next_seed((the_seed + base[i] * 2654435761) % 4294967296)
-  end
-  local function size_room(room)
-    local role = room.role
-    if role == 'forest' then
-      room.w, room.h = 13 + rnd(3), 11 + rnd(3)
-    elseif role == 'castle' then
-      room.w, room.h = 14 + rnd(3), 12 + rnd(3)
-    elseif role == 'catacombs' then
-      room.w, room.h = 10 + rnd(3), 9 + rnd(3)
-    elseif role == 'garden' or role == 'forest_deep' then
-      room.w, room.h = 9 + rnd(3), 8 + rnd(3)
-    elseif role == 'castle_feast' then
-      room.w, room.h = 11 + rnd(3), 8 + rnd(3)
-    elseif role == 'castle_guard' then
-      room.w, room.h = 8 + rnd(3), 6 + rnd(3)
-    elseif role == 'castle_chapel' or role == 'castle_chamber' then
-      room.w, room.h = 9 + rnd(3), 8 + rnd(3)
-    elseif role == 'castle_treasury' then
-      room.w, room.h = 8 + rnd(3), 6 + rnd(3)
-    elseif role == 'castle_garden' then
-      room.w, room.h = 11 + rnd(4), 10 + rnd(3)
-    elseif role == 'abbey_garden' then
-      room.w, room.h = 10 + rnd(4), 9 + rnd(3)
-    elseif role == 'corridor' then
-      if rnd(2) == 0 then
-        room.w, room.h = 8 + rnd(5), 3 + rnd(2)
-        room.horizontal = true
-      else
-        room.w, room.h = 3 + rnd(2), 8 + rnd(5)
-        room.horizontal = false
-      end
-    else
-      local shape = rnd(5)
-      if shape == 0 then
-        room.w, room.h = 4 + rnd(3), 4 + rnd(3)
-      elseif shape == 1 then
-        room.w, room.h = 6 + rnd(3), 5 + rnd(4)
-      elseif shape == 2 then
-        room.w, room.h = 8 + rnd(3), 7 + rnd(3)
-      elseif shape == 3 then
-        room.w, room.h = 8 + rnd(4), 4 + rnd(2)
-      else
-        room.w, room.h = 4 + rnd(2), 8 + rnd(4)
-      end
-    end
-  end
-  for i = 1, #base do size_room(rooms[base[i]]) end
-  for i = 1, #base do
-    local room = rooms[base[i]]
-    local sx = (room.grid_col - 1) * kPlanPitchX
-    local sy = (room.grid_row - 1) * kPlanPitchY
-    room.x = sx + (kPlanPitchX - room.w) // 2
-    room.y = sy + (kPlanPitchY - room.h) // 2
-    room.cx = room.x + (room.w - 1) // 2
-    room.cy = room.y + (room.h - 1) // 2
-  end
-
-  local function add_hdoor(left, right)
-    local m = math.min(left.h, right.h)
-    local lr = (m > 2) and (2 + rnd(m - 2)) or 1
-    local variant = (rnd(2) == 0) and 'arch' or 'door'
-    local a = { side = 'right', r = lr, c = left.w + 1, fr = lr, fc = left.w,
-                to_room = right.id, edge = 'nw', variant = variant }
-    local b = { side = 'left', r = lr, c = 1, fr = lr, fc = 2,
-                to_room = left.id, edge = 'nw', variant = variant }
-    left.doors.right = a
-    left.door_list[#left.door_list + 1] = a
-    right.doors.left = b
-    right.door_list[#right.door_list + 1] = b
-  end
-  local function add_vdoor(top, bottom)
-    local m = math.min(top.w, bottom.w)
-    local lc = (m > 2) and (2 + rnd(m - 2)) or 1
-    local variant = (rnd(2) == 0) and 'arch' or 'door'
-    local a = { side = 'bottom', r = top.h + 1, c = lc, fr = top.h, fc = lc,
-                to_room = bottom.id, edge = 'ne', variant = variant }
-    local b = { side = 'top', r = 1, c = lc, fr = 2, fc = lc,
-                to_room = top.id, edge = 'ne', variant = variant }
-    top.doors.bottom = a
-    top.door_list[#top.door_list + 1] = a
-    bottom.doors.top = b
-    bottom.door_list[#bottom.door_list + 1] = b
-  end
-  local function add_corridor(a, b, horiz)
-    local c = { role = 'corridor', doors = {}, door_list = {}, horizontal = horiz,
-                link_a = a.id, link_b = b.id }
-    if horiz then
-      c.w, c.h = 6 + rnd(4), 3 + rnd(2)
-      c.x = (a.x + a.w + b.x - c.w) // 2
-      c.y = a.y + (a.h - c.h) // 2
-    else
-      c.w, c.h = 3 + rnd(2), 6 + rnd(4)
-      c.x = a.x + (a.w - c.w) // 2
-      c.y = (a.y + a.h + b.y - c.h) // 2
-    end
-    c.id = #rooms + 1
-    c.seed = next_seed((the_seed + c.id * 2654435761) % 4294967296)
-    c.cx = c.x + (c.w - 1) // 2
-    c.cy = c.y + (c.h - 1) // 2
-    rooms[c.id] = c
-    if horiz then add_hdoor(a, c); add_hdoor(c, b)
-    else add_vdoor(a, c); add_vdoor(c, b) end
-    return c
-  end
-
-  local catacomb_links = {
-    { grid[2][5], grid[3][5], false },
-    { grid[2][4], grid[2][5], true }, { grid[2][3], grid[2][4], true },
-    { grid[2][2], grid[2][3], true }, { grid[2][1], grid[2][2], true },
-    { grid[1][1], grid[2][1], false }, { grid[1][1], grid[1][2], true },
-    { grid[1][2], grid[1][3], true }, { grid[1][3], grid[1][4], true },
-    { grid[1][4], grid[1][5], true },
-  }
-  for gc = 2, kRoomGridCols do
-    catacomb_links[#catacomb_links + 1] = { grid[1][gc], grid[2][gc], false }
-  end
-  for i = #catacomb_links, 2, -1 do
-    local j = rnd(i) + 1
-    catacomb_links[i], catacomb_links[j] = catacomb_links[j], catacomb_links[i]
-  end
-  add_hdoor(grid[3][1], grid[3][2])
-  add_hdoor(grid[3][2], grid[3][3])
-  add_hdoor(grid[3][3], grid[3][4])
-  add_hdoor(grid[3][4], grid[3][5])
-  add_vdoor(grid[3][1], grid[4][1])
-  add_hdoor(grid[4][1], grid[4][2])
-  add_hdoor(grid[4][2], grid[4][3])
-  add_hdoor(grid[4][3], grid[4][4])
-  add_hdoor(grid[4][4], grid[4][5])
-  add_vdoor(grid[2][1], grid[3][1])
-  add_vdoor(grid[3][2], grid[4][2])
-  add_vdoor(grid[3][3], grid[4][3])
-  add_vdoor(grid[3][5], grid[4][5])
-  for gc = 1, kRoomGridCols do
-    add_vdoor(grid[kRoomGridRows - 1][gc], grid[kRoomGridRows][gc])
-  end
-  for gc = 1, kRoomGridCols - 1 do
-    add_hdoor(grid[kRoomGridRows][gc], grid[kRoomGridRows][gc + 1])
-  end
-  local corridors = 0
-  for i = 1, #catacomb_links do
-    local link = catacomb_links[i]
-    if i <= kCorridorLinks then
-      add_corridor(link[1], link[2], link[3])
-      corridors = corridors + 1
-    elseif link[3] then
-      add_hdoor(link[1], link[2])
-    else
-      add_vdoor(link[1], link[2])
-    end
-  end
-  local start_room, exit_room = 12, 5
-  local reach = { [start_room] = true }
-  local queue, head = { start_room }, 1
-  while head <= #queue do
-    local room = rooms[queue[head]]
-    head = head + 1
-    for i = 1, #room.door_list do
-      local to = room.door_list[i].to_room
-      if not reach[to] then reach[to] = true; queue[#queue + 1] = to end
-    end
-  end
-  local min_x, min_y, max_x, max_y = nil, nil, nil, nil
-  for i = 1, #rooms do
-    local room = rooms[i]
-    if min_x == nil or room.x < min_x then min_x = room.x end
-    if min_y == nil or room.y < min_y then min_y = room.y end
-    if max_x == nil or room.x + room.w > max_x then max_x = room.x + room.w end
-    if max_y == nil or room.y + room.h > max_y then max_y = room.y + room.h end
-  end
-  return { seed = the_seed, rooms = rooms, start = start_room, exit = exit_room,
-           corridors = corridors, plan_x = min_x or 0, plan_y = min_y or 0,
-           plan_w = (max_x or 1) - (min_x or 0), plan_h = (max_y or 1) - (min_y or 0),
-           exit_reachable = exit_room ~= start_room and reach[exit_room] == true }
-end
+local make_world = architect.make_world
 local function path_exists()
   local start = entrance_idx
   if start == nil or floor_at[start] == nil or blocked[start] or portal_at[start] ~= nil then
@@ -1900,6 +1688,26 @@ local function say_layout()
   local theme = (room_list[1] ~= nil) and room_list[1].role or 'none'
   console.print(string.format('[dungeon_o_clock] level depth=%d seed=%d room=%d theme=%s cols=%d rows=%d floor=%d visible=%d connected=%d',
     depth, game_seed, current_room, theme, cols, rows, floor_count, last_visible, map_connected and 1 or 0))
+  console.print('[dungeon_o_clock] pool ' .. rooms.pool_themes())
+  console.print('[dungeon_o_clock] roles ' .. rooms.plan_roles(world))
+  local tiers = { specific = 0, secondary = 0, fill = 0 }
+  for i = 1, #world.rooms do
+    local r = world.rooms[i]
+    if r.grid_col ~= nil and r.tier ~= nil then
+      tiers[r.tier] = (tiers[r.tier] or 0) + 1
+    end
+  end
+  console.print(string.format('[dungeon_o_clock] architect zones=%s specific=%d secondary=%d fill=%d',
+    architect.zone_names(), tiers.specific or 0, tiers.secondary or 0, tiers.fill or 0))
+  for i = 1, #world.rooms do
+    local r = world.rooms[i]
+    if r.grid_col ~= nil then
+      console.print(string.format(
+        '[dungeon_o_clock] arch room=%d zone=%s tier=%s role=%s design=%s gc=%d gr=%d w=%d h=%d',
+        r.id, r.zone or 'none', r.tier or 'none', r.role, r.design or 'none',
+        r.grid_col, r.grid_row, r.w, r.h))
+    end
+  end
   console.print(string.format('[dungeon_o_clock] shape carved=%d', shape_cuts))
   local sr = world.rooms[world.start or 1]
   local er = world.rooms[world.exit or 1]
