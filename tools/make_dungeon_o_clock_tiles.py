@@ -9,8 +9,10 @@
 #  the cell center, so the app draws all of them at the same place for a cell.
 #  The knight poses come from knight_eink_v3: body plus a heater shield in the
 #  left hand and a longsword in the right hand, for the four walking directions
-#  the grid uses. The sprites are written into one 2-bit RLE pack
-#  (`res/tiles/tiles.tpk`, format TPK2 with RLE2 frames), not as hundreds of
+#  the grid uses. Neutral townsfolk come from peaceful_npcs_eink_v3_redrawn, the mobile
+#  ones with their walk poses and the still ones with their idle pose. The
+#  sprites are written into one 2-bit RLE pack (`res/tiles/tiles.tpk`, format
+#  TPK2 with RLE2 frames), not as hundreds of
 #  PNGs: a PNG per sprite does not fit in the flash because every file costs a
 #  filesystem block. Castle decor frames too large for the box at the 2x
 #  display scale (the four-poster beds and the long hall rugs) are kept native
@@ -50,6 +52,13 @@ KNIGHT_DIRECTIONS = ("se", "sw", "ne", "nw")
 KNIGHT_LOADOUT = {"left": "heater_shield", "right": "longsword"}
 SKELETON_VARIANTS = ("skeleton_unarmed", "skeleton_sword", "skeleton_axe")
 SKELETON_ACTIONS = ("idle", "walk", "attack", "hit", "death")
+# **The neutral townsfolk of the peaceful zones** (peaceful_npcs_eink_v3_redrawn): a
+# small cast instead of all 39 characters, because the pack has a 512 KB
+# ceiling. The mobile ones carry the idle pose and the two walk frames of each
+# grid direction (their patrol routines); the still ones only the south-east
+# idle pose, the heading they keep for the whole game.
+NPC_MOBILE = ("farmer", "town_guard", "gardener", "horse", "sheep", "dog")
+NPC_STILL = ("farmwoman", "merchant", "blacksmith", "monk", "castle_knight", "nobleman", "cat")
 
 V3_FRAMES = [
     # floors
@@ -516,6 +525,24 @@ def main():
         for action in ("walk", "attack", "hit", "death"):
             for index, pose in enumerate(animations[action][direction]):
                 made["knight_%s_%s_%d" % (action, direction, index)] = knight_pose(knight_sheet, knight_frames, pose)
+
+    npc_doc = json.load(open(os.path.join(args.source, "peaceful_npcs_eink_v3_redrawn.json"), encoding="utf-8"))
+    npc_sheet = Image.open(os.path.join(args.source, "peaceful_npcs_eink_v3_redrawn.png")).convert("RGBA")
+    npc_frames = npc_doc["frames"]
+    npc_animations = npc_doc["animations"]
+    for character in NPC_MOBILE + NPC_STILL:
+        animation = npc_animations[character]
+        directions = KNIGHT_DIRECTIONS if character in NPC_MOBILE else ("se",)
+        for direction in directions:
+            idle = animation["idle"][direction][0]["body"]
+            name = "npc_%s_idle_%s_0" % (character, direction)
+            made[name] = v3_sprite(npc_sheet, npc_frames[idle], name, CHAR_W, CHAR_H, CHAR_X, CHAR_Y)
+            if character not in NPC_MOBILE:
+                continue
+            for index, pose in enumerate(animation["walk"][direction][:2]):
+                walk = pose["body"]
+                name = "npc_%s_walk_%s_%d" % (character, direction, index)
+                made[name] = v3_sprite(npc_sheet, npc_frames[walk], name, CHAR_W, CHAR_H, CHAR_X, CHAR_Y)
 
     skeleton_doc = json.load(open(os.path.join(args.source, "skeleton_eink_v3.json"), encoding="utf-8"))
     skeleton_sheet = Image.open(os.path.join(args.source, "skeleton_eink_v3.png")).convert("RGBA")

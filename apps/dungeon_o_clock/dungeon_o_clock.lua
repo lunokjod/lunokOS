@@ -31,6 +31,7 @@ local kCorridorLinks = 6
 local kRole = require('roles')
 local rooms = require('rooms')
 local grid = require('grid')
+local enemy_ai = require('enemy')
 local asked = (app.args ~= nil) and tostring(app.args.path or '') or ''
 local kProbe = asked:find('probe', 1, true) ~= nil
 local seed_arg = tonumber(asked:match('seed=(%d+)'))
@@ -827,71 +828,15 @@ local function build_room(room_id)
     end
     map_connected = path_exists()
   end
-  if rec.enemies ~= nil then
-    for i = 1, #rec.enemies do
-      local s = rec.enemies[i]
-      local r, c = tonumber(s.r), tonumber(s.c)
-      if r ~= nil and c ~= nil and r >= oy + 1 and r <= oy + rh and c >= ox + 1 and c <= ox + rw then
-        local idx = index_of(r, c)
-        if floor_at[idx] ~= nil and not blocked[idx] and not protected_cells[idx] and
-           portal_at[idx] == nil and combat.at[idx] == nil then
-          local variant = (combat.types[s.variant] ~= nil) and s.variant or 'skeleton_unarmed'
-          local info = combat.types[variant]
-          local hp = tonumber(s.hp) or info.hp
-          local alive = s.alive == true
-          local enemy = {
-            variant = variant, r = r, c = c, room = 1,
-            hp = alive and hp or 0, max_hp = info.hp, dir = 'se',
-            action = alive and 'idle' or 'death', anim_frame = alive and 0 or 2,
-            draw_x = (c - r) * kStepX, draw_y = (c + r - 2) * kStepY,
-            alive = alive, skip_turn = false,
-          }
-          combat.enemies[#combat.enemies + 1] = enemy
-          if alive then
-            combat.at[idx] = enemy
-            if not path_exists() then
-              combat.at[idx] = nil
-              combat.enemies[#combat.enemies] = nil
-            end
-          end
-        end
-      end
-    end
-  elseif rec.theme ~= 'forest' and rec.theme ~= 'garden' and rec.theme ~= 'forest_deep' then
-    local variants = { 'skeleton_unarmed', 'skeleton_sword', 'skeleton_axe' }
-    local cells = {}
-    for r = oy + 1, oy + rh do
-      for c = ox + 1, ox + rw do
-        local idx = index_of(r, c)
-        if floor_at[idx] ~= nil and not protected_cells[idx] and not blocked[idx] and
-           combat.at[idx] == nil and cell_obj[idx] == nil then
-          cells[#cells + 1] = { r = r, c = c, idx = idx }
-        end
-      end
-    end
-    local want = rooms.enemy_wanted(rec.theme, rec.room, rec.w, rec.h)
-    local made = 0
-    for _ = 1, want * 5 do
-      if made >= want or #cells == 0 then break end
-      local cell = table.remove(cells, rnd(#cells) + 1)
-      local variant = variants[rnd(3) + 1]
-      local info = combat.types[variant]
-      local enemy = {
-        variant = variant, r = cell.r, c = cell.c, room = 1,
-        hp = info.hp, max_hp = info.hp, dir = 'se', action = 'idle', anim_frame = 0,
-        draw_x = (cell.c - cell.r) * kStepX, draw_y = (cell.c + cell.r - 2) * kStepY,
-        alive = true, skip_turn = false,
-      }
-      combat.at[cell.idx] = enemy
-      combat.enemies[#combat.enemies + 1] = enemy
-      if path_exists() then
-        made = made + 1
-      else
-        combat.at[cell.idx] = nil
-        combat.enemies[#combat.enemies] = nil
-      end
-    end
-  end
+  local populate_ctx = {
+    rec = rec, theme = rec.theme, seed = rec.room_seed,
+    oy = oy, ox = ox, rw = rw, rh = rh,
+    index_of = index_of, floor_at = floor_at, blocked = blocked, room_at = room_at,
+    protected_cells = protected_cells, portal_at = portal_at, cell_obj = cell_obj,
+    combat = combat, path_exists = path_exists, rnd = rnd,
+    stepx = kStepX, stepy = kStepY,
+  }
+  enemy_ai.populate(populate_ctx)
   local function place_heart(r, c)
     local idx = index_of(r, c)
     if floor_at[idx] == nil or blocked[idx] or protected_cells[idx] or portal_at[idx] ~= nil or
@@ -935,6 +880,7 @@ local function build_room(room_id)
   end
   rec.hearts = {}
   for i = 1, #combat.pickups do rec.hearts[i] = { r = combat.pickups[i].r, c = combat.pickups[i].c } end
+  enemy_ai.spawn_npcs(populate_ctx)
   map_connected = path_exists()
 end
 local function snapshot_current_level()
@@ -2207,7 +2153,7 @@ local function tap_map(x, y)
     r, c, idx = portal.r, portal.c, portal.idx
   end
   local enemy = combat.at[idx]
-  if enemy ~= nil and enemy.alive then
+  if enemy ~= nil and enemy.alive and not enemy.neutral then
     local here = index_of(player_r, player_c)
     local dr, dc = r - player_r, c - player_c
     if math.abs(dr) + math.abs(dc) == 1 and can_cross(here, idx, dr, dc) then
@@ -2358,24 +2304,7 @@ combat.draw = function(canvas, clip)
     end
   end
 end
-combat.say = function()
-  if not kProbe then return end
-  console.print(string.format('[dungeon_o_clock] combat hp=%d enemies=%d hearts=%d',
-    combat.hp, #combat.enemies, #combat.pickups))
-  for i = 1, #combat.enemies do
-    local e = combat.enemies[i]
-    console.print(string.format('[dungeon_o_clock] enemy %s %d,%d hp=%d alive=%d',
-      e.variant, e.r, e.c, e.hp, e.alive and 1 or 0))
-  end
-end
-combat.enemy_dir = function(e, tr, tc)
-  local dr, dc = tr - e.r, tc - e.c
-  if dc == 1 then return 'se' elseif dc == -1 then return 'nw' elseif dr == 1 then return 'sw' else return 'ne' end
-end
-combat.player_dir_to = function(tr, tc)
-  local dr, dc = tr - player_r, tc - player_c
-  if dc == 1 then return 'se' elseif dc == -1 then return 'nw' elseif dr == 1 then return 'sw' else return 'ne' end
-end
+combat.say = function() enemy_ai.report(combat, kProbe) end
 combat.queue = {}
 combat.active = nil
 combat.enqueue = function(task) combat.queue[#combat.queue + 1] = task end
@@ -2450,7 +2379,7 @@ combat.move_start = function(task)
   local old_box = combat.enemy_box(e)
   local old_idx = index_of(e.r, e.c)
   local to_x, to_y = cell_world(task.nr, task.nc)
-  e.dir = combat.enemy_dir(e, task.nr, task.nc)
+  e.dir = enemy_ai.dir_to(e.r, e.c, task.nr, task.nc)
   e.action = 'walk'
   e.anim_frame = 1
   e.draw_x, e.draw_y = to_x, to_y
@@ -2526,36 +2455,6 @@ end
 combat.update = function(now)
   combat.queue_run(now)
 end
-combat.step_toward = function(e, tr, tc)
-  local start, target = index_of(e.r, e.c), index_of(tr, tc)
-  local parent, seen, queue = {}, { [start] = true }, { start }
-  local head = 1
-  local dirs = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } }
-  local room = room_at[start]
-  while head <= #queue do
-    local at = queue[head]
-    head = head + 1
-    if at == target then break end
-    local r, c = (at - 1) // cols + 1, (at - 1) % cols + 1
-    for i = 1, 4 do
-      local nr, nc = r + dirs[i][1], c + dirs[i][2]
-      if is_floor(nr, nc) then
-        local n = index_of(nr, nc)
-        if not seen[n] and not blocked[n] and room_at[n] == room and
-           (n == target or (combat.at[n] == nil and not protected_cells[n])) then
-          seen[n] = true
-          parent[n] = at
-          queue[#queue + 1] = n
-        end
-      end
-    end
-  end
-  if not seen[target] then return nil end
-  local at = target
-  while parent[at] ~= nil and parent[at] ~= start do at = parent[at] end
-  if at == target or parent[at] ~= start then return nil end
-  return (at - 1) // cols + 1, (at - 1) % cols + 1
-end
 combat.restart_after_death = function()
   combat.hp = combat.max_hp
   combat.hurt = 0
@@ -2586,49 +2485,75 @@ end
 combat.finish_enemy_turn = function()
   combat.clean_task(function()
     combat.busy = false
-    if kProbe then console.print(string.format('[dungeon_o_clock] combat hp=%d', combat.hp)) end
+    if kProbe then combat.say() end
   end)
 end
 combat.start_enemy_turn = function()
+  local ctx = { index_of = index_of, is_floor = is_floor, cols = cols, room_at = room_at,
+    floor_at = floor_at, blocked = blocked, protected_cells = protected_cells, at = combat.at,
+    player_r = player_r, player_c = player_c }
   local function act_next(i)
     while i <= #combat.enemies do
       local e = combat.enemies[i]
       local pidx = index_of(player_r, player_c)
       local proom = room_at[pidx]
       if combat.hp > 0 and e.alive and room_at[index_of(e.r, e.c)] == proom then
-        if e.skip_turn then
-          e.skip_turn = false
-        else
-          local eidx = index_of(e.r, e.c)
-          local dr, dc = e.r - player_r, e.c - player_c
-          if math.abs(dr) + math.abs(dc) == 1 and can_cross(pidx, eidx, dr, dc) then
-            e.dir = combat.enemy_dir(e, player_r, player_c)
-            combat.enemy_anim(e, 'attack', { 0, 2 }, false, function()
-              local info = combat.types[e.variant]
-              combat.hp = combat.hp - ((info ~= nil) and info.damage or 1)
-              player_dir = combat.player_dir_to(e.r, e.c)
-              if combat.hp > 0 then
-                combat.player_anim('hit', { 0 }, false, function() act_next(i + 1) end)
-              else
-                combat.player_anim('death', { 0, 2 }, true, function()
-                  combat.clean_task(function()
-                    combat.busy = false
-                    combat.restart_after_death()
-                  end)
-                end)
-              end
-            end)
+        if e.neutral then
+          local nr, nc = enemy_ai.npc_step(ctx, e)
+          if nr ~= nil then
+            combat.enemy_move(e, nr, nc, function() act_next(i + 1) end)
             return
-          else
-            local dist = math.abs(dr) + math.abs(dc)
-            if dist <= 6 then
-              local nr, nc = combat.step_toward(e, player_r, player_c)
-              if nr ~= nil then
-                combat.enemy_move(e, nr, nc, function() act_next(i + 1) end)
-                return
-              end
+          end
+        else
+        local eidx = index_of(e.r, e.c)
+        local dr, dc = e.r - player_r, e.c - player_c
+        if math.abs(dr) + math.abs(dc) == 1 and can_cross(pidx, eidx, dr, dc) then
+          e.dir = enemy_ai.dir_to(e.r, e.c, player_r, player_c)
+          combat.enemy_anim(e, 'attack', { 0, 2 }, false, function()
+            local info = combat.types[e.variant]
+            combat.hurt = combat.hurt + ((info ~= nil) and info.damage or 1)
+            while combat.hurt >= 2 and combat.hp > 0 do
+              combat.hurt = combat.hurt - 2
+              combat.hp = combat.hp - 1
+            end
+            player_dir = enemy_ai.dir_to(player_r, player_c, e.r, e.c)
+            if combat.hp > 0 then
+              combat.player_anim('hit', { 0 }, false, function() act_next(i + 1) end)
+            else
+              combat.player_anim('death', { 0, 2 }, true, function()
+                combat.clean_task(function()
+                  combat.busy = false
+                  combat.restart_after_death()
+                end)
+              end)
+            end
+          end)
+          return
+        else
+          local alert = e.alerted or enemy_ai.sees(ctx, e, player_r, player_c)
+          if alert then
+            e.alerted = true
+            local nr, nc = enemy_ai.step_toward(ctx, e, player_r, player_c)
+            if nr ~= nil then
+              combat.enemy_move(e, nr, nc, function() act_next(i + 1) end)
+              return
+            end
+          elseif e.patrol ~= nil and #e.patrol > 0 then
+            local at = e.patrol_i or 1
+            local wp = e.patrol[at]
+            local nr, nc = enemy_ai.step_toward(ctx, e, wp.r, wp.c)
+            if nr == nil then
+              at = (at % #e.patrol) + 1
+              e.patrol_i = at
+              wp = e.patrol[at]
+              nr, nc = enemy_ai.step_toward(ctx, e, wp.r, wp.c)
+            end
+            if nr ~= nil then
+              combat.enemy_move(e, nr, nc, function() act_next(i + 1) end)
+              return
             end
           end
+        end
         end
       end
       i = i + 1
@@ -2638,21 +2563,20 @@ combat.start_enemy_turn = function()
   act_next(1)
 end
 combat.attack_enemy = function(e)
-  if combat.busy or e == nil or not e.alive then return end
+  if combat.busy or e == nil or not e.alive or e.neutral then return end
   combat.busy = true
-  player_dir = combat.player_dir_to(e.r, e.c)
+  player_dir = enemy_ai.dir_to(player_r, player_c, e.r, e.c)
   combat.player_anim('attack', { 0, 2 }, false, function()
-    e.dir = combat.enemy_dir(e, player_r, player_c)
+    e.dir = enemy_ai.dir_to(e.r, e.c, player_r, player_c)
+    e.alerted = true
     e.hp = e.hp - 1
     if e.hp <= 0 then
       e.alive = false
-      e.skip_turn = false
       combat.at[index_of(e.r, e.c)] = nil
       kills = kills + 1
       cache.minimap_mark()
       combat.enemy_anim(e, 'death', { 0, 2 }, true)
     else
-      e.skip_turn = true
       combat.enemy_anim(e, 'hit', { 0 }, false)
     end
     combat.run_fn(function()
@@ -2673,7 +2597,7 @@ combat.auto_attack = function()
   local here = index_of(player_r, player_c)
   for i = 1, #combat.enemies do
     local e = combat.enemies[i]
-    if e.alive then
+    if e.alive and not e.neutral then
       local dr, dc = e.r - player_r, e.c - player_c
       if math.abs(dr) + math.abs(dc) == 1 and can_cross(here, index_of(e.r, e.c), dr, dc) then
         combat.attack_enemy(e)

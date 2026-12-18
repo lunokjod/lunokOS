@@ -1,5 +1,6 @@
 local kRole = require('roles')
 local extra_layouts = require('layouts_extra')
+local npcs = require('npcs')
 
 local M = {}
 
@@ -1147,7 +1148,7 @@ local function shape_room(E)
 end
 
 local function enemy_wanted(role, id, w, h)
-  if role == 'forest' or role == 'garden' or role == 'forest_deep' then return 0 end
+  if npcs.is_peaceful(role) then return 0 end
   if role == 'corridor' then return (w * h >= 30) and 2 or 1 end
   local want = 1 + math.floor((w * h) / 90)
   if role == 'castle' or role == 'catacombs' then want = want + 1 end
@@ -1560,5 +1561,18 @@ function M.decorate(E)
 end
 
 M.enemy_wanted = enemy_wanted
+
+function M.pool_themes()
+  return table.concat(kRole.themes or {}, ',')
+end
+
+function M.plan_roles(world)
+  local out = {}
+  for i = 1, #world.rooms do
+    local r = world.rooms[i]
+    out[#out + 1] = tostring(r.id) .. ':' .. tostring(r.role)
+  end
+  return table.concat(out, ',')
+end
 
 return M

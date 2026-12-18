@@ -695,8 +695,12 @@ local function render(canvas, s, full)
         local e = enemies[i]
         if e.alive then
           local ex, ey = room_point(cur, e.r, e.c)
-          thick(ex - 2, ey - 2, ex + 2, ey + 2)
-          thick(ex - 2, ey + 2, ex + 2, ey - 2)
+          if e.neutral then
+            canvas:disc(ex, ey, 3, kInk)
+          else
+            thick(ex - 2, ey - 2, ex + 2, ey + 2)
+            thick(ex - 2, ey + 2, ex + 2, ey - 2)
+          end
         end
       end
     end
