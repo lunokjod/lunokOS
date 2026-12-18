@@ -495,6 +495,77 @@ void test_a_cache_is_written_and_read_back(void) {
   TEST_ASSERT_EQUAL_INT(static_cast<int>(img::kBadData), static_cast<int>(img::read_info(file, 12, info)));
 }
 
+struct Rle4Masks {
+  uint8_t bits[3][10];
+};
+
+void rle4_mask_sink(void* context, uint16_t y, const uint8_t* packed) {
+  Rle4Masks& masks = *static_cast<Rle4Masks*>(context);
+  if (y < 3) memcpy(masks.bits[y], packed, sizeof(masks.bits[0]));
+}
+
+// **The four-bit RLE picture of the shaded tile packs** (docs/30): its level runs, its transparent runs and
+// its repeated and empty row tokens keep the sixteen levels and the transparency apart.
+void test_rle4_keeps_its_levels_and_transparency(void) {
+  const uint8_t file[] = {
+      'R', 'L', 'E', '4', 20, 0, 3, 0,
+      2, 0x0A, 0x43, 0x0F, 0x04, 0x2F, 0x00,
+      1,
+      0,
+  };
+  img::Info info;
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(img::kOk),
+                        static_cast<int>(img::read_info(file, sizeof(file), info)));
+  TEST_ASSERT_EQUAL_STRING("RLE4", info.format);
+  TEST_ASSERT_EQUAL_UINT16(20, info.width);
+  TEST_ASSERT_EQUAL_UINT16(3, info.height);
+  TEST_ASSERT_EQUAL_UINT8(4, info.depth);
+  TEST_ASSERT_EQUAL_UINT32(4 * 2048, img::scratch_bytes(file, sizeof(file)));
+
+  static uint8_t scratch[4 * 2048];
+  uint8_t bits[3 * 10] = {};
+  Rows rows;
+  rows.bits = bits;
+  rows.stride = 10;
+  rows.width = 20;
+  rows.height = 3;
+  Rle4Masks masks = {};
+  img::RowSink color_sink(rows_sink, &rows);
+  img::RowSink mask_sink(rle4_mask_sink, &masks);
+  TEST_ASSERT_EQUAL_INT(static_cast<int>(img::kOk),
+                        static_cast<int>(img::decode(file, sizeof(file), color_sink, scratch,
+                                                     sizeof(scratch), &mask_sink)));
+
+  auto mask_nibble = [&](int y, int x) {
+    const uint8_t byte = masks.bits[y][x / 2];
+    return ((x & 1) == 0) ? static_cast<uint8_t>(byte >> 4) : static_cast<uint8_t>(byte & 0x0F);
+  };
+  for (int x = 0; x < 10; ++x) {
+    TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, static_cast<uint16_t>(x), 0));
+    TEST_ASSERT_EQUAL_UINT8(0, mask_nibble(0, x));
+  }
+  for (int x = 10; x < 14; ++x) {
+    TEST_ASSERT_EQUAL_UINT8(3, rows_level(rows, static_cast<uint16_t>(x), 0));
+    TEST_ASSERT_EQUAL_UINT8(15, mask_nibble(0, x));
+  }
+  for (int x = 14; x < 18; ++x) {
+    TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, static_cast<uint16_t>(x), 0));
+    TEST_ASSERT_EQUAL_UINT8(0, mask_nibble(0, x));
+  }
+  for (int x = 18; x < 20; ++x) {
+    TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, static_cast<uint16_t>(x), 0));
+    TEST_ASSERT_EQUAL_UINT8(15, mask_nibble(0, x));
+  }
+  // The repeated row has the same colour and the same mask.
+  TEST_ASSERT_EQUAL_INT(0, memcmp(bits, bits + 10, 10));
+  TEST_ASSERT_EQUAL_INT(0, memcmp(masks.bits[0], masks.bits[1], 10));
+  // The empty row is paper and transparent everywhere.
+  for (int x = 0; x < 20; ++x) {
+    TEST_ASSERT_EQUAL_UINT8(15, rows_level(rows, static_cast<uint16_t>(x), 2));
+    TEST_ASSERT_EQUAL_UINT8(0, mask_nibble(2, x));
+  }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -514,5 +585,6 @@ int main(int argc, char** argv) {
   RUN_TEST(test_a_picture_that_cannot_be_read_says_why);
   RUN_TEST(test_the_info_of_a_picture_on_the_volume);
   RUN_TEST(test_a_cache_is_written_and_read_back);
+  RUN_TEST(test_rle4_keeps_its_levels_and_transparency);
   return UNITY_END();
 }

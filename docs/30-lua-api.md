@@ -2500,10 +2500,12 @@ its own** (12/12): `map:pump()` downloads what is missing and the page only read
   **netpbm** family (`PBM`, `PGM` and `PPM`, in text and in raw), **`ICS1`**, the kind of file of a den of this system
   (four bits per pixel, the width always even): a book's den that `epub.thumbnail` writes is read
   here like any other photo, which is what makes an app leave a thumbnail and another one be able to draw it
-  (0.146.0), and **`RLE2`**, a two-bit RLE picture (0 transparent, 1 ink, 2 paper; row runs, an all-transparent
-  row token and a repeated-row token) with transparency. A path of the form `/res/tiles/tiles.tpk#name` selects one
-  `RLE2` sprite from a `TPK2` tile pack (a hash table and fixed directory of names, offsets and sizes); the pack is
-  one file on the flash instead of hundreds of PNGs. What is not read is said with a code and is not drawn
+  (0.146.0), **`RLE2`**, a two-bit RLE picture (0 transparent, 1 ink, 2 paper; row runs, an all-transparent
+  row token and a repeated-row token) with transparency, and **`RLE4`**, its four-bit extension for the shaded
+  tile packs (a run token of one to fifteen pixels of any of the sixteen levels, transparent runs of their own,
+  the same row tokens). A path of the form `/res/tiles/tiles.tpk#name` selects one sprite from a `TPK2` tile pack (a hash
+  table and fixed directory of names, offsets and sizes); the pack is one file on the flash instead of hundreds
+  of PNGs. What is not read is said with a code and is not drawn
   wrongly: an interlaced PNG (Adam7), a progressive or arithmetic JPEG, a JPEG of four components (CMYK) and
   a BMP compressed with RLE are `E_UNSUPPORTED`; a file that says it is an image and is not, `E_IO`; one more
   than two megabytes or an image of more than 4 096 pixels a side, `E_INVAL`/`E_NOSPC`.
@@ -2984,8 +2986,9 @@ order of appearance: **a canvas made later stays in front of** the one that was 
   whole row goes in one go when the drawing falls on an even pixel, and the rest of the sizes do the scaling as always (docs/75).
 - **A decoded picture of the app's read-only room is kept** (1.1.94): `ui.image` and `cv:image` cache the
   decoded rows and the transparency mask of `/apps/...` pictures in a bounded LRU in the extra memory (64 entries,
-  1 MB, at most 64 KB per picture, only when 192 KB stay free). `RLE2` frames —the tile pack— keep their two-bit
-  states instead of a four-bit row and a separate mask. A later draw of the same path draws from the cache
+  1 MB, at most 64 KB per picture, only when 192 KB stay free). `RLE2` frames keep their two-bit states instead
+  of a four-bit row and a separate mask; `RLE4` frames are cached like any other four-bit picture, with their
+  one-bit mask. A later draw of the same path draws from the cache
   without asking flash for the file; the `TPK2` pack is read whole once when it fits in 512 KB of extra memory,
   and changing the app clears both. Files under `/data` or `/sd` are not cached (docs/75).
 - **And an image can start outside the canvas** (1.0.10): `cv:image(-118, -47, path, 256, 256)` paints the span that falls inside and

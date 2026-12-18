@@ -1103,6 +1103,92 @@ local function shape_room(E)
   return count
 end
 
+local function enemy_wanted(role, id, w, h)
+  if role == 'forest' or role == 'garden' or role == 'forest_deep' then return 0 end
+  if role == 'corridor' or role == 'castle' then return (id + w + h) % 2 end
+  return 1
+end
+
+local role_names = {
+  forest = 'Forest', forest_deep = 'DeepWood', garden = 'Garden', castle = 'Castle',
+  castle_feast = 'GreatHall', castle_guard = 'Guardroom', castle_chapel = 'RoyChapel',
+  castle_chamber = 'Chamber', castle_treasury = 'Treasury', castle_garden = 'Parterre',
+  abbey_garden = 'Cloister', royal_hall = 'RoyalHall', corridor = 'Corridor',
+  dining = 'Dining', kitchen = 'Kitchen', bedroom = 'Bedroom', barracks = 'Barracks',
+  prison = 'Prison', chapel = 'Chapel', library = 'Library', armory = 'Armory',
+  forge = 'Forge', catacombs = 'Catacombs',
+}
+
+function M.counter_text(cleared, kills, world, levels, seed, room_id)
+  local prefix = tostring(seed) .. ':'
+  local total, seen, monsters = 0, 0, 0
+  for i = 1, #world.rooms do
+    local room = world.rooms[i]
+    total = total + 1
+    local rec = levels[prefix .. tostring(room.id)]
+    if rec ~= nil then seen = seen + 1 end
+    monsters = monsters + enemy_wanted(room.role, room.id, room.w, room.h)
+  end
+  local role = room_id ~= nil and world.rooms[room_id] and world.rooms[room_id].role
+  local name = role_names[role]
+  local suffix = (name ~= nil) and (' ' .. name) or ''
+  return string.format('Cleared %d Kills %d/%d Rooms %d/%d%s', cleared, kills, monsters,
+                       seen, total, suffix)
+end
+
+local function wall_solid(name)
+  return name ~= nil and name:find('open_edge_', 1, true) == nil
+end
+
+local function encode_shape(E)
+  local room = E.room
+  if room == nil or E.floor_at == nil then return nil end
+  local hex = '0123456789abcdef'
+  local rows = {}
+  for lr = 1, room.h do
+    local r = room.y + lr - 1
+    local chars = {}
+    local lc = 1
+    while lc <= room.w do
+      local nibble, bit = 0, 1
+      for _ = 1, 4 do
+        if lc <= room.w and E.floor_at[E.index_of(r, room.x + lc - 1)] ~= nil then
+          nibble = nibble + bit
+        end
+        bit = bit * 2
+        lc = lc + 1
+      end
+      chars[#chars + 1] = hex:sub(nibble + 1, nibble + 1)
+    end
+    rows[#rows + 1] = table.concat(chars)
+  end
+  local walls = {}
+  for lr = 1, room.h do
+    local r = room.y + lr - 1
+    for lc = 1, room.w do
+      local c = room.x + lc - 1
+      local idx = E.index_of(r, c)
+      if E.floor_at[idx] ~= nil then
+        local nibble = 0
+        if wall_solid(E.cell_wall_ne[idx]) and lr > 1 and
+           E.floor_at[E.index_of(r - 1, c)] ~= nil then nibble = nibble + 1 end
+        if wall_solid(E.cell_wall_nw[idx]) and lc > 1 and
+           E.floor_at[E.index_of(r, c - 1)] ~= nil then nibble = nibble + 2 end
+        if wall_solid(E.cell_wall_se[idx]) and lc < room.w and
+           E.floor_at[E.index_of(r, c + 1)] ~= nil then nibble = nibble + 4 end
+        if wall_solid(E.cell_wall_sw[idx]) and lr < room.h and
+           E.floor_at[E.index_of(r + 1, c)] ~= nil then nibble = nibble + 8 end
+        if nibble ~= 0 then
+          walls[#walls + 1] = lr .. ',' .. lc .. ',' .. hex:sub(nibble + 1, nibble + 1)
+        end
+      end
+    end
+  end
+  local shape = table.concat(rows)
+  if #walls > 0 then shape = shape .. ';' .. table.concat(walls, ';') end
+  return shape
+end
+
 function M.decorate(E)
   local room = E.room
   local role = E.role
@@ -1431,7 +1517,11 @@ function M.decorate(E)
   elseif role.feature ~= nil then
     E.place_any(E.near(cy, cx), role.feature.prop)
   end
+  room.shape = encode_shape(E)
+  if E.rec ~= nil then E.rec.shape = room.shape end
   return carved
 end
+
+M.enemy_wanted = enemy_wanted
 
 return M
